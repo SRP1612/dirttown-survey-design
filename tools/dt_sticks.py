@@ -17,8 +17,8 @@ named with a colour and road/pad ("GREEN PAD") becomes that colour's sticks, one
 Rows are kept in file order within each colour (a road's sticks in chain order, a pad's around its edge).
 Without --keep, every colour named in the CSV is replaced; colours not named are left as they are.
 
-The game holds one road or pad per colour (8 in all) and 256 sticks a map. A design with two feature lines of one
-colour, one colour that mixes road and pad, or more than 256 sticks is refused, and nothing is written; import a
+The game holds one road or pad per colour (8 in all) and 256 sticks per colour. A design with two feature lines of one
+colour, one colour that mixes road and pad, or more than 256 sticks in a colour is refused, and nothing is written; import a
 design that big in stages with --only (the colours to take from the file), or --force to write it anyway.
 
 Save layout found by experiment (2026-12-12), 8 area blocks back to back, one per colour:
@@ -282,7 +282,8 @@ def read_design(path, origin):
     return out
 
 
-MAX_STICKS = 256                                       # the game's cap per map (patch notes, players' reports)
+MAX_STICKS = 256                                       # the game's cap per colour (save validator 0x454ED8: an area over it is dropped on load)
+MIN_GAP = 0.5                                          # the stick tool's minimum spacing, all colours (warned, not refused)
 
 
 def check_coords(rows):
@@ -347,7 +348,7 @@ def cmd_import(src, csv_path, dst, keep=False, origin=(0.0, 0.0), only=None, for
             feats[c].append(f)
     if not rows:
         raise SystemExit(f"nothing to import (--only {','.join(only)} matched no colour)" if only else "nothing to import")
-    # the game has one area per colour (8 in all) and 256 sticks a map: a design bigger than that goes in by stages
+    # the game has one area per colour (8 in all) and 256 sticks per colour: a design bigger than that goes in by stages
     problems = []
     for c, fs in feats.items():
         if len(fs) > 1:
@@ -357,11 +358,27 @@ def cmd_import(src, csv_path, dst, keep=False, origin=(0.0, 0.0), only=None, for
         if len(modes) > 1:
             problems.append(f"{c}: mixes {' and '.join(sorted(modes))}; one colour is one road or one pad")
     free = [c for c in COLOURS if c not in rows and not areas[COLOURS.index(c)]["sticks"]]
-    new_n = sum(len(rs) for rs in rows.values())
-    kept_n = sum(len(a["sticks"]) for i, a in enumerate(areas) if keep or COLOURS[i] not in rows)
-    if new_n + kept_n > MAX_STICKS:
-        problems.append(f"{new_n} new + {kept_n} already in the save = {new_n + kept_n} sticks, over the game's "
-                        f"{MAX_STICKS}; import part of the design with --only, or clear colours in game first")
+    for c, rs in rows.items():
+        kept = len(areas[COLOURS.index(c)]["sticks"]) if keep else 0
+        if len(rs) + kept > MAX_STICKS:
+            problems.append(f"{c}: {len(rs)} new" + (f" + {kept} kept" if kept else "") + f" = {len(rs) + kept} sticks, over the "
+                            f"game's {MAX_STICKS} per colour (the game would drop the whole colour on load); "
+                            f"split the line into two colours, or space the sticks further apart")
+    # the stick tool keeps sticks 0.5 m apart (all colours); a save with closer ones still loads, so only warn
+    pts = [(c, r["x"], r["z"]) for c, rs in rows.items() for r in rs]   # game x, z (read_design applied --origin)
+    for i, a in enumerate(areas):
+        if COLOURS[i] not in rows or keep:
+            pts.extend((COLOURS[i], st["x"], st["z"]) for st in a["sticks"])
+    close = 0
+    for i in range(len(pts)):
+        for j in range(i + 1, len(pts)):
+            if math.hypot(pts[i][1] - pts[j][1], pts[i][2] - pts[j][2]) < MIN_GAP:
+                close += 1
+                if close <= 5:
+                    print(f"note: a {pts[i][0]} and a {pts[j][0]} stick are under {MIN_GAP} m apart at "
+                          f"({pts[i][1]:.2f}, {pts[i][2]:.2f}); the game's stick tool would not place them that close")
+    if close > 5:
+        print(f"note: {close} pairs of sticks under {MIN_GAP} m apart in all")
     if problems:
         print("this design does not fit the game's sticks:")
         for p in problems:

@@ -230,7 +230,7 @@ one at the **PT**. A road needs 3 or more sticks to get a curve.
 
 The radius you choose for a bend is kept per site in `<output folder>\<site>_curve_radii.txt`, so it survives a restart.
 The radius keys are meant for grade sticks (`stakeout from = sticks`), not design files. Both colours count towards
-the game's limit of 256 sticks. Set `road curves = off` to hide the guide.
+the game's limit of 256 sticks per colour. Set `road curves = off` to hide the guide.
 
 ### Forks and junctions
 
@@ -315,8 +315,8 @@ folder, named `<save>-<date-time>.save`. To undo an import, copy that file back.
 **Replacing and keeping:** each colour in the design replaces that colour's sticks. Other colours are left alone.
 `--keep` adds to the existing sticks instead.
 
-**Limits:** the game has one road or pad per colour (8 colours) and 256 sticks per map. A design with two feature
-lines of one colour, a colour that mixes road and pad, or more than 256 sticks in total is refused, and nothing is
+**Limits:** the game has one road or pad per colour (8 colours) and 256 sticks per colour. A design with two feature
+lines of one colour, a colour that mixes road and pad, or more than 256 sticks in one colour is refused, and nothing is
 written.
 
 | Option | What it does |

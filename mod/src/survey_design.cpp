@@ -42,7 +42,7 @@ struct Hud {
     double e0 = 0, n0 = 0;
     // stakeout
     bool design = false; char designName[96] = ""; char designErr[96] = "";
-    size_t stakes = 0, features = 0, stakeIdx = 0; char stakeName[64] = ""; double sx = 0, sz = 0, sy = 0;
+    size_t stakes = 0, features = 0, stakeIdx = 0, mostInFeature = 0; char stakeName[64] = ""; double sx = 0, sz = 0, sy = 0;
     double dist = 0, bearing = 0; bool here = false; double hereDesign = 0; char hereOn[64] = "";
     int corner = 0;                       // 0 top left, 1 top right, 2 bottom left, 3 bottom right
     bool job = false; size_t done = 0, total = 0; bool writing = false;
@@ -989,7 +989,8 @@ static void Update(uintptr_t site) {
     g_hud.elev = elev; g_hud.headingOk = hok; g_hud.heading = hd; g_hud.headingTravel = travel;
     g_hud.shots = g_shotDir.empty() ? 0 : g_shotN; g_hud.radiusIdx = g_radiusIdx; g_hud.spacing = g_spacing;
     g_hud.e0 = g_e0; g_hud.n0 = g_n0; g_hud.corner = g_corner;
-    g_hud.design = ns > 0; g_hud.stakes = ns; g_hud.features = g_design.f.size(); g_hud.stakeIdx = g_stake;
+    g_hud.design = ns > 0; g_hud.stakes = ns; g_hud.features = g_design.f.size();
+    g_hud.mostInFeature = 0; for (auto& ft : g_design.f) g_hud.mostInFeature = std::max(g_hud.mostInFeature, ft.pts.size()); g_hud.stakeIdx = g_stake;
     snprintf(g_hud.designErr, sizeof g_hud.designErr, "%s", g_design.error.c_str());
     {
         const char* b = strrchr(g_designPath.c_str(), '\\');
@@ -1431,8 +1432,8 @@ static void OnFrame(uintptr_t site) {
                 Row(dl, "SET HEIGHT", t, kRed);
                 Note("Numpad: type the height, Num+ makes it negative, Num- deletes, Enter sets it, Num* cancels.");
             }
-            if (h.features > 8 || h.stakes > 256) {
-                char w[128]; snprintf(w, sizeof w, "%zu features, %zu stakes: over the game's 8 colours / 256 sticks; import in stages (--only)", h.features, h.stakes);
+            if (h.features > 8 || h.mostInFeature > 256) {
+                char w[128]; snprintf(w, sizeof w, "%zu features, up to %zu stakes in one: over the game's 8 colours / 256 sticks a colour; import in stages (--only)", h.features, h.mostInFeature);
                 Note(w);
             }
             ToStake(dl, h);
