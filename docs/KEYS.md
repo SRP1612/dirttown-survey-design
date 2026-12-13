@@ -7,7 +7,7 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 |---|---|---|
 | Ctrl+U | `show hud` | Show or hide the survey slip |
 | Numpad . | `show keys` | Show or hide the key card |
-| Ctrl+L | `area survey` | Capture the original ground under the design (or round you); press again to stop |
+| Ctrl+L | `area survey` | Capture the original ground (automatic on a site's first load); twice to re-take it; while capturing, stop |
 | Ctrl+PageUp | `radius up` | With no design loaded, a bigger original-ground capture round you (10, 25, 50, 100, 200 m half-width) |
 | Ctrl+PageDown | `radius down` | With no design, a smaller capture round you |
 | Ctrl+O | `show in world` | Show or hide the design drawn in the world |

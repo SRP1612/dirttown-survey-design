@@ -28,7 +28,7 @@ help = "Where the survey slip sits: top left, top right, bottom left or bottom r
 [[setting]]
 name = "area survey"
 default = "Ctrl+L"
-help = "Captures the original ground under the design (and 20 m round it), or round you with no design; volumes measure against it. Press again to stop."
+help = "The original ground is captured by itself on a site's first load. This captures by hand; twice within 4 s re-takes it from the ground now. Press while capturing to stop."
 
 [[setting]]
 name = "radius up"

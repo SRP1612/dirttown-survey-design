@@ -58,27 +58,29 @@ Edit it in Notepad and save; the game picks up changes within a second. The ones
 - **ELEV**: the ground height where you stand, or under your machine.
 - **HEADING** and the compass: the way the camera looks. A `~` after the number means it is taken from your
   direction of travel instead.
-- **ORIGINAL**: the original-ground snapshot: its size and how much of it is captured (see below).
+- **ORIGINAL**: the original-ground snapshot: its size, how much of it is captured and its date (see below).
 
 The slip gains a **STAKEOUT** block once you have sticks or a design loaded (see below).
 
-## Original ground (Ctrl+L)
+## Original ground
 
 Digging changes the ground, so cut and fill must be measured against the ground as it was before you started.
-Capture it once, before you dig:
+The mod keeps a snapshot of it for each site, `<output folder>\<site>_original_ground.dteg`.
 
-1. Load or plant the design (sticks).
-2. Press **Ctrl+L**. The mod reads the ground under the whole design and 20 m round it, a little each frame;
-   the slip shows **CAPTURING** and a progress bar. You can keep playing, but don't dig until it is done.
-3. When it is done the slip shows **ORIGINAL** with the size and how much is captured, and the snapshot is saved
-   as `<output folder>\<site>_original_ground.dteg`. It loads again next time you play the site.
+- **It is automatic.** A few seconds after a site loads for the first time with the mod, the mod reads the ground of
+  the whole map at 1 m spacing (coarser on a very big map), a little each frame. The slip shows **CAPTURING** and
+  a progress bar; it takes a few seconds and you can keep playing. When it is done the slip shows **ORIGINAL** with
+  the size, how much is captured and the date.
+- **It is never replaced on its own.** Loading the site again, or a later save, keeps the first snapshot. If you
+  installed the mod on a site you had already dug, its "original" is the ground as it was then.
+- **Ctrl+L** captures by hand: the whole map if there is no snapshot yet (or only part of one), adding to it
+  without changing what is there. On a site already captured, press **Ctrl+L twice within 4 seconds** to re-take
+  it from the ground as it is now (after resetting the map, say); the old file is kept as `.dteg.bak`. Press
+  **Ctrl+L** while capturing to stop (nothing is saved).
 
-Press **Ctrl+L** again while capturing to stop (nothing is saved). With no design, it captures a square round you
-instead (**Ctrl+PageUp** / **Ctrl+PageDown**: 10 to 200 m each way). Capturing again adds to the snapshot: cells
-already captured keep their first reading, so a design that grows can be captured again safely. The spacing is
-`survey spacing` (1 m), fixed by the site's first capture.
-
-To start over (after resetting the map, say), delete the `.dteg` file while the game is closed.
+The spacing is `survey spacing` (1 m), fixed by the site's first capture. **Ctrl+PageUp** / **Ctrl+PageDown** only
+matter where the game gives no map size: then Ctrl+L captures the design and 20 m round it, or a square round you
+(10 to 200 m each way) with no design.
 
 ## Survey the whole map (`dt_survey.py`)
 

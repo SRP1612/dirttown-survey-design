@@ -29,7 +29,7 @@ Surveying and grade-control tools for Dirt Town. Plan a pad or a road with the g
 [size=4][b]Features[/b][/size]
 [list]
 [*][b]Survey slip[/b]: easting, northing, elevation and a compass, with cut / fill to the design where you stand.
-[*][b]Original ground[/b] (Ctrl+L): capture the ground before you dig; volumes measure against it.
+[*][b]Original ground[/b]: the whole map is captured on your first visit to a site, before you dig; volumes measure against it.
 [*][b]Site map[/b] (Ctrl+M): contours of the ground and of your design, cut / fill tint, road curves and every stick.
 [*][b]Edit on the map[/b]: drag sticks to move them, right-click to add, middle-click to delete, start new pads and roads in any colour. Everything goes through the game's own stick tool, and every edit can be undone.
 [*][b]Pads like the game builds them[/b]: a stick inside a pad makes a peak or a dip.

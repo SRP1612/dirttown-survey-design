@@ -46,7 +46,7 @@ struct Hud {
     bool gameH = false; float gameHv = 0; char gameHOn[24] = "";   // the game's own design height (gamefn T2)
     double dist = 0, bearing = 0; bool here = false; double hereDesign = 0; char hereOn[64] = "";
     int corner = 0;                       // 0 top left, 1 top right, 2 bottom left, 3 bottom right
-    bool job = false; float egProg = 0, egCover = -1, egW = 0, egD = 0; bool writing = false;
+    bool job = false; float egProg = 0, egCover = -1, egW = 0, egD = 0; char egDate[16] = ""; bool writing = false;
     char msg[160] = "";
     ULONGLONG msgUntil = 0;
     bool typing = false; char typed[24] = "";
@@ -325,7 +325,7 @@ static void WriteGrid(Grid g) {
 }
 
 // ------------------------------------------------------------------ update: position, heading, keys, the survey job
-static uintptr_t g_site = 0;
+static uintptr_t g_site = 0; static ULONGLONG g_siteSince = 0;   // when this site was loaded
 static double g_anchorX = 0, g_anchorZ = 0; static bool g_anchor = false;
 static eg::Job g_eg; static std::string g_egFile; static bool g_egOn = false, g_egLoaded = false;   // the original ground
 static bool OriginalGround(uintptr_t site, float x, float z, float* y);
@@ -1008,30 +1008,62 @@ static void WriteAsync(Grid g) {
 // captures the ground under the design (and 20 m round it) or, with no design, round you, and adds it to the site's
 // snapshot <output>\<site>_original_ground.dteg. Cells already captured keep their first reading.
 static std::string EgFile() { return OutputRoot() + "\\" + Slug(ReadSite().name) + "_original_ground.dteg"; }
-static void LoadEg() {
-    g_eg.Clear(); g_egOn = false; g_egFile = EgFile(); g_egLoaded = true;
-    eg::Grid gr; std::string err;
-    if (eg::Load(g_egFile, &gr, &err) && g_eg.Set(gr))
-        ml->Log(MOD, "original ground: %d x %d at %g m (%.0f%% captured) from %s", gr.nx, gr.nz, gr.cell, gr.Coverage() * 100, g_egFile.c_str());
+static std::string g_egDate;                                  // when the snapshot file was last written ("Dec 13")
+static bool g_egAuto = false;                                 // this site's first-load check is done
+static ULONGLONG g_egArm = 0;                                 // Ctrl+L pressed once on a full snapshot: re-take until then
+static void EgDate() {
+    g_egDate.clear();
+    WIN32_FILE_ATTRIBUTE_DATA fa = {}; SYSTEMTIME u, t;
+    if (!GetFileAttributesExW(W(g_egFile).c_str(), GetFileExInfoStandard, &fa) || !FileTimeToSystemTime(&fa.ftLastWriteTime, &u) ||
+        !SystemTimeToTzSpecificLocalTime(nullptr, &u, &t)) return;
+    static const char* const mon[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    char b[16]; snprintf(b, sizeof b, "%s %d", mon[(t.wMonth + 11) % 12], t.wDay); g_egDate = b;
 }
-static void StartEg(uintptr_t site, bool have, double px, double pz) {
+static void LoadEg() {
+    g_eg.Clear(); g_egOn = false; g_egFile = EgFile(); g_egLoaded = true; g_egAuto = false; g_egArm = 0;
+    eg::Grid gr; std::string err;
+    if (eg::Load(g_egFile, &gr, &err) && g_eg.Set(gr)) {
+        ml->Log(MOD, "original ground: %d x %d at %g m (%.0f%% captured) from %s", gr.nx, gr.nz, gr.cell, gr.Coverage() * 100, g_egFile.c_str());
+        EgDate();
+    } else g_egDate.clear();
+}
+// the snapshot already covers the whole map
+static bool EgCoversMap(const DtMap& m) {
+    const eg::Grid& g = g_eg.Result();
+    if (!g.Valid() || g.Empty()) return false;
+    const eg::Rect r = g.Bounds();
+    return r.valid && r.x0 <= m.x0 + g.cell && r.z0 <= m.z0 + g.cell && r.x1 >= m.x1 - g.cell && r.z1 >= m.z1 - g.cell;
+}
+// Capture the original ground: the whole map when the game gives its rectangle (else the design + 20 m, or round you).
+// Cells already captured keep their first reading, unless retake (the player asked to start again from the ground now).
+static void StartEg(uintptr_t site, bool have, double px, double pz, bool retake = false, bool quiet = false) {
     if (g_egFile != EgFile()) LoadEg();                      // the site's name came late
     double x0 = 1e300, z0 = 1e300, x1 = -1e300, z1 = -1e300;
-    for (auto& ft : g_design.f) for (auto& q : ft.pts) { x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); z0 = std::min(z0, q.z); z1 = std::max(z1, q.z); }
-    if (x0 <= x1) { x0 -= 20; z0 -= 20; x1 += 20; z1 += 20; }
-    else if (have) { const double r = kRadii[g_radiusIdx]; x0 = px - r; x1 = px + r; z0 = pz - r; z1 = pz + r; }
-    else { Say("Original ground: no design and no position"); return; }
     DtMap m{};
-    if (DtMapRect(site, &m)) {                                // inside the map (its far edges are exclusive)
+    const bool rect = DtMapRect(site, &m);
+    if (rect) { x0 = m.x0; z0 = m.z0; x1 = m.x1; z1 = m.z1; }
+    else {
+        for (auto& ft : g_design.f) for (auto& q : ft.pts) { x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); z0 = std::min(z0, q.z); z1 = std::max(z1, q.z); }
+        if (x0 <= x1) { x0 -= 20; z0 -= 20; x1 += 20; z1 += 20; }
+        else if (have) { const double r = kRadii[g_radiusIdx]; x0 = px - r; x1 = px + r; z0 = pz - r; z1 = pz + r; }
+        else { Say("Original ground: no design and no position"); return; }
+    }
+    if (rect) {                                               // inside the map (its far edges are exclusive)
         x0 = std::max(x0, double(m.x0) + 0.05); z0 = std::max(z0, double(m.z0) + 0.05);
         x1 = std::min(x1, double(m.x1) - 0.05); z1 = std::min(z1, double(m.z1) - 0.05);
     }
     if (x1 <= x0 || z1 <= z0) { Say("Original ground: the area is off the map"); return; }
     const eg::Grid& old = g_eg.Result();
-    const double cell = old.Valid() && !old.Empty() ? old.cell : std::max(0.25, double(g_spacing));
-    if (!g_eg.Start(x0, z0, x1, z1, cell)) { Say("Original ground: %s", g_eg.Error().c_str()); return; }
+    // 1 m (the survey spacing), coarser on a map too big for the snapshot's 4000 cells a side
+    double cell = old.Valid() && !old.Empty() ? old.cell : std::max(0.25, double(g_spacing));
+    while ((x1 - x0) / cell > eg::kMaxCells - 2 || (z1 - z0) / cell > eg::kMaxCells - 2) cell *= 2;
+    if (!g_eg.Start(x0, z0, x1, z1, cell, retake)) { Say("Original ground: %s", g_eg.Error().c_str()); return; }
     g_egOn = true;
-    Say("Original ground: capturing %.0f x %.0f m at %g m (cells already captured are kept)", x1 - x0, z1 - z0, cell);
+    if (retake) {                                             // keep the one we replace, in case
+        CopyFileW(W(g_egFile).c_str(), W(g_egFile + ".bak").c_str(), FALSE);
+        Say("Original ground: re-taking %.0f x %.0f m from the ground as it is now (the old one is kept as .bak)", x1 - x0, z1 - z0);
+    } else if (quiet) Say("Original ground: first visit to this site, capturing the whole map (%.0f x %.0f m)", x1 - x0, z1 - z0);
+    else Say("Original ground: capturing %.0f x %.0f m at %g m (cells already captured are kept)", x1 - x0, z1 - z0, cell);
 }
 static void StepEg(uintptr_t site) {
     if (!g_egOn) return;
@@ -1041,7 +1073,7 @@ static void StepEg(uintptr_t site) {
     const eg::Grid& gr = g_eg.Result();
     std::string err;
     if (!g_eg.Error().empty()) Say("Original ground: %s", g_eg.Error().c_str());
-    else if (MakeDir(OutputRoot()), eg::Save(gr, g_egFile, &err)) Say("Original ground saved: %.0f x %.0f m, %.0f%% captured", gr.Bounds().Width(), gr.Bounds().Depth(), gr.Coverage() * 100);
+    else if (MakeDir(OutputRoot()), eg::Save(gr, g_egFile, &err) && (EgDate(), true)) Say("Original ground saved: %.0f x %.0f m, %.0f%% captured", gr.Bounds().Width(), gr.Bounds().Depth(), gr.Coverage() * 100);
     else Say("Original ground: saving failed: %s", err.c_str());
 }
 // the original ground where captured, else the ground now
@@ -1072,7 +1104,7 @@ static void Update(uintptr_t site) {
         if (!note.empty()) Say("%s", note.c_str());
     }
     static ULONGLONG s_siteCheckUntil = 0, s_nextSiteCheck = 0;
-    if (site != g_site) s_siteCheckUntil = GetTickCount64() + 30000;
+    if (site != g_site) { s_siteCheckUntil = GetTickCount64() + 30000; g_siteSince = GetTickCount64(); }
     if (GetTickCount64() < s_siteCheckUntil && GetTickCount64() >= s_nextSiteCheck && site == g_site) {
         s_nextSiteCheck = GetTickCount64() + 2000;           // the log names the site late: reload its files when it does
         const std::string slug = Slug(ReadSite().name), root = OutputRoot() + "\\" + slug;
@@ -1177,16 +1209,33 @@ static void Update(uintptr_t site) {
         if (up && g_radiusIdx < 4) g_radiusIdx++;
         if (down && g_radiusIdx > 0) g_radiusIdx--;
         if (up || down) {
-            if (g_design.Stakes()) Say("Original ground (Ctrl+L) covers the design and 20 m round it; this size (%g m round you) is for when there is no design", kRadii[g_radiusIdx]);
-            else Say("Original ground (Ctrl+L) will cover %g m round you", kRadii[g_radiusIdx]);
+            Say("Original ground covers the whole map; this size (%g m round you) is only used when the game gives no map size and there is no design", kRadii[g_radiusIdx]);
         }
     }
     // the loader lets a Ctrl+ key fire with Shift held too: Ctrl+Shift+ belongs to the editing keys
     const bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
     if (!g_egLoaded) LoadEg();
     if (ml->KeyPressed(MOD, "area survey") && !shift) {
+        DtMap m{};
         if (g_egOn) { g_eg.Cancel(); g_egOn = false; Say("Original ground: stopped (nothing saved)"); }
-        else StartEg(site, have, p[0], p[2]);
+        else if (DtMapRect(site, &m) && EgCoversMap(m)) {   // there is one: re-take only when pressed twice
+            if (GetTickCount64() < g_egArm) { g_egArm = 0; StartEg(site, have, p[0], p[2], true); }
+            else {
+                g_egArm = GetTickCount64() + 4000;
+                Say("Original ground is already captured%s%s. Press Ctrl+L again within 4 s to re-take it from the ground as it is now",
+                    g_egDate.empty() ? "" : " on ", g_egDate.c_str());
+            }
+        } else StartEg(site, have, p[0], p[2]);
+    }
+    // first load of a site (once its name is known): capture the whole map in the background if not yet captured;
+    // never replaces readings already taken
+    if (g_egLoaded && !g_egAuto && !g_egOn && GetTickCount64() > g_siteSince + 5000 &&
+        g_egFile.find("\\site_original_ground.dteg") == std::string::npos) {
+        DtMap m{};
+        if (DtMapRect(site, &m)) {
+            g_egAuto = true;
+            if (!EgCoversMap(m)) StartEg(site, have, p[0], p[2], false, true);
+        }
     }
     StepEg(site);
 
@@ -1288,6 +1337,7 @@ static void Update(uintptr_t site) {
     g_hud.typing = g_typing; snprintf(g_hud.typed, sizeof g_hud.typed, "%s", g_typed.c_str());
     g_hud.job = g_egOn; g_hud.egProg = g_eg.Progress();
     { const eg::Grid& gr = g_eg.Result(); const bool any = !g_egOn && gr.Valid() && !gr.Empty();
+      snprintf(g_hud.egDate, sizeof g_hud.egDate, "%s", g_egDate.c_str());
       g_hud.egCover = any ? float(gr.Coverage()) : -1.f; g_hud.egW = any ? float(gr.Bounds().Width()) : 0; g_hud.egD = any ? float(gr.Bounds().Depth()) : 0; }
     g_hud.vol = !g_volOn ? 0 : g_vol.Running() ? 1 : 2; g_hud.volProg = g_vol.Progress(); g_hud.volFeatOn = false;
     if (g_volOn) {
@@ -1788,7 +1838,8 @@ static void OnFrame(uintptr_t site) {
             snprintf(v, sizeof v, "%.0f %%", h.egProg * 100);
             Gauge("CAPTURING", h.egProg, v, Col(kRed, 0.75f), 110);
         } else if (h.egCover >= 0) {
-            snprintf(v, sizeof v, "%.0f x %.0f m, %.0f%%", h.egW, h.egD, h.egCover * 100); Row(dl, "ORIGINAL", v);
+            snprintf(v, sizeof v, "%.0f x %.0f m, %.0f%%%s%s", h.egW, h.egD, h.egCover * 100, h.egDate[0] ? ", " : "", h.egDate);
+            Row(dl, "ORIGINAL", v);
         } else Row(dl, "ORIGINAL", "not captured", kMuted);
         if (h.writing) Row(dl, "WRITING", "...", kRed);
         if (h.vol) {

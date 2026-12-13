@@ -4,8 +4,8 @@ All versions need Dirt Town Mod Loader 3.0.0. Tested on Dirt Town 0.2.0, build `
 
 ## 0.5.0
 
-- **Original ground (Ctrl+L).** Captures the ground under the design (and 20 m round it) before you dig, and keeps
-  it per site. Volumes measure against it, so cut and fill stay right while you work. Replaces the old area survey.
+- **Original ground.** The whole map is captured by itself on a site's first load, and kept per site (Ctrl+L
+  captures by hand or re-takes it). Volumes measure against it, so cut and fill stay right while you work. Replaces the old area survey.
 - **Edit on the map.** EDIT mode: drag a stick to move it (Shift snaps to a curve ring), right-click to add one,
   Delete / middle-click to pull one, CLEAR to remove a whole colour. The ADD button picks the colour, and an empty
   colour starts a new pad or road. Every edit goes through the game's own stick tool and can be undone.
