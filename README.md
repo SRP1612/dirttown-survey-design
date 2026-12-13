@@ -74,3 +74,7 @@ To keep Civil 3D numbers positive, pass the same `--origin E0 N0` (e.g. `--origi
 
 Built on the [Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader) by veilednet (MIT licence).
 `mod\src\dt_game.h` reuses its ground-height and camera lookups for the game builds it supports.
+
+## Licence
+
+MIT, see `LICENSE`. `mod\src\dt_game.h` includes work from the Dirt Town Mod Loader, MIT, Copyright (c) 2026 veilednet.

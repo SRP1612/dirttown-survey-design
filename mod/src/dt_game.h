@@ -1,4 +1,5 @@
 // dt_game.h - the few game facts the survey_design mod needs, taken from Dirt Town Mod Loader 3.0.0 (MIT) source.
+// Portions: Dirt Town Mod Loader, Copyright (c) 2026 veilednet, MIT License (https://github.com/veilednet/DirtTownModLoader).
 // Paths below are relative to DirtTownModLoader-3.0.0\. Nothing here patches the game: it only reads memory and
 // calls one game routine (ground height) after checking its first bytes, like the loader does.
 //
