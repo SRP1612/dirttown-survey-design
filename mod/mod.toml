@@ -116,6 +116,11 @@ default = "Ctrl+E"
 help = "Writes the sticks (or design) shown now as Civil 3D LandXML feature lines, a PNEZD csv and a dt_sticks.py csv."
 
 [[setting]]
+name = "world detail"
+default = "Ctrl+I"
+help = "Cycles how much the design in the world says: focus on the selected colour (others show lines, rings and stick names), everything, stakes only, lines only."
+
+[[setting]]
 name = "show map"
 default = "Ctrl+M"
 help = "Opens / closes the map window: ground contours, the design, road curves and sticks from above. Click a stick to select it; drag to pan, wheel to zoom. The mouse is free while it is open."

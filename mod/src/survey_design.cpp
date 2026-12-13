@@ -1183,6 +1183,14 @@ static void Label(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, bool centr
     dl->AddText(p, col, s);
 }
 static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
+// How much the world overlay says (the "world detail" key cycles it):
+//   focus  the selected stake's colour in full (labels near you); other colours: lines, curves, rings, stick names
+//   full   everything for every colour
+//   stakes stick labels (name, height, cut / fill) and lines; curves and rings without text
+//   lines  lines, curves and posts; only the selected stick is labelled
+enum Detail { kFocus, kFull, kStakes, kLines, kDetails };
+static int g_detail = kFocus;
+static const char* const kDetailName[kDetails] = {"focus on the selected colour", "everything", "stakes only", "lines only"};
 static void DrawWorld(uintptr_t site, size_t selected) {
     const size_t ns = g_design.Stakes();
     if (!ns) return;
@@ -1200,7 +1208,16 @@ static void DrawWorld(uintptr_t site, size_t selected) {
     const float k = S();
     const ImU32 halo = IM_COL32(0, 0, 0, 170);
     size_t base = 0;
+    size_t selF = SIZE_MAX;                                     // the selected stake's feature
+    { size_t fi, pi; if (g_design.At(selected, &fi, &pi)) selF = fi; }
     for (auto& ft : g_design.f) {
+        const size_t fidx = size_t(&ft - g_design.f.data());
+        const bool focus = g_detail == kFull || (g_detail == kFocus && fidx == selF);   // this colour gets all its text
+        const bool legText = focus && g_detail != kStakes;
+        const bool stickText = g_detail != kLines;                 // name (and, unless dimmed, height / cut)
+        const bool stickFull = focus || g_detail == kStakes;
+        const bool curveText = focus;
+        const bool ringText = g_detail == kFull || g_detail == kFocus;
         char tag; ImU32 col = FeatureCol(ft.name, &tag);
         const bool dark = col == IM_COL32(40, 40, 40, 255);               // black sticks: a light edge and label
         const ImU32 edge = dark ? IM_COL32(235, 235, 235, 200) : halo;
@@ -1212,10 +1229,10 @@ static void DrawWorld(uintptr_t site, size_t selected) {
             Line3(dl, v, a, a.y, b, b.y, edge, 5 * k);
             Line3(dl, v, a, a.y, b, b.y, col, 2.5f * k);
         }
-        for (size_t i = 0; i < legs; i++) {
+        for (size_t i = 0; i < legs && legText; i++) {
             const auto& a = ft.pts[i]; const auto& b = ft.pts[(i + 1) % n];
             ImVec2 s; double d;
-            if (!v.Point((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5, &s, &d) || d > 90) continue;
+            if (!v.Point((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5, &s, &d) || d > (g_detail == kFull ? 90 : 40)) continue;
             double run = std::hypot(b.x - a.x, b.z - a.z), slope = run > 0.01 ? (b.y - a.y) / run * 100 : 0;
             char t[48]; snprintf(t, sizeof t, "%.1f m  %+.1f%%", run, slope);
             Font f(fMono, kSmall); Label(dl, ImVec2(s.x, s.y + 4 * k), IM_COL32(235, 235, 235, 255), t);
@@ -1231,17 +1248,19 @@ static void DrawWorld(uintptr_t site, size_t selected) {
                 Line3(dl, v, al->path[i], al->path[i].y, al->path[i + 1], al->path[i + 1].y, cc, 2.5f * k);
             for (auto& r : al->rings) {
                 ImVec2 sp; double dd;
-                if (!v.Point(r.p.x, r.p.y, r.p.z, &sp, &dd) || dd > 150) continue;
+                if (!v.Point(r.p.x, r.p.y, r.p.z, &sp, &dd) || dd > (g_detail == kFull ? 150 : 60)) continue;
                 bool taken = false;
                 for (auto& of : g_design.f) if (&of != &ft) for (auto& q : of.pts) if (std::hypot(q.x - r.p.x, q.z - r.p.z) < 0.3) taken = true;
                 dl->AddCircle(sp, 6 * k, halo, 16, 3.5f * k);
                 if (taken) dl->AddCircleFilled(sp, 5 * k, cc, 16); else dl->AddCircle(sp, 6 * k, cc, 16, 2 * k);
-                if (dd > 60) continue;
-                char t[48]; snprintf(t, sizeof t, "%d%s%s  %.2f", r.num, r.tag.empty() ? "" : " ", r.tag.c_str(), r.p.y);
+                if (!ringText || dd > (g_detail == kFull ? 60 : 25)) continue;
+                char t[48];
+                if (curveText) snprintf(t, sizeof t, "%d%s%s  %.2f", r.num, r.tag.empty() ? "" : " ", r.tag.c_str(), r.p.y);
+                else snprintf(t, sizeof t, "%d  %.2f", r.num, r.p.y);   // another colour's ring: number and height to set
                 Font f(fMono, kSmall); Label(dl, ImVec2(sp.x, sp.y + 8 * k), cc, t);
             }
             for (auto& b : al->bends) {
-                if (b.st == align::Straight) continue;
+                if (b.st == align::Straight || !curveText) continue;
                 ImVec2 sp; double dd;
                 if (!v.Point(b.pi.x, b.pi.y, b.pi.z, &sp, &dd) || dd > 120) continue;
                 const ImU32 sc = b.st == align::Ok ? IM_COL32(90, 220, 100, 255) : b.st == align::Reduced ? IM_COL32(255, 165, 40, 255) : IM_COL32(255, 90, 80, 255);
@@ -1249,7 +1268,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
                 if (b.st == align::Ok || b.st == align::Reduced) snprintf(t, sizeof t, "%.0f\xC2\xB0  R %.1f  L %.1f", b.delta * 180 / align::kPi, b.R, b.L);
                 else snprintf(t, sizeof t, "%.0f\xC2\xB0  no curve", b.delta * 180 / align::kPi);
                 { Font f(fMonoBold, kSmall); Label(dl, ImVec2(sp.x, sp.y + 10 * k), sc, t); }
-                if (!b.note.empty() && dd < 60) { Font f(fMono, kSmall); Label(dl, ImVec2(sp.x, sp.y + 27 * k), sc, b.note.c_str()); }
+                if (!b.note.empty() && dd < (g_detail == kFull ? 60 : 30)) { Font f(fMono, kSmall); Label(dl, ImVec2(sp.x, sp.y + 27 * k), sc, b.note.c_str()); }
             }
         }
         // the posts: ground to mark, with the stick's number, its mark and cut / fill there
@@ -1262,11 +1281,15 @@ static void DrawWorld(uintptr_t site, size_t selected) {
             if (!v.Point(q.x, q.y, q.z, &s, &d)) continue;
             dl->AddCircleFilled(s, (sel ? 6 : 4) * k, edge); dl->AddCircleFilled(s, (sel ? 4.5f : 3) * k, col);
             if (sel) dl->AddCircle(s, 11 * k, IM_COL32(255, 255, 255, 230), 24, 2 * k);
-            if (d > (sel ? 400 : 60) || !v.Point(q.x, q.y + 0.4, q.z, &top)) continue;
-            char t[48]; snprintf(t, sizeof t, "%c%zu  %.2f", tag, q.n ? size_t(q.n) : i + 1, q.y);
+            if (!sel && !stickText) continue;
+            if (d > (sel ? 400 : g_detail == kFull ? 60 : 40) || !v.Point(q.x, q.y + 0.4, q.z, &top)) continue;
+            const bool full = sel || stickFull;
+            char t[48];
+            if (full) snprintf(t, sizeof t, "%c%zu  %.2f", tag, q.n ? size_t(q.n) : i + 1, q.y);
+            else snprintf(t, sizeof t, "%c%zu", tag, q.n ? size_t(q.n) : i + 1);
             float y = top.y - 34 * k;
             { Font f(fMonoBold, kMono); Label(dl, ImVec2(top.x, y), dark ? IM_COL32(235, 235, 235, 255) : col, t); }
-            if (std::isfinite(g)) {
+            if (full && std::isfinite(g)) {
                 double cut = g - q.y;
                 if (std::fabs(cut) < 0.03) snprintf(t, sizeof t, "ON GRADE");
                 else snprintf(t, sizeof t, "%s %.2f", cut > 0 ? "CUT" : "FILL", std::fabs(cut));
@@ -1284,7 +1307,7 @@ static void KeysCard(float x, float y) {
     const float k = S();
     static const struct { const char* group; const char* name; const char* what; } rows[] = {
         {"SURVEY", "show hud", "survey slip"}, {"", "spot shot", "spot shot"}, {"", "area survey", "area survey"},
-        {"", "radius up", "area bigger"}, {"", "radius down", "area smaller"}, {"", "show in world", "design in world"},
+        {"", "radius up", "area bigger"}, {"", "radius down", "area smaller"}, {"", "show in world", "design in world"}, {"", "world detail", "world detail"},
         {"STAKEOUT", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"},
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
@@ -1342,6 +1365,7 @@ static void OnFrame(uintptr_t site) {
     Update(site);
     MapMouse();                                                  // closed by the key: give the mouse back at once
     if (ml->KeyPressed(MOD, "show in world")) { g_world = !g_world; Say("Design in the world: %s", g_world ? "on" : "off"); }
+    if (ml->KeyPressed(MOD, "world detail")) { g_detail = (g_detail + 1) % kDetails; if (!g_world) g_world = true; Say("World: %s", kDetailName[g_detail]); }
     Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
     if (h.typing) h.on = true;                                   // the entry shows on the slip
     if (!h.on && !(g_world && h.design) && !g_keysCard && !g_mapOpen) return;
