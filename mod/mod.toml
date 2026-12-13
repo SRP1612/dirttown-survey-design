@@ -208,4 +208,4 @@ help = "False origin: northing = -z + this."
 [[setting]]
 name = "output folder"
 default = ""
-help = "Where survey folders go. Empty: Documents\\Dirt Town Surveys."
+help = "Where everything the mod writes goes (exports, share files, original ground, and import\\ for designs from other players). Empty: Documents\\Dirt Town Surveys. The map's FILES button opens it."

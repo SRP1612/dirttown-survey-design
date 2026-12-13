@@ -12,7 +12,7 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Ctrl+PageDown | `radius down` | With no design, a smaller capture round you |
 | Ctrl+O | `show in world` | Show or hide the design drawn in the world |
 | Ctrl+I | `world detail` | Cycle the overlay's detail: focus on the selected colour, everything, stakes only, lines only |
-| Ctrl+M | `show map` | Open or close the map window (contours, design, curves, sticks; click a stick to select it; EDIT: drag to move, right-click to add (ADD picks the colour, or starts a new pad / road), Delete or middle-click to pull, CLEAR <colour> twice to remove a colour) *(new in 0.4)* |
+| Ctrl+M | `show map` | Open or close the map window (contours, design, curves, sticks; click a stick to select it; EDIT: drag to move, right-click to add (ADD TO picks the colour, or starts a new pad / road), Delete or middle-click to pull; FILES opens the output folder, CLEAR <colour> twice to remove a colour) *(new in 0.4)* |
 | Ctrl+B | `volumes` | Measure cut and fill of the design against the ground; again to hide or re-measure *(new in 0.4)* |
 | Ctrl+E | `export design` | Export the shown sticks or design (LandXML, PNEZD, sticks CSV) and a `.dtdesign` share file |
 | Ctrl+J | `import design` | Import the newest shared design from `<output folder>\import`: once to see what it holds, again within 5 s to plant it; Numpad 0 undoes it *(new in 0.5)* |

@@ -38,10 +38,10 @@ Status key: **new** = never tried in game; **retest** = changed since you last t
 
 ## Overlay (Ctrl+O)
 - [ ] 19. On foot: lines and posts sit on the sticks. Ctrl+I cycles detail; labels don't overlap.  *(you said: still OK)*
-- [ ] 20. **In a machine: still wrong (2026-12-13 retest).** The angles are right now but the eye is the machine's
-      pivot, so the overlay floats (chase) or sits too low (cab). Next build (needs the game closed to install): in a
-      machine in chase view, stand still, press F8 once, then once more in cab view (C). F8 logs an eye scan to
-      `mods\modloader.log`; with the dump's eye that shows where the chase eye lives.
+- [ ] 20. **In a machine (real fix, retest).** The mod was rejecting the game's camera in machines and falling back
+      to a stale copy. On the bike / in a machine, chase view: posts and lines on the sticks while driving and
+      turning the camera; cab view too; start a session already seated. `modloader.log` F8 line should say
+      `(render camera)`, not `(fallback search)`.
 - [ ] 20b. **Cab view on a slope** (C in a machine, parked across a side slope): posts stay upright with the 3D
       sticks. If they lean the opposite way to the screen, tell me (the roll sign is one line).
 
@@ -52,6 +52,19 @@ Status key: **new** = never tried in game; **retest** = changed since you last t
       plants the file's sticks; the game's guide lines redraw.
 - [ ] 24. **Num0** undoes the whole import (your sticks back, pad / road as before).
 - [ ] 25. Edit the `site` line in the file and **Ctrl+J**: it warns "made on ..., not this site" (still allowed).
+
+## Map UI and files (new)
+- [ ] 27. **Legend** top-left of the map: each colour in use, pad / road, stick count.
+- [ ] 28. Click a stick: a **card** top-right with E, N, mark, ground + cut/fill, original + cut/fill, and for a road
+      the distance / grade to the neighbours (and the bend note on curves).
+- [ ] 29. EDIT: **ADD TO** opens a list (colour, pad / road, count); pick one. The next button says **IS: ROAD** /
+      **IS: PAD** for a colour with sticks, **STARTS: PAD / ROAD** (clickable) for an empty one.
+- [ ] 30. Hover any map button: a tip appears (paper coloured, readable). Footer in EDIT mentions middle-click.
+- [ ] 31. **Files**: your `output folder` setting is now blank (as a new player has it). Load a map: the folder
+      `Documents\Dirt Town Surveys\import` exists with a README. The map's **FILES** button opens
+      `Documents\Dirt Town Surveys` in Explorer. Your original ground was copied there, so the slip should still show
+      CAPTURED Dec 13 (not a new capture).
+- [ ] 32. **Ctrl+E** says the full path of the export and share file. **Ctrl+J** with an empty import folder opens it.
 
 ## Slip
 - [ ] 26. ORIGINAL row reads like `128x264 m 100%` with a separate CAPTURED date row; nothing overlaps.

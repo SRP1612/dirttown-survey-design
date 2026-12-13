@@ -41,7 +41,7 @@ Edit it in Notepad and save; the game picks up changes within a second. The ones
 | `hud corner` | `top left` | Which corner the slip sits in |
 | `stakeout from` | `design` | `sticks` (the game's grade sticks) or `design` (a file) |
 | `design file` | empty | Full path of a LandXML or PNEZD design |
-| `output folder` | empty | Where surveys and exports go; empty means `Documents\Dirt Town Surveys` |
+| `output folder` | empty | Where surveys and exports go; empty means `Documents\Dirt Town Surveys` (the map's **FILES** button opens it) |
 | `survey spacing` | `0.5` | Metres between original-ground points (0.25 to 10) |
 | `edit step` | `0.1` | Metres one raise or lower moves a stick |
 | `road half width` | `4` | How far from a road's centreline counts as on the road, for cut / fill |
@@ -49,6 +49,13 @@ Edit it in Notepad and save; the game picks up changes within a second. The ones
 | `curve radius` | `15` | Radius in metres a new bend starts with |
 | `curve stick spacing` | `5` | Metres between the numbered rings along a curve (1 to 100) |
 | `origin easting`, `origin northing` | `0` | False origin added to your coordinates |
+
+### Where your files are
+
+Everything the mod writes goes to `Documents\Dirt Town Surveys` (unless you set `output folder`): exports, share
+files, the original-ground snapshot and curve radii. The folder and its `import` subfolder are made the first time a
+map loads. The map's **FILES** button opens it in Explorer, and **Ctrl+J** with nothing to import opens the `import`
+folder. Nothing goes into the game's folder, so a game update or reinstall keeps your work.
 
 ## The survey slip
 
@@ -270,11 +277,15 @@ Press the **EDIT** button on the map's toolbar. It needs `stakeout from = sticks
   or let go outside the map, to cancel.
 - **Right-click** an empty place to add a stick there, at the ground height. The new stick is selected, so
   **Num8** / **Num2** can raise or lower it next.
-- The **ADD** button picks the colour a right-click adds to: **as selected** (the selected stick's colour), or any
-  of the eight. Right-click the button to go back a colour. A colour with no sticks shows a **New pad / New road**
-  button: its first stick starts a new pad or road of that kind.
+- The **ADD TO** button opens a list of the eight colours, each with what it is (pad or road) and how many sticks
+  it has; **as selected** adds to the selected stick's colour. Next to it, **IS: PAD / IS: ROAD** shows the kind
+  of that colour (a colour keeps the kind it was made as). An empty colour shows **STARTS: PAD / STARTS: ROAD**
+  instead: click it to choose, and the first right-click starts a new pad or road of that kind.
 - **DELETE** (the button, or the Delete key) pulls the selected stick out. A **middle-click** on any stick pulls
   that one.
+- The legend (top left of the map) lists every colour in use with its kind and stick count. A selected stick gets
+  a card (top right): its position, mark height, ground now and original ground with cut / fill, and for a road
+  the distance and grade to the sticks either side. Hover a button for a tip.
 - **CLEAR <colour>** removes every stick of the selected stick's colour. Click it twice within 3 seconds (it asks
   "Sure?"). One **Num0** puts them all back.
 

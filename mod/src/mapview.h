@@ -81,7 +81,7 @@ struct MapInput {
 
 // what the player did (MapState::events)
 struct MapEvent {
-    enum Kind { None, Select, Move, Add, Delete, Clear };
+    enum Kind { None, Select, Move, Add, Delete, Clear, Folder };   // Folder: the FILES button (open the output folder)
     Kind kind = None;
     size_t stake = size_t(-1);                            // Design order, as stake::Design::At counts
     double x = 0, z = 0, y = std::numeric_limits<double>::quiet_NaN();   // game coordinates, height
@@ -441,7 +441,26 @@ inline void DrawContours(ImDrawList* dl, const std::vector<contour::Seg>& segs, 
     }
 }
 
-// a toolbar button, on the next line when it does not fit
+// a tooltip on the paper's colours (the last item, hovered a moment; disabled items too)
+inline void Tip(const char* t) {
+    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) return;
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, ImGui::ColorConvertU32ToFloat4(paper::kPaper));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImGui::ColorConvertU32ToFloat4(paper::kInk));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(paper::kInk));
+    {
+        paper::Font f(paper::fLabel, paper::kSmall);
+        if (ImGui::BeginTooltip()) { ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28); ImGui::TextUnformatted(t); ImGui::PopTextWrapPos(); ImGui::EndTooltip(); }
+    }
+    ImGui::PopStyleColor(3);
+}
+
+// what each of the game's 8 stick colours holds: sticks, and whether it is a pad or a road
+struct Group { int sticks = 0, pads = 0, roads = 0; };
+inline const char* KindOf(const Group& g) {
+    return !g.sticks ? "empty" : g.pads && g.roads ? "pad + road" : g.pads ? "pad" : "road";
+}
+inline const char* const kColourNames[8] = {"Red", "Blue", "Yellow", "Green", "Black", "Purple", "Pink", "Cyan"};
+
 // a toolbar button, on the same row while it fits; minW (a label's width) keeps a button whose label changes from
 // moving the ones after it; newRow starts a row
 inline bool Tool(const char* label, bool on, float full, float* used, const char* minW = nullptr, bool newRow = false) {
@@ -469,6 +488,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     st.lastFrame = frame;
     size_t selFeature = 0, selPoint = 0;
     const bool hasSel = in.design && in.design->At(in.selected, &selFeature, &selPoint);
+    Group grp[8];
+    if (in.design) for (auto& ft : in.design->f)
+        if (ft.area >= 0 && ft.area < 8 && !ft.pts.empty()) { Group& g = grp[ft.area]; g.sticks += int(ft.pts.size()); (ft.pad ? g.pads : g.roads)++; }
     auto stickEvent = [&](MapEvent::Kind kind, size_t i) {      // about stick i, where it is now
         size_t fi = 0, pi = 0;
         if (!in.design || !in.design->At(i, &fi, &pi)) return;
@@ -504,45 +526,90 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         {
             const float full = ImGui::GetContentRegionAvail().x;
             float used = 0;
-            if (Tool("Centre on me", st.follow, full, &used)) st.follow = true;
-            if (Tool("Fit design", false, full, &used)) { fit = true; st.follow = false; }
-            if (Tool("Contours", st.contours, full, &used)) st.contours = !st.contours;
-            if (Tool("Proposed", st.proposed, full, &used)) st.proposed = !st.proposed;
-            if (Tool("Cut / fill", st.tint, full, &used)) st.tint = !st.tint;
+            if (Tool("Centre on me", st.follow, full, &used)) st.follow = true; Tip("Keep the map centred on you as you move.");
+            if (Tool("Fit design", false, full, &used)) { fit = true; st.follow = false; } Tip("Zoom to show every stick.");
+            if (Tool("Contours", st.contours, full, &used)) st.contours = !st.contours; Tip("Ground contours (brown). The step button sets the interval.");
+            if (Tool("Proposed", st.proposed, full, &used)) st.proposed = !st.proposed; Tip("Design contours (purple): the surface the sticks make.");
+            if (Tool("Cut / fill", st.tint, full, &used)) st.tint = !st.tint; Tip("Tint the design: red = cut (ground above design), blue = fill.");
             if (in.original) {                                 // always there with a capture, so nothing after it moves
                 ImGui::BeginDisabled(!st.tint);
                 if (Tool(st.tintOrig ? "vs original##tv" : "vs now##tv", false, full, &used, "vs original")) st.tintOrig = !st.tintOrig;
+                Tip("Cut / fill against the ground as it is now, or against the original ground captured when the site first loaded.");
                 ImGui::EndDisabled();
             }
-            if (Tool("Curves", st.curves, full, &used)) st.curves = !st.curves;
+            if (Tool("Curves", st.curves, full, &used)) st.curves = !st.curves; Tip("Road bends: PC / PT points and curve rings.");
             static const char* const steps[5] = {"Step auto##step", "Step 0.5##step", "Step 1##step", "Step 2##step", "Step 5##step"};
             st.step = std::clamp(st.step, 0, 4);
             if (Tool(steps[st.step], false, full, &used, "Step auto")) st.step = (st.step + 1) % 5;
+            Tip("Contour interval. Auto picks one from the zoom.");
             if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); st.clearArm = -1; }
+            Tip("Edit sticks on the map: drag to move (Shift snaps to a curve ring), right-click to add, middle-click or Delete to remove. Num0 undoes.");
+            if (Tool("Files", false, full, &used)) st.events.push_back(MapEvent{MapEvent::Folder});
+            Tip("Open the mod's folder: exports (Ctrl+E), share files, the original ground, and the import folder for designs from other players.");
             if (st.edit) {
                 // the colour a right-click adds to: as the selected stick, or one of the 8 (an empty one starts a new
                 // pad or road)
-                static const char* const cols[9] = {"Add: as selected##add", "Add: red##add", "Add: blue##add", "Add: yellow##add", "Add: green##add",
-                                                    "Add: black##add", "Add: purple##add", "Add: pink##add", "Add: cyan##add"};
-                static const char* const names[8] = {"Red", "Blue", "Yellow", "Green", "Black", "Purple", "Pink", "Cyan"};
                 st.addColour = std::clamp(st.addColour, -1, 7);
-                // the edit tools: a row of their own, every button a fixed width, so nothing moves as they change
-                if (Tool(cols[st.addColour + 1], st.addColour >= 0, full, &used, "Add: as selected", true)) st.addColour = st.addColour >= 7 ? -1 : st.addColour + 1;
-                if (ImGui::IsItemClicked(1)) st.addColour = st.addColour <= -1 ? 7 : st.addColour - 1;   // right-click: back
-                bool empty = false;                            // the chosen colour has no sticks: a new pad or road
+                const int selArea0 = hasSel ? in.design->f[selFeature].area : -1;
+                // the colour a right-click adds to, picked from a list that shows what each colour is
+                char lab[64];
+                if (st.addColour < 0) snprintf(lab, sizeof lab, "Add to: as selected  v##add");
+                else snprintf(lab, sizeof lab, "Add to: %s  v##add", kColourNames[st.addColour]);
+                const bool openList = Tool(lab, st.addColour >= 0, full, &used, "Add to: as selected  v", true);
+                const ImVec2 r0 = ImGui::GetItemRectMin(), r1 = ImGui::GetItemRectMax();
+                Tip("The colour a right-click adds a stick to. Pick an empty colour to start a new pad or road.");
                 if (st.addColour >= 0) {
-                    char tag; const ImU32 c = FeatureCol(std::string(names[st.addColour]), &tag);
-                    const ImVec2 r0 = ImGui::GetItemRectMin(), r1 = ImGui::GetItemRectMax();
+                    char tag; const ImU32 c = FeatureCol(std::string(kColourNames[st.addColour]), &tag);
                     ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(r0.x + 3 * k, r1.y - 5 * k), ImVec2(r1.x - 3 * k, r1.y - 2 * k), c);
-                    empty = true;
-                    if (in.design) for (auto& ft : in.design->f) if (ft.area == st.addColour && !ft.pts.empty()) empty = false;
                 }
-                ImGui::BeginDisabled(!empty);
-                if (Tool(st.addRoad ? "New road##kind" : "New pad##kind", false, full, &used, "New road")) st.addRoad = !st.addRoad;
-                ImGui::EndDisabled();
+                if (openList) ImGui::OpenPopup("##addlist");
+                ImGui::SetNextWindowPos(ImVec2(r0.x, r1.y + 2 * k));
+                ImGui::PushStyleColor(ImGuiCol_PopupBg, ImGui::ColorConvertU32ToFloat4(kPaper));
+                ImGui::PushStyleColor(ImGuiCol_Border, ImGui::ColorConvertU32ToFloat4(kInk));
+                ImGui::PushStyleColor(ImGuiCol_Header, ImGui::ColorConvertU32ToFloat4(Col(kInk, 0.16f)));
+                ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImGui::ColorConvertU32ToFloat4(Col(kInk, 0.10f)));
+                ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImGui::ColorConvertU32ToFloat4(Col(kInk, 0.22f)));
+                ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, Px(2));
+                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8 * k, 8 * k));
+                if (ImGui::BeginPopup("##addlist")) {
+                    Font f(fLabel, kLabel);
+                    const float rowW = 300 * k, sw = 18 * k;
+                    for (int i = -1; i < 8; i++) {
+                        char row[96];
+                        if (i < 0) snprintf(row, sizeof row, "As selected%s%s##r", selArea0 >= 0 ? ": " : "", selArea0 >= 0 ? kColourNames[selArea0] : "");
+                        else if (!grp[i].sticks) snprintf(row, sizeof row, "%-7s  empty: new pad or road##r%d", kColourNames[i], i);
+                        else snprintf(row, sizeof row, "%-7s  %s, %d stick%s##r%d", kColourNames[i], KindOf(grp[i]), grp[i].sticks, grp[i].sticks == 1 ? "" : "s", i);
+                        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
+                        if (ImGui::Selectable(row, st.addColour == i, 0, ImVec2(rowW, 0))) st.addColour = i;
+                        const ImVec2 q0 = ImGui::GetItemRectMin(), q1 = ImGui::GetItemRectMax();
+                        if (i >= 0) {
+                            char tg; const ImU32 c = FeatureCol(std::string(kColourNames[i]), &tg);
+                            const float cy = std::floor((q0.y + q1.y) * 0.5f);
+                            ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(q0.x - sw - 4 * k, cy - 6 * k), ImVec2(q0.x - 4 * k, cy + 6 * k), c);
+                            ImGui::GetWindowDrawList()->AddRect(ImVec2(q0.x - sw - 4 * k, cy - 6 * k), ImVec2(q0.x - 4 * k, cy + 6 * k), kInk);
+                        }
+                    }
+                    ImGui::EndPopup();
+                }
+                ImGui::PopStyleVar(2);
+                ImGui::PopStyleColor(5);
+                // what the colour is: a pad or a road (fixed by how it was made); an empty colour picks what it starts
+                const int cur = st.addColour >= 0 ? st.addColour : selArea0;
+                const bool empty = st.addColour >= 0 && !grp[st.addColour].sticks;
+                if (empty) {
+                    if (Tool(st.addRoad ? "Starts: road##kind" : "Starts: pad##kind", true, full, &used, "Is: pad + road")) st.addRoad = !st.addRoad;
+                    Tip("This colour has no sticks: the first right-click starts a new one of this kind. Click to switch pad / road.");
+                } else {
+                    char kl[48]; snprintf(kl, sizeof kl, "Is: %s##kind", cur >= 0 ? KindOf(grp[cur]) : "--");
+                    ImGui::BeginDisabled(true);
+                    Tool(kl, false, full, &used, "Is: pad + road");
+                    ImGui::EndDisabled();
+                    Tip("A colour stays the kind it was made as (pad or road). To change it, clear the colour and start it again.");
+                }
                 ImGui::BeginDisabled(!hasSel);
                 if (Tool("Delete", false, full, &used)) wantDelete = true;
                 ImGui::EndDisabled();
+                Tip("Remove the selected stick (or middle-click any stick, or press Delete).");
                 if (!hasSel) ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), Col(kPaper, 0.65f));
                 const int selArea = hasSel ? in.design->f[selFeature].area : -1;
                 if (st.clearArm >= 0 && (ImGui::GetTime() > st.clearUntil || st.clearArm != selArea)) st.clearArm = -1;
@@ -553,6 +620,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     ImGui::BeginDisabled(!can);
                     const bool hit = Tool(armed ? "Sure? click again##clr" : can ? lab[selArea] : "Clear colour##clr", armed, full, &used, "Sure? click again");
                     ImGui::EndDisabled();
+                    Tip("Remove every stick of the selected stick's colour. Click twice within 3 s. Num0 undoes.");
                     if (can && hit) {
                         if (armed) {
                             MapEvent e{MapEvent::Clear, in.selected}; e.area = selArea;
@@ -856,6 +924,81 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const ImVec2 ts = ImGui::CalcTextSize("N");
             dl->AddText(ImVec2(std::floor(c.x - ts.x * 0.5f), a.y + 2 * k), kInk, "N");
         }
+        {                                                  // legend: what each colour is, and how many sticks
+            Font f(fMonoBold, kSmall);
+            const float lh = std::floor(17 * k), sw = 11 * k;
+            int rows = 0; float w = 0;
+            char t[8][48];
+            for (int i = 0; i < 8; i++) if (grp[i].sticks) {
+                snprintf(t[i], sizeof t[i], "%s %s  %d", kColourNames[i], KindOf(grp[i]), grp[i].sticks);
+                w = std::max(w, ImGui::CalcTextSize(t[i]).x); rows++;
+            }
+            if (rows) {
+                const ImVec2 o(a.x + 8 * k, a.y + 8 * k), e(o.x + sw + 18 * k + w, o.y + rows * lh + 10 * k);
+                dl->AddRectFilled(o, e, IM_COL32(246, 236, 196, 235), 3);
+                dl->AddRect(o, e, Col(kInk, 0.6f), 3);
+                float y = o.y + 5 * k;
+                for (int i = 0; i < 8; i++) if (grp[i].sticks) {
+                    char tg; const ImU32 c = FeatureCol(std::string(kColourNames[i]), &tg);
+                    const float cy = y + lh * 0.5f;
+                    dl->AddRectFilled(ImVec2(o.x + 6 * k, cy - 5 * k), ImVec2(o.x + 6 * k + sw, cy + 5 * k), c);
+                    dl->AddRect(ImVec2(o.x + 6 * k, cy - 5 * k), ImVec2(o.x + 6 * k + sw, cy + 5 * k), kInk);
+                    dl->AddText(ImVec2(o.x + sw + 12 * k, y + 1 * k), kInk, t[i]);
+                    y += lh;
+                }
+            }
+        }
+        if (hasSel) {                                      // the selected stick, in full
+            const stake::Feature& ft = in.design->f[selFeature];
+            const stake::P& q = ft.pts[selPoint];
+            char tag; const ImU32 col = FeatureCol(ft.name, &tag);
+            const size_t num = q.n ? size_t(q.n) : selPoint + 1, ring = stake::Ring(ft);
+            std::vector<std::pair<std::string, std::string>> rows;
+            char v[80];
+            auto row = [&](const char* l, const char* val) { rows.emplace_back(l, val); };
+            if (ft.pad) snprintf(v, sizeof v, "%s, %s", selPoint < ring ? "outline" : "inside", selPoint < ring ? "corner" : "peak / dip");
+            else snprintf(v, sizeof v, "stick %zu of %zu", num, ft.pts.size());
+            row(ft.pad ? "PAD" : "ROAD", v);
+            snprintf(v, sizeof v, "%.2f", q.x + in.e0); row("E", v);
+            snprintf(v, sizeof v, "%.2f", -q.z + in.n0); row("N", v);
+            snprintf(v, sizeof v, "%.2f", q.y); row("MARK", v);
+            float gy = 0;
+            if (in.ground && in.ground(float(q.x), float(q.z), &gy) && std::isfinite(gy)) {
+                char cf[32]; snprintf(v, sizeof v, "%.2f  %s", gy, CutFill(gy - q.y, cf, sizeof cf)); row("GROUND", v);
+            }
+            float oy = 0;
+            if (in.original && in.original(float(q.x), float(q.z), &oy) && std::isfinite(oy)) {
+                char cf[32]; snprintf(v, sizeof v, "%.2f  %s", oy, CutFill(oy - q.y, cf, sizeof cf)); row("ORIGINAL", v);
+            }
+            auto leg = [&](const char* l, const stake::P& o) {
+                const double h = std::hypot(o.x - q.x, o.z - q.z);
+                if (h < 1e-3) return;
+                snprintf(v, sizeof v, "%.1f m  %+.1f%%", h, 100 * (o.y - q.y) / h); row(l, v);
+            };
+            if (!ft.pad) {
+                if (selPoint > 0) leg("TO PREV", ft.pts[selPoint - 1]);
+                if (selPoint + 1 < ring) leg("TO NEXT", ft.pts[selPoint + 1]);
+            }
+            if (in.aligns) for (auto& al : *in.aligns)
+                if (al.feature == selFeature) for (auto& bd : al.bends) if (bd.id == q.id && bd.n == q.n && !bd.note.empty()) row("BEND", bd.note.c_str());
+            char head[64]; snprintf(head, sizeof head, "%c%zu  %s", tag, num, ft.name.c_str());
+            float lw = 0, vw = 0, hw;
+            { Font f(fBold, kCaps); for (auto& r : rows) lw = std::max(lw, ImGui::CalcTextSize(r.first.c_str()).x); }
+            { Font f(fMonoBold, kSmall); for (auto& r : rows) vw = std::max(vw, ImGui::CalcTextSize(r.second.c_str()).x); }
+            { Font f(fBlack, kLabel); hw = ImGui::CalcTextSize(head).x; }
+            const float lh = std::floor(18 * k), w = std::max(lw + vw + 26 * k, hw + 30 * k);
+            const ImVec2 o(b.x - 12 * k - w, a.y + 66 * k), e(b.x - 12 * k, o.y + 30 * k + rows.size() * lh + 6 * k);
+            dl->AddRectFilled(o, e, IM_COL32(246, 236, 196, 242), 3);
+            dl->AddRect(o, e, kInk, 3, 0, Px(1.5f));
+            dl->AddRectFilled(ImVec2(o.x, o.y), ImVec2(o.x + 5 * k, e.y), col, 3);
+            { Font f(fBlack, kLabel); dl->AddText(ImVec2(o.x + 12 * k, o.y + 5 * k), kInk, head); }
+            float y = o.y + 30 * k;
+            for (auto& r : rows) {
+                { Font f(fBold, kCaps); dl->AddText(ImVec2(o.x + 12 * k, y + 2 * k), kMuted, r.first.c_str()); }
+                { Font f(fMonoBold, kSmall); dl->AddText(ImVec2(e.x - 8 * k - ImGui::CalcTextSize(r.second.c_str()).x, y), kInk, r.second.c_str()); }
+                y += lh;
+            }
+        }
         {                                                  // scale bar
             const double len = NiceStep(90 * k / st.ppm);
             const float w = float(len * st.ppm), x = a.x + 14 * k, y = b.y - 14 * k;
@@ -939,7 +1082,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     const char* note = "";
                     if (in.aligns) for (auto& al : *in.aligns)
                         if (al.feature == fi) for (auto& bd : al.bends) if (bd.id == q.id && bd.n == q.n) note = bd.note.c_str();
-                    snprintf(line, sizeof line, "%s %zu: mark %.2f  %s%s%s", ft.name.c_str(), q.n ? size_t(q.n) : pi + 1, q.y, cf, *note ? "  -  " : "", note);
+                    snprintf(line, sizeof line, "%s %zu: mark %.2f  %s%s%s%s", ft.name.c_str(), q.n ? size_t(q.n) : pi + 1, q.y, cf, *note ? "  -  " : "", note,
+                             st.edit ? "  -  drag to move, middle-click deletes" : "  -  click to select");
                 }
             } else {
                 char state[64] = "";
@@ -947,7 +1091,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 else if (st.groundNext.w) snprintf(state, sizeof state, "reading the ground %d%%", int(100 - 100 * st.groundNext.left / std::max<size_t>(st.groundNext.Size(), 1)));
                 else if (st.egStep > 0) snprintf(state, sizeof state, "contours every %g m", st.egStep);
                 snprintf(line, sizeof line, "%s%s%s", state, *state ? "  -  " : "",
-                         st.edit ? "EDIT: drag a stick to move it, right-click to add one, Delete removes the selected"
+                         st.edit ? "EDIT: drag to move, right-click adds, middle-click or Delete removes, Num0 undoes"
                                  : "drag to pan, wheel to zoom, click a stick to select it");
             }
             Dim(line);

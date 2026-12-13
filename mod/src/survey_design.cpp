@@ -18,6 +18,7 @@
 #include "eg.h"
 #include <map>
 #include <shlobj.h>
+#include <shellapi.h>
 #include <intrin.h>
 #include <algorithm>
 #include <array>
@@ -875,9 +876,9 @@ static void ExportDesign() {
         if ((f ? fclose(f) : -1) == 0 && ok) shareName = sp.substr(sp.rfind('\\') + 1);
         else ml->Log(MOD, "export: could not write the share file %s", sp.c_str());
     }
-    if (single) Say("Design exported to %s (%d one-stick feature(s) only in the .csv files: a feature line needs 2)", name.c_str(), single);
-    else if (!shareName.empty()) Say("Design exported: %zu stick(s) to %s; share %s", g_design.Stakes(), name.c_str(), shareName.c_str());
-    else Say("Design exported: %zu feature(s), %zu stick(s) to %s", g_design.f.size(), g_design.Stakes(), name.c_str());
+    if (single) Say("Design exported to %s (%d one-stick feature(s) only in the .csv files: a feature line needs 2)", dir.c_str(), single);
+    else if (!shareName.empty()) Say("Design exported: %zu stick(s) to %s. Share file: %s (in %s; the map's FILES button opens it)", g_design.Stakes(), dir.c_str(), shareName.c_str(), OutputRoot().c_str());
+    else Say("Design exported: %zu feature(s), %zu stick(s) to %s", g_design.f.size(), g_design.Stakes(), dir.c_str());
     if (!shareName.empty()) ml->Log(MOD, "export: share file %s\\%s (another player puts it in their <output>\\import folder)", OutputRoot().c_str(), shareName.c_str());
     Grid og;                                                  // and the original ground as a surface beside it
     if (EgToSurvey(dir, name + "_original_ground", &og)) WriteAsync(std::move(og));
@@ -893,6 +894,26 @@ static std::vector<ImpOp> g_impOps; static size_t g_impAt = 0; static ULONGLONG 
 static std::vector<Was> g_impAdded, g_impRemoved;           // the undo step: added first (pulled), then removed (planted back)
 static int g_impPlanted[8], g_impSkipped[8], g_impPulled = 0; static bool g_impMode[8];
 static std::string ImportDir() { return OutputRoot() + "\\import"; }
+// the output folder and its import folder, made when a site loads so a player can find them before exporting anything
+static void PrepareFolders() {
+    const std::string dir = ImportDir();
+    if (!MakeDir(OutputRoot()) || !MakeDir(dir)) { ml->Log(MOD, "folders: cannot make %s", dir.c_str()); return; }
+    const std::string readme = dir + "\\README.txt";
+    if (GetFileAttributesW(W(readme).c_str()) != INVALID_FILE_ATTRIBUTES) return;
+    if (FILE* f = stake::Open(readme, "w")) {
+        fputs("Survey and Design: designs from other players\n\n"
+              "Put a .dtdesign file here (another player makes one with Ctrl+E; it appears in the folder above this one).\n"
+              "In the game, stand on the same map and press Ctrl+J: the first press shows what the newest file holds and which\n"
+              "colours it replaces, a second press within 5 s plants it. Numpad 0 undoes the whole import.\n", f);
+        fclose(f);
+    }
+}
+static void OpenFolder(const std::string& dir) {
+    MakeDir(dir);
+    const HINSTANCE r = ShellExecuteW(nullptr, L"open", W(dir).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    if ((INT_PTR)r <= 32) Say("Cannot open %s", dir.c_str());
+    else Say("Opened %s (alt-tab to it)", dir.c_str());
+}
 static bool NewestShare(std::string* path, FILETIME* when) {
     WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(W(ImportDir() + "\\*").c_str(), &f);
     if (h == INVALID_HANDLE_VALUE) return false;
@@ -976,7 +997,11 @@ static void ImportKey() {
     const std::string dir = ImportDir();
     MakeDir(dir);
     std::string path; FILETIME when{};
-    if (!NewestShare(&path, &when)) { Say("Import: put a .dtdesign file in %s, then press %s", dir.c_str(), key); return; }
+    if (!NewestShare(&path, &when)) {
+        Say("Import: no design file yet. Put a .dtdesign file in %s (opened for you), then press %s", dir.c_str(), key);
+        OpenFolder(dir);
+        return;
+    }
     const std::string file = path.substr(path.rfind('\\') + 1);
     if (GetTickCount64() < g_impArm && path == g_impFile && CompareFileTime(&when, &g_impTime) == 0) { g_impArm = 0; StartImport(); return; }
     FILE* f = stake::Open(path, "rb");
@@ -1266,7 +1291,7 @@ static void Update(uintptr_t site) {
         if (g_egLoaded && !g_egOn && g_egFile != root + "_original_ground.dteg") LoadEg();
         if (g_radiiFile != root + "_curve_radii.txt") LoadRadii();
     }
-    if (site != g_site) { g_site = site; g_anchor = false; g_eg.Cancel(); g_egOn = false; g_egLoaded = false; g_areas = 0; g_undo.clear(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; LoadRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; }   // a new site
+    if (site != g_site) { g_site = site; g_anchor = false; g_eg.Cancel(); g_egOn = false; g_egLoaded = false; g_areas = 0; g_undo.clear(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; LoadRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; PrepareFolders(); }   // a new site
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
@@ -1834,7 +1859,7 @@ static void KeysCard(float x, float y) {
             Row(dl, r.what, key[0] ? key : "none", key[0] ? kInk : kMuted);
         }
         Rule();
-        Note("Numpad keys need Num Lock on. Change keys in mod_configs\\survey_design.ini.");
+        Note("Map, EDIT on: drag moves a stick, right-click adds, middle-click deletes. Numpad keys need Num Lock on. Change keys in mod_configs\\survey_design.ini.");
     }
     ImGui::End();
     ImGui::PopStyleVar();
@@ -1846,6 +1871,7 @@ static void MapMouse() { if (g_mapOpen != g_mapFree) { g_mapFree = g_mapOpen; ml
 // the map's EDIT mode: drag a stick to move it, right-click to add one (selected stick's colour), DELETE to pull one
 static void MapEdit(const mapview::MapEvent& e) {
     if (e.kind == mapview::MapEvent::Select) { g_stake = e.stake; return; }
+    if (e.kind == mapview::MapEvent::Folder) { PrepareFolders(); OpenFolder(OutputRoot()); return; }
     if (!g_live) {
         if (g_fromSticks) Say("Map editing: plant one stick with the game's stick tool first (the mod finds the sticks from it)");
         else Say("Map editing works on the game's sticks: set stakeout from = sticks");
@@ -1906,38 +1932,6 @@ static void MapFrame(uintptr_t site, const Hud& h) {
     MapMouse();
 }
 
-// F8 diagnosis: game memory near the site that holds a point behind the camera pivot (see OnFrame)
-static bool RawRead(uintptr_t a, void* out, size_t n) {
-    __try { memcpy(out, (void*)a, n); return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-}
-static void EyeScan(uintptr_t site, const DtCam& c) {
-    int n = 0;
-    auto behind = [&](double x, double y, double z, double* along) {
-        const double dx = x - c.eye[0], dy = y - c.eye[1], dz = z - c.eye[2];
-        const double a = -(dx * c.fwd[0] + dy * c.fwd[1] + dz * c.fwd[2]);
-        const double d2 = dx * dx + dy * dy + dz * dz, perp2 = d2 - a * a;
-        *along = a;
-        return std::isfinite(d2) && a > 2 && a < 40 && perp2 < 16;
-    };
-    for (intptr_t o = -0x400000; o < 0x400000 && n < 80; o += 0x1000) {
-        const uintptr_t pg = site + o;
-        MEMORY_BASIC_INFORMATION mi;
-        if (!VirtualQuery((void*)pg, &mi, sizeof mi) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
-            !(mi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY))) continue;
-        static uint8_t buf[0x1000 + 32];
-        if (!RawRead(pg, buf, sizeof buf) && !RawRead(pg, buf, 0x1000)) continue;
-        for (int i = 0; i + 24 <= 0x1000 && n < 80; i += 4) {
-            double a;
-            if ((i & 7) == 0) {
-                double d3[3]; memcpy(d3, buf + i, 24);
-                if (behind(d3[0], d3[1], d3[2], &a)) { ml->Log(MOD, "eye scan site%+lld double: %.3f %.3f %.3f (%.2f m back)", (long long)(o + i), d3[0], d3[1], d3[2], a); n++; }
-            }
-            float f3[3]; memcpy(f3, buf + i, 12);
-            if (behind(f3[0], f3[1], f3[2], &a)) { ml->Log(MOD, "eye scan site%+lld float: %.3f %.3f %.3f (%.2f m back)", (long long)(o + i), f3[0], f3[1], f3[2], a); n++; }
-        }
-    }
-    ml->Log(MOD, "eye scan: %d candidate(s) behind pivot %.3f %.3f %.3f", n, c.eye[0], c.eye[1], c.eye[2]);
-}
 static void OnFrame(uintptr_t site) {
     if (!site) return;
     Update(site);
@@ -1950,13 +1944,8 @@ static void OnFrame(uintptr_t site) {
             if (DtCamera(site, &c)) {
                 const double yaw = std::atan2(c.fwd[0], -c.fwd[2]) * 180 / 3.14159265358979, pitch = std::asin(std::clamp(double(c.fwd[1]), -1.0, 1.0)) * 180 / 3.14159265358979;
                 ml->Log(MOD, "camera at F8 (%s): eye %.3f %.3f %.3f forward %.4f %.4f %.4f (yaw %.2f pitch %.2f) fov %.2f roll %.2f",
-                        dtg::g_gameCam ? "render camera" : "search", c.eye[0], c.eye[1], c.eye[2], c.fwd[0], c.fwd[1], c.fwd[2], yaw, pitch, c.fov, c.roll * 180 / 3.14159265358979);
+                        dtg::g_gameCamUsed ? "render camera" : "fallback search", c.eye[0], c.eye[1], c.eye[2], c.fwd[0], c.fwd[1], c.fwd[2], yaw, pitch, c.fov, c.roll * 180 / 3.14159265358979);
             } else ml->Log(MOD, "camera at F8: none");
-            // diagnosis (machines): the render camera's eye reads as the machine's pivot here, but the F8 dump (same
-            // block, other point in the frame) has the chase eye behind it. Log double / float triples 2..40 m
-            // behind the pivot along -forward (within 4 m of that line), within 4 MB of the site, to find a copy
-            DtCam k{};
-            if (DtCamera(site, &k)) EyeScan(site, k);
         }
         f8 = down;
     }

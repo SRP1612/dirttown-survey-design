@@ -151,13 +151,14 @@ inline bool CamFind(uintptr_t site) {            // luau_bridge.cpp:835-849
 struct DtCam { double eye[3]; float fwd[3]; float fov; float roll; };
 namespace dtg {
 inline bool g_gameCam = false;                     // set by DtGameInit when the 5c25 bytes match
+inline bool g_gameCamUsed = false;                 // the last DtCamera read the render camera (not the search's fallback)
 inline bool GameCam(uintptr_t site, DtCam* c) {
     double e[4]; float a[6];
     __try { memcpy(e, (void*)(site + 0x35BA0), 32); memcpy(a, (void*)(site + 0x35BA0 + 0x20), 24); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-    for (int i = 0; i < 4; i++) if (!std::isfinite(e[i])) return false;
+    for (int i = 0; i < 3; i++) if (!std::isfinite(e[i])) return false;   // +0x18 is not z in a machine (the machine transform's 4th lane)
     for (int i = 0; i < 6; i++) if (!std::isfinite(a[i])) return false;
-    if (fabs(e[0]) > 1e5 || fabs(e[2]) > 1e5 || fabs(e[1]) > 1e4 || fabs(e[3] - e[2]) > 1e-2) return false;
+    if (fabs(e[0]) > 1e5 || fabs(e[2]) > 1e5 || fabs(e[1]) > 1e4) return false;
     if (fabs(a[0]) > 100 || fabs(a[1]) > 1.6f || !(a[2] > 10 && a[2] < 150) || fabs(a[3]) > 6.5f || !(a[4] > 0.001f && a[4] < 5)) return false;
     const float cp = std::cos(a[1]);
     for (int i = 0; i < 3; i++) c->eye[i] = e[i];
@@ -263,7 +264,7 @@ inline bool DtMapRect(uintptr_t site, DtMap* out) {
 
 // The game's camera this frame: eye (world x, y, z), unit forward, vertical FOV in degrees, roll in radians.
 //  1. build 5c25: the render camera itself, site + 0x35BA0 (the main loop's "lea rax, [r12 + 0x35BA0]" at
-//     0x89A6A7, checked at start). Eye = 3 doubles (+0x18 repeats z), then floats yaw, pitch (radians; yaw 0 =
+//     0x89A6A7, checked at start). Eye = 3 doubles (+0x18 repeats z on foot only), then floats yaw, pitch (radians; yaw 0 =
 //     north = -Z, +pi/2 = east), fov (degrees), roll (radians), near, far. The F8 dump's [camera] block is read
 //     from here (forward = (sin yaw cos pitch, sin pitch, -cos yaw cos pitch)), and the 3D scene is drawn from
 //     it after the chase camera's smoothing, so it is right in machines too (research/overlay_vehicle_2026-12-13.md).
@@ -272,7 +273,8 @@ inline bool DtMapRect(uintptr_t site, DtMap* out) {
 inline bool DtCamera(uintptr_t site, DtCam* c) {
     using namespace dtg;
     if (!site || !c) return false;
-    if (g_gameCam && GameCam(site, c)) return true;
+    g_gameCamUsed = g_gameCam && GameCam(site, c);
+    if (g_gameCamUsed) return true;
     if (!CamFind(site)) return false;
     __try {
         uintptr_t p = site + g_camOff;
