@@ -52,9 +52,9 @@ Edit it in Notepad and save; the game picks up changes within a second. The ones
 
 ### Where your files are
 
-Everything the mod writes goes to `Documents\Dirt Town Surveys` (unless you set `output folder`): exports, share
-files, the original-ground snapshot and curve radii. The folder and its `import` subfolder are made the first time a
-map loads. The map's **FILES** button opens it in Explorer, and **Ctrl+J** with nothing to import opens the `import`
+Everything the mod writes goes to `Documents\Dirt Town Surveys` (unless you set `output folder`): `share\` (your
+designs to send), `import\` (designs you were sent), `civil3d\` (CAD files), plus the original-ground snapshot and
+curve radii. The folders and a README are made the first time a map loads. The map's **FILES** button opens it in Explorer, and **Ctrl+J** with nothing to import opens the `import`
 folder. Nothing goes into the game's folder, so a game update or reinstall keeps your work.
 
 ## The survey slip
@@ -283,7 +283,8 @@ Press the **EDIT** button on the map's toolbar. It needs `stakeout from = sticks
   instead: click it to choose, and the first right-click starts a new pad or road of that kind.
 - **DELETE** (the button, or the Delete key) pulls the selected stick out. A **middle-click** on any stick pulls
   that one.
-- The legend (top left of the map) lists every colour in use with its kind and stick count. A selected stick gets
+- The legend (top left of the map) lists every colour in use with its kind and stick count. Click a row to hide
+  or show that colour in the world overlay (Ctrl+O); hidden rows say `(hidden)`. A selected stick gets
   a card (top right): its position, mark height, ground now and original ground with cut / fill, and for a road
   the distance and grade to the sticks either side. Hover a button for a tip.
 - **CLEAR <colour>** removes every stick of the selected stick's colour. Click it twice within 3 seconds (it asks
@@ -309,42 +310,38 @@ dig; elsewhere they use the ground as it is now.
 If the sticks change after measuring, the slip says so. Press **Ctrl+B** again to measure again, or to hide the
 numbers. Side slopes are not counted yet (how the game shapes edges is not known).
 
-## Export for Civil 3D
+## Export and share
 
-1. Show the sticks or design you want (the `stakeout from` setting).
-2. Press **Ctrl+E**.
-3. Find `<output folder>\<site>_design_<date-time>\`:
+**Ctrl+E** (or **EXPORT** on the map) saves the sticks you see. It writes two things into the output folder
+(`Documents\Dirt Town Surveys` unless you changed `output folder`; the map's **FILES** button opens it):
 
-| File | Use |
-|---|---|
-| `<name>.xml` | LandXML feature lines (`GreenPad`, `BlackRoad`): Civil 3D **Insert > LandXML**, or import back with `dt_sticks.py` |
-| `<name>.csv` | PNEZD points with descriptions such as `GREEN PAD` |
-| `<name>.sticks.csv` | For `dt_sticks.py import` |
-| `<name>_original_ground.*` | With a captured original ground: LandXML TIN surface, PNEZD points, `.asc` grid and a shaded `.png` |
+| Folder | What | Who it is for |
+|---|---|---|
+| `share\` | `<site>_<date-time>.dtdesign`: one small file that is the whole design | Send it to another player |
+| `civil3d\<site>_design_<date-time>\` | LandXML feature lines, PNEZD csv, `dt_sticks.py` csv, original ground surface | Civil 3D / CAD |
 
-Ctrl+E also writes a share file, `<output folder>\<site>_<date-time>.dtdesign` (see below).
+There is nothing else to export. The `import\` folder is only for files other players send you.
 
-## Share a design
+### Send a design to another player
 
-Send your pads and roads to another player (Nexus, Discord, a USB stick): they plant the same sticks in their own
-game, on the same site.
+1. Show the game's sticks (`stakeout from = sticks`) and press **Ctrl+E**.
+2. Open the output folder (**FILES** on the map), go into `share\`, and send the newest `.dtdesign` file (Nexus,
+   Discord, a USB stick). It is plain text: one line per stick (colour, pad / road, position and height in the
+   game's own coordinates, so the `origin` settings do not matter), with the site's name at the top.
 
-**Export (you).** Show the game's sticks (`stakeout from = sticks`) and press **Ctrl+E**. Besides the Civil 3D
-folder, it writes `<output folder>\<site>_<date-time>.dtdesign`, e.g. `Documents\Dirt Town Surveys\red_hill_20261213-140200.dtdesign`.
-That one file is the design: post or send it. It is plain text (one line per stick: colour, pad / road, position
-and height in the game's own coordinates, so the `origin` settings do not matter), with the site's name at the top.
+### Plant a design someone sent you
 
-**Import (the other player).**
-
-1. Put the file in `<output folder>\import\` (`Documents\Dirt Town Surveys\import\` unless you changed `output folder`).
-   Press **Ctrl+J** once and the mod makes the folder and tells you where it is. With several files there, the
-   newest is used. A `.sticks.csv` from an export works too.
+1. Put their `.dtdesign` file in the `import\` folder (**FILES** on the map, then `import`; **Ctrl+J** with an empty
+   folder opens it for you). With several files there, the newest is used. A `.sticks.csv` works too.
 2. Load the same site, set `stakeout from = sticks`, and plant one stick with the game's stick tool if you have
    none yet (the mod finds the game's sticks from it).
-3. Press **Ctrl+J**: a note says what the file holds (`Green pad 12, Blue road 30`) and which of your colours it
-   replaces. If it was made on another site, it says so in capitals; you can still import it.
-4. Press **Ctrl+J** again within 5 seconds. The sticks are planted through the game's own stick tool, a few dozen
-   a frame, with a progress note.
+3. Press **Ctrl+J** (or **IMPORT** on the map). Nothing is planted yet: a note says how many sticks the file holds
+   and how many of your colours it replaces, and the IMPORT button turns into **SURE? IMPORT**. If the file was made
+   on another site, the note says so; you can still import it.
+4. Press **Ctrl+J** (or **SURE? IMPORT**) again within 10 seconds. The sticks are planted through the game's own
+   stick tool, a few dozen a frame, with a progress note.
+
+To try it on your own, copy a file from your `share\` folder into your `import\` folder.
 
 **What gets replaced.** Every colour in the file is cleared first, then planted from the file, with its pad or road
 mode. Colours not in the file are left alone. The game's own rules still apply: a stick within 0.5 m of another, or

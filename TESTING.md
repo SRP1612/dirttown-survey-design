@@ -45,22 +45,25 @@ Status key: **new** = never tried in game; **retest** = changed since you last t
 - [ ] 20b. **Cab view on a slope** (C in a machine, parked across a side slope): posts stay upright with the 3D
       sticks. If they lean the opposite way to the screen, tell me (the roll sign is one line).
 
-## Share a design (new)
-- [ ] 21. **Ctrl+E**: `Documents\Dirt Town Surveys\<site>_<date>.dtdesign` appears (plain text).
-- [ ] 22. **Ctrl+J** once with nothing in `...\import\`: it says where the folder is. Copy the `.dtdesign` there.
-- [ ] 23. Change some sticks, then **Ctrl+J**: a summary (colours, counts, "replaces ..."); **Ctrl+J** again within 5 s
-      plants the file's sticks; the game's guide lines redraw.
+## Share a design (retest: new folders)
+- [ ] 21. **Ctrl+E** (or **EXPORT** on the map): the note says `share\<site>_<date>.dtdesign`. In
+      `Documents\Dirt Town Surveys`: `share\` has the .dtdesign, `civil3d\` has the CAD folder, plus a README.
+- [ ] 22. **Ctrl+J** with an empty `import\`: Explorer opens it. Copy the .dtdesign from `share\` into `import\`.
+- [ ] 23. Change some sticks, then **IMPORT** on the map (or Ctrl+J): note "Ctrl+J (or IMPORT on the map) again
+      within 10 s to plant N sticks, replacing M colours"; the button reads **SURE? IMPORT**. Press it again: sticks
+      planted, guide lines redraw.
 - [ ] 24. **Num0** undoes the whole import (your sticks back, pad / road as before).
-- [ ] 25. Edit the `site` line in the file and **Ctrl+J**: it warns "made on ..., not this site" (still allowed).
+- [ ] 25. Edit the `site` line in the file and import: the note says "MADE ON ..." (still allowed).
 
 ## Map UI and files (new)
-- [ ] 27. **Legend** top-left of the map: each colour in use, pad / road, stick count.
+- [ ] 27. **Legend** top-left of the map: each colour in use, pad / road, stick count. **Click a row**: that colour
+      disappears from the Ctrl+O world overlay (row says `(hidden)`, hollow swatch); click again to bring it back.
 - [ ] 28. Click a stick: a **card** top-right with E, N, mark, ground + cut/fill, original + cut/fill, and for a road
       the distance / grade to the neighbours (and the bend note on curves).
 - [ ] 29. EDIT: **ADD TO** opens a list (colour, pad / road, count); pick one. The next button says **IS: ROAD** /
       **IS: PAD** for a colour with sticks, **STARTS: PAD / ROAD** (clickable) for an empty one.
 - [ ] 30. Hover any map button: a tip appears (paper coloured, readable). Footer in EDIT mentions middle-click.
-- [ ] 31. **Files**: your `output folder` setting is now blank (as a new player has it). Load a map: the folder
+- [ ] 31. **Files** (FILES button now sits next to EXPORT / IMPORT): your `output folder` setting is now blank (as a new player has it). Load a map: the folder
       `Documents\Dirt Town Surveys\import` exists with a README. The map's **FILES** button opens
       `Documents\Dirt Town Surveys` in Explorer. Your original ground was copied there, so the slip should still show
       CAPTURED Dec 13 (not a new capture).

@@ -17,10 +17,12 @@ All versions need Dirt Town Mod Loader 3.0.0. Tested on Dirt Town 0.2.0, build `
 - Map: a legend of the colours in use (pad / road, stick count); a card for the selected stick (position, mark,
   ground and original with cut / fill, road grades); ADD TO is a list showing what each colour is; tooltips; a FILES
   button that opens the output folder.
-- Files: `Documents\Dirt Town Surveys` and its `import` folder are made when a map loads; Ctrl+J with nothing to
+- Files: `Documents\Dirt Town Surveys` with `share\` (to send), `import\` (received) and `civil3d\` (CAD), made when a map
+  loads, with a README; EXPORT / IMPORT / FILES buttons on the map; the legend hides or shows a colour in the world
+  overlay; Ctrl+J with nothing to
   import opens that folder; export messages give the full path.
 - Map: cut / fill tint against the original ground or the ground now; the original height in the readout.
-- **Share a design.** Ctrl+E also writes a `<site>_<date>.dtdesign` file; another player drops it in
+- **Share a design.** Ctrl+E also writes `share\<site>_<date>.dtdesign`; another player drops it in
   `<output folder>\import` and presses **Ctrl+J** (twice) to plant the same pads and roads. One undo step takes it back.
 - Ctrl+E also writes the original ground as a LandXML surface.
 - Volumes in m³ or yd³ (`volume units`).

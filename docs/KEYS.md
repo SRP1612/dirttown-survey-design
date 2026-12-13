@@ -15,7 +15,7 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Ctrl+M | `show map` | Open or close the map window (contours, design, curves, sticks; click a stick to select it; EDIT: drag to move, right-click to add (ADD TO picks the colour, or starts a new pad / road), Delete or middle-click to pull; FILES opens the output folder, CLEAR <colour> twice to remove a colour) *(new in 0.4)* |
 | Ctrl+B | `volumes` | Measure cut and fill of the design against the ground; again to hide or re-measure *(new in 0.4)* |
 | Ctrl+E | `export design` | Export the shown sticks or design (LandXML, PNEZD, sticks CSV) and a `.dtdesign` share file |
-| Ctrl+J | `import design` | Import the newest shared design from `<output folder>\import`: once to see what it holds, again within 5 s to plant it; Numpad 0 undoes it *(new in 0.5)* |
+| Ctrl+J | `import design` | Import the newest shared design from `<output folder>\import`: once to see what it holds, again within 10 s to plant it (or IMPORT on the map); Numpad 0 undoes it *(new in 0.5)* |
 | Numpad 9 | `next stake` | Next stake of the selected colour |
 | Numpad 7 | `previous stake` | Previous stake of the selected colour |
 | Numpad 1 | `next colour` | First stake of the next colour |

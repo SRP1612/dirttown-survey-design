@@ -783,10 +783,12 @@ static void SaveRadii() {
 // Every feature of the design shown now (the game's live sticks, or the design file) written for Civil 3D:
 // LandXML feature lines (PlanFeatures, "GreenPad" / "BlackRoad", pads closed) that Civil 3D imports and
 // dt_sticks.py import reads back, a PNEZD csv with "GREEN PAD" descriptions, and dt_sticks.py's own csv.
+static std::string ShareDir(); static std::string CadDir(); static void PrepareFolders();
 static void ExportDesign() {
     if (!g_design.Stakes()) { Say("Export: no design or sticks to write"); return; }
     SiteInfo si = ReadSite();
-    const std::string name = Slug(si.name) + "_design_" + Stamp(), dir = OutputRoot() + "\\" + name;
+    PrepareFolders();
+    const std::string name = Slug(si.name) + "_design_" + Stamp(), dir = CadDir() + "\\" + name;
     if (!MakeDir(dir)) { Say("Export: cannot make %s", dir.c_str()); return; }
     FILE* x = stake::Open((dir + "\\" + name + ".xml"), "w");
     FILE* c = stake::Open((dir + "\\" + name + ".csv"), "w");
@@ -867,46 +869,55 @@ static void ExportDesign() {
                 si.name.c_str(), g_designPath.c_str(), Stamp().c_str(), g_e0, g_n0, name.c_str(), name.c_str(), name.c_str());
         fclose(f);
     }
-    // the share file sits in the output folder itself (easy to find and post): <site>_<stamp>.dtdesign
+    // the share file: <output>\share\<site>_<stamp>.dtdesign, the one file to send to another player
     std::string shareName;
     if (!share.sticks.empty()) {
-        const std::string sp = OutputRoot() + "\\" + Slug(si.name) + "_" + Stamp() + ".dtdesign", text = stake::ShareText(share);
+        const std::string sp = ShareDir() + "\\" + Slug(si.name) + "_" + Stamp() + ".dtdesign", text = stake::ShareText(share);
         FILE* f = stake::Open(sp, "wb");
         const bool ok = f && fwrite(text.data(), 1, text.size(), f) == text.size();
         if ((f ? fclose(f) : -1) == 0 && ok) shareName = sp.substr(sp.rfind('\\') + 1);
         else ml->Log(MOD, "export: could not write the share file %s", sp.c_str());
     }
     if (single) Say("Design exported to %s (%d one-stick feature(s) only in the .csv files: a feature line needs 2)", dir.c_str(), single);
-    else if (!shareName.empty()) Say("Design exported: %zu stick(s) to %s. Share file: %s (in %s; the map's FILES button opens it)", g_design.Stakes(), dir.c_str(), shareName.c_str(), OutputRoot().c_str());
+    else if (!shareName.empty()) Say("Exported %zu sticks. To share: send share\\%s (FILES opens the folder). CAD files are in civil3d.", g_design.Stakes(), shareName.c_str());
     else Say("Design exported: %zu feature(s), %zu stick(s) to %s", g_design.f.size(), g_design.Stakes(), dir.c_str());
-    if (!shareName.empty()) ml->Log(MOD, "export: share file %s\\%s (another player puts it in their <output>\\import folder)", OutputRoot().c_str(), shareName.c_str());
+    if (!shareName.empty()) ml->Log(MOD, "export: share file %s\\%s (another player puts it in their <output>\\import folder); CAD files %s", ShareDir().c_str(), shareName.c_str(), dir.c_str());
     Grid og;                                                  // and the original ground as a surface beside it
     if (EgToSurvey(dir, name + "_original_ground", &og)) WriteAsync(std::move(og));
 }
 
 // ------------------------------------------------------------------ importing a shared design
 // The newest .dtdesign (or .sticks.csv) in <output>\import. First press: what it holds and what it replaces; a
-// second press within 5 s plants it through the game's stick tool, 64 sticks a frame: each colour in the file is
+// second press within 10 s plants it through the game's stick tool, 64 sticks a frame: each colour in the file is
 // cleared first, then planted, its pad / road mode set. One undo step takes it all back.
 static stake::Share g_imp; static std::string g_impFile; static FILETIME g_impTime = {}; static ULONGLONG g_impArm = 0;
 struct ImpOp { int area; bool pull; stake::Stick old; double x, z, y; bool road; };   // pull: old; plant: x z y
 static std::vector<ImpOp> g_impOps; static size_t g_impAt = 0; static ULONGLONG g_impSaid = 0;
 static std::vector<Was> g_impAdded, g_impRemoved;           // the undo step: added first (pulled), then removed (planted back)
 static int g_impPlanted[8], g_impSkipped[8], g_impPulled = 0; static bool g_impMode[8];
-static std::string ImportDir() { return OutputRoot() + "\\import"; }
+static std::string ImportDir() { return OutputRoot() + "\\import"; }   // designs other players sent: Ctrl+J reads them
+static std::string ShareDir() { return OutputRoot() + "\\share"; }     // your designs, to send: Ctrl+E writes them
+static std::string CadDir() { return OutputRoot() + "\\civil3d"; }     // Ctrl+E's LandXML / csv / original-ground files
 // the output folder and its import folder, made when a site loads so a player can find them before exporting anything
 static void PrepareFolders() {
-    const std::string dir = ImportDir();
-    if (!MakeDir(OutputRoot()) || !MakeDir(dir)) { ml->Log(MOD, "folders: cannot make %s", dir.c_str()); return; }
-    const std::string readme = dir + "\\README.txt";
-    if (GetFileAttributesW(W(readme).c_str()) != INVALID_FILE_ATTRIBUTES) return;
-    if (FILE* f = stake::Open(readme, "w")) {
-        fputs("Survey and Design: designs from other players\n\n"
-              "Put a .dtdesign file here (another player makes one with Ctrl+E; it appears in the folder above this one).\n"
-              "In the game, stand on the same map and press Ctrl+J: the first press shows what the newest file holds and which\n"
-              "colours it replaces, a second press within 5 s plants it. Numpad 0 undoes the whole import.\n", f);
-        fclose(f);
-    }
+    const std::string root = OutputRoot();
+    if (!MakeDir(root) || !MakeDir(ImportDir()) || !MakeDir(ShareDir()) || !MakeDir(CadDir())) { ml->Log(MOD, "folders: cannot make them in %s", root.c_str()); return; }
+    auto note = [](const std::string& path, const char* text) {
+        if (GetFileAttributesW(W(path).c_str()) != INVALID_FILE_ATTRIBUTES) return;
+        if (FILE* f = stake::Open(path, "w")) { fputs(text, f); fclose(f); }
+    };
+    note(root + "\\README.txt",
+         "Survey and Design (Dirt Town mod): what is in this folder\n\n"
+         "share\\    Your designs, to send to other players. Ctrl+E (or EXPORT on the map) writes <site>_<date>.dtdesign here.\n"
+         "import\\   Designs other players sent you. Put their .dtdesign file here, then Ctrl+J (or IMPORT on the map) twice.\n"
+         "civil3d\\  For CAD: Ctrl+E also writes LandXML feature lines, csv points and the original ground surface here.\n\n"
+         "<site>_original_ground.dteg   the ground as it was when the map first loaded (cut / fill measure against it)\n"
+         "<site>_curve_radii.txt        the bend radii you set for roads\n"
+         "Keep these two; delete anything else whenever you like.\n");
+    note(ImportDir() + "\\README.txt",
+         "Put a .dtdesign file here (another player makes one with Ctrl+E; it is in their share folder).\n"
+         "In the game, on the same map, press Ctrl+J (or IMPORT on the map): the first press says what the newest file holds\n"
+         "and which colours it replaces; press again within 10 s to plant it. Numpad 0 undoes the whole import.\n");
 }
 static void OpenFolder(const std::string& dir) {
     MakeDir(dir);
@@ -1027,11 +1038,14 @@ static void ImportKey() {
     const bool other = !g_imp.site.empty() && Slug(g_imp.site) != Slug(here);
     ml->Log(MOD, "import: %s, site '%s' (here '%s'), exported %s, mod %s: %s; replaces %s", path.c_str(), g_imp.site.c_str(), here.c_str(),
             g_imp.exported.c_str(), g_imp.mod.c_str(), what.c_str(), repl.empty() ? "nothing" : repl.c_str());
-    g_impArm = GetTickCount64() + 5000;
-    Say("%s%s%s: %s; replaces %s. %s again within 5 s to import", other ? "MADE ON " : "Import ", other ? g_imp.site.c_str() : file.c_str(),
-        other ? ", NOT THIS SITE" : "", what.c_str(), repl.empty() ? "nothing" : repl.c_str(), key);
+    g_impArm = GetTickCount64() + 10000;
+    int nrep = 0; for (int a = 0; a < 8; a++) if (cnt[a] && StickCount(a)) nrep++;
+    char rp[48]; if (nrep) snprintf(rp, sizeof rp, ", replacing %d colour%s", nrep, nrep == 1 ? "" : "s"); else rp[0] = 0;
+    Say("%s (or IMPORT on the map) again within 10 s to plant %zu sticks%s%s%s. (%s)", key, g_imp.sticks.size(), rp,
+        other ? ". MADE ON " : "", other ? g_imp.site.c_str() : "", what.c_str());
 }
 
+static unsigned g_worldHide = 0;                          // colours hidden in the world overlay (the map's legend)
 static bool g_keysCard = false;                            // the card of every key ("show keys")
 static bool g_typing = false; static std::string g_typed; static ULONGLONG g_typedAt = 0;
 // A height typed on the numpad (Num5 opens it): read straight from the keys, so the game's own number keys (its
@@ -1756,6 +1770,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
     dl->ChannelsSplit(2); dl->ChannelsSetCurrent(0); g_lbl.clear(); g_lblOn = true;
     for (size_t fidx : order) {
         const auto& ft = g_design.f[fidx]; const size_t base = start[fidx];
+        if (ft.area >= 0 && ft.area < 8 && ((g_worldHide >> ft.area) & 1)) continue;   // hidden from the map's legend
         const bool focus = g_detail == kFull || (g_detail == kFocus && fidx == selF);   // this colour gets all its text
         const bool legText = focus && g_detail != kStakes;
         const bool stickText = g_detail != kLines;                 // name (and, unless dimmed, height / cut)
@@ -1872,6 +1887,14 @@ static void MapMouse() { if (g_mapOpen != g_mapFree) { g_mapFree = g_mapOpen; ml
 static void MapEdit(const mapview::MapEvent& e) {
     if (e.kind == mapview::MapEvent::Select) { g_stake = e.stake; return; }
     if (e.kind == mapview::MapEvent::Folder) { PrepareFolders(); OpenFolder(OutputRoot()); return; }
+    if (e.kind == mapview::MapEvent::Export) { ExportDesign(); return; }
+    if (e.kind == mapview::MapEvent::Import) { ImportKey(); return; }
+    if (e.kind == mapview::MapEvent::World) {
+        if (e.area < 0 || e.area > 7) return;
+        g_worldHide ^= 1u << e.area;
+        Say("World overlay: %s %s", stake::kStickCol[e.area], (g_worldHide >> e.area) & 1 ? "hidden" : "shown");
+        return;
+    }
     if (!g_live) {
         if (g_fromSticks) Say("Map editing: plant one stick with the game's stick tool first (the mod finds the sticks from it)");
         else Say("Map editing works on the game's sticks: set stakeout from = sticks");
@@ -1917,6 +1940,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
+        in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm;
         if (g_live && gfn::g_ok) in.exact = [](size_t f, double x, double z, double* y) {   // the game's own surface
             float h; if (f >= g_design.f.size() || g_design.f[f].area < 0 || !gfn::Height(g_areas, g_design.f[f].area, x, z, &h)) return false;
             *y = h; return true; };

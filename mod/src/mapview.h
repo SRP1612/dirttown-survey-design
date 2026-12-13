@@ -66,6 +66,8 @@ struct MapInput {
     const stake::Design* design = nullptr;
     const std::vector<align::Alignment>* aligns = nullptr;
     size_t selected = size_t(-1);                        // the selected stick, in Design order
+    unsigned worldHide = 0;                              // colours (bit = area) hidden in the world overlay
+    bool importArmed = false;                            // IMPORT pressed once: the next press plants it
     bool have = false;                                   // px, pz are good
     double px = 0, pz = 0;
     float heading = 0; bool headingOk = false;           // compass degrees: 0 = north = -z, 90 = east = +x
@@ -81,7 +83,9 @@ struct MapInput {
 
 // what the player did (MapState::events)
 struct MapEvent {
-    enum Kind { None, Select, Move, Add, Delete, Clear, Folder };   // Folder: the FILES button (open the output folder)
+    enum Kind { None, Select, Move, Add, Delete, Clear, Folder, Export, Import, World };
+    // Folder / Export / Import: the FILES / EXPORT / IMPORT buttons. World: a legend row clicked, area = the colour to
+    // show or hide in the world overlay
     Kind kind = None;
     size_t stake = size_t(-1);                            // Design order, as stake::Design::At counts
     double x = 0, z = 0, y = std::numeric_limits<double>::quiet_NaN();   // game coordinates, height
@@ -162,6 +166,7 @@ struct MapState {
     // editing
     bool edit = false;                                   // the EDIT button
     int addColour = -1; bool addRoad = false;
+    ImVec4 legend[8] = {};                               // the legend's rows on screen last frame (x0, y0, x1, y1)
     int clearArm = -1; double clearUntil = 0;           // CLEAR pressed once for this colour, until this time            // edit mode: the colour a right-click adds to (-1: the selected stick's)
     double snapDist = 3;                                 // metres: Shift-drag snaps to a ring this near
     std::vector<MapEvent> events;                        // what the player did in the last Draw
@@ -442,8 +447,7 @@ inline void DrawContours(ImDrawList* dl, const std::vector<contour::Seg>& segs, 
 }
 
 // a tooltip on the paper's colours (the last item, hovered a moment; disabled items too)
-inline void Tip(const char* t) {
-    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) return;
+inline void TipNow(const char* t) {
     ImGui::PushStyleColor(ImGuiCol_PopupBg, ImGui::ColorConvertU32ToFloat4(paper::kPaper));
     ImGui::PushStyleColor(ImGuiCol_Border, ImGui::ColorConvertU32ToFloat4(paper::kInk));
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(paper::kInk));
@@ -452,6 +456,9 @@ inline void Tip(const char* t) {
         if (ImGui::BeginTooltip()) { ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28); ImGui::TextUnformatted(t); ImGui::PopTextWrapPos(); ImGui::EndTooltip(); }
     }
     ImGui::PopStyleColor(3);
+}
+inline void Tip(const char* t) {
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) TipNow(t);
 }
 
 // what each of the game's 8 stick colours holds: sticks, and whether it is a pad or a road
@@ -544,8 +551,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Tip("Contour interval. Auto picks one from the zoom.");
             if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); st.clearArm = -1; }
             Tip("Edit sticks on the map: drag to move (Shift snaps to a curve ring), right-click to add, middle-click or Delete to remove. Num0 undoes.");
+            if (Tool("Export", false, full, &used)) st.events.push_back(MapEvent{MapEvent::Export});
+            Tip("Save the sticks (Ctrl+E): a share file in the share folder (send it to another player) and Civil 3D files in the civil3d folder.");
+            if (Tool(in.importArmed ? "Sure? import##imp" : "Import##imp", in.importArmed, full, &used, "Sure? import")) st.events.push_back(MapEvent{MapEvent::Import});
+            Tip("Plant a design another player sent you (Ctrl+J). Put their .dtdesign file in the import folder first (FILES opens it). Press once to see what it holds, again to plant it. Num0 undoes.");
             if (Tool("Files", false, full, &used)) st.events.push_back(MapEvent{MapEvent::Folder});
-            Tip("Open the mod's folder: exports (Ctrl+E), share files, the original ground, and the import folder for designs from other players.");
+            Tip("Open the mod's folder in Explorer: share (your exports to send), import (designs you were sent), civil3d (CAD files).");
             if (st.edit) {
                 // the colour a right-click adds to: as the selected stick, or one of the 8 (an empty one starts a new
                 // pad or road)
@@ -687,9 +698,22 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         const double fwant = st.egStep > 0 ? st.egStep : want;
         if (st.design.w && (st.fgDirty || st.fgWant != fwant)) { st.fgStep = TraceCapped(st.design, fwant, fgCap, st.fgSegs); st.fgWant = fwant; st.fgDirty = false; }
 
+        // ---- a legend row under the mouse: a click shows / hides that colour in the world overlay
+        int legendRow = -1;
+        if (hov) for (int i = 0; i < 8; i++) {
+            const ImVec4& r = st.legend[i];
+            if (r.z > r.x && mouse.x >= r.x && mouse.x < r.z && mouse.y >= r.y && mouse.y < r.w) legendRow = i;
+        }
+        if (legendRow >= 0) {
+            char tt[96]; snprintf(tt, sizeof tt, "Click: %s %s in the world overlay (Ctrl+O)", (in.worldHide >> legendRow) & 1 ? "show" : "hide", kColourNames[legendRow]);
+            TipNow(tt);
+            if (released && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0] <= 16 * k * k) {
+                MapEvent e{MapEvent::World}; e.area = legendRow; st.events.push_back(e);
+            }
+        }
         // ---- the sticks under the mouse
         int hover = -1;
-        if (hov && in.design) {
+        if (hov && in.design && legendRow < 0) {
             float best = 11 * k * 11 * k; int idx = 0;
             for (auto& ft : in.design->f) for (auto& q : ft.pts) {
                 const ImVec2 s = P(q.x, q.z);
@@ -739,7 +763,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
         if (held >= 0) hover = held;
-        if (st.edit && released && hov && hover < 0 && ImGui::IsMouseReleased(1) && !io.MouseDown[0] && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k) {
+        if (st.edit && released && hov && hover < 0 && legendRow < 0 && ImGui::IsMouseReleased(1) && !io.MouseDown[0] && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k) {
             const double x = P.X(mouse.x), z = P.Z(mouse.y);
             float gy = 0; const bool g = in.ground && in.ground(float(x), float(z), &gy);
             MapEvent e{MapEvent::Add, hasSel ? in.selected : size_t(-1), x, z, g ? double(gy) : std::numeric_limits<double>::quiet_NaN()};
@@ -924,13 +948,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const ImVec2 ts = ImGui::CalcTextSize("N");
             dl->AddText(ImVec2(std::floor(c.x - ts.x * 0.5f), a.y + 2 * k), kInk, "N");
         }
-        {                                                  // legend: what each colour is, and how many sticks
+        {                                                  // legend: each colour, its kind and sticks; click: show / hide in the world
             Font f(fMonoBold, kSmall);
-            const float lh = std::floor(17 * k), sw = 11 * k;
+            const float lh = std::floor(18 * k), sw = 11 * k;
             int rows = 0; float w = 0;
-            char t[8][48];
-            for (int i = 0; i < 8; i++) if (grp[i].sticks) {
-                snprintf(t[i], sizeof t[i], "%s %s  %d", kColourNames[i], KindOf(grp[i]), grp[i].sticks);
+            char t[8][64];
+            for (int i = 0; i < 8; i++) {
+                st.legend[i] = ImVec4(0, 0, 0, 0);
+                if (!grp[i].sticks) continue;
+                snprintf(t[i], sizeof t[i], "%s %s  %d%s", kColourNames[i], KindOf(grp[i]), grp[i].sticks, (in.worldHide >> i) & 1 ? "  (hidden)" : "");
                 w = std::max(w, ImGui::CalcTextSize(t[i]).x); rows++;
             }
             if (rows) {
@@ -939,11 +965,17 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 dl->AddRect(o, e, Col(kInk, 0.6f), 3);
                 float y = o.y + 5 * k;
                 for (int i = 0; i < 8; i++) if (grp[i].sticks) {
+                    const bool off = (in.worldHide >> i) & 1;
                     char tg; const ImU32 c = FeatureCol(std::string(kColourNames[i]), &tg);
+                    st.legend[i] = ImVec4(o.x, y, e.x, y + lh);
+                    if (Inside(mouse, ImVec2(o.x, y), ImVec2(e.x, y + lh))) dl->AddRectFilled(ImVec2(o.x + 2 * k, y), ImVec2(e.x - 2 * k, y + lh), Col(kInk, 0.10f));
                     const float cy = y + lh * 0.5f;
-                    dl->AddRectFilled(ImVec2(o.x + 6 * k, cy - 5 * k), ImVec2(o.x + 6 * k + sw, cy + 5 * k), c);
-                    dl->AddRect(ImVec2(o.x + 6 * k, cy - 5 * k), ImVec2(o.x + 6 * k + sw, cy + 5 * k), kInk);
-                    dl->AddText(ImVec2(o.x + sw + 12 * k, y + 1 * k), kInk, t[i]);
+                    if (off) dl->AddRect(ImVec2(o.x + 6 * k, cy - 5 * k), ImVec2(o.x + 6 * k + sw, cy + 5 * k), c, 0, 0, Px(2));
+                    else {
+                        dl->AddRectFilled(ImVec2(o.x + 6 * k, cy - 5 * k), ImVec2(o.x + 6 * k + sw, cy + 5 * k), c);
+                        dl->AddRect(ImVec2(o.x + 6 * k, cy - 5 * k), ImVec2(o.x + 6 * k + sw, cy + 5 * k), kInk);
+                    }
+                    dl->AddText(ImVec2(o.x + sw + 12 * k, y + 1 * k), off ? kMuted : kInk, t[i]);
                     y += lh;
                 }
             }
