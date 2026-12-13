@@ -15,6 +15,7 @@
 #include "align.h"
 #include "volumes.h"
 #include "mapview.h"
+#include "gamefn.h"
 #include <map>
 #include <shlobj.h>
 #include <intrin.h>
@@ -43,6 +44,7 @@ struct Hud {
     // stakeout
     bool design = false; char designName[96] = ""; char designErr[96] = "";
     size_t stakes = 0, features = 0, stakeIdx = 0, mostInFeature = 0; char stakeName[64] = ""; double sx = 0, sz = 0, sy = 0;
+    bool gameH = false; float gameHv = 0; char gameHOn[24] = "";   // the game's own design height (gamefn T2)
     double dist = 0, bearing = 0; bool here = false; double hereDesign = 0; char hereOn[64] = "";
     int corner = 0;                       // 0 top left, 1 top right, 2 bottom left, 3 bottom right
     bool job = false; size_t done = 0, total = 0; bool writing = false;
@@ -910,6 +912,27 @@ static void Update(uintptr_t site) {
         if (!g_live && was) { g_typing = false; g_designPath.clear(); g_liveSig = 0; g_nextSettings = 0; }   // back to the save file
         if (g_stake >= g_design.Stakes()) g_stake = 0;
     } else if (g_live) { g_live = false; g_liveSig = 0; }
+    {   // gamefn T0 / T1: the game's stick object, logged when found and again 2 s later (its tick must have risen)
+        static uintptr_t logged = 0; static ULONGLONG at = 0; static int32_t tick0 = 0;
+        if (g_areas && g_areas != logged) {
+            gfn::Probe pr;
+            if (gfn::Read(g_areas, &pr)) {
+                ml->Log(MOD, "gamefn T0: tick %d gen %u (at tick %u) tool area %u height-mode %d/%u take %u net %u", pr.tick, pr.gen, pr.genTick,
+                        pr.selArea, pr.heightArea, pr.heightId, pr.take, pr.net);
+                ml->Log(MOD, "gamefn T0: ctx step %.4f [1..4] %g %g %g %g reach %g pick %g min gap %g crease %g; grid %g %g %g",
+                        pr.ctx[0], pr.ctx[1], pr.ctx[2], pr.ctx[3], pr.ctx[4], pr.ctx[5], pr.ctx[6], pr.ctx[7], pr.ctx[8], pr.grid[0], pr.grid[1], pr.grid[2]);
+                for (int a = 0; a < 8; a++)
+                    ml->Log(MOD, "gamefn T1: area %d tris %zu nbrs %zu loop %zu road order %zu", a, pr.tris[a], pr.nbrs[a], pr.loop[a], pr.order[a]);
+                tick0 = pr.tick; at = GetTickCount64();
+            } else ml->Log(MOD, "gamefn T0: reads failed at areas-0x1610");
+            logged = g_areas;
+        }
+        if (at && GetTickCount64() - at > 2000) {
+            gfn::Probe pr;
+            if (gfn::Read(g_areas, &pr)) ml->Log(MOD, "gamefn T0: 2 s later tick %d (+%d), gen %u", pr.tick, pr.tick - tick0, pr.gen);
+            at = 0;
+        }
+    }
     double p[3];
     bool have = ml->PlayerPos(site, p) != 0;
     float elev = 0; bool ground = have && DtGround(site, float(p[0]), float(p[2]), &elev);
@@ -1008,6 +1031,9 @@ static void Update(uintptr_t site) {
             g_hud.bearing = std::fmod(std::atan2(dx, -dz) * 180.0 / 3.14159265358979 + 360.0, 360.0);
             double dy; std::string on;
             g_hud.here = stake::Elevation(g_design, p[0], p[2], g_roadHalf, &dy, &on);
+            float gh = 0;                                         // the game's own height of the selected colour here
+            g_hud.gameH = g_live && ft.area >= 0 && gfn::Height(g_areas, ft.area, p[0], p[2], &gh);
+            g_hud.gameHv = gh; snprintf(g_hud.gameHOn, sizeof g_hud.gameHOn, "%s", ft.name.c_str());
             g_hud.hereDesign = dy; snprintf(g_hud.hereOn, sizeof g_hud.hereOn, "%s", on.c_str());
         }
     }
@@ -1443,6 +1469,10 @@ static void OnFrame(uintptr_t site) {
                 if (std::fabs(d) < 0.03) Row(dl, "HERE", "ON GRADE", IM_COL32(40, 120, 50, 255));
                 else { snprintf(v, sizeof v, "%s %.2f", d > 0 ? "CUT" : "FILL", std::fabs(d)); Row(dl, "HERE", v, d > 0 ? kRed : IM_COL32(40, 80, 160, 255)); }
             } else Row(dl, "HERE", "off design");
+            if (h.gameH) {                                         // gamefn T2: the game's design height, selected colour
+                snprintf(v, sizeof v, "%.3f", h.gameHv); Row(dl, "GAME DESIGN", v, IM_COL32(120, 60, 160, 255));
+                if (h.ground) { double d = h.elev - h.gameHv; snprintf(v, sizeof v, "%s %.2f", d > 0 ? "CUT" : "FILL", std::fabs(d)); Row(dl, "GAME HERE", v, IM_COL32(120, 60, 160, 255)); }
+            }
             Rule();
         } else if (h.designErr[0]) { Note(h.designErr); Rule(); }
         snprintf(v, sizeof v, "%d", h.shots); Row(dl, "SHOTS", v);
@@ -1475,6 +1505,7 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID) {
     DisableThreadLibraryCalls(hi);
     if (!(ml = MLBind())) return TRUE;
     bool ground = DtGameInit(ml, MOD);
+    gfn::Init(ml, MOD);
     bool f = ml->Subscribe(MOD, ML_FRAME, (void*)&OnFrame);
     char k1[24] = "", k2[24] = "", k3[24] = "";
     ml->KeyName(MOD, "show hud", k1, sizeof k1); ml->KeyName(MOD, "spot shot", k2, sizeof k2); ml->KeyName(MOD, "area survey", k3, sizeof k3);
