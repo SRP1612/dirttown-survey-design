@@ -515,6 +515,30 @@ static void Undo() {
     Say("Undone: %d stick(s) back", n);
 }
 
+// Bend radii the player chose, kept per site in <output>\<site>_curve_radii.txt ("key radius" lines), so they
+// survive a restart. Keys hold the colour and the stick's id, which the game never reuses.
+static std::string g_radiiFile;
+static void LoadRadii() {
+    g_radius.clear();
+    g_radiiFile = OutputRoot() + "\\" + Slug(ReadSite().name) + "_curve_radii.txt";
+    FILE* f = fopen(g_radiiFile.c_str(), "r");
+    if (!f) return;
+    unsigned long long k; double r;
+    while (fscanf(f, "%llu %lf", &k, &r) == 2) if (std::isfinite(r) && r > 0 && r < 10000) g_radius[k] = r;
+    fclose(f);
+    if (!g_radius.empty()) ml->Log(MOD, "curve radii: %zu from %s", g_radius.size(), g_radiiFile.c_str());
+}
+static void SaveRadii() {
+    if (g_radiiFile.empty() || g_radiiFile.size() < 21 || g_radiiFile.compare(g_radiiFile.size() - 21, 21, "\\site_curve_radii.txt") == 0)
+        g_radiiFile = OutputRoot() + "\\" + Slug(ReadSite().name) + "_curve_radii.txt";   // the site's name came late
+    std::string tmp = g_radiiFile + ".tmp";
+    FILE* f = fopen(tmp.c_str(), "w");
+    if (!f) return;
+    for (auto& kv : g_radius) fprintf(f, "%llu %g\n", (unsigned long long)kv.first, kv.second);
+    fclose(f);
+    MoveFileExA(tmp.c_str(), g_radiiFile.c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+
 // Every feature of the design shown now (the game's live sticks, or the design file) written for Civil 3D:
 // LandXML feature lines (PlanFeatures, "GreenPad" / "BlackRoad", pads closed) that Civil 3D imports and
 // dt_sticks.py import reads back, a PNEZD csv with "GREEN PAD" descriptions, and dt_sticks.py's own csv.
@@ -651,7 +675,7 @@ static void EditKeys(bool have, const double* pos) {
         double cur = b->want, to = cur;
         if (rup) { for (double r : R) if (r > cur + 1e-6) { to = r; break; } }
         else for (int i = int(sizeof R / sizeof *R) - 1; i >= 0; i--) if (R[i] < cur - 1e-6) { to = R[i]; break; }
-        g_radius[BendKey(ft.area, fi, q)] = to;
+        g_radius[BendKey(ft.area, fi, q)] = to; SaveRadii();
         Say("%c%d curve radius %g m", tag, q.n, to);
         return;
     }
@@ -760,7 +784,7 @@ static void Update(uintptr_t site) {
         AcquireSRWLockExclusive(&g_lk); note.swap(g_pending); ReleaseSRWLockExclusive(&g_lk);
         if (!note.empty()) Say("%s", note.c_str());
     }
-    if (site != g_site) { g_site = site; g_anchor = false; g_shotDir.clear(); g_jobOn = false; g_areas = 0; g_undo.clear(); }   // a new site
+    if (site != g_site) { g_site = site; g_anchor = false; g_shotDir.clear(); g_jobOn = false; g_areas = 0; g_undo.clear(); LoadRadii(); }   // a new site
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;

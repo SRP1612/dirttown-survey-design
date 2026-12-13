@@ -216,7 +216,7 @@ one at the **PT**. A road needs 3 or more sticks to get a curve.
 7. Select each new stick and press **Num6**. It moves onto the nearest ring (within 30 m), at the ring's place
    and height. A ring is filled in once a stick of another colour stands on it.
 
-The radius you choose for a bend is not saved: after restarting the game, bends go back to `curve radius`.
+The radius you choose for a bend is kept per site in `<output folder>\<site>_curve_radii.txt`, so it survives a restart.
 The radius keys are meant for grade sticks (`stakeout from = sticks`), not design files. Both colours count towards
 the game's limit of 256 sticks. Set `road curves = off` to hide the guide.
 
