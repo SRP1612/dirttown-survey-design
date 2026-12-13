@@ -55,6 +55,8 @@ struct MapInput {
     double roadHalf = 4;
     uint64_t site = 0;                                   // any value that changes with the site: drops the caches
     std::function<bool(float x, float z, float* y)> ground;
+    // optional: the exact design height of feature (index in design) at (x, z), e.g. the game's own surface
+    std::function<bool(size_t feature, double x, double z, double* y)> exact;
 };
 
 // samples at the multiples of `cell`, so grids of one cell size share their points
@@ -260,7 +262,10 @@ inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, doub
         std::string on;
         st.designNext.Fill(std::max(st.designPerFrame, 1), [&](double x, double z) {
             double y = 0;
-            return stake::Elevation(*in.design, x, z, in.roadHalf, &y, &on) ? float(y) : std::numeric_limits<float>::quiet_NaN();
+            if (!stake::Elevation(*in.design, x, z, in.roadHalf, &y, &on)) return std::numeric_limits<float>::quiet_NaN();
+            if (in.exact) for (size_t i = 0; i < in.design->f.size(); i++)
+                if (in.design->f[i].name == on) { double ey; if (in.exact(i, x, z, &ey) && std::isfinite(ey)) y = ey; break; }
+            return float(y);
         });
         if (!st.designNext.left) {
             st.design = std::move(st.designNext); st.designNext = Grid();

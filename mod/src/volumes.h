@@ -22,6 +22,8 @@ namespace vol {
 
 // ground height at (x, z); false (or a non-finite height) = no reading there
 using Ground = std::function<bool(float x, float z, float* y)>;
+// optional: the exact design height of a feature at (x, z) (the game's own surface); false = keep the mod's
+using Exact = std::function<bool(int feature, double x, double z, double* y)>;
 
 struct Params {
     double cell = 0.5;          // grid size, m
@@ -288,9 +290,11 @@ public:
     // complete once Done(); a running total before that
     const Report& Result() const { return r_; }
     const Surface& Design() const { return s_; }
+    void SetExact(Exact e) { exact_ = std::move(e); }   // before Start; kept until changed
     void Cancel() { r_ = Report(); tiles_.clear(); ids_.clear(); tile_ = 0; cell_ = 0; running_ = false; done_ = false; }
 
 private:
+    Exact exact_;
     static constexpr int kTile = 16;
     static constexpr size_t kMaxTiles = 200000;         // about 12 km2 at 0.5 m
     struct Tile { int tx, tz; size_t first, count; };
@@ -308,6 +312,8 @@ private:
         double y = 0;
         float g = 0;
         if (s_.Top(x, z, ids, n, &f, &y)) {
+            double ey;
+            if (exact_ && exact_(f, x, z, &ey) && std::isfinite(ey)) y = ey;   // which feature: ours; its height: exact
             Totals& t = r_.f[f];
             t.cells++; t.area += a;
             if (Surface::Read(ground, x, z, &g, used)) Add(t, g - y, a);

@@ -315,6 +315,7 @@ static double g_anchorX = 0, g_anchorZ = 0; static bool g_anchor = false;
 static Grid g_job; static size_t g_jobNext = 0; static bool g_jobOn = false;
 static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
 static bool g_fromSticks = false, g_live = false; static uint64_t g_liveSig = 0;
+static uintptr_t g_areas = 0;                               // the game's 8 stick areas (see LiveSticks)
 static stake::Design g_design; static std::string g_designPath; static FILETIME g_designTime = {};
 static bool g_curves = true; static double g_curveSpacing = 5, g_curveR = 15;   // road alignments (settings)
 static std::vector<align::Alignment> g_align;              // every road with a bend or a tie-in, rebuilt each frame
@@ -422,6 +423,12 @@ static uint64_t DesignSig() {                                  // changes when a
 static void VolumesKey() {
     if (g_volOn && (g_vol.Running() || DesignSig() == g_volSig)) { g_vol.Cancel(); g_volOn = false; Say("Volumes off"); return; }
     vol::Params pr; pr.roadHalf = g_roadHalf;
+    // live sticks: each cell's height from the game's own design surface (which feature: the mod's footprint)
+    std::vector<int> areaOf; for (auto& ft : g_design.f) areaOf.push_back(ft.area);
+    if (g_live && gfn::g_ok) g_vol.SetExact([areaOf](int f, double x, double z, double* y) {
+        float h; if (f < 0 || f >= (int)areaOf.size() || areaOf[f] < 0 || !gfn::Height(g_areas, areaOf[f], x, z, &h)) return false;
+        *y = h; return true; });
+    else g_vol.SetExact(nullptr);
     if (!g_vol.Start(g_design, pr)) { Say("Volumes: %s", g_vol.Result().error.empty() ? "nothing to measure" : g_vol.Result().error.c_str()); g_volOn = false; return; }
     g_volOn = true; g_volSig = DesignSig();
     Say("Volumes: measuring cut and fill against the ground...");
@@ -446,7 +453,6 @@ static void StepVolumes(uintptr_t site) {
 // thread's stack (not inside the site); each array holds the save's 24-byte records. An empty area: {1, 1, 0, 0, 0}.
 // Found by a rule search of this thread's stack (the frame hook runs on the game thread), re-checked on every read.
 struct Area { uint32_t mode, next; uintptr_t b, e, c; };
-static uintptr_t g_areas = 0;
 static bool AreaRules(const Area& a) {
     if (a.mode > 1 || a.next < 1 || a.next > 1000000) return false;
     if (!a.b) return !a.e && !a.c;
@@ -1434,6 +1440,9 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
+        if (g_live && gfn::g_ok) in.exact = [](size_t f, double x, double z, double* y) {   // the game's own surface
+            float h; if (f >= g_design.f.size() || g_design.f[f].area < 0 || !gfn::Height(g_areas, g_design.f[f].area, x, z, &h)) return false;
+            *y = h; return true; };
         in.ground = [site, rect, m](float x, float z, float* y) {
             if (rect && (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1)) return false;
             return DtGround(site, x, z, y);
@@ -1522,14 +1531,14 @@ static void OnFrame(uintptr_t site) {
             ToStake(dl, h);
             snprintf(v, sizeof v, "%.3f", h.sy); Row(dl, "DESIGN", v);
             if (h.here && h.ground) {
-                double d = h.elev - h.hereDesign;                    // ground above the design: cut
+                // ground above the design: cut. The game's own design height when it is known (what its grid shows)
+                double d = h.elev - (h.gameH ? h.gameHv : h.hereDesign);
                 if (std::fabs(d) < 0.03) Row(dl, "HERE", "ON GRADE", IM_COL32(40, 120, 50, 255));
                 else { snprintf(v, sizeof v, "%s %.2f", d > 0 ? "CUT" : "FILL", std::fabs(d)); Row(dl, "HERE", v, d > 0 ? kRed : IM_COL32(40, 80, 160, 255)); }
             } else Row(dl, "HERE", "off design");
-            if (h.gameH) {                                         // gamefn T2: the game's design height, selected colour
-                if (h.here) { snprintf(v, sizeof v, "%.3f", h.hereDesign); Row(dl, "OURS HERE", v); }
-                snprintf(v, sizeof v, "%.3f", h.gameHv); Row(dl, "GAME DESIGN", v, IM_COL32(120, 60, 160, 255));
-                if (h.ground) { double d = h.elev - h.gameHv; snprintf(v, sizeof v, "%s %.2f", d > 0 ? "CUT" : "FILL", std::fabs(d)); Row(dl, "GAME HERE", v, IM_COL32(120, 60, 160, 255)); }
+            if (h.gameH && h.here && std::fabs(h.gameHv - h.hereDesign) >= 0.01) {
+                // where the mod's own surface model differs from the game's (pads of 4+ corners, road corners)
+                snprintf(v, sizeof v, "%.3f / %.3f", h.gameHv, h.hereDesign); Row(dl, "GAME / MOD", v, IM_COL32(120, 60, 160, 255));
             }
             Rule();
         } else if (h.designErr[0]) { Note(h.designErr); Rule(); }
