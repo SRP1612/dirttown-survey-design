@@ -109,3 +109,7 @@ Last updated: 2026-12-13, by Claude.
     undo row back under EDIT STICKS, LandXML version 0.4, dist/ ignored.
   - Gemini design-surface research FAILED on Gemini quota; relaunch it. Map window agent output (mapview.h) not merged
     yet: wait for its report.
+- Map window merged (5c226bd, untested in game): Ctrl+M ("show map") toggles mapview::Draw; FreeMouse while open,
+  synced right after Update so closing by key frees the mouse at once; click selects a stake. Check in game: clicks /
+  wheel must not reach the game's tools or camera; frame cost (g_map.groundPerFrame 600 filling / 150). Ctrl+M may
+  clash with a game key (not checked). Bend radii now persist per site (<output>\<site>_curve_radii.txt, a43485e).
