@@ -27,6 +27,11 @@ Do these in order on Flower Hill; each step says what the folder should look lik
 - [ ] E8. Open the `.dtdesign` in Notepad, change the `site` line to another name, save, IMPORT: the note says
       "MADE ON <name>" (still allowed). Num0 afterwards.
 
+## Map speed (new)
+- [ ] M1. **Valley**, map open, zoomed out: contours appear almost at once (drawn from the original-ground snapshot),
+      then settle as live reads finish ("reading the ground N%" goes faster than before). Zoom in / out by a step
+      and pan: no blank stretch while it refills. Frame rate should not drop noticeably while it reads.
+
 ## Done
 Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 

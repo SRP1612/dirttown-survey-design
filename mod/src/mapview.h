@@ -46,6 +46,7 @@
 // than the one asked for (the line under the map names the one in use).
 #pragma once
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -121,12 +122,20 @@ struct Grid {
     bool Covers(double x0, double z0, double x1, double z1) const {
         return w && x0 >= X(0) - 1e-6 && z0 >= Z(0) - 1e-6 && x1 <= X(w - 1) + 1e-6 && z1 <= Z(h - 1) + 1e-6;
     }
-    void CopyFrom(const Grid& o) {                       // the samples both hold
-        if (!o.w || o.cell != cell) return;
+    // the samples both hold: the same cell, or one a power of 2 of the other (points at multiples of the larger
+    // cell are in both), so zooming keeps what was read
+    void CopyFrom(const Grid& o) {
+        if (!o.w || !w || !(o.cell > 0)) return;
+        const double r = cell / o.cell;
+        long long up = 1, down = 1;                      // this index -> o's: * up, or / down (when divisible)
+        if (r >= 1) { up = std::llround(r); if (std::fabs(r - double(up)) > 1e-9 || (up & (up - 1))) return; }
+        else { down = std::llround(1 / r); if (std::fabs(1 / r - double(down)) > 1e-9 || (down & (down - 1))) return; }
         for (int j = 0; j < h; j++) {
-            const long long oj = j0 + j - o.j0; if (oj < 0 || oj >= o.h) continue;
+            const long long gj = j0 + j; if (gj % down) continue;
+            const long long oj = gj * up / down - o.j0; if (oj < 0 || oj >= o.h) continue;
             for (int i = 0; i < w; i++) {
-                const long long oi = i0 + i - o.i0; if (oi < 0 || oi >= o.w) continue;
+                const long long gi = i0 + i; if (gi % down) continue;
+                const long long oi = gi * up / down - o.i0; if (oi < 0 || oi >= o.w) continue;
                 const size_t a = size_t(j) * w + i, b = size_t(oj) * o.w + size_t(oi);
                 if (o.done[b] && !done[a]) { y[a] = o.y[b]; done[a] = 1; left--; }
             }
@@ -154,7 +163,8 @@ struct Grid {
 
 struct MapState {
     // tuning
-    int groundPerFrame = 600;                            // ground reads a frame while a grid fills
+    int groundPerFrame = 600;                            // ground reads a frame while a grid fills (at least)
+    double groundMs = 3;                                 // ... and more while the frame has spent less than this (0: no)
     int refreshPerFrame = 150;                           // and after, re-reading it in turn (digging)
     int designPerFrame = 4000;                           // design surface samples a frame
     // view (kept while the window is shut)
@@ -301,10 +311,22 @@ inline void UpdateGround(MapState& st, const MapInput& in, const Box& view, doub
         const double mx = (view.x1 - view.x0) * 0.15, mz = (view.z1 - view.z0) * 0.15;   // room to pan
         Grid g; g.Make(view.x0 - mx, view.z0 - mz, view.x1 + mx, view.z1 + mz, cell);
         g.CopyFrom(st.ground); g.CopyFrom(st.groundNext);
+        // what is not read yet starts as the original ground (a quick lookup in the snapshot), so the contours are
+        // whole at once and only change where the ground has been dug since; the live reads replace it
+        if (in.original)
+            for (size_t a = 0; a < g.Size(); a++) if (!g.done[a]) {
+                float v = 0;
+                if (in.original(float(g.X(int(a % g.w))), float(g.Z(int(a / g.w))), &v) && std::isfinite(v)) g.y[a] = v;
+            }
         st.groundNext = std::move(g);
     }
     if (st.groundNext.w) {
         st.groundNext.Fill(std::max(st.groundPerFrame, 1), read);
+        if (st.groundMs > 0 && st.groundNext.left) {      // the frame has time to spare: keep reading, in chunks
+            const auto t0 = std::chrono::steady_clock::now();
+            while (st.groundNext.left && std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() < st.groundMs)
+                st.groundNext.Fill(128, read);
+        }
         if (!st.groundNext.left) {
             st.ground = std::move(st.groundNext); st.groundNext = Grid();
             st.egDirty = true; st.changed = false; st.refreshAt = 0; st.sincePartial = 0;
@@ -689,11 +711,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (st.proposed || st.tint) UpdateDesign(st, in, view, span);
         const double stepOf[5] = {AutoInterval(span), 0.5, 1, 2, 5};
         const double want = stepOf[st.step];
-        if (st.ground.w) {
-            if (st.egDirty || st.egWant != want) { st.egStep = TraceCapped(st.ground, want, egCap, st.egSegs); st.egWant = want; st.egDirty = false; }
-        } else if (st.groundNext.w && ++st.sincePartial >= 8) {     // the first fill: show it coming
-            st.sincePartial = 0;
-            st.egStep = TraceCapped(st.groundNext, want, egCap, st.egSegs);
+        if (st.groundNext.w) {                             // a grid filling (first view, pan, zoom): show it coming
+            if (++st.sincePartial >= 8 || st.egWant != want) {
+                st.sincePartial = 0;
+                st.egStep = TraceCapped(st.groundNext, want, egCap, st.egSegs); st.egWant = want;
+            }
+        } else if (st.ground.w && (st.egDirty || st.egWant != want)) {
+            st.egStep = TraceCapped(st.ground, want, egCap, st.egSegs); st.egWant = want; st.egDirty = false;
         }
         const double fwant = st.egStep > 0 ? st.egStep : want;
         if (st.design.w && (st.fgDirty || st.fgWant != fwant)) { st.fgStep = TraceCapped(st.design, fwant, fgCap, st.fgSegs); st.fgWant = fwant; st.fgDirty = false; }

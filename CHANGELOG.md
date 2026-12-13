@@ -21,6 +21,8 @@ All versions need Dirt Town Mod Loader 3.0.0. Tested on Dirt Town 0.2.0, build `
   loads, with a README; EXPORT / IMPORT / FILES buttons on the map; the legend hides or shows a colour in the world
   overlay; Ctrl+J with nothing to
   import opens that folder; export messages give the full path.
+- Map: contours fill faster on big maps (time-budgeted reads, samples kept across zoom, the original-ground
+  snapshot drawn while live reads catch up).
 - Map: cut / fill tint against the original ground or the ground now; the original height in the readout.
 - **Share a design.** Ctrl+E also writes `share\<site>_<date>.dtdesign`; another player drops it in
   `<output folder>\import` and presses **Ctrl+J** (twice) to plant the same pads and roads. One undo step takes it back.

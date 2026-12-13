@@ -353,7 +353,22 @@ static void TestDesignChanges() {
     CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Add && r.log[0].stake == size_t(-1));
 }
 
+static void TestGridZoom() {                       // samples kept across a zoom (cell x2 or /2)
+    auto fill = [](mapview::Grid& g) { g.Fill(1 << 30, [](double x, double z) { return float(x * 10 + z); }); };
+    mapview::Grid fine; fine.Make(0, 0, 8, 8, 0.5); fill(fine);
+    mapview::Grid coarse; coarse.Make(0, 0, 8, 8, 1.0); coarse.CopyFrom(fine);
+    CHECK(coarse.left == 0);                         // zoom out: every coarse point was in the fine grid
+    bool ok = true;
+    for (size_t a = 0; a < coarse.Size(); a++) ok = ok && coarse.y[a] == float(coarse.X(int(a % coarse.w)) * 10 + coarse.Z(int(a / coarse.w)));
+    CHECK(ok);
+    mapview::Grid finer; finer.Make(0, 0, 8, 8, 0.25); finer.CopyFrom(fine);
+    CHECK(finer.left == finer.Size() - fine.Size()); // zoom in: every other point, both ways
+    mapview::Grid odd; odd.Make(0, 0, 8, 8, 0.75); odd.CopyFrom(fine);
+    CHECK(odd.left == odd.Size());                   // not a power of 2: nothing shared
+}
+
 int main() {
+    TestGridZoom();
     TestOff();
     TestToolbar();
     TestDrag();
