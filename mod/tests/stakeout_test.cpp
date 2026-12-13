@@ -82,6 +82,23 @@ int main() {
         Check(r.version == 1 && r.site == "Red Hill" && r.exported == "2026-12-13 14:02" && r.mod == "0.5.0", "share: header read back");
         Check(r.sticks.size() == 3 && r.sticks[2].colour == 1 && r.sticks[2].road && std::fabs(r.sticks[2].x + 100.125) < 1e-9 &&
               r.sticks[0].colour == 3 && !r.sticks[0].road && std::fabs(r.sticks[0].y - 5.24) < 1e-9, "share: sticks read back");
+        {   // the map grid and the ground under each stick, and the terrain check
+            stake::Share m = s; m.map = {512, 1024, -256, -512, 0.25};
+            for (auto& k : m.sticks) k.g = k.y - 1;
+            stake::Share q; std::string e2;
+            Check(stake::ReadShare(stake::ShareText(m), &q, &e2) && q.map.Known() && q.map.w == 512 && q.map.oz == -512 &&
+                  std::fabs(q.sticks[1].g - 4.24) < 1e-3, "share: map line and ground column read back");
+            auto same = [](double, double, double* y) { *y = 4.24; return true; };
+            auto far = [](double, double, double* y) { *y = 40; return true; };
+            auto off = [](double, double, double*) { return false; };
+            q.sticks[2].g = 4.24;                             // all three on 4.24 ground
+            Check(stake::TerrainFit(q, q.map, same).verdict == stake::Fit::kSame, "fit: same grid, same ground");
+            Check(stake::TerrainFit(q, stake::ShareMap{}, same).verdict == stake::Fit::kSame, "fit: grid unknown here, same ground");
+            Check(stake::TerrainFit(q, q.map, far).verdict == stake::Fit::kOther, "fit: ground differs");
+            Check(stake::TerrainFit(q, stake::ShareMap{256, 256, 0, 0, 0.25}, same).verdict == stake::Fit::kOther, "fit: another grid");
+            Check(stake::TerrainFit(q, q.map, off).verdict == stake::Fit::kOther, "fit: sticks off this map");
+            Check(stake::TerrainFit(s, stake::ShareMap{}, same).verdict == stake::Fit::kUnsure, "fit: old file, nothing to compare");
+        }
         Check(stake::ReadShare("\xEF\xBB\xBF# Survey and Design design v1\r\nsite  Yard 2 \r\n\r\n# a note\r\nRED , Road, 1, 2, 3\r\nauthor someone\r\n", &r, &err) &&
               r.site == "Yard 2" && r.sticks.size() == 1 && r.sticks[0].colour == 0 && r.sticks[0].road, "share: BOM, CRLF, case, spaces, unknown keys");
         Check(stake::ReadShare("colour,mode,x,z,elev\ngreen,pad,1,2,3\ncyan,road,4,5,6", &r, &err) && r.version == 0 &&

@@ -11,23 +11,37 @@ Status key: **new** = never tried in game; **retest** = changed since you last t
 `valley_original_ground.dteg` (everything else is in `survey_design\surveys\old_documents_2026-12-13`).
 Do these in order on Flower Hill; each step says what the folder should look like after it.
 
-- [ ] E1. **Load Flower Hill.** Folder gains `share\`, `import\` (with `README.txt`), `civil3d\` and `README.txt`.
+- [x ] E1. **Load Flower Hill.** Folder gains `share\`, `import\` (with `README.txt`), `civil3d\` and `README.txt`.
       Slip still shows CAPTURED Dec 13 (no new capture).
-- [ ] E2. **EXPORT** on the map (or Ctrl+E). Note: "Exported N sticks. To share: send share\flower_hill_<time>.dtdesign
+- [x ] E2. **EXPORT** on the map (or Ctrl+E). Note: "Exported N sticks. To share: send share\flower_hill_<time>.dtdesign
       ...". Folder: one `.dtdesign` in `share\`, one `flower_hill_design_<time>\` folder in `civil3d\`. Nothing new
       in the top folder.
-- [ ] E3. **IMPORT** with `import\` empty: note says there is no design file yet, and Explorer opens `import\`.
+- [x ] E3. **IMPORT** with `import\` empty: note says there is no design file yet, and Explorer opens `import\`.
       Copy the `.dtdesign` from `share\` into `import\`.
-- [ ] E4. **Change the design** so you can see the import work: e.g. CLEAR one colour, move a few sticks.
-- [ ] E5. **IMPORT** once: nothing planted yet; note "Ctrl+J (or IMPORT on the map) again within 10 s to plant N
+- [x ] E4. **Change the design** so you can see the import work: e.g. CLEAR one colour, move a few sticks.
+- [x ] E5. **IMPORT** once: nothing planted yet; note "Ctrl+J (or IMPORT on the map) again within 10 s to plant N
       sticks, replacing M colours (...)"; the button reads **SURE? IMPORT**. Wait 10 s: it goes back to IMPORT.
-- [ ] E6. **IMPORT**, then **SURE? IMPORT**: progress note, then "Design imported: N stick(s) planted, M replaced".
+- [x ] E6. **IMPORT**, then **SURE? IMPORT**: progress note, then "Design imported: N stick(s) planted, M replaced".
       The design matches what you exported (cleared colour back, moved sticks back); the game's guide lines redraw.
-- [ ] E7. **Num0** once: your changed design from step 24 comes back exactly.
-- [ ] E8. Open the `.dtdesign` in Notepad, change the `site` line to another name, save, IMPORT: the note says
+- [x ] E7. **Num0** once: your changed design from step 24 comes back exactly.
+- [x ] E8. Open the `.dtdesign` in Notepad, change the `site` line to another name, save, IMPORT: the note says
       "MADE ON <name>" (still allowed). Num0 afterwards.
 
+## Import picker, map check, legend (new)
+- [ ] I1. Export twice (two files in `share\`), copy both into `import\`. Map > **IMPORT**: a panel lists both, newest
+      first, each "same terrain" in green with site, date, sticks. IMPORT again closes it.
+- [ ] I2. **PLANT** on the older one: note says what it plants; the button reads SURE? PLANT; press again: planted.
+      Num0 undoes.
+- [ ] I3. **Wrong map**: load Valley with a Flower Hill file in `import\`: the panel says "made on another map" in
+      red; PLANT warns "MADE ON ANOTHER MAP ... plant anyway" (allowed if pressed twice; Num0 undoes).
+- [ ] I4. Rename the `site` line in a Flower Hill file and import on Flower Hill: still "same terrain".
+- [ ] I5. **Legend**: click a colour's **name**: it gets an outline, ADD TO shows that colour, CLEAR <colour> names it.
+      Click the **box**: world overlay hides / shows it. Tooltips say which part does what.
+- [ ] I6. **CLEAR** works on the active colour without selecting a stick first.
+
 ## Map speed (new)
+- [ ] M2. **Valley** contours: zoomed to ~150 m wide, Step 0.5 should now draw 0.5 m lines (much more detail in the
+      "flat" areas). When too zoomed out it says e.g. **STEP 0.5 > 2** (drawing 2 m lines instead).
 - [ ] M1. **Valley**, map open, zoomed out: contours appear almost at once (drawn from the original-ground snapshot),
       then settle as live reads finish ("reading the ground N%" goes faster than before). Zoom in / out by a step
       and pan: no blank stretch while it refills. Frame rate should not drop noticeably while it reads.

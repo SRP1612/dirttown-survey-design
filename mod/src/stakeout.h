@@ -413,8 +413,11 @@ inline Design LoadSticks(const std::string& path) {
 //   # colour,mode,x,z,y (game coordinates: x east, z south, y height)
 //   green,pad,10.0000,-20.0000,5.2400
 // The plain .sticks.csv of the export (colour,mode,x,z,elev with a header row) reads the same way.
-struct ShareStick { int colour = 0; bool road = false; double x = 0, z = 0, y = 0; };
-struct Share { int version = 0; std::string site, exported, mod; std::vector<ShareStick> sticks; };
+// g: the ground under the stick when it was exported (the original ground where captured), NaN if unknown; with
+// the map's terrain grid (cells, origin, cell size) it lets an import tell the same terrain from another map
+struct ShareStick { int colour = 0; bool road = false; double x = 0, z = 0, y = 0, g = std::numeric_limits<double>::quiet_NaN(); };
+struct ShareMap { long long w = 0, h = 0, ox = 0, oz = 0; double cell = 0; bool Known() const { return w > 0 && h > 0 && cell > 0; } };
+struct Share { int version = 0; std::string site, exported, mod; ShareMap map; std::vector<ShareStick> sticks; };
 inline const int kShareVersion = 1;
 
 inline int ColourIndex(const std::string& name) {
@@ -427,10 +430,12 @@ inline std::string ShareText(const Share& s) {
     if (!s.site.empty()) o += "site " + s.site + "\n";
     if (!s.exported.empty()) o += "exported " + s.exported + "\n";
     if (!s.mod.empty()) o += "mod " + s.mod + "\n";
-    o += "# colour,mode,x,z,y (game coordinates: x east, z south, y height)\n";
     char b[160];
+    if (s.map.Known()) { snprintf(b, sizeof b, "map %lld %lld %lld %lld %g\n", s.map.w, s.map.h, s.map.ox, s.map.oz, s.map.cell); o += b; }
+    o += "# colour,mode,x,z,y[,ground] (game coordinates: x east, z south, y height; ground under the stick)\n";
     for (auto& k : s.sticks) {
-        snprintf(b, sizeof b, "%s,%s,%.4f,%.4f,%.4f\n", Lower(kStickCol[k.colour & 7]).c_str(), k.road ? "road" : "pad", k.x, k.z, k.y);
+        if (std::isfinite(k.g)) snprintf(b, sizeof b, "%s,%s,%.4f,%.4f,%.4f,%.3f\n", Lower(kStickCol[k.colour & 7]).c_str(), k.road ? "road" : "pad", k.x, k.z, k.y, k.g);
+        else snprintf(b, sizeof b, "%s,%s,%.4f,%.4f,%.4f\n", Lower(kStickCol[k.colour & 7]).c_str(), k.road ? "road" : "pad", k.x, k.z, k.y);
         o += b;
     }
     return o;
@@ -461,13 +466,17 @@ inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
             size_t sp = l.find_first_of(" \t");
             std::string k = Lower(l.substr(0, sp)), v = sp == std::string::npos ? "" : trim(l.substr(sp));
             if (k == "site") s.site = v; else if (k == "exported") s.exported = v; else if (k == "mod") s.mod = v;
+            else if (k == "map") {
+                ShareMap m;
+                if (sscanf(v.c_str(), "%lld %lld %lld %lld %lf", &m.w, &m.h, &m.ox, &m.oz, &m.cell) == 5 && m.Known() && m.w < 1000000 && m.h < 1000000) s.map = m;
+            }
             continue;
         }
         std::vector<std::string> f;
         for (size_t a = 0;;) { size_t c = l.find(',', a); f.push_back(trim(l.substr(a, c == std::string::npos ? std::string::npos : c - a))); if (c == std::string::npos) break; a = c + 1; }
         const std::string f0 = Lower(f[0]);
         if (f0 == "colour" || f0 == "color") continue;        // the .sticks.csv header
-        if (f.size() != 5) return fail(line, "expected colour,mode,x,z,y");
+        if (f.size() != 5 && f.size() != 6) return fail(line, "expected colour,mode,x,z,y");
         ShareStick k;
         if ((k.colour = ColourIndex(f[0])) < 0) return fail(line, "unknown colour \"" + f[0] + "\"");
         const std::string m = Lower(f[1]);
@@ -480,6 +489,10 @@ inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
             if (!*t || end == t || *end || !std::isfinite(v[i])) return fail(line, "\"" + f[2 + i] + "\" is not a number");
         }
         k.x = v[0]; k.z = v[1]; k.y = v[2];
+        if (f.size() == 6 && !f[5].empty()) {                 // the ground under it: optional, ignored if odd
+            const char* t = f[5].c_str(); char* end = nullptr; const double g = strtod(t, &end);
+            if (end != t && !*end && std::isfinite(g) && std::fabs(g) < 1e4) k.g = g;
+        }
         if (std::fabs(k.x) >= 1e5 || std::fabs(k.z) >= 1e5 || std::fabs(k.y) >= 1e4) return fail(line, "a stick far off the map");
         if (mode[k.colour] >= 0 && mode[k.colour] != int(k.road)) return fail(line, std::string(kStickCol[k.colour]) + " is both a pad and a road");
         mode[k.colour] = int(k.road);
@@ -489,6 +502,34 @@ inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
     if (s.sticks.empty()) { if (err) *err = "no sticks in the file"; return false; }
     *out = std::move(s);
     return true;
+}
+
+// Is a share file's terrain the map you are on? Compares the map grid (when both are known) and the ground under up to
+// 256 of its sticks with the ground here (ground(x, z, &y): false off the map). Names are not used: custom maps can
+// share a name, and the same map can be loaded under another. kSame: the grid matches (or is unknown) and the ground
+// agrees (median within 0.5 m); kOther: another grid, most sticks off this map, or the ground differs (median over
+// 1.5 m); kUnsure: too little to go on (an old file without ground heights), or in between (a lot dug since).
+struct Fit { enum { kUnsure, kSame, kOther } verdict = kUnsure; bool mapKnown = false, mapSame = false; int compared = 0, outside = 0; double median = std::numeric_limits<double>::quiet_NaN(); };
+template <class G> Fit TerrainFit(const Share& s, const ShareMap& here, G&& ground) {
+    Fit f;
+    f.mapKnown = s.map.Known() && here.Known();
+    f.mapSame = f.mapKnown && s.map.w == here.w && s.map.h == here.h && s.map.ox == here.ox && s.map.oz == here.oz && std::fabs(s.map.cell - here.cell) < 1e-6;
+    std::vector<double> d;
+    const size_t n = s.sticks.size(), step = n > 256 ? n / 256 + 1 : 1;
+    int tried = 0;
+    for (size_t i = 0; i < n; i += step) {
+        tried++;
+        double y = 0;
+        if (!ground(s.sticks[i].x, s.sticks[i].z, &y) || !std::isfinite(y)) { f.outside++; continue; }
+        if (std::isfinite(s.sticks[i].g)) d.push_back(std::fabs(y - s.sticks[i].g));
+    }
+    f.compared = int(d.size());
+    if (!d.empty()) { std::nth_element(d.begin(), d.begin() + d.size() / 2, d.end()); f.median = d[d.size() / 2]; }
+    if (f.mapKnown && !f.mapSame) f.verdict = Fit::kOther;
+    else if (tried && f.outside * 2 > tried) f.verdict = Fit::kOther;
+    else if (f.compared >= 3) f.verdict = f.median <= 0.5 ? Fit::kSame : f.median > 1.5 ? Fit::kOther : Fit::kUnsure;
+    else if (f.mapSame) f.verdict = Fit::kSame;
+    return f;
 }
 
 // the design elevation at (x, z): pads first (inside the ring), then the nearest road within roadHalf

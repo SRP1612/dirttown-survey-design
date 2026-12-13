@@ -47,6 +47,7 @@
 #pragma once
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -63,12 +64,21 @@
 
 namespace mapview {
 
+// a file in the import folder, as the IMPORT panel lists it
+struct ImportItem {
+    std::string file;                                    // the name in the import folder
+    std::string about;                                   // "Flower Hill, 2026-12-13 08:16, 34 sticks: Green pad 8, ..."
+    std::string fit;                                     // "same terrain" / "DIFFERENT TERRAIN" / "can't tell" / the read error
+    int verdict = 0;                                     // 0 can't tell, 1 same terrain, 2 other terrain, -1 unreadable
+};
+
 struct MapInput {
     const stake::Design* design = nullptr;
     const std::vector<align::Alignment>* aligns = nullptr;
     size_t selected = size_t(-1);                        // the selected stick, in Design order
     unsigned worldHide = 0;                              // colours (bit = area) hidden in the world overlay
-    bool importArmed = false;                            // IMPORT pressed once: the next press plants it
+    const std::vector<ImportItem>* imports = nullptr;    // the IMPORT panel's files, newest first
+    int importArmed = -1;                                // the file PLANT was pressed for once (the next press plants it)
     bool have = false;                                   // px, pz are good
     double px = 0, pz = 0;
     float heading = 0; bool headingOk = false;           // compass degrees: 0 = north = -z, 90 = east = +x
@@ -84,8 +94,9 @@ struct MapInput {
 
 // what the player did (MapState::events)
 struct MapEvent {
-    enum Kind { None, Select, Move, Add, Delete, Clear, Folder, Export, Import, World };
-    // Folder / Export / Import: the FILES / EXPORT / IMPORT buttons. World: a legend row clicked, area = the colour to
+    enum Kind { None, Select, Move, Add, Delete, Clear, Folder, Export, Import, World, ImportScan };
+    // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
+    // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
     // show or hide in the world overlay
     Kind kind = None;
     size_t stake = size_t(-1);                            // Design order, as stake::Design::At counts
@@ -177,6 +188,8 @@ struct MapState {
     bool edit = false;                                   // the EDIT button
     int addColour = -1; bool addRoad = false;
     ImVec4 legend[8] = {};                               // the legend's rows on screen last frame (x0, y0, x1, y1)
+    float legendBox = 0;                                 // the swatch column's right edge (a click left of it: show / hide)
+    bool importOpen = false;                             // the IMPORT panel
     int clearArm = -1; double clearUntil = 0;           // CLEAR pressed once for this colour, until this time            // edit mode: the colour a right-click adds to (-1: the selected stick's)
     double snapDist = 3;                                 // metres: Shift-drag snaps to a ring this near
     std::vector<MapEvent> events;                        // what the player did in the last Draw
@@ -569,14 +582,17 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (Tool("Curves", st.curves, full, &used)) st.curves = !st.curves; Tip("Road bends: PC / PT points and curve rings.");
             static const char* const steps[5] = {"Step auto##step", "Step 0.5##step", "Step 1##step", "Step 2##step", "Step 5##step"};
             st.step = std::clamp(st.step, 0, 4);
-            if (Tool(steps[st.step], false, full, &used, "Step auto")) st.step = (st.step + 1) % 5;
-            Tip("Contour interval. Auto picks one from the zoom.");
+            char stepLab[40];                              // the interval asked for, and the one drawn when that is coarser
+            if (st.step > 0 && st.egStep > st.egWant + 1e-9 && st.egWant > 0) snprintf(stepLab, sizeof stepLab, "%.*s > %g##step", int(strcspn(steps[st.step], "#")), steps[st.step], st.egStep);
+            else snprintf(stepLab, sizeof stepLab, "%s", steps[st.step]);
+            if (Tool(stepLab, false, full, &used, "Step 0.5 > 0.5")) st.step = (st.step + 1) % 5;
+            Tip("Contour interval. Auto picks one from the zoom. \"0.5 > 2\": too many lines to draw at this zoom, so 2 m lines are shown; zoom in for 0.5 m.");
             if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); st.clearArm = -1; }
             Tip("Edit sticks on the map: drag to move (Shift snaps to a curve ring), right-click to add, middle-click or Delete to remove. Num0 undoes.");
             if (Tool("Export", false, full, &used)) st.events.push_back(MapEvent{MapEvent::Export});
             Tip("Save the sticks (Ctrl+E): a share file in the share folder (send it to another player) and Civil 3D files in the civil3d folder.");
-            if (Tool(in.importArmed ? "Sure? import##imp" : "Import##imp", in.importArmed, full, &used, "Sure? import")) st.events.push_back(MapEvent{MapEvent::Import});
-            Tip("Plant a design another player sent you (Ctrl+J). Put their .dtdesign file in the import folder first (FILES opens it). Press once to see what it holds, again to plant it. Num0 undoes.");
+            if (Tool("Import##imp", st.importOpen, full, &used)) { st.importOpen = !st.importOpen; if (st.importOpen) st.events.push_back(MapEvent{MapEvent::ImportScan}); }
+            Tip("Plant a design another player sent you: lists the .dtdesign files in the import folder (FILES opens it), with the map each was made on. Num0 undoes an import.");
             if (Tool("Files", false, full, &used)) st.events.push_back(MapEvent{MapEvent::Folder});
             Tip("Open the mod's folder in Explorer: share (your exports to send), import (designs you were sent), civil3d (CAD files).");
             if (st.edit) {
@@ -644,16 +660,16 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ImGui::EndDisabled();
                 Tip("Remove the selected stick (or middle-click any stick, or press Delete).");
                 if (!hasSel) ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), Col(kPaper, 0.65f));
-                const int selArea = hasSel ? in.design->f[selFeature].area : -1;
+                const int selArea = st.addColour >= 0 ? st.addColour : hasSel ? in.design->f[selFeature].area : -1;   // the active colour
                 if (st.clearArm >= 0 && (ImGui::GetTime() > st.clearUntil || st.clearArm != selArea)) st.clearArm = -1;
                 {                                              // every stick of the selected colour: press twice
                     static const char* const lab[8] = {"Clear red##clr", "Clear blue##clr", "Clear yellow##clr", "Clear green##clr",
                                                        "Clear black##clr", "Clear purple##clr", "Clear pink##clr", "Clear cyan##clr"};
-                    const bool can = selArea >= 0 && selArea < 8, armed = can && st.clearArm == selArea;
+                    const bool can = selArea >= 0 && selArea < 8 && grp[selArea].sticks > 0, armed = can && st.clearArm == selArea;
                     ImGui::BeginDisabled(!can);
                     const bool hit = Tool(armed ? "Sure? click again##clr" : can ? lab[selArea] : "Clear colour##clr", armed, full, &used, "Sure? click again");
                     ImGui::EndDisabled();
-                    Tip("Remove every stick of the selected stick's colour. Click twice within 3 s. Num0 undoes.");
+                    Tip("Remove every stick of the active colour (ADD TO, or the selected stick's). Click twice within 3 s. Num0 undoes.");
                     if (can && hit) {
                         if (armed) {
                             MapEvent e{MapEvent::Clear, in.selected}; e.area = selArea;
@@ -662,6 +678,45 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     }
                 }
             }
+        }
+
+        // ---- the IMPORT panel: the files in the import folder, newest first, each with PLANT
+        if (st.importOpen) {
+            Rule();
+            const float full = ImGui::GetContentRegionAvail().x;
+            { Font f(fBold, kCaps); ImGui::TextUnformatted("DESIGNS IN THE IMPORT FOLDER"); }
+            if (!in.imports || in.imports->empty())
+                Dim("None yet. Put a .dtdesign file in the import folder (FILES opens it; another player finds theirs in their share folder), then press IMPORT again.");
+            else {
+                const int shown = std::min<int>(int(in.imports->size()), 5);
+                for (int i = 0; i < shown; i++) {
+                    const ImportItem& it = (*in.imports)[i];
+                    ImGui::PushID(i);
+                    const bool armed = in.importArmed == i;
+                    const char* lab = armed ? "Sure? plant" : "Plant";
+                    const float bw = ButtonW("Sure? plant");
+                    const ImVec2 row = ImGui::GetCursorScreenPos();
+                    {
+                        Font f(fMonoBold, kSmall);
+                        ImGui::TextUnformatted(it.file.c_str());
+                        ImGui::SameLine(0, 10 * k);
+                        const ImU32 c = it.verdict == 1 ? IM_COL32(40, 120, 50, 255) : it.verdict == 0 ? kMuted : kRed;
+                        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(c)); ImGui::TextUnformatted(it.fit.c_str()); ImGui::PopStyleColor();
+                    }
+                    ImGui::PushTextWrapPos(row.x + full - bw - 12 * k); Dim(it.about.c_str()); ImGui::PopTextWrapPos();
+                    const ImVec2 after = ImGui::GetCursorScreenPos();
+                    ImGui::SetCursorScreenPos(ImVec2(row.x + full - bw, row.y + 2 * k));
+                    ImGui::BeginDisabled(it.verdict < 0);
+                    if (paper::Button(lab, ImVec2(bw, 0), armed, kCaps, std::floor(26 * k))) { MapEvent e{MapEvent::Import}; e.stake = size_t(i); st.events.push_back(e); }
+                    ImGui::EndDisabled();
+                    Tip(it.verdict == 2 ? "This file was made on other terrain: its sticks will not sit right here. Press twice to plant anyway."
+                                        : "Press once to see what it replaces, again within 10 s to plant. Num0 undoes the whole import.");
+                    ImGui::SetCursorScreenPos(ImVec2(row.x, std::max(after.y, row.y + 30 * k) + 4 * k));
+                    ImGui::PopID();
+                }
+                if (int(in.imports->size()) > shown) { char t[64]; snprintf(t, sizeof t, "+ %d older file(s) not shown", int(in.imports->size()) - shown); Dim(t); }
+            }
+            Rule();
         }
 
         // ---- the canvas and its input
@@ -705,7 +760,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
 
         // ---- caches
         const bool bigLists = (io.BackendFlags & ImGuiBackendFlags_RendererHasVtxOffset) != 0;   // else 64k vertices
-        const size_t egCap = bigLists ? 12000 : 4000, fgCap = bigLists ? 6000 : 2000;
+        const size_t egCap = bigLists ? 40000 : 4000, fgCap = bigLists ? 6000 : 2000;
         const int tintCap = bigLists ? 8000 : 2000;
         UpdateGround(st, in, view, NiceCell(span / (bigLists ? 256 : 128), 0.5));   // finer ground for 0.5 m contours
         if (st.proposed || st.tint) UpdateDesign(st, in, view, span);
@@ -729,10 +784,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (r.z > r.x && mouse.x >= r.x && mouse.x < r.z && mouse.y >= r.y && mouse.y < r.w) legendRow = i;
         }
         if (legendRow >= 0) {
-            char tt[96]; snprintf(tt, sizeof tt, "Click: %s %s in the world overlay (Ctrl+O)", (in.worldHide >> legendRow) & 1 ? "show" : "hide", kColourNames[legendRow]);
+            const bool onBox = mouse.x < st.legendBox;  // the swatch: show / hide; the name: the active colour
+            char tt[160];
+            if (onBox) snprintf(tt, sizeof tt, "Click: %s %s in the world overlay (Ctrl+O)", (in.worldHide >> legendRow) & 1 ? "show" : "hide", kColourNames[legendRow]);
+            else snprintf(tt, sizeof tt, "Click: make %s the active colour (EDIT: right-click adds to it, CLEAR removes it). The box on the left shows / hides it in the world.", kColourNames[legendRow]);
             TipNow(tt);
             if (released && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0] <= 16 * k * k) {
-                MapEvent e{MapEvent::World}; e.area = legendRow; st.events.push_back(e);
+                if (onBox) { MapEvent e{MapEvent::World}; e.area = legendRow; st.events.push_back(e); }
+                else st.addColour = st.addColour == legendRow ? -1 : legendRow;
             }
         }
         // ---- the sticks under the mouse
@@ -991,7 +1050,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 for (int i = 0; i < 8; i++) if (grp[i].sticks) {
                     const bool off = (in.worldHide >> i) & 1;
                     char tg; const ImU32 c = FeatureCol(std::string(kColourNames[i]), &tg);
-                    st.legend[i] = ImVec4(o.x, y, e.x, y + lh);
+                    st.legend[i] = ImVec4(o.x, y, e.x, y + lh); st.legendBox = o.x + sw + 9 * k;
+                    if (st.addColour == i) dl->AddRect(ImVec2(o.x + 2 * k, y), ImVec2(e.x - 2 * k, y + lh), kInk, 2, 0, Px(1.5f));
                     if (Inside(mouse, ImVec2(o.x, y), ImVec2(e.x, y + lh))) dl->AddRectFilled(ImVec2(o.x + 2 * k, y), ImVec2(e.x - 2 * k, y + lh), Col(kInk, 0.10f));
                     const float cy = y + lh * 0.5f;
                     if (off) dl->AddRect(ImVec2(o.x + 6 * k, cy - 5 * k), ImVec2(o.x + 6 * k + sw, cy + 5 * k), c, 0, 0, Px(2));

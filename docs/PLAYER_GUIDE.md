@@ -283,11 +283,12 @@ Press the **EDIT** button on the map's toolbar. It needs `stakeout from = sticks
   instead: click it to choose, and the first right-click starts a new pad or road of that kind.
 - **DELETE** (the button, or the Delete key) pulls the selected stick out. A **middle-click** on any stick pulls
   that one.
-- The legend (top left of the map) lists every colour in use with its kind and stick count. Click a row to hide
-  or show that colour in the world overlay (Ctrl+O); hidden rows say `(hidden)`. A selected stick gets
+- The legend (top left of the map) lists every colour in use with its kind and stick count. Click a colour's
+  **name** to make it the active colour (outlined; ADD TO and CLEAR follow it, click again to let go). Click its
+  **box** to hide or show it in the world overlay (Ctrl+O); hidden rows have a hollow box and say `(hidden)`. A selected stick gets
   a card (top right): its position, mark height, ground now and original ground with cut / fill, and for a road
   the distance and grade to the sticks either side. Hover a button for a tip.
-- **CLEAR <colour>** removes every stick of the selected stick's colour. Click it twice within 3 seconds (it asks
+- **CLEAR <colour>** removes every stick of the active colour (ADD TO's, else the selected stick's). Click it twice within 3 seconds (it asks
   "Sure?"). One **Num0** puts them all back.
 
 The game checks every edit, as it does when you plant by hand: a new stick must be 0.5 m from the others, and a
@@ -331,15 +332,23 @@ There is nothing else to export. The `import\` folder is only for files other pl
 
 ### Plant a design someone sent you
 
-1. Put their `.dtdesign` file in the `import\` folder (**FILES** on the map, then `import`; **Ctrl+J** with an empty
-   folder opens it for you). With several files there, the newest is used. A `.sticks.csv` works too.
-2. Load the same site, set `stakeout from = sticks`, and plant one stick with the game's stick tool if you have
-   none yet (the mod finds the game's sticks from it).
-3. Press **Ctrl+J** (or **IMPORT** on the map). Nothing is planted yet: a note says how many sticks the file holds
-   and how many of your colours it replaces, and the IMPORT button turns into **SURE? IMPORT**. If the file was made
-   on another site, the note says so; you can still import it.
-4. Press **Ctrl+J** (or **SURE? IMPORT**) again within 10 seconds. The sticks are planted through the game's own
-   stick tool, a few dozen a frame, with a progress note.
+1. Put their `.dtdesign` file in the `import\` folder (**FILES** on the map, then `import`). Several files can sit
+   there. A `.sticks.csv` works too.
+2. Load the map it was made for, set `stakeout from = sticks`, and plant one stick with the game's stick tool if you
+   have none yet (the mod finds the game's sticks from it).
+3. Open the map (**Ctrl+M**) and press **IMPORT**. A panel lists the files, newest first, each with the map it was
+   made on, its date, its sticks, and a terrain check:
+   - **same terrain** (green): the map's grid and the ground under its sticks match the map you are on.
+   - **made on another map / other terrain** (red): another map size, sticks off this map, or ground several metres
+     different. Its sticks will not sit right here.
+   - **can't tell**: an older file without ground heights, or ground that differs a little (dug since?).
+   The check uses the terrain, not the name, so a custom map shared under another name still matches, and two
+   different custom maps with the same name do not.
+4. Press **PLANT** on the file you want: a note says how many sticks it plants and how many of your colours it
+   replaces, and the button reads **SURE? PLANT**. Press it again within 10 seconds to plant. The sticks go in
+   through the game's own stick tool, a few dozen a frame, with a progress note.
+
+**Ctrl+J** skips the panel: it takes the newest file in `import\` (press twice, as above).
 
 To try it on your own, copy a file from your `share\` folder into your `import\` folder.
 

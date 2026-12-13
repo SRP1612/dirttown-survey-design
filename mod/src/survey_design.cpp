@@ -800,7 +800,8 @@ static void ExportDesign() {
                "  <Units><Metric areaUnit=\"squareMeter\" linearUnit=\"meter\" volumeUnit=\"cubicMeter\" temperatureUnit=\"celsius\" pressureUnit=\"milliBars\" angularUnit=\"decimal degrees\" directionUnit=\"decimal degrees\"/></Units>\n"
                "  <Application name=\"Survey and Design (Dirt Town mod)\" version=\"%s\"/>\n"
                "  <PlanFeatures name=\"%s\">\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, kModVersion, name.c_str());
-    stake::Share share; share.site = si.name; share.mod = kModVersion;   // the .dtdesign: the same sticks, for another player
+    stake::Share share; share.site = si.name; share.mod = kModVersion;
+    { DtMap m{}; if (g_site && DtMapRect(g_site, &m)) share.map = {m.w, m.h, m.ox, m.oz, double(m.cell)}; }   // the .dtdesign: the same sticks, for another player
     { char b[32]; snprintf(b, sizeof b, "%04d-%02d-%02d %02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute); share.exported = b; }
     fprintf(g, "colour,mode,x,z,elev\n");
     int pn = 1, single = 0;
@@ -857,6 +858,11 @@ static void ExportDesign() {
             if (!stickCol.empty()) {
                 fprintf(g, "%s,%s,%.4f,%.4f,%.4f\n", stickCol.c_str(), ft.pad ? "pad" : "road", pts[i].x, pts[i].z, pts[i].y);
                 share.sticks.push_back({ck & 7, !ft.pad, pts[i].x, pts[i].z, pts[i].y});
+                {                                      // the ground under it: the original where captured, else now
+                    float gy = 0; stake::ShareStick& k = share.sticks.back();
+                    if (g_eg.Result().Valid() && !g_eg.Result().Empty() && g_eg.Result().Height(float(k.x), float(k.z), &gy) && std::isfinite(gy)) k.g = gy;
+                    else if (g_site && DtGround(g_site, float(k.x), float(k.z), &gy) && std::isfinite(gy)) k.g = gy;
+                }
             }
         }
     }
@@ -996,35 +1002,93 @@ static void StepImport() {
     if (g_impAt >= g_impOps.size()) { EndImport(false); return; }
     if (GetTickCount64() - g_impSaid > 1000) { g_impSaid = GetTickCount64(); Say("Import: %zu of %zu steps...", g_impAt, g_impOps.size()); }
 }
-static void ImportKey() {
-    char key[32] = ""; ml->KeyName(MOD, "import design", key, sizeof key);
-    if (g_importBusy) { Say("Import: still planting (%zu of %zu)", g_impAt, g_impOps.size()); return; }
-    if (Guest()) { Say("Import: only the host can plant sticks in multiplayer"); return; }
-    if (!g_live || !gfn::g_edit) {
-        Say(g_fromSticks ? "Import: plant one stick with the game's stick tool first (the mod finds the sticks from it)"
-                         : "Import works on the game's sticks: set stakeout from = sticks");
-        return;
-    }
-    const std::string dir = ImportDir();
-    MakeDir(dir);
-    std::string path; FILETIME when{};
-    if (!NewestShare(&path, &when)) {
-        Say("Import: no design file yet. Put a .dtdesign file in %s (opened for you), then press %s", dir.c_str(), key);
-        OpenFolder(dir);
-        return;
-    }
-    const std::string file = path.substr(path.rfind('\\') + 1);
-    if (GetTickCount64() < g_impArm && path == g_impFile && CompareFileTime(&when, &g_impTime) == 0) { g_impArm = 0; StartImport(); return; }
+static bool ReadShareFile(const std::string& path, stake::Share* out, std::string* err) {
     FILE* f = stake::Open(path, "rb");
-    if (!f) { Say("Import: cannot open %s", file.c_str()); return; }
+    if (!f) { *err = "cannot open it"; return false; }
     std::string text; char buf[65536]; size_t n;
     while ((n = fread(buf, 1, sizeof buf, f)) > 0 && text.size() < (8u << 20)) text.append(buf, n);
     fclose(f);
+    return stake::ReadShare(text, out, err);
+}
+// the map here, and whether a file's terrain is this map's (the original ground where captured, else the ground now)
+static stake::Fit FitHere(const stake::Share& s) {
+    stake::ShareMap here; DtMap m{}; const bool rect = g_site && DtMapRect(g_site, &m);
+    if (rect) here = {m.w, m.h, m.ox, m.oz, double(m.cell)};
+    return stake::TerrainFit(s, here, [&](double x, double z, double* y) {
+        if (rect && (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1)) return false;
+        float v = 0;
+        if (g_eg.Result().Valid() && !g_eg.Result().Empty() && g_eg.Result().Height(float(x), float(z), &v) && std::isfinite(v)) { *y = v; return true; }
+        if (g_site && DtGround(g_site, float(x), float(z), &v) && std::isfinite(v)) { *y = v; return true; }
+        return false;
+    });
+}
+static std::string FitText(const stake::Fit& f, bool caps) {
+    char b[96];
+    if (f.verdict == stake::Fit::kSame) return "same terrain";
+    if (f.verdict == stake::Fit::kOther) {
+        if (f.mapKnown && !f.mapSame) return caps ? "MADE ON ANOTHER MAP (other size)" : "made on another map (other size)";
+        if (f.outside && f.compared < 3) return caps ? "MADE ON ANOTHER MAP (sticks off this map)" : "made on another map (sticks off this map)";
+        snprintf(b, sizeof b, caps ? "MADE ON OTHER TERRAIN (ground %.1f m off)" : "made on other terrain (ground %.1f m off)", f.median);
+        return b;
+    }
+    if (f.compared >= 3) { snprintf(b, sizeof b, "can't tell: ground %.1f m off (dug since?)", f.median); return b; }
+    return "can't tell (an older file)";
+}
+// the files in the import folder, newest first, for the map's IMPORT panel
+static std::vector<mapview::ImportItem> g_impList; static std::vector<std::string> g_impPaths; static int g_impArmedIdx = -1;
+static void ScanImports() {
+    struct F { std::string path, name; FILETIME when; };
+    std::vector<F> fs;
+    PrepareFolders();
+    WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(W(ImportDir() + "\\*").c_str(), &f);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            const std::string n = U8(f.cFileName), l = stake::Lower(n);
+            auto ends = [&](const char* e) { const size_t k = strlen(e); return l.size() > k && l.compare(l.size() - k, k, e) == 0; };
+            if (ends(".dtdesign") || ends(".sticks.csv")) fs.push_back({ImportDir() + "\\" + n, n, f.ftLastWriteTime});
+        } while (FindNextFileW(h, &f));
+        FindClose(h);
+    }
+    std::sort(fs.begin(), fs.end(), [](const F& a, const F& b) { return CompareFileTime(&a.when, &b.when) > 0; });
+    if (fs.size() > 20) fs.resize(20);
+    g_impList.clear(); g_impPaths.clear(); g_impArmedIdx = -1;
+    for (auto& x : fs) {
+        mapview::ImportItem it; it.file = x.name;
+        stake::Share sh; std::string err;
+        if (!ReadShareFile(x.path, &sh, &err)) { it.verdict = -1; it.fit = "can't read it"; it.about = err; }
+        else {
+            const stake::Fit fit = FitHere(sh);
+            it.verdict = fit.verdict == stake::Fit::kSame ? 1 : fit.verdict == stake::Fit::kOther ? 2 : 0;
+            it.fit = FitText(fit, false);
+            int cnt[8] = {}; bool road[8] = {};
+            for (auto& k : sh.sticks) { cnt[k.colour]++; road[k.colour] = k.road; }
+            std::string what;
+            for (int a = 0; a < 8; a++) if (cnt[a]) { char b[48]; snprintf(b, sizeof b, "%s%s %s %d", what.empty() ? "" : ", ", stake::kStickCol[a], road[a] ? "road" : "pad", cnt[a]); what += b; }
+            char b[160]; snprintf(b, sizeof b, "%s%s%s, %zu sticks: ", sh.site.empty() ? "map not named" : sh.site.c_str(), sh.exported.empty() ? "" : ", ", sh.exported.c_str(), sh.sticks.size());
+            it.about = b + what;
+        }
+        g_impList.push_back(it); g_impPaths.push_back(x.path);
+    }
+}
+static bool ImportReady() {
+    if (g_importBusy) { Say("Import: still planting (%zu of %zu)", g_impAt, g_impOps.size()); return false; }
+    if (Guest()) { Say("Import: only the host can plant sticks in multiplayer"); return false; }
+    if (!g_live || !gfn::g_edit) {
+        Say(g_fromSticks ? "Import: plant one stick with the game's stick tool first (the mod finds the sticks from it)"
+                         : "Import works on the game's sticks: set stakeout from = sticks");
+        return false;
+    }
+    return true;
+}
+// a file: the first press says what it holds and replaces and whether it fits this map; a second within 10 s plants it
+static void ImportFile(const std::string& path, const FILETIME& when, const char* again, int listIdx) {
+    const std::string file = path.substr(path.rfind('\\') + 1);
+    if (GetTickCount64() < g_impArm && path == g_impFile && CompareFileTime(&when, &g_impTime) == 0) { g_impArm = 0; g_impArmedIdx = -1; StartImport(); return; }
     std::string err;
-    g_impArm = 0;
-    if (!stake::ReadShare(text, &g_imp, &err)) { Say("Import: %s: %s", file.c_str(), err.c_str()); return; }
+    g_impArm = 0; g_impArmedIdx = -1;
+    if (!ReadShareFile(path, &g_imp, &err)) { Say("Import: %s: %s", file.c_str(), err.c_str()); return; }
     g_impFile = path; g_impTime = when;
-    // what it holds, what it replaces; the site check only warns (the same map can be loaded under another name)
     const std::string here = ReadSite().name;
     int cnt[8] = {}; bool road[8] = {};
     for (auto& k : g_imp.sticks) { cnt[k.colour]++; road[k.colour] = k.road; }
@@ -1035,14 +1099,35 @@ static void ImportKey() {
         what += b;
         if (const int have = StickCount(a)) { snprintf(b, sizeof b, "%s%s (%d)", repl.empty() ? "" : ", ", stake::kStickCol[a], have); repl += b; }
     }
-    const bool other = !g_imp.site.empty() && Slug(g_imp.site) != Slug(here);
-    ml->Log(MOD, "import: %s, site '%s' (here '%s'), exported %s, mod %s: %s; replaces %s", path.c_str(), g_imp.site.c_str(), here.c_str(),
-            g_imp.exported.c_str(), g_imp.mod.c_str(), what.c_str(), repl.empty() ? "nothing" : repl.c_str());
-    g_impArm = GetTickCount64() + 10000;
+    const stake::Fit fit = FitHere(g_imp);
+    ml->Log(MOD, "import: %s, site '%s' (here '%s'), exported %s, mod %s: %s; replaces %s; terrain: %s (compared %d, outside %d, map %s)",
+            path.c_str(), g_imp.site.c_str(), here.c_str(), g_imp.exported.c_str(), g_imp.mod.c_str(), what.c_str(), repl.empty() ? "nothing" : repl.c_str(),
+            FitText(fit, false).c_str(), fit.compared, fit.outside, fit.mapKnown ? (fit.mapSame ? "same" : "other") : "unknown");
+    g_impArm = GetTickCount64() + 10000; g_impArmedIdx = listIdx;
     int nrep = 0; for (int a = 0; a < 8; a++) if (cnt[a] && StickCount(a)) nrep++;
     char rp[48]; if (nrep) snprintf(rp, sizeof rp, ", replacing %d colour%s", nrep, nrep == 1 ? "" : "s"); else rp[0] = 0;
-    Say("%s (or IMPORT on the map) again within 10 s to plant %zu sticks%s%s%s. (%s)", key, g_imp.sticks.size(), rp,
-        other ? ". MADE ON " : "", other ? g_imp.site.c_str() : "", what.c_str());
+    const std::string ft = FitText(fit, true);
+    if (fit.verdict == stake::Fit::kOther) Say("%s. %s again within 10 s to plant %zu sticks anyway%s", ft.c_str(), again, g_imp.sticks.size(), rp);
+    else Say("%s again within 10 s to plant %zu sticks%s (%s)", again, g_imp.sticks.size(), rp, ft.c_str());
+}
+static void ImportKey() {
+    char key[32] = ""; ml->KeyName(MOD, "import design", key, sizeof key);
+    if (!ImportReady()) return;
+    const std::string dir = ImportDir();
+    PrepareFolders();
+    std::string path; FILETIME when{};
+    if (!NewestShare(&path, &when)) {
+        Say("Import: no design file yet. Put a .dtdesign file in %s (opened for you), then press %s", dir.c_str(), key);
+        OpenFolder(dir);
+        return;
+    }
+    ImportFile(path, when, key, -1);
+}
+static void ImportPick(size_t i) {                         // PLANT on the map's IMPORT panel
+    if (i >= g_impPaths.size() || !ImportReady()) return;
+    WIN32_FILE_ATTRIBUTE_DATA fa{};
+    if (!GetFileAttributesExW(W(g_impPaths[i]).c_str(), GetFileExInfoStandard, &fa)) { Say("Import: the file is gone; press IMPORT to list the folder again"); return; }
+    ImportFile(g_impPaths[i], fa.ftLastWriteTime, "PLANT", int(i));
 }
 
 static unsigned g_worldHide = 0;                          // colours hidden in the world overlay (the map's legend)
@@ -1888,7 +1973,8 @@ static void MapEdit(const mapview::MapEvent& e) {
     if (e.kind == mapview::MapEvent::Select) { g_stake = e.stake; return; }
     if (e.kind == mapview::MapEvent::Folder) { PrepareFolders(); OpenFolder(OutputRoot()); return; }
     if (e.kind == mapview::MapEvent::Export) { ExportDesign(); return; }
-    if (e.kind == mapview::MapEvent::Import) { ImportKey(); return; }
+    if (e.kind == mapview::MapEvent::ImportScan) { ScanImports(); return; }
+    if (e.kind == mapview::MapEvent::Import) { ImportPick(e.stake); return; }
     if (e.kind == mapview::MapEvent::World) {
         if (e.area < 0 || e.area > 7) return;
         g_worldHide ^= 1u << e.area;
@@ -1920,6 +2006,7 @@ static void MapEdit(const mapview::MapEvent& e) {
         if (StickPtr(area, k, &sp) && PeekStick(sp, &last)) { g_pickArea = area; g_pickId = last.id; }
         return;
     }
+    if (e.kind == mapview::MapEvent::Clear && e.area >= 0 && e.area < 8) { ClearColour(e.area); return; }
     if (!sel) { Say("Map: select a stick first"); return; }
     const int area = g_design.f[fi].area; const stake::P q = g_design.f[fi].pts[pi];
     if (e.kind == mapview::MapEvent::Clear) { ClearColour(area); return; }
@@ -1940,7 +2027,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
-        in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm;
+        in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
         if (g_live && gfn::g_ok) in.exact = [](size_t f, double x, double z, double* y) {   // the game's own surface
             float h; if (f >= g_design.f.size() || g_design.f[f].area < 0 || !gfn::Height(g_areas, g_design.f[f].area, x, z, &h)) return false;
             *y = h; return true; };

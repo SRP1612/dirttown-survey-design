@@ -21,6 +21,11 @@ All versions need Dirt Town Mod Loader 3.0.0. Tested on Dirt Town 0.2.0, build `
   loads, with a README; EXPORT / IMPORT / FILES buttons on the map; the legend hides or shows a colour in the world
   overlay; Ctrl+J with nothing to
   import opens that folder; export messages give the full path.
+- Import: the map's IMPORT lists every file in `import\` with a terrain check (map grid and the ground under the
+  sticks, so renamed or custom maps are judged by their terrain, not their name); PLANT twice plants the one you pick.
+  Share files now record the map grid and the ground under each stick.
+- Map legend: click a name to make it the active colour (ADD TO, CLEAR), click its box to hide / show it in the world.
+- Map: denser contours before falling back to a coarser interval; the Step button shows the interval drawn.
 - Map: contours fill faster on big maps (time-budgeted reads, samples kept across zoom, the original-ground
   snapshot drawn while live reads catch up).
 - Map: cut / fill tint against the original ground or the ground now; the original height in the readout.
