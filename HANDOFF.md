@@ -195,3 +195,5 @@ Test: 11. Pad of 4 + a stick inside raised: the overlay shows a square outline w
 Release checklist (user): play-test items 6-13; screenshots (NEXUS_PAGE.md list); author name in mod.toml
 ("Stickypow"); Nexus game page / category; upload zip + paste description.
   14. Auto original ground: first load of a site with no .dteg -> after ~5 s "first visit... capturing the whole map", then ORIGINAL with a date; reload: no new capture; Ctrl+L once = message, twice within 4 s = re-take (.dteg.bak made).
+
+The living in-game test checklist is TESTING.md (keep it current; move passed items to Done).
