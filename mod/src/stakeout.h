@@ -186,10 +186,49 @@ inline bool StickOk(const Stick& s, uint32_t next) {
 }
 // one colour's sticks as a feature: numbered in the game's order (G1 = the first placed), a pad's corners then
 // sorted around its middle to make a ring
+// The order the game links a road's sticks in (static RE of 5c25, research/stick_functions.md section 2): not the
+// order they were placed. Sorted by (x, z); start with the two sticks farthest apart; then again and again take the
+// stick farthest from the path (by its nearest path stick) and insert it where it adds the least length (ties: the
+// earliest place, the front first); finally run from smaller x to larger x.
+inline std::vector<size_t> GameRoadOrder(const std::vector<P>& pts) {
+    const size_t n = pts.size();
+    std::vector<size_t> perm(n);
+    for (size_t i = 0; i < n; i++) perm[i] = i;
+    std::sort(perm.begin(), perm.end(), [&](size_t a, size_t b) { return pts[a].x != pts[b].x ? pts[a].x < pts[b].x : pts[a].z < pts[b].z; });
+    if (n < 3) return perm;
+    auto d = [&](size_t a, size_t b) { return std::hypot(pts[perm[a]].x - pts[perm[b]].x, pts[perm[a]].z - pts[perm[b]].z); };
+    size_t bi = 0, bj = 1; double best = -1;
+    for (size_t i = 0; i < n; i++) for (size_t j = i + 1; j < n; j++) { double v = d(i, j); if (v > best) { best = v; bi = i; bj = j; } }
+    std::vector<size_t> path = {bi, bj};
+    std::vector<bool> in(n, false); in[bi] = in[bj] = true;
+    for (size_t step = 2; step < n; step++) {
+        size_t p = n; double farD = -1;
+        for (size_t k = 0; k < n; k++) {
+            if (in[k]) continue;
+            double nearest = 1e300; for (size_t q : path) nearest = std::min(nearest, d(k, q));
+            if (nearest > farD) { farD = nearest; p = k; }
+        }
+        double cost = d(p, path.front()); size_t at = 0;                 // in front
+        for (size_t k = 1; k < path.size(); k++) {
+            double c = d(p, path[k - 1]) + d(p, path[k]) - d(path[k - 1], path[k]);
+            if (c < cost) { cost = c; at = k; }
+        }
+        if (d(p, path.back()) < cost) at = path.size();                  // at the end
+        path.insert(path.begin() + at, p); in[p] = true;
+    }
+    if (pts[perm[path.front()]].x > pts[perm[path.back()]].x) std::reverse(path.begin(), path.end());
+    for (auto& k : path) k = perm[k];
+    return path;
+}
+
 inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n) {
     if (!n) return;
     Feature ft; ft.name = std::string(kStickCol[colour & 7]) + (pad ? " pad" : " road"); ft.pad = pad; ft.area = colour & 7;
     for (size_t i = 0; i < n; i++) { P q{s[i].x, s[i].z, s[i].mark}; q.n = int(i + 1); q.id = s[i].id; ft.pts.push_back(q); }
+    if (!pad && ft.pts.size() > 1) {                          // a road: in the game's link order (n keeps the stick number)
+        std::vector<P> o; for (size_t k : GameRoadOrder(ft.pts)) o.push_back(ft.pts[k]);
+        ft.pts.swap(o);
+    }
     if (pad && ft.pts.size() > 2) {
         double cx = 0, cz = 0; for (auto& q : ft.pts) { cx += q.x; cz += q.z; } cx /= ft.pts.size(); cz /= ft.pts.size();
         std::sort(ft.pts.begin(), ft.pts.end(), [&](const P& a, const P& b2) { return std::atan2(a.z - cz, a.x - cx) < std::atan2(b2.z - cz, b2.x - cx); });

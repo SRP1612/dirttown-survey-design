@@ -49,7 +49,7 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
     Alignment a; a.area = ft.area; a.feature = feature; a.name = ft.name;
     const char tag = ft.name.empty() ? '?' : ft.name[0];
     std::vector<stake::P> p(ft.pts);
-    std::stable_sort(p.begin(), p.end(), [](const stake::P& x, const stake::P& y) { return x.n < y.n; });
+    // the road in its given order: the game's link order for live sticks (stakeout.h GameRoadOrder), file order otherwise
     for (auto& q : p) {
         if (!a.pts.empty() && std::hypot(q.x - a.pts.back().x, q.z - a.pts.back().z) < 0.05) {
             char w[96]; snprintf(w, sizeof w, "%c%d and %c%d are on the same spot: move one", tag, a.pts.back().n, tag, q.n);

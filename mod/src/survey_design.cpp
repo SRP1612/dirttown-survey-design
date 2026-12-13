@@ -329,11 +329,10 @@ static uint64_t BendKey(int area, size_t fi, const stake::P& q) {
 // leaves (or joins) that road on a tangent. The other road's direction there is the way that turns least into this
 // road; its grade along that way and how far it runs (back from the tie for a start, on from it for an end) go in.
 static std::vector<stake::P> RoadOrder(const stake::Feature& ft) {
-    std::vector<stake::P> p(ft.pts);
-    std::stable_sort(p.begin(), p.end(), [](const stake::P& a, const stake::P& b) { return a.n < b.n; });
-    return p;
+    return ft.pts;                                            // live roads are in the game's link order already
 }
-static align::Tie FindTie(size_t self, const stake::P& at, double hx, double hz, bool start) {
+static align::Tie FindTie(size_t self, const stake::P& at, double hx, double hz, bool start,
+                          const std::vector<align::Alignment>& base, std::string* warn) {
     align::Tie best; double bestD = 1.0;
     for (size_t j = 0; j < g_design.f.size(); j++) {
         const auto& o = g_design.f[j];
@@ -355,7 +354,24 @@ static align::Tie FindTie(size_t self, const stake::P& at, double hx, double hz,
             // room for the curve: along the other road behind the tie (start) or ahead of it (end)
             tie.avail = (start == fwd) ? s : run.back() - s;
             if (tie.avail < 0.5) continue;                     // the very end of the other road: nothing to bend from
-            best = tie; bestD = d;
+            // not at the other road's bend or inside its curve: its straight legs are not its direction there
+            const char tg = o.name.empty() ? '?' : o.name[0];
+            bool inCurve = false; char why[160] = "";
+            for (auto& a : base) if (a.feature == j) for (auto& b : a.bends) {
+                const double zone = (b.st == align::Ok || b.st == align::Reduced) ? b.T + 0.5 : 1.0;
+                if (std::hypot(at.x - b.pi.x, at.z - b.pi.z) < zone) {
+                    inCurve = true;
+                    snprintf(why, sizeof why, "Joins %s at its bend %c%d: move the junction onto a straight part (%.0f m or more from %c%d)",
+                             o.name.c_str(), tg, b.n, zone, tg, b.n);
+                }
+            }
+            for (size_t k = 1; k + 1 < p.size() && !inCurve; k++)   // a bend with no alignment built (curves off)
+                if (std::hypot(at.x - p[k].x, at.z - p[k].z) < 1.0) {
+                    inCurve = true;
+                    snprintf(why, sizeof why, "Joins %s at its stick %c%d: move the junction onto a straight part", o.name.c_str(), tg, p[k].n);
+                }
+            if (inCurve) { if (warn) *warn = why; bestD = d; best = align::Tie(); continue; }
+            best = tie; bestD = d; if (warn) warn->clear();
         }
     }
     return best;
@@ -363,21 +379,29 @@ static align::Tie FindTie(size_t self, const stake::P& at, double hx, double hz,
 static void BuildAlignments() {
     g_align.clear();
     if (!g_curves) return;
+    auto radiusFor = [](int area, size_t i) {
+        return [area, i](const stake::P& q) { auto it = g_radius.find(BendKey(area, i, q)); return it != g_radius.end() ? it->second : g_curveR; };
+    };
+    // first every road on its own (to know where each one's curves are), then with its tie-ins
+    std::vector<align::Alignment> base;
+    for (size_t i = 0; i < g_design.f.size(); i++) {
+        const auto& ft = g_design.f[i];
+        if (!ft.pad && ft.pts.size() >= 3) base.push_back(align::Build(ft, i, radiusFor(ft.area, i), g_curveSpacing));
+    }
     for (size_t i = 0; i < g_design.f.size(); i++) {
         const auto& ft = g_design.f[i];
         if (ft.pad || ft.pts.size() < 2) continue;
         auto p = RoadOrder(ft);
-        align::Tie ts, te;
+        align::Tie ts, te; std::string ws, we;
         size_t m = p.size();
         if (std::hypot(p[1].x - p[0].x, p[1].z - p[0].z) > 0.05)
-            ts = FindTie(i, p[0], p[1].x - p[0].x, p[1].z - p[0].z, true);
+            ts = FindTie(i, p[0], p[1].x - p[0].x, p[1].z - p[0].z, true, base, &ws);
         if (std::hypot(p[m - 1].x - p[m - 2].x, p[m - 1].z - p[m - 2].z) > 0.05)
-            te = FindTie(i, p[m - 1], p[m - 1].x - p[m - 2].x, p[m - 1].z - p[m - 2].z, false);
-        if (m < 3 && !ts.on && !te.on) continue;
-        const int area = ft.area;
-        g_align.push_back(align::Build(ft, i, [&](const stake::P& q) {
-            auto it = g_radius.find(BendKey(area, i, q)); return it != g_radius.end() ? it->second : g_curveR; },
-            g_curveSpacing, 2, ts, te));
+            te = FindTie(i, p[m - 1], p[m - 1].x - p[m - 2].x, p[m - 1].z - p[m - 2].z, false, base, &we);
+        if (m < 3 && !ts.on && !te.on && ws.empty() && we.empty()) continue;
+        g_align.push_back(align::Build(ft, i, radiusFor(ft.area, i), g_curveSpacing, 2, ts, te));
+        if (!ws.empty()) g_align.back().warn.insert(g_align.back().warn.begin(), ws);
+        if (!we.empty()) g_align.back().warn.insert(g_align.back().warn.begin(), we);
     }
 }
 static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static size_t g_stake = 0;
@@ -602,7 +626,6 @@ static void ExportDesign() {
         for (char ch : col) if (ch != ' ') nm += ch;
         nm += ft.area >= 0 ? (ft.pad ? "Pad" : "Road") : "";
         std::vector<stake::P> pts(ft.pts);
-        if (!ft.pad) std::sort(pts.begin(), pts.end(), [](const stake::P& a, const stake::P& b) { return a.n < b.n; });
         if (ft.pad && pts.size() > 2) pts.push_back(pts.front());            // a pad as a closed feature line
         fprintf(x, "    <PlanFeature name=\"%s\">\n      <CoordGeom>\n", nm.c_str());
         for (size_t i = 0; i + 1 < pts.size(); i++)
@@ -736,8 +759,7 @@ static void EditKeys(bool have, const double* pos) {
     }
     if (grade) {                                              // a road: an even slope from its first stick to its last
         if (ft.pad || ft.pts.size() < 3) { Say("Grade road: needs a road of 3 or more sticks (pads: use level)"); return; }
-        std::vector<stake::P> chain(ft.pts);                  // a road's points are in the game's order already
-        std::sort(chain.begin(), chain.end(), [](const stake::P& a, const stake::P& b) { return a.n < b.n; });
+        std::vector<stake::P> chain(ft.pts);                  // a road's points are in the game's link order already
         std::vector<double> run(chain.size(), 0);
         for (size_t i = 1; i < chain.size(); i++) run[i] = run[i - 1] + std::hypot(chain[i].x - chain[i - 1].x, chain[i].z - chain[i - 1].z);
         const double L = run.back(), y0 = chain.front().y, y1 = chain.back().y;

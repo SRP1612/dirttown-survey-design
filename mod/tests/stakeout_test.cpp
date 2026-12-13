@@ -31,6 +31,21 @@ int main() {
         stake::ReadPnezd("\xEF\xBB\xBF" "1,100,200,5,GREEN PAD \n2,110,200,5,GREEN PAD\n3,110,210,5, GREEN PAD\n", 0, 0, d);
         Check(d.f.size() == 1 && d.f[0].pts.size() == 3, "PNEZD: BOM line kept, descriptions trimmed");
     }
+    {   // the game's road link order: the blue road of the 2026-12-13 dump, placed B1, B2 (at the junction), B3, B4
+        std::vector<stake::P> b = {{11.08, -25.97, 0}, {41.08, -15.33, 0}, {30.49, -29.23, 0}, {40.52, -17.42, 0}};
+        auto o = stake::GameRoadOrder(b);
+        Check(o.size() == 4 && o[0] == 0 && o[1] == 2 && o[2] == 3 && o[3] == 1, "game order B1 B3 B4 B2 (not placement order)");
+        // placed east to west: still runs west to east
+        std::vector<stake::P> r = {{30, 0, 0}, {20, 0, 0}, {10, 0, 0}, {0, 0, 0}};
+        auto o2 = stake::GameRoadOrder(r);
+        Check(o2.size() == 4 && o2[0] == 3 && o2[1] == 2 && o2[2] == 1 && o2[3] == 0, "roads run from smaller x to larger x");
+        // a U: farthest pair are the two tips; the bottom goes between
+        std::vector<stake::P> u = {{0, 0, 0}, {0, 20, 0}, {10, 25, 0}, {20, 20, 0}, {20, 0, 0}};
+        auto o3 = stake::GameRoadOrder(u);
+        printf("     U order: "); for (auto k : o3) printf("%zu ", k); printf("\n");
+        std::vector<bool> seen(5, false); for (auto k : o3) if (k < 5) seen[k] = true;
+        Check(o3.size() == 5 && seen[0] && seen[1] && seen[2] && seen[3] && seen[4], "every stick once");
+    }
     printf(fails ? "%d failed\n" : "stakeout: all passed\n", fails);
     return fails ? 1 : 0;
 }
