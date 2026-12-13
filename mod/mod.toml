@@ -48,7 +48,7 @@ help = "A smaller area survey."
 [[setting]]
 name = "next stake"
 default = "Numpad9"
-help = "Stakeout: the next stake of the design."
+help = "Stakeout: the next stake of the selected colour (back to its first after the last)."
 
 [[setting]]
 name = "previous stake"
@@ -98,7 +98,7 @@ help = "Editing: puts back the sticks the last edit changed (up to 50 edits)."
 [[setting]]
 name = "type height"
 default = "Numpad5"
-help = "Editing: type the selected stick's height on the numpad (digits, Num. and Num-), Enter sets it, Num* cancels."
+help = "Editing: type the selected stick's height on the numpad (digits and Num.), Num- deletes, Enter sets it, Num* cancels."
 
 [[setting]]
 name = "edit step"

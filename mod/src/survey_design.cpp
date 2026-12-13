@@ -406,8 +406,8 @@ static void Undo() {
 static bool g_keysCard = false;                            // the card of every key ("show keys")
 static bool g_typing = false; static std::string g_typed; static ULONGLONG g_typedAt = 0;
 // A height typed on the numpad (Num5 opens it): read straight from the keys, so the game's own number keys (its
-// tools) are never involved. Numpad digits and Num. type, Num- a minus at the start, Backspace deletes, Enter sets,
-// Num* or Backspace on an empty entry cancels; 30 s untouched cancels too.
+// tools) are never involved. Numpad digits and Num. type, Num- deletes (Backspace is the game's respawn key),
+// Enter sets, Num* or Num- on an empty entry cancels; 30 s untouched cancels too.
 static void TypeKeys() {
     const bool open = ml->KeyPressed(MOD, "type height");
     DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
@@ -415,7 +415,7 @@ static void TypeKeys() {
     static bool was[256] = {};
     auto edge = [&](int vk) { bool d = ours && (GetAsyncKeyState(vk) & 0x8000); bool e = d && !was[vk]; was[vk] = d; return e; };
     static const int keys[] = {VK_NUMPAD0, VK_NUMPAD1, VK_NUMPAD2, VK_NUMPAD3, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6, VK_NUMPAD7,
-                               VK_NUMPAD8, VK_NUMPAD9, VK_DECIMAL, VK_SUBTRACT, VK_MULTIPLY, VK_BACK, VK_RETURN};
+                               VK_NUMPAD8, VK_NUMPAD9, VK_DECIMAL, VK_SUBTRACT, VK_MULTIPLY, VK_RETURN};
     if (!g_typing) {
         for (int vk : keys) edge(vk);                         // keep the edges current, so the opening press types nothing
         if (!open || !g_design.Stakes()) return;
@@ -426,8 +426,8 @@ static void TypeKeys() {
     bool any = false;
     for (int k = 0; k <= 9; k++) if (edge(VK_NUMPAD0 + k)) { if (g_typed.size() < 10) g_typed += char('0' + k); any = true; }
     if (edge(VK_DECIMAL)) { if (g_typed.find('.') == std::string::npos && g_typed.size() < 10) g_typed += '.'; any = true; }
-    if (edge(VK_SUBTRACT)) { if (g_typed.empty()) g_typed = "-"; any = true; }
-    const bool star = edge(VK_MULTIPLY), back = edge(VK_BACK), enter = edge(VK_RETURN);
+    const bool back = edge(VK_SUBTRACT);                     // Num- deletes (Backspace is the game's respawn)
+    const bool star = edge(VK_MULTIPLY), enter = edge(VK_RETURN);
     if (any || back) g_typedAt = GetTickCount64();
     if (back) { if (g_typed.empty()) { g_typing = false; Say("Height: cancelled"); } else g_typed.pop_back(); }
     if (star || GetTickCount64() - g_typedAt > 30000) { g_typing = false; Say("Height: cancelled"); return; }
@@ -642,8 +642,20 @@ static void Update(uintptr_t site) {
     const bool typingNow = g_typing || typingBefore;           // the frame that ends typing types nothing else either
     const size_t ns = g_design.Stakes();
     if (ns) {
-        if (ml->KeyPressed(MOD, "next stake") && !shift && !typingNow) g_stake = (g_stake + 1) % ns;
-        if (ml->KeyPressed(MOD, "previous stake") && !shift && !typingNow) g_stake = (g_stake + ns - 1) % ns;
+        // next / previous stay in the selected colour, in the game's numbering (1 of 4 ... 4 of 4, then 1 of 4);
+        // the next colour key moves to another colour
+        const bool nxt = ml->KeyPressed(MOD, "next stake") && !shift && !typingNow;
+        const bool prv = ml->KeyPressed(MOD, "previous stake") && !shift && !typingNow;
+        if (nxt || prv) {
+            size_t fi, pi, start = 0;
+            if (g_design.At(g_stake, &fi, &pi)) {
+                for (size_t k = 0; k < fi; k++) start += g_design.f[k].pts.size();
+                const auto& pts = g_design.f[fi].pts; const size_t m = pts.size();
+                auto num = [&](size_t i) { return pts[i].n ? size_t(pts[i].n) : i + 1; };   // 1..m
+                size_t want = (num(pi) - 1 + (nxt ? 1 : m - 1)) % m + 1;
+                for (size_t i = 0; i < m; i++) if (num(i) == want) { g_stake = start + i; break; }
+            }
+        }
         if (ml->KeyPressed(MOD, "next colour") && !shift && !typingNow) {          // the first stake of the next feature (GreenPad, BlackRoad...)
             size_t fi, pi, start = 0; g_design.At(g_stake, &fi, &pi);
             fi = (fi + 1) % g_design.f.size();
@@ -898,10 +910,11 @@ static void DrawWorld(uintptr_t site, size_t selected) {
         // a road's curve: dashed through its sticks, with a ring every curve spacing where a stick would help
         if (g_curves && !ft.pad && n >= 3) {
             std::vector<stake::P> c = RoadCurve(ft.pts, 24);
-            const ImU32 soft = (col & 0x00FFFFFF) | 0xC8000000u;
+            const bool yel = ft.area == 2 || stake::Lower(ft.name).find("yellow") != std::string::npos;
+            const ImU32 cc = yel ? IM_COL32(250, 250, 250, 230) : IM_COL32(255, 215, 30, 235);   // the curve: yellow
             for (size_t i = 0; i + 1 < c.size(); i++) {
                 if (i % 2) continue;                              // dashes
-                Line3(dl, v, c[i], c[i].y, c[i + 1], c[i + 1].y, dark ? IM_COL32(235, 235, 235, 170) : soft, 2 * k);
+                Line3(dl, v, c[i], c[i].y, c[i + 1], c[i + 1].y, cc, 2.5f * k);
             }
             double along = 0, next = g_curveSpacing;
             for (size_t i = 1; i < c.size() && g_curveSpacing > 0.5; i++) {
@@ -915,7 +928,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
                     ImVec2 sp; double dd;
                     if (nearStick || !v.Point(m.x, m.y, m.z, &sp, &dd) || dd > 120) continue;
                     dl->AddCircle(sp, 5 * k, halo, 16, 3.5f * k);
-                    dl->AddCircle(sp, 5 * k, dark ? IM_COL32(235, 235, 235, 220) : col, 16, 1.8f * k);
+                    dl->AddCircle(sp, 5 * k, cc, 16, 1.8f * k);
                 }
                 along += d;
             }
@@ -1040,7 +1053,7 @@ static void OnFrame(uintptr_t site) {
             if (h.typing) {
                 char t[40]; snprintf(t, sizeof t, "%s%s", h.typed, (GetTickCount64() / 500) % 2 ? "_" : " ");
                 Row(dl, "SET HEIGHT", t, kRed);
-                Note("Numpad: type the height, Enter sets it. Num* or Backspace (empty) cancels.");
+                Note("Numpad: type the height, Num- deletes, Enter sets it, Num* cancels.");
             }
             if (h.features > 8 || h.stakes > 256) {
                 char w[128]; snprintf(w, sizeof w, "%zu features, %zu stakes: over the game's 8 colours / 256 sticks; import in stages (--only)", h.features, h.stakes);
