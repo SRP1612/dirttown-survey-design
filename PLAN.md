@@ -1,39 +1,48 @@
-# Survey and Design: plan (2026-12-13)
+# Survey and Design: plan (updated 2026-12-13)
 
-Done: survey the game's ground (`dt_survey.py`: area / here / shots / whole map) → Civil 3D (LandXML, DEM, PNEZD);
-Civil 3D feature lines → LandXML → grade sticks in a save (`dt_sticks.py`). Verified in game.
+## Where we are
 
-## The key decision: one code mod (C++ DLL) instead of a vehicle
+One code mod (C++ DLL, `mod/`) plus two Python tools (`tools/`). Verified in game:
 
-A loader code mod draws its own paper-style panels with the game's ImGui every frame (`ML_FRAME`, `sdk/paper.h`),
-reads keys from `mod_configs\survey_design.ini`, knows the player's position on foot **or in any machine**
-(`PlayerPos`), can free the mouse for a window, and can read and write files. The loader is MIT licensed, so its
-ground-height lookup (found per game build in `src/kit_bring.cpp`) can be reused. This is easier than a format-2
-crawler (model, tracks, drive, Luau sandbox, no file IO) and works everywhere. The crawler becomes optional flavour.
+- **Survey:** `dt_survey.py` (area / here / shots / whole map, any map) -> Civil 3D (LandXML TIN, PNEZD, DEM, PNG);
+  in game: spot shot (Ctrl+K) and area survey (Ctrl+L, radius 10-200 m) written straight from the DLL.
+- **Design -> game:** Civil 3D feature lines -> LandXML -> grade sticks in a save (`dt_sticks.py import`), refusing
+  designs over the game's 8 colours / 256 sticks (`--only`, `--force`).
+- **HUD (slip):** E / N / elevation, heading compass, stakeout to any stake (distance, bearing, design, cut / fill).
+- **World overlay (Ctrl+O):** every colour's design line, posts, stick numbers in game order, heights, cut / fill at
+  each stick, length and slope of every leg. Read **live** from the game's memory (stack object, see HANDOFF.md).
+- **Editing the game's sticks live:** raise / lower, typed height, level a colour, ramp a road, undo; the game's own
+  ghost lines and contours follow at once. Numpad keys; key card on Num.
 
-## Phases, easiest first
+Built, waiting for the in-game test: road curve guide (dashed curve + rings every 5 m), typed height (Num5), key card (Num.).
 
-| # | What | How | Size |
-|---|---|---|---|
-| 0 | ~~As-built compare~~ (dropped 2026-12-13: the game's ghost contours cover it): re-survey, diff against the earlier survey or the design, cut/fill volumes and a cut/fill picture | Python, extends dt_survey | small |
-| 1 | HUD: E / N / Elev (with `--origin`), heading compass, site name | code mod: PlayerPos + ground lookup; heading from the direction of travel first, the camera's yaw later | small-medium |
-| 2 | Spot survey: a key shoots the ground under you into a run folder (PNEZD + desc), point count on the HUD | same DLL, writes files directly | small |
-| 3 | Area survey in game: a key surveys a square of chosen radius around you, progress on the HUD | same DLL calls the ground lookup in-process, no kit_cmd or Python | small |
-| 4 | Stakeout: load a design (the same LandXML / CSV), cycle stakes with keys, distance / bearing / cut-fill to the selected one, pins in the world | same DLL; design TIN from pads and roads like the game's | medium |
-| 5 | Map window: plan view with EG contours from a survey; draw a polygon to survey or export | ImGui window, marching-squares contours | medium |
-| 6 | In-game design: place pad corners and road points on the map, set elevations / grades, proposed contours, cut/fill volumes, then make the sticks | ImGui editor; sticks via save write + reload first, live placement later (needs reverse engineering) | large |
-| 7 | Wishlist: excavator-style grade screen; in-game terrain edit tool (terrain.dig / fill / flatten); survey crawler vehicle with a rover pole | | large |
+## Next, easiest first
+
+| # | What | Why | How | Size |
+|---|---|---|---|---|
+| 1 | **Export the live sticks** to LandXML feature lines + PNEZD (one key) | Closes the loop the other way: a design roughed out in game opens in Civil 3D | the same writer code as the surveys; names "GreenPad", "BlackRoad" so `dt_sticks.py import` reads them back | small |
+| 2 | **Move a stick**: "move selected stick to where I stand" and "snap selected stick to the nearest curve ring" (x, z and height) | The game has no drag-move; with snap, rough placement + one key = a stick exactly on the curve | write x, z into the live record (as heights now); check the game's ghost lines follow | small |
+| 3 | **Link order test** (experiment first): does the game chain a road by the array order or by nearest neighbour? | Players' top complaint: switchbacks cross-link | swap two records in memory and watch the ghost line; if order rules, add "move stick earlier / later in the chain" | small to test |
+| 4 | **Ground under the design**: cut / fill volume per pad and road on the slip | How much dirt; ties to the game's haul jobs | grid sample of ground (DtGround) vs design surface inside each pad / along each road at road half width | medium |
+| 5 | **Map window** (phase 5): plan view, existing contours from the in-process ground lookup, design lines and sticks, click to select a stick, draw a polygon to survey | Overview without walking; the base for designing on a map | ImGui window with FreeMouse, marching-squares contours | medium |
+| 6 | **Adding / deleting sticks from the mod** | Place a whole curve's sticks in one go; build designs on the map | needs the game's add-stick routine or safe growth of its arrays: reverse engineering, test on copies of saves | large, risky |
+| 7 | **Design tools on the map**: draw a road alignment with arcs and a grade, a pad with a level / slope; the mod makes the sticks (needs 6) | The whole loop in game, no Civil 3D | | large |
+| 8 | **Release**: zip (DLL + mod.toml + tools as .exe), player README with the key card, Nexus page; version check per game build | Others can use it | | small-medium |
+
+Wishlist (unchanged): excavator-style grade screen, in-game terrain edit, survey crawler with a rover pole,
+per-map false origin stored per site.
+
+## Open questions
+
+- How the game builds the design surface: a pad's triangulation, road width and side slopes. Matters for 4 and for
+  showing proposed contours ourselves (the game already shows them while you hold a colour's stick).
+- Road link order (item 3).
+- Game updates: the live-stick and camera searches are rule-based and should survive; the ground lookup is per
+  build (dt_game.h table).
 
 ## Inspiration (algorithms, not code to copy)
 
 - Contours: marching squares (GDAL `gdal_contour`, QGIS).
-- TIN: Delaunay (`delaunator` / `delaunator-cpp`, MIT); pads triangulated like the game.
+- TIN: Delaunay (`delaunator` / `delaunator-cpp`, MIT).
 - Volumes: grid method (cell area x depth difference), as Civil 3D's volume surfaces.
-- Design objects: feature lines, alignments and profiles (Civil 3D, FreeCAD Trails/Civil workbench), daylighting at a slope.
-
-## Open questions
-
-- How the game triangulates a pad (a ring of corners vs inner and outer rings): test before phase 6.
-- Live grade-stick placement (no save reload): needs the game's stick functions found.
-- Per-map false origin: store it per site so every tool agrees.
-- Packaging: one zip (DLL + tools), Python tools as an .exe for players without Python; game updates move offsets.
+- Curves: centripetal Catmull-Rom (now in the overlay); alignments and profiles as in Civil 3D / FreeCAD Trails.
