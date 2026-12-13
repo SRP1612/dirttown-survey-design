@@ -200,3 +200,16 @@ inline bool DtMapRect(uintptr_t site, DtMap* out) {
     *out = d;
     return true;
 }
+
+// The game's camera this frame: eye (world x, y, z), unit forward, vertical FOV in degrees - the block
+// loader.marker projects with (luau_bridge.cpp:1466-1481). False until the camera is found (searched every 2 s).
+struct DtCam { double eye[3]; float fwd[3]; float fov; };
+inline bool DtCamera(uintptr_t site, DtCam* c) {
+    using namespace dtg;
+    if (!site || !c || !CamFind(site)) return false;
+    __try {
+        uintptr_t p = site + g_camOff;
+        memcpy(c->eye, (void*)p, 24); memcpy(c->fwd, (void*)(p + 0x20), 12); c->fov = *(float*)(p - 0x64);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return std::isfinite(c->fov) && c->fov > 10 && c->fov < 150;
+}

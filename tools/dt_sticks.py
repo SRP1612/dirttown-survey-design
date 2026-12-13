@@ -2,7 +2,7 @@
 
     python dt_sticks.py list  <file.save>
     python dt_sticks.py export <file.save> <out.csv>
-    python dt_sticks.py import <in.save> <sticks.csv> <out.save> [--keep] [--origin E0 N0]
+    python dt_sticks.py import <in.save> <sticks.csv> <out.save> [--keep] [--origin E0 N0] [--only green,black] [--force]
 
 out.save may be in.save itself (the save you will load). A save that gets replaced is first copied to
 survey_design\\backups\\<name>-<date-time>.save.
@@ -16,6 +16,10 @@ Or a LandXML file (.xml) from Civil 3D's Output > Export to LandXML with the fea
 named with a colour and road/pad ("GREEN PAD") becomes that colour's sticks, one per vertex, in line order.
 Rows are kept in file order within each colour (a road's sticks in chain order, a pad's around its edge).
 Without --keep, every colour named in the CSV is replaced; colours not named are left as they are.
+
+The game holds one road or pad per colour (8 in all) and 256 sticks a map. A design with two feature lines of one
+colour, one colour that mixes road and pad, or more than 256 sticks is refused, and nothing is written; import a
+design that big in stages with --only (the colours to take from the file), or --force to write it anyway.
 
 Save layout found by experiment (2026-12-12), 8 area blocks back to back, one per colour:
     u8  mode            1 road, 0 pad
@@ -180,7 +184,7 @@ def read_landxml(path, origin):
         mode = mode or ("pad" if len(clean) > 2 and len(pts) and pts[0][:2] == pts[-1][:2] else "road")
         print(f"feature line {name!r}: {colour} {mode}, {len(clean)} vertices")
         for n_, e_, z_ in clean:
-            out.append((0, dict(colour=colour, mode=mode, x=e_ - origin[0], z=-(n_ - origin[1]), elev=z_)))
+            out.append((0, dict(colour=colour, mode=mode, x=e_ - origin[0], z=-(n_ - origin[1]), elev=z_, feature=name)))
     if skipped:
         print(f"skipped (no colour in the name): {', '.join(repr(n) for n in skipped)}")
     if not out:
@@ -228,15 +232,50 @@ def read_design(path, origin):
     return out
 
 
-def cmd_import(src, csv_path, dst, keep=False, origin=(0.0, 0.0)):
+MAX_STICKS = 256                                       # the game's cap per map (patch notes, players' reports)
+
+
+def cmd_import(src, csv_path, dst, keep=False, origin=(0.0, 0.0), only=None, force=False):
     b = open(src, "rb").read()
     start, end, areas = find_sticks(b)
-    rows = {}
+    rows, feats = {}, {}
     for n, r in read_design(csv_path, origin):
         c = r["colour"]
         if c not in COLOURS:
             raise SystemExit(f"line {n}: colour {c!r} is none of {COLOURS}")
+        if only and c not in only:
+            continue
         rows.setdefault(c, []).append(r)
+        feats.setdefault(c, [])
+        f = r.get("feature", c)
+        if f not in feats[c]:
+            feats[c].append(f)
+    if not rows:
+        raise SystemExit(f"nothing to import (--only {','.join(only)} matched no colour)" if only else "nothing to import")
+    # the game has one area per colour (8 in all) and 256 sticks a map: a design bigger than that goes in by stages
+    problems = []
+    for c, fs in feats.items():
+        if len(fs) > 1:
+            problems.append(f"{c}: {len(fs)} feature lines ({', '.join(fs)}) but the game has one {c} area; "
+                            f"rename all but one to a free colour, or import them one at a time with --only")
+        modes = {r.get("mode", "road").lower() for r in rows[c]}
+        if len(modes) > 1:
+            problems.append(f"{c}: mixes {' and '.join(sorted(modes))}; one colour is one road or one pad")
+    free = [c for c in COLOURS if c not in rows and (keep or not areas[COLOURS.index(c)]["sticks"])]
+    new_n = sum(len(rs) for rs in rows.values())
+    kept_n = sum(len(a["sticks"]) for i, a in enumerate(areas) if keep or COLOURS[i] not in rows)
+    if new_n + kept_n > MAX_STICKS:
+        problems.append(f"{new_n} new + {kept_n} already in the save = {new_n + kept_n} sticks, over the game's "
+                        f"{MAX_STICKS}; import part of the design with --only, or clear colours in game first")
+    if problems:
+        print("this design does not fit the game's sticks:")
+        for p in problems:
+            print("  - " + p)
+        if free:
+            print(f"  (colours with no sticks in the save: {', '.join(free)})")
+        if not force:
+            raise SystemExit("nothing written (--force writes it anyway)")
+        print("--force: writing it anyway")
     total = 0
     for c, rs in rows.items():
         a = areas[COLOURS.index(c)]
@@ -256,8 +295,6 @@ def cmd_import(src, csv_path, dst, keep=False, origin=(0.0, 0.0)):
             print(f"warning: {c} pad has {len(a['sticks'])} stick(s); a pad needs 3")
         total += len(rs)
     all_n = sum(len(a["sticks"]) for a in areas)
-    if all_n > 256:
-        print(f"warning: {all_n} sticks in the save; the game is reported to hold 256 at most")
     new = b[:start] + build(areas) + b[end:]
     if os.path.exists(dst):                           # never lose a save: keep the one being replaced
         bdir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backups")
@@ -285,10 +322,20 @@ if __name__ == "__main__":
             k = a.index("--origin")
             origin = (float(a[k + 1]), float(a[k + 2]))
             del a[k:k + 3]
+        only = None
+        if "--only" in a:
+            k = a.index("--only")
+            only = [c.strip().lower() for c in a[k + 1].split(",") if c.strip()]
+            bad = [c for c in only if c not in COLOURS]
+            if bad:
+                raise SystemExit(f"--only: {', '.join(bad)} is none of {COLOURS}")
+            del a[k:k + 2]
+        force = "--force" in a
+        a = [x for x in a if x != "--force"]
         if len(a) not in (4, 5):
             print(__doc__)
             sys.exit(2)
-        cmd_import(a[1], a[2], a[3], keep="--keep" in a, origin=origin)
+        cmd_import(a[1], a[2], a[3], keep="--keep" in a, origin=origin, only=only, force=force)
     else:
         print(__doc__)
         sys.exit(2)

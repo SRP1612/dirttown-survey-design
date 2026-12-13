@@ -1,7 +1,7 @@
 # Survey and Design: an on-screen survey HUD, spot shots and area surveys for Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.1.0"
+version = "0.2.0"
 author = "Stickypow"
 description = "Survey HUD (E / N / elevation, compass), spot shots and area surveys written for Civil 3D."
 loader = "3.0"
@@ -58,6 +58,11 @@ help = "Stakeout: the first stake of the next feature (colour) in the design."
 name = "nearest stake"
 default = "Ctrl+Down"
 help = "Stakeout: the stake nearest to you."
+
+[[setting]]
+name = "show in world"
+default = "Ctrl+O"
+help = "Shows or hides the design drawn in the world: every colour's line, posts and labels (length, slope, cut / fill)."
 
 [[setting]]
 name = "stakeout from"

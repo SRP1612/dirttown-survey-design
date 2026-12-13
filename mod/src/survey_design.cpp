@@ -36,7 +36,7 @@ struct Hud {
     double e0 = 0, n0 = 0;
     // stakeout
     bool design = false; char designName[96] = ""; char designErr[96] = "";
-    size_t stakes = 0, stakeIdx = 0; char stakeName[64] = ""; double sx = 0, sz = 0, sy = 0;
+    size_t stakes = 0, features = 0, stakeIdx = 0; char stakeName[64] = ""; double sx = 0, sz = 0, sy = 0;
     double dist = 0, bearing = 0; bool here = false; double hereDesign = 0; char hereOn[64] = "";
     int corner = 0;                       // 0 top left, 1 top right, 2 bottom left, 3 bottom right
     bool job = false; size_t done = 0, total = 0; bool writing = false;
@@ -466,7 +466,7 @@ static void Update(uintptr_t site) {
     g_hud.elev = elev; g_hud.headingOk = hok; g_hud.heading = hd; g_hud.headingTravel = travel;
     g_hud.shots = g_shotDir.empty() ? 0 : g_shotN; g_hud.radiusIdx = g_radiusIdx; g_hud.spacing = g_spacing;
     g_hud.e0 = g_e0; g_hud.n0 = g_n0; g_hud.corner = g_corner;
-    g_hud.design = ns > 0; g_hud.stakes = ns; g_hud.stakeIdx = g_stake;
+    g_hud.design = ns > 0; g_hud.stakes = ns; g_hud.features = g_design.f.size(); g_hud.stakeIdx = g_stake;
     snprintf(g_hud.designErr, sizeof g_hud.designErr, "%s", g_design.error.c_str());
     {
         const char* b = strrchr(g_designPath.c_str(), '\\');
@@ -560,14 +560,149 @@ static void ToStake(ImDrawList* dl, const Hud& h) {
     ImGui::Dummy(ImVec2(w, hh));
 }
 
+// ------------------------------------------------------------------ frame: the design drawn in the world
+// Every colour at once, the way the game draws one colour while you hold its stick: a line at design height
+// through the sticks (a pad closed, a road as a chain), each stick a post from the ground up to its mark, with
+// labels the game has not got: stick number, design elevation, cut / fill at the stick, and each leg's length and
+// slope. Drawn on ImGui's background list (under the slip), through the terrain (no depth test).
+static bool g_world = true;
+struct View {
+    double e[3], f[3], r[3], u[3], t, aspect, w, h;
+    bool Cam(double x, double y, double z, double* c) const {      // camera space: right, up, depth
+        double dx = x - e[0], dy = y - e[1], dz = z - e[2];
+        c[0] = dx * r[0] + dz * r[2]; c[1] = dx * u[0] + dy * u[1] + dz * u[2]; c[2] = dx * f[0] + dy * f[1] + dz * f[2];
+        return c[2] > 0.3;
+    }
+    ImVec2 Scr(const double* c) const {
+        return ImVec2(float((c[0] / c[2] / t / aspect + 1) * 0.5 * w), float((1 - c[1] / c[2] / t) * 0.5 * h));
+    }
+    bool Point(double x, double y, double z, ImVec2* s, double* depth = nullptr) const {
+        double c[3]; if (!Cam(x, y, z, c)) return false;
+        *s = Scr(c); if (depth) *depth = c[2];
+        return s->x > -200 && s->x < w + 200 && s->y > -200 && s->y < h + 200;
+    }
+};
+static bool MakeView(uintptr_t site, float w, float h, View* v) {
+    DtCam c; if (!DtCamera(site, &c)) return false;
+    for (int i = 0; i < 3; i++) { v->e[i] = c.eye[i]; v->f[i] = c.fwd[i]; }
+    double rx = -v->f[2], rz = v->f[0], rl = std::sqrt(rx * rx + rz * rz);  // right = forward x up (luau_bridge.cpp:1470)
+    if (rl < 1e-6) return false;
+    v->r[0] = rx / rl; v->r[1] = 0; v->r[2] = rz / rl;
+    v->u[0] = -v->f[1] * v->r[2]; v->u[1] = v->f[2] * v->r[0] - v->f[0] * v->r[2]; v->u[2] = v->f[1] * v->r[0];
+    v->t = std::tan(c.fov * 0.5 * 3.14159265358979 / 180.0); v->w = w; v->h = h; v->aspect = w / (h > 1 ? h : 1);
+    return true;
+}
+// a world segment, cut at the near plane
+static void Line3(ImDrawList* dl, const View& v, const stake::P& a, double ay, const stake::P& b, double by, ImU32 col, float th) {
+    double ca[3], cb[3]; bool ia = v.Cam(a.x, ay, a.z, ca), ib = v.Cam(b.x, by, b.z, cb);
+    if (!ia && !ib) return;
+    if (!ia || !ib) {
+        double* o = ia ? cb : ca; const double* in = ia ? ca : cb;
+        double k = (in[2] - 0.3) / (in[2] - o[2]);
+        for (int i = 0; i < 3; i++) o[i] = in[i] + (o[i] - in[i]) * k;
+    }
+    dl->AddLine(v.Scr(ca), v.Scr(cb), col, th);
+}
+static ImU32 FeatureCol(const std::string& name, char* tag) {
+    static const struct { const char* n; char t; ImU32 c; } k[] = {
+        {"red", 'R', IM_COL32(230, 55, 45, 255)},   {"blue", 'B', IM_COL32(50, 120, 240, 255)},
+        {"yellow", 'Y', IM_COL32(245, 205, 35, 255)}, {"green", 'G', IM_COL32(60, 190, 80, 255)},
+        {"black", 'K', IM_COL32(40, 40, 40, 255)},  {"purple", 'P', IM_COL32(160, 80, 215, 255)},
+        {"pink", 'p', IM_COL32(245, 120, 190, 255)}, {"cyan", 'C', IM_COL32(45, 205, 225, 255)}};
+    std::string n = stake::Lower(name); size_t best = std::string::npos; int bi = -1;
+    for (int i = 0; i < 8; i++) { size_t at = n.find(k[i].n); if (at < best) { best = at; bi = i; } }
+    if (bi < 0) { *tag = name.empty() ? '?' : (char)toupper((unsigned char)name[0]); return IM_COL32(240, 240, 240, 255); }
+    *tag = k[bi].t;                                                       // pink: lower-case p beside Purple
+    return k[bi].c;
+}
+static void Label(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, bool centre = true) {
+    ImVec2 ts = ImGui::CalcTextSize(s);
+    if (centre) p.x -= ts.x * 0.5f;
+    p.x = std::floor(p.x); p.y = std::floor(p.y);
+    dl->AddRectFilled(ImVec2(p.x - 3, p.y - 1), ImVec2(p.x + ts.x + 3, p.y + ts.y + 1), IM_COL32(0, 0, 0, 150), 3);
+    dl->AddText(p, col, s);
+}
+static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
+static void DrawWorld(uintptr_t site, size_t selected) {
+    const size_t ns = g_design.Stakes();
+    if (!ns) return;
+    ImGuiIO& io = ImGui::GetIO();
+    View v; if (!MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v)) return;
+    ULONGLONG now = GetTickCount64();
+    if (g_postGround.size() != ns || now - g_postAt > 250) {            // the ground under each stick, 4 times a second
+        g_postGround.assign(ns, NAN); g_postAt = now;
+        size_t i = 0;
+        for (auto& ft : g_design.f) for (auto& q : ft.pts) { float y; if (DtGround(site, float(q.x), float(q.z), &y)) g_postGround[i] = y; i++; }
+    }
+    using namespace paper;
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const float k = S();
+    const ImU32 halo = IM_COL32(0, 0, 0, 170);
+    size_t base = 0;
+    for (auto& ft : g_design.f) {
+        char tag; ImU32 col = FeatureCol(ft.name, &tag);
+        const bool dark = col == IM_COL32(40, 40, 40, 255);               // black sticks: a light edge and label
+        const ImU32 edge = dark ? IM_COL32(235, 235, 235, 200) : halo;
+        const size_t n = ft.pts.size();
+        const size_t legs = ft.pad && n > 2 ? n : (n ? n - 1 : 0);
+        // the design line, then a label for each leg: length and slope (rise over run, + uphill in stick order)
+        for (size_t i = 0; i < legs; i++) {
+            const auto& a = ft.pts[i]; const auto& b = ft.pts[(i + 1) % n];
+            Line3(dl, v, a, a.y, b, b.y, edge, 5 * k);
+            Line3(dl, v, a, a.y, b, b.y, col, 2.5f * k);
+        }
+        for (size_t i = 0; i < legs; i++) {
+            const auto& a = ft.pts[i]; const auto& b = ft.pts[(i + 1) % n];
+            ImVec2 s; double d;
+            if (!v.Point((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5, &s, &d) || d > 90) continue;
+            double run = std::hypot(b.x - a.x, b.z - a.z), slope = run > 0.01 ? (b.y - a.y) / run * 100 : 0;
+            char t[48]; snprintf(t, sizeof t, "%.1f m  %+.1f%%", run, slope);
+            Font f(fMono, kSmall); Label(dl, ImVec2(s.x, s.y + 4 * k), IM_COL32(235, 235, 235, 255), t);
+        }
+        // the posts: ground to mark, with the stick's number, its mark and cut / fill there
+        for (size_t i = 0; i < n; i++) {
+            const auto& q = ft.pts[i]; const float g = g_postGround[base + i]; const bool sel = base + i == selected;
+            const double gy = std::isfinite(g) ? g : q.y;
+            Line3(dl, v, q, gy, q, q.y + 0.4, edge, (sel ? 6 : 4) * k);
+            Line3(dl, v, q, gy, q, q.y + 0.4, col, (sel ? 3.5f : 2) * k);
+            ImVec2 s, top; double d;
+            if (!v.Point(q.x, q.y, q.z, &s, &d)) continue;
+            dl->AddCircleFilled(s, (sel ? 6 : 4) * k, edge); dl->AddCircleFilled(s, (sel ? 4.5f : 3) * k, col);
+            if (sel) dl->AddCircle(s, 11 * k, IM_COL32(255, 255, 255, 230), 24, 2 * k);
+            if (d > (sel ? 400 : 60) || !v.Point(q.x, q.y + 0.4, q.z, &top)) continue;
+            char t[48]; snprintf(t, sizeof t, "%c%zu  %.2f", tag, i + 1, q.y);
+            float y = top.y - 34 * k;
+            { Font f(fMonoBold, kMono); Label(dl, ImVec2(top.x, y), dark ? IM_COL32(235, 235, 235, 255) : col, t); }
+            if (std::isfinite(g)) {
+                double cut = g - q.y;
+                if (std::fabs(cut) < 0.03) snprintf(t, sizeof t, "ON GRADE");
+                else snprintf(t, sizeof t, "%s %.2f", cut > 0 ? "CUT" : "FILL", std::fabs(cut));
+                Font f(fMonoBold, kSmall);
+                Label(dl, ImVec2(top.x, y + 17 * k), std::fabs(cut) < 0.03 ? IM_COL32(90, 220, 100, 255) : cut > 0 ? IM_COL32(255, 90, 80, 255) : IM_COL32(90, 150, 255, 255), t);
+            }
+        }
+        base += n;
+    }
+}
+
 static void OnFrame(uintptr_t site) {
     if (!site) return;
     Update(site);
+    if (ml->KeyPressed(MOD, "show in world")) { g_world = !g_world; Say("Design in the world: %s", g_world ? "on" : "off"); }
     Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
-    if (!h.on) return;
+    if (!h.on && !(g_world && h.design)) return;
     MLImGui g;
     if (!ml->ImGui(&g)) return;
     paper::Begin(g);
+    if (g_world && h.design) {                                      // a click-through window, so fonts have one to push on
+        ImGui::SetNextWindowPos(ImVec2(0, 0)); ImGui::SetNextWindowSize(ImVec2(1, 1)); ImGui::SetNextWindowBgAlpha(0);
+        if (ImGui::Begin("##survey_design_world", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
+                         ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+                         ImGuiWindowFlags_NoBringToFrontOnFocus))
+            DrawWorld(site, h.stakeIdx);
+        ImGui::End();
+    }
+    if (!h.on) return;
     using namespace paper;
     const float k = S();
     ImGuiIO& io = ImGui::GetIO();
@@ -601,6 +736,10 @@ static void OnFrame(uintptr_t site) {
         if (h.design) {
             { Font f(fBlack, kCaps); ImGui::TextUnformatted("STAKEOUT"); }
             Row(dl, "STAKE", h.stakeName);
+            if (h.features > 8 || h.stakes > 256) {
+                char w[128]; snprintf(w, sizeof w, "%zu features, %zu stakes: over the game's 8 colours / 256 sticks; import in stages (--only)", h.features, h.stakes);
+                Note(w);
+            }
             ToStake(dl, h);
             snprintf(v, sizeof v, "%.3f", h.sy); Row(dl, "DESIGN", v);
             if (h.here && h.ground) {
