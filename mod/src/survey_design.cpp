@@ -641,7 +641,7 @@ static void TypeKeys() {
     static bool was[256] = {};
     auto edge = [&](int vk) { bool d = ours && (GetAsyncKeyState(vk) & 0x8000); bool e = d && !was[vk]; was[vk] = d; return e; };
     static const int keys[] = {VK_NUMPAD0, VK_NUMPAD1, VK_NUMPAD2, VK_NUMPAD3, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6, VK_NUMPAD7,
-                               VK_NUMPAD8, VK_NUMPAD9, VK_DECIMAL, VK_SUBTRACT, VK_MULTIPLY, VK_RETURN};
+                               VK_NUMPAD8, VK_NUMPAD9, VK_DECIMAL, VK_SUBTRACT, VK_MULTIPLY, VK_RETURN, VK_ADD};
     if (!g_typing) {
         for (int vk : keys) edge(vk);                         // keep the edges current, so the opening press types nothing
         if (!open || !g_design.Stakes()) return;
@@ -655,6 +655,7 @@ static void TypeKeys() {
     bool any = false;
     for (int k = 0; k <= 9; k++) if (edge(VK_NUMPAD0 + k)) { if (g_typed.size() < 10) g_typed += char('0' + k); any = true; }
     if (edge(VK_DECIMAL)) { if (g_typed.find('.') == std::string::npos && g_typed.size() < 10) g_typed += '.'; any = true; }
+    if (edge(VK_ADD)) { if (!g_typed.empty() && g_typed[0] == '-') g_typed.erase(0, 1); else g_typed.insert(0, "-"); any = true; }   // Num+ : below zero
     const bool back = edge(VK_SUBTRACT);                     // Num- deletes (Backspace is the game's respawn)
     const bool star = edge(VK_MULTIPLY), enter = edge(VK_RETURN);
     if (any || back) g_typedAt = GetTickCount64();
@@ -856,7 +857,8 @@ static void Update(uintptr_t site) {
         for (auto& ch : src) ch = (char)tolower((unsigned char)ch);
         const bool fromSticks = src.find("stick") != std::string::npos || src.find("save") != std::string::npos;
         g_fromSticks = fromSticks;
-        std::string dp = fromSticks ? CurrentSave() : SettingStr("design file");
+        // live sticks need no save file: skip reading the whole game log every second
+        std::string dp = fromSticks ? (g_live ? g_designPath : CurrentSave()) : SettingStr("design file");
         while (!dp.empty() && (dp.back() == ' ' || dp.back() == '"')) dp.pop_back();
         while (!dp.empty() && (dp.front() == ' ' || dp.front() == '"')) dp.erase(0, 1);
         WIN32_FILE_ATTRIBUTE_DATA fa = {};
@@ -1381,7 +1383,7 @@ static void OnFrame(uintptr_t site) {
             if (h.typing) {
                 char t[40]; snprintf(t, sizeof t, "%s%s", h.typed, (GetTickCount64() / 500) % 2 ? "_" : " ");
                 Row(dl, "SET HEIGHT", t, kRed);
-                Note("Numpad: type the height, Num- deletes, Enter sets it, Num* cancels.");
+                Note("Numpad: type the height, Num+ makes it negative, Num- deletes, Enter sets it, Num* cancels.");
             }
             if (h.features > 8 || h.stakes > 256) {
                 char w[128]; snprintf(w, sizeof w, "%zu features, %zu stakes: over the game's 8 colours / 256 sticks; import in stages (--only)", h.features, h.stakes);

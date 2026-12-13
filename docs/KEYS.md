@@ -39,6 +39,7 @@ These are fixed keys, active only after **Numpad 5**.
 | Key | What it does |
 |---|---|
 | Numpad 0 to 9, Numpad . | Type the height |
+| Numpad + | Make the height negative (press again for positive) |
 | Numpad - | Delete a character (cancels if nothing is typed) |
 | Enter | Set the height |
 | Numpad * | Cancel (also cancels after 30 seconds without typing) |

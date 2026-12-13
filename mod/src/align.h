@@ -84,6 +84,7 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
         double cr = ux * vz - uz * vx, dt = ux * vx + uz * vz;
         b.delta = std::fabs(std::atan2(cr, dt)); b.turn = cr >= 0 ? 1 : -1;
         b.want = radius(B);
+        if (!std::isfinite(b.want) || b.want <= 0) b.want = 15;   // a bad radius setting: the usual default
         if (b.delta < kStraight) { b.st = Straight; continue; }
         if (b.delta > kSharp) {
             b.st = Sharp;
