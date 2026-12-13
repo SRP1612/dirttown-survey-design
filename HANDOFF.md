@@ -152,3 +152,18 @@ Test checklist for the user:
   3. Ctrl+Num0 deletes the selected stick; Num0 puts it back.
   4. Ctrl+B volumes and HERE now follow the game's surface (pads with 4+ corners may change vs before).
   5. mods\modloader.log: "gamefn: design height found, rebuild found, stick edit found".
+
+## 2026-12-13 later: original ground + map edit (commit f81d753, built + installed, UNTESTED in game)
+- Ctrl+L = capture original ground (eg.h): design bounds + 20 m (or radius round you with no design), clipped to the
+  map, cell = survey spacing (or the site's existing cell). Merges into `<output>\<site>_original_ground.dteg`
+  (first reading kept). Loaded on site change. Slip: CAPTURING gauge / ORIGINAL size + coverage.
+- Volumes (Ctrl+B) measure against the snapshot where captured, else live ground. HERE stays live.
+- Ctrl+E also writes `<name>_original_ground.{xml,csv,asc,png,game.csv,run_info.txt}` via WriteAsync (writer thread).
+- Map EDIT button (mapview.h by Sonnet agent; mapview_test 66 checks): drag = MoveStick (+rebuild), right-click =
+  AddStick in the selected stick's colour, DELETE button/key = DeleteStick. Reselects the moved stick by id.
+Test checklist:
+  6. Ctrl+L with a design: CAPTURING then "Original ground saved"; the .dteg exists; restart game -> ORIGINAL row back.
+  7. Dig somewhere under the design, Ctrl+B: cut/fill should not change where captured.
+  8. Ctrl+E: the export folder has the _original_ground files; the xml opens in Civil 3D as a surface.
+  9. Map EDIT: drag a stick (game ghost redraws), Shift-drag snaps to a ring, right-click adds, DELETE pulls, Num0 undoes.
+Next ideas: map "original vs now" layer (cut/fill heat map), pad hull footprint, review leftovers (M4, M8, M10, L3).
