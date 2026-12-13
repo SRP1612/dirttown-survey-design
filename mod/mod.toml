@@ -60,6 +60,11 @@ default = "Ctrl+Down"
 help = "Stakeout: the stake nearest to you."
 
 [[setting]]
+name = "stakeout from"
+default = "design"
+help = "design: the design file below. sticks: the grade sticks in the save you loaded (updated when the game saves)."
+
+[[setting]]
 name = "design file"
 default = ""
 help = "Stakeout design: Civil 3D LandXML feature lines (GreenPad, BlackRoad) or a PNEZD csv. Empty: no stakeout."

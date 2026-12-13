@@ -140,6 +140,29 @@ static SiteInfo ReadSite() {
     }
     return si;
 }
+// the save the game has open: the last "save: loaded ... from <path>" or "save: wrote <path> at" in the newest log
+static std::string CurrentSave() {
+    std::string path = NewestLog();
+    HANDLE h = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return "";
+    std::string text; char buf[65536]; DWORD got = 0;
+    while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) text.append(buf, got);
+    CloseHandle(h);
+    std::string best;
+    size_t pos = 0;
+    while (pos < text.size()) {
+        size_t e = text.find('\n', pos); if (e == std::string::npos) e = text.size();
+        std::string l = text.substr(pos, e - pos); pos = e + 1;
+        size_t k;
+        if (l.rfind("save: loaded", 0) == 0 && (k = l.find(" from ")) != std::string::npos) best = l.substr(k + 6);
+        else if (l.rfind("save: wrote ", 0) == 0 && (k = l.find(".save")) != std::string::npos) best = l.substr(12, k + 5 - 12);
+        else if (l.find("site 'start' loaded") != std::string::npos) best.clear();   // back on the menu
+    }
+    while (!best.empty() && (best.back() == '\r' || best.back() == ' ')) best.pop_back();
+    if (best.rfind("<home>", 0) == 0) { char up[MAX_PATH]; if (GetEnvironmentVariableA("USERPROFILE", up, sizeof up)) best = up + best.substr(6); }
+    return best;
+}
+
 static std::string Slug(const std::string& s) {
     std::string o; bool us = false;
     for (char c : s) {
@@ -366,7 +389,10 @@ static void Update(uintptr_t site) {
         g_e0 = SettingNum("origin easting", 0); g_n0 = SettingNum("origin northing", 0);
         g_spacing = float(std::clamp(SettingNum("survey spacing", 1), 0.25, 10.0));
         g_roadHalf = std::clamp(SettingNum("road half width", 4), 0.5, 50.0);
-        std::string dp = SettingStr("design file");
+        std::string src = SettingStr("stakeout from");
+        for (auto& ch : src) ch = (char)tolower((unsigned char)ch);
+        const bool fromSticks = src.find("stick") != std::string::npos || src.find("save") != std::string::npos;
+        std::string dp = fromSticks ? CurrentSave() : SettingStr("design file");
         while (!dp.empty() && (dp.back() == ' ' || dp.back() == '"')) dp.pop_back();
         while (!dp.empty() && (dp.front() == ' ' || dp.front() == '"')) dp.erase(0, 1);
         WIN32_FILE_ATTRIBUTE_DATA fa = {};
@@ -375,8 +401,8 @@ static void Update(uintptr_t site) {
             g_designPath = dp; g_designTime = fa.ftLastWriteTime; g_designE0 = g_e0; g_designN0 = g_n0;
             if (dp.empty()) g_design = stake::Design();
             else {
-                g_design = stake::Load(dp, g_e0, g_n0);
-                if (g_design.error.empty()) Say("Design loaded: %zu feature(s), %zu stake(s)", g_design.f.size(), g_design.Stakes());
+                g_design = fromSticks ? stake::LoadSticks(dp) : stake::Load(dp, g_e0, g_n0);
+                if (g_design.error.empty()) Say("%s: %zu feature(s), %zu stake(s)", fromSticks ? "Sticks from the save" : "Design loaded", g_design.f.size(), g_design.Stakes());
                 else Say("Design: %s", g_design.error.c_str());
             }
             if (g_stake >= g_design.Stakes()) g_stake = 0;

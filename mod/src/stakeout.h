@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdint>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -147,6 +148,55 @@ inline Design Load(const std::string& path, double e0, double n0) {
     if (s.find("<LandXML") != std::string::npos || s.find("<PlanFeature") != std::string::npos) ReadLandXml(s, e0, n0, d);
     else ReadPnezd(s, e0, n0, d);
     if (d.f.empty()) d.error = "no feature lines or points in the design file";
+    return d;
+}
+
+// Grade sticks straight from a save (DIGSAVE 39, game 0.2.0), as dt_sticks.py finds them: 8 area blocks
+// {u8 mode 1 road / 0 pad, u32 next_id, u32 count, count x (f32 x, z, mark, base, i32 steps, u32 id)}, colours
+// Red..Cyan in that order, the section followed by a u32 and then "DIGOVRLY". Pads come in placing order, so
+// their corners are sorted around their middle to make a ring.
+inline Design LoadSticks(const std::string& path) {
+    static const char* kCol[8] = {"Red", "Blue", "Yellow", "Green", "Black", "Purple", "Pink", "Cyan"};
+    Design d; d.file = path;
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) { d.error = "cannot open the save"; return d; }
+    std::vector<uint8_t> b; uint8_t buf[65536]; size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) b.insert(b.end(), buf, buf + n);
+    fclose(f);
+    auto u32 = [&](size_t o) { uint32_t v; memcpy(&v, &b[o], 4); return v; };
+    auto f32 = [&](size_t o) { float v; memcpy(&v, &b[o], 4); return v; };
+    for (size_t start = 20; start + 72 < b.size(); start++) {
+        if (b[start] > 1) continue;
+        size_t o = start; bool ok = true; std::vector<Feature> fs;
+        for (int a = 0; a < 8 && ok; a++) {
+            if (o + 9 > b.size()) { ok = false; break; }
+            uint8_t mode = b[o]; uint32_t next = u32(o + 1), cnt = u32(o + 5);
+            if (mode > 1 || cnt > 4096 || next > 1000000 || next < 1) { ok = false; break; }
+            o += 9;
+            Feature ft; ft.name = std::string(kCol[a]) + (mode ? " road" : " pad"); ft.pad = mode == 0;
+            for (uint32_t i = 0; i < cnt; i++) {
+                if (o + 24 > b.size()) { ok = false; break; }
+                float x = f32(o), z = f32(o + 4), mark = f32(o + 8), base = f32(o + 12); int32_t steps; memcpy(&steps, &b[o + 16], 4);
+                uint32_t id = u32(o + 20);
+                if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(mark) || std::fabs(x) > 1e5 || std::fabs(z) > 1e5 ||
+                    std::fabs(base + steps * 0.02f - mark) > 0.005f || id >= next) { ok = false; break; }
+                ft.pts.push_back({x, z, mark});
+                o += 24;
+            }
+            if (ok && !ft.pts.empty()) fs.push_back(ft);
+        }
+        if (!ok || o + 12 > b.size() || memcmp(&b[o + 4], "DIGOVRLY", 8) != 0) continue;
+        for (auto& ft : fs) {
+            if (ft.pad && ft.pts.size() > 2) {
+                double cx = 0, cz = 0; for (auto& q : ft.pts) { cx += q.x; cz += q.z; } cx /= ft.pts.size(); cz /= ft.pts.size();
+                std::sort(ft.pts.begin(), ft.pts.end(), [&](const P& a, const P& b2) { return std::atan2(a.z - cz, a.x - cx) < std::atan2(b2.z - cz, b2.x - cx); });
+            }
+            d.f.push_back(ft);
+        }
+        if (d.f.empty()) d.error = "no grade sticks in this save";
+        return d;
+    }
+    d.error = "no stick section found in the save";
     return d;
 }
 
