@@ -113,3 +113,12 @@ Last updated: 2026-12-13, by Claude.
   synced right after Update so closing by key frees the mouse at once; click selects a stake. Check in game: clicks /
   wheel must not reach the game's tools or camera; frame cost (g_map.groundPerFrame 600 filling / 150). Ctrl+M may
   clash with a game key (not checked). Bend radii now persist per site (<output>\<site>_curve_radii.txt, a43485e).
+- Review fixes (56b4af2) BUILT BUT NOT INSTALLED: the game was running at the time. Install with
+  `mod\build.bat install` once the game is closed. Gemini Neon's review got through most of its report before
+  hitting the quota (research/review_2026-12-13.md). Fixed: C1-C4, H1-H5, M3, M9, L2, L8, the PNEZD / LandXML parts
+  of M7 / L6. Python findings (H7-H9, M11-M13, L9, L10) went to a Sonnet agent working in tools/. Still open:
+  M1 (CurrentSave reads the log every second even when live), M4 (Shift-bindings, WantCaptureKeyboard, negative
+  typed heights), M5 (export for design files), M6 (writer error checks), M8 (concave pads), M10 (perf caches),
+  L1 partly (search accepts empty areas only once latched), L3 (multiplayer guest), L4, L5, L7, nits.
+  Watch in game: "sticks: the game's 8 areas at stack+0x..." must still appear (the search now starts above
+  our own frame).
