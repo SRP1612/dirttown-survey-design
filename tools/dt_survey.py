@@ -35,10 +35,23 @@ import re
 import sys
 import time
 from datetime import datetime
+from xml.sax.saxutils import escape
 
 GAME = r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town"
 BATCH = 2000
-LINE = re.compile(r"cmd: ground at \((-?[\d.]+), (-?[\d.]+)\) is (-?[\d.]+|nan|-?inf)", re.I)
+# the loader prints %.3f with the Microsoft runtime, so no-ground answers can be nan, -nan, -nan(ind), inf or -inf
+LINE = re.compile(r"cmd: ground at \((-?[\d.]+), (-?[\d.]+)\) is (-?nan(?:\([^)]*\))?|-?inf|-?[\d.]+)", re.I)
+DUMP = re.compile(r"cmd: dump, tick \d+, seat (-?\d+)(?:, (\d+) machines)?")
+MACHINE = re.compile(r"cmd:\s+(\d+) (\S+)\s+\??\((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\)")
+
+
+def height(text):
+    """A height from the game's log, or None where there is no ground."""
+    t = text.lower()
+    if "nan" in t or "inf" in t:
+        return None
+    y = float(t)
+    return y if abs(y) < 1e5 else None
 
 
 class Game:
@@ -58,13 +71,16 @@ class Game:
             raise SystemExit(f"{self.cmd} is still waiting from an earlier run: is the game in a site and unpaused?")
         start = os.path.getsize(self.log)
         tmp = self.cmd + ".tmp"
-        with open(tmp, "w", newline="\n") as f:
+        with open(tmp, "w", newline="\n", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
         os.replace(tmp, self.cmd)                      # the loader never sees half a file
         t0 = time.time()
         while os.path.exists(self.cmd):
             if time.time() - t0 > self.timeout:
-                os.remove(self.cmd)
+                try:
+                    os.remove(self.cmd)
+                except FileNotFoundError:
+                    break                              # the game took it just now
                 raise SystemExit("the game did not take the commands: start the game, load a site and unpause it")
             time.sleep(0.1)
         time.sleep(0.3)                                # the loader runs the lines right after the rename
@@ -74,7 +90,8 @@ class Game:
     def _since(self, start):
         with open(self.log, "rb") as f:
             f.seek(start)
-            return f.read().decode("utf-8", "replace")
+            text = f.read().decode("utf-8", "replace")
+        return text[:text.rfind("\n") + 1]             # not a line the loader is still writing
 
     def heights(self, pts):
         """[(x, z)] -> [y or None], in order, BATCH lines at a time."""
@@ -94,8 +111,7 @@ class Game:
             for (x, z), (gx, gz, gy) in zip(chunk, got[:want]):
                 if abs(float(gx) - round(x, 2)) > 0.011 or abs(float(gz) - round(z, 2)) > 0.011:
                     raise SystemExit(f"answer for ({gx}, {gz}) came back where ({x:.2f}, {z:.2f}) was asked")
-                y = float(gy)
-                out.append(y if y == y and abs(y) < 1e5 else None)
+                out.append(height(gy))
             k = min(i + self.batch, len(pts))
             left = (time.time() - t_start) / k * (len(pts) - k)
             print(f"  {k}/{len(pts)} points, {left:.0f} s left", flush=True)
@@ -105,10 +121,24 @@ class Game:
         # "cmd: dump, tick T, seat S, N machines" then "cmd:   i name (x, y, z)"; seat S is the machine the
         # player sits in (negative on foot, then the player is a walker_*). Unverified in game; `area` is the fallback.
         text = self.run(["dump"])
-        m = re.search(r"cmd: dump, tick \d+, seat (-?\d+)", text)
-        seat = int(m.group(1)) if m else -1
+        t0 = grew = time.time()
+        while True:                                     # until the header and its machine lines are all in the log
+            m = DUMP.search(text)
+            now = time.time()
+            if m and (now - grew >= 1.0                 # the loader skips empty slots, so the count can fall short
+                      or (m.group(2) and len(MACHINE.findall(text, m.end())) >= int(m.group(2)))):
+                break
+            if now - t0 >= self.timeout:
+                break
+            time.sleep(0.2)
+            new = self._since(self.start)
+            if new != text:
+                text, grew = new, time.time()
+        if not m:
+            raise SystemExit(f"the game did not answer the dump; see {self.log}")
+        seat = int(m.group(1))
         walker = None
-        for i, name, x, y, z in re.findall(r"cmd:\s+(\d+) (\S+)\s+\??\((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\)", text):
+        for i, name, x, y, z in MACHINE.findall(text, m.end()):
             if int(i) == seat:
                 return float(x), float(z)
             if walker is None and name.startswith("walker"):
@@ -133,7 +163,8 @@ def site_rect(log_dir=None, quiet=False):
     if not logs:
         raise SystemExit("no game log found (%APPDATA%\\Dirt Town\\<id>\\log\\run.*.log); pass --log-dir")
     log = max(logs, key=os.path.getmtime)
-    lines = open(log, encoding="utf-8", errors="replace").read().splitlines()
+    with open(log, encoding="utf-8", errors="replace") as f:
+        lines = f.read().splitlines()
     loads = [(i, m.group(1)) for i, l in enumerate(lines) if (m := LOADED.search(l)) and m.group(1) != "start"]
     if not loads:
         raise SystemExit(f"{log}: no site loaded yet in this game run (the menu's backdrop does not count)")
@@ -166,11 +197,11 @@ def frange(a, b, step):
 def write_outputs(name, rows, grid, origin):
     """rows: [(desc, x, z, y)]; grid: (xs, zs) when the rows are a full grid in z-major order."""
     e0, n0 = origin
-    with open(name + ".game.csv", "w", newline="") as f:
+    with open(name + ".game.csv", "w", newline="", encoding="utf-8") as f:
         f.write("x,z,y,desc\n")
         for d, x, z, y in rows:
             f.write(f"{x:.3f},{z:.3f},{'' if y is None else f'{y:.3f}'},{d}\n")
-    with open(name + ".csv", "w", newline="") as f:
+    with open(name + ".csv", "w", newline="", encoding="utf-8") as f:
         for p, (d, x, z, y) in enumerate(rows, 1):
             if y is not None:
                 f.write(f"{p},{-z + n0:.3f},{x + e0:.3f},{y:.3f},{d}\n")
@@ -179,7 +210,12 @@ def write_outputs(name, rows, grid, origin):
         return
     xs, zs = grid
     nx = len(xs)
+    ys = [r[3] for r in rows if r[3] is not None]
+    if nx < 2 or len(zs) < 2 or not ys:
+        print(f"warning: no surface, grid or picture: {nx} x {len(zs)} grid with {len(ys)} heights")
+        return
     surf = "EG_" + os.path.basename(name)
+    surf_xml = escape(surf, {'"': "&quot;"})
     pnts, faces = [], []
     for k, (d, x, z, y) in enumerate(rows, 1):
         if y is not None:
@@ -193,14 +229,13 @@ def write_outputs(name, rows, grid, origin):
             for t in ((a, c, d), (a, d, b)):
                 if all(ok[v] for v in t):
                     faces.append(f"<F>{t[0] + 1} {t[1] + 1} {t[2] + 1}</F>")
-    ys = [r[3] for r in rows if r[3] is not None]
     now = datetime.now()
     xml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="{now:%Y-%m-%d}" time="{now:%H:%M:%S}">
   <Units><Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" angularUnit="decimal degrees" directionUnit="decimal degrees"/></Units>
   <Application name="dt_survey" desc="Dirt Town ground survey" version="1"/>
   <Surfaces>
-    <Surface name="{surf}" desc="Dirt Town existing ground, {xs[1] - xs[0]:g} m grid">
+    <Surface name="{surf_xml}" desc="Dirt Town existing ground, {xs[1] - xs[0]:g} m grid">
       <Definition surfType="TIN" elevMin="{min(ys):.3f}" elevMax="{max(ys):.3f}">
         <Pnts>
           {chr(10).join('          ' + p for p in pnts).lstrip()}
@@ -213,7 +248,7 @@ def write_outputs(name, rows, grid, origin):
   </Surfaces>
 </LandXML>
 """
-    with open(name + ".xml", "w", newline="\n") as f:
+    with open(name + ".xml", "w", newline="\n", encoding="utf-8") as f:
         f.write(xml)
     write_asc(name, rows, xs, zs, origin)
     write_png(name, rows, xs, zs)
@@ -226,7 +261,7 @@ def write_asc(name, rows, xs, zs, origin):
     e0, n0 = origin
     s = xs[1] - xs[0]
     nx = len(xs)
-    with open(name + ".asc", "w", newline="\n") as f:
+    with open(name + ".asc", "w", newline="\n", encoding="utf-8") as f:
         f.write(f"ncols {nx}\nnrows {len(zs)}\nxllcorner {xs[0] + e0 - s / 2:.3f}\n"
                 f"yllcorner {-zs[-1] + n0 - s / 2:.3f}\ncellsize {s:g}\nNODATA_value -9999\n")
         for j in range(len(zs)):
@@ -265,19 +300,29 @@ def write_png(name, rows, xs, zs):
 def read_shots(path, origin):
     e0, n0 = origin
     rows = []
-    with open(path) as f:
-        head = [h.strip().lower() for h in f.readline().split(",")]
-        for n, line in enumerate(f, 2):
-            if not line.strip():
-                continue
-            r = dict(zip(head, (v.strip() for v in line.split(","))))
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            lines = f.read().splitlines()
+    except UnicodeDecodeError:                          # saved in the Windows code page
+        with open(path, encoding="cp1252", errors="replace") as f:
+            lines = f.read().splitlines()
+    head = [h.strip().lower() for h in (lines[0] if lines else "").split(",")]
+    for n, line in enumerate(lines[1:], 2):
+        if not line.strip():
+            continue
+        r = dict(zip(head, (v.strip() for v in line.split(","))))
+        try:
             if "x" in r and "z" in r:
                 x, z = float(r["x"]), float(r["z"])
             elif "easting" in r and "northing" in r:
                 x, z = float(r["easting"]) - e0, -(float(r["northing"]) - n0)
             else:
-                raise SystemExit(f"{path}: needs columns x,z or easting,northing")
-            rows.append((r.get("desc", "") or f"SHOT{n - 1}", x, z))
+                raise SystemExit(f"{path}: line {n}: needs columns x,z or easting,northing")
+        except ValueError:
+            raise SystemExit(f"{path}: line {n}: a coordinate is not a number")
+        if not (math.isfinite(x) and math.isfinite(z)):
+            raise SystemExit(f"{path}: line {n}: a coordinate is not a number")
+        rows.append((r.get("desc", "") or f"SHOT{n - 1}", x, z))
     return rows
 
 
@@ -291,10 +336,22 @@ def run_prefix(a, site, label):
             site = site_rect(a.log_dir, quiet=True)[0]
         except SystemExit:
             site = "survey"
-    folder = a.out or f"{re.sub(r'[^0-9A-Za-z]+', '_', site).strip('_').lower()}_{label}_{datetime.now():%Y%m%d-%H%M%S}"
-    d = os.path.join(a.dir, folder)
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, "run_info.txt"), "w") as f:
+    if a.out:
+        folder = a.out
+        d = os.path.join(a.dir, folder)
+        os.makedirs(d, exist_ok=True)
+    else:
+        base = f"{re.sub(r'[^0-9A-Za-z]+', '_', site).strip('_').lower()}_{label}_{datetime.now():%Y%m%d-%H%M%S}"
+        folder, k = base, 1
+        while True:                                     # two runs within one second get -2, -3, ...
+            d = os.path.join(a.dir, folder)
+            try:
+                os.makedirs(d)
+                break
+            except FileExistsError:
+                k += 1
+                folder = f"{base}-{k}"
+    with open(os.path.join(d, "run_info.txt"), "w", encoding="utf-8") as f:
         f.write(f"command  dt_survey.py {' '.join(sys.argv[1:])}\nsite     {site}\nwhen     {datetime.now():%Y-%m-%d %H:%M:%S}\n"
                 f"origin   E0 {a.origin[0]:g}  N0 {a.origin[1]:g}   (easting = x + E0, northing = -z + N0)\n")
     print(f"output folder: {d}")
@@ -302,7 +359,7 @@ def run_prefix(a, site, label):
 
 
 def note(prefix, text):
-    with open(os.path.join(os.path.dirname(prefix), "run_info.txt"), "a") as f:
+    with open(os.path.join(os.path.dirname(prefix), "run_info.txt"), "a", encoding="utf-8") as f:
         f.write(text + "\n")
 
 
@@ -323,12 +380,27 @@ def main():
     a = ap.parse_args()
     if a.what == "map" and a.spacing == 2.0 and "--spacing" not in sys.argv:
         a.spacing = 1.0
+    if not (math.isfinite(a.spacing) and a.spacing > 0):
+        ap.error("--spacing must be a number above 0")
+    if not math.isfinite(a.radius):
+        ap.error("--radius must be a number")
+    if a.batch < 1:
+        ap.error("--batch must be 1 or more")
+    if not all(map(math.isfinite, a.origin)):
+        ap.error("--origin needs two numbers")
+    if a.what == "shots" and len(a.args) != 1:
+        ap.error("shots takes one CSV")
+    if a.what == "area":
+        try:
+            area = [float(v) for v in a.args]
+        except ValueError:
+            area = []
+        if len(area) != 4 or not all(map(math.isfinite, area)):
+            ap.error("area takes x0 z0 x1 z1 (four numbers)")
     g = Game(a.game, a.timeout, a.batch)
     site = None
 
     if a.what == "shots":
-        if len(a.args) != 1:
-            ap.error("shots takes one CSV")
         shots = read_shots(a.args[0], a.origin)
         ys = g.heights([(x, z) for _, x, z in shots])
         pre = run_prefix(a, None, "shots")
@@ -358,12 +430,13 @@ def main():
         x0, z0, x1, z1 = px - r, pz - r, px + r, pz + r
         print(f"player at x {px:.1f} z {pz:.1f}")
     elif a.what == "area":
-        if len(a.args) != 4:
-            ap.error("area takes x0 z0 x1 z1")
-        x0, z0, x1, z1 = map(float, a.args)
+        x0, z0, x1, z1 = area
     x0, x1 = sorted((x0, x1))
     z0, z1 = sorted((z0, z1))
     s = a.spacing
+    too_big = "more than 2 million points: use a wider spacing or a smaller area"
+    if max(x1 - x0, z1 - z0) / s > 2_000_000:          # before the axis lists are built
+        raise SystemExit(too_big)
     if a.what == "map":                                # whole multiples of the spacing inside the map's edge
         xs = frange(math.ceil(x0 / s) * s, math.floor(x1 / s) * s, s)
         zs = frange(math.ceil(z0 / s) * s, math.floor(z1 / s) * s, s)
@@ -371,12 +444,17 @@ def main():
         x0, z0 = round(x0 / s) * s, round(z0 / s) * s     # a grid on whole multiples of the spacing
         xs, zs = frange(x0, round(x1 / s) * s, s), frange(z0, round(z1 / s) * s, s)
     n = len(xs) * len(zs)
+    if len(xs) < 2 or len(zs) < 2:
+        raise SystemExit(f"the grid is {len(xs)} x {len(zs)} points and a surface needs at least 2 x 2: "
+                         f"use a smaller --spacing or a larger area")
     print(f"surveying x {xs[0]:g}..{xs[-1]:g}, z {zs[0]:g}..{zs[-1]:g} at {s:g} m: {n} points, "
           f"about {n / a.batch * 0.55:.0f} s")
     if n > 2_000_000:
-        raise SystemExit("more than 2 million points: use a wider spacing or a smaller area")
+        raise SystemExit(too_big)
     pts = [(x, z) for z in zs for x in xs]
     ys = g.heights(pts)
+    if all(y is None for y in ys):
+        raise SystemExit("none of the points has ground (is the area outside the map?): nothing written")
     pre = run_prefix(a, site, f"{a.what}_{s:g}m")
     note(pre, f"grid     x {xs[0]:g}..{xs[-1]:g}, z {zs[0]:g}..{zs[-1]:g} at {s:g} m: {len(xs)} x {len(zs)} = {n} points\n"
               f"missing  {sum(y is None for y in ys)}")
@@ -384,4 +462,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except OSError as ex:                               # a missing file, a locked output, no permission
+        raise SystemExit(f"dt_survey.py: {ex}")

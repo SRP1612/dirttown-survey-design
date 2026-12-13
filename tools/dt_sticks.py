@@ -27,6 +27,7 @@ Save layout found by experiment (2026-12-12), 8 area blocks back to back, one pe
     u32 count
     count x { f32 x, f32 z, f32 mark, f32 base, i32 steps, u32 id }    mark = base + steps * 0.02
 """
+import itertools
 import math
 import os
 import shutil
@@ -39,6 +40,10 @@ COLOURS = ["red", "blue", "yellow", "green", "black", "purple", "pink", "cyan"]
 STEP = 0.02
 REC = struct.Struct("<4fiI")
 HEAD = struct.Struct("<BII")
+OVERLAY = b"DIGOVRLY"                                  # the ground overlay's tag, 4 bytes after the stick section
+MAX_SECTION = 8 * (HEAD.size + 4096 * REC.size)        # the longest section parse_areas accepts
+LIMIT = 100000                                         # parse_areas refuses coordinates this far out
+BACKUPS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backups")
 
 
 def parse_areas(b, off):
@@ -67,18 +72,19 @@ def parse_areas(b, off):
 
 
 def find_sticks(b):
-    """(start, end, areas) of the stick section. The section has 8 blocks, each starting with mode 0/1."""
+    """(start, end, areas) of the stick section: 8 blocks, each starting with mode 0/1, then a u32, then the ground
+    overlay. Every candidate must have the overlay's tag in that place, so the search goes back from each tag."""
     hits = []
-    for start in range(20, len(b) - 9 * 8):
-        if b[start] > 1:
-            continue
-        r = parse_areas(b, start)
-        if r:
-            hits.append((start, r[1], r[0]))
-            if len(hits) > 3:
-                break
-    if len(hits) > 1:                                 # an empty section can also parse 1-2 bytes early; the real one
-        hits = [h for h in hits if b[h[1] + 4:h[1] + 12] == b"DIGOVRLY"]   # is followed by a u32, then the ground overlay
+    mark = b.find(OVERLAY)
+    while mark >= 0:
+        end = mark - 4
+        for start in range(max(20, end - MAX_SECTION), end - 8 * HEAD.size + 1):
+            if b[start] > 1:
+                continue
+            r = parse_areas(b, start)
+            if r and r[1] == end:
+                hits.append((start, end, r[0]))
+        mark = b.find(OVERLAY, mark + 1)
     if len(hits) != 1:
         raise SystemExit(f"stick section not found exactly once ({len(hits)} candidates): this save may be another version")
     return hits[0]
@@ -97,8 +103,29 @@ def snap(v):
     return round(round(v / STEP) * STEP, 4)
 
 
+def read_bytes(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def read_text(path):
+    """UTF-8 with or without a BOM; a CSV saved in the Windows code page still reads."""
+    b = read_bytes(path)
+    try:
+        return b.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return b.decode("cp1252", "replace")
+
+
+def number(text, what, line):
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        raise SystemExit(f"line {line}: {what} {text!r} is not a number")
+
+
 def cmd_list(path):
-    b = open(path, "rb").read()
+    b = read_bytes(path)
     start, end, areas = find_sticks(b)
     print(f"{path}: stick section at bytes {start}..{end}")
     for i, a in enumerate(areas):
@@ -110,9 +137,9 @@ def cmd_list(path):
 
 
 def cmd_export(path, out):
-    b = open(path, "rb").read()
+    b = read_bytes(path)
     _, _, areas = find_sticks(b)
-    with open(out, "w", newline="") as f:
+    with open(out, "w", newline="", encoding="utf-8") as f:
         f.write("colour,mode,x,z,elev\n")
         for i, a in enumerate(areas):
             for s in a["sticks"]:
@@ -124,7 +151,7 @@ def name_to_area(name):
     """Colour and mode anywhere in the name, with or without spaces: "GREEN PAD", "GreenPad", "black_road_2"."""
     n = name.lower()
     hits = sorted((n.find(c), c) for c in COLOURS if c in n)
-    mode = "road" if "road" in n else "pad" if "pad" in n else None
+    mode = "pad" if "pad" in n else "road" if "road" in n else None     # pad wins, as in the mod (stakeout.h)
     return (hits[0][1] if hits else None), mode
 
 
@@ -132,10 +159,23 @@ def read_landxml(path, origin):
     """Feature lines from Civil 3D's Output > Export to LandXML (Sites > feature lines), as PlanFeatures.
     The feature line's name gives colour and mode ("GREEN PAD", "Black Road 1"); others are skipped.
     Every vertex (PI and elevation point) becomes a stick; arcs are split into chords of about 5 m."""
-    root = ET.parse(path).getroot()
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError as ex:
+        raise SystemExit(f"{path}: not valid XML ({ex})")
     tag = lambda e: e.tag.rsplit("}", 1)[-1]
-    def nez(e):
-        v = [float(t) for t in e.text.split()]
+    def numbers(e, name):
+        try:
+            v = [float(t) for t in (e.text or "").split()]
+        except ValueError:
+            v = None
+        if v is None or not all(map(math.isfinite, v)):
+            raise SystemExit(f"feature line {name!r}: <{tag(e)}> holds something that is not a number")
+        return v
+    def nez(e, name):
+        v = numbers(e, name)
+        if len(v) < 2:
+            raise SystemExit(f"feature line {name!r}: <{tag(e)}> needs 'northing easting elevation', has {e.text!r}")
         return v[0], v[1], v[2] if len(v) > 2 else None
     out, skipped = [], []
     for pf in root.iter():
@@ -152,14 +192,16 @@ def read_landxml(path, origin):
             if t not in ("Line", "Curve", "PntList3D"):
                 continue
             if t == "PntList3D":
-                v = [float(x) for x in g.text.split()]
+                v = numbers(g, name)                      # an empty list adds nothing
                 pts += [(v[i], v[i + 1], v[i + 2]) for i in range(0, len(v) - 2, 3)]
                 continue
             kids = {tag(k): k for k in g}
-            a, b = nez(kids["Start"]), nez(kids["End"])
+            if "Start" not in kids or "End" not in kids:
+                raise SystemExit(f"feature line {name!r}: a <{t}> has no <Start> or no <End>")
+            a, b = nez(kids["Start"], name), nez(kids["End"], name)
             seg = [a]
             if t == "Curve" and "Center" in kids:
-                cn, ce, _ = nez(kids["Center"])
+                cn, ce, _ = nez(kids["Center"], name)
                 r = math.hypot(a[0] - cn, a[1] - ce)
                 t0, t1 = math.atan2(a[0] - cn, a[1] - ce), math.atan2(b[0] - cn, b[1] - ce)
                 cw = g.get("rot", "ccw").lower() == "cw"
@@ -167,28 +209,35 @@ def read_landxml(path, origin):
                 if cw:
                     d -= 2 * math.pi
                 k = max(1, int(abs(d) * r / 5))
-                za, zb = a[2] or 0, b[2] or 0
+                za, zb = a[2], b[2]
+                if za is None and pts and math.hypot(pts[-1][0] - a[0], pts[-1][1] - a[1]) <= 0.01:
+                    za = pts[-1][2]                       # the joint's elevation is on the segment before
                 for i in range(1, k):
                     f = i / k
-                    seg.append((cn + r * math.sin(t0 + d * f), ce + r * math.cos(t0 + d * f), za + (zb - za) * f))
+                    z = None if za is None or zb is None else za + (zb - za) * f    # None: refused below
+                    seg.append((cn + r * math.sin(t0 + d * f), ce + r * math.cos(t0 + d * f), z))
             seg.append(b)
             pts += seg
         clean = []
         for q in pts:                                   # drop repeats where one segment meets the next
             if not clean or math.hypot(q[0] - clean[-1][0], q[1] - clean[-1][1]) > 0.01:
                 clean.append(q)
-        if len(clean) > 2 and math.hypot(clean[0][0] - clean[-1][0], clean[0][1] - clean[-1][1]) < 0.01:
+        closed = len(clean) > 2 and math.hypot(clean[0][0] - clean[-1][0], clean[0][1] - clean[-1][1]) < 0.01
+        if closed:
             clean.pop()                                 # a closed pad: the last point is the first
+        if not clean:
+            print(f"skipped (no points): {name!r}")
+            continue
         if any(q[2] is None for q in clean):
             raise SystemExit(f"feature line {name!r} has points with no elevation")
-        mode = mode or ("pad" if len(clean) > 2 and len(pts) and pts[0][:2] == pts[-1][:2] else "road")
+        mode = mode or ("pad" if closed else "road")
         print(f"feature line {name!r}: {colour} {mode}, {len(clean)} vertices")
         for n_, e_, z_ in clean:
             out.append((0, dict(colour=colour, mode=mode, x=e_ - origin[0], z=-(n_ - origin[1]), elev=z_, feature=name)))
     if skipped:
         print(f"skipped (no colour in the name): {', '.join(repr(n) for n in skipped)}")
     if not out:
-        raise SystemExit(f"{path}: no feature line named with a colour ({', '.join(COLOURS)})")
+        raise SystemExit(f"{path}: no feature line named with a colour ({', '.join(COLOURS)}) and holding points")
     return out
 
 
@@ -199,7 +248,7 @@ def read_design(path, origin):
     says the colour and the mode, "GREEN PAD" or "black road 1"; rows go in point-number order."""
     if path.lower().endswith(".xml"):
         return read_landxml(path, origin)
-    lines = [(n, l.strip()) for n, l in enumerate(open(path, encoding="utf-8-sig"), 1) if l.strip()]
+    lines = [(n, l.strip()) for n, l in enumerate(read_text(path).splitlines(), 1) if l.strip()]
     if not lines:
         raise SystemExit(f"{path} is empty")
     first = lines[0][1].split(",")[0].strip()
@@ -213,16 +262,17 @@ def read_design(path, origin):
             mode = mode or "road"
             if colour is None:
                 raise SystemExit(f"line {n}: description {v[4]!r} names none of the colours {COLOURS}")
-            out.append((float(v[0]), n, dict(colour=colour, mode=mode, x=float(v[2]) - origin[0],
-                                              z=-(float(v[1]) - origin[1]), elev=float(v[3]))))
+            out.append((number(v[0], "point number", n), n,
+                        dict(colour=colour, mode=mode, x=number(v[2], "easting", n) - origin[0],
+                             z=-(number(v[1], "northing", n) - origin[1]), elev=number(v[3], "elevation", n))))
         out.sort(key=lambda t: t[0])
         return [(n, r) for _, n, r in out]
     head = [h.strip().lower() for h in lines[0][1].split(",")]
     for n, l in lines[1:]:
         r = dict(zip(head, (t.strip() for t in l.split(","))))
-        if "x" not in r and "easting" in r:
-            r["x"] = float(r["easting"]) - origin[0]
-            r["z"] = -(float(r["northing"]) - origin[1])
+        if "x" not in r and "easting" in r and "northing" in r:
+            r["x"] = number(r["easting"], "easting", n) - origin[0]
+            r["z"] = -(number(r["northing"], "northing", n) - origin[1])
         if "elev" not in r and "elevation" in r:
             r["elev"] = r["elevation"]
         if "x" not in r or "z" not in r or "elev" not in r or "colour" not in r:
@@ -235,16 +285,61 @@ def read_design(path, origin):
 MAX_STICKS = 256                                       # the game's cap per map (patch notes, players' reports)
 
 
+def check_coords(rows):
+    """Turn x, z, elev of [(line, row)] into numbers; refuse the lot if any would not read back from a save."""
+    bad = []
+    for n, r in rows:
+        for k in ("x", "z", "elev"):
+            r[k] = number(r[k], k, n)
+        if not all(math.isfinite(r[k]) and abs(r[k]) < LIMIT for k in ("x", "z", "elev")):
+            bad.append(f"  line {n}: x {r['x']:g}  z {r['z']:g}  elev {r['elev']:g}")
+    if bad:
+        more = f"\n  ... and {len(bad) - 5} more" if len(bad) > 5 else ""
+        raise SystemExit(f"{len(bad)} stick(s) with coordinates that are not finite or are {LIMIT} m or more out:\n"
+                         + "\n".join(bad[:5]) + more
+                         + "\nnothing written. For real-world easting/northing (easting,northing columns, PNEZD or "
+                           "LandXML) pass --origin E0 N0, the same as for dt_survey.py")
+
+
+def new_backup(stem):
+    """Reserve a backup file name; two imports within one second do not share one."""
+    os.makedirs(BACKUPS, exist_ok=True)
+    stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
+    for n in itertools.count(1):
+        path = os.path.join(BACKUPS, f"{stem}-{stamp}{'' if n == 1 else f'-{n}'}.save")
+        try:
+            with open(path, "xb"):
+                return path
+        except FileExistsError:
+            pass
+
+
+def check_new_save(new, start, areas):
+    """The bytes about to be written must read back as the sticks we meant."""
+    try:
+        s, _, got = find_sticks(new)
+    except SystemExit:
+        s, got = None, None
+    if s != start or build(got) != build(areas):
+        raise SystemExit("the new save would not read back (too many sticks of one colour, or a stick id over the "
+                         "limit): nothing written")
+
+
 def cmd_import(src, csv_path, dst, keep=False, origin=(0.0, 0.0), only=None, force=False):
-    b = open(src, "rb").read()
+    b = read_bytes(src)
     start, end, areas = find_sticks(b)
     rows, feats = {}, {}
+    wanted = []
     for n, r in read_design(csv_path, origin):
         c = r["colour"]
         if c not in COLOURS:
             raise SystemExit(f"line {n}: colour {c!r} is none of {COLOURS}")
         if only and c not in only:
             continue
+        wanted.append((n, r))
+    check_coords(wanted)
+    for _, r in wanted:
+        c = r["colour"]
         rows.setdefault(c, []).append(r)
         feats.setdefault(c, [])
         f = r.get("feature", c)
@@ -261,7 +356,7 @@ def cmd_import(src, csv_path, dst, keep=False, origin=(0.0, 0.0), only=None, for
         modes = {r.get("mode", "road").lower() for r in rows[c]}
         if len(modes) > 1:
             problems.append(f"{c}: mixes {' and '.join(sorted(modes))}; one colour is one road or one pad")
-    free = [c for c in COLOURS if c not in rows and (keep or not areas[COLOURS.index(c)]["sticks"])]
+    free = [c for c in COLOURS if c not in rows and not areas[COLOURS.index(c)]["sticks"]]
     new_n = sum(len(rs) for rs in rows.values())
     kept_n = sum(len(a["sticks"]) for i, a in enumerate(areas) if keep or COLOURS[i] not in rows)
     if new_n + kept_n > MAX_STICKS:
@@ -287,8 +382,8 @@ def cmd_import(src, csv_path, dst, keep=False, origin=(0.0, 0.0), only=None, for
         a["mode"] = mode
         nid = max([a["next_id"], 2] + [s["id"] + 1 for s in a["sticks"]])
         for r in rs:
-            e = snap(float(r["elev"]))
-            a["sticks"].append(dict(x=float(r["x"]), z=float(r["z"]), mark=e, base=e, steps=0, id=nid))
+            e = snap(r["elev"])
+            a["sticks"].append(dict(x=r["x"], z=r["z"], mark=e, base=e, steps=0, id=nid))
             nid += 1
         a["next_id"] = nid
         if mode == "pad" and len(a["sticks"]) < 3:
@@ -296,46 +391,88 @@ def cmd_import(src, csv_path, dst, keep=False, origin=(0.0, 0.0), only=None, for
         total += len(rs)
     all_n = sum(len(a["sticks"]) for a in areas)
     new = b[:start] + build(areas) + b[end:]
+    check_new_save(new, start, areas)
     if os.path.exists(dst):                           # never lose a save: keep the one being replaced
-        bdir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backups")
-        os.makedirs(bdir, exist_ok=True)
-        stem = os.path.splitext(os.path.basename(dst))[0]
-        bak = os.path.join(bdir, f"{stem}-{datetime.now():%Y%m%d-%H%M%S}.save")
-        shutil.copy2(dst, bak)
+        bak = new_backup(os.path.splitext(os.path.basename(dst))[0])
+        try:
+            shutil.copy2(dst, bak)
+        except OSError:
+            os.remove(bak)
+            raise
         print(f"backed up the old {os.path.basename(dst)} to {bak}")
     tmp = dst + ".tmp"
-    open(tmp, "wb").write(new)
-    os.replace(tmp, dst)
+    try:
+        with open(tmp, "wb") as f:
+            f.write(new)
+        os.replace(tmp, dst)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
     print(f"wrote {dst}: {total} stick(s) from {csv_path}, {all_n} in the save")
     cmd_list(dst)
 
 
-if __name__ == "__main__":
-    a = sys.argv[1:]
-    if len(a) == 2 and a[0] == "list":
-        cmd_list(a[1])
-    elif len(a) == 3 and a[0] == "export":
-        cmd_export(a[1], a[2])
-    elif len(a) >= 4 and a[0] == "import":
-        origin = (0.0, 0.0)
-        if "--origin" in a:
-            k = a.index("--origin")
-            origin = (float(a[k + 1]), float(a[k + 2]))
-            del a[k:k + 3]
-        only = None
-        if "--only" in a:
-            k = a.index("--only")
-            only = [c.strip().lower() for c in a[k + 1].split(",") if c.strip()]
+def usage(message=None):
+    print(__doc__)
+    if message:
+        print(f"dt_sticks.py: {message}", file=sys.stderr)
+    sys.exit(2)
+
+
+def parse_import(args):
+    """The arguments after `import` -> (paths, options for cmd_import)."""
+    paths, opt = [], dict(keep=False, origin=(0.0, 0.0), only=None, force=False)
+    i = 0
+    while i < len(args):
+        t = args[i]
+        i += 1
+        if t == "--origin":
+            try:
+                opt["origin"] = (float(args[i]), float(args[i + 1]))
+            except (IndexError, ValueError):
+                usage("--origin needs two numbers: --origin E0 N0")
+            i += 2
+        elif t == "--only":
+            only = [c.strip().lower() for c in args[i].split(",") if c.strip()] if i < len(args) else []
+            if not only:
+                usage("--only needs one or more colours, e.g. --only green,black")
             bad = [c for c in only if c not in COLOURS]
             if bad:
-                raise SystemExit(f"--only: {', '.join(bad)} is none of {COLOURS}")
-            del a[k:k + 2]
-        force = "--force" in a
-        a = [x for x in a if x != "--force"]
-        if len(a) not in (4, 5):
-            print(__doc__)
-            sys.exit(2)
-        cmd_import(a[1], a[2], a[3], keep="--keep" in a, origin=origin, only=only, force=force)
+                usage(f"--only: {', '.join(bad)} is none of {COLOURS}")
+            opt["only"] = only
+            i += 1
+        elif t in ("--keep", "--force"):
+            opt[t[2:]] = True
+        elif t.startswith("--"):
+            usage(f"unknown option {t}")
+        else:
+            paths.append(t)
+    if len(paths) != 3:
+        usage(f"import takes <in.save> <sticks.csv> <out.save>, got {len(paths)} file name(s)")
+    return paths, opt
+
+
+def main(a):
+    if not a:
+        usage()
+    what, rest = a[0], a[1:]
+    if what == "list":
+        if len(rest) != 1:
+            usage("list takes <file.save>")
+        cmd_list(rest[0])
+    elif what == "export":
+        if len(rest) != 2:
+            usage("export takes <file.save> <out.csv>")
+        cmd_export(*rest)
+    elif what == "import":
+        paths, opt = parse_import(rest)
+        cmd_import(*paths, **opt)
     else:
-        print(__doc__)
-        sys.exit(2)
+        usage(None if what in ("-h", "--help") else f"unknown command {what!r}")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except OSError as ex:                              # a missing file, a locked save, no permission
+        raise SystemExit(f"dt_sticks.py: {ex}")
