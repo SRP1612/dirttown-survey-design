@@ -42,3 +42,13 @@ Last updated: 2026-12-13, by Claude.
 - Several saves of one site look alike in the game's list; prefer importing in place.
 - heavyworks mod uses Ctrl+G/H/J/F6.
 - Steam Cloud DOES restore moved saves (confirmed); new saves get the next number (flower_hill.7.save). Check `save: loaded` in a dump to know which file is in play.
+
+## 2026-12-13: world overlay + import limits (commit 6a8a860, built and installed, NOT yet seen in game)
+- `show in world` (Ctrl+O, on by default): `DrawWorld` in survey_design.cpp draws every feature of the loaded design
+  or save sticks on ImGui's background list, projected with the camera block (`DtCamera` in dt_game.h, same maths
+  as loader.marker): design line, posts ground→mark, label "G2  9.20" + CUT/FILL at the post, leg "20.0 m +6.0%".
+  Untested points: projection sign/FOV vs the game's view, label clutter, frame cost of ~256 DtGround reads / 250 ms.
+- dt_sticks.py import refuses: two feature lines of one colour, a colour mixing road/pad, >256 sticks in the save.
+  `--only green,black` imports a subset; `--force` writes anyway. The slip notes designs over 8 features / 256 stakes.
+- Research from Gemini: research/grade_stick_visuals.md (game draws thin lines only, contours every 0.10 m,
+  red cut / blue fill / green on grade; players want manual stick links, distance and slope labels).
