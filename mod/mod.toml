@@ -136,6 +136,11 @@ default = "Ctrl+B"
 help = "Measures cut and fill of every pad and road against the ground (shown on the slip). Again to hide, or to re-measure after the sticks change."
 
 [[setting]]
+name = "delete stake"
+default = "Ctrl+Numpad0"
+help = "Editing: removes the selected stick through the game's own stick tool. Undo plants it back."
+
+[[setting]]
 name = "undo edit"
 default = "Numpad0"
 help = "Editing: puts back the sticks the last edit changed (up to 50 edits)."

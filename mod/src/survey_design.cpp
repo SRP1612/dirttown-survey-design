@@ -521,7 +521,7 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
 // ------------------------------------------------------------------ editing the game's sticks
 // Writes straight into the live records: a stick's height is base + steps x 0.02 m, as the game's own F / scroll
 // sets it, so an edit changes steps and mark and keeps base. Every edit first keeps the old values for undo.
-struct Was { int area, idx; stake::Stick old; bool added = false; };   // added: planted by the mod (undo pulls it)
+struct Was { int area, idx; stake::Stick old; bool added = false, removed = false; };   // added: undo pulls it; removed: undo plants it back
 static std::vector<std::vector<Was>> g_undo;               // newest last
 static bool StickPtr(int area, int idx, stake::Stick** out) {
     if (!g_areas || area < 0 || area > 7 || idx < 0) return false;
@@ -582,6 +582,11 @@ static void Undo() {
             if (gfn::Edit(g_areas, op)) n++; else gone++;
             continue;
         }
+        if (w.removed) {                                      // a stick the mod pulled: plant it back (a new id)
+            gfn::StickOp op; op.area = uint8_t(w.area); op.kind = gfn::kPlant; op.x = w.old.x; op.z = w.old.z; op.y = w.old.mark;
+            if (gfn::Edit(g_areas, op)) n++; else gone++;
+            continue;
+        }
         // by id: the game may have added or deleted sticks since, moving the one we changed
         int idx = w.idx;
         if (!StickPtr(w.area, idx, &p) || !PeekStick(p, &cur) || cur.id != w.old.id) {
@@ -595,6 +600,34 @@ static void Undo() {
     g_undo.pop_back();
     if (gone) Say("Undone: %d stick(s) back, %d no longer there", n, gone);
     else Say("Undone: %d stick(s) back", n);
+}
+
+// Adds a stick to an area through the game (its own checks: 0.5 m from other sticks, 256 a colour, on the map);
+// the height snapped to the game's 0.02 m steps. One undo step. Returns false with the game's refusal logged.
+static bool AddStick(int area, double x, double z, double y, bool sayIt = true) {
+    if (!g_live || !gfn::g_edit || area < 0 || area > 7) { if (sayIt) Say("Add stick: needs live sticks and the game's stick edit"); return false; }
+    if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(y) || std::fabs(x) >= 1e5 || std::fabs(z) >= 1e5 || std::fabs(y) >= 1e4) return false;
+    gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPlant;
+    op.x = float(x); op.z = float(z); op.y = float(std::round(y / 0.02) * 0.02);
+    if (!gfn::Edit(g_areas, op)) { if (sayIt) Say("Add stick: the game refused it (too close to another stick, or the colour is full)"); return false; }
+    stake::Stick* sp; stake::Stick last{}; int k = 0;
+    while (StickPtr(area, k + 1, &sp)) k++;
+    if (StickPtr(area, k, &sp) && PeekStick(sp, &last)) {
+        Was w{area, k, last, true}; g_undo.push_back({w}); if (g_undo.size() > 50) g_undo.erase(g_undo.begin());
+    }
+    if (sayIt) Say("%s stick added at E %.2f N %.2f, %.2f", stake::kStickCol[area], x + g_e0, -z + g_n0, op.y);
+    return true;
+}
+// Removes a stick (area, index in the game's order) through the game; undo plants it back at its place and height
+static bool DeleteStick(int area, int idx) {
+    if (!g_live || !gfn::g_edit) { Say("Delete stick: needs live sticks and the game's stick edit"); return false; }
+    stake::Stick* sp; stake::Stick cur;
+    if (!StickPtr(area, idx, &sp) || !PeekStick(sp, &cur)) { Say("Delete stick: it is gone"); return false; }
+    gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = cur.id;
+    if (!gfn::Edit(g_areas, op)) { Say("Delete stick: the game refused it"); return false; }
+    Was w{area, idx, cur, false, true}; g_undo.push_back({w}); if (g_undo.size() > 50) g_undo.erase(g_undo.begin());
+    Say("%s stick %d deleted (undo puts it back)", stake::kStickCol[area & 7], idx + 1);
+    return true;
 }
 
 // Plants a stick on every ring of the selected road's curves, in the first colour with no sticks, through the game's
@@ -766,15 +799,18 @@ static void EditKeys(bool have, const double* pos) {
     const bool here = ml->KeyPressed(MOD, "move stake here"), snap = ml->KeyPressed(MOD, "snap to curve");
     const bool rup = ml->KeyPressed(MOD, "curve radius up"), rdn = ml->KeyPressed(MOD, "curve radius down");
     const bool place = ml->KeyPressed(MOD, "place curve sticks");
-    if (!(up || down || level || grade || undo || here || snap || rup || rdn || place) || g_typing) return;
+    const bool del = ml->KeyPressed(MOD, "delete stake");
+    const bool undoK = undo && !ctrlDown;                     // Ctrl+Num0 is delete
+    if (!(up || down || level || grade || undoK || here || snap || rup || rdn || place || del) || g_typing) return;
     size_t fi, pi;
     if (!g_design.At(g_stake, &fi, &pi)) return;
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
     char tag = ft.name.empty() ? '?' : ft.name[0];
     if (!(rup || rdn)) {
         if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
-        if (undo) { Undo(); return; }
+        if (undoK) { Undo(); return; }
         if (place) { PlaceCurveSticks(fi); return; }
+        if (del && ft.area >= 0 && q.n) { DeleteStick(ft.area, q.n - 1); return; }
         if (ft.area < 0 || !q.n) return;
     }
     if (here) {                                               // the stick to where you stand, its height kept
@@ -1403,7 +1439,7 @@ static void KeysCard(float x, float y) {
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
         {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
-        {"", "undo edit", "undo"},
+        {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"},
         {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"}, {"", "place curve sticks", "sticks on every ring"},
         {"OTHER", "show map", "map window"}, {"", "volumes", "cut / fill"}, {"", "export design", "export for Civil 3D"},
         {"", "show keys", "this card"}};

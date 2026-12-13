@@ -26,6 +26,7 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Numpad / | `grade road` | Even slope from a road's first stick to its last |
 | Numpad 4 | `move stake here` | Move the selected stick to where you stand, keeping its height |
 | Numpad 6 | `snap to curve` | Snap the selected stick onto a ring of another colour's road curve |
+| Ctrl+Numpad 0 | `delete stake` | Remove the selected stick (through the game's stick tool); undo plants it back |
 | Numpad 0 | `undo edit` | Undo the last stick edit (up to 50) |
 | Ctrl+Numpad 8 | `curve radius up` | Bigger radius for the selected bend *(new in 0.4)* |
 | Ctrl+Numpad 2 | `curve radius down` | Smaller radius for the selected bend *(new in 0.4)* |
