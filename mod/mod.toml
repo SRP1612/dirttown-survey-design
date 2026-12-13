@@ -126,6 +126,11 @@ default = "Ctrl+M"
 help = "Opens / closes the map window: ground contours, the design, road curves and sticks from above. Click a stick to select it; drag to pan, wheel to zoom. The mouse is free while it is open."
 
 [[setting]]
+name = "volume units"
+default = "m3"
+help = "Units for the cut / fill volumes (Ctrl+B): m3 (cubic metres) or yd3 (cubic yards)."
+
+[[setting]]
 name = "volumes"
 default = "Ctrl+B"
 help = "Measures cut and fill of every pad and road against the ground (shown on the slip). Again to hide, or to re-measure after the sticks change."

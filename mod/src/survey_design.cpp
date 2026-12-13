@@ -410,6 +410,10 @@ static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static siz
 static double g_e0 = 0, g_n0 = 0; static float g_spacing = 1; static int g_radiusIdx = 2;
 // ------------------------------------------------------------------ cut / fill volumes of the design (volumes.h)
 static mapview::MapState g_map; static bool g_mapOpen = false, g_mapFree = false;
+// volume units (setting "volume units"): cubic metres, or cubic yards
+static bool g_yd3 = false;
+static double VolU(double m3) { return g_yd3 ? m3 * 1.30795062 : m3; }
+static const char* VolUnit() { return g_yd3 ? "yd\xC2\xB3" : "m\xC2\xB3"; }
 static vol::Job g_vol; static bool g_volOn = false; static uint64_t g_volSig = 0;
 static uint64_t DesignSig() {                                  // changes when any stick moves
     uint64_t h = 1469598103934665603ull;
@@ -434,7 +438,8 @@ static void StepVolumes(uintptr_t site) {
     }, 4000, 3.0);
     if (g_vol.Done()) {
         const auto& t = g_vol.Result().total;
-        Say("Volumes: cut %.0f m3, fill %.0f m3, net %+.0f m3", t.cut, t.fill, t.Net());
+        const char* u = g_yd3 ? "yd3" : "m3";
+        Say("Volumes: cut %.0f %s, fill %.0f %s, net %+.0f %s", VolU(t.cut), u, VolU(t.fill), u, VolU(t.Net()), u);
     }
 }
 
@@ -876,6 +881,7 @@ static void Update(uintptr_t site) {
             g_curves = !(cv == "off" || cv == "no" || cv == "false" || cv == "0");
             g_curveSpacing = std::clamp(SettingNum("curve stick spacing", 5), 1.0, 100.0);
             g_curveR = std::clamp(SettingNum("curve radius", 15), 2.0, 1000.0);
+            { std::string u = SettingStr("volume units"); for (auto& ch : u) ch = (char)tolower((unsigned char)ch); g_yd3 = u.find("yd") != std::string::npos || u.find("yard") != std::string::npos; }
         }
         std::string src = SettingStr("stakeout from");
         for (auto& ch : src) ch = (char)tolower((unsigned char)ch);
@@ -1509,12 +1515,12 @@ static void OnFrame(uintptr_t site) {
         if (h.vol) {
             Rule();
             if (h.vol == 1) { snprintf(v, sizeof v, "%.0f %%", h.volProg * 100); Gauge("VOLUMES", h.volProg, v, Col(kRed, 0.75f), 110); }
-            snprintf(v, sizeof v, "%.0f m3", h.cut); Row(dl, "CUT", v, kRed);
-            snprintf(v, sizeof v, "%.0f m3", h.fill); Row(dl, "FILL", v, IM_COL32(40, 80, 160, 255));
+            snprintf(v, sizeof v, "%.0f %s", VolU(h.cut), VolUnit()); Row(dl, "CUT", v, kRed);
+            snprintf(v, sizeof v, "%.0f %s", VolU(h.fill), VolUnit()); Row(dl, "FILL", v, IM_COL32(40, 80, 160, 255));
             const double net = h.cut - h.fill;
-            snprintf(v, sizeof v, "%+.0f m3 %s", net, net > 0.5 ? "spare" : net < -0.5 ? "short" : "");
+            snprintf(v, sizeof v, "%+.0f %s %s", VolU(net), VolUnit(), net > 0.5 ? "spare" : net < -0.5 ? "short" : "");
             Row(dl, "NET", v);
-            if (h.volFeatOn) { snprintf(v, sizeof v, "%.0f / %.0f", h.fcut, h.ffill); Row(dl, h.volFeat, v); }
+            if (h.volFeatOn) { snprintf(v, sizeof v, "cut %.0f  fill %.0f %s", VolU(h.fcut), VolU(h.ffill), VolUnit()); Row(dl, h.volFeat, v); }
             if (h.volMissing) { char w[96]; snprintf(w, sizeof w, "%zu cells had no ground reading (off the map?)", h.volMissing); Note(w); }
             if (h.volStale) Note("Sticks changed since: press volumes again to re-measure.");
         }

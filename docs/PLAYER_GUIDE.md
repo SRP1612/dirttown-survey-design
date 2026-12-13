@@ -264,10 +264,10 @@ Press **Ctrl+B** to measure how much earth the design moves. The mod samples the
 pad and road (roads are `road half width` either side). It does this a little each frame, and the slip shows a
 progress bar.
 
-- **CUT**: ground above the design, to dig out (m³).
+- **CUT**: ground above the design, to dig out (m³, or yd³ with `volume units = yd3`).
 - **FILL**: ground below the design, to bring in (m³).
 - **NET**: cut minus fill. **spare** means earth left over; **short** means you need more earth.
-- The selected stake's feature gets its own row (cut / fill).
+- The selected stake's colour gets its own row (its cut and fill).
 
 If the sticks change after measuring, the slip says so. Press **Ctrl+B** again to measure again, or to hide the
 numbers. Side slopes are not counted yet (how the game shapes edges is not known).
