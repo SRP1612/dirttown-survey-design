@@ -34,8 +34,8 @@ Each stream owns its files; the main thread (Claude, this session) owns `survey_
 |---|---|---|---|
 | 1 | In-game test of v0.4 alignment; fix from the review (F) | A, F | small |
 | 2 | Map window in the mod (key to open, FreeMouse while open, click selects a stick) | B | small to wire |
-| 3 | Volumes on the slip (key starts a job; per feature cut / fill m3 and tonnes) | C, D for the surface model | small to wire |
-| 4 | **Junctions and forks**: a road's end stick ties in to another colour's road: snaps onto its line and height, the first bend's curve tangent to it, rings for the branch | A | medium |
+| 3 | ✅ (Ctrl+B, untested) Volumes on the slip (key starts a job; per feature cut / fill m3 and tonnes) | C, D for the surface model | small to wire |
+| 4 | ✅ (untested) **Junctions and forks**: a road's end stick ties in to another colour's road: snaps onto its line and height, the first bend's curve tangent to it, rings for the branch | A | medium |
 | 5 | Link-order fix (reorder a road's records) if E / an in-game test shows the game links by array order | E | small |
 | 6 | Add / delete sticks from the mod (auto-place ring sticks, build a curve in one key) | E + careful in-game tests | large |
 | 7 | Design tools on the map: draw a road (alignment + grade), a pad (level / slope), the mod places the sticks | 2, 6 | large |

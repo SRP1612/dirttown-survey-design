@@ -98,3 +98,14 @@ Last updated: 2026-12-13, by Claude.
   design-surface research (research/design_surface.md), Opus static RE (research/stick_functions.md), Gemini code
   review (research/review_2026-12-13.md), Player guide + package (docs/, package.bat, README.md).
 - User request queued: junctions / forks - tie a road's end into another colour's road (PLAN roadmap #4).
+- Night, later (built + installed, untested in game; commits ba4f058, 7f77302):
+  - Junctions / forks (roadmap #4) done: a road whose first / last stick is within 1 m of another road's legs ties
+    in on a tangent (align::Tie; FindTie in survey_design.cpp). Virtual point along the other road, PC tie / PT tie
+    ring, the other road's grade carried. 2-stick branches qualify. Tests in align_test.cpp.
+  - Volumes (roadmap #3) wired: Ctrl+B ("volumes") starts vol::Job, 4000 samples / 3 ms a frame, ground clipped to
+    DtMapRect; slip shows a gauge then CUT / FILL / NET and the selected feature's cut / fill; "stale" note when sticks
+    change; Ctrl+B again hides or re-measures. Side slopes off.
+  - Review fixes: BendKey uses feature index for design files (and design stakes numbered in file order), key card
+    undo row back under EDIT STICKS, LandXML version 0.4, dist/ ignored.
+  - Gemini design-surface research FAILED on Gemini quota; relaunch it. Map window agent output (mapview.h) not merged
+    yet: wait for its report.
