@@ -220,6 +220,34 @@ The radius you choose for a bend is not saved: after restarting the game, bends 
 The radius keys are meant for grade sticks (`stakeout from = sticks`), not design files. Both colours count towards
 the game's limit of 256 sticks. Set `road curves = off` to hide the guide.
 
+### Forks and junctions
+
+A road can branch off another road, or end on one, and the curve takes the corner smoothly.
+
+1. Put the branch's **first stick** (or its **last stick**) on the other road's line, within 1 m.
+2. The mod treats that stick as a bend. The arc leaves (or joins) the other road **on a tangent**, at a **PC tie**
+   (or **PT tie**) ring on the other road. That ring takes the other road's height and grade there.
+3. Pick which way the branch leaves: the mod uses the direction along the other road that turns least into the branch.
+4. Set the bend's radius with **Ctrl+Num8** / **Ctrl+Num2**, as for any bend. The slip note says
+   "joins <road> on a tangent".
+
+Two sticks are enough for a branch. A tie needs room on the other road behind the tie point (or ahead of it, for an
+end), so a stick at the very end of the other road does not tie.
+
+## Cut and fill volumes
+
+Press **Ctrl+B** to measure how much earth the design moves. The mod samples the ground every 0.5 m under every
+pad and road (roads are `road half width` either side). It does this a little each frame, and the slip shows a
+progress bar.
+
+- **CUT**: ground above the design, to dig out (m³).
+- **FILL**: ground below the design, to bring in (m³).
+- **NET**: cut minus fill. **spare** means earth left over; **short** means you need more earth.
+- The selected stake's feature gets its own row (cut / fill).
+
+If the sticks change after measuring, the slip says so. Press **Ctrl+B** again to measure again, or to hide the
+numbers. Side slopes are not counted yet (how the game shapes edges is not known).
+
 ## Export for Civil 3D
 
 1. Show the sticks or design you want (the `stakeout from` setting).

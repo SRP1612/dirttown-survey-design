@@ -13,6 +13,7 @@
 #include "dt_game.h"
 #include "stakeout.h"
 #include "align.h"
+#include "volumes.h"
 #include <map>
 #include <shlobj.h>
 #include <algorithm>
@@ -46,6 +47,9 @@ struct Hud {
     ULONGLONG msgUntil = 0;
     bool typing = false; char typed[24] = "";
     bool bend = false; int bendState = 0; char bendA[64] = "", bendB[48] = "", bendNote[128] = "";
+    // cut / fill: 0 off, 1 measuring, 2 done
+    int vol = 0; float volProg = 0; bool volStale = false; double cut = 0, fill = 0; size_t volMissing = 0;
+    char volFeat[64] = ""; double fcut = 0, ffill = 0; bool volFeatOn = false;
 };
 static Hud g_hud;
 static const float kRadii[] = {10, 25, 50, 100, 200};
@@ -372,6 +376,34 @@ static void BuildAlignments() {
 }
 static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static size_t g_stake = 0;
 static double g_e0 = 0, g_n0 = 0; static float g_spacing = 1; static int g_radiusIdx = 2;
+// ------------------------------------------------------------------ cut / fill volumes of the design (volumes.h)
+static vol::Job g_vol; static bool g_volOn = false; static uint64_t g_volSig = 0;
+static uint64_t DesignSig() {                                  // changes when any stick moves
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)p)[i]; h *= 1099511628211ull; } };
+    for (auto& ft : g_design.f) { mix(&ft.pad, sizeof ft.pad); for (auto& q : ft.pts) { mix(&q.x, 8); mix(&q.z, 8); mix(&q.y, 8); } }
+    mix(&g_roadHalf, 8);
+    return h;
+}
+static void VolumesKey() {
+    if (g_volOn && (g_vol.Running() || DesignSig() == g_volSig)) { g_vol.Cancel(); g_volOn = false; Say("Volumes off"); return; }
+    vol::Params pr; pr.roadHalf = g_roadHalf;
+    if (!g_vol.Start(g_design, pr)) { Say("Volumes: %s", g_vol.Result().error.empty() ? "nothing to measure" : g_vol.Result().error.c_str()); g_volOn = false; return; }
+    g_volOn = true; g_volSig = DesignSig();
+    Say("Volumes: measuring cut and fill against the ground...");
+}
+static void StepVolumes(uintptr_t site) {
+    if (!g_volOn || !g_vol.Running()) return;
+    DtMap m{}; const bool rect = DtMapRect(site, &m);
+    g_vol.Step([&](float x, float z, float* y) {
+        if (rect && (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1)) return false;   // off the map: no ground
+        return DtGround(site, x, z, y) && std::isfinite(*y);
+    }, 4000, 3.0);
+    if (g_vol.Done()) {
+        const auto& t = g_vol.Result().total;
+        Say("Volumes: cut %.0f m3, fill %.0f m3, net %+.0f m3", t.cut, t.fill, t.Net());
+    }
+}
 
 // ------------------------------------------------------------------ the game's sticks, live
 // Found by experiment (2026-12-13, game 0.2.0 build 5c25): the game keeps its 8 stick areas (Red..Cyan) as 32-byte
@@ -844,6 +876,8 @@ static void Update(uintptr_t site) {
     if (ml->KeyPressed(MOD, "show keys") && !typingNow) g_keysCard = !g_keysCard;
     if (ns && !typingNow) EditKeys(have, p); else if (ns) { bool t = g_typing; g_typing = true; EditKeys(have, p); g_typing = t; }   // drain the presses
     if (ml->KeyPressed(MOD, "export design") && !shift && !typingNow) ExportDesign();
+    if (ml->KeyPressed(MOD, "volumes") && !shift && !typingNow) { if (ns) VolumesKey(); else Say("Volumes: no design or sticks to measure"); }
+    StepVolumes(site);
 
     AcquireSRWLockExclusive(&g_lk);
     g_hud.on = on; g_hud.have = have; g_hud.ground = ground;
@@ -890,6 +924,17 @@ static void Update(uintptr_t site) {
     }
     g_hud.typing = g_typing; snprintf(g_hud.typed, sizeof g_hud.typed, "%s", g_typed.c_str());
     g_hud.job = g_jobOn; g_hud.done = g_jobNext; g_hud.total = g_jobOn ? g_job.y.size() : 0;
+    g_hud.vol = !g_volOn ? 0 : g_vol.Running() ? 1 : 2; g_hud.volProg = g_vol.Progress(); g_hud.volFeatOn = false;
+    if (g_volOn) {
+        const auto& r = g_vol.Result();
+        g_hud.volStale = g_hud.vol == 2 && DesignSig() != g_volSig;
+        g_hud.cut = r.total.cut; g_hud.fill = r.total.fill; g_hud.volMissing = r.total.missing;
+        size_t fi, pi;
+        if (ns && g_design.At(g_stake, &fi, &pi) && fi < r.f.size() && r.f.size() > 1) {
+            g_hud.volFeatOn = true; snprintf(g_hud.volFeat, sizeof g_hud.volFeat, "%s", r.f[fi].name.c_str());
+            g_hud.fcut = r.f[fi].cut; g_hud.ffill = r.f[fi].fill;
+        }
+    }
     ReleaseSRWLockExclusive(&g_lk);
 }
 
@@ -1137,7 +1182,7 @@ static void KeysCard(float x, float y) {
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
         {"", "undo edit", "undo"},
         {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
-        {"OTHER", "export design", "export for Civil 3D"},
+        {"OTHER", "volumes", "cut / fill"}, {"", "export design", "export for Civil 3D"},
         {"", "show keys", "this card"}};
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(260 * k, 0));
@@ -1248,6 +1293,18 @@ static void OnFrame(uintptr_t site) {
             snprintf(v, sizeof v, "%zu / %zu", h.done, h.total);
             Gauge("SURVEYING", h.total ? float(h.done) / float(h.total) : 0, v, Col(kRed, 0.75f), 110);
         } else if (h.writing) Row(dl, "WRITING", "...", kRed);
+        if (h.vol) {
+            Rule();
+            if (h.vol == 1) { snprintf(v, sizeof v, "%.0f %%", h.volProg * 100); Gauge("VOLUMES", h.volProg, v, Col(kRed, 0.75f), 110); }
+            snprintf(v, sizeof v, "%.0f m3", h.cut); Row(dl, "CUT", v, kRed);
+            snprintf(v, sizeof v, "%.0f m3", h.fill); Row(dl, "FILL", v, IM_COL32(40, 80, 160, 255));
+            const double net = h.cut - h.fill;
+            snprintf(v, sizeof v, "%+.0f m3 %s", net, net > 0.5 ? "spare" : net < -0.5 ? "short" : "");
+            Row(dl, "NET", v);
+            if (h.volFeatOn) { snprintf(v, sizeof v, "%.0f / %.0f", h.fcut, h.ffill); Row(dl, h.volFeat, v); }
+            if (h.volMissing) { char w[96]; snprintf(w, sizeof w, "%zu cells had no ground reading (off the map?)", h.volMissing); Note(w); }
+            if (h.volStale) Note("Sticks changed since: press volumes again to re-measure.");
+        }
         if (g_world && h.design && g_worldNoCam) Row(dl, "WORLD", "no camera yet", kRed);
         if (h.msg[0] && GetTickCount64() < h.msgUntil) { Rule(); Note(h.msg); }
     }

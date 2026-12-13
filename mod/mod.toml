@@ -116,6 +116,11 @@ default = "Ctrl+E"
 help = "Writes the sticks (or design) shown now as Civil 3D LandXML feature lines, a PNEZD csv and a dt_sticks.py csv."
 
 [[setting]]
+name = "volumes"
+default = "Ctrl+B"
+help = "Measures cut and fill of every pad and road against the ground (shown on the slip). Again to hide, or to re-measure after the sticks change."
+
+[[setting]]
 name = "undo edit"
 default = "Numpad0"
 help = "Editing: puts back the sticks the last edit changed (up to 50 edits)."
