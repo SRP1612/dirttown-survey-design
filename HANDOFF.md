@@ -70,3 +70,10 @@ Last updated: 2026-12-13, by Claude.
   Writes steps + mark into the live record, keeps base. Open question: do the game's ghost lines / triangulation
   follow a memory edit at once, and does the game save the edit? Loader quirk: Ctrl+X also fires with Shift held
   (cfg::Held shiftFree defaults true), so our Ctrl-only keys check VK_SHIFT themselves.
+- Editing VERIFIED in game 2026-12-13: raise/lower/level/ramp/undo work and the game's own ghost lines and contours
+  follow a memory edit at once. Keys moved to the numpad (Num Lock on) at the user's request: Num7/9 prev/next
+  stake, Num1 next colour, Num3 nearest, Num8/2 raise/lower, Num5 type a height (numpad digits read with
+  GetAsyncKeyState, so the game's 1-8 tool keys never see them; Enter sets, Num* cancels), Num* level, Num/ ramp,
+  Num0 undo. The player's ini was edited to match (the loader keeps players' lines).
+- Road curves (untested): dashed centripetal Catmull-Rom through each road's sticks + rings every "curve stick
+  spacing" m (5) where extra sticks would make the game's straight legs follow it. Settings "road curves" on/off.

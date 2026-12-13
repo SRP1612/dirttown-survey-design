@@ -1,3 +1,4 @@
+# Numpad keys need Num Lock on (off, the numpad sends the arrows, which turn the camera).
 # Survey and Design: an on-screen survey HUD, spot shots and area surveys for Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
@@ -41,22 +42,22 @@ help = "A smaller area survey."
 
 [[setting]]
 name = "next stake"
-default = "Ctrl+Right"
+default = "Numpad9"
 help = "Stakeout: the next stake of the design."
 
 [[setting]]
 name = "previous stake"
-default = "Ctrl+Left"
+default = "Numpad7"
 help = "Stakeout: the previous stake."
 
 [[setting]]
 name = "next colour"
-default = "Ctrl+Up"
+default = "Numpad1"
 help = "Stakeout: the first stake of the next feature (colour) in the design."
 
 [[setting]]
 name = "nearest stake"
-default = "Ctrl+Down"
+default = "Numpad3"
 help = "Stakeout: the stake nearest to you."
 
 [[setting]]
@@ -66,28 +67,33 @@ help = "Shows or hides the design drawn in the world: every colour's line, posts
 
 [[setting]]
 name = "raise stake"
-default = "Ctrl+Shift+Up"
+default = "Numpad8"
 help = "Editing (stakeout from = sticks): raises the selected stick by the edit step."
 
 [[setting]]
 name = "lower stake"
-default = "Ctrl+Shift+Down"
+default = "Numpad2"
 help = "Editing: lowers the selected stick by the edit step."
 
 [[setting]]
 name = "level colour"
-default = "Ctrl+Shift+L"
+default = "NumpadStar"
 help = "Editing: sets every stick of the selected stick's colour to its height (a flat pad)."
 
 [[setting]]
 name = "grade road"
-default = "Ctrl+Shift+R"
+default = "NumpadSlash"
 help = "Editing: a road's sticks between its first and last set to an even slope (a ramp)."
 
 [[setting]]
 name = "undo edit"
-default = "Ctrl+Shift+Z"
+default = "Numpad0"
 help = "Editing: puts back the sticks the last edit changed (up to 50 edits)."
+
+[[setting]]
+name = "type height"
+default = "Numpad5"
+help = "Editing: type the selected stick's height on the numpad (digits, Num. and Num-), Enter sets it, Num* cancels."
 
 [[setting]]
 name = "edit step"
@@ -108,6 +114,16 @@ help = "Stakeout design: Civil 3D LandXML feature lines (GreenPad, BlackRoad) or
 name = "road half width"
 default = "4"
 help = "How far either side of a road's centreline counts as on the road for cut / fill."
+
+[[setting]]
+name = "road curves"
+default = "on"
+help = "on: a dashed curve through each road's sticks in the world, with rings where more sticks would make the game follow it. off: hidden."
+
+[[setting]]
+name = "curve stick spacing"
+default = "5"
+help = "Metres between the rings along a road's curve (0: no rings)."
 
 [[setting]]
 name = "survey spacing"

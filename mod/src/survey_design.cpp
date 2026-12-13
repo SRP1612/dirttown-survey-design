@@ -42,6 +42,7 @@ struct Hud {
     bool job = false; size_t done = 0, total = 0; bool writing = false;
     char msg[160] = "";
     ULONGLONG msgUntil = 0;
+    bool typing = false; char typed[24] = "";
 };
 static Hud g_hud;
 static const float kRadii[] = {10, 25, 50, 100, 200};
@@ -301,6 +302,7 @@ static double g_anchorX = 0, g_anchorZ = 0; static bool g_anchor = false;
 static std::string g_shotDir, g_shotName; static int g_shotN = 0;
 static Grid g_job; static size_t g_jobNext = 0; static bool g_jobOn = false;
 static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
+static bool g_curves = true; static double g_curveSpacing = 5;   // road curves in the world (settings)
 static bool g_fromSticks = false, g_live = false; static uint64_t g_liveSig = 0;
 static stake::Design g_design; static std::string g_designPath; static FILETIME g_designTime = {};
 static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static size_t g_stake = 0;
@@ -401,10 +403,53 @@ static void Undo() {
     g_undo.pop_back();
     Say("Undone: %d stick(s) back", n);
 }
+static bool g_typing = false; static std::string g_typed; static ULONGLONG g_typedAt = 0;
+// A height typed on the numpad (Num5 opens it): read straight from the keys, so the game's own number keys (its
+// tools) are never involved. Numpad digits and Num. type, Num- a minus at the start, Backspace deletes, Enter sets,
+// Num* or Backspace on an empty entry cancels; 30 s untouched cancels too.
+static void TypeKeys() {
+    const bool open = ml->KeyPressed(MOD, "type height");
+    DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    const bool ours = pid == GetCurrentProcessId();
+    static bool was[256] = {};
+    auto edge = [&](int vk) { bool d = ours && (GetAsyncKeyState(vk) & 0x8000); bool e = d && !was[vk]; was[vk] = d; return e; };
+    static const int keys[] = {VK_NUMPAD0, VK_NUMPAD1, VK_NUMPAD2, VK_NUMPAD3, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6, VK_NUMPAD7,
+                               VK_NUMPAD8, VK_NUMPAD9, VK_DECIMAL, VK_SUBTRACT, VK_MULTIPLY, VK_BACK, VK_RETURN};
+    if (!g_typing) {
+        for (int vk : keys) edge(vk);                         // keep the edges current, so the opening press types nothing
+        if (!open || !g_design.Stakes()) return;
+        if (!g_live) { Say("Typing a height works on the game's sticks: set stakeout from = sticks"); return; }
+        g_typing = true; g_typed.clear(); g_typedAt = GetTickCount64();
+        return;
+    }
+    bool any = false;
+    for (int k = 0; k <= 9; k++) if (edge(VK_NUMPAD0 + k)) { if (g_typed.size() < 10) g_typed += char('0' + k); any = true; }
+    if (edge(VK_DECIMAL)) { if (g_typed.find('.') == std::string::npos && g_typed.size() < 10) g_typed += '.'; any = true; }
+    if (edge(VK_SUBTRACT)) { if (g_typed.empty()) g_typed = "-"; any = true; }
+    const bool star = edge(VK_MULTIPLY), back = edge(VK_BACK), enter = edge(VK_RETURN);
+    if (any || back) g_typedAt = GetTickCount64();
+    if (back) { if (g_typed.empty()) { g_typing = false; Say("Height: cancelled"); } else g_typed.pop_back(); }
+    if (star || GetTickCount64() - g_typedAt > 30000) { g_typing = false; Say("Height: cancelled"); return; }
+    if (!enter) return;
+    g_typing = false;
+    char* end = nullptr; double to = strtod(g_typed.c_str(), &end);
+    if (g_typed.empty() || !end || *end || !std::isfinite(to) || std::fabs(to) > 10000) { Say("Height: \"%s\" is not a number", g_typed.c_str()); return; }
+    size_t fi, pi;
+    if (!g_design.At(g_stake, &fi, &pi)) return;
+    const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
+    if (ft.area < 0 || !q.n) return;
+    stake::Stick* sp; stake::Stick cur;
+    if (!StickPtr(ft.area, q.n - 1, &sp) || !PeekStick(sp, &cur)) { Say("Height: the stick is gone"); return; }
+    const double got = cur.base + std::lround((to - cur.base) / 0.02) * 0.02;
+    SetHeights({{{ft.area, q.n - 1}, to}});
+    if (std::fabs(got - to) > 0.001) Say("%c%d: %.2f (the nearest 0.02 m step to %.3f)", ft.name.empty() ? '?' : ft.name[0], q.n, got, to);
+    else Say("%c%d: %.2f", ft.name.empty() ? '?' : ft.name[0], q.n, got);
+}
+
 static void EditKeys() {
     const bool up = ml->KeyPressed(MOD, "raise stake"), down = ml->KeyPressed(MOD, "lower stake");
     const bool level = ml->KeyPressed(MOD, "level colour"), grade = ml->KeyPressed(MOD, "grade road"), undo = ml->KeyPressed(MOD, "undo edit");
-    if (!(up || down || level || grade || undo)) return;
+    if (!(up || down || level || grade || undo) || g_typing) return;
     if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
     if (undo) { Undo(); return; }
     size_t fi, pi;
@@ -524,6 +569,11 @@ static void Update(uintptr_t site) {
         g_e0 = SettingNum("origin easting", 0); g_n0 = SettingNum("origin northing", 0);
         g_spacing = float(std::clamp(SettingNum("survey spacing", 1), 0.25, 10.0));
         g_roadHalf = std::clamp(SettingNum("road half width", 4), 0.5, 50.0);
+        {
+            std::string cv = SettingStr("road curves"); for (auto& ch : cv) ch = (char)tolower((unsigned char)ch);
+            g_curves = !(cv == "off" || cv == "no" || cv == "false" || cv == "0");
+            g_curveSpacing = std::clamp(SettingNum("curve stick spacing", 5), 0.0, 100.0);
+        }
         std::string src = SettingStr("stakeout from");
         for (auto& ch : src) ch = (char)tolower((unsigned char)ch);
         const bool fromSticks = src.find("stick") != std::string::npos || src.find("save") != std::string::npos;
@@ -586,17 +636,20 @@ static void Update(uintptr_t site) {
     if (g_jobOn) StepJob(site);
 
     // stakeout: pick a stake, then distance / bearing to it and the design under you
+    const bool typingBefore = g_typing;
+    TypeKeys();
+    const bool typingNow = g_typing || typingBefore;           // the frame that ends typing types nothing else either
     const size_t ns = g_design.Stakes();
     if (ns) {
-        if (ml->KeyPressed(MOD, "next stake") && !shift) g_stake = (g_stake + 1) % ns;
-        if (ml->KeyPressed(MOD, "previous stake") && !shift) g_stake = (g_stake + ns - 1) % ns;
-        if (ml->KeyPressed(MOD, "next colour") && !shift) {          // the first stake of the next feature (GreenPad, BlackRoad...)
+        if (ml->KeyPressed(MOD, "next stake") && !shift && !typingNow) g_stake = (g_stake + 1) % ns;
+        if (ml->KeyPressed(MOD, "previous stake") && !shift && !typingNow) g_stake = (g_stake + ns - 1) % ns;
+        if (ml->KeyPressed(MOD, "next colour") && !shift && !typingNow) {          // the first stake of the next feature (GreenPad, BlackRoad...)
             size_t fi, pi, start = 0; g_design.At(g_stake, &fi, &pi);
             fi = (fi + 1) % g_design.f.size();
             for (size_t k = 0; k < fi; k++) start += g_design.f[k].pts.size();
             g_stake = start;
         }
-        if (ml->KeyPressed(MOD, "nearest stake") && have && !shift) {
+        if (ml->KeyPressed(MOD, "nearest stake") && have && !shift && !typingNow) {
             double best = 1e300;
             for (size_t i = 0; i < ns; i++) {
                 size_t fi, pi; g_design.At(i, &fi, &pi); auto& q = g_design.f[fi].pts[pi];
@@ -606,7 +659,7 @@ static void Update(uintptr_t site) {
         }
     }
 
-    if (ns) EditKeys();
+    if (ns && !typingNow) EditKeys(); else if (ns) { bool t = g_typing; g_typing = true; EditKeys(); g_typing = t; }   // drain the presses
 
     AcquireSRWLockExclusive(&g_lk);
     g_hud.on = on; g_hud.have = have; g_hud.ground = ground;
@@ -634,6 +687,7 @@ static void Update(uintptr_t site) {
             g_hud.hereDesign = dy; snprintf(g_hud.hereOn, sizeof g_hud.hereOn, "%s", on.c_str());
         }
     }
+    g_hud.typing = g_typing; snprintf(g_hud.typed, sizeof g_hud.typed, "%s", g_typed.c_str());
     g_hud.job = g_jobOn; g_hud.done = g_jobNext; g_hud.total = g_jobOn ? g_job.y.size() : 0;
     ReleaseSRWLockExclusive(&g_lk);
 }
@@ -714,6 +768,35 @@ static void ToStake(ImDrawList* dl, const Hud& h) {
 // labels the game has not got: stick number, design elevation, cut / fill at the stick, and each leg's length and
 // slope. Drawn on ImGui's background list (under the slip), through the terrain (no depth test).
 static bool g_world = true, g_worldNoCam = false;
+// a road's smooth path: a centripetal Catmull-Rom through its sticks in plan (no loops or overshoot at tight
+// turns), the height straight along each leg as the game grades it. The game builds straight legs; this is the
+// guide for where more sticks would make it follow a curve.
+static std::vector<stake::P> RoadCurve(const std::vector<stake::P>& p, int per) {
+    std::vector<stake::P> out;
+    const size_t n = p.size();
+    if (n < 3) return out;
+    auto knot = [](const stake::P& a, const stake::P& b, double t) { return t + std::sqrt(std::max(std::hypot(b.x - a.x, b.z - a.z), 1e-4)); };
+    for (size_t i = 0; i + 1 < n; i++) {
+        stake::P p1 = p[i], p2 = p[i + 1];
+        stake::P p0 = i ? p[i - 1] : stake::P{2 * p1.x - p2.x, 2 * p1.z - p2.z, p1.y};
+        stake::P p3 = i + 2 < n ? p[i + 2] : stake::P{2 * p2.x - p1.x, 2 * p2.z - p1.z, p2.y};
+        double t0 = 0, t1 = knot(p0, p1, t0), t2 = knot(p1, p2, t1), t3 = knot(p2, p3, t2);
+        for (int k = 0; k < per; k++) {
+            double u = double(k) / per, t = t1 + (t2 - t1) * u;
+            auto L = [](double ta, double tb, double t, double a, double b) { return (tb - t) / (tb - ta) * a + (t - ta) / (tb - ta) * b; };
+            double xs[2];
+            for (int c = 0; c < 2; c++) {
+                double v0 = c ? p0.z : p0.x, v1 = c ? p1.z : p1.x, v2 = c ? p2.z : p2.x, v3 = c ? p3.z : p3.x;
+                double a1 = L(t0, t1, t, v0, v1), a2 = L(t1, t2, t, v1, v2), a3 = L(t2, t3, t, v2, v3);
+                double b1 = L(t0, t2, t, a1, a2), b2 = L(t1, t3, t, a2, a3);
+                xs[c] = L(t1, t2, t, b1, b2);
+            }
+            out.push_back({xs[0], xs[1], p1.y + (p2.y - p1.y) * u});
+        }
+    }
+    out.push_back(p.back());
+    return out;
+}
 struct View {
     double e[3], f[3], r[3], u[3], t, aspect, w, h;
     bool Cam(double x, double y, double z, double* c) const {      // camera space: right, up, depth
@@ -810,6 +893,31 @@ static void DrawWorld(uintptr_t site, size_t selected) {
             char t[48]; snprintf(t, sizeof t, "%.1f m  %+.1f%%", run, slope);
             Font f(fMono, kSmall); Label(dl, ImVec2(s.x, s.y + 4 * k), IM_COL32(235, 235, 235, 255), t);
         }
+        // a road's curve: dashed through its sticks, with a ring every curve spacing where a stick would help
+        if (g_curves && !ft.pad && n >= 3) {
+            std::vector<stake::P> c = RoadCurve(ft.pts, 24);
+            const ImU32 soft = (col & 0x00FFFFFF) | 0xC8000000u;
+            for (size_t i = 0; i + 1 < c.size(); i++) {
+                if (i % 2) continue;                              // dashes
+                Line3(dl, v, c[i], c[i].y, c[i + 1], c[i + 1].y, dark ? IM_COL32(235, 235, 235, 170) : soft, 2 * k);
+            }
+            double along = 0, next = g_curveSpacing;
+            for (size_t i = 1; i < c.size() && g_curveSpacing > 0.5; i++) {
+                double d = std::hypot(c[i].x - c[i - 1].x, c[i].z - c[i - 1].z);
+                while (along + d >= next) {
+                    double f = (next - along) / d;
+                    stake::P m{c[i - 1].x + (c[i].x - c[i - 1].x) * f, c[i - 1].z + (c[i].z - c[i - 1].z) * f, c[i - 1].y + (c[i].y - c[i - 1].y) * f};
+                    next += g_curveSpacing;
+                    bool nearStick = false;
+                    for (auto& q : ft.pts) if (std::hypot(q.x - m.x, q.z - m.z) < 1.5) nearStick = true;
+                    ImVec2 sp; double dd;
+                    if (nearStick || !v.Point(m.x, m.y, m.z, &sp, &dd) || dd > 120) continue;
+                    dl->AddCircle(sp, 5 * k, halo, 16, 3.5f * k);
+                    dl->AddCircle(sp, 5 * k, dark ? IM_COL32(235, 235, 235, 220) : col, 16, 1.8f * k);
+                }
+                along += d;
+            }
+        }
         // the posts: ground to mark, with the stick's number, its mark and cut / fill there
         for (size_t i = 0; i < n; i++) {
             const auto& q = ft.pts[i]; const float g = g_postGround[base + i]; const bool sel = base + i == selected;
@@ -841,6 +949,7 @@ static void OnFrame(uintptr_t site) {
     Update(site);
     if (ml->KeyPressed(MOD, "show in world")) { g_world = !g_world; Say("Design in the world: %s", g_world ? "on" : "off"); }
     Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
+    if (h.typing) h.on = true;                                   // the entry shows on the slip
     if (!h.on && !(g_world && h.design)) return;
     MLImGui g;
     if (!ml->ImGui(&g)) return;
@@ -887,6 +996,11 @@ static void OnFrame(uintptr_t site) {
         if (h.design) {
             { Font f(fBlack, kCaps); ImGui::TextUnformatted("STAKEOUT"); }
             Row(dl, "STAKE", h.stakeName);
+            if (h.typing) {
+                char t[40]; snprintf(t, sizeof t, "%s%s", h.typed, (GetTickCount64() / 500) % 2 ? "_" : " ");
+                Row(dl, "SET HEIGHT", t, kRed);
+                Note("Numpad: type the height, Enter sets it. Num* or Backspace (empty) cancels.");
+            }
             if (h.features > 8 || h.stakes > 256) {
                 char w[128]; snprintf(w, sizeof w, "%zu features, %zu stakes: over the game's 8 colours / 256 sticks; import in stages (--only)", h.features, h.stakes);
                 Note(w);
