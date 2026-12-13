@@ -11,20 +11,20 @@ Status key: **new** = never tried in game; **retest** = changed since you last t
 `valley_original_ground.dteg` (everything else is in `survey_design\surveys\old_documents_2026-12-13`).
 Do these in order on Flower Hill; each step says what the folder should look like after it.
 
-- [ ] 21. **Load Flower Hill.** Folder gains `share\`, `import\` (with `README.txt`), `civil3d\` and `README.txt`.
+- [ ] E1. **Load Flower Hill.** Folder gains `share\`, `import\` (with `README.txt`), `civil3d\` and `README.txt`.
       Slip still shows CAPTURED Dec 13 (no new capture).
-- [ ] 22. **EXPORT** on the map (or Ctrl+E). Note: "Exported N sticks. To share: send share\flower_hill_<time>.dtdesign
+- [ ] E2. **EXPORT** on the map (or Ctrl+E). Note: "Exported N sticks. To share: send share\flower_hill_<time>.dtdesign
       ...". Folder: one `.dtdesign` in `share\`, one `flower_hill_design_<time>\` folder in `civil3d\`. Nothing new
       in the top folder.
-- [ ] 23. **IMPORT** with `import\` empty: note says there is no design file yet, and Explorer opens `import\`.
+- [ ] E3. **IMPORT** with `import\` empty: note says there is no design file yet, and Explorer opens `import\`.
       Copy the `.dtdesign` from `share\` into `import\`.
-- [ ] 24. **Change the design** so you can see the import work: e.g. CLEAR one colour, move a few sticks.
-- [ ] 25. **IMPORT** once: nothing planted yet; note "Ctrl+J (or IMPORT on the map) again within 10 s to plant N
+- [ ] E4. **Change the design** so you can see the import work: e.g. CLEAR one colour, move a few sticks.
+- [ ] E5. **IMPORT** once: nothing planted yet; note "Ctrl+J (or IMPORT on the map) again within 10 s to plant N
       sticks, replacing M colours (...)"; the button reads **SURE? IMPORT**. Wait 10 s: it goes back to IMPORT.
-- [ ] 26. **IMPORT**, then **SURE? IMPORT**: progress note, then "Design imported: N stick(s) planted, M replaced".
+- [ ] E6. **IMPORT**, then **SURE? IMPORT**: progress note, then "Design imported: N stick(s) planted, M replaced".
       The design matches what you exported (cleared colour back, moved sticks back); the game's guide lines redraw.
-- [ ] 27. **Num0** once: your changed design from step 24 comes back exactly.
-- [ ] 28. Open the `.dtdesign` in Notepad, change the `site` line to another name, save, IMPORT: the note says
+- [ ] E7. **Num0** once: your changed design from step 24 comes back exactly.
+- [ ] E8. Open the `.dtdesign` in Notepad, change the `site` line to another name, save, IMPORT: the note says
       "MADE ON <name>" (still allowed). Num0 afterwards.
 
 ## Done
