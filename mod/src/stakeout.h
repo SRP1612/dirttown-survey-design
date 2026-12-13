@@ -23,7 +23,7 @@
 
 namespace stake {
 
-struct P { double x, z, y; };
+struct P { double x, z, y; int n = 0; };            // n: the stick's number in the game (placing order), 0 = none
 struct Feature { std::string name; bool pad = false; std::vector<P> pts; };
 struct Design {
     std::vector<Feature> f;
@@ -155,8 +155,27 @@ inline Design Load(const std::string& path, double e0, double n0) {
 // {u8 mode 1 road / 0 pad, u32 next_id, u32 count, count x (f32 x, z, mark, base, i32 steps, u32 id)}, colours
 // Red..Cyan in that order, the section followed by a u32 and then "DIGOVRLY". Pads come in placing order, so
 // their corners are sorted around their middle to make a ring.
+struct Stick { float x, z, mark, base; int32_t steps; uint32_t id; };   // 24 bytes, in the save and in memory
+static_assert(sizeof(Stick) == 24, "stick record");
+inline const char* const kStickCol[8] = {"Red", "Blue", "Yellow", "Green", "Black", "Purple", "Pink", "Cyan"};
+inline bool StickOk(const Stick& s, uint32_t next) {
+    return std::isfinite(s.x) && std::isfinite(s.z) && std::isfinite(s.mark) && std::fabs(s.x) < 1e5 && std::fabs(s.z) < 1e5 &&
+           std::fabs(s.base + s.steps * 0.02f - s.mark) < 0.005f && s.id < next;
+}
+// one colour's sticks as a feature: numbered in the game's order (G1 = the first placed), a pad's corners then
+// sorted around its middle to make a ring
+inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n) {
+    if (!n) return;
+    Feature ft; ft.name = std::string(kStickCol[colour & 7]) + (pad ? " pad" : " road"); ft.pad = pad;
+    for (size_t i = 0; i < n; i++) { P q{s[i].x, s[i].z, s[i].mark}; q.n = int(i + 1); ft.pts.push_back(q); }
+    if (pad && ft.pts.size() > 2) {
+        double cx = 0, cz = 0; for (auto& q : ft.pts) { cx += q.x; cz += q.z; } cx /= ft.pts.size(); cz /= ft.pts.size();
+        std::sort(ft.pts.begin(), ft.pts.end(), [&](const P& a, const P& b2) { return std::atan2(a.z - cz, a.x - cx) < std::atan2(b2.z - cz, b2.x - cx); });
+    }
+    d.f.push_back(ft);
+}
+
 inline Design LoadSticks(const std::string& path) {
-    static const char* kCol[8] = {"Red", "Blue", "Yellow", "Green", "Black", "Purple", "Pink", "Cyan"};
     Design d; d.file = path;
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) { d.error = "cannot open the save"; return d; }
@@ -164,35 +183,22 @@ inline Design LoadSticks(const std::string& path) {
     while ((n = fread(buf, 1, sizeof buf, f)) > 0) b.insert(b.end(), buf, buf + n);
     fclose(f);
     auto u32 = [&](size_t o) { uint32_t v; memcpy(&v, &b[o], 4); return v; };
-    auto f32 = [&](size_t o) { float v; memcpy(&v, &b[o], 4); return v; };
     for (size_t start = 20; start + 72 < b.size(); start++) {
         if (b[start] > 1) continue;
-        size_t o = start; bool ok = true; std::vector<Feature> fs;
+        size_t o = start; bool ok = true; Design t;
         for (int a = 0; a < 8 && ok; a++) {
             if (o + 9 > b.size()) { ok = false; break; }
             uint8_t mode = b[o]; uint32_t next = u32(o + 1), cnt = u32(o + 5);
-            if (mode > 1 || cnt > 4096 || next > 1000000 || next < 1) { ok = false; break; }
+            if (mode > 1 || cnt > 4096 || next > 1000000 || next < 1 || o + 9 + size_t(cnt) * 24 > b.size()) { ok = false; break; }
             o += 9;
-            Feature ft; ft.name = std::string(kCol[a]) + (mode ? " road" : " pad"); ft.pad = mode == 0;
-            for (uint32_t i = 0; i < cnt; i++) {
-                if (o + 24 > b.size()) { ok = false; break; }
-                float x = f32(o), z = f32(o + 4), mark = f32(o + 8), base = f32(o + 12); int32_t steps; memcpy(&steps, &b[o + 16], 4);
-                uint32_t id = u32(o + 20);
-                if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(mark) || std::fabs(x) > 1e5 || std::fabs(z) > 1e5 ||
-                    std::fabs(base + steps * 0.02f - mark) > 0.005f || id >= next) { ok = false; break; }
-                ft.pts.push_back({x, z, mark});
-                o += 24;
-            }
-            if (ok && !ft.pts.empty()) fs.push_back(ft);
+            std::vector<Stick> st(cnt);
+            if (cnt) memcpy(st.data(), &b[o], size_t(cnt) * 24);
+            for (auto& x : st) if (!StickOk(x, next)) { ok = false; break; }
+            o += size_t(cnt) * 24;
+            if (ok) AddArea(t, a, mode == 0, st.data(), st.size());
         }
         if (!ok || o + 12 > b.size() || memcmp(&b[o + 4], "DIGOVRLY", 8) != 0) continue;
-        for (auto& ft : fs) {
-            if (ft.pad && ft.pts.size() > 2) {
-                double cx = 0, cz = 0; for (auto& q : ft.pts) { cx += q.x; cz += q.z; } cx /= ft.pts.size(); cz /= ft.pts.size();
-                std::sort(ft.pts.begin(), ft.pts.end(), [&](const P& a, const P& b2) { return std::atan2(a.z - cz, a.x - cx) < std::atan2(b2.z - cz, b2.x - cx); });
-            }
-            d.f.push_back(ft);
-        }
+        d.f = std::move(t.f);
         if (d.f.empty()) d.error = "no grade sticks in this save";
         return d;
     }

@@ -53,3 +53,10 @@ Last updated: 2026-12-13, by Claude.
   `--only green,black` imports a subset; `--force` writes anyway. The slip notes designs over 8 features / 256 stakes.
 - Research from Gemini: research/grade_stick_visuals.md (game draws thin lines only, contours every 0.10 m,
   red cut / blue fill / green on grade; players want manual stick links, distance and slope labels).
+- Live sticks (built, awaiting install + in-game check): the game's 8 stick areas live in an object on the game
+  thread's STACK (found at 0xd6b059b570, stack top - 0x64A90; site was heap 0x222675A8000), blocks of 32 bytes
+  {u32 mode, u32 next_id, Stick* begin, end, cap}, records = the save's 24-byte ones. Only one pointer to each
+  array exists (that stack object). `LiveSticks` rule-searches this thread's stack (NtCurrentTeb) every 2 s until
+  found; falls back to the save file. Needs the frame hook to run on the game thread - log line
+  "sticks: the game's 8 areas at stack+0x...". Python probes: %TEMP%\claude\memscan\*.py (scan/ptr/areas/rules).
+- Pad numbering: sticks now carry their game order (P::n), so labels read G1 = first placed, as the game does.

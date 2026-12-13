@@ -301,9 +301,65 @@ static double g_anchorX = 0, g_anchorZ = 0; static bool g_anchor = false;
 static std::string g_shotDir, g_shotName; static int g_shotN = 0;
 static Grid g_job; static size_t g_jobNext = 0; static bool g_jobOn = false;
 static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
+static bool g_fromSticks = false, g_live = false; static uint64_t g_liveSig = 0;
 static stake::Design g_design; static std::string g_designPath; static FILETIME g_designTime = {};
 static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static size_t g_stake = 0;
 static double g_e0 = 0, g_n0 = 0; static float g_spacing = 1; static int g_radiusIdx = 2;
+
+// ------------------------------------------------------------------ the game's sticks, live
+// Found by experiment (2026-12-13, game 0.2.0 build 5c25): the game keeps its 8 stick areas (Red..Cyan) as 32-byte
+// blocks {u32 mode 1 road / 0 pad, u32 next_id, Stick* begin, end, capacity} back to back in an object on the game
+// thread's stack (not inside the site); each array holds the save's 24-byte records. An empty area: {1, 1, 0, 0, 0}.
+// Found by a rule search of this thread's stack (the frame hook runs on the game thread), re-checked on every read.
+struct Area { uint32_t mode, next; uintptr_t b, e, c; };
+static uintptr_t g_areas = 0;
+static bool AreaRules(const Area& a) {
+    if (a.mode > 1 || a.next < 1 || a.next > 1000000) return false;
+    if (!a.b) return !a.e && !a.c;
+    return (a.b & 3) == 0 && a.b <= a.e && a.e <= a.c && (a.e - a.b) % 24 == 0 && (a.c - a.b) % 24 == 0 && (a.e - a.b) / 24 <= 4096;
+}
+static bool AreasAt(uintptr_t p, Area* out) {             // the 8 blocks at p, and every stick in them, pass the rules
+    __try {
+        size_t sticks = 0;
+        for (int i = 0; i < 8; i++) {
+            memcpy(&out[i], (void*)(p + i * 32), sizeof(Area));
+            if (!AreaRules(out[i])) return false;
+            const stake::Stick* s = (const stake::Stick*)out[i].b;
+            for (size_t k = 0, n = (out[i].e - out[i].b) / 24; k < n; k++) if (!stake::StickOk(s[k], out[i].next)) return false;
+            sticks += (out[i].e - out[i].b) / 24;
+        }
+        return sticks > 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static bool CopySticks(const Area& a, stake::Stick* dst) {
+    __try { memcpy(dst, (void*)a.b, a.e - a.b); return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+// the design from the game's own sticks; false when they are not found (none placed yet, or another build)
+static bool LiveSticks(stake::Design* d, uint64_t* sig) {
+    Area a[8];
+    if (!g_areas || !AreasAt(g_areas, a)) {
+        g_areas = 0;
+        static ULONGLONG last = 0; ULONGLONG now = GetTickCount64();
+        if (now - last < 2000) return false;                  // a search at most every 2 s
+        last = now;
+        NT_TIB* tib = (NT_TIB*)NtCurrentTeb();
+        uintptr_t lo = (uintptr_t)tib->StackLimit, hi = (uintptr_t)tib->StackBase;
+        for (uintptr_t p = (lo + 7) & ~uintptr_t(7); p + 8 * 32 <= hi; p += 8)
+            if (AreasAt(p, a)) { g_areas = p; ml->Log(MOD, "sticks: the game's 8 areas at stack+0x%llX", (unsigned long long)(hi - p)); break; }
+        if (!g_areas) return false;
+    }
+    uint64_t h = 1469598103934665603ull;                     // FNV-1a over the blocks and the sticks: rebuild on change
+    auto mix = [&](const void* v, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)v)[i]; h *= 1099511628211ull; } };
+    stake::Design t; t.file = "the game (live)";
+    for (int i = 0; i < 8; i++) {
+        std::vector<stake::Stick> st((a[i].e - a[i].b) / 24);
+        if (!st.empty() && !CopySticks(a[i], st.data())) { g_areas = 0; return false; }
+        mix(&a[i].mode, 8); mix(st.data(), st.size() * 24);
+        stake::AddArea(t, i, a[i].mode == 0, st.data(), st.size());
+    }
+    if (h != *sig) { *sig = h; *d = std::move(t); }
+    return true;
+}
 
 static void StartJob(uintptr_t site, double px, double pz) {
     SiteInfo si = ReadSite();
@@ -382,7 +438,7 @@ static void Update(uintptr_t site) {
         AcquireSRWLockExclusive(&g_lk); note.swap(g_pending); ReleaseSRWLockExclusive(&g_lk);
         if (!note.empty()) Say("%s", note.c_str());
     }
-    if (site != g_site) { g_site = site; g_anchor = false; g_shotDir.clear(); g_jobOn = false; }   // a new site
+    if (site != g_site) { g_site = site; g_anchor = false; g_shotDir.clear(); g_jobOn = false; g_areas = 0; }   // a new site
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
@@ -392,12 +448,14 @@ static void Update(uintptr_t site) {
         std::string src = SettingStr("stakeout from");
         for (auto& ch : src) ch = (char)tolower((unsigned char)ch);
         const bool fromSticks = src.find("stick") != std::string::npos || src.find("save") != std::string::npos;
+        g_fromSticks = fromSticks;
         std::string dp = fromSticks ? CurrentSave() : SettingStr("design file");
         while (!dp.empty() && (dp.back() == ' ' || dp.back() == '"')) dp.pop_back();
         while (!dp.empty() && (dp.front() == ' ' || dp.front() == '"')) dp.erase(0, 1);
         WIN32_FILE_ATTRIBUTE_DATA fa = {};
         bool exists = !dp.empty() && GetFileAttributesExA(dp.c_str(), GetFileExInfoStandard, &fa);
-        if (dp != g_designPath || (exists && CompareFileTime(&fa.ftLastWriteTime, &g_designTime) != 0) || g_e0 != g_designE0 || g_n0 != g_designN0) {
+        if (fromSticks && g_live) { /* the game's own sticks, read below every frame */ }
+        else if (dp != g_designPath || (exists && CompareFileTime(&fa.ftLastWriteTime, &g_designTime) != 0) || g_e0 != g_designE0 || g_n0 != g_designN0) {
             g_designPath = dp; g_designTime = fa.ftLastWriteTime; g_designE0 = g_e0; g_designN0 = g_n0;
             if (dp.empty()) g_design = stake::Design();
             else {
@@ -412,6 +470,13 @@ static void Update(uintptr_t site) {
         g_corner = c.find("bottom") != std::string::npos ? (c.find("right") != std::string::npos ? 3 : 2)
                                                           : (c.find("right") != std::string::npos ? 1 : 0);
     }
+    if (g_fromSticks) {                                       // live sticks: what you see, as you change it
+        bool was = g_live;
+        g_live = LiveSticks(&g_design, &g_liveSig);
+        if (g_live && !was) { g_designPath = "the game (live)"; Say("Sticks: read live from the game, %zu stake(s)", g_design.Stakes()); }
+        if (!g_live && was) { g_designPath.clear(); g_liveSig = 0; g_nextSettings = 0; }   // back to the save file
+        if (g_stake >= g_design.Stakes()) g_stake = 0;
+    } else if (g_live) { g_live = false; g_liveSig = 0; }
     double p[3];
     bool have = ml->PlayerPos(site, p) != 0;
     float elev = 0; bool ground = have && DtGround(site, float(p[0]), float(p[2]), &elev);
@@ -475,7 +540,7 @@ static void Update(uintptr_t site) {
     if (ns) {
         size_t fi, pi; g_design.At(g_stake, &fi, &pi);
         const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
-        snprintf(g_hud.stakeName, sizeof g_hud.stakeName, "%s %zu/%zu", ft.name.c_str(), pi + 1, ft.pts.size());
+        snprintf(g_hud.stakeName, sizeof g_hud.stakeName, "%s %zu/%zu", ft.name.c_str(), q.n ? size_t(q.n) : pi + 1, ft.pts.size());
         g_hud.sx = q.x; g_hud.sz = q.z; g_hud.sy = q.y;
         if (have) {
             double dx = q.x - p[0], dz = q.z - p[2];
@@ -672,7 +737,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
             dl->AddCircleFilled(s, (sel ? 6 : 4) * k, edge); dl->AddCircleFilled(s, (sel ? 4.5f : 3) * k, col);
             if (sel) dl->AddCircle(s, 11 * k, IM_COL32(255, 255, 255, 230), 24, 2 * k);
             if (d > (sel ? 400 : 60) || !v.Point(q.x, q.y + 0.4, q.z, &top)) continue;
-            char t[48]; snprintf(t, sizeof t, "%c%zu  %.2f", tag, i + 1, q.y);
+            char t[48]; snprintf(t, sizeof t, "%c%zu  %.2f", tag, q.n ? size_t(q.n) : i + 1, q.y);
             float y = top.y - 34 * k;
             { Font f(fMonoBold, kMono); Label(dl, ImVec2(top.x, y), dark ? IM_COL32(235, 235, 235, 255) : col, t); }
             if (std::isfinite(g)) {
