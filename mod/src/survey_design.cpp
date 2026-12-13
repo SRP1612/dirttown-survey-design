@@ -1907,6 +1907,19 @@ static void OnFrame(uintptr_t site) {
     if (!site) return;
     Update(site);
     MapMouse();                                                  // closed by the key: give the mouse back at once
+    {   // F8 (the game's debug dump): log the camera the overlay uses, to set against the dump's [camera] block
+        static bool f8 = false;
+        const bool down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
+        if (down && !f8) {
+            DtCam c{};
+            if (DtCamera(site, &c)) {
+                const double yaw = std::atan2(c.fwd[0], -c.fwd[2]) * 180 / 3.14159265358979, pitch = std::asin(std::clamp(double(c.fwd[1]), -1.0, 1.0)) * 180 / 3.14159265358979;
+                ml->Log(MOD, "camera at F8 (site%+lld): eye %.3f %.3f %.3f forward %.4f %.4f %.4f (yaw %.2f pitch %.2f) fov %.2f",
+                        (long long)dtg::g_camOff, c.eye[0], c.eye[1], c.eye[2], c.fwd[0], c.fwd[1], c.fwd[2], yaw, pitch, c.fov);
+            } else ml->Log(MOD, "camera at F8: none");
+        }
+        f8 = down;
+    }
     if (ml->KeyPressed(MOD, "show in world")) { g_world = !g_world; Say("Design in the world: %s", g_world ? "on" : "off"); }
     if (ml->KeyPressed(MOD, "world detail")) { g_detail = (g_detail + 1) % kDetails; if (!g_world) g_world = true; Say("World: %s", kDetailName[g_detail]); }
     Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
@@ -1996,8 +2009,9 @@ static void OnFrame(uintptr_t site) {
             snprintf(v, sizeof v, "%.0f %%", h.egProg * 100);
             Gauge("CAPTURING", h.egProg, v, Col(kRed, 0.75f), 110);
         } else if (h.egCover >= 0) {
-            snprintf(v, sizeof v, "%.0f x %.0f m, %.0f%%%s%s", h.egW, h.egD, h.egCover * 100, h.egDate[0] ? ", " : "", h.egDate);
+            snprintf(v, sizeof v, "%.0fx%.0f m %.0f%%", h.egW, h.egD, h.egCover * 100);   // short: the label must fit
             Row(dl, "ORIGINAL", v);
+            if (h.egDate[0]) Row(dl, "CAPTURED", h.egDate);
         } else Row(dl, "ORIGINAL", "not captured", kMuted);
         if (h.writing) Row(dl, "WRITING", "...", kRed);
         if (h.vol) {

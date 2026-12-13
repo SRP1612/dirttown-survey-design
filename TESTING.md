@@ -37,14 +37,21 @@ Status key: **new** = never tried in game; **retest** = changed since you last t
       (still a pad / road).
 
 ## Overlay (Ctrl+O)
-- [ ] 19. On foot: lines and posts sit on the sticks. Ctrl+I cycles detail; labels don't overlap.
-- [ ] 20. **In a machine** (known issue, being investigated): describe what you see - does it swim only while
-      driving / turning the camera, or is it off even when everything is still? A short video or two dumps
-      (one still, one while turning) helps.
+- [ ] 19. On foot: lines and posts sit on the sticks. Ctrl+I cycles detail; labels don't overlap.  *(you said: still OK)*
+- [ ] 20. **In a machine** (known issue: drawn too high / in the sky on the bike). Diagnosis build: drive, press **F8**
+      2-3 times (still and while turning). Each F8 now writes `camera at F8 ...` to `mods\modloader.log`, which I
+      compare with the dump's own camera.
 
-## Coming next (not in your build yet)
-- [ ] 21. **Share a design**: Ctrl+E writes a `.dtdesign` file; another player puts it in
-      `Documents\Dirt Town Surveys\import\` and imports it in game (key to be announced).
+## Share a design (new)
+- [ ] 21. **Ctrl+E**: `Documents\Dirt Town Surveys\<site>_<date>.dtdesign` appears (plain text).
+- [ ] 22. **Ctrl+J** once with nothing in `...\import\`: it says where the folder is. Copy the `.dtdesign` there.
+- [ ] 23. Change some sticks, then **Ctrl+J**: a summary (colours, counts, "replaces ..."); **Ctrl+J** again within 5 s
+      plants the file's sticks; the game's guide lines redraw.
+- [ ] 24. **Num0** undoes the whole import (your sticks back, pad / road as before).
+- [ ] 25. Edit the `site` line in the file and **Ctrl+J**: it warns "made on ..., not this site" (still allowed).
+
+## Slip
+- [ ] 26. ORIGINAL row reads like `128x264 m 100%` with a separate CAPTURED date row; nothing overlaps.
 
 ## Done
 (move items here once they pass)
