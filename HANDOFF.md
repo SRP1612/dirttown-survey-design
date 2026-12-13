@@ -21,7 +21,10 @@ Last updated: 2026-12-13, by Claude.
 - Keys (mod_configs\survey_design.ini): HUD Ctrl+U, spot shot Ctrl+K, area survey Ctrl+L (again = stop), radius Ctrl+PageUp/Down (10/25/50/100/200 m), spacing setting, origin easting/northing, output folder (set to this project's surveys\).
 - STATUS: **verified in game 2026-12-13** (Flower Hill): `dt_game: ground height on (game+0xC55750), machine rotation on, map rectangle on, heading from the camera`; 3 spot shots and 50 m / 200 m area surveys written correctly (clipped to the map, 0 missing). HUD corner setting added (default top left) — built, install pending (`build.bat install` with the game closed).
 
-## Stakeout (phase 4) — built 2026-12-13, not yet tested in game
+## Stakeout (phase 4) — VERIFIED in game 2026-12-13
+- `stakeout from = sticks` reads the loaded save's grade sticks (save path from the game log; reloads when the game writes the save); `= design` reads `design file`. Tested with user-placed red sticks + imported green/black: cut/fill matches the game's ghost (blue = fill), Ctrl+Up (next colour) / Ctrl+Down (nearest) work.
+- Game limitation seen: the game shows a colour's ghost lines only while the stick tool of that colour is held; the road ghost has a width (cross lines). The mod's slip gives cut/fill any time.
+- Idea for phase 6 visuals: the loader draws world markers (luau loader.marker) by projecting with the game camera (luau_bridge.cpp, camera+0x20 forward); the same projection would let the mod draw its own ghost lines / labels at any time.
 - `mod\src\stakeout.h`: reads the design (LandXML feature lines or PNEZD; same rules as dt_sticks.py), stakes in file order, design elevation (pads: fan triangles from the first corner — game's own triangulation unconfirmed; roads: nearest chain point within `road half width`).
 - Settings: `design file` (reloaded when the file or origin changes), keys next/previous/nearest stake = Ctrl+Right/Left/Up. Slip shows STAKE name n/N, arrow relative to heading, distance, bearing, design elev, HERE cut/fill (±0.03 m = on grade).
 - Parser tested standalone against designs\first_design.xml and a hand-made arc sample (matches dt_sticks.py).
