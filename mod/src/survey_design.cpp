@@ -1559,6 +1559,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         if (g_live && gfn::g_ok) in.exact = [](size_t f, double x, double z, double* y) {   // the game's own surface
             float h; if (f >= g_design.f.size() || g_design.f[f].area < 0 || !gfn::Height(g_areas, g_design.f[f].area, x, z, &h)) return false;
             *y = h; return true; };
+        if (!g_egOn && g_eg.Result().Valid() && !g_eg.Result().Empty())
+            in.original = [](float x, float z, float* y) { return g_eg.Result().Height(x, z, y); };
         in.ground = [site, rect, m](float x, float z, float* y) {
             if (rect && (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1)) return false;
             return DtGround(site, x, z, y);

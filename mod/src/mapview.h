@@ -73,6 +73,8 @@ struct MapInput {
     std::function<bool(float x, float z, float* y)> ground;
     // optional: the exact design height of feature (index in design) at (x, z), e.g. the game's own surface
     std::function<bool(size_t feature, double x, double z, double* y)> exact;
+    // optional: the original ground (before digging) where captured; the cut / fill tint can measure against it
+    std::function<bool(float x, float z, float* y)> original;
 };
 
 // what the player did (MapState::events)
@@ -150,7 +152,7 @@ struct MapState {
     // view (kept while the window is shut)
     double cx = 0, cz = 0, ppm = 0;                      // world point at the middle, pixels per metre
     bool placed = false, follow = true;
-    bool contours = true, proposed = true, tint = true, curves = true;
+    bool contours = true, proposed = true, tint = true, curves = true, tintOrig = false;   // tintOrig: cut / fill vs the original ground
     int step = 0;                                        // contour interval: 0 auto, else 0.5 / 1 / 2 / 5 m
     // editing
     bool edit = false;                                   // the EDIT button
@@ -371,9 +373,10 @@ inline bool Tag(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, std::vector<
     return true;
 }
 
-inline void DrawTint(ImDrawList* dl, const MapState& st, const Proj& P, const ImVec2& a, const ImVec2& b, int cap) {
+inline void DrawTint(ImDrawList* dl, const MapState& st, const MapInput& in, const Proj& P, const ImVec2& a, const ImVec2& b, int cap) {
     const Grid& d = st.design;
-    if (!d.w || !st.ground.w) return;
+    const bool orig = st.tintOrig && in.original;                // the whole job (vs the original) or what is left (vs now)
+    if (!d.w || (!orig && !st.ground.w)) return;
     static const ImU32 col[7] = {IM_COL32(40, 80, 200, 135), IM_COL32(40, 90, 210, 90), IM_COL32(60, 110, 220, 50),   // fill
                                  IM_COL32(40, 150, 60, 60),                                                          // on grade
                                  IM_COL32(210, 60, 40, 50), IM_COL32(200, 50, 35, 90), IM_COL32(185, 40, 25, 135)};  // cut
@@ -388,7 +391,10 @@ inline void DrawTint(ImDrawList* dl, const MapState& st, const Proj& P, const Im
             if (i < d.w) {
                 const float want = d.y[size_t(j) * d.w + i];
                 double g = 0;
-                if (std::isfinite(want) && st.ground.At(d.X(i), d.Z(j), &g)) {
+                bool have;
+                if (orig) { float og = 0; have = in.original(float(d.X(i)), float(d.Z(j)), &og) && std::isfinite(og); g = og; }
+                else have = st.ground.At(d.X(i), d.Z(j), &g);
+                if (std::isfinite(want) && have) {
                     const double dy = g - want, m = std::fabs(dy);
                     const int depth = m < 0.5 ? 1 : m < 1.5 ? 2 : 3;
                     bin = m < 0.03 ? 3 : dy > 0 ? 3 + depth : 3 - depth;
@@ -486,6 +492,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (Tool("Contours", st.contours, full, &used)) st.contours = !st.contours;
             if (Tool("Proposed", st.proposed, full, &used)) st.proposed = !st.proposed;
             if (Tool("Cut / fill", st.tint, full, &used)) st.tint = !st.tint;
+            if (in.original && st.tint && Tool(st.tintOrig ? "vs original##tv" : "vs now##tv", false, full, &used)) st.tintOrig = !st.tintOrig;
             if (Tool("Curves", st.curves, full, &used)) st.curves = !st.curves;
             static const char* const steps[5] = {"Step auto##step", "Step 0.5##step", "Step 1##step", "Step 2##step", "Step 5##step"};
             st.step = std::clamp(st.step, 0, 4);
@@ -622,7 +629,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         dl->AddRectFilled(a, b, IM_COL32(246, 236, 196, 255));
         dl->PushClipRect(a, b, true);
         std::vector<ImVec4> taken;                         // where labels already are
-        if (st.tint) DrawTint(dl, st, P, a, b, tintCap);
+        if (st.tint) DrawTint(dl, st, in, P, a, b, tintCap);
 
         const double gstep = NiceStep(100 * k / st.ppm);   // E / N grid
         for (double E = std::ceil((view.x0 + in.e0) / gstep) * gstep; E <= view.x1 + in.e0; E += gstep) {
@@ -834,6 +841,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 put(moving ? "MOVE  E" : hov ? "CURSOR  E" : "YOU  E", (snprintf(v, sizeof v, "%.2f", x + in.e0), v), kInk);
                 put("N", (snprintf(v, sizeof v, "%.2f", -z + in.n0), v), kInk);
                 put("GROUND", g ? (snprintf(v, sizeof v, "%.2f", gy), v) : "--", kInk);
+                float oy = 0;
+                if (in.original && in.original(float(x), float(z), &oy) && std::isfinite(oy) && std::fabs(oy - (g ? gy : oy)) >= 0.01f)
+                    put("ORIG", (snprintf(v, sizeof v, "%.2f", oy), v), kMuted);
                 if (moving) put("MOVED", (snprintf(v, sizeof v, "%.2f m", std::hypot(toX - st.drag.x, toZ - st.drag.z)), v), kRed);
                 else if (d) {
                     put("DESIGN", (snprintf(v, sizeof v, "%.2f", dy), v), kInk);

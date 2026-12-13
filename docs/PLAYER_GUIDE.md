@@ -249,6 +249,10 @@ road curves and every stick, with you as an arrow. The mouse is free while the m
 
 The map reads the ground a little each frame, so contours fill in over about a second. Press **Ctrl+M** again to close it.
 
+With an original ground captured (Ctrl+L), the cursor readout adds **ORIG** where the ground has changed, and a
+**vs now / vs original** button next to **Cut / fill** switches the tint between what is left to dig (vs now)
+and the whole job (vs original).
+
 ### Editing on the map
 
 Press the **EDIT** button on the map's toolbar. It needs `stakeout from = sticks` (the game's own sticks). Then:

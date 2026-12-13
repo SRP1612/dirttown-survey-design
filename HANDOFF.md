@@ -167,3 +167,4 @@ Test checklist:
   8. Ctrl+E: the export folder has the _original_ground files; the xml opens in Civil 3D as a surface.
   9. Map EDIT: drag a stick (game ghost redraws), Shift-drag snaps to a ring, right-click adds, DELETE pulls, Num0 undoes.
 Next ideas: map "original vs now" layer (cut/fill heat map), pad hull footprint, review leftovers (M4, M8, M10, L3).
+  10. Map with a capture: "vs now / vs original" button beside Cut / fill; ORIG in the readout where dug.
