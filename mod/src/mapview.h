@@ -1,0 +1,685 @@
+// mapview.h - the survey_design mod's MAP WINDOW: a plan view on the loader's paper with existing-ground contours,
+// the design (pads, roads, its own contours and cut / fill tint), road alignments, the sticks and the player.
+// Header only: ImGui + paper.h + stakeout.h + align.h + contours.h. It touches nothing of the game itself: ground
+// heights come from the caller's function.
+//
+//     static mapview::MapState st;  static bool open = false;
+//     // in ML_FRAME, after ml->ImGui(&g) and paper::Begin(g):
+//     if (open) {
+//         mapview::MapInput in;
+//         in.design = &design;  in.aligns = &aligns;      // either may be null
+//         in.selected = stakeIndex;                       // Design order, as stake::Design::At counts
+//         in.have = ...; in.px = x; in.pz = z; in.heading = deg; in.headingOk = ...;
+//         in.e0 = originE; in.n0 = originN; in.roadHalf = ...; in.site = (uint64_t)site;
+//         in.ground = [site](float x, float z, float* y) { return DtGround(site, x, z, y); };   // false off the map
+//         int hit = mapview::Draw(st, in, &open);         // hit >= 0: the stick clicked, else -1
+//         if (hit >= 0) stakeIndex = size_t(hit);
+//     }
+//     ml->FreeMouse(MOD, open ? 1 : 0);                   // after Draw: its red X clears `open`
+//
+// In the window: drag (any button) pans, the wheel zooms about the cursor, a click on a stick selects it, hovering
+// shows E / N / ground / design there. CENTRE ON ME centres and then follows the player until a drag or zoom; set
+// st.follow = true to do that from outside (on opening, say). East is right, north is up (game +x, -z).
+//
+// Cost: ground is read only inside Draw, at most st.groundPerFrame calls per frame while a grid fills, then
+// st.refreshPerFrame per frame so that digging shows up, plus up to two calls for the readout (cursor, hovered
+// stick). The design surface (stake::Elevation) is sampled the same way, st.designPerFrame a frame, and again
+// when the design changes. Where the contour segments would overflow the draw list, the interval shown is coarser
+// than the one asked for (the line under the map names the one in use).
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <functional>
+#include <limits>
+#include <string>
+#include <utility>
+#include <vector>
+#include "imgui.h"
+#include "paper.h"
+#include "stakeout.h"
+#include "align.h"
+#include "contours.h"
+
+namespace mapview {
+
+struct MapInput {
+    const stake::Design* design = nullptr;
+    const std::vector<align::Alignment>* aligns = nullptr;
+    size_t selected = size_t(-1);                        // the selected stick, in Design order
+    bool have = false;                                   // px, pz are good
+    double px = 0, pz = 0;
+    float heading = 0; bool headingOk = false;           // compass degrees: 0 = north = -z, 90 = east = +x
+    double e0 = 0, n0 = 0;                               // easting = x + e0, northing = -z + n0
+    double roadHalf = 4;
+    uint64_t site = 0;                                   // any value that changes with the site: drops the caches
+    std::function<bool(float x, float z, float* y)> ground;
+};
+
+// samples at the multiples of `cell`, so grids of one cell size share their points
+struct Grid {
+    long long i0 = 0, j0 = 0; int w = 0, h = 0; double cell = 0;
+    std::vector<float> y;                                // NaN: not read yet, or nothing there
+    std::vector<uint8_t> done;
+    size_t next = 0, left = 0;
+
+    size_t Size() const { return size_t(w) * size_t(h); }
+    double X(int i) const { return double(i0 + i) * cell; }
+    double Z(int j) const { return double(j0 + j) * cell; }
+    void Make(double x0, double z0, double x1, double z1, double c) {
+        cell = c; i0 = (long long)std::floor(x0 / c); j0 = (long long)std::floor(z0 / c);
+        w = int(std::clamp((long long)std::ceil(x1 / c) - i0 + 1, 2LL, 1024LL));
+        h = int(std::clamp((long long)std::ceil(z1 / c) - j0 + 1, 2LL, 1024LL));
+        y.assign(Size(), std::numeric_limits<float>::quiet_NaN()); done.assign(Size(), 0);
+        next = 0; left = Size();
+    }
+    bool Covers(double x0, double z0, double x1, double z1) const {
+        return w && x0 >= X(0) - 1e-6 && z0 >= Z(0) - 1e-6 && x1 <= X(w - 1) + 1e-6 && z1 <= Z(h - 1) + 1e-6;
+    }
+    void CopyFrom(const Grid& o) {                       // the samples both hold
+        if (!o.w || o.cell != cell) return;
+        for (int j = 0; j < h; j++) {
+            const long long oj = j0 + j - o.j0; if (oj < 0 || oj >= o.h) continue;
+            for (int i = 0; i < w; i++) {
+                const long long oi = i0 + i - o.i0; if (oi < 0 || oi >= o.w) continue;
+                const size_t a = size_t(j) * w + i, b = size_t(oj) * o.w + size_t(oi);
+                if (o.done[b] && !done[a]) { y[a] = o.y[b]; done[a] = 1; left--; }
+            }
+        }
+    }
+    // up to `budget` unread samples through fn(x, z)
+    template <class F> void Fill(int budget, F&& fn) {
+        while (left && budget > 0 && next < Size()) {
+            if (!done[next]) { y[next] = fn(X(int(next % w)), Z(int(next / w))); done[next] = 1; left--; budget--; }
+            next++;
+        }
+    }
+    bool At(double x, double z, double* v) const {       // bilinear; false outside or beside a hole
+        if (!w) return false;
+        const double u = x / cell - double(i0), t = z / cell - double(j0);
+        if (!(u >= 0 && t >= 0 && u <= w - 1 && t <= h - 1)) return false;
+        const int i = std::min(int(u), w - 2), j = std::min(int(t), h - 2);
+        const double fu = u - i, ft = t - j;
+        const size_t a = size_t(j) * w + i;
+        *v = (y[a] * (1 - fu) + y[a + 1] * fu) * (1 - ft) + (y[a + w] * (1 - fu) + y[a + w + 1] * fu) * ft;
+        return std::isfinite(*v);
+    }
+    std::vector<contour::Seg> Trace(double interval) const { return contour::Trace(y.data(), w, h, X(0), Z(0), cell, interval); }
+};
+
+struct MapState {
+    // tuning
+    int groundPerFrame = 600;                            // ground reads a frame while a grid fills
+    int refreshPerFrame = 150;                           // and after, re-reading it in turn (digging)
+    int designPerFrame = 4000;                           // design surface samples a frame
+    // view (kept while the window is shut)
+    double cx = 0, cz = 0, ppm = 0;                      // world point at the middle, pixels per metre
+    bool placed = false, follow = true;
+    bool contours = true, proposed = true, tint = true, curves = true;
+    int step = 0;                                        // contour interval: 0 auto, else 0.5 / 1 / 2 / 5 m
+    // caches: the grid on screen and the one filling behind it
+    uint64_t site = 0;
+    Grid ground, groundNext, design, designNext;
+    uint64_t designHash = 0, designNextHash = 0;
+    std::vector<contour::Seg> egSegs, fgSegs;            // existing and finished ground contours
+    double egWant = 0, fgWant = 0, egStep = 0, fgStep = 0;   // interval asked for, and used
+    bool egDirty = false, fgDirty = false, changed = false;
+    size_t refreshAt = 0;
+    int sincePartial = 0;
+
+    void Reset() {                                       // another site: forget the ground and the view
+        ground = groundNext = design = designNext = Grid();
+        egSegs.clear(); fgSegs.clear();
+        designHash = designNextHash = 0; egWant = fgWant = egStep = fgStep = 0;
+        egDirty = fgDirty = changed = false; refreshAt = 0; sincePartial = 0;
+        placed = false; follow = true;
+    }
+};
+
+// ------------------------------------------------------------------ small things
+
+inline double NiceCell(double v, double least) { double c = least; while (c < v && c < 64) c *= 2; return c; }
+inline double NiceStep(double v) {                       // 1, 2, 5, 10, 20, 50 ...
+    double b = 1;
+    while (b * 10 <= v && b < 1e7) b *= 10;
+    return v <= b ? b : v <= 2 * b ? 2 * b : v <= 5 * b ? 5 * b : 10 * b;
+}
+inline double AutoInterval(double span) { return span <= 60 ? 0.5 : span <= 150 ? 1 : span <= 350 ? 2 : 5; }
+inline double Coarser(double v) {
+    const double l[] = {0.5, 1, 2, 5, 10, 20, 50, 100};
+    for (double x : l) if (x > v + 1e-9) return x;
+    return v * 2;
+}
+// contour a grid at `want`, coarser if that is more than `cap` segments (the draw list's room)
+inline double TraceCapped(const Grid& g, double want, size_t cap, std::vector<contour::Seg>& out) {
+    double iv = want;
+    for (int n = 0; n < 8; n++) {
+        out = g.Trace(iv);
+        if (out.size() <= cap) return iv;
+        iv = Coarser(iv);
+    }
+    out.resize(cap);
+    return iv;
+}
+
+inline ImU32 FeatureCol(const std::string& name, char* tag) {   // as FeatureCol in survey_design.cpp
+    static const struct { const char* n; char t; ImU32 c; } k[] = {
+        {"red", 'R', IM_COL32(230, 55, 45, 255)},     {"blue", 'B', IM_COL32(50, 120, 240, 255)},
+        {"yellow", 'Y', IM_COL32(245, 205, 35, 255)}, {"green", 'G', IM_COL32(60, 190, 80, 255)},
+        {"black", 'K', IM_COL32(40, 40, 40, 255)},    {"purple", 'P', IM_COL32(160, 80, 215, 255)},
+        {"pink", 'p', IM_COL32(245, 120, 190, 255)},  {"cyan", 'C', IM_COL32(45, 205, 225, 255)}};
+    std::string n = stake::Lower(name); size_t best = std::string::npos; int bi = -1;
+    for (int i = 0; i < 8; i++) { size_t at = n.find(k[i].n); if (at < best) { best = at; bi = i; } }
+    if (bi < 0) { *tag = name.empty() ? '?' : (char)toupper((unsigned char)name[0]); return IM_COL32(240, 240, 240, 255); }
+    *tag = k[bi].t;
+    return k[bi].c;
+}
+
+inline uint64_t Hash(const stake::Design& d, double roadHalf) {     // FNV-1a over what the surface is made of
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&](double v) { const unsigned char* p = (const unsigned char*)&v; for (size_t i = 0; i < sizeof v; i++) { h ^= p[i]; h *= 1099511628211ull; } };
+    mix(roadHalf);
+    for (auto& ft : d.f) {
+        mix(ft.pad ? 2 : 1); mix(double(ft.pts.size()));
+        for (auto& q : ft.pts) { mix(q.x); mix(q.z); mix(q.y); }
+    }
+    return h;
+}
+struct Box {
+    double x0 = 1e300, z0 = 1e300, x1 = -1e300, z1 = -1e300;
+    bool Ok() const { return x1 >= x0 && z1 >= z0; }
+};
+inline Box Bounds(const stake::Design* d, double roadHalf) {
+    Box b;
+    if (!d) return b;
+    for (auto& ft : d->f) {
+        const double m = ft.pad ? 0 : roadHalf;
+        for (auto& q : ft.pts) { b.x0 = std::min(b.x0, q.x - m); b.z0 = std::min(b.z0, q.z - m); b.x1 = std::max(b.x1, q.x + m); b.z1 = std::max(b.z1, q.z + m); }
+    }
+    return b;
+}
+
+// ------------------------------------------------------------------ the caches
+
+inline void UpdateGround(MapState& st, const MapInput& in, const Box& view, double cell) {
+    if (!in.ground) return;
+    auto read = [&](double x, double z) {
+        float y = 0;
+        return in.ground(float(x), float(z), &y) ? y : std::numeric_limits<float>::quiet_NaN();
+    };
+    const Grid& target = st.groundNext.w ? st.groundNext : st.ground;
+    if (!target.w || target.cell != cell || !target.Covers(view.x0, view.z0, view.x1, view.z1)) {
+        const double mx = (view.x1 - view.x0) * 0.15, mz = (view.z1 - view.z0) * 0.15;   // room to pan
+        Grid g; g.Make(view.x0 - mx, view.z0 - mz, view.x1 + mx, view.z1 + mz, cell);
+        g.CopyFrom(st.ground); g.CopyFrom(st.groundNext);
+        st.groundNext = std::move(g);
+    }
+    if (st.groundNext.w) {
+        st.groundNext.Fill(std::max(st.groundPerFrame, 1), read);
+        if (!st.groundNext.left) {
+            st.ground = std::move(st.groundNext); st.groundNext = Grid();
+            st.egDirty = true; st.changed = false; st.refreshAt = 0; st.sincePartial = 0;
+        }
+    } else {
+        Grid& g = st.ground;
+        for (int n = 0; n < st.refreshPerFrame && g.w; n++) {
+            const size_t a = st.refreshAt++;
+            const float v = read(g.X(int(a % g.w)), g.Z(int(a / g.w)));
+            if (std::isfinite(v) != std::isfinite(g.y[a]) || std::fabs(v - g.y[a]) > 0.01f) { g.y[a] = v; st.changed = true; }
+            if (st.refreshAt >= g.Size()) {
+                st.refreshAt = 0;
+                if (st.changed) { st.egDirty = true; st.changed = false; }
+                break;
+            }
+        }
+    }
+}
+
+inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, double span) {
+    Box need = Bounds(in.design, in.roadHalf);
+    const Box all = need;
+    need.x0 = std::max(need.x0, view.x0); need.z0 = std::max(need.z0, view.z0);
+    need.x1 = std::min(need.x1, view.x1); need.z1 = std::min(need.z1, view.z1);
+    if (!all.Ok() || !need.Ok()) {                        // no design in sight
+        st.design = st.designNext = Grid(); st.fgSegs.clear(); st.designHash = st.designNextHash = 0;
+        return;
+    }
+    const uint64_t h = Hash(*in.design, in.roadHalf);
+    const double cell = NiceCell(span / 200, 0.25);
+    const bool filling = st.designNext.w != 0;
+    const Grid& target = filling ? st.designNext : st.design;
+    if (!target.w || target.cell != cell || (filling ? st.designNextHash : st.designHash) != h || !target.Covers(need.x0, need.z0, need.x1, need.z1)) {
+        const double m = span * 0.15;
+        Grid g;
+        g.Make(std::max(all.x0, view.x0 - m) - cell, std::max(all.z0, view.z0 - m) - cell,
+               std::min(all.x1, view.x1 + m) + cell, std::min(all.z1, view.z1 + m) + cell, cell);
+        st.designNext = std::move(g); st.designNextHash = h;
+    }
+    if (st.designNext.w) {
+        std::string on;
+        st.designNext.Fill(std::max(st.designPerFrame, 1), [&](double x, double z) {
+            double y = 0;
+            return stake::Elevation(*in.design, x, z, in.roadHalf, &y, &on) ? float(y) : std::numeric_limits<float>::quiet_NaN();
+        });
+        if (!st.designNext.left) {
+            st.design = std::move(st.designNext); st.designNext = Grid();
+            st.designHash = st.designNextHash; st.fgDirty = true;
+        }
+    }
+}
+
+// ------------------------------------------------------------------ drawing
+
+struct Proj {
+    double cx, cz, ppm; ImVec2 mid;
+    ImVec2 operator()(double x, double z) const { return ImVec2(mid.x + float((x - cx) * ppm), mid.y + float((z - cz) * ppm)); }
+    double X(float sx) const { return cx + (sx - mid.x) / ppm; }
+    double Z(float sy) const { return cz + (sy - mid.y) / ppm; }
+};
+inline bool Outside(const ImVec2& p, const ImVec2& q, const ImVec2& a, const ImVec2& b) {
+    return (p.x < a.x && q.x < a.x) || (p.x > b.x && q.x > b.x) || (p.y < a.y && q.y < a.y) || (p.y > b.y && q.y > b.y);
+}
+inline bool Inside(const ImVec2& p, const ImVec2& a, const ImVec2& b) { return p.x >= a.x && p.x <= b.x && p.y >= a.y && p.y <= b.y; }
+
+// text on a patch of paper; false (nothing drawn) when it would sit on a patch already taken
+inline bool Tag(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, std::vector<ImVec4>& taken, bool always = false) {
+    const ImVec2 ts = ImGui::CalcTextSize(s);
+    p.x = std::floor(p.x); p.y = std::floor(p.y);
+    const ImVec4 r(p.x - 2, p.y - 1, p.x + ts.x + 2, p.y + ts.y + 1);
+    if (!always) for (auto& t : taken) if (r.x < t.z && r.z > t.x && r.y < t.w && r.w > t.y) return false;
+    taken.push_back(r);
+    dl->AddRectFilled(ImVec2(r.x, r.y), ImVec2(r.z, r.w), IM_COL32(246, 236, 196, 215), 2);
+    dl->AddText(p, col, s);
+    return true;
+}
+
+inline void DrawTint(ImDrawList* dl, const MapState& st, const Proj& P, const ImVec2& a, const ImVec2& b, int cap) {
+    const Grid& d = st.design;
+    if (!d.w || !st.ground.w) return;
+    static const ImU32 col[7] = {IM_COL32(40, 80, 200, 135), IM_COL32(40, 90, 210, 90), IM_COL32(60, 110, 220, 50),   // fill
+                                 IM_COL32(40, 150, 60, 60),                                                          // on grade
+                                 IM_COL32(210, 60, 40, 50), IM_COL32(200, 50, 35, 90), IM_COL32(185, 40, 25, 135)};  // cut
+    int rects = 0;
+    const double half = d.cell * 0.5;
+    for (int j = 0; j < d.h && rects < cap; j++) {
+        const float y0 = std::floor(P(0, d.Z(j) - half).y), y1 = std::floor(P(0, d.Z(j) + half).y);
+        if (y1 < a.y || y0 > b.y) continue;
+        int run = -1, from = 0;
+        for (int i = 0; i <= d.w; i++) {
+            int bin = -1;
+            if (i < d.w) {
+                const float want = d.y[size_t(j) * d.w + i];
+                double g = 0;
+                if (std::isfinite(want) && st.ground.At(d.X(i), d.Z(j), &g)) {
+                    const double dy = g - want, m = std::fabs(dy);
+                    const int depth = m < 0.5 ? 1 : m < 1.5 ? 2 : 3;
+                    bin = m < 0.03 ? 3 : dy > 0 ? 3 + depth : 3 - depth;
+                }
+            }
+            if (bin == run) continue;
+            if (run >= 0) {
+                const float x0 = std::floor(P(d.X(from) - half, 0).x), x1 = std::floor(P(d.X(i) - half, 0).x);
+                if (x1 >= a.x && x0 <= b.x) { dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x1, y1), col[run]); rects++; }
+            }
+            run = bin; from = i;
+        }
+    }
+}
+
+inline void DrawContours(ImDrawList* dl, const std::vector<contour::Seg>& segs, const Proj& P, const ImVec2& a, const ImVec2& b,
+                         ImU32 thin, ImU32 thick, float thinW, float thickW, std::vector<ImVec4>& taken) {
+    for (auto& s : segs) {
+        const ImVec2 p = P(s.x0, s.z0), q = P(s.x1, s.z1);
+        if (!Outside(p, q, a, b)) dl->AddLine(p, q, s.index ? thick : thin, s.index ? thickW : thinW);
+    }
+    // heights on the index contours, spread out
+    const float k = paper::S();
+    std::vector<ImVec2> at;
+    paper::Font f(paper::fMono, 11.5f);
+    for (auto& s : segs) {
+        if (!s.index || at.size() >= 40) continue;
+        const ImVec2 m = P((s.x0 + s.x1) * 0.5, (s.z0 + s.z1) * 0.5);
+        if (!Inside(m, ImVec2(a.x + 40 * k, a.y + 24 * k), ImVec2(b.x - 40 * k, b.y - 34 * k))) continue;
+        bool nearOne = false;
+        for (auto& o : at) if ((o.x - m.x) * (o.x - m.x) + (o.y - m.y) * (o.y - m.y) < 150 * k * 150 * k) { nearOne = true; break; }
+        if (nearOne) continue;
+        char t[24]; snprintf(t, sizeof t, "%g", std::round(s.level * 100.0) / 100.0);
+        const ImVec2 ts = ImGui::CalcTextSize(t);
+        if (Tag(dl, ImVec2(m.x - ts.x * 0.5f, m.y - ts.y * 0.5f), thick, t, taken)) at.push_back(m);
+    }
+}
+
+// a toolbar button, on the next line when it does not fit
+inline bool Tool(const char* label, bool on, float full, float* used) {
+    const float k = paper::S(), gap = 5 * k, w = paper::ButtonW(label);
+    if (*used > 0 && *used + gap + w <= full) { ImGui::SameLine(0, gap); *used += gap + w; }
+    else *used = w;
+    return paper::Button(label, ImVec2(w, 0), on, paper::kCaps, std::floor(26 * k));
+}
+
+inline const char* CutFill(double d, char* out, size_t n) {      // d = ground - design
+    if (std::fabs(d) < 0.03) snprintf(out, n, "ON GRADE");
+    else snprintf(out, n, "%s %.2f", d > 0 ? "CUT" : "FILL", std::fabs(d));
+    return out;
+}
+
+// ------------------------------------------------------------------ the window
+
+inline int Draw(MapState& st, const MapInput& in, bool* open) {
+    if (open && !*open) return -1;
+    using namespace paper;
+    if (in.site != st.site) { st.Reset(); st.site = in.site; }
+    const float k = S();
+    ImGuiIO& io = ImGui::GetIO();
+    const ImVec2 disp = io.DisplaySize;
+    ImGui::SetNextWindowPos(ImVec2(disp.x * 0.5f, disp.y * 0.53f), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(std::min(980 * k, disp.x * 0.8f), std::min(860 * k, disp.y * 0.86f)), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(520 * k, disp.x), std::min(440 * k, disp.y)), ImVec2(disp.x, disp.y));
+    ImGui::SetNextWindowBgAlpha(0);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16 * k, 12 * k));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kInk));
+    int clicked = -1;
+    const ImGuiWindowFlags fl = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
+                                ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNav;
+    if (ImGui::Begin("##survey_design_map", nullptr, fl)) {
+        KeepOnScreen();
+        Sheet();
+        if (Title("SURVEY MAP", "close the map") && open) *open = false;
+
+        // ---- toolbar
+        bool fit = false;
+        {
+            const float full = ImGui::GetContentRegionAvail().x;
+            float used = 0;
+            if (Tool("Centre on me", st.follow, full, &used)) st.follow = true;
+            if (Tool("Fit design", false, full, &used)) { fit = true; st.follow = false; }
+            if (Tool("Contours", st.contours, full, &used)) st.contours = !st.contours;
+            if (Tool("Proposed", st.proposed, full, &used)) st.proposed = !st.proposed;
+            if (Tool("Cut / fill", st.tint, full, &used)) st.tint = !st.tint;
+            if (Tool("Curves", st.curves, full, &used)) st.curves = !st.curves;
+            static const char* const steps[5] = {"Step auto##step", "Step 0.5##step", "Step 1##step", "Step 2##step", "Step 5##step"};
+            st.step = std::clamp(st.step, 0, 4);
+            if (Tool(steps[st.step], false, full, &used)) st.step = (st.step + 1) % 5;
+        }
+
+        // ---- the canvas and its input
+        const float foot = std::floor(44 * k);
+        const ImVec2 a = ImGui::GetCursorScreenPos(), avail = ImGui::GetContentRegionAvail();
+        const ImVec2 size(std::max(avail.x, 100 * k), std::max(avail.y - foot, 100 * k)), b(a.x + size.x, a.y + size.y);
+        ImGui::InvisibleButton("##canvas", size, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
+        ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);
+        const bool hov = ImGui::IsItemHovered(), active = ImGui::IsItemActive(), released = ImGui::IsItemDeactivated();
+        const ImVec2 mid(a.x + size.x * 0.5f, a.y + size.y * 0.5f), mouse = io.MousePos;
+        const double minPpm = 0.4, maxPpm = 80 * k;
+
+        const Box all = Bounds(in.design, in.roadHalf);
+        if (!(st.ppm > 0)) st.ppm = size.x / 80.0;
+        if (!st.placed) {                                  // the first sight: the player, else the design
+            if (in.have) { st.cx = in.px; st.cz = in.pz; st.follow = true; st.placed = true; }
+            else if (all.Ok()) { fit = true; st.placed = true; }
+        }
+        if (fit && all.Ok()) {
+            st.cx = (all.x0 + all.x1) * 0.5; st.cz = (all.z0 + all.z1) * 0.5;
+            st.ppm = 0.85 * std::min(size.x / std::max(all.x1 - all.x0, 5.0), size.y / std::max(all.z1 - all.z0, 5.0));
+        }
+        if (st.follow && in.have) { st.cx = in.px; st.cz = in.pz; }
+        st.ppm = std::clamp(st.ppm, minPpm, maxPpm);
+        if (hov && io.MouseWheel != 0) {                   // zoom about the cursor
+            const double wx = st.cx + (mouse.x - mid.x) / st.ppm, wz = st.cz + (mouse.y - mid.y) / st.ppm;
+            st.ppm = std::clamp(st.ppm * std::pow(1.2, double(io.MouseWheel)), minPpm, maxPpm);
+            st.cx = wx - (mouse.x - mid.x) / st.ppm; st.cz = wz - (mouse.y - mid.y) / st.ppm;
+            st.follow = false;
+        }
+        if (active && (ImGui::IsMouseDragging(0, 4 * k) || ImGui::IsMouseDragging(1, 4 * k) || ImGui::IsMouseDragging(2, 4 * k))) {
+            if (io.MouseDelta.x != 0 || io.MouseDelta.y != 0) {
+                st.cx -= io.MouseDelta.x / st.ppm; st.cz -= io.MouseDelta.y / st.ppm;
+                st.follow = false;
+            }
+        }
+        const Proj P{st.cx, st.cz, st.ppm, mid};
+        Box view; view.x0 = P.X(a.x); view.z0 = P.Z(a.y); view.x1 = P.X(b.x); view.z1 = P.Z(b.y);
+        const double span = std::max(view.x1 - view.x0, view.z1 - view.z0);
+
+        // ---- caches
+        const bool bigLists = (io.BackendFlags & ImGuiBackendFlags_RendererHasVtxOffset) != 0;   // else 64k vertices
+        const size_t egCap = bigLists ? 12000 : 4000, fgCap = bigLists ? 6000 : 2000;
+        const int tintCap = bigLists ? 8000 : 2000;
+        UpdateGround(st, in, view, NiceCell(span / 128, 0.5));
+        if (st.proposed || st.tint) UpdateDesign(st, in, view, span);
+        const double stepOf[5] = {AutoInterval(span), 0.5, 1, 2, 5};
+        const double want = stepOf[st.step];
+        if (st.ground.w) {
+            if (st.egDirty || st.egWant != want) { st.egStep = TraceCapped(st.ground, want, egCap, st.egSegs); st.egWant = want; st.egDirty = false; }
+        } else if (st.groundNext.w && ++st.sincePartial >= 8) {     // the first fill: show it coming
+            st.sincePartial = 0;
+            st.egStep = TraceCapped(st.groundNext, want, egCap, st.egSegs);
+        }
+        const double fwant = st.egStep > 0 ? st.egStep : want;
+        if (st.design.w && (st.fgDirty || st.fgWant != fwant)) { st.fgStep = TraceCapped(st.design, fwant, fgCap, st.fgSegs); st.fgWant = fwant; st.fgDirty = false; }
+
+        // ---- the sticks under the mouse
+        int hover = -1;
+        if (hov && in.design) {
+            float best = 11 * k * 11 * k; int idx = 0;
+            for (auto& ft : in.design->f) for (auto& q : ft.pts) {
+                const ImVec2 s = P(q.x, q.z);
+                const float d2 = (s.x - mouse.x) * (s.x - mouse.x) + (s.y - mouse.y) * (s.y - mouse.y);
+                if (d2 < best) { best = d2; hover = idx; }
+                idx++;
+            }
+        }
+        if (released && hover >= 0 && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0] <= 16 * k * k) clicked = hover;
+
+        // ---- the sheet's map
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        dl->AddRectFilled(a, b, IM_COL32(246, 236, 196, 255));
+        dl->PushClipRect(a, b, true);
+        std::vector<ImVec4> taken;                         // where labels already are
+        if (st.tint) DrawTint(dl, st, P, a, b, tintCap);
+
+        const double gstep = NiceStep(100 * k / st.ppm);   // E / N grid
+        for (double E = std::ceil((view.x0 + in.e0) / gstep) * gstep; E <= view.x1 + in.e0; E += gstep) {
+            const float x = std::floor(P(E - in.e0, 0).x);
+            dl->AddRectFilled(ImVec2(x, a.y), ImVec2(x + 1, b.y), Col(kInk, 0.16f));
+        }
+        for (double N = std::ceil((in.n0 - view.z1) / gstep) * gstep; N <= in.n0 - view.z0; N += gstep) {
+            const float y = std::floor(P(0, in.n0 - N).y);
+            dl->AddRectFilled(ImVec2(a.x, y), ImVec2(b.x, y + 1), Col(kInk, 0.16f));
+        }
+
+        if (st.contours) DrawContours(dl, st.egSegs, P, a, b, IM_COL32(150, 112, 62, 170), IM_COL32(120, 82, 36, 255), 1.0f, Px(2), taken);
+        if (st.proposed) DrawContours(dl, st.fgSegs, P, a, b, IM_COL32(150, 30, 120, 210), IM_COL32(120, 10, 100, 255), Px(1), Px(2), taken);
+
+        if (in.design) {                                   // the design's lines: pads closed, roads as chains
+            for (auto& ft : in.design->f) {
+                char tag; const ImU32 col = FeatureCol(ft.name, &tag);
+                const bool dark = col == IM_COL32(40, 40, 40, 255);
+                const size_t n = ft.pts.size(), legs = ft.pad && n > 2 ? n : (n ? n - 1 : 0);
+                for (int pass = 0; pass < 2; pass++) for (size_t i = 0; i < legs; i++) {
+                    const ImVec2 p = P(ft.pts[i].x, ft.pts[i].z), q = P(ft.pts[(i + 1) % n].x, ft.pts[(i + 1) % n].z);
+                    if (Outside(p, q, a, b)) continue;
+                    if (pass) dl->AddLine(p, q, col, Px(2.5f));
+                    else dl->AddLine(p, q, dark ? IM_COL32(255, 255, 255, 220) : Col(kInk, 0.8f), Px(4.5f));
+                }
+            }
+        }
+
+        if (st.curves && in.aligns) {                      // alignments: dashed yellow path, numbered rings
+            const ImU32 yellow = IM_COL32(250, 210, 30, 255);
+            const float dash = 7 * k, gap = 5 * k;
+            for (auto& al : *in.aligns) {
+                float along = 0;
+                for (size_t i = 0; i + 1 < al.path.size(); i++) {
+                    const ImVec2 p = P(al.path[i].x, al.path[i].z), q = P(al.path[i + 1].x, al.path[i + 1].z);
+                    const float len = std::hypot(q.x - p.x, q.y - p.y);
+                    if (!(len > 0.01f) || Outside(p, q, a, b) || len > 1e5f) continue;
+                    for (float s = 0; s < len;) {
+                        const float phase = std::fmod(along + s, dash + gap);
+                        const bool on = phase < dash;
+                        const float to = std::min(len, s + std::max((on ? dash : dash + gap) - phase, 0.5f));
+                        if (on) {
+                            const ImVec2 u(p.x + (q.x - p.x) * s / len, p.y + (q.y - p.y) * s / len), v(p.x + (q.x - p.x) * to / len, p.y + (q.y - p.y) * to / len);
+                            if (!Outside(u, v, a, b)) { dl->AddLine(u, v, Col(kInk, 0.9f), Px(4)); dl->AddLine(u, v, yellow, Px(2)); }
+                        }
+                        s = to;
+                    }
+                    along += len;
+                }
+            }
+            Font f(fMonoBold, 11.5f);
+            for (auto& al : *in.aligns) {
+                ImVec2 last(-1e9f, -1e9f);
+                for (auto& r : al.rings) {
+                    const ImVec2 s = P(r.p.x, r.p.z);
+                    if (!Inside(s, a, b)) continue;
+                    if (std::hypot(s.x - last.x, s.y - last.y) < 15 * k) continue;     // zoomed out: thin them
+                    last = s;
+                    char t[16]; snprintf(t, sizeof t, "%d", r.num);
+                    const ImVec2 ts = ImGui::CalcTextSize(t);
+                    dl->AddCircleFilled(s, 8 * k, IM_COL32(255, 232, 110, 255));
+                    dl->AddCircle(s, 8 * k, kInk, 0, Px(1.3f));
+                    dl->AddText(ImVec2(std::floor(s.x - ts.x * 0.5f + 0.5f), std::floor(s.y - ts.y * 0.5f)), kInk, t);
+                    if (!r.tag.empty() && st.ppm >= 4) Tag(dl, ImVec2(s.x + 10 * k, s.y + 3 * k), kInk, r.tag.c_str(), taken);
+                }
+            }
+            for (auto& al : *in.aligns)                     // bends that cannot be built as asked
+                for (auto& bd : al.bends) {
+                    if (bd.st != align::Tight && bd.st != align::Sharp && bd.st != align::Reduced) continue;
+                    dl->AddCircle(P(bd.pi.x, bd.pi.z), 11 * k, bd.st == align::Reduced ? IM_COL32(220, 130, 20, 255) : kRed, 0, Px(2));
+                }
+        }
+
+        if (in.design) {                                   // the sticks, numbered as the game numbers them
+            Font f(fMonoBold, kSmall);
+            for (int pass = 0; pass < 2; pass++) {         // the selected and hovered labels get their room first
+                size_t idx = 0;
+                for (auto& ft : in.design->f) {
+                    char tag; const ImU32 col = FeatureCol(ft.name, &tag);
+                    for (size_t i = 0; i < ft.pts.size(); i++, idx++) {
+                        const bool sel = idx == in.selected, hot = int(idx) == hover;
+                        const ImVec2 s = P(ft.pts[i].x, ft.pts[i].z);
+                        if (!Inside(s, a, b)) continue;
+                        if (pass == 0) {
+                            const float r = (sel || hot ? 6 : 4.2f) * k;
+                            dl->AddCircleFilled(s, r, col);
+                            dl->AddCircle(s, r, col == IM_COL32(40, 40, 40, 255) ? IM_COL32(255, 255, 255, 255) : kInk, 0, Px(1.3f));
+                            if (sel) { dl->AddCircle(s, 10 * k, IM_COL32(255, 255, 255, 255), 0, Px(2)); dl->AddCircle(s, 12.5f * k, kRed, 0, Px(2.5f)); }
+                        }
+                        if ((pass == 0) != (sel || hot)) continue;
+                        char t[24]; snprintf(t, sizeof t, "%c%zu", tag, ft.pts[i].n ? size_t(ft.pts[i].n) : i + 1);
+                        Tag(dl, ImVec2(s.x + 8 * k, s.y - 17 * k), sel ? kRed : kInk, t, taken, sel || hot);
+                    }
+                }
+            }
+        }
+
+        if (in.have) {                                     // the player and where they look
+            const ImVec2 s = P(in.px, in.pz);
+            if (in.headingOk) {
+                const float r = float(in.heading * 3.14159265358979 / 180.0);
+                const ImVec2 f(std::sin(r), -std::cos(r)), n(-f.y, f.x);
+                const ImVec2 tip(s.x + f.x * 14 * k, s.y + f.y * 14 * k), back(s.x - f.x * 4 * k, s.y - f.y * 4 * k);
+                const ImVec2 l(s.x - f.x * 9 * k + n.x * 9 * k, s.y - f.y * 9 * k + n.y * 9 * k), rt(s.x - f.x * 9 * k - n.x * 9 * k, s.y - f.y * 9 * k - n.y * 9 * k);
+                dl->AddTriangleFilled(tip, l, back, kRed); dl->AddTriangleFilled(tip, back, rt, kRed);
+                const ImVec2 edge[4] = {tip, l, back, rt};
+                dl->AddPolyline(edge, 4, IM_COL32(255, 255, 255, 255), ImDrawFlags_Closed, Px(1.5f));
+            } else {
+                dl->AddCircleFilled(s, 6 * k, kRed); dl->AddCircle(s, 6 * k, IM_COL32(255, 255, 255, 255), 0, Px(1.5f));
+            }
+        }
+
+        {                                                  // grid labels
+            Font f(fMono, 12.0f);
+            char t[32];
+            const char* const fmt = gstep < 1 ? "%c %.1f" : "%c %.0f";
+            for (double E = std::ceil((view.x0 + in.e0) / gstep) * gstep; E <= view.x1 + in.e0; E += gstep) {
+                const float x = std::floor(P(E - in.e0, 0).x);
+                snprintf(t, sizeof t, fmt, 'E', E);
+                if (x < b.x - 100 * k) dl->AddText(ImVec2(x + 3 * k, a.y + 2 * k), kMuted, t);
+            }
+            for (double N = std::ceil((in.n0 - view.z1) / gstep) * gstep; N <= in.n0 - view.z0; N += gstep) {
+                const float y = std::floor(P(0, in.n0 - N).y);
+                snprintf(t, sizeof t, fmt, 'N', N);
+                if (y > a.y + 30 * k && y < b.y - 56 * k) dl->AddText(ImVec2(a.x + 4 * k, y - 14 * k), kMuted, t);
+            }
+        }
+        {                                                  // north arrow
+            const ImVec2 c(b.x - 24 * k, a.y + 36 * k);
+            dl->AddCircleFilled(c, 18 * k, IM_COL32(246, 236, 196, 235));
+            dl->AddCircle(c, 18 * k, kInk, 0, Px(1.3f));
+            dl->AddTriangleFilled(ImVec2(c.x, c.y - 15 * k), ImVec2(c.x, c.y + 4 * k), ImVec2(c.x - 7 * k, c.y + 9 * k), kRed);
+            dl->AddTriangleFilled(ImVec2(c.x, c.y - 15 * k), ImVec2(c.x + 7 * k, c.y + 9 * k), ImVec2(c.x, c.y + 4 * k), kInk);
+            Font f(fBlack, kCaps);
+            const ImVec2 ts = ImGui::CalcTextSize("N");
+            dl->AddText(ImVec2(std::floor(c.x - ts.x * 0.5f), a.y + 2 * k), kInk, "N");
+        }
+        {                                                  // scale bar
+            const double len = NiceStep(90 * k / st.ppm);
+            const float w = float(len * st.ppm), x = a.x + 14 * k, y = b.y - 14 * k;
+            Font f(fMonoBold, 12.0f);
+            char t[32]; snprintf(t, sizeof t, "%g m", len);
+            const ImVec2 ts = ImGui::CalcTextSize(t);
+            dl->AddRectFilled(ImVec2(x - 8 * k, y - 20 * k), ImVec2(x + w + ts.x * 0.5f + 10 * k, y + 9 * k), IM_COL32(246, 236, 196, 235), 3);
+            for (int i = 0; i < 4; i++)
+                dl->AddRectFilled(ImVec2(x + w * i / 4, y), ImVec2(x + w * (i + 1) / 4, y + 5 * k), i % 2 ? IM_COL32(255, 250, 225, 255) : kInk);
+            dl->AddRect(ImVec2(x, y), ImVec2(x + w, y + 5 * k), kInk);
+            dl->AddText(ImVec2(x - 3 * k, y - 16 * k), kInk, "0");
+            dl->AddText(ImVec2(x + w - ts.x * 0.5f, y - 16 * k), kInk, t);
+        }
+        dl->PopClipRect();
+        Frame(dl, a, b, Px(2), kInk);
+
+        // ---- under the map: what is at the cursor (or where you are), then the stick / the state of things
+        {
+            const bool at = hov || in.have;
+            const double x = hov ? P.X(mouse.x) : in.px, z = hov ? P.Z(mouse.y) : in.pz;
+            float gy = 0; const bool g = at && in.ground && in.ground(float(x), float(z), &gy);
+            double dy = 0; std::string on; const bool d = at && in.design && stake::Elevation(*in.design, x, z, in.roadHalf, &dy, &on);
+            const ImVec2 p = ImGui::GetCursorScreenPos();
+            float tx = p.x;
+            auto put = [&](const char* label, const char* value, ImU32 col) {
+                { Font f(fBold, kCaps); dl->AddText(ImVec2(tx, p.y + 2 * k), kMuted, label); tx += ImGui::CalcTextSize(label).x + 5 * k; }
+                { Font f(fMonoBold, kMono); dl->AddText(ImVec2(tx, p.y), col, value); tx += ImGui::CalcTextSize(value).x + 14 * k; }
+            };
+            char v[48];
+            if (at) {
+                put(hov ? "CURSOR  E" : "YOU  E", (snprintf(v, sizeof v, "%.2f", x + in.e0), v), kInk);
+                put("N", (snprintf(v, sizeof v, "%.2f", -z + in.n0), v), kInk);
+                put("GROUND", g ? (snprintf(v, sizeof v, "%.2f", gy), v) : "--", kInk);
+                if (d) {
+                    put("DESIGN", (snprintf(v, sizeof v, "%.2f", dy), v), kInk);
+                    if (g) put("", CutFill(gy - dy, v, sizeof v), std::fabs(gy - dy) < 0.03 ? IM_COL32(40, 120, 50, 255) : gy > dy ? kRed : IM_COL32(40, 80, 160, 255));
+                }
+            }
+            ImGui::Dummy(ImVec2(size.x, std::floor(19 * k)));
+
+            char line[256] = "";
+            if (hover >= 0) {
+                size_t fi = 0, pi = 0;
+                if (in.design->At(size_t(hover), &fi, &pi)) {
+                    const auto& ft = in.design->f[fi]; const auto& q = ft.pts[pi];
+                    float sg = 0; char cf[32] = "";
+                    if (in.ground && in.ground(float(q.x), float(q.z), &sg)) CutFill(sg - q.y, cf, sizeof cf);
+                    const char* note = "";
+                    if (in.aligns) for (auto& al : *in.aligns)
+                        if (al.feature == fi) for (auto& bd : al.bends) if (bd.id == q.id && bd.n == q.n) note = bd.note.c_str();
+                    snprintf(line, sizeof line, "%s %zu: mark %.2f  %s%s%s", ft.name.c_str(), q.n ? size_t(q.n) : pi + 1, q.y, cf, *note ? "  -  " : "", note);
+                }
+            } else {
+                char state[64] = "";
+                if (!in.ground) snprintf(state, sizeof state, "no ground height");
+                else if (st.groundNext.w) snprintf(state, sizeof state, "reading the ground %d%%", int(100 - 100 * st.groundNext.left / std::max<size_t>(st.groundNext.Size(), 1)));
+                else if (st.egStep > 0) snprintf(state, sizeof state, "contours every %g m", st.egStep);
+                snprintf(line, sizeof line, "%s%sdrag to pan, wheel to zoom, click a stick to select it", state, *state ? "  -  " : "");
+            }
+            Dim(line);
+        }
+    }
+    ImGui::End();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
+    return clicked;
+}
+
+}  // namespace mapview

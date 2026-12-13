@@ -116,6 +116,11 @@ default = "Ctrl+E"
 help = "Writes the sticks (or design) shown now as Civil 3D LandXML feature lines, a PNEZD csv and a dt_sticks.py csv."
 
 [[setting]]
+name = "show map"
+default = "Ctrl+M"
+help = "Opens / closes the map window: ground contours, the design, road curves and sticks from above. Click a stick to select it; drag to pan, wheel to zoom. The mouse is free while it is open."
+
+[[setting]]
 name = "volumes"
 default = "Ctrl+B"
 help = "Measures cut and fill of every pad and road against the ground (shown on the slip). Again to hide, or to re-measure after the sticks change."

@@ -14,6 +14,7 @@
 #include "stakeout.h"
 #include "align.h"
 #include "volumes.h"
+#include "mapview.h"
 #include <map>
 #include <shlobj.h>
 #include <algorithm>
@@ -377,6 +378,7 @@ static void BuildAlignments() {
 static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static size_t g_stake = 0;
 static double g_e0 = 0, g_n0 = 0; static float g_spacing = 1; static int g_radiusIdx = 2;
 // ------------------------------------------------------------------ cut / fill volumes of the design (volumes.h)
+static mapview::MapState g_map; static bool g_mapOpen = false, g_mapFree = false;
 static vol::Job g_vol; static bool g_volOn = false; static uint64_t g_volSig = 0;
 static uint64_t DesignSig() {                                  // changes when any stick moves
     uint64_t h = 1469598103934665603ull;
@@ -784,7 +786,7 @@ static void Update(uintptr_t site) {
         AcquireSRWLockExclusive(&g_lk); note.swap(g_pending); ReleaseSRWLockExclusive(&g_lk);
         if (!note.empty()) Say("%s", note.c_str());
     }
-    if (site != g_site) { g_site = site; g_anchor = false; g_shotDir.clear(); g_jobOn = false; g_areas = 0; g_undo.clear(); LoadRadii(); }   // a new site
+    if (site != g_site) { g_site = site; g_anchor = false; g_shotDir.clear(); g_jobOn = false; g_areas = 0; g_undo.clear(); LoadRadii(); g_mapOpen = false; }   // a new site
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
@@ -900,6 +902,7 @@ static void Update(uintptr_t site) {
     if (ml->KeyPressed(MOD, "show keys") && !typingNow) g_keysCard = !g_keysCard;
     if (ns && !typingNow) EditKeys(have, p); else if (ns) { bool t = g_typing; g_typing = true; EditKeys(have, p); g_typing = t; }   // drain the presses
     if (ml->KeyPressed(MOD, "export design") && !shift && !typingNow) ExportDesign();
+    if (ml->KeyPressed(MOD, "show map") && !shift && !typingNow) { g_mapOpen = !g_mapOpen; if (g_mapOpen) g_map.follow = true; }
     if (ml->KeyPressed(MOD, "volumes") && !shift && !typingNow) { if (ns) VolumesKey(); else Say("Volumes: no design or sticks to measure"); }
     StepVolumes(site);
 
@@ -1206,7 +1209,7 @@ static void KeysCard(float x, float y) {
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
         {"", "undo edit", "undo"},
         {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
-        {"OTHER", "volumes", "cut / fill"}, {"", "export design", "export for Civil 3D"},
+        {"OTHER", "show map", "map window"}, {"", "volumes", "cut / fill"}, {"", "export design", "export for Civil 3D"},
         {"", "show keys", "this card"}};
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(260 * k, 0));
@@ -1230,13 +1233,35 @@ static void KeysCard(float x, float y) {
     ImGui::PopStyleVar();
 }
 
+// ------------------------------------------------------------------ the map window (mapview.h): plan view, contours,
+// design, curves, sticks; a click selects a stake. The mouse is freed while it is open.
+static void MapMouse() { if (g_mapOpen != g_mapFree) { g_mapFree = g_mapOpen; ml->FreeMouse(MOD, g_mapOpen ? 1 : 0); } }
+static void MapFrame(uintptr_t site, const Hud& h) {
+    if (g_mapOpen) {
+        double p[3] = {}; const bool have = ml->PlayerPos(site, p) != 0;
+        DtMap m{}; const bool rect = DtMapRect(site, &m);
+        mapview::MapInput in;
+        in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
+        in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
+        in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
+        in.ground = [site, rect, m](float x, float z, float* y) {
+            if (rect && (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1)) return false;
+            return DtGround(site, x, z, y);
+        };
+        const int hit = mapview::Draw(g_map, in, &g_mapOpen);
+        if (hit >= 0) g_stake = size_t(hit);
+    }
+    MapMouse();
+}
+
 static void OnFrame(uintptr_t site) {
     if (!site) return;
     Update(site);
+    MapMouse();                                                  // closed by the key: give the mouse back at once
     if (ml->KeyPressed(MOD, "show in world")) { g_world = !g_world; Say("Design in the world: %s", g_world ? "on" : "off"); }
     Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
     if (h.typing) h.on = true;                                   // the entry shows on the slip
-    if (!h.on && !(g_world && h.design) && !g_keysCard) return;
+    if (!h.on && !(g_world && h.design) && !g_keysCard && !g_mapOpen) return;
     MLImGui g;
     if (!ml->ImGui(&g)) return;
     paper::Begin(g);
@@ -1248,6 +1273,7 @@ static void OnFrame(uintptr_t site) {
             DrawWorld(site, h.stakeIdx);
         ImGui::End();
     }
+    MapFrame(site, h);
     if (g_keysCard) {                                            // beside the slip, on the side away from its corner
         ImGuiIO& io2 = ImGui::GetIO(); const float k2 = paper::S();
         const float top2 = std::max(ml->NoticeBottom(), 60 * k2) + 12 * k2;

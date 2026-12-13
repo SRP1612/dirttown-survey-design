@@ -234,6 +234,18 @@ A road can branch off another road, or end on one, and the curve takes the corne
 Two sticks are enough for a branch. A tie needs room on the other road behind the tie point (or ahead of it, for an
 end), so a stick at the very end of the other road does not tie.
 
+## The map window
+
+Press **Ctrl+M** to open a map of the site from above. It shows the ground's contours, your pads and roads, the
+road curves and every stick, with you as an arrow. The mouse is free while the map is open.
+
+- **Click a stick** to select it, as Num7 / Num9 would.
+- **Drag** to pan; **mouse wheel** to zoom about the cursor.
+- Use the buttons for **Fit design**, **Centre on me** (it follows you until you drag), the layer toggles and the
+  contour step (auto, 0.5, 1, 2 or 5 m).
+
+The map reads the ground a little each frame, so contours fill in over about a second. Press **Ctrl+M** again to close it.
+
 ## Cut and fill volumes
 
 Press **Ctrl+B** to measure how much earth the design moves. The mod samples the ground every 0.5 m under every
