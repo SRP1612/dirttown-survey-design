@@ -1202,12 +1202,23 @@ static ImU32 FeatureCol(const std::string& name, char* tag) {
     *tag = k[bi].t;                                                       // pink: lower-case p beside Purple
     return k[bi].c;
 }
-static void Label(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, bool centre = true) {
+// World labels never overlap: each frame's labels are kept, and one that would cover an earlier one is not drawn
+// (the selected colour draws first, so it wins). Labels go on channel 1, above every line on channel 0.
+static std::vector<ImVec4> g_lbl; static bool g_lblOn = false;
+static bool Label(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, bool centre = true) {
     ImVec2 ts = ImGui::CalcTextSize(s);
     if (centre) p.x -= ts.x * 0.5f;
     p.x = std::floor(p.x); p.y = std::floor(p.y);
+    if (g_lblOn) {
+        const ImVec4 r(p.x - 4, p.y - 2, p.x + ts.x + 4, p.y + ts.y + 2);
+        for (auto& o : g_lbl) if (r.x < o.z && o.x < r.z && r.y < o.w && o.y < r.w) return false;
+        g_lbl.push_back(r);
+        dl->ChannelsSetCurrent(1);
+    }
     dl->AddRectFilled(ImVec2(p.x - 3, p.y - 1), ImVec2(p.x + ts.x + 3, p.y + ts.y + 1), IM_COL32(0, 0, 0, 150), 3);
     dl->AddText(p, col, s);
+    if (g_lblOn) dl->ChannelsSetCurrent(0);
+    return true;
 }
 static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
 // How much the world overlay says (the "world detail" key cycles it):
@@ -1218,6 +1229,41 @@ static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
 enum Detail { kFocus, kFull, kStakes, kLines, kDetails };
 static int g_detail = kFocus;
 static const char* const kDetailName[kDetails] = {"focus on the selected colour", "everything", "stakes only", "lines only"};
+// the posts of one feature: ground to mark, with the stick's number, its mark and cut / fill there
+static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, size_t base, size_t n, size_t selected,
+                      bool stickText, bool stickFull, double farLabel) {
+    using namespace paper;
+    const float k = S();
+    char tag; ImU32 col = FeatureCol(ft.name, &tag);
+    const bool dark = col == IM_COL32(40, 40, 40, 255);
+    const ImU32 edge = dark ? IM_COL32(235, 235, 235, 200) : IM_COL32(0, 0, 0, 170);
+    for (size_t pass = 0; pass < 2; pass++) for (size_t i = 0; i < n; i++) {
+            if ((base + i == selected) != (pass == 0)) continue;   // the selected stick's label first: it always shows
+            const auto& q = ft.pts[i]; const float g = g_postGround[base + i]; const bool sel = base + i == selected;
+            const double gy = std::isfinite(g) ? g : q.y;
+            Line3(dl, v, q, gy, q, q.y + 0.4, edge, (sel ? 6 : 4) * k);
+            Line3(dl, v, q, gy, q, q.y + 0.4, col, (sel ? 3.5f : 2) * k);
+            ImVec2 s, top; double d;
+            if (!v.Point(q.x, q.y, q.z, &s, &d)) continue;
+            dl->AddCircleFilled(s, (sel ? 6 : 4) * k, edge); dl->AddCircleFilled(s, (sel ? 4.5f : 3) * k, col);
+            if (sel) dl->AddCircle(s, 11 * k, IM_COL32(255, 255, 255, 230), 24, 2 * k);
+            if (!sel && !stickText) continue;
+            if (d > (sel ? 400 : farLabel) || !v.Point(q.x, q.y + 0.4, q.z, &top)) continue;
+            const bool full = sel || stickFull;
+            char t[48];
+            if (full) snprintf(t, sizeof t, "%c%zu  %.2f", tag, q.n ? size_t(q.n) : i + 1, q.y);
+            else snprintf(t, sizeof t, "%c%zu", tag, q.n ? size_t(q.n) : i + 1);
+            float y = top.y - 34 * k;
+            { Font f(fMonoBold, kMono); Label(dl, ImVec2(top.x, y), dark ? IM_COL32(235, 235, 235, 255) : col, t); }
+            if (full && std::isfinite(g)) {
+                double cut = g - q.y;
+                if (std::fabs(cut) < 0.03) snprintf(t, sizeof t, "ON GRADE");
+                else snprintf(t, sizeof t, "%s %.2f", cut > 0 ? "CUT" : "FILL", std::fabs(cut));
+                Font f(fMonoBold, kSmall);
+                Label(dl, ImVec2(top.x, y + 17 * k), std::fabs(cut) < 0.03 ? IM_COL32(90, 220, 100, 255) : cut > 0 ? IM_COL32(255, 90, 80, 255) : IM_COL32(90, 150, 255, 255), t);
+            }
+        }
+}
 static void DrawWorld(uintptr_t site, size_t selected) {
     const size_t ns = g_design.Stakes();
     if (!ns) return;
@@ -1234,11 +1280,15 @@ static void DrawWorld(uintptr_t site, size_t selected) {
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     const float k = S();
     const ImU32 halo = IM_COL32(0, 0, 0, 170);
-    size_t base = 0;
     size_t selF = SIZE_MAX;                                     // the selected stake's feature
     { size_t fi, pi; if (g_design.At(selected, &fi, &pi)) selF = fi; }
-    for (auto& ft : g_design.f) {
-        const size_t fidx = size_t(&ft - g_design.f.data());
+    std::vector<size_t> start(g_design.f.size(), 0), order;     // each feature's first stake; the selected one first
+    for (size_t i = 1; i < start.size(); i++) start[i] = start[i - 1] + g_design.f[i - 1].pts.size();
+    if (selF < g_design.f.size()) order.push_back(selF);
+    for (size_t i = 0; i < g_design.f.size(); i++) if (i != selF) order.push_back(i);
+    dl->ChannelsSplit(2); dl->ChannelsSetCurrent(0); g_lbl.clear(); g_lblOn = true;
+    for (size_t fidx : order) {
+        const auto& ft = g_design.f[fidx]; const size_t base = start[fidx];
         const bool focus = g_detail == kFull || (g_detail == kFocus && fidx == selF);   // this colour gets all its text
         const bool legText = focus && g_detail != kStakes;
         const bool stickText = g_detail != kLines;                 // name (and, unless dimmed, height / cut)
@@ -1256,6 +1306,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
             Line3(dl, v, a, a.y, b, b.y, edge, 5 * k);
             Line3(dl, v, a, a.y, b, b.y, col, 2.5f * k);
         }
+        DrawPosts(dl, v, ft, base, n, selected, stickText, stickFull, g_detail == kFull ? 60 : 40);
         for (size_t i = 0; i < legs && legText; i++) {
             const auto& a = ft.pts[i]; const auto& b = ft.pts[(i + 1) % n];
             ImVec2 s; double d;
@@ -1298,34 +1349,8 @@ static void DrawWorld(uintptr_t site, size_t selected) {
                 if (!b.note.empty() && dd < (g_detail == kFull ? 60 : 30)) { Font f(fMono, kSmall); Label(dl, ImVec2(sp.x, sp.y + 27 * k), sc, b.note.c_str()); }
             }
         }
-        // the posts: ground to mark, with the stick's number, its mark and cut / fill there
-        for (size_t i = 0; i < n; i++) {
-            const auto& q = ft.pts[i]; const float g = g_postGround[base + i]; const bool sel = base + i == selected;
-            const double gy = std::isfinite(g) ? g : q.y;
-            Line3(dl, v, q, gy, q, q.y + 0.4, edge, (sel ? 6 : 4) * k);
-            Line3(dl, v, q, gy, q, q.y + 0.4, col, (sel ? 3.5f : 2) * k);
-            ImVec2 s, top; double d;
-            if (!v.Point(q.x, q.y, q.z, &s, &d)) continue;
-            dl->AddCircleFilled(s, (sel ? 6 : 4) * k, edge); dl->AddCircleFilled(s, (sel ? 4.5f : 3) * k, col);
-            if (sel) dl->AddCircle(s, 11 * k, IM_COL32(255, 255, 255, 230), 24, 2 * k);
-            if (!sel && !stickText) continue;
-            if (d > (sel ? 400 : g_detail == kFull ? 60 : 40) || !v.Point(q.x, q.y + 0.4, q.z, &top)) continue;
-            const bool full = sel || stickFull;
-            char t[48];
-            if (full) snprintf(t, sizeof t, "%c%zu  %.2f", tag, q.n ? size_t(q.n) : i + 1, q.y);
-            else snprintf(t, sizeof t, "%c%zu", tag, q.n ? size_t(q.n) : i + 1);
-            float y = top.y - 34 * k;
-            { Font f(fMonoBold, kMono); Label(dl, ImVec2(top.x, y), dark ? IM_COL32(235, 235, 235, 255) : col, t); }
-            if (full && std::isfinite(g)) {
-                double cut = g - q.y;
-                if (std::fabs(cut) < 0.03) snprintf(t, sizeof t, "ON GRADE");
-                else snprintf(t, sizeof t, "%s %.2f", cut > 0 ? "CUT" : "FILL", std::fabs(cut));
-                Font f(fMonoBold, kSmall);
-                Label(dl, ImVec2(top.x, y + 17 * k), std::fabs(cut) < 0.03 ? IM_COL32(90, 220, 100, 255) : cut > 0 ? IM_COL32(255, 90, 80, 255) : IM_COL32(90, 150, 255, 255), t);
-            }
-        }
-        base += n;
     }
+    dl->ChannelsMerge(); g_lblOn = false;
 }
 
 // every key of the mod, as the player's settings have them now
@@ -1494,6 +1519,7 @@ static void OnFrame(uintptr_t site) {
             if (h.volStale) Note("Sticks changed since: press volumes again to re-measure.");
         }
         if (g_world && h.design && g_worldNoCam) Row(dl, "WORLD", "no camera yet", kRed);
+        else if (g_world && h.design) { static const char* const m[] = {"focus", "everything", "stakes", "lines"}; Row(dl, "WORLD", m[g_detail & 3]); }
         if (h.msg[0] && GetTickCount64() < h.msgUntil) { Rule(); Note(h.msg); }
     }
     ImGui::End();
