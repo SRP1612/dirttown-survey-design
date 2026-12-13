@@ -122,3 +122,10 @@ Last updated: 2026-12-13, by Claude.
   L1 partly (search accepts empty areas only once latched), L3 (multiplayer guest), L4, L5, L7, nits.
   Watch in game: "sticks: the game's 8 areas at stack+0x..." must still appear (the search now starts above
   our own frame).
+- 2026-12-13 ~02:20 user test (map, volumes, ties all ran): the blue tie looked wrong because the mod chained roads
+  by placement order. Opus RE (research/stick_functions.md) found the game's farthest-insertion link order; now in
+  stakeout.h GameRoadOrder (cc8204b, INSTALLED). Ties at another road's bend / inside its curve are refused with a
+  note. Note: by that algorithm a deep U links across its opening (test: U order 4 0 1 2 3) - check in game.
+  Next from the RE: call 0x1105410(g, area) after Num4/Num6 moves (topology / grid refresh), 0x1105C20 to plant /
+  pull sticks (auto-place ring sticks), 0xC68790 for the game's exact design height (volumes, HERE). Follow the T0-T8
+  test plan in the RE doc first. User asked about overlay clutter: suggestions given, waiting on their pick.
