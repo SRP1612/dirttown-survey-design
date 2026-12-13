@@ -344,6 +344,8 @@ def cmd_import(src, csv_path, dst, keep=False, origin=(0.0, 0.0), only=None, for
         rows.setdefault(c, []).append(r)
         feats.setdefault(c, [])
         f = r.get("feature", c)
+        if f.lower().endswith("inner") and len(f) > 5:     # "GreenPadInner": the sticks inside GreenPad (mod export)
+            f = f[:-5].rstrip(" _-")
         if f not in feats[c]:
             feats[c].append(f)
     if not rows:

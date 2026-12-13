@@ -1,0 +1,45 @@
+# Changelog
+
+All versions need Dirt Town Mod Loader 3.0.0. Tested on Dirt Town 0.2.0, build `5c25db8fe242`.
+
+## 0.5.0
+
+- **Original ground (Ctrl+L).** Captures the ground under the design (and 20 m round it) before you dig, and keeps
+  it per site. Volumes measure against it, so cut and fill stay right while you work. Replaces the old area survey.
+- **Edit on the map.** EDIT mode: drag a stick to move it (Shift snaps to a curve ring), right-click to add one,
+  Delete / middle-click to pull one, CLEAR to remove a whole colour. The ADD button picks the colour, and an empty
+  colour starts a new pad or road. Every edit goes through the game's own stick tool and can be undone.
+- **Pads as the game builds them.** The outline is the outermost sticks; a stick inside makes a peak or a dip.
+- **The game's own design height.** The slip, volumes and the map's proposed contours use the game's surface for
+  live sticks. Moving a stick redraws the game's guide lines at once.
+- **Curve sticks (Ctrl+Num5)** plants a stick on every ring of a road's curves; **Ctrl+Num0** deletes the selected
+  stick.
+- Map: cut / fill tint against the original ground or the ground now; the original height in the readout.
+- Ctrl+E also writes the original ground as a LandXML surface.
+- Volumes in m³ or yd³ (`volume units`).
+- World overlay: Ctrl+I detail modes (focus / everything / stakes / lines); labels never overlap.
+- Roads follow the game's own link order; junctions refuse a tie at another road's bend.
+- Removed: spot shots (the map shows the ground anywhere).
+
+## 0.4.0
+
+- Road alignments in game: PI bends with PC / PT curves, a radius per bend, numbered rings where the curve's sticks
+  go, snap a stick onto a ring (Num6).
+- Junction tie-ins between roads.
+- Cut and fill volumes (Ctrl+B).
+- Map window (Ctrl+M): contours, the design, curves and sticks.
+
+## 0.3.0
+
+- Export the design for Civil 3D (Ctrl+E). Move a stick to where you stand (Num4).
+
+## 0.2.0
+
+- Live editing of the game's grade sticks: raise / lower, typed heights, level a colour, ramp a road, undo.
+- The design drawn in the world, with leg lengths, slopes and cut / fill.
+- Key card (Num.).
+
+## 0.1.0
+
+- The survey slip (E, N, elevation, heading), area surveys, stakeout to a design file or the game's sticks.
+- `dt_survey.py` (whole-map survey) and `dt_sticks.py` (Civil 3D design → grade sticks).

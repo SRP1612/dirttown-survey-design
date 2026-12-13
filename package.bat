@@ -25,12 +25,17 @@ mkdir "%STAGE%\survey_design" "%STAGE%\tools" "%STAGE%\docs" || goto :fail
 copy /y "%ROOT%mod\mod.toml" "%STAGE%\survey_design\" >nul || goto :fail
 copy /y "%DLL%" "%STAGE%\survey_design\" >nul || goto :fail
 copy /y "%ROOT%tools\*.py" "%STAGE%\tools\" >nul || goto :fail
-copy /y "%ROOT%docs\*.md" "%STAGE%\docs\" >nul || goto :fail
+copy /y "%ROOT%docs\KEYS.md" "%STAGE%\docs\" >nul || goto :fail
+copy /y "%ROOT%docs\PLAYER_GUIDE.md" "%STAGE%\docs\" >nul || goto :fail
 copy /y "%ROOT%README.md" "%STAGE%\" >nul || goto :fail
 copy /y "%ROOT%LICENSE" "%STAGE%\" >nul || goto :fail
+copy /y "%ROOT%CHANGELOG.md" "%STAGE%\" >nul || goto :fail
 
 if exist "%ZIP%" del /q "%ZIP%"
-powershell -NoProfile -Command "$ErrorActionPreference = 'Stop'; Compress-Archive -Path (Join-Path $env:STAGE '*') -DestinationPath $env:ZIP" || goto :fail
+rem tar (Windows 10+) writes / in the paths; PowerShell 5's Compress-Archive writes \, which some mod managers mishandle
+pushd "%STAGE%" || goto :fail
+"%SystemRoot%\System32\tar.exe" -a -cf "%ZIP%" survey_design tools docs CHANGELOG.md LICENSE README.md || (popd & goto :fail)
+popd
 rmdir /s /q "%STAGE%"
 echo built dist\survey_design-%VERSION%.zip
 exit /b 0

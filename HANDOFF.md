@@ -180,3 +180,17 @@ User: "pretty much working". Fixed from feedback:
 Test: 11. Pad of 4 + a stick inside raised: the overlay shows a square outline with faint lines to the peak;
           HERE/volumes follow the pyramid. 12. Map ADD on an empty colour as road, 3 right-clicks: a new road.
   13. Map EDIT: middle-click a stick deletes it; CLEAR <colour> twice removes the colour; Num0 restores all (and pad/road mode).
+
+## 2026-12-13 night: release prep 0.5.0 (built + installed + packaged, UNTESTED in game)
+- Gemini (medium) release review: research/review_release_2026-12-13.md. Fixed: H1 output folder made before
+  .dteg / radii saves; H2 every path UTF-8 -> wide APIs (stake::Open, W/U8, MakeDir W, NewestLog W); H3 undo keeps
+  refused plants and remaps new ids in older steps; H4 guests in multiplayer cannot edit (Session != 0); H5 origin
+  clamped to +-1e9; M1 pad inner sticks exported as <Colour>PadInner PntList3D, joined back by dt_sticks.py and
+  stake::JoinInner; M2 Move/Delete check the stick id; M3 menu 'start' is no site, site files re-checked for 30 s
+  after a change; M4 super-triangle 1e4*span; M5 one writer at a time + write errors reported; M6 gfn calls check
+  the 0.02 step at g+0x1A3C first; L2-L4 messages, no off-map add, readout matches tint, Edit off disarms CLEAR.
+  Not done: M4's hull-gap fill (not needed with the far super-triangle), WantCaptureKeyboard / Shift bindings.
+- Release: CHANGELOG.md, docs/NEXUS_PAGE.md (BBCode draft, not in the zip), version 0.5.0, package.bat uses
+  System32 tar (forward-slash zip paths), ships KEYS/PLAYER_GUIDE/CHANGELOG only. dist/survey_design-0.5.0.zip.
+Release checklist (user): play-test items 6-13; screenshots (NEXUS_PAGE.md list); author name in mod.toml
+("Stickypow"); Nexus game page / category; upload zip + paste description.

@@ -397,8 +397,9 @@ inline void DrawTint(ImDrawList* dl, const MapState& st, const MapInput& in, con
             if (i < d.w) {
                 const float want = d.y[size_t(j) * d.w + i];
                 double g = 0;
-                bool have;
-                if (orig) { float og = 0; have = in.original(float(d.X(i)), float(d.Z(j)), &og) && std::isfinite(og); g = og; }
+                bool have = false;
+                if (!std::isfinite(want)) {}                      // no design here: nothing to read
+                else if (orig) { float og = 0; have = in.original(float(d.X(i)), float(d.Z(j)), &og) && std::isfinite(og); g = og; }
                 else have = st.ground.At(d.X(i), d.Z(j), &g);
                 if (std::isfinite(want) && have) {
                     const double dy = g - want, m = std::fabs(dy);
@@ -503,7 +504,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             static const char* const steps[5] = {"Step auto##step", "Step 0.5##step", "Step 1##step", "Step 2##step", "Step 5##step"};
             st.step = std::clamp(st.step, 0, 4);
             if (Tool(steps[st.step], false, full, &used)) st.step = (st.step + 1) % 5;
-            if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); }
+            if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); st.clearArm = -1; }
             if (st.edit) {
                 // the colour a right-click adds to: as the selected stick, or one of the 8 (an empty one starts a new
                 // pad or road)
@@ -874,6 +875,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const double x = moving ? toX : hov ? P.X(mouse.x) : in.px, z = moving ? toZ : hov ? P.Z(mouse.y) : in.pz;
             float gy = 0; const bool g = at && in.ground && in.ground(float(x), float(z), &gy);
             double dy = 0; std::string on; const bool d = at && in.design && stake::Elevation(*in.design, x, z, in.roadHalf, &dy, &on);
+            if (d && in.exact) for (size_t i = 0; i < in.design->f.size(); i++)   // the game's surface, as the contours
+                if (in.design->f[i].name == on) { double ey; if (in.exact(i, x, z, &ey) && std::isfinite(ey)) dy = ey; break; }
             const ImVec2 p = ImGui::GetCursorScreenPos();
             float tx = p.x;
             auto put = [&](const char* label, const char* value, ImU32 col) {
@@ -891,7 +894,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (moving) put("MOVED", (snprintf(v, sizeof v, "%.2f m", std::hypot(toX - st.drag.x, toZ - st.drag.z)), v), kRed);
                 else if (d) {
                     put("DESIGN", (snprintf(v, sizeof v, "%.2f", dy), v), kInk);
-                    if (g) put("", CutFill(gy - dy, v, sizeof v), std::fabs(gy - dy) < 0.03 ? IM_COL32(40, 120, 50, 255) : gy > dy ? kRed : IM_COL32(40, 80, 160, 255));
+                    float ref = gy; bool r = g;                   // cut / fill as the tint: vs now, or vs the original
+                    if (st.tint && st.tintOrig && in.original) { float o = 0; r = in.original(float(x), float(z), &o) && std::isfinite(o); ref = o; }
+                    if (r) put("", CutFill(ref - dy, v, sizeof v), std::fabs(ref - dy) < 0.03 ? IM_COL32(40, 120, 50, 255) : ref > dy ? kRed : IM_COL32(40, 80, 160, 255));
                 }
             }
             ImGui::Dummy(ImVec2(size.x, std::floor(19 * k)));

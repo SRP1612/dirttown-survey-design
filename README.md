@@ -2,10 +2,12 @@
 
 A surveying and grade-control mod for Dirt Town, using the Dirt Town Mod Loader 3.0.0.
 
-- **Survey:** an on-screen slip with E / N / elevation and compass, area surveys, and whole-map surveys.
-- **Stakeout:** distance, bearing and cut / fill to the game's grade sticks or a design file.
-- **See and edit:** the design drawn in the world, and live editing of the game's sticks.
-- **Civil 3D (optional):** surveys and designs go out, LandXML feature lines come back in as grade sticks.
+- **Survey:** an on-screen slip with E / N / elevation and compass, the original ground captured before you dig,
+  and whole-map surveys.
+- **Design in game:** the game's grade sticks drawn in the world, road curves with numbered rings, and a site map
+  with contours where you can move, add and delete sticks.
+- **Check the work:** stakeout (distance, bearing, cut / fill) and cut and fill volumes against the original ground.
+- **Civil 3D (optional):** surveys and designs go out as LandXML, and feature lines come back in as grade sticks.
 
 **Start here:** [Player guide](docs/PLAYER_GUIDE.md) · [Keys](docs/KEYS.md)
 
@@ -21,7 +23,7 @@ The optional tools in `tools\` (`dt_survey.py`, `dt_sticks.py`) need Python 3 an
 
 `mod\build.bat` builds the DLL with Visual Studio 2022 and expects the Mod Loader source in
 `..\DirtTownModLoader-3.0.0`; `mod\build.bat install` also copies it into the game (game closed). `package.bat`
-makes the release zip in `dist\`. See `HANDOFF.md` for status and `PLAN.md` for the roadmap.
+makes the release zip in `dist\`. Changes are in `CHANGELOG.md`. See `HANDOFF.md` for status and `PLAN.md` for the roadmap.
 
 ## Credits
 

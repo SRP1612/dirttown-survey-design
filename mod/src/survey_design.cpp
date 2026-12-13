@@ -83,16 +83,24 @@ static std::string SettingStr(const char* name) {
     ml->Setting(MOD, name, v, sizeof v);
     return v;
 }
+// UTF-8 <-> UTF-16 for the Win32 calls: every path in the mod is UTF-8 (settings, the log, Documents)
+static std::wstring W(const std::string& u8) { std::wstring w; eg::detail::Utf8ToWide(u8, &w); return w; }
+static std::string U8(const wchar_t* w) {
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
+    if (n <= 1) return "";
+    std::string s(size_t(n - 1), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w, -1, s.data(), n, nullptr, nullptr);
+    return s;
+}
 static std::string OutputRoot() {
     std::string s = SettingStr("output folder");
     while (!s.empty() && (s.back() == ' ' || s.back() == '"')) s.pop_back();
     while (!s.empty() && (s.front() == ' ' || s.front() == '"')) s.erase(0, 1);
     if (s.empty()) {
-        PWSTR docs = nullptr; char buf[MAX_PATH] = "";
-        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &docs)))
-            WideCharToMultiByte(CP_UTF8, 0, docs, -1, buf, sizeof buf, nullptr, nullptr);
+        PWSTR docs = nullptr; std::string d;
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &docs))) d = U8(docs);
         CoTaskMemFree(docs);
-        s = std::string(buf[0] ? buf : ".") + "\\Dirt Town Surveys";
+        s = (d.empty() ? std::string(".") : d) + "\\Dirt Town Surveys";
     }
     return s;
 }
@@ -102,26 +110,26 @@ static std::string OutputRoot() {
 // with the "site rect: ... W by H cells from (X0, Z0)" and "cellSize C" lines before it. Same as dt_survey.py.
 struct SiteInfo { std::string name = "site"; bool rect = false; double x0 = 0, z0 = 0, x1 = 0, z1 = 0; };
 static std::string NewestLog() {
-    char app[MAX_PATH]; if (!GetEnvironmentVariableA("APPDATA", app, sizeof app)) return "";
-    std::string best; FILETIME bt = {};
-    WIN32_FIND_DATAA a; std::string root = std::string(app) + "\\Dirt Town\\";
-    HANDLE ha = FindFirstFileA((root + "*").c_str(), &a);
+    wchar_t app[MAX_PATH]; if (!GetEnvironmentVariableW(L"APPDATA", app, MAX_PATH)) return "";
+    std::wstring best; FILETIME bt = {};
+    WIN32_FIND_DATAW a; std::wstring root = std::wstring(app) + L"\\Dirt Town\\";
+    HANDLE ha = FindFirstFileW((root + L"*").c_str(), &a);
     if (ha == INVALID_HANDLE_VALUE) return "";
     do {
-        if (!(a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || a.cFileName[0] == '.') continue;
-        std::string dir = root + a.cFileName + "\\log\\";
-        WIN32_FIND_DATAA f; HANDLE hf = FindFirstFileA((dir + "run.*.log").c_str(), &f);
+        if (!(a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || a.cFileName[0] == L'.') continue;
+        std::wstring dir = root + a.cFileName + L"\\log\\";
+        WIN32_FIND_DATAW f; HANDLE hf = FindFirstFileW((dir + L"run.*.log").c_str(), &f);
         if (hf == INVALID_HANDLE_VALUE) continue;
-        do { if (CompareFileTime(&f.ftLastWriteTime, &bt) > 0) { bt = f.ftLastWriteTime; best = dir + f.cFileName; } } while (FindNextFileA(hf, &f));
+        do { if (CompareFileTime(&f.ftLastWriteTime, &bt) > 0) { bt = f.ftLastWriteTime; best = dir + f.cFileName; } } while (FindNextFileW(hf, &f));
         FindClose(hf);
-    } while (FindNextFileA(ha, &a));
+    } while (FindNextFileW(ha, &a));
     FindClose(ha);
-    return best;
+    return U8(best.c_str());
 }
 static SiteInfo ReadSite() {
     SiteInfo si;
     std::string path = NewestLog();
-    HANDLE h = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    HANDLE h = CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) return si;
     std::string text; char buf[65536]; DWORD got = 0;
     while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) text.append(buf, got);
@@ -140,7 +148,8 @@ static SiteInfo ReadSite() {
             seeds = atoll(l.c_str() + k + 14);
         } else if ((k = l.find("site '")) != std::string::npos && l.find("' loaded in") != std::string::npos) {
             std::string nm = l.substr(k + 6, l.find("' loaded in") - k - 6);
-            if (nm != "start") {
+            if (nm == "start") si = SiteInfo();              // back on the menu: no site
+            else {
                 si.name = nm;
                 if (cell > 0 && (rect || (nx > 0 && seeds > 0))) {
                     if (!rect) { w = nx; hh = int(seeds / nx); cx = cz = 0; }
@@ -155,7 +164,7 @@ static SiteInfo ReadSite() {
 // the save the game has open: the last "save: loaded ... from <path>" or "save: wrote <path> at" in the newest log
 static std::string CurrentSave() {
     std::string path = NewestLog();
-    HANDLE h = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    HANDLE h = CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) return "";
     std::string text; char buf[65536]; DWORD got = 0;
     while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) text.append(buf, got);
@@ -171,7 +180,7 @@ static std::string CurrentSave() {
         else if (l.find("site 'start' loaded") != std::string::npos) best.clear();   // back on the menu
     }
     while (!best.empty() && (best.back() == '\r' || best.back() == ' ')) best.pop_back();
-    if (best.rfind("<home>", 0) == 0) { char up[MAX_PATH]; if (GetEnvironmentVariableA("USERPROFILE", up, sizeof up)) best = up + best.substr(6); }
+    if (best.rfind("<home>", 0) == 0) { wchar_t up[MAX_PATH]; if (GetEnvironmentVariableW(L"USERPROFILE", up, MAX_PATH)) best = U8(up) + best.substr(6); }
     return best;
 }
 
@@ -190,7 +199,7 @@ static std::string Stamp() {
     return b;
 }
 static bool MakeDir(const std::string& d) {
-    int r = SHCreateDirectoryExA(nullptr, d.c_str(), nullptr);
+    int r = SHCreateDirectoryExW(nullptr, W(d).c_str(), nullptr);
     return r == ERROR_SUCCESS || r == ERROR_ALREADY_EXISTS || r == ERROR_FILE_EXISTS;
 }
 
@@ -225,7 +234,7 @@ static void PngWrite(const std::string& path, int w, int h, const std::vector<ui
         if (last) break;
     }
     uint32_t ad = (b << 16) | a; for (int s = 24; s >= 0; s -= 8) z.push_back(uint8_t(ad >> s));
-    FILE* f = fopen(path.c_str(), "wb"); if (!f) return;
+    FILE* f = stake::Open(path, "wb"); if (!f) return;
     auto be = [&](uint32_t v) { uint8_t q[4] = {uint8_t(v >> 24), uint8_t(v >> 16), uint8_t(v >> 8), uint8_t(v)}; fwrite(q, 1, 4, f); };
     auto chunk = [&](const char* type, const std::vector<uint8_t>& d) {
         be(uint32_t(d.size())); std::vector<uint8_t> td(type, type + 4); td.insert(td.end(), d.begin(), d.end());
@@ -240,18 +249,20 @@ static void WriteGrid(Grid g) {
     const size_t nx = g.xs.size(), nz = g.zs.size();
     const std::string base = g.dir + "\\" + g.name;
     float lo = 1e30f, hi = -1e30f; size_t miss = 0;
+    bool bad = false;                                        // a file that did not open or write (disk full?)
+    auto done = [&](FILE* f) { if (ferror(f)) bad = true; if (fclose(f) != 0) bad = true; };
     for (float v : g.y) { if (std::isnan(v)) { miss++; continue; } lo = std::min(lo, v); hi = std::max(hi, v); }
     const std::string info = g.name.size() > 16 && g.name.compare(g.name.size() - 16, 16, "_original_ground") == 0
         ? base + ".run_info.txt" : g.dir + "\\run_info.txt";        // beside an export: keep its run_info.txt
-    if (FILE* f = fopen(info.c_str(), "w")) {
+    if (FILE* f = stake::Open(info, "w")) {
         fprintf(f, "command  %s\nsite     %s\nwhen     %s\norigin   E0 %g  N0 %g   (easting = x + E0, northing = -z + N0)\n"
                    "grid     x %g..%g, z %g..%g at %g m: %zu x %zu = %zu points\nmissing  %zu\nwritten  by the survey_design mod in game\n",
                 g.cmd.c_str(), g.site.c_str(), Stamp().c_str(), g.e0, g.n0, g.xs.front(), g.xs.back(), g.zs.front(), g.zs.back(),
                 g.xs.size() > 1 ? g.xs[1] - g.xs[0] : 0.0, nx, nz, nx * nz, miss);
-        fclose(f);
+        done(f);
     }
-    if (FILE* a = fopen((base + ".game.csv").c_str(), "w")) {
-        FILE* p = fopen((base + ".csv").c_str(), "w");
+    if (FILE* a = stake::Open((base + ".game.csv"), "w")) {
+        FILE* p = stake::Open((base + ".csv"), "w");
         fprintf(a, "x,z,y,desc\n");
         size_t k = 0;
         for (size_t j = 0; j < nz; j++) for (size_t i = 0; i < nx; i++, k++) {
@@ -260,20 +271,20 @@ static void WriteGrid(Grid g) {
             fprintf(a, "%.3f,%.3f,%.3f,EG\n", g.xs[i], g.zs[j], y);
             if (p) fprintf(p, "%zu,%.3f,%.3f,%.3f,EG\n", k + 1, -g.zs[j] + g.n0, g.xs[i] + g.e0, y);
         }
-        if (p) fclose(p);
-        fclose(a);
+        if (p) done(p); else bad = true;
+        done(a);
     }
     const double s = nx > 1 ? g.xs[1] - g.xs[0] : 1;
-    if (FILE* f = fopen((base + ".asc").c_str(), "w")) {          // rows north to south = z ascending
+    if (FILE* f = stake::Open((base + ".asc"), "w")) {          // rows north to south = z ascending
         fprintf(f, "ncols %zu\nnrows %zu\nxllcorner %.3f\nyllcorner %.3f\ncellsize %g\nNODATA_value -9999\n",
                 nx, nz, g.xs.front() + g.e0 - s / 2, -g.zs.back() + g.n0 - s / 2, s);
         for (size_t j = 0; j < nz; j++) {
             for (size_t i = 0; i < nx; i++) { float y = g.y[j * nx + i]; fprintf(f, i ? " %.3f" : "%.3f", std::isnan(y) ? -9999.0f : y); }
             fputc('\n', f);
         }
-        fclose(f);
+        done(f);
     }
-    if (FILE* f = fopen((base + ".xml").c_str(), "w")) {          // LandXML 1.2 TIN, two triangles a cell
+    if (FILE* f = stake::Open((base + ".xml"), "w")) {          // LandXML 1.2 TIN, two triangles a cell
         SYSTEMTIME t; GetLocalTime(&t);
         fprintf(f, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<LandXML xmlns=\"http://www.landxml.org/schema/LandXML-1.2\" version=\"1.2\" "
                    "date=\"%04d-%02d-%02d\" time=\"%02d:%02d:%02d\">\n  <Units><Metric areaUnit=\"squareMeter\" linearUnit=\"meter\" volumeUnit=\"cubicMeter\" "
@@ -292,7 +303,7 @@ static void WriteGrid(Grid g) {
                     fprintf(f, "          <F>%zu %zu %zu</F>\n", q[0] + 1, q[1] + 1, q[2] + 1);
         }
         fprintf(f, "        </Faces>\n      </Definition>\n    </Surface>\n  </Surfaces>\n</LandXML>\n");
-        fclose(f);
+        done(f);
     }
     {   // shaded picture, north up: grey by height, light from the north-west
         std::vector<uint8_t> px(nx * nz);
@@ -308,7 +319,8 @@ static void WriteGrid(Grid g) {
         }
         PngWrite(base + ".png", int(nx), int(nz), px);
     }
-    SayLater("Survey written: %zu points, elev %.2f to %.2f -> %s", nx * nz - miss, lo, hi, g.name.c_str());
+    if (bad) SayLater("Survey: writing %s failed (disk full, or the folder is read-only?)", base.c_str());
+    else SayLater("Survey written: %zu points, elev %.2f to %.2f -> %s", nx * nz - miss, lo, hi, g.name.c_str());
     AcquireSRWLockExclusive(&g_lk); g_hud.writing = false; ReleaseSRWLockExclusive(&g_lk);
 }
 
@@ -549,7 +561,27 @@ static bool PokeStick(stake::Stick* s, const stake::Stick& v) {   // place and h
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 // move a stick (area, index in the game's order) to x, z and, when height is finite, that height; one undo step
-static bool MoveStick(int area, int idx, double x, double z, double height) {
+// multiplayer: only the host's game owns the sticks (a guest's edits would go nowhere or desync); 0 = host / alone
+static bool Guest() {
+    int p = 0;
+    return ml->version >= 5 && ml->Session && ml->Session(&p) && p != 0;
+}
+static bool CanEdit() {
+    if (!Guest()) return true;
+    Say("Stick editing: only the host can edit sticks in multiplayer");
+    return false;
+}
+// the index of stick id in an area, trying idx first (the list shifts when the game adds or pulls one); -1 if gone
+static int FindStick(int area, int idx, uint32_t id) {
+    stake::Stick* p; stake::Stick cur;
+    if (StickPtr(area, idx, &p) && PeekStick(p, &cur) && (!id || cur.id == id)) return idx;
+    if (!id) return -1;
+    for (int k = 0; StickPtr(area, k, &p); k++) if (PeekStick(p, &cur) && cur.id == id) return k;
+    return -1;
+}
+static bool MoveStick(int area, int idx, double x, double z, double height, uint32_t id = 0) {
+    if (!CanEdit()) return false;
+    if ((idx = FindStick(area, idx, id)) < 0) return false;
     stake::Stick* p; stake::Stick cur;
     if (!StickPtr(area, idx, &p) || !PeekStick(p, &cur)) return false;
     if (!std::isfinite(x) || !std::isfinite(z) || std::fabs(x) >= 1e5 || std::fabs(z) >= 1e5) return false;
@@ -564,6 +596,7 @@ static bool MoveStick(int area, int idx, double x, double z, double height) {
 }
 // set sticks (area, index in the game's order) to heights, snapped to the game's 0.02 m steps; one undo step
 static int SetHeights(const std::vector<std::pair<std::pair<int, int>, double>>& to) {
+    if (!CanEdit()) return 0;
     std::vector<Was> undo; int n = 0;
     for (auto& t : to) {
         stake::Stick* p; stake::Stick cur;
@@ -578,11 +611,13 @@ static int SetHeights(const std::vector<std::pair<std::pair<int, int>, double>>&
     return n;
 }
 static void Undo() {
+    if (!CanEdit()) return;
     if (g_undo.empty()) { Say("Nothing to undo"); return; }
-    int n = 0;
-    int gone = 0;
+    int n = 0, gone = 0, kept = 0;
     bool rebuild[8] = {};
-    for (auto& w : g_undo.back()) {
+    std::vector<Was> step = std::move(g_undo.back()), left;   // left: plants the game refused, kept for another try
+    g_undo.pop_back();
+    for (auto& w : step) {
         stake::Stick* p; stake::Stick cur;
         if (w.added) {                                        // a stick the mod planted: pull it through the game
             gfn::StickOp op; op.area = uint8_t(w.area); op.kind = gfn::kPull; op.id = w.old.id;
@@ -591,8 +626,13 @@ static void Undo() {
         }
         if (w.removed) {                                      // a stick the mod pulled: plant it back (a new id)
             gfn::StickOp op; op.area = uint8_t(w.area); op.kind = gfn::kPlant; op.x = w.old.x; op.z = w.old.z; op.y = w.old.mark;
-            if (gfn::Edit(g_areas, op)) n++; else gone++;
+            if (!gfn::Edit(g_areas, op)) { left.push_back(w); kept++; continue; }   // e.g. a stick within 0.5 m now: keep it
+            n++;
             if (w.road >= 0) { gfn::StickOp m; m.area = uint8_t(w.area); m.kind = gfn::kMode; m.road = uint8_t(w.road); gfn::Edit(g_areas, m); }
+            stake::Stick* sp; stake::Stick last{}; int k = 0;  // its new id: older undo steps about it must follow
+            while (StickPtr(w.area, k + 1, &sp)) k++;
+            if (StickPtr(w.area, k, &sp) && PeekStick(sp, &last) && last.id != w.old.id)
+                for (auto& older : g_undo) for (auto& o : older) if (o.area == w.area && o.old.id == w.old.id) o.old.id = last.id;
             continue;
         }
         // by id: the game may have added or deleted sticks since, moving the one we changed
@@ -605,14 +645,16 @@ static void Undo() {
         else gone++;
     }
     for (int a = 0; a < 8; a++) if (rebuild[a]) gfn::Rebuild(g_areas, a);
-    g_undo.pop_back();
-    if (gone) Say("Undone: %d stick(s) back, %d no longer there", n, gone);
+    if (!left.empty()) g_undo.push_back(std::move(left));
+    if (kept) Say("Undone: %d stick(s) back; %d the game refused (another stick within 0.5 m?) - move that one and press undo again", n, kept);
+    else if (gone) Say("Undone: %d stick(s) back, %d no longer there", n, gone);
     else Say("Undone: %d stick(s) back", n);
 }
 
 // Adds a stick to an area through the game (its own checks: 0.5 m from other sticks, 256 a colour, on the map);
 // the height snapped to the game's 0.02 m steps. One undo step. Returns false with the game's refusal logged.
 static bool AddStick(int area, double x, double z, double y, bool sayIt = true) {
+    if (!CanEdit()) return false;
     if (!g_live || !gfn::g_edit || area < 0 || area > 7) { if (sayIt) Say("Add stick: needs live sticks and the game's stick edit"); return false; }
     if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(y) || std::fabs(x) >= 1e5 || std::fabs(z) >= 1e5 || std::fabs(y) >= 1e4) return false;
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPlant;
@@ -627,8 +669,10 @@ static bool AddStick(int area, double x, double z, double y, bool sayIt = true) 
     return true;
 }
 // Removes a stick (area, index in the game's order) through the game; undo plants it back at its place and height
-static bool DeleteStick(int area, int idx) {
+static bool DeleteStick(int area, int idx, uint32_t id = 0) {
+    if (!CanEdit()) return false;
     if (!g_live || !gfn::g_edit) { Say("Delete stick: needs live sticks and the game's stick edit"); return false; }
+    if ((idx = FindStick(area, idx, id)) < 0) { Say("Delete stick: it is gone"); return false; }
     stake::Stick* sp; stake::Stick cur;
     if (!StickPtr(area, idx, &sp) || !PeekStick(sp, &cur)) { Say("Delete stick: it is gone"); return false; }
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = cur.id;
@@ -640,6 +684,7 @@ static bool DeleteStick(int area, int idx) {
 
 // Removes every stick of a colour through the game, one by one; one undo step plants them all back (new ids)
 static int ClearColour(int area) {
+    if (!CanEdit()) return 0;
     if (!g_live || !gfn::g_edit || area < 0 || area > 7) { Say("Clear: needs live sticks and the game's stick edit"); return 0; }
     std::vector<stake::Stick> all;
     stake::Stick* sp; stake::Stick cur;
@@ -660,6 +705,7 @@ static int ClearColour(int area) {
 // own stick edit (validated, logged, rebuilt; a ring within the game's 0.5 m of another stick is skipped). One undo
 // step pulls them all again.
 static void PlaceCurveSticks(size_t fi) {
+    if (!CanEdit()) return;
     if (!g_live || !gfn::g_edit) { Say("Curve sticks: needs live sticks and the game's stick edit (build 5c25)"); return; }
     const align::Alignment* al = nullptr;
     for (auto& a : g_align) if (a.feature == fi) al = &a;
@@ -700,7 +746,7 @@ static std::string g_radiiFile;
 static void LoadRadii() {
     g_radius.clear();
     g_radiiFile = OutputRoot() + "\\" + Slug(ReadSite().name) + "_curve_radii.txt";
-    FILE* f = fopen(g_radiiFile.c_str(), "r");
+    FILE* f = stake::Open(g_radiiFile, "r");
     if (!f) return;
     unsigned long long k; double r;
     while (fscanf(f, "%llu %lf", &k, &r) == 2) if (std::isfinite(r) && r > 0 && r < 10000) g_radius[k] = r;
@@ -711,11 +757,12 @@ static void SaveRadii() {
     if (g_radiiFile.empty() || g_radiiFile.size() < 21 || g_radiiFile.compare(g_radiiFile.size() - 21, 21, "\\site_curve_radii.txt") == 0)
         g_radiiFile = OutputRoot() + "\\" + Slug(ReadSite().name) + "_curve_radii.txt";   // the site's name came late
     std::string tmp = g_radiiFile + ".tmp";
-    FILE* f = fopen(tmp.c_str(), "w");
+    MakeDir(OutputRoot());                                    // a new install: Documents\Dirt Town Surveys is not there yet
+    FILE* f = stake::Open(tmp, "w");
     if (!f) return;
     for (auto& kv : g_radius) fprintf(f, "%llu %g\n", (unsigned long long)kv.first, kv.second);
     fclose(f);
-    MoveFileExA(tmp.c_str(), g_radiiFile.c_str(), MOVEFILE_REPLACE_EXISTING);
+    MoveFileExW(W(tmp).c_str(), W(g_radiiFile).c_str(), MOVEFILE_REPLACE_EXISTING);
 }
 
 // Every feature of the design shown now (the game's live sticks, or the design file) written for Civil 3D:
@@ -726,9 +773,9 @@ static void ExportDesign() {
     SiteInfo si = ReadSite();
     const std::string name = Slug(si.name) + "_design_" + Stamp(), dir = OutputRoot() + "\\" + name;
     if (!MakeDir(dir)) { Say("Export: cannot make %s", dir.c_str()); return; }
-    FILE* x = fopen((dir + "\\" + name + ".xml").c_str(), "w");
-    FILE* c = fopen((dir + "\\" + name + ".csv").c_str(), "w");
-    FILE* g = fopen((dir + "\\" + name + ".sticks.csv").c_str(), "w");
+    FILE* x = stake::Open((dir + "\\" + name + ".xml"), "w");
+    FILE* c = stake::Open((dir + "\\" + name + ".csv"), "w");
+    FILE* g = stake::Open((dir + "\\" + name + ".sticks.csv"), "w");
     if (!x || !c || !g) { if (x) fclose(x); if (c) fclose(c); if (g) fclose(g); Say("Export: cannot write in %s", dir.c_str()); return; }
     SYSTEMTIME t; GetLocalTime(&t);
     fprintf(x, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
@@ -774,10 +821,13 @@ static void ExportDesign() {
             fprintf(x, "      </CoordGeom>\n    </PlanFeature>\n");
         };
         line(nm, pts);
-        // the sticks inside a pad (its peaks / dips): a second, open line of the same colour; dt_sticks plants them
-        // with the ring, and the game shapes the pad over all of them. One alone cannot be a line: only in the .csv.
-        if (inner.size() > 1) line(nm + "Inner", inner);
-        else if (inner.size() == 1) single++;
+        // the sticks inside a pad (its peaks / dips): "<Colour>PadInner", a point list of the same colour that dt_sticks
+        // plants with the ring; the game shapes the pad over all of them
+        if (!inner.empty()) {
+            fprintf(x, "    <PlanFeature name=\"%sInner\">\n      <CoordGeom>\n        <PntList3D>", nm.c_str());
+            for (auto& q : inner) fprintf(x, "%s%.4f %.4f %.4f", &q == &inner[0] ? "" : " ", -q.z + g_n0, q.x + g_e0, q.y);
+            fprintf(x, "</PntList3D>\n      </CoordGeom>\n    </PlanFeature>\n");
+        }
         std::string desc = stake::Lower(col); for (auto& ch : desc) ch = (char)toupper((unsigned char)ch);
         if (ft.area >= 0 || !named) desc += ft.pad ? " PAD" : " ROAD";
         for (auto& ch : desc) if (ch == ',') ch = ' ';         // one description per feature: PNEZD readers group by it
@@ -791,7 +841,7 @@ static void ExportDesign() {
     fprintf(x, "  </PlanFeatures>\n</LandXML>\n");
     const bool bad = ferror(x) || ferror(c) || ferror(g);
     if ((fclose(x) | fclose(c) | fclose(g)) != 0 || bad) { Say("Export: writing in %s failed (disk full?)", dir.c_str()); return; }
-    if (FILE* f = fopen((dir + "\\run_info.txt").c_str(), "w")) {
+    if (FILE* f = stake::Open((dir + "\\run_info.txt"), "w")) {
         fprintf(f, "command  in game: export design\nsite     %s\nsource   %s\nwhen     %s\norigin   E0 %g  N0 %g   (easting = x + E0, northing = -z + N0)\n"
                    "files    %s.xml (LandXML feature lines), %s.csv (PNEZD), %s.sticks.csv (dt_sticks.py)\n",
                 si.name.c_str(), g_designPath.c_str(), Stamp().c_str(), g_e0, g_n0, name.c_str(), name.c_str(), name.c_str());
@@ -871,13 +921,13 @@ static void EditKeys(bool have, const double* pos) {
         if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
         if (undoK) { Undo(); return; }
         if (place) { PlaceCurveSticks(fi); return; }
-        if (del && ft.area >= 0 && q.n) { DeleteStick(ft.area, q.n - 1); return; }
+        if (del && ft.area >= 0 && q.n) { DeleteStick(ft.area, q.n - 1, q.id); return; }
         if (ft.area < 0 || !q.n) return;
     }
     if (here) {                                               // the stick to where you stand, its height kept
         if (!have) return;
         double d = std::hypot(pos[0] - q.x, pos[2] - q.z);
-        if (MoveStick(ft.area, q.n - 1, pos[0], pos[2], NAN)) Say("%c%d moved %.2f m to E %.3f  N %.3f", tag, q.n, d, pos[0] + g_e0, -pos[2] + g_n0);
+        if (MoveStick(ft.area, q.n - 1, pos[0], pos[2], NAN, q.id)) Say("%c%d moved %.2f m to E %.3f  N %.3f", tag, q.n, d, pos[0] + g_e0, -pos[2] + g_n0);
         return;
     }
     if (snap) {                                               // onto the nearest ring of another colour's road
@@ -887,7 +937,7 @@ static void EditKeys(bool have, const double* pos) {
             for (auto& r : a.rings) { double d = std::hypot(r.p.x - q.x, r.p.z - q.z); if (d < bd) { bd = d; best = &r; on = &a; } }
         }
         if (!best) { Say("Snap: no ring within 30 m. Rings are on another colour's road with a bend"); return; }
-        if (MoveStick(ft.area, q.n - 1, best->p.x, best->p.z, best->p.y))
+        if (MoveStick(ft.area, q.n - 1, best->p.x, best->p.z, best->p.y, q.id))
             Say("%c%d snapped %.2f m onto %s ring %d%s%s, height %.2f", tag, q.n, bd, on->name.c_str(), best->num,
                 best->tag.empty() ? "" : " ", best->tag.c_str(), best->p.y);
         return;
@@ -935,7 +985,10 @@ static void EditKeys(bool have, const double* pos) {
 // the writer is done (a hot reload / exit must not unmap its code under it)
 static void WriteAsync(Grid g) {
     if (!MakeDir(g.dir)) { Say("Survey: cannot make %s", g.dir.c_str()); return; }
-    AcquireSRWLockExclusive(&g_lk); g_hud.writing = true; ReleaseSRWLockExclusive(&g_lk);
+    AcquireSRWLockExclusive(&g_lk);
+    const bool busy = g_hud.writing; g_hud.writing = true;   // one writer at a time (same names, one WRITING flag)
+    ReleaseSRWLockExclusive(&g_lk);
+    if (busy) { Say("Survey: still writing the last one; try again in a moment"); return; }
     struct Arg { Grid g; HMODULE self; };
     Arg* arg = new Arg{std::move(g), nullptr};
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&WriteGrid, &arg->self);
@@ -988,7 +1041,7 @@ static void StepEg(uintptr_t site) {
     const eg::Grid& gr = g_eg.Result();
     std::string err;
     if (!g_eg.Error().empty()) Say("Original ground: %s", g_eg.Error().c_str());
-    else if (eg::Save(gr, g_egFile, &err)) Say("Original ground saved: %.0f x %.0f m, %.0f%% captured", gr.Bounds().Width(), gr.Bounds().Depth(), gr.Coverage() * 100);
+    else if (MakeDir(OutputRoot()), eg::Save(gr, g_egFile, &err)) Say("Original ground saved: %.0f x %.0f m, %.0f%% captured", gr.Bounds().Width(), gr.Bounds().Depth(), gr.Coverage() * 100);
     else Say("Original ground: saving failed: %s", err.c_str());
 }
 // the original ground where captured, else the ground now
@@ -1018,11 +1071,19 @@ static void Update(uintptr_t site) {
         AcquireSRWLockExclusive(&g_lk); note.swap(g_pending); ReleaseSRWLockExclusive(&g_lk);
         if (!note.empty()) Say("%s", note.c_str());
     }
+    static ULONGLONG s_siteCheckUntil = 0, s_nextSiteCheck = 0;
+    if (site != g_site) s_siteCheckUntil = GetTickCount64() + 30000;
+    if (GetTickCount64() < s_siteCheckUntil && GetTickCount64() >= s_nextSiteCheck && site == g_site) {
+        s_nextSiteCheck = GetTickCount64() + 2000;           // the log names the site late: reload its files when it does
+        const std::string slug = Slug(ReadSite().name), root = OutputRoot() + "\\" + slug;
+        if (g_egLoaded && !g_egOn && g_egFile != root + "_original_ground.dteg") LoadEg();
+        if (g_radiiFile != root + "_curve_radii.txt") LoadRadii();
+    }
     if (site != g_site) { g_site = site; g_anchor = false; g_eg.Cancel(); g_egOn = false; g_egLoaded = false; g_areas = 0; g_undo.clear(); LoadRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; }   // a new site
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
-        g_e0 = SettingNum("origin easting", 0); g_n0 = SettingNum("origin northing", 0);
+        g_e0 = std::clamp(SettingNum("origin easting", 0), -1e9, 1e9); g_n0 = std::clamp(SettingNum("origin northing", 0), -1e9, 1e9);
         g_spacing = float(std::clamp(SettingNum("survey spacing", 1), 0.25, 10.0));
         g_roadHalf = std::clamp(SettingNum("road half width", 4), 0.5, 50.0);
         {
@@ -1041,7 +1102,7 @@ static void Update(uintptr_t site) {
         while (!dp.empty() && (dp.back() == ' ' || dp.back() == '"')) dp.pop_back();
         while (!dp.empty() && (dp.front() == ' ' || dp.front() == '"')) dp.erase(0, 1);
         WIN32_FILE_ATTRIBUTE_DATA fa = {};
-        bool exists = !dp.empty() && GetFileAttributesExA(dp.c_str(), GetFileExInfoStandard, &fa);
+        bool exists = !dp.empty() && GetFileAttributesExW(W(dp).c_str(), GetFileExInfoStandard, &fa);
         if (fromSticks && g_live) { /* the game's own sticks, read below every frame */ }
         else if (dp != g_designPath || (exists && CompareFileTime(&fa.ftLastWriteTime, &g_designTime) != 0) || g_e0 != g_designE0 || g_n0 != g_designN0) {
             g_designPath = dp; g_designTime = fa.ftLastWriteTime; g_designE0 = g_e0; g_designN0 = g_n0;
@@ -1574,7 +1635,11 @@ static void MapMouse() { if (g_mapOpen != g_mapFree) { g_mapFree = g_mapOpen; ml
 // the map's EDIT mode: drag a stick to move it, right-click to add one (selected stick's colour), DELETE to pull one
 static void MapEdit(const mapview::MapEvent& e) {
     if (e.kind == mapview::MapEvent::Select) { g_stake = e.stake; return; }
-    if (!g_live) { Say("Map editing works on the game's sticks: set stakeout from = sticks"); return; }
+    if (!g_live) {
+        if (g_fromSticks) Say("Map editing: plant one stick with the game's stick tool first (the mod finds the sticks from it)");
+        else Say("Map editing works on the game's sticks: set stakeout from = sticks");
+        return;
+    }
     size_t fi = 0, pi = 0;
     const bool sel = g_design.At(e.stake, &fi, &pi) && g_design.f[fi].area >= 0 && g_design.f[fi].pts[pi].n;
     if (e.kind == mapview::MapEvent::Add) {
@@ -1583,7 +1648,6 @@ static void MapEdit(const mapview::MapEvent& e) {
         bool fresh = true;
         for (auto& ft : g_design.f) if (ft.area == area && !ft.pts.empty()) fresh = false;
         double y = e.y;
-        if (!std::isfinite(y) && sel) y = g_design.f[fi].pts[pi].y;
         if (!std::isfinite(y)) { Say("Map: no ground height there"); return; }
         if (!AddStick(area, e.x, e.z, y)) return;
         if (fresh) {                                          // a colour's first stick: pad or road as chosen
@@ -1600,12 +1664,12 @@ static void MapEdit(const mapview::MapEvent& e) {
     const int area = g_design.f[fi].area; const stake::P q = g_design.f[fi].pts[pi];
     if (e.kind == mapview::MapEvent::Clear) { ClearColour(area); return; }
     if (e.kind == mapview::MapEvent::Move) {
-        if (MoveStick(area, q.n - 1, e.x, e.z, e.y)) {
+        if (MoveStick(area, q.n - 1, e.x, e.z, e.y, q.id)) {
             g_stake = e.stake; g_pickArea = area; g_pickId = q.id;
             Say("%s %d moved %.2f m to E %.3f  N %.3f", stake::kStickCol[area & 7], q.n, std::hypot(e.x - q.x, e.z - q.z), e.x + g_e0, -e.z + g_n0);
         } else Say("Map: the move was refused");
     } else if (e.kind == mapview::MapEvent::Delete) {
-        DeleteStick(area, q.n - 1);
+        DeleteStick(area, q.n - 1, q.id);
     }
 }
 static void MapFrame(uintptr_t site, const Hud& h) {

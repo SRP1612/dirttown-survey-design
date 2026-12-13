@@ -25,6 +25,28 @@
 
 namespace stake {
 
+// fopen for a UTF-8 path (the mod's settings and folders are UTF-8; plain fopen reads the ANSI code page on Windows)
+inline FILE* Open(const std::string& u8, const char* mode) {
+#ifdef _WIN32
+    std::wstring w; w.reserve(u8.size());
+    for (size_t i = 0; i < u8.size();) {
+        unsigned char c = (unsigned char)u8[i];
+        unsigned cp, n;
+        if (c < 0x80) { cp = c; n = 1; } else if ((c >> 5) == 6) { cp = c & 31; n = 2; } else if ((c >> 4) == 14) { cp = c & 15; n = 3; }
+        else if ((c >> 3) == 30) { cp = c & 7; n = 4; } else return nullptr;
+        if (i + n > u8.size()) return nullptr;
+        for (unsigned k = 1; k < n; k++) { unsigned char d = (unsigned char)u8[i + k]; if ((d >> 6) != 2) return nullptr; cp = (cp << 6) | (d & 63); }
+        if (cp >= 0x10000) { cp -= 0x10000; w += wchar_t(0xD800 + (cp >> 10)); w += wchar_t(0xDC00 + (cp & 0x3FF)); }
+        else w += wchar_t(cp);
+        i += n;
+    }
+    std::wstring m(mode, mode + strlen(mode));
+    return _wfopen(w.c_str(), m.c_str());
+#else
+    return fopen(u8.c_str(), mode);
+#endif
+}
+
 struct P { double x, z, y; int n = 0; uint32_t id = 0; };            // n: the stick's number in the game (placing order), 0 = none
 // area: the game's colour 0-7 (live / save sticks). A shaped pad (ShapePad): pts = the hull ring (ring of them) then the
 // sticks inside it, and tri = the triangles over all of them (indices into pts).
@@ -88,7 +110,7 @@ inline void ShapePad(Feature& ft) {
     const double cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, span = std::max({x1 - x0, z1 - z0, 1.0});
     std::vector<double> X(n + 3), Z(n + 3);
     for (size_t i = 0; i < n; i++) { X[i] = ft.pts[i].x - cx; Z[i] = ft.pts[i].z - cz; }
-    X[n] = -20 * span; Z[n] = -20 * span; X[n + 1] = 20 * span; Z[n + 1] = -20 * span; X[n + 2] = 0; Z[n + 2] = 20 * span;
+    X[n] = -1e4 * span; Z[n] = -1e4 * span; X[n + 1] = 1e4 * span; Z[n + 1] = -1e4 * span; X[n + 2] = 0; Z[n + 2] = 1e4 * span;   // far out, as the game
     struct T { int a, b, c; double ux, uz, r2; };
     auto make = [&](int a, int b, int c) {
         if ((X[b] - X[a]) * (Z[c] - Z[a]) - (Z[b] - Z[a]) * (X[c] - X[a]) < 0) std::swap(b, c);
@@ -260,15 +282,31 @@ inline void ReadPnezd(const std::string& s, double e0, double n0, Design& d) {
     for (auto& ft : all) Finish(ft, d);
 }
 
+// "GreenPadInner" (the mod's export): the sticks inside GreenPad; join them and shape the pad as the game does
+inline void JoinInner(Design& d) {
+    for (size_t i = 0; i < d.f.size();) {
+        const std::string& nm = d.f[i].name;
+        size_t to = d.f.size();
+        if (nm.size() > 5 && nm.compare(nm.size() - 5, 5, "Inner") == 0)
+            for (size_t j = 0; j < d.f.size(); j++) if (j != i && d.f[j].pad && d.f[j].name == nm.substr(0, nm.size() - 5)) to = j;
+        if (to == d.f.size()) { i++; continue; }
+        Feature& pad = d.f[to];
+        pad.pts.insert(pad.pts.end(), d.f[i].pts.begin(), d.f[i].pts.end());
+        ShapePad(pad);
+        d.f.erase(d.f.begin() + i);
+    }
+}
+
 inline Design Load(const std::string& path, double e0, double n0) {
     Design d; d.file = path;
-    FILE* f = fopen(path.c_str(), "rb");
+    FILE* f = Open(path, "rb");
     if (!f) { d.error = "cannot open the design file"; return d; }
     std::string s; char buf[65536]; size_t n;
     while ((n = fread(buf, 1, sizeof buf, f)) > 0) s.append(buf, n);
     fclose(f);
     if (s.find("<LandXML") != std::string::npos || s.find("<PlanFeature") != std::string::npos) ReadLandXml(s, e0, n0, d);
     else ReadPnezd(s, e0, n0, d);
+    JoinInner(d);
     if (d.f.empty()) d.error = "no feature lines or points in the design file";
     return d;
 }
@@ -335,7 +373,7 @@ inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n) {
 
 inline Design LoadSticks(const std::string& path) {
     Design d; d.file = path;
-    FILE* f = fopen(path.c_str(), "rb");
+    FILE* f = Open(path, "rb");
     if (!f) { d.error = "cannot open the save"; return d; }
     std::vector<uint8_t> b; uint8_t buf[65536]; size_t n;
     while ((n = fread(buf, 1, sizeof buf, f)) > 0) b.insert(b.end(), buf, buf + n);

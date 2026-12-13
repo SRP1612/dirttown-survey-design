@@ -42,7 +42,7 @@ enum Kind : uint8_t { kPlant = 0, kPull = 1, kSteps = 2, kMode = 3, kClear = 4 }
 
 inline bool Init(const MLApi* ml, const char* mod) {
     using namespace dtg;
-    g_ok = false; g_height = nullptr;
+    g_ok = false; g_height = nullptr; g_rebuild = nullptr; g_edit = nullptr;
     if (!g_b || !g_ib || strcmp(g_b->id, "5c25db8fe242") != 0) {
         if (ml) ml->Log(mod, "gamefn: not build 5c25: the game's stick functions are off");
         return false;
@@ -90,9 +90,16 @@ inline bool Read(uintptr_t areas, Probe* p) {
     return ok;
 }
 
+// T0 before every call: g = areas - 0x1610 must be the game's stick object (its height step reads 0.02); a wrong or
+// stale g would let the game free or grow memory that is not its vectors
+inline bool Sane(uintptr_t areas) {
+    float step = 0;
+    return areas && dtg::Rd(areas - 0x1610 + 0x1A3C, &step) && std::fabs(step - 0.02f) < 1e-4f;
+}
+
 // T2: the game's design height of an area at (x, z)
 inline bool Height(uintptr_t areas, int area, double x, double z, float* h) {
-    if (!g_ok || !g_height || !areas || area < 0 || area > 7) return false;
+    if (!g_ok || !g_height || !areas || area < 0 || area > 7 || !Sane(areas)) return false;
     void* g = (void*)(areas - 0x1610);
     bool r = false; float out = NAN;
     __try { r = g_height(g, area, float(x), float(z), &out, nullptr, nullptr); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
@@ -103,13 +110,13 @@ inline bool Height(uintptr_t areas, int area, double x, double z, float* h) {
 
 // the game rebuilds an area's road order / pad triangles and its grade grid (after the mod moved a stick)
 inline bool Rebuild(uintptr_t areas, int area) {
-    if (!g_rebuild || !areas || area < 0 || area > 7) return false;
+    if (!g_rebuild || !areas || area < 0 || area > 7 || !Sane(areas)) return false;
     __try { g_rebuild((void*)(areas - 0x1610), area); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     return true;
 }
 // a stick edit through the game (validated, logged, rebuilt, sent to the host in a net game); true = applied / queued
 inline bool Edit(uintptr_t areas, const StickOp& op) {
-    if (!g_edit || !areas || op.area > 7) return false;
+    if (!g_edit || !areas || op.area > 7 || !Sane(areas)) return false;
     bool r = false;
     __try { r = g_edit((void*)(areas - 0x1610), &op); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     return r;

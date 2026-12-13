@@ -1,8 +1,8 @@
 # Survey and Design: player guide
 
-Survey and Design adds surveying tools to Dirt Town: a survey slip that shows where you are, area
-surveys, stakeout to grade sticks or a design, a design overlay drawn in the world, and editing of the game's grade
-sticks while you play. Two optional Python tools move surveys and designs to and from Civil 3D.
+Survey and Design adds surveying tools to Dirt Town: a survey slip that shows where you are, the original ground
+captured before you dig, stakeout to grade sticks or a design, the design drawn in the world, a site map you can edit
+the game's grade sticks on, and cut and fill volumes. Two optional Python tools move surveys and designs to and from Civil 3D.
 
 All keys are listed in [KEYS.md](KEYS.md). In game, **Num.** (the numpad dot) shows a card with your own keys.
 

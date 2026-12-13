@@ -60,6 +60,16 @@ int main() {
         stake::Stick c[5] = {{0, 0, 5, 5, 0, 1}, {20, 0, 5, 5, 0, 2}, {20, 20, 5, 5, 0, 3}, {10, 5, 5, 5, 0, 4}, {0, 20, 5, 5, 0, 5}};
         stake::Design d2; stake::AddArea(d2, 3, true, c, 5);
         Check(d2.f[0].ring == 4 && stake::Elevation(d2, 10, 2, 0, &y, &on), "a notch is filled: hull outline, inside counts");
+        // the mod's export read back: GreenPad (closed ring) + GreenPadInner (the peak) make one pyramid
+        stake::Design dx;
+        stake::ReadLandXml("<PlanFeatures><PlanFeature name=\"GreenPad\"><CoordGeom>"
+                           "<Line><Start>0 0 10</Start><End>0 20 10</End></Line><Line><Start>0 20 10</Start><End>-20 20 10</End></Line>"
+                           "<Line><Start>-20 20 10</Start><End>-20 0 10</End></Line><Line><Start>-20 0 10</Start><End>0 0 10</End></Line>"
+                           "</CoordGeom></PlanFeature><PlanFeature name=\"GreenPadInner\"><CoordGeom><PntList3D>-10 10 14</PntList3D>"
+                           "</CoordGeom></PlanFeature></PlanFeatures>", 0, 0, dx);
+        stake::JoinInner(dx);
+        Check(dx.f.size() == 1 && dx.f[0].ring == 4 && dx.f[0].pts.size() == 5, "export read back: GreenPadInner joins GreenPad");
+        Check(stake::Elevation(dx, 10, 10, 0, &y, &on) && std::fabs(y - 14) < 1e-6, "export read back: the peak is there");
         // 3 sticks: one triangle
         stake::Design d3; stake::AddArea(d3, 0, true, s, 3);
         Check(d3.f[0].ring == 3 && d3.f[0].tri.size() == 1, "three sticks: one triangle");
