@@ -585,10 +585,12 @@ struct View {
 static bool MakeView(uintptr_t site, float w, float h, View* v) {
     DtCam c; if (!DtCamera(site, &c)) return false;
     for (int i = 0; i < 3; i++) { v->e[i] = c.eye[i]; v->f[i] = c.fwd[i]; }
-    double rx = -v->f[2], rz = v->f[0], rl = std::sqrt(rx * rx + rz * rz);  // right = forward x up (luau_bridge.cpp:1470)
+    double rx = -v->f[2], rz = v->f[0], rl = std::sqrt(rx * rx + rz * rz);  // right = forward x world up
     if (rl < 1e-6) return false;
     v->r[0] = rx / rl; v->r[1] = 0; v->r[2] = rz / rl;
-    v->u[0] = -v->f[1] * v->r[2]; v->u[1] = v->f[2] * v->r[0] - v->f[0] * v->r[2]; v->u[2] = v->f[1] * v->r[0];
+    // up = right x forward. luau_bridge.cpp:1471 has the y term's sign the other way round, which tips the view
+    // the wrong way (right only at the screen's middle row); checked against a dump's [camera] and shot.jpg
+    v->u[0] = -v->f[1] * v->r[2]; v->u[1] = v->r[2] * v->f[0] - v->r[0] * v->f[2]; v->u[2] = v->f[1] * v->r[0];
     v->t = std::tan(c.fov * 0.5 * 3.14159265358979 / 180.0); v->w = w; v->h = h; v->aspect = w / (h > 1 ? h : 1);
     return true;
 }
