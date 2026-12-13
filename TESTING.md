@@ -38,10 +38,10 @@ Status key: **new** = never tried in game; **retest** = changed since you last t
 
 ## Overlay (Ctrl+O)
 - [ ] 19. On foot: lines and posts sit on the sticks. Ctrl+I cycles detail; labels don't overlap.  *(you said: still OK)*
-- [ ] 20. **In a machine (fixed, retest).** The overlay now reads the game's own render camera. On the bike and in a
-      machine, in chase view, lines and posts should sit on the sticks while you drive and turn the camera, with no
-      jump on F8. Also: start a session already seated in a machine (overlay must appear), and the slip's HEADING
-      should follow the camera in a machine.
+- [ ] 20. **In a machine: still wrong (2026-12-13 retest).** The angles are right now but the eye is the machine's
+      pivot, so the overlay floats (chase) or sits too low (cab). Next build (needs the game closed to install): in a
+      machine in chase view, stand still, press F8 once, then once more in cab view (C). F8 logs an eye scan to
+      `mods\modloader.log`; with the dump's eye that shows where the chase eye lives.
 - [ ] 20b. **Cab view on a slope** (C in a machine, parked across a side slope): posts stay upright with the 3D
       sticks. If they lean the opposite way to the screen, tell me (the roll sign is one line).
 

@@ -1906,6 +1906,38 @@ static void MapFrame(uintptr_t site, const Hud& h) {
     MapMouse();
 }
 
+// F8 diagnosis: game memory near the site that holds a point behind the camera pivot (see OnFrame)
+static bool RawRead(uintptr_t a, void* out, size_t n) {
+    __try { memcpy(out, (void*)a, n); return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static void EyeScan(uintptr_t site, const DtCam& c) {
+    int n = 0;
+    auto behind = [&](double x, double y, double z, double* along) {
+        const double dx = x - c.eye[0], dy = y - c.eye[1], dz = z - c.eye[2];
+        const double a = -(dx * c.fwd[0] + dy * c.fwd[1] + dz * c.fwd[2]);
+        const double d2 = dx * dx + dy * dy + dz * dz, perp2 = d2 - a * a;
+        *along = a;
+        return std::isfinite(d2) && a > 2 && a < 40 && perp2 < 16;
+    };
+    for (intptr_t o = -0x400000; o < 0x400000 && n < 80; o += 0x1000) {
+        const uintptr_t pg = site + o;
+        MEMORY_BASIC_INFORMATION mi;
+        if (!VirtualQuery((void*)pg, &mi, sizeof mi) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
+            !(mi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY))) continue;
+        static uint8_t buf[0x1000 + 32];
+        if (!RawRead(pg, buf, sizeof buf) && !RawRead(pg, buf, 0x1000)) continue;
+        for (int i = 0; i + 24 <= 0x1000 && n < 80; i += 4) {
+            double a;
+            if ((i & 7) == 0) {
+                double d3[3]; memcpy(d3, buf + i, 24);
+                if (behind(d3[0], d3[1], d3[2], &a)) { ml->Log(MOD, "eye scan site%+lld double: %.3f %.3f %.3f (%.2f m back)", (long long)(o + i), d3[0], d3[1], d3[2], a); n++; }
+            }
+            float f3[3]; memcpy(f3, buf + i, 12);
+            if (behind(f3[0], f3[1], f3[2], &a)) { ml->Log(MOD, "eye scan site%+lld float: %.3f %.3f %.3f (%.2f m back)", (long long)(o + i), f3[0], f3[1], f3[2], a); n++; }
+        }
+    }
+    ml->Log(MOD, "eye scan: %d candidate(s) behind pivot %.3f %.3f %.3f", n, c.eye[0], c.eye[1], c.eye[2]);
+}
 static void OnFrame(uintptr_t site) {
     if (!site) return;
     Update(site);
@@ -1920,6 +1952,11 @@ static void OnFrame(uintptr_t site) {
                 ml->Log(MOD, "camera at F8 (%s): eye %.3f %.3f %.3f forward %.4f %.4f %.4f (yaw %.2f pitch %.2f) fov %.2f roll %.2f",
                         dtg::g_gameCam ? "render camera" : "search", c.eye[0], c.eye[1], c.eye[2], c.fwd[0], c.fwd[1], c.fwd[2], yaw, pitch, c.fov, c.roll * 180 / 3.14159265358979);
             } else ml->Log(MOD, "camera at F8: none");
+            // diagnosis (machines): the render camera's eye reads as the machine's pivot here, but the F8 dump (same
+            // block, other point in the frame) has the chase eye behind it. Log double / float triples 2..40 m
+            // behind the pivot along -forward (within 4 m of that line), within 4 MB of the site, to find a copy
+            DtCam k{};
+            if (DtCamera(site, &k)) EyeScan(site, k);
         }
         f8 = down;
     }
