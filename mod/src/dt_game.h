@@ -95,8 +95,26 @@ inline bool CamOk(uintptr_t c) {                 // luau_bridge.cpp:827-834, ver
     float l = f[0] * f[0] + f[1] * f[1] + f[2] * f[2];
     return l > 0.98f && l < 1.02f && nearp > 0.01f && nearp < 5 && fov > 10 && fov < 150;
 }
+// once found, a looser check keeps it: a finite eye, a unit forward and a sane FOV (the strict rules' repeated z
+// and near-origin tests are only there to pick the block out in the search)
+inline bool CamKeep(uintptr_t c) {
+    double* e = (double*)c; float* f = (float*)(c + 0x20);
+    float fov = *(float*)(c - 0x64);
+    if (!std::isfinite(e[0]) || !std::isfinite(e[1]) || !std::isfinite(e[2]) || fabs(e[0]) > 1e5 || fabs(e[2]) > 1e5 || fabs(e[1]) > 1e4) return false;
+    float l = f[0] * f[0] + f[1] * f[1] + f[2] * f[2];
+    return l > 0.95f && l < 1.05f && fov > 5 && fov < 170;
+}
+inline int g_camLost = 0;                          // times the camera was lost (logged with the values that failed)
 inline bool CamFind(uintptr_t site) {            // luau_bridge.cpp:835-849
-    __try { if (g_camOff && CamOk(site + g_camOff)) return true; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { if (g_camOff && CamKeep(site + g_camOff)) return true; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    if (g_camOff && g_ml) {
+        double e[4] = {}; float f[3] = {}, nearp = 0, fov = 0;
+        __try { uintptr_t c = site + g_camOff; memcpy(e, (void*)c, 32); memcpy(f, (void*)(c + 0x20), 12); nearp = *(float*)(c - 0x68); fov = *(float*)(c - 0x64); }
+        __except (EXCEPTION_EXECUTE_HANDLER) {}
+        g_ml->Log(g_mod, "dt_game: camera lost at site%+lld: eye %g %g %g (%g), forward %g %g %g, near %g, fov %g; searching again",
+                  (long long)g_camOff, e[0], e[1], e[2], e[3], f[0], f[1], f[2], nearp, fov);
+        g_camLost++;
+    }
     g_camOff = 0;
     static ULONGLONG last = 0; ULONGLONG now = GetTickCount64();
     if (now - last < 2000) return false;
@@ -105,7 +123,7 @@ inline bool CamFind(uintptr_t site) {            // luau_bridge.cpp:835-849
         uintptr_t c = site + o;
         MEMORY_BASIC_INFORMATION mi;
         if ((o & 0xFFF) == 0 && (!VirtualQuery((void*)(c - 0x100), &mi, sizeof mi) || mi.State != MEM_COMMIT)) { o += 0xFF8; continue; }
-        __try { if (CamOk(c)) { g_camOff = o; return true; } }
+        __try { if (CamOk(c)) { g_camOff = o; if (g_ml) g_ml->Log(g_mod, "dt_game: camera at site%+lld", (long long)o); return true; } }
         __except (EXCEPTION_EXECUTE_HANDLER) { o = (o | 0xFFF) - 7; }
     }
     return false;

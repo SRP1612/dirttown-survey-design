@@ -60,3 +60,7 @@ Last updated: 2026-12-13, by Claude.
   found; falls back to the save file. Needs the frame hook to run on the game thread - log line
   "sticks: the game's 8 areas at stack+0x...". Python probes: %TEMP%\claude\memscan\*.py (scan/ptr/areas/rules).
 - Pad numbering: sticks now carry their game order (P::n), so labels read G1 = first placed, as the game does.
+- Overlay vanished mid-session (dump mark_..._012957): the camera block was lost (the slip's heading fell back to the
+  walker's), around when the window went 1600x1000 -> 2560x1369. Now: once found the block is kept with looser
+  rules (CamKeep), a loss is logged with the failing values ("dt_game: camera lost at site..."), finds are logged
+  ("dt_game: camera at site..."), and the slip shows WORLD: no camera yet. Next: read that log line if it recurs.

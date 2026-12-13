@@ -630,7 +630,7 @@ static void ToStake(ImDrawList* dl, const Hud& h) {
 // through the sticks (a pad closed, a road as a chain), each stick a post from the ground up to its mark, with
 // labels the game has not got: stick number, design elevation, cut / fill at the stick, and each leg's length and
 // slope. Drawn on ImGui's background list (under the slip), through the terrain (no depth test).
-static bool g_world = true;
+static bool g_world = true, g_worldNoCam = false;
 struct View {
     double e[3], f[3], r[3], u[3], t, aspect, w, h;
     bool Cam(double x, double y, double z, double* c) const {      // camera space: right, up, depth
@@ -694,7 +694,8 @@ static void DrawWorld(uintptr_t site, size_t selected) {
     const size_t ns = g_design.Stakes();
     if (!ns) return;
     ImGuiIO& io = ImGui::GetIO();
-    View v; if (!MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v)) return;
+    View v; if (!MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v)) { g_worldNoCam = true; return; }
+    g_worldNoCam = false;
     ULONGLONG now = GetTickCount64();
     if (g_postGround.size() != ns || now - g_postAt > 250) {            // the ground under each stick, 4 times a second
         g_postGround.assign(ns, NAN); g_postAt = now;
@@ -822,6 +823,7 @@ static void OnFrame(uintptr_t site) {
             snprintf(v, sizeof v, "%zu / %zu", h.done, h.total);
             Gauge("SURVEYING", h.total ? float(h.done) / float(h.total) : 0, v, Col(kRed, 0.75f), 110);
         } else if (h.writing) Row(dl, "WRITING", "...", kRed);
+        if (g_world && h.design && g_worldNoCam) Row(dl, "WORLD", "no camera yet", kRed);
         if (h.msg[0] && GetTickCount64() < h.msgUntil) { Rule(); Note(h.msg); }
     }
     ImGui::End();
