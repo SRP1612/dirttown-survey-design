@@ -1,0 +1,55 @@
+# Survey and Design: an on-screen survey HUD, spot shots and area surveys for Dirt Town.
+# Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
+name = "Survey and Design"
+version = "0.1.0"
+author = "Stickypow"
+description = "Survey HUD (E / N / elevation, compass), spot shots and area surveys written for Civil 3D."
+loader = "3.0"
+enabled = true
+needs = ["survey_design.dll"]
+events = ["frame"]
+
+[[setting]]
+name = "show hud"
+default = "Ctrl+U"
+help = "Shows or hides the survey slip (E, N, elevation, heading)."
+
+[[setting]]
+name = "spot shot"
+default = "Ctrl+K"
+help = "Records the ground where you stand (or under your machine) as a point."
+
+[[setting]]
+name = "area survey"
+default = "Ctrl+L"
+help = "Surveys a square around you at the survey spacing; press again to stop."
+
+[[setting]]
+name = "radius up"
+default = "Ctrl+PageUp"
+help = "A bigger area survey (10, 25, 50, 100, 200 m half-width)."
+
+[[setting]]
+name = "radius down"
+default = "Ctrl+PageDown"
+help = "A smaller area survey."
+
+[[setting]]
+name = "survey spacing"
+default = "1"
+help = "Metres between area survey points (0.25 to 10)."
+
+[[setting]]
+name = "origin easting"
+default = "0"
+help = "False origin: easting = x + this. Use the same as dt_survey.py / dt_sticks.py --origin."
+
+[[setting]]
+name = "origin northing"
+default = "0"
+help = "False origin: northing = -z + this."
+
+[[setting]]
+name = "output folder"
+default = ""
+help = "Where survey folders go. Empty: Documents\\Dirt Town Surveys."

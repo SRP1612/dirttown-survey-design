@@ -1,0 +1,501 @@
+// survey_design.cpp - Survey and Design: a code mod for the Dirt Town Mod Loader 3.0.
+//
+//   HUD slip (top right):  E / N / elevation of the ground where you are, a compass tape, shots and survey state.
+//   Spot shot key:         the ground under you as a point, appended to <site>_shots_<date-time>\ (PNEZD + game CSV).
+//   Area survey key:       a square of the chosen half-width around you at the survey spacing, read a few thousand
+//                          points a tick, then written on a worker thread: PNEZD CSV, game CSV, Esri ASCII DEM,
+//                          LandXML TIN surface and a shaded PNG, the same files as survey_design\tools\dt_survey.py.
+//
+// Coordinates as the Python tools: easting = x + E0, northing = -z + N0, elevation = y (game +X east, -Z north).
+// Keys and settings: mod_configs\survey_design.ini (the [[setting]] rows of mod.toml).
+#include "modloader.h"
+#include "paper.h"
+#include "dt_game.h"
+#include <shlobj.h>
+#include <algorithm>
+#include <cstdarg>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <thread>
+#include <vector>
+
+static const char* const MOD = "survey_design";
+static const MLApi* ml = nullptr;
+
+// ------------------------------------------------------------------ state shared by tick (writes) and frame (reads)
+static SRWLOCK g_lk = SRWLOCK_INIT;
+struct Hud {
+    bool on = true, have = false, ground = false, headingOk = false, headingTravel = false;
+    double x = 0, y = 0, z = 0;           // the player (or seated machine)
+    float elev = 0, heading = 0;
+    int shots = 0;
+    int radiusIdx = 2;
+    float spacing = 1;
+    double e0 = 0, n0 = 0;
+    bool job = false; size_t done = 0, total = 0; bool writing = false;
+    char msg[160] = "";
+    ULONGLONG msgUntil = 0;
+};
+static Hud g_hud;
+static const float kRadii[] = {10, 25, 50, 100, 200};
+
+static std::string g_pending;                             // a note from the writer thread, shown by the next frame
+static void SayLater(const char* fmt, ...) {
+    char t[160]; va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
+    AcquireSRWLockExclusive(&g_lk); g_pending = t; ReleaseSRWLockExclusive(&g_lk);
+}
+static void Say(const char* fmt, ...) {
+    char t[160]; va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
+    ml->Toast(t);
+    ml->Log(MOD, "%s", t);
+    AcquireSRWLockExclusive(&g_lk); snprintf(g_hud.msg, sizeof g_hud.msg, "%s", t); g_hud.msgUntil = GetTickCount64() + 6000;
+    ReleaseSRWLockExclusive(&g_lk);
+}
+
+// ------------------------------------------------------------------ settings (read once a second)
+static double SettingNum(const char* name, double def) {
+    char v[64] = "";
+    if (ml->Setting(MOD, name, v, sizeof v) <= 0 || !v[0]) return def;
+    char* end = nullptr; double d = strtod(v, &end);
+    return end != v && std::isfinite(d) ? d : def;
+}
+static std::string SettingStr(const char* name) {
+    char v[512] = "";
+    ml->Setting(MOD, name, v, sizeof v);
+    return v;
+}
+static std::string OutputRoot() {
+    std::string s = SettingStr("output folder");
+    while (!s.empty() && (s.back() == ' ' || s.back() == '"')) s.pop_back();
+    while (!s.empty() && (s.front() == ' ' || s.front() == '"')) s.erase(0, 1);
+    if (s.empty()) {
+        PWSTR docs = nullptr; char buf[MAX_PATH] = "";
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &docs)))
+            WideCharToMultiByte(CP_UTF8, 0, docs, -1, buf, sizeof buf, nullptr, nullptr);
+        CoTaskMemFree(docs);
+        s = std::string(buf[0] ? buf : ".") + "\\Dirt Town Surveys";
+    }
+    return s;
+}
+
+// ------------------------------------------------------------------ the site's name and map rectangle, from the game's log
+// The newest %APPDATA%\Dirt Town\<account>\log\run.*.log: the last "site '<name>' loaded" (not the menu's 'start'),
+// with the "site rect: ... W by H cells from (X0, Z0)" and "cellSize C" lines before it. Same as dt_survey.py.
+struct SiteInfo { std::string name = "site"; bool rect = false; double x0 = 0, z0 = 0, x1 = 0, z1 = 0; };
+static std::string NewestLog() {
+    char app[MAX_PATH]; if (!GetEnvironmentVariableA("APPDATA", app, sizeof app)) return "";
+    std::string best; FILETIME bt = {};
+    WIN32_FIND_DATAA a; std::string root = std::string(app) + "\\Dirt Town\\";
+    HANDLE ha = FindFirstFileA((root + "*").c_str(), &a);
+    if (ha == INVALID_HANDLE_VALUE) return "";
+    do {
+        if (!(a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || a.cFileName[0] == '.') continue;
+        std::string dir = root + a.cFileName + "\\log\\";
+        WIN32_FIND_DATAA f; HANDLE hf = FindFirstFileA((dir + "run.*.log").c_str(), &f);
+        if (hf == INVALID_HANDLE_VALUE) continue;
+        do { if (CompareFileTime(&f.ftLastWriteTime, &bt) > 0) { bt = f.ftLastWriteTime; best = dir + f.cFileName; } } while (FindNextFileA(hf, &f));
+        FindClose(hf);
+    } while (FindNextFileA(ha, &a));
+    FindClose(ha);
+    return best;
+}
+static SiteInfo ReadSite() {
+    SiteInfo si;
+    std::string path = NewestLog();
+    HANDLE h = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return si;
+    std::string text; char buf[65536]; DWORD got = 0;
+    while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) text.append(buf, got);
+    CloseHandle(h);
+    int w = 0, hh = 0, cx = 0, cz = 0, nx = 0; double cell = 0; bool rect = false; long long seeds = 0;
+    size_t pos = 0;
+    while (pos < text.size()) {
+        size_t e = text.find('\n', pos); if (e == std::string::npos) e = text.size();
+        std::string l = text.substr(pos, e - pos); pos = e + 1;
+        size_t k;
+        if ((k = l.find("site rect: the log's site_rect sets the map ")) != std::string::npos) {
+            if (sscanf(l.c_str() + k + 44, "%d by %d cells from (%d, %d)", &w, &hh, &cx, &cz) == 4) rect = true;
+        } else if ((k = l.find(" cellSize ")) != std::string::npos && l.find("nx ") != std::string::npos) {
+            sscanf(l.c_str() + l.find("nx ") + 3, "%d", &nx); cell = atof(l.c_str() + k + 10);
+        } else if ((k = l.find("seed cells of ")) != std::string::npos) {
+            seeds = atoll(l.c_str() + k + 14);
+        } else if ((k = l.find("site '")) != std::string::npos && l.find("' loaded in") != std::string::npos) {
+            std::string nm = l.substr(k + 6, l.find("' loaded in") - k - 6);
+            if (nm != "start") {
+                si.name = nm;
+                if (cell > 0 && (rect || (nx > 0 && seeds > 0))) {
+                    if (!rect) { w = nx; hh = int(seeds / nx); cx = cz = 0; }
+                    si.rect = true; si.x0 = cx * cell; si.z0 = cz * cell; si.x1 = (cx + w) * cell; si.z1 = (cz + hh) * cell;
+                } else si.rect = false;
+            }
+            rect = false; cell = 0; nx = 0; seeds = 0;
+        }
+    }
+    return si;
+}
+static std::string Slug(const std::string& s) {
+    std::string o; bool us = false;
+    for (char c : s) {
+        if (isalnum((unsigned char)c)) { o += (char)tolower((unsigned char)c); us = false; }
+        else if (!us && !o.empty()) { o += '_'; us = true; }
+    }
+    while (!o.empty() && o.back() == '_') o.pop_back();
+    return o.empty() ? "site" : o;
+}
+static std::string Stamp() {
+    SYSTEMTIME t; GetLocalTime(&t); char b[32];
+    snprintf(b, sizeof b, "%04d%02d%02d-%02d%02d%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    return b;
+}
+static bool MakeDir(const std::string& d) {
+    int r = SHCreateDirectoryExA(nullptr, d.c_str(), nullptr);
+    return r == ERROR_SUCCESS || r == ERROR_ALREADY_EXISTS || r == ERROR_FILE_EXISTS;
+}
+
+// ------------------------------------------------------------------ file writers (worker thread for grids)
+struct Grid {
+    std::string dir, name, site, cmd;
+    double e0, n0;
+    std::vector<double> xs, zs;
+    std::vector<float> y;                // z-major (row j = zs[j]), NaN = no ground
+};
+static void PngWrite(const std::string& path, int w, int h, const std::vector<uint8_t>& gray) {
+    // 8-bit greyscale PNG with stored (uncompressed) deflate blocks: no zlib needed
+    auto crc = [](const uint8_t* p, size_t n, uint32_t c = 0xFFFFFFFFu) {
+        static uint32_t t[256]; static bool init = false;
+        if (!init) { for (uint32_t i = 0; i < 256; i++) { uint32_t v = i; for (int k = 0; k < 8; k++) v = v & 1 ? 0xEDB88320u ^ (v >> 1) : v >> 1; t[i] = v; } init = true; }
+        for (size_t i = 0; i < n; i++) c = t[(c ^ p[i]) & 0xFF] ^ (c >> 8);
+        return c;
+    };
+    std::vector<uint8_t> raw; raw.reserve(size_t(h) * (w + 1));
+    for (int j = 0; j < h; j++) { raw.push_back(0); raw.insert(raw.end(), gray.begin() + size_t(j) * w, gray.begin() + size_t(j + 1) * w); }
+    std::vector<uint8_t> z = {0x78, 0x01};
+    uint32_t a = 1, b = 0;
+    for (uint8_t v : raw) { a = (a + v) % 65521; b = (b + a) % 65521; }
+    for (size_t i = 0; i < raw.size() || i == 0; i += 65535) {
+        size_t n = std::min<size_t>(65535, raw.size() - i);
+        bool last = i + n >= raw.size();
+        z.push_back(last ? 1 : 0); z.push_back(uint8_t(n)); z.push_back(uint8_t(n >> 8)); z.push_back(uint8_t(~n)); z.push_back(uint8_t(~n >> 8));
+        z.insert(z.end(), raw.begin() + i, raw.begin() + i + n);
+        if (last) break;
+    }
+    uint32_t ad = (b << 16) | a; for (int s = 24; s >= 0; s -= 8) z.push_back(uint8_t(ad >> s));
+    FILE* f = fopen(path.c_str(), "wb"); if (!f) return;
+    auto be = [&](uint32_t v) { uint8_t q[4] = {uint8_t(v >> 24), uint8_t(v >> 16), uint8_t(v >> 8), uint8_t(v)}; fwrite(q, 1, 4, f); };
+    auto chunk = [&](const char* type, const std::vector<uint8_t>& d) {
+        be(uint32_t(d.size())); std::vector<uint8_t> td(type, type + 4); td.insert(td.end(), d.begin(), d.end());
+        fwrite(td.data(), 1, td.size(), f); be(crc(td.data(), td.size()) ^ 0xFFFFFFFFu);
+    };
+    static const uint8_t sig[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}; fwrite(sig, 1, 8, f);
+    std::vector<uint8_t> hdr = {uint8_t(w >> 24), uint8_t(w >> 16), uint8_t(w >> 8), uint8_t(w), uint8_t(h >> 24), uint8_t(h >> 16), uint8_t(h >> 8), uint8_t(h), 8, 0, 0, 0, 0};
+    chunk("IHDR", hdr); chunk("IDAT", z); chunk("IEND", {});
+    fclose(f);
+}
+static void WriteGrid(Grid g) {
+    const size_t nx = g.xs.size(), nz = g.zs.size();
+    const std::string base = g.dir + "\\" + g.name;
+    float lo = 1e30f, hi = -1e30f; size_t miss = 0;
+    for (float v : g.y) { if (std::isnan(v)) { miss++; continue; } lo = std::min(lo, v); hi = std::max(hi, v); }
+    if (FILE* f = fopen((g.dir + "\\run_info.txt").c_str(), "w")) {
+        fprintf(f, "command  %s\nsite     %s\nwhen     %s\norigin   E0 %g  N0 %g   (easting = x + E0, northing = -z + N0)\n"
+                   "grid     x %g..%g, z %g..%g at %g m: %zu x %zu = %zu points\nmissing  %zu\nwritten  by the survey_design mod in game\n",
+                g.cmd.c_str(), g.site.c_str(), Stamp().c_str(), g.e0, g.n0, g.xs.front(), g.xs.back(), g.zs.front(), g.zs.back(),
+                g.xs.size() > 1 ? g.xs[1] - g.xs[0] : 0.0, nx, nz, nx * nz, miss);
+        fclose(f);
+    }
+    if (FILE* a = fopen((base + ".game.csv").c_str(), "w")) {
+        FILE* p = fopen((base + ".csv").c_str(), "w");
+        fprintf(a, "x,z,y,desc\n");
+        size_t k = 0;
+        for (size_t j = 0; j < nz; j++) for (size_t i = 0; i < nx; i++, k++) {
+            float y = g.y[k];
+            if (std::isnan(y)) { fprintf(a, "%.3f,%.3f,,EG\n", g.xs[i], g.zs[j]); continue; }
+            fprintf(a, "%.3f,%.3f,%.3f,EG\n", g.xs[i], g.zs[j], y);
+            if (p) fprintf(p, "%zu,%.3f,%.3f,%.3f,EG\n", k + 1, -g.zs[j] + g.n0, g.xs[i] + g.e0, y);
+        }
+        if (p) fclose(p);
+        fclose(a);
+    }
+    const double s = nx > 1 ? g.xs[1] - g.xs[0] : 1;
+    if (FILE* f = fopen((base + ".asc").c_str(), "w")) {          // rows north to south = z ascending
+        fprintf(f, "ncols %zu\nnrows %zu\nxllcorner %.3f\nyllcorner %.3f\ncellsize %g\nNODATA_value -9999\n",
+                nx, nz, g.xs.front() + g.e0 - s / 2, -g.zs.back() + g.n0 - s / 2, s);
+        for (size_t j = 0; j < nz; j++) {
+            for (size_t i = 0; i < nx; i++) { float y = g.y[j * nx + i]; fprintf(f, i ? " %.3f" : "%.3f", std::isnan(y) ? -9999.0f : y); }
+            fputc('\n', f);
+        }
+        fclose(f);
+    }
+    if (FILE* f = fopen((base + ".xml").c_str(), "w")) {          // LandXML 1.2 TIN, two triangles a cell
+        SYSTEMTIME t; GetLocalTime(&t);
+        fprintf(f, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<LandXML xmlns=\"http://www.landxml.org/schema/LandXML-1.2\" version=\"1.2\" "
+                   "date=\"%04d-%02d-%02d\" time=\"%02d:%02d:%02d\">\n  <Units><Metric areaUnit=\"squareMeter\" linearUnit=\"meter\" volumeUnit=\"cubicMeter\" "
+                   "temperatureUnit=\"celsius\" pressureUnit=\"milliBars\" angularUnit=\"decimal degrees\" directionUnit=\"decimal degrees\"/></Units>\n"
+                   "  <Application name=\"survey_design mod\" desc=\"Dirt Town ground survey\" version=\"1\"/>\n  <Surfaces>\n"
+                   "    <Surface name=\"EG_%s\" desc=\"Dirt Town existing ground, %g m grid\">\n      <Definition surfType=\"TIN\" elevMin=\"%.3f\" elevMax=\"%.3f\">\n        <Pnts>\n",
+                t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, g.name.c_str(), s, lo, hi);
+        for (size_t j = 0, k = 0; j < nz; j++) for (size_t i = 0; i < nx; i++, k++)
+            if (!std::isnan(g.y[k])) fprintf(f, "          <P id=\"%zu\">%.3f %.3f %.3f</P>\n", k + 1, -g.zs[j] + g.n0, g.xs[i] + g.e0, g.y[k]);
+        fprintf(f, "        </Pnts>\n        <Faces>\n");
+        for (size_t j = 0; j + 1 < nz; j++) for (size_t i = 0; i + 1 < nx; i++) {
+            size_t a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+            const size_t tri[2][3] = {{a, c, d}, {a, d, b}};   // counter-clockwise in plan (E, N)
+            for (auto& q : tri)
+                if (!std::isnan(g.y[q[0]]) && !std::isnan(g.y[q[1]]) && !std::isnan(g.y[q[2]]))
+                    fprintf(f, "          <F>%zu %zu %zu</F>\n", q[0] + 1, q[1] + 1, q[2] + 1);
+        }
+        fprintf(f, "        </Faces>\n      </Definition>\n    </Surface>\n  </Surfaces>\n</LandXML>\n");
+        fclose(f);
+    }
+    {   // shaded picture, north up: grey by height, light from the north-west
+        std::vector<uint8_t> px(nx * nz);
+        float span = hi - lo > 0 ? hi - lo : 1;
+        auto at = [&](size_t i, size_t j) { float v = g.y[j * nx + i]; return std::isnan(v) ? lo : v; };
+        for (size_t j = 0; j < nz; j++) for (size_t i = 0; i < nx; i++) {
+            if (std::isnan(g.y[j * nx + i])) { px[j * nx + i] = 0; continue; }
+            float dx = (at(std::min(i + 1, nx - 1), j) - at(i ? i - 1 : 0, j)) / float(2 * s);
+            float dz = (at(i, std::min(j + 1, nz - 1)) - at(i, j ? j - 1 : 0)) / float(2 * s);
+            float shade = std::clamp(0.5f - (dx * 0.7f - dz * 0.7f) * 0.8f, 0.0f, 1.0f);
+            float v = 0.35f + 0.45f * (at(i, j) - lo) / span + 0.4f * (shade - 0.5f);
+            px[j * nx + i] = uint8_t(std::clamp(v * 255.0f, 0.0f, 255.0f));
+        }
+        PngWrite(base + ".png", int(nx), int(nz), px);
+    }
+    SayLater("Survey written: %zu points, elev %.2f to %.2f -> %s", nx * nz - miss, lo, hi, g.name.c_str());
+    AcquireSRWLockExclusive(&g_lk); g_hud.writing = false; ReleaseSRWLockExclusive(&g_lk);
+}
+
+// ------------------------------------------------------------------ update: position, heading, keys, the survey job
+static uintptr_t g_site = 0;
+static double g_anchorX = 0, g_anchorZ = 0; static bool g_anchor = false;
+static std::string g_shotDir, g_shotName; static int g_shotN = 0;
+static Grid g_job; static size_t g_jobNext = 0; static bool g_jobOn = false;
+static ULONGLONG g_nextSettings = 0;
+static double g_e0 = 0, g_n0 = 0; static float g_spacing = 1; static int g_radiusIdx = 2;
+
+static void StartJob(uintptr_t site, double px, double pz) {
+    SiteInfo si = ReadSite();
+    float r = kRadii[g_radiusIdx], s = g_spacing;
+    double x0 = std::floor((px - r) / s) * s, x1 = std::ceil((px + r) / s) * s;
+    double z0 = std::floor((pz - r) / s) * s, z1 = std::ceil((pz + r) / s) * s;
+    DtMap m;
+    if (DtMapRect(site, &m)) { si.rect = true; si.x0 = m.x0; si.z0 = m.z0; si.x1 = m.x1; si.z1 = m.z1; }
+    if (si.rect) {                                    // keep inside the map
+        x0 = std::max(x0, std::ceil(si.x0 / s) * s); x1 = std::min(x1, std::floor(si.x1 / s) * s);
+        z0 = std::max(z0, std::ceil(si.z0 / s) * s); z1 = std::min(z1, std::floor(si.z1 / s) * s);
+    }
+    if (x1 <= x0 || z1 <= z0) { Say("Survey: you are outside the map"); return; }
+    Grid g;
+    for (double x = x0; x <= x1 + s * 0.01; x += s) g.xs.push_back(std::round(x * 1000) / 1000);
+    for (double z = z0; z <= z1 + s * 0.01; z += s) g.zs.push_back(std::round(z * 1000) / 1000);
+    if (g.xs.size() < 2 || g.zs.size() < 2) { Say("Survey: the area is too small"); return; }
+    g.y.assign(g.xs.size() * g.zs.size(), NAN);
+    char label[64]; snprintf(label, sizeof label, "here_%gm", s);
+    g.name = Slug(si.name) + "_" + label + "_" + Stamp();
+    g.site = si.name; g.e0 = g_e0; g.n0 = g_n0;
+    char cmd[160]; snprintf(cmd, sizeof cmd, "in game: area survey %g m around x %.1f z %.1f at %g m", r, px, pz, s); g.cmd = cmd;
+    g.dir = OutputRoot() + "\\" + g.name;
+    g_job = std::move(g); g_jobNext = 0; g_jobOn = true;
+    Say("Surveying %zu points (%g m around you, %g m apart)", g_job.y.size(), r, s);
+}
+static void StepJob(uintptr_t site) {
+    LARGE_INTEGER f, t0, t; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&t0);
+    const size_t nx = g_job.xs.size(), n = g_job.y.size();
+    while (g_jobNext < n) {
+        for (int b = 0; b < 256 && g_jobNext < n; b++, g_jobNext++) {
+            float y;
+            if (DtGround(site, float(g_job.xs[g_jobNext % nx]), float(g_job.zs[g_jobNext / nx]), &y) && std::isfinite(y)) g_job.y[g_jobNext] = y;
+        }
+        QueryPerformanceCounter(&t);
+        if ((t.QuadPart - t0.QuadPart) * 1000.0 / f.QuadPart > 3.0) break;   // 3 ms a tick at most
+    }
+    if (g_jobNext >= n) {
+        g_jobOn = false;
+        if (!MakeDir(g_job.dir)) { Say("Survey: cannot make %s", g_job.dir.c_str()); return; }
+        AcquireSRWLockExclusive(&g_lk); g_hud.writing = true; ReleaseSRWLockExclusive(&g_lk);
+        std::thread(WriteGrid, std::move(g_job)).detach();
+    }
+}
+static void Shot(uintptr_t site, double px, double pz) {
+    float y;
+    if (!DtGround(site, float(px), float(pz), &y)) { Say("Spot shot: no ground reading here"); return; }
+    if (g_shotDir.empty()) {
+        SiteInfo si = ReadSite();
+        g_shotName = Slug(si.name) + "_shots_" + Stamp();
+        g_shotDir = OutputRoot() + "\\" + g_shotName;
+        if (!MakeDir(g_shotDir)) { Say("Spot shot: cannot make %s", g_shotDir.c_str()); g_shotDir.clear(); return; }
+        if (FILE* f = fopen((g_shotDir + "\\run_info.txt").c_str(), "w")) {
+            fprintf(f, "command  in game: spot shots\nsite     %s\nwhen     %s\norigin   E0 %g  N0 %g   (easting = x + E0, northing = -z + N0)\n",
+                    si.name.c_str(), Stamp().c_str(), g_e0, g_n0);
+            fclose(f);
+        }
+        if (FILE* f = fopen((g_shotDir + "\\" + g_shotName + ".game.csv").c_str(), "w")) { fprintf(f, "x,z,y,desc\n"); fclose(f); }
+        g_shotN = 0;
+    }
+    g_shotN++;
+    if (FILE* f = fopen((g_shotDir + "\\" + g_shotName + ".csv").c_str(), "a")) {
+        fprintf(f, "%d,%.3f,%.3f,%.3f,SHOT%d\n", g_shotN, -pz + g_n0, px + g_e0, y, g_shotN); fclose(f);
+    }
+    if (FILE* f = fopen((g_shotDir + "\\" + g_shotName + ".game.csv").c_str(), "a")) {
+        fprintf(f, "%.3f,%.3f,%.3f,SHOT%d\n", px, pz, y, g_shotN); fclose(f);
+    }
+    Say("Shot %d: E %.3f  N %.3f  Elev %.3f", g_shotN, px + g_e0, -pz + g_n0, y);
+}
+
+// Runs at the start of every frame: the loader reads the ground in that hook too (kit_cmd's `ground`), never in a tick.
+static void Update(uintptr_t site) {
+    if (!site) return;
+    {
+        std::string note;
+        AcquireSRWLockExclusive(&g_lk); note.swap(g_pending); ReleaseSRWLockExclusive(&g_lk);
+        if (!note.empty()) Say("%s", note.c_str());
+    }
+    if (site != g_site) { g_site = site; g_anchor = false; g_shotDir.clear(); g_jobOn = false; }   // a new site
+    ULONGLONG now = GetTickCount64();
+    if (now >= g_nextSettings) {
+        g_nextSettings = now + 1000;
+        g_e0 = SettingNum("origin easting", 0); g_n0 = SettingNum("origin northing", 0);
+        g_spacing = float(std::clamp(SettingNum("survey spacing", 1), 0.25, 10.0));
+    }
+    double p[3];
+    bool have = ml->PlayerPos(site, p) != 0;
+    float elev = 0; bool ground = have && DtGround(site, float(p[0]), float(p[2]), &elev);
+
+    float hd = 0; bool hok = DtHeading(site, &hd), travel = false;
+    static float lastTravel = 0; static bool lastTravelOk = false;
+    if (have) {
+        if (!g_anchor) { g_anchorX = p[0]; g_anchorZ = p[2]; g_anchor = true; }
+        double dx = p[0] - g_anchorX, dz = p[2] - g_anchorZ;
+        if (dx * dx + dz * dz > 0.6 * 0.6) {         // moved: the direction of travel (0 = north = -z)
+            lastTravel = float(std::fmod(std::atan2(dx, -dz) * 180.0 / 3.14159265358979 + 360.0, 360.0));
+            lastTravelOk = true; g_anchorX = p[0]; g_anchorZ = p[2];
+        }
+    }
+    if (!hok && lastTravelOk) { hd = lastTravel; hok = true; travel = true; }
+
+    AcquireSRWLockShared(&g_lk); bool on = g_hud.on; ReleaseSRWLockShared(&g_lk);
+    if (ml->KeyPressed(MOD, "show hud")) on = !on;
+    if (ml->KeyPressed(MOD, "radius up") && g_radiusIdx < 4) g_radiusIdx++;
+    if (ml->KeyPressed(MOD, "radius down") && g_radiusIdx > 0) g_radiusIdx--;
+    if (ml->KeyPressed(MOD, "spot shot") && have) Shot(site, p[0], p[2]);
+    if (ml->KeyPressed(MOD, "area survey") && have) {
+        if (g_jobOn) { g_jobOn = false; Say("Survey stopped"); }
+        else StartJob(site, p[0], p[2]);
+    }
+    if (g_jobOn) StepJob(site);
+
+    AcquireSRWLockExclusive(&g_lk);
+    g_hud.on = on; g_hud.have = have; g_hud.ground = ground;
+    if (have) { g_hud.x = p[0]; g_hud.y = p[1]; g_hud.z = p[2]; }
+    g_hud.elev = elev; g_hud.headingOk = hok; g_hud.heading = hd; g_hud.headingTravel = travel;
+    g_hud.shots = g_shotDir.empty() ? 0 : g_shotN; g_hud.radiusIdx = g_radiusIdx; g_hud.spacing = g_spacing;
+    g_hud.e0 = g_e0; g_hud.n0 = g_n0;
+    g_hud.job = g_jobOn; g_hud.done = g_jobNext; g_hud.total = g_jobOn ? g_job.y.size() : 0;
+    ReleaseSRWLockExclusive(&g_lk);
+}
+
+// ------------------------------------------------------------------ frame: the slip
+static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col = paper::kInk) {
+    using namespace paper;
+    ImVec2 p = ImGui::GetCursorScreenPos(); float full = ImGui::GetContentRegionAvail().x, rh = std::floor(22 * S());
+    ImVec2 ls, vs;
+    { Font f(fBold, kCaps); ls = ImGui::CalcTextSize(label); dl->AddText(ImVec2(p.x, p.y + std::floor((rh - ls.y) * 0.5f)), kMuted, label); }
+    { Font f(fMonoBold, kMono * 1.1f); vs = ImGui::CalcTextSize(value); dl->AddText(ImVec2(p.x + full - vs.x, p.y + std::floor((rh - vs.y) * 0.5f)), col, value); }
+    Leader(dl, p.x + ls.x + 6 * S(), p.x + full - vs.x - 6 * S(), p.y + rh * 0.62f);
+    ImGui::Dummy(ImVec2(full, rh));
+}
+static const char* Point(float d) {
+    static const char* n[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+    return n[int(std::fmod(d + 22.5f + 360.0f, 360.0f) / 45.0f) % 8];
+}
+static void Compass(ImDrawList* dl, float heading, bool ok) {
+    using namespace paper;
+    const float k = S();
+    ImVec2 p = ImGui::GetCursorScreenPos(); float w = ImGui::GetContentRegionAvail().x, h = std::floor(40 * k);
+    ImVec2 a(p.x, p.y + 4 * k), b(p.x + w, p.y + h);
+    dl->AddRectFilled(a, b, Col(kInk, 0.05f));
+    Frame(dl, a, b, Px(1.5f), kInk);
+    const float span = 120.0f, cx = (a.x + b.x) * 0.5f, ppd = (b.x - a.x - 8 * k) / span;
+    dl->PushClipRect(ImVec2(a.x + 2 * k, a.y), ImVec2(b.x - 2 * k, b.y), true);
+    if (ok) {
+        int first = int(std::floor((heading - span / 2) / 5)) * 5;
+        for (int d = first; d <= heading + span / 2 + 5; d += 5) {
+            float x = std::floor(cx + (d - heading) * ppd);
+            int dd = ((d % 360) + 360) % 360;
+            bool major = dd % 45 == 0, ten = dd % 10 == 0;
+            float len = major ? 12 * k : ten ? 8 * k : 4 * k;
+            dl->AddRectFilled(ImVec2(x, b.y - len - 2 * k), ImVec2(x + Px(major ? 2 : 1.2f), b.y - 2 * k), Col(kInk, major ? 1 : 0.7f));
+            if (major) {
+                Font f(fBlack, kCaps); const char* t = Point(float(dd)); ImVec2 ts = ImGui::CalcTextSize(t);
+                dl->AddText(ImVec2(x - ts.x * 0.5f + 1, a.y + 3 * k), dd == 0 ? kRed : kInk, t);
+            } else if (dd % 30 == 0) {
+                Font f(fMono, kSmall); char t[8]; snprintf(t, sizeof t, "%d", dd); ImVec2 ts = ImGui::CalcTextSize(t);
+                dl->AddText(ImVec2(x - ts.x * 0.5f + 1, a.y + 5 * k), kMuted, t);
+            }
+        }
+    }
+    dl->PopClipRect();
+    dl->AddTriangleFilled(ImVec2(cx - 6 * k, a.y), ImVec2(cx + 6 * k, a.y), ImVec2(cx, a.y + 8 * k), kRed);
+    dl->AddRectFilled(ImVec2(cx - Px(1), a.y), ImVec2(cx + Px(1), b.y), Col(kRed, 0.8f));
+    ImGui::Dummy(ImVec2(w, h + 2 * k));
+}
+static void OnFrame(uintptr_t site) {
+    if (!site) return;
+    Update(site);
+    Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
+    if (!h.on) return;
+    MLImGui g;
+    if (!ml->ImGui(&g)) return;
+    paper::Begin(g);
+    using namespace paper;
+    const float k = S();
+    ImGuiIO& io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 18 * k, std::max(ml->NoticeBottom(), 90 * k) + 12 * k), ImGuiCond_Always, ImVec2(1, 0));
+    ImGui::SetNextWindowSize(ImVec2(270 * k, 0));
+    ImGui::SetNextWindowBgAlpha(0);
+    const ImGuiWindowFlags fl = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
+                                ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14 * k, 10 * k));
+    if (ImGui::Begin("##survey_design_hud", nullptr, fl)) {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
+        dl->PushClipRectFullScreen(); Paper(dl, wp, ImVec2(wp.x + ws.x, wp.y + ws.y)); dl->PopClipRect();
+        { Font f(fBlack, kSection); ImGui::TextUnformatted("SURVEY"); }
+        Rule();
+        char v[64];
+        if (h.have) {
+            snprintf(v, sizeof v, "%.3f", h.x + h.e0); Row(dl, "E", v);
+            snprintf(v, sizeof v, "%.3f", -h.z + h.n0); Row(dl, "N", v);
+            if (h.ground) snprintf(v, sizeof v, "%.3f", h.elev); else snprintf(v, sizeof v, "--");
+            Row(dl, "ELEV", v);
+        } else Row(dl, "POSITION", "--");
+        if (h.headingOk) snprintf(v, sizeof v, "%03.0f\xC2\xB0 %s%s", std::fmod(h.heading + 360.0f, 360.0f), Point(h.heading), h.headingTravel ? " ~" : "");
+        else snprintf(v, sizeof v, "move to read");
+        Row(dl, "HEADING", v);
+        Compass(dl, h.heading, h.headingOk);
+        Rule();
+        snprintf(v, sizeof v, "%d", h.shots); Row(dl, "SHOTS", v);
+        snprintf(v, sizeof v, "%g m @ %g m", kRadii[h.radiusIdx], h.spacing); Row(dl, "AREA", v);
+        if (h.job) {
+            snprintf(v, sizeof v, "%zu / %zu", h.done, h.total);
+            Gauge("SURVEYING", h.total ? float(h.done) / float(h.total) : 0, v, Col(kRed, 0.75f), 110);
+        } else if (h.writing) Row(dl, "WRITING", "...", kRed);
+        if (h.msg[0] && GetTickCount64() < h.msgUntil) { Rule(); Note(h.msg); }
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
+}
+
+BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID) {
+    if (why != DLL_PROCESS_ATTACH) return TRUE;
+    DisableThreadLibraryCalls(hi);
+    if (!(ml = MLBind())) return TRUE;
+    bool ground = DtGameInit(ml, MOD);
+    bool f = ml->Subscribe(MOD, ML_FRAME, (void*)&OnFrame);
+    char k1[24] = "", k2[24] = "", k3[24] = "";
+    ml->KeyName(MOD, "show hud", k1, sizeof k1); ml->KeyName(MOD, "spot shot", k2, sizeof k2); ml->KeyName(MOD, "area survey", k3, sizeof k3);
+    ml->Log(MOD, "ready: frame %d, ground %s; keys: hud %s, shot %s, area %s; output %s", f, ground ? "yes" : "NO",
+            k1, k2, k3, OutputRoot().c_str());
+    return TRUE;
+}

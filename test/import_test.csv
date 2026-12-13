@@ -1,0 +1,8 @@
+colour,mode,x,z,elev
+green,pad,100,125,8.00
+green,pad,110,125,8.20
+green,pad,110,135,8.40
+green,pad,100,135,8.20
+black,road,80,150,7.60
+black,road,90,155,7.80
+black,road,100,160,8.00

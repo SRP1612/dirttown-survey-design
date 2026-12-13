@@ -1,0 +1,14 @@
+# survey output and save backups stay local (big, and saves are game data)
+surveys/
+backups/
+*.save
+*.save.tmp
+# build output
+mod/build/
+*.obj
+*.exp
+*.lib
+*.pdb
+# python
+__pycache__/
+*.pyc

@@ -1,0 +1,56 @@
+<?xml version="1.0"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.landxml.org/schema/LandXML-1.2 http://www.landxml.org/schema/LandXML-1.2/LandXML-1.2.xsd" date="2026-12-13" time="00:25:16" version="1.2" language="English" readOnly="false">
+	<Units>
+		<Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" diameterUnit="millimeter" angularUnit="decimal degrees" directionUnit="decimal degrees"></Metric>
+	</Units>
+	<Project name="Design"></Project>
+	<Application name="Autodesk Civil 3D" desc="Civil 3D" manufacturer="Autodesk, Inc." version="2027" manufacturerURL="www.autodesk.com/civil" timeStamp="2026-12-13T00:25:16"></Application>
+	<PlanFeatures name="Site -Design- FeatureLines">
+		<PlanFeature name="BlackRoad">
+			<CoordGeom>
+				<Line>
+					<Start>40. 70. 9.2</Start>
+					<End>40. 50. 10.4</End>
+				</Line>
+				<Line>
+					<Start>40. 50. 10.4</Start>
+					<End>40. 30. 11.6</End>
+				</Line>
+			</CoordGeom>
+			<Feature code="FeatureLine" source="Autodesk Civil 3D">
+				<Property label="site" value="Design"></Property>
+				<Property label="layer" value="C-TOPO-FEAT"></Property>
+				<Property label="style" value="Basic Feature Line"></Property>
+			</Feature>
+		</PlanFeature>
+		<PlanFeature name="GreenPad">
+			<CoordGeom>
+				<Line>
+					<Start>30. 70. 9.2</Start>
+					<End>30. 100. 9.2</End>
+				</Line>
+				<Line>
+					<Start>30. 100. 9.2</Start>
+					<End>50. 100. 9.2</End>
+				</Line>
+				<Line>
+					<Start>50. 100. 9.2</Start>
+					<End>50. 70. 9.2</End>
+				</Line>
+				<Line>
+					<Start>50. 70. 9.2</Start>
+					<End>30. 70. 9.2</End>
+				</Line>
+			</CoordGeom>
+			<Location desc="FeatureLine Elevation Point">40. 70. 9.2</Location>
+			<Feature code="FeatureLine" source="Autodesk Civil 3D">
+				<Property label="site" value="Design"></Property>
+				<Property label="layer" value="C-TOPO-FEAT"></Property>
+				<Property label="style" value="Basic Feature Line"></Property>
+			</Feature>
+		</PlanFeature>
+		<Feature code="FeatureLines" source="Autodesk Civil 3D">
+			<Property label="site" value="Design"></Property>
+		</Feature>
+	</PlanFeatures>
+</LandXML>
