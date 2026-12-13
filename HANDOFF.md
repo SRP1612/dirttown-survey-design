@@ -19,8 +19,7 @@ Last updated: 2026-12-13, by Claude.
 - `mod\src\survey_design.cpp` (HUD, spot shots, area survey, file writers), `mod\src\dt_game.h` (game access, written by a subagent: ground height RVA 0xC55750 for 5c25 with byte check, heading from camera / machine / walker, map rect), `mod\mod.toml`, `mod\build.bat` (`build.bat install` copies into `<game>\mods\survey_design\`; game must be closed).
 - Everything runs in the `frame` event (the loader's own ground reads happen there; tick is untested for ground).
 - Keys (mod_configs\survey_design.ini): HUD Ctrl+U, spot shot Ctrl+K, area survey Ctrl+L (again = stop), radius Ctrl+PageUp/Down (10/25/50/100/200 m), spacing setting, origin easting/northing, output folder (set to this project's surveys\).
-- STATUS: builds clean, installed, **not yet run in game**. First test: start game, load a site, check mods\modloader.log for `survey_design: ready: frame 1, ground yes`, then Ctrl+U / Ctrl+K / Ctrl+L.
-- Risks to check: HUD placement and look; heading sign (walk north = 000); the degree glyph; ground reads from frame; files written by the worker thread; no crash on leaving a site mid-survey.
+- STATUS: **verified in game 2026-12-13** (Flower Hill): `dt_game: ground height on (game+0xC55750), machine rotation on, map rectangle on, heading from the camera`; 3 spot shots and 50 m / 200 m area surveys written correctly (clipped to the map, 0 missing). HUD corner setting added (default top left) — built, install pending (`build.bat install` with the game closed).
 
 ## Next (PLAN.md)
 - Phase 0 (as-built compare) is a small Python job and still open.
