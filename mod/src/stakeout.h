@@ -50,14 +50,22 @@ inline void Finish(Feature& ft, Design& d) {
 
 inline bool Nez(const std::string& t, double e0, double n0, P* p) {
     double n, e, z; int k = sscanf(t.c_str(), "%lf %lf %lf", &n, &e, &z);
-    if (k < 3) return false;
+    if (k < 3 || !std::isfinite(n) || !std::isfinite(e) || !std::isfinite(z)) return false;
     *p = {e - e0, -(n - n0), z};
     return true;
 }
+// the text of <tag> or <tag attr="..."> between from and to
 inline std::string Inner(const std::string& s, size_t from, size_t to, const char* tag) {
-    std::string open = std::string("<") + tag + ">", close = std::string("</") + tag + ">";
-    size_t a = s.find(open, from); if (a == std::string::npos || a >= to) return "";
-    a += open.size(); size_t b = s.find(close, a); if (b == std::string::npos || b > to) return "";
+    std::string open = std::string("<") + tag, close = std::string("</") + tag + ">";
+    size_t a = from;
+    for (;;) {
+        a = s.find(open, a); if (a == std::string::npos || a >= to) return "";
+        char nc = a + open.size() < s.size() ? s[a + open.size()] : 0;
+        if (nc == '>' || nc == ' ' || nc == '\t' || nc == '\r' || nc == '\n') break;
+        a += open.size();
+    }
+    size_t gt = s.find('>', a); if (gt == std::string::npos || gt >= to || s[gt - 1] == '/') return "";
+    a = gt + 1; size_t b = s.find(close, a); if (b == std::string::npos || b > to) return "";
     return s.substr(a, b - a);
 }
 inline std::string Attr(const std::string& s, size_t from, size_t to, const char* name) {
@@ -71,19 +79,24 @@ inline void ReadLandXml(const std::string& s, double e0, double n0, Design& d) {
     while ((pos = s.find("<PlanFeature", pos)) != std::string::npos) {
         char nc = pos + 12 < s.size() ? s[pos + 12] : 0;   // not <PlanFeatures (the wrapper)
         if (nc != ' ' && nc != '>' && nc != '\t' && nc != '\r' && nc != '\n') { pos += 12; continue; }
-        size_t tagEnd = s.find('>', pos), end = s.find("</PlanFeature>", pos);
-        if (tagEnd == std::string::npos || end == std::string::npos) break;
+        size_t tagEnd = s.find('>', pos);
+        if (tagEnd == std::string::npos) break;
+        if (s[tagEnd - 1] == '/') { pos = tagEnd + 1; continue; }   // <PlanFeature .../>: empty
+        size_t end = s.find("</PlanFeature>", tagEnd);
+        if (end == std::string::npos) break;
         Feature ft; ft.name = Attr(s, pos, tagEnd, "name");
         size_t i = tagEnd;
         while (i < end) {
-            size_t l = s.find("<Line", i), c = s.find("<Curve", i), pl = s.find("<PntList3D>", i);
+            size_t l = s.find("<Line", i), c = s.find("<Curve", i), pl = s.find("<PntList3D", i);
             size_t nx = std::min({l, c, pl});
             if (nx == std::string::npos || nx >= end) break;
             if (nx == pl) {
-                size_t b = s.find("</PntList3D>", pl);
-                std::vector<double> v; const char* t = s.c_str() + pl + 11; char* e2;
+                size_t b = s.find("</PntList3D>", pl), gt = s.find('>', pl);
+                if (b == std::string::npos || b > end || gt == std::string::npos || gt > b) break;   // truncated file
+                std::vector<double> v; const char* t = s.c_str() + gt + 1; char* e2;
                 while (t < s.c_str() + b) { double x = strtod(t, &e2); if (e2 == t) break; v.push_back(x); t = e2; }
-                for (size_t k = 0; k + 2 < v.size(); k += 3) ft.pts.push_back({v[k + 1] - e0, -(v[k] - n0), v[k + 2]});
+                for (size_t k = 0; k + 2 < v.size(); k += 3)
+                    if (std::isfinite(v[k]) && std::isfinite(v[k + 1]) && std::isfinite(v[k + 2])) ft.pts.push_back({v[k + 1] - e0, -(v[k] - n0), v[k + 2]});
                 i = b + 1; continue;
             }
             bool curve = nx == c;
@@ -93,15 +106,18 @@ inline void ReadLandXml(const std::string& s, double e0, double n0, Design& d) {
                 ft.pts.push_back(a);
                 std::string cs = Inner(s, nx, close, "Center");
                 if (curve && !cs.empty()) {
-                    double cn, ce; sscanf(cs.c_str(), "%lf %lf", &cn, &ce);
+                    double cn = 0, ce = 0;
+                    if (sscanf(cs.c_str(), "%lf %lf", &cn, &ce) != 2 || !std::isfinite(cn) || !std::isfinite(ce)) cs.clear();
                     ctr = {ce - e0, -(cn - n0), 0};
+                }
+                if (curve && !cs.empty()) {
                     // angles in plan (E, N): east = +x, north = -z
                     double r = std::hypot(a.x - ctr.x, a.z - ctr.z);
                     double t0 = std::atan2(-(a.z - ctr.z), a.x - ctr.x), t1 = std::atan2(-(b.z - ctr.z), b.x - ctr.x);
                     bool cw = Lower(Attr(s, nx, s.find('>', nx), "rot")) == "cw";
                     double dt = std::fmod(t1 - t0 + 4 * 3.14159265358979, 2 * 3.14159265358979);   // ccw sweep
                     if (cw) dt -= 2 * 3.14159265358979;
-                    int k = std::max(1, int(std::fabs(dt) * r / 5));
+                    int k = std::max(1, int(std::min(std::fabs(dt) * r / 5, 1024.0)));   // a bogus huge radius cannot run away
                     for (int j = 1; j < k; j++) {
                         double f = double(j) / k, t = t0 + dt * f;
                         ft.pts.push_back({ctr.x + r * std::cos(t), ctr.z - r * std::sin(t), a.y + (b.y - a.y) * f});
@@ -123,9 +139,15 @@ inline void ReadPnezd(const std::string& s, double e0, double n0, Design& d) {
     while (pos < s.size()) {
         size_t e = s.find('\n', pos); if (e == std::string::npos) e = s.size();
         std::string l = s.substr(pos, e - pos); pos = e + 1;
+        if (l.size() >= 3 && (uint8_t)l[0] == 0xEF && (uint8_t)l[1] == 0xBB && (uint8_t)l[2] == 0xBF) l.erase(0, 3);   // UTF-8 BOM
         double p, n, ea, z; char desc[128] = "";
-        if (sscanf(l.c_str(), " %lf , %lf , %lf , %lf , %127[^\r\n]", &p, &n, &ea, &z, desc) >= 4)
-            rows.push_back({p, {ea - e0, -(n - n0), z}, desc});
+        if (sscanf(l.c_str(), " %lf , %lf , %lf , %lf , %127[^\r\n]", &p, &n, &ea, &z, desc) >= 4 &&
+            std::isfinite(p) && std::isfinite(n) && std::isfinite(ea) && std::isfinite(z)) {
+            std::string d2 = desc;
+            while (!d2.empty() && (d2.back() == ' ' || d2.back() == '\t')) d2.pop_back();
+            size_t f0 = d2.find_first_not_of(" \t"); d2 = f0 == std::string::npos ? "" : d2.substr(f0);
+            rows.push_back({p, {ea - e0, -(n - n0), z}, d2});
+        }
     }
     std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.p < b.p; });
     for (auto& r : rows) {

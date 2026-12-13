@@ -17,7 +17,9 @@
 #include "mapview.h"
 #include <map>
 #include <shlobj.h>
+#include <intrin.h>
 #include <algorithm>
+#include <array>
 #include <cstdarg>
 #include <cmath>
 #include <cstdio>
@@ -201,8 +203,11 @@ struct Grid {
 static void PngWrite(const std::string& path, int w, int h, const std::vector<uint8_t>& gray) {
     // 8-bit greyscale PNG with stored (uncompressed) deflate blocks: no zlib needed
     auto crc = [](const uint8_t* p, size_t n, uint32_t c = 0xFFFFFFFFu) {
-        static uint32_t t[256]; static bool init = false;
-        if (!init) { for (uint32_t i = 0; i < 256; i++) { uint32_t v = i; for (int k = 0; k < 8; k++) v = v & 1 ? 0xEDB88320u ^ (v >> 1) : v >> 1; t[i] = v; } init = true; }
+        static const std::array<uint32_t, 256> t = [] {         // thread-safe once-only init
+            std::array<uint32_t, 256> r{};
+            for (uint32_t i = 0; i < 256; i++) { uint32_t v = i; for (int k = 0; k < 8; k++) v = v & 1 ? 0xEDB88320u ^ (v >> 1) : v >> 1; r[i] = v; }
+            return r;
+        }();
         for (size_t i = 0; i < n; i++) c = t[(c ^ p[i]) & 0xFF] ^ (c >> 8);
         return c;
     };
@@ -419,32 +424,49 @@ static bool AreaRules(const Area& a) {
     if (!a.b) return !a.e && !a.c;
     return (a.b & 3) == 0 && a.b <= a.e && a.e <= a.c && (a.e - a.b) % 24 == 0 && (a.c - a.b) % 24 == 0 && (a.e - a.b) / 24 <= 4096;
 }
-static bool AreasAt(uintptr_t p, Area* out) {             // the 8 blocks at p, and every stick in them, pass the rules
+// n bytes at p are committed, readable and not a guard page (reading a guard page would disarm it)
+static bool Readable(uintptr_t p, size_t n) {
+    MEMORY_BASIC_INFORMATION mi;
+    while (n) {
+        if (!VirtualQuery((void*)p, &mi, sizeof mi) || mi.State != MEM_COMMIT) return false;
+        if (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) return false;
+        if (!(mi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY))) return false;
+        const uintptr_t end = (uintptr_t)mi.BaseAddress + mi.RegionSize;
+        if (end - p >= n) return true;
+        n -= end - p; p = end;
+    }
+    return true;
+}
+static bool AreasAt(uintptr_t p, Area* out, bool allowEmpty = false) {   // the 8 blocks at p, and every stick in them, pass the rules
+    for (int i = 0; i < 8; i++) out[i] = Area{};
     __try {
         size_t sticks = 0;
         for (int i = 0; i < 8; i++) {
             memcpy(&out[i], (void*)(p + i * 32), sizeof(Area));
             if (!AreaRules(out[i])) return false;
             const stake::Stick* s = (const stake::Stick*)out[i].b;
+            if (out[i].b && !Readable(out[i].b, out[i].e - out[i].b)) return false;
             for (size_t k = 0, n = (out[i].e - out[i].b) / 24; k < n; k++) if (!stake::StickOk(s[k], out[i].next)) return false;
             sticks += (out[i].e - out[i].b) / 24;
         }
-        return sticks > 0;
+        return sticks > 0 || allowEmpty;          // a fresh search needs sticks (zeroed memory passes the rules)
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 static bool CopySticks(const Area& a, stake::Stick* dst) {
     __try { memcpy(dst, (void*)a.b, a.e - a.b); return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 // the design from the game's own sticks; false when they are not found (none placed yet, or another build)
-static bool LiveSticks(stake::Design* d, uint64_t* sig) {
-    Area a[8];
-    if (!g_areas || !AreasAt(g_areas, a)) {
+static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
+    Area a[8] = {};
+    if (!g_areas || !AreasAt(g_areas, a, true)) {             // once found, all sticks deleted is still the game's
         g_areas = 0;
         static ULONGLONG last = 0; ULONGLONG now = GetTickCount64();
         if (now - last < 2000) return false;                  // a search at most every 2 s
         last = now;
         NT_TIB* tib = (NT_TIB*)NtCurrentTeb();
-        uintptr_t lo = (uintptr_t)tib->StackLimit, hi = (uintptr_t)tib->StackBase;
+        // only the live frames above this one: dead frames below hold stale copies (StickPtr's, ours)
+        uintptr_t lo = (uintptr_t)_AddressOfReturnAddress() + 8, hi = (uintptr_t)tib->StackBase;
+        if (lo < (uintptr_t)tib->StackLimit || lo >= hi) return false;
         for (uintptr_t p = (lo + 7) & ~uintptr_t(7); p + 8 * 32 <= hi; p += 8)
             if (AreasAt(p, a)) { g_areas = p; ml->Log(MOD, "sticks: the game's 8 areas at stack+0x%llX", (unsigned long long)(hi - p)); break; }
         if (!g_areas) return false;
@@ -469,8 +491,8 @@ struct Was { int area, idx; stake::Stick old; };
 static std::vector<std::vector<Was>> g_undo;               // newest last
 static bool StickPtr(int area, int idx, stake::Stick** out) {
     if (!g_areas || area < 0 || area > 7 || idx < 0) return false;
-    Area a[8];
-    if (!AreasAt(g_areas, a)) return false;
+    Area a[8] = {};
+    if (!AreasAt(g_areas, a, true)) return false;
     if ((size_t)idx >= (a[area].e - a[area].b) / 24) return false;
     *out = (stake::Stick*)a[area].b + idx;
     return true;
@@ -489,6 +511,8 @@ static bool PokeStick(stake::Stick* s, const stake::Stick& v) {   // place and h
 static bool MoveStick(int area, int idx, double x, double z, double height) {
     stake::Stick* p; stake::Stick cur;
     if (!StickPtr(area, idx, &p) || !PeekStick(p, &cur)) return false;
+    if (!std::isfinite(x) || !std::isfinite(z) || std::fabs(x) >= 1e5 || std::fabs(z) >= 1e5) return false;
+    if (std::isfinite(height) && std::fabs(height) >= 1e4) return false;
     stake::Stick v = cur; v.x = float(x); v.z = float(z);
     if (std::isfinite(height)) { v.steps = (int32_t)std::lround((height - cur.base) / 0.02); v.mark = cur.base + v.steps * 0.02f; }
     if (!PokeStick(p, v)) return false;
@@ -501,6 +525,7 @@ static int SetHeights(const std::vector<std::pair<std::pair<int, int>, double>>&
     for (auto& t : to) {
         stake::Stick* p; stake::Stick cur;
         if (!StickPtr(t.first.first, t.first.second, &p) || !PeekStick(p, &cur)) continue;
+        if (!std::isfinite(t.second) || std::fabs(t.second) >= 1e4) continue;
         int32_t steps = (int32_t)std::lround((t.second - cur.base) / 0.02);
         float mark = cur.base + steps * 0.02f;
         if (steps == cur.steps) continue;
@@ -512,9 +537,20 @@ static int SetHeights(const std::vector<std::pair<std::pair<int, int>, double>>&
 static void Undo() {
     if (g_undo.empty()) { Say("Nothing to undo"); return; }
     int n = 0;
-    for (auto& w : g_undo.back()) { stake::Stick* p; if (StickPtr(w.area, w.idx, &p) && PokeStick(p, w.old)) n++; }
+    int gone = 0;
+    for (auto& w : g_undo.back()) {
+        stake::Stick* p; stake::Stick cur;
+        // by id: the game may have added or deleted sticks since, moving the one we changed
+        int idx = w.idx;
+        if (!StickPtr(w.area, idx, &p) || !PeekStick(p, &cur) || cur.id != w.old.id) {
+            idx = -1;
+            for (int k = 0; StickPtr(w.area, k, &p); k++) if (PeekStick(p, &cur) && cur.id == w.old.id) { idx = k; break; }
+        }
+        if (idx >= 0 && StickPtr(w.area, idx, &p) && PokeStick(p, w.old)) n++; else gone++;
+    }
     g_undo.pop_back();
-    Say("Undone: %d stick(s) back", n);
+    if (gone) Say("Undone: %d stick(s) back, %d no longer there", n, gone);
+    else Say("Undone: %d stick(s) back", n);
 }
 
 // Bend radii the player chose, kept per site in <output>\<site>_curve_radii.txt ("key radius" lines), so they
@@ -597,6 +633,7 @@ static bool g_typing = false; static std::string g_typed; static ULONGLONG g_typ
 // A height typed on the numpad (Num5 opens it): read straight from the keys, so the game's own number keys (its
 // tools) are never involved. Numpad digits and Num. type, Num- deletes (Backspace is the game's respawn key),
 // Enter sets, Num* or Num- on an empty entry cancels; 30 s untouched cancels too.
+static int g_typeArea = -1, g_typeN = 0; static uint32_t g_typeId = 0;
 static void TypeKeys() {
     const bool open = ml->KeyPressed(MOD, "type height");
     DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
@@ -609,6 +646,9 @@ static void TypeKeys() {
         for (int vk : keys) edge(vk);                         // keep the edges current, so the opening press types nothing
         if (!open || !g_design.Stakes()) return;
         if (!g_live) { Say("Typing a height works on the game's sticks: set stakeout from = sticks"); return; }
+        size_t fi, pi;
+        if (!g_design.At(g_stake, &fi, &pi) || g_design.f[fi].area < 0) return;
+        g_typeArea = g_design.f[fi].area; g_typeId = g_design.f[fi].pts[pi].id; g_typeN = g_design.f[fi].pts[pi].n;
         g_typing = true; g_typed.clear(); g_typedAt = GetTickCount64();
         return;
     }
@@ -618,22 +658,21 @@ static void TypeKeys() {
     const bool back = edge(VK_SUBTRACT);                     // Num- deletes (Backspace is the game's respawn)
     const bool star = edge(VK_MULTIPLY), enter = edge(VK_RETURN);
     if (any || back) g_typedAt = GetTickCount64();
-    if (back) { if (g_typed.empty()) { g_typing = false; Say("Height: cancelled"); } else g_typed.pop_back(); }
+    if (back) { if (g_typed.empty()) { g_typing = false; Say("Height: cancelled"); return; } else g_typed.pop_back(); }
     if (star || GetTickCount64() - g_typedAt > 30000) { g_typing = false; Say("Height: cancelled"); return; }
     if (!enter) return;
     g_typing = false;
     char* end = nullptr; double to = strtod(g_typed.c_str(), &end);
     if (g_typed.empty() || !end || *end || !std::isfinite(to) || std::fabs(to) > 10000) { Say("Height: \"%s\" is not a number", g_typed.c_str()); return; }
-    size_t fi, pi;
-    if (!g_design.At(g_stake, &fi, &pi)) return;
-    const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
-    if (ft.area < 0 || !q.n) return;
-    stake::Stick* sp; stake::Stick cur;
-    if (!StickPtr(ft.area, q.n - 1, &sp) || !PeekStick(sp, &cur)) { Say("Height: the stick is gone"); return; }
+    // the stick selected when typing began, found by its id (sticks may have been added or deleted meanwhile)
+    stake::Stick* sp; stake::Stick cur; int idx = -1;
+    for (int k = 0; StickPtr(g_typeArea, k, &sp); k++) if (PeekStick(sp, &cur) && cur.id == g_typeId) { idx = k; break; }
+    if (idx < 0) { Say("Height: the stick is gone"); return; }
     const double got = cur.base + std::lround((to - cur.base) / 0.02) * 0.02;
-    SetHeights({{{ft.area, q.n - 1}, to}});
-    if (std::fabs(got - to) > 0.001) Say("%c%d: %.2f (the nearest 0.02 m step to %.3f)", ft.name.empty() ? '?' : ft.name[0], q.n, got, to);
-    else Say("%c%d: %.2f", ft.name.empty() ? '?' : ft.name[0], q.n, got);
+    SetHeights({{{g_typeArea, idx}, to}});
+    const char tg = stake::kStickCol[g_typeArea & 7][0];
+    if (std::fabs(got - to) > 0.001) Say("%c%d: %.2f (the nearest 0.02 m step to %.3f)", tg, g_typeN, got, to);
+    else Say("%c%d: %.2f", tg, g_typeN, got);
 }
 
 static void EditKeys(bool have, const double* pos) {
@@ -710,6 +749,8 @@ static void EditKeys(bool have, const double* pos) {
 }
 
 static void StartJob(uintptr_t site, double px, double pz) {
+    { AcquireSRWLockShared(&g_lk); bool w = g_hud.writing; ReleaseSRWLockShared(&g_lk);
+      if (w) { Say("Survey: still writing the last one, try again in a moment"); return; } }
     SiteInfo si = ReadSite();
     float r = kRadii[g_radiusIdx], s = g_spacing;
     double x0 = std::floor((px - r) / s) * s, x1 = std::ceil((px + r) / s) * s;
@@ -749,7 +790,19 @@ static void StepJob(uintptr_t site) {
         g_jobOn = false;
         if (!MakeDir(g_job.dir)) { Say("Survey: cannot make %s", g_job.dir.c_str()); return; }
         AcquireSRWLockExclusive(&g_lk); g_hud.writing = true; ReleaseSRWLockExclusive(&g_lk);
-        std::thread(WriteGrid, std::move(g_job)).detach();
+        // the DLL stays loaded until the writer is done (a hot reload / exit must not unmap its code under it)
+        struct Arg { Grid g; HMODULE self; };
+        Arg* arg = new Arg{std::move(g_job), nullptr};
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&WriteGrid, &arg->self);
+        auto proc = [](LPVOID v) -> DWORD {
+            Arg* a = (Arg*)v; HMODULE self = a->self;
+            WriteGrid(std::move(a->g)); delete a;
+            if (self) FreeLibraryAndExitThread(self, 0);      // never returns into code that may be unloaded
+            return 0;
+        };
+        HANDLE th = CreateThread(nullptr, 0, proc, arg, 0, nullptr);
+        if (th) CloseHandle(th);
+        else { if (arg->self) FreeLibrary(arg->self); WriteGrid(std::move(arg->g)); delete arg; }
     }
 }
 static void Shot(uintptr_t site, double px, double pz) {
@@ -786,7 +839,7 @@ static void Update(uintptr_t site) {
         AcquireSRWLockExclusive(&g_lk); note.swap(g_pending); ReleaseSRWLockExclusive(&g_lk);
         if (!note.empty()) Say("%s", note.c_str());
     }
-    if (site != g_site) { g_site = site; g_anchor = false; g_shotDir.clear(); g_jobOn = false; g_areas = 0; g_undo.clear(); LoadRadii(); g_mapOpen = false; }   // a new site
+    if (site != g_site) { g_site = site; g_anchor = false; g_shotDir.clear(); g_jobOn = false; g_areas = 0; g_undo.clear(); LoadRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; }   // a new site
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
@@ -830,7 +883,7 @@ static void Update(uintptr_t site) {
         bool was = g_live;
         g_live = LiveSticks(&g_design, &g_liveSig);
         if (g_live && !was) { g_designPath = "the game (live)"; Say("Sticks: read live from the game, %zu stake(s)", g_design.Stakes()); }
-        if (!g_live && was) { g_designPath.clear(); g_liveSig = 0; g_nextSettings = 0; }   // back to the save file
+        if (!g_live && was) { g_typing = false; g_designPath.clear(); g_liveSig = 0; g_nextSettings = 0; }   // back to the save file
         if (g_stake >= g_design.Stakes()) g_stake = 0;
     } else if (g_live) { g_live = false; g_liveSig = 0; }
     double p[3];
@@ -884,7 +937,7 @@ static void Update(uintptr_t site) {
             }
         }
         if (ml->KeyPressed(MOD, "next colour") && !shift && !typingNow) {          // the first stake of the next feature (GreenPad, BlackRoad...)
-            size_t fi, pi, start = 0; g_design.At(g_stake, &fi, &pi);
+            size_t fi = 0, pi = 0, start = 0; if (!g_design.At(g_stake, &fi, &pi)) fi = 0;
             fi = (fi + 1) % g_design.f.size();
             for (size_t k = 0; k < fi; k++) start += g_design.f[k].pts.size();
             g_stake = start;
@@ -906,7 +959,7 @@ static void Update(uintptr_t site) {
     if (ml->KeyPressed(MOD, "volumes") && !shift && !typingNow) { if (ns) VolumesKey(); else Say("Volumes: no design or sticks to measure"); }
     StepVolumes(site);
 
-    AcquireSRWLockExclusive(&g_lk);
+    struct ExLock { ExLock() { AcquireSRWLockExclusive(&g_lk); } ~ExLock() { ReleaseSRWLockExclusive(&g_lk); } } lock;   // released on any unwind (/EHa)
     g_hud.on = on; g_hud.have = have; g_hud.ground = ground;
     if (have) { g_hud.x = p[0]; g_hud.y = p[1]; g_hud.z = p[2]; }
     g_hud.elev = elev; g_hud.headingOk = hok; g_hud.heading = hd; g_hud.headingTravel = travel;
@@ -918,8 +971,9 @@ static void Update(uintptr_t site) {
         const char* b = strrchr(g_designPath.c_str(), '\\');
         snprintf(g_hud.designName, sizeof g_hud.designName, "%s", b ? b + 1 : g_designPath.c_str());
     }
-    if (ns) {
-        size_t fi, pi; g_design.At(g_stake, &fi, &pi);
+    size_t sfi = 0, spi = 0;
+    if (ns && g_design.At(g_stake, &sfi, &spi)) {
+        const size_t fi = sfi, pi = spi;
         const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
         snprintf(g_hud.stakeName, sizeof g_hud.stakeName, "%s %zu/%zu", ft.name.c_str(), q.n ? size_t(q.n) : pi + 1, ft.pts.size());
         g_hud.sx = q.x; g_hud.sz = q.z; g_hud.sy = q.y;
@@ -934,10 +988,11 @@ static void Update(uintptr_t site) {
     }
     g_hud.bend = false; g_hud.bendNote[0] = 0;
     if (ns) {                                                     // the selected stake as a bend of its road
-        size_t fi, pi; g_design.At(g_stake, &fi, &pi); const auto& q = g_design.f[fi].pts[pi];
-        for (auto& a : g_align) {
+        size_t fi = 0, pi = 0; const bool okAt = g_design.At(g_stake, &fi, &pi);
+        if (okAt) for (auto& a : g_align) {
             if (a.feature != fi) continue;
             if (!a.warn.empty()) snprintf(g_hud.bendNote, sizeof g_hud.bendNote, "%s", a.warn.front().c_str());
+            const auto& q = g_design.f[fi].pts[pi];
             for (auto& b : a.bends) {
                 if (b.n != q.n || b.st == align::Straight) continue;
                 g_hud.bend = true; g_hud.bendState = b.st;
@@ -962,7 +1017,6 @@ static void Update(uintptr_t site) {
             g_hud.fcut = r.f[fi].cut; g_hud.ffill = r.f[fi].fill;
         }
     }
-    ReleaseSRWLockExclusive(&g_lk);
 }
 
 // ------------------------------------------------------------------ frame: the slip
@@ -977,7 +1031,9 @@ static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col 
 }
 static const char* Point(float d) {
     static const char* n[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
-    return n[int(std::fmod(d + 22.5f + 360.0f, 360.0f) / 45.0f) % 8];
+    if (!std::isfinite(d)) return "?";
+    float a = std::fmod(d + 22.5f, 360.0f); if (a < 0) a += 360.0f;
+    return n[int(a / 45.0f) & 7];
 }
 static void Compass(ImDrawList* dl, float heading, bool ok) {
     using namespace paper;
@@ -1058,7 +1114,10 @@ struct View {
     }
 };
 static bool MakeView(uintptr_t site, float w, float h, View* v) {
+    if (!std::isfinite(w) || !std::isfinite(h) || w < 1 || h < 1) return false;   // minimised
     DtCam c; if (!DtCamera(site, &c)) return false;
+    for (int i = 0; i < 3; i++) if (!std::isfinite(c.eye[i]) || !std::isfinite(c.fwd[i])) return false;
+    if (!std::isfinite(c.fov)) return false;
     for (int i = 0; i < 3; i++) { v->e[i] = c.eye[i]; v->f[i] = c.fwd[i]; }
     double rx = -v->f[2], rz = v->f[0], rl = std::sqrt(rx * rx + rz * rz);  // right = forward x world up
     if (rl < 1e-6) return false;
@@ -1370,7 +1429,7 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID) {
     bool f = ml->Subscribe(MOD, ML_FRAME, (void*)&OnFrame);
     char k1[24] = "", k2[24] = "", k3[24] = "";
     ml->KeyName(MOD, "show hud", k1, sizeof k1); ml->KeyName(MOD, "spot shot", k2, sizeof k2); ml->KeyName(MOD, "area survey", k3, sizeof k3);
-    ml->Log(MOD, "ready: frame %d, ground %s; keys: hud %s, shot %s, area %s; output %s", f, ground ? "yes" : "NO",
-            k1, k2, k3, OutputRoot().c_str());
+    // no OutputRoot() here: SHGetKnownFolderPath (COM) must not run under the loader lock
+    ml->Log(MOD, "ready: frame %d, ground %s; keys: hud %s, shot %s, area %s", f, ground ? "yes" : "NO", k1, k2, k3);
     return TRUE;
 }

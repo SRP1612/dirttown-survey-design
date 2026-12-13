@@ -102,7 +102,7 @@ inline bool CamKeep(uintptr_t c) {
     float fov = *(float*)(c - 0x64);
     if (!std::isfinite(e[0]) || !std::isfinite(e[1]) || !std::isfinite(e[2]) || fabs(e[0]) > 1e5 || fabs(e[2]) > 1e5 || fabs(e[1]) > 1e4) return false;
     float l = f[0] * f[0] + f[1] * f[1] + f[2] * f[2];
-    return l > 0.95f && l < 1.05f && fov > 5 && fov < 170;
+    return l > 0.95f && l < 1.05f && fov > 10 && fov < 150;   // DtCamera's range, so a kept camera is a usable one
 }
 inline int g_camLost = 0;                          // times the camera was lost (logged with the values that failed)
 inline bool CamFind(uintptr_t site) {            // luau_bridge.cpp:835-849
@@ -119,10 +119,28 @@ inline bool CamFind(uintptr_t site) {            // luau_bridge.cpp:835-849
     static ULONGLONG last = 0; ULONGLONG now = GetTickCount64();
     if (now - last < 2000) return false;
     last = now;
+    // a candidate reads c - 0x68 .. c + 0x2C: only inside readable, committed, non-guard regions (reading a guard
+    // page would disarm it)
+    uintptr_t okLo = 1, okHi = 0;                              // the readable run found so far
+    auto readable = [](const MEMORY_BASIC_INFORMATION& mi) {
+        return mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
+               (mi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY));
+    };
     for (intptr_t o = -0x40000; o < 0x40000; o += 8) {
         uintptr_t c = site + o;
-        MEMORY_BASIC_INFORMATION mi;
-        if ((o & 0xFFF) == 0 && (!VirtualQuery((void*)(c - 0x100), &mi, sizeof mi) || mi.State != MEM_COMMIT)) { o += 0xFF8; continue; }
+        if (c - 0x68 < okLo || c + 0x30 > okHi) {
+            MEMORY_BASIC_INFORMATION mi;
+            if (!VirtualQuery((void*)(c - 0x68), &mi, sizeof mi)) return false;
+            uintptr_t lo = (uintptr_t)mi.BaseAddress, hi = lo + mi.RegionSize;
+            if (!readable(mi)) { o = intptr_t(hi + 0x68 - site) - 8; okLo = 1; okHi = 0; continue; }   // skip the region
+            while (hi < c + 0x30) {                            // the next region must be readable too
+                MEMORY_BASIC_INFORMATION m2;
+                if (!VirtualQuery((void*)hi, &m2, sizeof m2) || !readable(m2)) break;
+                hi = (uintptr_t)m2.BaseAddress + m2.RegionSize;
+            }
+            if (hi < c + 0x30) { o = intptr_t(hi + 0x68 - site) - 8; okLo = 1; okHi = 0; continue; }
+            okLo = lo; okHi = hi;
+        }
         __try { if (CamOk(c)) { g_camOff = o; if (g_ml) g_ml->Log(g_mod, "dt_game: camera at site%+lld", (long long)o); return true; } }
         __except (EXCEPTION_EXECUTE_HANDLER) { o = (o | 0xFFF) - 7; }
     }
@@ -182,12 +200,13 @@ inline bool DtGround(uintptr_t site, float x, float z, float* y) {
 // (machine number player + walkers, ml_api.cpp:201) - the same test as ApiPlayerPos (ml_api.cpp:215-217).
 inline bool DtHeading(uintptr_t site, float* deg) {
     using namespace dtg;
-    if (!site || !deg || !g_b) return false;
-    if (CamFind(site)) {
+    if (!site || !deg) return false;
+    if (CamFind(site)) {                                       // any build: the camera search needs no offsets
         float f[3] = {};
         __try { memcpy(f, (void*)(site + g_camOff + 0x20), 12); } __except (EXCEPTION_EXECUTE_HANDLER) { f[0] = f[2] = 0; }
         if (Bearing(f[0], f[2], deg)) return true;
     }
+    if (!g_b) return false;
     uintptr_t m = g_ml && g_ml->Controlled ? g_ml->Controlled(site) : 0;
     int32_t player = 0; int64_t walkers = 0; uintptr_t w = 0;
     if (Rd(site + g_b->player, &player) && Rd(site + g_b->walkers, &walkers)) w = MachineAt(site, (int64_t)player + walkers);
