@@ -1037,9 +1037,11 @@ static void Update(uintptr_t site) {
             g_hud.bearing = std::fmod(std::atan2(dx, -dz) * 180.0 / 3.14159265358979 + 360.0, 360.0);
             double dy; std::string on;
             g_hud.here = stake::Elevation(g_design, p[0], p[2], g_roadHalf, &dy, &on);
-            float gh = 0;                                         // the game's own height of the selected colour here
-            g_hud.gameH = g_live && ft.area >= 0 && gfn::Height(g_areas, ft.area, p[0], p[2], &gh);
-            g_hud.gameHv = gh; snprintf(g_hud.gameHOn, sizeof g_hud.gameHOn, "%s", ft.name.c_str());
+            // the game's own height of the feature you stand on (the one HERE uses), to compare the two
+            float gh = 0; int onArea = -1;
+            for (auto& f2 : g_design.f) if (g_hud.here && f2.name == on) onArea = f2.area;
+            g_hud.gameH = g_live && onArea >= 0 && gfn::Height(g_areas, onArea, p[0], p[2], &gh);
+            g_hud.gameHv = gh; snprintf(g_hud.gameHOn, sizeof g_hud.gameHOn, "%s", on.c_str());
             g_hud.hereDesign = dy; snprintf(g_hud.hereOn, sizeof g_hud.hereOn, "%s", on.c_str());
         }
     }
@@ -1501,6 +1503,7 @@ static void OnFrame(uintptr_t site) {
                 else { snprintf(v, sizeof v, "%s %.2f", d > 0 ? "CUT" : "FILL", std::fabs(d)); Row(dl, "HERE", v, d > 0 ? kRed : IM_COL32(40, 80, 160, 255)); }
             } else Row(dl, "HERE", "off design");
             if (h.gameH) {                                         // gamefn T2: the game's design height, selected colour
+                if (h.here) { snprintf(v, sizeof v, "%.3f", h.hereDesign); Row(dl, "OURS HERE", v); }
                 snprintf(v, sizeof v, "%.3f", h.gameHv); Row(dl, "GAME DESIGN", v, IM_COL32(120, 60, 160, 255));
                 if (h.ground) { double d = h.elev - h.gameHv; snprintf(v, sizeof v, "%s %.2f", d > 0 ? "CUT" : "FILL", std::fabs(d)); Row(dl, "GAME HERE", v, IM_COL32(120, 60, 160, 255)); }
             }
