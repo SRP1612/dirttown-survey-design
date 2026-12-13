@@ -33,6 +33,7 @@ struct Hud {
     int radiusIdx = 2;
     float spacing = 1;
     double e0 = 0, n0 = 0;
+    int corner = 0;                       // 0 top left, 1 top right, 2 bottom left, 3 bottom right
     bool job = false; size_t done = 0, total = 0; bool writing = false;
     char msg[160] = "";
     ULONGLONG msgUntil = 0;
@@ -271,7 +272,7 @@ static uintptr_t g_site = 0;
 static double g_anchorX = 0, g_anchorZ = 0; static bool g_anchor = false;
 static std::string g_shotDir, g_shotName; static int g_shotN = 0;
 static Grid g_job; static size_t g_jobNext = 0; static bool g_jobOn = false;
-static ULONGLONG g_nextSettings = 0;
+static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
 static double g_e0 = 0, g_n0 = 0; static float g_spacing = 1; static int g_radiusIdx = 2;
 
 static void StartJob(uintptr_t site, double px, double pz) {
@@ -357,6 +358,10 @@ static void Update(uintptr_t site) {
         g_nextSettings = now + 1000;
         g_e0 = SettingNum("origin easting", 0); g_n0 = SettingNum("origin northing", 0);
         g_spacing = float(std::clamp(SettingNum("survey spacing", 1), 0.25, 10.0));
+        std::string c = SettingStr("hud corner");
+        for (auto& ch : c) ch = (char)tolower((unsigned char)ch);
+        g_corner = c.find("bottom") != std::string::npos ? (c.find("right") != std::string::npos ? 3 : 2)
+                                                          : (c.find("right") != std::string::npos ? 1 : 0);
     }
     double p[3];
     bool have = ml->PlayerPos(site, p) != 0;
@@ -390,7 +395,7 @@ static void Update(uintptr_t site) {
     if (have) { g_hud.x = p[0]; g_hud.y = p[1]; g_hud.z = p[2]; }
     g_hud.elev = elev; g_hud.headingOk = hok; g_hud.heading = hd; g_hud.headingTravel = travel;
     g_hud.shots = g_shotDir.empty() ? 0 : g_shotN; g_hud.radiusIdx = g_radiusIdx; g_hud.spacing = g_spacing;
-    g_hud.e0 = g_e0; g_hud.n0 = g_n0;
+    g_hud.e0 = g_e0; g_hud.n0 = g_n0; g_hud.corner = g_corner;
     g_hud.job = g_jobOn; g_hud.done = g_jobNext; g_hud.total = g_jobOn ? g_job.y.size() : 0;
     ReleaseSRWLockExclusive(&g_lk);
 }
@@ -451,7 +456,10 @@ static void OnFrame(uintptr_t site) {
     using namespace paper;
     const float k = S();
     ImGuiIO& io = ImGui::GetIO();
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 18 * k, std::max(ml->NoticeBottom(), 90 * k) + 12 * k), ImGuiCond_Always, ImVec2(1, 0));
+    const bool right = h.corner & 1, bottom = h.corner & 2;
+    const float top = std::max(ml->NoticeBottom(), 60 * k) + 12 * k;      // below the notes at the top
+    ImGui::SetNextWindowPos(ImVec2(right ? io.DisplaySize.x - 18 * k : 18 * k, bottom ? io.DisplaySize.y - 18 * k : top),
+                            ImGuiCond_Always, ImVec2(right ? 1.0f : 0.0f, bottom ? 1.0f : 0.0f));
     ImGui::SetNextWindowSize(ImVec2(270 * k, 0));
     ImGui::SetNextWindowBgAlpha(0);
     const ImGuiWindowFlags fl = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |

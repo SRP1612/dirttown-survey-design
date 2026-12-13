@@ -15,6 +15,11 @@ default = "Ctrl+U"
 help = "Shows or hides the survey slip (E, N, elevation, heading)."
 
 [[setting]]
+name = "hud corner"
+default = "top left"
+help = "Where the survey slip sits: top left, top right, bottom left or bottom right."
+
+[[setting]]
 name = "spot shot"
 default = "Ctrl+K"
 help = "Records the ground where you stand (or under your machine) as a point."
