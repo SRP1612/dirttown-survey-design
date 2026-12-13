@@ -366,7 +366,7 @@ static bool LiveSticks(stake::Design* d, uint64_t* sig) {
 // ------------------------------------------------------------------ editing the game's sticks
 // Writes straight into the live records: a stick's height is base + steps x 0.02 m, as the game's own F / scroll
 // sets it, so an edit changes steps and mark and keeps base. Every edit first keeps the old values for undo.
-struct Was { int area, idx; float mark; int32_t steps; };
+struct Was { int area, idx; stake::Stick old; };
 static std::vector<std::vector<Was>> g_undo;               // newest last
 static bool StickPtr(int area, int idx, stake::Stick** out) {
     if (!g_areas || area < 0 || area > 7 || idx < 0) return false;
@@ -382,6 +382,20 @@ static bool PokeMark(stake::Stick* s, float mark, int32_t steps) {
 static bool PeekStick(const stake::Stick* s, stake::Stick* out) {
     __try { *out = *s; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
+static bool PokeStick(stake::Stick* s, const stake::Stick& v) {   // place and height; the id stays the game's
+    __try { s->x = v.x; s->z = v.z; s->mark = v.mark; s->base = v.base; s->steps = v.steps; return true; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+// move a stick (area, index in the game's order) to x, z and, when height is finite, that height; one undo step
+static bool MoveStick(int area, int idx, double x, double z, double height) {
+    stake::Stick* p; stake::Stick cur;
+    if (!StickPtr(area, idx, &p) || !PeekStick(p, &cur)) return false;
+    stake::Stick v = cur; v.x = float(x); v.z = float(z);
+    if (std::isfinite(height)) { v.steps = (int32_t)std::lround((height - cur.base) / 0.02); v.mark = cur.base + v.steps * 0.02f; }
+    if (!PokeStick(p, v)) return false;
+    g_undo.push_back({{area, idx, cur}}); if (g_undo.size() > 50) g_undo.erase(g_undo.begin());
+    return true;
+}
 // set sticks (area, index in the game's order) to heights, snapped to the game's 0.02 m steps; one undo step
 static int SetHeights(const std::vector<std::pair<std::pair<int, int>, double>>& to) {
     std::vector<Was> undo; int n = 0;
@@ -391,7 +405,7 @@ static int SetHeights(const std::vector<std::pair<std::pair<int, int>, double>>&
         int32_t steps = (int32_t)std::lround((t.second - cur.base) / 0.02);
         float mark = cur.base + steps * 0.02f;
         if (steps == cur.steps) continue;
-        if (PokeMark(p, mark, steps)) { undo.push_back({t.first.first, t.first.second, cur.mark, cur.steps}); n++; }
+        if (PokeMark(p, mark, steps)) { undo.push_back({t.first.first, t.first.second, cur}); n++; }
     }
     if (!undo.empty()) { g_undo.push_back(std::move(undo)); if (g_undo.size() > 50) g_undo.erase(g_undo.begin()); }
     return n;
@@ -399,10 +413,77 @@ static int SetHeights(const std::vector<std::pair<std::pair<int, int>, double>>&
 static void Undo() {
     if (g_undo.empty()) { Say("Nothing to undo"); return; }
     int n = 0;
-    for (auto& w : g_undo.back()) { stake::Stick* p; if (StickPtr(w.area, w.idx, &p) && PokeMark(p, w.mark, w.steps)) n++; }
+    for (auto& w : g_undo.back()) { stake::Stick* p; if (StickPtr(w.area, w.idx, &p) && PokeStick(p, w.old)) n++; }
     g_undo.pop_back();
     Say("Undone: %d stick(s) back", n);
 }
+static std::vector<stake::P> RoadCurve(const std::vector<stake::P>& p, int per);
+
+// Every feature of the design shown now (the game's live sticks, or the design file) written for Civil 3D:
+// LandXML feature lines (PlanFeatures, "GreenPad" / "BlackRoad", pads closed) that Civil 3D imports and
+// dt_sticks.py import reads back, a PNEZD csv with "GREEN PAD" descriptions, and dt_sticks.py's own csv.
+static void ExportDesign() {
+    if (!g_design.Stakes()) { Say("Export: no design or sticks to write"); return; }
+    SiteInfo si = ReadSite();
+    const std::string name = Slug(si.name) + "_design_" + Stamp(), dir = OutputRoot() + "\\" + name;
+    if (!MakeDir(dir)) { Say("Export: cannot make %s", dir.c_str()); return; }
+    FILE* x = fopen((dir + "\\" + name + ".xml").c_str(), "w");
+    FILE* c = fopen((dir + "\\" + name + ".csv").c_str(), "w");
+    FILE* g = fopen((dir + "\\" + name + ".sticks.csv").c_str(), "w");
+    if (!x || !c || !g) { if (x) fclose(x); if (c) fclose(c); if (g) fclose(g); Say("Export: cannot write in %s", dir.c_str()); return; }
+    SYSTEMTIME t; GetLocalTime(&t);
+    fprintf(x, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+               "<LandXML xmlns=\"http://www.landxml.org/schema/LandXML-1.2\" version=\"1.2\" date=\"%04d-%02d-%02d\" time=\"%02d:%02d:%02d\">\n"
+               "  <Units><Metric areaUnit=\"squareMeter\" linearUnit=\"meter\" volumeUnit=\"cubicMeter\" temperatureUnit=\"celsius\" pressureUnit=\"milliBars\" angularUnit=\"decimal degrees\" directionUnit=\"decimal degrees\"/></Units>\n"
+               "  <Application name=\"Survey and Design (Dirt Town mod)\" version=\"0.3\"/>\n"
+               "  <PlanFeatures name=\"%s\">\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, name.c_str());
+    fprintf(g, "colour,mode,x,z,elev\n");
+    int pn = 1;
+    for (auto& ft : g_design.f) {
+        std::string col = ft.area >= 0 ? stake::kStickCol[ft.area] : ft.name, nm;
+        for (char ch : col) if (ch != ' ') nm += ch;
+        nm += ft.area >= 0 ? (ft.pad ? "Pad" : "Road") : "";
+        std::vector<stake::P> pts(ft.pts);
+        if (!ft.pad) std::sort(pts.begin(), pts.end(), [](const stake::P& a, const stake::P& b) { return a.n < b.n; });
+        if (ft.pad && pts.size() > 2) pts.push_back(pts.front());            // a pad as a closed feature line
+        fprintf(x, "    <PlanFeature name=\"%s\">\n      <CoordGeom>\n", nm.c_str());
+        for (size_t i = 0; i + 1 < pts.size(); i++)
+            fprintf(x, "        <Line><Start>%.4f %.4f %.4f</Start><End>%.4f %.4f %.4f</End></Line>\n",
+                    -pts[i].z + g_n0, pts[i].x + g_e0, pts[i].y, -pts[i + 1].z + g_n0, pts[i + 1].x + g_e0, pts[i + 1].y);
+        fprintf(x, "      </CoordGeom>\n    </PlanFeature>\n");
+        std::string desc = stake::Lower(col); for (auto& ch : desc) ch = (char)toupper((unsigned char)ch);
+        desc += ft.pad ? " PAD" : " ROAD";
+        const size_t m = ft.pad && pts.size() > 3 ? pts.size() - 1 : pts.size();
+        for (size_t i = 0; i < m; i++) {
+            fprintf(c, "%d,%.4f,%.4f,%.4f,%s %d\n", pn++, -pts[i].z + g_n0, pts[i].x + g_e0, pts[i].y, desc.c_str(), pts[i].n ? pts[i].n : int(i + 1));
+            fprintf(g, "%s,%s,%.4f,%.4f,%.4f\n", stake::Lower(col).c_str(), ft.pad ? "pad" : "road", pts[i].x, pts[i].z, pts[i].y);
+        }
+    }
+    fprintf(x, "  </PlanFeatures>\n</LandXML>\n");
+    fclose(x); fclose(c); fclose(g);
+    if (FILE* f = fopen((dir + "\\run_info.txt").c_str(), "w")) {
+        fprintf(f, "command  in game: export design\nsite     %s\nsource   %s\nwhen     %s\norigin   E0 %g  N0 %g   (easting = x + E0, northing = -z + N0)\n"
+                   "files    %s.xml (LandXML feature lines), %s.csv (PNEZD), %s.sticks.csv (dt_sticks.py)\n",
+                si.name.c_str(), g_designPath.c_str(), Stamp().c_str(), g_e0, g_n0, name.c_str(), name.c_str(), name.c_str());
+        fclose(f);
+    }
+    Say("Design exported: %zu feature(s), %zu stick(s) to %s", g_design.f.size(), g_design.Stakes(), name.c_str());
+}
+
+// the nearest point to (x, z) on a polyline, with its height
+static bool NearestOn(const std::vector<stake::P>& c, double x, double z, stake::P* out, double* dist) {
+    double best = 1e300;
+    for (size_t i = 0; i + 1 < c.size(); i++) {
+        const auto &a = c[i], &b = c[i + 1];
+        double vx = b.x - a.x, vz = b.z - a.z, L = vx * vx + vz * vz;
+        double t = L > 0 ? std::clamp(((x - a.x) * vx + (z - a.z) * vz) / L, 0.0, 1.0) : 0;
+        double px = a.x + vx * t, pz = a.z + vz * t, d = std::hypot(x - px, z - pz);
+        if (d < best) { best = d; *out = {px, pz, a.y + (b.y - a.y) * t}; }
+    }
+    *dist = best;
+    return best < 1e300;
+}
+
 static bool g_keysCard = false;                            // the card of every key ("show keys")
 static bool g_typing = false; static std::string g_typed; static ULONGLONG g_typedAt = 0;
 // A height typed on the numpad (Num5 opens it): read straight from the keys, so the game's own number keys (its
@@ -447,10 +528,11 @@ static void TypeKeys() {
     else Say("%c%d: %.2f", ft.name.empty() ? '?' : ft.name[0], q.n, got);
 }
 
-static void EditKeys() {
+static void EditKeys(bool have, const double* pos) {
     const bool up = ml->KeyPressed(MOD, "raise stake"), down = ml->KeyPressed(MOD, "lower stake");
     const bool level = ml->KeyPressed(MOD, "level colour"), grade = ml->KeyPressed(MOD, "grade road"), undo = ml->KeyPressed(MOD, "undo edit");
-    if (!(up || down || level || grade || undo) || g_typing) return;
+    const bool here = ml->KeyPressed(MOD, "move stake here"), snap = ml->KeyPressed(MOD, "snap to curve");
+    if (!(up || down || level || grade || undo || here || snap) || g_typing) return;
     if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
     if (undo) { Undo(); return; }
     size_t fi, pi;
@@ -458,6 +540,24 @@ static void EditKeys() {
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
     if (ft.area < 0 || !q.n) return;
     char tag = ft.name.empty() ? '?' : ft.name[0];
+    if (here) {                                               // the stick to where you stand, its height kept
+        if (!have) return;
+        double d = std::hypot(pos[0] - q.x, pos[2] - q.z);
+        if (MoveStick(ft.area, q.n - 1, pos[0], pos[2], NAN)) Say("%c%d moved %.2f m to E %.3f  N %.3f", tag, q.n, d, pos[0] + g_e0, -pos[2] + g_n0);
+        return;
+    }
+    if (snap) {                                               // onto the curve through the road's other sticks
+        if (ft.pad) { Say("Snap to curve: roads only"); return; }
+        std::vector<stake::P> others;
+        for (auto& r : ft.pts) if (r.n != q.n) others.push_back(r);
+        std::sort(others.begin(), others.end(), [](const stake::P& a, const stake::P& b) { return a.n < b.n; });
+        if (others.size() < 2) { Say("Snap to curve: the road needs 2 other sticks"); return; }
+        std::vector<stake::P> c = others.size() >= 3 ? RoadCurve(others, 24) : others;
+        stake::P on; double d;
+        if (!NearestOn(c, q.x, q.z, &on, &d)) return;
+        if (MoveStick(ft.area, q.n - 1, on.x, on.z, on.y)) Say("%c%d snapped %.2f m onto the curve, height %.2f", tag, q.n, d, on.y);
+        return;
+    }
     if (up || down) {
         double step = std::clamp(std::round(SettingNum("edit step", 0.1) / 0.02) * 0.02, 0.02, 5.0);
         double to = q.y + (up ? step : -step);
@@ -673,7 +773,8 @@ static void Update(uintptr_t site) {
     }
 
     if (ml->KeyPressed(MOD, "show keys") && !typingNow) g_keysCard = !g_keysCard;
-    if (ns && !typingNow) EditKeys(); else if (ns) { bool t = g_typing; g_typing = true; EditKeys(); g_typing = t; }   // drain the presses
+    if (ns && !typingNow) EditKeys(have, p); else if (ns) { bool t = g_typing; g_typing = true; EditKeys(have, p); g_typing = t; }   // drain the presses
+    if (ml->KeyPressed(MOD, "export design") && !shift && !typingNow) ExportDesign();
 
     AcquireSRWLockExclusive(&g_lk);
     g_hud.on = on; g_hud.have = have; g_hud.ground = ground;
@@ -969,7 +1070,9 @@ static void KeysCard(float x, float y) {
         {"STAKEOUT", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"},
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
-        {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"}, {"", "undo edit", "undo"},
+        {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
+        {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto the curve"}, {"", "undo edit", "undo"},
+        {"", "export design", "export for Civil 3D"},
         {"", "show keys", "this card"}};
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(260 * k, 0));

@@ -81,3 +81,7 @@ Last updated: 2026-12-13, by Claude.
 - 2026-12-13 test round: typed height and level verified (G1 10.00, green pad levelled). Fixes after it: road curve
   and rings drawn yellow (white on a yellow road); typing deletes with Num- (Backspace opened the game's respawn
   dialog); next / previous stake stay in the selected colour by game number (1..N, wrap), Num1 changes colour.
+- v0.3.0 (built + installed, untested in game): Ctrl+E exports the shown sticks/design to <output>\<site>_design_<stamp>\
+  (.xml LandXML feature lines, .csv PNEZD, .sticks.csv for dt_sticks.py; the xml form re-imports with dt_sticks.py,
+  checked); Num4 moves the selected stick to the player; Num6 snaps a road stick onto the curve through the road's
+  other sticks (x, z and height). Undo now keeps whole records. Direction agreed: in-game loop first, Civil 3D optional.

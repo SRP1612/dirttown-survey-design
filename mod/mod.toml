@@ -2,7 +2,7 @@
 # Survey and Design: an on-screen survey HUD, spot shots and area surveys for Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.2.0"
+version = "0.3.0"
 author = "Stickypow"
 description = "Survey HUD (E / N / elevation, compass), spot shots and area surveys written for Civil 3D."
 loader = "3.0"
@@ -89,6 +89,21 @@ help = "Editing: sets every stick of the selected stick's colour to its height (
 name = "grade road"
 default = "NumpadSlash"
 help = "Editing: a road's sticks between its first and last set to an even slope (a ramp)."
+
+[[setting]]
+name = "move stake here"
+default = "Numpad4"
+help = "Editing: moves the selected stick to where you stand (its height kept)."
+
+[[setting]]
+name = "snap to curve"
+default = "Numpad6"
+help = "Editing, roads: moves the selected stick onto the curve through the road's other sticks, at the curve's height."
+
+[[setting]]
+name = "export design"
+default = "Ctrl+E"
+help = "Writes the sticks (or design) shown now as Civil 3D LandXML feature lines, a PNEZD csv and a dt_sticks.py csv."
 
 [[setting]]
 name = "undo edit"

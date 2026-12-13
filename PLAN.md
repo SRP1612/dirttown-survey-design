@@ -16,12 +16,17 @@ One code mod (C++ DLL, `mod/`) plus two Python tools (`tools/`). Verified in gam
 
 Built, waiting for the in-game test: road curve guide (dashed curve + rings every 5 m), typed height (Num5), key card (Num.).
 
+## Direction (2026-12-13)
+
+The goal is the **whole loop in game**: survey, design, stake, grade, check, with no outside program. Civil 3D stays
+as an option (export / import both work) for people who have it and for fun, but nothing new depends on it.
+
 ## Next, easiest first
 
 | # | What | Why | How | Size |
 |---|---|---|---|---|
-| 1 | **Export the live sticks** to LandXML feature lines + PNEZD (one key) | Closes the loop the other way: a design roughed out in game opens in Civil 3D | the same writer code as the surveys; names "GreenPad", "BlackRoad" so `dt_sticks.py import` reads them back | small |
-| 2 | **Move a stick**: "move selected stick to where I stand" and "snap selected stick to the nearest curve ring" (x, z and height) | The game has no drag-move; with snap, rough placement + one key = a stick exactly on the curve | write x, z into the live record (as heights now); check the game's ghost lines follow | small |
+| 1 | ~~Export the live sticks~~ (built: Ctrl+E, LandXML + PNEZD + dt_sticks csv) | optional Civil 3D round trip | | done |
+| 2 | ~~Move a stick~~ (built: Num4 here, Num6 snap to curve) **Move a stick**: "move selected stick to where I stand" and "snap selected stick to the nearest curve ring" (x, z and height) | The game has no drag-move; with snap, rough placement + one key = a stick exactly on the curve | write x, z into the live record (as heights now); check the game's ghost lines follow | small |
 | 3 | **Link order test** (experiment first): does the game chain a road by the array order or by nearest neighbour? | Players' top complaint: switchbacks cross-link | swap two records in memory and watch the ghost line; if order rules, add "move stick earlier / later in the chain" | small to test |
 | 4 | **Ground under the design**: cut / fill volume per pad and road on the slip | How much dirt; ties to the game's haul jobs | grid sample of ground (DtGround) vs design surface inside each pad / along each road at road half width | medium |
 | 5 | **Map window** (phase 5): plan view, existing contours from the in-process ground lookup, design lines and sticks, click to select a stick, draw a polygon to survey | Overview without walking; the base for designing on a map | ImGui window with FreeMouse, marching-squares contours | medium |
