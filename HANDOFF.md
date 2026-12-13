@@ -77,3 +77,4 @@ Last updated: 2026-12-13, by Claude.
   Num0 undo. The player's ini was edited to match (the loader keeps players' lines).
 - Road curves (untested): dashed centripetal Catmull-Rom through each road's sticks + rings every "curve stick
   spacing" m (5) where extra sticks would make the game's straight legs follow it. Settings "road curves" on/off.
+- "show keys" (Num.): a paper card beside the slip listing every key as the ini has it (ml->KeyName).

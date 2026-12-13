@@ -403,6 +403,7 @@ static void Undo() {
     g_undo.pop_back();
     Say("Undone: %d stick(s) back", n);
 }
+static bool g_keysCard = false;                            // the card of every key ("show keys")
 static bool g_typing = false; static std::string g_typed; static ULONGLONG g_typedAt = 0;
 // A height typed on the numpad (Num5 opens it): read straight from the keys, so the game's own number keys (its
 // tools) are never involved. Numpad digits and Num. type, Num- a minus at the start, Backspace deletes, Enter sets,
@@ -659,6 +660,7 @@ static void Update(uintptr_t site) {
         }
     }
 
+    if (ml->KeyPressed(MOD, "show keys") && !typingNow) g_keysCard = !g_keysCard;
     if (ns && !typingNow) EditKeys(); else if (ns) { bool t = g_typing; g_typing = true; EditKeys(); g_typing = t; }   // drain the presses
 
     AcquireSRWLockExclusive(&g_lk);
@@ -944,13 +946,47 @@ static void DrawWorld(uintptr_t site, size_t selected) {
     }
 }
 
+// every key of the mod, as the player's settings have them now
+static void KeysCard(float x, float y) {
+    using namespace paper;
+    const float k = S();
+    static const struct { const char* group; const char* name; const char* what; } rows[] = {
+        {"SURVEY", "show hud", "survey slip"}, {"", "spot shot", "spot shot"}, {"", "area survey", "area survey"},
+        {"", "radius up", "area bigger"}, {"", "radius down", "area smaller"}, {"", "show in world", "design in world"},
+        {"STAKEOUT", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
+        {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"},
+        {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
+        {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"}, {"", "undo edit", "undo"},
+        {"", "show keys", "this card"}};
+    ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(260 * k, 0));
+    ImGui::SetNextWindowBgAlpha(0);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14 * k, 10 * k));
+    if (ImGui::Begin("##survey_design_keys", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
+                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus)) {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
+        dl->PushClipRectFullScreen(); Paper(dl, wp, ImVec2(wp.x + ws.x, wp.y + ws.y)); dl->PopClipRect();
+        { Font f(fBlack, kSection); ImGui::TextUnformatted("KEYS"); }
+        for (auto& r : rows) {
+            if (r.group[0]) { Rule(); Font f(fBlack, kCaps); ImGui::TextUnformatted(r.group); }
+            char key[32] = ""; ml->KeyName(MOD, r.name, key, sizeof key);
+            Row(dl, r.what, key[0] ? key : "none", key[0] ? kInk : kMuted);
+        }
+        Rule();
+        Note("Numpad keys need Num Lock on. Change keys in mod_configs\\survey_design.ini.");
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
+}
+
 static void OnFrame(uintptr_t site) {
     if (!site) return;
     Update(site);
     if (ml->KeyPressed(MOD, "show in world")) { g_world = !g_world; Say("Design in the world: %s", g_world ? "on" : "off"); }
     Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
     if (h.typing) h.on = true;                                   // the entry shows on the slip
-    if (!h.on && !(g_world && h.design)) return;
+    if (!h.on && !(g_world && h.design) && !g_keysCard) return;
     MLImGui g;
     if (!ml->ImGui(&g)) return;
     paper::Begin(g);
@@ -961,6 +997,11 @@ static void OnFrame(uintptr_t site) {
                          ImGuiWindowFlags_NoBringToFrontOnFocus))
             DrawWorld(site, h.stakeIdx);
         ImGui::End();
+    }
+    if (g_keysCard) {                                            // beside the slip, on the side away from its corner
+        ImGuiIO& io2 = ImGui::GetIO(); const float k2 = paper::S();
+        const float top2 = std::max(ml->NoticeBottom(), 60 * k2) + 12 * k2;
+        KeysCard((h.corner & 1) ? io2.DisplaySize.x - 18 * k2 - 270 * k2 - 12 * k2 - 260 * k2 : 18 * k2 + 270 * k2 + 12 * k2, top2);
     }
     if (!h.on) return;
     using namespace paper;

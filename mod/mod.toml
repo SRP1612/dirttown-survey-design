@@ -16,6 +16,11 @@ default = "Ctrl+U"
 help = "Shows or hides the survey slip (E, N, elevation, heading)."
 
 [[setting]]
+name = "show keys"
+default = "NumpadDot"
+help = "Shows or hides a card of every key this mod uses."
+
+[[setting]]
 name = "hud corner"
 default = "top left"
 help = "Where the survey slip sits: top left, top right, bottom left or bottom right."
