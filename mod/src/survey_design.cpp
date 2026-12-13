@@ -308,18 +308,66 @@ static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
 static bool g_fromSticks = false, g_live = false; static uint64_t g_liveSig = 0;
 static stake::Design g_design; static std::string g_designPath; static FILETIME g_designTime = {};
 static bool g_curves = true; static double g_curveSpacing = 5, g_curveR = 15;   // road alignments (settings)
-static std::vector<align::Alignment> g_align;              // every road of 3+ sticks, rebuilt each frame
+static std::vector<align::Alignment> g_align;              // every road with a bend or a tie-in, rebuilt each frame
 static std::map<uint64_t, double> g_radius;                 // a bend's chosen radius, by (colour, stick id)
-static uint64_t BendKey(int area, const stake::P& q) { return (uint64_t(uint32_t(area + 1)) << 32) | (q.id ? q.id : uint32_t(q.n)); }
+// a bend's key: the colour (or, for a design file, the feature) and the stick's id (or game number)
+static uint64_t BendKey(int area, size_t fi, const stake::P& q) {
+    uint64_t hi = area >= 0 ? uint64_t(area + 1) : uint64_t(1000 + fi);
+    return (hi << 32) | (q.id ? q.id : uint32_t(q.n));
+}
+// Forks and junctions: a road whose first (or last) stick sits on another road (within 1 m of its straight legs)
+// leaves (or joins) that road on a tangent. The other road's direction there is the way that turns least into this
+// road; its grade along that way and how far it runs (back from the tie for a start, on from it for an end) go in.
+static std::vector<stake::P> RoadOrder(const stake::Feature& ft) {
+    std::vector<stake::P> p(ft.pts);
+    std::stable_sort(p.begin(), p.end(), [](const stake::P& a, const stake::P& b) { return a.n < b.n; });
+    return p;
+}
+static align::Tie FindTie(size_t self, const stake::P& at, double hx, double hz, bool start) {
+    align::Tie best; double bestD = 1.0;
+    for (size_t j = 0; j < g_design.f.size(); j++) {
+        const auto& o = g_design.f[j];
+        if (j == self || o.pad || o.pts.size() < 2) continue;
+        auto p = RoadOrder(o);
+        std::vector<double> run(p.size(), 0.0);                // distance along the other road to each stick
+        for (size_t k = 1; k < p.size(); k++) run[k] = run[k - 1] + std::hypot(p[k].x - p[k - 1].x, p[k].z - p[k - 1].z);
+        for (size_t k = 0; k + 1 < p.size(); k++) {
+            double ex = p[k + 1].x - p[k].x, ez = p[k + 1].z - p[k].z, L = std::hypot(ex, ez);
+            if (L < 0.05) continue;
+            double t = std::clamp(((at.x - p[k].x) * ex + (at.z - p[k].z) * ez) / (L * L), 0.0, 1.0);
+            double d = std::hypot(p[k].x + ex * t - at.x, p[k].z + ez * t - at.z);
+            if (d >= bestD) continue;
+            double ux = ex / L, uz = ez / L, g = (p[k + 1].y - p[k].y) / L, s = run[k] + L * t;
+            // a start leaves the other road going the way of this road's first leg; an end arrives with its last
+            bool fwd = (ux * hx + uz * hz) >= 0;
+            align::Tie tie; tie.on = true; tie.to = o.name;
+            tie.dx = fwd ? ux : -ux; tie.dz = fwd ? uz : -uz; tie.grade = fwd ? g : -g;
+            // room for the curve: along the other road behind the tie (start) or ahead of it (end)
+            tie.avail = (start == fwd) ? s : run.back() - s;
+            if (tie.avail < 0.5) continue;                     // the very end of the other road: nothing to bend from
+            best = tie; bestD = d;
+        }
+    }
+    return best;
+}
 static void BuildAlignments() {
     g_align.clear();
     if (!g_curves) return;
     for (size_t i = 0; i < g_design.f.size(); i++) {
         const auto& ft = g_design.f[i];
-        if (ft.pad || ft.pts.size() < 3) continue;
+        if (ft.pad || ft.pts.size() < 2) continue;
+        auto p = RoadOrder(ft);
+        align::Tie ts, te;
+        size_t m = p.size();
+        if (std::hypot(p[1].x - p[0].x, p[1].z - p[0].z) > 0.05)
+            ts = FindTie(i, p[0], p[1].x - p[0].x, p[1].z - p[0].z, true);
+        if (std::hypot(p[m - 1].x - p[m - 2].x, p[m - 1].z - p[m - 2].z) > 0.05)
+            te = FindTie(i, p[m - 1], p[m - 1].x - p[m - 2].x, p[m - 1].z - p[m - 2].z, false);
+        if (m < 3 && !ts.on && !te.on) continue;
         const int area = ft.area;
         g_align.push_back(align::Build(ft, i, [&](const stake::P& q) {
-            auto it = g_radius.find(BendKey(area, q)); return it != g_radius.end() ? it->second : g_curveR; }, g_curveSpacing));
+            auto it = g_radius.find(BendKey(area, i, q)); return it != g_radius.end() ? it->second : g_curveR; },
+            g_curveSpacing, 2, ts, te));
     }
 }
 static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static size_t g_stake = 0;
@@ -451,7 +499,7 @@ static void ExportDesign() {
     fprintf(x, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                "<LandXML xmlns=\"http://www.landxml.org/schema/LandXML-1.2\" version=\"1.2\" date=\"%04d-%02d-%02d\" time=\"%02d:%02d:%02d\">\n"
                "  <Units><Metric areaUnit=\"squareMeter\" linearUnit=\"meter\" volumeUnit=\"cubicMeter\" temperatureUnit=\"celsius\" pressureUnit=\"milliBars\" angularUnit=\"decimal degrees\" directionUnit=\"decimal degrees\"/></Units>\n"
-               "  <Application name=\"Survey and Design (Dirt Town mod)\" version=\"0.3\"/>\n"
+               "  <Application name=\"Survey and Design (Dirt Town mod)\" version=\"0.4\"/>\n"
                "  <PlanFeatures name=\"%s\">\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, name.c_str());
     fprintf(g, "colour,mode,x,z,elev\n");
     int pn = 1;
@@ -571,7 +619,7 @@ static void EditKeys(bool have, const double* pos) {
         double cur = b->want, to = cur;
         if (rup) { for (double r : R) if (r > cur + 1e-6) { to = r; break; } }
         else for (int i = int(sizeof R / sizeof *R) - 1; i >= 0; i--) if (R[i] < cur - 1e-6) { to = R[i]; break; }
-        g_radius[BendKey(ft.area, q)] = to;
+        g_radius[BendKey(ft.area, fi, q)] = to;
         Say("%c%d curve radius %g m", tag, q.n, to);
         return;
     }
@@ -708,6 +756,8 @@ static void Update(uintptr_t site) {
             if (dp.empty()) g_design = stake::Design();
             else {
                 g_design = fromSticks ? stake::LoadSticks(dp) : stake::Load(dp, g_e0, g_n0);
+                for (auto& ft : g_design.f)                  // design files: number the stakes in file order
+                    for (size_t k = 0; k < ft.pts.size(); k++) if (!ft.pts[k].n) ft.pts[k].n = int(k + 1);
                 if (g_design.error.empty()) Say("%s: %zu feature(s), %zu stake(s)", fromSticks ? "Sticks from the save" : "Design loaded", g_design.f.size(), g_design.Stakes());
                 else Say("Design: %s", g_design.error.c_str());
             }
@@ -1085,8 +1135,9 @@ static void KeysCard(float x, float y) {
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
         {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
-        {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"}, {"", "undo edit", "undo"},
-        {"", "export design", "export for Civil 3D"},
+        {"", "undo edit", "undo"},
+        {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
+        {"OTHER", "export design", "export for Civil 3D"},
         {"", "show keys", "this card"}};
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(260 * k, 0));

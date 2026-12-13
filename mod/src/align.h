@@ -22,6 +22,11 @@ struct Bend {
     std::string note;
 };
 struct Ring { stake::P p{}; int num = 0; std::string tag; };
+// A road end that sits on another road (a fork or a junction): the other road's direction there, the way that
+// turns least into this road, its grade along that direction (m per m), and how far that road runs back from the
+// tie point (the curve's PC must stay on it). The end stick then becomes a bend that leaves / joins the other road
+// on a tangent.
+struct Tie { bool on = false; double dx = 0, dz = 0, grade = 0, avail = 0; std::string to; };
 struct Alignment {
     int area = -1; size_t feature = 0; std::string name;
     std::vector<stake::P> pts;                  // the sticks, in road order, overlaps dropped
@@ -29,6 +34,7 @@ struct Alignment {
     std::vector<stake::P> path;                 // tangents and arcs, for drawing
     std::vector<Ring> rings;
     std::vector<std::string> warn;
+    bool tieStart = false, tieEnd = false;     // pts.front() / pts.back() is then a virtual point on the other road
 };
 
 constexpr double kPi = 3.14159265358979;
@@ -39,7 +45,7 @@ inline double Lerp(double a, double b, double f) { return a + (b - a) * f; }
 
 // radius(stick): the radius the player chose for that PI (or the default); spacing: metres between rings on arcs
 inline Alignment Build(const stake::Feature& ft, size_t feature, const std::function<double(const stake::P&)>& radius,
-                       double spacing, double minR = 2) {
+                       double spacing, double minR = 2, const Tie& tieS = Tie(), const Tie& tieE = Tie()) {
     Alignment a; a.area = ft.area; a.feature = feature; a.name = ft.name;
     const char tag = ft.name.empty() ? '?' : ft.name[0];
     std::vector<stake::P> p(ft.pts);
@@ -51,6 +57,16 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
             continue;
         }
         a.pts.push_back(q);
+    }
+    if (a.pts.size() >= 2 && tieS.on && tieS.avail > 0.05) {    // a virtual point back along the other road
+        const auto& S = a.pts.front();
+        stake::P v{S.x - tieS.dx * tieS.avail, S.z - tieS.dz * tieS.avail, S.y - tieS.grade * tieS.avail};
+        a.pts.insert(a.pts.begin(), v); a.tieStart = true;
+    }
+    if (a.pts.size() >= 2 && tieE.on && tieE.avail > 0.05) {    // and on along it from the end
+        const auto& E = a.pts.back();
+        a.pts.push_back({E.x + tieE.dx * tieE.avail, E.z + tieE.dz * tieE.avail, E.y + tieE.grade * tieE.avail});
+        a.tieEnd = true;
     }
     const size_t n = a.pts.size();
     if (n < 2) return a;
@@ -124,17 +140,29 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
         }
         a.rings.push_back({q, ++num, t});
     };
-    a.path.push_back(a.pts.front());
-    ring(a.pts.front(), "start");
+    auto tieNote = [&](Bend& b, const std::string& to) {
+        if (b.st == Ok || b.st == Reduced) b.note = (b.note.empty() ? "" : b.note + "; ") + "joins " + to + " on a tangent";
+    };
+    if (a.tieStart && !a.bends.empty()) tieNote(a.bends.front(), tieS.to);
+    if (a.tieEnd && !a.bends.empty()) tieNote(a.bends.back(), tieE.to);
+    // a tied end starts / stops at its curve's PC / PT on the other road (or at the stick when there is no curve)
+    const bool s0 = a.tieStart && !a.bends.empty(), e0 = a.tieEnd && !a.bends.empty();
+    if (s0) {
+        const Bend& b = a.bends.front();
+        if (!curved(b)) { a.path.push_back(b.pi); ring(b.pi, "tie"); }
+    } else { a.path.push_back(a.pts.front()); ring(a.pts.front(), "start"); }
     for (auto& b : a.bends) {
-        if (!curved(b)) { a.path.push_back(b.pi); continue; }
+        if (!curved(b)) { if (!((s0 && &b == &a.bends.front()) || (e0 && &b == &a.bends.back()))) a.path.push_back(b.pi); continue; }
         int seg = std::max(8, int(b.L / 0.5));
         for (int k = 0; k <= seg; k++) a.path.push_back(arc(b, double(k) / seg));
         int m = std::max(1, int(std::ceil(b.L / std::max(spacing, 0.5) - 1e-9)));
-        for (int k = 0; k <= m; k++) ring(arc(b, double(k) / m), k == 0 ? "PC" : k == m ? "PT" : "");
+        const bool first = s0 && &b == &a.bends.front(), last = e0 && &b == &a.bends.back();
+        for (int k = 0; k <= m; k++) ring(arc(b, double(k) / m), k == 0 ? (first ? "PC tie" : "PC") : k == m ? (last ? "PT tie" : "PT") : "");
     }
-    a.path.push_back(a.pts.back());
-    ring(a.pts.back(), "end");
+    if (e0) {
+        const Bend& b = a.bends.back();
+        if (!curved(b)) { a.path.push_back(b.pi); ring(b.pi, "tie"); }
+    } else { a.path.push_back(a.pts.back()); ring(a.pts.back(), "end"); }
     return a;
 }
 

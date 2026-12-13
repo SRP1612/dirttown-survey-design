@@ -13,3 +13,4 @@ mod/build/
 __pycache__/
 *.pyc
 mod/tests/build/
+dist/

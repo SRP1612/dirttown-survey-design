@@ -6,8 +6,8 @@ static stake::Feature F(std::initializer_list<std::array<double,3>> v) {
     for (auto& q : v) { stake::P p{q[0], q[1], q[2]}; p.n = ++n; p.id = n + 1; f.pts.push_back(p); }
     return f;
 }
-static void Show(const char* t, const stake::Feature& f, double R) {
-    auto a = align::Build(f, 0, [&](const stake::P&) { return R; }, 5);
+static void Show(const char* t, const stake::Feature& f, double R, align::Tie ts = {}, align::Tie te = {}) {
+    auto a = align::Build(f, 0, [&](const stake::P&) { return R; }, 5, 2, ts, te);
     printf("== %s (R %g): %zu bends, %zu rings, warn %zu\n", t, R, a.bends.size(), a.rings.size(), a.warn.size());
     for (auto& w : a.warn) printf("   warn: %s\n", w.c_str());
     for (auto& b : a.bends) printf("   PI %d st %d delta %.1f R %.2f T %.2f L %.2f pc (%.2f,%.2f,%.2f) pt (%.2f,%.2f,%.2f) c (%.2f,%.2f) %s\n",
@@ -22,4 +22,12 @@ int main() {
     Show("tight", F({{0,0,10},{1,0,10},{1,1,10}}), 10);
     Show("overlap", F({{0,0,10},{10,0,10},{10,0,10},{10,10,10}}), 5);
     Show("S two bends", F({{0,0,10},{20,0,10},{20,10,10},{40,10,10}}), 20);
+    // a branch from a main road running east along z = 0 (grade +2 %): the branch starts on it at x = 30 and goes
+    // north-east; tied, its first stick is a bend leaving the main road on a tangent (PC on z = 0, west of x = 30)
+    align::Tie t; t.on = true; t.dx = 1; t.dz = 0; t.grade = 0.02; t.avail = 30; t.to = "Black road";
+    Show("tie-in start", F({{30,0,10.6},{45,-15,11},{60,-15,11}}), 10, t);
+    // the same branch arriving: its last stick on the main road, joining eastward
+    align::Tie e; e.on = true; e.dx = 1; e.dz = 0; e.grade = 0.02; e.avail = 20; e.to = "Black road";
+    Show("tie-in end", F({{0,-15,11},{15,-15,11},{30,0,10.6}}), 10, {}, e);
+    Show("tie-in, 2 sticks", F({{30,0,10.6},{45,-15,11}}), 8, t);
 }

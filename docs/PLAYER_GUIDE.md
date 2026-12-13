@@ -1,0 +1,314 @@
+# Survey and Design: player guide
+
+Survey and Design adds surveying tools to Dirt Town: a survey slip that shows where you are, spot shots and area
+surveys, stakeout to grade sticks or a design, a design overlay drawn in the world, and editing of the game's grade
+sticks while you play. Two optional Python tools move surveys and designs to and from Civil 3D.
+
+All keys are listed in [KEYS.md](KEYS.md). In game, **Num.** (the numpad dot) shows a card with your own keys.
+
+## Install
+
+You need:
+
+- Dirt Town. The mod was tested on game 0.2.0, build `5c25db8fe242`. A game update can stop parts of it working.
+- [Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader) **3.0.0**.
+- Python 3.8 or newer, only if you want the two tools in `tools\`.
+
+Steps:
+
+1. Install the Mod Loader: put its `version.dll` next to `dirttown.exe`. To find that folder in Steam, right-click
+   Dirt Town, then **Manage** > **Browse local files**. This is `<game folder>` below.
+2. Close the game.
+3. From the release zip, copy the `survey_design` folder into `<game folder>\mods\`. You should end up with:
+
+   ```
+   <game folder>\mods\survey_design\mod.toml
+   <game folder>\mods\survey_design\survey_design.dll
+   ```
+
+4. Turn **Num Lock** on. Most keys are on the numpad, and with Num Lock off the numpad turns the camera instead.
+5. Start the game and load a site. The **SURVEY** slip appears in the top left.
+
+Keep the `tools` folder anywhere you like; it does not go in the game folder.
+
+### Settings
+
+Settings are in `<game folder>\mod_configs\survey_design.ini`, written the first time the game runs with the mod.
+Edit it in Notepad and save; the game picks up changes within a second. The ones you are most likely to change:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `hud corner` | `top left` | Which corner the slip sits in |
+| `stakeout from` | `design` | `sticks` (the game's grade sticks) or `design` (a file) |
+| `design file` | empty | Full path of a LandXML or PNEZD design |
+| `output folder` | empty | Where surveys and exports go; empty means `Documents\Dirt Town Surveys` |
+| `survey spacing` | `1` | Metres between area survey points (0.25 to 10) |
+| `edit step` | `0.1` | Metres one raise or lower moves a stick |
+| `road half width` | `4` | How far from a road's centreline counts as on the road, for cut / fill |
+| `road curves` | `on` | The curve guide on roads |
+| `curve radius` | `15` | Radius in metres a new bend starts with |
+| `curve stick spacing` | `5` | Metres between the numbered rings along a curve (1 to 100) |
+| `origin easting`, `origin northing` | `0` | False origin added to your coordinates |
+
+## The survey slip
+
+**Ctrl+U** shows or hides it.
+
+- **E, N**: easting and northing. In the game, east is +X and north is −Z.
+- **ELEV**: the ground height where you stand, or under your machine.
+- **HEADING** and the compass: the way the camera looks. A `~` after the number means it is taken from your
+  direction of travel instead.
+- **SHOTS** and **AREA**: how many spot shots you have taken, and the size and spacing of the next area survey.
+
+The slip gains a **STAKEOUT** block once you have sticks or a design loaded (see below).
+
+## Spot shots
+
+1. Walk or drive to the point.
+2. Press **Ctrl+K**. A note shows the shot number, E, N and elevation.
+3. Repeat for more points.
+
+Shots go in `<output folder>\<site>_shots_<date-time>\`:
+
+| File | Contents |
+|---|---|
+| `<name>.csv` | PNEZD (point, northing, easting, elevation, description), for Civil 3D |
+| `<name>.game.csv` | The same points in game coordinates |
+| `run_info.txt` | Site, time and origin |
+
+## Area surveys
+
+1. Stand in the middle of the area.
+2. Pick the size with **Ctrl+PageUp** / **Ctrl+PageDown**: 10, 25, 50, 100 or 200 m each way from you.
+3. Press **Ctrl+L**. The slip shows progress; you can keep playing.
+4. Press **Ctrl+L** again if you want to stop. A stopped survey writes no files.
+
+The square is trimmed to the map. Results go in `<output folder>\<site>_here_<spacing>m_<date-time>\`:
+
+| File | Contents |
+|---|---|
+| `<name>.csv` | PNEZD points |
+| `<name>.xml` | LandXML TIN surface (Civil 3D: **Insert > LandXML**) |
+| `<name>.asc` | Elevation grid (Civil 3D: **Create Surface from DEM**, quicker on large areas) |
+| `<name>.png` | Shaded preview, north up |
+| `<name>.game.csv`, `run_info.txt` | Game coordinates and run details |
+
+## Survey the whole map (`dt_survey.py`)
+
+1. Start the game, load the site, and leave it loaded and **unpaused**.
+2. Open a terminal in the folder you unzipped.
+3. Check the map size and the time it will take:
+
+   ```powershell
+   python tools\dt_survey.py map --dry
+   ```
+
+4. Run the survey:
+
+   ```powershell
+   python tools\dt_survey.py map --spacing 1
+   ```
+
+   On a big map use `--spacing 2`, or add `--batch 10000` to go faster (the game hitches longer on each batch).
+5. The files are in `surveys\<site>_map_<spacing>m_<date-time>\` next to the `tools` folder.
+
+The tool can also do `area x0 z0 x1 z1`, `here --radius 60` and `shots points.csv`. If the game is not in the
+default Steam folder, add `--game "<game folder>"`. `python tools\dt_survey.py -h` lists every option.
+
+## Stakeout
+
+Stakeout guides you to a stick or design point and tells you the cut or fill where you stand.
+
+1. In `survey_design.ini`, choose the source:
+   - `stakeout from = sticks` to use the grade sticks on the site. They are read live from the game, or from the
+     loaded save if they cannot be found yet.
+   - `stakeout from = design` and `design file = <full path to your .xml or .csv>` to use a design file.
+2. Pick a stake:
+   - **Num3**: the nearest one.
+   - **Num9** / **Num7**: next / previous in the same colour.
+   - **Num1**: the first stake of the next colour.
+3. Follow the slip. The arrow points to the stake relative to where you are facing, with distance and bearing.
+4. Read **DESIGN** (the stake's height) and **HERE**:
+   - **CUT 0.25**: the ground is 0.25 m high.
+   - **FILL 0.25**: the ground is 0.25 m low.
+   - **ON GRADE**: within 0.03 m.
+   - **off design**: you are not inside a pad or within `road half width` of a road.
+
+Stakes are numbered in the order you placed them, so G1 is the first green stick. Colour letters are R red,
+B blue, Y yellow, G green, K black, P purple, p pink, C cyan.
+
+The height shown inside a pad is the mod's own estimate from the corner sticks. It matches a flat or evenly sloped
+pad; on an irregular pad the game's surface may differ.
+
+## The world overlay
+
+Press **Ctrl+O** to show or hide it (on by default). It shows every colour of your sticks or design at once:
+
+- a line at design height (pads closed, roads in stick order),
+- a post from the ground to each stick, with its number and height,
+- **CUT**, **FILL** or **ON GRADE** at each post,
+- each leg's length and slope (`+` climbs in stick order).
+
+The overlay draws through the terrain. Labels only show when you are reasonably close; the selected stick is
+circled and stays labelled from much further away.
+
+## Edit the game's sticks live
+
+Editing needs `stakeout from = sticks` and at least one stick placed with the game's stick tool. Changes appear in
+the game's own ghost lines at once. **Keep a copy of your save before heavy editing.**
+
+Select a stick first (**Num3**, **Num9**, **Num7**, **Num1**). Then:
+
+| To do this | Press |
+|---|---|
+| Raise / lower the stick by `edit step` | **Num8** / **Num2** |
+| Type an exact height | **Num5**, see below |
+| Set every stick of this colour to this height (flat pad) | **Num*** |
+| Give a road an even slope from its first to its last stick (3 or more sticks) | **Num/** |
+| Move the stick to where you stand, keeping its height | **Num4** |
+| Snap the stick onto a ring of another colour's road curve | **Num6** |
+| Undo (up to 50 edits) | **Num0** |
+| Show the key card | **Num.** |
+
+To type a height:
+
+1. Press **Num5**. The slip shows **SET HEIGHT**.
+2. Type the height with the numpad digits and **Num.**
+3. **Num-** deletes a character.
+4. Press **Enter** to set it, or **Num*** to cancel. It also cancels after 30 seconds without typing.
+
+Heights go in the game's 0.02 m steps. Do not use **Backspace**: it is the game's respawn key.
+
+Moving a stick here (**Num4**), snapping (**Num6**) and export (**Ctrl+E**) are newer and less tested than the
+other editing keys. Undo works for moves and snaps too. Undo history is cleared when you change site.
+
+## Road curves and alignment (new in 0.4)
+
+The game joins road sticks with straight lines. The alignment guide shows you where to put sticks so the road
+follows a proper curve.
+
+You use two colours:
+
+- a **guide road**: a few sticks that are read as **PIs** (points of intersection), where the straight sections
+  would meet;
+- the **real road**: another colour, placed stick by stick on the guide's rings.
+
+At each bend the mod draws a circular arc that leaves the incoming straight at the **PC** and joins the outgoing
+one at the **PT**. A road needs 3 or more sticks to get a curve.
+
+1. Place the guide road in one colour: the start, one stick at each bend's corner, and the end.
+2. Open the overlay (**Ctrl+O**). The straights and arcs are drawn in yellow (white for a yellow road), with
+   **numbered rings** at the start, each PC, points along each arc, each PT and the end. Each ring shows its height.
+3. Select the stick at a bend (**Num9** / **Num7**). The slip shows **BEND** (turn angle and radius) and **T / L**
+   (tangent and arc length).
+4. Press **Ctrl+Num8** for a bigger radius or **Ctrl+Num2** for a smaller one. The steps run from 3 m to 200 m.
+   New bends start at `curve radius` (15 m).
+5. Check the colour of each bend:
+
+   | Colour | Meaning | What to do |
+   |---|---|---|
+   | **Green** | The radius you asked for fits | Nothing |
+   | **Orange** | The radius was reduced to fit the legs | Accept it, or move the neighbouring sticks further away |
+   | **Red**: too tight | Under 2 m is all that fits | Move a neighbouring stick further away, as the hint says |
+   | **Red**: too sharp | The turn is over 150° | Add a stick to split the turn |
+
+6. Take the game's stick tool in **another colour** and place a stick near each ring, **in number order**.
+7. Select each new stick and press **Num6**. It moves onto the nearest ring (within 30 m), at the ring's place
+   and height. A ring is filled in once a stick of another colour stands on it.
+
+The radius you choose for a bend is not saved: after restarting the game, bends go back to `curve radius`.
+The radius keys are meant for grade sticks (`stakeout from = sticks`), not design files. Both colours count towards
+the game's limit of 256 sticks. Set `road curves = off` to hide the guide.
+
+## Export for Civil 3D
+
+1. Show the sticks or design you want (the `stakeout from` setting).
+2. Press **Ctrl+E**.
+3. Find `<output folder>\<site>_design_<date-time>\`:
+
+| File | Use |
+|---|---|
+| `<name>.xml` | LandXML feature lines (`GreenPad`, `BlackRoad`): Civil 3D **Insert > LandXML**, or import back with `dt_sticks.py` |
+| `<name>.csv` | PNEZD points with descriptions such as `GREEN PAD` |
+| `<name>.sticks.csv` | For `dt_sticks.py import` |
+
+## Import a Civil 3D design (`dt_sticks.py`)
+
+This writes grade sticks into a save file.
+
+### Draw and export in Civil 3D
+
+1. Draw feature lines in a site.
+2. Name each one with a **colour** and **road** or **pad**, for example `GreenPad` or `BlackRoad`.
+3. Choose **Output > Export to LandXML** and tick those feature lines.
+
+Every vertex becomes a stick, in line order. Arcs are split into chords of about 5 m. A PNEZD point export
+(description `GREEN PAD`) or a CSV with the header `colour,mode,easting,northing,elevation` also works.
+
+### Import
+
+1. **Close the game, or go to the main menu.** The game overwrites the loaded save when you leave a site.
+2. Find your save: `%APPDATA%\Dirt Town\<account>\saves\`. Make your own copy of it too.
+3. Run (PowerShell, one line). Using the same file as input and output updates the save you already load:
+
+   ```powershell
+   python tools\dt_sticks.py import "$env:APPDATA\Dirt Town\<account>\saves\<site>.save" design.xml "$env:APPDATA\Dirt Town\<account>\saves\<site>.save"
+   ```
+
+4. Load the save in the game.
+
+**Backups:** when the output file already exists, the tool first copies it to `backups\` next to the `tools`
+folder, named `<save>-<date-time>.save`. To undo an import, copy that file back.
+
+**Replacing and keeping:** each colour in the design replaces that colour's sticks. Other colours are left alone.
+`--keep` adds to the existing sticks instead.
+
+**Limits:** the game has one road or pad per colour (8 colours) and 256 sticks per map. A design with two feature
+lines of one colour, a colour that mixes road and pad, or more than 256 sticks in total is refused, and nothing is
+written.
+
+| Option | What it does |
+|---|---|
+| `--only green,black` | Import just those colours, to bring a big design in by stages |
+| `--force` | Write it even though it breaks a limit (the game may not handle it) |
+| `--keep` | Add to existing sticks instead of replacing |
+| `--origin E0 N0` | The false origin, if you use one |
+
+`python tools\dt_sticks.py list <file.save>` shows the sticks in a save.
+
+### Coordinates
+
+`easting = x + E0`, `northing = -z + N0`, `elevation = y`. If you want positive Civil 3D coordinates, use the same
+origin everywhere: `--origin` on both tools, and `origin easting` / `origin northing` in the mod's settings.
+
+## Troubleshooting
+
+**The mod does not appear.** Check that the Mod Loader note shows at the top when the game starts, and that
+`mod.toml` and `survey_design.dll` are directly in `<game folder>\mods\survey_design\`. Look for `survey_design`
+in `<game folder>\mods\modloader.log`.
+
+**Numpad keys do nothing, or turn the camera.** Turn **Num Lock** on.
+
+**A key does nothing, or does something else.** Another mod or the game may use it. Change the key in
+`survey_design.ini`; `none` turns a key off. Press **Num.** to see what is set now. Your own settings are kept when
+you update the mod, so an old line can differ from the new default.
+
+**The character respawned or a respawn box appeared.** **Backspace** is the game's respawn key. When typing a
+height, delete with **Num-**.
+
+**The slip says WORLD: no camera yet.** The overlay has not found the game's camera. Look around and wait a few
+seconds; the mod keeps searching. If it stays, look for `dt_game: camera` lines in `modloader.log` and include them
+in a bug report.
+
+**Editing says it works on the game's sticks.** Set `stakeout from = sticks` and place at least one stick with the
+game's stick tool.
+
+**Stakeout block is missing.** With `stakeout from = design`, `design file` must be the full path of a file that
+exists. With `sticks`, the site needs sticks.
+
+**ELEV shows `--`.** The mod did not recognise this game build, or you are off the map. `modloader.log` says which.
+
+**`dt_survey.py` says the game did not take the commands.** Load a site and unpause the game, then run it again.
+
+**Imported sticks vanished.** The game was still in the site and saved over your file. Restore from `backups\` if
+needed, go to the main menu, and import again.

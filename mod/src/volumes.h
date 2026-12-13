@@ -1,0 +1,348 @@
+// volumes.h - cut / fill quantities of a design (stakeout.h) against the existing ground, by the grid method:
+// cells of size c over the footprint, depth = ground - design at each cell centre, cut = sum of the positive depths
+// x c^2, fill = sum of the negative ones (reported as a positive volume).
+//
+// Design surface:
+//   top:    exactly stake::Elevation's rule - the first pad whose fan (from corner 0) holds the point, else the
+//           nearest road chain within roadHalf (so road ends are rounded). A cell has one owner: nothing counts twice.
+//   slopes: optional (off by default: how the game shapes the edges is not known yet). Beyond the pad edge / road
+//           shoulder a batter of run:rise (2 = 2:1) goes up (cut) or down (fill) until it meets the ground. Cut or
+//           fill is decided by the ground at the edge point; a cell further out than maxReach is left out.
+//
+// In a game frame: Job::Start copies the design (so the live one may change), then Step() reads a limited number of
+// ground points a frame until Done().
+#pragma once
+#include "stakeout.h"
+#include <chrono>
+#include <functional>
+#include <map>
+#include <utility>
+
+namespace vol {
+
+// ground height at (x, z); false (or a non-finite height) = no reading there
+using Ground = std::function<bool(float x, float z, float* y)>;
+
+struct Params {
+    double cell = 0.5;          // grid size, m
+    double roadHalf = 4;        // the road's flat top either side of the centreline, m (the mod's "road half width")
+    double cutSlope = 0;        // side slope in cut, run:rise; 0 = none
+    double fillSlope = 0;       // side slope in fill, run:rise; 0 = none
+    double maxReach = 20;       // how far beyond the edge a side slope is followed, m
+    double density = 1.6;       // t/m3, for the tonnes estimate
+};
+
+struct Totals {
+    double cut = 0, fill = 0;               // m3, both positive
+    double area = 0, slopeArea = 0;         // m2: the footprint (top), and the side slopes that have earthwork
+    double maxCut = 0, maxFill = 0;         // m
+    double cutTonnes = 0, fillTonnes = 0;   // cut / fill x density (no bulking or compaction)
+    size_t cells = 0;                       // footprint cells
+    size_t missing = 0;                     // footprint cells with no ground reading (not in cut / fill)
+    size_t missingBand = 0;                 // cells beside the footprint (slope reach) with no ground reading
+    size_t clipped = 0;                     // slope cells still not daylighted at maxReach: volumes are short
+    double Net() const { return cut - fill; }                       // + = spoil to haul away, - = to bring in
+    double NetTonnes() const { return cutTonnes - fillTonnes; }
+    double Tonnes() const { return cutTonnes + fillTonnes; }        // all the earth that has to be moved
+};
+struct FeatureReport : Totals { std::string name; bool pad = false; int colour = -1; };
+struct Report {
+    std::vector<FeatureReport> f;           // one per feature of the design, same order
+    Totals total;
+    size_t samples = 0;                     // ground lookups made
+    std::string error;
+};
+
+struct Hit {
+    int feature = -1;           // index into Design::f
+    bool slope = false;         // on a side slope, not the top
+    double y = 0;               // design height
+    double out = 0;             // m beyond the edge (slopes)
+};
+
+class Surface {
+public:
+    void Set(const stake::Design& d, const Params& pr) {
+        p_ = Sane(pr);
+        f_ = d.f;
+        prim_.clear();
+        all_.clear();
+        for (size_t fi = 0; fi < f_.size(); fi++) {
+            const auto& pts = f_[fi].pts;
+            if (f_[fi].pad) {
+                if (pts.size() < 3) continue;
+                Prim pm{true, int(fi), 0, pts[0].x, pts[0].z, pts[0].x, pts[0].z};
+                bool ok = true;
+                for (auto& q : pts) { ok = ok && Finite(q); pm.Grow(q); }
+                if (ok) prim_.push_back(pm);
+            } else {
+                for (size_t i = 0; i + 1 < pts.size(); i++) {
+                    if (!Finite(pts[i]) || !Finite(pts[i + 1])) continue;
+                    Prim pm{false, int(fi), i, pts[i].x, pts[i].z, pts[i].x, pts[i].z};
+                    pm.Grow(pts[i + 1]);
+                    prim_.push_back(pm);
+                }
+            }
+        }
+        for (size_t i = 0; i < prim_.size(); i++) all_.push_back(int(i));
+    }
+    const Params& Used() const { return p_; }
+    const std::vector<stake::Feature>& Features() const { return f_; }
+    bool Slopes() const { return (p_.cutSlope > 0 || p_.fillSlope > 0) && p_.maxReach > 0; }
+
+    // the design at any point, side slopes included (they need the ground); false = off the design
+    bool At(double x, double z, const Ground& ground, Hit* h) const {
+        *h = Hit();
+        if (Top(x, z, all_.data(), all_.size(), &h->feature, &h->y)) return true;
+        Edge e;
+        float g;
+        size_t n = 0;
+        if (!Slopes() || !NearestEdge(x, z, all_.data(), all_.size(), &e) || !Read(ground, x, z, &g, &n)) return false;
+        if (!Batter(e, g, ground, &n, &h->y)) return false;
+        h->feature = e.feature; h->slope = true; h->out = e.d;
+        return true;
+    }
+
+private:
+    friend class Job;
+    struct Prim {
+        bool pad; int feature; size_t seg;              // seg: a road's segment pts[seg]..pts[seg + 1]
+        double x0, z0, x1, z1;                          // bounding box
+        void Grow(const stake::P& q) { x0 = std::min(x0, q.x); z0 = std::min(z0, q.z); x1 = std::max(x1, q.x); z1 = std::max(z1, q.z); }
+    };
+    struct Edge { int feature = -1; double d = 0, y = 0, x = 0, z = 0; };   // the nearest edge point, d metres away
+
+    static bool Finite(const stake::P& q) { return std::isfinite(q.x) && std::isfinite(q.z) && std::isfinite(q.y); }
+    static Params Sane(Params p) {
+        const Params def;
+        auto fix = [](double v, double d, double lo, double hi) { return std::isfinite(v) ? std::clamp(v, lo, hi) : d; };
+        p.cell = fix(p.cell, def.cell, 0.1, 10);
+        p.roadHalf = fix(p.roadHalf, def.roadHalf, 0, 100);
+        p.cutSlope = fix(p.cutSlope, 0, 0, 20);
+        p.fillSlope = fix(p.fillSlope, 0, 0, 20);
+        p.maxReach = fix(p.maxReach, def.maxReach, 0, 200);
+        p.density = fix(p.density, def.density, 0, 20);
+        return p;
+    }
+    static bool Read(const Ground& ground, double x, double z, float* y, size_t* n) {
+        ++*n;
+        return ground && ground(float(x), float(z), y) && std::isfinite(*y);
+    }
+    // nearest point of a segment: the parameter 0..1 and the distance
+    static double Near(const stake::P& a, const stake::P& b, double x, double z, double* t) {
+        double vx = b.x - a.x, vz = b.z - a.z, L = vx * vx + vz * vz;
+        *t = L > 0 ? std::clamp(((x - a.x) * vx + (z - a.z) * vz) / L, 0.0, 1.0) : 0;
+        return std::hypot(x - (a.x + vx * *t), z - (a.z + vz * *t));
+    }
+    // stake::Elevation, over the prims given (in feature order), returning the feature's index
+    bool Top(double x, double z, const int* ids, size_t n, int* feature, double* y) const {
+        for (size_t k = 0; k < n; k++) {
+            const Prim& pm = prim_[ids[k]];
+            if (!pm.pad || x < pm.x0 - 0.01 || x > pm.x1 + 0.01 || z < pm.z0 - 0.01 || z > pm.z1 + 0.01) continue;
+            const auto& pts = f_[pm.feature].pts;
+            const stake::P& a = pts[0];
+            for (size_t i = 1; i + 1 < pts.size(); i++) {
+                const stake::P &b = pts[i], &c = pts[i + 1];
+                double den = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+                if (std::fabs(den) < 1e-9) continue;
+                double l1 = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / den;
+                double l2 = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / den, l3 = 1 - l1 - l2;
+                if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) { *feature = pm.feature; *y = l1 * a.y + l2 * b.y + l3 * c.y; return true; }
+            }
+        }
+        double best = p_.roadHalf;
+        bool got = false;
+        for (size_t k = 0; k < n; k++) {
+            const Prim& pm = prim_[ids[k]];
+            if (pm.pad) continue;
+            const stake::P &a = f_[pm.feature].pts[pm.seg], &b = f_[pm.feature].pts[pm.seg + 1];
+            double t, dist = Near(a, b, x, z, &t);
+            if (dist <= best) { best = dist; *feature = pm.feature; *y = a.y + (b.y - a.y) * t; got = true; }
+        }
+        return got;
+    }
+    // for a point off the top: the closest pad edge / road shoulder within maxReach
+    bool NearestEdge(double x, double z, const int* ids, size_t n, Edge* e) const {
+        double best = p_.maxReach;
+        bool got = false;
+        for (size_t k = 0; k < n; k++) {
+            const Prim& pm = prim_[ids[k]];
+            const auto& pts = f_[pm.feature].pts;
+            if (pm.pad) {
+                for (size_t i = 0; i < pts.size(); i++) {
+                    const stake::P &a = pts[i], &b = pts[(i + 1) % pts.size()];
+                    double t, d = Near(a, b, x, z, &t);
+                    if (got ? d < best : d <= best) {
+                        best = d; got = true;
+                        *e = {pm.feature, d, a.y + (b.y - a.y) * t, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t};
+                    }
+                }
+            } else {
+                const stake::P &a = pts[pm.seg], &b = pts[pm.seg + 1];
+                double t, dist = Near(a, b, x, z, &t), d = dist - p_.roadHalf;
+                if (d >= 0 && (got ? d < best : d <= best)) {
+                    best = d; got = true;
+                    double cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t, s = dist > 0 ? p_.roadHalf / dist : 0;
+                    *e = {pm.feature, d, a.y + (b.y - a.y) * t, cx + (x - cx) * s, cz + (z - cz) * s};
+                }
+            }
+        }
+        return got;
+    }
+    // the side slope e.d beyond an edge, over ground g: its height, false once it has met the ground
+    bool Batter(const Edge& e, double g, const Ground& ground, size_t* n, double* y) const {
+        const double up = p_.cutSlope > 0 ? e.y + e.d / p_.cutSlope : 0, down = p_.fillSlope > 0 ? e.y - e.d / p_.fillSlope : 0;
+        const bool cutHere = p_.cutSlope > 0 && g > up, fillHere = p_.fillSlope > 0 && g < down;
+        if (!cutHere && !fillHere) return false;
+        // ground that crosses the edge's height further out must not start a second slope: the edge decides
+        float ge;
+        const bool cut = Read(ground, e.x, e.z, &ge, n) ? ge > e.y : g > e.y;
+        if (cut ? !cutHere : !fillHere) return false;
+        *y = cut ? up : down;
+        return true;
+    }
+
+    Params p_;
+    std::vector<stake::Feature> f_;
+    std::vector<Prim> prim_;
+    std::vector<int> all_;
+};
+
+class Job {
+public:
+    // false: nothing to do (see Result().error)
+    bool Start(const stake::Design& d, const Params& pr = Params()) {
+        Cancel();
+        s_.Set(d, pr);
+        const Params& p = s_.Used();
+        r_.f.resize(d.f.size());
+        for (size_t i = 0; i < d.f.size(); i++) { r_.f[i].name = d.f[i].name; r_.f[i].pad = d.f[i].pad; r_.f[i].colour = d.f[i].area; }
+
+        // the tiles (kTile x kTile cells) each pad / road segment can touch: empty country costs nothing
+        const double tm = kTile * p.cell, reach = s_.Slopes() ? p.maxReach : 0, halfDiag = tm * 0.7072;
+        std::map<std::pair<int, int>, std::vector<int>> m;
+        size_t refs = 0;
+        for (size_t k = 0; k < s_.prim_.size(); k++) {
+            const auto& pm = s_.prim_[k];
+            const double grow = reach + (pm.pad ? 0 : p.roadHalf);
+            const double x0 = std::floor((pm.x0 - grow) / tm), x1 = std::floor((pm.x1 + grow) / tm);
+            const double z0 = std::floor((pm.z0 - grow) / tm), z1 = std::floor((pm.z1 + grow) / tm);
+            if (!(std::fabs(x0) < 1e6 && std::fabs(x1) < 1e6 && std::fabs(z0) < 1e6 && std::fabs(z1) < 1e6) ||
+                (x1 - x0 + 1) * (z1 - z0 + 1) > kMaxTiles) return Fail("the design is too large for this grid size");
+            for (int tz = int(z0); tz <= int(z1); tz++)
+                for (int tx = int(x0); tx <= int(x1); tx++) {
+                    if (!pm.pad) {                              // a long diagonal leg: only the tiles along it
+                        double t;
+                        const auto& pts = s_.f_[pm.feature].pts;
+                        if (Surface::Near(pts[pm.seg], pts[pm.seg + 1], (tx + 0.5) * tm, (tz + 0.5) * tm, &t) > grow + halfDiag) continue;
+                    }
+                    m[{tz, tx}].push_back(int(k));
+                    if (m.size() > kMaxTiles || ++refs > 4 * kMaxTiles) return Fail("the design is too large for this grid size");
+                }
+        }
+        ids_.reserve(refs);
+        tiles_.reserve(m.size());
+        for (auto& kv : m) {
+            tiles_.push_back({kv.first.second, kv.first.first, ids_.size(), kv.second.size()});
+            ids_.insert(ids_.end(), kv.second.begin(), kv.second.end());
+        }
+        running_ = !tiles_.empty();
+        done_ = !running_;
+        return true;
+    }
+
+    // Reads at most maxSamples ground points (a slope cell may take two) and, if maxMs > 0, stops after about that
+    // long. Returns progress 0..1.
+    float Step(const Ground& ground, size_t maxSamples, double maxMs = 0) {
+        if (!running_) return Progress();
+        using Clock = std::chrono::steady_clock;
+        const Clock::time_point t0 = Clock::now();
+        const Params& p = s_.Used();
+        const size_t most = s_.Slopes() ? 2 : 1;
+        if (maxSamples < most) maxSamples = most;
+        const size_t maxCells = maxSamples < SIZE_MAX / 16 ? maxSamples * 8 + 64 : SIZE_MAX;   // geometry costs too
+        size_t used = 0, seen = 0;
+        while (tile_ < tiles_.size()) {
+            if (used + most > maxSamples || seen >= maxCells) break;
+            if (maxMs > 0 && seen && !(seen & 63) && std::chrono::duration<double, std::milli>(Clock::now() - t0).count() >= maxMs) break;
+            const Tile& t = tiles_[tile_];
+            const double x = (double(t.tx) * kTile + cell_ % kTile + 0.5) * p.cell;
+            const double z = (double(t.tz) * kTile + cell_ / kTile + 0.5) * p.cell;
+            Cell(x, z, ids_.data() + t.first, t.count, ground, &used);
+            seen++;
+            if (++cell_ == kTile * kTile) { cell_ = 0; tile_++; }
+        }
+        r_.samples += used;
+        Sum();
+        if (tile_ >= tiles_.size()) { running_ = false; done_ = true; }
+        return Progress();
+    }
+
+    bool Running() const { return running_; }
+    bool Done() const { return done_; }
+    float Progress() const {
+        if (done_) return 1;
+        if (tiles_.empty()) return 0;
+        return float(double(tile_ * kTile * kTile + cell_) / double(tiles_.size() * kTile * kTile));
+    }
+    // complete once Done(); a running total before that
+    const Report& Result() const { return r_; }
+    const Surface& Design() const { return s_; }
+    void Cancel() { r_ = Report(); tiles_.clear(); ids_.clear(); tile_ = 0; cell_ = 0; running_ = false; done_ = false; }
+
+private:
+    static constexpr int kTile = 16;
+    static constexpr size_t kMaxTiles = 200000;         // about 12 km2 at 0.5 m
+    struct Tile { int tx, tz; size_t first, count; };
+
+    bool Fail(const char* why) { Cancel(); r_.error = why; return false; }
+
+    static void Add(Totals& t, double depth, double a) {
+        if (depth > 0) { t.cut += depth * a; t.maxCut = std::max(t.maxCut, depth); }
+        else { t.fill -= depth * a; t.maxFill = std::max(t.maxFill, -depth); }
+    }
+    void Cell(double x, double z, const int* ids, size_t n, const Ground& ground, size_t* used) {
+        const Params& p = s_.Used();
+        const double a = p.cell * p.cell;
+        int f = -1;
+        double y = 0;
+        float g = 0;
+        if (s_.Top(x, z, ids, n, &f, &y)) {
+            Totals& t = r_.f[f];
+            t.cells++; t.area += a;
+            if (Surface::Read(ground, x, z, &g, used)) Add(t, g - y, a);
+            else t.missing++;
+            return;
+        }
+        Surface::Edge e;
+        if (!s_.Slopes() || !s_.NearestEdge(x, z, ids, n, &e)) return;
+        Totals& t = r_.f[e.feature];
+        if (!Surface::Read(ground, x, z, &g, used)) { t.missingBand++; return; }
+        if (!s_.Batter(e, g, ground, used, &y)) return;
+        t.slopeArea += a;
+        if (e.d > p.maxReach - p.cell) t.clipped++;
+        Add(t, g - y, a);
+    }
+    void Sum() {
+        const double rho = s_.Used().density;
+        Totals s;
+        for (auto& f : r_.f) {
+            f.cutTonnes = f.cut * rho; f.fillTonnes = f.fill * rho;
+            s.cut += f.cut; s.fill += f.fill; s.area += f.area; s.slopeArea += f.slopeArea;
+            s.cutTonnes += f.cutTonnes; s.fillTonnes += f.fillTonnes;
+            s.maxCut = std::max(s.maxCut, f.maxCut); s.maxFill = std::max(s.maxFill, f.maxFill);
+            s.cells += f.cells; s.missing += f.missing; s.missingBand += f.missingBand; s.clipped += f.clipped;
+        }
+        r_.total = s;
+    }
+
+    Surface s_;
+    Report r_;
+    std::vector<Tile> tiles_;
+    std::vector<int> ids_;
+    size_t tile_ = 0;
+    int cell_ = 0;
+    bool running_ = false, done_ = false;
+};
+
+}  // namespace vol

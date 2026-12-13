@@ -1,0 +1,44 @@
+# Survey and Design: keys
+
+Numpad keys need **Num Lock on**. To change a key, edit `<game folder>\mod_configs\survey_design.ini` using the
+setting name below; `none` turns a key off. In game, **Num.** shows a card with your own keys.
+
+| Default key | Setting name | What it does |
+|---|---|---|
+| Ctrl+U | `show hud` | Show or hide the survey slip |
+| Numpad . | `show keys` | Show or hide the key card |
+| Ctrl+K | `spot shot` | Record the ground where you stand as a point |
+| Ctrl+L | `area survey` | Survey a square around you; press again to stop |
+| Ctrl+PageUp | `radius up` | Bigger area survey (10, 25, 50, 100, 200 m half-width) |
+| Ctrl+PageDown | `radius down` | Smaller area survey |
+| Ctrl+O | `show in world` | Show or hide the design drawn in the world |
+| Ctrl+E | `export design` | Export the shown sticks or design (LandXML, PNEZD, sticks CSV) |
+| Numpad 9 | `next stake` | Next stake of the selected colour |
+| Numpad 7 | `previous stake` | Previous stake of the selected colour |
+| Numpad 1 | `next colour` | First stake of the next colour |
+| Numpad 3 | `nearest stake` | Stake nearest to you |
+| Numpad 8 | `raise stake` | Raise the selected stick by the edit step |
+| Numpad 2 | `lower stake` | Lower the selected stick by the edit step |
+| Numpad 5 | `type height` | Type the selected stick's height |
+| Numpad * | `level colour` | Set every stick of the colour to the selected stick's height |
+| Numpad / | `grade road` | Even slope from a road's first stick to its last |
+| Numpad 4 | `move stake here` | Move the selected stick to where you stand, keeping its height |
+| Numpad 6 | `snap to curve` | Snap the selected stick onto a ring of another colour's road curve |
+| Numpad 0 | `undo edit` | Undo the last stick edit (up to 50) |
+| Ctrl+Numpad 8 | `curve radius up` | Bigger radius for the selected bend *(new in 0.4)* |
+| Ctrl+Numpad 2 | `curve radius down` | Smaller radius for the selected bend *(new in 0.4)* |
+
+The editing keys (Numpad 8, 2, 5, *, /, 4, 6, 0) work on the game's sticks, with `stakeout from = sticks`.
+
+## While typing a height
+
+These are fixed keys, active only after **Numpad 5**.
+
+| Key | What it does |
+|---|---|
+| Numpad 0 to 9, Numpad . | Type the height |
+| Numpad - | Delete a character (cancels if nothing is typed) |
+| Enter | Set the height |
+| Numpad * | Cancel (also cancels after 30 seconds without typing) |
+
+Do not use **Backspace**: it is the game's respawn key.
