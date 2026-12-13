@@ -418,6 +418,12 @@ static void Update(uintptr_t site) {
     if (ns) {
         if (ml->KeyPressed(MOD, "next stake")) g_stake = (g_stake + 1) % ns;
         if (ml->KeyPressed(MOD, "previous stake")) g_stake = (g_stake + ns - 1) % ns;
+        if (ml->KeyPressed(MOD, "next colour")) {          // the first stake of the next feature (GreenPad, BlackRoad...)
+            size_t fi, pi, start = 0; g_design.At(g_stake, &fi, &pi);
+            fi = (fi + 1) % g_design.f.size();
+            for (size_t k = 0; k < fi; k++) start += g_design.f[k].pts.size();
+            g_stake = start;
+        }
         if (ml->KeyPressed(MOD, "nearest stake") && have) {
             double best = 1e300;
             for (size_t i = 0; i < ns; i++) {

@@ -50,8 +50,13 @@ default = "Ctrl+Left"
 help = "Stakeout: the previous stake."
 
 [[setting]]
-name = "nearest stake"
+name = "next colour"
 default = "Ctrl+Up"
+help = "Stakeout: the first stake of the next feature (colour) in the design."
+
+[[setting]]
+name = "nearest stake"
+default = "Ctrl+Down"
 help = "Stakeout: the stake nearest to you."
 
 [[setting]]
