@@ -134,3 +134,21 @@ Last updated: 2026-12-13, by Claude.
   pads (areas 0, 3) 2 tris / 4 boundary edges; roads (1, 4) road order 4 / 6 = stick counts. GAME DESIGN on the slip
   works (pads extrapolate everywhere, as the RE said). Note: mod log lines are in <game>\mods\modloader.log, not in
   F8 dumps. Ctrl+I stakes / lines modes now hide curves.
+
+## 2026-12-13 morning, autonomous run (user away; will test later)
+Built + installed, UNTESTED in game unless noted:
+- Spot shots removed (Ctrl+K). Ctrl+L area survey to become "capture original ground" once eg.h lands.
+- gamefn: RequestStickEdit 0x1105C20 + RebuildAreaCache 0x1105410 pattern-checked (verified on the exe on disk).
+  Num4 / Num6 moves (and their undo) call the rebuild. Ctrl+Num5 "place curve sticks" plants all rings of the
+  selected road in the first empty colour (undo pulls them). Ctrl+Num0 "delete stake" pulls the selected stick
+  (undo plants it back, new id). Plain Num5/8/2/0 ignore presses with Ctrl held.
+- HERE, volumes (Ctrl+B) and the map's proposed contours use the game's DesignHeightForArea when sticks are live
+  (feature footprint still the mod's). Slip shows GAME / MOD only where they differ by >= 1 cm.
+- Agents running: Gemini Carbon (medium thinking) on eg.h original-ground snapshot (an unfinished eg.h got into
+  commit 06aeda8 by accident; it is not compiled in); Sonnet on map edit mode (drag / right-click add / delete).
+Test checklist for the user:
+  1. Num4 / Num6 on a stick: the game's ghost lines / grid should redraw at the new place at once.
+  2. Select a curved guide road stick, Ctrl+Num5: sticks appear on every ring in a new colour; Num0 removes them.
+  3. Ctrl+Num0 deletes the selected stick; Num0 puts it back.
+  4. Ctrl+B volumes and HERE now follow the game's surface (pads with 4+ corners may change vs before).
+  5. mods\modloader.log: "gamefn: design height found, rebuild found, stick edit found".
