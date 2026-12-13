@@ -38,9 +38,10 @@ Status key: **new** = never tried in game; **retest** = changed since you last t
 
 ## Overlay (Ctrl+O)
 - [ ] 19. On foot: lines and posts sit on the sticks. Ctrl+I cycles detail; labels don't overlap.  *(you said: still OK)*
-- [ ] 20. **In a machine** (known issue: drawn too high / in the sky on the bike). Diagnosis build: drive, press **F8**
-      2-3 times (still and while turning). Each F8 now writes `camera at F8 ...` to `mods\modloader.log`, which I
-      compare with the dump's own camera.
+- [ ] 20. **In a machine** (known issue: drawn in the sky on the bike, or gone when the session starts in a machine).
+      Diagnosis build: (a) start on foot, check the overlay, F8 once; (b) get on the bike / a machine, F8 standing
+      still, then F8 while driving. Each F8 logs the mod's camera and a scan of camera-like blocks to
+      `mods\modloader.log`; with the dumps' own camera that shows where the vehicle camera lives.
 
 ## Share a design (new)
 - [ ] 21. **Ctrl+E**: `Documents\Dirt Town Surveys\<site>_<date>.dtdesign` appears (plain text).

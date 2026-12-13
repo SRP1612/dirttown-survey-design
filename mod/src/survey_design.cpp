@@ -1903,6 +1903,11 @@ static void MapFrame(uintptr_t site, const Hud& h) {
     MapMouse();
 }
 
+// one camera-shaped block, read under SEH (the F8 camera scan)
+static bool CamBlockRead(uintptr_t c, double* e, float* f, float* nearp, float* fov) {
+    __try { memcpy(e, (void*)c, 32); memcpy(f, (void*)(c + 0x20), 12); *nearp = *(float*)(c - 0x68); *fov = *(float*)(c - 0x64); return true; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
 static void OnFrame(uintptr_t site) {
     if (!site) return;
     Update(site);
@@ -1917,6 +1922,27 @@ static void OnFrame(uintptr_t site) {
                 ml->Log(MOD, "camera at F8 (site%+lld): eye %.3f %.3f %.3f forward %.4f %.4f %.4f (yaw %.2f pitch %.2f) fov %.2f",
                         (long long)dtg::g_camOff, c.eye[0], c.eye[1], c.eye[2], c.fwd[0], c.fwd[1], c.fwd[2], yaw, pitch, c.fov);
             } else ml->Log(MOD, "camera at F8: none");
+            // diagnosis (vehicle cameras): every block within 4 MB of the site shaped like the camera (3 plausible
+            // doubles, a unit float3 at +0x20), with what the strict rules check, to set against the dump's [camera]
+            int n = 0;
+            for (intptr_t o = -0x400000; o < 0x400000 && n < 40; o += 8) {
+                const uintptr_t c = site + o;
+                if ((o & 0xFFF) == 0) {
+                    MEMORY_BASIC_INFORMATION mi;
+                    if (!VirtualQuery((void*)(c - 0x100), &mi, sizeof mi) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
+                        !(mi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY))) { o += 0xFF8; continue; }
+                }
+                double e[4]; float f[3], nearp, fov;
+                if (!CamBlockRead(c, e, f, &nearp, &fov)) { o = (o | 0xFFF) - 7; continue; }
+                if (!std::isfinite(e[0]) || !std::isfinite(e[1]) || !std::isfinite(e[2]) || std::fabs(e[0]) > 1e5 || std::fabs(e[2]) > 1e5 ||
+                    std::fabs(e[1]) > 1e4 || std::fabs(e[0]) + std::fabs(e[2]) < 1 || std::fabs(e[1]) < 0.01) continue;
+                const float l = f[0] * f[0] + f[1] * f[1] + f[2] * f[2];
+                if (l < 0.995f || l > 1.005f || std::fabs(f[1]) > 0.99f) continue;
+                ml->Log(MOD, "camera scan site%+lld: eye %.3f %.3f %.3f (+0x18 %.3f) forward %.4f %.4f %.4f near %g fov %g",
+                        (long long)o, e[0], e[1], e[2], e[3], f[0], f[1], f[2], nearp, fov);
+                n++;
+            }
+            ml->Log(MOD, "camera scan: %d candidate(s)", n);
         }
         f8 = down;
     }
