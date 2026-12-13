@@ -744,18 +744,27 @@ static void ExportDesign() {
         nm += ft.area >= 0 ? (ft.pad ? "Pad" : "Road") : "";
         nm = xmlEsc(nm);
         if (ft.pts.size() < 2) single++;
-        std::vector<stake::P> pts(ft.pts);
+        const size_t rn = stake::Ring(ft);
+        std::vector<stake::P> pts(ft.pts.begin(), ft.pts.begin() + rn), inner(ft.pts.begin() + rn, ft.pts.end());
         if (ft.pad && pts.size() > 2) pts.push_back(pts.front());            // a pad as a closed feature line
-        fprintf(x, "    <PlanFeature name=\"%s\">\n      <CoordGeom>\n", nm.c_str());
-        for (size_t i = 0; i + 1 < pts.size(); i++)
-            fprintf(x, "        <Line><Start>%.4f %.4f %.4f</Start><End>%.4f %.4f %.4f</End></Line>\n",
-                    -pts[i].z + g_n0, pts[i].x + g_e0, pts[i].y, -pts[i + 1].z + g_n0, pts[i + 1].x + g_e0, pts[i + 1].y);
-        fprintf(x, "      </CoordGeom>\n    </PlanFeature>\n");
+        auto line = [&](const std::string& fname, const std::vector<stake::P>& q) {
+            fprintf(x, "    <PlanFeature name=\"%s\">\n      <CoordGeom>\n", fname.c_str());
+            for (size_t i = 0; i + 1 < q.size(); i++)
+                fprintf(x, "        <Line><Start>%.4f %.4f %.4f</Start><End>%.4f %.4f %.4f</End></Line>\n",
+                        -q[i].z + g_n0, q[i].x + g_e0, q[i].y, -q[i + 1].z + g_n0, q[i + 1].x + g_e0, q[i + 1].y);
+            fprintf(x, "      </CoordGeom>\n    </PlanFeature>\n");
+        };
+        line(nm, pts);
+        // the sticks inside a pad (its peaks / dips): a second, open line of the same colour; dt_sticks plants them
+        // with the ring, and the game shapes the pad over all of them. One alone cannot be a line: only in the .csv.
+        if (inner.size() > 1) line(nm + "Inner", inner);
+        else if (inner.size() == 1) single++;
         std::string desc = stake::Lower(col); for (auto& ch : desc) ch = (char)toupper((unsigned char)ch);
         if (ft.area >= 0 || !named) desc += ft.pad ? " PAD" : " ROAD";
         for (auto& ch : desc) if (ch == ',') ch = ' ';         // one description per feature: PNEZD readers group by it
         const size_t m = ft.pad && pts.size() > 3 ? pts.size() - 1 : pts.size();
-        for (size_t i = 0; i < m; i++) {
+        pts.resize(m); pts.insert(pts.end(), inner.begin(), inner.end());   // the csv files: every stick
+        for (size_t i = 0; i < pts.size(); i++) {
             fprintf(c, "%d,%.4f,%.4f,%.4f,%s\n", pn++, -pts[i].z + g_n0, pts[i].x + g_e0, pts[i].y, desc.c_str());
             if (!stickCol.empty()) fprintf(g, "%s,%s,%.4f,%.4f,%.4f\n", stickCol.c_str(), ft.pad ? "pad" : "road", pts[i].x, pts[i].z, pts[i].y);
         }
@@ -1083,8 +1092,15 @@ static void Update(uintptr_t site) {
 
     AcquireSRWLockShared(&g_lk); bool on = g_hud.on; ReleaseSRWLockShared(&g_lk);
     if (ml->KeyPressed(MOD, "show hud")) on = !on;
-    if (ml->KeyPressed(MOD, "radius up") && g_radiusIdx < 4) g_radiusIdx++;
-    if (ml->KeyPressed(MOD, "radius down") && g_radiusIdx > 0) g_radiusIdx--;
+    {
+        const bool up = ml->KeyPressed(MOD, "radius up"), down = ml->KeyPressed(MOD, "radius down");
+        if (up && g_radiusIdx < 4) g_radiusIdx++;
+        if (down && g_radiusIdx > 0) g_radiusIdx--;
+        if (up || down) {
+            if (g_design.Stakes()) Say("Original ground (Ctrl+L) covers the design and 20 m round it; this size (%g m round you) is for when there is no design", kRadii[g_radiusIdx]);
+            else Say("Original ground (Ctrl+L) will cover %g m round you", kRadii[g_radiusIdx]);
+        }
+    }
     // the loader lets a Ctrl+ key fire with Shift held too: Ctrl+Shift+ belongs to the editing keys
     const bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
     if (!g_egLoaded) LoadEg();
@@ -1434,17 +1450,23 @@ static void DrawWorld(uintptr_t site, size_t selected) {
         char tag; ImU32 col = FeatureCol(ft.name, &tag);
         const bool dark = col == IM_COL32(40, 40, 40, 255);               // black sticks: a light edge and label
         const ImU32 edge = dark ? IM_COL32(235, 235, 235, 200) : halo;
-        const size_t n = ft.pts.size();
-        const size_t legs = ft.pad && n > 2 ? n : (n ? n - 1 : 0);
+        const size_t n = ft.pts.size(), rn = stake::Ring(ft);         // a pad: its outline (rn), sticks inside after it
+        const size_t legs = ft.pad && rn > 2 ? rn : (rn ? rn - 1 : 0);
         // the design line, then a label for each leg: length and slope (rise over run, + uphill in stick order)
         for (size_t i = 0; i < legs; i++) {
-            const auto& a = ft.pts[i]; const auto& b = ft.pts[(i + 1) % n];
+            const auto& a = ft.pts[i]; const auto& b = ft.pts[(i + 1) % rn];
             Line3(dl, v, a, a.y, b, b.y, edge, 5 * k);
             Line3(dl, v, a, a.y, b, b.y, col, 2.5f * k);
         }
+        if (ft.pad && rn < n && g_detail != kStakes)                      // sticks inside a pad: the game's triangles, faint
+            for (auto& t : ft.tri) for (int e = 0; e < 3; e++) {
+                const int i = t[e], j = t[(e + 1) % 3];
+                if (i < int(rn) && j < int(rn) && (j == (i + 1) % int(rn) || i == (j + 1) % int(rn))) continue;   // the outline
+                Line3(dl, v, ft.pts[i], ft.pts[i].y, ft.pts[j], ft.pts[j].y, Col(col, 0.45f), 1.5f * k);
+            }
         DrawPosts(dl, v, ft, base, n, selected, stickText, stickFull, g_detail == kFull ? 60 : 40);
         for (size_t i = 0; i < legs && legText; i++) {
-            const auto& a = ft.pts[i]; const auto& b = ft.pts[(i + 1) % n];
+            const auto& a = ft.pts[i]; const auto& b = ft.pts[(i + 1) % rn];
             ImVec2 s; double d;
             if (!v.Point((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5, &s, &d) || d > (g_detail == kFull ? 90 : 40)) continue;
             double run = std::hypot(b.x - a.x, b.z - a.z), slope = run > 0.01 ? (b.y - a.y) / run * 100 : 0;
@@ -1495,7 +1517,7 @@ static void KeysCard(float x, float y) {
     const float k = S();
     static const struct { const char* group; const char* name; const char* what; } rows[] = {
         {"SURVEY", "show hud", "survey slip"}, {"", "area survey", "capture original ground"},
-        {"", "radius up", "area bigger"}, {"", "radius down", "area smaller"}, {"", "show in world", "design in world"}, {"", "world detail", "world detail"},
+        {"", "radius up", "capture bigger"}, {"", "radius down", "capture smaller"}, {"", "show in world", "design in world"}, {"", "world detail", "world detail"},
         {"STAKEOUT", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"},
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
@@ -1535,15 +1557,33 @@ static void MapEdit(const mapview::MapEvent& e) {
     if (e.kind == mapview::MapEvent::Select) { g_stake = e.stake; return; }
     if (!g_live) { Say("Map editing works on the game's sticks: set stakeout from = sticks"); return; }
     size_t fi = 0, pi = 0;
-    if (!g_design.At(e.stake, &fi, &pi) || g_design.f[fi].area < 0 || !g_design.f[fi].pts[pi].n) { Say("Map: select a stick first"); return; }
+    const bool sel = g_design.At(e.stake, &fi, &pi) && g_design.f[fi].area >= 0 && g_design.f[fi].pts[pi].n;
+    if (e.kind == mapview::MapEvent::Add) {
+        const int area = e.area >= 0 ? e.area : sel ? g_design.f[fi].area : -1;
+        if (area < 0 || area > 7) { Say("Map: pick a colour with the ADD button, or select a stick, then right-click"); return; }
+        bool fresh = true;
+        for (auto& ft : g_design.f) if (ft.area == area && !ft.pts.empty()) fresh = false;
+        double y = e.y;
+        if (!std::isfinite(y) && sel) y = g_design.f[fi].pts[pi].y;
+        if (!std::isfinite(y)) { Say("Map: no ground height there"); return; }
+        if (!AddStick(area, e.x, e.z, y)) return;
+        if (fresh) {                                          // a colour's first stick: pad or road as chosen
+            gfn::StickOp m; m.area = uint8_t(area); m.kind = gfn::kMode; m.road = e.road ? 1 : 0;
+            gfn::Edit(g_areas, m);
+            Say("New %s %s started: right-click to add its next sticks", stake::kStickCol[area], e.road ? "road" : "pad");
+        }
+        stake::Stick* sp; stake::Stick last{}; int k = 0;     // select the new stick (to raise or lower it next)
+        while (StickPtr(area, k + 1, &sp)) k++;
+        if (StickPtr(area, k, &sp) && PeekStick(sp, &last)) { g_pickArea = area; g_pickId = last.id; }
+        return;
+    }
+    if (!sel) { Say("Map: select a stick first"); return; }
     const int area = g_design.f[fi].area; const stake::P q = g_design.f[fi].pts[pi];
     if (e.kind == mapview::MapEvent::Move) {
         if (MoveStick(area, q.n - 1, e.x, e.z, e.y)) {
             g_stake = e.stake; g_pickArea = area; g_pickId = q.id;
             Say("%s %d moved %.2f m to E %.3f  N %.3f", stake::kStickCol[area & 7], q.n, std::hypot(e.x - q.x, e.z - q.z), e.x + g_e0, -e.z + g_n0);
         } else Say("Map: the move was refused");
-    } else if (e.kind == mapview::MapEvent::Add) {
-        AddStick(area, e.x, e.z, std::isfinite(e.y) ? e.y : q.y);
     } else if (e.kind == mapview::MapEvent::Delete) {
         DeleteStick(area, q.n - 1);
     }

@@ -8,11 +8,11 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Ctrl+U | `show hud` | Show or hide the survey slip |
 | Numpad . | `show keys` | Show or hide the key card |
 | Ctrl+L | `area survey` | Capture the original ground under the design (or round you); press again to stop |
-| Ctrl+PageUp | `radius up` | With no design, a bigger capture round you (10, 25, 50, 100, 200 m half-width) |
+| Ctrl+PageUp | `radius up` | With no design loaded, a bigger original-ground capture round you (10, 25, 50, 100, 200 m half-width) |
 | Ctrl+PageDown | `radius down` | With no design, a smaller capture round you |
 | Ctrl+O | `show in world` | Show or hide the design drawn in the world |
 | Ctrl+I | `world detail` | Cycle the overlay's detail: focus on the selected colour, everything, stakes only, lines only |
-| Ctrl+M | `show map` | Open or close the map window (contours, design, curves, sticks; click a stick to select it; EDIT: drag to move, right-click to add, Delete to pull) *(new in 0.4)* |
+| Ctrl+M | `show map` | Open or close the map window (contours, design, curves, sticks; click a stick to select it; EDIT: drag to move, right-click to add (ADD picks the colour, or starts a new pad / road), Delete to pull) *(new in 0.4)* |
 | Ctrl+B | `volumes` | Measure cut and fill of the design against the ground; again to hide or re-measure *(new in 0.4)* |
 | Ctrl+E | `export design` | Export the shown sticks or design (LandXML, PNEZD, sticks CSV) |
 | Numpad 9 | `next stake` | Next stake of the selected colour |

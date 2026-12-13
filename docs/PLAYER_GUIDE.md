@@ -253,13 +253,24 @@ With an original ground captured (Ctrl+L), the cursor readout adds **ORIG** wher
 **vs now / vs original** button next to **Cut / fill** switches the tint between what is left to dig (vs now)
 and the whole job (vs original).
 
+### Pads and sticks inside them
+
+The game shapes a pad over all of its sticks: the outermost sticks make its outline (a notch in the outline is
+filled in), and a stick inside lifts or drops the middle, like a pyramid. The overlay and the map draw the outline,
+and faint lines for the triangles when a pad has sticks inside. To make a peak, add a stick inside the pad and
+raise it.
+
 ### Editing on the map
 
 Press the **EDIT** button on the map's toolbar. It needs `stakeout from = sticks` (the game's own sticks). Then:
 
 - **Drag a stick** to move it. Hold **Shift** to snap onto a curve ring of another road. Right-click while dragging,
   or let go outside the map, to cancel.
-- **Right-click** an empty place to add a stick there, in the selected stick's colour and at the ground height.
+- **Right-click** an empty place to add a stick there, at the ground height. The new stick is selected, so
+  **Num8** / **Num2** can raise or lower it next.
+- The **ADD** button picks the colour a right-click adds to: **as selected** (the selected stick's colour), or any
+  of the eight. Right-click the button to go back a colour. A colour with no sticks shows a **New pad / New road**
+  button: its first stick starts a new pad or road of that kind.
 - **DELETE** (the button, or the Delete key) pulls the selected stick out.
 
 The game checks every edit, as it does when you plant by hand: a new stick must be 0.5 m from the others, and a

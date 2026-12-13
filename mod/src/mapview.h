@@ -83,6 +83,8 @@ struct MapEvent {
     Kind kind = None;
     size_t stake = size_t(-1);                            // Design order, as stake::Design::At counts
     double x = 0, z = 0, y = std::numeric_limits<double>::quiet_NaN();   // game coordinates, height
+    int area = -1;                                        // Add: the colour (0-7) to add to; -1 = the selected stick's
+    bool road = false;                                    // Add to a colour with no sticks: a road (else a pad)
 };
 
 // a stick held in edit mode; found again each frame by feature name, id and place, as the design may be rebuilt
@@ -156,6 +158,7 @@ struct MapState {
     int step = 0;                                        // contour interval: 0 auto, else 0.5 / 1 / 2 / 5 m
     // editing
     bool edit = false;                                   // the EDIT button
+    int addColour = -1; bool addRoad = false;            // edit mode: the colour a right-click adds to (-1: the selected stick's)
     double snapDist = 3;                                 // metres: Shift-drag snaps to a ring this near
     std::vector<MapEvent> events;                        // what the player did in the last Draw
     StickDrag drag;
@@ -499,6 +502,22 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (Tool(steps[st.step], false, full, &used)) st.step = (st.step + 1) % 5;
             if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); }
             if (st.edit) {
+                // the colour a right-click adds to: as the selected stick, or one of the 8 (an empty one starts a new
+                // pad or road)
+                static const char* const cols[9] = {"Add: as selected##add", "Add: red##add", "Add: blue##add", "Add: yellow##add", "Add: green##add",
+                                                    "Add: black##add", "Add: purple##add", "Add: pink##add", "Add: cyan##add"};
+                static const char* const names[8] = {"Red", "Blue", "Yellow", "Green", "Black", "Purple", "Pink", "Cyan"};
+                st.addColour = std::clamp(st.addColour, -1, 7);
+                if (Tool(cols[st.addColour + 1], st.addColour >= 0, full, &used)) st.addColour = st.addColour >= 7 ? -1 : st.addColour + 1;
+                if (ImGui::IsItemClicked(1)) st.addColour = st.addColour <= -1 ? 7 : st.addColour - 1;   // right-click: back
+                if (st.addColour >= 0) {
+                    char tag; const ImU32 c = FeatureCol(std::string(names[st.addColour]), &tag);
+                    const ImVec2 r0 = ImGui::GetItemRectMin(), r1 = ImGui::GetItemRectMax();
+                    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(r0.x + 3 * k, r1.y - 5 * k), ImVec2(r1.x - 3 * k, r1.y - 2 * k), c);
+                    bool empty = true;
+                    if (in.design) for (auto& ft : in.design->f) if (ft.area == st.addColour && !ft.pts.empty()) empty = false;
+                    if (empty && Tool(st.addRoad ? "New road##kind" : "New pad##kind", false, full, &used)) st.addRoad = !st.addRoad;
+                }
                 ImGui::BeginDisabled(!hasSel);
                 if (Tool("Delete", false, full, &used)) wantDelete = true;
                 ImGui::EndDisabled();
@@ -617,8 +636,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (st.edit && released && hov && hover < 0 && ImGui::IsMouseReleased(1) && !io.MouseDown[0] && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k) {
             const double x = P.X(mouse.x), z = P.Z(mouse.y);
             float gy = 0; const bool g = in.ground && in.ground(float(x), float(z), &gy);
-            st.events.push_back({MapEvent::Add, hasSel ? in.selected : size_t(-1), x, z,
-                                 g ? double(gy) : std::numeric_limits<double>::quiet_NaN()});
+            MapEvent e{MapEvent::Add, hasSel ? in.selected : size_t(-1), x, z, g ? double(gy) : std::numeric_limits<double>::quiet_NaN()};
+            e.area = st.addColour; e.road = st.addRoad;
+            st.events.push_back(e);
         }
         if (st.edit && hasSel && !st.drag.on &&
             (wantDelete || (ImGui::IsWindowFocused() && !io.WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Delete, false))))
@@ -648,13 +668,19 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             for (auto& ft : in.design->f) {
                 char tag; const ImU32 col = FeatureCol(ft.name, &tag);
                 const bool dark = col == IM_COL32(40, 40, 40, 255);
-                const size_t n = ft.pts.size(), legs = ft.pad && n > 2 ? n : (n ? n - 1 : 0);
+                const size_t n = stake::Ring(ft), legs = ft.pad && n > 2 ? n : (n ? n - 1 : 0);   // a pad: its outline
                 for (int pass = 0; pass < 2; pass++) for (size_t i = 0; i < legs; i++) {
                     const ImVec2 p = P(ft.pts[i].x, ft.pts[i].z), q = P(ft.pts[(i + 1) % n].x, ft.pts[(i + 1) % n].z);
                     if (Outside(p, q, a, b)) continue;
                     if (pass) dl->AddLine(p, q, col, Px(2.5f));
                     else dl->AddLine(p, q, dark ? IM_COL32(255, 255, 255, 220) : Col(kInk, 0.8f), Px(4.5f));
                 }
+                if (ft.pad && n < ft.pts.size())                // sticks inside a pad: the game's triangles, thin
+                    for (auto& t : ft.tri) for (int e = 0; e < 3; e++) {
+                        const auto &u = ft.pts[t[e]], &w = ft.pts[t[(e + 1) % 3]];
+                        const ImVec2 p = P(u.x, u.z), q = P(w.x, w.z);
+                        if (!Outside(p, q, a, b)) dl->AddLine(p, q, Col(col, 0.6f), Px(1.2f));
+                    }
             }
         }
 
@@ -745,11 +771,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (held >= 0) {                                   // the stick on its way: legs, ghost, snap target, readout
             const auto& ft = in.design->f[heldFeature];
             char tag; const ImU32 col = FeatureCol(ft.name, &tag);
-            const size_t n = ft.pts.size(), i = heldPoint;
+            const size_t n = stake::Ring(ft), i = heldPoint;
             const ImVec2 from = P(st.drag.x, st.drag.z), to = P(toX, toZ);
-            const bool ring = ft.pad && n > 2;
-            if (i > 0 || ring) { const stake::P& q = ft.pts[(i + n - 1) % n]; dl->AddLine(P(q.x, q.z), to, Col(kInk, 0.55f), Px(2)); }
-            if (i + 1 < n || ring) { const stake::P& q = ft.pts[(i + 1) % n]; dl->AddLine(to, P(q.x, q.z), Col(kInk, 0.55f), Px(2)); }
+            const bool ring = ft.pad && n > 2, inside = i >= n;   // a stick inside a pad has no outline legs
+            if (!inside && (i > 0 || ring)) { const stake::P& q = ft.pts[(i + n - 1) % n]; dl->AddLine(P(q.x, q.z), to, Col(kInk, 0.55f), Px(2)); }
+            if (!inside && (i + 1 < n || ring)) { const stake::P& q = ft.pts[(i + 1) % n]; dl->AddLine(to, P(q.x, q.z), Col(kInk, 0.55f), Px(2)); }
             dl->AddLine(from, to, kRed, Px(1.5f));
             dl->AddCircle(from, 8 * k, kRed, 0, Px(1.5f));
             dl->AddCircleFilled(to, 6.5f * k, Col(col, 0.7f));

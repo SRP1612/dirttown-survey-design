@@ -141,16 +141,7 @@ private:
         for (size_t k = 0; k < n; k++) {
             const Prim& pm = prim_[ids[k]];
             if (!pm.pad || x < pm.x0 - 0.01 || x > pm.x1 + 0.01 || z < pm.z0 - 0.01 || z > pm.z1 + 0.01) continue;
-            const auto& pts = f_[pm.feature].pts;
-            const stake::P& a = pts[0];
-            for (size_t i = 1; i + 1 < pts.size(); i++) {
-                const stake::P &b = pts[i], &c = pts[i + 1];
-                double den = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
-                if (std::fabs(den) < 1e-9) continue;
-                double l1 = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / den;
-                double l2 = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / den, l3 = 1 - l1 - l2;
-                if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) { *feature = pm.feature; *y = l1 * a.y + l2 * b.y + l3 * c.y; return true; }
-            }
+            if (stake::PadTop(f_[pm.feature], x, z, y)) { *feature = pm.feature; return true; }
         }
         double best = p_.roadHalf;
         bool got = false;
@@ -171,8 +162,9 @@ private:
             const Prim& pm = prim_[ids[k]];
             const auto& pts = f_[pm.feature].pts;
             if (pm.pad) {
-                for (size_t i = 0; i < pts.size(); i++) {
-                    const stake::P &a = pts[i], &b = pts[(i + 1) % pts.size()];
+                const size_t rn = stake::Ring(f_[pm.feature]);   // the outline only, not the sticks inside
+                for (size_t i = 0; i < rn; i++) {
+                    const stake::P &a = pts[i], &b = pts[(i + 1) % rn];
                     double t, d = Near(a, b, x, z, &t);
                     if (got ? d < best : d <= best) {
                         best = d; got = true;

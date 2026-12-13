@@ -168,3 +168,14 @@ Test checklist:
   9. Map EDIT: drag a stick (game ghost redraws), Shift-drag snaps to a ring, right-click adds, DELETE pulls, Num0 undoes.
 Next ideas: map "original vs now" layer (cut/fill heat map), pad hull footprint, review leftovers (M4, M8, M10, L3).
   10. Map with a capture: "vs now / vs original" button beside Cut / fill; ORIG in the readout where dug.
+
+## 2026-12-13 evening: user test feedback round (built + installed, UNTESTED in game)
+User: "pretty much working". Fixed from feedback:
+- Pads: the outline is now the convex hull of the sticks; sticks inside are peaks (Delaunay over all sticks,
+  stake::ShapePad, as the game does). Old code sorted every stick by angle -> an inside stick made a dent.
+  Overlay/map draw faint triangles when a pad has inside sticks. Export: ring closed + "<Colour>PadInner" line.
+- Ctrl+PgUp/PgDn now say what they do (they only size a capture with no design loaded).
+- Map EDIT: ADD button picks the colour (as selected / any of 8; right-click steps back); an empty colour shows
+  New pad / New road and its first stick sets the game's mode. The new stick is selected (Num8/Num2 to raise).
+Test: 11. Pad of 4 + a stick inside raised: the overlay shows a square outline with faint lines to the peak;
+          HERE/volumes follow the pyramid. 12. Map ADD on an empty colour as road, 3 right-clicks: a new road.

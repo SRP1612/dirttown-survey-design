@@ -46,6 +46,24 @@ int main() {
         std::vector<bool> seen(5, false); for (auto k : o3) if (k < 5) seen[k] = true;
         Check(o3.size() == 5 && seen[0] && seen[1] && seen[2] && seen[3] && seen[4], "every stick once");
     }
+    {   // pads: a stick inside is a peak, not a dent in the outline
+        stake::Stick s[5] = {{0, 0, 10, 10, 0, 1}, {20, 0, 10, 10, 0, 2}, {10, 10, 14, 10, 200, 5}, {20, 20, 10, 10, 0, 3}, {0, 20, 10, 10, 0, 4}};
+        stake::Design d; stake::AddArea(d, 3, true, s, 5);
+        const auto& f = d.f[0];
+        Check(f.ring == 4 && f.pts.size() == 5 && f.pts[4].n == 3, "the hull is the outline, the middle stick after it");
+        Check(f.tri.size() == 4, "four triangles round the peak");
+        double y = 0; std::string on;
+        Check(stake::Elevation(d, 10, 10, 0, &y, &on) && std::fabs(y - 14) < 1e-6, "the peak's height in the middle");
+        Check(stake::Elevation(d, 5, 10, 0, &y, &on) && std::fabs(y - 12) < 1e-6, "halfway to an edge: halfway down");
+        Check(!stake::Elevation(d, 25, 10, 0, &y, &on), "outside the hull: no pad");
+        // a concave set of sticks: the game fills the hull
+        stake::Stick c[5] = {{0, 0, 5, 5, 0, 1}, {20, 0, 5, 5, 0, 2}, {20, 20, 5, 5, 0, 3}, {10, 5, 5, 5, 0, 4}, {0, 20, 5, 5, 0, 5}};
+        stake::Design d2; stake::AddArea(d2, 3, true, c, 5);
+        Check(d2.f[0].ring == 4 && stake::Elevation(d2, 10, 2, 0, &y, &on), "a notch is filled: hull outline, inside counts");
+        // 3 sticks: one triangle
+        stake::Design d3; stake::AddArea(d3, 0, true, s, 3);
+        Check(d3.f[0].ring == 3 && d3.f[0].tri.size() == 1, "three sticks: one triangle");
+    }
     printf(fails ? "%d failed\n" : "stakeout: all passed\n", fails);
     return fails ? 1 : 0;
 }

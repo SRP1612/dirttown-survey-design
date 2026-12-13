@@ -9,11 +9,13 @@
 // Game coordinates inside: x = easting - E0, z = -(northing - N0).
 //
 // Design surface (how the game builds it is not confirmed yet, see PLAN.md):
-//   pad:  inside the ring, a fan of triangles from its first corner (exact for a plane, and for any convex ring
-//         whose corners are coplanar); outside, no pad.
+//   pad:  the game's sticks: the convex hull of the sticks is the outline, and a Delaunay triangulation of all of
+//         them (a stick inside lifts or drops the middle: a pyramid) is the top (ShapePad, research/stick_functions.md).
+//         A design file's ring: a fan of triangles from its first corner; outside, no pad.
 //   road: the nearest point on the chain within roadHalf metres, its elevation interpolated along the chain.
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
@@ -24,7 +26,105 @@
 namespace stake {
 
 struct P { double x, z, y; int n = 0; uint32_t id = 0; };            // n: the stick's number in the game (placing order), 0 = none
-struct Feature { std::string name; bool pad = false; std::vector<P> pts; int area = -1; };   // area: the game's colour 0-7 (live / save sticks)
+// area: the game's colour 0-7 (live / save sticks). A shaped pad (ShapePad): pts = the hull ring (ring of them) then the
+// sticks inside it, and tri = the triangles over all of them (indices into pts).
+struct Feature {
+    std::string name; bool pad = false; std::vector<P> pts; int area = -1;
+    size_t ring = 0;                                      // 0: every point is on the outline
+    std::vector<std::array<int, 3>> tri;
+};
+// the points on a feature's outline (a pad's ring, a road's chain): pts[0 .. Ring)
+inline size_t Ring(const Feature& f) { return f.ring && f.ring <= f.pts.size() ? f.ring : f.pts.size(); }
+
+// the height of a triangle at (x, z), if (x, z) is in it
+inline bool InTri(const P& a, const P& b, const P& c, double x, double z, double* y) {
+    double den = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+    if (std::fabs(den) < 1e-9) return false;
+    double l1 = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / den;
+    double l2 = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / den, l3 = 1 - l1 - l2;
+    if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) return false;
+    *y = l1 * a.y + l2 * b.y + l3 * c.y;
+    return true;
+}
+// a pad's top at (x, z): its triangles, or a fan over its ring
+inline bool PadTop(const Feature& ft, double x, double z, double* y) {
+    if (!ft.tri.empty()) {
+        for (auto& t : ft.tri) if (InTri(ft.pts[t[0]], ft.pts[t[1]], ft.pts[t[2]], x, z, y)) return true;
+        return false;
+    }
+    const size_t n = Ring(ft);
+    for (size_t i = 1; i + 1 < n; i++) if (InTri(ft.pts[0], ft.pts[i], ft.pts[i + 1], x, z, y)) return true;
+    return false;
+}
+
+// The game's pad from its sticks: the convex hull as the outline (counter-clockwise in x, z, as the old angle sort),
+// the sticks inside after it, and a Delaunay triangulation of all of them (Bowyer-Watson; a pad holds <= 256 sticks).
+inline void ShapePad(Feature& ft) {
+    ft.ring = 0; ft.tri.clear();
+    const size_t n = ft.pts.size();
+    if (n < 3) return;
+    std::vector<size_t> o(n);
+    for (size_t i = 0; i < n; i++) o[i] = i;
+    std::sort(o.begin(), o.end(), [&](size_t a, size_t b) { return ft.pts[a].x != ft.pts[b].x ? ft.pts[a].x < ft.pts[b].x : ft.pts[a].z < ft.pts[b].z; });
+    auto cross = [&](size_t o_, size_t a, size_t b) {
+        const P &O = ft.pts[o_], &A = ft.pts[a], &B = ft.pts[b];
+        return (A.x - O.x) * (B.z - O.z) - (A.z - O.z) * (B.x - O.x);
+    };
+    std::vector<size_t> h(2 * n);                         // Andrew's monotone chain
+    size_t k = 0;
+    for (size_t i = 0; i < n; i++) { while (k >= 2 && cross(h[k - 2], h[k - 1], o[i]) <= 1e-9) k--; h[k++] = o[i]; }
+    for (size_t i = n - 1, t = k + 1; i-- > 0;) { while (k >= t && cross(h[k - 2], h[k - 1], o[i]) <= 1e-9) k--; h[k++] = o[i]; }
+    h.resize(k > 1 ? k - 1 : k);
+    if (h.size() < 3) return;                             // all in a line: leave it as it was
+    std::vector<bool> on(n, false);
+    std::vector<P> pts;
+    for (size_t i : h) { on[i] = true; pts.push_back(ft.pts[i]); }
+    for (size_t i = 0; i < n; i++) if (!on[i]) pts.push_back(ft.pts[i]);
+    ft.pts.swap(pts); ft.ring = h.size();
+
+    // Bowyer-Watson in a frame round the pad's middle (keeps the numbers small)
+    double x0 = 1e300, z0 = 1e300, x1 = -1e300, z1 = -1e300;
+    for (auto& q : ft.pts) { x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); z0 = std::min(z0, q.z); z1 = std::max(z1, q.z); }
+    const double cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, span = std::max({x1 - x0, z1 - z0, 1.0});
+    std::vector<double> X(n + 3), Z(n + 3);
+    for (size_t i = 0; i < n; i++) { X[i] = ft.pts[i].x - cx; Z[i] = ft.pts[i].z - cz; }
+    X[n] = -20 * span; Z[n] = -20 * span; X[n + 1] = 20 * span; Z[n + 1] = -20 * span; X[n + 2] = 0; Z[n + 2] = 20 * span;
+    struct T { int a, b, c; double ux, uz, r2; };
+    auto make = [&](int a, int b, int c) {
+        if ((X[b] - X[a]) * (Z[c] - Z[a]) - (Z[b] - Z[a]) * (X[c] - X[a]) < 0) std::swap(b, c);
+        const double ax = X[a], az = Z[a], bx = X[b], bz = Z[b], qx = X[c], qz = Z[c];
+        const double d = 2 * (ax * (bz - qz) + bx * (qz - az) + qx * (az - bz));
+        T t{a, b, c, 0, 0, 1e300};
+        if (std::fabs(d) > 1e-12) {
+            t.ux = ((ax * ax + az * az) * (bz - qz) + (bx * bx + bz * bz) * (qz - az) + (qx * qx + qz * qz) * (az - bz)) / d;
+            t.uz = ((ax * ax + az * az) * (qx - bx) + (bx * bx + bz * bz) * (ax - qx) + (qx * qx + qz * qz) * (bx - ax)) / d;
+            t.r2 = (ax - t.ux) * (ax - t.ux) + (az - t.uz) * (az - t.uz);
+        }
+        return t;
+    };
+    std::vector<T> tris = {make(int(n), int(n + 1), int(n + 2))};
+    for (size_t i = 0; i < n; i++) {
+        std::vector<std::pair<int, int>> edges;
+        std::vector<T> keep;
+        for (auto& t : tris) {
+            const double dx = X[i] - t.ux, dz = Z[i] - t.uz;
+            if (dx * dx + dz * dz < t.r2 * (1 - 1e-12)) { edges.push_back({t.a, t.b}); edges.push_back({t.b, t.c}); edges.push_back({t.c, t.a}); }
+            else keep.push_back(t);
+        }
+        for (size_t e = 0; e < edges.size(); e++) {       // the hole's boundary: edges only one bad triangle has
+            bool shared = false;
+            for (size_t f = 0; f < edges.size() && !shared; f++)
+                shared = f != e && edges[f].first == edges[e].second && edges[f].second == edges[e].first;
+            if (!shared) keep.push_back(make(edges[e].first, edges[e].second, int(i)));
+        }
+        tris.swap(keep);
+    }
+    for (auto& t : tris) {
+        if (t.a >= int(n) || t.b >= int(n) || t.c >= int(n)) continue;
+        const double area2 = (X[t.b] - X[t.a]) * (Z[t.c] - Z[t.a]) - (Z[t.b] - Z[t.a]) * (X[t.c] - X[t.a]);
+        if (std::fabs(area2) > 1e-9) ft.tri.push_back({t.a, t.b, t.c});
+    }
+}
 struct Design {
     std::vector<Feature> f;
     std::string file, error;
@@ -229,10 +329,7 @@ inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n) {
         std::vector<P> o; for (size_t k : GameRoadOrder(ft.pts)) o.push_back(ft.pts[k]);
         ft.pts.swap(o);
     }
-    if (pad && ft.pts.size() > 2) {
-        double cx = 0, cz = 0; for (auto& q : ft.pts) { cx += q.x; cz += q.z; } cx /= ft.pts.size(); cz /= ft.pts.size();
-        std::sort(ft.pts.begin(), ft.pts.end(), [&](const P& a, const P& b2) { return std::atan2(a.z - cz, a.x - cx) < std::atan2(b2.z - cz, b2.x - cx); });
-    }
+    if (pad) ShapePad(ft);                                    // the hull as its outline, the sticks inside as peaks
     d.f.push_back(ft);
 }
 
@@ -271,15 +368,7 @@ inline Design LoadSticks(const std::string& path) {
 inline bool Elevation(const Design& d, double x, double z, double roadHalf, double* y, std::string* on) {
     for (auto& ft : d.f) {
         if (!ft.pad || ft.pts.size() < 3) continue;
-        const P& a = ft.pts[0];
-        for (size_t i = 1; i + 1 < ft.pts.size(); i++) {
-            const P &b = ft.pts[i], &c = ft.pts[i + 1];
-            double den = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
-            if (std::fabs(den) < 1e-9) continue;
-            double l1 = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / den;
-            double l2 = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / den, l3 = 1 - l1 - l2;
-            if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) { *y = l1 * a.y + l2 * b.y + l3 * c.y; *on = ft.name; return true; }
-        }
+        if (PadTop(ft, x, z, y)) { *on = ft.name; return true; }
     }
     double best = roadHalf; bool got = false;
     for (auto& ft : d.f) {
