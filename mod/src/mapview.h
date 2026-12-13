@@ -14,12 +14,28 @@
 //         in.ground = [site](float x, float z, float* y) { return DtGround(site, x, z, y); };   // false off the map
 //         int hit = mapview::Draw(st, in, &open);         // hit >= 0: the stick clicked, else -1
 //         if (hit >= 0) stakeIndex = size_t(hit);
+//         for (const mapview::MapEvent& e : st.events) ...    // edit mode: apply Move / Add / Delete (below)
 //     }
 //     ml->FreeMouse(MOD, open ? 1 : 0);                   // after Draw: its red X clears `open`
 //
 // In the window: drag (any button) pans, the wheel zooms about the cursor, a click on a stick selects it, hovering
 // shows E / N / ground / design there. CENTRE ON ME centres and then follows the player until a drag or zoom; set
 // st.follow = true to do that from outside (on opening, say). East is right, north is up (game +x, -z).
+//
+// EDIT (st.edit, the toolbar button, off by default): the map only REPORTS what the player did, in st.events (cleared
+// and refilled by every Draw); the mod applies it, and the sticks move when in.design does. The int Draw returns is
+// unchanged (a click also appears as a Select event). Stake indices are in the order of the design given to that Draw,
+// so apply an event before the design is rebuilt.
+//   Select  a click on a stick (edit mode or not). x, z, y: that stick and its mark.
+//   Move    a stick dragged (left button, past 4 px) and released on the map. x, z: its new place; y: NaN (keep its
+//           height), or the ring's height when snapped. Shift while dragging snaps to the nearest alignment ring of
+//           another feature within st.snapDist (3 m). A right-click during the drag, or letting go outside the map,
+//           cancels.
+//   Add     a right-click on the map away from any stick. x, z: the spot; y: the ground there, NaN if unknown;
+//           stake: the selected stick (for its feature / colour), size_t(-1) if none.
+//   Delete  the DELETE button, or the Delete key while the map window is focused. stake: the selected stick (x, z,
+//           y: where it is).
+// Dragging the empty map (or with another button) still pans in edit mode.
 //
 // Cost: ground is read only inside Draw, at most st.groundPerFrame calls per frame while a grid fills, then
 // st.refreshPerFrame per frame so that digging shows up, plus up to two calls for the readout (cursor, hovered
@@ -57,6 +73,22 @@ struct MapInput {
     std::function<bool(float x, float z, float* y)> ground;
     // optional: the exact design height of feature (index in design) at (x, z), e.g. the game's own surface
     std::function<bool(size_t feature, double x, double z, double* y)> exact;
+};
+
+// what the player did (MapState::events)
+struct MapEvent {
+    enum Kind { None, Select, Move, Add, Delete };
+    Kind kind = None;
+    size_t stake = size_t(-1);                            // Design order, as stake::Design::At counts
+    double x = 0, z = 0, y = std::numeric_limits<double>::quiet_NaN();   // game coordinates, height
+};
+
+// a stick held in edit mode; found again each frame by feature name, id and place, as the design may be rebuilt
+struct StickDrag {
+    bool on = false, moved = false, dead = false;        // held; past the threshold; cancelled, waiting for release
+    std::string name; uint32_t id = 0;                   // its feature and the game's id
+    double x = 0, z = 0;                                 // where it was
+    double offX = 0, offZ = 0;                           // stick minus cursor at the press, so it does not jump
 };
 
 // samples at the multiples of `cell`, so grids of one cell size share their points
@@ -120,6 +152,13 @@ struct MapState {
     bool placed = false, follow = true;
     bool contours = true, proposed = true, tint = true, curves = true;
     int step = 0;                                        // contour interval: 0 auto, else 0.5 / 1 / 2 / 5 m
+    // editing
+    bool edit = false;                                   // the EDIT button
+    double snapDist = 3;                                 // metres: Shift-drag snaps to a ring this near
+    std::vector<MapEvent> events;                        // what the player did in the last Draw
+    StickDrag drag;
+    int lastFrame = -1;                                  // ImGui frame of the last Draw: a gap drops the drag
+    ImVec2 canvasMin, canvasMax;                         // where the map was last drawn (screen)
     // caches: the grid on screen and the one filling behind it
     uint64_t site = 0;
     Grid ground, groundNext, design, designNext;
@@ -136,6 +175,7 @@ struct MapState {
         designHash = designNextHash = 0; egWant = fgWant = egStep = fgStep = 0;
         egDirty = fgDirty = changed = false; refreshAt = 0; sincePartial = 0;
         placed = false; follow = true;
+        drag = StickDrag(); events.clear();
     }
 };
 
@@ -200,6 +240,38 @@ inline Box Bounds(const stake::Design* d, double roadHalf) {
         for (auto& q : ft.pts) { b.x0 = std::min(b.x0, q.x - m); b.z0 = std::min(b.z0, q.z - m); b.x1 = std::max(b.x1, q.x + m); b.z1 = std::max(b.z1, q.z + m); }
     }
     return b;
+}
+
+// ------------------------------------------------------------------ editing
+
+// the held stick's index in the design now, -1 when it is gone (or something else moved it)
+inline int FindStick(const stake::Design* d, const StickDrag& h) {
+    if (!d) return -1;
+    int idx = 0;
+    for (auto& ft : d->f) {
+        const bool named = ft.name == h.name;
+        for (auto& q : ft.pts) {
+            if (named && q.id == h.id && std::fabs(q.x - h.x) < 0.01 && std::fabs(q.z - h.z) < 0.01) return idx;
+            idx++;
+        }
+    }
+    return -1;
+}
+
+struct SnapTo { const align::Alignment* on = nullptr; const align::Ring* ring = nullptr; };
+// the nearest ring within `within` metres, leaving out the held stick's own road (its rings move with it)
+inline SnapTo NearestRing(const std::vector<align::Alignment>* aligns, size_t skipFeature, double x, double z, double within) {
+    SnapTo best;
+    if (!aligns) return best;
+    double bd = within;
+    for (auto& al : *aligns) {
+        if (al.feature == skipFeature) continue;
+        for (auto& r : al.rings) {
+            const double d = std::hypot(r.p.x - x, r.p.z - z);
+            if (d <= bd) { bd = d; best.on = &al; best.ring = &r; }
+        }
+    }
+    return best;
 }
 
 // ------------------------------------------------------------------ the caches
@@ -372,9 +444,21 @@ inline const char* CutFill(double d, char* out, size_t n) {      // d = ground -
 // ------------------------------------------------------------------ the window
 
 inline int Draw(MapState& st, const MapInput& in, bool* open) {
-    if (open && !*open) return -1;
+    st.events.clear();
+    if (open && !*open) { st.drag = StickDrag(); return -1; }
     using namespace paper;
     if (in.site != st.site) { st.Reset(); st.site = in.site; }
+    const int frame = ImGui::GetFrameCount();
+    if (frame - st.lastFrame > 1) st.drag = StickDrag();       // the window was away: nothing is held
+    st.lastFrame = frame;
+    size_t selFeature = 0, selPoint = 0;
+    const bool hasSel = in.design && in.design->At(in.selected, &selFeature, &selPoint);
+    auto stickEvent = [&](MapEvent::Kind kind, size_t i) {      // about stick i, where it is now
+        size_t fi = 0, pi = 0;
+        if (!in.design || !in.design->At(i, &fi, &pi)) return;
+        const stake::P& q = in.design->f[fi].pts[pi];
+        st.events.push_back({kind, i, q.x, q.z, q.y});
+    };
     const float k = S();
     ImGuiIO& io = ImGui::GetIO();
     const ImVec2 disp = io.DisplaySize;
@@ -393,7 +477,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (Title("SURVEY MAP", "close the map") && open) *open = false;
 
         // ---- toolbar
-        bool fit = false;
+        bool fit = false, wantDelete = false;
         {
             const float full = ImGui::GetContentRegionAvail().x;
             float used = 0;
@@ -406,12 +490,20 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             static const char* const steps[5] = {"Step auto##step", "Step 0.5##step", "Step 1##step", "Step 2##step", "Step 5##step"};
             st.step = std::clamp(st.step, 0, 4);
             if (Tool(steps[st.step], false, full, &used)) st.step = (st.step + 1) % 5;
+            if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); }
+            if (st.edit) {
+                ImGui::BeginDisabled(!hasSel);
+                if (Tool("Delete", false, full, &used)) wantDelete = true;
+                ImGui::EndDisabled();
+                if (!hasSel) ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), Col(kPaper, 0.65f));
+            }
         }
 
         // ---- the canvas and its input
         const float foot = std::floor(44 * k);
         const ImVec2 a = ImGui::GetCursorScreenPos(), avail = ImGui::GetContentRegionAvail();
         const ImVec2 size(std::max(avail.x, 100 * k), std::max(avail.y - foot, 100 * k)), b(a.x + size.x, a.y + size.y);
+        st.canvasMin = a; st.canvasMax = b;
         ImGui::InvisibleButton("##canvas", size, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
         ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);
         const bool hov = ImGui::IsItemHovered(), active = ImGui::IsItemActive(), released = ImGui::IsItemDeactivated();
@@ -436,7 +528,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             st.cx = wx - (mouse.x - mid.x) / st.ppm; st.cz = wz - (mouse.y - mid.y) / st.ppm;
             st.follow = false;
         }
-        if (active && (ImGui::IsMouseDragging(0, 4 * k) || ImGui::IsMouseDragging(1, 4 * k) || ImGui::IsMouseDragging(2, 4 * k))) {
+        if (active && !st.drag.on && (ImGui::IsMouseDragging(0, 4 * k) || ImGui::IsMouseDragging(1, 4 * k) || ImGui::IsMouseDragging(2, 4 * k))) {
             if (io.MouseDelta.x != 0 || io.MouseDelta.y != 0) {
                 st.cx -= io.MouseDelta.x / st.ppm; st.cz -= io.MouseDelta.y / st.ppm;
                 st.follow = false;
@@ -474,7 +566,56 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 idx++;
             }
         }
-        if (released && hover >= 0 && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0] <= 16 * k * k) clicked = hover;
+        if (released && hover >= 0 && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0] <= 16 * k * k) {
+            clicked = hover;
+            stickEvent(MapEvent::Select, size_t(hover));
+        }
+
+        // ---- editing: a stick dragged, a stick added, the selected one deleted
+        if (st.edit && !st.drag.on && hover >= 0 && ImGui::IsItemActivated() && ImGui::IsMouseClicked(0)) {
+            size_t fi = 0, pi = 0;
+            if (in.design->At(size_t(hover), &fi, &pi)) {
+                const auto& ft = in.design->f[fi]; const stake::P& q = ft.pts[pi];
+                st.drag = StickDrag();
+                st.drag.on = true; st.drag.name = ft.name; st.drag.id = q.id; st.drag.x = q.x; st.drag.z = q.z;
+                st.drag.offX = q.x - P.X(mouse.x); st.drag.offZ = q.z - P.Z(mouse.y);
+            }
+        }
+        int held = -1;                                      // the stick shown moving, and where to
+        double toX = 0, toZ = 0;
+        size_t heldFeature = 0, heldPoint = 0;
+        SnapTo snap;
+        if (st.drag.on) {
+            const int at = FindStick(in.design, st.drag);
+            const bool let = ImGui::IsMouseReleased(0);
+            if (at < 0 || !st.edit || ImGui::IsMouseClicked(1) || !ImGui::IsMousePosValid()) st.drag.dead = true;
+            if (!active && !let) st.drag = StickDrag();     // the button went up unseen
+            else {
+                if (!st.drag.moved && io.MouseDragMaxDistanceSqr[0] > 16 * k * k) { st.drag.moved = true; st.follow = false; }
+                if (st.drag.moved && !st.drag.dead && in.design->At(size_t(at), &heldFeature, &heldPoint)) {
+                    held = at;
+                    toX = P.X(mouse.x) + st.drag.offX; toZ = P.Z(mouse.y) + st.drag.offZ;
+                    if (io.KeyShift) snap = NearestRing(in.aligns, heldFeature, toX, toZ, st.snapDist);
+                    if (snap.ring) { toX = snap.ring->p.x; toZ = snap.ring->p.z; }
+                }
+                if (let) {
+                    if (held >= 0 && Inside(mouse, a, b) && std::hypot(toX - st.drag.x, toZ - st.drag.z) > 0.005)
+                        st.events.push_back({MapEvent::Move, size_t(held), toX, toZ,
+                                             snap.ring ? snap.ring->p.y : std::numeric_limits<double>::quiet_NaN()});
+                    st.drag = StickDrag(); held = -1;
+                }
+            }
+        }
+        if (held >= 0) hover = held;
+        if (st.edit && released && hov && hover < 0 && ImGui::IsMouseReleased(1) && !io.MouseDown[0] && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k) {
+            const double x = P.X(mouse.x), z = P.Z(mouse.y);
+            float gy = 0; const bool g = in.ground && in.ground(float(x), float(z), &gy);
+            st.events.push_back({MapEvent::Add, hasSel ? in.selected : size_t(-1), x, z,
+                                 g ? double(gy) : std::numeric_limits<double>::quiet_NaN()});
+        }
+        if (st.edit && hasSel && !st.drag.on &&
+            (wantDelete || (ImGui::IsWindowFocused() && !io.WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Delete, false))))
+            stickEvent(MapEvent::Delete, in.selected);
 
         // ---- the sheet's map
         ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -594,6 +735,29 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
 
+        if (held >= 0) {                                   // the stick on its way: legs, ghost, snap target, readout
+            const auto& ft = in.design->f[heldFeature];
+            char tag; const ImU32 col = FeatureCol(ft.name, &tag);
+            const size_t n = ft.pts.size(), i = heldPoint;
+            const ImVec2 from = P(st.drag.x, st.drag.z), to = P(toX, toZ);
+            const bool ring = ft.pad && n > 2;
+            if (i > 0 || ring) { const stake::P& q = ft.pts[(i + n - 1) % n]; dl->AddLine(P(q.x, q.z), to, Col(kInk, 0.55f), Px(2)); }
+            if (i + 1 < n || ring) { const stake::P& q = ft.pts[(i + 1) % n]; dl->AddLine(to, P(q.x, q.z), Col(kInk, 0.55f), Px(2)); }
+            dl->AddLine(from, to, kRed, Px(1.5f));
+            dl->AddCircle(from, 8 * k, kRed, 0, Px(1.5f));
+            dl->AddCircleFilled(to, 6.5f * k, Col(col, 0.7f));
+            dl->AddCircle(to, 6.5f * k, IM_COL32(255, 255, 255, 255), 0, Px(2));
+            Font f(fMonoBold, kSmall);
+            char t[96];
+            if (snap.ring) {
+                dl->AddCircle(to, 13 * k, kRed, 0, Px(2.5f));
+                snprintf(t, sizeof t, "SNAP %s %d %s", snap.on->name.c_str(), snap.ring->num, snap.ring->tag.c_str());
+                Tag(dl, ImVec2(to.x + 16 * k, to.y - 22 * k), kRed, t, taken, true);
+            }
+            snprintf(t, sizeof t, "E %.2f  N %.2f  moved %.2f m", toX + in.e0, -toZ + in.n0, std::hypot(toX - st.drag.x, toZ - st.drag.z));
+            Tag(dl, ImVec2(to.x + 16 * k, to.y + 10 * k), kInk, t, taken, true);
+        }
+
         {                                                  // grid labels
             Font f(fMono, 12.0f);
             char t[32];
@@ -632,13 +796,31 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             dl->AddText(ImVec2(x - 3 * k, y - 16 * k), kInk, "0");
             dl->AddText(ImVec2(x + w - ts.x * 0.5f, y - 16 * k), kInk, t);
         }
+        if (st.edit && hov && ImGui::IsMousePosValid()) {  // the crosshair, and where it points
+            const float gap = 4 * k, arm = 16 * k;
+            const ImVec2 m = mouse;
+            for (int pass = 0; pass < 2; pass++) {
+                const ImU32 c = pass ? kInk : IM_COL32(255, 255, 255, 220);
+                const float w = pass ? Px(1.3f) : Px(3.5f);
+                dl->AddLine(ImVec2(m.x - arm, m.y), ImVec2(m.x - gap, m.y), c, w);
+                dl->AddLine(ImVec2(m.x + gap, m.y), ImVec2(m.x + arm, m.y), c, w);
+                dl->AddLine(ImVec2(m.x, m.y - arm), ImVec2(m.x, m.y - gap), c, w);
+                dl->AddLine(ImVec2(m.x, m.y + gap), ImVec2(m.x, m.y + arm), c, w);
+            }
+            if (hover < 0 && held < 0) {
+                Font f(fMono, 12.0f);
+                char t[64]; snprintf(t, sizeof t, "E %.2f  N %.2f", P.X(m.x) + in.e0, -P.Z(m.y) + in.n0);
+                Tag(dl, ImVec2(m.x + 14 * k, m.y + 14 * k), kInk, t, taken, true);
+            }
+        }
         dl->PopClipRect();
         Frame(dl, a, b, Px(2), kInk);
 
         // ---- under the map: what is at the cursor (or where you are), then the stick / the state of things
         {
-            const bool at = hov || in.have;
-            const double x = hov ? P.X(mouse.x) : in.px, z = hov ? P.Z(mouse.y) : in.pz;
+            const bool moving = held >= 0;
+            const bool at = moving || hov || in.have;
+            const double x = moving ? toX : hov ? P.X(mouse.x) : in.px, z = moving ? toZ : hov ? P.Z(mouse.y) : in.pz;
             float gy = 0; const bool g = at && in.ground && in.ground(float(x), float(z), &gy);
             double dy = 0; std::string on; const bool d = at && in.design && stake::Elevation(*in.design, x, z, in.roadHalf, &dy, &on);
             const ImVec2 p = ImGui::GetCursorScreenPos();
@@ -649,10 +831,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             };
             char v[48];
             if (at) {
-                put(hov ? "CURSOR  E" : "YOU  E", (snprintf(v, sizeof v, "%.2f", x + in.e0), v), kInk);
+                put(moving ? "MOVE  E" : hov ? "CURSOR  E" : "YOU  E", (snprintf(v, sizeof v, "%.2f", x + in.e0), v), kInk);
                 put("N", (snprintf(v, sizeof v, "%.2f", -z + in.n0), v), kInk);
                 put("GROUND", g ? (snprintf(v, sizeof v, "%.2f", gy), v) : "--", kInk);
-                if (d) {
+                if (moving) put("MOVED", (snprintf(v, sizeof v, "%.2f m", std::hypot(toX - st.drag.x, toZ - st.drag.z)), v), kRed);
+                else if (d) {
                     put("DESIGN", (snprintf(v, sizeof v, "%.2f", dy), v), kInk);
                     if (g) put("", CutFill(gy - dy, v, sizeof v), std::fabs(gy - dy) < 0.03 ? IM_COL32(40, 120, 50, 255) : gy > dy ? kRed : IM_COL32(40, 80, 160, 255));
                 }
@@ -660,7 +843,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             ImGui::Dummy(ImVec2(size.x, std::floor(19 * k)));
 
             char line[256] = "";
-            if (hover >= 0) {
+            if (moving) {
+                const auto& ft = in.design->f[heldFeature]; const auto& q = ft.pts[heldPoint];
+                const size_t num = q.n ? size_t(q.n) : heldPoint + 1;
+                if (!Inside(mouse, a, b)) snprintf(line, sizeof line, "%s %zu: let go out here to leave it where it was", ft.name.c_str(), num);
+                else if (snap.ring) snprintf(line, sizeof line, "%s %zu: snapped onto %s ring %d, height %.2f  -  let go to move",
+                                             ft.name.c_str(), num, snap.on->name.c_str(), snap.ring->num, snap.ring->p.y);
+                else snprintf(line, sizeof line, "%s %zu: let go to move  -  Shift snaps to a ring  -  right-click cancels", ft.name.c_str(), num);
+            } else if (hover >= 0) {
                 size_t fi = 0, pi = 0;
                 if (in.design->At(size_t(hover), &fi, &pi)) {
                     const auto& ft = in.design->f[fi]; const auto& q = ft.pts[pi];
@@ -676,7 +866,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (!in.ground) snprintf(state, sizeof state, "no ground height");
                 else if (st.groundNext.w) snprintf(state, sizeof state, "reading the ground %d%%", int(100 - 100 * st.groundNext.left / std::max<size_t>(st.groundNext.Size(), 1)));
                 else if (st.egStep > 0) snprintf(state, sizeof state, "contours every %g m", st.egStep);
-                snprintf(line, sizeof line, "%s%sdrag to pan, wheel to zoom, click a stick to select it", state, *state ? "  -  " : "");
+                snprintf(line, sizeof line, "%s%s%s", state, *state ? "  -  " : "",
+                         st.edit ? "EDIT: drag a stick to move it, right-click to add one, Delete removes the selected"
+                                 : "drag to pan, wheel to zoom, click a stick to select it");
             }
             Dim(line);
         }

@@ -15,5 +15,7 @@ int MapViewCompileCheck(const stake::Design& design, const std::vector<align::Al
     in.have = true; in.px = 1; in.pz = 2; in.heading = 90; in.headingOk = true;
     in.e0 = 100; in.n0 = 200; in.roadHalf = 4; in.site = 1;
     in.ground = [](float x, float z, float* y) { *y = x + z; return true; };
-    return mapview::Draw(st, in, &open);
+    const int hit = mapview::Draw(st, in, &open);
+    for (const mapview::MapEvent& e : st.events) if (e.kind == mapview::MapEvent::Select) return int(e.stake);
+    return hit;
 }

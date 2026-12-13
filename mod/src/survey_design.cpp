@@ -15,6 +15,7 @@
 #include "volumes.h"
 #include "mapview.h"
 #include "gamefn.h"
+#include "eg.h"
 #include <map>
 #include <shlobj.h>
 #include <intrin.h>
@@ -45,7 +46,7 @@ struct Hud {
     bool gameH = false; float gameHv = 0; char gameHOn[24] = "";   // the game's own design height (gamefn T2)
     double dist = 0, bearing = 0; bool here = false; double hereDesign = 0; char hereOn[64] = "";
     int corner = 0;                       // 0 top left, 1 top right, 2 bottom left, 3 bottom right
-    bool job = false; size_t done = 0, total = 0; bool writing = false;
+    bool job = false; float egProg = 0, egCover = -1, egW = 0, egD = 0; bool writing = false;
     char msg[160] = "";
     ULONGLONG msgUntil = 0;
     bool typing = false; char typed[24] = "";
@@ -240,7 +241,9 @@ static void WriteGrid(Grid g) {
     const std::string base = g.dir + "\\" + g.name;
     float lo = 1e30f, hi = -1e30f; size_t miss = 0;
     for (float v : g.y) { if (std::isnan(v)) { miss++; continue; } lo = std::min(lo, v); hi = std::max(hi, v); }
-    if (FILE* f = fopen((g.dir + "\\run_info.txt").c_str(), "w")) {
+    const std::string info = g.name.size() > 16 && g.name.compare(g.name.size() - 16, 16, "_original_ground") == 0
+        ? base + ".run_info.txt" : g.dir + "\\run_info.txt";        // beside an export: keep its run_info.txt
+    if (FILE* f = fopen(info.c_str(), "w")) {
         fprintf(f, "command  %s\nsite     %s\nwhen     %s\norigin   E0 %g  N0 %g   (easting = x + E0, northing = -z + N0)\n"
                    "grid     x %g..%g, z %g..%g at %g m: %zu x %zu = %zu points\nmissing  %zu\nwritten  by the survey_design mod in game\n",
                 g.cmd.c_str(), g.site.c_str(), Stamp().c_str(), g.e0, g.n0, g.xs.front(), g.xs.back(), g.zs.front(), g.zs.back(),
@@ -312,7 +315,10 @@ static void WriteGrid(Grid g) {
 // ------------------------------------------------------------------ update: position, heading, keys, the survey job
 static uintptr_t g_site = 0;
 static double g_anchorX = 0, g_anchorZ = 0; static bool g_anchor = false;
-static Grid g_job; static size_t g_jobNext = 0; static bool g_jobOn = false;
+static eg::Job g_eg; static std::string g_egFile; static bool g_egOn = false, g_egLoaded = false;   // the original ground
+static bool OriginalGround(uintptr_t site, float x, float z, float* y);
+static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* out);
+static void WriteAsync(Grid g);
 static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
 static bool g_fromSticks = false, g_live = false; static uint64_t g_liveSig = 0;
 static uintptr_t g_areas = 0;                               // the game's 8 stick areas (see LiveSticks)
@@ -405,6 +411,7 @@ static void BuildAlignments() {
     }
 }
 static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static size_t g_stake = 0;
+static int g_pickArea = -1; static uint32_t g_pickId = 0;   // a stick to keep selected across a rebuild (map edits)
 static double g_e0 = 0, g_n0 = 0; static float g_spacing = 1; static int g_radiusIdx = 2;
 // ------------------------------------------------------------------ cut / fill volumes of the design (volumes.h)
 static mapview::MapState g_map; static bool g_mapOpen = false, g_mapFree = false;
@@ -438,7 +445,7 @@ static void StepVolumes(uintptr_t site) {
     DtMap m{}; const bool rect = DtMapRect(site, &m);
     g_vol.Step([&](float x, float z, float* y) {
         if (rect && (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1)) return false;   // off the map: no ground
-        return DtGround(site, x, z, y) && std::isfinite(*y);
+        return OriginalGround(site, x, z, y);                  // the original ground where captured, else now
     }, 4000, 3.0);
     if (g_vol.Done()) {
         const auto& t = g_vol.Result().total;
@@ -764,6 +771,8 @@ static void ExportDesign() {
     }
     if (single) Say("Design exported to %s (%d one-stick feature(s) only in the .csv files: a feature line needs 2)", name.c_str(), single);
     else Say("Design exported: %zu feature(s), %zu stick(s) to %s", g_design.f.size(), g_design.Stakes(), name.c_str());
+    Grid og;                                                  // and the original ground as a surface beside it
+    if (EgToSurvey(dir, name + "_original_ground", &og)) WriteAsync(std::move(og));
 }
 
 static bool g_keysCard = false;                            // the card of every key ("show keys")
@@ -894,62 +903,83 @@ static void EditKeys(bool have, const double* pos) {
     }
 }
 
-static void StartJob(uintptr_t site, double px, double pz) {
-    { AcquireSRWLockShared(&g_lk); bool w = g_hud.writing; ReleaseSRWLockShared(&g_lk);
-      if (w) { Say("Survey: still writing the last one, try again in a moment"); return; } }
-    SiteInfo si = ReadSite();
-    float r = kRadii[g_radiusIdx], s = g_spacing;
-    double x0 = std::floor((px - r) / s) * s, x1 = std::ceil((px + r) / s) * s;
-    double z0 = std::floor((pz - r) / s) * s, z1 = std::ceil((pz + r) / s) * s;
-    DtMap m;
-    if (DtMapRect(site, &m)) { si.rect = true; si.x0 = m.x0; si.z0 = m.z0; si.x1 = m.x1; si.z1 = m.z1; }
-    if (si.rect) {                                    // keep inside the map
-        x0 = std::max(x0, std::ceil(si.x0 / s) * s); x1 = std::min(x1, std::floor(si.x1 / s) * s);
-        z0 = std::max(z0, std::ceil(si.z0 / s) * s); z1 = std::min(z1, std::floor(si.z1 / s) * s);
-    }
-    if (x1 <= x0 || z1 <= z0) { Say("Survey: you are outside the map"); return; }
-    Grid g;
-    for (double x = x0; x <= x1 + s * 0.01; x += s) g.xs.push_back(std::round(x * 1000) / 1000);
-    for (double z = z0; z <= z1 + s * 0.01; z += s) g.zs.push_back(std::round(z * 1000) / 1000);
-    if (g.xs.size() < 2 || g.zs.size() < 2) { Say("Survey: the area is too small"); return; }
-    g.y.assign(g.xs.size() * g.zs.size(), NAN);
-    char label[64]; snprintf(label, sizeof label, "here_%gm", s);
-    g.name = Slug(si.name) + "_" + label + "_" + Stamp();
-    g.site = si.name; g.e0 = g_e0; g.n0 = g_n0;
-    char cmd[160]; snprintf(cmd, sizeof cmd, "in game: area survey %g m around x %.1f z %.1f at %g m", r, px, pz, s); g.cmd = cmd;
-    g.dir = OutputRoot() + "\\" + g.name;
-    g_job = std::move(g); g_jobNext = 0; g_jobOn = true;
-    Say("Surveying %zu points (%g m around you, %g m apart)", g_job.y.size(), r, s);
+// a survey grid written on a worker thread (LandXML surface, PNEZD, game csv, picture); the DLL stays loaded until
+// the writer is done (a hot reload / exit must not unmap its code under it)
+static void WriteAsync(Grid g) {
+    if (!MakeDir(g.dir)) { Say("Survey: cannot make %s", g.dir.c_str()); return; }
+    AcquireSRWLockExclusive(&g_lk); g_hud.writing = true; ReleaseSRWLockExclusive(&g_lk);
+    struct Arg { Grid g; HMODULE self; };
+    Arg* arg = new Arg{std::move(g), nullptr};
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&WriteGrid, &arg->self);
+    auto proc = [](LPVOID v) -> DWORD {
+        Arg* a = (Arg*)v; HMODULE self = a->self;
+        WriteGrid(std::move(a->g)); delete a;
+        if (self) FreeLibraryAndExitThread(self, 0);          // never returns into code that may be unloaded
+        return 0;
+    };
+    HANDLE th = CreateThread(nullptr, 0, proc, arg, 0, nullptr);
+    if (th) CloseHandle(th);
+    else { if (arg->self) FreeLibrary(arg->self); WriteGrid(std::move(arg->g)); delete arg; }
 }
-static void StepJob(uintptr_t site) {
-    LARGE_INTEGER f, t0, t; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&t0);
-    const size_t nx = g_job.xs.size(), n = g_job.y.size();
-    while (g_jobNext < n) {
-        for (int b = 0; b < 256 && g_jobNext < n; b++, g_jobNext++) {
-            float y;
-            if (DtGround(site, float(g_job.xs[g_jobNext % nx]), float(g_job.zs[g_jobNext / nx]), &y) && std::isfinite(y)) g_job.y[g_jobNext] = y;
-        }
-        QueryPerformanceCounter(&t);
-        if ((t.QuadPart - t0.QuadPart) * 1000.0 / f.QuadPart > 3.0) break;   // 3 ms a tick at most
+
+// ------------------------------------------------------------------ the original ground (eg.h)
+// Digging changes the ground, so the design is measured against a snapshot taken before: "area survey" (Ctrl+L)
+// captures the ground under the design (and 20 m round it) or, with no design, round you, and adds it to the site's
+// snapshot <output>\<site>_original_ground.dteg. Cells already captured keep their first reading.
+static std::string EgFile() { return OutputRoot() + "\\" + Slug(ReadSite().name) + "_original_ground.dteg"; }
+static void LoadEg() {
+    g_eg.Clear(); g_egOn = false; g_egFile = EgFile(); g_egLoaded = true;
+    eg::Grid gr; std::string err;
+    if (eg::Load(g_egFile, &gr, &err) && g_eg.Set(gr))
+        ml->Log(MOD, "original ground: %d x %d at %g m (%.0f%% captured) from %s", gr.nx, gr.nz, gr.cell, gr.Coverage() * 100, g_egFile.c_str());
+}
+static void StartEg(uintptr_t site, bool have, double px, double pz) {
+    if (g_egFile != EgFile()) LoadEg();                      // the site's name came late
+    double x0 = 1e300, z0 = 1e300, x1 = -1e300, z1 = -1e300;
+    for (auto& ft : g_design.f) for (auto& q : ft.pts) { x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); z0 = std::min(z0, q.z); z1 = std::max(z1, q.z); }
+    if (x0 <= x1) { x0 -= 20; z0 -= 20; x1 += 20; z1 += 20; }
+    else if (have) { const double r = kRadii[g_radiusIdx]; x0 = px - r; x1 = px + r; z0 = pz - r; z1 = pz + r; }
+    else { Say("Original ground: no design and no position"); return; }
+    DtMap m{};
+    if (DtMapRect(site, &m)) {                                // inside the map (its far edges are exclusive)
+        x0 = std::max(x0, double(m.x0) + 0.05); z0 = std::max(z0, double(m.z0) + 0.05);
+        x1 = std::min(x1, double(m.x1) - 0.05); z1 = std::min(z1, double(m.z1) - 0.05);
     }
-    if (g_jobNext >= n) {
-        g_jobOn = false;
-        if (!MakeDir(g_job.dir)) { Say("Survey: cannot make %s", g_job.dir.c_str()); return; }
-        AcquireSRWLockExclusive(&g_lk); g_hud.writing = true; ReleaseSRWLockExclusive(&g_lk);
-        // the DLL stays loaded until the writer is done (a hot reload / exit must not unmap its code under it)
-        struct Arg { Grid g; HMODULE self; };
-        Arg* arg = new Arg{std::move(g_job), nullptr};
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&WriteGrid, &arg->self);
-        auto proc = [](LPVOID v) -> DWORD {
-            Arg* a = (Arg*)v; HMODULE self = a->self;
-            WriteGrid(std::move(a->g)); delete a;
-            if (self) FreeLibraryAndExitThread(self, 0);      // never returns into code that may be unloaded
-            return 0;
-        };
-        HANDLE th = CreateThread(nullptr, 0, proc, arg, 0, nullptr);
-        if (th) CloseHandle(th);
-        else { if (arg->self) FreeLibrary(arg->self); WriteGrid(std::move(arg->g)); delete arg; }
-    }
+    if (x1 <= x0 || z1 <= z0) { Say("Original ground: the area is off the map"); return; }
+    const eg::Grid& old = g_eg.Result();
+    const double cell = old.Valid() && !old.Empty() ? old.cell : std::max(0.25, double(g_spacing));
+    if (!g_eg.Start(x0, z0, x1, z1, cell)) { Say("Original ground: %s", g_eg.Error().c_str()); return; }
+    g_egOn = true;
+    Say("Original ground: capturing %.0f x %.0f m at %g m (cells already captured are kept)", x1 - x0, z1 - z0, cell);
+}
+static void StepEg(uintptr_t site) {
+    if (!g_egOn) return;
+    g_eg.Step([site](float x, float z, float* y) { return DtGround(site, x, z, y) && std::isfinite(*y); }, 6000, 3.0);
+    if (g_eg.Running()) return;
+    g_egOn = false;
+    const eg::Grid& gr = g_eg.Result();
+    std::string err;
+    if (!g_eg.Error().empty()) Say("Original ground: %s", g_eg.Error().c_str());
+    else if (eg::Save(gr, g_egFile, &err)) Say("Original ground saved: %.0f x %.0f m, %.0f%% captured", gr.Bounds().Width(), gr.Bounds().Depth(), gr.Coverage() * 100);
+    else Say("Original ground: saving failed: %s", err.c_str());
+}
+// the original ground where captured, else the ground now
+static bool OriginalGround(uintptr_t site, float x, float z, float* y) {
+    const eg::Grid& gr = g_eg.Result();
+    if (!g_egOn && gr.Valid() && !gr.Empty() && gr.Height(x, z, y)) return true;
+    return DtGround(site, x, z, y) && std::isfinite(*y);
+}
+// the snapshot as a survey grid for the LandXML / PNEZD writer (Ctrl+E)
+static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* out) {
+    const eg::Grid& gr = g_eg.Result();
+    if (g_egOn || !gr.Valid() || gr.Empty() || gr.Coverage() <= 0) return false;
+    Grid g; g.dir = dir; g.name = name; g.site = ReadSite().name; g.e0 = g_e0; g.n0 = g_n0;
+    g.cmd = "in game: original ground snapshot " + g_egFile;
+    for (int i = 0; i < gr.nx; i++) g.xs.push_back(gr.x0 + i * gr.cell);
+    for (int j = 0; j < gr.nz; j++) g.zs.push_back(gr.z0 + j * gr.cell);
+    g.y = gr.y;
+    *out = std::move(g);
+    return true;
 }
 
 // Runs at the start of every frame: the loader reads the ground in that hook too (kit_cmd's `ground`), never in a tick.
@@ -960,7 +990,7 @@ static void Update(uintptr_t site) {
         AcquireSRWLockExclusive(&g_lk); note.swap(g_pending); ReleaseSRWLockExclusive(&g_lk);
         if (!note.empty()) Say("%s", note.c_str());
     }
-    if (site != g_site) { g_site = site; g_anchor = false; g_jobOn = false; g_areas = 0; g_undo.clear(); LoadRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; }   // a new site
+    if (site != g_site) { g_site = site; g_anchor = false; g_eg.Cancel(); g_egOn = false; g_egLoaded = false; g_areas = 0; g_undo.clear(); LoadRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; }   // a new site
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
@@ -1009,6 +1039,11 @@ static void Update(uintptr_t site) {
         if (!g_live && was) { g_typing = false; g_designPath.clear(); g_liveSig = 0; g_nextSettings = 0; }   // back to the save file
         if (g_stake >= g_design.Stakes()) g_stake = 0;
     } else if (g_live) { g_live = false; g_liveSig = 0; }
+    if (g_pickArea >= 0) {                                    // a road re-sorts after a move: keep the moved stick selected
+        size_t i = 0;
+        for (auto& ft : g_design.f) for (auto& q : ft.pts) { if (ft.area == g_pickArea && q.id == g_pickId) g_stake = i; i++; }
+        g_pickArea = -1;
+    }
     {   // gamefn T0 / T1: the game's stick object, logged when found and again 2 s later (its tick must have risen)
         static uintptr_t logged = 0; static ULONGLONG at = 0; static int32_t tick0 = 0;
         if (g_areas && g_areas != logged) {
@@ -1052,11 +1087,12 @@ static void Update(uintptr_t site) {
     if (ml->KeyPressed(MOD, "radius down") && g_radiusIdx > 0) g_radiusIdx--;
     // the loader lets a Ctrl+ key fire with Shift held too: Ctrl+Shift+ belongs to the editing keys
     const bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-    if (ml->KeyPressed(MOD, "area survey") && have && !shift) {
-        if (g_jobOn) { g_jobOn = false; Say("Survey stopped"); }
-        else StartJob(site, p[0], p[2]);
+    if (!g_egLoaded) LoadEg();
+    if (ml->KeyPressed(MOD, "area survey") && !shift) {
+        if (g_egOn) { g_eg.Cancel(); g_egOn = false; Say("Original ground: stopped (nothing saved)"); }
+        else StartEg(site, have, p[0], p[2]);
     }
-    if (g_jobOn) StepJob(site);
+    StepEg(site);
 
     // stakeout: pick a stake, then distance / bearing to it and the design under you
     BuildAlignments();
@@ -1154,7 +1190,9 @@ static void Update(uintptr_t site) {
         }
     }
     g_hud.typing = g_typing; snprintf(g_hud.typed, sizeof g_hud.typed, "%s", g_typed.c_str());
-    g_hud.job = g_jobOn; g_hud.done = g_jobNext; g_hud.total = g_jobOn ? g_job.y.size() : 0;
+    g_hud.job = g_egOn; g_hud.egProg = g_eg.Progress();
+    { const eg::Grid& gr = g_eg.Result(); const bool any = !g_egOn && gr.Valid() && !gr.Empty();
+      g_hud.egCover = any ? float(gr.Coverage()) : -1.f; g_hud.egW = any ? float(gr.Bounds().Width()) : 0; g_hud.egD = any ? float(gr.Bounds().Depth()) : 0; }
     g_hud.vol = !g_volOn ? 0 : g_vol.Running() ? 1 : 2; g_hud.volProg = g_vol.Progress(); g_hud.volFeatOn = false;
     if (g_volOn) {
         const auto& r = g_vol.Result();
@@ -1456,7 +1494,7 @@ static void KeysCard(float x, float y) {
     using namespace paper;
     const float k = S();
     static const struct { const char* group; const char* name; const char* what; } rows[] = {
-        {"SURVEY", "show hud", "survey slip"}, {"", "area survey", "area survey"},
+        {"SURVEY", "show hud", "survey slip"}, {"", "area survey", "capture original ground"},
         {"", "radius up", "area bigger"}, {"", "radius down", "area smaller"}, {"", "show in world", "design in world"}, {"", "world detail", "world detail"},
         {"STAKEOUT", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"},
@@ -1492,6 +1530,24 @@ static void KeysCard(float x, float y) {
 // ------------------------------------------------------------------ the map window (mapview.h): plan view, contours,
 // design, curves, sticks; a click selects a stake. The mouse is freed while it is open.
 static void MapMouse() { if (g_mapOpen != g_mapFree) { g_mapFree = g_mapOpen; ml->FreeMouse(MOD, g_mapOpen ? 1 : 0); } }
+// the map's EDIT mode: drag a stick to move it, right-click to add one (selected stick's colour), DELETE to pull one
+static void MapEdit(const mapview::MapEvent& e) {
+    if (e.kind == mapview::MapEvent::Select) { g_stake = e.stake; return; }
+    if (!g_live) { Say("Map editing works on the game's sticks: set stakeout from = sticks"); return; }
+    size_t fi = 0, pi = 0;
+    if (!g_design.At(e.stake, &fi, &pi) || g_design.f[fi].area < 0 || !g_design.f[fi].pts[pi].n) { Say("Map: select a stick first"); return; }
+    const int area = g_design.f[fi].area; const stake::P q = g_design.f[fi].pts[pi];
+    if (e.kind == mapview::MapEvent::Move) {
+        if (MoveStick(area, q.n - 1, e.x, e.z, e.y)) {
+            g_stake = e.stake; g_pickArea = area; g_pickId = q.id;
+            Say("%s %d moved %.2f m to E %.3f  N %.3f", stake::kStickCol[area & 7], q.n, std::hypot(e.x - q.x, e.z - q.z), e.x + g_e0, -e.z + g_n0);
+        } else Say("Map: the move was refused");
+    } else if (e.kind == mapview::MapEvent::Add) {
+        AddStick(area, e.x, e.z, std::isfinite(e.y) ? e.y : q.y);
+    } else if (e.kind == mapview::MapEvent::Delete) {
+        DeleteStick(area, q.n - 1);
+    }
+}
 static void MapFrame(uintptr_t site, const Hud& h) {
     if (g_mapOpen) {
         double p[3] = {}; const bool have = ml->PlayerPos(site, p) != 0;
@@ -1507,8 +1563,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             if (rect && (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1)) return false;
             return DtGround(site, x, z, y);
         };
-        const int hit = mapview::Draw(g_map, in, &g_mapOpen);
-        if (hit >= 0) g_stake = size_t(hit);
+        mapview::Draw(g_map, in, &g_mapOpen);
+        for (const mapview::MapEvent& e : g_map.events) MapEdit(e);
     }
     MapMouse();
 }
@@ -1602,11 +1658,13 @@ static void OnFrame(uintptr_t site) {
             }
             Rule();
         } else if (h.designErr[0]) { Note(h.designErr); Rule(); }
-        snprintf(v, sizeof v, "%g m @ %g m", kRadii[h.radiusIdx], h.spacing); Row(dl, "AREA", v);
         if (h.job) {
-            snprintf(v, sizeof v, "%zu / %zu", h.done, h.total);
-            Gauge("SURVEYING", h.total ? float(h.done) / float(h.total) : 0, v, Col(kRed, 0.75f), 110);
-        } else if (h.writing) Row(dl, "WRITING", "...", kRed);
+            snprintf(v, sizeof v, "%.0f %%", h.egProg * 100);
+            Gauge("CAPTURING", h.egProg, v, Col(kRed, 0.75f), 110);
+        } else if (h.egCover >= 0) {
+            snprintf(v, sizeof v, "%.0f x %.0f m, %.0f%%", h.egW, h.egD, h.egCover * 100); Row(dl, "ORIGINAL", v);
+        } else Row(dl, "ORIGINAL", "not captured", kMuted);
+        if (h.writing) Row(dl, "WRITING", "...", kRed);
         if (h.vol) {
             Rule();
             if (h.vol == 1) { snprintf(v, sizeof v, "%.0f %%", h.volProg * 100); Gauge("VOLUMES", h.volProg, v, Col(kRed, 0.75f), 110); }
@@ -1637,6 +1695,6 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID) {
     char k1[24] = "", k2[24] = "", k3[24] = "";
     ml->KeyName(MOD, "show hud", k1, sizeof k1); ml->KeyName(MOD, "show map", k2, sizeof k2); ml->KeyName(MOD, "area survey", k3, sizeof k3);
     // no OutputRoot() here: SHGetKnownFolderPath (COM) must not run under the loader lock
-    ml->Log(MOD, "ready: frame %d, ground %s; keys: hud %s, map %s, area %s", f, ground ? "yes" : "NO", k1, k2, k3);
+    ml->Log(MOD, "ready: frame %d, ground %s; keys: hud %s, map %s, original ground %s", f, ground ? "yes" : "NO", k1, k2, k3);
     return TRUE;
 }

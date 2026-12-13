@@ -28,17 +28,17 @@ help = "Where the survey slip sits: top left, top right, bottom left or bottom r
 [[setting]]
 name = "area survey"
 default = "Ctrl+L"
-help = "Surveys a square around you at the survey spacing; press again to stop."
+help = "Captures the original ground under the design (and 20 m round it), or round you with no design; volumes measure against it. Press again to stop."
 
 [[setting]]
 name = "radius up"
 default = "Ctrl+PageUp"
-help = "A bigger area survey (10, 25, 50, 100, 200 m half-width)."
+help = "With no design, a bigger capture round you (10, 25, 50, 100, 200 m half-width)."
 
 [[setting]]
 name = "radius down"
 default = "Ctrl+PageDown"
-help = "A smaller area survey."
+help = "With no design, a smaller capture round you."
 
 [[setting]]
 name = "next stake"
@@ -188,7 +188,7 @@ help = "Metres between the numbered rings along a curve (1 to 100)."
 [[setting]]
 name = "survey spacing"
 default = "1"
-help = "Metres between area survey points (0.25 to 10)."
+help = "Metres between original-ground points (0.25 to 10); a site keeps the spacing of its first capture."
 
 [[setting]]
 name = "origin easting"

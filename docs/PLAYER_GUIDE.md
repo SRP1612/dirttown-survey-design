@@ -58,26 +58,27 @@ Edit it in Notepad and save; the game picks up changes within a second. The ones
 - **ELEV**: the ground height where you stand, or under your machine.
 - **HEADING** and the compass: the way the camera looks. A `~` after the number means it is taken from your
   direction of travel instead.
-- **AREA**: the size and spacing of the next area survey.
+- **ORIGINAL**: the original-ground snapshot: its size and how much of it is captured (see below).
 
 The slip gains a **STAKEOUT** block once you have sticks or a design loaded (see below).
 
-## Area surveys
+## Original ground (Ctrl+L)
 
-1. Stand in the middle of the area.
-2. Pick the size with **Ctrl+PageUp** / **Ctrl+PageDown**: 10, 25, 50, 100 or 200 m each way from you.
-3. Press **Ctrl+L**. The slip shows progress; you can keep playing.
-4. Press **Ctrl+L** again if you want to stop. A stopped survey writes no files.
+Digging changes the ground, so cut and fill must be measured against the ground as it was before you started.
+Capture it once, before you dig:
 
-The square is trimmed to the map. Results go in `<output folder>\<site>_here_<spacing>m_<date-time>\`:
+1. Load or plant the design (sticks).
+2. Press **Ctrl+L**. The mod reads the ground under the whole design and 20 m round it, a little each frame;
+   the slip shows **CAPTURING** and a progress bar. You can keep playing, but don't dig until it is done.
+3. When it is done the slip shows **ORIGINAL** with the size and how much is captured, and the snapshot is saved
+   as `<output folder>\<site>_original_ground.dteg`. It loads again next time you play the site.
 
-| File | Contents |
-|---|---|
-| `<name>.csv` | PNEZD points |
-| `<name>.xml` | LandXML TIN surface (Civil 3D: **Insert > LandXML**) |
-| `<name>.asc` | Elevation grid (Civil 3D: **Create Surface from DEM**, quicker on large areas) |
-| `<name>.png` | Shaded preview, north up |
-| `<name>.game.csv`, `run_info.txt` | Game coordinates and run details |
+Press **Ctrl+L** again while capturing to stop (nothing is saved). With no design, it captures a square round you
+instead (**Ctrl+PageUp** / **Ctrl+PageDown**: 10 to 200 m each way). Capturing again adds to the snapshot: cells
+already captured keep their first reading, so a design that grows can be captured again safely. The spacing is
+`survey spacing` (1 m), fixed by the site's first capture.
+
+To start over (after resetting the map, say), delete the `.dteg` file while the game is closed.
 
 ## Survey the whole map (`dt_survey.py`)
 
@@ -248,11 +249,26 @@ road curves and every stick, with you as an arrow. The mouse is free while the m
 
 The map reads the ground a little each frame, so contours fill in over about a second. Press **Ctrl+M** again to close it.
 
+### Editing on the map
+
+Press the **EDIT** button on the map's toolbar. It needs `stakeout from = sticks` (the game's own sticks). Then:
+
+- **Drag a stick** to move it. Hold **Shift** to snap onto a curve ring of another road. Right-click while dragging,
+  or let go outside the map, to cancel.
+- **Right-click** an empty place to add a stick there, in the selected stick's colour and at the ground height.
+- **DELETE** (the button, or the Delete key) pulls the selected stick out.
+
+The game checks every edit, as it does when you plant by hand: a new stick must be 0.5 m from the others, and a
+colour holds 256. Each edit is one step for **Num0** (undo).
+
 ## Cut and fill volumes
 
 Press **Ctrl+B** to measure how much earth the design moves. The mod samples the ground every 0.5 m under every
 pad and road (roads are `road half width` either side). It does this a little each frame, and the slip shows a
 progress bar.
+
+Where the original ground is captured (Ctrl+L) the volumes are measured against it, so they stay right while you
+dig; elsewhere they use the ground as it is now.
 
 - **CUT**: ground above the design, to dig out (m³, or yd³ with `volume units = yd3`).
 - **FILL**: ground below the design, to bring in (m³).
@@ -273,6 +289,7 @@ numbers. Side slopes are not counted yet (how the game shapes edges is not known
 | `<name>.xml` | LandXML feature lines (`GreenPad`, `BlackRoad`): Civil 3D **Insert > LandXML**, or import back with `dt_sticks.py` |
 | `<name>.csv` | PNEZD points with descriptions such as `GREEN PAD` |
 | `<name>.sticks.csv` | For `dt_sticks.py import` |
+| `<name>_original_ground.*` | With a captured original ground: LandXML TIN surface, PNEZD points, `.asc` grid and a shaded `.png` |
 
 ## Import a Civil 3D design (`dt_sticks.py`)
 

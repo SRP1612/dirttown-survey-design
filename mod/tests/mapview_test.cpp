@@ -1,0 +1,367 @@
+// mapview_test.cpp - headless input test of the map window: a real Dear ImGui context with no renderer, fed mouse and
+// key events, checking what mapview::Draw reports (MapState::events). mapview_test.bat builds and runs it with the
+// mod's flags (it needs ImGui, so run_tests.bat calls that instead of building it itself).
+#include "modloader.h"
+#include "paper.h"
+#include "imgui_internal.h"
+#include "../src/stakeout.h"
+#include "../src/align.h"
+#include "../src/contours.h"
+#include "../src/mapview.h"
+
+#include <cstdio>
+
+using mapview::MapEvent;
+
+static int g_fails = 0, g_checks = 0;
+#define CHECK(c) do { g_checks++; if (!(c)) { g_fails++; printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
+static bool Near(double a, double b, double tol = 1e-3) { return std::fabs(a - b) <= tol; }
+
+struct Rig {
+    stake::Design d;
+    std::vector<align::Alignment> al;
+    mapview::MapState st;
+    mapview::MapInput in;
+    bool open = true;
+    std::vector<MapEvent> log;                           // every event since Clear()
+    int hit = -1;                                        // the last click Draw returned
+
+    Rig() {
+        ImGui::CreateContext();
+        ImGuiIO& io = ImGui::GetIO();
+        io.IniFilename = nullptr;
+        io.DisplaySize = ImVec2(1920, 1080);
+        io.DeltaTime = 1.0f / 60;
+        io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
+
+        // sticks 0-2: a red road along z = 0; 3-4: a blue road along z = 20
+        d.f.push_back({"Red road", false, {{0, 0, 10, 1, 1}, {20, 0, 11, 2, 2}, {40, 0, 12, 3, 3}}, 0});
+        d.f.push_back({"Blue road", false, {{0, 20, 9, 1, 1}, {40, 20, 9, 2, 2}}, 1});
+        align::Alignment red; red.area = 0; red.feature = 0; red.name = "Red road";
+        red.rings.push_back({{22, -8, 10.5}, 1, "own"});
+        align::Alignment blue; blue.area = 1; blue.feature = 1; blue.name = "Blue road";
+        blue.rings.push_back({{30, 8, 13.25}, 3, "PC"});
+        al = {red, blue};
+
+        in.design = &d; in.aligns = &al; in.selected = 0;
+        in.e0 = 1000; in.n0 = 5000; in.roadHalf = 4; in.site = 7;
+        in.ground = [](float x, float, float* y) { if (x < -20) return false; *y = 5 + 0.1f * x; return true; };
+        st.site = in.site;                               // so the first Draw keeps the view below
+        View();
+        Frame(3);
+        Clear();
+    }
+    ~Rig() { ImGui::DestroyContext(); }
+
+    void View() { st.cx = 20; st.cz = 0; st.ppm = 10; st.follow = false; st.placed = true; }
+    void Clear() { log.clear(); hit = -1; }
+    void Frame(int n = 1) {
+        for (int i = 0; i < n; i++) {
+            ImGui::NewFrame();
+            const int r = mapview::Draw(st, in, &open);
+            if (r >= 0) hit = r;
+            for (auto& e : st.events) log.push_back(e);
+            ImGui::Render();
+        }
+    }
+    // screen pixel (whole, as ImGui keeps the mouse) of a world point, and the world point of a pixel
+    ImVec2 Mid() const { return ImVec2(st.canvasMin.x + (st.canvasMax.x - st.canvasMin.x) * 0.5f, st.canvasMin.y + (st.canvasMax.y - st.canvasMin.y) * 0.5f); }
+    ImVec2 Px(double x, double z) const { return ImVec2(std::floor(Mid().x + float((x - st.cx) * st.ppm)), std::floor(Mid().y + float((z - st.cz) * st.ppm))); }
+    double WX(ImVec2 p) const { return st.cx + (p.x - Mid().x) / st.ppm; }
+    double WZ(ImVec2 p) const { return st.cz + (p.y - Mid().y) / st.ppm; }
+
+    void Move(ImVec2 p) { ImGui::GetIO().AddMousePosEvent(p.x, p.y); Frame(); }
+    void Button(int b, bool down) { ImGui::GetIO().AddMouseButtonEvent(b, down); Frame(); }
+    void Click(int b, ImVec2 p) { Move(p); Button(b, true); Button(b, false); Frame(); }
+    void Drag(int b, ImVec2 from, ImVec2 to) {           // press, move in steps, release
+        Move(from); Button(b, true);
+        for (int i = 1; i <= 5; i++) Move(ImVec2(std::floor(from.x + (to.x - from.x) * i / 5), std::floor(from.y + (to.y - from.y) * i / 5)));
+        Button(b, false); Frame();
+    }
+    void Key(ImGuiKey key, bool down) { ImGui::GetIO().AddKeyEvent(key, down); Frame(); }
+    void Press(ImGuiKey key) { Key(key, true); Key(key, false); }
+    void Shift(bool down) { ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, down); Key(ImGuiKey_LeftShift, down); }
+
+    // a toolbar button, found by moving the mouse over the toolbar until ImGui says it is the hovered item
+    bool Button(const char* label) {
+        ImGuiWindow* w = ImGui::FindWindowByName("##survey_design_map");
+        if (!w) return false;
+        const ImGuiID id = w->GetID(label);
+        for (float y = w->Pos.y + 2; y < st.canvasMin.y; y += 6)
+            for (float x = w->Pos.x + 2; x < w->Pos.x + w->Size.x; x += 6) {
+                Move(ImVec2(x, y));
+                if (GImGui->HoveredId == id) { Button(0, true); Button(0, false); Frame(); return true; }
+            }
+        return false;
+    }
+
+    size_t Count(MapEvent::Kind k) const { size_t n = 0; for (auto& e : log) if (e.kind == k) n++; return n; }
+};
+
+static ImVec2 Add(ImVec2 p, float x, float y) { return ImVec2(p.x + x, p.y + y); }
+
+// edit mode off: clicks select, and nothing else is reported
+static void TestOff() {
+    Rig r;
+    CHECK(!r.st.edit);
+    CHECK(r.st.canvasMax.x - r.st.canvasMin.x > 600);
+
+    r.Click(0, r.Px(20, 0));
+    CHECK(r.hit == 1);
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Select && r.log[0].stake == 1);
+    CHECK(r.log.size() == 1 && Near(r.log[0].x, 20) && Near(r.log[0].z, 0) && Near(r.log[0].y, 11));
+    r.Clear();
+
+    r.Click(1, r.Px(10, 8));                             // right-click on empty map
+    r.Press(ImGuiKey_Delete);
+    CHECK(r.log.empty());
+
+    const double cx = r.st.cx;
+    r.Drag(0, r.Px(20, 0), Add(r.Px(20, 0), 60, 0));     // dragging a stick pans, as before
+    CHECK(r.log.empty() && r.hit == -1);
+    CHECK(r.st.cx < cx - 3);
+    CHECK(!r.st.drag.on);
+}
+
+static void TestToolbar() {
+    Rig r;
+    CHECK(r.Button("Edit"));
+    CHECK(r.st.edit);
+    CHECK(r.log.empty());
+
+    r.in.selected = 2;
+    CHECK(r.Button("Delete"));
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Delete && r.log[0].stake == 2);
+    CHECK(r.log.size() == 1 && Near(r.log[0].x, 40) && Near(r.log[0].y, 12));
+    r.Clear();
+
+    r.in.selected = size_t(-1);                          // nothing selected: the button does nothing
+    r.Button("Delete");
+    CHECK(r.log.empty());
+
+    CHECK(r.Button("Edit"));
+    CHECK(!r.st.edit);
+    CHECK(!r.Button("Delete"));                          // and is not there with edit mode off
+}
+
+static void TestDrag() {
+    Rig r;
+    r.st.edit = true;
+    r.Frame();
+
+    r.Click(0, r.Px(20, 0));                             // a plain click still selects
+    CHECK(r.hit == 1);
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Select && r.log[0].stake == 1);
+    r.Clear();
+
+    r.Drag(0, r.Px(20, 0), Add(r.Px(20, 0), 3, 0));      // under the threshold: a click
+    CHECK(r.Count(MapEvent::Move) == 0 && r.Count(MapEvent::Select) == 1);
+    r.Clear();
+
+    // past it: one Move on release, by the cursor's travel, although the press was 4 px off the stick
+    const double cx = r.st.cx, cz = r.st.cz;
+    r.Move(Add(r.Px(20, 0), 4, -3));
+    r.Button(0, true);
+    r.Move(Add(r.Px(20, 0), 30, 10));
+    r.Move(Add(r.Px(20, 0), 54, 27));
+    CHECK(r.log.empty());                                // nothing until let go
+    CHECK(r.st.drag.on && r.st.drag.moved);
+    r.Button(0, false);
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Move && r.log[0].stake == 1);
+    CHECK(r.log.size() == 1 && Near(r.log[0].x, 25) && Near(r.log[0].z, 3));
+    CHECK(r.log.size() == 1 && std::isnan(r.log[0].y));
+    CHECK(r.hit == -1);
+    CHECK(Near(r.st.cx, cx) && Near(r.st.cz, cz));       // the map did not pan
+    CHECK(!r.st.drag.on);
+    r.Frame();
+    CHECK(r.log.size() == 1);
+    r.Clear();
+
+    r.Drag(0, r.Px(10, 8), Add(r.Px(10, 8), 50, 0));     // the empty map still pans
+    CHECK(r.log.empty());
+    CHECK(r.st.cx < cx - 3);
+    r.View(); r.Frame();
+
+    const ImVec2 from = r.Px(40, 20);                    // another feature's stick: index in Design order
+    r.Drag(0, from, Add(from, -20, -40));
+    CHECK(r.log.size() == 1 && r.log[0].stake == 4 && Near(r.log[0].x, 38) && Near(r.log[0].z, 16));
+    r.Clear();
+
+    r.Drag(0, r.Px(20, 0), r.st.canvasMax);              // the last canvas pixel is still the map ...
+    CHECK(r.Count(MapEvent::Move) == 1);
+    r.Clear();
+    r.Drag(0, r.Px(20, 0), Add(r.st.canvasMax, 40, 10)); // ... outside it cancels
+    CHECK(r.log.empty());
+    CHECK(!r.st.drag.on);
+}
+
+static void TestSnap() {
+    Rig r;
+    r.st.edit = true;
+    r.Frame();
+
+    r.Shift(true);
+    r.Drag(0, r.Px(20, 0), r.Px(29, 7));                 // within 3 m of the blue ring at (30, 8)
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Move && r.log[0].stake == 1);
+    CHECK(r.log.size() == 1 && Near(r.log[0].x, 30, 1e-9) && Near(r.log[0].z, 8, 1e-9) && Near(r.log[0].y, 13.25, 1e-9));
+    r.Clear();
+
+    r.Drag(0, r.Px(20, 0), r.Px(24, 7));                 // 6 m away: no snap
+    CHECK(r.log.size() == 1 && Near(r.log[0].x, 24, 0.11) && Near(r.log[0].z, 7, 0.11) && std::isnan(r.log[0].y));
+    r.Clear();
+
+    r.Drag(0, r.Px(20, 0), r.Px(22, -7));                // its own road's ring does not count
+    CHECK(r.log.size() == 1 && Near(r.log[0].x, 22, 0.11) && std::isnan(r.log[0].y));
+    r.Clear();
+    r.Shift(false);
+
+    r.Drag(0, r.Px(20, 0), r.Px(29, 7));                 // no Shift: no snap
+    CHECK(r.log.size() == 1 && Near(r.log[0].x, 29, 0.11) && std::isnan(r.log[0].y));
+}
+
+static void TestAdd() {
+    Rig r;
+    r.st.edit = true;
+    r.in.selected = 3;
+    r.Frame();
+
+    const ImVec2 p = r.Px(10, 8);
+    r.Click(1, p);
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Add && r.log[0].stake == 3);
+    CHECK(r.log.size() == 1 && Near(r.log[0].x, r.WX(p)) && Near(r.log[0].z, r.WZ(p)));
+    CHECK(r.log.size() == 1 && Near(r.log[0].y, 5 + 0.1 * r.WX(p), 1e-4));
+    r.Clear();
+
+    r.Click(1, r.Px(-25, 8));                            // off the map: the height is not known
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Add && std::isnan(r.log[0].y));
+    r.Clear();
+
+    r.in.selected = size_t(-1);
+    r.Click(1, p);
+    CHECK(r.log.size() == 1 && r.log[0].stake == size_t(-1));
+    r.Clear();
+
+    r.Click(1, r.Px(20, 0));                             // on a stick: nothing
+    CHECK(r.log.empty());
+
+    const double cx = r.st.cx;
+    r.Drag(1, p, Add(p, 60, 0));                         // a right-drag pans, it does not add
+    CHECK(r.log.empty());
+    CHECK(r.st.cx < cx - 3);
+}
+
+static void TestDelete() {
+    Rig r;
+    r.st.edit = true;
+    r.in.selected = 4;
+    r.Frame();
+    r.Click(0, r.Px(10, 8));                             // focus the map
+    CHECK(r.log.empty());
+
+    r.Key(ImGuiKey_Delete, true);
+    r.Frame(30);                                         // held: once
+    r.Key(ImGuiKey_Delete, false);
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Delete && r.log[0].stake == 4);
+    r.Clear();
+
+    r.in.selected = 99;                                  // no such stick
+    r.Press(ImGuiKey_Delete);
+    CHECK(r.log.empty());
+    r.in.selected = 4;
+
+    // another window has the focus: the key is not the map's
+    ImGui::NewFrame();
+    mapview::Draw(r.st, r.in, &r.open);
+    ImGui::SetNextWindowPos(ImVec2(0, 0));
+    ImGui::Begin("other"); ImGui::TextUnformatted("x"); ImGui::SetWindowFocus(); ImGui::End();
+    ImGui::Render();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, true);
+    ImGui::NewFrame();
+    ImGui::Begin("other"); ImGui::End();
+    mapview::Draw(r.st, r.in, &r.open);
+    CHECK(r.st.events.empty());
+    ImGui::Render();
+}
+
+static void TestCancel() {
+    Rig r;
+    r.st.edit = true;
+    r.Frame();
+    const double cx = r.st.cx;
+
+    r.Move(r.Px(20, 0));                                 // right-click during a drag: no Move, no Add, no pan
+    r.Button(0, true);
+    r.Move(r.Px(25, 5));
+    r.Button(1, true);
+    r.Button(1, false);
+    r.Move(r.Px(28, 9));
+    r.Button(0, false);
+    r.Frame();
+    CHECK(r.log.empty());
+    CHECK(Near(r.st.cx, cx));
+    CHECK(!r.st.drag.on);
+
+    r.Move(r.Px(20, 0));                                 // the map shut under a drag, then opened again
+    r.Button(0, true);
+    r.Move(r.Px(25, 5));
+    CHECK(r.st.drag.on);
+    r.open = false; r.Frame(3);
+    r.open = true; r.Frame(2);
+    r.Button(0, false);
+    r.Frame();
+    CHECK(r.log.empty());
+    CHECK(!r.st.drag.on);
+    r.View(); r.Frame();
+
+    r.Move(r.Px(20, 0));                                 // the same when the mod just stops calling Draw
+    r.Button(0, true);
+    r.Move(r.Px(25, 5));
+    for (int i = 0; i < 3; i++) { ImGui::NewFrame(); ImGui::Render(); }
+    ImGui::GetIO().AddMouseButtonEvent(0, false);
+    r.Frame(3);
+    CHECK(r.Count(MapEvent::Move) == 0);
+    CHECK(!r.st.drag.on);
+}
+
+static void TestDesignChanges() {
+    Rig r;
+    r.st.edit = true;
+    r.Frame();
+
+    r.Move(r.Px(20, 0));                                 // the design rebuilt in another order: the same stick
+    r.Button(0, true);
+    r.Move(r.Px(25, 5));
+    std::swap(r.d.f[0], r.d.f[1]);
+    r.al[0].feature = 1; r.al[1].feature = 0;
+    r.Frame();
+    r.Button(0, false);
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Move && r.log[0].stake == 3);
+    r.Clear();
+
+    r.Move(r.Px(20, 0));                                 // the stick deleted while held: nothing
+    r.Button(0, true);
+    r.Move(r.Px(25, 5));
+    r.d.f[1].pts.erase(r.d.f[1].pts.begin() + 1);
+    r.Frame();
+    r.Button(0, false);
+    CHECK(r.log.empty());
+    CHECK(!r.st.drag.on);
+
+    r.in.design = nullptr;                               // and no design at all is fine
+    r.Click(1, r.Px(10, 8));
+    r.Press(ImGuiKey_Delete);
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Add && r.log[0].stake == size_t(-1));
+}
+
+int main() {
+    TestOff();
+    TestToolbar();
+    TestDrag();
+    TestSnap();
+    TestAdd();
+    TestDelete();
+    TestCancel();
+    TestDesignChanges();
+    printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
+    return g_fails ? 1 : 0;
+}
