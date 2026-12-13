@@ -2,7 +2,7 @@
 # Survey and Design: an on-screen survey HUD, spot shots and area surveys for Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.3.0"
+version = "0.4.0"
 author = "Stickypow"
 description = "Survey HUD (E / N / elevation, compass), spot shots and area surveys written for Civil 3D."
 loader = "3.0"
@@ -98,7 +98,17 @@ help = "Editing: moves the selected stick to where you stand (its height kept)."
 [[setting]]
 name = "snap to curve"
 default = "Numpad6"
-help = "Editing, roads: moves the selected stick onto the curve through the road's other sticks, at the curve's height."
+help = "Editing: moves the selected stick onto the nearest numbered ring of another colour's road curve (place, height)."
+
+[[setting]]
+name = "curve radius up"
+default = "Ctrl+Numpad8"
+help = "Road curves: a bigger radius for the selected bend (a road stick with a stick either side)."
+
+[[setting]]
+name = "curve radius down"
+default = "Ctrl+Numpad2"
+help = "Road curves: a smaller radius for the selected bend."
 
 [[setting]]
 name = "export design"
@@ -138,12 +148,17 @@ help = "How far either side of a road's centreline counts as on the road for cut
 [[setting]]
 name = "road curves"
 default = "on"
-help = "on: a dashed curve through each road's sticks in the world, with rings where more sticks would make the game follow it. off: hidden."
+help = "on: each road of 3+ sticks drawn as an alignment: its sticks are PIs, each bend a circular curve (PC to PT), with numbered rings where the real road's sticks go. off: hidden."
+
+[[setting]]
+name = "curve radius"
+default = "15"
+help = "The radius in metres a new bend starts with (change one bend with curve radius up / down)."
 
 [[setting]]
 name = "curve stick spacing"
 default = "5"
-help = "Metres between the rings along a road's curve (0: no rings)."
+help = "Metres between the numbered rings along a curve (1 to 100)."
 
 [[setting]]
 name = "survey spacing"

@@ -85,3 +85,16 @@ Last updated: 2026-12-13, by Claude.
   (.xml LandXML feature lines, .csv PNEZD, .sticks.csv for dt_sticks.py; the xml form re-imports with dt_sticks.py,
   checked); Num4 moves the selected stick to the player; Num6 snaps a road stick onto the curve through the road's
   other sticks (x, z and height). Undo now keeps whole records. Direction agreed: in-game loop first, Civil 3D optional.
+
+## 2026-12-13 night: v0.4.0 alignment + overnight agent streams (see PLAN.md "Workstreams")
+- v0.4.0 built + installed, NOT tested in game: roads of 3+ sticks are alignments (align.h): sticks = PIs, bends
+  get circular curves PC->PT (radius per bend: Ctrl+Num8 / Ctrl+Num2, default "curve radius" 15), fitted so
+  adjacent curves never overlap; states Ok (green) / Reduced (orange, R shrunk to fit) / Tight / Sharp (red, with a
+  hint); duplicate sticks warned. Rings numbered along the alignment (start, PC, arc points every "curve stick
+  spacing", PT, end) - filled when another colour's stick stands on one. Num6 now snaps the selected stick onto the
+  nearest ring of ANOTHER colour's alignment (x, z, height). Slip shows BEND / T / L and the note for the selected PI.
+  The old Catmull-Rom guide and curve-of-the-others snap are gone. Radii are per session (not saved yet).
+- Agents (files they own, merge after review): Map window (contours.h, mapview.h), Volumes (volumes.h), Gemini
+  design-surface research (research/design_surface.md), Opus static RE (research/stick_functions.md), Gemini code
+  review (research/review_2026-12-13.md), Player guide + package (docs/, package.bat, README.md).
+- User request queued: junctions / forks - tie a road's end into another colour's road (PLAN roadmap #4).

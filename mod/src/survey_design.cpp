@@ -12,6 +12,8 @@
 #include "paper.h"
 #include "dt_game.h"
 #include "stakeout.h"
+#include "align.h"
+#include <map>
 #include <shlobj.h>
 #include <algorithm>
 #include <cstdarg>
@@ -43,6 +45,7 @@ struct Hud {
     char msg[160] = "";
     ULONGLONG msgUntil = 0;
     bool typing = false; char typed[24] = "";
+    bool bend = false; int bendState = 0; char bendA[64] = "", bendB[48] = "", bendNote[128] = "";
 };
 static Hud g_hud;
 static const float kRadii[] = {10, 25, 50, 100, 200};
@@ -302,9 +305,23 @@ static double g_anchorX = 0, g_anchorZ = 0; static bool g_anchor = false;
 static std::string g_shotDir, g_shotName; static int g_shotN = 0;
 static Grid g_job; static size_t g_jobNext = 0; static bool g_jobOn = false;
 static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
-static bool g_curves = true; static double g_curveSpacing = 5;   // road curves in the world (settings)
 static bool g_fromSticks = false, g_live = false; static uint64_t g_liveSig = 0;
 static stake::Design g_design; static std::string g_designPath; static FILETIME g_designTime = {};
+static bool g_curves = true; static double g_curveSpacing = 5, g_curveR = 15;   // road alignments (settings)
+static std::vector<align::Alignment> g_align;              // every road of 3+ sticks, rebuilt each frame
+static std::map<uint64_t, double> g_radius;                 // a bend's chosen radius, by (colour, stick id)
+static uint64_t BendKey(int area, const stake::P& q) { return (uint64_t(uint32_t(area + 1)) << 32) | (q.id ? q.id : uint32_t(q.n)); }
+static void BuildAlignments() {
+    g_align.clear();
+    if (!g_curves) return;
+    for (size_t i = 0; i < g_design.f.size(); i++) {
+        const auto& ft = g_design.f[i];
+        if (ft.pad || ft.pts.size() < 3) continue;
+        const int area = ft.area;
+        g_align.push_back(align::Build(ft, i, [&](const stake::P& q) {
+            auto it = g_radius.find(BendKey(area, q)); return it != g_radius.end() ? it->second : g_curveR; }, g_curveSpacing));
+    }
+}
 static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static size_t g_stake = 0;
 static double g_e0 = 0, g_n0 = 0; static float g_spacing = 1; static int g_radiusIdx = 2;
 
@@ -417,7 +434,6 @@ static void Undo() {
     g_undo.pop_back();
     Say("Undone: %d stick(s) back", n);
 }
-static std::vector<stake::P> RoadCurve(const std::vector<stake::P>& p, int per);
 
 // Every feature of the design shown now (the game's live sticks, or the design file) written for Civil 3D:
 // LandXML feature lines (PlanFeatures, "GreenPad" / "BlackRoad", pads closed) that Civil 3D imports and
@@ -470,20 +486,6 @@ static void ExportDesign() {
     Say("Design exported: %zu feature(s), %zu stick(s) to %s", g_design.f.size(), g_design.Stakes(), name.c_str());
 }
 
-// the nearest point to (x, z) on a polyline, with its height
-static bool NearestOn(const std::vector<stake::P>& c, double x, double z, stake::P* out, double* dist) {
-    double best = 1e300;
-    for (size_t i = 0; i + 1 < c.size(); i++) {
-        const auto &a = c[i], &b = c[i + 1];
-        double vx = b.x - a.x, vz = b.z - a.z, L = vx * vx + vz * vz;
-        double t = L > 0 ? std::clamp(((x - a.x) * vx + (z - a.z) * vz) / L, 0.0, 1.0) : 0;
-        double px = a.x + vx * t, pz = a.z + vz * t, d = std::hypot(x - px, z - pz);
-        if (d < best) { best = d; *out = {px, pz, a.y + (b.y - a.y) * t}; }
-    }
-    *dist = best;
-    return best < 1e300;
-}
-
 static bool g_keysCard = false;                            // the card of every key ("show keys")
 static bool g_typing = false; static std::string g_typed; static ULONGLONG g_typedAt = 0;
 // A height typed on the numpad (Num5 opens it): read straight from the keys, so the game's own number keys (its
@@ -532,30 +534,45 @@ static void EditKeys(bool have, const double* pos) {
     const bool up = ml->KeyPressed(MOD, "raise stake"), down = ml->KeyPressed(MOD, "lower stake");
     const bool level = ml->KeyPressed(MOD, "level colour"), grade = ml->KeyPressed(MOD, "grade road"), undo = ml->KeyPressed(MOD, "undo edit");
     const bool here = ml->KeyPressed(MOD, "move stake here"), snap = ml->KeyPressed(MOD, "snap to curve");
-    if (!(up || down || level || grade || undo || here || snap) || g_typing) return;
-    if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
-    if (undo) { Undo(); return; }
+    const bool rup = ml->KeyPressed(MOD, "curve radius up"), rdn = ml->KeyPressed(MOD, "curve radius down");
+    if (!(up || down || level || grade || undo || here || snap || rup || rdn) || g_typing) return;
     size_t fi, pi;
     if (!g_design.At(g_stake, &fi, &pi)) return;
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
-    if (ft.area < 0 || !q.n) return;
     char tag = ft.name.empty() ? '?' : ft.name[0];
+    if (!(rup || rdn)) {
+        if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
+        if (undo) { Undo(); return; }
+        if (ft.area < 0 || !q.n) return;
+    }
     if (here) {                                               // the stick to where you stand, its height kept
         if (!have) return;
         double d = std::hypot(pos[0] - q.x, pos[2] - q.z);
         if (MoveStick(ft.area, q.n - 1, pos[0], pos[2], NAN)) Say("%c%d moved %.2f m to E %.3f  N %.3f", tag, q.n, d, pos[0] + g_e0, -pos[2] + g_n0);
         return;
     }
-    if (snap) {                                               // onto the curve through the road's other sticks
-        if (ft.pad) { Say("Snap to curve: roads only"); return; }
-        std::vector<stake::P> others;
-        for (auto& r : ft.pts) if (r.n != q.n) others.push_back(r);
-        std::sort(others.begin(), others.end(), [](const stake::P& a, const stake::P& b) { return a.n < b.n; });
-        if (others.size() < 2) { Say("Snap to curve: the road needs 2 other sticks"); return; }
-        std::vector<stake::P> c = others.size() >= 3 ? RoadCurve(others, 24) : others;
-        stake::P on; double d;
-        if (!NearestOn(c, q.x, q.z, &on, &d)) return;
-        if (MoveStick(ft.area, q.n - 1, on.x, on.z, on.y)) Say("%c%d snapped %.2f m onto the curve, height %.2f", tag, q.n, d, on.y);
+    if (snap) {                                               // onto the nearest ring of another colour's road
+        const align::Ring* best = nullptr; const align::Alignment* on = nullptr; double bd = 30;
+        for (auto& a : g_align) {
+            if (a.feature == fi) continue;
+            for (auto& r : a.rings) { double d = std::hypot(r.p.x - q.x, r.p.z - q.z); if (d < bd) { bd = d; best = &r; on = &a; } }
+        }
+        if (!best) { Say("Snap: no ring within 30 m. Rings are on another colour's road with a bend"); return; }
+        if (MoveStick(ft.area, q.n - 1, best->p.x, best->p.z, best->p.y))
+            Say("%c%d snapped %.2f m onto %s ring %d%s%s, height %.2f", tag, q.n, bd, on->name.c_str(), best->num,
+                best->tag.empty() ? "" : " ", best->tag.c_str(), best->p.y);
+        return;
+    }
+    if (rup || rdn) {                                         // a bend's radius, from a list of round numbers
+        const align::Bend* b = nullptr;
+        for (auto& a : g_align) if (a.feature == fi) for (auto& x : a.bends) if (x.n == q.n) b = &x;
+        if (!b) { Say("Curve radius: select a road stick with a stick either side (a bend)"); return; }
+        static const double R[] = {3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200};
+        double cur = b->want, to = cur;
+        if (rup) { for (double r : R) if (r > cur + 1e-6) { to = r; break; } }
+        else for (int i = int(sizeof R / sizeof *R) - 1; i >= 0; i--) if (R[i] < cur - 1e-6) { to = R[i]; break; }
+        g_radius[BendKey(ft.area, q)] = to;
+        Say("%c%d curve radius %g m", tag, q.n, to);
         return;
     }
     if (up || down) {
@@ -673,7 +690,8 @@ static void Update(uintptr_t site) {
         {
             std::string cv = SettingStr("road curves"); for (auto& ch : cv) ch = (char)tolower((unsigned char)ch);
             g_curves = !(cv == "off" || cv == "no" || cv == "false" || cv == "0");
-            g_curveSpacing = std::clamp(SettingNum("curve stick spacing", 5), 0.0, 100.0);
+            g_curveSpacing = std::clamp(SettingNum("curve stick spacing", 5), 1.0, 100.0);
+            g_curveR = std::clamp(SettingNum("curve radius", 15), 2.0, 1000.0);
         }
         std::string src = SettingStr("stakeout from");
         for (auto& ch : src) ch = (char)tolower((unsigned char)ch);
@@ -737,6 +755,7 @@ static void Update(uintptr_t site) {
     if (g_jobOn) StepJob(site);
 
     // stakeout: pick a stake, then distance / bearing to it and the design under you
+    BuildAlignments();
     const bool typingBefore = g_typing;
     TypeKeys();
     const bool typingNow = g_typing || typingBefore;           // the frame that ends typing types nothing else either
@@ -800,6 +819,23 @@ static void Update(uintptr_t site) {
             double dy; std::string on;
             g_hud.here = stake::Elevation(g_design, p[0], p[2], g_roadHalf, &dy, &on);
             g_hud.hereDesign = dy; snprintf(g_hud.hereOn, sizeof g_hud.hereOn, "%s", on.c_str());
+        }
+    }
+    g_hud.bend = false; g_hud.bendNote[0] = 0;
+    if (ns) {                                                     // the selected stake as a bend of its road
+        size_t fi, pi; g_design.At(g_stake, &fi, &pi); const auto& q = g_design.f[fi].pts[pi];
+        for (auto& a : g_align) {
+            if (a.feature != fi) continue;
+            if (!a.warn.empty()) snprintf(g_hud.bendNote, sizeof g_hud.bendNote, "%s", a.warn.front().c_str());
+            for (auto& b : a.bends) {
+                if (b.n != q.n || b.st == align::Straight) continue;
+                g_hud.bend = true; g_hud.bendState = b.st;
+                if (b.st == align::Ok || b.st == align::Reduced) {
+                    snprintf(g_hud.bendA, sizeof g_hud.bendA, "%.1f\xC2\xB0  R %.1f", b.delta * 180 / align::kPi, b.R);
+                    snprintf(g_hud.bendB, sizeof g_hud.bendB, "T %.1f  L %.1f", b.T, b.L);
+                } else { snprintf(g_hud.bendA, sizeof g_hud.bendA, "%.1f\xC2\xB0", b.delta * 180 / align::kPi); snprintf(g_hud.bendB, sizeof g_hud.bendB, "no curve"); }
+                if (!b.note.empty()) snprintf(g_hud.bendNote, sizeof g_hud.bendNote, "%s", b.note.c_str());
+            }
         }
     }
     g_hud.typing = g_typing; snprintf(g_hud.typed, sizeof g_hud.typed, "%s", g_typed.c_str());
@@ -883,35 +919,6 @@ static void ToStake(ImDrawList* dl, const Hud& h) {
 // labels the game has not got: stick number, design elevation, cut / fill at the stick, and each leg's length and
 // slope. Drawn on ImGui's background list (under the slip), through the terrain (no depth test).
 static bool g_world = true, g_worldNoCam = false;
-// a road's smooth path: a centripetal Catmull-Rom through its sticks in plan (no loops or overshoot at tight
-// turns), the height straight along each leg as the game grades it. The game builds straight legs; this is the
-// guide for where more sticks would make it follow a curve.
-static std::vector<stake::P> RoadCurve(const std::vector<stake::P>& p, int per) {
-    std::vector<stake::P> out;
-    const size_t n = p.size();
-    if (n < 3) return out;
-    auto knot = [](const stake::P& a, const stake::P& b, double t) { return t + std::sqrt(std::max(std::hypot(b.x - a.x, b.z - a.z), 1e-4)); };
-    for (size_t i = 0; i + 1 < n; i++) {
-        stake::P p1 = p[i], p2 = p[i + 1];
-        stake::P p0 = i ? p[i - 1] : stake::P{2 * p1.x - p2.x, 2 * p1.z - p2.z, p1.y};
-        stake::P p3 = i + 2 < n ? p[i + 2] : stake::P{2 * p2.x - p1.x, 2 * p2.z - p1.z, p2.y};
-        double t0 = 0, t1 = knot(p0, p1, t0), t2 = knot(p1, p2, t1), t3 = knot(p2, p3, t2);
-        for (int k = 0; k < per; k++) {
-            double u = double(k) / per, t = t1 + (t2 - t1) * u;
-            auto L = [](double ta, double tb, double t, double a, double b) { return (tb - t) / (tb - ta) * a + (t - ta) / (tb - ta) * b; };
-            double xs[2];
-            for (int c = 0; c < 2; c++) {
-                double v0 = c ? p0.z : p0.x, v1 = c ? p1.z : p1.x, v2 = c ? p2.z : p2.x, v3 = c ? p3.z : p3.x;
-                double a1 = L(t0, t1, t, v0, v1), a2 = L(t1, t2, t, v1, v2), a3 = L(t2, t3, t, v2, v3);
-                double b1 = L(t0, t2, t, a1, a2), b2 = L(t1, t3, t, a2, a3);
-                xs[c] = L(t1, t2, t, b1, b2);
-            }
-            out.push_back({xs[0], xs[1], p1.y + (p2.y - p1.y) * u});
-        }
-    }
-    out.push_back(p.back());
-    return out;
-}
 struct View {
     double e[3], f[3], r[3], u[3], t, aspect, w, h;
     bool Cam(double x, double y, double z, double* c) const {      // camera space: right, up, depth
@@ -1008,30 +1015,36 @@ static void DrawWorld(uintptr_t site, size_t selected) {
             char t[48]; snprintf(t, sizeof t, "%.1f m  %+.1f%%", run, slope);
             Font f(fMono, kSmall); Label(dl, ImVec2(s.x, s.y + 4 * k), IM_COL32(235, 235, 235, 255), t);
         }
-        // a road's curve: dashed through its sticks, with a ring every curve spacing where a stick would help
-        if (g_curves && !ft.pad && n >= 3) {
-            std::vector<stake::P> c = RoadCurve(ft.pts, 24);
+        // the road's alignment: tangents and PC-PT arcs in yellow, numbered rings where the real road's sticks go
+        // (filled once another colour's stick stands on one), and each bend's radius and state at its PI
+        const align::Alignment* al = nullptr;
+        for (auto& a : g_align) if (a.feature == size_t(&ft - g_design.f.data())) al = &a;
+        if (al) {
             const bool yel = ft.area == 2 || stake::Lower(ft.name).find("yellow") != std::string::npos;
-            const ImU32 cc = yel ? IM_COL32(250, 250, 250, 230) : IM_COL32(255, 215, 30, 235);   // the curve: yellow
-            for (size_t i = 0; i + 1 < c.size(); i++) {
-                if (i % 2) continue;                              // dashes
-                Line3(dl, v, c[i], c[i].y, c[i + 1], c[i + 1].y, cc, 2.5f * k);
+            const ImU32 cc = yel ? IM_COL32(250, 250, 250, 230) : IM_COL32(255, 215, 30, 235);
+            for (size_t i = 0; i + 1 < al->path.size(); i++)
+                Line3(dl, v, al->path[i], al->path[i].y, al->path[i + 1], al->path[i + 1].y, cc, 2.5f * k);
+            for (auto& r : al->rings) {
+                ImVec2 sp; double dd;
+                if (!v.Point(r.p.x, r.p.y, r.p.z, &sp, &dd) || dd > 150) continue;
+                bool taken = false;
+                for (auto& of : g_design.f) if (&of != &ft) for (auto& q : of.pts) if (std::hypot(q.x - r.p.x, q.z - r.p.z) < 0.3) taken = true;
+                dl->AddCircle(sp, 6 * k, halo, 16, 3.5f * k);
+                if (taken) dl->AddCircleFilled(sp, 5 * k, cc, 16); else dl->AddCircle(sp, 6 * k, cc, 16, 2 * k);
+                if (dd > 60) continue;
+                char t[48]; snprintf(t, sizeof t, "%d%s%s  %.2f", r.num, r.tag.empty() ? "" : " ", r.tag.c_str(), r.p.y);
+                Font f(fMono, kSmall); Label(dl, ImVec2(sp.x, sp.y + 8 * k), cc, t);
             }
-            double along = 0, next = g_curveSpacing;
-            for (size_t i = 1; i < c.size() && g_curveSpacing > 0.5; i++) {
-                double d = std::hypot(c[i].x - c[i - 1].x, c[i].z - c[i - 1].z);
-                while (along + d >= next) {
-                    double f = (next - along) / d;
-                    stake::P m{c[i - 1].x + (c[i].x - c[i - 1].x) * f, c[i - 1].z + (c[i].z - c[i - 1].z) * f, c[i - 1].y + (c[i].y - c[i - 1].y) * f};
-                    next += g_curveSpacing;
-                    bool nearStick = false;
-                    for (auto& q : ft.pts) if (std::hypot(q.x - m.x, q.z - m.z) < 1.5) nearStick = true;
-                    ImVec2 sp; double dd;
-                    if (nearStick || !v.Point(m.x, m.y, m.z, &sp, &dd) || dd > 120) continue;
-                    dl->AddCircle(sp, 5 * k, halo, 16, 3.5f * k);
-                    dl->AddCircle(sp, 5 * k, cc, 16, 1.8f * k);
-                }
-                along += d;
+            for (auto& b : al->bends) {
+                if (b.st == align::Straight) continue;
+                ImVec2 sp; double dd;
+                if (!v.Point(b.pi.x, b.pi.y, b.pi.z, &sp, &dd) || dd > 120) continue;
+                const ImU32 sc = b.st == align::Ok ? IM_COL32(90, 220, 100, 255) : b.st == align::Reduced ? IM_COL32(255, 165, 40, 255) : IM_COL32(255, 90, 80, 255);
+                char t[64];
+                if (b.st == align::Ok || b.st == align::Reduced) snprintf(t, sizeof t, "%.0f\xC2\xB0  R %.1f  L %.1f", b.delta * 180 / align::kPi, b.R, b.L);
+                else snprintf(t, sizeof t, "%.0f\xC2\xB0  no curve", b.delta * 180 / align::kPi);
+                { Font f(fMonoBold, kSmall); Label(dl, ImVec2(sp.x, sp.y + 10 * k), sc, t); }
+                if (!b.note.empty() && dd < 60) { Font f(fMono, kSmall); Label(dl, ImVec2(sp.x, sp.y + 27 * k), sc, b.note.c_str()); }
             }
         }
         // the posts: ground to mark, with the stick's number, its mark and cut / fill there
@@ -1071,7 +1084,8 @@ static void KeysCard(float x, float y) {
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"},
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
         {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
-        {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto the curve"}, {"", "undo edit", "undo"},
+        {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
+        {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"}, {"", "undo edit", "undo"},
         {"", "export design", "export for Civil 3D"},
         {"", "show keys", "this card"}};
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
@@ -1153,6 +1167,12 @@ static void OnFrame(uintptr_t site) {
         if (h.design) {
             { Font f(fBlack, kCaps); ImGui::TextUnformatted("STAKEOUT"); }
             Row(dl, "STAKE", h.stakeName);
+            if (h.bend) {
+                const ImU32 sc = h.bendState == align::Ok ? IM_COL32(40, 120, 50, 255) : h.bendState == align::Reduced ? IM_COL32(190, 110, 20, 255) : kRed;
+                Row(dl, "BEND", h.bendA, sc);
+                Row(dl, "T / L", h.bendB, sc);
+            }
+            if (h.bendNote[0]) Note(h.bendNote);
             if (h.typing) {
                 char t[40]; snprintf(t, sizeof t, "%s%s", h.typed, (GetTickCount64() / 500) % 2 ? "_" : " ");
                 Row(dl, "SET HEIGHT", t, kRed);
