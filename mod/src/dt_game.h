@@ -148,6 +148,25 @@ inline bool CamFind(uintptr_t site) {            // luau_bridge.cpp:835-849
 }
 }  // namespace dtg
 
+struct DtCam { double eye[3]; float fwd[3]; float fov; float roll; };
+namespace dtg {
+inline bool g_gameCam = false;                     // set by DtGameInit when the 5c25 bytes match
+inline bool GameCam(uintptr_t site, DtCam* c) {
+    double e[4]; float a[6];
+    __try { memcpy(e, (void*)(site + 0x35BA0), 32); memcpy(a, (void*)(site + 0x35BA0 + 0x20), 24); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    for (int i = 0; i < 4; i++) if (!std::isfinite(e[i])) return false;
+    for (int i = 0; i < 6; i++) if (!std::isfinite(a[i])) return false;
+    if (fabs(e[0]) > 1e5 || fabs(e[2]) > 1e5 || fabs(e[1]) > 1e4 || fabs(e[3] - e[2]) > 1e-2) return false;
+    if (fabs(a[0]) > 100 || fabs(a[1]) > 1.6f || !(a[2] > 10 && a[2] < 150) || fabs(a[3]) > 6.5f || !(a[4] > 0.001f && a[4] < 5)) return false;
+    const float cp = std::cos(a[1]);
+    for (int i = 0; i < 3; i++) c->eye[i] = e[i];
+    c->fwd[0] = std::sin(a[0]) * cp; c->fwd[1] = std::sin(a[1]); c->fwd[2] = -std::cos(a[0]) * cp;
+    c->fov = a[2]; c->roll = a[3];
+    return true;
+}
+}  // namespace dtg
+
 inline bool DtGameInit(const MLApi* ml, const char* mod) {
     using namespace dtg;
     g_ml = ml; g_mod = mod ? mod : "";
@@ -176,8 +195,9 @@ inline bool DtGameInit(const MLApi* ml, const char* mod) {
              Is(g_b->ground + 0x0B, "c5fa10993c3a0000") && Is(g_b->ground + 0xC4, "442b894c3a0000") &&
              Is(g_b->ground + 0xD8, "442b81503a0000") && Is(g_b->ground + 0xE4, "448b912c3a0000") &&
              Is(g_b->ground + 0xF0, "443b81303a0000") && Is(g_b->ground + 0x10F, "4c8d9190390000");
-    ml->Log(g_mod, "dt_game: game %s: ground height %s (game+0x%X), machine rotation %s, map rectangle %s, heading from the camera when found",
-            g_b->id, g_ground ? "on" : "OFF (routine bytes differ)", g_b->ground, g_rot ? "on" : "off", g_grid ? "on" : "off");
+    g_gameCam = !strcmp(g_b->id, "5c25db8fe242") && Is(0x89A6A7, "498d8424a05b0300");
+    ml->Log(g_mod, "dt_game: game %s: ground height %s (game+0x%X), machine rotation %s, map rectangle %s, camera %s",
+            g_b->id, g_ground ? "on" : "OFF (routine bytes differ)", g_b->ground, g_rot ? "on" : "off", g_grid ? "on" : "off", g_gameCam ? "the game's render camera (site+0x35BA0)" : "by search (on foot only)");
     return g_ground != nullptr;
 }
 
@@ -201,7 +221,10 @@ inline bool DtGround(uintptr_t site, float x, float z, float* y) {
 inline bool DtHeading(uintptr_t site, float* deg) {
     using namespace dtg;
     if (!site || !deg) return false;
-    if (CamFind(site)) {                                       // any build: the camera search needs no offsets
+    if (g_gameCam) {                                           // 5c25: the render camera (right in machines too)
+        DtCam c{};
+        if (GameCam(site, &c) && Bearing(c.fwd[0], c.fwd[2], deg)) return true;
+    } else if (CamFind(site)) {                                // any build: the camera search needs no offsets
         float f[3] = {};
         __try { memcpy(f, (void*)(site + g_camOff + 0x20), 12); } __except (EXCEPTION_EXECUTE_HANDLER) { f[0] = f[2] = 0; }
         if (Bearing(f[0], f[2], deg)) return true;
@@ -238,15 +261,22 @@ inline bool DtMapRect(uintptr_t site, DtMap* out) {
     return true;
 }
 
-// The game's camera this frame: eye (world x, y, z), unit forward, vertical FOV in degrees - the block
-// loader.marker projects with (luau_bridge.cpp:1466-1481). False until the camera is found (searched every 2 s).
-struct DtCam { double eye[3]; float fwd[3]; float fov; };
+// The game's camera this frame: eye (world x, y, z), unit forward, vertical FOV in degrees, roll in radians.
+//  1. build 5c25: the render camera itself, site + 0x35BA0 (the main loop's "lea rax, [r12 + 0x35BA0]" at
+//     0x89A6A7, checked at start). Eye = 3 doubles (+0x18 repeats z), then floats yaw, pitch (radians; yaw 0 =
+//     north = -Z, +pi/2 = east), fov (degrees), roll (radians), near, far. The F8 dump's [camera] block is read
+//     from here (forward = (sin yaw cos pitch, sin pitch, -cos yaw cos pitch)), and the 3D scene is drawn from
+//     it after the chase camera's smoothing, so it is right in machines too (research/overlay_vehicle_2026-12-13.md).
+//  2. any other build: the block loader.marker projects with (luau_bridge.cpp:1466-1481). That is a copy the
+//     game only refreshes on foot - in a machine its eye becomes the machine's position and its forward freezes.
 inline bool DtCamera(uintptr_t site, DtCam* c) {
     using namespace dtg;
-    if (!site || !c || !CamFind(site)) return false;
+    if (!site || !c) return false;
+    if (g_gameCam && GameCam(site, c)) return true;
+    if (!CamFind(site)) return false;
     __try {
         uintptr_t p = site + g_camOff;
-        memcpy(c->eye, (void*)p, 24); memcpy(c->fwd, (void*)(p + 0x20), 12); c->fov = *(float*)(p - 0x64);
+        memcpy(c->eye, (void*)p, 24); memcpy(c->fwd, (void*)(p + 0x20), 12); c->fov = *(float*)(p - 0x64); c->roll = 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     return std::isfinite(c->fov) && c->fov > 10 && c->fov < 150;
 }

@@ -19,7 +19,7 @@ All versions need Dirt Town Mod Loader 3.0.0. Tested on Dirt Town 0.2.0, build `
   `<output folder>\import` and presses **Ctrl+J** (twice) to plant the same pads and roads. One undo step takes it back.
 - Ctrl+E also writes the original ground as a LandXML surface.
 - Volumes in m³ or yd³ (`volume units`).
-- World overlay: Ctrl+I detail modes (focus / everything / stakes / lines); labels never overlap.
+- World overlay: right in machines (reads the game's render camera, including cab-view roll); Ctrl+I detail modes (focus / everything / stakes / lines); labels never overlap.
 - Roads follow the game's own link order; junctions refuse a tie at another road's bend.
 - Removed: spot shots (the map shows the ground anywhere).
 

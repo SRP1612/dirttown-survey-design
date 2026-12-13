@@ -209,3 +209,12 @@ The living in-game test checklist is TESTING.md (keep it current; move passed it
 Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\import`, change some sticks, Ctrl+J twice:
           the colours come back as exported. Numpad 0: your changed sticks are back.
       16. A file with a colour you do not use: only that colour is planted; others untouched.
+
+## 2026-12-13: overlay in machines fixed (installed, retest TESTING.md 20/20b)
+- Cause (research/overlay_vehicle_2026-12-13.md, offset bytes checked in the exe): the searched camera block at
+  site-0x1A8C0 is a stack copy the game only refreshes on foot. In a machine its eye becomes the machine position and
+  forward freezes until F8 (the dump writer uses it as scratch).
+- Fix: `dt_game.h` `dtg::GameCam` reads the render camera at site+0x35BA0 on 5c25 (gated on the bytes at 0x89A6A7):
+  eye doubles, then yaw/pitch/fov/roll floats; forward = (sin y cos p, sin p, -cos y cos p). The old search stays as the
+  fallback for other builds. `MakeView` applies roll (cab view); `View::Cam` uses r[1]. F8 eye scan removed; F8 still
+  logs the camera used.

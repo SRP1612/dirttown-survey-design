@@ -1591,7 +1591,7 @@ struct View {
     double e[3], f[3], r[3], u[3], t, aspect, w, h;
     bool Cam(double x, double y, double z, double* c) const {      // camera space: right, up, depth
         double dx = x - e[0], dy = y - e[1], dz = z - e[2];
-        c[0] = dx * r[0] + dz * r[2]; c[1] = dx * u[0] + dy * u[1] + dz * u[2]; c[2] = dx * f[0] + dy * f[1] + dz * f[2];
+        c[0] = dx * r[0] + dy * r[1] + dz * r[2]; c[1] = dx * u[0] + dy * u[1] + dz * u[2]; c[2] = dx * f[0] + dy * f[1] + dz * f[2];
         return c[2] > 0.3;
     }
     ImVec2 Scr(const double* c) const {
@@ -1611,10 +1611,13 @@ static bool MakeView(uintptr_t site, float w, float h, View* v) {
     for (int i = 0; i < 3; i++) { v->e[i] = c.eye[i]; v->f[i] = c.fwd[i]; }
     double rx = -v->f[2], rz = v->f[0], rl = std::sqrt(rx * rx + rz * rz);  // right = forward x world up
     if (rl < 1e-6) return false;
-    v->r[0] = rx / rl; v->r[1] = 0; v->r[2] = rz / rl;
+    const double r0[3] = {rx / rl, 0, rz / rl};
     // up = right x forward. luau_bridge.cpp:1471 has the y term's sign the other way round, which tips the view
     // the wrong way (right only at the screen's middle row); checked against a dump's [camera] and shot.jpg
-    v->u[0] = -v->f[1] * v->r[2]; v->u[1] = v->r[2] * v->f[0] - v->r[0] * v->f[2]; v->u[2] = v->f[1] * v->r[0];
+    const double u0[3] = {-v->f[1] * r0[2], r0[2] * v->f[0] - r0[0] * v->f[2], v->f[1] * r0[0]};
+    // cab view tilts with the machine: the game turns right and up about forward by roll (0 in chase and on foot)
+    const double cr = std::cos(c.roll), sr = std::sin(c.roll);
+    for (int i = 0; i < 3; i++) { v->r[i] = cr * r0[i] + sr * u0[i]; v->u[i] = cr * u0[i] - sr * r0[i]; }
     v->t = std::tan(c.fov * 0.5 * 3.14159265358979 / 180.0); v->w = w; v->h = h; v->aspect = w / (h > 1 ? h : 1);
     return true;
 }
@@ -1903,11 +1906,6 @@ static void MapFrame(uintptr_t site, const Hud& h) {
     MapMouse();
 }
 
-// one camera-shaped block, read under SEH (the F8 camera scan)
-static bool CamBlockRead(uintptr_t c, double* e, float* f, float* nearp, float* fov) {
-    __try { memcpy(e, (void*)c, 32); memcpy(f, (void*)(c + 0x20), 12); *nearp = *(float*)(c - 0x68); *fov = *(float*)(c - 0x64); return true; }
-    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-}
 static void OnFrame(uintptr_t site) {
     if (!site) return;
     Update(site);
@@ -1919,30 +1917,9 @@ static void OnFrame(uintptr_t site) {
             DtCam c{};
             if (DtCamera(site, &c)) {
                 const double yaw = std::atan2(c.fwd[0], -c.fwd[2]) * 180 / 3.14159265358979, pitch = std::asin(std::clamp(double(c.fwd[1]), -1.0, 1.0)) * 180 / 3.14159265358979;
-                ml->Log(MOD, "camera at F8 (site%+lld): eye %.3f %.3f %.3f forward %.4f %.4f %.4f (yaw %.2f pitch %.2f) fov %.2f",
-                        (long long)dtg::g_camOff, c.eye[0], c.eye[1], c.eye[2], c.fwd[0], c.fwd[1], c.fwd[2], yaw, pitch, c.fov);
+                ml->Log(MOD, "camera at F8 (%s): eye %.3f %.3f %.3f forward %.4f %.4f %.4f (yaw %.2f pitch %.2f) fov %.2f roll %.2f",
+                        dtg::g_gameCam ? "render camera" : "search", c.eye[0], c.eye[1], c.eye[2], c.fwd[0], c.fwd[1], c.fwd[2], yaw, pitch, c.fov, c.roll * 180 / 3.14159265358979);
             } else ml->Log(MOD, "camera at F8: none");
-            // diagnosis (vehicle cameras): every block within 4 MB of the site shaped like the camera (3 plausible
-            // doubles, a unit float3 at +0x20), with what the strict rules check, to set against the dump's [camera]
-            int n = 0;
-            for (intptr_t o = -0x400000; o < 0x400000 && n < 40; o += 8) {
-                const uintptr_t c = site + o;
-                if ((o & 0xFFF) == 0) {
-                    MEMORY_BASIC_INFORMATION mi;
-                    if (!VirtualQuery((void*)(c - 0x100), &mi, sizeof mi) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
-                        !(mi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY))) { o += 0xFF8; continue; }
-                }
-                double e[4]; float f[3], nearp, fov;
-                if (!CamBlockRead(c, e, f, &nearp, &fov)) { o = (o | 0xFFF) - 7; continue; }
-                if (!std::isfinite(e[0]) || !std::isfinite(e[1]) || !std::isfinite(e[2]) || std::fabs(e[0]) > 1e5 || std::fabs(e[2]) > 1e5 ||
-                    std::fabs(e[1]) > 1e4 || std::fabs(e[0]) + std::fabs(e[2]) < 1 || std::fabs(e[1]) < 0.01) continue;
-                const float l = f[0] * f[0] + f[1] * f[1] + f[2] * f[2];
-                if (l < 0.995f || l > 1.005f || std::fabs(f[1]) > 0.99f) continue;
-                ml->Log(MOD, "camera scan site%+lld: eye %.3f %.3f %.3f (+0x18 %.3f) forward %.4f %.4f %.4f near %g fov %g",
-                        (long long)o, e[0], e[1], e[2], e[3], f[0], f[1], f[2], nearp, fov);
-                n++;
-            }
-            ml->Log(MOD, "camera scan: %d candidate(s)", n);
         }
         f8 = down;
     }
