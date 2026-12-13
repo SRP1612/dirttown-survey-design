@@ -12,3 +12,4 @@ mod/build/
 # python
 __pycache__/
 *.pyc
+mod/tests/build/

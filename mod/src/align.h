@@ -1,0 +1,141 @@
+// align.h - a road's sticks read as a horizontal alignment: each inner stick is a PI (the tangents' intersection),
+// with a circular curve of a chosen radius from its PC to its PT. Guides the player: every bend gets a state
+// (straight / ok / radius reduced to fit / too tight / too sharp) and a note saying what to do about it, and the
+// alignment gets numbered rings (start, each curve's PC, points along the arc, PT, end) where the real road's
+// sticks go, in order, so the game's straight legs follow the curves.
+//
+// Heights: the game grades straight between sticks, so a PC or PT takes the height of its leg at that point and an
+// arc goes evenly from its PC's height to its PT's.
+#pragma once
+#include "stakeout.h"
+#include <functional>
+
+namespace align {
+
+enum State { Straight, Ok, Reduced, Tight, Sharp };
+struct Bend {
+    int n = 0; uint32_t id = 0;                 // the PI stick (game number, id)
+    State st = Straight;
+    double delta = 0, R = 0, want = 0, T = 0, L = 0;   // deflection (rad), radius, wanted radius, tangent, arc length
+    int turn = 0;                               // +1 / -1
+    stake::P pi{}, pc{}, pt{}; double cx = 0, cz = 0;
+    std::string note;
+};
+struct Ring { stake::P p{}; int num = 0; std::string tag; };
+struct Alignment {
+    int area = -1; size_t feature = 0; std::string name;
+    std::vector<stake::P> pts;                  // the sticks, in road order, overlaps dropped
+    std::vector<Bend> bends;                    // one per inner stick
+    std::vector<stake::P> path;                 // tangents and arcs, for drawing
+    std::vector<Ring> rings;
+    std::vector<std::string> warn;
+};
+
+constexpr double kPi = 3.14159265358979;
+constexpr double kSharp = 150 * kPi / 180;      // over this the bend is nearly a U-turn: no curve
+constexpr double kStraight = 0.5 * kPi / 180;
+
+inline double Lerp(double a, double b, double f) { return a + (b - a) * f; }
+
+// radius(stick): the radius the player chose for that PI (or the default); spacing: metres between rings on arcs
+inline Alignment Build(const stake::Feature& ft, size_t feature, const std::function<double(const stake::P&)>& radius,
+                       double spacing, double minR = 2) {
+    Alignment a; a.area = ft.area; a.feature = feature; a.name = ft.name;
+    const char tag = ft.name.empty() ? '?' : ft.name[0];
+    std::vector<stake::P> p(ft.pts);
+    std::stable_sort(p.begin(), p.end(), [](const stake::P& x, const stake::P& y) { return x.n < y.n; });
+    for (auto& q : p) {
+        if (!a.pts.empty() && std::hypot(q.x - a.pts.back().x, q.z - a.pts.back().z) < 0.05) {
+            char w[96]; snprintf(w, sizeof w, "%c%d and %c%d are on the same spot: move one", tag, a.pts.back().n, tag, q.n);
+            a.warn.push_back(w);
+            continue;
+        }
+        a.pts.push_back(q);
+    }
+    const size_t n = a.pts.size();
+    if (n < 2) return a;
+    std::vector<double> leg(n - 1);
+    for (size_t i = 0; i + 1 < n; i++) leg[i] = std::hypot(a.pts[i + 1].x - a.pts[i].x, a.pts[i + 1].z - a.pts[i].z);
+
+    // the bends: deflection and the tangent each wants
+    a.bends.resize(n >= 2 ? n - 2 : 0);
+    std::vector<double> want(n, 0.0);
+    for (size_t i = 1; i + 1 < n; i++) {
+        Bend& b = a.bends[i - 1];
+        const auto &A = a.pts[i - 1], &B = a.pts[i], &C = a.pts[i + 1];
+        b.n = B.n; b.id = B.id; b.pi = B;
+        double ux = (B.x - A.x) / leg[i - 1], uz = (B.z - A.z) / leg[i - 1], vx = (C.x - B.x) / leg[i], vz = (C.z - B.z) / leg[i];
+        double cr = ux * vz - uz * vx, dt = ux * vx + uz * vz;
+        b.delta = std::fabs(std::atan2(cr, dt)); b.turn = cr >= 0 ? 1 : -1;
+        b.want = radius(B);
+        if (b.delta < kStraight) { b.st = Straight; continue; }
+        if (b.delta > kSharp) {
+            b.st = Sharp;
+            char w[96]; snprintf(w, sizeof w, "too sharp (%.0f\xC2\xB0): add a stick to split the turn", b.delta * 180 / kPi);
+            b.note = w; continue;
+        }
+        b.st = Ok;                                   // a curve, sized below
+        want[i] = b.want * std::tan(b.delta / 2);
+    }
+    // share each leg between the curves at its two ends: neither may run past the other
+    std::vector<double> lim(n, 1e300);
+    for (size_t j = 0; j + 1 < n; j++) {
+        double x = want[j], y = want[j + 1], L = leg[j];
+        if (x + y > L) {
+            if (x <= L / 2) y = L - x;
+            else if (y <= L / 2) x = L - y;
+            else x = y = L / 2;
+        }
+        lim[j] = std::min(lim[j], x); lim[j + 1] = std::min(lim[j + 1], y);
+    }
+    for (size_t i = 1; i + 1 < n; i++) {
+        Bend& b = a.bends[i - 1];
+        if (b.st == Straight || b.st == Sharp) continue;
+        double T = std::min(want[i], lim[i]), t2 = std::tan(b.delta / 2);
+        double R = T / t2;
+        if (R < minR) {
+            b.st = Tight;
+            const char ta = tag; int na = a.pts[i - 1].n, nc = a.pts[i + 1].n;
+            char w[112]; snprintf(w, sizeof w, "too tight (R %.1f fits): move %c%d or %c%d further away", R, ta, na, ta, nc);
+            b.note = w; continue;
+        }
+        b.T = T; b.R = R; b.L = R * b.delta;
+        b.st = T < want[i] - 1e-6 ? Reduced : Ok;
+        if (b.st == Reduced) { char w[96]; snprintf(w, sizeof w, "R %.0f does not fit: %.1f is the most the legs allow", b.want, R); b.note = w; }
+        const auto &A = a.pts[i - 1], &B = a.pts[i], &C = a.pts[i + 1];
+        double ux = (B.x - A.x) / leg[i - 1], uz = (B.z - A.z) / leg[i - 1], vx = (C.x - B.x) / leg[i], vz = (C.z - B.z) / leg[i];
+        b.pc = {B.x - ux * T, B.z - uz * T, Lerp(A.y, B.y, (leg[i - 1] - T) / leg[i - 1])};
+        b.pt = {B.x + vx * T, B.z + vz * T, Lerp(B.y, C.y, T / leg[i])};
+        double nx = b.turn > 0 ? -uz : uz, nz = b.turn > 0 ? ux : -ux;   // toward the centre
+        b.cx = b.pc.x + nx * R; b.cz = b.pc.z + nz * R;
+    }
+    // a point f (0..1) along a bend's arc
+    auto arc = [](const Bend& b, double f) {
+        double a0 = std::atan2(b.pc.z - b.cz, b.pc.x - b.cx), t = a0 + b.turn * b.delta * f;
+        return stake::P{b.cx + b.R * std::cos(t), b.cz + b.R * std::sin(t), Lerp(b.pc.y, b.pt.y, f)};
+    };
+    auto curved = [](const Bend& b) { return b.st == Ok || b.st == Reduced; };
+    // the path and the rings
+    int num = 0;
+    auto ring = [&](const stake::P& q, const char* t) {         // one ring per spot: a PC on the start or a PT merge
+        if (!a.rings.empty() && std::hypot(q.x - a.rings.back().p.x, q.z - a.rings.back().p.z) < 0.05) {
+            if (*t) a.rings.back().tag += std::string(a.rings.back().tag.empty() ? "" : "/") + t;
+            return;
+        }
+        a.rings.push_back({q, ++num, t});
+    };
+    a.path.push_back(a.pts.front());
+    ring(a.pts.front(), "start");
+    for (auto& b : a.bends) {
+        if (!curved(b)) { a.path.push_back(b.pi); continue; }
+        int seg = std::max(8, int(b.L / 0.5));
+        for (int k = 0; k <= seg; k++) a.path.push_back(arc(b, double(k) / seg));
+        int m = std::max(1, int(std::ceil(b.L / std::max(spacing, 0.5) - 1e-9)));
+        for (int k = 0; k <= m; k++) ring(arc(b, double(k) / m), k == 0 ? "PC" : k == m ? "PT" : "");
+    }
+    a.path.push_back(a.pts.back());
+    ring(a.pts.back(), "end");
+    return a;
+}
+
+}  // namespace align

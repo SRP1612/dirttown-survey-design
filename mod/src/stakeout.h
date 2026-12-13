@@ -23,7 +23,7 @@
 
 namespace stake {
 
-struct P { double x, z, y; int n = 0; };            // n: the stick's number in the game (placing order), 0 = none
+struct P { double x, z, y; int n = 0; uint32_t id = 0; };            // n: the stick's number in the game (placing order), 0 = none
 struct Feature { std::string name; bool pad = false; std::vector<P> pts; int area = -1; };   // area: the game's colour 0-7 (live / save sticks)
 struct Design {
     std::vector<Feature> f;
@@ -167,7 +167,7 @@ inline bool StickOk(const Stick& s, uint32_t next) {
 inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n) {
     if (!n) return;
     Feature ft; ft.name = std::string(kStickCol[colour & 7]) + (pad ? " pad" : " road"); ft.pad = pad; ft.area = colour & 7;
-    for (size_t i = 0; i < n; i++) { P q{s[i].x, s[i].z, s[i].mark}; q.n = int(i + 1); ft.pts.push_back(q); }
+    for (size_t i = 0; i < n; i++) { P q{s[i].x, s[i].z, s[i].mark}; q.n = int(i + 1); q.id = s[i].id; ft.pts.push_back(q); }
     if (pad && ft.pts.size() > 2) {
         double cx = 0, cz = 0; for (auto& q : ft.pts) { cx += q.x; cz += q.z; } cx /= ft.pts.size(); cz /= ft.pts.size();
         std::sort(ft.pts.begin(), ft.pts.end(), [&](const P& a, const P& b2) { return std::atan2(a.z - cz, a.x - cx) < std::atan2(b2.z - cz, b2.x - cx); });
