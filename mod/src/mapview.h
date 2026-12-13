@@ -33,8 +33,10 @@
 //           cancels.
 //   Add     a right-click on the map away from any stick. x, z: the spot; y: the ground there, NaN if unknown;
 //           stake: the selected stick (for its feature / colour), size_t(-1) if none.
-//   Delete  the DELETE button, or the Delete key while the map window is focused. stake: the selected stick (x, z,
-//           y: where it is).
+//   Delete  the DELETE button, or the Delete key while the map window is focused: stake = the selected stick (x, z,
+//           y: where it is). A middle-click on a stick: stake = that stick.
+//   Clear   the CLEAR <colour> button, pressed twice within 3 s: every stick of the selected stick's colour.
+//           stake: the selected stick, area: its colour.
 // Dragging the empty map (or with another button) still pans in edit mode.
 //
 // Cost: ground is read only inside Draw, at most st.groundPerFrame calls per frame while a grid fills, then
@@ -79,7 +81,7 @@ struct MapInput {
 
 // what the player did (MapState::events)
 struct MapEvent {
-    enum Kind { None, Select, Move, Add, Delete };
+    enum Kind { None, Select, Move, Add, Delete, Clear };
     Kind kind = None;
     size_t stake = size_t(-1);                            // Design order, as stake::Design::At counts
     double x = 0, z = 0, y = std::numeric_limits<double>::quiet_NaN();   // game coordinates, height
@@ -158,7 +160,8 @@ struct MapState {
     int step = 0;                                        // contour interval: 0 auto, else 0.5 / 1 / 2 / 5 m
     // editing
     bool edit = false;                                   // the EDIT button
-    int addColour = -1; bool addRoad = false;            // edit mode: the colour a right-click adds to (-1: the selected stick's)
+    int addColour = -1; bool addRoad = false;
+    int clearArm = -1; double clearUntil = 0;           // CLEAR pressed once for this colour, until this time            // edit mode: the colour a right-click adds to (-1: the selected stick's)
     double snapDist = 3;                                 // metres: Shift-drag snaps to a ring this near
     std::vector<MapEvent> events;                        // what the player did in the last Draw
     StickDrag drag;
@@ -522,6 +525,19 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (Tool("Delete", false, full, &used)) wantDelete = true;
                 ImGui::EndDisabled();
                 if (!hasSel) ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), Col(kPaper, 0.65f));
+                const int selArea = hasSel ? in.design->f[selFeature].area : -1;
+                if (st.clearArm >= 0 && (ImGui::GetTime() > st.clearUntil || st.clearArm != selArea)) st.clearArm = -1;
+                if (selArea >= 0 && selArea < 8) {             // every stick of the selected colour: press twice
+                    static const char* const lab[8] = {"Clear red##clr", "Clear blue##clr", "Clear yellow##clr", "Clear green##clr",
+                                                       "Clear black##clr", "Clear purple##clr", "Clear pink##clr", "Clear cyan##clr"};
+                    const bool armed = st.clearArm == selArea;
+                    if (Tool(armed ? "Sure? click again##clr" : lab[selArea], armed, full, &used)) {
+                        if (armed) {
+                            MapEvent e{MapEvent::Clear, in.selected}; e.area = selArea;
+                            st.events.push_back(e); st.clearArm = -1;
+                        } else { st.clearArm = selArea; st.clearUntil = ImGui::GetTime() + 3; }
+                    }
+                }
             }
         }
 
@@ -640,6 +656,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             e.area = st.addColour; e.road = st.addRoad;
             st.events.push_back(e);
         }
+        if (st.edit && hov && hover >= 0 && !st.drag.on && ImGui::IsMouseReleased(2) && io.MouseDragMaxDistanceSqr[2] <= 16 * k * k)
+            stickEvent(MapEvent::Delete, size_t(hover));       // middle-click a stick: pull it
         if (st.edit && hasSel && !st.drag.on &&
             (wantDelete || (ImGui::IsWindowFocused() && !io.WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Delete, false))))
             stickEvent(MapEvent::Delete, in.selected);

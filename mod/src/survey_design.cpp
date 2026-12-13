@@ -528,7 +528,7 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
 // ------------------------------------------------------------------ editing the game's sticks
 // Writes straight into the live records: a stick's height is base + steps x 0.02 m, as the game's own F / scroll
 // sets it, so an edit changes steps and mark and keeps base. Every edit first keeps the old values for undo.
-struct Was { int area, idx; stake::Stick old; bool added = false, removed = false; };   // added: undo pulls it; removed: undo plants it back
+struct Was { int area, idx; stake::Stick old; bool added = false, removed = false; int road = -1; };   // road: the colour's mode to put back (0 pad, 1 road)   // added: undo pulls it; removed: undo plants it back
 static std::vector<std::vector<Was>> g_undo;               // newest last
 static bool StickPtr(int area, int idx, stake::Stick** out) {
     if (!g_areas || area < 0 || area > 7 || idx < 0) return false;
@@ -592,6 +592,7 @@ static void Undo() {
         if (w.removed) {                                      // a stick the mod pulled: plant it back (a new id)
             gfn::StickOp op; op.area = uint8_t(w.area); op.kind = gfn::kPlant; op.x = w.old.x; op.z = w.old.z; op.y = w.old.mark;
             if (gfn::Edit(g_areas, op)) n++; else gone++;
+            if (w.road >= 0) { gfn::StickOp m; m.area = uint8_t(w.area); m.kind = gfn::kMode; m.road = uint8_t(w.road); gfn::Edit(g_areas, m); }
             continue;
         }
         // by id: the game may have added or deleted sticks since, moving the one we changed
@@ -635,6 +636,24 @@ static bool DeleteStick(int area, int idx) {
     Was w{area, idx, cur, false, true}; g_undo.push_back({w}); if (g_undo.size() > 50) g_undo.erase(g_undo.begin());
     Say("%s stick %d deleted (undo puts it back)", stake::kStickCol[area & 7], idx + 1);
     return true;
+}
+
+// Removes every stick of a colour through the game, one by one; one undo step plants them all back (new ids)
+static int ClearColour(int area) {
+    if (!g_live || !gfn::g_edit || area < 0 || area > 7) { Say("Clear: needs live sticks and the game's stick edit"); return 0; }
+    std::vector<stake::Stick> all;
+    stake::Stick* sp; stake::Stick cur;
+    for (int k = 0; StickPtr(area, k, &sp); k++) if (PeekStick(sp, &cur)) all.push_back(cur);
+    int road = -1;
+    for (auto& ft : g_design.f) if (ft.area == area) road = ft.pad ? 0 : 1;
+    std::vector<Was> undo; int n = 0;
+    for (size_t i = 0; i < all.size(); i++) {
+        gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = all[i].id;
+        if (gfn::Edit(g_areas, op)) { undo.push_back({area, int(i), all[i], false, true, road}); n++; }
+    }
+    if (!undo.empty()) { g_undo.push_back(std::move(undo)); if (g_undo.size() > 50) g_undo.erase(g_undo.begin()); }
+    Say("%s: %d stick(s) removed%s", stake::kStickCol[area], n, n ? " (undo puts them back)" : "");
+    return n;
 }
 
 // Plants a stick on every ring of the selected road's curves, in the first colour with no sticks, through the game's
@@ -1579,6 +1598,7 @@ static void MapEdit(const mapview::MapEvent& e) {
     }
     if (!sel) { Say("Map: select a stick first"); return; }
     const int area = g_design.f[fi].area; const stake::P q = g_design.f[fi].pts[pi];
+    if (e.kind == mapview::MapEvent::Clear) { ClearColour(area); return; }
     if (e.kind == mapview::MapEvent::Move) {
         if (MoveStick(area, q.n - 1, e.x, e.z, e.y)) {
             g_stake = e.stake; g_pickArea = area; g_pickId = q.id;

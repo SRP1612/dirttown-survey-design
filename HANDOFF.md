@@ -179,3 +179,4 @@ User: "pretty much working". Fixed from feedback:
   New pad / New road and its first stick sets the game's mode. The new stick is selected (Num8/Num2 to raise).
 Test: 11. Pad of 4 + a stick inside raised: the overlay shows a square outline with faint lines to the peak;
           HERE/volumes follow the pyramid. 12. Map ADD on an empty colour as road, 3 right-clicks: a new road.
+  13. Map EDIT: middle-click a stick deletes it; CLEAR <colour> twice removes the colour; Num0 restores all (and pad/road mode).

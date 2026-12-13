@@ -271,7 +271,10 @@ Press the **EDIT** button on the map's toolbar. It needs `stakeout from = sticks
 - The **ADD** button picks the colour a right-click adds to: **as selected** (the selected stick's colour), or any
   of the eight. Right-click the button to go back a colour. A colour with no sticks shows a **New pad / New road**
   button: its first stick starts a new pad or road of that kind.
-- **DELETE** (the button, or the Delete key) pulls the selected stick out.
+- **DELETE** (the button, or the Delete key) pulls the selected stick out. A **middle-click** on any stick pulls
+  that one.
+- **CLEAR <colour>** removes every stick of the selected stick's colour. Click it twice within 3 seconds (it asks
+  "Sure?"). One **Num0** puts them all back.
 
 The game checks every edit, as it does when you plant by hand: a new stick must be 0.5 m from the others, and a
 colour holds 256. Each edit is one step for **Num0** (undo).
