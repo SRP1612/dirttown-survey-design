@@ -42,7 +42,7 @@ Edit it in Notepad and save; the game picks up changes within a second. The ones
 | `stakeout from` | `design` | `sticks` (the game's grade sticks) or `design` (a file) |
 | `design file` | empty | Full path of a LandXML or PNEZD design |
 | `output folder` | empty | Where surveys and exports go; empty means `Documents\Dirt Town Surveys` |
-| `survey spacing` | `1` | Metres between area survey points (0.25 to 10) |
+| `survey spacing` | `0.5` | Metres between original-ground points (0.25 to 10) |
 | `edit step` | `0.1` | Metres one raise or lower moves a stick |
 | `road half width` | `4` | How far from a road's centreline counts as on the road, for cut / fill |
 | `road curves` | `on` | The curve guide on roads |
@@ -78,7 +78,7 @@ The mod keeps a snapshot of it for each site, `<output folder>\<site>_original_g
   it from the ground as it is now (after resetting the map, say); the old file is kept as `.dteg.bak`. Press
   **Ctrl+L** while capturing to stop (nothing is saved).
 
-The spacing is `survey spacing` (1 m), fixed by the site's first capture. **Ctrl+PageUp** / **Ctrl+PageDown** only
+The spacing is `survey spacing` (0.5 m), fixed by the site's first capture; **Ctrl+L twice** re-takes it at the current spacing. **Ctrl+PageUp** / **Ctrl+PageDown** only
 matter where the game gives no map size: then Ctrl+L captures the design and 20 m round it, or a square round you
 (10 to 200 m each way) with no design.
 

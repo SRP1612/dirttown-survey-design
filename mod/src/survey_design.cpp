@@ -424,7 +424,7 @@ static void BuildAlignments() {
 }
 static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static size_t g_stake = 0;
 static int g_pickArea = -1; static uint32_t g_pickId = 0;   // a stick to keep selected across a rebuild (map edits)
-static double g_e0 = 0, g_n0 = 0; static float g_spacing = 1; static int g_radiusIdx = 2;
+static double g_e0 = 0, g_n0 = 0; static float g_spacing = 0.5f; static int g_radiusIdx = 2;
 // ------------------------------------------------------------------ cut / fill volumes of the design (volumes.h)
 static mapview::MapState g_map; static bool g_mapOpen = false, g_mapFree = false;
 // volume units (setting "volume units"): cubic metres, or cubic yards
@@ -1055,6 +1055,7 @@ static void StartEg(uintptr_t site, bool have, double px, double pz, bool retake
     if (x1 <= x0 || z1 <= z0) { Say("Original ground: the area is off the map"); return; }
     const eg::Grid& old = g_eg.Result();
     // 1 m (the survey spacing), coarser on a map too big for the snapshot's 4000 cells a side
+    if (retake) g_eg.Clear();                                // a re-take starts afresh, at today's spacing
     double cell = old.Valid() && !old.Empty() ? old.cell : std::max(0.25, double(g_spacing));
     while ((x1 - x0) / cell > eg::kMaxCells - 2 || (z1 - z0) / cell > eg::kMaxCells - 2) cell *= 2;
     if (!g_eg.Start(x0, z0, x1, z1, cell, retake)) { Say("Original ground: %s", g_eg.Error().c_str()); return; }
@@ -1116,7 +1117,7 @@ static void Update(uintptr_t site) {
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
         g_e0 = std::clamp(SettingNum("origin easting", 0), -1e9, 1e9); g_n0 = std::clamp(SettingNum("origin northing", 0), -1e9, 1e9);
-        g_spacing = float(std::clamp(SettingNum("survey spacing", 1), 0.25, 10.0));
+        g_spacing = float(std::clamp(SettingNum("survey spacing", 0.5), 0.25, 10.0));
         g_roadHalf = std::clamp(SettingNum("road half width", 4), 0.5, 50.0);
         {
             std::string cv = SettingStr("road curves"); for (auto& ch : cv) ch = (char)tolower((unsigned char)ch);
@@ -1217,7 +1218,7 @@ static void Update(uintptr_t site) {
     if (!g_egLoaded) LoadEg();
     if (ml->KeyPressed(MOD, "area survey") && !shift) {
         DtMap m{};
-        if (g_egOn) { g_eg.Cancel(); g_egOn = false; Say("Original ground: stopped (nothing saved)"); }
+        if (g_egOn) { g_eg.Cancel(); g_egOn = false; LoadEg(); g_egAuto = true; Say("Original ground: stopped (nothing saved)"); }
         else if (DtMapRect(site, &m) && EgCoversMap(m)) {   // there is one: re-take only when pressed twice
             if (GetTickCount64() < g_egArm) { g_egArm = 0; StartEg(site, have, p[0], p[2], true); }
             else {

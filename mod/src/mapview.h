@@ -157,7 +157,8 @@ struct MapState {
     double cx = 0, cz = 0, ppm = 0;                      // world point at the middle, pixels per metre
     bool placed = false, follow = true;
     bool contours = true, proposed = true, tint = true, curves = true, tintOrig = false;   // tintOrig: cut / fill vs the original ground
-    int step = 0;                                        // contour interval: 0 auto, else 0.5 / 1 / 2 / 5 m
+    int step = 1;                                        // contour interval: 0 auto, else 0.5 / 1 / 2 / 5 m (0.5 to start;
+                                                         // coarser by itself when a wide view would draw too many)
     // editing
     bool edit = false;                                   // the EDIT button
     int addColour = -1; bool addRoad = false;
@@ -195,7 +196,7 @@ inline double NiceStep(double v) {                       // 1, 2, 5, 10, 20, 50 
     while (b * 10 <= v && b < 1e7) b *= 10;
     return v <= b ? b : v <= 2 * b ? 2 * b : v <= 5 * b ? 5 * b : 10 * b;
 }
-inline double AutoInterval(double span) { return span <= 60 ? 0.5 : span <= 150 ? 1 : span <= 350 ? 2 : 5; }
+inline double AutoInterval(double span) { return span <= 120 ? 0.5 : span <= 300 ? 1 : span <= 700 ? 2 : 5; }
 inline double Coarser(double v) {
     const double l[] = {0.5, 1, 2, 5, 10, 20, 50, 100};
     for (double x : l) if (x > v + 1e-9) return x;
@@ -441,9 +442,11 @@ inline void DrawContours(ImDrawList* dl, const std::vector<contour::Seg>& segs, 
 }
 
 // a toolbar button, on the next line when it does not fit
-inline bool Tool(const char* label, bool on, float full, float* used) {
-    const float k = paper::S(), gap = 5 * k, w = paper::ButtonW(label);
-    if (*used > 0 && *used + gap + w <= full) { ImGui::SameLine(0, gap); *used += gap + w; }
+// a toolbar button, on the same row while it fits; minW (a label's width) keeps a button whose label changes from
+// moving the ones after it; newRow starts a row
+inline bool Tool(const char* label, bool on, float full, float* used, const char* minW = nullptr, bool newRow = false) {
+    const float k = paper::S(), gap = 5 * k, w = std::max(paper::ButtonW(label), minW ? paper::ButtonW(minW) : 0.f);
+    if (*used > 0 && !newRow && *used + gap + w <= full) { ImGui::SameLine(0, gap); *used += gap + w; }
     else *used = w;
     return paper::Button(label, ImVec2(w, 0), on, paper::kCaps, std::floor(26 * k));
 }
@@ -475,8 +478,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     const float k = S();
     ImGuiIO& io = ImGui::GetIO();
     const ImVec2 disp = io.DisplaySize;
-    ImGui::SetNextWindowPos(ImVec2(disp.x * 0.5f, disp.y * 0.53f), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(std::min(980 * k, disp.x * 0.8f), std::min(860 * k, disp.y * 0.86f)), ImGuiCond_FirstUseEver);
+    // right of the survey slip and the key card (they end about 560 px in, at 100 % UI), when the screen has room
+    const float left = 580 * k, room = disp.x - left - 24 * k;
+    if (room >= std::min(520 * k, disp.x)) {
+        ImGui::SetNextWindowPos(ImVec2(left, disp.y * 0.53f), ImGuiCond_FirstUseEver, ImVec2(0, 0.5f));
+        ImGui::SetNextWindowSize(ImVec2(std::min(980 * k, room), std::min(860 * k, disp.y * 0.86f)), ImGuiCond_FirstUseEver);
+    } else {
+        ImGui::SetNextWindowPos(ImVec2(disp.x * 0.5f, disp.y * 0.53f), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
+        ImGui::SetNextWindowSize(ImVec2(std::min(980 * k, disp.x * 0.8f), std::min(860 * k, disp.y * 0.86f)), ImGuiCond_FirstUseEver);
+    }
     ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(520 * k, disp.x), std::min(440 * k, disp.y)), ImVec2(disp.x, disp.y));
     ImGui::SetNextWindowBgAlpha(0);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16 * k, 12 * k));
@@ -499,11 +509,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (Tool("Contours", st.contours, full, &used)) st.contours = !st.contours;
             if (Tool("Proposed", st.proposed, full, &used)) st.proposed = !st.proposed;
             if (Tool("Cut / fill", st.tint, full, &used)) st.tint = !st.tint;
-            if (in.original && st.tint && Tool(st.tintOrig ? "vs original##tv" : "vs now##tv", false, full, &used)) st.tintOrig = !st.tintOrig;
+            if (in.original) {                                 // always there with a capture, so nothing after it moves
+                ImGui::BeginDisabled(!st.tint);
+                if (Tool(st.tintOrig ? "vs original##tv" : "vs now##tv", false, full, &used, "vs original")) st.tintOrig = !st.tintOrig;
+                ImGui::EndDisabled();
+            }
             if (Tool("Curves", st.curves, full, &used)) st.curves = !st.curves;
             static const char* const steps[5] = {"Step auto##step", "Step 0.5##step", "Step 1##step", "Step 2##step", "Step 5##step"};
             st.step = std::clamp(st.step, 0, 4);
-            if (Tool(steps[st.step], false, full, &used)) st.step = (st.step + 1) % 5;
+            if (Tool(steps[st.step], false, full, &used, "Step auto")) st.step = (st.step + 1) % 5;
             if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); st.clearArm = -1; }
             if (st.edit) {
                 // the colour a right-click adds to: as the selected stick, or one of the 8 (an empty one starts a new
@@ -512,27 +526,34 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                                     "Add: black##add", "Add: purple##add", "Add: pink##add", "Add: cyan##add"};
                 static const char* const names[8] = {"Red", "Blue", "Yellow", "Green", "Black", "Purple", "Pink", "Cyan"};
                 st.addColour = std::clamp(st.addColour, -1, 7);
-                if (Tool(cols[st.addColour + 1], st.addColour >= 0, full, &used)) st.addColour = st.addColour >= 7 ? -1 : st.addColour + 1;
+                // the edit tools: a row of their own, every button a fixed width, so nothing moves as they change
+                if (Tool(cols[st.addColour + 1], st.addColour >= 0, full, &used, "Add: as selected", true)) st.addColour = st.addColour >= 7 ? -1 : st.addColour + 1;
                 if (ImGui::IsItemClicked(1)) st.addColour = st.addColour <= -1 ? 7 : st.addColour - 1;   // right-click: back
+                bool empty = false;                            // the chosen colour has no sticks: a new pad or road
                 if (st.addColour >= 0) {
                     char tag; const ImU32 c = FeatureCol(std::string(names[st.addColour]), &tag);
                     const ImVec2 r0 = ImGui::GetItemRectMin(), r1 = ImGui::GetItemRectMax();
                     ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(r0.x + 3 * k, r1.y - 5 * k), ImVec2(r1.x - 3 * k, r1.y - 2 * k), c);
-                    bool empty = true;
+                    empty = true;
                     if (in.design) for (auto& ft : in.design->f) if (ft.area == st.addColour && !ft.pts.empty()) empty = false;
-                    if (empty && Tool(st.addRoad ? "New road##kind" : "New pad##kind", false, full, &used)) st.addRoad = !st.addRoad;
                 }
+                ImGui::BeginDisabled(!empty);
+                if (Tool(st.addRoad ? "New road##kind" : "New pad##kind", false, full, &used, "New road")) st.addRoad = !st.addRoad;
+                ImGui::EndDisabled();
                 ImGui::BeginDisabled(!hasSel);
                 if (Tool("Delete", false, full, &used)) wantDelete = true;
                 ImGui::EndDisabled();
                 if (!hasSel) ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), Col(kPaper, 0.65f));
                 const int selArea = hasSel ? in.design->f[selFeature].area : -1;
                 if (st.clearArm >= 0 && (ImGui::GetTime() > st.clearUntil || st.clearArm != selArea)) st.clearArm = -1;
-                if (selArea >= 0 && selArea < 8) {             // every stick of the selected colour: press twice
+                {                                              // every stick of the selected colour: press twice
                     static const char* const lab[8] = {"Clear red##clr", "Clear blue##clr", "Clear yellow##clr", "Clear green##clr",
                                                        "Clear black##clr", "Clear purple##clr", "Clear pink##clr", "Clear cyan##clr"};
-                    const bool armed = st.clearArm == selArea;
-                    if (Tool(armed ? "Sure? click again##clr" : lab[selArea], armed, full, &used)) {
+                    const bool can = selArea >= 0 && selArea < 8, armed = can && st.clearArm == selArea;
+                    ImGui::BeginDisabled(!can);
+                    const bool hit = Tool(armed ? "Sure? click again##clr" : can ? lab[selArea] : "Clear colour##clr", armed, full, &used, "Sure? click again");
+                    ImGui::EndDisabled();
+                    if (can && hit) {
                         if (armed) {
                             MapEvent e{MapEvent::Clear, in.selected}; e.area = selArea;
                             st.events.push_back(e); st.clearArm = -1;
@@ -585,7 +606,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         const bool bigLists = (io.BackendFlags & ImGuiBackendFlags_RendererHasVtxOffset) != 0;   // else 64k vertices
         const size_t egCap = bigLists ? 12000 : 4000, fgCap = bigLists ? 6000 : 2000;
         const int tintCap = bigLists ? 8000 : 2000;
-        UpdateGround(st, in, view, NiceCell(span / 128, 0.5));
+        UpdateGround(st, in, view, NiceCell(span / (bigLists ? 256 : 128), 0.5));   // finer ground for 0.5 m contours
         if (st.proposed || st.tint) UpdateDesign(st, in, view, span);
         const double stepOf[5] = {AutoInterval(span), 0.5, 1, 2, 5};
         const double want = stepOf[st.step];

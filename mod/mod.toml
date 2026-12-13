@@ -187,8 +187,8 @@ help = "Metres between the numbered rings along a curve (1 to 100)."
 
 [[setting]]
 name = "survey spacing"
-default = "1"
-help = "Metres between original-ground points (0.25 to 10); a site keeps the spacing of its first capture."
+default = "0.5"
+help = "Metres between original-ground points (0.25 to 10); a site keeps the spacing of its first capture (Ctrl+L twice re-takes it at this spacing)."
 
 [[setting]]
 name = "origin easting"
