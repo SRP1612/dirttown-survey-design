@@ -24,7 +24,7 @@
 namespace stake {
 
 struct P { double x, z, y; int n = 0; };            // n: the stick's number in the game (placing order), 0 = none
-struct Feature { std::string name; bool pad = false; std::vector<P> pts; };
+struct Feature { std::string name; bool pad = false; std::vector<P> pts; int area = -1; };   // area: the game's colour 0-7 (live / save sticks)
 struct Design {
     std::vector<Feature> f;
     std::string file, error;
@@ -166,7 +166,7 @@ inline bool StickOk(const Stick& s, uint32_t next) {
 // sorted around its middle to make a ring
 inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n) {
     if (!n) return;
-    Feature ft; ft.name = std::string(kStickCol[colour & 7]) + (pad ? " pad" : " road"); ft.pad = pad;
+    Feature ft; ft.name = std::string(kStickCol[colour & 7]) + (pad ? " pad" : " road"); ft.pad = pad; ft.area = colour & 7;
     for (size_t i = 0; i < n; i++) { P q{s[i].x, s[i].z, s[i].mark}; q.n = int(i + 1); ft.pts.push_back(q); }
     if (pad && ft.pts.size() > 2) {
         double cx = 0, cz = 0; for (auto& q : ft.pts) { cx += q.x; cz += q.z; } cx /= ft.pts.size(); cz /= ft.pts.size();

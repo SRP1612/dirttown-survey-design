@@ -65,6 +65,36 @@ default = "Ctrl+O"
 help = "Shows or hides the design drawn in the world: every colour's line, posts and labels (length, slope, cut / fill)."
 
 [[setting]]
+name = "raise stake"
+default = "Ctrl+Shift+Up"
+help = "Editing (stakeout from = sticks): raises the selected stick by the edit step."
+
+[[setting]]
+name = "lower stake"
+default = "Ctrl+Shift+Down"
+help = "Editing: lowers the selected stick by the edit step."
+
+[[setting]]
+name = "level colour"
+default = "Ctrl+Shift+L"
+help = "Editing: sets every stick of the selected stick's colour to its height (a flat pad)."
+
+[[setting]]
+name = "grade road"
+default = "Ctrl+Shift+R"
+help = "Editing: a road's sticks between its first and last set to an even slope (a ramp)."
+
+[[setting]]
+name = "undo edit"
+default = "Ctrl+Shift+Z"
+help = "Editing: puts back the sticks the last edit changed (up to 50 edits)."
+
+[[setting]]
+name = "edit step"
+default = "0.1"
+help = "Metres a raise / lower moves the stick (whole 0.02 m steps, as the game's)."
+
+[[setting]]
 name = "stakeout from"
 default = "design"
 help = "design: the design file below. sticks: the grade sticks in the save you loaded (updated when the game saves)."

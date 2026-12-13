@@ -361,6 +361,85 @@ static bool LiveSticks(stake::Design* d, uint64_t* sig) {
     return true;
 }
 
+// ------------------------------------------------------------------ editing the game's sticks
+// Writes straight into the live records: a stick's height is base + steps x 0.02 m, as the game's own F / scroll
+// sets it, so an edit changes steps and mark and keeps base. Every edit first keeps the old values for undo.
+struct Was { int area, idx; float mark; int32_t steps; };
+static std::vector<std::vector<Was>> g_undo;               // newest last
+static bool StickPtr(int area, int idx, stake::Stick** out) {
+    if (!g_areas || area < 0 || area > 7 || idx < 0) return false;
+    Area a[8];
+    if (!AreasAt(g_areas, a)) return false;
+    if ((size_t)idx >= (a[area].e - a[area].b) / 24) return false;
+    *out = (stake::Stick*)a[area].b + idx;
+    return true;
+}
+static bool PokeMark(stake::Stick* s, float mark, int32_t steps) {
+    __try { s->steps = steps; s->mark = mark; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static bool PeekStick(const stake::Stick* s, stake::Stick* out) {
+    __try { *out = *s; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+// set sticks (area, index in the game's order) to heights, snapped to the game's 0.02 m steps; one undo step
+static int SetHeights(const std::vector<std::pair<std::pair<int, int>, double>>& to) {
+    std::vector<Was> undo; int n = 0;
+    for (auto& t : to) {
+        stake::Stick* p; stake::Stick cur;
+        if (!StickPtr(t.first.first, t.first.second, &p) || !PeekStick(p, &cur)) continue;
+        int32_t steps = (int32_t)std::lround((t.second - cur.base) / 0.02);
+        float mark = cur.base + steps * 0.02f;
+        if (steps == cur.steps) continue;
+        if (PokeMark(p, mark, steps)) { undo.push_back({t.first.first, t.first.second, cur.mark, cur.steps}); n++; }
+    }
+    if (!undo.empty()) { g_undo.push_back(std::move(undo)); if (g_undo.size() > 50) g_undo.erase(g_undo.begin()); }
+    return n;
+}
+static void Undo() {
+    if (g_undo.empty()) { Say("Nothing to undo"); return; }
+    int n = 0;
+    for (auto& w : g_undo.back()) { stake::Stick* p; if (StickPtr(w.area, w.idx, &p) && PokeMark(p, w.mark, w.steps)) n++; }
+    g_undo.pop_back();
+    Say("Undone: %d stick(s) back", n);
+}
+static void EditKeys() {
+    const bool up = ml->KeyPressed(MOD, "raise stake"), down = ml->KeyPressed(MOD, "lower stake");
+    const bool level = ml->KeyPressed(MOD, "level colour"), grade = ml->KeyPressed(MOD, "grade road"), undo = ml->KeyPressed(MOD, "undo edit");
+    if (!(up || down || level || grade || undo)) return;
+    if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
+    if (undo) { Undo(); return; }
+    size_t fi, pi;
+    if (!g_design.At(g_stake, &fi, &pi)) return;
+    const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
+    if (ft.area < 0 || !q.n) return;
+    char tag = ft.name.empty() ? '?' : ft.name[0];
+    if (up || down) {
+        double step = std::clamp(std::round(SettingNum("edit step", 0.1) / 0.02) * 0.02, 0.02, 5.0);
+        double to = q.y + (up ? step : -step);
+        if (SetHeights({{{ft.area, q.n - 1}, to}})) Say("%c%d: %.2f (%+.2f)", tag, q.n, to, up ? step : -step);
+        return;
+    }
+    if (level) {                                              // every stick of this colour to the selected one's height
+        std::vector<std::pair<std::pair<int, int>, double>> to;
+        for (auto& r : ft.pts) to.push_back({{ft.area, r.n - 1}, q.y});
+        int n = SetHeights(to);
+        Say("%s levelled to %.2f: %d stick(s) changed", ft.name.c_str(), q.y, n);
+        return;
+    }
+    if (grade) {                                              // a road: an even slope from its first stick to its last
+        if (ft.pad || ft.pts.size() < 3) { Say("Grade road: needs a road of 3 or more sticks (pads: use level)"); return; }
+        std::vector<stake::P> chain(ft.pts);                  // a road's points are in the game's order already
+        std::sort(chain.begin(), chain.end(), [](const stake::P& a, const stake::P& b) { return a.n < b.n; });
+        std::vector<double> run(chain.size(), 0);
+        for (size_t i = 1; i < chain.size(); i++) run[i] = run[i - 1] + std::hypot(chain[i].x - chain[i - 1].x, chain[i].z - chain[i - 1].z);
+        const double L = run.back(), y0 = chain.front().y, y1 = chain.back().y;
+        if (L < 0.01) return;
+        std::vector<std::pair<std::pair<int, int>, double>> to;
+        for (size_t i = 1; i + 1 < chain.size(); i++) to.push_back({{ft.area, chain[i].n - 1}, y0 + (y1 - y0) * run[i] / L});
+        int n = SetHeights(to);
+        Say("%s graded %.2f to %.2f (%+.1f%%): %d stick(s) changed", ft.name.c_str(), y0, y1, (y1 - y0) / L * 100, n);
+    }
+}
+
 static void StartJob(uintptr_t site, double px, double pz) {
     SiteInfo si = ReadSite();
     float r = kRadii[g_radiusIdx], s = g_spacing;
@@ -438,7 +517,7 @@ static void Update(uintptr_t site) {
         AcquireSRWLockExclusive(&g_lk); note.swap(g_pending); ReleaseSRWLockExclusive(&g_lk);
         if (!note.empty()) Say("%s", note.c_str());
     }
-    if (site != g_site) { g_site = site; g_anchor = false; g_shotDir.clear(); g_jobOn = false; g_areas = 0; }   // a new site
+    if (site != g_site) { g_site = site; g_anchor = false; g_shotDir.clear(); g_jobOn = false; g_areas = 0; g_undo.clear(); }   // a new site
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
@@ -498,7 +577,9 @@ static void Update(uintptr_t site) {
     if (ml->KeyPressed(MOD, "radius up") && g_radiusIdx < 4) g_radiusIdx++;
     if (ml->KeyPressed(MOD, "radius down") && g_radiusIdx > 0) g_radiusIdx--;
     if (ml->KeyPressed(MOD, "spot shot") && have) Shot(site, p[0], p[2]);
-    if (ml->KeyPressed(MOD, "area survey") && have) {
+    // the loader lets a Ctrl+ key fire with Shift held too: Ctrl+Shift+ belongs to the editing keys
+    const bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+    if (ml->KeyPressed(MOD, "area survey") && have && !shift) {
         if (g_jobOn) { g_jobOn = false; Say("Survey stopped"); }
         else StartJob(site, p[0], p[2]);
     }
@@ -507,15 +588,15 @@ static void Update(uintptr_t site) {
     // stakeout: pick a stake, then distance / bearing to it and the design under you
     const size_t ns = g_design.Stakes();
     if (ns) {
-        if (ml->KeyPressed(MOD, "next stake")) g_stake = (g_stake + 1) % ns;
-        if (ml->KeyPressed(MOD, "previous stake")) g_stake = (g_stake + ns - 1) % ns;
-        if (ml->KeyPressed(MOD, "next colour")) {          // the first stake of the next feature (GreenPad, BlackRoad...)
+        if (ml->KeyPressed(MOD, "next stake") && !shift) g_stake = (g_stake + 1) % ns;
+        if (ml->KeyPressed(MOD, "previous stake") && !shift) g_stake = (g_stake + ns - 1) % ns;
+        if (ml->KeyPressed(MOD, "next colour") && !shift) {          // the first stake of the next feature (GreenPad, BlackRoad...)
             size_t fi, pi, start = 0; g_design.At(g_stake, &fi, &pi);
             fi = (fi + 1) % g_design.f.size();
             for (size_t k = 0; k < fi; k++) start += g_design.f[k].pts.size();
             g_stake = start;
         }
-        if (ml->KeyPressed(MOD, "nearest stake") && have) {
+        if (ml->KeyPressed(MOD, "nearest stake") && have && !shift) {
             double best = 1e300;
             for (size_t i = 0; i < ns; i++) {
                 size_t fi, pi; g_design.At(i, &fi, &pi); auto& q = g_design.f[fi].pts[pi];
@@ -524,6 +605,8 @@ static void Update(uintptr_t site) {
             }
         }
     }
+
+    if (ns) EditKeys();
 
     AcquireSRWLockExclusive(&g_lk);
     g_hud.on = on; g_hud.have = have; g_hud.ground = ground;

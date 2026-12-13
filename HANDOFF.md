@@ -64,3 +64,9 @@ Last updated: 2026-12-13, by Claude.
   walker's), around when the window went 1600x1000 -> 2560x1369. Now: once found the block is kept with looser
   rules (CamKeep), a loss is logged with the failing values ("dt_game: camera lost at site..."), finds are logged
   ("dt_game: camera at site..."), and the slip shows WORLD: no camera yet. Next: read that log line if it recurs.
+- Phase 6 start, stick editing (built + installed, NOT yet tested in game): with live sticks, on the slip's selected
+  stake: Ctrl+Shift+Up/Down raise/lower by "edit step" (0.1, snapped to 0.02), Ctrl+Shift+L level the colour to the
+  selected stick, Ctrl+Shift+R even slope along a road (first to last, by chain length), Ctrl+Shift+Z undo (50).
+  Writes steps + mark into the live record, keeps base. Open question: do the game's ghost lines / triangulation
+  follow a memory edit at once, and does the game save the edit? Loader quirk: Ctrl+X also fires with Shift held
+  (cfg::Held shiftFree defaults true), so our Ctrl-only keys check VK_SHIFT themselves.
