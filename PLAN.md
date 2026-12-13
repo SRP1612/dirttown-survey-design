@@ -15,7 +15,7 @@ crawler (model, tracks, drive, Luau sandbox, no file IO) and works everywhere. T
 
 | # | What | How | Size |
 |---|---|---|---|
-| 0 | As-built compare: re-survey, diff against the earlier survey or the design, cut/fill volumes and a cut/fill picture | Python, extends dt_survey | small |
+| 0 | ~~As-built compare~~ (dropped 2026-12-13: the game's ghost contours cover it): re-survey, diff against the earlier survey or the design, cut/fill volumes and a cut/fill picture | Python, extends dt_survey | small |
 | 1 | HUD: E / N / Elev (with `--origin`), heading compass, site name | code mod: PlayerPos + ground lookup; heading from the direction of travel first, the camera's yaw later | small-medium |
 | 2 | Spot survey: a key shoots the ground under you into a run folder (PNEZD + desc), point count on the HUD | same DLL, writes files directly | small |
 | 3 | Area survey in game: a key surveys a square of chosen radius around you, progress on the HUD | same DLL calls the ground lookup in-process, no kit_cmd or Python | small |

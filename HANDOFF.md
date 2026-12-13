@@ -21,6 +21,13 @@ Last updated: 2026-12-13, by Claude.
 - Keys (mod_configs\survey_design.ini): HUD Ctrl+U, spot shot Ctrl+K, area survey Ctrl+L (again = stop), radius Ctrl+PageUp/Down (10/25/50/100/200 m), spacing setting, origin easting/northing, output folder (set to this project's surveys\).
 - STATUS: **verified in game 2026-12-13** (Flower Hill): `dt_game: ground height on (game+0xC55750), machine rotation on, map rectangle on, heading from the camera`; 3 spot shots and 50 m / 200 m area surveys written correctly (clipped to the map, 0 missing). HUD corner setting added (default top left) — built, install pending (`build.bat install` with the game closed).
 
+## Stakeout (phase 4) — built 2026-12-13, not yet tested in game
+- `mod\src\stakeout.h`: reads the design (LandXML feature lines or PNEZD; same rules as dt_sticks.py), stakes in file order, design elevation (pads: fan triangles from the first corner — game's own triangulation unconfirmed; roads: nearest chain point within `road half width`).
+- Settings: `design file` (reloaded when the file or origin changes), keys next/previous/nearest stake = Ctrl+Right/Left/Up. Slip shows STAKE name n/N, arrow relative to heading, distance, bearing, design elev, HERE cut/fill (±0.03 m = on grade).
+- Parser tested standalone against designs\first_design.xml and a hand-made arc sample (matches dt_sticks.py).
+- Research by Gemini (Carbon) on the game's grade-stick ghost visuals → `..\research\grade_stick_visuals.md` (for the in-game design editor, phase 6).
+- As-built compare (phase 0) dropped by the user: the game's ghost contours already show cut/fill.
+
 ## Next (PLAN.md)
 - Phase 0 (as-built compare) is a small Python job and still open.
 - Phase 4 stakeout: load a design (reuse dt_sticks' readers) into the mod, cycle stakes, distance / bearing / cut-fill.

@@ -40,6 +40,31 @@ default = "Ctrl+PageDown"
 help = "A smaller area survey."
 
 [[setting]]
+name = "next stake"
+default = "Ctrl+Right"
+help = "Stakeout: the next stake of the design."
+
+[[setting]]
+name = "previous stake"
+default = "Ctrl+Left"
+help = "Stakeout: the previous stake."
+
+[[setting]]
+name = "nearest stake"
+default = "Ctrl+Up"
+help = "Stakeout: the stake nearest to you."
+
+[[setting]]
+name = "design file"
+default = ""
+help = "Stakeout design: Civil 3D LandXML feature lines (GreenPad, BlackRoad) or a PNEZD csv. Empty: no stakeout."
+
+[[setting]]
+name = "road half width"
+default = "4"
+help = "How far either side of a road's centreline counts as on the road for cut / fill."
+
+[[setting]]
 name = "survey spacing"
 default = "1"
 help = "Metres between area survey points (0.25 to 10)."

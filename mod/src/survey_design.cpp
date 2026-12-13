@@ -11,6 +11,7 @@
 #include "modloader.h"
 #include "paper.h"
 #include "dt_game.h"
+#include "stakeout.h"
 #include <shlobj.h>
 #include <algorithm>
 #include <cstdarg>
@@ -33,6 +34,10 @@ struct Hud {
     int radiusIdx = 2;
     float spacing = 1;
     double e0 = 0, n0 = 0;
+    // stakeout
+    bool design = false; char designName[96] = ""; char designErr[96] = "";
+    size_t stakes = 0, stakeIdx = 0; char stakeName[64] = ""; double sx = 0, sz = 0, sy = 0;
+    double dist = 0, bearing = 0; bool here = false; double hereDesign = 0; char hereOn[64] = "";
     int corner = 0;                       // 0 top left, 1 top right, 2 bottom left, 3 bottom right
     bool job = false; size_t done = 0, total = 0; bool writing = false;
     char msg[160] = "";
@@ -273,6 +278,8 @@ static double g_anchorX = 0, g_anchorZ = 0; static bool g_anchor = false;
 static std::string g_shotDir, g_shotName; static int g_shotN = 0;
 static Grid g_job; static size_t g_jobNext = 0; static bool g_jobOn = false;
 static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
+static stake::Design g_design; static std::string g_designPath; static FILETIME g_designTime = {};
+static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static size_t g_stake = 0;
 static double g_e0 = 0, g_n0 = 0; static float g_spacing = 1; static int g_radiusIdx = 2;
 
 static void StartJob(uintptr_t site, double px, double pz) {
@@ -358,6 +365,22 @@ static void Update(uintptr_t site) {
         g_nextSettings = now + 1000;
         g_e0 = SettingNum("origin easting", 0); g_n0 = SettingNum("origin northing", 0);
         g_spacing = float(std::clamp(SettingNum("survey spacing", 1), 0.25, 10.0));
+        g_roadHalf = std::clamp(SettingNum("road half width", 4), 0.5, 50.0);
+        std::string dp = SettingStr("design file");
+        while (!dp.empty() && (dp.back() == ' ' || dp.back() == '"')) dp.pop_back();
+        while (!dp.empty() && (dp.front() == ' ' || dp.front() == '"')) dp.erase(0, 1);
+        WIN32_FILE_ATTRIBUTE_DATA fa = {};
+        bool exists = !dp.empty() && GetFileAttributesExA(dp.c_str(), GetFileExInfoStandard, &fa);
+        if (dp != g_designPath || (exists && CompareFileTime(&fa.ftLastWriteTime, &g_designTime) != 0) || g_e0 != g_designE0 || g_n0 != g_designN0) {
+            g_designPath = dp; g_designTime = fa.ftLastWriteTime; g_designE0 = g_e0; g_designN0 = g_n0;
+            if (dp.empty()) g_design = stake::Design();
+            else {
+                g_design = stake::Load(dp, g_e0, g_n0);
+                if (g_design.error.empty()) Say("Design loaded: %zu feature(s), %zu stake(s)", g_design.f.size(), g_design.Stakes());
+                else Say("Design: %s", g_design.error.c_str());
+            }
+            if (g_stake >= g_design.Stakes()) g_stake = 0;
+        }
         std::string c = SettingStr("hud corner");
         for (auto& ch : c) ch = (char)tolower((unsigned char)ch);
         g_corner = c.find("bottom") != std::string::npos ? (c.find("right") != std::string::npos ? 3 : 2)
@@ -390,12 +413,47 @@ static void Update(uintptr_t site) {
     }
     if (g_jobOn) StepJob(site);
 
+    // stakeout: pick a stake, then distance / bearing to it and the design under you
+    const size_t ns = g_design.Stakes();
+    if (ns) {
+        if (ml->KeyPressed(MOD, "next stake")) g_stake = (g_stake + 1) % ns;
+        if (ml->KeyPressed(MOD, "previous stake")) g_stake = (g_stake + ns - 1) % ns;
+        if (ml->KeyPressed(MOD, "nearest stake") && have) {
+            double best = 1e300;
+            for (size_t i = 0; i < ns; i++) {
+                size_t fi, pi; g_design.At(i, &fi, &pi); auto& q = g_design.f[fi].pts[pi];
+                double d2 = (q.x - p[0]) * (q.x - p[0]) + (q.z - p[2]) * (q.z - p[2]);
+                if (d2 < best) { best = d2; g_stake = i; }
+            }
+        }
+    }
+
     AcquireSRWLockExclusive(&g_lk);
     g_hud.on = on; g_hud.have = have; g_hud.ground = ground;
     if (have) { g_hud.x = p[0]; g_hud.y = p[1]; g_hud.z = p[2]; }
     g_hud.elev = elev; g_hud.headingOk = hok; g_hud.heading = hd; g_hud.headingTravel = travel;
     g_hud.shots = g_shotDir.empty() ? 0 : g_shotN; g_hud.radiusIdx = g_radiusIdx; g_hud.spacing = g_spacing;
     g_hud.e0 = g_e0; g_hud.n0 = g_n0; g_hud.corner = g_corner;
+    g_hud.design = ns > 0; g_hud.stakes = ns; g_hud.stakeIdx = g_stake;
+    snprintf(g_hud.designErr, sizeof g_hud.designErr, "%s", g_design.error.c_str());
+    {
+        const char* b = strrchr(g_designPath.c_str(), '\\');
+        snprintf(g_hud.designName, sizeof g_hud.designName, "%s", b ? b + 1 : g_designPath.c_str());
+    }
+    if (ns) {
+        size_t fi, pi; g_design.At(g_stake, &fi, &pi);
+        const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
+        snprintf(g_hud.stakeName, sizeof g_hud.stakeName, "%s %zu/%zu", ft.name.c_str(), pi + 1, ft.pts.size());
+        g_hud.sx = q.x; g_hud.sz = q.z; g_hud.sy = q.y;
+        if (have) {
+            double dx = q.x - p[0], dz = q.z - p[2];
+            g_hud.dist = std::hypot(dx, dz);
+            g_hud.bearing = std::fmod(std::atan2(dx, -dz) * 180.0 / 3.14159265358979 + 360.0, 360.0);
+            double dy; std::string on;
+            g_hud.here = stake::Elevation(g_design, p[0], p[2], g_roadHalf, &dy, &on);
+            g_hud.hereDesign = dy; snprintf(g_hud.hereOn, sizeof g_hud.hereOn, "%s", on.c_str());
+        }
+    }
     g_hud.job = g_jobOn; g_hud.done = g_jobNext; g_hud.total = g_jobOn ? g_job.y.size() : 0;
     ReleaseSRWLockExclusive(&g_lk);
 }
@@ -445,6 +503,31 @@ static void Compass(ImDrawList* dl, float heading, bool ok) {
     dl->AddRectFilled(ImVec2(cx - Px(1), a.y), ImVec2(cx + Px(1), b.y), Col(kRed, 0.8f));
     ImGui::Dummy(ImVec2(w, h + 2 * k));
 }
+// a circle with an arrow to the stake, turned by (bearing - heading): straight up = ahead
+static void ToStake(ImDrawList* dl, const Hud& h) {
+    using namespace paper;
+    const float k = S();
+    ImVec2 p = ImGui::GetCursorScreenPos(); float w = ImGui::GetContentRegionAvail().x, hh = std::floor(56 * k), r = 22 * k;
+    ImVec2 c(p.x + r + 4 * k, p.y + hh * 0.5f);
+    dl->AddCircleFilled(c, r, Col(kInk, 0.06f), 32);
+    dl->AddCircle(c, r, kInk, 32, Px(1.5f));
+    {
+        float rel = float((h.bearing - (h.headingOk ? h.heading : 0)) * 3.14159265358979 / 180.0);
+        ImVec2 f(std::sin(rel), -std::cos(rel)), s(-f.y, f.x);
+        ImVec2 tip(c.x + f.x * r * 0.8f, c.y + f.y * r * 0.8f), tail(c.x - f.x * r * 0.55f, c.y - f.y * r * 0.55f);
+        dl->AddLine(tail, tip, kRed, Px(3));
+        dl->AddTriangleFilled(tip, ImVec2(tip.x - f.x * 9 * k + s.x * 6 * k, tip.y - f.y * 9 * k + s.y * 6 * k),
+                              ImVec2(tip.x - f.x * 9 * k - s.x * 6 * k, tip.y - f.y * 9 * k - s.y * 6 * k), kRed);
+    }
+    char a[48], b[48];
+    if (h.dist < 1000) snprintf(a, sizeof a, "%.2f m", h.dist); else snprintf(a, sizeof a, "%.0f m", h.dist);
+    snprintf(b, sizeof b, "BRG %03.0f\xC2\xB0 %s", h.bearing, Point(float(h.bearing)));
+    float tx = c.x + r + 12 * k;
+    { Font f(fMonoBold, kMono * 1.5f); dl->AddText(ImVec2(tx, p.y + 6 * k), h.dist < 0.25 ? kRed : kInk, a); }
+    { Font f(fBold, kCaps); dl->AddText(ImVec2(tx, p.y + 34 * k), kMuted, b); }
+    ImGui::Dummy(ImVec2(w, hh));
+}
+
 static void OnFrame(uintptr_t site) {
     if (!site) return;
     Update(site);
@@ -483,6 +566,18 @@ static void OnFrame(uintptr_t site) {
         Row(dl, "HEADING", v);
         Compass(dl, h.heading, h.headingOk);
         Rule();
+        if (h.design) {
+            { Font f(fBlack, kCaps); ImGui::TextUnformatted("STAKEOUT"); }
+            Row(dl, "STAKE", h.stakeName);
+            ToStake(dl, h);
+            snprintf(v, sizeof v, "%.3f", h.sy); Row(dl, "DESIGN", v);
+            if (h.here && h.ground) {
+                double d = h.elev - h.hereDesign;                    // ground above the design: cut
+                if (std::fabs(d) < 0.03) Row(dl, "HERE", "ON GRADE", IM_COL32(40, 120, 50, 255));
+                else { snprintf(v, sizeof v, "%s %.2f", d > 0 ? "CUT" : "FILL", std::fabs(d)); Row(dl, "HERE", v, d > 0 ? kRed : IM_COL32(40, 80, 160, 255)); }
+            } else Row(dl, "HERE", "off design");
+            Rule();
+        } else if (h.designErr[0]) { Note(h.designErr); Rule(); }
         snprintf(v, sizeof v, "%d", h.shots); Row(dl, "SHOTS", v);
         snprintf(v, sizeof v, "%g m @ %g m", kRadii[h.radiusIdx], h.spacing); Row(dl, "AREA", v);
         if (h.job) {
