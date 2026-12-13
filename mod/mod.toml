@@ -113,7 +113,12 @@ help = "Road curves: plants a stick on every ring of the selected road's curves,
 [[setting]]
 name = "export design"
 default = "Ctrl+E"
-help = "Writes the sticks (or design) shown now as Civil 3D LandXML feature lines, a PNEZD csv and a dt_sticks.py csv."
+help = "Writes the sticks (or design) shown now as Civil 3D LandXML feature lines, a PNEZD csv and a dt_sticks.py csv, plus a <site>_<date>.dtdesign share file another player can import (import design)."
+
+[[setting]]
+name = "import design"
+default = "Ctrl+J"
+help = "Imports the newest .dtdesign (a design another player exported with Ctrl+E) from the import folder in your output folder. The first press shows what it holds and which colours it replaces; press again within 5 s to plant it. Numpad 0 undoes the whole import."
 
 [[setting]]
 name = "world detail"

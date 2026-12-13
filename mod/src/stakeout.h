@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -400,6 +401,94 @@ inline Design LoadSticks(const std::string& path) {
     }
     d.error = "no stick section found in the save";
     return d;
+}
+
+// ------------------------------------------------------------------ share files (.dtdesign)
+// A design one player exports (Ctrl+E) and another imports onto the same site: the game's sticks in game coordinates,
+// plain UTF-8 text so it can be posted anywhere:
+//   # Survey and Design design v1
+//   site Red Hill
+//   exported 2026-12-13 14:02
+//   mod 0.5.0
+//   # colour,mode,x,z,y (game coordinates: x east, z south, y height)
+//   green,pad,10.0000,-20.0000,5.2400
+// The plain .sticks.csv of the export (colour,mode,x,z,elev with a header row) reads the same way.
+struct ShareStick { int colour = 0; bool road = false; double x = 0, z = 0, y = 0; };
+struct Share { int version = 0; std::string site, exported, mod; std::vector<ShareStick> sticks; };
+inline const int kShareVersion = 1;
+
+inline int ColourIndex(const std::string& name) {
+    const std::string l = Lower(name);
+    for (int k = 0; k < 8; k++) if (l == Lower(kStickCol[k])) return k;
+    return -1;
+}
+inline std::string ShareText(const Share& s) {
+    std::string o = "# Survey and Design design v" + std::to_string(kShareVersion) + "\n";
+    if (!s.site.empty()) o += "site " + s.site + "\n";
+    if (!s.exported.empty()) o += "exported " + s.exported + "\n";
+    if (!s.mod.empty()) o += "mod " + s.mod + "\n";
+    o += "# colour,mode,x,z,y (game coordinates: x east, z south, y height)\n";
+    char b[160];
+    for (auto& k : s.sticks) {
+        snprintf(b, sizeof b, "%s,%s,%.4f,%.4f,%.4f\n", Lower(kStickCol[k.colour & 7]).c_str(), k.road ? "road" : "pad", k.x, k.z, k.y);
+        o += b;
+    }
+    return o;
+}
+// false with *err ("line 7: ...") on anything it cannot trust; nothing half-read is returned
+inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
+    Share s; int mode[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+    auto trim = [](std::string v) {
+        size_t a = v.find_first_not_of(" \t\r"), b = v.find_last_not_of(" \t\r");
+        return a == std::string::npos ? std::string() : v.substr(a, b - a + 1);
+    };
+    auto fail = [&](int line, const std::string& why) { if (err) *err = "line " + std::to_string(line) + ": " + why; return false; };
+    size_t pos = 0; int line = 0;
+    if (text.size() >= 3 && (uint8_t)text[0] == 0xEF && (uint8_t)text[1] == 0xBB && (uint8_t)text[2] == 0xBF) pos = 3;
+    while (pos < text.size()) {
+        size_t e = text.find('\n', pos); if (e == std::string::npos) e = text.size();
+        std::string l = trim(text.substr(pos, e - pos)); pos = e + 1; line++;
+        if (l.empty()) continue;
+        if (l[0] == '#') {
+            int v = 0;
+            if (sscanf(l.c_str(), "# Survey and Design design v%d", &v) == 1) {
+                if (v > kShareVersion) return fail(line, "made by a newer version of the mod (design v" + std::to_string(v) + "); update the mod");
+                s.version = v;
+            }
+            continue;
+        }
+        if (l.find(',') == std::string::npos) {               // "key value"; unknown keys are skipped (newer files)
+            size_t sp = l.find_first_of(" \t");
+            std::string k = Lower(l.substr(0, sp)), v = sp == std::string::npos ? "" : trim(l.substr(sp));
+            if (k == "site") s.site = v; else if (k == "exported") s.exported = v; else if (k == "mod") s.mod = v;
+            continue;
+        }
+        std::vector<std::string> f;
+        for (size_t a = 0;;) { size_t c = l.find(',', a); f.push_back(trim(l.substr(a, c == std::string::npos ? std::string::npos : c - a))); if (c == std::string::npos) break; a = c + 1; }
+        const std::string f0 = Lower(f[0]);
+        if (f0 == "colour" || f0 == "color") continue;        // the .sticks.csv header
+        if (f.size() != 5) return fail(line, "expected colour,mode,x,z,y");
+        ShareStick k;
+        if ((k.colour = ColourIndex(f[0])) < 0) return fail(line, "unknown colour \"" + f[0] + "\"");
+        const std::string m = Lower(f[1]);
+        if (m != "pad" && m != "road") return fail(line, "mode must be pad or road");
+        k.road = m == "road";
+        double v[3];
+        for (int i = 0; i < 3; i++) {
+            const char* t = f[2 + i].c_str(); char* end = nullptr;
+            v[i] = strtod(t, &end);
+            if (!*t || end == t || *end || !std::isfinite(v[i])) return fail(line, "\"" + f[2 + i] + "\" is not a number");
+        }
+        k.x = v[0]; k.z = v[1]; k.y = v[2];
+        if (std::fabs(k.x) >= 1e5 || std::fabs(k.z) >= 1e5 || std::fabs(k.y) >= 1e4) return fail(line, "a stick far off the map");
+        if (mode[k.colour] >= 0 && mode[k.colour] != int(k.road)) return fail(line, std::string(kStickCol[k.colour]) + " is both a pad and a road");
+        mode[k.colour] = int(k.road);
+        if (s.sticks.size() >= 8 * 4096) return fail(line, "too many sticks");
+        s.sticks.push_back(k);
+    }
+    if (s.sticks.empty()) { if (err) *err = "no sticks in the file"; return false; }
+    *out = std::move(s);
+    return true;
 }
 
 // the design elevation at (x, z): pads first (inside the ring), then the nearest road within roadHalf

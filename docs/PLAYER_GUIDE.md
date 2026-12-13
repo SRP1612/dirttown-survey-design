@@ -311,6 +311,37 @@ numbers. Side slopes are not counted yet (how the game shapes edges is not known
 | `<name>.sticks.csv` | For `dt_sticks.py import` |
 | `<name>_original_ground.*` | With a captured original ground: LandXML TIN surface, PNEZD points, `.asc` grid and a shaded `.png` |
 
+Ctrl+E also writes a share file, `<output folder>\<site>_<date-time>.dtdesign` (see below).
+
+## Share a design
+
+Send your pads and roads to another player (Nexus, Discord, a USB stick): they plant the same sticks in their own
+game, on the same site.
+
+**Export (you).** Show the game's sticks (`stakeout from = sticks`) and press **Ctrl+E**. Besides the Civil 3D
+folder, it writes `<output folder>\<site>_<date-time>.dtdesign`, e.g. `Documents\Dirt Town Surveys\red_hill_20261213-140200.dtdesign`.
+That one file is the design: post or send it. It is plain text (one line per stick: colour, pad / road, position
+and height in the game's own coordinates, so the `origin` settings do not matter), with the site's name at the top.
+
+**Import (the other player).**
+
+1. Put the file in `<output folder>\import\` (`Documents\Dirt Town Surveys\import\` unless you changed `output folder`).
+   Press **Ctrl+J** once and the mod makes the folder and tells you where it is. With several files there, the
+   newest is used. A `.sticks.csv` from an export works too.
+2. Load the same site, set `stakeout from = sticks`, and plant one stick with the game's stick tool if you have
+   none yet (the mod finds the game's sticks from it).
+3. Press **Ctrl+J**: a note says what the file holds (`Green pad 12, Blue road 30`) and which of your colours it
+   replaces. If it was made on another site, it says so in capitals; you can still import it.
+4. Press **Ctrl+J** again within 5 seconds. The sticks are planted through the game's own stick tool, a few dozen
+   a frame, with a progress note.
+
+**What gets replaced.** Every colour in the file is cleared first, then planted from the file, with its pad or road
+mode. Colours not in the file are left alone. The game's own rules still apply: a stick within 0.5 m of another, or
+past 256 in a colour, is skipped, and the final note counts them.
+
+**Undo.** **Numpad 0** takes the whole import back in one step: the imported sticks are pulled and your old ones
+planted again. Other stick edits wait until an import finishes. In multiplayer only the host can import.
+
 ## Import a Civil 3D design (`dt_sticks.py`)
 
 This writes grade sticks into a save file.

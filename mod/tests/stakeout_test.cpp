@@ -74,6 +74,28 @@ int main() {
         stake::Design d3; stake::AddArea(d3, 0, true, s, 3);
         Check(d3.f[0].ring == 3 && d3.f[0].tri.size() == 1, "three sticks: one triangle");
     }
+    {   // share files (.dtdesign): round trip, CRLF + BOM, the plain .sticks.csv, and refusals
+        stake::Share s; s.site = "Red Hill"; s.exported = "2026-12-13 14:02"; s.mod = "0.5.0";
+        s.sticks = {{3, false, 10, -20, 5.24}, {3, false, 12.5, -20, 5.24}, {1, true, -100.125, 300, 12}};
+        stake::Share r; std::string err;
+        Check(stake::ReadShare(stake::ShareText(s), &r, &err), "share: round trip reads");
+        Check(r.version == 1 && r.site == "Red Hill" && r.exported == "2026-12-13 14:02" && r.mod == "0.5.0", "share: header read back");
+        Check(r.sticks.size() == 3 && r.sticks[2].colour == 1 && r.sticks[2].road && std::fabs(r.sticks[2].x + 100.125) < 1e-9 &&
+              r.sticks[0].colour == 3 && !r.sticks[0].road && std::fabs(r.sticks[0].y - 5.24) < 1e-9, "share: sticks read back");
+        Check(stake::ReadShare("\xEF\xBB\xBF# Survey and Design design v1\r\nsite  Yard 2 \r\n\r\n# a note\r\nRED , Road, 1, 2, 3\r\nauthor someone\r\n", &r, &err) &&
+              r.site == "Yard 2" && r.sticks.size() == 1 && r.sticks[0].colour == 0 && r.sticks[0].road, "share: BOM, CRLF, case, spaces, unknown keys");
+        Check(stake::ReadShare("colour,mode,x,z,elev\ngreen,pad,1,2,3\ncyan,road,4,5,6", &r, &err) && r.version == 0 &&
+              r.site.empty() && r.sticks.size() == 2 && r.sticks[1].colour == 7, "share: plain .sticks.csv");
+        Check(!stake::ReadShare("# Survey and Design design v2\ngreen,pad,1,2,3\n", &r, &err) && err.find("newer") != std::string::npos, "share: newer version refused");
+        Check(!stake::ReadShare("green,pad,1,2,3\nmauve,pad,1,2,3\n", &r, &err) && err.find("line 2") == 0, "share: unknown colour, with its line");
+        Check(!stake::ReadShare("green,ramp,1,2,3\n", &r, &err), "share: bad mode");
+        Check(!stake::ReadShare("green,pad,nan,2,3\n", &r, &err) && !stake::ReadShare("green,pad,1,2x,3\n", &r, &err) &&
+              !stake::ReadShare("green,pad,1,,3\n", &r, &err), "share: bad numbers");
+        Check(!stake::ReadShare("green,pad,100000,2,3\n", &r, &err), "share: off the map");
+        Check(!stake::ReadShare("green,pad,1,2\n", &r, &err), "share: too few fields");
+        Check(!stake::ReadShare("green,pad,1,2,3\ngreen,road,5,2,3\n", &r, &err), "share: a colour both pad and road");
+        Check(!stake::ReadShare("# Survey and Design design v1\nsite x\n", &r, &err) && err == "no sticks in the file", "share: no sticks");
+    }
     printf(fails ? "%d failed\n" : "stakeout: all passed\n", fails);
     return fails ? 1 : 0;
 }

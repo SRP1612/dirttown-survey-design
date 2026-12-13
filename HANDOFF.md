@@ -197,3 +197,15 @@ Release checklist (user): play-test items 6-13; screenshots (NEXUS_PAGE.md list)
   14. Auto original ground: first load of a site with no .dteg -> after ~5 s "first visit... capturing the whole map", then ORIGINAL with a date; reload: no new capture; Ctrl+L once = message, twice within 4 s = re-take (.dteg.bak made).
 
 The living in-game test checklist is TESTING.md (keep it current; move passed items to Done).
+
+## 2026-12-13: share a design (.dtdesign), built (not installed: the game may be running), UNTESTED in game
+- Ctrl+E also writes `<output>\<site>_<stamp>.dtdesign`: `# Survey and Design design v1`, `site`, `exported`, `mod`
+  lines, then `colour,mode,x,z,y` per stick in game coordinates (stake::ShareText / ReadShare in stakeout.h; reads the
+  plain .sticks.csv too; refuses newer versions, unknown colours, bad numbers, a colour both pad and road).
+- Ctrl+J `import design`: newest .dtdesign / .sticks.csv in `<output>\import` (folder made on first press). Press 1:
+  summary (site mismatch in capitals, colours + counts, what it replaces), press 2 within 5 s: StepImport plants 64 ops
+  a frame (pull the colour's old sticks, plant the file's, kMode after the first plant). One undo step: added entries
+  first (pulled), then removed (planted back with their mode). g_importBusy blocks every other edit (CanEdit).
+Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\import`, change some sticks, Ctrl+J twice:
+          the colours come back as exported. Numpad 0: your changed sticks are back.
+      16. A file with a colour you do not use: only that colour is planted; others untouched.

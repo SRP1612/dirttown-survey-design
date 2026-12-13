@@ -29,6 +29,7 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
+static const char* const kModVersion = "0.5.0";           // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
 
 // ------------------------------------------------------------------ state shared by tick (writes) and frame (reads)
@@ -566,7 +567,9 @@ static bool Guest() {
     int p = 0;
     return ml->version >= 5 && ml->Session && ml->Session(&p) && p != 0;
 }
+static bool g_importBusy = false;                         // a shared design being planted: no other edits till it ends
 static bool CanEdit() {
+    if (g_importBusy) { Say("Stick editing: wait, a design is being imported"); return false; }
     if (!Guest()) return true;
     Say("Stick editing: only the host can edit sticks in multiplayer");
     return false;
@@ -653,19 +656,30 @@ static void Undo() {
 
 // Adds a stick to an area through the game (its own checks: 0.5 m from other sticks, 256 a colour, on the map);
 // the height snapped to the game's 0.02 m steps. One undo step. Returns false with the game's refusal logged.
-static bool AddStick(int area, double x, double z, double y, bool sayIt = true) {
-    if (!CanEdit()) return false;
-    if (!g_live || !gfn::g_edit || area < 0 || area > 7) { if (sayIt) Say("Add stick: needs live sticks and the game's stick edit"); return false; }
+static int StickCount(int area) {                          // one read of the areas (StickPtr checks them all each call)
+    Area a[8] = {};
+    if (!g_areas || area < 0 || area > 7 || !AreasAt(g_areas, a, true)) return 0;
+    return int((a[area].e - a[area].b) / 24);
+}
+// plants one stick through the game; *w (when the game took it) is its undo entry (added: undo pulls it)
+static bool PlantStick(int area, double x, double z, double y, Was* w, bool* got) {
+    *got = false;
     if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(y) || std::fabs(x) >= 1e5 || std::fabs(z) >= 1e5 || std::fabs(y) >= 1e4) return false;
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPlant;
     op.x = float(x); op.z = float(z); op.y = float(std::round(y / 0.02) * 0.02);
-    if (!gfn::Edit(g_areas, op)) { if (sayIt) Say("Add stick: the game refused it (too close to another stick, or the colour is full)"); return false; }
-    stake::Stick* sp; stake::Stick last{}; int k = 0;
-    while (StickPtr(area, k + 1, &sp)) k++;
-    if (StickPtr(area, k, &sp) && PeekStick(sp, &last)) {
-        Was w{area, k, last, true}; g_undo.push_back({w}); if (g_undo.size() > 50) g_undo.erase(g_undo.begin());
-    }
-    if (sayIt) Say("%s stick added at E %.2f N %.2f, %.2f", stake::kStickCol[area], x + g_e0, -z + g_n0, op.y);
+    if (!gfn::Edit(g_areas, op)) return false;
+    const int k = StickCount(area) - 1;                       // the new record is the area's last
+    stake::Stick* sp; stake::Stick last{};
+    if (k >= 0 && StickPtr(area, k, &sp) && PeekStick(sp, &last)) { *w = Was{area, k, last, true}; *got = true; }
+    return true;
+}
+static bool AddStick(int area, double x, double z, double y, bool sayIt = true) {
+    if (!CanEdit()) return false;
+    if (!g_live || !gfn::g_edit || area < 0 || area > 7) { if (sayIt) Say("Add stick: needs live sticks and the game's stick edit"); return false; }
+    Was w{}; bool got = false;
+    if (!PlantStick(area, x, z, y, &w, &got)) { if (sayIt) Say("Add stick: the game refused it (too close to another stick, or the colour is full)"); return false; }
+    if (got) { g_undo.push_back({w}); if (g_undo.size() > 50) g_undo.erase(g_undo.begin()); }
+    if (sayIt) Say("%s stick added at E %.2f N %.2f, %.2f", stake::kStickCol[area], x + g_e0, -z + g_n0, std::round(y / 0.02) * 0.02);
     return true;
 }
 // Removes a stick (area, index in the game's order) through the game; undo plants it back at its place and height
@@ -781,8 +795,10 @@ static void ExportDesign() {
     fprintf(x, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                "<LandXML xmlns=\"http://www.landxml.org/schema/LandXML-1.2\" version=\"1.2\" date=\"%04d-%02d-%02d\" time=\"%02d:%02d:%02d\">\n"
                "  <Units><Metric areaUnit=\"squareMeter\" linearUnit=\"meter\" volumeUnit=\"cubicMeter\" temperatureUnit=\"celsius\" pressureUnit=\"milliBars\" angularUnit=\"decimal degrees\" directionUnit=\"decimal degrees\"/></Units>\n"
-               "  <Application name=\"Survey and Design (Dirt Town mod)\" version=\"0.4\"/>\n"
-               "  <PlanFeatures name=\"%s\">\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, name.c_str());
+               "  <Application name=\"Survey and Design (Dirt Town mod)\" version=\"%s\"/>\n"
+               "  <PlanFeatures name=\"%s\">\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, kModVersion, name.c_str());
+    stake::Share share; share.site = si.name; share.mod = kModVersion;   // the .dtdesign: the same sticks, for another player
+    { char b[32]; snprintf(b, sizeof b, "%04d-%02d-%02d %02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute); share.exported = b; }
     fprintf(g, "colour,mode,x,z,elev\n");
     int pn = 1, single = 0;
     // a design file's features get the game colour their name holds ("Green pad"), else the next unused colour,
@@ -835,7 +851,10 @@ static void ExportDesign() {
         pts.resize(m); pts.insert(pts.end(), inner.begin(), inner.end());   // the csv files: every stick
         for (size_t i = 0; i < pts.size(); i++) {
             fprintf(c, "%d,%.4f,%.4f,%.4f,%s\n", pn++, -pts[i].z + g_n0, pts[i].x + g_e0, pts[i].y, desc.c_str());
-            if (!stickCol.empty()) fprintf(g, "%s,%s,%.4f,%.4f,%.4f\n", stickCol.c_str(), ft.pad ? "pad" : "road", pts[i].x, pts[i].z, pts[i].y);
+            if (!stickCol.empty()) {
+                fprintf(g, "%s,%s,%.4f,%.4f,%.4f\n", stickCol.c_str(), ft.pad ? "pad" : "road", pts[i].x, pts[i].z, pts[i].y);
+                share.sticks.push_back({ck & 7, !ft.pad, pts[i].x, pts[i].z, pts[i].y});
+            }
         }
     }
     fprintf(x, "  </PlanFeatures>\n</LandXML>\n");
@@ -847,10 +866,145 @@ static void ExportDesign() {
                 si.name.c_str(), g_designPath.c_str(), Stamp().c_str(), g_e0, g_n0, name.c_str(), name.c_str(), name.c_str());
         fclose(f);
     }
+    // the share file sits in the output folder itself (easy to find and post): <site>_<stamp>.dtdesign
+    std::string shareName;
+    if (!share.sticks.empty()) {
+        const std::string sp = OutputRoot() + "\\" + Slug(si.name) + "_" + Stamp() + ".dtdesign", text = stake::ShareText(share);
+        FILE* f = stake::Open(sp, "wb");
+        const bool ok = f && fwrite(text.data(), 1, text.size(), f) == text.size();
+        if ((f ? fclose(f) : -1) == 0 && ok) shareName = sp.substr(sp.rfind('\\') + 1);
+        else ml->Log(MOD, "export: could not write the share file %s", sp.c_str());
+    }
     if (single) Say("Design exported to %s (%d one-stick feature(s) only in the .csv files: a feature line needs 2)", name.c_str(), single);
+    else if (!shareName.empty()) Say("Design exported: %zu stick(s) to %s; share %s", g_design.Stakes(), name.c_str(), shareName.c_str());
     else Say("Design exported: %zu feature(s), %zu stick(s) to %s", g_design.f.size(), g_design.Stakes(), name.c_str());
+    if (!shareName.empty()) ml->Log(MOD, "export: share file %s\\%s (another player puts it in their <output>\\import folder)", OutputRoot().c_str(), shareName.c_str());
     Grid og;                                                  // and the original ground as a surface beside it
     if (EgToSurvey(dir, name + "_original_ground", &og)) WriteAsync(std::move(og));
+}
+
+// ------------------------------------------------------------------ importing a shared design
+// The newest .dtdesign (or .sticks.csv) in <output>\import. First press: what it holds and what it replaces; a
+// second press within 5 s plants it through the game's stick tool, 64 sticks a frame: each colour in the file is
+// cleared first, then planted, its pad / road mode set. One undo step takes it all back.
+static stake::Share g_imp; static std::string g_impFile; static FILETIME g_impTime = {}; static ULONGLONG g_impArm = 0;
+struct ImpOp { int area; bool pull; stake::Stick old; double x, z, y; bool road; };   // pull: old; plant: x z y
+static std::vector<ImpOp> g_impOps; static size_t g_impAt = 0; static ULONGLONG g_impSaid = 0;
+static std::vector<Was> g_impAdded, g_impRemoved;           // the undo step: added first (pulled), then removed (planted back)
+static int g_impPlanted[8], g_impSkipped[8], g_impPulled = 0; static bool g_impMode[8];
+static std::string ImportDir() { return OutputRoot() + "\\import"; }
+static bool NewestShare(std::string* path, FILETIME* when) {
+    WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(W(ImportDir() + "\\*").c_str(), &f);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    bool got = false;
+    do {
+        if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        const std::string n = U8(f.cFileName), l = stake::Lower(n);
+        auto ends = [&](const char* e) { const size_t k = strlen(e); return l.size() > k && l.compare(l.size() - k, k, e) == 0; };
+        if (!ends(".dtdesign") && !ends(".sticks.csv")) continue;
+        if (!got || CompareFileTime(&f.ftLastWriteTime, when) > 0) { *when = f.ftLastWriteTime; *path = ImportDir() + "\\" + n; got = true; }
+    } while (FindNextFileW(h, &f));
+    FindClose(h);
+    return got;
+}
+static void EndImport(bool stopped) {
+    g_importBusy = false;
+    std::vector<Was> step(g_impAdded.begin(), g_impAdded.end());
+    step.insert(step.end(), g_impRemoved.begin(), g_impRemoved.end());
+    if (!step.empty()) { g_undo.push_back(std::move(step)); if (g_undo.size() > 50) g_undo.erase(g_undo.begin()); }
+    int planted = 0, skipped = 0; std::string per;
+    for (int a = 0; a < 8; a++) {
+        planted += g_impPlanted[a]; skipped += g_impSkipped[a];
+        if (g_impPlanted[a] || g_impSkipped[a]) ml->Log(MOD, "import: %s %d planted, %d skipped", stake::kStickCol[a], g_impPlanted[a], g_impSkipped[a]);
+    }
+    g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear();
+    if (stopped) Say("Import stopped (sticks no longer live): %d stick(s) planted; undo takes them back", planted);
+    else if (skipped) Say("Design imported: %d stick(s), %d skipped (within 0.5 m of another, or past 256 a colour); undo takes it back", planted, skipped);
+    else Say("Design imported: %d stick(s) planted, %d replaced; undo takes it all back", planted, g_impPulled);
+}
+static void StartImport() {
+    g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impAt = 0; g_impPulled = 0;
+    for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = false; }
+    bool in[8] = {}; bool road[8] = {};
+    for (auto& k : g_imp.sticks) { in[k.colour] = true; road[k.colour] = k.road; }
+    for (int a = 0; a < 8; a++) {                              // each colour: its old sticks out, then the file's in
+        if (!in[a]) continue;
+        Area ar[8] = {};
+        if (AreasAt(g_areas, ar, true))
+            for (size_t k = 0, n = (ar[a].e - ar[a].b) / 24; k < n; k++) {
+                stake::Stick cur; if (PeekStick((const stake::Stick*)ar[a].b + k, &cur)) g_impOps.push_back({a, true, cur, 0, 0, 0, false});
+            }
+        for (auto& k : g_imp.sticks) if (k.colour == a) g_impOps.push_back({a, false, {}, k.x, k.z, k.y, road[a]});
+    }
+    // the colour's mode before the pulls, for undo
+    int mode[8]; for (int a = 0; a < 8; a++) mode[a] = -1;
+    for (auto& ft : g_design.f) if (ft.area >= 0 && ft.area < 8) mode[ft.area] = ft.pad ? 0 : 1;
+    for (auto& o : g_impOps) if (o.pull) o.road = mode[o.area] == 1;
+    g_importBusy = true; g_impSaid = GetTickCount64();
+    Say("Import: planting %zu stick(s)...", g_imp.sticks.size());
+}
+// a batch a frame; stops (keeping what is planted, undoable) when the sticks stop being live or the site changes
+static void StepImport() {
+    if (!g_importBusy) return;
+    if (!g_live || !gfn::g_edit || !g_areas) { EndImport(true); return; }
+    for (int n = 0; n < 64 && g_impAt < g_impOps.size(); n++, g_impAt++) {
+        const ImpOp& o = g_impOps[g_impAt];
+        if (o.pull) {
+            gfn::StickOp op; op.area = uint8_t(o.area); op.kind = gfn::kPull; op.id = o.old.id;   // gone already: the game refuses
+            if (gfn::Edit(g_areas, op)) { g_impRemoved.push_back({o.area, 0, o.old, false, true, o.road ? 1 : 0}); g_impPulled++; }
+            continue;
+        }
+        if (g_impPlanted[o.area] >= 256) { g_impSkipped[o.area]++; continue; }   // the game's limit (the colour was cleared)
+        Was w{}; bool got = false;
+        if (!PlantStick(o.area, o.x, o.z, o.y, &w, &got)) { g_impSkipped[o.area]++; continue; }
+        g_impPlanted[o.area]++;
+        if (got) g_impAdded.push_back(w);
+        if (!g_impMode[o.area]) { g_impMode[o.area] = true; gfn::StickOp m; m.area = uint8_t(o.area); m.kind = gfn::kMode; m.road = o.road ? 1 : 0; gfn::Edit(g_areas, m); }
+    }
+    if (g_impAt >= g_impOps.size()) { EndImport(false); return; }
+    if (GetTickCount64() - g_impSaid > 1000) { g_impSaid = GetTickCount64(); Say("Import: %zu of %zu steps...", g_impAt, g_impOps.size()); }
+}
+static void ImportKey() {
+    char key[32] = ""; ml->KeyName(MOD, "import design", key, sizeof key);
+    if (g_importBusy) { Say("Import: still planting (%zu of %zu)", g_impAt, g_impOps.size()); return; }
+    if (Guest()) { Say("Import: only the host can plant sticks in multiplayer"); return; }
+    if (!g_live || !gfn::g_edit) {
+        Say(g_fromSticks ? "Import: plant one stick with the game's stick tool first (the mod finds the sticks from it)"
+                         : "Import works on the game's sticks: set stakeout from = sticks");
+        return;
+    }
+    const std::string dir = ImportDir();
+    MakeDir(dir);
+    std::string path; FILETIME when{};
+    if (!NewestShare(&path, &when)) { Say("Import: put a .dtdesign file in %s, then press %s", dir.c_str(), key); return; }
+    const std::string file = path.substr(path.rfind('\\') + 1);
+    if (GetTickCount64() < g_impArm && path == g_impFile && CompareFileTime(&when, &g_impTime) == 0) { g_impArm = 0; StartImport(); return; }
+    FILE* f = stake::Open(path, "rb");
+    if (!f) { Say("Import: cannot open %s", file.c_str()); return; }
+    std::string text; char buf[65536]; size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0 && text.size() < (8u << 20)) text.append(buf, n);
+    fclose(f);
+    std::string err;
+    g_impArm = 0;
+    if (!stake::ReadShare(text, &g_imp, &err)) { Say("Import: %s: %s", file.c_str(), err.c_str()); return; }
+    g_impFile = path; g_impTime = when;
+    // what it holds, what it replaces; the site check only warns (the same map can be loaded under another name)
+    const std::string here = ReadSite().name;
+    int cnt[8] = {}; bool road[8] = {};
+    for (auto& k : g_imp.sticks) { cnt[k.colour]++; road[k.colour] = k.road; }
+    std::string what, repl;
+    for (int a = 0; a < 8; a++) {
+        if (!cnt[a]) continue;
+        char b[48]; snprintf(b, sizeof b, "%s%s %s %d", what.empty() ? "" : ", ", stake::kStickCol[a], road[a] ? "road" : "pad", cnt[a]);
+        what += b;
+        if (const int have = StickCount(a)) { snprintf(b, sizeof b, "%s%s (%d)", repl.empty() ? "" : ", ", stake::kStickCol[a], have); repl += b; }
+    }
+    const bool other = !g_imp.site.empty() && Slug(g_imp.site) != Slug(here);
+    ml->Log(MOD, "import: %s, site '%s' (here '%s'), exported %s, mod %s: %s; replaces %s", path.c_str(), g_imp.site.c_str(), here.c_str(),
+            g_imp.exported.c_str(), g_imp.mod.c_str(), what.c_str(), repl.empty() ? "nothing" : repl.c_str());
+    g_impArm = GetTickCount64() + 5000;
+    Say("%s%s%s: %s; replaces %s. %s again within 5 s to import", other ? "MADE ON " : "Import ", other ? g_imp.site.c_str() : file.c_str(),
+        other ? ", NOT THIS SITE" : "", what.c_str(), repl.empty() ? "nothing" : repl.c_str(), key);
 }
 
 static bool g_keysCard = false;                            // the card of every key ("show keys")
@@ -1112,7 +1266,7 @@ static void Update(uintptr_t site) {
         if (g_egLoaded && !g_egOn && g_egFile != root + "_original_ground.dteg") LoadEg();
         if (g_radiiFile != root + "_curve_radii.txt") LoadRadii();
     }
-    if (site != g_site) { g_site = site; g_anchor = false; g_eg.Cancel(); g_egOn = false; g_egLoaded = false; g_areas = 0; g_undo.clear(); LoadRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; }   // a new site
+    if (site != g_site) { g_site = site; g_anchor = false; g_eg.Cancel(); g_egOn = false; g_egLoaded = false; g_areas = 0; g_undo.clear(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; LoadRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; }   // a new site
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
@@ -1280,6 +1434,8 @@ static void Update(uintptr_t site) {
     if (ml->KeyPressed(MOD, "show keys") && !typingNow) g_keysCard = !g_keysCard;
     if (ns && !typingNow) EditKeys(have, p); else if (ns) { bool t = g_typing; g_typing = true; EditKeys(have, p); g_typing = t; }   // drain the presses
     if (ml->KeyPressed(MOD, "export design") && !shift && !typingNow) ExportDesign();
+    if (ml->KeyPressed(MOD, "import design") && !shift && !typingNow) ImportKey();
+    StepImport();
     if (ml->KeyPressed(MOD, "show map") && !shift && !typingNow) { g_mapOpen = !g_mapOpen; if (g_mapOpen) g_map.follow = true; }
     if (ml->KeyPressed(MOD, "volumes") && !shift && !typingNow) { if (ns) VolumesKey(); else Say("Volumes: no design or sticks to measure"); }
     StepVolumes(site);
@@ -1656,7 +1812,8 @@ static void KeysCard(float x, float y) {
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
         {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"},
         {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"}, {"", "place curve sticks", "sticks on every ring"},
-        {"OTHER", "show map", "map window"}, {"", "volumes", "cut / fill"}, {"", "export design", "export for Civil 3D"},
+        {"OTHER", "show map", "map window"}, {"", "volumes", "cut / fill"}, {"", "export design", "export / share file"},
+        {"", "import design", "import a shared design"},
         {"", "show keys", "this card"}};
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(260 * k, 0));

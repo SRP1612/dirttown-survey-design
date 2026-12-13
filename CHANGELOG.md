@@ -15,6 +15,8 @@ All versions need Dirt Town Mod Loader 3.0.0. Tested on Dirt Town 0.2.0, build `
 - **Curve sticks (Ctrl+Num5)** plants a stick on every ring of a road's curves; **Ctrl+Num0** deletes the selected
   stick.
 - Map: cut / fill tint against the original ground or the ground now; the original height in the readout.
+- **Share a design.** Ctrl+E also writes a `<site>_<date>.dtdesign` file; another player drops it in
+  `<output folder>\import` and presses **Ctrl+J** (twice) to plant the same pads and roads. One undo step takes it back.
 - Ctrl+E also writes the original ground as a LandXML surface.
 - Volumes in m³ or yd³ (`volume units`).
 - World overlay: Ctrl+I detail modes (focus / everything / stakes / lines); labels never overlap.
