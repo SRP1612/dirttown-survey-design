@@ -711,11 +711,32 @@ static void ExportDesign() {
                "  <Application name=\"Survey and Design (Dirt Town mod)\" version=\"0.4\"/>\n"
                "  <PlanFeatures name=\"%s\">\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, name.c_str());
     fprintf(g, "colour,mode,x,z,elev\n");
-    int pn = 1;
+    int pn = 1, single = 0;
+    // a design file's features get the game colour their name holds ("Green pad"), else the next unused colour,
+    // so the .sticks.csv always imports with dt_sticks.py
+    bool used[8] = {};
+    auto colourIn = [](const std::string& name) {
+        const std::string l = stake::Lower(name);
+        for (int k = 0; k < 8; k++) if (l.find(stake::Lower(stake::kStickCol[k])) != std::string::npos) return k;
+        return -1;
+    };
+    for (auto& ft : g_design.f) { int k = ft.area >= 0 ? ft.area : colourIn(ft.name); if (k >= 0) used[k & 7] = true; }
+    auto xmlEsc = [](const std::string& v) {
+        std::string o;
+        for (char ch : v) { if (ch == '&') o += "&amp;"; else if (ch == '<') o += "&lt;"; else if (ch == '>') o += "&gt;"; else if (ch == '"') o += "&quot;"; else o += ch; }
+        return o;
+    };
     for (auto& ft : g_design.f) {
+        int ck = ft.area >= 0 ? ft.area : colourIn(ft.name);
+        if (ck < 0) for (int k = 0; k < 8 && ck < 0; k++) if (!used[k]) { ck = k; used[k] = true; }
+        const std::string stickCol = ck >= 0 ? stake::Lower(stake::kStickCol[ck & 7]) : "";
+        const std::string lname = stake::Lower(ft.name);
+        const bool named = lname.find("pad") != std::string::npos || lname.find("road") != std::string::npos;
         std::string col = ft.area >= 0 ? stake::kStickCol[ft.area] : ft.name, nm;
         for (char ch : col) if (ch != ' ') nm += ch;
         nm += ft.area >= 0 ? (ft.pad ? "Pad" : "Road") : "";
+        nm = xmlEsc(nm);
+        if (ft.pts.size() < 2) single++;
         std::vector<stake::P> pts(ft.pts);
         if (ft.pad && pts.size() > 2) pts.push_back(pts.front());            // a pad as a closed feature line
         fprintf(x, "    <PlanFeature name=\"%s\">\n      <CoordGeom>\n", nm.c_str());
@@ -724,22 +745,25 @@ static void ExportDesign() {
                     -pts[i].z + g_n0, pts[i].x + g_e0, pts[i].y, -pts[i + 1].z + g_n0, pts[i + 1].x + g_e0, pts[i + 1].y);
         fprintf(x, "      </CoordGeom>\n    </PlanFeature>\n");
         std::string desc = stake::Lower(col); for (auto& ch : desc) ch = (char)toupper((unsigned char)ch);
-        desc += ft.pad ? " PAD" : " ROAD";
+        if (ft.area >= 0 || !named) desc += ft.pad ? " PAD" : " ROAD";
+        for (auto& ch : desc) if (ch == ',') ch = ' ';         // one description per feature: PNEZD readers group by it
         const size_t m = ft.pad && pts.size() > 3 ? pts.size() - 1 : pts.size();
         for (size_t i = 0; i < m; i++) {
-            fprintf(c, "%d,%.4f,%.4f,%.4f,%s %d\n", pn++, -pts[i].z + g_n0, pts[i].x + g_e0, pts[i].y, desc.c_str(), pts[i].n ? pts[i].n : int(i + 1));
-            fprintf(g, "%s,%s,%.4f,%.4f,%.4f\n", stake::Lower(col).c_str(), ft.pad ? "pad" : "road", pts[i].x, pts[i].z, pts[i].y);
+            fprintf(c, "%d,%.4f,%.4f,%.4f,%s\n", pn++, -pts[i].z + g_n0, pts[i].x + g_e0, pts[i].y, desc.c_str());
+            if (!stickCol.empty()) fprintf(g, "%s,%s,%.4f,%.4f,%.4f\n", stickCol.c_str(), ft.pad ? "pad" : "road", pts[i].x, pts[i].z, pts[i].y);
         }
     }
     fprintf(x, "  </PlanFeatures>\n</LandXML>\n");
-    fclose(x); fclose(c); fclose(g);
+    const bool bad = ferror(x) || ferror(c) || ferror(g);
+    if ((fclose(x) | fclose(c) | fclose(g)) != 0 || bad) { Say("Export: writing in %s failed (disk full?)", dir.c_str()); return; }
     if (FILE* f = fopen((dir + "\\run_info.txt").c_str(), "w")) {
         fprintf(f, "command  in game: export design\nsite     %s\nsource   %s\nwhen     %s\norigin   E0 %g  N0 %g   (easting = x + E0, northing = -z + N0)\n"
                    "files    %s.xml (LandXML feature lines), %s.csv (PNEZD), %s.sticks.csv (dt_sticks.py)\n",
                 si.name.c_str(), g_designPath.c_str(), Stamp().c_str(), g_e0, g_n0, name.c_str(), name.c_str(), name.c_str());
         fclose(f);
     }
-    Say("Design exported: %zu feature(s), %zu stick(s) to %s", g_design.f.size(), g_design.Stakes(), name.c_str());
+    if (single) Say("Design exported to %s (%d one-stick feature(s) only in the .csv files: a feature line needs 2)", name.c_str(), single);
+    else Say("Design exported: %zu feature(s), %zu stick(s) to %s", g_design.f.size(), g_design.Stakes(), name.c_str());
 }
 
 static bool g_keysCard = false;                            // the card of every key ("show keys")
