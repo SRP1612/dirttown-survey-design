@@ -38,4 +38,4 @@ Last updated: 2026-12-13, by Claude.
 - The game rewrites the loaded save when leaving a site: edit saves only with the game closed or at the main menu.
 - Several saves of one site look alike in the game's list; prefer importing in place.
 - heavyworks mod uses Ctrl+G/H/J/F6.
-- Steam Cloud may restore moved saves.
+- Steam Cloud DOES restore moved saves (confirmed); new saves get the next number (flower_hill.7.save). Check `save: loaded` in a dump to know which file is in play.
