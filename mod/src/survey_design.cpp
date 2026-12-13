@@ -1230,8 +1230,8 @@ static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
 // How much the world overlay says (the "world detail" key cycles it):
 //   focus  the selected stake's colour in full (labels near you); other colours: lines, curves, rings, stick names
 //   full   everything for every colour
-//   stakes stick labels (name, height, cut / fill) and lines; curves and rings without text
-//   lines  lines, curves and posts; only the selected stick is labelled
+//   stakes stick labels (name, height, cut / fill) and lines; no curves
+//   lines  lines and posts; only the selected stick is labelled; no curves
 enum Detail { kFocus, kFull, kStakes, kLines, kDetails };
 static int g_detail = kFocus;
 static const char* const kDetailName[kDetails] = {"focus on the selected colour", "everything", "stakes only", "lines only"};
@@ -1325,7 +1325,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
         // (filled once another colour's stick stands on one), and each bend's radius and state at its PI
         const align::Alignment* al = nullptr;
         for (auto& a : g_align) if (a.feature == size_t(&ft - g_design.f.data())) al = &a;
-        if (al) {
+        if (al && (g_detail == kFull || g_detail == kFocus)) {   // stakes / lines: no curves
             const bool yel = ft.area == 2 || stake::Lower(ft.name).find("yellow") != std::string::npos;
             const ImU32 cc = yel ? IM_COL32(250, 250, 250, 230) : IM_COL32(255, 215, 30, 235);
             for (size_t i = 0; i + 1 < al->path.size(); i++)

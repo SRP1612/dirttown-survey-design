@@ -159,8 +159,8 @@ circled and stays labelled from much further away.
 - **Focus** (the default): the selected stake's colour shows everything near you. Other colours show their lines,
   curves, rings (number and height within 25 m) and stick names.
 - **Everything**: all text for every colour, out to longer distances.
-- **Stakes only**: stick labels (name, height, cut / fill) and lines; curves and rings without text.
-- **Lines only**: lines, curves and posts; only the selected stick is labelled.
+- **Stakes only**: stick labels (name, height, cut / fill) and lines; no curves or rings.
+- **Lines only**: lines and posts; only the selected stick is labelled; no curves or rings.
 
 Press Num1 (next colour) to move the focus to another colour.
 

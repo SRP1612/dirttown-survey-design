@@ -129,3 +129,8 @@ Last updated: 2026-12-13, by Claude.
   Next from the RE: call 0x1105410(g, area) after Num4/Num6 moves (topology / grid refresh), 0x1105C20 to plant /
   pull sticks (auto-place ring sticks), 0xC68790 for the game's exact design height (volumes, HERE). Follow the T0-T8
   test plan in the RE doc first. User asked about overlay clutter: suggestions given, waiting on their pick.
+- 2026-12-13 ~02:35 probe T0-T2 PASSED in game (mods\modloader.log): areas at stack+0x649B0 (search fix OK),
+  ctx step 0.02, [1..4] 0.4 10 1 50, reach 2.5, pick 0.3, min gap 0.5, crease 1; grid 2 3 6; tick +106 in 2 s;
+  pads (areas 0, 3) 2 tris / 4 boundary edges; roads (1, 4) road order 4 / 6 = stick counts. GAME DESIGN on the slip
+  works (pads extrapolate everywhere, as the RE said). Note: mod log lines are in <game>\mods\modloader.log, not in
+  F8 dumps. Ctrl+I stakes / lines modes now hide curves.
