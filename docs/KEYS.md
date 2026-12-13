@@ -7,7 +7,6 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 |---|---|---|
 | Ctrl+U | `show hud` | Show or hide the survey slip |
 | Numpad . | `show keys` | Show or hide the key card |
-| Ctrl+K | `spot shot` | Record the ground where you stand as a point |
 | Ctrl+L | `area survey` | Survey a square around you; press again to stop |
 | Ctrl+PageUp | `radius up` | Bigger area survey (10, 25, 50, 100, 200 m half-width) |
 | Ctrl+PageDown | `radius down` | Smaller area survey |

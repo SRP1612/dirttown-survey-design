@@ -1,6 +1,6 @@
 # Survey and Design: player guide
 
-Survey and Design adds surveying tools to Dirt Town: a survey slip that shows where you are, spot shots and area
+Survey and Design adds surveying tools to Dirt Town: a survey slip that shows where you are, area
 surveys, stakeout to grade sticks or a design, a design overlay drawn in the world, and editing of the game's grade
 sticks while you play. Two optional Python tools move surveys and designs to and from Civil 3D.
 
@@ -58,23 +58,9 @@ Edit it in Notepad and save; the game picks up changes within a second. The ones
 - **ELEV**: the ground height where you stand, or under your machine.
 - **HEADING** and the compass: the way the camera looks. A `~` after the number means it is taken from your
   direction of travel instead.
-- **SHOTS** and **AREA**: how many spot shots you have taken, and the size and spacing of the next area survey.
+- **AREA**: the size and spacing of the next area survey.
 
 The slip gains a **STAKEOUT** block once you have sticks or a design loaded (see below).
-
-## Spot shots
-
-1. Walk or drive to the point.
-2. Press **Ctrl+K**. A note shows the shot number, E, N and elevation.
-3. Repeat for more points.
-
-Shots go in `<output folder>\<site>_shots_<date-time>\`:
-
-| File | Contents |
-|---|---|
-| `<name>.csv` | PNEZD (point, northing, easting, elevation, description), for Civil 3D |
-| `<name>.game.csv` | The same points in game coordinates |
-| `run_info.txt` | Site, time and origin |
 
 ## Area surveys
 

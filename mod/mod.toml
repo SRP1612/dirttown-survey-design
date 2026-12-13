@@ -1,10 +1,10 @@
 # Numpad keys need Num Lock on (off, the numpad sends the arrows, which turn the camera).
-# Survey and Design: an on-screen survey HUD, spot shots and area surveys for Dirt Town.
+# Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
 version = "0.4.0"
 author = "Stickypow"
-description = "Survey HUD (E / N / elevation, compass), spot shots and area surveys written for Civil 3D."
+description = "Survey slip, live grade-stick editing, road curves, a site map with contours, cut / fill volumes and LandXML export."
 loader = "3.0"
 enabled = true
 needs = ["survey_design.dll"]
@@ -24,11 +24,6 @@ help = "Shows or hides a card of every key this mod uses."
 name = "hud corner"
 default = "top left"
 help = "Where the survey slip sits: top left, top right, bottom left or bottom right."
-
-[[setting]]
-name = "spot shot"
-default = "Ctrl+K"
-help = "Records the ground where you stand (or under your machine) as a point."
 
 [[setting]]
 name = "area survey"

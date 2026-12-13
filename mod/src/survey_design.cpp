@@ -1,7 +1,6 @@
 // survey_design.cpp - Survey and Design: a code mod for the Dirt Town Mod Loader 3.0.
 //
-//   HUD slip (top right):  E / N / elevation of the ground where you are, a compass tape, shots and survey state.
-//   Spot shot key:         the ground under you as a point, appended to <site>_shots_<date-time>\ (PNEZD + game CSV).
+//   HUD slip (top left):   E / N / elevation of the ground where you are, a compass tape and survey state.
 //   Area survey key:       a square of the chosen half-width around you at the survey spacing, read a few thousand
 //                          points a tick, then written on a worker thread: PNEZD CSV, game CSV, Esri ASCII DEM,
 //                          LandXML TIN surface and a shaded PNG, the same files as survey_design\tools\dt_survey.py.
@@ -37,7 +36,6 @@ struct Hud {
     bool on = true, have = false, ground = false, headingOk = false, headingTravel = false;
     double x = 0, y = 0, z = 0;           // the player (or seated machine)
     float elev = 0, heading = 0;
-    int shots = 0;
     int radiusIdx = 2;
     float spacing = 1;
     double e0 = 0, n0 = 0;
@@ -314,7 +312,6 @@ static void WriteGrid(Grid g) {
 // ------------------------------------------------------------------ update: position, heading, keys, the survey job
 static uintptr_t g_site = 0;
 static double g_anchorX = 0, g_anchorZ = 0; static bool g_anchor = false;
-static std::string g_shotDir, g_shotName; static int g_shotN = 0;
 static Grid g_job; static size_t g_jobNext = 0; static bool g_jobOn = false;
 static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
 static bool g_fromSticks = false, g_live = false; static uint64_t g_liveSig = 0;
@@ -835,31 +832,6 @@ static void StepJob(uintptr_t site) {
         else { if (arg->self) FreeLibrary(arg->self); WriteGrid(std::move(arg->g)); delete arg; }
     }
 }
-static void Shot(uintptr_t site, double px, double pz) {
-    float y;
-    if (!DtGround(site, float(px), float(pz), &y)) { Say("Spot shot: no ground reading here"); return; }
-    if (g_shotDir.empty()) {
-        SiteInfo si = ReadSite();
-        g_shotName = Slug(si.name) + "_shots_" + Stamp();
-        g_shotDir = OutputRoot() + "\\" + g_shotName;
-        if (!MakeDir(g_shotDir)) { Say("Spot shot: cannot make %s", g_shotDir.c_str()); g_shotDir.clear(); return; }
-        if (FILE* f = fopen((g_shotDir + "\\run_info.txt").c_str(), "w")) {
-            fprintf(f, "command  in game: spot shots\nsite     %s\nwhen     %s\norigin   E0 %g  N0 %g   (easting = x + E0, northing = -z + N0)\n",
-                    si.name.c_str(), Stamp().c_str(), g_e0, g_n0);
-            fclose(f);
-        }
-        if (FILE* f = fopen((g_shotDir + "\\" + g_shotName + ".game.csv").c_str(), "w")) { fprintf(f, "x,z,y,desc\n"); fclose(f); }
-        g_shotN = 0;
-    }
-    g_shotN++;
-    if (FILE* f = fopen((g_shotDir + "\\" + g_shotName + ".csv").c_str(), "a")) {
-        fprintf(f, "%d,%.3f,%.3f,%.3f,SHOT%d\n", g_shotN, -pz + g_n0, px + g_e0, y, g_shotN); fclose(f);
-    }
-    if (FILE* f = fopen((g_shotDir + "\\" + g_shotName + ".game.csv").c_str(), "a")) {
-        fprintf(f, "%.3f,%.3f,%.3f,SHOT%d\n", px, pz, y, g_shotN); fclose(f);
-    }
-    Say("Shot %d: E %.3f  N %.3f  Elev %.3f", g_shotN, px + g_e0, -pz + g_n0, y);
-}
 
 // Runs at the start of every frame: the loader reads the ground in that hook too (kit_cmd's `ground`), never in a tick.
 static void Update(uintptr_t site) {
@@ -869,7 +841,7 @@ static void Update(uintptr_t site) {
         AcquireSRWLockExclusive(&g_lk); note.swap(g_pending); ReleaseSRWLockExclusive(&g_lk);
         if (!note.empty()) Say("%s", note.c_str());
     }
-    if (site != g_site) { g_site = site; g_anchor = false; g_shotDir.clear(); g_jobOn = false; g_areas = 0; g_undo.clear(); LoadRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; }   // a new site
+    if (site != g_site) { g_site = site; g_anchor = false; g_jobOn = false; g_areas = 0; g_undo.clear(); LoadRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; }   // a new site
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
@@ -959,7 +931,6 @@ static void Update(uintptr_t site) {
     if (ml->KeyPressed(MOD, "show hud")) on = !on;
     if (ml->KeyPressed(MOD, "radius up") && g_radiusIdx < 4) g_radiusIdx++;
     if (ml->KeyPressed(MOD, "radius down") && g_radiusIdx > 0) g_radiusIdx--;
-    if (ml->KeyPressed(MOD, "spot shot") && have) Shot(site, p[0], p[2]);
     // the loader lets a Ctrl+ key fire with Shift held too: Ctrl+Shift+ belongs to the editing keys
     const bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
     if (ml->KeyPressed(MOD, "area survey") && have && !shift) {
@@ -1016,7 +987,7 @@ static void Update(uintptr_t site) {
     g_hud.on = on; g_hud.have = have; g_hud.ground = ground;
     if (have) { g_hud.x = p[0]; g_hud.y = p[1]; g_hud.z = p[2]; }
     g_hud.elev = elev; g_hud.headingOk = hok; g_hud.heading = hd; g_hud.headingTravel = travel;
-    g_hud.shots = g_shotDir.empty() ? 0 : g_shotN; g_hud.radiusIdx = g_radiusIdx; g_hud.spacing = g_spacing;
+    g_hud.radiusIdx = g_radiusIdx; g_hud.spacing = g_spacing;
     g_hud.e0 = g_e0; g_hud.n0 = g_n0; g_hud.corner = g_corner;
     g_hud.design = ns > 0; g_hud.stakes = ns; g_hud.features = g_design.f.size();
     g_hud.mostInFeature = 0; for (auto& ft : g_design.f) g_hud.mostInFeature = std::max(g_hud.mostInFeature, ft.pts.size()); g_hud.stakeIdx = g_stake;
@@ -1366,7 +1337,7 @@ static void KeysCard(float x, float y) {
     using namespace paper;
     const float k = S();
     static const struct { const char* group; const char* name; const char* what; } rows[] = {
-        {"SURVEY", "show hud", "survey slip"}, {"", "spot shot", "spot shot"}, {"", "area survey", "area survey"},
+        {"SURVEY", "show hud", "survey slip"}, {"", "area survey", "area survey"},
         {"", "radius up", "area bigger"}, {"", "radius down", "area smaller"}, {"", "show in world", "design in world"}, {"", "world detail", "world detail"},
         {"STAKEOUT", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"},
@@ -1509,7 +1480,6 @@ static void OnFrame(uintptr_t site) {
             }
             Rule();
         } else if (h.designErr[0]) { Note(h.designErr); Rule(); }
-        snprintf(v, sizeof v, "%d", h.shots); Row(dl, "SHOTS", v);
         snprintf(v, sizeof v, "%g m @ %g m", kRadii[h.radiusIdx], h.spacing); Row(dl, "AREA", v);
         if (h.job) {
             snprintf(v, sizeof v, "%zu / %zu", h.done, h.total);
@@ -1543,8 +1513,8 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID) {
     gfn::Init(ml, MOD);
     bool f = ml->Subscribe(MOD, ML_FRAME, (void*)&OnFrame);
     char k1[24] = "", k2[24] = "", k3[24] = "";
-    ml->KeyName(MOD, "show hud", k1, sizeof k1); ml->KeyName(MOD, "spot shot", k2, sizeof k2); ml->KeyName(MOD, "area survey", k3, sizeof k3);
+    ml->KeyName(MOD, "show hud", k1, sizeof k1); ml->KeyName(MOD, "show map", k2, sizeof k2); ml->KeyName(MOD, "area survey", k3, sizeof k3);
     // no OutputRoot() here: SHGetKnownFolderPath (COM) must not run under the loader lock
-    ml->Log(MOD, "ready: frame %d, ground %s; keys: hud %s, shot %s, area %s", f, ground ? "yes" : "NO", k1, k2, k3);
+    ml->Log(MOD, "ready: frame %d, ground %s; keys: hud %s, map %s, area %s", f, ground ? "yes" : "NO", k1, k2, k3);
     return TRUE;
 }

@@ -2,7 +2,7 @@
 
 A surveying and grade-control mod for Dirt Town, using the Dirt Town Mod Loader 3.0.0.
 
-- **Survey:** an on-screen slip with E / N / elevation and compass, spot shots, area surveys, and whole-map surveys.
+- **Survey:** an on-screen slip with E / N / elevation and compass, area surveys, and whole-map surveys.
 - **Stakeout:** distance, bearing and cut / fill to the game's grade sticks or a design file.
 - **See and edit:** the design drawn in the world, and live editing of the game's sticks.
 - **Civil 3D (optional):** surveys and designs go out, LandXML feature lines come back in as grade sticks.
