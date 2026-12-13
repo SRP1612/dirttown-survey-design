@@ -16,8 +16,29 @@ inline HeightFn g_height = nullptr;
 constexpr uint32_t kHeight = 0xC68790;       // DesignHeightForArea, pattern at fn+0
 constexpr const char* kHeightPat = "4883ec4831c083fa0777";   // up to the rel8 wildcard
 constexpr const char* kHeightPat2 = "89d2c5fa115c24204c8d813c1a0000";   // after it (fn+11)
-constexpr uint32_t kRebuild = 0x1105410;     // RebuildAreaCache prologue (not called yet)
+constexpr uint32_t kRebuild = 0x1105410;     // RebuildAreaCache(g, area): after the mod moves a stick's x / z
 constexpr const char* kRebuildPat = "56534881ec880000004863f24889cb488d4c2420";
+
+constexpr uint32_t kEdit = 0x1105C20;        // RequestStickEdit(g, &op): what the stick tool calls per click
+constexpr const char* kEditPat = "415741564154555756534881ec500100";        // fn+0
+constexpr const char* kEditPat2 = "0fb63a4889cb4889d680b90a63010000";       // fn+0x18
+using RebuildFn = void (*)(void* g, int area);
+using EditFn = bool (*)(void* g, const void* op);
+inline RebuildFn g_rebuild = nullptr;
+inline EditFn g_edit = nullptr;
+
+// the game's 28-byte stick edit (research/stick_functions.md section 1)
+#pragma pack(push, 1)
+struct StickOp {
+    uint8_t area = 0, kind = 0; uint16_t pad0 = 0;
+    uint32_t id = 0;
+    uint8_t road = 1, pad1[3] = {};
+    int32_t steps = 0;
+    float x = 0, z = 0, y = 0;
+};
+#pragma pack(pop)
+static_assert(sizeof(StickOp) == 28, "StickOp is 28 bytes");
+enum Kind : uint8_t { kPlant = 0, kPull = 1, kSteps = 2, kMode = 3, kClear = 4 };
 
 inline bool Init(const MLApi* ml, const char* mod) {
     using namespace dtg;
@@ -28,9 +49,13 @@ inline bool Init(const MLApi* ml, const char* mod) {
     }
     const bool h = Is(kHeight, kHeightPat) && Is(kHeight + 11, kHeightPat2);
     const bool r = Is(kRebuild, kRebuildPat);
+    const bool e = Is(kEdit, kEditPat) && Is(kEdit + 0x18, kEditPat2);
     if (h) g_height = (HeightFn)(g_ib + kHeight);
+    if (r) g_rebuild = (RebuildFn)(g_ib + kRebuild);
+    if (e) g_edit = (EditFn)(g_ib + kEdit);
     g_ok = h && r;
-    if (ml) ml->Log(mod, "gamefn: design height %s, rebuild %s", h ? "found" : "PATTERN MISMATCH", r ? "found" : "PATTERN MISMATCH");
+    if (ml) ml->Log(mod, "gamefn: design height %s, rebuild %s, stick edit %s", h ? "found" : "PATTERN MISMATCH",
+                    r ? "found" : "PATTERN MISMATCH", e ? "found" : "PATTERN MISMATCH");
     return g_ok;
 }
 
@@ -74,6 +99,20 @@ inline bool Height(uintptr_t areas, int area, double x, double z, float* h) {
     if (!r || !std::isfinite(out)) return false;
     *h = out;
     return true;
+}
+
+// the game rebuilds an area's road order / pad triangles and its grade grid (after the mod moved a stick)
+inline bool Rebuild(uintptr_t areas, int area) {
+    if (!g_rebuild || !areas || area < 0 || area > 7) return false;
+    __try { g_rebuild((void*)(areas - 0x1610), area); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return true;
+}
+// a stick edit through the game (validated, logged, rebuilt, sent to the host in a net game); true = applied / queued
+inline bool Edit(uintptr_t areas, const StickOp& op) {
+    if (!g_edit || !areas || op.area > 7) return false;
+    bool r = false;
+    __try { r = g_edit((void*)(areas - 0x1610), &op); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return r;
 }
 
 }  // namespace gfn

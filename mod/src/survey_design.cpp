@@ -515,7 +515,7 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
 // ------------------------------------------------------------------ editing the game's sticks
 // Writes straight into the live records: a stick's height is base + steps x 0.02 m, as the game's own F / scroll
 // sets it, so an edit changes steps and mark and keeps base. Every edit first keeps the old values for undo.
-struct Was { int area, idx; stake::Stick old; };
+struct Was { int area, idx; stake::Stick old; bool added = false; };   // added: planted by the mod (undo pulls it)
 static std::vector<std::vector<Was>> g_undo;               // newest last
 static bool StickPtr(int area, int idx, stake::Stick** out) {
     if (!g_areas || area < 0 || area > 7 || idx < 0) return false;
@@ -544,6 +544,8 @@ static bool MoveStick(int area, int idx, double x, double z, double height) {
     stake::Stick v = cur; v.x = float(x); v.z = float(z);
     if (std::isfinite(height)) { v.steps = (int32_t)std::lround((height - cur.base) / 0.02); v.mark = cur.base + v.steps * 0.02f; }
     if (!PokeStick(p, v)) return false;
+    // the game keeps road order / pad triangles / grade grid from before the move until something rebuilds them
+    if (v.x != cur.x || v.z != cur.z) gfn::Rebuild(g_areas, area);
     g_undo.push_back({{area, idx, cur}}); if (g_undo.size() > 50) g_undo.erase(g_undo.begin());
     return true;
 }
@@ -566,19 +568,65 @@ static void Undo() {
     if (g_undo.empty()) { Say("Nothing to undo"); return; }
     int n = 0;
     int gone = 0;
+    bool rebuild[8] = {};
     for (auto& w : g_undo.back()) {
         stake::Stick* p; stake::Stick cur;
+        if (w.added) {                                        // a stick the mod planted: pull it through the game
+            gfn::StickOp op; op.area = uint8_t(w.area); op.kind = gfn::kPull; op.id = w.old.id;
+            if (gfn::Edit(g_areas, op)) n++; else gone++;
+            continue;
+        }
         // by id: the game may have added or deleted sticks since, moving the one we changed
         int idx = w.idx;
         if (!StickPtr(w.area, idx, &p) || !PeekStick(p, &cur) || cur.id != w.old.id) {
             idx = -1;
             for (int k = 0; StickPtr(w.area, k, &p); k++) if (PeekStick(p, &cur) && cur.id == w.old.id) { idx = k; break; }
         }
-        if (idx >= 0 && StickPtr(w.area, idx, &p) && PokeStick(p, w.old)) n++; else gone++;
+        if (idx >= 0 && StickPtr(w.area, idx, &p) && PokeStick(p, w.old)) { n++; if (cur.x != w.old.x || cur.z != w.old.z) rebuild[w.area & 7] = true; }
+        else gone++;
     }
+    for (int a = 0; a < 8; a++) if (rebuild[a]) gfn::Rebuild(g_areas, a);
     g_undo.pop_back();
     if (gone) Say("Undone: %d stick(s) back, %d no longer there", n, gone);
     else Say("Undone: %d stick(s) back", n);
+}
+
+// Plants a stick on every ring of the selected road's curves, in the first colour with no sticks, through the game's
+// own stick edit (validated, logged, rebuilt; a ring within the game's 0.5 m of another stick is skipped). One undo
+// step pulls them all again.
+static void PlaceCurveSticks(size_t fi) {
+    if (!g_live || !gfn::g_edit) { Say("Curve sticks: needs live sticks and the game's stick edit (build 5c25)"); return; }
+    const align::Alignment* al = nullptr;
+    for (auto& a : g_align) if (a.feature == fi) al = &a;
+    if (!al || al->rings.empty()) { Say("Curve sticks: select a road stick that has a curve (rings)"); return; }
+    bool used[8] = {};
+    for (auto& ft : g_design.f) if (ft.area >= 0 && !ft.pts.empty()) used[ft.area & 7] = true;
+    int t = -1;
+    for (int a = 0; a < 8 && t < 0; a++) if (!used[a]) t = a;
+    if (t < 0) { Say("Curve sticks: every colour has sticks; clear one first"); return; }
+    std::vector<stake::P> all;
+    for (auto& ft : g_design.f) for (auto& q : ft.pts) all.push_back(q);
+    std::vector<Was> undo; int skipped = 0;
+    for (auto& r : al->rings) {
+        bool close = false;
+        for (auto& q : all) if (std::hypot(q.x - r.p.x, q.z - r.p.z) < 0.55) close = true;
+        if (close) { skipped++; continue; }
+        gfn::StickOp op; op.area = uint8_t(t); op.kind = gfn::kPlant;
+        op.x = float(r.p.x); op.z = float(r.p.z); op.y = float(std::round(r.p.y / 0.02) * 0.02);
+        if (!gfn::Edit(g_areas, op)) { skipped++; continue; }
+        stake::Stick* sp; stake::Stick last{}; int k = 0;      // the new record is the area's last
+        while (StickPtr(t, k + 1, &sp)) k++;
+        if (!StickPtr(t, k, &sp) || !PeekStick(sp, &last)) continue;
+        Was w{t, k, last, true}; undo.push_back(w);
+        all.push_back({r.p.x, r.p.z, r.p.y});
+        if (undo.size() == 1) { gfn::StickOp m; m.area = uint8_t(t); m.kind = gfn::kMode; m.road = 1; gfn::Edit(g_areas, m); }
+    }
+    if (undo.empty()) { Say("Curve sticks: none placed (%d ring(s) too close to sticks)", skipped); return; }
+    const size_t placed = undo.size();
+    g_undo.push_back(std::move(undo)); if (g_undo.size() > 50) g_undo.erase(g_undo.begin());
+    if (skipped) Say("Curve sticks: %zu %s sticks placed on %s's rings, %d skipped (a stick within 0.5 m); undo removes them",
+                     placed, stake::kStickCol[t], al->name.c_str(), skipped);
+    else Say("Curve sticks: %zu %s sticks placed on %s's rings; undo removes them", placed, stake::kStickCol[t], al->name.c_str());
 }
 
 // Bend radii the player chose, kept per site in <output>\<site>_curve_radii.txt ("key radius" lines), so they
@@ -662,7 +710,9 @@ static bool g_typing = false; static std::string g_typed; static ULONGLONG g_typ
 // Enter sets, Num* or Num- on an empty entry cancels; 30 s untouched cancels too.
 static int g_typeArea = -1, g_typeN = 0; static uint32_t g_typeId = 0;
 static void TypeKeys() {
-    const bool open = ml->KeyPressed(MOD, "type height");
+    // a plain numpad key must not also fire with Ctrl held (Ctrl+Num5 is "place curve sticks")
+    const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+    const bool open = ml->KeyPressed(MOD, "type height") && !ctrlDown;
     DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
     const bool ours = pid == GetCurrentProcessId();
     static bool was[256] = {};
@@ -704,11 +754,13 @@ static void TypeKeys() {
 }
 
 static void EditKeys(bool have, const double* pos) {
-    const bool up = ml->KeyPressed(MOD, "raise stake"), down = ml->KeyPressed(MOD, "lower stake");
+    const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
+    const bool up = ml->KeyPressed(MOD, "raise stake") && !ctrlDown, down = ml->KeyPressed(MOD, "lower stake") && !ctrlDown;
     const bool level = ml->KeyPressed(MOD, "level colour"), grade = ml->KeyPressed(MOD, "grade road"), undo = ml->KeyPressed(MOD, "undo edit");
     const bool here = ml->KeyPressed(MOD, "move stake here"), snap = ml->KeyPressed(MOD, "snap to curve");
     const bool rup = ml->KeyPressed(MOD, "curve radius up"), rdn = ml->KeyPressed(MOD, "curve radius down");
-    if (!(up || down || level || grade || undo || here || snap || rup || rdn) || g_typing) return;
+    const bool place = ml->KeyPressed(MOD, "place curve sticks");
+    if (!(up || down || level || grade || undo || here || snap || rup || rdn || place) || g_typing) return;
     size_t fi, pi;
     if (!g_design.At(g_stake, &fi, &pi)) return;
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
@@ -716,6 +768,7 @@ static void EditKeys(bool have, const double* pos) {
     if (!(rup || rdn)) {
         if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
         if (undo) { Undo(); return; }
+        if (place) { PlaceCurveSticks(fi); return; }
         if (ft.area < 0 || !q.n) return;
     }
     if (here) {                                               // the stick to where you stand, its height kept
@@ -1345,7 +1398,7 @@ static void KeysCard(float x, float y) {
         {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
         {"", "undo edit", "undo"},
-        {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
+        {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"}, {"", "place curve sticks", "sticks on every ring"},
         {"OTHER", "show map", "map window"}, {"", "volumes", "cut / fill"}, {"", "export design", "export for Civil 3D"},
         {"", "show keys", "this card"}};
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);

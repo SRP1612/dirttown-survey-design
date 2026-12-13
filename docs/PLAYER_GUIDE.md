@@ -210,7 +210,11 @@ one at the **PT**. A road needs 3 or more sticks to get a curve.
    | **Red**: too tight | Under 2 m is all that fits | Move a neighbouring stick further away, as the hint says |
    | **Red**: too sharp | The turn is over 150° | Add a stick to split the turn |
 
-6. Take the game's stick tool in **another colour** and place a stick near each ring, **in number order**.
+6. The quick way: select a stick of the guide road and press **Ctrl+Num5**. The mod plants a stick on every ring, in
+   the first colour that has no sticks, at each ring's height. Rings within 0.5 m of a stick are skipped (the game
+   keeps sticks that far apart). **Num0** (undo) removes them all again.
+
+   By hand instead: take the game's stick tool in **another colour** and place a stick near each ring, in number order.
 7. Select each new stick and press **Num6**. It moves onto the nearest ring (within 30 m), at the ring's place
    and height. A ring is filled in once a stick of another colour stands on it.
 
