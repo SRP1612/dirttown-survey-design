@@ -336,9 +336,6 @@ Built on a PC without the game: check each step and the `survey_design` / `sites
       `imgui.ini`, or a fresh install): the map opens right of the card (~840 px in), not over it. With the slip in a
       right-hand corner the map opens near the left edge instead. Screens under ~1400 px wide still centre the map.
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
 ## Undo limits, `undo steps` setting (issue #7; NOT built or tried in game)
 Undo stack now in `mod/src/undo.h` (unit test `undo_test`). Find the practical limits; note the time and stick counts.
 - [ ] U1. **Default cap.** `undo steps` absent / 50. Make 55 single edits (Num8 nudges on one stick, or 55 moves on
@@ -365,7 +362,6 @@ Undo stack now in `mod/src/undo.h` (unit test `undo_test`). Find the practical l
       undoes it. Hard to provoke; tick if never seen wrong.
 - [ ] U10. **Multiplayer guest.** As a guest, Num0: "only the host can edit sticks"; the host's undo is unaffected
       by the guest's sticks (the host's steps only hold the host's edits).
-=======
 ## Ramp part of a road (issue #6; NOT built or tried in game)
 Use a road of 6 or more sticks at different heights (e.g. green). `stakeout from = sticks`.
 - [ ] RR1. The map toolbar has a RAMP group: Ramp from, Ramp to, Clear. With a pad stick (or nothing) selected, Ramp
@@ -388,8 +384,6 @@ Use a road of 6 or more sticks at different heights (e.g. green). `stakeout from
 - [ ] RR9. Load another save (or the same one again): the marks are gone. Close and reopen the map: the marks stay.
 - [ ] RR10. On a road with a bend: the heights follow distance along the road (round the bend), not the straight
       line from FROM to TO.
->>>>>>> worktree-agent-a225d5907cbd59bb3
-=======
 ## Snap to a road edge (#10, NOT built or tried in game)
 A road with a bend (curves on), a straight 2-stick road in another colour, and a pad in a third colour beside them.
 `road half width` 4 (the default).
@@ -406,8 +400,6 @@ A road with a bend (curves on), a straight 2-stick road in another colour, and a
 - [ ] SE6. No other road within 30 m: a note says so; nothing moves. Plain **Num4** (move stake here) still works
       and does not fire with Ctrl held.
 - [ ] SE7. Num. key card lists "snap onto a road edge" with Ctrl+Num4.
->>>>>>> worktree-agent-aa0590b05acdcf909
-=======
 ## Banked colors: cut / fill on banked curves (#11, NOT built or tried in game)
 Built on a PC without the game. Use a road with a banked bend (Ctrl+Num9), part dug, part not.
 - [ ] BC1. **World (Ctrl+O).** The bank ribbon (edges, cross-bars, faint fill) is no longer grey / orange. Where the
@@ -423,7 +415,41 @@ Built on a PC without the game. Use a road with a banked bend (Ctrl+Num9), part 
 - [ ] BC5. No frame-rate drop with a long road of several banked bends in view (world and map). The log shows no new
       errors.
 - [ ] BC6. Off the edge of the map (no ground) the ribbon is grey, not green.
->>>>>>> worktree-agent-a5938faff3a5bcbf3
+## Design vehicle, grade bands, scale (issue #12; NOT built or tried in game)
+Written on a PC without the game. The vehicle sizes and the grade limits are PLACEHOLDERS (typical real machines):
+measure them in game (VM1-VM3) and send the numbers so the presets in `mod/src/turn.h` can be set. Until the
+mod.toml rows are added, the settings below are not in the ini and the defaults apply.
+- [ ] VM1. **Measure the machines.** For each of haul truck, dump truck, wheel loader, excavator and the pickup /
+      bike: park it on flat ground, open the map (Ctrl+M) and zoom right in. Read the length and width off the scale
+      bar (or plant two sticks at the bumpers and read the distance on the stick card). Wheelbase: plant sticks at the
+      front and rear wheel hubs. Write down length, width, wheelbase.
+- [ ] VM2. **Measure the turning circle.** Full lock, drive a slow full circle on flat ground; plant a stick at the
+      outside of the circle the outer front corner draws, and one opposite. Distance = the turning circle. The
+      tightest centreline radius is about half of the circle the middle of the rear axle draws. Do it for each
+      machine (articulated loader: the hinge angle at full lock if the game shows it).
+- [ ] VM3. **Grades.** On a test road, find the steepest grade a loaded haul truck climbs without stalling or
+      sliding back, and the steepest it comes down without running away. Same for an empty one. Those set
+      `grade ok percent` (comfortable, loaded) and `grade max percent` (the limit).
+- [ ] VM4. **Scale bar.** Zoom in and out: the bar under the map always shows a round length (1, 2, 5, 10, 20, 50
+      ... m) and is never longer than about 160 px. Check it against two sticks a known distance apart.
+- [ ] VM5. **VEHICLE** (SHOW row): a blue footprint (with axles and a front arrow) and a dashed circle follow the
+      cursor, labelled e.g. "haul truck 9.0 x 3.5 m, R min 9.0" and "turns in 22.4 m". Near a road it lines up with
+      the road (curves too). Off the map it sits on you, facing your way. The line under the map describes it.
+- [ ] VM6. **Pin and turn.** Right-click pins it (label says "(pinned)"); the mouse moves freely; right-click again
+      lets it go. Ctrl+wheel turns it 15 degrees a notch and does not zoom; the wheel alone still zooms. A right-drag
+      still pans and does not pin. In EDIT a right-click still adds a stick (no pin).
+- [ ] VM7. **Settings.** `design vehicle` = loader / excavator / 2 / dump: the label and sizes change within a
+      second. `vehicle length m` = 12: the footprint gets longer; back to 0: the preset's size again. Excavator:
+      "turns on the spot", no axles, two track lines.
+- [ ] VM8. **Too-tight bends.** A road bend with curve radius 6 (Ctrl+Num2) and the haul truck: a red ring and
+      "R 6.0 < 9.0 min" on the map; the stick card has VEHICLE "R 6.0 under the haul truck's 9.0: too tight" (red).
+      In the world (Ctrl+O, the road focused) the bend's label is red with "< R min 9.0". Radius 15: no flag; the
+      card says "widen 0.7 m for the haul truck". `design vehicle` = loader: no widening (articulated).
+- [ ] VM9. **GRADES** (SHOW row): road and pad legs get a green / amber / red band under the line and their grade
+      ("+6.0%") when long enough on screen. Raise a stick (Num8) until a leg passes 10 %: amber; past 15 %: red.
+      The stick card's TO PREV / TO NEXT rows say RISKY / TOO STEEP in that colour.
+- [ ] VM10. **World labels** (Ctrl+O): a leg's "20.0 m +6.0%" label stays white up to 10 %, then amber with
+      "RISKY", red with "TOO STEEP" over 15 %. `grade ok percent` / `grade max percent` change the bands within a second.
 
 ## Done
 Export / import walkthrough E1-E8 passed 2026-12-13 (on the old build 5c25):
