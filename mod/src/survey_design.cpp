@@ -15,6 +15,7 @@
 #include "volumes.h"
 #include "mapview.h"
 #include "gamefn.h"
+#include "bladehook.h"
 #include "eg.h"
 #include <map>
 #include <shlobj.h>
@@ -422,6 +423,39 @@ static void BuildAlignments() {
         g_align.push_back(align::Build(ft, i, radiusFor(ft.area, i), g_curveSpacing, 2, ts, te));
         if (!ws.empty()) g_align.back().warn.insert(g_align.back().warn.begin(), ws);
         if (!we.empty()) g_align.back().warn.insert(g_align.back().warn.begin(), we);
+    }
+}
+// "blades follow curves" (bladehook.h): the grade hold takes the curved, banked road surface (bank.h)
+static bool g_follow = false; static double g_bankPct = 0, g_bankRunoff = 20;
+static void PublishBlade() {
+    static bool toldLive = false, toldBuild = false; static ULONGLONG nextLog = 0;
+    if (!g_follow) { blade::g_on.store(false); blade::Publish(nullptr); return; }
+    if (!g_live || !g_areas || !gfn::Sane(g_areas)) {
+        blade::g_on.store(false); blade::Publish(nullptr);
+        if (!toldLive) { toldLive = true; Say("Blades follow curves: needs stakeout from = sticks (the game's live sticks)"); }
+        return;
+    }
+    if (!blade::Install(ml, MOD)) {
+        blade::g_on.store(false); blade::Publish(nullptr);
+        if (!toldBuild) { toldBuild = true; Say("Blades follow curves: off on this game build (the log says why)"); }
+        return;
+    }
+    auto sn = std::make_shared<blade::Snap>(); sn->g = g_areas - 0x1610;
+    int n = 0;
+    for (auto& al : g_align) {
+        if (al.area < 0 || al.area > 7 || al.feature >= g_design.f.size() || g_design.f[al.feature].pad) continue;
+        bank::Surface bs = bank::Make(al, g_bankPct, g_bankRunoff);
+        if (!bs.Curved()) continue;                              // straight roads stay the game's (or another mod's)
+        uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
+        if (!blade::ReadArea(sn->g, al.area, &mode, &gen, &cnt) || mode != 1) continue;
+        auto& a = sn->a[al.area]; a.on = true; a.gen = gen; a.count = cnt; a.s = std::move(bs); n++;
+    }
+    blade::Publish(sn);
+    blade::g_on.store(true);
+    if (GetTickCount64() >= nextLog) {                         // what the hooks did, every 30 s
+        nextLog = GetTickCount64() + 30000;
+        ml->Log(MOD, "blades follow curves: %d curved colour(s), bank %.1f %% over %.0f m; %llu height calls, %llu answered by the curves",
+                n, g_bankPct, g_bankRunoff, (unsigned long long)blade::g_calls.load(), (unsigned long long)blade::g_ours.load());
     }
 }
 static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static size_t g_stake = 0;
@@ -1402,6 +1436,10 @@ static void Update(uintptr_t site) {
             g_curves = !(cv == "off" || cv == "no" || cv == "false" || cv == "0");
             g_curveSpacing = std::clamp(SettingNum("curve stick spacing", 5), 1.0, 100.0);
             g_curveR = std::clamp(SettingNum("curve radius", 15), 2.0, 1000.0);
+            std::string bf = SettingStr("blades follow curves"); for (auto& ch : bf) ch = (char)tolower((unsigned char)ch);
+            g_follow = bf == "on" || bf == "yes" || bf == "true" || bf == "1";
+            g_bankPct = std::clamp(SettingNum("bank percent", 0), 0.0, 20.0);
+            g_bankRunoff = std::clamp(SettingNum("bank runoff m", 20), 0.0, 500.0);
             { std::string u = SettingStr("volume units"); for (auto& ch : u) ch = (char)tolower((unsigned char)ch); g_yd3 = u.find("yd") != std::string::npos || u.find("yard") != std::string::npos; }
         }
         std::string src = SettingStr("stakeout from");
@@ -1520,6 +1558,7 @@ static void Update(uintptr_t site) {
 
     // stakeout: pick a stake, then distance / bearing to it and the design under you
     BuildAlignments();
+    PublishBlade();
     const bool typingBefore = g_typing;
     TypeKeys();
     const bool typingNow = g_typing || typingBefore;           // the frame that ends typing types nothing else either
@@ -1910,6 +1949,27 @@ static void DrawWorld(uintptr_t site, size_t selected) {
                 else snprintf(t, sizeof t, "%d  %.2f", r.num, r.p.y);   // another colour's ring: number and height to set
                 Font f(fMono, kSmall); Label(dl, ImVec2(sp.x, sp.y + 8 * k), cc, t);
             }
+            if (g_bankPct > 0) {                                     // banked curves: ticks up to the high side, "bank 4%"
+                const ImU32 bk = IM_COL32(255, 140, 60, 235);
+                const bank::Surface bs = bank::Make(*al, g_bankPct, g_bankRunoff);
+                for (auto& t : bank::Ticks(bs, 2.0)) {
+                    const double L = 1.0 + 2.0 * t.f;                  // drawn on the banked surface, longer where it is full
+                    stake::P a0{t.x, t.z, t.y}, a1{t.x + t.hx * L, t.z + t.hz * L, t.y + bs.e * t.f * L};
+                    ImVec2 sp; double dd;
+                    if (!v.Point(t.x, t.y, t.z, &sp, &dd) || dd > (g_detail == kFull ? 120 : 60)) continue;
+                    Line3(dl, v, a0, a0.y, a1, a1.y, halo, 4 * k);
+                    Line3(dl, v, a0, a0.y, a1, a1.y, bk, 2 * k);
+                }
+                for (auto& c : bs.cv) {
+                    double x, z, y, tx, tz;
+                    if (!curveText || !bank::At(bs, (c.sPC + c.sPT) * 0.5, &x, &z, &y, &tx, &tz)) continue;
+                    const double ox = c.turn > 0 ? tz : -tz, oz = c.turn > 0 ? -tx : tx;   // the outside: the high side
+                    ImVec2 sp; double dd;
+                    if (!v.Point(x + ox * 3.5, y + bs.e * 3.5, z + oz * 3.5, &sp, &dd) || dd > 90) continue;
+                    char t[48]; snprintf(t, sizeof t, "bank %g%%  high side", std::round(g_bankPct * 10) / 10);
+                    Font f(fMonoBold, kSmall); Label(dl, sp, bk, t);
+                }
+            }
             for (auto& b : al->bends) {
                 if (b.st == align::Straight || !curveText) continue;
                 ImVec2 sp; double dd;
@@ -2027,6 +2087,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
+        in.bankPct = g_curves ? g_bankPct : 0; in.bankRunoff = g_bankRunoff;
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
         if (g_live && gfn::g_ok) in.exact = [](size_t f, double x, double z, double* y) {   // the game's own surface
             float h; if (f >= g_design.f.size() || g_design.f[f].area < 0 || !gfn::Height(g_areas, g_design.f[f].area, x, z, &h)) return false;

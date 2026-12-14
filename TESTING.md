@@ -39,6 +39,27 @@ Do these in order on Flower Hill; each step says what the folder should look lik
       Click the **box**: world overlay hides / shows it. Tooltips say which part does what.
 - [ ] I6. **CLEAR** works on the active colour without selecting a stick first.
 
+## Blades follow curves, banked turns (new; needs a loader that knows the game's build)
+The game updated to build `25c710534b58` on 2026-12-13; loader 3.0.0 does not know it, so the mod's frame event
+does not fire there. Do these on 5c25 (or once the loader supports 25c7). Switch CAEG Smooth Grading off (F7) for
+B1-B6, on for B7. Settings in `survey_design.ini`; a road colour with 3 sticks making a ~60-90 degree bend, R 15.
+- [ ] B1. `blades follow curves = on`. Log: "blades follow curves: ... call at +0x... hooked" six times and "the
+      grade hold follows the curves". No game slowdown with the grid on.
+- [ ] B2. Grid On (G): the grid's colours along the bend now say on-grade on the yellow arc, not on the chord.
+      Walk the arc's middle: the slip's GAME / MOD row shows no difference.
+- [ ] B3. Dozer / grader on that colour, hold on: drive the arc; the blade holds to the arc's heights (cut / fill
+      readout near 0 on a graded arc). Then drive the old chord: it reads off-grade where the arc is away.
+- [ ] B4. A pad colour and a straight road colour: hold behaves exactly as before (log line every 30 s shows the
+      curved colour count).
+- [ ] B5. `bank percent = 4`: orange ticks on the outside of the curve in the world and on the map, longest on
+      the arc, shorter over 20 m before PC / after PT; "bank 4%" label mid-curve. With hold on, a tilting blade
+      tilts outside-up on the arc (survey: outside edge ~4 cm/m higher), level again 20 m past the PT.
+- [ ] B6. Move a stick of the curved colour (Num4 or the map): within a frame the hold follows the new curve; with
+      `blades follow curves = off` the hold goes back to the chords at once.
+- [ ] B7. CAEG on (F7): the curved colour follows this mod's arc; another road colour still gets CAEG's smooth
+      vertical curve. Log says "after another mod's hook".
+- [ ] B8. Excavator with grade hold on the curved colour: the bucket follows the same surface.
+
 ## Map speed (new)
 - [ ] M2. **Valley** contours: zoomed to ~150 m wide, Step 0.5 should now draw 0.5 m lines (much more detail in the
       "flat" areas). When too zoomed out it says e.g. **STEP 0.5 > 2** (drawing 2 m lines instead).

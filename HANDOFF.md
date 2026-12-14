@@ -10,6 +10,13 @@ Last updated: 2026-12-13, by Claude.
 - Profile: `%APPDATA%\Dirt Town\<account>\` (saves\, log\run.*.log, dumps\*.zip from F8).
 - Tools: Python 3.14 (`python -I`), Visual Studio 2022 (build via the loader's tools\vsenv.bat; "vswhere not recognized" on stderr is harmless), Civil 3D, Blender 5.3.
 
+## Blades follow curves / banked turns (branch worktree-agent-a064a730b1c28889d, untested in game)
+- `mod\src\bank.h` (curved + banked surface, `mod\tests\bank_test.cpp`), `mod\src\bladehook.h` (HookCall on the 6
+  calls of the game's design-height sampler, per build: 5c25 and 25c7), settings `blades follow curves`, `bank
+  percent`, `bank runoff m`; drawings in DrawWorld and mapview.h. Research: `research\blade_follow_2026-12-13.md`.
+- The game is now build 25c710534b58 (2026-12-13 18:32); loader 3.0.0 does not know it, so frame events do not
+  fire there. Exe copies of both builds: `DT\research\exe\`. In-game items B1-B8 in TESTING.md.
+
 ## Done and verified in game
 1. `tools\dt_survey.py` — ground survey via the loader's kit_cmd.txt `ground x z` (area / here / shots / map). Output per run in `surveys\<site>_<kind>_<date-time>\`: PNEZD csv, game csv, LandXML TIN, Esri ASCII DEM, PNG, run_info.txt. Whole Valley map at 1 m loaded in Civil 3D.
 2. `tools\dt_sticks.py` — grade sticks in saves. Imports Civil 3D LandXML feature lines (name holds colour + road/pad, e.g. `GreenPad`), PNEZD, or headered CSV. Output may equal input; replaced saves are backed up to `backups\`. Round trip Civil 3D → game verified (flower_hill.5.save).

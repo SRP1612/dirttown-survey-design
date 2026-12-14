@@ -1,6 +1,20 @@
 # Changelog
 
-All versions need Dirt Town Mod Loader 3.0.0. Tested on Dirt Town 0.2.0, build `5c25db8fe242`.
+All versions need Dirt Town Mod Loader 3.0.0. Tested on Dirt Town 0.2.0, build `5c25db8fe242` (the game updated to `25c710534b58` on 2026-12-13; see 0.6.0).
+
+## 0.6.0 (unreleased, not yet tried in game)
+
+- **Blades follow curves** (`blades follow curves = on`, default off). The game's grade hold, the cab's target
+  line and the grade grid follow the mod's road curves instead of the straight lines between sticks, for road
+  colours with a fitted curve (live sticks). Pads and straight roads stay the game's. Hooks the game's 6
+  design-height calls through the loader's `HookCall`, chained with other mods (CAEG Smooth Grading still smooths
+  every other colour). Build `5c25db8fe242` and the new `25c710534b58`; other builds: off. On 25c7 it waits for a
+  loader that knows that build (the frame event does not fire before).
+- **Banked turns** (`bank percent`, default 0; `bank runoff m`, default 20). A cross-slope on every curve, outside
+  high, run in from level over the runoff before the PC and after the PT. Drawn in the world (ticks up to the high
+  side, "bank 4% high side") and on the map (ticks, an arrow and "bank 4%"); the hold follows it when blades
+  follow curves is on.
+- The game's stick functions (`gamefn.h`) are picked per game build: 5c25 and 25c7.
 
 ## 0.5.0
 

@@ -35,6 +35,9 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 
 The editing keys (Numpad 8, 2, 5, *, /, 4, 6, 0) work on the game's sticks, with `stakeout from = sticks`.
 
+Blades following the curves and banked turns have no key: they are settings (`blades follow curves`,
+`bank percent`, `bank runoff m`, see the player guide). The hold itself is the game's own **Hold grade** control.
+
 ## While typing a height
 
 These are fixed keys, active only after **Numpad 5**.

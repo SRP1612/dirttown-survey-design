@@ -60,6 +60,7 @@
 #include "paper.h"
 #include "stakeout.h"
 #include "align.h"
+#include "bank.h"
 #include "contours.h"
 
 namespace mapview {
@@ -84,6 +85,7 @@ struct MapInput {
     float heading = 0; bool headingOk = false;           // compass degrees: 0 = north = -z, 90 = east = +x
     double e0 = 0, n0 = 0;                               // easting = x + e0, northing = -z + n0
     double roadHalf = 4;
+    double bankPct = 0, bankRunoff = 20;                 // banked curves (bank.h): 0 = none drawn
     uint64_t site = 0;                                   // any value that changes with the site: drops the caches
     std::function<bool(float x, float z, float* y)> ground;
     // optional: the exact design height of feature (index in design) at (x, z), e.g. the game's own surface
@@ -942,6 +944,29 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (bd.st != align::Tight && bd.st != align::Sharp && bd.st != align::Reduced) continue;
                     dl->AddCircle(P(bd.pi.x, bd.pi.z), 11 * k, bd.st == align::Reduced ? IM_COL32(220, 130, 20, 255) : kRed, 0, Px(2));
                 }
+            if (in.bankPct > 0) {                          // banked curves: ticks on the high side, "bank 4%" mid-curve
+                const ImU32 bk = IM_COL32(170, 70, 20, 255);
+                for (auto& al : *in.aligns) {
+                    const bank::Surface bs = bank::Make(al, in.bankPct, in.bankRunoff);
+                    for (auto& t : bank::Ticks(bs, std::max(1.0, 14.0 * k / st.ppm))) {
+                        const ImVec2 p = P(t.x, t.z), q(p.x + float(t.hx) * (3 + 9 * float(t.f)) * k, p.y + float(t.hz) * (3 + 9 * float(t.f)) * k);
+                        if (Inside(p, a, b)) dl->AddLine(p, q, bk, Px(1.6f));
+                    }
+                    for (auto& c : bs.cv) {
+                        double x, z, y, tx, tz;
+                        if (!bank::At(bs, (c.sPC + c.sPT) * 0.5, &x, &z, &y, &tx, &tz)) continue;
+                        const double sx = c.turn > 0 ? tz : -tz, sz = c.turn > 0 ? -tx : tx;   // the outside: the high side
+                        const ImVec2 p = P(x, z), q(p.x + float(sx) * 16 * k, p.y + float(sz) * 16 * k);
+                        if (!Inside(p, a, b)) continue;
+                        dl->AddLine(p, q, bk, Px(2));                                  // an arrow up to the high side
+                        const ImVec2 u{float(sx), float(sz)}, w{-u.y, u.x};
+                        dl->AddTriangleFilled(ImVec2(q.x + u.x * 6 * k, q.y + u.y * 6 * k), ImVec2(q.x + w.x * 4 * k, q.y + w.y * 4 * k),
+                                              ImVec2(q.x - w.x * 4 * k, q.y - w.y * 4 * k), bk);
+                        char t[32]; snprintf(t, sizeof t, "bank %g%%", std::round(in.bankPct * 10) / 10);
+                        Tag(dl, ImVec2(q.x + u.x * 10 * k - 20 * k, q.y + u.y * 10 * k - 7 * k), bk, t, taken);
+                    }
+                }
+            }
         }
 
         if (in.design) {                                   // the sticks, numbered as the game numbers them
