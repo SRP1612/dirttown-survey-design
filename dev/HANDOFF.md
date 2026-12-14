@@ -16,6 +16,21 @@ Last updated: 2026-12-14, by Claude.
 - User checked 0.7.x in game with F8 dumps (all working) except bank and bake (S1-S17, R3): still experimental.
 - Nexus upload of the same zips is the user's step. The next player-visible change bumps to 0.8.1.
 
+## 2026-12-14: release tooling; 0.8.1 waits for the game PC
+- Releases go through `release.bat` only (dev/RELEASING.md): release gate -> tag -> push -> GitHub Release ->
+  Nexus (dev/nexus.py: both zips as new versions of Nexus files 8598774 / 8598777, mod version, changelog, page
+  text from dev/nexus/description.bbcode). Nexus API key: `%USERPROFILE%\.nexusmods_api_key` on each PC (the
+  code-only PC has one; put one on the game PC), never in the repo. Tested from the code-only PC: authenticated
+  reads, a full `publish --dry-run`, and a no-op page write (stored text matches the website editor byte for byte;
+  the page was restored). A real file upload has not run yet: after the first one, check on the Files tab that
+  0.8.0 went to "Old versions" (archive_previous = false in dev/nexus.toml).
+- The live Nexus page still has 0.8.0 install steps on purpose: the repo text (drop-in zip, mod_configs) only goes
+  up with the 0.8.1 zip.
+- 0.8.1 gate status from the code-only PC: docs, keys, settings, links, Nexus text all pass. Left for the game PC:
+  `mod\build.bat`, `package.bat`, `## Release 0.8.1 check` in dev/TESTING.md (R0-R2 + DZ1-DZ7, tick or waive),
+  the CHANGELOG heading `## 0.8.1 (YYYY-MM-DD)` on release day, the sign-off file the gate writes
+  (dev/signoff/0.8.1.md, commit it), then `release.bat`.
+
 ## 2026-12-14: 0.8.1 data folder + drop-in zip (issue #9; NOT built or tested in game)
 - Written on a PC that never has the game or Steam (code / docs / GitHub only). Unit tests built there with zig
   (`pip install ziglang`, `python -m ziglang c++ -std=c++20`); survey_design.cpp syntax-checked with clang against

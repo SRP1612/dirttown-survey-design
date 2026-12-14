@@ -6,8 +6,20 @@ Before you start: Num Lock on; load a site with some grade sticks (`stakeout fro
 
 Status key: **new** = never tried in game; **retest** = changed since you last tried it.
 Everything under Done passed on the old build (5c25db8fe242); G1-G7 check the main parts again on the new one.
-Per-save files: bend radii, banks and group owners live in `mods\survey_design\sites\<site>\<save>_*.txt`
-(`unsaved_*` for a new game before its first save).
+Per-save files: bend radii, banks and group owners live in
+`mod_configs\survey_design\site_data\<site>\<save>_*.txt` (`unsaved_*` for a new game before its first save;
+up to 0.8.0 they were in `mods\survey_design\sites\`).
+
+## Release 0.8.1 check (not released yet; run on the packaged zip)
+Build (`moduild.bat`), package (`package.bat`), then test with `dist\survey_design-0.8.1.zip`. Start from a game
+folder that has 0.8.0 installed as a folder, with some original ground and bend radii / banks in a save (for DZ1-DZ3).
+- [ ] R0. `modloader.log` has `survey_design: survey_design 0.8.1 on game build 25c710534b58` (startup line).
+- [ ] R1. After DZ1: the slip, map (Ctrl+M), world overlay (Ctrl+O) and volumes (Ctrl+B) work as in 0.8.0.
+- [ ] R2. The zip holds only `mods\survey_design\` (mod.toml, survey_design.dll, README.txt, docs\GUIDE.pdf,
+      KEYS.txt, CHANGELOG.txt, LICENSE.txt); the tools zip holds `tools\` and LICENSE.
+Gate: DZ1, DZ2, DZ3, DZ4, DZ5, DZ6, DZ7
+
+Everything else can ship as before. Can't run one? Waive it: `- [-] DZ5. ... waived: <why>`.
 
 ## Release 0.7.0 check (released 2026-12-14; confirm on the shipped zip)
 Anyone testing can tick items here and add notes (what you saw, game build, F8 dump name).

@@ -12,10 +12,10 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Ctrl+PageDown | `radius down` | With no design, a smaller capture round you |
 | Ctrl+O | `show in world` | Show or hide the design drawn in the world |
 | Ctrl+I | `world detail` | Cycle the overlay's detail: focus on the selected colour, everything, stakes only, lines only |
-| Ctrl+M | `show map` | Open or close the map window (contours, design, curves, sticks; click a stick to select it; EDIT: drag to move, right-click to add (ADD TO picks the colour, or starts a new pad / road), Delete or middle-click to pull; FILES opens the output folder, CLEAR <colour> twice to remove a colour) *(new in 0.4)* |
-| Ctrl+B | `volumes` | Measure cut and fill of the design against the ground; again to hide or re-measure *(new in 0.4)* |
+| Ctrl+M | `show map` | Open or close the map window (contours, design, curves, sticks; click a stick to select it; EDIT: drag to move, right-click to add (ADD TO picks the colour, or starts a new pad / road), Delete or middle-click to pull; FILES opens the output folder, CLEAR <colour> twice to remove a colour) |
+| Ctrl+B | `volumes` | Measure cut and fill of the design against the ground; again to hide or re-measure |
 | Ctrl+E | `export design` | Export the shown sticks or design (LandXML, PNEZD, sticks CSV) and a `.dtdesign` share file |
-| Ctrl+J | `import design` | Import the newest shared design from `<output folder>\import`: once to see what it holds, again within 10 s to plant it (or IMPORT on the map); Numpad 0 undoes it *(new in 0.5)* |
+| Ctrl+J | `import design` | Import the newest shared design from `<output folder>\import`: once to see what it holds, again within 10 s to plant it (or IMPORT on the map); Numpad 0 undoes it |
 | Numpad 9 | `next stake` | Next stake of the selected colour |
 | Numpad 7 | `previous stake` | Previous stake of the selected colour |
 | Numpad 1 | `next colour` | First stake of the next colour |
@@ -29,17 +29,18 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Numpad 6 | `snap to curve` | Snap the selected stick onto a ring of another colour's road curve |
 | Ctrl+Numpad 0 | `delete stake` | Remove the selected stick (through the game's stick tool); undo plants it back |
 | Numpad 0 | `undo edit` | Undo the last stick edit (up to 50) |
-| Ctrl+Numpad 8 | `curve radius up` | Bigger radius for the selected bend *(new in 0.4)* |
-| Ctrl+Numpad 2 | `curve radius down` | Smaller radius for the selected bend *(new in 0.4)* |
-| Ctrl+Numpad 5 | `place curve sticks` | Plant a stick on every ring of the selected road's curves, in a free colour; undo removes them *(new in 0.4)* |
-| Ctrl+Numpad 9 | `curve bank up` | 0.5 % more bank on the selected bend (outside of the curve up) *(new)* |
-| Ctrl+Numpad 3 | `curve bank down` | 0.5 % less bank on the selected bend; at a set 0 % once more: back to auto (design speed) or the default *(new)* |
-| Ctrl+Numpad 6 | `bake bank to pad` | Bake the selected road (curves, banks, run-offs) into a pad of grade sticks along both edges, in a free colour, so the game itself has the banked road; undo removes them *(new)* |
-| Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(new in 0.6, experimental)* |
+| Ctrl+Numpad 8 | `curve radius up` | Bigger radius for the selected bend |
+| Ctrl+Numpad 2 | `curve radius down` | Smaller radius for the selected bend |
+| Ctrl+Numpad 5 | `place curve sticks` | Plant a stick on every ring of the selected road's curves, in a free colour; undo removes them |
+| Ctrl+Numpad 9 | `curve bank up` | 0.5 % more bank on the selected bend (outside of the curve up) *(experimental)* |
+| Ctrl+Numpad 3 | `curve bank down` | 0.5 % less bank on the selected bend; at a set 0 % once more: back to auto (design speed) or the default *(experimental)* |
+| Ctrl+Numpad 6 | `bake bank to pad` | Bake the selected road (curves, banks, run-offs) into a pad of grade sticks along both edges, in a free colour, so the game itself has the banked road; undo removes them *(experimental)* |
+| Numpad + | `follow curves` | Blades follow curves on / off: the game's grade hold, grade grid and contours follow the road curves and banks, or the straight lines between sticks again *(experimental)* |
+| Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
 
 The editing keys (Numpad 8, 2, 5, *, /, 4, 6, 0) work on the game's sticks, with `stakeout from = sticks`.
 
-Blades following the curves and the banks' defaults are settings (`blades follow curves`, `bank percent`,
+The start state of blades follow curves and the banks' defaults are settings (`blades follow curves`, `bank percent`,
 `design speed kmh`, `bank max percent`, `bank runoff m` (0 = auto), `road width m`, see the player guide). The hold itself is the game's own **Hold grade** control.
 
 ## While typing a height

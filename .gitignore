@@ -21,3 +21,8 @@ docs/NEXUS_PAGE.md
 docs/GUIDE.html
 docs/GUIDE.pdf
 docs/NEXUS_PAGE_v2.md
+# secrets: the Nexus API key lives in %USERPROFILE%\.nexusmods_api_key (outside the repo); never commit one
+.nexusmods_api_key
+*api_key*
+.env
+*.env

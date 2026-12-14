@@ -491,7 +491,9 @@ def check_testing(rep: Report, version: str) -> list[str]:
         return []
     sec = m.group(0)
     all_items = {mm.group(2): mm for mm in map(TEST_ITEM_RE.match, text.splitlines()) if mm}
-    chosen = [mm.group(2) for mm in map(TEST_ITEM_RE.match, sec.splitlines()) if mm]
+    own = {mm.group(2): mm for mm in map(TEST_ITEM_RE.match, sec.splitlines()) if mm}
+    all_items.update(own)   # ids like R0 repeat in each release's section: this release's own ones count
+    chosen = list(own)
     for g in re.findall(r"^\s*Gate:\s*(.+)$", sec, re.M | re.I):
         chosen += [i for i in re.findall(r"[A-Z]+\d+", g) if i not in chosen]
     if not chosen:

@@ -1,6 +1,6 @@
 # Survey and Design — Guide
 
-**Survey and Design** (version `0.8.0`, Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.1`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
+**Survey and Design** (version `0.8.1`, Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.1`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
 
 - **Survey & stakeout:** live Easting / Northing / Elevation and compass HUD, automatic original-ground capture, and real-time cut / fill readouts.
 - **Design in game:** 3D world overlay, interactive top-down site map with live stick editing, convex-hull pads with interior peaks/dips, smooth curved road alignments, per-bend banked curves (superelevation), and road-to-pad baking.
@@ -907,6 +907,9 @@ apply without a restart. Your own values are kept when you update the mod.
 | `bank max percent` | `8` | 0–12 % | Most bank auto can give (e_max) |
 | `bank runoff m` | `20` | 0–500 m, **0 = auto** | Length of the level-to-full-bank transition. 0 gives each curve its own runoff |
 | `bank runoff on tangent` | `1` | 0–1 | Share of the runoff on the straight: 1 = all, 0.67 = two thirds |
+| `cut slope` | `2` | 0 = none, or run:rise | Side slope (2 = 2:1) from a road shoulder or pad edge up to the ground where the design is below it; the cut / fill tint, proposed contours and volumes follow it to the daylight line |
+| `fill slope` | `2` | 0 = none, or run:rise | Side slope from a road shoulder or pad edge down to the ground where the design is above it |
+| `slope reach m` | `15` | m | How far past the edge a side slope is followed; one that has not met the ground by then is left short (volumes say so) |
 | `road width m` | `6` | 1–50 m | Banked road width. Drives the drawn edges, the **bake** width, **auto runoff** and the "outside +x cm" figures (not drawing only) |
 | `survey spacing` | `0.5` | 0.25–10 m | Grid spacing for original-ground capture |
 | `origin easting` | `0` | any | Added to easting (`easting = x + origin easting`) |
