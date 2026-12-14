@@ -2,10 +2,10 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.5.0"
+version = "0.6.0"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
-loader = "3.0"
+loader = "4.0"
 enabled = true
 needs = ["survey_design.dll"]
 events = ["frame"]

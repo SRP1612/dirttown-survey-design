@@ -1,4 +1,4 @@
-# Survey and Design — User Guide (v0.5.0)
+# Survey and Design — User Guide (v0.6.0)
 
 **Survey and Design** adds practical site-planning and grade-control tools to Dirt Town. You can see where you are on the map, plan flat or sloped pads and smooth curved roads right on a top-down site map, view your design as 3D lines and stakes while you walk or drive, track how much dirt you need to cut or fill against the original ground, and share your designs with other players.
 
@@ -12,13 +12,13 @@
 
 You need:
 
-- **Dirt Town** (tested on game `0.2.0`, build `5c25db8fe242`; future game updates may pause some live features until the mod is updated).
-- **Dirt Town Mod Loader 3.0.0** from [github.com/veilednet/DirtTownModLoader](https://github.com/veilednet/DirtTownModLoader).
+- **Dirt Town** `0.2.0`, build `25c710534b58` (the update of 2026-12-13; future game updates may pause some live features until the mod is updated).
+- **Dirt Town Mod Loader 4.0.1** from [github.com/veilednet/DirtTownModLoader](https://github.com/veilednet/DirtTownModLoader).
 - **Python 3.8+** *(optional — only needed if you use the Civil 3D helper scripts in `tools\`)*.
 
 ### Steps
 
-1. **Install the Mod Loader:** Download Dirt Town Mod Loader 3.0.0 and copy its `version.dll` next to `dirttown.exe`.
+1. **Install the Mod Loader:** Download Dirt Town Mod Loader 4.0.1 and copy its `version.dll` next to `dirttown.exe`.
    - To find your game folder in Steam, right-click **Dirt Town** > **Manage** > **Browse local files**. This folder is called `<game folder>` below.
 2. **Close the game.**
 3. **Install the mod:** Open the release zip and copy the `survey_design` folder into `<game folder>\mods\`. Check that these two files are directly inside it:
@@ -38,10 +38,10 @@ You need:
 Follow these steps to lay out a level pad, check how much dirt it needs, and start digging.
 
 1. **Make sure `stakeout from = sticks`** is set in `<game folder>\mod_configs\survey_design.ini` (see step 6 above), and **Num Lock is on**.
-2. **Place one starter stick** anywhere on your site using Dirt Town's normal grade-stick tool (pick any colour in pad mode). This lets the mod connect to the game's sticks.
-3. **Open the site map** with **Ctrl+M**. Your mouse cursor is free while the map is open.
-4. **Turn on editing:** Click **EDIT** on the map's top toolbar.
-5. **Add the rest of your pad's corners:** Right-click three more spots on the map to place three more sticks of the same colour. Drag any stick to tidy up the shape.
+2. **Open the site map** with **Ctrl+M**. Your mouse cursor is free while the map is open.
+3. **Turn on editing:** Click **EDIT** on the map's top toolbar. A site with no sticks yet is fine.
+4. **Pick a colour:** Click **ADD TO** and choose an empty colour; make sure it says **STARTS: PAD**.
+5. **Add your pad's corners:** Right-click four spots on the map to place four sticks of that colour. Drag any stick to tidy up the shape.
 6. **Set the pad height:** Click one of your sticks on the map to select it.
    - Use **Numpad 8** / **Numpad 2** to raise or lower it by `0.1 m` at a time, **or**
    - Press **Numpad 5**, type a height on the numpad (for example `12.5`), and press **Enter**.
@@ -114,7 +114,7 @@ The legend lists every colour currently on the site, whether it is a **pad** or 
 
 ### Editing sticks on the map
 
-Click **EDIT** on the toolbar (requires `stakeout from = sticks` and at least one stick placed in-game). Every change goes straight through the game's own stick tool and updates the 3D guide lines immediately.
+Click **EDIT** on the toolbar (requires `stakeout from = sticks`, the default). Every change goes straight through the game's own stick tool and updates the 3D guide lines immediately.
 
 ![The site map in EDIT mode](images/map_edit.png)
 
@@ -199,7 +199,7 @@ Digging changes the terrain. To know how much dirt a job really moves, the mod s
 - **Manual capture or re-take (`Ctrl+L`):**
   - If a site has no snapshot yet, press **Ctrl+L** to capture it.
   - If a site is already captured (for example, after you reset a map), press **Ctrl+L twice within 4 seconds** to re-take it from the current ground. Your old snapshot is kept as a `.dteg.bak` backup.
-  - Press **Ctrl+L** while a capture or re-take is running to stop it. Nothing is lost: a stopped re-take keeps your earlier snapshot. A press within a second of starting or stopping is ignored, so a hurried double-tap can't start and then stop by accident.
+  - Press **Ctrl+L** while a capture or re-take is running to stop it. Nothing is lost: a stopped re-take keeps your earlier snapshot. A press within 0.8 s of starting or stopping is ignored, so a hurried double-tap can't start and then stop by accident.
 
 ### Measuring cut and fill volumes (Ctrl+B)
 
@@ -291,7 +291,7 @@ Everything the mod writes lives in its own folder, `<game folder>\mods\survey_de
 ### Import a design someone sent you
 
 1. Copy their `.dtdesign` file into `<game folder>\mods\survey_design\import\`.
-2. Load the site in Dirt Town. Make sure `stakeout from = sticks` is set, and place at least one stick with the game's stick tool if the site has no sticks yet.
+2. Load the site in Dirt Town. Make sure `stakeout from = sticks` is set (the default). The site does not need any sticks yet.
 3. **From the map (recommended):**
    - Open the map (**Ctrl+M**) and click **IMPORT**.
    - A list of the files in `import\` appears, showing which map each design was made on and whether its terrain matches the map you are on.
@@ -332,7 +332,7 @@ Settings live in `<game folder>\mod_configs\survey_design.ini` (created the firs
 | Setting | Default | What it does |
 |---|---|---|
 | `hud corner` | `top left` | Corner for the survey slip (`top left`, `top right`, `bottom left`, `bottom right`) |
-| `stakeout from` | `design` | Set to `sticks` to edit and follow your in-game sticks, or `design` to follow a CAD file |
+| `stakeout from` | `sticks` | Set to `sticks` to edit and follow your in-game sticks, or `design` to follow a CAD file |
 | `design file` | *(empty)* | Full path to a LandXML or PNEZD file (only used when `stakeout from = design`) |
 | `output folder` | *(empty)* | Custom folder for surveys and exports; leave empty for the mod's own folder (`<game folder>\mods\survey_design`) |
 | `volume units` | `m3` | Units for cut/fill volumes: `m3` (cubic metres) or `yd3` (cubic yards) |
@@ -342,6 +342,9 @@ Settings live in `<game folder>\mod_configs\survey_design.ini` (created the firs
 | `road curves` | `on` | Show (`on`) or hide (`off`) the road curve guide |
 | `curve radius` | `15` | Starting radius in metres for new road bends |
 | `curve stick spacing` | `5` | Metres between numbered rings along a road curve (`1` to `100`) |
+| `blades follow curves` | `off` | Experimental: the game's grade hold follows the mod's road curves (and bank) |
+| `bank percent` | `0` | Experimental: cross-slope on road curves, outside high (`0` to `20` %) |
+| `bank runoff m` | `20` | Metres of straight over which the bank runs in before and after a curve |
 | `origin easting`, `origin northing` | `0` | Optional false origin added to coordinates (for Civil 3D users) |
 
 Any keybinding can also be changed in `survey_design.ini` using the setting names in the [Key reference](#key-reference) below. Set a key to `none` to disable it.
@@ -354,12 +357,10 @@ Any keybinding can also be changed in `survey_design.ini` using the setting name
 Turn **Num Lock** on. When Num Lock is off, Windows sends arrow keys instead of numpad numbers.
 
 **Nothing happens when I try to edit sticks, or the mod says editing works on the game's sticks.**
-Two things are needed:
-1. Open `<game folder>\mod_configs\survey_design.ini` and set `stakeout from = sticks`.
-2. Place at least one grade stick using the game's own stick tool so the mod can find the site's sticks.
+Open `<game folder>\mod_configs\survey_design.ini` and check that `stakeout from = sticks` (the default). If it still fails after a game update, the mod may not know the new game build yet: `<game folder>\mods\modloader.log` says so.
 
 **The mod doesn't appear when I load a site.**
-- Check that Dirt Town Mod Loader 3.0.0 shows its banner at the top when the game starts.
+- Check that Dirt Town Mod Loader 4.0.1 shows its banner at the top when the game starts.
 - Confirm `mod.toml` and `survey_design.dll` are directly inside `<game folder>\mods\survey_design\`.
 - Check `<game folder>\mods\modloader.log` for `survey_design` messages.
 
@@ -372,10 +373,10 @@ Two things are needed:
 **Backspace** is Dirt Town's respawn key. When typing a height after pressing **Numpad 5**, use **Numpad -** (`Num-`) to delete a digit instead.
 
 **Does this work in multiplayer?**
-The mod is built for single player and has not been tested in multiplayer. In multiplayer, **only the host** can edit or import sticks.
+The mod is tested in single player. In multiplayer, **only the host** can edit or import sticks with the mod. The host can also choose who may edit each stick colour with **Ctrl+G** (group owners); only the host needs the mod for that. Group owners is experimental and untested in a real session, so feedback is welcome.
 
 **How do I uninstall the mod?**
-Delete `<game folder>\mods\survey_design\`. Any sticks you placed stay in your save — they are ordinary Dirt Town grade sticks.
+Delete `<game folder>\mods\survey_design\`. Any sticks you placed stay in your save — they are ordinary Dirt Town grade sticks. Deleting the folder also deletes `sites\` (your original-ground snapshots) and `share\`: copy them somewhere first if you want to keep them.
 
 ---
 
@@ -421,6 +422,7 @@ Press **Numpad .** (`Num.`) in game to view your active keybindings at any time.
 | **Ctrl+Numpad 8 / 2** | `curve radius up` / `curve radius down` | Make the selected bend's curve radius bigger / smaller |
 | **Ctrl+Numpad 5** | `place curve sticks` | Plant sticks on every ring of the selected guide road in a free colour |
 | **Ctrl+E** | `export design` | Export your design (`.dtdesign` to `share\` and CAD files to `civil3d\`) |
+| **Ctrl+G** | `group owners` | Multiplayer (experimental): choose who may edit each stick colour (host) |
 | **Ctrl+J** | `import design` | Import the newest `.dtdesign` from `import\` (press twice within 10 s; opens `import\` if empty) |
 
 ### While typing a height (after pressing Numpad 5)

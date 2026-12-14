@@ -1,6 +1,7 @@
 # Survey and Design (Dirt Town ↔ Civil 3D)
 
-A surveying and grade-control mod for Dirt Town, using the Dirt Town Mod Loader 3.0.0.
+A surveying and grade-control mod for Dirt Town, using the Dirt Town Mod Loader 4.0.1.
+Version 0.6.0, for Dirt Town 0.2.0 build `25c710534b58`.
 
 - **Survey:** an on-screen slip with E / N / elevation and compass, the original ground captured before you dig,
   and whole-map surveys.
@@ -13,16 +14,20 @@ A surveying and grade-control mod for Dirt Town, using the Dirt Town Mod Loader 
 
 ## Quick install
 
-1. Install Dirt Town Mod Loader 3.0.0.
+1. Install [Dirt Town Mod Loader 4.0.1](https://github.com/veilednet/DirtTownModLoader).
 2. Copy the `survey_design` folder into `<game folder>\mods\`.
 3. Turn Num Lock on and load a site.
+
+Files go to `<game folder>\mods\survey_design` (`share\`, `import\`, `civil3d\`, `sites\`); settings are in
+`<game folder>\mod_configs\survey_design.ini`.
 
 The optional tools in `tools\` (`dt_survey.py`, `dt_sticks.py`) need Python 3 and no extra packages.
 
 ## Building
 
 `mod\build.bat` builds the DLL with Visual Studio 2022 and expects the Mod Loader source in
-`..\DirtTownModLoader-3.0.0`; `mod\build.bat install` also copies it into the game (game closed). `package.bat`
+`..\DirtTownModLoader-3.0.0` (the SDK headers it builds against; the built DLL runs on loader 4.0.1);
+`mod\build.bat install` also copies it into the game (game closed). `package.bat`
 makes the release zip in `dist\`. Changes are in `CHANGELOG.md`. See `HANDOFF.md` for status and `PLAN.md` for the roadmap.
 
 ## Credits

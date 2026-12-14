@@ -10,13 +10,14 @@ All keys are listed in [KEYS.md](KEYS.md). In game, **Num.** (the numpad dot) sh
 
 You need:
 
-- Dirt Town. The mod was tested on game 0.2.0, build `5c25db8fe242`. A game update can stop parts of it working.
-- [Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader) **3.0.0**.
+- Dirt Town 0.2.0, build `25c710534b58` (the update of 2026-12-13). A later game update can turn parts of the mod off
+  until the mod is updated (see [Known conflicts](#known-conflicts) and [Reporting bugs](#reporting-bugs)).
+- [Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader) **4.0.1**. Install it first.
 - Python 3.8 or newer, only if you want the two tools in `tools\`.
 
 Steps:
 
-1. Install the Mod Loader: put its `version.dll` next to `dirttown.exe`. To find that folder in Steam, right-click
+1. Install the Mod Loader 4.0.1 as its own page says (its `version.dll` goes next to `dirttown.exe`). To find that folder in Steam, right-click
    Dirt Town, then **Manage** > **Browse local files**. This is `<game folder>` below.
 2. Close the game.
 3. From the release zip, copy the `survey_design` folder into `<game folder>\mods\`. You should end up with:
@@ -31,6 +32,13 @@ Steps:
 
 Keep the `tools` folder anywhere you like; it does not go in the game folder.
 
+### Known conflicts
+
+- **CAEG Smooth Grading** and **Road Stake Grades** (other people's mods) were made for the old game build. Keep them
+  out of `<game folder>\mods\` until they are updated for the current build.
+- **Blades follow curves** (off by default) hooks the same game code as CAEG Smooth Grading. If you turn it on with an
+  updated CAEG installed, the two are chained: this mod handles road colours with a curve, CAEG the rest.
+
 ### Settings
 
 Settings are in `<game folder>\mod_configs\survey_design.ini`, written the first time the game runs with the mod.
@@ -41,6 +49,7 @@ Edit it in Notepad and save; the game picks up changes within a second. The ones
 | `hud corner` | `top left` | Which corner the slip sits in |
 | `stakeout from` | `sticks` | `sticks` (the game's grade sticks) or `design` (a file) |
 | `design file` | empty | Full path of a LandXML or PNEZD design |
+| `volume units` | `m3` | Cut / fill volumes in `m3` or `yd3` |
 | `output folder` | empty | Where surveys and exports go; empty means the mod's own folder, `<game folder>\mods\survey_design` (the map's **FILES** button opens it) |
 | `survey spacing` | `0.5` | Metres between original-ground points (0.25 to 10) |
 | `edit step` | `0.1` | Metres one raise or lower moves a stick |
@@ -48,8 +57,8 @@ Edit it in Notepad and save; the game picks up changes within a second. The ones
 | `road curves` | `on` | The curve guide on roads |
 | `curve radius` | `15` | Radius in metres a new bend starts with |
 | `curve stick spacing` | `5` | Metres between the numbered rings along a curve (1 to 100) |
-| `blades follow curves` | `off` | `on`: the game's grade hold follows the road curves (and bank) instead of the straight lines between sticks |
-| `bank percent` | `0` | Cross-slope on road curves, outside high (0 to 20 %) |
+| `blades follow curves` | `off` | Experimental. `on`: the game's grade hold follows the road curves (and bank) instead of the straight lines between sticks |
+| `bank percent` | `0` | Experimental. Cross-slope on road curves, outside high (0 to 20 %) |
 | `bank runoff m` | `20` | Metres of straight before and after a curve over which the bank runs in |
 | `origin easting`, `origin northing` | `0` | False origin added to your coordinates |
 
@@ -168,7 +177,7 @@ Press Num1 (next colour) to move the focus to another colour.
 
 ## Edit the game's sticks live
 
-Editing needs `stakeout from = sticks` and at least one stick placed with the game's stick tool. Changes appear in
+Editing needs `stakeout from = sticks` (the default). A site with no sticks yet is fine. Changes appear in
 the game's own ghost lines at once. **Keep a copy of your save before heavy editing.**
 
 Select a stick first (**Num3**, **Num9**, **Num7**, **Num1**). Then:
@@ -238,7 +247,7 @@ The radius you choose for a bend is kept per site in `<output folder>\<site>_cur
 The radius keys are meant for grade sticks (`stakeout from = sticks`), not design files. Both colours count towards
 the game's limit of 256 sticks per colour. Set `road curves = off` to hide the guide.
 
-### Blades that follow the curves, and banked turns (new in 0.6)
+### Blades that follow the curves, and banked turns (new in 0.6, experimental)
 
 The game's grade hold steers a blade or bucket to the game's surface: straight lines between sticks, level
 across. Set `blades follow curves = on` and, for every road colour with a curve, the hold follows the mod's
@@ -252,8 +261,8 @@ runs out again after the PT. Orange ticks in the world and on the map point up t
 "bank 4%" label mid-curve. A machine whose hold tilts its blade follows the cross-slope; one that only raises and
 lowers holds the height at the blade's centre.
 
-Needs `stakeout from = sticks`. If CAEG Smooth Grading is installed, it still smooths the colours this mod leaves
-alone.
+Needs `stakeout from = sticks`. Both settings are off by default and not yet confirmed in game: see
+[Experimental features](#experimental-features). For CAEG Smooth Grading, see [Known conflicts](#known-conflicts).
 
 ### Forks and junctions
 
@@ -366,8 +375,7 @@ path, using your own key settings.
 
 1. Put their `.dtdesign` file in the `import\` folder (**FILES** on the map, then `import`). Several files can sit
    there. A `.sticks.csv` works too.
-2. Load the map it was made for, set `stakeout from = sticks`, and plant one stick with the game's stick tool if you
-   have none yet (the mod finds the game's sticks from it).
+2. Load the map it was made for, with `stakeout from = sticks` (the default). The site does not need any sticks yet.
 3. Open the map (**Ctrl+M**) and press **IMPORT**. A panel lists the files saved in the last 7 days, newest first
    (scroll it when there are many; **ALL FILES** lists the older ones too, and a line says how many are hidden),
    each with the file's date, the map it was made on, its sticks, and a terrain check:
@@ -392,7 +400,7 @@ past 256 in a colour, is skipped, and the final note counts them.
 **Undo.** **Numpad 0** takes the whole import back in one step: the imported sticks are pulled and your old ones
 planted again. Other stick edits wait until an import finishes. In multiplayer only the host can import.
 
-## Multiplayer: who may edit which group (new, untested)
+## Multiplayer: who may edit which group (new in 0.6, experimental)
 
 In a session the host's game owns the grade sticks: a guest's stick tool sends each edit to the host, and the
 host's game applies it. The host can now say which players may edit which **group** (stick colour), so guests can
@@ -423,8 +431,8 @@ stick on Blue refused") and a line in the mod's log.
 - The mod's own editing keys and map editing stay host-only in multiplayer, as before.
 - It works on the game builds the mod knows (`5c25db8fe242` and `25c710534b58`). On any other build the host's log
   says "group owners: ... not one this mod knows" and nothing is checked.
-- It has not been tried in a real session yet. Please report how it behaves (Nexus or Discord), with the host's
-  `mods\modloader.log` lines that start with `survey_design: group owners`.
+- It has not been tried in a real session yet. Please report how it behaves (see [Reporting bugs](#reporting-bugs)),
+  with the host's `mods\modloader.log` lines that start with `survey_design: group owners`.
 
 ## Import a Civil 3D design (`dt_sticks.py`)
 
@@ -494,15 +502,39 @@ height, delete with **Num-**.
 seconds; the mod keeps searching. If it stays, look for `dt_game: camera` lines in `modloader.log` and include them
 in a bug report.
 
-**Editing says it works on the game's sticks.** Set `stakeout from = sticks` and place at least one stick with the
-game's stick tool.
+**Editing says it works on the game's sticks.** Set `stakeout from = sticks` (the default since 0.6.0).
 
 **Stakeout block is missing.** With `stakeout from = design`, `design file` must be the full path of a file that
 exists. With `sticks`, the site needs sticks.
 
-**ELEV shows `--`.** The mod did not recognise this game build, or you are off the map. `modloader.log` says which.
+**ELEV shows `--`, or live sticks or the world overlay stopped after a game update.** The mod did not recognise this
+game build, or you are off the map. On an unknown build the mod turns its address-based features (live sticks,
+design height, camera) off rather than guess, with a note in `modloader.log`. Wait for a mod update, and report it.
 
 **`dt_survey.py` says the game did not take the commands.** Load a site and unpause the game, then run it again.
 
 **Imported sticks vanished.** The game was still in the site and saved over your file. Restore from `backups\` if
 needed, go to the main menu, and import again.
+
+## Experimental features
+
+These are new in 0.6.0 and have not been confirmed in a real game yet. Feedback is welcome.
+
+- **Blades follow curves** (`blades follow curves = on`) and **banked turns** (`bank percent`, `bank runoff m`). Both
+  are off by default. See [Blades that follow the curves](#blades-that-follow-the-curves-and-banked-turns-new-in-06-experimental).
+- **Multiplayer group owners** (**Ctrl+G**). Only the host needs the mod, and nothing is hooked until the host turns
+  checking on. It has not been tried in a real multiplayer session. See
+  [Multiplayer](#multiplayer-who-may-edit-which-group-new-in-06-experimental).
+
+Single player is tested. If something misbehaves, turn the feature off again and report it.
+
+## Reporting bugs
+
+Post on the mod's **Bugs** tab on Nexus Mods. Please give:
+
+1. The game build and the mod version: the first line starting with `survey_design` in
+   `<game folder>\mods\modloader.log` (it reads `survey_design 0.6.0 on game build ...`).
+2. The `modloader.log` file itself (`<game folder>\mods\modloader.log`), attached.
+3. An F8 dump if you can: press **F8** when it goes wrong, then **Esc** menu > **OPEN DUMPS FOLDER**, and attach
+   the newest zip.
+4. The steps: what you did, what you expected and what happened.

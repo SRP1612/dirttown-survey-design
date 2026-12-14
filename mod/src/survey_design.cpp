@@ -33,7 +33,7 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
-static const char* const kModVersion = "0.5.0";           // as mod.toml; written into exports
+static const char* const kModVersion = "0.6.0";           // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
 
 // ------------------------------------------------------------------ state shared by tick (writes) and frame (reads)
@@ -2561,6 +2561,7 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID) {
     if (why != DLL_PROCESS_ATTACH) return TRUE;
     DisableThreadLibraryCalls(hi);
     if (!(ml = MLBind())) return TRUE;
+    ml->Log(MOD, "survey_design %s on game build %s", kModVersion, ml->version >= 3 && ml->game_id && *ml->game_id ? ml->game_id : "(unknown)");
     bool ground = DtGameInit(ml, MOD);
     gfn::Init(ml, MOD);
     mpown::g_paths.file = [] { MakeDir(OutputRoot()); MakeDir(SitesDir()); return SiteFile("_owners.txt"); };

@@ -1,45 +1,46 @@
 # Changelog
 
-Up to 0.5.0: Dirt Town Mod Loader 3.0.0 on Dirt Town 0.2.0 build `5c25db8fe242`. 0.6.0: Mod Loader 4.0.1 on build `25c710534b58` (the game update of 2026-12-13).
+0.6.0 needs Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
+0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## 0.6.0 (unreleased, not yet tried in game)
+## 0.6.0 (2026-12-14)
 
+- **Game build `25c710534b58` and Mod Loader 4.0.1.** The game's stick functions (`gamefn.h`) are picked per game
+  build: `25c710534b58` and the older `5c25db8fe242`. On an unknown build the address-based features (live sticks,
+  design height, camera) turn themselves off with a note in `modloader.log`. The log's first line from the mod reads
+  `survey_design 0.6.0 on game build ...`.
 - **`stakeout from` now defaults to `sticks`.** With the old default (`design`, no design file) a fresh install could
   not import, edit on the map or use the edit keys ("Import works on the game's sticks: set stakeout from = sticks").
 - **No need to plant a stick first.** On a site with no grade sticks, import, map editing and the edit keys used to ask
   for one stick planted by hand (which then stayed behind in its colour). The mod now finds the game's empty stick
   table too, checked against the game's stick settings (height step 0.02 m, min gap 0.5 m).
-- **Custom maps.** Per-map files (original ground, bend radii, owners) are kept by the map's folder, so two maps
-  with the same name no longer share them. The original ground remembers which map file (and version) it was captured
-  on; if the map has changed since, it is not used for cut / fill and Ctrl+L captures it again (the old one kept as
-  .bak). Shared designs (.dtdesign) name their map file; import says when a design was made on another map version.
-- **Fixed: the mod did not load** (`invalid mod.toml bad escape (line 226)`), from a `\'` in the output folder help.
-
 - **Files live in the mod's own folder.** Everything now goes to `<game folder>\mods\survey_design` (`share\`, `import\`,
   `civil3d\`, and per-map files in `sites\`) instead of `Documents\Dirt Town Surveys`, which is inside OneDrive on
   many PCs. The first run copies the old folder's snapshots, radii, owners and designs across (never overwriting) and
   leaves the old folder untouched. `output folder` still overrides it.
-
-- **Blades follow curves** (`blades follow curves = on`, default off). The game's grade hold, the cab's target
-  line and the grade grid follow the mod's road curves instead of the straight lines between sticks, for road
+- **Custom maps.** Per-map files (original ground, bend radii, owners) are kept by the map's folder, so two maps
+  with the same name no longer share them. The original ground remembers which map file (and version) it was captured
+  on; if the map has changed since, it is not used for cut / fill and Ctrl+L captures it again (the old one kept as
+  .bak). Shared designs (.dtdesign) name their map file; import says when a design was made on another map version.
+- **Blades follow curves (experimental)** (`blades follow curves = on`, default off). The game's grade hold, the cab's
+  target line and the grade grid follow the mod's road curves instead of the straight lines between sticks, for road
   colours with a fitted curve (live sticks). Pads and straight roads stay the game's. Hooks the game's 6
-  design-height calls through the loader's `HookCall`, chained with other mods (CAEG Smooth Grading still smooths
-  every other colour). Build `5c25db8fe242` and the new `25c710534b58`; other builds: off. On 25c7 it waits for a
-  loader that knows that build (the frame event does not fire before).
-- **Banked turns** (`bank percent`, default 0; `bank runoff m`, default 20). A cross-slope on every curve, outside
-  high, run in from level over the runoff before the PC and after the PT. Drawn in the world (ticks up to the high
-  side, "bank 4% high side") and on the map (ticks, an arrow and "bank 4%"); the hold follows it when blades
-  follow curves is on.
-- The game's stick functions (`gamefn.h`) are picked per game build: 5c25 and 25c7.
-
-## Unreleased
-
-- **Multiplayer: group owners (Ctrl+G).** The host picks which players may edit each grade stick group (colour):
-  everyone, the host only, or chosen player numbers. The host's game then drops guests' stick edits on groups that
-  are not theirs (a note and a log line on the host; the guest's stick just does not appear). Saved per map, with a
-  copy in `share\` for guests, whose panel shows their player number and whose map legend shows the owners. Only
-  the host needs the mod. Nothing is hooked in single player, or until the host turns checking on; addresses are
-  checked per game build (`5c25db8fe242`, `25c710534b58`), anything else leaves it off. Untested in a real session.
+  design-height calls through the loader's `HookCall`, chained with other mods. Builds `5c25db8fe242` and
+  `25c710534b58`; other builds: off. Not yet confirmed in game.
+- **Banked turns (experimental)** (`bank percent`, default 0; `bank runoff m`, default 20). A cross-slope on every
+  curve, outside high, run in from level over the runoff before the PC and after the PT. Drawn in the world (ticks
+  up to the high side, "bank 4% high side") and on the map (ticks, an arrow and "bank 4%"); the hold follows it when
+  blades follow curves is on. Not yet confirmed in game.
+- **Multiplayer: group owners (Ctrl+G) (experimental).** The host picks which players may edit each grade stick group
+  (colour): everyone, the host only, or chosen player numbers. The host's game then drops guests' stick edits on
+  groups that are not theirs (a note and a log line on the host; the guest's stick just does not appear). Saved per
+  map, with a copy in `share\` for guests, whose panel shows their player number and whose map legend shows the
+  owners. Only the host needs the mod. Nothing is hooked in single player, or until the host turns checking on;
+  addresses are checked per game build (`5c25db8fe242`, `25c710534b58`), anything else leaves it off. Untested in a
+  real multiplayer session.
+- **Known conflicts.** CAEG Smooth Grading and Road Stake Grades were made for the old game build; keep them out of
+  `mods\` until they are updated. Blades follow curves hooks the same game code as CAEG Smooth Grading.
+- **Fixed: the mod did not load** (`invalid mod.toml bad escape (line 226)`), from a `\'` in the output folder help.
 
 ## 0.5.0
 

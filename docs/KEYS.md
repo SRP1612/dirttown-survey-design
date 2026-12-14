@@ -32,6 +32,7 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Ctrl+Numpad 8 | `curve radius up` | Bigger radius for the selected bend *(new in 0.4)* |
 | Ctrl+Numpad 2 | `curve radius down` | Smaller radius for the selected bend *(new in 0.4)* |
 | Ctrl+Numpad 5 | `place curve sticks` | Plant a stick on every ring of the selected road's curves, in a free colour; undo removes them *(new in 0.4)* |
+| Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(new in 0.6, experimental)* |
 
 The editing keys (Numpad 8, 2, 5, *, /, 4, 6, 0) work on the game's sticks, with `stakeout from = sticks`.
 
