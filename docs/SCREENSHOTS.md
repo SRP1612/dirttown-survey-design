@@ -83,8 +83,8 @@ Save all captures in `docs\images\` using the exact filenames below. Capture at 
 
 ## 13. `images/map_import_list.png`
 - **Guide section:** *Sharing designs > Import a design someone sent you*
-- **What must be on screen:** Site map open (`Ctrl+M`) with **IMPORT** clicked, showing the list of `.dtdesign` files from `Documents\Dirt Town Surveys\import\`, the map each was made on, whether its terrain matches the current map, and the **PLANT** button.
-- **Suggested in-game situation:** Put 2–3 `.dtdesign` files in `Documents\Dirt Town Surveys\import\` — ideally at least one made on the current site (matching terrain) and one made on a different site (non-matching terrain) so players can see both states.
+- **What must be on screen:** Site map open (`Ctrl+M`) with **IMPORT** clicked, showing the list of `.dtdesign` files from `<game folder>\mods\survey_design\import\`, the map each was made on, whether its terrain matches the current map, and the **PLANT** button.
+- **Suggested in-game situation:** Put 2–3 `.dtdesign` files in `<game folder>\mods\survey_design\import\` — ideally at least one made on the current site (matching terrain) and one made on a different site (non-matching terrain) so players can see both states.
 - **Crop guidance:** Crop tightly to the map window, or to the import panel plus the top toolbar so the list text and **PLANT** button are sharp and easy to read.
 
 ## 14. `images/key_card.png`

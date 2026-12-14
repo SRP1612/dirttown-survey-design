@@ -96,18 +96,31 @@ static std::string U8(const wchar_t* w) {
     WideCharToMultiByte(CP_UTF8, 0, w, -1, s.data(), n, nullptr, nullptr);
     return s;
 }
+// The mod's own folder (<game>\mods\survey_design): the folder of this DLL. No COM, safe under the loader lock.
+static std::string ModDir() {
+    static std::string dir;
+    if (!dir.empty()) return dir;
+    HMODULE me = nullptr; wchar_t path[MAX_PATH] = L"";
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&ModDir, &me) ||
+        !GetModuleFileNameW(me, path, MAX_PATH)) return "";
+    std::string d = U8(path);
+    const size_t k = d.find_last_of("\\/");
+    if (k == std::string::npos) return "";
+    return dir = d.substr(0, k);
+}
+// Everything the mod writes: the `output folder` setting, else the mod's own folder (share\, import\, civil3d\,
+// sites\). Never Documents: on many PCs that is inside OneDrive.
 static std::string OutputRoot() {
     std::string s = SettingStr("output folder");
     while (!s.empty() && (s.back() == ' ' || s.back() == '"')) s.pop_back();
     while (!s.empty() && (s.front() == ' ' || s.front() == '"')) s.erase(0, 1);
-    if (s.empty()) {
-        PWSTR docs = nullptr; std::string d;
-        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &docs))) d = U8(docs);
-        CoTaskMemFree(docs);
-        s = (d.empty() ? std::string(".") : d) + "\\Dirt Town Surveys";
-    }
+    if (s.empty()) s = ModDir();
+    if (s.empty()) s = ".";
     return s;
 }
+// per-site files (the original ground, bend radii, group owners): <output>\sites\<site><suffix>
+static std::string SitesDir() { return OutputRoot() + "\\sites"; }
+static std::string SiteFile(const char* suffix);
 
 // ------------------------------------------------------------------ the site's name and map rectangle, from the game's log
 // The newest %APPDATA%\Dirt Town\<account>\log\run.*.log: the last "site '<name>' loaded" (not the menu's 'start'),
@@ -792,10 +805,11 @@ static void PlaceCurveSticks(size_t fi) {
 
 // Bend radii the player chose, kept per site in <output>\<site>_curve_radii.txt ("key radius" lines), so they
 // survive a restart. Keys hold the colour and the stick's id, which the game never reuses.
+static std::string SiteFile(const char* suffix) { return SitesDir() + "\\" + Slug(ReadSite().name) + suffix; }
 static std::string g_radiiFile;
 static void LoadRadii() {
     g_radius.clear();
-    g_radiiFile = OutputRoot() + "\\" + Slug(ReadSite().name) + "_curve_radii.txt";
+    g_radiiFile = SiteFile("_curve_radii.txt");
     FILE* f = stake::Open(g_radiiFile, "r");
     if (!f) return;
     unsigned long long k; double r;
@@ -805,9 +819,9 @@ static void LoadRadii() {
 }
 static void SaveRadii() {
     if (g_radiiFile.empty() || g_radiiFile.size() < 21 || g_radiiFile.compare(g_radiiFile.size() - 21, 21, "\\site_curve_radii.txt") == 0)
-        g_radiiFile = OutputRoot() + "\\" + Slug(ReadSite().name) + "_curve_radii.txt";   // the site's name came late
+        g_radiiFile = SiteFile("_curve_radii.txt");   // the site's name came late
     std::string tmp = g_radiiFile + ".tmp";
-    MakeDir(OutputRoot());                                    // a new install: Documents\Dirt Town Surveys is not there yet
+    MakeDir(OutputRoot()); MakeDir(SitesDir());              // a new install: the folders are not there yet
     FILE* f = stake::Open(tmp, "w");
     if (!f) return;
     for (auto& kv : g_radius) fprintf(f, "%llu %g\n", (unsigned long long)kv.first, kv.second);
@@ -939,10 +953,48 @@ static int g_impPlanted[8], g_impSkipped[8], g_impPulled = 0; static bool g_impM
 static std::string ImportDir() { return OutputRoot() + "\\import"; }   // designs other players sent: Ctrl+J reads them
 static std::string ShareDir() { return OutputRoot() + "\\share"; }     // your designs, to send: Ctrl+E writes them
 static std::string CadDir() { return OutputRoot() + "\\civil3d"; }     // Ctrl+E's LandXML / csv / original-ground files
+// Up to 0.5.0 the files went to Documents\Dirt Town Surveys (inside OneDrive on many PCs). Once, when the output
+// folder is the default one: copy what is there into the mod's folder (sites\, share\, import\), never overwriting,
+// and leave the old folder as it was. sites\moved_from_documents.txt marks it done.
+static void MoveFromDocuments() {
+    if (!SettingStr("output folder").empty() || ModDir().empty()) return;
+    const std::string mark = SitesDir() + "\\moved_from_documents.txt";
+    if (GetFileAttributesW(W(mark).c_str()) != INVALID_FILE_ATTRIBUTES) return;
+    PWSTR docs = nullptr; std::string old;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &docs))) old = U8(docs) + "\\Dirt Town Surveys";
+    CoTaskMemFree(docs);
+    int n = 0;
+    auto copyAll = [&](const std::string& from, const std::string& to, const char* const* ends) {
+        WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(W(from + "\\*").c_str(), &f);
+        if (h == INVALID_HANDLE_VALUE) return;
+        do {
+            if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            const std::string name = U8(f.cFileName), l = stake::Lower(name);
+            bool want = false;
+            for (const char* const* e = ends; *e; e++) { const size_t k = strlen(*e); if (l.size() > k && l.compare(l.size() - k, k, *e) == 0) want = true; }
+            if (want && CopyFileW(W(from + "\\" + name).c_str(), W(to + "\\" + name).c_str(), TRUE)) n++;   // TRUE: never overwrite
+        } while (FindNextFileW(h, &f));
+        FindClose(h);
+    };
+    static const char* const kSite[] = { "_original_ground.dteg", "_original_ground.dteg.bak", "_curve_radii.txt", "_owners.txt", nullptr };
+    static const char* const kDesign[] = { ".dtdesign", ".sticks.csv", "_owners.txt", nullptr };
+    if (!old.empty() && GetFileAttributesW(W(old).c_str()) != INVALID_FILE_ATTRIBUTES) {
+        copyAll(old, SitesDir(), kSite);
+        copyAll(old + "\\share", ShareDir(), kDesign);
+        copyAll(old + "\\import", ImportDir(), kDesign);
+    }
+    if (FILE* f = stake::Open(mark, "w")) {
+        fprintf(f, "Files copied from %s on first run of this version: %d. That folder was left as it was; delete it when you\n"
+                   "are happy everything is here.\n", old.empty() ? "(Documents not found)" : old.c_str(), n);
+        fclose(f);
+    }
+    if (n) { ml->Log(MOD, "folders: copied %d file(s) from %s to %s", n, old.c_str(), OutputRoot().c_str());
+             Say("Survey and Design now keeps its files in the game's mods\\survey_design folder: copied %d from Documents\\Dirt Town Surveys (the old folder is untouched)", n); }
+}
 // the output folder and its import folder, made when a site loads so a player can find them before exporting anything
 static void PrepareFolders() {
     const std::string root = OutputRoot();
-    if (!MakeDir(root) || !MakeDir(ImportDir()) || !MakeDir(ShareDir()) || !MakeDir(CadDir())) { ml->Log(MOD, "folders: cannot make them in %s", root.c_str()); return; }
+    if (!MakeDir(root) || !MakeDir(SitesDir()) || !MakeDir(ImportDir()) || !MakeDir(ShareDir()) || !MakeDir(CadDir())) { ml->Log(MOD, "folders: cannot make them in %s", root.c_str()); return; }
     auto note = [](const std::string& path, const char* text) {
         if (GetFileAttributesW(W(path).c_str()) != INVALID_FILE_ATTRIBUTES) return;
         if (FILE* f = stake::Open(path, "w")) { fputs(text, f); fclose(f); }
@@ -951,14 +1003,16 @@ static void PrepareFolders() {
          "Survey and Design (Dirt Town mod): what is in this folder\n\n"
          "share\\    Your designs, to send to other players. Ctrl+E (or EXPORT on the map) writes <site>_<date>.dtdesign here.\n"
          "import\\   Designs other players sent you. Put their .dtdesign file here, then Ctrl+J (or IMPORT on the map) twice.\n"
-         "civil3d\\  For CAD: Ctrl+E also writes LandXML feature lines, csv points and the original ground surface here.\n\n"
-         "<site>_original_ground.dteg   the ground as it was when the map first loaded (cut / fill measure against it)\n"
-         "<site>_curve_radii.txt        the bend radii you set for roads\n"
-         "Keep these two; delete anything else whenever you like.\n");
+         "civil3d\\  For CAD: Ctrl+E also writes LandXML feature lines, csv points and the original ground surface here.\n"
+         "sites\\    Per map: <site>_original_ground.dteg (the ground as it was when the map first loaded; cut / fill\n"
+         "          measure against it), <site>_curve_radii.txt (your road bend radii), <site>_owners.txt (multiplayer).\n\n"
+         "Keep sites\\; delete anything else whenever you like. Uninstalling or wiping this mod's folder deletes these files\n"
+         "too: copy sites\\ somewhere safe first if you want to keep them.\n");
     note(ImportDir() + "\\README.txt",
          "Put a .dtdesign file here (another player makes one with Ctrl+E; it is in their share folder).\n"
          "In the game, on the same map, press Ctrl+J (or IMPORT on the map): the first press says what the newest file holds\n"
          "and which colours it replaces; press again within 10 s to plant it. Numpad 0 undoes the whole import.\n");
+    MoveFromDocuments();
 }
 static void OpenFolder(const std::string& dir) {
     MakeDir(dir);
@@ -1320,7 +1374,7 @@ static void WriteAsync(Grid g) {
 // Digging changes the ground, so the design is measured against a snapshot taken before: "area survey" (Ctrl+L)
 // captures the ground under the design (and 20 m round it) or, with no design, round you, and adds it to the site's
 // snapshot <output>\<site>_original_ground.dteg. Cells already captured keep their first reading.
-static std::string EgFile() { return OutputRoot() + "\\" + Slug(ReadSite().name) + "_original_ground.dteg"; }
+static std::string EgFile() { return SiteFile("_original_ground.dteg"); }
 static std::string g_egDate;                                  // when the snapshot file was last written ("Dec 13")
 static bool g_egAuto = false;                                 // this site's first-load check is done
 static ULONGLONG g_egArm = 0;                                 // Ctrl+L pressed once on a full snapshot: re-take until then
@@ -1387,7 +1441,7 @@ static void StepEg(uintptr_t site) {
     const eg::Grid& gr = g_eg.Result();
     std::string err;
     if (!g_eg.Error().empty()) Say("Original ground: %s", g_eg.Error().c_str());
-    else if (MakeDir(OutputRoot()), eg::Save(gr, g_egFile, &err) && (EgDate(), true)) Say("Original ground saved: %.0f x %.0f m, %.0f%% captured", gr.Bounds().Width(), gr.Bounds().Depth(), gr.Coverage() * 100);
+    else if (MakeDir(OutputRoot()), MakeDir(SitesDir()), eg::Save(gr, g_egFile, &err) && (EgDate(), true)) Say("Original ground saved: %.0f x %.0f m, %.0f%% captured", gr.Bounds().Width(), gr.Bounds().Depth(), gr.Coverage() * 100);
     else Say("Original ground: saving failed: %s", err.c_str());
 }
 // the original ground where captured, else the ground now
@@ -1421,7 +1475,7 @@ static void Update(uintptr_t site) {
     if (site != g_site) { s_siteCheckUntil = GetTickCount64() + 30000; g_siteSince = GetTickCount64(); }
     if (GetTickCount64() < s_siteCheckUntil && GetTickCount64() >= s_nextSiteCheck && site == g_site) {
         s_nextSiteCheck = GetTickCount64() + 2000;           // the log names the site late: reload its files when it does
-        const std::string slug = Slug(ReadSite().name), root = OutputRoot() + "\\" + slug;
+        const std::string slug = Slug(ReadSite().name), root = SitesDir() + "\\" + slug;
         if (g_egLoaded && !g_egOn && g_egFile != root + "_original_ground.dteg") LoadEg();
         if (g_radiiFile != root + "_curve_radii.txt") LoadRadii();
     }
@@ -2252,13 +2306,12 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID) {
     if (!(ml = MLBind())) return TRUE;
     bool ground = DtGameInit(ml, MOD);
     gfn::Init(ml, MOD);
-    mpown::g_paths.file = [] { return OutputRoot() + "\\" + Slug(ReadSite().name) + "_owners.txt"; };
+    mpown::g_paths.file = [] { MakeDir(OutputRoot()); MakeDir(SitesDir()); return SiteFile("_owners.txt"); };
     mpown::g_paths.share = [] { PrepareFolders(); return ShareDir() + "\\" + Slug(ReadSite().name) + "_owners.txt"; };
     mpown::g_paths.import = [] { return ImportDir(); };
     bool f = ml->Subscribe(MOD, ML_FRAME, (void*)&OnFrame);
     char k1[24] = "", k2[24] = "", k3[24] = "";
     ml->KeyName(MOD, "show hud", k1, sizeof k1); ml->KeyName(MOD, "show map", k2, sizeof k2); ml->KeyName(MOD, "area survey", k3, sizeof k3);
-    // no OutputRoot() here: SHGetKnownFolderPath (COM) must not run under the loader lock
     ml->Log(MOD, "ready: frame %d, ground %s; keys: hud %s, map %s, original ground %s", f, ground ? "yes" : "NO", k1, k2, k3);
     return TRUE;
 }

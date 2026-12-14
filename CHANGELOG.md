@@ -1,8 +1,13 @@
 # Changelog
 
-All versions need Dirt Town Mod Loader 3.0.0. Tested on Dirt Town 0.2.0, build `5c25db8fe242` (the game updated to `25c710534b58` on 2026-12-13; see 0.6.0).
+Up to 0.5.0: Dirt Town Mod Loader 3.0.0 on Dirt Town 0.2.0 build `5c25db8fe242`. 0.6.0: Mod Loader 4.0.1 on build `25c710534b58` (the game update of 2026-12-13).
 
 ## 0.6.0 (unreleased, not yet tried in game)
+
+- **Files live in the mod's own folder.** Everything now goes to `<game folder>\mods\survey_design` (`share\`, `import\`,
+  `civil3d\`, and per-map files in `sites\`) instead of `Documents\Dirt Town Surveys`, which is inside OneDrive on
+  many PCs. The first run copies the old folder's snapshots, radii, owners and designs across (never overwriting) and
+  leaves the old folder untouched. `output folder` still overrides it.
 
 - **Blades follow curves** (`blades follow curves = on`, default off). The game's grade hold, the cab's target
   line and the grade grid follow the mod's road curves instead of the straight lines between sticks, for road

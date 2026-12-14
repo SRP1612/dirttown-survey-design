@@ -23,6 +23,17 @@ build). If G1 or G2 fails, stop and send `<game folder>\mods\modloader.log`.
       volumes; Num4 / Num6 on a stick moves it and the game's guide lines redraw.
 - [ ] G7. EXPORT and IMPORT on the map still work (a quick E2 + I2).
 
+## Files in the mod's folder (new; install the new build after quitting the game)
+Default `output folder` (empty). Nothing should be written to Documents / OneDrive any more.
+- [ ] F1. Load Flower Hill: a note says it copied N files from Documents\Dirt Town Surveys. `<game folder>\mods\survey_design`
+      now has `share\`, `import\`, `civil3d\`, `sites\` and `README.txt`; `sites\` holds `flower_hill_original_ground.dteg`,
+      `flower_hill_curve_radii.txt`, `valley_original_ground.dteg` and `moved_from_documents.txt`. The old Documents
+      folder is unchanged.
+- [ ] F2. The slip still shows CAPTURED Dec 13 (the snapshot loaded from `sites\`, no new capture). Load Valley: same.
+- [ ] F3. FILES on the map opens `mods\survey_design`; EXPORT writes into its `share\` and `civil3d\`. Reload: no second
+      "copied" note.
+- [ ] F4. Change a curve radius, quit and restart: it is kept (`sites\flower_hill_curve_radii.txt` updated).
+
 ## Import picker, map check, legend (new; not yet tried)
 - [ ] I1. Export twice (two files in `share\`), copy both into `import\`. Map > **IMPORT**: a panel lists both, newest
       first, each "same terrain" in green with site, date, sticks. IMPORT again closes it.

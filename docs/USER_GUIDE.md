@@ -107,7 +107,7 @@ Hover over any button on the map for a short tooltip.
 - **Layer toggles & Cut / fill:** Show or hide map layers, including a **Cut / fill** colour tint. Once original ground is captured, a **vs now / vs original** button lets you switch the tint between what is left to dig (*vs now*) and the whole job from the start (*vs original*).
 - **Step:** Changes the height gap between contour lines (`auto`, `0.5`, `1`, `2`, or `5 m`).
 - **EDIT:** Opens the second toolbar row for adding, moving, and deleting sticks.
-- **EXPORT / IMPORT / FILES:** Export your design, import a shared design, or open `Documents\Dirt Town Surveys` in Windows Explorer.
+- **EXPORT / IMPORT / FILES:** Export your design, import a shared design, or open the mod's folder (`<game folder>\mods\survey_design`) in Windows Explorer.
 
 ### The legend (top left)
 
@@ -194,7 +194,7 @@ You can also hide individual colours from the overlay by clicking their colour s
 
 ## Original ground and cut/fill volumes
 
-Digging changes the terrain. To know how much dirt a job really moves, the mod saves a snapshot of the untouched ground for each site (`<site>_original_ground.dteg` inside `Documents\Dirt Town Surveys`).
+Digging changes the terrain. To know how much dirt a job really moves, the mod saves a snapshot of the untouched ground for each site (`sites\<site>_original_ground.dteg` inside `<game folder>\mods\survey_design`).
 
 ### How original ground works
 
@@ -257,7 +257,7 @@ You use **two colours**:
 
 ![In-world view of a guide road with curved yellow arc and numbered rings](images/road_curves_world.png)
 
-Your chosen curve radii are saved per site in `Documents\Dirt Town Surveys\<site>_curve_radii.txt` so they stay set after a restart.
+Your chosen curve radii are saved per site in `<game folder>\mods\survey_design\sites\<site>_curve_radii.txt` so they stay set after a restart.
 
 ### Forks and junctions
 
@@ -277,14 +277,14 @@ You can export your pads and roads as a single small file to share with friends,
 
 ### Which folder is which?
 
-Everything the mod writes lives in `Documents\Dirt Town Surveys` (unless you set a custom `output folder`). Click **FILES** on the map toolbar to open it in Windows Explorer. Nothing is stored inside `<game folder>`, so game updates never erase your work.
+Everything the mod writes lives in its own folder, `<game folder>\mods\survey_design` (unless you set a custom `output folder`), next to the mod's DLL. Click **FILES** on the map toolbar to open it in Windows Explorer. Game updates leave it alone, but uninstalling or wiping the mod folder (for example with a mod manager) deletes it: copy `sites\` somewhere safe first. Versions up to 0.5.0 used `Documents\Dirt Town Surveys`; the first run of this version copies those files across and leaves the old folder untouched.
 
 | Folder | What goes here |
 |---|---|
-| `Documents\Dirt Town Surveys\share\` | Your exported `.dtdesign` files — send these to other players |
-| `Documents\Dirt Town Surveys\import\` | `.dtdesign` files other players sent you |
-| `Documents\Dirt Town Surveys\civil3d\` | Optional CAD / Civil 3D exports (LandXML, CSV, original ground) |
-| `Documents\Dirt Town Surveys\` *(top folder)* | Saved original-ground snapshots (`.dteg`) and curve radii (`_curve_radii.txt`) |
+| `<game folder>\mods\survey_design\share\` | Your exported `.dtdesign` files — send these to other players |
+| `<game folder>\mods\survey_design\import\` | `.dtdesign` files other players sent you |
+| `<game folder>\mods\survey_design\civil3d\` | Optional CAD / Civil 3D exports (LandXML, CSV, original ground) |
+| `<game folder>\mods\survey_design\sites\` | Saved original-ground snapshots (`.dteg`), curve radii (`_curve_radii.txt`) and multiplayer group owners (`_owners.txt`). Back this folder up before uninstalling or wiping the mod |
 
 ### Export a design to share
 
@@ -294,7 +294,7 @@ Everything the mod writes lives in `Documents\Dirt Town Surveys` (unless you set
 
 ### Import a design someone sent you
 
-1. Copy their `.dtdesign` file into `Documents\Dirt Town Surveys\import\`.
+1. Copy their `.dtdesign` file into `<game folder>\mods\survey_design\import\`.
 2. Load the site in Dirt Town. Make sure `stakeout from = sticks` is set, and place at least one stick with the game's stick tool if the site has no sticks yet.
 3. **From the map (recommended):**
    - Open the map (**Ctrl+M**) and click **IMPORT**.
@@ -319,7 +319,7 @@ Everything the mod writes lives in `Documents\Dirt Town Surveys` (unless you set
 
 If you use Autodesk Civil 3D or another CAD program, the mod supports a full round trip:
 
-- **Export from Dirt Town:** Pressing **Ctrl+E** (or **EXPORT** on the map) also saves LandXML feature lines, a PNEZD CSV, a `dt_sticks.py` CSV, and your original ground as a LandXML surface inside `Documents\Dirt Town Surveys\civil3d\`.
+- **Export from Dirt Town:** Pressing **Ctrl+E** (or **EXPORT** on the map) also saves LandXML feature lines, a PNEZD CSV, a `dt_sticks.py` CSV, and your original ground as a LandXML surface inside `<game folder>\mods\survey_design\civil3d\`.
 - **Stake out a CAD file directly:** Set `stakeout from = design` and `design file = <full path to .xml or .csv>` in `survey_design.ini` to view and stake out a design without changing your save.
 - **Python helper tools (Python 3.8+):**
   - `tools\dt_survey.py` surveys the whole map (or a chosen area) while the game is loaded and unpaused.
@@ -338,7 +338,7 @@ Settings live in `<game folder>\mod_configs\survey_design.ini` (created the firs
 | `hud corner` | `top left` | Corner for the survey slip (`top left`, `top right`, `bottom left`, `bottom right`) |
 | `stakeout from` | `design` | Set to `sticks` to edit and follow your in-game sticks, or `design` to follow a CAD file |
 | `design file` | *(empty)* | Full path to a LandXML or PNEZD file (only used when `stakeout from = design`) |
-| `output folder` | *(empty)* | Custom folder for surveys and exports; leave empty for `Documents\Dirt Town Surveys` |
+| `output folder` | *(empty)* | Custom folder for surveys and exports; leave empty for the mod's own folder (`<game folder>\mods\survey_design`) |
 | `volume units` | `m3` | Units for cut/fill volumes: `m3` (cubic metres) or `yd3` (cubic yards) |
 | `survey spacing` | `0.5` | Metres between original-ground points (`0.25` to `10`) |
 | `edit step` | `0.1` | Metres each **Numpad 8 / 2** press raises or lowers a stick |

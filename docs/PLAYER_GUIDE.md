@@ -41,7 +41,7 @@ Edit it in Notepad and save; the game picks up changes within a second. The ones
 | `hud corner` | `top left` | Which corner the slip sits in |
 | `stakeout from` | `design` | `sticks` (the game's grade sticks) or `design` (a file) |
 | `design file` | empty | Full path of a LandXML or PNEZD design |
-| `output folder` | empty | Where surveys and exports go; empty means `Documents\Dirt Town Surveys` (the map's **FILES** button opens it) |
+| `output folder` | empty | Where surveys and exports go; empty means the mod's own folder, `<game folder>\mods\survey_design` (the map's **FILES** button opens it) |
 | `survey spacing` | `0.5` | Metres between original-ground points (0.25 to 10) |
 | `edit step` | `0.1` | Metres one raise or lower moves a stick |
 | `road half width` | `4` | How far from a road's centreline counts as on the road, for cut / fill |
@@ -55,10 +55,13 @@ Edit it in Notepad and save; the game picks up changes within a second. The ones
 
 ### Where your files are
 
-Everything the mod writes goes to `Documents\Dirt Town Surveys` (unless you set `output folder`): `share\` (your
-designs to send), `import\` (designs you were sent), `civil3d\` (CAD files), plus the original-ground snapshot and
-curve radii. The folders and a README are made the first time a map loads. The map's **FILES** button opens it in Explorer, and **Ctrl+J** with nothing to import opens the `import`
-folder. Nothing goes into the game's folder, so a game update or reinstall keeps your work.
+Everything the mod writes goes to the mod's own folder, `<game folder>\mods\survey_design` (unless you set `output folder`): `share\` (your
+designs to send), `import\` (designs you were sent), `civil3d\` (CAD files) and `sites\` (each map's
+original-ground snapshot, curve radii and multiplayer group owners). The folders and a README are made the first time
+a map loads. The map's **FILES** button opens it in Explorer, and **Ctrl+J** with nothing to import opens the `import`
+folder. Game updates leave the folder alone, but uninstalling or wiping the mod deletes it: copy `sites\` somewhere
+safe first. Versions up to 0.5.0 used `Documents\Dirt Town Surveys`; the first run of this version copies those files
+across and leaves the old folder as it was.
 
 ## The survey slip
 
@@ -334,7 +337,7 @@ numbers. Side slopes are not counted yet (how the game shapes edges is not known
 ## Export and share
 
 **Ctrl+E** (or **EXPORT** on the map) saves the sticks you see. It writes two things into the output folder
-(`Documents\Dirt Town Surveys` unless you changed `output folder`; the map's **FILES** button opens it):
+(`<game folder>\mods\survey_design` unless you changed `output folder`; the map's **FILES** button opens it):
 
 | Folder | What | Who it is for |
 |---|---|---|
