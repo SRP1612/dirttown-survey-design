@@ -46,6 +46,18 @@ Default `output folder` (empty). Nothing should be written to Documents / OneDri
       Click the **box**: world overlay hides / shows it. Tooltips say which part does what.
 - [ ] I6. **CLEAR** works on the active colour without selecting a stick first.
 
+## Map: move all / clear all (new; not yet tried)
+- [ ] MA1. Map > **EDIT** > **MOVE ALL** on, drag the empty map: a ghost of every colour follows with `dE / dN`; let go:
+      all sticks move together, the game's ghost lines redraw for every colour, heights (marks) unchanged.
+- [ ] MA2. **Num0** once: every stick is back where it was. The selected stick is still selected after the move.
+- [ ] MA3. MOVE ALL off, **Alt**+drag a stick: the whole design moves (not just that stick). Plain drag still moves one.
+- [ ] MA4. Right-click or **Esc** during the drag: nothing moves. Drag toward the map edge: the ghost stops at it
+      ("MAP EDGE").
+- [ ] MA5. A road with a custom curve radius (Ctrl+Num8): after MOVE ALL the radius is the same.
+- [ ] MA6. **CLEAR ALL** once: the line under the map says "press again ... (N sticks in M colours)"; wait 3 s: disarmed.
+      Twice: every stick goes. **Num0**: all come back, each colour still a pad / road as before.
+- [ ] MA7. CLEAR ALL with 100+ sticks: no hitch; other edits during it say "wait, the sticks are being cleared".
+
 ## Ctrl+L stop (new; not yet tried)
 
 - [ ] L1. On a captured site press Ctrl+L twice (re-take starts), then Ctrl+L again after a second: it stops and says the earlier snapshot is still in use; volumes and map still use the old ground.

@@ -323,6 +323,116 @@ static void TestCancel() {
     CHECK(!r.st.drag.on);
 }
 
+// MOVE ALL: the rigid offset's pure parts
+static void TestExtent() {
+    stake::Design d;
+    CHECK(!mapview::SticksExtent(&d).ok && !mapview::SticksExtent(nullptr).ok);
+    d.f.push_back({"Red road", false, {{0, 0, 10, 1, 1}, {20, 0, 11, 2, 2}, {40, 0, 12, 3, 3}}, 0});
+    d.f.push_back({"Blue road", false, {{0, 20, 9, 1, 1}, {40, 20, 9, 2, 2}}, 1});
+    d.f.push_back({"Blue road", false, {{-5, 30, 9, 3, 3}}, 1});
+    const mapview::Extent e = mapview::SticksExtent(&d);
+    CHECK(e.ok && e.sticks == 6 && e.colours == 2);
+    CHECK(Near(e.x0, -5) && Near(e.x1, 40) && Near(e.z0, 0) && Near(e.z1, 30));
+    double dx = 3, dz = -4;                              // inside: unchanged
+    CHECK(!mapview::ClampOffset(e, -100, -100, 100, 100, &dx, &dz) && Near(dx, 3) && Near(dz, -4));
+    dx = 70; dz = -120;                                  // past the edges: stops with the extent on them
+    CHECK(mapview::ClampOffset(e, -100, -100, 100, 100, &dx, &dz) && Near(dx, 60) && Near(dz, -100));
+    dx = -200; dz = 200;
+    CHECK(mapview::ClampOffset(e, -100, -100, 100, 100, &dx, &dz) && Near(dx, -95) && Near(dz, 70));
+    dx = 5; dz = 5;                                      // a map narrower than the design: no move on that axis
+    CHECK(mapview::ClampOffset(e, 0, -100, 30, 100, &dx, &dz) && Near(dx, 0) && Near(dz, 5));
+    dx = -3; dz = 0;                                     // a stick already off the map (x -5 < 0): never pushed further out
+    CHECK(mapview::ClampOffset(e, 0, -100, 100, 100, &dx, &dz) && Near(dx, 0));
+    dx = 10; dz = 0;                                     // ... but may come back in
+    CHECK(!mapview::ClampOffset(e, 0, -100, 100, 100, &dx, &dz) && Near(dx, 10));
+}
+
+static void TestMoveAll() {
+    Rig r;
+    r.st.edit = true;
+    r.Frame();
+    const double cx = r.st.cx, cz = r.st.cz;
+    CHECK(r.Button("Move all##mva"));
+    CHECK(r.st.moveAll);
+    r.Clear();
+
+    // the empty map: a drag moves the whole design, not the view; one event on release, by the cursor's travel
+    const ImVec2 from = r.Px(10, 8);
+    r.Move(from); r.Button(0, true);
+    r.Move(Add(from, 20, -10)); r.Move(Add(from, 50, -30));
+    CHECK(r.log.empty() && r.st.all.on && r.st.all.moved);
+    r.Button(0, false); r.Frame();
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::MoveAll);
+    CHECK(r.log.size() == 1 && Near(r.log[0].x, 5) && Near(r.log[0].z, -3));
+    CHECK(Near(r.st.cx, cx) && Near(r.st.cz, cz) && !r.st.all.on);
+    r.Clear();
+
+    // on a stick too (no single-stick Move)
+    r.Drag(0, r.Px(20, 0), Add(r.Px(20, 0), 30, 0));
+    CHECK(r.Count(MapEvent::MoveAll) == 1 && r.Count(MapEvent::Move) == 0);
+    CHECK(r.log.size() == 1 && Near(r.log[0].x, 3) && Near(r.log[0].z, 0));
+    r.Clear();
+
+    // the map's rectangle known: stops with the outermost stick on the edge (x 40 + 2 = 42)
+    r.in.rect = true; r.in.rx0 = -10; r.in.rz0 = -50; r.in.rx1 = 42; r.in.rz1 = 50;
+    r.Drag(0, r.Px(10, 8), Add(r.Px(10, 8), 50, 0));
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::MoveAll && Near(r.log[0].x, 2) && Near(r.log[0].z, 0));
+    r.in.rect = false;
+    r.Clear();
+
+    // right-click cancels; Esc cancels
+    r.Move(from); r.Button(0, true); r.Move(Add(from, 30, 10));
+    r.Button(1, true); r.Button(1, false); r.Move(Add(from, 40, 10));
+    r.Button(0, false); r.Frame();
+    CHECK(r.log.empty() && !r.st.all.on);
+    r.Move(from); r.Button(0, true); r.Move(Add(from, 30, 10));
+    r.Press(ImGuiKey_Escape); r.Move(Add(from, 40, 10));
+    r.Button(0, false); r.Frame();
+    CHECK(r.log.empty() && !r.st.all.on);
+    CHECK(Near(r.st.cx, cx));                            // a cancelled move does not pan either
+
+    // MOVE ALL off: the empty map pans again; Alt+drag on a stick moves everything
+    CHECK(r.Button("Move all##mva"));
+    CHECK(!r.st.moveAll);
+    r.Clear();
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Alt, true); r.Key(ImGuiKey_LeftAlt, true);
+    r.Drag(0, r.Px(40, 20), Add(r.Px(40, 20), -20, 10));
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Alt, false); r.Key(ImGuiKey_LeftAlt, false);
+    CHECK(r.Count(MapEvent::MoveAll) == 1 && r.Count(MapEvent::Move) == 0);
+    CHECK(r.log.size() == 1 && Near(r.log[0].x, -2) && Near(r.log[0].z, 1));
+    r.Clear();
+    r.Drag(0, r.Px(10, 8), Add(r.Px(10, 8), 50, 0));     // plain drag on the empty map: a pan
+    CHECK(r.log.empty() && r.st.cx < cx - 3);
+    r.View(); r.Frame();
+
+    // EDIT off: nothing held, no MoveAll
+    r.st.moveAll = true; r.st.edit = false; r.Frame();
+    r.Drag(0, r.Px(10, 8), Add(r.Px(10, 8), 50, 0));
+    CHECK(r.Count(MapEvent::MoveAll) == 0);
+}
+
+static void TestClearAll() {
+    Rig r;
+    r.st.edit = true;
+    r.Frame();
+    CHECK(r.Button("Clear all##clra"));                 // once: armed, nothing yet
+    CHECK(r.st.clearAllArm && r.log.empty());
+    r.Button(0, true); r.Button(0, false); r.Frame();   // twice (the mouse is still on it; same size): every colour
+    CHECK(r.Count(MapEvent::ClearAll) == 1 && !r.st.clearAllArm);
+    r.Clear();
+    CHECK(r.Button("Clear all##clra"));                 // armed, then 3 s go by: disarmed
+    CHECK(r.st.clearAllArm);
+    r.Frame(200);
+    CHECK(!r.st.clearAllArm);
+    CHECK(r.Button("Clear all##clra"));                 // armed, then EDIT off: disarmed
+    r.st.edit = false; r.Frame();
+    CHECK(!r.st.clearAllArm && r.Count(MapEvent::ClearAll) == 0);
+    r.st.edit = true; r.Frame();
+    stake::Design none; r.in.design = &none; r.Frame(2); // no sticks: the button does nothing
+    r.Button("Clear all##clra"); r.Button("Clear all##clra");
+    CHECK(!r.st.clearAllArm && r.Count(MapEvent::ClearAll) == 0);
+}
+
 static void TestDesignChanges() {
     Rig r;
     r.st.edit = true;
@@ -483,6 +593,9 @@ int main() {
     TestDelete();
     TestCancel();
     TestDesignChanges();
+    TestExtent();
+    TestMoveAll();
+    TestClearAll();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

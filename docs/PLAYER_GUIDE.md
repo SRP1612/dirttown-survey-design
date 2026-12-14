@@ -313,6 +313,12 @@ Press the **EDIT** button on the map's toolbar. It needs `stakeout from = sticks
   the distance and grade to the sticks either side. Hover a button for a tip.
 - **CLEAR <colour>** removes every stick of the active colour (ADD TO's, else the selected stick's). Click it twice within 3 seconds (it asks
   "Sure?"). One **Num0** puts them all back.
+- **CLEAR ALL** removes every stick of every colour. Click it twice within 3 seconds; the line under the map says how
+  many sticks in how many colours. One **Num0** puts them all back, each colour as the pad or road it was.
+- **MOVE ALL** moves the whole design (every stick of every colour) as one: with the button on, drag anywhere on the
+  map; or hold **Alt** and drag any stick without the button. A ghost of the design follows the mouse with the
+  offset (dE, dN); it stops at the edge of the map. Heights stay as they are (each stick keeps its design height).
+  Let go to move; right-click or **Esc** cancels. One **Num0** moves it all back. Curve radii are kept.
 
 The game checks every edit, as it does when you plant by hand: a new stick must be 0.5 m from the others, and a
 colour holds 256. Each edit is one step for **Num0** (undo).
