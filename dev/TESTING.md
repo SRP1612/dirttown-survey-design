@@ -336,6 +336,33 @@ Built on a PC without the game: check each step and the `survey_design` / `sites
       `imgui.ini`, or a fresh install): the map opens right of the card (~840 px in), not over it. With the slip in a
       right-hand corner the map opens near the left edge instead. Screens under ~1400 px wide still centre the map.
 
+## Undo limits, `undo steps` setting (issue #7; NOT built or tried in game)
+Undo stack now in `mod/src/undo.h` (unit test `undo_test`). Find the practical limits; note the time and stick counts.
+- [ ] U1. **Default cap.** `undo steps` absent / 50. Make 55 single edits (Num8 nudges on one stick, or 55 moves on
+      the map). Num0 55 times: 50 undo ("Undone: 1 stick(s) back"), then "Nothing to undo"; the stick ends at its
+      height after edit 5, not its first height.
+- [ ] U2. **Setting.** `undo steps = 3`: make 5 edits, undo works 3 times. `= 0` and `= -4` act as 1; `= 9999` as 500;
+      `= abc` as 50. Lowering it with steps held drops the oldest at once (within 1 s).
+- [ ] U3. **Big steps.** CLEAR ALL on a site with many sticks (e.g. 8 colours, several hundred sticks), then one Num0:
+      all planted back, colours keep pad / road mode, no hitch longer than ~1 s. Same for an import of a full design,
+      and MOVE ALL. With `undo steps = 500` and 20+ such big steps held, note any memory / frame time change (F8 dump).
+- [ ] U4. **Refused plant.** Delete a stick (Ctrl+Num0), plant a stick by hand within 0.5 m of where it was, Num0:
+      "... 1 the game refused ... press undo again"; nothing else lost. Move the hand stick away, Num0: back.
+- [ ] U5. **Re-planted id followed.** Nudge a stick's height (Num8), delete it (Ctrl+Num0), Num0 (back, new id),
+      Num0 again: the re-planted stick's height goes back to before the nudge (not "no longer there").
+- [ ] U6. **Across a save.** Make 3 edits, save (same slot): Num0 still undoes them. Save-as (a new slot): still
+      undoes them (same sticks).
+- [ ] U7. **Another save.** Make edits, load ANOTHER save of the same site (and also: back to the menu, reload the
+      same save): Num0 says "Nothing to undo" and no stick in the new save moves. Log: `site: a new load ...` or
+      `undo: another save opened, undo steps cleared`.
+- [ ] U8. **Game's own edits between.** Make a mod edit, then plant / pull sticks with the game's own stick tool,
+      then Num0: the mod's stick goes back by id; a stick the game pulled meanwhile reads "no longer there".
+- [ ] U9. **Not live.** Only when the game's sticks are lost for a moment (the log's "sticks: the game's 8 areas"
+      line appears again mid-site): Num0 then says "Undo: needs live sticks (the step is kept)" and a later Num0
+      undoes it. Hard to provoke; tick if never seen wrong.
+- [ ] U10. **Multiplayer guest.** As a guest, Num0: "only the host can edit sticks"; the host's undo is unaffected
+      by the guest's sticks (the host's steps only hold the host's edits).
+
 ## Done
 Export / import walkthrough E1-E8 passed 2026-12-13 (on the old build 5c25):
 - [x] E1. **Load Flower Hill.** Folder gains `share\`, `import\` (with `README.txt`), `civil3d\` and `README.txt`.
