@@ -271,3 +271,7 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
 - Docs updated for loader 4.0.1 / build 25c7; PLAYER_GUIDE ships (USER_GUIDE kept for an illustrated version).
 - Waiting on the user: TESTING.md "Release 0.6.0 gate", screenshots, Nexus upload (notes in docs\NEXUS_PAGE.md).
   After the gate passes: `git tag v0.6.0 && git push origin v0.6.0`. Rebuild + re-package if any fix is needed.
+- 2026-12-14 later: 9/14 screenshots in docs\images (SCREENSHOTS.md status table); a Gemini thread is cropping the
+  rest from newer F8 dumps. BUG seen in dump 221012: map EDIT > ADD TO list shows Dear ImGui "Missing PopFont()"
+  (mapview.h ~1034, Font RAII object outlives EndPopup); being fixed in another thread (uncommitted 2-line scope fix
+  in mapview.h may already be there). After the fix: build, run tests, package.bat, redo the release gate, then tag v0.6.0.
