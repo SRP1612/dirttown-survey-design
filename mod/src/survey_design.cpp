@@ -649,8 +649,10 @@ static bool Guest() {
     return ml->version >= 5 && ml->Session && ml->Session(&p) && p != 0;
 }
 static bool g_importBusy = false;                         // a shared design being planted: no other edits till it ends
+static bool g_clearBusy = false;                          // CLEAR ALL pulling sticks over frames: likewise
 static bool CanEdit() {
     if (g_importBusy) { Say("Stick editing: wait, a design is being imported"); return false; }
+    if (g_clearBusy) { Say("Stick editing: wait, the sticks are being cleared"); return false; }
     if (!Guest()) return true;
     Say("Stick editing: only the host can edit sticks in multiplayer");
     return false;
@@ -794,6 +796,96 @@ static int ClearColour(int area) {
     if (!undo.empty()) { g_undo.push_back(std::move(undo)); if (g_undo.size() > 50) g_undo.erase(g_undo.begin()); }
     Say("%s: %d stick(s) removed%s", stake::kStickCol[area], n, n ? " (undo puts them back)" : "");
     return n;
+}
+
+// MOVE ALL: every stick of every colour moved by (dx, dz) in plan, in place: ids, order, heights (base, steps, mark)
+// and so the bend radii keyed by colour + id are all kept; the design moves as a rigid body. Refused when any stick
+// would leave the map. Pokes only (no game edit requests), so one frame does even 8 x 256 sticks; then the game's
+// area cache is rebuilt once per colour touched. One undo step puts every stick back.
+static int MoveAllSticks(double dx, double dz) {
+    if (!CanEdit()) return 0;
+    if (!g_live || !g_areas) { Say("Move all: needs live sticks"); return 0; }
+    if (!std::isfinite(dx) || !std::isfinite(dz) || std::fabs(dx) >= 1e5 || std::fabs(dz) >= 1e5) return 0;
+    Area a[8] = {};
+    if (!AreasAt(g_areas, a, true)) { Say("Move all: the sticks are not readable just now"); return 0; }
+    struct One { int area, idx; stake::Stick* p; stake::Stick cur; };
+    std::vector<One> all;
+    for (int ar = 0; ar < 8; ar++)
+        for (size_t k = 0, n = (a[ar].e - a[ar].b) / 24; k < n; k++) {
+            One o{ar, int(k), (stake::Stick*)a[ar].b + k, {}};
+            if (!PeekStick(o.p, &o.cur)) { Say("Move all: the sticks are not readable just now"); return 0; }
+            all.push_back(o);
+        }
+    if (all.empty()) { Say("Move all: no sticks"); return 0; }
+    DtMap m{}; const bool rect = g_site && DtMapRect(g_site, &m);
+    int off = 0;
+    for (auto& o : all) {
+        const double x = o.cur.x + dx, z = o.cur.z + dz;
+        if (std::fabs(x) >= 1e5 || std::fabs(z) >= 1e5 || (rect && (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1))) off++;
+    }
+    if (off) { Say("Move all: refused, %d stick(s) would leave the map", off); return 0; }
+    std::vector<Was> undo; bool touched[8] = {}; int colours = 0;
+    for (auto& o : all) {
+        stake::Stick v = o.cur; v.x = float(o.cur.x + dx); v.z = float(o.cur.z + dz);
+        if (!PokeStick(o.p, v)) {                             // put back what moved, as if nothing happened
+            for (auto& w : undo) { stake::Stick* p; if (StickPtr(w.area, w.idx, &p)) PokeStick(p, w.old); }
+            for (int ar = 0; ar < 8; ar++) if (touched[ar]) gfn::Rebuild(g_areas, ar);
+            Say("Move all: the game's sticks changed under it; nothing moved");
+            return 0;
+        }
+        undo.push_back({o.area, o.idx, o.cur});
+        if (!touched[o.area]) { touched[o.area] = true; colours++; }
+    }
+    for (int ar = 0; ar < 8; ar++) if (touched[ar]) gfn::Rebuild(g_areas, ar);
+    const int n = int(undo.size());
+    g_undo.push_back(std::move(undo)); if (g_undo.size() > 50) g_undo.erase(g_undo.begin());
+    Say("Moved all %d stick(s) in %d colour(s) by dE %+.2f dN %+.2f m (%.2f m), heights kept; undo puts them back",
+        n, colours, dx, -dz, std::hypot(dx, dz));
+    return n;
+}
+
+// CLEAR ALL: every stick of every colour pulled through the game, 64 a frame (as an import plants), other edits
+// blocked meanwhile. One undo step plants them all back with each colour's pad / road mode (new ids).
+struct ClearOp { int area; stake::Stick old; int road; };
+static std::vector<ClearOp> g_clearOps; static size_t g_clearAt = 0; static std::vector<Was> g_clearUndo;
+static int g_clearRefused = 0;
+static void EndClearAll(bool stopped) {
+    g_clearBusy = false;
+    bool col[8] = {}; int colours = 0;
+    for (auto& w : g_clearUndo) if (!col[w.area & 7]) { col[w.area & 7] = true; colours++; }
+    const size_t n = g_clearUndo.size();
+    if (!g_clearUndo.empty()) { g_undo.push_back(std::move(g_clearUndo)); if (g_undo.size() > 50) g_undo.erase(g_undo.begin()); }
+    g_clearUndo.clear(); g_clearOps.clear(); g_clearAt = 0;
+    if (stopped) Say("Clear all stopped (sticks no longer live): %zu stick(s) removed; undo puts them back", n);
+    else if (g_clearRefused) Say("Clear all: %zu stick(s) removed from %d colour(s), %d the game refused; undo puts them back", n, colours, g_clearRefused);
+    else Say("Clear all: %zu stick(s) removed from %d colour(s); undo puts them all back", n, colours);
+}
+static void ClearAllSticks() {
+    if (!CanEdit()) return;
+    if (!g_live || !gfn::g_edit || !g_areas) { Say("Clear all: needs live sticks and the game's stick edit"); return; }
+    int mode[8]; for (int ar = 0; ar < 8; ar++) mode[ar] = -1;
+    for (auto& ft : g_design.f) if (ft.area >= 0 && ft.area < 8 && !ft.pts.empty()) mode[ft.area] = ft.pad ? 0 : 1;
+    // multiplayer: a guest never gets here (CanEdit), and the host may edit every colour (owners.h), so none is skipped
+    Area a[8] = {};
+    if (!AreasAt(g_areas, a, true)) { Say("Clear all: the sticks are not readable just now"); return; }
+    g_clearOps.clear(); g_clearUndo.clear(); g_clearAt = 0; g_clearRefused = 0;
+    for (int ar = 0; ar < 8; ar++)
+        for (size_t k = 0, n = (a[ar].e - a[ar].b) / 24; k < n; k++) {
+            stake::Stick cur; if (PeekStick((const stake::Stick*)a[ar].b + k, &cur)) g_clearOps.push_back({ar, cur, mode[ar]});
+        }
+    if (g_clearOps.empty()) { Say("Clear all: no sticks"); return; }
+    g_clearBusy = true;
+}
+static void StepClearAll() {
+    if (!g_clearBusy) return;
+    if (!g_live || !gfn::g_edit || !g_areas) { EndClearAll(true); return; }
+    for (int n = 0; n < 64 && g_clearAt < g_clearOps.size(); n++, g_clearAt++) {
+        const ClearOp& o = g_clearOps[g_clearAt];
+        gfn::StickOp op; op.area = uint8_t(o.area); op.kind = gfn::kPull; op.id = o.old.id;
+        if (gfn::Edit(g_areas, op)) g_clearUndo.push_back({o.area, 0, o.old, false, true, o.road});
+        else g_clearRefused++;
+    }
+    if (g_clearAt >= g_clearOps.size()) EndClearAll(false);
 }
 
 // Plants a stick on every ring of the selected road's curves, in the first colour with no sticks, through the game's
@@ -1525,7 +1617,7 @@ static void Update(uintptr_t site) {
         if (g_egLoaded && !g_egOn && g_egFile != root + "_original_ground.dteg") LoadEg();
         if (g_radiiFile != root + "_curve_radii.txt") LoadRadii();
     }
-    if (site != g_site) { g_site = site; g_anchor = false; g_eg.Cancel(); g_egOn = false; g_egLoaded = false; g_areas = 0; g_undo.clear(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; LoadRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; PrepareFolders(); }   // a new site
+    if (site != g_site) { g_site = site; g_anchor = false; g_eg.Cancel(); g_egOn = false; g_egLoaded = false; g_areas = 0; g_undo.clear(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; g_clearBusy = false; g_clearOps.clear(); g_clearUndo.clear(); LoadRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; PrepareFolders(); }   // a new site
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
@@ -1708,6 +1800,7 @@ static void Update(uintptr_t site) {
     if (ml->KeyPressed(MOD, "export design") && !shift && !typingNow) ExportDesign();
     if (ml->KeyPressed(MOD, "import design") && !shift && !typingNow) ImportKey();
     StepImport();
+    StepClearAll();
     if (ml->KeyPressed(MOD, "show map") && !shift && !typingNow) { g_mapOpen = !g_mapOpen; if (g_mapOpen) g_map.follow = true; }
     if (ml->KeyPressed(MOD, "volumes") && !shift && !typingNow) { if (ns) VolumesKey(); else Say("Volumes: no design or sticks to measure"); }
     StepVolumes(site);
@@ -2176,6 +2269,13 @@ static void MapEdit(const mapview::MapEvent& e) {
         return;
     }
     if (e.kind == mapview::MapEvent::Clear && e.area >= 0 && e.area < 8) { ClearColour(e.area); return; }
+    if (e.kind == mapview::MapEvent::ClearAll) { ClearAllSticks(); return; }
+    if (e.kind == mapview::MapEvent::MoveAll) {
+        int keepArea = -1; uint32_t keepId = 0;                 // the selected stick stays selected (ids are kept)
+        if (sel) { keepArea = g_design.f[fi].area; keepId = g_design.f[fi].pts[pi].id; }
+        if (MoveAllSticks(e.x, e.z) && keepArea >= 0) { g_pickArea = keepArea; g_pickId = keepId; }
+        return;
+    }
     if (!sel) { Say("Map: select a stick first"); return; }
     const int area = g_design.f[fi].area; const stake::P q = g_design.f[fi].pts[pi];
     if (e.kind == mapview::MapEvent::Clear) { ClearColour(area); return; }
@@ -2196,6 +2296,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
+        if (rect) { in.rect = true; in.rx0 = m.x0; in.rz0 = m.z0; in.rx1 = m.x1; in.rz1 = m.z1; }   // MOVE ALL stays on the map
         for (int i = 0; i < 8; i++) in.owners[i] = mpown::Legend(i);
         in.bankPct = g_curves ? g_bankPct : 0; in.bankRunoff = g_bankRunoff;
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;

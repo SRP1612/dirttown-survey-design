@@ -37,6 +37,11 @@
 //           y: where it is). A middle-click on a stick: stake = that stick.
 //   Clear   the CLEAR <colour> button, pressed twice within 3 s: every stick of the selected stick's colour.
 //           stake: the selected stick, area: its colour.
+//   MoveAll the whole design (every stick, every colour) dragged as one: with the MOVE ALL button on, a left-drag
+//           anywhere on the map; or Alt + left-drag on a stick. x, z: the offset (game metres, rigid in plan; heights
+//           are kept). Clamped while dragging so every stick stays inside in.rect* when that is known. Right-click,
+//           Esc, or letting go outside the map cancels.
+//   ClearAll the CLEAR ALL button, pressed twice within 3 s: every stick of every colour.
 // Dragging the empty map (or with another button) still pans in edit mode.
 //
 // Cost: ground is read only inside Draw, at most st.groundPerFrame calls per frame while a grid fills, then
@@ -103,6 +108,7 @@ struct MapInput {
     double roadHalf = 4;
     double bankPct = 0, bankRunoff = 20;                 // banked curves (bank.h): 0 = none drawn
     uint64_t site = 0;                                   // any value that changes with the site: drops the caches
+    bool rect = false; double rx0 = 0, rz0 = 0, rx1 = 0, rz1 = 0;   // the map's rectangle (game x, z) when known: MOVE ALL stays inside
     std::function<bool(float x, float z, float* y)> ground;
     // optional: the exact design height of feature (index in design) at (x, z), e.g. the game's own surface
     std::function<bool(size_t feature, double x, double z, double* y)> exact;
@@ -112,7 +118,8 @@ struct MapInput {
 
 // what the player did (MapState::events)
 struct MapEvent {
-    enum Kind { None, Select, Move, Add, Delete, Clear, Folder, Export, Import, World, ImportScan };
+    enum Kind { None, Select, Move, Add, Delete, Clear, Folder, Export, Import, World, ImportScan,
+                MoveAll, ClearAll };                  // MoveAll: x, z = the offset; ClearAll: every colour
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
     // show or hide in the world overlay
@@ -129,6 +136,12 @@ struct StickDrag {
     std::string name; uint32_t id = 0;                   // its feature and the game's id
     double x = 0, z = 0;                                 // where it was
     double offX = 0, offZ = 0;                           // stick minus cursor at the press, so it does not jump
+};
+
+// the whole design held (MOVE ALL, or Alt+drag on a stick): a rigid move in plan, heights kept
+struct AllDrag {
+    bool on = false, moved = false, dead = false;        // held; past the threshold; cancelled, waiting for release
+    double x = 0, z = 0;                                 // the world point under the press
 };
 
 // samples at the multiples of `cell`, so grids of one cell size share their points
@@ -217,6 +230,9 @@ struct MapState {
     double snapDist = 3;                                 // metres: Shift-drag snaps to a ring this near
     std::vector<MapEvent> events;                        // what the player did in the last Draw
     StickDrag drag;
+    bool moveAll = false;                                // the MOVE ALL button: a left-drag moves the whole design
+    AllDrag all;
+    bool clearAllArm = false; double clearAllUntil = 0;  // CLEAR ALL pressed once, until this time
     int lastFrame = -1;                                  // ImGui frame of the last Draw: a gap drops the drag
     ImVec2 canvasMin, canvasMax;                         // where the map was last drawn (screen)
     // caches: the grid on screen and the one filling behind it
@@ -236,7 +252,7 @@ struct MapState {
         designHash = designNextHash = 0; egWant = fgWant = egStep = fgStep = cfWant = cfStep = 0;
         egDirty = fgDirty = cfDirty = cfWasOrig = changed = false; refreshAt = 0; sincePartial = 0;
         placed = false; follow = true;
-        drag = StickDrag(); events.clear();
+        drag = StickDrag(); all = AllDrag(); clearAllArm = false; events.clear();
     }
 };
 
@@ -398,6 +414,36 @@ inline int FindStick(const stake::Design* d, const StickDrag& h) {
         }
     }
     return -1;
+}
+
+// every stick of the design: its plan extent and how many sticks / colours (MOVE ALL, CLEAR ALL)
+struct Extent { bool ok = false; double x0 = 0, z0 = 0, x1 = 0, z1 = 0; int sticks = 0, colours = 0; };
+inline Extent SticksExtent(const stake::Design* d) {
+    Extent e;
+    if (!d) return e;
+    bool col[8] = {};
+    for (auto& ft : d->f) for (auto& q : ft.pts) {
+        if (!e.ok) { e.x0 = e.x1 = q.x; e.z0 = e.z1 = q.z; e.ok = true; }
+        e.x0 = std::min(e.x0, q.x); e.x1 = std::max(e.x1, q.x); e.z0 = std::min(e.z0, q.z); e.z1 = std::max(e.z1, q.z);
+        e.sticks++;
+        if (ft.area >= 0 && ft.area < 8) col[ft.area] = true;
+    }
+    for (bool c : col) e.colours += c;
+    return e;
+}
+// a rigid offset (dx, dz) cut down so every stick of e stays inside the rectangle; true when it had to be. A design
+// wider than the rectangle (or already outside it on both sides) cannot move along that axis: 0.
+inline bool ClampOffset(const Extent& e, double rx0, double rz0, double rx1, double rz1, double* dx, double* dz) {
+    if (!e.ok) return false;
+    bool cut = false;
+    auto one = [&](double lo, double hi, double* v) {    // lo, hi: the offsets allowed
+        if (lo > hi) { if (*v != 0) cut = true; *v = 0; return; }
+        const double c = std::clamp(*v, std::min(lo, 0.0), std::max(hi, 0.0));   // already outside: never pushed further, never pulled in
+        if (c != *v) { cut = true; *v = c; }
+    };
+    one(rx0 - e.x0, rx1 - e.x1, dx);
+    one(rz0 - e.z0, rz1 - e.z1, dz);
+    return cut;
 }
 
 struct SnapTo { const align::Alignment* on = nullptr; const align::Ring* ring = nullptr; };
@@ -867,11 +913,11 @@ inline const char* CutFill(double d, char* out, size_t n) {      // d = ground -
 
 inline int Draw(MapState& st, const MapInput& in, bool* open) {
     st.events.clear();
-    if (open && !*open) { st.drag = StickDrag(); return -1; }
+    if (open && !*open) { st.drag = StickDrag(); st.all = AllDrag(); return -1; }
     using namespace paper;
     if (in.site != st.site) { st.Reset(); st.site = in.site; }
     const int frame = ImGui::GetFrameCount();
-    if (frame - st.lastFrame > 1) st.drag = StickDrag();       // the window was away: nothing is held
+    if (frame - st.lastFrame > 1) { st.drag = StickDrag(); st.all = AllDrag(); }   // the window was away: nothing is held
     st.lastFrame = frame;
     size_t selFeature = 0, selPoint = 0;
     const bool hasSel = in.design && in.design->At(in.selected, &selFeature, &selPoint);
@@ -958,6 +1004,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Tip("Open the mod's folder in Explorer: share (your exports to send), import (designs you were sent), civil3d (CAD files).");
             if (Tool("How to share##help", st.helpOpen, full, &used)) st.helpOpen = !st.helpOpen;
             Tip("Step by step: how to send your design to a friend, and how to plant one a friend sent you.");
+            if (!st.edit) { st.clearAllArm = false; st.all = AllDrag(); }   // EDIT off disarms CLEAR ALL, drops a held design
             if (st.edit) {
                 // the colour a right-click adds to: as the selected stick, or one of the 8 (an empty one starts a new
                 // pad or road)
@@ -1038,6 +1085,22 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             MapEvent e{MapEvent::Clear, in.selected}; e.area = selArea;
                             st.events.push_back(e); st.clearArm = -1;
                         } else { st.clearArm = selArea; st.clearUntil = ImGui::GetTime() + 3; }
+                    }
+                }
+                if (Tool("Move all##mva", st.moveAll, full, &used)) { st.moveAll = !st.moveAll; st.all = AllDrag(); }
+                Tip("Drag anywhere on the map to move the whole design (every stick of every colour) as one; heights stay. "
+                    "Alt+drag on a stick does the same without this button. Right-click or Esc cancels. Num0 undoes.");
+                if (st.clearAllArm && ImGui::GetTime() > st.clearAllUntil) st.clearAllArm = false;
+                {                                              // every stick of every colour: press twice
+                    const Extent ex = SticksExtent(in.design);
+                    if (!ex.sticks) st.clearAllArm = false;
+                    ImGui::BeginDisabled(!ex.sticks);
+                    const bool hit = Tool(st.clearAllArm ? "Sure? clear all##clra" : "Clear all##clra", st.clearAllArm, full, &used, "Sure? clear all");
+                    ImGui::EndDisabled();
+                    Tip("Remove every stick of every colour. Click twice within 3 s. Num0 puts them all back (and each colour's pad / road).");
+                    if (ex.sticks && hit) {
+                        if (st.clearAllArm) { st.events.push_back(MapEvent{MapEvent::ClearAll}); st.clearAllArm = false; }
+                        else { st.clearAllArm = true; st.clearAllUntil = ImGui::GetTime() + 3; }
                     }
                 }
             }
@@ -1180,7 +1243,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             st.cx = wx - (mouse.x - mid.x) / st.ppm; st.cz = wz - (mouse.y - mid.y) / st.ppm;
             st.follow = false;
         }
-        if (active && !st.drag.on && (ImGui::IsMouseDragging(0, 4 * k) || ImGui::IsMouseDragging(1, 4 * k) || ImGui::IsMouseDragging(2, 4 * k))) {
+        if (active && !st.drag.on && !st.all.on && (ImGui::IsMouseDragging(0, 4 * k) || ImGui::IsMouseDragging(1, 4 * k) || ImGui::IsMouseDragging(2, 4 * k))) {
             if (io.MouseDelta.x != 0 || io.MouseDelta.y != 0) {
                 st.cx -= io.MouseDelta.x / st.ppm; st.cz -= io.MouseDelta.y / st.ppm;
                 st.follow = false;
@@ -1266,8 +1329,36 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             stickEvent(MapEvent::Select, size_t(hover));
         }
 
+        // ---- editing: the whole design dragged (MOVE ALL, or Alt+drag on a stick)
+        if (st.edit && !st.drag.on && !st.all.on && legendRow < 0 && (st.moveAll || (io.KeyAlt && hover >= 0)) &&
+            in.design && SticksExtent(in.design).sticks && ImGui::IsItemActivated() && ImGui::IsMouseClicked(0)) {
+            st.all = AllDrag(); st.all.on = true; st.all.x = P.X(mouse.x); st.all.z = P.Z(mouse.y);
+        }
+        bool allShow = false, allCut = false;               // the design shown moved, by (allDx, allDz); clamped at the map edge
+        double allDx = 0, allDz = 0;
+        if (st.all.on) {
+            const bool let = ImGui::IsMouseReleased(0);
+            if (!st.edit || !in.design || ImGui::IsMouseClicked(1) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || !ImGui::IsMousePosValid())
+                st.all.dead = true;
+            if (!active && !let) st.all = AllDrag();       // the button went up unseen
+            else {
+                if (!st.all.moved && io.MouseDragMaxDistanceSqr[0] > 16 * k * k) { st.all.moved = true; st.follow = false; }
+                if (st.all.moved && !st.all.dead) {
+                    allDx = P.X(mouse.x) - st.all.x; allDz = P.Z(mouse.y) - st.all.z;
+                    if (in.rect) allCut = ClampOffset(SticksExtent(in.design), in.rx0, in.rz0, in.rx1, in.rz1, &allDx, &allDz);
+                    allShow = true;
+                }
+                if (let) {
+                    if (allShow && Inside(mouse, a, b) && std::hypot(allDx, allDz) > 0.005) {
+                        MapEvent e{MapEvent::MoveAll, in.selected, allDx, allDz}; st.events.push_back(e);
+                    }
+                    st.all = AllDrag(); allShow = false;
+                }
+            }
+        }
+
         // ---- editing: a stick dragged, a stick added, the selected one deleted
-        if (st.edit && !st.drag.on && hover >= 0 && ImGui::IsItemActivated() && ImGui::IsMouseClicked(0)) {
+        if (st.edit && !st.drag.on && !st.all.on && hover >= 0 && ImGui::IsItemActivated() && ImGui::IsMouseClicked(0)) {
             size_t fi = 0, pi = 0;
             if (in.design->At(size_t(hover), &fi, &pi)) {
                 const auto& ft = in.design->f[fi]; const stake::P& q = ft.pts[pi];
@@ -1309,9 +1400,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             e.area = st.addColour; e.road = st.addRoad;
             st.events.push_back(e);
         }
-        if (st.edit && hov && hover >= 0 && !st.drag.on && ImGui::IsMouseReleased(2) && io.MouseDragMaxDistanceSqr[2] <= 16 * k * k)
+        if (st.edit && hov && hover >= 0 && !st.drag.on && !st.all.on && ImGui::IsMouseReleased(2) && io.MouseDragMaxDistanceSqr[2] <= 16 * k * k)
             stickEvent(MapEvent::Delete, size_t(hover));       // middle-click a stick: pull it
-        if (st.edit && hasSel && !st.drag.on &&
+        if (st.edit && hasSel && !st.drag.on && !st.all.on &&
             (wantDelete || (ImGui::IsWindowFocused() && !io.WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Delete, false))))
             stickEvent(MapEvent::Delete, in.selected);
 
@@ -1484,6 +1575,30 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
             snprintf(t, sizeof t, "E %.2f  N %.2f  moved %.2f m", toX + in.e0, -toZ + in.n0, std::hypot(toX - st.drag.x, toZ - st.drag.z));
             Tag(dl, ImVec2(to.x + 16 * k, to.y + 10 * k), kInk, t, taken, true);
+        }
+
+        if (allShow) {                                     // the whole design on its way: a ghost of every line and stick
+            const ImVec2 from = P(st.all.x, st.all.z), to = P(st.all.x + allDx, st.all.z + allDz);
+            for (auto& ft : in.design->f) {
+                char tag; const ImU32 col = FeatureCol(ft.name, &tag);
+                const size_t n = stake::Ring(ft), legs = ft.pad && n > 2 ? n : (n ? n - 1 : 0);
+                for (size_t i = 0; i < legs; i++) {
+                    const ImVec2 p = P(ft.pts[i].x + allDx, ft.pts[i].z + allDz), q = P(ft.pts[(i + 1) % n].x + allDx, ft.pts[(i + 1) % n].z + allDz);
+                    if (!Outside(p, q, a, b)) dl->AddLine(p, q, Col(col, 0.6f), Px(2.5f));
+                }
+                for (auto& q : ft.pts) {
+                    const ImVec2 sp = P(q.x + allDx, q.z + allDz);
+                    if (!Inside(sp, a, b)) continue;
+                    dl->AddCircleFilled(sp, 4.5f * k, Col(col, 0.6f));
+                    dl->AddCircle(sp, 4.5f * k, IM_COL32(255, 255, 255, 230), 0, Px(1.5f));
+                }
+            }
+            dl->AddLine(from, to, kRed, Px(1.5f));
+            dl->AddCircle(from, 8 * k, kRed, 0, Px(1.5f));
+            Font f(fMonoBold, kSmall);
+            char t[96];
+            snprintf(t, sizeof t, "dE %+.2f  dN %+.2f  (%.2f m)%s", allDx, -allDz, std::hypot(allDx, allDz), allCut ? "  MAP EDGE" : "");
+            Tag(dl, ImVec2(to.x + 16 * k, to.y + 10 * k), allCut ? kRed : kInk, t, taken, true);
         }
 
         {                                                  // grid labels
@@ -1664,7 +1779,17 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             ImGui::Dummy(ImVec2(size.x, std::floor(19 * k)));
 
             char line[256] = "";
-            if (moving) {
+            if (allShow) {
+                const Extent ex = SticksExtent(in.design);
+                if (!Inside(mouse, a, b)) snprintf(line, sizeof line, "MOVE ALL: let go out here to leave the design where it is");
+                else snprintf(line, sizeof line, "MOVE ALL: %d stick%s in %d colour%s by dE %+.2f dN %+.2f m, heights kept%s  -  let go to move, right-click or Esc cancels",
+                              ex.sticks, ex.sticks == 1 ? "" : "s", ex.colours, ex.colours == 1 ? "" : "s", allDx, -allDz,
+                              allCut ? "  -  stopped at the map edge" : "");
+            } else if (st.edit && st.clearAllArm) {
+                const Extent ex = SticksExtent(in.design);
+                snprintf(line, sizeof line, "CLEAR ALL: press again within 3 s to remove all sticks (%d stick%s in %d colour%s); Num0 puts them back",
+                         ex.sticks, ex.sticks == 1 ? "" : "s", ex.colours, ex.colours == 1 ? "" : "s");
+            } else if (moving) {
                 const auto& ft = in.design->f[heldFeature]; const auto& q = ft.pts[heldPoint];
                 const size_t num = q.n ? size_t(q.n) : heldPoint + 1;
                 if (!Inside(mouse, a, b)) snprintf(line, sizeof line, "%s %zu: let go out here to leave it where it was", ft.name.c_str(), num);
@@ -1693,7 +1818,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     else snprintf(state, sizeof state, "contours every %g m", st.egStep);
                 }
                 snprintf(line, sizeof line, "%s%s%s", state, *state ? "  -  " : "",
-                         st.edit ? "EDIT: drag to move, right-click adds, middle-click or Delete removes, Num0 undoes"
+                         st.edit ? (st.moveAll ? "MOVE ALL: drag anywhere to move the whole design (heights kept), right-click or Esc cancels, Num0 undoes"
+                                               : "EDIT: drag to move, Alt+drag moves the whole design, right-click adds, middle-click or Delete removes, Num0 undoes")
                                  : "drag to pan, wheel to zoom, click a stick to select it");
             }
             Dim(line);
