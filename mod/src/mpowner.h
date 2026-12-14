@@ -141,8 +141,8 @@ inline void Install() {
 
 // ---- the table, its file and the panel
 struct Paths {
-    std::function<std::string()> file;       // this site's table: <output>\<site>_owners.txt
-    std::function<std::string()> share;      // a copy for the guests: <output>\share\<site>_owners.txt
+    std::function<std::string()> file;       // this save's table: <output>\sites\<site>\<save>_owners.txt ("" = not known yet)
+    std::function<std::string()> share;      // a copy for the guests: <output>\share\<save>_owners.txt
     std::function<std::string()> import;     // the import folder (a guest reads the host's copy from it)
 };
 inline Paths g_paths;
@@ -272,9 +272,9 @@ inline void Panel() {
             ImGui::PopID();
         }
         Rule();
-        if (edit) Note("All: anyone may edit the group. Host: only you. Numbers: those players (and you). Player numbers are the session's: each guest sees theirs in this panel (the group owners key). Saved for this site, with a copy in the share folder to send to guests.");
+        if (edit) Note("All: anyone may edit the group. Host: only you. Numbers: those players (and you). Player numbers are the session's: each guest sees theirs in this panel (the group owners key). Saved for this save, with a copy in the share folder to send to guests.");
         else {
-            Note("Put the host's <site>_owners.txt (from its share folder) in your import folder to see it here. Edits on a group that is not yours are dropped by the host's game; your stick just does not appear.");
+            Note("Put the host's <save>_owners.txt (from its share folder) in your import folder to see it here. Edits on a group that is not yours are dropped by the host's game; your stick just does not appear.");
             ImGui::PushID("reload");
             if (Button("Read again", ImVec2(0, 0), false)) Load();
             ImGui::PopID();

@@ -6,7 +6,7 @@
 // A table is 8 masks, one a group: bit p = player p may edit it (p = 1..31, the session's numbers; 0 is the host
 // and is always allowed). kEveryone = no limit. `on` false = nothing is enforced.
 //
-// File (<output>\<site>_owners.txt), one line a group, '#' comments, names in any case:
+// File (<output>\sites\<site>\<save>_owners.txt), one line a group, '#' comments, names in any case:
 //     enforce = on
 //     Red = everyone
 //     Blue = 1 3            (players 1 and 3, and the host)

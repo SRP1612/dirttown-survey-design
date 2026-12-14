@@ -11,6 +11,13 @@
   `survey_design 0.6.0 on game build ...`.
 - **Closing the map leaves EDIT mode.** The red X, the map key or a new site turn EDIT (and MOVE ALL) off, drop a
   held stick and disarm CLEAR / CLEAR ALL, so the map always reopens in view mode.
+- **Bend radii and group owners are kept per save.** Stick ids are only unique within one save, so two saves of the
+  same map used to share (and overwrite) one `<site>_curve_radii.txt` and `<site>_owners.txt`. They now live in
+  `sites\<site>\<save>_curve_radii.txt` and `<save>_owners.txt`, following the save the game's log names: opening
+  another save switches to its files, saving to a new file (save-as, or a new game's first save) takes the radii and
+  owners along. A new game keeps them in `unsaved_*` until its first save. A save without its own file starts once
+  from the old per-map file, which is left in place. Nothing is written while on the menu or before the log names
+  the map. The guests' copy in `share\` is now `<save>_owners.txt`.
 - **Fixed:** the map's ADD TO list showed a Dear ImGui "Missing PopFont()" error box.
 - **`stakeout from` now defaults to `sticks`.** With the old default (`design`, no design file) a fresh install could
   not import, edit on the map or use the edit keys ("Import works on the game's sticks: set stakeout from = sticks").

@@ -253,7 +253,7 @@ You use **two colours**:
 
 ![In-world view of a guide road with curved yellow arc and numbered rings](images/road_curves_world.png)
 
-Your chosen curve radii are saved per site in `<game folder>\mods\survey_design\sites\<site>_curve_radii.txt` so they stay set after a restart.
+Your chosen curve radii are saved per save in `<game folder>\mods\survey_design\sites\<site>\<save>_curve_radii.txt` so they stay set after a restart, and each save of a map keeps its own (a new game uses `unsaved_curve_radii.txt` until you first save it).
 
 ### Forks and junctions
 
@@ -280,7 +280,7 @@ Everything the mod writes lives in its own folder, `<game folder>\mods\survey_de
 | `<game folder>\mods\survey_design\share\` | Your exported `.dtdesign` files — send these to other players |
 | `<game folder>\mods\survey_design\import\` | `.dtdesign` files other players sent you |
 | `<game folder>\mods\survey_design\civil3d\` | Optional CAD / Civil 3D exports (LandXML, CSV, original ground) |
-| `<game folder>\mods\survey_design\sites\` | Saved original-ground snapshots (`.dteg`), curve radii (`_curve_radii.txt`) and multiplayer group owners (`_owners.txt`). Back this folder up before uninstalling or wiping the mod |
+| `<game folder>\mods\survey_design\sites\` | Saved original-ground snapshots (`.dteg`), and, in a folder per map, each save's curve radii (`<save>_curve_radii.txt`) and multiplayer group owners (`<save>_owners.txt`). Back this folder up before uninstalling or wiping the mod |
 
 ### Export a design to share
 

@@ -1,0 +1,44 @@
+// persave_test.cpp - per-save files (persave.h): paths, the log's save, when to switch
+#include "../src/persave.h"
+#include <cstdio>
+static int g_fail = 0;
+#define CHECK(c) do { if (!(c)) { printf("   FAIL line %d: %s\n", __LINE__, #c); g_fail++; } } while (0)
+int main() {
+    using namespace persave;
+    {   // names and paths
+        CHECK(SaveSlug("C:\\Users\\x\\Dirt Town\\1/saves/flower_hill.7.save") == "flower_hill_7");
+        CHECK(SaveSlug("D:/a/My Valley.SAVE") == "my_valley");
+        CHECK(SaveSlug("") == "");
+        CHECK(File("S", "flower_hill", "flower_hill_7", "_curve_radii.txt") == "S\\flower_hill\\flower_hill_7_curve_radii.txt");
+        CHECK(File("S", "flower_hill", "", "_owners.txt") == "S\\flower_hill\\unsaved_owners.txt");
+        CHECK(Legacy("S", "flower_hill", "_curve_radii.txt") == "S\\flower_hill_curve_radii.txt");
+        CHECK(Seed("a", false, true)); CHECK(!Seed("a", true, true)); CHECK(!Seed("a", false, false));
+        CHECK(!Seed("", false, true));                       // a new game: its ids start again
+    }
+    {   // the log's save
+        const char* menu = "site 'start' loaded in 5 ms\n";
+        const char* load = "save: loaded at tick 1, 15 of 15 record(s), from C:\\x/saves/flower_hill.7.save\r\nsite 'Flower Hill' loaded in 9 ms\n";
+        const char* wrote = "save: wrote C:\\x/saves/flower_hill.8.save at tick 5, 15 machine(s)\n";
+        Event e = LastSave(std::string(menu) + load);
+        CHECK(e.path == "C:\\x/saves/flower_hill.7.save" && !e.wrote);
+        e = LastSave(std::string(menu) + load + wrote);
+        CHECK(e.path == "C:\\x/saves/flower_hill.8.save" && e.wrote);
+        CHECK(LastSave(std::string(load) + wrote + menu).path.empty());
+        CHECK(LastSave("site 'Flower Hill' loaded in 9 ms\n").path.empty());
+    }
+    {   // when to switch
+        Event none, b7{"x/flower_hill.7.save", false}, w8{"x/flower_hill.8.save", true}, w7{"x/flower_hill.7.save", true};
+        CHECK(Next("", "", "site", b7) == kStay);            // the menu / site not logged yet: nothing resolved
+        CHECK(Next("flower_hill", "flower_hill_7", "site", w8) == kStay);   // never carry into the menu
+        CHECK(Next("", "", "flower_hill", b7) == kLoad);
+        CHECK(Next("flower_hill", "flower_hill_7", "valley", b7) == kLoad); // the log named the real site late
+        CHECK(Next("flower_hill", "flower_hill_7", "flower_hill", w7) == kStay);
+        CHECK(Next("flower_hill", "flower_hill_7", "flower_hill", w8) == kCarry);   // save-as
+        CHECK(Next("flower_hill", "", "flower_hill", w8) == kCarry);               // a new game's first save
+        CHECK(Next("flower_hill", "flower_hill_7", "flower_hill", none) == kStay);
+        CHECK(Next("flower_hill", "flower_hill_7", "flower_hill", Event{"x/flower_hill.8.save", false}) == kLoad);
+    }
+    if (g_fail) { printf("persave: %d failure(s)\n", g_fail); return 1; }
+    printf("persave: all passed\n");
+    return 0;
+}

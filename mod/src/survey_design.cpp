@@ -18,6 +18,7 @@
 #include "mpowner.h"
 #include "bladehook.h"
 #include "eg.h"
+#include "persave.h"
 #include <map>
 #include <shlobj.h>
 #include <shellapi.h>
@@ -222,37 +223,27 @@ static unsigned SiteLoads() {
     return loads;
 }
 // the save the game has open: the last "save: loaded ... from <path>" or "save: wrote <path> at" in the newest log
-static std::string CurrentSave() {
-    std::string path = NewestLog();
+// (persave::LastSave); cached by the log's path, size and write time
+static persave::Event LogSave() {
+    static std::string file; static ULONGLONG size = ~0ull; static FILETIME t{}; static persave::Event ev;
+    const std::string path = NewestLog();
+    WIN32_FILE_ATTRIBUTE_DATA fa{};
+    if (path.empty() || !GetFileAttributesExW(W(path).c_str(), GetFileExInfoStandard, &fa)) return persave::Event();
+    const ULONGLONG sz = (ULONGLONG(fa.nFileSizeHigh) << 32) | fa.nFileSizeLow;
+    if (path == file && sz == size && CompareFileTime(&t, &fa.ftLastWriteTime) == 0) return ev;
     HANDLE h = CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return "";
+    if (h == INVALID_HANDLE_VALUE) return persave::Event();
     std::string text; char buf[65536]; DWORD got = 0;
     while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) text.append(buf, got);
     CloseHandle(h);
-    std::string best;
-    size_t pos = 0;
-    while (pos < text.size()) {
-        size_t e = text.find('\n', pos); if (e == std::string::npos) e = text.size();
-        std::string l = text.substr(pos, e - pos); pos = e + 1;
-        size_t k;
-        if (l.rfind("save: loaded", 0) == 0 && (k = l.find(" from ")) != std::string::npos) best = l.substr(k + 6);
-        else if (l.rfind("save: wrote ", 0) == 0 && (k = l.find(".save")) != std::string::npos) best = l.substr(12, k + 5 - 12);
-        else if (l.find("site 'start' loaded") != std::string::npos) best.clear();   // back on the menu
-    }
-    while (!best.empty() && (best.back() == '\r' || best.back() == ' ')) best.pop_back();
-    if (best.rfind("<home>", 0) == 0) { wchar_t up[MAX_PATH]; if (GetEnvironmentVariableW(L"USERPROFILE", up, MAX_PATH)) best = U8(up) + best.substr(6); }
-    return best;
+    ev = persave::LastSave(text);
+    if (ev.path.rfind("<home>", 0) == 0) { wchar_t up[MAX_PATH]; if (GetEnvironmentVariableW(L"USERPROFILE", up, MAX_PATH)) ev.path = U8(up) + ev.path.substr(6); }
+    file = path; size = sz; t = fa.ftLastWriteTime;
+    return ev;
 }
+static std::string CurrentSave() { return LogSave().path; }
 
-static std::string Slug(const std::string& s) {
-    std::string o; bool us = false;
-    for (char c : s) {
-        if (isalnum((unsigned char)c)) { o += (char)tolower((unsigned char)c); us = false; }
-        else if (!us && !o.empty()) { o += '_'; us = true; }
-    }
-    while (!o.empty() && o.back() == '_') o.pop_back();
-    return o.empty() ? "site" : o;
-}
+static std::string Slug(const std::string& s) { return persave::Slug(s); }
 // The name per-map files are kept under: the map's folder ("flower_hill", "test_site"), unique on a PC, so two maps
 // with the same display name do not share files; the display name when the log gives no map file. The stock maps'
 // folders are their names' slugs, so files made before this rule are found as they were.
@@ -972,30 +963,79 @@ static void PlaceCurveSticks(size_t fi) {
     else Say("Curve sticks: %zu %s sticks placed on %s's rings; undo removes them", placed, stake::kStickCol[t], al->name.c_str());
 }
 
-// Bend radii the player chose, kept per site in <output>\<site>_curve_radii.txt ("key radius" lines), so they
-// survive a restart. Keys hold the colour and the stick's id, which the game never reuses.
+// Bend radii the player chose, kept per save in <output>\sites\<site>\<save>_curve_radii.txt ("key radius" lines;
+// persave.h), so they survive a restart. Keys hold the colour and the stick's id, unique only within one save.
+// Nothing is read or written until the log names the site (never the menu's); a new game keeps its radii in
+// unsaved_curve_radii.txt until its first save, then they move to that save's file.
 static std::string SiteFile(const char* suffix) { return SitesDir() + "\\" + SiteKey(ReadSite()) + suffix; }
-static std::string g_radiiFile;
-static void LoadRadii() {
-    g_radius.clear();
-    g_radiiFile = SiteFile("_curve_radii.txt");
-    FILE* f = stake::Open(g_radiiFile, "r");
-    if (!f) return;
-    unsigned long long k; double r;
-    while (fscanf(f, "%llu %lf", &k, &r) == 2) if (std::isfinite(r) && r > 0 && r < 10000) g_radius[k] = r;
-    fclose(f);
-    if (!g_radius.empty()) ml->Log(MOD, "curve radii: %zu from %s", g_radius.size(), g_radiiFile.c_str());
-}
+static std::string g_radiiFile, g_atSite, g_atSave;          // the file in use; the site and save it is for ("" = not known)
+static ULONGLONG g_followAt = 0;                              // FollowSave: re-read the log now
+static bool Exists(const std::string& p) { return !p.empty() && GetFileAttributesW(W(p).c_str()) != INVALID_FILE_ATTRIBUTES; }
+static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std::string() : persave::File(SitesDir(), g_atSite, g_atSave, suffix); }
+static void ResetRadii() { g_radius.clear(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; }   // a new site
 static void SaveRadii() {
-    if (g_radiiFile.empty() || g_radiiFile.size() < 21 || g_radiiFile.compare(g_radiiFile.size() - 21, 21, "\\site_curve_radii.txt") == 0)
-        g_radiiFile = SiteFile("_curve_radii.txt");   // the site's name came late
+    if (g_radiiFile.empty()) return;                          // the site is not known yet: held until it is
+    MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);   // a new install: no folders yet
     std::string tmp = g_radiiFile + ".tmp";
-    MakeDir(OutputRoot()); MakeDir(SitesDir());              // a new install: the folders are not there yet
     FILE* f = stake::Open(tmp, "w");
     if (!f) return;
     for (auto& kv : g_radius) fprintf(f, "%llu %g\n", (unsigned long long)kv.first, kv.second);
     fclose(f);
     MoveFileExW(W(tmp).c_str(), W(g_radiiFile).c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+// the save's radii (a new game: none); a save with no file starts from the old per-map one. Radii set before the
+// site was known are kept on top.
+static void LoadRadii(const std::string& site, const std::string& save) {
+    std::map<uint64_t, double> held; if (g_atSite.empty()) held.swap(g_radius);
+    g_radius.clear(); g_atSite = site; g_atSave = save;
+    g_radiiFile = SaveFile("_curve_radii.txt");
+    const std::string old = persave::Legacy(SitesDir(), site, "_curve_radii.txt");
+    std::string from = save.empty() ? std::string() : g_radiiFile;
+    if (persave::Seed(save, Exists(g_radiiFile), Exists(old))) { from = old; ml->Log(MOD, "curve radii: %s has none yet: starting from the per-map %s", g_radiiFile.c_str(), old.c_str()); }
+    if (FILE* f = from.empty() ? nullptr : stake::Open(from, "r")) {
+        unsigned long long k; double r;
+        while (fscanf(f, "%llu %lf", &k, &r) == 2) if (std::isfinite(r) && r > 0 && r < 10000) g_radius[k] = r;
+        fclose(f);
+    }
+    ml->Log(MOD, "curve radii: %zu for site %s, save %s (%s)", g_radius.size(), site.c_str(), save.empty() ? "(not saved yet)" : save.c_str(), g_radiiFile.c_str());
+    for (auto& kv : held) g_radius[kv.first] = kv.second;
+    if (!held.empty()) SaveRadii();
+}
+// Follows the log (when it changes, at most every 2 s): the site named late, another save opened, a save-as or a
+// new game's first save (what is held goes to the new save's file; the unsaved file is removed). Owners too.
+static void FollowSave() {
+    const ULONGLONG now = GetTickCount64();
+    if (now < g_followAt) return;
+    g_followAt = now + 2000;
+    static std::string s_log; static ULONGLONG s_size = 0; static FILETIME s_t{};
+    const std::string log = NewestLog();
+    WIN32_FILE_ATTRIBUTE_DATA fa{};
+    if (log.empty() || !GetFileAttributesExW(W(log).c_str(), GetFileExInfoStandard, &fa)) return;
+    const ULONGLONG size = (ULONGLONG(fa.nFileSizeHigh) << 32) | fa.nFileSizeLow;
+    if (!g_atSite.empty() && log == s_log && size == s_size && CompareFileTime(&s_t, &fa.ftLastWriteTime) == 0) return;
+    s_log = log; s_size = size; s_t = fa.ftLastWriteTime;
+    const std::string site = SiteKey(ReadSite());
+    const persave::Event ev = LogSave();
+    const std::string save = persave::SaveSlug(ev.path);
+    switch (persave::Next(g_atSite, g_atSave, site, ev)) {
+    case persave::kStay: return;
+    case persave::kLoad:
+        LoadRadii(site, save);
+        if (mpown::g_online || mpown::g_open) mpown::Load();
+        return;
+    case persave::kCarry: {
+        const bool fresh = g_atSave.empty();                  // a new game's first save: move its files, not copy
+        const std::string was = g_radiiFile, ownWas = SaveFile("_owners.txt");
+        g_atSave = save; g_radiiFile = SaveFile("_curve_radii.txt");
+        const std::string ownNew = SaveFile("_owners.txt");
+        if (!g_radius.empty() || Exists(g_radiiFile) || Exists(persave::Legacy(SitesDir(), g_atSite, "_curve_radii.txt"))) SaveRadii();   // so it is never seeded
+        if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
+        else if (Exists(ownWas)) CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE);
+        if (fresh) { DeleteFileW(W(was).c_str()); DeleteFileW(W(ownWas).c_str()); }
+        ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", ev.path.c_str(), g_radius.size(), g_radiiFile.c_str());
+        return;
+    }
+    }
 }
 
 // Every feature of the design shown now (the game's live sticks, or the design file) written for Civil 3D:
@@ -1145,6 +1185,7 @@ static void MoveFromDocuments() {
         } while (FindNextFileW(h, &f));
         FindClose(h);
     };
+    // the old folder held one radii / owners file per map: copied as they are (each save reads them once, persave.h)
     static const char* const kSite[] = { "_original_ground.dteg", "_original_ground.dteg.bak", "_curve_radii.txt", "_owners.txt", nullptr };
     static const char* const kDesign[] = { ".dtdesign", ".sticks.csv", "_owners.txt", nullptr };
     if (!old.empty() && GetFileAttributesW(W(old).c_str()) != INVALID_FILE_ATTRIBUTES) {
@@ -1174,7 +1215,9 @@ static void PrepareFolders() {
          "import\\   Designs other players sent you. Put their .dtdesign file here, then Ctrl+J (or IMPORT on the map) twice.\n"
          "civil3d\\  For CAD: Ctrl+E also writes LandXML feature lines, csv points and the original ground surface here.\n"
          "sites\\    Per map: <site>_original_ground.dteg (the ground as it was when the map first loaded; cut / fill\n"
-         "          measure against it), <site>_curve_radii.txt (your road bend radii), <site>_owners.txt (multiplayer).\n\n"
+         "          measure against it). Per save, in sites\\<site>\\: <save>_curve_radii.txt (your road bend radii) and\n"
+         "          <save>_owners.txt (multiplayer); unsaved_* until a new game is first saved. Older <site>_curve_radii.txt\n"
+         "          and <site>_owners.txt (one per map) are read once for a save that has none, and otherwise left alone.\n\n"
          "Keep sites\\; delete anything else whenever you like. Uninstalling or wiping this mod's folder deletes these files\n"
          "too: copy sites\\ somewhere safe first if you want to keep them.\n");
     note(ImportDir() + "\\README.txt",
@@ -1716,9 +1759,9 @@ static void Update(uintptr_t site) {
         s_nextSiteCheck = GetTickCount64() + 2000;           // the log names the site late: reload its files when it does
         const std::string slug = SiteKey(ReadSite()), root = SitesDir() + "\\" + slug;
         if (g_egLoaded && !g_egOn && g_egFile != root + "_original_ground.dteg") LoadEg();
-        if (g_radiiFile != root + "_curve_radii.txt") LoadRadii();
     }
-    if (site != g_site) { g_site = site; g_anchor = false; g_eg.Cancel(); g_egOn = false; g_egLoaded = false; g_areas = 0; g_undo.clear(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; g_clearBusy = false; g_clearOps.clear(); g_clearUndo.clear(); LoadRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; PrepareFolders(); }   // a new site
+    if (site != g_site) { g_site = site; g_anchor = false; g_eg.Cancel(); g_egOn = false; g_egLoaded = false; g_areas = 0; g_undo.clear(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; g_clearBusy = false; g_clearOps.clear(); g_clearUndo.clear(); ResetRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; PrepareFolders(); }   // a new site
+    FollowSave();                                             // the site and save the bend radii and owners are for
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
@@ -2564,8 +2607,18 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID) {
     ml->Log(MOD, "survey_design %s on game build %s", kModVersion, ml->version >= 3 && ml->game_id && *ml->game_id ? ml->game_id : "(unknown)");
     bool ground = DtGameInit(ml, MOD);
     gfn::Init(ml, MOD);
-    mpown::g_paths.file = [] { MakeDir(OutputRoot()); MakeDir(SitesDir()); return SiteFile("_owners.txt"); };
-    mpown::g_paths.share = [] { PrepareFolders(); return ShareDir() + "\\" + Slug(ReadSite().name) + "_owners.txt"; };
+    mpown::g_paths.file = [] {                               // per save, as the bend radii ("" until the log names the site)
+        const std::string p = SaveFile("_owners.txt"), old = persave::Legacy(SitesDir(), g_atSite, "_owners.txt");
+        if (p.empty()) return p;
+        MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
+        if (persave::Seed(g_atSave, Exists(p), Exists(old)) && CopyFileW(W(old).c_str(), W(p).c_str(), TRUE))
+            ml->Log(MOD, "group owners: %s started from the per-map %s", p.c_str(), old.c_str());
+        return p;
+    };
+    mpown::g_paths.share = [] {                              // <save>_owners.txt: a guest takes the newest *_owners.txt
+        if (g_atSite.empty()) return std::string();
+        PrepareFolders(); return ShareDir() + "\\" + (g_atSave.empty() ? Slug(ReadSite().name) : g_atSave) + "_owners.txt";
+    };
     mpown::g_paths.import = [] { return ImportDir(); };
     bool f = ml->Subscribe(MOD, ML_FRAME, (void*)&OnFrame);
     char k1[24] = "", k2[24] = "", k3[24] = "";
