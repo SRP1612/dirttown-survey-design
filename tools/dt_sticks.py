@@ -10,8 +10,9 @@ survey_design\\backups\\<name>-<date-time>.save.
 The CSV has a header row: colour,mode,x,z,elev   (mode = road or pad; game coordinates, metres)
 or, straight from Civil 3D: colour,mode,easting,northing,elev  (x = easting - E0, z = -(northing - N0));
 use the same --origin as dt_survey.py (default 0 0). "elevation" works as well as "elev".
-The mod's export adds a radius column (a road bend's radius in metres, empty for the default): it is read but not
-written to the save (radii live in the mod's own files; import the mod's .dtdesign in the game to keep them).
+The mod's export adds radius and bank columns (a road bend's radius in metres and bank in %, empty when not set):
+radius is read, bank ignored; neither is written to the save (they live in the mod's own files; import the mod's
+.dtdesign in the game to keep them).
 Or Civil 3D's own point export, PNEZD comma delimited with no header, the description naming colour and mode
 ("GREEN PAD", "BLACK ROAD"); each colour's sticks go in point-number order.
 Or a LandXML file (.xml) from Civil 3D's Output > Export to LandXML with the feature lines ticked: each feature line

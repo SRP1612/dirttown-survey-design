@@ -110,7 +110,7 @@ int main() {
               r.site == "Yard 2" && r.sticks.size() == 1 && r.sticks[0].colour == 0 && r.sticks[0].road, "share: BOM, CRLF, case, spaces, unknown keys");
         Check(stake::ReadShare("colour,mode,x,z,elev\ngreen,pad,1,2,3\ncyan,road,4,5,6", &r, &err) && r.version == 0 &&
               r.site.empty() && r.sticks.size() == 2 && r.sticks[1].colour == 7, "share: plain .sticks.csv");
-        Check(!stake::ReadShare("# Survey and Design design v3\ngreen,pad,1,2,3\n", &r, &err) && err.find("newer") != std::string::npos, "share: newer version refused");
+        Check(!stake::ReadShare("# Survey and Design design v4\ngreen,pad,1,2,3\n", &r, &err) && err.find("newer") != std::string::npos, "share: newer version refused");
         {   // bend radii: a trailing column, empty for the default; files without it still read
             stake::Share v = s; v.sticks[1].r = 25; v.sticks[2].g = 11.5; v.sticks[2].r = 7.5;
             const std::string t = stake::ShareText(v);
@@ -123,7 +123,27 @@ int main() {
                   "radius: .sticks.csv column by its header (not the ground)");
             Check(stake::ReadShare("colour,mode,x,z,elev\nblack,road,1,2,3\n", &r, &err) && r.sticks[0].r == 0, "radius: old .sticks.csv without it");
             Check(stake::ReadShare("black,road,1,2,3,4,-5\nblack,road,5,2,3,4,abc\n", &r, &err) && r.sticks[0].r == 0 && r.sticks[1].r == 0, "radius: odd values ignored");
-            Check(!stake::ReadShare("black,road,1,2,3,4,5,6\n", &r, &err), "radius: too many fields");
+            Check(!stake::ReadShare("black,road,1,2,3,4,5,6,7\n", &r, &err), "radius: too many fields");
+            {   // bend banks: an 8th column, v3; empty = not set (auto / default), 0 = set level
+                stake::Share b = v; b.sticks[0].b = 6.5; b.sticks[1].b = 0;
+                const std::string tb = stake::ShareText(b);
+                Check(tb.find("design v3") != std::string::npos && tb.find(",5.2400,,25,0\n") != std::string::npos &&
+                      tb.find(",,,6.5\n") != std::string::npos, "bank: v3, empty ground / radius before it");
+                Check(stake::ShareText(v).find("design v2") != std::string::npos && stake::ShareText(v).find(",25,") == std::string::npos, "bank: none set, still v2 and 7 columns at most");
+                stake::Share rb; std::string eb;
+                Check(stake::ReadShare(tb, &rb, &eb) && rb.version == 3 && rb.sticks[0].b == 6.5 && rb.sticks[1].b == 0 && rb.sticks[1].r == 25 &&
+                      rb.sticks[2].b < 0 && rb.sticks[2].r == 7.5, "bank: read back (6.5 set, 0 set level, none)");
+                Check(stake::ReadShare("colour,mode,x,z,elev,radius,bank\nblack,road,1,2,3,,\nblack,road,9,2,3,30,4\nblack,road,20,2,3\n", &rb, &eb) &&
+                      rb.sticks[0].b < 0 && rb.sticks[1].b == 4 && rb.sticks[1].r == 30 && rb.sticks[2].b < 0, "bank: .sticks.csv column by its header");
+                Check(stake::ReadShare("colour,mode,x,z,elev,bank,radius\nblack,road,9,2,3,5,30\n", &rb, &eb) && rb.sticks[0].b == 5 && rb.sticks[0].r == 30,
+                      "bank: header order decides");
+                Check(stake::ReadShare("black,road,1,2,3,,,-2\nblack,road,5,2,3,,,abc\nblack,road,9,2,3,,,25\n", &rb, &eb) &&
+                      rb.sticks[0].b < 0 && rb.sticks[1].b < 0 && rb.sticks[2].b < 0, "bank: odd values ignored");
+                Check(stake::ReadShare("colour,mode,x,z,elev,radius\nblack,road,9,2,3,30\n", &rb, &eb) && rb.sticks[0].b < 0, "bank: older .sticks.csv without it");
+                Check(stake::ReadShare("black,road,0,0,1\nblack,road,20,0,1,,15,3.5\nblack,road,10,0,1\n", &rb, &eb), "bank: design text reads");
+                const stake::Design db = stake::ShareDesign(rb);
+                Check(db.f.size() == 1 && db.f[0].pts.size() == 3 && db.f[0].pts[2].b == 3.5 && db.f[0].pts[1].b < 0, "bank: ShareDesign keeps it on its stick");
+            }
             // as a design file: one feature per colour, area -1, the road in link order with each stick's radius on it
             Check(stake::ReadShare("black,road,0,0,1\nblack,road,20,0,1,,15\nblack,road,10,0,1\ngreen,pad,0,5,1\n", &r, &err), "radius: design text reads");
             const stake::Design d = stake::ShareDesign(r);

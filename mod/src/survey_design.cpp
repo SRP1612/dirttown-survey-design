@@ -430,12 +430,15 @@ static uint64_t BendKey(int area, size_t fi, const stake::P& q) {
 }
 // a bend's radius when not the default: the one chosen here, else a share file's (design file); 0 = the default
 static double ChosenR(int area, size_t fi, const stake::P& q) { auto it = g_radius.find(BendKey(area, fi, q)); return it != g_radius.end() ? it->second : q.r; }
+// a bend's bank in % when the player set it (here, or a share file's for a design file); -1 = not set
+static double ChosenBank(int area, size_t fi, const stake::P& q) { auto it = g_bankE.find(BendKey(area, fi, q)); return it != g_bankE.end() ? it->second : q.b; }
 // a bend's bank in %: the player's (Ctrl+Num9 / Ctrl+Num3: "set"), else from the design speed and its radius R
 // ("auto"), else the "bank percent" setting ("default"). how (may be null): 0 default, 1 auto, 2 set
 enum { kBankDefault = 0, kBankAuto = 1, kBankSet = 2 };
 static double BendBank(int area, size_t fi, const stake::P& q, double R, int* how = nullptr) {
     auto it = g_bankE.find(BendKey(area, fi, q));
     if (it != g_bankE.end()) { if (how) *how = kBankSet; return it->second; }
+    if (q.b >= 0) { if (how) *how = kBankSet; return q.b; }  // a share file's (design file)
     if (g_speed > 0) { if (how) *how = kBankAuto; return bank::AutoPct(g_speed, R, g_eMax); }
     if (how) *how = kBankDefault;
     return g_bankPct;
@@ -1126,7 +1129,7 @@ static void ExportDesign() {
     stake::Share share; share.site = si.name; share.mod = kModVersion; share.source = si.source; share.sourceHash = FileHash(si.sourceAbs);
     { DtMap m{}; if (g_site && DtMapRect(g_site, &m)) share.map = {m.w, m.h, m.ox, m.oz, double(m.cell)}; }   // the .dtdesign: the same sticks, for another player
     { char b[32]; snprintf(b, sizeof b, "%04d-%02d-%02d %02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute); share.exported = b; }
-    fprintf(g, "colour,mode,x,z,elev,radius\n");         // radius: a bend's, empty for the default
+    fprintf(g, "colour,mode,x,z,elev,radius,bank\n");    // radius: a bend's, empty for the default; bank: its set bank %, empty when not set
     int pn = 1, single = 0;
     // a design file's features get the game colour their name holds ("Green pad"), else the next unused colour,
     // so the .sticks.csv always imports with dt_sticks.py
@@ -1180,10 +1183,11 @@ static void ExportDesign() {
             fprintf(c, "%d,%.4f,%.4f,%.4f,%s\n", pn++, -pts[i].z + g_n0, pts[i].x + g_e0, pts[i].y, desc.c_str());
             if (!stickCol.empty()) {
                 const double r = ft.pad ? 0 : ChosenR(ft.area, size_t(&ft - g_design.f.data()), pts[i]);   // the bend's radius travels with it
-                char rs[32] = ""; if (r > 0) snprintf(rs, sizeof rs, "%g", r);
-                fprintf(g, "%s,%s,%.4f,%.4f,%.4f,%s\n", stickCol.c_str(), ft.pad ? "pad" : "road", pts[i].x, pts[i].z, pts[i].y, rs);
+                const double bk = ft.pad ? -1 : ChosenBank(ft.area, size_t(&ft - g_design.f.data()), pts[i]);   // and its bank, when set
+                char rs[32] = "", bs[32] = ""; if (r > 0) snprintf(rs, sizeof rs, "%g", r); if (bk >= 0) snprintf(bs, sizeof bs, "%g", bk);
+                fprintf(g, "%s,%s,%.4f,%.4f,%.4f,%s,%s\n", stickCol.c_str(), ft.pad ? "pad" : "road", pts[i].x, pts[i].z, pts[i].y, rs, bs);
                 share.sticks.push_back({ck & 7, !ft.pad, pts[i].x, pts[i].z, pts[i].y});
-                share.sticks.back().r = r;
+                share.sticks.back().r = r; share.sticks.back().b = bk;
                 {                                      // the ground under it: the original where captured, else now
                     float gy = 0; stake::ShareStick& k = share.sticks.back();
                     if (g_eg.Result().Valid() && !g_eg.Result().Empty() && g_eg.Result().Height(float(k.x), float(k.z), &gy) && std::isfinite(gy)) k.g = gy;
@@ -1223,10 +1227,10 @@ static void ExportDesign() {
 // second press within 10 s plants it through the game's stick tool, 64 sticks a frame: each colour in the file is
 // cleared first, then planted, its pad / road mode set. One undo step takes it all back.
 static stake::Share g_imp; static std::string g_impFile; static FILETIME g_impTime = {}; static ULONGLONG g_impArm = 0;
-struct ImpOp { int area; bool pull; stake::Stick old; double x, z, y; bool road; double r = 0; };   // pull: old; plant: x z y, r its bend radius
+struct ImpOp { int area; bool pull; stake::Stick old; double x, z, y; bool road; double r = 0; double b = -1; };   // pull: old; plant: x z y, r its bend radius, b its set bank %
 static std::vector<ImpOp> g_impOps; static size_t g_impAt = 0; static ULONGLONG g_impSaid = 0;
 static std::vector<Was> g_impAdded, g_impRemoved;           // the undo step: added first (pulled), then removed (planted back)
-static int g_impPlanted[8], g_impSkipped[8], g_impPulled = 0; static bool g_impMode[8], g_impRadii = false;
+static int g_impPlanted[8], g_impSkipped[8], g_impPulled = 0; static bool g_impMode[8], g_impRadii = false, g_impBanks = false;
 static std::string g_impBake;                                // a bake (BakeRoad) using the import's planting: the road's name   // radii: some set (save them at the end)
 static std::string ImportDir() { return OutputRoot() + "\\import"; }   // designs other players sent: Ctrl+J reads them
 static std::string ShareDir() { return OutputRoot() + "\\share"; }     // your designs, to send: Ctrl+E writes them
@@ -1327,6 +1331,7 @@ static void EndImport(bool stopped) {
     }
     g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear();
     if (g_impRadii) { g_impRadii = false; SaveRadii(); }
+    if (g_impBanks) { g_impBanks = false; SaveBank(); }
     if (!g_impBake.empty()) {                                 // a bake: one colour, planted as a pad
         int col = 0; for (int a = 0; a < 8; a++) if (g_impPlanted[a] || g_impSkipped[a]) col = a;
         const std::string road = g_impBake; g_impBake.clear();
@@ -1351,7 +1356,7 @@ static void StartImport() {
             for (size_t k = 0, n = (ar[a].e - ar[a].b) / 24; k < n; k++) {
                 stake::Stick cur; if (PeekStick((const stake::Stick*)ar[a].b + k, &cur)) g_impOps.push_back({a, true, cur, 0, 0, 0, false});
             }
-        for (auto& k : g_imp.sticks) if (k.colour == a) g_impOps.push_back({a, false, {}, k.x, k.z, k.y, road[a], k.r});
+        for (auto& k : g_imp.sticks) if (k.colour == a) g_impOps.push_back({a, false, {}, k.x, k.z, k.y, road[a], k.r, k.b});
     }
     // the colour's mode before the pulls, for undo
     int mode[8]; for (int a = 0; a < 8; a++) mode[a] = -1;
@@ -1377,6 +1382,7 @@ static void StepImport() {
         g_impPlanted[o.area]++;
         if (got) g_impAdded.push_back(w);
         if (got && o.r > 0) { stake::P q{}; q.id = w.old.id; g_radius[BendKey(o.area, 0, q)] = o.r; g_impRadii = true; }   // the game gave it its id
+        if (got && o.b >= 0) { stake::P q{}; q.id = w.old.id; g_bankE[BendKey(o.area, 0, q)] = std::min(o.b, 20.0); g_impBanks = true; }   // and its bank
         if (!g_impMode[o.area]) { g_impMode[o.area] = true; gfn::StickOp m; m.area = uint8_t(o.area); m.kind = gfn::kMode; m.road = o.road ? 1 : 0; gfn::Edit(g_areas, m); }
     }
     if (g_impAt >= g_impOps.size()) { EndImport(false); return; }

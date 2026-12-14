@@ -48,7 +48,7 @@ inline FILE* Open(const std::string& u8, const char* mode) {
 #endif
 }
 
-struct P { double x, z, y; int n = 0; uint32_t id = 0; double r = 0; }; // n: the stick's number in the game (placing order), 0 = none; r: a share file's bend radius, 0 = the default
+struct P { double x, z, y; int n = 0; uint32_t id = 0; double r = 0; double b = -1; }; // n: the stick's number in the game (placing order), 0 = none; r: a share file's bend radius, 0 = the default; b: its bend bank in %, -1 = not set (auto / the default)
 // area: the game's colour 0-7 (live / save sticks). A shaped pad (ShapePad): pts = the hull ring (ring of them) then the
 // sticks inside it, and tri = the triangles over all of them (indices into pts).
 struct Feature {
@@ -399,15 +399,17 @@ inline Design LoadSticks(const std::string& path) {
 //   # colour,mode,x,z,y[,ground[,radius]] (game coordinates: x east, z south, y height)
 //   green,pad,10.0000,-20.0000,5.2400
 //   black,road,40.0000,-20.0000,6.1000,,25
-// The plain .sticks.csv of the export (colour,mode,x,z,elev,radius with a header row) reads the same way; its header
-// names the columns. radius: a road bend's chosen radius in metres, empty for the default. A file with a radius is
-// written as v2, so a mod from before radii says "update the mod" instead of refusing the row.
+// The plain .sticks.csv of the export (colour,mode,x,z,elev,radius,bank with a header row) reads the same way; its
+// header names the columns. radius: a road bend's chosen radius in metres, empty for the default. A file with a radius
+// is written as v2, so a mod from before radii says "update the mod" instead of refusing the row. bank: a bend's bank
+// in % the player set (0 = set level), empty when not set (auto from the design speed, or the default); a file with
+// a bank is v3 (an 8th column, which a v2 reader would refuse as a bad row).
 // g: the ground under the stick when it was exported (the original ground where captured), NaN if unknown; with
 // the map's terrain grid (cells, origin, cell size) it lets an import tell the same terrain from another map
-struct ShareStick { int colour = 0; bool road = false; double x = 0, z = 0, y = 0, g = std::numeric_limits<double>::quiet_NaN(), r = 0; };   // r: bend radius, 0 = the default
+struct ShareStick { int colour = 0; bool road = false; double x = 0, z = 0, y = 0, g = std::numeric_limits<double>::quiet_NaN(), r = 0, b = -1; };   // r: bend radius, 0 = the default; b: bend bank %, -1 = not set
 struct ShareMap { long long w = 0, h = 0, ox = 0, oz = 0; double cell = 0; bool Known() const { return w > 0 && h > 0 && cell > 0; } };
 struct Share { int version = 0; std::string site, exported, mod, source, sourceHash; ShareMap map; std::vector<ShareStick> sticks; };   // source: the map file (sites-relative), sourceHash: its FNV-1a 64
-inline const int kShareVersion = 2;                  // v2: the radius column
+inline const int kShareVersion = 3;                  // v2: the radius column; v3: the bank column
 
 inline int ColourIndex(const std::string& name) {
     const std::string l = Lower(name);
@@ -415,26 +417,28 @@ inline int ColourIndex(const std::string& name) {
     return -1;
 }
 inline std::string ShareText(const Share& s) {
-    bool radii = false; for (auto& k : s.sticks) radii |= k.r > 0;
-    std::string o = "# Survey and Design design v" + std::string(radii ? "2" : "1") + "\n";
+    bool radii = false, banks = false; for (auto& k : s.sticks) { radii |= k.r > 0; banks |= k.b >= 0; }
+    std::string o = "# Survey and Design design v" + std::string(banks ? "3" : radii ? "2" : "1") + "\n";
     if (!s.site.empty()) o += "site " + s.site + "\n";
     if (!s.exported.empty()) o += "exported " + s.exported + "\n";
     if (!s.mod.empty()) o += "mod " + s.mod + "\n";
     char b[160];
     if (s.map.Known()) { snprintf(b, sizeof b, "map %lld %lld %lld %lld %g\n", s.map.w, s.map.h, s.map.ox, s.map.oz, s.map.cell); o += b; }
     if (!s.source.empty()) o += "source " + (s.sourceHash.empty() ? std::string("-") : s.sourceHash) + " " + s.source + "\n";
-    o += "# colour,mode,x,z,y[,ground[,radius]] (game coordinates: x east, z south, y height; ground under the stick; bend radius)\n";
+    o += "# colour,mode,x,z,y[,ground[,radius[,bank]]] (game coordinates: x east, z south, y height; ground under the stick; bend radius; bend bank %)\n";
     for (auto& k : s.sticks) {
         snprintf(b, sizeof b, "%s,%s,%.4f,%.4f,%.4f", Lower(kStickCol[k.colour & 7]).c_str(), k.road ? "road" : "pad", k.x, k.z, k.y); o += b;
-        if (std::isfinite(k.g) || k.r > 0) { if (std::isfinite(k.g)) { snprintf(b, sizeof b, ",%.3f", k.g); o += b; } else o += ","; }
-        if (k.r > 0) { snprintf(b, sizeof b, ",%g", k.r); o += b; }
+        const bool bk = k.b >= 0;
+        if (std::isfinite(k.g) || k.r > 0 || bk) { if (std::isfinite(k.g)) { snprintf(b, sizeof b, ",%.3f", k.g); o += b; } else o += ","; }
+        if (k.r > 0 || bk) { if (k.r > 0) { snprintf(b, sizeof b, ",%g", k.r); o += b; } else o += ","; }
+        if (bk) { snprintf(b, sizeof b, ",%g", k.b); o += b; }
         o += "\n";
     }
     return o;
 }
 // false with *err ("line 7: ...") on anything it cannot trust; nothing half-read is returned
 inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
-    Share s; int mode[8] = {-1, -1, -1, -1, -1, -1, -1, -1}, gi = 5, ri = 6;   // the ground / radius columns (a header names them)
+    Share s; int mode[8] = {-1, -1, -1, -1, -1, -1, -1, -1}, gi = 5, ri = 6, bi = 7;   // the ground / radius / bank columns (a header names them)
     auto trim = [](std::string v) {
         size_t a = v.find_first_not_of(" \t\r"), b = v.find_last_not_of(" \t\r");
         return a == std::string::npos ? std::string() : v.substr(a, b - a + 1);
@@ -472,11 +476,11 @@ inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
         for (size_t a = 0;;) { size_t c = l.find(',', a); f.push_back(trim(l.substr(a, c == std::string::npos ? std::string::npos : c - a))); if (c == std::string::npos) break; a = c + 1; }
         const std::string f0 = Lower(f[0]);
         if (f0 == "colour" || f0 == "color") {                // the .sticks.csv header
-            gi = ri = -1;
-            for (size_t c = 5; c < f.size(); c++) { const std::string h = Lower(f[c]); if (h == "ground") gi = int(c); else if (h == "radius") ri = int(c); }
+            gi = ri = bi = -1;
+            for (size_t c = 5; c < f.size(); c++) { const std::string h = Lower(f[c]); if (h == "ground") gi = int(c); else if (h == "radius") ri = int(c); else if (h == "bank") bi = int(c); }
             continue;
         }
-        if (f.size() < 5 || f.size() > 7) return fail(line, "expected colour,mode,x,z,y");
+        if (f.size() < 5 || f.size() > 8) return fail(line, "expected colour,mode,x,z,y");
         ShareStick k;
         if ((k.colour = ColourIndex(f[0])) < 0) return fail(line, "unknown colour \"" + f[0] + "\"");
         const std::string m = Lower(f[1]);
@@ -496,6 +500,7 @@ inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
         };
         k.g = opt(gi, -1e4, 1e4);                             // the ground under it
         if (const double r = opt(ri, 0, 1e4); std::isfinite(r)) k.r = r;   // a bend's radius
+        if (const double e = opt(bi, -1e-9, 20 + 1e-9); std::isfinite(e)) k.b = std::clamp(e, 0.0, 20.0);   // its bank (%), 0 = set level
         if (std::fabs(k.x) >= 1e5 || std::fabs(k.z) >= 1e5 || std::fabs(k.y) >= 1e4) return fail(line, "a stick far off the map");
         if (mode[k.colour] >= 0 && mode[k.colour] != int(k.road)) return fail(line, std::string(kStickCol[k.colour]) + " is both a pad and a road");
         mode[k.colour] = int(k.road);
@@ -513,7 +518,7 @@ inline Design ShareDesign(const Share& s) {
     Design d;
     for (int a = 0; a < 8; a++) {
         Feature ft; ft.area = -1;
-        for (auto& k : s.sticks) if (k.colour == a) { P q{k.x, k.z, k.y}; q.n = int(ft.pts.size() + 1); q.r = k.r; ft.pts.push_back(q); ft.pad = !k.road; }
+        for (auto& k : s.sticks) if (k.colour == a) { P q{k.x, k.z, k.y}; q.n = int(ft.pts.size() + 1); q.r = k.r; q.b = k.b; ft.pts.push_back(q); ft.pad = !k.road; }
         if (ft.pts.empty()) continue;
         ft.name = std::string(kStickCol[a]) + (ft.pad ? " pad" : " road");
         if (!ft.pad && ft.pts.size() > 1) { std::vector<P> o; for (size_t k : GameRoadOrder(ft.pts)) o.push_back(ft.pts[k]); ft.pts.swap(o); }
