@@ -335,3 +335,7 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
   to the receiver's speed setting). ReadShare takes 5-8 columns, header by name; import sets g_bankE on the new ids
   and SaveBank()s. Older mods refuse a v3 file with "update the mod".
 - Commits: 1914c89 (auto bank; rebased by another thread from 432754f), 2469085 (bake), 7bfed37 (shares).
+- Map toolbar groups (2026-12-14): mapview.h `ToolGroup(label, full, &used, newRow, fitW)` draws a muted label column
+  (width of "SHARE") and sets `ToolIndent()` so Tool's wraps line up past it. Rows: VIEW | SHARE (same row when it
+  fits, with a divider), SHOW (Step moved next to Contours), EDIT (Edit first; the edit tools follow on that row).
+  Button labels unchanged (tests click by label). TESTING.md TB1-TB3.

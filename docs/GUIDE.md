@@ -233,27 +233,28 @@ The line under the map reads out position and ground height at the cursor, plus 
 
 ### The toolbar
 
-Hover over a button for a tip.
+Hover over a button for a tip. The buttons sit in labelled groups: **VIEW** and **SHARE** share the top row,
+then **SHOW**, then **EDIT**. A group that runs out of room wraps under its own buttons.
 
-| Button | What it does |
-|---|---|
-| **Centre on me** | Follows you until you pan or zoom |
-| **Fit design** | Zooms to show every stick |
-| **Contours** | Ground contours (brown) |
-| **Proposed** | Design surface contours (purple) |
-| **Cut / fill** | Tints the design: red = cut, blue = fill, green = on grade |
-| **vs now** / **vs original** | Compares cut/fill with the ground as it is (what is left to dig) or with the original ground (the whole job). Shown once original ground is captured. |
-| **Shade: classic / smooth / bands** | Tint style (Section 6) |
-| **Band 0.1 / 0.25 / 0.5** | Depth step for banded shading and C/F lines |
-| **C/F lines** | Contour lines of cut and fill depth |
-| **Curves** | Road curves and their rings |
-| **Bank diagram** | Cross-slope chart for the selected road (Section 7) |
-| **Step** | Contour interval: auto, 0.5, 1, 2 or 5 m. `Step 0.5 > 2` means you are zoomed too far out for 0.5 m, so 2 m is drawn. |
-| **EDIT** | Opens the editing toolbar |
-| **EXPORT** | Saves your design to share (same as **Ctrl+E**) |
-| **IMPORT** | Lists designs in `import\` to plant |
-| **FILES** | Opens the mod's folder in Explorer |
-| **HOW TO SHARE** | Shows step-by-step sharing instructions |
+| Group | Button | What it does |
+|---|---|---|
+| VIEW | **Centre on me** | Follows you until you pan or zoom |
+| VIEW | **Fit design** | Zooms to show every stick |
+| SHARE | **Export** | Saves your design to share (same as **Ctrl+E**) |
+| SHARE | **Import** | Lists designs in `import\` to plant |
+| SHARE | **Files** | Opens the mod's folder in Explorer |
+| SHARE | **How to share** | Shows step-by-step sharing instructions |
+| SHOW | **Contours** | Ground contours (brown) |
+| SHOW | **Step** | Contour interval: auto, 0.5, 1, 2 or 5 m. `Step 0.5 > 2` means you are zoomed too far out for 0.5 m, so 2 m is drawn. |
+| SHOW | **Proposed** | Design surface contours (purple) |
+| SHOW | **Cut / fill** | Tints the design: red = cut, blue = fill, green = on grade |
+| SHOW | **vs now** / **vs original** | Compares cut/fill with the ground as it is (what is left to dig) or with the original ground (the whole job). Shown once original ground is captured. |
+| SHOW | **Shade: classic / smooth / bands** | Tint style (Section 6) |
+| SHOW | **Band 0.1 / 0.25 / 0.5** | Depth step for banded shading and C/F lines |
+| SHOW | **C/F lines** | Contour lines of cut and fill depth |
+| SHOW | **Curves** | Road curves and their rings |
+| SHOW | **Bank diagram** | Cross-slope chart for the selected road (Section 7) |
+| EDIT | **Edit** | First on its row; turns editing on, and the editing tools follow it on the same row |
 
 ### The legend (top left)
 

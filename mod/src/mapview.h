@@ -987,11 +987,47 @@ inline const char* const kColourNames[8] = {"Red", "Blue", "Yellow", "Green", "B
 
 // a toolbar button, on the same row while it fits; minW (a label's width) keeps a button whose label changes from
 // moving the ones after it; newRow starts a row
+// the toolbar is labelled groups (VIEW, SHARE, SHOW, EDIT): a group's buttons that wrap start under its first
+// button, past the label column, so the labels stand alone on the left
+inline float& ToolIndent() { static float v = 0; return v; }
+inline float ToolLabelW() {                                // the label column: as wide as the widest label
+    paper::Font f(paper::fBold, paper::kCaps);
+    return std::ceil(ImGui::CalcTextSize("SHARE").x) + 10 * paper::S();
+}
 inline bool Tool(const char* label, bool on, float full, float* used, const char* minW = nullptr, bool newRow = false) {
     const float k = paper::S(), gap = 5 * k, w = std::max(paper::ButtonW(label), minW ? paper::ButtonW(minW) : 0.f);
     if (*used > 0 && !newRow && *used + gap + w <= full) { ImGui::SameLine(0, gap); *used += gap + w; }
-    else *used = w;
+    else {
+        const float ind = ToolIndent();
+        if (ind > 0) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ind);
+        *used = ind + w;
+    }
     return paper::Button(label, ImVec2(w, 0), on, paper::kCaps, std::floor(26 * k));
+}
+// starts a group: on a new row, or after the last group on this row (with a divider) when the label and its
+// first button (fitW wide) still fit
+inline void ToolGroup(const char* label, float full, float* used, bool newRow, float fitW = 0) {
+    using namespace paper;
+    const float k = S(), h = std::floor(26 * k), lw = ToolLabelW(), sep = 18 * k;
+    ToolIndent() = 0;
+    if (*used > 0 && !newRow && *used + sep + lw + fitW <= full) {
+        ImGui::SameLine(0, sep);
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const float x = std::floor(p.x - sep * 0.5f);
+        ImGui::GetWindowDrawList()->AddLine(ImVec2(x, p.y + 3 * k), ImVec2(x, p.y + h - 3 * k), Col(kInk, 0.35f), Px(2));
+        *used += sep + lw;
+    } else {
+        if (*used > 0) ImGui::Dummy(ImVec2(0, 2 * k));    // a little air between rows of groups
+        *used = lw;
+    }
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    {
+        Font f(fBold, kCaps);
+        const ImVec2 ts = ImGui::CalcTextSize(label);
+        ImGui::GetWindowDrawList()->AddText(ImVec2(p.x, p.y + std::floor((h - ts.y) * 0.5f)), kMuted, label);
+    }
+    ImGui::Dummy(ImVec2(lw - 5 * k, h));                  // Tool's own 5 px gap makes up the rest
+    ToolIndent() = lw;                                     // buttons that wrap line up past the label column
 }
 
 // a scrolling region on the paper (no background of its own): as tall as its content, up to maxH
@@ -1069,9 +1105,27 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         {
             const float full = ImGui::GetContentRegionAvail().x;
             float used = 0;
+            ToolGroup("VIEW", full, &used, true);
             if (Tool("Centre on me", st.follow, full, &used)) st.follow = true; Tip("Keep the map centred on you as you move.");
             if (Tool("Fit design", false, full, &used)) { fit = true; st.follow = false; } Tip("Zoom to show every stick.");
+            ToolGroup("SHARE", full, &used, false, ButtonW("Export"));
+            if (Tool("Export", false, full, &used)) st.events.push_back(MapEvent{MapEvent::Export});
+            Tip("Save the sticks (Ctrl+E): a share file in the share folder (send it to another player) and Civil 3D files in the civil3d folder.");
+            if (Tool("Import##imp", st.importOpen, full, &used)) { st.importOpen = !st.importOpen; if (st.importOpen) st.events.push_back(MapEvent{MapEvent::ImportScan}); }
+            Tip("Plant a design another player sent you: lists the .dtdesign files in the import folder (FILES opens it), with the map each was made on. Num0 undoes an import.");
+            if (Tool("Files", false, full, &used)) st.events.push_back(MapEvent{MapEvent::Folder});
+            Tip("Open the mod's folder in Explorer: share (your exports to send), import (designs you were sent), civil3d (CAD files).");
+            if (Tool("How to share##help", st.helpOpen, full, &used)) st.helpOpen = !st.helpOpen;
+            Tip("Step by step: how to send your design to a friend, and how to plant one a friend sent you.");
+            ToolGroup("SHOW", full, &used, true);
             if (Tool("Contours", st.contours, full, &used)) st.contours = !st.contours; Tip("Ground contours (brown). The step button sets the interval.");
+            static const char* const steps[5] = {"Step auto##step", "Step 0.5##step", "Step 1##step", "Step 2##step", "Step 5##step"};
+            st.step = std::clamp(st.step, 0, 4);
+            char stepLab[40];                              // the interval asked for, and the one drawn when that is coarser
+            if (st.step > 0 && st.egStep > st.egWant + 1e-9 && st.egWant > 0) snprintf(stepLab, sizeof stepLab, "%.*s > %g##step", int(strcspn(steps[st.step], "#")), steps[st.step], st.egStep);
+            else snprintf(stepLab, sizeof stepLab, "%s", steps[st.step]);
+            if (Tool(stepLab, false, full, &used, "Step 0.5 > 0.5")) st.step = (st.step + 1) % 5;
+            Tip("Contour interval. Auto picks one from the zoom. \"0.5 > 2\": too many lines to draw at this zoom, so 2 m lines are shown; zoom in for 0.5 m.");
             if (Tool("Proposed", st.proposed, full, &used)) st.proposed = !st.proposed; Tip("Design contours (purple): the surface the sticks make.");
             if (Tool("Cut / fill", st.tint, full, &used)) st.tint = !st.tint; Tip("Tint the design: red = cut (ground above design), blue = fill.");
             if (in.original) {                                 // always there with a capture, so nothing after it moves
@@ -1099,23 +1153,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (Tool("Curves", st.curves, full, &used)) st.curves = !st.curves; Tip("Road bends: PC / PT points and curve rings.");
             if (Tool("Bank diagram##se", st.bankPanel, full, &used)) st.bankPanel = !st.bankPanel;
             Tip("Superelevation diagram of the selected road: the cross-slope of its left and right edges along it, with the PC / PT and where each bank starts (level) and is full.");
-            static const char* const steps[5] = {"Step auto##step", "Step 0.5##step", "Step 1##step", "Step 2##step", "Step 5##step"};
-            st.step = std::clamp(st.step, 0, 4);
-            char stepLab[40];                              // the interval asked for, and the one drawn when that is coarser
-            if (st.step > 0 && st.egStep > st.egWant + 1e-9 && st.egWant > 0) snprintf(stepLab, sizeof stepLab, "%.*s > %g##step", int(strcspn(steps[st.step], "#")), steps[st.step], st.egStep);
-            else snprintf(stepLab, sizeof stepLab, "%s", steps[st.step]);
-            if (Tool(stepLab, false, full, &used, "Step 0.5 > 0.5")) st.step = (st.step + 1) % 5;
-            Tip("Contour interval. Auto picks one from the zoom. \"0.5 > 2\": too many lines to draw at this zoom, so 2 m lines are shown; zoom in for 0.5 m.");
+            ToolGroup("EDIT", full, &used, true);
             if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); st.clearArm = -1; }
             Tip("Edit sticks on the map: drag to move (Shift snaps to a curve ring), right-click to add, middle-click or Delete to remove. Num0 undoes.");
-            if (Tool("Export", false, full, &used)) st.events.push_back(MapEvent{MapEvent::Export});
-            Tip("Save the sticks (Ctrl+E): a share file in the share folder (send it to another player) and Civil 3D files in the civil3d folder.");
-            if (Tool("Import##imp", st.importOpen, full, &used)) { st.importOpen = !st.importOpen; if (st.importOpen) st.events.push_back(MapEvent{MapEvent::ImportScan}); }
-            Tip("Plant a design another player sent you: lists the .dtdesign files in the import folder (FILES opens it), with the map each was made on. Num0 undoes an import.");
-            if (Tool("Files", false, full, &used)) st.events.push_back(MapEvent{MapEvent::Folder});
-            Tip("Open the mod's folder in Explorer: share (your exports to send), import (designs you were sent), civil3d (CAD files).");
-            if (Tool("How to share##help", st.helpOpen, full, &used)) st.helpOpen = !st.helpOpen;
-            Tip("Step by step: how to send your design to a friend, and how to plant one a friend sent you.");
             if (!st.edit) { st.clearAllArm = false; st.all = AllDrag(); }   // EDIT off disarms CLEAR ALL, drops a held design
             if (st.edit) {
                 // the colour a right-click adds to: as the selected stick, or one of the 8 (an empty one starts a new
@@ -1126,7 +1166,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 char lab[64];
                 if (st.addColour < 0) snprintf(lab, sizeof lab, "Add to: as selected  v##add");
                 else snprintf(lab, sizeof lab, "Add to: %s  v##add", kColourNames[st.addColour]);
-                const bool openList = Tool(lab, st.addColour >= 0, full, &used, "Add to: as selected  v", true);
+                const bool openList = Tool(lab, st.addColour >= 0, full, &used, "Add to: as selected  v");
                 const ImVec2 r0 = ImGui::GetItemRectMin(), r1 = ImGui::GetItemRectMax();
                 Tip("The colour a right-click adds a stick to. Pick an empty colour to start a new pad or road.");
                 if (st.addColour >= 0) {
@@ -1218,6 +1258,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     }
                 }
             }
+            ToolIndent() = 0;
         }
 
         // ---- the HOW TO SHARE slip: plain steps for sending a design and planting one

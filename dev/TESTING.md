@@ -1,60 +1,31 @@
 # In-game test checklist
 
 Tick items as you go (`[x]`). Make an F8 dump when something looks wrong and note the item number.
-Before you start: Num Lock on; load a site with some grade sticks; `stakeout from = sticks` in
-`<game folder>\mod_configs\survey_design.ini`.
+Before you start: Num Lock on; load a site with some grade sticks (`stakeout from = sticks` is now the default in
+`<game folder>\mod_configs\survey_design.ini`).
 
 Status key: **new** = never tried in game; **retest** = changed since you last tried it.
 Everything under Done passed on the old build (5c25db8fe242); G1-G7 check the main parts again on the new one.
+Per-save files: bend radii, banks and group owners live in `mods\survey_design\sites\<site>\<save>_*.txt`
+(`unsaved_*` for a new game before its first save).
 
-## Release 0.7.0 gate (do these before uploading)
+## Release 0.7.0 check (released 2026-12-14; confirm on the shipped zip)
 Anyone testing can tick items here and add notes (what you saw, game build, F8 dump name).
 Install from `dist\survey_design-0.7.0.zip` into the clean game folder (game closed), then:
 - [ ] R0. `modloader.log` has `survey_design: survey_design 0.7.0 on game build 25c710534b58` (startup line).
-- [ ] G2, G7, CI1, CI2, CM8, IS3, MA1, MA2, MA6, L1 below.
 - [ ] R1. Map EDIT > ADD TO list opens with no Dear ImGui "Missing PopFont()" box.
 - [ ] R2. Default settings, a road with bends: no banked ribbon or BANK changes appear (bank 0 %, design speed off).
-- [ ] R3. Ctrl+Num6 on a 3+ stick road: a pad appears in the first empty colour; one Num0 removes it all; the pad does
-          not vanish on save / reload.
+- [ ] R3. Ctrl+Num6 on a 3+ stick road: a pad appears in the first empty colour; one Num0 removes it all; the pad
+      does not vanish on save / reload.
+- [ ] R4. **new** The installed `mods\survey_design` has `docs\GUIDE.pdf` and `docs\KEYS.txt`, the README / CHANGELOG
+      open as .txt in Notepad with normal line breaks, and no `dt_survey.py` / `dt_sticks.py` (they are in the
+      separate tools zip).
+- [ ] R5. G2, G7, CI1, CI2, CM8, IS3, MA1, MA2, MA6, L1 below.
+
 Everything else (B*, P*, S*, CM1-7, IS1-2, MA3-7, L2) can ship; B*, P* and S* are marked experimental in the docs.
 
-## Clean install (2026-12-13 late; do these first)
-- CI1. Load a site with NO grade sticks (or clear them), Ctrl+J a .dtdesign: no "plant one stick first"; modloader.log
-       says "sticks: ... (none planted yet)"; only the file's colours appear, no stray stick.
-- CI2. Fresh mod_configs\survey_design.ini (delete it): stakeout from = sticks; import and map EDIT work at once.
-
-## Custom maps (new, built + installed 2026-12-13 late, not yet tried)
-Built: per-map files are keyed by the map's FOLDER (`flower_hill`, `valley`, `test_site`) from the game log's
-`N row(s) from <path>'s recipe` line (the display name only when the log names no file). Beside each
-`<map>_original_ground.dteg` is `<map>_original_ground.source.txt` (map file, its hash, map rectangle); a mismatch on
-load = "this map has changed since it was captured", the snapshot is NOT used, Ctrl+L captures afresh (old kept as .bak).
-Stock maps live inside data.pack (no file to hash): for them only the map file path and rectangle are compared (Valley's
-path changed with the 12-13 update: versions/9f2e.../valley.toml -> valley/valley.toml). `.dtdesign` gains
-`source <hash> <map file>`; import adds "(made on another version of this map)" / "(made on map X)".
-Setup: a packaged site (the loader copies `mods\<mod>\sites\<site>\<site>.toml` into your profile's sites folder,
-where the mod can hash it). Start from a site exported by the game (loader docs, MAKING_MODS) or a downloaded custom map:
-`<game folder>\mods\test_site\sites\test_site\test_site.toml`, own display name, restart; it should be on the map list.
-- CM1. Load the test site: SURVEY slip shows, HUD E/N/Elev and ground height work, Ctrl+M map shows the whole site,
-       first visit captures original ground as `sites\test_site_original_ground.dteg` + `.source.txt`
-       (source `test_site/test_site.toml`, a 16-digit hash, the map line).
-- CM2. Plant sticks, Ctrl+E export, Ctrl+J import on the test site: works as on Flower Hill; the .dtdesign has a `source` line.
-- CM3. Big map: a site TOML with a larger rectangle (2 km+): capture coarsens its spacing, no "exceeds maximum size",
-       the map view stays usable.
-- CM4. Import a Flower Hill .dtdesign on the test site: the summary says the site differs, "(made on map flower_hill)".
-- CM5. Multiplayer (if possible): a guest on the host's custom map sees the same site name and map rectangle; note which
-       sites\ file names the guest gets (log "original ground: ... from ...").
-- CM6. Change a few terrain rows in mods\test_site\...\test_site.toml (the loader re-copies it), restart, load: "this map has changed since it was
-       captured ... not used. Press Ctrl+L"; modloader.log "original ground: NOT USED ... (map file ... changed)"; cut/fill
-       and the map's vs-original layer show nothing from the old snapshot; Ctrl+L re-captures, `.bak` made; reload: no message.
-- CM7. Two sites with the same display name (test_site copied as test_site2, same name): separate
-       `sites\test_site_*` and `sites\test_site2_*` files.
-- CM8. Flower Hill / Valley: existing `flower_hill_original_ground.dteg` etc. still found (no re-capture), and a
-       `.source.txt` appears beside it on first load (adopted, no "changed" message).
-- CM9. Import a .dtdesign exported tonight before this build (no source line): imports as before, no version note.
-
-## Game update: build 25c710534b58 (do these first)
-The game updated on 2026-12-13. The **official Mod Loader 4.0.1** supports this build and is installed; the
-installed mod has addresses for the new build (built 2026-12-13 19:03). Nothing has run on it yet. Move
+## Game update: build 25c710534b58
+The game updated on 2026-12-13. The **official Mod Loader 4.0.1** supports this build and is installed. Move
 **CAEG Smooth Grading** and **Road Stake Grades** out of `mods\` until they are updated (both only work on the old
 build). If G1 or G2 fails, stop and send `<game folder>\mods\modloader.log`.
 - [x] G1. The game starts with mods on. `modloader.log` starts with `Dirt Town Mod Loader 4.0.1`, has
@@ -68,53 +39,120 @@ build). If G1 or G2 fails, stop and send `<game folder>\mods\modloader.log`.
       volumes; Num4 / Num6 on a stick moves it and the game's guide lines redraw.
 - [ ] G7. EXPORT and IMPORT on the map still work (a quick E2 + I2).
 
-## Files in the mod's folder (new; install the new build after quitting the game)
-Default `output folder` (empty). Nothing should be written to Documents / OneDrive any more.
-- [x ] F1. Load Flower Hill: a note says it copied N files from Documents\Dirt Town Surveys. `<game folder>\mods\survey_design`
-      now has `share\`, `import\`, `civil3d\`, `sites\` and `README.txt`; `sites\` holds `flower_hill_original_ground.dteg`,
-      `flower_hill_curve_radii.txt`, `valley_original_ground.dteg` and `moved_from_documents.txt`. The old Documents
-      folder is unchanged.
-- [x ] F2. The slip still shows CAPTURED Dec 13 (the snapshot loaded from `sites\`, no new capture). Load Valley: same.
-- [x ] F3. FILES on the map opens `mods\survey_design`; EXPORT writes into its `share\` and `civil3d\`. Reload: no second
-      "copied" note.
-- [x ] F4. Change a curve radius, quit and restart: it is kept (`sites\flower_hill_curve_radii.txt` updated).
+## Clean install (2026-12-13 late)
+- [ ] CI1. Load a site with NO grade sticks (or clear them), Ctrl+J a .dtdesign: no "plant one stick first";
+      modloader.log says "sticks: ... (none planted yet)"; only the file's colours appear, no stray stick.
+- [ ] CI2. Fresh `mod_configs\survey_design.ini` (delete it): stakeout from = sticks; import and map EDIT work at once.
 
-## Import picker, map check, legend (new; not yet tried)
-- [x ] I1. Export twice (two files in `share\`), copy both into `import\`. Map > **IMPORT**: a panel lists both, newest
-      first, each "same terrain" in green with site, date, sticks. IMPORT again closes it.
-- [x ] I2. **PLANT** on the older one: note says what it plants; the button reads SURE? PLANT; press again: planted.
+## Bend radii and owners per save (new; built 2026-12-14, not yet tried)
+Flower Hill, a road colour with a bend.
+- [ ] PS1. Save A: set a bend's radius (Ctrl+Num8) to e.g. 25, save. `sites\flower_hill\<save A>_curve_radii.txt`
+      exists. Load save B of the same map, set the same stick to 40, save. Reload A: 25; reload B: 40.
+- [ ] PS2. Save-as: from save A, save to a new name C. `<save C>_curve_radii.txt` appears with A's radii; changing
+      a radius in C leaves A's file alone.
+- [ ] PS3. New game on Flower Hill: set a radius before saving: `unsaved_curve_radii.txt`. First save: the radius is
+      kept under the new save's name.
+- [ ] PS4. An old save with no file of its own: its radii come from the old per-map `sites\flower_hill_curve_radii.txt`
+      once (the old file is left in place).
+- [ ] PS5. On the main menu, change nothing, quit: no new files written in `sites\`.
+- [ ] PS6. Ctrl+G owners: a change saves `sites\<site>\<save>_owners.txt` and the guests' copy `share\<save>_owners.txt`.
+
+## Bend radii in shared designs (new; built 2026-12-14, not yet tried)
+- [ ] RX1. Set a custom radius on two bends, Ctrl+E: the `.dtdesign` says `design v2` (v3 if any bank is set) and
+      those rows end in the radius; the `.sticks.csv` has a `radius` column, empty for default bends.
+- [ ] RX2. Import it (Ctrl+J twice) into another save: the bends show the same radii (slip / map card).
+- [ ] RX3. `stakeout from = design`, `design file` = that `.dtdesign` (or `.sticks.csv`): it loads, with its radii.
+
+## Map closing (new; not yet tried)
+- [ ] MC1. Map in EDIT with MOVE ALL on and CLEAR armed: close with the red X. Reopen: view mode, MOVE ALL off,
+      CLEAR not armed. Same with the map key (Ctrl+M) and while dragging a stick (the stick is dropped, not moved).
+
+## Custom maps (new, built + installed 2026-12-13 late, not yet tried)
+Built: per-map files are keyed by the map's FOLDER (`flower_hill`, `valley`, `test_site`) from the game log's
+`N row(s) from <path>'s recipe` line (the display name only when the log names no file). Beside each
+`<map>_original_ground.dteg` is `<map>_original_ground.source.txt` (map file, its hash, map rectangle); a mismatch on
+load = "this map has changed since it was captured", the snapshot is NOT used, Ctrl+L captures afresh (old kept as
+.bak). Stock maps live inside data.pack (no file to hash): for them only the map file path and rectangle are compared
+(Valley's path changed with the 12-13 update: versions/9f2e.../valley.toml -> valley/valley.toml). `.dtdesign` gains
+`source <hash> <map file>`; import adds "(made on another version of this map)" / "(made on map X)".
+Setup: a packaged site (the loader copies `mods\<mod>\sites\<site>\<site>.toml` into your profile's sites folder,
+where the mod can hash it). Start from a site exported by the game (loader docs, MAKING_MODS) or a downloaded custom
+map: `<game folder>\mods\test_site\sites\test_site\test_site.toml`, own display name, restart; it should be on the
+map list.
+- [ ] CM1. Load the test site: SURVEY slip shows, HUD E/N/Elev and ground height work, Ctrl+M map shows the whole
+      site, first visit captures original ground as `sites\test_site_original_ground.dteg` + `.source.txt`
+      (source `test_site/test_site.toml`, a 16-digit hash, the map line).
+- [ ] CM2. Plant sticks, Ctrl+E export, Ctrl+J import on the test site: works as on Flower Hill; the .dtdesign has a
+      `source` line.
+- [ ] CM3. Big map: a site TOML with a larger rectangle (2 km+): capture coarsens its spacing, no "exceeds maximum
+      size", the map view stays usable.
+- [ ] CM4. Import a Flower Hill .dtdesign on the test site: the summary says the site differs, "(made on map
+      flower_hill)".
+- [ ] CM5. Multiplayer (if possible): a guest on the host's custom map sees the same site name and map rectangle;
+      note which `sites\` file names the guest gets (log "original ground: ... from ...").
+- [ ] CM6. Change a few terrain rows in `mods\test_site\...\test_site.toml` (the loader re-copies it), restart, load:
+      "this map has changed since it was captured ... not used. Press Ctrl+L"; modloader.log "original ground: NOT
+      USED ... (map file ... changed)"; cut/fill and the map's vs-original layer show nothing from the old snapshot;
+      Ctrl+L re-captures, `.bak` made; reload: no message.
+- [ ] CM7. Two sites with the same display name (test_site copied as test_site2, same name): separate
+      `sites\test_site_*` and `sites\test_site2_*` files.
+- [ ] CM8. Flower Hill / Valley: existing `flower_hill_original_ground.dteg` etc. still found (no re-capture), and a
+      `.source.txt` appears beside it on first load (adopted, no "changed" message).
+- [ ] CM9. Import a .dtdesign exported before this build (no source line): imports as before, no version note.
+
+## Files in the mod's folder
+Default `output folder` (empty). Nothing should be written to Documents / OneDrive any more.
+- [x] F1. Load Flower Hill: a note says it copied N files from Documents\Dirt Town Surveys.
+      `<game folder>\mods\survey_design` now has `share\`, `import\`, `civil3d\`, `sites\` and `README.txt`; `sites\`
+      holds `flower_hill_original_ground.dteg`, `flower_hill_curve_radii.txt`, `valley_original_ground.dteg` and
+      `moved_from_documents.txt`. The old Documents folder is unchanged.
+- [x] F2. The slip still shows CAPTURED Dec 13 (the snapshot loaded from `sites\`, no new capture). Load Valley: same.
+- [x] F3. FILES on the map opens `mods\survey_design`; EXPORT writes into its `share\` and `civil3d\`. Reload: no
+      second "copied" note.
+- [x] F4. Change a curve radius, quit and restart: it is kept (then `sites\flower_hill_curve_radii.txt`; since 0.6.0
+      per save, see PS1).
+
+## Import picker, map check, legend
+- [x] I1. Export twice (two files in `share\`), copy both into `import\`. Map > **IMPORT**: a panel lists both,
+      newest first, each "same terrain" in green with site, date, sticks. IMPORT again closes it.
+- [x] I2. **PLANT** on the older one: note says what it plants; the button reads SURE? PLANT; press again: planted.
       Num0 undoes.
-- [x ] I3. **Wrong map**: load Valley with a Flower Hill file in `import\`: the panel says "made on another map" in
+- [x] I3. **Wrong map**: load Valley with a Flower Hill file in `import\`: the panel says "made on another map" in
       red; PLANT warns "MADE ON ANOTHER MAP ... plant anyway" (allowed if pressed twice; Num0 undoes).
-- [x ] I4. Rename the `site` line in a Flower Hill file and import on Flower Hill: still "same terrain".
-- [x ] I5. **Legend**: click a colour's **name**: it gets an outline, ADD TO shows that colour, CLEAR <colour> names it.
-      Click the **box**: world overlay hides / shows it. Tooltips say which part does what.
-- [x ] I6. **CLEAR** works on the active colour without selecting a stick first.
+- [x] I4. Rename the `site` line in a Flower Hill file and import on Flower Hill: still "same terrain".
+- [x] I5. **Legend**: click a colour's **name**: it gets an outline, ADD TO shows that colour, CLEAR <colour> names
+      it. Click the **box**: world overlay hides / shows it. Tooltips say which part does what.
+- [x] I6. **CLEAR** works on the active colour without selecting a stick first.
 
 ## Map: import list, HOW TO SHARE, closing on a new load (installed 2026-12-13 21:18)
-- [ ] IS1. IMPORT lists only files from the last 7 days, each with its date; with older files there, "n older files hidden" and ALL FILES (n) show them. Many files: the list scrolls; PLANT twice still plants the file you clicked.
+- [ ] IS1. IMPORT lists only files from the last 7 days, each with its date; with older files there, "n older files
+      hidden" and ALL FILES (n) show them. Many files: the list scrolls; PLANT twice still plants the file you clicked.
 - [ ] IS2. HOW TO SHARE (next to FILES) opens a slip with the share / import steps; Close shuts it.
-- [ ] IS3. Open the map, quit to the menu: the map closes. Start or load a game: the map is closed and the mouse works the game. modloader.log may say "site: a new load at the same address".
+- [ ] IS3. Open the map, quit to the menu: the map closes. Start or load a game: the map is closed and the mouse works
+      the game. modloader.log may say "site: a new load at the same address".
 
 ## Map: move all / clear all (new; not yet tried)
-- [ ] MA1. Map > **EDIT** > **MOVE ALL** on, drag the empty map: a ghost of every colour follows with `dE / dN`; let go:
-      all sticks move together, the game's ghost lines redraw for every colour, heights (marks) unchanged.
+- [ ] MA1. Map > **EDIT** > **MOVE ALL** on, drag the empty map: a ghost of every colour follows with `dE / dN`; let
+      go: all sticks move together, the game's ghost lines redraw for every colour, heights (marks) unchanged.
 - [ ] MA2. **Num0** once: every stick is back where it was. The selected stick is still selected after the move.
-- [ ] MA3. MOVE ALL off, **Alt**+drag a stick: the whole design moves (not just that stick). Plain drag still moves one.
+- [ ] MA3. MOVE ALL off, **Alt**+drag a stick: the whole design moves (not just that stick). Plain drag still moves
+      one.
 - [ ] MA4. Right-click or **Esc** during the drag: nothing moves. Drag toward the map edge: the ghost stops at it
       ("MAP EDGE").
 - [ ] MA5. A road with a custom curve radius (Ctrl+Num8): after MOVE ALL the radius is the same.
-- [ ] MA6. **CLEAR ALL** once: the line under the map says "press again ... (N sticks in M colours)"; wait 3 s: disarmed.
-      Twice: every stick goes. **Num0**: all come back, each colour still a pad / road as before.
+- [ ] MA6. **CLEAR ALL** once: the line under the map says "press again ... (N sticks in M colours)"; wait 3 s:
+      disarmed. Twice: every stick goes. **Num0**: all come back, each colour still a pad / road as before.
 - [ ] MA7. CLEAR ALL with 100+ sticks: no hitch; other edits during it say "wait, the sticks are being cleared".
 
 ## Ctrl+L stop (new; not yet tried)
-
-- [ ] L1. On a captured site press Ctrl+L twice (re-take starts), then Ctrl+L again after a second: it stops and says the earlier snapshot is still in use; volumes and map still use the old ground.
-- [ ] L2. Tap Ctrl+L three times fast: the third tap is ignored (re-take keeps running). A tap right after stopping is ignored too.
+- [ ] L1. On a captured site press Ctrl+L twice (re-take starts), then Ctrl+L again after a second: it stops and says
+      the earlier snapshot is still in use; volumes and map still use the old ground.
+- [ ] L2. Tap Ctrl+L three times fast: the third tap is ignored (re-take keeps running). A tap right after stopping is
+      ignored too.
 
 ## Blades follow curves, banked turns (new; not yet tried)
-Needs G1-G2 first, with CAEG Smooth Grading out of `mods\` (B7 waits for a CAEG update). Settings in `survey_design.ini`; a road colour with 3 sticks making a ~60-90 degree bend, R 15.
+Needs G1-G2 first, with CAEG Smooth Grading out of `mods\` (B7 waits for a CAEG update). Settings in
+`survey_design.ini`; a road colour with 3 sticks making a ~60-90 degree bend, R 15.
 - [ ] B1. `blades follow curves = on`. Log: "blades follow curves: ... call at +0x... hooked" six times and "the
       grade hold follows the curves". No game slowdown with the grid on.
 - [ ] B2. Grid On (G): the grid's colours along the bend now say on-grade on the yellow arc, not on the chord.
@@ -123,20 +161,21 @@ Needs G1-G2 first, with CAEG Smooth Grading out of `mods\` (B7 waits for a CAEG 
       readout near 0 on a graded arc). Then drive the old chord: it reads off-grade where the arc is away.
 - [ ] B4. A pad colour and a straight road colour: hold behaves exactly as before (log line every 30 s shows the
       curved colour count).
-- [ ] B5. `bank percent = 4`: the banked ribbon (S2) on every curve in the world, edges + arrow on the map
-      (the orange ticks were replaced by the ribbon on 2026-12-13); "bank 4%" label mid-curve. With hold on, a tilting blade
+- [ ] B5. `bank percent = 4`: the banked ribbon (S2) on every curve in the world, edges + arrow on the map (the orange
+      ticks were replaced by the ribbon on 2026-12-13); "bank 4%" label mid-curve. With hold on, a tilting blade
       tilts outside-up on the arc (survey: outside edge ~4 cm/m higher), level again 20 m past the PT.
 - [ ] B6. Move a stick of the curved colour (Num4 or the map): within a frame the hold follows the new curve; with
       `blades follow curves = off` the hold goes back to the chords at once.
-- [ ] B7. *(skip until CAEG Smooth Grading supports the new build)* CAEG on (F7): the curved colour follows this mod's arc; another road colour still gets CAEG's smooth
-      vertical curve. Log says "after another mod's hook".
+- [ ] B7. *(skip until CAEG Smooth Grading supports the new build)* CAEG on (F7): the curved colour follows this mod's
+      arc; another road colour still gets CAEG's smooth vertical curve. Log says "after another mod's hook".
 - [ ] B8. Excavator with grade hold on the curved colour: the bucket follows the same surface.
 
 ## Superelevation: a bank per bend (new 2026-12-13; built + installed, not yet tried)
 A road colour with 3+ sticks and a ~60-90 degree bend, R 15 or more, `road curves = on`, world detail "focus" (Ctrl+I).
-- [ ] S1. Select the bend's middle stick (Num7 / Num9), Ctrl+Num9 three times: the note says e.g. "B2 bank 1.5%: outside
-      edge +4.5 cm, inside -4.5 cm at 6 m wide (R ..)"; the slip shows BANK 1.5% and "outside +4.5 cm at 6 m".
-      Plain Num9 / Num3 (no Ctrl) still step / pick stakes and do NOT change the bank; Ctrl+Num9 does not move the stake.
+- [ ] S1. Select the bend's middle stick (Num7 / Num9), Ctrl+Num9 three times: the note says e.g. "B2 bank 1.5%:
+      outside edge +4.5 cm, inside -4.5 cm at 6 m wide (R ..)"; the slip shows BANK 1.5% and "outside +4.5 cm at
+      6 m". Plain Num9 / Num3 (no Ctrl) still step / pick stakes and do NOT change the bank; Ctrl+Num9 does not move
+      the stake.
 - [ ] S2. In the world along that bend: two edge lines 3 m either side of the yellow curve, grey where level and
       orange at full bank, bars across every 3 m and a faint fill; the outside edge visibly higher. Mid-curve:
       "bank 1.5%  R 15  high side ->" with the arrow pointing to the outside of the bend.
@@ -145,8 +184,8 @@ A road colour with 3+ sticks and a ~60-90 degree bend, R 15 or more, `road curve
       "full bank" ~7 m into the curve.
 - [ ] S4. Ctrl+I to "stakes only" / "lines only": the ribbon and its labels go with the curves. Another colour's
       banked road (not selected) shows the ribbon but no labels in "focus".
-- [ ] S5. Ctrl+Num3 down to 0: the ribbon disappears ("bank 0%: level across"). Ctrl+Num9 on a straight stick or
-      a road end: "Bank: select a road stick with a stick either side". Ctrl+Shift+Num9 does nothing.
+- [ ] S5. Ctrl+Num3 down to 0: the ribbon disappears ("bank 0%: level across"). Ctrl+Num9 on a straight stick or a
+      road end: "Bank: select a road stick with a stick either side". Ctrl+Shift+Num9 does nothing.
 - [ ] S6. Two bends banked differently (e.g. 3 % and 6 %): each ribbon shows its own bank; on an S-bend with a short
       straight between, the ribbon goes straight from one side high to the other, passing level in between.
 - [ ] S7. Map (Ctrl+M): the road's edges drawn over each banked span with bars at the level / full stations and an
@@ -159,80 +198,92 @@ A road colour with 3+ sticks and a ~60-90 degree bend, R 15 or more, `road curve
 
 ## Superelevation: auto bank, bake to pad, banks in shares (new 2026-12-14; built + installed, not yet tried)
 - [ ] S10. `design speed kmh = 30`: a bend you have not banked (R 50) shows BANK "6.5% auto"; one you set with
-      Ctrl+Num9 shows "... set". A bend of R 15 at 30 km/h: the note "R below min for 30 km/h (R min 29 m)" under BANK.
-      Speed back to 0: unset bends go back to `bank percent` ("default").
-- [ ] S11. On a set bend, Ctrl+Num3 down to 0 % ("level across (bank down again: back to auto)"), once more: "bank back
-      to auto: x%" and the row says auto again. Restart: set banks are back, auto ones follow the speed.
-- [ ] S12. `bank runoff m = 0`: an 8 % curve's ribbon starts ~30 m before the PC on a 6 m road (20 km/h row; less with
-      a smaller bank, never under 10 m). The BANK DIAGRAM's level / full dashes move to match.
+      Ctrl+Num9 shows "... set". A bend of R 15 at 30 km/h: the note "R below min for 30 km/h (R min 29 m)" under
+      BANK. Speed back to 0: unset bends go back to `bank percent` ("default").
+- [ ] S11. On a set bend, Ctrl+Num3 down to 0 % ("level across (bank down again: back to auto)"), once more: "bank
+      back to auto: x%" and the row says auto again. Restart: set banks are back, auto ones follow the speed.
+- [ ] S12. `bank runoff m = 0`: an 8 % curve's ribbon starts ~30 m before the PC on a 6 m road (20 km/h row; less
+      with a smaller bank, never under 10 m). The BANK DIAGRAM's level / full dashes move to match.
 - [ ] S13. Bake: select a stick of a banked road (3+ sticks, one free colour), Ctrl+Num6: "Bake <road>: planting N
       sticks as <Colour> pad...", then "Baked N sticks into <Colour> pad from <road>; undo removes them". Pairs of
       sticks along both edges; the game's grade grid / contours (hold that colour's stick tool) show the outside edge
       high on the curve. modloader.log: "bake <road>: ... offline pad: ... across 0".
-- [ ] S14. Hold that pad colour's grade: the blade follows the bank across the road (vanilla, no blades-follow-curves).
-      Save, reload: the pad is still there. Check the pad looks whole (the game clears a pad whose outline is not one
-      loop; the offline check says one loop, but the game's own handling of the pairs' cyclic quads is untested).
+- [ ] S14. Hold that pad colour's grade: the blade follows the bank across the road (vanilla, no
+      blades-follow-curves). Save, reload: the pad is still there. Check the pad looks whole (the game clears a pad
+      whose outline is not one loop; the offline check says one loop, but the game's own handling of the pairs'
+      cyclic quads is untested).
 - [ ] S15. Numpad 0 right after a bake: every baked stick is pulled, the colour empty again.
-- [ ] S16. Refusals: a long winding road -> "refused, needs N sticks, a colour holds 256"; a hairpin with legs a few m
-      apart -> "refused, ... would reach across to another part of the road"; all 8 colours used -> "every colour
+- [ ] S16. Refusals: a long winding road -> "refused, needs N sticks, a colour holds 256"; a hairpin with legs a few
+      m apart -> "refused, ... would reach across to another part of the road"; all 8 colours used -> "every colour
       has sticks". Num6 with Ctrl held does not snap; plain Num6 still snaps.
 - [ ] S17. Ctrl+E with banks set: the .dtdesign says `design v3`, rows of set bends end in ",<bank>"; the .sticks.csv
       header is colour,mode,x,z,elev,radius,bank. Import it (Ctrl+J twice) in another save: those bends show "set"
       at the same banks. A file without banks still imports.
+- [ ] S18. **new** `road width m = 8`: the ribbon's edges move to 4 m either side, the slip's "outside +x cm at 8 m"
+      grows to match, and a bake (S13) puts its edge sticks 8 m apart. `bank max percent = 6` with a design speed:
+      no auto bank above 6 %.
 
 ## Map speed (retest)
-- [x ] M2. **Valley** contours: zoomed to ~150 m wide, Step 0.5 should now draw 0.5 m lines (much more detail in the
-      "flat" areas). Zoomed further out it now keeps the 0.5 m interval as long as it can (sampling the ground more
-      coarsely) before falling back; only then does it say e.g. **STEP 0.5 > 2** (drawing 2 m lines instead).
-- [x ] M1. **Valley**, map open, zoomed out: contours appear almost at once (drawn from the original-ground snapshot),
+- [x] M1. **Valley**, map open, zoomed out: contours appear almost at once (drawn from the original-ground snapshot),
       then settle as live reads finish ("reading the ground N%" goes faster than before). Zoom in / out by a step
       and pan: no blank stretch while it refills. Frame rate should not drop noticeably while it reads.
+- [x] M2. **Valley** contours: zoomed to ~150 m wide, Step 0.5 should now draw 0.5 m lines (much more detail in the
+      "flat" areas). Zoomed further out it now keeps the 0.5 m interval as long as it can (sampling the ground more
+      coarsely) before falling back; only then does it say e.g. **STEP 0.5 > 2** (drawing 2 m lines instead).
 
-## Map cut / fill detail (new; not yet tried)
-- [x ] M3. **Default look & Shade cycling.** Open the map: **Shade: classic** is selected by default and looks unchanged
-      (3-step flat red / blue tint, no ramp legend). Click **Shade: classic** to switch to **Shade: smooth**: finer
-      grid with smooth per-vertex red / blue shading fading to paper near zero, plus a compact **FILL / CUT** colour
-      scale legend bottom-right. Pan and zoom: frame rate stays smooth.
-- [x ] M4. **Banded shading & step sizes.** Click **Shade: smooth** to switch to **Shade: bands**: discrete stepped
+## Map cut / fill detail
+- [x] M3. **Default look & Shade cycling.** Open the map: **Shade: classic** is selected by default and looks
+      unchanged (3-step flat red / blue tint, no ramp legend). Click **Shade: classic** to switch to **Shade:
+      smooth**: finer grid with smooth per-vertex red / blue shading fading to paper near zero, plus a compact
+      **FILL / CUT** colour scale legend bottom-right. Pan and zoom: frame rate stays smooth.
+- [x] M4. **Banded shading & step sizes.** Click **Shade: smooth** to switch to **Shade: bands**: discrete stepped
       cut / fill bands appear and the legend updates to match. Click **Band 0.25** to cycle **0.1 / 0.25 / 0.5 m**:
-      bands sharpen or widen without shifting any toolbar buttons. Toggle **vs now / vs original** (on a captured site)
-      and check the bands update to match.
-- [x ] M5. **Cut / fill contour lines.** Click **C/F lines**: red cut and blue fill contour lines appear at the selected
-      **Band** step (0.1 / 0.25 / 0.5 m), with the **0** (daylight) line bolded in ink over a light halo where cut meets
-      fill. Turn **Cut / fill** tint off with **C/F lines** on: the contours and daylight line stay visible. Zoomed
-      far out, the footer says when C/F lines are drawn coarser than the band step ("C/F lines every X m").
+      bands sharpen or widen without shifting any toolbar buttons. Toggle **vs now / vs original** (on a captured
+      site) and check the bands update to match.
+- [x] M5. **Cut / fill contour lines.** Click **C/F lines**: red cut and blue fill contour lines appear at the
+      selected **Band** step (0.1 / 0.25 / 0.5 m), with the **0** (daylight) line bolded in ink over a light halo
+      where cut meets fill. Turn **Cut / fill** tint off with **C/F lines** on: the contours and daylight line stay
+      visible. Zoomed far out, the footer says when C/F lines are drawn coarser than the band step ("C/F lines every
+      X m").
 
-## Multiplayer: group owners (needs a multiplayer session (community feedback))
-All of these need two games in one session; we cannot run them ourselves. Ask testers for the host's
+## Multiplayer: group owners (needs a multiplayer session; community feedback)
+All of these except P1 need two games in one session; we cannot run them ourselves. Ask testers for the host's
 `mods\modloader.log` lines starting `survey_design: group owners`.
 - [ ] P1. **Single player unchanged.** No `group owners` lines in the log except after pressing Ctrl+G; Ctrl+G opens
-      the panel with "Not in a session"; changes save `<site>_owners.txt`. *needs a multiplayer session (community feedback)* for the rest.
+      the panel with "Not in a session"; changes save `sites\<site>\<save>_owners.txt`.
 - [ ] P2. **Host, checking off.** Host a session: log "group owners: in a session as the host, player 0, checking
-      off". No hooks are put in (no "sender hooks" line). Guests edit any group as before. *needs a multiplayer session (community feedback)*
+      off". No hooks are put in (no "sender hooks" line). Guests edit any group as before.
 - [ ] P3. **Host turns checking on.** Log "group owners: build <id>, sender hooks 1 1, apply hook 1: guests' stick
-      edits are checked". *needs a multiplayer session (community feedback)*
+      edits are checked".
 - [ ] P4. **Refused.** Blue = HOST. A guest plants a Blue stick: it does not appear for anyone; the host gets
       "Group owners: player N's stick on Blue refused (host only)" and a log line. Same for pull, height (scroll),
-      road / pad switch and "remove sticks" on Blue. *needs a multiplayer session (community feedback)*
+      road / pad switch and "remove sticks" on Blue.
 - [ ] P5. **Allowed.** Blue = 1 (the guest's number from its own panel). The guest's Blue edits work; its Red edits
-      (Red = HOST) do not. Red = ALL again: they work. *needs a multiplayer session (community feedback)*
+      (Red = HOST) do not. Red = ALL again: they work.
 - [ ] P6. **Host never refused.** With every group = HOST and checking on, the host's own stick tool, map edits and
-      import all work. *needs a multiplayer session (community feedback)*
-- [ ] P7. **Guest's view.** Guest presses Ctrl+G: "You are player N". With the host's `share\<site>_owners.txt` in
+      import all work.
+- [ ] P7. **Guest's view.** Guest presses Ctrl+G: "You are player N". With the host's `share\<save>_owners.txt` in
       the guest's `import\` and READ AGAIN: the groups show the host's choices; map legend shows "edit: ...".
-      *needs a multiplayer session (community feedback)*
 - [ ] P8. **Rejoin.** A guest leaves and joins again: does it keep its number? (log "group owners: in a session as
-      player N" on the guest). *needs a multiplayer session (community feedback)*
+      player N" on the guest).
 - [ ] P9. **No side effects.** With checking on for a whole session: no desync, stalls or dropped players; the
-      game's own log shows no "malformed" or "refused" net lines it did not show before. *needs a multiplayer session (community feedback)*
+      game's own log shows no "malformed" or "refused" net lines it did not show before.
+
+## Map toolbar groups (installed 2026-12-14)
+
+- [ ] TB1. The toolbar shows muted labels on the left: VIEW (Centre on me, Fit design) | SHARE (Export, Import, Files,
+      How to share) on the top row, then SHOW (Contours, Step, Proposed, Cut / fill, ...), then EDIT.
+- [ ] TB2. EDIT is the first button on its row; turned on, Add to / Is / Delete / Clear / Move all / Clear all follow it
+      on the same row, wrapping under the first button (not under the label).
+- [ ] TB3. A narrow map window: SHARE drops to its own row; wrapped buttons line up past the label column.
 
 ## Done
 Export / import walkthrough E1-E8 passed 2026-12-13 (on the old build 5c25):
 - [x] E1. **Load Flower Hill.** Folder gains `share\`, `import\` (with `README.txt`), `civil3d\` and `README.txt`.
       Slip still shows CAPTURED Dec 13 (no new capture).
-- [x] E2. **EXPORT** on the map (or Ctrl+E). Note: "Exported N sticks. To share: send share\flower_hill_<time>.dtdesign
-      ...". Folder: one `.dtdesign` in `share\`, one `flower_hill_design_<time>\` folder in `civil3d\`. Nothing new
-      in the top folder.
+- [x] E2. **EXPORT** on the map (or Ctrl+E). Note: "Exported N sticks. To share: send
+      share\flower_hill_<time>.dtdesign ...". Folder: one `.dtdesign` in `share\`, one `flower_hill_design_<time>\`
+      folder in `civil3d\`. Nothing new in the top folder.
 - [x] E3. **IMPORT** with `import\` empty: note says there is no design file yet, and Explorer opens `import\`.
       Copy the `.dtdesign` from `share\` into `import\`.
 - [x] E4. **Change the design** so you can see the import work: e.g. CLEAR one colour, move a few sticks.
@@ -240,23 +291,23 @@ Export / import walkthrough E1-E8 passed 2026-12-13 (on the old build 5c25):
       sticks, replacing M colours (...)"; the button reads **SURE? IMPORT**. Wait 10 s: it goes back to IMPORT.
 - [x] E6. **IMPORT**, then **SURE? IMPORT**: progress note, then "Design imported: N stick(s) planted, M replaced".
       The design matches what you exported (cleared colour back, moved sticks back); the game's guide lines redraw.
-- [x] E7. **Num0** once: your changed design from step 24 comes back exactly.
+- [x] E7. **Num0** once: your changed design from E4 comes back exactly.
 - [x] E8. Open the `.dtdesign` in Notepad, change the `site` line to another name, save, IMPORT: the note says
       "MADE ON <name>" (still allowed). Num0 afterwards.
 
 Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
-
 - [x] 1. **Num4 / Num6** on a stick: the game's own guide lines / grid redraw at the new spot at once.
 - [x] 2. **Ctrl+Num5** on a curved road stick: sticks appear on every ring in a free colour; **Num0** removes them.
 - [x] 3. **Ctrl+Num0** deletes the selected stick; **Num0** puts it back.
 - [x] 4. **Ctrl+B** volumes look sensible; HERE on the slip follows the pad / road shapes.
 - [x] 5. `<game folder>\mods\modloader.log` has `gamefn: design height found, rebuild found, stick edit found`.
-- [x] 6. **Automatic capture**: load a site with no snapshot (or delete `Documents\Dirt Town Surveys\<site>_original_ground.dteg`
-      with the game closed). About 5 s after loading: "first visit to this site, capturing the whole map", a CAPTURING
-      bar, then ORIGINAL with the size, % and today's date.
+- [x] 6. **Automatic capture**: load a site with no snapshot (or delete
+      `Documents\Dirt Town Surveys\<site>_original_ground.dteg` with the game closed). About 5 s after loading:
+      "first visit to this site, capturing the whole map", a CAPTURING bar, then ORIGINAL with the size, % and
+      today's date.
 - [x] 7. Reload the site: no new capture; ORIGINAL row is back with the same date.
-- [x] 8. **Ctrl+L once**: a message says it is already captured. **Ctrl+L twice within 4 s**: re-takes it (a `.dteg.bak`
-      appears). **Ctrl+L while capturing** stops it and keeps the old one.
+- [x] 8. **Ctrl+L once**: a message says it is already captured. **Ctrl+L twice within 4 s**: re-takes it (a
+      `.dteg.bak` appears). **Ctrl+L while capturing** stops it and keeps the old one.
 - [x] 9. Dig inside the design, then **Ctrl+B**: cut / fill doesn't jump where the ground was captured.
 - [x] 10. **Ctrl+E**: the new export folder has `_original_ground` files (xml, csv, asc, png).
 - [x] 11. The map opens to the right of the slip and the key card (Num.), not over them.
@@ -270,13 +321,14 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 - [x] 17. **New road**: ADD to an empty colour, New road, right-click 3 times: a new road.
 - [x] 18. **Middle-click** a stick deletes it; **Clear <colour>** twice removes the colour; **Num0** brings all back
       (still a pad / road).
-- [x] 19. On foot: lines and posts sit on the sticks. Ctrl+I cycles detail; labels don't overlap.  *(you said: still OK)*
+- [x] 19. On foot: lines and posts sit on the sticks. Ctrl+I cycles detail; labels don't overlap. *(you said: still OK)*
 - [x] 20. **In a machine (real fix, retest).** The mod was rejecting the game's camera in machines and falling back
       to a stale copy. On the bike / in a machine, chase view: posts and lines on the sticks while driving and
       turning the camera; cab view too; start a session already seated. `modloader.log` F8 line should say
       `(render camera)`, not `(fallback search)`.
 - [x] 20b. **Cab view on a slope** (C in a machine, parked across a side slope): posts stay upright with the 3D
       sticks. If they lean the opposite way to the screen, tell me (the roll sign is one line).
+- [x] 26. ORIGINAL row reads like `128x264 m 100%` with a separate CAPTURED date row; nothing overlaps.
 - [x] 27. **Legend** top-left of the map: each colour in use, pad / road, stick count. **Click a row**: that colour
       disappears from the Ctrl+O world overlay (row says `(hidden)`, hollow swatch); click again to bring it back.
 - [x] 28. Click a stick: a **card** top-right with E, N, mark, ground + cut/fill, original + cut/fill, and for a road
@@ -284,9 +336,8 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 - [x] 29. EDIT: **ADD TO** opens a list (colour, pad / road, count); pick one. The next button says **IS: ROAD** /
       **IS: PAD** for a colour with sticks, **STARTS: PAD / ROAD** (clickable) for an empty one.
 - [x] 30. Hover any map button: a tip appears (paper coloured, readable). Footer in EDIT mentions middle-click.
-- [x] 31. **Files** (FILES button now sits next to EXPORT / IMPORT): your `output folder` setting is now blank (as a new player has it). Load a map: the folder
-      `Documents\Dirt Town Surveys\import` exists with a README. The map's **FILES** button opens
-      `Documents\Dirt Town Surveys` in Explorer. Your original ground was copied there, so the slip should still show
-      CAPTURED Dec 13 (not a new capture).
+- [x] 31. **Files** (FILES button now sits next to EXPORT / IMPORT): your `output folder` setting is now blank (as a
+      new player has it). Load a map: the folder `Documents\Dirt Town Surveys\import` exists with a README. The map's
+      **FILES** button opens `Documents\Dirt Town Surveys` in Explorer. Your original ground was copied there, so the
+      slip should still show CAPTURED Dec 13 (not a new capture).
 - [x] 32. **Ctrl+E** says the full path of the export and share file. **Ctrl+J** with an empty import folder opens it.
-- [x] 26. ORIGINAL row reads like `128x264 m 100%` with a separate CAPTURED date row; nothing overlaps.
