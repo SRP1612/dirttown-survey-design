@@ -3,6 +3,18 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## 0.8.1 (GitHub main only, not on Nexus yet)
+
+- **Drop-in zip:** the release zip now holds `mods\survey_design\`, the layout the Mod Loader reads straight from a
+  zip. Put the zip into `<game folder>\mods\` as it is, or unzip it into `<game folder>\` (not into `mods\`).
+  The guide, keys, changelog and licence are in `mods\survey_design\docs\`. (#9)
+- **Your files have a new home:** `<game folder>\mod_configs\survey_design\`, next to `survey_design.ini`. Updating,
+  re-installing or removing the mod no longer touches them. The first start moves them from the mod's folder.
+  Per-map files are now in `site_data\`, not `sites\`.
+- **Fix:** the Mod Loader treated the mod's `sites\<map>\` folders as maps to install, so it copied the per-save
+  radii, bank and owners files into the game's `%APPDATA%\Dirt Town\<account>\sites\<map>\` folders. Once the old
+  `sites\` folder has moved, the loader removes those copies on the next start.
+
 ## 0.8.0 (2026-12-14)
 
 - **Cut / fill follows road curves and banks:** map tint, proposed contours, volumes (Ctrl+B) and the slip's HERE row.

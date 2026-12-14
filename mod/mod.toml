@@ -2,7 +2,7 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.8.0"
+version = "0.8.1"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.0"
@@ -278,7 +278,7 @@ help = "False origin: northing = -z + this."
 [[setting]]
 name = "output folder"
 default = ""
-help = "Where everything the mod writes goes (exports, share files, original ground, and import\\ for designs from other players). Empty: this mod's own folder (<game folder>\\mods\\survey_design, per-map files in sites\\). The map's FILES button opens it."
+help = "Where everything the mod writes goes (exports, share files, original ground, and import\\ for designs from other players). Empty: <game folder>\\mod_configs\\survey_design (per-map files in site_data\\), which updating or removing the mod leaves alone. The map's FILES button opens it."
 
 [[setting]]
 name = "group owners"

@@ -16,6 +16,24 @@ Last updated: 2026-12-14, by Claude.
 - User checked 0.7.x in game with F8 dumps (all working) except bank and bake (S1-S17, R3): still experimental.
 - Nexus upload of the same zips is the user's step. The next player-visible change bumps to 0.8.1.
 
+## 2026-12-14: 0.8.1 data folder + drop-in zip (issue #9; NOT built or tested in game)
+- Written on a PC that never has the game or Steam (code / docs / GitHub only). Unit tests built there with zig
+  (`pip install ziglang`, `python -m ziglang c++ -std=c++20`); survey_design.cpp syntax-checked with clang against
+  the loader's sdk (only error: mapview.h:638 `long long(x)`, MSVC-only, older code). Needs `build.bat` + DZ1-DZ7.
+- Mod Loader 4.0.1 source (src\mod_dirs.cpp, loader.cpp, manifest.cpp) says: a zip in mods\ is unpacked to
+  mods\.unpacked\<zip stem>\ and deleted / re-unpacked when the zip goes or changes; zip roots = folders holding
+  mod.toml / a .dll / override\ / sites\ / official\; a folder mods\<id> beats a zip; every mod's sites\<name>\ is
+  copied into %APPDATA%\Dirt Town\<account>\sites\<name>\ (with modloader-installed.txt) and taken back out when the
+  source folder goes; loose files beside mod.toml (not docs\, README, root DLL) count as game-file overrides.
+- So: OutputRoot default is now `<game>\mod_configs\survey_design` (DataRoot(), from the exe's folder);
+  SitesDir is `site_data` (mod/src/datadir.h, tests/datadir_test.cpp). MoveFromModFolder (first frame, and first
+  thing in PrepareFolders) moves sites\ -> site_data\, share\, import\, civil3d\ from ModDir() and from
+  <game>\mods\survey_design (zip installs with a leftover folder); MoveFileEx whole, else copy without overwriting
+  + rename the old one <name>_old. An own `output folder` only gets sites\ renamed in place.
+- package.bat: the zip is `mods/survey_design/{mod.toml, survey_design.dll, README.txt, docs/{GUIDE.pdf, KEYS.txt,
+  CHANGELOG.txt, LICENSE.txt}}` (checked with a placeholder DLL). README, GUIDE §1 / §8 / §10.4 updated.
+- Version 0.8.1 (mod.toml, kModVersion, CHANGELOG section).
+
 ## 0.7.3: curves indicator (built + installed 2026-12-14 07:03)
 - FollowBox() in survey_design.cpp draws a box under the slip's compass while `blades follow curves` is on: green
   FOLLOWING CURVES (n curved roads; lamp lit while blade::g_ours moved in the last 1.5 s) or amber with the reason

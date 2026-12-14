@@ -283,6 +283,31 @@ All of these except P1 need two games in one session; we cannot run them ourselv
 - [ ] P9. **No side effects.** With checking on for a whole session: no desync, stalls or dropped players; the
       game's own log shows no "malformed" or "refused" net lines it did not show before.
 
+## Files in mod_configs, drop-in zip (0.8.1, NOT built or tried in game; #9)
+Built on a PC without the game: check each step and the `survey_design` / `sites:` lines in `mods\modloader.log`.
+- [ ] DZ1. **Upgrade from a 0.8.0 folder.** With the 0.8.0 folder in place (its `sites\`, `share\`, `import\`,
+      `civil3d\` holding files), unzip the 0.8.1 zip into `<game folder>\` and replace the files. Start, load Flower
+      Hill: a note says the files moved. `<game folder>\mod_configs\survey_design\` has `share\`, `import\`,
+      `civil3d\`, `site_data\` (with `flower_hill_original_ground.dteg` and `flower_hill\<save>_curve_radii.txt`) and
+      a README.txt. `mods\survey_design\` keeps only mod.toml, the DLL, README.txt and docs\. The log shows
+      `folders: moved ... to ...` per folder.
+- [ ] DZ2. The slip still shows the old CAPTURED date (no new capture); bend radii and banks of the save are as
+      before; FILES on the map opens `mod_configs\survey_design`.
+- [ ] DZ3. **The loader's site copies go.** Before DZ1, look in `%APPDATA%\Dirt Town\<account>\sites\flower_hill\`
+      for `*_curve_radii.txt` and `modloader-installed.txt` (the bug). After DZ1, restart the game once more: the
+      log says `sites: ... uninstalled (its mod folder ... is gone)` and those copies are gone.
+- [ ] DZ4. **Drop-in zip.** Quit. Delete `mods\survey_design\` and put `survey_design-0.8.1.zip` into `mods\`.
+      Start: the log shows `mods: survey_design-0.8.1.zip unpacked to ...\mods\.unpacked\...` and
+      `code mod loaded`; the slip appears; your radii, banks and original ground are all there (still read from
+      `mod_configs\survey_design`). Nothing new is written under `mods\.unpacked\`.
+- [ ] DZ5. **Zip next to a folder.** With both the zip and a `mods\survey_design\` folder, the log says the folder is
+      used, not the zip (the loader's rule). Remove one.
+- [ ] DZ6. **Own output folder.** Set `output folder` to a folder holding an old `sites\`: on start it is renamed
+      `site_data\` (note on screen), nothing else in it moves, and nothing is written to `mod_configs\survey_design`.
+- [ ] DZ7. **Copy, not move.** With `mod_configs\survey_design\site_data\` already there (e.g. after DZ1) and a
+      `sites\` folder put back in `mods\survey_design\`: on start its files are copied in (none overwritten) and it
+      is renamed `sites_old`.
+
 ## Map toolbar groups (installed 2026-12-14)
 - [x ] TB1. The toolbar shows muted labels on the left: VIEW (Centre on me, Fit design) | SHARE (Export, Import, Files,
       How to share) on the top row, then SHOW (Contours, Step, Proposed, Cut / fill, ...), then EDIT.

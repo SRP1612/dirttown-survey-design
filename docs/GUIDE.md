@@ -44,15 +44,25 @@
 
 1. **Install the Mod Loader.** Put its `version.dll` next to `dirttown.exe`. To find that folder in Steam, right-click **Dirt Town** > **Manage** > **Browse local files**. It is called `<game folder>` in this guide.
 2. **Close the game.**
-3. **Install the mod.** Copy the `survey_design` folder from the release zip into `<game folder>\mods\`. Check that you end up with:
+3. **Install the mod.** Put the release zip, `survey_design-<version>.zip`, into `<game folder>\mods\` as it is.
+   Don't unzip it: the Mod Loader reads the zip itself. There are no folders to make and nothing to run. Check that
+   you end up with:
 
    ```text
-   <game folder>\mods\survey_design\mod.toml
-   <game folder>\mods\survey_design\survey_design.dll
+   <game folder>\mods\survey_design-<version>.zip
    ```
+
+   If you prefer a folder, unzip the zip into `<game folder>\` instead (it holds `mods\survey_design\`), so you end
+   up with `<game folder>\mods\survey_design\mod.toml` and `survey_design.dll`. Keep **one copy only**, the zip or the
+   folder: a folder wins over a zip of the same mod.
 
 4. **Turn Num Lock on.** Most keys are on the numpad. With Num Lock off, the numpad turns the camera instead.
 5. **Start the game and load a site.** The **SURVEY** slip appears in the top-left corner.
+
+**Updating.** Swap the old zip in `mods\` for the new one. **From 0.8.0 or older** (you have a
+`<game folder>\mods\survey_design\` folder): unzip the new version into `<game folder>\` and let Windows replace
+the files. Don't delete the old folder first: on its first start the new version moves your files out of it (see
+below). Zips from 0.8.0 and older must be unzipped: the drop-in zip starts with 0.8.1.
 
 The Civil 3D helper scripts are not in the main download. If you want them, see Section 11.
 
@@ -62,20 +72,25 @@ The Civil 3D helper scripts are not in the main download. If you want them, see 
 
 ### Where your files live
 
-Everything the mod writes goes into `<game folder>\mods\survey_design\`, unless you set `output folder`. The map's **FILES** button opens it in Explorer. The folders below (and a `README.txt` explaining them) are made the first time a site loads.
+Everything the mod writes goes into `<game folder>\mod_configs\survey_design\`, next to its settings file, unless you set `output folder`. The map's **FILES** button opens it in Explorer. The folders below (and a `README.txt` explaining them) are made the first time a site loads.
 
 | Folder or file | What is in it |
 |---|---|
 | `share\` | Your exported designs, to send to other players |
 | `import\` | Designs other players sent you |
 | `civil3d\` | CAD / Civil 3D exports |
-| `sites\` | Original-ground snapshots, plus each save's curve settings and multiplayer group owners |
+| `site_data\` | Original-ground snapshots, plus each save's curve settings and multiplayer group owners |
 | `<game folder>\mod_configs\survey_design.ini` | Settings and key bindings (written on the first run) |
 
-**Upgrading from an older version:** versions up to 0.5.0 saved to `Documents\Dirt Town Surveys`. The first run of the new version copies those files across once and leaves the old folder untouched.
+**Upgrading from an older version:** versions 0.6.0 to 0.8.0 kept these files in the mod's own folder
+(`<game folder>\mods\survey_design\`, with `sites\` for `site_data\`). The first start of 0.8.1 or later moves
+them across. A folder that cannot be moved whole is copied, and the old one is renamed `<name>_old`. Versions up to
+0.5.0 saved to `Documents\Dirt Town Surveys`; those files are copied across once and the old folder is left as it
+was.
 
-> [!WARNING]
-> Game updates leave the mod folder alone, but uninstalling or wiping the mod (for example with a mod manager) deletes it. Copy `sites\` and `share\` somewhere safe first.
+> [!NOTE]
+> This folder is not part of the mod, so updating, re-installing or removing the mod leaves it alone. Back it up
+> with your saves if you reinstall Windows or the game.
 
 ### Known conflicts
 
@@ -342,7 +357,7 @@ You do not need the map open. Select a stick, then (heights always land on the g
 
 ## 6. Original Ground & Cut/Fill Volumes
 
-Digging changes the ground. To measure the real size of a job, the mod keeps a snapshot of each site as it was before you started: `sites\<site>_original_ground.dteg`.
+Digging changes the ground. To measure the real size of a job, the mod keeps a snapshot of each site as it was before you started: `site_data\<site>_original_ground.dteg`.
 
 ### Automatic capture
 
@@ -631,7 +646,7 @@ straight line from the end of the first curve's full bank to the start of the se
 
 #### Where banks are stored
 
-Only banks you **set** are saved, per save, in `<output>\sites\<site>\<save>_curve_bank.txt` (beside
+Only banks you **set** are saved, per save, in `<output>\site_data\<site>\<save>_curve_bank.txt` (beside
 `_curve_radii.txt`). Auto and default banks are recalculated from your settings each time. Moving a stick (Num4, map
 drag, snap) keeps its bank; deleting and re-planting a stick loses it. See [Per-save files](#82-per-save-files).
 
@@ -753,7 +768,7 @@ A bake is a fixed snapshot that works for everyone, including players without th
 
 ### 8.1 Folders, export and import
 
-Everything the mod writes lives under its **output folder**: `<game folder>\mods\survey_design\` unless you set
+Everything the mod writes lives under its **output folder**: `<game folder>\mod_configs\survey_design\` unless you set
 `output folder`. Click **FILES** on the map toolbar to open it.
 
 | Folder | What is in it |
@@ -761,7 +776,7 @@ Everything the mod writes lives under its **output folder**: `<game folder>\mods
 | `share\` | `.dtdesign` files to send to other players, and `<save>_owners.txt` for guests |
 | `import\` | Files you received and want to plant (`.dtdesign`, `.sticks.csv`, `_owners.txt`) |
 | `civil3d\` | CAD exports: LandXML, PNEZD CSV, `.sticks.csv`, original-ground surfaces |
-| `sites\` | Original-ground snapshots per map, and per-save files in `sites\<site>\` |
+| `site_data\` | Original-ground snapshots per map, and per-save files in `site_data\<site>\` |
 
 #### Export (`Ctrl+E` or map **EXPORT**)
 
@@ -810,7 +825,7 @@ plants it.
 
 ### 8.2 Per-save files
 
-Stick ids are only unique within one save, so per-bend settings are kept **per save** in `sites\<site>\`:
+Stick ids are only unique within one save, so per-bend settings are kept **per save** in `site_data\<site>\`:
 
 | File | Holds |
 |---|---|
@@ -823,11 +838,11 @@ Stick ids are only unique within one save, so per-bend settings are kept **per s
   save, then they move to that save's name.
 - **Save as** copies the radii, banks and owners to the new save's files.
 - Loading another save loads that save's files.
-- A save with no files of its own starts once from the old per-map `sites\<site>_curve_radii.txt` / `_owners.txt`.
+- A save with no files of its own starts once from the old per-map `site_data\<site>_curve_radii.txt` / `_owners.txt`.
 
 > [!TIP]
-> Back up `sites\` before uninstalling or wiping the mod: it holds your original-ground snapshots and per-save
-> settings.
+> Keep `site_data\` when you clean up: it holds your original-ground snapshots and per-save settings. Removing
+> the mod does not touch it.
 
 ---
 
@@ -845,7 +860,7 @@ choose which players may edit which **group** (stick colour). **Only the host ne
 2. Turn **Checking: on**. With it off, nothing is checked.
 3. For each of the eight colours pick **All** (everyone), **Host** (host only), or toggle players **1–7**. The host
    (player 0) can always edit.
-4. Every change is saved to `sites\<site>\<save>_owners.txt` and copied to `share\<save>_owners.txt` for your guests.
+4. Every change is saved to `site_data\<site>\<save>_owners.txt` and copied to `share\<save>_owners.txt` for your guests.
 
 When a guest tries to edit a colour they may not, the host's game drops the edit and the host sees a short note, such as
 `Group owners: player 2's stick on Blue refused`. Nothing in the game's code is hooked until the host turns checking on.
@@ -896,7 +911,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `survey spacing` | `0.5` | 0.25–10 m | Grid spacing for original-ground capture |
 | `origin easting` | `0` | any | Added to easting (`easting = x + origin easting`) |
 | `origin northing` | `0` | any | Added to northing (`northing = −z + origin northing`) |
-| `output folder` | *(empty)* | Folder path | Root for `share\`, `import\`, `civil3d\`, `sites\`. Empty = `<game folder>\mods\survey_design` |
+| `output folder` | *(empty)* | Folder path | Root for `share\`, `import\`, `civil3d\`, `site_data\`. Empty = `<game folder>\mod_configs\survey_design` |
 
 ### 10.2 Keys
 
@@ -1004,8 +1019,10 @@ slip, overlay and map).
 
 ### 10.4 Troubleshooting and FAQ
 
-**The mod does not appear.** Check that the Mod Loader 4.0.1 starts (its banner on the main menu), that `mod.toml` and
-`survey_design.dll` sit directly in `<game folder>\mods\survey_design\`, and look for `survey_design` lines in
+**The mod does not appear.** Check that the Mod Loader 4.0.1 starts (its banner on the main menu), and that either
+the zip sits directly in `<game folder>\mods\` or `mod.toml` and `survey_design.dll` sit directly in
+`<game folder>\mods\survey_design\`, not both. A leftover `mods\survey_design\` folder without the DLL can hide the
+zip: delete or rename it once your files have moved. Look for `survey_design` lines in
 `<game folder>\mods\modloader.log`.
 
 **Numpad keys do nothing, or turn the camera.** Turn **Num Lock** on.
@@ -1041,14 +1058,13 @@ deep U can link across its opening. Put each leg in its own colour and tie them 
 **A junction will not tie.** It is on the other road's bend or inside its curve, or at its very end. Move it onto a
 straight part, as the slip says.
 
-**After a game update.** Your settings, `sites\` and `share\` are untouched, but hooked features (blades follow
+**After a game update.** Your settings, `site_data\` and `share\` are untouched, but hooked features (blades follow
 curves, group-owner checking, live sticks) may switch off until the mod supports the new build. Check
 `modloader.log`.
 
-**Uninstalling safely.** Copy `sites\` (and `share\` if you want your exports) somewhere safe, then delete
-`<game folder>\mods\survey_design\`. Sticks you placed, including baked pads, stay in your saves: they are ordinary
-grade sticks. Deleting the folder deletes `sites\`, so your original-ground snapshots and per-save radii, banks and
-owners go with it unless you copied them.
+**Uninstalling.** Delete the zip (or the `<game folder>\mods\survey_design\` folder). Sticks you placed, including
+baked pads, stay in your saves: they are ordinary grade sticks. Your files in `<game folder>\mod_configs\survey_design\`
+stay too; delete that folder as well for a full removal.
 
 ---
 
@@ -1127,7 +1143,7 @@ You can export from inside the game with **Ctrl+E** (writes your active sticks o
 
 When the site has at least one stick (or a `design file` is loaded), press **Ctrl+E** or click **EXPORT** on the map (**Ctrl+M**).
 
-Files go under `<game folder>\mods\survey_design\` unless you set `output folder` in `survey_design.ini` (**FILES** on the map opens it). Alongside `share\<site>_<date-time>.dtdesign`, the mod writes a timestamped folder:
+Files go under `<game folder>\mod_configs\survey_design\` unless you set `output folder` in `survey_design.ini` (**FILES** on the map opens it). Alongside `share\<site>_<date-time>.dtdesign`, the mod writes a timestamped folder:
 
 ```text
 <output folder>\civil3d\<site>_design_<YYYYMMDD-HHMMSS>\
@@ -1363,7 +1379,7 @@ When `<out.save>` already exists, `dt_sticks.py` first copies it to `backups\<sa
 
 Dirt Town `.save` files do not store the mod's road bend radii or superelevation (`bank`), and both LandXML readers split `<Curve>` arcs into `5 m` straight chords rather than mod PI radii.
 
-To use the mod's road alignments (**Ctrl+Num8** / **Ctrl+Num2**), **Num+** (`blades follow curves`), or banked turns (**Ctrl+Num9** / **Ctrl+Num3**), import only the PIs as road sticks and set radii and bank in game (stored per save in `sites\<site>\<save>_curve_radii.txt` and `<save>_curve_bank.txt`), or share and plant via `.dtdesign` / `.sticks.csv`, which keep `radius` and `bank` columns.
+To use the mod's road alignments (**Ctrl+Num8** / **Ctrl+Num2**), **Num+** (`blades follow curves`), or banked turns (**Ctrl+Num9** / **Ctrl+Num3**), import only the PIs as road sticks and set radii and bank in game (stored per save in `site_data\<site>\<save>_curve_radii.txt` and `<save>_curve_bank.txt`), or share and plant via `.dtdesign` / `.sticks.csv`, which keep `radius` and `bank` columns.
 
 ---
 

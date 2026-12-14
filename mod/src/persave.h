@@ -1,9 +1,9 @@
 // persave.h - per-save files (bend radii, group owners): their paths and when to switch (pure logic, no game).
 //
 // Stick ids are unique only within one save, so files keyed by them live per save:
-//     <output>\sites\<site>\<save>_curve_radii.txt     <save> = the save file's name without .save, slugged
-//     <output>\sites\<site>\unsaved_curve_radii.txt    a new game before its first save
-// The old per-map file (<output>\sites\<site>_curve_radii.txt) seeds a save that has none; it is only read.
+//     <output>\site_data\<site>\<save>_curve_radii.txt  <save> = the save file's name without .save, slugged
+//     <output>\site_data\<site>\unsaved_curve_radii.txt a new game before its first save
+// The old per-map file (<output>\site_data\<site>_curve_radii.txt) seeds a save that has none; it is only read.
 // The game's log names the site and the save late: "save: loaded ... from <path>" (before the site's line) when a
 // save is opened, "save: wrote <path> at ..." on every save, "site 'start' loaded" back on the menu.
 #pragma once

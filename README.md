@@ -19,11 +19,18 @@ Work in progress: features marked experimental in the guide are new and still be
 ## Quick install
 
 1. Install [Dirt Town Mod Loader 4.0.1](https://github.com/veilednet/DirtTownModLoader).
-2. Copy the `survey_design` folder into `<game folder>\mods\`.
+2. Put the release zip (`survey_design-<version>.zip`) into `<game folder>\mods\` as it is: no unzipping, no
+   folders to make, no script to run. The loader reads the zip itself. If you prefer a folder, unzip it into
+   `<game folder>\` instead: the zip holds `mods\survey_design\`. Keep one copy only, the zip or the folder.
 3. Turn Num Lock on and load a site.
 
-Files go to `<game folder>\mods\survey_design` (`share\`, `import\`, `civil3d\`, `sites\`); settings are in
-`<game folder>\mod_configs\survey_design.ini`.
+**Updating:** swap the old zip for the new one. **From 0.8.0 or older** (a `mods\survey_design` folder): unzip the
+new version into `<game folder>\` and let Windows replace the files; don't delete the old folder first. On its first
+start the new version moves your files out of it. Zips from 0.8.0 and older must be unzipped: the drop-in zip
+starts with 0.8.1.
+
+Files go to `<game folder>\mod_configs\survey_design\` (`share\`, `import\`, `civil3d\`, `site_data\`), next to
+the settings in `<game folder>\mod_configs\survey_design.ini`. Updating or removing the mod leaves them alone.
 
 The optional Civil 3D tools (`dt_survey.py`, `dt_sticks.py`, Python 3.8+, no extra packages) are not in the main
 zip: get them from the [`tools` folder](https://github.com/SRP1612/dirttown-survey-design/tree/main/tools) of this

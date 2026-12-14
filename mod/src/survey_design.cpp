@@ -21,6 +21,7 @@
 #include "eg.h"
 #include "persave.h"
 #include "bake.h"
+#include "datadir.h"
 #include <map>
 #include <shlobj.h>
 #include <shellapi.h>
@@ -36,7 +37,7 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
-static const char* const kModVersion = "0.8.0";             // as mod.toml; written into exports
+static const char* const kModVersion = "0.8.1";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
 
 // ------------------------------------------------------------------ state shared by tick (writes) and frame (reads)
@@ -114,18 +115,25 @@ static std::string ModDir() {
     if (k == std::string::npos) return "";
     return dir = d.substr(0, k);
 }
-// Everything the mod writes: the `output folder` setting, else the mod's own folder (share\, import\, civil3d\,
-// sites\). Never Documents: on many PCs that is inside OneDrive.
+// <game>\mod_configs\survey_design: the game's folder is the exe's (datadir.h says why not the mod's own folder)
+static std::string DataRoot() {
+    static std::string dir;
+    if (!dir.empty()) return dir;
+    wchar_t path[MAX_PATH] = L"";
+    if (!GetModuleFileNameW(nullptr, path, MAX_PATH)) return "";
+    return dir = datadir::Root(U8(path), MOD);
+}
+// Everything the mod writes: the `output folder` setting, else <game>\mod_configs\survey_design (share\, import\,
+// civil3d\, site_data\). Never Documents: on many PCs that is inside OneDrive.
 static std::string OutputRoot() {
-    std::string s = SettingStr("output folder");
-    while (!s.empty() && (s.back() == ' ' || s.back() == '"')) s.pop_back();
-    while (!s.empty() && (s.front() == ' ' || s.front() == '"')) s.erase(0, 1);
+    std::string s = datadir::Trim(SettingStr("output folder"));
+    if (s.empty()) s = DataRoot();
     if (s.empty()) s = ModDir();
     if (s.empty()) s = ".";
     return s;
 }
-// per-site files (the original ground, bend radii, group owners): <output>\sites\<site><suffix>
-static std::string SitesDir() { return OutputRoot() + "\\sites"; }
+// per-site files (the original ground, bend radii, group owners): <output>\site_data\<site><suffix>
+static std::string SitesDir() { return OutputRoot() + "\\" + datadir::kSites; }
 static std::string SiteFile(const char* suffix);
 
 // ------------------------------------------------------------------ the site's name and map rectangle, from the game's log
@@ -1266,10 +1274,10 @@ static std::string ImportDir() { return OutputRoot() + "\\import"; }   // design
 static std::string ShareDir() { return OutputRoot() + "\\share"; }     // your designs, to send: Ctrl+E writes them
 static std::string CadDir() { return OutputRoot() + "\\civil3d"; }     // Ctrl+E's LandXML / csv / original-ground files
 // Up to 0.5.0 the files went to Documents\Dirt Town Surveys (inside OneDrive on many PCs). Once, when the output
-// folder is the default one: copy what is there into the mod's folder (sites\, share\, import\), never overwriting,
-// and leave the old folder as it was. sites\moved_from_documents.txt marks it done.
+// folder is the default one: copy what is there into OutputRoot (site_data\, share\, import\), never overwriting,
+// and leave the old folder as it was. site_data\moved_from_documents.txt marks it done.
 static void MoveFromDocuments() {
-    if (!SettingStr("output folder").empty() || ModDir().empty()) return;
+    if (!datadir::Trim(SettingStr("output folder")).empty() || DataRoot().empty()) return;
     const std::string mark = SitesDir() + "\\moved_from_documents.txt";
     if (GetFileAttributesW(W(mark).c_str()) != INVALID_FILE_ATTRIBUTES) return;
     PWSTR docs = nullptr; std::string old;
@@ -1302,10 +1310,68 @@ static void MoveFromDocuments() {
         fclose(f);
     }
     if (n) { ml->Log(MOD, "folders: copied %d file(s) from %s to %s", n, old.c_str(), OutputRoot().c_str());
-             Say("Survey and Design now keeps its files in the game's mods\\survey_design folder: copied %d from Documents\\Dirt Town Surveys (the old folder is untouched)", n); }
+             Say("Survey and Design now keeps its files in %s: copied %d from Documents\\Dirt Town Surveys (the old folder is untouched)", OutputRoot().c_str(), n); }
+}
+static bool IsDir(const std::string& p) { const DWORD a = GetFileAttributesW(W(p).c_str()); return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY); }
+// a folder's files and subfolders copied, never overwriting: files copied; *bad counts the ones that failed
+static int CopyTree(const std::string& from, const std::string& to, int* bad) {
+    if (!MakeDir(to)) { (*bad)++; return 0; }
+    WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(W(from + "\\*").c_str(), &f);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    int n = 0;
+    do {
+        const std::string name = U8(f.cFileName);
+        if (name == "." || name == "..") continue;
+        const std::string a = from + "\\" + name, b = to + "\\" + name;
+        if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) n += CopyTree(a, b, bad);
+        else if (CopyFileW(W(a).c_str(), W(b).c_str(), TRUE)) n++;
+        else if (GetLastError() != ERROR_FILE_EXISTS) (*bad)++;      // one already there is kept as it is
+    } while (FindNextFileW(h, &f));
+    FindClose(h);
+    return n;
+}
+// One folder of an older install into its new place: moved whole when the new one is not there yet, else copied in
+// (never overwriting) and the old one renamed <name>_old, so the loader no longer installs an old sites\ as maps.
+// A folder that does not copy completely is left where it was.
+static bool MoveOld(const datadir::Move& m) {
+    if (!IsDir(m.from)) return false;
+    MakeDir(datadir::Parent(m.to));
+    if (!IsDir(m.to) && MoveFileExW(W(m.from).c_str(), W(m.to).c_str(), 0)) { ml->Log(MOD, "folders: moved %s to %s", m.from.c_str(), m.to.c_str()); return true; }
+    int bad = 0;
+    const int n = CopyTree(m.from, m.to, &bad);
+    if (bad) { ml->Log(MOD, "folders: %d file(s) of %s did not copy to %s: the old folder is left as it was", bad, m.from.c_str(), m.to.c_str()); return n > 0; }
+    std::string old = m.from + "_old";
+    for (int i = 2; IsDir(old) && i < 100; i++) old = m.from + "_old" + std::to_string(i);
+    const bool renamed = MoveFileExW(W(m.from).c_str(), W(old).c_str(), 0) != 0;
+    ml->Log(MOD, "folders: copied %d file(s) from %s to %s; the old folder %s", n, m.from.c_str(), m.to.c_str(),
+            renamed ? ("is now " + old).c_str() : "could not be renamed (in use?)");
+    return true;
+}
+// Up to 0.8.0 the files lived in the mod's folder (<game>\mods\survey_design), per site in sites\. Once per game
+// start, before anything is read: bring them to OutputRoot (datadir.h says why). An `output folder` of the player's
+// own keeps its place; only its sites\ becomes site_data\.
+static void MoveFromModFolder() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    const std::string root = OutputRoot(), own = datadir::Trim(SettingStr("output folder"));
+    std::vector<std::string> olds;
+    if (!own.empty()) olds.push_back(root);
+    else {
+        olds.push_back(ModDir());                                // a folder install, or the zip's unpacked copy
+        const std::string game = datadir::Parent(datadir::Parent(DataRoot()));   // installed from a zip now: the
+        if (!game.empty()) olds.push_back(game + "\\mods\\" + MOD);              // old folder's files, if left behind
+        if (olds.size() == 2 && datadir::Same(olds[0], olds[1])) olds.pop_back();
+    }
+    int moved = 0;
+    for (const auto& old : olds)
+        for (const auto& m : datadir::FromOld(old, root)) moved += MoveOld(m) ? 1 : 0;
+    if (moved && own.empty()) Say("Survey and Design now keeps its files in %s: moved from the mod's folder", root.c_str());
+    else if (moved) Say("Survey and Design: sites\\ in your output folder is now site_data\\");
 }
 // the output folder and its import folder, made when a site loads so a player can find them before exporting anything
 static void PrepareFolders() {
+    MoveFromModFolder();
     const std::string root = OutputRoot();
     if (!MakeDir(root) || !MakeDir(SitesDir()) || !MakeDir(ImportDir()) || !MakeDir(ShareDir()) || !MakeDir(CadDir())) { ml->Log(MOD, "folders: cannot make them in %s", root.c_str()); return; }
     auto note = [](const std::string& path, const char* text) {
@@ -1317,12 +1383,13 @@ static void PrepareFolders() {
          "share\\    Your designs, to send to other players. Ctrl+E (or EXPORT on the map) writes <site>_<date>.dtdesign here.\n"
          "import\\   Designs other players sent you. Put their .dtdesign file here, then Ctrl+J (or IMPORT on the map) twice.\n"
          "civil3d\\  For CAD: Ctrl+E also writes LandXML feature lines, csv points and the original ground surface here.\n"
-         "sites\\    Per map: <site>_original_ground.dteg (the ground as it was when the map first loaded; cut / fill\n"
-         "          measure against it). Per save, in sites\\<site>\\: <save>_curve_radii.txt (your road bend radii) and\n"
-         "          <save>_owners.txt (multiplayer); unsaved_* until a new game is first saved. Older <site>_curve_radii.txt\n"
-         "          and <site>_owners.txt (one per map) are read once for a save that has none, and otherwise left alone.\n\n"
-         "Keep sites\\; delete anything else whenever you like. Uninstalling or wiping this mod's folder deletes these files\n"
-         "too: copy sites\\ somewhere safe first if you want to keep them.\n");
+         "site_data\\ Per map: <site>_original_ground.dteg (the ground as it was when the map first loaded; cut / fill\n"
+         "          measure against it). Per save, in site_data\\<site>\\: <save>_curve_radii.txt (your road bend radii),\n"
+         "          <save>_curve_bank.txt and <save>_owners.txt (multiplayer); unsaved_* until a new game is first saved.\n"
+         "          Older <site>_curve_radii.txt and <site>_owners.txt (one per map) are read once for a save that has\n"
+         "          none, and otherwise left alone.\n\n"
+         "Keep site_data\\; delete anything else whenever you like. This folder is not the mod's own, so updating or\n"
+         "removing the mod leaves it alone.\n");
     note(ImportDir() + "\\README.txt",
          "Put a .dtdesign file here (another player makes one with Ctrl+E; it is in their share folder).\n"
          "In the game, on the same map, press Ctrl+J (or IMPORT on the map): the first press says what the newest file holds\n"
@@ -2794,6 +2861,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
 }
 
 static void OnFrame(uintptr_t site) {
+    MoveFromModFolder();                                         // once: an older install's files, before any is read
     if (!site) return;
     Update(site);
     mpown::Frame(ml, MOD, site, ml->KeyPressed(MOD, "group owners"));   // multiplayer: who may edit which group
