@@ -3,6 +3,8 @@
 Uses only the Python standard library so it runs anywhere with zero pip dependencies.
 """
 import html
+import tempfile
+import time
 import pathlib
 import re
 import subprocess
@@ -862,10 +864,17 @@ def main() -> int:
             "--headless=new",
             "--disable-gpu",
             "--no-pdf-header-footer",
+            # own profile: with the user's Edge open, headless on the default profile exits 0 and writes nothing
+            f"--user-data-dir={tempfile.mkdtemp(prefix='guide_pdf_')}",
             f"--print-to-pdf={PDF_PATH}",
             url,
         ]
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+        # msedge.exe can hand off to a child and exit before the PDF is written: wait for it
+        for _ in range(120):
+            if PDF_PATH.exists() and PDF_PATH.stat().st_size > 0:
+                break
+            time.sleep(0.5)
         if res.returncode == 0 and PDF_PATH.exists():
             print(f"Wrote {PDF_PATH} ({PDF_PATH.stat().st_size:,} bytes)")
         else:

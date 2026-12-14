@@ -1,6 +1,6 @@
 # Survey and Design — Guide
 
-**Survey and Design** (version `0.7.0`, Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.1`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
+**Survey and Design** (version `0.8.0`, Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.1`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
 
 - **Survey & stakeout:** live Easting / Northing / Elevation and compass HUD, automatic original-ground capture, and real-time cut / fill readouts.
 - **Design in game:** 3D world overlay, interactive top-down site map with live stick editing, convex-hull pads with interior peaks/dips, smooth curved road alignments, per-bend banked curves (superelevation), and road-to-pad baking.
@@ -510,12 +510,19 @@ colour and any curve-stick colour count towards the game's limit of **256 sticks
 ### 7.2 Banked curves (superelevation)
 
 > [!WARNING]
-> **Experimental, in testing.** Banked curves and baking are new in 0.7.0; blades follow curves came in 0.6.0. They are built and
-> installed but **not yet confirmed in a real game**. Check results with the slip and the map before you dig, and
-> report anything odd (see [F8 debug dumps](#103-f8-debug-dumps-and-bug-reporting)).
+> **Experimental.** Banked curves and baking are new in 0.7.0; blades follow curves came in 0.6.0. Banked curves,
+> the world ribbon, the slip's CROSS row and the blade hook have now been **seen working in game** (Flower Hill, an
+> 11 % bend, 2026-12-14). Baking is **not yet confirmed in a real game**. Check results with the slip and the map
+> before you dig, and report anything odd (see [F8 debug dumps](#103-f8-debug-dumps-and-bug-reporting)).
 
 A banked curve tilts the road across: the **outside of the curve is higher** than the inside by the bank
 percentage of the distance from the centreline (4 % = 4 cm per metre). Straights stay level across.
+
+![A D11 working an 11 % banked bend (R 39): the orange edge ribbon with cross-bars, full bank label, numbered curve rings, and the slip's CROSS row reading 11.0% up NW](images/bank_curve_world.jpg)
+
+*Flower Hill, red road R1-R2-R3. The bend asked for R 50 but the legs only allow 38.6 m, so the label explains it
+and the curve is fitted at the most that fits (orange = reduced). The ribbon's outside edge (right) stands higher;
+the slip shows the cut left at the blade and the 11 % cross-slope where the machine stands.*
 
 #### Where a bend's bank comes from
 
@@ -709,6 +716,13 @@ fitted curve**, they follow the mod's surface instead: along the arcs, with each
 | **Grade grid / contours** | Show on-grade along the arc |
 
 Pads, straight roads and other colours are left to the game.
+
+![The D11 on grade on the banked bend with blades follow curves on: slip HERE ON GRADE, CROSS 11.0% up NW, and the game's Hold grade (AUTO, bottom left) engaged](images/blades_follow_curves.jpg)
+
+*Seen in game (2026-12-14): with Num+ on and the game's Hold grade engaged, every design-height call the game made
+on that road was answered from the curved, banked surface, and the slip read ON GRADE on the arc. The first passes
+did not match the bank fully: the D11 was still rolling 12-30 degrees on the side hill, past its blade tilt (see
+**Banks on a side hill** below).*
 
 **To use it:** press **Num+** (the slip says `on, N curved road colour(s)`), then engage the game's own **Hold grade**
 (**/**) on that colour. Num+ only changes what the hold follows; it does not engage the hold. For the bank, keep
@@ -976,7 +990,7 @@ the keys you have now.
 
 **To report a bug**, post on the mod's Nexus **Bugs** tab with:
 
-1. The line `survey_design 0.7.0 on game build …` from `modloader.log`.
+1. The line `survey_design 0.8.0 on game build …` from `modloader.log`.
 2. The newest F8 dump zip **and** `modloader.log`.
 3. What you did, what you expected, what happened.
 
@@ -1055,7 +1069,7 @@ Survey and Design moves surveys and grading designs between Dirt Town and Autode
 #### In-game tools vs optional Python scripts
 
 - **In-game export and live planting need no Python.** **Ctrl+E**, `stakeout from = design`, and **Ctrl+J** are built into `survey_design.dll`. This is the recommended way to export a site and bring a Civil 3D design back in.
-- **Where to get the optional Python tools (`tools\dt_survey.py` and `tools\dt_sticks.py`):** they are no longer in the main release zip. Download them from the [`tools` folder on GitHub](https://github.com/SRP1612/dirttown-survey-design/tree/main/tools) (repo: https://github.com/SRP1612/dirttown-survey-design), or get the optional **Civil 3D tools** file (`survey_design-tools-0.7.0.zip`) from the mod's Nexus **Files** tab.
+- **Where to get the optional Python tools (`tools\dt_survey.py` and `tools\dt_sticks.py`):** they are no longer in the main release zip. Download them from the [`tools` folder on GitHub](https://github.com/SRP1612/dirttown-survey-design/tree/main/tools) (repo: https://github.com/SRP1612/dirttown-survey-design), or get the optional **Civil 3D tools** file (`survey_design-tools-0.8.0.zip`) from the mod's Nexus **Files** tab.
 - **Python requirements:** needs Python 3.8 or newer on Windows, standard library only (no `pip install`). Keep the `tools` folder anywhere you like, not in the game folder (for example `C:\DirtTownTools\tools\`). Run commands from the folder that holds `tools\`; the scripts create `surveys\` and `backups\` next to `tools\`.
 
 #### Metric units and coordinate mapping
