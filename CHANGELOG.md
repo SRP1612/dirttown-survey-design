@@ -3,6 +3,12 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## 0.7.3 (GitHub `main` only, not on Nexus yet)
+
+- **Curves indicator on the slip.** While blades follow curves (Num+) is on, a box under the compass says so:
+  green FOLLOWING CURVES with the number of curved roads (the lamp lights while a blade is holding to a curve), or
+  amber CURVES: NOT IN EFFECT with the reason (no live sticks, unknown game build, no road has a bend yet).
+
 ## 0.7.2 (GitHub `main` only, not on Nexus yet)
 
 - **Blades follow curves moved to Num+** (was Ctrl+F, which also made you leave the machine: F is the game's

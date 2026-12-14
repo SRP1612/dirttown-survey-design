@@ -10,6 +10,11 @@ Last updated: 2026-12-14, by Claude.
 - Profile: `%APPDATA%\Dirt Town\<account>\` (saves\, log\run.*.log, dumps\*.zip from F8).
 - Tools: Python 3.14 (`python -I`), Visual Studio 2022 (build via the loader's tools\vsenv.bat; "vswhere not recognized" on stderr is harmless), Civil 3D, Blender 5.3.
 
+## 0.7.3: curves indicator (built + installed 2026-12-14 07:03)
+- FollowBox() in survey_design.cpp draws a box under the slip's compass while `blades follow curves` is on: green
+  FOLLOWING CURVES (n curved roads; lamp lit while blade::g_ours moved in the last 1.5 s) or amber with the reason
+  (g_followState set by PublishBlade). Install with `build.bat install`, game closed.
+
 ## Bend radii per save + in exports (merged to main, built, NOT tested in game)
 - Radii and owners now live in `sites\<site>\<save>_curve_radii.txt` / `<save>_owners.txt` (mod/src/persave.h, FollowSave()).
   New game: `unsaved_*` until first save; save-as copies; old per-map file seeds a save once (left in place).

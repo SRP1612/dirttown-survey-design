@@ -36,7 +36,7 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
-static const char* const kModVersion = "0.7.2";             // as mod.toml; written into exports
+static const char* const kModVersion = "0.7.3";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
 
 // ------------------------------------------------------------------ state shared by tick (writes) and frame (reads)
@@ -552,15 +552,21 @@ static bool ProposedHeight(size_t f, double x, double z, double* y);
 static bool g_follow = false;
 static std::string g_followSetting = "?";                       // the setting as last read: the key overrides it until it changes
 static bool g_toldLive = false, g_toldBuild = false, g_toldNone = true;   // one note each per switch-on
+// for the slip's indicator box: what "blades follow curves" is doing this frame
+enum FollowState { kFollowOff, kFollowNoLive, kFollowNoBuild, kFollowNoCurve, kFollowOn };
+static FollowState g_followState = kFollowOff; static int g_followN = 0;
 static void PublishBlade() {
     bool& toldLive = g_toldLive; bool& toldBuild = g_toldBuild; static ULONGLONG nextLog = 0;
+    g_followState = kFollowOff; g_followN = 0;
     if (!g_follow) { blade::g_on.store(false); blade::Publish(nullptr); return; }
     if (!g_live || !g_areas || !gfn::Sane(g_areas)) {
+        g_followState = kFollowNoLive;
         blade::g_on.store(false); blade::Publish(nullptr);
         if (!toldLive) { toldLive = true; Say("Blades follow curves: needs stakeout from = sticks (the game's live sticks)"); }
         return;
     }
     if (!blade::Install(ml, MOD)) {
+        g_followState = kFollowNoBuild;
         blade::g_on.store(false); blade::Publish(nullptr);
         if (!toldBuild) { toldBuild = true; Say("Blades follow curves: off on this game build (the log says why)"); }
         return;
@@ -578,6 +584,7 @@ static void PublishBlade() {
     }
     blade::Publish(sn);
     blade::g_on.store(true);
+    g_followState = n ? kFollowOn : kFollowNoCurve; g_followN = n;
     if (!g_toldNone) { g_toldNone = true; if (n == 0) Say("Blades follow curves: on, but no road has a curve yet (3+ sticks with a bend)"); else Say("Blades follow curves: on, %d curved road colour(s)", n); }
     if (GetTickCount64() >= nextLog) {                         // what the hooks did, every 30 s
         nextLog = GetTickCount64() + 30000;
@@ -2243,6 +2250,38 @@ static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col 
     Leader(dl, p.x + ls.x + 6 * S(), p.x + full - vs.x - 6 * S(), p.y + rh * 0.62f);
     ImGui::Dummy(ImVec2(full, rh));
 }
+// "blades follow curves" indicator: a framed box, green while the machines hold to the mod's curved, banked
+// surface (and the game's grade grid / contours draw it), amber when switched on but not in effect, and why.
+static void FollowBox(ImDrawList* dl) {
+    using namespace paper;
+    if (g_followState == kFollowOff) return;
+    static uint64_t lastOurs = 0; static ULONGLONG lastAns = 0;   // a hook answered lately: the blade is on a curve now
+    const uint64_t ours = blade::g_ours.load(std::memory_order_relaxed); const ULONGLONG now = GetTickCount64();
+    if (ours != lastOurs) { lastOurs = ours; lastAns = now; }
+    const bool on = g_followState == kFollowOn, holding = on && now - lastAns < 1500;
+    const ImU32 c = on ? IM_COL32(40, 120, 50, 255) : IM_COL32(190, 90, 20, 255);
+    char head[48], sub[96];
+    snprintf(head, sizeof head, "%s", on ? "FOLLOWING CURVES" : "CURVES: NOT IN EFFECT");
+    switch (g_followState) {
+    case kFollowOn: snprintf(sub, sizeof sub, "%d curved road%s%s", g_followN, g_followN == 1 ? "" : "s", holding ? " - blade on curve" : " - contours follow"); break;
+    case kFollowNoLive: snprintf(sub, sizeof sub, "needs stakeout from = sticks"); break;
+    case kFollowNoBuild: snprintf(sub, sizeof sub, "not on this game build (see log)"); break;
+    default: snprintf(sub, sizeof sub, "no road has a bend yet: game's straight lines"); break;
+    }
+    const float k = S(), full = ImGui::GetContentRegionAvail().x, pad = 7 * k;
+    ImVec2 hs, ss;
+    { Font f(fBlack, kCaps); hs = ImGui::CalcTextSize(head); }
+    { Font f(fBold, kSmall); ss = ImGui::CalcTextSize(sub); }
+    ImVec2 p = ImGui::GetCursorScreenPos(); p.y += 3 * k;
+    const ImVec2 b(p.x + full, p.y + pad * 2 + hs.y + 2 * k + ss.y);
+    dl->AddRectFilled(p, b, Col(c, holding ? 0.22f : 0.12f));
+    Frame(dl, p, b, Px(2.0f), c);
+    const float dot = 4.5f * k, dx = p.x + pad + dot, dy = p.y + pad + hs.y * 0.5f;   // a lamp: lit while holding
+    if (holding || !on) dl->AddCircleFilled(ImVec2(dx, dy), dot, c); else dl->AddCircle(ImVec2(dx, dy), dot, c, 0, Px(1.5f));
+    { Font f(fBlack, kCaps); dl->AddText(ImVec2(dx + dot + 6 * k, p.y + pad), c, head); }
+    { Font f(fBold, kSmall); dl->AddText(ImVec2(p.x + pad, p.y + pad + hs.y + 2 * k), kInk, sub); }
+    ImGui::Dummy(ImVec2(full, b.y - ImGui::GetCursorScreenPos().y + 4 * k));
+}
 static const char* Point(float d) {
     static const char* n[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
     if (!std::isfinite(d)) return "?";
@@ -2825,6 +2864,7 @@ static void OnFrame(uintptr_t site) {
         Row(dl, "HEADING", v);
         Compass(dl, h.heading, h.headingOk);
         Rule();
+        if (g_followState != kFollowOff) { FollowBox(dl); Rule(); }
         if (h.design) {
             { Font f(fBlack, kCaps); ImGui::TextUnformatted("STAKEOUT"); }
             Row(dl, "STAKE", h.stakeName);
