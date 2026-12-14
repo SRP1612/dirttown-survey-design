@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Survey and Design showcase</title>
+<meta name="claude:search" content="A showcase page for Survey and Design, a free mod for the earthmoving game Dirt Town. It walks through banked road curves, the site map editor, grade guides while digging, cut and fill volumes and design sharing, with in-game screenshots. Reads like a mod store page or product landing page in dirt and machine-yellow colours.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#14110d);--ink:light-dark(#17130e,#f1ebe2);--mute:light-dark(#5b5248,#b5aa9c);
+--soil:#2a2018;--soil2:light-dark(#f4eee6,#1e1914);--yellow:#f5c400;--clay:light-dark(#b4521f,#e0763c);--line:light-dark(#e4dccf,#3a3128)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+img{max-width:100%;display:block;height:auto;border-radius:6px}
+h1,h2,h3{font-family:Archivo,"Arial Narrow",sans-serif;font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(38px,6vw,64px)}
+h2{font-size:clamp(28px,3.6vw,42px);margin-bottom:14px}
+h3{font-size:20px;margin-bottom:8px}
+p{margin:0 0 12px;max-width:62ch}
+a{color:inherit}
+kbd{font:600 13px/1 Inter,sans-serif;background:var(--soil2);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:3px 6px;white-space:nowrap}
+.band{padding-block:clamp(36px,5vw,80px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--soil);color:#f5efe6}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero p.lede{font-size:19px;color:#e7dccd;margin-top:18px}
+.hero .tag{color:var(--yellow);font-size:clamp(20px,2.4vw,26px);font-family:Archivo,sans-serif;font-weight:800;margin-top:14px;line-height:1.2}
+.hero figure{margin:0}
+.hero figcaption{color:#c9bcab;font-size:14px;margin-top:10px}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:6px;font-weight:600;text-decoration:none;border:2px solid var(--yellow)}
+.btn.main{background:var(--yellow);color:#1b1408}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.facts{background:var(--yellow);color:#1b1408}
+.facts .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 32px}
+.facts b{display:block;font-family:Archivo,sans-serif;font-size:22px;line-height:1.15}
+.facts span{font-size:15px}
+.facts.band{padding-block:26px}
+.nav{display:flex;gap:6px 22px;flex-wrap:wrap;font-weight:600;font-size:15px;padding-block:14px;border-bottom:1px solid var(--line)}
+.nav a{text-decoration:none;color:var(--mute);padding:8px 0}
+.nav a:hover{color:var(--clay)}
+.feat .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:clamp(20px,4vw,56px);align-items:center}
+.feat.flip .wrap{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.feat.flip .txt{order:2}
+.feat.alt{background:var(--soil2)}
+.num{color:var(--clay);font-weight:600;font-size:15px;margin-bottom:8px}
+ul.pts{list-style:none;padding:0;margin:16px 0 0}
+ul.pts li{padding:10px 0;border-top:1px solid var(--line)}
+ul.pts li b{display:block}
+.cap{font-size:14px;color:var(--mute);margin-top:8px}
+.note{display:inline-block;font-size:13px;font-weight:600;color:var(--clay);border:1px solid currentColor;border-radius:99px;padding:1px 9px;margin-left:6px;vertical-align:1px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:14px;align-items:start}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:22px;counter-reset:s}
+.steps div{border-top:4px solid var(--clay);padding-top:12px}
+.steps div::before{counter-increment:s;content:counter(s);font:800 34px/1 Archivo,sans-serif;color:var(--clay);display:block;margin-bottom:6px}
+.gal{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px;margin-top:20px}
+.gal figure{flex:0 0 min(78vw,620px);scroll-snap-align:start;margin:0}
+.galhead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+.arrows{display:flex;gap:8px}
+.arrows button{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:none;color:var(--ink);font-size:20px;cursor:pointer}
+.arrows button:focus-visible{outline:3px solid var(--clay);outline-offset:2px}
+.pro{background:var(--soil);color:#f5efe6}
+.pro .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:28px 48px}
+.pro p{color:#e2d7c8}
+.pro .num{color:var(--yellow)}
+footer{padding-block:28px;font-size:14px;color:var(--mute)}
+@media(max-width:860px){.hero .wrap,.feat .wrap,.feat.flip .wrap{grid-template-columns:minmax(0,1fr)}.feat.flip .txt{order:0}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="hero band">
+  <div class="wrap">
+    <div>
+      <h1>Survey and Design</h1>
+      <p class="tag">Design it on the map. Dig it on grade. Share it with friends.</p>
+      <p class="lede">A free mod for Dirt Town that turns grade sticks into a full site-planning kit: smooth banked roads, a live topo map you edit with the mouse, cut and fill right under your blade, and designs you can hand to a friend.</p>
+      <div class="btns">
+        <a class="btn main" href="https://www.nexusmods.com/dirttown/mods/397">Download on Nexus Mods</a>
+        <a class="btn" href="https://github.com/SRP1612/dirttown-survey-design">Source on GitHub</a>
+      </div>
+    </div>
+    <figure>
+      <img src="img/blades_follow_curves.jpg" alt="A yellow D11 dozer on an 11 percent banked road bend, with the survey slip reading ON GRADE and the curve's rings and bank ribbon drawn on the dirt" width="1400" height="716">
+      <figcaption>A D11 holding grade on an 11 % banked bend. The survey slip reads ON GRADE.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<section class="facts band" aria-label="At a glance">
+  <div class="wrap">
+    <div><b>Free and open source</b><span>MIT licence, full source on GitHub</span></div>
+    <div><b>Mod Loader 4.0.1</b><span>The one requirement besides the game</span></div>
+    <div><b>Dirt Town 0.2.0</b><span>Build 25c710534b58 (Dec 13 update)</span></div>
+    <div><b>Illustrated guide</b><span>PDF manual and key card in the zip</span></div>
+  </div>
+</section>
+
+<nav class="band nav" aria-label="Sections" style="padding-block:6px">
+  <div class="wrap scroll" style="display:flex;gap:6px 22px;flex-wrap:wrap">
+    <a href="#curves">Banked roads</a><a href="#map">Map editor</a><a href="#dig">Dig to grade</a><a href="#dirt">Volumes</a><a href="#share">Sharing</a><a href="#start">First pad</a><a href="#install">Install</a>
+  </div>
+</nav>
+
+<section class="feat band" id="curves">
+  <div class="wrap">
+    <div class="txt">
+      <div class="num">Roads that curve and lean</div>
+      <h2>Banked turns your blade actually follows</h2>
+      <p>The game joins road sticks with straight lines. This mod fits real circular curves through every bend and tilts the outside up, so haul roads sweep instead of zigzag.</p>
+      <ul class="pts">
+        <li><b>A radius for every bend</b><kbd>Ctrl+Num8</kbd> / <kbd>Ctrl+Num2</kbd>. Numbered rings show where sticks go.</li>
+        <li><b>Banks up to 12 %</b><kbd>Ctrl+Num9</kbd> / <kbd>Ctrl+Num3</kbd>, or set a design speed and every bend banks itself.</li>
+        <li><b>Blades follow curves</b><kbd>Num+</kbd>, then the game's own Hold grade follows the arc and the bank.<span class="note">experimental</span></li>
+        <li><b>Bake for everyone</b><kbd>Ctrl+Num6</kbd> turns a banked road into ordinary grade sticks that work without the mod.<span class="note">in testing</span></li>
+      </ul>
+    </div>
+    <figure style="margin:0">
+      <img src="img/bank_curve_world.jpg" alt="The D11 pushing dirt through a banked bend: orange edge ribbon with cross-bars, a full bank label, numbered rings and the slip's cross-slope row" width="1400" height="716" loading="lazy">
+      <p class="cap">The orange ribbon marks the banked road edges; the slip shows 11 % cross-slope where the machine stands.</p>
+    </figure>
+  </div>
+</section>
+
+<section class="feat flip alt band" id="map">
+  <div class="wrap">
+    <div class="txt">
+      <div class="num">No more running around with sticks</div>
+      <h2>Plan the whole site on a live map</h2>
+      <p>Press <kbd>Ctrl+M</kbd> for a contour map of the site. Turn on EDIT and lay out pads and roads with the mouse, in any of the 8 stick colours.</p>
+      <ul class="pts">
+        <li><b>Mouse editing</b>Drag to move, right-click to add, middle-click to delete.</li>
+        <li><b>Heights in one key</b>Raise or lower with <kbd>Num8</kbd> / <kbd>Num2</kbd>, type an exact height with <kbd>Num5</kbd>, level a pad with <kbd>Num*</kbd>, ramp a road evenly with <kbd>Num/</kbd>.</li>
+        <li><b>50 steps of undo</b><kbd>Num0</kbd>. Every edit goes through the game's own stick tool.</li>
+      </ul>
+    </div>
+    <figure style="margin:0">
+      <img src="img/map_edit.jpg" alt="The site map in edit mode: contours, a curved road with numbered rings, and the selected stick's card" width="1235" height="1120" loading="lazy">
+    </figure>
+  </div>
+</section>
+
+<section class="feat band" id="dig">
+  <div class="wrap">
+    <div class="txt">
+      <div class="num">From the cab or on foot</div>
+      <h2>See your grade while you dig</h2>
+      <p>Design lines, posts, lengths and slopes are drawn right on the ground (<kbd>Ctrl+O</kbd>). The survey slip (<kbd>Ctrl+U</kbd>) tells you if the spot under you needs a CUT, a FILL or is ON GRADE.</p>
+      <ul class="pts">
+        <li><b>Four detail levels</b><kbd>Ctrl+I</kbd> cycles focus, everything, stakes only and lines only, so the screen stays clean.</li>
+        <li><b>Bench a hillside in layers</b>Use a sloped pad as a temporary target and take a steep slope down safely.</li>
+        <li><b>Every key on one card</b><kbd>Num.</kbd> shows your current bindings in game.</li>
+      </ul>
+    </div>
+    <figure style="margin:0">
+      <img src="img/gallery_pad_slope_cut.jpg" alt="A dozer cutting a hillside inside a sloped blue pad, with red cut and blue fill contours and a curved road behind" width="1400" height="716" loading="lazy">
+      <p class="cap">Cutting a hillside inside a sloped pad: red contours are cut, blue are fill.</p>
+    </figure>
+  </div>
+</section>
+
+<section class="feat flip alt band" id="dirt">
+  <div class="wrap">
+    <div class="txt">
+      <div class="num">Know before you push</div>
+      <h2>Balance your dirt before you dig</h2>
+      <p>The mod snapshots each site's untouched ground the first time you visit. Press <kbd>Ctrl+B</kbd> for total CUT, FILL and NET, spare or short, in m³ or yd³.</p>
+      <ul class="pts">
+        <li><b>Counts the real shape</b>Curved roads, banks and 2:1 side slopes out to where they meet the ground.</li>
+        <li><b>Shaded on the map</b>Cut and fill tint against the ground as it is now, or as it was before you started.</li>
+      </ul>
+    </div>
+    <div class="pair">
+      <img src="img/volumes_slip.jpg" alt="The survey slip showing CUT 231 cubic metres, FILL 187 cubic metres, NET 44 cubic metres spare" width="351" height="738" loading="lazy">
+      <img src="img/map_cutfill_tint.jpg" alt="The map with red and blue cut and fill shading around a dug pit" width="1237" height="1116" loading="lazy">
+    </div>
+  </div>
+</section>
+
+<section class="feat band" id="share">
+  <div class="wrap">
+    <div class="txt">
+      <div class="num">Builds travel</div>
+      <h2>Share a whole site in one small file</h2>
+      <p><kbd>Ctrl+E</kbd> saves your pads, roads, curve radii and banks as a <code>.dtdesign</code> file. A friend drops it in the import folder, opens <kbd>Ctrl+J</kbd>, checks the terrain match and presses PLANT. One undo takes it all back.</p>
+      <ul class="pts">
+        <li><b>Terrain check</b>The list says whether each file was made on the same ground as your map.</li>
+        <li><b>Co-op colour owners</b><kbd>Ctrl+G</kbd> lets the host lock each stick colour to everyone, the host, or chosen players. Only the host needs the mod.<span class="note">in testing</span></li>
+      </ul>
+    </div>
+    <figure style="margin:0">
+      <img src="img/map_import_list.jpg" alt="The map's import list of design files with terrain-match notes and PLANT buttons" width="1237" height="1117" loading="lazy">
+    </figure>
+  </div>
+</section>
+
+<section class="band alt" id="start" style="background:var(--soil2)">
+  <div class="wrap">
+    <h2>Your first level pad in five minutes</h2>
+    <p>Num Lock on, then:</p>
+    <div class="steps">
+      <div><h3>Open the map</h3><p><kbd>Ctrl+M</kbd>, click EDIT, then ADD TO and pick an empty colour.</p></div>
+      <div><h3>Place four corners</h3><p>Right-click four spots. Drag sticks to tidy the shape.</p></div>
+      <div><h3>Set the height</h3><p>Select a stick, type a height with <kbd>Num5</kbd>, level the rest with <kbd>Num*</kbd>.</p></div>
+      <div><h3>Dig to grade</h3><p>Close the map and push dirt until the slip reads ON GRADE.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="galt">
+  <div class="wrap">
+    <div class="galhead">
+      <h2 id="galt" style="margin:0">More from the field</h2>
+      <div class="arrows"><button type="button" id="prev" aria-label="Previous picture">&#8592;</button><button type="button" id="next" aria-label="Next picture">&#8594;</button></div>
+    </div>
+    <div class="gal" id="gal" tabindex="0" aria-label="Screenshot gallery">
+      <figure><img src="img/gallery_road_and_pad_above.jpg" alt="A curved road and a sloped pad seen from above" width="1400" height="716" loading="lazy"><p class="cap">A curved road running past a sloped pad, with grades labelled.</p></figure>
+      <figure><img src="img/road_curves_world.jpg" alt="A road bend in the world with its curve arc and numbered rings" width="1400" height="716" loading="lazy"><p class="cap">A bend stick selected: the slip shows the bend angle, radius and arc length.</p></figure>
+      <figure><img src="img/world_overlay_machine.jpg" alt="Machines beside a red pad with the overlay showing its outline and heights" width="1400" height="716" loading="lazy"><p class="cap">Grade lines and cut / fill from the cab.</p></figure>
+      <figure><img src="img/quick_start_pad.jpg" alt="Standing inside a new level pad with the slip showing how much to cut" width="1400" height="716" loading="lazy"><p class="cap">Inside a fresh pad: the slip says how much to cut.</p></figure>
+      <figure><img src="img/map_overview.jpg" alt="The site map with seven colours, contours and cut and fill shading" width="1235" height="1120" loading="lazy"><p class="cap">Seven colours on one site, with contours and a per-colour legend.</p></figure>
+    </div>
+  </div>
+</section>
+
+<section class="pro band">
+  <div class="wrap">
+    <div>
+      <div class="num">For surveyors and engineers</div>
+      <h2>Round-trip with Civil 3D</h2>
+      <p>Export the original ground and your designs as LandXML, Esri ASCII DEM or PNEZD points. Draw feature lines in Civil 3D and bring them straight back into the game. Optional Python tools are a separate download.</p>
+    </div>
+    <div>
+      <div class="num">Honest status</div>
+      <h2>What is still in testing</h2>
+      <p>Map editing, the slip, the overlay, curves, volumes and sharing are tested in game. Banked curves and blades follow curves have been seen working in game and are still being refined. Baking and multiplayer colour owners are not yet confirmed in a full session. Auto-bank speed tables are a good start, not a certified design.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="install">
+  <div class="wrap">
+    <h2>Install</h2>
+    <div class="steps">
+      <div><h3>Get the loader</h3><p>Install <a href="https://github.com/veilednet/DirtTownModLoader">Dirt Town Mod Loader 4.0.1</a> first.</p></div>
+      <div><h3>Copy the folder</h3><p>Game closed, put the zip's <code>survey_design</code> folder in <code>&lt;game folder&gt;\mods\</code>.</p></div>
+      <div><h3>Play</h3><p>Num Lock on, load a site, press <kbd>Ctrl+M</kbd> for the map or <kbd>Num.</kbd> for the keys.</p></div>
+    </div>
+    <div class="btns">
+      <a class="btn main" href="https://www.nexusmods.com/dirttown/mods/397">Download on Nexus Mods</a>
+      <a class="btn" href="https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md">Read the guide</a>
+    </div>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap">Survey and Design is a fan-made mod, not affiliated with the makers of Dirt Town. Built on the Dirt Town Mod Loader (MIT). Screenshots taken in game on Flower Hill.</div></footer>
+
+<script>
+{
+  const g = document.getElementById('gal');
+  const step = d => { const f = g.querySelector('figure'); g.scrollBy({left: d * (f.offsetWidth + 16), behavior: 'smooth'}); };
+  document.getElementById('prev').addEventListener('click', () => step(-1));
+  document.getElementById('next').addEventListener('click', () => step(1));
+  g.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+}
+</script>
+</body>
+</html>
