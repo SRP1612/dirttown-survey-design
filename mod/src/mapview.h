@@ -635,7 +635,7 @@ inline void DrawTintSmooth(ImDrawList* dl, const MapState& st, const MapInput& i
     if (i1 <= i0 || j1 <= j0) return;
 
     int stride = 1;
-    while (long long((i1 - i0) / stride) * long long((j1 - j0) / stride) > quadCap) stride *= 2;
+    while ((long long)((i1 - i0) / stride) * (long long)((j1 - j0) / stride) > quadCap) stride *= 2;
     const int cols = (i1 - i0) / stride + 1;
     const size_t nCols = size_t(cols);
     std::vector<float> prevDy(nCols, std::numeric_limits<float>::quiet_NaN()), currDy(nCols);
