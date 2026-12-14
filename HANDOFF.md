@@ -236,3 +236,10 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
   eye doubles, then yaw/pitch/fov/roll floats; forward = (sin y cos p, sin p, -cos y cos p). The old search stays as the
   fallback for other builds. `MakeView` applies roll (cab view); `View::Cam` uses r[1]. F8 eye scan removed; F8 still
   logs the camera used.
+
+## 2026-12-13 21:18: map round (installed, UNTESTED in game; TESTING.md IS1-IS3, MA1-MA7)
+- SiteLoads() in survey_design.cpp tails the game log for "site '...' loaded" lines: any new load resets the site
+  (map closed) even when the game reuses the site's address (menu -> new game kept the map open before).
+- IMPORT panel: scrolling list, last 7 days by default (ALL FILES toggle), dates; HOW TO SHARE slip (mapview.h).
+- EDIT: MOVE ALL (toggle or Alt+drag; rigid move in plan, heights kept, clamped to the map, one undo, in-place
+  record writes keep ids) and CLEAR ALL (two presses in 3 s, paced 64 pulls a frame, one undo restores modes).

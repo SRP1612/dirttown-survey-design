@@ -46,6 +46,11 @@ Default `output folder` (empty). Nothing should be written to Documents / OneDri
       Click the **box**: world overlay hides / shows it. Tooltips say which part does what.
 - [ ] I6. **CLEAR** works on the active colour without selecting a stick first.
 
+## Map: import list, HOW TO SHARE, closing on a new load (installed 2026-12-13 21:18)
+- [ ] IS1. IMPORT lists only files from the last 7 days, each with its date; with older files there, "n older files hidden" and ALL FILES (n) show them. Many files: the list scrolls; PLANT twice still plants the file you clicked.
+- [ ] IS2. HOW TO SHARE (next to FILES) opens a slip with the share / import steps; Close shuts it.
+- [ ] IS3. Open the map, quit to the menu: the map closes. Start or load a game: the map is closed and the mouse works the game. modloader.log may say "site: a new load at the same address".
+
 ## Map: move all / clear all (new; not yet tried)
 - [ ] MA1. Map > **EDIT** > **MOVE ALL** on, drag the empty map: a ghost of every colour follows with `dE / dN`; let go:
       all sticks move together, the game's ghost lines redraw for every colour, heights (marks) unchanged.
