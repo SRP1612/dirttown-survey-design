@@ -3,7 +3,7 @@ rem Builds survey_design.dll with MSVC (Visual Studio 2022+, "Desktop developmen
 rem   build.bat           build into mod\build\survey_design.dll
 rem   build.bat install   also copy mod.toml + the DLL into the game's mods\survey_design\
 setlocal
-set LOADER=%~dp0..\..\DirtTownModLoader-3.0.0
+set LOADER=%~dp0..\..\DirtTownModLoader-4.0.1
 set GAME=C:\Program Files (x86)\Steam\steamapps\common\Dirt Town
 call "%LOADER%\tools\vsenv.bat" || exit /b 1
 cd /d "%~dp0"

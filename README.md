@@ -26,8 +26,8 @@ The optional tools in `tools\` (`dt_survey.py`, `dt_sticks.py`) need Python 3 an
 ## Building
 
 `mod\build.bat` builds the DLL with Visual Studio 2022 and expects the Mod Loader source in
-`..\DirtTownModLoader-3.0.0`, next to this folder (the SDK headers it builds against; the built DLL runs on loader 4.0.1).
-Get it from the [v3.0.0 release](https://github.com/veilednet/DirtTownModLoader/releases/tag/v3.0.0) and unpack it there.
+`..\DirtTownModLoader-4.0.1`, next to this folder (its `sdk\` headers, Dear ImGui and `tools\vsenv.bat`).
+Get the source from the [v4.0.1 release](https://github.com/veilednet/DirtTownModLoader/releases/tag/v4.0.1) and unpack it there.
 
 `mod\build.bat install` also copies it into the game (game closed). `package.bat`
 makes the release zip in `dist\`. Changes are in `CHANGELOG.md`.
