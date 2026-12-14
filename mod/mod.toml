@@ -93,7 +93,7 @@ help = "Editing: moves the selected stick to where you stand (its height kept)."
 [[setting]]
 name = "snap to curve"
 default = "Numpad6"
-help = "Editing: moves the selected stick onto the nearest numbered ring of another colour's road curve (place, height)."
+help = "Editing: moves the selected stick onto the nearest numbered ring of another colour's road curve (place, height). Not with Ctrl held (Ctrl+Num6 is bake bank to pad)."
 
 [[setting]]
 name = "curve radius up"
@@ -119,6 +119,11 @@ help = "Banked curves: 0.5 % less bank on the selected bend (0 = level across)."
 name = "place curve sticks"
 default = "Ctrl+Numpad5"
 help = "Road curves: plants a stick on every ring of the selected road's curves, in the first colour with no sticks (through the game's own stick tool). Undo removes them."
+
+[[setting]]
+name = "bake bank to pad"
+default = "Ctrl+Numpad6"
+help = "Banked curves: bakes the selected road (curves, banks, run-offs, at road width m) into a PAD of grade sticks in the first colour with no sticks: pairs of sticks along both edges, so the game itself (its grade grid, contours and grade hold, the save, players without this mod) has the banked road. Refused past 256 sticks (it says how many it needed) or where two legs of the road come too close. Undo removes them all."
 
 [[setting]]
 name = "export design"

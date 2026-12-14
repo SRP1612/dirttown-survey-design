@@ -19,6 +19,7 @@
 #include "bladehook.h"
 #include "eg.h"
 #include "persave.h"
+#include "bake.h"
 #include <map>
 #include <shlobj.h>
 #include <shellapi.h>
@@ -1225,7 +1226,8 @@ static stake::Share g_imp; static std::string g_impFile; static FILETIME g_impTi
 struct ImpOp { int area; bool pull; stake::Stick old; double x, z, y; bool road; double r = 0; };   // pull: old; plant: x z y, r its bend radius
 static std::vector<ImpOp> g_impOps; static size_t g_impAt = 0; static ULONGLONG g_impSaid = 0;
 static std::vector<Was> g_impAdded, g_impRemoved;           // the undo step: added first (pulled), then removed (planted back)
-static int g_impPlanted[8], g_impSkipped[8], g_impPulled = 0; static bool g_impMode[8], g_impRadii = false;   // radii: some set (save them at the end)
+static int g_impPlanted[8], g_impSkipped[8], g_impPulled = 0; static bool g_impMode[8], g_impRadii = false;
+static std::string g_impBake;                                // a bake (BakeRoad) using the import's planting: the road's name   // radii: some set (save them at the end)
 static std::string ImportDir() { return OutputRoot() + "\\import"; }   // designs other players sent: Ctrl+J reads them
 static std::string ShareDir() { return OutputRoot() + "\\share"; }     // your designs, to send: Ctrl+E writes them
 static std::string CadDir() { return OutputRoot() + "\\civil3d"; }     // Ctrl+E's LandXML / csv / original-ground files
@@ -1325,6 +1327,14 @@ static void EndImport(bool stopped) {
     }
     g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear();
     if (g_impRadii) { g_impRadii = false; SaveRadii(); }
+    if (!g_impBake.empty()) {                                 // a bake: one colour, planted as a pad
+        int col = 0; for (int a = 0; a < 8; a++) if (g_impPlanted[a] || g_impSkipped[a]) col = a;
+        const std::string road = g_impBake; g_impBake.clear();
+        if (stopped) Say("Bake stopped (sticks no longer live): %d stick(s) planted; undo removes them", planted);
+        else if (skipped) Say("Baked %d sticks into %s pad from %s, %d the game refused (a stick within 0.5 m?); undo removes them", planted, stake::kStickCol[col], road.c_str(), skipped);
+        else Say("Baked %d sticks into %s pad from %s; undo removes them", planted, stake::kStickCol[col], road.c_str());
+        return;
+    }
     if (stopped) Say("Import stopped (sticks no longer live): %d stick(s) planted; undo takes them back", planted);
     else if (skipped) Say("Design imported: %d stick(s), %d skipped (within 0.5 m of another, or past 256 a colour); undo takes it back", planted, skipped);
     else Say("Design imported: %d stick(s) planted, %d replaced; undo takes it all back", planted, g_impPulled);
@@ -1370,7 +1380,51 @@ static void StepImport() {
         if (!g_impMode[o.area]) { g_impMode[o.area] = true; gfn::StickOp m; m.area = uint8_t(o.area); m.kind = gfn::kMode; m.road = o.road ? 1 : 0; gfn::Edit(g_areas, m); }
     }
     if (g_impAt >= g_impOps.size()) { EndImport(false); return; }
-    if (GetTickCount64() - g_impSaid > 1000) { g_impSaid = GetTickCount64(); Say("Import: %zu of %zu steps...", g_impAt, g_impOps.size()); }
+    if (GetTickCount64() - g_impSaid > 1000) { g_impSaid = GetTickCount64(); Say("%s: %zu of %zu steps...", g_impBake.empty() ? "Import" : "Bake", g_impAt, g_impOps.size()); }
+}
+// Bakes the selected road's banked surface (bank.h, every bend's bank and runoff as drawn) into a pad of grade sticks
+// (bake.h): pairs at both edges, road width "road width m", planted in the first colour with no sticks as a PAD,
+// through the import's planting (64 a frame, one undo step). Checked first offline against the game's pad
+// triangulation: refused when a triangle would reach across to another leg of the road, or past 256 sticks.
+static void BakeRoad(size_t fi) {
+    if (!CanEdit()) return;
+    if (!g_live || !gfn::g_edit || !g_areas) { Say("Bake: needs live sticks and the game's stick edit"); return; }
+    size_t ai = g_align.size();
+    for (size_t i = 0; i < g_align.size(); i++) if (g_align[i].feature == fi) ai = i;
+    if (ai >= g_align.size() || ai >= g_bank.size() || g_bank[ai].el.empty()) { Say("Bake: select a stick of a road with 3 or more sticks (road curves on)"); return; }
+    const align::Alignment& al = g_align[ai]; const bank::Surface& bs = g_bank[ai];
+    bool used[8] = {};
+    for (auto& ft : g_design.f) if (ft.area >= 0 && !ft.pts.empty()) used[ft.area & 7] = true;
+    int t = -1;
+    for (int a = 0; a < 8 && t < 0; a++) if (!used[a]) t = a;
+    if (t < 0) { Say("Bake: every colour has sticks; clear one first (the bake needs an empty colour for its pad)"); return; }
+    bake::Options o; o.width = g_roadWidth;
+    // a tied end starts / stops on the other road at its curve's PC / PT (or at the stick): not along the other road
+    if (al.tieStart && !al.bends.empty()) {
+        const align::Bend& b = al.bends.front(); bank::Where w;
+        if ((b.st == align::Ok || b.st == align::Reduced) && !bs.cv.empty()) o.lo = bs.cv.front().sPC;
+        else if (bank::Locate(bs, b.pi.x, b.pi.z, &w)) o.lo = w.s;
+    }
+    if (al.tieEnd && !al.bends.empty()) {
+        const align::Bend& b = al.bends.back(); bank::Where w;
+        if ((b.st == align::Ok || b.st == align::Reduced) && !bs.cv.empty()) o.hi = bs.cv.back().sPT;
+        else if (bank::Locate(bs, b.pi.x, b.pi.z, &w)) o.hi = w.s;
+    }
+    for (auto& ft : g_design.f) for (auto& q : ft.pts) o.others.push_back({q.x, q.z});
+    const bake::Result r = bake::Bake(bs, o);
+    if (!r.ok) { Say("Bake %s: refused, %s", al.name.c_str(), r.why.c_str()); return; }
+    const bake::Tin tin = bake::PadTin(r.pts);
+    const bake::Check c = bake::Verify(bs, r.pts, tin, g_roadWidth, 0.02, o.lo, o.hi < 0 ? bs.total : o.hi);
+    ml->Log(MOD, "bake %s: %zu sticks at %zu stations, %d pair(s) dropped near other sticks; offline pad: %zu triangles (%d on the road, %d off), %d filled, %d peeled, one loop %d, across %d, wide %d, high %d, worst %.1f mm",
+            al.name.c_str(), r.pts.size(), r.st.size(), r.nearOthers, tin.tri.size(), c.onRoad, c.offRoad, tin.filled, tin.peeled, int(tin.oneLoop), c.across, c.wide, c.high, c.worst * 1000);
+    if (!tin.oneLoop || c.across || c.wide || !c.onRoad) { Say("Bake %s: refused, %s. Bake the curves one by one, or give the legs more room", al.name.c_str(), c.why.c_str()); return; }
+    g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impAt = 0; g_impPulled = 0;
+    for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = false; }
+    for (auto& p : r.pts) g_impOps.push_back({t, false, {}, p.x, p.z, p.y, false});
+    g_impBake = al.name; g_importBusy = true; g_impSaid = GetTickCount64();
+    if (r.nearOthers) Say("Bake %s: planting %zu sticks as %s pad (%d pair(s) left out: another stick within 0.5 m)...", al.name.c_str(), r.pts.size(), stake::kStickCol[t], r.nearOthers);
+    else if (c.high) Say("Bake %s: planting %zu sticks as %s pad (%s)...", al.name.c_str(), r.pts.size(), stake::kStickCol[t], c.why.c_str());
+    else Say("Bake %s: planting %zu sticks as %s pad...", al.name.c_str(), r.pts.size(), stake::kStickCol[t]);
 }
 static bool ReadShareFile(const std::string& path, stake::Share* out, std::string* err) {
     FILE* f = stake::Open(path, "rb");
@@ -1573,15 +1627,16 @@ static void EditKeys(bool have, const double* pos) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
     const bool up = ml->KeyPressed(MOD, "raise stake") && !ctrlDown, down = ml->KeyPressed(MOD, "lower stake") && !ctrlDown;
     const bool level = ml->KeyPressed(MOD, "level colour"), grade = ml->KeyPressed(MOD, "grade road"), undo = ml->KeyPressed(MOD, "undo edit");
-    const bool here = ml->KeyPressed(MOD, "move stake here"), snap = ml->KeyPressed(MOD, "snap to curve");
+    const bool here = ml->KeyPressed(MOD, "move stake here"), snap = ml->KeyPressed(MOD, "snap to curve") && !ctrlDown;   // Ctrl+Num6 is the bake
     const bool rup = ml->KeyPressed(MOD, "curve radius up"), rdn = ml->KeyPressed(MOD, "curve radius down");
     // Ctrl+Num9 / Ctrl+Num3: the loader lets a Ctrl+ key fire with Shift held too, so Shift is checked here
     const bool shiftDown = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
     const bool bup = ml->KeyPressed(MOD, "curve bank up") && !shiftDown, bdn = ml->KeyPressed(MOD, "curve bank down") && !shiftDown;
     const bool place = ml->KeyPressed(MOD, "place curve sticks");
+    const bool bakeK = ml->KeyPressed(MOD, "bake bank to pad") && !shiftDown;
     const bool del = ml->KeyPressed(MOD, "delete stake");
     const bool undoK = undo && !ctrlDown;                     // Ctrl+Num0 is delete
-    if (!(up || down || level || grade || undoK || here || snap || rup || rdn || bup || bdn || place || del) || g_typing) return;
+    if (!(up || down || level || grade || undoK || here || snap || rup || rdn || bup || bdn || place || bakeK || del) || g_typing) return;
     size_t fi, pi;
     if (!g_design.At(g_stake, &fi, &pi)) return;
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
@@ -1590,6 +1645,7 @@ static void EditKeys(bool have, const double* pos) {
         if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
         if (undoK) { Undo(); return; }
         if (place) { PlaceCurveSticks(fi); return; }
+        if (bakeK) { if (ft.pad) Say("Bake: select a stick of a road (this is a pad)"); else BakeRoad(fi); return; }
         if (del && ft.area >= 0 && q.n) { DeleteStick(ft.area, q.n - 1, q.id); return; }
         if (ft.area < 0 || !q.n) return;
     }
@@ -2531,6 +2587,7 @@ static void KeysCard(float x, float y) {
         {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"},
         {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
         {"", "curve bank up", "bend bank +0.5 %"}, {"", "curve bank down", "bend bank -0.5 %"}, {"", "place curve sticks", "sticks on every ring"},
+        {"", "bake bank to pad", "bake banked road to a pad"},
         {"", "follow curves", "blades follow curves"},
         {"OTHER", "show map", "map window"}, {"", "volumes", "cut / fill"}, {"", "export design", "export / share file"},
         {"", "import design", "import a shared design"},
