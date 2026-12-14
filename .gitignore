@@ -20,3 +20,4 @@ docs/NEXUS_PAGE.md
 # guide builds (docs/build_manual.py); the PDF ships in the release zip
 docs/GUIDE.html
 docs/GUIDE.pdf
+docs/NEXUS_PAGE_v2.md
