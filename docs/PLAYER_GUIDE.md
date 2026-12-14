@@ -247,6 +247,7 @@ The radius you choose for a bend is kept per save in `<output folder>\sites\<sit
 survives a restart and two saves of the same map keep their own. A new game keeps them in `unsaved_curve_radii.txt`
 until its first save, then they move to that save's file. A save with no file of its own starts from the old per-map
 `sites\<site>_curve_radii.txt` once (that file is left as it is).
+It also goes with an exported design (**Ctrl+E**): planting that `.dtdesign` gives the new sticks the same radii.
 The radius keys are meant for grade sticks (`stakeout from = sticks`), not design files. Both colours count towards
 the game's limit of 256 sticks per colour. Set `road curves = off` to hide the guide.
 
@@ -373,6 +374,10 @@ path, using your own key settings.
 2. Open the output folder (**FILES** on the map), go into `share\`, and send the newest `.dtdesign` file (Nexus,
    Discord, a USB stick). It is plain text: one line per stick (colour, pad / road, position and height in the
    game's own coordinates, so the `origin` settings do not matter), with the site's name at the top.
+   Each line is `colour,mode,x,z,y[,ground[,radius]]`: `ground` is the ground under the stick, `radius` a road bend's
+   radius in metres (missing or empty: the default `curve radius`). The `.sticks.csv` beside the CAD files has the
+   header `colour,mode,x,z,elev,radius`. Older files without a radius still plant; a file with radii says
+   `design v2` at the top, and mods before 0.6.0 ask to be updated to read it.
 
 ### Plant a design someone sent you
 

@@ -253,7 +253,7 @@ You use **two colours**:
 
 ![In-world view of a guide road with curved yellow arc and numbered rings](images/road_curves_world.png)
 
-Your chosen curve radii are saved per save in `<game folder>\mods\survey_design\sites\<site>\<save>_curve_radii.txt` so they stay set after a restart, and each save of a map keeps its own (a new game uses `unsaved_curve_radii.txt` until you first save it).
+Your chosen curve radii are saved per save in `<game folder>\mods\survey_design\sites\<site>\<save>_curve_radii.txt` so they stay set after a restart, and each save of a map keeps its own (a new game uses `unsaved_curve_radii.txt` until you first save it). They also travel with an exported design: **Ctrl+E** writes each bend's radius into the `.dtdesign` (and the `.sticks.csv`), and importing it sets the same radii on the newly planted sticks.
 
 ### Forks and junctions
 
@@ -308,6 +308,8 @@ Everything the mod writes lives in its own folder, `<game folder>\mods\survey_de
 - **Multiplayer:** Only the host can import designs.
 
 > **Want to test it yourself?** Copy a `.dtdesign` file from `share\` into `import\`, clear a colour on the map, and import it back.
+
+**File format.** A `.dtdesign` is plain text: a few header lines (`site`, `exported`, `map`, ...) and then one line per stick, `colour,mode,x,z,y[,ground[,radius]]` in the game's coordinates. `radius` is the road bend's chosen radius in metres, left out (or empty) when the bend uses the default `curve radius`, e.g. `black,road,40.0000,-20.0000,6.1000,5.950,25`. The `.sticks.csv` in `civil3d\` has the header `colour,mode,x,z,elev,radius` with the radius empty for most sticks. Files without the radius column still import. A design with radii is marked `design v2`, which mod versions before 0.6.0 refuse with "update the mod". A `.dtdesign` or `.sticks.csv` also works as the `design file` setting, its radii included.
 
 ---
 

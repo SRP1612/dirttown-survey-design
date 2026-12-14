@@ -144,6 +144,13 @@ class Design(Base):
         self.assertEqual((len(r), r[0]["mode"]), (3, "pad"))
         self.assertEqual(self.rows(self.xml(self.line("0 0 1", "0 10 1")))[0]["mode"], "road")
 
+    def test_radius_column_is_optional(self):
+        new = self.rows(self.write("n.csv", "colour,mode,x,z,elev,radius\nblack,road,0,0,1,\nblack,road,9,0,1,25\n"
+                                            "black,road,20,0,1,abc\n"))
+        self.assertEqual([r["radius"] for r in new], [None, 25.0, None])
+        old = self.rows(self.write("o.csv", "colour,mode,x,z,elev\nblack,road,0,0,1\n"))
+        self.assertEqual((old[0]["radius"], old[0]["elev"]), (None, "1"))
+
     def test_pad_wins_over_road(self):
         for name in ("Green Road Pad", "green pad by the road", "GreenPadRoad"):
             self.assertEqual(S.name_to_area(name), ("green", "pad"))

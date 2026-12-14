@@ -110,7 +110,27 @@ int main() {
               r.site == "Yard 2" && r.sticks.size() == 1 && r.sticks[0].colour == 0 && r.sticks[0].road, "share: BOM, CRLF, case, spaces, unknown keys");
         Check(stake::ReadShare("colour,mode,x,z,elev\ngreen,pad,1,2,3\ncyan,road,4,5,6", &r, &err) && r.version == 0 &&
               r.site.empty() && r.sticks.size() == 2 && r.sticks[1].colour == 7, "share: plain .sticks.csv");
-        Check(!stake::ReadShare("# Survey and Design design v2\ngreen,pad,1,2,3\n", &r, &err) && err.find("newer") != std::string::npos, "share: newer version refused");
+        Check(!stake::ReadShare("# Survey and Design design v3\ngreen,pad,1,2,3\n", &r, &err) && err.find("newer") != std::string::npos, "share: newer version refused");
+        {   // bend radii: a trailing column, empty for the default; files without it still read
+            stake::Share v = s; v.sticks[1].r = 25; v.sticks[2].g = 11.5; v.sticks[2].r = 7.5;
+            const std::string t = stake::ShareText(v);
+            Check(t.find("design v2") != std::string::npos && t.find(",-20.0000,5.2400,,25\n") != std::string::npos, "radius: v2, empty ground before it");
+            Check(stake::ShareText(s).find("design v1") != std::string::npos, "radius: none, still written as v1");
+            Check(stake::ReadShare(t, &r, &err) && r.version == 2 && r.sticks[0].r == 0 && r.sticks[1].r == 25 && !std::isfinite(r.sticks[1].g) &&
+                  r.sticks[2].r == 7.5 && std::fabs(r.sticks[2].g - 11.5) < 1e-9, "radius: read back");
+            Check(stake::ReadShare("colour,mode,x,z,elev,radius\nblack,road,1,2,3,\nblack,road,9,2,3,30\nblack,road,20,2,3\n", &r, &err) &&
+                  r.sticks.size() == 3 && r.sticks[0].r == 0 && r.sticks[1].r == 30 && !std::isfinite(r.sticks[1].g) && r.sticks[2].r == 0,
+                  "radius: .sticks.csv column by its header (not the ground)");
+            Check(stake::ReadShare("colour,mode,x,z,elev\nblack,road,1,2,3\n", &r, &err) && r.sticks[0].r == 0, "radius: old .sticks.csv without it");
+            Check(stake::ReadShare("black,road,1,2,3,4,-5\nblack,road,5,2,3,4,abc\n", &r, &err) && r.sticks[0].r == 0 && r.sticks[1].r == 0, "radius: odd values ignored");
+            Check(!stake::ReadShare("black,road,1,2,3,4,5,6\n", &r, &err), "radius: too many fields");
+            // as a design file: one feature per colour, area -1, the road in link order with each stick's radius on it
+            Check(stake::ReadShare("black,road,0,0,1\nblack,road,20,0,1,,15\nblack,road,10,0,1\ngreen,pad,0,5,1\n", &r, &err), "radius: design text reads");
+            const stake::Design d = stake::ShareDesign(r);
+            Check(d.f.size() == 2 && d.f[0].name == "Green pad" && d.f[0].pad && d.f[1].name == "Black road" && d.f[1].area == -1 &&
+                  d.f[1].pts.size() == 3 && d.f[1].pts[2].x == 20 && d.f[1].pts[2].n == 2 && d.f[1].pts[2].r == 15 && d.f[1].pts[1].r == 0,
+                  "radius: ShareDesign keeps it on its stick");
+        }
         Check(!stake::ReadShare("green,pad,1,2,3\nmauve,pad,1,2,3\n", &r, &err) && err.find("line 2") == 0, "share: unknown colour, with its line");
         Check(!stake::ReadShare("green,ramp,1,2,3\n", &r, &err), "share: bad mode");
         Check(!stake::ReadShare("green,pad,nan,2,3\n", &r, &err) && !stake::ReadShare("green,pad,1,2x,3\n", &r, &err) &&
