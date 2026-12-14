@@ -209,3 +209,8 @@ help = "False origin: northing = -z + this."
 name = "output folder"
 default = ""
 help = "Where everything the mod writes goes (exports, share files, original ground, and import\\ for designs from other players). Empty: Documents\\Dirt Town Surveys. The map's FILES button opens it."
+
+[[setting]]
+name = "group owners"
+default = "Ctrl+G"
+help = "Multiplayer: opens the group owners panel. The host picks which players may edit each grade stick group (colour); the host's game then drops guests' stick edits on groups that are not theirs. A guest sees its player number and the host's copy there."

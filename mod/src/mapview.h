@@ -77,6 +77,7 @@ struct MapInput {
     const std::vector<align::Alignment>* aligns = nullptr;
     size_t selected = size_t(-1);                        // the selected stick, in Design order
     unsigned worldHide = 0;                              // colours (bit = area) hidden in the world overlay
+    const char* owners[8] = {};                          // multiplayer: who may edit each group (null: anyone / not in a session)
     const std::vector<ImportItem>* imports = nullptr;    // the IMPORT panel's files, newest first
     int importArmed = -1;                                // the file PLANT was pressed for once (the next press plants it)
     bool have = false;                                   // px, pz are good
@@ -1035,11 +1036,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Font f(fMonoBold, kSmall);
             const float lh = std::floor(18 * k), sw = 11 * k;
             int rows = 0; float w = 0;
-            char t[8][64];
+            char t[8][112];
             for (int i = 0; i < 8; i++) {
                 st.legend[i] = ImVec4(0, 0, 0, 0);
                 if (!grp[i].sticks) continue;
-                snprintf(t[i], sizeof t[i], "%s %s  %d%s", kColourNames[i], KindOf(grp[i]), grp[i].sticks, (in.worldHide >> i) & 1 ? "  (hidden)" : "");
+                snprintf(t[i], sizeof t[i], "%s %s  %d%s%s%s", kColourNames[i], KindOf(grp[i]), grp[i].sticks, (in.worldHide >> i) & 1 ? "  (hidden)" : "",
+                         in.owners[i] ? "  edit: " : "", in.owners[i] ? in.owners[i] : "");
                 w = std::max(w, ImGui::CalcTextSize(t[i]).x); rows++;
             }
             if (rows) {

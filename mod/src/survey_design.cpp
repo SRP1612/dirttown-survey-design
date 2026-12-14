@@ -15,6 +15,7 @@
 #include "volumes.h"
 #include "mapview.h"
 #include "gamefn.h"
+#include "mpowner.h"
 #include "eg.h"
 #include <map>
 #include <shlobj.h>
@@ -1967,7 +1968,7 @@ static void KeysCard(float x, float y) {
 
 // ------------------------------------------------------------------ the map window (mapview.h): plan view, contours,
 // design, curves, sticks; a click selects a stake. The mouse is freed while it is open.
-static void MapMouse() { if (g_mapOpen != g_mapFree) { g_mapFree = g_mapOpen; ml->FreeMouse(MOD, g_mapOpen ? 1 : 0); } }
+static void MapMouse() { const bool want = g_mapOpen || mpown::PanelOpen(); if (want != g_mapFree) { g_mapFree = want; ml->FreeMouse(MOD, want ? 1 : 0); } }
 // the map's EDIT mode: drag a stick to move it, right-click to add one (selected stick's colour), DELETE to pull one
 static void MapEdit(const mapview::MapEvent& e) {
     if (e.kind == mapview::MapEvent::Select) { g_stake = e.stake; return; }
@@ -2027,6 +2028,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
+        for (int i = 0; i < 8; i++) in.owners[i] = mpown::Legend(i);
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
         if (g_live && gfn::g_ok) in.exact = [](size_t f, double x, double z, double* y) {   // the game's own surface
             float h; if (f >= g_design.f.size() || g_design.f[f].area < 0 || !gfn::Height(g_areas, g_design.f[f].area, x, z, &h)) return false;
@@ -2046,6 +2048,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
 static void OnFrame(uintptr_t site) {
     if (!site) return;
     Update(site);
+    mpown::Frame(ml, MOD, site, ml->KeyPressed(MOD, "group owners"));   // multiplayer: who may edit which group
     MapMouse();                                                  // closed by the key: give the mouse back at once
     {   // F8 (the game's debug dump): log the camera the overlay uses, to set against the dump's [camera] block
         static bool f8 = false;
@@ -2180,6 +2183,9 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID) {
     if (!(ml = MLBind())) return TRUE;
     bool ground = DtGameInit(ml, MOD);
     gfn::Init(ml, MOD);
+    mpown::g_paths.file = [] { return OutputRoot() + "\\" + Slug(ReadSite().name) + "_owners.txt"; };
+    mpown::g_paths.share = [] { PrepareFolders(); return ShareDir() + "\\" + Slug(ReadSite().name) + "_owners.txt"; };
+    mpown::g_paths.import = [] { return ImportDir(); };
     bool f = ml->Subscribe(MOD, ML_FRAME, (void*)&OnFrame);
     char k1[24] = "", k2[24] = "", k3[24] = "";
     ml->KeyName(MOD, "show hud", k1, sizeof k1); ml->KeyName(MOD, "show map", k2, sizeof k2); ml->KeyName(MOD, "area survey", k3, sizeof k3);

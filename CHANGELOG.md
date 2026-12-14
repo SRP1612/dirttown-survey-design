@@ -2,6 +2,15 @@
 
 All versions need Dirt Town Mod Loader 3.0.0. Tested on Dirt Town 0.2.0, build `5c25db8fe242`.
 
+## Unreleased
+
+- **Multiplayer: group owners (Ctrl+G).** The host picks which players may edit each grade stick group (colour):
+  everyone, the host only, or chosen player numbers. The host's game then drops guests' stick edits on groups that
+  are not theirs (a note and a log line on the host; the guest's stick just does not appear). Saved per map, with a
+  copy in `share\` for guests, whose panel shows their player number and whose map legend shows the owners. Only
+  the host needs the mod. Nothing is hooked in single player, or until the host turns checking on; addresses are
+  checked per game build (`5c25db8fe242`, `25c710534b58`), anything else leaves it off. Untested in a real session.
+
 ## 0.5.0
 
 - **Original ground.** The whole map is captured by itself on a site's first load, and kept per site (Ctrl+L

@@ -46,6 +46,30 @@ Do these in order on Flower Hill; each step says what the folder should look lik
       then settle as live reads finish ("reading the ground N%" goes faster than before). Zoom in / out by a step
       and pan: no blank stretch while it refills. Frame rate should not drop noticeably while it reads.
 
+## Multiplayer: group owners (needs a multiplayer session (community feedback))
+All of these need two games in one session; we cannot run them ourselves. Ask testers for the host's
+`mods\modloader.log` lines starting `survey_design: group owners`.
+- [ ] P1. **Single player unchanged.** No `group owners` lines in the log except after pressing Ctrl+G; Ctrl+G opens
+      the panel with "Not in a session"; changes save `<site>_owners.txt`. *needs a multiplayer session (community feedback)* for the rest.
+- [ ] P2. **Host, checking off.** Host a session: log "group owners: in a session as the host, player 0, checking
+      off". No hooks are put in (no "sender hooks" line). Guests edit any group as before. *needs a multiplayer session (community feedback)*
+- [ ] P3. **Host turns checking on.** Log "group owners: build <id>, sender hooks 1 1, apply hook 1: guests' stick
+      edits are checked". *needs a multiplayer session (community feedback)*
+- [ ] P4. **Refused.** Blue = HOST. A guest plants a Blue stick: it does not appear for anyone; the host gets
+      "Group owners: player N's stick on Blue refused (host only)" and a log line. Same for pull, height (scroll),
+      road / pad switch and "remove sticks" on Blue. *needs a multiplayer session (community feedback)*
+- [ ] P5. **Allowed.** Blue = 1 (the guest's number from its own panel). The guest's Blue edits work; its Red edits
+      (Red = HOST) do not. Red = ALL again: they work. *needs a multiplayer session (community feedback)*
+- [ ] P6. **Host never refused.** With every group = HOST and checking on, the host's own stick tool, map edits and
+      import all work. *needs a multiplayer session (community feedback)*
+- [ ] P7. **Guest's view.** Guest presses Ctrl+G: "You are player N". With the host's `share\<site>_owners.txt` in
+      the guest's `import\` and READ AGAIN: the groups show the host's choices; map legend shows "edit: ...".
+      *needs a multiplayer session (community feedback)*
+- [ ] P8. **Rejoin.** A guest leaves and joins again: does it keep its number? (log "group owners: in a session as
+      player N" on the guest). *needs a multiplayer session (community feedback)*
+- [ ] P9. **No side effects.** With checking on for a whole session: no desync, stalls or dropped players; the
+      game's own log shows no "malformed" or "refused" net lines it did not show before. *needs a multiplayer session (community feedback)*
+
 ## Done
 Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 

@@ -1,0 +1,328 @@
+// mpowner.h - multiplayer: the host decides which players may edit which grade stick groups (colours).
+//
+// How a guest's stick edit reaches the host (research/multiplayer_ownership_2026-12-13.md): the guest's game queues
+// the 28-byte StickOp and sends it as a net frame of kind 0x22; the host's frame dispatcher
+//     Dispatch(net, site, peer, frame)          peer+8 = the sender's player number
+// decodes it and calls ApplyStickEditLogged(site, &op), the same apply the host's own stick tool ends in. This
+// header hooks two calls with the loader's HookCall: the calls to the dispatcher (to note who sent the frame) and
+// the one call of the apply inside the 0x22 case (to refuse an op on a group the sender may not edit). A refused op
+// is simply not applied: the guest's game never applied it locally (it only queued it), so nothing is left behind,
+// but the guest is not told (no message path back); the host gets a note and a log line.
+//
+// Nothing is hooked until this game hosts a session (ml->Session: online, player 0), so single player and guests
+// run the game's code untouched. Every address is per game build (ml->game_id) and checked against its bytes
+// first; any mismatch and nothing is hooked (logged once). An op whose sender is unknown is let through.
+#pragma once
+#include <windows.h>
+#include <atomic>
+#include <cstdint>
+#include <cstdio>
+#include <functional>
+#include <string>
+#include <vector>
+#include "modloader.h"
+#include "owners.h"
+#include "paper.h"
+
+namespace mpown {
+
+struct Build {
+    const char* id;
+    uint32_t dispatchSite[2], dispatcher;   // the calls of the frame dispatcher, and it
+    uint32_t moveArgs;                      // in the dispatcher: mov r13, rdx; mov r14, r8 (r14 = the peer)
+    uint32_t peerUse; const char* peerPat;  // ... and its read of the sender's number, [r14 + 8]
+    uint32_t decodeSite, decode;            // the 0x22 case: decode the frame into a StickOp ...
+    uint32_t applySite, apply;              // ... then ApplyStickEditLogged(site, &op)
+};
+inline const Build kBuilds[] = {
+    {"5c25db8fe242", {0xB5D143, 0xB5D1B1}, 0xB505A0, 0xB50618, 0xB5064A, "418b4e08", 0xB5ABA2, 0x81E4D0, 0xB5ABBA, 0x11056E0},
+    {"25c710534b58", {0xBD08B3, 0xBD0921}, 0xBC42E0, 0xBC4359, 0xBC4399, "458b4e08", 0xBCC0A6, 0x8840F0, 0xBCC0BE, 0x11704E0},
+};
+constexpr const char* kDispatchPat = "4157415641554154555756534881ece80a0000";   // fn+0, both builds
+constexpr const char* kMoveArgsPat = "4989d54d89c6";
+constexpr const char* kDecodePat = "4989c94885d27e118039220f95c0";               // fn+0: size > 0, frame[0] == 0x22
+constexpr const char* kBeforeApply = "488d9424600600004c89e9";                   // lea rdx, [rsp+0x660]; mov rcx, r13
+constexpr const char* kApplyPat = "4157415641554154555756534881ecc8000000";      // fn+0
+constexpr const char* kApplyPat2 = "488da93c1a0000488db910160000";               // fn+0x4A: ctx g+0x1A3C, areas g+0x1610
+
+using DispatchFn = uintptr_t (*)(void* net, void* site, void* peer, void* frame);
+using ApplyFn = bool (*)(void* g, const void* op);
+
+inline const MLApi* g_ml = nullptr;
+inline const char* g_mod = "";
+inline DispatchFn g_origDispatch[2] = {};
+inline ApplyFn g_origApply = nullptr;
+inline int g_hookState = 0;                  // 0 not tried, 1 in, -1 off (mismatch / refused)
+
+// the table the hooks read (written on the frame thread, read wherever the game applies ops)
+inline std::atomic<bool> g_on{false};
+inline std::atomic<uint32_t> g_mask[8];
+inline std::atomic<int> g_sender{-1};
+inline std::atomic<DWORD> g_senderTid{0};
+inline std::atomic<int> g_unknown{0};        // ops let through: sender not known (logged from the frame)
+struct Refusal { int player, area, kind; };
+inline SRWLOCK g_rlk = SRWLOCK_INIT;
+inline std::vector<Refusal> g_refused;       // to report from the frame
+
+// ---- byte checks (the image base is ml->game)
+inline bool Is(uint32_t rva, const char* hex) {
+    if (!g_ml || !g_ml->game || !rva) return false;
+    const uint8_t* b = g_ml->game;
+    __try {
+        for (size_t i = 0; hex[2 * i] && hex[2 * i + 1]; i++) {
+            unsigned v = 0; sscanf_s(hex + 2 * i, "%2x", &v);
+            if (b[rva + i] != (uint8_t)v) return false;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return true;
+}
+inline bool CallsTo(uint32_t site, uint32_t target) {
+    if (!g_ml || !g_ml->game) return false;
+    const uint8_t* b = g_ml->game;
+    __try {
+        if (b[site] != 0xE8) return false;
+        int32_t d; memcpy(&d, b + site + 1, 4);
+        return uint32_t(int64_t(site) + 5 + d) == target;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+inline int ReadI32(const void* p, int def) {
+    __try { return *(const int32_t*)p; } __except (EXCEPTION_EXECUTE_HANDLER) { return def; }
+}
+inline int ReadU8(const void* p, int def) {
+    __try { return *(const uint8_t*)p; } __except (EXCEPTION_EXECUTE_HANDLER) { return def; }
+}
+
+// ---- the hooks
+template <int N> uintptr_t OnDispatch(void* net, void* site, void* peer, void* frame) {
+    const int who = peer ? ReadI32((const uint8_t*)peer + 8, -1) : -1;
+    const int was = g_sender.load(); const DWORD wasTid = g_senderTid.load();
+    g_senderTid = GetCurrentThreadId(); g_sender = who;
+    const uintptr_t r = g_origDispatch[N](net, site, peer, frame);
+    g_sender = was; g_senderTid = wasTid;
+    return r;
+}
+inline bool OnApply(void* g, const void* op) {
+    if (g_on.load() && op) {
+        const int who = g_senderTid.load() == GetCurrentThreadId() ? g_sender.load() : -1;
+        const int area = ReadU8(op, -1), kind = ReadU8((const uint8_t*)op + 1, -1);
+        if (who < 0 || area < 0) g_unknown++;
+        else if (area <= 7 && !owners::Allowed(true, g_mask[area].load(), who)) {
+            AcquireSRWLockExclusive(&g_rlk);
+            if (g_refused.size() < 64) g_refused.push_back({who, area, kind});
+            ReleaseSRWLockExclusive(&g_rlk);
+            return false;                                  // not applied: the guest's game never showed it
+        }
+    }
+    return g_origApply(g, op);
+}
+
+// every address checked, then the hooks in; once, when this game first hosts a session
+inline void Install() {
+    if (g_hookState) return;
+    g_hookState = -1;
+    const char* id = g_ml->version >= 3 && g_ml->game_id ? g_ml->game_id : "";
+    const Build* b = nullptr;
+    for (const Build& x : kBuilds) if (strcmp(x.id, id) == 0) b = &x;
+    if (!b) { g_ml->Log(g_mod, "group owners: game build '%s' is not one this mod knows: guests' stick edits are not checked", id); return; }
+    if (g_ml->version < 2 || !g_ml->HookCall) { g_ml->Log(g_mod, "group owners: the loader has no HookCall: off"); return; }
+    const bool ok = Is(b->dispatcher, kDispatchPat) && Is(b->moveArgs, kMoveArgsPat) && Is(b->peerUse, b->peerPat) &&
+                    CallsTo(b->dispatchSite[0], b->dispatcher) && CallsTo(b->dispatchSite[1], b->dispatcher) &&
+                    CallsTo(b->decodeSite, b->decode) && Is(b->decode, kDecodePat) &&
+                    Is(b->applySite - 11, kBeforeApply) && CallsTo(b->applySite, b->apply) &&
+                    Is(b->apply, kApplyPat) && Is(b->apply + 0x4A, kApplyPat2);
+    if (!ok) { g_ml->Log(g_mod, "group owners: PATTERN MISMATCH on build %s: guests' stick edits are not checked", id); return; }
+    const int d0 = g_ml->HookCall(g_mod, b->dispatchSite[0], b->dispatcher, (void*)&OnDispatch<0>, (void**)&g_origDispatch[0]);
+    const int d1 = g_ml->HookCall(g_mod, b->dispatchSite[1], b->dispatcher, (void*)&OnDispatch<1>, (void**)&g_origDispatch[1]);
+    const int a = (d0 || d1) ? g_ml->HookCall(g_mod, b->applySite, b->apply, (void*)&OnApply, (void**)&g_origApply) : 0;
+    g_hookState = a ? 1 : -1;
+    g_ml->Log(g_mod, "group owners: build %s, sender hooks %d %d, apply hook %d: %s", id, d0, d1, a,
+              a ? "guests' stick edits are checked" : "off");
+}
+
+// ---- the table, its file and the panel
+struct Paths {
+    std::function<std::string()> file;       // this site's table: <output>\<site>_owners.txt
+    std::function<std::string()> share;      // a copy for the guests: <output>\share\<site>_owners.txt
+    std::function<std::string()> import;     // the import folder (a guest reads the host's copy from it)
+};
+inline Paths g_paths;
+inline owners::Table g_table;
+inline std::string g_file, g_from, g_err;     // the file used; where the table was read; its first bad line
+inline bool g_open = false, g_online = false, g_host = false;
+inline int g_player = 0;
+inline uintptr_t g_site = 0;
+inline char g_legend[8][48] = {};
+
+inline void Publish() {
+    g_on = g_table.on;
+    for (int i = 0; i < 8; i++) g_mask[i] = g_table.mask[i];
+}
+inline std::wstring Wide(const std::string& s) {
+    std::wstring w;
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, nullptr, 0);
+    if (n > 1) { w.resize(size_t(n)); MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, w.data(), n); w.resize(size_t(n - 1)); }
+    return w;
+}
+inline bool ReadText(const std::string& path, std::string* out) {
+    FILE* f = _wfopen(Wide(path).c_str(), L"rb");
+    if (!f) return false;
+    char buf[4096]; size_t n; out->clear();
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0 && out->size() < 65536) out->append(buf, n);
+    fclose(f);
+    return true;
+}
+inline bool WriteText(const std::string& path, const std::string& text) {
+    const std::wstring w = Wide(path), t = Wide(path + ".tmp");
+    FILE* f = _wfopen(t.c_str(), L"wb");
+    if (!f) return false;
+    const bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
+    fclose(f);
+    return ok && MoveFileExW(t.c_str(), w.c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+// the host's own file; a guest: the newest *_owners.txt in its import folder (the host's copy)
+inline void Load() {
+    g_table = owners::Table(); g_err.clear(); g_from.clear();
+    std::string path;
+    if (g_host || !g_online) path = g_file = g_paths.file ? g_paths.file() : "";
+    else if (g_paths.import) {
+        const std::string dir = g_paths.import();
+        const std::wstring wd = Wide(dir);
+        WIN32_FIND_DATAW fd; HANDLE h = FindFirstFileW((wd + L"\\*_owners.txt").c_str(), &fd);
+        FILETIME best{}; std::wstring name;
+        if (h != INVALID_HANDLE_VALUE) {
+            do { if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && (name.empty() || CompareFileTime(&fd.ftLastWriteTime, &best) > 0)) { best = fd.ftLastWriteTime; name = fd.cFileName; } }
+            while (FindNextFileW(h, &fd));
+            FindClose(h);
+        }
+        if (!name.empty()) {
+            char u[MAX_PATH * 3] = ""; WideCharToMultiByte(CP_UTF8, 0, name.c_str(), -1, u, sizeof u, nullptr, nullptr);
+            path = dir + "\\" + u;
+        }
+    }
+    std::string text;
+    if (!path.empty() && ReadText(path, &text)) {
+        owners::Parse(text, &g_table, &g_err);
+        g_from = path;
+        if (!g_err.empty()) g_ml->Log(g_mod, "group owners: %s: %s (that line is ignored)", path.c_str(), g_err.c_str());
+    }
+    if (g_host || !g_online) Publish();
+}
+inline void Save() {
+    Publish();
+    if (g_file.empty() && g_paths.file) g_file = g_paths.file();
+    const std::string text = owners::Serialise(g_table);
+    const bool a = !g_file.empty() && WriteText(g_file, text);
+    const std::string sh = g_paths.share ? g_paths.share() : "";
+    const bool b = !sh.empty() && WriteText(sh, text);
+    if (!a) g_ml->Log(g_mod, "group owners: could not write %s", g_file.c_str());
+    else g_ml->Log(g_mod, "group owners: saved %s%s%s", g_file.c_str(), b ? ", guests' copy " : "", b ? sh.c_str() : "");
+}
+// legend text for the map: a group's owners when the table is on and the group is not open to everyone
+inline const char* Legend(int i) {
+    if (i < 0 || i > 7 || !g_online || !g_table.on || g_table.mask[i] == owners::kEveryone) return nullptr;
+    snprintf(g_legend[i], sizeof g_legend[i], "%s", owners::Describe(g_table.mask[i]).c_str());
+    return g_legend[i];
+}
+inline bool PanelOpen() { return g_open; }
+
+inline void Panel() {
+    using namespace paper;
+    const float k = S();
+    ImGuiIO& io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.3f), ImGuiCond_Appearing, ImVec2(0.5f, 0));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16 * k, 14 * k));
+    if (ImGui::Begin("##survey_design_owners", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings |
+                     ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoBackground)) {
+        Sheet();
+        KeepOnScreen();
+        if (Title("GROUP OWNERS", "Close")) g_open = false;
+        const bool edit = g_host || !g_online;
+        char t[160];
+        if (!g_online) Dim("Not in a session: this takes effect when you host one.");
+        else if (g_host) Dim("You host: guests' stick edits are checked against this.");
+        else { snprintf(t, sizeof t, "You are player %d. The host's game decides; this is the host's copy.", g_player); Dim(t); }
+        if (g_online && g_host && g_hookState < 0) Dim("Off on this game build (see the log): nothing is checked.", kRed);
+        Rule();
+        bool changed = false;
+        if (edit) {
+            ImGui::PushID("enforce");
+            if (Button(g_table.on ? "Checking: on" : "Checking: off", ImVec2(0, 0), g_table.on)) { g_table.on = !g_table.on; changed = true; }
+            ImGui::PopID();
+        } else { snprintf(t, sizeof t, "Checking: %s", g_table.on ? "on" : "off"); Dim(t, kInk); }
+        const float bw = std::floor(30 * k), bh = std::floor(24 * k);
+        for (int i = 0; i < 8; i++) {
+            ImGui::PushID(i);
+            uint32_t& m = g_table.mask[i];
+            { Font f(fBold, kCaps); ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(owners::kGroup[i]); }
+            ImGui::SameLine(86 * k);
+            if (edit) {
+                if (Button("All", ImVec2(std::floor(40 * k), 0), m == owners::kEveryone, kCaps, bh)) { m = owners::kEveryone; changed = true; }
+                ImGui::SameLine(0, 4 * k);
+                if (Button("Host", ImVec2(std::floor(48 * k), 0), m == 0, kCaps, bh)) { m = 0; changed = true; }
+                for (int p = 1; p <= 7; p++) {
+                    ImGui::SameLine(0, 4 * k);
+                    char n[4]; snprintf(n, sizeof n, "%d", p);
+                    const bool on = m != owners::kEveryone && ((m >> p) & 1u);
+                    if (Button(n, ImVec2(bw, 0), on, kCaps, bh)) {
+                        if (m == owners::kEveryone) m = 1u << p; else m ^= 1u << p;
+                        changed = true;
+                    }
+                }
+            } else Dim(owners::Describe(m).c_str(), kInk);
+            ImGui::PopID();
+        }
+        Rule();
+        if (edit) Note("All: anyone may edit the group. Host: only you. Numbers: those players (and you). Player numbers are the session's: each guest sees theirs in this panel (the group owners key). Saved for this site, with a copy in the share folder to send to guests.");
+        else {
+            Note("Put the host's <site>_owners.txt (from its share folder) in your import folder to see it here. Edits on a group that is not yours are dropped by the host's game; your stick just does not appear.");
+            ImGui::PushID("reload");
+            if (Button("Read again", ImVec2(0, 0), false)) Load();
+            ImGui::PopID();
+        }
+        if (!g_err.empty()) { snprintf(t, sizeof t, "File: %s (ignored)", g_err.c_str()); Dim(t, kRed); }
+        if (changed) Save();
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
+}
+
+// once a frame: session state, hooks on the host, the refusals to report, the panel. key = the panel key went down
+inline void Frame(const MLApi* ml, const char* mod, uintptr_t site, bool key) {
+    g_ml = ml; g_mod = mod;
+    int p = 0;
+    const bool online = ml->version >= 5 && ml->Session && ml->Session(&p) == 1;
+    const bool host = online && p == 0;
+    if (online != g_online || host != g_host || site != g_site) {
+        g_online = online; g_host = host; g_player = online ? p : 0; g_site = site;
+        if (online) Load();                                // single player: nothing read until the panel opens
+        else { g_table = owners::Table(); g_file.clear(); g_from.clear(); g_err.clear(); }
+        if (online) ml->Log(mod, "group owners: in a session as %s%d, checking %s", host ? "the host, player " : "player ", p, g_table.on ? "on" : "off");
+        if (!host) { g_on = false; }                       // only the host's game checks
+    }
+    if (host && g_table.on && g_hookState == 0) Install();
+    std::vector<Refusal> r;
+    AcquireSRWLockExclusive(&g_rlk); r.swap(g_refused); ReleaseSRWLockExclusive(&g_rlk);
+    static ULONGLONG lastNote = 0;
+    for (const Refusal& x : r) {
+        ml->Log(mod, "group owners: player %d's stick edit (kind %d) on %s refused: %s may edit it", x.player, x.kind,
+                owners::kGroup[x.area & 7], owners::Describe(g_table.mask[x.area & 7]).c_str());
+        if (GetTickCount64() - lastNote > 4000) {
+            char t[160];
+            snprintf(t, sizeof t, "Group owners: player %d's stick on %s refused (%s)", x.player, owners::kGroup[x.area & 7],
+                     owners::Describe(g_table.mask[x.area & 7]).c_str());
+            ml->Toast(t); lastNote = GetTickCount64();
+        }
+    }
+    if (const int u = g_unknown.exchange(0)) {
+        static bool told = false;
+        if (!told) { ml->Log(mod, "group owners: %d stick edit(s) let through: the sender was not known (another mod on the same call?)", u); told = true; }
+    }
+    if (key) { g_open = !g_open; if (g_open) Load(); }
+    if (!g_open) return;
+    MLImGui g;
+    if (!ml->ImGui(&g)) return;
+    paper::Begin(g);
+    Panel();
+}
+
+}  // namespace mpown
