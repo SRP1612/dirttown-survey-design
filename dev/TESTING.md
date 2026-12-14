@@ -270,12 +270,20 @@ All of these except P1 need two games in one session; we cannot run them ourselv
       game's own log shows no "malformed" or "refused" net lines it did not show before.
 
 ## Map toolbar groups (installed 2026-12-14)
-
 - [ ] TB1. The toolbar shows muted labels on the left: VIEW (Centre on me, Fit design) | SHARE (Export, Import, Files,
       How to share) on the top row, then SHOW (Contours, Step, Proposed, Cut / fill, ...), then EDIT.
 - [ ] TB2. EDIT is the first button on its row; turned on, Add to / Is / Delete / Clear / Move all / Clear all follow it
       on the same row, wrapping under the first button (not under the label).
 - [ ] TB3. A narrow map window: SHARE drops to its own row; wrapped buttons line up past the label column.
+- [ ] TB4. With **Cut / fill** off, Shade and Band are greyed out, and turning Shade / Band / vs now on and off moves
+      no other button (M3-M5 again on the new layout).
+
+## Keys card in two columns (built 2026-12-14 06:28, not yet tried)
+- [ ] KC1. Num. (`show keys`): the KEYS card is wider and shorter, two columns (SURVEY, STAKEOUT, EDIT STICKS left;
+      ROAD CURVES and OTHER right); every key still listed; the note at the bottom spans the card.
+- [ ] KC2. Keys card and map open together (Num., Ctrl+M), first time the map opens (delete the map's entry in
+      `imgui.ini`, or a fresh install): the map opens right of the card (~840 px in), not over it. With the slip in a
+      right-hand corner the map opens near the left edge instead. Screens under ~1400 px wide still centre the map.
 
 ## Done
 Export / import walkthrough E1-E8 passed 2026-12-13 (on the old build 5c25):
@@ -312,7 +320,8 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 - [x] 10. **Ctrl+E**: the new export folder has `_original_ground` files (xml, csv, asc, png).
 - [x] 11. The map opens to the right of the slip and the key card (Num.), not over them.
 - [x] 12. Contours are 0.5 m by default (footer says "contours every 0.5 m" when zoomed in); "Step" button cycles.
-- [x] 13. **EDIT**: the edit tools sit on their own second row; cycling **ADD** through the colours (yellow!) and
+- [x] 13. **EDIT**: the edit tools sit on their own second row (since the toolbar groups: they follow EDIT on its
+      row, TB2); cycling **ADD** through the colours (yellow!) and
       toggling **New pad / New road** never moves any button.
 - [x] 14. Drag a stick to move it; **Shift**-drag snaps to a ring; right-click empty ground adds one; **Num0** undoes.
 - [x] 15. With a capture: **vs now / vs original** next to Cut / fill; the readout shows ORIG where you've dug.

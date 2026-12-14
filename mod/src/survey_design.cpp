@@ -2579,6 +2579,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
 }
 
 // every key of the mod, as the player's settings have them now
+static constexpr float kKeysCardW = 520;
 static void KeysCard(float x, float y) {
     using namespace paper;
     const float k = S();
@@ -2593,13 +2594,13 @@ static void KeysCard(float x, float y) {
         {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"},
         {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
         {"", "curve bank up", "bend bank +0.5 %"}, {"", "curve bank down", "bend bank -0.5 %"}, {"", "place curve sticks", "sticks on every ring"},
-        {"", "bake bank to pad", "bake banked road to a pad"},
+        {"", "bake bank to pad", "bake bank to a pad"},
         {"", "follow curves", "blades follow curves"},
         {"OTHER", "show map", "map window"}, {"", "volumes", "cut / fill"}, {"", "export design", "export / share file"},
         {"", "import design", "import a shared design"},
         {"", "show keys", "this card"}};
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(260 * k, 0));
+    ImGui::SetNextWindowSize(ImVec2(kKeysCardW * k, 0));
     ImGui::SetNextWindowBgAlpha(0);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14 * k, 10 * k));
     if (ImGui::Begin("##survey_design_keys", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
@@ -2608,11 +2609,14 @@ static void KeysCard(float x, float y) {
         ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
         dl->PushClipRectFullScreen(); Paper(dl, wp, ImVec2(wp.x + ws.x, wp.y + ws.y)); dl->PopClipRect();
         { Font f(fBlack, kSection); ImGui::TextUnformatted("KEYS"); }
+        ImGui::Columns(2, "##keys_cols", false);                  // two columns, so the card stays short
         for (auto& r : rows) {
+            if (r.group[0] && std::string(r.group) == "ROAD CURVES") ImGui::NextColumn();
             if (r.group[0]) { Rule(); Font f(fBlack, kCaps); ImGui::TextUnformatted(r.group); }
             char key[32] = ""; ml->KeyName(MOD, r.name, key, sizeof key);
             Row(dl, r.what, key[0] ? key : "none", key[0] ? kInk : kMuted);
         }
+        ImGui::Columns(1);
         Rule();
         Note("Map, EDIT on: drag moves a stick, right-click adds, middle-click deletes. Numpad keys need Num Lock on. Change keys in mod_configs\\survey_design.ini.");
     }
@@ -2689,6 +2693,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
+        in.left = (h.corner & 1) ? 20.f : 18 + 270 + 12 + kKeysCardW + 20;   // slip + key card on the left: open past them
         if (rect) { in.rect = true; in.rx0 = m.x0; in.rz0 = m.z0; in.rx1 = m.x1; in.rz1 = m.z1; }   // MOVE ALL stays on the map
         for (int i = 0; i < 8; i++) in.owners[i] = mpown::Legend(i);
         in.banks = &g_bank; in.roadWidth = g_roadWidth;   // banked curves: edges in plan, the superelevation diagram
@@ -2755,7 +2760,7 @@ static void OnFrame(uintptr_t site) {
     if (g_keysCard) {                                            // beside the slip, on the side away from its corner
         ImGuiIO& io2 = ImGui::GetIO(); const float k2 = paper::S();
         const float top2 = std::max(ml->NoticeBottom(), 60 * k2) + 12 * k2;
-        KeysCard((h.corner & 1) ? io2.DisplaySize.x - 18 * k2 - 270 * k2 - 12 * k2 - 260 * k2 : 18 * k2 + 270 * k2 + 12 * k2, top2);
+        KeysCard((h.corner & 1) ? io2.DisplaySize.x - 18 * k2 - 270 * k2 - 12 * k2 - kKeysCardW * k2 : 18 * k2 + 270 * k2 + 12 * k2, top2);
     }
     if (!h.on) return;
     using namespace paper;

@@ -109,6 +109,7 @@ struct MapInput {
     // banked curves (bank.h): one surface per entry of aligns (same order); null or none banked: nothing drawn
     const std::vector<bank::Surface>* banks = nullptr;
     double roadWidth = 6;                                // the width the banked edges are drawn at
+    float left = 580;                                    // where the map first opens (px at 100 % UI): past the slip and key card
     uint64_t site = 0;                                   // any value that changes with the site: drops the caches
     bool rect = false; double rx0 = 0, rz0 = 0, rx1 = 0, rz1 = 0;   // the map's rectangle (game x, z) when known: MOVE ALL stays inside
     std::function<bool(float x, float z, float* y)> ground;
@@ -1079,8 +1080,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     const float k = S();
     ImGuiIO& io = ImGui::GetIO();
     const ImVec2 disp = io.DisplaySize;
-    // right of the survey slip and the key card (they end about 560 px in, at 100 % UI), when the screen has room
-    const float left = 580 * k, room = disp.x - left - 24 * k;
+    // right of the survey slip and the key card (in.left: where they end, at 100 % UI), when the screen has room
+    const float left = in.left * k, room = disp.x - left - 24 * k;
     if (room >= std::min(520 * k, disp.x)) {
         ImGui::SetNextWindowPos(ImVec2(left, disp.y * 0.53f), ImGuiCond_FirstUseEver, ImVec2(0, 0.5f));
         ImGui::SetNextWindowSize(ImVec2(std::min(980 * k, room), std::min(860 * k, disp.y * 0.86f)), ImGuiCond_FirstUseEver);
