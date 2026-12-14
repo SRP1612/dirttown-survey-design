@@ -367,8 +367,114 @@ static void TestGridZoom() {                       // samples kept across a zoom
     CHECK(odd.left == odd.Size());                   // not a power of 2: nothing shared
 }
 
+static void TestRampAndBands() {
+    auto R = [](ImU32 c) { return int((c >> IM_COL32_R_SHIFT) & 0xFF); };
+    auto G = [](ImU32 c) { return int((c >> IM_COL32_G_SHIFT) & 0xFF); };
+    auto B = [](ImU32 c) { return int((c >> IM_COL32_B_SHIFT) & 0xFF); };
+    auto A = [](ImU32 c) { return int((c >> IM_COL32_A_SHIFT) & 0xFF); };
+
+    // zero = paper tint, NaN = transparent
+    const ImU32 c0 = mapview::RampColour(0.0);
+    CHECK(R(c0) == 246 && G(c0) == 236 && B(c0) == 196 && A(c0) == 16);
+    CHECK(mapview::RampColour(std::numeric_limits<double>::quiet_NaN()) == 0);
+
+    // diverging: cut is redder, fill is bluer, alpha symmetric and strictly increasing up to kRampMax
+    const double ds[] = {0.0, 0.1, 0.3, 0.75, 1.5, 3.0};
+    for (size_t i = 1; i < std::size(ds); i++) {
+        const ImU32 cut = mapview::RampColour(ds[i]);
+        const ImU32 fill = mapview::RampColour(-ds[i]);
+        const ImU32 prev = mapview::RampColour(ds[i - 1]);
+        CHECK(R(cut) > B(cut));
+        CHECK(B(fill) > R(fill));
+        CHECK(A(cut) == A(fill));
+        CHECK(A(cut) > A(prev));
+    }
+    // saturation past kRampMax
+    CHECK(mapview::RampColour(mapview::kRampMax) == mapview::RampColour(10.0));
+    CHECK(mapview::RampColour(-mapview::kRampMax) == mapview::RampColour(-10.0));
+
+    // band indexing and quantization
+    CHECK(mapview::BandIndex(0.0, 0.25) == 0);
+    CHECK(mapview::BandIndex(0.02, 0.25) == 0);
+    CHECK(mapview::BandIndex(-0.02, 0.25) == 0);
+    CHECK(mapview::BandIndex(0.05, 0.25) == 1);
+    CHECK(mapview::BandIndex(0.24, 0.25) == 1);
+    CHECK(mapview::BandIndex(0.26, 0.25) == 2);
+    CHECK(mapview::BandIndex(-0.05, 0.25) == -1);
+    CHECK(mapview::BandIndex(-0.26, 0.25) == -2);
+
+    CHECK(Near(mapview::QuantizeBand(0.01, 0.25), 0.0, 1e-9));
+    CHECK(Near(mapview::QuantizeBand(0.05, 0.25), 0.125, 1e-9));
+    CHECK(Near(mapview::QuantizeBand(0.26, 0.25), 0.375, 1e-9));
+    CHECK(Near(mapview::QuantizeBand(-0.26, 0.25), -0.375, 1e-9));
+    CHECK(std::isnan(mapview::QuantizeBand(std::numeric_limits<double>::quiet_NaN(), 0.25)));
+    CHECK(mapview::BandColour(std::numeric_limits<double>::quiet_NaN(), 0.25) == 0);
+
+    // band colour constant within a band, distinct across band boundary (0.1, 0.25, 0.5 m)
+    for (double step : mapview::kBandSteps) {
+        CHECK(mapview::BandColour(step * 1.1, step) == mapview::BandColour(step * 1.9, step));
+        CHECK(mapview::BandColour(step * 0.9, step) != mapview::BandColour(step * 1.1, step));
+        CHECK(mapview::BandColour(-step * 1.1, step) == mapview::BandColour(-step * 1.9, step));
+    }
+}
+
+static void TestShadeAndCfContours() {
+    Rig r;
+    // defaults match the classic look
+    CHECK(r.st.shade == mapview::ShadeClassic);
+    CHECK(r.st.bandStep == 1);
+    CHECK(!r.st.cfContours);
+    r.Frame(10);                                         // let ground and design grids finish
+    const double classicCell = r.st.design.cell;
+    CHECK(classicCell > 0);
+
+    // cycle Shade: classic -> smooth -> bands -> classic
+    CHECK(r.Button("Shade: classic##shade"));
+    CHECK(r.st.shade == mapview::ShadeSmooth);
+    r.Frame(15);                                         // finer design grid builds & swaps in
+    CHECK(r.st.design.cell > 0 && r.st.design.cell < classicCell);
+
+    CHECK(r.Button("Shade: smooth##shade"));
+    CHECK(r.st.shade == mapview::ShadeBands);
+    r.Frame(2);
+
+    // cycle Band step: 0.25 -> 0.5 -> 0.1 -> 0.25
+    CHECK(r.Button("Band 0.25##band"));
+    CHECK(r.st.bandStep == 2);
+    CHECK(r.Button("Band 0.5##band"));
+    CHECK(r.st.bandStep == 0);
+    CHECK(r.Button("Band 0.1##band"));
+    CHECK(r.st.bandStep == 1);
+
+    CHECK(r.Button("Shade: bands##shade"));
+    CHECK(r.st.shade == mapview::ShadeClassic);
+
+    // cut / fill contours: make ground cross the red road (design ~10..12 m) so daylight (0) exists
+    r.in.ground = [](float x, float, float* y) { *y = 9.0f + 0.15f * x; return true; };
+    r.st.ground = r.st.groundNext = mapview::Grid();
+    CHECK(r.Button("C/F lines##cf"));
+    CHECK(r.st.cfContours);
+    r.Frame(20);
+    CHECK(!r.st.cfSegs.empty());
+    bool hasZero = false, hasCut = false, hasFill = false;
+    for (auto& s : r.st.cfSegs) {
+        if (std::fabs(s.level) < 1e-4f) hasZero = true;
+        else if (s.level > 0) hasCut = true;
+        else hasFill = true;
+    }
+    CHECK(hasZero && hasCut && hasFill);
+
+    // turning off clears cached segments
+    CHECK(r.Button("C/F lines##cf"));
+    CHECK(!r.st.cfContours);
+    r.Frame(1);
+    CHECK(r.st.cfSegs.empty());
+}
+
 int main() {
     TestGridZoom();
+    TestRampAndBands();
+    TestShadeAndCfContours();
     TestOff();
     TestToolbar();
     TestDrag();

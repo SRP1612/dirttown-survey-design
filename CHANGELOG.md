@@ -30,6 +30,7 @@ All versions need Dirt Town Mod Loader 3.0.0. Tested on Dirt Town 0.2.0, build `
 - Map: contours fill faster on big maps (time-budgeted reads, samples kept across zoom, the original-ground
   snapshot drawn while live reads catch up).
 - Map: cut / fill tint against the original ground or the ground now; the original height in the readout.
+- Map: optional cut / fill detail (**Shade: classic / smooth / bands**), finer design raster with smooth per-vertex red / blue shading or discrete **0.1 / 0.25 / 0.5 m** bands, a colour scale legend, and optional cut / fill contour lines (**C/F lines**) with the zero (daylight) line bolded. Defaults to classic.
 - **Share a design.** Ctrl+E also writes `share\<site>_<date>.dtdesign`; another player drops it in
   `<output folder>\import` and presses **Ctrl+J** (twice) to plant the same pads and roads. One undo step takes it back.
 - Ctrl+E also writes the original ground as a LandXML surface.

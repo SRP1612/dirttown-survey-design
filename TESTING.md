@@ -51,6 +51,19 @@ Do these in order on Flower Hill; each step says what the folder should look lik
       then settle as live reads finish ("reading the ground N%" goes faster than before). Zoom in / out by a step
       and pan: no blank stretch while it refills. Frame rate should not drop noticeably while it reads.
 
+## Map cut / fill detail (new)
+- [ ] M3. **Default look & Shade cycling.** Open the map: **Shade: classic** is selected by default and looks unchanged
+      (3-step flat red / blue tint, no ramp legend). Click **Shade: classic** to switch to **Shade: smooth**: finer
+      grid with smooth per-vertex red / blue shading fading to paper near zero, plus a compact **FILL / CUT** colour
+      scale legend bottom-right. Pan and zoom: frame rate stays smooth.
+- [ ] M4. **Banded shading & step sizes.** Click **Shade: smooth** to switch to **Shade: bands**: discrete stepped
+      cut / fill bands appear and the legend updates to match. Click **Band 0.25** to cycle **0.1 / 0.25 / 0.5 m**:
+      bands sharpen or widen without shifting any toolbar buttons. Toggle **vs now / vs original** (on a captured site)
+      and check the bands update to match.
+- [ ] M5. **Cut / fill contour lines.** Click **C/F lines**: red cut and blue fill contour lines appear at the selected
+      **Band** step (0.1 / 0.25 / 0.5 m), with the **0** (daylight) line bolded in ink over a light halo where cut meets
+      fill. Turn **Cut / fill** tint off with **C/F lines** on: the contours and daylight line stay visible.
+
 ## Done
 Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 

@@ -182,6 +182,9 @@ struct MapState {
     double cx = 0, cz = 0, ppm = 0;                      // world point at the middle, pixels per metre
     bool placed = false, follow = true;
     bool contours = true, proposed = true, tint = true, curves = true, tintOrig = false;   // tintOrig: cut / fill vs the original ground
+    int shade = 0;                                       // cut / fill style: 0 classic, 1 smooth (per-vertex), 2 bands
+    int bandStep = 1;                                    // band / cut-fill contour step: 0 = 0.1, 1 = 0.25, 2 = 0.5 m
+    bool cfContours = false;                             // cut / fill contour lines (with 0 / daylight line emphasised)
     int step = 1;                                        // contour interval: 0 auto, else 0.5 / 1 / 2 / 5 m (0.5 to start;
                                                          // coarser by itself when a wide view would draw too many)
     // editing
@@ -200,17 +203,18 @@ struct MapState {
     uint64_t site = 0;
     Grid ground, groundNext, design, designNext;
     uint64_t designHash = 0, designNextHash = 0;
-    std::vector<contour::Seg> egSegs, fgSegs;            // existing and finished ground contours
+    std::vector<contour::Seg> egSegs, fgSegs, cfSegs;    // existing, finished, and cut / fill contours
     double egWant = 0, fgWant = 0, egStep = 0, fgStep = 0;   // interval asked for, and used
-    bool egDirty = false, fgDirty = false, changed = false;
+    double cfWant = 0, cfStep = 0;
+    bool egDirty = false, fgDirty = false, cfDirty = false, cfWasOrig = false, changed = false;
     size_t refreshAt = 0;
     int sincePartial = 0;
 
     void Reset() {                                       // another site: forget the ground and the view
         ground = groundNext = design = designNext = Grid();
-        egSegs.clear(); fgSegs.clear();
-        designHash = designNextHash = 0; egWant = fgWant = egStep = fgStep = 0;
-        egDirty = fgDirty = changed = false; refreshAt = 0; sincePartial = 0;
+        egSegs.clear(); fgSegs.clear(); cfSegs.clear();
+        designHash = designNextHash = 0; egWant = fgWant = egStep = fgStep = cfWant = cfStep = 0;
+        egDirty = fgDirty = cfDirty = cfWasOrig = changed = false; refreshAt = 0; sincePartial = 0;
         placed = false; follow = true;
         drag = StickDrag(); events.clear();
     }
@@ -226,9 +230,70 @@ inline double NiceStep(double v) {                       // 1, 2, 5, 10, 20, 50 
 }
 inline double AutoInterval(double span) { return span <= 120 ? 0.5 : span <= 300 ? 1 : span <= 700 ? 2 : 5; }
 inline double Coarser(double v) {
-    const double l[] = {0.5, 1, 2, 5, 10, 20, 50, 100};
+    const double l[] = {0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100};
     for (double x : l) if (x > v + 1e-9) return x;
     return v * 2;
+}
+
+// ------------------------------------------------------------------ cut / fill ramp & bands
+
+enum ShadeMode { ShadeClassic = 0, ShadeSmooth = 1, ShadeBands = 2 };
+inline constexpr double kBandSteps[3] = {0.1, 0.25, 0.5};
+inline constexpr double kOnGrade = 0.03;                 // |dy| < 0.03 m counts as on grade
+inline constexpr double kRampMax = 3.0;                  // metres where the diverging ramp saturates
+
+// diverging cut/fill colour ramp: dy = ground - design (+ = cut red, - = fill blue, 0 = paper)
+inline ImU32 RampColour(double dy, double maxDepth = kRampMax) {
+    if (!std::isfinite(dy)) return IM_COL32(0, 0, 0, 0);
+    if (!(maxDepth > 0)) maxDepth = kRampMax;
+    struct Stop { double t; uint8_t r, g, b, a; };
+    static const Stop cutStops[5] = {
+        {0.00, 246, 236, 196,  16},
+        {0.08, 238, 165, 134,  72},
+        {0.25, 226, 108,  82, 115},
+        {0.55, 204,  58,  42, 152},
+        {1.00, 152,  24,  22, 192},
+    };
+    static const Stop fillStops[5] = {
+        {0.00, 246, 236, 196,  16},
+        {0.08, 138, 178, 228,  72},
+        {0.25,  84, 136, 220, 115},
+        {0.55,  46,  94, 206, 152},
+        {1.00,  24,  52, 168, 192},
+    };
+    const double t = std::clamp(std::fabs(dy) / maxDepth, 0.0, 1.0);
+    const Stop* s = dy >= 0 ? cutStops : fillStops;
+    for (int i = 0; i < 4; i++) {
+        if (t <= s[i + 1].t) {
+            const double u = (t - s[i].t) / (s[i + 1].t - s[i].t);
+            auto lerp = [&](uint8_t a, uint8_t b) { return int(std::lround(a + (b - a) * u)); };
+            return IM_COL32(lerp(s[i].r, s[i + 1].r), lerp(s[i].g, s[i + 1].g), lerp(s[i].b, s[i + 1].b), lerp(s[i].a, s[i + 1].a));
+        }
+    }
+    return IM_COL32(s[4].r, s[4].g, s[4].b, s[4].a);
+}
+
+// signed band index: 0 = on grade, +1/+2/... = cut bands of width `step`, -1/-2/... = fill bands
+inline int BandIndex(double dy, double step) {
+    if (!std::isfinite(dy) || !(step > 0)) return 0;
+    const double dead = std::min(kOnGrade, step * 0.5);
+    if (std::fabs(dy) < dead) return 0;
+    const int k = int(std::floor(std::fabs(dy) / step)) + 1;
+    return dy > 0 ? k : -k;
+}
+
+// midpoint depth of the band containing `dy` (0 when on grade)
+inline double QuantizeBand(double dy, double step) {
+    if (!std::isfinite(dy)) return std::numeric_limits<double>::quiet_NaN();
+    if (!(step > 0)) return dy;
+    const int b = BandIndex(dy, step);
+    if (b == 0) return 0.0;
+    return b > 0 ? (double(b) - 0.5) * step : (double(b) + 0.5) * step;
+}
+
+inline ImU32 BandColour(double dy, double step, double maxDepth = kRampMax) {
+    if (!std::isfinite(dy)) return IM_COL32(0, 0, 0, 0);
+    return RampColour(QuantizeBand(dy, step), maxDepth);
 }
 // contour a grid at `want`, coarser if that is more than `cap` segments (the draw list's room)
 inline double TraceCapped(const Grid& g, double want, size_t cap, std::vector<contour::Seg>& out) {
@@ -342,7 +407,7 @@ inline void UpdateGround(MapState& st, const MapInput& in, const Box& view, doub
         }
         if (!st.groundNext.left) {
             st.ground = std::move(st.groundNext); st.groundNext = Grid();
-            st.egDirty = true; st.changed = false; st.refreshAt = 0; st.sincePartial = 0;
+            st.egDirty = true; st.cfDirty = true; st.changed = false; st.refreshAt = 0; st.sincePartial = 0;
         }
     } else {
         Grid& g = st.ground;
@@ -352,24 +417,24 @@ inline void UpdateGround(MapState& st, const MapInput& in, const Box& view, doub
             if (std::isfinite(v) != std::isfinite(g.y[a]) || std::fabs(v - g.y[a]) > 0.01f) { g.y[a] = v; st.changed = true; }
             if (st.refreshAt >= g.Size()) {
                 st.refreshAt = 0;
-                if (st.changed) { st.egDirty = true; st.changed = false; }
+                if (st.changed) { st.egDirty = true; st.cfDirty = true; st.changed = false; }
                 break;
             }
         }
     }
 }
 
-inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, double span) {
+inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, double span, bool fine = false) {
     Box need = Bounds(in.design, in.roadHalf);
     const Box all = need;
     need.x0 = std::max(need.x0, view.x0); need.z0 = std::max(need.z0, view.z0);
     need.x1 = std::min(need.x1, view.x1); need.z1 = std::min(need.z1, view.z1);
     if (!all.Ok() || !need.Ok()) {                        // no design in sight
-        st.design = st.designNext = Grid(); st.fgSegs.clear(); st.designHash = st.designNextHash = 0;
+        st.design = st.designNext = Grid(); st.fgSegs.clear(); st.cfSegs.clear(); st.designHash = st.designNextHash = 0;
         return;
     }
     const uint64_t h = Hash(*in.design, in.roadHalf);
-    const double cell = NiceCell(span / 200, 0.25);
+    const double cell = fine ? NiceCell(span / 400, 0.125) : NiceCell(span / 200, 0.25);
     const bool filling = st.designNext.w != 0;
     const Grid& target = filling ? st.designNext : st.design;
     if (!target.w || target.cell != cell || (filling ? st.designNextHash : st.designHash) != h || !target.Covers(need.x0, need.z0, need.x1, need.z1)) {
@@ -377,6 +442,8 @@ inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, doub
         Grid g;
         g.Make(std::max(all.x0, view.x0 - m) - cell, std::max(all.z0, view.z0 - m) - cell,
                std::min(all.x1, view.x1 + m) + cell, std::min(all.z1, view.z1 + m) + cell, cell);
+        if (st.designHash == h) g.CopyFrom(st.design);
+        if (st.designNext.w && st.designNextHash == h) g.CopyFrom(st.designNext);
         st.designNext = std::move(g); st.designNextHash = h;
     }
     if (st.designNext.w) {
@@ -390,7 +457,7 @@ inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, doub
         });
         if (!st.designNext.left) {
             st.design = std::move(st.designNext); st.designNext = Grid();
-            st.designHash = st.designNextHash; st.fgDirty = true;
+            st.designHash = st.designNextHash; st.fgDirty = true; st.cfDirty = true;
         }
     }
 }
@@ -420,10 +487,137 @@ inline bool Tag(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, std::vector<
     return true;
 }
 
-inline void DrawTint(ImDrawList* dl, const MapState& st, const MapInput& in, const Proj& P, const ImVec2& a, const ImVec2& b, int cap) {
+inline bool SampleGround(const MapState& st, const MapInput& in, bool orig, double x, double z, double* g) {
+    if (orig) {
+        float og = 0;
+        if (!in.original(float(x), float(z), &og) || !std::isfinite(og)) return false;
+        *g = og;
+        return true;
+    }
+    return st.ground.At(x, z, g);
+}
+
+inline void DrawTintSmooth(ImDrawList* dl, const MapState& st, const MapInput& in, bool orig, const Proj& P, const ImVec2& a, const ImVec2& b, int quadCap) {
+    const Grid& d = st.design;
+    if (d.w < 2 || d.h < 2) return;
+    const int i0 = int(std::clamp((long long)std::floor(P.X(a.x) / d.cell) - d.i0 - 1, 0LL, (long long)d.w - 1));
+    const int i1 = int(std::clamp((long long)std::ceil(P.X(b.x) / d.cell) - d.i0 + 1, 0LL, (long long)d.w - 1));
+    const int j0 = int(std::clamp((long long)std::floor(P.Z(a.y) / d.cell) - d.j0 - 1, 0LL, (long long)d.h - 1));
+    const int j1 = int(std::clamp((long long)std::ceil(P.Z(b.y) / d.cell) - d.j0 + 1, 0LL, (long long)d.h - 1));
+    if (i1 <= i0 || j1 <= j0) return;
+
+    int stride = 1;
+    while (long long((i1 - i0) / stride) * long long((j1 - j0) / stride) > quadCap) stride *= 2;
+    const int cols = (i1 - i0) / stride + 1;
+    const size_t nCols = size_t(cols);
+    std::vector<float> prevDy(nCols, std::numeric_limits<float>::quiet_NaN()), currDy(nCols);
+    std::vector<ImVec2> prevPt(nCols), currPt(nCols);
+    const ImVec2 uv = ImGui::GetFontTexUvWhitePixel();
+
+    auto sampleRow = [&](int j, std::vector<float>& dyRow, std::vector<ImVec2>& ptRow) {
+        const double z = d.Z(j);
+        const float sy = P(0, z).y;
+        const size_t rowBase = size_t(j) * size_t(d.w);
+        for (int c = 0; c < cols; c++) {
+            const int i = std::min(i0 + c * stride, i1);
+            const double x = d.X(i);
+            ptRow[c] = ImVec2(P(x, 0).x, sy);
+            const float want = d.y[rowBase + size_t(i)];
+            double g = 0;
+            if (std::isfinite(want) && SampleGround(st, in, orig, x, z, &g)) dyRow[c] = float(g - want);
+            else dyRow[c] = std::numeric_limits<float>::quiet_NaN();
+        }
+    };
+
+    int quads = 0;
+    sampleRow(j0, prevDy, prevPt);
+    for (int j = j0 + stride; j <= j1 && quads < quadCap; j += stride) {
+        sampleRow(j, currDy, currPt);
+        for (int c = 0; c + 1 < cols && quads < quadCap; c++) {
+            const float v0 = prevDy[c], v1 = prevDy[c + 1], v2 = currDy[c + 1], v3 = currDy[c];
+            const int mask = (std::isfinite(v0) ? 1 : 0) | (std::isfinite(v1) ? 2 : 0) |
+                             (std::isfinite(v2) ? 4 : 0) | (std::isfinite(v3) ? 8 : 0);
+            if (mask == 15) {
+                const ImVec2 p0 = prevPt[c], p1 = prevPt[c + 1], p2 = currPt[c + 1], p3 = currPt[c];
+                const ImVec2 pc((p0.x + p2.x) * 0.5f, (p0.y + p2.y) * 0.5f);
+                const float vc = 0.25f * (v0 + v1 + v2 + v3);
+                dl->PrimReserve(12, 5);
+                const ImDrawIdx base = (ImDrawIdx)dl->_VtxCurrentIdx;
+                dl->PrimWriteVtx(p0, uv, RampColour(v0));
+                dl->PrimWriteVtx(p1, uv, RampColour(v1));
+                dl->PrimWriteVtx(p2, uv, RampColour(v2));
+                dl->PrimWriteVtx(p3, uv, RampColour(v3));
+                dl->PrimWriteVtx(pc, uv, RampColour(vc));
+                dl->PrimWriteIdx(base + 0); dl->PrimWriteIdx(base + 1); dl->PrimWriteIdx(base + 4);
+                dl->PrimWriteIdx(base + 1); dl->PrimWriteIdx(base + 2); dl->PrimWriteIdx(base + 4);
+                dl->PrimWriteIdx(base + 2); dl->PrimWriteIdx(base + 3); dl->PrimWriteIdx(base + 4);
+                dl->PrimWriteIdx(base + 3); dl->PrimWriteIdx(base + 0); dl->PrimWriteIdx(base + 4);
+                quads++;
+            } else if (mask == 7 || mask == 11 || mask == 13 || mask == 14) {
+                const ImVec2 pts[4] = {prevPt[c], prevPt[c + 1], currPt[c + 1], currPt[c]};
+                const float vs[4] = {v0, v1, v2, v3};
+                dl->PrimReserve(3, 3);
+                const ImDrawIdx base = (ImDrawIdx)dl->_VtxCurrentIdx;
+                int k = 0;
+                for (int q = 0; q < 4; q++) if ((mask >> q) & 1) {
+                    dl->PrimWriteVtx(pts[q], uv, RampColour(vs[q]));
+                    dl->PrimWriteIdx((ImDrawIdx)(base + k++));
+                }
+                quads++;
+            }
+        }
+        std::swap(prevDy, currDy);
+        std::swap(prevPt, currPt);
+    }
+}
+
+inline void DrawTintBands(ImDrawList* dl, const MapState& st, const MapInput& in, bool orig, const Proj& P, const ImVec2& a, const ImVec2& b, int cap) {
+    const Grid& d = st.design;
+    const double step = kBandSteps[std::clamp(st.bandStep, 0, 2)];
+    const int maxBand = int(std::ceil(kRampMax / step)) + 1;
+    const int kNone = std::numeric_limits<int>::min();
+    int rects = 0;
+    const double half = d.cell * 0.5;
+    for (int j = 0; j < d.h && rects < cap; j++) {
+        const float y0 = std::floor(P(0, d.Z(j) - half).y), y1 = std::floor(P(0, d.Z(j) + half).y);
+        if (y1 < a.y || y0 > b.y) continue;
+        int run = kNone, from = 0;
+        for (int i = 0; i <= d.w; i++) {
+            int band = kNone;
+            if (i < d.w) {
+                const float want = d.y[size_t(j) * d.w + i];
+                double g = 0;
+                if (std::isfinite(want) && SampleGround(st, in, orig, d.X(i), d.Z(j), &g)) {
+                    const int bidx = BandIndex(g - want, step);
+                    if (bidx != 0) band = std::clamp(bidx, -maxBand, maxBand);
+                }
+            }
+            if (band == run) continue;
+            if (run != kNone) {
+                const float x0 = std::floor(P(d.X(from) - half, 0).x), x1 = std::floor(P(d.X(i) - half, 0).x);
+                if (x1 >= a.x && x0 <= b.x) {
+                    const double q = run > 0 ? (double(run) - 0.5) * step : (double(run) + 0.5) * step;
+                    dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x1, y1), RampColour(q));
+                    rects++;
+                }
+            }
+            run = band; from = i;
+        }
+    }
+}
+
+inline void DrawTint(ImDrawList* dl, const MapState& st, const MapInput& in, const Proj& P, const ImVec2& a, const ImVec2& b, int cap, bool bigLists) {
     const Grid& d = st.design;
     const bool orig = st.tintOrig && in.original;                // the whole job (vs the original) or what is left (vs now)
     if (!d.w || (!orig && !st.ground.w)) return;
+    if (st.shade == ShadeSmooth) {
+        DrawTintSmooth(dl, st, in, orig, P, a, b, bigLists ? 12000 : 1500);
+        return;
+    }
+    if (st.shade == ShadeBands) {
+        DrawTintBands(dl, st, in, orig, P, a, b, bigLists ? 16000 : cap);
+        return;
+    }
     static const ImU32 col[7] = {IM_COL32(40, 80, 200, 135), IM_COL32(40, 90, 210, 90), IM_COL32(60, 110, 220, 50),   // fill
                                  IM_COL32(40, 150, 60, 60),                                                          // on grade
                                  IM_COL32(210, 60, 40, 50), IM_COL32(200, 50, 35, 90), IM_COL32(185, 40, 25, 135)};  // cut
@@ -438,11 +632,7 @@ inline void DrawTint(ImDrawList* dl, const MapState& st, const MapInput& in, con
             if (i < d.w) {
                 const float want = d.y[size_t(j) * d.w + i];
                 double g = 0;
-                bool have = false;
-                if (!std::isfinite(want)) {}                      // no design here: nothing to read
-                else if (orig) { float og = 0; have = in.original(float(d.X(i)), float(d.Z(j)), &og) && std::isfinite(og); g = og; }
-                else have = st.ground.At(d.X(i), d.Z(j), &g);
-                if (std::isfinite(want) && have) {
+                if (std::isfinite(want) && SampleGround(st, in, orig, d.X(i), d.Z(j), &g)) {
                     const double dy = g - want, m = std::fabs(dy);
                     const int depth = m < 0.5 ? 1 : m < 1.5 ? 2 : 3;
                     bin = m < 0.03 ? 3 : dy > 0 ? 3 + depth : 3 - depth;
@@ -455,6 +645,108 @@ inline void DrawTint(ImDrawList* dl, const MapState& st, const MapInput& in, con
             }
             run = bin; from = i;
         }
+    }
+}
+
+inline void DrawCfContours(ImDrawList* dl, const std::vector<contour::Seg>& segs, const Proj& P, const ImVec2& a, const ImVec2& b, std::vector<ImVec4>& taken) {
+    using namespace paper;
+    for (auto& s : segs) {
+        if (std::fabs(s.level) < 1e-4f) continue;
+        const ImVec2 p = P(s.x0, s.z0), q = P(s.x1, s.z1);
+        if (Outside(p, q, a, b)) continue;
+        const bool cut = s.level > 0;
+        const ImU32 thin = cut ? IM_COL32(150, 30, 22, 185) : IM_COL32(25, 68, 175, 185);
+        const ImU32 thick = cut ? IM_COL32(125, 18, 12, 235) : IM_COL32(16, 46, 145, 235);
+        dl->AddLine(p, q, s.index ? thick : thin, s.index ? Px(1.8f) : 1.0f);
+    }
+    // zero (daylight) line on top, with a paper halo so it stands out cleanly
+    for (int pass = 0; pass < 2; pass++) {
+        const ImU32 c = pass ? kInk : IM_COL32(250, 244, 218, 225);
+        const float w = pass ? Px(2.0f) : Px(3.8f);
+        for (auto& s : segs) {
+            if (std::fabs(s.level) >= 1e-4f) continue;
+            const ImVec2 p = P(s.x0, s.z0), q = P(s.x1, s.z1);
+            if (!Outside(p, q, a, b)) dl->AddLine(p, q, c, w);
+        }
+    }
+    const float k = S();
+    std::vector<ImVec2> at;
+    Font f(fMono, 11.5f);
+    for (auto& s : segs) {
+        if (!s.index || at.size() >= 30) continue;
+        const ImVec2 m = P((s.x0 + s.x1) * 0.5, (s.z0 + s.z1) * 0.5);
+        if (!Inside(m, ImVec2(a.x + 40 * k, a.y + 24 * k), ImVec2(b.x - 40 * k, b.y - 34 * k))) continue;
+        bool nearOne = false;
+        for (auto& o : at) if ((o.x - m.x) * (o.x - m.x) + (o.y - m.y) * (o.y - m.y) < 150 * k * 150 * k) { nearOne = true; break; }
+        if (nearOne) continue;
+        const double lv = std::round(double(s.level) * 100.0) / 100.0;
+        char t[24];
+        if (std::fabs(lv) < 1e-4) snprintf(t, sizeof t, "0");
+        else snprintf(t, sizeof t, "%+g", lv);
+        const ImU32 lc = std::fabs(lv) < 1e-4 ? kInk : lv > 0 ? IM_COL32(125, 18, 12, 255) : IM_COL32(16, 46, 145, 255);
+        const ImVec2 ts = ImGui::CalcTextSize(t);
+        if (Tag(dl, ImVec2(m.x - ts.x * 0.5f, m.y - ts.y * 0.5f), lc, t, taken)) at.push_back(m);
+    }
+}
+
+inline void DrawRampLegend(ImDrawList* dl, const MapState& st, const ImVec2& b) {
+    using namespace paper;
+    const float k = S();
+    const float barW = std::floor(180 * k), barH = std::floor(11 * k), pad = std::floor(8 * k);
+    const float boxW = barW + pad * 2, boxH = std::floor(46 * k);
+    const ImVec2 o(b.x - 10 * k - boxW, b.y - 10 * k - boxH), e(o.x + boxW, o.y + boxH);
+    dl->AddRectFilled(o, e, IM_COL32(246, 236, 196, 235), 3);
+    dl->AddRect(o, e, Col(kInk, 0.6f), 3);
+
+    const float bx = o.x + pad, by = o.y + std::floor(17 * k);
+    {
+        Font f(fBold, kCaps);
+        const char* leftLab = "FILL";
+        const char* rightLab = "CUT";
+        dl->AddText(ImVec2(bx, o.y + 3 * k), IM_COL32(24, 62, 165, 255), leftLab);
+        const float rw = ImGui::CalcTextSize(rightLab).x;
+        dl->AddText(ImVec2(bx + barW - rw, o.y + 3 * k), IM_COL32(150, 28, 20, 255), rightLab);
+        char midLab[32];
+        if (st.shade == ShadeBands) snprintf(midLab, sizeof midLab, "%g m bands", kBandSteps[std::clamp(st.bandStep, 0, 2)]);
+        else snprintf(midLab, sizeof midLab, "smooth");
+        const float mw = ImGui::CalcTextSize(midLab).x;
+        dl->AddText(ImVec2(std::floor(bx + (barW - mw) * 0.5f), o.y + 3 * k), kMuted, midLab);
+    }
+
+    dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + barW, by + barH), IM_COL32(246, 236, 196, 255));
+    if (st.shade == ShadeBands) {
+        const double step = kBandSteps[std::clamp(st.bandStep, 0, 2)];
+        const int n = 24;
+        for (int i = 0; i < n; i++) {
+            const double dy = -kRampMax + (2.0 * kRampMax) * (double(i) + 0.5) / double(n);
+            const float x0 = bx + barW * float(i) / float(n), x1 = bx + barW * float(i + 1) / float(n);
+            dl->AddRectFilled(ImVec2(x0, by), ImVec2(x1, by + barH), BandColour(dy, step));
+        }
+    } else {
+        const int n = 24;
+        for (int i = 0; i < n; i++) {
+            const double dy0 = -kRampMax + (2.0 * kRampMax) * double(i) / double(n);
+            const double dy1 = -kRampMax + (2.0 * kRampMax) * double(i + 1) / double(n);
+            const ImU32 c0 = RampColour(dy0), c1 = RampColour(dy1);
+            const float x0 = bx + barW * float(i) / float(n), x1 = bx + barW * float(i + 1) / float(n);
+            dl->AddRectFilledMultiColor(ImVec2(x0, by), ImVec2(x1, by + barH), c0, c1, c1, c0);
+        }
+    }
+    dl->AddRect(ImVec2(bx, by), ImVec2(bx + barW, by + barH), kInk);
+    const float midX = std::floor(bx + barW * 0.5f);
+    dl->AddLine(ImVec2(midX, by - 1), ImVec2(midX, by + barH + 1), kInk, 1.0f);
+
+    {
+        Font f(fMono, 11.0f);
+        char lo[16], hi[16];
+        snprintf(lo, sizeof lo, "-%g m", kRampMax);
+        snprintf(hi, sizeof hi, "+%g m", kRampMax);
+        const float ty = by + barH + 2 * k;
+        dl->AddText(ImVec2(bx, ty), kInk, lo);
+        const float zw = ImGui::CalcTextSize("0").x;
+        dl->AddText(ImVec2(std::floor(midX - zw * 0.5f), ty), kInk, "0");
+        const float hw = ImGui::CalcTextSize(hi).x;
+        dl->AddText(ImVec2(bx + barW - hw, ty), kInk, hi);
     }
 }
 
@@ -574,10 +866,26 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (Tool("Proposed", st.proposed, full, &used)) st.proposed = !st.proposed; Tip("Design contours (purple): the surface the sticks make.");
             if (Tool("Cut / fill", st.tint, full, &used)) st.tint = !st.tint; Tip("Tint the design: red = cut (ground above design), blue = fill.");
             if (in.original) {                                 // always there with a capture, so nothing after it moves
-                ImGui::BeginDisabled(!st.tint);
+                ImGui::BeginDisabled(!st.tint && !st.cfContours);
                 if (Tool(st.tintOrig ? "vs original##tv" : "vs now##tv", false, full, &used, "vs original")) st.tintOrig = !st.tintOrig;
                 Tip("Cut / fill against the ground as it is now, or against the original ground captured when the site first loaded.");
                 ImGui::EndDisabled();
+            }
+            {
+                static const char* const shades[3] = {"Shade: classic##shade", "Shade: smooth##shade", "Shade: bands##shade"};
+                st.shade = std::clamp(st.shade, 0, 2);
+                ImGui::BeginDisabled(!st.tint);
+                if (Tool(shades[st.shade], false, full, &used, "Shade: classic")) st.shade = (st.shade + 1) % 3;
+                ImGui::EndDisabled();
+                Tip("Cut / fill shading style. Classic: 3-step flat tint (default). Smooth: finer grid with continuous red / blue shading. Bands: stepped depth bands.");
+                static const char* const bands[3] = {"Band 0.1##band", "Band 0.25##band", "Band 0.5##band"};
+                st.bandStep = std::clamp(st.bandStep, 0, 2);
+                ImGui::BeginDisabled(!((st.tint && st.shade == ShadeBands) || st.cfContours));
+                if (Tool(bands[st.bandStep], false, full, &used, "Band 0.25")) st.bandStep = (st.bandStep + 1) % 3;
+                ImGui::EndDisabled();
+                Tip("Depth step (0.1 / 0.25 / 0.5 m) for banded cut / fill shading and cut / fill contour lines.");
+                if (Tool("C/F lines##cf", st.cfContours, full, &used)) { st.cfContours = !st.cfContours; st.cfDirty = true; }
+                Tip("Cut / fill contour lines (red = cut, blue = fill) with the zero (daylight) line bolded.");
             }
             if (Tool("Curves", st.curves, full, &used)) st.curves = !st.curves; Tip("Road bends: PC / PT points and curve rings.");
             static const char* const steps[5] = {"Step auto##step", "Step 0.5##step", "Step 1##step", "Step 2##step", "Step 5##step"};
@@ -760,10 +1068,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
 
         // ---- caches
         const bool bigLists = (io.BackendFlags & ImGuiBackendFlags_RendererHasVtxOffset) != 0;   // else 64k vertices
-        const size_t egCap = bigLists ? 40000 : 4000, fgCap = bigLists ? 6000 : 2000;
+        const size_t egCap = bigLists ? 40000 : 4000, fgCap = bigLists ? 6000 : 2000, cfCap = bigLists ? 12000 : 2000;
         const int tintCap = bigLists ? 8000 : 2000;
         UpdateGround(st, in, view, NiceCell(span / (bigLists ? 256 : 128), 0.5));   // finer ground for 0.5 m contours
-        if (st.proposed || st.tint) UpdateDesign(st, in, view, span);
+        const bool fineDesign = bigLists && ((st.tint && st.shade != ShadeClassic) || st.cfContours);
+        if (st.proposed || st.tint || st.cfContours) UpdateDesign(st, in, view, span, fineDesign);
         const double stepOf[5] = {AutoInterval(span), 0.5, 1, 2, 5};
         const double want = stepOf[st.step];
         if (st.groundNext.w) {                             // a grid filling (first view, pan, zoom): show it coming
@@ -776,6 +1085,29 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
         const double fwant = st.egStep > 0 ? st.egStep : want;
         if (st.design.w && (st.fgDirty || st.fgWant != fwant)) { st.fgStep = TraceCapped(st.design, fwant, fgCap, st.fgSegs); st.fgWant = fwant; st.fgDirty = false; }
+        const bool cfOrig = st.tintOrig && in.original;
+        if (!st.cfContours) {
+            if (!st.cfSegs.empty()) { st.cfSegs.clear(); st.cfDirty = true; }
+        } else if (st.design.w && (cfOrig || st.ground.w)) {
+            const double cfWant = kBandSteps[std::clamp(st.bandStep, 0, 2)];
+            if (st.cfDirty || st.cfWant != cfWant || st.cfWasOrig != cfOrig) {
+                const Grid& d = st.design;
+                Grid diff;
+                diff.i0 = d.i0; diff.j0 = d.j0; diff.w = d.w; diff.h = d.h; diff.cell = d.cell;
+                diff.y.assign(d.Size(), std::numeric_limits<float>::quiet_NaN());
+                for (int j = 0; j < d.h; j++) {
+                    const double z = d.Z(j);
+                    const size_t base = size_t(j) * size_t(d.w);
+                    for (int i = 0; i < d.w; i++) {
+                        const float wy = d.y[base + size_t(i)];
+                        double g = 0;
+                        if (std::isfinite(wy) && SampleGround(st, in, cfOrig, d.X(i), z, &g)) diff.y[base + size_t(i)] = float(g - wy);
+                    }
+                }
+                st.cfStep = TraceCapped(diff, cfWant, cfCap, st.cfSegs);
+                st.cfWant = cfWant; st.cfWasOrig = cfOrig; st.cfDirty = false;
+            }
+        }
 
         // ---- a legend row under the mouse: a click shows / hides that colour in the world overlay
         int legendRow = -1;
@@ -864,7 +1196,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         dl->AddRectFilled(a, b, IM_COL32(246, 236, 196, 255));
         dl->PushClipRect(a, b, true);
         std::vector<ImVec4> taken;                         // where labels already are
-        if (st.tint) DrawTint(dl, st, in, P, a, b, tintCap);
+        if (st.tint) DrawTint(dl, st, in, P, a, b, tintCap, bigLists);
 
         const double gstep = NiceStep(100 * k / st.ppm);   // E / N grid
         for (double E = std::ceil((view.x0 + in.e0) / gstep) * gstep; E <= view.x1 + in.e0; E += gstep) {
@@ -878,6 +1210,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
 
         if (st.contours) DrawContours(dl, st.egSegs, P, a, b, IM_COL32(150, 112, 62, 170), IM_COL32(120, 82, 36, 255), 1.0f, Px(2), taken);
         if (st.proposed) DrawContours(dl, st.fgSegs, P, a, b, IM_COL32(150, 30, 120, 210), IM_COL32(120, 10, 100, 255), Px(1), Px(2), taken);
+        if (st.cfContours) DrawCfContours(dl, st.cfSegs, P, a, b, taken);
 
         if (in.design) {                                   // the design's lines: pads closed, roads as chains
             for (auto& ft : in.design->f) {
@@ -1128,6 +1461,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             dl->AddText(ImVec2(x - 3 * k, y - 16 * k), kInk, "0");
             dl->AddText(ImVec2(x + w - ts.x * 0.5f, y - 16 * k), kInk, t);
         }
+        if (st.tint && st.shade != ShadeClassic) DrawRampLegend(dl, st, b);
         if (st.edit && hov && ImGui::IsMousePosValid()) {  // the crosshair, and where it points
             const float gap = 4 * k, arm = 16 * k;
             const ImVec2 m = mouse;
