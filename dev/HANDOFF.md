@@ -1,6 +1,6 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
-Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage).
+Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
 Last updated: 2026-12-14, by Claude.
 
 ## Environment
