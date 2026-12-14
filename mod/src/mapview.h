@@ -68,6 +68,7 @@
 #include "bank.h"
 #include "contours.h"
 #include "volumes.h"
+#include "ramp.h"
 
 namespace mapview {
 
@@ -101,6 +102,7 @@ struct MapInput {
     const char* keyExport = "Ctrl+E";
     const char* keyImport = "Ctrl+J";
     const char* keyUndo = "Num0";
+    const char* keyRamp = "Num/";                        // "ramp the road" (grade road): named on the RAMP buttons' tips
     const char* folder = nullptr;                        // null: "<game folder>\mods\survey_design"
     bool have = false;                                   // px, pz are good
     double px = 0, pz = 0;
@@ -246,6 +248,7 @@ struct MapState {
     bool moveAll = false;                                // the MOVE ALL button: a left-drag moves the whole design
     AllDrag all;
     bool clearAllArm = false; double clearAllUntil = 0;  // CLEAR ALL pressed once, until this time
+    ramp::Mark ramp;                                     // RAMP FROM / TO (or Ctrl+click): the part of a road the ramp key grades
     int lastFrame = -1;                                  // ImGui frame of the last Draw: a gap drops the drag
     ImVec2 canvasMin, canvasMax;                         // where the map was last drawn (screen)
     // caches: the grid on screen and the one filling behind it
@@ -268,6 +271,7 @@ struct MapState {
         egDirty = fgDirty = cfDirty = cfWasOrig = changed = false; refreshAt = 0; sincePartial = 0;
         placed = false; follow = true;
         drag = StickDrag(); all = AllDrag(); clearAllArm = false; events.clear();
+        ramp::Clear(ramp);
     }
 };
 
@@ -1090,6 +1094,21 @@ inline const char* CutFill(double d, char* out, size_t n) {      // d = ground -
 
 // ------------------------------------------------------------------ the window
 
+// the ramp range (MapState::ramp): its road in the design given to Draw (null: none), and a marked stick's name ("G3")
+inline constexpr ImU32 kRampMark = IM_COL32(215, 110, 0, 255);
+inline const stake::Feature* RampRoad(const MapInput& in, const ramp::Mark& m) {
+    if (!in.design || m.area < 0) return nullptr;
+    for (auto& ft : in.design->f) if (ft.area == m.area && !ft.pad) return &ft;
+    return nullptr;
+}
+inline std::string RampName(const stake::Feature* f, uint32_t id) {
+    const long i = f ? ramp::Find(f->pts, id) : -1;
+    if (i < 0) return "?";
+    char tag; FeatureCol(f->name, &tag);
+    char t[24]; snprintf(t, sizeof t, "%c%d", tag, f->pts[size_t(i)].n ? f->pts[size_t(i)].n : int(i) + 1);
+    return t;
+}
+
 // closing the map leaves EDIT mode: nothing held, nothing armed, MOVE ALL off
 inline void LeaveEdit(MapState& st) {
     st.edit = false; st.moveAll = false; st.drag = StickDrag(); st.all = AllDrag();
@@ -1106,6 +1125,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     st.lastFrame = frame;
     size_t selFeature = 0, selPoint = 0;
     const bool hasSel = in.design && in.design->At(in.selected, &selFeature, &selPoint);
+    // the ramp range: dropped when the selection goes to another colour, an end when its stick is gone
+    if (hasSel) ramp::Follow(st.ramp, in.design->f[selFeature].area);
+    if (ramp::Any(st.ramp)) {
+        const stake::Feature* rf = RampRoad(in, st.ramp);
+        ramp::Prune(st.ramp, [&](uint32_t id) { return rf && ramp::Find(rf->pts, id) >= 0; });
+    }
     Group grp[8];
     if (in.design) for (auto& ft : in.design->f)
         if (ft.area >= 0 && ft.area < 8 && !ft.pts.empty()) { Group& g = grp[ft.area]; g.sticks += int(ft.pts.size()); (ft.pad ? g.pads : g.roads)++; }
@@ -1296,6 +1321,35 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         else { st.clearAllArm = true; st.clearAllUntil = ImGui::GetTime() + 3; }
                     }
                 }
+            }
+            {                                              // RAMP: the part of a road the ramp key grades
+                const bool can = hasSel && !in.design->f[selFeature].pad && in.design->f[selFeature].area >= 0 &&
+                                 in.design->f[selFeature].pts[selPoint].id != 0;
+                const stake::Feature* rf = RampRoad(in, st.ramp);
+                char fromLab[40], toLab[40], tip[200];
+                const bool hasFrom = st.ramp.from != 0, hasTo = st.ramp.to != 0;
+                if (hasFrom) snprintf(fromLab, sizeof fromLab, "From %s###rampf", RampName(rf, st.ramp.from).c_str());
+                else snprintf(fromLab, sizeof fromLab, "Ramp from###rampf");
+                if (hasTo) snprintf(toLab, sizeof toLab, "To %s###rampt", RampName(rf, st.ramp.to).c_str());
+                else snprintf(toLab, sizeof toLab, "Ramp to###rampt");
+                ToolGroup("RAMP", full, &used, false, ButtonW("Ramp from"));
+                ImGui::BeginDisabled(!can);
+                if (Tool(fromLab, hasFrom, full, &used, "Ramp from") && can)
+                    ramp::Put(st.ramp, in.design->f[selFeature].area, in.design->f[selFeature].pts[selPoint].id, false);
+                ImGui::EndDisabled();
+                snprintf(tip, sizeof tip, "Mark the selected road stick as the start of the ramp (or Ctrl+click a stick). %s then grades only the sticks between FROM and TO.", in.keyRamp);
+                Tip(tip);
+                ImGui::BeginDisabled(!can);
+                if (Tool(toLab, hasTo, full, &used, "Ramp to") && can)
+                    ramp::Put(st.ramp, in.design->f[selFeature].area, in.design->f[selFeature].pts[selPoint].id, true);
+                ImGui::EndDisabled();
+                snprintf(tip, sizeof tip, "Mark the selected road stick as the end of the ramp (or Ctrl+click a second stick). FROM and TO keep their heights.");
+                Tip(tip);
+                ImGui::BeginDisabled(!ramp::Any(st.ramp));
+                if (Tool("Clear##rampc", false, full, &used)) ramp::Clear(st.ramp);
+                ImGui::EndDisabled();
+                snprintf(tip, sizeof tip, "Forget FROM and TO: %s ramps the whole road again (first stick to last).", in.keyRamp);
+                Tip(tip);
             }
             ToolIndent() = 0;
         }
@@ -1521,6 +1575,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (released && hover >= 0 && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0] <= 16 * k * k) {
             clicked = hover;
             stickEvent(MapEvent::Select, size_t(hover));
+            size_t fi = 0, pi = 0;                         // Ctrl+click on a road stick: RAMP FROM, then TO
+            if (io.KeyCtrl && in.design->At(size_t(hover), &fi, &pi) && !in.design->f[fi].pad)
+                ramp::Click(st.ramp, in.design->f[fi].area, in.design->f[fi].pts[pi].id);
         }
 
         // ---- editing: the whole design dragged (MOVE ALL, or Alt+drag on a stick)
@@ -1729,6 +1786,29 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         Tag(dl, ImVec2(q.x + u.x * 10 * k - 20 * k, q.y + u.y * 10 * k - 7 * k), bk, t, taken);
                     }
                 }
+            }
+        }
+
+        if (const stake::Feature* rf = ramp::Any(st.ramp) ? RampRoad(in, st.ramp) : nullptr) {   // the ramp range
+            const ImU32 rc = kRampMark;
+            const long i0 = ramp::Find(rf->pts, st.ramp.from), i1 = ramp::Find(rf->pts, st.ramp.to);
+            if (i0 >= 0 && i1 >= 0) {                      // the stretch it grades: a wide band along the road
+                const size_t lo = size_t(std::min(i0, i1)), hi = size_t(std::max(i0, i1));
+                for (size_t i = lo; i < hi; i++) {
+                    const ImVec2 p0 = P(rf->pts[i].x, rf->pts[i].z), p1 = P(rf->pts[i + 1].x, rf->pts[i + 1].z);
+                    if (!Outside(p0, p1, a, b)) dl->AddLine(p0, p1, Col(rc, 0.45f), Px(9));
+                }
+            }
+            Font f(fMonoBold, kSmall);
+            for (int e = 0; e < 2; e++) {                  // the two ends: a square and FROM / TO
+                const long i = e ? i1 : i0;
+                if (i < 0) continue;
+                const ImVec2 s = P(rf->pts[size_t(i)].x, rf->pts[size_t(i)].z);
+                if (!Inside(s, a, b)) continue;
+                const float h = 9 * k;
+                dl->AddRect(ImVec2(s.x - h, s.y - h), ImVec2(s.x + h, s.y + h), IM_COL32(255, 255, 255, 255), 0, 0, Px(4));
+                dl->AddRect(ImVec2(s.x - h, s.y - h), ImVec2(s.x + h, s.y + h), rc, 0, 0, Px(2.5f));
+                Tag(dl, ImVec2(s.x - 14 * k, s.y + 12 * k), rc, e ? "TO" : "FROM", taken, true);
             }
         }
 
@@ -2036,6 +2116,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (st.cfContours && st.cfStep > st.cfWant + 1e-9 && st.cfWant > 0)
                         snprintf(state, sizeof state, "contours every %g m, C/F lines every %g m (%g too many at this zoom)", st.egStep, st.cfStep, st.cfWant);
                     else snprintf(state, sizeof state, "contours every %g m", st.egStep);
+                }
+                if (ramp::Any(st.ramp)) {                  // the ramp range says what the ramp key will do
+                    const stake::Feature* rf = RampRoad(in, st.ramp);
+                    if (ramp::Full(st.ramp)) snprintf(state, sizeof state, "RAMP %s to %s: %s grades the sticks between", RampName(rf, st.ramp.from).c_str(), RampName(rf, st.ramp.to).c_str(), in.keyRamp);
+                    else snprintf(state, sizeof state, "RAMP %s %s: mark the %s too (Ctrl+click a stick)", st.ramp.from ? "from" : "to",
+                                  RampName(rf, st.ramp.from ? st.ramp.from : st.ramp.to).c_str(), st.ramp.from ? "end" : "start");
                 }
                 snprintf(line, sizeof line, "%s%s%s", state, *state ? "  -  " : "",
                          st.edit ? (st.moveAll ? "MOVE ALL: drag anywhere to move the whole design (heights kept), right-click or Esc cancels, Num0 undoes"

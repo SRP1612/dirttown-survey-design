@@ -677,6 +677,43 @@ static void TestImportPanel() {
     CHECK(!r.st.helpOpen);
 }
 
+// RAMP FROM / TO: the buttons mark the selected road stick, Ctrl+click marks FROM then TO, another colour or a gone
+// stick drops the marks, a new site forgets them
+static void TestRampRange() {
+    Rig r;
+    auto ctrl = [&](bool down) { ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, down); r.Key(ImGuiKey_LeftCtrl, down); };
+    r.in.selected = 0; r.Frame();                        // red 1
+    CHECK(r.Button("###rampf"));
+    CHECK(r.st.ramp.area == 0 && r.st.ramp.from == 1 && r.st.ramp.to == 0);
+    r.in.selected = 2; r.Frame();                        // red 3
+    CHECK(r.Button("###rampt"));
+    CHECK(ramp::Full(r.st.ramp) && r.st.ramp.from == 1 && r.st.ramp.to == 3);
+    CHECK(r.Button("Clear##rampc"));
+    CHECK(!ramp::Any(r.st.ramp));
+
+    r.Clear();                                           // Ctrl+click: FROM, then TO (and each click still selects)
+    ctrl(true);
+    r.Click(0, r.Px(40, 0));
+    CHECK(r.st.ramp.area == 0 && r.st.ramp.from == 3 && r.st.ramp.to == 0);
+    r.Click(0, r.Px(0, 0));
+    ctrl(false);
+    CHECK(r.st.ramp.from == 3 && r.st.ramp.to == 1);
+    CHECK(r.Count(MapEvent::Select) == 2);
+    r.Click(0, r.Px(20, 0));                             // a plain click marks nothing
+    CHECK(r.st.ramp.from == 3 && r.st.ramp.to == 1);
+
+    r.in.selected = 3; r.Frame();                        // the selection goes to blue: the marks go
+    CHECK(!ramp::Any(r.st.ramp));
+    r.in.selected = 0; r.Frame();
+
+    ramp::Put(r.st.ramp, 0, 1, false); ramp::Put(r.st.ramp, 0, 3, true);
+    r.d.f[0].pts.pop_back(); r.Frame();                  // red 3 pulled: TO goes, FROM stays
+    CHECK(r.st.ramp.area == 0 && r.st.ramp.from == 1 && r.st.ramp.to == 0);
+
+    r.in.site = 8; r.Frame();                            // another site (a new load)
+    CHECK(!ramp::Any(r.st.ramp));
+}
+
 int main() {
     TestTraceCappedKeepsInterval();
     TestGridZoom();
@@ -694,6 +731,7 @@ int main() {
     TestExtent();
     TestMoveAll();
     TestClearAll();
+    TestRampRange();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

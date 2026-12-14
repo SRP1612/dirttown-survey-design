@@ -1726,6 +1726,27 @@ static void TypeKeys() {
     else Say("%c%d: %.2f", tg, g_typeN, got);
 }
 
+// "grade road" with a ramp range marked on the map (RAMP FROM / TO, ramp.h): only the sticks between the two, on an
+// even slope by distance along the road; the two marked sticks and the rest of the road keep their heights; one undo
+// step. False when no range is marked on this road (the whole road ramps as before).
+static bool RampRange(const stake::Feature& ft, char tag) {
+    ramp::Mark& rm = g_map.ramp;
+    if (g_map.site != (uint64_t)g_site) ramp::Clear(rm);       // marked on another load, the map shut since
+    ramp::Follow(rm, ft.area);                                // marks on another colour than the selected stick's: gone
+    if (!ramp::Any(rm) || ft.pad) return false;
+    if (!ramp::Full(rm)) { Say("Ramp: mark the %s too on the map (RAMP %s, or Ctrl+click), or CLEAR the mark", rm.from ? "end" : "start", rm.from ? "TO" : "FROM"); return true; }
+    const long a = ramp::Find(ft.pts, rm.from), b = ramp::Find(ft.pts, rm.to);
+    if (a < 0 || b < 0) { ramp::Clear(rm); Say("Ramp: a marked stick is gone; mark FROM and TO again"); return true; }
+    const ramp::Plan pl = ramp::Make(ft.pts, size_t(a), size_t(b));
+    if (!pl.ok) { Say("Ramp: %s", pl.why); return true; }
+    std::vector<std::pair<std::pair<int, int>, double>> to;
+    for (auto& t : pl.to) to.push_back({{ft.area, ft.pts[t.first].n - 1}, t.second});
+    const int n = SetHeights(to);
+    Say("%s %c%d to %c%d ramped %.2f to %.2f (%+.1f%%): %d stick(s) changed", ft.name.c_str(), tag, ft.pts[pl.lo].n, tag, ft.pts[pl.hi].n,
+        pl.y0, pl.y1, pl.Grade() * 100, n);
+    return true;
+}
+
 static void EditKeys(bool have, const double* pos) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
     const bool up = ml->KeyPressed(MOD, "raise stake") && !ctrlDown, down = ml->KeyPressed(MOD, "lower stake") && !ctrlDown;
@@ -1817,6 +1838,7 @@ static void EditKeys(bool have, const double* pos) {
         return;
     }
     if (grade) {                                              // a road: an even slope from its first stick to its last
+        if (RampRange(ft, tag)) return;                       // ... or only between the map's RAMP FROM / TO sticks
         if (ft.pad || ft.pts.size() < 3) { Say("Grade road: needs a road of 3 or more sticks (pads: use level)"); return; }
         std::vector<stake::P> chain(ft.pts);                  // a road's points are in the game's link order already
         std::vector<double> run(chain.size(), 0);
@@ -2007,6 +2029,7 @@ static void Update(uintptr_t site) {
         if (site == g_site) { ml->Log(MOD, "site: a new load at the same address: closing the map, resetting"); g_site = 0; }
     }
     if (site != g_site) { s_siteCheckUntil = GetTickCount64() + 30000; g_siteSince = GetTickCount64(); }
+    if (site != g_site) ramp::Clear(g_map.ramp);              // a new load: the map's ramp range (RAMP FROM / TO) goes
     if (GetTickCount64() < s_siteCheckUntil && GetTickCount64() >= s_nextSiteCheck && site == g_site) {
         s_nextSiteCheck = GetTickCount64() + 2000;           // the log names the site late: reload its files when it does
         const std::string slug = SiteKey(ReadSite()), root = SitesDir() + "\\" + slug;
@@ -2838,6 +2861,9 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
         in.now = (long long)std::time(nullptr);
         static char kExp[32], kImp[32], kUndo[32]; static std::string folder;
+        static char kRamp[32] = "";                        // the RAMP buttons' tips name the ramp key as set
+        if (!kRamp[0] && (!ml->KeyName(MOD, "grade road", kRamp, sizeof kRamp) || !kRamp[0])) snprintf(kRamp, sizeof kRamp, "Num/");
+        in.keyRamp = kRamp;
         if (g_map.helpOpen) {                              // the HOW TO SHARE slip: the keys as set, and the folder
             if (!ml->KeyName(MOD, "export design", kExp, sizeof kExp) || !kExp[0]) snprintf(kExp, sizeof kExp, "Ctrl+E");
             if (!ml->KeyName(MOD, "import design", kImp, sizeof kImp) || !kImp[0]) snprintf(kImp, sizeof kImp, "Ctrl+J");
