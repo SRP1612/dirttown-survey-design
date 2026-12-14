@@ -166,3 +166,5 @@ These shots and F8 debug dumps cover the features added after the initial `v0.6.
 | `docs/images/hero_thumb.jpg` | `mark_74343324-20261214-071643_t66132` (`shot_ui.jpg`) | `(372, 176, 2292, 1184)` | `1200x630` | Clean UI-free social preview framing the CAT D11 bulldozer and the full orange banked-curve ribbon from the upper `full bank` bend down to `R1 2.34` / `1 start/PC 2.34`. |
 
 
+
+- header_1300x372.jpg: Nexus header at its recommended 1300x372, crop (368,330,2560,957) of dump 071643 shot_ui.jpg (Claude).
