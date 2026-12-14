@@ -1,0 +1,2 @@
+# git hooks run in sh: keep LF line endings on every checkout
+dev/hooks/* text eol=lf
