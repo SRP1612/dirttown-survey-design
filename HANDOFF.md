@@ -10,6 +10,13 @@ Last updated: 2026-12-13, by Claude.
 - Profile: `%APPDATA%\Dirt Town\<account>\` (saves\, log\run.*.log, dumps\*.zip from F8).
 - Tools: Python 3.14 (`python -I`), Visual Studio 2022 (build via the loader's tools\vsenv.bat; "vswhere not recognized" on stderr is harmless), Civil 3D, Blender 5.3.
 
+## Bend radii per save + in exports (merged to main, built, NOT tested in game)
+- Radii and owners now live in `sites\<site>\<save>_curve_radii.txt` / `<save>_owners.txt` (mod/src/persave.h, FollowSave()).
+  New game: `unsaved_*` until first save; save-as copies; old per-map file seeds a save once (left in place).
+- `.dtdesign` (v2 when any radius) and `.sticks.csv` carry an optional `radius` column; import sets radii on new stick ids.
+- In-game test: two saves of flower_hill with different radii on the same stick; save-as; new game then first save;
+  Ctrl+E then import into another save; multiplayer guest still finds `<save>_owners.txt`.
+
 ## Blades follow curves / banked turns (branch worktree-agent-a064a730b1c28889d, untested in game)
 - `mod\src\bank.h` (curved + banked surface, `mod\tests\bank_test.cpp`), `mod\src\bladehook.h` (HookCall on the 6
   calls of the game's design-height sampler, per build: 5c25 and 25c7), settings `blades follow curves`, `bank
