@@ -71,7 +71,16 @@ struct ImportItem {
     std::string about;                                   // "Flower Hill, 2026-12-13 08:16, 34 sticks: Green pad 8, ..."
     std::string fit;                                     // "same terrain" / "DIFFERENT TERRAIN" / "can't tell" / the read error
     int verdict = 0;                                     // 0 can't tell, 1 same terrain, 2 other terrain, -1 unreadable
+    long long when = 0;                                  // the file's time (unix seconds; 0: not known)
+    std::string date;                                    // the same, as the panel shows it: "Dec 13 08:34"
 };
+
+// the IMPORT panel lists the files of the last week unless ALL FILES is pressed
+constexpr long long kRecentDays = 7;
+// a file of the last `days` days (one dated ahead, by a clock that is off, or of no known time, counts too)
+inline bool Recent(const ImportItem& it, long long now, long long days = kRecentDays) {
+    return it.when <= 0 || now <= 0 || now - it.when <= days * 86400;
+}
 
 struct MapInput {
     const stake::Design* design = nullptr;
@@ -81,6 +90,12 @@ struct MapInput {
     const char* owners[8] = {};                          // multiplayer: who may edit each group (null: anyone / not in a session)
     const std::vector<ImportItem>* imports = nullptr;    // the IMPORT panel's files, newest first
     int importArmed = -1;                                // the file PLANT was pressed for once (the next press plants it)
+    long long now = 0;                                   // unix seconds, for the panel's last-7-days filter (0: show all)
+    // the HOW TO SHARE slip: the keys as the player set them, and the mod's folder
+    const char* keyExport = "Ctrl+E";
+    const char* keyImport = "Ctrl+J";
+    const char* keyUndo = "Num0";
+    const char* folder = nullptr;                        // null: "<game folder>\mods\survey_design"
     bool have = false;                                   // px, pz are good
     double px = 0, pz = 0;
     float heading = 0; bool headingOk = false;           // compass degrees: 0 = north = -z, 90 = east = +x
@@ -196,6 +211,8 @@ struct MapState {
     ImVec4 legend[8] = {};                               // the legend's rows on screen last frame (x0, y0, x1, y1)
     float legendBox = 0;                                 // the swatch column's right edge (a click left of it: show / hide)
     bool importOpen = false;                             // the IMPORT panel
+    bool importAll = false;                              // ... lists every file, not only the last 7 days'
+    bool helpOpen = false;                               // the HOW TO SHARE slip
     int clearArm = -1; double clearUntil = 0;           // CLEAR pressed once for this colour, until this time            // edit mode: the colour a right-click adds to (-1: the selected stick's)
     double snapDist = 3;                                 // metres: Shift-drag snaps to a ring this near
     std::vector<MapEvent> events;                        // what the player did in the last Draw
@@ -827,6 +844,19 @@ inline bool Tool(const char* label, bool on, float full, float* used, const char
     return paper::Button(label, ImVec2(w, 0), on, paper::kCaps, std::floor(26 * k));
 }
 
+// a scrolling region on the paper (no background of its own): as tall as its content, up to maxH
+inline void BeginSlip(const char* id, float maxH) {
+    using namespace paper;
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, IM_COL32(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, ImGui::ColorConvertU32ToFloat4(Col(kInk, 0.35f)));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, ImGui::ColorConvertU32ToFloat4(Col(kInk, 0.55f)));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, ImGui::ColorConvertU32ToFloat4(Col(kInk, 0.75f)));
+    ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, maxH));
+    ImGui::BeginChild(id, ImVec2(0, 0), ImGuiChildFlags_AutoResizeY, ImGuiWindowFlags_NoNav);
+}
+inline void EndSlip() { ImGui::EndChild(); ImGui::PopStyleColor(5); }
+
 inline const char* CutFill(double d, char* out, size_t n) {      // d = ground - design
     if (std::fabs(d) < 0.03) snprintf(out, n, "ON GRADE");
     else snprintf(out, n, "%s %.2f", d > 0 ? "CUT" : "FILL", std::fabs(d));
@@ -926,6 +956,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Tip("Plant a design another player sent you: lists the .dtdesign files in the import folder (FILES opens it), with the map each was made on. Num0 undoes an import.");
             if (Tool("Files", false, full, &used)) st.events.push_back(MapEvent{MapEvent::Folder});
             Tip("Open the mod's folder in Explorer: share (your exports to send), import (designs you were sent), civil3d (CAD files).");
+            if (Tool("How to share##help", st.helpOpen, full, &used)) st.helpOpen = !st.helpOpen;
+            Tip("Step by step: how to send your design to a friend, and how to plant one a friend sent you.");
             if (st.edit) {
                 // the colour a right-click adds to: as the selected stick, or one of the 8 (an empty one starts a new
                 // pad or road)
@@ -1011,17 +1043,80 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
 
-        // ---- the IMPORT panel: the files in the import folder, newest first, each with PLANT
+        // ---- the HOW TO SHARE slip: plain steps for sending a design and planting one
+        if (st.helpOpen) {
+            Rule();
+            const float full = ImGui::GetContentRegionAvail().x, cw = ButtonW("Close");
+            const ImVec2 top = ImGui::GetCursorScreenPos();
+            { Font f(fBold, kCaps); ImGui::TextUnformatted("HOW TO SHARE A DESIGN"); }
+            const ImVec2 after = ImGui::GetCursorScreenPos();
+            ImGui::SetCursorScreenPos(ImVec2(top.x + full - cw, top.y));
+            if (paper::Button("Close##help", ImVec2(cw, 0), false, kCaps, std::floor(24 * k))) st.helpOpen = false;
+            ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, top.y + 26 * k) + 2 * k));
+            const char* dir = in.folder && *in.folder ? in.folder : "<game folder>\\mods\\survey_design";
+            char t[512];
+            BeginSlip("##howto", std::floor(230 * k));
+            {
+                auto line = [&](const char* s) {
+                    Font f(fLabel, kSmall);
+                    ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 4 * k);
+                    ImGui::TextUnformatted(s); ImGui::PopTextWrapPos();
+                };
+                { Font f(fBold, kSmall); ImGui::TextUnformatted("SEND YOUR DESIGN"); }
+                snprintf(t, sizeof t, "1. Press EXPORT (or %s). It writes one file, <map>_<date>.dtdesign, into the share folder.", in.keyExport); line(t);
+                line("2. Press FILES to open the mod's folder, then open share.");
+                line("3. Send that one .dtdesign file to your friend (Discord, email, USB stick...). You don't need to send the civil3d folder: it is only for CAD.");
+                ImGui::Dummy(ImVec2(1, 4 * k));
+                { Font f(fBold, kSmall); ImGui::TextUnformatted("PLANT ONE YOU WERE SENT"); }
+                line("1. Press FILES and save the .dtdesign file you got into the import folder.");
+                line("2. Load the same map it was made on, and open this map window.");
+                line("3. Press IMPORT and find the file (newest first). \"same terrain\" means it was made on this map; \"other terrain\" means it was not.");
+                line("4. Press PLANT, then PLANT again within 10 s. Only the colours in the file are replaced; your other colours stay.");
+                snprintf(t, sizeof t, "5. Changed your mind? %s undoes the whole import. (%s plants the newest file without the panel.)", in.keyUndo, in.keyImport); line(t);
+                ImGui::Dummy(ImVec2(1, 4 * k));
+                snprintf(t, sizeof t, "The folder: %s (share, import, civil3d, sites).", dir);
+                Font f(fLabel, kSmall);
+                ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 4 * k);
+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kMuted)); ImGui::TextUnformatted(t); ImGui::PopStyleColor();
+                ImGui::PopTextWrapPos();
+            }
+            EndSlip();
+            if (!st.importOpen) Rule();
+        }
+
+        // ---- the IMPORT panel: the files in the import folder, newest first, each with PLANT; the last 7 days unless
+        // ALL FILES. Indices (PLANT's stake, importArmed) are into the full list.
         if (st.importOpen) {
             Rule();
             const float full = ImGui::GetContentRegionAvail().x;
+            const int total = in.imports ? int(in.imports->size()) : 0;
+            int recent = 0;
+            for (int i = 0; i < total; i++) if (Recent((*in.imports)[i], in.now)) recent++;
+            const ImVec2 top = ImGui::GetCursorScreenPos();
             { Font f(fBold, kCaps); ImGui::TextUnformatted("DESIGNS IN THE IMPORT FOLDER"); }
-            if (!in.imports || in.imports->empty())
+            const ImVec2 after = ImGui::GetCursorScreenPos();
+            if (total > 0 && recent < total) {                  // the filter: only when it hides something
+                char all[48]; snprintf(all, sizeof all, "All files (%d)##impall", total);
+                const float w1 = ButtonW("Last 7 days"), w2 = ButtonW(all), h = std::floor(24 * k);
+                ImGui::SetCursorScreenPos(ImVec2(top.x + full - w1 - w2 - 5 * k, top.y));
+                if (paper::Button("Last 7 days##imp7", ImVec2(w1, 0), !st.importAll, kCaps, h)) st.importAll = false;
+                Tip("List only the files saved in the last 7 days.");
+                ImGui::SameLine(0, 5 * k);
+                if (paper::Button(all, ImVec2(w2, 0), st.importAll, kCaps, h)) st.importAll = true;
+                Tip("List every file in the import folder, newest first.");
+                ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, top.y + h) + 2 * k));
+            }
+            const bool showAll = st.importAll || recent == total;
+            if (total == 0)
                 Dim("None yet. Put a .dtdesign file in the import folder (FILES opens it; another player finds theirs in their share folder), then press IMPORT again.");
-            else {
-                const int shown = std::min<int>(int(in.imports->size()), 5);
-                for (int i = 0; i < shown; i++) {
+            else if (!showAll && recent == 0) {
+                char t[96]; snprintf(t, sizeof t, "Nothing from the last 7 days. %d older file%s: press ALL FILES.", total, total == 1 ? "" : "s"); Dim(t);
+            } else {
+                BeginSlip("##imports", std::floor(4.5f * 52 * k));
+                const float rw = ImGui::GetContentRegionAvail().x;
+                for (int i = 0; i < total; i++) {
                     const ImportItem& it = (*in.imports)[i];
+                    if (!showAll && !Recent(it, in.now)) continue;
                     ImGui::PushID(i);
                     const bool armed = in.importArmed == i;
                     const char* lab = armed ? "Sure? plant" : "Plant";
@@ -1030,22 +1125,28 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     {
                         Font f(fMonoBold, kSmall);
                         ImGui::TextUnformatted(it.file.c_str());
+                        if (!it.date.empty()) {
+                            ImGui::SameLine(0, 10 * k);
+                            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kMuted)); ImGui::TextUnformatted(it.date.c_str()); ImGui::PopStyleColor();
+                        }
                         ImGui::SameLine(0, 10 * k);
                         const ImU32 c = it.verdict == 1 ? IM_COL32(40, 120, 50, 255) : it.verdict == 0 ? kMuted : kRed;
                         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(c)); ImGui::TextUnformatted(it.fit.c_str()); ImGui::PopStyleColor();
                     }
-                    ImGui::PushTextWrapPos(row.x + full - bw - 12 * k); Dim(it.about.c_str()); ImGui::PopTextWrapPos();
-                    const ImVec2 after = ImGui::GetCursorScreenPos();
-                    ImGui::SetCursorScreenPos(ImVec2(row.x + full - bw, row.y + 2 * k));
+                    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + rw - bw - 12 * k); Dim(it.about.c_str()); ImGui::PopTextWrapPos();
+                    const ImVec2 below = ImGui::GetCursorScreenPos();
+                    ImGui::SetCursorScreenPos(ImVec2(row.x + rw - bw, row.y + 2 * k));
                     ImGui::BeginDisabled(it.verdict < 0);
                     if (paper::Button(lab, ImVec2(bw, 0), armed, kCaps, std::floor(26 * k))) { MapEvent e{MapEvent::Import}; e.stake = size_t(i); st.events.push_back(e); }
                     ImGui::EndDisabled();
                     Tip(it.verdict == 2 ? "This file was made on other terrain: its sticks will not sit right here. Press twice to plant anyway."
                                         : "Press once to see what it replaces, again within 10 s to plant. Num0 undoes the whole import.");
-                    ImGui::SetCursorScreenPos(ImVec2(row.x, std::max(after.y, row.y + 30 * k) + 4 * k));
+                    ImGui::SetCursorScreenPos(ImVec2(row.x, std::max(below.y, row.y + 30 * k) + 4 * k));
+                    ImGui::Dummy(ImVec2(1, 0));
                     ImGui::PopID();
                 }
-                if (int(in.imports->size()) > shown) { char t[64]; snprintf(t, sizeof t, "+ %d older file(s) not shown", int(in.imports->size()) - shown); Dim(t); }
+                EndSlip();
+                if (!showAll) { char t[80]; snprintf(t, sizeof t, "%d older file%s hidden (ALL FILES lists them)", total - recent, total - recent == 1 ? "" : "s"); Dim(t); }
             }
             Rule();
         }

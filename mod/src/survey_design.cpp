@@ -27,6 +27,7 @@
 #include <cstdarg>
 #include <cmath>
 #include <cstdio>
+#include <ctime>
 #include <string>
 #include <thread>
 #include <vector>
@@ -1171,10 +1172,19 @@ static void ScanImports() {
         FindClose(h);
     }
     std::sort(fs.begin(), fs.end(), [](const F& a, const F& b) { return CompareFileTime(&a.when, &b.when) > 0; });
-    if (fs.size() > 20) fs.resize(20);
+    if (fs.size() > 200) fs.resize(200);                  // the panel shows the last 7 days unless ALL FILES; each file is read
     g_impList.clear(); g_impPaths.clear(); g_impArmedIdx = -1;
     for (auto& x : fs) {
         mapview::ImportItem it; it.file = x.name;
+        {
+            ULARGE_INTEGER u; u.LowPart = x.when.dwLowDateTime; u.HighPart = x.when.dwHighDateTime;
+            if (u.QuadPart > 116444736000000000ULL) it.when = (long long)((u.QuadPart - 116444736000000000ULL) / 10000000ULL);
+            FILETIME lt; SYSTEMTIME t;
+            static const char* const kMon[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+            if (FileTimeToLocalFileTime(&x.when, &lt) && FileTimeToSystemTime(&lt, &t) && t.wMonth >= 1 && t.wMonth <= 12) {
+                char b[32]; snprintf(b, sizeof b, "%s %d %02d:%02d", kMon[t.wMonth - 1], t.wDay, t.wHour, t.wMinute); it.date = b;
+            }
+        }
         stake::Share sh; std::string err;
         if (!ReadShareFile(x.path, &sh, &err)) { it.verdict = -1; it.fit = "can't read it"; it.about = err; }
         else {
@@ -2189,6 +2199,15 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         for (int i = 0; i < 8; i++) in.owners[i] = mpown::Legend(i);
         in.bankPct = g_curves ? g_bankPct : 0; in.bankRunoff = g_bankRunoff;
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
+        in.now = (long long)std::time(nullptr);
+        static char kExp[32], kImp[32], kUndo[32]; static std::string folder;
+        if (g_map.helpOpen) {                              // the HOW TO SHARE slip: the keys as set, and the folder
+            if (!ml->KeyName(MOD, "export design", kExp, sizeof kExp) || !kExp[0]) snprintf(kExp, sizeof kExp, "Ctrl+E");
+            if (!ml->KeyName(MOD, "import design", kImp, sizeof kImp) || !kImp[0]) snprintf(kImp, sizeof kImp, "Ctrl+J");
+            if (!ml->KeyName(MOD, "undo edit", kUndo, sizeof kUndo) || !kUndo[0]) snprintf(kUndo, sizeof kUndo, "Num0");
+            folder = OutputRoot();
+            in.keyExport = kExp; in.keyImport = kImp; in.keyUndo = kUndo; in.folder = folder.c_str();
+        }
         if (g_live && gfn::g_ok) in.exact = [](size_t f, double x, double z, double* y) {   // the game's own surface
             float h; if (f >= g_design.f.size() || g_design.f[f].area < 0 || !gfn::Height(g_areas, g_design.f[f].area, x, z, &h)) return false;
             *y = h; return true; };
