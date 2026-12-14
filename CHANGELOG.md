@@ -5,26 +5,14 @@
 
 ## 0.8.0 (2026-12-14)
 
-Road curves now carry through to cut / fill and volumes, with side slopes out to daylight. Includes the development
-builds 0.7.1-0.7.3 from GitHub `main`. The bank, design speed and bake features from 0.7.0 are still experimental:
-built and unit-tested, not yet confirmed in a real game.
+- **Cut / fill follows road curves and banks:** map tint, proposed contours, volumes (Ctrl+B) and the slip's HERE row.
+- **Side slopes to daylight:** 2:1 cut and fill slopes past road shoulders and pad edges, shown in the tint and
+  volumes. New settings `cut slope`, `fill slope`, `slope reach m`.
+- **Blades follow curves is now Num+** (Ctrl+F also got you out of the machine). Old inis: set `follow curves = NumpadPlus`.
+- **Curves indicator on the slip** while blades follow curves is on: green when in effect, amber with the reason when not.
+- **Map toolbar in labelled groups:** VIEW, SHARE, SHOW, EDIT.
 
-- **Cut / fill follows the curves.** A road with bends was measured along the straight lines between its sticks, so
-  the map's cut / fill tint, proposed contours, volumes (Ctrl+B) and the slip's HERE row showed the corners the
-  curve cuts off and missed the inside of each curve. They now use the proposed road: along its curves (PC to PT),
-  with each bend's bank across it. Pads and roads without bends are unchanged.
-- **Side slopes to daylight.** Past a road shoulder or pad edge the proposed surface now goes up (cut) or down (fill)
-  at 2:1 until it meets the ground, so the tint and volumes show the whole earthwork and where it daylights. New
-  settings `cut slope` and `fill slope` (run:rise, 0 = none) and `slope reach m` (15). The map readout says SLOPE
-  instead of DESIGN on a batter; volumes note slopes cut off at the reach.
-- **Blades follow curves moved to Num+** (was Ctrl+F, which also made you leave the machine: F is the game's
-  get in / out key). An ini that still says `follow curves = Ctrl+F` keeps it: change that line to `NumpadPlus`.
-- **Curves indicator on the slip.** While blades follow curves (Num+) is on, a box under the compass says so:
-  green FOLLOWING CURVES with the number of curved roads (the lamp lights while a blade is holding to a curve), or
-  amber CURVES: NOT IN EFFECT with the reason (no live sticks, unknown game build, no road has a bend yet).
-- **Map toolbar in labelled groups.** VIEW (Centre on me, Fit design) and SHARE (Export, Import, Files, How to
-  share) on the top row, then SHOW (Contours, Step, Proposed, cut / fill and the rest), then EDIT. Edit is the first
-  button on its row and the editing tools follow it. Step now sits next to Contours.
+Bank, design speed and bake (from 0.7.0) are still experimental.
 
 ## 0.7.0 (2026-12-14)
 
