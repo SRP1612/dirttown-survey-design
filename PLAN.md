@@ -44,6 +44,23 @@ Each stream owns its files; the main thread (Claude, this session) owns `survey_
 Wishlist: excavator-style grade screen, vertical curves (profile) for roads, superelevation (banking) via pad
 sticks, terrain edit, survey crawler with a rover pole, per-map false origin stored per site.
 
+## Future features (parked)
+
+### Turning / curve guidance ("AutoTURN lite"), added 2026-12-13
+Not a vehicle library: 3-5 design-vehicle presets (e.g. haul truck, dump truck, loader), each just wheelbase L,
+track width T and max steer angle, measured once from the game (vehicle data or an in-game turning test) and
+rechecked if an update changes a machine. Settings pick the active design vehicle.
+Wait until the bend radii and banked turns are verified in game, then do these in order:
+
+1. **Min radius check** (small, quick win): R_min ≈ L / tan(max steer) + T/2. Flag road sticks whose bend radius
+   is under R_min on the slip / stakeout / map window.
+2. **Curve widening**: offtracking ≈ R − √(R² − L²); report the needed extra width through each bend. Mostly for
+   the design editor (roadmap 7), since game roads have no width setting.
+3. **Speed check** (optional): R = V² / (127·(e + f)), with e = applied bank and f ≈ 0.15 (haul road); show the
+   safe speed per bend, or flag bends too tight for a target speed.
+4. **Swept path**: run a bicycle model along the centreline and draw the inner/outer wheel paths in the world
+   overlay (Ctrl+O) and the map window. Do with or after the design editor.
+
 ## Open questions
 
 - The game's design surface: road width / cross-section / side slopes, pad triangulation (D, E).

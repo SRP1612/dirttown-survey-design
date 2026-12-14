@@ -57,7 +57,7 @@ Surveying and grade-control tools for Dirt Town. Plan a pad or a road with the g
 [*]Close the game. Copy the [b]survey_design[/b] folder from the zip into [b]<game folder>\mods\[/b], so that [b]mods\survey_design\mod.toml[/b] and [b]survey_design.dll[/b] sit there.
 [*]Turn [b]Num Lock[/b] on (most keys are on the numpad) and load a site. Press [b]Num .[/b] in game for the list of keys.
 [/list]
-Settings are in [b]<game folder>\mod_configs\survey_design.ini[/b]. Your files (shared designs, original-ground snapshots, CAD exports) go in [b]<game folder>\mods\survey_design[/b]: share\, import\, civil3d\ and sites\. Versions up to 0.5.0 used Documents\Dirt Town Surveys; the first run copies those files across without overwriting anything. The full player guide is in [b]docs\PLAYER_GUIDE.md[/b] in the zip.
+Settings are in [b]<game folder>\mod_configs\survey_design.ini[/b]. Your files (shared designs, original-ground snapshots, CAD exports) go in [b]<game folder>\mods\survey_design[/b]: share\, import\, civil3d\ and sites\. Versions up to 0.5.0 used Documents\Dirt Town Surveys; the first run copies those files across without overwriting anything. The full player guide is in [b]docs\PLAYER_GUIDE.txt[/b] in the zip.
 
 [size=4][b]Compatibility[/b][/size]
 For Dirt Town 0.2.0 build 25c710534b58 with Dirt Town Mod Loader 4.0.1. Tested in single player.
