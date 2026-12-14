@@ -693,13 +693,13 @@ within 0.5 m of an existing stick (`N pair(s) left out`).
 
 ---
 
-### 7.4 Blades follow curves (`Ctrl+F`, experimental)
+### 7.4 Blades follow curves (`Num+`, experimental)
 
 > [!WARNING]
 > **Experimental, in testing.** Off by default. It hooks the game's code, so it only works on known game builds.
 
 Normally the game's **Hold grade**, cab target line and grade grid follow straight lines between sticks, level
-across. Turn on `blades follow curves` (or press **Ctrl+F** in game) and, for every **road colour with at least one
+across. Turn on `blades follow curves` (or press **Num+** in game) and, for every **road colour with at least one
 fitted curve**, they follow the mod's surface instead: along the arcs, with each bend's bank and runoff.
 
 | Game feature | With blades follow curves on |
@@ -710,7 +710,7 @@ fitted curve**, they follow the mod's surface instead: along the arcs, with each
 
 Pads, straight roads and other colours are left to the game.
 
-- **Ctrl+F** toggles it while you play and overrides the ini until you change the ini value itself.
+- **Num+** toggles it while you play and overrides the ini until you change the ini value itself.
 - Messages: `Blades follow curves: on, N curved road colour(s)`, or `on, but no road has a curve yet`, or `off (the
   game's straight lines between sticks)`.
 - **Needs** `stakeout from = sticks` and a supported game build (**5c25db8fe242** or **25c710534b58**). Otherwise it
@@ -863,7 +863,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `road curves` | `on` | `on` / `off` | Draw roads of 3+ sticks as alignments with curves and rings. Banking, baking and blades follow curves need it on |
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
-| `blades follow curves` | `off` | `on` / `off` | Start state of the blade hook (section 7.4). **Ctrl+F** overrides it until the ini value changes |
+| `blades follow curves` | `off` | `on` / `off` | Start state of the blade hook (section 7.4). **Num+** overrides it until the ini value changes |
 | `bank percent` | `0` | 0–20 % | Default bank for bends you have not set (when design speed is off). The keys cap at 12 % |
 | `design speed kmh` | `0` | 0–200 (0 = off) | Auto bank from speed and radius |
 | `bank max percent` | `8` | 0–12 % | Most bank auto can give (e_max) |
@@ -931,7 +931,7 @@ the keys you have now.
 | **Ctrl+Num3** | `curve bank down` | Bend bank −0.5 %; at 0 % again: back to auto / default |
 | **Ctrl+Num5** | `place curve sticks` | Plant a stick on every ring of the road's curves |
 | **Ctrl+Num6** | `bake bank to pad` | Bake the road into a pad in the first empty colour |
-| **Ctrl+F** | `follow curves` | Blades follow curves on / off |
+| **Num+** | `follow curves` | Blades follow curves on / off |
 
 #### Sharing and multiplayer
 
@@ -997,7 +997,7 @@ values, which can differ from the new defaults.
 
 **My character respawned while I typed a height.** **Backspace** is the game's respawn key. Use **Num-** to delete.
 
-**Editing, import, bake or Ctrl+F say they need the game's sticks.** Set `stakeout from = sticks` (the default).
+**Editing, import, bake or Num+ say they need the game's sticks.** Set `stakeout from = sticks` (the default).
 
 **ELEV shows `--`, or live sticks / the world overlay stopped after a game update.** The mod does not recognise this
 game build (or you are off the map). On an unknown build it turns its live features off rather than guess, and
@@ -1340,7 +1340,7 @@ When `<out.save>` already exists, `dt_sticks.py` first copies it to `backups\<sa
 
 Dirt Town `.save` files do not store the mod's road bend radii or superelevation (`bank`), and both LandXML readers split `<Curve>` arcs into `5 m` straight chords rather than mod PI radii.
 
-To use the mod's road alignments (**Ctrl+Num8** / **Ctrl+Num2**), **Ctrl+F** (`blades follow curves`), or banked turns (**Ctrl+Num9** / **Ctrl+Num3**), import only the PIs as road sticks and set radii and bank in game (stored per save in `sites\<site>\<save>_curve_radii.txt` and `<save>_curve_bank.txt`), or share and plant via `.dtdesign` / `.sticks.csv`, which keep `radius` and `bank` columns.
+To use the mod's road alignments (**Ctrl+Num8** / **Ctrl+Num2**), **Num+** (`blades follow curves`), or banked turns (**Ctrl+Num9** / **Ctrl+Num3**), import only the PIs as road sticks and set radii and bank in game (stored per save in `sites\<site>\<save>_curve_radii.txt` and `<save>_curve_bank.txt`), or share and plant via `.dtdesign` / `.sticks.csv`, which keep `radius` and `bank` columns.
 
 ---
 
