@@ -5,29 +5,25 @@ Before you start: Num Lock on; load a site with some grade sticks; `stakeout fro
 `<game folder>\mod_configs\survey_design.ini`.
 
 Status key: **new** = never tried in game; **retest** = changed since you last tried it.
+Everything under Done passed on the old build (5c25db8fe242); G1-G7 check the main parts again on the new one.
 
-## Export / import walkthrough (new build installed; folder cleaned)
-`Documents\Dirt Town Surveys` now holds only `flower_hill_original_ground.dteg`, `flower_hill_curve_radii.txt` and
-`valley_original_ground.dteg` (everything else is in `survey_design\surveys\old_documents_2026-12-13`).
-Do these in order on Flower Hill; each step says what the folder should look like after it.
+## Game update: build 25c710534b58 (do these first)
+The game updated on 2026-12-13. The official loader doesn't know this build yet, so a **locally ported loader
+4.0.0** is installed, and the mod has addresses for the new build. Nothing has run on it yet. Switch off
+**CAEG Smooth Grading** and **Road Stake Grades** (move their folders out of `mods\` for now; both only work on the
+old build). If G1 or G2 fails, stop and send `<game folder>\mods\modloader.log`.
+- [ ] G1. The game starts with mods on. `modloader.log` has `game: Dirt Town 0.2.0 25c710534b58` and no line
+      saying the loader's hooks are not in.
+- [ ] G2. The log has `survey_design: dt_game: game 25c710534b58: ground height on, ... map rectangle on, camera
+      the game's render camera` and `gamefn: design height found, rebuild found, stick edit found`.
+- [ ] G3. On foot: the slip (Num.) shows ground and stakeout numbers; **Ctrl+O** lines and posts sit on the sticks.
+- [ ] G4. In a machine (chase and cab view): the overlay stays on the sticks (the camera moved in this build).
+- [ ] G5. Map: covers the whole site (not a small square), contours draw, legend shows the groups.
+- [ ] G6. Ctrl+L says the original ground is already captured (your old snapshots still load). Ctrl+B gives
+      volumes; Num4 / Num6 on a stick moves it and the game's guide lines redraw.
+- [ ] G7. EXPORT and IMPORT on the map still work (a quick E2 + I2).
 
-- [x ] E1. **Load Flower Hill.** Folder gains `share\`, `import\` (with `README.txt`), `civil3d\` and `README.txt`.
-      Slip still shows CAPTURED Dec 13 (no new capture).
-- [x ] E2. **EXPORT** on the map (or Ctrl+E). Note: "Exported N sticks. To share: send share\flower_hill_<time>.dtdesign
-      ...". Folder: one `.dtdesign` in `share\`, one `flower_hill_design_<time>\` folder in `civil3d\`. Nothing new
-      in the top folder.
-- [x ] E3. **IMPORT** with `import\` empty: note says there is no design file yet, and Explorer opens `import\`.
-      Copy the `.dtdesign` from `share\` into `import\`.
-- [x ] E4. **Change the design** so you can see the import work: e.g. CLEAR one colour, move a few sticks.
-- [x ] E5. **IMPORT** once: nothing planted yet; note "Ctrl+J (or IMPORT on the map) again within 10 s to plant N
-      sticks, replacing M colours (...)"; the button reads **SURE? IMPORT**. Wait 10 s: it goes back to IMPORT.
-- [x ] E6. **IMPORT**, then **SURE? IMPORT**: progress note, then "Design imported: N stick(s) planted, M replaced".
-      The design matches what you exported (cleared colour back, moved sticks back); the game's guide lines redraw.
-- [x ] E7. **Num0** once: your changed design from step 24 comes back exactly.
-- [x ] E8. Open the `.dtdesign` in Notepad, change the `site` line to another name, save, IMPORT: the note says
-      "MADE ON <name>" (still allowed). Num0 afterwards.
-
-## Import picker, map check, legend (new)
+## Import picker, map check, legend (new; not yet tried)
 - [ ] I1. Export twice (two files in `share\`), copy both into `import\`. Map > **IMPORT**: a panel lists both, newest
       first, each "same terrain" in green with site, date, sticks. IMPORT again closes it.
 - [ ] I2. **PLANT** on the older one: note says what it plants; the button reads SURE? PLANT; press again: planted.
@@ -39,15 +35,13 @@ Do these in order on Flower Hill; each step says what the folder should look lik
       Click the **box**: world overlay hides / shows it. Tooltips say which part does what.
 - [ ] I6. **CLEAR** works on the active colour without selecting a stick first.
 
-## Ctrl+L stop (new)
+## Ctrl+L stop (new; not yet tried)
 
 - [ ] L1. On a captured site press Ctrl+L twice (re-take starts), then Ctrl+L again after a second: it stops and says the earlier snapshot is still in use; volumes and map still use the old ground.
 - [ ] L2. Tap Ctrl+L three times fast: the third tap is ignored (re-take keeps running). A tap right after stopping is ignored too.
 
-## Blades follow curves, banked turns (new; needs a loader that knows the game's build)
-The game updated to build `25c710534b58` on 2026-12-13; loader 3.0.0 does not know it, so the mod's frame event
-does not fire there. Do these on 5c25 (or once the loader supports 25c7). Switch CAEG Smooth Grading off (F7) for
-B1-B6, on for B7. Settings in `survey_design.ini`; a road colour with 3 sticks making a ~60-90 degree bend, R 15.
+## Blades follow curves, banked turns (new; not yet tried)
+Needs G1-G2 first, with CAEG Smooth Grading out of `mods\` (B7 waits for a CAEG update). Settings in `survey_design.ini`; a road colour with 3 sticks making a ~60-90 degree bend, R 15.
 - [ ] B1. `blades follow curves = on`. Log: "blades follow curves: ... call at +0x... hooked" six times and "the
       grade hold follows the curves". No game slowdown with the grid on.
 - [ ] B2. Grid On (G): the grid's colours along the bend now say on-grade on the yellow arc, not on the chord.
@@ -61,18 +55,19 @@ B1-B6, on for B7. Settings in `survey_design.ini`; a road colour with 3 sticks m
       tilts outside-up on the arc (survey: outside edge ~4 cm/m higher), level again 20 m past the PT.
 - [ ] B6. Move a stick of the curved colour (Num4 or the map): within a frame the hold follows the new curve; with
       `blades follow curves = off` the hold goes back to the chords at once.
-- [ ] B7. CAEG on (F7): the curved colour follows this mod's arc; another road colour still gets CAEG's smooth
+- [ ] B7. *(skip until CAEG Smooth Grading supports the new build)* CAEG on (F7): the curved colour follows this mod's arc; another road colour still gets CAEG's smooth
       vertical curve. Log says "after another mod's hook".
 - [ ] B8. Excavator with grade hold on the curved colour: the bucket follows the same surface.
 
-## Map speed (new)
+## Map speed (retest)
 - [ ] M2. **Valley** contours: zoomed to ~150 m wide, Step 0.5 should now draw 0.5 m lines (much more detail in the
-      "flat" areas). When too zoomed out it says e.g. **STEP 0.5 > 2** (drawing 2 m lines instead).
+      "flat" areas). Zoomed further out it now keeps the 0.5 m interval as long as it can (sampling the ground more
+      coarsely) before falling back; only then does it say e.g. **STEP 0.5 > 2** (drawing 2 m lines instead).
 - [ ] M1. **Valley**, map open, zoomed out: contours appear almost at once (drawn from the original-ground snapshot),
       then settle as live reads finish ("reading the ground N%" goes faster than before). Zoom in / out by a step
       and pan: no blank stretch while it refills. Frame rate should not drop noticeably while it reads.
 
-## Map cut / fill detail (new)
+## Map cut / fill detail (new; not yet tried)
 - [ ] M3. **Default look & Shade cycling.** Open the map: **Shade: classic** is selected by default and looks unchanged
       (3-step flat red / blue tint, no ramp legend). Click **Shade: classic** to switch to **Shade: smooth**: finer
       grid with smooth per-vertex red / blue shading fading to paper near zero, plus a compact **FILL / CUT** colour
@@ -83,7 +78,8 @@ B1-B6, on for B7. Settings in `survey_design.ini`; a road colour with 3 sticks m
       and check the bands update to match.
 - [ ] M5. **Cut / fill contour lines.** Click **C/F lines**: red cut and blue fill contour lines appear at the selected
       **Band** step (0.1 / 0.25 / 0.5 m), with the **0** (daylight) line bolded in ink over a light halo where cut meets
-      fill. Turn **Cut / fill** tint off with **C/F lines** on: the contours and daylight line stay visible.
+      fill. Turn **Cut / fill** tint off with **C/F lines** on: the contours and daylight line stay visible. Zoomed
+      far out, the footer says when C/F lines are drawn coarser than the band step ("C/F lines every X m").
 
 ## Multiplayer: group owners (needs a multiplayer session (community feedback))
 All of these need two games in one session; we cannot run them ourselves. Ask testers for the host's
@@ -110,6 +106,23 @@ All of these need two games in one session; we cannot run them ourselves. Ask te
       game's own log shows no "malformed" or "refused" net lines it did not show before. *needs a multiplayer session (community feedback)*
 
 ## Done
+Export / import walkthrough E1-E8 passed 2026-12-13 (on the old build 5c25):
+- [x] E1. **Load Flower Hill.** Folder gains `share\`, `import\` (with `README.txt`), `civil3d\` and `README.txt`.
+      Slip still shows CAPTURED Dec 13 (no new capture).
+- [x] E2. **EXPORT** on the map (or Ctrl+E). Note: "Exported N sticks. To share: send share\flower_hill_<time>.dtdesign
+      ...". Folder: one `.dtdesign` in `share\`, one `flower_hill_design_<time>\` folder in `civil3d\`. Nothing new
+      in the top folder.
+- [x] E3. **IMPORT** with `import\` empty: note says there is no design file yet, and Explorer opens `import\`.
+      Copy the `.dtdesign` from `share\` into `import\`.
+- [x] E4. **Change the design** so you can see the import work: e.g. CLEAR one colour, move a few sticks.
+- [x] E5. **IMPORT** once: nothing planted yet; note "Ctrl+J (or IMPORT on the map) again within 10 s to plant N
+      sticks, replacing M colours (...)"; the button reads **SURE? IMPORT**. Wait 10 s: it goes back to IMPORT.
+- [x] E6. **IMPORT**, then **SURE? IMPORT**: progress note, then "Design imported: N stick(s) planted, M replaced".
+      The design matches what you exported (cleared colour back, moved sticks back); the game's guide lines redraw.
+- [x] E7. **Num0** once: your changed design from step 24 comes back exactly.
+- [x] E8. Open the `.dtdesign` in Notepad, change the `site` line to another name, save, IMPORT: the note says
+      "MADE ON <name>" (still allowed). Num0 afterwards.
+
 Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 
 - [x] 1. **Num4 / Num6** on a stick: the game's own guide lines / grid redraw at the new spot at once.
