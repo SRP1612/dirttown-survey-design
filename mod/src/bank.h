@@ -48,8 +48,58 @@ struct Surface {
 
 inline double CleanPct(double pct) { return std::isfinite(pct) ? std::clamp(pct, 0.0, 20.0) / 100.0 : 0.0; }
 
-// bankPct(bend): the bank in % the player chose for that bend (or the default); runoff in m; onTan 0..1
-inline Surface Make(const align::Alignment& a, const std::function<double(const align::Bend&)>& bankPct, double runoff, double onTan = 1.0) {
+// ------------------------------------------------------------------ bank from a design speed
+// research/superelevation_2026-12-13.md section 1: the point-mass rule e + f = V^2 / (127 R) (V km/h, R m, e and f as
+// fractions), R_min = V^2 / (127 (e_max + f_max)), and a curve flatter than R_min gets e = e_max (2x - x^2) with
+// x = R_min / R (a fit to AASHTO's Method 5 tables), rounded up to 0.5 %.
+// UNVERIFIED: the metric f_max and relative-gradient values below are the Green Book's as the research remembered
+// them (the formulas are confirmed; the numbers are not checked against a copy of the book).
+struct SpeedRow { double v, f, delta; };            // km/h, side friction f_max, max relative gradient (fraction)
+inline const SpeedRow kSpeedRows[] = {
+    {20, 0.18, 0.0080}, {30, 0.17, 0.0075}, {40, 0.17, 0.0070}, {50, 0.16, 0.0065},
+    {60, 0.15, 0.0060}, {70, 0.14, 0.0055}, {80, 0.14, 0.0050},
+};
+// the table at speed V (km/h), straight between rows, the end rows beyond them; col 0 = f_max, 1 = delta
+inline double SpeedTable(double V, int col) {
+    const size_t n = sizeof kSpeedRows / sizeof *kSpeedRows;
+    auto val = [col](const SpeedRow& r) { return col == 0 ? r.f : r.delta; };
+    if (!(V > kSpeedRows[0].v)) return val(kSpeedRows[0]);
+    for (size_t i = 1; i < n; i++)
+        if (V <= kSpeedRows[i].v) {
+            const double t = (V - kSpeedRows[i - 1].v) / (kSpeedRows[i].v - kSpeedRows[i - 1].v);
+            return val(kSpeedRows[i - 1]) + (val(kSpeedRows[i]) - val(kSpeedRows[i - 1])) * t;
+        }
+    return val(kSpeedRows[n - 1]);
+}
+inline double FMax(double V) { return SpeedTable(V, 0); }
+inline double DeltaMax(double V) { return SpeedTable(V, 1); }
+// the smallest radius (m) a design speed V (km/h) may take at bank e_max (%); 0 when V is off
+inline double RMin(double V, double emaxPct) {
+    if (!(V > 0) || !std::isfinite(V)) return 0;
+    const double emax = std::clamp(std::isfinite(emaxPct) ? emaxPct : 8.0, 0.0, 20.0) / 100.0;
+    return V * V / (127.0 * (emax + FMax(V)));
+}
+// the bank (%) a curve of radius R needs at design speed V with bank at most e_max (%): e_max below R_min (the
+// player gets a warning), the Method 5 fit above it, rounded up to 0.5 % and never past e_max. 0 when V is off.
+inline double AutoPct(double V, double R, double emaxPct) {
+    if (!(V > 0) || !std::isfinite(V) || !(R > 0) || !std::isfinite(R)) return 0;
+    const double emax = std::clamp(std::isfinite(emaxPct) ? emaxPct : 8.0, 0.0, 20.0);
+    const double x = std::clamp(RMin(V, emax) / R, 0.0, 1.0);
+    const double e = emax * (2 * x - x * x);
+    return std::min(emax, std::ceil(e / 0.5 - 1e-9) * 0.5);
+}
+// runoff (m) from the relative gradient: the edge, W/2 from the centreline (the pivot), may climb at most delta(V)
+// more than the centreline does, so L = (W/2) e / delta, at least 10 m. V off (0): the 20 km/h row.
+inline double AutoRunoff(double width, double e, double V) {
+    const double w = std::isfinite(width) ? std::clamp(width, 0.0, 100.0) : 6.0, ef = std::isfinite(e) ? std::max(0.0, e) : 0.0;
+    return std::clamp(w * 0.5 * ef / DeltaMax(V > 0 ? V : 20), 10.0, 500.0);
+}
+
+// bankPct(bend): the bank in % the player chose for that bend (or the default); runoff in m; onTan 0..1.
+// runoffFor (may be empty): a curve's own runoff in m from its bank (c.e, fraction) and radius (c.R), instead of
+// the one `runoff` for every curve (the "bank runoff m = 0" auto rule, AutoRunoff)
+inline Surface Make(const align::Alignment& a, const std::function<double(const align::Bend&)>& bankPct, double runoff, double onTan = 1.0,
+                    const std::function<double(const Curve&)>& runoffFor = nullptr) {
     Surface s; s.area = a.area; s.feature = a.feature;
     s.runoff = std::isfinite(runoff) ? std::clamp(runoff, 0.0, 500.0) : 20.0;
     s.onTan = std::isfinite(onTan) ? std::clamp(onTan, 0.0, 1.0) : 1.0;
@@ -73,6 +123,7 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
             s.el.push_back(e);
             Curve c; c.sPC = st; c.sPT = st + e.len; c.turn = b.turn; c.bend = i - 1; c.R = b.R;
             c.e = bankPct ? CleanPct(bankPct(b)) : 0.0; c.len = s.runoff;
+            if (runoffFor) { const double L = runoffFor(c); c.len = std::isfinite(L) ? std::clamp(L, 0.0, 500.0) : s.runoff; }
             c.sLevelIn = c.sPC - s.onTan * c.len; c.sFullIn = c.sPC + (1 - s.onTan) * c.len;
             c.sFullOut = c.sPT - (1 - s.onTan) * c.len; c.sLevelOut = c.sPT + s.onTan * c.len;
             s.e = std::max(s.e, c.e);

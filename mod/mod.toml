@@ -216,9 +216,19 @@ default = "0"
 help = "Banked curves: the cross-slope in % a bend starts with, outside of the curve high (0 = level, up to 20). Change one bend with curve bank up / down (Ctrl+Num9 / Ctrl+Num3). Drawn on the curves; the grade hold follows it when blades follow curves is on."
 
 [[setting]]
+name = "design speed kmh"
+default = "0"
+help = "Banked curves: a design speed in km/h (0 = off). Every bend you have not banked yourself gets its bank from the speed and its radius (highway practice: R min = V x V / (127 (e max + f)), flatter curves less), rounded up to 0.5 %. The slip says auto or set, and warns when a radius is below the minimum for the speed. Banks you set with Ctrl+Num9 / Ctrl+Num3 win; bank down again at 0 % puts a bend back to auto."
+
+[[setting]]
+name = "bank max percent"
+default = "8"
+help = "Banked curves: the most bank the design speed gives a curve, in % (0 to 12). 8 is the usual rural value; 10 to 12 for gravel haul roads."
+
+[[setting]]
 name = "bank runoff m"
 default = "20"
-help = "Banked curves: metres over which the bank runs in from level before each curve (and out after it), 0 to 500. Where it sits: bank runoff on tangent."
+help = "Banked curves: metres over which the bank runs in from level before each curve (and out after it), 1 to 500. 0 = auto: each curve's own runoff from its bank and the road width ((width / 2) x bank / the speed's edge gradient, at least 10 m). Where it sits: bank runoff on tangent."
 
 [[setting]]
 name = "bank runoff on tangent"

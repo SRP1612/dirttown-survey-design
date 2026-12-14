@@ -57,7 +57,7 @@ struct Hud {
     ULONGLONG msgUntil = 0;
     bool typing = false; char typed[24] = "";
     bool bend = false; int bendState = 0; char bendA[64] = "", bendB[48] = "", bendNote[128] = "";
-    char bendBank[40] = "", bendBankNote[64] = "";        // the selected bend's bank: "6.0%", "outside +18 cm at 6 m"
+    char bendBank[40] = "", bendBankNote[64] = "", bendBankWarn[96] = "";   // warn: "R below min for 40 km/h (R min 50 m)"        // the selected bend's bank: "6.0%", "outside +18 cm at 6 m"
     bool bankHere = false; double bankQ = 0, bankShare = 0, bankUp = 0;   // the design cross-slope where you stand (%, share, compass to the high side)
     // cut / fill: 0 off, 1 measuring, 2 done
     int vol = 0; float volProg = 0; bool volStale = false; double cut = 0, fill = 0; size_t volMissing = 0;
@@ -418,6 +418,9 @@ static std::map<uint64_t, double> g_radius;                 // a bend's chosen r
 static std::map<uint64_t, double> g_bankE;                  // a bend's chosen bank in %, keyed the same way
 // banked curves (bank.h): the default bank (%), runoff (m) and its share on the tangent; road width for drawings
 static double g_bankPct = 0, g_bankRunoff = 20, g_bankTan = 1, g_roadWidth = 6;
+// a design speed (km/h, 0 = off) gives every bend the player has not set its own bank (bank.h AutoPct), at most
+// g_eMax %; "bank runoff m" 0 = each curve's runoff from the relative gradient (bank.h AutoRunoff)
+static double g_speed = 0, g_eMax = 8;
 static std::vector<bank::Surface> g_bank;                  // one per g_align entry (same order), rebuilt with it
 // a bend's key: the colour (or, for a design file, the feature) and the stick's id (or game number)
 static uint64_t BendKey(int area, size_t fi, const stake::P& q) {
@@ -426,6 +429,16 @@ static uint64_t BendKey(int area, size_t fi, const stake::P& q) {
 }
 // a bend's radius when not the default: the one chosen here, else a share file's (design file); 0 = the default
 static double ChosenR(int area, size_t fi, const stake::P& q) { auto it = g_radius.find(BendKey(area, fi, q)); return it != g_radius.end() ? it->second : q.r; }
+// a bend's bank in %: the player's (Ctrl+Num9 / Ctrl+Num3: "set"), else from the design speed and its radius R
+// ("auto"), else the "bank percent" setting ("default"). how (may be null): 0 default, 1 auto, 2 set
+enum { kBankDefault = 0, kBankAuto = 1, kBankSet = 2 };
+static double BendBank(int area, size_t fi, const stake::P& q, double R, int* how = nullptr) {
+    auto it = g_bankE.find(BendKey(area, fi, q));
+    if (it != g_bankE.end()) { if (how) *how = kBankSet; return it->second; }
+    if (g_speed > 0) { if (how) *how = kBankAuto; return bank::AutoPct(g_speed, R, g_eMax); }
+    if (how) *how = kBankDefault;
+    return g_bankPct;
+}
 // Forks and junctions: a road whose first (or last) stick sits on another road (within 1 m of its straight legs)
 // leaves (or joins) that road on a tangent. The other road's direction there is the way that turns least into this
 // road; its grade along that way and how far it runs (back from the tie for a start, on from it for an end) go in.
@@ -504,16 +517,14 @@ static void BuildAlignments() {
         if (!ws.empty()) g_align.back().warn.insert(g_align.back().warn.begin(), ws);
         if (!we.empty()) g_align.back().warn.insert(g_align.back().warn.begin(), we);
     }
-    // each road as a banked surface: every bend its own bank (Ctrl+Num9 / Ctrl+Num3), else the "bank percent" setting
+    // each road as a banked surface: every bend its own bank (Ctrl+Num9 / Ctrl+Num3), else from the design speed,
+    // else the "bank percent" setting; runoff the setting's, or (0) each curve's from its bank
+    auto autoRunoff = [](const bank::Curve& c) { return bank::AutoRunoff(g_roadWidth, c.e, g_speed); };
     for (auto& al : g_align) {
         const int area = al.area; const size_t fi = al.feature;
-        g_bank.push_back(bank::Make(al, [area, fi](const align::Bend& b) {
-            auto it = g_bankE.find(BendKey(area, fi, b.pi)); return it != g_bankE.end() ? it->second : g_bankPct; }, g_bankRunoff, g_bankTan));
+        g_bank.push_back(bank::Make(al, [area, fi](const align::Bend& b) { return BendBank(area, fi, b.pi, b.R); },
+                                    g_bankRunoff, g_bankTan, g_bankRunoff > 0 ? std::function<double(const bank::Curve&)>() : autoRunoff));
     }
-}
-// the bank the player chose for a bend (or the default), in %
-static double BankOf(int area, size_t fi, const stake::P& q) {
-    auto it = g_bankE.find(BendKey(area, fi, q)); return it != g_bankE.end() ? it->second : g_bankPct;
 }
 // "blades follow curves" (bladehook.h): the grade hold takes the curved, banked road surface (bank.h)
 static bool g_follow = false;
@@ -548,8 +559,8 @@ static void PublishBlade() {
     if (!g_toldNone) { g_toldNone = true; if (n == 0) Say("Blades follow curves: on, but no road has a curve yet (3+ sticks with a bend)"); else Say("Blades follow curves: on, %d curved road colour(s)", n); }
     if (GetTickCount64() >= nextLog) {                         // what the hooks did, every 30 s
         nextLog = GetTickCount64() + 30000;
-        ml->Log(MOD, "blades follow curves: %d curved colour(s), bank %.1f %% (default; %zu bend(s) set) over %.0f m (%.0f %% on the tangent); %llu height calls, %llu answered by the curves",
-                n, g_bankPct, g_bankE.size(), g_bankRunoff, g_bankTan * 100, (unsigned long long)blade::g_calls.load(), (unsigned long long)blade::g_ours.load());
+        ml->Log(MOD, "blades follow curves: %d curved colour(s), bank %.1f %% (default; %zu bend(s) set; design speed %g km/h) over %.0f m (0 = auto) (%.0f %% on the tangent); %llu height calls, %llu answered by the curves",
+                n, g_bankPct, g_bankE.size(), g_speed, g_bankRunoff, g_bankTan * 100, (unsigned long long)blade::g_calls.load(), (unsigned long long)blade::g_ours.load());
     }
 }
 static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static size_t g_stake = 0;
@@ -1617,12 +1628,20 @@ static void EditKeys(bool have, const double* pos) {
         for (auto& a : g_align) if (a.feature == fi) for (auto& x : a.bends) if (x.n == q.n) b = &x;
         if (!b) { Say("Bank: select a road stick with a stick either side (a bend)"); return; }
         if (b->st != align::Ok && b->st != align::Reduced) { Say("Bank: %c%d has no curve to bank (%s)", tag, q.n, b->note.empty() ? "straight" : b->note.c_str()); return; }
-        const double cur = BankOf(ft.area, fi, q);
+        int how = kBankDefault;
+        const double cur = BendBank(ft.area, fi, q, b->R, &how);
+        if (bdn && how == kBankSet && cur <= 1e-9) {          // down again at a set 0 %: the bend goes back to auto / the default
+            g_bankE.erase(BendKey(ft.area, fi, q)); SaveBank();
+            const double back = BendBank(ft.area, fi, q, b->R, &how);
+            if (how == kBankAuto) Say("%c%d bank back to auto: %.1f%% at %g km/h (R %.1f)", tag, q.n, back, g_speed, b->R);
+            else Say("%c%d bank back to the default: %.1f%% (bank percent; set a design speed for auto)", tag, q.n, back);
+            return;
+        }
         const double to = std::clamp(std::round(cur / 0.5) * 0.5 + (bup ? 0.5 : -0.5), 0.0, 12.0);
         g_bankE[BendKey(ft.area, fi, q)] = to; SaveBank();
         const double half = g_roadWidth * 0.5;
         if (to > 0) Say("%c%d bank %.1f%%: outside edge +%.0f cm, inside -%.0f cm at %g m wide (R %.1f)", tag, q.n, to, to * half, to * half, g_roadWidth, b->R);
-        else Say("%c%d bank 0%%: level across", tag, q.n);
+        else Say("%c%d bank 0%%: level across (bank down again: back to %s)", tag, q.n, g_speed > 0 ? "auto" : "the default");
         return;
     }
     if (up || down) {
@@ -1853,6 +1872,8 @@ static void Update(uintptr_t site) {
                 if (g_follow) { g_toldLive = g_toldBuild = g_toldNone = false; }
             }
             g_bankPct = std::clamp(SettingNum("bank percent", 0), 0.0, 20.0);
+            g_speed = std::clamp(SettingNum("design speed kmh", 0), 0.0, 200.0);
+            g_eMax = std::clamp(SettingNum("bank max percent", 8), 0.0, 12.0);
             g_bankRunoff = std::clamp(SettingNum("bank runoff m", 20), 0.0, 500.0);
             g_bankTan = std::clamp(SettingNum("bank runoff on tangent", 1), 0.0, 1.0);
             g_roadWidth = std::clamp(SettingNum("road width m", 6), 1.0, 50.0);
@@ -2066,7 +2087,7 @@ static void Update(uintptr_t site) {
             g_hud.hereDesign = dy; snprintf(g_hud.hereOn, sizeof g_hud.hereOn, "%s", on.c_str());
         }
     }
-    g_hud.bend = false; g_hud.bendNote[0] = 0; g_hud.bendBank[0] = 0; g_hud.bendBankNote[0] = 0; g_hud.bankHere = false;
+    g_hud.bend = false; g_hud.bendNote[0] = 0; g_hud.bendBank[0] = 0; g_hud.bendBankNote[0] = 0; g_hud.bendBankWarn[0] = 0; g_hud.bankHere = false;
     if (ns) {                                                     // the selected stake as a bend of its road
         size_t fi = 0, pi = 0; const bool okAt = g_design.At(g_stake, &fi, &pi);
         if (okAt) for (auto& a : g_align) {
@@ -2079,11 +2100,16 @@ static void Update(uintptr_t site) {
                 if (b.st == align::Ok || b.st == align::Reduced) {
                     snprintf(g_hud.bendA, sizeof g_hud.bendA, "%.1f\xC2\xB0  R %.1f", b.delta * 180 / align::kPi, b.R);
                     snprintf(g_hud.bendB, sizeof g_hud.bendB, "T %.1f  L %.1f", b.T, b.L);
-                    const double e = BankOf(a.area, fi, q);
+                    int how = kBankDefault;
+                    const double e = BendBank(a.area, fi, q, b.R, &how);
+                    const char* hw = how == kBankSet ? "set" : how == kBankAuto ? "auto" : "default";
                     if (e > 0) {
-                        snprintf(g_hud.bendBank, sizeof g_hud.bendBank, "%.1f%%", e);
+                        snprintf(g_hud.bendBank, sizeof g_hud.bendBank, "%.1f%% %s", e, hw);
                         snprintf(g_hud.bendBankNote, sizeof g_hud.bendBankNote, "outside +%.0f cm at %g m", e * g_roadWidth * 0.5, g_roadWidth);
-                    } else snprintf(g_hud.bendBank, sizeof g_hud.bendBank, "level");
+                    } else snprintf(g_hud.bendBank, sizeof g_hud.bendBank, "level %s", hw);
+                    const double rmin = bank::RMin(g_speed, g_eMax);
+                    if (g_speed > 0 && b.R < rmin - 1e-6)
+                        snprintf(g_hud.bendBankWarn, sizeof g_hud.bendBankWarn, "R below min for %g km/h (R min %.0f m)", g_speed, std::ceil(rmin));
                 } else { snprintf(g_hud.bendA, sizeof g_hud.bendA, "%.1f\xC2\xB0", b.delta * 180 / align::kPi); snprintf(g_hud.bendB, sizeof g_hud.bendB, "no curve"); }
                 if (!b.note.empty()) snprintf(g_hud.bendNote, sizeof g_hud.bendNote, "%s", b.note.c_str());
             }
@@ -2706,7 +2732,7 @@ static void OnFrame(uintptr_t site) {
                 const ImU32 sc = h.bendState == align::Ok ? IM_COL32(40, 120, 50, 255) : h.bendState == align::Reduced ? IM_COL32(190, 110, 20, 255) : kRed;
                 Row(dl, "BEND", h.bendA, sc);
                 Row(dl, "T / L", h.bendB, sc);
-                if (h.bendBank[0]) { Row(dl, "BANK", h.bendBank, IM_COL32(190, 90, 20, 255)); if (h.bendBankNote[0]) Note(h.bendBankNote); }
+                if (h.bendBank[0]) { Row(dl, "BANK", h.bendBank, IM_COL32(190, 90, 20, 255)); if (h.bendBankNote[0]) Note(h.bendBankNote); if (h.bendBankWarn[0]) Note(h.bendBankWarn); }
             }
             if (h.bendNote[0]) Note(h.bendNote);
             if (h.typing) {

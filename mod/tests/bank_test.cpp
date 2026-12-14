@@ -200,6 +200,61 @@ int main() {
         Near("same way: still full bank mid-tangent", bank::Cross(s, m, &full), -0.04, 1e-12);
         Near("same way: governed by 4 %", full, 0.04, 1e-12);
     }
+    {   // bank from a design speed (research section 1.1 / 1.4; e_max 8 %)
+        Near("speed: f_max at 20 km/h", bank::FMax(20), 0.18, 1e-12);
+        Near("speed: f_max at 45 km/h (between 40 and 50)", bank::FMax(45), 0.165, 1e-12);
+        Near("speed: f_max below the table: the 20 km/h row", bank::FMax(10), 0.18, 1e-12);
+        Near("speed: f_max above the table: the 80 km/h row", bank::FMax(120), 0.14, 1e-12);
+        Near("speed: delta at 40 km/h", bank::DeltaMax(40), 0.0070, 1e-12);
+        Near("speed: R min 20 km/h at 8 % (research: 12 m)", bank::RMin(20, 8), 400.0 / (127 * 0.26), 1e-9);
+        Near("speed: R min 40 km/h at 8 % (research: 50 m)", bank::RMin(40, 8), 50.39, 0.01);
+        Near("speed: R min 60 km/h at 8 % (research: 123 m)", bank::RMin(60, 8), 123.0, 0.5);
+        Near("speed: R min off (0 km/h)", bank::RMin(0, 8), 0, 1e-12);
+        Near("speed: auto off (0 km/h) is 0 %", bank::AutoPct(0, 15, 8), 0, 1e-12);
+        Near("speed: below R min gets e_max", bank::AutoPct(40, 20, 8), 8, 1e-12);
+        Near("speed: at R min, e_max", bank::AutoPct(40, bank::RMin(40, 8), 8), 8, 1e-12);
+        Near("speed: 30 km/h R 50: 6.5 % (research table)", bank::AutoPct(30, 50, 8), 6.5, 1e-12);
+        Near("speed: 30 km/h R 75: 5.0 % (research table)", bank::AutoPct(30, 75, 8), 5.0, 1e-12);
+        Near("speed: 50 km/h R 150: 6.5 % (research table)", bank::AutoPct(50, 150, 8), 6.5, 1e-12);
+        Near("speed: 20 km/h R 200: 1.0 % (research table)", bank::AutoPct(20, 200, 8), 1.0, 1e-12);
+        // 20 km/h R 15: x = 12.11 / 15 = 0.807, e = 8 (2x - x^2) = 7.70 -> rounded UP to 8.0 (the table rounds to 7.5)
+        Near("speed: 20 km/h R 15: 7.70 rounded up to 8.0", bank::AutoPct(20, 15, 8), 8.0, 1e-12);
+        Near("speed: e_max 6 % caps it", bank::AutoPct(20, 15, 6), 6.0, 1e-12);
+        Near("speed: e_max 7.3 %: never past e_max after rounding up", bank::AutoPct(20, 15, 7.3), 7.3, 1e-12);
+        // always a multiple of 0.5 % and falling as R grows
+        bool steps = true, falls = true; double last = 99;
+        for (double R = 10; R <= 2000; R += 7) {
+            const double e = bank::AutoPct(40, R, 8);
+            if (std::fabs(e * 2 - std::round(e * 2)) > 1e-9) steps = false;
+            if (e > last + 1e-9) falls = false;
+            last = e;
+        }
+        True("speed: auto bank in 0.5 % steps", steps);
+        True("speed: auto bank never rises with R", falls);
+        True("speed: a very flat curve still gets 0.5 % (rounded up)", bank::AutoPct(40, 5000, 8) == 0.5);
+        // runoff from the relative gradient: (W/2) e / delta, at least 10 m
+        Near("runoff: 6 m road, 8 %, 20 km/h: 3 x 0.08 / 0.008 = 30 m", bank::AutoRunoff(6, 0.08, 20), 30, 1e-9);
+        Near("runoff: 8 m road, 7 %, 40 km/h: 4 x 0.07 / 0.007 = 40 m", bank::AutoRunoff(8, 0.07, 40), 40, 1e-9);
+        Near("runoff: small bank: at least 10 m", bank::AutoRunoff(6, 0.01, 20), 10, 1e-12);
+        Near("runoff: speed off uses the 20 km/h row", bank::AutoRunoff(6, 0.08, 0), 30, 1e-9);
+        // Make with a per-curve runoff: each curve its own length
+        const auto r = A(F({{0, 0, 10}, {60, 0, 10}, {60, 60, 10}, {120, 60, 10}}), 10);
+        const bank::Surface s = bank::Make(r, [](const align::Bend& b) { return b.n == 2 ? 2.0 : 8.0; }, 20, 0.67,
+                                           [](const bank::Curve& c) { return bank::AutoRunoff(6, c.e, 20); });
+        Near("runoff per curve: 2 % gets the 10 m minimum", s.cv[0].len, 10, 1e-9);
+        Near("runoff per curve: 8 % gets 30 m", s.cv[1].len, 30, 1e-9);
+        Near("runoff per curve: level point 0.67 x 30 before the PC", s.cv[1].sPC - s.cv[1].sLevelIn, 20.1, 1e-9);
+        Near("runoff per curve: full bank 0.33 x 30 after the PC", s.cv[1].sFullIn - s.cv[1].sPC, 9.9, 1e-9);
+        Near("runoff per curve: at the PC 67 % of 8 %", bank::Cross(s, s.cv[1].sPC), 0.08 * 0.67, 1e-9);
+        const bank::Surface f = bank::Make(r, [](const align::Bend&) { return 8.0; }, 20, 0.67);
+        Near("runoff: no per-curve rule: the one length", f.cv[0].len, 20, 1e-12);
+        // the auto bank fed from each bend's radius, as the mod does with a design speed
+        const auto r2 = align::Build(F({{0, 0, 10}, {200, 0, 10}, {200, 200, 10}, {400, 200, 10}}), 0,
+                                     [](const stake::P& q) { return q.n == 2 ? 30.0 : 75.0; }, 5);
+        const bank::Surface a = bank::Make(r2, [](const align::Bend& b) { return bank::AutoPct(30, b.R, 8); }, 20, 0.67);
+        Near("auto: R 30 at 30 km/h: 8 %", a.cv[0].e, 0.08, 1e-12);
+        Near("auto: R 75 at 30 km/h: 5 %", a.cv[1].e, 0.05, 1e-12);
+    }
     printf(g_fail ? "%d FAILED\n" : "all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }
