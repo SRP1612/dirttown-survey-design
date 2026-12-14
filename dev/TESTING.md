@@ -336,6 +336,23 @@ Built on a PC without the game: check each step and the `survey_design` / `sites
       `imgui.ini`, or a fresh install): the map opens right of the card (~840 px in), not over it. With the slip in a
       right-hand corner the map opens near the left edge instead. Screens under ~1400 px wide still centre the map.
 
+## Snap to a road edge (#10, NOT built or tried in game)
+A road with a bend (curves on), a straight 2-stick road in another colour, and a pad in a third colour beside them.
+`road half width` 4 (the default).
+- [ ] SE1. Select a pad stick near the straight road, **Ctrl+Num4**: the stick jumps onto the road's nearer edge, 4 m
+      from its centreline, and takes the road's height there (the game's ghost lines redraw). The note says which
+      edge (left / right, going from the road's first stick to its last), the distance and the height.
+- [ ] SE2. **Num0** puts the stick back (one undo step, place and height).
+- [ ] SE3. A pad stick outside the curved road's bend: it lands on the outside edge of the curve (the dashed curve
+      4 m out), not on the corner of the straight legs. Inside the bend: on the inside edge.
+- [ ] SE4. Bank the bend (Ctrl+Num9 a few times): snap a stick to the outside edge mid-curve. Its height is above
+      the curve's centre (slip HERE / map readout at the stick agree); on the inside edge it is below.
+- [ ] SE5. Select a road's first or last stick, Ctrl+Num4: it moves onto the other road's edge. An inner stick of a
+      road is refused with a note. A stick past the end of the other road lands on the edge's end (beside its end stick).
+- [ ] SE6. No other road within 30 m: a note says so; nothing moves. Plain **Num4** (move stake here) still works
+      and does not fire with Ctrl held.
+- [ ] SE7. Num. key card lists "snap onto a road edge" with Ctrl+Num4.
+
 ## Done
 Export / import walkthrough E1-E8 passed 2026-12-13 (on the old build 5c25):
 - [x] E1. **Load Flower Hill.** Folder gains `share\`, `import\` (with `README.txt`), `civil3d\` and `README.txt`.
