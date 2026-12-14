@@ -155,3 +155,14 @@ These shots and F8 debug dumps cover the features added after the initial `v0.6.
 | 23 | `images/c3d_feature_lines.png` | **todo** | §11.4 Naming feature lines | Civil 3D Toolspace / Feature Line Properties showing properly named Site Feature Lines (`GreenPad`, `BlackRoad`) ready for `Output > Export to LandXML`. |
 | 24 | `images/c3d_export_landxml.png` | **todo** | §11.5 Exporting LandXML | Civil 3D **Export to LandXML** dialog with Site Feature Lines ticked and unnecessary surfaces/alignments unticked. |
 
+---
+
+## Hero / header (2026-12-14)
+
+| File | Source dump & shot | Crop box (`x0, y0, x1, y1`) | Output size | What is visible |
+|------|--------------------|-----------------------------|-------------|-----------------|
+| `docs/images/header_banner.jpg` | `mark_74343324-20261214-071643_t66132` (`shot_ui.jpg`) | `(368, 364, 2560, 912)` | `1920x480` | CAT D11 bulldozer centered on the banked red road curve with orange cross-bars, `<- high side bank 11% R 39` and ring labels (`6`–`2`), blue grade contours in the dark lower-left title zone, and all UI panels cropped out. |
+| `docs/images/hero_main.jpg` | `mark_74343324-20261214-071643_t66132` (`shot_ui.jpg`) | `(12, 48, 2172, 1263)` | `1920x1080` | Full 16:9 showcase of the CAT D11 grading the banked curve (`bank 11% R 39`, rings `7`–`1`, `R1 2.34`) alongside the top-left **SURVEY** slip showing `FOLLOWING CURVES`, `HERE FILL 0.18`, and `CROSS 11.0% up NW`, with debug banner, job note, and controls cropped out. |
+| `docs/images/hero_thumb.jpg` | `mark_74343324-20261214-071643_t66132` (`shot_ui.jpg`) | `(372, 176, 2292, 1184)` | `1200x630` | Clean UI-free social preview framing the CAT D11 bulldozer and the full orange banked-curve ribbon from the upper `full bank` bend down to `R1 2.34` / `1 start/PC 2.34`. |
+
+
