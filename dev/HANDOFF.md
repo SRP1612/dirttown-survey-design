@@ -362,3 +362,8 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
   every height call answered by the curve. DesignHeightAt (25c7 0x50E840) is only called from the hooked sampler, so
   nothing bypasses the hook. D11 grade_hold has tilt_lock and blade tilt +-8.5 deg (11 % = 6.3 deg). Open: what exactly
   missed (cross-slope vs height, runoff stretch, Tilt lock setting) - asked the user.
+- Dumps 2026-12-14 06:50-06:52 (mark_..._065036 .. 065257): hold engaged on area 0 (red road R1 2.34 -> R2 7.24 ->
+  R3 7.24, bend R 38.6 reduced, 11 % bank), tilt_lock 1, hold gx/gz from our surface (the slip HERE "ON GRADE" at
+  the last dump). The D11 rolled 12-30 deg on the side hill; its blade tilts +-8.5 deg against the hull, so a 6.3 deg
+  bank is out of reach until the tracks sit near grade. Explained in GUIDE 7.4 with the user's steps (Num+, then the
+  game's Hold grade "/", Tilt lock H). Possible next step: a slip note when the machine's roll is too far from the bank.

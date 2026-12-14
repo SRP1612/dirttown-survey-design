@@ -710,6 +710,15 @@ fitted curve**, they follow the mod's surface instead: along the arcs, with each
 
 Pads, straight roads and other colours are left to the game.
 
+**To use it:** press **Num+** (the slip says `on, N curved road colour(s)`), then engage the game's own **Hold grade**
+(**/**) on that colour. Num+ only changes what the hold follows; it does not engage the hold. For the bank, keep
+**Tilt lock** (**H**) on automatic.
+
+**Banks on a side hill:** the blade tilts only so far against the machine (the D11: 8.5 degrees). While the tracks
+still sit on steep original ground, the machine itself leans more than the bank, and the blade cannot tilt back far
+enough: it holds the height at its centre, but the cross-slope comes out wrong. Bench the slope down in passes. Once the
+tracks run on near-grade ground, the blade reaches the bank.
+
 - **Num+** toggles it while you play and overrides the ini until you change the ini value itself.
 - Messages: `Blades follow curves: on, N curved road colour(s)`, or `on, but no road has a curve yet`, or `off (the
   game's straight lines between sticks)`.
