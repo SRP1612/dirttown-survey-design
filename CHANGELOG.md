@@ -5,6 +5,11 @@
 
 ## 0.6.0 (2026-12-14)
 
+- **Bend radii travel with a shared design.** Ctrl+E writes each road bend's chosen radius as an optional last
+  column of the `.dtdesign` (`colour,mode,x,z,y[,ground[,radius]]`) and the `.sticks.csv` (`colour,mode,x,z,elev,radius`),
+  empty for the default. Importing sets those radii on the newly planted sticks. A `.dtdesign` / `.sticks.csv` used as
+  the `design file` now loads too, with its radii. Files without the column read as before; a file with radii is
+  `design v2` (0.5.0 and earlier ask to be updated). `dt_sticks.py` reads the column and ignores it (a save holds no radii).
 - **Game build `25c710534b58` and Mod Loader 4.0.1.** The game's stick functions (`gamefn.h`) are picked per game
   build: `25c710534b58` and the older `5c25db8fe242`. On an unknown build the address-based features (live sticks,
   design height, camera) turn themselves off with a note in `modloader.log`. The log's first line from the mod reads
