@@ -3,6 +3,14 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## Unreleased
+
+Changes on GitHub `main` since 0.7.0, for the next Nexus update (see `dev/RELEASING.md`).
+
+- **Map toolbar in labelled groups.** VIEW (Centre on me, Fit design) and SHARE (Export, Import, Files, How to
+  share) on the top row, then SHOW (Contours, Step, Proposed, cut / fill and the rest), then EDIT. Edit is the first
+  button on its row and the editing tools follow it. Step now sits next to Contours.
+
 ## 0.7.0 (2026-12-14)
 
 The first release on Nexus Mods; it includes everything in 0.6.0 (not published on its own). The bank, design

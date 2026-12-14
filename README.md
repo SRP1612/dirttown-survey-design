@@ -1,7 +1,9 @@
 # Survey and Design (Dirt Town ↔ Civil 3D)
 
 A surveying and grade-control mod for Dirt Town, using the Dirt Town Mod Loader 4.0.1.
-Version 0.7.0, for Dirt Town 0.2.0 build `25c710534b58`.
+Latest release 0.7.0, for Dirt Town 0.2.0 build `25c710534b58`. Download that from Nexus or GitHub Releases: the
+`main` branch is work in progress between releases and may hold changes not yet tested in game (see the
+`Unreleased` section of the [changelog](CHANGELOG.md)).
 
 - **Survey:** an on-screen slip with E / N / elevation and compass, the original ground captured before you dig,
   and whole-map surveys.
