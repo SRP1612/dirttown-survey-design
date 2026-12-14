@@ -2421,7 +2421,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         };
         mapview::Draw(g_map, in, &g_mapOpen);
         for (const mapview::MapEvent& e : g_map.events) MapEdit(e);
-    }
+    } else if (g_map.edit || g_map.moveAll) mapview::LeaveEdit(g_map);   // closed by the key or a new site: EDIT off too
     MapMouse();
 }
 

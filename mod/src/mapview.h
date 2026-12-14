@@ -911,9 +911,15 @@ inline const char* CutFill(double d, char* out, size_t n) {      // d = ground -
 
 // ------------------------------------------------------------------ the window
 
+// closing the map leaves EDIT mode: nothing held, nothing armed, MOVE ALL off
+inline void LeaveEdit(MapState& st) {
+    st.edit = false; st.moveAll = false; st.drag = StickDrag(); st.all = AllDrag();
+    st.clearArm = -1; st.clearAllArm = false;
+}
+
 inline int Draw(MapState& st, const MapInput& in, bool* open) {
     st.events.clear();
-    if (open && !*open) { st.drag = StickDrag(); st.all = AllDrag(); return -1; }
+    if (open && !*open) { LeaveEdit(st); return -1; }
     using namespace paper;
     if (in.site != st.site) { st.Reset(); st.site = in.site; }
     const int frame = ImGui::GetFrameCount();
