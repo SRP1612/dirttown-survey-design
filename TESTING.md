@@ -118,14 +118,39 @@ Needs G1-G2 first, with CAEG Smooth Grading out of `mods\` (B7 waits for a CAEG 
       readout near 0 on a graded arc). Then drive the old chord: it reads off-grade where the arc is away.
 - [ ] B4. A pad colour and a straight road colour: hold behaves exactly as before (log line every 30 s shows the
       curved colour count).
-- [ ] B5. `bank percent = 4`: orange ticks on the outside of the curve in the world and on the map, longest on
-      the arc, shorter over 20 m before PC / after PT; "bank 4%" label mid-curve. With hold on, a tilting blade
+- [ ] B5. `bank percent = 4`: the banked ribbon (S2) on every curve in the world, edges + arrow on the map
+      (the orange ticks were replaced by the ribbon on 2026-12-13); "bank 4%" label mid-curve. With hold on, a tilting blade
       tilts outside-up on the arc (survey: outside edge ~4 cm/m higher), level again 20 m past the PT.
 - [ ] B6. Move a stick of the curved colour (Num4 or the map): within a frame the hold follows the new curve; with
       `blades follow curves = off` the hold goes back to the chords at once.
 - [ ] B7. *(skip until CAEG Smooth Grading supports the new build)* CAEG on (F7): the curved colour follows this mod's arc; another road colour still gets CAEG's smooth
       vertical curve. Log says "after another mod's hook".
 - [ ] B8. Excavator with grade hold on the curved colour: the bucket follows the same surface.
+
+## Superelevation: a bank per bend (new 2026-12-13; built + installed, not yet tried)
+A road colour with 3+ sticks and a ~60-90 degree bend, R 15 or more, `road curves = on`, world detail "focus" (Ctrl+I).
+- [ ] S1. Select the bend's middle stick (Num7 / Num9), Ctrl+Num9 three times: the note says e.g. "B2 bank 1.5%: outside
+      edge +4.5 cm, inside -4.5 cm at 6 m wide (R ..)"; the slip shows BANK 1.5% and "outside +4.5 cm at 6 m".
+      Plain Num9 / Num3 (no Ctrl) still step / pick stakes and do NOT change the bank; Ctrl+Num9 does not move the stake.
+- [ ] S2. In the world along that bend: two edge lines 3 m either side of the yellow curve, grey where level and
+      orange at full bank, bars across every 3 m and a faint fill; the outside edge visibly higher. Mid-curve:
+      "bank 1.5%  R 15  high side ->" with the arrow pointing to the outside of the bend.
+- [ ] S3. Labels "level" where the ribbon starts and ends (20 m before the PC / after the PT with the default runoff)
+      and "full bank" at the PC and PT. Set `bank runoff on tangent = 0.67`: "level" moves to ~13 m before the PC and
+      "full bank" ~7 m into the curve.
+- [ ] S4. Ctrl+I to "stakes only" / "lines only": the ribbon and its labels go with the curves. Another colour's
+      banked road (not selected) shows the ribbon but no labels in "focus".
+- [ ] S5. Ctrl+Num3 down to 0: the ribbon disappears ("bank 0%: level across"). Ctrl+Num9 on a straight stick or
+      a road end: "Bank: select a road stick with a stick either side". Ctrl+Shift+Num9 does nothing.
+- [ ] S6. Two bends banked differently (e.g. 3 % and 6 %): each ribbon shows its own bank; on an S-bend with a short
+      straight between, the ribbon goes straight from one side high to the other, passing level in between.
+- [ ] S7. Map (Ctrl+M): the road's edges drawn over each banked span with bars at the level / full stations and an
+      arrow "bank 6%" to the high side. BANK DIAGRAM button: a panel bottom right with blue (left edge) and red
+      (right edge) cross-slope lines, PC / PT shaded, "lvl" / "full" dashes, "you x%" where you stand.
+- [ ] S8. Walk onto the banked curve: the slip's CROSS row reads e.g. "6.0% up NE" (the compass way to the high
+      side) on the arc, falls toward "level" through the runoff. Restart the game, reload the save: the banks are
+      back (`sites\<site>\<save>_curve_bank.txt` beside the radii file).
+- [ ] S9. With `blades follow curves = on`: the hold tilts outside-up by each bend's own bank (B5 per bend).
 
 ## Map speed (retest)
 - [x ] M2. **Valley** contours: zoomed to ~150 m wide, Step 0.5 should now draw 0.5 m lines (much more detail in the

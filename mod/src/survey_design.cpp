@@ -57,6 +57,8 @@ struct Hud {
     ULONGLONG msgUntil = 0;
     bool typing = false; char typed[24] = "";
     bool bend = false; int bendState = 0; char bendA[64] = "", bendB[48] = "", bendNote[128] = "";
+    char bendBank[40] = "", bendBankNote[64] = "";        // the selected bend's bank: "6.0%", "outside +18 cm at 6 m"
+    bool bankHere = false; double bankQ = 0, bankShare = 0, bankUp = 0;   // the design cross-slope where you stand (%, share, compass to the high side)
     // cut / fill: 0 off, 1 measuring, 2 done
     int vol = 0; float volProg = 0; bool volStale = false; double cut = 0, fill = 0; size_t volMissing = 0;
     char volFeat[64] = ""; double fcut = 0, ffill = 0; bool volFeatOn = false;
@@ -413,6 +415,10 @@ static stake::Design g_design; static std::string g_designPath; static FILETIME 
 static bool g_curves = true; static double g_curveSpacing = 5, g_curveR = 15;   // road alignments (settings)
 static std::vector<align::Alignment> g_align;              // every road with a bend or a tie-in, rebuilt each frame
 static std::map<uint64_t, double> g_radius;                 // a bend's chosen radius, by (colour, stick id)
+static std::map<uint64_t, double> g_bankE;                  // a bend's chosen bank in %, keyed the same way
+// banked curves (bank.h): the default bank (%), runoff (m) and its share on the tangent; road width for drawings
+static double g_bankPct = 0, g_bankRunoff = 20, g_bankTan = 1, g_roadWidth = 6;
+static std::vector<bank::Surface> g_bank;                  // one per g_align entry (same order), rebuilt with it
 // a bend's key: the colour (or, for a design file, the feature) and the stick's id (or game number)
 static uint64_t BendKey(int area, size_t fi, const stake::P& q) {
     uint64_t hi = area >= 0 ? uint64_t(area + 1) : uint64_t(1000 + fi);
@@ -472,7 +478,7 @@ static align::Tie FindTie(size_t self, const stake::P& at, double hx, double hz,
     return best;
 }
 static void BuildAlignments() {
-    g_align.clear();
+    g_align.clear(); g_bank.clear();
     if (!g_curves) return;
     auto radiusFor = [](int area, size_t i) {
         return [area, i](const stake::P& q) { const double r = ChosenR(area, i, q); return r > 0 ? r : g_curveR; };
@@ -498,11 +504,23 @@ static void BuildAlignments() {
         if (!ws.empty()) g_align.back().warn.insert(g_align.back().warn.begin(), ws);
         if (!we.empty()) g_align.back().warn.insert(g_align.back().warn.begin(), we);
     }
+    // each road as a banked surface: every bend its own bank (Ctrl+Num9 / Ctrl+Num3), else the "bank percent" setting
+    for (auto& al : g_align) {
+        const int area = al.area; const size_t fi = al.feature;
+        g_bank.push_back(bank::Make(al, [area, fi](const align::Bend& b) {
+            auto it = g_bankE.find(BendKey(area, fi, b.pi)); return it != g_bankE.end() ? it->second : g_bankPct; }, g_bankRunoff, g_bankTan));
+    }
+}
+// the bank the player chose for a bend (or the default), in %
+static double BankOf(int area, size_t fi, const stake::P& q) {
+    auto it = g_bankE.find(BendKey(area, fi, q)); return it != g_bankE.end() ? it->second : g_bankPct;
 }
 // "blades follow curves" (bladehook.h): the grade hold takes the curved, banked road surface (bank.h)
-static bool g_follow = false; static double g_bankPct = 0, g_bankRunoff = 20;
+static bool g_follow = false;
+static std::string g_followSetting = "?";                       // the setting as last read: the key overrides it until it changes
+static bool g_toldLive = false, g_toldBuild = false, g_toldNone = true;   // one note each per switch-on
 static void PublishBlade() {
-    static bool toldLive = false, toldBuild = false; static ULONGLONG nextLog = 0;
+    bool& toldLive = g_toldLive; bool& toldBuild = g_toldBuild; static ULONGLONG nextLog = 0;
     if (!g_follow) { blade::g_on.store(false); blade::Publish(nullptr); return; }
     if (!g_live || !g_areas || !gfn::Sane(g_areas)) {
         blade::g_on.store(false); blade::Publish(nullptr);
@@ -516,9 +534,10 @@ static void PublishBlade() {
     }
     auto sn = std::make_shared<blade::Snap>(); sn->g = g_areas - 0x1610;
     int n = 0;
-    for (auto& al : g_align) {
+    for (size_t i = 0; i < g_align.size() && i < g_bank.size(); i++) {
+        const auto& al = g_align[i];
         if (al.area < 0 || al.area > 7 || al.feature >= g_design.f.size() || g_design.f[al.feature].pad) continue;
-        bank::Surface bs = bank::Make(al, g_bankPct, g_bankRunoff);
+        bank::Surface bs = g_bank[i];                            // each bend its own bank
         if (!bs.Curved()) continue;                              // straight roads stay the game's (or another mod's)
         uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
         if (!blade::ReadArea(sn->g, al.area, &mode, &gen, &cnt) || mode != 1) continue;
@@ -526,10 +545,11 @@ static void PublishBlade() {
     }
     blade::Publish(sn);
     blade::g_on.store(true);
+    if (!g_toldNone) { g_toldNone = true; if (n == 0) Say("Blades follow curves: on, but no road has a curve yet (3+ sticks with a bend)"); else Say("Blades follow curves: on, %d curved road colour(s)", n); }
     if (GetTickCount64() >= nextLog) {                         // what the hooks did, every 30 s
         nextLog = GetTickCount64() + 30000;
-        ml->Log(MOD, "blades follow curves: %d curved colour(s), bank %.1f %% over %.0f m; %llu height calls, %llu answered by the curves",
-                n, g_bankPct, g_bankRunoff, (unsigned long long)blade::g_calls.load(), (unsigned long long)blade::g_ours.load());
+        ml->Log(MOD, "blades follow curves: %d curved colour(s), bank %.1f %% (default; %zu bend(s) set) over %.0f m (%.0f %% on the tangent); %llu height calls, %llu answered by the curves",
+                n, g_bankPct, g_bankE.size(), g_bankRunoff, g_bankTan * 100, (unsigned long long)blade::g_calls.load(), (unsigned long long)blade::g_ours.load());
     }
 }
 static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static size_t g_stake = 0;
@@ -974,7 +994,7 @@ static std::string g_radiiFile, g_atSite, g_atSave;          // the file in use;
 static ULONGLONG g_followAt = 0;                              // FollowSave: re-read the log now
 static bool Exists(const std::string& p) { return !p.empty() && GetFileAttributesW(W(p).c_str()) != INVALID_FILE_ATTRIBUTES; }
 static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std::string() : persave::File(SitesDir(), g_atSite, g_atSave, suffix); }
-static void ResetRadii() { g_radius.clear(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; }   // a new site
+static void ResetRadii() { g_radius.clear(); g_bankE.clear(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; }   // a new site
 static void SaveRadii() {
     if (g_radiiFile.empty()) return;                          // the site is not known yet: held until it is
     MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);   // a new install: no folders yet
@@ -985,11 +1005,38 @@ static void SaveRadii() {
     fclose(f);
     MoveFileExW(W(tmp).c_str(), W(g_radiiFile).c_str(), MOVEFILE_REPLACE_EXISTING);
 }
+// Bend banks (%) go beside the radii, in the sibling <save>_curve_bank.txt ("key bank" lines, the same keys): it
+// follows the radii file wherever that goes (per save, legacy per-map seed, a new game's first save).
+static std::string BankFile(const std::string& radiiFile) {
+    const std::string r = "_curve_radii.txt";
+    if (radiiFile.size() < r.size() || radiiFile.compare(radiiFile.size() - r.size(), r.size(), r) != 0) return std::string();
+    return radiiFile.substr(0, radiiFile.size() - r.size()) + "_curve_bank.txt";
+}
+static void SaveBank() {
+    const std::string file = BankFile(g_radiiFile);
+    if (file.empty()) return;                                 // the site is not known yet: held until it is
+    MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
+    std::string tmp = file + ".tmp";
+    FILE* f = stake::Open(tmp, "w");
+    if (!f) return;
+    for (auto& kv : g_bankE) fprintf(f, "%llu %g\n", (unsigned long long)kv.first, kv.second);
+    fclose(f);
+    MoveFileExW(W(tmp).c_str(), W(file).c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+static void ReadBank(const std::string& radiiFrom) {          // the banks beside the radii file read (if any)
+    const std::string file = BankFile(radiiFrom);
+    if (FILE* f = file.empty() ? nullptr : stake::Open(file, "r")) {
+        unsigned long long k; double e;
+        while (fscanf(f, "%llu %lf", &k, &e) == 2) if (std::isfinite(e) && e >= 0 && e <= 20) g_bankE[k] = e;
+        fclose(f);
+        if (!g_bankE.empty()) ml->Log(MOD, "curve banks: %zu from %s", g_bankE.size(), file.c_str());
+    }
+}
 // the save's radii (a new game: none); a save with no file starts from the old per-map one. Radii set before the
 // site was known are kept on top.
 static void LoadRadii(const std::string& site, const std::string& save) {
-    std::map<uint64_t, double> held; if (g_atSite.empty()) held.swap(g_radius);
-    g_radius.clear(); g_atSite = site; g_atSave = save;
+    std::map<uint64_t, double> held, heldBank; if (g_atSite.empty()) { held.swap(g_radius); heldBank.swap(g_bankE); }
+    g_radius.clear(); g_bankE.clear(); g_atSite = site; g_atSave = save;
     g_radiiFile = SaveFile("_curve_radii.txt");
     const std::string old = persave::Legacy(SitesDir(), site, "_curve_radii.txt");
     std::string from = save.empty() ? std::string() : g_radiiFile;
@@ -1000,8 +1047,11 @@ static void LoadRadii(const std::string& site, const std::string& save) {
         fclose(f);
     }
     ml->Log(MOD, "curve radii: %zu for site %s, save %s (%s)", g_radius.size(), site.c_str(), save.empty() ? "(not saved yet)" : save.c_str(), g_radiiFile.c_str());
+    if (!from.empty()) ReadBank(from);
     for (auto& kv : held) g_radius[kv.first] = kv.second;
+    for (auto& kv : heldBank) g_bankE[kv.first] = kv.second;
     if (!held.empty()) SaveRadii();
+    if (!heldBank.empty()) SaveBank();
 }
 // Follows the log (when it changes, at most every 2 s): the site named late, another save opened, a save-as or a
 // new game's first save (what is held goes to the new save's file; the unsaved file is removed). Owners too.
@@ -1031,9 +1081,10 @@ static void FollowSave() {
         g_atSave = save; g_radiiFile = SaveFile("_curve_radii.txt");
         const std::string ownNew = SaveFile("_owners.txt");
         if (!g_radius.empty() || Exists(g_radiiFile) || Exists(persave::Legacy(SitesDir(), g_atSite, "_curve_radii.txt"))) SaveRadii();   // so it is never seeded
+        if (!g_bankE.empty()) SaveBank();                     // the banks go with them
         if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
         else if (Exists(ownWas)) CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE);
-        if (fresh) { DeleteFileW(W(was).c_str()); DeleteFileW(W(ownWas).c_str()); }
+        if (fresh) { DeleteFileW(W(was).c_str()); DeleteFileW(W(ownWas).c_str()); if (!BankFile(was).empty()) DeleteFileW(W(BankFile(was)).c_str()); }
         ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", ev.path.c_str(), g_radius.size(), g_radiiFile.c_str());
         return;
     }
@@ -1513,15 +1564,18 @@ static void EditKeys(bool have, const double* pos) {
     const bool level = ml->KeyPressed(MOD, "level colour"), grade = ml->KeyPressed(MOD, "grade road"), undo = ml->KeyPressed(MOD, "undo edit");
     const bool here = ml->KeyPressed(MOD, "move stake here"), snap = ml->KeyPressed(MOD, "snap to curve");
     const bool rup = ml->KeyPressed(MOD, "curve radius up"), rdn = ml->KeyPressed(MOD, "curve radius down");
+    // Ctrl+Num9 / Ctrl+Num3: the loader lets a Ctrl+ key fire with Shift held too, so Shift is checked here
+    const bool shiftDown = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+    const bool bup = ml->KeyPressed(MOD, "curve bank up") && !shiftDown, bdn = ml->KeyPressed(MOD, "curve bank down") && !shiftDown;
     const bool place = ml->KeyPressed(MOD, "place curve sticks");
     const bool del = ml->KeyPressed(MOD, "delete stake");
     const bool undoK = undo && !ctrlDown;                     // Ctrl+Num0 is delete
-    if (!(up || down || level || grade || undoK || here || snap || rup || rdn || place || del) || g_typing) return;
+    if (!(up || down || level || grade || undoK || here || snap || rup || rdn || bup || bdn || place || del) || g_typing) return;
     size_t fi, pi;
     if (!g_design.At(g_stake, &fi, &pi)) return;
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
     char tag = ft.name.empty() ? '?' : ft.name[0];
-    if (!(rup || rdn)) {
+    if (!(rup || rdn || bup || bdn)) {
         if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
         if (undoK) { Undo(); return; }
         if (place) { PlaceCurveSticks(fi); return; }
@@ -1556,6 +1610,19 @@ static void EditKeys(bool have, const double* pos) {
         else for (int i = int(sizeof R / sizeof *R) - 1; i >= 0; i--) if (R[i] < cur - 1e-6) { to = R[i]; break; }
         g_radius[BendKey(ft.area, fi, q)] = to; SaveRadii();
         Say("%c%d curve radius %g m", tag, q.n, to);
+        return;
+    }
+    if (bup || bdn) {                                         // a bend's bank, in 0.5 % steps from 0 to 12 %
+        const align::Bend* b = nullptr;
+        for (auto& a : g_align) if (a.feature == fi) for (auto& x : a.bends) if (x.n == q.n) b = &x;
+        if (!b) { Say("Bank: select a road stick with a stick either side (a bend)"); return; }
+        if (b->st != align::Ok && b->st != align::Reduced) { Say("Bank: %c%d has no curve to bank (%s)", tag, q.n, b->note.empty() ? "straight" : b->note.c_str()); return; }
+        const double cur = BankOf(ft.area, fi, q);
+        const double to = std::clamp(std::round(cur / 0.5) * 0.5 + (bup ? 0.5 : -0.5), 0.0, 12.0);
+        g_bankE[BendKey(ft.area, fi, q)] = to; SaveBank();
+        const double half = g_roadWidth * 0.5;
+        if (to > 0) Say("%c%d bank %.1f%%: outside edge +%.0f cm, inside -%.0f cm at %g m wide (R %.1f)", tag, q.n, to, to * half, to * half, g_roadWidth, b->R);
+        else Say("%c%d bank 0%%: level across", tag, q.n);
         return;
     }
     if (up || down) {
@@ -1781,9 +1848,14 @@ static void Update(uintptr_t site) {
             g_curveSpacing = std::clamp(SettingNum("curve stick spacing", 5), 1.0, 100.0);
             g_curveR = std::clamp(SettingNum("curve radius", 15), 2.0, 1000.0);
             std::string bf = SettingStr("blades follow curves"); for (auto& ch : bf) ch = (char)tolower((unsigned char)ch);
-            g_follow = bf == "on" || bf == "yes" || bf == "true" || bf == "1";
+            if (bf != g_followSetting) {                         // the ini changed (or first read): it decides again
+                g_followSetting = bf; g_follow = bf == "on" || bf == "yes" || bf == "true" || bf == "1";
+                if (g_follow) { g_toldLive = g_toldBuild = g_toldNone = false; }
+            }
             g_bankPct = std::clamp(SettingNum("bank percent", 0), 0.0, 20.0);
             g_bankRunoff = std::clamp(SettingNum("bank runoff m", 20), 0.0, 500.0);
+            g_bankTan = std::clamp(SettingNum("bank runoff on tangent", 1), 0.0, 1.0);
+            g_roadWidth = std::clamp(SettingNum("road width m", 6), 1.0, 50.0);
             { std::string u = SettingStr("volume units"); for (auto& ch : u) ch = (char)tolower((unsigned char)ch); g_yd3 = u.find("yd") != std::string::npos || u.find("yard") != std::string::npos; }
         }
         std::string src = SettingStr("stakeout from");
@@ -1953,6 +2025,11 @@ static void Update(uintptr_t site) {
     StepImport();
     StepClearAll();
     if (ml->KeyPressed(MOD, "show map") && !shift && !typingNow) { g_mapOpen = !g_mapOpen; if (g_mapOpen) g_map.follow = true; }
+    if (ml->KeyPressed(MOD, "follow curves") && !shift && !typingNow) {   // blades + the game's grade grid / contours
+        g_follow = !g_follow;
+        if (g_follow) { g_toldLive = g_toldBuild = g_toldNone = false; }   // PublishBlade says how many colours, or why not
+        else Say("Blades follow curves: off (the game's straight lines between sticks)");
+    }
     if (ml->KeyPressed(MOD, "volumes") && !shift && !typingNow) { if (ns) VolumesKey(); else Say("Volumes: no design or sticks to measure"); }
     StepVolumes(site);
 
@@ -1989,7 +2066,7 @@ static void Update(uintptr_t site) {
             g_hud.hereDesign = dy; snprintf(g_hud.hereOn, sizeof g_hud.hereOn, "%s", on.c_str());
         }
     }
-    g_hud.bend = false; g_hud.bendNote[0] = 0;
+    g_hud.bend = false; g_hud.bendNote[0] = 0; g_hud.bendBank[0] = 0; g_hud.bendBankNote[0] = 0; g_hud.bankHere = false;
     if (ns) {                                                     // the selected stake as a bend of its road
         size_t fi = 0, pi = 0; const bool okAt = g_design.At(g_stake, &fi, &pi);
         if (okAt) for (auto& a : g_align) {
@@ -2002,9 +2079,25 @@ static void Update(uintptr_t site) {
                 if (b.st == align::Ok || b.st == align::Reduced) {
                     snprintf(g_hud.bendA, sizeof g_hud.bendA, "%.1f\xC2\xB0  R %.1f", b.delta * 180 / align::kPi, b.R);
                     snprintf(g_hud.bendB, sizeof g_hud.bendB, "T %.1f  L %.1f", b.T, b.L);
+                    const double e = BankOf(a.area, fi, q);
+                    if (e > 0) {
+                        snprintf(g_hud.bendBank, sizeof g_hud.bendBank, "%.1f%%", e);
+                        snprintf(g_hud.bendBankNote, sizeof g_hud.bendBankNote, "outside +%.0f cm at %g m", e * g_roadWidth * 0.5, g_roadWidth);
+                    } else snprintf(g_hud.bendBank, sizeof g_hud.bendBank, "level");
                 } else { snprintf(g_hud.bendA, sizeof g_hud.bendA, "%.1f\xC2\xB0", b.delta * 180 / align::kPi); snprintf(g_hud.bendB, sizeof g_hud.bendB, "no curve"); }
                 if (!b.note.empty()) snprintf(g_hud.bendNote, sizeof g_hud.bendNote, "%s", b.note.c_str());
             }
+        }
+    }
+    if (have) {                                                   // where you stand on a banked road: its cross-slope
+        double bd = g_roadHalf;
+        for (auto& bs : g_bank) {
+            bank::Where w;
+            if (!bs.Banked() || !bank::Locate(bs, p[0], p[2], &w) || w.d > bd || w.s < -0.5 || w.s > bs.total + 0.5) continue;
+            double full = 0; const double q = bank::Cross(bs, w.s, &full);
+            bd = w.d; g_hud.bankHere = true; g_hud.bankQ = std::fabs(q) * 100; g_hud.bankShare = full > 0 ? std::fabs(q) / full : 0;
+            const double hx = q > 0 ? -w.tz : w.tz, hz = q > 0 ? w.tx : -w.tx;   // toward the high side (left of travel when q > 0)
+            g_hud.bankUp = std::fmod(std::atan2(hx, -hz) * 180.0 / 3.14159265358979 + 360.0, 360.0);
         }
     }
     g_hud.typing = g_typing; snprintf(g_hud.typed, sizeof g_hud.typed, "%s", g_typed.c_str());
@@ -2222,6 +2315,83 @@ static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, s
             }
         }
 }
+// Banked curves in the world: the road's two edges at the design height (centre +- width / 2 with the cross-slope)
+// over each banked curve's runoff and arc, bars across every 3 m, a faint fill, all coloured by the share of full
+// bank (grey level -> orange full). With the colour's text on: "bank 6%  R 25  high side ->" mid-curve and the
+// critical stations ("level" where the runoff starts / ends, "full bank" where it reaches / leaves full).
+static ImU32 BankCol(double f, int a = 235) {
+    f = std::clamp(f, 0.0, 1.0);
+    return IM_COL32(int(200 + 55 * f), int(200 - 60 * f), int(200 - 140 * f), a);
+}
+static void DrawBank(ImDrawList* dl, const View& v, const bank::Surface& bs, const align::Alignment& al, bool text) {
+    using namespace paper;
+    const float k = S();
+    const ImU32 halo = IM_COL32(0, 0, 0, 150);
+    const double half = g_roadWidth * 0.5, farLines = g_detail == kFull ? 150 : 90;
+    for (auto& c : bs.cv) {
+        double lo, hi;
+        if (!bank::Span(bs, c, &lo, &hi)) continue;
+        const int n = std::clamp(int(std::ceil((hi - lo) / 1.0)), 2, 400);   // about every metre
+        bank::Edge pl, pr; double pf = 0; bool havePrev = false; double sinceBar = 1e9;
+        for (int i = 0; i <= n; i++) {
+            const double st = lo + (hi - lo) * i / n;
+            bank::Edge L, R; double q;
+            if (!bank::Edges(bs, st, half, &L, &R, &q)) { havePrev = false; continue; }
+            const double f = c.e > 0 ? std::min(1.0, std::fabs(q) / c.e) : 0;
+            ImVec2 sl, sr; double dl0, dr0;
+            const bool vis = v.Point(L.x, L.y, L.z, &sl, &dl0) && v.Point(R.x, R.y, R.z, &sr, &dr0) && std::min(dl0, dr0) < farLines;
+            if (havePrev && vis) {
+                ImVec2 ql, qr;
+                if (v.Point(pl.x, pl.y, pl.z, &ql) && v.Point(pr.x, pr.y, pr.z, &qr))
+                    dl->AddQuadFilled(ql, qr, sr, sl, BankCol((f + pf) * 0.5, 40));          // the faint fill
+                const stake::P a0{pl.x, pl.z, pl.y}, a1{L.x, L.z, L.y}, b0{pr.x, pr.z, pr.y}, b1{R.x, R.z, R.y};
+                Line3(dl, v, a0, a0.y, a1, a1.y, halo, 4 * k); Line3(dl, v, a0, a0.y, a1, a1.y, BankCol(f), 2 * k);
+                Line3(dl, v, b0, b0.y, b1, b1.y, halo, 4 * k); Line3(dl, v, b0, b0.y, b1, b1.y, BankCol(f), 2 * k);
+            }
+            sinceBar += (hi - lo) / n;
+            if (vis && (sinceBar >= 3 - 1e-6 || i == 0 || i == n)) {                       // a bar across every 3 m
+                sinceBar = 0;
+                const stake::P a{L.x, L.z, L.y}, b{R.x, R.z, R.y};
+                Line3(dl, v, a, a.y, b, b.y, halo, 3 * k); Line3(dl, v, a, a.y, b, b.y, BankCol(f), 1.5f * k);
+            }
+            pl = L; pr = R; pf = f; havePrev = true;
+        }
+        if (!text) continue;
+        // the critical stations: a stronger bar and a word on the high side
+        auto mark = [&](double st, const char* word) {
+            if (st < lo - 1e-6 || st > hi + 1e-6) return;
+            bank::Edge L, R; double q;
+            if (!bank::Edges(bs, st, half, &L, &R, &q)) return;
+            const double f = c.e > 0 ? std::min(1.0, std::fabs(q) / c.e) : 0;
+            const stake::P a{L.x, L.z, L.y}, b{R.x, R.z, R.y};
+            Line3(dl, v, a, a.y, b, b.y, halo, 5 * k); Line3(dl, v, a, a.y, b, b.y, BankCol(f), 3 * k);
+            const bank::Edge& hiE = q > 0 ? L : R;                // the label stands on the high (or, level, the outside) edge
+            const bank::Edge& outE = c.turn > 0 ? R : L;
+            const bank::Edge& at = std::fabs(q) > 1e-6 ? hiE : outE;
+            ImVec2 sp; double dd;
+            if (!v.Point(at.x, at.y + 0.3, at.z, &sp, &dd) || dd > 60) return;
+            Font fo(fMono, kSmall); Label(dl, sp, BankCol(f, 255), word);
+        };
+        mark(c.sLevelIn, "level");
+        mark(c.sLevelOut, "level");
+        if (c.sFullIn <= c.sFullOut + 1e-9) { mark(c.sFullIn, "full bank"); mark(c.sFullOut, "full bank"); }
+        double x, z, y, tx, tz;
+        const double mid = (c.sPC + c.sPT) * 0.5;
+        if (!bank::At(bs, mid, &x, &z, &y, &tx, &tz)) continue;
+        ImVec2 sc, sh; double dd;
+        const double ox = c.turn > 0 ? tz : -tz, oz = c.turn > 0 ? -tx : tx;   // toward the outside: the high side
+        const double peak = std::fabs(bank::Cross(bs, mid)) * 100;
+        if (!v.Point(x, y + 0.6, z, &sc, &dd) || dd > 90 || !v.Point(x + ox * half, y + 0.6 + peak / 100 * half, z + oz * half, &sh)) continue;
+        const bool right = sh.x >= sc.x;                       // which way the high side lies on screen
+        const align::Bend* b = c.bend < al.bends.size() ? &al.bends[c.bend] : nullptr;
+        char t[80];
+        if (c.sFullIn <= c.sFullOut + 1e-9)
+            snprintf(t, sizeof t, right ? "bank %g%%  R %.0f  high side ->" : "<- high side  bank %g%%  R %.0f", std::round(c.e * 1000) / 10, b ? b->R : c.R);
+        else snprintf(t, sizeof t, right ? "bank %.1f%% of %g%% (short)  R %.0f  high side ->" : "<- high side  bank %.1f%% of %g%% (short)  R %.0f",
+                      peak, std::round(c.e * 1000) / 10, b ? b->R : c.R);
+        Font fo(fMonoBold, kSmall); Label(dl, sc, BankCol(1, 255), t);
+    }
+}
 static void DrawWorld(uintptr_t site, size_t selected) {
     const size_t ns = g_design.Stakes();
     if (!ns) return;
@@ -2302,27 +2472,8 @@ static void DrawWorld(uintptr_t site, size_t selected) {
                 else snprintf(t, sizeof t, "%d  %.2f", r.num, r.p.y);   // another colour's ring: number and height to set
                 Font f(fMono, kSmall); Label(dl, ImVec2(sp.x, sp.y + 8 * k), cc, t);
             }
-            if (g_bankPct > 0) {                                     // banked curves: ticks up to the high side, "bank 4%"
-                const ImU32 bk = IM_COL32(255, 140, 60, 235);
-                const bank::Surface bs = bank::Make(*al, g_bankPct, g_bankRunoff);
-                for (auto& t : bank::Ticks(bs, 2.0)) {
-                    const double L = 1.0 + 2.0 * t.f;                  // drawn on the banked surface, longer where it is full
-                    stake::P a0{t.x, t.z, t.y}, a1{t.x + t.hx * L, t.z + t.hz * L, t.y + bs.e * t.f * L};
-                    ImVec2 sp; double dd;
-                    if (!v.Point(t.x, t.y, t.z, &sp, &dd) || dd > (g_detail == kFull ? 120 : 60)) continue;
-                    Line3(dl, v, a0, a0.y, a1, a1.y, halo, 4 * k);
-                    Line3(dl, v, a0, a0.y, a1, a1.y, bk, 2 * k);
-                }
-                for (auto& c : bs.cv) {
-                    double x, z, y, tx, tz;
-                    if (!curveText || !bank::At(bs, (c.sPC + c.sPT) * 0.5, &x, &z, &y, &tx, &tz)) continue;
-                    const double ox = c.turn > 0 ? tz : -tz, oz = c.turn > 0 ? -tx : tx;   // the outside: the high side
-                    ImVec2 sp; double dd;
-                    if (!v.Point(x + ox * 3.5, y + bs.e * 3.5, z + oz * 3.5, &sp, &dd) || dd > 90) continue;
-                    char t[48]; snprintf(t, sizeof t, "bank %g%%  high side", std::round(g_bankPct * 10) / 10);
-                    Font f(fMonoBold, kSmall); Label(dl, sp, bk, t);
-                }
-            }
+            const size_t ai = size_t(al - g_align.data());
+            if (ai < g_bank.size() && g_bank[ai].Banked()) DrawBank(dl, v, g_bank[ai], *al, curveText);
             for (auto& b : al->bends) {
                 if (b.st == align::Straight || !curveText) continue;
                 ImVec2 sp; double dd;
@@ -2352,7 +2503,9 @@ static void KeysCard(float x, float y) {
         {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
         {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"},
-        {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"}, {"", "place curve sticks", "sticks on every ring"},
+        {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
+        {"", "curve bank up", "bend bank +0.5 %"}, {"", "curve bank down", "bend bank -0.5 %"}, {"", "place curve sticks", "sticks on every ring"},
+        {"", "follow curves", "blades follow curves"},
         {"OTHER", "show map", "map window"}, {"", "volumes", "cut / fill"}, {"", "export design", "export / share file"},
         {"", "import design", "import a shared design"},
         {"", "show keys", "this card"}};
@@ -2449,7 +2602,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
         if (rect) { in.rect = true; in.rx0 = m.x0; in.rz0 = m.z0; in.rx1 = m.x1; in.rz1 = m.z1; }   // MOVE ALL stays on the map
         for (int i = 0; i < 8; i++) in.owners[i] = mpown::Legend(i);
-        in.bankPct = g_curves ? g_bankPct : 0; in.bankRunoff = g_bankRunoff;
+        in.banks = &g_bank; in.roadWidth = g_roadWidth;   // banked curves: edges in plan, the superelevation diagram
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
         in.now = (long long)std::time(nullptr);
         static char kExp[32], kImp[32], kUndo[32]; static std::string folder;
@@ -2553,6 +2706,7 @@ static void OnFrame(uintptr_t site) {
                 const ImU32 sc = h.bendState == align::Ok ? IM_COL32(40, 120, 50, 255) : h.bendState == align::Reduced ? IM_COL32(190, 110, 20, 255) : kRed;
                 Row(dl, "BEND", h.bendA, sc);
                 Row(dl, "T / L", h.bendB, sc);
+                if (h.bendBank[0]) { Row(dl, "BANK", h.bendBank, IM_COL32(190, 90, 20, 255)); if (h.bendBankNote[0]) Note(h.bendBankNote); }
             }
             if (h.bendNote[0]) Note(h.bendNote);
             if (h.typing) {
@@ -2572,6 +2726,11 @@ static void OnFrame(uintptr_t site) {
                 if (std::fabs(d) < 0.03) Row(dl, "HERE", "ON GRADE", IM_COL32(40, 120, 50, 255));
                 else { snprintf(v, sizeof v, "%s %.2f", d > 0 ? "CUT" : "FILL", std::fabs(d)); Row(dl, "HERE", v, d > 0 ? kRed : IM_COL32(40, 80, 160, 255)); }
             } else Row(dl, "HERE", "off design");
+            if (h.bankHere) {                                    // the design cross-slope where you stand on a banked road
+                if (h.bankQ < 0.05) snprintf(v, sizeof v, "level");
+                else snprintf(v, sizeof v, "%.1f%% up %s", h.bankQ, Point(float(h.bankUp)));
+                Row(dl, "CROSS", v, IM_COL32(190, 90, 20, 255));
+            }
             if (h.gameH && h.here && std::fabs(h.gameHv - h.hereDesign) >= 0.01) {
                 // where the mod's own surface model differs from the game's (pads of 4+ corners, road corners)
                 snprintf(v, sizeof v, "%.3f / %.3f", h.gameHv, h.hereDesign); Row(dl, "GAME / MOD", v, IM_COL32(120, 60, 160, 255));

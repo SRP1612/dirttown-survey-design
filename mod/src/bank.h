@@ -4,14 +4,18 @@
 //   - along: the tangents and the circular arcs (PC to PT) of align::Build, heights as align.h gives them (straight
 //     between sticks on the tangents, even from the PC's height to the PT's along an arc). Past the first and last
 //     stick the end tangent's grade carries on, as the game's does.
-//   - across: level on tangents; on a curve a cross-slope of e (bank %, as a fraction) with the OUTSIDE of the curve
-//     higher, run in linearly over `runoff` metres of tangent before the PC and run out over `runoff` after the PT.
-//     Where two curves' run-offs meet on a short tangent they add (reverse curves pass through level), capped at e.
+//   - across: level on tangents; each curve has its own bank e (a fraction, the player's per bend) with the OUTSIDE
+//     of the curve higher. The bank runs in linearly over `runoff` metres: a share `onTan` of it on the tangent
+//     before the PC, the rest on the curve (1 = all on the tangent; 0.67 = AASHTO's usual two thirds), and runs out
+//     the same way at the PT. The critical stations of a curve: level (runoff starts), full bank, full bank ends,
+//     level again. Where two curves' run-offs meet on a short tangent they add (reverse curves pass through level),
+//     capped at the larger bank. A curve too short for its runoff never reaches full bank.
 // A point takes the nearest part of the centreline (foot F, station s along it, offset o to the left of travel):
 //     h = base(s) + q(s) * o        q = rise per metre toward the left (n = (-tz, tx)) = -turn * e on a curve
 // Pure maths: no game calls. Tested by tests/bank_test.cpp.
 #pragma once
 #include "align.h"
+#include <functional>
 
 namespace bank {
 
@@ -25,19 +29,30 @@ struct El {                       // one piece of the centreline
     double cx = 0, cz = 0, R = 0, a0 = 0, delta = 0; int turn = 0; double yPC = 0, yPT = 0;
     size_t bend = 0;              // the align::Bend (index in Alignment::bends) of an arc
 };
-struct Curve { double sPC = 0, sPT = 0; int turn = 0; size_t bend = 0; };
+// a curve: where it is, which way it turns, its bank and its critical stations
+struct Curve {
+    double sPC = 0, sPT = 0; int turn = 0; size_t bend = 0;
+    double e = 0, R = 0;          // bank (fraction), radius
+    double sLevelIn = 0, sFullIn = 0, sFullOut = 0, sLevelOut = 0;   // runoff starts / full bank / full ends / level again
+    double len = 0;               // runoff length (0: the bank jumps in at the PC)
+};
 struct Surface {
     int area = -1; size_t feature = 0;
     std::vector<El> el;
     std::vector<Curve> cv;        // the arcs, in station order
-    double e = 0, runoff = 20, total = 0;
+    double e = 0;                 // the largest bank of any curve (0: none banked)
+    double runoff = 20, onTan = 1, total = 0;
     bool Curved() const { return !cv.empty(); }
+    bool Banked() const { return e > 0; }
 };
 
-inline Surface Make(const align::Alignment& a, double bankPct, double runoff) {
+inline double CleanPct(double pct) { return std::isfinite(pct) ? std::clamp(pct, 0.0, 20.0) / 100.0 : 0.0; }
+
+// bankPct(bend): the bank in % the player chose for that bend (or the default); runoff in m; onTan 0..1
+inline Surface Make(const align::Alignment& a, const std::function<double(const align::Bend&)>& bankPct, double runoff, double onTan = 1.0) {
     Surface s; s.area = a.area; s.feature = a.feature;
-    s.e = std::isfinite(bankPct) ? std::clamp(bankPct, 0.0, 20.0) / 100.0 : 0.0;
     s.runoff = std::isfinite(runoff) ? std::clamp(runoff, 0.0, 500.0) : 20.0;
+    s.onTan = std::isfinite(onTan) ? std::clamp(onTan, 0.0, 1.0) : 1.0;
     const auto& p = a.pts;
     if (p.size() < 2) return s;
     double st = 0;
@@ -55,7 +70,13 @@ inline Surface Make(const align::Alignment& a, double bankPct, double runoff) {
             line(cur, b.pc);
             El e; e.arc = true; e.s0 = st; e.len = b.R * b.delta; e.cx = b.cx; e.cz = b.cz; e.R = b.R; e.delta = b.delta;
             e.turn = b.turn; e.a0 = std::atan2(b.pc.z - b.cz, b.pc.x - b.cx); e.yPC = b.pc.y; e.yPT = b.pt.y; e.bend = i - 1;
-            s.el.push_back(e); s.cv.push_back({st, st + e.len, b.turn, i - 1}); st += e.len;
+            s.el.push_back(e);
+            Curve c; c.sPC = st; c.sPT = st + e.len; c.turn = b.turn; c.bend = i - 1; c.R = b.R;
+            c.e = bankPct ? CleanPct(bankPct(b)) : 0.0; c.len = s.runoff;
+            c.sLevelIn = c.sPC - s.onTan * c.len; c.sFullIn = c.sPC + (1 - s.onTan) * c.len;
+            c.sFullOut = c.sPT - (1 - s.onTan) * c.len; c.sLevelOut = c.sPT + s.onTan * c.len;
+            s.e = std::max(s.e, c.e);
+            s.cv.push_back(c); st += e.len;
             cur = b.pt;
         } else { line(cur, p[i]); cur = p[i]; }
     }
@@ -66,6 +87,10 @@ inline Surface Make(const align::Alignment& a, double bankPct, double runoff) {
     }
     s.total = st;
     return s;
+}
+// every curve the same bank (the "bank percent" setting alone)
+inline Surface Make(const align::Alignment& a, double bankPct, double runoff, double onTan = 1.0) {
+    return Make(a, [bankPct](const align::Bend&) { return bankPct; }, runoff, onTan);
 }
 
 // a point on an arc at angle param phi (0 at the PC .. delta at the PT): place and unit direction of travel
@@ -115,20 +140,51 @@ inline bool Locate(const Surface& s, double x, double z, Where* out) {
     return any;
 }
 
-// the cross-slope at station s: rise per metre toward the left of travel (outside of a curve high)
-inline double Cross(const Surface& s, double st) {
-    if (!(s.e > 0)) return 0;
-    double q = 0;
+// a curve's share of its full bank at station st (0 level .. 1 full)
+inline double Share(const Curve& c, double st) {
+    if (!(c.len > 1e-3)) return st >= c.sPC && st <= c.sPT ? 1.0 : 0.0;
+    return std::clamp(std::min(st - c.sLevelIn, c.sLevelOut - st) / c.len, 0.0, 1.0);
+}
+
+// where a curve holds its most bank: its full-bank stretch, or (a curve too short for its runoff) its middle; and
+// the cross-slope there
+inline void Hold(const Curve& c, double* a, double* b, double* q) {
+    const double mid = (c.sPC + c.sPT) * 0.5;
+    *a = std::min(c.sFullIn, mid); *b = std::max(c.sFullOut, mid);
+    *q = -c.turn * c.e * Share(c, mid);
+}
+
+// the cross-slope at station s: rise per metre toward the left of travel (outside of a curve high). full (may be
+// null) gets the bank of the curve that governs there, so |q| / full is the share of full bank.
+// Between two curves whose run-offs overlap (a short tangent) the slope goes straight from one curve's hold to the
+// next one's: reverse curves pass through level on the way, curves turning the same way stay banked.
+inline double Cross(const Surface& s, double st, double* full = nullptr) {
+    if (full) *full = 0;
+    if (!(s.e > 0) || s.cv.empty()) return 0;
+    const Curve* pi = nullptr; const Curve* ni = nullptr;      // the curve held last before st, the next after it
     for (auto& c : s.cv) {
-        if (st >= c.sPC && st <= c.sPT) return -c.turn * s.e;    // on the curve: full bank
-        double w = 0;
-        if (s.runoff > 1e-3) {
-            if (st < c.sPC) w = std::max(0.0, 1 - (c.sPC - st) / s.runoff);
-            else w = std::max(0.0, 1 - (st - c.sPT) / s.runoff);
-        }
-        q += -c.turn * s.e * w;
+        double a, b, q; Hold(c, &a, &b, &q);
+        if (st >= a && st <= b) { if (full) *full = c.e; return q; }   // in a curve's hold
+        if (b < st) pi = &c;
+        else if (!ni && a > st) ni = &c;
     }
-    return std::clamp(q, -s.e, s.e);
+    double pa = 0, pb = 0, pq = 0, na = 0, nb = 0, nq = 0;
+    if (pi) Hold(*pi, &pa, &pb, &pq);
+    if (ni) Hold(*ni, &na, &nb, &nq);
+    if (pi && ni && pi->sLevelOut > ni->sLevelIn && na > pb) {  // run-offs overlap: straight from one hold to the next
+        const double q = pq + (nq - pq) * (st - pb) / (na - pb);
+        if (full) *full = pi->turn == ni->turn ? std::max(pi->e, ni->e) : q * -pi->turn > 0 ? pi->e : ni->e;
+        return q;
+    }
+    double q = 0, most = 0;
+    for (const Curve* c : {pi, ni}) {                           // else the run-in / run-out of the nearer curves
+        if (!c || !(c->e > 0)) continue;
+        const double w = Share(*c, st);
+        if (!(w > 0)) continue;
+        q += -c->turn * c->e * w;
+        if (c->e * w > most) { most = c->e * w; if (full) *full = c->e; }
+    }
+    return q;
 }
 
 // the design height at (x, z)
@@ -174,19 +230,39 @@ struct Tick { double x, z, y, hx, hz, f; };
 inline std::vector<Tick> Ticks(const Surface& s, double every) {
     std::vector<Tick> out;
     if (!(s.e > 0) || s.cv.empty() || !(every > 0.05)) return out;
-    double lo = std::max(-s.runoff, s.cv.front().sPC - s.runoff), hi = s.cv.back().sPT + s.runoff;
-    lo = std::max(lo, s.el.front().openStart ? -1e9 : 0.0); hi = std::min(hi, s.el.back().openEnd ? 1e9 : s.total);
+    double lo = 1e300, hi = -1e300;
+    for (auto& c : s.cv) if (c.e > 0) { lo = std::min(lo, c.sLevelIn); hi = std::max(hi, c.sLevelOut); }
     lo = std::max(lo, 0.0); hi = std::min(hi, s.total);         // the drawn road ends at its end sticks
     for (double st = lo; st <= hi + 1e-9; st += every) {
-        const double q = Cross(s, st);
-        if (std::fabs(q) < 1e-6) continue;
+        double full = 0;
+        const double q = Cross(s, st, &full);
+        if (std::fabs(q) < 1e-6 || !(full > 0)) continue;
         Tick t; double tx, tz;
         if (!At(s, st, &t.x, &t.z, &t.y, &tx, &tz)) continue;
         const double sg = q > 0 ? 1 : -1;                         // q > 0: the left (n) side is high
-        t.hx = -tz * sg; t.hz = tx * sg; t.f = std::fabs(q) / s.e;
+        t.hx = -tz * sg; t.hz = tx * sg; t.f = std::min(1.0, std::fabs(q) / full);
         out.push_back(t);
     }
     return out;
+}
+
+// the road's two edges at station st, `half` m either side of the centreline at the design height: left (of
+// travel) and right. q gets the cross-slope there (may be null)
+struct Edge { double x = 0, z = 0, y = 0; };
+inline bool Edges(const Surface& s, double st, double half, Edge* L, Edge* R, double* q = nullptr) {
+    double x, z, y, tx, tz;
+    if (!At(s, st, &x, &z, &y, &tx, &tz)) return false;
+    const double c = Cross(s, st), nx = -tz, nz = tx;
+    L->x = x + nx * half; L->z = z + nz * half; L->y = y + c * half;
+    R->x = x - nx * half; R->z = z - nz * half; R->y = y - c * half;
+    if (q) *q = c;
+    return true;
+}
+
+// the stretch of road a curve's bank covers (runoff in, curve, runoff out), within the road's ends
+inline bool Span(const Surface& s, const Curve& c, double* lo, double* hi) {
+    *lo = std::max(0.0, c.sLevelIn); *hi = std::min(s.total, c.sLevelOut);
+    return c.e > 0 && *hi > *lo;
 }
 
 }  // namespace bank

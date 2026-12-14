@@ -106,6 +106,16 @@ default = "Ctrl+Numpad2"
 help = "Road curves: a smaller radius for the selected bend."
 
 [[setting]]
+name = "curve bank up"
+default = "Ctrl+Numpad9"
+help = "Banked curves: 0.5 % more bank (superelevation) on the selected bend, up to 12 %. The outside of the curve goes up, the inside down."
+
+[[setting]]
+name = "curve bank down"
+default = "Ctrl+Numpad3"
+help = "Banked curves: 0.5 % less bank on the selected bend (0 = level across)."
+
+[[setting]]
 name = "place curve sticks"
 default = "Ctrl+Numpad5"
 help = "Road curves: plants a stick on every ring of the selected road's curves, in the first colour with no sticks (through the game's own stick tool). Undo removes them."
@@ -191,6 +201,11 @@ default = "5"
 help = "Metres between the numbered rings along a curve (1 to 100)."
 
 [[setting]]
+name = "follow curves"
+default = "Ctrl+F"
+help = "Switches blades follow curves on / off while playing: the grade hold, the game's grade grid and its contours follow this mod's road curves (and bank), or the straight lines between sticks again."
+
+[[setting]]
 name = "blades follow curves"
 default = "off"
 help = "on: the game's grade hold (and grade grid) follow this mod's road curves (and bank) instead of the straight lines between sticks, for road colours with a fitted curve. Needs stakeout from = sticks. Pads and straight roads stay the game's."
@@ -198,12 +213,22 @@ help = "on: the game's grade hold (and grade grid) follow this mod's road curves
 [[setting]]
 name = "bank percent"
 default = "0"
-help = "Banked curves: cross-slope in % on every road curve, outside of the curve high (0 = level, up to 20). Drawn on the curves; the grade hold follows it when blades follow curves is on."
+help = "Banked curves: the cross-slope in % a bend starts with, outside of the curve high (0 = level, up to 20). Change one bend with curve bank up / down (Ctrl+Num9 / Ctrl+Num3). Drawn on the curves; the grade hold follows it when blades follow curves is on."
 
 [[setting]]
 name = "bank runoff m"
 default = "20"
-help = "Banked curves: metres of straight before each curve's PC (and after its PT) over which the bank runs in from level (0 to 500)."
+help = "Banked curves: metres over which the bank runs in from level before each curve (and out after it), 0 to 500. Where it sits: bank runoff on tangent."
+
+[[setting]]
+name = "bank runoff on tangent"
+default = "1"
+help = "Banked curves: the share of the runoff on the straight before the PC (and after the PT), the rest on the curve. 1 = all on the straight; 0.67 = the usual highway practice (two thirds on the straight)."
+
+[[setting]]
+name = "road width m"
+default = "6"
+help = "Banked curves: the road width the bank is drawn at (edges, cross bars, the slip's outside-edge rise). Drawing only."
 
 [[setting]]
 name = "survey spacing"

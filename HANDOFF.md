@@ -282,3 +282,19 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
   rest from newer F8 dumps. BUG seen in dump 221012: map EDIT > ADD TO list shows Dear ImGui "Missing PopFont()"
   (mapview.h ~1034, Font RAII object outlives EndPopup); being fixed in another thread (uncommitted 2-line scope fix
   in mapview.h may already be there). After the fix: build, run tests, package.bat, redo the release gate, then tag v0.6.0.
+- 2026-12-13: "follow curves" key (default Ctrl+F) toggles blades follow curves in play (grade hold + the game's grade grid / contours via the 6 sampler hooks); the ini setting is the start state, the key overrides it until the ini value changes. Slip notes: on + N curved colours, or why not. Compiles; NOT built/installed (a peer session was mid-edit on bank.h).
+
+## 2026-12-13: superelevation per bend (built + INSTALLED, UNTESTED in game; TESTING.md S1-S9)
+- bank.h: `Curve.e` per bend (Make takes a bend -> % function; the old one-number Make stays), runoff split by
+  `bank runoff on tangent` (critical stations sLevelIn / sFullIn / sFullOut / sLevelOut), `Edges`, `Span`, `Share`.
+  Overlapping run-offs: a straight line between the two curves' holds (reverse passes level, same-way stays banked;
+  no jump at the PT any more). bank_test: 81 checks.
+- survey_design.cpp: `g_bankE` (BendKey -> %), `g_bank` (one Surface per g_align, built in BuildAlignments, used by
+  PublishBlade, DrawWorld's DrawBank ribbon, the map, the slip's BANK / CROSS rows). Keys `curve bank up / down`
+  (Ctrl+Num9 / Ctrl+Num3, Shift checked in code). File: sibling of the radii file (`BankFile`), read in LoadRadii,
+  written by SaveBank, carried on a new save in FollowSave. Not in .dtdesign exports yet.
+- mapview.h: MapInput `banks` + `roadWidth` replace bankPct / bankRunoff; edges in plan; `DrawBankPanel` (BANK DIAGRAM).
+- Research by a parallel agent: research/superelevation_2026-12-13.md (not merged into the code beyond the 2/3 rule).
+- The installed DLL (and this commit) also carries the peer session's "follow curves" key (Ctrl+F) above: built and
+  installed with it. PLAN.md's parked "AutoTURN lite" section is that session's, left uncommitted.
+

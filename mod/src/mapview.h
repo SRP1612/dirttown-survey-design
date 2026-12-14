@@ -106,7 +106,9 @@ struct MapInput {
     float heading = 0; bool headingOk = false;           // compass degrees: 0 = north = -z, 90 = east = +x
     double e0 = 0, n0 = 0;                               // easting = x + e0, northing = -z + n0
     double roadHalf = 4;
-    double bankPct = 0, bankRunoff = 20;                 // banked curves (bank.h): 0 = none drawn
+    // banked curves (bank.h): one surface per entry of aligns (same order); null or none banked: nothing drawn
+    const std::vector<bank::Surface>* banks = nullptr;
+    double roadWidth = 6;                                // the width the banked edges are drawn at
     uint64_t site = 0;                                   // any value that changes with the site: drops the caches
     bool rect = false; double rx0 = 0, rz0 = 0, rx1 = 0, rz1 = 0;   // the map's rectangle (game x, z) when known: MOVE ALL stays inside
     std::function<bool(float x, float z, float* y)> ground;
@@ -212,7 +214,8 @@ struct MapState {
     // view (kept while the window is shut)
     double cx = 0, cz = 0, ppm = 0;                      // world point at the middle, pixels per metre
     bool placed = false, follow = true;
-    bool contours = true, proposed = true, tint = true, curves = true, tintOrig = false;   // tintOrig: cut / fill vs the original ground
+    bool contours = true, proposed = true, tint = true, curves = true, tintOrig = false;
+    bool bankPanel = false;                              // the superelevation diagram of the selected road   // tintOrig: cut / fill vs the original ground
     int shade = 0;                                       // cut / fill style: 0 classic, 1 smooth (per-vertex), 2 bands
     int bandStep = 1;                                    // band / cut-fill contour step: 0 = 0.1, 1 = 0.25, 2 = 0.5 m
     bool cfContours = false;                             // cut / fill contour lines (with 0 / daylight line emphasised)
@@ -775,6 +778,107 @@ inline void DrawCfContours(ImDrawList* dl, const std::vector<contour::Seg>& segs
     }
 }
 
+// The superelevation diagram of the selected road (as Civil 3D draws one): station along x, the cross-slope of the
+// left and right edges along y (+ = the edge above the centreline; left / right of travel from the road's first
+// stick), the PC / PT of each curve shaded, its level and full-bank stations dashed, and where you stand. Sits in the
+// canvas's bottom right corner (above the cut / fill ramp legend when that shows).
+inline void DrawBankPanel(ImDrawList* dl, const MapInput& in, bool hasSel, size_t selFeature, const ImVec2& a, const ImVec2& b, float lift) {
+    using namespace paper;
+    const float k = S();
+    const float w = std::floor(std::min(460 * k, (b.x - a.x) * 0.62f)), h = std::floor(192 * k);
+    const ImVec2 o(b.x - 10 * k - w, b.y - 10 * k - lift - h), e(o.x + w, o.y + h);
+    dl->AddRectFilled(o, e, IM_COL32(246, 236, 196, 242), 3);
+    dl->AddRect(o, e, kInk, 3, 0, Px(1.5f));
+    const bank::Surface* bs = nullptr; const align::Alignment* al = nullptr;
+    if (hasSel && in.banks && in.aligns)
+        for (size_t i = 0; i < in.aligns->size() && i < in.banks->size(); i++)
+            if ((*in.aligns)[i].feature == selFeature) { al = &(*in.aligns)[i]; bs = &(*in.banks)[i]; }
+    char t[128];
+    {
+        Font f(fBold, kCaps);
+        snprintf(t, sizeof t, "SUPERELEVATION%s%s", al ? "  " : "", al ? al->name.c_str() : "");
+        dl->AddText(ImVec2(o.x + 8 * k, o.y + 5 * k), kInk, t);
+    }
+    if (!bs || !bs->Banked() || !(bs->total > 0.1)) {
+        Font f(fMono, kSmall);
+        const char* why = !al ? "Select a stick of a road with a bend." : "No bank on this road: select a bend and raise its bank (curve bank up, Ctrl+Num9).";
+        dl->PushClipRect(o, e, true);
+        dl->AddText(nullptr, 0, ImVec2(o.x + 8 * k, o.y + 30 * k), kMuted, why, nullptr, w - 16 * k);
+        dl->PopClipRect();
+        return;
+    }
+    // the plot
+    const ImVec2 p0(o.x + 44 * k, o.y + 54 * k), p1(e.x - 10 * k, e.y - 22 * k);
+    const double ym = std::max(2.0, std::ceil(bs->e * 100 + 0.5));
+    const double S0 = 0, S1 = bs->total;
+    auto X = [&](double st) { return float(p0.x + (st - S0) / (S1 - S0) * (p1.x - p0.x)); };
+    auto Y = [&](double pct) { return float(p0.y + (ym - pct) / (2 * ym) * (p1.y - p0.y)); };
+    dl->PushClipRect(ImVec2(o.x + 1, o.y + 1), ImVec2(e.x - 1, e.y - 1), true);
+    for (auto& c : bs->cv) {                                 // each curve: PC..PT shaded, critical stations
+        if (!(c.e > 0)) continue;
+        dl->AddRectFilled(ImVec2(X(c.sPC), p0.y), ImVec2(X(c.sPT), p1.y), IM_COL32(250, 210, 30, 60));
+        auto vline = [&](double st, ImU32 col, const char* lab, bool top) {
+            if (st < S0 - 1e-6 || st > S1 + 1e-6) return;
+            const float x = X(st);
+            for (float y = p0.y; y < p1.y; y += 6 * k) dl->AddLine(ImVec2(x, y), ImVec2(x, std::min(y + 3 * k, p1.y)), col, Px(1));
+            Font f(fMono, 11.0f);
+            const ImVec2 ts = ImGui::CalcTextSize(lab);
+            dl->AddText(ImVec2(std::floor(x - ts.x * 0.5f), top ? p0.y - ts.y - 1 * k : p1.y + 2 * k), col, lab);
+        };
+        vline(c.sPC, kInk, "PC", true); vline(c.sPT, kInk, "PT", true);
+        vline(c.sLevelIn, kMuted, "lvl", false); vline(c.sLevelOut, kMuted, "lvl", false);
+        if (c.sFullIn <= c.sFullOut + 1e-9 && (c.sFullIn > c.sPC + 0.05 || c.sFullOut < c.sPT - 0.05)) {
+            vline(c.sFullIn, IM_COL32(170, 70, 20, 255), "full", false); vline(c.sFullOut, IM_COL32(170, 70, 20, 255), "full", false);
+        }
+    }
+    {                                                         // the axes: 0 and the full banks
+        Font f(fMono, 11.0f);
+        dl->AddLine(ImVec2(p0.x, Y(0)), ImVec2(p1.x, Y(0)), Col(kInk, 0.7f), Px(1));
+        dl->AddRect(p0, p1, Col(kInk, 0.5f));
+        for (double v : {ym, 0.0, -ym}) {
+            snprintf(t, sizeof t, v > 0 ? "+%g%%" : "%g%%", v);
+            const ImVec2 ts = ImGui::CalcTextSize(t);
+            dl->AddText(ImVec2(p0.x - ts.x - 4 * k, Y(v) - ts.y * 0.5f), kMuted, t);
+        }
+        snprintf(t, sizeof t, "0 m"); dl->AddText(ImVec2(p0.x, p1.y + 2 * k), kMuted, t);
+        snprintf(t, sizeof t, "%.0f m", S1); const ImVec2 ts = ImGui::CalcTextSize(t);
+        dl->AddText(ImVec2(p1.x - ts.x, p1.y + 2 * k), kMuted, t);
+    }
+    // the two edges' cross-slopes (outward from the centreline: + = the edge higher)
+    const ImU32 cl = IM_COL32(40, 80, 170, 255), cr = IM_COL32(178, 59, 40, 255);
+    const int n = std::clamp(int(p1.x - p0.x), 20, 600);
+    ImVec2 pl, pr;
+    for (int i = 0; i <= n; i++) {
+        const double st = S0 + (S1 - S0) * i / n, q = bank::Cross(*bs, st) * 100;
+        const ImVec2 l(X(st), Y(q)), r(X(st), Y(-q));
+        if (i) { dl->AddLine(pl, l, cl, Px(2)); dl->AddLine(pr, r, cr, Px(2)); }
+        pl = l; pr = r;
+    }
+    if (in.have) {                                            // where you stand along it
+        bank::Where wh;
+        if (bank::Locate(*bs, in.px, in.pz, &wh) && wh.d < std::max(in.roadHalf, in.roadWidth) && wh.s >= S0 && wh.s <= S1) {
+            const float x = X(wh.s);
+            dl->AddLine(ImVec2(x, p0.y), ImVec2(x, p1.y), kInk, Px(2));
+            Font f(fMonoBold, 11.0f);
+            snprintf(t, sizeof t, "you %.1f%%", std::fabs(bank::Cross(*bs, wh.s)) * 100);
+            dl->AddText(ImVec2(x + 3 * k, p0.y + 1 * k), kInk, t);
+        }
+    }
+    {                                                         // the key: which line is which
+        Font f(fMono, 11.0f);
+        char from[48] = "";
+        if (al && !al->pts.empty() && al->pts.front().n) snprintf(from, sizeof from, " (from %c%d)", al->name.empty() ? '?' : al->name[0], al->pts.front().n);
+        snprintf(t, sizeof t, "left edge%s", from);
+        const float y = o.y + 22 * k;
+        dl->AddLine(ImVec2(o.x + 8 * k, y + 7 * k), ImVec2(o.x + 24 * k, y + 7 * k), cl, Px(2));
+        dl->AddText(ImVec2(o.x + 28 * k, y), kInk, t);
+        const float x2 = o.x + 36 * k + ImGui::CalcTextSize(t).x;
+        dl->AddLine(ImVec2(x2, y + 7 * k), ImVec2(x2 + 16 * k, y + 7 * k), cr, Px(2));
+        dl->AddText(ImVec2(x2 + 20 * k, y), kInk, "right edge");
+    }
+    dl->PopClipRect();
+}
+
 inline void DrawRampLegend(ImDrawList* dl, const MapState& st, const ImVec2& b) {
     using namespace paper;
     const float k = S();
@@ -993,6 +1097,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 Tip("Cut / fill contour lines (red = cut, blue = fill) with the zero (daylight) line bolded.");
             }
             if (Tool("Curves", st.curves, full, &used)) st.curves = !st.curves; Tip("Road bends: PC / PT points and curve rings.");
+            if (Tool("Bank diagram##se", st.bankPanel, full, &used)) st.bankPanel = !st.bankPanel;
+            Tip("Superelevation diagram of the selected road: the cross-slope of its left and right edges along it, with the PC / PT and where each bank starts (level) and is full.");
             static const char* const steps[5] = {"Step auto##step", "Step 0.5##step", "Step 1##step", "Step 2##step", "Step 5##step"};
             st.step = std::clamp(st.step, 0, 4);
             char stepLab[40];                              // the interval asked for, and the one drawn when that is coarser
@@ -1498,15 +1604,38 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (bd.st != align::Tight && bd.st != align::Sharp && bd.st != align::Reduced) continue;
                     dl->AddCircle(P(bd.pi.x, bd.pi.z), 11 * k, bd.st == align::Reduced ? IM_COL32(220, 130, 20, 255) : kRed, 0, Px(2));
                 }
-            if (in.bankPct > 0) {                          // banked curves: ticks on the high side, "bank 4%" mid-curve
+            if (in.banks) {                                // banked curves: the road's edges over each banked span, an arrow to the high side
                 const ImU32 bk = IM_COL32(170, 70, 20, 255);
-                for (auto& al : *in.aligns) {
-                    const bank::Surface bs = bank::Make(al, in.bankPct, in.bankRunoff);
-                    for (auto& t : bank::Ticks(bs, std::max(1.0, 14.0 * k / st.ppm))) {
-                        const ImVec2 p = P(t.x, t.z), q(p.x + float(t.hx) * (3 + 9 * float(t.f)) * k, p.y + float(t.hz) * (3 + 9 * float(t.f)) * k);
-                        if (Inside(p, a, b)) dl->AddLine(p, q, bk, Px(1.6f));
-                    }
+                for (size_t ai = 0; ai < in.banks->size() && ai < in.aligns->size(); ai++) {
+                    const bank::Surface& bs = (*in.banks)[ai];
+                    if (!bs.Banked()) continue;
                     for (auto& c : bs.cv) {
+                        double lo, hi;
+                        if (!bank::Span(bs, c, &lo, &hi)) continue;
+                        const int n = std::clamp(int((hi - lo) * st.ppm / (4 * k)), 2, 200);   // a point every few pixels
+                        ImVec2 pl, pr; bool have = false;
+                        for (int i = 0; i <= n; i++) {
+                            const double s0 = lo + (hi - lo) * i / n;
+                            bank::Edge L, R; double q;
+                            if (!bank::Edges(bs, s0, in.roadWidth * 0.5, &L, &R, &q)) { have = false; continue; }
+                            const float f = float(c.e > 0 ? std::min(1.0, std::fabs(q) / c.e) : 0);
+                            const ImU32 ec = IM_COL32(int(120 + 70 * f), int(110 - 40 * f), int(90 - 70 * f), int(150 + 105 * f));
+                            const ImVec2 sl = P(L.x, L.z), sr = P(R.x, R.z);
+                            if (have) {
+                                if (!Outside(pl, sl, a, b)) dl->AddLine(pl, sl, ec, Px(1.4f + 0.8f * f));
+                                if (!Outside(pr, sr, a, b)) dl->AddLine(pr, sr, ec, Px(1.4f + 0.8f * f));
+                            }
+                            pl = sl; pr = sr; have = true;
+                        }
+                        auto bar = [&](double s0, ImU32 col) {     // the critical stations: a bar across the road
+                            if (s0 < lo - 1e-6 || s0 > hi + 1e-6) return;
+                            bank::Edge L, R;
+                            if (!bank::Edges(bs, s0, in.roadWidth * 0.5, &L, &R)) return;
+                            const ImVec2 sl = P(L.x, L.z), sr = P(R.x, R.z);
+                            if (!Outside(sl, sr, a, b)) dl->AddLine(sl, sr, col, Px(1.6f));
+                        };
+                        bar(c.sLevelIn, Col(kInk, 0.6f)); bar(c.sLevelOut, Col(kInk, 0.6f));
+                        if (c.sFullIn <= c.sFullOut + 1e-9) { bar(c.sFullIn, bk); bar(c.sFullOut, bk); }
                         double x, z, y, tx, tz;
                         if (!bank::At(bs, (c.sPC + c.sPT) * 0.5, &x, &z, &y, &tx, &tz)) continue;
                         const double sx = c.turn > 0 ? tz : -tz, sz = c.turn > 0 ? -tx : tx;   // the outside: the high side
@@ -1516,7 +1645,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         const ImVec2 u{float(sx), float(sz)}, w{-u.y, u.x};
                         dl->AddTriangleFilled(ImVec2(q.x + u.x * 6 * k, q.y + u.y * 6 * k), ImVec2(q.x + w.x * 4 * k, q.y + w.y * 4 * k),
                                               ImVec2(q.x - w.x * 4 * k, q.y - w.y * 4 * k), bk);
-                        char t[32]; snprintf(t, sizeof t, "bank %g%%", std::round(in.bankPct * 10) / 10);
+                        char t[32]; snprintf(t, sizeof t, "bank %g%%", std::round(c.e * 1000) / 10);
                         Tag(dl, ImVec2(q.x + u.x * 10 * k - 20 * k, q.y + u.y * 10 * k - 7 * k), bk, t, taken);
                     }
                 }
@@ -1733,6 +1862,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             dl->AddText(ImVec2(x + w - ts.x * 0.5f, y - 16 * k), kInk, t);
         }
         if (st.tint && st.shade != ShadeClassic) DrawRampLegend(dl, st, b);
+        if (st.bankPanel) DrawBankPanel(dl, in, hasSel, selFeature, a, b, st.tint && st.shade != ShadeClassic ? std::floor(56 * k) : 0.0f);
         if (st.edit && hov && ImGui::IsMousePosValid()) {  // the crosshair, and where it points
             const float gap = 4 * k, arm = 16 * k;
             const ImVec2 m = mouse;

@@ -107,6 +107,99 @@ int main() {
         const bank::Surface t = bank::Make(al, 4, 0);
         Near("runoff 0: tangent right before the PC is level", bank::Cross(t, 9.9), 0);
     }
+    // ---- per-curve bank (each bend its own e), runoff share on the tangent, edges
+    {   // the 90 degree bend at 4 %, two thirds of a 20 m runoff on the tangent (AASHTO's usual), the rest on the curve
+        const bank::Surface s = bank::Make(al, 4, 20, 0.67);
+        const auto& c = s.cv[0];                                  // PC at 10, PT at 10 + 15.708
+        Near("runoff 2/3: level at PC - 13.4", c.sLevelIn, 10 - 13.4, 1e-9);
+        Near("runoff 2/3: full bank from PC + 6.6", c.sFullIn, 16.6, 1e-9);
+        Near("runoff 2/3: full bank until PT - 6.6", c.sFullOut, 10 + 5 * align::kPi - 6.6, 1e-9);
+        Near("runoff 2/3: level again at PT + 13.4", c.sLevelOut, 10 + 5 * align::kPi + 13.4, 1e-9);
+        Near("runoff 2/3: at the PC, 67 % of the bank", bank::Cross(s, 10), -0.04 * 0.67, 1e-9);
+        Near("runoff 2/3: 5 m before the PC, 42 %", bank::Cross(s, 5), -0.04 * 0.42, 1e-9);
+        Near("runoff 2/3: mid-curve full", bank::Cross(s, 10 + 2.5 * align::kPi), -0.04, 1e-9);
+        double full = 0; const double q = bank::Cross(s, 12, &full);
+        Near("runoff 2/3: the governing curve's bank comes back", full, 0.04, 1e-12);
+        Near("runoff 2/3: share 2 m into the curve", std::fabs(q) / full, (15.4) / 20, 1e-9);
+        // continuity again, with part of the runoff on the arc
+        double worst = 0;
+        for (double z = -6; z <= 6; z += 0.5)
+            for (double x = -5; x < 28; x += 0.05) {
+                bank::Where w; double a, b;
+                if (!bank::Height(s, x, z, &a, &w) || w.d > 5 || !bank::Height(s, x + 0.05, z, &b)) continue;
+                worst = std::max(worst, std::fabs(b - a));
+            }
+        True("runoff 2/3: continuous (under 1 cm per 5 cm)", worst < 0.01);
+        double lo, hi;
+        True("span: covered", bank::Span(s, c, &lo, &hi));
+        Near("span: starts at the road's start (runoff starts before it)", lo, 0, 1e-12);
+        Near("span: ends at the road's end (runoff runs past it)", hi, s.total, 1e-9);
+    }
+    {   // a curve too short for its runoff never reaches full bank: the middle peaks at its share
+        const bank::Surface s = bank::Make(al, 4, 40, 0.5);
+        const double mid = 10 + 2.5 * align::kPi;
+        Near("short curve: peak share at the middle", bank::Cross(s, mid), -0.04 * (2.5 * align::kPi + 20) / 40, 1e-9);
+        True("short curve: never full", std::fabs(bank::Cross(s, mid)) < 0.04);
+    }
+    {   // edges: 3 m either side at the design height; the outside (right of travel on a left turn) is high
+        const bank::Surface s = bank::Make(al, 6, 20);
+        const double mid = 10 + 2.5 * align::kPi;
+        bank::Edge L, R; double q = 0;
+        True("edges: found", bank::Edges(s, mid, 3, &L, &R, &q));
+        Near("edges: cross-slope -6 % (left low)", q, -0.06, 1e-12);
+        Near("edges: outside (right) +18 cm", R.y - 10.5, 0.18, 1e-9);
+        Near("edges: inside (left) -18 cm", L.y - 10.5, -0.18, 1e-9);
+        Near("edges: outside edge 13 m from the centre (R 10 + 3)", std::hypot(R.x - 10, R.z - 10), 13, 1e-9);
+        double h = NAN;
+        bank::Height(s, R.x, R.z, &h); Near("edges: the surface agrees at the outside edge", h, R.y, 1e-9);
+        bank::Height(s, L.x, L.z, &h); Near("edges: the surface agrees at the inside edge", h, L.y, 1e-9);
+        True("edges: in the runoff", bank::Edges(s, 5, 3, &L, &R, &q));
+        Near("edges: 5 m before the PC, 75 % of 6 %", q, -0.045, 1e-12);
+        bank::Height(s, R.x, R.z, &h); Near("edges: the surface agrees in the runoff", h, R.y, 1e-9);
+    }
+    {   // reverse curves with their own banks: 3 % then 6 %
+        const auto r = A(F({{0, 0, 10}, {30, 0, 10}, {30, 30, 10}, {60, 30, 10}}), 10);
+        const bank::Surface s = bank::Make(r, [](const align::Bend& b) { return b.n == 2 ? 3.0 : 6.0; }, 20);
+        Near("per curve: the surface's largest bank", s.e, 0.06, 1e-12);
+        Near("per curve: first curve's own bank", s.cv[0].e, 0.03, 1e-12);
+        Near("per curve: second curve's own bank", s.cv[1].e, 0.06, 1e-12);
+        Near("per curve: first curve full at 3 %", bank::Cross(s, s.cv[0].sPC + 1), -0.03, 1e-12);
+        Near("per curve: second curve full at 6 %, other side", bank::Cross(s, s.cv[1].sPC + 1), 0.06, 1e-12);
+        const double m = (s.cv[0].sPT + s.cv[1].sPC) * 0.5;      // 5 m from each: 75 % of each, opposite ways
+        Near("per curve: middle of the short tangent: halfway from -3 % to +6 %", bank::Cross(s, m), 0.015, 1e-12);
+        // it passes through level once between them, nearer the gentler curve
+        double prev = bank::Cross(s, s.cv[0].sPT), zero = NAN;
+        for (double st = s.cv[0].sPT; st <= s.cv[1].sPC; st += 0.01) {
+            const double q = bank::Cross(s, st);
+            if (prev < 0 && q >= 0 && std::isnan(zero)) zero = st;
+            prev = q;
+        }
+        True("per curve: passes through level between the curves", std::isfinite(zero));
+        Near("per curve: level point a third of the way, nearer the 3 % curve", zero - s.cv[0].sPT, 10.0 / 3, 0.02);
+        double worst = 0, last = bank::Cross(s, 0);
+        for (double st = 0; st <= s.total; st += 0.01) { const double q = bank::Cross(s, st); worst = std::max(worst, std::fabs(q - last)); last = q; }
+        True("per curve: the cross-slope has no jumps along the road", worst < 0.0005);
+        // one bend at 0: no bank on it; its neighbour's runoff still reaches over
+        const bank::Surface z = bank::Make(r, [](const align::Bend& b) { return b.n == 2 ? 0.0 : 5.0; }, 20);
+        Near("per curve: a 0 % bend has no full bank of its own", bank::Cross(z, z.cv[0].sPC + 1), 0, 1e-12);
+        Near("per curve: from the level bend straight up to the banked one: halfway", bank::Cross(z, z.cv[0].sPT + 5), 0.025, 1e-12);
+        Near("per curve: far from the banked bend, level", bank::Cross(z, 0), 0, 1e-12);
+        True("per curve: ticks only where banked", !bank::Ticks(z, 1).empty());
+        double lo, hi; True("per curve: a 0 % curve has no span", !bank::Span(z, z.cv[0], &lo, &hi));
+        // everyone at 0 % (the default with no setting): nothing banked, still curved for the blades
+        const bank::Surface n = bank::Make(r, [](const align::Bend&) { return 0.0; }, 20);
+        True("per curve: none banked: curved, not banked", n.Curved() && !n.Banked());
+        Near("per curve: none banked: level everywhere", bank::Cross(n, n.cv[0].sPC + 1), 0, 1e-12);
+    }
+    {   // two left turns with a short tangent between (a broken back): the bank stays on across it
+        const auto r = A(F({{0, 0, 10}, {20, 0, 10}, {30, 10, 10}, {30, 30, 10}}), 10);
+        const bank::Surface s = bank::Make(r, 4, 20);
+        True("same way: two curves, both left", s.cv.size() == 2 && s.cv[0].turn == s.cv[1].turn);
+        const double m = (s.cv[0].sPT + s.cv[1].sPC) * 0.5;
+        double full = 0;
+        Near("same way: still full bank mid-tangent", bank::Cross(s, m, &full), -0.04, 1e-12);
+        Near("same way: governed by 4 %", full, 0.04, 1e-12);
+    }
     printf(g_fail ? "%d FAILED\n" : "all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }
