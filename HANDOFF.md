@@ -264,3 +264,10 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
   files match). <key>_original_ground.source.txt (source/hash/map) written on save, adopted when missing; mismatch ->
   g_egStale (snapshot cleared, no auto capture, Ctrl+L = re-take with .bak). FileHash = FNV-1a 64, cached; stock maps are
   in data.pack (no hash, path + rect only). .dtdesign "source <hash|-> <file>" (still v1; readers skip unknown keys).
+
+## 2026-12-14: release 0.6.0 prepared (commit 64b6b66, pushed; NOT tagged, NOT uploaded)
+- Version 0.6.0 (mod.toml, kModVersion), mod.toml `loader = "4.0"` (minimum; 3.x skips the mod), startup log line
+  "survey_design 0.6.0 on game build ...". Build OK, all unit tests pass. dist\survey_design-0.6.0.zip built.
+- Docs updated for loader 4.0.1 / build 25c7; PLAYER_GUIDE ships (USER_GUIDE kept for an illustrated version).
+- Waiting on the user: TESTING.md "Release 0.6.0 gate", screenshots, Nexus upload (notes in docs\NEXUS_PAGE.md).
+  After the gate passes: `git tag v0.6.0 && git push origin v0.6.0`. Rebuild + re-package if any fix is needed.
