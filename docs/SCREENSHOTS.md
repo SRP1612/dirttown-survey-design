@@ -7,6 +7,33 @@ Save all captures in `docs\images\` using the exact filenames below. Capture at 
 - Ensure original ground is captured on the site so `ORIGINAL` / `CAPTURED` and `vs now / vs original` appear.
 - Keep `hud corner = top left` (default) so the screenshots match the guide text.
 
+## Status (2026-12-14)
+
+Taken from F8 dumps (`shot_ui.jpg` inside each dump zip, debug-dump banner cropped off). An F8 dump is the easiest
+way to take the rest: set the scene, press F8, and note which shot it is.
+
+| # | File | Status | Source dump | Note |
+|---|------|--------|-------------|------|
+| 1 | hero_overview.png | done | 220426 | Flower Hill, bike, every colour; **Nexus main image** |
+| 2 | quick_start_pad.png | **to take** | | 4-stick flat pad, slip showing CUT / FILL, on foot |
+| 3 | survey_slip.png | done | 220802 | slip with CUT 0.15 and GAME / MOD row |
+| 4 | map_overview.png | done (retake optional) | 220855 | Valley contours; no design or legend in it. Better: a site with 2-3 colours, legend showing, one row `(hidden)` |
+| 5 | map_edit.png | done | 221021 | EDIT row, card, curve rings, footer hint |
+| 6 | map_stick_card.png | done | 221021 | R3 card with CUT on ground and original |
+| 7 | world_overlay.png | done (retake optional) | 220802 | under trees, a little dark; posts, labels and a curve visible |
+| 8 | world_overlay_machine.png | done | 220652 | in the loader, red pyramid pad, slip CUT 0.67 (mode everything, not focus) |
+| 9 | volumes_slip.png | **to take** | | Ctrl+B finished: CUT / FILL / NET rows |
+| 10 | map_cutfill_tint.png | **to take** | | EDIT off, cut / fill tint, VS NOW / VS ORIGINAL visible, cursor on a dug spot |
+| 11 | road_curves_world.png | done (retake optional) | 221045 | rings in the world; slip shows stake 4/4, not BEND / T / L. Retake with the bend stick selected |
+| 12 | road_curves_map.png | done | 221021 | rings 1-20 on a curve; no junction |
+| 13 | map_import_list.png | **to take** | | IMPORT panel with 2-3 files, one "made on another map" |
+| 14 | key_card.png | **to take** | | Num. key card |
+
+Do not use dump 221012: the ADD TO list there shows a Dear ImGui "Missing PopFont()" error (bug being fixed).
+Hide the game's job note (top right) if you can; the Balance and control hints are fine.
+
+**Remaining: 2, 9, 10, 13, 14** (and the optional retakes of 4, 7, 11).
+
 ---
 
 ## 1. `images/hero_overview.png`
