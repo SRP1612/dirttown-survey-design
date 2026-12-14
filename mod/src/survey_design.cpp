@@ -21,6 +21,7 @@
 #include "eg.h"
 #include "persave.h"
 #include "bake.h"
+#include "edgesnap.h"
 #include "datadir.h"
 #include "undo.h"
 #include <map>
@@ -1753,7 +1754,7 @@ static void EditKeys(bool have, const double* pos) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
     const bool up = ml->KeyPressed(MOD, "raise stake") && !ctrlDown, down = ml->KeyPressed(MOD, "lower stake") && !ctrlDown;
     const bool level = ml->KeyPressed(MOD, "level colour"), grade = ml->KeyPressed(MOD, "grade road"), undo = ml->KeyPressed(MOD, "undo edit");
-    const bool here = ml->KeyPressed(MOD, "move stake here"), snap = ml->KeyPressed(MOD, "snap to curve") && !ctrlDown;   // Ctrl+Num6 is the bake
+    const bool here = ml->KeyPressed(MOD, "move stake here") && !ctrlDown, snap = ml->KeyPressed(MOD, "snap to curve") && !ctrlDown;   // Ctrl+Num6 is the bake
     const bool rup = ml->KeyPressed(MOD, "curve radius up"), rdn = ml->KeyPressed(MOD, "curve radius down");
     // Ctrl+Num9 / Ctrl+Num3: the loader lets a Ctrl+ key fire with Shift held too, so Shift is checked here
     const bool shiftDown = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
@@ -1761,8 +1762,9 @@ static void EditKeys(bool have, const double* pos) {
     const bool place = ml->KeyPressed(MOD, "place curve sticks");
     const bool bakeK = ml->KeyPressed(MOD, "bake bank to pad") && !shiftDown;
     const bool del = ml->KeyPressed(MOD, "delete stake");
+    const bool edgeK = ml->KeyPressed(MOD, "snap to edge") && !shiftDown;   // Ctrl+Num4 (plain Num4 is move here)
     const bool undoK = undo && !ctrlDown;                     // Ctrl+Num0 is delete
-    if (!(up || down || level || grade || undoK || here || snap || rup || rdn || bup || bdn || place || bakeK || del) || g_typing) return;
+    if (!(up || down || level || grade || undoK || here || snap || edgeK || rup || rdn || bup || bdn || place || bakeK || del) || g_typing) return;
     size_t fi, pi;
     if (!g_design.At(g_stake, &fi, &pi)) return;
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
@@ -1791,6 +1793,16 @@ static void EditKeys(bool have, const double* pos) {
         if (MoveStick(ft.area, q.n - 1, best->p.x, best->p.z, best->p.y, q.id))
             Say("%c%d snapped %.2f m onto %s ring %d%s%s, height %.2f", tag, q.n, bd, on->name.c_str(), best->num,
                 best->tag.empty() ? "" : " ", best->tag.c_str(), best->p.y);
+        return;
+    }
+    if (edgeK) {                                              // a pad stick / road end onto another road's edge (edgesnap.h)
+        if (!ft.pad && pi != 0 && pi + 1 != ft.pts.size()) { Say("Snap to edge: select a pad stick or a road's first or last stick"); return; }
+        const auto h = edgesnap::Nearest(edgesnap::Roads(g_proj, fi), g_roadHalf, q.x, q.z, 30);
+        if (!h.ok) { Say("Snap to edge: no road edge within 30 m (another colour's road, road half width %.1f m)", g_roadHalf); return; }
+        const auto& to = g_design.f[h.feature];
+        if (MoveStick(ft.area, q.n - 1, h.x, h.z, h.y, q.id))
+            Say("%c%d snapped %.2f m onto the %s edge of %s%s, height %.2f", tag, q.n, h.d, h.side > 0 ? "left" : "right",
+                to.name.c_str(), h.atEnd ? " (at its end)" : "", h.y);
         return;
     }
     if (rup || rdn) {                                         // a bend's radius, from a list of round numbers
@@ -2750,6 +2762,7 @@ static void KeysCard(float x, float y) {
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
         {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
+        {"", "snap to edge", "snap onto a road edge"},
         {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"},
         {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
         {"", "curve bank up", "bend bank +0.5 %"}, {"", "curve bank down", "bend bank -0.5 %"}, {"", "place curve sticks", "sticks on every ring"},
