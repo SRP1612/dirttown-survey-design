@@ -178,6 +178,37 @@ static SiteInfo ReadSite() {
     }
     return si;
 }
+// A count of "site '<name>' loaded" lines written to the game's log since the mod started (the menu is site 'start').
+// The game can reuse the site's memory for the next map, so a new pointer alone misses "back to the menu, new game".
+// Reads only what was appended since the last call (at most every 500 ms); a new log file starts at its end.
+static unsigned SiteLoads() {
+    static unsigned loads = 0; static std::string file; static LONGLONG at = -1; static ULONGLONG next = 0; static std::string part;
+    const ULONGLONG now = GetTickCount64();
+    if (now < next) return loads;
+    next = now + 500;
+    const std::string path = NewestLog();
+    if (path.empty()) return loads;
+    HANDLE h = CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return loads;
+    LARGE_INTEGER size{}; GetFileSizeEx(h, &size);
+    if (path != file || at < 0 || size.QuadPart < at) {                // first look, a new log, or a rewritten one: from its end
+        const bool fresh = !file.empty() && path != file;              // a new run's log: whatever it already holds is new
+        file = path; at = fresh ? 0 : size.QuadPart; part.clear();
+    }
+    if (size.QuadPart > at) {
+        LARGE_INTEGER p; p.QuadPart = at; SetFilePointerEx(h, p, nullptr, FILE_BEGIN);
+        char buf[65536]; DWORD got = 0;
+        while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) { part.append(buf, got); at += got; }
+        size_t pos = 0, e;
+        while ((e = part.find('\n', pos)) != std::string::npos) {
+            const std::string l = part.substr(pos, e - pos); pos = e + 1;
+            if (l.find("site '") != std::string::npos && l.find("' loaded in") != std::string::npos) loads++;
+        }
+        part.erase(0, pos);
+    }
+    CloseHandle(h);
+    return loads;
+}
 // the save the game has open: the last "save: loaded ... from <path>" or "save: wrote <path> at" in the newest log
 static std::string CurrentSave() {
     std::string path = NewestLog();
@@ -1472,6 +1503,11 @@ static void Update(uintptr_t site) {
         if (!note.empty()) Say("%s", note.c_str());
     }
     static ULONGLONG s_siteCheckUntil = 0, s_nextSiteCheck = 0;
+    static unsigned s_loads = SiteLoads();
+    if (const unsigned n = SiteLoads(); n != s_loads) {        // a map (or the menu) loaded, even at the same address
+        s_loads = n;
+        if (site == g_site) { ml->Log(MOD, "site: a new load at the same address: closing the map, resetting"); g_site = 0; }
+    }
     if (site != g_site) { s_siteCheckUntil = GetTickCount64() + 30000; g_siteSince = GetTickCount64(); }
     if (GetTickCount64() < s_siteCheckUntil && GetTickCount64() >= s_nextSiteCheck && site == g_site) {
         s_nextSiteCheck = GetTickCount64() + 2000;           // the log names the site late: reload its files when it does
