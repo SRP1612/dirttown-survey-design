@@ -1,4 +1,6 @@
-// gamefn.h - the game's own stick object and functions (static RE: research/stick_functions.md, build 5c25 only).
+// gamefn.h - the game's own stick object and functions (static RE: research/stick_functions.md; addresses per game
+// build below, keyed by the loader's game_id: 5c25 from that research, 25c7 by the same byte patterns
+// (research/blade_follow_2026-12-13.md). The probe's struct offsets (tick, take flag) are 5c25's: a log line only.
 // Step 1 of its test plan, read only:
 //   T0  the object g = areas - 0x1610: its tick must rise, its height step must read 0.02
 //   T1  the derived cache per area (pad triangles, road order) - sizes logged
@@ -13,15 +15,20 @@ inline bool g_ok = false;                    // the build matches and the patter
 using HeightFn = bool (*)(void* g, int area, float x, float z, float* out, float* dhdx, float* dhdz);
 inline HeightFn g_height = nullptr;
 
-constexpr uint32_t kHeight = 0xC68790;       // DesignHeightForArea, pattern at fn+0
+// DesignHeightForArea(g, area, x, z, &h, &gx, &gz); RebuildAreaCache(g, area): after the mod moves a stick's x / z;
+// RequestStickEdit(g, &op): what the stick tool calls per click. Patterns: height fn+0 (up to a rel8) and fn+11,
+// rebuild fn+0, edit fn+0 and fn+0x18 (which holds the take flag's offset, g+0x1630A in 5c25, g+0x15CAA in 25c7).
+struct FnBuild { const char* id; uint32_t height, rebuild, edit; const char* editPat2; };
+inline const FnBuild kFnBuilds[] = {
+    { "5c25db8fe242", 0xC68790, 0x1105410, 0x1105C20, "0fb63a4889cb4889d680b90a63010000" },
+    { "25c710534b58", 0xCD0910, 0x1170210, 0x1170A20, "0fb63a4889cb4889d680b9aa5c010000" },
+};
+inline uint32_t kHeight = 0, kRebuild = 0, kEdit = 0;
 constexpr const char* kHeightPat = "4883ec4831c083fa0777";   // up to the rel8 wildcard
 constexpr const char* kHeightPat2 = "89d2c5fa115c24204c8d813c1a0000";   // after it (fn+11)
-constexpr uint32_t kRebuild = 0x1105410;     // RebuildAreaCache(g, area): after the mod moves a stick's x / z
 constexpr const char* kRebuildPat = "56534881ec880000004863f24889cb488d4c2420";
-
-constexpr uint32_t kEdit = 0x1105C20;        // RequestStickEdit(g, &op): what the stick tool calls per click
 constexpr const char* kEditPat = "415741564154555756534881ec500100";        // fn+0
-constexpr const char* kEditPat2 = "0fb63a4889cb4889d680b90a63010000";       // fn+0x18
+inline const char* kEditPat2 = "";                                          // fn+0x18, per build
 using RebuildFn = void (*)(void* g, int area);
 using EditFn = bool (*)(void* g, const void* op);
 inline RebuildFn g_rebuild = nullptr;
@@ -43,10 +50,14 @@ enum Kind : uint8_t { kPlant = 0, kPull = 1, kSteps = 2, kMode = 3, kClear = 4 }
 inline bool Init(const MLApi* ml, const char* mod) {
     using namespace dtg;
     g_ok = false; g_height = nullptr; g_rebuild = nullptr; g_edit = nullptr;
-    if (!g_b || !g_ib || strcmp(g_b->id, "5c25db8fe242") != 0) {
-        if (ml) ml->Log(mod, "gamefn: not build 5c25: the game's stick functions are off");
+    const char* id = ml && ml->version >= 3 && ml->game_id ? ml->game_id : "";
+    const FnBuild* fb = nullptr;
+    for (auto& r : kFnBuilds) if (!strcmp(r.id, id)) fb = &r;
+    if (!fb || !g_ib) {
+        if (ml) ml->Log(mod, "gamefn: game build %s is not one this mod knows: the game's stick functions are off", *id ? id : "(none)");
         return false;
     }
+    kHeight = fb->height; kRebuild = fb->rebuild; kEdit = fb->edit; kEditPat2 = fb->editPat2;
     const bool h = Is(kHeight, kHeightPat) && Is(kHeight + 11, kHeightPat2);
     const bool r = Is(kRebuild, kRebuildPat);
     const bool e = Is(kEdit, kEditPat) && Is(kEdit + 0x18, kEditPat2);

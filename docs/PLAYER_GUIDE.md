@@ -48,6 +48,9 @@ Edit it in Notepad and save; the game picks up changes within a second. The ones
 | `road curves` | `on` | The curve guide on roads |
 | `curve radius` | `15` | Radius in metres a new bend starts with |
 | `curve stick spacing` | `5` | Metres between the numbered rings along a curve (1 to 100) |
+| `blades follow curves` | `off` | `on`: the game's grade hold follows the road curves (and bank) instead of the straight lines between sticks |
+| `bank percent` | `0` | Cross-slope on road curves, outside high (0 to 20 %) |
+| `bank runoff m` | `20` | Metres of straight before and after a curve over which the bank runs in |
 | `origin easting`, `origin northing` | `0` | False origin added to your coordinates |
 
 ### Where your files are
@@ -231,6 +234,23 @@ one at the **PT**. A road needs 3 or more sticks to get a curve.
 The radius you choose for a bend is kept per site in `<output folder>\<site>_curve_radii.txt`, so it survives a restart.
 The radius keys are meant for grade sticks (`stakeout from = sticks`), not design files. Both colours count towards
 the game's limit of 256 sticks per colour. Set `road curves = off` to hide the guide.
+
+### Blades that follow the curves, and banked turns (new in 0.6)
+
+The game's grade hold steers a blade or bucket to the game's surface: straight lines between sticks, level
+across. Set `blades follow curves = on` and, for every road colour with a curve, the hold follows the mod's
+alignment instead: along the arcs (rising evenly from the PC's height to the PT's) and straight on the tangents.
+Engage the hold as usual (the machine's **Hold grade** control, with that colour or Nearest); the grade grid and
+the cab's target line follow the same surface. Pads and roads without a curve are left to the game.
+
+`bank percent` tilts every curve: the outside of the curve is higher by that percentage of the distance from the
+centreline (4 % = 4 cm per metre). It runs in from level over `bank runoff m` metres of straight before the PC and
+runs out again after the PT. Orange ticks in the world and on the map point up to the high side, with a
+"bank 4%" label mid-curve. A machine whose hold tilts its blade follows the cross-slope; one that only raises and
+lowers holds the height at the blade's centre.
+
+Needs `stakeout from = sticks`. If CAEG Smooth Grading is installed, it still smooths the colours this mod leaves
+alone.
 
 ### Forks and junctions
 
