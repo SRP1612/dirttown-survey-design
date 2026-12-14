@@ -16,6 +16,22 @@
   selected bend's BANK (and the outside edge's rise) and CROSS, the design cross-slope where you stand. Reverse
   curves on a short straight go straight from one bank to the other (passing level); curves turning the same way
   stay banked between. The blade hook follows each bend's own bank.
+- **Bank from a design speed.** New settings `design speed kmh` (0 = off) and `bank max percent` (8): every bend you
+  have not banked yourself gets the bank highway practice gives its radius at that speed (R min = V² / (127 (e max
+  + f)), flatter curves less, rounded up to 0.5 %). The slip's BANK row says `auto` or `set` and warns
+  "R below min for 40 km/h (R min 51 m)". Your own banks win; Ctrl+Num3 once more at a set 0 % puts a bend back to
+  auto. `bank runoff m = 0` now means auto: each curve's runoff from its bank and `road width m` ((W/2) x e / the
+  speed's edge gradient, at least 10 m). The friction and gradient tables are the Green Book's metric values as
+  remembered by the research, not yet checked against the book.
+- **Bake a banked road into a pad.** Ctrl+Num6 (`bake bank to pad`) on a road stick plants pairs of grade sticks
+  along both edges of the road (at `road width m`, on the 0.02 m steps) into the first free colour as a pad: at the
+  ends and grade breaks, and every few metres on curves and run-offs. The game's own grade grid, contours and hold
+  (and players without the mod) then see the banked road. Refused past 256 sticks (it says how many it needed), on
+  a curve tighter than R = W/2 + 1, or where two legs of the road come so close the game's pad triangles would reach
+  across (checked first against the game's triangulation). One undo removes the whole bake. Num6 (snap) no longer
+  fires with Ctrl held.
+- **Banks travel with a shared design.** `.dtdesign` and `.sticks.csv` carry a `bank` column after `radius` (the bank
+  you set, empty when auto / default); Ctrl+J import restores it. A file with banks is `design v3`.
 
 ## 0.6.0 (2026-12-14)
 

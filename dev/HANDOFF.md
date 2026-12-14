@@ -298,3 +298,24 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
 - The installed DLL (and this commit) also carries the peer session's "follow curves" key (Ctrl+F) above: built and
   installed with it. PLAN.md's parked "AutoTURN lite" section is that session's, left uncommitted.
 
+## 2026-12-14: auto bank, bake to pad, banks in shares (built + INSTALLED, UNTESTED in game; TESTING.md S10-S17)
+- Auto bank (bank.h `FMax` / `DeltaMax` / `RMin` / `AutoPct` / `AutoRunoff`; research section 1): settings `design speed
+  kmh` (0 = off) and `bank max percent` (8). survey_design.cpp `BendBank(area, fi, q, R, &how)`: set (g_bankE, or a share
+  file's P::b) > auto (speed > 0) > `bank percent`. Ctrl+Num3 at a set 0 % erases the key (back to auto). Slip BANK row
+  "6.5% auto|set|default" + note "R below min for V km/h (R min N m)". `bank runoff m = 0` = auto per curve
+  ((W/2) e / delta, >= 10 m) via Make's new `runoffFor`. The f / delta tables are UNVERIFIED (research memory).
+- Bake (bake.h, tests/bake_test.cpp): Ctrl+Num6 `bake bank to pad` (snap's Num6 now ignores Ctrl). Stations = ends, every
+  el boundary (grade breaks, PC / PT), critical stations, plus even steps of min(W, sqrt(0.4R), 5) on curves / run-offs,
+  shrunk where the bank twists (W dq/ds N / 9 <= 4 mm: the mod's own rule). Edge pairs from bank::Edges (mitre at
+  un-curved corners), snapped 0.02, 0.5 m gap, pairs near other sticks dropped, > 256 refused with the count, R < W/2+1
+  refused. Offline pad check: bake::Delaunay (own Bowyer-Watson: determinant in-circle + connected cavity; stake::ShapePad
+  made OVERLAPPING triangles on the bake's cyclic quads, so the overlay / map may draw a baked pad's inner lines oddly),
+  hull gap fill, 5 degree peel, one loop; road triangles must use neighbouring pairs, stay within W/2, match
+  bank::Height within 2 cm (worst seen 15.6 mm: 1 cm of it is the 0.02 snap). In game BakeRoad plants through the
+  import's paced planting (g_impBake = the road's name; 64 a frame, pad mode after the first plant, one undo step).
+  RISK: the game's own Bowyer-Watson (circumcentre + r^2, 1e4 super-triangle) on these cocircular pairs is untested -
+  if a baked pad vanishes in game, its outline was not one loop; try staggering left / right stations.
+- Shares: `.dtdesign` v3 / `.sticks.csv` `bank` column after `radius` (only banks the player SET; auto ones are left
+  to the receiver's speed setting). ReadShare takes 5-8 columns, header by name; import sets g_bankE on the new ids
+  and SaveBank()s. Older mods refuse a v3 file with "update the mod".
+- Commits: 1914c89 (auto bank; rebased by another thread from 432754f), 2469085 (bake), 7bfed37 (shares).

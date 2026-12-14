@@ -32,12 +32,15 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Ctrl+Numpad 8 | `curve radius up` | Bigger radius for the selected bend *(new in 0.4)* |
 | Ctrl+Numpad 2 | `curve radius down` | Smaller radius for the selected bend *(new in 0.4)* |
 | Ctrl+Numpad 5 | `place curve sticks` | Plant a stick on every ring of the selected road's curves, in a free colour; undo removes them *(new in 0.4)* |
+| Ctrl+Numpad 9 | `curve bank up` | 0.5 % more bank on the selected bend (outside of the curve up) *(new)* |
+| Ctrl+Numpad 3 | `curve bank down` | 0.5 % less bank on the selected bend; at a set 0 % once more: back to auto (design speed) or the default *(new)* |
+| Ctrl+Numpad 6 | `bake bank to pad` | Bake the selected road (curves, banks, run-offs) into a pad of grade sticks along both edges, in a free colour, so the game itself has the banked road; undo removes them *(new)* |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(new in 0.6, experimental)* |
 
 The editing keys (Numpad 8, 2, 5, *, /, 4, 6, 0) work on the game's sticks, with `stakeout from = sticks`.
 
-Blades following the curves and banked turns have no key: they are settings (`blades follow curves`,
-`bank percent`, `bank runoff m`, see the player guide). The hold itself is the game's own **Hold grade** control.
+Blades following the curves and the banks' defaults are settings (`blades follow curves`, `bank percent`,
+`design speed kmh`, `bank max percent`, `bank runoff m` (0 = auto), `road width m`, see the player guide). The hold itself is the game's own **Hold grade** control.
 
 ## While typing a height
 

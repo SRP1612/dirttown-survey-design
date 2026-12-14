@@ -152,6 +152,29 @@ A road colour with 3+ sticks and a ~60-90 degree bend, R 15 or more, `road curve
       back (`sites\<site>\<save>_curve_bank.txt` beside the radii file).
 - [ ] S9. With `blades follow curves = on`: the hold tilts outside-up by each bend's own bank (B5 per bend).
 
+## Superelevation: auto bank, bake to pad, banks in shares (new 2026-12-14; built + installed, not yet tried)
+- [ ] S10. `design speed kmh = 30`: a bend you have not banked (R 50) shows BANK "6.5% auto"; one you set with
+      Ctrl+Num9 shows "... set". A bend of R 15 at 30 km/h: the note "R below min for 30 km/h (R min 29 m)" under BANK.
+      Speed back to 0: unset bends go back to `bank percent` ("default").
+- [ ] S11. On a set bend, Ctrl+Num3 down to 0 % ("level across (bank down again: back to auto)"), once more: "bank back
+      to auto: x%" and the row says auto again. Restart: set banks are back, auto ones follow the speed.
+- [ ] S12. `bank runoff m = 0`: an 8 % curve's ribbon starts ~30 m before the PC on a 6 m road (20 km/h row; less with
+      a smaller bank, never under 10 m). The BANK DIAGRAM's level / full dashes move to match.
+- [ ] S13. Bake: select a stick of a banked road (3+ sticks, one free colour), Ctrl+Num6: "Bake <road>: planting N
+      sticks as <Colour> pad...", then "Baked N sticks into <Colour> pad from <road>; undo removes them". Pairs of
+      sticks along both edges; the game's grade grid / contours (hold that colour's stick tool) show the outside edge
+      high on the curve. modloader.log: "bake <road>: ... offline pad: ... across 0".
+- [ ] S14. Hold that pad colour's grade: the blade follows the bank across the road (vanilla, no blades-follow-curves).
+      Save, reload: the pad is still there. Check the pad looks whole (the game clears a pad whose outline is not one
+      loop; the offline check says one loop, but the game's own handling of the pairs' cyclic quads is untested).
+- [ ] S15. Numpad 0 right after a bake: every baked stick is pulled, the colour empty again.
+- [ ] S16. Refusals: a long winding road -> "refused, needs N sticks, a colour holds 256"; a hairpin with legs a few m
+      apart -> "refused, ... would reach across to another part of the road"; all 8 colours used -> "every colour
+      has sticks". Num6 with Ctrl held does not snap; plain Num6 still snaps.
+- [ ] S17. Ctrl+E with banks set: the .dtdesign says `design v3`, rows of set bends end in ",<bank>"; the .sticks.csv
+      header is colour,mode,x,z,elev,radius,bank. Import it (Ctrl+J twice) in another save: those bends show "set"
+      at the same banks. A file without banks still imports.
+
 ## Map speed (retest)
 - [x ] M2. **Valley** contours: zoomed to ~150 m wide, Step 0.5 should now draw 0.5 m lines (much more detail in the
       "flat" areas). Zoomed further out it now keeps the 0.5 m interval as long as it can (sampling the ground more
