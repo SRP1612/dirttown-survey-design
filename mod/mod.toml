@@ -2,7 +2,7 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.7.1"
+version = "0.7.2"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.0"
@@ -191,6 +191,21 @@ default = "4"
 help = "How far either side of a road's centreline counts as on the road for cut / fill."
 
 [[setting]]
+name = "cut slope"
+default = "2"
+help = "Proposed cut / fill: the side slope (run:rise, 2 = 2:1) from a road shoulder or pad edge UP to the ground where the design is below it. The map's cut / fill tint, proposed contours and volumes (Ctrl+B) follow it out to the daylight line. 0 = none (the design's top only)."
+
+[[setting]]
+name = "fill slope"
+default = "2"
+help = "Proposed cut / fill: the side slope (run:rise, 2 = 2:1) from a road shoulder or pad edge DOWN to the ground where the design is above it. 0 = none."
+
+[[setting]]
+name = "slope reach m"
+default = "15"
+help = "Proposed cut / fill: how far past the edge a side slope is followed before it is cut off (a slope that has not met the ground by then is left short: volumes say so)."
+
+[[setting]]
 name = "road curves"
 default = "on"
 help = "on: each road of 3+ sticks drawn as an alignment: its sticks are PIs, each bend a circular curve (PC to PT), with numbered rings where the real road's sticks go. off: hidden."
@@ -207,7 +222,7 @@ help = "Metres between the numbered rings along a curve (1 to 100)."
 
 [[setting]]
 name = "follow curves"
-default = "Ctrl+F"
+default = "NumpadPlus"
 help = "Switches blades follow curves on / off while playing: the grade hold, the game's grade grid and its contours follow this mod's road curves (and bank), or the straight lines between sticks again."
 
 [[setting]]

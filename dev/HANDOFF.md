@@ -339,3 +339,26 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
   (width of "SHARE") and sets `ToolIndent()` so Tool's wraps line up past it. Rows: VIEW | SHARE (same row when it
   fits, with a divider), SHOW (Step moved next to Contours), EDIT (Edit first; the edit tools follow on that row).
   Button labels unchanged (tests click by label). TESTING.md TB1-TB3.
+
+## 2026-12-14: proposed cut / fill follows curves + side slopes (0.7.2, built + INSTALLED, UNTESTED in game)
+- User screenshot: the map's cut / fill tint followed the straight legs R1-R2-R3, not the dashed curve.
+- `mod\src\proj.h` (new, tests\proj_test.cpp): `proj::Build(g_design, g_bank)` copies the design with each aligned
+  road's points replaced by its curved centreline (bank::At every 1 m, arcs every 0.5 m); `Projection::Height` =
+  bank::Height (grade + bank). Feature order / names kept, so indices match g_design. Rebuilt every frame after
+  BuildAlignments (`BuildProjection`, `g_projSig`).
+- `vol::Surface` now owns the exact-height hook (`SetExact`): applied to the top and to the edge point a side slope
+  starts from (a banked shoulder starts at its own height). Job::SetExact forwards.
+- Map: `MapInput::surface / surfaceSig / cutSlope / fillSlope / slopeReach`; `mapview::SyncSurf` keeps a vol::Surface
+  in MapState; the design grid is sampled with `Surface::At` against the map's ground grid (slopes), and refilled when
+  `st.groundGen` changes (ground grid finished or changed). Hover readout uses the same surface (SLOPE / DESIGN).
+- Volumes (Ctrl+B) and HERE use g_proj; exact = curved road's bank height, else gfn::Height (live sticks).
+- Settings `cut slope` 2, `fill slope` 2, `slope reach m` 15 (0 = none). TESTING.md PC1-PC6.
+
+## 2026-12-14: follow curves key + banked-curve follow check
+- Ctrl+F also got the player out of the machine (F = game's get in / out). Default now `NumpadPlus` (mod.toml, GUIDE.md,
+  SCREENSHOTS.md, CHANGELOG 0.7.2); the player's ini line edited to match (backup %TEMP%\claude\survey_design.ini.bak).
+  Num+ is also the typed-height minus sign, but the toggle is skipped while typing. GUIDE.html not regenerated yet.
+- User test on a banked curve (flower_hill, 1 bend at 11 %): "follows, but not completely". modloader.log: 6/6 hooks,
+  every height call answered by the curve. DesignHeightAt (25c7 0x50E840) is only called from the hooked sampler, so
+  nothing bypasses the hook. D11 grade_hold has tilt_lock and blade tilt +-8.5 deg (11 % = 6.3 deg). Open: what exactly
+  missed (cross-slope vs height, runoff stretch, Tilt lock setting) - asked the user.

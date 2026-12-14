@@ -90,6 +90,9 @@ public:
     }
     const Params& Used() const { return p_; }
     const std::vector<stake::Feature>& Features() const { return f_; }
+    // the exact height of a feature where it has one (the game's surface, a banked curve): the top and the edge
+    // heights the side slopes start from; kept across Set
+    void SetExact(Exact e) { exact_ = std::move(e); }
     bool Slopes() const { return (p_.cutSlope > 0 || p_.fillSlope > 0) && p_.maxReach > 0; }
 
     // the design at any point, side slopes included (they need the ground); false = off the design
@@ -141,7 +144,7 @@ private:
         for (size_t k = 0; k < n; k++) {
             const Prim& pm = prim_[ids[k]];
             if (!pm.pad || x < pm.x0 - 0.01 || x > pm.x1 + 0.01 || z < pm.z0 - 0.01 || z > pm.z1 + 0.01) continue;
-            if (stake::PadTop(f_[pm.feature], x, z, y)) { *feature = pm.feature; return true; }
+            if (stake::PadTop(f_[pm.feature], x, z, y)) { *feature = pm.feature; Refine(pm.feature, x, z, y); return true; }
         }
         double best = p_.roadHalf;
         bool got = false;
@@ -152,7 +155,12 @@ private:
             double t, dist = Near(a, b, x, z, &t);
             if (dist <= best) { best = dist; *feature = pm.feature; *y = a.y + (b.y - a.y) * t; got = true; }
         }
+        if (got) Refine(*feature, x, z, y);
         return got;
+    }
+    void Refine(int f, double x, double z, double* y) const {
+        double ey;
+        if (exact_ && exact_(f, x, z, &ey) && std::isfinite(ey)) *y = ey;   // which feature: ours; its height: exact
     }
     // for a point off the top: the closest pad edge / road shoulder within maxReach
     bool NearestEdge(double x, double z, const int* ids, size_t n, Edge* e) const {
@@ -181,6 +189,7 @@ private:
                 }
             }
         }
+        if (got) Refine(e->feature, e->x, e->z, &e->y);      // a banked road's shoulder: its edge height, not the centre's
         return got;
     }
     // the side slope e.d beyond an edge, over ground g: its height, false once it has met the ground
@@ -197,6 +206,7 @@ private:
     }
 
     Params p_;
+    Exact exact_;
     std::vector<stake::Feature> f_;
     std::vector<Prim> prim_;
     std::vector<int> all_;
@@ -282,11 +292,10 @@ public:
     // complete once Done(); a running total before that
     const Report& Result() const { return r_; }
     const Surface& Design() const { return s_; }
-    void SetExact(Exact e) { exact_ = std::move(e); }   // before Start; kept until changed
+    void SetExact(Exact e) { s_.SetExact(std::move(e)); }   // before Start; kept until changed
     void Cancel() { r_ = Report(); tiles_.clear(); ids_.clear(); tile_ = 0; cell_ = 0; running_ = false; done_ = false; }
 
 private:
-    Exact exact_;
     static constexpr int kTile = 16;
     static constexpr size_t kMaxTiles = 200000;         // about 12 km2 at 0.5 m
     struct Tile { int tx, tz; size_t first, count; };
@@ -304,8 +313,6 @@ private:
         double y = 0;
         float g = 0;
         if (s_.Top(x, z, ids, n, &f, &y)) {
-            double ey;
-            if (exact_ && exact_(f, x, z, &ey) && std::isfinite(ey)) y = ey;   // which feature: ours; its height: exact
             Totals& t = r_.f[f];
             t.cells++; t.area += a;
             if (Surface::Read(ground, x, z, &g, used)) Add(t, g - y, a);

@@ -3,6 +3,20 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## 0.7.2 (GitHub `main` only, not on Nexus yet)
+
+- **Blades follow curves moved to Num+** (was Ctrl+F, which also made you leave the machine: F is the game's
+  get in / out key). An ini that still says `follow curves = Ctrl+F` keeps it: change that line to `NumpadPlus`.
+
+- **Cut / fill follows the curves.** A road with bends was measured along the straight lines between its sticks, so
+  the map's cut / fill tint, proposed contours, volumes (Ctrl+B) and the slip's HERE row showed the corners the
+  curve cuts off and missed the inside of each curve. They now use the proposed road: along its curves (PC to PT),
+  with each bend's bank across it. Pads and roads without bends are unchanged.
+- **Side slopes to daylight.** Past a road shoulder or pad edge the proposed surface now goes up (cut) or down (fill)
+  at 2:1 until it meets the ground, so the tint and volumes show the whole earthwork and where it daylights. New
+  settings `cut slope` and `fill slope` (run:rise, 0 = none) and `slope reach m` (15). The map readout says SLOPE
+  instead of DESIGN on a batter; volumes note slopes cut off at the reach.
+
 ## 0.7.1 (GitHub `main` only, not on Nexus yet)
 
 Development builds since 0.7.0. Each batch pushed to `main` gets its own patch number. Nexus gets them together

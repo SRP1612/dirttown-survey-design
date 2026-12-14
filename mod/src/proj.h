@@ -1,0 +1,78 @@
+// proj.h - the PROPOSED surface for cut / fill: the design as the mod means it, not the game's straight legs.
+//
+// A road with an alignment (align.h / bank.h: 3+ sticks with a bend, or a tie-in) runs along its curves, not along
+// the chords between its sticks: its feature is replaced by points along the curved centreline (every `step` m, and
+// closer on arcs), so every footprint test (stake::Elevation, vol::Surface) follows the curve, and its height at a
+// point is bank::Height (the curve's grade and its bank across). Pads, and roads with no alignment, stay as they are.
+// Feature order and names are kept, so a feature index means the same in the design and in the projection.
+// Pure maths: no game calls. Tested by tests/proj_test.cpp.
+#pragma once
+#include "stakeout.h"
+#include "bank.h"
+#include <vector>
+
+namespace proj {
+
+struct Projection {
+    stake::Design d;                    // the design, curved roads as dense centrelines
+    std::vector<int> bank;              // per feature: index into surf, -1 = none (the design's own surface)
+    std::vector<bank::Surface> surf;
+    // the proposed height of feature f at (x, z) where it has a curved surface; false = use the feature's own
+    bool Height(size_t f, double x, double z, double* y) const {
+        if (f >= bank.size() || bank[f] < 0) return false;
+        return bank::Height(surf[size_t(bank[f])], x, z, y);
+    }
+    bool Curved(size_t f) const { return f < bank.size() && bank[f] >= 0; }
+};
+
+// the centreline of a surface as points from its first stick (station 0) to its last (total): every `step` m on
+// lines, at most every step / 4 or 0.5 m (whichever is larger) on arcs, and always at each element's ends
+inline std::vector<stake::P> Centreline(const bank::Surface& s, double step) {
+    std::vector<stake::P> out;
+    if (s.el.empty() || !(s.total > 0)) return out;
+    if (!(step > 0.05)) step = 1;
+    auto put = [&](double st) {
+        double x, z, y, tx, tz;
+        if (!bank::At(s, st, &x, &z, &y, &tx, &tz)) return;
+        if (!out.empty() && std::hypot(x - out.back().x, z - out.back().z) < 1e-3) return;
+        stake::P q{x, z, y}; out.push_back(q);
+    };
+    for (const auto& e : s.el) {
+        const double a = std::max(e.s0, 0.0), b = std::min(e.s0 + e.len, s.total);
+        if (b < a) continue;
+        const double ds = e.arc ? std::max(step / 4, 0.5) : step;
+        const int n = std::max(1, int(std::ceil((b - a) / ds - 1e-9)));
+        for (int i = 0; i <= n; i++) put(a + (b - a) * i / n);
+    }
+    return out;
+}
+
+// banks: one surface per alignment, built from the design (bank.h Make); feature: each surface's index in d.f
+inline Projection Build(const stake::Design& d, const std::vector<bank::Surface>& banks, double step = 1.0) {
+    Projection p;
+    p.d = d;
+    p.bank.assign(d.f.size(), -1);
+    for (const auto& s : banks) {
+        if (s.feature >= d.f.size() || d.f[s.feature].pad || p.bank[s.feature] >= 0) continue;
+        auto pts = Centreline(s, step);
+        if (pts.size() < 2) continue;
+        p.bank[s.feature] = int(p.surf.size());
+        p.surf.push_back(s);
+        p.d.f[s.feature].pts = std::move(pts);
+        p.d.f[s.feature].ring = 0;
+    }
+    return p;
+}
+
+// the proposed design height at (x, z): stake::Elevation's footprint over the projection, bank::Height on curves
+inline bool Elevation(const Projection& p, double x, double z, double roadHalf, double* y, std::string* on, size_t* feature = nullptr) {
+    if (!stake::Elevation(p.d, x, z, roadHalf, y, on)) return false;
+    for (size_t i = 0; i < p.d.f.size(); i++) if (p.d.f[i].name == *on) {
+        if (feature) *feature = i;
+        double h; if (p.Height(i, x, z, &h) && std::isfinite(h)) *y = h;
+        break;
+    }
+    return true;
+}
+
+}  // namespace proj

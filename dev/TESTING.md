@@ -12,12 +12,12 @@ Per-save files: bend radii, banks and group owners live in `mods\survey_design\s
 ## Release 0.7.0 check (released 2026-12-14; confirm on the shipped zip)
 Anyone testing can tick items here and add notes (what you saw, game build, F8 dump name).
 Install from `dist\survey_design-0.7.0.zip` into the clean game folder (game closed), then:
-- [ ] R0. `modloader.log` has `survey_design: survey_design 0.7.0 on game build 25c710534b58` (startup line).
-- [ ] R1. Map EDIT > ADD TO list opens with no Dear ImGui "Missing PopFont()" box.
-- [ ] R2. Default settings, a road with bends: no banked ribbon or BANK changes appear (bank 0 %, design speed off).
+- [x ] R0. `modloader.log` has `survey_design: survey_design 0.7.0 on game build 25c710534b58` (startup line).
+- [x ] R1. Map EDIT > ADD TO list opens with no Dear ImGui "Missing PopFont()" box.
+- [x ] R2. Default settings, a road with bends: no banked ribbon or BANK changes appear (bank 0 %, design speed off).
 - [ ] R3. Ctrl+Num6 on a 3+ stick road: a pad appears in the first empty colour; one Num0 removes it all; the pad
       does not vanish on save / reload.
-- [ ] R4. **new** The installed `mods\survey_design` has `docs\GUIDE.pdf` and `docs\KEYS.txt`, the README / CHANGELOG
+- [x ] R4. **new** The installed `mods\survey_design` has `docs\GUIDE.pdf` and `docs\KEYS.txt`, the README / CHANGELOG
       open as .txt in Notepad with normal line breaks, and no `dt_survey.py` / `dt_sticks.py` (they are in the
       separate tools zip).
 - [ ] R5. G2, G7, CI1, CI2, CM8, IS3, MA1, MA2, MA6, L1 below.
@@ -40,9 +40,9 @@ build). If G1 or G2 fails, stop and send `<game folder>\mods\modloader.log`.
 - [ ] G7. EXPORT and IMPORT on the map still work (a quick E2 + I2).
 
 ## Clean install (2026-12-13 late)
-- [ ] CI1. Load a site with NO grade sticks (or clear them), Ctrl+J a .dtdesign: no "plant one stick first";
+- [x ] CI1. Load a site with NO grade sticks (or clear them), Ctrl+J a .dtdesign: no "plant one stick first";
       modloader.log says "sticks: ... (none planted yet)"; only the file's colours appear, no stray stick.
-- [ ] CI2. Fresh `mod_configs\survey_design.ini` (delete it): stakeout from = sticks; import and map EDIT work at once.
+- [x ] CI2. Fresh `mod_configs\survey_design.ini` (delete it): stakeout from = sticks; import and map EDIT work at once.
 
 ## Bend radii and owners per save (new; built 2026-12-14, not yet tried)
 Flower Hill, a road colour with a bend.
@@ -64,7 +64,7 @@ Flower Hill, a road colour with a bend.
 - [ ] RX3. `stakeout from = design`, `design file` = that `.dtdesign` (or `.sticks.csv`): it loads, with its radii.
 
 ## Map closing (new; not yet tried)
-- [ ] MC1. Map in EDIT with MOVE ALL on and CLEAR armed: close with the red X. Reopen: view mode, MOVE ALL off,
+- [x ] MC1. Map in EDIT with MOVE ALL on and CLEAR armed: close with the red X. Reopen: view mode, MOVE ALL off,
       CLEAR not armed. Same with the map key (Ctrl+M) and while dragging a stick (the stick is dropped, not moved).
 
 ## Custom maps (new, built + installed 2026-12-13 late, not yet tried)
@@ -125,29 +125,29 @@ Default `output folder` (empty). Nothing should be written to Documents / OneDri
 - [x] I6. **CLEAR** works on the active colour without selecting a stick first.
 
 ## Map: import list, HOW TO SHARE, closing on a new load (installed 2026-12-13 21:18)
-- [ ] IS1. IMPORT lists only files from the last 7 days, each with its date; with older files there, "n older files
+- [x ] IS1. IMPORT lists only files from the last 7 days, each with its date; with older files there, "n older files
       hidden" and ALL FILES (n) show them. Many files: the list scrolls; PLANT twice still plants the file you clicked.
-- [ ] IS2. HOW TO SHARE (next to FILES) opens a slip with the share / import steps; Close shuts it.
-- [ ] IS3. Open the map, quit to the menu: the map closes. Start or load a game: the map is closed and the mouse works
+- [x ] IS2. HOW TO SHARE (next to FILES) opens a slip with the share / import steps; Close shuts it.
+- [x ] IS3. Open the map, quit to the menu: the map closes. Start or load a game: the map is closed and the mouse works
       the game. modloader.log may say "site: a new load at the same address".
 
 ## Map: move all / clear all (new; not yet tried)
-- [ ] MA1. Map > **EDIT** > **MOVE ALL** on, drag the empty map: a ghost of every colour follows with `dE / dN`; let
+- [x ] MA1. Map > **EDIT** > **MOVE ALL** on, drag the empty map: a ghost of every colour follows with `dE / dN`; let
       go: all sticks move together, the game's ghost lines redraw for every colour, heights (marks) unchanged.
-- [ ] MA2. **Num0** once: every stick is back where it was. The selected stick is still selected after the move.
-- [ ] MA3. MOVE ALL off, **Alt**+drag a stick: the whole design moves (not just that stick). Plain drag still moves
+- [x ] MA2. **Num0** once: every stick is back where it was. The selected stick is still selected after the move.
+- [x ] MA3. MOVE ALL off, **Alt**+drag a stick: the whole design moves (not just that stick). Plain drag still moves
       one.
-- [ ] MA4. Right-click or **Esc** during the drag: nothing moves. Drag toward the map edge: the ghost stops at it
+- [x ] MA4. Right-click or **Esc** during the drag: nothing moves. Drag toward the map edge: the ghost stops at it
       ("MAP EDGE").
-- [ ] MA5. A road with a custom curve radius (Ctrl+Num8): after MOVE ALL the radius is the same.
-- [ ] MA6. **CLEAR ALL** once: the line under the map says "press again ... (N sticks in M colours)"; wait 3 s:
+- [x ] MA5. A road with a custom curve radius (Ctrl+Num8): after MOVE ALL the radius is the same.
+- [x ] MA6. **CLEAR ALL** once: the line under the map says "press again ... (N sticks in M colours)"; wait 3 s:
       disarmed. Twice: every stick goes. **Num0**: all come back, each colour still a pad / road as before.
-- [ ] MA7. CLEAR ALL with 100+ sticks: no hitch; other edits during it say "wait, the sticks are being cleared".
+- [x ] MA7. CLEAR ALL with 100+ sticks: no hitch; other edits during it say "wait, the sticks are being cleared".
 
 ## Ctrl+L stop (new; not yet tried)
-- [ ] L1. On a captured site press Ctrl+L twice (re-take starts), then Ctrl+L again after a second: it stops and says
+- [x ] L1. On a captured site press Ctrl+L twice (re-take starts), then Ctrl+L again after a second: it stops and says
       the earlier snapshot is still in use; volumes and map still use the old ground.
-- [ ] L2. Tap Ctrl+L three times fast: the third tap is ignored (re-take keeps running). A tap right after stopping is
+- [x ] L2. Tap Ctrl+L three times fast: the third tap is ignored (re-take keeps running). A tap right after stopping is
       ignored too.
 
 ## Blades follow curves, banked turns (new; not yet tried)
@@ -223,6 +223,20 @@ A road colour with 3+ sticks and a ~60-90 degree bend, R 15 or more, `road curve
       grows to match, and a bake (S13) puts its edge sticks 8 m apart. `bank max percent = 6` with a design speed:
       no auto bank above 6 %.
 
+## Proposed cut / fill follows curves, side slopes (0.7.2, built + installed 2026-12-14, not yet tried)
+A road of 3+ sticks with a bend (e.g. the screenshot's R1-R2-R3), Cut / fill on in the map.
+- [ ] PC1. The tint runs along the dashed curve, `road half width` either side: no tint on the outside corner at the
+      middle stick (the PI), tint on the inside of the curve where the straight legs left it bare.
+- [ ] PC2. Beside the road a band of lighter cut / fill fades out where the 2:1 side slope meets the ground (the
+      daylight line); the readout under the map says SLOPE there, DESIGN on the road.
+- [ ] PC3. Set a bend's bank (Ctrl+Num9): the tint changes across that curve (outside higher: more fill / less cut).
+- [ ] PC4. Ctrl+B volumes: numbers change against 0.7.1 (curve + slopes). `cut slope = 0`, `fill slope = 0` in the
+      ini: the tint stops at the road edge again; volumes match the top only.
+- [ ] PC5. Stand on the curve: HERE matches the map readout. With blades follow curves OFF the slip shows a GAME
+      height beside it on the curve (the game's own straight legs).
+- [ ] PC6. Frame rate with the map open while a machine digs near the design: the tint redraws as the ground changes
+      (slopes follow the ground), without stutter.
+
 ## Map speed (retest)
 - [x] M1. **Valley**, map open, zoomed out: contours appear almost at once (drawn from the original-ground snapshot),
       then settle as live reads finish ("reading the ground N%" goes faster than before). Zoom in / out by a step
@@ -270,18 +284,18 @@ All of these except P1 need two games in one session; we cannot run them ourselv
       game's own log shows no "malformed" or "refused" net lines it did not show before.
 
 ## Map toolbar groups (installed 2026-12-14)
-- [ ] TB1. The toolbar shows muted labels on the left: VIEW (Centre on me, Fit design) | SHARE (Export, Import, Files,
+- [x ] TB1. The toolbar shows muted labels on the left: VIEW (Centre on me, Fit design) | SHARE (Export, Import, Files,
       How to share) on the top row, then SHOW (Contours, Step, Proposed, Cut / fill, ...), then EDIT.
-- [ ] TB2. EDIT is the first button on its row; turned on, Add to / Is / Delete / Clear / Move all / Clear all follow it
+- [x ] TB2. EDIT is the first button on its row; turned on, Add to / Is / Delete / Clear / Move all / Clear all follow it
       on the same row, wrapping under the first button (not under the label).
-- [ ] TB3. A narrow map window: SHARE drops to its own row; wrapped buttons line up past the label column.
-- [ ] TB4. With **Cut / fill** off, Shade and Band are greyed out, and turning Shade / Band / vs now on and off moves
+- [x ] TB3. A narrow map window: SHARE drops to its own row; wrapped buttons line up past the label column.
+- [x ] TB4. With **Cut / fill** off, Shade and Band are greyed out, and turning Shade / Band / vs now on and off moves
       no other button (M3-M5 again on the new layout).
 
 ## Keys card in two columns (built 2026-12-14 06:28, not yet tried)
-- [ ] KC1. Num. (`show keys`): the KEYS card is wider and shorter, two columns (SURVEY, STAKEOUT, EDIT STICKS left;
+- [x ] KC1. Num. (`show keys`): the KEYS card is wider and shorter, two columns (SURVEY, STAKEOUT, EDIT STICKS left;
       ROAD CURVES and OTHER right); every key still listed; the note at the bottom spans the card.
-- [ ] KC2. Keys card and map open together (Num., Ctrl+M), first time the map opens (delete the map's entry in
+- [x ] KC2. Keys card and map open together (Num., Ctrl+M), first time the map opens (delete the map's entry in
       `imgui.ini`, or a fresh install): the map opens right of the card (~840 px in), not over it. With the slip in a
       right-hand corner the map opens near the left edge instead. Screens under ~1400 px wide still centre the map.
 

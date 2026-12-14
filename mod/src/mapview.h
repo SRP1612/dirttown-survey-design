@@ -67,6 +67,7 @@
 #include "align.h"
 #include "bank.h"
 #include "contours.h"
+#include "volumes.h"
 
 namespace mapview {
 
@@ -117,6 +118,14 @@ struct MapInput {
     std::function<bool(size_t feature, double x, double z, double* y)> exact;
     // optional: the original ground (before digging) where captured; the cut / fill tint can measure against it
     std::function<bool(float x, float z, float* y)> original;
+    // optional: the PROPOSED surface the cut / fill tint, the proposed contours and the readout measure against (proj.h:
+    // curved roads as dense centrelines, same feature order as design); null = design. surfaceSig: anything else it
+    // depends on (banks) - a change redraws. exact (above) gives the heights on it, by feature index.
+    const stake::Design* surface = nullptr;
+    uint64_t surfaceSig = 0;
+    // side slopes (run:rise, 0 = none) from the road shoulders / pad edges down or up to the ground, followed at most
+    // slopeReach m: the tint and the proposed contours then show the whole earthwork out to its daylight line
+    double cutSlope = 0, fillSlope = 0, slopeReach = 0;
 };
 
 // what the player did (MapState::events)
@@ -243,6 +252,8 @@ struct MapState {
     uint64_t site = 0;
     Grid ground, groundNext, design, designNext;
     uint64_t designHash = 0, designNextHash = 0;
+    vol::Surface surf; uint64_t surfHash = 0;            // the proposed surface the design grid is sampled from
+    uint64_t groundGen = 0;                              // bumped when the ground grid changes (side slopes follow it)
     std::vector<contour::Seg> egSegs, fgSegs, cfSegs;    // existing, finished, and cut / fill contours
     double egWant = 0, fgWant = 0, egStep = 0, fgStep = 0;   // interval asked for, and used
     double cfWant = 0, cfStep = 0;
@@ -253,7 +264,7 @@ struct MapState {
     void Reset() {                                       // another site: forget the ground and the view
         ground = groundNext = design = designNext = Grid();
         egSegs.clear(); fgSegs.clear(); cfSegs.clear();
-        designHash = designNextHash = 0; egWant = fgWant = egStep = fgStep = cfWant = cfStep = 0;
+        designHash = designNextHash = 0; surfHash = 0; groundGen++; egWant = fgWant = egStep = fgStep = cfWant = cfStep = 0;
         egDirty = fgDirty = cfDirty = cfWasOrig = changed = false; refreshAt = 0; sincePartial = 0;
         placed = false; follow = true;
         drag = StickDrag(); all = AllDrag(); clearAllArm = false; events.clear();
@@ -394,11 +405,11 @@ struct Box {
     double x0 = 1e300, z0 = 1e300, x1 = -1e300, z1 = -1e300;
     bool Ok() const { return x1 >= x0 && z1 >= z0; }
 };
-inline Box Bounds(const stake::Design* d, double roadHalf) {
+inline Box Bounds(const stake::Design* d, double roadHalf, double padM = 0) {
     Box b;
     if (!d) return b;
     for (auto& ft : d->f) {
-        const double m = ft.pad ? 0 : roadHalf;
+        const double m = ft.pad ? padM : roadHalf;
         for (auto& q : ft.pts) { b.x0 = std::min(b.x0, q.x - m); b.z0 = std::min(b.z0, q.z - m); b.x1 = std::max(b.x1, q.x + m); b.z1 = std::max(b.z1, q.z + m); }
     }
     return b;
@@ -497,7 +508,7 @@ inline void UpdateGround(MapState& st, const MapInput& in, const Box& view, doub
         }
         if (!st.groundNext.left) {
             st.ground = std::move(st.groundNext); st.groundNext = Grid();
-            st.egDirty = true; st.cfDirty = true; st.changed = false; st.refreshAt = 0; st.sincePartial = 0;
+            st.egDirty = true; st.cfDirty = true; st.changed = false; st.refreshAt = 0; st.sincePartial = 0; st.groundGen++;
         }
     } else {
         Grid& g = st.ground;
@@ -507,15 +518,43 @@ inline void UpdateGround(MapState& st, const MapInput& in, const Box& view, doub
             if (std::isfinite(v) != std::isfinite(g.y[a]) || std::fabs(v - g.y[a]) > 0.01f) { g.y[a] = v; st.changed = true; }
             if (st.refreshAt >= g.Size()) {
                 st.refreshAt = 0;
-                if (st.changed) { st.egDirty = true; st.cfDirty = true; st.changed = false; }
+                if (st.changed) { st.egDirty = true; st.cfDirty = true; st.changed = false; st.groundGen++; }
                 break;
             }
         }
     }
 }
 
+inline bool Slopes(const MapInput& in) { return (in.cutSlope > 0 || in.fillSlope > 0) && in.slopeReach > 0; }
+inline const stake::Design* Proposed(const MapInput& in) { return in.surface ? in.surface : in.design; }
+
+// the proposed surface (st.surf) up to date with the input; returns its hash (0: no design)
+inline uint64_t SyncSurf(MapState& st, const MapInput& in) {
+    const stake::Design* sd = Proposed(in);
+    if (!sd) { st.surfHash = 0; return 0; }
+    const bool slopes = Slopes(in);
+    uint64_t sh = Hash(*sd, in.roadHalf) ^ (in.surfaceSig * 0x9E3779B97F4A7C15ull);
+    {
+        auto mix = [&](double v) { const unsigned char* p = (const unsigned char*)&v; for (size_t i = 0; i < sizeof v; i++) { sh ^= p[i]; sh *= 1099511628211ull; } };
+        mix(slopes ? in.cutSlope : 0); mix(slopes ? in.fillSlope : 0); mix(slopes ? in.slopeReach : 0); mix(in.exact ? 1 : 0);
+    }
+    if (!sh) sh = 1;
+    if (st.surfHash != sh) {
+        vol::Params pr; pr.roadHalf = in.roadHalf;
+        if (slopes) { pr.cutSlope = in.cutSlope; pr.fillSlope = in.fillSlope; pr.maxReach = in.slopeReach; }
+        st.surf.Set(*sd, pr);
+        if (in.exact) { auto ex = in.exact; st.surf.SetExact([ex](int f, double x, double z, double* y) { return f >= 0 && ex(size_t(f), x, z, y); }); }
+        else st.surf.SetExact(nullptr);
+        st.surfHash = sh;
+    }
+    return sh;
+}
+
 inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, double span, bool fine = false) {
-    Box need = Bounds(in.design, in.roadHalf);
+    const stake::Design* sd = Proposed(in);
+    const bool slopes = Slopes(in);
+    const double reach = slopes ? in.slopeReach : 0;
+    Box need = Bounds(sd, in.roadHalf + reach, reach);
     const Box all = need;
     need.x0 = std::max(need.x0, view.x0); need.z0 = std::max(need.z0, view.z0);
     need.x1 = std::min(need.x1, view.x1); need.z1 = std::min(need.z1, view.z1);
@@ -523,7 +562,8 @@ inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, doub
         st.design = st.designNext = Grid(); st.fgSegs.clear(); st.cfSegs.clear(); st.designHash = st.designNextHash = 0;
         return;
     }
-    const uint64_t h = Hash(*in.design, in.roadHalf);
+    const uint64_t sh = SyncSurf(st, in);
+    const uint64_t h = slopes ? sh ^ (st.groundGen * 0xC2B2AE3D27D4EB4Full + 1) : sh;   // slopes daylight on the ground: redo when it changes
     const double cell = fine ? NiceCell(span / 400, 0.125) : NiceCell(span / 200, 0.25);
     const bool filling = st.designNext.w != 0;
     const Grid& target = filling ? st.designNext : st.design;
@@ -537,13 +577,11 @@ inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, doub
         st.designNext = std::move(g); st.designNextHash = h;
     }
     if (st.designNext.w) {
-        std::string on;
+        const vol::Ground ground = [&st](float x, float z, float* y) { double g; if (!st.ground.At(x, z, &g)) return false; *y = float(g); return true; };
         st.designNext.Fill(std::max(st.designPerFrame, 1), [&](double x, double z) {
-            double y = 0;
-            if (!stake::Elevation(*in.design, x, z, in.roadHalf, &y, &on)) return std::numeric_limits<float>::quiet_NaN();
-            if (in.exact) for (size_t i = 0; i < in.design->f.size(); i++)
-                if (in.design->f[i].name == on) { double ey; if (in.exact(i, x, z, &ey) && std::isfinite(ey)) y = ey; break; }
-            return float(y);
+            vol::Hit hit;
+            if (!st.surf.At(x, z, ground, &hit)) return std::numeric_limits<float>::quiet_NaN();
+            return float(hit.y);
         });
         if (!st.designNext.left) {
             st.design = std::move(st.designNext); st.designNext = Grid();
@@ -1931,9 +1969,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const bool at = moving || hov || in.have;
             const double x = moving ? toX : hov ? P.X(mouse.x) : in.px, z = moving ? toZ : hov ? P.Z(mouse.y) : in.pz;
             float gy = 0; const bool g = at && in.ground && in.ground(float(x), float(z), &gy);
-            double dy = 0; std::string on; const bool d = at && in.design && stake::Elevation(*in.design, x, z, in.roadHalf, &dy, &on);
-            if (d && in.exact) for (size_t i = 0; i < in.design->f.size(); i++)   // the game's surface, as the contours
-                if (in.design->f[i].name == on) { double ey; if (in.exact(i, x, z, &ey) && std::isfinite(ey)) dy = ey; break; }
+            double dy = 0; bool dSlope = false; bool d = false;   // the proposed surface, as the tint and the contours
+            if (at && in.design && SyncSurf(st, in)) {
+                const vol::Ground gr = [&in](float gx, float gz, float* gyy) { return in.ground && in.ground(gx, gz, gyy); };
+                vol::Hit hit; d = st.surf.At(x, z, gr, &hit); dy = hit.y; dSlope = hit.slope;
+            }
             const ImVec2 p = ImGui::GetCursorScreenPos();
             float tx = p.x;
             auto put = [&](const char* label, const char* value, ImU32 col) {
@@ -1950,7 +1990,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     put("ORIG", (snprintf(v, sizeof v, "%.2f", oy), v), kMuted);
                 if (moving) put("MOVED", (snprintf(v, sizeof v, "%.2f m", std::hypot(toX - st.drag.x, toZ - st.drag.z)), v), kRed);
                 else if (d) {
-                    put("DESIGN", (snprintf(v, sizeof v, "%.2f", dy), v), kInk);
+                    put(dSlope ? "SLOPE" : "DESIGN", (snprintf(v, sizeof v, "%.2f", dy), v), kInk);
                     float ref = gy; bool r = g;                   // cut / fill as the tint: vs now, or vs the original
                     if (st.tint && st.tintOrig && in.original) { float o = 0; r = in.original(float(x), float(z), &o) && std::isfinite(o); ref = o; }
                     if (r) put("", CutFill(ref - dy, v, sizeof v), std::fabs(ref - dy) < 0.03 ? IM_COL32(40, 120, 50, 255) : ref > dy ? kRed : IM_COL32(40, 80, 160, 255));

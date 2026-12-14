@@ -13,6 +13,7 @@
 #include "stakeout.h"
 #include "align.h"
 #include "volumes.h"
+#include "proj.h"
 #include "mapview.h"
 #include "gamefn.h"
 #include "mpowner.h"
@@ -35,7 +36,7 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
-static const char* const kModVersion = "0.7.1";             // as mod.toml; written into exports
+static const char* const kModVersion = "0.7.2";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
 
 // ------------------------------------------------------------------ state shared by tick (writes) and frame (reads)
@@ -61,7 +62,7 @@ struct Hud {
     char bendBank[40] = "", bendBankNote[64] = "", bendBankWarn[96] = "";   // warn: "R below min for 40 km/h (R min 50 m)"        // the selected bend's bank: "6.0%", "outside +18 cm at 6 m"
     bool bankHere = false; double bankQ = 0, bankShare = 0, bankUp = 0;   // the design cross-slope where you stand (%, share, compass to the high side)
     // cut / fill: 0 off, 1 measuring, 2 done
-    int vol = 0; float volProg = 0; bool volStale = false; double cut = 0, fill = 0; size_t volMissing = 0;
+    int vol = 0; float volProg = 0; bool volStale = false; double cut = 0, fill = 0; size_t volMissing = 0, volClipped = 0;
     char volFeat[64] = ""; double fcut = 0, ffill = 0; bool volFeatOn = false;
 };
 static Hud g_hud;
@@ -530,6 +531,23 @@ static void BuildAlignments() {
                                     g_bankRunoff, g_bankTan, g_bankRunoff > 0 ? std::function<double(const bank::Curve&)>() : autoRunoff));
     }
 }
+// the PROPOSED surface (proj.h): curved roads along their curves and banks, for the map's cut / fill, volumes and
+// HERE; side slopes (run:rise, 0 = none) out to daylight. Rebuilt with the alignments.
+static proj::Projection g_proj; static uint64_t g_projSig = 0;
+static double g_cutSlope = 2, g_fillSlope = 2, g_slopeReach = 15;
+static void BuildProjection() {
+    g_proj = proj::Build(g_design, g_bank, 1.0);
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&](double v) { const unsigned char* p = (const unsigned char*)&v; for (size_t i = 0; i < sizeof v; i++) { h ^= p[i]; h *= 1099511628211ull; } };
+    for (auto& bs : g_proj.surf) {
+        mix(double(bs.feature)); mix(bs.total); mix(bs.runoff); mix(bs.onTan);
+        for (auto& c : bs.cv) { mix(c.e); mix(c.R); mix(c.len); mix(c.sPC); mix(c.sPT); }
+    }
+    for (auto& ft : g_proj.d.f) for (auto& q : ft.pts) { mix(q.x); mix(q.z); mix(q.y); }
+    g_projSig = h;
+}
+// the proposed height of feature f at (x, z): a curved road's banked surface, else the game's own (live sticks)
+static bool ProposedHeight(size_t f, double x, double z, double* y);
 // "blades follow curves" (bladehook.h): the grade hold takes the curved, banked road surface (bank.h)
 static bool g_follow = false;
 static std::string g_followSetting = "?";                       // the setting as last read: the key overrides it until it changes
@@ -581,19 +599,24 @@ static uint64_t DesignSig() {                                  // changes when a
     uint64_t h = 1469598103934665603ull;
     auto mix = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)p)[i]; h *= 1099511628211ull; } };
     for (auto& ft : g_design.f) { mix(&ft.pad, sizeof ft.pad); for (auto& q : ft.pts) { mix(&q.x, 8); mix(&q.z, 8); mix(&q.y, 8); } }
-    mix(&g_roadHalf, 8);
+    mix(&g_roadHalf, 8); mix(&g_projSig, 8); mix(&g_cutSlope, 8); mix(&g_fillSlope, 8); mix(&g_slopeReach, 8);
     return h;
 }
 static void VolumesKey() {
     if (g_volOn && (g_vol.Running() || DesignSig() == g_volSig)) { g_vol.Cancel(); g_volOn = false; Say("Volumes off"); return; }
     vol::Params pr; pr.roadHalf = g_roadHalf;
-    // live sticks: each cell's height from the game's own design surface (which feature: the mod's footprint)
+    pr.cutSlope = g_cutSlope; pr.fillSlope = g_fillSlope; pr.maxReach = g_slopeReach;
+    // the proposed surface: curved roads along their curves (proj.h), heights banked; elsewhere the game's own
+    // design surface (live sticks; which feature: the mod's footprint). Copied: the job outlives this frame's design.
+    auto pj = std::make_shared<proj::Projection>(g_proj);
     std::vector<int> areaOf; for (auto& ft : g_design.f) areaOf.push_back(ft.area);
-    if (g_live && gfn::g_ok) g_vol.SetExact([areaOf](int f, double x, double z, double* y) {
-        float h; if (f < 0 || f >= (int)areaOf.size() || areaOf[f] < 0 || !gfn::Height(g_areas, areaOf[f], x, z, &h)) return false;
+    const bool live = g_live && gfn::g_ok;
+    g_vol.SetExact([pj, areaOf, live](int f, double x, double z, double* y) {
+        if (f < 0) return false;
+        if (pj->Height(size_t(f), x, z, y)) return true;
+        float h; if (!live || f >= (int)areaOf.size() || areaOf[f] < 0 || !gfn::Height(g_areas, areaOf[f], x, z, &h)) return false;
         *y = h; return true; });
-    else g_vol.SetExact(nullptr);
-    if (!g_vol.Start(g_design, pr)) { Say("Volumes: %s", g_vol.Result().error.empty() ? "nothing to measure" : g_vol.Result().error.c_str()); g_volOn = false; return; }
+    if (!g_vol.Start(g_proj.d, pr)) { Say("Volumes: %s", g_vol.Result().error.empty() ? "nothing to measure" : g_vol.Result().error.c_str()); g_volOn = false; return; }
     g_volOn = true; g_volSig = DesignSig();
     Say("Volumes: measuring cut and fill against the ground...");
 }
@@ -1923,6 +1946,9 @@ static void Update(uintptr_t site) {
         g_e0 = std::clamp(SettingNum("origin easting", 0), -1e9, 1e9); g_n0 = std::clamp(SettingNum("origin northing", 0), -1e9, 1e9);
         g_spacing = float(std::clamp(SettingNum("survey spacing", 0.5), 0.25, 10.0));
         g_roadHalf = std::clamp(SettingNum("road half width", 4), 0.5, 50.0);
+        g_cutSlope = std::clamp(SettingNum("cut slope", 2), 0.0, 20.0);     // run:rise; 0 = no side slope
+        g_fillSlope = std::clamp(SettingNum("fill slope", 2), 0.0, 20.0);
+        g_slopeReach = std::clamp(SettingNum("slope reach m", 15), 0.0, 100.0);
         {
             std::string cv = SettingStr("road curves"); for (auto& ch : cv) ch = (char)tolower((unsigned char)ch);
             g_curves = !(cv == "off" || cv == "no" || cv == "false" || cv == "0");
@@ -2065,6 +2091,7 @@ static void Update(uintptr_t site) {
 
     // stakeout: pick a stake, then distance / bearing to it and the design under you
     BuildAlignments();
+    BuildProjection();
     PublishBlade();
     const bool typingBefore = g_typing;
     TypeKeys();
@@ -2140,7 +2167,7 @@ static void Update(uintptr_t site) {
             g_hud.dist = std::hypot(dx, dz);
             g_hud.bearing = std::fmod(std::atan2(dx, -dz) * 180.0 / 3.14159265358979 + 360.0, 360.0);
             double dy; std::string on;
-            g_hud.here = stake::Elevation(g_design, p[0], p[2], g_roadHalf, &dy, &on);
+            g_hud.here = proj::Elevation(g_proj, p[0], p[2], g_roadHalf, &dy, &on);   // the proposed surface (curves, banks)
             // the game's own height of the feature you stand on (the one HERE uses), to compare the two
             float gh = 0; int onArea = -1;
             for (auto& f2 : g_design.f) if (g_hud.here && f2.name == on) onArea = f2.area;
@@ -2197,7 +2224,7 @@ static void Update(uintptr_t site) {
     if (g_volOn) {
         const auto& r = g_vol.Result();
         g_hud.volStale = g_hud.vol == 2 && DesignSig() != g_volSig;
-        g_hud.cut = r.total.cut; g_hud.fill = r.total.fill; g_hud.volMissing = r.total.missing;
+        g_hud.cut = r.total.cut; g_hud.fill = r.total.fill; g_hud.volMissing = r.total.missing; g_hud.volClipped = r.total.clipped;
         size_t fi, pi;
         if (ns && g_design.At(g_stake, &fi, &pi) && fi < r.f.size() && r.f.size() > 1) {
             g_hud.volFeatOn = true; snprintf(g_hud.volFeat, sizeof g_hud.volFeat, "%s", r.f[fi].name.c_str());
@@ -2685,6 +2712,11 @@ static void MapEdit(const mapview::MapEvent& e) {
         DeleteStick(area, q.n - 1, q.id);
     }
 }
+static bool ProposedHeight(size_t f, double x, double z, double* y) {
+    if (g_proj.Height(f, x, z, y)) return true;
+    float h; if (!g_live || !gfn::g_ok || f >= g_design.f.size() || g_design.f[f].area < 0 || !gfn::Height(g_areas, g_design.f[f].area, x, z, &h)) return false;
+    *y = h; return true;
+}
 static void MapFrame(uintptr_t site, const Hud& h) {
     if (g_mapOpen) {
         double p[3] = {}; const bool have = ml->PlayerPos(site, p) != 0;
@@ -2707,9 +2739,9 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             folder = OutputRoot();
             in.keyExport = kExp; in.keyImport = kImp; in.keyUndo = kUndo; in.folder = folder.c_str();
         }
-        if (g_live && gfn::g_ok) in.exact = [](size_t f, double x, double z, double* y) {   // the game's own surface
-            float h; if (f >= g_design.f.size() || g_design.f[f].area < 0 || !gfn::Height(g_areas, g_design.f[f].area, x, z, &h)) return false;
-            *y = h; return true; };
+        in.exact = ProposedHeight;                         // curved roads banked, else the game's own surface
+        in.surface = &g_proj.d; in.surfaceSig = g_projSig;
+        in.cutSlope = g_cutSlope; in.fillSlope = g_fillSlope; in.slopeReach = g_slopeReach;
         if (!g_egOn && g_eg.Result().Valid() && !g_eg.Result().Empty())
             in.original = [](float x, float z, float* y) { return g_eg.Result().Height(x, z, y); };
         in.ground = [site, rect, m](float x, float z, float* y) {
@@ -2850,6 +2882,7 @@ static void OnFrame(uintptr_t site) {
             Row(dl, "NET", v);
             if (h.volFeatOn) { snprintf(v, sizeof v, "cut %.0f  fill %.0f %s", VolU(h.fcut), VolU(h.ffill), VolUnit()); Row(dl, h.volFeat, v); }
             if (h.volMissing) { char w[96]; snprintf(w, sizeof w, "%zu cells had no ground reading (off the map?)", h.volMissing); Note(w); }
+            if (h.volClipped) { char w[96]; snprintf(w, sizeof w, "side slopes cut off at %g m (%zu cells): more earthwork past that", g_slopeReach, h.volClipped); Note(w); }
             if (h.volStale) Note("Sticks changed since: press volumes again to re-measure.");
         }
         if (g_world && h.design && g_worldNoCam) Row(dl, "WORLD", "no camera yet", kRed);
