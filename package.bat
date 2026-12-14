@@ -25,16 +25,18 @@ mkdir "%STAGE%\survey_design" "%STAGE%\tools" "%STAGE%\docs" || goto :fail
 copy /y "%ROOT%mod\mod.toml" "%STAGE%\survey_design\" >nul || goto :fail
 copy /y "%DLL%" "%STAGE%\survey_design\" >nul || goto :fail
 copy /y "%ROOT%tools\*.py" "%STAGE%\tools\" >nul || goto :fail
-copy /y "%ROOT%docs\KEYS.md" "%STAGE%\docs\" >nul || goto :fail
-copy /y "%ROOT%docs\PLAYER_GUIDE.md" "%STAGE%\docs\" >nul || goto :fail
-copy /y "%ROOT%README.md" "%STAGE%\" >nul || goto :fail
+rem the docs ship as .txt (players open them in Notepad); links to the other docs are renamed to match
+copy /y "%ROOT%docs\KEYS.md" "%STAGE%\docs\KEYS.txt" >nul || goto :fail
+copy /y "%ROOT%docs\PLAYER_GUIDE.md" "%STAGE%\docs\PLAYER_GUIDE.txt" >nul || goto :fail
+copy /y "%ROOT%README.md" "%STAGE%\README.txt" >nul || goto :fail
 copy /y "%ROOT%LICENSE" "%STAGE%\" >nul || goto :fail
-copy /y "%ROOT%CHANGELOG.md" "%STAGE%\" >nul || goto :fail
+copy /y "%ROOT%CHANGELOG.md" "%STAGE%\CHANGELOG.txt" >nul || goto :fail
+powershell -NoProfile -Command "$ErrorActionPreference = 'Stop'; $enc = New-Object System.Text.UTF8Encoding $false; Get-ChildItem -LiteralPath $env:STAGE -Recurse -Filter *.txt | ForEach-Object { $t = [IO.File]::ReadAllText($_.FullName) -replace '\b(KEYS|PLAYER_GUIDE|README|CHANGELOG)\.md\b', '$1.txt' -replace '\r?\n', ([char]13 + [char]10); [IO.File]::WriteAllText($_.FullName, $t, $enc) }" || goto :fail
 
 if exist "%ZIP%" del /q "%ZIP%"
 rem tar (Windows 10+) writes / in the paths; PowerShell 5's Compress-Archive writes \, which some mod managers mishandle
 pushd "%STAGE%" || goto :fail
-"%SystemRoot%\System32\tar.exe" -a -cf "%ZIP%" survey_design tools docs CHANGELOG.md LICENSE README.md || (popd & goto :fail)
+"%SystemRoot%\System32\tar.exe" -a -cf "%ZIP%" survey_design tools docs CHANGELOG.txt LICENSE README.txt || (popd & goto :fail)
 popd
 rmdir /s /q "%STAGE%"
 echo built dist\survey_design-%VERSION%.zip
