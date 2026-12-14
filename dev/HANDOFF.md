@@ -1,7 +1,7 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage).
-Last updated: 2026-12-13, by Claude.
+Last updated: 2026-12-14, by Claude.
 
 ## Environment
 - Repo: https://github.com/SRP1612/dirttown-survey-design (public), branch main. surveys/, backups/, *.save and mod/build/ are git-ignored. `mod\build.bat` and the test scripts expect the loader source at `..\DirtTownModLoader-4.0.1` (next to this folder; GitHub tag v4.0.1). Its SDK is API-identical to 3.0.0 (only comments changed).
@@ -271,6 +271,16 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
   files match). <key>_original_ground.source.txt (source/hash/map) written on save, adopted when missing; mismatch ->
   g_egStale (snapshot cleared, no auto capture, Ctrl+L = re-take with .bak). FileHash = FNV-1a 64, cached; stock maps are
   in data.pack (no hash, path + rect only). .dtdesign "source <hash|-> <file>" (still v1; readers skip unknown keys).
+
+## 2026-12-14: release 0.7.0 (first Nexus release; supersedes the unpublished 0.6.0)
+- Version 0.7.0 (mod.toml, kModVersion, README); CHANGELOG "Unreleased" became 0.7.0 (bank per bend, design speed,
+  bake, banks in shares: experimental). mod.toml `road width m` help no longer says "drawing only" (bake + auto runoff).
+- Built, all unit tests pass, dist\survey_design-0.7.0.zip packaged (includes the PopFont fix).
+- docs/NEXUS_PAGE.md is now git-ignored (kept locally only), updated for 0.7.0 (work-in-progress note, experimental list).
+- dev/TESTING.md "Release 0.7.0 gate" (R0-R3 + G2, G7, CI1, CI2, CM8, IS3, MA1, MA2, MA6, L1), left public so testers
+  can tick items. After the gate: upload to Nexus, then `git tag v0.7.0 && git push origin v0.7.0`.
+- Open: which guide ships (PLAYER_GUIDE.txt in the zip lacks 0.7.0 banks / bake; docs/HOW_TO_GUIDE.md from the guide
+  thread covers them, uncommitted, its PDF is 41 MB) and whether tools\ stays in the main zip.
 
 ## 2026-12-14: release 0.6.0 prepared (commit 64b6b66, pushed; NOT tagged, NOT uploaded)
 - Version 0.6.0 (mod.toml, kModVersion), mod.toml `loader = "4.0"` (minimum; 3.x skips the mod), startup log line

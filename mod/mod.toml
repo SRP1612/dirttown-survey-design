@@ -2,7 +2,7 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.6.0"
+version = "0.7.0"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.0"
@@ -243,7 +243,7 @@ help = "Banked curves: the share of the runoff on the straight before the PC (an
 [[setting]]
 name = "road width m"
 default = "6"
-help = "Banked curves: the road width the bank is drawn at (edges, cross bars, the slip's outside-edge rise). Drawing only."
+help = "Banked curves: the road width in metres: the drawn edges and cross bars, the slip's outside-edge rise, auto runoff (bank runoff m = 0) and the width bake bank to pad plants at."
 
 [[setting]]
 name = "survey spacing"

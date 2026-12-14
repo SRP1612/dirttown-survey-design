@@ -15,3 +15,5 @@ __pycache__/
 mod/tests/build/
 dist/
 .claude/
+# Nexus upload draft: kept local, not published
+docs/NEXUS_PAGE.md

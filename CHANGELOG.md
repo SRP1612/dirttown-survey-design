@@ -1,15 +1,19 @@
 # Changelog
 
-0.6.0 needs Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
+0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## Unreleased (after 0.6.0)
+## 0.7.0 (2026-12-14)
+
+The first release on Nexus Mods; it includes everything in 0.6.0 (not published on its own). The bank, design
+speed and bake features below are new and experimental: built and unit-tested, not yet confirmed in a real game.
+More updates to come.
 
 - **Superelevation: a bank per bend.** Each road bend gets its own bank (cross-slope, outside of the curve high):
   select the bend's stick and press Ctrl+Num9 / Ctrl+Num3 (`curve bank up` / `curve bank down`, 0.5 % steps, 0 to
   12 %); `bank percent` is now the starting value. Kept per save in `<save>_curve_bank.txt` beside the radii. New
   settings `bank runoff on tangent` (1 = all of the runoff on the straight, 0.67 = two thirds as on highways) and
-  `road width m` (6, drawing only). In the world a banked curve shows its two edges at the design height with bars
+  `road width m` (6: the drawn edges, auto runoff and the bake width). In the world a banked curve shows its two edges at the design height with bars
   across, coloured grey (level) to orange (full bank), "level" / "full bank" at the critical stations and
   "bank 6%  R 25  high side ->" mid-curve; the map draws the edges in plan and a BANK DIAGRAM panel (the left and
   right edges' cross-slope along the road, PC / PT, level / full stations, where you stand). The slip shows the

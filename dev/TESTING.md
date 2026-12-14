@@ -7,11 +7,16 @@ Before you start: Num Lock on; load a site with some grade sticks; `stakeout fro
 Status key: **new** = never tried in game; **retest** = changed since you last tried it.
 Everything under Done passed on the old build (5c25db8fe242); G1-G7 check the main parts again on the new one.
 
-## Release 0.6.0 gate (do these before uploading)
-Install from `dist\survey_design-0.6.0.zip` into the clean game folder (game closed), then:
-- [ ] R0. `modloader.log` has `survey_design: survey_design 0.6.0 on game build 25c710534b58` (new startup line).
+## Release 0.7.0 gate (do these before uploading)
+Anyone testing can tick items here and add notes (what you saw, game build, F8 dump name).
+Install from `dist\survey_design-0.7.0.zip` into the clean game folder (game closed), then:
+- [ ] R0. `modloader.log` has `survey_design: survey_design 0.7.0 on game build 25c710534b58` (startup line).
 - [ ] G2, G7, CI1, CI2, CM8, IS3, MA1, MA2, MA6, L1 below.
-Everything else (B*, P*, CM1-7, IS1-2, MA3-7, L2) can ship; B* and P* are marked experimental in the docs.
+- [ ] R1. Map EDIT > ADD TO list opens with no Dear ImGui "Missing PopFont()" box.
+- [ ] R2. Default settings, a road with bends: no banked ribbon or BANK changes appear (bank 0 %, design speed off).
+- [ ] R3. Ctrl+Num6 on a 3+ stick road: a pad appears in the first empty colour; one Num0 removes it all; the pad does
+          not vanish on save / reload.
+Everything else (B*, P*, S*, CM1-7, IS1-2, MA3-7, L2) can ship; B*, P* and S* are marked experimental in the docs.
 
 ## Clean install (2026-12-13 late; do these first)
 - CI1. Load a site with NO grade sticks (or clear them), Ctrl+J a .dtdesign: no "plant one stick first"; modloader.log

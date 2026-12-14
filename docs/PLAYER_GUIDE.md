@@ -542,7 +542,7 @@ Single player is tested. If something misbehaves, turn the feature off again and
 Post on the mod's **Bugs** tab on Nexus Mods. Please give:
 
 1. The game build and the mod version: the first line starting with `survey_design` in
-   `<game folder>\mods\modloader.log` (it reads `survey_design 0.6.0 on game build ...`).
+   `<game folder>\mods\modloader.log` (it reads `survey_design 0.7.0 on game build ...`).
 2. The `modloader.log` file itself (`<game folder>\mods\modloader.log`), attached.
 3. An F8 dump if you can: press **F8** when it goes wrong, then **Esc** menu > **OPEN DUMPS FOLDER**, and attach
    the newest zip.
