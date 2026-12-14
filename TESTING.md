@@ -12,14 +12,14 @@ The game updated on 2026-12-13. The **official Mod Loader 4.0.1** supports this 
 installed mod has addresses for the new build (built 2026-12-13 19:03). Nothing has run on it yet. Move
 **CAEG Smooth Grading** and **Road Stake Grades** out of `mods\` until they are updated (both only work on the old
 build). If G1 or G2 fails, stop and send `<game folder>\mods\modloader.log`.
-- [ ] G1. The game starts with mods on. `modloader.log` starts with `Dirt Town Mod Loader 4.0.1`, has
+- [x] G1. The game starts with mods on. `modloader.log` starts with `Dirt Town Mod Loader 4.0.1`, has
       `game: Dirt Town 0.2.0 25c710534b58`, and no line saying the loader's hooks are not in.
 - [ ] G2. The log has `survey_design: dt_game: game 25c710534b58: ground height on, ... map rectangle on, camera
       the game's render camera` and `gamefn: design height found, rebuild found, stick edit found`.
-- [ ] G3. On foot: the slip (Num.) shows ground and stakeout numbers; **Ctrl+O** lines and posts sit on the sticks.
-- [ ] G4. In a machine (chase and cab view): the overlay stays on the sticks (the camera moved in this build).
-- [ ] G5. Map: covers the whole site (not a small square), contours draw, legend shows the groups.
-- [ ] G6. Ctrl+L says the original ground is already captured (your old snapshots still load). Ctrl+B gives
+- [x] G3. On foot: the slip (Num.) shows ground and stakeout numbers; **Ctrl+O** lines and posts sit on the sticks.
+- [x] G4. In a machine (chase and cab view): the overlay stays on the sticks (the camera moved in this build).
+- [x] G5. Map: covers the whole site (not a small square), contours draw, legend shows the groups.
+- [x] G6. Ctrl+L says the original ground is already captured (your old snapshots still load). Ctrl+B gives
       volumes; Num4 / Num6 on a stick moves it and the game's guide lines redraw.
 - [ ] G7. EXPORT and IMPORT on the map still work (a quick E2 + I2).
 

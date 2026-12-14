@@ -471,7 +471,31 @@ static void TestShadeAndCfContours() {
     CHECK(r.st.cfSegs.empty());
 }
 
+// A finer grid of the same surface must not drop the interval: over the cap, the trace samples coarser first.
+static void TestTraceCappedKeepsInterval() {
+    auto make = [](double cell) {
+        mapview::Grid g; g.Make(-20, -20, 20, 20, cell);
+        for (int j = 0; j < g.h; j++) for (int i = 0; i < g.w; i++) {
+            const double x = g.X(i), z = g.Z(j);
+            g.y[size_t(j) * size_t(g.w) + size_t(i)] = float(0.1 * x + 0.05 * z + std::sin(x * 0.3));
+        }
+        return g;
+    };
+    const mapview::Grid coarse = make(0.25), fine = make(0.125);
+    std::vector<contour::Seg> segs;
+    const size_t coarseN = coarse.Trace(0.25).size();
+    CHECK(fine.Trace(0.25).size() > coarseN);            // the finer grid needs more segments
+    const double got = mapview::TraceCapped(fine, 0.25, coarseN, segs);
+    CHECK(Near(got, 0.25));                               // same interval, on the halved grid
+    CHECK(segs.size() <= coarseN && !segs.empty());
+    const mapview::Grid h = mapview::Halved(fine);
+    CHECK(Near(h.cell, 0.25) && h.X(0) >= fine.X(0) - 1e-9 && h.Z(0) >= fine.Z(0) - 1e-9);
+    CHECK(Near(h.y[0], coarse.y[size_t(std::llround((h.Z(0) - coarse.Z(0)) / 0.25)) * coarse.w + size_t(std::llround((h.X(0) - coarse.X(0)) / 0.25))]));
+    CHECK(mapview::TraceCapped(fine, 0.25, 10, segs) > 0.25);   // a tiny cap still coarsens the interval
+}
+
 int main() {
+    TestTraceCappedKeepsInterval();
     TestGridZoom();
     TestRampAndBands();
     TestShadeAndCfContours();

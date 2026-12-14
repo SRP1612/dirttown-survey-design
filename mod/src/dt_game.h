@@ -40,6 +40,8 @@ inline const Build kBuilds[] = {
     { "48a77946f76f", 32450048, 0xC1B690, "c5d857e4448b81382c0000", 0x1A0EFE0, 0x10F0, 0x15750, 0x15B3C, 0x15BF4, 0x15680 }, // kit_bring.cpp:116-129, kit.cpp:618-626
     { "5c25db8fe242", 32745472, 0xC55750, "c5d857e4448b81582c0000", 0x1A4E620, 0x10F0, 0x15770, 0x15B5C, 0x15C14, 0x156A0 }, // kit_bring.cpp:132-145, kit.cpp:629-637
     { "4b79ec0bbdee", 32819200, 0xC619F0, "c5d857e4448b81582c0000", 0x1A5F160, 0x1110, 0x15790, 0x15B7C, 0x15C34, 0x156C0 }, // kit_bring.cpp:146-159, kit.cpp:639-647
+    { "3c3449b46d64", 33298944, 0xCBD8F0, "c5d857e4448b81582c0000", 0x1AC7760, 0x1110, 0x15110, 0x154EC, 0x155B4, 0x15040 }, // loader 4.0.0 k3c34
+    { "25c710534b58", 33303552, 0xCBD930, "c5d857e4448b81582c0000", 0x1AC8320, 0x1110, 0x15110, 0x154EC, 0x155B4, 0x15040 }, // local loader port (research/port_tools)
 };
 using GroundFn = float (*)(uintptr_t site, float x, float z);   // kit_bring.cpp:367
 using RotFn = float* (*)(float* out, uintptr_t m);              // kit_bring.cpp:57: out = quaternion (x, y, z, w)
@@ -50,7 +52,9 @@ inline uint8_t* g_ib = nullptr;          // the game's image base: ml->game (sdk
 inline const Build* g_b = nullptr;
 inline GroundFn g_ground = nullptr;
 inline RotFn g_rot = nullptr;
-inline bool g_grid = false;              // DtMapRect verified (5c25 only)
+inline bool g_grid = false;              // DtMapRect verified (5c25, 25c7)
+inline uint32_t g_gridShift = 0;         // grid fields +0x18 on 25c7 (ground routine reads grid+0xC4 for the cell, not +0xAC)
+inline uint32_t g_renderCam = 0x35BA0;      // site + this: the render camera (5c25 0x35BA0, 25c7 0x34EC0)
 
 // kit_bring.cpp:163-170: the bytes at rva are `hex`
 inline bool Is(uint32_t rva, const char* hex) {
@@ -154,7 +158,7 @@ inline bool g_gameCam = false;                     // set by DtGameInit when the
 inline bool g_gameCamUsed = false;                 // the last DtCamera read the render camera (not the search's fallback)
 inline bool GameCam(uintptr_t site, DtCam* c) {
     double e[4]; float a[6];
-    __try { memcpy(e, (void*)(site + 0x35BA0), 32); memcpy(a, (void*)(site + 0x35BA0 + 0x20), 24); }
+    __try { memcpy(e, (void*)(site + g_renderCam), 32); memcpy(a, (void*)(site + g_renderCam + 0x20), 24); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     for (int i = 0; i < 3; i++) if (!std::isfinite(e[i])) return false;   // +0x18 is not z in a machine (the machine transform's 4th lane)
     for (int i = 0; i < 6; i++) if (!std::isfinite(a[i])) return false;
@@ -192,13 +196,22 @@ inline bool DtGameInit(const MLApi* ml, const char* mod) {
     // loader finds the grid by "lea r10, [rcx + disp32]" in the height code (luau_bridge.cpp:930); in 5c25's ground
     // routine that is lea r10, [rcx+0x3990] at +0x10F, and the same routine reads every field above at grid+offset
     // (cell +0x0B, ox +0xC4, oz +0xD8, width +0xE4, height +0xF0), all from rcx = site. Those bytes are checked here.
-    g_grid = g_ground && !strcmp(g_b->id, "5c25db8fe242") &&
-             Is(g_b->ground + 0x0B, "c5fa10993c3a0000") && Is(g_b->ground + 0xC4, "442b894c3a0000") &&
-             Is(g_b->ground + 0xD8, "442b81503a0000") && Is(g_b->ground + 0xE4, "448b912c3a0000") &&
-             Is(g_b->ground + 0xF0, "443b81303a0000") && Is(g_b->ground + 0x10F, "4c8d9190390000");
-    g_gameCam = !strcmp(g_b->id, "5c25db8fe242") && Is(0x89A6A7, "498d8424a05b0300");
+    // 25c7 (research/port_tools/dtgame_25c7.py): same routine, every grid field read +0x18 further (the loader's
+    // g_gridShift); the render camera moved to site+0x34EC0 (lea rax, [r12+0x34EC0] at 0x9097F6).
+    if (g_ground && !strcmp(g_b->id, "5c25db8fe242"))
+        g_grid = Is(g_b->ground + 0x0B, "c5fa10993c3a0000") && Is(g_b->ground + 0xC4, "442b894c3a0000") &&
+                 Is(g_b->ground + 0xD8, "442b81503a0000") && Is(g_b->ground + 0xE4, "448b912c3a0000") &&
+                 Is(g_b->ground + 0xF0, "443b81303a0000") && Is(g_b->ground + 0x10F, "4c8d9190390000");
+    if (g_ground && !strcmp(g_b->id, "25c710534b58")) {
+        g_grid = Is(g_b->ground + 0x0B, "c5fa1099543a0000") && Is(g_b->ground + 0xC4, "442b89643a0000") &&
+                 Is(g_b->ground + 0xD8, "442b81683a0000") && Is(g_b->ground + 0xE4, "448b91443a0000") &&
+                 Is(g_b->ground + 0xF0, "443b81483a0000") && Is(g_b->ground + 0x10F, "4c8d9190390000");
+        g_gridShift = 0x18;
+    }
+    if (!strcmp(g_b->id, "5c25db8fe242")) g_gameCam = Is(0x89A6A7, "498d8424a05b0300");
+    if (!strcmp(g_b->id, "25c710534b58")) { g_gameCam = Is(0x9097F6, "498d8424c04e0300"); g_renderCam = 0x34EC0; }
     ml->Log(g_mod, "dt_game: game %s: ground height %s (game+0x%X), machine rotation %s, map rectangle %s, camera %s",
-            g_b->id, g_ground ? "on" : "OFF (routine bytes differ)", g_b->ground, g_rot ? "on" : "off", g_grid ? "on" : "off", g_gameCam ? "the game's render camera (site+0x35BA0)" : "by search (on foot only)");
+            g_b->id, g_ground ? "on" : "OFF (routine bytes differ)", g_b->ground, g_rot ? "on" : "off", g_grid ? "on" : "off", g_gameCam ? "the game's render camera" : "by search (on foot only)");
     return g_ground != nullptr;
 }
 
@@ -252,8 +265,9 @@ inline bool DtMapRect(uintptr_t site, DtMap* out) {
     if (!dtg::g_grid || !site || !out) return false;
     const uintptr_t g = site + 0x3990;
     DtMap d{};
-    if (!dtg::Rd(g + 0x9C, &d.w) || !dtg::Rd(g + 0xA0, &d.h) || !dtg::Rd(g + 0xAC, &d.cell) ||
-        !dtg::Rd(g + 0xBC, &d.ox) || !dtg::Rd(g + 0xC0, &d.oz)) return false;
+    const uint32_t k = dtg::g_gridShift;
+    if (!dtg::Rd(g + k + 0x9C, &d.w) || !dtg::Rd(g + k + 0xA0, &d.h) || !dtg::Rd(g + k + 0xAC, &d.cell) ||
+        !dtg::Rd(g + k + 0xBC, &d.ox) || !dtg::Rd(g + k + 0xC0, &d.oz)) return false;
     // the loader's sanity rules (luau_bridge.cpp:947)
     if (!d.w || !d.h || d.w > 16384 || d.h > 16384 || !(d.cell > 0.01f && d.cell < 100.0f)) return false;
     d.x0 = (double)d.ox * d.cell; d.z0 = (double)d.oz * d.cell;

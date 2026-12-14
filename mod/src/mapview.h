@@ -298,13 +298,33 @@ inline ImU32 BandColour(double dy, double step, double maxDepth = kRampMax) {
     if (!std::isfinite(dy)) return IM_COL32(0, 0, 0, 0);
     return RampColour(QuantizeBand(dy, step), maxDepth);
 }
-// contour a grid at `want`, coarser if that is more than `cap` segments (the draw list's room)
+// every second sample of g (cell * 2, on the same world lattice): half the segments for the same interval
+inline Grid Halved(const Grid& g) {
+    Grid o;
+    if (g.w < 4 || g.h < 4) return o;
+    const long long ei = (g.i0 & 1) ? 1 : 0, ej = (g.j0 & 1) ? 1 : 0;   // first even world index
+    o.cell = g.cell * 2; o.i0 = (g.i0 + ei) / 2; o.j0 = (g.j0 + ej) / 2;
+    o.w = int((g.w - ei + 1) / 2); o.h = int((g.h - ej + 1) / 2);
+    o.y.resize(o.Size());
+    for (int j = 0; j < o.h; j++)
+        for (int i = 0; i < o.w; i++)
+            o.y[size_t(j) * size_t(o.w) + size_t(i)] = g.y[size_t(ej + 2 * j) * size_t(g.w) + size_t(ei + 2 * i)];
+    return o;
+}
+// contour a grid at `want`. Over `cap` segments (the draw list's room): first the same interval on a coarser
+// sampling of the grid (so a finer grid arriving does not drop the interval the player sees), then coarser intervals.
 inline double TraceCapped(const Grid& g, double want, size_t cap, std::vector<contour::Seg>& out) {
+    out = g.Trace(want);
+    if (out.size() <= cap) return want;
+    Grid h1 = Halved(g), h2;
+    if (h1.w) { out = h1.Trace(want); if (out.size() <= cap) return want; h2 = Halved(h1); }
+    if (h2.w) { out = h2.Trace(want); if (out.size() <= cap) return want; }
+    const Grid& c = h2.w ? h2 : h1.w ? h1 : g;
     double iv = want;
     for (int n = 0; n < 8; n++) {
-        out = g.Trace(iv);
-        if (out.size() <= cap) return iv;
         iv = Coarser(iv);
+        out = c.Trace(iv);
+        if (out.size() <= cap) return iv;
     }
     out.resize(cap);
     return iv;
@@ -1563,10 +1583,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                              st.edit ? "  -  drag to move, middle-click deletes" : "  -  click to select");
                 }
             } else {
-                char state[64] = "";
+                char state[128] = "";
                 if (!in.ground) snprintf(state, sizeof state, "no ground height");
                 else if (st.groundNext.w) snprintf(state, sizeof state, "reading the ground %d%%", int(100 - 100 * st.groundNext.left / std::max<size_t>(st.groundNext.Size(), 1)));
-                else if (st.egStep > 0) snprintf(state, sizeof state, "contours every %g m", st.egStep);
+                else if (st.egStep > 0) {
+                    if (st.cfContours && st.cfStep > st.cfWant + 1e-9 && st.cfWant > 0)
+                        snprintf(state, sizeof state, "contours every %g m, C/F lines every %g m (%g too many at this zoom)", st.egStep, st.cfStep, st.cfWant);
+                    else snprintf(state, sizeof state, "contours every %g m", st.egStep);
+                }
                 snprintf(line, sizeof line, "%s%s%s", state, *state ? "  -  " : "",
                          st.edit ? "EDIT: drag to move, right-click adds, middle-click or Delete removes, Num0 undoes"
                                  : "drag to pan, wheel to zoom, click a stick to select it");

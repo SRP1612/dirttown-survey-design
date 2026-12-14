@@ -14,8 +14,19 @@ Last updated: 2026-12-13, by Claude.
 - `mod\src\bank.h` (curved + banked surface, `mod\tests\bank_test.cpp`), `mod\src\bladehook.h` (HookCall on the 6
   calls of the game's design-height sampler, per build: 5c25 and 25c7), settings `blades follow curves`, `bank
   percent`, `bank runoff m`; drawings in DrawWorld and mapview.h. Research: `research\blade_follow_2026-12-13.md`.
-- The game is now build 25c710534b58 (2026-12-13 18:32); loader 3.0.0 does not know it, so frame events do not
-  fire there. Exe copies of both builds: `DT\research\exe\`. In-game items B1-B8 in TESTING.md.
+- 2026-12-14: OFFICIAL loader 4.0.1 (supports 25c7; its table rows are identical to our port) is installed. The local
+  port below is kept only as a backup (research\FromModLoaderRepo\version_4.0.0_local25c7port_backup.dll).
+- The game is now build 25c710534b58 (2026-12-13 18:32). Official loader 4.0.0 does not know it either, so a
+  LOCALLY PORTED loader 4.0.0 is installed (untested in game as of 2026-12-13 evening): source
+  `DT\research\FromModLoaderRepo\src\DirtTownModLoader-4.0.0` (local git; `git diff` = the 25c7 rows in src\kit.cpp
+  and src\kit_bring.cpp), built with its build.bat; official DLL backed up as
+  `DT\research\FromModLoaderRepo\version_4.0.0_official_backup.dll`. Addresses mapped from 3c3449b46d64 (staging2,
+  the build 4.0.0 was made on) by `DT\research\port_tools\port_25c7.py` + `verify_25c7.py` (masked byte patterns; all
+  the loader's own byte checks pass; struct offsets and vtable layout unchanged). When an official loader release
+  knows 25c7, reinstall that instead. dt_game.h now has 3c34 + 25c7 rows; 25c7 grid fields +0x18, render camera at
+  site+0x34EC0 (`port_tools\dtgame_25c7.py`). Exe copies: `DT\research\exe\` (5c25, 25c7) and
+  `DT\research\exe_builds\` (3c34, 25c7). Port tools run with `DT\research\.venv` (pefile, capstone, numpy).
+  CAEG Smooth Grading and Road Stake Grades are third-party DLLs pinned to 5c25: left off. In-game items B1-B8 in TESTING.md.
 
 ## Done and verified in game
 1. `tools\dt_survey.py` — ground survey via the loader's kit_cmd.txt `ground x z` (area / here / shots / map). Output per run in `surveys\<site>_<kind>_<date-time>\`: PNEZD csv, game csv, LandXML TIN, Esri ASCII DEM, PNG, run_info.txt. Whole Valley map at 1 m loaded in Civil 3D.
