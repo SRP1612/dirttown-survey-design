@@ -388,3 +388,9 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
   script now waits for the PDF (msedge exits before writing).
 - Marketing analysis delegated to Gemini 4 Neon (medium): dev/research/marketing_2026-12-14.md and
   docs/NEXUS_PAGE_v2.md (rewritten Nexus description). Review before uploading.
+- Gemini marketing pass done: dev/research/marketing_2026-12-14.md (reviewed; invented download-share % removed) and
+  docs/NEXUS_PAGE_v2.md (git-ignored like NEXUS_PAGE.md; facts checked against GUIDE). Top asks: main image ->
+  blades_follow_curves.jpg; clean hero retake (no "does not fit" note, job list hidden, FOLLOWING CURVES lamp lit);
+  map shot with curved side slopes + Bank diagram; baked pad shot; 10-15 s clips (blade into bank, 4-click pad,
+  import + PLANT).
+- Showcase page published (private): https://claude.ai/artifact/MtLN5MXGCCKKL36Jkwuuu3 ; source dev/showcase/index.html (images = docs/images resized to 1400 wide under img/).
