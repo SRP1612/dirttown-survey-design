@@ -1031,6 +1031,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, Px(2));
                 ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8 * k, 8 * k));
                 if (ImGui::BeginPopup("##addlist")) {
+                  {                                            // scope: the font must pop before EndPopup
                     Font f(fLabel, kLabel);
                     const float rowW = 300 * k, sw = 18 * k;
                     for (int i = -1; i < 8; i++) {
@@ -1048,6 +1049,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             ImGui::GetWindowDrawList()->AddRect(ImVec2(q0.x - sw - 4 * k, cy - 6 * k), ImVec2(q0.x - 4 * k, cy + 6 * k), kInk);
                         }
                     }
+                  }
                     ImGui::EndPopup();
                 }
                 ImGui::PopStyleVar(2);

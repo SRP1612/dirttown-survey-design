@@ -9,6 +9,7 @@
   build: `25c710534b58` and the older `5c25db8fe242`. On an unknown build the address-based features (live sticks,
   design height, camera) turn themselves off with a note in `modloader.log`. The log's first line from the mod reads
   `survey_design 0.6.0 on game build ...`.
+- **Fixed:** the map's ADD TO list showed a Dear ImGui "Missing PopFont()" error box.
 - **`stakeout from` now defaults to `sticks`.** With the old default (`design`, no design file) a fresh install could
   not import, edit on the map or use the edit keys ("Import works on the game's sticks: set stakeout from = sticks").
 - **No need to plant a stick first.** On a site with no grade sticks, import, map editing and the edit keys used to ask
