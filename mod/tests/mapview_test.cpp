@@ -10,6 +10,7 @@
 #include "../src/mapview.h"
 
 #include <cstdio>
+#include <cstring>
 
 using mapview::MapEvent;
 
@@ -471,6 +472,78 @@ static void TestShadeAndCfContours() {
     CHECK(r.st.cfSegs.empty());
 }
 
+// the IMPORT panel: the last 7 days by default, ALL FILES for the rest, in a scrolling region; PLANT's index is into
+// the full list either way
+static ImGuiWindow* ImportsChild() {
+    for (ImGuiWindow* w : GImGui->Windows)
+        if (w->ParentWindow && !w->Hidden && strstr(w->Name, "##survey_design_map/") && strstr(w->Name, "##imports")) return w;
+    return nullptr;
+}
+static bool PlantRow(Rig& r, int i) {                   // click PLANT on the full list's row i, scrolling to it
+    ImGuiWindow* c = ImportsChild();
+    if (!c) return false;
+    const ImGuiID id = ImHashStr("Plant", 0, ImHashData(&i, sizeof i, c->ID));
+    for (float sy = 0; sy <= c->ScrollMax.y + 1; sy += 20) {
+        c->Scroll.y = std::min(sy, c->ScrollMax.y); r.Frame(2);
+        c = ImportsChild(); if (!c) return false;
+        for (float y = c->Pos.y + 2; y < c->Pos.y + c->Size.y; y += 5)
+            for (float x = c->Pos.x + c->Size.x * 0.5f; x < c->Pos.x + c->Size.x; x += 6) {
+                r.Move(ImVec2(x, y));
+                if (GImGui->HoveredId == id) { r.Button(0, true); r.Button(0, false); r.Frame(); return true; }
+            }
+    }
+    return false;
+}
+static void TestImportPanel() {
+    const long long now = 1765600000, day = 86400;
+    mapview::ImportItem a; a.when = now - day;
+    CHECK(mapview::Recent(a, now));
+    a.when = now - 7 * day; CHECK(mapview::Recent(a, now));
+    a.when = now - 7 * day - 1; CHECK(!mapview::Recent(a, now));
+    a.when = now + day; CHECK(mapview::Recent(a, now));           // a clock that is off
+    a.when = 0; CHECK(mapview::Recent(a, now));                   // time not known
+    a.when = now - 30 * day; CHECK(mapview::Recent(a, 0));        // no clock: everything
+
+    Rig r;
+    std::vector<mapview::ImportItem> files;
+    for (int i = 0; i < 12; i++) {                       // newest first: 3 of this week, 9 older
+        mapview::ImportItem it;
+        char n[32]; snprintf(n, sizeof n, "site_%02d.dtdesign", i); it.file = n;
+        it.about = "Flower Hill, 12 sticks: Red road 12"; it.fit = "same terrain"; it.verdict = 1;
+        it.when = i < 3 ? now - i * day : now - (10 + i) * day; it.date = "Dec 1 08:00";
+        files.push_back(it);
+    }
+    r.in.imports = &files; r.in.now = now;
+    CHECK(r.Button("Import##imp"));
+    CHECK(r.st.importOpen && r.Count(MapEvent::ImportScan) == 1);
+    r.Frame(2);
+    ImGuiWindow* c = ImportsChild();
+    CHECK(c != nullptr);
+    if (c) CHECK(c->ScrollMax.y == 0);                   // 3 rows: no scrolling
+    r.Clear();
+    CHECK(PlantRow(r, 2));
+    CHECK(r.Count(MapEvent::Import) == 1 && r.log.back().kind == MapEvent::Import && r.log.back().stake == 2);
+    CHECK(!PlantRow(r, 5));                              // older: not listed
+
+    CHECK(r.Button("All files (12)##impall"));
+    CHECK(r.st.importAll);
+    r.Frame(2);
+    c = ImportsChild();
+    CHECK(c != nullptr);
+    if (c) { CHECK(c->ScrollMax.y > 0); CHECK(c->Size.y <= std::floor(4.5f * 52) + 1); }
+    r.Clear();
+    CHECK(PlantRow(r, 11));                              // the last one, scrolled to
+    CHECK(r.Count(MapEvent::Import) == 1 && r.log.back().stake == 11);
+    CHECK(r.Button("Last 7 days##imp7"));
+    CHECK(!r.st.importAll);
+
+    // the HOW TO SHARE slip opens and closes
+    CHECK(r.Button("How to share##help"));
+    CHECK(r.st.helpOpen);
+    CHECK(r.Button("Close##help"));
+    CHECK(!r.st.helpOpen);
+}
+
 int main() {
     TestGridZoom();
     TestRampAndBands();
@@ -483,6 +556,7 @@ int main() {
     TestDelete();
     TestCancel();
     TestDesignChanges();
+    TestImportPanel();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

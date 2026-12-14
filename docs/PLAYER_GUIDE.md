@@ -346,6 +346,9 @@ numbers. Side slopes are not counted yet (how the game shapes edges is not known
 
 There is nothing else to export. The `import\` folder is only for files other players send you.
 
+The map's **HOW TO SHARE** button opens a short slip with these steps (sending and planting) and the folder's
+path, using your own key settings.
+
 ### Send a design to another player
 
 1. Show the game's sticks (`stakeout from = sticks`) and press **Ctrl+E**.
@@ -359,8 +362,9 @@ There is nothing else to export. The `import\` folder is only for files other pl
    there. A `.sticks.csv` works too.
 2. Load the map it was made for, set `stakeout from = sticks`, and plant one stick with the game's stick tool if you
    have none yet (the mod finds the game's sticks from it).
-3. Open the map (**Ctrl+M**) and press **IMPORT**. A panel lists the files, newest first, each with the map it was
-   made on, its date, its sticks, and a terrain check:
+3. Open the map (**Ctrl+M**) and press **IMPORT**. A panel lists the files saved in the last 7 days, newest first
+   (scroll it when there are many; **ALL FILES** lists the older ones too, and a line says how many are hidden),
+   each with the file's date, the map it was made on, its sticks, and a terrain check:
    - **same terrain** (green): the map's grid and the ground under its sticks match the map you are on.
    - **made on another map / other terrain** (red): another map size, sticks off this map, or ground several metres
      different. Its sticks will not sit right here.
