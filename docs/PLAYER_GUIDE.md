@@ -359,6 +359,40 @@ past 256 in a colour, is skipped, and the final note counts them.
 **Undo.** **Numpad 0** takes the whole import back in one step: the imported sticks are pulled and your old ones
 planted again. Other stick edits wait until an import finishes. In multiplayer only the host can import.
 
+## Multiplayer: who may edit which group (new, untested)
+
+In a session the host's game owns the grade sticks: a guest's stick tool sends each edit to the host, and the
+host's game applies it. The host can now say which players may edit which **group** (stick colour), so guests can
+work on their own design ideas without touching the rest.
+
+**Only the host needs this mod** for it to work: the check runs on the host's game. Nothing changes in single
+player, and nothing is checked until the host turns it on.
+
+1. Host a session, then press **Ctrl+G** (setting `group owners`). The **GROUP OWNERS** panel lists the eight groups.
+2. Press **CHECKING: OFF** to turn it on.
+3. For each group choose **ALL** (anyone may edit it, the default), **HOST** (only you), or player numbers
+   (**1**-**7**: those players, and you). A guest who presses Ctrl+G (with this mod) sees their player number at the top of the panel.
+   The host's own edits are never refused.
+4. Every change is saved at once for this map in `<output>\<site>_owners.txt`, with a copy in `share\`. Send that
+   copy to your guests if they want to see it: they put it in their `import\` folder, and their panel and map
+   legend then show who may edit what.
+
+When the check is on, the map legend shows the owners of each group that is not open to everyone
+(`Blue road 5  edit: host + 1, 3`).
+
+**What a guest sees when an edit is refused:** nothing happens: the stick does not appear, the height does not
+change. The game has no way for the host to send a message back. The host gets a note ("Group owners: player 2's
+stick on Blue refused") and a line in the mod's log.
+
+**Things to know:**
+- Player numbers come from the session in the order guests joined (the host is 0). If someone leaves and rejoins
+  they may get a new number: check the panel and change the group if needed.
+- The mod's own editing keys and map editing stay host-only in multiplayer, as before.
+- It works on the game builds the mod knows (`5c25db8fe242` and `25c710534b58`). On any other build the host's log
+  says "group owners: ... not one this mod knows" and nothing is checked.
+- It has not been tried in a real session yet. Please report how it behaves (Nexus or Discord), with the host's
+  `mods\modloader.log` lines that start with `survey_design: group owners`.
+
 ## Import a Civil 3D design (`dt_sticks.py`)
 
 This writes grade sticks into a save file.
