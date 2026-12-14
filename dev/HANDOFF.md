@@ -394,3 +394,9 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
   map shot with curved side slopes + Bank diagram; baked pad shot; 10-15 s clips (blade into bank, 4-click pad,
   import + PLANT).
 - Showcase page published (private): https://claude.ai/artifact/MtLN5MXGCCKKL36Jkwuuu3 ; source dev/showcase/index.html (images = docs/images resized to 1400 wide under img/).
+
+## 2026-12-14: showcase page moved to GitHub Pages
+- Showcase source moved dev/showcase/index.html -> docs/index.html; images now load straight from docs/images/
+  (originals, no resized copies). Open Graph / canonical tags point at https://srp1612.github.io/dirttown-survey-design/.
+  docs/.nojekyll so Pages serves the folder as-is. Pages must be enabled once: repo Settings -> Pages -> Deploy from
+  a branch -> main, /docs. The claude.ai artifact above is now a stale copy.

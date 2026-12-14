@@ -12,7 +12,7 @@ their own patch numbers (0.8.1, 0.8.2, ...); see the [changelog](CHANGELOG.md).
 - **Check the work:** stakeout (distance, bearing, cut / fill) and cut and fill volumes against the original ground.
 - **Civil 3D (optional):** surveys and designs go out as LandXML, and feature lines come back in as grade sticks.
 
-**Download:** [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397) · **Start here:** [Guide](docs/GUIDE.md) (in the release zip as `docs/GUIDE.pdf`) · [Keys](docs/KEYS.md)
+**Download:** [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397) · **Website:** [srp1612.github.io/dirttown-survey-design](https://srp1612.github.io/dirttown-survey-design/) · **Start here:** [Guide](docs/GUIDE.md) (in the release zip as `docs/GUIDE.pdf`) · [Keys](docs/KEYS.md)
 
 Work in progress: features marked experimental in the guide are new and still being tested. More updates to come.
 
