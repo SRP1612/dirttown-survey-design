@@ -22,6 +22,7 @@
 #include "persave.h"
 #include "bake.h"
 #include "datadir.h"
+#include "turn.h"
 #include <map>
 #include <shlobj.h>
 #include <shellapi.h>
@@ -431,6 +432,7 @@ static double g_bankPct = 0, g_bankRunoff = 20, g_bankTan = 1, g_roadWidth = 6;
 // a design speed (km/h, 0 = off) gives every bend the player has not set its own bank (bank.h AutoPct), at most
 // g_eMax %; "bank runoff m" 0 = each curve's runoff from the relative gradient (bank.h AutoRunoff)
 static double g_speed = 0, g_eMax = 8;
+static turn::Vehicle g_vehicle = turn::kPreset[0]; static turn::Grades g_grades;   // design vehicle, grade bands (turn.h)
 static std::vector<bank::Surface> g_bank;                  // one per g_align entry (same order), rebuilt with it
 // a bend's key: the colour (or, for a design file, the feature) and the stick's id (or game number)
 static uint64_t BendKey(int area, size_t fi, const stake::P& q) {
@@ -2039,6 +2041,9 @@ static void Update(uintptr_t site) {
             g_bankRunoff = std::clamp(SettingNum("bank runoff m", 20), 0.0, 500.0);
             g_bankTan = std::clamp(SettingNum("bank runoff on tangent", 1), 0.0, 1.0);
             g_roadWidth = std::clamp(SettingNum("road width m", 6), 1.0, 50.0);
+            g_vehicle = turn::Make(SettingStr("design vehicle"), SettingNum("vehicle wheelbase m", 0), SettingNum("vehicle width m", 0),
+                                   SettingNum("vehicle length m", 0), SettingNum("vehicle steer deg", 0));
+            g_grades = turn::MakeGrades(SettingNum("grade ok percent", 10), SettingNum("grade max percent", 15));
             { std::string u = SettingStr("volume units"); for (auto& ch : u) ch = (char)tolower((unsigned char)ch); g_yd3 = u.find("yd") != std::string::npos || u.find("yard") != std::string::npos; }
         }
         std::string src = SettingStr("stakeout from");
@@ -2668,8 +2673,9 @@ static void DrawWorld(uintptr_t site, size_t selected) {
             ImVec2 s; double d;
             if (!v.Point((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5, &s, &d) || d > (g_detail == kFull ? 90 : 40)) continue;
             double run = std::hypot(b.x - a.x, b.z - a.z), slope = run > 0.01 ? (b.y - a.y) / run * 100 : 0;
-            char t[48]; snprintf(t, sizeof t, "%.1f m  %+.1f%%", run, slope);
-            Font f(fMono, kSmall); Label(dl, ImVec2(s.x, s.y + 4 * k), IM_COL32(235, 235, 235, 255), t);
+            const turn::Band band = turn::Classify(slope, g_grades);   // works / at your own risk / too steep
+            char t[64]; snprintf(t, sizeof t, "%.1f m  %+.1f%%%s%s", run, slope, band == turn::Works ? "" : "  ", turn::BandShort(band));
+            Font f(fMono, kSmall); Label(dl, ImVec2(s.x, s.y + 4 * k), band == turn::Works ? IM_COL32(235, 235, 235, 255) : mapview::BandColWorld(band), t);
         }
         // the road's alignment: tangents and PC-PT arcs in yellow, numbered rings where the real road's sticks go
         // (filled once another colour's stick stands on one), and each bend's radius and state at its PI
@@ -2699,10 +2705,12 @@ static void DrawWorld(uintptr_t site, size_t selected) {
                 if (b.st == align::Straight || !curveText) continue;
                 ImVec2 sp; double dd;
                 if (!v.Point(b.pi.x, b.pi.y, b.pi.z, &sp, &dd) || dd > 120) continue;
-                const ImU32 sc = b.st == align::Ok ? IM_COL32(90, 220, 100, 255) : b.st == align::Reduced ? IM_COL32(255, 165, 40, 255) : IM_COL32(255, 90, 80, 255);
+                const bool tight = (b.st == align::Ok || b.st == align::Reduced) && turn::TooTight(g_vehicle, b.R);   // the design vehicle can't drive it
+                const ImU32 sc = b.st == align::Ok && !tight ? IM_COL32(90, 220, 100, 255) : b.st == align::Reduced && !tight ? IM_COL32(255, 165, 40, 255) : IM_COL32(255, 90, 80, 255);
                 char t[64];
                 if (b.st == align::Ok || b.st == align::Reduced) snprintf(t, sizeof t, "%.0f\xC2\xB0  R %.1f  L %.1f", b.delta * 180 / align::kPi, b.R, b.L);
                 else snprintf(t, sizeof t, "%.0f\xC2\xB0  no curve", b.delta * 180 / align::kPi);
+                if (tight) snprintf(t + strlen(t), sizeof t - strlen(t), "  < R min %.1f", turn::MinRadius(g_vehicle));
                 { Font f(fMonoBold, kSmall); Label(dl, ImVec2(sp.x, sp.y + 10 * k), sc, t); }
                 if (!b.note.empty() && dd < (g_detail == kFull ? 60 : 30)) { Font f(fMono, kSmall); Label(dl, ImVec2(sp.x, sp.y + 27 * k), sc, b.note.c_str()); }
             }
@@ -2848,6 +2856,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.exact = ProposedHeight;                         // curved roads banked, else the game's own surface
         in.surface = &g_proj.d; in.surfaceSig = g_projSig;
         in.cutSlope = g_cutSlope; in.fillSlope = g_fillSlope; in.slopeReach = g_slopeReach;
+        in.vehicle = &g_vehicle; in.grades = g_grades;     // VEHICLE footprint, bends too tight for it, GRADES bands
         if (!g_egOn && g_eg.Result().Valid() && !g_eg.Result().Empty())
             in.original = [](float x, float z, float* y) { return g_eg.Result().Height(x, z, y); };
         in.ground = [site, rect, m](float x, float z, float* y) {

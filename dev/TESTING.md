@@ -336,6 +336,42 @@ Built on a PC without the game: check each step and the `survey_design` / `sites
       `imgui.ini`, or a fresh install): the map opens right of the card (~840 px in), not over it. With the slip in a
       right-hand corner the map opens near the left edge instead. Screens under ~1400 px wide still centre the map.
 
+## Design vehicle, grade bands, scale (issue #12; NOT built or tried in game)
+Written on a PC without the game. The vehicle sizes and the grade limits are PLACEHOLDERS (typical real machines):
+measure them in game (VM1-VM3) and send the numbers so the presets in `mod/src/turn.h` can be set. Until the
+mod.toml rows are added, the settings below are not in the ini and the defaults apply.
+- [ ] VM1. **Measure the machines.** For each of haul truck, dump truck, wheel loader, excavator and the pickup /
+      bike: park it on flat ground, open the map (Ctrl+M) and zoom right in. Read the length and width off the scale
+      bar (or plant two sticks at the bumpers and read the distance on the stick card). Wheelbase: plant sticks at the
+      front and rear wheel hubs. Write down length, width, wheelbase.
+- [ ] VM2. **Measure the turning circle.** Full lock, drive a slow full circle on flat ground; plant a stick at the
+      outside of the circle the outer front corner draws, and one opposite. Distance = the turning circle. The
+      tightest centreline radius is about half of the circle the middle of the rear axle draws. Do it for each
+      machine (articulated loader: the hinge angle at full lock if the game shows it).
+- [ ] VM3. **Grades.** On a test road, find the steepest grade a loaded haul truck climbs without stalling or
+      sliding back, and the steepest it comes down without running away. Same for an empty one. Those set
+      `grade ok percent` (comfortable, loaded) and `grade max percent` (the limit).
+- [ ] VM4. **Scale bar.** Zoom in and out: the bar under the map always shows a round length (1, 2, 5, 10, 20, 50
+      ... m) and is never longer than about 160 px. Check it against two sticks a known distance apart.
+- [ ] VM5. **VEHICLE** (SHOW row): a blue footprint (with axles and a front arrow) and a dashed circle follow the
+      cursor, labelled e.g. "haul truck 9.0 x 3.5 m, R min 9.0" and "turns in 22.4 m". Near a road it lines up with
+      the road (curves too). Off the map it sits on you, facing your way. The line under the map describes it.
+- [ ] VM6. **Pin and turn.** Right-click pins it (label says "(pinned)"); the mouse moves freely; right-click again
+      lets it go. Ctrl+wheel turns it 15 degrees a notch and does not zoom; the wheel alone still zooms. A right-drag
+      still pans and does not pin. In EDIT a right-click still adds a stick (no pin).
+- [ ] VM7. **Settings.** `design vehicle` = loader / excavator / 2 / dump: the label and sizes change within a
+      second. `vehicle length m` = 12: the footprint gets longer; back to 0: the preset's size again. Excavator:
+      "turns on the spot", no axles, two track lines.
+- [ ] VM8. **Too-tight bends.** A road bend with curve radius 6 (Ctrl+Num2) and the haul truck: a red ring and
+      "R 6.0 < 9.0 min" on the map; the stick card has VEHICLE "R 6.0 under the haul truck's 9.0: too tight" (red).
+      In the world (Ctrl+O, the road focused) the bend's label is red with "< R min 9.0". Radius 15: no flag; the
+      card says "widen 0.7 m for the haul truck". `design vehicle` = loader: no widening (articulated).
+- [ ] VM9. **GRADES** (SHOW row): road and pad legs get a green / amber / red band under the line and their grade
+      ("+6.0%") when long enough on screen. Raise a stick (Num8) until a leg passes 10 %: amber; past 15 %: red.
+      The stick card's TO PREV / TO NEXT rows say RISKY / TOO STEEP in that colour.
+- [ ] VM10. **World labels** (Ctrl+O): a leg's "20.0 m +6.0%" label stays white up to 10 %, then amber with
+      "RISKY", red with "TOO STEEP" over 15 %. `grade ok percent` / `grade max percent` change the bands within a second.
+
 ## Done
 Export / import walkthrough E1-E8 passed 2026-12-13 (on the old build 5c25):
 - [x] E1. **Load Flower Hill.** Folder gains `share\`, `import\` (with `README.txt`), `civil3d\` and `README.txt`.
