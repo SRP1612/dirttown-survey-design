@@ -49,7 +49,7 @@ struct Surface {
 inline double CleanPct(double pct) { return std::isfinite(pct) ? std::clamp(pct, 0.0, 20.0) / 100.0 : 0.0; }
 
 // ------------------------------------------------------------------ bank from a design speed
-// research/superelevation_2026-12-13.md section 1: the point-mass rule e + f = V^2 / (127 R) (V km/h, R m, e and f as
+// dev/research/superelevation_2026-12-13.md section 1: the point-mass rule e + f = V^2 / (127 R) (V km/h, R m, e and f as
 // fractions), R_min = V^2 / (127 (e_max + f_max)), and a curve flatter than R_min gets e = e_max (2x - x^2) with
 // x = R_min / R (a fit to AASHTO's Method 5 tables), rounded up to 0.5 %.
 // UNVERIFIED: the metric f_max and relative-gradient values below are the Green Book's as the research remembered

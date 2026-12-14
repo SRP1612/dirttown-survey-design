@@ -1,10 +1,10 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
-Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap) and `README.md` (tool usage).
+Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage).
 Last updated: 2026-12-13, by Claude.
 
 ## Environment
-- Repo: https://github.com/SRP1612/dirttown-survey-design (private), branch main. surveys/, backups/, *.save and mod/build/ are git-ignored. `mod\build.bat` expects the loader source at `..\DirtTownModLoader-3.0.0` (next to this folder).
+- Repo: https://github.com/SRP1612/dirttown-survey-design (public), branch main. surveys/, backups/, *.save and mod/build/ are git-ignored. `mod\build.bat` expects the loader source at `..\DirtTownModLoader-3.0.0` (next to this folder).
 - Game: Dirt Town 0.2.0 build 5c25db8fe242, `C:\Program Files (x86)\Steam\steamapps\common\Dirt Town`.
 - Mod Loader 3.0.0 (MIT) installed; its source is at `..\DirtTownModLoader-3.0.0` (docs\LUAU.md, docs\CODE_MODS.md, sdk\).
 - Profile: `%APPDATA%\Dirt Town\<account>\` (saves\, log\run.*.log, dumps\*.zip from F8).

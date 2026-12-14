@@ -1,6 +1,6 @@
-// gamefn.h - the game's own stick object and functions (static RE: research/stick_functions.md; addresses per game
+// gamefn.h - the game's own stick object and functions (static RE: dev/research/stick_functions.md; addresses per game
 // build below, keyed by the loader's game_id: 5c25 from that research, 25c7 by the same byte patterns
-// (research/blade_follow_2026-12-13.md). The probe's struct offsets (tick, take flag) are 5c25's: a log line only.
+// (dev/research/blade_follow_2026-12-13.md). The probe's struct offsets (tick, take flag) are 5c25's: a log line only.
 // Step 1 of its test plan, read only:
 //   T0  the object g = areas - 0x1610: its tick must rise, its height step must read 0.02
 //   T1  the derived cache per area (pad triangles, road order) - sizes logged
@@ -34,7 +34,7 @@ using EditFn = bool (*)(void* g, const void* op);
 inline RebuildFn g_rebuild = nullptr;
 inline EditFn g_edit = nullptr;
 
-// the game's 28-byte stick edit (research/stick_functions.md section 1)
+// the game's 28-byte stick edit (dev/research/stick_functions.md section 1)
 #pragma pack(push, 1)
 struct StickOp {
     uint8_t area = 0, kind = 0; uint16_t pad0 = 0;

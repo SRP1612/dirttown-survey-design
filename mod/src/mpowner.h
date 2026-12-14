@@ -1,6 +1,6 @@
 // mpowner.h - multiplayer: the host decides which players may edit which grade stick groups (colours).
 //
-// How a guest's stick edit reaches the host (research/multiplayer_ownership_2026-12-13.md): the guest's game queues
+// How a guest's stick edit reaches the host (dev/research/multiplayer_ownership_2026-12-13.md): the guest's game queues
 // the 28-byte StickOp and sends it as a net frame of kind 0x22; the host's frame dispatcher
 //     Dispatch(net, site, peer, frame)          peer+8 = the sender's player number
 // decodes it and calls ApplyStickEditLogged(site, &op), the same apply the host's own stick tool ends in. This

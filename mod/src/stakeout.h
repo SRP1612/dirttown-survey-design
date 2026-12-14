@@ -8,9 +8,9 @@
 // A feature is a pad when its name says "pad" (or it closes on itself), else a road (a centreline chain).
 // Game coordinates inside: x = easting - E0, z = -(northing - N0).
 //
-// Design surface (how the game builds it is not confirmed yet, see PLAN.md):
+// Design surface (how the game builds it is not confirmed yet, see dev/PLAN.md):
 //   pad:  the game's sticks: the convex hull of the sticks is the outline, and a Delaunay triangulation of all of
-//         them (a stick inside lifts or drops the middle: a pyramid) is the top (ShapePad, research/stick_functions.md).
+//         them (a stick inside lifts or drops the middle: a pyramid) is the top (ShapePad, dev/research/stick_functions.md).
 //         A design file's ring: a fan of triangles from its first corner; outside, no pad.
 //   road: the nearest point on the chain within roadHalf metres, its elevation interpolated along the chain.
 #pragma once
@@ -311,7 +311,7 @@ inline bool StickOk(const Stick& s, uint32_t next) {
 }
 // one colour's sticks as a feature: numbered in the game's order (G1 = the first placed), a pad's corners then
 // sorted around its middle to make a ring
-// The order the game links a road's sticks in (static RE of 5c25, research/stick_functions.md section 2): not the
+// The order the game links a road's sticks in (static RE of 5c25, dev/research/stick_functions.md section 2): not the
 // order they were placed. Sorted by (x, z); start with the two sticks farthest apart; then again and again take the
 // stick farthest from the path (by its nearest path stick) and insert it where it adds the least length (ties: the
 // earliest place, the front first); finally run from smaller x to larger x.

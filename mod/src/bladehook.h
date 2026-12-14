@@ -1,7 +1,7 @@
 // bladehook.h - "blades follow curves": the machines' grade hold (and the grade grid) take the mod's curved and
 // banked road surface (bank.h) instead of the game's straight chords, for road colours with a fitted curve.
 //
-// How (research/blade_follow_2026-12-13.md): every design-height query of the game goes through one sampler,
+// How (dev/research/blade_follow_2026-12-13.md): every design-height query of the game goes through one sampler,
 // DesignHeightGrad(sticks, cache, ctx, x, z, &h, &gx, &gz). It is called from 6 places: the per-colour wrapper
 // (the grade grid, the mod's own gamefn::Height), the per-edge target (the cab's target line), the grade readout
 // that the hold's servo reads (blade centre and both ends: 3 calls) and the "hold on the sticks" capture. The
@@ -22,7 +22,7 @@ namespace blade {
 
 struct HookBuild { const char* id; uint32_t grad; uint32_t site[6]; };
 inline const HookBuild kHookBuilds[] = {
-    // 5c25: the 6 sites as research/stick_functions.md section 4 lists them (and CAEG Smooth Grading hooks them)
+    // 5c25: the 6 sites as dev/research/stick_functions.md section 4 lists them (and CAEG Smooth Grading hooks them)
     { "5c25db8fe242", 0x4CA250, {0xC687F1, 0xC689C9, 0xC68E47, 0xC68F0C, 0xC68FB6, 0xC691DE} },
     // 25c7 (0.2.0, 2026-12-13 18:32): found by the same patterns; every site sits at the same offset in its function
     { "25c710534b58", 0x513E50, {0xCD0971, 0xCD0B49, 0xCD0FC7, 0xCD108C, 0xCD1136, 0xCD135E} },

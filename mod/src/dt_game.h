@@ -281,7 +281,7 @@ inline bool DtMapRect(uintptr_t site, DtMap* out) {
 //     0x89A6A7, checked at start). Eye = 3 doubles (+0x18 repeats z on foot only), then floats yaw, pitch (radians; yaw 0 =
 //     north = -Z, +pi/2 = east), fov (degrees), roll (radians), near, far. The F8 dump's [camera] block is read
 //     from here (forward = (sin yaw cos pitch, sin pitch, -cos yaw cos pitch)), and the 3D scene is drawn from
-//     it after the chase camera's smoothing, so it is right in machines too (research/overlay_vehicle_2026-12-13.md).
+//     it after the chase camera's smoothing, so it is right in machines too (dev/research/overlay_vehicle_2026-12-13.md).
 //  2. any other build: the block loader.marker projects with (luau_bridge.cpp:1466-1481). That is a copy the
 //     game only refreshes on foot - in a machine its eye becomes the machine's position and its forward freezes.
 inline bool DtCamera(uintptr_t site, DtCam* c) {
