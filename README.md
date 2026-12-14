@@ -10,7 +10,7 @@ Version 0.7.0, for Dirt Town 0.2.0 build `25c710534b58`.
 - **Check the work:** stakeout (distance, bearing, cut / fill) and cut and fill volumes against the original ground.
 - **Civil 3D (optional):** surveys and designs go out as LandXML, and feature lines come back in as grade sticks.
 
-**Start here:** [Guide](docs/GUIDE.md) (in the release zip as `docs/GUIDE.pdf`) · [Keys](docs/KEYS.md)
+**Download:** [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397) · **Start here:** [Guide](docs/GUIDE.md) (in the release zip as `docs/GUIDE.pdf`) · [Keys](docs/KEYS.md)
 
 Work in progress: features marked experimental in the guide are new and still being tested. More updates to come.
 
@@ -25,7 +25,7 @@ Files go to `<game folder>\mods\survey_design` (`share\`, `import\`, `civil3d\`,
 
 The optional Civil 3D tools (`dt_survey.py`, `dt_sticks.py`, Python 3.8+, no extra packages) are not in the main
 zip: get them from the [`tools` folder](https://github.com/SRP1612/dirttown-survey-design/tree/main/tools) of this
-repo or the optional `survey_design-tools-<version>.zip` on the Nexus Files tab. See section 11 of the guide.
+repo or the optional `survey_design-tools-<version>.zip` on the [Nexus Files tab](https://www.nexusmods.com/dirttown/mods/397?tab=files). See section 11 of the guide.
 
 ## Building
 
