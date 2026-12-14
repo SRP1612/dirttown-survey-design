@@ -39,6 +39,11 @@ Do these in order on Flower Hill; each step says what the folder should look lik
       Click the **box**: world overlay hides / shows it. Tooltips say which part does what.
 - [ ] I6. **CLEAR** works on the active colour without selecting a stick first.
 
+## Ctrl+L stop (new)
+
+- [ ] L1. On a captured site press Ctrl+L twice (re-take starts), then Ctrl+L again after a second: it stops and says the earlier snapshot is still in use; volumes and map still use the old ground.
+- [ ] L2. Tap Ctrl+L three times fast: the third tap is ignored (re-take keeps running). A tap right after stopping is ignored too.
+
 ## Map speed (new)
 - [ ] M2. **Valley** contours: zoomed to ~150 m wide, Step 0.5 should now draw 0.5 m lines (much more detail in the
       "flat" areas). When too zoomed out it says e.g. **STEP 0.5 > 2** (drawing 2 m lines instead).

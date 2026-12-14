@@ -203,7 +203,7 @@ Digging changes the terrain. To know how much dirt a job really moves, the mod s
 - **Manual capture or re-take (`Ctrl+L`):**
   - If a site has no snapshot yet, press **Ctrl+L** to capture it.
   - If a site is already captured (for example, after you reset a map), press **Ctrl+L twice within 4 seconds** to re-take it from the current ground. Your old snapshot is kept as a `.dteg.bak` backup.
-  - Press **Ctrl+L** while a capture is running to cancel it.
+  - Press **Ctrl+L** while a capture or re-take is running to stop it. Nothing is lost: a stopped re-take keeps your earlier snapshot. A press within a second of starting or stopping is ignored, so a hurried double-tap can't start and then stop by accident.
 
 ### Measuring cut and fill volumes (Ctrl+B)
 

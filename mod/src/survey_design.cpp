@@ -1340,9 +1340,9 @@ static void StartEg(uintptr_t site, bool have, double px, double pz, bool retake
     g_egOn = true;
     if (retake) {                                             // keep the one we replace, in case
         CopyFileW(W(g_egFile).c_str(), W(g_egFile + ".bak").c_str(), FALSE);
-        Say("Original ground: re-taking %.0f x %.0f m from the ground as it is now (the old one is kept as .bak)", x1 - x0, z1 - z0);
+        Say("Original ground: re-taking %.0f x %.0f m from the ground as it is now. Ctrl+L stops it and keeps the old one (also kept as .bak)", x1 - x0, z1 - z0);
     } else if (quiet) Say("Original ground: first visit to this site, capturing the whole map (%.0f x %.0f m)", x1 - x0, z1 - z0);
-    else Say("Original ground: capturing %.0f x %.0f m at %g m (cells already captured are kept)", x1 - x0, z1 - z0, cell);
+    else Say("Original ground: capturing %.0f x %.0f m at %g m (cells already captured are kept). Ctrl+L stops it", x1 - x0, z1 - z0, cell);
 }
 static void StepEg(uintptr_t site) {
     if (!g_egOn) return;
@@ -1494,11 +1494,19 @@ static void Update(uintptr_t site) {
     // the loader lets a Ctrl+ key fire with Shift held too: Ctrl+Shift+ belongs to the editing keys
     const bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
     if (!g_egLoaded) LoadEg();
-    if (ml->KeyPressed(MOD, "area survey") && !shift) {
+    // Ctrl+L does three things: capture, re-take (pressed twice) and stop (while one runs). A press within 0.8 s of
+    // starting or stopping is ignored, so a hurried double or triple tap never re-takes and then stops, or stops
+    // and then arms a re-take.
+    static ULONGLONG s_egQuiet = 0;
+    if (ml->KeyPressed(MOD, "area survey") && !shift && GetTickCount64() >= s_egQuiet) {
         DtMap m{};
-        if (g_egOn) { g_eg.Cancel(); g_egOn = false; LoadEg(); g_egAuto = true; Say("Original ground: stopped (nothing saved)"); }
+        if (g_egOn) {
+            g_eg.Cancel(); g_egOn = false; LoadEg(); g_egAuto = true; g_egArm = 0; s_egQuiet = GetTickCount64() + 800;
+            Say(g_eg.Result().Valid() && !g_eg.Result().Empty() ? "Original ground: stopped. Nothing changed, your earlier snapshot is still the one in use"
+                                                                 : "Original ground: stopped (nothing saved)");
+        }
         else if (DtMapRect(site, &m) && EgCoversMap(m)) {   // there is one: re-take only when pressed twice
-            if (GetTickCount64() < g_egArm) { g_egArm = 0; StartEg(site, have, p[0], p[2], true); }
+            if (GetTickCount64() < g_egArm) { g_egArm = 0; s_egQuiet = GetTickCount64() + 800; StartEg(site, have, p[0], p[2], true); }
             else {
                 g_egArm = GetTickCount64() + 4000;
                 Say("Original ground is already captured%s%s. Press Ctrl+L again within 4 s to re-take it from the ground as it is now",

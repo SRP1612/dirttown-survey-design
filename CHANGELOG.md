@@ -4,6 +4,7 @@ All versions need Dirt Town Mod Loader 3.0.0. Tested on Dirt Town 0.2.0, build `
 
 ## 0.5.0
 
+- **Ctrl+L stop is safer.** Ctrl+L stops a running capture or re-take and says the earlier snapshot is still in use; a press within 0.8 s of starting or stopping is ignored, so a quick double/triple tap can't re-take then stop, or stop then arm a re-take.
 - **Original ground.** The whole map is captured by itself on a site's first load, and kept per site (Ctrl+L
   captures by hand or re-takes it). Volumes measure against it, so cut and fill stay right while you work. Replaces the old area survey.
 - **Edit on the map.** EDIT mode: drag a stick to move it (Shift snaps to a curve ring), right-click to add one,
