@@ -15,24 +15,24 @@ way to take the rest: set the scene, press F8, and note which shot it is.
 | # | File | Status | Source dump | Note |
 |---|------|--------|-------------|------|
 | 1 | hero_overview.png | done | 220426 | Flower Hill, bike, every colour; **Nexus main image** |
-| 2 | quick_start_pad.png | **to take** | | 4-stick flat pad, slip showing CUT / FILL, on foot |
+| 2 | quick_start_pad.png | done | 222354 | on foot inside 4-stick flat Red pad (R4 8.00), slip showing DESIGN 8.000 / CUT 0.28 |
 | 3 | survey_slip.png | done | 220802 | slip with CUT 0.15 and GAME / MOD row |
 | 4 | map_overview.png | done (retake optional) | 220855 | Valley contours; no design or legend in it. Better: a site with 2-3 colours, legend showing, one row `(hidden)` |
 | 5 | map_edit.png | done | 221021 | EDIT row, card, curve rings, footer hint |
 | 6 | map_stick_card.png | done | 221021 | R3 card with CUT on ground and original |
 | 7 | world_overlay.png | done (retake optional) | 220802 | under trees, a little dark; posts, labels and a curve visible |
 | 8 | world_overlay_machine.png | done | 220652 | in the loader, red pyramid pad, slip CUT 0.67 (mode everything, not focus) |
-| 9 | volumes_slip.png | **to take** | | Ctrl+B finished: CUT / FILL / NET rows |
-| 10 | map_cutfill_tint.png | **to take** | | EDIT off, cut / fill tint, VS NOW / VS ORIGINAL visible, cursor on a dug spot |
+| 9 | volumes_slip.png | done | 222535 | slip with ORIGINAL / CAPTURED and CUT 231 m³ / FILL 187 m³ / NET +44 m³ spare |
+| 10 | map_cutfill_tint.png | done | 222535 | dug pit with CUT / FILL tint, VS NOW tooltip, ORIG 7.50 in footer (EDIT row on) |
 | 11 | road_curves_world.png | done (retake optional) | 221045 | rings in the world; slip shows stake 4/4, not BEND / T / L. Retake with the bend stick selected |
 | 12 | road_curves_map.png | done | 221021 | rings 1-20 on a curve; no junction |
-| 13 | map_import_list.png | **to take** | | IMPORT panel with 2-3 files, one "made on another map" |
+| 13 | map_import_list.png | done | 222605 | IMPORT panel with 4 files (same terrain + older files) and PLANT buttons |
 | 14 | key_card.png | **to take** | | Num. key card |
 
 Do not use dump 221012: the ADD TO list there shows a Dear ImGui "Missing PopFont()" error (bug being fixed).
 Hide the game's job note (top right) if you can; the Balance and control hints are fine.
 
-**Remaining: 2, 9, 10, 13, 14** (and the optional retakes of 4, 7, 11).
+**Remaining: 14** (and the optional retakes of 4, 7, 11).
 
 ---
 
