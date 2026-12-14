@@ -7,6 +7,40 @@ Before you start: Num Lock on; load a site with some grade sticks; `stakeout fro
 Status key: **new** = never tried in game; **retest** = changed since you last tried it.
 Everything under Done passed on the old build (5c25db8fe242); G1-G7 check the main parts again on the new one.
 
+## Clean install (2026-12-13 late; do these first)
+- CI1. Load a site with NO grade sticks (or clear them), Ctrl+J a .dtdesign: no "plant one stick first"; modloader.log
+       says "sticks: ... (none planted yet)"; only the file's colours appear, no stray stick.
+- CI2. Fresh mod_configs\survey_design.ini (delete it): stakeout from = sticks; import and map EDIT work at once.
+
+## Custom maps (new, built + installed 2026-12-13 late, not yet tried)
+Built: per-map files are keyed by the map's FOLDER (`flower_hill`, `valley`, `test_site`) from the game log's
+`N row(s) from <path>'s recipe` line (the display name only when the log names no file). Beside each
+`<map>_original_ground.dteg` is `<map>_original_ground.source.txt` (map file, its hash, map rectangle); a mismatch on
+load = "this map has changed since it was captured", the snapshot is NOT used, Ctrl+L captures afresh (old kept as .bak).
+Stock maps live inside data.pack (no file to hash): for them only the map file path and rectangle are compared (Valley's
+path changed with the 12-13 update: versions/9f2e.../valley.toml -> valley/valley.toml). `.dtdesign` gains
+`source <hash> <map file>`; import adds "(made on another version of this map)" / "(made on map X)".
+Setup: a packaged site (the loader copies `mods\<mod>\sites\<site>\<site>.toml` into your profile's sites folder,
+where the mod can hash it). Start from a site exported by the game (loader docs, MAKING_MODS) or a downloaded custom map:
+`<game folder>\mods\test_site\sites\test_site\test_site.toml`, own display name, restart; it should be on the map list.
+- CM1. Load the test site: SURVEY slip shows, HUD E/N/Elev and ground height work, Ctrl+M map shows the whole site,
+       first visit captures original ground as `sites\test_site_original_ground.dteg` + `.source.txt`
+       (source `test_site/test_site.toml`, a 16-digit hash, the map line).
+- CM2. Plant sticks, Ctrl+E export, Ctrl+J import on the test site: works as on Flower Hill; the .dtdesign has a `source` line.
+- CM3. Big map: a site TOML with a larger rectangle (2 km+): capture coarsens its spacing, no "exceeds maximum size",
+       the map view stays usable.
+- CM4. Import a Flower Hill .dtdesign on the test site: the summary says the site differs, "(made on map flower_hill)".
+- CM5. Multiplayer (if possible): a guest on the host's custom map sees the same site name and map rectangle; note which
+       sites\ file names the guest gets (log "original ground: ... from ...").
+- CM6. Change a few terrain rows in mods\test_site\...\test_site.toml (the loader re-copies it), restart, load: "this map has changed since it was
+       captured ... not used. Press Ctrl+L"; modloader.log "original ground: NOT USED ... (map file ... changed)"; cut/fill
+       and the map's vs-original layer show nothing from the old snapshot; Ctrl+L re-captures, `.bak` made; reload: no message.
+- CM7. Two sites with the same display name (test_site copied as test_site2, same name): separate
+       `sites\test_site_*` and `sites\test_site2_*` files.
+- CM8. Flower Hill / Valley: existing `flower_hill_original_ground.dteg` etc. still found (no re-capture), and a
+       `.source.txt` appears beside it on first load (adopted, no "changed" message).
+- CM9. Import a .dtdesign exported tonight before this build (no source line): imports as before, no version note.
+
 ## Game update: build 25c710534b58 (do these first)
 The game updated on 2026-12-13. The **official Mod Loader 4.0.1** supports this build and is installed; the
 installed mod has addresses for the new build (built 2026-12-13 19:03). Nothing has run on it yet. Move
@@ -25,26 +59,26 @@ build). If G1 or G2 fails, stop and send `<game folder>\mods\modloader.log`.
 
 ## Files in the mod's folder (new; install the new build after quitting the game)
 Default `output folder` (empty). Nothing should be written to Documents / OneDrive any more.
-- [ ] F1. Load Flower Hill: a note says it copied N files from Documents\Dirt Town Surveys. `<game folder>\mods\survey_design`
+- [x ] F1. Load Flower Hill: a note says it copied N files from Documents\Dirt Town Surveys. `<game folder>\mods\survey_design`
       now has `share\`, `import\`, `civil3d\`, `sites\` and `README.txt`; `sites\` holds `flower_hill_original_ground.dteg`,
       `flower_hill_curve_radii.txt`, `valley_original_ground.dteg` and `moved_from_documents.txt`. The old Documents
       folder is unchanged.
-- [ ] F2. The slip still shows CAPTURED Dec 13 (the snapshot loaded from `sites\`, no new capture). Load Valley: same.
-- [ ] F3. FILES on the map opens `mods\survey_design`; EXPORT writes into its `share\` and `civil3d\`. Reload: no second
+- [x ] F2. The slip still shows CAPTURED Dec 13 (the snapshot loaded from `sites\`, no new capture). Load Valley: same.
+- [x ] F3. FILES on the map opens `mods\survey_design`; EXPORT writes into its `share\` and `civil3d\`. Reload: no second
       "copied" note.
-- [ ] F4. Change a curve radius, quit and restart: it is kept (`sites\flower_hill_curve_radii.txt` updated).
+- [x ] F4. Change a curve radius, quit and restart: it is kept (`sites\flower_hill_curve_radii.txt` updated).
 
 ## Import picker, map check, legend (new; not yet tried)
-- [ ] I1. Export twice (two files in `share\`), copy both into `import\`. Map > **IMPORT**: a panel lists both, newest
+- [x ] I1. Export twice (two files in `share\`), copy both into `import\`. Map > **IMPORT**: a panel lists both, newest
       first, each "same terrain" in green with site, date, sticks. IMPORT again closes it.
-- [ ] I2. **PLANT** on the older one: note says what it plants; the button reads SURE? PLANT; press again: planted.
+- [x ] I2. **PLANT** on the older one: note says what it plants; the button reads SURE? PLANT; press again: planted.
       Num0 undoes.
-- [ ] I3. **Wrong map**: load Valley with a Flower Hill file in `import\`: the panel says "made on another map" in
+- [x ] I3. **Wrong map**: load Valley with a Flower Hill file in `import\`: the panel says "made on another map" in
       red; PLANT warns "MADE ON ANOTHER MAP ... plant anyway" (allowed if pressed twice; Num0 undoes).
-- [ ] I4. Rename the `site` line in a Flower Hill file and import on Flower Hill: still "same terrain".
-- [ ] I5. **Legend**: click a colour's **name**: it gets an outline, ADD TO shows that colour, CLEAR <colour> names it.
+- [x ] I4. Rename the `site` line in a Flower Hill file and import on Flower Hill: still "same terrain".
+- [x ] I5. **Legend**: click a colour's **name**: it gets an outline, ADD TO shows that colour, CLEAR <colour> names it.
       Click the **box**: world overlay hides / shows it. Tooltips say which part does what.
-- [ ] I6. **CLEAR** works on the active colour without selecting a stick first.
+- [x ] I6. **CLEAR** works on the active colour without selecting a stick first.
 
 ## Map: import list, HOW TO SHARE, closing on a new load (installed 2026-12-13 21:18)
 - [ ] IS1. IMPORT lists only files from the last 7 days, each with its date; with older files there, "n older files hidden" and ALL FILES (n) show them. Many files: the list scrolls; PLANT twice still plants the file you clicked.
@@ -88,23 +122,23 @@ Needs G1-G2 first, with CAEG Smooth Grading out of `mods\` (B7 waits for a CAEG 
 - [ ] B8. Excavator with grade hold on the curved colour: the bucket follows the same surface.
 
 ## Map speed (retest)
-- [ ] M2. **Valley** contours: zoomed to ~150 m wide, Step 0.5 should now draw 0.5 m lines (much more detail in the
+- [x ] M2. **Valley** contours: zoomed to ~150 m wide, Step 0.5 should now draw 0.5 m lines (much more detail in the
       "flat" areas). Zoomed further out it now keeps the 0.5 m interval as long as it can (sampling the ground more
       coarsely) before falling back; only then does it say e.g. **STEP 0.5 > 2** (drawing 2 m lines instead).
-- [ ] M1. **Valley**, map open, zoomed out: contours appear almost at once (drawn from the original-ground snapshot),
+- [x ] M1. **Valley**, map open, zoomed out: contours appear almost at once (drawn from the original-ground snapshot),
       then settle as live reads finish ("reading the ground N%" goes faster than before). Zoom in / out by a step
       and pan: no blank stretch while it refills. Frame rate should not drop noticeably while it reads.
 
 ## Map cut / fill detail (new; not yet tried)
-- [ ] M3. **Default look & Shade cycling.** Open the map: **Shade: classic** is selected by default and looks unchanged
+- [x ] M3. **Default look & Shade cycling.** Open the map: **Shade: classic** is selected by default and looks unchanged
       (3-step flat red / blue tint, no ramp legend). Click **Shade: classic** to switch to **Shade: smooth**: finer
       grid with smooth per-vertex red / blue shading fading to paper near zero, plus a compact **FILL / CUT** colour
       scale legend bottom-right. Pan and zoom: frame rate stays smooth.
-- [ ] M4. **Banded shading & step sizes.** Click **Shade: smooth** to switch to **Shade: bands**: discrete stepped
+- [x ] M4. **Banded shading & step sizes.** Click **Shade: smooth** to switch to **Shade: bands**: discrete stepped
       cut / fill bands appear and the legend updates to match. Click **Band 0.25** to cycle **0.1 / 0.25 / 0.5 m**:
       bands sharpen or widen without shifting any toolbar buttons. Toggle **vs now / vs original** (on a captured site)
       and check the bands update to match.
-- [ ] M5. **Cut / fill contour lines.** Click **C/F lines**: red cut and blue fill contour lines appear at the selected
+- [x ] M5. **Cut / fill contour lines.** Click **C/F lines**: red cut and blue fill contour lines appear at the selected
       **Band** step (0.1 / 0.25 / 0.5 m), with the **0** (daylight) line bolded in ink over a light halo where cut meets
       fill. Turn **Cut / fill** tint off with **C/F lines** on: the contours and daylight line stay visible. Zoomed
       far out, the footer says when C/F lines are drawn coarser than the band step ("C/F lines every X m").

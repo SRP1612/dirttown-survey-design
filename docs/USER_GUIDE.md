@@ -29,11 +29,7 @@ You need:
    *(If you want the optional Civil 3D `tools\` folder, put it anywhere you like outside the game folder.)*
 4. **Turn Num Lock ON.** Most shortcuts use the numpad. With Num Lock off, the numpad turns the camera instead.
 5. **Start the game and load a site.** The **SURVEY** slip appears in the top-left corner.
-6. **Enable live stick editing (recommended for most players):** On the first run, the mod creates `<game folder>\mod_configs\survey_design.ini`. Open it in Notepad, find `stakeout from = design`, change it to:
-   ```ini
-   stakeout from = sticks
-   ```
-   and save. The game picks up the change within a second — no restart needed.
+6. **Live stick editing is on by default** (`stakeout from = sticks` in `<game folder>\mod_configs\survey_design.ini`, written on the first run). Only change it to `design` to view a CAD file without touching your sticks.
 
 ---
 

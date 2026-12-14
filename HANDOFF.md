@@ -243,3 +243,24 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
 - IMPORT panel: scrolling list, last 7 days by default (ALL FILES toggle), dates; HOW TO SHARE slip (mapview.h).
 - EDIT: MOVE ALL (toggle or Alt+drag; rigid move in plan, heights kept, clamped to the map, one undo, in-place
   record writes keep ids) and CLEAR ALL (two presses in 3 s, paced 64 pulls a frame, one undo restores modes).
+
+## 2026-12-13 late: clean game folder for a "typical user" test
+- BUG fixed: mod/mod.toml line 226 had `mod\'s` (illegal TOML escape) -> loader 4.0.1 logged
+  "skip survey_design: invalid mod.toml bad escape (line 226)" and the mod did not load. Now `mod's`; tomllib parses it.
+  Release zip dist/survey_design-0.5.0.zip rebuilt (old one predated the 21:18 DLL).
+- Dev remnants moved (not deleted) to backups/game_dir_20261213: mods/mod_loader (loader 3.0 layout + old DLL),
+  mods/kit_cmd.done, mods/.data, mods/.unpacked (loader cache), modloader.log, modloader_notices.txt, the dev
+  mods/survey_design folder, and mod_configs caeg_smooth_grading.ini / road_grades.ini / heavyworks.ini /
+  heavyworks_nom.txt (mods no longer installed) + survey_design.ini (dev settings; first run should write defaults).
+- Kept: version.dll (official 4.0.1), loader README + licenses, mod_configs/mod_loader.ini, the 6 machine zips.
+- mods/survey_design now installed from the release zip. Next: user launches; check modloader.log loads it and a
+  fresh mod_configs/survey_design.ini appears.
+- User test: Ctrl+J on a fresh site said "plant one stick first"; the primer stick (red) then stayed, since wt5.dtdesign
+  has no red (import itself was correct; Black 2 skipped = 3 identical points in the file). Fix (installed, UNTESTED):
+  LiveSticks second pass accepts 8 EMPTY areas when gfn::Sane (step 0.02 at g+0x1A3C) and min gap 0.5 at g+0x1A58.
+  Log line "... (none planted yet)". Also stakeout from default -> sticks (fresh ini said design -> import refused).
+- Custom maps (installed, UNTESTED; TESTING.md CM1-CM9): ReadSite parses "N row(s) from <path>'s recipe" ->
+  SiteInfo.source (sites-relative, lower case) / sourceAbs; SiteKey = slug of the map FOLDER (stock = name slug, so old
+  files match). <key>_original_ground.source.txt (source/hash/map) written on save, adopted when missing; mismatch ->
+  g_egStale (snapshot cleared, no auto capture, Ctrl+L = re-take with .bak). FileHash = FNV-1a 64, cached; stock maps are
+  in data.pack (no hash, path + rect only). .dtdesign "source <hash|-> <file>" (still v1; readers skip unknown keys).

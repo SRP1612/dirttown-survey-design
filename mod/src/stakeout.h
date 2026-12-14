@@ -417,7 +417,7 @@ inline Design LoadSticks(const std::string& path) {
 // the map's terrain grid (cells, origin, cell size) it lets an import tell the same terrain from another map
 struct ShareStick { int colour = 0; bool road = false; double x = 0, z = 0, y = 0, g = std::numeric_limits<double>::quiet_NaN(); };
 struct ShareMap { long long w = 0, h = 0, ox = 0, oz = 0; double cell = 0; bool Known() const { return w > 0 && h > 0 && cell > 0; } };
-struct Share { int version = 0; std::string site, exported, mod; ShareMap map; std::vector<ShareStick> sticks; };
+struct Share { int version = 0; std::string site, exported, mod, source, sourceHash; ShareMap map; std::vector<ShareStick> sticks; };   // source: the map file (sites-relative), sourceHash: its FNV-1a 64
 inline const int kShareVersion = 1;
 
 inline int ColourIndex(const std::string& name) {
@@ -432,6 +432,7 @@ inline std::string ShareText(const Share& s) {
     if (!s.mod.empty()) o += "mod " + s.mod + "\n";
     char b[160];
     if (s.map.Known()) { snprintf(b, sizeof b, "map %lld %lld %lld %lld %g\n", s.map.w, s.map.h, s.map.ox, s.map.oz, s.map.cell); o += b; }
+    if (!s.source.empty()) o += "source " + (s.sourceHash.empty() ? std::string("-") : s.sourceHash) + " " + s.source + "\n";
     o += "# colour,mode,x,z,y[,ground] (game coordinates: x east, z south, y height; ground under the stick)\n";
     for (auto& k : s.sticks) {
         if (std::isfinite(k.g)) snprintf(b, sizeof b, "%s,%s,%.4f,%.4f,%.4f,%.3f\n", Lower(kStickCol[k.colour & 7]).c_str(), k.road ? "road" : "pad", k.x, k.z, k.y, k.g);
@@ -466,6 +467,10 @@ inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
             size_t sp = l.find_first_of(" \t");
             std::string k = Lower(l.substr(0, sp)), v = sp == std::string::npos ? "" : trim(l.substr(sp));
             if (k == "site") s.site = v; else if (k == "exported") s.exported = v; else if (k == "mod") s.mod = v;
+            else if (k == "source") {                         // "source <hash or -> <map file>"
+                const size_t q = v.find(' ');
+                if (q != std::string::npos) { s.sourceHash = v.substr(0, q) == "-" ? "" : v.substr(0, q); s.source = trim(v.substr(q + 1)); }
+            }
             else if (k == "map") {
                 ShareMap m;
                 if (sscanf(v.c_str(), "%lld %lld %lld %lld %lf", &m.w, &m.h, &m.ox, &m.oz, &m.cell) == 5 && m.Known() && m.w < 1000000 && m.h < 1000000) s.map = m;

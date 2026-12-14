@@ -88,6 +88,13 @@ int main() {
             stake::Share q; std::string e2;
             Check(stake::ReadShare(stake::ShareText(m), &q, &e2) && q.map.Known() && q.map.w == 512 && q.map.oz == -512 &&
                   std::fabs(q.sticks[1].g - 4.24) < 1e-3, "share: map line and ground column read back");
+            stake::Share v = m; v.source = "my quarry/versions/ab12/my quarry.toml"; v.sourceHash = "0123456789abcdef";
+            stake::Share w; std::string e3;
+            Check(stake::ReadShare(stake::ShareText(v), &w, &e3) && w.source == v.source && w.sourceHash == v.sourceHash,
+                  "share: source line (map file with spaces + hash) read back");
+            v.sourceHash.clear();
+            Check(stake::ReadShare(stake::ShareText(v), &w, &e3) && w.source == v.source && w.sourceHash.empty(), "share: source without hash");
+            Check(stake::ShareText(m).find("source ") == std::string::npos, "share: no source line when unknown");
             auto same = [](double, double, double* y) { *y = 4.24; return true; };
             auto far = [](double, double, double* y) { *y = 40; return true; };
             auto off = [](double, double, double*) { return false; };

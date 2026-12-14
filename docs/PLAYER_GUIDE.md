@@ -39,7 +39,7 @@ Edit it in Notepad and save; the game picks up changes within a second. The ones
 | Setting | Default | What it does |
 |---|---|---|
 | `hud corner` | `top left` | Which corner the slip sits in |
-| `stakeout from` | `design` | `sticks` (the game's grade sticks) or `design` (a file) |
+| `stakeout from` | `sticks` | `sticks` (the game's grade sticks) or `design` (a file) |
 | `design file` | empty | Full path of a LandXML or PNEZD design |
 | `output folder` | empty | Where surveys and exports go; empty means the mod's own folder, `<game folder>\mods\survey_design` (the map's **FILES** button opens it) |
 | `survey spacing` | `0.5` | Metres between original-ground points (0.25 to 10) |

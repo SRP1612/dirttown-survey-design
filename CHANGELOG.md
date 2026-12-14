@@ -4,6 +4,17 @@ Up to 0.5.0: Dirt Town Mod Loader 3.0.0 on Dirt Town 0.2.0 build `5c25db8fe242`.
 
 ## 0.6.0 (unreleased, not yet tried in game)
 
+- **`stakeout from` now defaults to `sticks`.** With the old default (`design`, no design file) a fresh install could
+  not import, edit on the map or use the edit keys ("Import works on the game's sticks: set stakeout from = sticks").
+- **No need to plant a stick first.** On a site with no grade sticks, import, map editing and the edit keys used to ask
+  for one stick planted by hand (which then stayed behind in its colour). The mod now finds the game's empty stick
+  table too, checked against the game's stick settings (height step 0.02 m, min gap 0.5 m).
+- **Custom maps.** Per-map files (original ground, bend radii, owners) are kept by the map's folder, so two maps
+  with the same name no longer share them. The original ground remembers which map file (and version) it was captured
+  on; if the map has changed since, it is not used for cut / fill and Ctrl+L captures it again (the old one kept as
+  .bak). Shared designs (.dtdesign) name their map file; import says when a design was made on another map version.
+- **Fixed: the mod did not load** (`invalid mod.toml bad escape (line 226)`), from a `\'` in the output folder help.
+
 - **Files live in the mod's own folder.** Everything now goes to `<game folder>\mods\survey_design` (`share\`, `import\`,
   `civil3d\`, and per-map files in `sites\`) instead of `Documents\Dirt Town Surveys`, which is inside OneDrive on
   many PCs. The first run copies the old folder's snapshots, radii, owners and designs across (never overwriting) and

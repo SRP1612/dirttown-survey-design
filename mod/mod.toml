@@ -162,8 +162,8 @@ help = "Metres a raise / lower moves the stick (whole 0.02 m steps, as the game'
 
 [[setting]]
 name = "stakeout from"
-default = "design"
-help = "design: the design file below. sticks: the grade sticks in the save you loaded (updated when the game saves)."
+default = "sticks"
+help = "sticks: the game's grade sticks, read live (import, map editing and the edit keys need this). design: the design file below, view only."
 
 [[setting]]
 name = "design file"
@@ -223,7 +223,7 @@ help = "False origin: northing = -z + this."
 [[setting]]
 name = "output folder"
 default = ""
-help = "Where everything the mod writes goes (exports, share files, original ground, and import\\ for designs from other players). Empty: this mod\'s own folder (<game folder>\\mods\\survey_design, per-map files in sites\\). The map's FILES button opens it."
+help = "Where everything the mod writes goes (exports, share files, original ground, and import\\ for designs from other players). Empty: this mod's own folder (<game folder>\\mods\\survey_design, per-map files in sites\\). The map's FILES button opens it."
 
 [[setting]]
 name = "group owners"

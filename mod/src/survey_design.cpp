@@ -126,7 +126,15 @@ static std::string SiteFile(const char* suffix);
 // ------------------------------------------------------------------ the site's name and map rectangle, from the game's log
 // The newest %APPDATA%\Dirt Town\<account>\log\run.*.log: the last "site '<name>' loaded" (not the menu's 'start'),
 // with the "site rect: ... W by H cells from (X0, Z0)" and "cellSize C" lines before it. Same as dt_survey.py.
-struct SiteInfo { std::string name = "site"; bool rect = false; double x0 = 0, z0 = 0, x1 = 0, z1 = 0; };
+// source: the map file the terrain was built from, as the log's "N row(s) from <path>'s recipe" names it, relative
+// to its sites folder ("flower_hill/flower_hill.toml", "valley/versions/<id>/valley.toml"); sourceAbs: the full path
+struct SiteInfo { std::string name = "site"; bool rect = false; double x0 = 0, z0 = 0, x1 = 0, z1 = 0; std::string source, sourceAbs; };
+static std::string RelSource(std::string p) {
+    for (auto& c : p) if (c == '\\') c = '/';
+    std::string lo = stake::Lower(p);
+    const size_t k = lo.rfind("/sites/");
+    return k == std::string::npos ? std::string() : lo.substr(k + 7);
+}
 static std::string NewestLog() {
     wchar_t app[MAX_PATH]; if (!GetEnvironmentVariableW(L"APPDATA", app, MAX_PATH)) return "";
     std::wstring best; FILETIME bt = {};
@@ -152,13 +160,16 @@ static SiteInfo ReadSite() {
     std::string text; char buf[65536]; DWORD got = 0;
     while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) text.append(buf, got);
     CloseHandle(h);
-    int w = 0, hh = 0, cx = 0, cz = 0, nx = 0; double cell = 0; bool rect = false; long long seeds = 0;
+    int w = 0, hh = 0, cx = 0, cz = 0, nx = 0; double cell = 0; bool rect = false; long long seeds = 0; std::string src;
     size_t pos = 0;
     while (pos < text.size()) {
         size_t e = text.find('\n', pos); if (e == std::string::npos) e = text.size();
         std::string l = text.substr(pos, e - pos); pos = e + 1;
+        while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
         size_t k;
-        if ((k = l.find("site rect: the log's site_rect sets the map ")) != std::string::npos) {
+        if ((k = l.find(" row(s) from ")) != std::string::npos && l.size() > k + 22 && l.compare(l.size() - 9, 9, "'s recipe") == 0) {
+            src = l.substr(k + 13, l.size() - 9 - (k + 13));
+        } else if ((k = l.find("site rect: the log's site_rect sets the map ")) != std::string::npos) {
             if (sscanf(l.c_str() + k + 44, "%d by %d cells from (%d, %d)", &w, &hh, &cx, &cz) == 4) rect = true;
         } else if ((k = l.find(" cellSize ")) != std::string::npos && l.find("nx ") != std::string::npos) {
             sscanf(l.c_str() + l.find("nx ") + 3, "%d", &nx); cell = atof(l.c_str() + k + 10);
@@ -168,13 +179,13 @@ static SiteInfo ReadSite() {
             std::string nm = l.substr(k + 6, l.find("' loaded in") - k - 6);
             if (nm == "start") si = SiteInfo();              // back on the menu: no site
             else {
-                si.name = nm;
+                si.name = nm; si.sourceAbs = src; si.source = RelSource(src);
                 if (cell > 0 && (rect || (nx > 0 && seeds > 0))) {
                     if (!rect) { w = nx; hh = int(seeds / nx); cx = cz = 0; }
                     si.rect = true; si.x0 = cx * cell; si.z0 = cz * cell; si.x1 = (cx + w) * cell; si.z1 = (cz + hh) * cell;
                 } else si.rect = false;
             }
-            rect = false; cell = 0; nx = 0; seeds = 0;
+            rect = false; cell = 0; nx = 0; seeds = 0; src.clear();
         }
     }
     return si;
@@ -241,6 +252,30 @@ static std::string Slug(const std::string& s) {
     }
     while (!o.empty() && o.back() == '_') o.pop_back();
     return o.empty() ? "site" : o;
+}
+// The name per-map files are kept under: the map's folder ("flower_hill", "test_site"), unique on a PC, so two maps
+// with the same display name do not share files; the display name when the log gives no map file. The stock maps'
+// folders are their names' slugs, so files made before this rule are found as they were.
+static std::string SiteKey(const SiteInfo& si) {
+    if (si.source.empty()) return Slug(si.name);
+    return Slug(si.source.substr(0, si.source.find('/')));
+}
+// FNV-1a 64 of a file's bytes as 16 hex digits ("" when it cannot be read); cached by path, size and write time
+static std::string FileHash(const std::string& path) {
+    struct C { std::string path, hash; ULONGLONG size = 0; FILETIME t{}; };
+    static C c;
+    WIN32_FILE_ATTRIBUTE_DATA fa{};
+    if (path.empty() || !GetFileAttributesExW(W(path).c_str(), GetFileExInfoStandard, &fa)) return "";
+    const ULONGLONG size = (ULONGLONG(fa.nFileSizeHigh) << 32) | fa.nFileSizeLow;
+    if (c.path == path && c.size == size && CompareFileTime(&c.t, &fa.ftLastWriteTime) == 0) return c.hash;
+    HANDLE h = CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return "";
+    uint64_t v = 1469598103934665603ull; char buf[65536]; DWORD got = 0;
+    while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) for (DWORD i = 0; i < got; i++) { v ^= (uint8_t)buf[i]; v *= 1099511628211ull; }
+    CloseHandle(h);
+    char b[20]; snprintf(b, sizeof b, "%016llx", (unsigned long long)v);
+    c = C{path, b, size, fa.ftLastWriteTime};
+    return c.hash;
 }
 static std::string Stamp() {
     SYSTEMTIME t; GetLocalTime(&t); char b[32];
@@ -604,6 +639,16 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
         if (lo < (uintptr_t)tib->StackLimit || lo >= hi) return false;
         for (uintptr_t p = (lo + 7) & ~uintptr_t(7); p + 8 * 32 <= hi; p += 8)
             if (AreasAt(p, a)) { g_areas = p; ml->Log(MOD, "sticks: the game's 8 areas at stack+0x%llX", (unsigned long long)(hi - p)); break; }
+        // no sticks on the site yet: 8 empty areas {mode 0/1, next >= 1, no array} only count when the stick object
+        // around them is the game's (height step 0.02 at g+0x1A3C and min gap 0.5 at g+0x1A58, g = areas - 0x1610),
+        // so a fresh site can import or edit without planting a stick by hand first
+        if (!g_areas)
+            for (uintptr_t p = (lo + 7) & ~uintptr_t(7); p + 8 * 32 <= hi; p += 8) {
+                if (p < lo + 0x1610 || !AreasAt(p, a, true)) continue;
+                float gap = 0;
+                if (!gfn::Sane(p) || !dtg::Rd(p - 0x1610 + 0x1A58, &gap) || std::fabs(gap - 0.5f) > 1e-4f) continue;
+                g_areas = p; ml->Log(MOD, "sticks: the game's 8 areas at stack+0x%llX (none planted yet)", (unsigned long long)(hi - p)); break;
+            }
         if (!g_areas) return false;
     }
     uint64_t h = 1469598103934665603ull;                     // FNV-1a over the blocks and the sticks: rebuild on change
@@ -929,7 +974,7 @@ static void PlaceCurveSticks(size_t fi) {
 
 // Bend radii the player chose, kept per site in <output>\<site>_curve_radii.txt ("key radius" lines), so they
 // survive a restart. Keys hold the colour and the stick's id, which the game never reuses.
-static std::string SiteFile(const char* suffix) { return SitesDir() + "\\" + Slug(ReadSite().name) + suffix; }
+static std::string SiteFile(const char* suffix) { return SitesDir() + "\\" + SiteKey(ReadSite()) + suffix; }
 static std::string g_radiiFile;
 static void LoadRadii() {
     g_radius.clear();
@@ -973,7 +1018,7 @@ static void ExportDesign() {
                "  <Units><Metric areaUnit=\"squareMeter\" linearUnit=\"meter\" volumeUnit=\"cubicMeter\" temperatureUnit=\"celsius\" pressureUnit=\"milliBars\" angularUnit=\"decimal degrees\" directionUnit=\"decimal degrees\"/></Units>\n"
                "  <Application name=\"Survey and Design (Dirt Town mod)\" version=\"%s\"/>\n"
                "  <PlanFeatures name=\"%s\">\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, kModVersion, name.c_str());
-    stake::Share share; share.site = si.name; share.mod = kModVersion;
+    stake::Share share; share.site = si.name; share.mod = kModVersion; share.source = si.source; share.sourceHash = FileHash(si.sourceAbs);
     { DtMap m{}; if (g_site && DtMapRect(g_site, &m)) share.map = {m.w, m.h, m.ox, m.oz, double(m.cell)}; }   // the .dtdesign: the same sticks, for another player
     { char b[32]; snprintf(b, sizeof b, "%04d-%02d-%02d %02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute); share.exported = b; }
     fprintf(g, "colour,mode,x,z,elev\n");
@@ -1311,7 +1356,15 @@ static void ImportFile(const std::string& path, const FILETIME& when, const char
     g_impArm = 0; g_impArmedIdx = -1;
     if (!ReadShareFile(path, &g_imp, &err)) { Say("Import: %s: %s", file.c_str(), err.c_str()); return; }
     g_impFile = path; g_impTime = when;
-    const std::string here = ReadSite().name;
+    const SiteInfo hsi = ReadSite();
+    const std::string here = hsi.name;
+    // the map file it was made on: another version of this map (an update) or another map folder
+    std::string ver;
+    if (!g_imp.source.empty() && !hsi.source.empty()) {
+        const std::string hashHere = FileHash(hsi.sourceAbs);
+        if (g_imp.source.substr(0, g_imp.source.find('/')) != hsi.source.substr(0, hsi.source.find('/'))) ver = "made on map " + g_imp.source.substr(0, g_imp.source.find('/'));
+        else if (g_imp.source != hsi.source || (!g_imp.sourceHash.empty() && !hashHere.empty() && g_imp.sourceHash != hashHere)) ver = "made on another version of this map";
+    }
     int cnt[8] = {}; bool road[8] = {};
     for (auto& k : g_imp.sticks) { cnt[k.colour]++; road[k.colour] = k.road; }
     std::string what, repl;
@@ -1328,7 +1381,8 @@ static void ImportFile(const std::string& path, const FILETIME& when, const char
     g_impArm = GetTickCount64() + 10000; g_impArmedIdx = listIdx;
     int nrep = 0; for (int a = 0; a < 8; a++) if (cnt[a] && StickCount(a)) nrep++;
     char rp[48]; if (nrep) snprintf(rp, sizeof rp, ", replacing %d colour%s", nrep, nrep == 1 ? "" : "s"); else rp[0] = 0;
-    const std::string ft = FitText(fit, true);
+    const std::string ft = FitText(fit, true) + (ver.empty() ? "" : " (" + ver + ")");
+    if (!ver.empty()) ml->Log(MOD, "import: %s: file's map %s, here %s", ver.c_str(), g_imp.source.c_str(), hsi.source.c_str());
     if (fit.verdict == stake::Fit::kOther) Say("%s. %s again within 10 s to plant %zu sticks anyway%s", ft.c_str(), again, g_imp.sticks.size(), rp);
     else Say("%s again within 10 s to plant %zu sticks%s (%s)", again, g_imp.sticks.size(), rp, ft.c_str());
 }
@@ -1519,12 +1573,58 @@ static void EgDate() {
     static const char* const mon[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
     char b[16]; snprintf(b, sizeof b, "%s %d", mon[(t.wMonth + 11) % 12], t.wDay); g_egDate = b;
 }
+// Which map a snapshot belongs to: <site>_original_ground.source.txt beside the .dteg ("source <map file>",
+// "hash <its FNV-1a 64>", "map w h ox oz cell"). A map changed since the capture (an author's update, a game update,
+// a site edit of the file) gives other ground under the same name: that snapshot is not used for cut / fill.
+struct EgId { std::string source, hash, map; };
+static std::string EgIdFile() { return g_egFile.substr(0, g_egFile.size() - 5) + ".source.txt"; }   // ".dteg" -> ".source.txt"
+static EgId EgIdNow() {
+    EgId id; const SiteInfo si = ReadSite();
+    id.source = si.source; id.hash = FileHash(si.sourceAbs);
+    DtMap m{};
+    if (g_site && DtMapRect(g_site, &m)) { char b[96]; snprintf(b, sizeof b, "%u %u %d %d %g", m.w, m.h, m.ox, m.oz, m.cell); id.map = b; }
+    return id;
+}
+static bool EgIdRead(EgId* id) {
+    FILE* f = stake::Open(EgIdFile(), "r");
+    if (!f) return false;
+    char line[1024];
+    while (fgets(line, sizeof line, f)) {
+        std::string l = line; while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+        const size_t sp = l.find(' '); if (sp == std::string::npos) continue;
+        const std::string k = l.substr(0, sp), v = l.substr(sp + 1);
+        if (k == "source") id->source = v; else if (k == "hash") id->hash = v; else if (k == "map") id->map = v;
+    }
+    fclose(f);
+    return true;
+}
+static void EgIdWrite(const EgId& id) {
+    if (id.source.empty() && id.map.empty()) return;          // nothing known about this map yet
+    FILE* f = stake::Open(EgIdFile(), "w");
+    if (!f) return;
+    fprintf(f, "# Survey and Design: the map this original ground was captured on\nsource %s\nhash %s\nmap %s\n",
+            id.source.c_str(), id.hash.c_str(), id.map.c_str());
+    fclose(f);
+}
+static bool g_egStale = false;                                // the snapshot is from another version of this map: unused
 static void LoadEg() {
-    g_eg.Clear(); g_egOn = false; g_egFile = EgFile(); g_egLoaded = true; g_egAuto = false; g_egArm = 0;
+    g_eg.Clear(); g_egOn = false; g_egFile = EgFile(); g_egLoaded = true; g_egAuto = false; g_egArm = 0; g_egStale = false;
     eg::Grid gr; std::string err;
     if (eg::Load(g_egFile, &gr, &err) && g_eg.Set(gr)) {
         ml->Log(MOD, "original ground: %d x %d at %g m (%.0f%% captured) from %s", gr.nx, gr.nz, gr.cell, gr.Coverage() * 100, g_egFile.c_str());
         EgDate();
+        const EgId now = EgIdNow(); EgId was;
+        if (!EgIdRead(&was)) { EgIdWrite(now); return; }      // made before the check: adopt this map as its own
+        std::string why;
+        if (!was.source.empty() && !now.source.empty() && was.source != now.source) why = "map file " + was.source + " -> " + now.source;
+        else if (!was.hash.empty() && !now.hash.empty() && was.hash != now.hash) why = "map file " + now.source + " changed";
+        else if (!was.map.empty() && !now.map.empty() && was.map != now.map) why = "map size " + was.map + " -> " + now.map;
+        if (!why.empty()) {
+            ml->Log(MOD, "original ground: NOT USED, captured on another version of this map (%s)", why.c_str());
+            g_eg.Clear(); g_egStale = true; g_egAuto = true;  // no automatic capture over it: the player decides
+            Say("Original ground: this map has changed since it was captured%s%s, so it is not used. Press Ctrl+L to capture it again (the old one is kept as .bak)",
+                g_egDate.empty() ? "" : " on ", g_egDate.c_str());
+        } else if (was.hash.empty() || was.map.empty()) EgIdWrite(now);   // fill in what was not known then
     } else g_egDate.clear();
 }
 // the snapshot already covers the whole map
@@ -1538,6 +1638,7 @@ static bool EgCoversMap(const DtMap& m) {
 // Cells already captured keep their first reading, unless retake (the player asked to start again from the ground now).
 static void StartEg(uintptr_t site, bool have, double px, double pz, bool retake = false, bool quiet = false) {
     if (g_egFile != EgFile()) LoadEg();                      // the site's name came late
+    if (g_egStale) { g_egStale = false; retake = true; }      // a changed map: start afresh (a re-take keeps the old as .bak)
     double x0 = 1e300, z0 = 1e300, x1 = -1e300, z1 = -1e300;
     DtMap m{};
     const bool rect = DtMapRect(site, &m);
@@ -1574,7 +1675,7 @@ static void StepEg(uintptr_t site) {
     const eg::Grid& gr = g_eg.Result();
     std::string err;
     if (!g_eg.Error().empty()) Say("Original ground: %s", g_eg.Error().c_str());
-    else if (MakeDir(OutputRoot()), MakeDir(SitesDir()), eg::Save(gr, g_egFile, &err) && (EgDate(), true)) Say("Original ground saved: %.0f x %.0f m, %.0f%% captured", gr.Bounds().Width(), gr.Bounds().Depth(), gr.Coverage() * 100);
+    else if (MakeDir(OutputRoot()), MakeDir(SitesDir()), eg::Save(gr, g_egFile, &err) && (EgDate(), EgIdWrite(EgIdNow()), true)) Say("Original ground saved: %.0f x %.0f m, %.0f%% captured", gr.Bounds().Width(), gr.Bounds().Depth(), gr.Coverage() * 100);
     else Say("Original ground: saving failed: %s", err.c_str());
 }
 // the original ground where captured, else the ground now
@@ -1613,7 +1714,7 @@ static void Update(uintptr_t site) {
     if (site != g_site) { s_siteCheckUntil = GetTickCount64() + 30000; g_siteSince = GetTickCount64(); }
     if (GetTickCount64() < s_siteCheckUntil && GetTickCount64() >= s_nextSiteCheck && site == g_site) {
         s_nextSiteCheck = GetTickCount64() + 2000;           // the log names the site late: reload its files when it does
-        const std::string slug = Slug(ReadSite().name), root = SitesDir() + "\\" + slug;
+        const std::string slug = SiteKey(ReadSite()), root = SitesDir() + "\\" + slug;
         if (g_egLoaded && !g_egOn && g_egFile != root + "_original_ground.dteg") LoadEg();
         if (g_radiiFile != root + "_curve_radii.txt") LoadRadii();
     }
