@@ -14,3 +14,4 @@ __pycache__/
 *.pyc
 mod/tests/build/
 dist/
+.claude/
