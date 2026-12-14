@@ -1,7 +1,7 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
-Last updated: 2026-12-14, by Claude.
+Last updated: 2026-12-14 (afternoon), by Claude.
 
 ## Environment
 - Repo: https://github.com/SRP1612/dirttown-survey-design (public), branch main. surveys/, backups/, *.save and mod/build/ are git-ignored. `mod\build.bat` and the test scripts expect the loader source at `..\DirtTownModLoader-4.0.1` (next to this folder; GitHub tag v4.0.1). Its SDK is API-identical to 3.0.0 (only comments changed).
@@ -9,6 +9,29 @@ Last updated: 2026-12-14, by Claude.
 - Mod Loader 4.0.1 (MIT) installed; its source is at `..\DirtTownModLoader-4.0.1` (docs\LUAU.md, docs\CODE_MODS.md, sdk\). `..\DirtTownModLoader-3.0.0` is the old source, no longer used by the build.
 - Profile: `%APPDATA%\Dirt Town\<account>\` (saves\, log\run.*.log, dumps\*.zip from F8).
 - Tools: Python 3.14 (`python -I`), Visual Studio 2022 (build via the loader's tools\vsenv.bat; "vswhere not recognized" on stderr is harmless), Civil 3D, Blender 5.3.
+
+## 2026-12-14 (afternoon): branch features-0.9, issues #6 #7 #10 #11 #12 (code-only PC; NOT built with MSVC or tried in game)
+- Branch `features-0.9` (PR into main). Kept off main so the 0.8.1 release is not blocked. Release 0.8.1 from main
+  first, then merge this and give it the next version.
+- All unit tests pass with `mod	estsun_tests_zig.bat` (new; zig clang, includes mapview_test with ImGui).
+  survey_design.cpp compiles to an object with clang (-fms-extensions). The release gate's keys/settings and unit
+  test checks pass on the branch. mapview.h `long long(x)` fixed to `(long long)(x)`.
+- On the game PC: `moduild.bat`, `run_tests.bat`, then dev/TESTING.md sections (all marked NOT built or tried):
+  - #7 Undo: `mod/src/undo.h` + undo_test; setting `undo steps` (default 50, 1-500); a step is no longer lost when
+    undo runs while live sticks are missing; backup clear when another save opens. Redo not done. Items U1-U10.
+  - #6 Ramp part of a road: `ramp.h`; map toolbar RAMP group (Ramp from / Ramp to / Clear) or Ctrl+click two road
+    sticks; Num/ grades only between them, by chainage, 0.02 m steps, one undo step. Items RR1-RR10.
+  - #10 Snap to edge: `edgesnap.h`; Ctrl+Num4 moves a pad stick or road end onto the nearest edge (30 m) of another
+    road, with bank. Uses `road half width` (4), while drawn banked edges use `road width m`/2 (3): decide which.
+    Plain Num4 now ignores Ctrl. Items SE1-SE7.
+  - #11 Banked colours: `cutfill.h` shared ramp; bank ribbon (world) and banked edges (map) red cut / blue fill /
+    green within 0.03 m, full colour at 0.3 m (grid_tol / grid_full). RGB shades are guesses: compare with the game's
+    G grid. GUIDE text / screenshots that say "orange edge ribbon" still need updating. Items BC1-BC6.
+  - #12 Design vehicle + grades: `turn.h`; map SHOW buttons Vehicle (footprint + turning circle at the cursor,
+    right-click pins, Ctrl+wheel turns) and Grades (green/amber/red legs); red ring on bends under R min; world
+    labels coloured. 7 new settings. Machine sizes and 10/15 % limits are PLACEHOLDERS: measure in game. VM1-VM10.
+- CHANGELOG has a `## Next` section for these; GUIDE §10.1 / key tables and KEYS.md have the new keys and settings,
+  but the GUIDE's prose sections (map, editing) do not describe the new features yet.
 
 ## 2026-12-14: release 0.8.0 (second Nexus release)
 - 0.7.1-0.7.3 merged into CHANGELOG `## 0.8.0`. Version 0.8.0 in mod.toml, kModVersion, README, GUIDE. Built +

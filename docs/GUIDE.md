@@ -911,6 +911,14 @@ apply without a restart. Your own values are kept when you update the mod.
 | `fill slope` | `2` | 0 = none, or run:rise | Side slope from a road shoulder or pad edge down to the ground where the design is above it |
 | `slope reach m` | `15` | m | How far past the edge a side slope is followed; one that has not met the ground by then is left short (volumes say so) |
 | `road width m` | `6` | 1–50 m | Banked road width. Drives the drawn edges, the **bake** width, **auto runoff** and the "outside +x cm" figures (not drawing only) |
+| `design vehicle` | `haul truck` | haul truck, dump truck, loader, excavator, pickup (or 1–5) | The machine the map's **Vehicle** button draws to scale and checks bends against. Sizes are first guesses |
+| `vehicle wheelbase m` | `0` | m, 0 = preset | Front axle to rear axle |
+| `vehicle width m` | `0` | m, 0 = preset | Overall width |
+| `vehicle length m` | `0` | m, 0 = preset | Overall length |
+| `vehicle steer deg` | `0` | degrees, 0 = preset | Most the front wheels turn. Tightest bend = wheelbase / tan(steer) + width / 2 |
+| `grade ok percent` | `10` | % | Map **Grades**: legs up to this grade (up or down) show green |
+| `grade max percent` | `15` | % | Legs up to this show amber (at your own risk); steeper show red |
+| `undo steps` | `50` | 1–500 | How many edits Num0 can undo; cleared when another save or site loads |
 | `survey spacing` | `0.5` | 0.25–10 m | Grid spacing for original-ground capture |
 | `origin easting` | `0` | any | Added to easting (`easting = x + origin easting`) |
 | `origin northing` | `0` | any | Added to northing (`northing = −z + origin northing`) |
@@ -956,11 +964,12 @@ the keys you have now.
 | **Num2** | `lower stake` | Lower by `edit step` |
 | **Num5** | `type height` | Type an exact height (below) |
 | **Num\*** | `level colour` | Set every stick of the colour to the selected stick's height |
-| **Num/** | `grade road` | Even grade between a road's first and last stick |
+| **Num/** | `grade road` | Even grade between a road's first and last stick, or only between RAMP FROM / TO marked on the map |
 | **Num4** | `move stake here` | Move the stick to where you stand (keeps its height) |
 | **Num6** | `snap to curve` | Snap onto the nearest ring of another colour's curve (30 m) |
+| **Ctrl+Num4** | `snap to edge` | Snap a pad stick or road end onto the nearest edge of another road (30 m), at its height |
 | **Ctrl+Num0** | `delete stake` | Delete the selected stick |
-| **Num0** | `undo edit` | Undo the last edit, import or bake (50 steps) |
+| **Num0** | `undo edit` | Undo the last edit, import or bake (`undo steps`, 50 by default) |
 
 #### Curves and bank
 
