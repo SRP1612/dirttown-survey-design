@@ -119,3 +119,13 @@ Hide the game's job note (top right) if you can; the Balance and control hints a
 - **What must be on screen:** In-game key card opened with **Numpad .** (`Num.`), showing the default keybindings cleanly. Close the map so the card stands out against simple terrain or sky.
 - **Suggested in-game situation:** Stand looking at a plain area of grass or sky with default bindings loaded.
 - **Crop guidance:** Tight crop around the key card with ~20–30 px margin.
+
+## Gallery extras (Nexus only, not in the guide)
+
+| File | Source dump | What it shows |
+|------|-------------|---------------|
+| gallery_pad_slope_cut.png | 231200 | Dozer cutting a hillside inside a sloped blue pad (legs -12% / +7%), so the cut follows the slope instead of one deep level bench; red cut / blue fill contours, the road's curve behind |
+| gallery_layered_cut_slip.png | 232426 | Same cut a layer later, slip showing HERE FILL 0.08 against the red road, world detail "focus" |
+| gallery_road_and_pad_above.png | 231303 | From above: the sloped pad on the hill and the red road running down past it with its curve and grade labels |
+
+Suggested Nexus caption: "Use a sloped pad as a temporary target to take a hillside down in layers instead of digging one deep cut."
