@@ -10,6 +10,12 @@ Last updated: 2026-12-14, by Claude.
 - Profile: `%APPDATA%\Dirt Town\<account>\` (saves\, log\run.*.log, dumps\*.zip from F8).
 - Tools: Python 3.14 (`python -I`), Visual Studio 2022 (build via the loader's tools\vsenv.bat; "vswhere not recognized" on stderr is harmless), Civil 3D, Blender 5.3.
 
+## 2026-12-14: release 0.8.0 (second Nexus release)
+- 0.7.1-0.7.3 merged into CHANGELOG `## 0.8.0`. Version 0.8.0 in mod.toml, kModVersion, README, GUIDE. Built +
+  installed, all unit tests pass, dist\survey_design-0.8.0.zip + tools zip packaged. Tag v0.8.0, GitHub release.
+- User checked 0.7.x in game with F8 dumps (all working) except bank and bake (S1-S17, R3): still experimental.
+- Nexus upload of the same zips is the user's step. The next player-visible change bumps to 0.8.1.
+
 ## 0.7.3: curves indicator (built + installed 2026-12-14 07:03)
 - FollowBox() in survey_design.cpp draws a box under the slip's compass while `blades follow curves` is on: green
   FOLLOWING CURVES (n curved roads; lamp lit while blade::g_ours moved in the last 1.5 s) or amber with the reason
@@ -372,3 +378,13 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
   the last dump). The D11 rolled 12-30 deg on the side hill; its blade tilts +-8.5 deg against the hull, so a 6.3 deg
   bank is out of reach until the tracks sit near grade. Explained in GUIDE 7.4 with the user's steps (Num+, then the
   game's Hold grade "/", Tilt lock H). Possible next step: a slip note when the machine's roll is too far from the bank.
+
+## 2026-12-14 07:00: banked-curve screenshots + marketing pass
+- New dumps 065950 (pause menu over it: unusable), 070112, 070309 (flower_hill red road R1-R2-R3, bend asked R 50,
+  fitted 38.6 reduced, 11 % bank; slip CROSS 11.0% up NW; 070309 HERE ON GRADE with Hold grade AUTO held). Cropped
+  (banner off, 1920 wide) to docs/images/bank_curve_world.jpg (§7.2) and blades_follow_curves.jpg (§7.4);
+  SCREENSHOTS.md #15 and #19 done. GUIDE §7.2 warning now says banks / ribbon / CROSS / hook were seen in game; bake
+  still unconfirmed. build_manual.py fixed: Edge needs its own --user-data-dir when the user's Edge is open, and the
+  script now waits for the PDF (msedge exits before writing).
+- Marketing analysis delegated to Gemini 4 Neon (medium): dev/research/marketing_2026-12-14.md and
+  docs/NEXUS_PAGE_v2.md (rewritten Nexus description). Review before uploading.

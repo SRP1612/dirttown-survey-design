@@ -3,16 +3,11 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## 0.7.3 (GitHub `main` only, not on Nexus yet)
+## 0.8.0 (2026-12-14)
 
-- **Curves indicator on the slip.** While blades follow curves (Num+) is on, a box under the compass says so:
-  green FOLLOWING CURVES with the number of curved roads (the lamp lights while a blade is holding to a curve), or
-  amber CURVES: NOT IN EFFECT with the reason (no live sticks, unknown game build, no road has a bend yet).
-
-## 0.7.2 (GitHub `main` only, not on Nexus yet)
-
-- **Blades follow curves moved to Num+** (was Ctrl+F, which also made you leave the machine: F is the game's
-  get in / out key). An ini that still says `follow curves = Ctrl+F` keeps it: change that line to `NumpadPlus`.
+Road curves now carry through to cut / fill and volumes, with side slopes out to daylight. Includes the development
+builds 0.7.1-0.7.3 from GitHub `main`. The bank, design speed and bake features from 0.7.0 are still experimental:
+built and unit-tested, not yet confirmed in a real game.
 
 - **Cut / fill follows the curves.** A road with bends was measured along the straight lines between its sticks, so
   the map's cut / fill tint, proposed contours, volumes (Ctrl+B) and the slip's HERE row showed the corners the
@@ -22,12 +17,11 @@
   at 2:1 until it meets the ground, so the tint and volumes show the whole earthwork and where it daylights. New
   settings `cut slope` and `fill slope` (run:rise, 0 = none) and `slope reach m` (15). The map readout says SLOPE
   instead of DESIGN on a batter; volumes note slopes cut off at the reach.
-
-## 0.7.1 (GitHub `main` only, not on Nexus yet)
-
-Development builds since 0.7.0. Each batch pushed to `main` gets its own patch number. Nexus gets them together
-in the next release (see `dev/RELEASING.md`).
-
+- **Blades follow curves moved to Num+** (was Ctrl+F, which also made you leave the machine: F is the game's
+  get in / out key). An ini that still says `follow curves = Ctrl+F` keeps it: change that line to `NumpadPlus`.
+- **Curves indicator on the slip.** While blades follow curves (Num+) is on, a box under the compass says so:
+  green FOLLOWING CURVES with the number of curved roads (the lamp lights while a blade is holding to a curve), or
+  amber CURVES: NOT IN EFFECT with the reason (no live sticks, unknown game build, no road has a bend yet).
 - **Map toolbar in labelled groups.** VIEW (Centre on me, Fit design) and SHARE (Export, Import, Files, How to
   share) on the top row, then SHOW (Contours, Step, Proposed, cut / fill and the rest), then EDIT. Edit is the first
   button on its row and the editing tools follow it. Step now sits next to Contours.
