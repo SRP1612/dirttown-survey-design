@@ -30,8 +30,20 @@ Last updated: 2026-12-14 (afternoon), by Claude.
   - #12 Design vehicle + grades: `turn.h`; map SHOW buttons Vehicle (footprint + turning circle at the cursor,
     right-click pins, Ctrl+wheel turns) and Grades (green/amber/red legs); red ring on bends under R min; world
     labels coloured. 7 new settings. Machine sizes and 10/15 % limits are PLACEHOLDERS: measure in game. VM1-VM10.
-- CHANGELOG has a `## Next` section for these; GUIDE §10.1 / key tables and KEYS.md have the new keys and settings,
-  but the GUIDE's prose sections (map, editing) do not describe the new features yet.
+- CHANGELOG has a `## Next` section. GUIDE (prose + tables) and KEYS.md describe the new features, marked "not yet
+  tried in game". GUIDE.html / GUIDE.pdf not rebuilt (build_manual.py needs Edge): rebuild on the game PC.
+- User decisions (2026-12-14): machine sizes get measured on the game PC; the placeholders in turn.h are fine until
+  then. The snap-to-edge width (road half width 4 m vs road width m / 2 = 3 m) is decided AFTER those sizes (TESTING
+  SE0). The curved / banked ribbon look is good: only its colours changed (cut / fill / on grade).
+- dev/TESTING.md: the 0.9 sections now follow the 0.8.1 release check as one session: "0.9 step 1" build + tests
+  (FB1-FB3), step 2 measure machines (VM1-VM4, results table + where the numbers go), then Vehicle / Grades (VM5-VM11),
+  snap to edge (SE0-SE7), ramp (RR1-RR10), banked colours (BC1-BC6), undo (U1-U10), screenshots.
+- dev/SCREENSHOTS.md: new last section "Next version (features-0.9)": retakes (grey/orange ribbon shots incl. the hero
+  / header images, map toolbar shots, key card) and new shots (ramp, snap before/after, bank cut/fill map, vehicle,
+  grades). Vehicle shots wait for measured sizes, snap shots for the width decision.
+- At release (not done now, these are released pages): docs/index.html lines ~100/135/136 "orange (edge) ribbon"
+  alt text and captions, line ~149 ramp, ~150 "50 steps of undo"; dev/nexus/description.bbcode line ~15 ramp, ~17
+  undo, plus feature bullets for #6 #10 #11 #12; GUIDE line ~536 alt text with the new screenshot.
 
 ## 2026-12-14: release 0.8.0 (second Nexus release)
 - 0.7.1-0.7.3 merged into CHANGELOG `## 0.8.0`. Version 0.8.0 in mod.toml, kModVersion, README, GUIDE. Built +
