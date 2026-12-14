@@ -336,6 +336,7 @@ Built on a PC without the game: check each step and the `survey_design` / `sites
       `imgui.ini`, or a fresh install): the map opens right of the card (~840 px in), not over it. With the slip in a
       right-hand corner the map opens near the left edge instead. Screens under ~1400 px wide still centre the map.
 
+<<<<<<< HEAD
 ## Undo limits, `undo steps` setting (issue #7; NOT built or tried in game)
 Undo stack now in `mod/src/undo.h` (unit test `undo_test`). Find the practical limits; note the time and stick counts.
 - [ ] U1. **Default cap.** `undo steps` absent / 50. Make 55 single edits (Num8 nudges on one stick, or 55 moves on
@@ -362,6 +363,30 @@ Undo stack now in `mod/src/undo.h` (unit test `undo_test`). Find the practical l
       undoes it. Hard to provoke; tick if never seen wrong.
 - [ ] U10. **Multiplayer guest.** As a guest, Num0: "only the host can edit sticks"; the host's undo is unaffected
       by the guest's sticks (the host's steps only hold the host's edits).
+=======
+## Ramp part of a road (issue #6; NOT built or tried in game)
+Use a road of 6 or more sticks at different heights (e.g. green). `stakeout from = sticks`.
+- [ ] RR1. The map toolbar has a RAMP group: Ramp from, Ramp to, Clear. With a pad stick (or nothing) selected, Ramp
+      from / to are greyed out. Turning EDIT on and off moves no RAMP button off its row in a strange way.
+- [ ] RR2. Select G2, press **Ramp from**: the button reads `From G2`, the stick gets an orange square and FROM. Select
+      G5, press **Ramp to**: `To G5`, TO at G5, an orange band along the road from G2 to G5. The line under the map
+      says `RAMP G2 to G5: Num/ grades the sticks between`.
+- [ ] RR3. Press **Num/**: only the sticks between G2 and G5 change, on an even slope from G2's height to G5's
+      (check the marks on the slip or the map card; each is on a 0.02 m step). G2, G5 and every other stick keep their
+      heights. The message names the range: `Green road G2 to G5 ramped ... : n stick(s) changed`.
+- [ ] RR4. **Num0** once puts every stick of that ramp back (one undo step).
+- [ ] RR5. Mark them the other way round (FROM at G5, TO at G2): Num/ gives the same heights as RR3.
+- [ ] RR6. **Ctrl+click** a stick: it becomes FROM; Ctrl+click another: TO; a third Ctrl+click starts again from
+      FROM. A plain click only selects. Ctrl+click two sticks next to each other, Num/: "Ramp: no sticks between from
+      and to", nothing changes.
+- [ ] RR7. Only FROM marked, Num/: "mark the end too", nothing changes. **Clear**: the marks go; Num/ ramps the whole
+      road first to last (as before).
+- [ ] RR8. With a range marked, select a stick of another colour (map click, or Ctrl+Up / Ctrl+Down): the marks go.
+      Delete a marked stick (EDIT, middle-click): that end's mark goes.
+- [ ] RR9. Load another save (or the same one again): the marks are gone. Close and reopen the map: the marks stay.
+- [ ] RR10. On a road with a bend: the heights follow distance along the road (round the bend), not the straight
+      line from FROM to TO.
+>>>>>>> worktree-agent-a225d5907cbd59bb3
 
 ## Done
 Export / import walkthrough E1-E8 passed 2026-12-13 (on the old build 5c25):
