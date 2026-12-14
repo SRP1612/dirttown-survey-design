@@ -273,6 +273,8 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
   in data.pack (no hash, path + rect only). .dtdesign "source <hash|-> <file>" (still v1; readers skip unknown keys).
 
 ## 2026-12-14: release 0.7.0 (first Nexus release; supersedes the unpublished 0.6.0)
+- RELEASED 2026-12-14: tag v0.7.0, GitHub release https://github.com/SRP1612/dirttown-survey-design/releases/tag/v0.7.0
+  (main zip + optional tools zip). Nexus upload in progress by the user. The release gate in TESTING.md was not run first.
 - Version 0.7.0 (mod.toml, kModVersion, README); CHANGELOG "Unreleased" became 0.7.0 (bank per bend, design speed,
   bake, banks in shares: experimental). mod.toml `road width m` help no longer says "drawing only" (bake + auto runoff).
 - Built, all unit tests pass, dist\survey_design-0.7.0.zip packaged (includes the PopFont fix).
