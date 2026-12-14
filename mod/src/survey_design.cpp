@@ -2537,45 +2537,66 @@ static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, s
         }
 }
 // Banked curves in the world: the road's two edges at the design height (centre +- width / 2 with the cross-slope)
-// over each banked curve's runoff and arc, bars across every 3 m, a faint fill, all coloured by the share of full
-// bank (grey level -> orange full). With the colour's text on: "bank 6%  R 25  high side ->" mid-curve and the
-// critical stations ("level" where the runoff starts / ends, "full bank" where it reaches / leaves full).
+// over each banked curve's runoff and arc, bars across every 3 m and a faint fill, coloured by cut / fill against the
+// ground as the game's grade grid (cutfill.h): green on grade, red shades cut, blue shades fill, grey no ground. The
+// labels keep the bank colour (grey level -> orange full). With the colour's text on: "bank 6%  R 25  high side ->"
+// mid-curve and the critical stations ("level" where the runoff starts / ends, "full bank" where it reaches / leaves full).
 static ImU32 BankCol(double f, int a = 235) {
     f = std::clamp(f, 0.0, 1.0);
     return IM_COL32(int(200 + 55 * f), int(200 - 60 * f), int(200 - 140 * f), a);
 }
-static void DrawBank(ImDrawList* dl, const View& v, const bank::Surface& bs, const align::Alignment& al, bool text) {
+static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::Surface& bs, const align::Alignment& al, bool text) {
     using namespace paper;
     const float k = S();
     const ImU32 halo = IM_COL32(0, 0, 0, 150);
     const double half = g_roadWidth * 0.5, farLines = g_detail == kFull ? 150 : 90;
+    static cutfill::GroundCache ground; static uintptr_t groundSite = 0;   // ground under the ribbon, 4 reads a second a spot
+    if (site != groundSite) { ground.Clear(); groundSite = site; }
+    const uint64_t now = GetTickCount64();
+    auto dy = [&](const bank::Edge& e) {                       // ground - design there: + cut, - fill, NaN no ground
+        return ground.At(e.x, e.z, now, [site](float x, float z, float* y) { return DtGround(site, x, z, y); }) - e.y;
+    };
+    auto mid = [](const bank::Edge& a, const bank::Edge& b) { bank::Edge m; m.x = (a.x + b.x) * 0.5; m.z = (a.z + b.z) * 0.5; m.y = (a.y + b.y) * 0.5; return m; };
+    auto across = [&](const bank::Edge& L, const bank::Edge& R, double dL, double dC, double dR, float hw, float w) {   // a bar: each half its colour
+        const bank::Edge C = mid(L, R);
+        const stake::P a{L.x, L.z, L.y}, m{C.x, C.z, C.y}, b{R.x, R.z, R.y};
+        Line3(dl, v, a, a.y, b, b.y, halo, hw);
+        Line3(dl, v, a, a.y, m, m.y, mapview::CutFillCol((dL + dC) * 0.5, 235), w); Line3(dl, v, m, m.y, b, b.y, mapview::CutFillCol((dC + dR) * 0.5, 235), w);
+    };
     for (auto& c : bs.cv) {
         double lo, hi;
         if (!bank::Span(bs, c, &lo, &hi)) continue;
         const int n = std::clamp(int(std::ceil((hi - lo) / 1.0)), 2, 400);   // about every metre
-        bank::Edge pl, pr; double pf = 0; bool havePrev = false; double sinceBar = 1e9;
+        bank::Edge pl, pr; double pL = NAN, pC = NAN, pR = NAN; bool havePrev = false, pRead = false; double sinceBar = 1e9;
         for (int i = 0; i <= n; i++) {
             const double st = lo + (hi - lo) * i / n;
             bank::Edge L, R; double q;
             if (!bank::Edges(bs, st, half, &L, &R, &q)) { havePrev = false; continue; }
-            const double f = c.e > 0 ? std::min(1.0, std::fabs(q) / c.e) : 0;
             ImVec2 sl, sr; double dl0, dr0;
             const bool vis = v.Point(L.x, L.y, L.z, &sl, &dl0) && v.Point(R.x, R.y, R.z, &sr, &dr0) && std::min(dl0, dr0) < farLines;
-            if (havePrev && vis) {
-                ImVec2 ql, qr;
-                if (v.Point(pl.x, pl.y, pl.z, &ql) && v.Point(pr.x, pr.y, pr.z, &qr))
-                    dl->AddQuadFilled(ql, qr, sr, sl, BankCol((f + pf) * 0.5, 40));          // the faint fill
+            if (!vis) { pl = L; pr = R; pRead = false; havePrev = true; sinceBar += (hi - lo) / n; continue; }   // the ground is read only where the ribbon shows
+            const bank::Edge C = mid(L, R);
+            const double dL = dy(L), dC = dy(C), dR = dy(R);
+            if (havePrev && !pRead) { pL = dy(pl); pC = dy(mid(pl, pr)); pR = dy(pr); }   // a step in from off screen
+            if (havePrev) {
+                ImVec2 ql, qr, qc, sc;
+                if (v.Point(pl.x, pl.y, pl.z, &ql) && v.Point(pr.x, pr.y, pr.z, &qr)) {
+                    const bank::Edge pm = mid(pl, pr);
+                    if (v.Point(pm.x, pm.y, pm.z, &qc) && v.Point(C.x, C.y, C.z, &sc)) {   // the faint fill, each half its colour
+                        dl->AddQuadFilled(ql, qc, sc, sl, mapview::CutFillCol((pL + pC + dL + dC) * 0.25, 55));
+                        dl->AddQuadFilled(qc, qr, sr, sc, mapview::CutFillCol((pC + pR + dC + dR) * 0.25, 55));
+                    }
+                }
                 const stake::P a0{pl.x, pl.z, pl.y}, a1{L.x, L.z, L.y}, b0{pr.x, pr.z, pr.y}, b1{R.x, R.z, R.y};
-                Line3(dl, v, a0, a0.y, a1, a1.y, halo, 4 * k); Line3(dl, v, a0, a0.y, a1, a1.y, BankCol(f), 2 * k);
-                Line3(dl, v, b0, b0.y, b1, b1.y, halo, 4 * k); Line3(dl, v, b0, b0.y, b1, b1.y, BankCol(f), 2 * k);
+                Line3(dl, v, a0, a0.y, a1, a1.y, halo, 4 * k); Line3(dl, v, a0, a0.y, a1, a1.y, mapview::CutFillCol((pL + dL) * 0.5, 235), 2 * k);
+                Line3(dl, v, b0, b0.y, b1, b1.y, halo, 4 * k); Line3(dl, v, b0, b0.y, b1, b1.y, mapview::CutFillCol((pR + dR) * 0.5, 235), 2 * k);
             }
             sinceBar += (hi - lo) / n;
-            if (vis && (sinceBar >= 3 - 1e-6 || i == 0 || i == n)) {                       // a bar across every 3 m
+            if (sinceBar >= 3 - 1e-6 || i == 0 || i == n) {                                // a bar across every 3 m
                 sinceBar = 0;
-                const stake::P a{L.x, L.z, L.y}, b{R.x, R.z, R.y};
-                Line3(dl, v, a, a.y, b, b.y, halo, 3 * k); Line3(dl, v, a, a.y, b, b.y, BankCol(f), 1.5f * k);
+                across(L, R, dL, dC, dR, 3 * k, 1.5f * k);
             }
-            pl = L; pr = R; pf = f; havePrev = true;
+            pl = L; pr = R; pL = dL; pC = dC; pR = dR; pRead = true; havePrev = true;
         }
         if (!text) continue;
         // the critical stations: a stronger bar and a word on the high side
@@ -2584,8 +2605,7 @@ static void DrawBank(ImDrawList* dl, const View& v, const bank::Surface& bs, con
             bank::Edge L, R; double q;
             if (!bank::Edges(bs, st, half, &L, &R, &q)) return;
             const double f = c.e > 0 ? std::min(1.0, std::fabs(q) / c.e) : 0;
-            const stake::P a{L.x, L.z, L.y}, b{R.x, R.z, R.y};
-            Line3(dl, v, a, a.y, b, b.y, halo, 5 * k); Line3(dl, v, a, a.y, b, b.y, BankCol(f), 3 * k);
+            across(L, R, dy(L), dy(mid(L, R)), dy(R), 5 * k, 3 * k);
             const bank::Edge& hiE = q > 0 ? L : R;                // the label stands on the high (or, level, the outside) edge
             const bank::Edge& outE = c.turn > 0 ? R : L;
             const bank::Edge& at = std::fabs(q) > 1e-6 ? hiE : outE;
@@ -2694,7 +2714,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
                 Font f(fMono, kSmall); Label(dl, ImVec2(sp.x, sp.y + 8 * k), cc, t);
             }
             const size_t ai = size_t(al - g_align.data());
-            if (ai < g_bank.size() && g_bank[ai].Banked()) DrawBank(dl, v, g_bank[ai], *al, curveText);
+            if (ai < g_bank.size() && g_bank[ai].Banked()) DrawBank(dl, v, site, g_bank[ai], *al, curveText);
             for (auto& b : al->bends) {
                 if (b.st == align::Straight || !curveText) continue;
                 ImVec2 sp; double dd;
