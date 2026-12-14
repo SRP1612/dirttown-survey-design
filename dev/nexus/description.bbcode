@@ -1,0 +1,71 @@
+[size=5][b][url=https://srp1612.github.io/dirttown-survey-design/]SurveyToDesign[/url][/b][/size]
+[b]Plan the whole site on a live topo map. Carve smooth curved roads and banked turns that your blade actually follows.[/b]
+
+Survey and Design turns Dirt Town's grade sticks into a full site-planning and earthmoving toolkit. Lay out level pads, sloped benches, and banked haul roads without running back and forth on foot—then see your exact cut and fill as you dig, and share your builds with friends.
+
+[size=4][b]Smooth Curved Roads & Banked Turns[/b][/size]
+[list]
+[*][b]Real circular curves[/b]: give any road of 3+ sticks smooth bends with a custom radius per corner (Ctrl+Num8 / Ctrl+Num2). Numbered rings show where sticks go, and Ctrl+Num5 plants them all at once.[/*]
+[*][b]Banked turns (superelevation)[/b]: tilt the outside of any curve up to 12 % (Ctrl+Num9 / Ctrl+Num3), or set a design speed in the settings to auto-bank every bend with smooth level-to-bank transitions. See the banked edges in 3D, on the map, and in the Bank Diagram panel.[/*]
+[*][b]Blades follow curves (Num+)[/b]: turn this on and the game's own [b]Hold grade[/b], cab target line, and grade grid follow your curved, banked road instead of straight lines between sticks. A green [b]FOLLOWING CURVES[/b] indicator on the slip lights up while a blade is holding to a curve.[/*]
+[*][b]Bake to ordinary sticks (Ctrl+Num6)[/b]: turn a banked road into a pad of regular grade sticks in an empty colour so the game—and friends without the mod—can grade it natively. One undo (Num0) removes the whole bake.[/*]
+[/list][size=4][b]Plan Your Whole Site on the Live Map (Ctrl+M)[/b][/size]
+[list]
+[*][b]Edit right on the map[/b]: open a Dirt Town–style contour map with grouped VIEW, SHARE, SHOW, and EDIT controls. Drag sticks to move them, right-click to add, middle-click or Delete to remove, and start new pads or roads in any of the 8 colours.[/*]
+[*][b]Fast height tools[/b]: raise or lower sticks (Num8 / Num2), type an exact height (Num5), level an entire pad in one press (Num*), or ramp a road evenly from end to end (Num/).[/*]
+[*][b]Pads like the game builds them[/b]: place a stick inside a pad to shape peaks, dips, or sloped layers for benching down steep hillsides.[/*]
+[*][b]Safe undo[/b]: every edit goes through the game's own stick tool and supports up to 50 steps of undo (Num0).[/*]
+[/list][size=4][b]See Your Grade While You Dig[/b][/size]
+[list]
+[*][b]3D world overlay (Ctrl+O)[/b]: view design lines, posts, lengths, slopes, and cut/fill right in the world—on foot or from the cab. Cycle detail modes (Ctrl+I) between focus, everything, stakes only, and lines only so the screen stays clean.[/*]
+[*][b]Survey slip HUD (Ctrl+U)[/b]: a compact parchment readout showing your position, elevation, compass, distance and bearing to the selected stick, cross-slope on banked roads, and live [b]CUT / FILL / ON GRADE[/b] right under your machine.[/*]
+[*][b]Live key card (Num.)[/b]: no need to memorize shortcuts—press Num. any time to show your current bindings.[/*]
+[/list][size=4][b]Check Your Dirt Before You Dig[/b][/size]
+[list]
+[*][b]Automatic original ground[/b]: the mod snapshots the untouched map on your first visit (or press Ctrl+L to re-take), so you can always compare your work against how the site started.[/*]
+[*][b]Cut & fill volumes (Ctrl+B)[/b]: see total CUT, FILL, and NET spare/short in m³ or yd³—including curved roads, banked turns, and 2:1 side slopes out to where they meet the ground.[/*]
+[*][b]Cut / fill map shading[/b]: shade high and low zones on the map (classic, smooth, or stepped bands) against the ground now or the original ground.[/*]
+[/list][size=4][b]Share Builds & Co-op Controls[/b][/size]
+[list]
+[*][b]Share designs in two clicks[/b]: press Ctrl+E (or map EXPORT) to save your pads, roads, curve radii, and banks into a small [b].dtdesign[/b] file. Drop a friend's file into [b]import\[/b] and press Ctrl+J (or map IMPORT) to check the terrain match and plant the whole site—with 1-key undo.[/*]
+[*][b]Multiplayer group owners (Ctrl+G)[/b]: hosts can lock each stick colour to everyone, host only, or specific player numbers. Only the host needs the mod.[/*]
+[/list][size=4][b]Optional: Civil 3D Round-Trip (For Pros)[/b][/size]
+Export your original ground and designs as LandXML, Esri ASCII DEM, or PNEZD CSV, and bring Civil 3D LandXML feature lines straight back into the game—no Python needed. Optional command-line Python helpers ([b]dt_survey.py[/b] and [b]dt_sticks.py[/b]) are available separately on the Files tab.
+
+[size=4][b]What's Still in Testing[/b][/size]
+The core tools (map editing, survey slip, world overlay, curves, volumes, and sharing) are tested in game. A few newer features are still experimental: [b]banked curves[/b] and [b]blades follow curves[/b] (off by default, toggle with Num+) have been seen working in game and are still being refined, while [b]bake bank to pad[/b] (Ctrl+Num6) and [b]multiplayer group owners[/b] (Ctrl+G) have not yet been confirmed in a full game or live multiplayer session. Auto-bank speed tables are approximate (a good starting point, not a certified highway design). Feedback and bug reports are very welcome.
+
+[size=4][b]Requirements[/b][/size]
+[list]
+[*]Dirt Town {{game_version}}, build {{game_build}} (the update of 2026-12-13).[/*]
+[*][url=https://github.com/veilednet/DirtTownModLoader]Dirt Town Mod Loader {{loader}}[/url].[/*]
+[*]Optional (Civil 3D scripts only): Python 3.8+ for the separate [b]survey_design-tools[/b] download on the Files tab or the [url=https://github.com/SRP1612/dirttown-survey-design/tree/main/tools]GitHub tools folder[/url].[/*]
+[/list][size=4][b]Install[/b][/size]
+[list=1]
+[*]Install [url=https://github.com/veilednet/DirtTownModLoader]Dirt Town Mod Loader {{loader}}[/url] first, following its instructions.[/*]
+[*]Put the zip ([b]survey_design-{{version}}.zip[/b]) into [b]<game folder>\mods\[/b] as it is: no unzipping, no folders to make. The loader reads the zip itself. If you prefer a folder, unzip it into [b]<game folder>\[/b] instead (the zip holds [b]mods\survey_design\[/b]). Keep one copy only, the zip or the folder.[/*]
+[*]Turn [b]Num Lock[/b] on (most shortcuts are on the numpad) and load a site. Press [b]Ctrl+M[/b] to open the map, or [b]Num.[/b] for the key card.[/*]
+[/list][b]Updating:[/b] swap the old zip for the new one. [b]From 0.8.0 or older[/b] (a [b]mods\survey_design[/b] folder): unzip the new version into [b]<game folder>\[/b] and let Windows replace the files; don't delete the old folder first. On its first start the new version moves your files out of it.
+
+Settings live in [b]<game folder>\mod_configs\survey_design.ini[/b] (reloaded live without restarting). Your files (shared designs, original-ground snapshots, CAD exports) go in [b]<game folder>\mod_configs\survey_design\[/b] (share\, import\, civil3d\, site_data\); updating or removing the mod leaves them alone. A full illustrated manual is included as [b]docs\GUIDE.pdf[/b] (also on [url=https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md]GitHub[/url]), and [b]docs\KEYS.txt[/b] lists every key.
+
+[size=4][b]Compatibility & Known Conflicts[/b][/size]
+Built for Dirt Town {{game_version}} build {{game_build}} with Dirt Town Mod Loader {{loader}} (tested in single player). The mod checks the game build on startup; on an unknown future update, build-specific features safely turn themselves off with a note in [b]mods\modloader.log[/b] until the mod is updated.
+[list]
+[*][b]CAEG Smooth Grading[/b] and [b]Road Stake Grades[/b] were made for an older game build—keep them out of mods\ until they are updated.[/*]
+[*][b]Blades follow curves[/b] (off by default) hooks the same game code as CAEG Smooth Grading; with an updated CAEG installed, the two chain together (not yet tested together).[/*]
+[/list][size=4][b]Is it safe?[/b][/size]
+This is an open-source (MIT) code mod: a DLL ([b]survey_design.dll[/b]) loaded by the open-source Dirt Town Mod Loader. Antivirus and the Nexus file scan are expected to be clean, and you can inspect the full source on [url=https://github.com/SRP1612/dirttown-survey-design]GitHub[/url].
+
+[size=4][b]Reporting bugs[/b][/size]
+Post on the [b]Bugs[/b] tab and please include:
+[list=1]
+[*]The game build and mod version (the first line starting with [b]survey_design[/b] in [b]<game folder>\mods\modloader.log[/b]).[/*]
+[*]The [b]modloader.log[/b] file itself.[/*]
+[*]An F8 dump if you can: press F8 when it happens, then Esc menu > OPEN DUMPS FOLDER, and attach the newest zip.[/*]
+[*]What you did, what you expected, and what happened.[/*]
+[/list][size=4][b]Uninstall[/b][/size]
+Delete the zip (or the [b]<game folder>\mods\survey_design[/b] folder). Any sticks you placed stay in your saves as ordinary game sticks. Your files in [b]<game folder>\mod_configs\survey_design\[/b] and the settings in [b]mod_configs\survey_design.ini[/b] stay too; delete them as well for a full removal.
+
+[size=4][b]Credits[/b][/size]
+Built on the [url=https://github.com/veilednet/DirtTownModLoader]Dirt Town Mod Loader[/url] by veilednet (MIT licence). Released under the MIT licence.

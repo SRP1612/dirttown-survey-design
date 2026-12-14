@@ -1,0 +1,23 @@
+#!/bin/sh
+# Blocks pushing a release tag (vX.Y.Z) until dev/release_gate.py passes for that version.
+# Turned on by dev\install_hooks.bat (git config core.hooksPath dev/hooks). Pushes of branches are not checked.
+# Escape hatch for an emergency: git push --no-verify (then say why in the release notes).
+root="$(git rev-parse --show-toplevel)"
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/tags/v[0-9]*)
+      version="${remote_ref#refs/tags/v}"
+      case "$local_sha" in 0000000000000000000000000000000000000000) continue ;; esac
+      echo "pre-push: release tag v$version: running the release gate"
+      py="python"; command -v "$py" >/dev/null 2>&1 || py="py -3"
+      # the gate checks the work tree, so it must be the tagged commit
+      if [ "$(git rev-parse HEAD)" != "$(git rev-parse "$local_sha^{commit}")" ]; then
+        echo "pre-push: check out v$version first (HEAD is not the tagged commit)"; status=1; continue
+      fi
+      $py -I "$root/dev/release_gate.py" --version "$version" || status=1
+      ;;
+  esac
+done
+[ $status -eq 0 ] || echo "pre-push: release gate failed: tag not pushed."
+exit $status

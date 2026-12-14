@@ -1,0 +1,647 @@
+"""Release gate: the last check before a version is tagged and shipped.
+
+    python -I dev\\release_gate.py                 check the version in mod/mod.toml
+    python -I dev\\release_gate.py --version 0.9.0 check that version (must match mod.toml)
+    options: --no-tests (skip unit tests)  --no-dist (before package.bat)  --strict (warnings fail too)
+
+It fails (exit 1) when anything a player sees is out of step with the release:
+  versions      mod.toml, kModVersion, README, GUIDE, CHANGELOG all name the same version; the CHANGELOG
+                section is a release heading, not "GitHub main only"
+  game / loader README, GUIDE and the showcase page name the game build and loader in dev/release_gate.toml
+  keys          every key in mod.toml is in docs/KEYS.md and the GUIDE key tables with the same default
+  settings      every other setting is in the GUIDE settings table with the same default; the code reads no
+                setting mod.toml lacks
+  links         relative links, images and #anchors in the player docs resolve; showcase <img> sizes are real
+  pictures      every image has an entry in release_gate.toml; one whose features changed since it was taken
+                (CHANGELOG words), or taken on another game build, must be re-taken or ticked as still right
+  in-game test  you choose: the items in dev/TESTING.md's "## Release <version> check" (and any ids on its
+                "Gate:" line) must be ticked [x] or waived by you ([-] ... waived: <why>); the rest never blocks
+  nexus         dev/nexus/description.bbcode (the Nexus page text release.bat pushes) renders, its BBCode tags
+                balance, its GitHub links resolve, it has none of the stale_words in dev/nexus.toml
+  sign-off      dev/signoff/<version>.md (written by this script) has every box ticked: the doc read-throughs,
+                the Nexus page and the flagged pictures
+  dist          the zips exist, hold this version and are newer than the docs (skip with --no-dist)
+  tests         tools/tests (Python) and mod/tests/run_tests.bat pass (skip with --no-tests)
+  git           clean working tree, on main; a tag vX.Y.Z, if it exists, is HEAD
+
+Warnings (stale "(new)" notes, TODOs, unused pictures, planned shots) are printed but only fail with --strict.
+Standard library only (Python 3.11+).
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import struct
+import subprocess
+import sys
+import tomllib
+import zipfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+CFG_PATH = REPO / "dev" / "release_gate.toml"
+SIGNOFF_DIR = REPO / "dev" / "signoff"
+IMG_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+
+# ---------------------------------------------------------------------------------------------------- results
+class Report:
+    def __init__(self) -> None:
+        self.sections: list[tuple[str, list[tuple[str, str]]]] = []
+
+    def section(self, name: str) -> list[tuple[str, str]]:
+        items: list[tuple[str, str]] = []
+        self.sections.append((name, items))
+        return items
+
+    def count(self, level: str) -> int:
+        return sum(1 for _, items in self.sections for lv, _ in items if lv == level)
+
+    def print(self) -> None:
+        for name, items in self.sections:
+            bad = [i for i in items if i[0] != "ok"]
+            mark = "FAIL" if any(lv == "fail" for lv, _ in items) else ("warn" if bad else " ok ")
+            print(f"[{mark}] {name}")
+            for lv, msg in items:
+                if msg:
+                    print(f"       {dict(ok='-', fail='x', warn='!')[lv]} {msg}")
+
+
+def fail(items, msg):
+    items.append(("fail", msg))
+
+
+def warn(items, msg):
+    items.append(("warn", msg))
+
+
+def ok(items, msg=""):
+    items.append(("ok", msg))
+
+
+# ---------------------------------------------------------------------------------------------------- helpers
+def read(rel: str) -> str:
+    return (REPO / rel).read_text(encoding="utf-8")
+
+
+def git(*args: str, check: bool = False) -> str:
+    r = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if check and r.returncode:
+        raise RuntimeError(r.stderr.strip())
+    return r.stdout.rstrip() if r.returncode == 0 else ""
+
+
+def vtuple(v: str) -> tuple[int, ...]:
+    return tuple(int(p) for p in re.findall(r"\d+", v)[:3])
+
+
+def toml_version(text: str) -> str | None:
+    m = re.search(r'^\s*version\s*=\s*"([^"]+)"', text, re.M)
+    return m.group(1) if m else None
+
+
+def norm_key(k: str) -> str:
+    """'Ctrl+Numpad 8', 'Ctrl+Num8', 'NumpadStar', 'Num\\*', 'Numpad .' -> one spelling."""
+    k = k.strip()
+    if k.startswith("**") and k.endswith("**") and len(k) > 4:
+        k = k[2:-2]
+    k = k.replace("\\", "").replace(" ", "").lower()
+    k = k.replace("−", "-")
+    for word, sym in (("dot", "."), ("star", "*"), ("multiply", "*"), ("slash", "/"), ("divide", "/"),
+                      ("plus", "+"), ("add", "+"), ("minus", "-"), ("subtract", "-")):
+        k = re.sub(rf"numpad{word}$", f"numpad{sym}", k)
+    k = re.sub(r"(^|\+)num(?!pad)", r"\1numpad", k)
+    return k
+
+
+def image_size(path: Path) -> tuple[int, int] | None:
+    data = path.read_bytes()
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return struct.unpack(">II", data[16:24])
+    if data[:2] == b"\xff\xd8":
+        i = 2
+        while i < len(data) - 9:
+            if data[i] != 0xFF:
+                i += 1
+                continue
+            marker = data[i + 1]
+            if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                h, w = struct.unpack(">HH", data[i + 5:i + 9])
+                return w, h
+            if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+                i += 2
+                continue
+            i += 2 + struct.unpack(">H", data[i + 2:i + 4])[0]
+    return None
+
+
+def gh_slug(heading: str) -> str:
+    """GitHub's heading anchor: lower case, punctuation dropped, each space a hyphen (not collapsed)."""
+    s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", heading).strip().lower()
+    s = re.sub(r"[^\w\- ]", "", s)
+    return s.replace(" ", "-")
+
+
+def md_anchors(text: str) -> set[str]:
+    seen: dict[str, int] = {}
+    out: set[str] = set()
+    in_code = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_code = not in_code
+            continue
+        m = None if in_code else re.match(r"^#{1,6}\s+(.*?)\s*#*\s*$", line)
+        if m:
+            base = gh_slug(m.group(1))
+            n = seen.get(base, 0)
+            seen[base] = n + 1
+            out.add(base if n == 0 else f"{base}-{n}")
+    return out
+
+
+def strip_code_blocks(text: str) -> str:
+    return re.sub(r"```.*?```", "", text, flags=re.S)
+
+
+def md_table_rows(text: str) -> list[list[str]]:
+    rows = []
+    for line in text.splitlines():
+        if line.startswith("|") and not re.match(r"^\|\s*-", line):
+            rows.append([c.strip() for c in line.strip().strip("|").split("|")])
+    return rows
+
+
+def changelog_sections(text: str) -> list[tuple[str, str, list[str]]]:
+    """[(version, heading rest, lines)] in file order."""
+    out: list[tuple[str, str, list[str]]] = []
+    for line in text.splitlines():
+        m = re.match(r"^##\s+(\d+\.\d+\.\d+)\s*(.*)$", line)
+        if m:
+            out.append((m.group(1), m.group(2), []))
+        elif out:
+            out[-1][2].append(line)
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- sign-off
+SIGN_RE = re.compile(r"^\s*-\s*\[\s*([xX]?)\s*\]\s*`([^`]+)`")
+
+
+def parse_signoff(path: Path) -> tuple[str | None, dict[str, bool], str]:
+    """(game build in its header, {id: ticked}, the free notes after '## Notes')."""
+    text = path.read_text(encoding="utf-8")
+    m = re.search(r"Game build:\s*`?([0-9a-f]{12})", text)
+    ticks = {mm.group(2): bool(mm.group(1)) for mm in map(SIGN_RE.match, text.splitlines()) if mm}
+    notes = text.split("\n## Notes", 1)[1] if "\n## Notes" in text else "\n\n"
+    return (m.group(1) if m else None), ticks, notes
+
+
+def past_signoffs(before: str) -> list[tuple[str, str | None, dict[str, bool]]]:
+    out = []
+    for p in SIGNOFF_DIR.glob("*.md"):
+        if re.fullmatch(r"\d+\.\d+\.\d+", p.stem) and vtuple(p.stem) < vtuple(before):
+            build, ticks, _ = parse_signoff(p)
+            out.append((p.stem, build, ticks))
+    return sorted(out, key=lambda t: vtuple(t[0]))
+
+
+def write_signoff(version: str, build: str, groups: list[tuple[str, list[tuple[str, str]]]],
+                  test_record: list[str] | None = None) -> tuple[Path, int, int]:
+    path = SIGNOFF_DIR / f"{version}.md"
+    old_ticks: dict[str, bool] = {}
+    notes = "\n\n"
+    if path.exists():
+        _, old_ticks, notes = parse_signoff(path)
+    lines = [f"# Release {version} sign-off", "",
+             f"Game build: `{build}`. Written by `dev/release_gate.py`; it keeps your ticks when it runs again.",
+             "Tick a box (`[x]`) only after you have looked. Commit this file with the release.", ""]
+    total = done = 0
+    for title, items in groups:
+        if not items:
+            continue
+        lines += [f"## {title}", ""]
+        for item_id, text in items:
+            t = old_ticks.get(item_id, False)
+            total += 1
+            done += t
+            lines.append(f"- [{'x' if t else ' '}] `{item_id}` {text}")
+        lines.append("")
+    if test_record:
+        lines += ["## In-game tests that gated this release (from dev/TESTING.md, for the record)", "", *test_record, ""]
+    lines.append("## Notes" + notes.rstrip() + "\n")
+    SIGNOFF_DIR.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    return path, done, total
+
+
+# ---------------------------------------------------------------------------------------------------- checks
+def check_versions(rep: Report, want: str | None) -> tuple[str, list]:
+    items = rep.section("Versions")
+    mod = toml_version(read("mod/mod.toml")) or "?"
+    v = want or mod
+    if want and want != mod:
+        fail(items, f"--version {want} but mod/mod.toml says {mod}")
+    found = {"mod/mod.toml": mod}
+    m = re.search(r'kModVersion\s*=\s*"([^"]+)"', read("mod/src/survey_design.cpp"))
+    found["kModVersion (survey_design.cpp)"] = m.group(1) if m else "missing"
+    m = re.search(r"Latest release (\d+\.\d+\.\d+)", read("README.md"))
+    found["README 'Latest release'"] = m.group(1) if m else "missing"
+    m = re.search(r"\(version `(\d+\.\d+\.\d+)`", read("docs/GUIDE.md"))
+    found["GUIDE.md intro '(version ...)'"] = m.group(1) if m else "missing"
+    secs = changelog_sections(read("CHANGELOG.md"))
+    found["CHANGELOG.md first section"] = secs[0][0] if secs else "missing"
+    for where, got in found.items():
+        if got != v:
+            fail(items, f"{where}: {got} (want {v})")
+    ok(items, f"{v} everywhere" if all(g == v for g in found.values()) else "")
+    if secs and secs[0][0] == v:
+        rest = secs[0][1]
+        if "main only" in rest.lower() or not re.search(r"\(\d{4}-\d{2}-\d{2}\)", rest):
+            fail(items, f"CHANGELOG heading '## {v} {rest}' is not a release heading: want '## {v} (YYYY-MM-DD)'")
+        if not any(l.strip() for l in secs[0][2]):
+            fail(items, f"CHANGELOG section {v} is empty")
+    return v, secs
+
+
+def check_game_loader(rep: Report, cfg: dict) -> None:
+    items = rep.section("Game build and loader named in the docs")
+    build, loader, gv = cfg["game_build"], cfg["loader"], cfg["game_version"]
+    for doc in ("README.md", "docs/GUIDE.md", "docs/index.html"):
+        t = read(doc)
+        for label, s in (("game build", build), ("loader", loader), ("game version", gv)):
+            if s not in t:
+                fail(items, f"{doc} does not name the {label} {s}")
+    for doc in cfg["player_docs"]:
+        if doc == "CHANGELOG.md":
+            continue
+        for other in sorted(set(re.findall(r"\b[0-9a-f]{12}\b", read(doc))) - {build}):
+            if re.search(r"[a-f]", other) and re.search(r"\d", other):
+                warn(items, f"{doc} also names game build {other}: still meant?")
+    ok(items)
+
+
+def check_keys_settings(rep: Report) -> None:
+    items = rep.section("Keys and settings vs mod/mod.toml")
+    settings = tomllib.loads(read("mod/mod.toml")).get("setting", [])
+    defaults = {s["name"]: str(s.get("default", "")) for s in settings}
+    src = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in (REPO / "mod" / "src").glob("*.*"))
+    key_names = set(re.findall(r'KeyPressed\(MOD,\s*"([^"]+)"', src)) | set(re.findall(r'KeyName\(MOD,\s*"([^"]+)"', src))
+    read_names = set(re.findall(r'Setting(?:Str|Num|Int|Bool|Double)?\(\s*"([^"]+)"', src))
+    read_names |= set(re.findall(r'ml->Setting\(MOD,\s*"([^"]+)"', src))
+    for n in sorted((key_names | read_names) - set(defaults)):
+        fail(items, f"the code reads setting '{n}', which mod/mod.toml does not declare")
+    for n in sorted(set(defaults) - key_names - read_names):
+        warn(items, f"mod/mod.toml declares '{n}' but the code never reads it")
+
+    keys = {n: d for n, d in defaults.items() if n in key_names}
+    plain = {n: d for n, d in defaults.items() if n not in key_names}
+
+    def key_table(doc: str, text: str) -> dict[str, str]:
+        got = {}
+        for row in md_table_rows(text):
+            if len(row) >= 3 and re.fullmatch(r"`[^`]+`", row[1]):
+                got[row[1].strip("`")] = row[0]
+        for n, d in keys.items():
+            if n not in got:
+                fail(items, f"{doc}: key '{n}' ({d}) is missing from the key tables")
+            elif norm_key(got[n]) != norm_key(d):
+                fail(items, f"{doc}: key '{n}' listed as {got[n]}, mod.toml default is {d}")
+        for n in sorted(set(got) - set(defaults)):
+            fail(items, f"{doc}: lists '{n}', which mod/mod.toml does not have")
+        return got
+
+    key_table("docs/KEYS.md", read("docs/KEYS.md"))
+    g = read("docs/GUIDE.md")
+    m = re.search(r"^### 10\.2 .*?(?=^### 10\.3 )", g, re.S | re.M)
+    key_table("docs/GUIDE.md §10.2", m.group(0) if m else "")
+
+    # non-key settings: any GUIDE table row "| `name` | `default` |"
+    guide_set = {}
+    for row in md_table_rows(g):
+        if len(row) >= 2 and re.fullmatch(r"`[^`]+`", row[0]):
+            guide_set.setdefault(row[0].strip("`"), row[1])
+    m = re.search(r"^### 10\.1 .*?(?=^### 10\.2 )", g, re.S | re.M)
+    ref = {r[0].strip("`") for r in md_table_rows(m.group(0) if m else "") if r and r[0].startswith("`")}
+    for n, d in plain.items():
+        if n not in ref:
+            fail(items, f"docs/GUIDE.md §10.1 settings table lacks '{n}' (default {d or 'empty'})")
+        if n in guide_set:
+            shown = guide_set[n].strip("`*() ").lower()
+            if not (shown == d.lower() or (d == "" and shown in ("empty", "", "none"))):
+                fail(items, f"docs/GUIDE.md: '{n}' default shown as {guide_set[n]}, mod.toml says '{d}'")
+    ok(items)
+
+
+def check_links(rep: Report, cfg: dict) -> set[str]:
+    items = rep.section("Links, images and anchors in the player docs")
+    used: set[str] = set()
+    for doc in cfg["player_docs"]:
+        path = REPO / doc
+        text = path.read_text(encoding="utf-8")
+        if doc.endswith(".html"):
+            targets = re.findall(r'(?:src|href)="([^"]+)"', text)
+            for tag in re.findall(r"<img\b[^>]*>", text):
+                src = re.search(r'src="([^"]+)"', tag)
+                if not re.search(r'alt="[^"]+"', tag):
+                    warn(items, f"{doc}: <img {src.group(1) if src else '?'}> has no alt text")
+                w, h = re.search(r'width="(\d+)"', tag), re.search(r'height="(\d+)"', tag)
+                if src and w and h and not re.match(r"[a-z]+:", src.group(1)):
+                    p = (path.parent / src.group(1)).resolve()
+                    real = image_size(p) if p.exists() else None
+                    if real and real != (int(w.group(1)), int(h.group(1))):
+                        fail(items, f"{doc}: <img {src.group(1)}> says {w.group(1)}x{h.group(1)}, the file is {real[0]}x{real[1]}")
+            for u in re.findall(r'content="([^"]+\.(?:jpg|png))"', text):
+                if not re.match(r"[a-z]+:", u):
+                    targets.append(u)
+                else:
+                    m = re.search(r"/(images/[^/]+)$", u)
+                    if m:
+                        targets.append(m.group(1))
+        else:
+            body = strip_code_blocks(text)
+            targets = re.findall(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)", body)
+        anchors = md_anchors(text) if doc.endswith(".md") else set(re.findall(r'id="([^"]+)"', text))
+        for t in targets:
+            if re.match(r"[a-z]+:|//", t) or t.startswith("mailto:"):
+                continue
+            file_part, _, frag = t.partition("#")
+            if not file_part:
+                if frag and frag not in anchors:
+                    fail(items, f"{doc}: link #{frag} matches no heading")
+                continue
+            p = (path.parent / file_part).resolve()
+            if not p.exists():
+                fail(items, f"{doc}: {t} does not exist")
+                continue
+            if p.suffix.lower() in IMG_EXT:
+                used.add(p.relative_to(REPO).as_posix())
+            if frag and p.suffix == ".md" and frag not in md_anchors(p.read_text(encoding="utf-8")):
+                fail(items, f"{doc}: {t}: no such heading in {file_part}")
+    ok(items)
+    return used
+
+
+def check_wording(rep: Report, cfg: dict, version: str, secs) -> None:
+    items = rep.section("Wording that goes stale")
+    released = [s[0] for s in secs if "main only" not in s[1].lower() and vtuple(s[0]) < vtuple(version)]
+    prev = max(released, key=vtuple) if released else None
+    for doc in cfg["player_docs"]:
+        if doc == "CHANGELOG.md":
+            continue
+        for n, line in enumerate(read(doc).splitlines(), 1):
+            if re.search(r"\b(TODO|TBD|FIXME|XXX)\b|lorem ipsum", line):
+                warn(items, f"{doc}:{n}: placeholder text: {line.strip()[:90]}")
+            for m in re.finditer(r"\(new(?: in (\d+\.\d+(?:\.\d+)?))?[,)]", line, re.I):
+                if not m.group(1):
+                    warn(items, f"{doc}:{n}: bare '(new)' note: new since which version?")
+                elif prev and vtuple(m.group(1)) < vtuple(prev):
+                    warn(items, f"{doc}:{n}: 'new in {m.group(1)}' is older than the last release ({prev})")
+    shots = REPO / "dev" / "SCREENSHOTS.md"
+    if shots.exists():
+        for row in md_table_rows(shots.read_text(encoding="utf-8")):
+            if any(c.strip("* ").lower() == "todo" for c in row):
+                warn(items, f"dev/SCREENSHOTS.md: planned shot not taken yet: {next((c for c in row if 'images/' in c), row[1])}")
+    ok(items)
+
+
+def baseline_version(rel: str, cur: str) -> str:
+    """mod.toml version when the picture was last committed (current version when it is changed/new)."""
+    if git("status", "--porcelain", "--", rel):
+        return cur
+    sha = git("log", "-1", "--format=%H", "--", rel)
+    if not sha:
+        return cur
+    return toml_version(git("show", f"{sha}:mod/mod.toml")) or "0.0.0"
+
+
+def check_images(rep: Report, cfg: dict, version: str, secs, used: set[str]) -> list[tuple[str, str]]:
+    items = rep.section("Pictures")
+    entries = {e["file"]: e for e in cfg.get("image", [])}
+    on_disk = {p.relative_to(REPO).as_posix() for p in (REPO / "docs" / "images").rglob("*") if p.suffix.lower() in IMG_EXT}
+    for f in sorted(on_disk - set(entries)):
+        fail(items, f"{f} has no [[image]] entry in dev/release_gate.toml (add what it shows and its game build)")
+    for f in sorted(set(entries) - on_disk):
+        fail(items, f"dev/release_gate.toml lists {f}, which does not exist")
+    for f in sorted(on_disk - used):
+        if not entries.get(f, {}).get("used"):
+            warn(items, f"{f} is not used by any player doc (give it a 'used' note or delete it)")
+    past = past_signoffs(version)
+    flagged: list[tuple[str, str]] = []
+    for f, e in sorted(entries.items()):
+        p = REPO / f
+        if not p.exists():
+            continue
+        size = image_size(p)
+        if e.get("size") and size and f"{size[0]}x{size[1]}" != e["size"]:
+            fail(items, f"{f} is {size[0]}x{size[1]}, must be {e['size']}")
+        if p.stat().st_size > 1_500_000:
+            warn(items, f"{f} is {p.stat().st_size // 1024} KB: slow on GitHub Pages / Nexus")
+        base = baseline_version(f, version)
+        ticked_builds = set()
+        for sv, sbuild, ticks in past:
+            if ticks.get(f"img:{f}"):
+                if vtuple(sv) > vtuple(base):
+                    base = sv
+                ticked_builds.add(sbuild)
+        reasons = []
+        build = e.get("build", "unknown")
+        if build != cfg["game_build"] and cfg["game_build"] not in ticked_builds:
+            reasons.append("game build not recorded" if build == "unknown" else f"taken on build {build}")
+        pats = [(w, re.compile(r"(?<![a-z0-9])" + re.escape(w.lower()) + (r"(?:s|es)?(?![a-z0-9])" if w[-1].isalnum() else "")))
+                for w in e.get("shows", [])]
+        hit_words: dict[str, list[str]] = {}
+        example = ""
+        for sv, _, lines in secs:
+            if vtuple(base) < vtuple(sv) <= vtuple(version):
+                text = " ".join(l.strip() for l in lines).replace("**", "")
+                for w, pat in pats:
+                    m = pat.search(text.lower())
+                    if m:
+                        hit_words.setdefault(sv, []).append(w)
+                        if not example:
+                            example = "..." + text[max(0, m.start() - 35):m.end() + 45].strip() + "..."
+        if hit_words:
+            said = "; ".join(f"{sv} mentions " + ", ".join(f"'{w}'" for w in ws) for sv, ws in hit_words.items())
+            reasons.append(f"CHANGELOG since it was taken ({base}): {said}, e.g. \"{example}\"")
+        if reasons:
+            flagged.append((f"img:{f}", f"{Path(f).name}: " + "; ".join(reasons) + " -> re-take it, or tick if it still shows the mod as it is"))
+    ok(items, f"{len(entries)} pictures, {len(flagged)} to check")
+    return flagged
+
+
+TEST_ITEM_RE = re.compile(r"^\s*-\s*\[([^\]]*)\]\s*([A-Z]+\d+)\.?\s*(.*)$")
+
+
+def check_testing(rep: Report, version: str) -> list[str]:
+    """You decide what gates. Only these gate a release:
+      - every checklist item inside '## Release <version> check' in dev/TESTING.md
+      - every item id named on a 'Gate:' line inside that section (e.g. 'Gate: G2, G7, CI1'), wherever it is in the file
+    Each must be ticked [x], or waived [-] with a reason after 'waived:' (your call; it goes into the sign-off record).
+    Everything else in TESTING.md is listed for information and never blocks."""
+    items = rep.section("In-game release check (dev/TESTING.md, the items you chose)")
+    text = read("dev/TESTING.md")
+    m = re.search(rf"^## Release {re.escape(version)} check.*?(?=^## |\Z)", text, re.S | re.M)
+    if not m:
+        fail(items, f"no '## Release {version} check' section: add it and list the items that gate this release")
+        return []
+    sec = m.group(0)
+    all_items = {mm.group(2): mm for mm in map(TEST_ITEM_RE.match, text.splitlines()) if mm}
+    chosen = [mm.group(2) for mm in map(TEST_ITEM_RE.match, sec.splitlines()) if mm]
+    for g in re.findall(r"^\s*Gate:\s*(.+)$", sec, re.M | re.I):
+        chosen += [i for i in re.findall(r"[A-Z]+\d+", g) if i not in chosen]
+    if not chosen:
+        fail(items, f"'## Release {version} check' names no items: list them, or a 'Gate:' line")
+    record, passed = [], 0
+    for i in chosen:
+        mm = all_items.get(i)
+        if not mm:
+            fail(items, f"{i}: no such item in dev/TESTING.md")
+            continue
+        mark, rest = mm.group(1).strip().lower(), mm.group(3)
+        if mark == "x":
+            passed += 1
+            record.append(f"- {i} passed")
+        elif mark in ("-", "~"):
+            why = re.search(r"waived:\s*(\S.*)$", rest, re.I)
+            if why:
+                ok(items, f"{i} waived: {why.group(1)[:100]}")
+                record.append(f"- {i} **waived**: {why.group(1)}")
+            else:
+                fail(items, f"{i} is marked [-] but gives no reason: add 'waived: <why>'")
+        else:
+            fail(items, f"{i} not ticked (tick it, or waive it: [-] ... waived: <why>)")
+    open_ = sum(1 for k, mm in all_items.items() if k not in chosen and mm.group(1).strip().lower() != "x")
+    ok(items, f"{passed} of {len(chosen)} chosen items passed" + (f"; {open_} other items open (not gating)" if open_ else ""))
+    return record
+
+
+def check_dist(rep: Report, version: str) -> None:
+    items = rep.section("Release zips (dist/)")
+    z = REPO / "dist" / f"survey_design-{version}.zip"
+    tz = REPO / "dist" / f"survey_design-tools-{version}.zip"
+    for p in (z, tz):
+        if not p.exists():
+            fail(items, f"{p.relative_to(REPO)} missing: run mod\\build.bat then package.bat")
+    if not z.exists():
+        return
+    with zipfile.ZipFile(z) as zf:
+        names = set(zf.namelist())
+        for need in ("survey_design/mod.toml", "survey_design/survey_design.dll", "docs/GUIDE.pdf", "docs/KEYS.txt",
+                     "README.txt", "CHANGELOG.txt", "LICENSE"):
+            if need not in names:
+                fail(items, f"{z.name} lacks {need}")
+        if any(n.endswith(".py") for n in names):
+            fail(items, f"{z.name} holds .py files (they belong in the tools zip)")
+        if "survey_design/mod.toml" in names:
+            zv = toml_version(zf.read("survey_design/mod.toml").decode("utf-8", "replace"))
+            if zv != version:
+                fail(items, f"{z.name}: its mod.toml says {zv}")
+    zt = z.stat().st_mtime
+    for doc in ("docs/GUIDE.md", "docs/KEYS.md", "README.md", "CHANGELOG.md", "mod/mod.toml"):
+        if (REPO / doc).stat().st_mtime > zt + 1:
+            fail(items, f"{doc} changed after {z.name} was built: run package.bat again")
+    dll = REPO / "mod" / "build" / "survey_design.dll"
+    if dll.exists() and dll.stat().st_mtime > zt + 1:
+        fail(items, f"the DLL is newer than {z.name}: run package.bat again")
+    ok(items)
+
+
+def check_tests(rep: Report) -> None:
+    items = rep.section("Unit tests")
+    r = subprocess.run([sys.executable, "-I", "-m", "unittest", "discover", "-s", "tools/tests"],
+                       cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode:
+        fail(items, "tools/tests failed:\n         " + "\n         ".join((r.stdout + r.stderr).strip().splitlines()[-8:]))
+    if sys.platform == "win32":
+        r = subprocess.run(["cmd", "/c", str(REPO / "mod" / "tests" / "run_tests.bat")], cwd=REPO,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode:
+            fail(items, "mod/tests/run_tests.bat failed:\n         " + "\n         ".join((r.stdout + r.stderr).strip().splitlines()[-8:]))
+    else:
+        warn(items, "mod/tests/run_tests.bat needs Windows: not run")
+    ok(items)
+
+
+def check_git(rep: Report, version: str) -> None:
+    items = rep.section("Git")
+    dirty = [l for l in git("status", "--porcelain").splitlines() if not l[3:].startswith("dev/signoff/")]
+    if dirty:
+        fail(items, f"{len(dirty)} uncommitted change(s), e.g. {dirty[0][3:]}")
+    if git("status", "--porcelain", "--", f"dev/signoff/{version}.md"):
+        warn(items, f"commit dev/signoff/{version}.md with the release (it records what was checked)")
+    br = git("rev-parse", "--abbrev-ref", "HEAD")
+    if br != "main":
+        warn(items, f"on branch {br}, releases are cut from main")
+    tag = git("rev-parse", "-q", "--verify", f"refs/tags/v{version}^{{commit}}")
+    if tag and tag != git("rev-parse", "HEAD"):
+        fail(items, f"tag v{version} already exists on another commit")
+    ok(items)
+
+
+def check_nexus(rep: Report, version: str) -> None:
+    """The Nexus page text in the repo (dev/nexus/description.bbcode), which release.bat pushes: offline checks."""
+    import importlib.util
+    items = rep.section("Nexus page text (dev/nexus)")
+    spec = importlib.util.spec_from_file_location("nexus", REPO / "dev" / "nexus.py")
+    nexus = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(nexus)
+    for problem in nexus.cmd_check(nexus.load_cfg(), version):
+        fail(items, problem)
+    try:
+        nexus.changelog_text(version)
+    except nexus.NexusError as e:
+        fail(items, str(e))
+    ok(items)
+
+
+# ---------------------------------------------------------------------------------------------------- main
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--version", help="the release version (default: mod/mod.toml)")
+    ap.add_argument("--no-tests", action="store_true", help="skip the unit tests")
+    ap.add_argument("--no-dist", action="store_true", help="skip the dist/ zip checks (before package.bat)")
+    ap.add_argument("--strict", action="store_true", help="warnings fail the gate too")
+    a = ap.parse_args()
+
+    cfg = tomllib.loads(CFG_PATH.read_text(encoding="utf-8"))
+    rep = Report()
+    version, secs = check_versions(rep, a.version)
+    check_game_loader(rep, cfg)
+    check_keys_settings(rep)
+    used = check_links(rep, cfg)
+    check_wording(rep, cfg, version, secs)
+    flagged = check_images(rep, cfg, version, secs, used)
+    check_nexus(rep, version)
+    test_record = check_testing(rep, version)
+    if not a.no_dist:
+        check_dist(rep, version)
+    if not a.no_tests:
+        check_tests(rep)
+    check_git(rep, version)
+
+    reviews = [(f"review:{r['id']}", r["what"]) for r in cfg.get("review", [])]
+    path, done, total = write_signoff(version, cfg["game_build"], [
+        ("Read through before release", reviews),
+        ("Pictures that may be out of date", flagged),
+    ], test_record)
+    items = rep.section(f"Sign-off ({path.relative_to(REPO).as_posix()})")
+    if done < total:
+        fail(items, f"{total - done} of {total} boxes not ticked: open the file, check each one, tick it, run again")
+    ok(items)
+
+    print(f"Release gate for {version}\n")
+    rep.print()
+    fails, warns = rep.count("fail"), rep.count("warn")
+    blocked = fails or (a.strict and warns)
+    print(f"\n{fails} failure(s), {warns} warning(s){' (strict: warnings fail)' if a.strict and warns else ''}.")
+    print(f"NOT READY: fix the above before tagging v{version}." if blocked else f"READY to tag v{version}.")
+    return 1 if blocked else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

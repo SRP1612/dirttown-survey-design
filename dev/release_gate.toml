@@ -1,0 +1,182 @@
+# Release gate settings, read by dev/release_gate.py (see dev/RELEASING.md).
+#
+# What the mod is built for. The README, GUIDE and showcase page must name these.
+game_version = "0.2.0"
+game_build   = "25c710534b58"
+loader       = "4.0.1"
+
+# Player-facing docs: links, images and wording are checked in all of these.
+player_docs = ["README.md", "docs/GUIDE.md", "docs/KEYS.md", "tools/README.md", "CHANGELOG.md", "docs/index.html"]
+
+# ---------------------------------------------------------------------------------------------------------------
+# Read-throughs: a person signs each one off for every release in dev/signoff/<version>.md.
+# ---------------------------------------------------------------------------------------------------------------
+[[review]]
+id   = "guide"
+what = "docs/GUIDE.md: every section still matches the mod (keys, menus, slip rows, settings, experimental notes); open the built GUIDE.pdf and page through it"
+
+[[review]]
+id   = "keys"
+what = "docs/KEYS.md: every key is listed and the *(new ...)* notes are still worth keeping"
+
+[[review]]
+id   = "readme"
+what = "README.md: feature list, latest-release line, install steps, links"
+
+[[review]]
+id   = "tools-readme"
+what = "tools/README.md: still right for this game build (the Civil 3D tools zip)"
+
+[[review]]
+id   = "changelog"
+what = "CHANGELOG.md: the release section lists every player-visible change and says what is experimental"
+
+[[review]]
+id   = "showcase"
+what = "docs/index.html (GitHub Pages): feature text, 'What is still in testing', versions, install steps, gallery captions"
+
+[[review]]
+id   = "testing-status"
+what = "dev/TESTING.md: features still untested in game are marked experimental in the GUIDE, showcase and Nexus page"
+
+[[review]]
+id   = "nexus-page"
+what = "dev/nexus/description.bbcode (release.bat pushes it to Nexus mod 397): features, requirements, install, 'experimental' notes match this release; run `python -I dev\\nexus.py diff` to see what changes on the live page"
+
+[[review]]
+id   = "nexus-media"
+what = "Nexus images tab, main image and header (docs/images/hero_main.jpg, header_1300x372.jpg): none shows an old UI"
+
+[[review]]
+id   = "github-release"
+what = "GitHub Release text = the CHANGELOG section; both zips attached"
+
+# ---------------------------------------------------------------------------------------------------------------
+# Pictures. Every image in docs/images needs an entry.
+#   shows : words that, found in a CHANGELOG entry newer than the picture, mean it may now be out of date
+#   build : game build it was captured on (a different build than game_build above flags it)
+#   size  : exact WIDTHxHEIGHT it must be (optional)
+#   used  : where it is used outside the repo, for the report (optional)
+# A picture counts as checked from the version in mod.toml when it was last committed, or from the last sign-off
+# where it was ticked. Re-capturing it (and committing) or ticking it clears the flag.
+# ---------------------------------------------------------------------------------------------------------------
+[[image]]
+file  = "docs/images/hero_overview.jpg"
+shows = ["slip", "overlay", "in the world", "legend"]
+build = "25c710534b58"
+used  = "GUIDE intro"
+
+[[image]]
+file  = "docs/images/hero_main.jpg"
+shows = ["slip", "overlay", "in the world", "bank", "curves indicator", "following curves"]
+build = "25c710534b58"
+used  = "Nexus main image, showcase hero"
+
+[[image]]
+file  = "docs/images/hero_thumb.jpg"
+shows = ["overlay", "in the world", "bank"]
+build = "25c710534b58"
+used  = "social preview (og:image)"
+
+[[image]]
+file  = "docs/images/header_banner.jpg"
+shows = ["overlay", "in the world", "bank"]
+build = "25c710534b58"
+used  = "banner (spare)"
+
+[[image]]
+file  = "docs/images/header_1300x372.jpg"
+shows = ["overlay", "in the world", "bank"]
+build = "25c710534b58"
+size  = "1300x372"
+used  = "Nexus header"
+
+[[image]]
+file  = "docs/images/quick_start_pad.jpg"
+shows = ["slip", "stakeout", "overlay", "here row"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/survey_slip.png"
+shows = ["slip", "stakeout", "here row", "compass"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/map_overview.jpg"
+shows = ["map", "legend", "contour", "tint"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/map_edit.jpg"
+shows = ["map", "toolbar", "edit", "add to"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/map_stick_card.png"
+shows = ["stick card", "selected-stick card", "card"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/world_overlay.jpg"
+shows = ["overlay", "in the world", "world detail", "label"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/world_overlay_machine.jpg"
+shows = ["overlay", "in the world", "slip", "cab", "chase"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/volumes_slip.png"
+shows = ["volume", "slip", "ctrl+b"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/map_cutfill_tint.jpg"
+shows = ["map", "tint", "cut / fill", "toolbar", "contour"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/road_curves_world.jpg"
+shows = ["curve", "ring", "bend", "slip", "overlay"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/road_curves_map.jpg"
+shows = ["map", "curve", "ring"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/map_import_list.jpg"
+shows = ["import", "plant", "map"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/key_card.png"
+shows = ["key", "num+", "ctrl+"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/gallery_pad_slope_cut.jpg"
+shows = ["overlay", "in the world", "contour"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/gallery_layered_cut_slip.jpg"
+shows = ["slip", "here row", "world detail"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/gallery_road_and_pad_above.jpg"
+shows = ["overlay", "in the world", "curve", "label"]
+build = "unknown"
+
+[[image]]
+file  = "docs/images/bank_curve_world.jpg"
+shows = ["bank", "overlay", "in the world", "cross bar"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/blades_follow_curves.jpg"
+shows = ["blades follow curves", "hold", "slip", "curves indicator"]
+build = "25c710534b58"

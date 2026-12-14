@@ -1,0 +1,31 @@
+# Nexus Mods settings, read by dev/nexus.py (see dev/RELEASING.md). No secrets here: the API key lives outside
+# the repo (NEXUSMODS_API_KEY or ~/.nexusmods_api_key).
+game = "dirttown"
+mod  = 397                                # nexusmods.com/dirttown/mods/397
+
+# The page text (BBCode). {{version}} {{game_version}} {{game_build}} {{loader}} are filled in.
+description = "dev/nexus/description.bbcode"
+# summary = "dev/nexus/summary.txt"       # optional: the one-line summary (max 255 characters); pushed if the file exists
+
+# Words that mean the page text is out of date: the gate and `nexus.py check` fail if the text still has one.
+stale_words = ["mods\\survey_design\\sites", "Copy the [b]survey_design[/b] folder", "Documents\\Dirt Town Surveys"]
+
+# One entry per zip in dist/: which Nexus file it becomes a new version of (`python -I dev\nexus.py files` lists
+# them), the version's name and its file description (max 255 characters).
+[[file]]
+zip                = "survey_design-{{version}}.zip"
+file_id            = "8598774"
+name               = "Survey Design {{version}}"
+category           = "main"
+archive_previous   = false                # false: the old version shows under "Old versions", as with 0.7.0
+update_mod_version = true                 # the mod's version on Nexus becomes this one
+description        = 'The mod. Put the zip into <game folder>\mods\ as it is, or unzip it into <game folder>\. Requires Dirt Town Mod Loader {{loader}} and Dirt Town {{game_version}} (build {{game_build}}). Full guide: docs\GUIDE.pdf inside the zip.'
+
+[[file]]
+zip                = "survey_design-tools-{{version}}.zip"
+file_id            = "8598777"
+name               = "Survey Design Tools {{version}}"
+category           = "optional"
+archive_previous   = false
+update_mod_version = false
+description        = "Optional, for Civil 3D users only: dt_survey.py exports surveys as LandXML, dt_sticks.py turns feature lines into grade sticks. Needs Python 3.8+. Not needed to play. How-to: section 11 of GUIDE.pdf in the main file."
