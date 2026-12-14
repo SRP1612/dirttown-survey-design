@@ -66,6 +66,7 @@
 #include "stakeout.h"
 #include "align.h"
 #include "bank.h"
+#include "cutfill.h"
 #include "contours.h"
 #include "volumes.h"
 #include "ramp.h"
@@ -294,7 +295,7 @@ inline double Coarser(double v) {
 
 enum ShadeMode { ShadeClassic = 0, ShadeSmooth = 1, ShadeBands = 2 };
 inline constexpr double kBandSteps[3] = {0.1, 0.25, 0.5};
-inline constexpr double kOnGrade = 0.03;                 // |dy| < 0.03 m counts as on grade
+inline constexpr double kOnGrade = cutfill::kOnGrade;    // |dy| < 0.03 m counts as on grade
 inline constexpr double kRampMax = 3.0;                  // metres where the diverging ramp saturates
 
 // diverging cut/fill colour ramp: dy = ground - design (+ = cut red, - = fill blue, 0 = paper)
@@ -345,6 +346,9 @@ inline double QuantizeBand(double dy, double step) {
     if (b == 0) return 0.0;
     return b > 0 ? (double(b) - 0.5) * step : (double(b) + 0.5) * step;
 }
+
+// the game's grade-grid colours (cutfill.h): green on grade, red shades cut, blue shades fill, grey = no ground
+inline ImU32 CutFillCol(double dy, int a = 255) { const cutfill::Rgb c = cutfill::Colour(dy); return IM_COL32(c.r, c.g, c.b, a); }
 
 inline ImU32 BandColour(double dy, double step, double maxDepth = kRampMax) {
     if (!std::isfinite(dy)) return IM_COL32(0, 0, 0, 0);
@@ -1214,7 +1218,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (Tool("C/F lines##cf", st.cfContours, full, &used)) { st.cfContours = !st.cfContours; st.cfDirty = true; }
                 Tip("Cut / fill contour lines (red = cut, blue = fill) with the zero (daylight) line bolded.");
             }
-            if (Tool("Curves", st.curves, full, &used)) st.curves = !st.curves; Tip("Road bends: PC / PT points and curve rings.");
+            if (Tool("Curves", st.curves, full, &used)) st.curves = !st.curves; Tip("Road bends: PC / PT points and curve rings. Banked road edges show cut / fill like the game's grid: red = cut, blue = fill (darker = deeper), green = on grade.");
             if (Tool("Bank diagram##se", st.bankPanel, full, &used)) st.bankPanel = !st.bankPanel;
             Tip("Superelevation diagram of the selected road: the cross-slope of its left and right edges along it, with the PC / PT and where each bank starts (level) and is full.");
             ToolGroup("EDIT", full, &used, true);
@@ -1743,6 +1747,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
             if (in.banks) {                                // banked curves: the road's edges over each banked span, an arrow to the high side
                 const ImU32 bk = IM_COL32(170, 70, 20, 255);
+                const bool orig = st.tintOrig && in.original;   // cut / fill against the same ground as the tint
+                const ImU32 rim = Col(kInk, 0.55f);
                 for (size_t ai = 0; ai < in.banks->size() && ai < in.aligns->size(); ai++) {
                     const bank::Surface& bs = (*in.banks)[ai];
                     if (!bs.Banked()) continue;
@@ -1750,19 +1756,21 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         double lo, hi;
                         if (!bank::Span(bs, c, &lo, &hi)) continue;
                         const int n = std::clamp(int((hi - lo) * st.ppm / (4 * k)), 2, 200);   // a point every few pixels
-                        ImVec2 pl, pr; bool have = false;
+                        ImVec2 pl, pr; double pdl = NAN, pdr = NAN; bool have = false;
                         for (int i = 0; i <= n; i++) {
                             const double s0 = lo + (hi - lo) * i / n;
                             bank::Edge L, R; double q;
                             if (!bank::Edges(bs, s0, in.roadWidth * 0.5, &L, &R, &q)) { have = false; continue; }
-                            const float f = float(c.e > 0 ? std::min(1.0, std::fabs(q) / c.e) : 0);
-                            const ImU32 ec = IM_COL32(int(120 + 70 * f), int(110 - 40 * f), int(90 - 70 * f), int(150 + 105 * f));
+                            const float f = float(c.e > 0 ? std::min(1.0, std::fabs(q) / c.e) : 0);   // thicker towards full bank
+                            double gl = NAN, gr = NAN;             // each edge in cut / fill (ground - design), as the game's grid
+                            const double dl0 = SampleGround(st, in, orig, L.x, L.z, &gl) ? gl - L.y : NAN;
+                            const double dr0 = SampleGround(st, in, orig, R.x, R.z, &gr) ? gr - R.y : NAN;
                             const ImVec2 sl = P(L.x, L.z), sr = P(R.x, R.z);
-                            if (have) {
-                                if (!Outside(pl, sl, a, b)) dl->AddLine(pl, sl, ec, Px(1.4f + 0.8f * f));
-                                if (!Outside(pr, sr, a, b)) dl->AddLine(pr, sr, ec, Px(1.4f + 0.8f * f));
+                            if (have) {                            // a step takes the mean of its two ends (grey if either has no ground)
+                                if (!Outside(pl, sl, a, b)) { dl->AddLine(pl, sl, rim, Px(3.0f + 0.8f * f)); dl->AddLine(pl, sl, CutFillCol((pdl + dl0) * 0.5), Px(1.6f + 0.8f * f)); }
+                                if (!Outside(pr, sr, a, b)) { dl->AddLine(pr, sr, rim, Px(3.0f + 0.8f * f)); dl->AddLine(pr, sr, CutFillCol((pdr + dr0) * 0.5), Px(1.6f + 0.8f * f)); }
                             }
-                            pl = sl; pr = sr; have = true;
+                            pl = sl; pr = sr; pdl = dl0; pdr = dr0; have = true;
                         }
                         auto bar = [&](double s0, ImU32 col) {     // the critical stations: a bar across the road
                             if (s0 < lo - 1e-6 || s0 > hi + 1e-6) return;

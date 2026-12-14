@@ -338,6 +338,7 @@ Built on a PC without the game: check each step and the `survey_design` / `sites
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 ## Undo limits, `undo steps` setting (issue #7; NOT built or tried in game)
 Undo stack now in `mod/src/undo.h` (unit test `undo_test`). Find the practical limits; note the time and stick counts.
 - [ ] U1. **Default cap.** `undo steps` absent / 50. Make 55 single edits (Num8 nudges on one stick, or 55 moves on
@@ -406,6 +407,23 @@ A road with a bend (curves on), a straight 2-stick road in another colour, and a
       and does not fire with Ctrl held.
 - [ ] SE7. Num. key card lists "snap onto a road edge" with Ctrl+Num4.
 >>>>>>> worktree-agent-aa0590b05acdcf909
+=======
+## Banked colors: cut / fill on banked curves (#11, NOT built or tried in game)
+Built on a PC without the game. Use a road with a banked bend (Ctrl+Num9), part dug, part not.
+- [ ] BC1. **World (Ctrl+O).** The bank ribbon (edges, cross-bars, faint fill) is no longer grey / orange. Where the
+      ground is above the bank surface it is red, below it blue, within 3 cm green. Deeper cut or fill = darker red
+      or blue; past 30 cm it stops getting darker. Compare with the game's own grade grid (G) on the same spot.
+- [ ] BC2. Each bar has two halves: a bar can be red on the high side and blue on the low side. The labels
+      (`level`, `full bank`, `bank 6%  R 25  high side ->`) keep their orange colour.
+- [ ] BC3. Dig or fill under the ribbon with a machine: the colour follows within about a quarter second. Hold grade
+      with `Num+` on through the bend until the slip says ON GRADE: the ribbon there goes green.
+- [ ] BC4. **Map (Ctrl+M), Curves on.** The banked road edges use the same colours (on an ink rim), and match the
+      world ribbon at the same spot. With Cut / fill **vs original**, the edges measure against the original ground
+      like the tint. Where the map has not read the ground yet the edges are grey. The Curves tooltip says so.
+- [ ] BC5. No frame-rate drop with a long road of several banked bends in view (world and map). The log shows no new
+      errors.
+- [ ] BC6. Off the edge of the map (no ground) the ribbon is grey, not green.
+>>>>>>> worktree-agent-a5938faff3a5bcbf3
 
 ## Done
 Export / import walkthrough E1-E8 passed 2026-12-13 (on the old build 5c25):
