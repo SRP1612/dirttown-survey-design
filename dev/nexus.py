@@ -273,7 +273,7 @@ def cmd_page(cfg: dict, version: str, key: str, dry: bool) -> None:
     if normalize(mod.get("description") or "") == normalize(desc) and summary is None:
         print("page: already matches the repo")
         return
-    payload = {"description": desc, **({"summary": summary} if summary else {})}
+    payload = {"description": desc.rstrip(), **({"summary": summary} if summary else {})}
     if dry:
         print(f"page: would update the description ({len(desc)} chars)" + (" and summary" if summary else ""))
         return
