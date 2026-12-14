@@ -1,0 +1,1351 @@
+# Survey and Design — Guide
+
+**Survey and Design** (version `0.7.0`, Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.1`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
+
+- **Survey & stakeout:** live Easting / Northing / Elevation and compass HUD, automatic original-ground capture, and real-time cut / fill readouts.
+- **Design in game:** 3D world overlay, interactive top-down site map with live stick editing, convex-hull pads with interior peaks/dips, smooth curved road alignments, per-bend banked curves (superelevation), and road-to-pad baking.
+- **Earthworks & sharing:** cut / fill volumes against the original ground, cut / fill contour shading, `.dtdesign` sharing, and multiplayer group owners.
+- **Civil 3D integration (optional):** LandXML / DEM / PNEZD survey exports and feature-line design imports back into Dirt Town.
+
+![Site overview with world overlay and survey slip](images/hero_overview.jpg)
+
+> **Quick tips:**
+> - Keep **Num Lock ON** — most shortcuts live on the numpad.
+> - Press **Numpad .** (`Num.`) at any time in game to show or hide your live key card.
+> - Features marked **experimental** (banked curves, baking, blades follow curves, multiplayer group owners) are new and still being tested. More updates are coming; bug reports help (Section 10.3).
+
+## Contents
+
+1. [Installation & First Launch](#1-installation--first-launch)
+2. [Quick Start: Your First Level Pad in 5 Minutes](#2-quick-start-your-first-level-pad-in-5-minutes)
+3. [The Survey Slip (HUD)](#3-the-survey-slip-hud)
+4. [The World Overlay](#4-the-world-overlay)
+5. [The Site Map & Live Stick Editing](#5-the-site-map--live-stick-editing)
+6. [Original Ground & Cut/Fill Volumes](#6-original-ground--cutfill-volumes)
+7. [Roads, Curves, Banked Turns (Superelevation) & Baking](#7-roads-curves-banked-turns-superelevation--baking)
+8. [Sharing, Importing & Per-Save Files](#8-sharing-importing--per-save-files)
+9. [Multiplayer: Group Owners (`Ctrl+G`)](#9-multiplayer-group-owners-ctrlg)
+10. [Settings Reference, Key Reference, Debug Dumps & Troubleshooting](#10-settings-reference-key-reference-debug-dumps--troubleshooting)
+11. [Civil 3D integration](#11-civil-3d-integration)
+
+---
+
+## 1. Installation & First Launch
+
+### What you need
+
+| Item | Version | Notes |
+|---|---|---|
+| Dirt Town | `0.2.0`, build `25c710534b58` | A later game update can turn parts of the mod off until the mod is updated. |
+| [Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader) | `4.0.1` | Install it first. |
+| Python | `3.8` or newer | **Optional.** Only for the Civil 3D helper scripts, a separate download (Section 11). |
+
+### Install steps
+
+1. **Install the Mod Loader.** Put its `version.dll` next to `dirttown.exe`. To find that folder in Steam, right-click **Dirt Town** > **Manage** > **Browse local files**. It is called `<game folder>` in this guide.
+2. **Close the game.**
+3. **Install the mod.** Copy the `survey_design` folder from the release zip into `<game folder>\mods\`. Check that you end up with:
+
+   ```text
+   <game folder>\mods\survey_design\mod.toml
+   <game folder>\mods\survey_design\survey_design.dll
+   ```
+
+4. **Turn Num Lock on.** Most keys are on the numpad. With Num Lock off, the numpad turns the camera instead.
+5. **Start the game and load a site.** The **SURVEY** slip appears in the top-left corner.
+
+The Civil 3D helper scripts are not in the main download. If you want them, see Section 11.
+
+> [!TIP]
+> Press **Numpad .** at any time to show a key card with your own current key bindings. `docs\KEYS.txt` in the
+> download lists every key and its setting name.
+
+### Where your files live
+
+Everything the mod writes goes into `<game folder>\mods\survey_design\`, unless you set `output folder`. The map's **FILES** button opens it in Explorer. The folders below (and a `README.txt` explaining them) are made the first time a site loads.
+
+| Folder or file | What is in it |
+|---|---|
+| `share\` | Your exported designs, to send to other players |
+| `import\` | Designs other players sent you |
+| `civil3d\` | CAD / Civil 3D exports |
+| `sites\` | Original-ground snapshots, plus each save's curve settings and multiplayer group owners |
+| `<game folder>\mod_configs\survey_design.ini` | Settings and key bindings (written on the first run) |
+
+**Upgrading from an older version:** versions up to 0.5.0 saved to `Documents\Dirt Town Surveys`. The first run of the new version copies those files across once and leaves the old folder untouched.
+
+> [!WARNING]
+> Game updates leave the mod folder alone, but uninstalling or wiping the mod (for example with a mod manager) deletes it. Copy `sites\` and `share\` somewhere safe first.
+
+### Known conflicts
+
+- **CAEG Smooth Grading** and **Road Stake Grades** (other people's mods) were made for the old game build. Keep them out of `<game folder>\mods\` until they are updated.
+- The experimental setting **`blades follow curves`** (off by default) hooks the same game code as CAEG Smooth Grading. With an updated CAEG installed, the two are chained: this mod handles road colours that have a curve, and CAEG handles the rest.
+
+---
+
+## 2. Quick Start: Your First Level Pad in 5 Minutes
+
+A **pad** is a flat or sloped area outlined by grade sticks of one colour.
+
+1. **Check the basics.** Num Lock is on, and `stakeout from = sticks` in the settings file (this is the default).
+2. **Open the site map** with **Ctrl+M**. Your mouse is free while the map is open.
+3. **Click EDIT** on the toolbar. A site with no sticks yet is fine.
+4. **Click ADD TO** and pick an empty colour. The button next to it should read **STARTS: PAD**.
+5. **Right-click four spots** on the map to place your corners. Drag a stick to tidy up the shape.
+6. **Click one stick** to select it, then set its height:
+   - **Num8** / **Num2** raise or lower it `0.1 m` at a time, or
+   - press **Num5**, type a height (for example `12.5`) and press **Enter**.
+7. **Level the pad** with **Num\***. Every stick of that colour takes the selected stick's height.
+8. **Close the map** with **Ctrl+M**. Your pad is outlined in the world (**Ctrl+O** shows or hides the outline).
+9. **Check the earthworks** with **Ctrl+B** to see total **CUT** and **FILL**.
+10. **Start digging.** Inside the pad, watch the **HERE** line on the slip until it reads **ON GRADE**.
+
+![Standing inside a new level pad: the slip shows how much to cut, and the pad is outlined in the world](images/quick_start_pad.jpg)
+
+> [!TIP]
+> Made a mistake? Press **Num0** to undo. You can step back through up to 50 edits.
+
+---
+
+## 3. The Survey Slip (HUD)
+
+**Ctrl+U** shows or hides the **SURVEY** slip. It works on foot and in machines. Set `hud corner` to move it.
+
+![The survey slip with position, compass, stakeout and original-ground rows](images/survey_slip.png)
+
+### Position and heading
+
+| Row | What it tells you |
+|---|---|
+| **E**, **N** | Your easting and northing |
+| **ELEV** | Ground height where you stand, or under your machine |
+| **HEADING** and compass | The way the camera looks. A `~` means it is taken from your direction of travel instead. |
+
+### Original ground
+
+| Row | What it tells you |
+|---|---|
+| **ORIGINAL** | Size of the "before you dug" snapshot and how much of it is captured, or `not captured` |
+| **CAPTURED** | The date of the snapshot |
+| **CAPTURING** | A progress bar, shown while a capture runs |
+
+### The STAKEOUT block
+
+This appears once the site has sticks (or you have loaded a design file).
+
+| Row | What it tells you |
+|---|---|
+| **STAKE** | The selected stick, for example `Red pad 3/8` (stick 3 of 8) |
+| Arrow, distance, **BRG** | Where the selected stick is, relative to the way you face |
+| **DESIGN** | The height of the selected stick |
+| **HERE** | How the ground under you compares with the design surface **where you stand** |
+| **GAME / MOD** | Shown only when the game's design height under you and the mod's own estimate differ by 1 cm or more. **HERE** uses the game's figure. |
+
+**HERE** reads one of four things:
+
+| Reading | Meaning |
+|---|---|
+| **CUT 0.25** | The ground is `0.25 m` too high. Dig. |
+| **FILL 0.25** | The ground is `0.25 m` too low. Add dirt. |
+| **ON GRADE** | You are within `0.03 m` of the design. |
+| **off design** | You are not inside a pad, or within `road half width` (default `4 m`) of a road. |
+
+On road bends the block also shows **BEND** and **T / L**, and on banked roads **BANK** and **CROSS**. See Section 7.
+
+### Other rows
+
+- **CUT / FILL / NET:** earthwork volumes, after you press **Ctrl+B** (Section 6).
+- **WORLD:** the overlay detail mode (Section 4). `WORLD: no camera yet` means the mod is still looking for the game's camera; look around and wait a few seconds.
+
+### Stick names and colour letters
+
+In the world and on the map, each stick has a short tag: a colour letter and its placement order. `G1` is the first green stick.
+
+| Letter | R | B | Y | G | K | P | p | C |
+|---|---|---|---|---|---|---|---|---|
+| Colour | Red | Blue | Yellow | Green | Black | Purple | Pink (lower-case) | Cyan |
+
+### Picking a stick without the map
+
+| Key | Selects |
+|---|---|
+| **Num3** | The stick nearest to you |
+| **Num9** / **Num7** | Next / previous stick of the same colour |
+| **Num1** | The first stick of the next colour |
+
+---
+
+## 4. The World Overlay
+
+**Ctrl+O** turns the 3D overlay on or off (on by default). It draws **through the terrain**, so you can see a design that is buried or high in the air. It works on foot and in machines, in chase view and cab view.
+
+![The world overlay on foot: design lines, posts, road curves and labels](images/world_overlay.jpg)
+
+### What you see
+
+- **Lines at design height:** closed outlines for pads, and segments in stick order for roads.
+- **A post** from the ground to each stick, with the stick's tag and height.
+- **CUT**, **FILL** or **ON GRADE** at the post.
+- **Leg length and slope** between sticks. `+` means it climbs in stick order.
+- **Faint triangle lines** inside a pad that has sticks in its middle.
+- **A circle** round the selected stick. Its label stays readable from much further away.
+
+Most labels appear only when you are reasonably close.
+
+### Detail modes (Ctrl+I)
+
+**Ctrl+I** cycles through four modes. The slip's **WORLD** row shows the current one.
+
+| Mode | Slip shows | What you get |
+|---|---|---|
+| **Focus** (default) | `focus` | Full labels for the selected stick's colour. Other colours show lines, curves, nearby curve rings and stick names. |
+| **Everything** | `everything` | All labels for every colour, out to longer distances |
+| **Stakes only** | `stakes` | Stick labels and lines. No curves or rings. |
+| **Lines only** | `lines` | Lines and posts. Only the selected stick is labelled. |
+
+In **Focus** mode, press **Num1** to move the focus to the next colour.
+
+![Machines beside a red pad, with the overlay in everything mode and a tall peak stick in the middle of the pad](images/world_overlay_machine.jpg)
+
+*The overlay in **everything** mode. The tall `R5` post is a stick inside the pad, raised to make a peak.*
+
+### Hiding a colour
+
+Open the map (**Ctrl+M**) and click a colour's **swatch** in the legend. Click it again to bring the colour back. This hides it in the world overlay only; it stays on the map, and the legend marks it `(hidden)`.
+
+---
+
+## 5. The Site Map & Live Stick Editing
+
+**Ctrl+M** opens a top-down map of the site with contours, pads, roads, curve guides, every stick and an arrow for you. Your mouse is free while it is open.
+
+![The site map with contours, cut/fill tint, toolbar, legend and selected-stick card](images/map_overview.jpg)
+
+| To do this | Do this |
+|---|---|
+| Pan | Drag empty map |
+| Zoom (about the cursor) | Mouse wheel |
+| Select a stick | Click it |
+| Close the map | **Ctrl+M** or the **X** |
+
+The line under the map reads out position and ground height at the cursor, plus original ground, design and cut or fill where they apply. Contours fill in over about a second as the mod reads the terrain.
+
+### The toolbar
+
+Hover over a button for a tip.
+
+| Button | What it does |
+|---|---|
+| **Centre on me** | Follows you until you pan or zoom |
+| **Fit design** | Zooms to show every stick |
+| **Contours** | Ground contours (brown) |
+| **Proposed** | Design surface contours (purple) |
+| **Cut / fill** | Tints the design: red = cut, blue = fill, green = on grade |
+| **vs now** / **vs original** | Compares cut/fill with the ground as it is (what is left to dig) or with the original ground (the whole job). Shown once original ground is captured. |
+| **Shade: classic / smooth / bands** | Tint style (Section 6) |
+| **Band 0.1 / 0.25 / 0.5** | Depth step for banded shading and C/F lines |
+| **C/F lines** | Contour lines of cut and fill depth |
+| **Curves** | Road curves and their rings |
+| **Bank diagram** | Cross-slope chart for the selected road (Section 7) |
+| **Step** | Contour interval: auto, 0.5, 1, 2 or 5 m. `Step 0.5 > 2` means you are zoomed too far out for 0.5 m, so 2 m is drawn. |
+| **EDIT** | Opens the editing toolbar |
+| **EXPORT** | Saves your design to share (same as **Ctrl+E**) |
+| **IMPORT** | Lists designs in `import\` to plant |
+| **FILES** | Opens the mod's folder in Explorer |
+| **HOW TO SHARE** | Shows step-by-step sharing instructions |
+
+### The legend (top left)
+
+It lists each colour in use, whether it is a **pad** or a **road**, and its stick count.
+
+- **Click the colour name** to make it the active colour (outlined). **ADD TO** and **CLEAR** follow it. Click again to release it.
+- **Click the swatch** (the coloured box) to hide or show that colour in the world overlay. A hidden colour has a hollow box.
+
+### The selected-stick card (top right)
+
+![The selected-stick card for a road stick](images/map_stick_card.png)
+
+The card shows the stick's tag, **E** / **N**, **MARK** (its height), and the **GROUND** and **ORIGINAL** heights with cut or fill. For a pad stick it says whether it is on the outline or inside. For a road stick it shows the length and slope **TO PREV** and **TO NEXT**, and any note about the bend.
+
+### Editing on the map
+
+Click **EDIT**. Editing needs `stakeout from = sticks`. Changes go through the game's own stick tool, so the game's ghost lines update at once.
+
+![The map in EDIT mode with a road and its curve rings](images/map_edit.jpg)
+
+| To do this | Do this |
+|---|---|
+| Move a stick | Drag it. Right-click while dragging, or release outside the map, to cancel. |
+| Snap to another road's curve ring | Hold **Shift** while dragging (within 3 m of the ring) |
+| Add a stick | **Right-click** an empty spot. It is planted at ground height and selected. |
+| Choose the colour to add to | **ADD TO** (lists all eight colours with their type and stick count), or click a name in the legend. **as selected** follows the selected stick. |
+| Pad or road | An empty colour shows **STARTS: PAD** / **STARTS: ROAD**; click to switch. A colour in use shows **IS: PAD** / **IS: ROAD** and keeps that type. |
+| Delete a stick | **DELETE** button, the **Delete** key, or **middle-click** the stick |
+| Remove one colour | **CLEAR \<colour\>**, twice within 3 seconds (the button reads **Sure?** after the first click). It clears the active colour (**ADD TO**), or else the selected stick's colour. |
+| Remove everything | **CLEAR ALL**, twice within 3 seconds. The first click says how many sticks in how many colours will go. |
+| Move the whole design | **MOVE ALL** then drag anywhere, or **Alt**+drag any stick. A ghost shows where it goes and the offset (dE, dN); it stops at the map edge. Heights, bend radii and set banks stay the same. Right-click or **Esc** cancels. |
+
+Each of these edits is one undo step: a single **Num0** brings back a cleared colour, a cleared site or a moved design.
+
+Closing the map leaves **EDIT** mode and turns off **MOVE ALL**.
+
+> [!NOTE]
+> The game's limits still apply: sticks must be at least `0.5 m` apart, and each colour holds up to `256`. In multiplayer, only the host can edit with the mod.
+
+### How pads take their shape
+
+- A pad's edge is the **convex hull** of its sticks: the outermost ones make the outline, and a notch is filled in.
+- A stick **inside** the outline lifts or drops the middle, so you can build a **peak** or a **dip**.
+- Give the corners different heights to make a **sloped pad**. Then cut it down a layer at a time, watching **HERE** as you go.
+
+The mod's own height figure inside a pad is an estimate that matches flat and evenly sloped pads. On an irregular pad, the game's surface may differ (see **GAME / MOD** above).
+
+![A dozer working a sloped pad, with corner heights and edge slopes labelled](images/gallery_pad_slope_cut.jpg)
+
+![Working inside a pad with the survey slip open](images/gallery_layered_cut_slip.jpg)
+
+![A curved road and a sloped pad seen from above](images/gallery_road_and_pad_above.jpg)
+
+*The red and blue lines draped over the dirt in these shots come from the game, not from the mod's overlay.*
+
+### Live editing keys (walking or driving)
+
+You do not need the map open. Select a stick, then (heights always land on the game's `0.02 m` steps):
+
+| Key | What it does |
+|---|---|
+| **Num8** / **Num2** | Raise / lower by `edit step` (default `0.1 m`) |
+| **Num5** | Type an exact height |
+| **Num\*** | Set every stick of this colour to this height (flat pad) |
+| **Num/** | Even slope from a road's first stick to its last (3 or more sticks) |
+| **Num4** | Move the stick to where you stand, keeping its height |
+| **Num6** | Snap onto the nearest curve ring of another colour's road (within 30 m) |
+| **Ctrl+Num0** | Delete the stick |
+| **Num0** | Undo (up to 50 edits; history clears when you change site) |
+
+**Typing a height:** press **Num5**, and the slip shows **SET HEIGHT**.
+
+| Key | While typing |
+|---|---|
+| Numpad digits and **Num.** | Enter the number |
+| **Num+** | Toggle negative |
+| **Num-** | Delete a character (cancels if empty) |
+| **Enter** | Apply |
+| **Num\*** | Cancel (it also cancels after 30 seconds without typing) |
+
+> [!WARNING]
+> **Never press Backspace** while typing a height — it is the game's respawn key. Use **Num-** instead, and keep a copy of your save before heavy editing.
+
+---
+
+## 6. Original Ground & Cut/Fill Volumes
+
+Digging changes the ground. To measure the real size of a job, the mod keeps a snapshot of each site as it was before you started: `sites\<site>_original_ground.dteg`.
+
+### Automatic capture
+
+A few seconds after a site loads for the first time with the mod, it captures the **whole map** in the background at **0.5 m** spacing (coarser on a very big map). The slip shows **CAPTURING** with a progress bar, and you can keep playing.
+
+- Loading the site again, or a later save, **does not replace** the snapshot.
+- If you had already dug the site before installing the mod, "original" means the ground as it was when the mod first saw it.
+- To change the spacing, set `survey spacing` (`0.25` to `10 m`). A site keeps the spacing of its first capture until you re-take it.
+
+### Manual capture with Ctrl+L
+
+| Situation | What Ctrl+L does |
+|---|---|
+| No snapshot, or only part of the map | Captures, keeping any readings already taken |
+| Already captured | Press **twice within 4 seconds** to re-take from the current ground (after a map reset, say). The old file is kept as `.dteg.bak`. |
+| A capture is running | Stops it. A stopped re-take keeps your earlier snapshot; a stopped first capture saves nothing. |
+
+A press within 0.8 seconds of starting a re-take or stopping a capture is ignored, so a hurried double-tap does no harm.
+
+If the game reports no map size, **Ctrl+L** captures your design plus 20 m around it. With no design, it captures a square around you, and **Ctrl+PageUp** / **Ctrl+PageDown** set its half-width from 10 to 200 m.
+
+### Custom maps that change
+
+The mod remembers which version of a map each snapshot came from. If the map file has changed, the old snapshot is **not used** and is not overwritten on its own. Press **Ctrl+L** when prompted to capture again; the old file is kept as `.dteg.bak`.
+
+### Volumes (Ctrl+B)
+
+**Ctrl+B** measures the earth your pads and roads move, sampling every `0.5 m`. A progress bar shows while it works.
+
+![The survey slip with cut, fill and net volumes](images/volumes_slip.png)
+
+| Row | Meaning |
+|---|---|
+| **CUT** | Dirt above the design, to dig out |
+| **FILL** | Space below the design, to bring dirt into |
+| **NET** | Cut minus fill. **spare** = leftover dirt; **short** = you need more. |
+| Colour row | Cut and fill for the selected colour alone, when there is more than one |
+
+- Volumes are always measured **against the original ground** where it is captured, so the totals hold steady while you dig. Where it is not, they use the ground as it is now.
+- Roads count `road half width` (default `4 m`) each side of the centreline. Ground where pads and roads overlap is counted once, as pad.
+- Side slopes outside pads and roads are **not** counted.
+- Units are `m³`. Set `volume units = yd3` for cubic yards.
+- If you edit sticks, the slip says so. Press **Ctrl+B** to re-measure. With nothing changed, it hides the numbers.
+
+### Seeing cut and fill on the map
+
+Open the map and turn on **Cut / fill**. The **vs now / vs original** button changes what the map compares against. It does not change the **Ctrl+B** totals.
+
+| Shade | Look |
+|---|---|
+| **classic** (default) | Flat tint: green on grade, then three strengths of red or blue (under 0.5 m, under 1.5 m, 1.5 m and over) |
+| **smooth** | A continuous red-to-blue ramp on a finer grid, full strength at 3 m, with a key at bottom right |
+| **bands** | Stepped depth bands sized by the **Band** button, with a key at bottom right |
+
+**C/F lines** draws contours of equal depth (red = cut, blue = fill) every `0.1`, `0.25` or `0.5 m`. The **bold 0 line** is the daylight line, where the ground meets the design and cut turns to fill.
+
+![Close view of the map's cut/fill tint and C/F lines, with the bold zero line](images/map_cutfill_tint.jpg)
+
+---
+
+## 7. Roads, Curves, Banked Turns (Superelevation) & Baking
+
+Every key in this section acts on the **selected stake**. Pick one with **Num7** / **Num9** (previous / next),
+**Num1** (next colour), **Num3** (nearest), or click it on the map. **Num Lock** must be on.
+
+### 7.1 Road alignments and curves
+
+With `road curves = on` (the default), every road of **3 or more sticks** is drawn as a proper road alignment:
+
+- Each inner stick is a **PI** (point of intersection): the corner where two straight legs meet.
+- The corner is rounded by a **circular arc** that starts at the **PC** (point of curvature) and ends at the
+  **PT** (point of tangency).
+- **Numbered rings** sit along each arc, every `curve stick spacing` metres (default 5 m), each tagged
+  `start`, `PC`, `PT`, `end` or `tie` and labelled with its design height.
+- Along an arc the height changes evenly from the PC's height to the PT's. On the straights it runs in a straight
+  line between sticks.
+
+![A road curve in the world: PI, PC, PT and numbered rings](images/road_curves_world.jpg)
+
+![The same kind of road curve on the map, with its numbered rings along the arc](images/road_curves_map.jpg)
+
+*The map view shows the rings on a single road curve (not a junction).*
+
+The curve guide is drawn in yellow (white on a yellow road).
+
+#### Guide road and real road
+
+A good way to build a curved road uses two colours:
+
+1. Lay out a **guide road** in one colour with only a few sticks: one at each end and one at each corner (PI). Set
+   each bend's radius (below).
+2. Make the **real road** in a second colour that follows the rings: press **Ctrl+Num5** to plant them all, or place
+   sticks yourself in ring-number order and snap each one with **Num6**.
+3. Grade to the real road; hide the guide colour (legend swatch) when it gets in the way.
+
+#### How the game links a road's sticks (`GameRoadOrder`)
+
+The game does **not** join a road's sticks in the order you placed them. It links them by **position**: it starts
+from the two sticks farthest apart, then slots each remaining stick in wherever it adds the least length. The mod
+copies that order, so the curves you see are on the same road the game grades.
+
+The catch: a **switchback or deep U in one colour can link across its opening**, joining the two legs with a
+straight you never meant. If you see that, build each leg of the switchback in its **own colour** and join them
+with a junction (below), or add sticks so the legs are no longer the shortest way round.
+
+#### Setting a bend's radius
+
+| Key | What it does |
+|---|---|
+| **Ctrl+Num8** | Next larger radius |
+| **Ctrl+Num2** | Next smaller radius |
+
+The radius steps through a fixed list: **3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200 m**.
+A new bend starts at `curve radius` (default 15 m). The selected stick must be a road stick with a stick on each
+side. The slip confirms it, e.g. `B2 curve radius 20 m`.
+
+Each bend is coloured by whether the radius fits:
+
+| Colour | State | Meaning | What to do |
+|---|---|---|---|
+| **Green** | Ok | The radius you asked for fits | Nothing |
+| **Orange** | Reduced | The radius was shrunk to fit between the neighbouring bends | Accept it, or move the neighbouring sticks further away |
+| **Red** | Tight | Under 2 m is all that fits | Move a neighbouring stick further away |
+| **Red** | Sharp | The turn is over 150° | Add a stick to split the turn |
+| — | Straight | Under 0.5° of deflection | Nothing: no curve is needed |
+
+When two neighbouring curves both want more than the leg between them, they share it; neither runs past the other.
+
+#### Staking the curve: `Ctrl+Num5` and `Num6`
+
+- **Ctrl+Num5 (place curve sticks):** select a stick of the road and press it. The mod plants a stick on **every
+  ring** of that road's curves, at each ring's height, in the **first colour with no sticks**. Rings within about
+  0.5 m of an existing stick are skipped (the game keeps sticks that far apart). **Num0** removes them all again
+  in one step.
+- **Num6 (snap to curve):** select a stick of *another* colour and press it. It jumps onto the **nearest ring of
+  another colour's road curve within 30 m**, taking the ring's position and height. A ring shows as filled once a
+  stick of another colour stands on it. Num6 does nothing while Ctrl is held (Ctrl+Num6 is the bake).
+
+On the map, hold **Shift** while dragging a stick in **Edit** mode to snap it to the nearest ring within 3 m.
+
+#### Forks and junctions
+
+A road can branch off another road, or end on one, and its curve takes the corner smoothly:
+
+1. Put the branch's **first stick** (or **last stick**) on the other road's line, within 1 m.
+2. The mod treats that stick as a bend. The arc leaves (or joins) the other road **on a tangent**, at a **PC tie**
+   (or **PT tie**) ring, which takes the other road's height and grade there.
+3. The branch leaves in whichever direction along the other road turns least into it.
+4. Set the radius with **Ctrl+Num8** / **Ctrl+Num2** as usual. The slip note reads `joins <road> on a tangent`.
+
+Two sticks are enough for a branch. Two rules:
+
+- **A tie needs room on the other road** behind the tie point (or ahead of it, for an end). A stick at the very end
+  of the other road does not tie.
+- **A junction refuses to tie at another road's bend or inside its curve.** There the other road has no single
+  direction (its two legs disagree), so a tangent tie would be wrong. The slip says, for example,
+  `Joins Blue at its bend B2: move the junction onto a straight part (9 m or more from B2)`. Slide the junction
+  along the other road onto a straight stretch.
+
+Radii are kept per save (see [Per-save files](#82-per-save-files)) and travel with exported designs. Both the road
+colour and any curve-stick colour count towards the game's limit of **256 sticks per colour**.
+
+---
+
+### 7.2 Banked curves (superelevation)
+
+> [!WARNING]
+> **Experimental, in testing.** Banked curves and baking are new in 0.7.0; blades follow curves came in 0.6.0. They are built and
+> installed but **not yet confirmed in a real game**. Check results with the slip and the map before you dig, and
+> report anything odd (see [F8 debug dumps](#103-f8-debug-dumps-and-bug-reporting)).
+
+A banked curve tilts the road across: the **outside of the curve is higher** than the inside by the bank
+percentage of the distance from the centreline (4 % = 4 cm per metre). Straights stay level across.
+
+#### Where a bend's bank comes from
+
+Each bend takes the first of these that applies. The slip says which one (`set`, `auto` or `default`):
+
+1. **Set:** a value you chose with the bank keys, or a `bank` column in an imported design.
+2. **Auto:** when `design speed kmh` is above 0, the bank is worked out from the speed and the bend's radius.
+3. **Default:** otherwise, `bank percent` (default 0, i.e. level).
+
+#### Per-bend bank keys
+
+| Key | What it does |
+|---|---|
+| **Ctrl+Num9** | Bank **+0.5 %**, up to **12 %** |
+| **Ctrl+Num3** | Bank **−0.5 %**, down to **0 %** |
+
+- Steps start from the bend's current value (set, auto or default), rounded to 0.5 %.
+- At **0 %** the bend is set to level. Press **Ctrl+Num3 again** and your setting is removed: the bend goes back to
+  **auto** (if a design speed is set) or the **default**. The slip says `bank 0%: level across (bank down again:
+  back to auto)` and then `bank back to auto: 4.5% at 50 km/h (R 30.0)`.
+- Only bends with a fitted curve (**green** or **orange**) can be banked. On a straight, tight or sharp bend you
+  get `Bank: B3 has no curve to bank …`; on a stick that is not a bend, `select a road stick with a stick either
+  side (a bend)`.
+- With Shift held the bank keys do nothing. Without Ctrl, Num9 / Num3 still just pick stakes.
+
+Each press reports what it does to the edges (rounded to whole centimetres), e.g. `B2 bank 2.0%: outside edge +6 cm, inside -6 cm at 6 m wide
+(R 15.0)`.
+
+#### Auto bank from a design speed
+
+Set `design speed kmh` (e.g. 40) and every bend you have not set gets a bank from the speed and its radius:
+
+- Minimum radius: **R min = V² / (127 · (e_max + f_max))**, with V in km/h and `bank max percent` as e_max.
+- Wider bends get less bank; the value is **rounded up to 0.5 %** and never exceeds `bank max percent`
+  (default 8 %; the help suggests 8 % for rural roads, 10–12 % for gravel haul roads).
+- A bend tighter than R min gets the full `bank max percent`, and the slip warns:
+  `R below min for 40 km/h (R min 50 m)`. Raise the radius or lower the speed.
+
+> [!NOTE]
+> The side-friction and runoff-gradient numbers behind auto bank and auto runoff follow the shape of the AASHTO
+> tables, but the values are **approximate**. Treat auto bank as a good starting point, not a certified design.
+
+#### Runoff: how the bank comes in and out
+
+The bank does not jump in at the curve. It **runs in from level** over `bank runoff m` metres and runs out again
+the same way:
+
+| Setting | Default | Effect |
+|---|---|---|
+| `bank runoff m` | `20` | Length of the transition from level to full bank. **`0` = auto**: each curve gets its own runoff from its bank, the road width and the design speed (10–500 m). Example: a 6 m road at 6 % and 60 km/h gets about 30 m. |
+| `bank runoff on tangent` | `1` | Share of the runoff on the straight before the PC (and after the PT). **`1.0`** = all of it on the straight: full bank from PC to PT. **`0.67`** = usual highway practice: two thirds on the straight, one third inside the curve. |
+| `road width m` | `6` | Width of the banked surface. It sets the drawn edges, the bake's width, the auto runoff and the "outside +x cm" figures. |
+
+With the defaults (20 m, 1.0) a curve is level 20 m before the PC, at full bank from PC to PT, and level again
+20 m after the PT. With 0.67 it is level about 13 m before the PC and reaches full bank about 7 m into the curve.
+
+If a curve is too short to reach full bank (only possible with an on-tangent share below 1), it peaks mid-curve and
+the world label reads e.g. `bank 3.2% of 6% (short)`.
+
+#### Curves close together: reverse vs compound
+
+When one curve's runoff overlaps the next curve's (a short straight between them), the cross-slope blends in a
+straight line from the end of the first curve's full bank to the start of the second's. There is never a jump.
+
+- **Reverse curves** (an S-bend: left then right): the high side swaps, so the road passes **through level** on the
+  way.
+- **Compound or broken-back curves** (two turns the same way): the road **stays banked** throughout, blending from
+  one bank to the other with no dip to level.
+
+#### What you see in the world (Ctrl+O)
+
+- A **banked edge ribbon**: the road's two edges at design height over each banked curve and its runoff, with
+  **cross-bars every 3 m** and a faint fill. The colour runs from **grey (level) to orange (full bank)**, and the
+  outside edge is visibly higher.
+- For the colour in focus (or every colour in **everything** detail, **Ctrl+I**):
+  - a mid-curve label such as **`bank 6%  R 25  high side ->`** (the arrow points to the high side on screen);
+  - stronger bars labelled **`level`** where the runoff starts and ends, and **`full bank`** where it reaches and
+    leaves full bank.
+- **Stakes only** and **lines only** detail hide the curves and the ribbon.
+
+
+#### What you see on the map (Ctrl+M)
+
+- With the **Curves** layer on, each banked span shows the **road edges** in plan, darker and thicker towards full
+  bank, with bars at the level stations (ink) and full stations (orange), and a mid-curve **arrow to the high side**
+  labelled e.g. `bank 6%`.
+- The **Bank diagram** button opens the **SUPERELEVATION** panel (bottom right) for the selected road. It plots the
+  cross-slope of each edge along the road:
+  - **blue = left edge**, **red = right edge**, as seen travelling from the road's first stick; + means the edge is
+    above the centreline;
+  - each curve's PC→PT shaded yellow, with dashed `PC` / `PT`, `lvl` and `full` lines;
+  - a **`you x%`** line when you stand on the road.
+
+  With nothing to show it says `Select a stick of a road with a bend.` or `No bank on this road: select a bend and
+  raise its bank (curve bank up, Ctrl+Num9).`
+
+
+#### What you see on the survey slip
+
+| Row | Example | Meaning |
+|---|---|---|
+| **BEND** | `62.0°  R 15.0` | Deflection and radius of the selected bend (with **T / L**: tangent and arc length) |
+| **BANK** | `6.0% set` · `4.5% auto` · `level default` | The bend's bank and where it comes from; under it `outside +18 cm at 6 m`, and the `R below min …` warning when it applies |
+| **CROSS** | `6.0% up NE` or `level` | The cross-slope **where you stand** (within `road half width` of a banked road) and the compass direction of the high side. It falls towards level through the runoff |
+
+
+#### Where banks are stored
+
+Only banks you **set** are saved, per save, in `<output>\sites\<site>\<save>_curve_bank.txt` (beside
+`_curve_radii.txt`). Auto and default banks are recalculated from your settings each time. Moving a stick (Num4, map
+drag, snap) keeps its bank; deleting and re-planting a stick loses it. See [Per-save files](#82-per-save-files).
+
+---
+
+### 7.3 Baking a banked road to pad sticks (`Ctrl+Num6`)
+
+> [!WARNING]
+> **Experimental, in testing.** Check a bake against the slip and grade grid before you commit machines to it.
+
+The game itself only knows straight lines between sticks and level roads. **Baking** writes the mod's curved and
+banked surface into the game's own grade sticks, as a **pad** of stick pairs along both road edges. The game's grade
+grid, cut/fill contours and **Hold grade** then follow the banked road **without the blade hook**, and so does
+anyone who loads the save without the mod.
+
+#### Before you bake
+
+- `stakeout from = sticks` (the default), `road curves = on`, and you are allowed to edit (not a multiplayer guest).
+- **Finish the design first:** radii, banks, runoff and `road width m`. A bake is a snapshot.
+- **Leave one colour empty.** The bake plants into the first colour with no sticks. If all eight have sticks it
+  says `every colour has sticks; clear one first`.
+
+#### Step by step
+
+1. Select **any stick of the road** (a road of 3+ sticks; a pad stick gives `Bake: select a stick of a road`).
+2. Press **Ctrl+Num6**. The mod checks the whole bake first; if it would fail, nothing is planted (see below).
+3. Watch the progress (`Bake: x of y steps...`). Sticks go in through the game's own stick tool, 64 a frame.
+   Other edits wait until it finishes.
+4. When it ends: `Baked N sticks into <Colour> pad from <Road>; undo removes them`.
+5. Check it: the grade grid and contours should show the banked road; the slip's GAME and MOD heights should agree.
+6. Optionally hide or clear the original road colour to reduce clutter.
+
+**Undo:** one press of **Num0** removes the whole bake.
+
+#### What it builds
+
+- Pairs of sticks at **±`road width m` / 2** from the centreline, each at the design height there (centreline height
+  ± cross-slope), snapped to the game's 0.02 m height steps.
+- Pairs at the road ends, every grade break (each straight stick, each PC and PT), every `level` / `full bank`
+  station, and evenly along each curve and runoff, closer where the bank twists, so the surface stays within a few
+  millimetres of the design.
+- An end that joins another road stops at that curve's PC/PT tie rather than running along the other road.
+
+#### When it refuses (nothing is planted)
+
+| Message says | Why | Fix |
+|---|---|---|
+| `road width too small…` | `road width m` under 1.1 m | Widen the road |
+| `a curve of R x is too tight for a 6 m road` | A radius under half the width + 1 m | Raise that bend's radius |
+| `needs N sticks, a colour holds 256` | Too many stick pairs | Narrower road, larger radii, fewer curves, longer runoff, or bake part of the road |
+| `too short to bake` | Under 2 stations | Lengthen the road |
+| `the pad's outline would not be one loop` | Legs too close (hairpins) | Bake the curves one by one, or give the legs more room |
+| `N triangle(s) would reach across to another part of the road` | The game's pad would bridge two legs | Same as above |
+
+It still plants, with a warning, when some triangles end up more than 2 cm off the design, or when a pair lands
+within 0.5 m of an existing stick (`N pair(s) left out`).
+
+#### Tips and limits
+
+- Changed the design after baking? **Num0** to undo, then bake again.
+- A pad's surface carries on past its sticks. If the original road colour is still there, hold your machine to the
+  **baked colour**, not **Nearest**.
+- The bake is a plain pad of grade sticks: it is saved with the game, exports like any other colour, and works for
+  players without the mod.
+
+
+---
+
+### 7.4 Blades follow curves (`Ctrl+F`, experimental)
+
+> [!WARNING]
+> **Experimental, in testing.** Off by default. It hooks the game's code, so it only works on known game builds.
+
+Normally the game's **Hold grade**, cab target line and grade grid follow straight lines between sticks, level
+across. Turn on `blades follow curves` (or press **Ctrl+F** in game) and, for every **road colour with at least one
+fitted curve**, they follow the mod's surface instead: along the arcs, with each bend's bank and runoff.
+
+| Game feature | With blades follow curves on |
+|---|---|
+| **Hold grade** | The blade or bucket follows the arc's heights, not the chord. A machine that **tilts** its blade follows the cross-slope (outside up); one that only raises and lowers holds the height at the blade centre. Works with the colour selected or **Nearest**. |
+| **Cab target line** | Follows the same surface |
+| **Grade grid / contours** | Show on-grade along the arc |
+
+Pads, straight roads and other colours are left to the game.
+
+- **Ctrl+F** toggles it while you play and overrides the ini until you change the ini value itself.
+- Messages: `Blades follow curves: on, N curved road colour(s)`, or `on, but no road has a curve yet`, or `off (the
+  game's straight lines between sticks)`.
+- **Needs** `stakeout from = sticks` and a supported game build (**5c25db8fe242** or **25c710534b58**). Otherwise it
+  says so and stays off; `modloader.log` explains why.
+- Past the ends of a road the surface continues along the end straight's grade, and the cross-slope is not cut off
+  at the road edge, so keep the hold for the road itself.
+
+**With CAEG Smooth Grading:** both mods hook the same calls and chain. This mod answers for its curved road colours
+and passes everything else on to CAEG, so the two can run together. This combination is not yet tested.
+
+**Hook or bake?** The hook is live (it follows your edits within a frame) but needs the mod and a supported build.
+A bake is a fixed snapshot that works for everyone, including players without the mod.
+
+---
+
+## 8. Sharing, Importing & Per-Save Files
+
+### 8.1 Folders, export and import
+
+Everything the mod writes lives under its **output folder**: `<game folder>\mods\survey_design\` unless you set
+`output folder`. Click **FILES** on the map toolbar to open it.
+
+| Folder | What is in it |
+|---|---|
+| `share\` | `.dtdesign` files to send to other players, and `<save>_owners.txt` for guests |
+| `import\` | Files you received and want to plant (`.dtdesign`, `.sticks.csv`, `_owners.txt`) |
+| `civil3d\` | CAD exports: LandXML, PNEZD CSV, `.sticks.csv`, original-ground surfaces |
+| `sites\` | Original-ground snapshots per map, and per-save files in `sites\<site>\` |
+
+#### Export (`Ctrl+E` or map **EXPORT**)
+
+Writes `share\<site>_<date-time>.dtdesign` plus a CAD folder in `civil3d\`. The `.dtdesign` is plain text in game
+coordinates, one line per stick:
+
+```text
+colour,mode,x,z,y,ground,radius,bank
+```
+
+- `ground` is the ground under the stick (used for the terrain check), `radius` a bend's chosen radius, `bank` a
+  bend's **set** bank %. Empty means "use the default".
+- The header says `design v1`, `v2` (radii present) or **`v3`** (set banks present). An older mod refuses a newer
+  version and asks to be updated.
+- The `.sticks.csv` header is `colour,mode,x,z,elev,radius,bank`.
+
+#### Import (`Ctrl+J` or map **IMPORT**)
+
+1. Put the file in `import\` and load the map it was made for (`stakeout from = sticks`).
+2. Open the map (**Ctrl+M**) and press **IMPORT**. The list shows files from the **last 7 days**, newest first;
+   **ALL FILES** shows older ones too.
+3. Each row shows the file's date, site, stick count and a **terrain check**:
+
+   | Check | Meaning |
+   |---|---|
+   | **same terrain** (green) | The map grid and the ground under its sticks match |
+   | **can't tell** | Older file without ground heights, or ground differs a little (dug since?) |
+   | **made on another map / other terrain** (red) | Different map, sticks off the map, or ground well off. It will not sit right here |
+
+4. Press **PLANT**: a note says what it plants and which of your colours it replaces, and the button reads
+   **SURE? PLANT**. Press again **within 10 s** to plant.
+
+**Ctrl+J** skips the list: the first press previews the **newest** file in `import\`, a second press within 10 s
+plants it.
+
+- Every colour in the file is cleared and replanted, with its pad/road mode, radii and banks. Colours not in the
+  file are left alone.
+- Sticks within `0.5 m` of another, or past `256` in a colour, are skipped, and the message says how many. Other
+  stick edits wait until planting finishes.
+- **Ctrl+J** with nothing in `import\` opens the folder in Explorer.
+- To try it on your own, copy a `.dtdesign` from `share\` into `import\`.
+- **Num0** undoes the whole import in one step.
+- Only the host can import in multiplayer.
+
+![The map's IMPORT list with terrain checks and PLANT buttons](images/map_import_list.jpg)
+
+### 8.2 Per-save files
+
+Stick ids are only unique within one save, so per-bend settings are kept **per save** in `sites\<site>\`:
+
+| File | Holds |
+|---|---|
+| `<save>_curve_radii.txt` | The radius you chose for each bend |
+| `<save>_curve_bank.txt` | The bank you **set** for each bend (auto/default are not stored) |
+| `<save>_owners.txt` | Multiplayer group owners (see section 9) |
+
+- `<save>` is the save's file name slugged, e.g. `flower_hill.7.save` → `flower_hill_7`.
+- A **new game** uses `unsaved_curve_radii.txt`, `unsaved_curve_bank.txt` and `unsaved_owners.txt` until its first
+  save, then they move to that save's name.
+- **Save as** copies the radii, banks and owners to the new save's files.
+- Loading another save loads that save's files.
+- A save with no files of its own starts once from the old per-map `sites\<site>_curve_radii.txt` / `_owners.txt`.
+
+> [!TIP]
+> Back up `sites\` before uninstalling or wiping the mod: it holds your original-ground snapshots and per-save
+> settings.
+
+---
+
+## 9. Multiplayer: Group Owners (`Ctrl+G`)
+
+> [!WARNING]
+> **Experimental.** Not yet tried in a real multiplayer session.
+
+In a session the host's game owns the grade sticks: a guest's stick tool sends each edit to the host. The host can
+choose which players may edit which **group** (stick colour). **Only the host needs the mod** for the check to work.
+
+### Host setup
+
+1. Press **Ctrl+G** to open the **GROUP OWNERS** panel (works in single player too, to set things up in advance).
+2. Turn **Checking: on**. With it off, nothing is checked.
+3. For each of the eight colours pick **All** (everyone), **Host** (host only), or toggle players **1–7**. The host
+   (player 0) can always edit.
+4. Every change is saved to `sites\<site>\<save>_owners.txt` and copied to `share\<save>_owners.txt` for your guests.
+
+When a guest tries to edit a colour they may not, the host's game drops the edit and the host sees a short note, such as
+`Group owners: player 2's stick on Blue refused`. Nothing in the game's code is hooked until the host turns checking on.
+
+### Guest experience
+
+- **Ctrl+G** shows **`You are player N`** and a read-only view of the rules.
+- To see the host's rules: put the host's `<save>_owners.txt` in your `import\` folder and click **Read again**. The
+  map legend then shows each colour's owners, e.g. `edit: host only` or `edit: host + 1, 3`.
+- The mod's own edit tools (numpad edits, map Edit, import, bake, Clear all, Move all) are off for guests.
+
+### Current limitations
+
+- **Silent refusal:** a refused guest edit simply does not appear; the guest gets no message.
+- **Rules are not synced:** guests only see them by copying the file.
+- **Session player numbers:** rules follow the session's player numbers, not accounts. A player who rejoins may get
+  a different number.
+- **Build-specific hooks:** checking needs a known game build (**5c25db8fe242** or **25c710534b58**). On any other
+  build it stays off (shown in red in the panel) and nothing is blocked.
+
+---
+
+## 10. Settings Reference, Key Reference, Debug Dumps & Troubleshooting
+
+### 10.1 Settings
+
+Settings live in `<game folder>\mod_configs\survey_design.ini`. The mod re-reads it about once a second, so changes
+apply without a restart. Your own values are kept when you update the mod.
+
+| Setting | Default | Range | What it does |
+|---|---|---|---|
+| `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
+| `volume units` | `m3` | `m3`, `yd3` | Units for cut/fill volumes |
+| `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
+| `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for editing, import, bake and blades follow curves); `design` stakes out from `design file`, view only |
+| `design file` | *(empty)* | Path | LandXML, PNEZD, `.dtdesign` or `.sticks.csv` used when `stakeout from = design` (a `.dtdesign` or `.sticks.csv` keeps its bend radii and banks) |
+| `road half width` | `4` | 0.5–50 m | Half-width either side of a road centreline for cut/fill, volumes, map tint and the slip's CROSS row |
+| `road curves` | `on` | `on` / `off` | Draw roads of 3+ sticks as alignments with curves and rings. Banking, baking and blades follow curves need it on |
+| `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
+| `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
+| `blades follow curves` | `off` | `on` / `off` | Start state of the blade hook (section 7.4). **Ctrl+F** overrides it until the ini value changes |
+| `bank percent` | `0` | 0–20 % | Default bank for bends you have not set (when design speed is off). The keys cap at 12 % |
+| `design speed kmh` | `0` | 0–200 (0 = off) | Auto bank from speed and radius |
+| `bank max percent` | `8` | 0–12 % | Most bank auto can give (e_max) |
+| `bank runoff m` | `20` | 0–500 m, **0 = auto** | Length of the level-to-full-bank transition. 0 gives each curve its own runoff |
+| `bank runoff on tangent` | `1` | 0–1 | Share of the runoff on the straight: 1 = all, 0.67 = two thirds |
+| `road width m` | `6` | 1–50 m | Banked road width. Drives the drawn edges, the **bake** width, **auto runoff** and the "outside +x cm" figures (not drawing only) |
+| `survey spacing` | `0.5` | 0.25–10 m | Grid spacing for original-ground capture |
+| `origin easting` | `0` | any | Added to easting (`easting = x + origin easting`) |
+| `origin northing` | `0` | any | Added to northing (`northing = −z + origin northing`) |
+| `output folder` | *(empty)* | Folder path | Root for `share\`, `import\`, `civil3d\`, `sites\`. Empty = `<game folder>\mods\survey_design` |
+
+### 10.2 Keys
+
+Numpad keys need **Num Lock on**. Change any key in the ini; `none` turns a key off. Press **Num.** in game to see
+the keys you have now.
+
+![The in-game key card (Num.)](images/key_card.png)
+
+*The image shows the default keys from before the bank and bake keys were added; press **Num.** for your own.*
+
+#### Views and survey
+
+| Key | Setting | What it does |
+|---|---|---|
+| **Ctrl+U** | `show hud` | Show / hide the survey slip |
+| **Num.** | `show keys` | Show / hide the key card |
+| **Ctrl+O** | `show in world` | Show / hide the world overlay |
+| **Ctrl+I** | `world detail` | Cycle overlay detail: focus, everything, stakes only, lines only |
+| **Ctrl+M** | `show map` | Open / close the map |
+| **Ctrl+L** | `area survey` | Capture original ground; twice within 4 s re-takes it; during a capture, stops it |
+| **Ctrl+PageUp** | `radius up` | Larger fallback capture area |
+| **Ctrl+PageDown** | `radius down` | Smaller fallback capture area |
+| **Ctrl+B** | `volumes` | Measure cut/fill volumes; again to hide or re-measure |
+
+#### Picking a stake
+
+| Key | Setting | What it does |
+|---|---|---|
+| **Num9** | `next stake` | Next stake in this colour |
+| **Num7** | `previous stake` | Previous stake in this colour |
+| **Num1** | `next colour` | First stake of the next colour |
+| **Num3** | `nearest stake` | Stake nearest to you |
+
+#### Editing sticks
+
+| Key | Setting | What it does |
+|---|---|---|
+| **Num8** | `raise stake` | Raise by `edit step` |
+| **Num2** | `lower stake` | Lower by `edit step` |
+| **Num5** | `type height` | Type an exact height (below) |
+| **Num\*** | `level colour` | Set every stick of the colour to the selected stick's height |
+| **Num/** | `grade road` | Even grade between a road's first and last stick |
+| **Num4** | `move stake here` | Move the stick to where you stand (keeps its height) |
+| **Num6** | `snap to curve` | Snap onto the nearest ring of another colour's curve (30 m) |
+| **Ctrl+Num0** | `delete stake` | Delete the selected stick |
+| **Num0** | `undo edit` | Undo the last edit, import or bake (50 steps) |
+
+#### Curves and bank
+
+| Key | Setting | What it does |
+|---|---|---|
+| **Ctrl+Num8** | `curve radius up` | Next larger bend radius (3–200 m) |
+| **Ctrl+Num2** | `curve radius down` | Next smaller bend radius |
+| **Ctrl+Num9** | `curve bank up` | Bend bank +0.5 % (max 12 %) |
+| **Ctrl+Num3** | `curve bank down` | Bend bank −0.5 %; at 0 % again: back to auto / default |
+| **Ctrl+Num5** | `place curve sticks` | Plant a stick on every ring of the road's curves |
+| **Ctrl+Num6** | `bake bank to pad` | Bake the road into a pad in the first empty colour |
+| **Ctrl+F** | `follow curves` | Blades follow curves on / off |
+
+#### Sharing and multiplayer
+
+| Key | Setting | What it does |
+|---|---|---|
+| **Ctrl+E** | `export design` | Export to `share\` and `civil3d\` |
+| **Ctrl+J** | `import design` | Preview the newest import; again within 10 s to plant |
+| **Ctrl+G** | `group owners` | Open / close the Group Owners panel (not listed on the key card) |
+
+#### Typing a height (after **Num5**)
+
+| Key | What it does |
+|---|---|
+| **Num0–Num9**, **Num.** | Digits and decimal point |
+| **Num+** | Make the height negative / positive |
+| **Num−** | Delete the last digit |
+| **Enter** | Apply (rounded to the game's 0.02 m steps) |
+| **Num\*** | Cancel (it also cancels itself after 30 s) |
+
+> [!CAUTION]
+> **Never press Backspace** to delete a digit. It is the game's **respawn** key. Use **Num−**.
+
+### 10.3 F8 debug dumps and bug reporting
+
+**F8 is the game's own debug-dump key** (not a mod setting). Press it the moment something goes wrong.
+
+- **Where:** `%APPDATA%\Dirt Town\<account>\dumps\`, as a zip named with your account and the date and time. In game:
+  **Esc** menu > **OPEN DUMPS FOLDER**.
+- **Inside:** `shot.jpg` (the 3D view, no UI), `shot_ui.jpg` (with the UI: slip, overlay, map), `state.txt` (game
+  state, including the camera), `sticks.toml` (your grade sticks), the game's logs, and more.
+- **Not inside:** the mod's log. `<game folder>\mods\modloader.log` is separate and holds every mod line (bake stats,
+  blade-hook status, banks and radii loaded, the camera at F8). **Attach it as well for any mod bug.**
+
+**To report a bug**, post on the mod's Nexus **Bugs** tab with:
+
+1. The line `survey_design 0.7.0 on game build …` from `modloader.log`.
+2. The newest F8 dump zip **and** `modloader.log`.
+3. What you did, what you expected, what happened.
+
+> [!IMPORTANT]
+> **Privacy:** the dump's file name contains your **Steam account number**, and the logs include **local folder
+> paths** (often your Windows user name). Rename the zip or check the files before posting publicly if that matters
+> to you.
+
+**For a screenshot** of what you see, press **F8** and use `shot_ui.jpg` from the dump (it includes the mod's
+slip, overlay and map).
+
+### 10.4 Troubleshooting and FAQ
+
+**The mod does not appear.** Check that the Mod Loader 4.0.1 starts (its banner on the main menu), that `mod.toml` and
+`survey_design.dll` sit directly in `<game folder>\mods\survey_design\`, and look for `survey_design` lines in
+`<game folder>\mods\modloader.log`.
+
+**Numpad keys do nothing, or turn the camera.** Turn **Num Lock** on.
+
+**A key does nothing, or does something else.** The game or another mod may use the same key. Change it (or set it to
+`none`) in `survey_design.ini`, and press **Num.** to see your keys. An ini kept from an older version keeps your old
+values, which can differ from the new defaults.
+
+**I can't see the world overlay, or a colour is missing.** Press **Ctrl+O**, and check the map legend for a hollow
+`(hidden)` swatch. If the slip keeps saying `WORLD: no camera yet`, report it with the `dt_game: camera` lines from
+`modloader.log`.
+
+**My character respawned while I typed a height.** **Backspace** is the game's respawn key. Use **Num-** to delete.
+
+**Editing, import, bake or Ctrl+F say they need the game's sticks.** Set `stakeout from = sticks` (the default).
+
+**ELEV shows `--`, or live sticks / the world overlay stopped after a game update.** The mod does not recognise this
+game build (or you are off the map). On an unknown build it turns its live features off rather than guess, and
+`modloader.log` says so. Wait for a mod update and report the build.
+
+**The stakeout block is missing.** With `stakeout from = design`, `design file` must be the full path of a file
+that exists. With `sticks`, the site needs at least one stick.
+
+**Imported sticks vanished.** The game was still in the site and saved over the file. Go to the main menu, then
+import again (restore from `backups\` if a tool wrote into the save).
+
+**A pad fills in a corner I wanted left out.** The game draws a pad's outline round the **outside** of its sticks,
+so an L-shaped or other concave pad fills its inside corner. Split it into two pads (two colours).
+
+**A switchback road joins its legs with a straight.** The game links a road's sticks by position (section 7.1), so a
+deep U can link across its opening. Put each leg in its own colour and tie them with a junction.
+
+**A junction will not tie.** It is on the other road's bend or inside its curve, or at its very end. Move it onto a
+straight part, as the slip says.
+
+**After a game update.** Your settings, `sites\` and `share\` are untouched, but hooked features (blades follow
+curves, group-owner checking, live sticks) may switch off until the mod supports the new build. Check
+`modloader.log`.
+
+**Uninstalling safely.** Copy `sites\` (and `share\` if you want your exports) somewhere safe, then delete
+`<game folder>\mods\survey_design\`. Sticks you placed, including baked pads, stay in your saves: they are ordinary
+grade sticks. Deleting the folder deletes `sites\`, so your original-ground snapshots and per-save radii, banks and
+owners go with it unless you copied them.
+
+---
+
+## 11. Civil 3D integration
+
+Survey and Design moves surveys and grading designs between Dirt Town and Autodesk Civil 3D (or any CAD tool that reads LandXML 1.2, Esri ASCII DEM grids, and PNEZD point files).
+
+### 11.1 Overview and coordinates
+
+#### What goes each way
+
+1. **Out of Dirt Town:** export the site's original-ground snapshot and your grade sticks in game with **Ctrl+E** (LandXML surfaces, Esri ASCII `.asc` DEM grids, LandXML feature lines, and PNEZD point CSVs), or survey the live ground with `tools\dt_survey.py`.
+2. **In Civil 3D:** lay out pads and road centrelines against the site surface using site feature lines.
+3. **Back into Dirt Town:**
+   - **In game (recommended, no Python needed):** preview and stake out the file with `stakeout from = design`, or convert it with **Ctrl+E** and plant it live with **Ctrl+J**.
+   - **Direct save write (alternative):** write feature lines or CSVs into a `.save` file with `tools\dt_sticks.py` while the game is closed or at the main menu.
+
+#### In-game tools vs optional Python scripts
+
+- **In-game export and live planting need no Python.** **Ctrl+E**, `stakeout from = design`, and **Ctrl+J** are built into `survey_design.dll`. This is the recommended way to export a site and bring a Civil 3D design back in.
+- **Where to get the optional Python tools (`tools\dt_survey.py` and `tools\dt_sticks.py`):** they are no longer in the main release zip. Download them from the [`tools` folder on GitHub](https://github.com/SRP1612/dirttown-survey-design/tree/main/tools) (repo: https://github.com/SRP1612/dirttown-survey-design), or get the optional **Civil 3D tools** file (`survey_design-tools-0.7.0.zip`) from the mod's Nexus **Files** tab.
+- **Python requirements:** needs Python 3.8 or newer on Windows, standard library only (no `pip install`). Keep the `tools` folder anywhere you like, not in the game folder (for example `C:\DirtTownTools\tools\`). Run commands from the folder that holds `tools\`; the scripts create `surveys\` and `backups\` next to `tools\`.
+
+#### Metric units and coordinate mapping
+
+Every coordinate, elevation, spacing, and radius in exported and imported files is in **metres** (`linearUnit="meter"`). Start your Civil 3D drawing from a metric `.dwt` template (such as `_AutoCAD Civil 3D (Metric) NCS.dwt`) so imports land at 1:1 scale.
+
+> [!NOTE]
+> Setting `volume units = yd3` in `survey_design.ini` only changes the on-screen **CUT / FILL / NET** readout to cubic yards. File coordinates, heights, spacings, and radii stay in metres.
+
+Dirt Town uses `+X` = east, `+Z` = south (`-Z` = north), and `+Y` = elevation. The mod and scripts flip the north/south axis and add an optional false origin `(E0, N0)` (default `0, 0`):
+
+```text
+Dirt Town  -->  Civil 3D:
+  Easting   =  x + E0
+  Northing  = -z + N0
+  Elevation =  y
+
+Civil 3D   -->  Dirt Town:
+  x         =  Easting - E0
+  z         = -(Northing - N0)
+  y         =  Elevation
+```
+
+#### Keeping the false origin consistent
+
+By default, `E0 = 0` and `N0 = 0`. If you want positive local coordinates (for example `1000 1000`) or real-world grid coordinates (for example `523400 4120500`), set the same `E0` and `N0` everywhere you use them:
+
+1. `<game folder>\mod_configs\survey_design.ini`:
+   ```ini
+   origin easting = 1000
+   origin northing = 1000
+   ```
+2. `dt_survey.py`: `--origin 1000 1000`
+3. `dt_sticks.py`: `--origin 1000 1000`
+
+Each `civil3d\<name>\` export folder and `surveys\<NAME>\` run folder includes `run_info.txt` (and `<name>_original_ground.run_info.txt` beside original-ground exports), which records the `origin E0 N0` used when the files were written.
+
+| File format | Coordinate order | Uses false origin `(E0, N0)`? |
+|---|---|---|
+| LandXML (`.xml`) | `Northing Easting Elevation` | Yes (Civil 3D coordinates) |
+| PNEZD CSV (`.csv`) | `Point,Northing,Easting,Elevation,Description` | Yes (Civil 3D coordinates) |
+| Esri ASCII DEM (`.asc`) | `xllcorner` (easting), `yllcorner` (northing) | Yes (Civil 3D coordinates) |
+| `.dtdesign`, `.sticks.csv`, `.game.csv` | `x, z, y` (or `x, z, elev`) | No (game coordinates, so shared files work for every player) |
+
+> [!IMPORTANT]
+> Dirt Town saves reject sticks with `|x| >= 100,000 m` or `|z| >= 100,000 m`. `dt_sticks.py` also rejects `|elev| >= 100,000 m`, and in-game `.dtdesign` / `.sticks.csv` import and live planting reject `|y| >= 10,000 m`. If you work in UTM or State Plane coordinates, set `origin easting` and `origin northing` (and `--origin E0 N0`) so `(x, z)` shifts back onto the map.
+
+---
+
+### 11.2 Exporting terrain and designs
+
+You can export from inside the game with **Ctrl+E** (writes your active sticks or loaded design plus the site's captured original ground), or query the live terrain from outside with `tools\dt_survey.py`.
+
+#### Option 1: in-game export (`Ctrl+E` or map **EXPORT**)
+
+When the site has at least one stick (or a `design file` is loaded), press **Ctrl+E** or click **EXPORT** on the map (**Ctrl+M**).
+
+Files go under `<game folder>\mods\survey_design\` unless you set `output folder` in `survey_design.ini` (**FILES** on the map opens it). Alongside `share\<site>_<date-time>.dtdesign`, the mod writes a timestamped folder:
+
+```text
+<output folder>\civil3d\<site>_design_<YYYYMMDD-HHMMSS>\
+```
+
+With `<name>` standing for `<site>_design_<YYYYMMDD-HHMMSS>`, that folder holds:
+
+| File in `civil3d\<name>\` | Contents |
+|---|---|
+| `<name>.xml` | LandXML 1.2 `<PlanFeatures>` in Civil 3D coordinates (`N E Elev`). Each colour becomes `<PlanFeature name="GreenPad">` or `"BlackRoad"`. Pads with 3+ outline sticks are closed loops; interior peak or dip sticks are written as `<PlanFeature name="GreenPadInner">` (`<PntList3D>`). A 1-stick colour has no line segments, so its point appears only in the CSV files. |
+| `<name>.csv` | Headerless PNEZD CSV (`point,northing,easting,elevation,description`) in Civil 3D coordinates, numbered `1..N` across all colours (including 1-stick colours and interior pad sticks) with descriptions like `GREEN PAD` or `BLACK ROAD`. |
+| `<name>.sticks.csv` | Headered CSV (`colour,mode,x,z,elev,radius,bank`) in game coordinates. `radius` (m) and `bank` (%) are filled in on road bends where set. |
+| `run_info.txt` | Site name, source, timestamp, active `origin E0 N0`, and file list. |
+| `<name>_original_ground.xml` | *(When original ground is captured)* LandXML 1.2 TIN `<Surface>` (`EG_<name>_original_ground`) with `<Pnts>` and `<Faces>`. |
+| `<name>_original_ground.asc` | *(With original ground)* Esri ASCII DEM grid (`NODATA_value -9999`), suited to large maps in Civil 3D. |
+| `<name>_original_ground.csv` and `.game.csv` | *(With original ground)* Headerless Civil 3D PNEZD points (`desc` = `EG`) and game `x,z,y,desc` grid points. |
+| `<name>_original_ground.png` and `.run_info.txt` | *(With original ground)* North-up shaded preview image and grid metadata. |
+
+**Exporting a fresh map with no sticks yet:** wait a few seconds after loading the site until **CAPTURING** finishes on the slip, plant one temporary stick, and press **Ctrl+E** to write `_original_ground.*`.
+
+#### Option 2: live ground survey (`tools\dt_survey.py`)
+
+`dt_survey.py` reads the **current** ground of a running site through the Mod Loader's `mods\kit_cmd.txt` and `mods\modloader.log`. It works on a site with no sticks, and reflects any digging already done.
+
+The game must be running, loaded into a site, and **unpaused** while `dt_survey.py` runs. Open PowerShell in the folder that holds `tools\`:
+
+```powershell
+# 1. Dry run: reads map bounds from run.*.log, probes 7 points, and estimates point count and time
+python tools\dt_survey.py map --dry
+
+# 2. Whole-map survey at 1 m spacing (default spacing for 'map' is 1 m)
+python tools\dt_survey.py map --spacing 1
+
+# 3. Larger maps: 2 m spacing and 10,000 points per batch (default batch is 2000; longer frame hitches)
+python tools\dt_survey.py map --spacing 2 --batch 10000
+
+# 4. Rectangle in game coordinates: area <x0> <z0> <x1> <z1> (default spacing is 2 m)
+python tools\dt_survey.py area -120 -80 120 80 --spacing 1
+
+# 5. Square around your machine or walker: --radius 60 surveys 120 x 120 m (default radius 50, spacing 2 m)
+python tools\dt_survey.py here --radius 60 --spacing 1
+
+# 6. Spot heights from a CSV (needs header 'x,z' or 'easting,northing', plus optional 'desc')
+python tools\dt_survey.py shots check_points.csv
+
+# 7. False origin and custom game folder (--game defaults to C:\Program Files (x86)\Steam\steamapps\common\Dirt Town)
+python tools\dt_survey.py map --spacing 1 --origin 1000 1000 --game "D:\SteamLibrary\steamapps\common\Dirt Town"
+```
+
+Other options: `--out NAME` sets the run folder name, `--dir PATH` changes the parent output folder, `--log-dir PATH` points to the game's `run.*.log` folder if it is not under `%APPDATA%`, and `--timeout SECONDS` changes the per-batch wait (default `20`). Run `python tools\dt_survey.py -h` for the full list.
+
+By default, each run writes `surveys\<NAME>\` next to `tools\` (`<NAME>` is `<site>_<kind>_<YYYYMMDD-HHMMSS>`):
+
+| File | Modes | Contents |
+|---|---|---|
+| `<NAME>.xml` | `map`, `area`, `here` | LandXML 1.2 TIN surface (`EG_<NAME>`) with points and counter-clockwise triangle faces |
+| `<NAME>.asc` | `map`, `area`, `here` | Esri ASCII DEM grid (`NODATA_value -9999`, cell corner shifted by half a cell so grid centres sit on the surveyed points) |
+| `<NAME>.csv` | All (including `shots`) | Headerless PNEZD CSV (`EG` or shot `desc`; off-map points omitted) |
+| `<NAME>.game.csv` | All (including `shots`) | Game-coordinate CSV with header `x,z,y,desc` (no false origin; empty `y` off the map) |
+| `<NAME>.png` | `map`, `area`, `here` | 8-bit north-up shaded relief preview (black = no data) |
+| `run_info.txt` | All (including `shots`) | Command, site, timestamp, `origin E0 N0`, grid size, and missing-point count |
+
+---
+
+### 11.3 Importing Dirt Town files into Civil 3D
+
+Start a new Civil 3D drawing from a metric (metres) `.dwt` template first.
+
+#### LandXML surface or feature lines (`.xml`)
+
+Use this for exported feature lines (`<name>.xml`) and for surfaces on small or medium maps:
+
+1. Open the **Insert** ribbon tab > **Import** panel > **LandXML** (or run `LANDXMLIN`).
+2. Pick `<name>_original_ground.xml`, `<survey>.xml`, or `<name>.xml` and click **Open**.
+3. Leave **Surfaces** and **PlanFeatures** ticked and click **OK**.
+4. Surfaces appear under **Toolspace** > **Prospector** > **Surfaces** as `EG_<name>_original_ground` or `EG_<survey>`. Exported sticks arrive as 3D feature lines (`GreenPad`, `BlackRoad`, and `<Colour>PadInner` where a pad had interior sticks).
+
+#### DEM surface (`.asc`) for large maps
+
+On large maps at `0.5 m` or `1 m` spacing, a LandXML TIN takes minutes to parse and uses heavy memory. Load the Esri ASCII DEM instead:
+
+1. In **Toolspace** > **Prospector**, right-click **Surfaces** > **Create Surface from DEM** (or create an empty TIN surface, expand **Definition**, right-click **DEM Files**, and click **Add**).
+2. Set **Files of type** to **ESRI ASCII Grid (`*.asc`)**.
+3. Pick `<name>_original_ground.asc` or `<survey>.asc` and click **Open**. It lands at the same coordinates and false origin as the LandXML files.
+
+#### PNEZD points (`.csv`)
+
+Use this for `dt_survey.py shots` output or to inspect numbered stick points from `<name>.csv`:
+
+1. Open the **Home** ribbon tab > **Create Ground Data** > **Points** > **Point Creation Tools**.
+2. Click **Import Points** on the right end of the toolbar.
+3. Click **+** and select `<survey>.csv` or `<name>.csv`.
+4. Set the format to **PNEZD (comma delimited)** (these files have no header row).
+5. Optionally add the points to a point group, then click **OK**.
+
+---
+
+### 11.4 Drawing and naming feature lines in Civil 3D
+
+#### Feature line setup
+
+1. **Use site feature lines:** draw pads and road centrelines as feature lines in a Civil 3D site (**Home** > **Create Design** > **Feature Line**), or convert alignments, polylines, or corridor lines into site feature lines.
+2. **Give every vertex an elevation:** check in **Elevation Editor** that every PI and elevation point has a valid height. `dt_sticks.py` aborts if any vertex has none.
+3. **Close pads and keep roads open:**
+   - Draw a **pad** as a closed 3D loop of at least 3 vertices. For interior peaks or dips, add a second feature line inside it named `<PadName>Inner` (exact suffix `Inner` attached to the outer pad's name, with `Pad` in both names, for example `GreenPad` and `GreenPadInner`; a Civil 3D feature line needs at least 2 vertices, or use PNEZD/CSV for a single interior point).
+   - Draw a **road** as an open 3D centreline. Circular horizontal arcs work; do not use spirals.
+4. **Name each feature line** in **Properties** with one Dirt Town colour and `Pad` or `Road`.
+
+#### Naming rules
+
+Colour and mode words are matched case-insensitively anywhere in the feature line name (or PNEZD description), with or without spaces, underscores, hyphens, or numbers:
+
+| Colour | Slip tag | Colour word | Mode word | Examples |
+|---|---|---|---|---|
+| Red | `R` | `red` | `pad`, `road` | `RedPad`, `Red_Road`, `RED PAD`, `red-road-1` |
+| Blue | `B` | `blue` | `pad`, `road` | `BlueRoad`, `BluePad`, `BLUE_ROAD`, `Blue Pad` |
+| Yellow | `Y` | `yellow` | `pad`, `road` | `YellowPad`, `Yellow_Road`, `YELLOW PAD` |
+| Green | `G` | `green` | `pad`, `road` | `GreenPad` (+ `GreenPadInner`), `Green Road` |
+| Black | `K` | `black` | `pad`, `road` | `BlackRoad`, `Black_Pad`, `BLACK ROAD 1` |
+| Purple | `P` | `purple` | `pad`, `road` | `PurplePad`, `PurpleRoad`, `purple_pad` |
+| Pink | `p` | `pink` | `pad`, `road` | `PinkRoad`, `Pink_Pad`, `PINK ROAD` |
+| Cyan | `C` | `cyan` | `pad`, `road` | `CyanPad`, `Cyan_Road`, `Cyan Road` |
+
+- **Use one colour word per name.** If two appear, `dt_sticks.py` and the world overlay pick the word that appears earliest in the text, whereas **Ctrl+E** checks in `Red..Cyan` palette order.
+- **`pad` beats `road`** if both words appear in one name.
+- **If `pad` and `road` are both omitted:** in LandXML (and in-game PNEZD), a closed loop of 3+ points whose ends meet within `0.01 m` becomes a `pad`, and an open chain becomes a `road`. In `dt_sticks.py` PNEZD imports, omitting both words always defaults to `road`, so write `PAD` or `ROAD` explicitly.
+- **If no colour word is present:** `dt_sticks.py` skips uncoloured LandXML feature lines and refuses uncoloured PNEZD rows. In game, `stakeout from = design` draws uncoloured features in off-white, and **Ctrl+E** assigns unused colours to at most 8 of them.
+- **Interior pad lines (`<PadName>Inner`):** in game (`stakeout from = design`), the suffix `Inner` is case-sensitive and must match `<PadName>` with nothing between or after (for example `GreenPad` and `GreenPadInner`).
+
+#### LandXML and Dirt Town geometry limits
+
+> [!WARNING]
+> Both the mod's LandXML reader and `dt_sticks.py` read **only `<PlanFeature>`** elements (`<Line>`, `<Curve>`, and `<PntList3D>`). `<Surface>`, `<Breaklines>`, `<Alignment>`, `<Profile>`, `<Spiral>`, `<Corridor>`, and `<CgPoints>` elements in a LandXML file are ignored. Convert alignments, profiles, polylines, or corridor strings to site feature lines (without spirals), or export COGO points as PNEZD CSV.
+
+- **8 colours, one pad or road per colour, 256 sticks per colour:** each colour holds either one pad (plus optional `<PadName>Inner`) or one road, up to 256 sticks. Both LandXML readers split circular `<Curve>` arcs into straight chords of about `5 m` (interpolating height evenly from arc start to arc end), so long curved roads add vertices quickly.
+- **Pads use a convex hull:** once planted as grade sticks, the game wraps each pad's outer edge round the 2D convex hull of its sticks and triangulates interior sticks as peaks or dips. An L-shaped or U-shaped pad fills across its inside corner; split concave shapes into two convex pads of different colours.
+- **Roads link by position (`GameRoadOrder`):** `stakeout from = design` draws a LandXML road in vertex order, but live game sticks link spatially (Section 7.1). Tight switchbacks or U-turns in one colour can cross-link across their legs; split them into two road colours joined at the turn.
+- **`0.02 m` height steps and `0.5 m` stick spacing:** grade stick heights snap to `0.02 m` steps, and consecutive vertices within `0.01 m` are merged. The game's stick tool requires `0.5 m` horizontally between sticks: in-game planting (**Ctrl+J** / map **IMPORT**) skips sticks closer than `0.5 m`, whereas `dt_sticks.py` warns and writes them into the save.
+
+---
+
+### 11.5 Exporting from Civil 3D
+
+#### LandXML feature lines (`.xml`, recommended)
+
+1. Open the **Output** ribbon tab > **Export** panel > **Export to LandXML** (or run `LANDXMLOUT`).
+2. Click **Uncheck All** so surfaces, alignments, profiles, corridors, and pipe networks are left out.
+3. Expand **Sites** > `<Your Site>` > **Feature Lines** and tick your named feature lines.
+4. Click **OK** and save `design.xml`.
+
+#### Point and spreadsheet CSV formats
+
+- **PNEZD CSV (no header, works in game and with `dt_sticks.py`):** export Civil 3D COGO points as **PNEZD (comma delimited)** with no header row. Put the colour and mode in the description (`GREEN PAD`, `BLACK ROAD`). Sticks sort by point number within each colour:
+  ```csv
+  1,1040.0000,1020.0000,115.2000,GREEN PAD
+  2,1040.0000,1050.0000,115.2000,GREEN PAD
+  3,1015.0000,1050.0000,115.2000,GREEN PAD
+  4,1005.0000,990.0000,114.0000,BLACK ROAD
+  5,1025.0000,1018.0000,115.2000,BLACK ROAD
+  ```
+- **Headered CSV (`colour,mode,x,z,elev` or `colour,mode,easting,northing,elevation`):**
+  - `colour,mode,x,z,elev` (raw game coordinates) works in both `dt_sticks.py` and the mod (`design file` and `import\*.sticks.csv`).
+  - `colour,mode,easting,northing,elevation` (Civil 3D coordinates, shifted by `--origin E0 N0`) is for **`dt_sticks.py` only**. Do not pass an `easting,northing` headered CSV to `design file` or `import\` in game: the mod reads headered `colour,...` CSVs positionally as game `x, z, y` without flipping northing or subtracting `origin`.
+  - Use the spelling `colour` in the header so `dt_sticks.py` accepts it.
+
+---
+
+### 11.6 Bringing a Civil 3D design back into Dirt Town
+
+#### Recommended: preview and plant live in game (no Python, no restart)
+
+##### 1. View-only stakeout (`stakeout from = design`)
+
+To check a Civil 3D design in the world overlay (**Ctrl+O**) and site map (**Ctrl+M**), measure **Ctrl+B** volumes, or stake it out without changing your sticks (and without the 8-colour or 256-stick game limits on LandXML and PNEZD files), edit `<game folder>\mod_configs\survey_design.ini` while playing:
+
+```ini
+stakeout from = design
+design file = C:\path\to\design.xml
+origin easting = 0
+origin northing = 0
+```
+
+- Reads LandXML (`.xml`), PNEZD (`.csv` / `.txt`), `.dtdesign`, and `.sticks.csv`.
+- Reloads within a second whenever you save `survey_design.ini` or overwrite `design.xml` from Civil 3D.
+- View-only: it does not plant grade sticks, so machine **Hold grade** and stick editing stay off until you switch back to `stakeout from = sticks`.
+
+##### 2. Convert and plant as live grade sticks (`Ctrl+E` then `Ctrl+J`)
+
+**Ctrl+J** and map **IMPORT** plant `.dtdesign` and `.sticks.csv` files from `import\`. To convert and plant a Civil 3D `.xml` (or PNEZD `.csv`) without leaving the game:
+
+1. Give each feature line in your file its own colour name (up to 8 colours, one pad or road per colour, at most 256 vertices per colour after `5 m` arc splitting).
+2. Set `stakeout from = design` and `design file = C:\path\to\design.xml` in `survey_design.ini` (with matching `origin easting` and `origin northing`) and check it on the map.
+3. Press **Ctrl+E** (or **EXPORT** on the map). The mod converts the loaded design to game coordinates and writes `share\<site>_<YYYYMMDD-HHMMSS>.dtdesign`.
+4. Click **FILES** on the map (**Ctrl+M**) and copy that newest `.dtdesign` from `share\` into `import\`.
+5. Set `stakeout from = sticks` in `survey_design.ini` and save.
+6. Press **Ctrl+J** twice within 10 seconds (or click **IMPORT** on the map, check that it says **same terrain**, and click **PLANT** > **SURE? PLANT**). The sticks plant through the game's stick tool; **Num0** undoes the whole import in one step.
+
+#### Alternative: write directly into a `.save` file (`tools\dt_sticks.py`)
+
+`dt_sticks.py` writes LandXML (`.xml`), PNEZD (`.csv`), or headered CSVs directly into a Dirt Town `.save` file (`%APPDATA%\Dirt Town\<account>\saves\`).
+
+> [!CAUTION]
+> - **`dt_sticks.py` save writing has not been re-tested on game build `25c710534b58` yet.** Make your own manual copy of the `.save` file in another folder before running `dt_sticks.py import`, in addition to the automatic backup the script writes to `backups\`.
+> - **Close the game or exit to the main menu first.** While a site is loaded, the game keeps the old sticks in memory and overwrites the `.save` file when autosaving or leaving the site.
+
+Run PowerShell from the folder that holds `tools\`:
+
+```powershell
+# 1. List the grade sticks currently in a save
+python tools\dt_sticks.py list "$env:APPDATA\Dirt Town\<account>\saves\<site>.save"
+
+# 2. Import LandXML or CSV into a save (input and output can be the same file)
+python tools\dt_sticks.py import "$env:APPDATA\Dirt Town\<account>\saves\<site>.save" design.xml "$env:APPDATA\Dirt Town\<account>\saves\<site>.save"
+
+# 3. Import with a false origin, bringing in selected colours only
+python tools\dt_sticks.py import "$env:APPDATA\Dirt Town\<account>\saves\<site>.save" design.xml "$env:APPDATA\Dirt Town\<account>\saves\<site>.save" --origin 1000 1000 --only green,black
+
+# 4. Export a save's sticks to a game-coordinate CSV (colour,mode,x,z,elev)
+python tools\dt_sticks.py export "$env:APPDATA\Dirt Town\<account>\saves\<site>.save" sticks_backup.csv
+```
+
+| Flag | What it does |
+|---|---|
+| *(default)* | Replaces each colour present in the design file; leaves other colours in the save untouched |
+| `--only green,black` | Imports only the listed colours (for bringing a design with more than 8 features in by stages) |
+| `--keep` | Adds to existing sticks of the same colour instead of clearing that colour first |
+| `--origin E0 N0` | Subtracts the false origin (`x = E - E0`, `z = -(N - N0)`), matching `dt_survey.py` and `survey_design.ini` |
+| `--force` | Writes even if a colour has multiple feature lines, mixes pad and road, or exceeds 256 sticks (the game drops any colour over 256 sticks on load) |
+
+When `<out.save>` already exists, `dt_sticks.py` first copies it to `backups\<save>-<YYYYMMDD-HHMMSS>.save` next to `tools\`, writes via a `.tmp` file, and checks that the stick section reads back cleanly. If a check fails, nothing is written. To undo an import, copy the file from `backups\` (or your own backup copy) back over the save.
+
+#### Road bend radii and banked turns
+
+Dirt Town `.save` files do not store the mod's road bend radii or superelevation (`bank`), and both LandXML readers split `<Curve>` arcs into `5 m` straight chords rather than mod PI radii.
+
+To use the mod's road alignments (**Ctrl+Num8** / **Ctrl+Num2**), **Ctrl+F** (`blades follow curves`), or banked turns (**Ctrl+Num9** / **Ctrl+Num3**), import only the PIs as road sticks and set radii and bank in game (stored per save in `sites\<site>\<save>_curve_radii.txt` and `<save>_curve_bank.txt`), or share and plant via `.dtdesign` / `.sticks.csv`, which keep `radius` and `bank` columns.
+
+---
+
+### 11.7 Troubleshooting Civil 3D tools
+
+- **`dt_survey.py` says the game did not take the commands:** load a site and unpause the game, then run it again.
+- **Imported sticks vanished after loading the save:** the game was still inside the site when `dt_sticks.py` ran and saved over the file on exit. Exit to the main menu (or close the game), restore from `backups\` if needed, and run the import again.
+- **`dt_sticks.py` says `stick section not found exactly once`:** the save format may have changed in a new game build. Use the in-game route (`stakeout from = design`, **Ctrl+E**, then **Ctrl+J**) instead.
+- **Sticks are refused for being `100000 m or more out`, or land in the wrong place:** check that `origin easting` and `origin northing` in `survey_design.ini` match `--origin E0 N0` on `dt_survey.py` and `dt_sticks.py`, and that you did not pass an `easting,northing` headered CSV directly to the in-game loader.

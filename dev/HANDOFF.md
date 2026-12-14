@@ -279,8 +279,12 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
 - docs/NEXUS_PAGE.md is now git-ignored (kept locally only), updated for 0.7.0 (work-in-progress note, experimental list).
 - dev/TESTING.md "Release 0.7.0 gate" (R0-R3 + G2, G7, CI1, CI2, CM8, IS3, MA1, MA2, MA6, L1), left public so testers
   can tick items. After the gate: upload to Nexus, then `git tag v0.7.0 && git push origin v0.7.0`.
-- Open: which guide ships (PLAYER_GUIDE.txt in the zip lacks 0.7.0 banks / bake; docs/HOW_TO_GUIDE.md from the guide
-  thread covers them, uncommitted, its PDF is 41 MB) and whether tools\ stays in the main zip.
+- Guides consolidated: docs/GUIDE.md is the only guide (PLAYER_GUIDE / USER_GUIDE deleted; gaps merged in; section 11
+  Civil 3D rewritten by Gemini and checked against the code). docs/build_manual.py makes docs/GUIDE.html + GUIDE.pdf
+  (git-ignored; version read from mod.toml); package.bat runs it and ships GUIDE.pdf (~9 MB). Shot list moved to
+  dev/SCREENSHOTS.md. Big screenshots are now .jpg (q88): docs/images went from 28 MB to 7 MB.
+- tools\ is out of the main zip: package.bat also makes dist\survey_design-tools-<ver>.zip (tools + README + LICENSE)
+  for an optional Nexus file; tools/README.md says where to get them.
 
 ## 2026-12-14: release 0.6.0 prepared (commit 64b6b66, pushed; NOT tagged, NOT uploaded)
 - Version 0.6.0 (mod.toml, kModVersion), mod.toml `loader = "4.0"` (minimum; 3.x skips the mod), startup log line

@@ -9,6 +9,11 @@ The first release on Nexus Mods; it includes everything in 0.6.0 (not published 
 speed and bake features below are new and experimental: built and unit-tested, not yet confirmed in a real game.
 More updates to come.
 
+- **One illustrated guide.** `docs/GUIDE.pdf` in the zip (`docs/GUIDE.md` on GitHub) replaces the player guide and
+  user guide. `docs/KEYS.txt` still lists every key.
+- **Civil 3D tools are a separate download.** `dt_survey.py` and `dt_sticks.py` are no longer in the main zip: get
+  `survey_design-tools-0.7.0.zip` from the Nexus Files tab or the `tools` folder on GitHub. Most players do not
+  need them (Ctrl+E exports; `stakeout from = design` + Ctrl+E + Ctrl+J plants a Civil 3D design in game).
 - **Superelevation: a bank per bend.** Each road bend gets its own bank (cross-slope, outside of the curve high):
   select the bend's stick and press Ctrl+Num9 / Ctrl+Num3 (`curve bank up` / `curve bank down`, 0.5 % steps, 0 to
   12 %); `bank percent` is now the starting value. Kept per save in `<save>_curve_bank.txt` beside the radii. New

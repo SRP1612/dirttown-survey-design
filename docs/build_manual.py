@@ -1,0 +1,881 @@
+"""Build a CAD-manual-styled HTML (and PDF via Edge headless) from docs/GUIDE.md.
+
+Uses only the Python standard library so it runs anywhere with zero pip dependencies.
+"""
+import html
+import pathlib
+import re
+import subprocess
+import sys
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+MD_PATH = REPO / "docs" / "GUIDE.md"
+HTML_PATH = REPO / "docs" / "GUIDE.html"
+PDF_PATH = REPO / "docs" / "GUIDE.pdf"
+_ver = re.search(r'^\s*version\s*=\s*"([^"]+)"', (REPO / "mod" / "mod.toml").read_text(encoding="utf-8"), re.M)
+MOD_VERSION = _ver.group(1) if _ver else "?"
+
+
+def slugify(text: str) -> str:
+    plain = re.sub(r"`([^`]+)`", r"\1", text)
+    plain = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", plain)
+    plain = plain.lower().strip()
+    plain = re.sub(r"[^\w\s-]", "", plain)
+    plain = re.sub(r"\s+", "-", plain)
+    return plain
+
+
+def inline_md(text: str) -> str:
+    # Protect inline code first
+    code_tokens: list[str] = []
+
+    def stash_code(m: re.Match) -> str:
+        raw = m.group(1)
+        # Render keyboard shortcuts as <kbd> when they look like key combos
+        if re.fullmatch(
+            r"(?:Ctrl\+|Shift\+|Alt\+)*(?:Numpad\s*[0-9.*\/+-]|Num[0-9.*\/+-]|F[1-9]|F1[0-2]|PageUp|PageDown|Enter|Esc|Delete|Backspace|Shift|[A-Z])",
+            raw,
+        ):
+            token = f"<kbd>{html.escape(raw)}</kbd>"
+        else:
+            token = f"<code>{html.escape(raw)}</code>"
+        code_tokens.append(token)
+        return f"\x00CODE{len(code_tokens)-1}\x00"
+
+    text = re.sub(r"`([^`]+)`", stash_code, text)
+    text = html.escape(text)
+
+    # Links [label](url)
+    def repl_link(m: re.Match) -> str:
+        label, url = m.group(1), m.group(2)
+        return f'<a href="{url}">{label}</a>'
+
+    text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", repl_link, text)
+
+    # Bold + italic, bold, italic
+    text = re.sub(r"\*\*\*([^*]+)\*\*\*", r"<strong><em>\1</em></strong>", text)
+    text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
+    text = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<em>\1</em>", text)
+
+    # Restore code tokens
+    for i, tok in enumerate(code_tokens):
+        text = text.replace(f"\x00CODE{i}\x00", tok)
+    return text
+
+
+def render_markdown(md_text: str) -> tuple[str, list[tuple[int, str, str]]]:
+    lines = md_text.splitlines()
+    out: list[str] = []
+    toc: list[tuple[int, str, str]] = []
+    fig_num = 0
+    i = 0
+    n = len(lines)
+
+    # Skip the top H1 and manual TOC block (we render a dedicated CAD cover + sidebar TOC)
+    in_skip_toc = False
+
+    while i < n:
+        line = lines[i]
+
+        # Skip top H1
+        if i == 0 and line.startswith("# "):
+            i += 1
+            continue
+
+        # Skip markdown "## Contents" block up to next ---
+        if line.strip() == "## Contents":
+            in_skip_toc = True
+            i += 1
+            continue
+        if in_skip_toc:
+            if line.strip() == "---":
+                in_skip_toc = False
+            i += 1
+            continue
+
+        # Blank line
+        if not line.strip():
+            i += 1
+            continue
+
+        # Horizontal rule
+        if re.fullmatch(r"-{3,}|\*{3,}", line.strip()):
+            out.append('<hr class="section-rule">')
+            i += 1
+            continue
+
+        # Fenced code block
+        fence = re.match(r"^```(\w*)\s*$", line)
+        if fence:
+            lang = fence.group(1) or "text"
+            code_lines = []
+            i += 1
+            while i < n and not lines[i].startswith("```"):
+                code_lines.append(lines[i])
+                i += 1
+            i += 1  # closing fence
+            code_html = html.escape("\n".join(code_lines))
+            out.append(
+                f'<div class="code-wrap"><div class="code-lang">{html.escape(lang.upper())}</div>'
+                f'<pre><code class="lang-{html.escape(lang)}">{code_html}</code></pre></div>'
+            )
+            continue
+
+        # Standalone image ![alt](src)
+        img_m = re.fullmatch(r"!\[([^\]]*)\]\(([^)]+)\)", line.strip())
+        if img_m:
+            alt, src = img_m.group(1), img_m.group(2)
+            fig_num += 1
+            out.append(
+                f'<figure class="cad-figure">'
+                f'<a href="{html.escape(src)}" class="fig-link" data-fig="{fig_num}" data-caption="{html.escape(alt)}">'
+                f'<img src="{html.escape(src)}" alt="{html.escape(alt)}" loading="lazy">'
+                f"</a>"
+                f'<figcaption><span class="fig-tag">FIG. {fig_num:02d}</span> {html.escape(alt)}</figcaption>'
+                f"</figure>"
+            )
+            i += 1
+            continue
+
+        # Headings
+        h_m = re.match(r"^(#{2,4})\s+(.*)$", line)
+        if h_m:
+            level = len(h_m.group(1))
+            raw_title = h_m.group(2).strip()
+            slug = slugify(raw_title)
+            if level in (2, 3):
+                toc.append((level, raw_title, slug))
+            cls = ' class="chapter-heading"' if level == 2 else ""
+            out.append(f'<h{level} id="{slug}"{cls}>{inline_md(raw_title)}</h{level}>')
+            i += 1
+            continue
+
+        # Blockquote (supports callouts & screenshot planned placeholders)
+        if line.lstrip().startswith(">"):
+            bq_lines = []
+            while i < n and lines[i].lstrip().startswith(">"):
+                bq_lines.append(re.sub(r"^\s*>\s?", "", lines[i]))
+                i += 1
+            joined = "\n".join(bq_lines).strip()
+            # GitHub alert syntax [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION]
+            alert_m = re.match(r"^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*\n?", joined, re.I)
+            if "Screenshot planned" in joined or "screenshot planned" in joined:
+                out.append(
+                    f'<div class="callout callout-pending">'
+                    f'<div class="callout-title">PENDING CAPTURE</div>'
+                    f'<div class="callout-body">{inline_md(joined)}</div></div>'
+                )
+            elif alert_m:
+                kind = alert_m.group(1).upper()
+                body = joined[alert_m.end():].strip()
+                out.append(
+                    f'<div class="callout callout-{kind.lower()}">'
+                    f'<div class="callout-title">{kind}</div>'
+                    f'<div class="callout-body">{inline_md(body)}</div></div>'
+                )
+            else:
+                # Render paragraphs / bullet items inside blockquote
+                bq_parts = []
+                for bl in bq_lines:
+                    s = bl.strip()
+                    if not s:
+                        continue
+                    if s.startswith("- "):
+                        bq_parts.append(f"<li>{inline_md(s[2:])}</li>")
+                    else:
+                        bq_parts.append(f"<p>{inline_md(s)}</p>")
+                body_html = "\n".join(bq_parts)
+                if "<li>" in body_html:
+                    body_html = re.sub(r"(<li>.*?</li>(?:\n<li>.*?</li>)*)", r"<ul>\1</ul>", body_html, flags=re.S)
+                out.append(f'<blockquote class="callout callout-note">{body_html}</blockquote>')
+            continue
+
+        # Markdown Table
+        if "|" in line and i + 1 < n and re.match(r"^\s*\|?[\s:-]+\|[\s|:-]*$", lines[i + 1]):
+            def split_row(r: str) -> list[str]:
+                r = r.strip()
+                if r.startswith("|"):
+                    r = r[1:]
+                if r.endswith("|"):
+                    r = r[:-1]
+                return [c.strip() for c in r.split("|")]
+
+            headers = split_row(line)
+            i += 2  # skip header + separator
+            rows = []
+            while i < n and "|" in lines[i] and lines[i].strip():
+                rows.append(split_row(lines[i]))
+                i += 1
+            thead = "".join(f"<th>{inline_md(h)}</th>" for h in headers)
+            tbody_rows = []
+            for r in rows:
+                cells = "".join(f"<td>{inline_md(c)}</td>" for c in r)
+                tbody_rows.append(f"<tr>{cells}</tr>")
+            out.append(
+                f'<div class="table-wrap"><table><thead><tr>{thead}</tr></thead>'
+                f'<tbody>{"".join(tbody_rows)}</tbody></table></div>'
+            )
+            continue
+
+        # Unordered or Ordered List
+        ul_m = re.match(r"^(\s*)[-*]\s+(.*)$", line)
+        ol_m = re.match(r"^(\s*)\d+\.\s+(.*)$", line)
+        if ul_m or ol_m:
+            tag = "ul" if ul_m else "ol"
+            items: list[str] = []
+            while i < n:
+                cur = lines[i]
+                m_u = re.match(r"^(\s*)[-*]\s+(.*)$", cur)
+                m_o = re.match(r"^(\s*)\d+\.\s+(.*)$", cur)
+                if (tag == "ul" and m_u) or (tag == "ol" and m_o):
+                    m = m_u if tag == "ul" else m_o
+                    indent = len(m.group(1))
+                    item_txt = m.group(2).strip()
+                    i += 1
+                    # Continuation lines indented
+                    while i < n and lines[i].startswith("  ") and not re.match(r"^\s*([-*]|\d+\.)\s+", lines[i]):
+                        if lines[i].strip():
+                            item_txt += " " + lines[i].strip()
+                        i += 1
+                    if indent >= 2 and items:
+                        items[-1] += f'<div class="sub-item">&bull; {inline_md(item_txt)}</div>'
+                    else:
+                        items.append(inline_md(item_txt))
+                elif cur.strip() == "":
+                    # Look ahead to see if list continues
+                    if i + 1 < n and (
+                        (tag == "ul" and re.match(r"^(\s*)[-*]\s+", lines[i + 1]))
+                        or (tag == "ol" and re.match(r"^(\s*)\d+\.\s+", lines[i + 1]))
+                    ):
+                        i += 1
+                        continue
+                    break
+                else:
+                    break
+            li_html = "".join(f"<li>{it}</li>" for it in items)
+            out.append(f"<{tag}>{li_html}</{tag}>")
+            continue
+
+        # Paragraph
+        para_lines = [line.strip()]
+        i += 1
+        while i < n:
+            nxt = lines[i]
+            if (
+                not nxt.strip()
+                or nxt.startswith("#")
+                or nxt.startswith("```")
+                or nxt.lstrip().startswith(">")
+                or re.fullmatch(r"-{3,}|\*{3,}", nxt.strip())
+                or re.fullmatch(r"!\[([^\]]*)\]\(([^)]+)\)", nxt.strip())
+                or re.match(r"^\s*([-*]|\d+\.)\s+", nxt)
+                or ("|" in nxt and i + 1 < n and re.match(r"^\s*\|?[\s:-]+\|[\s|:-]*$", lines[i + 1]))
+            ):
+                break
+            para_lines.append(nxt.strip())
+            i += 1
+        out.append(f'<p>{inline_md(" ".join(para_lines))}</p>')
+
+    return "\n".join(out), toc
+
+
+def build_sidebar(toc: list[tuple[int, str, str]]) -> str:
+    items = []
+    for level, raw_title, slug in toc:
+        clean = re.sub(r"`([^`]+)`", r"\1", raw_title)
+        cls = "toc-h2" if level == 2 else "toc-h3"
+        items.append(f'<a class="{cls}" href="#{slug}">{html.escape(clean)}</a>')
+    return "\n".join(items)
+
+
+def build_html(md_text: str) -> str:
+    body_html, toc = render_markdown(md_text)
+    sidebar_html = build_sidebar(toc)
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Survey and Design — Guide (Dirt Town)</title>
+<style>
+  :root {{
+    --bg-canvas: #f1f4f8;
+    --bg-paper: #ffffff;
+    --bg-sidebar: #0f172a;
+    --bg-sidebar-hover: #1e293b;
+    --ink: #1e293b;
+    --ink-muted: #475569;
+    --ink-light: #94a3b8;
+    --border: #d8e0ea;
+    --accent: #d97706;
+    --accent-dark: #b45309;
+    --accent-soft: #fef3c7;
+    --blue: #0369a1;
+    --blue-soft: #e0f2fe;
+    --code-bg: #0f172a;
+    --code-fg: #e2e8f0;
+    --inline-code-bg: #eef2f6;
+    --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "Cascadia Code", "Consolas", "SFMono-Regular", Menlo, monospace;
+  }}
+
+  * {{ box-sizing: border-box; }}
+  html {{ scroll-behavior: smooth; }}
+  body {{
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.62;
+    color: var(--ink);
+    background: var(--bg-canvas);
+  }}
+
+  /* Layout */
+  .layout {{
+    display: flex;
+    min-height: 100vh;
+  }}
+
+  /* Sidebar */
+  .sidebar {{
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    width: 288px;
+    background: var(--bg-sidebar);
+    color: #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    border-right: 3px solid var(--accent);
+    z-index: 20;
+  }}
+  .sidebar-brand {{
+    padding: 18px 18px 14px;
+    border-bottom: 1px solid #1e293b;
+  }}
+  .sidebar-brand .eyebrow {{
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }}
+  .sidebar-brand .title {{
+    font-size: 16px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.25;
+  }}
+  .sidebar-brand .meta {{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-light);
+    margin-top: 4px;
+  }}
+  .sidebar-tools {{
+    padding: 10px 14px;
+    border-bottom: 1px solid #1e293b;
+    display: flex;
+    gap: 8px;
+  }}
+  .sidebar-tools input {{
+    flex: 1;
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #f8fafc;
+    border-radius: 4px;
+    padding: 6px 9px;
+    font-size: 12px;
+    font-family: var(--font-sans);
+  }}
+  .sidebar-tools input::placeholder {{ color: #64748b; }}
+  .sidebar-tools button {{
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }}
+  .sidebar-tools button:hover {{ background: var(--accent-dark); }}
+  .toc-nav {{
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 10px 24px;
+  }}
+  .toc-nav a {{
+    display: block;
+    text-decoration: none;
+    border-radius: 4px;
+    transition: background 0.12s, color 0.12s;
+  }}
+  .toc-h2 {{
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #f1f5f9;
+    padding: 6px 10px;
+    margin-top: 6px;
+  }}
+  .toc-h3 {{
+    font-size: 11.5px;
+    color: #94a3b8;
+    padding: 3.5px 10px 3.5px 22px;
+  }}
+  .toc-nav a:hover {{
+    background: var(--bg-sidebar-hover);
+    color: #fff;
+  }}
+
+  /* Main content */
+  .main {{
+    margin-left: 288px;
+    flex: 1;
+    padding: 28px 36px 72px;
+  }}
+  .paper {{
+    max-width: 940px;
+    margin: 0 auto;
+    background: var(--bg-paper);
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    border-radius: 6px;
+    overflow: hidden;
+  }}
+
+  /* CAD Cover Banner */
+  .cover {{
+    background:
+      linear-gradient(135deg, rgba(15,23,42,0.97) 0%, rgba(30,41,59,0.95) 100%),
+      repeating-linear-gradient(0deg, transparent, transparent 23px, rgba(148,163,184,0.08) 24px),
+      repeating-linear-gradient(90deg, transparent, transparent 23px, rgba(148,163,184,0.08) 24px);
+    color: #f8fafc;
+    padding: 36px 44px 30px;
+    border-bottom: 4px solid var(--accent);
+  }}
+  .cover-eyebrow {{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }}
+  .cover h1 {{
+    margin: 0 0 10px;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #fff;
+  }}
+  .cover-sub {{
+    margin: 0 0 20px;
+    font-size: 15px;
+    color: #cbd5e1;
+    max-width: 700px;
+  }}
+  .spec-strip {{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    border-top: 1px solid rgba(148,163,184,0.22);
+    padding-top: 14px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }}
+  .spec-cell span {{
+    display: block;
+    color: #94a3b8;
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }}
+  .spec-cell strong {{
+    color: #f8fafc;
+    font-weight: 600;
+  }}
+
+  /* Article Body */
+  .content {{
+    padding: 32px 44px 48px;
+  }}
+
+  h2.chapter-heading {{
+    margin: 40px 0 14px;
+    padding: 10px 14px;
+    font-size: 21px;
+    font-weight: 700;
+    color: #0f172a;
+    background: #f8fafc;
+    border-left: 4px solid var(--accent);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-radius: 0 4px 4px 0;
+  }}
+  h3 {{
+    margin: 26px 0 10px;
+    font-size: 16.5px;
+    font-weight: 700;
+    color: #0f172a;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #e2e8f0;
+  }}
+  h4 {{
+    margin: 18px 0 6px;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--blue);
+  }}
+  p {{ margin: 0 0 12px; }}
+  ul, ol {{ margin: 0 0 14px; padding-left: 24px; }}
+  li {{ margin-bottom: 5px; }}
+  .sub-item {{
+    margin-top: 4px;
+    margin-left: 12px;
+    color: var(--ink-muted);
+    font-size: 14px;
+  }}
+  a {{ color: var(--blue); text-decoration: none; }}
+  a:hover {{ text-decoration: underline; }}
+
+  hr.section-rule {{
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 30px 0;
+  }}
+
+  /* Inline code & Keycaps */
+  code {{
+    font-family: var(--font-mono);
+    font-size: 0.87em;
+    background: var(--inline-code-bg);
+    color: #0f172a;
+    padding: 1.5px 5px;
+    border-radius: 3px;
+    border: 1px solid #dde4ee;
+  }}
+  kbd {{
+    font-family: var(--font-mono);
+    font-size: 0.82em;
+    font-weight: 600;
+    color: #0f172a;
+    background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+    border: 1px solid #94a3b8;
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    padding: 1px 6px;
+    white-space: nowrap;
+    box-shadow: 0 1px 0 rgba(15,23,42,0.08);
+  }}
+
+  /* Code Blocks */
+  .code-wrap {{
+    margin: 14px 0 18px;
+    border-radius: 5px;
+    overflow: hidden;
+    border: 1px solid #1e293b;
+  }}
+  .code-lang {{
+    background: #1e293b;
+    color: #94a3b8;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    padding: 4px 12px;
+    border-bottom: 1px solid #334155;
+  }}
+  pre {{
+    margin: 0;
+    padding: 12px 14px;
+    background: var(--code-bg);
+    color: var(--code-fg);
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }}
+  pre code {{
+    background: none;
+    border: none;
+    color: inherit;
+    padding: 0;
+    font-size: inherit;
+  }}
+
+  /* Tables */
+  .table-wrap {{
+    margin: 14px 0 20px;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+  }}
+  table {{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }}
+  thead th {{
+    background: #0f172a;
+    color: #f8fafc;
+    font-weight: 600;
+    text-align: left;
+    padding: 8px 11px;
+    border-bottom: 2px solid var(--accent);
+    white-space: nowrap;
+  }}
+  tbody td {{
+    padding: 7px 11px;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: top;
+  }}
+  tbody tr:nth-child(even) {{ background: #f8fafc; }}
+  tbody tr:last-child td {{ border-bottom: none; }}
+
+  /* Figures (CAD Manual Style) */
+  .cad-figure {{
+    margin: 18px 0 22px;
+    padding: 10px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+  }}
+  .cad-figure img {{
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+    border: 1px solid #cbd5e1;
+    border-radius: 3px;
+    background: #0f172a;
+  }}
+  .cad-figure figcaption {{
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }}
+  .fig-tag {{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    background: #0f172a;
+    padding: 1px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }}
+
+  /* Callouts */
+  .callout {{
+    margin: 14px 0 18px;
+    padding: 12px 16px;
+    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid var(--blue);
+    background: #f8fafc;
+    font-size: 14px;
+  }}
+  .callout-title {{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    margin-bottom: 4px;
+    color: var(--blue);
+  }}
+  .callout-warning, .callout-caution {{
+    border-left-color: #dc2626;
+    background: #fef2f2;
+  }}
+  .callout-warning .callout-title, .callout-caution .callout-title {{ color: #b91c1c; }}
+  .callout-important {{
+    border-left-color: var(--accent);
+    background: #fffbeb;
+  }}
+  .callout-important .callout-title {{ color: var(--accent-dark); }}
+  .callout-tip {{
+    border-left-color: #059669;
+    background: #ecfdf5;
+  }}
+  .callout-tip .callout-title {{ color: #047857; }}
+  .callout-pending {{
+    border: 1.5px dashed #0284c7;
+    border-left: 4px solid #0284c7;
+    background: #f0f9ff;
+  }}
+  .callout-pending .callout-title {{ color: #0369a1; }}
+  .callout p:last-child, .callout ul:last-child {{ margin-bottom: 0; }}
+
+  /* Lightbox */
+  .lightbox {{
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.92);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    padding: 24px;
+    cursor: zoom-out;
+  }}
+  .lightbox.open {{ display: flex; }}
+  .lightbox img {{
+    max-width: 94vw;
+    max-height: 84vh;
+    border: 2px solid #475569;
+    border-radius: 4px;
+  }}
+  .lightbox-cap {{
+    color: #e2e8f0;
+    margin-top: 12px;
+    font-size: 13.5px;
+    font-family: var(--font-mono);
+  }}
+
+  /* Responsive */
+  @media (max-width: 960px) {{
+    .sidebar {{ position: static; width: 100%; height: auto; border-right: none; border-bottom: 3px solid var(--accent); }}
+    .layout {{ flex-direction: column; }}
+    .main {{ margin-left: 0; padding: 16px; }}
+    .cover, .content {{ padding: 22px 20px; }}
+    .spec-strip {{ grid-template-columns: repeat(2, 1fr); }}
+  }}
+
+  /* Print / PDF */
+  @media print {{
+    @page {{ size: letter; margin: 0.6in 0.55in; }}
+    body {{ background: #fff; font-size: 11pt; line-height: 1.48; }}
+    .sidebar, .lightbox {{ display: none !important; }}
+    .main {{ margin: 0; padding: 0; }}
+    .paper {{ max-width: none; border: none; box-shadow: none; border-radius: 0; }}
+    .cover {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; padding: 24px 28px; }}
+    .content {{ padding: 18px 4px; }}
+    h2.chapter-heading {{
+      page-break-before: always;
+      break-before: page;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+      margin-top: 0;
+    }}
+    h2.chapter-heading:first-of-type {{
+      page-break-before: auto;
+      break-before: auto;
+    }}
+    h2, h3, h4 {{ page-break-after: avoid; break-after: avoid; }}
+    .cad-figure, .callout, .code-wrap, tr {{ page-break-inside: avoid; break-inside: avoid; }}
+    .cad-figure img {{ max-height: 4.6in; width: auto; }}
+    thead th {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
+    .fig-tag {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
+    a {{ color: inherit; text-decoration: none; }}
+  }}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="eyebrow">Dirt Town mod guide</div>
+      <div class="title">Survey &amp; Design Mod</div>
+      <div class="meta">v{MOD_VERSION} &middot; Build 25c710534b58</div>
+    </div>
+    <div class="sidebar-tools">
+      <input id="tocFilter" type="search" placeholder="Filter sections..." aria-label="Filter sections">
+      <button type="button" onclick="window.print()">Print / PDF</button>
+    </div>
+    <nav class="toc-nav" id="tocNav">
+      {sidebar_html}
+    </nav>
+  </aside>
+
+  <main class="main">
+    <article class="paper">
+      <header class="cover">
+        <div class="cover-eyebrow">Surveying, Grade Control &amp; Civil 3D Round-Trip</div>
+        <h1>Survey and Design — Guide</h1>
+        <p class="cover-sub">
+          Complete operator reference for in-game surveying, live stick editing, site mapping, cut/fill earthworks,
+          curved &amp; banked road alignments, multiplayer group owners, and Autodesk Civil 3D integration.
+        </p>
+        <div class="spec-strip">
+          <div class="spec-cell"><span>Mod Version</span><strong>{MOD_VERSION}</strong></div>
+          <div class="spec-cell"><span>Game Build</span><strong>Dirt Town 0.2.0 (25c710534b58)</strong></div>
+          <div class="spec-cell"><span>Mod Loader</span><strong>Dirt Town Mod Loader 4.0.1</strong></div>
+          <div class="spec-cell"><span>Status</span><strong>Work in progress; more updates to come</strong></div>
+        </div>
+      </header>
+      <div class="content">
+        {body_html}
+      </div>
+    </article>
+  </main>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="this.classList.remove('open')">
+  <img id="lbImg" src="" alt="">
+  <div class="lightbox-cap" id="lbCap"></div>
+</div>
+
+<script>
+  document.getElementById('tocFilter').addEventListener('input', function (e) {{
+    var q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll('#tocNav a').forEach(function (a) {{
+      a.style.display = (!q || a.textContent.toLowerCase().includes(q)) ? 'block' : 'none';
+    }});
+  }});
+  document.querySelectorAll('.fig-link').forEach(function (el) {{
+    el.addEventListener('click', function (e) {{
+      e.preventDefault();
+      document.getElementById('lbImg').src = el.getAttribute('href');
+      document.getElementById('lbCap').textContent = 'FIG. ' + el.dataset.fig.padStart(2, '0') + ' — ' + el.dataset.caption;
+      document.getElementById('lightbox').classList.add('open');
+    }});
+  }});
+</script>
+</body>
+</html>
+"""
+
+
+def main() -> int:
+    md_text = MD_PATH.read_text(encoding="utf-8")
+    html_out = build_html(md_text)
+    HTML_PATH.write_text(html_out, encoding="utf-8")
+    print(f"Wrote {HTML_PATH} ({len(html_out):,} bytes)")
+
+    if PDF_PATH.exists():
+        PDF_PATH.unlink()  # never leave a stale PDF for package.bat to ship
+    edge = pathlib.Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
+    if not edge.exists():
+        edge = pathlib.Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    if edge.exists():
+        url = HTML_PATH.resolve().as_uri()
+        cmd = [
+            str(edge),
+            "--headless=new",
+            "--disable-gpu",
+            "--no-pdf-header-footer",
+            f"--print-to-pdf={PDF_PATH}",
+            url,
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+        if res.returncode == 0 and PDF_PATH.exists():
+            print(f"Wrote {PDF_PATH} ({PDF_PATH.stat().st_size:,} bytes)")
+        else:
+            print("PDF render failed:", res.returncode, res.stderr[:400])
+            return 1
+    else:
+        print("No headless Edge/Chrome found; skipped PDF export.")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

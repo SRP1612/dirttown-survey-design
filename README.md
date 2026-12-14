@@ -10,7 +10,9 @@ Version 0.7.0, for Dirt Town 0.2.0 build `25c710534b58`.
 - **Check the work:** stakeout (distance, bearing, cut / fill) and cut and fill volumes against the original ground.
 - **Civil 3D (optional):** surveys and designs go out as LandXML, and feature lines come back in as grade sticks.
 
-**Start here:** [Player guide](docs/PLAYER_GUIDE.md) · [Keys](docs/KEYS.md)
+**Start here:** [Guide](docs/GUIDE.md) (in the release zip as `docs/GUIDE.pdf`) · [Keys](docs/KEYS.md)
+
+Work in progress: features marked experimental in the guide are new and still being tested. More updates to come.
 
 ## Quick install
 
@@ -21,7 +23,9 @@ Version 0.7.0, for Dirt Town 0.2.0 build `25c710534b58`.
 Files go to `<game folder>\mods\survey_design` (`share\`, `import\`, `civil3d\`, `sites\`); settings are in
 `<game folder>\mod_configs\survey_design.ini`.
 
-The optional tools in `tools\` (`dt_survey.py`, `dt_sticks.py`) need Python 3 and no extra packages.
+The optional Civil 3D tools (`dt_survey.py`, `dt_sticks.py`, Python 3.8+, no extra packages) are not in the main
+zip: get them from the [`tools` folder](https://github.com/SRP1612/dirttown-survey-design/tree/main/tools) of this
+repo or the optional `survey_design-tools-<version>.zip` on the Nexus Files tab. See section 11 of the guide.
 
 ## Building
 
@@ -30,7 +34,8 @@ The optional tools in `tools\` (`dt_survey.py`, `dt_sticks.py`) need Python 3 an
 Get the source from the [v4.0.1 release](https://github.com/veilednet/DirtTownModLoader/releases/tag/v4.0.1) and unpack it there.
 
 `mod\build.bat install` also copies it into the game (game closed). `package.bat`
-makes the release zip in `dist\`. Changes are in `CHANGELOG.md`.
+makes the release zips in `dist\` (the mod, and the tools separately); it builds `docs\GUIDE.pdf` with
+`docs\build_manual.py` (Python 3 and Edge or Chrome). Changes are in `CHANGELOG.md`.
 
 ## Development notes
 
