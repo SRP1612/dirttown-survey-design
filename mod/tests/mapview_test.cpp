@@ -8,6 +8,7 @@
 #include "../src/align.h"
 #include "../src/contours.h"
 #include "../src/mapview.h"
+#include "../src/datadir.h"
 
 #include <cstdio>
 #include <cstring>
@@ -1744,6 +1745,23 @@ static void TestDashClip() {
     CHECK(mapview::DashSpans(ImVec2(0, 0), ImVec2(0.1f, 0), 6, 5, 0, ImVec2(-1, -1), ImVec2(1, 1), keep) == 0);
 }
 
+// Wave 7 MP2-2: the HOW TO SHARE slip names the folders the mod really uses (datadir.h, OutputRoot, its README.txt):
+// <game>\mod_configs\survey_design with share, import, civil3d, site_data; Ctrl+E writes <site>_<date>.dtdesign.
+static void TestShareSteps() {
+    mapview::MapInput in;
+    auto all = [&] { std::string t; for (auto& l : mapview::ShareSteps(in)) t += l + "\n"; return t; };
+    auto has = [](const std::string& t, const char* s) { return t.find(s) != std::string::npos; };
+    std::string t = all();
+    CHECK(has(t, "<game folder>\\mod_configs\\survey_design"));
+    CHECK(!has(t, "mods\\survey_design") && !has(t, "mod's folder") && !has(t, "<map>_"));
+    CHECK(has(t, "<site>_<date>.dtdesign"));
+    for (const char* d : {"share", "import", "civil3d", datadir::kSites}) CHECK(has(t, d));
+    CHECK(datadir::Root("D:\\Games\\Dirt Town\\DirtTown.exe", "survey_design") == "D:\\Games\\Dirt Town\\mod_configs\\survey_design");
+    in.folder = "E:\\out"; in.keyExport = "F8"; in.keyUndo = "Ctrl+Z"; in.keyImport = "F9";
+    t = all();
+    CHECK(has(t, "The folder: E:\\out (") && has(t, "(or F8)") && has(t, "Ctrl+Z undoes") && has(t, "(F9 plants"));
+}
+
 static void TestStatusBar() {
     Rig r;
     CHECK(std::string(r.st.statusMode) == "VIEW" && r.st.statusSnap.empty());
@@ -1828,7 +1846,7 @@ int main() {
     TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
     TestLoopRoad();
     TestMapWindow(); TestLegendFold(); TestStatusBar();
-    TestDashClip();
+    TestDashClip(); TestShareSteps();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

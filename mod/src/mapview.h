@@ -152,7 +152,7 @@ struct MapInput {
     const char* keyImport = "Ctrl+J";
     const char* keyUndo = "Num0";
     const char* keyRamp = "Num/";                        // "ramp the road" (grade road): named on the RAMP buttons' tips
-    const char* folder = nullptr;                        // null: "<game folder>\mods\survey_design"
+    const char* folder = nullptr;                        // null: "<game folder>\mod_configs\survey_design" (datadir::Root)
     bool have = false;                                   // px, pz are good
     double px = 0, pz = 0;
     float heading = 0; bool headingOk = false;           // compass degrees: 0 = north = -z, 90 = east = +x
@@ -1724,6 +1724,29 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     if (rect && pen.draft.size() == 2) finish();                  // two opposite corners: that is the pad
 }
 
+// The HOW TO SHARE slip's lines: "#" a heading, "~" a muted note, "" a gap. Every folder and file name here matches
+// datadir.h / OutputRoot and the README.txt the mod writes there: <game>\mod_configs\survey_design\ (not the mod's own
+// folder) with share\ (Ctrl+E writes <site>_<date>.dtdesign), import\, civil3d\ and site_data\.
+inline std::vector<std::string> ShareSteps(const MapInput& in) {
+    const char* dir = in.folder && *in.folder ? in.folder : "<game folder>\\mod_configs\\survey_design";
+    char t[640];
+    std::vector<std::string> v;
+    v.push_back("#SEND YOUR DESIGN");
+    snprintf(t, sizeof t, "1. Press EXPORT (or %s). It writes one file, <site>_<date>.dtdesign, into the share folder.", in.keyExport); v.push_back(t);
+    v.push_back("2. Press FILES to open the mod's files folder (mod_configs\\survey_design), then open share.");
+    v.push_back("3. Send that one .dtdesign file to your friend (Discord, email, USB stick...). You don't need to send the civil3d folder: it is only for CAD.");
+    v.push_back("");
+    v.push_back("#PLANT ONE YOU WERE SENT");
+    v.push_back("1. Press FILES, open import and save the .dtdesign file you got there.");
+    v.push_back("2. Load the same map it was made on, and open this map window.");
+    v.push_back("3. Press IMPORT and find the file (newest first). \"same terrain\" means it was made on this map; \"other terrain\" means it was not.");
+    v.push_back("4. Press PLANT, then PLANT again within 10 s. Only the colours in the file are replaced; your other colours stay.");
+    snprintf(t, sizeof t, "5. Changed your mind? %s undoes the whole import. (%s plants the newest file without the panel.)", in.keyUndo, in.keyImport); v.push_back(t);
+    v.push_back("");
+    snprintf(t, sizeof t, "~The folder: %s (share, import, civil3d, site_data). Keep site_data: it holds the original ground and your per-save files. README.txt there says what each folder holds.", dir); v.push_back(t);
+    return v;
+}
+
 inline int Draw(MapState& st, const MapInput& in, bool* open) {
     st.events.clear();
     if (open && !*open) { LeaveEdit(st); return -1; }
@@ -1857,9 +1880,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (Tool("Export", false, full, &used)) st.events.push_back(MapEvent{MapEvent::Export});
                 Tip("Save the sticks (Ctrl+E): a share file in the share folder (send it to another player) and Civil 3D files in the civil3d folder.");
                 if (Tool("Import##imp", st.importOpen, full, &used)) { st.importOpen = !st.importOpen; if (st.importOpen) st.events.push_back(MapEvent{MapEvent::ImportScan}); }
-                Tip("Plant a design another player sent you: lists the .dtdesign files in the import folder (FILES opens it), with the map each was made on. Num0 undoes an import.");
+                { char tt[220]; snprintf(tt, sizeof tt, "Plant a design another player sent you: lists the .dtdesign files in the import folder (FILES opens it), with the map each was made on. %s undoes an import.", in.keyUndo); Tip(tt); }
                 if (Tool("Files", false, full, &used)) st.events.push_back(MapEvent{MapEvent::Folder});
-                Tip("Open the mod's folder in Explorer: share (your exports to send), import (designs you were sent), civil3d (CAD files).");
+                Tip("Open the mod's files folder (mod_configs\\survey_design) in Explorer: share (your exports to send), import (designs you were sent), civil3d (CAD files), site_data (keep it: original ground, per-save files).");
                 if (Tool("How to share##help", st.helpOpen, full, &used)) st.helpOpen = !st.helpOpen;
                 Tip("Step by step: how to send your design to a friend, and how to plant one a friend sent you.");
                 EndToolMenu();
@@ -2367,8 +2390,6 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             ImGui::SetCursorScreenPos(ImVec2(top.x + full - cw, top.y));
             if (paper::Button("Close##help", ImVec2(cw, 0), false, kCaps, std::floor(24 * k))) st.helpOpen = false;
             ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, top.y + 26 * k) + 2 * k));
-            const char* dir = in.folder && *in.folder ? in.folder : "<game folder>\\mod_configs\\survey_design";
-            char t[512];
             BeginSlip("##howto", std::floor(230 * k));
             {
                 auto line = [&](const char* s) {
@@ -2376,23 +2397,16 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 4 * k);
                     ImGui::TextUnformatted(s); ImGui::PopTextWrapPos();
                 };
-                { Font f(fBold, kSmall); ImGui::TextUnformatted("SEND YOUR DESIGN"); }
-                snprintf(t, sizeof t, "1. Press EXPORT (or %s). It writes one file, <map>_<date>.dtdesign, into the share folder.", in.keyExport); line(t);
-                line("2. Press FILES to open the mod's folder, then open share.");
-                line("3. Send that one .dtdesign file to your friend (Discord, email, USB stick...). You don't need to send the civil3d folder: it is only for CAD.");
-                ImGui::Dummy(ImVec2(1, 4 * k));
-                { Font f(fBold, kSmall); ImGui::TextUnformatted("PLANT ONE YOU WERE SENT"); }
-                line("1. Press FILES and save the .dtdesign file you got into the import folder.");
-                line("2. Load the same map it was made on, and open this map window.");
-                line("3. Press IMPORT and find the file (newest first). \"same terrain\" means it was made on this map; \"other terrain\" means it was not.");
-                line("4. Press PLANT, then PLANT again within 10 s. Only the colours in the file are replaced; your other colours stay.");
-                snprintf(t, sizeof t, "5. Changed your mind? %s undoes the whole import. (%s plants the newest file without the panel.)", in.keyUndo, in.keyImport); line(t);
-                ImGui::Dummy(ImVec2(1, 4 * k));
-                snprintf(t, sizeof t, "The folder: %s (share, import, civil3d, site_data).", dir);
-                Font f(fLabel, kSmall);
-                ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 4 * k);
-                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kMuted)); ImGui::TextUnformatted(t); ImGui::PopStyleColor();
-                ImGui::PopTextWrapPos();
+                for (const std::string& ln : ShareSteps(in)) {
+                    if (ln.empty()) ImGui::Dummy(ImVec2(1, 4 * k));
+                    else if (ln[0] == '#') { Font f(fBold, kSmall); ImGui::TextUnformatted(ln.c_str() + 1); }
+                    else if (ln[0] == '~') {
+                        Font f(fLabel, kSmall);
+                        ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 4 * k);
+                        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kMuted)); ImGui::TextUnformatted(ln.c_str() + 1); ImGui::PopStyleColor();
+                        ImGui::PopTextWrapPos();
+                    } else line(ln.c_str());
+                }
             }
             EndSlip();
             if (!st.importOpen) Rule();
