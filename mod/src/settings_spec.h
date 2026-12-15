@@ -26,7 +26,7 @@ struct Values {
     bool roadCurves = true;
     double curveRadius = 15.0;
     double curveStickSpacing = 5.0;
-    bool bladesFollowCurves = false;     // experimental
+    bool bladesFollowCurves = true;      // experimental; on by default since loop roads (Wave 5)
     double bankPercent = 0.0;
     double bankMaxPercent = 8.0;
     double designSpeedKmh = 0.0;
@@ -76,7 +76,7 @@ inline constexpr SettingMeta kSettings[] = {
     {"road curves", "Road curves", "Roads & Banking", "", "Show circular curve alignments and rings on 3+ stick roads (on / off).", false},
     {"curve radius", "Default curve radius", "Roads & Banking", "m", "Starting radius for new road bends (2..1000 m).", false},
     {"curve stick spacing", "Curve stick spacing", "Roads & Banking", "m", "Spacing between numbered curve rings (1..100 m).", false},
-    {"blades follow curves", "Blades follow curves", "Roads & Banking", "", "[Experimental] Machine grade hold and grade grid follow road curves and bank (on / off).", true},
+    {"blades follow curves", "Blades follow curves", "Roads & Banking", "", "[Experimental] Machine grade hold and grade grid follow road curves, bank and loop roads (on by default / off).", true},
     {"bank percent", "Default bank", "Roads & Banking", "%", "Starting cross-slope on road bends (0..20 %).", false},
     {"bank max percent", "Max auto bank", "Roads & Banking", "%", "Maximum cross-slope from design speed (0..20 %).", false},
     {"design speed kmh", "Design speed", "Roads & Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false},

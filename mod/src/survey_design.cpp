@@ -659,7 +659,7 @@ static uint64_t GeomSig() {
 // the proposed height of feature f at (x, z): a curved road's banked surface, else the game's own (live sticks)
 static bool ProposedHeight(size_t f, double x, double z, double* y);
 // "blades follow curves" (bladehook.h): the grade hold takes the curved, banked road surface (bank.h)
-static bool g_follow = false;
+static bool g_follow = settings_spec::Values{}.bladesFollowCurves;   // on by default (settings_spec.h owns the default)
 static std::string g_followSetting = "?";                       // the setting as last read: the key overrides it until it changes
 static bool g_toldLive = false, g_toldBuild = false, g_toldNone = true;   // one note each per switch-on
 // for the slip's indicator box: what "blades follow curves" is doing this frame
@@ -2750,7 +2750,7 @@ static void Update(uintptr_t site) {
             g_curveR = std::clamp(SettingNum("curve radius", 15), 2.0, 1000.0);
             std::string bf = SettingStr("blades follow curves"); for (auto& ch : bf) ch = (char)tolower((unsigned char)ch);
             if (bf != g_followSetting) {                         // the ini changed (or first read): it decides again
-                g_followSetting = bf; g_follow = bf == "on" || bf == "yes" || bf == "true" || bf == "1";
+                g_followSetting = bf; g_follow = bf.empty() ? settings_spec::Values{}.bladesFollowCurves : (bf == "on" || bf == "yes" || bf == "true" || bf == "1");
                 if (g_follow) { g_toldLive = g_toldBuild = g_toldNone = false; }
             }
             g_bankPct = std::clamp(SettingNum("bank percent", 0), 0.0, 20.0);
