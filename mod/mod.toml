@@ -103,7 +103,7 @@ help = "Editing: sets every stick of the selected stick's colour to its height (
 [[setting]]
 name = "grade road"
 default = "NumpadSlash"
-help = "Editing: a road's sticks between its first and last set to an even slope (a ramp)."
+help = "Editing: a road's sticks between its first and last set to an even slope (a ramp). With RAMP FROM and TO marked on the map (or Ctrl+Shift+click two of its sticks), only the sticks between the marks; a loop road needs the marks. A plan that moves a stick over 3 m is shown first: press again within 20 s to apply."
 
 [[setting]]
 name = "move stake here"
@@ -123,7 +123,7 @@ help = "Editing: moves the selected pad stick, or a road's first or last stick, 
 [[setting]]
 name = "curve radius up"
 default = "Ctrl+Numpad8"
-help = "Road curves: a bigger radius for the selected bend (a road stick with a stick either side)."
+help = "Road curves: a bigger radius for the selected bend (a road stick with a stick either side). In multiplayer only the host can change radii and banks."
 
 [[setting]]
 name = "curve radius down"
@@ -133,7 +133,7 @@ help = "Road curves: a smaller radius for the selected bend."
 [[setting]]
 name = "curve bank up"
 default = "Ctrl+Numpad9"
-help = "Banked curves: 0.5 % more bank (superelevation) on the selected bend, up to 20 %. The outside of the curve goes up, the inside down."
+help = "Banked curves: 0.5 % more bank (superelevation) on the selected bend, up to 20 %. The outside of the curve goes up, the inside down. In multiplayer only the host can change radii and banks."
 
 [[setting]]
 name = "curve bank down"
@@ -143,7 +143,7 @@ help = "Banked curves: 0.5 % less bank on the selected bend (0 = level across)."
 [[setting]]
 name = "place curve sticks"
 default = "Ctrl+Numpad5"
-help = "Road curves: plants a stick on every ring of the selected road's curves, in the first colour with no sticks (through the game's own stick tool). Undo removes them."
+help = "Road curves: plants a stick on every ring of the selected road's curves, in the first unlocked colour with no sticks (locked colours are skipped; through the game's own stick tool). Undo removes them."
 
 [[setting]]
 name = "loop road"
@@ -158,7 +158,7 @@ help = "Loop roads: swaps the selected stick with the next one round its loop, t
 [[setting]]
 name = "bake bank to pad"
 default = "Ctrl+Numpad6"
-help = "Banked curves: bakes the selected road (curves, banks, run-offs, at road width m) into a PAD of grade sticks in the first colour with no sticks: pairs of sticks along both edges, so the game itself (its grade grid, contours and grade hold, the save, players without this mod) has the banked road. Refused past 256 sticks (it says how many it needed) or where two legs of the road come too close. Undo removes them all."
+help = "Banked curves: bakes the selected road (curves, banks, run-offs, at road width m) into a PAD of grade sticks in the first unlocked colour with no sticks (locked colours are skipped): pairs of sticks along both edges, so the game itself (its grade grid, contours and grade hold, the save, players without this mod) has the banked road. Refused past 256 sticks (it says how many it needed) or where two legs of the road come too close. Undo removes them all."
 
 [[setting]]
 name = "export design"

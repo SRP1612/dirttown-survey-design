@@ -38,6 +38,9 @@ int main() {
             assert(listed);
         }
         assert(numpad == int(sizeof kNumLockBindings / sizeof *kNumLockBindings));
+        // 6.6A: the bake / curve sticks help names the colour they really use (locked empty colours are skipped)
+        assert(t.find("first colour with no sticks") == std::string::npos);
+        assert(t.find("first unlocked colour with no sticks") != std::string::npos);
     }
     puts("settings_spec: all checks passed");
 }
