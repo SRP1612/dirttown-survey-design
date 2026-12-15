@@ -42,3 +42,4 @@ sign-in elsewhere.
 | [untested-features-review](untested-features-review.md) | applied (rounds 1-2; see ../REVIEW_R2_PLAYTEST.md) | Play-test by reading: predicts which open Wave 1-4 TESTING checks fail | Wave 6 item 1 |
 | [fix-review-r3](fix-review-r3.md) | applied (verdict in packet; queued w6/r3-fixes, w6/loop-legs) | Checks the round-1/2 and R-LOOP fixes close their findings; looks for regressions (bundle adds `git diff c0ad4cb..HEAD`) | closes Wave 5 review loop |
 | [docs-vs-code](docs-vs-code.md) | ready (rebuild before sending) | Player docs (GUIDE, KEYS, CHANGELOG Unreleased, READMEs) against the code: keys, settings, menus, files, behaviour | Wave 6 item 6, 0.9.0 release |
+| [w7-map-perf-review](w7-map-perf-review.md) | ready (rebuild before sending) | Review of the real-`Draw` frame-cost test: does it show what a player sees, what it misses, are the budgets sane; the design-layer stall it found | Wave 7 `w7/map-perf-real-draw` |
