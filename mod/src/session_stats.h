@@ -13,7 +13,13 @@ inline double Now() {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 struct Counters {
-    double ground = 0, design = 0, contours = 0, tint = 0, world = 0, io = 0, capture = 0;
+    // Layers (ground..tint) are inside `map`; `map`, `world`, `fp`, `mp` and `capture` are inside the draw half;
+    // `io` (save/design file work) can fall in either half.
+    double ground = 0, design = 0, contours = 0, tint = 0, world = 0, io = 0, capture = 0, map = 0, fp = 0, mp = 0;
+    Counters operator-(const Counters& b) const {
+        return {ground - b.ground, design - b.design, contours - b.contours, tint - b.tint, world - b.world,
+                io - b.io, capture - b.capture, map - b.map, fp - b.fp, mp - b.mp};
+    }
 };
 inline Counters costs;
 struct Timer {
@@ -58,5 +64,41 @@ struct Window {
     }
 };
 inline Window window;
-inline void Reset() { costs = {}; window = {}; ramped = undone = false; }
+
+// Spike attribution. Every frame costs one Counters subtraction and a compare; a record (and its one
+// string) is built only for a frame slower than kHitchMs. Event() queues it for the background writer,
+// so the frame thread never touches the disk. At most kHitchCap records per session; later ones are counted.
+inline constexpr double kHitchMs = 100;
+inline constexpr unsigned kHitchCap = 600;
+struct Hitches {
+    Counters last;                  // costs at the end of the previous frame
+    Counters frame;                 // this frame's share, valid after Check
+    unsigned logged = 0, suppressed = 0;
+    // frameMs = interval since the previous frame ended. True when this frame is a spike to write with Record().
+    bool Check(double frameMs) {
+        frame = costs - last;
+        last = costs;
+        if (!(frameMs > kHitchMs)) return false;
+        if (logged >= kHitchCap) { ++suppressed; return false; }
+        ++logged;
+        return true;
+    }
+    // Call after anything that may reset `costs` (a perf window closing), so the next delta starts clean.
+    void Sync() { last = costs; }
+    evidence::Object Record(double frameMs, double update, double draw, const std::string& scene) const {
+        const auto& c = frame;
+        const double mod = update + draw;
+        evidence::Object layers, hooks;
+        layers.Add("ground_ms", c.ground).Add("design_ms", c.design).Add("contours_ms", c.contours).Add("tint_ms", c.tint);
+        hooks.Add("update_ms", update).Add("draw_ms", draw).Add("map_ms", c.map).Add("world_ms", c.world)
+             .Add("first_person_ms", c.fp).Add("multiplayer_ms", c.mp).Add("io_ms", c.io).Add("capture_ms", c.capture);
+        evidence::Object o;
+        o.Add("scene", scene).Add("frame_ms", frameMs).Add("mod_ms", mod)
+         .Add("game_ms", std::max(0.0, frameMs - mod)).Add("threshold_ms", kHitchMs)
+         .Add("layers", layers).Add("hooks", hooks).Add("n", logged).Add("suppressed", suppressed);
+        return o;
+    }
+};
+inline Hitches hitches;
+inline void Reset() { costs = {}; window = {}; hitches = {}; ramped = undone = false; }
 }

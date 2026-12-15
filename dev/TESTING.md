@@ -790,3 +790,20 @@ text cut off, pad settings only in the ini.
 - W4-08 — not yet tried in game: apply a ramp over a road already ramped: the old overlapping stretch is replaced (no duplicate in the list); applying the same ramp twice adds nothing.
 - W4-09 — not yet tried in game: NEW ROAD with the length/bearing/height lock moving a snapped point: the snap marker drops to the cursor and no join is claimed; a midpoint snap refuses a shallow join like a centreline does.
 - W4-10 — not yet tried in game: CHECK lists a too-tight or too-sharp road bend against the design vehicle.
+
+## Wave 5: hitch log (branch `w5/hitch-log`; built + unit-tested, not yet tried in game)
+
+Frames slower than 100 ms write a `hitch` entry to the evidence journal: the frame time, the mod's own time in it
+(update and draw halves; map window, world drawing, first person, multiplayer panel, file work, F8 capture; map
+layers ground, design, contours, tint). Only with `playtest mode` = benchmark, record or guided. The review
+(`python -I dev/evidence.py`) lists them under Performance > "Spike frames" as mod / shared / game.
+
+- [ ] HL-1. With `playtest mode = benchmark`, play 5+ minutes with the map open part of the time, then close the
+      game. The newest `mod_configs\survey_design\evidence\*.jsonl` holds `"event":"hitch"` lines if any frame took
+      over 100 ms (none is fine if the game never hitched).
+- [ ] HL-2. Smoothness is unchanged with the log on (benchmark) vs off (`playtest mode` empty): no new stutter.
+- [ ] HL-3. `python -I dev/evidence.py --no-shots` prints "N spike frames (a mod, b shared, c game)"; the report's
+      "Spike frames" table names the largest part for each (e.g. `tint_ms`, `map_other_ms`).
+- [ ] HL-4. Blame the 0.2-0.8 s hitches: if they show as "game" (mod under a tenth of the frame), the mod is cleared;
+      if "mod", note the largest part and file it as the next perf fix.
+- [ ] HL-5. Opening a save / F8 capture during a hitch: `io_ms` / `capture_ms` show the file work in that frame.
