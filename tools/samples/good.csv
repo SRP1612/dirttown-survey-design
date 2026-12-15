@@ -1,0 +1,6 @@
+colour,mode,x,z,elev
+black,road,0,0,1
+black,road,10,0,2
+green,pad,0,10,1
+green,pad,10,10,1
+green,pad,10,20,1

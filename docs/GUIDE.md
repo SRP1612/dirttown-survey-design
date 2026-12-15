@@ -1482,6 +1482,17 @@ Colour and mode words are matched case-insensitively anywhere in the feature lin
 
 ---
 
+Before importing, the optional preflight checks a design without writing a save:
+
+```powershell
+python -I tools\dt_preflight.py design.xml --origin 500000 4000000 --report preflight.md
+```
+
+Use the same origin as the import. It reports bounds, colour mapping, capacity, spacing and
+unsupported geometry; exit codes are 0 clean, 1 warnings and 2 errors. Add `--extent xmin zmin
+xmax zmax` in game coordinates to check a known site boundary. See `tools/README.md` for
+checking existing sticks and for differences between in-game planting and Python save import.
+
 ### 11.6 Bringing a Civil 3D design back into Dirt Town
 
 #### Recommended: preview and plant live in game (no Python, no restart)
