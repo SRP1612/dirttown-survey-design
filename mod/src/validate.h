@@ -94,8 +94,9 @@ inline std::string Name(const stake::Feature& f, const stake::P& p) {
 // nearest point of polyline `o` (a road) to (x, z): distance, its height by interpolation
 inline double NearRoad(const stake::Feature& o, double x, double z, double* y) {
     double best = 1e18;
-    for (size_t i = 0; i + 1 < o.pts.size(); i++) {
-        const stake::P& a = o.pts[i]; const stake::P& b = o.pts[i + 1];
+    const size_t legs = o.closed && o.pts.size() > 2 ? o.pts.size() : (o.pts.empty() ? 0 : o.pts.size() - 1);   // a loop: its closing leg too
+    for (size_t i = 0; i < legs; i++) {
+        const stake::P& a = o.pts[i]; const stake::P& b = o.pts[(i + 1) % o.pts.size()];
         const double dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz;
         double t = L2 > 1e-12 ? ((x - a.x) * dx + (z - a.z) * dz) / L2 : 0; t = std::clamp(t, 0.0, 1.0);
         const double d = std::hypot(x - (a.x + t * dx), z - (a.z + t * dz));
@@ -159,22 +160,25 @@ inline Report Check(const Input& in) {
             }
             continue;
         }
-        // grades between consecutive sticks
-        for (size_t i = 0; i + 1 < pts.size(); i++) {
-            const double run = std::hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+        // grades between consecutive sticks (a loop road, loop.h: the closing leg from its last stick to its first too)
+        const bool loop = f.closed && pts.size() > 2;
+        const size_t legs = loop ? pts.size() : (pts.empty() ? 0 : pts.size() - 1);
+        for (size_t i = 0; i < legs; i++) {
+            const stake::P& p0 = pts[i]; const stake::P& p1 = pts[(i + 1) % pts.size()];
+            const double run = std::hypot(p1.x - p0.x, p1.z - p0.z);
             if (run < 0.5) continue;
-            const double pct = std::fabs(pts[i + 1].y - pts[i].y) / run * 100;
+            const double pct = std::fabs(p1.y - p0.y) / run * 100;
             if (pct > s.gradeMaxPct) {
-                snprintf(b, sizeof b, "%s to %s: grade %.1f%% is over the max %.1f%%.", Name(f, pts[i]).c_str(), Name(f, pts[i + 1]).c_str(), pct, s.gradeMaxPct);
-                out.Add(Severity::Warning, "grade-max", b, {Ref(f, pts[i]), Ref(f, pts[i + 1])});
+                snprintf(b, sizeof b, "%s to %s: grade %.1f%% is over the max %.1f%%.", Name(f, p0).c_str(), Name(f, p1).c_str(), pct, s.gradeMaxPct);
+                out.Add(Severity::Warning, "grade-max", b, {Ref(f, p0), Ref(f, p1)});
             } else if (pct > s.gradeOkPct) {
-                snprintf(b, sizeof b, "%s to %s: grade %.1f%% is over the OK limit %.1f%%.", Name(f, pts[i]).c_str(), Name(f, pts[i + 1]).c_str(), pct, s.gradeOkPct);
-                out.Add(Severity::Advisory, "grade-ok", b, {Ref(f, pts[i]), Ref(f, pts[i + 1])});
+                snprintf(b, sizeof b, "%s to %s: grade %.1f%% is over the OK limit %.1f%%.", Name(f, p0).c_str(), Name(f, p1).c_str(), pct, s.gradeOkPct);
+                out.Add(Severity::Advisory, "grade-ok", b, {Ref(f, p0), Ref(f, p1)});
             }
         }
-        // bends against the vehicle's tightest turn
+        // bends against the vehicle's tightest turn (a loop: every stick is a bend)
         if (in.bendRadius && s.vehicleMinRadius > 0)
-            for (size_t i = 1; i + 1 < pts.size(); i++) {
+            for (size_t i = loop ? 0 : 1; loop ? i < pts.size() : i + 1 < pts.size(); i++) {
                 const double R = in.bendRadius(fi, i);
                 if (!(R > 0) || R >= s.vehicleMinRadius) continue;
                 snprintf(b, sizeof b, "%s: bend radius %.1f m is under the %s's minimum %.1f m (vehicle limits not verified in game).",
@@ -186,14 +190,14 @@ inline Report Check(const Input& in) {
             snprintf(b, sizeof b, "%s (%s road) is a single stick.", f.name.c_str(), Colour(f.area));
             out.Add(Severity::Warning, "road-short", b, {Ref(f, pts[0])});
         } else if (pts.size() >= 2) {
-            double len = 0; for (size_t i = 0; i + 1 < pts.size(); i++) len += std::hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+            double len = 0; for (size_t i = 0; i < legs; i++) len += std::hypot(pts[(i + 1) % pts.size()].x - pts[i].x, pts[(i + 1) % pts.size()].z - pts[i].z);
             if (len < kShortRoad) {
                 snprintf(b, sizeof b, "%s (%s road) is only %.1f m long.", f.name.c_str(), Colour(f.area), len);
                 std::vector<selection::StickRef> refs; for (auto& p : pts) refs.push_back(Ref(f, p));
                 out.Add(Severity::Warning, "road-short", b, refs);
             }
-            // connections: each end against every other colour's road
-            for (int end = 0; end < 2; end++) {
+            // connections: each end against every other colour's road (a loop has no ends)
+            for (int end = 0; end < (loop ? 0 : 2); end++) {
                 const stake::P& e = end ? pts.back() : pts.front();
                 for (size_t oi = 0; oi < d.f.size(); oi++) {
                     const stake::Feature& o = d.f[oi];

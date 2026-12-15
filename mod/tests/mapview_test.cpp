@@ -1548,6 +1548,33 @@ static void TestProfilePanel() {
     r.in.locked=1; r.Frame(2); r.Clear(); r.Drag(0,marker(1),ImVec2(marker(1).x,marker(1).y-20)); CHECK(r.Count(MapEvent::SetHeight)==0);
 }
 
+// ---- Wave 5: a loop road (loop.h) on the map: the card goes round past its ends, New Road refuses to continue it,
+// and the pen snaps to its closing leg
+static void TestLoopRoad() {
+    Rig r;
+    stake::Feature& red = r.d.f[0];                       // Red becomes a 20 m square loop: R4 (0,-20) -> R1 (0,0) closes it
+    red.pts = {{0, 0, 10, 1, 1}, {20, 0, 10, 2, 2}, {20, -20, 10, 3, 3}, {0, -20, 10, 4, 4}};
+    red.closed = true;
+    for (size_t i = 0; i < 4; i++) {
+        const mapview::CardPlace c = mapview::CardPlaceOf(red, i);
+        CHECK(c.num == i + 1 && c.of == 4 && c.prev && c.next);   // R1 has a TO PREV (R4), R4 a TO NEXT (R1)
+    }
+    r.Left(); r.in.selected = 0; r.Frame(2);               // the card of R1 and of R4 draw (their legs wrap round)
+    r.in.selected = 3; r.Frame(2);
+    CHECK(r.open);
+    StartPen(r, "New road##pen1");
+    r.st.pen.colour = 0; r.Frame();                        // continue Red: refused, a loop has no end
+    CHECK(r.st.pen.target.area < 0 && r.st.pen.colourWhy.find("loop road") != std::string::npos);
+    r.st.pen.colour = -1; r.Frame();                       // the next free colour: the closing leg is a centreline to snap to
+    CHECK(r.st.pen.target.area >= 2);
+    r.Move(r.Px(1.5, -6));
+    const mapview::Pen& pen = r.st.pen;
+    CHECK(!pen.cands.empty() && pen.cands[0].kind == dtools::SnapKind::Centreline && Near(pen.cands[0].x, 0, 1e-6) && Near(pen.cands[0].z, -6, 0.2));
+    r.Move(r.Px(0.3, 0.3));                                // at R1: a stick, not a road end
+    bool endpoint = false; for (auto& c : pen.cands) endpoint = endpoint || c.kind == dtools::SnapKind::Endpoint;
+    CHECK(!endpoint);
+}
+
 int main() {
     TestProfilePanel();
     TestSettingsSnapshot();
@@ -1599,6 +1626,7 @@ int main() {
     TestUndoRedo();
     TestRampPreview();
     TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked();
+    TestLoopRoad();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

@@ -1,6 +1,9 @@
 // loop_test.cpp - loop.h (closed road order, tidy, file), and a closed road through align.h / bank.h / stakeout.h
 #include <array>
 #include "../src/bank.h"
+#include "../src/design_tools.h"
+#include "../src/profile.h"
+#include "../src/validate.h"
 #include <cstdio>
 
 static int g_fail = 0;
@@ -106,6 +109,91 @@ int main() {
     }
     printf("sloped loop: largest step between points 5 cm apart %.4f m\n", jump);
     CHECK(jump < 0.05);
+
+
+    // ---- Wave 5: a loop against the Wave 1-4 code (wrap-around legs, edges, CHECK DESIGN, profile, New Road, undo)
+    {
+        // a 40 m square loop, placed round: R1 (0,0) R2 (40,0) R3 (40,40) R4 (0,40); the closing leg R4 -> R1 runs along x = 0
+        stake::Stick sq[4] = {{0, 0, 10, 10, 0, 21}, {40, 0, 10, 10, 0, 22}, {40, 40, 10, 10, 0, 23}, {0, 40, 10, 10, 0, 24}};
+        stake::Design ds; std::vector<uint32_t> none;
+        stake::AddArea(ds, 0, false, sq, 4, &none);
+        const stake::Feature& L = ds.f[0];
+        CHECK(L.closed && L.pts.size() == 4);
+        auto legs = stake::Legs(L);
+        CHECK(legs.size() == 4 && legs.back().first == 3 && legs.back().second == 0);   // the wrap-around leg
+        double y = 0; std::string on;
+        CHECK(stake::Elevation(ds, 0.5, 20, 2, &y, &on) && std::fabs(y - 10) < 1e-9);  // on the closing leg only
+
+        // the stored order wins over the placing order; a stick the stored list does not name goes in where it adds least
+        std::vector<loop::Pt> lp = {{0, 0, 21}, {40, 0, 22}, {40, 40, 23}, {0, 40, 24}};
+        auto o = loop::Order(lp, {21, 24, 23, 22});              // the other way round
+        CHECK(o.size() == 4 && o[1] == 3 && o[2] == 2 && o[3] == 1);
+        // undo of a delete: the stick comes back through the game with a NEW id (undo.h). The order kept the others;
+        // the re-planted one slots back between the same neighbours (here mid closing leg: between R4 and R1)
+        std::vector<loop::Pt> lu = {{0, 0, 21}, {40, 0, 22}, {40, 40, 23}, {0, 40, 24}, {0, 20, 99}};
+        auto ou = loop::Order(lu, {21, 22, 23, 24});
+        CHECK(ou.size() == 5 && ou[4] == 4 && loop::Crossings(lu, ou) == 0);
+        lu[4] = {20, -2, 98};                                     // ... and one beside the first leg: between R1 and R2
+        ou = loop::Order(lu, {21, 22, 23, 24});
+        CHECK(ou.size() == 5 && ou[0] == 0 && ou[1] == 4 && ou[2] == 1);
+
+        // the edges at the seam: the road's edge lines meet where the loop closes (no gap, no jump)
+        auto al = align::Build(L, 0, [](const stake::P&) { return 10.0; }, 5);
+        auto bs = bank::Make(al, 0.0, 20);
+        bank::Edge l0, r0, l1, r1;
+        CHECK(al.closed && bs.total > 100);
+        CHECK(bank::Edges(bs, 0, 3, &l0, &r0) && bank::Edges(bs, bs.total, 3, &l1, &r1));
+        CHECK(std::hypot(l0.x - l1.x, l0.z - l1.z) < 0.05 && std::hypot(r0.x - r1.x, r0.z - r1.z) < 0.05);
+        CHECK(std::fabs(l0.y - l1.y) < 1e-6 && std::fabs(r0.y - r1.y) < 1e-6);
+        double worst = 0; bank::Edge pl, pr;                        // and nowhere along the loop do the edges jump
+        for (int k = 0; k <= 2000; k++) {
+            bank::Edge a, b;
+            if (!bank::Edges(bs, bs.total * k / 2000, 3, &a, &b)) { worst = 1e9; break; }
+            if (k) worst = std::max(worst, std::max(std::hypot(a.x - pl.x, a.z - pl.z), std::hypot(b.x - pr.x, b.z - pr.z)));
+            pl = a; pr = b;
+        }
+        printf("square loop: %.1f m round, largest edge step %.3f m\n", bs.total, worst);
+        CHECK(worst < 0.5);
+
+        // CHECK DESIGN: the closing leg's grade, a bend at the first stick, no "ends" near another road
+        stake::Stick st2[4] = {sq[0], sq[1], sq[2], sq[3]};
+        st2[3].mark = 20;                                           // R4 10 m up: R3-R4 and R4-R1 are 25 %
+        stake::Design dv; stake::AddArea(dv, 0, false, st2, 4, &none);
+        stake::Stick bl[2] = {{-1.5f, -1.5f, 10, 10, 0, 31}, {-30, -30, 10, 10, 0, 32}};   // Blue ends 2 m from R1
+        stake::AddArea(dv, 1, false, bl, 2);
+        validate::Input vi; vi.design = &dv; vi.settings.vehicleMinRadius = 12; vi.settings.minGap = 0;
+        vi.bendRadius = [](size_t f, size_t) { return f == 0 ? 8.0 : 0.0; };
+        auto rep = validate::Check(vi);
+        int closing = 0, bends = 0, loopEnds = 0, blueEnd = 0;
+        for (auto& f : rep.findings) {
+            if (f.code == "grade-max" && f.refs.size() == 2 && f.refs[0].id == 24 && f.refs[1].id == 21) closing++;
+            if (f.code == "bend-radius" && f.refs.size() == 1 && f.refs[0].area == 0) bends++;
+            if ((f.code == "join-near-miss" || f.code == "join-height") && f.refs.size() == 1 && f.refs[0].area == 0) loopEnds++;
+            if (f.code == "join-near-miss" && f.refs.size() == 1 && f.refs[0].id == 31) blueEnd++;
+        }
+        CHECK(closing == 1);                                        // R4 -> R1 is checked
+        CHECK(bends == 4);                                          // every stick of a loop is a bend, R1 and R4 too
+        CHECK(loopEnds == 0);                                       // a loop has no ends to join
+        CHECK(blueEnd == 1);                                        // another road's end near the loop still is
+        CHECK(!rep.Has("road-short"));
+
+        // PROFILE: on round the closing leg, back to R1 at the loop's full length
+        auto pr0 = profile::Build(L, nullptr, nullptr, 2);
+        CHECK(pr0.sticks.size() == 5 && pr0.sticks.back().id == 21 && std::fabs(pr0.sticks.back().chain - 160) < 1e-6);
+        CHECK(pr0.grades.size() == 4 && std::fabs(pr0.samples.back().chain - 160) < 1e-6);
+
+        // New Road: a loop's colour cannot be continued (no end), and its closing leg snaps like any leg; no endpoints
+        std::string why;
+        auto t = dtools::ResolveColour(ds, 0, true, 0, &why);
+        CHECK(t.area < 0 && why.find("loop road") != std::string::npos);
+        dtools::SnapCtx c; c.design = &ds; c.colour = 2; c.minGap = 0.5;
+        c.ground = [](double, double, double* gy) { *gy = 5; return true; };
+        auto cands = dtools::FindSnaps(c, 1.5, 12);                 // beside the closing leg (an open road has no leg here)
+        CHECK(!cands.empty() && cands[0].kind == dtools::SnapKind::Centreline && std::fabs(cands[0].x) < 1e-6 && std::fabs(cands[0].z - 12) < 1e-6);
+        cands = dtools::FindSnaps(c, 0.3, 0.3);                     // at R1: a stick, not a road end
+        bool endpoint = false; for (auto& k : cands) endpoint = endpoint || k.kind == dtools::SnapKind::Endpoint;
+        CHECK(!endpoint && cands[0].kind == dtools::SnapKind::Stick);
+    }
 
     if (g_fail) { printf("%d FAILED\n", g_fail); return 1; }
     printf("loop_test: all passed\n");

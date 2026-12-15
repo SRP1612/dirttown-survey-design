@@ -3058,7 +3058,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             char tag; const ImU32 col = FeatureCol(ft.name, &tag);
             const size_t n = stake::Ring(ft), i = heldPoint;
             const ImVec2 from = P(st.drag.x, st.drag.z), to = P(toX, toZ);
-            const bool ring = ft.pad && n > 2, inside = i >= n;   // a stick inside a pad has no outline legs
+            const bool ring = (ft.pad || ft.closed) && n > 2, inside = i >= n;   // a stick inside a pad has no outline legs; a loop road closes
             if (stake::Trimmed(ft)) {                      // a trimmed pad: its legs on the kept outline
                 for (auto& lg : stake::Legs(ft))
                     if (size_t(lg.first) == i || size_t(lg.second) == i) {
