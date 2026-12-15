@@ -249,6 +249,11 @@ int main() {
         Check("cut and fill", r.total.unfinishedCut == 4 && r.total.unfinishedFill == 4);
         p.tolerance = 0.10; current.Start(d, p); while (current.Running()) current.Step(ground, 1000);
         Check("all valid complete", current.Result().total.Completion() == 100);
+        Check("estimate keeps tolerance-sized cut / fill", current.Result().total.cut > 0 && current.Result().total.fill > 0);
+        p.remaining = true; current.Start(d, p); while (current.Running()) current.Step(ground, 1000);
+        Check("remaining: within tolerance counts as done (no cut / fill)", current.Result().total.cut == 0 && current.Result().total.fill == 0);
+        p.tolerance = 0.03; current.Start(d, p); while (current.Running()) current.Step(ground, 1000);
+        Check("remaining outside tolerance still counts", current.Result().total.cut > 0 && current.Result().total.fill > 0);
         Check("original unchanged", original.Result().total.cut == before.total.cut && original.Result().total.cells == before.total.cells && original.Result().total.missing == before.total.missing);
         Check("classify", vol::Classify(11, 10, .03) == vol::Grade::Cut && vol::Classify(9, 10, .03) == vol::Grade::Fill && vol::Classify(10, 10, .03) == vol::Grade::OnGrade && vol::Classify(NAN, 10, .03) == vol::Grade::Missing);
         End();

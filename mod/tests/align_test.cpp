@@ -30,4 +30,13 @@ int main() {
     align::Tie e; e.on = true; e.dx = 1; e.dz = 0; e.grade = 0.02; e.avail = 20; e.to = "Black road";
     Show("tie-in end", F({{0,-15,11},{15,-15,11},{30,0,10.6}}), 10, {}, e);
     Show("tie-in, 2 sticks", F({{30,0,10.6},{45,-15,11}}), 8, t);
+    // every bend that is not straight has a radius for the design check: a curve's R, a tight bend's fitting radius, a sharp turn's
+    int bad = 0;
+    auto R = [](const stake::Feature& f, double want) { return align::Build(f, 0, [&](const stake::P&) { return want; }, 5, 2, {}, {}); };
+    auto ok = R(F({{0,0,10},{20,0,10},{20,20,12}}), 10); if (ok.bends[0].st != align::Ok || ok.bends[0].fitR != ok.bends[0].R || !(ok.bends[0].fitR > 0)) { printf("FAIL ok fitR\n"); bad++; }
+    auto ti = R(F({{0,0,10},{1,0,10},{1,1,10}}), 10); if (ti.bends[0].st != align::Tight || !(ti.bends[0].fitR > 0 && ti.bends[0].fitR < 2)) { printf("FAIL tight fitR %g\n", ti.bends[0].fitR); bad++; }
+    auto sh = R(F({{0,0,10},{20,0,10},{0,1,10}}), 10); if (sh.bends[0].st != align::Sharp || !(sh.bends[0].fitR > 0 && sh.bends[0].fitR < 2)) { printf("FAIL sharp fitR %g\n", sh.bends[0].fitR); bad++; }
+    auto st = R(F({{0,0,10},{10,0,10},{20,0,10}}), 10); if (st.bends[0].fitR != 0) { printf("FAIL straight fitR\n"); bad++; }
+    printf("align: %d failed\n", bad);
+    return bad ? 1 : 0;
 }

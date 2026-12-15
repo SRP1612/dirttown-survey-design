@@ -17,6 +17,7 @@ struct Bend {
     int n = 0; uint32_t id = 0;                 // the PI stick (game number, id)
     State st = Straight;
     double delta = 0, R = 0, want = 0, T = 0, L = 0;   // deflection (rad), radius, wanted radius, tangent, arc length
+    double fitR = 0;                            // Tight / Sharp: the radius that bend would have (R stays 0: no curve is built); else = R
     int turn = 0;                               // +1 / -1
     stake::P pi{}, pc{}, pt{}; double cx = 0, cz = 0;
     std::string note;
@@ -88,6 +89,7 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
         if (b.delta < kStraight) { b.st = Straight; continue; }
         if (b.delta > kSharp) {
             b.st = Sharp;
+            { const double r = std::min(leg[i - 1], leg[i]) * 0.5 / std::tan(b.delta / 2); b.fitR = std::isfinite(r) && r > 0 ? r : 0.1; }   // the half legs' radius: far under any vehicle
             char w[96]; snprintf(w, sizeof w, "too sharp (%.0f\xC2\xB0): add a stick to split the turn", b.delta * 180 / kPi);
             b.note = w; continue;
         }
@@ -111,12 +113,12 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
         double T = std::min(want[i], lim[i]), t2 = std::tan(b.delta / 2);
         double R = T / t2;
         if (R < minR) {
-            b.st = Tight;
+            b.st = Tight; b.fitR = R;
             const char ta = tag; int na = a.pts[i - 1].n, nc = a.pts[i + 1].n;
             char w[112]; snprintf(w, sizeof w, "too tight (R %.1f fits): move %c%d or %c%d further away", R, ta, na, ta, nc);
             b.note = w; continue;
         }
-        b.T = T; b.R = R; b.L = R * b.delta;
+        b.T = T; b.R = R; b.fitR = R; b.L = R * b.delta;
         b.st = T < want[i] - 1e-6 ? Reduced : Ok;
         if (b.st == Reduced) { char w[96]; snprintf(w, sizeof w, "R %.0f does not fit: %.1f is the most the legs allow", b.want, R); b.note = w; }
         const auto &A = a.pts[i - 1], &B = a.pts[i], &C = a.pts[i + 1];

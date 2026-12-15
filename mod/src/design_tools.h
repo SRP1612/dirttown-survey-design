@@ -400,6 +400,14 @@ struct SnapCandidate {
     int area = -1;                                       // the colour of the feature it sits on (-1: none)
     std::string label;                                   // "Red road, stick 3"
 };
+// Does the point still sit on the snap it was given once the locks (length / bearing / height) have been applied? A tie that
+// the locks pulled off its target (or, for a tie onto a feature, to another height) claims no join: the caller drops the snap.
+inline bool SnapHolds(const SnapCandidate& s, const Placement& p) {
+    if (s.kind == SnapKind::Free) return true;
+    if (std::hypot(p.x - s.x, p.z - s.z) > 1e-3) return false;
+    if ((IsTie(s.kind) || s.kind == SnapKind::Midpoint) && std::isfinite(s.y) && std::isfinite(p.y) && std::fabs(p.y - s.y) > 0.01) return false;
+    return true;
+}
 struct SnapCtx {
     const stake::Design* design = nullptr;
     const std::vector<align::Alignment>* aligns = nullptr;
@@ -483,7 +491,9 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
                 if (std::hypot(sx, sz) < 1e-9) continue;
                 const std::string name = f.name + ", segment " + std::to_string(i + 1);
                 double ang = c.haveFrom ? LineAngle(cx - c.from.x, cz - c.from.z, sx, sz) : kNaN;
-                add(SnapKind::Midpoint, (a.x + b.x) / 2, (a.z + b.z) / 2, (a.y + b.y) / 2, ang, f.area, f.name + ", midpoint " + std::to_string(i + 1));
+                const double mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+                const double mang = c.haveFrom ? LineAngle(mx - c.from.x, mz - c.from.z, sx, sz) : kNaN;   // from the snapped point, not the cursor
+                add(SnapKind::Midpoint, mx, mz, (a.y + b.y) / 2, mang, f.area, f.name + ", midpoint " + std::to_string(i + 1));
                 if (f.pad) continue;
                 double px, pz, t;
                 detail::NearOnSeg(a.x, a.z, b.x, b.z, cx, cz, &px, &pz, &t);
@@ -544,7 +554,7 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
         const std::string sw = SpacingWhy(others, draft, c.minGap, s.x, s.z);
         if (!sw.empty()) bad(sw);
         if (c.road && c.colour >= 0 && IsTie(s.kind) && s.area == c.colour) bad(std::string("Same colour (") + stake::kStickCol[c.colour & 7] + "): a road cannot tie into itself. Pick another colour or draw this one from its end.");
-        if (c.road && c.haveFrom && std::isfinite(s.angleDeg) && (s.kind == SnapKind::Centreline || s.kind == SnapKind::Edge) && s.angleDeg < kMinJoinDeg) {
+        if (c.road && c.haveFrom && std::isfinite(s.angleDeg) && (s.kind == SnapKind::Centreline || s.kind == SnapKind::Edge || s.kind == SnapKind::Midpoint) && s.angleDeg < kMinJoinDeg) {
             char b[200]; snprintf(b, sizeof b, "Joins at %.0f deg: shallower than %.0f deg, the roads would run on top of each other. Aim more across it.", s.angleDeg, kMinJoinDeg);
             bad(b);
         }

@@ -40,6 +40,7 @@ struct Params {
     double fillSlope = 0;       // side slope in fill, run:rise; 0 = none
     double maxReach = 20;       // how far beyond the edge a side slope is followed, m
     double density = 1.6;       // t/m3, for the tonnes estimate
+    bool remaining = false;     // measuring what is left to do: ground within `tolerance` of the design counts as done (no cut / fill)
 };
 
 struct Totals {
@@ -331,7 +332,7 @@ private:
             Totals& t = r_.f[f];
             t.cells++; t.area += a;
             if (Surface::Read(ground, x, z, &g, used)) {
-                Add(t, g - y, a);
+                if (!(p.remaining && std::fabs(g - y) <= p.tolerance)) Add(t, g - y, a);   // consistent with Completion()
                 switch (Classify(g, y, p.tolerance)) {
                     case Grade::OnGrade: ++t.onGrade; break;
                     case Grade::Cut: ++t.unfinishedCut; break;
@@ -348,7 +349,7 @@ private:
         if (!s_.Batter(e, g, ground, used, &y)) return;
         t.slopeArea += a;
         if (e.d > p.maxReach - p.cell) t.clipped++;
-        Add(t, g - y, a);
+        if (!(p.remaining && std::fabs(g - y) <= p.tolerance)) Add(t, g - y, a);
     }
     void Sum() {
         const double rho = s_.Used().density;

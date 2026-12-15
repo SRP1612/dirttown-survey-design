@@ -283,6 +283,26 @@ static void TestSnaps() {
     v = FindSnaps(pc, 100.4, 9.5);
     s = Find(v, SnapKind::Stick); CHECK(s && s->label == "Green pad, stick 4" && Near(s->y, 5));
     CHECK(!Find(v, SnapKind::Endpoint));                                    // a pad has no ends
+    // a midpoint obeys the join angle like the centreline: its angle is measured to the snapped point, not the cursor
+    SnapCtx mc = Ctx(d); mc.haveFrom = true; mc.from = {0, 5, 10};
+    v = FindSnaps(mc, 10, 2);
+    s = Find(v, SnapKind::Midpoint);
+    CHECK(s && Near(s->x, 10) && Near(s->z, 0) && Near(s->angleDeg, std::atan2(5.0, 10.0) * 180 / 3.14159265358979323846, 1e-6));
+    mc.from = {5, 0, 10};                                                    // heading straight along the road into its midpoint
+    v = FindSnaps(mc, 10, 2);
+    s = Find(v, SnapKind::Midpoint);
+    CHECK(s && Near(s->angleDeg, 0, 1e-6) && !s->valid && s->why.find("Joins at") == 0);
+    mc.road = false; v = FindSnaps(mc, 10, 2); s = Find(v, SnapKind::Midpoint);   // a pad has no join rule
+    CHECK(s && s->valid);
+    // after the locks: a snapped point that a length / bearing / height lock moved no longer claims the join
+    mc.road = true; mc.from = {0, 5, 10};
+    v = FindSnaps(mc, 10, 2); s = Find(v, SnapKind::Midpoint);
+    PlantPoint fp{0, 5, 10};
+    Locks noLock; Locks len; len.length = true; len.lengthM = 4; Locks elev; elev.elev = true; elev.elevM = 13;
+    CHECK(s && SnapHolds(*s, Place(&fp, s->x, s->z, s->y, noLock)));           // no lock: still on the target
+    CHECK(s && !SnapHolds(*s, Place(&fp, s->x, s->z, s->y, len)));            // length lock pulled it 6 m short
+    CHECK(s && !SnapHolds(*s, Place(&fp, s->x, s->z, s->y, elev)));           // elevation lock: not the road's height there
+    CHECK(SnapHolds(v.back(), Place(&fp, 3, 3, 0, len)));                     // a free point holds wherever it goes
 }
 
 static void TestInvalid() {
