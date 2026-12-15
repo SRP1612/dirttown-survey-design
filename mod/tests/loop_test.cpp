@@ -50,6 +50,9 @@ int main() {
     CHECK(loop::Later(v, 2) && v[1] == 3 && v[2] == 2);
     CHECK(loop::Later(v, 4) && v[0] == 4 && v[3] == 1);
     CHECK(!loop::Later(v, 77));
+    // a stale loop: none of its sticks left (a new road planted in the colour); one left or nothing to go on: not stale
+    CHECK(loop::Stale({1, 2, 3}, {7, 8, 9}));
+    CHECK(!loop::Stale({1, 2, 3}, {7, 2, 9}) && !loop::Stale({}, {7}) && !loop::Stale({1, 2}, {}));
 
     // file round trip
     loop::Set s; s.on[2] = true; s.ids[2] = {5, 6, 7}; s.on[7] = true;

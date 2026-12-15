@@ -127,6 +127,14 @@ inline std::vector<uint32_t> Ids(const std::vector<Pt>& p, const std::vector<siz
     return v;
 }
 
+// the stored loop names none of the colour's sticks now (all of them deleted, a new road planted in the colour):
+// the loop is stale. Stick ids are not reused within a save. Nothing stored or no sticks: not stale.
+inline bool Stale(const std::vector<uint32_t>& stored, const std::vector<uint32_t>& now) {
+    if (stored.empty() || now.empty()) return false;
+    for (uint32_t id : now) if (std::find(stored.begin(), stored.end(), id) != stored.end()) return false;
+    return true;
+}
+
 // swap stick id with the next one along the loop (the last with the first); false if id is not in the loop
 inline bool Later(std::vector<uint32_t>& ids, uint32_t id) {
     for (size_t i = 0; i < ids.size(); i++)

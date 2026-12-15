@@ -93,7 +93,7 @@ public:
                 for (auto& q : pts) { ok = ok && Finite(q); pm.Grow(q); }
                 if (ok) prim_.push_back(pm);
             } else {
-                const size_t legs = f_[fi].closed && pts.size() > 2 ? pts.size() : pts.size() - 1;   // a loop road closes
+                const size_t legs = f_[fi].closed && pts.size() > 2 ? pts.size() : (pts.empty() ? 0 : pts.size() - 1);   // a loop road closes
                 for (size_t i = 0; i < legs; i++) {
                     const stake::P& nx = pts[(i + 1) % pts.size()];
                     if (!Finite(pts[i]) || !Finite(nx)) continue;

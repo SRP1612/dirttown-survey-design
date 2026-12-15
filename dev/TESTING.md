@@ -839,3 +839,6 @@ Record `road width m` and `bank percent`. Keys: **Ctrl+Num7** `loop road`, **Ctr
       between them along the loop's order (not across the seam). A locked colour refuses Ctrl+Num7 / Ctrl+Num1.
 - [ ] LP-11 Road edges (cut / fill colours) run along straights too, not only banked curves, on the map and in the
       world; frame time near a long road stays as before (hitch log: no new `mod` spikes).
+- [ ] LP-12 Delete every stick of a loop colour, then plant a new road of 3+ sticks in it: an ordinary road (log "has
+      none of its loop's sticks left"), and New Road can continue it. Save over a slot that had a loop while this
+      session has none: load it again, no loop comes back.

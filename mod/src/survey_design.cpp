@@ -483,6 +483,7 @@ static std::vector<align::Alignment> g_align;              // every road with a 
 static std::map<uint64_t, double> g_radius;                 // a bend's chosen radius, by (colour, stick id)
 static std::map<uint64_t, double> g_bankE;                  // a bend's chosen bank in %, keyed the same way
 static loop::Set g_loops;                                   // loop roads (loop.h): which colours, each one's stick order; per save
+static ULONGLONG g_pruneAt = 0;                               // a save's radii loaded: drop keys for ids it never had, from then
 // banked curves (bank.h): the default bank (%), runoff (m) and its share on the tangent; road width for drawings
 static double g_bankPct = 0, g_bankRunoff = 20, g_bankTan = 1, g_roadWidth = 6;
 // a design speed (km/h, 0 = off) gives every bend the player has not set its own bank (bank.h AutoPct), at most
@@ -885,6 +886,18 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
         mix(&a[i].mode, 8); mix(st[i].data(), st[i].size() * 24);
     }
     mix(&stake::g_padMaxEdge, 8);                             // pad max edge m: the pads' triangles change
+    {   // a loop colour whose sticks are all new (every stick of it deleted, then a new road planted): an ordinary road.
+        // Not while a load settles (g_pruneAt): the sticks read then may still be the last save's.
+        bool dropped = false;
+        for (int i = 0; i < 8 && !g_pruneAt; i++) {
+            if (!g_loops.on[i] || a[i].mode == 0 || st[i].empty()) continue;
+            std::vector<uint32_t> now; now.reserve(st[i].size()); for (auto& s : st[i]) now.push_back(s.id);
+            if (!loop::Stale(g_loops.ids[i], now)) continue;
+            g_loops.on[i] = false; g_loops.ids[i].clear(); dropped = true;
+            ml->Log(MOD, "loop road: %s has none of its loop's sticks left: an ordinary road again", stake::kStickCol[i]);
+        }
+        if (dropped) SaveLoops();
+    }
     for (int i = 0; i < 8; i++) {                             // loop roads (loop.h): their order is the mod's
         const uint8_t on = g_loops.on[i]; mix(&on, 1);
         if (on) mix(g_loops.ids[i].data(), g_loops.ids[i].size() * 4);
@@ -1488,7 +1501,6 @@ static void PlaceCurveSticks(size_t fi) {
 static std::string SiteFile(const char* suffix) { return SitesDir() + "\\" + SiteKey(ReadSite()) + suffix; }
 static std::string g_radiiFile, g_atSite, g_atSave;          // the file in use; the site and save it is for ("" = not known)
 static ULONGLONG g_followAt = 0;                              // FollowSave: re-read the log now
-static ULONGLONG g_pruneAt = 0;                               // a save's radii loaded: drop keys for ids it never had, from then
 static bool Exists(const std::string& p) { return !p.empty() && GetFileAttributesW(W(p).c_str()) != INVALID_FILE_ATTRIBUTES; }
 static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std::string() : persave::File(SitesDir(), g_atSite, g_atSave, suffix); }
 static void ResetRadii() { g_stretches.clear(); g_radius.clear(); g_bankE.clear(); g_loops = loop::Set(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
@@ -1659,7 +1671,7 @@ static void FollowSave() {
         if (!g_radius.empty() || Exists(g_radiiFile) || Exists(persave::Legacy(SitesDir(), g_atSite, "_curve_radii.txt"))) SaveRadii();   // so it is never seeded
         if (!g_bankE.empty()) SaveBank();                     // the banks go with them
         SaveStretches();
-        if (g_loops.Any()) SaveLoops();                       // and the loop roads
+        SaveLoops();                                          // and the loop roads (none now: an old file there is emptied)
         if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
         else if (Exists(ownWas)) CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE);
         if (fresh) { DeleteFileW(W(rampsWas).c_str()); DeleteFileW(W(was).c_str()); DeleteFileW(W(ownWas).c_str()); if (!BankFile(was).empty()) DeleteFileW(W(BankFile(was)).c_str()); if (!LoopsFile(was).empty()) DeleteFileW(W(LoopsFile(was)).c_str()); }
@@ -2374,11 +2386,12 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
         std::vector<uint32_t> ids = g_loops.ids[a];
         size_t at = ids.size(); for (size_t i = 0; i < ids.size(); i++) if (ids[i] == q.id) at = i;
         if (at == ids.size() || !loop::Later(ids, q.id)) return;
-        const size_t nx = (at + 1) % ft.pts.size();
+        const uint32_t other = ids[at];                       // the neighbour now where the stick was
+        int otherN = 0; for (auto& p : ft.pts) if (p.id == other) otherN = p.n;
         g_loops.ids[a] = ids; SaveLoops();
         std::vector<size_t> o = loop::Order(lp, ids);
         const int x = loop::Crossings(lp, o);
-        Say("Loop order: %c%d and %c%d swapped places, so the road now runs to the other one first%s", tag, q.n, tag, ft.pts[nx].n,
+        Say("Loop order: %c%d and %c%d swapped places, so the road now runs to the other one first%s", tag, q.n, tag, otherN,
             x ? ". It crosses itself now: Ctrl+Num7 tidies it" : "");
         LoopEvent("swap", ft, o.size(), x, loop::Length(lp, o));
         return;
