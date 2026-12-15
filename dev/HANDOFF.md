@@ -1,7 +1,36 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
-Last updated 2026-12-15 07:28, 0.8.3 `62d2538` installed; Wave 0 verified; Wave 1 Claude A + OpenAI A and Wave 2 Claude B + OpenAI B merged & installed; Wave 1 Gemini A WIP (`58e578e` on `wave1-gemini-a`), Wave 2 Gemini B, Wave 3 (Claude C, OpenAI C, Gemini C), and Wave 4 reviews next.
+Last updated 2026-12-15 (waves thread): 0.9.0 Waves 1-4 all merged on `main` (`6d02498`, incl. Wave 4 review fixes). Installed: `4f9066a` (Waves 1-3, no Wave 4 fixes). Nothing from Waves 1-4 tried in game yet.
+
+## 2026-12-15: Waves 1-4 complete on main (`6d02498`)
+
+- **Gemini reassigned to Codex.** Antigravity Gemini 4 Neon at *medium* thinking fails with "Individual quota reached ... resets in 64h"
+  (to ~2026-12-18) although the Gemini usage page showed 0 %/6 %; Neon *low* still worked. User chose Codex (`gpt-6.1-terra`, medium).
+  Codex sometimes stops early on big briefs: split them (Wave 3 OpenAI C was done in 2 parts).
+- **Wave 1 A (settings/onboarding)** `b666607`: `settings_spec.h` (+test), `ApplySetting` whitelist/clamp, map Settings panel (typed
+  values, Enter applies), slip map/keys hint until the map is first opened (per launch), Num Lock warning. W1G-01..03.
+- **Wave 2 B (first person)** `8f068c1`: `fpselect.h`; bindings `select target` (Mouse4; hold = radial menu), `clear target` (Mouse5),
+  `cycle target` (Shift+Mouse4). Radial: raise, lower, radius, bank, move here, level, ramp, delete (= the keys' code). No mouse-wheel
+  binding in the loader, so no wheel height; vehicle state not detectable, so no suppression in vehicles (check Mouse4/5 conflicts). W2G-.
+- **Wave 3 Claude C (validation)** `6dbcf29`: `validate.h`, CHECK DESIGN panel (click selects sticks). Join thresholds (1 m join,
+  1-3 m near miss, 0.15 m height, 2 m short road) are guesses to tune in game. W3C-01..04.
+- **Wave 3 OpenAI C (profile + ramps)** `d76aeb3`: `profile.h` (chord chainage, not curved), PROFILE panel (click selects; drag / +/-
+  = one undo step "Height ..."); `stretches.h`: applied ramps kept per save in `<save>_ramps.txt` (`ramps-v1`), shown on map and
+  profile, flagged "edited since"; next ramp starts from the last TO. W3O-.
+- **Wave 3 C (preflight)** `4f9066a`: `tools/dt_preflight.py` (read-only; `--report` only writes), `tools/samples/`, 29 tool tests.
+  Map extents not decoded from saves (use `--extent`). W3G-.
+- **Wave 4 reviews** (Claude reviewed all Codex work; Codex reviewed Claude's): 12 findings fixed in `wave4-fixes` (merged):
+  colour locks now toggled (legend right-click / stick menu, session only) and enforced on every edit; PlantMany rollback no
+  longer touches undo/redo; radial re-resolves (area,id) at pick; mod keys skipped while ImGui text input is active; design vehicle
+  setting clears the button pick; original cut/fill falls back to current ground and waits for capture; remaining volumes treat
+  in-tolerance cells as done; UNFINISHED overlay capped; ramp stretches replace overlapping ones, NextFrom skips edited; midpoint
+  snaps get join-angle checks; locks after a snap drop the snap; validation reports too-tight/too-sharp bends (`align.h` fitR). W4-01..10.
+- Still open from the reviews (not fixed): profile uses chords (curved roads differ from volumes/overlay); `map_perf_test` is synthetic
+  (does not exercise `mapview::Draw`); preflight spacing check is O(n^2); legend does not show which colours are locked.
+- **Verification on `6d02498`:** build OK; `run_tests.bat` 0 failed; `mapview_test` 520/520; `playtest_integration` RR4/RR5 pass;
+  `python -I -m unittest discover -s tools/tests` OK.
+- **Next:** install `6d02498` (game closed; zip/tar per RELEASING.md) and play through TESTING.md W1G-, W2G-, W3C-, W3O-, W3G-, W4- and DD- items.
 
 ## 2026-12-15 08:40: map drop-down toolbar on main (`0894647`, from the "Map Menus and Pad Settings" thread)
 
