@@ -553,6 +553,7 @@ static void WriteGrid(Grid g) {
 static uintptr_t g_site = 0; static ULONGLONG g_siteSince = 0;   // when this site was loaded
 static double g_anchorX = 0, g_anchorZ = 0; static bool g_anchor = false;
 static eg::Job g_eg; static std::string g_egFile; static bool g_egOn = false, g_egLoaded = false;   // the original ground
+static bool g_egLoading = false;                              // async save io: the snapshot is being read (no snapshot yet)
 static unsigned g_egRev = 0;                                // bumped when LoadEg swaps the grid in (the HUD caches its coverage)
 static bool OriginalGround(uintptr_t site, float x, float z, float* y);
 static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* out);
@@ -870,10 +871,10 @@ static void VolumesKey() {
     g_vol.SetExact(exact); g_volCurrent.SetExact(exact);
     pr.tolerance = g_map.tolerance; g_volParams = pr; g_volParams.remaining = true;   // the current job: what is left to do
     g_volOrigWait = false;
-    if (g_egOn) {                                             // capturing the original ground: measure the original after it
+    if (g_egOn || g_egLoading) {
         if (!g_volCurrent.Start(g_proj.d, g_volParams)) { Say("Volumes: nothing to measure"); g_volOn = false; return; }
         g_vol.Cancel(); g_volOrigWait = true; g_volOn = true; g_volSig = DesignSig();
-        Say("Volumes: the original ground is being captured; the original cut and fill start when it is done");
+        Say("Volumes: waiting for the original ground before calculating original cut and fill");
         return;
     }
     if (!g_vol.Start(g_proj.d, pr)) { Say("Volumes: %s", g_vol.Result().error.empty() ? "nothing to measure" : g_vol.Result().error.c_str()); g_volOn = false; return; }
@@ -887,8 +888,8 @@ static void StepVolumes(uintptr_t site) {
     auto inside = [&](float x, float z) { return !rect || (x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1); };
     // the original estimate reads the captured original ground; while a capture runs the grid is half written, so it
     // waits (and a running one is dropped) and starts again when the capture is done
-    if (g_egOn && !g_volOrigWait) { g_vol.Cancel(); g_volOrigWait = true; }
-    if (g_volOrigWait && !g_egOn) {
+    if ((g_egOn || g_egLoading) && !g_volOrigWait) { g_vol.Cancel(); g_volOrigWait = true; }
+    if (g_volOrigWait && !g_egOn && !g_egLoading) {
         g_volOrigWait = false;
         vol::Params orig = g_volParams; orig.remaining = false;   // the original estimate is the whole earthwork
         if (!g_vol.Start(g_proj.d, orig)) Say("Volumes: %s", g_vol.Result().error.empty() ? "nothing to measure" : g_vol.Result().error.c_str());
@@ -2870,7 +2871,6 @@ static void EgIdWrite(const EgId& id) {
     Submit(g_bigQ, std::move(job));
 }
 static bool g_egStale = false;                                // the snapshot is from another version of this map: unused
-static bool g_egLoading = false;                              // async save io: the snapshot is being read (no snapshot yet)
 // What follows a successful load of the snapshot (the grid is already in g_eg): is it still this map's?
 static void EgLoaded(const eg::Grid& gr, bool haveWas, const EgId& was, const std::string* hash) {
     ml->Log(MOD, "original ground: %d x %d at %g m (%.0f%% captured) from %s", gr.nx, gr.nz, gr.cell, gr.Coverage() * 100, g_egFile.c_str());
@@ -2894,6 +2894,8 @@ struct EgLoadRes { bool done = false, ok = false, haveWas = false; unsigned seri
 static EgLoadRes g_egLoadRes;                                 // under g_lk
 static unsigned g_egLoadSerial = 0;
 static void EgLoadAsync() {
+    // A load can start and finish between volume steps.
+    if (g_volOn) { g_vol.Cancel(); g_volOrigWait = true; }
     g_egLoading = true;
     const unsigned serial = g_egLoadSerial;
     const std::string file = g_egFile, idFile = EgIdFile(), sourceAbs = ReadSite().sourceAbs;
