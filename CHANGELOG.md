@@ -12,6 +12,9 @@
   loop tidies the order to the shortest way round (twice within 4 s: an ordinary road again); **Ctrl+Num1** swaps
   a stick with the next one. Moving sticks never re-sorts a loop. A stick added later goes
   between its nearest neighbours on the loop. Kept per save (`<save>_loops.txt` beside the curve radii).
+- Loops and the Wave 1-4 tools: CHECK DESIGN checks a loop's closing leg and every stick as a bend, and looks for no
+  road ends on it; PROFILE runs round to the first stick again; New Road won't continue a loop's colour (it has no
+  end) and snaps to its closing leg; a ramp on a loop needs RAMP FROM / TO. A locked colour refuses the loop keys.
 - **Blades follow curves is on by default:** the game's grade-hold button alone now follows the mod's curves,
   banks and loops; **Numpad +** switches back to the game's straight lines between sticks. A saved `off` in
   `mod_configs\survey_design.ini` still wins: set it to `on` there (or press Numpad +).

@@ -322,26 +322,6 @@ Flower Hill, a road colour with a bend.
 - [x] RX2. Import it (Ctrl+J twice) into another save: the bends show the same radii (slip / map card).
 - [x] RX3. `stakeout from = design`, `design file` = that `.dtdesign` (or `.sticks.csv`): it loads, with its radii.
 
-## Loop roads and full-length road edges (branch `closed-loop`; built + unit-tested, not yet tried)
-
-Settings: `blades follow curves = on`, `road curves = on`. Record `road width m` and `bank percent`.
-
-- [ ] LR1 Eight or more sticks of one road colour in a ring. Before: the mod's line and the map cut across or veer.
-      Ctrl+Num7 on a stick: the slip says it is a loop in placing order; the map and world close the ring, every
-      stick has a curve, the numbers run round it.
-- [ ] LR2 Place the sticks out of order: Ctrl+Num7 says the order crossed itself and tidies it. Ctrl+Num7 on a
-      loop tidies again. Ctrl+Num1 swaps one stick with the next (numbers change).
-- [ ] LR3 A dozer with the grade hold on that colour (and on Nearest) follows the loop all the way round, including
-      the far side the game's own road cuts across (FOLLOWING CURVES lamp; log "answered by the curves" grows).
-- [ ] LR4 Add a stick on the loop: it slots in between its neighbours. Delete one: the loop closes past it.
-- [ ] LR5 Save, quit to the menu, load the save: still a loop, same order (`<save>_loops.txt`). Save as: the file follows.
-- [ ] LR6 Ctrl+Num7 twice within 4 s on a loop: an ordinary road (the game's order). Num/ on a loop is refused with the RAMP hint.
-- [ ] LR8 First try (2026-12-15, valley_3): closing worked; then Shift+Ctrl+Num7 turned the loop OFF (Num Lock:
-      Shift+Num7 reaches Windows as Home with Shift let go), so moves re-linked by the game's distance order.
-      Fixed: no Shift; Ctrl+Num7 on a loop tidies, twice in 4 s turns it off; log + journal "loop" events.
-- [ ] LR7 Road edges (cut / fill colours) run along straights as well as curves, on the map and in the world; frame
-      time near a long road stays as before.
-
 ## Map closing (new; not yet tried)
 - [x] MC1. Map in EDIT with MOVE ALL on and CLEAR armed: close with the red X. Reopen: view mode, MOVE ALL off,
       CLEAR not armed. Same with the map key (Ctrl+M) and while dragging a stick (the stick is dropped, not moved).
@@ -827,3 +807,35 @@ layers ground, design, contours, tint). Only with `playtest mode` = benchmark, r
 - [ ] HL-4. Blame the 0.2-0.8 s hitches: if they show as "game" (mod under a tenth of the frame), the mod is cleared;
       if "mod", note the largest part and file it as the next perf fix.
 - [ ] HL-5. Opening a save / F8 capture during a hitch: `io_ms` / `capture_ms` show the file work in that frame.
+
+## Wave 5: loop roads (branch `w5/closed-loop`; built + unit-tested, not yet tried in game)
+
+Replaces the older "Loop roads" checks (LR1-LR8 of branch `closed-loop`; LR8 was the Shift+Num7 Num Lock bug, fixed).
+Settings: `stakeout from = sticks`, `road curves = on`, `blades follow curves` left at its new default (**on**).
+Record `road width m` and `bank percent`. Keys: **Ctrl+Num7** `loop road`, **Ctrl+Num1** `loop stick later`.
+
+- [ ] LP-1 Eight or more sticks of one road colour placed round a ring. Before: the mod's line cuts across or veers.
+      Ctrl+Num7 on one of them: the slip says it is a loop in placing order; map and world close the ring, every
+      stick has a curve, the numbers run round it, the road edges join up where the ring closes.
+- [ ] LP-2 Place a ring out of order: Ctrl+Num7 says the order crossed itself and takes the shortest way round.
+      Ctrl+Num7 on a loop: "tidied" / "already tidy". Ctrl+Num1: the stick swaps with the next one (numbers change).
+- [ ] LP-3 Ctrl+Num7 twice within 4 s on a loop: an ordinary road again (the game's order). With Num Lock on and off.
+      Plain Num7 / Num1 still step to the previous stake / next colour; with Ctrl held they don't.
+- [ ] LP-4 A fresh install (no `blades follow curves` in the ini): the map Settings panel shows it **on**; a dozer with
+      the grade hold on the loop's colour follows the loop all the way round (FOLLOWING CURVES lamp). Num+ turns it
+      off and the dozer goes back to the game's straight lines.
+- [ ] LP-5 Add a stick on the loop (game stick tool or the map's New Road into another colour, then not): a new stick
+      in the loop's colour slots in between its neighbours. Delete one (Ctrl+Num0 / the panel): the loop closes past it.
+      Undo the delete: the stick comes back in the same place round the loop.
+- [ ] LP-6 Save, quit to the menu, load: still a loop, same order (`<save>_loops.txt` beside `_curve_radii.txt`).
+      Save as: the file follows. A new game's first save: `unsaved_loops.txt` moves to the save's name.
+- [ ] LP-7 CHECK DESIGN on a loop: a steep closing leg (last stick to first) is flagged; no "ends ... without joining"
+      for the loop; every stick checked against the vehicle's turn. Another road ending near the loop still is.
+- [ ] LP-8 PROFILE of a loop: runs from R1 round to R1 again at the loop's length (the closing leg is the last span).
+- [ ] LP-9 New Road with the loop's colour picked: refused ("is a loop road: it has no end to continue"). In another
+      colour, the pen snaps to the loop's closing leg (centreline / midpoint); R1 and the last stick snap as sticks,
+      not road ends. Dragging the first or last stick in EDIT shows rubber bands to both neighbours round the loop.
+- [ ] LP-10 Num/ (ramp) on a loop with no RAMP FROM / TO: refused with the RAMP hint. With FROM and TO marked: ramps
+      between them along the loop's order (not across the seam). A locked colour refuses Ctrl+Num7 / Ctrl+Num1.
+- [ ] LP-11 Road edges (cut / fill colours) run along straights too, not only banked curves, on the map and in the
+      world; frame time near a long road stays as before (hitch log: no new `mod` spikes).
