@@ -737,10 +737,10 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 - W1G-02: not yet tried in game - check grading half-width and banked road width change independently and survive reload.
 - W1G-03: not yet tried in game - rebind map and help, check slip hints, and toggle Num Lock with numpad bindings.
 
-- W3C-01: not yet tried in game — open the map, press Check design; confirm findings are grouped Error / Warning / Advisory, and load an imported design with two sticks under 0.5 m apart (a drag or snap cannot make the gap) to see a gap error naming both.
-- W3C-02: not yet tried in game — click a finding: its sticks should select (two or more become a multiple selection) and the map centres on them; edit a stick and confirm the list updates without a stutter.
-- W3C-03: not yet tried in game — build a road steeper than Grade max, and a bend under the design vehicle's minimum radius; check the grade warning, and that the bend finding says "vehicle limits not verified in game".
-- W3C-04: not yet tried in game — end a road 2 m short of another colour's road (near miss) and at a different height (height mismatch); check each is reported, and a clean join is not.
+- W3C-01: not yet tried in game â€” open the map, press Check design; confirm findings are grouped Error / Warning / Advisory, and load an imported design with two sticks under 0.5 m apart (a drag or snap cannot make the gap) to see a gap error naming both.
+- W3C-02: not yet tried in game â€” click a finding: its sticks should select (two or more become a multiple selection) and the map centres on them; edit a stick and confirm the list updates without a stutter.
+- W3C-03: not yet tried in game â€” build a road steeper than Grade max, and a bend under the design vehicle's minimum radius; check the grade warning, and that the bend finding says "vehicle limits not verified in game".
+- W3C-04: not yet tried in game â€” end a road 2 m short of another colour's road (near miss) and at a different height (height mismatch); check each is reported, and a clean join is not.
 
 ## Map: drop-down toolbar and selection fixes (2026-12-15, branch map-fixes-0815; built + unit-tested, not yet tried in game)
 
@@ -764,34 +764,34 @@ text cut off, pad settings only in the ini.
 
 ### W3 OpenAI C: interactive road profile
 
-- W3O-01 — not yet tried in game: open Profile for a road; check original, current and proposed lines, cut/fill shading, grades and chainage.
-- W3O-02 — not yet tried in game: click a profile marker and confirm the map selects the same stick; try a pad or no selection.
-- W3O-03 — not yet tried in game: drag a marker vertically, then use + and -; verify heights, one undo/redo step per action, and locked colours refuse edits.
-- W3O-04 — not yet tried in game: change the ground or select another road and confirm the profile refreshes.
+- W3O-01 â€” not yet tried in game: open Profile for a road; check original, current and proposed lines, cut/fill shading, grades and chainage.
+- W3O-02 â€” not yet tried in game: click a profile marker and confirm the map selects the same stick; try a pad or no selection.
+- W3O-03 â€” not yet tried in game: drag a marker vertically, then use + and -; verify heights, one undo/redo step per action, and locked colours refuse edits.
+- W3O-04 â€” not yet tried in game: change the ground or select another road and confirm the profile refreshes.
 
 - W3O-20 (not yet tried in game): Apply marked and whole-road ramps; verify labelled stretches on the map and profile, and start the next ramp from the previous end.
 - W3O-21 (not yet tried in game): Save, reload, save-as and first-save migration preserve stretches per save; moving, changing or removing a stick and undoing a ramp show edited stretches. Verify guests do not prune them.
 
 ### W3G: Civil 3D preflight
 
-- W3G-01: not yet tried in game — compare a preflighted LandXML road and pad with the in-game design-file view and planted sticks.
-- W3G-02: not yet tried in game — compare spacing and capacity warnings with sticks skipped during planting, including existing colours.
-- W3G-03: not yet tried — check a real Civil 3D curve, missing elevation and site extent against the reported findings.
+- W3G-01: not yet tried in game â€” compare a preflighted LandXML road and pad with the in-game design-file view and planted sticks.
+- W3G-02: not yet tried in game â€” compare spacing and capacity warnings with sticks skipped during planting, including existing colours.
+- W3G-03: not yet tried â€” check a real Civil 3D curve, missing elevation and site extent against the reported findings.
 
 ### W4 review fixes
 
-- W4-01 — not yet tried in game: lock a colour (right-click its legend name, or the stick menu's Lock item); then try Add, Move, Delete, Clear, Move all, the ramp, a typed height, the raise/lower keys and the radial menu on it. Each is refused with a message; Clear all skips the locked colour; unlock lifts it (locks reset on reload).
-- W4-02 — not yet tried in game: NEW ROAD / NEW PAD where the game refuses a point part-way (a stick 0.5 m away that the mod could not see): the planted points come back, the undo and redo history are untouched, and the message names any that could not be taken back.
-- W4-03 — not yet tried in game: open the radial menu on a stick, delete or move it from the map or another key, then pick an entry: it cancels with a message. In a design file (no live sticks) the radial menu does nothing.
-- W4-04 — not yet tried in game: click a text setting in SETTINGS and type with the numpad: no height typing, selection or edit keys fire.
-- W4-04b — not yet tried in game (`w5/imgui-context`): start the game and load a save with the slip hidden and no design (nothing of the mod on screen), then a save with sticks: no crash on the first frame; W4-04 still holds. (Before: `Update` read ImGui before the context was bound.)
-- W4-05 — not yet tried in game: change "design vehicle" in SETTINGS after using the map's vehicle button: the VEHICLE footprint follows the setting.
-- W4-06 — not yet tried in game: with volumes on, start an original-ground capture: the original cut/fill wait and restart when it finishes; the REFRESH button after changing the design remeasures or says why not.
-- W4-07 — not yet tried in game: UNFINISHED overlay on a huge design stays smooth; REMAINING cut/fill drop to 0 where the ground is within the tolerance.
-- W4-08 — not yet tried in game: apply a ramp over a road already ramped: the old overlapping stretch is replaced (no duplicate in the list); applying the same ramp twice adds nothing.
-- W4-09 — not yet tried in game: NEW ROAD with the length/bearing/height lock moving a snapped point: the snap marker drops to the cursor and no join is claimed; a midpoint snap refuses a shallow join like a centreline does.
-- W4-09b — not yet tried in game (`w5/pen-locks`): NEW ROAD, place a point, point at the map 10 m away, then click each Lock button on the toolbar: it locks the value the preview showed (not 0.50 m / 0 % / H 0.00 / 0 deg). Before any preview (or after Back), a Lock click refuses with a note.
-- W4-10 — not yet tried in game: CHECK lists a too-tight or too-sharp road bend against the design vehicle.
+- W4-01 â€” not yet tried in game: lock a colour (right-click its legend name, or the stick menu's Lock item); then try Add, Move, Delete, Clear, Move all, the ramp, a typed height, the raise/lower keys and the radial menu on it. Each is refused with a message; Clear all skips the locked colour; unlock lifts it (locks reset on reload).
+- W4-02 â€” not yet tried in game: NEW ROAD / NEW PAD where the game refuses a point part-way (a stick 0.5 m away that the mod could not see): the planted points come back, the undo and redo history are untouched, and the message names any that could not be taken back.
+- W4-03 â€” not yet tried in game: open the radial menu on a stick, delete or move it from the map or another key, then pick an entry: it cancels with a message. In a design file (no live sticks) the radial menu does nothing.
+- W4-04 â€” not yet tried in game: click a text setting in SETTINGS and type with the numpad: no height typing, selection or edit keys fire.
+- W4-04b â€” not yet tried in game (`w5/imgui-context`): start the game and load a save with the slip hidden and no design (nothing of the mod on screen), then a save with sticks: no crash on the first frame; W4-04 still holds. (Before: `Update` read ImGui before the context was bound.)
+- W4-05 â€” not yet tried in game: change "design vehicle" in SETTINGS after using the map's vehicle button: the VEHICLE footprint follows the setting.
+- W4-06 â€” not yet tried in game: with volumes on, start an original-ground capture: the original cut/fill wait and restart when it finishes; the REFRESH button after changing the design remeasures or says why not.
+- W4-07 â€” not yet tried in game: UNFINISHED overlay on a huge design stays smooth; REMAINING cut/fill drop to 0 where the ground is within the tolerance.
+- W4-08 â€” not yet tried in game: apply a ramp over a road already ramped: the old overlapping stretch is replaced (no duplicate in the list); applying the same ramp twice adds nothing.
+- W4-09 â€” not yet tried in game: NEW ROAD with the length/bearing/height lock moving a snapped point: the snap marker drops to the cursor and no join is claimed; a midpoint snap refuses a shallow join like a centreline does.
+- W4-09b â€” not yet tried in game (`w5/pen-locks`): NEW ROAD, place a point, point at the map 10 m away, then click each Lock button on the toolbar: it locks the value the preview showed (not 0.50 m / 0 % / H 0.00 / 0 deg). Before any preview (or after Back), a Lock click refuses with a note.
+- W4-10 â€” not yet tried in game: CHECK lists a too-tight or too-sharp road bend against the design vehicle.
 
 ## Wave 5: hitch log (branch `w5/hitch-log`; built + unit-tested, not yet tried in game)
 
@@ -950,3 +950,19 @@ stick-to-stick chords. Curves off: as before.
 - [ ] R3-1. With legacy map radii present and no save radii file, give the save its own curve bank; reload and verify the save bank is used. Remove the save bank and verify the legacy bank is used instead.
 - [ ] R3-2. In New Road, place two points and preview another; click Reverse, then Lock Length, Grade or Bearing with the cursor off the map. Verify stale values are refused until a new preview is shown.
 - [ ] R3-3. As a multiplayer guest, type a selected stick's current height. Verify the host-only refusal remains visible and the stick is unchanged. Repeat while an import or clear is in progress.
+
+
+## Wave 6: round-1 fixes (locks and guests)
+
+- [ ] R1-1. Lock two colours present in a shared design, then import it. Verify the refusal names both colours and no existing or imported sticks change. Unlock them and verify the import works.
+- [ ] R1-2. Lock the first empty colour, then bake a road and use Curve sticks on a loop road. Verify each uses the next unlocked empty colour; when all empty colours are locked, verify each refuses.
+- [ ] R1-3. Select a locked road stick and change Radius and Bank using both the keys and radial menu. Verify each reports the lock and leaves the bend unchanged.
+- [ ] R1-4. As host, save a ramp and record the contents of the save's `_ramps.txt`. Join as a guest and trigger a stretch to be marked edited; verify the in-memory status updates but the file remains unchanged. Repeat after reloading as host to verify host saves still work.
+
+
+## Wave 6: round-1 fixes (capture, radial, undo locks)
+
+- [ ] R1-5. Finish a volumes run, then capture or re-take original ground. Verify original cut/fill runs again after capture and reflects the new ground; repeat with volumes already running and with a short capture.
+- [ ] R1-6. Hold select to open the first-person radial on a stick; move the aim and cursor over an ImGui window, then pick an action. Verify the menu stays open and acts on the original stick. Verify mouse capture blocks opening a new menu.
+- [ ] R1-7. Edit sticks, lock a touched colour, and undo. Verify the colour is named and neither stack nor sticks change. Unlock and undo; lock again and verify redo is refused, then unlock and redo. Repeat with a multi-colour step.
+- [ ] R1-8. Exercise level with a NaN target in the integration rig: it levels to the first selected height; infinity is refused.

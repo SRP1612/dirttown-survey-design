@@ -22,6 +22,9 @@ int main() {
         check(Keep(c, t, AimMoved(anchor, {0.05,0,1})) == Ref{2,2}, "a real turn resets to the nearest");
         check(Keep(c, Ref{9,9}, false) == Ref{2,2} && Keep({}, Ref{1,2}, false) == Ref{-1,0}, "lost target resets");
     }
+    check(Enabled(false, false, true, false, true), "mouse capture does not cancel open radial");
+    check(!Enabled(false, false, true, false, false), "mouse capture blocks opening");
+    check(Target(c, Ref{1,2}, true, true, true) == Ref{1,2}, "open radial freezes target");
     Hold h;
     check(h.Update(true,0,0.25)==Gesture::None && h.Update(false,0.2,0.25)==Gesture::Tap, "tap");
     check(h.Update(true,1,0.25)==Gesture::None && h.Update(true,1.25,0.25)==Gesture::Open && h.Update(false,1.3,0.25,true,true)==Gesture::Pick, "hold and pick");

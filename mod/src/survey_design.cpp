@@ -805,7 +805,7 @@ static void StepVolumes(uintptr_t site) {
     auto inside = [&](float x, float z) { return !rect || (x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1); };
     // the original estimate reads the captured original ground; while a capture runs the grid is half written, so it
     // waits (and a running one is dropped) and starts again when the capture is done
-    if (g_egOn && g_vol.Running()) { g_vol.Cancel(); g_volOrigWait = true; }
+    if (g_egOn && !g_volOrigWait) { g_vol.Cancel(); g_volOrigWait = true; }
     if (g_volOrigWait && !g_egOn) {
         g_volOrigWait = false;
         vol::Params orig = g_volParams; orig.remaining = false;   // the original estimate is the whole earthwork
@@ -1203,6 +1203,7 @@ static void UndoRedo(bool redo) {
         if (session::record) evidence::Event(redo ? "redo_empty" : "undo_empty");
         Say(redo ? "Nothing to redo" : "Nothing to undo"); return;
     }
+    for (const auto& w : stack.At(stack.Size() - 1)) if (RefuseLocked(w.area, redo ? "Redo" : "Undo")) return;
     if (!g_areas) { Say("%s: needs live sticks (the step is kept)", redo ? "Redo" : "Undo"); return; }   // else every stick reads as gone and the step is lost
     bool rebuild[8] = {};
     struct Ops {                                              // undo.h's UndoTop: the order, refused plants kept, the id remap
@@ -1469,6 +1470,14 @@ static void StepClearAll() {
     if (g_clearAt >= g_clearOps.size()) EndClearAll(false);
 }
 
+// Find an empty, editable destination for generated sticks.
+static int FreeColour() {
+    bool used[8] = {};
+    for (auto& ft : g_design.f) if (ft.area >= 0 && !ft.pts.empty()) used[ft.area & 7] = true;
+    for (int a = 0; a < 8; a++) if (!used[a] && !Locked(a)) return a;
+    return -1;
+}
+
 // Plants a stick on every ring of the selected road's curves, in the first colour with no sticks, through the game's
 // own stick edit (validated, logged, rebuilt; a ring within the game's 0.5 m of another stick is skipped). One undo
 // step pulls them all again.
@@ -1478,11 +1487,8 @@ static void PlaceCurveSticks(size_t fi) {
     const align::Alignment* al = nullptr;
     for (auto& a : g_align) if (a.feature == fi) al = &a;
     if (!al || al->rings.empty()) { Say("Curve sticks: select a road stick that has a curve (rings)"); return; }
-    bool used[8] = {};
-    for (auto& ft : g_design.f) if (ft.area >= 0 && !ft.pts.empty()) used[ft.area & 7] = true;
-    int t = -1;
-    for (int a = 0; a < 8 && t < 0; a++) if (!used[a]) t = a;
-    if (t < 0) { Say("Curve sticks: every colour has sticks; clear one first"); return; }
+    int t = FreeColour();
+    if (t < 0) { Say("Curve sticks: no unlocked empty colour; clear or unlock one first"); return; }
     std::vector<stake::P> all;
     for (auto& ft : g_design.f) for (auto& q : ft.pts) all.push_back(q);
     std::vector<Was> undo; int skipped = 0;
@@ -1568,6 +1574,7 @@ static void SaveMapWindow() {
 }
 static void SaveStretches() {
     session::Timer timer{session::costs.io};
+    if (Guest()) return;
     const std::string file = SaveFile("_ramps.txt"); if (file.empty()) return;
     MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
     const std::string tmp = file + ".tmp", data = stretches::Serialize(g_stretches);
@@ -2043,6 +2050,12 @@ static void StartImport() {
     for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = false; }
     bool in[8] = {}; bool road[8] = {};
     for (auto& k : g_imp.sticks) { in[k.colour] = true; road[k.colour] = k.road; }
+    std::string locked;
+    for (int a = 0; a < 8; a++) if (in[a] && Locked(a)) {
+        if (!locked.empty()) locked += ", ";
+        locked += stake::kStickCol[a];
+    }
+    if (!locked.empty()) { Say("Import refused: locked colours: %s", locked.c_str()); return; }
     for (int a = 0; a < 8; a++) {                              // each colour: its old sticks out, then the file's in
         if (!in[a]) continue;
         Area ar[8] = {};
@@ -2093,11 +2106,8 @@ static void BakeRoad(size_t fi) {
     for (size_t i = 0; i < g_align.size(); i++) if (g_align[i].feature == fi) ai = i;
     if (ai >= g_align.size() || ai >= g_bank.size() || g_bank[ai].el.empty()) { Say("Bake: select a stick of a road with 3 or more sticks (road curves on)"); return; }
     const align::Alignment& al = g_align[ai]; const bank::Surface& bs = g_bank[ai];
-    bool used[8] = {};
-    for (auto& ft : g_design.f) if (ft.area >= 0 && !ft.pts.empty()) used[ft.area & 7] = true;
-    int t = -1;
-    for (int a = 0; a < 8 && t < 0; a++) if (!used[a]) t = a;
-    if (t < 0) { Say("Bake: every colour has sticks; clear one first (the bake needs an empty colour for its pad)"); return; }
+    int t = FreeColour();
+    if (t < 0) { Say("Bake: no unlocked empty colour; clear or unlock one first (the bake needs an empty colour for its pad)"); return; }
     bake::Options o; o.width = g_roadWidth;
     // a tied end starts / stops on the other road at its curve's PC / PT (or at the stick): not along the other road
     if (al.tieStart && !al.bends.empty()) {
@@ -2731,6 +2741,7 @@ static void StepEg(uintptr_t site) {
     g_eg.Step([site](float x, float z, float* y) { return DtGround(site, x, z, y) && std::isfinite(*y); }, 6000, 3.0);
     if (g_eg.Running()) return;
     g_egOn = false;
+    if (g_volOn) { g_vol.Cancel(); g_volOrigWait = true; } // capture may start and finish between volume steps
     const eg::Grid& gr = g_eg.Result();
     std::string err;
     if (!g_eg.Error().empty()) Say("Original ground: %s", g_eg.Error().c_str());
@@ -2908,7 +2919,7 @@ static void Update(uintptr_t site) {
     if (g_live && !g_pruneAt) {
         static uint64_t stretchSig = 0; static size_t stretchCount = 0;
         uint64_t sig = g_liveSig;
-        if (g_stretchesDirty || sig != stretchSig || stretchCount != g_stretches.size()) { g_stretchesDirty = false; stretchSig = sig; stretchCount = g_stretches.size(); if (stretches::MarkEdited(g_stretches, g_design)) SaveStretches(); }
+        if (g_stretchesDirty || sig != stretchSig || stretchCount != g_stretches.size()) { g_stretchesDirty = false; stretchSig = sig; stretchCount = g_stretches.size(); if (stretches::MarkEdited(g_stretches, g_design) && !Guest()) SaveStretches(); }
     }
     if (g_pickArea >= 0) {                                    // a road re-sorts after a move: keep the moved stick selected
         size_t i = 0;
@@ -3739,7 +3750,7 @@ static void ChangeHeights(const std::vector<selection::StickRef>& refs, bool lev
     int lockedN = 0;
     const auto batch = BatchSticks(refs, g_lockedColours, &lockedN);
     if (lockedN) { Say("Edit refused: %d stick(s) are in a locked colour", lockedN); return; }
-    if (batch.empty() || !std::isfinite(value)) return;
+    if (batch.empty() || (!std::isfinite(value) && !(level && std::isnan(value)))) return;
     std::vector<HeightTo> to;
     const double target = level && std::isnan(value) ? selection::LevelHeight(batch) : value;
     for (auto& s : batch) to.push_back({s.ref.area, s.idx, s.ref.id, level ? target : s.y + value});
@@ -3937,6 +3948,8 @@ static void MapEdit(const mapview::MapEvent& e) {
     case mapview::MapEvent::RampApply: ApplyRamp(); return;
     case mapview::MapEvent::PlantMany: PlantMany(e); return;
     case mapview::MapEvent::Radius: case mapview::MapEvent::Bank: {
+        const auto selected = BatchSticks(e.refs, 0);
+        if (selected.size() == 1 && RefuseLocked(selected[0].ref.area, e.kind == mapview::MapEvent::Radius ? "Radius" : "Bank")) return;
         const auto f = BatchSticks(e.refs, g_lockedColours);
         if (f.size() != 1 || g_design.f[f[0].feature].pad) { Say("Bend: select one road stick"); return; }
         if (e.kind == mapview::MapEvent::Radius) BendRadiusStep(f[0].feature, f[0].point, e.x > 0);
@@ -4191,7 +4204,7 @@ static bool g_fpCycleHeld = false, g_fpCycleLatch = false;
 static fpselect::Vec g_fpLastForward{0,0,0};
 static void FirstPerson(uintptr_t site) {
     ImGuiIO& io = ImGui::GetIO();
-    const bool enabled = !g_mapOpen && !mpown::PanelOpen() && !io.WantCaptureMouse && !g_typing;
+    const bool enabled = fpselect::Enabled(g_mapOpen, mpown::PanelOpen(), io.WantCaptureMouse, g_typing, g_fpOpen);
     const bool select = ml->KeyHeld(MOD, "select target") != 0;
     const bool cycle = ml->KeyHeld(MOD, "cycle target") != 0;
     const bool clear = ml->KeyPressed(MOD, "clear target") != 0;
@@ -4207,12 +4220,10 @@ static void FirstPerson(uintptr_t site) {
     const fpselect::Vec aim{v.f[0],v.f[1],v.f[2]};
     const bool movedAim = candidates.empty() || fpselect::AimMoved(g_fpLastForward, aim);
     const fpselect::Ref was = g_fpTarget;
-    if (candidates.empty()) g_fpTarget = {-1,0};
-    else if (cycle && !g_fpCycleHeld) g_fpTarget = fpselect::Cycle(candidates, g_fpTarget);
-    else g_fpTarget = fpselect::Keep(candidates, g_fpTarget, movedAim);
-    if (!candidates.empty() && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
+    g_fpTarget = fpselect::Target(candidates, g_fpTarget, movedAim, cycle && !g_fpCycleHeld, g_fpOpen);
+    if (!g_fpOpen && !candidates.empty() && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
     g_fpCycleHeld = cycle;
-    if (cycle) g_fpCycleLatch = true;
+    if (cycle && !g_fpOpen) g_fpCycleLatch = true;
     if (!select && !cycle) g_fpCycleLatch = false;
     // select the target by (colour, id) as the design is now; false when there is none or it no longer exists
     auto choose = [&]() -> bool {
