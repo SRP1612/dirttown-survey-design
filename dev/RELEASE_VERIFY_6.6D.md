@@ -7,13 +7,14 @@ Docs against code, no game. Nothing here was tried in game. Versions were **not*
 | Check | Result |
 |---|---|
 | `mod\build.bat` | built `build\survey_design.dll` |
-| `mod\tests\run_tests.bat` | TESTS_RESULT |
-| `mod\tests\playtest_integration.bat` | PLAYTEST_RESULT |
+| `mod\tests\run_tests.bat` | all passed, 0 failed (mapview 603/0, map_draw_perf 20/0, volumes 20/20) |
+| `mod\tests\playtest_integration.bat` | ok, RR4 pass, RR5 pass |
 | Keys: every `[[setting]]` key in `mod/mod.toml` (39) against the KEYS.md and GUIDE section 10.2 tables (name and default) | all 39 match, none missing |
 | Defaults and ranges in GUIDE 10.1 against `mod.toml`, `settings_spec.h`, the clamps in `survey_design.cpp` (~3126-3152) and `turn.h` (`Make`, `MakeGrades`) | all match |
 | Vehicle table (sizes) against `turn.h` presets | match |
 | CHECK DESIGN thresholds (1 m, 3 m, 0.15 m, 2 m, 3 sticks, 40 per code) against `validate.h` | match |
 | Map shortcuts (Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z, Esc, Delete, Tab, Backspace, Enter, Ctrl+wheel, Ctrl+Shift+click) | present in `mapview.h` |
+| `python -I -m unittest discover -s tools/tests` | OK |
 | Doc links, anchors, images (`python -I dev\release_gate.py --no-tests`) | ok |
 | Route and TESTING ids | all 75 ids in `0.8.3-route.md` exist in `TESTING.md` |
 | Guest gate | `CanEdit()` is the first line of `BendRadiusStep` / `BendBankStep` (`survey_design.cpp:2598`, `2617`); keys, radial and map buttons all reach them (`2781`, `4243`); `SaveRadii` / `SaveBank` / `SaveLocks` / `SaveStretches` return for a guest. GUIDE section 9's 6.6D marker is resolved |
