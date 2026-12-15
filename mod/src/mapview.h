@@ -432,6 +432,7 @@ struct MapState {
     Grid ground, groundNext, design, designNext;
     uint64_t designHash = 0, designNextHash = 0;
     vol::Surface surf; uint64_t surfHash = 0;            // the proposed surface the design grid is sampled from
+    vol::Surface::Row designRow; uint64_t designRowSurf = 0;   // the fill's current row (kept across frames: its vectors keep their capacity, and a row cut off by the frame budget carries on); valid while designRowSurf == surfHash
     uint64_t groundGen = 0;                              // bumped when the ground grid changes (side slopes follow it)
     std::vector<contour::Seg> egSegs, fgSegs, cfSegs;    // existing, finished, and cut / fill contours
     double egWant = 0, fgWant = 0, egStep = 0, fgStep = 0;   // interval asked for, and used
@@ -443,7 +444,7 @@ struct MapState {
     void Reset() {                                       // another site: forget the ground and the view
         ground = groundNext = design = designNext = Grid();
         egSegs.clear(); fgSegs.clear(); cfSegs.clear();
-        designHash = designNextHash = 0; surfHash = 0; groundGen++; egWant = fgWant = egStep = fgStep = cfWant = cfStep = 0;
+        designHash = designNextHash = 0; surfHash = 0; designRowSurf = 0; groundGen++; egWant = fgWant = egStep = fgStep = cfWant = cfStep = 0;
         egDirty = fgDirty = cfDirty = cfWasOrig = changed = false; refreshAt = 0; sincePartial = 0;
         placed = false; follow = true; cardRect = {}; settleFrames = 0; cacheKeyValid = false;
         drag = StickDrag(); all = AllDrag(); clearAllArm = false; profileDragging = false; events.clear();
@@ -777,14 +778,13 @@ inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, doub
         const vol::Ground ground = [&st](float x, float z, float* y) { double g; if (!st.ground.At(x, z, &g)) return false; *y = float(g); return true; };
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::duration<double, std::milli>(st.designMs);
         int budget = map_perf::Budget(st.designPerFrame, st.detail);
-        vol::Surface::Row row;
-        bool first = true;
+        vol::Surface::Row& row = st.designRow;
         do {
             st.designNext.Fill(1, [&](double x, double z) {
                 vol::Hit hit;
-                if (first || row.z != z) {
+                if (st.designRowSurf != st.surfHash || row.z != z) {   // a new row, or the surface changed (surfHash is never 0 here)
                     st.surf.PrepareRow(z, row);
-                    first = false;
+                    st.designRowSurf = st.surfHash;
                 }
                 if (!st.surf.AtRow(x, row, ground, &hit)) return std::numeric_limits<float>::quiet_NaN();
                 return float(hit.y);

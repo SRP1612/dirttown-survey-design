@@ -1,5 +1,6 @@
 // volumes_test.cpp - volumes.h against shapes with known answers (run_tests.bat)
 #include "../src/volumes.h"
+#include <algorithm>
 #include <array>
 #include <cstdio>
 
@@ -256,6 +257,100 @@ int main() {
         Check("remaining outside tolerance still counts", current.Result().total.cut > 0 && current.Result().total.fill > 0);
         Check("original unchanged", original.Result().total.cut == before.total.cut && original.Result().total.cells == before.total.cells && original.Result().total.missing == before.total.missing);
         Check("classify", vol::Classify(11, 10, .03) == vol::Grade::Cut && vol::Classify(9, 10, .03) == vol::Grade::Fill && vol::Classify(10, 10, .03) == vol::Grade::OnGrade && vol::Classify(NAN, 10, .03) == vol::Grade::Missing);
+        End();
+    }
+
+    {
+        // Surface::At is the reference; PrepareRow + AtRow (the map overlay's row-filtered path) must give the same
+        // bool, feature, slope, y, out, the same ground reads (x, z in order) and the same exact reads.
+        Begin("row-filtered AtRow == At: pads, roads, ties, rounded ends, ground, slopes, exact, boundaries");
+        stake::Design d;
+        stake::Feature trimmed = Feat("trimmed pad", true, {{30, 0, 12}, {40, 0, 12}, {40, 10, 12.5}, {30, 10, 12.5}, {60, 5, 14}});
+        trimmed.tri = {{0, 1, 2}, {0, 2, 3}};                 // the long triangle to the far stick is cut
+        trimmed.cut = {{1, 4, 2}};
+        d.f = {Rect("pad a", 0, 0, 10, 10, 11), Rect("pad b", 5, 5, 15, 12, 13), trimmed,
+               Feat("road over pad", false, {{-5, 5, 10.5}, {25, 5, 10.5}}),
+               Feat("bend", false, {{-10, 20, 11}, {30, 20, 12}, {30, 40, 12.5}}),
+               Feat("tie west", false, {{50, 30, 11}, {50, 50, 11}}), Feat("tie east", false, {{58, 30, 12}, {58, 50, 12}}),
+               Feat("diagonal", false, {{0, 50, 10}, {20, 58, 11.5}}),
+               Feat("loop", false, {{70, 0, 11}, {80, 0, 11.5}, {80, 8, 12}}), Rect("pad d", 90, 20, 94, 24, 12)};
+        d.f[8].closed = true;
+        d.f.push_back(Feat("single", false, {{-20, -10, 11}}));          // no legs
+        d.f.push_back(Feat("bad", false, {{NAN, 0, 11}, {5, 5, 11}, {9, 9, 11}}));   // a non-finite leg is dropped
+        const double RH = 4, REACH = 15;
+        std::vector<double> xs, zs;
+        for (double x = -30; x <= 100; x += 0.5) xs.push_back(x);
+        for (double z = -20; z <= 70; z += 0.5) zs.push_back(z);
+        for (auto& f : d.f)
+            for (auto& q : f.pts) {
+                if (!std::isfinite(q.x) || !std::isfinite(q.z)) continue;
+                for (double o : {0.0, 0.01, 1e-9, RH, RH + 1e-9, REACH, REACH + 1e-9, RH + REACH, RH + REACH + 1e-9, 0.01 + REACH, 0.01 + REACH + 1e-8, 0.01 + REACH + 1e-7}) {
+                    for (double sg : {-1.0, 1.0}) { xs.push_back(q.x + sg * o); zs.push_back(q.z + sg * o); }
+                }
+            }
+        xs.push_back(54); zs.push_back(40);                      // the tie roads' midline, and a point on it
+        std::sort(xs.begin(), xs.end()); xs.erase(std::unique(xs.begin(), xs.end()), xs.end());
+        std::sort(zs.begin(), zs.end()); zs.erase(std::unique(zs.begin(), zs.end()), zs.end());
+
+        struct Case { const char* name; double cut, fill; };
+        const Case slopeModes[] = {{"slopes off", 0, 0}, {"cut+fill", 2, 2}, {"fill only", 0, 2}, {"cut only", 1.5, 0}};
+        const int groundModes = 5;   // plane, false strip, NaN strip, no ground at all, a plane that crosses the pad heights
+        long compared = 0, bad = 0;
+        for (const auto& sm : slopeModes)
+            for (int gm = 0; gm < groundModes; gm++)
+                for (int ex = 0; ex < 2; ex++) {
+                    vol::Params p; p.roadHalf = RH; p.maxReach = REACH; p.cutSlope = sm.cut; p.fillSlope = sm.fill;
+                    vol::Surface s; s.Set(d, p);
+                    if (ex) s.SetExact([](int f, double x, double z, double* y) {
+                        if (f < 3) return false;                         // pads: no exact height
+                        if (x > 60 && x < 62) { *y = NAN; return true; }   // a NaN answer falls back to the line's height
+                        *y = 11.25 + 0.01 * x - 0.005 * z + f * 0.01; return true;
+                    });
+                    std::vector<float> readsAt, readsRow;
+                    auto base = Plane(11.5, 0.05, 0.02);
+                    auto make = [&](std::vector<float>* log) -> vol::Ground {
+                        if (gm == 3) return vol::Ground();
+                        return [&base, gm, log](float x, float z, float* y) {
+                            log->push_back(x); log->push_back(z);
+                            if (gm == 1 && x >= 20 && x <= 25) return false;
+                            if (gm == 2 && z >= 12 && z <= 16) { *y = NAN; return true; }
+                            if (gm == 4) { *y = 12 + 2 * std::sin(0.3 * x) * std::cos(0.2 * z); return true; }
+                            return base(x, z, y);
+                        };
+                    };
+                    const vol::Ground gAt = make(&readsAt), gRow = make(&readsRow);
+                    vol::Surface::Row row;                                // one Row for the whole sweep, as the overlay will keep it
+                    for (size_t zi = 0; zi < zs.size(); zi++) {
+                        const double z = zs[zi];
+                        s.PrepareRow(z, row);
+                        for (int pass = 0; pass < 2; pass++)              // left to right, then right to left on the same prepared row
+                            for (size_t k = 0; k < xs.size(); k++) {
+                                const double x = pass ? xs[xs.size() - 1 - k] : xs[k];
+                                readsAt.clear(); readsRow.clear();
+                                vol::Hit ha, hr;
+                                ha.feature = 77; hr.feature = 77;          // stale values must be overwritten the same way
+                                const bool a = s.At(x, z, gAt, &ha), b = s.AtRow(x, row, gRow, &hr);
+                                compared++;
+                                const bool same = a == b && ha.feature == hr.feature && ha.slope == hr.slope &&
+                                                  ((std::isnan(ha.y) && std::isnan(hr.y)) || ha.y == hr.y) && ha.out == hr.out && readsAt == readsRow;
+                                if (!same && bad++ < 5)
+                                    printf("      %s ground %d exact %d at (%.9g, %.9g): At %d f%d s%d y%.9g out%.9g reads %zu | Row %d f%d s%d y%.9g out%.9g reads %zu\n", sm.name, gm, ex, x, z,
+                                           a, ha.feature, ha.slope, ha.y, ha.out, readsAt.size() / 2, b, hr.feature, hr.slope, hr.y, hr.out, readsRow.size() / 2);
+                            }
+                    }
+                }
+        Check("every point identical", bad == 0);
+        Check("swept something", compared > 1000000);
+        // the sweep reaches every kind of answer (so a vacuous pass is impossible)
+        {
+            vol::Params p; p.roadHalf = RH; p.maxReach = REACH; p.cutSlope = 2; p.fillSlope = 2;
+            vol::Surface s; s.Set(d, p);
+            vol::Surface::Row row;
+            int top[16] = {}, slope = 0, none = 0;
+            for (double z : zs) { s.PrepareRow(z, row); for (double x : xs) { vol::Hit h; if (!s.AtRow(x, row, Plane(11.5, 0.05, 0.02), &h)) none++; else if (h.slope) slope++; else top[h.feature]++; } }
+            Check("pads and roads all hit", top[0] > 0 && top[1] > 0 && top[2] > 0 && top[3] > 0 && top[4] > 0 && top[5] > 0 && top[6] > 0 && top[7] > 0 && top[8] > 0 && top[9] > 0);
+            Check("slopes and misses occur", slope > 1000 && none > 1000);
+        }
         End();
     }
 
