@@ -575,12 +575,12 @@ static align::Tie FindTie(size_t self, const stake::P& at, double hx, double hz,
 }
 static void SaveLoops();
 static void BuildAlignments() {
-    {   // a loop's order as built (a stick added since slotted in, a deleted one gone) is the one kept for the save
+    if (!g_pruneAt) {   // a loop's order as built is the one kept for the save; not while a load settles (loop::Sync)
         bool changed = false;
         for (auto& ft : g_design.f) {
-            if (!ft.closed || ft.area < 0 || ft.area > 7) continue;
+            if (!ft.closed) continue;
             std::vector<uint32_t> ids; for (auto& q : ft.pts) ids.push_back(q.id);
-            if (ids != g_loops.ids[ft.area]) { g_loops.ids[ft.area].swap(ids); changed = true; }
+            changed |= loop::Sync(g_loops, ft.area, ids, g_pruneAt != 0);
         }
         if (changed) SaveLoops();
     }
@@ -756,7 +756,7 @@ static bool g_volOrigWait = false;                              // the original 
 static uint64_t DesignSig() {                                  // changes when any stick moves
     uint64_t h = 1469598103934665603ull;
     auto mix = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)p)[i]; h *= 1099511628211ull; } };
-    for (auto& ft : g_design.f) { mix(&ft.pad, sizeof ft.pad); for (auto& q : ft.pts) { mix(&q.x, 8); mix(&q.z, 8); mix(&q.y, 8); } }
+    for (auto& ft : g_design.f) { mix(&ft.pad, sizeof ft.pad); mix(&ft.closed, sizeof ft.closed); for (auto& q : ft.pts) { mix(&q.x, 8); mix(&q.z, 8); mix(&q.y, 8); } }   // a loop on / off (#23)
     mix(&g_padMaxEdge, 8);
     mix(&g_roadHalf, 8); mix(&g_projSig, 8); mix(&g_cutSlope, 8); mix(&g_fillSlope, 8); mix(&g_slopeReach, 8);
     return h;
@@ -891,8 +891,7 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
         bool dropped = false;
         for (int i = 0; i < 8 && !g_pruneAt; i++) {
             if (!g_loops.on[i] || a[i].mode == 0 || st[i].empty()) continue;
-            std::vector<uint32_t> now; now.reserve(st[i].size()); for (auto& s : st[i]) now.push_back(s.id);
-            if (!loop::Stale(g_loops.ids[i], now)) continue;
+            if (!loop::StaleIds(g_loops.ids[i], st[i].data(), st[i].size())) continue;
             g_loops.on[i] = false; g_loops.ids[i].clear(); dropped = true;
             ml->Log(MOD, "loop road: %s has none of its loop's sticks left: an ordinary road again", stake::kStickCol[i]);
         }
@@ -1198,7 +1197,7 @@ static void UndoRedo(bool redo) {
     bool rebuild[8] = {};
     struct Ops {                                              // undo.h's UndoTop: the order, refused plants kept, the id remap
         bool* rebuild;
-        bool verified = true, radii = false, banks = false;
+        bool verified = true, radii = false, banks = false, loops = false;
         std::vector<Was> refused;                             // plants the game refused (named in the message)
         StickBatch batch;
         bool Pull(const Was& w) {                             // a stick the mod planted: pull it through the game
@@ -1218,6 +1217,7 @@ static void UndoRedo(bool redo) {
             if (StickPtr(w.area, k, &sp) && PeekStick(sp, &last) && last.id) {
                 *id = last.id;
                 RestoreBend(w, *id);
+                loops |= loop::Remap(g_loops, w.area, w.old.id, *id);   // a loop: back in its old slot (#11)
                 if (session::record) evidence::Event("replant", evidence::Object{}.Add("area", w.area)
                     .Add("old_id", w.old.id).Add("id", *id).Add("radius", w.radius).Add("bank", w.bank));
                 radii |= w.radius > 0; banks |= w.bank >= 0;
@@ -1250,6 +1250,7 @@ static void UndoRedo(bool redo) {
     const bool wasRamp = first.ramp;
     const undo::Result r = undo::UndoTop(stack, ops, other);
     if (ops.radii) SaveRadii();
+    if (ops.loops) SaveLoops();
     if (ops.banks) SaveBank();
     if (session::record) {
         const bool verified = ops.verified && r.back && !r.kept && !r.gone;
@@ -1554,10 +1555,7 @@ static void ReadBank(const std::string& radiiFrom) {          // the banks besid
     }
 }
 // Loop roads (loop.h) go beside the radii too, in <save>_loops.txt ("area id id ..." lines): per save, as the ids are.
-static std::string LoopsFile(const std::string& radiiFile) {
-    const std::string b = BankFile(radiiFile);
-    return b.empty() ? b : b.substr(0, b.size() - std::string("_curve_bank.txt").size()) + "_loops.txt";
-}
+static std::string LoopsFile(const std::string& radiiFile) { return loop::FileBeside(radiiFile); }
 static void SaveLoops() {
     session::Timer timer{session::costs.io};
     const std::string file = LoopsFile(g_radiiFile);
@@ -1601,6 +1599,10 @@ static void PruneBends(bendkeys::Mode mode, const char* why) {
     if (r) SaveRadii();
     if (b) SaveBank();
     if (stretches::Prune(g_stretches, c, mode)) SaveStretches();
+    if (mode == bendkeys::kAbsent) {                          // loop roads: the deleted sticks kept for undo go (loop::Merge)
+        bool lp = false; for (int i = 0; i < 8; i++) lp |= loop::Prune(g_loops, i, c[i].ids);
+        if (lp) SaveLoops();
+    }
     if (r || b) ml->Log(MOD, "curve radii: %zu radius and %zu bank setting(s) dropped for sticks no longer there (%s)", r, b, why);
     if ((r || b) && session::record) evidence::Event("prune_bends", evidence::Object{}.Add("why", why).Add("radii", int(r)).Add("banks", int(b)));
 }
@@ -1623,7 +1625,8 @@ static void LoadRadii(const std::string& site, const std::string& save) {
         fclose(f);
     }
     ml->Log(MOD, "curve radii: %zu for site %s, save %s (%s)", g_radius.size(), site.c_str(), save.empty() ? "(not saved yet)" : save.c_str(), g_radiiFile.c_str());
-    if (!from.empty()) { ReadBank(from); ReadLoops(from); }
+    if (!from.empty()) ReadBank(from);
+    if (!save.empty()) ReadLoops(g_radiiFile);                // loops: the save's own file only, never the per-map seed (#10)
     for (int a = 0; a < 8; a++) if (heldLoops.on[a]) { g_loops.on[a] = true; g_loops.ids[a] = heldLoops.ids[a]; }
     if (heldLoops.Any()) SaveLoops();
     for (auto& kv : held) g_radius[kv.first] = kv.second;
@@ -1732,8 +1735,8 @@ static void ExportDesign() {
         nm = xmlEsc(nm);
         if (ft.pts.size() < 2) single++;
         const size_t rn = stake::Ring(ft);
-        std::vector<stake::P> pts(ft.pts.begin(), ft.pts.begin() + rn), inner(ft.pts.begin() + rn, ft.pts.end());
-        if ((ft.pad || ft.closed) && pts.size() > 2) pts.push_back(pts.front());   // a pad (or a loop road) as a closed feature line
+        std::vector<stake::P> pts, every, inner(ft.pts.begin() + rn, ft.pts.end());
+        stake::ExportPoints(ft, &pts, &every);                 // a pad (or a loop road) as a closed feature line
         auto line = [&](const std::string& fname, const std::vector<stake::P>& q) {
             fprintf(x, "    <PlanFeature name=\"%s\">\n      <CoordGeom>\n", fname.c_str());
             for (size_t i = 0; i + 1 < q.size(); i++)
@@ -1752,8 +1755,7 @@ static void ExportDesign() {
         std::string desc = stake::Lower(col); for (auto& ch : desc) ch = (char)toupper((unsigned char)ch);
         if (ft.area >= 0 || !named) desc += ft.pad ? " PAD" : " ROAD";
         for (auto& ch : desc) if (ch == ',') ch = ' ';         // one description per feature: PNEZD readers group by it
-        const size_t m = ft.pad && pts.size() > 3 ? pts.size() - 1 : pts.size();
-        pts.resize(m); pts.insert(pts.end(), inner.begin(), inner.end());   // the csv files: every stick
+        pts = every;                                          // the csv files: every stick once (a loop's closing point is not one, #13)
         for (size_t i = 0; i < pts.size(); i++) {
             fprintf(c, "%d,%.4f,%.4f,%.4f,%s\n", pn++, -pts[i].z + g_n0, pts[i].x + g_e0, pts[i].y, desc.c_str());
             if (!stickCol.empty()) {
@@ -2383,7 +2385,7 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
     auto followNote = []() { return g_follow ? "" : ". Turn on blades follow curves (Num+) so the machines grade it"; };
     if (later) {
         if (!ft.closed) { Say("Loop: %s is not a loop (Ctrl+Num7 makes it one)", ft.name.c_str()); return; }
-        std::vector<uint32_t> ids = g_loops.ids[a];
+        std::vector<uint32_t> ids; for (auto& p : ft.pts) ids.push_back(p.id);   // the loop as built: no deleted sticks in it
         size_t at = ids.size(); for (size_t i = 0; i < ids.size(); i++) if (ids[i] == q.id) at = i;
         if (at == ids.size() || !loop::Later(ids, q.id)) return;
         const uint32_t other = ids[at];                       // the neighbour now where the stick was
@@ -2405,7 +2407,8 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
             return;
         }
         std::vector<size_t> o = loop::Tidy(lp);
-        const bool same = loop::Ids(lp, o) == g_loops.ids[a];
+        std::vector<uint32_t> was; for (auto& p : ft.pts) was.push_back(p.id);   // the loop as built (no deleted sticks)
+        const bool same = loop::Ids(lp, o) == was;
         g_loops.ids[a] = loop::Ids(lp, o); SaveLoops();
         s_offArea = a; s_offUntil = GetTickCount64() + 4000;
         Say("%s loop %s: the shortest way round its %zu sticks, %.0f m. Press Ctrl+Num7 again within 4 s to make it an ordinary road",
@@ -2456,7 +2459,7 @@ static void EditKeys(bool have, const double* pos, int action = 0) {
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
     char tag = ft.name.empty() ? '?' : ft.name[0];
     if (!undoK && Locked(ft.area)) { RefuseLocked(ft.area, "Stick edit"); return; }   // keys and the radial menu: a locked colour is not edited
-    if (loopK || laterK) { LoopKey(ft, q, laterK && !loopK); return; }
+    if (loopK || laterK) { if (CanEdit()) LoopKey(ft, q, laterK && !loopK); return; }   // not a guest's, nor mid import / clear (#24)
     if (!(rup || rdn || bup || bdn)) {
         if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
         if (undoK) { Undo(); return; }

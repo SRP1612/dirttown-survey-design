@@ -3,6 +3,7 @@
 #include "../src/bank.h"
 #include "../src/design_tools.h"
 #include "../src/profile.h"
+#include "../src/ramp.h"
 #include "../src/validate.h"
 #include <cstdio>
 
@@ -196,6 +197,119 @@ int main() {
         cands = dtools::FindSnaps(c, 0.3, 0.3);                     // at R1: a stick, not a road end
         bool endpoint = false; for (auto& k : cands) endpoint = endpoint || k.kind == dtools::SnapKind::Endpoint;
         CHECK(!endpoint && cands[0].kind == dtools::SnapKind::Stick);
+    }
+
+
+    // ---- R-LOOP-1: a load settling must not overwrite this save's loop order with the last save's sticks
+    {
+        loop::Set ls; ls.on[0] = true; ls.ids[0] = {21, 24, 23, 22};   // this save: a hand-fixed order (the other way round)
+        // the last save's Red sticks are still read for a moment: built in their own order, none of this save's ids
+        stake::Stick old[4] = {{0, 0, 5, 5, 0, 7}, {9, 0, 5, 5, 0, 8}, {9, 9, 5, 5, 0, 9}, {0, 9, 5, 5, 0, 6}};
+        stake::Design dOld; stake::AddArea(dOld, 0, false, old, 4, &ls.ids[0]);
+        std::vector<uint32_t> built; for (auto& q : dOld.f[0].pts) built.push_back(q.id);
+        CHECK(!loop::Sync(ls, 0, built, true));                  // settling: kept
+        CHECK((ls.ids[0] == std::vector<uint32_t>{21, 24, 23, 22}));
+        CHECK(loop::StaleIds(ls.ids[0], old, 4));                 // (and LiveSticks' stale check would drop it: it waits too)
+        // then this save's sticks: built in the stored order, nothing to write
+        stake::Stick cur[4] = {{0, 0, 10, 10, 0, 21}, {40, 0, 10, 10, 0, 22}, {40, 40, 10, 10, 0, 23}, {0, 40, 10, 10, 0, 24}};
+        stake::Design dCur; stake::AddArea(dCur, 0, false, cur, 4, &ls.ids[0]);
+        built.clear(); for (auto& q : dCur.f[0].pts) built.push_back(q.id);
+        CHECK((built == std::vector<uint32_t>{21, 24, 23, 22}) && !loop::Sync(ls, 0, built, false));
+        CHECK(!loop::StaleIds(ls.ids[0], cur, 4));
+        // once settled a real change is kept: a stick added is slotted in (a deleted one stays held for undo: below)
+        built = {21, 24, 25, 23, 22};
+        CHECK(loop::Sync(ls, 0, built, false) && ls.ids[0] == built);
+        CHECK(!loop::Sync(ls, 3, built, false));                  // not a loop colour: nothing
+        // StaleIds agrees with Stale
+        CHECK(!loop::StaleIds(std::vector<uint32_t>{}, cur, 4) && !loop::StaleIds(ls.ids[0], cur, 0));
+    }
+
+    // ---- R-LOOP-4: a ramp on a loop runs between FROM and TO in the loop's stick order (R1, R2 ...), never across the
+    // seam (the last stick back to the first); TO before FROM is the same stretch (lo..hi)
+    {
+        stake::Stick sq[6]; for (int i = 0; i < 6; i++) { const double t = 2 * align::kPi * i / 6; sq[i] = {float(30 * std::cos(t)), float(30 * std::sin(t)), float(10 + i), float(10 + i), 0, uint32_t(40 + i)}; }
+        stake::Design dr; std::vector<uint32_t> none; stake::AddArea(dr, 0, false, sq, 6, &none);
+        const auto& pts = dr.f[0].pts;
+        auto fw = ramp::Make2(pts, 1, 4), bw = ramp::Make2(pts, 4, 1);
+        CHECK(fw.ok && bw.ok && fw.plan.lo == 1 && fw.plan.hi == 4 && bw.plan.lo == 1 && bw.plan.hi == 4);
+        CHECK(fw.plan.to.size() == 2 && fw.plan.to[0].first == 2 && fw.plan.to[1].first == 3);   // R3, R4 between: not R6, R1
+        auto seam = ramp::Make2(pts, 5, 0);                       // R6 to R1 are neighbours across the seam: the ramp runs
+        CHECK(seam.ok && seam.plan.to.size() == 4);               // the long way, R2..R5 between (stick order, not the seam)
+    }
+
+
+    // ---- Gemini round 2, confirmed loop items
+    {
+        // #11: undo of a delete puts the stick back in its slot; undo of CLEAR keeps the loop
+        loop::Set ls; ls.on[0] = true; ls.ids[0] = {1, 2, 3, 4, 5};
+        CHECK((loop::Merge({1, 2, 3, 4, 5}, {1, 2, 4, 5}) == std::vector<uint32_t>{1, 2, 3, 4, 5}));   // 3 deleted: kept in place
+        CHECK((loop::Merge({1, 2, 3, 4, 5}, {1, 2, 4, 6, 5}) == std::vector<uint32_t>{1, 2, 3, 4, 6, 5}));   // and a new one slotted in
+        CHECK((loop::Merge({1, 2, 3}, {}) == std::vector<uint32_t>{1, 2, 3}));
+        CHECK(!loop::Sync(ls, 0, {1, 2, 4, 5}, false));          // a delete alone: nothing to write, 3 still held
+        CHECK(loop::Remap(ls, 0, 3, 9) && (ls.ids[0] == std::vector<uint32_t>{1, 2, 9, 4, 5}));
+        CHECK(!loop::Remap(ls, 0, 77, 78) && !loop::Remap(ls, 3, 1, 8));
+        // the replanted stick 9 sits where it adds least BETWEEN 4 AND 5, but the loop keeps it between 2 and 4
+        std::vector<loop::Pt> pp = {{0, 0, 1}, {10, 0, 2}, {20, 10, 4}, {10, 20, 5}, {19, 11, 9}};
+        auto oo = loop::Order(pp, ls.ids[0]);
+        CHECK(oo.size() == 5 && pp[oo[2]].id == 9 && pp[oo[1]].id == 2 && pp[oo[3]].id == 4);
+        loop::Set cl; cl.on[2] = true; cl.ids[2] = {11, 12, 13, 14};   // CLEAR on a loop, then undo: new ids for all four
+        const uint32_t nw[4] = {31, 32, 33, 34};
+        for (int k = 0; k < 4; k++) loop::Remap(cl, 2, 11 + k, nw[k]);
+        struct Id { uint32_t id; } now[4] = {{31}, {32}, {33}, {34}};
+        CHECK(!loop::StaleIds(cl.ids[2], now, 4) && (cl.ids[2] == std::vector<uint32_t>{31, 32, 33, 34}));
+        // the game saved: deleted ids go; an empty colour keeps them (undo of CLEAR across a save)
+        loop::Set pr; pr.on[1] = true; pr.ids[1] = {1, 2, 3};
+        CHECK(loop::Prune(pr, 1, {1, 3}) && (pr.ids[1] == std::vector<uint32_t>{1, 3}));
+        CHECK(!loop::Prune(pr, 1, {}) && pr.ids[1].size() == 2);
+        // #10: loops come from the save's own file, beside its radii
+        CHECK(loop::FileBeside("C:\\x\\site\\s1_curve_radii.txt") == "C:\\x\\site\\s1_loops.txt" && loop::FileBeside("junk.txt").empty());
+
+        stake::Stick sq[4] = {{0, 0, 10, 10, 0, 21}, {40, 0, 11, 11, 0, 22}, {40, 40, 12, 12, 0, 23}, {0, 40, 13, 13, 0, 24}};
+        stake::Design ds; std::vector<uint32_t> none; stake::AddArea(ds, 0, false, sq, 4, &none);
+        const stake::Feature& L = ds.f[0];
+        // #13: the LandXML line closes, the csv lists each stick once
+        std::vector<stake::P> line, every;
+        stake::ExportPoints(L, &line, &every);
+        CHECK(line.size() == 5 && line.back().id == 21 && every.size() == 4);
+        stake::Design dOpen; stake::AddArea(dOpen, 1, false, sq, 4);
+        stake::ExportPoints(dOpen.f[0], &line, &every);
+        CHECK(line.size() == 4 && every.size() == 4);
+        stake::Design dPad; stake::AddArea(dPad, 2, true, sq, 4);
+        stake::ExportPoints(dPad.f[0], &line, &every);
+        CHECK(line.size() == 5 && every.size() == 4);
+        // #8: a stretch from R1 is shaded from chainage 0, not from the closing leg's repeat of R1
+        auto road = profile::Build(L, nullptr, nullptr, 2);
+        double x0, x1;
+        CHECK(profile::StretchSpan(road, 21, 23, &x0, &x1) && x0 == 0 && std::fabs(x1 - 80) < 1e-6);
+        CHECK(!profile::StretchSpan(road, 21, 99, &x0, &x1));
+        // #26 (part): a too-tight bend beside the seam names a real stick round the loop, never "R0"
+        stake::Stick tri[3] = {{0, 0, 10, 10, 0, 51}, {12, 0, 10, 10, 0, 52}, {6, 9, 10, 10, 0, 53}};
+        stake::Design dt; stake::AddArea(dt, 0, false, tri, 3, &none);
+        auto at = align::Build(dt.f[0], 0, [](const stake::P&) { return 200.0; }, 5, 50);
+        int tight = 0, r0 = 0;
+        for (auto& b : at.bends) if (b.st == align::Tight) { tight++; if (b.note.find("R0 ") != std::string::npos) r0++; }
+        printf("tight loop: %d tight bend(s)\n", tight);
+        CHECK(tight > 0 && r0 == 0);
+    }
+
+
+    // #26: the cross-slope runs on across a loop's seam: run-offs longer than the seam leg's tangent
+    {
+        stake::Stick sq[4] = {{0, 0, 10, 10, 0, 61}, {40, 0, 10, 10, 0, 62}, {40, 40, 10, 10, 0, 63}, {0, 40, 10, 10, 0, 64}};
+        stake::Design ds; std::vector<uint32_t> none; stake::AddArea(ds, 0, false, sq, 4, &none);
+        auto al = align::Build(ds.f[0], 0, [](const stake::P&) { return 10.0; }, 5);
+        auto bs = bank::Make(al, 6.0, 40.0);
+        CHECK(bs.closed && bs.Banked());
+        const double a0 = bank::Cross(bs, 1e-6), a1 = bank::Cross(bs, bs.total - 1e-6);
+        bank::Surface open = bs; open.closed = false;
+        const double o0 = bank::Cross(open, 1e-6), o1 = bank::Cross(open, bs.total - 1e-6);
+        printf("seam cross-slope: loop %.4f / %.4f, unwrapped %.4f / %.4f\n", a0, a1, o0, o1);
+        CHECK(std::fabs(a0 - a1) < 1e-6);                         // no step at the seam
+        CHECK(std::fabs(a0) > 0.01);                              // the run-offs do reach it (the test bites: unwrapped below)
+        CHECK(std::fabs(o0 - a0) > 1e-3 || std::fabs(o1 - a1) > 1e-3);
+        double jump = 0, prev = NAN;                              // and nowhere round the loop a step
+        for (int k = 0; k <= 4000; k++) { const double q = bank::Cross(bs, bs.total * k / 4000); if (std::isfinite(prev)) jump = std::max(jump, std::fabs(q - prev)); prev = q; }
+        CHECK(jump < 0.005);
     }
 
     if (g_fail) { printf("%d FAILED\n", g_fail); return 1; }
