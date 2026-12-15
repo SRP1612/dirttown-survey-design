@@ -10,6 +10,15 @@ Last updated: 2026-12-14, by Claude.
 - Profile: `%APPDATA%\Dirt Town\<account>\` (saves\, log\run.*.log, dumps\*.zip from F8).
 - Tools: Python 3.14 (`python -I`), Visual Studio 2022 (build via the loader's tools\vsenv.bat; "vswhere not recognized" on stderr is harmless), Civil 3D, Blender 5.3.
 
+## 2026-12-14 (evening, game PC): 0.8.1 first, then PR #13 (features-0.9)
+- User decision: release 0.8.1 from main first (TESTING `## Release 0.8.1 check`: R0-R2, DZ1-DZ7, then
+  dev/signoff/0.8.1.md and release.bat), then merge PR #13. Details of the 0.9 review / MSVC build / fixes are in
+  the branch's HANDOFF entry.
+- release_gate.py check_dist now expects the `mods/survey_design/` zip layout; nexus.py only sends the API key to
+  api.nexusmods.com. dist/survey_design-0.8.1.zip + tools zip built from main ce9cfe8 and pass the zip check
+  (GUIDE.pdf rebuilt). The 0.8.1 DLL is built but NOT installed: install the zip for the DZ items.
+- The release scripts written on the work PC were reviewed on the home PC (no other concerns).
+
 ## 2026-12-14: release 0.8.0 (second Nexus release)
 - 0.7.1-0.7.3 merged into CHANGELOG `## 0.8.0`. Version 0.8.0 in mod.toml, kModVersion, README, GUIDE. Built +
   installed, all unit tests pass, dist\survey_design-0.8.0.zip + tools zip packaged. Tag v0.8.0, GitHub release.
