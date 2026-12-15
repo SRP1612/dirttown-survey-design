@@ -1150,6 +1150,19 @@ static void TestPanelLocked() {
     CHECK(l.Count(MapEvent::Heights) == 0);
 }
 
+static void TestLegendZoom() {
+    Rig r; r.Left();
+    CHECK(r.st.legend[1].z > r.st.legend[1].x);          // blue's row is in the legend
+    const ImVec4 L = r.st.legend[1];
+    const ImVec2 at(L.z - 12, (L.y + L.w) * 0.5f);
+    r.Click(0, at);                                      // one click: the active colour, as before
+    CHECK(r.st.addColour == 1);
+    const double ppm = r.st.ppm, cz = r.st.cz;
+    r.Click(0, at); r.Click(0, at);                      // a double-click: zoom to blue (z = 20), blue stays active
+    r.Frame(2);
+    CHECK(r.st.addColour == 1 && r.st.cz > cz + 4 && r.st.ppm != ppm && !r.st.follow);
+}
+
 static void TestUndoRedo() {
     Rig r; r.Left();
     r.Button("Undo##undo"); CHECK(r.Count(MapEvent::Undo) == 0);     // nothing to undo: the button is off (and says only UNDO)
@@ -1230,6 +1243,7 @@ int main() {
     TestMultiDrag();
     TestStickMenu(); TestMenuVehicle();
     TestSelectionPanel(); TestPanelLocked();
+    TestLegendZoom();
     TestUndoRedo();
     TestRampPreview();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);

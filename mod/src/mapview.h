@@ -1807,6 +1807,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
 
         st.timer.End(started, st.timer.contours);
+        // zoom to a set of sticks (the panel's and the menu's ZOOM): applies from the next frame
+        auto zoomTo = [&](const std::vector<StickRef>& refs) {
+            double x0 = 1e300, x1 = -1e300, z0 = 1e300, z1 = -1e300; bool any = false;
+            if (in.design) for (auto& ft : in.design->f) for (auto& q : ft.pts)
+                if (selection::Has(refs, {ft.area, q.id})) { any = true; x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); z0 = std::min(z0, q.z); z1 = std::max(z1, q.z); }
+            if (!any) return;
+            st.cx = (x0 + x1) * 0.5; st.cz = (z0 + z1) * 0.5; st.follow = false;
+            st.ppm = std::clamp(0.7 * std::min(size.x / std::max(x1 - x0, 8.0), size.y / std::max(z1 - z0, 8.0)), minPpm, maxPpm);
+        };
         // ---- a legend row under the mouse: a click shows / hides that colour in the world overlay
         int legendRow = -1;
         if (hov) for (int i = 0; i < 8; i++) {
@@ -1817,10 +1826,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const bool onBox = mouse.x < st.legendBox;  // the swatch: show / hide; the name: the active colour
             char tt[160];
             if (onBox) snprintf(tt, sizeof tt, "Click: %s %s in the world overlay (Ctrl+O)", (in.worldHide >> legendRow) & 1 ? "show" : "hide", kColourNames[legendRow]);
-            else snprintf(tt, sizeof tt, "Click: make %s the active colour (EDIT: right-click adds to it, CLEAR removes it). The box on the left shows / hides it in the world.", kColourNames[legendRow]);
+            else snprintf(tt, sizeof tt, "Click: make %s the active colour (EDIT: right-click adds to it, CLEAR removes it); double-click zooms to it. The box on the left shows / hides it in the world.", kColourNames[legendRow]);
             TipNow(tt);
             if (released && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0] <= 16 * k * k) {
                 if (onBox) { MapEvent e{MapEvent::World}; e.area = legendRow; st.events.push_back(e); }
+                else if (io.MouseClickedLastCount[0] >= 2 && in.design) {   // double-click the name: zoom to that colour (the active colour stays)
+                    std::vector<StickRef> all;
+                    for (auto& ft : in.design->f) if (ft.area == legendRow) for (auto& q : ft.pts) if (q.id) all.push_back({ft.area, q.id});
+                    zoomTo(all); st.addColour = legendRow;
+                }
                 else st.addColour = st.addColour == legendRow ? -1 : legendRow;
             }
         }
@@ -2009,15 +2023,6 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             (wantDelete || (ImGui::IsWindowFocused() && !io.WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Delete, false))))
             stickEvent(MapEvent::Delete, in.selected);
 
-        // zoom to a set of sticks (the panel's and the menu's ZOOM): applies from the next frame
-        auto zoomTo = [&](const std::vector<StickRef>& refs) {
-            double x0 = 1e300, x1 = -1e300, z0 = 1e300, z1 = -1e300; bool any = false;
-            if (in.design) for (auto& ft : in.design->f) for (auto& q : ft.pts)
-                if (selection::Has(refs, {ft.area, q.id})) { any = true; x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); z0 = std::min(z0, q.z); z1 = std::max(z1, q.z); }
-            if (!any) return;
-            st.cx = (x0 + x1) * 0.5; st.cz = (z0 + z1) * 0.5; st.follow = false;
-            st.ppm = std::clamp(0.7 * std::min(size.x / std::max(x1 - x0, 8.0), size.y / std::max(z1 - z0, 8.0)), minPpm, maxPpm);
-        };
         // keys with the map focused: Ctrl+Z undo, Ctrl+Y / Ctrl+Shift+Z redo, Esc drops a multiple selection
         if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows) && !io.WantTextInput) {
             if (io.KeyCtrl && !io.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_Z, false)) st.events.push_back(MapEvent{io.KeyShift ? MapEvent::Redo : MapEvent::Undo});

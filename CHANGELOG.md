@@ -5,6 +5,8 @@
 
 ## Unreleased (wave 1, Claude A: built with MSVC and unit-tested, NOT yet tried in game)
 
+- Map legend: double-click a colour's name to zoom to that colour's sticks (the active colour stays).
+
 - **Select several sticks on the map:** **Ctrl+click** adds a stick to the selection or takes it out; **Shift+drag** on the
   empty map draws a box (with Ctrl: added to the selection); Esc drops it. Sticks are named by colour and id, so an
   edit or a rebuild never loses them. *Ctrl+click used to mark the ramp: that is now **Ctrl+Shift+click**, or the
