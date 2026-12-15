@@ -1309,6 +1309,12 @@ static void TestPenPad() {
     f.Frame(2);
     f.Click(0, f.Px(5, 8)); f.Click(0, f.Px(15, 8)); f.Click(0, f.Px(10, 14));
     CHECK(f.st.pen.draft.size() == 3 && Planted(f) == nullptr);
+    f.Move(f.Px(4, 13));                                  // R2 #4: the readout shows the built pad, as a rectangle's does
+    {
+        const auto ro = mapview::PadSummary(f.st.pen, false, f.in);
+        CHECK(f.st.pen.haveBuilt && f.st.pen.built.ok && ro.size() == 3);
+        CHECK(ro.size() == 3 && ro[0].find("4 corners") != std::string::npos && ro[1].rfind("H ", 0) == 0 && ro[2].find("cut up to") != std::string::npos);
+    }
     f.Press(ImGuiKey_Enter);
     const MapEvent* e = Planted(f);
     CHECK(e && e->pts.size() == 3 && e->name == "New Yellow pad (3)" && !e->road);

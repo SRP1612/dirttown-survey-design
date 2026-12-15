@@ -1445,6 +1445,31 @@ inline void PenStart(MapState& st, int kind) {
 }
 constexpr double kGridSteps[5] = {0, 1, 2, 5, 10};
 
+// the New Pad readout once the pad can be built: its kind and size, its heights, and the corners' cut / fill against the
+// ground. A rectangle: width x depth; a freeform pad (R2 #4: it had only the cursor's height): its corner count. Empty
+// while nothing is built yet.
+inline std::vector<std::string> PadSummary(const Pen& pen, bool rect, const MapInput& in) {
+    std::vector<std::string> out;
+    if (pen.draft.empty() || !pen.haveBuilt || !pen.built.ok || pen.built.pts.size() < 3) return out;
+    double mn = 1e300, mx = -1e300, cutMax = -1e300, fillMax = 1e300; bool anyG = false;
+    for (auto& q : pen.built.pts) {
+        mn = std::min(mn, q.y); mx = std::max(mx, q.y);
+        float g = 0;
+        if (in.ground && in.ground(float(q.x), float(q.z), &g)) { anyG = true; cutMax = std::max(cutMax, double(g) - q.y); fillMax = std::min(fillMax, double(g) - q.y); }
+    }
+    char tx[200];
+    const char* mode = dtools::PadModeName(dtools::PadMode(pen.padMode));
+    if (rect) {
+        const dtools::PlantPoint &a0 = pen.draft[0], &a1 = pen.built.pts[1], &a2 = pen.built.pts[2];
+        snprintf(tx, sizeof tx, "%s pad  %.1f x %.1f m  %.0f m2", mode, std::hypot(a1.x - a0.x, a1.z - a0.z), std::hypot(a2.x - a1.x, a2.z - a1.z), pen.built.area);
+    } else snprintf(tx, sizeof tx, "%s pad  %zu corners  %.0f m2", mode, pen.built.pts.size(), pen.built.area);
+    out.push_back(tx);
+    if (mx - mn < 0.005) snprintf(tx, sizeof tx, "H %.2f", mn); else snprintf(tx, sizeof tx, "H %.2f to %.2f", mn, mx);
+    out.push_back(tx);
+    if (anyG) { snprintf(tx, sizeof tx, "corners: cut up to %.2f m, fill up to %.2f m", std::max(0.0, cutMax), std::max(0.0, -fillMax)); out.push_back(tx); }
+    return out;
+}
+
 inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     using namespace dtools;
     Pen& pen = st.pen;
@@ -3614,20 +3639,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         snprintf(tx, sizeof tx, "H %.2f%s", pl.y, pen.locks.elev ? " (lock)" : "");
                         lines.push_back({tx, kInk});
                     }
-                } else if (!pen.draft.empty() && pen.haveBuilt && pen.built.ok) {
-                    double mn = 1e300, mx = -1e300, cutMax = -1e300, fillMax = 1e300; bool anyG = false;
-                    for (auto& q : pen.built.pts) {
-                        mn = std::min(mn, q.y); mx = std::max(mx, q.y);
-                        float g = 0;
-                        if (in.ground && in.ground(float(q.x), float(q.z), &g)) { anyG = true; cutMax = std::max(cutMax, double(g) - q.y); fillMax = std::min(fillMax, double(g) - q.y); }
-                    }
-                    const dtools::PlantPoint &a0 = pen.draft[0], &a1 = pen.built.pts[2];
-                    snprintf(tx, sizeof tx, "%s pad  %.1f x %.1f m  %.0f m2", dtools::PadModeName(dtools::PadMode(pen.padMode)),
-                             std::hypot(pen.built.pts[1].x - a0.x, pen.built.pts[1].z - a0.z), std::hypot(a1.x - pen.built.pts[1].x, a1.z - pen.built.pts[1].z), pen.built.area);
-                    lines.push_back({tx, kInk});
-                    if (mx - mn < 0.005) snprintf(tx, sizeof tx, "H %.2f", mn); else snprintf(tx, sizeof tx, "H %.2f to %.2f", mn, mx);
-                    lines.push_back({tx, kInk});
-                    if (anyG) { snprintf(tx, sizeof tx, "corners: cut up to %.2f m, fill up to %.2f m", std::max(0.0, cutMax), std::max(0.0, -fillMax)); lines.push_back({tx, kInk}); }
+                    if (!road) for (auto& s2 : PadSummary(pen, rect, in)) lines.push_back({s2, kInk});   // a freeform pad: its built heights, cut / fill (R2 #4)
+                } else if (!PadSummary(pen, rect, in).empty()) {
+                    for (auto& s2 : PadSummary(pen, rect, in)) lines.push_back({s2, kInk});
                 } else if (rect) {
                     snprintf(tx, sizeof tx, "H %.2f  (first corner)", pl.y); lines.push_back({tx, kInk});
                 }
