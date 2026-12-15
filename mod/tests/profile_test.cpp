@@ -36,10 +36,37 @@ int main() {
         }
         printf("arc chainage: worst %.4f m over %zu samples, length %.2f (chords 80)\n", worst, arc.samples.size(), bs.total);
         assert(worst < 0.01 && std::fabs(arc.samples.back().chain - bs.total) < 0.01);
-        const double mid = bs.cv[0].sPC + (bs.cv[0].sPT - bs.cv[0].sPC) / 2;   // the bend's stick: the middle of its arc
-        assert(std::fabs(arc.sticks[1].chain - mid) < 0.01);
+        // against align.h's geometry, worked out by hand: R 15, 90 degrees: tangent T = 15, arc L = 15 pi / 2
+        const double pi = 3.14159265358979, L = 15 * pi / 2;
+        assert(std::fabs(al.bends[0].R - 15) < 1e-9 && std::fabs(al.bends[0].L - L) < 1e-9);
+        assert(std::fabs(arc.sticks.back().chain - (25 + L + 25)) < 0.01);
+        assert(std::fabs(arc.sticks[1].chain - (25 + L / 2)) < 0.01);   // the bend's stick: the middle of its arc
         assert(arc.grades.size() == 2 && std::fabs(arc.grades[0] - 100 * 2 / arc.sticks[1].chain) < 1e-9);
         bank::Surface none; assert(profile::Build(r, original, current, 2, &none).sticks.back().chain == 80);   // no pieces: chords
+    }
+    // a road that comes back past its own bend stick (1 m from it, nearer than the arc's middle at 6.2 m): the stick
+    // stays on its own bend, the sticks in order
+    {
+        stake::Feature r; r.pts = {{0,0,1,1,1},{40,0,1,2,2},{40,40,1,3,3},{41,40,1,4,4},{41,-20,1,5,5}};
+        auto al = align::Build(r, 0, [](const stake::P&) { return 15.0; }, 5);
+        auto bs = bank::Make(al, 0.0, 20.0);
+        auto p = profile::Build(r, {}, {}, 2, &bs);
+        const double pi = 3.14159265358979;
+        assert(p.sticks.size() == 5 && std::fabs(p.sticks[1].chain - (25 + 15 * pi / 4)) < 0.01);
+        for (size_t k = 1; k < p.sticks.size(); ++k) assert(p.sticks[k].chain > p.sticks[k - 1].chain);
+    }
+    // tied to another road at the start: the chart is the whole surface (the tie before stick 1), stick 1 on its arc
+    {
+        stake::Feature r; r.pts = {{0,0,1,1,1},{40,0,1,2,2}};
+        align::Tie t; t.on = true; t.dx = 0; t.dz = 1; t.avail = 30;   // the other road comes in from z = -30
+        auto al = align::Build(r, 0, [](const stake::P&) { return 15.0; }, 5, 2, t);
+        auto bs = bank::Make(al, 0.0, 20.0);
+        assert(al.tieStart && bs.Curved());
+        auto p = profile::Build(r, {}, {}, 2, &bs);
+        const double pi = 3.14159265358979, L = 15 * pi / 2;
+        assert(std::fabs(p.samples.front().chain) < 1e-9 && std::fabs(p.samples.back().chain - bs.total) < 1e-9);
+        assert(std::fabs(bs.total - (15 + L + 25)) < 0.01);
+        assert(std::fabs(p.sticks[0].chain - (15 + L / 2)) < 0.01 && std::fabs(p.sticks[1].chain - bs.total) < 0.01);
     }
     // a loop: stick 1 at 0 and again at the full length, sticks in order round it
     {

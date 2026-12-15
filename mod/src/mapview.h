@@ -2158,6 +2158,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (p.hasOriginal) { lo = std::min(lo, p.original); hi = std::max(hi, p.original); }
                     if (p.hasCurrent) { lo = std::min(lo, p.current); hi = std::max(hi, p.current); }
                 }
+                for (const auto& q : road->sticks) { lo = std::min(lo, q.height); hi = std::max(hi, q.height); }   // a bend's stick can sit off the curved line
                 if (st.profileDragging) { lo = std::min(lo, st.profileDragY); hi = std::max(hi, st.profileDragY); }
                 double margin = std::max(0.5, (hi-lo)*0.12); lo -= margin; hi += margin;
                 const double length = std::max(1.0, road->samples.back().chain);

@@ -901,4 +901,7 @@ stick-to-stick chords. Curves off: as before.
 - [ ] PA-3. Change a bend's radius (Num8 / Num2): the chart's length and the bend stick's chainage update.
 - [ ] PA-4. A loop road: stick 1 at 0 and again at the end, sticks in order round it; a ramp stretch from R1 shades
       from 0 (LP-8 still holds).
+- [ ] PA-6. A road tied to another road (its end on the other one's side): the chart starts at the tie (stick 1 a little
+      way in, on its arc), like the yellow path on the map.
+- [ ] PA-7. A road that doubles back close past one of its own bend sticks: the markers stay in order and on their bends.
 - [ ] PA-5. Road curves off (setting): the chart is the old stick-to-stick one (length = sum of legs).

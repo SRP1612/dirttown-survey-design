@@ -28,8 +28,10 @@ inline void OnEl(const bank::El& e, double x, double z, double* st, double* d) {
 }
 // Along the road's curved centreline (bank::Surface, as volumes and the overlay use): chainage is arc length, each
 // stick sits at the station nearest it (a bend's stick: the middle of its arc), heights along arcs are the
-// surface's. Stick 1 is chainage 0; a loop goes on round to stick 1 again at its length. Sticks are found in road
-// order (each from the piece of the previous one on), so a road that passes near itself keeps its order.
+// surface's. An open road's chart is the whole surface (chainage = station: a tie to another road comes before
+// stick 1 / after the last); a loop starts at stick 1 (chainage 0) and goes round to it again at its length.
+// Sticks are found in road order, each among the few pieces after the previous one's (a stick is at most a line
+// and an arc on), so a road that passes near itself keeps its order.
 inline Road BuildOn(const stake::Feature& feature, const bank::Surface& surf, const Ground& original, const Ground& current, double spacing) {
     Road out;
     const auto& el = surf.el;
@@ -40,7 +42,7 @@ inline Road BuildOn(const stake::Feature& feature, const bank::Surface& surf, co
     for (size_t k = 0; k < feature.pts.size(); ++k) {
         const auto& q = feature.pts[k];
         double best = std::numeric_limits<double>::infinity(), bs = 0; size_t bi = from;
-        const size_t span = loop ? n : n - from;
+        const size_t span = k == 0 && loop ? n : std::min(loop ? n : n - from, size_t(4));   // stick 1 of a loop: anywhere round it
         for (size_t j = 0; j < span; ++j) {
             const size_t i = (from + j) % n;
             double s1, d; OnEl(el[i], q.x, q.z, &s1, &d);
@@ -51,12 +53,12 @@ inline Road BuildOn(const stake::Feature& feature, const bank::Surface& surf, co
     const double total = surf.total, s1 = st.front();
     std::vector<double> chain(st.size());
     for (size_t k = 0; k < st.size(); ++k) {
-        double c = loop ? std::fmod(st[k] - s1 + 2 * total, total) : st[k] - s1;   // a tie to another road runs on before stick 1 / after the last
+        double c = loop ? std::fmod(st[k] - s1 + 2 * total, total) : st[k];
         if (k > 0 && c < chain[k - 1]) c = chain[k - 1];          // never backwards
         chain[k] = c;
     }
-    const double length = loop ? total : chain.back();
-    const double base = s1;
+    const double length = total;
+    const double base = loop ? s1 : 0;
     auto add = [&](double c) {
         double x, z, y, tx, tz, sAt = base + c;
         if (loop) sAt = std::fmod(sAt, total);
