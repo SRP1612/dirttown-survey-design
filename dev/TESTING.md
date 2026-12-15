@@ -826,22 +826,37 @@ Record `road width m` and `bank percent`. Keys: **Ctrl+Num7** `loop road`, **Ctr
       off and the dozer goes back to the game's straight lines.
 - [ ] LP-5 Add a stick on the loop (game stick tool or the map's New Road into another colour, then not): a new stick
       in the loop's colour slots in between its neighbours. Delete one (Ctrl+Num0 / the panel): the loop closes past it.
-      Undo the delete: the stick comes back in the same place round the loop.
+      Undo the delete: the stick comes back in the same slot round the loop, also on a hand-swapped (Ctrl+Num1) order.
 - [ ] LP-6 Save, quit to the menu, load: still a loop, same order (`<save>_loops.txt` beside `_curve_radii.txt`).
       Save as: the file follows. A new game's first save: `unsaved_loops.txt` moves to the save's name.
+      Two saves with a loop in the same colour, different (hand-fixed) orders: load one, then the other from the game:
+      each keeps its own order (R-LOOP-1: no sync while the load settles). An old per-map `_curve_radii.txt` beside a
+      save without its own radii file does not hide the save's loop (#10).
 - [ ] LP-7 CHECK DESIGN on a loop: a steep closing leg (last stick to first) is flagged; no "ends ... without joining"
       for the loop; every stick checked against the vehicle's turn. Another road ending near the loop still is.
 - [ ] LP-8 PROFILE of a loop: runs from R1 round to R1 again at the loop's length (the closing leg is the last span).
+      An applied ramp from (or to) R1 is shaded from the chart's left edge, not across the other half (#8).
 - [ ] LP-9 New Road with the loop's colour picked: refused ("is a loop road: it has no end to continue"). In another
       colour, the pen snaps to the loop's closing leg (centreline / midpoint); R1 and the last stick snap as sticks,
       not road ends. Dragging the first or last stick in EDIT shows rubber bands to both neighbours round the loop.
 - [ ] LP-10 Num/ (ramp) on a loop with no RAMP FROM / TO: refused with the RAMP hint. With FROM and TO marked: ramps
-      between them along the loop's order (not across the seam). A locked colour refuses Ctrl+Num7 / Ctrl+Num1.
-- [ ] LP-11 Road edges (cut / fill colours) run along straights too, not only banked curves, on the map and in the
-      world; frame time near a long road stays as before (hitch log: no new `mod` spikes).
+      between them along the loop's order: from the lower-numbered stick to the higher, the way R1, R2 ... run, whichever
+      was marked FROM; never across the seam (R6 to R1 on a 6-stick loop ramps the long way, R2..R5 between: R-LOOP-4).
+      A locked colour refuses Ctrl+Num7 / Ctrl+Num1.
+- [ ] LP-11 Road edges (cut / fill colours) run along straights too, not only banked curves, on roads of 3+ sticks
+      (a lone 2-stick straight has no alignment, so no edges), on the map and in the world. R-LOOP-2 watch: with many
+      long roads on screen, compare the hitch log (`hitch` events, `layers` / world ms) to before; note any `mod` spikes.
 - [ ] LP-12 Delete every stick of a loop colour, then plant a new road of 3+ sticks in it: an ordinary road (log "has
       none of its loop's sticks left"), and New Road can continue it. Save over a slot that had a loop while this
       session has none: load it again, no loop comes back.
+- [ ] LP-13 Curves off (`road curves = off`): the map's colour line of a loop still closes (R4 back to R1) (#2).
+- [ ] LP-14 CLEAR (or Clear all) on a loop colour, then Undo: the sticks come back and it is still a loop, same order (#11).
+- [ ] LP-15 Export (Ctrl+E) a loop: `.csv` / `.sticks.csv` / `.dtdesign` list each stick once; the LandXML line closes
+      back to R1; re-importing the `.dtdesign` skips no stick (#13).
+- [ ] LP-16 A banked loop with long run-offs (bank percent 6, runoff 40) on a small ring: no step in the road edges or
+      the grade hold where the loop closes (the seam, on its longest leg) (#26). A too-tight bend beside it names real
+      sticks ("move R4 or R2"), never "R0".
+- [ ] LP-17 Multiplayer guest: Ctrl+Num7 / Ctrl+Num1 say only the host can edit; the guest's loops file is unchanged (#24).
 
 ## Wave 5: legend shows locked colours (branch `w5/legend-locks`; built + rig-tested, not yet tried in game)
 
