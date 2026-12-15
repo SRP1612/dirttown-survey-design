@@ -10,11 +10,22 @@ Last updated: 2026-12-14 (afternoon), by Claude.
 - Profile: `%APPDATA%\Dirt Town\<account>\` (saves\, log\run.*.log, dumps\*.zip from F8).
 - Tools: Python 3.14 (`python -I`), Visual Studio 2022 (build via the loader's tools\vsenv.bat; "vswhere not recognized" on stderr is harmless), Civil 3D, Blender 5.3.
 
+## 2026-12-14 (night, game PC): 0.8.1 released on GitHub only; PR #13 merged as 0.8.2
+- v0.8.1: GitHub Release (tag on f470ca6, both zips), cut from a clean worktree because a peer session had an
+  uncommitted edit in the main checkout. In-game check R0-R2 + DZ1-DZ7 passed (user); sign-off notes record that
+  Nexus was skipped and 7 pictures are known out of date. Nexus stays on 0.8.0.
+- User decisions: the next Nexus release is **0.8.2** (no 0.9: `features-0.9` was only a branch label; TESTING /
+  SCREENSHOTS now say 0.8.2). It carries 0.8.1 + the #6 #7 #10 #11 #12 features once their in-game steps pass.
+- Nexus API key on this PC: `%USERPROFILE%\.nexusmods_api_key` (C:\Users\AJFon\.nexusmods_api_key), one line,
+  from nexusmods.com > Settings > API keys. Not set up yet; release.bat skips Nexus without it.
+- A peer session (FPS drop investigation) has local commit 95814bf on main (perf: LiveSticks etc., CHANGELOG
+  "## Unreleased") to pull onto the merged main and push.
+
 ## 2026-12-14 (evening, game PC): features-0.9 reviewed, built with MSVC, review fixes; merge waits for 0.8.1
 - User decision: release 0.8.1 from main FIRST (its in-game check R0-R2 / DZ1-DZ7 + sign-off), then merge PR #13.
   Branch has main merged in; version 0.8.2 (mod.toml, kModVersion, CHANGELOG `## 0.8.2 (GitHub main only ...)`
   replacing `## Next`). At the merge after 0.8.1 is released, keep it 0.8.2 (dev build); the next Nexus release
-  of this batch is 0.9.0.
+  of this batch is 0.8.2 (user, 2026-12-14: no 0.9; the branch name features-0.9 is just a label).
 - MSVC build: clean at /W3, no warnings. All unit tests pass (FB2 ticked). NOT installed into the game (the game
   keeps the 0.8.1 build for its release check). eg_test's UTF-8 Save/Load round-trip failed once in ~45 runs
   (writes under the OneDrive-synced build folder; likely OneDrive holding the file during the atomic rename): if
@@ -69,6 +80,15 @@ Last updated: 2026-12-14 (afternoon), by Claude.
 - At release (not done now, these are released pages): docs/index.html lines ~100/135/136 "orange (edge) ribbon"
   alt text and captions, line ~149 ramp, ~150 "50 steps of undo"; dev/nexus/description.bbcode line ~15 ramp, ~17
   undo, plus feature bullets for #6 #10 #11 #12; GUIDE line ~536 alt text with the new screenshot.
+
+## 2026-12-14 (evening, game PC): 0.8.1 first, then PR #13 (features-0.9)
+- User decision: release 0.8.1 from main first (TESTING `## Release 0.8.1 check`: R0-R2, DZ1-DZ7, then
+  dev/signoff/0.8.1.md and release.bat), then merge PR #13. Details of the 0.9 review / MSVC build / fixes are in
+  the branch's HANDOFF entry.
+- release_gate.py check_dist now expects the `mods/survey_design/` zip layout; nexus.py only sends the API key to
+  api.nexusmods.com. dist/survey_design-0.8.1.zip + tools zip built from main ce9cfe8 and pass the zip check
+  (GUIDE.pdf rebuilt). The 0.8.1 DLL is built but NOT installed: install the zip for the DZ items.
+- The release scripts written on the work PC were reviewed on the home PC (no other concerns).
 
 ## 2026-12-14: release 0.8.0 (second Nexus release)
 - 0.7.1-0.7.3 merged into CHANGELOG `## 0.8.0`. Version 0.8.0 in mod.toml, kModVersion, README, GUIDE. Built +

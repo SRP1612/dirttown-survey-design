@@ -13,17 +13,17 @@ up to 0.8.0 they were in `mods\survey_design\sites\`).
 ## Release 0.8.1 check (not released yet; run on the packaged zip)
 Build (`moduild.bat`), package (`package.bat`), then test with `dist\survey_design-0.8.1.zip`. Start from a game
 folder that has 0.8.0 installed as a folder, with some original ground and bend radii / banks in a save (for DZ1-DZ3).
-- [ ] R0. `modloader.log` has `survey_design: survey_design 0.8.1 on game build 25c710534b58` (startup line).
-- [ ] R1. After DZ1: the slip, map (Ctrl+M), world overlay (Ctrl+O) and volumes (Ctrl+B) work as in 0.8.0.
-- [ ] R2. The zip holds only `mods\survey_design\` (mod.toml, survey_design.dll, README.txt, docs\GUIDE.pdf,
+- [x] R0. `modloader.log` has `survey_design: survey_design 0.8.1 on game build 25c710534b58` (startup line).
+- [x] R1. After DZ1: the slip, map (Ctrl+M), world overlay (Ctrl+O) and volumes (Ctrl+B) work as in 0.8.0.
+- [x] R2. (2026-12-14, zip from main ce9cfe8: tar -tf of both zips matches) The zip holds only `mods\survey_design\` (mod.toml, survey_design.dll, README.txt, docs\GUIDE.pdf,
       KEYS.txt, CHANGELOG.txt, LICENSE.txt); the tools zip holds `tools\` and LICENSE.
 Gate: DZ1, DZ2, DZ3, DZ4, DZ5, DZ6, DZ7
 
 Everything else can ship as before. Can't run one? Waive it: `- [-] DZ5. ... waived: <why>`.
 
-## Next version (features-0.9): game-PC session, in this order (#6 #7 #10 #11 #12; none built with MSVC or tried in game)
-Branch `features-0.9`. Five features written on the code-only PC: unit-tested with zig clang, never built with MSVC,
-never run in the game. Release 0.8.1 from `main` first (section above), then check out this branch and work down the
+## Next version (0.8.2): game-PC session, in this order (#6 #7 #10 #11 #12; built with MSVC, not yet tried in game)
+From branch `features-0.9` (PR #13, merged into main 2026-12-14 after 0.8.1 went out as a GitHub-only release). Five
+features written on the code-only PC, reviewed and built with MSVC on the game PC (unit tests pass). Work down the
 sections below in order: build and tests, measure the machines (the vehicle numbers and the snap-to-edge width
 depend on them), then the features. Every item here is **new**. Send back the VM1-VM4 table, the SE0 choice and an
 F8 dump for anything that looks wrong (note the item id).
@@ -34,7 +34,7 @@ New settings on this branch (all in mod/mod.toml): `undo steps` (50), `design ve
 percent` (10), `grade max percent` (15). New key: `snap to edge` (Ctrl+Num4). Num/ (`grade road`) and Num0
 (`undo edit`) change what they do; the map gets a RAMP group and SHOW > Vehicle / Grades.
 
-## 0.9 step 1: build and unit tests
+## 0.8.2 step 1: build and unit tests
 - [ ] FB1. (build part done 2026-12-14 on the game PC: MSVC /W3 clean, no warnings; `install` NOT done, so the
       game keeps 0.8.1 for its release check) `mod\build.bat` (MSVC) builds with no errors or new warnings: the first MSVC build of ramp.h, edgesnap.h,
       cutfill.h, turn.h, undo.h and the mapview.h `(long long)(x)` fix. Then `mod\build.bat install` with the game
@@ -44,7 +44,7 @@ percent` (10), `grade max percent` (15). New key: `snap to edge` (Ctrl+Num4). Nu
 - [ ] FB3. Start the game, load Flower Hill: `modloader.log` has the `survey_design ... on game build` startup line
       and no new errors; the slip (Ctrl+U), key card (Num.) and map (Ctrl+M) open as before.
 
-## 0.9 step 2: measure the machines and grades (#12; numbers go into turn.h)
+## 0.8.2 step 2: measure the machines and grades (#12; numbers go into turn.h)
 The design vehicle's sizes (`mod/src/turn.h`, `kPreset`) and the 10 / 15 % grade limits are PLACEHOLDERS (typical
 real machines). Measure the game's own machines here; everything in step 3 and SE0 uses the result.
 
@@ -104,7 +104,7 @@ width, length, steer, articulated) and its "PLACEHOLDERS" comments; the hard-cod
 `grade ok percent` / `grade max percent` defaults in `mod/mod.toml` (and the code's fallbacks); GUIDE §10.1 and the
 CHANGELOG `## Next` "first guesses" line. Until then, the ini overrides of VM3 give the measured machine in game.
 
-## 0.9 step 3: design vehicle and grades on the map (#12)
+## 0.8.2 step 3: design vehicle and grades on the map (#12)
 Uses the presets as built (placeholders) unless you left VM3's overrides in.
 - [ ] VM5. **Scale bar.** Zoom in and out: the bar under the map always shows a round length (1, 2, 5, 10, 20, 50
       ... m) and is never longer than about 160 px. It agrees with the tape (two sticks a known distance apart).
@@ -128,7 +128,7 @@ Uses the presets as built (placeholders) unless you left VM3's overrides in.
       amber with "RISKY", red with "TOO STEEP" over `grade max percent`. Changing either setting moves the bands
       within a second (map and world).
 
-## 0.9 step 4: snap to a road edge (#10, Ctrl+Num4)
+## 0.8.2 step 4: snap to a road edge (#10, Ctrl+Num4)
 Setup: a road with a bend (`road curves = on`), a straight 2-stick road in another colour, and a pad in a third
 colour beside them. The snap uses `road half width` (default 4 m: the half width the cut / fill tint, volumes and
 the slip's HERE use). The banked ribbon, the map's banked edges and the bake use `road width m` / 2 (default 3 m).
@@ -154,7 +154,7 @@ the slip's HERE use). The banked ribbon, the map's banked edges and the bake use
       and does not fire with Ctrl held.
 - [ ] SE7. The Num. key card lists `snap to edge` with Ctrl+Num4.
 
-## 0.9 step 5: ramp part of a road (#6, map RAMP group, Ctrl+click, Num/)
+## 0.8.2 step 5: ramp part of a road (#6, map RAMP group, Ctrl+click, Num/)
 Use a road of 6 or more sticks at different heights (e.g. Green), `stakeout from = sticks`.
 - [ ] RR1. The map toolbar has a RAMP group after EDIT: Ramp from, Ramp to, Clear. With a pad stick (or nothing)
       selected, Ramp from / to are greyed out. Turning EDIT on and off keeps the RAMP buttons together in their
@@ -178,7 +178,7 @@ Use a road of 6 or more sticks at different heights (e.g. Green), `stakeout from
 - [ ] RR10. On a road with a bend: the heights follow distance along the road (round the bend), not the straight
       line from FROM to TO.
 
-## 0.9 step 6: banked curves in cut / fill colours (#11)
+## 0.8.2 step 6: banked curves in cut / fill colours (#11)
 Replaces the grey -> orange bank ribbon (same ribbon, new colours). A road with a banked bend (Ctrl+Num9), part
 dug, part not.
 - [ ] BC1. **World (Ctrl+O).** The bank ribbon (edges, cross-bars, faint fill) is no longer grey / orange. Where the
@@ -197,7 +197,7 @@ dug, part not.
       new errors.
 - [ ] BC6. Off the edge of the map (no ground) the ribbon is grey, not green.
 
-## 0.9 step 7: undo, `undo steps` setting (#7)
+## 0.8.2 step 7: undo, `undo steps` setting (#7)
 Undo stack in `mod/src/undo.h` (unit test `undo_test`). Find the practical limits; note the time and stick counts.
 - [ ] U1. **Default cap.** `undo steps` absent / 50. Make 55 single edits (Num8 nudges on one stick, or 55 moves on
       the map). Num0 55 times: 50 undo ("Undone: 1 stick(s) back"), then "Nothing to undo"; the stick ends at its
@@ -225,19 +225,19 @@ Undo stack in `mod/src/undo.h` (unit test `undo_test`). Find the practical limit
 - [ ] U10. **Multiplayer guest.** As a guest, Num0: "only the host can edit sticks"; the host's undo is unaffected
       by the guest's sticks (the host's steps only hold the host's edits).
 
-## 0.9 step 8: screenshots
-Once the features above pass, take the shots in dev/SCREENSHOTS.md "Next version (features-0.9)": the retakes the
+## 0.8.2 step 8: screenshots
+Once the features above pass, take the shots in dev/SCREENSHOTS.md "Next version (0.8.2)": the retakes the
 new features made out of date and the new shots for the GUIDE (F8 dumps; note which shot each dump is).
 
 ## Release 0.7.0 check (released 2026-12-14; confirm on the shipped zip)
 Anyone testing can tick items here and add notes (what you saw, game build, F8 dump name).
 Install from `dist\survey_design-0.7.0.zip` into the clean game folder (game closed), then:
-- [x ] R0. `modloader.log` has `survey_design: survey_design 0.7.0 on game build 25c710534b58` (startup line).
-- [x ] R1. Map EDIT > ADD TO list opens with no Dear ImGui "Missing PopFont()" box.
-- [x ] R2. Default settings, a road with bends: no banked ribbon or BANK changes appear (bank 0 %, design speed off).
+- [x] R0. `modloader.log` has `survey_design: survey_design 0.7.0 on game build 25c710534b58` (startup line).
+- [x] R1. Map EDIT > ADD TO list opens with no Dear ImGui "Missing PopFont()" box.
+- [x] R2. Default settings, a road with bends: no banked ribbon or BANK changes appear (bank 0 %, design speed off).
 - [ ] R3. Ctrl+Num6 on a 3+ stick road: a pad appears in the first empty colour; one Num0 removes it all; the pad
       does not vanish on save / reload.
-- [x ] R4. **new** The installed `mods\survey_design` has `docs\GUIDE.pdf` and `docs\KEYS.txt`, the README / CHANGELOG
+- [x] R4. **new** The installed `mods\survey_design` has `docs\GUIDE.pdf` and `docs\KEYS.txt`, the README / CHANGELOG
       open as .txt in Notepad with normal line breaks, and no `dt_survey.py` / `dt_sticks.py` (they are in the
       separate tools zip).
 - [ ] R5. G2, G7, CI1, CI2, CM8, IS3, MA1, MA2, MA6, L1 below.
@@ -260,9 +260,9 @@ build). If G1 or G2 fails, stop and send `<game folder>\mods\modloader.log`.
 - [ ] G7. EXPORT and IMPORT on the map still work (a quick E2 + I2).
 
 ## Clean install (2026-12-13 late)
-- [x ] CI1. Load a site with NO grade sticks (or clear them), Ctrl+J a .dtdesign: no "plant one stick first";
+- [x] CI1. Load a site with NO grade sticks (or clear them), Ctrl+J a .dtdesign: no "plant one stick first";
       modloader.log says "sticks: ... (none planted yet)"; only the file's colours appear, no stray stick.
-- [x ] CI2. Fresh `mod_configs\survey_design.ini` (delete it): stakeout from = sticks; import and map EDIT work at once.
+- [x] CI2. Fresh `mod_configs\survey_design.ini` (delete it): stakeout from = sticks; import and map EDIT work at once.
 
 ## Bend radii and owners per save (new; built 2026-12-14, not yet tried)
 Flower Hill, a road colour with a bend.
@@ -284,7 +284,7 @@ Flower Hill, a road colour with a bend.
 - [ ] RX3. `stakeout from = design`, `design file` = that `.dtdesign` (or `.sticks.csv`): it loads, with its radii.
 
 ## Map closing (new; not yet tried)
-- [x ] MC1. Map in EDIT with MOVE ALL on and CLEAR armed: close with the red X. Reopen: view mode, MOVE ALL off,
+- [x] MC1. Map in EDIT with MOVE ALL on and CLEAR armed: close with the red X. Reopen: view mode, MOVE ALL off,
       CLEAR not armed. Same with the map key (Ctrl+M) and while dragging a stick (the stick is dropped, not moved).
 
 ## Custom maps (new, built + installed 2026-12-13 late, not yet tried)
@@ -345,29 +345,29 @@ Default `output folder` (empty). Nothing should be written to Documents / OneDri
 - [x] I6. **CLEAR** works on the active colour without selecting a stick first.
 
 ## Map: import list, HOW TO SHARE, closing on a new load (installed 2026-12-13 21:18)
-- [x ] IS1. IMPORT lists only files from the last 7 days, each with its date; with older files there, "n older files
+- [x] IS1. IMPORT lists only files from the last 7 days, each with its date; with older files there, "n older files
       hidden" and ALL FILES (n) show them. Many files: the list scrolls; PLANT twice still plants the file you clicked.
-- [x ] IS2. HOW TO SHARE (next to FILES) opens a slip with the share / import steps; Close shuts it.
-- [x ] IS3. Open the map, quit to the menu: the map closes. Start or load a game: the map is closed and the mouse works
+- [x] IS2. HOW TO SHARE (next to FILES) opens a slip with the share / import steps; Close shuts it.
+- [x] IS3. Open the map, quit to the menu: the map closes. Start or load a game: the map is closed and the mouse works
       the game. modloader.log may say "site: a new load at the same address".
 
 ## Map: move all / clear all (new; not yet tried)
-- [x ] MA1. Map > **EDIT** > **MOVE ALL** on, drag the empty map: a ghost of every colour follows with `dE / dN`; let
+- [x] MA1. Map > **EDIT** > **MOVE ALL** on, drag the empty map: a ghost of every colour follows with `dE / dN`; let
       go: all sticks move together, the game's ghost lines redraw for every colour, heights (marks) unchanged.
-- [x ] MA2. **Num0** once: every stick is back where it was. The selected stick is still selected after the move.
-- [x ] MA3. MOVE ALL off, **Alt**+drag a stick: the whole design moves (not just that stick). Plain drag still moves
+- [x] MA2. **Num0** once: every stick is back where it was. The selected stick is still selected after the move.
+- [x] MA3. MOVE ALL off, **Alt**+drag a stick: the whole design moves (not just that stick). Plain drag still moves
       one.
-- [x ] MA4. Right-click or **Esc** during the drag: nothing moves. Drag toward the map edge: the ghost stops at it
+- [x] MA4. Right-click or **Esc** during the drag: nothing moves. Drag toward the map edge: the ghost stops at it
       ("MAP EDGE").
-- [x ] MA5. A road with a custom curve radius (Ctrl+Num8): after MOVE ALL the radius is the same.
-- [x ] MA6. **CLEAR ALL** once: the line under the map says "press again ... (N sticks in M colours)"; wait 3 s:
+- [x] MA5. A road with a custom curve radius (Ctrl+Num8): after MOVE ALL the radius is the same.
+- [x] MA6. **CLEAR ALL** once: the line under the map says "press again ... (N sticks in M colours)"; wait 3 s:
       disarmed. Twice: every stick goes. **Num0**: all come back, each colour still a pad / road as before.
-- [x ] MA7. CLEAR ALL with 100+ sticks: no hitch; other edits during it say "wait, the sticks are being cleared".
+- [x] MA7. CLEAR ALL with 100+ sticks: no hitch; other edits during it say "wait, the sticks are being cleared".
 
 ## Ctrl+L stop (new; not yet tried)
-- [x ] L1. On a captured site press Ctrl+L twice (re-take starts), then Ctrl+L again after a second: it stops and says
+- [x] L1. On a captured site press Ctrl+L twice (re-take starts), then Ctrl+L again after a second: it stops and says
       the earlier snapshot is still in use; volumes and map still use the old ground.
-- [x ] L2. Tap Ctrl+L three times fast: the third tap is ignored (re-take keeps running). A tap right after stopping is
+- [x] L2. Tap Ctrl+L three times fast: the third tap is ignored (re-take keeps running). A tap right after stopping is
       ignored too.
 
 ## Blades follow curves, banked turns (new; not yet tried)
@@ -505,42 +505,42 @@ All of these except P1 need two games in one session; we cannot run them ourselv
 
 ## Files in mod_configs, drop-in zip (0.8.1, NOT built or tried in game; #9)
 Built on a PC without the game: check each step and the `survey_design` / `sites:` lines in `mods\modloader.log`.
-- [ ] DZ1. **Upgrade from a 0.8.0 folder.** With the 0.8.0 folder in place (its `sites\`, `share\`, `import\`,
+- [x] DZ1. **Upgrade from a 0.8.0 folder.** With the 0.8.0 folder in place (its `sites\`, `share\`, `import\`,
       `civil3d\` holding files), unzip the 0.8.1 zip into `<game folder>\` and replace the files. Start, load Flower
       Hill: a note says the files moved. `<game folder>\mod_configs\survey_design\` has `share\`, `import\`,
       `civil3d\`, `site_data\` (with `flower_hill_original_ground.dteg` and `flower_hill\<save>_curve_radii.txt`) and
       a README.txt. `mods\survey_design\` keeps only mod.toml, the DLL, README.txt and docs\. The log shows
       `folders: moved ... to ...` per folder.
-- [ ] DZ2. The slip still shows the old CAPTURED date (no new capture); bend radii and banks of the save are as
+- [x] DZ2. The slip still shows the old CAPTURED date (no new capture); bend radii and banks of the save are as
       before; FILES on the map opens `mod_configs\survey_design`.
-- [ ] DZ3. **The loader's site copies go.** Before DZ1, look in `%APPDATA%\Dirt Town\<account>\sites\flower_hill\`
+- [x] DZ3. **The loader's site copies go.** Before DZ1, look in `%APPDATA%\Dirt Town\<account>\sites\flower_hill\`
       for `*_curve_radii.txt` and `modloader-installed.txt` (the bug). After DZ1, restart the game once more: the
       log says `sites: ... uninstalled (its mod folder ... is gone)` and those copies are gone.
-- [ ] DZ4. **Drop-in zip.** Quit. Delete `mods\survey_design\` and put `survey_design-0.8.1.zip` into `mods\`.
+- [x] DZ4. **Drop-in zip.** Quit. Delete `mods\survey_design\` and put `survey_design-0.8.1.zip` into `mods\`.
       Start: the log shows `mods: survey_design-0.8.1.zip unpacked to ...\mods\.unpacked\...` and
       `code mod loaded`; the slip appears; your radii, banks and original ground are all there (still read from
       `mod_configs\survey_design`). Nothing new is written under `mods\.unpacked\`.
-- [ ] DZ5. **Zip next to a folder.** With both the zip and a `mods\survey_design\` folder, the log says the folder is
+- [x] DZ5. **Zip next to a folder.** With both the zip and a `mods\survey_design\` folder, the log says the folder is
       used, not the zip (the loader's rule). Remove one.
-- [ ] DZ6. **Own output folder.** Set `output folder` to a folder holding an old `sites\`: on start it is renamed
+- [x] DZ6. **Own output folder.** Set `output folder` to a folder holding an old `sites\`: on start it is renamed
       `site_data\` (note on screen), nothing else in it moves, and nothing is written to `mod_configs\survey_design`.
-- [ ] DZ7. **Copy, not move.** With `mod_configs\survey_design\site_data\` already there (e.g. after DZ1) and a
+- [x] DZ7. **Copy, not move.** With `mod_configs\survey_design\site_data\` already there (e.g. after DZ1) and a
       `sites\` folder put back in `mods\survey_design\`: on start its files are copied in (none overwritten) and it
       is renamed `sites_old`.
 
 ## Map toolbar groups (installed 2026-12-14)
-- [x ] TB1. The toolbar shows muted labels on the left: VIEW (Centre on me, Fit design) | SHARE (Export, Import, Files,
+- [x] TB1. The toolbar shows muted labels on the left: VIEW (Centre on me, Fit design) | SHARE (Export, Import, Files,
       How to share) on the top row, then SHOW (Contours, Step, Proposed, Cut / fill, ...), then EDIT.
-- [x ] TB2. EDIT is the first button on its row; turned on, Add to / Is / Delete / Clear / Move all / Clear all follow it
+- [x] TB2. EDIT is the first button on its row; turned on, Add to / Is / Delete / Clear / Move all / Clear all follow it
       on the same row, wrapping under the first button (not under the label).
-- [x ] TB3. A narrow map window: SHARE drops to its own row; wrapped buttons line up past the label column.
-- [x ] TB4. With **Cut / fill** off, Shade and Band are greyed out, and turning Shade / Band / vs now on and off moves
+- [x] TB3. A narrow map window: SHARE drops to its own row; wrapped buttons line up past the label column.
+- [x] TB4. With **Cut / fill** off, Shade and Band are greyed out, and turning Shade / Band / vs now on and off moves
       no other button (M3-M5 again on the new layout).
 
 ## Keys card in two columns (built 2026-12-14 06:28, not yet tried)
-- [x ] KC1. Num. (`show keys`): the KEYS card is wider and shorter, two columns (SURVEY, STAKEOUT, EDIT STICKS left;
+- [x] KC1. Num. (`show keys`): the KEYS card is wider and shorter, two columns (SURVEY, STAKEOUT, EDIT STICKS left;
       ROAD CURVES and OTHER right); every key still listed; the note at the bottom spans the card.
-- [x ] KC2. Keys card and map open together (Num., Ctrl+M), first time the map opens (delete the map's entry in
+- [x] KC2. Keys card and map open together (Num., Ctrl+M), first time the map opens (delete the map's entry in
       `imgui.ini`, or a fresh install): the map opens right of the card (~840 px in), not over it. With the slip in a
       right-hand corner the map opens near the left edge instead. Screens under ~1400 px wide still centre the map.
 

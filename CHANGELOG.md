@@ -19,7 +19,7 @@
 - **Undo (#7):** the number of steps is the setting `undo steps` (default 50, up to 500). Undo no longer loses a
   step when pressed while the game's sticks are briefly not found. The history clears when another save opens.
 
-## 0.8.1 (GitHub main only, not on Nexus yet)
+## 0.8.1 (2026-12-14)
 
 - **Drop-in zip:** the release zip now holds `mods\survey_design\`, the layout the Mod Loader reads straight from a
   zip. Put the zip into `<game folder>\mods\` as it is, or unzip it into `<game folder>\` (not into `mods\`).
