@@ -478,10 +478,11 @@ static void MakeVehicle() {
                            SettingNum("vehicle length m", 0), SettingNum("vehicle steer deg", 0));
 }
 static std::vector<bank::Surface> g_bank;                  // one per g_align entry (same order), rebuilt with it
-// a bend's key: the colour (or, for a design file, the feature) and the stick's id (or game number)
+// a bend's key: the colour (or, for a design file, the feature) and the stick's id (or its place in the file, 1..;
+// not n, which runs along the road and would move a saved radius to another stick)
 static uint64_t BendKey(int area, size_t fi, const stake::P& q) {
     uint64_t hi = area >= 0 ? uint64_t(area + 1) : uint64_t(1000 + fi);
-    return (hi << 32) | (q.id ? q.id : uint32_t(q.n));
+    return (hi << 32) | (q.id ? q.id : uint32_t(q.idx >= 0 ? q.idx + 1 : q.n));
 }
 // a bend's radius when not the default: the one chosen here, else a share file's (design file); 0 = the default
 static double ChosenR(int area, size_t fi, const stake::P& q) { auto it = g_radius.find(BendKey(area, fi, q)); return it != g_radius.end() ? it->second : q.r; }
@@ -879,18 +880,24 @@ static bool MoveStick(int area, int idx, double x, double z, double height, uint
     g_undo.Push({{area, idx, cur}});
     return true;
 }
-// set sticks (area, index in the game's order) to heights, snapped to the game's 0.02 m steps; one undo step
-static int SetHeights(const std::vector<std::pair<std::pair<int, int>, double>>& to) {
+// one height to set: the stick by colour, its index in the game's list (P::idx, never the shown number n) and its
+// id (checked; the stick is found by id when the list has shifted)
+struct HeightTo { int area, idx; uint32_t id; double y; };
+static HeightTo To(int area, const stake::P& q, double y) { return {area, q.idx, q.id, y}; }
+// set sticks to heights, snapped to the game's 0.02 m steps; one undo step
+static int SetHeights(const std::vector<HeightTo>& to) {
     if (!CanEdit()) return 0;
     std::vector<Was> undo; int n = 0;
     for (auto& t : to) {
+        if (t.idx < 0) continue;                              // not a game stick
+        const int idx = FindStick(t.area, t.idx, t.id);
         stake::Stick* p; stake::Stick cur;
-        if (!StickPtr(t.first.first, t.first.second, &p) || !PeekStick(p, &cur)) continue;
-        if (!std::isfinite(t.second) || std::fabs(t.second) >= 1e4) continue;
-        int32_t steps = (int32_t)std::lround((t.second - cur.base) / 0.02);
+        if (idx < 0 || !StickPtr(t.area, idx, &p) || !PeekStick(p, &cur)) continue;
+        if (!std::isfinite(t.y) || std::fabs(t.y) >= 1e4) continue;
+        int32_t steps = (int32_t)std::lround((t.y - cur.base) / 0.02);
         float mark = cur.base + steps * 0.02f;
         if (steps == cur.steps) continue;
-        if (PokeMark(p, mark, steps)) { undo.push_back({t.first.first, t.first.second, cur}); n++; }
+        if (PokeMark(p, mark, steps)) { undo.push_back({t.area, idx, cur}); n++; }
     }
     if (!undo.empty()) { g_undo.Push(std::move(undo)); }
     return n;
@@ -962,8 +969,9 @@ static bool AddStick(int area, double x, double z, double y, bool sayIt = true) 
     if (sayIt) Say("%s stick added at E %.2f N %.2f, %.2f", stake::kStickCol[area], x + g_e0, -z + g_n0, std::round(y / 0.02) * 0.02);
     return true;
 }
-// Removes a stick (area, index in the game's order) through the game; undo plants it back at its place and height
-static bool DeleteStick(int area, int idx, uint32_t id = 0) {
+// Removes a stick (area, index in the game's list: P::idx, not n) through the game; undo plants it back at its place and height
+// shown: the stick's number as the map shows it (P::n), 0 = say its place in the game's list
+static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0) {
     if (!CanEdit()) return false;
     if (!g_live || !gfn::g_edit) { Say("Delete stick: needs live sticks and the game's stick edit"); return false; }
     if ((idx = FindStick(area, idx, id)) < 0) { Say("Delete stick: it is gone"); return false; }
@@ -972,7 +980,7 @@ static bool DeleteStick(int area, int idx, uint32_t id = 0) {
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = cur.id;
     if (!gfn::Edit(g_areas, op)) { Say("Delete stick: the game refused it"); return false; }
     Was w{area, idx, cur, false, true}; g_undo.Push({w});
-    Say("%s stick %d deleted (undo puts it back)", stake::kStickCol[area & 7], idx + 1);
+    Say("%s stick %d deleted (undo puts it back)", stake::kStickCol[area & 7], shown > 0 ? shown : idx + 1);
     return true;
 }
 
@@ -1811,7 +1819,7 @@ static void TypeKeys() {
     for (int k = 0; StickPtr(g_typeArea, k, &sp); k++) if (PeekStick(sp, &cur) && cur.id == g_typeId) { idx = k; break; }
     if (idx < 0) { Say("Height: the stick is gone"); return; }
     const double got = cur.base + std::lround((to - cur.base) / 0.02) * 0.02;
-    SetHeights({{{g_typeArea, idx}, to}});
+    SetHeights({{g_typeArea, idx, g_typeId, to}});
     const char tg = stake::kStickCol[g_typeArea & 7][0];
     if (std::fabs(got - to) > 0.001) Say("%c%d: %.2f (the nearest 0.02 m step to %.3f)", tg, g_typeN, got, to);
     else Say("%c%d: %.2f", tg, g_typeN, got);
@@ -1830,8 +1838,8 @@ static bool RampRange(const stake::Feature& ft, char tag) {
     if (a < 0 || b < 0) { ramp::Clear(rm); Say("Ramp: a marked stick is gone; mark FROM and TO again"); return true; }
     const ramp::Plan pl = ramp::Make(ft.pts, size_t(a), size_t(b));
     if (!pl.ok) { Say("Ramp: %s", pl.why); return true; }
-    std::vector<std::pair<std::pair<int, int>, double>> to;
-    for (auto& t : pl.to) to.push_back({{ft.area, ft.pts[t.first].n - 1}, t.second});
+    std::vector<HeightTo> to;
+    for (auto& t : pl.to) to.push_back(To(ft.area, ft.pts[t.first], t.second));
     const int n = SetHeights(to);
     Say("%s %c%d to %c%d ramped %.2f to %.2f (%+.1f%%): %d stick(s) changed", ft.name.c_str(), tag, ft.pts[pl.lo].n, tag, ft.pts[pl.hi].n,
         pl.y0, pl.y1, pl.Grade() * 100, n);
@@ -1866,13 +1874,13 @@ static void EditKeys(bool have, const double* pos) {
         if (undoK) { Undo(); return; }
         if (place) { PlaceCurveSticks(fi); return; }
         if (bakeK) { if (ft.pad) Say("Bake: select a stick of a road (this is a pad)"); else BakeRoad(fi); return; }
-        if (del && ft.area >= 0 && q.n) { DeleteStick(ft.area, q.n - 1, q.id); return; }
-        if (ft.area < 0 || !q.n) return;
+        if (del && ft.area >= 0 && q.idx >= 0) { DeleteStick(ft.area, q.idx, q.id, q.n); return; }
+        if (ft.area < 0 || q.idx < 0) return;                 // edits go by the game's index (idx) and id, never the shown n
     }
     if (here) {                                               // the stick to where you stand, its height kept
         if (!have) return;
         double d = std::hypot(pos[0] - q.x, pos[2] - q.z);
-        if (MoveStick(ft.area, q.n - 1, pos[0], pos[2], NAN, q.id)) Say("%c%d moved %.2f m to E %.3f  N %.3f", tag, q.n, d, pos[0] + g_e0, -pos[2] + g_n0);
+        if (MoveStick(ft.area, q.idx, pos[0], pos[2], NAN, q.id)) Say("%c%d moved %.2f m to E %.3f  N %.3f", tag, q.n, d, pos[0] + g_e0, -pos[2] + g_n0);
         return;
     }
     if (snap) {                                               // onto the nearest ring of another colour's road
@@ -1882,7 +1890,7 @@ static void EditKeys(bool have, const double* pos) {
             for (auto& r : a.rings) { double d = std::hypot(r.p.x - q.x, r.p.z - q.z); if (d < bd) { bd = d; best = &r; on = &a; } }
         }
         if (!best) { Say("Snap: no ring within 30 m. Rings are on another colour's road with a bend"); return; }
-        if (MoveStick(ft.area, q.n - 1, best->p.x, best->p.z, best->p.y, q.id))
+        if (MoveStick(ft.area, q.idx, best->p.x, best->p.z, best->p.y, q.id))
             Say("%c%d snapped %.2f m onto %s ring %d%s%s, height %.2f", tag, q.n, bd, on->name.c_str(), best->num,
                 best->tag.empty() ? "" : " ", best->tag.c_str(), best->p.y);
         return;
@@ -1892,7 +1900,7 @@ static void EditKeys(bool have, const double* pos) {
         const auto h = edgesnap::Nearest(edgesnap::Roads(g_proj, fi), g_roadHalf, q.x, q.z, 30);
         if (!h.ok) { Say("Snap to edge: no road edge within 30 m (another colour's road, road half width %.1f m)", g_roadHalf); return; }
         const auto& to = g_design.f[h.feature];
-        if (MoveStick(ft.area, q.n - 1, h.x, h.z, h.y, q.id))
+        if (MoveStick(ft.area, q.idx, h.x, h.z, h.y, q.id))
             Say("%c%d snapped %.2f m onto the %s edge of %s%s, height %.2f", tag, q.n, h.d, h.side > 0 ? "left" : "right",
                 to.name.c_str(), h.atEnd ? " (at its end)" : "", h.y);
         return;
@@ -1933,12 +1941,12 @@ static void EditKeys(bool have, const double* pos) {
     if (up || down) {
         double step = std::clamp(std::round(SettingNum("edit step", 0.1) / 0.02) * 0.02, 0.02, 5.0);
         double to = q.y + (up ? step : -step);
-        if (SetHeights({{{ft.area, q.n - 1}, to}})) Say("%c%d: %.2f (%+.2f)", tag, q.n, to, up ? step : -step);
+        if (SetHeights({To(ft.area, q, to)})) Say("%c%d: %.2f (%+.2f)", tag, q.n, to, up ? step : -step);
         return;
     }
     if (level) {                                              // every stick of this colour to the selected one's height
-        std::vector<std::pair<std::pair<int, int>, double>> to;
-        for (auto& r : ft.pts) to.push_back({{ft.area, r.n - 1}, q.y});
+        std::vector<HeightTo> to;
+        for (auto& r : ft.pts) to.push_back(To(ft.area, r, q.y));
         int n = SetHeights(to);
         Say("%s levelled to %.2f: %d stick(s) changed", ft.name.c_str(), q.y, n);
         return;
@@ -1951,8 +1959,8 @@ static void EditKeys(bool have, const double* pos) {
         for (size_t i = 1; i < chain.size(); i++) run[i] = run[i - 1] + std::hypot(chain[i].x - chain[i - 1].x, chain[i].z - chain[i - 1].z);
         const double L = run.back(), y0 = chain.front().y, y1 = chain.back().y;
         if (L < 0.01) return;
-        std::vector<std::pair<std::pair<int, int>, double>> to;
-        for (size_t i = 1; i + 1 < chain.size(); i++) to.push_back({{ft.area, chain[i].n - 1}, y0 + (y1 - y0) * run[i] / L});
+        std::vector<HeightTo> to;
+        for (size_t i = 1; i + 1 < chain.size(); i++) to.push_back(To(ft.area, chain[i], y0 + (y1 - y0) * run[i] / L));
         int n = SetHeights(to);
         Say("%s graded %.2f to %.2f (%+.1f%%): %d stick(s) changed", ft.name.c_str(), y0, y1, (y1 - y0) / L * 100, n);
     }
@@ -2307,7 +2315,8 @@ static void Update(uintptr_t site) {
     const bool typingNow = g_typing || typingBefore;           // the frame that ends typing types nothing else either
     const size_t ns = g_design.Stakes();
     if (ns) {
-        // next / previous stay in the selected colour, in the game's numbering (1 of 4 ... 4 of 4, then 1 of 4);
+        // next / previous stay in the selected colour, by the shown number (1 of 4 ... 4 of 4, then 1 of 4): a road's
+        // runs along the road, a pad's is the game's placing order;
         // the next colour key moves to another colour
         const bool nxt = ml->KeyPressed(MOD, "next stake") && !shift && !typingNow;
         const bool prv = ml->KeyPressed(MOD, "previous stake") && !shift && !typingNow;
@@ -2961,7 +2970,7 @@ static void MapEdit(const mapview::MapEvent& e) {
         return;
     }
     size_t fi = 0, pi = 0;
-    const bool sel = g_design.At(e.stake, &fi, &pi) && g_design.f[fi].area >= 0 && g_design.f[fi].pts[pi].n;
+    const bool sel = g_design.At(e.stake, &fi, &pi) && g_design.f[fi].area >= 0 && g_design.f[fi].pts[pi].idx >= 0;
     if (e.kind == mapview::MapEvent::Add) {
         const int area = e.area >= 0 ? e.area : sel ? g_design.f[fi].area : -1;
         if (area < 0 || area > 7) { Say("Map: pick a colour with the ADD button, or select a stick, then right-click"); return; }
@@ -2992,12 +3001,12 @@ static void MapEdit(const mapview::MapEvent& e) {
     const int area = g_design.f[fi].area; const stake::P q = g_design.f[fi].pts[pi];
     if (e.kind == mapview::MapEvent::Clear) { ClearColour(area); return; }
     if (e.kind == mapview::MapEvent::Move) {
-        if (MoveStick(area, q.n - 1, e.x, e.z, e.y, q.id)) {
+        if (MoveStick(area, q.idx, e.x, e.z, e.y, q.id)) {
             g_stake = e.stake; g_pickArea = area; g_pickId = q.id;
             Say("%s %d moved %.2f m to E %.3f  N %.3f", stake::kStickCol[area & 7], q.n, std::hypot(e.x - q.x, e.z - q.z), e.x + g_e0, -e.z + g_n0);
         } else Say("Map: the move was refused");
     } else if (e.kind == mapview::MapEvent::Delete) {
-        DeleteStick(area, q.n - 1, q.id);
+        DeleteStick(area, q.idx, q.id, q.n);
     }
 }
 static bool ProposedHeight(size_t f, double x, double z, double* y) {

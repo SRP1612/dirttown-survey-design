@@ -885,7 +885,31 @@ static void TestSelectNone() {
     CHECK(r.log.size() == 1 && r.log[0].stake == size_t(-1));
 }
 
+// the stick card: a road stick added mid-road gets its number along the road, and both legs (the 2026-12-14 dump:
+// red R1..R5 placed, R4 at the start and R5 in the middle; the game links R4 R1 R5 R2 R3)
+static void TestCardPlace() {
+    stake::Stick s[5] = {{58.97f, 69.33f, 1, 1, 0, 10}, {64.90f, 42.11f, 2, 2, 0, 11}, {93.48f, 39.09f, 3, 3, 0, 12},
+                         {59.07f, 74.21f, 4, 4, 0, 13}, {73.65f, 66.44f, 5, 5, 0, 14}};
+    stake::Design d; stake::AddArea(d, 0, false, s, 5);
+    CHECK(d.f.size() == 1 && d.f[0].pts.size() == 5);
+    if (d.f.size() != 1 || d.f[0].pts.size() != 5) return;
+    const auto& ft = d.f[0];
+    for (size_t i = 0; i < 5; i++) {
+        const mapview::CardPlace c = mapview::CardPlaceOf(ft, i);
+        CHECK(c.num == i + 1 && c.of == 5);
+        CHECK(c.prev == (i > 0) && c.next == (i < 4));
+    }
+    const mapview::CardPlace mid = mapview::CardPlaceOf(ft, 2);   // the stick placed 5th, mid-road
+    CHECK(ft.pts[2].idx == 4 && mid.num == 3 && mid.prev && mid.next);
+    const mapview::CardPlace end = mapview::CardPlaceOf(ft, 4);   // the end: 5 of 5, no TO NEXT
+    CHECK(ft.pts[4].idx == 2 && end.num == 5 && end.prev && !end.next);
+    stake::Design pd; stake::AddArea(pd, 3, true, s, 4);         // a pad: no legs
+    const mapview::CardPlace p = mapview::CardPlaceOf(pd.f[0], 1);
+    CHECK(!p.prev && !p.next && p.of == 4);
+}
+
 int main() {
+    TestCardPlace();
     TestSelectNone();
     TestTraceCappedKeepsInterval();
     TestGridZoom();

@@ -48,7 +48,7 @@ inline FILE* Open(const std::string& u8, const char* mode) {
 #endif
 }
 
-struct P { double x, z, y; int n = 0; uint32_t id = 0; double r = 0; double b = -1; }; // n: the stick's number in the game (placing order), 0 = none; r: a share file's bend radius, 0 = the default; b: its bend bank in %, -1 = not set (auto / the default)
+struct P { double x, z, y; int n = 0; uint32_t id = 0; double r = 0; double b = -1; int idx = -1; }; // n: the stick's number as shown (a road: 1..m along the road in link order; a pad: placing order), 0 = none; idx: its index in the game's (or the save's / share file's) area list, -1 = none: the one to edit the game's stick by, never n; r: a share file's bend radius, 0 = the default; b: its bend bank in %, -1 = not set (auto / the default)
 // area: the game's colour 0-7 (live / save sticks). A shaped pad (ShapePad): pts = the hull ring (ring of them) then the
 // sticks inside it, and tri = the triangles over all of them (indices into pts).
 struct Feature {
@@ -309,8 +309,8 @@ inline bool StickOk(const Stick& s, uint32_t next) {
     return std::isfinite(s.x) && std::isfinite(s.z) && std::isfinite(s.mark) && std::fabs(s.x) < 1e5 && std::fabs(s.z) < 1e5 &&
            std::fabs(s.base + s.steps * 0.02f - s.mark) < 0.005f && s.id < next;
 }
-// one colour's sticks as a feature: numbered in the game's order (G1 = the first placed), a pad's corners then
-// sorted around its middle to make a ring
+// one colour's sticks as a feature: a pad's numbered in the game's order (G1 = the first placed), its corners then
+// sorted around its middle to make a ring; a road's numbered along the road (RoadOrder)
 // The order the game links a road's sticks in (static RE of 5c25, dev/research/stick_functions.md section 2): not the
 // order they were placed. Sorted by (x, z); start with the two sticks farthest apart; then again and again take the
 // stick farthest from the path (by its nearest path stick) and insert it where it adds the least length (ties: the
@@ -346,14 +346,19 @@ inline std::vector<size_t> GameRoadOrder(const std::vector<P>& pts) {
     return path;
 }
 
+// a road's points into the game's link order, numbered 1..m along it (R1 = the start): the number, "N of M", start /
+// end and TO PREV / TO NEXT all agree. idx stays the place in the game's list, the one edits go by.
+inline void RoadOrder(Feature& ft) {
+    std::vector<P> o; for (size_t k : GameRoadOrder(ft.pts)) o.push_back(ft.pts[k]);
+    for (size_t k = 0; k < o.size(); k++) o[k].n = int(k + 1);
+    ft.pts.swap(o);
+}
+
 inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n) {
     if (!n) return;
     Feature ft; ft.name = std::string(kStickCol[colour & 7]) + (pad ? " pad" : " road"); ft.pad = pad; ft.area = colour & 7;
-    for (size_t i = 0; i < n; i++) { P q{s[i].x, s[i].z, s[i].mark}; q.n = int(i + 1); q.id = s[i].id; ft.pts.push_back(q); }
-    if (!pad && ft.pts.size() > 1) {                          // a road: in the game's link order (n keeps the stick number)
-        std::vector<P> o; for (size_t k : GameRoadOrder(ft.pts)) o.push_back(ft.pts[k]);
-        ft.pts.swap(o);
-    }
+    for (size_t i = 0; i < n; i++) { P q{s[i].x, s[i].z, s[i].mark}; q.n = int(i + 1); q.idx = int(i); q.id = s[i].id; ft.pts.push_back(q); }
+    if (!pad && ft.pts.size() > 1) RoadOrder(ft);             // a road: in the game's link order, numbered along it (idx keeps the game's index)
     if (pad) ShapePad(ft);                                    // the hull as its outline, the sticks inside as peaks
     d.f.push_back(ft);
 }
@@ -518,10 +523,10 @@ inline Design ShareDesign(const Share& s) {
     Design d;
     for (int a = 0; a < 8; a++) {
         Feature ft; ft.area = -1;
-        for (auto& k : s.sticks) if (k.colour == a) { P q{k.x, k.z, k.y}; q.n = int(ft.pts.size() + 1); q.r = k.r; q.b = k.b; ft.pts.push_back(q); ft.pad = !k.road; }
+        for (auto& k : s.sticks) if (k.colour == a) { P q{k.x, k.z, k.y}; q.n = int(ft.pts.size() + 1); q.idx = int(ft.pts.size()); q.r = k.r; q.b = k.b; ft.pts.push_back(q); ft.pad = !k.road; }
         if (ft.pts.empty()) continue;
         ft.name = std::string(kStickCol[a]) + (ft.pad ? " pad" : " road");
-        if (!ft.pad && ft.pts.size() > 1) { std::vector<P> o; for (size_t k : GameRoadOrder(ft.pts)) o.push_back(ft.pts[k]); ft.pts.swap(o); }
+        if (!ft.pad && ft.pts.size() > 1) RoadOrder(ft);
         if (ft.pad) ShapePad(ft);
         d.f.push_back(ft);
     }

@@ -222,6 +222,11 @@ New key `clear selection` (Num-). Any site with sticks of 2+ colours, `stakeout 
       nothing selected and ADD TO "as selected": "pick a colour ..." note, nothing added. Num- works in EDIT too.
 - [ ] NS7. Typing a height (Num5 on a selected stick): Num- still deletes a digit and does not clear the selection.
 
+## 0.8.2 step 7c: road stick numbers run along the road (fix; built + unit-tested, not yet tried)
+- [ ] RN1. Map, EDIT: on a road of 3+ sticks, add a stick mid-road and one at the start (right-click): numbers run
+      along the road, the card's N of M, TO PREV / TO NEXT and start / end agree; raise / type height on it changes
+      that stick only. (Also Num9 / Num7 walk the road in order; Num*, Num/ and Num4 / delete hit the selected stick.)
+
 ## 0.8.2 step 8: screenshots
 Once the features above pass, take the shots in dev/SCREENSHOTS.md "Next version (0.8.2)": the retakes the
 new features made out of date and the new shots for the GUIDE (F8 dumps; note which shot each dump is).

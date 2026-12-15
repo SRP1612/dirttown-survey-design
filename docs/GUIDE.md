@@ -176,7 +176,12 @@ On road bends the block also shows **BEND** and **T / L**, and on banked roads *
 
 ### Stick names and colour letters
 
-In the world and on the map, each stick has a short tag: a colour letter and its placement order. `G1` is the first green stick.
+In the world and on the map, each stick has a short tag: a colour letter and a number. On a **road** the numbers run
+**along the road**, in the order the game links the sticks (see "How the game links a road's sticks"): `R1` is the
+road's start and the last number its end, so the map card's "stick 3 of 5", **TO PREV** / **TO NEXT** and next /
+previous stake all follow the road. A stick you add later in the middle of a road takes its place in the count, and
+the sticks after it move up one. On a **pad** the number is the placement order: `G1` is the first green stick
+placed. The game itself shows no stick numbers (its log names sticks by an internal id), so these are the mod's own.
 
 | Letter | R | B | Y | G | K | P | p | C |
 |---|---|---|---|---|---|---|---|---|

@@ -441,6 +441,17 @@ inline Box Bounds(const stake::Design* d, double roadHalf, double padM = 0) {
 
 // ------------------------------------------------------------------ editing
 
+// the selected stick card's place line: its number, of how many, and (a road) whether it has a TO PREV / TO NEXT leg.
+// A road's n runs along pts (stakeout.h RoadOrder), so "N of M" and the legs agree.
+struct CardPlace { size_t num = 0, of = 0; bool prev = false, next = false; };
+inline CardPlace CardPlaceOf(const stake::Feature& ft, size_t i) {
+    CardPlace c;
+    if (i >= ft.pts.size()) return c;
+    c.num = ft.pts[i].n ? size_t(ft.pts[i].n) : i + 1; c.of = ft.pts.size();
+    if (!ft.pad) { c.prev = i > 0; c.next = i + 1 < stake::Ring(ft); }
+    return c;
+}
+
 // the held stick's index in the design now, -1 when it is gone (or something else moved it)
 inline int FindStick(const stake::Design* d, const StickDrag& h) {
     if (!d) return -1;
@@ -2164,13 +2175,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const stake::Feature& ft = in.design->f[selFeature];
             const stake::P& q = ft.pts[selPoint];
             char tag; const ImU32 col = FeatureCol(ft.name, &tag);
-            const size_t num = q.n ? size_t(q.n) : selPoint + 1, ring = stake::Ring(ft);
+            const CardPlace place = CardPlaceOf(ft, selPoint);
+            const size_t ring = stake::Ring(ft);
             std::vector<std::pair<std::string, std::string>> rows;
             std::vector<ImU32> rowCol;                     // each row's value colour
             char v[96];
             auto row = [&](const char* l, const char* val, ImU32 c = kInk) { rows.emplace_back(l, val); rowCol.push_back(c); };
             if (ft.pad) snprintf(v, sizeof v, "%s, %s", selPoint < ring ? "outline" : "inside", selPoint < ring ? "corner" : "peak / dip");
-            else snprintf(v, sizeof v, "stick %zu of %zu", num, ft.pts.size());
+            else snprintf(v, sizeof v, "stick %zu of %zu", place.num, place.of);
             row(ft.pad ? "PAD" : "ROAD", v);
             snprintf(v, sizeof v, "%.2f", q.x + in.e0); row("E", v);
             snprintf(v, sizeof v, "%.2f", -q.z + in.n0); row("N", v);
@@ -2191,10 +2203,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 snprintf(v, sizeof v, "%.1f m  %+.1f%%%s%s", h, pct, band == turn::Works ? "" : "  ", turn::BandShort(band));
                 row(l, v, band == turn::Works ? kInk : BandCol(band));
             };
-            if (!ft.pad) {
-                if (selPoint > 0) leg("TO PREV", ft.pts[selPoint - 1]);
-                if (selPoint + 1 < ring) leg("TO NEXT", ft.pts[selPoint + 1]);
-            }
+            if (place.prev) leg("TO PREV", ft.pts[selPoint - 1]);
+            if (place.next) leg("TO NEXT", ft.pts[selPoint + 1]);
             if (in.aligns) for (auto& al : *in.aligns)
                 if (al.feature == selFeature) for (auto& bd : al.bends) {
                     if (bd.id != q.id || bd.n != q.n) continue;
@@ -2204,7 +2214,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     const std::string vn = turn::BendNote(veh, bd.R);
                     if (!vn.empty()) row("VEHICLE", vn.c_str(), turn::TooTight(veh, bd.R) ? kRed : kInk);
                 }
-            char head[64]; snprintf(head, sizeof head, "%c%zu  %s", tag, num, ft.name.c_str());
+            char head[64]; snprintf(head, sizeof head, "%c%zu  %s", tag, place.num, ft.name.c_str());
             float lw = 0, vw = 0, hw;
             { Font f(fBold, kCaps); for (auto& r : rows) lw = std::max(lw, ImGui::CalcTextSize(r.first.c_str()).x); }
             { Font f(fMonoBold, kSmall); for (auto& r : rows) vw = std::max(vw, ImGui::CalcTextSize(r.second.c_str()).x); }

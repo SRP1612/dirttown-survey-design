@@ -46,6 +46,39 @@ int main() {
         std::vector<bool> seen(5, false); for (auto k : o3) if (k < 5) seen[k] = true;
         Check(o3.size() == 5 && seen[0] && seen[1] && seen[2] && seen[3] && seen[4], "every stick once");
     }
+    {   // a road's sticks numbered along the road, idx = the game's list index (edits go by idx, never n)
+        // placed east to west: the game links them west to east, so R1 is the last placed
+        stake::Stick s[4] = {{30, 0, 1, 1, 0, 1}, {20, 0, 2, 2, 0, 2}, {10, 0, 3, 3, 0, 3}, {0, 0, 4, 4, 0, 4}};
+        stake::Design d; stake::AddArea(d, 0, false, s, 4);
+        const auto& p = d.f[0].pts;
+        bool ok = p.size() == 4;
+        for (size_t k = 0; ok && k < 4; k++) ok = p[k].n == int(k + 1) && p[k].idx == int(3 - k) && p[k].id == uint32_t(4 - k) && p[k].y == 4.0 - double(k);
+        Check(ok, "road: n 1..4 along the road, idx / id / mark the placed stick's");
+        // the 2026-12-14 dump: red R1..R5 placed, R4 added at the start and R5 in the middle; the game links R4 R1 R5 R2 R3
+        stake::Stick r[5] = {{58.97f, 69.33f, 1, 1, 0, 10}, {64.90f, 42.11f, 2, 2, 0, 11}, {93.48f, 39.09f, 3, 3, 0, 12},
+                             {59.07f, 74.21f, 4, 4, 0, 13}, {73.65f, 66.44f, 5, 5, 0, 14}};
+        stake::Design dr; stake::AddArea(dr, 0, false, r, 5);
+        const auto& q = dr.f[0].pts;
+        const int want[5] = {3, 0, 4, 1, 2};
+        ok = q.size() == 5;
+        for (size_t k = 0; ok && k < 5; k++) ok = q[k].n == int(k + 1) && q[k].idx == want[k] && q[k].id == uint32_t(10 + want[k]);
+        Check(ok, "dump: R4 R1 R5 R2 R3 numbered 1..5 along the road, idx 3 0 4 1 2");
+        // the middle stick (placed 5th) is now 3 of 5, with a stick either side; the end is the last placed-third
+        Check(q.size() == 5 && q[2].idx == 4 && q[2].n == 3 && q.back().idx == 2 && q.back().n == 5, "dump: the middle stick is 3 of 5, the end 5 of 5");
+        // a pad keeps its placing numbers
+        stake::Stick pd[4] = {{0, 0, 1, 1, 0, 1}, {20, 20, 1, 1, 0, 2}, {20, 0, 1, 1, 0, 3}, {0, 20, 1, 1, 0, 4}};
+        stake::Design dp; stake::AddArea(dp, 3, true, pd, 4);
+        ok = dp.f[0].pts.size() == 4;
+        for (auto& x : dp.f[0].pts) ok = ok && x.n == x.idx + 1 && x.id == uint32_t(x.n);
+        Check(ok, "pad: n is the placing number, idx its list index");
+        // a share file's road: numbered along the road, idx its place among the colour's rows
+        stake::Share sh; sh.sticks = {{0, true, 30, 0, 1}, {0, true, 0, 0, 2}, {0, true, 15, 0, 3}};
+        const stake::Design ds = stake::ShareDesign(sh);
+        ok = ds.f.size() == 1 && ds.f[0].pts.size() == 3;
+        const int ws[3] = {1, 2, 0};
+        for (size_t k = 0; ok && k < 3; k++) ok = ds.f[0].pts[k].n == int(k + 1) && ds.f[0].pts[k].idx == ws[k];
+        Check(ok, "share road: n 1..3 along the road, idx the file order");
+    }
     {   // pads: a stick inside is a peak, not a dent in the outline
         stake::Stick s[5] = {{0, 0, 10, 10, 0, 1}, {20, 0, 10, 10, 0, 2}, {10, 10, 14, 10, 200, 5}, {20, 20, 10, 10, 0, 3}, {0, 20, 10, 10, 0, 4}};
         stake::Design d; stake::AddArea(d, 3, true, s, 5);
@@ -144,11 +177,11 @@ int main() {
                 const stake::Design db = stake::ShareDesign(rb);
                 Check(db.f.size() == 1 && db.f[0].pts.size() == 3 && db.f[0].pts[2].b == 3.5 && db.f[0].pts[1].b < 0, "bank: ShareDesign keeps it on its stick");
             }
-            // as a design file: one feature per colour, area -1, the road in link order with each stick's radius on it
+            // as a design file: one feature per colour, area -1, the road in link order with each stick's radius on it (numbered along the road; idx = file order)
             Check(stake::ReadShare("black,road,0,0,1\nblack,road,20,0,1,,15\nblack,road,10,0,1\ngreen,pad,0,5,1\n", &r, &err), "radius: design text reads");
             const stake::Design d = stake::ShareDesign(r);
             Check(d.f.size() == 2 && d.f[0].name == "Green pad" && d.f[0].pad && d.f[1].name == "Black road" && d.f[1].area == -1 &&
-                  d.f[1].pts.size() == 3 && d.f[1].pts[2].x == 20 && d.f[1].pts[2].n == 2 && d.f[1].pts[2].r == 15 && d.f[1].pts[1].r == 0,
+                  d.f[1].pts.size() == 3 && d.f[1].pts[2].x == 20 && d.f[1].pts[2].n == 3 && d.f[1].pts[2].idx == 1 && d.f[1].pts[2].r == 15 && d.f[1].pts[1].r == 0,
                   "radius: ShareDesign keeps it on its stick");
         }
         Check(!stake::ReadShare("green,pad,1,2,3\nmauve,pad,1,2,3\n", &r, &err) && err.find("line 2") == 0, "share: unknown colour, with its line");

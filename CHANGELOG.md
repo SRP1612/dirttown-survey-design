@@ -28,6 +28,11 @@
   stick and the map highlights none. Next / nearest stake pick one again. Keys that change a stick say
   `Select a stake first`; Num0 (undo) still works. A new site or load now starts with nothing selected (it was the
   first stake), and a selected stick that is gone leaves nothing selected rather than jumping to the first.
+- **Fix: road stick numbers run along the road.** A stick added at a road's start or in its middle kept its placing
+  number, so the map card could say "stick 5 of 5" with a TO NEXT row while R3 was the road's end. A road's sticks
+  are now numbered 1..M in the order the game links them, so the tag, "N of M", start / end, TO PREV / TO NEXT and
+  next / previous stake agree. Edits (raise / lower, typed height, level, grade, ramp, move, snap, delete) find the
+  game's stick by its own index and id, never by the shown number. Pads keep their placing order.
 - **Undo (#7):** the number of steps is the setting `undo steps` (default 50, up to 500). Undo no longer loses a
   step when pressed while the game's sticks are briefly not found. The history clears when another save opens.
 - **Frame rate:** the mod no longer rebuilds the live sticks' design, the road curves, banks and the proposed
