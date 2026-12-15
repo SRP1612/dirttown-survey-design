@@ -24,8 +24,14 @@ struct Counters {
 inline Counters costs;
 struct Timer {
     double& cost;
-    double start = evidence::Enabled() ? Now() : 0;
-    ~Timer() { if (start) cost += Now() - start; }
+    inline static thread_local unsigned ioDepth = 0;
+    bool io = false;
+    double start = 0;
+    explicit Timer(double& c) : cost(c), io(&c == &costs.io) {
+        if (io && ioDepth++) return;  // Nested I/O belongs to the outer scope.
+        if (evidence::Enabled()) start = Now();
+    }
+    ~Timer() { if (start) cost += Now() - start; if (io) --ioDepth; }
 };
 struct Window {
     std::vector<double> intervals;
@@ -40,7 +46,7 @@ struct Window {
         peak = std::max(peak, frame);
         const double frameIo = std::max(0.0, costs.io - lastIo);
         lastIo = costs.io;
-        if (frame > 32) { ++spikes; spikeUpdate += u; spikeDraw += d; spikeIo += frameIo; spikeMod += u + d + frameIo; }
+        if (frame > 32) { ++spikes; spikeUpdate += u; spikeDraw += d; spikeIo += frameIo; spikeMod += u + d; }
     }
     evidence::Object Summary(const std::string& site, const std::string& save) const {
         auto t = intervals;

@@ -1520,12 +1520,14 @@ static void SaveRadii() {
     MoveFileExW(W(tmp).c_str(), W(g_radiiFile).c_str(), MOVEFILE_REPLACE_EXISTING);
 }
 static void SaveStretches() {
+    session::Timer timer{session::costs.io};
     const std::string file = SaveFile("_ramps.txt"); if (file.empty()) return;
     MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
     const std::string tmp = file + ".tmp", data = stretches::Serialize(g_stretches);
     if (FILE* f = stake::Open(tmp, "wb")) { fwrite(data.data(), 1, data.size(), f); fclose(f); MoveFileExW(W(tmp).c_str(), W(file).c_str(), MOVEFILE_REPLACE_EXISTING); }
 }
 static void LoadStretches() {
+    session::Timer timer{session::costs.io};
     const std::string file = SaveFile("_ramps.txt"); g_stretches.clear(); g_stretchesDirty = true;
     if (FILE* f = stake::Open(file, "rb")) { std::string data; char buf[4096]; size_t n; while ((n=fread(buf,1,sizeof buf,f))) data.append(buf,n); fclose(f); g_stretches=stretches::Parse(data); }
 }
@@ -1692,6 +1694,7 @@ static void FollowSave() {
 // dt_sticks.py import reads back, a PNEZD csv with "GREEN PAD" descriptions, and dt_sticks.py's own csv.
 static std::string ShareDir(); static std::string CadDir(); static void PrepareFolders();
 static void ExportDesign() {
+    session::Timer timer{session::costs.io};
     if (!g_design.Stakes()) { Say("Export: no design or sticks to write"); return; }
     SiteInfo si = ReadSite();
     PrepareFolders();
@@ -1939,6 +1942,7 @@ static void PrepareFolders() {
     MoveFromDocuments();
 }
 static void OpenFolder(const std::string& dir) {
+    session::Timer timer{session::costs.io};
     MakeDir(dir);
     const HINSTANCE r = ShellExecuteW(nullptr, L"open", W(dir).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     if ((INT_PTR)r <= 32) Say("Cannot open %s", dir.c_str());
@@ -2107,6 +2111,7 @@ static std::string FitText(const stake::Fit& f, bool caps) {
 // the files in the import folder, newest first, for the map's IMPORT panel
 static std::vector<mapview::ImportItem> g_impList; static std::vector<std::string> g_impPaths; static int g_impArmedIdx = -1;
 static void ScanImports() {
+    session::Timer timer{session::costs.io};
     struct F { std::string path, name; FILETIME when; };
     std::vector<F> fs;
     PrepareFolders();
@@ -2664,7 +2669,7 @@ static void StartEg(uintptr_t site, bool have, double px, double pz, bool retake
     if (!g_eg.Start(x0, z0, x1, z1, cell, retake)) { Say("Original ground: %s", g_eg.Error().c_str()); return; }
     g_egOn = true;
     if (retake) {                                             // keep the one we replace, in case
-        CopyFileW(W(g_egFile).c_str(), W(g_egFile + ".bak").c_str(), FALSE);
+        { session::Timer timer{session::costs.io}; CopyFileW(W(g_egFile).c_str(), W(g_egFile + ".bak").c_str(), FALSE); }
         Say("Original ground: re-taking %.0f x %.0f m from the ground as it is now. Ctrl+L stops it and keeps the old one (also kept as .bak)", x1 - x0, z1 - z0);
     } else if (quiet) Say("Original ground: first visit to this site, capturing the whole map (%.0f x %.0f m)", x1 - x0, z1 - z0);
     else Say("Original ground: capturing %.0f x %.0f m at %g m (cells already captured are kept). Ctrl+L stops it", x1 - x0, z1 - z0, cell);
