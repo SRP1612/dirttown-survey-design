@@ -148,12 +148,12 @@ help = "Road curves: plants a stick on every ring of the selected road's curves,
 [[setting]]
 name = "loop road"
 default = "Ctrl+Numpad7"
-help = "Loop roads: makes the selected stick's road a closed loop, linked in the order its sticks were placed (the mod's order, not the game's), or an ordinary road again. With Shift: tidy the loop to the shortest way round. The machines grade to the loop with blades follow curves on."
+help = "Loop roads: makes the selected stick's road a closed loop, linked in the order its sticks were placed (the mod's order, not the game's). On a loop: tidies it to the shortest way round; press again within 4 s to make it an ordinary road. The machines grade to the loop with blades follow curves on."
 
 [[setting]]
 name = "loop stick later"
 default = "Ctrl+Numpad1"
-help = "Loop roads: swaps the selected stick with the next one round its loop, to fix the order by hand."
+help = "Loop roads: swaps the selected stick with the next one round its loop, to fix the order by hand (the numbers R1, R2 ... show the order)."
 
 [[setting]]
 name = "bake bank to pad"
