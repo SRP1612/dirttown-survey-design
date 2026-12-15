@@ -10,6 +10,22 @@ Last updated: 2026-12-14 (late), by Claude.
 - Profile: `%APPDATA%\Dirt Town\<account>\` (saves\, log\run.*.log, dumps\*.zip from F8).
 - Tools: Python 3.14 (`python -I`), Visual Studio 2022 (build via the loader's tools\vsenv.bat; "vswhere not recognized" on stderr is harmless), Civil 3D, Blender 5.3.
 
+## 2026-12-14 (night, game PC): status, Neon review, evidence plan
+- The pad looked unchanged in the 21:10-21:16 dumps because the ini still had `pad max edge m = 0` (off).
+- Done (6e52de5): banks up to 20 % (bank max percent, Ctrl+Num9); blade::Install null-original race and servo
+  state fixed. Not installed yet.
+- Neon review, NOT yet fixed (all S unless noted): Legs()/Edges() rebuild a std::map per call (cache on Feature;
+  volumes NearestEdge calls it per cell); StickPtr O(N^2) + VirtualQuery in Undo/Clear (big undo = long freeze);
+  sync disk I/O on the game thread (eg::Load/Save, FollowSave reads the log twice, SiteLoads) = likely the 32 ms
+  spikes (M); undo of a deleted stick loses its radius / bank / ramp marks (new stick id); Num4/Num6/Ctrl+Num4
+  moves can select another stick after a reorder (set g_pickArea/g_pickId); stale design + blade snapshot on site
+  switch / main menu; map cut-pad dashes not clipped; mpowner g_sender not thread_local; merge ShapePad with
+  bake::Delaunay (M); map card click deselects; HOW TO SHARE text still says mods\survey_design / sites.
+- Evidence plan (Claude subagent): journal JSONL in mod_configs\survey_design\evidence\, an F8 state file per
+  dump (<dumpname>_survey.json), in-mod self-checks (hook height = drawn height, undo round trip, ramp even,
+  settings clamp, files vs memory, export read-back), dev/evidence.py mapping to TESTING ids. Of 77 open items:
+  55 auto-verifiable, 10 screenshot, 12 need the user (VM2, VM4, U10, CM5, P2-P9). Waiting on the user's go.
+
 ## 2026-12-14 (late, game PC): pad max edge (`pad max edge m`), built + unit-tested, NOT tried in game
 - User's dumps (19:16-19:52) showed the Green pad "pyramid": a row of sticks snapped along the Red road plus three
   sticks up the hill; the game's Delaunay fans long thin faces from them and bridges the curved row with 34 m / 29 m
