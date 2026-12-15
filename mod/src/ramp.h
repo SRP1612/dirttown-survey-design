@@ -100,4 +100,56 @@ template <class Pt> Plan Make(const std::vector<Pt>& pts, size_t i, size_t j) {
     return p;
 }
 
+// ---- the change preview, marked versus applied, and the confirm-before-a-big-change gate (playtest 2026-12-14: a ramp
+// raised one stick almost 13 m; and a marked ramp looked the same before and after the key)
+constexpr double kConfirmMove = 3.0;                      // a stick moving more than this: the first apply only shows the plan
+constexpr double kAppliedTol = 0.0101;                    // every stick this near the line (one game step, 0.02 m, is +-0.01): applied
+constexpr double kShowMin = 0.005;                        // changes smaller than this are not labelled
+
+struct Change { size_t index; double to, by; };           // a road stick (index in the road's order), its height on the ramp, the change
+struct Preview {
+    bool ok = false; const char* why = "";
+    Plan plan;
+    std::vector<Change> moves;                            // the sticks the ramp would move (|by| >= kShowMin)
+    double maxMove = 0;                                   // the biggest |by| over every stick between the ends
+    size_t maxAt = 0;                                     // ... and where
+    double maxErr = 0;                                    // the same, as the sticks are now (applied: <= kAppliedTol)
+    bool applied = false;                                 // every stick between the ends is on the line already
+    size_t between = 0;                                   // sticks between the ends
+};
+// what a ramp between road points i and j does, against the heights the points have now (Pt: .x .z .y)
+template <class Pt> Preview Make2(const std::vector<Pt>& pts, size_t i, size_t j) {
+    Preview v;
+    v.plan = Make(pts, i, j);
+    if (!v.plan.ok) { v.why = v.plan.why; return v; }
+    v.ok = true; v.between = v.plan.to.size();
+    for (const auto& t : v.plan.to) {
+        const double by = t.second - pts[t.first].y;
+        if (std::fabs(by) >= kShowMin) v.moves.push_back({t.first, t.second, by});
+        if (std::fabs(by) > v.maxMove) { v.maxMove = std::fabs(by); v.maxAt = t.first; }
+    }
+    v.maxErr = v.maxMove;
+    v.applied = v.maxErr <= kAppliedTol;
+    return v;
+}
+// the same for the whole road: its first stick to its last
+template <class Pt> Preview MakeWhole(const std::vector<Pt>& pts) { return pts.size() < 3 ? Preview{} : Make2(pts, 0, pts.size() - 1); }
+
+// The gate: a ramp that would move a stick more than kConfirmMove is only SHOWN the first time (armed); the same ramp
+// asked again within `window` seconds is applied. Asked for another range, or a different plan, it arms again.
+struct Gate {
+    bool armed = false; int area = -1; uint32_t from = 0, to = 0; size_t count = 0; long maxCm = 0; double until = 0;
+};
+inline bool Armed(const Gate& g, double now) { return g.armed && now <= g.until; }
+inline bool Same(const Gate& g, int area, uint32_t from, uint32_t to, size_t count, double maxMove) {
+    return g.area == area && g.from == from && g.to == to && g.count == count && g.maxCm == std::lround(maxMove * 100);
+}
+// true: apply now. false: the plan is only shown (the gate is armed; ask again to apply)
+inline bool Allow(Gate& g, int area, uint32_t from, uint32_t to, size_t count, double maxMove, double now, double window = 20) {
+    if (!(maxMove > kConfirmMove)) { g = Gate(); return true; }
+    if (Armed(g, now) && Same(g, area, from, to, count, maxMove)) { g = Gate(); return true; }
+    g.armed = true; g.area = area; g.from = from; g.to = to; g.count = count; g.maxCm = std::lround(maxMove * 100); g.until = now + window;
+    return false;
+}
+
 } // namespace ramp

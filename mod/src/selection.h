@@ -1,0 +1,156 @@
+// selection.h - the map's multiple selection and batch edits (pure logic, no game, no ImGui).
+//
+// A stick is named by (area, id): its colour 0-7 and the game's stick id, unique within one save (INTERFACES.md
+// section 1). Indices (Design order, P::idx) shift after a rebuild or a road re-sort and are only hints.
+//
+//     selection::Toggle(multi, ref);                    // Ctrl+click
+//     selection::Pick(design, x0, z0, x1, z1, &refs);    // box select
+//     selection::Prune(multi, design);                   // drop what is gone after a rebuild
+//     auto found = selection::Resolve(design, multi);    // refs -> feature / point / game index, in Design order
+//     // a batch move: where every stick would land, checked against the sticks NOT in the batch
+//     auto plan = selection::PlanMove(found, dx, dz, others, minGap);
+//     // in the order plan.order: leading sticks first, so no stick of the batch lands next to one that has not moved yet
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <cstdint>
+#include <string>
+#include <vector>
+#include "gap.h"
+#include "stakeout.h"
+
+namespace selection {
+
+struct StickRef {
+    int area = -1; uint32_t id = 0;                       // area < 0: none
+    bool Ok() const { return area >= 0 && area < 8 && id != 0; }
+    bool operator==(const StickRef& o) const { return area == o.area && id == o.id; }
+    bool operator!=(const StickRef& o) const { return !(*this == o); }
+};
+
+inline bool Has(const std::vector<StickRef>& v, const StickRef& r) { return std::find(v.begin(), v.end(), r) != v.end(); }
+// Ctrl+click: add the stick, or take it out when it is in. True when it was added.
+inline bool Toggle(std::vector<StickRef>& v, const StickRef& r) {
+    if (!r.Ok()) return false;
+    const auto it = std::find(v.begin(), v.end(), r);
+    if (it != v.end()) { v.erase(it); return false; }
+    v.push_back(r);
+    return true;
+}
+inline void Add(std::vector<StickRef>& v, const StickRef& r) { if (r.Ok() && !Has(v, r)) v.push_back(r); }
+// a stick as the design lists it
+inline bool RefAt(const stake::Design& d, size_t i, StickRef* out) {
+    size_t fi = 0, pi = 0;
+    if (!d.At(i, &fi, &pi)) return false;
+    *out = {d.f[fi].area, d.f[fi].pts[pi].id};
+    return out->Ok();
+}
+
+// every game stick in the box (game x, z; corners in any order), skipping the colours in `locked` (bit = colour)
+inline size_t Pick(const stake::Design& d, double x0, double z0, double x1, double z1, std::vector<StickRef>* out, unsigned locked = 0) {
+    if (x0 > x1) std::swap(x0, x1);
+    if (z0 > z1) std::swap(z0, z1);
+    size_t n = 0;
+    for (const auto& ft : d.f) {
+        if (ft.area < 0 || ft.area > 7 || (locked >> ft.area & 1)) continue;
+        for (const auto& q : ft.pts) {
+            if (!q.id || q.x < x0 || q.x > x1 || q.z < z0 || q.z > z1) continue;
+            const size_t before = out->size();
+            Add(*out, {ft.area, q.id});
+            n += out->size() - before;
+        }
+    }
+    return n;
+}
+
+// a ref found in the design
+struct Found {
+    StickRef ref; size_t feature = 0, point = 0; size_t stake = 0;   // stake: Design order (as Design::At counts)
+    int idx = -1;                                         // the game's list index (P::idx), -1 if none
+    double x = 0, z = 0, y = 0;
+};
+// the refs that are in the design, in Design order (a ref whose stick is gone is left out)
+inline std::vector<Found> Resolve(const stake::Design& d, const std::vector<StickRef>& refs) {
+    std::vector<Found> out; size_t stake = 0;
+    for (size_t fi = 0; fi < d.f.size(); fi++) {
+        for (size_t pi = 0; pi < d.f[fi].pts.size(); pi++, stake++) {
+            const stake::P& q = d.f[fi].pts[pi];
+            if (d.f[fi].area < 0 || !q.id || !Has(refs, {d.f[fi].area, q.id})) continue;
+            out.push_back({{d.f[fi].area, q.id}, fi, pi, stake, q.idx, q.x, q.z, q.y});
+        }
+    }
+    return out;
+}
+// drop refs whose stick is gone. Returns how many.
+inline size_t Prune(std::vector<StickRef>& v, const stake::Design& d) {
+    size_t gone = 0;
+    for (size_t i = v.size(); i-- > 0;) {
+        bool there = false;
+        for (const auto& ft : d.f) {
+            if (ft.area != v[i].area) continue;
+            for (const auto& q : ft.pts) if (q.id == v[i].id) { there = true; break; }
+            if (there) break;
+        }
+        if (!there) { v.erase(v.begin() + std::ptrdiff_t(i)); gone++; }
+    }
+    return gone;
+}
+// the colours the selection holds, as a bit mask
+inline unsigned Colours(const std::vector<Found>& f) { unsigned m = 0; for (const auto& s : f) m |= 1u << (s.ref.area & 7); return m; }
+
+// ---- batch move
+struct MovePlan {
+    bool ok = false;
+    std::vector<size_t> order;                            // indices into the batch: the order to move them in
+    size_t bad = size_t(-1);                              // refused: the batch member that would land too close ...
+    int near = -1; double dist = 0;                       // ... to this one of `others`, this far
+};
+// shift every stick by (dx, dz). Refused (the whole batch, nothing moves) when any lands within minGap of a stick that
+// is not in the batch: a rigid move keeps the batch's own spacing, so only the outsiders matter. `others`: every stick
+// of all 8 colours that is not in the batch, where it is now. order: leading sticks first (by how far along the move),
+// so even a stick that has not moved yet never ends up nearer to a moved one than it was.
+inline MovePlan PlanMove(const std::vector<Found>& batch, double dx, double dz, const std::vector<gap::Pt>& others, double minGap) {
+    MovePlan p;
+    for (size_t i = 0; i < batch.size(); i++) {
+        double d = 0;
+        const int k = gap::TooClose(others, minGap, batch[i].x + dx, batch[i].z + dz, &d);
+        if (k >= 0) { p.bad = i; p.near = k; p.dist = d; return p; }
+    }
+    p.order.resize(batch.size());
+    for (size_t i = 0; i < batch.size(); i++) p.order[i] = i;
+    std::stable_sort(p.order.begin(), p.order.end(), [&](size_t a, size_t b) {
+        return batch[a].x * dx + batch[a].z * dz > batch[b].x * dx + batch[b].z * dz;
+    });
+    p.ok = true;
+    return p;
+}
+
+// ---- batch heights
+enum class Level { ToFirst, ToMean };
+// the height every stick of a batch is levelled to: the first (the one the player picked first), or the mean
+inline double LevelHeight(const std::vector<Found>& batch, Level how = Level::ToFirst) {
+    if (batch.empty()) return 0;
+    if (how == Level::ToFirst) return batch.front().y;
+    double s = 0; for (const auto& b : batch) s += b.y;
+    return s / double(batch.size());
+}
+
+// ---- the label of a selection: "R5" for one stick, "5 sticks (Red, Blue)" for several
+inline std::string Name(const stake::Design& d, const std::vector<Found>& f) {
+    if (f.empty()) return "nothing selected";
+    if (f.size() == 1) {
+        const stake::P& q = d.f[f[0].feature].pts[f[0].point];
+        char t[48]; snprintf(t, sizeof t, "%s %d", stake::kStickCol[f[0].ref.area & 7], q.n ? q.n : int(f[0].point) + 1);
+        return t;
+    }
+    std::string s = std::to_string(f.size()) + " sticks (";
+    const unsigned m = Colours(f); bool first = true; int c = 0;
+    for (int i = 0; i < 8; i++) if (m >> i & 1) c++;
+    if (c > 3) return s + std::to_string(c) + " colours)";
+    for (int i = 0; i < 8; i++) if (m >> i & 1) { if (!first) s += ", "; s += stake::kStickCol[i]; first = false; }
+    return s + ")";
+}
+
+}  // namespace selection

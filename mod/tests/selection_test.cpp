@@ -1,0 +1,100 @@
+// selection_test.cpp - the map's multiple selection and batch edits (selection.h): toggling, box pick, pruning,
+// resolving refs to sticks, the batch move plan and the labels
+#include "../src/selection.h"
+#include <cstdio>
+static int g_fail = 0;
+#define CHECK(...) do { if (!(__VA_ARGS__)) { printf("   FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); g_fail++; } } while (0)
+using namespace selection;
+
+static stake::Design Make() {
+    stake::Design d;
+    stake::Feature red; red.name = "Red road"; red.area = 0;
+    red.pts = {{0, 0, 10, 1, 11, 0, -1, 0}, {1, 0, 11, 2, 12, 0, -1, 1}, {2, 0, 12, 3, 13, 0, -1, 2}, {3, 0, 12, 4, 14, 0, -1, 3}};
+    stake::Feature blue; blue.name = "Blue pad"; blue.area = 1; blue.pad = true;
+    blue.pts = {{10, 10, 5, 1, 11, 0, -1, 0}, {11, 10, 5, 2, 12, 0, -1, 1}};   // the same ids as red's: ids are per colour
+    stake::Feature file; file.name = "from a file"; file.area = -1;          // not a game stick
+    file.pts = {{0.5, 0, 9, 1, 0, 0, -1, -1}};
+    d.f = {red, blue, file};
+    return d;
+}
+
+int main() {
+    const stake::Design d = Make();
+    {   // refs: (area, id) is the identity, the same id in another colour is another stick
+        StickRef a{0, 11}, b{1, 11}, none;
+        CHECK(a.Ok() && b.Ok() && !none.Ok() && !(a == b) && a == StickRef{0, 11} && a != b);
+        CHECK(!StickRef{0, 0}.Ok() && !StickRef{8, 1}.Ok());
+        std::vector<StickRef> v;
+        CHECK(Toggle(v, a) && v.size() == 1);
+        CHECK(Toggle(v, b) && v.size() == 2);
+        CHECK(!Toggle(v, a) && v.size() == 1 && v[0] == b);             // out again
+        CHECK(!Toggle(v, none) && v.size() == 1);
+        Add(v, b); Add(v, a); CHECK(v.size() == 2);
+    }
+    {   // box pick: game sticks only, corners either way round, locked colours skipped
+        std::vector<StickRef> v;
+        CHECK(Pick(d, -0.5, -1, 2.5, 1, &v) == 3 && v.size() == 3);     // red 11, 12, 13 (the file stick has no id)
+        CHECK(Has(v, {0, 11}) && Has(v, {0, 13}) && !Has(v, {0, 14}));
+        v.clear(); CHECK(Pick(d, 2.5, 1, -0.5, -1, &v) == 3);           // corners swapped
+        CHECK(Pick(d, -1, -1, 20, 20, &v) == 3 && v.size() == 6);       // adds only the new ones: red 14, blue 11, 12
+        v.clear(); CHECK(Pick(d, -1, -1, 20, 20, &v, 1u << 1) == 4 && !Has(v, {1, 11}));   // blue locked
+        v.clear(); CHECK(Pick(d, 100, 100, 101, 101, &v) == 0 && v.empty());
+    }
+    {   // resolve: Design order, with the game's index; refs that are gone drop out; prune
+        std::vector<StickRef> v = {{1, 12}, {0, 12}, {0, 99}, {3, 5}};
+        const auto f = Resolve(d, v);
+        CHECK(f.size() == 2 && f[0].ref == StickRef{0, 12} && f[0].stake == 1 && f[0].idx == 1 && f[1].ref == StickRef{1, 12} && f[1].stake == 5);
+        CHECK(Colours(f) == 3u);
+        CHECK(Prune(v, d) == 2 && v.size() == 2 && v[0] == StickRef{1, 12} && v[1] == StickRef{0, 12});
+        CHECK(Prune(v, d) == 0);
+        StickRef r; CHECK(RefAt(d, 4, &r) && r == StickRef{1, 11}); CHECK(!RefAt(d, 6, &r)); CHECK(!RefAt(d, 99, &r));
+    }
+    {   // the batch move plan: refused when a stick would land within the gap of a stick outside the batch
+        const auto f = Resolve(d, {{0, 11}, {0, 12}, {0, 13}});
+        std::vector<gap::Pt> others = {{3, 0}, {10, 10}};               // red 14 and blue 11 stay
+        auto p = PlanMove(f, 0, 5, others, 0.5);                         // 5 m north: clear
+        CHECK(p.ok && p.order.size() == 3);
+        p = PlanMove(f, 1, 0, others, 0.5);                              // red 13 would land on (3, 0): on red 14
+        CHECK(!p.ok && p.bad == 2 && p.near == 0 && p.dist < 0.5);
+        p = PlanMove(f, 0.8, 0, others, 0.5);                            // 13 -> (2.8, 0): 0.2 m from (3, 0)
+        CHECK(!p.ok && p.bad == 2);
+        p = PlanMove(f, 0.2, 0, {{2.1, 0.7}}, 0.5);                      // nobody within the gap
+        CHECK(p.ok);
+        // the batch's own sticks do not count: a 1 m shift east puts 11 where 12 was, which is fine (12 moves too)
+        p = PlanMove(f, 1, 0, {{10, 10}}, 0.5);
+        CHECK(p.ok && p.order[0] == 2 && p.order[1] == 1 && p.order[2] == 0);   // leading (east-most) first
+        p = PlanMove(f, -1, 0, {{10, 10}}, 0.5);
+        CHECK(p.ok && p.order[0] == 0 && p.order[2] == 2);                        // moving west: the west-most first
+        p = PlanMove(f, 0, 3, {}, 0.5);
+        CHECK(p.ok && p.order.size() == 3);                              // moving north: ties keep the batch order
+        CHECK(PlanMove({}, 1, 1, others, 0.5).ok);
+    }
+    {   // the order never lets a stick land next to one that has not moved yet
+        std::vector<Found> line;
+        for (int i = 0; i < 6; i++) line.push_back({{0, uint32_t(i + 1)}, 0, size_t(i), size_t(i), i, 0.6 * i, 0.0, 10});
+        const double dx = 0.3, dz = 0.2;
+        const auto p = PlanMove(line, dx, dz, {}, 0.5);
+        CHECK(p.ok);
+        std::vector<gap::Pt> now; for (auto& s : line) now.push_back({s.x, s.z});
+        bool clean = true;
+        for (size_t k = 0; k < p.order.size(); k++) {
+            const size_t m = p.order[k];
+            std::vector<gap::Pt> others;
+            for (size_t j = 0; j < now.size(); j++) if (j != m) others.push_back(now[j]);
+            if (gap::TooClose(others, 0.5, now[m].x + dx, now[m].z + dz) >= 0) clean = false;
+            now[m] = {now[m].x + dx, now[m].z + dz};
+        }
+        CHECK(clean);                                                    // one by one, as the game's pokes happen
+    }
+    {   // levelling and the names
+        const auto f = Resolve(d, {{0, 12}, {0, 11}, {1, 11}});
+        CHECK(f.size() == 3 && LevelHeight(f) == 10 && LevelHeight(f, Level::ToFirst) == 10);   // Design order: red 11 first
+        CHECK(std::fabs(LevelHeight(f, Level::ToMean) - (10 + 11 + 5) / 3.0) < 1e-9);
+        CHECK(LevelHeight({}) == 0);
+        CHECK(Name(d, f) == "3 sticks (Red, Blue)");
+        CHECK(Name(d, Resolve(d, {{0, 13}})) == "Red 3");
+        CHECK(Name(d, {}) == "nothing selected");
+    }
+    printf(g_fail ? "selection_test: %d FAILED\n" : "selection_test: all passed\n", g_fail);
+    return g_fail ? 1 : 0;
+}

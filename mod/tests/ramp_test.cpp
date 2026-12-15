@@ -99,6 +99,39 @@ int main() {
         Put(m, 0, 98, false);                             // FROM moved to a gone stick
         CHECK(Prune(m, has) && !Any(m) && m.area == -1);
     }
+    {   // the preview: each stick's change, marked versus applied, the biggest move
+        std::vector<P> r = road;                          // heights 100, 99, 97, 50, 104
+        Preview v = Make2(r, 0, 4);
+        CHECK(v.ok && v.between == 3 && v.moves.size() == 3 && !v.applied);
+        CHECK(Near(v.moves[0].by, (100 + 4 * 10 / 60.0) - 99) && v.moves[0].index == 1);
+        CHECK(v.maxAt == 3 && Near(v.maxMove, std::fabs(50 - (100 + 4 * 50 / 60.0))));        // stick 3 is the one 53 m off
+        for (auto& t : v.plan.to) r[t.first].y = t.second;                        // apply it
+        v = Make2(r, 0, 4);
+        CHECK(v.ok && v.applied && v.moves.empty() && v.maxErr < 1e-9);
+        r[2].y += 0.011;                                                           // one stick 1.1 cm off the line: not applied
+        v = Make2(r, 0, 4);
+        CHECK(v.ok && !v.applied && v.moves.size() == 1 && v.moves[0].index == 2);
+        r[2].y -= 0.0015; v = Make2(r, 0, 4);                                      // 0.95 cm: within a game step
+        CHECK(v.applied && v.moves.size() == 1);
+        v = Make2(r, 2, 3);
+        CHECK(!v.ok && !v.applied && v.moves.empty());                            // nothing between: no plan
+        CHECK(!MakeWhole(std::vector<P>{road[0], road[1]}).ok);
+        CHECK(MakeWhole(road).ok);
+    }
+    {   // the gate: a move over 3 m is shown first, applied the second time; anything else applies at once
+        Gate g; const double t0 = 100;
+        CHECK(Allow(g, 1, 11, 15, 3, 2.9, t0) && !g.armed);                        // small: at once
+        CHECK(!Allow(g, 1, 11, 15, 3, 12.9, t0) && Armed(g, t0 + 1));              // 12.9 m: plan only
+        CHECK(Allow(g, 1, 11, 15, 3, 12.9, t0 + 5) && !g.armed);                  // again: applies, disarms
+        CHECK(!Allow(g, 1, 11, 15, 3, 12.9, t0 + 6));                              // a third press arms again
+        CHECK(!Allow(g, 1, 11, 14, 3, 12.9, t0 + 7) && g.to == 14);               // another range: arms again, not applied
+        CHECK(!Allow(g, 1, 11, 14, 4, 12.9, t0 + 8));                              // another plan (stick count): arms again
+        CHECK(!Allow(g, 1, 11, 14, 4, 13.5, t0 + 9));                              // another biggest move: likewise
+        CHECK(!Allow(g, 1, 11, 14, 4, 13.5, t0 + 40));                             // expired (20 s): arms again, not applied
+        CHECK(Allow(g, 1, 11, 14, 4, 13.5, t0 + 41));
+        CHECK(Allow(g, 1, 0, 0, 5, 3.0, t0) && !g.armed);                         // exactly 3 m is not "more than"
+        CHECK(!Allow(g, 1, 0, 0, 5, 3.01, t0) && g.from == 0);                    // the whole road, no marks
+    }
     printf(g_fail ? "ramp_test: %d FAILED\n" : "ramp_test: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

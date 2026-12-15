@@ -862,6 +862,32 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
 // sets it, so an edit changes steps and mark and keeps base. Every edit first keeps the old values for undo.
 using undo::Was;                                           // undo.h: one stick as it was; added / removed / road
 static undo::Stack g_undo;                                 // newest last; cap = setting `undo steps`; cleared on a new load
+static undo::Stack g_redo;                                 // what undo took back: cleared by any new edit, and with g_undo
+// every edit's undo step goes through PushUndo: a new user action clears redo. While an UndoGroup is open the entries
+// are collected and pushed as ONE step (one Num0) when the outermost group ends. label: exact; verb: "Move" -> "Move 5 sticks (Red)"
+struct UndoGroup {
+    static int& Depth() { static int d = 0; return d; }
+    static undo::Step& Steps() { static undo::Step s; return s; }
+    static std::string& Label() { static std::string l; return l; }
+    explicit UndoGroup(const char* label) { if (Depth()++ == 0) { Steps().clear(); Label() = label ? label : ""; } }
+    UndoGroup(const UndoGroup&) = delete; UndoGroup& operator=(const UndoGroup&) = delete;
+    void Rename(const std::string& label) { Label() = label; }   // the real name is known only at the end (a ramp's ends, a count)
+    ~UndoGroup() {
+        if (--Depth() > 0) return;                            // nested: joins the outer group
+        undo::Step s = undo::Normalize(std::move(Steps())); Steps().clear();
+        if (s.empty()) return;
+        std::string lab = Label().empty() ? undo::Describe("Edit", s) : Label();
+        g_redo.Clear();
+        g_undo.Push(std::move(s), std::move(lab));
+    }
+};
+static void PushUndo(undo::Step s, const std::string& label) {
+    if (UndoGroup::Depth() > 0) { for (auto& w : s) UndoGroup::Steps().push_back(std::move(w)); return; }
+    if (s.empty()) return;
+    g_redo.Clear();
+    g_undo.Push(std::move(s), label);
+}
+static void PushUndoV(undo::Step s, const char* verb) { const std::string l = undo::Describe(verb, s); PushUndo(std::move(s), l); }
 static int StickCount(int area);
 static void SaveRadii();
 static void SaveBank();
@@ -1013,7 +1039,7 @@ static bool MoveStick(int area, int idx, double x, double z, double height, uint
         evidence::Event("move", evidence::Object{}.Add("area", area).Add("id", cur.id)
             .Add("before", point(cur)).Add("after", point(v)));
     }
-    g_undo.Push({{area, idx, cur}});
+    PushUndoV({{area, idx, cur}}, "Move");
     return true;
 }
 // one height to set: the stick by colour, its index in the game's list (P::idx, never the shown number n) and its
@@ -1021,7 +1047,7 @@ static bool MoveStick(int area, int idx, double x, double z, double height, uint
 struct HeightTo { int area, idx; uint32_t id; double y; };
 static HeightTo To(int area, const stake::P& q, double y) { return {area, q.idx, q.id, y}; }
 // set sticks to heights, snapped to the game's 0.02 m steps; one undo step
-static int SetHeights(const std::vector<HeightTo>& to, bool ramp = false) {
+static int SetHeights(const std::vector<HeightTo>& to, bool ramp = false, const std::string& label = std::string()) {
     if (!CanEdit()) return 0;
     std::vector<Was> undo; int n = 0;
     StickBatch batch;
@@ -1040,11 +1066,11 @@ static int SetHeights(const std::vector<HeightTo>& to, bool ramp = false) {
                 .Add("area", t.area).Add("id", cur.id).Add("before_m", cur.mark).Add("after_m", mark));
         }
     }
-    if (!undo.empty()) { g_undo.Push(std::move(undo)); }
+    if (!undo.empty()) { if (label.empty()) PushUndoV(std::move(undo), ramp ? "Ramp" : "Height"); else PushUndo(std::move(undo), label); }
     return n;
 }
-static int GradeHeights(const stake::Feature& ft, const std::vector<HeightTo>& to, bool marked, double grade) {
-    const int changed = SetHeights(to, true);
+static int GradeHeights(const stake::Feature& ft, const std::vector<HeightTo>& to, bool marked, double grade, const std::string& label = std::string()) {
+    const int changed = SetHeights(to, true, label);
     if (!session::record) return changed;
     // Read back the entire road once, including the endpoints and ungraded legs.
     Area areas[8]{};
@@ -1078,13 +1104,21 @@ static int GradeHeights(const stake::Feature& ft, const std::vector<HeightTo>& t
     session::ramped = marked && changed && verified;
     return changed;
 }
-static void Undo() {
+static int ModeOf(int area) {                                 // 0 pad, 1 road, -1 unknown: what a colour is now
+    for (auto& ft : g_design.f) if (ft.area == area && !ft.pts.empty()) return ft.pad ? 0 : 1;
+    return -1;
+}
+// undo (redo = false) or redo the newest step: the same code both ways, through undo.h's UndoTop with the other stack
+static void UndoRedo(bool redo) {
+    const char* what = redo ? "redo" : "undo";
+    undo::Stack& stack = redo ? g_redo : g_undo;
+    undo::Stack* other = redo ? &g_undo : &g_redo;
     if (!CanEdit()) return;
-    if (g_undo.Empty()) {
-        if (session::record) evidence::Event("undo_empty");
-        Say("Nothing to undo"); return;
+    if (stack.Empty()) {
+        if (session::record) evidence::Event(redo ? "redo_empty" : "undo_empty");
+        Say(redo ? "Nothing to redo" : "Nothing to undo"); return;
     }
-    if (!g_areas) { Say("Undo: needs live sticks (the step is kept)"); return; }   // else every stick reads as gone and the step is lost
+    if (!g_areas) { Say("%s: needs live sticks (the step is kept)", redo ? "Redo" : "Undo"); return; }   // else every stick reads as gone and the step is lost
     bool rebuild[8] = {};
     struct Ops {                                              // undo.h's UndoTop: the order, refused plants kept, the id remap
         bool* rebuild;
@@ -1114,6 +1148,13 @@ static void Undo() {
             }
             return true;
         }
+        bool Before(const Was& w, Was* b) {                   // the entry that redoes w: the stick as it is now
+            stake::Stick* p; stake::Stick cur; int idx;
+            if (!batch.Find(w.area, w.idx, w.old.id, idx, p, cur)) return false;
+            if (w.added) *b = Removed(w.area, idx, cur, ModeOf(w.area));
+            else { *b = w; b->idx = idx; b->old = cur; }
+            return true;
+        }
         bool Restore(const Was& w) {                          // by id: the game may have added or deleted sticks since
             stake::Stick* p; stake::Stick cur;
             int idx;
@@ -1129,17 +1170,17 @@ static void Undo() {
     } ops{rebuild};
     int keepArea = -1; uint32_t keepId = 0;                   // the selected stick, by id: a re-sorted road moves its index
     { size_t fi, pi; if (g_design.At(g_stake, &fi, &pi) && g_design.f[fi].area >= 0) { keepArea = g_design.f[fi].area; keepId = g_design.f[fi].pts[pi].id; } }
-    const auto first = g_undo.At(g_undo.Size() - 1).front();
+    const auto first = stack.At(stack.Size() - 1).front();
     const bool wasRamp = first.ramp;
-    const undo::Result r = undo::UndoTop(g_undo, ops);
+    const undo::Result r = undo::UndoTop(stack, ops, other);
     if (ops.radii) SaveRadii();
     if (ops.banks) SaveBank();
     if (session::record) {
         const bool verified = ops.verified && r.back && !r.kept && !r.gone;
-        evidence::Event("undo", evidence::Object{}.Add("source", wasRamp ? "ramp" : "edit")
+        evidence::Event(what, evidence::Object{}.Add("source", wasRamp ? "ramp" : "edit").Add("label", r.label)
             .Add("area", first.area).Add("id", first.old.id).Add("restored_m", first.old.mark)
             .Add("back", r.back).Add("kept", r.kept).Add("gone", r.gone).Add("verified", verified));
-        session::undone = verified && wasRamp;
+        if (!redo) session::undone = verified && wasRamp;
     }
     for (int a = 0; a < 8; a++) if (rebuild[a]) gfn::Rebuild(g_areas, a);
     // read the sticks again now: later this frame the map prunes ramp marks against g_design (a replant's new id)
@@ -1167,12 +1208,14 @@ static void Undo() {
             ml->Log(MOD, "undo: the game refused to plant %s (closer than %.1f m to another stick)", t, mg);
             if (i == 0) first = t;
         }
-        Say("Undone: %d back, %d refused (too close to a stick): %s%s. Move that stick away, then undo again",
-            r.back, r.kept, first.c_str(), r.kept > 1 ? " and more (see the log)" : "");
+        Say("%s: %d back, %d refused (too close to a stick): %s%s. Move that stick away, then %s again",
+            redo ? "Redone" : "Undone", r.back, r.kept, first.c_str(), r.kept > 1 ? " and more (see the log)" : "", what);
     }
-    else if (r.gone) Say("Undone: %d stick(s) back, %d no longer there", r.back, r.gone);
-    else Say("Undone: %d stick(s) back", r.back);
+    else if (r.gone) Say("%s%s%s: %d stick(s) %s, %d no longer there", redo ? "Redone" : "Undone", r.label.empty() ? "" : " ", r.label.c_str(), r.back, redo ? "redone" : "back", r.gone);
+    else Say("%s%s%s: %d stick(s) %s", redo ? "Redone" : "Undone", r.label.empty() ? "" : " ", r.label.c_str(), r.back, redo ? "redone" : "back");
 }
+static void Undo() { UndoRedo(false); }
+static void Redo() { UndoRedo(true); }
 
 // Adds a stick to an area through the game (its own checks: 0.5 m from other sticks, 256 a colour, on the map);
 // the height snapped to the game's 0.02 m steps. One undo step. Returns false with the game's refusal logged.
@@ -1198,7 +1241,7 @@ static bool AddStick(int area, double x, double z, double y, bool sayIt = true) 
     if (!g_live || !gfn::g_edit || area < 0 || area > 7) { if (sayIt) Say("Add stick: needs live sticks and the game's stick edit"); return false; }
     Was w{}; bool got = false;
     if (!PlantStick(area, x, z, y, &w, &got)) { if (sayIt) Say("Add stick: the game refused it (too close to another stick, or the colour is full)"); return false; }
-    if (got) { g_undo.Push({w}); }
+    if (got) { PushUndoV({w}, "Add"); }
     if (sayIt) Say("%s stick added at E %.2f N %.2f, %.2f", stake::kStickCol[area], x + g_e0, -z + g_n0, std::round(y / 0.02) * 0.02);
     return true;
 }
@@ -1212,7 +1255,7 @@ static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0) {
     if (!StickPtr(area, idx, &sp) || !PeekStick(sp, &cur)) { Say("Delete stick: it is gone"); return false; }
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = cur.id;
     if (!gfn::Edit(g_areas, op)) { Say("Delete stick: the game refused it"); return false; }
-    Was w = Removed(area, idx, cur); g_undo.Push({w});
+    Was w = Removed(area, idx, cur); PushUndoV({w}, "Delete");
     if (session::record) evidence::Event("delete", evidence::Object{}.Add("area", area).Add("id", cur.id)
         .Add("radius", w.radius).Add("bank", w.bank).Add("from", w.from).Add("to", w.to));
     Say("%s stick %d deleted (undo puts it back)", stake::kStickCol[area & 7], shown > 0 ? shown : idx + 1);
@@ -1235,7 +1278,7 @@ static int ClearColour(int area) {
         gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = all[i].id;
         if (gfn::Edit(g_areas, op)) { undo.push_back(Removed(area, int(i), all[i], road)); n++; }
     }
-    if (!undo.empty()) { g_undo.Push(std::move(undo)); }
+    if (!undo.empty()) { PushUndo(std::move(undo), std::string("Clear ") + stake::kStickCol[area & 7]); }
     Say("%s: %d stick(s) removed%s", stake::kStickCol[area], n, n ? " (undo puts them back)" : "");
     return n;
 }
@@ -1280,7 +1323,7 @@ static int MoveAllSticks(double dx, double dz) {
     }
     for (int ar = 0; ar < 8; ar++) if (touched[ar]) gfn::Rebuild(g_areas, ar);
     const int n = int(undo.size());
-    g_undo.Push(std::move(undo));
+    PushUndo(std::move(undo), "Move All");
     if (session::record) evidence::Event("move_all", evidence::Object{}.Add("count", n).Add("dx", dx).Add("dz", dz));
     Say("Moved all %d stick(s) in %d colour(s) by dE %+.2f dN %+.2f m (%.2f m), heights kept; undo puts them back",
         n, colours, dx, -dz, std::hypot(dx, dz));
@@ -1298,7 +1341,7 @@ static void EndClearAll(bool stopped) {
     for (auto& w : g_clearUndo) if (!col[w.area & 7]) { col[w.area & 7] = true; colours++; }
     const size_t n = g_clearUndo.size();
     if (session::record) evidence::Event("clear_all", evidence::Object{}.Add("count", n).Add("colours", colours));
-    if (!g_clearUndo.empty()) { g_undo.Push(std::move(g_clearUndo)); }
+    if (!g_clearUndo.empty()) { PushUndo(std::move(g_clearUndo), "Clear All"); }
     g_clearUndo.clear(); g_clearOps.clear(); g_clearAt = 0;
     if (stopped) Say("Clear all stopped (sticks no longer live): %zu stick(s) removed; undo puts them back", n);
     else if (g_clearRefused) Say("Clear all: %zu stick(s) removed from %d colour(s), %d the game refused; undo puts them back", n, colours, g_clearRefused);
@@ -1365,7 +1408,7 @@ static void PlaceCurveSticks(size_t fi) {
     }
     if (undo.empty()) { Say("Curve sticks: none placed (%d ring(s) too close to sticks)", skipped); return; }
     const size_t placed = undo.size();
-    g_undo.Push(std::move(undo));
+    PushUndoV(std::move(undo), "Curve sticks");
     if (skipped) Say("Curve sticks: %zu %s sticks placed on %s's rings, %d skipped (a stick within 0.5 m); undo removes them",
                      placed, stake::kStickCol[t], al->name.c_str(), skipped);
     else Say("Curve sticks: %zu %s sticks placed on %s's rings; undo removes them", placed, stake::kStickCol[t], al->name.c_str());
@@ -1788,7 +1831,7 @@ static void EndImport(bool stopped) {
     g_importBusy = false;
     std::vector<Was> step(g_impAdded.begin(), g_impAdded.end());
     step.insert(step.end(), g_impRemoved.begin(), g_impRemoved.end());
-    if (!step.empty()) { g_undo.Push(std::move(step)); }
+    if (!step.empty()) { PushUndo(std::move(step), "Import design"); }
     int planted = 0, skipped = 0; std::string per;
     for (int a = 0; a < 8; a++) {
         planted += g_impPlanted[a]; skipped += g_impSkipped[a];
@@ -2417,7 +2460,7 @@ static void ResetDesign() {
     g_postGround.clear(); g_postAt = 0;
     g_align.clear(); g_bank.clear(); g_proj = {}; g_projSig = 0;
     g_nextSettings = 0; g_stake = kNoStake; g_pickArea = -1;
-    g_undo.Clear(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; g_impArmedIdx = -1; g_impAt = 0;
+    g_undo.Clear(); g_redo.Clear(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; g_impArmedIdx = -1; g_impAt = 0;
     g_impBake.clear(); g_impRadii = g_impBanks = false;
     g_clearAt = 0; g_clearRefused = 0; g_stickSearchAt = 0;
     g_impRemoved.clear(); g_impAdded.clear();
@@ -2474,7 +2517,7 @@ static void Update(uintptr_t site) {
         PlaytestSettings();
         g_e0 = std::clamp(SettingNum("origin easting", 0), -1e9, 1e9); g_n0 = std::clamp(SettingNum("origin northing", 0), -1e9, 1e9);
         g_spacing = float(std::clamp(SettingNum("survey spacing", 0.5), 0.25, 10.0));
-        g_undo.SetCap(undo::ClampCap(SettingNum("undo steps", undo::kDefaultCap)));   // 1..500; a smaller cap drops the oldest
+        g_undo.SetCap(undo::ClampCap(SettingNum("undo steps", undo::kDefaultCap))); g_redo.SetCap(g_undo.Cap());   // 1..500; a smaller cap drops the oldest
         g_roadHalf = std::clamp(SettingNum("road half width", 4), 0.5, 50.0);
         {
             double pm = SettingNum("pad max edge m", 0);
