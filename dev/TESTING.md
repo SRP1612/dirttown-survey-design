@@ -809,6 +809,7 @@ layers ground, design, contours, tint). Only with `playtest mode` = benchmark, r
 - [ ] HL-4. Blame the 0.2-0.8 s hitches: if they show as "game" (mod under a tenth of the frame), the mod is cleared;
       if "mod", note the largest part and file it as the next perf fix.
 - [ ] HL-5. Opening a save / F8 capture during a hitch: `io_ms` / `capture_ms` show the file work in that frame.
+- [ ] HL-6. A hitch during export or import scan shows the time under `hooks.io_ms`, and `spike_mod_ms` does not count it twice.
 
 ## Wave 5: loop roads (branch `w5/closed-loop`; built + unit-tested, not yet tried in game)
 
