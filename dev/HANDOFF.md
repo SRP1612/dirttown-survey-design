@@ -1,9 +1,26 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
-Last updated 2026-12-15 09:30: 0.9.0 Waves 1-4 all merged on `main` (`6d02498`, incl. Wave 4 review fixes). **Installed: `6d02498`** (09:28, backup `backups\mods_survey_design-20261215-092840`). Nothing from Waves 1-4 tried in game yet.
+Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 Waves 1-4 all merged on `main` (`6d02498`, incl. Wave 4 review fixes). **Installed: `6d02498`** (09:28, backup `backups\mods_survey_design-20261215-092840`). Nothing from Waves 1-4 tried in game yet.
 **Planning the next wave: read [NEXT_WAVE.md](NEXT_WAVE.md)** (lessons from Waves 1-4 and the candidate backlog).
-**No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; TESTING.md HL-1..5). **Next: Wave 5 task 2 (`w5/closed-loop`)**: bring the unmerged loop-roads work (worktree `DT\sd-loop`) onto main.
+**No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12). **Next: Wave 5 task 3 (`w5/legend-locks`)**: the legend shows locked colours.
+
+## 2026-12-15: Wave 5 task 2, loop roads (`d8baf89`, branches `closed-loop` and `w5/closed-loop` kept)
+
+- Cherry-picked `db70c2d`, `f2bc4e7`, `2980651` onto main. Conflicts only in `survey_design.cpp` (ResetRadii, LoadRadii,
+  FollowSave carry: loops beside the Wave 3 stretches/prune code; GradeRoad got the loop refusal; EditKeys: loop keys
+  `!action` (not from the radial menu) and after the colour-lock check) and CHANGELOG. Old HANDOFF/LR checks replaced.
+- `blades follow curves` default on now also in `settings_spec.h` (`Values`), and an empty ini value means the default.
+  Loop keys Ctrl+Num7 / Ctrl+Num1 clash with nothing (plain Num7/Num1 ignore Ctrl). `mod.toml` got the 2 key entries
+  and the default `on` from the branch (needed for the bindings).
+- Loop-aware now: `validate.h` (closing leg, all sticks bends, no end joins), `profile.h` (closing leg; arc chainage is
+  task 5), `design_tools.h` (no continuing a loop colour; closing leg snaps; no endpoints), `mapview.h` drag bands.
+- Sonnet review: 4 fixed (stale loop flag when a colour's sticks are all new, `loop::Stale`, gated by `g_pruneAt`;
+  save carry empties an old loops file; volumes size-0 guard; swap message neighbour).
+- Checks on the branch tip: build OK; `run_tests.bat` 0 failed (mapview 530/530, loop_test new cases);
+  `playtest_integration` RR4/RR5 pass; tool tests 29 OK; `test_evidence.py` 14 OK. Not installed.
+- Known limits: the loop toggle is not on the undo stack; a ramp on a loop never crosses the seam; the game's own
+  ghost lines still show its order; a user ini that already holds `blades follow curves = off` keeps it off.
 
 ## 2026-12-15: Wave 5 task 1, hitch log (`aa09083`, branch kept)
 
