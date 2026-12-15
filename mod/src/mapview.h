@@ -1,3 +1,4 @@
+#include "settings_spec.h"
 #include "map_perf.h"
 // mapview.h - the survey_design mod's MAP WINDOW: a plan view on the loader's paper with existing-ground contours,
 // the design (pads, roads, its own contours and cut / fill tint), road alignments, the sticks and the player.
@@ -125,6 +126,7 @@ inline double NextTolerance(double value) { int cm = int(std::round(value * 100)
 inline bool MissingCoverage(const vol::Totals& t) { return t.missing > 0; }
 
 struct MapInput {
+    settings_spec::Values settings;
     const vol::Report* originalVolumes = nullptr;
     const vol::Report* currentVolumes = nullptr;
     bool volumesReady = false;
@@ -362,6 +364,7 @@ struct MapState {
     float legendBox = 0;                                 // the swatch column's right edge (a click left of it: show / hide)
     bool importOpen = false;                             // the IMPORT panel
     bool importAll = false;                              // ... lists every file, not only the last 7 days'
+    bool settingsOpen = false;
     bool helpOpen = false;                               // the HOW TO SHARE slip
     int clearArm = -1; double clearUntil = 0;           // CLEAR pressed once for this colour, until this time            // edit mode: the colour a right-click adds to (-1: the selected stick's)
     double snapDist = 3;                                 // metres: Shift-drag snaps to a ring this near
@@ -1630,6 +1633,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Tip("Open the mod's folder in Explorer: share (your exports to send), import (designs you were sent), civil3d (CAD files).");
             if (Tool("How to share##help", st.helpOpen, full, &used)) st.helpOpen = !st.helpOpen;
             Tip("Step by step: how to send your design to a friend, and how to plant one a friend sent you.");
+            if (Tool("Settings", st.settingsOpen, full, &used)) st.settingsOpen = !st.settingsOpen;
+            Tip("Change units, road, slope and vehicle settings.");
             ToolGroup("SHOW", full, &used, true);
             if (Tool("Contours", st.contours, full, &used)) st.contours = !st.contours; Tip("Ground contours (brown). The step button sets the interval.");
             static const char* const steps[5] = {"Step auto##step", "Step 0.5##step", "Step 1##step", "Step 2##step", "Step 5##step"};
@@ -1962,6 +1967,31 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 Tip(tip);
             }
             ToolIndent() = 0;
+        }
+
+        if (st.settingsOpen) {
+            Rule();
+            BeginSlip("##settings", std::floor(260 * k));
+            for (const char* group : {"Units & HUD", "Roads & Banking", "Slopes & Pad trimming", "Grades & Vehicle"}) {
+                if (ImGui::CollapsingHeader(group)) {
+                    for (const auto& spec : settings_spec::kSettings) {
+                        if (strcmp(spec.group, group) != 0) continue;
+                        ImGui::PushID(spec.name);
+                        char value[128]; const std::string current = settings_spec::CurrentValueString(spec.name, in.settings);
+                        snprintf(value, sizeof value, "%s", current.c_str());
+                        ImGui::TextUnformatted(spec.label); if (spec.experimental) { ImGui::SameLine(); ImGui::TextUnformatted("[Experimental]"); }
+                        Tip(spec.help);
+                        ImGui::SetNextItemWidth(160 * k);
+                        if (ImGui::InputText("##value", value, sizeof value, ImGuiInputTextFlags_EnterReturnsTrue)) {
+                            MapEvent e{MapEvent::Setting}; e.name = spec.name; e.value = value; st.events.push_back(e);
+                        }
+                        Tip(spec.help);
+                        ImGui::PopID();
+                    }
+                }
+            }
+            ImGui::TextUnformatted("Enter a value and press Enter to apply.");
+            EndSlip();
         }
 
         // ---- the HOW TO SHARE slip: plain steps for sending a design and planting one

@@ -3533,12 +3533,31 @@ static void ApplyRamp() {
     (void)fi;
     GradeRoad(*road, road->name.empty() ? '?' : road->name[0]);
 }
+static settings_spec::Values SettingsSnapshot() {
+    settings_spec::Values v;
+    v.volumeUnits = g_yd3 ? "yd3" : "m3";
+    v.hudCorner = settings_spec::kHudCorners[g_corner];
+    v.editStep = std::clamp(std::round(SettingNum("edit step", .1) / .02) * .02, .02, 5.0);
+    v.undoSteps = int(g_undo.Cap()); v.roadHalfWidth = g_roadHalf; v.roadWidthM = g_roadWidth;
+    v.roadCurves = g_curves; v.curveRadius = g_curveR; v.curveStickSpacing = g_curveSpacing;
+    v.bladesFollowCurves = g_follow; v.bankPercent = g_bankPct; v.bankMaxPercent = g_eMax;
+    v.designSpeedKmh = g_speed; v.bankRunoffM = g_bankRunoff; v.bankRunoffOnTangent = g_bankTan;
+    v.cutSlope = g_cutSlope; v.fillSlope = g_fillSlope; v.slopeReachM = g_slopeReach; v.padMaxEdgeM = g_padMaxEdge;
+    v.gradeOkPercent = g_grades.okPct; v.gradeMaxPercent = g_grades.maxPct;
+    v.designVehicle = g_vehiclePick.empty() ? SettingStr("design vehicle") : g_vehiclePick;
+    return v;
+}
 // a setting the map asks for (INTERFACES.md section 4): written, read back at once, and said
 static void ApplySetting(const std::string& name, const std::string& value) {
-    if (name.empty() || value.empty() || name.size() > 64 || value.size() > 64) { Say("Setting: nothing to change"); return; }
-    const bool saved = ml->SetSetting && ml->SetSetting(MOD, name.c_str(), value.c_str()) == 1;
-    g_nextSettings = 0;                                       // the 1 s refresh block reads the globals again
-    Say("%s = %s%s", name.c_str(), value.c_str(), saved ? "" : " (not saved: the game refused it)");
+    if (name.size() > 64 || value.size() > 64) { Say("Setting refused: name or value too long"); return; }
+    const auto result = settings_spec::ValidateSetting(name, value, SettingsSnapshot());
+    if (!result.ok) { Say("Setting refused: %s", result.message.c_str()); return; }
+    const auto* spec = settings_spec::FindSpec(name);
+    const bool saved = ml->SetSetting && ml->SetSetting(MOD, spec->name, result.normalizedValue.c_str()) == 1;
+    if (!saved) { Say("Setting refused by game: %s", spec->name); return; }
+    g_nextSettings = 0;
+    if (result.clamped) Say("%s", result.message.c_str());
+    else Say("%s = %s", spec->name, result.normalizedValue.c_str());
 }
 // the map's EDIT mode: drag a stick to move it, right-click to add one (selected stick's colour), DELETE to pull one
 static void MapEdit(const mapview::MapEvent& e) {
@@ -3635,6 +3654,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         double p[3] = {}; const bool have = ml->PlayerPos(site, p) != 0;
         DtMap m{}; const bool rect = DtMapRect(site, &m);
         mapview::MapInput in;
+        in.settings = SettingsSnapshot();
         in.originalVolumes = &g_vol.Result(); in.currentVolumes = &g_volCurrent.Result();
         in.volumesReady = g_volOn && g_vol.Done() && g_volCurrent.Done();
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
@@ -3890,6 +3910,18 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         dl->PushClipRectFullScreen(); Paper(dl, wp, ImVec2(wp.x + ws.x, wp.y + ws.y)); dl->PopClipRect();
         { Font f(fBlack, kSection); ImGui::TextUnformatted("SURVEY"); }
         Rule();
+        { static bool mapDiscovered = false;
+          if (g_mapOpen) mapDiscovered = true;
+          char mapKey[64] = {}, helpKey[64] = {};
+          ml->KeyName(MOD, "show map", mapKey, sizeof mapKey); ml->KeyName(MOD, "show keys", helpKey, sizeof helpKey);
+          if (!mapDiscovered) { const std::string hint = settings_spec::SlipFooter(mapKey, helpKey); Note(hint.c_str()); }
+          if (!(GetKeyState(VK_NUMLOCK) & 1)) {
+              for (const char* binding : {"show keys", "next stake", "previous stake", "next colour", "nearest stake", "clear selection", "raise stake", "lower stake", "level colour", "grade road", "move stake here", "snap to curve", "snap to edge", "curve radius up", "curve radius down", "curve bank up", "curve bank down", "place curve sticks", "bake bank to pad", "delete stake", "undo edit", "type height", "follow curves"}) {
+                  char key[64] = {}; ml->KeyName(MOD, binding, key, sizeof key);
+                  if (settings_spec::NeedsNumLockWarning(key)) { Note("Num Lock is off; numpad bindings may not work."); break; }
+              }
+          }
+        }
         char v[64];
         if (h.have) {
             snprintf(v, sizeof v, "%.3f", h.x + h.e0); Row(dl, "E", v);

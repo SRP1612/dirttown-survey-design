@@ -725,3 +725,7 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 
 - **Remaining cut/fill ? not yet tried in game:** capture original ground, grade part of a site, refresh quantities and check original, remaining and missing coverage for the site and selected colour.
 - **Grade completion ? not yet tried in game:** change tolerance and toggle UNFINISHED; check cut and fill highlights and missing coverage against the graded site.
+
+- W1G-01: not yet tried in game — open Settings, edit each group, and verify clamped and refused values are reported on the slip.
+- W1G-02: not yet tried in game — check grading half-width and banked road width change independently and survive reload.
+- W1G-03: not yet tried in game — rebind map and help, check slip hints, and toggle Num Lock with numpad bindings.

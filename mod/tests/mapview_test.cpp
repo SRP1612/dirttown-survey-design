@@ -1447,7 +1447,16 @@ static void TestPenBlocked() {
     }
 }
 
+static void TestSettingsSnapshot() {
+    Rig r; r.st.settingsOpen = true;
+    r.in.settings.roadHalfWidth = 8; r.in.settings.roadWidthM = 12;
+    r.Frame();
+    CHECK(r.in.settings.roadHalfWidth == 8 && r.in.settings.roadWidthM == 12);
+    for (const auto& e : r.log) CHECK(e.kind != MapEvent::Setting);
+}
+
 int main() {
+    TestSettingsSnapshot();
     {
         mapview::MapState defaults;
         CHECK(!defaults.unfinished && Near(defaults.tolerance, 0.03));

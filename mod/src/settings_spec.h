@@ -68,28 +68,28 @@ inline constexpr const char* kDesignVehicles[6] = {"haul truck", "dump truck", "
 inline constexpr SettingMeta kSettings[] = {
     {"volume units", "Volume units", "Units & HUD", "", "Units for cut / fill volumes: m3 or yd3.", false},
     {"hud corner", "HUD corner", "Units & HUD", "", "Corner of the screen for the survey slip.", false},
-    {"edit step", "Edit step", "Units & HUD", "m", "Raise / lower step in metres (0.02..2.0, snapped to 0.02 m).", false},
+    {"edit step", "Edit step", "Units & HUD", "m", "Raise / lower step in metres (0.02..5.0, snapped to 0.02 m).", false},
     {"undo steps", "Undo steps", "Units & HUD", "", "Maximum undo history steps (1..500).", false},
 
     {"road half width", "Grading half-width", "Roads & Banking", "m", "Distance either side of road centreline counted as on-road for cut / fill grading (0.5..50 m).", false},
     {"road width m", "Banked road width", "Roads & Banking", "m", "Full road width for banked edges, auto runoff, and bake bank to pad [Experimental] (1..50 m).", false},
     {"road curves", "Road curves", "Roads & Banking", "", "Show circular curve alignments and rings on 3+ stick roads (on / off).", false},
-    {"curve radius", "Default curve radius", "Roads & Banking", "m", "Starting radius for new road bends (2..500 m).", false},
+    {"curve radius", "Default curve radius", "Roads & Banking", "m", "Starting radius for new road bends (2..1000 m).", false},
     {"curve stick spacing", "Curve stick spacing", "Roads & Banking", "m", "Spacing between numbered curve rings (1..100 m).", false},
     {"blades follow curves", "Blades follow curves", "Roads & Banking", "", "[Experimental] Machine grade hold and grade grid follow road curves and bank (on / off).", true},
-    {"bank percent", "Default bank", "Roads & Banking", "%", "Starting cross-slope on road bends in 0.5 % steps (0..20 %).", false},
+    {"bank percent", "Default bank", "Roads & Banking", "%", "Starting cross-slope on road bends (0..20 %).", false},
     {"bank max percent", "Max auto bank", "Roads & Banking", "%", "Maximum cross-slope from design speed (0..20 %).", false},
     {"design speed kmh", "Design speed", "Roads & Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false},
     {"bank runoff m", "Bank runoff", "Roads & Banking", "m", "Transition length from level to full bank (0 = auto, 1..500 m).", false},
     {"bank runoff on tangent", "Runoff on tangent", "Roads & Banking", "", "Share of bank runoff placed on the straight before PC / after PT (0..1).", false},
 
-    {"cut slope", "Cut slope", "Slopes & Pads", "run:rise", "Side slope up to ground in cut (0 = off, 0..20).", false},
-    {"fill slope", "Fill slope", "Slopes & Pads", "run:rise", "Side slope down to ground in fill (0 = off, 0..20).", false},
-    {"slope reach m", "Slope reach", "Slopes & Pads", "m", "Maximum horizontal distance side slopes extend past edges (0..200 m).", false},
-    {"pad max edge m", "Pad max edge", "Slopes & Pads", "m", "Drop pad triangles with any plan edge longer than this (0 = off, or 2..1000 m).", false},
+    {"cut slope", "Cut slope", "Slopes & Pad trimming", "run:rise", "Side slope up to ground in cut (0 = off, 0..20).", false},
+    {"fill slope", "Fill slope", "Slopes & Pad trimming", "run:rise", "Side slope down to ground in fill (0 = off, 0..20).", false},
+    {"slope reach m", "Slope reach", "Slopes & Pad trimming", "m", "Maximum horizontal distance side slopes extend past edges (0..100 m).", false},
+    {"pad max edge m", "Pad max edge", "Slopes & Pad trimming", "m", "Drop pad triangles with any plan edge longer than this (0 = off, or 2..1000 m).", false},
 
-    {"grade ok percent", "Grade OK limit", "Grades & Vehicle", "%", "Grades up to this % show green (1..50 %).", false},
-    {"grade max percent", "Grade max limit", "Grades & Vehicle", "%", "Grades up to this % show amber; steeper show red (1..80 %, >= Grade OK).", false},
+    {"grade ok percent", "Grade OK limit", "Grades & Vehicle", "%", "Grades up to this % show green (0.5..100 %).", false},
+    {"grade max percent", "Grade max limit", "Grades & Vehicle", "%", "Grades up to this % show amber; steeper show red (0.5..100 %, >= Grade OK).", false},
     {"design vehicle", "Design vehicle", "Grades & Vehicle", "", "Preset machine for footprint and minimum turning radius checks.", false},
 };
 
@@ -232,7 +232,7 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
             if (val == c) { res.ok = true; res.normalizedValue = c; return res; }
         return reject("expected top left, top right, bottom left or bottom right");
     }
-    if (key == "edit step") return numericRange(0.02, 2.0, 0.02, 2);
+    if (key == "edit step") return numericRange(0.02, 5.0, 0.02, 2);
     if (key == "undo steps") return numericRange(1.0, 500.0, 1.0, 0);
 
     // Roads & banking
@@ -243,9 +243,9 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
         if (!parseBool(&b)) return reject("expected on or off");
         res.ok = true; res.normalizedValue = b ? "on" : "off"; return res;
     }
-    if (key == "curve radius") return numericRange(2.0, 500.0, 0.0, 2);
+    if (key == "curve radius") return numericRange(2.0, 1000.0, 0.0, 2);
     if (key == "curve stick spacing") return numericRange(1.0, 100.0, 0.0, 2);
-    if (key == "bank percent") return numericRange(0.0, 20.0, 0.5, 1);
+    if (key == "bank percent") return numericRange(0.0, 20.0, 0.0, 2);
     if (key == "bank max percent") return numericRange(0.0, 20.0, 0.0, 1);
     if (key == "design speed kmh") return numericRange(0.0, 200.0, 0.0, 1);
     if (key == "bank runoff m") return numericRange(0.0, 500.0, 0.0, 1);
@@ -254,7 +254,7 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     // Slopes & pad trimming
     if (key == "cut slope") return numericRange(0.0, 20.0, 0.0, 2);
     if (key == "fill slope") return numericRange(0.0, 20.0, 0.0, 2);
-    if (key == "slope reach m") return numericRange(0.0, 200.0, 0.0, 1);
+    if (key == "slope reach m") return numericRange(0.0, 100.0, 0.0, 1);
     if (key == "pad max edge m") {
         double v = 0;
         if (!ParseNumber(val, &v)) return reject("expected 0 or 2..1000");
@@ -270,12 +270,13 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     }
 
     // Grades & vehicle
-    if (key == "grade ok percent") return numericRange(1.0, 50.0, 0.0, 1);
+    if (key == "grade ok percent") return numericRange(0.5, 100.0, 0.0, 1);
     if (key == "grade max percent") {
-        const double floorPct = std::clamp(current.gradeOkPercent, 1.0, 50.0);
-        return numericRange(floorPct, 80.0, 0.0, 1);
+        const double floorPct = std::clamp(current.gradeOkPercent, 0.5, 100.0);
+        return numericRange(floorPct, 100.0, 0.0, 1);
     }
     if (key == "design vehicle") {
+        if (val.size() == 1 && val[0] >= '1' && val[0] <= '6') { res.ok = true; res.normalizedValue = kDesignVehicles[val[0] - '1']; return res; }
         for (const char* v : kDesignVehicles)
             if (val == v) { res.ok = true; res.normalizedValue = v; return res; }
         return reject("expected haul truck, dump truck, loader, excavator, pickup or dozer");
