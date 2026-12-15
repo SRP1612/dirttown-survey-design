@@ -21,6 +21,17 @@ static stake::Feature Road(const char* name, int area, std::initializer_list<std
 
 int main() {
     using edgesnap::Hit;
+    {
+        auto f = Road("loop", 0, {{0, 0, 0}, {20, 0, 0}, {20, 20, 0}});
+        True("open endpoints eligible", edgesnap::CanSnapStick(f, 0) && edgesnap::CanSnapStick(f, 2));
+        True("open middle ineligible", !edgesnap::CanSnapStick(f, 1));
+        auto open = edgesnap::Straight(f, 0);
+        True("open road has two legs", !open.closed && open.el.size() == 2);
+        f.closed = true;
+        True("loop has no eligible ends", !edgesnap::CanSnapStick(f, 0) && !edgesnap::CanSnapStick(f, 2));
+        auto loop = edgesnap::Straight(f, 0);
+        True("loop includes closing leg", loop.closed && loop.el.size() == 3);
+    }
     // ---- a straight 2-stick road east, 10 -> 12 over 20 m, half width 4 (left of travel = +z)
     {
         auto s = edgesnap::Straight(Road("Red road", 0, {{0, 0, 10}, {20, 0, 12}}), 0);

@@ -20,6 +20,10 @@
 
 namespace edgesnap {
 
+inline bool CanSnapStick(const stake::Feature& ft, size_t pi) {
+    return ft.pad || (!ft.closed && (pi == 0 || pi + 1 == ft.pts.size()));
+}
+
 // a road with no alignment as a Surface: its straight legs between sticks (in road order), level across
 inline bank::Surface Straight(const stake::Feature& ft, size_t feature) {
     bank::Surface s; s.area = ft.area; s.feature = feature;
@@ -31,6 +35,16 @@ inline bank::Surface Straight(const stake::Feature& ft, size_t feature) {
         bank::El e; e.s0 = st; e.len = L; e.ax = prev->x; e.az = prev->z; e.ay = prev->y; e.bx = q.x; e.bz = q.z; e.by = q.y;
         e.tx = (q.x - prev->x) / L; e.tz = (q.z - prev->z) / L;
         s.el.push_back(e); st += L; prev = &q;
+    }
+    if (ft.closed && ft.pts.size() >= 3 && prev) {
+        const auto& q = ft.pts.front();
+        const double L = std::hypot(q.x - prev->x, q.z - prev->z);
+        if (L > 0.05) {
+            bank::El e; e.s0 = st; e.len = L; e.ax = prev->x; e.az = prev->z; e.ay = prev->y; e.bx = q.x; e.bz = q.z; e.by = q.y;
+            e.tx = (q.x - prev->x) / L; e.tz = (q.z - prev->z) / L;
+            s.el.push_back(e); st += L;
+        }
+        s.closed = true;
     }
     s.total = st;
     return s;
