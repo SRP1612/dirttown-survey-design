@@ -24,6 +24,7 @@
 #include "edgesnap.h"
 #include "datadir.h"
 #include "undo.h"
+#include "gap.h"
 #include "turn.h"
 #include "evidence.h"
 #include "session_stats.h"
@@ -943,13 +944,61 @@ static int FindStick(int area, int idx, uint32_t id) {
     stake::Stick* p; stake::Stick cur;
     return batch.Find(area, idx, id, idx, p, cur) ? idx : -1;
 }
-static bool MoveStick(int area, int idx, double x, double z, double height, uint32_t id = 0) {
+// the game's minimum gap between sticks (its [sticks] rules at g+0x1A58; gap.h's 0.5 m when not readable)
+static double MinGap() {
+    float v = 0;
+    if (g_areas && dtg::Rd(g_areas - 0x1610 + 0x1A58, &v) && v > 0.05f && v < 5.0f) return v;
+    return gap::kDefault;
+}
+// every stick of all 8 colours but one (area, id), where it is now: what the gap is kept from
+static std::vector<gap::Pt> OtherSticks(int area, uint32_t id, std::vector<int>* areas = nullptr) {
+    std::vector<gap::Pt> out;
+    Area a[8] = {};
+    if (!g_areas || !AreasAt(g_areas, a, true)) return out;
+    for (int ar = 0; ar < 8; ar++)
+        for (size_t k = 0, n = (a[ar].e - a[ar].b) / 24; k < n; k++) {
+            stake::Stick s{};
+            if (!PeekStick((stake::Stick*)a[ar].b + k, &s) || (ar == area && s.id == id)) continue;
+            out.push_back({s.x, s.z});
+            if (areas) areas->push_back(ar);
+        }
+    return out;
+}
+static bool g_moveSaid = false;                            // MoveStick said why it refused (callers add nothing)
+static std::string g_gapNote;                              // MoveStick pushed the stick out to the gap: callers append it
+// moves one stick in place (a poke; the game only checks the gap when planting). nudge: a drag / move here, pushed out
+// to the game's minimum gap from every other stick; else (the snaps, which must land on their spot) refused there.
+// *outX / *outZ: where it went.
+static bool MoveStick(int area, int idx, double x, double z, double height, uint32_t id = 0, bool nudge = true,
+                      double* outX = nullptr, double* outZ = nullptr) {
+    g_moveSaid = false; g_gapNote.clear();
     if (!CanEdit()) return false;
     if ((idx = FindStick(area, idx, id)) < 0) return false;
     stake::Stick* p; stake::Stick cur;
     if (!StickPtr(area, idx, &p) || !PeekStick(p, &cur)) return false;
     if (!std::isfinite(x) || !std::isfinite(z) || std::fabs(x) >= 1e5 || std::fabs(z) >= 1e5) return false;
     if (std::isfinite(height) && std::fabs(height) >= 1e4) return false;
+    {
+        std::vector<int> ar;
+        const auto others = OtherSticks(area, cur.id, &ar);
+        const double mg = MinGap(); int hit = -1;
+        const gap::Result gr = gap::Keep(others, mg, nudge, &x, &z, &hit);
+        const char* nearCol = hit >= 0 ? stake::kStickCol[ar[size_t(hit)] & 7] : "another";
+        if (gr == gap::Refused) {
+            if (hit >= 0) Say("Move refused: within %.2f m of a %s stick. The game keeps sticks %.1f m apart (it could not plant this one back)",
+                              std::hypot(x - others[size_t(hit)].x, z - others[size_t(hit)].z), nearCol, mg);
+            else Say("Move refused: no room %.1f m from every other stick there (the game's minimum gap)", mg);
+            g_moveSaid = true;
+            return false;
+        }
+        if (gr == gap::Moved) {
+            char t[128]; snprintf(t, sizeof t, " (kept %.1f m from a %s stick: the game's minimum gap)", mg, nearCol);
+            g_gapNote = t;
+            if (session::record) evidence::Event("gap", evidence::Object{}.Add("area", area).Add("id", cur.id).Add("near_area", hit >= 0 ? ar[size_t(hit)] : -1).Add("min_gap", mg));
+        }
+    }
+    if (outX) *outX = x;
+    if (outZ) *outZ = z;
     stake::Stick v = cur; v.x = float(x); v.z = float(z);
     if (std::isfinite(height)) { v.steps = (int32_t)std::lround((height - cur.base) / 0.02); v.mark = cur.base + v.steps * 0.02f; }
     if (!PokeStick(p, v)) return false;
@@ -1039,6 +1088,7 @@ static void Undo() {
     struct Ops {                                              // undo.h's UndoTop: the order, refused plants kept, the id remap
         bool* rebuild;
         bool verified = true, radii = false, banks = false;
+        std::vector<Was> refused;                             // plants the game refused (named in the message)
         StickBatch batch;
         bool Pull(const Was& w) {                             // a stick the mod planted: pull it through the game
             batch.ready = false;
@@ -1049,7 +1099,7 @@ static void Undo() {
         bool Plant(const Was& w, uint32_t* id) {              // a stick the mod pulled: plant it back (a new id)
             batch.ready = false;
             gfn::StickOp op; op.area = uint8_t(w.area); op.kind = gfn::kPlant; op.x = w.old.x; op.z = w.old.z; op.y = w.old.mark;
-            if (!gfn::Edit(g_areas, op)) return false;        // e.g. a stick within 0.5 m now: kept for another try
+            if (!gfn::Edit(g_areas, op)) { refused.push_back(w); return false; }   // e.g. a stick within 0.5 m now: kept for another try
             if (w.road >= 0) { gfn::StickOp m; m.area = uint8_t(w.area); m.kind = gfn::kMode; m.road = uint8_t(w.road); gfn::Edit(g_areas, m); }
             stake::Stick* sp; stake::Stick last{}; int k = 0;  // its new id (the area's last): older undo steps follow it
             k = StickCount(w.area) - 1;
@@ -1102,7 +1152,23 @@ static void Undo() {
         } else if (g_stake >= g_design.Stakes()) g_stake = kNoStake;
         g_pickArea = -1;
     }
-    if (r.kept) Say("Undone: %d stick(s) back; %d the game refused (another stick within 0.5 m?) - move that one and press undo again", r.back, r.kept);
+    if (r.kept) {                                             // name them: where each was, and what is in the way
+        const double mg = MinGap();
+        std::vector<int> ar; const auto others = OtherSticks(-1, 0, &ar);
+        std::string first;
+        for (size_t i = 0; i < ops.refused.size(); i++) {
+            const Was& w = ops.refused[i];
+            double d = 0; const int k = gap::TooClose(others, mg, w.old.x, w.old.z, &d);
+            char t[160];
+            if (k >= 0) snprintf(t, sizeof t, "%s at E %.2f N %.2f, %.2f m from a %s stick", stake::kStickCol[w.area & 7],
+                                 w.old.x + g_e0, -w.old.z + g_n0, d, stake::kStickCol[ar[size_t(k)] & 7]);
+            else snprintf(t, sizeof t, "%s at E %.2f N %.2f", stake::kStickCol[w.area & 7], w.old.x + g_e0, -w.old.z + g_n0);
+            ml->Log(MOD, "undo: the game refused to plant %s (closer than %.1f m to another stick)", t, mg);
+            if (i == 0) first = t;
+        }
+        Say("Undone: %d back, %d refused (too close to a stick): %s%s. Move that stick away, then undo again",
+            r.back, r.kept, first.c_str(), r.kept > 1 ? " and more (see the log)" : "");
+    }
     else if (r.gone) Say("Undone: %d stick(s) back, %d no longer there", r.back, r.gone);
     else Say("Undone: %d stick(s) back", r.back);
 }
@@ -2059,8 +2125,9 @@ static void EditKeys(bool have, const double* pos) {
     }
     if (here) {                                               // the stick to where you stand, its height kept
         if (!have) return;
-        double d = std::hypot(pos[0] - q.x, pos[2] - q.z);
-        if (MoveStick(ft.area, q.idx, pos[0], pos[2], NAN, q.id)) Say("%c%d moved %.2f m to E %.3f  N %.3f", tag, q.n, d, pos[0] + g_e0, -pos[2] + g_n0);
+        double nx = pos[0], nz = pos[2];
+        if (MoveStick(ft.area, q.idx, pos[0], pos[2], NAN, q.id, true, &nx, &nz))
+            Say("%c%d moved %.2f m to E %.3f  N %.3f%s", tag, q.n, std::hypot(nx - q.x, nz - q.z), nx + g_e0, -nz + g_n0, g_gapNote.c_str());
         return;
     }
     if (snap) {                                               // onto the nearest ring of another colour's road
@@ -2070,7 +2137,7 @@ static void EditKeys(bool have, const double* pos) {
             for (auto& r : a.rings) { double d = std::hypot(r.p.x - q.x, r.p.z - q.z); if (d < bd) { bd = d; best = &r; on = &a; } }
         }
         if (!best) { Say("Snap: no ring within 30 m. Rings are on another colour's road with a bend"); return; }
-        if (MoveStick(ft.area, q.idx, best->p.x, best->p.z, best->p.y, q.id))
+        if (MoveStick(ft.area, q.idx, best->p.x, best->p.z, best->p.y, q.id, false))
             Say("%c%d snapped %.2f m onto %s ring %d%s%s, height %.2f", tag, q.n, bd, on->name.c_str(), best->num,
                 best->tag.empty() ? "" : " ", best->tag.c_str(), best->p.y);
         return;
@@ -2080,7 +2147,7 @@ static void EditKeys(bool have, const double* pos) {
         const auto h = edgesnap::Nearest(edgesnap::Roads(g_proj, fi), g_roadHalf, q.x, q.z, 30);
         if (!h.ok) { Say("Snap to edge: no road edge within 30 m (another colour's road, road half width %.1f m)", g_roadHalf); return; }
         const auto& to = g_design.f[h.feature];
-        if (MoveStick(ft.area, q.idx, h.x, h.z, h.y, q.id))
+        if (MoveStick(ft.area, q.idx, h.x, h.z, h.y, q.id, false))
             Say("%c%d snapped %.2f m onto the %s edge of %s%s, height %.2f", tag, q.n, h.d, h.side > 0 ? "left" : "right",
                 to.name.c_str(), h.atEnd ? " (at its end)" : "", h.y);
         return;
@@ -3264,10 +3331,11 @@ static void MapEdit(const mapview::MapEvent& e) {
     const int area = g_design.f[fi].area; const stake::P q = g_design.f[fi].pts[pi];
     if (e.kind == mapview::MapEvent::Clear) { ClearColour(area); return; }
     if (e.kind == mapview::MapEvent::Move) {
-        if (MoveStick(area, q.idx, e.x, e.z, e.y, q.id)) {
+        double nx = e.x, nz = e.z;
+        if (MoveStick(area, q.idx, e.x, e.z, e.y, q.id, true, &nx, &nz)) {
             g_stake = e.stake; g_pickArea = area; g_pickId = q.id;
-            Say("%s %d moved %.2f m to E %.3f  N %.3f", stake::kStickCol[area & 7], q.n, std::hypot(e.x - q.x, e.z - q.z), e.x + g_e0, -e.z + g_n0);
-        } else Say("Map: the move was refused");
+            Say("%s %d moved %.2f m to E %.3f  N %.3f%s", stake::kStickCol[area & 7], q.n, std::hypot(nx - q.x, nz - q.z), nx + g_e0, -nz + g_n0, g_gapNote.c_str());
+        } else if (!g_moveSaid) Say("Map: the move was refused");
     } else if (e.kind == mapview::MapEvent::Delete) {
         DeleteStick(area, q.idx, q.id, q.n);
     }

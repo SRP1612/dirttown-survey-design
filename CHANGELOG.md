@@ -11,6 +11,10 @@
   width + 1 m of its centreline) now keeps that road; off the road (in the dugout) the game's choice stands.
 - **Playtest mode** (`playtest mode`, default off): `benchmark`, `record` or `guided` keep a local testing
   journal, details with each F8 capture and frame timings; `guided` adds an in-game test panel. For testing only.
+- **Sticks keep the game's 0.5 m gap when moved:** a map drag or move here (Num4) that lands closer than 0.5 m
+  to another stick (any colour) is pushed out to 0.5 m; the snaps (Num6, Ctrl+Num4) are refused there instead.
+  The game checks the gap only when planting, so a layout with sticks closer than that could not be planted back:
+  undoing a Clear All lost them. When an undo is refused, the message now says which stick and what is in the way.
 - Fixes: Num0 undoes a Clear All or the last stick deleted; undo keeps a road's bend radius, bank, ramp marks and
   the selected stick; leaving to the menu closes the group owners panel (it kept the mouse free).
 
