@@ -199,7 +199,8 @@ struct MapEvent {
                 MoveAll, ClearAll, Vehicle,           // MoveAll: x, z = the offset; ClearAll: every colour
                 Undo, Redo, Setting,                  // the UNDO / REDO buttons (as the keys); Setting: a change request, name + value
                 MoveMany, Heights, Level, DeleteMany, Radius, Bank, RampApply,
-                PlantMany, SetHeight };                          // PlantMany: a generated road or pad (below)
+                PlantMany, SetHeight,                            // PlantMany: a generated road or pad (below)
+                LockColour };                                    // LockColour: area = the colour whose lock to toggle (session only)
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -1529,6 +1530,13 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     const Locks lk = rect ? Locks() : pen.locks;
     pen.place = Place(from, sc->x, sc->z, sc->y, lk, c.ground);
     pen.ok = sc->valid; pen.why = sc->why;
+    if (!SnapHolds(*sc, pen.place)) {                              // the locks pulled the point off its snap: no join is claimed, judge it as a free point
+        SnapCtx fc = c; fc.enabled = false; fc.grid = 0;
+        const std::vector<SnapCandidate> fv = FindSnaps(fc, pen.place.x, pen.place.z);
+        const bool noGround = !fv.empty() && !fv.back().valid && fv.back().why.find("No ground height") == 0 && std::isfinite(pen.place.y);   // the lock gave it a height
+        pen.ok = !fv.empty() && (fv.back().valid || noGround); pen.why = pen.ok || fv.empty() ? std::string() : fv.back().why;
+        pen.picked = int(pen.cands.size()) - 1;                    // the free cursor candidate (always last)
+    }
     if (area < 0) { pen.ok = false; pen.why = pen.colourWhy; }
     if (pen.ok && (pen.place.moved || lk.elev || lk.grade)) {
         const std::string w = SpacingWhy(others, pen.draft, minGap, pen.place.x, pen.place.z);
@@ -2420,8 +2428,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const bool onBox = mouse.x < st.legendBox;  // the swatch: show / hide; the name: the active colour
             char tt[160];
             if (onBox) snprintf(tt, sizeof tt, "Click: %s %s in the world overlay (Ctrl+O)", (in.worldHide >> legendRow) & 1 ? "show" : "hide", kColourNames[legendRow]);
-            else snprintf(tt, sizeof tt, "Click: make %s the active colour (EDIT: right-click adds to it, CLEAR removes it); double-click zooms to it. The box on the left shows / hides it in the world.", kColourNames[legendRow]);
+            else snprintf(tt, sizeof tt, "Click: make %s the active colour (EDIT: right-click adds to it, CLEAR removes it); double-click zooms to it. The box on the left shows / hides it in the world. Right-click the name: lock / unlock the colour.", kColourNames[legendRow]);
             TipNow(tt);
+            if (released && ImGui::IsMouseReleased(1) && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k && !io.MouseDown[0]) {
+                MapEvent e{MapEvent::LockColour}; e.area = legendRow; st.events.push_back(e);   // right-click: lock / unlock the colour
+            }
             if (released && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0] <= 16 * k * k) {
                 if (onBox) { MapEvent e{MapEvent::World}; e.area = legendRow; st.events.push_back(e); }
                 else if (io.MouseClickedLastCount[0] >= 2 && in.design) {   // double-click the name: zoom to that colour (the active colour stays)
@@ -2656,14 +2667,25 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (st.tint && !interacting) DrawTint(dl, st, in, P, a, b, tintCap, bigLists);
         if (st.unfinished && !interacting) {
             const Grid& d = st.design; const double half = d.cell * 0.5;
-            for (int j = 0; j < d.h; ++j) for (int i = 0; i < d.w; ++i) {
-                const float y = d.y[size_t(j) * d.w + i]; double g;
-                if (!std::isfinite(y) || !SampleGround(st, in, false, d.X(i), d.Z(j), &g)) continue;
-                const vol::Grade grade = vol::Classify(g, y, st.tolerance);
-                if (grade != vol::Grade::Cut && grade != vol::Grade::Fill) continue;
-                ImVec2 lo = P(d.X(i) - half, d.Z(j) - half), hi = P(d.X(i) + half, d.Z(j) + half);
-                if (hi.x < a.x || lo.x > b.x || hi.y < a.y || lo.y > b.y) continue;
-                dl->AddRectFilled(lo, hi, grade == vol::Grade::Cut ? IM_COL32(210, 60, 40, 100) : IM_COL32(40, 90, 210, 100));
+            if (d.w > 0 && d.h > 0) {
+                // only the visible cells, and a stride so the work stays within a budget (as DrawTint): a huge grid is not 270k rects a frame
+                const int i0 = int(std::clamp((long long)std::floor(P.X(a.x) / d.cell) - d.i0 - 1, 0LL, (long long)d.w - 1));
+                const int i1 = int(std::clamp((long long)std::ceil(P.X(b.x) / d.cell) - d.i0 + 1, 0LL, (long long)d.w - 1));
+                const int j0 = int(std::clamp((long long)std::floor(P.Z(a.y) / d.cell) - d.j0 - 1, 0LL, (long long)d.h - 1));
+                const int j1 = int(std::clamp((long long)std::ceil(P.Z(b.y) / d.cell) - d.j0 + 1, 0LL, (long long)d.h - 1));
+                const long long unfinishedCap = bigLists ? 12000 : 1500;
+                int stride = 1;
+                while ((long long)((i1 - i0) / stride + 1) * (long long)((j1 - j0) / stride + 1) > unfinishedCap) stride *= 2;
+                const double reach = half + (stride - 1) * d.cell;       // a strided cell covers the cells it skips
+                for (int j = j0; j <= j1; j += stride) for (int i = i0; i <= i1; i += stride) {
+                    const float y = d.y[size_t(j) * d.w + i]; double g;
+                    if (!std::isfinite(y) || !SampleGround(st, in, false, d.X(i), d.Z(j), &g)) continue;
+                    const vol::Grade grade = vol::Classify(g, y, st.tolerance);
+                    if (grade != vol::Grade::Cut && grade != vol::Grade::Fill) continue;
+                    ImVec2 lo = P(d.X(i) - half, d.Z(j) - half), hi = P(d.X(i) + reach, d.Z(j) + reach);
+                    if (hi.x < a.x || lo.x > b.x || hi.y < a.y || lo.y > b.y) continue;
+                    dl->AddRectFilled(lo, hi, grade == vol::Grade::Cut ? IM_COL32(210, 60, 40, 100) : IM_COL32(40, 90, 210, 100));
+                }
             }
         }
         const float tintAlpha = map_perf::Opacity(st.designOpacity);
@@ -3247,6 +3269,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             return h && on;
                         };
                         char lab[96];
+                        snprintf(lab, sizeof lab, "%s %s (stops edits)##cxL", ((in.locked >> (cft.area & 7)) & 1) ? "Unlock" : "Lock", kColourNames[cft.area & 7]);
+                        if (item(lab)) { MapEvent e{MapEvent::LockColour}; e.area = cft.area; st.events.push_back(e); }
                         const bool road = !cft.pad && cq.id != 0;
                         if (!inSel) {
                             snprintf(lab, sizeof lab, "Ramp from here (%s)##cx1", in.keyRamp);

@@ -777,3 +777,16 @@ text cut off, pad settings only in the ini.
 - W3G-01: not yet tried in game — compare a preflighted LandXML road and pad with the in-game design-file view and planted sticks.
 - W3G-02: not yet tried in game — compare spacing and capacity warnings with sticks skipped during planting, including existing colours.
 - W3G-03: not yet tried — check a real Civil 3D curve, missing elevation and site extent against the reported findings.
+
+### W4 review fixes
+
+- W4-01 — not yet tried in game: lock a colour (right-click its legend name, or the stick menu's Lock item); then try Add, Move, Delete, Clear, Move all, the ramp, a typed height, the raise/lower keys and the radial menu on it. Each is refused with a message; Clear all skips the locked colour; unlock lifts it (locks reset on reload).
+- W4-02 — not yet tried in game: NEW ROAD / NEW PAD where the game refuses a point part-way (a stick 0.5 m away that the mod could not see): the planted points come back, the undo and redo history are untouched, and the message names any that could not be taken back.
+- W4-03 — not yet tried in game: open the radial menu on a stick, delete or move it from the map or another key, then pick an entry: it cancels with a message. In a design file (no live sticks) the radial menu does nothing.
+- W4-04 — not yet tried in game: click a text setting in SETTINGS and type with the numpad: no height typing, selection or edit keys fire.
+- W4-05 — not yet tried in game: change "design vehicle" in SETTINGS after using the map's vehicle button: the VEHICLE footprint follows the setting.
+- W4-06 — not yet tried in game: with volumes on, start an original-ground capture: the original cut/fill wait and restart when it finishes; the REFRESH button after changing the design remeasures or says why not.
+- W4-07 — not yet tried in game: UNFINISHED overlay on a huge design stays smooth; REMAINING cut/fill drop to 0 where the ground is within the tolerance.
+- W4-08 — not yet tried in game: apply a ramp over a road already ramped: the old overlapping stretch is replaced (no duplicate in the list); applying the same ramp twice adds nothing.
+- W4-09 — not yet tried in game: NEW ROAD with the length/bearing/height lock moving a snapped point: the snap marker drops to the cursor and no join is claimed; a midpoint snap refuses a shallow join like a centreline does.
+- W4-10 — not yet tried in game: CHECK lists a too-tight or too-sharp road bend against the design vehicle.
