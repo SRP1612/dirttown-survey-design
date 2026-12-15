@@ -53,6 +53,11 @@ int wmain(int argc, wchar_t** argv) {
     EditKeys(false, nullptr);
     REQUIRE(g_loops.ids[0] == std::vector<uint32_t>({1, 2, 3, 4}) && strstr(g_hud.msg, "only the host") != nullptr);
     g_loops = loop::Set(); api.version = 0; api.Session = nullptr; api.KeyPressed = nullptr;
+    // R1-5: a capture after a completed estimate marks it for a fresh run.
+    g_volOn = true; g_volOrigWait = false; g_egOn = true;
+    StepVolumes(0);
+    REQUIRE(g_volOrigWait);
+    g_volOn = false; g_volOrigWait = false; g_egOn = false;
     // R1-2: both free-colour users must bypass locked empty colours and detect exhaustion.
     REQUIRE(FreeColour() == 1);
     g_lockedColours = 1u << 1;

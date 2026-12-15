@@ -796,7 +796,7 @@ static void StepVolumes(uintptr_t site) {
     auto inside = [&](float x, float z) { return !rect || (x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1); };
     // the original estimate reads the captured original ground; while a capture runs the grid is half written, so it
     // waits (and a running one is dropped) and starts again when the capture is done
-    if (g_egOn && g_vol.Running()) { g_vol.Cancel(); g_volOrigWait = true; }
+    if (g_egOn && !g_volOrigWait) { g_vol.Cancel(); g_volOrigWait = true; }
     if (g_volOrigWait && !g_egOn) {
         g_volOrigWait = false;
         vol::Params orig = g_volParams; orig.remaining = false;   // the original estimate is the whole earthwork
@@ -2708,6 +2708,7 @@ static void StepEg(uintptr_t site) {
     g_eg.Step([site](float x, float z, float* y) { return DtGround(site, x, z, y) && std::isfinite(*y); }, 6000, 3.0);
     if (g_eg.Running()) return;
     g_egOn = false;
+    if (g_volOn) { g_vol.Cancel(); g_volOrigWait = true; } // capture may start and finish between volume steps
     const eg::Grid& gr = g_eg.Result();
     std::string err;
     if (!g_eg.Error().empty()) Say("Original ground: %s", g_eg.Error().c_str());
