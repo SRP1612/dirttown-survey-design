@@ -258,7 +258,7 @@ Open the map (**Ctrl+M**) and click a colour's **swatch** in the legend. Click i
 | Zoom (about the cursor) | Mouse wheel |
 | Select a stick | Click it |
 | Select nothing | Click empty map (with **EDIT** off), or press **Num-** |
-| Mark a ramp on a road | **Ctrl+click** two sticks of the road (see [Ramping part of a road](#ramping-part-of-a-road-ramp)) |
+| Mark a ramp on a road | **Ctrl+Shift+click** two sticks of the road (or **Ramp from / to**, or right-click a stick) (see [Ramping part of a road](#ramping-part-of-a-road-ramp)) |
 | Pin or turn the design vehicle | With **Vehicle** on: **right-click** pins it (in **EDIT**: **Shift+right-click**), **Ctrl+wheel** turns it, **Ctrl+right-click** lines it up with the road again |
 | Pick the design vehicle | The button beside **Vehicle** (e.g. **HAUL TRUCK >**): click for the next, right-click for the one before |
 | Close the map | **Ctrl+M** or the **X** |
@@ -409,7 +409,7 @@ ends on the map first:
 
 1. Set the heights of the two sticks where the ramp starts and ends (**Num5**, **Num8** / **Num2**).
 2. Open the map (**Ctrl+M**). Select the start stick and click **Ramp from**, then select the end stick and click
-   **Ramp to**. Or **Ctrl+click** the two sticks: the first is FROM, the second TO. A third Ctrl+click starts again.
+   **Ramp to**. Or **Ctrl+Shift+click** the two sticks: the first is FROM, the second TO. A third one starts again. (Plain **Ctrl+click** now adds a stick to the selection.)
 3. The map shows the stretch as a wide orange band, with **FROM** and **TO** squares at its ends. The line under the
    map reads e.g. `RAMP B2 to B6: Num/ grades the sticks between`.
 4. Press **Num/** with a stick of that road selected. The sticks between FROM and TO take an even slope, by distance along the road. FROM, TO and the
@@ -422,7 +422,7 @@ ends on the map first:
 - The marks go when you select a stick of another colour, when a marked stick is deleted, and on a new load.
   **Clear** forgets them by hand. Then **Num/** ramps the whole road again.
 - With only one end marked, **Num/** asks for the other: `Ramp: mark the end too on the map (RAMP TO, or
-  Ctrl+click), or CLEAR the mark`.
+  Ctrl+Shift+click), or CLEAR the mark`.
 - Only road sticks can be marked; the RAMP buttons stay grey for a pad stick.
 
 ### Snap to a road edge (`Ctrl+Num4`)

@@ -3,6 +3,28 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## Unreleased (wave 1, Claude A: built with MSVC and unit-tested, NOT yet tried in game)
+
+- **Select several sticks on the map:** **Ctrl+click** adds a stick to the selection or takes it out; **Shift+drag** on the
+  empty map draws a box (with Ctrl: added to the selection); Esc drops it. Sticks are named by colour and id, so an
+  edit or a rebuild never loses them. *Ctrl+click used to mark the ramp: that is now **Ctrl+Shift+click**, or the
+  RAMP buttons, or the right-click menu.*
+- **Selection panel** (right side of the map, only with something selected): a single stick's height (+-1 m and the
+  edit step), bend radius and bank, level colour, ramp from / to, delete, zoom; several sticks: raise / lower,
+  nudge 0.5 m, level to the first or the mean, delete (click twice within 3 s), zoom. In EDIT, dragging one stick of
+  a selection moves them all. A batch move keeps the game's 0.5 m gap to the sticks outside the batch and is refused
+  as a whole (naming the stick) when it would break it.
+- **Right-click a stick** for its menu: start / end a ramp, raise, lower, level, delete, zoom to, select none.
+  (With VEHICLE on and EDIT off right-click still pins the vehicle: Alt+right-click for the menu.)
+- **Undo and redo with names:** every step is labelled ("Move 5 sticks (Red)", "Clear All", "Ramp G3-G9") and the map's
+  UNDO / REDO buttons show the next one (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z with the map focused). Redo puts back what undo
+  took, including deleted and planted sticks, and is cleared by any new edit or another save. A batch edit is one
+  undo step.
+- **Ramps, marked versus applied:** a marked range is drawn dashed with "press Num/ to ramp" and an APPLY RAMP button;
+  once the sticks between its ends are on the line (read back from the game) it is solid with a check mark and its
+  grade. Every stick the ramp would move is labelled with its change. When any would move more than 3 m the first
+  Num/ or APPLY only shows the plan; the second one (within 20 s) applies it.
+
 ## 0.8.3 (GitHub main only, not on Nexus yet)
 
 - **The grade hold stays on a curved road (Nearest):** with the hold set to Nearest, the game picks the colour of

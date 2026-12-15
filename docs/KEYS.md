@@ -42,7 +42,7 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 
 The editing keys (Numpad 8, 2, 5, *, /, 4, 6, 0 and Ctrl+Numpad 4) work on the game's sticks, with `stakeout from = sticks`.
 
-On the map *(not yet tried in game)*: **Ctrl+click** two sticks of a road to mark RAMP FROM and TO for Numpad /.
+On the map *(not yet tried in game)*: **Ctrl+Shift+click** two sticks of a road to mark RAMP FROM and TO for Numpad / (plain Ctrl+click adds a stick to the selection; Shift+drag boxes several).
 With **VEHICLE** on, **right-click** pins the design vehicle (again lets it go; in EDIT use **Shift+right-click**),
 **Ctrl+mouse wheel** turns it and **Ctrl+right-click** lines it up with the road again. The button beside VEHICLE
 picks the vehicle (click: next, right-click: the one before).

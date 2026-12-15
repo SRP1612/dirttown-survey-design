@@ -149,8 +149,8 @@ Use a road of 6 or more sticks at different heights (e.g. Green), `stakeout from
       playtest journal `134417866024206957_22988` entries 48 and 51: Red R1 to R4 ramp (2 sticks), one undo restored
       both, verified by reading the heights back.
 - [ ] RR5. Mark them the other way round (FROM at G5, TO at G2): Num/ gives the same heights as RR3.
-- [ ] RR6. **Ctrl+click** a stick: it becomes FROM; Ctrl+click another: TO; a third Ctrl+click starts again from
-      FROM. A plain click only selects. Ctrl+click two sticks next to each other, Num/: "Ramp: no sticks between
+- [ ] RR6. **Ctrl+Shift+click** a stick: it becomes FROM; Ctrl+Shift+click another: TO; a third starts again from
+      FROM. A plain click only selects (plain **Ctrl+click** adds to the selection since wave 1: MS1). Ctrl+Shift+click two sticks next to each other, Num/: "Ramp: no sticks between
       from and to", nothing changes.
 - [ ] RR7. Only FROM marked, Num/: "mark the end too", nothing changes. **Clear**: the marks go; Num/ ramps the
       whole road first to last (as before).
@@ -583,6 +583,52 @@ Built on a PC without the game: check each step and the `survey_design` / `sites
 - [x] KC2. Keys card and map open together (Num., Ctrl+M), first time the map opens (delete the map's entry in
       `imgui.ini`, or a fresh install): the map opens right of the card (~840 px in), not over it. With the slip in a
       right-hand corner the map opens near the left edge instead. Screens under ~1400 px wide still centre the map.
+
+## Wave 1: selection, panel, menu, history, ramp preview (Claude A; built + unit-tested, not yet tried in game)
+Open the map (Ctrl+M) on a site with a few roads and pads, `stakeout from = sticks`.
+- [ ] MS1. **Ctrl+click** adds: select R1, Ctrl+click R4, Ctrl+click R6: three sticks have an orange ring, the slip
+      follows the newest one, the panel says `3 sticks (Red)`. Ctrl+click R4 again: it leaves. Ctrl+click down to one
+      stick: the panel is the single-stick one. A plain click on any stick drops the others.
+- [ ] MS2. **Shift+drag** on empty map draws a dashed box with a live `n sticks` count; letting go selects every
+      stick inside (all colours). Ctrl+Shift+drag adds to the selection. A bare drag still pans; Shift+click on empty
+      map does nothing; Esc or a right-click during the drag cancels; Esc with the map focused drops a multiple selection.
+- [ ] MS3. **Selection panel** appears below the stick card only when a stick is selected, **Hide** folds it.
+      One stick: HEIGHT buttons -1, -step, +step, +1 change the height (one Num0 each; the step is `edit step`).
+      The ground shows beside the height. On a bend: RADIUS smaller / bigger and BANK -0.5 / +0.5 act as the curve keys.
+- [ ] MS4. **Batch raise / lower / level:** select 5 sticks of two colours, +1: all five go up 1 m, **one** Num0 puts
+      them all back (the button reads `Undo: Raise 5 sticks (Red, Blue)`). Level to first / to mean: every selected
+      stick on that height, one Num0.
+- [ ] MS5. **Batch move:** the panel's W / N / S / E move the selection 0.5 m; in EDIT, drag one stick of the
+      selection: all follow (ghosts show where) and land by the same offset; one Num0 puts them back. Drag the
+      selection so one stick would end within 0.5 m of a stick outside it: refused as a whole, the message names
+      the stick, nothing moved. Dragging past the map edge: refused, nothing moved.
+- [ ] MS6. **Batch delete:** panel DELETE reads `Delete 5`, then `Sure? delete 5`; it disarms after 3 s or when the
+      selection changes. Confirmed: the sticks go in one step; Num0 plants them all back (new ids, pad / road
+      mode, bend radius and bank), then Ctrl+Y (redo) pulls them again.
+- [ ] MS7. **Right-click a stick** (EDIT on or off): a menu with ramp from / to, raise, lower, level colour, delete,
+      zoom to selection, select none; the stick is selected. On a stick of a multiple selection the menu acts on all
+      of it (delete asks twice). With VEHICLE on and EDIT off a right-click still pins the vehicle; Alt+right-click
+      opens the menu. Right-click on empty map: unchanged (EDIT adds, VEHICLE pins).
+- [ ] MS8. Empty-map gestures outside EDIT are unchanged: a plain click selects none, drag pans, wheel zooms.
+- [ ] HI1. **Labels and redo:** make a move, a height change and a delete; the toolbar's UNDO button names the
+      newest (`Undo: Delete 1 stick (Red)`), REDO is greyed. Num0 or the button undoes it: REDO now names it. Ctrl+Y
+      (map focused) or the REDO button puts it back, and so on for each. Any new edit greys REDO. Load another save:
+      both grey.
+- [ ] HI2. Redo of a move, a height change, a ramp, a planted stick and a deleted one each restore exactly what undo
+      took (check the heights on the slip). Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z with the map focused do the same as the
+      buttons; they do nothing while typing a height.
+- [ ] HI3. A refused plant on undo (stick planted by hand within 0.5 m of the deleted one) keeps a smaller step with
+      the same label and says which stick is in the way; REDO has only what was undone.
+- [ ] RP1. **Marked versus applied:** mark FROM and TO on a road whose middle sticks are off the line: the stretch is
+      drawn **dashed**, each stick that would move shows its change (e.g. `+0.40`), and `marked +3.1%: press Num/ to
+      ramp` is at its middle; the panel and toolbar have **Apply ramp**. Press it (or Num/): the stretch turns solid
+      green with a check mark and `applied +3.1%  heights read back`, the labels go, the button greys out.
+- [ ] RP2. Edit one of its sticks by 2 cm or more (Num8): the stretch goes back to dashed with that stick's change.
+      Within 1 cm of the line it stays applied.
+- [ ] RP3. **Big change:** a ramp that would move a stick more than 3 m (e.g. a stick 13 m off the line): the first
+      Num/ or Apply ramp only says `would move a stick 12.92 m (the plan is on the map)`, nothing moves, the label
+      goes red and the button reads `Sure? apply`; pressing again within 20 s applies it, one Num0 undoes it. After
+      20 s, or after marking another range, it only shows the plan again. Same for a whole-road ramp (no marks).
 
 ## Done
 Export / import walkthrough E1-E8 passed 2026-12-13 (on the old build 5c25):
