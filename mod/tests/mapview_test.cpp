@@ -1057,9 +1057,13 @@ static void TestBoxSelect() {
     // Esc cancels a box in progress
     r.Shift(true);
     r.Move(r.Px(-5, -5)); r.Button(0, true); r.Move(r.Px(25, 5)); CHECK(r.st.box.on);
-    r.Press(ImGuiKey_Escape); CHECK(!r.st.box.on);
+    r.Press(ImGuiKey_Escape); CHECK(r.st.box.dead);       // cancelled, the button still down
+    // R2 #20: moving on with the left button held does not pan; letting go ends it
+    const double px0 = r.st.cx, pz0 = r.st.cz;
+    r.Move(r.Px(40, 15)); r.Move(Add(r.Px(40, 15), 80, 40));
+    CHECK(r.st.cx == px0 && r.st.cz == pz0);
     r.Button(0, false); r.Shift(false);
-    CHECK(r.st.multi.empty());
+    CHECK(r.st.multi.empty() && !r.st.box.on);
 }
 
 static void TestMultiDrag() {
@@ -1180,6 +1184,18 @@ static void TestSelectionPanel() {
     CHECK(r.st.delArm == 0);
     CHECK(PressIn(r, Named("selpanel"), "Delete 3##dl") && r.Count(MapEvent::DeleteMany) == 0 && r.st.delArm == 3);   // still needs two
 }
+// R2 #5: right-click on a locked colour's stick opens a menu with Unlock only; it selects nothing and edits nothing
+static void TestLockedStickMenu() {
+    Rig r; r.Left(); r.in.locked = 1u; r.in.selected = size_t(-1); r.Frame(); r.Clear();
+    r.Click(1, r.Px(40, 0));                              // red 3, Red locked
+    CHECK(Popup() && r.Count(MapEvent::Select) == 0);
+    CHECK(!PressIn(r, Popup(), "Raise 0.1 m##cx3") && r.Count(MapEvent::Heights) == 0);
+    if (!Popup()) r.Click(1, r.Px(40, 0));
+    CHECK(PressIn(r, Popup(), "Unlock Red (stops edits)##cxL"));
+    size_t n = 0; for (auto& e : r.log) if (e.kind == MapEvent::LockColour && e.area == 0) n++;
+    CHECK(n == 1);
+}
+
 static void TestPanelLocked() {
     // a locked colour's sticks: no edit buttons act (disabled)
     Rig l; l.Left(); l.in.locked = 1u; l.in.selected = 0; l.Frame(2); l.Clear();
@@ -1340,6 +1356,12 @@ static void TestPenPad() {
     f.Frame(2);
     f.Click(0, f.Px(5, 8)); f.Click(0, f.Px(15, 8)); f.Click(0, f.Px(10, 14));
     CHECK(f.st.pen.draft.size() == 3 && Planted(f) == nullptr);
+    f.Move(f.Px(4, 13));                                  // R2 #4: the readout shows the built pad, as a rectangle's does
+    {
+        const auto ro = mapview::PadSummary(f.st.pen, false, f.in);
+        CHECK(f.st.pen.haveBuilt && f.st.pen.built.ok && ro.size() == 3);
+        CHECK(ro.size() == 3 && ro[0].find("4 corners") != std::string::npos && ro[1].rfind("H ", 0) == 0 && ro[2].find("cut up to") != std::string::npos);
+    }
     f.Press(ImGuiKey_Enter);
     const MapEvent* e = Planted(f);
     CHECK(e && e->pts.size() == 3 && e->name == "New Yellow pad (3)" && !e->road);
@@ -1579,6 +1601,19 @@ static void TestCheckPanel() {
     rep.findings[0].refs = {StickRef{1, 99}};
     r.in.selected = 0; r.Clear(); r.Frame(2);
     CHECK(ClickFinding(r, 0) && r.Count(MapEvent::Select) == 0);
+    // R2 #18: a locked colour's sticks are not selected from a finding
+    r.in.locked = 1u; r.st.multi.clear(); r.in.selected = size_t(-1); r.Clear(); r.Frame(2);
+    CHECK(ClickFinding(r, 1) && r.Count(MapEvent::Select) == 0 && r.st.multi.empty());
+    r.in.locked = 0;
+}
+// R2 #6: Ctrl+Shift+click on a locked colour's stick neither selects it nor marks a ramp
+static void TestRampClickLocked() {
+    Rig r; r.Left(); r.in.locked = 1u; r.in.selected = size_t(-1); r.Frame(); r.Clear();
+    r.Ctrl(true); r.Shift(true); r.Click(0, r.Px(20, 0)); r.Shift(false); r.Ctrl(false);
+    CHECK(r.Count(MapEvent::Select) == 0 && !ramp::Any(r.st.ramp));
+    r.in.locked = 0; r.Frame(); r.Clear();
+    r.Ctrl(true); r.Shift(true); r.Click(0, r.Px(20, 0)); r.Shift(false); r.Ctrl(false);
+    CHECK(r.Count(MapEvent::Select) == 1 && ramp::Any(r.st.ramp));   // unlocked: as before
 }
 
 static void TestProfilePanel() {
@@ -1674,7 +1709,7 @@ int main() {
     TestMultiSelect(); TestMultiLocked();
     TestBoxSelect();
     TestMultiDrag();
-    TestStickMenu(); TestMenuVehicle();
+    TestStickMenu(); TestMenuVehicle(); TestLockedStickMenu(); TestRampClickLocked();
     TestSelectionPanel(); TestPanelLocked();
     TestLegendZoom(); TestLegendLocks();
     TestUndoRedo();

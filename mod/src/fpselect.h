@@ -37,6 +37,19 @@ inline Ref Cycle(const std::vector<Candidate>& candidates, Ref current) {
         if (candidates[i].ref == current) return candidates[(i+1)%candidates.size()].ref;
     return candidates.front().ref;
 }
+// Camera sway moves the aim a few thousandths each frame. Measure against the aim
+// when the target was last chosen (the anchor), so sway never undoes a cycled pick
+// but a real turn (about 2 degrees) does.
+inline bool AimMoved(Vec anchor, Vec now, double threshold = 0.04) {
+    return std::fabs(now.x-anchor.x) + std::fabs(now.y-anchor.y) + std::fabs(now.z-anchor.z) > threshold;
+}
+// The target to show this frame when the cycle key was not pressed.
+inline Ref Keep(const std::vector<Candidate>& candidates, Ref current, bool aimMoved) {
+    if (candidates.empty()) return {-1, 0};
+    if (!aimMoved)
+        for (const auto& c : candidates) if (c.ref == current) return current;
+    return candidates.front().ref;
+}
 enum class Gesture { None, Tap, Open, Pick, Cancel };
 struct Hold {
     bool down = false, open = false;

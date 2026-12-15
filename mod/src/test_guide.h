@@ -47,9 +47,9 @@ struct Step {
 };
 
 inline constexpr Step kSteps[] = {
-    {"RR1", "RAMP GROUP", "Open the map (Ctrl+M) with a road of 6+ sticks at different heights. Toggle EDIT on and off.",
-     "RAMP group after EDIT: Ramp from, Ramp to, Clear; greyed with a pad stick or nothing selected; the group stays "
-     "together when EDIT toggles. Press F8 when it is on screen.",
+    {"RR1", "RAMP MENU", "Open the map (Ctrl+M) with a road of 6+ sticks at different heights. Open the Ramp v menu (after Draw v).",
+     "Ramp v menu after Draw v: Ramp from, Ramp to, Clear; greyed with a pad stick or nothing selected. "
+     "Press F8 when it is on screen.",
      true, false, false, false, false, false, Needs::Capture},
     {"RR2", "MARK FROM / TO", "Select G2, press Ramp from. Select G5, press Ramp to.",
      "Buttons read From G2 / To G5, orange squares FROM / TO, an orange band G2-G5, the RAMP line under the map.",

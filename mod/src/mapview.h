@@ -235,6 +235,8 @@ struct StickDrag {
 // Shift+drag on the empty map: the box select
 struct BoxDrag {
     bool on = false, moved = false, add = false;         // held; past the threshold; with Ctrl: added to the selection
+    bool dead = false;                                   // cancelled (Esc / right-click) with the left button still down: no pan
+                                                         // until it is let go (R2 #20), as StickDrag::dead
     ImVec2 from{0, 0};                                   // where it began (screen)
 };
 
@@ -1466,6 +1468,31 @@ inline void PenStart(MapState& st, int kind) {
 }
 constexpr double kGridSteps[5] = {0, 1, 2, 5, 10};
 
+// the New Pad readout once the pad can be built: its kind and size, its heights, and the corners' cut / fill against the
+// ground. A rectangle: width x depth; a freeform pad (R2 #4: it had only the cursor's height): its corner count. Empty
+// while nothing is built yet.
+inline std::vector<std::string> PadSummary(const Pen& pen, bool rect, const MapInput& in) {
+    std::vector<std::string> out;
+    if (pen.draft.empty() || !pen.haveBuilt || !pen.built.ok || pen.built.pts.size() < 3) return out;
+    double mn = 1e300, mx = -1e300, cutMax = -1e300, fillMax = 1e300; bool anyG = false;
+    for (auto& q : pen.built.pts) {
+        mn = std::min(mn, q.y); mx = std::max(mx, q.y);
+        float g = 0;
+        if (in.ground && in.ground(float(q.x), float(q.z), &g)) { anyG = true; cutMax = std::max(cutMax, double(g) - q.y); fillMax = std::min(fillMax, double(g) - q.y); }
+    }
+    char tx[200];
+    const char* mode = dtools::PadModeName(dtools::PadMode(pen.padMode));
+    if (rect) {
+        const dtools::PlantPoint &a0 = pen.draft[0], &a1 = pen.built.pts[1], &a2 = pen.built.pts[2];
+        snprintf(tx, sizeof tx, "%s pad  %.1f x %.1f m  %.0f m2", mode, std::hypot(a1.x - a0.x, a1.z - a0.z), std::hypot(a2.x - a1.x, a2.z - a1.z), pen.built.area);
+    } else snprintf(tx, sizeof tx, "%s pad  %zu corners  %.0f m2", mode, pen.built.pts.size(), pen.built.area);
+    out.push_back(tx);
+    if (mx - mn < 0.005) snprintf(tx, sizeof tx, "H %.2f", mn); else snprintf(tx, sizeof tx, "H %.2f to %.2f", mn, mx);
+    out.push_back(tx);
+    if (anyG) { snprintf(tx, sizeof tx, "corners: cut up to %.2f m, fill up to %.2f m", std::max(0.0, cutMax), std::max(0.0, -fillMax)); out.push_back(tx); }
+    return out;
+}
+
 inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     using namespace dtools;
     Pen& pen = st.pen;
@@ -2216,7 +2243,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         ImGui::PopTextWrapPos();
                         ImGui::PopID();
                         if (!pick || !in.design) continue;
-                        const auto found = selection::Resolve(*in.design, f.refs);      // those still in the design
+                        auto found = selection::Resolve(*in.design, f.refs);            // those still in the design
+                        found.erase(std::remove_if(found.begin(), found.end(), [&](const auto& q) { return ((in.locked >> (q.ref.area & 7)) & 1) != 0; }), found.end());   // not a locked colour's (R2 #18)
                         if (found.empty()) continue;
                         std::vector<StickRef> refs; double sx = 0, sz = 0;
                         for (const auto& q : found) { refs.push_back(q.ref); sx += q.x; sz += q.z; }
@@ -2512,12 +2540,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const bool lockedHit = hr.Ok() && ((in.locked >> hr.area) & 1);
             size_t fi = 0, pi = 0;
             if (io.KeyCtrl && io.KeyShift) {               // Ctrl+Shift+click on a road stick: RAMP FROM, then TO
+                if (lockedHit) { /* a locked colour: not selected, not marked (R2 #6) */ }
+                else {
                 stickEvent(MapEvent::Select, size_t(hover));
                 if (in.design->At(size_t(hover), &fi, &pi) && !in.design->f[fi].pad) {
                     const int area=in.design->f[fi].area; const uint32_t selected=in.design->f[fi].pts[pi].id;
                     if (ramp::Full(st.ramp)) ramp::Clear(st.ramp);
                     if (!ramp::Any(st.ramp) && in.stretches) { uint32_t id=stretches::NextFrom(*in.stretches,area); if(id!=selected && ramp::Find(in.design->f[fi].pts,id)>=0) ramp::Put(st.ramp,area,id,false); }
                     ramp::Click(st.ramp, area, selected);
+                }
                 }
             } else if (io.KeyCtrl) {                       // Ctrl+click: the stick joins the selection, or leaves it
                 if (lockedHit) { /* locked colours are not selectable */ }
@@ -2585,7 +2616,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         ImVec2 boxTo = mouse;
         if (st.box.on) {
             const bool let = ImGui::IsMouseReleased(0);
-            if (ImGui::IsMouseClicked(1) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || !ImGui::IsMousePosValid()) { st.box = BoxDrag(); }
+            if (st.box.dead) { if (let || !io.MouseDown[0]) st.box = BoxDrag(); }   // cancelled: held until the button goes up
+            else if (ImGui::IsMouseClicked(1) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || !ImGui::IsMousePosValid()) {
+                st.box = BoxDrag();
+                if (io.MouseDown[0]) { st.box.on = true; st.box.dead = true; }
+            }
             else if (!active && !let) st.box = BoxDrag();    // the button went up unseen
             else {
                 if (!st.box.moved && io.MouseDragMaxDistanceSqr[0] > 16 * k * k) { st.box.moved = true; st.follow = false; }
@@ -2660,9 +2695,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                              !st.drag.on && !st.all.on && !st.box.on && !onCard;
         if (ctxOpen) {
             StickRef cr; selection::RefAt(*in.design, size_t(hover), &cr);
-            if (cr.Ok() && !((in.locked >> cr.area) & 1)) {
+            if (cr.Ok()) {                                 // a locked colour's stick: the menu has Unlock only, and selects nothing (R2 #5)
                 st.ctx = cr; st.ctxAt = mouse; ImGui::OpenPopup("##stickctx");
-                if (!(many && selection::Has(st.multi, cr))) { st.multi.clear(); stickEvent(MapEvent::Select, size_t(hover)); }   // it selects the stick, as a click does
+                if (!((in.locked >> cr.area) & 1) && !(many && selection::Has(st.multi, cr))) { st.multi.clear(); stickEvent(MapEvent::Select, size_t(hover)); }   // it selects the stick, as a click does
             }
         }
         if (rclick && st.vehicle && io.KeyCtrl) st.vAngle = std::numeric_limits<double>::quiet_NaN();
@@ -3320,6 +3355,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         char lab[96];
                         snprintf(lab, sizeof lab, "%s %s (stops edits)##cxL", ((in.locked >> (cft.area & 7)) & 1) ? "Unlock" : "Lock", kColourNames[cft.area & 7]);
                         if (item(lab)) { MapEvent e{MapEvent::LockColour}; e.area = cft.area; st.events.push_back(e); }
+                        if (!((in.locked >> (cft.area & 7)) & 1)) {   // locked: nothing else (no edit, no ramp, no select)
                         const bool road = !cft.pad && cq.id != 0;
                         if (!inSel) {
                             snprintf(lab, sizeof lab, "Ramp from here (%s)##cx1", in.keyRamp);
@@ -3350,6 +3386,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         } else if (item("Delete stick##cx7")) { MapEvent e{MapEvent::DeleteMany}; e.refs = target; st.events.push_back(e); }
                         if (item("Zoom to selection##cx8")) zoomTo(target);
                         if (item("Select none##cx9")) { st.multi.clear(); st.events.push_back(MapEvent{MapEvent::Select}); }
+                        }
                     }
                 }
                 ImGui::EndPopup();
@@ -3546,7 +3583,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 Tag(dl, ImVec2(m.x + 14 * k, m.y + 14 * k), kInk, t, taken, true);
             }
         }
-        if (st.box.on && st.box.moved) {                   // the selection box
+        if (st.box.on && st.box.moved && !st.box.dead) {   // the selection box
             const ImVec2 p0(std::min(st.box.from.x, boxTo.x), std::min(st.box.from.y, boxTo.y)), p1(std::max(st.box.from.x, boxTo.x), std::max(st.box.from.y, boxTo.y));
             dl->AddRectFilled(p0, p1, Col(kRampMark, 0.12f));
             Dashed(dl, p0, ImVec2(p1.x, p0.y), kInk, Px(1.5f), 6 * k, 4 * k); Dashed(dl, ImVec2(p1.x, p0.y), p1, kInk, Px(1.5f), 6 * k, 4 * k);
@@ -3622,20 +3659,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         snprintf(tx, sizeof tx, "H %.2f%s", pl.y, pen.locks.elev ? " (lock)" : "");
                         lines.push_back({tx, kInk});
                     }
-                } else if (!pen.draft.empty() && pen.haveBuilt && pen.built.ok) {
-                    double mn = 1e300, mx = -1e300, cutMax = -1e300, fillMax = 1e300; bool anyG = false;
-                    for (auto& q : pen.built.pts) {
-                        mn = std::min(mn, q.y); mx = std::max(mx, q.y);
-                        float g = 0;
-                        if (in.ground && in.ground(float(q.x), float(q.z), &g)) { anyG = true; cutMax = std::max(cutMax, double(g) - q.y); fillMax = std::min(fillMax, double(g) - q.y); }
-                    }
-                    const dtools::PlantPoint &a0 = pen.draft[0], &a1 = pen.built.pts[2];
-                    snprintf(tx, sizeof tx, "%s pad  %.1f x %.1f m  %.0f m2", dtools::PadModeName(dtools::PadMode(pen.padMode)),
-                             std::hypot(pen.built.pts[1].x - a0.x, pen.built.pts[1].z - a0.z), std::hypot(a1.x - pen.built.pts[1].x, a1.z - pen.built.pts[1].z), pen.built.area);
-                    lines.push_back({tx, kInk});
-                    if (mx - mn < 0.005) snprintf(tx, sizeof tx, "H %.2f", mn); else snprintf(tx, sizeof tx, "H %.2f to %.2f", mn, mx);
-                    lines.push_back({tx, kInk});
-                    if (anyG) { snprintf(tx, sizeof tx, "corners: cut up to %.2f m, fill up to %.2f m", std::max(0.0, cutMax), std::max(0.0, -fillMax)); lines.push_back({tx, kInk}); }
+                    if (!road) for (auto& s2 : PadSummary(pen, rect, in)) lines.push_back({s2, kInk});   // a freeform pad: its built heights, cut / fill (R2 #4)
+                } else if (!PadSummary(pen, rect, in).empty()) {
+                    for (auto& s2 : PadSummary(pen, rect, in)) lines.push_back({s2, kInk});
                 } else if (rect) {
                     snprintf(tx, sizeof tx, "H %.2f  (first corner)", pl.y); lines.push_back({tx, kInk});
                 }

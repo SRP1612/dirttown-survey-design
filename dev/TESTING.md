@@ -1,6 +1,6 @@
-First-person controls planned checks (not yet tried in game; integration pending):
+First-person controls planned checks (not yet tried in game):
 
-- [ ] W2G-1 (not yet tried in game): Tap select target (Mouse4); hold and release over each radial sector or centre to cancel. Shift lowers radius/bank. Verify one undo per edit.
+- [ ] W2G-1 (not yet tried in game): Tap select target (Mouse4); hold and release over each radial sector or centre to cancel. Shift lowers radius/bank. Radius/bank edits are not on the undo stack (keys and radial alike): Num0 must not undo them.
 - [ ] W2G-2 (not yet tried in game): Verify suppression with the map open or ImGui owning the mouse. Vehicle detection is unavailable; vehicle conflicts remain unverified.
 - [ ] W2G-3 (not yet tried in game): Rebind select target, clear target and cycle target; check walking and vehicle conflicts. Wheel height editing is omitted because vehicle suppression cannot be verified.
 - [ ] W2G-4 (not yet tried in game): Cycle overlapping targets; check highlight, selected colour, ID, height and bend radius/bank. Verify nearest stake remains separate.
@@ -143,9 +143,8 @@ the slip's HERE use). The banked ribbon, the map's banked edges and the bake use
 
 ## 0.8.2 step 5: ramp part of a road (#6, map RAMP group, Ctrl+click, Num/)
 Use a road of 6 or more sticks at different heights (e.g. Green), `stakeout from = sticks`.
-- [ ] RR1. The map toolbar has a RAMP group after EDIT: Ramp from, Ramp to, Clear. With a pad stick (or nothing)
-      selected, Ramp from / to are greyed out. Turning EDIT on and off keeps the RAMP buttons together in their
-      group (they wrap under their own buttons, as TB2).
+- [ ] RR1. The map toolbar has a `Ramp v` menu after `Draw v`: Ramp from, Ramp to, Clear. With a pad stick (or nothing)
+      selected, Ramp from / to are greyed out. Turning EDIT on and off keeps the Ramp menu in its place.
 - [ ] RR2. Select G2, press **Ramp from**: the button reads `From G2`, the stick gets an orange square and FROM.
       Select G5, press **Ramp to**: `To G5`, TO at G5, an orange band along the road from G2 to G5. The line under
       the map says `RAMP G2 to G5: Num/ grades the sticks between`.
@@ -156,7 +155,8 @@ Use a road of 6 or more sticks at different heights (e.g. Green), `stakeout from
       playtest journal `134417866024206957_22988` entries 48 and 51: Red R1 to R4 ramp (2 sticks), one undo restored
       both, verified by reading the heights back.
 - [ ] RR5. Mark them the other way round (FROM at G5, TO at G2): Num/ gives the same heights as RR3.
-- [ ] RR6. **Ctrl+Shift+click** a stick: it becomes FROM; Ctrl+Shift+click another: TO; a third starts again from
+- [ ] RR6. (Once a ramp stretch exists, the first Ctrl+Shift+click pre-fills FROM with the last TO, so that click is
+      TO; start from Clear.) **Ctrl+Shift+click** a stick: it becomes FROM; Ctrl+Shift+click another: TO; a third starts again from
       FROM. A plain click only selects (plain **Ctrl+click** adds to the selection since wave 1: MS1). Ctrl+Shift+click two sticks next to each other, Num/: "Ramp: no sticks between
       from and to", nothing changes.
 - [ ] RR7. Only FROM marked, Num/: "mark the end too", nothing changes. **Clear**: the marks go; Num/ ramps the
@@ -737,7 +737,7 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 - W1G-02: not yet tried in game - check grading half-width and banked road width change independently and survive reload.
 - W1G-03: not yet tried in game - rebind map and help, check slip hints, and toggle Num Lock with numpad bindings.
 
-- W3C-01: not yet tried in game — open the map, press Check design; confirm findings are grouped Error / Warning / Advisory, and plant two sticks under 0.5 m apart (a drag or snap can do it) to see a gap error naming both.
+- W3C-01: not yet tried in game — open the map, press Check design; confirm findings are grouped Error / Warning / Advisory, and load an imported design with two sticks under 0.5 m apart (a drag or snap cannot make the gap) to see a gap error naming both.
 - W3C-02: not yet tried in game — click a finding: its sticks should select (two or more become a multiple selection) and the map centres on them; edit a stick and confirm the list updates without a stutter.
 - W3C-03: not yet tried in game — build a road steeper than Grade max, and a bend under the design vehicle's minimum radius; check the grade warning, and that the bend finding says "vehicle limits not verified in game".
 - W3C-04: not yet tried in game — end a road 2 m short of another colour's road (near miss) and at a different height (height mismatch); check each is reported, and a clean join is not.
@@ -821,7 +821,7 @@ Record `road width m` and `bank percent`. Keys: **Ctrl+Num7** `loop road`, **Ctr
       stick has a curve, the numbers run round it, the road edges join up where the ring closes.
 - [ ] LP-2 Place a ring out of order: Ctrl+Num7 says the order crossed itself and takes the shortest way round.
       Ctrl+Num7 on a loop: "tidied" / "already tidy". Ctrl+Num1: the stick swaps with the next one (numbers change).
-- [ ] LP-3 Ctrl+Num7 twice within 4 s on a loop: an ordinary road again (the game's order). With Num Lock on and off.
+- [ ] LP-3 Ctrl+Num7 twice within 4 s on a loop: an ordinary road again (the game's order). With Num Lock on (off, the keys send Home/End and the mod warns).
       Plain Num7 / Num1 still step to the previous stake / next colour; with Ctrl held they don't.
 - [ ] LP-4 A fresh install (no `blades follow curves` in the ini): the map Settings panel shows it **on**; a dozer with
       the grade hold on the loop's colour follows the loop all the way round (FOLLOWING CURVES lamp). Num+ turns it
@@ -872,3 +872,19 @@ Lock a colour: right-click its name in the map legend, or "Lock <colour>" in a s
 - [ ] LL-3 Hover a legend name: the tooltip ends "Right-click the name: lock it (no edits until unlocked)", or
       "unlock it (LOCKED: ...)" on a locked colour. The whole sentence shows (it used to be cut off).
 - [ ] LL-4 A locked + hidden colour shows both "(hidden)" and "LOCKED"; in multiplayer the "edit: <names>" still follows.
+
+## Wave 5: round-2 playtest fixes (branch `w5/r2-fixes`; built + unit/rig-tested, not yet tried in game)
+
+- R2 #3 (Lock buttons) is W4-09b, fixed on `w5/pen-locks`.
+- [ ] R2-4 New Pad, freeform: the cursor readout lists the corner count, H and the corner cut/fill, as a rectangle
+      lists W x D.
+- [ ] R2-5 Lock a colour. Typing a height on one of its sticks is refused when typing starts. Right-click a locked
+      stick on the map: the menu has only Unlock, and the stick is not selected.
+- [ ] R2-6 Lock a colour. Ctrl+Shift+click its stick: no FROM/TO mark. Check design: clicking a finding does not
+      select that colour's sticks.
+- [ ] R2-20 Start a box select, press Esc (or right-click) with the left button still down, keep dragging: no box and
+      no panning until the button is let go; the next drag works as normal.
+- [ ] R2-28 Delete a road stick on the map, Num0: the stick comes back on the road (pad sticks back on the pad).
+- [ ] R2-14 First person: Mouse5 cycles to the second target; stand still and let the camera sway: the target stays.
+      Turn about 2 degrees or more: it goes back to the nearest.
+- Row 1 (ImGui context crash) is fixed on `w5/imgui-context`, not here.

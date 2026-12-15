@@ -1324,6 +1324,9 @@ static bool AddStick(int area, double x, double z, double y, bool sayIt = true) 
 }
 // Removes a stick (area, index in the game's list: P::idx, not n) through the game; undo plants it back at its place and height
 // shown: the stick's number as the map shows it (P::n), 0 = say its place in the game's list
+// the undo entry for one stick deleted: with the colour's mode now, so undo of a delete that empties the colour plants
+// it back as a pad or road again (R2 #28: a batch delete of every stick of a pad came back a road)
+static Was Deleted(int area, int idx, const stake::Stick& cur) { return Removed(area, idx, cur, ModeOf(area)); }
 static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0, bool sayIt = true) {
     if (!CanEdit() || RefuseLocked(area, "Delete stick")) return false;
     if (!g_live || !gfn::g_edit) { Say("Delete stick: needs live sticks and the game's stick edit"); return false; }
@@ -1332,7 +1335,7 @@ static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0, bool 
     if (!StickPtr(area, idx, &sp) || !PeekStick(sp, &cur)) { Say("Delete stick: it is gone"); return false; }
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = cur.id;
     if (!gfn::Edit(g_areas, op)) { Say("Delete stick: the game refused it"); return false; }
-    Was w = Removed(area, idx, cur); PushUndoV({w}, "Delete");
+    Was w = Deleted(area, idx, cur); PushUndoV({w}, "Delete");
     if (session::record) evidence::Event("delete", evidence::Object{}.Add("area", area).Add("id", cur.id)
         .Add("radius", w.radius).Add("bank", w.bank).Add("from", w.from).Add("to", w.to));
     if (sayIt) Say("%s stick %d deleted (undo puts it back)", stake::kStickCol[area & 7], shown > 0 ? shown : idx + 1);
@@ -2222,6 +2225,22 @@ static bool g_typing = false; static std::string g_typed; static ULONGLONG g_typ
 // tools) are never involved. Numpad digits and Num. type, Num- deletes (Backspace is the game's respawn key),
 // Enter sets, Num* or Num- on an empty entry cancels; 30 s untouched cancels too.
 static int g_typeArea = -1, g_typeN = 0; static uint32_t g_typeId = 0;
+// a typed height goes to the stick selected when typing began, found by its id (sticks may have been added or deleted
+// meanwhile). The success line only when the stick took it (R2 #5: a locked colour's refusal was overwritten by it).
+static bool ApplyTypedHeight(int area, uint32_t id, int shownN, double to) {
+    if (RefuseLocked(area, "Height edit")) return false;      // locked since typing began
+    stake::Stick* sp; stake::Stick cur; int idx = -1;
+    for (int k = 0; StickPtr(area, k, &sp); k++) if (PeekStick(sp, &cur) && cur.id == id) { idx = k; break; }
+    if (idx < 0) { Say("Height: the stick is gone"); return false; }
+    const double got = cur.base + std::lround((to - cur.base) / 0.02) * 0.02;
+    SetHeights({{area, idx, id, to}});
+    stake::Stick now;
+    if (!StickPtr(area, idx, &sp) || !PeekStick(sp, &now) || now.id != id || std::fabs(now.mark - got) > 0.011) return false;   // refused (said)
+    const char tg = stake::kStickCol[area & 7][0];
+    if (std::fabs(got - to) > 0.001) Say("%c%d: %.2f (the nearest 0.02 m step to %.3f)", tg, shownN, got, to);
+    else Say("%c%d: %.2f", tg, shownN, got);
+    return true;
+}
 // The game's ImGui context, bound at the top of every frame. Update reads ImGui (does a settings text box have the
 // keyboard?) before the draw half, and the mod's own copy of ImGui has no context until one is bound: a null context
 // there is a crash on the first frame after a load. False (and nothing bound) when the loader has no ImGui this frame.
@@ -2248,7 +2267,7 @@ static void TypeKeys() {
         if (!g_live) { Say("Typing a height works on the game's sticks: set stakeout from = sticks"); return; }
         size_t fi, pi;
         if (!g_design.At(g_stake, &fi, &pi)) { Say("Select a stake first (next / nearest stake, or click one on the map)"); return; }
-        if (g_design.f[fi].area < 0) return;
+        if (g_design.f[fi].area < 0 || RefuseLocked(g_design.f[fi].area, "Type height")) return;   // R2 #5: not after typing
         g_typeArea = g_design.f[fi].area; g_typeId = g_design.f[fi].pts[pi].id; g_typeN = g_design.f[fi].pts[pi].n;
         g_typing = true; g_typed.clear(); g_typedAt = GetTickCount64();
         return;
@@ -2266,15 +2285,7 @@ static void TypeKeys() {
     g_typing = false;
     char* end = nullptr; double to = strtod(g_typed.c_str(), &end);
     if (g_typed.empty() || !end || *end || !std::isfinite(to) || std::fabs(to) > 10000) { Say("Height: \"%s\" is not a number", g_typed.c_str()); return; }
-    // the stick selected when typing began, found by its id (sticks may have been added or deleted meanwhile)
-    stake::Stick* sp; stake::Stick cur; int idx = -1;
-    for (int k = 0; StickPtr(g_typeArea, k, &sp); k++) if (PeekStick(sp, &cur) && cur.id == g_typeId) { idx = k; break; }
-    if (idx < 0) { Say("Height: the stick is gone"); return; }
-    const double got = cur.base + std::lround((to - cur.base) / 0.02) * 0.02;
-    SetHeights({{g_typeArea, idx, g_typeId, to}});
-    const char tg = stake::kStickCol[g_typeArea & 7][0];
-    if (std::fabs(got - to) > 0.001) Say("%c%d: %.2f (the nearest 0.02 m step to %.3f)", tg, g_typeN, got, to);
-    else Say("%c%d: %.2f", tg, g_typeN, got);
+    ApplyTypedHeight(g_typeArea, g_typeId, g_typeN, to);
 }
 
 // "grade road" with a ramp range marked on the map (RAMP FROM / TO, ramp.h): only the sticks between the two, on an
@@ -4130,11 +4141,14 @@ static void FirstPerson(uintptr_t site) {
             for (const auto& q : ft.pts) points.push_back({{ft.area, q.id}, {q.x, q.y, q.z}});
         candidates = fpselect::Targets(points, {v.e[0],v.e[1],v.e[2]}, {v.f[0],v.f[1],v.f[2]}, 0.12);
     }
-    const bool movedAim = candidates.empty() || std::fabs(v.f[0]-g_fpLastForward.x) + std::fabs(v.f[1]-g_fpLastForward.y) + std::fabs(v.f[2]-g_fpLastForward.z) > 0.002;
-    if (!candidates.empty()) g_fpLastForward = {v.f[0],v.f[1],v.f[2]};
+    // g_fpLastForward is the aim when the target was last chosen, not last frame's aim (R2 #14).
+    const fpselect::Vec aim{v.f[0],v.f[1],v.f[2]};
+    const bool movedAim = candidates.empty() || fpselect::AimMoved(g_fpLastForward, aim);
+    const fpselect::Ref was = g_fpTarget;
     if (candidates.empty()) g_fpTarget = {-1,0};
     else if (cycle && !g_fpCycleHeld) g_fpTarget = fpselect::Cycle(candidates, g_fpTarget);
-    else if (movedAim || std::none_of(candidates.begin(), candidates.end(), [](const auto& c) { return c.ref == g_fpTarget; })) g_fpTarget = candidates.front().ref;
+    else g_fpTarget = fpselect::Keep(candidates, g_fpTarget, movedAim);
+    if (!candidates.empty() && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
     g_fpCycleHeld = cycle;
     if (cycle) g_fpCycleLatch = true;
     if (!select && !cycle) g_fpCycleLatch = false;
