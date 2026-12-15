@@ -1541,6 +1541,7 @@ static void LoadLocks() {
 }
 static void SaveStretches() {
     session::Timer timer{session::costs.io};
+    if (Guest()) return;
     const std::string file = SaveFile("_ramps.txt"); if (file.empty()) return;
     MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
     const std::string tmp = file + ".tmp", data = stretches::Serialize(g_stretches);
@@ -2884,7 +2885,7 @@ static void Update(uintptr_t site) {
     if (g_live && !g_pruneAt) {
         static uint64_t stretchSig = 0; static size_t stretchCount = 0;
         uint64_t sig = g_liveSig;
-        if (g_stretchesDirty || sig != stretchSig || stretchCount != g_stretches.size()) { g_stretchesDirty = false; stretchSig = sig; stretchCount = g_stretches.size(); if (stretches::MarkEdited(g_stretches, g_design)) SaveStretches(); }
+        if (g_stretchesDirty || sig != stretchSig || stretchCount != g_stretches.size()) { g_stretchesDirty = false; stretchSig = sig; stretchCount = g_stretches.size(); if (stretches::MarkEdited(g_stretches, g_design) && !Guest()) SaveStretches(); }
     }
     if (g_pickArea >= 0) {                                    // a road re-sorts after a move: keep the moved stick selected
         size_t i = 0;
