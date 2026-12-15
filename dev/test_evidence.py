@@ -43,6 +43,10 @@ class ReviewTests(unittest.TestCase):
             ev.main(args + list(options))
         return log.getvalue()
 
+    def test_checklist_wave_ids(self):
+        rows = "- [ ] LP-1 Close loop.\n  Check seam.\n- [ ] W4-04b. Click.\n- [x] SP-1. Done."
+        self.assertEqual(ev.checklist(rows), {"LP-1": "Close loop. Check seam.", "W4-04b": "Click."})
+
     def test_reversed_profile(self):
         points = [dict(id=i, x=i, z=0, before_m=i*i, after_m=2*i) for i in (1, 2, 3)]
         self.ramp.update(area=1, complete=True, profile=points, **{"from": 1, "to": 3})

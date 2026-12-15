@@ -290,7 +290,7 @@ def check_keys_settings(rep: Report) -> None:
     settings = tomllib.loads(read("mod/mod.toml")).get("setting", [])
     defaults = {s["name"]: str(s.get("default", "")) for s in settings}
     src = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in (REPO / "mod" / "src").glob("*.*"))
-    key_names = set(re.findall(r'KeyPressed\(MOD,\s*"([^"]+)"', src)) | set(re.findall(r'KeyName\(MOD,\s*"([^"]+)"', src))
+    key_names = set(re.findall(r'Key(?:Pressed|Held)\(MOD,\s*"([^"]+)"', src)) | set(re.findall(r'KeyName\(MOD,\s*"([^"]+)"', src))
     read_names = set(re.findall(r'Setting(?:Str|Num|Int|Bool|Double)?\(\s*"([^"]+)"', src))
     read_names |= set(re.findall(r'ml->Setting\(MOD,\s*"([^"]+)"', src))
     for n in sorted((key_names | read_names) - set(defaults)):
@@ -474,7 +474,8 @@ def check_images(rep: Report, cfg: dict, version: str, secs, used: set[str]) -> 
     return flagged
 
 
-TEST_ITEM_RE = re.compile(r"^\s*-\s*\[([^\]]*)\]\s*([A-Z]+\d+)\.?\s*(.*)$")
+TEST_ID = r"[A-Z]+(?:\d+[A-Z]*)?(?:-[A-Za-z0-9]+)+|[A-Z]+\d+"
+TEST_ITEM_RE = re.compile(rf"^\s*-\s*\[([^\]]*)\]\s*({TEST_ID})\.?\s+(.*)$")
 
 
 def check_testing(rep: Report, version: str) -> list[str]:
@@ -495,7 +496,7 @@ def check_testing(rep: Report, version: str) -> list[str]:
     all_items.update(own)   # ids like R0 repeat in each release's section: this release's own ones count
     chosen = list(own)
     for g in re.findall(r"^\s*Gate:\s*(.+)$", sec, re.M | re.I):
-        chosen += [i for i in re.findall(r"[A-Z]+\d+", g) if i not in chosen]
+        chosen += [i for i in re.findall(rf"\b(?:{TEST_ID})\b", g) if i not in chosen]
     if not chosen:
         fail(items, f"'## Release {version} check' names no items: list them, or a 'Gate:' line")
     record, passed = [], 0

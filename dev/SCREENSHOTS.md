@@ -7,9 +7,30 @@ Save all captures in `docs\images\` (big full-screen shots as .jpg, quality 88) 
 - Ensure original ground is captured on the site so `ORIGINAL` / `CAPTURED` and `vs now / vs original` appear.
 - Keep `hud corner = top left` (default) so the screenshots match the guide text.
 
+## Current main capture order
+
+Use the 0.8.3 UI for these shots. This list supersedes older toolbar instructions below.
+Open **FILE** for import, **LAYERS** for display controls and **DRAW** for editing.
+Use F8 and keep the original dump ID with each image. Crop the debug banner before publishing.
+
+| Session | Guide images and acceptance criteria | Checks |
+|---|---|---|
+| Map basics | Replace #4 overview with the current toolbar, legend and status bar visible. Capture #5 in DRAW > EDIT and check the #6 card crop. Take #12 on the same bend and #13 with FILE > IMPORT open. | DD-1 to DD-3, MW-4 to MW-6 |
+| Road and grading | Replace #10 with curved cut/fill bands. Reuse the scene for #16 bank diagram, #36 ramp range, #40 bank tint and #41?42 vehicle and grades. Keep #38?39 at identical camera position. | DD-4, RR2?3, SE1?4, VM6?10 |
+| HUD and controls | Refresh #3 without a mismatch warning and #14/#20 with default bindings. Check text at guide size. | W1G-03 |
+| New walkthroughs | For ?5 capture `road_profile.png` with a selected marker and three lines, then `check_design.png` with a finding and its selected sticks. For ?6 capture `remaining_work.png` with original and remaining totals after grading. | W3O-01?02, W3C-01?02, QTY-1?2 |
+
+The 2026-12-15 search covered 194 captures through 07:33, before the toolbar fixes.
+Plan fresh map shots even when the matcher says Strong. It found only partial matches for
+#18, #31, #39 and #41, and no #38 before frame. Capture both halves of the snap again.
+Review the #3 and #20 candidates against the current HUD and bindings before retaking them.
+
+The walkthrough filenames are suggestions. Add guide links only after reviewing the images.
+Keep optional shots #37, #43 and #44 for the end of the session.
+
 ## Dump matching
 
-Planned for [Wave 0](PLAN.md#wave-0--stabilization-and-testing). Search existing F8 archives and new
+Run `python -I dev/evidence.py` from the repository root to search existing F8 archives and new
 sessions before requesting retakes. Start with the 2026-12-14 dumps. Check open, weak and outdated
 shots across the guide, gallery, Nexus refresh and release lists, plus visual checks in
 [TESTING.md](TESTING.md). Use the newest applicable instructions when filenames repeat.
@@ -52,7 +73,7 @@ way to take the rest: set the scene, press F8, and note which shot it is.
 | [ ] | 10 | map_cutfill_tint.jpg | **retake** (R1, R2) | 222535 | old toolbar, and tint now follows curves + side slopes. Was: dug pit with CUT / FILL tint, VS NOW tooltip, ORIG 7.50 in footer (EDIT row on) |
 | [x] | 11 | road_curves_world.jpg | done | 223649 | bend stick K2 (Black road 2/5) selected; slip shows BEND 41.3° R 15.0 and T/L T 5.7 L 10.8, yellow curve arc and numbered rings visible |
 | [ ] | 12 | road_curves_map.jpg | **retake** (R1) | 221021 | old toolbar (if it is in frame). Was: rings 1-20 on a curve; no junction |
-| [ ] | 13 | map_import_list.jpg | **retake** (R1) | 222605 | old toolbar (IMPORT now under SHARE); 0.8.1 moved `import\` to `mod_configs\survey_design\`. Was: IMPORT panel with 4 files (same terrain + older files) and PLANT buttons |
+| [ ] | 13 | map_import_list.jpg | **retake** (R1) | 222605 | old toolbar (IMPORT now under FILE); 0.8.1 moved `import\` to `mod_configs\survey_design\`. Was: IMPORT panel with 4 files (same terrain + older files) and PLANT buttons |
 | [ ] | 14 | key_card.png | **retake** (R3) | 223232 | card is now two columns and has bank / bake / Num+ rows |
 
 Do not use dump 221012: the ADD TO list there shows a Dear ImGui "Missing PopFont()" error (bug being fixed).
@@ -168,7 +189,7 @@ text in frame, an F8 dump per shot (note which shot it is). After a retake: keep
 
 **A. Retakes: the UI changed since they were taken**
 - [ ] **now — R1a map shots with the grouped toolbar** that 0.8.2 leaves alone: #10 `map_cutfill_tint.jpg` (see R2),
-  #12 `road_curves_map.jpg`, #13 `map_import_list.jpg`. Toolbar must show the VIEW / SHARE / SHOW / EDIT labels.
+  #12 `road_curves_map.jpg`, #13 `map_import_list.jpg`. Show the current drop-down toolbar.
   (0.8.2 adds SHOW buttons too, so crop the toolbar off #12 / #13 where the shot does not need it.)
 - [ ] **now — R2 `map_cutfill_tint.jpg`** with curved tint + side slopes: Cut / fill on, a curved (unbanked, or
   wait for 0.8.2 if banked) road on a side hill so the tint bends with the arc and the 2:1 slopes daylight past the
@@ -268,7 +289,7 @@ These shots and F8 debug dumps cover the features added after the initial `v0.6.
 
 Features from branch `features-0.9` (CHANGELOG `## 0.8.2`): #6 ramp part of a road (map RAMP group, Ctrl+click, `Num/`),
 #10 snap to a road edge (`Ctrl+Num4`), #11 banked curves in cut / fill colours (red cut / blue fill / green on grade;
-replaces the grey -> orange ribbon, same ribbon shape), #12 design vehicle + grades on the map (SHOW > **Vehicle** /
+replaces the grey -> orange ribbon, same ribbon shape), #12 design vehicle + grades on the map (LAYERS > **Vehicle** /
 **Grades**, red ring on too-tight bends), #7 `undo steps`. Take these on the 0.8.2 build only, after the matching
 dev/TESTING.md steps pass. Order on the game PC: the vehicle shots after the machines are measured (TESTING VM1-VM4,
 so the label shows real sizes, not the placeholders); the snap-to-edge shots after the width is decided (TESTING
@@ -338,13 +359,13 @@ coloured: take it on the 0.8.2 build) and #20 `key_card.png` (Ctrl+Num4 row).
 
 #### 41. `images/vehicle_turning_map.png`
 - **Guide section:** §5 *Design vehicle and grades*
-- **Setup in game:** After TESTING VM1-VM4 with the measured sizes in the build (or the ini overrides), `design vehicle = haul truck`. A road with one bend set tighter than the truck can drive (e.g. `Ctrl+Num2` down to R 6) and one bend that fits. Map open, SHOW > **Vehicle** on; move the footprint to the tight bend so it lines up with the road, right-click to pin it; click the tight bend's stick so its card shows.
+- **Setup in game:** After TESTING VM1-VM4 with the measured sizes in the build (or the ini overrides), `design vehicle = haul truck`. A road with one bend set tighter than the truck can drive (e.g. `Ctrl+Num2` down to R 6) and one bend that fits. Map open, LAYERS > **Vehicle** on; move the footprint to the tight bend so it lines up with the road, right-click to pin it; click the tight bend's stick so its card shows.
 - **What must be on screen:** The blue footprint (axles, front arrow) and dashed turning circle, the label (`haul truck L x W m, R min x` / `turns in x m`, `(pinned)`), the red ring and `R 6.0 < x min` on the tight bend, no ring on the bend that fits, the stick card's red VEHICLE row, the line under the map.
 - **Crop guidance:** Map window cropped to the bends + the stick card (~1200x800). Readable label text matters more than the toolbar.
 
 #### 42. `images/grades_map.png`
 - **Guide section:** §5 *Design vehicle and grades*
-- **Setup in game:** A road (and if possible a pad) whose legs span the bands: one under 10 %, one 10-15 %, one over 15 % (raise sticks with Num8; defaults `grade ok percent = 10`, `grade max percent = 15`, or the measured values). Map open, SHOW > **Grades** on, Vehicle off, zoomed so each leg is long enough to carry its `+x.x%` label. Select a stick next to the amber or red leg.
+- **Setup in game:** A road (and if possible a pad) whose legs span the bands: one under 10 %, one 10-15 %, one over 15 % (raise sticks with Num8; defaults `grade ok percent = 10`, `grade max percent = 15`, or the measured values). Map open, LAYERS > **Grades** on, Vehicle off, zoomed so each leg is long enough to carry its `+x.x%` label. Select a stick next to the amber or red leg.
 - **What must be on screen:** Green, amber and red bands under the legs with their grades, the stick card's TO PREV / TO NEXT row reading RISKY or TOO STEEP in colour.
 - **Crop guidance:** Map area around the road + the stick card (~1200x800).
 

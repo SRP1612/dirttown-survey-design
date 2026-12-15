@@ -113,7 +113,7 @@ A **pad** is a flat or sloped area outlined by grade sticks of one colour.
 
 1. **Check the basics.** Num Lock is on, and `stakeout from = sticks` in the settings file (this is the default).
 2. **Open the site map** with **Ctrl+M**. Your mouse is free while the map is open.
-3. **Click EDIT** on the toolbar. A site with no sticks yet is fine.
+3. Open **DRAW v** and click **EDIT**. A site with no sticks yet is fine.
 4. **Click ADD TO** and pick an empty colour. The button next to it should read **STARTS: PAD**.
 5. **Right-click four spots** on the map to place your corners. Drag a stick to tidy up the shape.
 6. **Click one stick** to select it, then set its height:
@@ -491,7 +491,7 @@ against the side of a road, or to end a branch road on another road's edge.
 > nobody has driven a turning circle to check them yet. The 10 % / 15 % grade limits are still **first guesses**.
 > Change any of them in the settings if yours differ.
 
-Two **SHOW** buttons on the map help you judge whether a machine can use a road.
+Two **LAYERS** controls on the map help you judge whether a machine can use a road.
 
 **Vehicle** draws the `design vehicle` to scale at the cursor: its outline, with the axles and an arrow at the
 front, and a dashed circle the size of the space it needs to turn round in. Labels give its size, its tightest
@@ -1025,7 +1025,7 @@ colour,mode,x,z,y,ground,radius,bank
 #### Import (`Ctrl+J` or map **IMPORT**)
 
 1. Put the file in `import\` and load the map it was made for (`stakeout from = sticks`).
-2. Open the map (**Ctrl+M**) and press **IMPORT**. The list shows files from the **last 7 days**, newest first;
+2. Open the map (**Ctrl+M**) and choose **FILE > IMPORT**. The list shows files from the **last 7 days**, newest first;
    **ALL FILES** shows older ones too.
 3. Each row shows the file's date, site, stick count and a **terrain check**:
 
@@ -1161,6 +1161,8 @@ apply without a restart. Your own values are kept when you update the mod.
 | `grade ok percent` | `10` | % | Map **Grades**: legs up to this grade (up or down) show green |
 | `grade max percent` | `15` | % | Legs up to this show amber (at your own risk); steeper show red |
 | `undo steps` | `50` | 1–500 | How many edits Num0 can undo; cleared when another save or site loads |
+| `playtest mode` | `off` | off, benchmark, record, guided | Local testing. Benchmark logs timings. Record saves events and F8 snapshots. Guided also shows the test panel. Check evidence for save names, bindings and coordinates before sharing. |
+| `async save io` | `off` | off / on | Experimental background file writes and log polling. Let saves finish before quitting. Forcing the game closed can leave the previous file on disk. |
 | `survey spacing` | `0.5` | 0.25–10 m | Grid spacing for original-ground capture |
 | `origin easting` | `0` | any | Added to easting (`easting = x + origin easting`) |
 | `origin northing` | `0` | any | Added to northing (`northing = −z + origin northing`) |
@@ -1194,6 +1196,9 @@ the keys you have now.
 | Key | Setting | What it does |
 |---|---|---|
 | **Num9** | `next stake` | Next stake in this colour |
+| **Mouse4** | `select target` | Tap to select a stick in view or hold for the radial menu |
+| **Mouse5** | `clear target` | Clear the first-person target |
+| **Shift+Mouse4** | `cycle target` | Cycle sticks in view |
 | **Num7** | `previous stake` | Previous stake in this colour |
 | **Num1** | `next colour` | First stake of the next colour |
 | **Num3** | `nearest stake` | Stake nearest to you |
@@ -1225,6 +1230,8 @@ the keys you have now.
 | **Ctrl+Num5** | `place curve sticks` | Plant a stick on every ring of the road's curves |
 | **Ctrl+Num6** | `bake bank to pad` | Bake the road into a pad in the first empty colour |
 | **Num+** | `follow curves` | Blades follow curves on / off |
+| **Ctrl+Num7** | `loop road` | Close a road or tidy a loop. Press twice within 4 seconds on a loop to reopen it (experimental) |
+| **Ctrl+Num1** | `loop stick later` | Swap the selected stick with the next one on the loop (experimental) |
 
 #### Sharing and multiplayer
 
@@ -1399,7 +1406,7 @@ You can export from inside the game with **Ctrl+E** (writes your active sticks o
 
 #### Option 1: in-game export (`Ctrl+E` or map **EXPORT**)
 
-When the site has at least one stick (or a `design file` is loaded), press **Ctrl+E** or click **EXPORT** on the map (**Ctrl+M**).
+When the site has at least one stick (or a `design file` is loaded), press **Ctrl+E** or choose **FILE > EXPORT** on the map (**Ctrl+M**).
 
 Files go under `<game folder>\mod_configs\survey_design\` unless you set `output folder` in `survey_design.ini` (**FILES** on the map opens it). Alongside `share\<site>_<date-time>.dtdesign`, the mod writes a timestamped folder:
 

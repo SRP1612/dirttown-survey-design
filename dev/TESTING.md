@@ -1,10 +1,3 @@
-First-person controls planned checks (not yet tried in game):
-
-- [ ] W2G-1 (not yet tried in game): Tap select target (Mouse4); hold and release over each radial sector or centre to cancel. Shift lowers radius/bank. Radius/bank edits are not on the undo stack (keys and radial alike): Num0 must not undo them.
-- [ ] W2G-2 (not yet tried in game): Verify suppression with the map open or ImGui owning the mouse. Vehicle detection is unavailable; vehicle conflicts remain unverified.
-- [ ] W2G-3 (not yet tried in game): Rebind select target, clear target and cycle target; check walking and vehicle conflicts. Wheel height editing is omitted because vehicle suppression cannot be verified.
-- [ ] W2G-4 (not yet tried in game): Cycle overlapping targets; check highlight, selected colour, ID, height and bend radius/bank. Verify nearest stake remains separate.
-
 # In-game test checklist
 
 Tick items as you go (`[x]`). Make an F8 dump when something looks wrong and note the item number.
@@ -12,13 +5,30 @@ Before you start: Num Lock on; load a site with some grade sticks (`stakeout fro
 `<game folder>\mod_configs\survey_design.ini`).
 
 Status key: **new** = never tried in game; **retest** = changed since you last tried it.
-Everything under Done passed on the old build (5c25db8fe242); G1-G7 check the main parts again on the new one.
+Only the ticked entries under Done passed on the old build (5c25db8fe242). The wave checks below them are separate.
 Per-save files: bend radii, banks and group owners live in
 `mod_configs\survey_design\site_data\<site>\<save>_*.txt` (`unsaved_*` for a new game before its first save;
 up to 0.8.0 they were in `mods\survey_design\sites\`).
 
-## Release 0.8.1 check (not released yet; run on the packaged zip)
-Build (`moduild.bat`), package (`package.bat`), then test with `dist\survey_design-0.8.1.zip`. Start from a game
+## Current main (0.8.3) game session
+
+Use a copy of a save. Record the commit, game build and dump IDs. A tick on an earlier build is history.
+This is a suggested run order. Release gates still need to be chosen for 0.8.3.
+
+1. Start with the map window and status bar, drop-down toolbar, selection and first-person checks. Use FILE for import/export, LAYERS for visibility and DRAW for editing.
+2. Work through open 0.8.2 checks and Waves 1-5 on the same site. Keep deferred vehicle measurements separate. Capture [guide shots](SCREENSHOTS.md#current-main-capture-order) while the scenes are set up.
+3. Run the Wave 6 save and lock checks with two slots. Compare IO-1 through IO-4 with async writes off and on. Reserve host/guest checks for multiplayer.
+4. Use a dense site for SP-1 through SP-3, MP-1 through MP-3 and OS-1 through OS-2. Keep timings with the hitch log.
+
+## First-person controls
+
+- [ ] W2G-1 (not yet tried in game): Tap select target (Mouse4); hold and release over each radial sector or centre to cancel. Shift lowers radius/bank. Radius/bank edits are not on the undo stack (keys and radial alike): Num0 must not undo them.
+- [ ] W2G-2 (not yet tried in game): Verify suppression with the map open or ImGui owning the mouse. Vehicle detection is unavailable; vehicle conflicts remain unverified.
+- [ ] W2G-3 (not yet tried in game): Rebind select target, clear target and cycle target; check walking and vehicle conflicts. Wheel height editing is omitted because vehicle suppression cannot be verified.
+- [ ] W2G-4 (not yet tried in game): Cycle overlapping targets; check highlight, selected colour, ID, height and bend radius/bank. Verify nearest stake remains separate.
+
+## Release 0.8.1 check (historical GitHub release)
+Build (`mod\build.bat`), package (`package.bat`), then test with `dist\survey_design-0.8.1.zip`. Start from a game
 folder that has 0.8.0 installed as a folder, with some original ground and bend radii / banks in a save (for DZ1-DZ3).
 - [x] R0. `modloader.log` has `survey_design: survey_design 0.8.1 on game build 25c710534b58` (startup line).
 - [x] R1. After DZ1: the slip, map (Ctrl+M), world overlay (Ctrl+O) and volumes (Ctrl+B) work as in 0.8.0.
@@ -28,7 +38,7 @@ Gate: DZ1, DZ2, DZ3, DZ4, DZ5, DZ6, DZ7
 
 Everything else can ship as before. Can't run one? Waive it: `- [-] DZ5. ... waived: <why>`.
 
-## Next version (0.8.2): game-PC session, in this order (#6 #7 #10 #11 #12; built with MSVC, not yet tried in game)
+## 0.8.2 feature checks: game-PC session, in this order (#6 #7 #10 #11 #12; built with MSVC, not yet tried in game)
 From branch `features-0.9` (PR #13, merged into main 2026-12-14 after 0.8.1 went out as a GitHub-only release). Five
 features written on the code-only PC, reviewed and built with MSVC on the game PC (unit tests pass). Work down the
 sections below in order: build and tests, the machines (sizes done from the game's files; circle and grade tests
@@ -246,7 +256,7 @@ New key `clear selection` (Num-). Any site with sticks of 2+ colours, `stakeout 
       along the road, the card's N of M, TO PREV / TO NEXT and start / end agree; raise / type height on it changes
       that stick only. (Also Num9 / Num7 walk the road in order; Num*, Num/ and Num4 / delete hit the selected stick.)
 
-## 0.8.2 step 7d: pad max edge (`pad max edge m`; built + unit-tested, not yet tried)
+## 0.8.2 step 7e: pad max edge (`pad max edge m`; built + unit-tested, not yet tried)
 Setup: the Green pad from the 2026-12-14 dumps (a row of sticks snapped along the Red road, three sticks up the
 hill), `stakeout from = sticks`. Unit test: 19 triangles; at 20 m 4 go (15 kept) and the 11 m stick up the hill is
 left out.
@@ -703,7 +713,7 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
       slip should still show CAPTURED Dec 13 (not a new capture).
 - [x] 32. **Ctrl+E** says the full path of the export and share file. **Ctrl+J** with an empty import folder opens it.
 
-### Wave 1 map performance (not yet tried in game)
+## Wave 1 map performance (not yet tried in game)
 
 - [ ] W1-P1. Check default layers show ground contours, outlines and sticks, with Proposed and cut/fill off; cursor design elevation remains available.
 - [ ] W1-P2. Cycle Low, Normal and High detail and check contour appearance and terrain fade in edit mode.
@@ -730,24 +740,24 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 - [ ] W2-8. **Grouped undo/redo**: after a generated road or pad, one **Num0** undoes it all ("New Green pad (4)")
       and redo brings it all back.
 
-- **Remaining cut/fill ? not yet tried in game:** capture original ground, grade part of a site, refresh quantities and check original, remaining and missing coverage for the site and selected colour.
-- **Grade completion ? not yet tried in game:** change tolerance and toggle UNFINISHED; check cut and fill highlights and missing coverage against the graded site.
+- [ ] QTY-1. **Remaining cut/fill** capture original ground, grade part of a site, refresh quantities and check original, remaining and missing coverage for the site and selected colour.
+- [ ] QTY-2. **Grade completion** change tolerance and toggle UNFINISHED; check cut and fill highlights and missing coverage against the graded site.
 
-- W1G-01: not yet tried in game - open Settings, edit each group, and verify clamped and refused values are reported on the slip.
-- W1G-02: not yet tried in game - check grading half-width and banked road width change independently and survive reload.
-- W1G-03: not yet tried in game - rebind map and help, check slip hints, and toggle Num Lock with numpad bindings.
+- [ ] W1G-01. Open Settings, edit each group, and verify clamped and refused values are reported on the slip.
+- [ ] W1G-02. Check grading half-width and banked road width change independently and survive reload.
+- [ ] W1G-03. Rebind map and help, check slip hints, and toggle Num Lock with numpad bindings.
 
-- W3C-01: not yet tried in game â€” open the map, press Check design; confirm findings are grouped Error / Warning / Advisory, and load an imported design with two sticks under 0.5 m apart (a drag or snap cannot make the gap) to see a gap error naming both.
-- W3C-02: not yet tried in game â€” click a finding: its sticks should select (two or more become a multiple selection) and the map centres on them; edit a stick and confirm the list updates without a stutter.
-- W3C-03: not yet tried in game â€” build a road steeper than Grade max, and a bend under the design vehicle's minimum radius; check the grade warning, and that the bend finding says "vehicle limits not verified in game".
-- W3C-04: not yet tried in game â€” end a road 2 m short of another colour's road (near miss) and at a different height (height mismatch); check each is reported, and a clean join is not.
+- [ ] W3C-01. Open the map, press Check design; confirm findings are grouped Error / Warning / Advisory, and load an imported design with two sticks under 0.5 m apart (a drag or snap cannot make the gap) to see a gap error naming both.
+- [ ] W3C-02. Click a finding: its sticks should select (two or more become a multiple selection) and the map centres on them; edit a stick and confirm the list updates without a stutter.
+- [ ] W3C-03. Build a road steeper than Grade max, and a bend under the design vehicle's minimum radius; check the grade warning, and that the bend finding says "vehicle limits not verified in game".
+- [ ] W3C-04. End a road 2 m short of another colour's road (near miss) and at a different height (height mismatch); check each is reported, and a clean join is not.
 
 ## Map: drop-down toolbar and selection fixes (2026-12-15, branch map-fixes-0815; built + unit-tested, not yet tried in game)
 
 From the 2026-12-15 07:33 test (dumps `..._073346_t3232`, `..._073353_t3676`): menus cluttered, could not deselect,
 text cut off, pad settings only in the ini.
 
-- [ ] DD-1. **One toolbar row**: CENTRE ON ME, FIT DESIGN, UNDO, REDO | FILE v, SETTINGS, LAYERS v, QUANTITIES v,
+- [ ] DD-1. **One toolbar row**: CENTRE ON ME, FIT DESIGN, UNDO, REDO | FILE v, SETTINGS, PROFILE, CHECK DESIGN, LAYERS v, QUANTITIES v,
       DRAW v, RAMP v. Each menu opens under its button, stays open while its toggles are clicked, closes on a click
       outside or on its button. Closing a menu by clicking the map does not drop the selection.
 - [ ] DD-2. **Layers** groups GROUND (contours, step, detail), DESIGN (proposed, curves, bank diagram, grades),
@@ -764,34 +774,34 @@ text cut off, pad settings only in the ini.
 
 ### W3 OpenAI C: interactive road profile
 
-- W3O-01 â€” not yet tried in game: open Profile for a road; check original, current and proposed lines, cut/fill shading, grades and chainage.
-- W3O-02 â€” not yet tried in game: click a profile marker and confirm the map selects the same stick; try a pad or no selection.
-- W3O-03 â€” not yet tried in game: drag a marker vertically, then use + and -; verify heights, one undo/redo step per action, and locked colours refuse edits.
-- W3O-04 â€” not yet tried in game: change the ground or select another road and confirm the profile refreshes.
+- [ ] W3O-01. Open Profile for a road; check original, current and proposed lines, cut/fill shading, grades and chainage.
+- [ ] W3O-02. Click a profile marker and confirm the map selects the same stick; try a pad or no selection.
+- [ ] W3O-03. Drag a marker vertically, then use + and -; verify heights, one undo/redo step per action, and locked colours refuse edits.
+- [ ] W3O-04. Change the ground or select another road and confirm the profile refreshes.
 
-- W3O-20 (not yet tried in game): Apply marked and whole-road ramps; verify labelled stretches on the map and profile, and start the next ramp from the previous end.
-- W3O-21 (not yet tried in game): Save, reload, save-as and first-save migration preserve stretches per save; moving, changing or removing a stick and undoing a ramp show edited stretches. Verify guests do not prune them.
+- [ ] W3O-20. Apply marked and whole-road ramps; verify labelled stretches on the map and profile, and start the next ramp from the previous end.
+- [ ] W3O-21. Save, reload, save-as and first-save migration preserve stretches per save; moving, changing or removing a stick and undoing a ramp show edited stretches. Verify guests do not prune them.
 
 ### W3G: Civil 3D preflight
 
-- W3G-01: not yet tried in game â€” compare a preflighted LandXML road and pad with the in-game design-file view and planted sticks.
-- W3G-02: not yet tried in game â€” compare spacing and capacity warnings with sticks skipped during planting, including existing colours.
-- W3G-03: not yet tried â€” check a real Civil 3D curve, missing elevation and site extent against the reported findings.
+- [ ] W3G-01. Compare a preflighted LandXML road and pad with the in-game design-file view and planted sticks.
+- [ ] W3G-02. Compare spacing and capacity warnings with sticks skipped during planting, including existing colours.
+- [ ] W3G-03. Check a real Civil 3D curve, missing elevation and site extent against the reported findings.
 
 ### W4 review fixes
 
-- W4-01 â€” not yet tried in game: lock a colour (right-click its legend name, or the stick menu's Lock item); then try Add, Move, Delete, Clear, Move all, the ramp, a typed height, the raise/lower keys and the radial menu on it. Each is refused with a message; Clear all skips the locked colour; unlock lifts it (locks reset on reload).
-- W4-02 â€” not yet tried in game: NEW ROAD / NEW PAD where the game refuses a point part-way (a stick 0.5 m away that the mod could not see): the planted points come back, the undo and redo history are untouched, and the message names any that could not be taken back.
-- W4-03 â€” not yet tried in game: open the radial menu on a stick, delete or move it from the map or another key, then pick an entry: it cancels with a message. In a design file (no live sticks) the radial menu does nothing.
-- W4-04 â€” not yet tried in game: click a text setting in SETTINGS and type with the numpad: no height typing, selection or edit keys fire.
-- W4-04b â€” not yet tried in game (`w5/imgui-context`): start the game and load a save with the slip hidden and no design (nothing of the mod on screen), then a save with sticks: no crash on the first frame; W4-04 still holds. (Before: `Update` read ImGui before the context was bound.)
-- W4-05 â€” not yet tried in game: change "design vehicle" in SETTINGS after using the map's vehicle button: the VEHICLE footprint follows the setting.
-- W4-06 â€” not yet tried in game: with volumes on, start an original-ground capture: the original cut/fill wait and restart when it finishes; the REFRESH button after changing the design remeasures or says why not.
-- W4-07 â€” not yet tried in game: UNFINISHED overlay on a huge design stays smooth; REMAINING cut/fill drop to 0 where the ground is within the tolerance.
-- W4-08 â€” not yet tried in game: apply a ramp over a road already ramped: the old overlapping stretch is replaced (no duplicate in the list); applying the same ramp twice adds nothing.
-- W4-09 â€” not yet tried in game: NEW ROAD with the length/bearing/height lock moving a snapped point: the snap marker drops to the cursor and no join is claimed; a midpoint snap refuses a shallow join like a centreline does.
-- W4-09b â€” not yet tried in game (`w5/pen-locks`): NEW ROAD, place a point, point at the map 10 m away, then click each Lock button on the toolbar: it locks the value the preview showed (not 0.50 m / 0 % / H 0.00 / 0 deg). Before any preview (or after Back), a Lock click refuses with a note.
-- W4-10 â€” not yet tried in game: CHECK lists a too-tight or too-sharp road bend against the design vehicle.
+- [ ] W4-01. Lock a colour (right-click its legend name, or the stick menu's Lock item); then try Add, Move, Delete, Clear, Move all, the ramp, a typed height, the raise/lower keys and the radial menu on it. Each is refused with a message; Clear all skips the locked colour; unlock lifts it. Check persistence separately in PL-1 through PL-5.
+- [ ] W4-02. NEW ROAD / NEW PAD where the game refuses a point part-way (a stick 0.5 m away that the mod could not see): the planted points come back, the undo and redo history are untouched, and the message names any that could not be taken back.
+- [ ] W4-03. Open the radial menu on a stick, delete or move it from the map or another key, then pick an entry: it cancels with a message. In a design file (no live sticks) the radial menu does nothing.
+- [ ] W4-04. Click a text setting in SETTINGS and type with the numpad: no height typing, selection or edit keys fire.
+- [ ] W4-04b. (`w5/imgui-context`) start the game and load a save with the slip hidden and no design (nothing of the mod on screen), then a save with sticks: no crash on the first frame; W4-04 still holds. (Before: `Update` read ImGui before the context was bound.)
+- [ ] W4-05. Change "design vehicle" in SETTINGS after using the map's vehicle button: the VEHICLE footprint follows the setting.
+- [ ] W4-06. With volumes on, start an original-ground capture: the original cut/fill wait and restart when it finishes; the REFRESH button after changing the design remeasures or says why not.
+- [ ] W4-07. UNFINISHED overlay on a huge design stays smooth; REMAINING cut/fill drop to 0 where the ground is within the tolerance.
+- [ ] W4-08. Apply a ramp over a road already ramped: the old overlapping stretch is replaced (no duplicate in the list); applying the same ramp twice adds nothing.
+- [ ] W4-09. NEW ROAD with the length/bearing/height lock moving a snapped point: the snap marker drops to the cursor and no join is claimed; a midpoint snap refuses a shallow join like a centreline does.
+- [ ] W4-09b. (`w5/pen-locks`) NEW ROAD, place a point, point at the map 10 m away, then click each Lock button on the toolbar: it locks the value the preview showed (not 0.50 m / 0 % / H 0.00 / 0 deg). Before any preview (or after Back), a Lock click refuses with a note.
+- [ ] W4-10. CHECK lists a too-tight or too-sharp road bend against the design vehicle.
 
 ## Wave 5: hitch log (branch `w5/hitch-log`; built + unit-tested, not yet tried in game)
 
@@ -917,11 +927,11 @@ stick-to-stick chords. Curves off: as before.
 
 ## Wave 6: colour locks kept per save
 
-- PL-1: Lock a colour, save and reload; verify it remains locked and blocks edits.
-- PL-2: Load another save and verify its own locks are loaded.
-- PL-3: Start a new game and verify no colours are locked.
-- PL-4: As a multiplayer guest, toggle a lock and verify no locks file is written.
-- PL-5: Save under a new name and verify the locks carry over when reloaded.
+- [ ] PL-1. Lock a colour, save and reload; verify it remains locked and blocks edits.
+- [ ] PL-2. Load another save and verify its own locks are loaded.
+- [ ] PL-3. Start a new game and verify no colours are locked.
+- [ ] PL-4. As a multiplayer guest, toggle a lock and verify no locks file is written.
+- [ ] PL-5. Save under a new name and verify the locks carry over when reloaded.
 
 
 ## Wave 6: map window and status bar (branch `w6/map-window`; built + rig-tested, not yet tried in game)

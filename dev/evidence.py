@@ -170,7 +170,7 @@ def checklist(text):
     checks = {}
     current = None
     for line in text.splitlines():
-        found = re.match(r"^- \[ \] ([A-Za-z0-9]+)\.\s*(.*)", line)
+        found = re.match(r"^- \[ \] ([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)\.?\s+(.*)", line)
         if found:
             current = found[1]
             checks[current] = found[2]
