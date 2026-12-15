@@ -57,9 +57,11 @@ Third session (2026-12-15, after `0fee203`): Clear All undo gave "UNDONE: 32 STI
 1. ~~Whether undo of a deleted bend gets its bend radius back~~ VERIFIED 2026-12-15 (session `..._38352`):
    Red id 3 at 60 m deleted, undo replanted it as id 5 with 60 m, back at 2/4 between its neighbours (F8 #85);
    again at 25 m -> id 6 with 25 m; valley_3_curve_radii.txt holds the new key, old ids gone.
-   Side finding (not fixed): that file also kept `id 13 = 200` with no such Red stick; ids restart per save load
-   (replant got 5, 6), so a future Red id 13 would silently become a 200 m bend. Prune radii/bank keys for ids
-   not in the area when sticks are read (or on save).
+   Side finding, FIXED (built + unit-tested, not tried in game): that file also kept `id 13 = 200` with no such
+   Red stick (next id 7), so a future Red id 13 would have become a 200 m bend. `bendkeys.h` + PruneBends: 3 s after
+   a save's radii load, keys with id >= the colour's next id go; when the game saves, every key whose stick is gone
+   goes (undo still restores from its Was). Guests never prune. Log line `curve radii: ... dropped`, journal `prune_bends`.
+   In game: load valley_3, check the log drops 1 radius and valley_3_curve_radii.txt loses the 4294967309 line.
 2. Frame-time baseline: same spot, `playtest mode = benchmark` vs `off`. Shared with the wave 1 rendering
    owner. Sessions showed 67 to 82 fps and occasional 0.2 to 0.8 s frames: find their cause.
 3. Before wave 1: agree the shared interfaces (below), then launch Claude A, OpenAI A and Gemini A.

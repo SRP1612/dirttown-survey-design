@@ -25,6 +25,7 @@
 #include "datadir.h"
 #include "undo.h"
 #include "gap.h"
+#include "bendkeys.h"
 #include "turn.h"
 #include "evidence.h"
 #include "session_stats.h"
@@ -1377,9 +1378,10 @@ static void PlaceCurveSticks(size_t fi) {
 static std::string SiteFile(const char* suffix) { return SitesDir() + "\\" + SiteKey(ReadSite()) + suffix; }
 static std::string g_radiiFile, g_atSite, g_atSave;          // the file in use; the site and save it is for ("" = not known)
 static ULONGLONG g_followAt = 0;                              // FollowSave: re-read the log now
+static ULONGLONG g_pruneAt = 0;                               // a save's radii loaded: drop keys for ids it never had, from then
 static bool Exists(const std::string& p) { return !p.empty() && GetFileAttributesW(W(p).c_str()) != INVALID_FILE_ATTRIBUTES; }
 static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std::string() : persave::File(SitesDir(), g_atSite, g_atSave, suffix); }
-static void ResetRadii() { g_radius.clear(); g_bankE.clear(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; }   // a new site
+static void ResetRadii() { g_radius.clear(); g_bankE.clear(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
 static void SaveRadii() {
     session::Timer timer{session::costs.io};
     if (g_radiiFile.empty()) return;                          // the site is not known yet: held until it is
@@ -1419,12 +1421,34 @@ static void ReadBank(const std::string& radiiFrom) {          // the banks besid
         if (!g_bankE.empty()) ml->Log(MOD, "curve banks: %zu from %s", g_bankE.size(), file.c_str());
     }
 }
+// Drops radii / banks whose stick is gone (bendkeys.h), so a later stick with that id does not inherit them.
+// kFuture (after a load): ids the game has not handed out yet; kAbsent (the game saved): every id not held now.
+// Only the host's (or a lone player's) own read sticks; a deleted stick's radius still comes back on undo (its Was).
+static void PruneBends(bendkeys::Mode mode, const char* why) {
+    if (!g_live || !g_areas || g_radiiFile.empty() || Guest()) return;
+    Area a[8] = {};
+    if (!AreasAt(g_areas, a, true)) return;
+    bendkeys::Colour c[8];
+    std::vector<stake::Stick> st;
+    for (int i = 0; i < 8; i++) {
+        st.resize((a[i].e - a[i].b) / 24);
+        if (!st.empty() && !CopySticks(a[i], st.data())) return;
+        c[i].known = true; c[i].next = a[i].next;
+        for (auto& x : st) c[i].ids.push_back(x.id);
+    }
+    const size_t r = bendkeys::Prune(g_radius, c, mode), b = bendkeys::Prune(g_bankE, c, mode);
+    if (r) SaveRadii();
+    if (b) SaveBank();
+    if (r || b) ml->Log(MOD, "curve radii: %zu radius and %zu bank setting(s) dropped for sticks no longer there (%s)", r, b, why);
+    if ((r || b) && session::record) evidence::Event("prune_bends", evidence::Object{}.Add("why", why).Add("radii", int(r)).Add("banks", int(b)));
+}
 // the save's radii (a new game: none); a save with no file starts from the old per-map one. Radii set before the
 // site was known are kept on top.
 static void LoadRadii(const std::string& site, const std::string& save) {
     std::map<uint64_t, double> held, heldBank; if (g_atSite.empty()) { held.swap(g_radius); heldBank.swap(g_bankE); }
     g_radius.clear(); g_bankE.clear(); g_atSite = site; g_atSave = save;
     g_radiiFile = SaveFile("_curve_radii.txt");
+    g_pruneAt = GetTickCount64() + 3000;                      // once the sticks read are this save's
     const std::string old = persave::Legacy(SitesDir(), site, "_curve_radii.txt");
     std::string from = save.empty() ? std::string() : g_radiiFile;
     if (persave::Seed(save, Exists(g_radiiFile), Exists(old))) { from = old; ml->Log(MOD, "curve radii: %s has none yet: starting from the per-map %s", g_radiiFile.c_str(), old.c_str()); }
@@ -1476,6 +1500,7 @@ static void FollowSave() {
         const std::string was = g_radiiFile, ownWas = SaveFile("_owners.txt");
         g_atSave = save; g_radiiFile = SaveFile("_curve_radii.txt");
         const std::string ownNew = SaveFile("_owners.txt");
+        PruneBends(bendkeys::kAbsent, "the game saved");      // the sticks now are the ones saved
         if (!g_radius.empty() || Exists(g_radiiFile) || Exists(persave::Legacy(SitesDir(), g_atSite, "_curve_radii.txt"))) SaveRadii();   // so it is never seeded
         if (!g_bankE.empty()) SaveBank();                     // the banks go with them
         if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
@@ -2525,6 +2550,7 @@ static void Update(uintptr_t site) {
         if (g_live && !was) { g_designPath = "the game (live)"; Say("Sticks: read live from the game, %zu stake(s)", g_design.Stakes()); }
         if (!g_live && was) { g_typing = false; g_designPath.clear(); g_liveSig = 0; g_nextSettings = 0; }   // back to the save file
         if (g_stake >= g_design.Stakes()) g_stake = kNoStake;   // stale: none (none stays none)
+        if (g_live && g_pruneAt && GetTickCount64() >= g_pruneAt) { g_pruneAt = 0; PruneBends(bendkeys::kFuture, "save loaded"); }
     } else if (g_live) { g_live = false; g_liveSig = 0; }
     if (g_pickArea >= 0) {                                    // a road re-sorts after a move: keep the moved stick selected
         size_t i = 0;
