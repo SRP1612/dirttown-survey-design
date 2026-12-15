@@ -4131,11 +4131,14 @@ static void FirstPerson(uintptr_t site) {
             for (const auto& q : ft.pts) points.push_back({{ft.area, q.id}, {q.x, q.y, q.z}});
         candidates = fpselect::Targets(points, {v.e[0],v.e[1],v.e[2]}, {v.f[0],v.f[1],v.f[2]}, 0.12);
     }
-    const bool movedAim = candidates.empty() || std::fabs(v.f[0]-g_fpLastForward.x) + std::fabs(v.f[1]-g_fpLastForward.y) + std::fabs(v.f[2]-g_fpLastForward.z) > 0.002;
-    if (!candidates.empty()) g_fpLastForward = {v.f[0],v.f[1],v.f[2]};
+    // g_fpLastForward is the aim when the target was last chosen, not last frame's aim (R2 #14).
+    const fpselect::Vec aim{v.f[0],v.f[1],v.f[2]};
+    const bool movedAim = candidates.empty() || fpselect::AimMoved(g_fpLastForward, aim);
+    const fpselect::Ref was = g_fpTarget;
     if (candidates.empty()) g_fpTarget = {-1,0};
     else if (cycle && !g_fpCycleHeld) g_fpTarget = fpselect::Cycle(candidates, g_fpTarget);
-    else if (movedAim || std::none_of(candidates.begin(), candidates.end(), [](const auto& c) { return c.ref == g_fpTarget; })) g_fpTarget = candidates.front().ref;
+    else g_fpTarget = fpselect::Keep(candidates, g_fpTarget, movedAim);
+    if (!candidates.empty() && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
     g_fpCycleHeld = cycle;
     if (cycle) g_fpCycleLatch = true;
     if (!select && !cycle) g_fpCycleLatch = false;
