@@ -54,7 +54,12 @@ Third session (2026-12-15, after `0fee203`): Clear All undo gave "UNDONE: 32 STI
 
 ### Wave 0: still open (needs the game)
 
-1. Whether undo of a deleted bend gets its bend radius back (recording was off in that run, so not seen).
+1. ~~Whether undo of a deleted bend gets its bend radius back~~ VERIFIED 2026-12-15 (session `..._38352`):
+   Red id 3 at 60 m deleted, undo replanted it as id 5 with 60 m, back at 2/4 between its neighbours (F8 #85);
+   again at 25 m -> id 6 with 25 m; valley_3_curve_radii.txt holds the new key, old ids gone.
+   Side finding (not fixed): that file also kept `id 13 = 200` with no such Red stick; ids restart per save load
+   (replant got 5, 6), so a future Red id 13 would silently become a 200 m bend. Prune radii/bank keys for ids
+   not in the area when sticks are read (or on save).
 2. Frame-time baseline: same spot, `playtest mode = benchmark` vs `off`. Shared with the wave 1 rendering
    owner. Sessions showed 67 to 82 fps and occasional 0.2 to 0.8 s frames: find their cause.
 3. Before wave 1: agree the shared interfaces (below), then launch Claude A, OpenAI A and Gemini A.
