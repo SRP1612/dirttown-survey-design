@@ -22,7 +22,7 @@ Last updated: 2026-12-14 (late), by Claude.
 - Map: trimmed outline, cut triangles dashed; world overlay, GRADES, volumes' side slopes use stake::Legs.
 - Not done: the game's 1 m crease blend inside the trimmed pad (mod planes are sharp); exports carry no setting
   (GUIDE says set Civil 3D's maximum triangle length); multiplayer: this PC only. TESTING step 7d PM1-PM6.
-- DLL built (MSVC, clean), NOT installed (game may be running): `mod\build.bat install` with the game closed.
+- Installed 2026-12-14 20:2x from dist\survey_design-0.8.2.zip (tar into the game folder; backup in backups\). Gemini review: 4 findings, all fixed (4c00742).
 
 ## 2026-12-14 (night, game PC): 0.8.1 released on GitHub only; PR #13 merged as 0.8.2
 - v0.8.1: GitHub Release (tag on f470ca6, both zips), cut from a clean worktree because a peer session had an
