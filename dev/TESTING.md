@@ -20,6 +20,27 @@ This is a suggested run order. Release gates still need to be chosen for 0.8.3.
 3. Run the Wave 6 save and lock checks with two slots. Compare IO-1 through IO-4 with async writes off and on. Reserve host/guest checks for multiplayer.
 4. Use a dense site for SP-1 through SP-3, MP-1 through MP-3 and OS-1 through OS-2. Keep timings with the hitch log.
 
+A timed run order with shots and capture-first notes is in [signoff/0.8.3-route.md](signoff/0.8.3-route.md).
+
+## Release 0.8.3 check (DRAFT: candidates only, the owner chooses what gates)
+
+`dev/release_gate.py` needs this section. The ids below are **candidates** taken from the timed route
+([signoff/0.8.3-route.md](signoff/0.8.3-route.md)); they are plain bullets on purpose, not checklist items, so
+**nothing gates yet**. Choose per RELEASING.md step 3: put the ids you want on the `Gate:` line (each must then be
+ticked `[x]` in its own section, or waived `- [-] ID. ... waived: <why>`), or move ids in as checklist items. Until
+then the gate reports "names no items". None of these has been tried in game.
+
+- Stop 1: G2, W4-04b, W1G-03
+- Stop 2: DD-1, DD-2, DD-3, DD-7, MW-4, MW-5, MW-6, LL-1, LL-3
+- Stop 3: MS1, MS2, DD-5, DD-6, HI1, R2-5, R2-6, R2-20, R1-7
+- Stop 4: PC1, PC2, PC3, DD-4, RR1, RR2, RR3, RP1
+- Stop 5: W3O-01, W3O-02, W3O-03, PA-1, PA-2, W3C-01, W3C-02, QTY-1, QTY-2
+- Stop 6: W2G-1, W2G-2, W2G-4, R2-14, R1-6, SE1, SE6, S1, S8
+- Stop 7 (disposable save): LP-1, LP-3, LP-6, LP-14, S13, S15, PL-1, PL-2, PL-3, PL-5, IO-1, U3
+- Stop 8 (needs two players): LP-17, PL-4, R1-4, R3-3, U10, IO-2 (guest part); guest radius / bank has no id until 6.6A adds one
+
+Gate: (user to choose)
+
 ## First-person controls
 
 - [ ] W2G-1 (not yet tried in game): Tap select target (Mouse4); hold and release over each radial sector or centre to cancel. Shift lowers radius/bank. Radius/bank edits are not on the undo stack (keys and radial alike): Num0 must not undo them.
@@ -151,7 +172,7 @@ the slip's HERE use). The banked ribbon, the map's banked edges and the bake use
       and does not fire with Ctrl held.
 - [x] SE7. The Num. key card lists `snap to edge` with Ctrl+Num4.
 
-## 0.8.2 step 5: ramp part of a road (#6, map RAMP group, Ctrl+click, Num/)
+## 0.8.2 step 5: ramp part of a road (#6, map `Ramp v` menu, Ctrl+Shift+click, Num/)
 Use a road of 6 or more sticks at different heights (e.g. Green), `stakeout from = sticks`.
 - [ ] RR1. The map toolbar has a `Ramp v` menu after `Draw v`: Ramp from, Ramp to, Clear. With a pad stick (or nothing)
       selected, Ramp from / to are greyed out. Turning EDIT on and off keeps the Ramp menu in its place.
@@ -448,9 +469,10 @@ A road colour with 3+ sticks and a ~60-90 degree bend, R 15 or more, `road curve
       outside edge +4.5 cm, inside -4.5 cm at 6 m wide (R ..)"; the slip shows BANK 1.5% and "outside +4.5 cm at
       6 m". Plain Num9 / Num3 (no Ctrl) still step / pick stakes and do NOT change the bank; Ctrl+Num9 does not move
       the stake.
-- [ ] S2. In the world along that bend: two edge lines 3 m either side of the yellow curve, grey where level and
-      orange at full bank, bars across every 3 m and a faint fill; the outside edge visibly higher. Mid-curve:
-      "bank 1.5%  R 15  high side ->" with the arrow pointing to the outside of the bend.
+- [ ] S2. In the world along that bend: two edge lines 3 m either side of the yellow curve, bars across every 3 m and
+      a faint fill, coloured red / blue / green by cut / fill against the ground (BC1; no longer grey -> orange); the
+      outside edge visibly higher. Mid-curve: "bank 1.5%  R 15  high side ->" (orange text) with the arrow pointing to
+      the outside of the bend.
 - [ ] S3. Labels "level" where the ribbon starts and ends (20 m before the PC / after the PT with the default runoff)
       and "full bank" at the PC and PT. Set `bank runoff on tangent = 0.67`: "level" moves to ~13 m before the PC and
       "full bank" ~7 m into the curve.
@@ -873,14 +895,14 @@ Record `road width m` and `bank percent`. Keys: **Ctrl+Num7** `loop road`, **Ctr
 
 - [ ] LP-18 With curves off, snap another road end to the closing edge of a loop; compare an open road edge.
 - [ ] LP-19 Shift+click the closing leg of a loop and check the planted stick's position and loop order.
-- [ ] LP-20 Offset a loop and check both seam corners, the closing leg, and that the copied road is a loop.
+- [ ] LP-20 Offset a loop and check both seam corners and the closing leg. The copy is planted open (an ordinary road, FEATURES row 12): Ctrl+Num7 on it closes it.
 - [ ] LP-21 Start a road near the final loop stick and check its join angle uses the closing leg.
 - [ ] LP-22 Snap to edge from the first and last loop sticks; both should say the loop has no ends. Check a pad and open road end still work.
 - [ ] LP-23 Bank a loop curve with runoff across the seam; bank ticks should continue on both sides of the seam.
 
 ## Wave 5: legend shows locked colours (branch `w5/legend-locks`; built + rig-tested, not yet tried in game)
 
-Lock a colour: right-click its name in the map legend, or "Lock <colour>" in a stick's right-click menu (session only).
+Lock a colour: right-click its name in the map legend, or "Lock <colour>" in a stick's right-click menu. Locks are kept per save (`<save>_locks.txt`, see PL-1..PL-5).
 
 - [ ] LL-1 Lock a colour with sticks: its legend row gets a small padlock on the swatch, greys out and ends in "LOCKED".
       Unlock (right-click again): the padlock and LOCKED go, the row is dark again.
@@ -903,7 +925,7 @@ Lock a colour: right-click its name in the map legend, or "Lock <colour>" in a s
 - [ ] R2-20 Start a box select, press Esc (or right-click) with the left button still down, keep dragging: no box and
       no panning until the button is let go; the next drag works as normal.
 - [ ] R2-28 Delete a road stick on the map, Num0: the stick comes back on the road (pad sticks back on the pad).
-- [ ] R2-14 First person: Mouse5 cycles to the second target; stand still and let the camera sway: the target stays.
+- [ ] R2-14 First person: Shift+Mouse4 (`cycle target`; Mouse5 is `clear target`) cycles to the second target; stand still and let the camera sway: the target stays.
       Turn about 2 degrees or more: it goes back to the nearest.
 - Row 1 (ImGui context crash) is fixed on `w5/imgui-context`, not here.
 
