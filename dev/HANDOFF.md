@@ -8,7 +8,8 @@ Last updated 2026-12-15 07:28, 0.8.3 `62d2538` installed; Wave 0 verified; Wave 
 - From the user's 07:33 test: the map toolbar is one row (CENTRE, FIT, UNDO, REDO | FILE v, SETTINGS, CHECK DESIGN, LAYERS v,
   QUANTITIES v, DRAW v, RAMP v); `BeginToolMenu`/`EndToolMenu`/`ToolSep` in mapview.h. New toolbar buttons go in the matching menu.
   EDIT / NEW ROAD / NEW PAD options keep their own row. Empty-map click clears a multiple selection; multi Delete on its own
-  row; the hint line and curves box wrap. TESTING.md DD-1..DD-8. NOT installed, not tried in game.
+  row; the hint line and curves box wrap. TESTING.md DD-1..DD-8. INSTALLED 2026-12-15 09:05: main `4f9066a` (all waves through Wave 3 Gemini C;
+  backup in backups\mods_survey_design-20261215-090454); not yet tried in game.
 - Fixed cp1252 0x97 dashes in TESTING.md (W1G lines) that broke evidence.py / playtest_integration: write UTF-8.
 - Test rig `Rig::Button()` searches inside the toolbar menus too.
 
