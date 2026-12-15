@@ -1460,6 +1460,14 @@ static void StepClearAll() {
     if (g_clearAt >= g_clearOps.size()) EndClearAll(false);
 }
 
+// Find an empty, editable destination for generated sticks.
+static int FreeColour() {
+    bool used[8] = {};
+    for (auto& ft : g_design.f) if (ft.area >= 0 && !ft.pts.empty()) used[ft.area & 7] = true;
+    for (int a = 0; a < 8; a++) if (!used[a] && !Locked(a)) return a;
+    return -1;
+}
+
 // Plants a stick on every ring of the selected road's curves, in the first colour with no sticks, through the game's
 // own stick edit (validated, logged, rebuilt; a ring within the game's 0.5 m of another stick is skipped). One undo
 // step pulls them all again.
@@ -1469,11 +1477,8 @@ static void PlaceCurveSticks(size_t fi) {
     const align::Alignment* al = nullptr;
     for (auto& a : g_align) if (a.feature == fi) al = &a;
     if (!al || al->rings.empty()) { Say("Curve sticks: select a road stick that has a curve (rings)"); return; }
-    bool used[8] = {};
-    for (auto& ft : g_design.f) if (ft.area >= 0 && !ft.pts.empty()) used[ft.area & 7] = true;
-    int t = -1;
-    for (int a = 0; a < 8 && t < 0; a++) if (!used[a]) t = a;
-    if (t < 0) { Say("Curve sticks: every colour has sticks; clear one first"); return; }
+    int t = FreeColour();
+    if (t < 0) { Say("Curve sticks: no unlocked empty colour; clear or unlock one first"); return; }
     std::vector<stake::P> all;
     for (auto& ft : g_design.f) for (auto& q : ft.pts) all.push_back(q);
     std::vector<Was> undo; int skipped = 0;
@@ -2067,11 +2072,8 @@ static void BakeRoad(size_t fi) {
     for (size_t i = 0; i < g_align.size(); i++) if (g_align[i].feature == fi) ai = i;
     if (ai >= g_align.size() || ai >= g_bank.size() || g_bank[ai].el.empty()) { Say("Bake: select a stick of a road with 3 or more sticks (road curves on)"); return; }
     const align::Alignment& al = g_align[ai]; const bank::Surface& bs = g_bank[ai];
-    bool used[8] = {};
-    for (auto& ft : g_design.f) if (ft.area >= 0 && !ft.pts.empty()) used[ft.area & 7] = true;
-    int t = -1;
-    for (int a = 0; a < 8 && t < 0; a++) if (!used[a]) t = a;
-    if (t < 0) { Say("Bake: every colour has sticks; clear one first (the bake needs an empty colour for its pad)"); return; }
+    int t = FreeColour();
+    if (t < 0) { Say("Bake: no unlocked empty colour; clear or unlock one first (the bake needs an empty colour for its pad)"); return; }
     bake::Options o; o.width = g_roadWidth;
     // a tied end starts / stops on the other road at its curve's PC / PT (or at the stick): not along the other road
     if (al.tieStart && !al.bends.empty()) {

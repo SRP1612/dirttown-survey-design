@@ -53,6 +53,13 @@ int wmain(int argc, wchar_t** argv) {
     EditKeys(false, nullptr);
     REQUIRE(g_loops.ids[0] == std::vector<uint32_t>({1, 2, 3, 4}) && strstr(g_hud.msg, "only the host") != nullptr);
     g_loops = loop::Set(); api.version = 0; api.Session = nullptr; api.KeyPressed = nullptr;
+    // R1-2: both free-colour users must bypass locked empty colours and detect exhaustion.
+    REQUIRE(FreeColour() == 1);
+    g_lockedColours = 1u << 1;
+    REQUIRE(FreeColour() == 2);
+    g_lockedColours = 0xfe;
+    REQUIRE(FreeColour() == -1);
+    g_lockedColours = 0;
     // R1-1: an import touching a locked colour must refuse before planning any pulls or plants.
     g_imp.sticks = {stake::ShareStick{}, stake::ShareStick{}};
     g_imp.sticks[1].colour = 1;
