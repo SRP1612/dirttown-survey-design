@@ -10,6 +10,31 @@ Last updated: 2026-12-14 (afternoon), by Claude.
 - Profile: `%APPDATA%\Dirt Town\<account>\` (saves\, log\run.*.log, dumps\*.zip from F8).
 - Tools: Python 3.14 (`python -I`), Visual Studio 2022 (build via the loader's tools\vsenv.bat; "vswhere not recognized" on stderr is harmless), Civil 3D, Blender 5.3.
 
+## 2026-12-14 (evening, game PC): features-0.9 reviewed, built with MSVC, review fixes; merge waits for 0.8.1
+- User decision: release 0.8.1 from main FIRST (its in-game check R0-R2 / DZ1-DZ7 + sign-off), then merge PR #13.
+  Branch has main merged in; version 0.8.2 (mod.toml, kModVersion, CHANGELOG `## 0.8.2 (GitHub main only ...)`
+  replacing `## Next`). At the merge after 0.8.1 is released, keep it 0.8.2 (dev build); the next Nexus release
+  of this batch is 0.9.0.
+- MSVC build: clean at /W3, no warnings. All unit tests pass (FB2 ticked). NOT installed into the game (the game
+  keeps the 0.8.1 build for its release check). eg_test's UTF-8 Save/Load round-trip failed once in ~45 runs
+  (writes under the OneDrive-synced build folder; likely OneDrive holding the file during the atomic rename): if
+  the release gate's test step flakes on it, rerun.
+- Review (Gemini 4 Neon + checked by Claude), all 7 findings real and fixed:
+  1. edgesnap::Roads copied curved surfaces with openStart / openEnd: OnRoad's "inside the road" test then used
+     endless end lines and threw away real edges near a hairpin / a road coming back. Flags cleared on the copy.
+  2. Ramp FROM / TO marks were kept when another save of the same site opened (stick ids are per save): cleared in
+     FollowSave next to the undo clear.
+  3. turn::SweptRadius for the articulated loader measured from the hinge: the front axle is on a radial line, so
+     only the overhang is ahead of it. Loader circle 13.7 -> 12.3 m (GUIDE table); test added.
+  4. undo::ClampCap rounded to a 32-bit long before clamping (huge `undo steps` -> 1): clamps as double first.
+  5. MapState::Reset kept a pinned design vehicle across sites: unpinned.
+  6. The RAMP tips' key name was read once per DLL load: now as bound.
+  7. mod.toml / GUIDE R min formula now names the articulated one.
+- main (pushed, ce9cfe8): release_gate.py check_dist knows the 0.8.1 `mods/survey_design/` zip layout (it would have
+  failed the 0.8.1 gate); nexus.py refuses a NEXUSMODS_API_BASE other than api.nexusmods.com (the key goes there).
+  Release scripts from the work PC were reviewed on the home PC: no other concerns. dist/ has 0.8.1 zips that pass
+  the zip check.
+
 ## 2026-12-14 (afternoon): branch features-0.9, issues #6 #7 #10 #11 #12 (code-only PC; NOT built with MSVC or tried in game)
 - Branch `features-0.9` (PR into main). Kept off main so the 0.8.1 release is not blocked. Release 0.8.1 from main
   first, then merge this and give it the next version.

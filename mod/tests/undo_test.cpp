@@ -55,7 +55,7 @@ int main() {
         st.Clear(); CHECK(st.Empty() && !st.Pop(&s));
     }
     {   // the setting
-        CHECK(ClampCap(50) == 50); CHECK(ClampCap(0) == 1); CHECK(ClampCap(-5) == 1); CHECK(ClampCap(1e9) == 500);
+        CHECK(ClampCap(50) == 50); CHECK(ClampCap(0) == 1); CHECK(ClampCap(-5) == 1); CHECK(ClampCap(1e9) == 500); CHECK(ClampCap(9999999999.0) == 500); CHECK(ClampCap(-9999999999.0) == 1);
         CHECK(ClampCap(12.6) == 13); CHECK(ClampCap(std::nan("")) == 50); CHECK(ClampCap(HUGE_VAL) == 50);
     }
     {   // nothing to undo

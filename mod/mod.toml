@@ -2,7 +2,7 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.8.1"
+version = "0.8.2"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.0"
@@ -293,7 +293,7 @@ help = "Design vehicle: overall length in metres (0 = the preset's)."
 [[setting]]
 name = "vehicle steer deg"
 default = "0"
-help = "Design vehicle: the most the front wheels turn, in degrees (0 = the preset's). The tightest bend it drives is wheelbase / tan(steer) + width / 2."
+help = "Design vehicle: the most the front wheels turn, in degrees (0 = the preset's). The tightest bend it drives is wheelbase / tan(steer) + width / 2 (the loader, articulated: half the wheelbase / tan(half the steer) + width / 2)."
 
 [[setting]]
 name = "grade ok percent"

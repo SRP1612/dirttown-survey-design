@@ -3,7 +3,7 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## Next (branch features-0.9: built with clang and unit-tested, NOT built with MSVC or tried in game)
+## 0.8.2 (GitHub main only, not on Nexus yet; built with MSVC and unit-tested, NOT yet tried in game)
 
 - **Ramp part of a road (#6):** on the map, mark a start and an end stick on a road with RAMP FROM / RAMP TO, or
   Ctrl+click two sticks. Num/ then ramps only the sticks between them, evenly along the road. The marked sticks

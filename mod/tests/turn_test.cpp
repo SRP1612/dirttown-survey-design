@@ -22,6 +22,11 @@ int main() {
     // swept circle: outer front corner, overhang (7.5 - 4) / 2 ahead of the front axle
     CHECK(Near(SweptRadius(v), std::hypot(4 / std::tan(kPi / 6) + 1.25, 4 + 1.75)));
     CHECK(SweptRadius(v) > MinRadius(v));
+    // articulated: both axles on radial lines, so the outer front corner is only the overhang ahead of the front axle
+    Vehicle art = v; art.articulated = true;
+    const double ra = 2 / std::tan(kPi / 12);
+    CHECK(Near(AxleRadius(art), ra));
+    CHECK(Near(SweptRadius(art), std::hypot(ra + 1.25, 1.75)));
     // every preset: sane numbers
     for (int i = 0; i < kPresets; i++) {
         const Vehicle& p = kPreset[i];

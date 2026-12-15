@@ -26,7 +26,7 @@ using Step = std::vector<Was>;
 constexpr int kDefaultCap = 50, kMinCap = 1, kMaxCap = 500;   // setting `undo steps`
 inline size_t ClampCap(double v) {
     if (!std::isfinite(v)) return size_t(kDefaultCap);
-    return size_t(std::clamp(std::lround(v), long(kMinCap), long(kMaxCap)));
+    return size_t(std::lround(std::clamp(v, double(kMinCap), double(kMaxCap))));   // clamp first: long is 32-bit on MSVC
 }
 
 class Stack {

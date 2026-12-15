@@ -283,6 +283,7 @@ struct MapState {
         placed = false; follow = true;
         drag = StickDrag(); all = AllDrag(); clearAllArm = false; events.clear();
         ramp::Clear(ramp);
+        vPinned = false; vAngle = std::numeric_limits<double>::quiet_NaN();   // a pinned vehicle belongs to the old map
     }
 };
 

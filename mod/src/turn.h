@@ -79,7 +79,8 @@ inline double AxleRadius(const Vehicle& v) {
     return v.articulated ? (v.wheelbase / 2) / std::tan(a / 2) : v.wheelbase / std::tan(a);
 }
 
-// the tightest centreline radius the vehicle can drive: R_min = L / tan(steer) + T / 2 (PLAN.md step 1), the outer
+// the tightest centreline radius the vehicle can drive: R_min = L / tan(steer) + T / 2 (PLAN.md step 1; articulated:
+// (L / 2) / tan(steer / 2) + T / 2), the outer
 // rear wheel's path at full lock. 0 for a machine that turns on the spot: any bend works.
 inline double MinRadius(const Vehicle& v) { return Pivots(v) ? 0 : AxleRadius(v) + v.width / 2; }
 
@@ -88,7 +89,9 @@ inline double MinRadius(const Vehicle& v) { return Pivots(v) ? 0 : AxleRadius(v)
 inline double SweptRadius(const Vehicle& v) {
     if (Pivots(v)) return 0.5 * std::hypot(v.length, v.width);
     const double r = AxleRadius(v), over = std::max(0.0, (v.length - v.wheelbase) / 2);
-    const double ahead = v.articulated ? v.wheelbase / 2 + over : v.wheelbase + over;   // outer front corner ahead of the turn centre's line
+    // outer front corner ahead of the radial line it is measured from: rigid, the rear axle's line (the front corner is
+    // wheelbase + overhang ahead of it); articulated, the front axle itself lies on a radial line, so only the overhang
+    const double ahead = v.articulated ? over : v.wheelbase + over;
     return std::hypot(r + v.width / 2, ahead);
 }
 

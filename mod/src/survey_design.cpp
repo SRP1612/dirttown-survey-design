@@ -40,7 +40,7 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
-static const char* const kModVersion = "0.8.1";             // as mod.toml; written into exports
+static const char* const kModVersion = "0.8.2";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
 
 // ------------------------------------------------------------------ state shared by tick (writes) and frame (reads)
@@ -1130,6 +1130,7 @@ static void FollowSave() {
         // another save opened without a new site load seen: its stick ids are another save's, so the undo steps go
         // (a new load normally clears them already; "" = the log naming the site late, the same sticks: kept)
         if (!g_atSite.empty() && !g_undo.Empty()) { g_undo.Clear(); ml->Log(MOD, "undo: another save opened, undo steps cleared"); }
+        if (!g_atSite.empty()) ramp::Clear(g_map.ramp);       // RAMP FROM / TO name the old save's stick ids too
         LoadRadii(site, save);
         if (mpown::g_online || mpown::g_open) mpown::Load();
         return;
@@ -2906,7 +2907,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.now = (long long)std::time(nullptr);
         static char kExp[32], kImp[32], kUndo[32]; static std::string folder;
         static char kRamp[32] = "";                        // the RAMP buttons' tips name the ramp key as set
-        if (!kRamp[0] && (!ml->KeyName(MOD, "grade road", kRamp, sizeof kRamp) || !kRamp[0])) snprintf(kRamp, sizeof kRamp, "Num/");
+        if (!ml->KeyName(MOD, "grade road", kRamp, sizeof kRamp) || !kRamp[0]) snprintf(kRamp, sizeof kRamp, "Num/");   // as set now
         in.keyRamp = kRamp;
         if (g_map.helpOpen) {                              // the HOW TO SHARE slip: the keys as set, and the folder
             if (!ml->KeyName(MOD, "export design", kExp, sizeof kExp) || !kExp[0]) snprintf(kExp, sizeof kExp, "Ctrl+E");

@@ -35,10 +35,11 @@ percent` (10), `grade max percent` (15). New key: `snap to edge` (Ctrl+Num4). Nu
 (`undo edit`) change what they do; the map gets a RAMP group and SHOW > Vehicle / Grades.
 
 ## 0.9 step 1: build and unit tests
-- [ ] FB1. `mod\build.bat` (MSVC) builds with no errors or new warnings: the first MSVC build of ramp.h, edgesnap.h,
+- [ ] FB1. (build part done 2026-12-14 on the game PC: MSVC /W3 clean, no warnings; `install` NOT done, so the
+      game keeps 0.8.1 for its release check) `mod\build.bat` (MSVC) builds with no errors or new warnings: the first MSVC build of ramp.h, edgesnap.h,
       cutfill.h, turn.h, undo.h and the mapview.h `(long long)(x)` fix. Then `mod\build.bat install` with the game
       closed.
-- [ ] FB2. `mod\tests\run_tests.bat` passes: every `== <name>_test` line, new ones included (ramp_test,
+- [x] FB2. (2026-12-14, game PC, MSVC, after the review fixes) `mod\tests\run_tests.bat` passes: every `== <name>_test` line, new ones included (ramp_test,
       edgesnap_test, cutfill_test, turn_test, undo_test), then the mapview test.
 - [ ] FB3. Start the game, load Flower Hill: `modloader.log` has the `survey_design ... on game build` startup line
       and no new errors; the slip (Ctrl+U), key card (Num.) and map (Ctrl+M) open as before.

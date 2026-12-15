@@ -438,12 +438,12 @@ bend (**R min**) and the turning circle, e.g. `haul truck 9.0 x 3.5 m, R min 9.0
 |---|---|---|---|
 | haul truck (1) | 9.0 x 3.5 m | 9.0 m | 22.4 m |
 | dump truck (2) | 7.5 x 2.5 m | 6.4 m | 17.2 m |
-| loader (3) | 7.5 x 2.7 m | 5.7 m | 13.7 m |
+| loader (3) | 7.5 x 2.7 m | 5.7 m | 12.3 m |
 | excavator (4) | 4.5 x 3.0 m | turns on the spot | 5.4 m |
 | pickup (5) | 5.5 x 2.0 m | 5.7 m | 14.4 m |
 
 To use your own numbers, set `vehicle wheelbase m`, `vehicle width m`, `vehicle length m` and `vehicle steer deg`
-(0 keeps the preset's). R min is wheelbase / tan(steer) + width / 2.
+(0 keeps the preset's). R min is wheelbase / tan(steer) + width / 2; for the articulated loader, half the wheelbase / tan(half the steer) + width / 2.
 
 **Grades** colours each road leg and pad edge by its slope, with the grade beside it when the leg is long enough
 on screen:
@@ -1030,7 +1030,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `vehicle wheelbase m` | `0` | m, 0 = preset | Front axle to rear axle |
 | `vehicle width m` | `0` | m, 0 = preset | Overall width |
 | `vehicle length m` | `0` | m, 0 = preset | Overall length |
-| `vehicle steer deg` | `0` | degrees, 0 = preset | Most the front wheels turn. Tightest bend = wheelbase / tan(steer) + width / 2 |
+| `vehicle steer deg` | `0` | degrees, 0 = preset | Most the front wheels turn. Tightest bend = wheelbase / tan(steer) + width / 2 (articulated loader: (wheelbase / 2) / tan(steer / 2) + width / 2) |
 | `grade ok percent` | `10` | % | Map **Grades**: legs up to this grade (up or down) show green |
 | `grade max percent` | `15` | % | Legs up to this show amber (at your own risk); steeper show red |
 | `undo steps` | `50` | 1–500 | How many edits Num0 can undo; cleared when another save or site loads |
