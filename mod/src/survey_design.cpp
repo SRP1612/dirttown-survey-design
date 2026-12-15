@@ -29,6 +29,7 @@
 #include "design_tools.h"
 #include "bendkeys.h"
 #include "turn.h"
+#include "validate.h"
 #include "evidence.h"
 #include "session_stats.h"
 #include "test_guide.h"
@@ -3657,6 +3658,29 @@ static bool ProposedHeight(size_t f, double x, double z, double* y) {
     float h; if (!g_live || !gfn::g_ok || f >= g_design.f.size() || g_design.f[f].area < 0 || !gfn::Height(g_areas, g_design.f[f].area, x, z, &h)) return false;
     *y = h; return true;
 }
+// the CHECK panel's report (validate.h): rebuilt only when the design, the alignments or the settings it reads change
+static validate::Report g_validation; static uint64_t g_validationSig = 0; static bool g_validationOk = false;
+static const validate::Report* ValidationReport() {
+    const double minGap = MinGap(), vMin = turn::MinRadius(g_vehicle);
+    uint64_t h = DesignSig();
+    auto mix = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)p)[i]; h *= 1099511628211ull; } };
+    mix(&minGap, 8); mix(&vMin, 8); mix(&g_grades.okPct, 8); mix(&g_grades.maxPct, 8); mix(&g_curveR, 8); mix(&g_curves, 1);
+    for (auto& ft : g_design.f) { mix(&ft.area, sizeof ft.area); for (auto& q : ft.pts) { mix(&q.id, sizeof q.id); mix(&q.r, 8); } }
+    for (auto& a : g_align) for (auto& b : a.bends) { mix(&b.R, 8); mix(&b.n, sizeof b.n); mix(&b.st, sizeof b.st); }
+    if (g_validationOk && h == g_validationSig) return &g_validation;
+    validate::Input vi; vi.design = &g_design;
+    vi.settings.gradeOkPct = g_grades.okPct; vi.settings.gradeMaxPct = g_grades.maxPct;
+    vi.settings.minGap = minGap; vi.settings.vehicleMinRadius = vMin; vi.settings.vehicleName = g_vehicle.name;
+    vi.bendRadius = [](size_t f, size_t p) {                       // the built alignments' bend at this road point, as in.bend
+        if (f >= g_design.f.size() || p >= g_design.f[f].pts.size() || g_design.f[f].pad) return 0.0;
+        const stake::P& q = g_design.f[f].pts[p];
+        for (auto& a : g_align) if (a.feature == f) for (auto& b : a.bends)
+            if (b.n == q.n && (b.st == align::Ok || b.st == align::Reduced)) return b.R;
+        return 0.0;
+    };
+    g_validation = validate::Check(vi); g_validationSig = h; g_validationOk = true;
+    return &g_validation;
+}
 static void MapFrame(uintptr_t site, const Hud& h) {
     if (g_mapOpen) {
         double p[3] = {}; const bool have = ml->PlayerPos(site, p) != 0;
@@ -3696,6 +3720,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.rampArmed = ramp::Armed(g_rampGate, NowSec());  // a big ramp was shown: the second press applies it
         in.locked = g_lockedColours;
         in.minGap = MinGap();
+        if (g_map.checkOpen) in.validation = ValidationReport();   // CHECK panel: recomputed only when the design or settings change
         in.bend = [](size_t f, size_t p, mapview::MapInput::Bend* out) {   // the selection panel's radius and bank
             if (f >= g_design.f.size() || p >= g_design.f[f].pts.size() || g_design.f[f].pad) return false;
             const stake::Feature& ft = g_design.f[f]; const stake::P& q = ft.pts[p];

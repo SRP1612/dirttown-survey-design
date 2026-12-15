@@ -736,3 +736,7 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 - W1G-01: not yet tried in game — open Settings, edit each group, and verify clamped and refused values are reported on the slip.
 - W1G-02: not yet tried in game — check grading half-width and banked road width change independently and survive reload.
 - W1G-03: not yet tried in game — rebind map and help, check slip hints, and toggle Num Lock with numpad bindings.
+- W3C-01: not yet tried in game â€” open the map, press Check design; confirm findings are grouped Error / Warning / Advisory, and plant two sticks under 0.5 m apart (a drag or snap can do it) to see a gap error naming both.
+- W3C-02: not yet tried in game â€” click a finding: its sticks should select (two or more become a multiple selection) and the map centres on them; edit a stick and confirm the list updates without a stutter.
+- W3C-03: not yet tried in game â€” build a road steeper than Grade max, and a bend under the design vehicle's minimum radius; check the grade warning, and that the bend finding says "vehicle limits not verified in game".
+- W3C-04: not yet tried in game â€” end a road 2 m short of another colour's road (near miss) and at a different height (height mismatch); check each is reported, and a clean join is not.
