@@ -20,7 +20,8 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
 - Part B `w5/docs-guide`: GUIDE sections for settings, drop-down toolbar, multi-select, first-person radial, New Road/Pad,
   CHECK DESIGN, PROFILE + ramp stretches, quantities, locks, loops, preflight (tools zip). GUIDE.html/.pdf not rebuilt.
 - Gemini packet `dev/gemini_app/fix-review-r3.md` (draft): send after `w5/r2-fixes` merges; `pack.py` now takes a ```diff block.
-- Next Codex task: `w5/preflight-grid` (task 4).
+- Task 4 `w5/preflight-grid` merged (Codex): grid bucket spacing check, brute-force equivalence test, 50k points 0.08 s; tool tests 31 OK.
+- Next: `w5/profile-arc` (task 5) after `w5/r2-fixes` merges (both touch `mapview.h`).
 
 ## 2026-12-15: loop load guard + R2 loop fixes (`0130214`, branch kept; worktree `DT\sd-loopguard` removed)
 
