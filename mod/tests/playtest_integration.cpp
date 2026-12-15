@@ -53,6 +53,13 @@ int wmain(int argc, wchar_t** argv) {
     EditKeys(false, nullptr);
     REQUIRE(g_loops.ids[0] == std::vector<uint32_t>({1, 2, 3, 4}) && strstr(g_hud.msg, "only the host") != nullptr);
     g_loops = loop::Set(); api.version = 0; api.Session = nullptr; api.KeyPressed = nullptr;
+    // R1-1: an import touching a locked colour must refuse before planning any pulls or plants.
+    g_imp.sticks = {stake::ShareStick{}, stake::ShareStick{}};
+    g_imp.sticks[1].colour = 1;
+    g_lockedColours = 1;
+    StartImport();
+    REQUIRE(!g_importBusy && g_impOps.empty() && strstr(g_hud.msg, stake::kStickCol[0]));
+    g_lockedColours = 0; g_imp.sticks.clear();
     ramp::Put(g_map.ramp, 0, 1, false); ramp::Put(g_map.ramp, 0, 4, true);
     stake::P q{}; q.id = 1;
     g_radius[BendKey(0, 0, q)] = 8;

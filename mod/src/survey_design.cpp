@@ -2011,6 +2011,12 @@ static void StartImport() {
     for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = false; }
     bool in[8] = {}; bool road[8] = {};
     for (auto& k : g_imp.sticks) { in[k.colour] = true; road[k.colour] = k.road; }
+    std::string locked;
+    for (int a = 0; a < 8; a++) if (in[a] && Locked(a)) {
+        if (!locked.empty()) locked += ", ";
+        locked += stake::kStickCol[a];
+    }
+    if (!locked.empty()) { Say("Import refused: locked colours: %s", locked.c_str()); return; }
     for (int a = 0; a < 8; a++) {                              // each colour: its old sticks out, then the file's in
         if (!in[a]) continue;
         Area ar[8] = {};
