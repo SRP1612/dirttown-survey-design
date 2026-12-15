@@ -25,6 +25,7 @@
 #include "datadir.h"
 #include "undo.h"
 #include "gap.h"
+#include "design_tools.h"
 #include "bendkeys.h"
 #include "turn.h"
 #include "evidence.h"
@@ -3453,6 +3454,56 @@ static void ChangeHeights(const std::vector<selection::StickRef>& refs, bool lev
     if (level) Say("%s to %.2f: %d stick(s) changed", name.c_str(), target, n);
     else Say("%s by %+.2f m: %d stick(s) changed", name.c_str(), value, n);
 }
+// the map's NEW ROAD / NEW PAD: every point of a drawn feature, planted as ONE undo step (one Num0 pulls them all, redo
+// plants them back). Checked first, as the game would refuse them one by one: the colour not locked and a pad / road as
+// drawn, 256 sticks a colour, the game's 0.5 m gap from every stick and between the new ones. A refusal plants nothing.
+static void PlantMany(const mapview::MapEvent& e) {
+    if (!CanEdit()) return;
+    if (!g_live || !gfn::g_edit) { Say("New %s: needs live sticks and the game's stick edit", e.road ? "road" : "pad"); return; }
+    const int area = e.area;
+    if (area < 0 || area > 7 || e.pts.empty() || e.pts.size() > size_t(dtools::kMaxSticks)) { Say("New %s: nothing to plant (%zu points)", e.road ? "road" : "pad", e.pts.size()); return; }
+    const char* col = stake::kStickCol[area];
+    if ((g_lockedColours >> area) & 1) { Say("%s is locked: unlock it to draw into it", col); return; }
+    const int mode = ModeOf(area);                            // 0 pad, 1 road, -1 empty (or unknown)
+    const int have = StickCount(area);
+    const bool fresh = have == 0;
+    if (!fresh && mode >= 0 && mode != (e.road ? 1 : 0)) { Say("%s is a %s: a %s cannot go in it", col, mode ? "road" : "pad", e.road ? "road" : "pad"); return; }
+    if (!fresh && !e.road) { Say("%s already has sticks: a new pad needs an empty colour", col); return; }
+    const std::string cap = dtools::CapacityWhy(size_t(have), e.pts.size(), 0);
+    if (!cap.empty()) { Say("%s: %s (%zu more would not fit)", col, cap.c_str(), e.pts.size()); return; }
+    const auto others = OtherSticks(-1, 0);
+    const double mg = MinGap();
+    std::vector<dtools::PlantPoint> before;
+    for (size_t i = 0; i < e.pts.size(); i++) {
+        const dtools::PlantPoint& q = e.pts[i];
+        if (!std::isfinite(q.x) || !std::isfinite(q.z) || !std::isfinite(q.y)) { Say("New %s refused: point %zu has no height", col, i + 1); return; }
+        const std::string why = dtools::SpacingWhy(others, before, mg, q.x, q.z);
+        if (!why.empty()) { Say("New %s refused, point %zu: %s", col, i + 1, why.c_str()); return; }
+        before.push_back(q);
+    }
+    const std::string label = !e.name.empty() && e.name.size() <= 64 ? e.name : dtools::PlantLabel(area, e.road, e.pts.size(), !fresh);
+    size_t planted = 0;
+    {
+        UndoGroup g(label.c_str());
+        for (const dtools::PlantPoint& q : e.pts) {
+            if (!AddStick(area, q.x, q.z, q.y, false)) break;
+            if (fresh && planted == 0) {                      // a colour's first stick: pad or road as drawn
+                gfn::StickOp m; m.area = uint8_t(area); m.kind = gfn::kMode; m.road = e.road ? 1 : 0;
+                gfn::Edit(g_areas, m);
+            }
+            planted++;
+        }
+    }
+    if (planted < e.pts.size()) {                             // the game refused one anyway: take back what went in
+        if (planted) { Undo(); g_redo.Clear(); }
+        Say("New %s refused: the game would not take point %zu (too close to a stick, or off the map)%s", col, planted + 1, planted ? "; the others were taken back" : "");
+        return;
+    }
+    stake::Stick* sp; stake::Stick last{};                    // select the last stick planted
+    const int k = StickCount(area) - 1;
+    if (k >= 0 && StickPtr(area, k, &sp) && PeekStick(sp, &last)) { g_pickArea = area; g_pickId = last.id; }
+    Say("%s: %zu sticks planted%s%s (Num0 undoes the whole %s)", label.c_str(), planted, e.value.empty() ? "" : ", ", e.value == "insert" ? "inserted" : e.value.c_str(), e.road ? "road" : "pad");
+}
 // delete a batch: one undo step puts them all back
 static void DeleteMany(const std::vector<selection::StickRef>& refs) {
     if (!CanEdit()) return;
@@ -3542,6 +3593,7 @@ static void MapEdit(const mapview::MapEvent& e) {
     case mapview::MapEvent::Level: ChangeHeights(e.refs, true, e.y); return;
     case mapview::MapEvent::DeleteMany: DeleteMany(e.refs); return;
     case mapview::MapEvent::RampApply: ApplyRamp(); return;
+    case mapview::MapEvent::PlantMany: PlantMany(e); return;
     case mapview::MapEvent::Radius: case mapview::MapEvent::Bank: {
         const auto f = BatchSticks(e.refs, g_lockedColours);
         if (f.size() != 1 || g_design.f[f[0].feature].pad) { Say("Bend: select one road stick"); return; }
@@ -3612,6 +3664,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.editStep = std::clamp(std::round(SettingNum("edit step", 0.1) / 0.02) * 0.02, 0.02, 5.0);
         in.rampArmed = ramp::Armed(g_rampGate, NowSec());  // a big ramp was shown: the second press applies it
         in.locked = g_lockedColours;
+        in.minGap = MinGap();
         in.bend = [](size_t f, size_t p, mapview::MapInput::Bend* out) {   // the selection panel's radius and bank
             if (f >= g_design.f.size() || p >= g_design.f[f].pts.size() || g_design.f[f].pad) return false;
             const stake::Feature& ft = g_design.f[f]; const stake::P& q = ft.pts[p];
