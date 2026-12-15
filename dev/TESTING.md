@@ -1,3 +1,10 @@
+First-person controls planned checks (not yet tried in game; integration pending):
+
+- [ ] W2G-1: Tap selects the target; hold opens the radial menu and release picks a sector.
+- [ ] W2G-2: Verify input is suppressed in vehicles and when UI owns the mouse.
+- [ ] W2G-3: Rebind selection, clear, cycling and height controls and verify conflicts.
+- [ ] W2G-4: Cycle overlapping targets and verify selected colour and ID.
+
 # In-game test checklist
 
 Tick items as you go (`[x]`). Make an F8 dump when something looks wrong and note the item number.
