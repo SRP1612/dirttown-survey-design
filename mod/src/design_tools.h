@@ -228,6 +228,14 @@ inline OnLine NearestOnLine(const std::vector<PlantPoint>& line, double x, doubl
     }
     return r;
 }
+// Road geometry for segment picking, including the closing leg of a loop.
+inline std::vector<PlantPoint> RoadLine(const stake::Feature& f) {
+    std::vector<PlantPoint> line;
+    for (const auto& q : f.pts) line.push_back({q.x, q.z, q.y});
+    if (!f.pad && f.closed && line.size() >= 3) line.push_back(line.front());
+    return line;
+}
+
 // a point inserted on the segment of the line nearest (x, z): the line gets it after point `seg`; returns the new
 // index, -1 (with *why) when it would sit too close to a neighbour or the line is too short
 inline int InsertOnLine(std::vector<PlantPoint>* line, double x, double z, double minGap, std::string* why = nullptr, size_t existing = 0) {
@@ -257,24 +265,26 @@ inline void EvenGrade(std::vector<PlantPoint>* pts) {
 }
 // the line moved sideways by `off` m (left of the direction of travel when positive), corners mitred (bevelled when the
 // miter would be long), heights kept; points that land within the gap of the one before are dropped
-inline Built ParallelOffset(const std::vector<PlantPoint>& line, double off, double minGap) {
+inline Built ParallelOffset(const std::vector<PlantPoint>& line, double off, double minGap, bool closed = false) {
     Built r;
     if (line.size() < 2) { r.why = "Pick a road with at least 2 sticks to offset."; return r; }
     if (!(std::fabs(off) >= minGap)) { r.why = "The offset must be at least the stick gap."; return r; }
     const size_t n = line.size();
-    std::vector<double> nx(n - 1), nz(n - 1);                 // left normals of the segments
-    for (size_t i = 0; i + 1 < n; i++) {
-        const double dx = line[i + 1].x - line[i].x, dz = line[i + 1].z - line[i].z, l = std::hypot(dx, dz);
+    std::vector<double> nx(closed ? n : n - 1), nz(closed ? n : n - 1);                 // left normals of the segments
+    for (size_t i = 0; i < nx.size(); i++) {
+        const size_t j = (i + 1) % n;
+        const double dx = line[j].x - line[i].x, dz = line[j].z - line[i].z, l = std::hypot(dx, dz);
         if (l < 1e-9) { nx[i] = nz[i] = 0; continue; }
         nx[i] = dz / l; nz[i] = -dx / l;
     }
     std::vector<PlantPoint> out;
     for (size_t i = 0; i < n; i++) {
         double ax, az;
-        if (i == 0) { ax = nx[0]; az = nz[0]; }
-        else if (i + 1 == n) { ax = nx[n - 2]; az = nz[n - 2]; }
+        if (!closed && i == 0) { ax = nx[0]; az = nz[0]; }
+        else if (!closed && i + 1 == n) { ax = nx[n - 2]; az = nz[n - 2]; }
         else {
-            const double sx = nx[i - 1] + nx[i], sz = nz[i - 1] + nz[i], k = 1 + (nx[i - 1] * nx[i] + nz[i - 1] * nz[i]);
+            const size_t prev = (i + n - 1) % n;
+            const double sx = nx[prev] + nx[i], sz = nz[prev] + nz[i], k = 1 + (nx[prev] * nx[i] + nz[prev] * nz[i]);
             if (k > 0.35) { ax = sx / k; az = sz / k; }            // miter, at most about 1.7 x the offset
             else { const double l = std::hypot(sx, sz); if (l < 1e-9) { ax = nx[i]; az = nz[i]; } else { ax = sx / l; az = sz / l; } }
         }
@@ -282,7 +292,8 @@ inline Built ParallelOffset(const std::vector<PlantPoint>& line, double off, dou
         if (!out.empty() && std::hypot(q.x - out.back().x, q.z - out.back().z) < minGap) continue;
         out.push_back(q);
     }
-    if (out.size() < 2) { r.why = "The offset road collapses to under 2 sticks (the road bends too tightly for that offset)."; return r; }
+    if (closed && out.size() > 1 && std::hypot(out.front().x - out.back().x, out.front().z - out.back().z) < minGap) out.pop_back();
+    if (out.size() < (closed ? 3u : 2u)) { r.why = "The offset road collapses to under 2 sticks (the road bends too tightly for that offset)."; return r; }
     r.ok = true; r.pts = out;
     return r;
 }
@@ -477,8 +488,9 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
                 const bool end = !f.pad && !f.closed && (i == 0 || i + 1 == n);   // a loop road has no ends
                 double ang = kNaN;
                 if (!f.pad && n >= 2 && c.haveFrom) {
-                    const size_t k = i + 1 < n ? i : i - 1;                     // the road's direction at the stick: the segment after it, else before
-                    const double rx = f.pts[k + 1].x - f.pts[k].x, rz = f.pts[k + 1].z - f.pts[k].z;
+                    const size_t k = i + 1 < n || f.closed ? i : i - 1;
+                    const size_t next = (k + 1) % n;
+                    const double rx = f.pts[next].x - f.pts[k].x, rz = f.pts[next].z - f.pts[k].z;
                     ang = LineAngle(q.x - c.from.x, q.z - c.from.z, rx, rz);
                 }
                 // the target keeps the gap: a point beside the stick, towards the cursor

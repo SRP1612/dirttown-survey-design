@@ -133,6 +133,8 @@ static void TestRoad() {
 
     // parallel offset: a road going north has its left on the west
     std::vector<PlantPoint> north = {{0, 0, 10}, {0, -20, 11}, {0, -40, 12}};
+    auto ring = ParallelOffset({{0,0,0},{20,0,0},{20,20,0},{0,20,0}}, 2, 0.5, true);
+    CHECK(ring.ok && ring.pts.size() == 4 && Near(ring.pts[0].x, -2) && Near(ring.pts[0].z, -2));
     b = ParallelOffset(north, 6, 0.5);
     CHECK(b.ok && b.pts.size() == 3 && Near(b.pts[0].x, -6) && Near(b.pts[1].x, -6) && Near(b.pts[2].z, -40) && Near(b.pts[1].y, 11));
     b = ParallelOffset(north, -6, 0.5);
@@ -203,6 +205,24 @@ static void TestPad() {
 }
 
 static void TestSnaps() {
+    {
+        auto f = World().f[0]; f.pts[2].z = 20;
+        auto open = RoadLine(f);
+        CHECK(open.size() == 3);
+        f.closed = true;
+        auto closed = RoadLine(f);
+        auto hit = NearestOnLine(closed, 20, 10);
+        CHECK(closed.size() == 4 && hit.seg == 2 && Near(hit.x, 20) && Near(hit.z, 10));
+    }
+    {
+        stake::Design loop;
+        loop.f.push_back({"loop", false, {{0,0,0,1,1},{20,0,0,2,2},{20,20,0,3,3}}, 0});
+        loop.f[0].closed = true;
+        SnapCtx lc = Ctx(loop); lc.haveFrom = true; lc.from = {10,20,0};
+        auto hits = FindSnaps(lc, 20, 20);
+        auto stick = Find(hits, SnapKind::Stick);
+        CHECK(stick && Near(stick->angleDeg, 45));
+    }
     const stake::Design d = World();
     SnapCtx c = Ctx(d);
     // free only when snapping is off

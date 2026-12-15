@@ -25,6 +25,15 @@ int main() {
     const auto al = A(F({{0, 0, 10}, {20, 0, 10}, {20, 20, 12}}), 10);
     True("one curved bend", al.bends.size() == 1 && al.bends[0].st == align::Ok && al.bends[0].turn == 1);
     {
+        auto s = bank::Make(al, 4, 20);
+        s.cv[0] = bank::ShiftedBy(s.cv[0], -15);
+        s.closed = true;
+        auto ticks = bank::Ticks(s, 1);
+        bool nearEnd = false;
+        for (const auto& tick : ticks) if (tick.z > 15) nearEnd = true;
+        True("closed runoff draws ticks across seam", nearEnd);
+    }
+    {
         const bank::Surface s = bank::Make(al, 0, 20);
         True("curved", s.Curved());
         Near("level: on the arc at its middle", H(s, 10 + 7.0710678, 10 - 7.0710678), 10.5);

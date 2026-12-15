@@ -861,6 +861,13 @@ Record `road width m` and `bank percent`. Keys: **Ctrl+Num7** `loop road`, **Ctr
       sticks ("move R4 or R2"), never "R0".
 - [ ] LP-17 Multiplayer guest: Ctrl+Num7 / Ctrl+Num1 say only the host can edit; the guest's loops file is unchanged (#24).
 
+- [ ] LP-18 With curves off, snap another road end to the closing edge of a loop; compare an open road edge.
+- [ ] LP-19 Shift+click the closing leg of a loop and check the planted stick's position and loop order.
+- [ ] LP-20 Offset a loop and check both seam corners, the closing leg, and that the copied road is a loop.
+- [ ] LP-21 Start a road near the final loop stick and check its join angle uses the closing leg.
+- [ ] LP-22 Snap to edge from the first and last loop sticks; both should say the loop has no ends. Check a pad and open road end still work.
+- [ ] LP-23 Bank a loop curve with runoff across the seam; bank ticks should continue on both sides of the seam.
+
 ## Wave 5: legend shows locked colours (branch `w5/legend-locks`; built + rig-tested, not yet tried in game)
 
 Lock a colour: right-click its name in the map legend, or "Lock <colour>" in a stick's right-click menu (session only).

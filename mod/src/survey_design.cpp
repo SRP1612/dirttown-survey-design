@@ -2533,7 +2533,8 @@ static void EditKeys(bool have, const double* pos, int action = 0) {
         return;
     }
     if (edgeK) {                                              // a pad stick / road end onto another road's edge (edgesnap.h)
-        if (!ft.pad && pi != 0 && pi + 1 != ft.pts.size()) { Say("Snap to edge: select a pad stick or a road's first or last stick"); return; }
+        if (!ft.pad && ft.closed) { Say("Snap to edge: a loop road has no ends"); return; }
+        if (!edgesnap::CanSnapStick(ft, pi)) { Say("Snap to edge: select a pad stick or a road's first or last stick"); return; }
         const auto h = edgesnap::Nearest(edgesnap::Roads(g_proj, fi), g_roadHalf, q.x, q.z, 30);
         if (!h.ok) { Say("Snap to edge: no road edge within 30 m (another colour's road, road half width %.1f m)", g_roadHalf); return; }
         const auto& to = g_design.f[h.feature];

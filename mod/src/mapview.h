@@ -1561,7 +1561,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
             else {
                 std::vector<PlantPoint> line;
                 for (auto& q : d.f[fi].pts) line.push_back({q.x, q.z, q.y});
-                Built o = ParallelOffset(line, sign * pen.offsetM, minGap);
+                Built o = ParallelOffset(line, sign * pen.offsetM, minGap, d.f[fi].closed);
                 if (o.ok) o = BuildRoad(o.pts, 0, minGap, others);
                 if (!o.ok) PenNote(pen, o.why, pi.now);
                 else {
@@ -1637,8 +1637,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
         double best = pi.reach; int bf = -1; OnLine bo;
         for (size_t fi = 0; fi < d.f.size(); fi++) {
             if (d.f[fi].pad || d.f[fi].area < 0 || ((in.locked >> d.f[fi].area) & 1)) continue;
-            std::vector<PlantPoint> line;
-            for (auto& q : d.f[fi].pts) line.push_back({q.x, q.z, q.y});
+            const auto line = RoadLine(d.f[fi]);
             const OnLine o = NearestOnLine(line, pi.cx, pi.cz);
             if (o.seg >= 0 && o.dist < best) { best = o.dist; bf = int(fi); bo = o; }
         }
