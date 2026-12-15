@@ -730,6 +730,8 @@ static size_t g_stake = kNoStake;
 static int g_pickArea = -1; static uint32_t g_pickId = 0;   // a stick to keep selected across a rebuild (map edits)
 static double g_e0 = 0, g_n0 = 0; static float g_spacing = 0.5f; static int g_radiusIdx = 2;
 // ------------------------------------------------------------------ cut / fill volumes of the design (volumes.h)
+static std::vector<stretches::Stretch> g_stretches; static bool g_stretchesDirty = true;
+static void SaveStretches();
 static mapview::MapState g_map; static bool g_mapOpen = false, g_mapFree = false;
 // volume units (setting "volume units"): cubic metres, or cubic yards
 static bool g_yd3 = false;
@@ -1075,13 +1077,13 @@ static int SetHeights(const std::vector<HeightTo>& to, bool ramp = false, const 
 }
 static int GradeHeights(const stake::Feature& ft, const std::vector<HeightTo>& to, bool marked, double grade, const std::string& label = std::string()) {
     const int changed = SetHeights(to, true, label);
-    if (!session::record) return changed;
     // Read back the entire road once, including the endpoints and ungraded legs.
     Area areas[8]{};
     bool complete = g_areas && ft.area >= 0 && ft.area < 8 && AreasAt(g_areas, areas, true);
     double error = 0;
     std::map<uint32_t, double> target;
     for (const auto& t : to) target[t.id] = t.y;
+    std::vector<stretches::Point> readback;
     std::string profile = "[";
     bool untouched = true;
     for (const auto& q : ft.pts) {
@@ -1092,6 +1094,7 @@ static int GradeHeights(const stake::Feature& ft, const std::vector<HeightTo>& t
             !PeekStick(reinterpret_cast<const stake::Stick*>(a.b) + q.idx, &v) || v.id != q.id) {
             complete = false; break;
         }
+        readback.push_back({q.id, v.x, v.z, v.mark});
         auto it = target.find(q.id);
         if (it == target.end()) untouched &= v.mark == q.y;
         else error = std::max(error, std::fabs(v.mark - it->second));
@@ -1101,6 +1104,19 @@ static int GradeHeights(const stake::Feature& ft, const std::vector<HeightTo>& t
     }
     const bool verified = complete && untouched && !to.empty() && error <= 0.0101;
     const auto& rm = g_map.ramp;
+    if (verified) {
+        long a = marked ? ramp::Find(ft.pts, rm.from) : 0, b = marked ? ramp::Find(ft.pts, rm.to) : long(ft.pts.size())-1;
+        if (a >= 0 && b >= 0) {
+            const int step = a <= b ? 1 : -1;
+            stretches::Stretch stretch{ft.area, ft.pts[a].id, ft.pts[b].id, grade * 100 * step, "", false, {}};
+            char text[128]; const char tag = ft.name.empty() ? '?' : ft.name[0];
+            snprintf(text, sizeof text, "Ramp %c%d-%c%d %+.1f %%", tag, ft.pts[a].n, tag, ft.pts[b].n, stretch.gradePct);
+            stretch.label = text;
+            for (long i=a;;i+=step) { stretch.points.push_back(readback[size_t(i)]); if(i==b) break; }
+            g_stretches.push_back(std::move(stretch)); SaveStretches();
+        }
+    }
+    if (!session::record) return changed;
     evidence::Event("ramp", evidence::Object{}.Add("count", changed).Add("marked", marked)
         .Add("area", ft.area).Add("from", marked ? rm.from : 0).Add("to", marked ? rm.to : 0)
         .Add("complete", complete).Add("untouched", untouched).Raw("profile", profile + "]")
@@ -1428,7 +1444,7 @@ static ULONGLONG g_followAt = 0;                              // FollowSave: re-
 static ULONGLONG g_pruneAt = 0;                               // a save's radii loaded: drop keys for ids it never had, from then
 static bool Exists(const std::string& p) { return !p.empty() && GetFileAttributesW(W(p).c_str()) != INVALID_FILE_ATTRIBUTES; }
 static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std::string() : persave::File(SitesDir(), g_atSite, g_atSave, suffix); }
-static void ResetRadii() { g_radius.clear(); g_bankE.clear(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
+static void ResetRadii() { g_stretches.clear(); g_radius.clear(); g_bankE.clear(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
 static void SaveRadii() {
     session::Timer timer{session::costs.io};
     if (g_radiiFile.empty()) return;                          // the site is not known yet: held until it is
@@ -1439,6 +1455,16 @@ static void SaveRadii() {
     for (auto& kv : g_radius) fprintf(f, "%llu %g\n", (unsigned long long)kv.first, kv.second);
     fclose(f);
     MoveFileExW(W(tmp).c_str(), W(g_radiiFile).c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+static void SaveStretches() {
+    const std::string file = SaveFile("_ramps.txt"); if (file.empty()) return;
+    MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
+    const std::string tmp = file + ".tmp", data = stretches::Serialize(g_stretches);
+    if (FILE* f = stake::Open(tmp, "wb")) { fwrite(data.data(), 1, data.size(), f); fclose(f); MoveFileExW(W(tmp).c_str(), W(file).c_str(), MOVEFILE_REPLACE_EXISTING); }
+}
+static void LoadStretches() {
+    const std::string file = SaveFile("_ramps.txt"); g_stretches.clear(); g_stretchesDirty = true;
+    if (FILE* f = stake::Open(file, "rb")) { std::string data; char buf[4096]; size_t n; while ((n=fread(buf,1,sizeof buf,f))) data.append(buf,n); fclose(f); g_stretches=stretches::Parse(data); }
 }
 // Bend banks (%) go beside the radii, in the sibling <save>_curve_bank.txt ("key bank" lines, the same keys): it
 // follows the radii file wherever that goes (per save, legacy per-map seed, a new game's first save).
@@ -1486,15 +1512,18 @@ static void PruneBends(bendkeys::Mode mode, const char* why) {
     const size_t r = bendkeys::Prune(g_radius, c, mode), b = bendkeys::Prune(g_bankE, c, mode);
     if (r) SaveRadii();
     if (b) SaveBank();
+    if (stretches::Prune(g_stretches, c, mode)) SaveStretches();
     if (r || b) ml->Log(MOD, "curve radii: %zu radius and %zu bank setting(s) dropped for sticks no longer there (%s)", r, b, why);
     if ((r || b) && session::record) evidence::Event("prune_bends", evidence::Object{}.Add("why", why).Add("radii", int(r)).Add("banks", int(b)));
 }
 // the save's radii (a new game: none); a save with no file starts from the old per-map one. Radii set before the
 // site was known are kept on top.
 static void LoadRadii(const std::string& site, const std::string& save) {
-    std::map<uint64_t, double> held, heldBank; if (g_atSite.empty()) { held.swap(g_radius); heldBank.swap(g_bankE); }
+    std::map<uint64_t, double> held, heldBank; std::vector<stretches::Stretch> heldStretches; if (g_atSite.empty()) { held.swap(g_radius); heldBank.swap(g_bankE); heldStretches.swap(g_stretches); }
     g_radius.clear(); g_bankE.clear(); g_atSite = site; g_atSave = save;
     g_radiiFile = SaveFile("_curve_radii.txt");
+    LoadStretches();
+    if (!heldStretches.empty()) { g_stretches.insert(g_stretches.end(), heldStretches.begin(), heldStretches.end()); SaveStretches(); }
     g_pruneAt = GetTickCount64() + 3000;                      // once the sticks read are this save's
     const std::string old = persave::Legacy(SitesDir(), site, "_curve_radii.txt");
     std::string from = save.empty() ? std::string() : g_radiiFile;
@@ -1544,15 +1573,16 @@ static void FollowSave() {
         return;
     case persave::kCarry: {
         const bool fresh = g_atSave.empty();                  // a new game's first save: move its files, not copy
-        const std::string was = g_radiiFile, ownWas = SaveFile("_owners.txt");
+        const std::string was = g_radiiFile, ownWas = SaveFile("_owners.txt"), rampsWas = SaveFile("_ramps.txt");
         g_atSave = save; g_radiiFile = SaveFile("_curve_radii.txt");
         const std::string ownNew = SaveFile("_owners.txt");
         PruneBends(bendkeys::kAbsent, "the game saved");      // the sticks now are the ones saved
         if (!g_radius.empty() || Exists(g_radiiFile) || Exists(persave::Legacy(SitesDir(), g_atSite, "_curve_radii.txt"))) SaveRadii();   // so it is never seeded
-        if (!g_bankE.empty()) SaveBank();                     // the banks go with them
+        if (!g_bankE.empty()) SaveBank();
+        SaveStretches();                     // the banks go with them
         if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
         else if (Exists(ownWas)) CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE);
-        if (fresh) { DeleteFileW(W(was).c_str()); DeleteFileW(W(ownWas).c_str()); if (!BankFile(was).empty()) DeleteFileW(W(BankFile(was)).c_str()); }
+        if (fresh) { DeleteFileW(W(rampsWas).c_str()); DeleteFileW(W(was).c_str()); DeleteFileW(W(ownWas).c_str()); if (!BankFile(was).empty()) DeleteFileW(W(BankFile(was)).c_str()); }
         ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", ev.path.c_str(), g_radius.size(), g_radiiFile.c_str());
         return;
     }
@@ -2630,6 +2660,11 @@ static void Update(uintptr_t site) {
         if (g_stake >= g_design.Stakes()) g_stake = kNoStake;   // stale: none (none stays none)
         if (g_live && g_pruneAt && GetTickCount64() >= g_pruneAt) { g_pruneAt = 0; PruneBends(bendkeys::kFuture, "save loaded"); }
     } else if (g_live) { g_live = false; g_liveSig = 0; }
+    if (g_live && !g_pruneAt) {
+        static uint64_t stretchSig = 0; static size_t stretchCount = 0;
+        uint64_t sig = g_liveSig;
+        if (g_stretchesDirty || sig != stretchSig || stretchCount != g_stretches.size()) { g_stretchesDirty = false; stretchSig = sig; stretchCount = g_stretches.size(); if (stretches::MarkEdited(g_stretches, g_design)) SaveStretches(); }
+    }
     if (g_pickArea >= 0) {                                    // a road re-sorts after a move: keep the moved stick selected
         size_t i = 0;
         for (auto& ft : g_design.f) for (auto& q : ft.pts) { if (ft.area == g_pickArea && q.id == g_pickId) g_stake = i; i++; }
@@ -3725,6 +3760,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         if (!g_undo.Empty()) { undoLab = g_undo.TopLabel(); in.undoLabel = undoLab.c_str(); }
         if (!g_redo.Empty()) { redoLab = g_redo.TopLabel(); in.redoLabel = redoLab.c_str(); }
         in.editStep = std::clamp(std::round(SettingNum("edit step", 0.1) / 0.02) * 0.02, 0.02, 5.0);
+        in.stretches = &g_stretches;
         in.rampArmed = ramp::Armed(g_rampGate, NowSec());  // a big ramp was shown: the second press applies it
         in.locked = g_lockedColours;
         in.minGap = MinGap();

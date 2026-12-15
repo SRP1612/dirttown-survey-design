@@ -98,6 +98,7 @@
 #include "contours.h"
 #include "volumes.h"
 #include "ramp.h"
+#include "stretches.h"
 #include "turn.h"
 #include "selection.h"
 #include "design_tools.h"
@@ -128,6 +129,7 @@ inline double NextTolerance(double value) { int cm = int(std::round(value * 100)
 inline bool MissingCoverage(const vol::Totals& t) { return t.missing > 0; }
 
 struct MapInput {
+    const std::vector<stretches::Stretch>* stretches = nullptr;
     const profile::Road* profileRoad = nullptr;
     size_t profileFeature = size_t(-1);
     int profileArea = -1;
@@ -1966,7 +1968,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 Tip(tip);
                 ImGui::BeginDisabled(!can);
                 if (Tool(toLab, hasTo, full, &used, "Ramp to") && can)
-                    ramp::Put(st.ramp, in.design->f[selFeature].area, in.design->f[selFeature].pts[selPoint].id, true);
+                    { const int area=in.design->f[selFeature].area; if (!st.ramp.from && in.stretches) { uint32_t id=stretches::NextFrom(*in.stretches,area); if (ramp::Find(in.design->f[selFeature].pts,id)>=0) ramp::Put(st.ramp,area,id,false); } ramp::Put(st.ramp, area, in.design->f[selFeature].pts[selPoint].id, true); }
                 ImGui::EndDisabled();
                 snprintf(tip, sizeof tip, "Mark the selected road stick as the end of the ramp (or Ctrl+Shift+click a second stick). FROM and TO keep their heights.");
                 Tip(tip);
@@ -2035,6 +2037,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 auto px = [&](double chain, double y) { return ImVec2(a.x+float(chain/length)*(b.x-a.x), b.y-float((y-lo)/(hi-lo))*(b.y-a.y)); };
                 ImDrawList* dl = ImGui::GetWindowDrawList();
                 dl->AddRectFilled(a,b,IM_COL32(255,252,235,255)); dl->AddRect(a,b,IM_COL32(70,60,45,255));
+                if (in.stretches) for (const auto& stretch : *in.stretches) if (stretch.area==in.profileArea) {
+                    const profile::Road* r=road; double x0=-1,x1=-1; for(const auto& q:r->sticks) { if(q.id==stretch.fromId) x0=q.chain; if(q.id==stretch.toId) x1=q.chain; }
+                    if(x0>=0 && x1>=0) { float left=px(std::min(x0,x1),lo).x, right=px(std::max(x0,x1),lo).x; ImU32 col=stretch.edited?IM_COL32(220,130,30,90):IM_COL32(40,150,70,70); dl->AddRectFilled(ImVec2(left,a.y),ImVec2(right,b.y),col); std::string label=stretch.label+(stretch.edited?" (edited since)":""); dl->AddText(ImVec2(left,a.y+2*k),IM_COL32(70,55,30,255),label.c_str()); }
+                }
                 for (size_t i=1; i<road->samples.size(); ++i) {
                     const auto& u=road->samples[i-1]; const auto& v=road->samples[i];
                     if (u.hasCurrent && v.hasCurrent) {
@@ -2397,8 +2403,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             size_t fi = 0, pi = 0;
             if (io.KeyCtrl && io.KeyShift) {               // Ctrl+Shift+click on a road stick: RAMP FROM, then TO
                 stickEvent(MapEvent::Select, size_t(hover));
-                if (in.design->At(size_t(hover), &fi, &pi) && !in.design->f[fi].pad)
-                    ramp::Click(st.ramp, in.design->f[fi].area, in.design->f[fi].pts[pi].id);
+                if (in.design->At(size_t(hover), &fi, &pi) && !in.design->f[fi].pad) {
+                    const int area=in.design->f[fi].area; const uint32_t selected=in.design->f[fi].pts[pi].id;
+                    if (ramp::Full(st.ramp)) ramp::Clear(st.ramp);
+                    if (!ramp::Any(st.ramp) && in.stretches) { uint32_t id=stretches::NextFrom(*in.stretches,area); if(id!=selected && ramp::Find(in.design->f[fi].pts,id)>=0) ramp::Put(st.ramp,area,id,false); }
+                    ramp::Click(st.ramp, area, selected);
+                }
             } else if (io.KeyCtrl) {                       // Ctrl+click: the stick joins the selection, or leaves it
                 if (lockedHit) { /* locked colours are not selectable */ }
                 else {
@@ -2792,6 +2802,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
 
+        if (in.stretches && in.design) for (const auto& stretch : *in.stretches) for (const auto& road : in.design->f) if (!road.pad && road.area==stretch.area) {
+            long i0=ramp::Find(road.pts,stretch.fromId), i1=ramp::Find(road.pts,stretch.toId); if(i0<0 || i1<0) continue;
+            size_t lo=size_t(std::min(i0,i1)), hi=size_t(std::max(i0,i1)); ImU32 color=stretch.edited?IM_COL32(225,125,25,255):IM_COL32(35,145,65,255); ImVec2 mid(0,0); int count=0;
+            for(size_t i=lo;i<hi;i++) { ImVec2 p0=P(road.pts[i].x,road.pts[i].z), p1=P(road.pts[i+1].x,road.pts[i+1].z); if(Outside(p0,p1,a,b)) continue; if(stretch.edited) Dashed(dl,p0,p1,color,Px(4),9*k,6*k); else dl->AddLine(p0,p1,color,Px(4)); mid.x+=p0.x;mid.y+=p0.y;count++; }
+            if(count) { mid.x/=count;mid.y/=count; std::string label=stretch.label+(stretch.edited?" (edited since)":""); Tag(dl,mid,color,label.c_str(),taken,true); }
+        }
+
         if (const stake::Feature* rf = ramp::Any(st.ramp) ? RampRoad(in, st.ramp) : rvRoad) {   // the ramp range
             const ImU32 rc = kRampMark;
             const bool marked = !rvWhole;
@@ -3167,7 +3184,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (!inSel) {
                             snprintf(lab, sizeof lab, "Ramp from here (%s)##cx1", in.keyRamp);
                             if (item("Start a ramp from here##cx1", road)) ramp::Put(st.ramp, cft.area, cq.id, false);
-                            if (item("End a ramp here##cx2", road)) ramp::Put(st.ramp, cft.area, cq.id, true);
+                            if (item("End a ramp here##cx2", road)) { if (!st.ramp.from && in.stretches) { uint32_t id=stretches::NextFrom(*in.stretches,cft.area); if(ramp::Find(cft.pts,id)>=0) ramp::Put(st.ramp,cft.area,id,false); } ramp::Put(st.ramp, cft.area, cq.id, true); }
                         }
                         snprintf(lab, sizeof lab, "Raise %.2g m##cx3", in.editStep);
                         if (item(lab)) { MapEvent e{MapEvent::Heights}; e.y = in.editStep; e.refs = target; st.events.push_back(e); }
@@ -3322,7 +3339,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 label("RAMP", ramp::Any(st.ramp) ? "one end marked" : "not marked");
                                 first = true;
                                 if (Step("From here##rf", hw3, &first)) ramp::Put(st.ramp, pf.area, pq.id, false);
-                                if (Step("To here##rt", hw3, &first)) ramp::Put(st.ramp, pf.area, pq.id, true);
+                                if (Step("To here##rt", hw3, &first)) { if (!st.ramp.from && in.stretches) { uint32_t id=stretches::NextFrom(*in.stretches,pf.area); if(ramp::Find(pf.pts,id)>=0) ramp::Put(st.ramp,pf.area,id,false); } ramp::Put(st.ramp, pf.area, pq.id, true); }
                                 Tip("Mark this stick as the start / end of the part of the road the ramp grades.");
                             }
                         }

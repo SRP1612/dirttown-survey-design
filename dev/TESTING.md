@@ -748,3 +748,6 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 - W3O-02 ? not yet tried in game: click a profile marker and confirm the map selects the same stick; try a pad or no selection.
 - W3O-03 ? not yet tried in game: drag a marker vertically, then use + and -; verify heights, one undo/redo step per action, and locked colours refuse edits.
 - W3O-04 ? not yet tried in game: change the ground or select another road and confirm the profile refreshes.
+
+- W3O-20 (not yet tried in game): Apply marked and whole-road ramps; verify labelled stretches on the map and profile, and start the next ramp from the previous end.
+- W3O-21 (not yet tried in game): Save, reload, save-as and first-save migration preserve stretches per save; moving, changing or removing a stick and undoing a ramp show edited stretches. Verify guests do not prune them.
