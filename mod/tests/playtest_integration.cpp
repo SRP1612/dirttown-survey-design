@@ -114,7 +114,11 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(!session::ramped && sticks[1].mark == 3 && sticks[2].mark == 6);
     REQUIRE(RampRange(g_design.f[0], 'R'));
     REQUIRE(session::ramped && std::fabs(sticks[1].mark - 1) < 0.001 && std::fabs(sticks[2].mark - 2) < 0.001);
-    Undo();
+    // R1-3c: a locked step is refused atomically, then succeeds after unlock.
+    const size_t undoBefore = g_undo.Size(), redoBefore = g_redo.Size();
+    g_lockedColours = 1; Undo();
+    REQUIRE(g_undo.Size() == undoBefore && g_redo.Size() == redoBefore && sticks[1].mark == 1 && strstr(g_hud.msg, stake::kStickCol[0]));
+    g_lockedColours = 0; Undo();
     REQUIRE(session::undone && sticks[1].mark == 3 && sticks[2].mark == 6);
     session::ramped = false;
     ramp::Put(g_map.ramp, 0, 4, false); ramp::Put(g_map.ramp, 0, 1, true);

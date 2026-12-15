@@ -1194,6 +1194,7 @@ static void UndoRedo(bool redo) {
         if (session::record) evidence::Event(redo ? "redo_empty" : "undo_empty");
         Say(redo ? "Nothing to redo" : "Nothing to undo"); return;
     }
+    for (const auto& w : stack.At(stack.Size() - 1)) if (RefuseLocked(w.area, redo ? "Redo" : "Undo")) return;
     if (!g_areas) { Say("%s: needs live sticks (the step is kept)", redo ? "Redo" : "Undo"); return; }   // else every stick reads as gone and the step is lost
     bool rebuild[8] = {};
     struct Ops {                                              // undo.h's UndoTop: the order, refused plants kept, the id remap
