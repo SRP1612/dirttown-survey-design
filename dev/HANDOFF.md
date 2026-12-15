@@ -43,6 +43,11 @@ Last updated 2026-12-14 (late), 0.8.3 `cd83749` installed; Wave 0 mostly verifie
 - Marked ramp and one-step undo, verified by readback (RR4 ticked). Bank steps 0.5 to 8 % applied as asked.
 - The journal, F8 snapshots and `dev/evidence.py` report work end to end (152 entries, guided panel events).
 
+- Pad trimming (pad max edge m = 20) works: long triangles left out and dashed on the map. Recording costs no
+  measurable time (benchmark vs guided). Undo of Clear All lost 3 sticks the map had dragged closer than the game's
+  0.5 m gap: fixed in `0fee203` (gap.h; drags pushed out, snaps refused, refused undo names the stick).
+  The guided panel's word wrap is fixed in `c6e9876`. Both are installed, not yet tried in game.
+
 ### Wave 0: still open (needs the game)
 
 1. Undo after Clear All and after deleting a bend; selection after moves and undo; controls in a brand-new
