@@ -234,6 +234,26 @@ int main() {
         End();
     }
 
+    {
+        Begin("completion excludes missing ground and honours tolerance and refresh");
+        stake::Design d; d.f = {Rect("pad", 0, 0, 2, 2, 10)};
+        vol::Params p; p.cell = 0.5;
+        vol::Job original, current; original.Start(d, p); current.Start(d, p);
+        auto ground = [](float x, float, float* y) { if (x < 0.5f) { *y = NAN; return true; } *y = x < 1 ? 10.0f : x < 1.5f ? 10.05f : 9.95f; return true; };
+        while (original.Running()) original.Step(Plane(11, 0, 0), 1000);
+        const auto before = original.Result();
+        while (current.Running()) current.Step(ground, 1000);
+        auto r = current.Result();
+        Check("missing quarter", r.total.missing == 4 && r.total.cells == 16);
+        Check("one third complete", std::fabs(r.total.Completion() - 100.0 / 3) < 0.001);
+        Check("cut and fill", r.total.unfinishedCut == 4 && r.total.unfinishedFill == 4);
+        p.tolerance = 0.10; current.Start(d, p); while (current.Running()) current.Step(ground, 1000);
+        Check("all valid complete", current.Result().total.Completion() == 100);
+        Check("original unchanged", original.Result().total.cut == before.total.cut && original.Result().total.cells == before.total.cells && original.Result().total.missing == before.total.missing);
+        Check("classify", vol::Classify(11, 10, .03) == vol::Grade::Cut && vol::Classify(9, 10, .03) == vol::Grade::Fill && vol::Classify(10, 10, .03) == vol::Grade::OnGrade && vol::Classify(NAN, 10, .03) == vol::Grade::Missing);
+        End();
+    }
+
     printf("volumes: %d of %d tests passed\n", g_tests - g_fails, g_tests);
     return g_fails ? 1 : 0;
 }

@@ -121,7 +121,13 @@ inline bool Recent(const ImportItem& it, long long now, long long days = kRecent
     return it.when <= 0 || now <= 0 || now - it.when <= days * 86400;
 }
 
+inline double NextTolerance(double value) { int cm = int(std::round(value * 100)); return (cm >= 50 ? 1 : std::max(1, cm + 1)) / 100.0; }
+inline bool MissingCoverage(const vol::Totals& t) { return t.missing > 0; }
+
 struct MapInput {
+    const vol::Report* originalVolumes = nullptr;
+    const vol::Report* currentVolumes = nullptr;
+    bool volumesReady = false;
     const stake::Design* design = nullptr;
     const std::vector<align::Alignment>* aligns = nullptr;
     size_t selected = size_t(-1);                        // the selected stick, in Design order
@@ -331,6 +337,8 @@ struct MapState {
     double cx = 0, cz = 0, ppm = 0;                      // world point at the middle, pixels per metre
     bool placed = false, follow = true;
     bool contours = true, proposed = false, tint = false, curves = true, tintOrig = false;
+    bool unfinished = false, refreshVolumes = false;
+    double tolerance = 0.03;
     map_perf::Detail detail = map_perf::Detail::Normal;
     float terrainOpacity = 1, designOpacity = 1, annotationOpacity = 1;
     int settleFrames = 0;
@@ -1635,6 +1643,24 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (Tool(detailLabels[int(st.detail)], false, full, &used, "Detail: Normal")) { st.detail = map_perf::Detail((int(st.detail) + 1) % 3); st.egDirty = st.fgDirty = st.cfDirty = true; }
             Tip("Cycle map detail: lower detail uses fewer samples and contour segments.");
             if (Tool("Proposed", st.proposed, full, &used)) st.proposed = !st.proposed; Tip("Design contours (purple): the surface the sticks make.");
+            if (Tool("UNFINISHED", st.unfinished, full, &used)) st.unfinished = !st.unfinished;
+            char tolLabel[40]; snprintf(tolLabel, sizeof tolLabel, "Tolerance: %.0f cm##tol", st.tolerance * 100);
+            if (Tool(tolLabel, false, full, &used, "Tolerance: 50 cm")) { st.tolerance = NextTolerance(st.tolerance); st.refreshVolumes = true; }
+            if (Tool("Refresh quantities", false, full, &used)) st.refreshVolumes = true;
+            if (in.volumesReady && in.currentVolumes && in.originalVolumes) {
+                const auto& c = in.currentVolumes->total; const auto& o = in.originalVolumes->total;
+                ImGui::Text("Site original cut %.0f fill %.0f m3", o.cut, o.fill);
+                ImGui::Text("Remaining cut %.0f fill %.0f net %+.0f m3", c.cut, c.fill, c.Net());
+                if (MissingCoverage(o)) ImGui::Text("Original missing ground %.1f%%", o.MissingPercent());
+                ImGui::Text("Complete %.1f%% | missing %.1f%%", c.Completion(), c.MissingPercent());
+                size_t fi, pi;
+                if (in.design && in.design->At(in.selected, &fi, &pi) && fi < in.currentVolumes->f.size() && fi < in.originalVolumes->f.size()) {
+                    const auto& fc = in.currentVolumes->f[fi]; const auto& fo = in.originalVolumes->f[fi];
+                    ImGui::Text("%s original %.0f / %.0f m3", fc.name.c_str(), fo.cut, fo.fill);
+                    ImGui::Text("Remaining %.0f / %.0f | %.1f%%", fc.cut, fc.fill, fc.Completion());
+                    if (MissingCoverage(fc)) ImGui::Text("Missing ground %.1f%%", fc.MissingPercent());
+                }
+            }
             if (Tool("Cut / fill", st.tint, full, &used)) st.tint = !st.tint; Tip("Tint the design: red = cut (ground above design), blue = fill.");
             if (in.original) {                                 // always there with a capture, so nothing after it moves
                 ImGui::BeginDisabled(!st.tint && !st.cfContours);
@@ -2108,7 +2134,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         st.timer.End(started, st.timer.ground);
         started = st.timer.Start();
         const bool fineDesign = bigLists && ((st.tint && st.shade != ShadeClassic) || st.cfContours);
-        if (!interacting && map_perf::NeedsDesign(st.proposed, st.tint, st.cfContours)) UpdateDesign(st, in, view, span, fineDesign);
+        if (!interacting && map_perf::NeedsDesign(st.proposed, st.tint || st.unfinished, st.cfContours)) UpdateDesign(st, in, view, span, fineDesign);
         st.timer.End(started, st.timer.design);
         started = st.timer.Start();
         const double stepOf[5] = {AutoInterval(span), 0.5, 1, 2, 5};
@@ -2396,6 +2422,18 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         started = st.timer.Start();
         const int tintFirst = dl->VtxBuffer.Size;
         if (st.tint && !interacting) DrawTint(dl, st, in, P, a, b, tintCap, bigLists);
+        if (st.unfinished && !interacting) {
+            const Grid& d = st.design; const double half = d.cell * 0.5;
+            for (int j = 0; j < d.h; ++j) for (int i = 0; i < d.w; ++i) {
+                const float y = d.y[size_t(j) * d.w + i]; double g;
+                if (!std::isfinite(y) || !SampleGround(st, in, false, d.X(i), d.Z(j), &g)) continue;
+                const vol::Grade grade = vol::Classify(g, y, st.tolerance);
+                if (grade != vol::Grade::Cut && grade != vol::Grade::Fill) continue;
+                ImVec2 lo = P(d.X(i) - half, d.Z(j) - half), hi = P(d.X(i) + half, d.Z(j) + half);
+                if (hi.x < a.x || lo.x > b.x || hi.y < a.y || lo.y > b.y) continue;
+                dl->AddRectFilled(lo, hi, grade == vol::Grade::Cut ? IM_COL32(210, 60, 40, 100) : IM_COL32(40, 90, 210, 100));
+            }
+        }
         const float tintAlpha = map_perf::Opacity(st.designOpacity);
         for (int i = tintFirst; i < dl->VtxBuffer.Size; ++i) {
             ImU32& c = dl->VtxBuffer[i].col;

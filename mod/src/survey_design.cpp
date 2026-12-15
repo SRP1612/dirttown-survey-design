@@ -733,7 +733,7 @@ static mapview::MapState g_map; static bool g_mapOpen = false, g_mapFree = false
 static bool g_yd3 = false;
 static double VolU(double m3) { return g_yd3 ? m3 * 1.30795062 : m3; }
 static const char* VolUnit() { return g_yd3 ? "yd\xC2\xB3" : "m\xC2\xB3"; }
-static vol::Job g_vol; static bool g_volOn = false; static uint64_t g_volSig = 0;
+static vol::Job g_vol, g_volCurrent; static vol::Params g_volParams; static bool g_volOn = false; static uint64_t g_volSig = 0;
 static uint64_t DesignSig() {                                  // changes when any stick moves
     uint64_t h = 1469598103934665603ull;
     auto mix = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)p)[i]; h *= 1099511628211ull; } };
@@ -743,7 +743,7 @@ static uint64_t DesignSig() {                                  // changes when a
     return h;
 }
 static void VolumesKey() {
-    if (g_volOn && (g_vol.Running() || DesignSig() == g_volSig)) { g_vol.Cancel(); g_volOn = false; Say("Volumes off"); return; }
+    if (g_volOn && (g_vol.Running() || DesignSig() == g_volSig)) { g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; Say("Volumes off"); return; }
     vol::Params pr; pr.roadHalf = g_roadHalf;
     pr.cutSlope = g_cutSlope; pr.fillSlope = g_fillSlope; pr.maxReach = g_slopeReach;
     // the proposed surface: curved roads along their curves (proj.h), heights banked; elsewhere the game's own
@@ -751,27 +751,28 @@ static void VolumesKey() {
     auto pj = std::make_shared<proj::Projection>(g_proj);
     std::vector<int> areaOf; for (auto& ft : g_design.f) areaOf.push_back(ft.area);
     const bool live = g_live && gfn::g_ok;
-    g_vol.SetExact([pj, areaOf, live](int f, double x, double z, double* y) {
+    vol::Exact exact = [pj, areaOf, live](int f, double x, double z, double* y) {
         if (f < 0) return false;
         if (pj->Height(size_t(f), x, z, y)) return true;
         float h; if (!live || f >= (int)areaOf.size() || areaOf[f] < 0 || !gfn::Height(g_areas, areaOf[f], x, z, &h)) return false;
-        *y = h; return true; });
+        *y = h; return true; };
+    g_vol.SetExact(exact); g_volCurrent.SetExact(exact);
+    pr.tolerance = g_map.tolerance; g_volParams = pr;
     if (!g_vol.Start(g_proj.d, pr)) { Say("Volumes: %s", g_vol.Result().error.empty() ? "nothing to measure" : g_vol.Result().error.c_str()); g_volOn = false; return; }
+    g_volCurrent.Start(g_proj.d, pr);
     g_volOn = true; g_volSig = DesignSig();
     Say("Volumes: measuring cut and fill against the ground...");
 }
 static void StepVolumes(uintptr_t site) {
-    if (!g_volOn || !g_vol.Running()) return;
+    if (!g_volOn) return;
     DtMap m{}; const bool rect = DtMapRect(site, &m);
-    g_vol.Step([&](float x, float z, float* y) {
-        if (rect && (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1)) return false;   // off the map: no ground
-        return OriginalGround(site, x, z, y);                  // the original ground where captured, else now
-    }, 4000, 3.0);
-    if (g_vol.Done()) {
-        const auto& t = g_vol.Result().total;
-        const char* u = g_yd3 ? "yd3" : "m3";
-        Say("Volumes: cut %.0f %s, fill %.0f %s, net %+.0f %s", VolU(t.cut), u, VolU(t.fill), u, VolU(t.Net()), u);
-    }
+    auto inside = [&](float x, float z) { return !rect || (x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1); };
+    if (g_vol.Running()) g_vol.Step([&](float x, float z, float* y) {
+        return inside(x, z) && !g_egOn && g_eg.Result().Valid() && g_eg.Result().Height(x, z, y);
+    }, 2000, 2.0);
+    if (g_volCurrent.Running()) g_volCurrent.Step([&](float x, float z, float* y) {
+        return inside(x, z) && DtGround(site, x, z, y);
+    }, 2000, 2.0);
 }
 
 // ------------------------------------------------------------------ the game's sticks, live
@@ -2493,7 +2494,7 @@ static void ResetDesign() {
     g_impRemoved.clear(); g_impAdded.clear();
     g_clearBusy = false; g_clearOps.clear(); g_clearUndo.clear();
     g_map.Reset(); g_map.edit = g_map.moveAll = g_mapOpen = g_typing = false;
-    g_vol.Cancel(); g_volOn = false; g_volSig = 0;
+    g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volSig = 0;
     session::Reset(); testguide::Reset();
 }
 static void PlaytestSettings() {
@@ -2863,7 +2864,7 @@ static void Update(uintptr_t site) {
       if (any && (!s_any || s_rev != g_egRev || s_y != gr.y.data() || s_n != gr.y.size())) { s_cover = float(gr.Coverage()); s_rev = g_egRev; s_y = gr.y.data(); s_n = gr.y.size(); }
       s_any = any;
       g_hud.egCover = any ? s_cover : -1.f; g_hud.egW = any ? float(gr.Bounds().Width()) : 0; g_hud.egD = any ? float(gr.Bounds().Depth()) : 0; }
-    g_hud.vol = !g_volOn ? 0 : g_vol.Running() ? 1 : 2; g_hud.volProg = g_vol.Progress(); g_hud.volFeatOn = false;
+    g_hud.vol = !g_volOn ? 0 : (g_vol.Running() || g_volCurrent.Running()) ? 1 : 2; g_hud.volProg = g_vol.Progress(); g_hud.volFeatOn = false;
     if (g_volOn) {
         const auto& r = g_vol.Result();
         g_hud.volStale = g_hud.vol == 2 && DesignSig() != g_volSig;
@@ -3634,6 +3635,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         double p[3] = {}; const bool have = ml->PlayerPos(site, p) != 0;
         DtMap m{}; const bool rect = DtMapRect(site, &m);
         mapview::MapInput in;
+        in.originalVolumes = &g_vol.Result(); in.currentVolumes = &g_volCurrent.Result();
+        in.volumesReady = g_volOn && g_vol.Done() && g_volCurrent.Done();
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
@@ -3684,6 +3687,10 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             return DtGround(site, x, z, y);
         };
         mapview::Draw(g_map, in, &g_mapOpen);
+        if (g_map.refreshVolumes) {
+            g_map.refreshVolumes = false;
+            if (g_volOn && DesignSig() == g_volSig) { g_volParams.tolerance = g_map.tolerance; g_volCurrent.Start(g_proj.d, g_volParams); }
+        }
         for (const mapview::MapEvent& e : g_map.events) MapEdit(e);
     } else if (g_map.edit || g_map.moveAll) mapview::LeaveEdit(g_map);   // closed by the key or a new site: EDIT off too
     MapMouse();
@@ -3948,11 +3955,12 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         if (h.vol) {
             Rule();
             if (h.vol == 1) { snprintf(v, sizeof v, "%.0f %%", h.volProg * 100); Gauge("VOLUMES", h.volProg, v, Col(kRed, 0.75f), 110); }
-            snprintf(v, sizeof v, "%.0f %s", VolU(h.cut), VolUnit()); Row(dl, "CUT", v, kRed);
-            snprintf(v, sizeof v, "%.0f %s", VolU(h.fill), VolUnit()); Row(dl, "FILL", v, IM_COL32(40, 80, 160, 255));
+            snprintf(v, sizeof v, "%.0f %s", VolU(h.cut), VolUnit()); Row(dl, "ORIGINAL CUT", v, kRed);
+            snprintf(v, sizeof v, "%.0f %s", VolU(h.fill), VolUnit()); Row(dl, "ORIGINAL FILL", v, IM_COL32(40, 80, 160, 255));
             const double net = h.cut - h.fill;
             snprintf(v, sizeof v, "%+.0f %s %s", VolU(net), VolUnit(), net > 0.5 ? "spare" : net < -0.5 ? "short" : "");
-            Row(dl, "NET", v);
+            Row(dl, "ORIGINAL NET", v);
+            if (h.vol == 2) { const auto& c = g_volCurrent.Result().total; snprintf(v, sizeof v, "cut %.0f fill %.0f %s", VolU(c.cut), VolU(c.fill), VolUnit()); Row(dl, "REMAINING", v); snprintf(v, sizeof v, "%.1f %% (missing %.1f %%)", c.Completion(), c.MissingPercent()); Row(dl, "COMPLETE", v); }
             if (h.volFeatOn) { snprintf(v, sizeof v, "cut %.0f  fill %.0f %s", VolU(h.fcut), VolU(h.ffill), VolUnit()); Row(dl, h.volFeat, v); }
             if (h.volMissing) { char w[96]; snprintf(w, sizeof w, "%zu cells had no ground reading (off the map?)", h.volMissing); Note(w); }
             if (h.volClipped) { char w[96]; snprintf(w, sizeof w, "side slopes cut off at %g m (%zu cells): more earthwork past that", g_slopeReach, h.volClipped); Note(w); }

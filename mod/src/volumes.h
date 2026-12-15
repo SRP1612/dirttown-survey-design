@@ -25,7 +25,15 @@ using Ground = std::function<bool(float x, float z, float* y)>;
 // optional: the exact design height of a feature at (x, z) (the game's own surface); false = keep the mod's
 using Exact = std::function<bool(int feature, double x, double z, double* y)>;
 
+enum class Grade { Missing, OnGrade, Cut, Fill };
+inline Grade Classify(double ground, double design, double tolerance) {
+    if (!std::isfinite(ground) || !std::isfinite(design)) return Grade::Missing;
+    const double d = ground - design;
+    return std::fabs(d) <= tolerance ? Grade::OnGrade : d > 0 ? Grade::Cut : Grade::Fill;
+}
+
 struct Params {
+    double tolerance = 0.03;
     double cell = 0.5;          // grid size, m
     double roadHalf = 4;        // the road's flat top either side of the centreline, m (the mod's "road half width")
     double cutSlope = 0;        // side slope in cut, run:rise; 0 = none
@@ -40,6 +48,9 @@ struct Totals {
     double maxCut = 0, maxFill = 0;         // m
     double cutTonnes = 0, fillTonnes = 0;   // cut / fill x density (no bulking or compaction)
     size_t cells = 0;                       // footprint cells
+    size_t onGrade = 0, unfinishedCut = 0, unfinishedFill = 0;
+    double Completion() const { return cells > missing ? 100.0 * onGrade / (cells - missing) : 0; }
+    double MissingPercent() const { return cells ? 100.0 * missing / cells : 0; }
     size_t missing = 0;                     // footprint cells with no ground reading (not in cut / fill)
     size_t missingBand = 0;                 // cells beside the footprint (slope reach) with no ground reading
     size_t clipped = 0;                     // slope cells still not daylighted at maxReach: volumes are short
@@ -124,6 +135,7 @@ private:
     static Params Sane(Params p) {
         const Params def;
         auto fix = [](double v, double d, double lo, double hi) { return std::isfinite(v) ? std::clamp(v, lo, hi) : d; };
+        p.tolerance = fix(p.tolerance, def.tolerance, 0.01, 0.50);
         p.cell = fix(p.cell, def.cell, 0.1, 10);
         p.roadHalf = fix(p.roadHalf, def.roadHalf, 0, 100);
         p.cutSlope = fix(p.cutSlope, 0, 0, 20);
@@ -318,8 +330,15 @@ private:
         if (s_.Top(x, z, ids, n, &f, &y)) {
             Totals& t = r_.f[f];
             t.cells++; t.area += a;
-            if (Surface::Read(ground, x, z, &g, used)) Add(t, g - y, a);
-            else t.missing++;
+            if (Surface::Read(ground, x, z, &g, used)) {
+                Add(t, g - y, a);
+                switch (Classify(g, y, p.tolerance)) {
+                    case Grade::OnGrade: ++t.onGrade; break;
+                    case Grade::Cut: ++t.unfinishedCut; break;
+                    case Grade::Fill: ++t.unfinishedFill; break;
+                    default: ++t.missing; break;
+                }
+            } else t.missing++;
             return;
         }
         Surface::Edge e;
@@ -339,6 +358,7 @@ private:
             s.cut += f.cut; s.fill += f.fill; s.area += f.area; s.slopeArea += f.slopeArea;
             s.cutTonnes += f.cutTonnes; s.fillTonnes += f.fillTonnes;
             s.maxCut = std::max(s.maxCut, f.maxCut); s.maxFill = std::max(s.maxFill, f.maxFill);
+            s.onGrade += f.onGrade; s.unfinishedCut += f.unfinishedCut; s.unfinishedFill += f.unfinishedFill;
             s.cells += f.cells; s.missing += f.missing; s.missingBand += f.missingBand; s.clipped += f.clipped;
         }
         r_.total = s;

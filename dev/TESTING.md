@@ -722,3 +722,6 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
       a message and plants nothing.
 - [ ] W2-8. **Grouped undo/redo**: after a generated road or pad, one **Num0** undoes it all ("New Green pad (4)")
       and redo brings it all back.
+
+- **Remaining cut/fill ? not yet tried in game:** capture original ground, grade part of a site, refresh quantities and check original, remaining and missing coverage for the site and selected colour.
+- **Grade completion ? not yet tried in game:** change tolerance and toggle UNFINISHED; check cut and fill highlights and missing coverage against the graded site.

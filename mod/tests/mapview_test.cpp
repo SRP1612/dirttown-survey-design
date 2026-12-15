@@ -1450,6 +1450,9 @@ static void TestPenBlocked() {
 int main() {
     {
         mapview::MapState defaults;
+        CHECK(!defaults.unfinished && Near(defaults.tolerance, 0.03));
+        CHECK(Near(mapview::NextTolerance(defaults.tolerance), 0.04) && Near(mapview::NextTolerance(0.50), 0.01));
+        vol::Totals coverage; CHECK(!mapview::MissingCoverage(coverage)); coverage.missing = 1; CHECK(mapview::MissingCoverage(coverage));
         CHECK(defaults.contours && defaults.curves && !defaults.proposed && !defaults.tint && !defaults.cfContours);
         CHECK(defaults.detail == map_perf::Detail::Normal);
         CHECK(defaults.terrainOpacity == 1 && defaults.designOpacity == 1 && defaults.annotationOpacity == 1);
