@@ -618,12 +618,17 @@ A track or a ring road can be one colour. Lay its sticks round the loop, select 
 **Ctrl+Num7**. The road closes from its last stick back to its first, and every stick becomes a bend.
 
 - **Order:** the sticks are linked in the order you **placed** them. If that order crosses itself, the mod takes
-  the shortest way round instead and says so. **Shift+Ctrl+Num7** tidies the order like that at any time.
-- **Fixing one stick:** **Ctrl+Num1** swaps the selected stick with the next one round the loop. The numbers
-  (`B1`, `B2` ...) show the order.
+  the shortest way round instead and says so.
+- **Tidy:** **Ctrl+Num7** on a road that is already a loop re-sorts it to the shortest way round.
+- **Moving sticks** never re-sorts a loop: each stick keeps its place in the order, however close it comes to
+  another. (On an ordinary road the game re-links the sticks by distance after every move.)
+- **Fixing one stick:** **Ctrl+Num1** swaps the selected stick with the next one round the loop, so the road runs
+  to the other one first. Use it when a stick is linked in the wrong place, e.g. a figure eight. The numbers
+  (`R1`, `R2` ...) show the order.
 - **Adding and deleting:** a stick you add later goes between its two nearest neighbours on the loop. A deleted
   stick leaves the order.
-- **Off again:** **Ctrl+Num7** on a loop makes it an ordinary road again (the game's order).
+- **Off again:** press **Ctrl+Num7** twice within 4 seconds on a loop (the first press tidies it) to make it an
+  ordinary road again (the game's order).
 - A loop has no first or last stick, so **Num/** on its own does not ramp it. Mark **RAMP FROM** and **TO** on the
   map to ramp part of it. Other roads can still join a loop with a junction.
 - The order is kept per save in `site_data\<site>\<save>_loops.txt`, beside the curve radii.

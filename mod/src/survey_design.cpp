@@ -2143,11 +2143,19 @@ static bool RampRange(const stake::Feature& ft, char tag) {
     return true;
 }
 
-// Loop roads (loop.h): "loop road" (Ctrl+Num7) makes the selected stick's road a loop, in the order its sticks were
-// placed (tidied to the shortest loop when that order crosses itself), or an ordinary road again; with Shift it
-// tidies the loop's order. "loop stick later" (Ctrl+Num1) swaps the selected stick with the next one round the loop.
-// The order is the mod's, kept per save; the machines grade to it through the blade hook (blades follow curves).
-static void LoopKey(const stake::Feature& ft, const stake::P& q, bool tidy, bool later) {
+// Loop roads (loop.h). "loop road" (Ctrl+Num7): on a road, makes it a loop in the order its sticks were placed
+// (the shortest way round when that order crosses itself); on a loop, tidies it to the shortest way round, and a
+// second press within 4 s makes it an ordinary road again. No Shift: with Num Lock on, Shift+Num7 reaches Windows as
+// Home with Shift let go, so it would read as a plain Ctrl+Num7. "loop stick later" (Ctrl+Num1) swaps the selected
+// stick with the next one round the loop. The order is the mod's, kept per save; the machines grade to it through
+// the blade hook (blades follow curves).
+static void LoopEvent(const char* what, const stake::Feature& ft, size_t sticks, int crossed, double len) {
+    ml->Log(MOD, "loop road: %s %s (%zu sticks, %d crossing(s), %.0f m round)", ft.name.c_str(), what, sticks, crossed, len);
+    evidence::Event("loop", evidence::Object{}.Add("action", what).Add("area", ft.area).Add("sticks", int(sticks))
+        .Add("crossings", crossed).Add("length_m", len));
+}
+static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
+    static int s_offArea = -1; static ULONGLONG s_offUntil = 0;          // armed: the next press makes it a road again
     const char tag = ft.name.empty() ? '?' : ft.name[0];
     if (!g_live) { Say("Loop roads work on the game's sticks: set stakeout from = sticks"); return; }
     if (ft.pad) { Say("Loop: select a stick of a road (%s is a pad)", ft.name.c_str()); return; }
@@ -2156,33 +2164,49 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool tidy, bool
     std::vector<loop::Pt> lp(ft.pts.size());                  // in the game's list order: the order they were placed
     for (auto& p : ft.pts) if (p.idx >= 0 && size_t(p.idx) < lp.size()) lp[size_t(p.idx)] = {p.x, p.z, p.id};
     g_pickArea = a; g_pickId = q.id;                          // the road re-sorts: keep this stick selected
-    auto followNote = []() { return g_follow ? "" : ". Turn on blades follow curves (NumPlus) so the machines grade it"; };
+    auto followNote = []() { return g_follow ? "" : ". Turn on blades follow curves (Num+) so the machines grade it"; };
     if (later) {
         if (!ft.closed) { Say("Loop: %s is not a loop (Ctrl+Num7 makes it one)", ft.name.c_str()); return; }
         std::vector<uint32_t> ids = g_loops.ids[a];
-        if (!loop::Later(ids, q.id)) return;
+        size_t at = ids.size(); for (size_t i = 0; i < ids.size(); i++) if (ids[i] == q.id) at = i;
+        if (at == ids.size() || !loop::Later(ids, q.id)) return;
+        const size_t nx = (at + 1) % ft.pts.size();
         g_loops.ids[a] = ids; SaveLoops();
         std::vector<size_t> o = loop::Order(lp, ids);
         const int x = loop::Crossings(lp, o);
-        Say("%c%d moved one place later round the loop%s", tag, q.n, x ? " (the loop crosses itself: Shift+Ctrl+Num7 tidies it)" : "");
+        Say("Loop order: %c%d and %c%d swapped places, so the road now runs to the other one first%s", tag, q.n, tag, ft.pts[nx].n,
+            x ? ". It crosses itself now: Ctrl+Num7 tidies it" : "");
+        LoopEvent("swap", ft, o.size(), x, loop::Length(lp, o));
         return;
     }
-    if (ft.closed && !tidy) {
-        g_loops.on[a] = false; g_loops.ids[a].clear(); SaveLoops();
-        Say("%s is an ordinary road again: the game links its sticks (end to end, farthest apart)", ft.name.c_str());
+    if (ft.closed) {
+        if (s_offArea == a && GetTickCount64() < s_offUntil) {   // the second press: an ordinary road again
+            s_offArea = -1;
+            g_loops.on[a] = false; g_loops.ids[a].clear(); SaveLoops();
+            Say("%s is an ordinary road again: the game links its sticks (end to end, from the two farthest apart)", ft.name.c_str());
+            LoopEvent("off", ft, ft.pts.size(), 0, 0);
+            return;
+        }
+        std::vector<size_t> o = loop::Tidy(lp);
+        const bool same = loop::Ids(lp, o) == g_loops.ids[a];
+        g_loops.ids[a] = loop::Ids(lp, o); SaveLoops();
+        s_offArea = a; s_offUntil = GetTickCount64() + 4000;
+        Say("%s loop %s: the shortest way round its %zu sticks, %.0f m. Press Ctrl+Num7 again within 4 s to make it an ordinary road",
+            ft.name.c_str(), same ? "already tidy" : "tidied", o.size(), loop::Length(lp, o));
+        LoopEvent(same ? "tidy (no change)" : "tidy", ft, o.size(), loop::Crossings(lp, o), loop::Length(lp, o));
         return;
     }
     if (ft.pts.size() < 3) { Say("Loop: %s needs 3 or more sticks", ft.name.c_str()); return; }
     std::vector<size_t> o = loop::Order(lp, {});
     const int crossed = loop::Crossings(lp, o);
-    const bool tidied = tidy || crossed > 0;
-    if (tidied) o = loop::Tidy(lp);
+    if (crossed) o = loop::Tidy(lp);
     g_loops.on[a] = true; g_loops.ids[a] = loop::Ids(lp, o); SaveLoops();
+    s_offArea = -1;
     const double len = loop::Length(lp, o);
-    if (tidy && ft.closed) Say("%s loop tidied: the shortest way round its %zu sticks, %.0f m%s", ft.name.c_str(), o.size(), len, followNote());
-    else if (tidied) Say("%s is a loop: the order you placed them crossed itself %d time(s), so it takes the shortest way round (%zu sticks, %.0f m). Ctrl+Num1 moves a stick one place later%s",
-                         ft.name.c_str(), crossed, o.size(), len, followNote());
+    if (crossed) Say("%s is a loop: the order you placed them crossed itself %d time(s), so it takes the shortest way round (%zu sticks, %.0f m)%s",
+                     ft.name.c_str(), crossed, o.size(), len, followNote());
     else Say("%s is a loop: %zu sticks in the order you placed them, %.0f m round%s", ft.name.c_str(), o.size(), len, followNote());
+    LoopEvent(crossed ? "on (tidied)" : "on", ft, o.size(), crossed, len);
 }
 
 static void EditKeys(bool have, const double* pos) {
@@ -2209,7 +2233,7 @@ static void EditKeys(bool have, const double* pos) {
     if (!g_design.At(g_stake, &fi, &pi)) { Say("Select a stake first (next / nearest stake, or click one on the map)"); return; }
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
     char tag = ft.name.empty() ? '?' : ft.name[0];
-    if (loopK || laterK) { LoopKey(ft, q, loopK && shiftDown, laterK && !loopK); return; }
+    if (loopK || laterK) { LoopKey(ft, q, laterK && !loopK); return; }
     if (!(rup || rdn || bup || bdn)) {
         if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
         if (undoK) { Undo(); return; }
@@ -3340,7 +3364,7 @@ static void KeysCard(float x, float y) {
         {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
         {"", "curve bank up", "bend bank +0.5 %"}, {"", "curve bank down", "bend bank -0.5 %"}, {"", "place curve sticks", "sticks on every ring"},
         {"", "bake bank to pad", "bake bank to a pad"},
-        {"", "loop road", "loop road on / off (+Shift: tidy)"}, {"", "loop stick later", "loop: stick one place later"},
+        {"", "loop road", "loop road on / tidy (twice: off)"}, {"", "loop stick later", "loop: swap with next stick"},
         {"", "follow curves", "blades follow curves"},
         {"OTHER", "show map", "map window"}, {"", "volumes", "cut / fill"}, {"", "export design", "export / share file"},
         {"", "import design", "import a shared design"},

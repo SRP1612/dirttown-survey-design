@@ -8,8 +8,9 @@
 - **Loop roads** *(experimental)*: **Ctrl+Num7** makes the selected stick's road a closed loop. The game links a
   road's sticks from the two farthest apart, so a ring of sticks in one colour used to cut across the middle or
   veer off. A loop is linked by the mod instead, in the order its sticks were placed, last stick back to the first,
-  with a curve at every stick. With blades follow curves on, the machines grade to the loop. **Shift+Ctrl+Num7**
-  tidies the order to the shortest way round; **Ctrl+Num1** moves one stick a place later. A stick added later goes
+  with a curve at every stick. With blades follow curves on, the machines grade to the loop. **Ctrl+Num7** on a
+  loop tidies the order to the shortest way round (twice within 4 s: an ordinary road again); **Ctrl+Num1** swaps
+  a stick with the next one. Moving sticks never re-sorts a loop. A stick added later goes
   between its nearest neighbours on the loop. Kept per save (`<save>_loops.txt` beside the curve radii).
 - **Blades follow curves is on by default:** the game's grade-hold button alone now follows the mod's curves,
   banks and loops; **Numpad +** switches back to the game's straight lines between sticks. A saved `off` in
