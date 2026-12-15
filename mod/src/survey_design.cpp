@@ -997,7 +997,7 @@ static std::string g_gapNote;                              // MoveStick pushed t
 // to the game's minimum gap from every other stick; else (the snaps, which must land on their spot) refused there.
 // *outX / *outZ: where it went.
 static bool MoveStick(int area, int idx, double x, double z, double height, uint32_t id = 0, bool nudge = true,
-                      double* outX = nullptr, double* outZ = nullptr) {
+                      double* outX = nullptr, double* outZ = nullptr, bool skipGap = false) {   // skipGap: a batch move checked the gap already (selection.h PlanMove)
     g_moveSaid = false; g_gapNote.clear();
     if (!CanEdit()) return false;
     if ((idx = FindStick(area, idx, id)) < 0) return false;
@@ -1005,7 +1005,7 @@ static bool MoveStick(int area, int idx, double x, double z, double height, uint
     if (!StickPtr(area, idx, &p) || !PeekStick(p, &cur)) return false;
     if (!std::isfinite(x) || !std::isfinite(z) || std::fabs(x) >= 1e5 || std::fabs(z) >= 1e5) return false;
     if (std::isfinite(height) && std::fabs(height) >= 1e4) return false;
-    {
+    if (!skipGap) {
         std::vector<int> ar;
         const auto others = OtherSticks(area, cur.id, &ar);
         const double mg = MinGap(); int hit = -1;
@@ -1247,7 +1247,7 @@ static bool AddStick(int area, double x, double z, double y, bool sayIt = true) 
 }
 // Removes a stick (area, index in the game's list: P::idx, not n) through the game; undo plants it back at its place and height
 // shown: the stick's number as the map shows it (P::n), 0 = say its place in the game's list
-static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0) {
+static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0, bool sayIt = true) {
     if (!CanEdit()) return false;
     if (!g_live || !gfn::g_edit) { Say("Delete stick: needs live sticks and the game's stick edit"); return false; }
     if ((idx = FindStick(area, idx, id)) < 0) { Say("Delete stick: it is gone"); return false; }
@@ -1258,7 +1258,7 @@ static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0) {
     Was w = Removed(area, idx, cur); PushUndoV({w}, "Delete");
     if (session::record) evidence::Event("delete", evidence::Object{}.Add("area", area).Add("id", cur.id)
         .Add("radius", w.radius).Add("bank", w.bank).Add("from", w.from).Add("to", w.to));
-    Say("%s stick %d deleted (undo puts it back)", stake::kStickCol[area & 7], shown > 0 ? shown : idx + 1);
+    if (sayIt) Say("%s stick %d deleted (undo puts it back)", stake::kStickCol[area & 7], shown > 0 ? shown : idx + 1);
     return true;
 }
 
@@ -2142,6 +2142,8 @@ static void TypeKeys() {
 // "grade road" with a ramp range marked on the map (RAMP FROM / TO, ramp.h): only the sticks between the two, on an
 // even slope by distance along the road; the two marked sticks and the rest of the road keep their heights; one undo
 // step. False when no range is marked on this road (the whole road ramps as before).
+static ramp::Gate g_rampGate;                                 // a big ramp shown once, applied the second time (ramp.h)
+static double NowSec() { return double(GetTickCount64()) / 1000.0; }
 static bool RampRange(const stake::Feature& ft, char tag) {
     ramp::Mark& rm = g_map.ramp;
     if (g_map.site != (uint64_t)g_site) ramp::Clear(rm);       // marked on another load, the map shut since
@@ -2150,16 +2152,85 @@ static bool RampRange(const stake::Feature& ft, char tag) {
     if (!ramp::Full(rm)) { Say("Ramp: mark the %s too on the map (RAMP %s, or Ctrl+click), or CLEAR the mark", rm.from ? "end" : "start", rm.from ? "TO" : "FROM"); return true; }
     const long a = ramp::Find(ft.pts, rm.from), b = ramp::Find(ft.pts, rm.to);
     if (a < 0 || b < 0) { ramp::Clear(rm); Say("Ramp: a marked stick is gone; mark FROM and TO again"); return true; }
-    const ramp::Plan pl = ramp::Make(ft.pts, size_t(a), size_t(b));
-    if (!pl.ok) { Say("Ramp: %s", pl.why); return true; }
+    const ramp::Preview pv = ramp::Make2(ft.pts, size_t(a), size_t(b));
+    const ramp::Plan& pl = pv.plan;
+    if (!pv.ok) { Say("Ramp: %s", pv.why); return true; }
+    // the plan is on the map (labels beside the sticks); a stick that would move over 3 m: press again to apply
+    if (!ramp::Allow(g_rampGate, ft.area, rm.from, rm.to, pv.between, pv.maxMove, NowSec())) {
+        Say("Ramp %c%d to %c%d would move a stick %.2f m (the plan is on the map). Press again within 20 s to apply, or CLEAR the marks",
+            tag, ft.pts[pl.lo].n, tag, ft.pts[pl.hi].n, pv.maxMove);
+        return true;
+    }
     std::vector<HeightTo> to;
     for (auto& t : pl.to) to.push_back(To(ft.area, ft.pts[t.first], t.second));
-    const int n = GradeHeights(ft, to, true, pl.Grade());
+    char lab[64]; snprintf(lab, sizeof lab, "Ramp %c%d-%c%d", tag, ft.pts[pl.lo].n, tag, ft.pts[pl.hi].n);
+    const int n = GradeHeights(ft, to, true, pl.Grade(), lab);
     Say("%s %c%d to %c%d ramped %.2f to %.2f (%+.1f%%): %d stick(s) changed", ft.name.c_str(), tag, ft.pts[pl.lo].n, tag, ft.pts[pl.hi].n,
         pl.y0, pl.y1, pl.Grade() * 100, n);
     return true;
 }
 
+// the ramp key (and the map's APPLY RAMP): the marked range of the road, else an even slope from the road's first stick
+// to its last. A change over 3 m is only shown the first time (the plan is on the map): the same ask again applies it.
+static void GradeRoad(const stake::Feature& ft, char tag) {
+    if (RampRange(ft, tag)) return;                           // ... only between the map's RAMP FROM / TO sticks
+    if (ft.pad || ft.pts.size() < 3) { Say("Grade road: needs a road of 3 or more sticks (pads: use level)"); return; }
+    const ramp::Preview pv = ramp::MakeWhole(ft.pts);         // a road's points are in the game's link order already
+    if (!pv.ok) return;
+    if (!ramp::Allow(g_rampGate, ft.area, 0, 0, pv.between, pv.maxMove, NowSec())) {
+        Say("%s would move a stick %.2f m (the plan is on the map). Press again within 20 s to apply", ft.name.c_str(), pv.maxMove);
+        return;
+    }
+    std::vector<HeightTo> to;
+    for (auto& t : pv.plan.to) to.push_back(To(ft.area, ft.pts[t.first], t.second));
+    const int n = GradeHeights(ft, to, false, pv.plan.Grade(), "Ramp " + ft.name);
+    Say("%s graded %.2f to %.2f (%+.1f%%): %d stick(s) changed", ft.name.c_str(), pv.plan.y0, pv.plan.y1, pv.plan.Grade() * 100, n);
+}
+// a bend's radius one round number up / down (the curve radius keys, and the selection panel's buttons)
+static void BendRadiusStep(size_t fi, size_t pi, bool up) {
+    const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
+    const char tag = ft.name.empty() ? '?' : ft.name[0];
+    {
+        const align::Bend* b = nullptr;
+        for (auto& a : g_align) if (a.feature == fi) for (auto& x : a.bends) if (x.n == q.n) b = &x;
+        if (!b) { Say("Curve radius: select a road stick with a stick either side (a bend)"); return; }
+        static const double R[] = {3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200};
+        double cur = b->want, to = cur;
+        if (up) { for (double r : R) if (r > cur + 1e-6) { to = r; break; } }
+        else for (int i = int(sizeof R / sizeof *R) - 1; i >= 0; i--) if (R[i] < cur - 1e-6) { to = R[i]; break; }
+        g_radius[BendKey(ft.area, fi, q)] = to; SaveRadii();
+        Say("%c%d curve radius %g m", tag, q.n, to);
+        return;
+    }
+}
+// a bend's bank 0.5 % up / down (the curve bank keys, and the selection panel's buttons)
+static void BendBankStep(size_t fi, size_t pi, bool up) {
+    const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
+    const char tag = ft.name.empty() ? '?' : ft.name[0];
+    {
+        const align::Bend* b = nullptr;
+        for (auto& a : g_align) if (a.feature == fi) for (auto& x : a.bends) if (x.n == q.n) b = &x;
+        if (!b) { Say("Bank: select a road stick with a stick either side (a bend)"); return; }
+        if (b->st != align::Ok && b->st != align::Reduced) { Say("Bank: %c%d has no curve to bank (%s)", tag, q.n, b->note.empty() ? "straight" : b->note.c_str()); return; }
+        int how = kBankDefault;
+        const double cur = BendBank(ft.area, fi, q, b->R, &how);
+        if (!up && how == kBankSet && cur <= 1e-9) {          // down again at a set 0 %: the bend goes back to auto / the default
+            g_bankE.erase(BendKey(ft.area, fi, q)); SaveBank();
+            const double back = BendBank(ft.area, fi, q, b->R, &how);
+            if (how == kBankAuto) Say("%c%d bank back to auto: %.1f%% at %g km/h (R %.1f)", tag, q.n, back, g_speed, b->R);
+            else Say("%c%d bank back to the default: %.1f%% (bank percent; set a design speed for auto)", tag, q.n, back);
+            return;
+        }
+        const double requested = std::round(cur / 0.5) * 0.5 + (up ? 0.5 : -0.5);
+        const double to = std::clamp(requested, 0.0, 20.0);
+        if (session::record) evidence::Event("bank", evidence::Object{}.Add("requested", requested).Add("applied", to).Add("id", q.id).Add("area", ft.area));
+        g_bankE[BendKey(ft.area, fi, q)] = to; SaveBank();
+        const double half = g_roadWidth * 0.5;
+        if (to > 0) Say("%c%d bank %.1f%%: outside edge +%.0f cm, inside -%.0f cm at %g m wide (R %.1f)", tag, q.n, to, to * half, to * half, g_roadWidth, b->R);
+        else Say("%c%d bank 0%%: level across (bank down again: back to %s)", tag, q.n, g_speed > 0 ? "auto" : "the default");
+        return;
+    }
+}
 static void EditKeys(bool have, const double* pos) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
     const bool up = ml->KeyPressed(MOD, "raise stake") && !ctrlDown, down = ml->KeyPressed(MOD, "lower stake") && !ctrlDown;
@@ -2220,41 +2291,8 @@ static void EditKeys(bool have, const double* pos) {
                 to.name.c_str(), h.atEnd ? " (at its end)" : "", h.y);
         return;
     }
-    if (rup || rdn) {                                         // a bend's radius, from a list of round numbers
-        const align::Bend* b = nullptr;
-        for (auto& a : g_align) if (a.feature == fi) for (auto& x : a.bends) if (x.n == q.n) b = &x;
-        if (!b) { Say("Curve radius: select a road stick with a stick either side (a bend)"); return; }
-        static const double R[] = {3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200};
-        double cur = b->want, to = cur;
-        if (rup) { for (double r : R) if (r > cur + 1e-6) { to = r; break; } }
-        else for (int i = int(sizeof R / sizeof *R) - 1; i >= 0; i--) if (R[i] < cur - 1e-6) { to = R[i]; break; }
-        g_radius[BendKey(ft.area, fi, q)] = to; SaveRadii();
-        Say("%c%d curve radius %g m", tag, q.n, to);
-        return;
-    }
-    if (bup || bdn) {                                         // a bend's bank, in 0.5 % steps from 0 to 20 %
-        const align::Bend* b = nullptr;
-        for (auto& a : g_align) if (a.feature == fi) for (auto& x : a.bends) if (x.n == q.n) b = &x;
-        if (!b) { Say("Bank: select a road stick with a stick either side (a bend)"); return; }
-        if (b->st != align::Ok && b->st != align::Reduced) { Say("Bank: %c%d has no curve to bank (%s)", tag, q.n, b->note.empty() ? "straight" : b->note.c_str()); return; }
-        int how = kBankDefault;
-        const double cur = BendBank(ft.area, fi, q, b->R, &how);
-        if (bdn && how == kBankSet && cur <= 1e-9) {          // down again at a set 0 %: the bend goes back to auto / the default
-            g_bankE.erase(BendKey(ft.area, fi, q)); SaveBank();
-            const double back = BendBank(ft.area, fi, q, b->R, &how);
-            if (how == kBankAuto) Say("%c%d bank back to auto: %.1f%% at %g km/h (R %.1f)", tag, q.n, back, g_speed, b->R);
-            else Say("%c%d bank back to the default: %.1f%% (bank percent; set a design speed for auto)", tag, q.n, back);
-            return;
-        }
-        const double requested = std::round(cur / 0.5) * 0.5 + (bup ? 0.5 : -0.5);
-        const double to = std::clamp(requested, 0.0, 20.0);
-        if (session::record) evidence::Event("bank", evidence::Object{}.Add("requested", requested).Add("applied", to).Add("id", q.id).Add("area", ft.area));
-        g_bankE[BendKey(ft.area, fi, q)] = to; SaveBank();
-        const double half = g_roadWidth * 0.5;
-        if (to > 0) Say("%c%d bank %.1f%%: outside edge +%.0f cm, inside -%.0f cm at %g m wide (R %.1f)", tag, q.n, to, to * half, to * half, g_roadWidth, b->R);
-        else Say("%c%d bank 0%%: level across (bank down again: back to %s)", tag, q.n, g_speed > 0 ? "auto" : "the default");
-        return;
-    }
+    if (rup || rdn) { BendRadiusStep(fi, pi, rup); return; }  // a bend's radius, from a list of round numbers
+    if (bup || bdn) { BendBankStep(fi, pi, bup); return; }    // a bend's bank, in 0.5 % steps from 0 to 20 %
     if (up || down) {
         double step = std::clamp(std::round(SettingNum("edit step", 0.1) / 0.02) * 0.02, 0.02, 5.0);
         double to = q.y + (up ? step : -step);
@@ -2268,19 +2306,7 @@ static void EditKeys(bool have, const double* pos) {
         Say("%s levelled to %.2f: %d stick(s) changed", ft.name.c_str(), q.y, n);
         return;
     }
-    if (grade) {                                              // a road: an even slope from its first stick to its last
-        if (RampRange(ft, tag)) return;                       // ... or only between the map's RAMP FROM / TO sticks
-        if (ft.pad || ft.pts.size() < 3) { Say("Grade road: needs a road of 3 or more sticks (pads: use level)"); return; }
-        std::vector<stake::P> chain(ft.pts);                  // a road's points are in the game's link order already
-        std::vector<double> run(chain.size(), 0);
-        for (size_t i = 1; i < chain.size(); i++) run[i] = run[i - 1] + std::hypot(chain[i].x - chain[i - 1].x, chain[i].z - chain[i - 1].z);
-        const double L = run.back(), y0 = chain.front().y, y1 = chain.back().y;
-        if (L < 0.01) return;
-        std::vector<HeightTo> to;
-        for (size_t i = 1; i + 1 < chain.size(); i++) to.push_back(To(ft.area, chain[i], y0 + (y1 - y0) * run[i] / L));
-        int n = GradeHeights(ft, to, false, (y1 - y0) / L);
-        Say("%s graded %.2f to %.2f (%+.1f%%): %d stick(s) changed", ft.name.c_str(), y0, y1, (y1 - y0) / L * 100, n);
-    }
+    if (grade) GradeRoad(ft, tag);                            // a road: an even slope from its first stick to its last
 }
 
 // a survey grid written on a worker thread (LandXML surface, PNEZD, game csv, picture); the DLL stays loaded until
@@ -2460,7 +2486,7 @@ static void ResetDesign() {
     g_postGround.clear(); g_postAt = 0;
     g_align.clear(); g_bank.clear(); g_proj = {}; g_projSig = 0;
     g_nextSettings = 0; g_stake = kNoStake; g_pickArea = -1;
-    g_undo.Clear(); g_redo.Clear(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; g_impArmedIdx = -1; g_impAt = 0;
+    g_undo.Clear(); g_redo.Clear(); g_rampGate = ramp::Gate(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; g_impArmedIdx = -1; g_impAt = 0;
     g_impBake.clear(); g_impRadii = g_impBanks = false;
     g_clearAt = 0; g_clearRefused = 0; g_stickSearchAt = 0;
     g_impRemoved.clear(); g_impAdded.clear();
@@ -3342,6 +3368,126 @@ static void KeysCard(float x, float y) {
 // ------------------------------------------------------------------ the map window (mapview.h): plan view, contours,
 // design, curves, sticks; a click selects a stake. The mouse is freed while it is open.
 static void MapMouse() { const bool want = g_mapOpen || mpown::PanelOpen(); if (want != g_mapFree) { g_mapFree = want; ml->FreeMouse(MOD, want ? 1 : 0); } }
+// the sticks a batch event names, as they are now: found by (colour, id), never by index; locked colours left out
+static std::vector<selection::Found> BatchSticks(const std::vector<selection::StickRef>& refs, unsigned locked, int* lockedOut = nullptr) {
+    std::vector<selection::Found> f = selection::Resolve(g_design, refs), out;
+    int skipped = 0;
+    for (auto& x : f) {
+        if (x.idx < 0 || x.ref.area < 0 || x.ref.area > 7) continue;      // not a game stick
+        if ((locked >> x.ref.area) & 1) { skipped++; continue; }
+        out.push_back(x);
+    }
+    if (lockedOut) *lockedOut = skipped;
+    return out;
+}
+static unsigned g_lockedColours = 0;                           // colours the map may not edit (the design manager, P2)
+// every stick of all 8 colours that is not in the batch, where it is now: what a batch move keeps its gap from
+static std::vector<gap::Pt> OthersExcept(const std::vector<selection::Found>& batch) {
+    std::vector<gap::Pt> out;
+    Area a[8] = {};
+    if (!g_areas || !AreasAt(g_areas, a, true)) return out;
+    for (int ar = 0; ar < 8; ar++)
+        for (size_t k = 0, n = (a[ar].e - a[ar].b) / 24; k < n; k++) {
+            stake::Stick s{};
+            if (!PeekStick((stake::Stick*)a[ar].b + k, &s)) continue;
+            bool in = false;
+            for (auto& m : batch) if (m.ref.area == ar && m.ref.id == s.id) { in = true; break; }
+            if (!in) out.push_back({s.x, s.z});
+        }
+    return out;
+}
+// the selected stick stays selected after an edit that re-sorts a road
+static void KeepSelected() {
+    size_t fi, pi;
+    if (g_design.At(g_stake, &fi, &pi) && g_design.f[fi].area >= 0) { g_pickArea = g_design.f[fi].area; g_pickId = g_design.f[fi].pts[pi].id; }
+}
+// a batch move: every stick by (dx, dz) as one undo step, refused as a whole when one would land within the game's gap of
+// a stick outside the batch, or off the map
+static void MoveMany(const std::vector<selection::StickRef>& refs, double dx, double dz) {
+    if (!CanEdit()) return;
+    int lockedN = 0;
+    const auto batch = BatchSticks(refs, g_lockedColours, &lockedN);
+    if (lockedN) { Say("Move refused: %d stick(s) are in a locked colour", lockedN); return; }
+    if (batch.empty() || !std::isfinite(dx) || !std::isfinite(dz)) return;
+    DtMap m{}; const bool rect = g_site && DtMapRect(g_site, &m);
+    for (auto& s : batch) {
+        const double x = s.x + dx, z = s.z + dz;
+        if (std::fabs(x) >= 1e5 || std::fabs(z) >= 1e5 || (rect && (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1))) {
+            Say("Move refused: %s %d would leave the map", stake::kStickCol[s.ref.area & 7], g_design.f[s.feature].pts[s.point].n); return;
+        }
+    }
+    const double mg = MinGap();
+    const selection::MovePlan plan = selection::PlanMove(batch, dx, dz, OthersExcept(batch), mg);
+    if (!plan.ok) {
+        const auto& bad = batch[plan.bad];
+        Say("Move refused: %s %d would end %.2f m from another stick (the game keeps sticks %.1f m apart). Nothing moved",
+            stake::kStickCol[bad.ref.area & 7], g_design.f[bad.feature].pts[bad.point].n, plan.dist, mg);
+        return;
+    }
+    const std::string label = undo::Describe("Move", [&] { std::vector<Was> w; for (auto& s : batch) w.push_back({s.ref.area, s.idx, {}}); return w; }());
+    int moved = 0;
+    {
+        UndoGroup g(label.c_str());
+        for (size_t k : plan.order) {
+            const auto& s = batch[k];
+            if (MoveStick(s.ref.area, s.idx, s.x + dx, s.z + dz, NAN, s.ref.id, false, nullptr, nullptr, true)) moved++;
+        }
+    }
+    KeepSelected();
+    if (moved == int(batch.size())) Say("%s by dE %+.2f dN %+.2f m (%.2f m)", label.c_str(), dx, -dz, std::hypot(dx, dz));
+    else Say("%s: %d of %zu moved (the game's sticks changed under it)", label.c_str(), moved, batch.size());
+}
+// raise / lower (delta) or level (to) a batch: one undo step
+static void ChangeHeights(const std::vector<selection::StickRef>& refs, bool level, double value) {
+    if (!CanEdit()) return;
+    int lockedN = 0;
+    const auto batch = BatchSticks(refs, g_lockedColours, &lockedN);
+    if (lockedN) { Say("Edit refused: %d stick(s) are in a locked colour", lockedN); return; }
+    if (batch.empty() || !std::isfinite(value)) return;
+    std::vector<HeightTo> to;
+    const double target = level && std::isnan(value) ? selection::LevelHeight(batch) : value;
+    for (auto& s : batch) to.push_back({s.ref.area, s.idx, s.ref.id, level ? target : s.y + value});
+    const std::string name = selection::Name(g_design, batch);
+    const std::string label = level ? "Level " + name : std::string(value > 0 ? "Raise " : "Lower ") + name;
+    const int n = SetHeights(to, false, label);
+    if (level) Say("%s to %.2f: %d stick(s) changed", name.c_str(), target, n);
+    else Say("%s by %+.2f m: %d stick(s) changed", name.c_str(), value, n);
+}
+// delete a batch: one undo step puts them all back
+static void DeleteMany(const std::vector<selection::StickRef>& refs) {
+    if (!CanEdit()) return;
+    int lockedN = 0;
+    const auto batch = BatchSticks(refs, g_lockedColours, &lockedN);
+    if (lockedN) { Say("Delete refused: %d stick(s) are in a locked colour", lockedN); return; }
+    if (batch.empty()) return;
+    if (!g_live || !gfn::g_edit) { Say("Delete stick: needs live sticks and the game's stick edit"); return; }
+    const std::string name = selection::Name(g_design, batch);
+    int n = 0;
+    {
+        UndoGroup g(("Delete " + name).c_str());
+        for (auto& s : batch) if (DeleteStick(s.ref.area, s.idx, s.ref.id, 0, false)) n++;
+    }
+    g_stake = kNoStake; g_map.multi.clear();
+    Say("%s: %d stick(s) deleted (undo puts them back)", name.c_str(), n);
+}
+// the map's APPLY RAMP: the ramp key's job on the marked range, else the selected stick's road
+static void ApplyRamp() {
+    if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
+    const stake::Feature* road = nullptr; size_t fi = 0;
+    if (ramp::Any(g_map.ramp)) for (size_t i = 0; i < g_design.f.size(); i++) if (g_design.f[i].area == g_map.ramp.area && !g_design.f[i].pad) { road = &g_design.f[i]; fi = i; }
+    size_t sf, sp;
+    if (!road && g_design.At(g_stake, &sf, &sp)) { road = &g_design.f[sf]; fi = sf; }
+    if (!road || road->area < 0) { Say("Ramp: select a road stick first"); return; }
+    (void)fi;
+    GradeRoad(*road, road->name.empty() ? '?' : road->name[0]);
+}
+// a setting the map asks for (INTERFACES.md section 4): written, read back at once, and said
+static void ApplySetting(const std::string& name, const std::string& value) {
+    if (name.empty() || value.empty() || name.size() > 64 || value.size() > 64) { Say("Setting: nothing to change"); return; }
+    const bool saved = ml->SetSetting && ml->SetSetting(MOD, name.c_str(), value.c_str()) == 1;
+    g_nextSettings = 0;                                       // the 1 s refresh block reads the globals again
+    Say("%s = %s%s", name.c_str(), value.c_str(), saved ? "" : " (not saved: the game refused it)");
+}
 // the map's EDIT mode: drag a stick to move it, right-click to add one (selected stick's colour), DELETE to pull one
 static void MapEdit(const mapview::MapEvent& e) {
     if (e.kind == mapview::MapEvent::Select) { g_stake = e.stake; return; }
@@ -3363,6 +3509,8 @@ static void MapEdit(const mapview::MapEvent& e) {
         Say("World overlay: %s %s", stake::kStickCol[e.area], (g_worldHide >> e.area) & 1 ? "hidden" : "shown");
         return;
     }
+    if (e.kind == mapview::MapEvent::Setting) { ApplySetting(e.name, e.value); return; }
+    if ((e.kind == mapview::MapEvent::Undo || e.kind == mapview::MapEvent::Redo) && g_live) { if (e.kind == mapview::MapEvent::Undo) Undo(); else Redo(); return; }
     if (!g_live) {
         if (g_fromSticks) Say("Map editing: plant one stick with the game's stick tool first (the mod finds the sticks from it)");
         else Say("Map editing works on the game's sticks: set stakeout from = sticks");
@@ -3387,6 +3535,21 @@ static void MapEdit(const mapview::MapEvent& e) {
         k = StickCount(area) - 1;
         if (StickPtr(area, k, &sp) && PeekStick(sp, &last)) { g_pickArea = area; g_pickId = last.id; }
         return;
+    }
+    switch (e.kind) {                                         // wave 1: batch edits name their sticks by (colour, id)
+    case mapview::MapEvent::MoveMany: MoveMany(e.refs, e.x, e.z); return;
+    case mapview::MapEvent::Heights: ChangeHeights(e.refs, false, e.y); return;
+    case mapview::MapEvent::Level: ChangeHeights(e.refs, true, e.y); return;
+    case mapview::MapEvent::DeleteMany: DeleteMany(e.refs); return;
+    case mapview::MapEvent::RampApply: ApplyRamp(); return;
+    case mapview::MapEvent::Radius: case mapview::MapEvent::Bank: {
+        const auto f = BatchSticks(e.refs, g_lockedColours);
+        if (f.size() != 1 || g_design.f[f[0].feature].pad) { Say("Bend: select one road stick"); return; }
+        if (e.kind == mapview::MapEvent::Radius) BendRadiusStep(f[0].feature, f[0].point, e.x > 0);
+        else BendBankStep(f[0].feature, f[0].point, e.x > 0);
+        return;
+    }
+    default: break;
     }
     if (e.kind == mapview::MapEvent::Clear && e.area >= 0 && e.area < 8) { ClearColour(e.area); return; }
     if (e.kind == mapview::MapEvent::ClearAll) { ClearAllSticks(); return; }
@@ -3443,6 +3606,24 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.surface = &g_proj.d; in.surfaceSig = g_projSig;
         in.cutSlope = g_cutSlope; in.fillSlope = g_fillSlope; in.slopeReach = g_slopeReach;
         in.vehicle = &g_vehicle; in.grades = g_grades;     // VEHICLE footprint, bends too tight for it, GRADES bands
+        static std::string undoLab, redoLab;               // the next undo / redo step's name, on the map's buttons
+        if (!g_undo.Empty()) { undoLab = g_undo.TopLabel(); in.undoLabel = undoLab.c_str(); }
+        if (!g_redo.Empty()) { redoLab = g_redo.TopLabel(); in.redoLabel = redoLab.c_str(); }
+        in.editStep = std::clamp(std::round(SettingNum("edit step", 0.1) / 0.02) * 0.02, 0.02, 5.0);
+        in.rampArmed = ramp::Armed(g_rampGate, NowSec());  // a big ramp was shown: the second press applies it
+        in.locked = g_lockedColours;
+        in.bend = [](size_t f, size_t p, mapview::MapInput::Bend* out) {   // the selection panel's radius and bank
+            if (f >= g_design.f.size() || p >= g_design.f[f].pts.size() || g_design.f[f].pad) return false;
+            const stake::Feature& ft = g_design.f[f]; const stake::P& q = ft.pts[p];
+            for (auto& a : g_align) if (a.feature == f) for (auto& b : a.bends) {
+                if (b.n != q.n || (b.st != align::Ok && b.st != align::Reduced)) continue;
+                int how = kBankDefault;
+                out->bend = true; out->R = b.R; out->bank = BendBank(ft.area, f, q, b.R, &how);
+                out->radiusSet = g_radius.count(BendKey(ft.area, f, q)) > 0; out->bankSet = how == kBankSet;
+                return true;
+            }
+            return false;
+        };
         if (!g_egOn && g_eg.Result().Valid() && !g_eg.Result().Empty())
             in.original = [](float x, float z, float* y) { return g_eg.Result().Height(x, z, y); };
         in.ground = [site, rect, m](float x, float z, float* y) {
