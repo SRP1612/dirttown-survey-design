@@ -1,0 +1,355 @@
+// settings_spec.h - pure validation, clamping, metadata, and onboarding / binding hints
+// for survey_design's in-game settings. Header-only; never touches game memory, files, or ImGui.
+#pragma once
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace settings_spec {
+
+// Current values of all settings editable from the map UI (read-only snapshot passed via MapInput).
+struct Values {
+    // Units & HUD
+    std::string volumeUnits = "m3";
+    std::string hudCorner = "top left";
+    double editStep = 0.1;
+    int undoSteps = 50;
+
+    // Roads & banking
+    double roadHalfWidth = 4.0;          // grading / cut-fill half-width
+    double roadWidthM = 6.0;             // banked road width
+    bool roadCurves = true;
+    double curveRadius = 15.0;
+    double curveStickSpacing = 5.0;
+    bool bladesFollowCurves = false;     // experimental
+    double bankPercent = 0.0;
+    double bankMaxPercent = 8.0;
+    double designSpeedKmh = 0.0;
+    double bankRunoffM = 20.0;
+    double bankRunoffOnTangent = 1.0;
+
+    // Slopes & pad trimming
+    double cutSlope = 2.0;
+    double fillSlope = 2.0;
+    double slopeReachM = 15.0;
+    double padMaxEdgeM = 0.0;            // 0 = off, else 2..1000
+
+    // Grades & vehicle
+    double gradeOkPercent = 10.0;
+    double gradeMaxPercent = 15.0;
+    std::string designVehicle = "haul truck";
+};
+
+struct ValidationResult {
+    bool ok = false;
+    bool clamped = false;
+    std::string normalizedValue;
+    std::string message;
+};
+
+struct SettingMeta {
+    const char* name;
+    const char* label;
+    const char* group;
+    const char* unit;
+    const char* help;
+    bool experimental;
+};
+
+inline constexpr const char* kHudCorners[4] = {"top left", "top right", "bottom left", "bottom right"};
+inline constexpr const char* kVolumeUnits[2] = {"m3", "yd3"};
+inline constexpr const char* kDesignVehicles[6] = {"haul truck", "dump truck", "loader", "excavator", "pickup", "dozer"};
+
+inline constexpr SettingMeta kSettings[] = {
+    {"volume units", "Volume units", "Units & HUD", "", "Units for cut / fill volumes: m3 or yd3.", false},
+    {"hud corner", "HUD corner", "Units & HUD", "", "Corner of the screen for the survey slip.", false},
+    {"edit step", "Edit step", "Units & HUD", "m", "Raise / lower step in metres (0.02..2.0, snapped to 0.02 m).", false},
+    {"undo steps", "Undo steps", "Units & HUD", "", "Maximum undo history steps (1..500).", false},
+
+    {"road half width", "Grading half-width", "Roads & Banking", "m", "Distance either side of road centreline counted as on-road for cut / fill grading (0.5..50 m).", false},
+    {"road width m", "Banked road width", "Roads & Banking", "m", "Full road width for banked edges, auto runoff, and bake bank to pad [Experimental] (1..50 m).", false},
+    {"road curves", "Road curves", "Roads & Banking", "", "Show circular curve alignments and rings on 3+ stick roads (on / off).", false},
+    {"curve radius", "Default curve radius", "Roads & Banking", "m", "Starting radius for new road bends (2..500 m).", false},
+    {"curve stick spacing", "Curve stick spacing", "Roads & Banking", "m", "Spacing between numbered curve rings (1..100 m).", false},
+    {"blades follow curves", "Blades follow curves", "Roads & Banking", "", "[Experimental] Machine grade hold and grade grid follow road curves and bank (on / off).", true},
+    {"bank percent", "Default bank", "Roads & Banking", "%", "Starting cross-slope on road bends in 0.5 % steps (0..20 %).", false},
+    {"bank max percent", "Max auto bank", "Roads & Banking", "%", "Maximum cross-slope from design speed (0..20 %).", false},
+    {"design speed kmh", "Design speed", "Roads & Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false},
+    {"bank runoff m", "Bank runoff", "Roads & Banking", "m", "Transition length from level to full bank (0 = auto, 1..500 m).", false},
+    {"bank runoff on tangent", "Runoff on tangent", "Roads & Banking", "", "Share of bank runoff placed on the straight before PC / after PT (0..1).", false},
+
+    {"cut slope", "Cut slope", "Slopes & Pads", "run:rise", "Side slope up to ground in cut (0 = off, 0..20).", false},
+    {"fill slope", "Fill slope", "Slopes & Pads", "run:rise", "Side slope down to ground in fill (0 = off, 0..20).", false},
+    {"slope reach m", "Slope reach", "Slopes & Pads", "m", "Maximum horizontal distance side slopes extend past edges (0..200 m).", false},
+    {"pad max edge m", "Pad max edge", "Slopes & Pads", "m", "Drop pad triangles with any plan edge longer than this (0 = off, or 2..1000 m).", false},
+
+    {"grade ok percent", "Grade OK limit", "Grades & Vehicle", "%", "Grades up to this % show green (1..50 %).", false},
+    {"grade max percent", "Grade max limit", "Grades & Vehicle", "%", "Grades up to this % show amber; steeper show red (1..80 %, >= Grade OK).", false},
+    {"design vehicle", "Design vehicle", "Grades & Vehicle", "", "Preset machine for footprint and minimum turning radius checks.", false},
+};
+
+inline std::string TrimLower(const std::string& s) {
+    size_t a = 0, b = s.size();
+    while (a < b && std::isspace((unsigned char)s[a])) a++;
+    while (b > a && std::isspace((unsigned char)s[b - 1])) b--;
+    std::string out;
+    out.reserve(b - a);
+    for (size_t i = a; i < b; i++) out.push_back((char)std::tolower((unsigned char)s[i]));
+    return out;
+}
+
+inline std::string FormatNum(double v, int maxDecimals = 4) {
+    if (std::fabs(v) < 1e-9) v = 0.0;
+    char buf[64];
+    snprintf(buf, sizeof buf, "%.*f", maxDecimals, v);
+    std::string s(buf);
+    if (s.find('.') != std::string::npos) {
+        while (!s.empty() && s.back() == '0') s.pop_back();
+        if (!s.empty() && s.back() == '.') s.pop_back();
+    }
+    if (s == "-0" || s.empty()) s = "0";
+    return s;
+}
+
+inline bool ParseNumber(const std::string& raw, double* out) {
+    const std::string s = TrimLower(raw);
+    if (s.empty()) return false;
+    char* end = nullptr;
+    const double v = std::strtod(s.c_str(), &end);
+    if (!end || end == s.c_str() || *end != '\0') return false;
+    if (!std::isfinite(v)) return false;
+    *out = v;
+    return true;
+}
+
+inline const SettingMeta* FindSpec(const std::string& name) {
+    const std::string key = TrimLower(name);
+    for (const auto& m : kSettings)
+        if (key == m.name) return &m;
+    return nullptr;
+}
+
+inline bool IsExperimentalFeature(const std::string& featureName) {
+    const std::string key = TrimLower(featureName);
+    if (key == "blades follow curves" || key == "bake bank to pad") return true;
+    const SettingMeta* m = FindSpec(key);
+    return m && m->experimental;
+}
+
+inline std::string ExperimentalBadge(const std::string& featureName) {
+    return IsExperimentalFeature(featureName) ? "[Experimental]" : "";
+}
+
+inline std::string CurrentValueString(const std::string& name, const Values& cur) {
+    const std::string key = TrimLower(name);
+    if (key == "volume units") return cur.volumeUnits;
+    if (key == "hud corner") return cur.hudCorner;
+    if (key == "edit step") return FormatNum(cur.editStep, 2);
+    if (key == "undo steps") return std::to_string(cur.undoSteps);
+    if (key == "road half width") return FormatNum(cur.roadHalfWidth, 2);
+    if (key == "road width m") return FormatNum(cur.roadWidthM, 2);
+    if (key == "road curves") return cur.roadCurves ? "on" : "off";
+    if (key == "curve radius") return FormatNum(cur.curveRadius, 2);
+    if (key == "curve stick spacing") return FormatNum(cur.curveStickSpacing, 2);
+    if (key == "blades follow curves") return cur.bladesFollowCurves ? "on" : "off";
+    if (key == "bank percent") return FormatNum(cur.bankPercent, 1);
+    if (key == "bank max percent") return FormatNum(cur.bankMaxPercent, 1);
+    if (key == "design speed kmh") return FormatNum(cur.designSpeedKmh, 1);
+    if (key == "bank runoff m") return FormatNum(cur.bankRunoffM, 1);
+    if (key == "bank runoff on tangent") return FormatNum(cur.bankRunoffOnTangent, 2);
+    if (key == "cut slope") return FormatNum(cur.cutSlope, 2);
+    if (key == "fill slope") return FormatNum(cur.fillSlope, 2);
+    if (key == "slope reach m") return FormatNum(cur.slopeReachM, 1);
+    if (key == "pad max edge m") return FormatNum(cur.padMaxEdgeM, 1);
+    if (key == "grade ok percent") return FormatNum(cur.gradeOkPercent, 1);
+    if (key == "grade max percent") return FormatNum(cur.gradeMaxPercent, 1);
+    if (key == "design vehicle") return cur.designVehicle;
+    return "";
+}
+
+inline ValidationResult ValidateSetting(const std::string& name, const std::string& value, const Values& current = Values{}) {
+    ValidationResult res;
+    const std::string key = TrimLower(name);
+    const SettingMeta* meta = FindSpec(key);
+    if (!meta) {
+        res.ok = false;
+        res.message = "Setting refused: unknown setting \"" + name + "\"";
+        return res;
+    }
+
+    const std::string val = TrimLower(value);
+    const std::string kept = CurrentValueString(key, current);
+
+    auto reject = [&](const std::string& reason) {
+        res.ok = false;
+        res.clamped = false;
+        res.normalizedValue = kept;
+        res.message = std::string(meta->name) + ": " + reason + " (kept " + kept + ")";
+        return res;
+    };
+
+    auto parseBool = [&](bool* out) -> bool {
+        if (val == "on" || val == "true" || val == "yes" || val == "1") { *out = true; return true; }
+        if (val == "off" || val == "false" || val == "no" || val == "0") { *out = false; return true; }
+        return false;
+    };
+
+    auto numericRange = [&](double lo, double hi, double snapStep, int decimals) -> ValidationResult {
+        double v = 0;
+        if (!ParseNumber(val, &v)) return reject("expected a number");
+        const double raw = v;
+        bool wasClamped = false;
+        if (v < lo) { v = lo; wasClamped = true; }
+        if (v > hi) { v = hi; wasClamped = true; }
+        if (snapStep > 0) {
+            const double snapped = std::round(v / snapStep) * snapStep;
+            const double clampedSnap = std::clamp(snapped, lo, hi);
+            if (std::fabs(clampedSnap - raw) > 1e-6) wasClamped = true;
+            v = clampedSnap;
+        }
+        res.ok = true;
+        res.clamped = wasClamped;
+        res.normalizedValue = FormatNum(v, decimals);
+        if (wasClamped)
+            res.message = std::string(meta->name) + " clamped to " + res.normalizedValue + " (allowed " + FormatNum(lo, decimals) + ".." + FormatNum(hi, decimals) + ")";
+        return res;
+    };
+
+    // Units & HUD
+    if (key == "volume units") {
+        if (val == "m3" || val == "yd3") {
+            res.ok = true; res.normalizedValue = val; return res;
+        }
+        return reject("expected m3 or yd3");
+    }
+    if (key == "hud corner") {
+        for (const char* c : kHudCorners)
+            if (val == c) { res.ok = true; res.normalizedValue = c; return res; }
+        return reject("expected top left, top right, bottom left or bottom right");
+    }
+    if (key == "edit step") return numericRange(0.02, 2.0, 0.02, 2);
+    if (key == "undo steps") return numericRange(1.0, 500.0, 1.0, 0);
+
+    // Roads & banking
+    if (key == "road half width") return numericRange(0.5, 50.0, 0.0, 2);
+    if (key == "road width m") return numericRange(1.0, 50.0, 0.0, 2);
+    if (key == "road curves" || key == "blades follow curves") {
+        bool b = false;
+        if (!parseBool(&b)) return reject("expected on or off");
+        res.ok = true; res.normalizedValue = b ? "on" : "off"; return res;
+    }
+    if (key == "curve radius") return numericRange(2.0, 500.0, 0.0, 2);
+    if (key == "curve stick spacing") return numericRange(1.0, 100.0, 0.0, 2);
+    if (key == "bank percent") return numericRange(0.0, 20.0, 0.5, 1);
+    if (key == "bank max percent") return numericRange(0.0, 20.0, 0.0, 1);
+    if (key == "design speed kmh") return numericRange(0.0, 200.0, 0.0, 1);
+    if (key == "bank runoff m") return numericRange(0.0, 500.0, 0.0, 1);
+    if (key == "bank runoff on tangent") return numericRange(0.0, 1.0, 0.0, 2);
+
+    // Slopes & pad trimming
+    if (key == "cut slope") return numericRange(0.0, 20.0, 0.0, 2);
+    if (key == "fill slope") return numericRange(0.0, 20.0, 0.0, 2);
+    if (key == "slope reach m") return numericRange(0.0, 200.0, 0.0, 1);
+    if (key == "pad max edge m") {
+        double v = 0;
+        if (!ParseNumber(val, &v)) return reject("expected 0 or 2..1000");
+        bool wasClamped = false;
+        if (v < 0.0) { v = 0.0; wasClamped = true; }
+        else if (v > 0.0 && v < 2.0) { v = 2.0; wasClamped = true; }
+        else if (v > 1000.0) { v = 1000.0; wasClamped = true; }
+        res.ok = true;
+        res.clamped = wasClamped;
+        res.normalizedValue = FormatNum(v, 1);
+        if (wasClamped) res.message = "pad max edge m clamped to " + res.normalizedValue + " (allowed 0 or 2..1000)";
+        return res;
+    }
+
+    // Grades & vehicle
+    if (key == "grade ok percent") return numericRange(1.0, 50.0, 0.0, 1);
+    if (key == "grade max percent") {
+        const double floorPct = std::clamp(current.gradeOkPercent, 1.0, 50.0);
+        return numericRange(floorPct, 80.0, 0.0, 1);
+    }
+    if (key == "design vehicle") {
+        for (const char* v : kDesignVehicles)
+            if (val == v) { res.ok = true; res.normalizedValue = v; return res; }
+        return reject("expected haul truck, dump truck, loader, excavator, pickup or dozer");
+    }
+
+    return reject("unsupported setting");
+}
+
+// ------------------------------------------------------------------ onboarding & binding hints
+
+struct KeyBindings {
+    std::string keyMap = "Ctrl+M";
+    std::string keyKeys = "Num.";
+    std::string keyWorld = "Ctrl+O";
+    std::string keyVolumes = "Ctrl+B";
+    std::string keyUndo = "Num0";
+    std::string keyRamp = "Num/";
+    std::string keyExport = "Ctrl+E";
+    std::string keyImport = "Ctrl+J";
+};
+
+// Returns true if a key binding name refers to a Numpad key (e.g. "Numpad9", "Ctrl+Numpad4", "Num0", "Num.").
+inline bool NeedsNumLockWarning(const std::string& binding) {
+    const std::string s = TrimLower(binding);
+    if (s.find("numpad") != std::string::npos) return true;
+    size_t pos = 0;
+    while ((pos = s.find("num", pos)) != std::string::npos) {
+        const bool startOk = (pos == 0) || !std::isalnum((unsigned char)s[pos - 1]);
+        const size_t after = pos + 3;
+        if (startOk && after < s.size()) {
+            const char c = s[after];
+            if ((c >= '0' && c <= '9') || c == '.' || c == '/' || c == '*' || c == '+' || c == '-')
+                return true;
+        }
+        pos = after;
+    }
+    return false;
+}
+
+// Returns true when Num Lock is off AND at least one active binding uses a Numpad key.
+inline bool NeedsNumLockWarning(bool numLockOn, const std::vector<std::string>& bindings) {
+    if (numLockOn) return false;
+    for (const auto& b : bindings)
+        if (NeedsNumLockWarning(b)) return true;
+    return false;
+}
+
+inline std::string SlipFooter(const std::string& keyMap, const std::string& keyKeys) {
+    const std::string m = keyMap.empty() ? "Ctrl+M" : keyMap;
+    const std::string k = keyKeys.empty() ? "Num." : keyKeys;
+    return "Map: " + m + "   Keys: " + k;
+}
+
+inline std::string NumLockWarningText() {
+    return "NUM LOCK OFF (numpad keys inactive)";
+}
+
+enum class MapMode { View, Edit, MoveAll, Vehicle };
+
+inline std::string OnboardingTip(MapMode mode, const KeyBindings& keys) {
+    const std::string undo = keys.keyUndo.empty() ? "Num0" : keys.keyUndo;
+    const std::string ramp = keys.keyRamp.empty() ? "Num/" : keys.keyRamp;
+    const std::string mapK = keys.keyMap.empty() ? "Ctrl+M" : keys.keyMap;
+    switch (mode) {
+    case MapMode::Edit:
+        return "EDIT: drag to move (Shift snaps to curve ring), Alt+drag moves all, right-click adds, middle-click or Delete removes. " + undo + " / Ctrl+Z undoes.";
+    case MapMode::MoveAll:
+        return "MOVE ALL: drag anywhere to move the whole design (heights kept). Right-click or Esc cancels. " + undo + " undoes.";
+    case MapMode::Vehicle:
+        return "VEHICLE: right-click pins / releases (Shift+right-click in Edit), Ctrl+wheel turns, Ctrl+right-click aligns to road.";
+    case MapMode::View:
+    default:
+        return "Drag to pan, wheel to zoom, click a stick to select (Ctrl+click multi, Shift+drag box, right-click menu). " + ramp + " ramps, " + mapK + " toggles map.";
+    }
+}
+
+}  // namespace settings_spec
