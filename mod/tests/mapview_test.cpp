@@ -464,6 +464,59 @@ static void TestDesignChanges() {
     CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Add && r.log[0].stake == size_t(-1));
 }
 
+// VEHICLE: the footprint lines up with the nearest road, a right-click pins it (and lets it go), Ctrl+wheel turns it
+// instead of zooming; in EDIT a right-click still adds a stick. GRADES and the bend check only draw.
+static void TestVehicle() {
+    Rig r;
+    CHECK(r.Button("Vehicle##veh"));
+    CHECK(r.st.vehicle && !r.st.vPinned && std::isnan(r.st.vAngle));
+    CHECK(r.log.empty());
+
+    r.Move(r.Px(10, 1)); r.Frame();                      // beside the red road (east): along it
+    CHECK(Near(std::fabs(r.st.vShown), 0, 1e-6));
+    r.Move(r.Px(30, 19)); r.Frame();                     // beside the blue road: east too
+    CHECK(Near(std::fabs(r.st.vShown), 0, 1e-6));
+
+    const ImVec2 p = r.Px(10, 8);
+    r.Click(1, p);                                       // pin it
+    CHECK(r.st.vPinned && Near(r.st.vx, r.WX(p)) && Near(r.st.vz, r.WZ(p)));
+    CHECK(r.log.empty());                                // no Add: EDIT is off
+    r.Move(r.Px(30, 8)); r.Frame();
+    CHECK(r.st.vPinned && Near(r.st.vx, r.WX(p)));       // stays put when the mouse moves
+
+    const double ppm = r.st.ppm;                         // Ctrl+wheel: a quarter turn in six notches, no zoom
+    r.Key(ImGuiMod_Ctrl, true); r.Key(ImGuiKey_LeftCtrl, true);
+    for (int i = 0; i < 6; i++) { ImGui::GetIO().AddMouseWheelEvent(0, 1); r.Frame(); }
+    r.Key(ImGuiKey_LeftCtrl, false); r.Key(ImGuiMod_Ctrl, false);
+    CHECK(Near(r.st.ppm, ppm));
+    CHECK(Near(r.st.vAngle, turn::kPi / 2, 1e-6) && Near(r.st.vShown, turn::kPi / 2, 1e-6));
+    ImGui::GetIO().AddMouseWheelEvent(0, 1); r.Frame();  // the wheel alone still zooms
+    CHECK(r.st.ppm > ppm * 1.1);
+    r.View(); r.Frame();
+
+    r.Click(1, r.Px(10, 8));                             // right-click again lets it go
+    CHECK(!r.st.vPinned);
+    const double cx = r.st.cx;
+    r.Drag(1, p, Add(p, 60, 0));                         // a right-drag pans and does not pin
+    CHECK(!r.st.vPinned && r.st.cx < cx - 3);
+    r.View(); r.Frame();
+
+    r.st.edit = true; r.Frame();                          // EDIT: a right-click adds, as before
+    r.Click(1, r.Px(10, 8));
+    CHECK(r.Count(MapEvent::Add) == 1 && !r.st.vPinned);
+    r.st.edit = false; r.Clear();
+
+    CHECK(r.Button("Grades##gr"));                       // GRADES and a vehicle that can't make the bends: draws, reports nothing
+    CHECK(r.st.grades);
+    turn::Vehicle big = turn::Make("haul truck", 0, 0, 0, 0);
+    r.in.vehicle = &big;
+    r.d.f[0].pts[1].y = 13;                              // a 15 % leg: at your own risk
+    r.Frame(3);
+    CHECK(r.log.empty());
+    CHECK(r.Button("Vehicle##veh"));
+    CHECK(!r.st.vehicle);
+}
+
 static void TestGridZoom() {                       // samples kept across a zoom (cell x2 or /2)
     auto fill = [](mapview::Grid& g) { g.Fill(1 << 30, [](double x, double z) { return float(x * 10 + z); }); };
     mapview::Grid fine; fine.Make(0, 0, 8, 8, 0.5); fill(fine);
@@ -677,6 +730,43 @@ static void TestImportPanel() {
     CHECK(!r.st.helpOpen);
 }
 
+// RAMP FROM / TO: the buttons mark the selected road stick, Ctrl+click marks FROM then TO, another colour or a gone
+// stick drops the marks, a new site forgets them
+static void TestRampRange() {
+    Rig r;
+    auto ctrl = [&](bool down) { ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, down); r.Key(ImGuiKey_LeftCtrl, down); };
+    r.in.selected = 0; r.Frame();                        // red 1
+    CHECK(r.Button("###rampf"));
+    CHECK(r.st.ramp.area == 0 && r.st.ramp.from == 1 && r.st.ramp.to == 0);
+    r.in.selected = 2; r.Frame();                        // red 3
+    CHECK(r.Button("###rampt"));
+    CHECK(ramp::Full(r.st.ramp) && r.st.ramp.from == 1 && r.st.ramp.to == 3);
+    CHECK(r.Button("Clear##rampc"));
+    CHECK(!ramp::Any(r.st.ramp));
+
+    r.Clear();                                           // Ctrl+click: FROM, then TO (and each click still selects)
+    ctrl(true);
+    r.Click(0, r.Px(40, 0));
+    CHECK(r.st.ramp.area == 0 && r.st.ramp.from == 3 && r.st.ramp.to == 0);
+    r.Click(0, r.Px(0, 0));
+    ctrl(false);
+    CHECK(r.st.ramp.from == 3 && r.st.ramp.to == 1);
+    CHECK(r.Count(MapEvent::Select) == 2);
+    r.Click(0, r.Px(20, 0));                             // a plain click marks nothing
+    CHECK(r.st.ramp.from == 3 && r.st.ramp.to == 1);
+
+    r.in.selected = 3; r.Frame();                        // the selection goes to blue: the marks go
+    CHECK(!ramp::Any(r.st.ramp));
+    r.in.selected = 0; r.Frame();
+
+    ramp::Put(r.st.ramp, 0, 1, false); ramp::Put(r.st.ramp, 0, 3, true);
+    r.d.f[0].pts.pop_back(); r.Frame();                  // red 3 pulled: TO goes, FROM stays
+    CHECK(r.st.ramp.area == 0 && r.st.ramp.from == 1 && r.st.ramp.to == 0);
+
+    r.in.site = 8; r.Frame();                            // another site (a new load)
+    CHECK(!ramp::Any(r.st.ramp));
+}
+
 int main() {
     TestTraceCappedKeepsInterval();
     TestGridZoom();
@@ -694,6 +784,8 @@ int main() {
     TestExtent();
     TestMoveAll();
     TestClearAll();
+    TestRampRange();
+    TestVehicle();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

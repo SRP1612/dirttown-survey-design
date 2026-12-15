@@ -33,6 +33,8 @@ Do not use dump 221012: the ADD TO list there shows a Dear ImGui "Missing PopFon
 Hide the game's job note (top right) if you can; the Balance and control hints are fine.
 
 **Phase 1 status:** 14/14 done (plus 3 gallery shots below). **Phase 2 status:** 10 pending captures listed at the bottom of this file.
+**Next version (0.8.2):** pictures the new features made out of date, and new shots for the GUIDE, in the
+last section of this file (take them on the game PC after the 0.8.2 steps in dev/TESTING.md pass).
 
 ---
 
@@ -128,37 +130,37 @@ EDIT**), cut / fill tint and proposed contours follow road curves and banks, 2:1
 pad edges; 0.8.1 files in `<game folder>\mod_configs\survey_design\`. The release gate (`dev/release_gate.toml`
 `[[image]]` entries + the `nexus-images` sign-off) flags pictures older than these changes.
 
-**Timing with `features-0.9`** (branch, not built or tried in game yet): it changes the map toolbar again (SHOW gets
+**Timing with the 0.8.2 features** (from branch `features-0.9`, merged; built, not yet tried in game): it changes the map toolbar again (SHOW gets
 **Vehicle** / **Grades**, a RAMP group after EDIT), the key card (`Ctrl+Num4`), and recolours the bank ribbon
 (cut / fill / on grade instead of grey -> orange). Its retakes are rows 25-35 in the *Next version* section at the end
-of this file (on that branch until it merges). Anything marked **0.9** below would be outdated again by it: take
-those on the 0.9 build, once, unless the Nexus page needs them sooner. The **now** shots are not touched by 0.9.
+of this file (on that branch until it merges). Anything marked **0.8.2** below would be outdated again by it: take
+those on the 0.8.2 build, once, unless the Nexus page needs them sooner. The **now** shots are not touched by 0.8.2.
 
 Every shot: daylight, 1920x1080, `hud corner = top left`, job note hidden, no red `does not fit` / `off design`
 text in frame, an F8 dump per shot (note which shot it is). After a retake: keep the file name, update its
 `[[image]]` entry (`build`) in `dev/release_gate.toml`; a new file needs a new entry.
 
 **A. Retakes: the UI changed since they were taken**
-- [ ] **now — R1a map shots with the grouped toolbar** that 0.9 leaves alone: #10 `map_cutfill_tint.jpg` (see R2),
+- [ ] **now — R1a map shots with the grouped toolbar** that 0.8.2 leaves alone: #10 `map_cutfill_tint.jpg` (see R2),
   #12 `road_curves_map.jpg`, #13 `map_import_list.jpg`. Toolbar must show the VIEW / SHARE / SHOW / EDIT labels.
-  (0.9 adds SHOW buttons too, so crop the toolbar off #12 / #13 where the shot does not need it.)
+  (0.8.2 adds SHOW buttons too, so crop the toolbar off #12 / #13 where the shot does not need it.)
 - [ ] **now — R2 `map_cutfill_tint.jpg`** with curved tint + side slopes: Cut / fill on, a curved (unbanked, or
-  wait for 0.9 if banked) road on a side hill so the tint bends with the arc and the 2:1 slopes daylight past the
+  wait for 0.8.2 if banked) road on a side hill so the tint bends with the arc and the 2:1 slopes daylight past the
   shoulders; Cut / fill contours on so the bold zero line shows. Best "map" image for the Nexus gallery.
 - [ ] **now — R4 `survey_slip.png`:** same framing, no GAME / MOD mismatch row (stand on grade, or blades follow
   curves off).
-- [ ] **0.9 — R1b** #4 `map_overview.jpg`, #5 `map_edit.jpg` (= 0.9 rows 31, 32); re-check #6 `map_stick_card.png`
+- [ ] **0.8.2 — R1b** #4 `map_overview.jpg`, #5 `map_edit.jpg` (= 0.8.2 rows 31, 32); re-check #6 `map_stick_card.png`
   (row 34).
-- [ ] **0.9 — R3 `key_card.png`** (= #20): two columns, `Num+`, `Ctrl+Num9/3`, `Ctrl+Num6`, `Ctrl+Num4`.
+- [ ] **0.8.2 — R3 `key_card.png`** (= #20): two columns, `Num+`, `Ctrl+Num9/3`, `Ctrl+Num6`, `Ctrl+Num4`.
 
 **B. Retakes: Nexus gallery quality**
-- [ ] **0.9 — H1 clean hero / main image** (= 0.9 rows 26-30: `hero_main`, `hero_thumb`, `header_banner`,
+- [ ] **0.8.2 — H1 clean hero / main image** (= 0.8.2 rows 26-30: `hero_main`, `hero_thumb`, `header_banner`,
   `header_1300x372`, `blades_follow_curves`): D11 or grader on a 6–8 % bend whose radius fits (no `does not fit`),
   `Num+` on so the slip shows the green **FOLLOWING CURVES** box, `HERE ON GRADE`, `CROSS`; Hold grade engaged;
   job note hidden. Frame it wide enough to re-crop the 1300x372 header and 1200x630 thumb.
-- [ ] **0.9 — H2 `bank_curve_world.jpg`** (= 0.9 row 25): also drop the `R 50 does not fit` note over the cab.
+- [ ] **0.8.2 — H2 `bank_curve_world.jpg`** (= 0.8.2 row 25): also drop the `R 50 does not fit` note over the cab.
 - [ ] **now, optional — R5 `hero_overview.jpg` / `world_overlay.jpg`** (guide only): 2–3 colours instead of 7, no
-  warnings, no leg over 10 % (0.9 colours those amber). Low priority: the Nexus gallery no longer uses them.
+  warnings, no leg over 10 % (0.8.2 colours those amber). Low priority: the Nexus gallery no longer uses them.
 
 **C. New shots still missing**
 - [ ] **now** #17 `bank_slip_readout.png` — slip on a banked bend: BEND, BANK, CROSS (+ an `R below min` variant).
@@ -167,21 +169,21 @@ text in frame, an F8 dump per shot (note which shot it is). After a retake: keep
   for GUIDE §7.4 (the green one is in H1).
 - [ ] **now** #18 `bank_bake_pad.png` — after `Ctrl+Num6`: the baked pad's stick pairs + the game's grade grid on
   the bank. *High for Nexus.* Bake is still unconfirmed in game, so this doubles as the test. Frame it on the game's
-  grid, not the mod's ribbon, and it survives 0.9.
-- [ ] **0.9** #16 `bank_diagram_map.png` — Bank diagram (SHOW) + SUPERELEVATION panel; its banked edges change colour
-  in 0.9 (same dump as 0.9 row 40). *High for Nexus.*
+  grid, not the mod's ribbon, and it survives 0.8.2.
+- [ ] **0.8.2** #16 `bank_diagram_map.png` — Bank diagram (SHOW) + SUPERELEVATION panel; its banked edges change colour
+  in 0.8.2 (same dump as 0.8.2 row 40). *High for Nexus.*
 - [ ] **now, optional** **N2 `side_slopes_world.jpg`** (new) — world view of a road cut on a side hill with the
   daylight line, only if the overlay shows something worth it; otherwise R2 covers side slopes.
 - [ ] #21 `mp_group_owners.png` — Ctrl+G panel (needs a multiplayer session).
 - [ ] #22–24 Civil 3D (`c3d_import_surface.png`, `c3d_feature_lines.png`, `c3d_export_landxml.png`) — taken in
   Civil 3D, not in game. #22 is also a Nexus gallery candidate.
-- [ ] **0.9** new-feature shots #36–44 (ramp, snap to edge, bank cut / fill map, vehicle, grades): see the
+- [ ] **0.8.2** new-feature shots #36–44 (ramp, snap to edge, bank cut / fill map, vehicle, grades): see the
   *Next version* section.
 
 **D. Short clips (optional, Nexus videos / Reddit):** see `dev/research/marketing_2026-12-14.md` §4.
 
 **Suggested order.** Now, on 0.8.1: one map session (R1a + R2), one banked-bend session (#17 + N1 + #18), R4 on foot.
-On the 0.9 build, after its TESTING.md steps: the rest of A and B together with 0.9 rows 25-44.
+On the 0.8.2 build, after its TESTING.md steps: the rest of A and B together with 0.8.2 rows 25-44.
 After capturing: update `docs/GUIDE.md` alt text where the picture changed, rebuild GUIDE.pdf, check
 `docs/index.html` captions, and the Nexus images (release gate `nexus-images` sign-off).
 
@@ -209,12 +211,12 @@ These shots and F8 debug dumps cover the features added after the initial `v0.6.
 
 | Done | # | Target File | Status | Guide Section | What to Capture + F8 Dump Note |
 |:----:|---|---|---|---|---|
-| [x] | 15 | `images/bank_curve_world.jpg` | **done** (dump 070112) | §7.2 Banked curves (world) | Daylight view of a banked road bend (`Ctrl+Num9` to 4–8 %) in **Focus** mode (`Ctrl+I`). Must show the two elevated/depressed road edges, grey-to-orange cross-bars, `level` / `full bank` station labels, and `bank X% R Y high side ->` mid-curve. Save the F8 dump + `modloader.log`. |
+| [x] | 15 | `images/bank_curve_world.jpg` | **done** (dump 070112) | §7.2 Banked curves (world) | Daylight view of a banked road bend (`Ctrl+Num9` to 4–8 %) in **Focus** mode (`Ctrl+I`). Must show the two elevated/depressed road edges, grey-to-orange cross-bars, `level` / `full bank` station labels, and `bank X% R Y high side ->` mid-curve. Save the F8 dump + `modloader.log`. Out of date with features-0.9 (#11 cut / fill colours): retake, see row 25. |
 | [ ] | 16 | `images/bank_diagram_map.png` | **todo** | §7.2 Banked curves (map) | Site map (`Ctrl+M`) zoomed to a banked curve (or S-curve) with the **Bank diagram** toolbar button active so the **SUPERELEVATION** panel is visible alongside the banked road edges in plan (showing left/right edge lines, PC/PT yellow band, `lvl`/`full` markers, and `you X%` line). |
 | [ ] | 17 | `images/bank_slip_readout.png` | **todo** | §7.2 Banked curves (slip) | Tight crop of the **SURVEY** slip while standing on a banked curve with the bend stick selected: shows `BEND`, `BANK` (e.g. `6.0% set` or `4.5% auto` + `outside +18 cm at 6 m`), and `CROSS` (e.g. `6.0% up NE`). Bonus: capture one with an `R below min for X km/h` warning if testing `design speed kmh`. |
 | [ ] | 18 | `images/bank_bake_pad.png` | **todo** | §7.3 Baking to pad sticks | After pressing `Ctrl+Num6` on a banked road: world or map view showing the newly baked pad colour's triangulated stick surface (and the toast/message showing stick count), ready for native grading. Save the F8 dump + `modloader.log` (`bake ...` line). |
 | [x] | 19 | `images/blades_follow_curves.jpg` | **done** (dump 070309) | §7.4 Blades follow curves | Grader or dozer on a curved/banked road with `Num+` (`blades follow curves = on`) active and Hold grade engaged, showing the cab target line / grade grid following the curve and the slip's `GAME / MOD` row agreeing. Save the F8 dump + `modloader.log` (6× `blades follow curves: ... hooked` lines). |
-| [ ] | 20 | `images/key_card.png` *(refresh)* | **todo** | §10.2 Keys | Re-capture the `Num.` key card with default bindings so the new `bend bank +0.5 %` (`Ctrl+Num9`), `bend bank -0.5 %` (`Ctrl+Num3`), `bake banked road to a pad` (`Ctrl+Num6`), and `blades follow curves` (`Num+`) rows appear. |
+| [ ] | 20 | `images/key_card.png` *(refresh)* | **todo** | §10.2 Keys | Re-capture the `Num.` key card with default bindings so the new `bend bank +0.5 %` (`Ctrl+Num9`), `bend bank -0.5 %` (`Ctrl+Num3`), `bake banked road to a pad` (`Ctrl+Num6`), and `blades follow curves` (`Num+`) rows appear. **features-0.9:** also `snap to edge` (`Ctrl+Num4`) and the new wording of `grade road` (`Num/`, ramp between marks) and `undo edit` (`Num0`): take it from the 0.8.2 build, not before. |
 | [ ] | 21 | `images/mp_group_owners.png` | **todo** | §9 Multiplayer group owners | `Ctrl+G` **GROUP OWNERS** panel open showing `Checking: on` and a mix of `All`, `Host`, and player-number assignments. |
 | [ ] | 22 | `images/c3d_import_surface.png` | **todo** | §11.3 Civil 3D import | Civil 3D screenshot showing a Dirt Town `_original_ground.xml` or `.asc` DEM surface imported in plan/3D view. |
 | [ ] | 23 | `images/c3d_feature_lines.png` | **todo** | §11.4 Naming feature lines | Civil 3D Toolspace / Feature Line Properties showing properly named Site Feature Lines (`GreenPad`, `BlackRoad`) ready for `Output > Export to LandXML`. |
@@ -233,3 +235,101 @@ These shots and F8 debug dumps cover the features added after the initial `v0.6.
 
 
 - [x] header_1300x372.jpg: Nexus header at its recommended 1300x372, crop (368,330,2560,957) of dump 071643 shot_ui.jpg (Claude).
+
+---
+
+## Next version (0.8.2): retakes and new shots
+
+Features from branch `features-0.9` (CHANGELOG `## 0.8.2`): #6 ramp part of a road (map RAMP group, Ctrl+click, `Num/`),
+#10 snap to a road edge (`Ctrl+Num4`), #11 banked curves in cut / fill colours (red cut / blue fill / green on grade;
+replaces the grey -> orange ribbon, same ribbon shape), #12 design vehicle + grades on the map (SHOW > **Vehicle** /
+**Grades**, red ring on too-tight bends), #7 `undo steps`. Take these on the 0.8.2 build only, after the matching
+dev/TESTING.md steps pass. Order on the game PC: the vehicle shots after the machines are measured (TESTING VM1-VM4,
+so the label shows real sizes, not the placeholders); the snap-to-edge shots after the width is decided (TESTING
+SE0). Same rules as above: `1920x1080`, daylight, `hud corner = top left`, `stakeout from = sticks`, F8 dump per
+shot (note the shot number), crop the debug banner off `shot_ui.jpg`. Keep the same file name for a retake so the
+GUIDE / index.html / Nexus links keep working; after a retake update its `[[image]]` entry (build) in
+`dev/release_gate.toml`, and give each new file an entry when it lands in `docs/images/`.
+
+### Out of date: retake
+
+| # | Target File | Status | Guide Section | Why it is out of date + what to retake |
+|---|---|---|---|---|
+| 25 | `images/bank_curve_world.jpg` *(retake)* | **todo** | §7.2 Banked curves (world) | Shows the grey -> orange ribbon (#11). Same framing as before (D11 or any machine on a 6-11 % banked bend, Focus mode, `level` / `full bank` / `bank X% R Y high side ->` labels), but with the bend half dug: the ribbon red where the ground is above the bank surface, blue below, green on grade, and some bars red on the high half / blue on the low half. Labels stay orange. Caption in the GUIDE says "orange edge ribbon": tell the docs side. |
+| 26 | `images/blades_follow_curves.jpg` *(retake)* | **todo** | §7.4 Blades follow curves | The banked bend's ribbon is orange in it. Retake the same scene (slip HERE ON GRADE, CROSS row, Hold grade AUTO): the ribbon under the blade should now read green, which shows "on grade" twice. |
+| 27 | `images/hero_main.jpg` *(retake)* | **todo** | GUIDE intro / docs/index.html / Nexus main image | Orange ribbon (#11). Re-shoot the D11-on-a-banked-curve scene so the ribbon shows red / blue / green; keep the slip (`FOLLOWING CURVES`, HERE, CROSS). One dump can feed rows 27-30: use the same crop boxes as the Hero / header table below (adjust if the camera moves). |
+| 28 | `images/hero_thumb.jpg` *(retake)* | **todo** | docs/index.html social preview | Same as 27, `1200x630`, no UI. |
+| 29 | `images/header_banner.jpg` *(retake)* | **todo** | docs/index.html header | Same as 27, `1920x480`, no UI; its note says "orange cross-bars". |
+| 30 | `images/header_1300x372.jpg` *(retake)* | **todo** | Nexus header | Same as 27, `1300x372`. |
+| 31 | `images/map_overview.jpg` *(retake)* | **todo** | §5 The map | The toolbar now has **Vehicle** and **Grades** in SHOW and a RAMP group after EDIT. Retake as shot 4 (EDIT off, legend with one `(hidden)` colour, Fit design), Vehicle and Grades off so the picture stays about the basics. |
+| 32 | `images/map_edit.jpg` *(retake)* | **todo** | §5 Editing on the map | EDIT row now followed by the RAMP group (Ramp from / Ramp to / Clear). Retake as shot 5 with a road stick selected so the RAMP buttons are active (not greyed). |
+| 33 | `images/map_cutfill_tint.jpg` *(check)* | **todo** | §6 Seeing cut and fill on the map | Shows the toolbar with the EDIT row on: retake only if the new SHOW / RAMP buttons show in the crop. Otherwise tick it as still right in the sign-off. |
+| 34 | `images/map_stick_card.png` *(check)* | **todo** | §5 The selected-stick card | The card gained a VEHICLE row on bends and RISKY / TOO STEEP on TO PREV / TO NEXT (#12). If R3 is a bend or a leg is over 10 %, retake (a bend that fits the vehicle: no VEHICLE warning, or "widen x m" is fine). |
+| 35 | `images/gallery_pad_slope_cut.jpg` *(check)* | **todo** | §5 How pads take their shape / Nexus gallery | Its `-12%` leg label would now be amber with "RISKY" in the world (#12 grade colours, over `grade ok percent` 10). Retake or caption it; check `world_overlay.jpg` for legs over 10 % too. |
+
+Not affected: `road_curves_world.jpg`, `road_curves_map.jpg` (no bank, no toolbar change in frame: check the map one's
+crop), `map_import_list.jpg` (the IMPORT panel; check the toolbar row in the crop), slips, `quick_start_pad.jpg`.
+Planned shots above that the new features touch: #16 `bank_diagram_map.png` (its banked edges are now cut / fill
+coloured: take it on the 0.8.2 build) and #20 `key_card.png` (Ctrl+Num4 row).
+
+### New shots for the GUIDE
+
+| # | Target File | Status | Guide Section | What to Capture + F8 Dump Note |
+|---|---|---|---|---|
+| 36 | `images/ramp_range_map.png` | **todo** | §5 Ramping part of a road (RAMP) | Map with a marked ramp: FROM / TO on a road, orange band between, `From G2` / `To G5` buttons, the `RAMP G2 to G5` line under the map. |
+| 37 | `images/ramp_after_world.jpg` | **todo** | §5 Ramping part of a road (RAMP) | Optional. World overlay after `Num/`: the legs between FROM and TO with one even grade label, the legs outside unchanged. |
+| 38 | `images/snap_edge_before.jpg` | **todo** | §5 Snap to a road edge (`Ctrl+Num4`) | A pad stick selected beside a curved road, before `Ctrl+Num4`. |
+| 39 | `images/snap_edge_after.jpg` | **todo** | §5 Snap to a road edge (`Ctrl+Num4`) | The same camera after `Ctrl+Num4`: the stick on the road's edge, the note naming edge / distance / height. |
+| 40 | `images/bank_cutfill_map.png` | **todo** | §7.2 What you see on the map (Ctrl+M) | Map zoomed on a half-dug banked bend, Curves and Cut / fill on: the banked edges red / blue / green on their ink rim, matching the tint. Can come from the same dump as #16 and #25. |
+| 41 | `images/vehicle_turning_map.png` | **todo** | §5 Design vehicle and grades | Map with **Vehicle** on, pinned at a too-tight bend: footprint, dashed turning circle, label, red ring `R 6.0 < 9.0 min`, the stick card's red VEHICLE row. Measured sizes only (TESTING VM1-VM4). |
+| 42 | `images/grades_map.png` | **todo** | §5 Design vehicle and grades | Map with **Grades** on: legs banded green / amber / red with `+x.x%` labels, the stick card's TO NEXT saying RISKY or TOO STEEP. |
+| 43 | `images/grades_world.jpg` | **todo** | §5 Design vehicle and grades (or §4 The world overlay) | Optional. World overlay with a white, an amber `RISKY` and a red `TOO STEEP` leg label in one view. |
+| 44 | `images/undo_note.png` | **todo** | §5 Live editing keys (Num0) / §2 Quick start tip | Optional, low value. The note after CLEAR ALL + one `Num0` ("Undone: N stick(s) back") with the map showing every colour back. |
+
+#### 36. `images/ramp_range_map.png`
+- **Guide section:** §5 *Ramping part of a road (RAMP)*
+- **Setup in game:** A road of 6-8 sticks with uneven heights (e.g. Green, some sticks raised with Num8 so the legs show different grades). Open the map (`Ctrl+M`), EDIT off, Curves on. Select G2, press **Ramp from**; select G5, press **Ramp to** (or Ctrl+click G2 then G5). Do **not** press Num/ yet.
+- **What must be on screen:** The toolbar with the RAMP group reading `From G2` / `To G5`, the orange squares and FROM / TO tags on G2 and G5, the orange band along the road between them, the line under the map `RAMP G2 to G5: Num/ grades the sticks between`, and the stick card of the selected stick.
+- **Crop guidance:** Map window from the toolbar down to the footer line, zoomed so the whole road fills about two thirds of the width (~1200 px wide).
+
+#### 37. `images/ramp_after_world.jpg` (optional)
+- **Guide section:** §5 *Ramping part of a road (RAMP)*
+- **Setup in game:** Same road after pressing `Num/` (the message `Green road G2 to G5 ramped ... : n stick(s) changed` still on screen). World overlay on (`Ctrl+O`), Focus mode, standing side-on to the road 15-20 m away.
+- **What must be on screen:** Leg labels between G2 and G5 all showing the same grade, the legs before G2 and after G5 with their old grades, the posts / marks of the sticks, the message.
+- **Crop guidance:** Full `16:9`, or a landscape crop on the road and the message.
+
+#### 38-39. `images/snap_edge_before.jpg` / `images/snap_edge_after.jpg`
+- **Guide section:** §5 *Snap to a road edge (`Ctrl+Num4`)*
+- **Setup in game:** Only after TESTING SE0 has fixed the snap width (the stick's landing spot depends on it). A road with a bend (Curves on, the bend banked a few % so the edge height differs from the centre) and a pad colour with one stick 5-10 m outside the bend. World overlay on, Focus mode on the pad colour. Stand (or park) so the bend, its edge and the pad stick are all in view, slightly above.
+- **What must be on screen:** *Before:* the selected pad stick (circled) off the road, its post and mark. *After:* press `Ctrl+Num4` without moving the camera: the stick on the outside edge of the curve, the game's ghost lines redrawn, and the note naming the edge (left / right), distance and height.
+- **Crop guidance:** Full `16:9`, the same frame for both so they read as a pair (or crop both to the same ~1400x800 box). Same dump session; do not move the mouse between them.
+
+#### 40. `images/bank_cutfill_map.png`
+- **Guide section:** §7.2 *What you see on the map (Ctrl+M)*
+- **Setup in game:** A banked bend (6-8 %) part dug and part filled (the same site as #25 is ideal), map open, **Curves** on, **Cut / fill** on (vs now), ground read (no grey edges left).
+- **What must be on screen:** The banked edges drawn red where cut, blue where fill, green on grade (on their ink rim), the tint beside them agreeing, and the `bank X%` arrow to the high side. Hover a spot on the edge so the footer readout shows its cut / fill.
+- **Crop guidance:** Map area around the bend, ~900-1100 px wide; the toolbar can be cropped off.
+
+#### 41. `images/vehicle_turning_map.png`
+- **Guide section:** §5 *Design vehicle and grades*
+- **Setup in game:** After TESTING VM1-VM4 with the measured sizes in the build (or the ini overrides), `design vehicle = haul truck`. A road with one bend set tighter than the truck can drive (e.g. `Ctrl+Num2` down to R 6) and one bend that fits. Map open, SHOW > **Vehicle** on; move the footprint to the tight bend so it lines up with the road, right-click to pin it; click the tight bend's stick so its card shows.
+- **What must be on screen:** The blue footprint (axles, front arrow) and dashed turning circle, the label (`haul truck L x W m, R min x` / `turns in x m`, `(pinned)`), the red ring and `R 6.0 < x min` on the tight bend, no ring on the bend that fits, the stick card's red VEHICLE row, the line under the map.
+- **Crop guidance:** Map window cropped to the bends + the stick card (~1200x800). Readable label text matters more than the toolbar.
+
+#### 42. `images/grades_map.png`
+- **Guide section:** §5 *Design vehicle and grades*
+- **Setup in game:** A road (and if possible a pad) whose legs span the bands: one under 10 %, one 10-15 %, one over 15 % (raise sticks with Num8; defaults `grade ok percent = 10`, `grade max percent = 15`, or the measured values). Map open, SHOW > **Grades** on, Vehicle off, zoomed so each leg is long enough to carry its `+x.x%` label. Select a stick next to the amber or red leg.
+- **What must be on screen:** Green, amber and red bands under the legs with their grades, the stick card's TO PREV / TO NEXT row reading RISKY or TOO STEEP in colour.
+- **Crop guidance:** Map area around the road + the stick card (~1200x800).
+
+#### 43. `images/grades_world.jpg` (optional)
+- **Guide section:** §5 *Design vehicle and grades* (or §4 *The world overlay*)
+- **Setup in game:** The same road as #42, world overlay on (`Ctrl+O`), Focus on that colour, standing side-on so three leg labels are readable.
+- **What must be on screen:** A white leg label (`20.0 m +6.0%`), an amber one with `RISKY`, a red one with `TOO STEEP`.
+- **Crop guidance:** Full `16:9` or a landscape crop on the three labels.
+
+#### 44. `images/undo_note.png` (optional)
+- **Guide section:** §5 *Live editing keys* (the Num0 row) or the §2 Quick start undo tip
+- **Setup in game:** A site with several colours (a few hundred sticks). Map open, EDIT > **CLEAR ALL** twice, then `Num0` once.
+- **What must be on screen:** The note `Undone: N stick(s) back` and the map / legend with every colour back.
+- **Crop guidance:** Tight crop of the note plus the legend, or the map window. Skip if the note is not readable in a still.

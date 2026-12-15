@@ -1,0 +1,78 @@
+// cutfill.h - the cut / fill colours of the game's own grade grid (G), in one place: green on grade, shades of red
+// for cut (ground above the design), shades of blue for fill (ground below). The shade deepens from light just past
+// the on-grade band to full colour at kFull and stays there. Tolerance and full depth are the game's look.toml
+// [grade] grid_tol (0.03 m) and grid_full (0.3 m) (dev/research/design_surface.md section 4).
+//
+// dy = ground - design, the same sign as the slip's and the stakes' CUT / FILL: + = CUT, - = FILL, |dy| < kOnGrade
+// = ON GRADE. Used by the banked road ribbon in the world (survey_design.cpp DrawBank) and the banked road edges on
+// the map (mapview.h), so both show the same colours.
+//
+// Header only, no game and no ImGui: callers pack Rgb into their own colour type (mapview.h CutFillCol).
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <unordered_map>
+
+namespace cutfill {
+
+inline constexpr double kOnGrade = 0.03;   // |dy| below this is on grade (green); look.toml grid_tol
+inline constexpr double kFull = 0.3;       // |dy| at and past this is full colour; look.toml grid_full
+
+struct Rgb { uint8_t r = 0, g = 0, b = 0; };
+inline constexpr Rgb kGrade{60, 200, 80};          // on grade
+inline constexpr Rgb kCutLight{255, 160, 140};     // just past on grade, ground a little high
+inline constexpr Rgb kCutFull{200, 25, 20};        // kFull or more to cut
+inline constexpr Rgb kFillLight{150, 195, 255};    // just past on grade, ground a little low
+inline constexpr Rgb kFillFull{25, 70, 215};       // kFull or more to fill
+inline constexpr Rgb kUnknown{190, 190, 190};      // no ground there (off the map, a failed read)
+
+// +1 cut, -1 fill, 0 on grade; also 0 when dy is not a number (Colour tells the two apart)
+inline int Side(double dy) {
+    if (!std::isfinite(dy) || std::fabs(dy) < kOnGrade) return 0;
+    return dy > 0 ? 1 : -1;
+}
+
+// how deep the shade is: 0 at the edge of the on-grade band, 1 at kFull and past it
+inline double Depth(double dy) {
+    if (!std::isfinite(dy)) return 0;
+    return std::clamp((std::fabs(dy) - kOnGrade) / (kFull - kOnGrade), 0.0, 1.0);
+}
+
+inline Rgb Colour(double dy) {
+    if (!std::isfinite(dy)) return kUnknown;
+    const int s = Side(dy);
+    if (s == 0) return kGrade;
+    const Rgb a = s > 0 ? kCutLight : kFillLight, b = s > 0 ? kCutFull : kFillFull;
+    const double t = Depth(dy);
+    auto mix = [t](uint8_t u, uint8_t v) { return uint8_t(std::lround(u + (double(v) - double(u)) * t)); };
+    return Rgb{mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b)};
+}
+
+// Ground heights kept a short while per 0.1 m spot: the world ribbon wants the ground at about every metre of every
+// banked curve on screen each frame. A spot is read again once it is `every` ms old (the player digs); past `cap`
+// spots the whole cache starts over. read(x, z, &y) -> false when there is no ground; At then gives NaN.
+class GroundCache {
+public:
+    uint64_t every = 250;
+    size_t cap = 20000;
+    template <class Read>
+    double At(double x, double z, uint64_t now, Read&& read) {
+        if (!std::isfinite(x) || !std::isfinite(z)) return NAN;
+        const uint64_t key = (uint64_t(uint32_t(int32_t(std::lround(x * 10)))) << 32) | uint32_t(int32_t(std::lround(z * 10)));
+        auto it = m_.find(key);
+        if (it != m_.end() && now >= it->second.at && now - it->second.at < every) return it->second.y;
+        if (it == m_.end() && m_.size() >= cap) { m_.clear(); }
+        float y = 0;
+        const double v = read(float(x), float(z), &y) && std::isfinite(y) ? double(y) : NAN;
+        m_[key] = E{v, now};
+        return v;
+    }
+    size_t Size() const { return m_.size(); }
+    void Clear() { m_.clear(); }
+private:
+    struct E { double y; uint64_t at; };
+    std::unordered_map<uint64_t, E> m_;
+};
+
+}  // namespace cutfill

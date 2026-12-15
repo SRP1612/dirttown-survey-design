@@ -1,0 +1,70 @@
+// cutfill_test.cpp - the cut / fill colours (src/cutfill.h): on-grade band, sign, shade depth, the ground cache
+#include "../src/cutfill.h"
+#include <cstdio>
+
+static int g_fail = 0;
+static void True(const char* what, bool c) { if (!c) g_fail++; printf("%s %s\n", c ? "ok  " : "FAIL", what); }
+static bool Same(cutfill::Rgb a, cutfill::Rgb b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
+static bool Red(cutfill::Rgb c) { return c.r > c.g && c.r > c.b; }
+static bool Blue(cutfill::Rgb c) { return c.b > c.r && c.b > c.g; }
+static bool Green(cutfill::Rgb c) { return c.g > c.r && c.g > c.b; }
+
+int main() {
+    using namespace cutfill;
+    // the on-grade band: |dy| < 0.03 m, either side, is green; 0.03 itself is not
+    True("0 is on grade (green)", Same(Colour(0), kGrade) && Green(Colour(0)) && Side(0) == 0);
+    True("+0.029 on grade", Side(0.029) == 0 && Same(Colour(0.029), kGrade));
+    True("-0.029 on grade", Side(-0.029) == 0 && Same(Colour(-0.029), kGrade));
+    True("+0.03 is cut", Side(0.03) == 1 && Red(Colour(0.03)));
+    True("-0.03 is fill", Side(-0.03) == -1 && Blue(Colour(-0.03)));
+    True("tolerance is the game's grid_tol / grid_full", kOnGrade == 0.03 && kFull == 0.3);
+
+    // the sign as the stakes / slip: dy = ground - design, ground above the design = CUT (red)
+    const double ground = 101.2, design = 101.0;
+    True("ground above design: cut, red", Side(ground - design) == 1 && Red(Colour(ground - design)));
+    True("ground below design: fill, blue", Side(design - ground) == -1 && Blue(Colour(design - ground)));
+
+    // shades: light just past the band, deeper with depth, full at kFull and the same past it
+    True("cut light at the band edge", Same(Colour(0.03), kCutLight));
+    True("fill light at the band edge", Same(Colour(-0.03), kFillLight));
+    True("cut full at 0.3", Same(Colour(0.3), kCutFull));
+    True("fill full at -0.3", Same(Colour(-0.3), kFillFull));
+    True("cut saturates (5 m = 0.3 m)", Same(Colour(5), kCutFull) && Depth(5) == 1);
+    True("fill saturates (-50 m = -0.3 m)", Same(Colour(-50), kFillFull) && Depth(-50) == 1);
+    True("depth 0 at the band edge, 0.5 halfway", Depth(0.03) == 0 && std::fabs(Depth(0.165) - 0.5) < 1e-12);
+    {   // deeper = darker, every step
+        bool cutDarker = true, fillDarker = true;
+        for (double d = 0.04; d <= 0.3; d += 0.01) {
+            const Rgb a = Colour(d - 0.01), b = Colour(d), c = Colour(-(d - 0.01)), e = Colour(-d);
+            if (int(b.r) + b.g + b.b > int(a.r) + a.g + a.b) cutDarker = false;
+            if (int(e.r) + e.g + e.b > int(c.r) + c.g + c.b) fillDarker = false;
+            if (!Red(b)) cutDarker = false;
+            if (!Blue(e)) fillDarker = false;
+        }
+        True("cut shades darken with depth and stay red", cutDarker);
+        True("fill shades darken with depth and stay blue", fillDarker);
+    }
+    True("no ground: grey, not green", Same(Colour(NAN), kUnknown) && !Green(Colour(NAN)) && Side(NAN) == 0);
+    True("infinite: grey", Same(Colour(INFINITY), kUnknown));
+
+    {   // the ground cache: one read per spot while fresh, read again once old, NaN where there is no ground
+        GroundCache gc; int reads = 0; float h = 10;
+        auto rd = [&](float x, float, float* y) { reads++; if (x > 1000) return false; *y = h; return true; };
+        True("first read", gc.At(1.0, 2.0, 0, rd) == 10 && reads == 1);
+        True("same spot, fresh: no read", gc.At(1.0, 2.0, 100, rd) == 10 && reads == 1);
+        True("within 0.05 m: the same spot", gc.At(1.04, 1.96, 100, rd) == 10 && reads == 1);
+        True("0.1 m away: another spot", gc.At(1.1, 2.0, 100, rd) == 10 && reads == 2);
+        h = 9;
+        True("old (250 ms): read again", gc.At(1.0, 2.0, 250, rd) == 9 && reads == 3);
+        True("negative x / z keys apart", gc.At(-1.0, 2.0, 250, rd) == 9 && gc.At(1.0, -2.0, 250, rd) == 9 && reads == 5);
+        True("no ground: NaN", std::isnan(gc.At(2000, 0, 250, rd)) && reads == 6);
+        True("no ground cached too", std::isnan(gc.At(2000, 0, 260, rd)) && reads == 6);
+        True("clock back (a new session): read again", gc.At(1.0, 2.0, 10, rd) == 9 && reads == 7);
+        gc.cap = 8; gc.Clear();
+        for (int i = 0; i < 20; i++) gc.At(i, 0, 0, rd);
+        True("cap: starts over, never past it", gc.Size() <= 8);
+        True("NaN position: no read", std::isnan(gc.At(NAN, 0, 0, rd)));
+    }
+    printf(g_fail ? "%d FAILED\n" : "all passed\n", g_fail);
+    return g_fail ? 1 : 0;
+}

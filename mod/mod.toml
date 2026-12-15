@@ -2,7 +2,7 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.8.1"
+version = "0.8.2"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.0"
@@ -96,6 +96,11 @@ default = "Numpad6"
 help = "Editing: moves the selected stick onto the nearest numbered ring of another colour's road curve (place, height). Not with Ctrl held (Ctrl+Num6 is bake bank to pad)."
 
 [[setting]]
+name = "snap to edge"
+default = "Ctrl+Numpad4"
+help = "Editing: moves the selected pad stick, or a road's first or last stick, onto the nearest edge of another colour's road (road half width from its centreline, along its curves), at the edge's height (with the bank on a banked curve). One undo step."
+
+[[setting]]
 name = "curve radius up"
 default = "Ctrl+Numpad8"
 help = "Road curves: a bigger radius for the selected bend (a road stick with a stick either side)."
@@ -163,7 +168,12 @@ help = "Editing: removes the selected stick through the game's own stick tool. U
 [[setting]]
 name = "undo edit"
 default = "Numpad0"
-help = "Editing: puts back the sticks the last edit changed (up to 50 edits)."
+help = "Editing: puts back the sticks the last edit changed (up to undo steps edits)."
+
+[[setting]]
+name = "undo steps"
+default = "50"
+help = "How many stick edits Numpad 0 can undo (1 to 500). One step can be a whole import, CLEAR ALL or MOVE ALL. History clears when you load another save or change site."
 
 [[setting]]
 name = "type height"
@@ -259,6 +269,41 @@ help = "Banked curves: the share of the runoff on the straight before the PC (an
 name = "road width m"
 default = "6"
 help = "Banked curves: the road width in metres: the drawn edges and cross bars, the slip's outside-edge rise, auto runoff (bank runoff m = 0) and the width bake bank to pad plants at."
+
+[[setting]]
+name = "design vehicle"
+default = "haul truck"
+help = "The machine the map's VEHICLE button draws to scale and checks road bends against: haul truck, dump truck, loader, excavator or pickup (or 1-5). Sizes are first guesses; the four settings below override them."
+
+[[setting]]
+name = "vehicle wheelbase m"
+default = "0"
+help = "Design vehicle: front axle to rear axle in metres (0 = the preset's)."
+
+[[setting]]
+name = "vehicle width m"
+default = "0"
+help = "Design vehicle: overall width in metres (0 = the preset's)."
+
+[[setting]]
+name = "vehicle length m"
+default = "0"
+help = "Design vehicle: overall length in metres (0 = the preset's)."
+
+[[setting]]
+name = "vehicle steer deg"
+default = "0"
+help = "Design vehicle: the most the front wheels turn, in degrees (0 = the preset's). The tightest bend it drives is wheelbase / tan(steer) + width / 2 (the loader, articulated: half the wheelbase / tan(half the steer) + width / 2)."
+
+[[setting]]
+name = "grade ok percent"
+default = "10"
+help = "Grades: road and pad legs up to this grade (%, up or down) show green: machines manage them. First guess, to confirm in game."
+
+[[setting]]
+name = "grade max percent"
+default = "15"
+help = "Grades: legs up to this grade show amber (at your own risk); steeper ones show red (too steep). First guess, to confirm in game."
 
 [[setting]]
 name = "survey spacing"
