@@ -1214,6 +1214,12 @@ inline const char* KindOf(const Group& g) {
     return !g.sticks ? "empty" : g.pads && g.roads ? "pad + road" : g.pads ? "pad" : "road";
 }
 inline const char* const kColourNames[8] = {"Red", "Blue", "Yellow", "Green", "Black", "Purple", "Pink", "Cyan"};
+// the legs the map draws for a feature's design line (leg i: point i to (i + 1) % Ring): a pad's outline and a loop
+// road close back to the first point; an open road is a chain
+inline size_t DesignLegs(const stake::Feature& ft) {
+    const size_t n = stake::Ring(ft);
+    return (ft.pad || ft.closed) && n > 2 ? n : (n ? n - 1 : 0);
+}
 // a legend row's text: "Red road  5", then "  (hidden)", "  LOCKED", the multiplayer editors. A locked colour shows
 // even with no sticks ("Purple empty  0  LOCKED"): New Road skips it, so the player can see why and unlock it.
 inline bool LegendShows(const Group& g, bool locked) { return g.sticks > 0 || locked; }
@@ -2123,8 +2129,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ImDrawList* dl = ImGui::GetWindowDrawList();
                 dl->AddRectFilled(a,b,IM_COL32(255,252,235,255)); dl->AddRect(a,b,IM_COL32(70,60,45,255));
                 if (in.stretches) for (const auto& stretch : *in.stretches) if (stretch.area==in.profileArea) {
-                    const profile::Road* r=road; double x0=-1,x1=-1; for(const auto& q:r->sticks) { if(q.id==stretch.fromId) x0=q.chain; if(q.id==stretch.toId) x1=q.chain; }
-                    if(x0>=0 && x1>=0) { float left=px(std::min(x0,x1),lo).x, right=px(std::max(x0,x1),lo).x; ImU32 col=stretch.edited?IM_COL32(220,130,30,90):IM_COL32(40,150,70,70); dl->AddRectFilled(ImVec2(left,a.y),ImVec2(right,b.y),col); std::string label=stretch.label+(stretch.edited?" (edited since)":""); dl->AddText(ImVec2(left,a.y+2*k),IM_COL32(70,55,30,255),label.c_str()); }
+                    double x0=-1,x1=-1;
+                    if(profile::StretchSpan(*road, stretch.fromId, stretch.toId, &x0, &x1)) { float left=px(std::min(x0,x1),lo).x, right=px(std::max(x0,x1),lo).x; ImU32 col=stretch.edited?IM_COL32(220,130,30,90):IM_COL32(40,150,70,70); dl->AddRectFilled(ImVec2(left,a.y),ImVec2(right,b.y),col); std::string label=stretch.label+(stretch.edited?" (edited since)":""); dl->AddText(ImVec2(left,a.y+2*k),IM_COL32(70,55,30,255),label.c_str()); }
                 }
                 for (size_t i=1; i<road->samples.size(); ++i) {
                     const auto& u=road->samples[i-1]; const auto& v=road->samples[i];
@@ -2748,7 +2754,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             for (auto& ft : in.design->f) {
                 char tag; const ImU32 col = FeatureCol(ft.name, &tag);
                 const bool dark = col == IM_COL32(40, 40, 40, 255);
-                const size_t n = stake::Ring(ft), legs = ft.pad && n > 2 ? n : (n ? n - 1 : 0);   // a pad: its outline
+                const size_t n = stake::Ring(ft), legs = DesignLegs(ft);   // a pad: its outline; a loop road closes (#2)
                 if (stake::Trimmed(ft)) {                       // pad max edge m: the kept triangles' outline, the cut ones dashed
                     std::vector<padtrim::Edge> outl, inner;
                     padtrim::Edges(ft.tri, &outl, &inner);

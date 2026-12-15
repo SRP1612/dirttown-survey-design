@@ -147,6 +147,10 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
         if (R < minR) {
             b.st = Tight; b.fitR = R;
             const char ta = tag; int na = a.pts[i - 1].n, nc = a.pts[i + 1].n;
+            if (a.closed && n > 3) {                           // a loop: the seam (n 0) is not a stick: name the one round it
+                if (i - 1 == 0) na = a.pts[n - 2].n;
+                if (i + 1 == n - 1) nc = a.pts[1].n;
+            }
             char w[112]; snprintf(w, sizeof w, "too tight (R %.1f fits): move %c%d or %c%d further away", R, ta, na, ta, nc);
             b.note = w; continue;
         }

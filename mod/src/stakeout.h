@@ -396,6 +396,16 @@ inline int PadPlace(const Feature& ft, size_t i) {
 }
 
 // loopIds (may be null): the colour is a loop road (loop.h); its sticks go in that order (new ones slotted in), closed
+// the points a feature exports: its LandXML line (a pad's outline or a loop road closed back to its first stick) and
+// every stick once for the csv files (outline / chain, then a pad's inner sticks). #13: a loop's closing point is not
+// a stick, so it is not in `every`
+inline void ExportPoints(const Feature& ft, std::vector<P>* line, std::vector<P>* every) {
+    const size_t rn = Ring(ft);
+    line->assign(ft.pts.begin(), ft.pts.begin() + rn);
+    every->assign(ft.pts.begin(), ft.pts.end());
+    if ((ft.pad || ft.closed) && line->size() > 2) line->push_back(line->front());
+}
+
 inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n, const std::vector<uint32_t>* loopIds = nullptr) {
     if (!n) return;
     Feature ft; ft.name = std::string(kStickCol[colour & 7]) + (pad ? " pad" : " road"); ft.pad = pad; ft.area = colour & 7;

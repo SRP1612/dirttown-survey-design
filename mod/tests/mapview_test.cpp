@@ -1575,7 +1575,9 @@ static void TestLoopRoad() {
     Rig r;
     stake::Feature& red = r.d.f[0];                       // Red becomes a 20 m square loop: R4 (0,-20) -> R1 (0,0) closes it
     red.pts = {{0, 0, 10, 1, 1}, {20, 0, 10, 2, 2}, {20, -20, 10, 3, 3}, {0, -20, 10, 4, 4}};
+    CHECK(mapview::DesignLegs(red) == 3);                 // open: a chain of 3 legs
     red.closed = true;
+    CHECK(mapview::DesignLegs(red) == 4);                 // the map draws the closing leg R4 -> R1 too (Gemini r2 #2)
     for (size_t i = 0; i < 4; i++) {
         const mapview::CardPlace c = mapview::CardPlaceOf(red, i);
         CHECK(c.num == i + 1 && c.of == 4 && c.prev && c.next);   // R1 has a TO PREV (R4), R4 a TO NEXT (R1)

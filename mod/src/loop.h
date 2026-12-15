@@ -155,13 +155,53 @@ struct Set {
     std::vector<uint32_t> ids[8];
     bool Any() const { for (bool b : on) if (b) return true; return false; }
 };
-// A loop's order as built (a stick added since slotted in, a deleted one gone) becomes the one kept for the save.
+// A loop's order as built (a stick added since slotted in) becomes the one kept for the save. A stored id the
+// built order lacks (a deleted stick) stays in its place, after the stored id before it: undo plants that stick back
+// with a new id (Remap), and it goes back into the same slot rather than wherever it adds least. Order() skips such
+// ids while they are gone; the game's save drops them (Prune).
 // Not while a load settles (R-LOOP-1): the sticks read then may still be the last save's, and their order would
 // overwrite this save's (a tidied or hand-swapped order lost). true: s changed (save it).
+inline std::vector<uint32_t> Merge(const std::vector<uint32_t>& stored, const std::vector<uint32_t>& built) {
+    std::vector<uint32_t> m = built;
+    auto in = [](const std::vector<uint32_t>& v, uint32_t id) { return std::find(v.begin(), v.end(), id) != v.end(); };
+    for (size_t k = 0; k < stored.size(); k++) {
+        if (in(built, stored[k]) || in(m, stored[k])) continue;
+        size_t at = 0;                                        // after the nearest earlier stored id already placed
+        for (size_t j = k; j-- > 0;) {
+            auto it = std::find(m.begin(), m.end(), stored[j]);
+            if (it != m.end()) { at = size_t(it - m.begin()) + 1; break; }
+        }
+        m.insert(m.begin() + at, stored[k]);
+    }
+    return m;
+}
 inline bool Sync(Set& s, int area, const std::vector<uint32_t>& built, bool settling) {
-    if (settling || area < 0 || area > 7 || !s.on[area] || built == s.ids[area]) return false;
-    s.ids[area] = built;
+    if (settling || area < 0 || area > 7 || !s.on[area]) return false;
+    std::vector<uint32_t> m = Merge(s.ids[area], built);
+    if (m == s.ids[area]) return false;
+    s.ids[area].swap(m);
     return true;
+}
+// undo planted a deleted stick back: it has a new id, in the old one's place round the loop. true: s changed
+inline bool Remap(Set& s, int area, uint32_t oldId, uint32_t newId) {
+    if (area < 0 || area > 7 || !s.on[area] || !newId || oldId == newId) return false;
+    bool got = false;
+    for (auto& id : s.ids[area]) if (id == oldId) { id = newId; got = true; }
+    return got;
+}
+// the game saved: ids it no longer holds go (none held now: kept, so undoing a CLEAR still finds them). true: changed
+inline bool Prune(Set& s, int area, const std::vector<uint32_t>& now) {
+    if (area < 0 || area > 7 || !s.on[area] || now.empty()) return false;
+    auto& v = s.ids[area]; const size_t was = v.size();
+    v.erase(std::remove_if(v.begin(), v.end(), [&](uint32_t id) { return std::find(now.begin(), now.end(), id) == now.end(); }), v.end());
+    return v.size() != was;
+}
+// the loops file beside a save's radii file (<save>_curve_radii.txt -> <save>_loops.txt). Loops are per save only:
+// never read from the legacy per-map file the radii may be seeded from (#10). "" when it is not a radii file.
+inline std::string FileBeside(const std::string& radiiFile) {
+    const std::string r = "_curve_radii.txt";
+    if (radiiFile.size() < r.size() || radiiFile.compare(radiiFile.size() - r.size(), r.size(), r) != 0) return std::string();
+    return radiiFile.substr(0, radiiFile.size() - r.size()) + "_loops.txt";
 }
 inline std::string Write(const Set& s) {
     std::string t;

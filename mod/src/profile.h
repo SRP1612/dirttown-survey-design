@@ -38,6 +38,13 @@ inline Road Build(const stake::Feature& feature, const Ground& original, const G
     }
     return out;
 }
+// a ramp stretch's span on the chart (chainage of its FROM and TO sticks); the first match of each: a loop's profile
+// lists stick 1 again at its end (the closing leg), and a stretch runs in stick order from R1, at chainage 0 (#8)
+inline bool StretchSpan(const Road& road, uint32_t fromId, uint32_t toId, double* x0, double* x1) {
+    *x0 = *x1 = -1;
+    for (const auto& q : road.sticks) { if (q.id == fromId && *x0 < 0) *x0 = q.chain; if (q.id == toId && *x1 < 0) *x1 = q.chain; }
+    return *x0 >= 0 && *x1 >= 0;
+}
 inline double ChainAt(double x, double left, double right, double length) { return right > left ? std::clamp((x-left)/(right-left), 0.0, 1.0)*length : 0; }
 inline size_t NearestStick(const Road& road, double chain) { size_t best = size_t(-1); double d = std::numeric_limits<double>::infinity(); for (size_t i=0;i<road.sticks.size();++i) { double n=std::fabs(road.sticks[i].chain-chain); if (n<d) {d=n; best=i;} } return best; }
 }
