@@ -1,6 +1,6 @@
 # Packet: fix-review-r3
 
-Status: ready (main after `w5/r2-fixes` merge `1516f08`)
+Status: answered (Gemini Pro app, 2026-12-15; answer in fix-review-r3.answer.md)
 Model: Gemini Pro (Thinking). Deep Research: no
 Attach: all `fix-review-r3.bundle-<k>-of-<n>.txt` parts in one message (build with `python -I dev/gemini_app/pack.py fix-review-r3`;
 about 1.3 MB in parts of at most 300 KB: the app cut a single 1.5 MB file at ~393 KB on the first try)
