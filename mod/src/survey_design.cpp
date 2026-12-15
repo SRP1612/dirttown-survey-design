@@ -914,7 +914,7 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
     if (h == *sig) return true;                               // unchanged: the design built last time stands
     stake::Design t; t.file = "the game (live)";              // road order and pad shapes: only when a stick changed
     for (int i = 0; i < 8; i++)
-        stake::AddArea(t, i, a[i].mode == 0, st[i].data(), st[i].size(), g_loops.on[i] && a[i].mode != 0 ? &g_loops.ids[i] : nullptr);
+        stake::AddLiveArea(t, *d, i, a[i].mode == 0, st[i].data(), st[i].size(), g_loops.on[i] && a[i].mode != 0 ? &g_loops.ids[i] : nullptr);
     *sig = h; *d = std::move(t);
     return true;
 }
