@@ -372,6 +372,7 @@ struct MapState {
     int addColour = -1; bool addRoad = false;
     ImVec4 legend[8] = {};                               // the legend's rows on screen last frame (x0, y0, x1, y1)
     float legendBox = 0;                                 // the swatch column's right edge (a click left of it: show / hide)
+    unsigned legendLocked = 0;                           // the legend rows drawn as locked last frame (bit = colour)
     bool importOpen = false;                             // the IMPORT panel
     bool importAll = false;                              // ... lists every file, not only the last 7 days'
     bool settingsOpen = false;
@@ -1213,6 +1214,15 @@ inline const char* KindOf(const Group& g) {
     return !g.sticks ? "empty" : g.pads && g.roads ? "pad + road" : g.pads ? "pad" : "road";
 }
 inline const char* const kColourNames[8] = {"Red", "Blue", "Yellow", "Green", "Black", "Purple", "Pink", "Cyan"};
+// a legend row's text: "Red road  5", then "  (hidden)", "  LOCKED", the multiplayer editors. A locked colour shows
+// even with no sticks ("Purple empty  0  LOCKED"): New Road skips it, so the player can see why and unlock it.
+inline bool LegendShows(const Group& g, bool locked) { return g.sticks > 0 || locked; }
+inline std::string LegendLabel(int area, const Group& g, bool hidden, bool locked, const char* owner) {
+    char t[160];
+    snprintf(t, sizeof t, "%s %s  %d%s%s%s%s", kColourNames[area & 7], KindOf(g), g.sticks, hidden ? "  (hidden)" : "",
+             locked ? "  LOCKED" : "", owner ? "  edit: " : "", owner ? owner : "");
+    return t;
+}
 
 // a toolbar button, on the same row while it fits; minW (a label's width) keeps a button whose label changes from
 // moving the ones after it; newRow starts a row
@@ -2427,9 +2437,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
         if (legendRow >= 0) {
             const bool onBox = mouse.x < st.legendBox;  // the swatch: show / hide; the name: the active colour
-            char tt[160];
+            const bool lk = (in.locked >> legendRow) & 1;
+            char tt[360];
             if (onBox) snprintf(tt, sizeof tt, "Click: %s %s in the world overlay (Ctrl+O)", (in.worldHide >> legendRow) & 1 ? "show" : "hide", kColourNames[legendRow]);
-            else snprintf(tt, sizeof tt, "Click: make %s the active colour (EDIT: right-click adds to it, CLEAR removes it); double-click zooms to it. The box on the left shows / hides it in the world. Right-click the name: lock / unlock the colour.", kColourNames[legendRow]);
+            else snprintf(tt, sizeof tt, "Click: make %s the active colour (EDIT: right-click adds to it, CLEAR removes it); double-click zooms to it. The box on the left shows / hides it in the world. Right-click the name: %s.", kColourNames[legendRow],
+                          lk ? "unlock it (LOCKED: the map, the keys and New Road leave it alone)" : "lock it (no edits until unlocked)");
             TipNow(tt);
             if (released && ImGui::IsMouseReleased(1) && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k && !io.MouseDown[0]) {
                 MapEvent e{MapEvent::LockColour}; e.area = legendRow; st.events.push_back(e);   // right-click: lock / unlock the colour
@@ -3149,21 +3161,23 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Font f(fMonoBold, kSmall);
             const float lh = std::floor(18 * k), sw = 11 * k;
             int rows = 0; float w = 0;
-            char t[8][112];
+            std::string t[8];
+            bool shows[8] = {};
+            st.legendLocked = 0;
             for (int i = 0; i < 8; i++) {
                 st.legend[i] = ImVec4(0, 0, 0, 0);
-                if (!grp[i].sticks) continue;
-                snprintf(t[i], sizeof t[i], "%s %s  %d%s%s%s", kColourNames[i], KindOf(grp[i]), grp[i].sticks, (in.worldHide >> i) & 1 ? "  (hidden)" : "",
-                         in.owners[i] ? "  edit: " : "", in.owners[i] ? in.owners[i] : "");
-                w = std::max(w, ImGui::CalcTextSize(t[i]).x); rows++;
+                const bool lk = (in.locked >> i) & 1;
+                if (!(shows[i] = LegendShows(grp[i], lk))) continue;
+                t[i] = LegendLabel(i, grp[i], (in.worldHide >> i) & 1, lk, in.owners[i]);
+                w = std::max(w, ImGui::CalcTextSize(t[i].c_str()).x); rows++;
             }
             if (rows) {
                 const ImVec2 o(a.x + 8 * k, a.y + 8 * k), e(o.x + sw + 18 * k + w, o.y + rows * lh + 10 * k);
                 dl->AddRectFilled(o, e, IM_COL32(246, 236, 196, 235), 3);
                 dl->AddRect(o, e, Col(kInk, 0.6f), 3);
                 float y = o.y + 5 * k;
-                for (int i = 0; i < 8; i++) if (grp[i].sticks) {
-                    const bool off = (in.worldHide >> i) & 1;
+                for (int i = 0; i < 8; i++) if (shows[i]) {
+                    const bool off = (in.worldHide >> i) & 1, lk = (in.locked >> i) & 1;
                     char tg; const ImU32 c = FeatureCol(std::string(kColourNames[i]), &tg);
                     st.legend[i] = ImVec4(o.x, y, e.x, y + lh); st.legendBox = o.x + sw + 9 * k;
                     if (st.addColour == i) dl->AddRect(ImVec2(o.x + 2 * k, y), ImVec2(e.x - 2 * k, y + lh), kInk, 2, 0, Px(1.5f));
@@ -3174,7 +3188,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         dl->AddRectFilled(ImVec2(o.x + 6 * k, cy - 5 * k), ImVec2(o.x + 6 * k + sw, cy + 5 * k), c);
                         dl->AddRect(ImVec2(o.x + 6 * k, cy - 5 * k), ImVec2(o.x + 6 * k + sw, cy + 5 * k), kInk);
                     }
-                    dl->AddText(ImVec2(o.x + sw + 12 * k, y + 1 * k), off ? kMuted : kInk, t[i]);
+                    if (lk) {                                  // locked: a small padlock over the swatch's corner
+                        st.legendLocked |= 1u << i;
+                        const ImVec2 lb(o.x + 6 * k + sw - 3 * k, cy + 1 * k);   // the lock's body, bottom right of the swatch
+                        dl->AddRectFilled(ImVec2(lb.x - 1 * k, lb.y - 1 * k), ImVec2(lb.x + 8 * k, lb.y + 7 * k), IM_COL32(246, 236, 196, 255));
+                        dl->AddRectFilled(lb, ImVec2(lb.x + 7 * k, lb.y + 6 * k), kInk, 1);
+                        dl->PathArcTo(ImVec2(lb.x + 3.5f * k, lb.y), 2.5f * k, 3.14159f, 2 * 3.14159f);
+                        dl->PathStroke(kInk, 0, Px(1.5f));
+                    }
+                    dl->AddText(ImVec2(o.x + sw + 12 * k, y + 1 * k), off || lk ? kMuted : kInk, t[i].c_str());
                     y += lh;
                 }
             }
