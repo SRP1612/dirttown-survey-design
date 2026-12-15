@@ -80,7 +80,7 @@ inline constexpr SettingMeta kSettings[] = {
     {"bank percent", "Default bank", "Roads & Banking", "%", "Starting cross-slope on road bends (0..20 %).", false},
     {"bank max percent", "Max auto bank", "Roads & Banking", "%", "Maximum cross-slope from design speed (0..20 %).", false},
     {"design speed kmh", "Design speed", "Roads & Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false},
-    {"bank runoff m", "Bank runoff", "Roads & Banking", "m", "Transition length from level to full bank (0 = auto, 1..500 m).", false},
+    {"bank runoff m", "Bank runoff", "Roads & Banking", "m", "Transition length from level to full bank (0 = auto, up to 500 m).", false},
     {"bank runoff on tangent", "Runoff on tangent", "Roads & Banking", "", "Share of bank runoff placed on the straight before PC / after PT (0..1).", false},
 
     {"cut slope", "Cut slope", "Slopes & Pad trimming", "run:rise", "Side slope up to ground in cut (0 = off, 0..20).", false},

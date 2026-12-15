@@ -738,6 +738,7 @@ static bool g_yd3 = false;
 static double VolU(double m3) { return g_yd3 ? m3 * 1.30795062 : m3; }
 static const char* VolUnit() { return g_yd3 ? "yd\xC2\xB3" : "m\xC2\xB3"; }
 static vol::Job g_vol, g_volCurrent; static vol::Params g_volParams; static bool g_volOn = false; static uint64_t g_volSig = 0;
+static bool g_volOrigWait = false;                              // the original estimate waits for the ground capture to finish
 static uint64_t DesignSig() {                                  // changes when any stick moves
     uint64_t h = 1469598103934665603ull;
     auto mix = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)p)[i]; h *= 1099511628211ull; } };
@@ -747,7 +748,7 @@ static uint64_t DesignSig() {                                  // changes when a
     return h;
 }
 static void VolumesKey() {
-    if (g_volOn && (g_vol.Running() || DesignSig() == g_volSig)) { g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; Say("Volumes off"); return; }
+    if (g_volOn && (g_vol.Running() || DesignSig() == g_volSig)) { g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volOrigWait = false; Say("Volumes off"); return; }
     vol::Params pr; pr.roadHalf = g_roadHalf;
     pr.cutSlope = g_cutSlope; pr.fillSlope = g_fillSlope; pr.maxReach = g_slopeReach;
     // the proposed surface: curved roads along their curves (proj.h), heights banked; elsewhere the game's own
@@ -761,9 +762,16 @@ static void VolumesKey() {
         float h; if (!live || f >= (int)areaOf.size() || areaOf[f] < 0 || !gfn::Height(g_areas, areaOf[f], x, z, &h)) return false;
         *y = h; return true; };
     g_vol.SetExact(exact); g_volCurrent.SetExact(exact);
-    pr.tolerance = g_map.tolerance; g_volParams = pr;
+    pr.tolerance = g_map.tolerance; g_volParams = pr; g_volParams.remaining = true;   // the current job: what is left to do
+    g_volOrigWait = false;
+    if (g_egOn) {                                             // capturing the original ground: measure the original after it
+        if (!g_volCurrent.Start(g_proj.d, g_volParams)) { Say("Volumes: nothing to measure"); g_volOn = false; return; }
+        g_vol.Cancel(); g_volOrigWait = true; g_volOn = true; g_volSig = DesignSig();
+        Say("Volumes: the original ground is being captured; the original cut and fill start when it is done");
+        return;
+    }
     if (!g_vol.Start(g_proj.d, pr)) { Say("Volumes: %s", g_vol.Result().error.empty() ? "nothing to measure" : g_vol.Result().error.c_str()); g_volOn = false; return; }
-    g_volCurrent.Start(g_proj.d, pr);
+    g_volCurrent.Start(g_proj.d, g_volParams);
     g_volOn = true; g_volSig = DesignSig();
     Say("Volumes: measuring cut and fill against the ground...");
 }
@@ -771,8 +779,16 @@ static void StepVolumes(uintptr_t site) {
     if (!g_volOn) return;
     DtMap m{}; const bool rect = DtMapRect(site, &m);
     auto inside = [&](float x, float z) { return !rect || (x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1); };
+    // the original estimate reads the captured original ground; while a capture runs the grid is half written, so it
+    // waits (and a running one is dropped) and starts again when the capture is done
+    if (g_egOn && g_vol.Running()) { g_vol.Cancel(); g_volOrigWait = true; }
+    if (g_volOrigWait && !g_egOn) {
+        g_volOrigWait = false;
+        vol::Params orig = g_volParams; orig.remaining = false;   // the original estimate is the whole earthwork
+        if (!g_vol.Start(g_proj.d, orig)) Say("Volumes: %s", g_vol.Result().error.empty() ? "nothing to measure" : g_vol.Result().error.c_str());
+    }
     if (g_vol.Running()) g_vol.Step([&](float x, float z, float* y) {
-        return inside(x, z) && !g_egOn && g_eg.Result().Valid() && g_eg.Result().Height(x, z, y);
+        return inside(x, z) && OriginalGround(site, x, z, y);   // the original ground where captured, else the ground now
     }, 2000, 2.0);
     if (g_volCurrent.Running()) g_volCurrent.Step([&](float x, float z, float* y) {
         return inside(x, z) && DtGround(site, x, z, y);
@@ -948,6 +964,14 @@ static bool CanEdit() {
     Say("Stick editing: only the host can edit sticks in multiplayer");
     return false;
 }
+static unsigned g_lockedColours = 0;                      // colours the map may not edit (bit = area); this session only, not saved
+static bool Locked(int area) { return area >= 0 && area < 8 && ((g_lockedColours >> area) & 1); }
+// true (and said) when the colour is locked: the one gate every stick edit goes through, map, keys and radial menu alike
+static bool RefuseLocked(int area, const char* what) {
+    if (!Locked(area)) return false;
+    Say("%s refused: %s is locked (right-click its name in the map's legend to unlock)", what, stake::kStickCol[area]);
+    return true;
+}
 // Reuse validation within a synchronous batch of non-structural edits. An edit
 // through the game can move an array, so discard the view before every pull/plant.
 struct StickBatch {
@@ -1005,7 +1029,7 @@ static std::string g_gapNote;                              // MoveStick pushed t
 static bool MoveStick(int area, int idx, double x, double z, double height, uint32_t id = 0, bool nudge = true,
                       double* outX = nullptr, double* outZ = nullptr, bool skipGap = false) {   // skipGap: a batch move checked the gap already (selection.h PlanMove)
     g_moveSaid = false; g_gapNote.clear();
-    if (!CanEdit()) return false;
+    if (!CanEdit() || RefuseLocked(area, "Move")) return false;
     if ((idx = FindStick(area, idx, id)) < 0) return false;
     stake::Stick* p; stake::Stick cur;
     if (!StickPtr(area, idx, &p) || !PeekStick(p, &cur)) return false;
@@ -1055,10 +1079,11 @@ static HeightTo To(int area, const stake::P& q, double y) { return {area, q.idx,
 // set sticks to heights, snapped to the game's 0.02 m steps; one undo step
 static int SetHeights(const std::vector<HeightTo>& to, bool ramp = false, const std::string& label = std::string()) {
     if (!CanEdit()) return 0;
-    std::vector<Was> undo; int n = 0;
+    std::vector<Was> undo; int n = 0, lockedN = 0;
     StickBatch batch;
     for (auto& t : to) {
         if (t.idx < 0) continue;                              // not a game stick
+        if (Locked(t.area)) { if (!lockedN++) RefuseLocked(t.area, "Height edit"); continue; }
         int idx;
         stake::Stick* p; stake::Stick cur;
         if (!batch.Find(t.area, t.idx, t.id, idx, p, cur)) continue;
@@ -1113,7 +1138,7 @@ static int GradeHeights(const stake::Feature& ft, const std::vector<HeightTo>& t
             snprintf(text, sizeof text, "Ramp %c%d-%c%d %+.1f %%", tag, ft.pts[a].n, tag, ft.pts[b].n, stretch.gradePct);
             stretch.label = text;
             for (long i=a;;i+=step) { stretch.points.push_back(readback[size_t(i)]); if(i==b) break; }
-            g_stretches.push_back(std::move(stretch)); SaveStretches();
+            if (stretches::Replace(g_stretches, std::move(stretch))) SaveStretches();   // overlapping older ones replaced; an identical one not doubled
         }
     }
     if (!session::record) return changed;
@@ -1257,7 +1282,7 @@ static bool PlantStick(int area, double x, double z, double y, Was* w, bool* got
     return true;
 }
 static bool AddStick(int area, double x, double z, double y, bool sayIt = true) {
-    if (!CanEdit()) return false;
+    if (!CanEdit() || RefuseLocked(area, "Add stick")) return false;
     if (!g_live || !gfn::g_edit || area < 0 || area > 7) { if (sayIt) Say("Add stick: needs live sticks and the game's stick edit"); return false; }
     Was w{}; bool got = false;
     if (!PlantStick(area, x, z, y, &w, &got)) { if (sayIt) Say("Add stick: the game refused it (too close to another stick, or the colour is full)"); return false; }
@@ -1268,7 +1293,7 @@ static bool AddStick(int area, double x, double z, double y, bool sayIt = true) 
 // Removes a stick (area, index in the game's list: P::idx, not n) through the game; undo plants it back at its place and height
 // shown: the stick's number as the map shows it (P::n), 0 = say its place in the game's list
 static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0, bool sayIt = true) {
-    if (!CanEdit()) return false;
+    if (!CanEdit() || RefuseLocked(area, "Delete stick")) return false;
     if (!g_live || !gfn::g_edit) { Say("Delete stick: needs live sticks and the game's stick edit"); return false; }
     if ((idx = FindStick(area, idx, id)) < 0) { Say("Delete stick: it is gone"); return false; }
     stake::Stick* sp; stake::Stick cur;
@@ -1284,7 +1309,7 @@ static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0, bool 
 
 // Removes every stick of a colour through the game, one by one; one undo step plants them all back (new ids)
 static int ClearColour(int area) {
-    if (!CanEdit()) return 0;
+    if (!CanEdit() || RefuseLocked(area, "Clear")) return 0;
     if (!g_live || !gfn::g_edit || area < 0 || area > 7) { Say("Clear: needs live sticks and the game's stick edit"); return 0; }
     std::vector<stake::Stick> all;
     Area areas[8]{};
@@ -1322,6 +1347,7 @@ static int MoveAllSticks(double dx, double dz) {
             all.push_back(o);
         }
     if (all.empty()) { Say("Move all: no sticks"); return 0; }
+    for (auto& o : all) if (RefuseLocked(o.area, "Move all")) return 0;   // it moves every colour: one locked colour with sticks stops it
     DtMap m{}; const bool rect = g_site && DtMapRect(g_site, &m);
     int off = 0;
     for (auto& o : all) {
@@ -1376,11 +1402,14 @@ static void ClearAllSticks() {
     Area a[8] = {};
     if (!AreasAt(g_areas, a, true)) { Say("Clear all: the sticks are not readable just now"); return; }
     g_clearOps.clear(); g_clearUndo.clear(); g_clearAt = 0; g_clearRefused = 0;
+    int skipped = 0;                                          // locked colours are left alone (their sticks stay)
     for (int ar = 0; ar < 8; ar++)
         for (size_t k = 0, n = (a[ar].e - a[ar].b) / 24; k < n; k++) {
+            if (Locked(ar)) { skipped++; continue; }
             stake::Stick cur; if (PeekStick((const stake::Stick*)a[ar].b + k, &cur)) g_clearOps.push_back({ar, cur, mode[ar]});
         }
-    if (g_clearOps.empty()) { Say("Clear all: no sticks"); return; }
+    if (skipped) Say("Clear all: %d stick(s) in locked colours are kept", skipped);
+    if (g_clearOps.empty()) { if (!skipped) Say("Clear all: no sticks"); return; }
     g_clearBusy = true;
 }
 static void StepClearAll() {
@@ -2140,7 +2169,7 @@ static void TypeKeys() {
                                VK_NUMPAD8, VK_NUMPAD9, VK_DECIMAL, VK_SUBTRACT, VK_MULTIPLY, VK_RETURN, VK_ADD};
     if (!g_typing) {
         for (int vk : keys) edge(vk);                         // keep the edges current, so the opening press types nothing
-        if (!open || !g_design.Stakes()) return;
+        if (!open || !g_design.Stakes() || ImGui::GetIO().WantTextInput) return;   // a text box (a setting) has the numpad
         if (!g_live) { Say("Typing a height works on the game's sticks: set stakeout from = sticks"); return; }
         size_t fi, pi;
         if (!g_design.At(g_stake, &fi, &pi)) { Say("Select a stake first (next / nearest stake, or click one on the map)"); return; }
@@ -2207,6 +2236,7 @@ static bool RampRange(const stake::Feature& ft, char tag) {
 // the ramp key (and the map's APPLY RAMP): the marked range of the road, else an even slope from the road's first stick
 // to its last. A change over 3 m is only shown the first time (the plan is on the map): the same ask again applies it.
 static void GradeRoad(const stake::Feature& ft, char tag) {
+    if (RefuseLocked(ft.area, "Ramp")) return;
     if (RampRange(ft, tag)) return;                           // ... only between the map's RAMP FROM / TO sticks
     if (ft.pad || ft.pts.size() < 3) { Say("Grade road: needs a road of 3 or more sticks (pads: use level)"); return; }
     const ramp::Preview pv = ramp::MakeWhole(ft.pts);         // a road's points are in the game's link order already
@@ -2293,6 +2323,7 @@ static void EditKeys(bool have, const double* pos, int action = 0) {
     if (!g_design.At(g_stake, &fi, &pi)) { Say("Select a stake first (next / nearest stake, or click one on the map)"); return; }
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
     char tag = ft.name.empty() ? '?' : ft.name[0];
+    if (!undoK && Locked(ft.area)) { RefuseLocked(ft.area, "Stick edit"); return; }   // keys and the radial menu: a locked colour is not edited
     if (!(rup || rdn || bup || bdn)) {
         if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
         if (undoK) { Undo(); return; }
@@ -2531,7 +2562,7 @@ static void ResetDesign() {
     g_impRemoved.clear(); g_impAdded.clear();
     g_clearBusy = false; g_clearOps.clear(); g_clearUndo.clear();
     g_map.Reset(); g_map.edit = g_map.moveAll = g_mapOpen = g_typing = false;
-    g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volSig = 0;
+    g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volSig = 0; g_volOrigWait = false;
     session::Reset(); testguide::Reset();
 }
 static void PlaytestSettings() {
@@ -2764,7 +2795,8 @@ static void Update(uintptr_t site) {
     PublishBlade();
     const bool typingBefore = g_typing;
     TypeKeys();
-    const bool typingNow = g_typing || typingBefore;           // the frame that ends typing types nothing else either
+    // the frame that ends typing types nothing else either; nor while an ImGui text box (the settings) has the keyboard
+    const bool typingNow = g_typing || typingBefore || ImGui::GetIO().WantTextInput;
     const size_t ns = g_design.Stakes();
     if (ns) {
         // next / previous stay in the selected colour, by the shown number (1 of 4 ... 4 of 4, then 1 of 4): a road's
@@ -2907,7 +2939,7 @@ static void Update(uintptr_t site) {
       if (any && (!s_any || s_rev != g_egRev || s_y != gr.y.data() || s_n != gr.y.size())) { s_cover = float(gr.Coverage()); s_rev = g_egRev; s_y = gr.y.data(); s_n = gr.y.size(); }
       s_any = any;
       g_hud.egCover = any ? s_cover : -1.f; g_hud.egW = any ? float(gr.Bounds().Width()) : 0; g_hud.egD = any ? float(gr.Bounds().Depth()) : 0; }
-    g_hud.vol = !g_volOn ? 0 : (g_vol.Running() || g_volCurrent.Running()) ? 1 : 2; g_hud.volProg = g_vol.Progress(); g_hud.volFeatOn = false;
+    g_hud.vol = !g_volOn ? 0 : (g_vol.Running() || g_volCurrent.Running() || g_volOrigWait) ? 1 : 2; g_hud.volProg = g_vol.Progress(); g_hud.volFeatOn = false;
     if (g_volOn) {
         const auto& r = g_vol.Result();
         g_hud.volStale = g_hud.vol == 2 && DesignSig() != g_volSig;
@@ -3427,7 +3459,6 @@ static std::vector<selection::Found> BatchSticks(const std::vector<selection::St
     if (lockedOut) *lockedOut = skipped;
     return out;
 }
-static unsigned g_lockedColours = 0;                           // colours the map may not edit (the design manager, P2)
 // every stick of all 8 colours that is not in the batch, where it is now: what a batch move keeps its gap from
 static std::vector<gap::Pt> OthersExcept(const std::vector<selection::Found>& batch) {
     std::vector<gap::Pt> out;
@@ -3528,23 +3559,34 @@ static void PlantMany(const mapview::MapEvent& e) {
         before.push_back(q);
     }
     const std::string label = !e.name.empty() && e.name.size() <= 64 ? e.name : dtools::PlantLabel(area, e.road, e.pts.size(), !fresh);
+    // Planted straight through the game with the undo entries kept here: nothing touches the user's undo / redo until every
+    // point is in, so a refusal can take the others back without clearing redo or evicting an older step.
+    undo::Step added;
     size_t planted = 0;
-    {
-        UndoGroup g(label.c_str());
-        for (const dtools::PlantPoint& q : e.pts) {
-            if (!AddStick(area, q.x, q.z, q.y, false)) break;
-            if (fresh && planted == 0) {                      // a colour's first stick: pad or road as drawn
-                gfn::StickOp m; m.area = uint8_t(area); m.kind = gfn::kMode; m.road = e.road ? 1 : 0;
-                gfn::Edit(g_areas, m);
-            }
-            planted++;
+    bool untracked = false;
+    for (const dtools::PlantPoint& q : e.pts) {
+        Was w{}; bool got = false;
+        if (!PlantStick(area, q.x, q.z, q.y, &w, &got)) break;
+        if (!got) { untracked = true; break; }                // planted but not found again: cannot be pulled by id
+        added.push_back(w);
+        if (fresh && planted == 0) {                          // a colour's first stick: pad or road as drawn
+            gfn::StickOp m; m.area = uint8_t(area); m.kind = gfn::kMode; m.road = e.road ? 1 : 0;
+            gfn::Edit(g_areas, m);
         }
+        planted++;
     }
     if (planted < e.pts.size()) {                             // the game refused one anyway: take back what went in
-        if (planted) { Undo(); g_redo.Clear(); }
-        Say("New %s refused: the game would not take point %zu (too close to a stick, or off the map)%s", col, planted + 1, planted ? "; the others were taken back" : "");
+        std::string stuck; size_t stuckN = 0;
+        for (size_t i = added.size(); i-- > 0;) {
+            gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = added[i].old.id;
+            if (!gfn::Edit(g_areas, op)) { stuckN++; if (stuckN <= 3) { if (!stuck.empty()) stuck += ", "; stuck += std::string(col) + " #" + std::to_string(added[i].old.id); } }
+        }
+        if (untracked) Say("New %s: a point went in that could not be tracked; check the %s sticks", col, col);
+        if (stuckN) Say("New %s refused at point %zu; %zu point(s) could not be taken back: %s%s. Pull them by hand", col, planted + 1, stuckN, stuck.c_str(), stuckN > 3 ? " and more" : "");
+        else Say("New %s refused: the game would not take point %zu (too close to a stick, or off the map)%s", col, planted + 1, planted ? "; the others were taken back" : "");
         return;
     }
+    PushUndo(std::move(added), label);                        // one step: Num0 pulls the whole feature
     stake::Stick* sp; stake::Stick last{};                    // select the last stick planted
     const int k = StickCount(area) - 1;
     if (k >= 0 && StickPtr(area, k, &sp) && PeekStick(sp, &last)) { g_pickArea = area; g_pickId = last.id; }
@@ -3601,6 +3643,7 @@ static void ApplySetting(const std::string& name, const std::string& value) {
     const bool saved = ml->SetSetting && ml->SetSetting(MOD, spec->name, result.normalizedValue.c_str()) == 1;
     if (!saved) { Say("Setting refused by game: %s", spec->name); return; }
     g_nextSettings = 0;
+    if (std::string(spec->name) == "design vehicle") { g_vehiclePick.clear(); MakeVehicle(); }   // the setting decides again, not an older button pick
     if (result.clamped) Say("%s", result.message.c_str());
     else Say("%s = %s", spec->name, result.normalizedValue.c_str());
 }
@@ -3623,6 +3666,13 @@ static void MapEdit(const mapview::MapEvent& e) {
         if (e.area < 0 || e.area > 7) return;
         g_worldHide ^= 1u << e.area;
         Say("World overlay: %s %s", stake::kStickCol[e.area], (g_worldHide >> e.area) & 1 ? "hidden" : "shown");
+        return;
+    }
+    if (e.kind == mapview::MapEvent::LockColour) {
+        if (e.area < 0 || e.area > 7) return;
+        g_lockedColours ^= 1u << e.area;
+        Say("%s %s: %s", stake::kStickCol[e.area], Locked(e.area) ? "locked" : "unlocked",
+            Locked(e.area) ? "the map and keys will not edit it (session only)" : "editing allowed again");
         return;
     }
     if (e.kind == mapview::MapEvent::Setting) { ApplySetting(e.name, e.value); return; }
@@ -3719,7 +3769,7 @@ static const validate::Report* ValidationReport() {
         if (f >= g_design.f.size() || p >= g_design.f[f].pts.size() || g_design.f[f].pad) return 0.0;
         const stake::P& q = g_design.f[f].pts[p];
         for (auto& a : g_align) if (a.feature == f) for (auto& b : a.bends)
-            if (b.n == q.n && (b.st == align::Ok || b.st == align::Reduced)) return b.R;
+            if (b.n == q.n && b.st != align::Straight) return b.fitR;     // too tight / too sharp bends too: their fitting radius
         return 0.0;
     };
     g_validation = validate::Check(vi); g_validationSig = h; g_validationOk = true;
@@ -3801,6 +3851,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         if (g_map.refreshVolumes) {
             g_map.refreshVolumes = false;
             if (g_volOn && DesignSig() == g_volSig) { g_volParams.tolerance = g_map.tolerance; g_volCurrent.Start(g_proj.d, g_volParams); }
+            else if (g_volOn && !g_vol.Running() && !g_volOrigWait) VolumesKey();   // the design changed since: measure both again (the key's own restart)
+            else Say("Volumes: not refreshed (%s)", g_volOn ? "still measuring the original, or the design changed meanwhile" : "volumes are off: press the volumes key");
         }
         for (const mapview::MapEvent& e : g_map.events) MapEdit(e);
     } else if (g_map.edit || g_map.moveAll) mapview::LeaveEdit(g_map);   // closed by the key or a new site: EDIT off too
@@ -3936,12 +3988,15 @@ static void FirstPerson(uintptr_t site) {
     g_fpCycleHeld = cycle;
     if (cycle) g_fpCycleLatch = true;
     if (!select && !cycle) g_fpCycleLatch = false;
-    auto choose = [&]() {
+    // select the target by (colour, id) as the design is now; false when there is none or it no longer exists
+    auto choose = [&]() -> bool {
+        if (g_fpTarget.area < 0) return false;                // none (a file design's sticks have area -1)
         size_t i = 0;
         for (const auto& ft : g_design.f) for (const auto& q : ft.pts) {
-            if (ft.area == g_fpTarget.area && q.id == g_fpTarget.id) { g_stake = i; g_pickArea = ft.area; g_pickId = q.id; return; }
+            if (ft.area == g_fpTarget.area && q.id == g_fpTarget.id) { g_stake = i; g_pickArea = ft.area; g_pickId = q.id; return true; }
             ++i;
         }
+        return false;
     };
     if (enabled && clear) { g_stake = kNoStake; g_pickArea = -1; Say("No stake selected"); }
     int sector = -1;
@@ -3957,11 +4012,14 @@ static void FirstPerson(uintptr_t site) {
     if (gesture == fpselect::Gesture::Tap) choose();
     if (gesture == fpselect::Gesture::Open && g_fpTarget.area >= 0) { choose(); g_fpOpen = true; g_fpCentre = io.MousePos; MapMouse(); }
     if (gesture == fpselect::Gesture::Pick) {
-        double pos[3]{}; bool have = ml->PlayerPos(site, pos) != 0;
-        int action = sector+1;
-        if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) && action == 3) action = 9;
-        if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) && action == 4) action = 10;
-        EditKeys(have, pos, action);
+        if (!choose()) Say("Radial menu cancelled: the stick is gone or no longer targeted");   // the design may have changed while it was open
+        else {
+            double pos[3]{}; bool have = ml->PlayerPos(site, pos) != 0;
+            int action = sector+1;
+            if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) && action == 3) action = 9;
+            if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) && action == 4) action = 10;
+            EditKeys(have, pos, action);
+        }
     }
     if (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Cancel || (!enabled && g_fpOpen)) { g_fpOpen = false; MapMouse(); }
     if (enabled && g_fpTarget.area >= 0 && !g_fpOpen) {

@@ -63,6 +63,13 @@ int main() {
         CHECK(f && f->message.find("not verified in game") != std::string::npos);
         in.settings.vehicleMinRadius = 0; CHECK(validate::Check(in).findings.empty());   // tracks turn on the spot
     }
+    {   // a too-tight / too-sharp bend supplies its fitting radius (align.h fitR) and is reported too: well under the minimum
+        stake::Design d; d.f.push_back(Road(0, {P(0, 0, 10, 1, 1), P(1, 0, 10, 2, 2), P(1, 1, 10, 3, 3), P(10, 1, 10, 4, 4)}));
+        auto in = In(d); in.settings.vehicleMinRadius = 9;
+        in.bendRadius = [](size_t, size_t p) { return p == 1 ? 0.4 : p == 2 ? 0.1 : 0.0; };   // tight, then sharp
+        auto r = validate::Check(in);
+        CHECK(NCode(r, "bend-radius") == 2);
+    }
     {   // connections: join at the same height ok; wrong height; near miss; far away
         auto base = [](double endY, double endZ) {
             stake::Design d;
