@@ -15,6 +15,8 @@
 ### Selection and undo
 
 - Map legend: double-click a colour's name to zoom to that colour's sticks (the active colour stays).
+- The map window has a full-screen button beside the X, and remembers its size, place, full screen and folded legend between sessions (`map_window.txt` in the output folder). A place saved on a bigger screen is fitted onto the current one. Click the legend's COLOURS header to fold it away.
+- A status bar at the right end of the line under the map shows the grade at the cursor (design, or ground off the design, coloured by the grade settings), what snapping will do, and the tool in use (VIEW, EDIT, MOVE ALL, NEW ROAD, NEW PAD).
 
 - **Select several sticks on the map:** **Ctrl+click** adds a stick to the selection or takes it out; **Shift+drag** on the
   empty map draws a box (with Ctrl: added to the selection); Esc drops it. Sticks are named by colour and id, so an

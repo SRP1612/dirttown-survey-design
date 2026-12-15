@@ -1673,6 +1673,78 @@ static void TestLoopRoad() {
     CHECK(!endpoint);
 }
 
+
+// ---- Wave 6.3: the map window full screen and back, a saved place applied (fitted), the legend folded
+static void TestMapWindow() {
+    Rig r;
+    ImGuiWindow* w = ImGui::FindWindowByName("##survey_design_map");
+    CHECK(w && !r.st.full && r.st.win.Ok());
+    const map_window::Rect was = r.st.win;
+    CHECK(r.Hover("##full"));
+    r.Button(0, true); r.Button(0, false); r.Frame(2);
+    CHECK(r.st.full && w->Pos.x == 0 && w->Pos.y == 0 && w->Size.x == 1920 && w->Size.y == 1080);
+    CHECK(r.st.win == was);                                // full screen is not the hand-placed place
+    CHECK(r.st.canvasMax.x - r.st.canvasMin.x > 1800);     // the map itself got the room
+    CHECK(r.Hover("##full"));
+    r.Button(0, true); r.Button(0, false); r.Frame(2);
+    CHECK(!r.st.full && r.st.win == was && w->Pos.x == was.x && w->Size.x == was.w);
+    // a saved place from a bigger monitor: fitted onto this display, whole
+    r.st.winSet = map_window::Rect{1500, 900, 2400, 1400}; r.Frame(2);
+    CHECK(r.st.win == (map_window::Rect{0, 0, 1920, 1080}) && !r.st.winSet.Ok());
+    r.st.winSet = map_window::Rect{300, 120, 900, 700}; r.Frame(2);
+    CHECK(r.st.win == (map_window::Rect{300, 120, 900, 700}));
+    // Reset (another site) keeps the window and the legend as they are
+    r.st.legendFolded = true; r.st.Reset(); r.View(); r.Frame(2);
+    CHECK(r.st.win == (map_window::Rect{300, 120, 900, 700}) && r.st.legendFolded);
+}
+
+static void TestLegendFold() {
+    Rig r; r.Left();
+    CHECK(!r.st.legendFolded && r.st.legendHead.z > r.st.legendHead.x && r.st.legend[0].z > r.st.legend[0].x);
+    const size_t sel = r.in.selected;
+    const ImVec4 H = r.st.legendHead;
+    const ImVec2 at(H.x + 10, (H.y + H.w) * 0.5f);
+    r.Clear(); r.Click(0, at);
+    CHECK(r.st.legendFolded && r.st.legend[0].z <= r.st.legend[0].x && r.st.legend[1].z <= r.st.legend[1].x);
+    CHECK(r.in.selected == sel && r.Count(MapEvent::Select) == 0);   // the click is the legend's, not a select-none
+    const ImVec4 H2 = r.st.legendHead;
+    CHECK(H2.z > H2.x && H2.y == H.y);
+    r.Click(0, ImVec2(H2.x + 10, (H2.y + H2.w) * 0.5f));
+    CHECK(!r.st.legendFolded && r.st.legend[0].z > r.st.legend[0].x);
+}
+
+// ---- Wave 6.4: the status bar's tool, snapping and grade at the cursor
+static void TestStatusBar() {
+    Rig r;
+    CHECK(std::string(r.st.statusMode) == "VIEW" && r.st.statusSnap.empty());
+    r.Move(r.Px(20, -30)); r.Frame(30);                      // off the roads: the ground's grade (5 + 0.1 x: 10 %)
+    CHECK(std::isfinite(r.st.statusGrade) && Near(r.st.statusGrade, 10, 0.5));
+    r.Move(ImVec2(r.st.canvasMin.x - 50, r.st.canvasMin.y - 50)); r.Frame();   // off the map, no player: no grade
+    CHECK(!std::isfinite(r.st.statusGrade));
+    r.st.edit = true; r.Frame();
+    CHECK(std::string(r.st.statusMode) == "EDIT" && r.st.statusSnap == "Shift: rings");
+    r.st.moveAll = true; r.Frame();
+    CHECK(std::string(r.st.statusMode) == "MOVE ALL" && r.st.statusSnap.empty());
+    r.st.moveAll = false; r.st.edit = false;
+    mapview::MapState s; s.pen.kind = 1;
+    CHECK(std::string(mapview::StatusMode(s)) == "NEW ROAD" && mapview::StatusSnap(s, false, false, false) == "on");
+    CHECK(mapview::StatusSnap(s, true, false, false) == "off (Alt held)");
+    s.pen.gridIdx = 3; CHECK(mapview::StatusSnap(s, false, false, false) == "on, grid 5 m");
+    s.pen.snap = false; CHECK(mapview::StatusSnap(s, false, false, false) == "off");
+    s.pen.kind = 2; CHECK(std::string(mapview::StatusMode(s)) == "NEW PAD");
+    mapview::MapState t; t.drag.on = true;
+    CHECK(mapview::StatusSnap(t, false, false, false) == "Shift: rings" && mapview::StatusSnap(t, false, true, false) == "rings (Shift)" && mapview::StatusSnap(t, false, true, true) == "ring");
+    t.drag.many = true; CHECK(mapview::StatusSnap(t, false, true, false).empty());
+    // Grid::Slope: a plane rising 1 in 4 along x and 1 in 4 along z is sqrt(2) * 25 %
+    mapview::Grid g; g.Make(0, 0, 10, 10, 1);
+    for (int j = 0; j < g.h; j++) for (int i = 0; i < g.w; i++) g.y[size_t(j) * g.w + i] = float(0.25 * g.X(i) + 0.25 * g.Z(j));
+    double pct = 0;
+    CHECK(g.Slope(3.3, 4.7, &pct) && Near(pct, 35.355, 0.01));
+    CHECK(!g.Slope(-1, 4, &pct) && !g.Slope(4, 50, &pct));
+    g.y[size_t(4) * g.w + 3] = std::numeric_limits<float>::quiet_NaN();
+    CHECK(!g.Slope(3.3, 4.7, &pct));
+}
+
 int main() {
     TestProfilePanel();
     TestSettingsSnapshot();
@@ -1725,6 +1797,7 @@ int main() {
     TestRampPreview();
     TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
     TestLoopRoad();
+    TestMapWindow(); TestLegendFold(); TestStatusBar();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }
