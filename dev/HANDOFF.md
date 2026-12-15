@@ -1,7 +1,7 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
-Last updated 2026-12-14 (late), 0.8.3 `cd83749` installed; Wave 0 mostly verified in game.
+Last updated 2026-12-15, 0.8.3 `0fee203` installed; Wave 0 verified in game; Wave 1 not started (next thread).
 
 ## Starting point for the next session
 
@@ -48,10 +48,13 @@ Last updated 2026-12-14 (late), 0.8.3 `cd83749` installed; Wave 0 mostly verifie
   0.5 m gap: fixed in `0fee203` (gap.h; drags pushed out, snaps refused, refused undo names the stick).
   The guided panel's word wrap is fixed in `c6e9876`. Both are installed, not yet tried in game.
 
+Third session (2026-12-15, after `0fee203`): Clear All undo gave "UNDONE: 32 STICK(S) BACK" (closest pair
+0.52 m, so the gap fix works), snap to edge still works, and controls work in a brand-new save
+(session 134417885135067811_39864).
+
 ### Wave 0: still open (needs the game)
 
-1. Undo after Clear All and after deleting a bend; selection after moves and undo; controls in a brand-new
-   save (report not yet reproduced).
+1. Whether undo of a deleted bend gets its bend radius back (recording was off in that run, so not seen).
 2. Frame-time baseline: same spot, `playtest mode = benchmark` vs `off`. Shared with the wave 1 rendering
    owner. Sessions showed 67 to 82 fps and occasional 0.2 to 0.8 s frames: find their cause.
 3. Before wave 1: agree the shared interfaces (below), then launch Claude A, OpenAI A and Gemini A.
@@ -60,6 +63,33 @@ Last updated 2026-12-14 (late), 0.8.3 `cd83749` installed; Wave 0 mostly verifie
 Ramp feedback found in testing (a marked ramp looks the same before and after Num/; no warning when a ramp
 moves a stick ~13 m) is planned in [PLAN.md](PLAN.md) under P1 for Claude A, and applied ramps kept on the
 map and profile for OpenAI C.
+
+### Wave 1 kickoff (start here in the new thread)
+
+The user asked to "agree the shared interfaces and start wave 1" in a fresh thread. Do it in this order:
+
+1. **Write `dev/INTERFACES.md`** and link it from PLAN.md. Draft decisions to confirm against the code:
+   - *Selection and edits:* the map never changes the game. It pushes `MapEvent`s (`mapview.h`, kinds Select,
+     Move, Add, Delete, Clear, MoveAll, ClearAll...) into `MapState::events`; `MapEdit` in survey_design.cpp
+     (~line 3277) runs them. Selection is kept by **(area, stick id)**, never by index. Multiple selection =
+     a list of (area, id) in MapState; new event kinds carry it. Every change that alters sticks or their
+     marks builds ONE `undo::Step` (undo.h) with a short label, so one user action = one Num0 undo.
+     Moves go through `MoveStick(... nudge)` so the 0.5 m gap rule (gap.h) holds everywhere.
+   - *Rendering:* layer toggles and detail settings live in `MapState`; the frame's `LayerTimer`
+     (ground, design, contours, tint) and `session_stats::Counters` are the only timing outputs. A layer cache
+     is keyed by design/rebuild generation (g+0x1A10) plus view; it never reads the game directly.
+   - *Settings and bindings:* only survey_design.cpp calls `ml->Setting` / `ml->SetSetting` and edits
+     mod.toml. UI code (map panels, the Gemini settings/onboarding screens) returns change requests
+     (name, value) that the main thread validates, clamps and saves. Key bindings: same rule.
+2. **Commit, then run Wave 1 one delegate at a time** (ORCHESTRATION.md: one delegate, tight brief, a report of
+   10 lines or fewer, one reviewer). All three assignments touch `mapview.h`, so sequential anyway:
+   - Claude A first: map layout, tabs, panels, design manager, context menus, multiple selection, shared
+     edit/history actions, and the two ramp P1 items.
+   - OpenAI A (Codex `gpt-6.1-terra`, low/medium, default tier): map performance, layer timing, adaptive detail,
+     caching, benchmarks. Codex's limit reset at 2026-12-15 02:54; check it before launching.
+   - Gemini A (Neon, `thought_level: medium`): #3 in-game settings and #5 onboarding.
+3. Notes to carry: the guided panel's PM2 wording is unclear; spike attribution needs the mod's own cost per
+   spike frame (hitches of 0.2-0.8 s happen with recording off too).
 
 ### Integration responsibilities
 
