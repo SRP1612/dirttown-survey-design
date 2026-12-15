@@ -1,6 +1,7 @@
 #include "profile.h"
 #include "settings_spec.h"
 #include "map_perf.h"
+#include "map_window.h"
 #include <unordered_map>
 // mapview.h - the survey_design mod's MAP WINDOW: a plan view on the loader's paper with existing-ground contours,
 // the design (pads, roads, its own contours and cut / fill tint), road alignments, the sticks and the player.
@@ -294,6 +295,19 @@ struct Grid {
         y.assign(Size(), std::numeric_limits<float>::quiet_NaN()); done.assign(Size(), 0);
         next = 0; left = Size();
     }
+    // the steepest grade (%) of the cell holding (x, z), from its four corners; false: outside, or a corner unread
+    bool Slope(double x, double z, double* pct) const {
+        if (!w || !(cell > 0) || int(y.size()) < w * h) return false;
+        const double fi = x / cell - double(i0), fj = z / cell - double(j0);
+        const int i = int(std::floor(fi)), j = int(std::floor(fj));
+        if (i < 0 || j < 0 || i + 1 >= w || j + 1 >= h) return false;
+        const float a = y[size_t(j) * w + i], b = y[size_t(j) * w + i + 1], c = y[size_t(j + 1) * w + i], d = y[size_t(j + 1) * w + i + 1];
+        if (!std::isfinite(a) || !std::isfinite(b) || !std::isfinite(c) || !std::isfinite(d)) return false;
+        const double u = fi - i, v = fj - j;             // the bilinear patch's gradient at the point
+        const double gx = ((b - a) * (1 - v) + (d - c) * v) / cell, gz = ((c - a) * (1 - u) + (d - b) * u) / cell;
+        *pct = 100 * std::hypot(gx, gz);
+        return true;
+    }
     bool Covers(double x0, double z0, double x1, double z1) const {
         return w && x0 >= X(0) - 1e-6 && z0 >= Z(0) - 1e-6 && x1 <= X(w - 1) + 1e-6 && z1 <= Z(h - 1) + 1e-6;
     }
@@ -378,6 +392,14 @@ struct MapState {
     ImVec4 legend[8] = {};                               // the legend's rows on screen last frame (x0, y0, x1, y1)
     float legendBox = 0;                                 // the swatch column's right edge (a click left of it: show / hide)
     unsigned legendLocked = 0;                           // the legend rows drawn as locked last frame (bit = colour)
+    bool legendFolded = false;                           // the legend folded to its header (map_window.txt keeps it)
+    ImVec4 legendHead{};                                 // the legend's header row on screen last frame (a click folds / opens it)
+    // the window (Wave 6.3): where it is now, a place to put it next frame (the saved one, or the one before full
+    // screen), full screen and the place to go back to. Kept by the mod in map_window.txt; Reset() leaves them alone.
+    map_window::Rect win, winSet, winBack;
+    bool full = false;
+    // the status bar last frame (for the tests): the tool, what snaps ("" none), the grade at the cursor (NaN none)
+    const char* statusMode = "VIEW"; std::string statusSnap; double statusGrade = 0;
     bool importOpen = false;                             // the IMPORT panel
     bool importAll = false;                              // ... lists every file, not only the last 7 days'
     bool settingsOpen = false;
@@ -1428,6 +1450,11 @@ inline void LeaveEdit(MapState& st) {
     st.clearArm = -1; st.clearAllArm = false; st.delArm = 0; st.pen = Pen();
 }
 
+// full screen on / off: on keeps the window's place to go back to; off puts it back there next frame
+inline void ToggleFull(MapState& st) {
+    if (!st.full) { st.winBack = st.win; st.full = true; }
+    else { st.full = false; st.winSet = st.winBack; }
+}
 // ---- NEW ROAD / NEW PAD: what the player did this frame (PenIn), and what the tool makes of it. No ImGui in here.
 struct PenIn {
     bool cursor = false; double cx = 0, cz = 0;          // the cursor is on the map, and where (game metres)
@@ -1467,6 +1494,23 @@ inline void PenStart(MapState& st, int kind) {
     PenEnd(st.pen); st.pen.kind = kind; st.pen.note.clear();
 }
 constexpr double kGridSteps[5] = {0, 1, 2, 5, 10};
+// the status bar's right side (Wave 6.4): the tool in use and what snapping will do. No ImGui in here.
+inline const char* StatusMode(const MapState& st) {
+    return st.pen.kind == 1 ? "NEW ROAD" : st.pen.kind == 2 ? "NEW PAD" : st.moveAll ? "MOVE ALL" : st.edit ? "EDIT" : "VIEW";
+}
+// "" when nothing snaps in this mode (VIEW without a drag)
+inline std::string StatusSnap(const MapState& st, bool alt, bool shift, bool ringSnapped) {
+    if (st.pen.kind) {
+        if (!st.pen.snap) return "off";
+        if (alt) return "off (Alt held)";
+        const int g = std::clamp(st.pen.gridIdx, 0, 4);
+        if (!g) return "on";
+        char t[32]; snprintf(t, sizeof t, "on, grid %g m", kGridSteps[g]); return t;
+    }
+    if (st.drag.on && !st.drag.many) return ringSnapped ? "ring" : shift ? "rings (Shift)" : "Shift: rings";
+    if (st.edit && !st.moveAll) return "Shift: rings";
+    return "";
+}
 
 // the New Pad readout once the pad can be built: its kind and size, its heights, and the corners' cut / fill against the
 // ground. A rectangle: width x depth; a freeform pad (R2 #4: it had only the cursor's height): its corner count. Empty
@@ -1712,24 +1756,55 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     const ImVec2 disp = io.DisplaySize;
     // right of the survey slip and the key card (in.left: where they end, at 100 % UI), when the screen has room
     const float left = in.left * k, room = disp.x - left - 24 * k;
-    if (room >= std::min(520 * k, disp.x)) {
+    const float minW = std::min(520 * k, disp.x), minH = std::min(440 * k, disp.y);
+    if (st.full) {                                         // full screen: the whole display, not moved or sized by hand
+        ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(disp, ImGuiCond_Always);
+    } else if (st.winSet.Ok()) {                           // the saved place (or the one before full screen), once
+        const map_window::Rect r = map_window::Fit(st.winSet, disp.x, disp.y, minW, minH);
+        st.winSet = map_window::Rect{};
+        ImGui::SetNextWindowPos(ImVec2(r.x, r.y), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(r.w, r.h), ImGuiCond_Always);
+    } else if (room >= minW) {
         ImGui::SetNextWindowPos(ImVec2(left, disp.y * 0.53f), ImGuiCond_FirstUseEver, ImVec2(0, 0.5f));
         ImGui::SetNextWindowSize(ImVec2(std::min(980 * k, room), std::min(860 * k, disp.y * 0.86f)), ImGuiCond_FirstUseEver);
     } else {
         ImGui::SetNextWindowPos(ImVec2(disp.x * 0.5f, disp.y * 0.53f), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
         ImGui::SetNextWindowSize(ImVec2(std::min(980 * k, disp.x * 0.8f), std::min(860 * k, disp.y * 0.86f)), ImGuiCond_FirstUseEver);
     }
-    ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(520 * k, disp.x), std::min(440 * k, disp.y)), ImVec2(disp.x, disp.y));
+    ImGui::SetNextWindowSizeConstraints(ImVec2(minW, minH), ImVec2(disp.x, disp.y));
     ImGui::SetNextWindowBgAlpha(0);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16 * k, 12 * k));
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kInk));
     int clicked = -1;
     const ImGuiWindowFlags fl = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
-                                ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNav;
+                                ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNav |
+                                (st.full ? ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize : 0);
     if (ImGui::Begin("##survey_design_map", nullptr, fl)) {
-        KeepOnScreen();
+        if (!st.full) KeepOnScreen();
         Sheet();
+        {                                                  // where it is now (map_window.txt keeps the hand-placed one)
+            const ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
+            if (!st.full) st.win = map_window::Rect{wp.x, wp.y, ws.x, ws.y};
+        }
         if (Title("SURVEY MAP", "close the map") && open) *open = false;
+        {                                                  // full screen: a square left of the close X (two when full)
+            const ImVec2 back = ImGui::GetCursorScreenPos(), wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
+            const float c = 22 * k, pad = ImGui::GetStyle().WindowPadding.x;
+            const ImVec2 q(wp.x + ws.x - pad - 2 * c - 10 * k, wp.y + ImGui::GetStyle().WindowPadding.y + 8 * k);
+            ImGui::SetCursorScreenPos(q);
+            if (ImGui::InvisibleButton("##full", ImVec2(c, c))) ToggleFull(st);
+            const bool hv = ImGui::IsItemHovered();
+            Tip(st.full ? "Back to the window as it was (the map remembers its size and place)." : "Full screen: the map fills the screen. Again to go back.");
+            ImDrawList* wdl = ImGui::GetWindowDrawList();
+            const float in2 = hv ? 2 * k : 3.5f * k, t = 2.6f * k;
+            if (st.full) {                                 // two overlapping squares: restore
+                wdl->AddRect(ImVec2(q.x + in2 + 4 * k, q.y + in2), ImVec2(q.x + c - in2, q.y + c - in2 - 4 * k), kInk, 0, 0, t);
+                wdl->AddRectFilled(ImVec2(q.x + in2, q.y + in2 + 4 * k), ImVec2(q.x + c - in2 - 4 * k, q.y + c - in2), IM_COL32(246, 236, 196, 255));
+                wdl->AddRect(ImVec2(q.x + in2, q.y + in2 + 4 * k), ImVec2(q.x + c - in2 - 4 * k, q.y + c - in2), kInk, 0, 0, t);
+            } else wdl->AddRect(ImVec2(q.x + in2, q.y + in2), ImVec2(q.x + c - in2, q.y + c - in2), kInk, 0, 0, t);
+            ImGui::SetCursorScreenPos(back);
+        }
 
         // ---- toolbar
         bool fit = false, wantDelete = false;
@@ -2483,6 +2558,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const ImVec4& r = st.legend[i];
             if (r.z > r.x && mouse.x >= r.x && mouse.x < r.z && mouse.y >= r.y && mouse.y < r.w) legendRow = i;
         }
+        const ImVec4& lh0 = st.legendHead;                // the legend's header: a click folds / opens the list
+        const bool onLegendHead = hov && lh0.z > lh0.x && mouse.x >= lh0.x && mouse.x < lh0.z && mouse.y >= lh0.y && mouse.y < lh0.w;
+        const bool onLegend = legendRow >= 0 || onLegendHead;
+        if (onLegendHead) {
+            TipNow(st.legendFolded ? "Click: show the colour list again." : "Click: fold the colour list away (the map remembers it).");
+            if (released && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0] <= 16 * k * k) st.legendFolded = !st.legendFolded;
+        }
         if (legendRow >= 0) {
             const bool onBox = mouse.x < st.legendBox;  // the swatch: show / hide; the name: the active colour
             const bool lk = (in.locked >> legendRow) & 1;
@@ -2508,7 +2590,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         const auto& card = st.cardRect;
         const bool onCard = card.z > card.x && Inside(mouse, ImVec2(card.x, card.y), ImVec2(card.z, card.w));
         int hover = -1;
-        if (hov && !onCard && in.design && legendRow < 0 && st.pen.kind == 0) {
+        if (hov && !onCard && in.design && !onLegend && st.pen.kind == 0) {
             float best = 11 * k * 11 * k; int idx = 0;
             for (auto& ft : in.design->f) for (auto& q : ft.pts) {
                 const ImVec2 s = P(q.x, q.z);
@@ -2520,7 +2602,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         {                                                  // NEW ROAD / NEW PAD: the keys and clicks of the drawing tool
             PenIn pin;
             const bool win = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows) && !io.WantTextInput;
-            const bool onMap = hov && !onCard && legendRow < 0 && ImGui::IsMousePosValid();
+            const bool onMap = hov && !onCard && !onLegend && ImGui::IsMousePosValid();
             const bool still = io.MouseDragMaxDistanceSqr[0] <= 16 * k * k;
             pin.cursor = onMap; pin.cx = P.X(mouse.x); pin.cz = P.Z(mouse.y);
             pin.reach = std::clamp(double(14 * k) / st.ppm, 0.5, 25.0); pin.now = ImGui::GetTime();
@@ -2568,7 +2650,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
         // a plain left-click on the empty map, outside EDIT: nothing selected (a drag still pans; EDIT keeps its own
         // left-click, MOVE ALL)
-        if (!st.edit && st.pen.kind == 0 && released && hov && hover < 0 && legendRow < 0 && (in.selected != size_t(-1) || !st.multi.empty()) && ImGui::IsMouseReleased(0) &&
+        if (!st.edit && st.pen.kind == 0 && released && hov && hover < 0 && !onLegend && (in.selected != size_t(-1) || !st.multi.empty()) && ImGui::IsMouseReleased(0) &&
             (ToolMenuSeen() > ImGui::GetTime() || io.MouseClickedTime[0] > ToolMenuSeen() + 1.5 * io.DeltaTime) &&
             io.MouseDragMaxDistanceSqr[0] <= 16 * k * k && !io.MouseDown[1] && !io.MouseDown[2] && !io.KeyCtrl && !io.KeyShift && !io.KeyAlt) {
             bool onPanel = onCard;
@@ -2581,7 +2663,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
 
         st.cardRect = {};
         // ---- editing: the whole design dragged (MOVE ALL, or Alt+drag on a stick)
-        if (st.edit && !st.drag.on && !st.all.on && legendRow < 0 && (st.moveAll || (io.KeyAlt && hover >= 0)) &&
+        if (st.edit && !st.drag.on && !st.all.on && !onLegend && (st.moveAll || (io.KeyAlt && hover >= 0)) &&
             in.design && SticksExtent(in.design).sticks && ImGui::IsItemActivated() && ImGui::IsMouseClicked(0)) {
             st.all = AllDrag(); st.all.on = true; st.all.x = P.X(mouse.x); st.all.z = P.Z(mouse.y);
         }
@@ -2609,7 +2691,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
 
         // ---- selection: Shift+drag on the empty map draws a box; the sticks inside are selected (with Ctrl: added)
-        if (!st.box.on && !st.drag.on && !st.all.on && legendRow < 0 && hover < 0 && in.design && io.KeyShift && !io.KeyAlt && st.pen.kind == 0 &&
+        if (!st.box.on && !st.drag.on && !st.all.on && !onLegend && hover < 0 && in.design && io.KeyShift && !io.KeyAlt && st.pen.kind == 0 &&
             !(st.edit && st.moveAll) && !onCard && ImGui::IsItemActivated() && ImGui::IsMouseClicked(0)) {
             st.box = BoxDrag(); st.box.on = true; st.box.add = io.KeyCtrl; st.box.from = mouse;
         }
@@ -2688,7 +2770,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         // a right-click (not a right-drag, which pans). VEHICLE on: Ctrl+right-click lines the vehicle up with the road
         // again (a pin stays put); Shift+right-click (any mode) or a plain one outside EDIT pins it / lets it go. EDIT: any
         // other right-click off a stick adds one; with VEHICLE on, a Shift / Ctrl one never does.
-        const bool rclick = released && hov && legendRow < 0 && ImGui::IsMouseReleased(1) && !io.MouseDown[0] && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k;
+        const bool rclick = released && hov && !onLegend && ImGui::IsMouseReleased(1) && !io.MouseDown[0] && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k;
         const bool vehKey = st.vehicle && (io.KeyCtrl || io.KeyShift);
         // right-click on a stick opens its menu, except where it pins the VEHICLE (VEHICLE on, EDIT off; Alt+right-click then)
         const bool ctxOpen = rclick && hover >= 0 && !io.KeyShift && !io.KeyCtrl && (!st.vehicle || st.edit || io.KeyAlt) &&
@@ -3226,12 +3308,22 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 t[i] = LegendLabel(i, grp[i], (in.worldHide >> i) & 1, lk, in.owners[i]);
                 w = std::max(w, ImGui::CalcTextSize(t[i].c_str()).x); rows++;
             }
-            if (rows) {
-                const ImVec2 o(a.x + 8 * k, a.y + 8 * k), e(o.x + sw + 18 * k + w, o.y + rows * lh + 10 * k);
+            st.legendHead = ImVec4(0, 0, 0, 0);
+            if (rows) {                                    // a header row first: COLOURS, and a click folds the list away
+                char head[48];
+                snprintf(head, sizeof head, st.legendFolded ? "COLOURS (%d)  +" : "COLOURS  -", rows);
+                const float hw = ImGui::CalcTextSize(head).x;
+                if (st.legendFolded) w = hw - sw - 6 * k; else w = std::max(w, hw - sw - 6 * k);
+                const int shown = st.legendFolded ? 0 : rows;
+                const ImVec2 o(a.x + 8 * k, a.y + 8 * k), e(o.x + sw + 18 * k + w, o.y + (shown + 1) * lh + 10 * k);
                 dl->AddRectFilled(o, e, IM_COL32(246, 236, 196, 235), 3);
                 dl->AddRect(o, e, Col(kInk, 0.6f), 3);
                 float y = o.y + 5 * k;
-                for (int i = 0; i < 8; i++) if (shows[i]) {
+                st.legendHead = ImVec4(o.x, o.y, e.x, y + lh);
+                if (Inside(mouse, ImVec2(o.x, o.y), ImVec2(e.x, y + lh))) dl->AddRectFilled(ImVec2(o.x + 2 * k, y), ImVec2(e.x - 2 * k, y + lh), Col(kInk, 0.10f));
+                dl->AddText(ImVec2(o.x + 6 * k, y + 1 * k), kMuted, head);
+                y += lh;
+                if (!st.legendFolded) for (int i = 0; i < 8; i++) if (shows[i]) {
                     const bool off = (in.worldHide >> i) & 1, lk = (in.locked >> i) & 1;
                     char tg; const ImU32 c = FeatureCol(std::string(kColourNames[i]), &tg);
                     st.legend[i] = ImVec4(o.x, y, e.x, y + lh); st.legendBox = o.x + sw + 9 * k;
@@ -3710,7 +3802,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const ImVec2 p = ImGui::GetCursorScreenPos();
             float tx = p.x;
             auto put = [&](const char* label, const char* value, ImU32 col) {
-                { Font f(fBold, kCaps); dl->AddText(ImVec2(tx, p.y + 2 * k), kMuted, label); tx += ImGui::CalcTextSize(label).x + 5 * k; }
+                if (*label) { Font f(fBold, kCaps); dl->AddText(ImVec2(tx, p.y + 2 * k), kMuted, label); tx += ImGui::CalcTextSize(label).x + 5 * k; }
                 { Font f(fMonoBold, kMono); dl->AddText(ImVec2(tx, p.y), col, value); tx += ImGui::CalcTextSize(value).x + 14 * k; }
             };
             char v[48];
@@ -3728,6 +3820,33 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (st.tint && st.tintOrig && in.original) { float o = 0; r = in.original(float(x), float(z), &o) && std::isfinite(o); ref = o; }
                     if (r) put("", CutFill(ref - dy, v, sizeof v), std::fabs(ref - dy) < 0.03 ? IM_COL32(40, 120, 50, 255) : ref > dy ? kRed : IM_COL32(40, 80, 160, 255));
                 }
+            }
+            {                                              // the status bar's right side: grade at the cursor, snapping, the tool
+                char gv[32] = ""; ImU32 gc = kInk; const char* gl = "GRADE";
+                double pct = 0;
+                if (at && d && st.design.Slope(x, z, &pct)) { snprintf(gv, sizeof gv, "%.1f %%", pct); }
+                else if (at && g && st.ground.Slope(x, z, &pct)) { snprintf(gv, sizeof gv, "%.1f %%", pct); gl = "GROUND GRADE"; }
+                if (*gv) gc = pct <= in.grades.okPct ? IM_COL32(40, 120, 50, 255) : pct <= in.grades.maxPct ? IM_COL32(170, 110, 0, 255) : kRed;
+                const std::string sn = StatusSnap(st, io.KeyAlt, io.KeyShift, moving && snap.ring);
+                const char* mode = StatusMode(st);
+                struct Part { const char* label; const char* value; ImU32 col; } parts[3]; int np = 0;
+                if (*gv) parts[np++] = {gl, gv, gc};
+                if (!sn.empty()) parts[np++] = {"SNAP", sn.c_str(), kInk};
+                parts[np++] = {"", mode, kInk};
+                auto width = [&](int from) {
+                    float wt = 0;
+                    for (int i = from; i < np; i++) {
+                        { Font f(fBold, kCaps); if (*parts[i].label) wt += ImGui::CalcTextSize(parts[i].label).x + 5 * k; }
+                        { Font f(fMonoBold, kMono); wt += ImGui::CalcTextSize(parts[i].value).x; }
+                        if (i + 1 < np) wt += 14 * k;
+                    }
+                    return wt;
+                };
+                int from = 0;                              // a narrow map: the grade goes first, then the snap, then the tool
+                while (from < np && tx + width(from) > p.x + size.x) from++;
+                if (from < np) tx = p.x + size.x - width(from);   // right-aligned
+                for (int i = from; i < np; i++) put(parts[i].label, parts[i].value, parts[i].col);
+                st.statusMode = mode; st.statusSnap = sn; st.statusGrade = *gv ? pct : std::numeric_limits<double>::quiet_NaN();
             }
             ImGui::Dummy(ImVec2(size.x, std::floor(19 * k)));
 

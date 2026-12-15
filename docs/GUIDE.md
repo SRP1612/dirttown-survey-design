@@ -274,8 +274,18 @@ Open the map (**Ctrl+M**) and click a colour's **swatch** in the legend. Click i
 | Pin or turn the design vehicle | With **Vehicle** on: **right-click** pins it (in **EDIT**: **Shift+right-click**), **Ctrl+wheel** turns it, **Ctrl+right-click** lines it up with the road again |
 | Pick the design vehicle | The button beside **Vehicle** (e.g. **HAUL TRUCK >**): click for the next, right-click for the one before |
 | Close the map | **Ctrl+M** or the **X** |
+| Move or resize the map *(not yet tried in game)* | Drag an empty part of the sheet (the margin or the title) to move it; drag its bottom-right corner to resize |
+| Full screen *(not yet tried in game)* | The square left of the **X**; click it again to go back |
 
 The line under the map reads out position and ground height at the cursor, plus original ground, design and cut or fill where they apply. Contours fill in over about a second as the mod reads the terrain.
+
+*(not yet tried in game)* The right end of that line is a status bar:
+
+- **GRADE**: the steepest grade of the design at the cursor, or **GROUND GRADE** off the design. Green, amber and red follow the `grade ok percent` and `grade max percent` settings.
+- **SNAP**: what snapping will do now. In New Road and New Pad it shows `on`, `on, grid 5 m`, `off`, or `off (Alt held)`. In EDIT it shows `Shift: rings`; while you drag a stick with Shift it shows `rings (Shift)`, then `ring` once the stick snaps onto one.
+- The tool in use: **VIEW**, **EDIT**, **MOVE ALL**, **NEW ROAD** or **NEW PAD**.
+
+The map remembers its size, its place, full screen and the folded legend between sessions, in `map_window.txt` in the output folder. A place saved on a bigger screen is fitted onto this one.
 
 ### The toolbar
 
@@ -298,6 +308,8 @@ Contour **Step** cycles auto, 0.5, 1, 2 and 5 m. A label such as `Step 0.5 > 2` 
 ### The legend (top left)
 
 It lists each colour in use, whether it is a **pad** or a **road**, and its stick count.
+
+- *(not yet tried in game)* **Click the COLOURS header** to fold the list away when it covers the map, and click it again to bring the list back. The map remembers which you chose.
 
 - **Click the colour name** to make it the active colour (outlined). **ADD TO** and **CLEAR** follow it. Click again to release it.
 - **Click the swatch** (the coloured box) to hide or show that colour in the world overlay. A hidden colour has a hollow box.

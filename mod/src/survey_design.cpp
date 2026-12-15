@@ -16,6 +16,7 @@
 #include "volumes.h"
 #include "proj.h"
 #include "mapview.h"
+#include "map_window.h"
 #include "gamefn.h"
 #include "mpowner.h"
 #include "bladehook.h"
@@ -748,6 +749,14 @@ static double g_e0 = 0, g_n0 = 0; static float g_spacing = 0.5f; static int g_ra
 static std::vector<stretches::Stretch> g_stretches; static bool g_stretchesDirty = true;
 static void SaveStretches();
 static mapview::MapState g_map; static bool g_mapOpen = false, g_mapFree = false;
+// the map window's place, full screen and the folded legend, kept in <output folder>\map_window.txt (map_window.h);
+// read once, before the map is first drawn; written when they change, never mid-drag. One file per PC, guests too.
+static map_window::State g_mapWinSaved; static bool g_mapWinLoaded = false; static uint64_t g_mapWinCheck = 0;
+static map_window::State MapWindowNow() {
+    map_window::State s; s.full = g_map.full; s.legendFolded = g_map.legendFolded;
+    s.win = g_map.full ? g_map.winBack : g_map.win;      // full screen: the place to go back to
+    return s;
+}
 // volume units (setting "volume units"): cubic metres, or cubic yards
 static bool g_yd3 = false;
 static double VolU(double m3) { return g_yd3 ? m3 * 1.30795062 : m3; }
@@ -1539,6 +1548,29 @@ static void LoadLocks() {
     g_lockedColours = 0;
     const std::string file = SaveFile("_locks.txt");
     if (FILE* f = stake::Open(file, "rb")) { std::string data; char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f))) data.append(buf, n); fclose(f); g_lockedColours = colour_locks::Parse(data); }
+}
+static std::string MapWindowFile() { return OutputRoot() + "\\map_window.txt"; }
+static void LoadMapWindow() {
+    session::Timer timer{session::costs.io};
+    g_mapWinLoaded = true;
+    std::string data;
+    if (FILE* f = stake::Open(MapWindowFile(), "rb")) { char buf[1024]; size_t n; while ((n = fread(buf, 1, sizeof buf, f))) data.append(buf, n); fclose(f); }
+    const map_window::State s = map_window::Parse(data);
+    g_map.winSet = g_map.winBack = s.win; g_map.full = s.full; g_map.legendFolded = s.legendFolded;
+    g_mapWinSaved = s;
+}
+static void SaveMapWindow() {
+    if (!g_mapWinLoaded || ImGui::GetIO().MouseDown[0]) return;   // moving or sizing: wait for the release
+    const uint64_t now = GetTickCount64();
+    if (now < g_mapWinCheck) return;
+    g_mapWinCheck = now + 500;
+    const map_window::State s = MapWindowNow();
+    if (s == g_mapWinSaved || !s.win.Ok()) return;
+    session::Timer timer{session::costs.io};
+    MakeDir(OutputRoot());
+    const std::string file = MapWindowFile(), tmp = file + ".tmp", data = map_window::Serialize(s);
+    if (FILE* f = stake::Open(tmp, "wb")) { fwrite(data.data(), 1, data.size(), f); fclose(f); MoveFileExW(W(tmp).c_str(), W(file).c_str(), MOVEFILE_REPLACE_EXISTING); }
+    g_mapWinSaved = s;
 }
 static void SaveStretches() {
     session::Timer timer{session::costs.io};
@@ -4049,7 +4081,9 @@ static void MapFrame(uintptr_t site, const Hud& h) {
                 in.profileRoad=&cached; in.profileFeature=fi; in.profileArea=area;
             }
         }
+        if (!g_mapWinLoaded) LoadMapWindow();
         mapview::Draw(g_map, in, &g_mapOpen);
+        SaveMapWindow();
         if (g_map.refreshVolumes) {
             g_map.refreshVolumes = false;
             if (g_volOn && DesignSig() == g_volSig) { g_volParams.tolerance = g_map.tolerance; g_volCurrent.Start(g_proj.d, g_volParams); }

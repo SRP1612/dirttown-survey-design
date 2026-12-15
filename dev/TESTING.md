@@ -924,6 +924,27 @@ stick-to-stick chords. Curves off: as before.
 - PL-5: Save under a new name and verify the locks carry over when reloaded.
 
 
+## Wave 6: map window and status bar (branch `w6/map-window`; built + rig-tested, not yet tried in game)
+
+- [ ] MW-1. Open the map, drag it somewhere else and resize it by its corner. Close and reopen it, then quit the game and
+      start it again: the map opens where you left it, the same size. `map_window.txt` is in the output folder.
+- [ ] MW-2. Click the square left of the X: the map fills the screen (it cannot be moved or resized). Click it again: it
+      goes back to its old place and size. Quit while full screen, then restart: the map opens full screen, and the
+      button still takes it back to the old place.
+- [ ] MW-3. Change the game's resolution to a smaller one (or edit `map_window.txt` to a window larger than the screen):
+      the map opens whole and inside the screen.
+- [ ] MW-4. Click the legend's COLOURS header: the list folds to one line, `COLOURS (n)  +`. The click does not select
+      or deselect anything. Click it again to open the list. The choice survives a restart.
+- [ ] MW-5. The status bar (right end of the line under the map): on a slope off the design it shows GROUND GRADE about the
+      slope you see; on a road it shows GRADE in green, amber or red by the grade settings. With the cursor off the map,
+      no grade.
+- [ ] MW-6. The status bar's tool and snap: VIEW (no SNAP); EDIT shows `SNAP Shift: rings`; drag a stick with Shift
+      held: `rings (Shift)`, then `ring` when it snaps. NEW ROAD: `SNAP on`; hold Alt: `off (Alt held)`; GRID 5 m:
+      `on, grid 5 m`; SNAP button off: `off`. MOVE ALL: no SNAP.
+- [ ] MW-7. Full screen with the PROFILE, CHECK and IMPORT panels open, and with the selection panel: nothing is cut off,
+      and the hitch log shows no new spike frames from the map.
+
+
 ## Wave 6: round-3 fixes
 
 - [ ] R3-1. With legacy map radii present and no save radii file, give the save its own curve bank; reload and verify the save bank is used. Remove the save bank and verify the legacy bank is used instead.
