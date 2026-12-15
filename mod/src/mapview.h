@@ -101,6 +101,7 @@
 #include "turn.h"
 #include "selection.h"
 #include "design_tools.h"
+#include "validate.h"
 
 namespace mapview {
 
@@ -183,6 +184,7 @@ struct MapInput {
     bool rampArmed = false;                              // the ramp key / APPLY was pressed once for a big change: the plan is shown, press again
     unsigned locked = 0;                                 // colours (bit = area) whose sticks the map will not select or edit
     double minGap = gap::kDefault;                       // the game's minimum gap between sticks (NEW ROAD / NEW PAD keep it)
+    const validate::Report* validation = nullptr;        // the CHECK panel's findings (validate.h), kept by the main thread; null: not checked yet
 };
 
 // what the player did (MapState::events)
@@ -366,6 +368,7 @@ struct MapState {
     bool importOpen = false;                             // the IMPORT panel
     bool importAll = false;                              // ... lists every file, not only the last 7 days'
     bool settingsOpen = false;
+    bool checkOpen = false;                              // the CHECK panel (design validation findings)
     bool helpOpen = false;                               // the HOW TO SHARE slip
     int clearArm = -1; double clearUntil = 0;           // CLEAR pressed once for this colour, until this time            // edit mode: the colour a right-click adds to (-1: the selected stick's)
     double snapDist = 3;                                 // metres: Shift-drag snaps to a ring this near
@@ -1679,6 +1682,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
             if (Tool("Settings", st.settingsOpen, full, &used)) st.settingsOpen = !st.settingsOpen;
             Tip("Change units, road, pad, slope and vehicle settings in game (saved to the mod's settings file).");
+            if (Tool("Check design##chk", st.checkOpen, full, &used)) st.checkOpen = !st.checkOpen;
+            Tip("List problems in the design: stick spacing, full colours, steep grades, tight bends, roads that miss each other. Click one to select its sticks.");
             if (BeginToolMenu("Layers  v###mlay", "##m_layers", false, full, &used, menuW)) {
                 const float full = menuW; float used = 0;
                 ToolGroup("GROUND", full, &used, true);
@@ -2057,6 +2062,43 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
             }
             ImGui::TextUnformatted("Enter a value and press Enter to apply.");
+            EndSlip();
+        }
+
+        // ---- the CHECK panel: validation findings (validate.h) by severity; a click selects the sticks they name
+        if (st.checkOpen) {
+            Rule();
+            const validate::Report* rep = in.validation;
+            BeginSlip("##checks", std::floor(260 * k));
+            if (!rep || rep->findings.empty()) ImGui::TextUnformatted(rep ? "No problems found." : "Not checked yet.");
+            else {
+                for (validate::Severity sev : {validate::Severity::Error, validate::Severity::Warning, validate::Severity::Advisory}) {
+                    const size_t n = rep->Count(sev); if (!n) continue;
+                    { Font f(fBold, kSmall); ImGui::Text("%s (%zu)", validate::SeverityName(sev), n); }
+                    for (size_t i = 0; i < rep->findings.size(); i++) {
+                        const validate::Finding& f = rep->findings[i];
+                        if (f.severity != sev) continue;
+                        ImGui::PushID(int(i));
+                        const float wrap = ImGui::GetContentRegionAvail().x - 4 * k;
+                        const ImVec2 at = ImGui::GetCursorScreenPos();
+                        const bool pick = ImGui::Selectable("##finding", false, 0, ImVec2(0, ImGui::CalcTextSize(f.message.c_str(), nullptr, false, wrap).y));
+                        ImGui::SetCursorScreenPos(at);
+                        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrap);
+                        ImGui::TextUnformatted(f.message.c_str());
+                        ImGui::PopTextWrapPos();
+                        ImGui::PopID();
+                        if (!pick || !in.design) continue;
+                        const auto found = selection::Resolve(*in.design, f.refs);      // those still in the design
+                        if (found.empty()) continue;
+                        std::vector<StickRef> refs; double sx = 0, sz = 0;
+                        for (const auto& q : found) { refs.push_back(q.ref); sx += q.x; sz += q.z; }
+                        st.multi = refs.size() >= 2 ? refs : std::vector<StickRef>();   // two or more: a multiple selection
+                        st.cx = sx / double(found.size()); st.cz = sz / double(found.size()); st.follow = false;
+                        stickEvent(MapEvent::Select, found.front().stake);
+                        if (!st.events.empty()) st.events.back().refs = refs;
+                    }
+                }
+            }
             EndSlip();
         }
 

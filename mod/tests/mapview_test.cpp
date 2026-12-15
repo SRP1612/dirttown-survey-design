@@ -1489,8 +1489,49 @@ static void TestSettingsSnapshot() {
     for (const auto& e : r.log) CHECK(e.kind != MapEvent::Setting);
 }
 
+// the CHECK panel: findings listed by severity; a click selects the sticks the finding names
+static bool ClickFinding(Rig& r, int i) {
+    ImGuiWindow* c = nullptr;
+    for (ImGuiWindow* w : GImGui->Windows) if (w->Name && strstr(w->Name, "##checks") && w->Active) c = w;
+    if (!c) return false;
+    const ImGuiID id = ImHashStr("##finding", 0, ImHashData(&i, sizeof i, c->ID));
+    for (float y = c->Pos.y + 2; y < c->Pos.y + c->Size.y; y += 3)
+        for (float x = c->Pos.x + c->Size.x * 0.5f; x < c->Pos.x + c->Size.x; x += 6) {
+            r.Move(ImVec2(x, y));
+            if (GImGui->HoveredId == id) { r.Button(0, true); r.Button(0, false); r.Frame(); return true; }
+        }
+    return false;
+}
+static void TestCheckPanel() {
+    Rig r;
+    validate::Report rep;
+    validate::Finding w; w.severity = validate::Severity::Warning; w.code = "grade-max"; w.message = "Red stick 1 to Red stick 3: grade 20% is over the max 15%.";
+    w.refs = {StickRef{0, 1}, StickRef{0, 3}};
+    validate::Finding e; e.severity = validate::Severity::Error; e.code = "gap"; e.message = "Blue stick 2 is too close.";
+    e.refs = {StickRef{1, 2}};
+    rep.findings = {e, w};                               // sorted: errors first, as Check returns them
+    r.applySelect = true; r.in.validation = &rep;
+    CHECK(r.Button("Check design##chk"));
+    CHECK(r.st.checkOpen);
+    r.Frame(2);
+    r.Clear();
+    CHECK(ClickFinding(r, 0));                           // the error: one stick, a single selection
+    CHECK(r.Count(MapEvent::Select) == 1 && r.log.back().stake == 4 && r.log.back().refs.size() == 1 && r.st.multi.empty());
+    CHECK(!r.st.follow && Near(r.st.cx, 40) && Near(r.st.cz, 20));
+    r.in.selected = 4; r.Clear(); r.Frame(2);
+    CHECK(ClickFinding(r, 1));                           // the warning: two sticks, a multiple selection
+    CHECK(r.Count(MapEvent::Select) == 1 && r.log.back().refs.size() == 2 && r.log.back().stake == 0);
+    CHECK(r.st.multi.size() == 2 && (r.st.multi[0] == StickRef{0, 1}) && (r.st.multi[1] == StickRef{0, 3}));
+    CHECK(Near(r.st.cx, 20) && Near(r.st.cz, 0));
+    // a finding whose sticks are gone selects nothing
+    rep.findings[0].refs = {StickRef{1, 99}};
+    r.in.selected = 0; r.Clear(); r.Frame(2);
+    CHECK(ClickFinding(r, 0) && r.Count(MapEvent::Select) == 0);
+}
+
 int main() {
     TestSettingsSnapshot();
+    TestCheckPanel();
     {
         mapview::MapState defaults;
         CHECK(!defaults.unfinished && Near(defaults.tolerance, 0.03));
