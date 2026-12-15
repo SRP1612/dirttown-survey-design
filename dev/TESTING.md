@@ -959,6 +959,7 @@ stick-to-stick chords. Curves off: as before.
 - [ ] R1-3. Select a locked road stick and change Radius and Bank using both the keys and radial menu. Verify each reports the lock and leaves the bend unchanged.
 - [ ] R1-4. As host, save a ramp and record the contents of the save's `_ramps.txt`. Join as a guest and trigger a stretch to be marked edited; verify the in-memory status updates but the file remains unchanged. Repeat after reloading as host to verify host saves still work.
 
+The real map draw performance test runs in `mod\tests\run_tests.bat`. On a slow or loaded PC, set `MAP_PERF_SCALE=3` (or another positive factor) to scale its wall-clock budgets; vertex and correctness limits remain unchanged.
 
 ## Wave 6: round-1 fixes (capture, radial, undo locks)
 
