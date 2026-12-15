@@ -50,6 +50,12 @@ inline Ref Keep(const std::vector<Candidate>& candidates, Ref current, bool aimM
         for (const auto& c : candidates) if (c.ref == current) return current;
     return candidates.front().ref;
 }
+inline bool Enabled(bool map, bool panel, bool mouse, bool typing, bool open) {
+    return !map && !panel && (!mouse || open) && !typing;
+}
+inline Ref Target(const std::vector<Candidate>& c, Ref current, bool moved, bool cycle, bool open) {
+    return open ? current : cycle ? Cycle(c, current) : Keep(c, current, moved);
+}
 enum class Gesture { None, Tap, Open, Pick, Cancel };
 struct Hold {
     bool down = false, open = false;

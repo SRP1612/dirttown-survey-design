@@ -4169,7 +4169,7 @@ static bool g_fpCycleHeld = false, g_fpCycleLatch = false;
 static fpselect::Vec g_fpLastForward{0,0,0};
 static void FirstPerson(uintptr_t site) {
     ImGuiIO& io = ImGui::GetIO();
-    const bool enabled = !g_mapOpen && !mpown::PanelOpen() && !io.WantCaptureMouse && !g_typing;
+    const bool enabled = fpselect::Enabled(g_mapOpen, mpown::PanelOpen(), io.WantCaptureMouse, g_typing, g_fpOpen);
     const bool select = ml->KeyHeld(MOD, "select target") != 0;
     const bool cycle = ml->KeyHeld(MOD, "cycle target") != 0;
     const bool clear = ml->KeyPressed(MOD, "clear target") != 0;
@@ -4185,12 +4185,10 @@ static void FirstPerson(uintptr_t site) {
     const fpselect::Vec aim{v.f[0],v.f[1],v.f[2]};
     const bool movedAim = candidates.empty() || fpselect::AimMoved(g_fpLastForward, aim);
     const fpselect::Ref was = g_fpTarget;
-    if (candidates.empty()) g_fpTarget = {-1,0};
-    else if (cycle && !g_fpCycleHeld) g_fpTarget = fpselect::Cycle(candidates, g_fpTarget);
-    else g_fpTarget = fpselect::Keep(candidates, g_fpTarget, movedAim);
-    if (!candidates.empty() && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
+    g_fpTarget = fpselect::Target(candidates, g_fpTarget, movedAim, cycle && !g_fpCycleHeld, g_fpOpen);
+    if (!g_fpOpen && !candidates.empty() && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
     g_fpCycleHeld = cycle;
-    if (cycle) g_fpCycleLatch = true;
+    if (cycle && !g_fpOpen) g_fpCycleLatch = true;
     if (!select && !cycle) g_fpCycleLatch = false;
     // select the target by (colour, id) as the design is now; false when there is none or it no longer exists
     auto choose = [&]() -> bool {
