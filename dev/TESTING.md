@@ -771,3 +771,9 @@ text cut off, pad settings only in the ini.
 
 - W3O-20 (not yet tried in game): Apply marked and whole-road ramps; verify labelled stretches on the map and profile, and start the next ramp from the previous end.
 - W3O-21 (not yet tried in game): Save, reload, save-as and first-save migration preserve stretches per save; moving, changing or removing a stick and undoing a ramp show edited stretches. Verify guests do not prune them.
+
+### W3G: Civil 3D preflight
+
+- W3G-01: not yet tried in game — compare a preflighted LandXML road and pad with the in-game design-file view and planted sticks.
+- W3G-02: not yet tried in game — compare spacing and capacity warnings with sticks skipped during planting, including existing colours.
+- W3G-03: not yet tried — check a real Civil 3D curve, missing elevation and site extent against the reported findings.
