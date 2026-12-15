@@ -1,14 +1,13 @@
 # Packet: fix-review-r3
 
-Status: draft (build and send **after `w5/r2-fixes` merges to main**, so the bundle has those fixes too)
+Status: ready (main after `w5/r2-fixes` merge `1516f08`)
 Model: Gemini Pro (Thinking). Deep Research: no
 Attach: `fix-review-r3.bundle.txt` (build with `python -I dev/gemini_app/pack.py fix-review-r3`; about 1.7 MB)
 Answer goes in: `fix-review-r3.answer.md`
 Feeds: closes out Wave 5's review loop before Wave 6. Checks that the fixes for the round-1/round-2 findings and the
 loop review actually close them, and that they broke nothing nearby. Written 2026-12-15 on `main` `df16bd4`.
 
-Before sending: if the `w5/r2-fixes` merge or later fix branches changed which findings were addressed, update the
-"Fix status we claim" list below so Gemini checks the right ones.
+Fix list updated 2026-12-15 after `1516f08`. If more fix branches merge before sending, add them below and rebuild.
 
 ## Files
 
@@ -44,7 +43,10 @@ the diff at the end shows them. The game is not available, so this review stands
 **Fix status we claim** (check each one):
 - Round 2 rows 2, 8, 10, 11, 13, 23, 24, 26 and R-LOOP-1, R-LOOP-3, R-LOOP-4: fixed (merge `0130214`).
 - Round 2 row 1 (ImGui context not bound before `Update` reads it): fixed (merge `df16bd4`).
-- Round 2 rows 3 and 28: fixed (branch `w5/r2-fixes`). Any other row the diff touches: check it too.
+- Round 2 row 3 (New Road Lock buttons with the cursor off the map): fixed (merge `4aff562`, `w5/pen-locks`).
+- Round 2 rows 4, 5, 6, 14, 18, 20 and 28: fixed (merge `1516f08`, `w5/r2-fixes`). Row 5 also makes right-click on a
+  locked stick open a menu with Unlock. The TESTING.md text corrections in that merge are not code: skip them.
+- Any other row the diff touches: check it too.
 - Everything else in the "Fix queue" sections and the round-1 table: not fixed yet. Don't review those, except to
   say if a fix above made one of them worse.
 
