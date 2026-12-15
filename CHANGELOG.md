@@ -8,9 +8,9 @@
 ### Map and editing
 
 - The toolbar has FILE v, LAYERS v, QUANTITIES v, DRAW v and RAMP v drop-downs.
-- NEW ROAD and NEW PAD draw roads and level, sloped or offset pads. Snaps include ends, sticks, midpoints, centrelines, edges, curve rings, perpendicular, parallel and grid. Tab cycles candidates; Alt temporarily disables snapping. Placement shows a live readout and locks. Each completed drawing is one undo step.
+- NEW ROAD and NEW PAD draw roads and level, sloped or offset pads. Snaps include ends, sticks, midpoints, centrelines, edges, curve rings, perpendicular, parallel and grid. Tab cycles candidates; Alt temporarily disables snapping. Placement shows a live readout and locks. Each completed drawing is one undo step. NEW ROAD also has Ctrl+click (a point on the drawing), Shift+click (a stick on an existing road), Level, Reverse and Offset left / right (a parallel copy, 3 to 20 m); NEW PAD has Turn - / + (5 degree steps) for a two-corner rectangle.
 - Map detail has Low, Normal and High levels, less clutter by default, terrain fade while editing and less work for hidden layers.
-- Remaining cut and fill compares current ground with the design alongside the original baseline, for the site or selected colour. Grade completion reports the share within a configurable tolerance (3 cm by default), with an unfinished overlay and missing coverage reported separately.
+- Remaining cut and fill compares current ground with the design alongside the original baseline, for the site or selected colour. It needs Ctrl+B first; the slip's volume rows are now ORIGINAL CUT / FILL / NET, REMAINING and COMPLETE. Grade completion reports the share within a configurable tolerance (3 cm by default), with an unfinished overlay and missing coverage reported separately.
 
 ### Selection and undo
 
@@ -41,7 +41,7 @@
 
 ### First-person target and radial menu
 
-- Mouse4 selects the stick in view; Shift+Mouse4 cycles candidates and Mouse5 clears the target. Hold Mouse4 for a radial menu with raise, lower, radius, bank, move here, level, ramp and delete actions.
+- Mouse4 selects the stick in view; Shift+Mouse4 cycles candidates and Mouse5 selects no stake (like Numpad -). Hold Mouse4 for a radial menu with raise, lower, radius, bank, move here, level, ramp and delete actions; Shift on Radius or Bank lowers it.
 
 ### Settings panel and onboarding
 
@@ -49,11 +49,11 @@
 
 ### Check design
 
-- CHECK DESIGN reports design problems and advisory vehicle limits, including road connections and bends too tight to fit. Click a finding to select its stick. Vehicle limits are advisory.
+- CHECK DESIGN reports design problems and advisory vehicle limits, including road connections and bends too tight to fit. Click a finding to select its stick. Vehicle limits are advisory. It keeps 40 findings of each kind and counts the rest.
 
 ### Profile and ramp stretches
 
-- PROFILE shows original ground, current ground and proposed heights along a road. Select a stick from the chart and edit heights with undo. Chainage uses straight chords on curves, so it can differ from the curved overlay and volumes.
+- PROFILE shows original ground, current ground and proposed heights along a road. Select a stick from the chart and edit heights with undo. With road curves on, chainage is the arc length along the curved road (a loop returns to stick 1; a tie to another road can add a stretch before the first stick or past the last); with curves off it follows the straight chords.
 - Applied ramp stretches are kept per save in `<save>_ramps.txt`, shown on the profile and marked when edited since application. The next ramp starts from the last TO. A loop ramp does not cross the seam.
 
 ### Import preflight tool
@@ -81,6 +81,7 @@
 ### Fixes from reviews
 
 - Lock or unlock a colour by right-clicking its name in the legend, or from a stick's right-click menu. Locks prevent edits and are kept per save in `<save>_locks.txt`. The legend shows a padlock and LOCKED, including for empty locked colours.
+- Guests (not the host) can no longer change a bend's radius or bank: those keys and the radial menu items are host-only, like the other edit tools.
 - Failed multi-stick planting rolls back without disturbing undo or redo. Radial picks resolve the stick again, and mod keys do not fire while ImGui text input is active. Changing the design vehicle setting clears the button selection.
 - Original cut and fill waits for capture; when no original snapshot is available it falls back to current ground; remaining volumes account for missing coverage. Snaps check join angles and are dropped if placement locks move the point away.
 - Loop order is kept while a load settles and through undo and CLEAR. The closing leg is drawn, profile stretches start at R1, loop data comes only from the save, exports contain each stick once and cross-slope wraps the seam. Loop keys respect edit permissions. Loop toggles are not undoable.
@@ -88,7 +89,7 @@
 
 ### Play-test evidence and hitch log
 
-- With `playtest mode` set to benchmark, record or guided, frames over 100 ms record the mod's per-layer and per-hook costs as hitch events. The evidence review lists spike frames. Play-test mode is off by default.
+- With `playtest mode` set to benchmark, record or guided, frames over 100 ms record the mod's per-layer and per-hook costs as hitch events under `evidence\` (the first 600 of a session). The evidence review lists spike frames. Play-test mode is off by default.
 
 ## 0.8.3 (GitHub main only, not on Nexus yet)
 

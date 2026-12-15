@@ -32,7 +32,7 @@ starts with 0.8.1.
 Files go to `<game folder>\mod_configs\survey_design\` (`share\`, `import\`, `civil3d\`, `site_data\`), next to
 the settings in `<game folder>\mod_configs\survey_design.ini`. Updating or removing the mod leaves them alone.
 
-The optional Civil 3D tools (`dt_survey.py`, `dt_sticks.py`, Python 3.8+, no extra packages) are not in the main
+The optional Civil 3D tools (`dt_survey.py`, `dt_sticks.py`, `dt_preflight.py`, Python 3.8+, no extra packages) are not in the main
 zip: get them from the [`tools` folder](https://github.com/SRP1612/dirttown-survey-design/tree/main/tools) of this
 repo or the optional `survey_design-tools-<version>.zip` on the [Nexus Files tab](https://www.nexusmods.com/dirttown/mods/397?tab=files). See section 11 of the guide.
 
