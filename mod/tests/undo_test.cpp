@@ -27,6 +27,14 @@ struct Game {
         sticks[{w.area, s.id}] = s; *id = s.id;
         return true;
     }
+    // the entry that redoes w, read before it is undone (undo.h's Before)
+    bool Before(const Was& w, Was* b) {
+        auto it = sticks.find({w.area, w.old.id});
+        if (it == sticks.end()) return false;
+        *b = w; b->old = it->second;
+        if (w.added) { b->added = false; b->removed = true; }
+        return true;
+    }
     bool Restore(const Was& w) {
         restores++;
         auto it = sticks.find({w.area, w.old.id});
@@ -124,6 +132,86 @@ int main() {
     {   // Remap alone: counts, and same id is a no-op
         Stack st; st.Push({Moved(0, 1), Moved(0, 1), Moved(1, 1)}); st.Push({Added(0, 1)});
         CHECK(st.Remap(0, 1, 9) == 3 && st.Remap(0, 9, 9) == 0 && st.Remap(5, 1, 2) == 0);
+    }
+    {   // labels: kept beside the steps, popped with them, kept through a refused plant
+        Stack st; Game g; g.blocked.insert(2);
+        CHECK(st.TopLabel().empty());
+        st.Push({Moved(0, 1, 1)}, "Move 1 stick (Red)");
+        st.Push({Removed(0, 7, 1), Removed(0, 8, 2)}, "Delete 2 sticks (Red)");
+        st.Push({Moved(0, 2, 1)});                                   // no label: the old call sites
+        CHECK(st.TopLabel().empty() && st.LabelAt(0) == "Move 1 stick (Red)" && st.LabelAt(1) == "Delete 2 sticks (Red)");
+        Step s; std::string lab;
+        CHECK(st.Pop(&s, &lab) && lab.empty());
+        CHECK(st.TopLabel() == "Delete 2 sticks (Red)");
+        Result r = UndoTop(st, g);
+        CHECK(r.label == "Delete 2 sticks (Red)" && r.kept == 1 && st.TopLabel() == "Delete 2 sticks (Red)");   // the kept step keeps it
+        CHECK(Describe("Move", {Moved(0, 1), Moved(0, 2)}) == "Move 2 sticks (Red)");
+        CHECK(Describe("Delete", {Moved(3, 1)}) == "Delete 1 stick (Green)");
+        CHECK(Describe("Move", {Moved(0, 1), Moved(1, 1)}) == "Move 2 sticks (Red, Blue)");
+        CHECK(Describe("Move", {Moved(0, 1), Moved(1, 1), Moved(2, 1), Moved(3, 1)}) == "Move 4 sticks (4 colours)");
+        CHECK(Describe("Clear", {}) == "Clear");
+    }
+    {   // Normalize: one entry per stick, the state before the whole action
+        Step s = {Moved(0, 1, 5), Moved(0, 1, 6), Moved(0, 2, 7), Moved(1, 1, 8)};   // stick 1 moved twice; other colour's 1
+        Step n = Normalize(s);
+        CHECK(n.size() == 3 && n[0].old.x == 5 && n[1].old.id == 2 && n[2].area == 1);
+        n = Normalize({Added(0, 9), Moved(0, 9, 3)});                  // planted then moved: the plant
+        CHECK(n.size() == 1 && n[0].added);
+        n = Normalize({Added(0, 9), Removed(0, 9, 3), Moved(0, 4)});   // planted then pulled: nothing
+        CHECK(n.size() == 1 && n[0].old.id == 4);
+        n = Normalize({Moved(0, 5, 1), Removed(0, 5, 2)});             // moved, then pulled: plant back as before the move
+        CHECK(n.size() == 1 && n[0].removed && n[0].old.x == 1);
+        n = Normalize({Removed(0, 5, 2), Moved(0, 5, 3)});             // nothing follows a pull
+        CHECK(n.size() == 1 && n[0].removed);
+        CHECK(Normalize({}).empty());
+    }
+    {   // redo: a move undone, then redone; and undone again
+        Stack st, rd; Game g;
+        g.sticks[{0, 1}] = S(1, 5);                                    // the stick is at x 5 now (was 1 before the move)
+        st.Push({Moved(0, 1, 1)}, "Move 1 stick (Red)");
+        Result r = UndoTop(st, g, &rd);
+        CHECK(r.back == 1 && g.sticks[{0, 1}].x == 1 && st.Empty() && rd.Size() == 1 && rd.TopLabel() == "Move 1 stick (Red)");
+        CHECK(rd.At(0)[0].old.x == 5);
+        r = UndoTop(rd, g, &st);                                       // redo
+        CHECK(r.back == 1 && g.sticks[{0, 1}].x == 5 && rd.Empty() && st.Size() == 1 && st.TopLabel() == "Move 1 stick (Red)");
+        r = UndoTop(st, g, &rd);                                       // and the undo again lands where it did
+        CHECK(g.sticks[{0, 1}].x == 1 && rd.Size() == 1);
+    }
+    {   // redo of a deleted stick: undo plants it (a new id), redo pulls it, undo plants again (another id), all remapped
+        Stack st, rd; Game g;
+        st.Push({Removed(2, 5, 20)}, "Delete 1 stick (Yellow)");
+        UndoTop(st, g, &rd);                                           // planted back as 100
+        CHECK(g.sticks.count({2, 100}) && rd.Size() == 1 && rd.At(0)[0].added && rd.At(0)[0].old.id == 100);
+        Result r = UndoTop(rd, g, &st);                                // redo: pulled again
+        CHECK(r.back == 1 && g.sticks.empty() && st.Size() == 1 && st.At(0)[0].removed && st.At(0)[0].old.x == 20);
+        r = UndoTop(st, g, &rd);                                       // undo: planted as 101; rd's entry follows
+        CHECK(g.sticks.count({2, 101}) && rd.At(0)[0].old.id == 101);
+        r = UndoTop(rd, g, &st);
+        CHECK(r.back == 1 && g.sticks.empty());
+    }
+    {   // redo of an added stick: undo pulls it, redo plants it, the id follows on the undo stack
+        Stack st, rd; Game g;
+        g.sticks[{0, 3}] = S(3, 9);
+        st.Push({Added(0, 3)}, "Add 1 stick (Red)");
+        UndoTop(st, g, &rd);
+        CHECK(g.sticks.empty() && rd.Size() == 1 && rd.At(0)[0].removed && rd.At(0)[0].old.x == 9);
+        UndoTop(rd, g, &st);                                           // redo plants it: id 100
+        CHECK(g.sticks.count({0, 100}) && st.At(0)[0].added && st.At(0)[0].old.id == 100);
+        UndoTop(st, g, &rd);
+        CHECK(g.sticks.empty());
+    }
+    {   // a refused plant leaves a smaller undo step and redoes only what was done
+        Stack st, rd; Game g; g.blocked.insert(2);
+        g.sticks[{0, 1}] = S(1, 5);
+        st.Push({Moved(0, 1, 1), Removed(0, 8, 2)}, "Batch");
+        Result r = UndoTop(st, g, &rd);
+        CHECK(r.back == 1 && r.kept == 1 && st.Size() == 1 && rd.Size() == 1 && rd.At(0).size() == 1);
+    }
+    {   // a stick that is gone has no redo entry
+        Stack st, rd; Game g;
+        st.Push({Moved(0, 1, 1)}, "x");
+        Result r = UndoTop(st, g, &rd);
+        CHECK(r.gone == 1 && rd.Empty());
     }
     printf(g_fail ? "undo_test: %d FAILED\n" : "undo_test: all passed\n", g_fail);
     return g_fail ? 1 : 0;

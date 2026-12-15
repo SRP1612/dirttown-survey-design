@@ -6,6 +6,12 @@
 // the old id must then follow it (Remap). Plants the game refuses (another stick within 0.5 m now) go back on the
 // stack as a smaller step (Push again) so the player can clear the spot and press undo again.
 // Stick ids are unique only within one save: the stack must be cleared on every new load / another save opened.
+//
+// Labels and redo (wave 1): every step carries a short label naming the action ("Move 5 sticks (Red)", "Clear All"),
+// shown on the map's Undo / Redo buttons. Redo is a second Stack of the same type: UndoTop(undo, ops, &redo) records,
+// for every stick it puts back, the stick's state just before (the step that redoes it, same label); UndoTop(redo, ops,
+// &undo) is the redo. A new user action clears the redo stack (the caller's job: Push never does). A step built from
+// several pushes (a batch move, a generated road) goes through Normalize first so a stick appears once in it.
 #pragma once
 #include "stakeout.h"
 #include <algorithm>
@@ -13,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -32,21 +39,59 @@ inline size_t ClampCap(double v) {
     return size_t(std::lround(std::clamp(v, double(kMinCap), double(kMaxCap))));   // clamp first: long is 32-bit on MSVC
 }
 
+// "Move 5 sticks (Red)": verb + how many sticks the step holds + their colours (up to 3 named)
+inline std::string Describe(const std::string& verb, const std::vector<Was>& step) {
+    size_t n = 0; unsigned cols = 0;
+    for (const Was& w : step) { n++; if (w.area >= 0 && w.area < 8) cols |= 1u << w.area; }
+    std::string out = verb;
+    if (n) out += " " + std::to_string(n) + (n == 1 ? " stick" : " sticks");
+    int c = 0; for (int i = 0; i < 8; i++) if (cols >> i & 1) c++;
+    if (c == 1 || c == 2 || c == 3) {
+        out += " (";
+        bool first = true;
+        for (int i = 0; i < 8; i++) if (cols >> i & 1) { if (!first) out += ", "; out += stake::kStickCol[i]; first = false; }
+        out += ")";
+    } else if (c > 3) out += " (" + std::to_string(c) + " colours)";
+    return out;
+}
+
+// one stick appears once in a step: a step made of several pushes (one user action) must put every stick back to its
+// state BEFORE the action, and redo needs to read each stick once. Keeps the first entry per (area, stick id):
+//   moved, moved again       -> the first (oldest state)
+//   planted, then moved      -> the plant (undo pulls it)
+//   planted, then pulled     -> neither (nothing changed)
+//   moved, then pulled       -> one removal that plants the stick back as it was before the move
+//   pulled                   -> nothing can follow it
+inline Step Normalize(Step in) {
+    Step out; out.reserve(in.size());
+    for (Was& w : in) {
+        size_t at = out.size();
+        for (size_t i = 0; i < out.size(); i++) if (out[i].area == w.area && out[i].old.id == w.old.id) { at = i; break; }
+        if (at == out.size()) { out.push_back(std::move(w)); continue; }
+        Was& first = out[at];
+        if (first.removed) continue;
+        if (first.added) { if (w.removed) out.erase(out.begin() + std::ptrdiff_t(at)); continue; }
+        if (w.removed) { Was r = w; r.old = first.old; r.idx = first.idx; first = std::move(r); }   // moved, then pulled
+    }
+    return out;
+}
+
 class Stack {
 public:
     // a smaller cap drops the oldest steps at once
     void SetCap(size_t cap) { cap_ = std::clamp(cap, size_t(kMinCap), size_t(kMaxCap)); Trim(); }
     size_t Cap() const { return cap_; }
     // newest last; an empty step is not a step. Returns how many old steps fell off the bottom.
-    size_t Push(Step s) {
+    size_t Push(Step s, std::string label = std::string()) {
         if (s.empty()) return 0;
-        steps_.push_back(std::move(s));
+        steps_.push_back({std::move(s), std::move(label)});
         return Trim();
     }
     // takes the newest step off; false when there is none
-    bool Pop(Step* out) {
+    bool Pop(Step* out, std::string* label = nullptr) {
         if (steps_.empty()) return false;
-        *out = std::move(steps_.back());
+        *out = std::move(steps_.back().step);
+        if (label) *label = std::move(steps_.back().label);
         steps_.pop_back();
         return true;
     }
@@ -54,20 +99,23 @@ public:
     size_t Remap(int area, uint32_t oldId, uint32_t newId) {
         if (oldId == newId) return 0;
         size_t n = 0;
-        for (auto& s : steps_) for (auto& w : s) if (w.area == area && w.old.id == oldId) { w.old.id = newId; n++; }
+        for (auto& e : steps_) for (auto& w : e.step) if (w.area == area && w.old.id == oldId) { w.old.id = newId; n++; }
         return n;
     }
     void Clear() { steps_.clear(); }
     bool Empty() const { return steps_.empty(); }
     size_t Size() const { return steps_.size(); }
-    const Step& At(size_t i) const { return steps_[i]; }   // 0 = oldest (tests)
+    const Step& At(size_t i) const { return steps_[i].step; }   // 0 = oldest (tests)
+    const std::string& LabelAt(size_t i) const { return steps_[i].label; }
+    const std::string& TopLabel() const { static const std::string none; return steps_.empty() ? none : steps_.back().label; }
 private:
+    struct Entry { Step step; std::string label; };
     size_t Trim() {
         size_t n = 0;
         while (steps_.size() > cap_) { steps_.pop_front(); n++; }
         return n;
     }
-    std::deque<Step> steps_;
+    std::deque<Entry> steps_;
     size_t cap_ = size_t(kDefaultCap);
 };
 
@@ -76,23 +124,37 @@ private:
 //   bool ops.Plant(const Was&, uint32_t*)  a removed stick: plant it back (and its colour's mode); the new id, 0 if
 //                                          not known (false: the game refused, e.g. a stick within 0.5 m now)
 //   bool ops.Restore(const Was&)           a moved / re-heighted stick: poke w.old back by id (false: it is gone)
+//   bool ops.Before(const Was&, Was*)      only with `other`: the entry that would redo w, read from the game BEFORE w is
+//                                          undone: for an added stick the removal of it as it is now, for a moved one the
+//                                          stick as it is now (false: it is gone, nothing to redo)
 // Refused plants stay on the stack as one smaller step for another try (kept); older steps follow new ids.
-struct Result { int back = 0, gone = 0, kept = 0; bool none = false; };
-template <class Ops> Result UndoTop(Stack& st, Ops& ops) {
-    Result r; Step step, left;
-    if (!st.Pop(&step)) { r.none = true; return r; }
+// other: the opposite stack (the redo stack when undoing, the undo stack when redoing). The step that undoes this one
+// is pushed there with the same label; a plant's new id is remapped on both stacks.
+struct Result { int back = 0, gone = 0, kept = 0; bool none = false; std::string label; };
+template <class Ops> Result UndoTop(Stack& st, Ops& ops, Stack* other = nullptr) {
+    Result r; Step step, left, rev;
+    if (!st.Pop(&step, &r.label)) { r.none = true; return r; }
     for (const Was& w : step) {
-        if (w.added) { if (ops.Pull(w)) r.back++; else r.gone++; continue; }
+        if (w.added) {
+            Was b;
+            const bool have = other && ops.Before(w, &b);
+            if (ops.Pull(w)) { r.back++; if (have) rev.push_back(std::move(b)); } else r.gone++;
+            continue;
+        }
         if (w.removed) {
             uint32_t id = 0;
             if (!ops.Plant(w, &id)) { left.push_back(w); r.kept++; continue; }
             r.back++;
-            if (id) st.Remap(w.area, w.old.id, id);
+            if (id) { st.Remap(w.area, w.old.id, id); if (other) other->Remap(w.area, w.old.id, id); }
+            if (other) { Was a{w.area, w.idx, w.old, true}; if (id) a.old.id = id; rev.push_back(std::move(a)); }
             continue;
         }
-        if (ops.Restore(w)) r.back++; else r.gone++;
+        Was b;
+        const bool have = other && ops.Before(w, &b);
+        if (ops.Restore(w)) { r.back++; if (have) rev.push_back(std::move(b)); } else r.gone++;
     }
-    st.Push(std::move(left));
+    st.Push(std::move(left), r.label);
+    if (other) other->Push(std::move(rev), r.label);
     return r;
 }
 
