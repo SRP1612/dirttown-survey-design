@@ -23,6 +23,7 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include "padtrim.h"
 
 namespace stake {
 
@@ -55,6 +56,7 @@ struct Feature {
     std::string name; bool pad = false; std::vector<P> pts; int area = -1;
     size_t ring = 0;                                      // 0: every point is on the outline
     std::vector<std::array<int, 3>> tri;
+    std::vector<std::array<int, 3>> cut;                  // a pad's triangles `pad max edge m` left out (tri = the rest)
 };
 // the points on a feature's outline (a pad's ring, a road's chain): pts[0 .. Ring)
 inline size_t Ring(const Feature& f) { return f.ring && f.ring <= f.pts.size() ? f.ring : f.pts.size(); }
@@ -354,12 +356,49 @@ inline void RoadOrder(Feature& ft) {
     ft.pts.swap(o);
 }
 
+// `pad max edge m` (padtrim.h): 0 = the game's whole pad. Set by the mod from the ini; the live sticks and a save's
+// pads are trimmed with it (design files are not).
+inline double g_padMaxEdge = 0;
+inline std::vector<padtrim::V> PadVerts(const Feature& ft) {
+    std::vector<padtrim::V> v; v.reserve(ft.pts.size());
+    for (auto& q : ft.pts) v.push_back({q.x, q.z, q.y});
+    return v;
+}
+// leave out a pad's triangles with an edge longer than maxEdge (kept in ft.cut); none kept: all stay
+inline void TrimPad(Feature& ft, double maxEdge) {
+    ft.cut.clear();
+    if (!ft.pad || maxEdge <= 0 || ft.tri.empty()) return;
+    std::vector<std::array<int, 3>> keep, cut;
+    padtrim::Split(PadVerts(ft), ft.tri, maxEdge, &keep, &cut);
+    ft.tri.swap(keep); ft.cut.swap(cut);
+}
+inline bool Trimmed(const Feature& ft) { return ft.pad && !ft.cut.empty(); }
+// a pad's outline as (i, j) legs: the hull ring, or a trimmed pad's kept triangles' outline; a road: its chain
+inline std::vector<padtrim::Edge> Legs(const Feature& ft) {
+    std::vector<padtrim::Edge> e;
+    if (Trimmed(ft)) { padtrim::Edges(ft.tri, &e, nullptr); return e; }
+    const size_t n = ft.ring && ft.ring <= ft.pts.size() ? ft.ring : ft.pts.size(), legs = ft.pad && n > 2 ? n : (n ? n - 1 : 0);
+    for (size_t i = 0; i < legs; i++) e.push_back({int(i), int((i + 1) % n)});
+    return e;
+}
+// where a pad stick sits: 0 inside, 1 on the outline, 2 left out by pad max edge m (in no kept triangle)
+inline int PadPlace(const Feature& ft, size_t i) {
+    if (Trimmed(ft)) {
+        bool used = false;
+        for (auto& t : ft.tri) for (int k : t) if (size_t(k) == i) used = true;
+        if (!used) return 2;
+        for (auto& e : Legs(ft)) if (size_t(e.first) == i || size_t(e.second) == i) return 1;
+        return 0;
+    }
+    return i < (ft.ring && ft.ring <= ft.pts.size() ? ft.ring : ft.pts.size()) ? 1 : 0;
+}
+
 inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n) {
     if (!n) return;
     Feature ft; ft.name = std::string(kStickCol[colour & 7]) + (pad ? " pad" : " road"); ft.pad = pad; ft.area = colour & 7;
     for (size_t i = 0; i < n; i++) { P q{s[i].x, s[i].z, s[i].mark}; q.n = int(i + 1); q.idx = int(i); q.id = s[i].id; ft.pts.push_back(q); }
     if (!pad && ft.pts.size() > 1) RoadOrder(ft);             // a road: in the game's link order, numbered along it (idx keeps the game's index)
-    if (pad) ShapePad(ft);                                    // the hull as its outline, the sticks inside as peaks
+    if (pad) { ShapePad(ft); TrimPad(ft, g_padMaxEdge); }     // the hull as its outline, the sticks inside as peaks; long triangles out
     d.f.push_back(ft);
 }
 

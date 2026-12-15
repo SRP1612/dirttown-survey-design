@@ -9,11 +9,14 @@
 // hooked last is called first, so this mod hooks late, on its first frame with the setting on). For a road colour
 // with a fitted curve the mod's surface answers; anything else (pads, straight roads, curves off, an unknown
 // colour, the setting off) goes on to the next in the chain, untouched.
+// Also "pad max edge m" (padtrim.h): a pad colour that lost long triangles is answered with the trimmed pad, so
+// the hold and the grid match what the mod draws. Pads with nothing trimmed stay the game's.
 //
 // Addresses per game build, keyed by ml->game_id; each checked against byte patterns before HookCall (which
 // checks the call itself again). Unknown build or a mismatch: off, logged once.
 #pragma once
 #include "bank.h"
+#include "padtrim.h"
 #include "dt_game.h"
 #include <atomic>
 #include <memory>
@@ -44,13 +47,13 @@ inline const char* const kGradPat = "555756534883ec68c5f81174245048" "8b8424b800
 using GradFn = bool (*)(const void* sticks, const void* cache, const void* ctx, float x, float z, float* h, float* gx, float* gz);
 inline GradFn g_orig[6] = {};
 inline bool g_hooked[6] = {};
-inline std::atomic<bool> g_on{false};        // the setting, as the frame last read it
+inline std::atomic<bool> g_on{false};        // a snapshot is live (curves and / or trimmed pads)
 inline int g_state = 0;                      // 0 not tried, 1 hooked (some or all sites), -1 off (build / patterns)
 
 // what the hooks answer: per colour, the surface and the state of the game's sticks it was built from
 struct Snap {
     uintptr_t g = 0;                         // the game's stick object (areas - 0x1610)
-    struct A { bool on = false; uint32_t gen = 0; size_t count = 0; bank::Surface s; } a[8];
+    struct A { bool on = false; bool pad = false; uint32_t gen = 0; size_t count = 0; bank::Surface s; padtrim::Surface p; } a[8];
 };
 inline SRWLOCK g_lk = SRWLOCK_INIT;
 inline std::shared_ptr<const Snap> g_snap;
@@ -92,9 +95,10 @@ inline bool Ours(const void* sticks, const void* cache, const void* ctx, float x
     const Snap::A& a = sp->a[area];
     if (!a.on) return false;
     uint8_t mode = 0; uint32_t gen = 0; size_t count = 0;
-    if (!ReadArea(g, area, &mode, &gen, &count) || mode != 1 || gen != a.gen || count != a.count) return false;   // changed since
+    if (!ReadArea(g, area, &mode, &gen, &count) || mode != (a.pad ? 0 : 1) || gen != a.gen || count != a.count) return false;   // changed since
     double hh = 0, ggx = 0, ggz = 0;
-    if (!bank::HeightGrad(a.s, x, z, &hh, gx ? &ggx : nullptr, gz ? &ggz : nullptr)) return false;
+    if (a.pad) padtrim::HeightGrad(a.p, x, z, &hh, gx ? &ggx : nullptr, gz ? &ggz : nullptr);   // outside: level from its edge
+    else if (!bank::HeightGrad(a.s, x, z, &hh, gx ? &ggx : nullptr, gz ? &ggz : nullptr)) return false;
     *h = float(hh);
     if (gx) *gx = float(ggx);
     if (gz) *gz = float(ggz);

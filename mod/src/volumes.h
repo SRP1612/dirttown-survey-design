@@ -170,9 +170,8 @@ private:
             const Prim& pm = prim_[ids[k]];
             const auto& pts = f_[pm.feature].pts;
             if (pm.pad) {
-                const size_t rn = stake::Ring(f_[pm.feature]);   // the outline only, not the sticks inside
-                for (size_t i = 0; i < rn; i++) {
-                    const stake::P &a = pts[i], &b = pts[(i + 1) % rn];
+                for (auto& lg : stake::Legs(f_[pm.feature])) {   // the outline only (a trimmed pad: its kept part)
+                    const stake::P &a = pts[lg.first], &b = pts[lg.second];
                     double t, d = Near(a, b, x, z, &t);
                     if (got ? d < best : d <= best) {
                         best = d; got = true;

@@ -1,7 +1,7 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
-Last updated: 2026-12-14 (afternoon), by Claude.
+Last updated: 2026-12-14 (late), by Claude.
 
 ## Environment
 - Repo: https://github.com/SRP1612/dirttown-survey-design (public), branch main. surveys/, backups/, *.save and mod/build/ are git-ignored. `mod\build.bat` and the test scripts expect the loader source at `..\DirtTownModLoader-4.0.1` (next to this folder; GitHub tag v4.0.1). Its SDK is API-identical to 3.0.0 (only comments changed).
@@ -9,6 +9,20 @@ Last updated: 2026-12-14 (afternoon), by Claude.
 - Mod Loader 4.0.1 (MIT) installed; its source is at `..\DirtTownModLoader-4.0.1` (docs\LUAU.md, docs\CODE_MODS.md, sdk\). `..\DirtTownModLoader-3.0.0` is the old source, no longer used by the build.
 - Profile: `%APPDATA%\Dirt Town\<account>\` (saves\, log\run.*.log, dumps\*.zip from F8).
 - Tools: Python 3.14 (`python -I`), Visual Studio 2022 (build via the loader's tools\vsenv.bat; "vswhere not recognized" on stderr is harmless), Civil 3D, Blender 5.3.
+
+## 2026-12-14 (late, game PC): pad max edge (`pad max edge m`), built + unit-tested, NOT tried in game
+- User's dumps (19:16-19:52) showed the Green pad "pyramid": a row of sticks snapped along the Red road plus three
+  sticks up the hill; the game's Delaunay fans long thin faces from them and bridges the curved row with 34 m / 29 m
+  chords. Gemini 4 Neon studied options (max edge trim, influence radius, sub-pads, natural neighbour, warnings);
+  user chose the max-edge trim WITH the machines following it.
+- `mod/src/padtrim.h` (+ tests/padtrim_test.cpp): stake::TrimPad drops triangles with any plan edge > the setting
+  (ft.cut); stake::Legs / PadPlace give the trimmed outline / "left out" sticks. bladehook Snap::A has a pad
+  variant: a trimmed pad colour (mode 0) is answered with the kept planes, level from the nearest kept edge outside.
+  PublishBlade publishes trimmed pads with or without `blades follow curves`. Untrimmed pads stay the game's.
+- Map: trimmed outline, cut triangles dashed; world overlay, GRADES, volumes' side slopes use stake::Legs.
+- Not done: the game's 1 m crease blend inside the trimmed pad (mod planes are sharp); exports carry no setting
+  (GUIDE says set Civil 3D's maximum triangle length); multiplayer: this PC only. TESTING step 7d PM1-PM6.
+- DLL built (MSVC, clean), NOT installed (game may be running): `mod\build.bat install` with the game closed.
 
 ## 2026-12-14 (night, game PC): 0.8.1 released on GitHub only; PR #13 merged as 0.8.2
 - v0.8.1: GitHub Release (tag on f470ca6, both zips), cut from a clean worktree because a peer session had an

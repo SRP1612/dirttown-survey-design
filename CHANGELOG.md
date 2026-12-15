@@ -5,6 +5,11 @@
 
 ## 0.8.2 (GitHub main only, not on Nexus yet; built with MSVC and unit-tested, NOT yet tried in game)
 
+- **Pad max edge (`pad max edge m`, default 0 = off):** pads leave out triangles with an edge longer than this,
+  like Civil 3D's maximum triangle length, so far sticks no longer fan long thin faces over a pad (the "pyramid")
+  and a curved row of sticks keeps its curve. The machines' grade hold and the G grid follow the trimmed pad
+  (through the same hook as blades follow curves; your PC only). The map shows the left-out triangles dashed.
+
 - **Ramp part of a road (#6):** on the map, mark a start and an end stick on a road with RAMP FROM / RAMP TO, or
   Ctrl+click two sticks. Num/ then ramps only the sticks between them, evenly along the road. The marked sticks
   and the rest of the road stay as they are. CLEAR forgets the marks and Num/ ramps the whole road again.

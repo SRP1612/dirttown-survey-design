@@ -231,6 +231,23 @@ New key `clear selection` (Num-). Any site with sticks of 2+ colours, `stakeout 
       along the road, the card's N of M, TO PREV / TO NEXT and start / end agree; raise / type height on it changes
       that stick only. (Also Num9 / Num7 walk the road in order; Num*, Num/ and Num4 / delete hit the selected stick.)
 
+## 0.8.2 step 7d: pad max edge (`pad max edge m`; built + unit-tested, not yet tried)
+Setup: the Green pad from the 2026-12-14 dumps (a row of sticks snapped along the Red road, three sticks up the
+hill), `stakeout from = sticks`. Unit test: 19 triangles; at 20 m 4 go (15 kept) and the 11 m stick up the hill is
+left out.
+- [ ] PM1. `pad max edge m = 0`: nothing changes (map and world as before; the log has no "pad max edge" line).
+- [ ] PM2. `pad max edge m = 20` (the ini, within a second): the map's Green outline follows the road row instead of
+      the long chord; the left-out triangles are faint dashes; the 11 m stick's card says "left out (pad max edge)".
+      The world overlay draws the same outline. The log says "pad max edge 20 m: the machines follow 1 trimmed pad(s)".
+- [ ] PM3. **The machines follow it.** G grid on, Hold grade on the Green colour: in the old road bay (between the
+      row and where the 34 m chord was) the grid / hold read the level height of the nearest row edge, not the old
+      chord's slope. Inside the kept part: the same as with 0 (compare one spot, slip HERE vs the grid's colour).
+- [ ] PM4. HERE / volumes / proposed contours: the bay is "off design" for the pad (or the road's, within road half
+      width); Ctrl+B volumes no longer count the bay as pad.
+- [ ] PM5. Move or add a Green stick with the setting on: the outline and the hold update within a second. `= 15`:
+      the pad narrows further (it may pinch at a stick); `= 2`: the pad stays whole (nothing would be left).
+- [ ] PM6. With `blades follow curves` on as well: curved roads still follow (FOLLOWING CURVES box) and the pad too.
+
 ## 0.8.2 step 8: screenshots
 Once the features above pass, take the shots in dev/SCREENSHOTS.md "Next version (0.8.2)": the retakes the
 new features made out of date and the new shots for the GUIDE (F8 dumps; note which shot each dump is).

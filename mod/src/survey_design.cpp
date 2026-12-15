@@ -2856,15 +2856,22 @@ static void DrawWorld(uintptr_t site, size_t selected) {
         const bool dark = col == IM_COL32(40, 40, 40, 255);               // black sticks: a light edge and label
         const ImU32 edge = dark ? IM_COL32(235, 235, 235, 200) : halo;
         const size_t n = ft.pts.size(), rn = stake::Ring(ft);         // a pad: its outline (rn), sticks inside after it
-        const size_t legs = ft.pad && rn > 2 ? rn : (rn ? rn - 1 : 0);
+        const size_t nLegs = ft.pad && rn > 2 ? rn : (rn ? rn - 1 : 0);
+        // the legs: the outline (pad) or chain (road); a trimmed pad (pad max edge m): its kept triangles' outline
+        std::vector<padtrim::Edge> legE, innerE;
+        if (stake::Trimmed(ft)) padtrim::Edges(ft.tri, &legE, &innerE);
+        else for (size_t i = 0; i < nLegs; i++) legE.push_back({int(i), int((i + 1) % rn)});
+        const size_t legs = legE.size();
         // the design line, then a label for each leg: length and slope (rise over run, + uphill in stick order)
         for (size_t i = 0; i < legs; i++) {
-            const auto& a = ft.pts[i]; const auto& b = ft.pts[(i + 1) % rn];
+            const auto& a = ft.pts[legE[i].first]; const auto& b = ft.pts[legE[i].second];
             if (other) { Line3(dl, v, a, a.y, b, b.y, Col(edge, 0.5f), 3 * k); Line3(dl, v, a, a.y, b, b.y, Col(col, 0.55f), 1.5f * k); continue; }
             Line3(dl, v, a, a.y, b, b.y, edge, 5 * k);
             Line3(dl, v, a, a.y, b, b.y, col, 2.5f * k);
         }
-        if (ft.pad && rn < n && g_detail != kStakes && !other)                      // sticks inside a pad: the game's triangles, faint
+        if (stake::Trimmed(ft) && g_detail != kStakes && !other)                  // a trimmed pad's inside edges, faint
+            for (auto& e : innerE) Line3(dl, v, ft.pts[e.first], ft.pts[e.first].y, ft.pts[e.second], ft.pts[e.second].y, Col(col, 0.45f), 1.5f * k);
+        else if (ft.pad && rn < n && g_detail != kStakes && !other)                 // sticks inside a pad: the game's triangles, faint
             for (auto& t : ft.tri) for (int e = 0; e < 3; e++) {
                 const int i = t[e], j = t[(e + 1) % 3];
                 if (i < int(rn) && j < int(rn) && (j == (i + 1) % int(rn) || i == (j + 1) % int(rn))) continue;   // the outline
@@ -2872,7 +2879,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
             }
         DrawPosts(dl, v, ft, base, n, selected, stickText, stickFull, g_detail == kFull ? 60 : 40);
         for (size_t i = 0; i < legs && legText; i++) {
-            const auto& a = ft.pts[i]; const auto& b = ft.pts[(i + 1) % rn];
+            const auto& a = ft.pts[legE[i].first]; const auto& b = ft.pts[legE[i].second];
             ImVec2 s; double d;
             if (!v.Point((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5, &s, &d) || d > (g_detail == kFull ? 90 : 40)) continue;
             double run = std::hypot(b.x - a.x, b.z - a.z), slope = run > 0.01 ? (b.y - a.y) / run * 100 : 0;

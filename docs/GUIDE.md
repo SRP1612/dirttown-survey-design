@@ -344,6 +344,21 @@ Closing the map leaves **EDIT** mode and turns off **MOVE ALL**.
 
 The mod's own height figure inside a pad is an estimate that matches flat and evenly sloped pads. On an irregular pad, the game's surface may differ (see **GAME / MOD** above).
 
+#### Long triangles (`pad max edge m`) (*not yet tried in game*)
+
+The game joins **every** stick of a pad colour. A row of sticks along a road plus a few sticks up a hill gives long,
+thin faces fanning from the far sticks, and a long chord across the inside of a curved row: a "pyramid".
+
+Set `pad max edge m` (for example `20`) to leave out every triangle with an edge longer than that:
+
+- The outline follows the triangles that are left, so a curved row stays curved. On the map the left-out
+  triangles are faint dashes; a stick that only sat on them says **left out (pad max edge)** on its card.
+- The machines' **Hold grade**, the **G** grid, HERE, the volumes and the proposed contours all use the trimmed
+  pad. Outside it the height carries on **level** from the nearest kept edge.
+- A pad with no triangle that long is left to the game as before. A pad that would lose every triangle stays whole.
+- It needs `stakeout from = sticks`, and it works on **your PC only**: other players, CAEG Smooth Grading users
+  and Civil 3D see the game's whole pad. In Civil 3D, set the surface's **maximum triangle length** to the same value.
+
 ![A dozer working a sloped pad, with corner heights and edge slopes labelled](images/gallery_pad_slope_cut.jpg)
 
 ![Working inside a pad with the survey slip open](images/gallery_layered_cut_slip.jpg)
@@ -1051,6 +1066,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `bank runoff on tangent` | `1` | 0–1 | Share of the runoff on the straight: 1 = all, 0.67 = two thirds |
 | `cut slope` | `2` | 0 = none, or run:rise | Side slope (2 = 2:1) from a road shoulder or pad edge up to the ground where the design is below it; the cut / fill tint, proposed contours and volumes follow it to the daylight line |
 | `fill slope` | `2` | 0 = none, or run:rise | Side slope from a road shoulder or pad edge down to the ground where the design is above it |
+| `pad max edge m` | `0` | 0 = off, 2–1000 m | Leaves out pad triangles with an edge longer than this (see **Long triangles** in §3). The machines follow the trimmed pad. Try 15–25 |
 | `slope reach m` | `15` | m | How far past the edge a side slope is followed; one that has not met the ground by then is left short (volumes say so) |
 | `road width m` | `6` | 1–50 m | Banked road width. Drives the drawn edges, the **bake** width, **auto runoff** and the "outside +x cm" figures (not drawing only) |
 | `design vehicle` | `haul truck` | haul truck, dump truck, loader, excavator, pickup, dozer (or 1–6) | The machine the map's **Vehicle** button draws to scale and checks bends against. Sizes from the game's own machine files. The button beside **Vehicle** on the map changes it too |

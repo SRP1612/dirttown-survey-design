@@ -1803,9 +1803,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (st.grades && in.design) {                      // GRADES: each leg in its band's colour under the line, its grade beside it
             Font f(fMonoBold, kSmall);
             for (auto& ft : in.design->f) {
-                const size_t n = stake::Ring(ft), legs = ft.pad && n > 2 ? n : (n ? n - 1 : 0);
-                for (size_t i = 0; i < legs; i++) {
-                    const stake::P &u = ft.pts[i], &w = ft.pts[(i + 1) % n];
+                for (auto& lg : stake::Legs(ft)) {
+                    const stake::P &u = ft.pts[lg.first], &w = ft.pts[lg.second];
                     double pct = 0;
                     if (!turn::LegGrade(u.x, u.y, u.z, w.x, w.y, w.z, &pct)) continue;
                     const ImVec2 p = P(u.x, u.z), q = P(w.x, w.z);
@@ -1823,6 +1822,39 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 char tag; const ImU32 col = FeatureCol(ft.name, &tag);
                 const bool dark = col == IM_COL32(40, 40, 40, 255);
                 const size_t n = stake::Ring(ft), legs = ft.pad && n > 2 ? n : (n ? n - 1 : 0);   // a pad: its outline
+                if (stake::Trimmed(ft)) {                       // pad max edge m: the kept triangles' outline, the cut ones dashed
+                    std::vector<padtrim::Edge> outl, inner;
+                    padtrim::Edges(ft.tri, &outl, &inner);
+                    auto seg = [&](const padtrim::Edge& e, ImVec2* p, ImVec2* q) {
+                        *p = P(ft.pts[e.first].x, ft.pts[e.first].z); *q = P(ft.pts[e.second].x, ft.pts[e.second].z);
+                        return !Outside(*p, *q, a, b);
+                    };
+                    std::vector<padtrim::Edge> cutE, kept = outl;
+                    kept.insert(kept.end(), inner.begin(), inner.end());
+                    std::sort(kept.begin(), kept.end());
+                    padtrim::Edges(ft.cut, &cutE, &inner);
+                    cutE.insert(cutE.end(), inner.begin(), inner.end());
+                    for (auto& e : cutE) {
+                        if (std::binary_search(kept.begin(), kept.end(), e)) continue;
+                        ImVec2 p, q; if (!seg(e, &p, &q)) continue;
+                        const float len = std::hypot(q.x - p.x, q.y - p.y), dash = Px(6), gap = Px(5);
+                        for (float t = 0; t < len; t += dash + gap) {
+                            const float t1 = std::min(len, t + dash);
+                            dl->AddLine(ImVec2(p.x + (q.x - p.x) * t / len, p.y + (q.y - p.y) * t / len),
+                                        ImVec2(p.x + (q.x - p.x) * t1 / len, p.y + (q.y - p.y) * t1 / len), Col(col, 0.35f), Px(1.2f));
+                        }
+                    }
+                    for (int pass = 0; pass < 2; pass++) for (auto& e : outl) {
+                        ImVec2 p, q; if (!seg(e, &p, &q)) continue;
+                        if (pass) dl->AddLine(p, q, col, Px(2.5f));
+                        else dl->AddLine(p, q, dark ? IM_COL32(255, 255, 255, 220) : Col(kInk, 0.8f), Px(4.5f));
+                    }
+                    for (auto& e : kept) {
+                        if (std::binary_search(outl.begin(), outl.end(), e)) continue;
+                        ImVec2 p, q; if (seg(e, &p, &q)) dl->AddLine(p, q, Col(col, 0.6f), Px(1.2f));
+                    }
+                    continue;
+                }
                 for (int pass = 0; pass < 2; pass++) for (size_t i = 0; i < legs; i++) {
                     const ImVec2 p = P(ft.pts[i].x, ft.pts[i].z), q = P(ft.pts[(i + 1) % n].x, ft.pts[(i + 1) % n].z);
                     if (Outside(p, q, a, b)) continue;
@@ -2176,12 +2208,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const stake::P& q = ft.pts[selPoint];
             char tag; const ImU32 col = FeatureCol(ft.name, &tag);
             const CardPlace place = CardPlaceOf(ft, selPoint);
-            const size_t ring = stake::Ring(ft);
             std::vector<std::pair<std::string, std::string>> rows;
             std::vector<ImU32> rowCol;                     // each row's value colour
             char v[96];
             auto row = [&](const char* l, const char* val, ImU32 c = kInk) { rows.emplace_back(l, val); rowCol.push_back(c); };
-            if (ft.pad) snprintf(v, sizeof v, "%s, %s", selPoint < ring ? "outline" : "inside", selPoint < ring ? "corner" : "peak / dip");
+            const int pl = ft.pad ? stake::PadPlace(ft, selPoint) : 0;
+            if (ft.pad && pl == 2) snprintf(v, sizeof v, "left out (pad max edge)");
+            else if (ft.pad) snprintf(v, sizeof v, "%s, %s", pl ? "outline" : "inside", pl ? "corner" : "peak / dip");
             else snprintf(v, sizeof v, "stick %zu of %zu", place.num, place.of);
             row(ft.pad ? "PAD" : "ROAD", v);
             snprintf(v, sizeof v, "%.2f", q.x + in.e0); row("E", v);

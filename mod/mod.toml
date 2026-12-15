@@ -216,6 +216,11 @@ default = "2"
 help = "Proposed cut / fill: the side slope (run:rise, 2 = 2:1) from a road shoulder or pad edge DOWN to the ground where the design is above it. 0 = none."
 
 [[setting]]
+name = "pad max edge m"
+default = "0"
+help = "Pads: leave out triangles with an edge longer than this many metres (in plan), like Civil 3D's maximum triangle length. Stops far sticks fanning long thin faces over a pad and bridging a curved row of sticks. 0 = off (the game's whole pad); 2 to 1000. The machines' grade hold and the G grid follow the trimmed pad (live sticks, this PC only); outside it the height carries on level from the nearest kept edge. A pad that would lose every triangle stays whole. Try 15 to 25."
+
+[[setting]]
 name = "slope reach m"
 default = "15"
 help = "Proposed cut / fill: how far past the edge a side slope is followed before it is cut off (a slope that has not met the ground by then is left short: volumes say so)."
