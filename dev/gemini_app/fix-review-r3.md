@@ -2,7 +2,8 @@
 
 Status: ready (main after `w5/r2-fixes` merge `1516f08`)
 Model: Gemini Pro (Thinking). Deep Research: no
-Attach: `fix-review-r3.bundle.txt` (build with `python -I dev/gemini_app/pack.py fix-review-r3`; about 1.7 MB)
+Attach: all `fix-review-r3.bundle-<k>-of-<n>.txt` parts in one message (build with `python -I dev/gemini_app/pack.py fix-review-r3`;
+about 1.3 MB in parts of at most 300 KB: the app cut a single 1.5 MB file at ~393 KB on the first try)
 Answer goes in: `fix-review-r3.answer.md`
 Feeds: closes out Wave 5's review loop before Wave 6. Checks that the fixes for the round-1/round-2 findings and the
 loop review actually close them, and that they broke nothing nearby. Written 2026-12-15 on `main` `df16bd4`.
@@ -12,12 +13,16 @@ Fix list updated 2026-12-15 after `1516f08`. If more fix branches merge before s
 ## Files
 
 ```files
-mod/src/*.h
-mod/src/survey_design.cpp
-mod/tests/*.cpp
+# review documents first, then the tests the fixes touched, then the source
 dev/REVIEW_R2_PLAYTEST.md
 dev/REVIEW_W5_LOOP.md
 dev/gemini_app/untested-features-review.md
+mod/tests/fpselect_test.cpp
+mod/tests/loop_test.cpp
+mod/tests/mapview_test.cpp
+mod/tests/playtest_integration.cpp
+mod/src/*.h
+mod/src/survey_design.cpp
 ```
 
 ```diff
@@ -30,7 +35,7 @@ mod/tests
 
 You are reviewing "Survey and Design", a C++ mod DLL for the game Dirt Town (terrain survey and road/pad design; an
 ImGui map window in `mapview.h`, game hooks in `survey_design.cpp`, closed "loop" roads in `loop.h`). The attached
-bundle has every source file and every unit test with line numbers, three review documents, and at the end a
+bundle has every source file and the unit tests the fixes touched, with line numbers, three review documents, and (first) a
 `git diff` of the source and tests since the commit you last reviewed (`c0ad4cb`). Cite locations as `path:line`
 using the numbers in the FILE sections (not the diff's @@ numbers). Do not guess at code that is not in the bundle.
 
