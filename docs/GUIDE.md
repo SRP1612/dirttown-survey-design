@@ -1188,7 +1188,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `grade max percent` | `15` | 0.5–100 % | Legs up to this show amber (at your own risk); steeper show red. It is never set below `grade ok percent` |
 | `undo steps` | `50` | 1–500 | How many edits Num0 can undo; cleared when another save or site loads |
 | `playtest mode` | `off` | off, benchmark, record, guided | Local testing. Benchmark logs timings. Record saves events and F8 snapshots. Guided also shows the test panel. Check evidence for save names, bindings and coordinates before sharing. All three modes also log **hitches** (see below). |
-| `async save io` | `off` | off / on | Experimental background file writes and log polling. Let saves finish before quitting. Forcing the game closed can leave the previous file on disk. |
+| `async save io` | `off` | off / on | Experimental background file writes and log polling *(not yet tried in game)*. Let saves finish before quitting. Forcing the game closed can leave the previous file on disk. |
 | `survey spacing` | `0.5` | 0.25–10 m | Grid spacing for original-ground capture |
 | `origin easting` | `0` | −1,000,000,000 to 1,000,000,000 | Added to easting (`easting = x + origin easting`) |
 | `origin northing` | `0` | −1,000,000,000 to 1,000,000,000 | Added to northing (`northing = −z + origin northing`) |
@@ -1198,7 +1198,7 @@ The vehicle overrides apply to whichever `design vehicle` preset is picked. A va
 
 **Settings the map's SETTINGS panel does not show.** The panel lists the units, road, bank, slope, pad and grade settings, and `design vehicle`. Edit these in `survey_design.ini` instead: `stakeout from`, `design file`, `vehicle wheelbase m`, `vehicle width m`, `vehicle length m`, `vehicle steer deg`, `survey spacing`, `origin easting`, `origin northing`, `output folder`, `playtest mode`, `async save io` and every key binding.
 
-**Hitch log (`playtest mode` benchmark, record or guided).** Any frame longer than 100 ms is a hitch. The mod writes one record for it under `<output folder>\evidence\`, with the frame time, the mod's share (update and draw), the game's share, and the cost per layer (ground, design, contours, tint) and per hook (map, world, first person, multiplayer, file I/O, capture). The first 600 hitches of a session are recorded; later ones are only counted. It is for testing and is off by default.
+**Hitch log (`playtest mode` benchmark, record or guided).** Any frame longer than 100 ms is a hitch. The mod writes one record for it under `<output folder>\evidence\`, with the frame time, the mod's share (update and draw), the game's share, and the cost per layer (ground, design, contours, tint) and per hook (map, world, first person, multiplayer, file I/O, capture). The first 600 hitches of a session are recorded; later ones are only counted. It is for testing and is off by default *(not yet tried in game)*.
 
 ### 10.2 Keys
 

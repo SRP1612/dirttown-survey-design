@@ -1,6 +1,6 @@
 # Packet: docs-vs-code
 
-Status: answered (2026-12-15, main `e92dd52`). Initial checks below. Full review and fixes pending.
+Status: applied (2026-12-15: every row fixed in the docs or the code, or listed in [RELEASE_VERIFY_6.6D.md](../RELEASE_VERIFY_6.6D.md); checked again at `0ead717` by 6.6D).
 Model: Gemini Pro (Thinking). Deep Research: no
 Attach: all `docs-vs-code.bundle-<k>-of-<n>.txt` parts in one message (build with `python -I dev/gemini_app/pack.py docs-vs-code`;
 about 1.3 MB in parts of at most 300 KB)
@@ -13,14 +13,14 @@ notes and the code, and the code has changed since (Wave 6 fixes). This checks e
 
 [Full Gemini response](docs-vs-code.answer.md). Initial source checks at `e92dd52`, no game test.
 
-- [ ] Correct GUIDE sections 5-7 and Unreleased. Blades follow curves defaults on. Volumes include 2:1 slopes until ground or the 15 m default reach. Start volumes with Ctrl+B before refreshing. Profile distance follows the curved surface when available, with a chord fallback (mod.toml 234-275, survey_design.cpp 4358-4373, profile.h 35-93).
-- [ ] Update GUIDE and KEYS for per-save locks (session only for guests), Mouse5 clearing selection, drawing controls and tolerance cycling from 1 to 50 cm. Check menu names, examples, save files and the tools overview against the remaining audit rows.
-- [ ] Document validation thresholds and settings limits. Keep zero as the vehicle preset sentinel. Positive overrides are clamped and length is at least wheelbase (turn.h 78-84). Playtest hitch records cover frames over 100 ms with a 600-record session cap (session_stats.h 74-78).
-- [ ] Correct the ramp hint to Ctrl+Shift+click (survey_design.cpp 2554, mapview.h 2635). Include both loop bindings in the Num Lock warning (survey_design.cpp 4679).
-- [ ] Resolve guest radius and bank behavior before promising a restriction. EditKeys checks colour locks but routes bend steps without CanEdit, and the steps call SaveRadii or SaveBank (survey_design.cpp 2594-2637, 2735-2776). Check keyboard, radial and map paths with a guest.
-- [ ] Check remaining claims individually before marking applied. Keep release version changes separate.
+- [x] Correct GUIDE sections 5-7 and Unreleased. Blades follow curves defaults on. Volumes include 2:1 slopes until ground or the 15 m default reach. Start volumes with Ctrl+B before refreshing. Profile distance follows the curved surface when available, with a chord fallback (mod.toml 234-275, survey_design.cpp 4358-4373, profile.h 35-93).
+- [x] Update GUIDE and KEYS for per-save locks (session only for guests), Mouse5 clearing selection, drawing controls and tolerance cycling from 1 to 50 cm. Check menu names, examples, save files and the tools overview against the remaining audit rows.
+- [x] Document validation thresholds and settings limits. Keep zero as the vehicle preset sentinel. Positive overrides are clamped and length is at least wheelbase (turn.h 78-84). Playtest hitch records cover frames over 100 ms with a 600-record session cap (session_stats.h 74-78).
+- [x] Correct the ramp hint to Ctrl+Shift+click (survey_design.cpp 2554, mapview.h 2635). Include both loop bindings in the Num Lock warning (survey_design.cpp 4679).
+- [x] Resolve guest radius and bank behavior before promising a restriction. EditKeys checks colour locks but routes bend steps without CanEdit, and the steps call SaveRadii or SaveBank (survey_design.cpp 2594-2637, 2735-2776). Check keyboard, radial and map paths with a guest.
+- [x] Check remaining claims individually before marking applied. Keep release version changes separate.
 
-## Applied on `w6/audit-docs` (6.6B + 6.6C; Status stays `answered` until 6.6D)
+## Applied on `w6/audit-docs` (6.6B + 6.6C), then closed by 6.6D
 
 Each claim was checked in `mod/src` / `mod/mod.toml` before it went into the docs.
 
