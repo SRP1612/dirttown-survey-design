@@ -3,6 +3,15 @@
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
 Last updated 2026-12-15 07:28, 0.8.3 `62d2538` installed; Wave 0 verified; Wave 1 Claude A + OpenAI A and Wave 2 Claude B + OpenAI B merged & installed; Wave 1 Gemini A WIP (`58e578e` on `wave1-gemini-a`), Wave 2 Gemini B, Wave 3 (Claude C, OpenAI C, Gemini C), and Wave 4 reviews next.
 
+## 2026-12-15 08:40: map drop-down toolbar on main (`0894647`, from the "Map Menus and Pad Settings" thread)
+
+- From the user's 07:33 test: the map toolbar is one row (CENTRE, FIT, UNDO, REDO | FILE v, SETTINGS, CHECK DESIGN, LAYERS v,
+  QUANTITIES v, DRAW v, RAMP v); `BeginToolMenu`/`EndToolMenu`/`ToolSep` in mapview.h. New toolbar buttons go in the matching menu.
+  EDIT / NEW ROAD / NEW PAD options keep their own row. Empty-map click clears a multiple selection; multi Delete on its own
+  row; the hint line and curves box wrap. TESTING.md DD-1..DD-8. NOT installed, not tried in game.
+- Fixed cp1252 0x97 dashes in TESTING.md (W1G lines) that broke evidence.py / playtest_integration: write UTF-8.
+- Test rig `Rig::Button()` searches inside the toolbar menus too.
+
 ## Starting point for the next session
 
 - Start from current `main` (commit `62d2538` + this handoff commit, 6 commits ahead of `origin/main`; mod version 0.8.3).
