@@ -6,6 +6,11 @@ merge to `main` and do **not** edit `dev/HANDOFF.md`; their final message is the
 (`--no-ff`) and updates HANDOFF. Only Claude is available as an agent; Gemini is reachable only through hand-sent
 packets in `gemini_app/` (see its README).
 
+Worktrees (siblings of the repo so `mod\build.bat` finds `..\..\DirtTownModLoader-4.0.1`): `DT\sd-auditctl`
+(6.6A), `DT\sd-auditdocs` (6.6B/C), `DT\sd-overlayrow` (6.8), `DT\sd-playroute` (6.9). T3's own worktree threads
+fail in this project (it can't symlink `DirtTownModLoader-3.0.0`: PermissionDenied), so threads run at the project
+root and work in these folders by absolute path.
+
 ## 6.6A: controls and guest-edit fixes (code), branch `w6/audit-controls`
 
 Source: [docs-vs-code answer](gemini_app/docs-vs-code.answer.md) rows 5, 13, 15, 17-19 and missing-doc #12; Codex
