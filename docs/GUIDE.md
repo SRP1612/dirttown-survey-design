@@ -96,7 +96,7 @@ was.
 ### Known conflicts
 
 - **CAEG Smooth Grading** and **Road Stake Grades** (other people's mods) were made for the old game build. Keep them out of `<game folder>\mods\` until they are updated.
-- The experimental setting **`blades follow curves`** (off by default) hooks the same game code as CAEG Smooth Grading. With an updated CAEG installed, the two are chained: this mod handles road colours that have a curve, and CAEG handles the rest.
+- The experimental setting **`blades follow curves`** (on by default since the loop-roads build) hooks the same game code as CAEG Smooth Grading. With an updated CAEG installed, the two are chained: this mod handles road colours that have a curve, and CAEG handles the rest.
 
 ---
 
@@ -606,6 +606,32 @@ copies that order, so the curves you see are on the same road the game grades.
 The catch: a **switchback or deep U in one colour can link across its opening**, joining the two legs with a
 straight you never meant. If you see that, build each leg of the switchback in its **own colour** and join them
 with a junction (below), or add sticks so the legs are no longer the shortest way round.
+
+#### Loop roads (`Ctrl+Num7`)
+
+> [!WARNING]
+> **Experimental, not yet tried in game.** The machines grade to a loop only with `blades follow curves` on
+> (Numpad +). The game's own design lines still show its order, which cuts across the loop; the mod's lines,
+> curves, map and the machines follow the loop.
+
+A track or a ring road can be one colour. Lay its sticks round the loop, select any of them and press
+**Ctrl+Num7**. The road closes from its last stick back to its first, and every stick becomes a bend.
+
+- **Order:** the sticks are linked in the order you **placed** them. If that order crosses itself, the mod takes
+  the shortest way round instead and says so.
+- **Tidy:** **Ctrl+Num7** on a road that is already a loop re-sorts it to the shortest way round.
+- **Moving sticks** never re-sorts a loop: each stick keeps its place in the order, however close it comes to
+  another. (On an ordinary road the game re-links the sticks by distance after every move.)
+- **Fixing one stick:** **Ctrl+Num1** swaps the selected stick with the next one round the loop, so the road runs
+  to the other one first. Use it when a stick is linked in the wrong place, e.g. a figure eight. The numbers
+  (`R1`, `R2` ...) show the order.
+- **Adding and deleting:** a stick you add later goes between its two nearest neighbours on the loop. A deleted
+  stick leaves the order.
+- **Off again:** press **Ctrl+Num7** twice within 4 seconds on a loop (the first press tidies it) to make it an
+  ordinary road again (the game's order).
+- A loop has no first or last stick, so **Num/** on its own does not ramp it. Mark **RAMP FROM** and **TO** on the
+  map to ramp part of it. Other roads can still join a loop with a junction.
+- The order is kept per save in `site_data\<site>\<save>_loops.txt`, beside the curve radii.
 
 #### Setting a bend's radius
 
@@ -1225,6 +1251,9 @@ so an L-shaped or other concave pad fills its inside corner. Split it into two p
 
 **A switchback road joins its legs with a straight.** The game links a road's sticks by position (section 7.1), so a
 deep U can link across its opening. Put each leg in its own colour and tie them with a junction.
+
+**A ring road cuts across the middle or veers off.** The same cause. Make it a loop road (**Ctrl+Num7**, section 7.1),
+with blades follow curves on.
 
 **A junction will not tie.** It is on the other road's bend or inside its curve, or at its very end. Move it onto a
 straight part, as the slip says.

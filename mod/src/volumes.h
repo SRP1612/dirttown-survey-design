@@ -93,10 +93,12 @@ public:
                 for (auto& q : pts) { ok = ok && Finite(q); pm.Grow(q); }
                 if (ok) prim_.push_back(pm);
             } else {
-                for (size_t i = 0; i + 1 < pts.size(); i++) {
-                    if (!Finite(pts[i]) || !Finite(pts[i + 1])) continue;
+                const size_t legs = f_[fi].closed && pts.size() > 2 ? pts.size() : (pts.empty() ? 0 : pts.size() - 1);   // a loop road closes
+                for (size_t i = 0; i < legs; i++) {
+                    const stake::P& nx = pts[(i + 1) % pts.size()];
+                    if (!Finite(pts[i]) || !Finite(nx)) continue;
                     Prim pm{false, int(fi), i, pts[i].x, pts[i].z, pts[i].x, pts[i].z};
-                    pm.Grow(pts[i + 1]);
+                    pm.Grow(nx);
                     prim_.push_back(pm);
                 }
             }
@@ -167,7 +169,7 @@ private:
         for (size_t k = 0; k < n; k++) {
             const Prim& pm = prim_[ids[k]];
             if (pm.pad) continue;
-            const stake::P &a = f_[pm.feature].pts[pm.seg], &b = f_[pm.feature].pts[pm.seg + 1];
+            const stake::P &a = f_[pm.feature].pts[pm.seg], &b = f_[pm.feature].pts[(pm.seg + 1) % f_[pm.feature].pts.size()];
             double t, dist = Near(a, b, x, z, &t);
             if (dist <= best) { best = dist; *feature = pm.feature; *y = a.y + (b.y - a.y) * t; got = true; }
         }
@@ -195,7 +197,7 @@ private:
                     }
                 }
             } else {
-                const stake::P &a = pts[pm.seg], &b = pts[pm.seg + 1];
+                const stake::P &a = pts[pm.seg], &b = pts[(pm.seg + 1) % pts.size()];
                 double t, dist = Near(a, b, x, z, &t), d = dist - p_.roadHalf;
                 if (d >= 0 && (got ? d < best : d <= best)) {
                     best = d; got = true;
@@ -254,7 +256,7 @@ public:
                     if (!pm.pad) {                              // a long diagonal leg: only the tiles along it
                         double t;
                         const auto& pts = s_.f_[pm.feature].pts;
-                        if (Surface::Near(pts[pm.seg], pts[pm.seg + 1], (tx + 0.5) * tm, (tz + 0.5) * tm, &t) > grow + halfDiag) continue;
+                        if (Surface::Near(pts[pm.seg], pts[(pm.seg + 1) % pts.size()], (tx + 0.5) * tm, (tz + 0.5) * tm, &t) > grow + halfDiag) continue;
                     }
                     m[{tz, tx}].push_back(int(k));
                     if (m.size() > kMaxTiles || ++refs > 4 * kMaxTiles) return Fail("the design is too large for this grid size");

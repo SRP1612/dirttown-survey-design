@@ -581,7 +581,7 @@ inline CardPlace CardPlaceOf(const stake::Feature& ft, size_t i) {
     CardPlace c;
     if (i >= ft.pts.size()) return c;
     c.num = ft.pts[i].n ? size_t(ft.pts[i].n) : i + 1; c.of = ft.pts.size();
-    if (!ft.pad) { c.prev = i > 0; c.next = i + 1 < stake::Ring(ft); }
+    if (!ft.pad) { c.prev = i > 0 || ft.closed; c.next = i + 1 < stake::Ring(ft) || ft.closed; }   // a loop: round past its ends
     return c;
 }
 
@@ -1348,6 +1348,7 @@ inline bool NearestRoadDir(const MapInput& in, double x, double z, double within
         const stake::Feature& ft = in.design->f[f];
         if (ft.pad || std::find(curved.begin(), curved.end(), f) != curved.end()) continue;
         for (size_t i = 0; i + 1 < ft.pts.size(); i++) seg(ft.pts[i].x, ft.pts[i].z, ft.pts[i + 1].x, ft.pts[i + 1].z);
+        if (ft.closed && ft.pts.size() > 2) seg(ft.pts.back().x, ft.pts.back().z, ft.pts.front().x, ft.pts.front().z);
     }
     return got;
 }
@@ -2839,23 +2840,23 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         Tag(dl, ImVec2(s.x + 14 * k, s.y - 26 * k), kRed, t, taken);
                     }
             }
-            if (in.banks) {                                // banked curves: the road's edges over each banked span, an arrow to the high side
+            if (in.banks) {                                // every road's edges; on banked curves the critical stations and an arrow to the high side
                 const ImU32 bk = IM_COL32(170, 70, 20, 255);
                 const bool orig = st.tintOrig && in.original;   // cut / fill against the same ground as the tint
                 const ImU32 rim = Col(kInk, 0.55f);
                 for (size_t ai = 0; ai < in.banks->size() && ai < in.aligns->size(); ai++) {
                     const bank::Surface& bs = (*in.banks)[ai];
-                    if (!bs.Banked()) continue;
-                    for (auto& c : bs.cv) {
-                        double lo, hi;
-                        if (!bank::Span(bs, c, &lo, &hi)) continue;
-                        const int n = std::clamp(int((hi - lo) * st.ppm / (4 * k)), 2, 200);   // a point every few pixels
+                    {   // the road's edges along its whole length, straights and curves alike, each in its cut / fill
+                        const double lo = 0, hi = bs.total;
+                        if (hi > lo) {
+                        const int n = std::clamp(int((hi - lo) * st.ppm / (4 * k)), 2, 4000);   // a point every few pixels
                         ImVec2 pl, pr; double pdl = NAN, pdr = NAN; bool have = false;
                         for (int i = 0; i <= n; i++) {
                             const double s0 = lo + (hi - lo) * i / n;
                             bank::Edge L, R; double q;
                             if (!bank::Edges(bs, s0, in.roadWidth * 0.5, &L, &R, &q)) { have = false; continue; }
-                            const float f = float(c.e > 0 ? std::min(1.0, std::fabs(q) / c.e) : 0);   // thicker towards full bank
+                            double full = 0; bank::Cross(bs, s0, &full);
+                            const float f = float(full > 0 ? std::min(1.0, std::fabs(q) / full) : 0);   // thicker towards full bank
                             double gl = NAN, gr = NAN;             // each edge in cut / fill (ground - design), as the game's grid
                             const double dl0 = SampleGround(st, in, orig, L.x, L.z, &gl) ? gl - L.y : NAN;
                             const double dr0 = SampleGround(st, in, orig, R.x, R.z, &gr) ? gr - R.y : NAN;
@@ -2866,6 +2867,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             }
                             pl = sl; pr = sr; pdl = dl0; pdr = dr0; have = true;
                         }
+                        }
+                    }
+                    for (auto& c : bs.cv) {
+                        double lo, hi;
+                        if (!bank::Span(bs, c, &lo, &hi)) continue;
                         auto bar = [&](double s0, ImU32 col) {     // the critical stations: a bar across the road
                             if (s0 < lo - 1e-6 || s0 > hi + 1e-6) return;
                             bank::Edge L, R;
@@ -3052,7 +3058,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             char tag; const ImU32 col = FeatureCol(ft.name, &tag);
             const size_t n = stake::Ring(ft), i = heldPoint;
             const ImVec2 from = P(st.drag.x, st.drag.z), to = P(toX, toZ);
-            const bool ring = ft.pad && n > 2, inside = i >= n;   // a stick inside a pad has no outline legs
+            const bool ring = (ft.pad || ft.closed) && n > 2, inside = i >= n;   // a stick inside a pad has no outline legs; a loop road closes
             if (stake::Trimmed(ft)) {                      // a trimmed pad: its legs on the kept outline
                 for (auto& lg : stake::Legs(ft))
                     if (size_t(lg.first) == i || size_t(lg.second) == i) {
@@ -3206,8 +3212,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 snprintf(v, sizeof v, "%.1f m  %+.1f%%%s%s", h, pct, band == turn::Works ? "" : "  ", turn::BandShort(band));
                 row(l, v, band == turn::Works ? kInk : BandCol(band));
             };
-            if (place.prev) leg("TO PREV", ft.pts[selPoint - 1]);
-            if (place.next) leg("TO NEXT", ft.pts[selPoint + 1]);
+            const size_t np = ft.pts.size();
+            if (place.prev) leg("TO PREV", ft.pts[(selPoint + np - 1) % np]);
+            if (place.next) leg("TO NEXT", ft.pts[(selPoint + 1) % np]);
             if (in.aligns) for (auto& al : *in.aligns)
                 if (al.feature == selFeature) for (auto& bd : al.bends) {
                     if (bd.id != q.id || bd.n != q.n) continue;

@@ -101,6 +101,10 @@ inline Target ResolveColour(const stake::Design& d, int wanted, bool road, unsig
         const int m = ModeOf(d, wanted);
         if (!road) { if (why) *why = std::string(stake::kStickCol[wanted]) + " already has sticks: pick an empty colour for a pad."; return t; }
         if (m != 1) { if (why) *why = std::string(stake::kStickCol[wanted]) + " is a pad: roads continue only a road."; return t; }
+        for (auto& f : d.f) if (f.area == wanted && !f.pad && f.closed) {   // a loop (loop.h) has no end to continue from
+            if (why) *why = std::string(stake::kStickCol[wanted]) + " is a loop road: it has no end to continue. Pick an empty colour, or press the loop key twice to make it an ordinary road.";
+            return t;
+        }
         if ((locked >> wanted) & 1) { if (why) *why = std::string(stake::kStickCol[wanted]) + " is locked."; return t; }
         if (SticksIn(d, wanted) >= kMaxSticks) { if (why) *why = std::string(stake::kStickCol[wanted]) + " is full (256 sticks)."; return t; }
         t.area = wanted; t.extend = true;
@@ -470,7 +474,7 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
             for (size_t i = 0; i < n; i++) {
                 const stake::P& q = f.pts[i];
                 if (std::hypot(q.x - cx, q.z - cz) > c.reach + c.minGap + 0.1) continue;
-                const bool end = !f.pad && (i == 0 || i + 1 == n);
+                const bool end = !f.pad && !f.closed && (i == 0 || i + 1 == n);   // a loop road has no ends
                 double ang = kNaN;
                 if (!f.pad && n >= 2 && c.haveFrom) {
                     const size_t k = i + 1 < n ? i : i - 1;                     // the road's direction at the stick: the segment after it, else before
@@ -484,9 +488,10 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
                 add(end ? SnapKind::Endpoint : SnapKind::Stick, q.x + ux / l * r, q.z + uz / l * r, q.y, ang, f.area, detail::StickLabel(f, i), true);
             }
             // segments: midpoint, centreline, edges
-            const size_t segs = f.pad ? (n >= 3 ? stake::Ring(f) : 0) : (n >= 2 ? n - 1 : 0);
+            const bool ring = f.pad || (f.closed && n >= 3);             // a pad's outline, a loop road's closing leg
+            const size_t segs = f.pad ? (n >= 3 ? stake::Ring(f) : 0) : (f.closed && n >= 3 ? n : (n >= 2 ? n - 1 : 0));
             for (size_t i = 0; i < segs; i++) {
-                const stake::P &a = f.pts[i], &b = f.pts[f.pad ? (i + 1) % segs : i + 1];
+                const stake::P &a = f.pts[i], &b = f.pts[ring ? (i + 1) % segs : i + 1];
                 const double sx = b.x - a.x, sz = b.z - a.z;
                 if (std::hypot(sx, sz) < 1e-9) continue;
                 const std::string name = f.name + ", segment " + std::to_string(i + 1);

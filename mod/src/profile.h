@@ -28,6 +28,14 @@ inline Road Build(const stake::Feature& feature, const Ground& original, const G
         for (size_t j = 1; j <= count; ++j) { const double t = double(j)/count; add(a.x+(b.x-a.x)*t, a.z+(b.z-a.z)*t, a.y+(b.y-a.y)*t, chain+length*t); }
         chain += length; out.sticks.push_back({b.id, chain, b.y});
     }
+    if (feature.closed && feature.pts.size() > 2) {           // a loop road (loop.h): on round its closing leg to the first stick again
+        const auto& a = feature.pts.back(); const auto& b = feature.pts.front();
+        const double length = std::hypot(b.x-a.x, b.z-a.z);
+        out.grades.push_back(length > 0 ? 100 * (b.y-a.y)/length : 0);
+        const size_t count = size_t(std::max(1.0, std::ceil(length / spacing)));
+        for (size_t j = 1; j <= count; ++j) { const double t = double(j)/count; add(a.x+(b.x-a.x)*t, a.z+(b.z-a.z)*t, a.y+(b.y-a.y)*t, chain+length*t); }
+        chain += length; out.sticks.push_back({b.id, chain, b.y});
+    }
     return out;
 }
 inline double ChainAt(double x, double left, double right, double length) { return right > left ? std::clamp((x-left)/(right-left), 0.0, 1.0)*length : 0; }

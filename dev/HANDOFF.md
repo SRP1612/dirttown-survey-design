@@ -732,3 +732,4 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
   (originals, no resized copies). Open Graph / canonical tags point at https://srp1612.github.io/dirttown-survey-design/.
   docs/.nojekyll so Pages serves the folder as-is. Pages must be enabled once: repo Settings -> Pages -> Deploy from
   a branch -> main, /docs. The claude.ai artifact above is now a stale copy.
+

@@ -3,6 +3,24 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## Unreleased (Wave 5, loop roads: built and unit-tested, NOT yet tried in game)
+
+- **Loop roads** *(experimental)*: **Ctrl+Num7** makes the selected stick's road a closed loop. The game links a
+  road's sticks from the two farthest apart, so a ring of sticks in one colour used to cut across the middle or
+  veer off. A loop is linked by the mod instead, in the order its sticks were placed, last stick back to the first,
+  with a curve at every stick. With blades follow curves on, the machines grade to the loop. **Ctrl+Num7** on a
+  loop tidies the order to the shortest way round (twice within 4 s: an ordinary road again); **Ctrl+Num1** swaps
+  a stick with the next one. Moving sticks never re-sorts a loop. A stick added later goes
+  between its nearest neighbours on the loop. Kept per save (`<save>_loops.txt` beside the curve radii).
+- Loops and the Wave 1-4 tools: CHECK DESIGN checks a loop's closing leg and every stick as a bend, and looks for no
+  road ends on it; PROFILE runs round to the first stick again; New Road won't continue a loop's colour (it has no
+  end) and snaps to its closing leg; a ramp on a loop needs RAMP FROM / TO. A locked colour refuses the loop keys.
+- **Blades follow curves is on by default:** the game's grade-hold button alone now follows the mod's curves,
+  banks and loops; **Numpad +** switches back to the game's straight lines between sticks. A saved `off` in
+  `mod_configs\survey_design.ini` still wins: set it to `on` there (or press Numpad +).
+- **Road edges along the whole road:** the edge lines (each in its cut / fill colour) now run along straights too,
+  not only over banked curves, on the map and in the world.
+
 ## Unreleased (wave 1, Claude A: built with MSVC and unit-tested, NOT yet tried in game)
 
 - Map legend: double-click a colour's name to zoom to that colour's sticks (the active colour stays).
