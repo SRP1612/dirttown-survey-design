@@ -8,3 +8,4 @@ Game status: `untested` / `passed` / `failed` / `reverted`. Risk: what could hur
 | # | Feature | Branch | Merge | TESTING.md section | Setting toggle | Risk | Game status |
 |---|---|---|---|---|---|---|---|
 | 0 | Waves 1-4 (as one block; merged before this ledger) | `wave1-*`..`wave4-fixes` (deleted) | up to `6d02498` | W1, W1G, W2, W2G, W3C, W3O, W3G, W4, DD | - | medium | untested |
+| 1 | Hitch log: frames > 100 ms write the mod's per-layer/per-hook cost (`hitch` events); review lists spike frames | `w5/hitch-log` | `aa09083` | Wave 5: hitch log (HL-1..5) | `playtest mode` (off unless benchmark/record/guided) | low (evidence-only; timers already existed) | untested |

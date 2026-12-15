@@ -3,7 +3,19 @@
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
 Last updated 2026-12-15 09:30: 0.9.0 Waves 1-4 all merged on `main` (`6d02498`, incl. Wave 4 review fixes). **Installed: `6d02498`** (09:28, backup `backups\mods_survey_design-20261215-092840`). Nothing from Waves 1-4 tried in game yet.
 **Planning the next wave: read [NEXT_WAVE.md](NEXT_WAVE.md)** (lessons from Waves 1-4 and the candidate backlog).
-**No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Next: Wave 5 task 1 (`w5/hitch-log`). Housekeeping done 2026-12-15; `closed-loop` (unmerged loop-roads work, worktree `DT\sd-loop`) is Wave 5 task 2.
+**No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; TESTING.md HL-1..5). **Next: Wave 5 task 2 (`w5/closed-loop`)**: bring the unmerged loop-roads work (worktree `DT\sd-loop`) onto main.
+
+## 2026-12-15: Wave 5 task 1, hitch log (`aa09083`, branch kept)
+
+- With evidence on (`playtest mode` benchmark/record/guided), a frame over 100 ms queues a `hitch` event: `frame_ms`, `mod_ms`,
+  `game_ms`, `layers` {ground, design, contours, tint}, `hooks` {update, draw, map, world, first_person, multiplayer, io, capture}.
+  `session::Hitches` in `session_stats.h` (per-frame cost delta; capped 600 per session, rest counted in `suppressed`); new
+  timers around MapFrame, FirstPerson, mpown::Frame in `survey_design.cpp`. No allocation/I/O except on a spike (async writer).
+- `dev/evidence.py`: `hitches()` blames each spike mod (mod >= 1/2 frame) / shared / game (< 1/10); report section
+  "Spike frames" and a count on the CLI line. `hitch` rows don't break ramp/undo pairing.
+- Fixed a pre-existing `dev/test_evidence.py` failure (it expected an RR4 proposal although RR4 is ticked in TESTING.md).
+- Checks on `aa09083`: build OK; `run_tests.bat` 0 failed (mapview 520/520); `playtest_integration` RR4/RR5 pass; tool tests 29 OK;
+  `dev/test_evidence.py` 14 OK. Not installed.
 
 ## 2026-12-15: Waves 1-4 complete on main (`6d02498`)
 
