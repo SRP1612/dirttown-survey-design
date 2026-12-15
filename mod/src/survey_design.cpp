@@ -3718,7 +3718,7 @@ static void ChangeHeights(const std::vector<selection::StickRef>& refs, bool lev
     int lockedN = 0;
     const auto batch = BatchSticks(refs, g_lockedColours, &lockedN);
     if (lockedN) { Say("Edit refused: %d stick(s) are in a locked colour", lockedN); return; }
-    if (batch.empty() || !std::isfinite(value)) return;
+    if (batch.empty() || (!std::isfinite(value) && !(level && std::isnan(value)))) return;
     std::vector<HeightTo> to;
     const double target = level && std::isnan(value) ? selection::LevelHeight(batch) : value;
     for (auto& s : batch) to.push_back({s.ref.area, s.idx, s.ref.id, level ? target : s.y + value});

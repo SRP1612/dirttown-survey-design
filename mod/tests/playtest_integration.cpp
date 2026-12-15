@@ -109,6 +109,12 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(ChosenR(0, 0, q) == 8 && ChosenBank(0, 0, q) == 0);
     ramp::Put(g_map.ramp, 0, 1, false);
     evidence::Configure(true, argv[1], kModVersion, "fixture", "fixture", SURVEY_COMMIT);
+    // R1-1 height: NaN levels to the first stick; infinity is refused.
+    ChangeHeights({{0, 1}, {0, 2}}, true, std::numeric_limits<double>::quiet_NaN());
+    REQUIRE(sticks[1].mark == sticks[0].mark);
+    Undo();
+    ChangeHeights({{0, 1}, {0, 2}}, true, std::numeric_limits<double>::infinity());
+    REQUIRE(sticks[1].mark == 3);
     session::record = true;
     REQUIRE(RampRange(g_design.f[0], 'R'));
     REQUIRE(!session::ramped && sticks[1].mark == 3 && sticks[2].mark == 6);
