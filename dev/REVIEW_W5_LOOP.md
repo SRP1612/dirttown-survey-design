@@ -7,7 +7,7 @@ RR4/RR5 pass; tool tests and `dev/test_evidence.py` OK. (The working tree held t
 
 ## To fix (suggested for Wave 5, own branch e.g. `w5/loop-load-guard`)
 
-- [ ] **R-LOOP-1: a save's loop order can be overwritten right after loading.** `BuildAlignments`
+- [x] **R-LOOP-1: a save's loop order can be overwritten right after loading.** `BuildAlignments`
       (`survey_design.cpp`, the first block) copies each loop road's current stick order into `g_loops` and calls
       `SaveLoops()` when they differ. Review fix `9baa4b2` skips the stale check in `LiveSticks` while a load settles
       (`g_pruneAt`), because the sticks read then may still be the previous save's; this copy has no such guard.
@@ -18,6 +18,9 @@ RR4/RR5 pass; tool tests and `dev/test_evidence.py` OK. (The working tree held t
       that both have a loop in the same colour, loading one from the other.
       Not proven that old sticks really linger after a load; the code's own comment assumes it.
 
+*R-LOOP-1/3/4 done in `w5/loop-load-guard` (merge `0130214`): `loop::Sync` skips while `g_pruneAt` is set; `loop::StaleIds`
+builds no list; `loop_test` covers the settle window and the ramp direction (lower to higher stick number, never across the seam).*
+
 ## To watch / later
 
 - [ ] **R-LOOP-2 (performance): road edges are now drawn along every road**, not just banked bends: up to 4000
@@ -25,10 +28,10 @@ RR4/RR5 pass; tool tests and `dev/test_evidence.py` OK. (The working tree held t
       bend). The world view only reads ground on screen (cached), but it is new per-frame cost. Intended (LP-11).
       At the play-test, compare the hitch log (`hitch` events, `layers`/`world_ms`) with many long roads on screen.
       If costly: cache the edge samples per alignment, keyed like `map_perf::Key`.
-- [ ] **R-LOOP-3 (nit): `LiveSticks` builds a small list per loop colour every frame** for `loop::Stale`.
+- [x] **R-LOOP-3 (nit): `LiveSticks` builds a small list per loop colour every frame** for `loop::Stale`.
       Cheap, but the hitch log aims for no per-frame allocation; reuse a static buffer or check only when the
       stick signature changes.
-- [ ] **R-LOOP-4 (no check covers it): ramps on a loop** run from RAMP FROM to TO in stick order (R1, R2, ...)
+- [x] **R-LOOP-4 (no check covers it): ramps on a loop** run from RAMP FROM to TO in stick order (R1, R2, ...)
       and never across the seam (last stick to first). Probably fine; add a TESTING.md line (or a note on LP-10)
       saying which way a ramp runs round a loop, and a test that FROM after TO is refused or reversed as intended.
 - [x] **R-LOOP-5 (housekeeping):** *Done: the worktree was removed at the end of task 2 (folder and `.git/worktrees/sd-loop`, after `c0ad4cb`); `git worktree list` shows only main.* WAVE5 task 2 said to remove the `DT\sd-loop` worktree; it is still there

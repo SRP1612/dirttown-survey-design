@@ -3,7 +3,24 @@
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
 Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 Waves 1-4 all merged on `main` (`6d02498`, incl. Wave 4 review fixes). **Installed: `6d02498`** (09:28, backup `backups\mods_survey_design-20261215-092840`). Nothing from Waves 1-4 tried in game yet.
 **Planning the next wave: read [NEXT_WAVE.md](NEXT_WAVE.md)** (lessons from Waves 1-4 and the candidate backlog).
-**No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12); task 3 `w5/legend-locks` merged (`9426d5b`; LL-1..4). **Next: `w5/loop-load-guard`** (R-LOOP-1, with R-LOOP-3/-4; see [REVIEW_W5_LOOP.md](REVIEW_W5_LOOP.md)), then Wave 5 task 4 (`w5/preflight-grid`).
+**No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12); task 3 `w5/legend-locks` merged (`9426d5b`; LL-1..4); `w5/loop-load-guard` merged (`0130214`; R-LOOP-1/3/4 + the loop rows of [REVIEW_R2_PLAYTEST.md](REVIEW_R2_PLAYTEST.md)). **Next: decide** whether the non-loop R2 fixes go ahead of Wave 5 task 4 (`w5/preflight-grid`); not started.
+
+## 2026-12-15: loop load guard + R2 loop fixes (`0130214`, branch kept; worktree `DT\sd-loopguard` removed)
+
+- R-LOOP-1: `loop::Sync` (pure) replaces the BuildAlignments copy and does nothing while `g_pruneAt` is set (a load
+  settling). R-LOOP-3: `loop::StaleIds` over the game's sticks, no per-frame list. R-LOOP-4: test only; a ramp on a
+  loop runs lower to higher stick number, never across the seam (LP-10 says so).
+- R2 audit, loop rows (all CONFIRMED there and here): #2 `mapview::DesignLegs` closes a loop's colour line; #8
+  `profile::StretchSpan` takes the first match; #10 loops read only from the save's own `_loops.txt`
+  (`loop::FileBeside`), never via the per-map radii seed (bank still follows the seed: not a loop item); #11
+  `loop::Merge` keeps a deleted stick's id in its slot, `loop::Remap` on undo's replant, `loop::Prune` at the game's
+  save (an empty colour keeps them, so undoing CLEAR works); #13 `stake::ExportPoints`; #23 `DesignSig` mixes
+  `ft.closed`; #24 `CanEdit()` before `LoopKey`; #26 `bank::Cross` wraps run-offs across the seam (`Surface::closed`,
+  `ShiftedBy`), and a tight bend beside the seam names the stick round the loop, not "R0".
+- No game-free test for #23 (hash input) or #24 (needs `Guest()`): LP-17 covers #24 in game.
+- Checks on the branch: build OK; `run_tests.bat` 0 failed (`mapview_test` 542/542, `loop_test` new cases);
+  `playtest_integration` RR4/RR5 pass; tool tests 29 OK; `test_evidence.py` OK. Not installed, not pushed.
+- Left: the non-loop rows of REVIEW_R2_PLAYTEST.md; R-LOOP-2 (edge cost) is a play-test watch in LP-11.
 
 ## 2026-12-15: Wave 5 task 3, legend locks (`9426d5b`, branch kept)
 
