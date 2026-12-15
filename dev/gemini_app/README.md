@@ -16,10 +16,11 @@ sign-in elsewhere.
 ## Steps
 
 1. **Agent writes** `dev/gemini_app/<id>.md` from `TEMPLATE.md` and sets `Status: ready`.
-2. **User builds the bundle:** `python -I dev/gemini_app/pack.py <id>` makes `<id>.bundle.txt`. It is gitignored and
+2. **User builds the bundle:** `python -I dev/gemini_app/pack.py <id>` makes `<id>.bundle.txt`, or parts
+   `<id>.bundle-<k>-of-<n>.txt` of at most 300 KB (the app cut a 1.5 MB file at ~393 KB on 2026-12-15). It is gitignored and
    numbers every line, so the answer's path:line references match our tree.
-3. **User sends it:** in the Gemini app, pick the model the packet names, attach the bundle (the prompt is already at
-   its top) and type "Follow the instructions at the top of the attached file." Set `Status: sent`.
+3. **User sends it:** in the Gemini app, pick the model the packet names, attach the bundle, **all parts in one message**
+   (the prompt is at the top of part 1) and type "Follow the instructions at the top of the attached file." Set `Status: sent`.
 4. **User saves the answer:** paste Gemini's whole reply into `dev/gemini_app/<id>.answer.md` and set
    `Status: answered`. A screenshot or a share link works too if pasting is awkward.
 5. **Next agent acts on it:** it checks each claim against the code (Gemini can be wrong), turns the confirmed items
