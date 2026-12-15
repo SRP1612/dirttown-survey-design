@@ -979,3 +979,10 @@ The real map draw performance test runs in `mod\tests\run_tests.bat`. On a slow 
 - [ ] MP-1. Open a dense site with proposed contours, tint, cut/fill and side slopes. Record time to the complete overlay and check cursor input while it fills.
 - [ ] MP-2. Pan and zoom repeatedly. Compare the final contours to a fresh open at the same extent.
 - [ ] MP-3. Drag a stick while the overlay fills. Check the final tint and readout match the last position. Check the hitch log for long frames.
+
+## Wave 6 async save I/O
+
+- [ ] IO-1. With async save io off, edit a ramp, bank, radius, lock and loop. Save and reload. Repeat with the setting on and compare.
+- [ ] IO-2. Save as another slot, switch slots and return through the menu. Check each slot keeps its own settings and a guest cannot overwrite host ramps.
+- [ ] IO-3. Capture original ground, retake it and verify the backup. Reload and start volumes during the read. Check original cut/fill uses the completed snapshot.
+- [ ] IO-4. Toggle async save io off during a write. Change a height and save again. Check the latest edits survive reload and compare hitch logs with the setting on and off.
