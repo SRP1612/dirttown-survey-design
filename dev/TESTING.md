@@ -761,3 +761,13 @@ text cut off, pad settings only in the ini.
 - [ ] DD-7. **Cut-off text**: the hint line under the map wraps; the survey sheet's "CURVES: NOT IN EFFECT" reason
       wraps inside its box.
 - [ ] DD-8. **Pad settings in game**: SETTINGS > Slopes & Pad trimming > Pad max edge changes trimming without the ini.
+
+### W3 OpenAI C: interactive road profile
+
+- W3O-01 — not yet tried in game: open Profile for a road; check original, current and proposed lines, cut/fill shading, grades and chainage.
+- W3O-02 — not yet tried in game: click a profile marker and confirm the map selects the same stick; try a pad or no selection.
+- W3O-03 — not yet tried in game: drag a marker vertically, then use + and -; verify heights, one undo/redo step per action, and locked colours refuse edits.
+- W3O-04 — not yet tried in game: change the ground or select another road and confirm the profile refreshes.
+
+- W3O-20 (not yet tried in game): Apply marked and whole-road ramps; verify labelled stretches on the map and profile, and start the next ramp from the previous end.
+- W3O-21 (not yet tried in game): Save, reload, save-as and first-save migration preserve stretches per save; moving, changing or removing a stick and undoing a ramp show edited stretches. Verify guests do not prune them.

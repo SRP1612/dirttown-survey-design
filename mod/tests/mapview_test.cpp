@@ -1529,7 +1529,27 @@ static void TestCheckPanel() {
     CHECK(ClickFinding(r, 0) && r.Count(MapEvent::Select) == 0);
 }
 
+static void TestProfilePanel() {
+    Rig r; r.applySelect=true; r.st.profileOpen=true;
+    auto road=profile::Build(r.d.f[0], {}, {}); r.in.profileRoad=&road; r.in.profileArea=0; r.in.profileFeature=0;
+    r.Frame(3); r.Clear();
+    ImVec2 a=r.st.profileChartMin, b=r.st.profileChartMax;
+    // Heights 10..12, with the chart's 0.5 m margin.
+    auto marker=[&](int i) { return ImVec2(a.x+(b.x-a.x)*float(i)/2, b.y-(b.y-a.y)*float((road.sticks[i].height-9.5)/3)); };
+    r.Click(0,marker(1));
+    CHECK(r.Count(MapEvent::Select)==1 && r.in.selected==1);
+    CHECK(r.log[0].refs.size()==1 && (r.log[0].refs[0]==mapview::StickRef{0,2}));
+    r.Clear(); r.Drag(0,marker(1),ImVec2(marker(1).x,marker(1).y-20));
+    CHECK(r.Count(MapEvent::SetHeight)==1);
+    for (auto& e:r.log) if (e.kind==MapEvent::SetHeight) { CHECK(e.refs.size()==1 && (e.refs[0]==mapview::StickRef{0,2})); CHECK(e.y>11); }
+    r.Clear(); CHECK(PressIn(r,Named("profileSlip"),"+##profileHeight"));
+    CHECK(r.Count(MapEvent::SetHeight)==1);
+    for (auto& e:r.log) if (e.kind==MapEvent::SetHeight) { CHECK(e.refs.size()==1 && (e.refs[0]==mapview::StickRef{0,2})); CHECK(Near(e.y,11.1)); }
+    r.in.locked=1; r.Frame(2); r.Clear(); r.Drag(0,marker(1),ImVec2(marker(1).x,marker(1).y-20)); CHECK(r.Count(MapEvent::SetHeight)==0);
+}
+
 int main() {
+    TestProfilePanel();
     TestSettingsSnapshot();
     TestCheckPanel();
     {
