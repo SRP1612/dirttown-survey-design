@@ -22,9 +22,16 @@
 3. [The Survey Slip (HUD)](#3-the-survey-slip-hud)
 4. [The World Overlay](#4-the-world-overlay)
 5. [The Site Map & Live Stick Editing](#5-the-site-map--live-stick-editing)
+   - [The toolbar](#the-toolbar)
+   - [Selecting and editing several sticks](#selecting-and-editing-several-sticks)
+   - [Drawing roads and pads](#drawing-roads-and-pads)
+   - [Check design](#check-design)
+   - [Road profile](#road-profile)
 6. [Original Ground & Cut/Fill Volumes](#6-original-ground--cutfill-volumes)
+   - [Remaining work and grade completion](#remaining-work-and-grade-completion)
 7. [Roads, Curves, Banked Turns (Superelevation) & Baking](#7-roads-curves-banked-turns-superelevation--baking)
 8. [Sharing, Importing & Per-Save Files](#8-sharing-importing--per-save-files)
+   - [Import preflight](#import-preflight)
 9. [Multiplayer: Group Owners (`Ctrl+G`)](#9-multiplayer-group-owners-ctrlg)
 10. [Settings Reference, Key Reference, Debug Dumps & Troubleshooting](#10-settings-reference-key-reference-debug-dumps--troubleshooting)
 11. [Civil 3D integration](#11-civil-3d-integration)
@@ -174,6 +181,8 @@ On road bends the block also shows **BEND** and **T / L**, and on banked roads *
 - **CUT / FILL / NET:** earthwork volumes, after you press **Ctrl+B** (Section 6).
 - **WORLD:** the overlay detail mode (Section 4). `WORLD: no camera yet` means the mod is still looking for the game's camera; look around and wait a few seconds.
 
+*(not yet tried in game)* Until you first open the map each launch, the slip shows hints for the map and keys. It also warns if Num Lock is off and an active binding needs it.
+
 ### Stick names and colour letters
 
 In the world and on the map, each stick has a short tag: a colour letter and a number. On a **road** the numbers run
@@ -188,6 +197,9 @@ placed. The game itself shows no stick numbers (its log names sticks by an inter
 | Colour | Red | Blue | Yellow | Green | Black | Purple | Pink (lower-case) | Cyan |
 
 ### Picking a stick without the map
+
+*(not yet tried in game)* Aim at a stick and press **Mouse4** to target it. Hold **Mouse4** for a radial menu with raise, lower, radius, bank, move here, level, ramp and delete actions. **Shift+Mouse4** cycles candidates; **Mouse5** clears the target. Radius and bank edits are not on the undo stack.
+
 
 | Key | Selects |
 |---|---|
@@ -267,32 +279,21 @@ The line under the map reads out position and ground height at the cursor, plus 
 
 ### The toolbar
 
-Hover over a button for a tip. The buttons sit in labelled groups: **VIEW** and **SHARE** share the top row,
-then **SHOW**, then **EDIT** with **RAMP** after it. A group that runs out of room wraps under its own buttons.
+*(not yet tried in game)* Hover over a button for a tip. The toolbar has **CENTRE ON ME**, **FIT DESIGN**, **UNDO**, **REDO**, **FILE v**, **SETTINGS**, **PROFILE**, **CHECK DESIGN**, **LAYERS v**, **QUANTITIES v**, **DRAW v** and **RAMP v**. Open a drop-down to find its controls.
 
-| Group | Button | What it does |
-|---|---|---|
-| VIEW | **Centre on me** | Follows you until you pan or zoom |
-| VIEW | **Fit design** | Zooms to show every stick |
-| SHARE | **Export** | Saves your design to share (same as **Ctrl+E**) |
-| SHARE | **Import** | Lists designs in `import\` to plant |
-| SHARE | **Files** | Opens the mod's folder in Explorer |
-| SHARE | **How to share** | Shows step-by-step sharing instructions |
-| SHOW | **Contours** | Ground contours (brown) |
-| SHOW | **Step** | Contour interval: auto, 0.5, 1, 2 or 5 m. `Step 0.5 > 2` means you are zoomed too far out for 0.5 m, so 2 m is drawn. |
-| SHOW | **Proposed** | Design surface contours (purple) |
-| SHOW | **Cut / fill** | Tints the design: red = cut, blue = fill, green = on grade |
-| SHOW | **vs now** / **vs original** | Compares cut/fill with the ground as it is (what is left to dig) or with the original ground (the whole job). Shown once original ground is captured. |
-| SHOW | **Shade: classic / smooth / bands** | Tint style (Section 6) |
-| SHOW | **Band 0.1 / 0.25 / 0.5** | Depth step for banded shading and C/F lines |
-| SHOW | **C/F lines** | Contour lines of cut and fill depth |
-| SHOW | **Curves** | Road curves and their rings. Banked road edges show cut / fill (Section 7.2) |
-| SHOW | **Bank diagram** | Cross-slope chart for the selected road (Section 7) |
-| SHOW | **Vehicle** | The design vehicle to scale at the cursor, with the circle it needs to turn round in (*not yet tried in game*, below) |
-| SHOW | **Grades** | Colours each road and pad leg green / amber / red by its grade (*not yet tried in game*, below) |
-| EDIT | **Edit** | First on its row; turns editing on, and the editing tools follow it on the same row |
-| RAMP | **Ramp from** / **Ramp to** | Mark the selected road stick as the start or end of a ramp; the buttons then read e.g. **From B2** / **To B6** (*not yet tried in game*, below) |
-| RAMP | **Clear** | Forget the marks: **Num/** ramps the whole road again |
+| Place | Controls |
+|---|---|
+| Centre / Fit | Follow your position or fit all sticks on the map |
+| Undo / Redo | Take back or restore the named edit |
+| FILE | Export, Import, Files and How to share |
+| SETTINGS | Edit supported settings: type a value and press Enter to apply it |
+| PROFILE / CHECK DESIGN | Open the road profile or design findings |
+| LAYERS | Contours, Step and Detail; Proposed, Curves, Bank diagram and Grades; Cut / fill, vs now / vs original, Shade, Band and C/F lines; Vehicle and its preset |
+| QUANTITIES | Remaining work, completion, tolerance, refresh and unfinished shading |
+| DRAW | Edit, New road and New pad. EDIT reveals ADD TO, pad / road type, DELETE, CLEAR, MOVE ALL and CLEAR ALL |
+| RAMP | Ramp from, Ramp to, Apply ramp and Clear |
+
+Contour **Step** cycles auto, 0.5, 1, 2 and 5 m. A label such as `Step 0.5 > 2` means the map draws a coarser interval at this zoom. **Detail** cycles Low, Normal and High. Layer controls include the colour and shading options described in section 6.
 
 ### The legend (top left)
 
@@ -300,6 +301,7 @@ It lists each colour in use, whether it is a **pad** or a **road**, and its stic
 
 - **Click the colour name** to make it the active colour (outlined). **ADD TO** and **CLEAR** follow it. Click again to release it.
 - **Click the swatch** (the coloured box) to hide or show that colour in the world overlay. A hidden colour has a hollow box.
+- *(not yet tried in game)* **Double-click a colour name** to zoom to its sticks. Right-click the name to lock or unlock it against edits. A padlock and **LOCKED** appear in the legend, even for an empty colour. Locks last only for the session.
 
 ### The selected-stick card (top right)
 
@@ -313,7 +315,7 @@ or how much wider the road should be for its rear wheels (`widen 0.3 m for the h
 
 ### Editing on the map
 
-Click **EDIT**. Editing needs `stakeout from = sticks`. Changes go through the game's own stick tool, so the game's ghost lines update at once.
+Open **DRAW v** and click **EDIT**. Editing needs `stakeout from = sticks`. Changes go through the game's own stick tool, so the game's ghost lines update at once.
 
 ![The map in EDIT mode with a road and its curve rings](images/map_edit.jpg)
 
@@ -332,6 +334,31 @@ Click **EDIT**. Editing needs `stakeout from = sticks`. Changes go through the g
 Each of these edits is one undo step: a single **Num0** brings back a cleared colour, a cleared site or a moved design.
 
 Closing the map leaves **EDIT** mode and turns off **MOVE ALL**.
+
+### Selecting and editing several sticks
+
+*(not yet tried in game)* **Ctrl+click** adds or removes a stick from the selection. **Shift+drag** on empty map selects a box; add **Ctrl** to add the box to the selection. **Esc** clears it. In EDIT, dragging one selected stick moves the selection together. The whole move is refused if it would break the 0.5 m gap to a stick outside the selection.
+
+The selection panel on the right offers height, radius, bank, level colour, ramp, delete and zoom controls for one stick. For several, it offers raise and lower, 0.5 m nudges, level to the first or mean height, delete and zoom. Confirm a multiple delete with a second click within 3 seconds.
+
+Right-click a stick for ramp, raise, lower, level, delete, zoom and select none. With VEHICLE on and EDIT off, right-click pins the vehicle; use **Alt+right-click** for the stick menu. **UNDO** and **REDO** name the next action. With the map focused use **Ctrl+Z**, **Ctrl+Y** or **Ctrl+Shift+Z**. A batch is one step. A new edit or another save clears redo. Radius and bank edits are not undoable.
+
+### Drawing roads and pads
+
+*(not yet tried in game)* Open **DRAW v** and choose **NEW ROAD** or **NEW PAD**. Choose a colour or let Auto pick an empty one. A road can continue an existing road colour from its last stick. Click road points, then double-click or press **Enter** to finish. A pad can use two opposite corners or a freeform outline. Its height can be level, sloped in a chosen direction, or offset from the design beneath each corner.
+
+Snaps include ends, sticks, midpoints, centrelines, road edges, curve rings, perpendicular, parallel and a grid. **Tab** cycles candidates; hold **Alt** to disable snapping temporarily. The preview gives a live readout. Road locks hold length, grade, height or bearing at the preview value; use their plus and minus controls to adjust them. A lock that moves the point off a snap drops that snap.
+
+**Backspace** or right-click removes the last point. **Esc** cancels the drawing, then leaves the tool on a second press. A completed drawing is one undo step.
+
+### Check design
+
+*(not yet tried in game)* **CHECK DESIGN** lists errors, warnings and advisories for stick spacing and capacity, road grades, bend radii and road connections, including near misses and height differences. Click a finding to select its sticks. Vehicle limits are advisory and have not been verified in game. The join distances and height thresholds are first guesses, not game rules.
+
+### Road profile
+
+*(not yet tried in game)* Select a road stick and open **PROFILE**. Brown shows original ground, grey current ground and blue the proposed road. Select a stick on the chart and drag its marker vertically, or use the height buttons. The edit can be undone. Applied ramp stretches appear on the profile and are marked if edited since application. Chainage follows straight chords on curves, so it can differ from the curved overlay and volumes.
+
 
 > [!NOTE]
 > The game's limits still apply: sticks must be at least `0.5 m` apart, and each colour holds up to `256`. In multiplayer, only the host can edit with the mod.
@@ -409,15 +436,16 @@ ends on the map first:
 
 1. Set the heights of the two sticks where the ramp starts and ends (**Num5**, **Num8** / **Num2**).
 2. Open the map (**Ctrl+M**). Select the start stick and click **Ramp from**, then select the end stick and click
-   **Ramp to**. Or **Ctrl+Shift+click** the two sticks: the first is FROM, the second TO. A third one starts again. (Plain **Ctrl+click** now adds a stick to the selection.)
-3. The map shows the stretch as a wide orange band, with **FROM** and **TO** squares at its ends. The line under the
-   map reads e.g. `RAMP B2 to B6: Num/ grades the sticks between`.
-4. Press **Num/** with a stick of that road selected. The sticks between FROM and TO take an even slope, by distance along the road. FROM, TO and the
+   **Ramp to**. Or **Ctrl+Shift+click** the two sticks: the first is FROM, the second TO. After an applied stretch, the last TO can supply the next FROM. (Plain **Ctrl+click** adds a stick to the selection.)
+3. The marked stretch is dashed, with **FROM** and **TO** squares and the planned height changes. Once applied and read back from the game, it is solid with a check mark and grade.
+4. Press **Num/** with a stick of that road selected, or choose **APPLY RAMP** in **RAMP v**. The sticks between FROM and TO take an even slope, by distance along the road. FROM, TO and the
    rest of the road keep their heights. The slip says e.g. `Blue B2 to B6 ramped 10.00 to 12.40 (+4.8%): 3 stick(s)
    changed`.
 
 - "Between" follows the road's order (the way the game links its sticks), so FROM and TO can be marked either way
   round. There must be at least one stick between them.
+- If any stick would move more than 3 m, the first press shows the plan. Press again within 20 seconds to apply it.
+- Applied stretches are saved in `site_data\<site>\<save>_ramps.txt`. When no FROM is marked, choosing a new TO can use the last applied TO as FROM. A loop ramp cannot cross the seam.
 - One **Num0** puts the whole ramp back.
 - The marks go when you select a stick of another colour, when a marked stick is deleted, and on a new load.
   **Clear** forgets them by hand. Then **Num/** ramps the whole road again.
@@ -546,6 +574,10 @@ The mod remembers which version of a map each snapshot came from. If the map fil
 - Units are `m³`. Set `volume units = yd3` for cubic yards.
 - If you edit sticks, the slip says so. Press **Ctrl+B** to re-measure. With nothing changed, it hides the numbers.
 
+### Remaining work and grade completion
+
+*(not yet tried in game)* Open **QUANTITIES v** to compare original cut and fill with the remaining cut and fill against current ground. The panel shows site totals and, when a stick is selected, figures for its colour. **Refresh quantities** remeasures them. Completion is the share of measured ground within the chosen tolerance of the design. The default tolerance is 3 cm; use **Tolerance** to change it. **UNFINISHED** shades ground outside that tolerance. Missing ground coverage is reported separately, so it is not a measure of finished work.
+
 ### Seeing cut and fill on the map
 
 Open the map and turn on **Cut / fill**. The **vs now / vs original** button changes what the map compares against. It does not change the **Ctrl+B** totals.
@@ -630,8 +662,10 @@ A track or a ring road can be one colour. Lay its sticks round the loop, select 
 - **Off again:** press **Ctrl+Num7** twice within 4 seconds on a loop (the first press tidies it) to make it an
   ordinary road again (the game's order).
 - A loop has no first or last stick, so **Num/** on its own does not ramp it. Mark **RAMP FROM** and **TO** on the
-  map to ramp part of it. Other roads can still join a loop with a junction.
-- The order is kept per save in `site_data\<site>\<save>_loops.txt`, beside the curve radii.
+  map to ramp part of it. The ramp cannot cross the seam between the last and first stick. Other roads can still join a loop with a junction.
+- The order is kept per save in `site_data\<site>\<save>_loops.txt`, beside the curve radii. It is preserved through undo and CLEAR. Exports list each stick once.
+- Loop toggles are not undoable. Guests cannot toggle loops. A locked colour refuses loop keys.
+- CHECK DESIGN checks the closing leg and all bends. PROFILE runs back to the first stick. NEW ROAD cannot continue a loop colour, but can snap to its closing leg.
 
 #### Setting a bend's radius
 
@@ -1006,6 +1040,16 @@ plants it.
 
 ![The map's IMPORT list with terrain checks and PLANT buttons](images/map_import_list.jpg)
 
+#### Import preflight
+
+*(not yet tried in game)* Before importing, run the read-only preflight tool from the optional tools download (`survey_design-tools` zip, `tools\` folder; needs Python 3). It checks the design without changing it or the save:
+
+```powershell
+python tools/dt_preflight.py design.dtdesign --save site.save --extent XMIN ZMIN XMAX ZMAX
+```
+
+Use `--help` for options, including `--origin` and `--keep`. `--save` reads existing sticks. Supply `--extent` in game coordinates to check map bounds, because the tool does not decode map extents from saves. Without it the report says that bounds need checking. The tool prints its findings; add `--report report.md` or `--report report.json` to write a report.
+
 ### 8.2 Per-save files
 
 Stick ids are only unique within one save, so per-bend settings are kept **per save** in `site_data\<site>\`:
@@ -1070,6 +1114,8 @@ When a guest tries to edit a colour they may not, the host's game drops the edit
 
 ### 10.1 Settings
 
+*(not yet tried in game)* Open the map and choose **SETTINGS** to edit supported settings. Type a value and press **Enter** to apply it.
+
 Settings live in `<game folder>\mod_configs\survey_design.ini`. The mod re-reads it about once a second, so changes
 apply without a restart. Your own values are kept when you update the mod.
 
@@ -1084,7 +1130,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `road curves` | `on` | `on` / `off` | Draw roads of 3+ sticks as alignments with curves and rings. Banking, baking and blades follow curves need it on |
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
-| `blades follow curves` | `off` | `on` / `off` | Start state of the blade hook (section 7.4). **Num+** overrides it until the ini value changes |
+| `blades follow curves` | `on` | `on` / `off` | Start state of the blade hook (section 7.4). **Num+** overrides it until the ini value changes |
 | `bank percent` | `0` | 0–20 % | Default bank for bends you have not set (when design speed is off). The keys cap at 20 % |
 | `design speed kmh` | `0` | 0–200 (0 = off) | Auto bank from speed and radius |
 | `bank max percent` | `8` | 0–20 % | Most bank auto can give (e_max). 8 is usual for roads, 10–12 for gravel haul roads; up to 20 for steep track-style banking |

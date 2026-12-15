@@ -1294,6 +1294,37 @@ static void StartPen(Rig& r, const char* button) {
     r.in.selected = size_t(-1); r.Frame();                // nothing selected: no card in the way
     r.Clear();
 }
+// Gemini R2 #3: NEW ROAD's Lock buttons take what the preview showed, though the cursor is on the toolbar (off the
+// map, where no preview is computed) when one is clicked; with no preview seen yet they refuse instead of locking 0
+static void TestPenLocks() {
+    {
+    Rig r; StartPen(r, "New road##pen1");
+    CHECK(r.Button("Lock Length##pl0"));                      // nothing previewed yet: refused, not locked at 0.5 m
+    CHECK(!r.st.pen.locks.length && !r.st.pen.note.empty());
+    r.Click(0, r.Px(5, 8));
+    CHECK(r.st.pen.draft.size() == 1);
+    r.Move(r.Px(5, 18)); r.Frame();
+    const dtools::Placement seen = r.st.pen.place;
+    CHECK(r.st.pen.cursor && seen.haveFrom && seen.length > 5 && std::isfinite(seen.y));
+    CHECK(r.Button("Lock Length##pl0"));
+    CHECK(r.st.pen.locks.length && Near(r.st.pen.locks.lengthM, std::max(0.5, std::round(seen.length * 100) / 100), 1e-9));
+    CHECK(r.Button("Lock Grade##pl1"));
+    CHECK(r.st.pen.locks.grade && Near(r.st.pen.locks.gradePct, std::round(seen.grade * 10) / 10, 1e-9));
+    CHECK(r.Button("Lock Height##pl2"));
+    CHECK(r.st.pen.locks.elev && Near(r.st.pen.locks.elevM, std::round(seen.y * 100) / 100, 1e-9));
+    CHECK(r.Button("Lock Bearing##pl3"));
+    CHECK(r.st.pen.locks.bearing && Near(r.st.pen.locks.bearingDeg, std::round(seen.bearing), 1e-9));
+    char lab[40]; snprintf(lab, sizeof lab, "%.2f m##pl0", r.st.pen.locks.lengthM);
+    CHECK(r.Button(lab) && !r.st.pen.locks.length);           // a locked one clicked again: released
+    }
+    {
+    Rig b; StartPen(b, "New road##pen1");                     // the preview seen is from before the last point changed: refused
+    b.Click(0, b.Px(5, 8)); b.Move(b.Px(5, 18)); b.Frame();
+    b.st.pen.draft.push_back({5, 12, 5});
+    CHECK(b.Button("Lock Length##pl0"));
+    CHECK(!b.st.pen.locks.length);
+    }
+}
 static void TestPenPad() {
     // two opposite corners: one PlantMany of 4 sticks, level from the first corner, in the first free colour
     {
@@ -1683,7 +1714,7 @@ int main() {
     TestLegendZoom(); TestLegendLocks();
     TestUndoRedo();
     TestRampPreview();
-    TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked();
+    TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
     TestLoopRoad();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;

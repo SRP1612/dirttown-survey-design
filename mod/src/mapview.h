@@ -272,6 +272,9 @@ struct Pen {
     bool ok = false; std::string why;                    // may it go in; if not, why
     std::vector<dtools::PlantPoint> preview;             // a pad's corners as they would be planted (heights set), when buildable
     dtools::Built built; bool haveBuilt = false;
+    // the preview as last seen on the map: the toolbar's Lock buttons read it, as the cursor is off the map (and
+    // `place` empty) when one is clicked. Good while the drawing has as many points as when it was seen.
+    dtools::Placement seen; bool haveSeen = false; size_t seenDraft = 0;
 };
 
 // samples at the multiples of `cell`, so grids of one cell size share their points
@@ -1435,8 +1438,28 @@ struct PenIn {
     bool alt = false, ctrl = false, shift = false;
 };
 inline void PenNote(Pen& p, const std::string& s, double now) { p.note = s; p.noteUntil = now + 4; }
+// a Lock button (0 length, 1 grade, 2 height, 3 bearing): on, at the value the preview showed (the cursor's last
+// point on the map), or off. Refused, with a note, when no preview of the next point has been seen since the drawing
+// last changed (it would lock 0 m / 0 % / H 0 / 0 deg).
+inline bool PenToggleLock(Pen& pen, int i, double now) {
+    bool* flag = i == 0 ? &pen.locks.length : i == 1 ? &pen.locks.grade : i == 2 ? &pen.locks.elev : &pen.locks.bearing;
+    if (*flag) { *flag = false; if (pen.lockSel == i) pen.lockSel = -1; return true; }
+    const dtools::Placement& pl = pen.seen;
+    const bool fresh = pen.haveSeen && pen.seenDraft == pen.draft.size();
+    if (!fresh || (i != 2 && !pl.haveFrom) || (i == 2 && !std::isfinite(pl.y))) {
+        PenNote(pen, i == 2 || !pen.draft.empty() ? "Lock: point at the map first; the lock takes the value the preview shows there."
+                                                   : "Lock: place the first point first (length, grade and bearing are from the last point).", now);
+        return false;
+    }
+    *flag = true; pen.lockSel = i;
+    if (i == 0) pen.locks.lengthM = std::max(0.5, std::round(pl.length * 100) / 100);
+    else if (i == 1) pen.locks.gradePct = std::round(pl.grade * 10) / 10;
+    else if (i == 2) pen.locks.elevM = std::round(pl.y * 100) / 100;
+    else pen.locks.bearingDeg = std::round(pl.bearing);
+    return true;
+}
 // the tool off; what the player set (snap, grid, pad mode ...) stays for the next feature
-inline void PenEnd(Pen& p) { p.kind = 0; p.draft.clear(); p.locks = dtools::Locks(); p.lockSel = -1; p.pick.Reset(); p.reqFinish = p.reqBack = p.reqReverse = p.reqLevel = false; p.reqOffset = 0; }
+inline void PenEnd(Pen& p) { p.kind = 0; p.draft.clear(); p.haveSeen = false; p.locks = dtools::Locks(); p.lockSel = -1; p.pick.Reset(); p.reqFinish = p.reqBack = p.reqReverse = p.reqLevel = false; p.reqOffset = 0; }
 inline void PenStart(MapState& st, int kind) {
     if (st.pen.kind == kind) { PenEnd(st.pen); return; }                     // the button again: off
     st.edit = false; st.moveAll = false; st.drag = StickDrag(); st.all = AllDrag(); st.box = BoxDrag();
@@ -1573,6 +1596,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     pen.picked = int(sc - pen.cands.data());
     const Locks lk = rect ? Locks() : pen.locks;
     pen.place = Place(from, sc->x, sc->z, sc->y, lk, c.ground);
+    pen.seen = pen.place; pen.haveSeen = true; pen.seenDraft = pen.draft.size();
     pen.ok = sc->valid; pen.why = sc->why;
     if (!SnapHolds(*sc, pen.place)) {                              // the locks pulled the point off its snap: no join is claimed, judge it as a free point
         SnapCtx fc = c; fc.enabled = false; fc.grid = 0;
@@ -2026,17 +2050,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             else if (i == 1) snprintf(v, sizeof v, "%+.1f %%##pl%d", pen.locks.gradePct, i);
                             else if (i == 2) snprintf(v, sizeof v, "H %.2f##pl%d", pen.locks.elevM, i);
                             else snprintf(v, sizeof v, "%.0f deg##pl%d", pen.locks.bearingDeg, i);
-                            if (Tool(v, on, full, &used, i == 3 ? "Lock Bearing" : "Lock Length")) {
-                                const dtools::Placement& pl = pen.place;
-                                bool* flag = i == 0 ? &pen.locks.length : i == 1 ? &pen.locks.grade : i == 2 ? &pen.locks.elev : &pen.locks.bearing;
-                                *flag = !*flag; pen.lockSel = *flag ? i : -1;
-                                if (*flag) {                      // locks at what the preview shows now
-                                    if (i == 0) pen.locks.lengthM = std::max(0.5, std::round(pl.length * 100) / 100);
-                                    else if (i == 1) pen.locks.gradePct = std::round(pl.grade * 10) / 10;
-                                    else if (i == 2) pen.locks.elevM = std::round(pl.y * 100) / 100;
-                                    else pen.locks.bearingDeg = std::round(pl.bearing);
-                                }
-                            }
+                            if (Tool(v, on, full, &used, i == 3 ? "Lock Bearing" : "Lock Length")) PenToggleLock(pen, i, ImGui::GetTime());
                             Tip("Lock this value for the next point (click to lock it at what the preview shows; the - and + buttons then change it). Click again to release.");
                         }
                         const bool adj = pen.lockSel >= 0;

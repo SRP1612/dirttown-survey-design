@@ -3,25 +3,16 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## Unreleased (Wave 5, loop roads: built and unit-tested, NOT yet tried in game)
+## Unreleased (0.9.0: built and unit-tested, NOT yet tried in game)
 
-- **Loop roads** *(experimental)*: **Ctrl+Num7** makes the selected stick's road a closed loop. The game links a
-  road's sticks from the two farthest apart, so a ring of sticks in one colour used to cut across the middle or
-  veer off. A loop is linked by the mod instead, in the order its sticks were placed, last stick back to the first,
-  with a curve at every stick. With blades follow curves on, the machines grade to the loop. **Ctrl+Num7** on a
-  loop tidies the order to the shortest way round (twice within 4 s: an ordinary road again); **Ctrl+Num1** swaps
-  a stick with the next one. Moving sticks never re-sorts a loop. A stick added later goes
-  between its nearest neighbours on the loop. Kept per save (`<save>_loops.txt` beside the curve radii).
-- Loops and the Wave 1-4 tools: CHECK DESIGN checks a loop's closing leg and every stick as a bend, and looks for no
-  road ends on it; PROFILE runs round to the first stick again; New Road won't continue a loop's colour (it has no
-  end) and snaps to its closing leg; a ramp on a loop needs RAMP FROM / TO. A locked colour refuses the loop keys.
-- **Blades follow curves is on by default:** the game's grade-hold button alone now follows the mod's curves,
-  banks and loops; **Numpad +** switches back to the game's straight lines between sticks. A saved `off` in
-  `mod_configs\survey_design.ini` still wins: set it to `on` there (or press Numpad +).
-- **Road edges along the whole road:** the edge lines (each in its cut / fill colour) now run along straights too,
-  not only over banked curves, on the map and in the world.
+### Map and editing
 
-## Unreleased (wave 1, Claude A: built with MSVC and unit-tested, NOT yet tried in game)
+- The toolbar has FILE v, LAYERS v, QUANTITIES v, DRAW v and RAMP v drop-downs.
+- NEW ROAD and NEW PAD draw roads and level, sloped or offset pads. Snaps include ends, sticks, midpoints, centrelines, edges, curve rings, perpendicular, parallel and grid. Tab cycles candidates; Alt temporarily disables snapping. Placement shows a live readout and locks. Each completed drawing is one undo step.
+- Map detail has Low, Normal and High levels, less clutter by default, terrain fade while editing and less work for hidden layers.
+- Remaining cut and fill compares current ground with the design alongside the original baseline, for the site or selected colour. Grade completion reports the share within a configurable tolerance (3 cm by default), with an unfinished overlay and missing coverage reported separately.
+
+### Selection and undo
 
 - Map legend: double-click a colour's name to zoom to that colour's sticks (the active colour stays).
 
@@ -44,6 +35,58 @@
   once the sticks between its ends are on the line (read back from the game) it is solid with a check mark and its
   grade. Every stick the ramp would move is labelled with its change. When any would move more than 3 m the first
   Num/ or APPLY only shows the plan; the second one (within 20 s) applies it.
+- Radius and bank changes are not on the undo stack.
+
+### First-person target and radial menu
+
+- Mouse4 selects the stick in view; Shift+Mouse4 cycles candidates and Mouse5 clears the target. Hold Mouse4 for a radial menu with raise, lower, radius, bank, move here, level, ramp and delete actions.
+
+### Settings panel and onboarding
+
+- The map settings panel edits supported settings with typed values and Enter to apply. The slip shows map and keys hints until the map is first opened each launch, and warns when Num Lock is off.
+
+### Check design
+
+- CHECK DESIGN reports design problems and advisory vehicle limits, including road connections and bends too tight to fit. Click a finding to select its stick. Vehicle limits are advisory.
+
+### Profile and ramp stretches
+
+- PROFILE shows original ground, current ground and proposed heights along a road. Select a stick from the chart and edit heights with undo. Chainage uses straight chords on curves, so it can differ from the curved overlay and volumes.
+- Applied ramp stretches are kept per save in `<save>_ramps.txt`, shown on the profile and marked when edited since application. The next ramp starts from the last TO. A loop ramp does not cross the seam.
+
+### Import preflight tool
+
+- `tools/dt_preflight.py` checks a design before import without changing it. It writes a report only when `--report` is requested. Sample designs are included.
+
+### Loop roads
+
+- **Loop roads** *(experimental)*: **Ctrl+Num7** makes the selected stick's road a closed loop. The game links a
+  road's sticks from the two farthest apart, so a ring of sticks in one colour used to cut across the middle or
+  veer off. A loop is linked by the mod instead, in placement order, last stick back to the first (a crossing order is tidied first),
+  with a curve at every stick. With blades follow curves on, the machines grade to the loop. **Ctrl+Num7** on a
+  loop tidies the order to the shortest way round (twice within 4 s: an ordinary road again); **Ctrl+Num1** swaps
+  a stick with the next one. Moving sticks never re-sorts a loop. A stick added later goes
+  between its nearest neighbours on the loop. Kept per save (`<save>_loops.txt` beside the curve radii).
+- Loops and the Wave 1-4 tools: CHECK DESIGN checks a loop's closing leg and every stick as a bend, and looks for no
+  road ends on it; PROFILE runs round to the first stick again; New Road won't continue a loop's colour (it has no
+  end) and snaps to its closing leg; a ramp on a loop needs RAMP FROM / TO. A locked colour refuses the loop keys.
+- **Blades follow curves is on by default:** the game's grade-hold button alone now follows the mod's curves,
+  banks and loops; **Numpad +** switches back to the game's straight lines between sticks. A saved `off` in
+  `mod_configs\survey_design.ini` still wins: set it to `on` there (or press Numpad +).
+- **Road edges along the whole road:** the edge lines (each in its cut / fill colour) now run along straights on roads of three or more sticks too,
+  not only over banked curves, on the map and in the world.
+
+### Fixes from reviews
+
+- Lock or unlock a colour by right-clicking its name in the legend (the stick menu can lock but not yet unlock). Locks prevent edits and last for the session only. The legend shows a padlock and LOCKED, including for empty locked colours.
+- Failed multi-stick planting rolls back without disturbing undo or redo. Radial picks resolve the stick again, and mod keys do not fire while ImGui text input is active. Changing the design vehicle setting clears the button selection.
+- Original cut and fill waits for capture; when no original snapshot is available it falls back to current ground; remaining volumes account for missing coverage. Snaps check join angles and are dropped if placement locks move the point away.
+- Loop order is kept while a load settles and through undo and CLEAR. The closing leg is drawn, profile stretches start at R1, loop data comes only from the save, exports contain each stick once and cross-slope wraps the seam. Loop keys respect edit permissions. Loop toggles are not undoable.
+- The game's ImGui context is bound before each frame's update, addressing a possible first-frame crash after loading.
+
+### Play-test evidence and hitch log
+
+- With `playtest mode` set to benchmark, record or guided, frames over 100 ms record the mod's per-layer and per-hook costs as hitch events. The evidence review lists spike frames. Play-test mode is off by default.
 
 ## 0.8.3 (GitHub main only, not on Nexus yet)
 

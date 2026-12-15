@@ -20,6 +20,9 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Numpad 7 | `previous stake` | Previous stake of the selected colour |
 | Numpad 1 | `next colour` | First stake of the next colour |
 | Numpad 3 | `nearest stake` | Stake nearest to you |
+| Mouse4 | `select target` | Tap to select the stick in view; hold for the radial editing menu, then release over an action |
+| Mouse5 | `clear target` | Clear the first-person target |
+| Shift+Mouse4 | `cycle target` | Cycle sticks in view |
 | Numpad - | `clear selection` | Select no stake (the slip, the world and the map highlight none); a click on empty map with EDIT off does the same |
 | Numpad 8 | `raise stake` | Raise the selected stick by the edit step |
 | Numpad 2 | `lower stake` | Lower the selected stick by the edit step |
@@ -44,10 +47,15 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 
 The editing keys (Numpad 8, 2, 5, *, /, 4, 6, 0 and Ctrl+Numpad 4) work on the game's sticks, with `stakeout from = sticks`.
 
-On the map *(not yet tried in game)*: **Ctrl+Shift+click** two sticks of a road to mark RAMP FROM and TO for Numpad / (plain Ctrl+click adds a stick to the selection; Shift+drag boxes several).
-With **VEHICLE** on, **right-click** pins the design vehicle (again lets it go; in EDIT use **Shift+right-click**),
-**Ctrl+mouse wheel** turns it and **Ctrl+right-click** lines it up with the road again. The button beside VEHICLE
-picks the vehicle (click: next, right-click: the one before).
+On the map *(not yet tried in game)*:
+
+- Click a stick to select it; Ctrl+click adds or removes it. Shift+drag on empty map selects a box; Ctrl+Shift+drag adds the box. Esc clears a multiple selection.
+- Ctrl+Shift+click two road sticks to mark RAMP FROM and TO. Right-click a stick for its menu; with VEHICLE on and EDIT off, Alt+right-click opens the menu.
+- In EDIT, drag a stick to move it (Shift snaps a single stick to a curve ring), right-click empty map to add, and middle-click or Delete to remove. Right-click while dragging cancels.
+- With the map focused, Ctrl+Z undoes; Ctrl+Y or Ctrl+Shift+Z redoes.
+- While drawing a road or pad, Tab cycles snaps, Alt temporarily disables snapping, Backspace or right-click removes the last point, and Esc cancels. Double-click or Enter finishes a road.
+- With VEHICLE on, right-click pins or releases it (in EDIT use Shift+right-click). Ctrl+mouse wheel turns it and Ctrl+right-click lines it up with the road. The button beside VEHICLE picks the vehicle (click: next, right-click: previous).
+- Right-click a legend colour name to lock or unlock it for this session. Double-click its name to zoom to its sticks.
 
 The start state of blades follow curves and the banks' defaults are settings (`blades follow curves`, `bank percent`,
 `design speed kmh`, `bank max percent`, `bank runoff m` (0 = auto), `road width m`, see the player guide). The hold itself is the game's own **Hold grade** control.

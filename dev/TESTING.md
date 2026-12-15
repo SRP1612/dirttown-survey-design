@@ -784,11 +784,13 @@ text cut off, pad settings only in the ini.
 - W4-02 — not yet tried in game: NEW ROAD / NEW PAD where the game refuses a point part-way (a stick 0.5 m away that the mod could not see): the planted points come back, the undo and redo history are untouched, and the message names any that could not be taken back.
 - W4-03 — not yet tried in game: open the radial menu on a stick, delete or move it from the map or another key, then pick an entry: it cancels with a message. In a design file (no live sticks) the radial menu does nothing.
 - W4-04 — not yet tried in game: click a text setting in SETTINGS and type with the numpad: no height typing, selection or edit keys fire.
+- W4-04b — not yet tried in game (`w5/imgui-context`): start the game and load a save with the slip hidden and no design (nothing of the mod on screen), then a save with sticks: no crash on the first frame; W4-04 still holds. (Before: `Update` read ImGui before the context was bound.)
 - W4-05 — not yet tried in game: change "design vehicle" in SETTINGS after using the map's vehicle button: the VEHICLE footprint follows the setting.
 - W4-06 — not yet tried in game: with volumes on, start an original-ground capture: the original cut/fill wait and restart when it finishes; the REFRESH button after changing the design remeasures or says why not.
 - W4-07 — not yet tried in game: UNFINISHED overlay on a huge design stays smooth; REMAINING cut/fill drop to 0 where the ground is within the tolerance.
 - W4-08 — not yet tried in game: apply a ramp over a road already ramped: the old overlapping stretch is replaced (no duplicate in the list); applying the same ramp twice adds nothing.
 - W4-09 — not yet tried in game: NEW ROAD with the length/bearing/height lock moving a snapped point: the snap marker drops to the cursor and no join is claimed; a midpoint snap refuses a shallow join like a centreline does.
+- W4-09b — not yet tried in game (`w5/pen-locks`): NEW ROAD, place a point, point at the map 10 m away, then click each Lock button on the toolbar: it locks the value the preview showed (not 0.50 m / 0 % / H 0.00 / 0 deg). Before any preview (or after Back), a Lock click refuses with a note.
 - W4-10 — not yet tried in game: CHECK lists a too-tight or too-sharp road bend against the design vehicle.
 
 ## Wave 5: hitch log (branch `w5/hitch-log`; built + unit-tested, not yet tried in game)
@@ -873,8 +875,7 @@ Lock a colour: right-click its name in the map legend, or "Lock <colour>" in a s
 
 ## Wave 5: round-2 playtest fixes (branch `w5/r2-fixes`; built + unit/rig-tested, not yet tried in game)
 
-- [ ] R2-3 New Road: press Lock (length, angle or grade) after moving the cursor off the map onto the panel: the lock
-      takes the last on-map preview's value. Before any on-map preview the note says "Move the cursor on the map first".
+- R2 #3 (Lock buttons) is W4-09b, fixed on `w5/pen-locks`.
 - [ ] R2-4 New Pad, freeform: the cursor readout lists the corner count, H and the corner cut/fill, as a rectangle
       lists W x D.
 - [ ] R2-5 Lock a colour. Typing a height on one of its sticks is refused when typing starts. Right-click a locked
