@@ -21,6 +21,214 @@ Gate: DZ1, DZ2, DZ3, DZ4, DZ5, DZ6, DZ7
 
 Everything else can ship as before. Can't run one? Waive it: `- [-] DZ5. ... waived: <why>`.
 
+## Next version (0.8.2): game-PC session, in this order (#6 #7 #10 #11 #12; built with MSVC, not yet tried in game)
+From branch `features-0.9` (PR #13, merged into main 2026-12-14 after 0.8.1 went out as a GitHub-only release). Five
+features written on the code-only PC, reviewed and built with MSVC on the game PC (unit tests pass). Work down the
+sections below in order: build and tests, measure the machines (the vehicle numbers and the snap-to-edge width
+depend on them), then the features. Every item here is **new**. Send back the VM1-VM4 table, the SE0 choice and an
+F8 dump for anything that looks wrong (note the item id).
+
+Settings are in `<game folder>\mod_configs\survey_design.ini`; the mod reads changes within about a second.
+New settings on this branch (all in mod/mod.toml): `undo steps` (50), `design vehicle` (haul truck),
+`vehicle wheelbase m`, `vehicle width m`, `vehicle length m`, `vehicle steer deg` (0 = the preset's), `grade ok
+percent` (10), `grade max percent` (15). New key: `snap to edge` (Ctrl+Num4). Num/ (`grade road`) and Num0
+(`undo edit`) change what they do; the map gets a RAMP group and SHOW > Vehicle / Grades.
+
+## 0.8.2 step 1: build and unit tests
+- [ ] FB1. (build part done 2026-12-14 on the game PC: MSVC /W3 clean, no warnings; `install` NOT done, so the
+      game keeps 0.8.1 for its release check) `mod\build.bat` (MSVC) builds with no errors or new warnings: the first MSVC build of ramp.h, edgesnap.h,
+      cutfill.h, turn.h, undo.h and the mapview.h `(long long)(x)` fix. Then `mod\build.bat install` with the game
+      closed.
+- [x] FB2. (2026-12-14, game PC, MSVC, after the review fixes) `mod\tests\run_tests.bat` passes: every `== <name>_test` line, new ones included (ramp_test,
+      edgesnap_test, cutfill_test, turn_test, undo_test), then the mapview test.
+- [ ] FB3. Start the game, load Flower Hill: `modloader.log` has the `survey_design ... on game build` startup line
+      and no new errors; the slip (Ctrl+U), key card (Num.) and map (Ctrl+M) open as before.
+
+## 0.8.2 step 2: measure the machines and grades (#12; numbers go into turn.h)
+The design vehicle's sizes (`mod/src/turn.h`, `kPreset`) and the 10 / 15 % grade limits are PLACEHOLDERS (typical
+real machines). Measure the game's own machines here; everything in step 3 and SE0 uses the result.
+
+**Tape measure in game.** Use a spare road colour (one with no sticks) as a tape: plant two sticks, and the world
+overlay (Ctrl+O) labels the leg `<length> m <grade>%`; the map's stick card (click a stick) shows TO PREV / TO NEXT
+the same way. Plant each stick with the game's stick tool right on the spot to mark (or, on foot, read E / N on the
+slip at each spot and work out the distance). Clear the colour (map EDIT > CLEAR <colour> twice) between machines.
+
+**Machine names.** Write down the game's name for each machine and the preset it stands for: haul truck (rigid
+off-road dump truck), dump truck (road tipper), loader (articulated wheel loader), excavator (tracks), pickup (the
+player's ute / bike). Also note any other road machine (dozer, grader) the same way: it may become a preset.
+
+- [ ] VM1. **Sizes (park on flat ground, wheels straight).** For each machine:
+      - *length*: front-most to rear-most point (bumper to bumper; tracked machine: the length of track on the ground);
+      - *width*: outside of the tyres (or tracks) on one axle to the other side, at the widest axle; mirrors and
+        a body wider than the tyres: note them separately;
+      - *wheelbase*: centre of the front wheel hub to centre of the rear hub on one side (twin rear axles: to the
+        middle between them; articulated loader: front axle to rear axle through the hinge, wheels straight).
+      Plant one stick at each end of the measurement (stand against the machine, at ground level under the point).
+- [ ] VM2. **Turning circle (full lock).** Flat open ground, wheels at full lock (hold the steer key), crawl round.
+      Stop, get out, plant a stick touching the OUTSIDE of the outer front tyre. Get back in and drive on at full
+      lock until the slip's HEADING has changed by 180 degrees (compass on the slip), stop, plant a second stick at
+      the same tyre. The distance between them is the kerb-to-kerb turning circle D. Repeat once the other way
+      round; if the two differ by more than 0.5 m, do it a third time and take the middle one. If the ground keeps
+      tyre tracks, planting both sticks on the outermost track after one full circle is quicker and gives the same D.
+      Tracked machines (excavator, dozer): note "turns on the spot" (or the circle if they cannot), no D.
+- [ ] VM3. **Work out the steer angle** from D, the wheelbase L and the width W (all metres):
+      - rigid (haul truck, dump truck, pickup): rear-axle radius `Ra = sqrt((D/2)^2 - L^2) - W/2`, steer
+        `= atan(L / Ra)` in degrees;
+      - articulated (loader): `Ra = D/2 - W/2`, hinge angle `= 2 * atan((L/2) / Ra)` in degrees.
+      Check in game: put the numbers in the ini (`design vehicle = <preset>`, `vehicle wheelbase m`, `vehicle
+      width m`, `vehicle length m`, `vehicle steer deg`), open the map with **Vehicle** on: the label's
+      `turns in <x> m` should be D or a little more (it is the outer front CORNER's circle, overhang included), and
+      `R min` about `Ra + W/2`. Set the four overrides back to 0 when done (0 = the preset).
+- [ ] VM4. **Grades.** Find the steepest slope a LOADED haul truck climbs without stalling or sliding back, and the
+      steepest it comes down under control; then the same EMPTY. Measure each slope with the tape (two sticks on
+      the ground at the foot and top of the stretch, marks at ground level: the stick card shows ground = mark),
+      reading the leg's grade. The loaded climb sets `grade ok percent` (comfortable), the steepest it manages at
+      all sets `grade max percent`. Note if the dump truck / pickup are much worse.
+
+Results (fill in; send to the code PC):
+
+| Machine (game name) | Preset | Length m | Width m | Wheelbase m | D m (VM2) | Steer deg (VM3) | Articulated / tracks |
+|---|---|---|---|---|---|---|---|
+| | haul truck | | | | | | |
+| | dump truck | | | | | | |
+| | loader | | | | | | articulated |
+| | excavator | | | | turns on spot? | 0 | tracks |
+| | pickup | | | | | | |
+
+Grades: loaded climb ___ %, loaded descent ___ %, empty climb ___ %, empty descent ___ % -> `grade ok percent`
+___, `grade max percent` ___.
+
+Where the numbers go (on the code PC, after this session): the `kPreset` rows in `mod/src/turn.h` (name, wheelbase,
+width, length, steer, articulated) and its "PLACEHOLDERS" comments; the hard-coded preset sizes in
+`mod/tests/turn_test.cpp` (excavator 4.5 x 3.0, dump truck 4 / 2.5, haul truck `TooTight` 6 / 9); the
+`grade ok percent` / `grade max percent` defaults in `mod/mod.toml` (and the code's fallbacks); GUIDE §10.1 and the
+CHANGELOG `## Next` "first guesses" line. Until then, the ini overrides of VM3 give the measured machine in game.
+
+## 0.8.2 step 3: design vehicle and grades on the map (#12)
+Uses the presets as built (placeholders) unless you left VM3's overrides in.
+- [ ] VM5. **Scale bar.** Zoom in and out: the bar under the map always shows a round length (1, 2, 5, 10, 20, 50
+      ... m) and is never longer than about 160 px. It agrees with the tape (two sticks a known distance apart).
+- [ ] VM6. **Vehicle** (SHOW row): a blue footprint (axles, a front arrow) and a dashed circle follow the cursor,
+      labelled e.g. "haul truck 9.0 x 3.5 m, R min 9.0" and "turns in 22.4 m". Near a road it lines up with the
+      road (curves too). Off the map it sits on you, facing your way. The line under the map describes it.
+- [ ] VM7. **Pin and turn.** Right-click pins it (label says "(pinned)"); the mouse moves freely; right-click again
+      lets it go. Ctrl+wheel turns it 15 degrees a notch and does not zoom; the wheel alone still zooms. A
+      right-drag still pans and does not pin. In EDIT a right-click still adds a stick (no pin).
+- [ ] VM8. **Settings.** `design vehicle` = loader / excavator / 2 / dump: the label and sizes change within a
+      second. `vehicle length m = 12`: the footprint gets longer; back to 0: the preset's size again. Excavator:
+      "turns on the spot", no axles, two track lines.
+- [ ] VM9. **Too-tight bends.** A road bend with curve radius 6 (Ctrl+Num2) and the haul truck: a red ring and
+      "R 6.0 < 9.0 min" on the map; the stick card has VEHICLE "R 6.0 under the haul truck's 9.0: too tight" (red).
+      In the world (Ctrl+O, the road focused) the bend's label is red with "< R min 9.0". Radius 15: no flag; the
+      card says "widen 0.7 m for the haul truck". `design vehicle = loader`: no widening (articulated).
+- [ ] VM10. **Grades** (SHOW row): road and pad legs get a green / amber / red band under the line and their grade
+      ("+6.0%") when long enough on screen. Raise a stick (Num8) until a leg passes 10 %: amber; past 15 %: red.
+      The stick card's TO PREV / TO NEXT rows say RISKY / TOO STEEP in that colour.
+- [ ] VM11. **World labels** (Ctrl+O): a leg's "20.0 m +6.0%" label stays white up to `grade ok percent`, then
+      amber with "RISKY", red with "TOO STEEP" over `grade max percent`. Changing either setting moves the bands
+      within a second (map and world).
+
+## 0.8.2 step 4: snap to a road edge (#10, Ctrl+Num4)
+Setup: a road with a bend (`road curves = on`), a straight 2-stick road in another colour, and a pad in a third
+colour beside them. The snap uses `road half width` (default 4 m: the half width the cut / fill tint, volumes and
+the slip's HERE use). The banked ribbon, the map's banked edges and the bake use `road width m` / 2 (default 3 m).
+- [ ] SE0. **Decide the snap width** (after VM1-VM3). Bank a bend (Ctrl+Num9 a few times) and snap a pad stick to it
+      (SE1): it lands 4 m out, the drawn ribbon edge is 3 m out. With the measured haul truck width and the
+      offtracking the stick card gives on your tightest bend, choose: (a) keep `road half width` (the road as cut /
+      filled and measured), (b) `road width m` / 2 (the road as drawn and baked), or (c) make one setting drive
+      both. Write the choice here: ______ ; the code PC changes `edgesnap::Nearest(..., g_roadHalf, ...)` in
+      survey_design.cpp to match (and the GUIDE). Test SE1-SE7 with the build you have; the distances below say
+      4 m (the current code).
+- [ ] SE1. Select a pad stick near the straight road, **Ctrl+Num4**: the stick jumps onto the road's nearer edge,
+      4 m from its centreline, and takes the road's height there (the game's ghost lines redraw). The note says which
+      edge (left / right, going from the road's first stick to its last), the distance and the height.
+- [ ] SE2. **Num0** puts the stick back (one undo step, place and height).
+- [ ] SE3. A pad stick outside the curved road's bend: it lands on the outside edge of the curve (the dashed curve
+      4 m out), not on the corner of the straight legs. Inside the bend: on the inside edge.
+- [ ] SE4. Bank the bend (Ctrl+Num9 a few times): snap a stick to the outside edge mid-curve. Its height is above
+      the curve's centre (slip HERE / map readout at the stick agree); on the inside edge it is below.
+- [ ] SE5. Select a road's first or last stick, Ctrl+Num4: it moves onto the other road's edge. An inner stick of a
+      road is refused with a note. A stick past the end of the other road lands on the edge's end (beside its end
+      stick).
+- [ ] SE6. No other road within 30 m: a note says so; nothing moves. Plain **Num4** (`move stake here`) still works
+      and does not fire with Ctrl held.
+- [ ] SE7. The Num. key card lists `snap to edge` with Ctrl+Num4.
+
+## 0.8.2 step 5: ramp part of a road (#6, map RAMP group, Ctrl+click, Num/)
+Use a road of 6 or more sticks at different heights (e.g. Green), `stakeout from = sticks`.
+- [ ] RR1. The map toolbar has a RAMP group after EDIT: Ramp from, Ramp to, Clear. With a pad stick (or nothing)
+      selected, Ramp from / to are greyed out. Turning EDIT on and off keeps the RAMP buttons together in their
+      group (they wrap under their own buttons, as TB2).
+- [ ] RR2. Select G2, press **Ramp from**: the button reads `From G2`, the stick gets an orange square and FROM.
+      Select G5, press **Ramp to**: `To G5`, TO at G5, an orange band along the road from G2 to G5. The line under
+      the map says `RAMP G2 to G5: Num/ grades the sticks between`.
+- [ ] RR3. Press **Num/** (`grade road`): only the sticks between G2 and G5 change, on an even slope from G2's
+      height to G5's (check the marks on the slip or the map card; each is on a 0.02 m step). G2, G5 and every other
+      stick keep their heights. The message names the range: `Green road G2 to G5 ramped ... : n stick(s) changed`.
+- [ ] RR4. **Num0** once puts every stick of that ramp back (one undo step).
+- [ ] RR5. Mark them the other way round (FROM at G5, TO at G2): Num/ gives the same heights as RR3.
+- [ ] RR6. **Ctrl+click** a stick: it becomes FROM; Ctrl+click another: TO; a third Ctrl+click starts again from
+      FROM. A plain click only selects. Ctrl+click two sticks next to each other, Num/: "Ramp: no sticks between
+      from and to", nothing changes.
+- [ ] RR7. Only FROM marked, Num/: "mark the end too", nothing changes. **Clear**: the marks go; Num/ ramps the
+      whole road first to last (as before).
+- [ ] RR8. With a range marked, select a stick of another colour (map click, or Ctrl+Up / Ctrl+Down): the marks go.
+      Delete a marked stick (EDIT, middle-click): that end's mark goes.
+- [ ] RR9. Load another save (or the same one again): the marks are gone. Close and reopen the map: the marks stay.
+- [ ] RR10. On a road with a bend: the heights follow distance along the road (round the bend), not the straight
+      line from FROM to TO.
+
+## 0.8.2 step 6: banked curves in cut / fill colours (#11)
+Replaces the grey -> orange bank ribbon (same ribbon, new colours). A road with a banked bend (Ctrl+Num9), part
+dug, part not.
+- [ ] BC1. **World (Ctrl+O).** The bank ribbon (edges, cross-bars, faint fill) is no longer grey / orange. Where the
+      ground is above the bank surface it is red, below it blue, within 3 cm green. Deeper cut or fill = darker red
+      or blue; past 30 cm it stops getting darker. Compare the shades with the game's own grade grid (G) on the
+      same spot and note any that read wrong (the RGB values are guesses).
+- [ ] BC2. Each bar has two halves: a bar can be red on the high side and blue on the low side. The labels
+      (`level`, `full bank`, `bank 6%  R 25  high side ->`) keep their orange colour.
+- [ ] BC3. Dig or fill under the ribbon with a machine: the colour follows within about a quarter second. With
+      `blades follow curves` on (Num+) and the game's Hold grade on, grade through the bend until the slip says ON
+      GRADE: the ribbon there goes green.
+- [ ] BC4. **Map (Ctrl+M), Curves on.** The banked road edges use the same colours (on an ink rim) and match the
+      world ribbon at the same spot. With Cut / fill **vs original**, the edges measure against the original ground
+      like the tint. Where the map has not read the ground yet the edges are grey. The Curves tooltip says so.
+- [ ] BC5. No frame-rate drop with a long road of several banked bends in view (world and map). The log shows no
+      new errors.
+- [ ] BC6. Off the edge of the map (no ground) the ribbon is grey, not green.
+
+## 0.8.2 step 7: undo, `undo steps` setting (#7)
+Undo stack in `mod/src/undo.h` (unit test `undo_test`). Find the practical limits; note the time and stick counts.
+- [ ] U1. **Default cap.** `undo steps` absent / 50. Make 55 single edits (Num8 nudges on one stick, or 55 moves on
+      the map). Num0 55 times: 50 undo ("Undone: 1 stick(s) back"), then "Nothing to undo"; the stick ends at its
+      height after edit 5, not its first height.
+- [ ] U2. **Setting.** `undo steps = 3`: make 5 edits, undo works 3 times. `= 0` and `= -4` act as 1; `= 9999` as
+      500; `= abc` as 50. Lowering it with steps held drops the oldest at once (within 1 s).
+- [ ] U3. **Big steps.** CLEAR ALL on a site with many sticks (e.g. 8 colours, several hundred sticks), then one
+      Num0: all planted back, colours keep pad / road mode, no hitch longer than ~1 s. Same for an import of a full
+      design, and MOVE ALL. With `undo steps = 500` and 20+ such big steps held, note any memory / frame time change
+      (F8 dump).
+- [ ] U4. **Refused plant.** Delete a stick (Ctrl+Num0), plant a stick by hand within 0.5 m of where it was, Num0:
+      "... 1 the game refused ... press undo again"; nothing else lost. Move the hand stick away, Num0: back.
+- [ ] U5. **Re-planted id followed.** Nudge a stick's height (Num8), delete it (Ctrl+Num0), Num0 (back, new id),
+      Num0 again: the re-planted stick's height goes back to before the nudge (not "no longer there").
+- [ ] U6. **Across a save.** Make 3 edits, save (same slot): Num0 still undoes them. Save-as (a new slot): still
+      undoes them (same sticks).
+- [ ] U7. **Another save.** Make edits, load ANOTHER save of the same site (and also: back to the menu, reload the
+      same save): Num0 says "Nothing to undo" and no stick in the new save moves. Log: `site: a new load ...` or
+      `undo: another save opened, undo steps cleared`.
+- [ ] U8. **Game's own edits between.** Make a mod edit, then plant / pull sticks with the game's own stick tool,
+      then Num0: the mod's stick goes back by id; a stick the game pulled meanwhile reads "no longer there".
+- [ ] U9. **Not live.** Only when the game's sticks are lost for a moment (the log's "sticks: the game's 8 areas"
+      line appears again mid-site): Num0 then says "Undo: needs live sticks (the step is kept)" and a later Num0
+      undoes it. Hard to provoke; tick if never seen wrong.
+- [ ] U10. **Multiplayer guest.** As a guest, Num0: "only the host can edit sticks"; the host's undo is unaffected
+      by the guest's sticks (the host's steps only hold the host's edits).
+
+## 0.8.2 step 8: screenshots
+Once the features above pass, take the shots in dev/SCREENSHOTS.md "Next version (0.8.2)": the retakes the
+new features made out of date and the new shots for the GUIDE (F8 dumps; note which shot each dump is).
+
 ## Release 0.7.0 check (released 2026-12-14; confirm on the shipped zip)
 Anyone testing can tick items here and add notes (what you saw, game build, F8 dump name).
 Install from `dist\survey_design-0.7.0.zip` into the clean game folder (game closed), then:

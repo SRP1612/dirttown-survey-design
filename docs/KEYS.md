@@ -24,11 +24,12 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Numpad 2 | `lower stake` | Lower the selected stick by the edit step |
 | Numpad 5 | `type height` | Type the selected stick's height |
 | Numpad * | `level colour` | Set every stick of the colour to the selected stick's height |
-| Numpad / | `grade road` | Even slope from a road's first stick to its last |
+| Numpad / | `grade road` | Even slope from a road's first stick to its last, or only between the sticks marked RAMP FROM / TO on the map (marks not yet tried in game) |
 | Numpad 4 | `move stake here` | Move the selected stick to where you stand, keeping its height |
 | Numpad 6 | `snap to curve` | Snap the selected stick onto a ring of another colour's road curve |
+| Ctrl+Numpad 4 | `snap to edge` | Snap the selected pad stick or road end onto the nearest edge of another colour's road, at its height *(not yet tried in game)* |
 | Ctrl+Numpad 0 | `delete stake` | Remove the selected stick (through the game's stick tool); undo plants it back |
-| Numpad 0 | `undo edit` | Undo the last stick edit (up to 50) |
+| Numpad 0 | `undo edit` | Undo the last stick edit (up to `undo steps`, default 50) |
 | Ctrl+Numpad 8 | `curve radius up` | Bigger radius for the selected bend |
 | Ctrl+Numpad 2 | `curve radius down` | Smaller radius for the selected bend |
 | Ctrl+Numpad 5 | `place curve sticks` | Plant a stick on every ring of the selected road's curves, in a free colour; undo removes them |
@@ -38,7 +39,10 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Numpad + | `follow curves` | Blades follow curves on / off: the game's grade hold, grade grid and contours follow the road curves and banks, or the straight lines between sticks again *(experimental)* |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
 
-The editing keys (Numpad 8, 2, 5, *, /, 4, 6, 0) work on the game's sticks, with `stakeout from = sticks`.
+The editing keys (Numpad 8, 2, 5, *, /, 4, 6, 0 and Ctrl+Numpad 4) work on the game's sticks, with `stakeout from = sticks`.
+
+On the map *(not yet tried in game)*: **Ctrl+click** two sticks of a road to mark RAMP FROM and TO for Numpad /.
+With **VEHICLE** on, **right-click** pins the design vehicle (again lets it go) and **Ctrl+mouse wheel** turns it.
 
 The start state of blades follow curves and the banks' defaults are settings (`blades follow curves`, `bank percent`,
 `design speed kmh`, `bank max percent`, `bank runoff m` (0 = auto), `road width m`, see the player guide). The hold itself is the game's own **Hold grade** control.

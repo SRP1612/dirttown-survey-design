@@ -13,6 +13,7 @@
 > - Keep **Num Lock ON** — most shortcuts live on the numpad.
 > - Press **Numpad .** (`Num.`) at any time in game to show or hide your live key card.
 > - Features marked **experimental** (banked curves, baking, blades follow curves, multiplayer group owners) are new and still being tested. More updates are coming; bug reports help (Section 10.3).
+> - Features marked **not yet tried in game** (ramp part of a road, snap to a road edge, design vehicle and grades, cut / fill colours on banked curves, the `undo steps` setting) are newer still. They are written and unit-tested, but nobody has used them in a real game yet.
 
 ## Contents
 
@@ -119,7 +120,7 @@ A **pad** is a flat or sloped area outlined by grade sticks of one colour.
 ![Standing inside a new level pad: the slip shows how much to cut, and the pad is outlined in the world](images/quick_start_pad.jpg)
 
 > [!TIP]
-> Made a mistake? Press **Num0** to undo. You can step back through up to 50 edits.
+> Made a mistake? Press **Num0** to undo. You can step back through up to 50 edits (the setting `undo steps` changes that).
 
 ---
 
@@ -202,7 +203,9 @@ In the world and on the map, each stick has a short tag: a colour letter and its
 - **Lines at design height:** closed outlines for pads, and segments in stick order for roads.
 - **A post** from the ground to each stick, with the stick's tag and height.
 - **CUT**, **FILL** or **ON GRADE** at the post.
-- **Leg length and slope** between sticks. `+` means it climbs in stick order.
+- **Leg length and slope** between sticks. `+` means it climbs in stick order. A leg steeper than `grade ok percent`
+  (10 %) reads amber with `RISKY`; one steeper than `grade max percent` (15 %) reads red with `TOO STEEP`. These
+  limits are first guesses (*not yet tried in game*, see [Design vehicle and grades](#design-vehicle-and-grades)).
 - **Faint triangle lines** inside a pad that has sticks in its middle.
 - **A circle** round the selected stick. Its label stays readable from much further away.
 
@@ -242,6 +245,8 @@ Open the map (**Ctrl+M**) and click a colour's **swatch** in the legend. Click i
 | Pan | Drag empty map |
 | Zoom (about the cursor) | Mouse wheel |
 | Select a stick | Click it |
+| Mark a ramp on a road | **Ctrl+click** two sticks of the road (see [Ramping part of a road](#ramping-part-of-a-road-ramp)) |
+| Pin or turn the design vehicle | With **Vehicle** on: **right-click** pins it, **Ctrl+wheel** turns it |
 | Close the map | **Ctrl+M** or the **X** |
 
 The line under the map reads out position and ground height at the cursor, plus original ground, design and cut or fill where they apply. Contours fill in over about a second as the mod reads the terrain.
@@ -249,7 +254,7 @@ The line under the map reads out position and ground height at the cursor, plus 
 ### The toolbar
 
 Hover over a button for a tip. The buttons sit in labelled groups: **VIEW** and **SHARE** share the top row,
-then **SHOW**, then **EDIT**. A group that runs out of room wraps under its own buttons.
+then **SHOW**, then **EDIT** with **RAMP** after it. A group that runs out of room wraps under its own buttons.
 
 | Group | Button | What it does |
 |---|---|---|
@@ -267,9 +272,13 @@ then **SHOW**, then **EDIT**. A group that runs out of room wraps under its own 
 | SHOW | **Shade: classic / smooth / bands** | Tint style (Section 6) |
 | SHOW | **Band 0.1 / 0.25 / 0.5** | Depth step for banded shading and C/F lines |
 | SHOW | **C/F lines** | Contour lines of cut and fill depth |
-| SHOW | **Curves** | Road curves and their rings |
+| SHOW | **Curves** | Road curves and their rings. Banked road edges show cut / fill (Section 7.2) |
 | SHOW | **Bank diagram** | Cross-slope chart for the selected road (Section 7) |
+| SHOW | **Vehicle** | The design vehicle to scale at the cursor, with the circle it needs to turn round in (*not yet tried in game*, below) |
+| SHOW | **Grades** | Colours each road and pad leg green / amber / red by its grade (*not yet tried in game*, below) |
 | EDIT | **Edit** | First on its row; turns editing on, and the editing tools follow it on the same row |
+| RAMP | **Ramp from** / **Ramp to** | Mark the selected road stick as the start or end of a ramp; the buttons then read e.g. **From B2** / **To B6** (*not yet tried in game*, below) |
+| RAMP | **Clear** | Forget the marks: **Num/** ramps the whole road again |
 
 ### The legend (top left)
 
@@ -283,6 +292,10 @@ It lists each colour in use, whether it is a **pad** or a **road**, and its stic
 ![The selected-stick card for a road stick](images/map_stick_card.png)
 
 The card shows the stick's tag, **E** / **N**, **MARK** (its height), and the **GROUND** and **ORIGINAL** heights with cut or fill. For a pad stick it says whether it is on the outline or inside. For a road stick it shows the length and slope **TO PREV** and **TO NEXT**, and any note about the bend.
+
+*Not yet tried in game:* a slope over the grade limits reads amber `RISKY` or red `TOO STEEP`. On a bend, a
+**VEHICLE** row says when the design vehicle cannot drive it (`R 6.0 under the haul truck's 9.0: too tight`, in red)
+or how much wider the road should be for its rear wheels (`widen 1.2 m for the haul truck`).
 
 ### Editing on the map
 
@@ -334,11 +347,15 @@ You do not need the map open. Select a stick, then (heights always land on the g
 | **Num8** / **Num2** | Raise / lower by `edit step` (default `0.1 m`) |
 | **Num5** | Type an exact height |
 | **Num\*** | Set every stick of this colour to this height (flat pad) |
-| **Num/** | Even slope from a road's first stick to its last (3 or more sticks) |
+| **Num/** | Even slope from a road's first stick to its last (3 or more sticks), or only between the sticks marked on the map with **RAMP** |
 | **Num4** | Move the stick to where you stand, keeping its height |
 | **Num6** | Snap onto the nearest curve ring of another colour's road (within 30 m) |
+| **Ctrl+Num4** | Snap a pad stick or a road's end stick onto the nearest edge of another road (within 30 m), at the edge's height |
 | **Ctrl+Num0** | Delete the stick |
-| **Num0** | Undo (up to 50 edits; history clears when you change site) |
+| **Num0** | Undo (up to `undo steps` edits, 50 by default; history clears when you change site or open another save) |
+
+Undo is kept while the game's sticks are briefly not found (the slip says `Undo: needs live sticks (the step is
+kept)`): press **Num0** again a moment later.
 
 **Typing a height:** press **Num5**, and the slip shows **SET HEIGHT**.
 
@@ -352,6 +369,91 @@ You do not need the map open. Select a stick, then (heights always land on the g
 
 > [!WARNING]
 > **Never press Backspace** while typing a height — it is the game's respawn key. Use **Num-** instead, and keep a copy of your save before heavy editing.
+
+### Ramping part of a road (RAMP)
+
+> [!WARNING]
+> **Not yet tried in game.** Check the heights on the slip after a ramp.
+
+**Num/** on its own ramps a whole road, from its first stick to its last. To ramp only part of it, mark the two
+ends on the map first:
+
+1. Set the heights of the two sticks where the ramp starts and ends (**Num5**, **Num8** / **Num2**).
+2. Open the map (**Ctrl+M**). Select the start stick and click **Ramp from**, then select the end stick and click
+   **Ramp to**. Or **Ctrl+click** the two sticks: the first is FROM, the second TO. A third Ctrl+click starts again.
+3. The map shows the stretch as a wide orange band, with **FROM** and **TO** squares at its ends. The line under the
+   map reads e.g. `RAMP B2 to B6: Num/ grades the sticks between`.
+4. Press **Num/** with a stick of that road selected. The sticks between FROM and TO take an even slope, by distance along the road. FROM, TO and the
+   rest of the road keep their heights. The slip says e.g. `Blue B2 to B6 ramped 10.00 to 12.40 (+4.8%): 3 stick(s)
+   changed`.
+
+- "Between" follows the road's order (the way the game links its sticks), so FROM and TO can be marked either way
+  round. There must be at least one stick between them.
+- One **Num0** puts the whole ramp back.
+- The marks go when you select a stick of another colour, when a marked stick is deleted, and on a new load.
+  **Clear** forgets them by hand. Then **Num/** ramps the whole road again.
+- With only one end marked, **Num/** asks for the other: `Ramp: mark the end too on the map (RAMP TO, or
+  Ctrl+click), or CLEAR the mark`.
+- Only road sticks can be marked; the RAMP buttons stay grey for a pad stick.
+
+### Snap to a road edge (`Ctrl+Num4`)
+
+> [!WARNING]
+> **Not yet tried in game.**
+
+Select a **pad stick**, or the **first or last stick of a road**, and press **Ctrl+Num4**. The stick moves onto
+the nearest **edge of another colour's road** within 30 m, and takes the edge's design height. Use it to set a pad
+against the side of a road, or to end a branch road on another road's edge.
+
+- On a road with curves, the edge follows the curve. On a banked curve the height includes the bank, so the
+  outside edge is higher than the inside one.
+- On a road without curves, the edge runs straight between its sticks and is level across.
+- The edge stops at the road's first and last sticks. It does not go round the ends.
+- The slip says which edge it took, e.g. `R3 snapped 2.40 m onto the left edge of Blue, height 12.34` (left and
+  right as seen travelling from the road's first stick). One **Num0** puts the stick back.
+- For now the edge is `road half width` from the centreline (4 m by default), not the `road width m` edge drawn on
+  banked curves (3 m either side by default). This may change once the game's machines are measured.
+- Plain **Num4** (move here) does nothing while Ctrl is held.
+
+### Design vehicle and grades
+
+> [!WARNING]
+> **Not yet tried in game.** The machine sizes and the 10 % / 15 % grade limits below are **first guesses**. They
+> have not been measured against the game's own machines yet. Change them in the settings if yours differ.
+
+Two **SHOW** buttons on the map help you judge whether a machine can use a road.
+
+**Vehicle** draws the `design vehicle` to scale at the cursor: its outline, with the axles and an arrow at the
+front, and a dashed circle the size of the space it needs to turn round in. Labels give its size, its tightest
+bend (**R min**) and the turning circle, e.g. `haul truck 9.0 x 3.5 m, R min 9.0` and `turns in 22.4 m`.
+
+- It lines up with the nearest road. With the cursor off the map, it stands where you are.
+- **Right-click** pins it where it is (the label says `(pinned)`); right-click again lets it go. **Ctrl+wheel**
+  turns it, 15° a notch. In **EDIT** mode a right-click adds a stick instead.
+- Every bend tighter than its R min gets a **red ring** on the map with e.g. `R 6.0 < 9.0 min`. In the world that
+  bend's label turns red and ends `< R min 9.0`. The stick card's **VEHICLE** row says the same, or how much wider
+  the road should be on the bend for the rear wheels, which cut inside it (e.g. `widen 1.2 m for the haul truck`).
+
+| Preset (`design vehicle`) | Size (length x width) | R min | Turns in |
+|---|---|---|---|
+| haul truck (1) | 9.0 x 3.5 m | 9.0 m | 22.4 m |
+| dump truck (2) | 7.5 x 2.5 m | 6.4 m | 17.2 m |
+| loader (3) | 7.5 x 2.7 m | 5.7 m | 12.3 m |
+| excavator (4) | 4.5 x 3.0 m | turns on the spot | 5.4 m |
+| pickup (5) | 5.5 x 2.0 m | 5.7 m | 14.4 m |
+
+To use your own numbers, set `vehicle wheelbase m`, `vehicle width m`, `vehicle length m` and `vehicle steer deg`
+(0 keeps the preset's). R min is wheelbase / tan(steer) + width / 2; for the articulated loader, half the wheelbase / tan(half the steer) + width / 2.
+
+**Grades** colours each road leg and pad edge by its slope, with the grade beside it when the leg is long enough
+on screen:
+
+- **green** up to `grade ok percent` (10 %): machines manage it;
+- **amber** up to `grade max percent` (15 %): at your own risk;
+- **red** steeper: too steep.
+
+Up and down count the same: a loaded truck has to brake on the way down. The same colours show on the stick card
+and on the leg labels in the world.
 
 ---
 
@@ -486,6 +588,10 @@ Each bend is coloured by whether the radius fits:
 
 When two neighbouring curves both want more than the leg between them, they share it; neither runs past the other.
 
+A bend that fits but is tighter than the design vehicle can drive also shows **red**: its label in the world ends
+`< R min 9.0`, and the map rings it in red (*not yet tried in game*, see
+[Design vehicle and grades](#design-vehicle-and-grades)).
+
 #### Staking the curve: `Ctrl+Num5` and `Num6`
 
 - **Ctrl+Num5 (place curve sticks):** select a stick of the road and press it. The mod plants a stick on **every
@@ -497,6 +603,9 @@ When two neighbouring curves both want more than the leg between them, they shar
   stick of another colour stands on it. Num6 does nothing while Ctrl is held (Ctrl+Num6 is the bake).
 
 On the map, hold **Shift** while dragging a stick in **Edit** mode to snap it to the nearest ring within 3 m.
+
+To put a pad stick or a road's end on the **edge** of a road instead of its centreline, use **Ctrl+Num4** (see
+[Snap to a road edge](#snap-to-a-road-edge-ctrlnum4)).
 
 #### Forks and junctions
 
@@ -537,7 +646,8 @@ percentage of the distance from the centreline (4 % = 4 cm per metre). Straights
 
 *Flower Hill, red road R1-R2-R3. The bend asked for R 50 but the legs only allow 38.6 m, so the label explains it
 and the curve is fitted at the most that fits (orange = reduced). The ribbon's outside edge (right) stands higher;
-the slip shows the cut left at the blade and the 11 % cross-slope where the machine stands.*
+the slip shows the cut left at the blade and the 11 % cross-slope where the machine stands. The picture shows the
+ribbon's older orange colours: it is now coloured by cut and fill (below).*
 
 #### Where a bend's bank comes from
 
@@ -610,20 +720,25 @@ straight line from the end of the first curve's full bank to the start of the se
 #### What you see in the world (Ctrl+O)
 
 - A **banked edge ribbon**: the road's two edges at design height over each banked curve and its runoff, with
-  **cross-bars every 3 m** and a faint fill. The colour runs from **grey (level) to orange (full bank)**, and the
-  outside edge is visibly higher.
+  **cross-bars every 3 m** and a faint fill. The outside edge is visibly higher.
+- The ribbon is coloured like the game's own grade grid (**G**), by the ground under it: **red = cut** (ground
+  above the design), **blue = fill** (ground below), darker the deeper, at full colour from 30 cm; **green = on
+  grade** (within 3 cm); grey where there is no ground to read. Each half of a bar takes its own colour, so you can
+  see one edge in cut and the other in fill. *(Not yet tried in game: the shades may still change to match the
+  game's grid.)*
 - For the colour in focus (or every colour in **everything** detail, **Ctrl+I**):
   - a mid-curve label such as **`bank 6%  R 25  high side ->`** (the arrow points to the high side on screen);
   - stronger bars labelled **`level`** where the runoff starts and ends, and **`full bank`** where it reaches and
-    leaves full bank.
+    leaves full bank. These words keep the bank colours: grey at level, orange at full bank.
 - **Stakes only** and **lines only** detail hide the curves and the ribbon.
 
 
 #### What you see on the map (Ctrl+M)
 
-- With the **Curves** layer on, each banked span shows the **road edges** in plan, darker and thicker towards full
-  bank, with bars at the level stations (ink) and full stations (orange), and a mid-curve **arrow to the high side**
-  labelled e.g. `bank 6%`.
+- With the **Curves** layer on, each banked span shows the **road edges** in plan, thicker towards full bank, with
+  bars at the level stations (ink) and full stations (orange), and a mid-curve **arrow to the high side** labelled
+  e.g. `bank 6%`. The edges take the same cut / fill colours as the world ribbon (red cut, blue fill, green on
+  grade), against the ground that **vs now** / **vs original** picks. *(Not yet tried in game.)*
 - The **Bank diagram** button opens the **SUPERELEVATION** panel (bottom right) for the selected road. It plots the
   cross-slope of each edge along the road:
   - **blue = left edge**, **red = right edge**, as seen travelling from the road's first stick; + means the edge is
@@ -911,6 +1026,14 @@ apply without a restart. Your own values are kept when you update the mod.
 | `fill slope` | `2` | 0 = none, or run:rise | Side slope from a road shoulder or pad edge down to the ground where the design is above it |
 | `slope reach m` | `15` | m | How far past the edge a side slope is followed; one that has not met the ground by then is left short (volumes say so) |
 | `road width m` | `6` | 1–50 m | Banked road width. Drives the drawn edges, the **bake** width, **auto runoff** and the "outside +x cm" figures (not drawing only) |
+| `design vehicle` | `haul truck` | haul truck, dump truck, loader, excavator, pickup (or 1–5) | The machine the map's **Vehicle** button draws to scale and checks bends against. Sizes are first guesses |
+| `vehicle wheelbase m` | `0` | m, 0 = preset | Front axle to rear axle |
+| `vehicle width m` | `0` | m, 0 = preset | Overall width |
+| `vehicle length m` | `0` | m, 0 = preset | Overall length |
+| `vehicle steer deg` | `0` | degrees, 0 = preset | Most the front wheels turn. Tightest bend = wheelbase / tan(steer) + width / 2 (articulated loader: (wheelbase / 2) / tan(steer / 2) + width / 2) |
+| `grade ok percent` | `10` | % | Map **Grades**: legs up to this grade (up or down) show green |
+| `grade max percent` | `15` | % | Legs up to this show amber (at your own risk); steeper show red |
+| `undo steps` | `50` | 1–500 | How many edits Num0 can undo; cleared when another save or site loads |
 | `survey spacing` | `0.5` | 0.25–10 m | Grid spacing for original-ground capture |
 | `origin easting` | `0` | any | Added to easting (`easting = x + origin easting`) |
 | `origin northing` | `0` | any | Added to northing (`northing = −z + origin northing`) |
@@ -956,11 +1079,12 @@ the keys you have now.
 | **Num2** | `lower stake` | Lower by `edit step` |
 | **Num5** | `type height` | Type an exact height (below) |
 | **Num\*** | `level colour` | Set every stick of the colour to the selected stick's height |
-| **Num/** | `grade road` | Even grade between a road's first and last stick |
+| **Num/** | `grade road` | Even grade between a road's first and last stick, or only between RAMP FROM / TO marked on the map |
 | **Num4** | `move stake here` | Move the stick to where you stand (keeps its height) |
 | **Num6** | `snap to curve` | Snap onto the nearest ring of another colour's curve (30 m) |
+| **Ctrl+Num4** | `snap to edge` | Snap a pad stick or road end onto the nearest edge of another road (30 m), at its height |
 | **Ctrl+Num0** | `delete stake` | Delete the selected stick |
-| **Num0** | `undo edit` | Undo the last edit, import or bake (50 steps) |
+| **Num0** | `undo edit` | Undo the last edit, import or bake (`undo steps`, 50 by default) |
 
 #### Curves and bank
 

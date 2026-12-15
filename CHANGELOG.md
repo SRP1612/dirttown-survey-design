@@ -3,8 +3,21 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## Unreleased
+## 0.8.2 (GitHub main only, not on Nexus yet; built with MSVC and unit-tested, NOT yet tried in game)
 
+- **Ramp part of a road (#6):** on the map, mark a start and an end stick on a road with RAMP FROM / RAMP TO, or
+  Ctrl+click two sticks. Num/ then ramps only the sticks between them, evenly along the road. The marked sticks
+  and the rest of the road stay as they are. CLEAR forgets the marks and Num/ ramps the whole road again.
+- **Snap to a road edge (#10, Ctrl+Num4):** moves the selected pad stick, or a road's first or last stick, onto
+  the nearest edge of another road, at the edge's height. It follows road curves and banks. Num0 undoes it.
+- **Banked curves in cut / fill colours (#11):** the bank ribbon in the world and the banked edges on the map are
+  red for cut, blue for fill (darker = deeper, full colour at 30 cm) and green on grade (within 3 cm).
+- **Design vehicle and grades on the map (#12):** **Vehicle** draws a machine to scale at the cursor with the
+  circle it needs to turn round in (right-click pins it, Ctrl+wheel turns it). Bends tighter than it can drive
+  get a red ring. **Grades** colours road and pad legs green / amber (at your own risk) / red (too steep). Machine
+  sizes and grade limits are first guesses until measured in game.
+- **Undo (#7):** the number of steps is the setting `undo steps` (default 50, up to 500). Undo no longer loses a
+  step when pressed while the game's sticks are briefly not found. The history clears when another save opens.
 - **Frame rate:** the mod no longer rebuilds the live sticks' design, the road curves, banks and the proposed
   surface every frame, only when a stick, a setting or a chosen radius / bank changes (up to a few ms a frame on a
   big site). The game's log is read once and then only what it appends (it was read whole several times every 2 s),

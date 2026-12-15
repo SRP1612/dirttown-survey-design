@@ -66,8 +66,11 @@
 #include "stakeout.h"
 #include "align.h"
 #include "bank.h"
+#include "cutfill.h"
 #include "contours.h"
 #include "volumes.h"
+#include "ramp.h"
+#include "turn.h"
 
 namespace mapview {
 
@@ -101,6 +104,7 @@ struct MapInput {
     const char* keyExport = "Ctrl+E";
     const char* keyImport = "Ctrl+J";
     const char* keyUndo = "Num0";
+    const char* keyRamp = "Num/";                        // "ramp the road" (grade road): named on the RAMP buttons' tips
     const char* folder = nullptr;                        // null: "<game folder>\mods\survey_design"
     bool have = false;                                   // px, pz are good
     double px = 0, pz = 0;
@@ -126,6 +130,10 @@ struct MapInput {
     // side slopes (run:rise, 0 = none) from the road shoulders / pad edges down or up to the ground, followed at most
     // slopeReach m: the tint and the proposed contours then show the whole earthwork out to its daylight line
     double cutSlope = 0, fillSlope = 0, slopeReach = 0;
+    // the design vehicle (turn.h): the VEHICLE footprint, bends tighter than it can drive (always flagged with the
+    // curves), the widening a bend needs; null: the first preset. grades: the GRADES bands on road and pad legs.
+    const turn::Vehicle* vehicle = nullptr;
+    turn::Grades grades;
 };
 
 // what the player did (MapState::events)
@@ -225,7 +233,12 @@ struct MapState {
     double cx = 0, cz = 0, ppm = 0;                      // world point at the middle, pixels per metre
     bool placed = false, follow = true;
     bool contours = true, proposed = true, tint = true, curves = true, tintOrig = false;
-    bool bankPanel = false;                              // the superelevation diagram of the selected road   // tintOrig: cut / fill vs the original ground
+    bool bankPanel = false;                              // the superelevation diagram of the selected road
+    bool vehicle = false;                                // VEHICLE: the design vehicle's footprint and turn circle at the cursor
+    bool vPinned = false; double vx = 0, vz = 0;         // ... pinned there (a right-click; again lets it go)
+    double vAngle = std::numeric_limits<double>::quiet_NaN();   // its heading (rad, game x toward z); NaN: along the nearest road
+    double vShown = 0;                                   // the heading it was last drawn at (pinning keeps it)
+    bool grades = false;                                 // GRADES: each road / pad leg tinted works / at your own risk / too steep   // tintOrig: cut / fill vs the original ground
     int shade = 0;                                       // cut / fill style: 0 classic, 1 smooth (per-vertex), 2 bands
     int bandStep = 1;                                    // band / cut-fill contour step: 0 = 0.1, 1 = 0.25, 2 = 0.5 m
     bool cfContours = false;                             // cut / fill contour lines (with 0 / daylight line emphasised)
@@ -246,6 +259,7 @@ struct MapState {
     bool moveAll = false;                                // the MOVE ALL button: a left-drag moves the whole design
     AllDrag all;
     bool clearAllArm = false; double clearAllUntil = 0;  // CLEAR ALL pressed once, until this time
+    ramp::Mark ramp;                                     // RAMP FROM / TO (or Ctrl+click): the part of a road the ramp key grades
     int lastFrame = -1;                                  // ImGui frame of the last Draw: a gap drops the drag
     ImVec2 canvasMin, canvasMax;                         // where the map was last drawn (screen)
     // caches: the grid on screen and the one filling behind it
@@ -268,6 +282,8 @@ struct MapState {
         egDirty = fgDirty = cfDirty = cfWasOrig = changed = false; refreshAt = 0; sincePartial = 0;
         placed = false; follow = true;
         drag = StickDrag(); all = AllDrag(); clearAllArm = false; events.clear();
+        ramp::Clear(ramp);
+        vPinned = false; vAngle = std::numeric_limits<double>::quiet_NaN();   // a pinned vehicle belongs to the old map
     }
 };
 
@@ -290,7 +306,7 @@ inline double Coarser(double v) {
 
 enum ShadeMode { ShadeClassic = 0, ShadeSmooth = 1, ShadeBands = 2 };
 inline constexpr double kBandSteps[3] = {0.1, 0.25, 0.5};
-inline constexpr double kOnGrade = 0.03;                 // |dy| < 0.03 m counts as on grade
+inline constexpr double kOnGrade = cutfill::kOnGrade;    // |dy| < 0.03 m counts as on grade
 inline constexpr double kRampMax = 3.0;                  // metres where the diverging ramp saturates
 
 // diverging cut/fill colour ramp: dy = ground - design (+ = cut red, - = fill blue, 0 = paper)
@@ -341,6 +357,9 @@ inline double QuantizeBand(double dy, double step) {
     if (b == 0) return 0.0;
     return b > 0 ? (double(b) - 0.5) * step : (double(b) + 0.5) * step;
 }
+
+// the game's grade-grid colours (cutfill.h): green on grade, red shades cut, blue shades fill, grey = no ground
+inline ImU32 CutFillCol(double dy, int a = 255) { const cutfill::Rgb c = cutfill::Colour(dy); return IM_COL32(c.r, c.g, c.b, a); }
 
 inline ImU32 BandColour(double dy, double step, double maxDepth = kRampMax) {
     if (!std::isfinite(dy)) return IM_COL32(0, 0, 0, 0);
@@ -635,7 +654,7 @@ inline void DrawTintSmooth(ImDrawList* dl, const MapState& st, const MapInput& i
     if (i1 <= i0 || j1 <= j0) return;
 
     int stride = 1;
-    while (long long((i1 - i0) / stride) * long long((j1 - j0) / stride) > quadCap) stride *= 2;
+    while ((long long)((i1 - i0) / stride) * (long long)((j1 - j0) / stride) > quadCap) stride *= 2;
     const int cols = (i1 - i0) / stride + 1;
     const size_t nCols = size_t(cols);
     std::vector<float> prevDy(nCols, std::numeric_limits<float>::quiet_NaN()), currDy(nCols);
@@ -1088,7 +1107,57 @@ inline const char* CutFill(double d, char* out, size_t n) {      // d = ground -
     return out;
 }
 
+// ------------------------------------------------------------------ design vehicle, grade bands (turn.h)
+
+inline const turn::Vehicle& VehicleOf(const MapInput& in) { return in.vehicle ? *in.vehicle : turn::kPreset[0]; }
+// a grade band's colour on the paper (dark enough to read) and in the world (light, on the game's picture)
+inline ImU32 BandCol(turn::Band b) {
+    return b == turn::Works ? IM_COL32(40, 130, 55, 255) : b == turn::Risky ? IM_COL32(215, 130, 10, 255) : IM_COL32(178, 59, 40, 255);
+}
+inline ImU32 BandColWorld(turn::Band b) {
+    return b == turn::Works ? IM_COL32(150, 235, 150, 255) : b == turn::Risky ? IM_COL32(255, 195, 70, 255) : IM_COL32(255, 110, 95, 255);
+}
+// the direction (unit dx, dz) of the road line nearest (x, z) within `within` m: a curve's path where the road has
+// one, else the legs between its sticks. false: no road that near.
+inline bool NearestRoadDir(const MapInput& in, double x, double z, double within, double* dx, double* dz) {
+    double best = within * within; bool got = false;
+    auto seg = [&](double ax, double az, double bx, double bz) {
+        const double ux = bx - ax, uz = bz - az, l2 = ux * ux + uz * uz;
+        if (!(l2 > 1e-6)) return;
+        const double t = std::clamp(((x - ax) * ux + (z - az) * uz) / l2, 0.0, 1.0);
+        const double px = ax + ux * t - x, pz = az + uz * t - z, d2 = px * px + pz * pz;
+        if (d2 < best) { best = d2; const double l = std::sqrt(l2); *dx = ux / l; *dz = uz / l; got = true; }
+    };
+    std::vector<size_t> curved;
+    if (in.aligns) for (auto& al : *in.aligns) {
+        if (al.path.size() < 2) continue;
+        curved.push_back(al.feature);
+        for (size_t i = 0; i + 1 < al.path.size(); i++) seg(al.path[i].x, al.path[i].z, al.path[i + 1].x, al.path[i + 1].z);
+    }
+    if (in.design) for (size_t f = 0; f < in.design->f.size(); f++) {
+        const stake::Feature& ft = in.design->f[f];
+        if (ft.pad || std::find(curved.begin(), curved.end(), f) != curved.end()) continue;
+        for (size_t i = 0; i + 1 < ft.pts.size(); i++) seg(ft.pts[i].x, ft.pts[i].z, ft.pts[i + 1].x, ft.pts[i + 1].z);
+    }
+    return got;
+}
+
 // ------------------------------------------------------------------ the window
+
+// the ramp range (MapState::ramp): its road in the design given to Draw (null: none), and a marked stick's name ("G3")
+inline constexpr ImU32 kRampMark = IM_COL32(215, 110, 0, 255);
+inline const stake::Feature* RampRoad(const MapInput& in, const ramp::Mark& m) {
+    if (!in.design || m.area < 0) return nullptr;
+    for (auto& ft : in.design->f) if (ft.area == m.area && !ft.pad) return &ft;
+    return nullptr;
+}
+inline std::string RampName(const stake::Feature* f, uint32_t id) {
+    const long i = f ? ramp::Find(f->pts, id) : -1;
+    if (i < 0) return "?";
+    char tag; FeatureCol(f->name, &tag);
+    char t[24]; snprintf(t, sizeof t, "%c%d", tag, f->pts[size_t(i)].n ? f->pts[size_t(i)].n : int(i) + 1);
+    return t;
+}
 
 // closing the map leaves EDIT mode: nothing held, nothing armed, MOVE ALL off
 inline void LeaveEdit(MapState& st) {
@@ -1106,6 +1175,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     st.lastFrame = frame;
     size_t selFeature = 0, selPoint = 0;
     const bool hasSel = in.design && in.design->At(in.selected, &selFeature, &selPoint);
+    // the ramp range: dropped when the selection goes to another colour, an end when its stick is gone
+    if (hasSel) ramp::Follow(st.ramp, in.design->f[selFeature].area);
+    if (ramp::Any(st.ramp)) {
+        const stake::Feature* rf = RampRoad(in, st.ramp);
+        ramp::Prune(st.ramp, [&](uint32_t id) { return rf && ramp::Find(rf->pts, id) >= 0; });
+    }
     Group grp[8];
     if (in.design) for (auto& ft : in.design->f)
         if (ft.area >= 0 && ft.area < 8 && !ft.pts.empty()) { Group& g = grp[ft.area]; g.sticks += int(ft.pts.size()); (ft.pad ? g.pads : g.roads)++; }
@@ -1189,9 +1264,24 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (Tool("C/F lines##cf", st.cfContours, full, &used)) { st.cfContours = !st.cfContours; st.cfDirty = true; }
                 Tip("Cut / fill contour lines (red = cut, blue = fill) with the zero (daylight) line bolded.");
             }
-            if (Tool("Curves", st.curves, full, &used)) st.curves = !st.curves; Tip("Road bends: PC / PT points and curve rings.");
+            if (Tool("Curves", st.curves, full, &used)) st.curves = !st.curves; Tip("Road bends: PC / PT points and curve rings. Banked road edges show cut / fill like the game's grid: red = cut, blue = fill (darker = deeper), green = on grade.");
             if (Tool("Bank diagram##se", st.bankPanel, full, &used)) st.bankPanel = !st.bankPanel;
             Tip("Superelevation diagram of the selected road: the cross-slope of its left and right edges along it, with the PC / PT and where each bank starts (level) and is full.");
+            if (Tool("Vehicle##veh", st.vehicle, full, &used)) { st.vehicle = !st.vehicle; st.vPinned = false; st.vAngle = std::numeric_limits<double>::quiet_NaN(); }
+            {
+                char tt[320];
+                snprintf(tt, sizeof tt, "The design vehicle (%s) to scale at the cursor: its footprint and the circle it needs to turn round in. "
+                         "It lines up with the nearest road. Right-click pins it, right-click again lets it go; Ctrl+wheel turns it. "
+                         "Pick the vehicle in the settings (design vehicle).", VehicleOf(in).name);
+                Tip(tt);
+            }
+            if (Tool("Grades##gr", st.grades, full, &used)) st.grades = !st.grades;
+            {
+                char tt[320];
+                snprintf(tt, sizeof tt, "Colour each road and pad leg by its grade: green works (up to %g %%), amber at your own risk (up to %g %%), "
+                         "red too steep. Set the limits in the settings (grade ok percent, grade max percent).", in.grades.okPct, in.grades.maxPct);
+                Tip(tt);
+            }
             ToolGroup("EDIT", full, &used, true);
             if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); st.clearArm = -1; }
             Tip("Edit sticks on the map: drag to move (Shift snaps to a curve ring), right-click to add, middle-click or Delete to remove. Num0 undoes.");
@@ -1296,6 +1386,35 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         else { st.clearAllArm = true; st.clearAllUntil = ImGui::GetTime() + 3; }
                     }
                 }
+            }
+            {                                              // RAMP: the part of a road the ramp key grades
+                const bool can = hasSel && !in.design->f[selFeature].pad && in.design->f[selFeature].area >= 0 &&
+                                 in.design->f[selFeature].pts[selPoint].id != 0;
+                const stake::Feature* rf = RampRoad(in, st.ramp);
+                char fromLab[40], toLab[40], tip[200];
+                const bool hasFrom = st.ramp.from != 0, hasTo = st.ramp.to != 0;
+                if (hasFrom) snprintf(fromLab, sizeof fromLab, "From %s###rampf", RampName(rf, st.ramp.from).c_str());
+                else snprintf(fromLab, sizeof fromLab, "Ramp from###rampf");
+                if (hasTo) snprintf(toLab, sizeof toLab, "To %s###rampt", RampName(rf, st.ramp.to).c_str());
+                else snprintf(toLab, sizeof toLab, "Ramp to###rampt");
+                ToolGroup("RAMP", full, &used, false, ButtonW("Ramp from"));
+                ImGui::BeginDisabled(!can);
+                if (Tool(fromLab, hasFrom, full, &used, "Ramp from") && can)
+                    ramp::Put(st.ramp, in.design->f[selFeature].area, in.design->f[selFeature].pts[selPoint].id, false);
+                ImGui::EndDisabled();
+                snprintf(tip, sizeof tip, "Mark the selected road stick as the start of the ramp (or Ctrl+click a stick). %s then grades only the sticks between FROM and TO.", in.keyRamp);
+                Tip(tip);
+                ImGui::BeginDisabled(!can);
+                if (Tool(toLab, hasTo, full, &used, "Ramp to") && can)
+                    ramp::Put(st.ramp, in.design->f[selFeature].area, in.design->f[selFeature].pts[selPoint].id, true);
+                ImGui::EndDisabled();
+                snprintf(tip, sizeof tip, "Mark the selected road stick as the end of the ramp (or Ctrl+click a second stick). FROM and TO keep their heights.");
+                Tip(tip);
+                ImGui::BeginDisabled(!ramp::Any(st.ramp));
+                if (Tool("Clear##rampc", false, full, &used)) ramp::Clear(st.ramp);
+                ImGui::EndDisabled();
+                snprintf(tip, sizeof tip, "Forget FROM and TO: %s ramps the whole road again (first stick to last).", in.keyRamp);
+                Tip(tip);
             }
             ToolIndent() = 0;
         }
@@ -1431,7 +1550,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
         if (st.follow && in.have) { st.cx = in.px; st.cz = in.pz; }
         st.ppm = std::clamp(st.ppm, minPpm, maxPpm);
-        if (hov && io.MouseWheel != 0) {                   // zoom about the cursor
+        if (hov && io.MouseWheel != 0 && st.vehicle && io.KeyCtrl) {   // VEHICLE: Ctrl+wheel turns it, 15 degrees a notch
+            const double base = std::isfinite(st.vAngle) ? st.vAngle : st.vShown;
+            st.vAngle = std::remainder(base + double(io.MouseWheel) * turn::kPi / 12, 2 * turn::kPi);
+        } else if (hov && io.MouseWheel != 0) {            // zoom about the cursor
             const double wx = st.cx + (mouse.x - mid.x) / st.ppm, wz = st.cz + (mouse.y - mid.y) / st.ppm;
             st.ppm = std::clamp(st.ppm * std::pow(1.2, double(io.MouseWheel)), minPpm, maxPpm);
             st.cx = wx - (mouse.x - mid.x) / st.ppm; st.cz = wz - (mouse.y - mid.y) / st.ppm;
@@ -1521,6 +1643,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (released && hover >= 0 && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0] <= 16 * k * k) {
             clicked = hover;
             stickEvent(MapEvent::Select, size_t(hover));
+            size_t fi = 0, pi = 0;                         // Ctrl+click on a road stick: RAMP FROM, then TO
+            if (io.KeyCtrl && in.design->At(size_t(hover), &fi, &pi) && !in.design->f[fi].pad)
+                ramp::Click(st.ramp, in.design->f[fi].area, in.design->f[fi].pts[pi].id);
         }
 
         // ---- editing: the whole design dragged (MOVE ALL, or Alt+drag on a stick)
@@ -1594,6 +1719,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             e.area = st.addColour; e.road = st.addRoad;
             st.events.push_back(e);
         }
+        if (!st.edit && st.vehicle && released && hov && legendRow < 0 && ImGui::IsMouseReleased(1) && !io.MouseDown[0] && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k) {
+            if (st.vPinned) st.vPinned = false;            // VEHICLE: a right-click pins it there, the next lets it go
+            else { st.vPinned = true; st.vx = P.X(mouse.x); st.vz = P.Z(mouse.y); if (!std::isfinite(st.vAngle)) st.vAngle = st.vShown; }
+        }
         if (st.edit && hov && hover >= 0 && !st.drag.on && !st.all.on && ImGui::IsMouseReleased(2) && io.MouseDragMaxDistanceSqr[2] <= 16 * k * k)
             stickEvent(MapEvent::Delete, size_t(hover));       // middle-click a stick: pull it
         if (st.edit && hasSel && !st.drag.on && !st.all.on &&
@@ -1621,6 +1750,24 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (st.proposed) DrawContours(dl, st.fgSegs, P, a, b, IM_COL32(150, 30, 120, 210), IM_COL32(120, 10, 100, 255), Px(1), Px(2), taken);
         if (st.cfContours) DrawCfContours(dl, st.cfSegs, P, a, b, taken);
 
+        if (st.grades && in.design) {                      // GRADES: each leg in its band's colour under the line, its grade beside it
+            Font f(fMonoBold, kSmall);
+            for (auto& ft : in.design->f) {
+                const size_t n = stake::Ring(ft), legs = ft.pad && n > 2 ? n : (n ? n - 1 : 0);
+                for (size_t i = 0; i < legs; i++) {
+                    const stake::P &u = ft.pts[i], &w = ft.pts[(i + 1) % n];
+                    double pct = 0;
+                    if (!turn::LegGrade(u.x, u.y, u.z, w.x, w.y, w.z, &pct)) continue;
+                    const ImVec2 p = P(u.x, u.z), q = P(w.x, w.z);
+                    if (Outside(p, q, a, b)) continue;
+                    const ImU32 c = BandCol(turn::Classify(pct, in.grades));
+                    dl->AddLine(p, q, Col(c, 0.55f), Px(10));
+                    if (std::hypot(q.x - p.x, q.y - p.y) < 70 * k) continue;   // too short on screen for its label
+                    char t[24]; snprintf(t, sizeof t, "%+.1f%%", pct);
+                    Tag(dl, ImVec2((p.x + q.x) * 0.5f + 6 * k, (p.y + q.y) * 0.5f + 4 * k), c, t, taken);
+                }
+            }
+        }
         if (in.design) {                                   // the design's lines: pads closed, roads as chains
             for (auto& ft : in.design->f) {
                 char tag; const ImU32 col = FeatureCol(ft.name, &tag);
@@ -1684,8 +1831,22 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (bd.st != align::Tight && bd.st != align::Sharp && bd.st != align::Reduced) continue;
                     dl->AddCircle(P(bd.pi.x, bd.pi.z), 11 * k, bd.st == align::Reduced ? IM_COL32(220, 130, 20, 255) : kRed, 0, Px(2));
                 }
+            {                                              // bends tighter than the design vehicle can drive
+                const turn::Vehicle& veh = VehicleOf(in);
+                for (auto& al : *in.aligns)
+                    for (auto& bd : al.bends) {
+                        if ((bd.st != align::Ok && bd.st != align::Reduced) || !turn::TooTight(veh, bd.R)) continue;
+                        const ImVec2 s = P(bd.pi.x, bd.pi.z);
+                        if (!Inside(s, a, b)) continue;
+                        dl->AddCircle(s, 15 * k, kRed, 0, Px(2.5f));
+                        char t[48]; snprintf(t, sizeof t, "R %.1f < %.1f min", bd.R, turn::MinRadius(veh));
+                        Tag(dl, ImVec2(s.x + 14 * k, s.y - 26 * k), kRed, t, taken);
+                    }
+            }
             if (in.banks) {                                // banked curves: the road's edges over each banked span, an arrow to the high side
                 const ImU32 bk = IM_COL32(170, 70, 20, 255);
+                const bool orig = st.tintOrig && in.original;   // cut / fill against the same ground as the tint
+                const ImU32 rim = Col(kInk, 0.55f);
                 for (size_t ai = 0; ai < in.banks->size() && ai < in.aligns->size(); ai++) {
                     const bank::Surface& bs = (*in.banks)[ai];
                     if (!bs.Banked()) continue;
@@ -1693,19 +1854,21 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         double lo, hi;
                         if (!bank::Span(bs, c, &lo, &hi)) continue;
                         const int n = std::clamp(int((hi - lo) * st.ppm / (4 * k)), 2, 200);   // a point every few pixels
-                        ImVec2 pl, pr; bool have = false;
+                        ImVec2 pl, pr; double pdl = NAN, pdr = NAN; bool have = false;
                         for (int i = 0; i <= n; i++) {
                             const double s0 = lo + (hi - lo) * i / n;
                             bank::Edge L, R; double q;
                             if (!bank::Edges(bs, s0, in.roadWidth * 0.5, &L, &R, &q)) { have = false; continue; }
-                            const float f = float(c.e > 0 ? std::min(1.0, std::fabs(q) / c.e) : 0);
-                            const ImU32 ec = IM_COL32(int(120 + 70 * f), int(110 - 40 * f), int(90 - 70 * f), int(150 + 105 * f));
+                            const float f = float(c.e > 0 ? std::min(1.0, std::fabs(q) / c.e) : 0);   // thicker towards full bank
+                            double gl = NAN, gr = NAN;             // each edge in cut / fill (ground - design), as the game's grid
+                            const double dl0 = SampleGround(st, in, orig, L.x, L.z, &gl) ? gl - L.y : NAN;
+                            const double dr0 = SampleGround(st, in, orig, R.x, R.z, &gr) ? gr - R.y : NAN;
                             const ImVec2 sl = P(L.x, L.z), sr = P(R.x, R.z);
-                            if (have) {
-                                if (!Outside(pl, sl, a, b)) dl->AddLine(pl, sl, ec, Px(1.4f + 0.8f * f));
-                                if (!Outside(pr, sr, a, b)) dl->AddLine(pr, sr, ec, Px(1.4f + 0.8f * f));
+                            if (have) {                            // a step takes the mean of its two ends (grey if either has no ground)
+                                if (!Outside(pl, sl, a, b)) { dl->AddLine(pl, sl, rim, Px(3.0f + 0.8f * f)); dl->AddLine(pl, sl, CutFillCol((pdl + dl0) * 0.5), Px(1.6f + 0.8f * f)); }
+                                if (!Outside(pr, sr, a, b)) { dl->AddLine(pr, sr, rim, Px(3.0f + 0.8f * f)); dl->AddLine(pr, sr, CutFillCol((pdr + dr0) * 0.5), Px(1.6f + 0.8f * f)); }
                             }
-                            pl = sl; pr = sr; have = true;
+                            pl = sl; pr = sr; pdl = dl0; pdr = dr0; have = true;
                         }
                         auto bar = [&](double s0, ImU32 col) {     // the critical stations: a bar across the road
                             if (s0 < lo - 1e-6 || s0 > hi + 1e-6) return;
@@ -1729,6 +1892,29 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         Tag(dl, ImVec2(q.x + u.x * 10 * k - 20 * k, q.y + u.y * 10 * k - 7 * k), bk, t, taken);
                     }
                 }
+            }
+        }
+
+        if (const stake::Feature* rf = ramp::Any(st.ramp) ? RampRoad(in, st.ramp) : nullptr) {   // the ramp range
+            const ImU32 rc = kRampMark;
+            const long i0 = ramp::Find(rf->pts, st.ramp.from), i1 = ramp::Find(rf->pts, st.ramp.to);
+            if (i0 >= 0 && i1 >= 0) {                      // the stretch it grades: a wide band along the road
+                const size_t lo = size_t(std::min(i0, i1)), hi = size_t(std::max(i0, i1));
+                for (size_t i = lo; i < hi; i++) {
+                    const ImVec2 p0 = P(rf->pts[i].x, rf->pts[i].z), p1 = P(rf->pts[i + 1].x, rf->pts[i + 1].z);
+                    if (!Outside(p0, p1, a, b)) dl->AddLine(p0, p1, Col(rc, 0.45f), Px(9));
+                }
+            }
+            Font f(fMonoBold, kSmall);
+            for (int e = 0; e < 2; e++) {                  // the two ends: a square and FROM / TO
+                const long i = e ? i1 : i0;
+                if (i < 0) continue;
+                const ImVec2 s = P(rf->pts[size_t(i)].x, rf->pts[size_t(i)].z);
+                if (!Inside(s, a, b)) continue;
+                const float h = 9 * k;
+                dl->AddRect(ImVec2(s.x - h, s.y - h), ImVec2(s.x + h, s.y + h), IM_COL32(255, 255, 255, 255), 0, 0, Px(4));
+                dl->AddRect(ImVec2(s.x - h, s.y - h), ImVec2(s.x + h, s.y + h), rc, 0, 0, Px(2.5f));
+                Tag(dl, ImVec2(s.x - 14 * k, s.y + 12 * k), rc, e ? "TO" : "FROM", taken, true);
             }
         }
 
@@ -1768,6 +1954,63 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 dl->AddPolyline(edge, 4, IM_COL32(255, 255, 255, 255), ImDrawFlags_Closed, Px(1.5f));
             } else {
                 dl->AddCircleFilled(s, 6 * k, kRed); dl->AddCircle(s, 6 * k, IM_COL32(255, 255, 255, 255), 0, Px(1.5f));
+            }
+        }
+
+        if (st.vehicle) {                                  // VEHICLE: the design vehicle to scale, and the circle it turns round in
+            const turn::Vehicle& veh = VehicleOf(in);
+            const bool atMouse = !st.vPinned && hov && ImGui::IsMousePosValid() && held < 0 && !allShow;
+            double cx = 0, cz = 0; bool show = true;
+            if (st.vPinned) { cx = st.vx; cz = st.vz; }
+            else if (atMouse) { cx = P.X(mouse.x); cz = P.Z(mouse.y); }
+            else if (in.have) { cx = in.px; cz = in.pz; }
+            else show = false;
+            if (show) {
+                double ang = st.vAngle;
+                if (!std::isfinite(ang)) {                 // along the nearest road, else the way you face, else east
+                    double dx = 0, dz = 0;
+                    if (NearestRoadDir(in, cx, cz, std::max(12.0, 30 * k / st.ppm), &dx, &dz)) ang = std::atan2(dz, dx);
+                    else if (!atMouse && in.headingOk) { const double h = in.heading * turn::kPi / 180; ang = std::atan2(-std::cos(h), std::sin(h)); }
+                    else ang = 0;
+                }
+                st.vShown = ang;
+                const double fx = std::cos(ang), fz = std::sin(ang), nx = -fz, nz = fx;
+                const double hl = veh.length / 2, hw = veh.width / 2, over = std::max(0.0, (veh.length - veh.wheelbase) / 2);
+                auto VP = [&](double along, double side) { return P(cx + fx * along + nx * side, cz + fz * along + nz * side); };
+                const ImU32 vc = IM_COL32(30, 70, 150, 255);
+                // the turn circle: everything the machine sweeps turning round at full lock (dashed)
+                const double rs = turn::SweptRadius(veh);
+                const ImVec2 c = P(cx, cz);
+                const float rp = float(rs * st.ppm);
+                if (rp > 3 * k && rp < 20000) {
+                    const int segs = std::clamp(int(rp / (4 * k)), 24, 160) & ~1;
+                    for (int i = 0; i < segs; i += 2) {
+                        const double t0 = 2 * turn::kPi * i / segs, t1 = 2 * turn::kPi * (i + 1) / segs;
+                        dl->AddLine(ImVec2(c.x + rp * float(std::cos(t0)), c.y + rp * float(std::sin(t0))),
+                                    ImVec2(c.x + rp * float(std::cos(t1)), c.y + rp * float(std::sin(t1))), vc, Px(1.6f));
+                    }
+                }
+                const ImVec2 q[4] = {VP(-hl, -hw), VP(hl, -hw), VP(hl, hw), VP(-hl, hw)};
+                dl->AddConvexPolyFilled(q, 4, Col(vc, 0.35f));
+                dl->AddPolyline(q, 4, IM_COL32(255, 255, 255, 220), ImDrawFlags_Closed, Px(3.5f));
+                dl->AddPolyline(q, 4, vc, ImDrawFlags_Closed, Px(1.8f));
+                if (!turn::Pivots(veh)) {                  // the axles, and an arrow at the front
+                    dl->AddLine(VP(-hl + over, -hw), VP(-hl + over, hw), vc, Px(1.5f));
+                    dl->AddLine(VP(hl - over, -hw), VP(hl - over, hw), vc, Px(1.5f));
+                } else {                                   // tracks
+                    dl->AddLine(VP(-hl, -hw * 0.45), VP(hl, -hw * 0.45), vc, Px(1.2f));
+                    dl->AddLine(VP(-hl, hw * 0.45), VP(hl, hw * 0.45), vc, Px(1.2f));
+                }
+                const ImVec2 tip = VP(hl + std::min(1.5, veh.length * 0.2), 0), l = VP(hl, -hw * 0.6), r = VP(hl, hw * 0.6);
+                dl->AddTriangleFilled(tip, r, l, vc);
+                Font f(fMonoBold, kSmall);
+                char t[96];
+                if (turn::Pivots(veh)) snprintf(t, sizeof t, "%s %.1f x %.1f m, turns on the spot", veh.name, veh.length, veh.width);
+                else snprintf(t, sizeof t, "%s %.1f x %.1f m, R min %.1f", veh.name, veh.length, veh.width, turn::MinRadius(veh));
+                const float off = std::max(rp, 20 * k) * 0.7071f;
+                Tag(dl, ImVec2(c.x + off + 4 * k, c.y + off), vc, t, taken, true);
+                snprintf(t, sizeof t, "turns in %.1f m%s", 2 * rs, st.vPinned ? "  (pinned)" : "");
+                Tag(dl, ImVec2(c.x + off + 4 * k, c.y + off + 17 * k), vc, t, taken, true);
             }
         }
 
@@ -1883,8 +2126,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             char tag; const ImU32 col = FeatureCol(ft.name, &tag);
             const size_t num = q.n ? size_t(q.n) : selPoint + 1, ring = stake::Ring(ft);
             std::vector<std::pair<std::string, std::string>> rows;
-            char v[80];
-            auto row = [&](const char* l, const char* val) { rows.emplace_back(l, val); };
+            std::vector<ImU32> rowCol;                     // each row's value colour
+            char v[96];
+            auto row = [&](const char* l, const char* val, ImU32 c = kInk) { rows.emplace_back(l, val); rowCol.push_back(c); };
             if (ft.pad) snprintf(v, sizeof v, "%s, %s", selPoint < ring ? "outline" : "inside", selPoint < ring ? "corner" : "peak / dip");
             else snprintf(v, sizeof v, "stick %zu of %zu", num, ft.pts.size());
             row(ft.pad ? "PAD" : "ROAD", v);
@@ -1902,14 +2146,24 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             auto leg = [&](const char* l, const stake::P& o) {
                 const double h = std::hypot(o.x - q.x, o.z - q.z);
                 if (h < 1e-3) return;
-                snprintf(v, sizeof v, "%.1f m  %+.1f%%", h, 100 * (o.y - q.y) / h); row(l, v);
+                const double pct = 100 * (o.y - q.y) / h;
+                const turn::Band band = turn::Classify(pct, in.grades);   // works / at your own risk / too steep
+                snprintf(v, sizeof v, "%.1f m  %+.1f%%%s%s", h, pct, band == turn::Works ? "" : "  ", turn::BandShort(band));
+                row(l, v, band == turn::Works ? kInk : BandCol(band));
             };
             if (!ft.pad) {
                 if (selPoint > 0) leg("TO PREV", ft.pts[selPoint - 1]);
                 if (selPoint + 1 < ring) leg("TO NEXT", ft.pts[selPoint + 1]);
             }
             if (in.aligns) for (auto& al : *in.aligns)
-                if (al.feature == selFeature) for (auto& bd : al.bends) if (bd.id == q.id && bd.n == q.n && !bd.note.empty()) row("BEND", bd.note.c_str());
+                if (al.feature == selFeature) for (auto& bd : al.bends) {
+                    if (bd.id != q.id || bd.n != q.n) continue;
+                    if (!bd.note.empty()) row("BEND", bd.note.c_str());
+                    if (bd.st != align::Ok && bd.st != align::Reduced) continue;
+                    const turn::Vehicle& veh = VehicleOf(in);   // the design vehicle: too tight, or the widening it needs
+                    const std::string vn = turn::BendNote(veh, bd.R);
+                    if (!vn.empty()) row("VEHICLE", vn.c_str(), turn::TooTight(veh, bd.R) ? kRed : kInk);
+                }
             char head[64]; snprintf(head, sizeof head, "%c%zu  %s", tag, num, ft.name.c_str());
             float lw = 0, vw = 0, hw;
             { Font f(fBold, kCaps); for (auto& r : rows) lw = std::max(lw, ImGui::CalcTextSize(r.first.c_str()).x); }
@@ -1922,14 +2176,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             dl->AddRectFilled(ImVec2(o.x, o.y), ImVec2(o.x + 5 * k, e.y), col, 3);
             { Font f(fBlack, kLabel); dl->AddText(ImVec2(o.x + 12 * k, o.y + 5 * k), kInk, head); }
             float y = o.y + 30 * k;
-            for (auto& r : rows) {
+            for (size_t ri = 0; ri < rows.size(); ri++) {
+                const auto& r = rows[ri];
                 { Font f(fBold, kCaps); dl->AddText(ImVec2(o.x + 12 * k, y + 2 * k), kMuted, r.first.c_str()); }
-                { Font f(fMonoBold, kSmall); dl->AddText(ImVec2(e.x - 8 * k - ImGui::CalcTextSize(r.second.c_str()).x, y), kInk, r.second.c_str()); }
+                { Font f(fMonoBold, kSmall); dl->AddText(ImVec2(e.x - 8 * k - ImGui::CalcTextSize(r.second.c_str()).x, y), rowCol[ri], r.second.c_str()); }
                 y += lh;
             }
         }
         {                                                  // scale bar
-            const double len = NiceStep(90 * k / st.ppm);
+            const double len = turn::ScaleLength(160 * k / st.ppm);   // a round length, 64 to 160 px
             const float w = float(len * st.ppm), x = a.x + 14 * k, y = b.y - 14 * k;
             Font f(fMonoBold, 12.0f);
             char t[32]; snprintf(t, sizeof t, "%g m", len);
@@ -2037,8 +2292,16 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         snprintf(state, sizeof state, "contours every %g m, C/F lines every %g m (%g too many at this zoom)", st.egStep, st.cfStep, st.cfWant);
                     else snprintf(state, sizeof state, "contours every %g m", st.egStep);
                 }
+                if (ramp::Any(st.ramp)) {                  // the ramp range says what the ramp key will do
+                    const stake::Feature* rf = RampRoad(in, st.ramp);
+                    if (ramp::Full(st.ramp)) snprintf(state, sizeof state, "RAMP %s to %s: %s grades the sticks between", RampName(rf, st.ramp.from).c_str(), RampName(rf, st.ramp.to).c_str(), in.keyRamp);
+                    else snprintf(state, sizeof state, "RAMP %s %s: mark the %s too (Ctrl+click a stick)", st.ramp.from ? "from" : "to",
+                                  RampName(rf, st.ramp.from ? st.ramp.from : st.ramp.to).c_str(), st.ramp.from ? "end" : "start");
+                }
+                std::string veh;                           // VEHICLE on: what the drawing means, and its mouse keys
+                if (st.vehicle && !st.edit) veh = turn::Describe(VehicleOf(in)) + (st.vPinned ? "  -  right-click lets it go" : "  -  right-click pins it, Ctrl+wheel turns it");
                 snprintf(line, sizeof line, "%s%s%s", state, *state ? "  -  " : "",
-                         st.edit ? (st.moveAll ? "MOVE ALL: drag anywhere to move the whole design (heights kept), right-click or Esc cancels, Num0 undoes"
+                         !veh.empty() ? veh.c_str() : st.edit ? (st.moveAll ? "MOVE ALL: drag anywhere to move the whole design (heights kept), right-click or Esc cancels, Num0 undoes"
                                                : "EDIT: drag to move, Alt+drag moves the whole design, right-click adds, middle-click or Delete removes, Num0 undoes")
                                  : "drag to pan, wheel to zoom, click a stick to select it");
             }

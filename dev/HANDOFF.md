@@ -1,7 +1,7 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
-Last updated: 2026-12-14, by Claude.
+Last updated: 2026-12-14 (afternoon), by Claude.
 
 ## Environment
 - Repo: https://github.com/SRP1612/dirttown-survey-design (public), branch main. surveys/, backups/, *.save and mod/build/ are git-ignored. `mod\build.bat` and the test scripts expect the loader source at `..\DirtTownModLoader-4.0.1` (next to this folder; GitHub tag v4.0.1). Its SDK is API-identical to 3.0.0 (only comments changed).
@@ -9,6 +9,77 @@ Last updated: 2026-12-14, by Claude.
 - Mod Loader 4.0.1 (MIT) installed; its source is at `..\DirtTownModLoader-4.0.1` (docs\LUAU.md, docs\CODE_MODS.md, sdk\). `..\DirtTownModLoader-3.0.0` is the old source, no longer used by the build.
 - Profile: `%APPDATA%\Dirt Town\<account>\` (saves\, log\run.*.log, dumps\*.zip from F8).
 - Tools: Python 3.14 (`python -I`), Visual Studio 2022 (build via the loader's tools\vsenv.bat; "vswhere not recognized" on stderr is harmless), Civil 3D, Blender 5.3.
+
+## 2026-12-14 (night, game PC): 0.8.1 released on GitHub only; PR #13 merged as 0.8.2
+- v0.8.1: GitHub Release (tag on f470ca6, both zips), cut from a clean worktree because a peer session had an
+  uncommitted edit in the main checkout. In-game check R0-R2 + DZ1-DZ7 passed (user); sign-off notes record that
+  Nexus was skipped and 7 pictures are known out of date. Nexus stays on 0.8.0.
+- User decisions: the next Nexus release is **0.8.2** (no 0.9: `features-0.9` was only a branch label; TESTING /
+  SCREENSHOTS now say 0.8.2). It carries 0.8.1 + the #6 #7 #10 #11 #12 features once their in-game steps pass.
+- Nexus API key on this PC: `%USERPROFILE%\.nexusmods_api_key` (C:\Users\AJFon\.nexusmods_api_key), one line,
+  from nexusmods.com > Settings > API keys. Not set up yet; release.bat skips Nexus without it.
+- A peer session (FPS drop investigation) has local commit 95814bf on main (perf: LiveSticks etc., CHANGELOG
+  "## Unreleased") to pull onto the merged main and push.
+
+## 2026-12-14 (evening, game PC): features-0.9 reviewed, built with MSVC, review fixes; merge waits for 0.8.1
+- User decision: release 0.8.1 from main FIRST (its in-game check R0-R2 / DZ1-DZ7 + sign-off), then merge PR #13.
+  Branch has main merged in; version 0.8.2 (mod.toml, kModVersion, CHANGELOG `## 0.8.2 (GitHub main only ...)`
+  replacing `## Next`). At the merge after 0.8.1 is released, keep it 0.8.2 (dev build); the next Nexus release
+  of this batch is 0.8.2 (user, 2026-12-14: no 0.9; the branch name features-0.9 is just a label).
+- MSVC build: clean at /W3, no warnings. All unit tests pass (FB2 ticked). NOT installed into the game (the game
+  keeps the 0.8.1 build for its release check). eg_test's UTF-8 Save/Load round-trip failed once in ~45 runs
+  (writes under the OneDrive-synced build folder; likely OneDrive holding the file during the atomic rename): if
+  the release gate's test step flakes on it, rerun.
+- Review (Gemini 4 Neon + checked by Claude), all 7 findings real and fixed:
+  1. edgesnap::Roads copied curved surfaces with openStart / openEnd: OnRoad's "inside the road" test then used
+     endless end lines and threw away real edges near a hairpin / a road coming back. Flags cleared on the copy.
+  2. Ramp FROM / TO marks were kept when another save of the same site opened (stick ids are per save): cleared in
+     FollowSave next to the undo clear.
+  3. turn::SweptRadius for the articulated loader measured from the hinge: the front axle is on a radial line, so
+     only the overhang is ahead of it. Loader circle 13.7 -> 12.3 m (GUIDE table); test added.
+  4. undo::ClampCap rounded to a 32-bit long before clamping (huge `undo steps` -> 1): clamps as double first.
+  5. MapState::Reset kept a pinned design vehicle across sites: unpinned.
+  6. The RAMP tips' key name was read once per DLL load: now as bound.
+  7. mod.toml / GUIDE R min formula now names the articulated one.
+- main (pushed, ce9cfe8): release_gate.py check_dist knows the 0.8.1 `mods/survey_design/` zip layout (it would have
+  failed the 0.8.1 gate); nexus.py refuses a NEXUSMODS_API_BASE other than api.nexusmods.com (the key goes there).
+  Release scripts from the work PC were reviewed on the home PC: no other concerns. dist/ has 0.8.1 zips that pass
+  the zip check.
+
+## 2026-12-14 (afternoon): branch features-0.9, issues #6 #7 #10 #11 #12 (code-only PC; NOT built with MSVC or tried in game)
+- Branch `features-0.9` (PR into main). Kept off main so the 0.8.1 release is not blocked. Release 0.8.1 from main
+  first, then merge this and give it the next version.
+- All unit tests pass with `mod	estsun_tests_zig.bat` (new; zig clang, includes mapview_test with ImGui).
+  survey_design.cpp compiles to an object with clang (-fms-extensions). The release gate's keys/settings and unit
+  test checks pass on the branch. mapview.h `long long(x)` fixed to `(long long)(x)`.
+- On the game PC: `moduild.bat`, `run_tests.bat`, then dev/TESTING.md sections (all marked NOT built or tried):
+  - #7 Undo: `mod/src/undo.h` + undo_test; setting `undo steps` (default 50, 1-500); a step is no longer lost when
+    undo runs while live sticks are missing; backup clear when another save opens. Redo not done. Items U1-U10.
+  - #6 Ramp part of a road: `ramp.h`; map toolbar RAMP group (Ramp from / Ramp to / Clear) or Ctrl+click two road
+    sticks; Num/ grades only between them, by chainage, 0.02 m steps, one undo step. Items RR1-RR10.
+  - #10 Snap to edge: `edgesnap.h`; Ctrl+Num4 moves a pad stick or road end onto the nearest edge (30 m) of another
+    road, with bank. Uses `road half width` (4), while drawn banked edges use `road width m`/2 (3): decide which.
+    Plain Num4 now ignores Ctrl. Items SE1-SE7.
+  - #11 Banked colours: `cutfill.h` shared ramp; bank ribbon (world) and banked edges (map) red cut / blue fill /
+    green within 0.03 m, full colour at 0.3 m (grid_tol / grid_full). RGB shades are guesses: compare with the game's
+    G grid. GUIDE text / screenshots that say "orange edge ribbon" still need updating. Items BC1-BC6.
+  - #12 Design vehicle + grades: `turn.h`; map SHOW buttons Vehicle (footprint + turning circle at the cursor,
+    right-click pins, Ctrl+wheel turns) and Grades (green/amber/red legs); red ring on bends under R min; world
+    labels coloured. 7 new settings. Machine sizes and 10/15 % limits are PLACEHOLDERS: measure in game. VM1-VM10.
+- CHANGELOG has a `## Next` section. GUIDE (prose + tables) and KEYS.md describe the new features, marked "not yet
+  tried in game". GUIDE.html / GUIDE.pdf not rebuilt (build_manual.py needs Edge): rebuild on the game PC.
+- User decisions (2026-12-14): machine sizes get measured on the game PC; the placeholders in turn.h are fine until
+  then. The snap-to-edge width (road half width 4 m vs road width m / 2 = 3 m) is decided AFTER those sizes (TESTING
+  SE0). The curved / banked ribbon look is good: only its colours changed (cut / fill / on grade).
+- dev/TESTING.md: the 0.9 sections now follow the 0.8.1 release check as one session: "0.9 step 1" build + tests
+  (FB1-FB3), step 2 measure machines (VM1-VM4, results table + where the numbers go), then Vehicle / Grades (VM5-VM11),
+  snap to edge (SE0-SE7), ramp (RR1-RR10), banked colours (BC1-BC6), undo (U1-U10), screenshots.
+- dev/SCREENSHOTS.md: new last section "Next version (features-0.9)": retakes (grey/orange ribbon shots incl. the hero
+  / header images, map toolbar shots, key card) and new shots (ramp, snap before/after, bank cut/fill map, vehicle,
+  grades). Vehicle shots wait for measured sizes, snap shots for the width decision.
+- At release (not done now, these are released pages): docs/index.html lines ~100/135/136 "orange (edge) ribbon"
+  alt text and captions, line ~149 ramp, ~150 "50 steps of undo"; dev/nexus/description.bbcode line ~15 ramp, ~17
+  undo, plus feature bullets for #6 #10 #11 #12; GUIDE line ~536 alt text with the new screenshot.
 
 ## 2026-12-14 (evening, game PC): 0.8.1 first, then PR #13 (features-0.9)
 - User decision: release 0.8.1 from main first (TESTING `## Release 0.8.1 check`: R0-R2, DZ1-DZ7, then
