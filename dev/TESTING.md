@@ -790,6 +790,7 @@ text cut off, pad settings only in the ini.
 - W4-07 — not yet tried in game: UNFINISHED overlay on a huge design stays smooth; REMAINING cut/fill drop to 0 where the ground is within the tolerance.
 - W4-08 — not yet tried in game: apply a ramp over a road already ramped: the old overlapping stretch is replaced (no duplicate in the list); applying the same ramp twice adds nothing.
 - W4-09 — not yet tried in game: NEW ROAD with the length/bearing/height lock moving a snapped point: the snap marker drops to the cursor and no join is claimed; a midpoint snap refuses a shallow join like a centreline does.
+- W4-09b — not yet tried in game (`w5/pen-locks`): NEW ROAD, place a point, point at the map 10 m away, then click each Lock button on the toolbar: it locks the value the preview showed (not 0.50 m / 0 % / H 0.00 / 0 deg). Before any preview (or after Back), a Lock click refuses with a note.
 - W4-10 — not yet tried in game: CHECK lists a too-tight or too-sharp road bend against the design vehicle.
 
 ## Wave 5: hitch log (branch `w5/hitch-log`; built + unit-tested, not yet tried in game)
