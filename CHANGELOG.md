@@ -3,6 +3,17 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## Unreleased (Wave 5, loop roads: built and unit-tested, NOT yet tried in game)
+
+- **Loop roads** *(experimental)*: **Ctrl+Num7** makes the selected stick's road a closed loop. The game links a
+  road's sticks from the two farthest apart, so a ring of sticks in one colour used to cut across the middle or
+  veer off. A loop is linked by the mod instead, in the order its sticks were placed, last stick back to the first,
+  with a curve at every stick. With blades follow curves on, the machines grade to the loop. **Shift+Ctrl+Num7**
+  tidies the order to the shortest way round; **Ctrl+Num1** moves one stick a place later. A stick added later goes
+  between its nearest neighbours on the loop. Kept per save (`<save>_loops.txt` beside the curve radii).
+- **Road edges along the whole road:** the edge lines (each in its cut / fill colour) now run along straights too,
+  not only over banked curves, on the map and in the world.
+
 ## Unreleased (wave 1, Claude A: built with MSVC and unit-tested, NOT yet tried in game)
 
 - Map legend: double-click a colour's name to zoom to that colour's sticks (the active colour stays).

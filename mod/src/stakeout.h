@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 #include "padtrim.h"
+#include "loop.h"
 
 namespace stake {
 
@@ -54,6 +55,7 @@ struct P { double x, z, y; int n = 0; uint32_t id = 0; double r = 0; double b = 
 // sticks inside it, and tri = the triangles over all of them (indices into pts).
 struct Feature {
     std::string name; bool pad = false; std::vector<P> pts; int area = -1;
+    bool closed = false;                                  // a road the mod links as a loop (loop.h): last stick back to the first
     size_t ring = 0;                                      // 0: every point is on the outline
     std::vector<std::array<int, 3>> tri;
     std::vector<std::array<int, 3>> cut;                  // a pad's triangles `pad max edge m` left out (tri = the rest)
@@ -377,7 +379,7 @@ inline bool Trimmed(const Feature& ft) { return ft.pad && !ft.cut.empty(); }
 inline std::vector<padtrim::Edge> Legs(const Feature& ft) {
     std::vector<padtrim::Edge> e;
     if (Trimmed(ft)) { padtrim::Edges(ft.tri, &e, nullptr); return e; }
-    const size_t n = ft.ring && ft.ring <= ft.pts.size() ? ft.ring : ft.pts.size(), legs = ft.pad && n > 2 ? n : (n ? n - 1 : 0);
+    const size_t n = ft.ring && ft.ring <= ft.pts.size() ? ft.ring : ft.pts.size(), legs = (ft.pad || ft.closed) && n > 2 ? n : (n ? n - 1 : 0);
     for (size_t i = 0; i < legs; i++) e.push_back({int(i), int((i + 1) % n)});
     return e;
 }
@@ -393,11 +395,17 @@ inline int PadPlace(const Feature& ft, size_t i) {
     return i < (ft.ring && ft.ring <= ft.pts.size() ? ft.ring : ft.pts.size()) ? 1 : 0;
 }
 
-inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n) {
+// loopIds (may be null): the colour is a loop road (loop.h); its sticks go in that order (new ones slotted in), closed
+inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n, const std::vector<uint32_t>* loopIds = nullptr) {
     if (!n) return;
     Feature ft; ft.name = std::string(kStickCol[colour & 7]) + (pad ? " pad" : " road"); ft.pad = pad; ft.area = colour & 7;
     for (size_t i = 0; i < n; i++) { P q{s[i].x, s[i].z, s[i].mark}; q.n = int(i + 1); q.idx = int(i); q.id = s[i].id; ft.pts.push_back(q); }
-    if (!pad && ft.pts.size() > 1) RoadOrder(ft);             // a road: in the game's link order, numbered along it (idx keeps the game's index)
+    if (!pad && loopIds && ft.pts.size() >= 3) {              // a loop: the mod's order, numbered round it
+        std::vector<loop::Pt> lp; for (auto& q : ft.pts) lp.push_back({q.x, q.z, q.id});
+        std::vector<P> o; for (size_t k : loop::Order(lp, *loopIds)) o.push_back(ft.pts[k]);
+        for (size_t k = 0; k < o.size(); k++) o[k].n = int(k + 1);
+        ft.pts.swap(o); ft.closed = true;
+    } else if (!pad && ft.pts.size() > 1) RoadOrder(ft);      // a road: in the game's link order, numbered along it (idx keeps the game's index)
     if (pad) { ShapePad(ft); TrimPad(ft, g_padMaxEdge); }     // the hull as its outline, the sticks inside as peaks; long triangles out
     d.f.push_back(ft);
 }
@@ -625,8 +633,9 @@ inline bool Elevation(const Design& d, double x, double z, double roadHalf, doub
     double best = roadHalf; bool got = false;
     for (auto& ft : d.f) {
         if (ft.pad) continue;
-        for (size_t i = 0; i + 1 < ft.pts.size(); i++) {
-            const P &a = ft.pts[i], &b = ft.pts[i + 1];
+        const size_t legs = ft.closed && ft.pts.size() > 2 ? ft.pts.size() : ft.pts.size() - (ft.pts.empty() ? 0 : 1);
+        for (size_t i = 0; i < legs; i++) {
+            const P &a = ft.pts[i], &b = ft.pts[(i + 1) % ft.pts.size()];
             double vx = b.x - a.x, vz = b.z - a.z, L = vx * vx + vz * vz;
             double t = L > 0 ? std::clamp(((x - a.x) * vx + (z - a.z) * vz) / L, 0.0, 1.0) : 0;
             double dist = std::hypot(x - (a.x + vx * t), z - (a.z + vz * t));

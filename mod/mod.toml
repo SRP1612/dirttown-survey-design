@@ -146,6 +146,16 @@ default = "Ctrl+Numpad5"
 help = "Road curves: plants a stick on every ring of the selected road's curves, in the first colour with no sticks (through the game's own stick tool). Undo removes them."
 
 [[setting]]
+name = "loop road"
+default = "Ctrl+Numpad7"
+help = "Loop roads: makes the selected stick's road a closed loop, linked in the order its sticks were placed (the mod's order, not the game's), or an ordinary road again. With Shift: tidy the loop to the shortest way round. The machines grade to the loop with blades follow curves on."
+
+[[setting]]
+name = "loop stick later"
+default = "Ctrl+Numpad1"
+help = "Loop roads: swaps the selected stick with the next one round its loop, to fix the order by hand."
+
+[[setting]]
 name = "bake bank to pad"
 default = "Ctrl+Numpad6"
 help = "Banked curves: bakes the selected road (curves, banks, run-offs, at road width m) into a PAD of grade sticks in the first colour with no sticks: pairs of sticks along both edges, so the game itself (its grade grid, contours and grade hold, the save, players without this mod) has the banked road. Refused past 256 sticks (it says how many it needed) or where two legs of the road come too close. Undo removes them all."
