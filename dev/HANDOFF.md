@@ -13,6 +13,15 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
   `ImGuiWantsText` reads false with no context. Rig case in `playtest_integration.cpp` (crashes without the guard).
 - Checks on `df16bd4`: build OK; `run_tests.bat` 0 failed (mapview 542); `playtest_integration` RR4/RR5 pass. Not installed.
 
+## 2026-12-15: Wave 5 task 6, docs (`f14cf9c`, `66223dc`; Codex, reviewed by Claude)
+
+- Part A `w5/docs`: one `Unreleased (0.9.0)` CHANGELOG section for Waves 1-5; KEYS lists Mouse4/5, loop keys, map actions.
+  Claude fix: locks unlock from the legend only (stick-menu Unlock unreachable, R2 #5).
+- Part B `w5/docs-guide`: GUIDE sections for settings, drop-down toolbar, multi-select, first-person radial, New Road/Pad,
+  CHECK DESIGN, PROFILE + ramp stretches, quantities, locks, loops, preflight (tools zip). GUIDE.html/.pdf not rebuilt.
+- Gemini packet `dev/gemini_app/fix-review-r3.md` (draft): send after `w5/r2-fixes` merges; `pack.py` now takes a ```diff block.
+- Next Codex task: `w5/preflight-grid` (task 4).
+
 ## 2026-12-15: loop load guard + R2 loop fixes (`0130214`, branch kept; worktree `DT\sd-loopguard` removed)
 
 - R-LOOP-1: `loop::Sync` (pure) replaces the BuildAlignments copy and does nothing while `g_pruneAt` is set (a load
