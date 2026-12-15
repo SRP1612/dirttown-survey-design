@@ -1299,6 +1299,15 @@ static void StartPen(Rig& r, const char* button) {
 static void TestPenLocks() {
     {
     Rig r; StartPen(r, "New road##pen1");
+    r.Click(0, r.Px(5, 8)); r.Click(0, r.Px(5, 18));
+    r.Move(r.Px(8, 25)); r.Frame();
+    CHECK(r.st.pen.haveSeen && r.st.pen.draft.size() == 2);
+    r.st.pen.reqReverse = true; r.Move(ImVec2(1, 1)); r.Frame();
+    CHECK(!r.st.pen.haveSeen);
+    CHECK(r.Button("Lock Length##pl0") && !r.st.pen.locks.length);
+    }
+    {
+    Rig r; StartPen(r, "New road##pen1");
     CHECK(r.Button("Lock Length##pl0"));                      // nothing previewed yet: refused, not locked at 0.5 m
     CHECK(!r.st.pen.locks.length && !r.st.pen.note.empty());
     r.Click(0, r.Px(5, 8));
