@@ -301,7 +301,7 @@ It lists each colour in use, whether it is a **pad** or a **road**, and its stic
 
 - **Click the colour name** to make it the active colour (outlined). **ADD TO** and **CLEAR** follow it. Click again to release it.
 - **Click the swatch** (the coloured box) to hide or show that colour in the world overlay. A hidden colour has a hollow box.
-- *(not yet tried in game)* **Double-click a colour name** to zoom to its sticks. Right-click the name to lock or unlock it against edits. A padlock and **LOCKED** appear in the legend, even for an empty colour. Locks last only for the session.
+- *(not yet tried in game)* **Double-click a colour name** to zoom to its sticks. Right-click the name to lock or unlock it against edits. A padlock and **LOCKED** appear in the legend, even for an empty colour. Locks are kept per save in `<save>_locks.txt`.
 
 ### The selected-stick card (top right)
 
