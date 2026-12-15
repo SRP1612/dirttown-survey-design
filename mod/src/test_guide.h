@@ -145,7 +145,41 @@ inline void Journal(const Emit& e) {
 
 inline void Reset() { detail::State() = Guide{}; }
 
+// The panel's own word wrap: ImGui 1.92.9's wrap broke "open the map" as "open t / he map" in game (2026-12-14),
+// and Dim() lines did not wrap at all (the red "First:" line ran off the sheet). Lines break at spaces only; a word
+// wider than the line goes on a line of its own. measure(text) = its width in the font it is drawn with.
+template <class Measure> std::vector<std::string> BreakLines(const std::string& text, float width, Measure measure) {
+    std::vector<std::string> out;
+    std::string line;
+    size_t i = 0;
+    while (i < text.size()) {
+        while (i < text.size() && text[i] == ' ') i++;
+        size_t j = i;
+        while (j < text.size() && text[j] != ' ') j++;
+        if (j == i) break;
+        const std::string word = text.substr(i, j - i);
+        const std::string tryLine = line.empty() ? word : line + " " + word;
+        if (!line.empty() && measure(tryLine) > width) { out.push_back(line); line = word; }
+        else line = tryLine;
+        i = j;
+    }
+    if (!line.empty()) out.push_back(line);
+    return out;
+}
+
 #ifndef TESTGUIDE_NO_UI
+namespace detail {
+// one paragraph in a face, size and colour, wrapped to the sheet's width by BreakLines
+inline void Para(const char* text, ImFont* face, float size, ImU32 col) {
+    paper::Font f(face, size);
+    const float w = ImGui::GetContentRegionAvail().x;
+    ImGui::PushStyleColor(ImGuiCol_Text, col);
+    for (const auto& l : BreakLines(text, w, [](const std::string& t) { return ImGui::CalcTextSize(t.c_str()).x; }))
+        ImGui::TextUnformatted(l.c_str());
+    ImGui::PopStyleColor();
+}
+}  // namespace detail
+
 inline void Draw(bool mapOpen, bool edit, bool marked, bool& ramped, bool& undone, bool banked, bool trim,
                  bool captured) {
     using namespace paper;
@@ -188,15 +222,16 @@ inline void Draw(bool mapOpen, bool edit, bool marked, bool& ramped, bool& undon
             char t[64];
             snprintf(t, sizeof t, "%s  %s", s->id, s->title);
             { Font f(fBold, kLabel); ImGui::TextUnformatted(t); }
-            Note(s->action);
-            if (s->look) { Font f(fLabel, kSmall); ImGui::PushTextWrapPos(0); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "Look: %s", s->look); ImGui::PopTextWrapPos(); }
+            using detail::Para;
+            Para(s->action, fLabel, kSmall, kMuted);
+            if (s->look) Para((std::string("Look: ") + s->look).c_str(), fLabel, kSmall, kMuted);
             const std::string miss = Missing(*s, in);
-            if (!miss.empty()) { std::string w = "First: " + miss + "."; Dim(w.c_str(), kRed); }
+            if (!miss.empty()) Para(("First: " + miss + ".").c_str(), fLabel, kSmall, kRed);
             else switch (s->needs) {
-                case Needs::Capture: Dim("Ready: press F8 (the key) to capture; that moves on.", kInk); break;
-                case Needs::Marked: Dim("Waiting for FROM and TO to be marked.", kInk); break;
-                case Needs::Ramped: Dim("Waiting for the ramp (Num/). F8 if anything looks wrong.", kInk); break;
-                case Needs::Undone: Dim("Waiting for the undo (Num0). F8 if anything looks wrong.", kInk); break;
+                case Needs::Capture: Para("Ready: press F8 (the key) to capture; that moves on.", fLabel, kSmall, kInk); break;
+                case Needs::Marked: Para("Waiting for FROM and TO to be marked.", fLabel, kSmall, kInk); break;
+                case Needs::Ramped: Para("Waiting for the ramp (Num/). F8 if anything looks wrong.", fLabel, kSmall, kInk); break;
+                case Needs::Undone: Para("Waiting for the undo (Num0). F8 if anything looks wrong.", fLabel, kSmall, kInk); break;
             }
             Rule();
             if (mapOpen) {
@@ -204,10 +239,10 @@ inline void Draw(bool mapOpen, bool edit, bool marked, bool& ramped, bool& undon
                 if (Button("Skip##tg", ImVec2(bw, 0), false)) button = 2;
                 ImGui::SameLine(0, 6 * k);
                 if (Button("Next##tg", ImVec2(bw, 0), false)) button = 1;
-                Dim("Skip: not tried. Next: checked by eye, no evidence.");
-            } else Dim("Skip / Next: open the map (Ctrl+M) for the mouse.");
+                detail::Para("Skip: not tried. Next: checked by eye, no evidence.", fLabel, kSmall, kMuted);
+            } else detail::Para("Skip / Next: open the map (Ctrl+M) for the mouse.", fLabel, kSmall, kMuted);
         } else {
-            Dim("All guided steps done. Nothing here is a pass: say \"review my testing session\" for the results.", kInk);
+            detail::Para("All guided steps done. Nothing here is a pass: say \"review my testing session\" for the results.", fLabel, kSmall, kInk);
         }
     }
     ImGui::End();

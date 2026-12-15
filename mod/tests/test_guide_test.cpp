@@ -56,6 +56,17 @@ int main() {
     assert(detail::State().at == 0);
     assert(std::strcmp(Name(Status::Skipped), "skipped") == 0 && std::strcmp(Name(Status::Next), "next") == 0 &&
            std::strcmp(Name(Status::Observed), "observed") == 0);
+    // BreakLines: spaces only, never inside a word (in game "open the map" broke as "open t / he map")
+    {
+        auto chars = [](const std::string& t) { return float(t.size()); };   // 1 unit a character
+        const auto l = BreakLines("Set pad max edge m = 20 so a pad is trimmed; open the map.", 50, chars);
+        assert(l.size() == 2 && l[0] == "Set pad max edge m = 20 so a pad is trimmed; open" && l[1] == "the map.");
+        for (const auto& line : l) assert(line.size() <= 50 && line.front() != ' ' && line.back() != ' ');
+        const auto w = BreakLines("a verylongwordthatdoesnotfit b", 10, chars);   // too wide: its own line, unbroken
+        assert(w.size() == 3 && w[0] == "a" && w[1] == "verylongwordthatdoesnotfit" && w[2] == "b");
+        assert(BreakLines("", 10, chars).empty() && BreakLines("   ", 10, chars).empty());
+        assert(BreakLines("  two  spaces ", 40, chars).size() == 1 && BreakLines("  two  spaces ", 40, chars)[0] == "two spaces");
+    }
     std::puts("test_guide_test: ok");
     return 0;
 }
