@@ -1,0 +1,40 @@
+# Gemini app packets
+
+Gemini work done by hand in the **Gemini app** (gemini.google.com or the phone app). This uses the Google AI Pro
+**app** quota, which agents can't use and which is separate from Antigravity's quota (see `../QUOTA.md`). The user
+sends every prompt themselves, so this stays within Google's terms. **Never** automate the Gemini website or reuse its
+sign-in elsewhere.
+
+## Good fits
+
+- Reading a lot at once: audits across the whole of `mod/src`, or checking docs against the code.
+- Second-opinion reviews of a diff, when the wave can wait for the answer.
+- Deep Research: file formats (LandXML, Civil 3D), game and loader behaviour, outside references.
+
+**Not** implementation: Codex does that. Never put secrets (API keys, `.env`) in a bundle.
+
+## Steps
+
+1. **Agent writes** `dev/gemini_app/<id>.md` from `TEMPLATE.md` and sets `Status: ready`.
+2. **User builds the bundle:** `python -I dev/gemini_app/pack.py <id>` makes `<id>.bundle.txt`. It is gitignored and
+   numbers every line, so the answer's path:line references match our tree.
+3. **User sends it:** in the Gemini app, pick the model the packet names, attach the bundle, and paste the text under
+   "Prompt". Set `Status: sent`.
+4. **User saves the answer:** paste Gemini's whole reply into `dev/gemini_app/<id>.answer.md` and set
+   `Status: answered`. A screenshot or a share link works too if pasting is awkward.
+5. **Next agent acts on it:** it checks each claim against the code (Gemini can be wrong), turns the confirmed items
+   into wave tasks, and sets `Status: applied`, with a one-line summary in the packet.
+
+## Rules for agents writing packets
+
+- Each packet stands alone: Gemini has no memory of the repo or of earlier packets.
+- Ask for a fixed answer format (a table with path:line), say how long it can be, and ask Gemini to mark how sure it
+  is about each item.
+- Keep the bundle under about 3 MB (`pack.py` warns). Include only the files the question needs.
+- Check `## Index` below at the start of a wave, and add each packet to it.
+
+## Index
+
+| id | Status | Purpose | Feeds |
+|---|---|---|---|
+| [io-hitch-audit](io-hitch-audit.md) | ready | Static audit of game-thread I/O and per-frame cost behind the 0.2-0.8 s hitches | Wave 5b item 3, with WAVE5 task 1 |

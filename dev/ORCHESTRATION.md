@@ -29,6 +29,41 @@ Agreed 2026-12-14. Goal: stretch the Claude, Codex (ChatGPT) and Antigravity (Ge
 6. **Check budgets at session start** with `/usage` (Claude) and `/status` (Codex). Route away from any pool under ~25% of its weekly limit.
 7. **Spend order:** Claude, then Codex, then Gemini (its lockouts hurt most).
 
+## Gemini (Antigravity) quota: what we actually observed (2026-12-15 09:33 CST)
+
+Probed each model/tier with a one-line "reply OK" task:
+
+| Variant | Result |
+|---|---|
+| Neon high | OK on first call, then **locked** on the second |
+| Neon xhigh | OK on first call (untested again) |
+| Neon low | locked (it had worked earlier the same day) |
+| Neon medium, Carbon low/medium/high, Hydrogen medium/high | locked |
+
+Every lock said "Individual quota reached ... Resets in ~62h" with the **same** reset time (about 2026-12-17 23:30 CST).
+
+**Conclusion:** this is not a separate pool per thinking tier. It is one account-wide weekly lockout. A tier that has not been used yet lets through roughly one request before the lock reaches it, which is why it *looked* like medium was limited and low was not. The Gemini usage page (0%/6%) does not show this lockout, so don't trust it.
+
+## Provider availability and fallback (applies to every wave)
+
+1. **Pre-flight probe before a wave assigns Gemini work:** send the same tier **two** tiny probes in a row. Only a second success counts as "open", because the first call can get through even when the account is locked.
+2. **Ledger:** record every lockout in `dev/QUOTA.md` (provider, model/tier, time, reset time). Before probing, skip any provider whose recorded reset is still in the future.
+3. **Automatic fallback without asking**, because waves must not stall:
+   - Gemini task fails with "Individual quota reached" → re-run the same brief on Codex `gpt-6.1-terra` medium (a review role goes to Claude Sonnet instead if Codex wrote the code under review).
+   - Codex rate-limited → Claude Sonnet subagent.
+   - Claude near its limit → update HANDOFF.md and stop ([[handoff-before-limit]]).
+4. **Gemini briefs must commit WIP early** (they already should, per NEXT_WAVE.md), so a lockout mid-task loses at most one step, and the fallback delegate continues from the branch.
+5. **Tier:** medium is still the default for Gemini. Tier does not protect quota (see above), so if medium is locked, the others are too. Don't cycle through tiers looking for an open one.
+6. **Wave mix:** each wave assigns tasks to providers based on the probe and ledger result at wave start: Claude orchestrates, Codex implements, Gemini reviews or reads large context *when open*. A locked provider's tasks move down the fallback chain, and the wave keeps going.
+
+## Gemini app packets (the user sends them by hand)
+
+The Google AI Pro **app** quota is separate from Antigravity's quota and agents can't use it. To use it, each wave
+asks whether a review, large-context read or research question can go out as a packet in `dev/gemini_app/` (see the
+README there). The user builds the bundle, sends it in the Gemini app and saves the answer; the next agent checks the
+answer against the code before acting on it. Packets cost no Claude, Codex or Antigravity quota and run alongside
+the wave. Never automate the Gemini website or reuse its sign-in outside Google's own apps.
+
 ## Sources
 
 - https://support.claude.com/en/articles/14552983-models-usage-and-limits-in-claude-code
