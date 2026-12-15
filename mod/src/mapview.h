@@ -2233,7 +2233,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         ImGui::PopTextWrapPos();
                         ImGui::PopID();
                         if (!pick || !in.design) continue;
-                        const auto found = selection::Resolve(*in.design, f.refs);      // those still in the design
+                        auto found = selection::Resolve(*in.design, f.refs);            // those still in the design
+                        found.erase(std::remove_if(found.begin(), found.end(), [&](const auto& q) { return ((in.locked >> (q.ref.area & 7)) & 1) != 0; }), found.end());   // not a locked colour's (R2 #18)
                         if (found.empty()) continue;
                         std::vector<StickRef> refs; double sx = 0, sz = 0;
                         for (const auto& q : found) { refs.push_back(q.ref); sx += q.x; sz += q.z; }
@@ -2529,12 +2530,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const bool lockedHit = hr.Ok() && ((in.locked >> hr.area) & 1);
             size_t fi = 0, pi = 0;
             if (io.KeyCtrl && io.KeyShift) {               // Ctrl+Shift+click on a road stick: RAMP FROM, then TO
+                if (lockedHit) { /* a locked colour: not selected, not marked (R2 #6) */ }
+                else {
                 stickEvent(MapEvent::Select, size_t(hover));
                 if (in.design->At(size_t(hover), &fi, &pi) && !in.design->f[fi].pad) {
                     const int area=in.design->f[fi].area; const uint32_t selected=in.design->f[fi].pts[pi].id;
                     if (ramp::Full(st.ramp)) ramp::Clear(st.ramp);
                     if (!ramp::Any(st.ramp) && in.stretches) { uint32_t id=stretches::NextFrom(*in.stretches,area); if(id!=selected && ramp::Find(in.design->f[fi].pts,id)>=0) ramp::Put(st.ramp,area,id,false); }
                     ramp::Click(st.ramp, area, selected);
+                }
                 }
             } else if (io.KeyCtrl) {                       // Ctrl+click: the stick joins the selection, or leaves it
                 if (lockedHit) { /* locked colours are not selectable */ }

@@ -1581,6 +1581,19 @@ static void TestCheckPanel() {
     rep.findings[0].refs = {StickRef{1, 99}};
     r.in.selected = 0; r.Clear(); r.Frame(2);
     CHECK(ClickFinding(r, 0) && r.Count(MapEvent::Select) == 0);
+    // R2 #18: a locked colour's sticks are not selected from a finding
+    r.in.locked = 1u; r.st.multi.clear(); r.in.selected = size_t(-1); r.Clear(); r.Frame(2);
+    CHECK(ClickFinding(r, 1) && r.Count(MapEvent::Select) == 0 && r.st.multi.empty());
+    r.in.locked = 0;
+}
+// R2 #6: Ctrl+Shift+click on a locked colour's stick neither selects it nor marks a ramp
+static void TestRampClickLocked() {
+    Rig r; r.Left(); r.in.locked = 1u; r.in.selected = size_t(-1); r.Frame(); r.Clear();
+    r.Ctrl(true); r.Shift(true); r.Click(0, r.Px(20, 0)); r.Shift(false); r.Ctrl(false);
+    CHECK(r.Count(MapEvent::Select) == 0 && !ramp::Any(r.st.ramp));
+    r.in.locked = 0; r.Frame(); r.Clear();
+    r.Ctrl(true); r.Shift(true); r.Click(0, r.Px(20, 0)); r.Shift(false); r.Ctrl(false);
+    CHECK(r.Count(MapEvent::Select) == 1 && ramp::Any(r.st.ramp));   // unlocked: as before
 }
 
 static void TestProfilePanel() {
@@ -1676,7 +1689,7 @@ int main() {
     TestMultiSelect(); TestMultiLocked();
     TestBoxSelect();
     TestMultiDrag();
-    TestStickMenu(); TestMenuVehicle(); TestLockedStickMenu();
+    TestStickMenu(); TestMenuVehicle(); TestLockedStickMenu(); TestRampClickLocked();
     TestSelectionPanel(); TestPanelLocked();
     TestLegendZoom(); TestLegendLocks();
     TestUndoRedo();
