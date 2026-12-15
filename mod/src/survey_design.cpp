@@ -3947,7 +3947,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     if (ml->KeyPressed(MOD, "world detail")) { g_detail = (g_detail + 1) % kDetails; if (!g_world) g_world = true; Say("World: %s", kDetailName[g_detail]); }
     Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
     if (h.typing) h.on = true;                                   // the entry shows on the slip
-
+    if (!h.on && !h.design && !g_keysCard && !g_mapOpen && !session::guided && !g_fpOpen) return;   // no sticks: no first-person target either
     MLImGui g;
     if (!ml->ImGui(&g)) return;
     paper::Begin(g);
