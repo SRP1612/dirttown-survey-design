@@ -28,8 +28,10 @@
    - [Check design](#check-design)
    - [Road profile](#road-profile)
 6. [Original Ground & Cut/Fill Volumes](#6-original-ground--cutfill-volumes)
+   - [Remaining work and grade completion](#remaining-work-and-grade-completion)
 7. [Roads, Curves, Banked Turns (Superelevation) & Baking](#7-roads-curves-banked-turns-superelevation--baking)
 8. [Sharing, Importing & Per-Save Files](#8-sharing-importing--per-save-files)
+   - [Import preflight](#import-preflight)
 9. [Multiplayer: Group Owners (`Ctrl+G`)](#9-multiplayer-group-owners-ctrlg)
 10. [Settings Reference, Key Reference, Debug Dumps & Troubleshooting](#10-settings-reference-key-reference-debug-dumps--troubleshooting)
 11. [Civil 3D integration](#11-civil-3d-integration)
@@ -435,14 +437,15 @@ ends on the map first:
 1. Set the heights of the two sticks where the ramp starts and ends (**Num5**, **Num8** / **Num2**).
 2. Open the map (**Ctrl+M**). Select the start stick and click **Ramp from**, then select the end stick and click
    **Ramp to**. Or **Ctrl+Shift+click** the two sticks: the first is FROM, the second TO. A third one starts again. (Plain **Ctrl+click** now adds a stick to the selection.)
-3. The map shows the stretch as a wide orange band, with **FROM** and **TO** squares at its ends. The line under the
-   map reads e.g. `RAMP B2 to B6: Num/ grades the sticks between`.
-4. Press **Num/** with a stick of that road selected. The sticks between FROM and TO take an even slope, by distance along the road. FROM, TO and the
+3. The marked stretch is dashed, with **FROM** and **TO** squares and the planned height changes. Once applied and read back from the game, it is solid with a check mark and grade.
+4. Press **Num/** with a stick of that road selected, or choose **APPLY RAMP** in **RAMP v**. The sticks between FROM and TO take an even slope, by distance along the road. FROM, TO and the
    rest of the road keep their heights. The slip says e.g. `Blue B2 to B6 ramped 10.00 to 12.40 (+4.8%): 3 stick(s)
    changed`.
 
 - "Between" follows the road's order (the way the game links its sticks), so FROM and TO can be marked either way
   round. There must be at least one stick between them.
+- If any stick would move more than 3 m, the first press shows the plan. Press again within 20 seconds to apply it.
+- Applied stretches are saved in `site_data\<site>\<save>_ramps.txt`. The next ramp starts from the last TO. A loop ramp cannot cross the seam.
 - One **Num0** puts the whole ramp back.
 - The marks go when you select a stick of another colour, when a marked stick is deleted, and on a new load.
   **Clear** forgets them by hand. Then **Num/** ramps the whole road again.
@@ -571,6 +574,10 @@ The mod remembers which version of a map each snapshot came from. If the map fil
 - Units are `m³`. Set `volume units = yd3` for cubic yards.
 - If you edit sticks, the slip says so. Press **Ctrl+B** to re-measure. With nothing changed, it hides the numbers.
 
+### Remaining work and grade completion
+
+*(not yet tried in game)* Open **QUANTITIES v** to compare original cut and fill with the remaining cut and fill against current ground. The panel shows site totals and, when a stick is selected, figures for its colour. **Refresh quantities** remeasures them. Completion is the share of measured ground within the chosen tolerance of the design. The default tolerance is 3 cm; use **Tolerance** to change it. **UNFINISHED** shades ground outside that tolerance. Missing ground coverage is reported separately, so it is not a measure of finished work.
+
 ### Seeing cut and fill on the map
 
 Open the map and turn on **Cut / fill**. The **vs now / vs original** button changes what the map compares against. It does not change the **Ctrl+B** totals.
@@ -655,8 +662,10 @@ A track or a ring road can be one colour. Lay its sticks round the loop, select 
 - **Off again:** press **Ctrl+Num7** twice within 4 seconds on a loop (the first press tidies it) to make it an
   ordinary road again (the game's order).
 - A loop has no first or last stick, so **Num/** on its own does not ramp it. Mark **RAMP FROM** and **TO** on the
-  map to ramp part of it. Other roads can still join a loop with a junction.
-- The order is kept per save in `site_data\<site>\<save>_loops.txt`, beside the curve radii.
+  map to ramp part of it. The ramp cannot cross the seam between the last and first stick. Other roads can still join a loop with a junction.
+- The order is kept per save in `site_data\<site>\<save>_loops.txt`, beside the curve radii. It is preserved through undo and CLEAR. Exports list each stick once.
+- Loop toggles are not undoable. Guests cannot toggle loops. A locked colour refuses loop keys.
+- CHECK DESIGN checks the closing leg and all bends. PROFILE runs back to the first stick. NEW ROAD cannot continue a loop colour, but can snap to its closing leg.
 
 #### Setting a bend's radius
 
@@ -1031,6 +1040,16 @@ plants it.
 
 ![The map's IMPORT list with terrain checks and PLANT buttons](images/map_import_list.jpg)
 
+#### Import preflight
+
+*(not yet tried in game)* Before importing, run the read-only preflight tool from the repository. It checks the design without changing it or the save:
+
+```powershell
+python tools/dt_preflight.py design.dtdesign --save site.save --extent XMIN ZMIN XMAX ZMAX
+```
+
+Use `--help` for options, including `--origin` and `--keep`. `--save` reads existing sticks. Supply `--extent` in game coordinates to check map bounds, because the tool does not decode map extents from saves. Without it the report says that bounds need checking. The tool prints its findings; add `--report report.md` or `--report report.json` to write a report.
+
 ### 8.2 Per-save files
 
 Stick ids are only unique within one save, so per-bend settings are kept **per save** in `site_data\<site>\`:
@@ -1095,6 +1114,8 @@ When a guest tries to edit a colour they may not, the host's game drops the edit
 
 ### 10.1 Settings
 
+*(not yet tried in game)* Open the map and choose **SETTINGS** to edit supported settings. Type a value and press **Enter** to apply it.
+
 Settings live in `<game folder>\mod_configs\survey_design.ini`. The mod re-reads it about once a second, so changes
 apply without a restart. Your own values are kept when you update the mod.
 
@@ -1109,7 +1130,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `road curves` | `on` | `on` / `off` | Draw roads of 3+ sticks as alignments with curves and rings. Banking, baking and blades follow curves need it on |
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
-| `blades follow curves` | `off` | `on` / `off` | Start state of the blade hook (section 7.4). **Num+** overrides it until the ini value changes |
+| `blades follow curves` | `on` | `on` / `off` | Start state of the blade hook (section 7.4). **Num+** overrides it until the ini value changes |
 | `bank percent` | `0` | 0–20 % | Default bank for bends you have not set (when design speed is off). The keys cap at 20 % |
 | `design speed kmh` | `0` | 0–200 (0 = off) | Auto bank from speed and radius |
 | `bank max percent` | `8` | 0–20 % | Most bank auto can give (e_max). 8 is usual for roads, 10–12 for gravel haul roads; up to 20 for steep track-style banking |
