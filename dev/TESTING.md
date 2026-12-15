@@ -207,27 +207,27 @@ Undo stack in `mod/src/undo.h` (unit test `undo_test`). Find the practical limit
 
 ## 0.8.2 step 7b: no stake selected (new; built + unit-tested, not yet tried)
 New key `clear selection` (Num-). Any site with sticks of 2+ colours, `stakeout from = sticks`.
-- [ ] NS1. Load a save: nothing is selected. The slip's STAKEOUT reads STAKE `none`, with no arrow / distance and
+- [x] NS1. Load a save: nothing is selected. The slip's STAKEOUT reads STAKE `none`, with no arrow / distance and
       no DESIGN row; E / N / ELEV / HEADING and HERE (on a pad or road) still show.
-- [ ] NS2. World overlay (Ctrl+I focus): no stick has the white ring, no colour is in full (all show lines, rings
+- [x] NS2. World overlay (Ctrl+I focus): no stick has the white ring, no colour is in full (all show lines, rings
       and stick names only). The map highlights no stick.
-- [ ] NS3. Num9 selects the first stick, Num1 the first stick of the first colour, Num3 the nearest. Num- then
+- [x] NS3. Num9 selects the first stick, Num1 the first stick of the first colour, Num3 the nearest. Num- then
       clears it again ("No stake selected"); the key card lists `clear selection`.
-- [ ] NS4. With none selected, each of Num8, Num2, Num5, Num4, Num6, Num*, Num/, Ctrl+Num4, Ctrl+Num8 / 2,
+- [x] NS4. With none selected, each of Num8, Num2, Num5, Num4, Num6, Num*, Num/, Ctrl+Num4, Ctrl+Num8 / 2,
       Ctrl+Num9 / 3, Ctrl+Num5, Ctrl+Num6, Ctrl+Num0 says "Select a stake first ..." and no stick changes (watch
       stick 1 of the first colour). Num0 still undoes the last edit.
-- [ ] NS5. Map, EDIT off: a click on empty map clears the selection; a click on a stick selects it; a drag still
+- [x] NS5. Map, EDIT off: a click on empty map clears the selection; a click on a stick selects it; a drag still
       pans and keeps it; Ctrl+click / Shift+click on empty map, a click on the legend or the bank diagram keep it.
-- [ ] NS6. Map, EDIT on: a click on empty map does nothing (MOVE ALL still drags the design). Right-click with
+- [x] NS6. Map, EDIT on: a click on empty map does nothing (MOVE ALL still drags the design). Right-click with
       nothing selected and ADD TO "as selected": "pick a colour ..." note, nothing added. Num- works in EDIT too.
-- [ ] NS7. Typing a height (Num5 on a selected stick): Num- still deletes a digit and does not clear the selection.
-- [ ] NS8. **Focus detail** (Ctrl+I until the slip's WORLD says focus), with several colours on the site: the
+- [x] NS7. Typing a height (Num5 on a selected stick): Num- still deletes a digit and does not clear the selection.
+- [x] NS8. **Focus detail** (Ctrl+I until the slip's WORLD says focus), with several colours on the site: the
       selected colour has all its labels; every other colour is a faint thin line only (no stick names, numbered
       rings, yellow curve lines or bank ribbon). Num- (nothing selected): every colour faint. Ctrl+I to everything:
       all labels back.
 
 ## 0.8.2 step 7c: road stick numbers run along the road (fix; built + unit-tested, not yet tried)
-- [ ] RN1. Map, EDIT: on a road of 3+ sticks, add a stick mid-road and one at the start (right-click): numbers run
+- [x] RN1. Map, EDIT: on a road of 3+ sticks, add a stick mid-road and one at the start (right-click): numbers run
       along the road, the card's N of M, TO PREV / TO NEXT and start / end agree; raise / type height on it changes
       that stick only. (Also Num9 / Num7 walk the road in order; Num*, Num/ and Num4 / delete hit the selected stick.)
 
@@ -289,22 +289,22 @@ build). If G1 or G2 fails, stop and send `<game folder>\mods\modloader.log`.
 
 ## Bend radii and owners per save (new; built 2026-12-14, not yet tried)
 Flower Hill, a road colour with a bend.
-- [ ] PS1. Save A: set a bend's radius (Ctrl+Num8) to e.g. 25, save. `sites\flower_hill\<save A>_curve_radii.txt`
+- [x] PS1. Save A: set a bend's radius (Ctrl+Num8) to e.g. 25, save. `sites\flower_hill\<save A>_curve_radii.txt`
       exists. Load save B of the same map, set the same stick to 40, save. Reload A: 25; reload B: 40.
-- [ ] PS2. Save-as: from save A, save to a new name C. `<save C>_curve_radii.txt` appears with A's radii; changing
+- [x] PS2. Save-as: from save A, save to a new name C. `<save C>_curve_radii.txt` appears with A's radii; changing
       a radius in C leaves A's file alone.
-- [ ] PS3. New game on Flower Hill: set a radius before saving: `unsaved_curve_radii.txt`. First save: the radius is
+- [x] PS3. New game on Flower Hill: set a radius before saving: `unsaved_curve_radii.txt`. First save: the radius is
       kept under the new save's name.
-- [ ] PS4. An old save with no file of its own: its radii come from the old per-map `sites\flower_hill_curve_radii.txt`
+- [x] PS4. An old save with no file of its own: its radii come from the old per-map `sites\flower_hill_curve_radii.txt`
       once (the old file is left in place).
-- [ ] PS5. On the main menu, change nothing, quit: no new files written in `sites\`.
+- [x] PS5. On the main menu, change nothing, quit: no new files written in `sites\`.
 - [ ] PS6. Ctrl+G owners: a change saves `sites\<site>\<save>_owners.txt` and the guests' copy `share\<save>_owners.txt`.
 
 ## Bend radii in shared designs (new; built 2026-12-14, not yet tried)
-- [ ] RX1. Set a custom radius on two bends, Ctrl+E: the `.dtdesign` says `design v2` (v3 if any bank is set) and
+- [x] RX1. Set a custom radius on two bends, Ctrl+E: the `.dtdesign` says `design v2` (v3 if any bank is set) and
       those rows end in the radius; the `.sticks.csv` has a `radius` column, empty for default bends.
-- [ ] RX2. Import it (Ctrl+J twice) into another save: the bends show the same radii (slip / map card).
-- [ ] RX3. `stakeout from = design`, `design file` = that `.dtdesign` (or `.sticks.csv`): it loads, with its radii.
+- [x] RX2. Import it (Ctrl+J twice) into another save: the bends show the same radii (slip / map card).
+- [x] RX3. `stakeout from = design`, `design file` = that `.dtdesign` (or `.sticks.csv`): it loads, with its radii.
 
 ## Map closing (new; not yet tried)
 - [x] MC1. Map in EDIT with MOVE ALL on and CLEAR armed: close with the red X. Reopen: view mode, MOVE ALL off,
@@ -396,22 +396,22 @@ Default `output folder` (empty). Nothing should be written to Documents / OneDri
 ## Blades follow curves, banked turns (new; not yet tried)
 Needs G1-G2 first, with CAEG Smooth Grading out of `mods\` (B7 waits for a CAEG update). Settings in
 `survey_design.ini`; a road colour with 3 sticks making a ~60-90 degree bend, R 15.
-- [ ] B1. `blades follow curves = on`. Log: "blades follow curves: ... call at +0x... hooked" six times and "the
+- [x] B1. `blades follow curves = on`. Log: "blades follow curves: ... call at +0x... hooked" six times and "the
       grade hold follows the curves". No game slowdown with the grid on.
-- [ ] B2. Grid On (G): the grid's colours along the bend now say on-grade on the yellow arc, not on the chord.
+- [x] B2. Grid On (G): the grid's colours along the bend now say on-grade on the yellow arc, not on the chord.
       Walk the arc's middle: the slip's GAME / MOD row shows no difference.
-- [ ] B3. Dozer / grader on that colour, hold on: drive the arc; the blade holds to the arc's heights (cut / fill
+- [x] B3. Dozer / grader on that colour, hold on: drive the arc; the blade holds to the arc's heights (cut / fill
       readout near 0 on a graded arc). Then drive the old chord: it reads off-grade where the arc is away.
-- [ ] B4. A pad colour and a straight road colour: hold behaves exactly as before (log line every 30 s shows the
+- [x] B4. A pad colour and a straight road colour: hold behaves exactly as before (log line every 30 s shows the
       curved colour count).
-- [ ] B5. `bank percent = 4`: the banked ribbon (S2) on every curve in the world, edges + arrow on the map (the orange
+- [x] B5. `bank percent = 4`: the banked ribbon (S2) on every curve in the world, edges + arrow on the map (the orange
       ticks were replaced by the ribbon on 2026-12-13); "bank 4%" label mid-curve. With hold on, a tilting blade
       tilts outside-up on the arc (survey: outside edge ~4 cm/m higher), level again 20 m past the PT.
-- [ ] B6. Move a stick of the curved colour (Num4 or the map): within a frame the hold follows the new curve; with
+- [x] B6. Move a stick of the curved colour (Num4 or the map): within a frame the hold follows the new curve; with
       `blades follow curves = off` the hold goes back to the chords at once.
-- [ ] B7. *(skip until CAEG Smooth Grading supports the new build)* CAEG on (F7): the curved colour follows this mod's
+- [x] B7. *(skip until CAEG Smooth Grading supports the new build)* CAEG on (F7): the curved colour follows this mod's
       arc; another road colour still gets CAEG's smooth vertical curve. Log says "after another mod's hook".
-- [ ] B8. Excavator with grade hold on the curved colour: the bucket follows the same surface.
+- [x] B8. Excavator with grade hold on the curved colour: the bucket follows the same surface.
 
 ## Superelevation: a bank per bend (new 2026-12-13; built + installed, not yet tried)
 A road colour with 3+ sticks and a ~60-90 degree bend, R 15 or more, `road curves = on`, world detail "focus" (Ctrl+I).
