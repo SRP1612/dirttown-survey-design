@@ -91,7 +91,9 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("Snapshot #3", html)
         self.assertEqual(html.count('id="event-3"'), 1)
         self.assertIn("Pad trimming disabled", html)
-        self.assertIn("RR4.", (self.out / "proposals.md").read_text("utf-8"))
+        if "RR4" in ev.checklist(ev.TESTS.read_text("utf-8")):  # proposals list open boxes only (RR4 ticked 2026-12-14)
+            self.assertIn("RR4.", (self.out / "proposals.md").read_text("utf-8"))
+        self.assertEqual(ev.assess([self.ramp, self.undo])["RR4"].status, "pass")
         self.run_cli()
         self.assertEqual(html, (self.out / "index.html").read_text("utf-8"))
         for path, content in sources.items():
@@ -173,6 +175,31 @@ class ReviewTests(unittest.TestCase):
         for changed in ({"save": "2"}, {"site": "hill"}, {"scene": "world"}, {"game_build": "xyz"},
                         {"recording": False}, {"frames": 20}, {"commit": "unknown"}):
             self.assertEqual(ev.comparisons({"old": [old], "new": [dict(new, **changed)]}, "new"), [])
+
+    def test_hitch_spikes(self):
+        def hitch(seq, frame, mod, **layers):
+            return record(seq, "hitch", scene="map/3", frame_ms=frame, mod_ms=mod, game_ms=frame - mod,
+                          threshold_ms=100, layers=dict(dict(ground_ms=0, design_ms=0, contours_ms=0, tint_ms=0), **layers),
+                          hooks=dict(update_ms=1, draw_ms=mod - 1, map_ms=mod - 1, world_ms=0, first_person_ms=0,
+                                     multiplayer_ms=0, io_ms=0, capture_ms=0), n=seq, suppressed=0)
+        rows = [self.ramp, hitch(2, 300, 250, tint_ms=200), hitch(3, 400, 10), hitch(4, 200, 60, contours_ms=20),
+                record(5, "hitch", frame_ms="bad"), self.undo]
+        rows[-1] = dict(self.undo, seq=6)
+        spikes = ev.hitches(rows)
+        self.assertEqual([h["blame"] for h in spikes], ["mod", "game", "shared"])
+        self.assertEqual((spikes[0]["top"], spikes[0]["top_ms"]), ("tint_ms", 200))
+        self.assertEqual(spikes[1]["top"], "map_other_ms")
+        self.assertEqual(spikes[2]["parts"]["map_other_ms"], 39)
+        # A spike between a ramp and its undo must not break the RR4 pairing.
+        self.assertEqual(ev.assess(rows)["RR4"].status, "pass")
+        with self.journal.open("w", encoding="utf-8") as f:
+            for r in rows:
+                f.write(json.dumps(r) + "\n")
+        out = self.run_cli()
+        self.assertIn("3 spike frames (1 mod, 1 shared, 1 game)", out)
+        page = (self.out / "index.html").read_text("utf-8")
+        self.assertIn("Spike frames (over 100 ms)", page)
+        self.assertIn("tint_ms 200.0", page)
 
 
 if __name__ == "__main__":
