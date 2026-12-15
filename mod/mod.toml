@@ -61,6 +61,11 @@ default = "Numpad3"
 help = "Stakeout: the stake nearest to you."
 
 [[setting]]
+name = "clear selection"
+default = "NumpadMinus"
+help = "Stakeout: select no stake (the slip, the world and the map highlight none). Next / nearest stake picks one again. While typing a height, Num- deletes a digit instead."
+
+[[setting]]
 name = "show in world"
 default = "Ctrl+O"
 help = "Shows or hides the design drawn in the world: every colour's line, posts and labels (length, slope, cut / fill)."

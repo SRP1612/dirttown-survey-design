@@ -820,7 +820,73 @@ static void TestRampRange() {
     CHECK(!ramp::Any(r.st.ramp));
 }
 
+// no stick selected: a plain left-click on the empty map, outside EDIT, selects none; a click on a stick still selects
+static void TestSelectNone() {
+    Rig r;
+    CHECK(r.in.selected == 0);
+    const ImVec2 empty = r.Px(10, 8);
+    r.Click(0, empty);
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Select && r.log[0].stake == size_t(-1));
+    CHECK(r.hit == -1);
+    r.Clear();
+
+    r.in.selected = size_t(-1);                          // already none: nothing to report
+    r.Click(0, empty);
+    CHECK(r.log.empty());
+    r.Click(0, r.Px(20, 0));                             // a stick: selected again
+    CHECK(r.hit == 1 && r.log.size() == 1 && r.log[0].kind == MapEvent::Select && r.log[0].stake == 1);
+    r.Clear();
+
+    r.in.selected = 1;
+    const double cx = r.st.cx;                           // a drag on the empty map pans and keeps the selection
+    r.Drag(0, empty, Add(empty, 60, 0));
+    CHECK(r.log.empty() && r.st.cx < cx - 3);
+    r.View(); r.Frame(); r.Clear();
+
+    r.Ctrl(true); r.Click(0, empty); r.Ctrl(false);      // Ctrl / Shift + click on the empty map: nothing
+    r.Shift(true); r.Click(0, empty); r.Shift(false);
+    CHECK(r.log.empty());
+    r.Click(1, empty); r.Click(2, empty);                // right / middle click: nothing
+    CHECK(r.log.empty());
+
+    CHECK(r.Button("Bank diagram##se"));                 // a click on the bank diagram is not the empty map
+    CHECK(r.st.bankPanel);
+    r.Clear();
+    ImVec2 po, pe; mapview::BankPanelBox(r.st.canvasMin, r.st.canvasMax, 0, &po, &pe);
+    r.Click(0, ImVec2(std::floor(pe.x - 20), std::floor(pe.y - 20)));
+    CHECK(r.log.empty());
+    r.Click(0, empty);                                   // beside it: none
+    CHECK(r.log.size() == 1 && r.log[0].stake == size_t(-1));
+    r.Clear();
+
+    CHECK(r.Button("Edit"));                             // EDIT: a click on the empty map does what it did (nothing)
+    CHECK(r.st.edit);
+    r.Clear();
+    r.Click(0, empty);
+    CHECK(r.Count(MapEvent::Select) == 0);
+    r.Clear();
+
+    // nothing selected (or a stale index) with every panel on: drawn without touching a stick that is not there
+    for (size_t sel : {size_t(-1), size_t(99)}) {
+        r.in.selected = sel;
+        r.Frame(3);
+        r.Click(0, empty);
+        CHECK(r.Count(MapEvent::Select) == 0);
+        r.Click(1, empty);                                   // EDIT right-click: Add with no stick to take a colour from
+        CHECK(r.Count(MapEvent::Add) == 1 && r.log.back().stake == size_t(-1));
+        r.Press(ImGuiKey_Delete);
+        CHECK(r.Count(MapEvent::Delete) == 0);
+        r.Clear();
+    }
+    CHECK(r.Button("Edit"));
+    CHECK(!r.st.edit);
+    r.in.selected = 99; r.Clear();                       // a stale index: the click reports none
+    r.Click(0, empty);
+    CHECK(r.log.size() == 1 && r.log[0].stake == size_t(-1));
+}
+
 int main() {
+    TestSelectNone();
     TestTraceCappedKeepsInterval();
     TestGridZoom();
     TestRampAndBands();

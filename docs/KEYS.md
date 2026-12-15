@@ -12,7 +12,7 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Ctrl+PageDown | `radius down` | With no design, a smaller capture round you |
 | Ctrl+O | `show in world` | Show or hide the design drawn in the world |
 | Ctrl+I | `world detail` | Cycle the overlay's detail: focus on the selected colour, everything, stakes only, lines only |
-| Ctrl+M | `show map` | Open or close the map window (contours, design, curves, sticks; click a stick to select it; EDIT: drag to move, right-click to add (ADD TO picks the colour, or starts a new pad / road), Delete or middle-click to pull; FILES opens the output folder, CLEAR <colour> twice to remove a colour) |
+| Ctrl+M | `show map` | Open or close the map window (contours, design, curves, sticks; click a stick to select it, click empty map to select none; EDIT: drag to move, right-click to add (ADD TO picks the colour, or starts a new pad / road), Delete or middle-click to pull; FILES opens the output folder, CLEAR <colour> twice to remove a colour) |
 | Ctrl+B | `volumes` | Measure cut and fill of the design against the ground; again to hide or re-measure |
 | Ctrl+E | `export design` | Export the shown sticks or design (LandXML, PNEZD, sticks CSV) and a `.dtdesign` share file |
 | Ctrl+J | `import design` | Import the newest shared design from `<output folder>\import`: once to see what it holds, again within 10 s to plant it (or IMPORT on the map); Numpad 0 undoes it |
@@ -20,6 +20,7 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Numpad 7 | `previous stake` | Previous stake of the selected colour |
 | Numpad 1 | `next colour` | First stake of the next colour |
 | Numpad 3 | `nearest stake` | Stake nearest to you |
+| Numpad - | `clear selection` | Select no stake (the slip, the world and the map highlight none); a click on empty map with EDIT off does the same |
 | Numpad 8 | `raise stake` | Raise the selected stick by the edit step |
 | Numpad 2 | `lower stake` | Lower the selected stick by the edit step |
 | Numpad 5 | `type height` | Type the selected stick's height |

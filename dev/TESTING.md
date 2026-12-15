@@ -205,6 +205,23 @@ Undo stack in `mod/src/undo.h` (unit test `undo_test`). Find the practical limit
 - [ ] U10. **Multiplayer guest.** As a guest, Num0: "only the host can edit sticks"; the host's undo is unaffected
       by the guest's sticks (the host's steps only hold the host's edits).
 
+## 0.8.2 step 7b: no stake selected (new; built + unit-tested, not yet tried)
+New key `clear selection` (Num-). Any site with sticks of 2+ colours, `stakeout from = sticks`.
+- [ ] NS1. Load a save: nothing is selected. The slip's STAKEOUT reads STAKE `none`, with no arrow / distance and
+      no DESIGN row; E / N / ELEV / HEADING and HERE (on a pad or road) still show.
+- [ ] NS2. World overlay (Ctrl+I focus): no stick has the white ring, no colour is in full (all show lines, rings
+      and stick names only). The map highlights no stick.
+- [ ] NS3. Num9 selects the first stick, Num1 the first stick of the first colour, Num3 the nearest. Num- then
+      clears it again ("No stake selected"); the key card lists `clear selection`.
+- [ ] NS4. With none selected, each of Num8, Num2, Num5, Num4, Num6, Num*, Num/, Ctrl+Num4, Ctrl+Num8 / 2,
+      Ctrl+Num9 / 3, Ctrl+Num5, Ctrl+Num6, Ctrl+Num0 says "Select a stake first ..." and no stick changes (watch
+      stick 1 of the first colour). Num0 still undoes the last edit.
+- [ ] NS5. Map, EDIT off: a click on empty map clears the selection; a click on a stick selects it; a drag still
+      pans and keeps it; Ctrl+click / Shift+click on empty map, a click on the legend or the bank diagram keep it.
+- [ ] NS6. Map, EDIT on: a click on empty map does nothing (MOVE ALL still drags the design). Right-click with
+      nothing selected and ADD TO "as selected": "pick a colour ..." note, nothing added. Num- works in EDIT too.
+- [ ] NS7. Typing a height (Num5 on a selected stick): Num- still deletes a digit and does not clear the selection.
+
 ## 0.8.2 step 8: screenshots
 Once the features above pass, take the shots in dev/SCREENSHOTS.md "Next version (0.8.2)": the retakes the
 new features made out of date and the new shots for the GUIDE (F8 dumps; note which shot each dump is).

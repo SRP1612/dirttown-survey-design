@@ -189,6 +189,13 @@ In the world and on the map, each stick has a short tag: a colour letter and its
 | **Num3** | The stick nearest to you |
 | **Num9** / **Num7** | Next / previous stick of the same colour |
 | **Num1** | The first stick of the next colour |
+| **Num-** | Nothing: no stick selected |
+
+With nothing selected the slip has no distance or bearing to a stake (STAKE reads `none`), the world overlay
+rings no stick and shows every colour unfocused, and the map highlights nothing. Your position, heading and the
+design under you (HERE) still show. **Num9** or **Num1** then starts at the first stick, **Num3** picks the
+nearest. Keys that change a stick (raise, move here, bank and the rest) say `Select a stake first` and do nothing.
+A new site or load starts with nothing selected.
 
 ---
 
@@ -245,6 +252,7 @@ Open the map (**Ctrl+M**) and click a colour's **swatch** in the legend. Click i
 | Pan | Drag empty map |
 | Zoom (about the cursor) | Mouse wheel |
 | Select a stick | Click it |
+| Select nothing | Click empty map (with **EDIT** off), or press **Num-** |
 | Mark a ramp on a road | **Ctrl+click** two sticks of the road (see [Ramping part of a road](#ramping-part-of-a-road-ramp)) |
 | Pin or turn the design vehicle | With **Vehicle** on: **right-click** pins it (in **EDIT**: **Shift+right-click**), **Ctrl+wheel** turns it, **Ctrl+right-click** lines it up with the road again |
 | Pick the design vehicle | The button beside **Vehicle** (e.g. **HAUL TRUCK >**): click for the next, right-click for the one before |
@@ -1084,6 +1092,7 @@ the keys you have now.
 | **Num7** | `previous stake` | Previous stake in this colour |
 | **Num1** | `next colour` | First stake of the next colour |
 | **Num3** | `nearest stake` | Stake nearest to you |
+| **Num-** | `clear selection` | No stake selected (while typing a height, Num- deletes a digit instead) |
 
 #### Editing sticks
 

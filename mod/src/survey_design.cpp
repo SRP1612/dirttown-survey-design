@@ -54,7 +54,8 @@ struct Hud {
     double e0 = 0, n0 = 0;
     // stakeout
     bool design = false; char designName[96] = ""; char designErr[96] = "";
-    size_t stakes = 0, features = 0, stakeIdx = 0, mostInFeature = 0; char stakeName[64] = ""; double sx = 0, sz = 0, sy = 0;
+    size_t stakes = 0, features = 0, stakeIdx = SIZE_MAX, mostInFeature = 0; char stakeName[64] = ""; double sx = 0, sz = 0, sy = 0;
+    bool stakeSel = false;                // a stake is selected (stakeIdx, stakeName, sx / sz / sy, dist, bearing are its)
     bool gameH = false; float gameHv = 0; char gameHOn[24] = "";   // the game's own design height (gamefn T2)
     double dist = 0, bearing = 0; bool here = false; double hereDesign = 0; char hereOn[64] = "";
     int corner = 0;                       // 0 top left, 1 top right, 2 bottom left, 3 bottom right
@@ -681,7 +682,11 @@ static void PublishBlade() {
                 n, g_bankPct, g_bankE.size(), g_speed, g_bankRunoff, g_bankTan * 100, (unsigned long long)blade::g_calls.load(), (unsigned long long)blade::g_ours.load());
     }
 }
-static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4; static size_t g_stake = 0;
+static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4;
+// the selected stake, in stake::Design::At order; kNoStake: none (a new site starts with none). Being past the end,
+// it fails every g_design.At(), so nothing indexes with it; a stale index (sticks deleted) becomes none too.
+static constexpr size_t kNoStake = SIZE_MAX;
+static size_t g_stake = kNoStake;
 static int g_pickArea = -1; static uint32_t g_pickId = 0;   // a stick to keep selected across a rebuild (map edits)
 static double g_e0 = 0, g_n0 = 0; static float g_spacing = 0.5f; static int g_radiusIdx = 2;
 // ------------------------------------------------------------------ cut / fill volumes of the design (volumes.h)
@@ -1782,7 +1787,8 @@ static void TypeKeys() {
         if (!open || !g_design.Stakes()) return;
         if (!g_live) { Say("Typing a height works on the game's sticks: set stakeout from = sticks"); return; }
         size_t fi, pi;
-        if (!g_design.At(g_stake, &fi, &pi) || g_design.f[fi].area < 0) return;
+        if (!g_design.At(g_stake, &fi, &pi)) { Say("Select a stake first (next / nearest stake, or click one on the map)"); return; }
+        if (g_design.f[fi].area < 0) return;
         g_typeArea = g_design.f[fi].area; g_typeId = g_design.f[fi].pts[pi].id; g_typeN = g_design.f[fi].pts[pi].n;
         g_typing = true; g_typed.clear(); g_typedAt = GetTickCount64();
         return;
@@ -1847,8 +1853,12 @@ static void EditKeys(bool have, const double* pos) {
     const bool edgeK = ml->KeyPressed(MOD, "snap to edge") && !shiftDown;   // Ctrl+Num4 (plain Num4 is move here)
     const bool undoK = undo && !ctrlDown;                     // Ctrl+Num0 is delete
     if (!(up || down || level || grade || undoK || here || snap || edgeK || rup || rdn || bup || bdn || place || bakeK || del) || g_typing) return;
+    if (undoK && !(rup || rdn || bup || bdn)) {                // undo needs no selected stake
+        if (!g_live) Say("Editing works on the game's sticks: set stakeout from = sticks"); else Undo();
+        return;
+    }
     size_t fi, pi;
-    if (!g_design.At(g_stake, &fi, &pi)) return;
+    if (!g_design.At(g_stake, &fi, &pi)) { Say("Select a stake first (next / nearest stake, or click one on the map)"); return; }
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
     char tag = ft.name.empty() ? '?' : ft.name[0];
     if (!(rup || rdn || bup || bdn)) {
@@ -2131,7 +2141,7 @@ static void Update(uintptr_t site) {
         const std::string slug = SiteKey(ReadSite()), root = SitesDir() + "\\" + slug;
         if (g_egLoaded && !g_egOn && g_egFile != root + "_original_ground.dteg") LoadEg();
     }
-    if (site != g_site) { g_site = site; g_anchor = false; g_eg.Cancel(); g_egOn = false; g_egLoaded = false; g_areas = 0; g_undo.Clear(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; g_clearBusy = false; g_clearOps.clear(); g_clearUndo.clear(); ResetRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; PrepareFolders(); }   // a new site
+    if (site != g_site) { g_site = site; g_anchor = false; g_eg.Cancel(); g_egOn = false; g_egLoaded = false; g_areas = 0; g_undo.Clear(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; g_clearBusy = false; g_clearOps.clear(); g_clearUndo.clear(); ResetRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; g_stake = kNoStake; g_pickArea = -1; PrepareFolders(); }   // a new site: nothing selected
     FollowSave();                                             // the site and save the bend radii and owners are for
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
@@ -2184,7 +2194,7 @@ static void Update(uintptr_t site) {
                 if (g_design.error.empty()) Say("%s: %zu feature(s), %zu stake(s)", fromSticks ? "Sticks from the save" : "Design loaded", g_design.f.size(), g_design.Stakes());
                 else Say("Design: %s", g_design.error.c_str());
             }
-            if (g_stake >= g_design.Stakes()) g_stake = 0;
+            if (g_stake >= g_design.Stakes()) g_stake = kNoStake;   // stale: none (none stays none)
         }
         std::string c = SettingStr("hud corner");
         for (auto& ch : c) ch = (char)tolower((unsigned char)ch);
@@ -2196,7 +2206,7 @@ static void Update(uintptr_t site) {
         g_live = LiveSticks(&g_design, &g_liveSig);
         if (g_live && !was) { g_designPath = "the game (live)"; Say("Sticks: read live from the game, %zu stake(s)", g_design.Stakes()); }
         if (!g_live && was) { g_typing = false; g_designPath.clear(); g_liveSig = 0; g_nextSettings = 0; }   // back to the save file
-        if (g_stake >= g_design.Stakes()) g_stake = 0;
+        if (g_stake >= g_design.Stakes()) g_stake = kNoStake;   // stale: none (none stays none)
     } else if (g_live) { g_live = false; g_liveSig = 0; }
     if (g_pickArea >= 0) {                                    // a road re-sorts after a move: keep the moved stick selected
         size_t i = 0;
@@ -2309,11 +2319,12 @@ static void Update(uintptr_t site) {
                 auto num = [&](size_t i) { return pts[i].n ? size_t(pts[i].n) : i + 1; };   // 1..m
                 size_t want = (num(pi) - 1 + (nxt ? 1 : m - 1)) % m + 1;
                 for (size_t i = 0; i < m; i++) if (num(i) == want) { g_stake = start + i; break; }
-            }
+            } else g_stake = 0;                                // none selected: start at the first stake
         }
         if (ml->KeyPressed(MOD, "next colour") && !shift && !typingNow) {          // the first stake of the next feature (GreenPad, BlackRoad...)
-            size_t fi = 0, pi = 0, start = 0; if (!g_design.At(g_stake, &fi, &pi)) fi = 0;
-            fi = (fi + 1) % g_design.f.size();
+            size_t fi = 0, pi = 0, start = 0;
+            if (g_design.At(g_stake, &fi, &pi)) fi = (fi + 1) % g_design.f.size();
+            else fi = 0;                                       // none selected: the first colour
             for (size_t k = 0; k < fi; k++) start += g_design.f[k].pts.size();
             g_stake = start;
         }
@@ -2325,6 +2336,9 @@ static void Update(uintptr_t site) {
                 if (d2 < best) { best = d2; g_stake = i; }
             }
         }
+    }
+    if (ml->KeyPressed(MOD, "clear selection") && !shift && !typingNow && g_stake != kNoStake) {   // Num- (it deletes only while typing)
+        g_stake = kNoStake; g_pickArea = -1; Say("No stake selected");
     }
 
     if (ml->KeyPressed(MOD, "show keys") && !typingNow) g_keysCard = !g_keysCard;
@@ -2356,7 +2370,9 @@ static void Update(uintptr_t site) {
         snprintf(g_hud.designName, sizeof g_hud.designName, "%s", b ? b + 1 : g_designPath.c_str());
     }
     size_t sfi = 0, spi = 0;
-    if (ns && g_design.At(g_stake, &sfi, &spi)) {
+    g_hud.stakeSel = ns && g_design.At(g_stake, &sfi, &spi);
+    if (!g_hud.stakeSel) { g_hud.stakeIdx = kNoStake; g_hud.stakeName[0] = 0; g_hud.dist = g_hud.bearing = 0; }
+    else {
         const size_t fi = sfi, pi = spi;
         const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
         snprintf(g_hud.stakeName, sizeof g_hud.stakeName, "%s %zu/%zu", ft.name.c_str(), q.n ? size_t(q.n) : pi + 1, ft.pts.size());
@@ -2365,6 +2381,10 @@ static void Update(uintptr_t site) {
             double dx = q.x - p[0], dz = q.z - p[2];
             g_hud.dist = std::hypot(dx, dz);
             g_hud.bearing = std::fmod(std::atan2(dx, -dz) * 180.0 / 3.14159265358979 + 360.0, 360.0);
+        }
+    }
+    if (ns && have) {                                             // the design under you: with or without a stake selected
+        {
             double dy; std::string on;
             g_hud.here = proj::Elevation(g_proj, p[0], p[2], g_roadHalf, &dy, &on);   // the proposed surface (curves, banks)
             // the game's own height of the feature you stand on (the one HERE uses), to compare the two
@@ -2873,7 +2893,7 @@ static void KeysCard(float x, float y) {
         {"SURVEY", "show hud", "survey slip"}, {"", "area survey", "capture original ground"},
         {"", "radius up", "capture bigger"}, {"", "radius down", "capture smaller"}, {"", "show in world", "design in world"}, {"", "world detail", "world detail"},
         {"STAKEOUT", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
-        {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"},
+        {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"}, {"", "clear selection", "select no stake"},
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
         {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
@@ -2905,7 +2925,7 @@ static void KeysCard(float x, float y) {
         }
         ImGui::Columns(1);
         Rule();
-        Note("Map, EDIT on: drag moves a stick, right-click adds, middle-click deletes. Numpad keys need Num Lock on. Change keys in mod_configs\\survey_design.ini.");
+        Note("Map: a click on empty map (EDIT off) selects no stake. EDIT on: drag moves a stick, right-click adds, middle-click deletes. Numpad keys need Num Lock on. Change keys in mod_configs\\survey_design.ini.");
     }
     ImGui::End();
     ImGui::PopStyleVar();
@@ -3130,7 +3150,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         if (g_followState != kFollowOff) { FollowBox(dl); Rule(); }
         if (h.design) {
             { Font f(fBlack, kCaps); ImGui::TextUnformatted("STAKEOUT"); }
-            Row(dl, "STAKE", h.stakeName);
+            if (h.stakeSel) Row(dl, "STAKE", h.stakeName); else Row(dl, "STAKE", "none", kMuted);
             if (h.bend) {
                 const ImU32 sc = h.bendState == align::Ok ? IM_COL32(40, 120, 50, 255) : h.bendState == align::Reduced ? IM_COL32(190, 110, 20, 255) : kRed;
                 Row(dl, "BEND", h.bendA, sc);
@@ -3147,8 +3167,10 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 char w[128]; snprintf(w, sizeof w, "%zu features, up to %zu stakes in one: over the game's 8 colours / 256 sticks a colour; import in stages (--only)", h.features, h.mostInFeature);
                 Note(w);
             }
-            ToStake(dl, h);
-            snprintf(v, sizeof v, "%.3f", h.sy); Row(dl, "DESIGN", v);
+            if (h.stakeSel) {                                    // the way to the selected stake and its height
+                ToStake(dl, h);
+                snprintf(v, sizeof v, "%.3f", h.sy); Row(dl, "DESIGN", v);
+            }
             if (h.here && h.ground) {
                 // ground above the design: cut. The game's own design height when it is known (what its grid shows)
                 double d = h.elev - (h.gameH ? h.gameHv : h.hereDesign);

@@ -23,6 +23,11 @@
   go, so it no longer needs EDIT off and never adds a stick; a plain right-click still adds one. A new button beside
   **Vehicle** picks the design vehicle (click: next, right-click: back) and saves it as the `design vehicle` setting;
   the four `vehicle ... m/deg` sizes still apply to whichever you pick.
+- **No stake selected:** a click on empty map (EDIT off) or **Num-** (`clear selection`) selects nothing. The
+  slip then shows no stakeout target (STAKE `none`; position, heading and HERE stay), the world overlay rings no
+  stick and the map highlights none. Next / nearest stake pick one again. Keys that change a stick say
+  `Select a stake first`; Num0 (undo) still works. A new site or load now starts with nothing selected (it was the
+  first stake), and a selected stick that is gone leaves nothing selected rather than jumping to the first.
 - **Undo (#7):** the number of steps is the setting `undo steps` (default 50, up to 500). Undo no longer loses a
   step when pressed while the game's sticks are briefly not found. The history clears when another save opens.
 - **Frame rate:** the mod no longer rebuilds the live sticks' design, the road curves, banks and the proposed

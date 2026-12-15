@@ -18,7 +18,8 @@
 //     }
 //     ml->FreeMouse(MOD, open ? 1 : 0);                   // after Draw: its red X clears `open`
 //
-// In the window: drag (any button) pans, the wheel zooms about the cursor, a click on a stick selects it, hovering
+// In the window: drag (any button) pans, the wheel zooms about the cursor, a click on a stick selects it (outside EDIT,
+// a click on the empty map selects nothing), hovering
 // shows E / N / ground / design there. CENTRE ON ME centres and then follows the player until a drag or zoom; set
 // st.follow = true to do that from outside (on opening, say). East is right, north is up (game +x, -z).
 //
@@ -26,7 +27,9 @@
 // and refilled by every Draw); the mod applies it, and the sticks move when in.design does. The int Draw returns is
 // unchanged (a click also appears as a Select event). Stake indices are in the order of the design given to that Draw,
 // so apply an event before the design is rebuilt.
-//   Select  a click on a stick (edit mode or not). x, z, y: that stick and its mark.
+//   Select  a click on a stick (edit mode or not). x, z, y: that stick and its mark. Outside edit mode, a plain
+//           left-click on the empty map (no drag, no Ctrl / Shift / Alt, not on the legend or the bank diagram) while
+//           a stick is selected: stake = size_t(-1), nothing selected.
 //   Move    a stick dragged (left button, past 4 px) and released on the map. x, z: its new place; y: NaN (keep its
 //           height), or the ring's height when snapped. Shift while dragging snaps to the nearest alignment ring of
 //           another feature within st.snapDist (3 m). A right-click during the drag, or letting go outside the map,
@@ -842,11 +845,17 @@ inline void DrawCfContours(ImDrawList* dl, const std::vector<contour::Seg>& segs
 // left and right edges along y (+ = the edge above the centreline; left / right of travel from the road's first
 // stick), the PC / PT of each curve shaded, its level and full-bank stations dashed, and where you stand. Sits in the
 // canvas's bottom right corner (above the cut / fill ramp legend when that shows).
+// where the diagram sits on the map (a, b: the map's corners), o top left, e bottom right
+inline void BankPanelBox(const ImVec2& a, const ImVec2& b, float lift, ImVec2* o, ImVec2* e) {
+    const float k = paper::S();
+    const float w = std::floor(std::min(460 * k, (b.x - a.x) * 0.62f)), h = std::floor(192 * k);
+    *o = ImVec2(b.x - 10 * k - w, b.y - 10 * k - lift - h); *e = ImVec2(o->x + w, o->y + h);
+}
 inline void DrawBankPanel(ImDrawList* dl, const MapInput& in, bool hasSel, size_t selFeature, const ImVec2& a, const ImVec2& b, float lift) {
     using namespace paper;
     const float k = S();
-    const float w = std::floor(std::min(460 * k, (b.x - a.x) * 0.62f)), h = std::floor(192 * k);
-    const ImVec2 o(b.x - 10 * k - w, b.y - 10 * k - lift - h), e(o.x + w, o.y + h);
+    ImVec2 o, e; BankPanelBox(a, b, lift, &o, &e);
+    const float w = e.x - o.x;
     dl->AddRectFilled(o, e, IM_COL32(246, 236, 196, 242), 3);
     dl->AddRect(o, e, kInk, 3, 0, Px(1.5f));
     const bank::Surface* bs = nullptr; const align::Alignment* al = nullptr;
@@ -1660,6 +1669,17 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (io.KeyCtrl && in.design->At(size_t(hover), &fi, &pi) && !in.design->f[fi].pad)
                 ramp::Click(st.ramp, in.design->f[fi].area, in.design->f[fi].pts[pi].id);
         }
+        // a plain left-click on the empty map, outside EDIT: nothing selected (a drag still pans; EDIT keeps its own
+        // left-click, MOVE ALL)
+        if (!st.edit && released && hov && hover < 0 && legendRow < 0 && in.selected != size_t(-1) && ImGui::IsMouseReleased(0) &&
+            io.MouseDragMaxDistanceSqr[0] <= 16 * k * k && !io.MouseDown[1] && !io.MouseDown[2] && !io.KeyCtrl && !io.KeyShift && !io.KeyAlt) {
+            bool onPanel = false;
+            if (st.bankPanel) {
+                ImVec2 po, pe; BankPanelBox(a, b, st.tint && st.shade != ShadeClassic ? std::floor(56 * k) : 0.0f, &po, &pe);
+                onPanel = Inside(mouse, po, pe);
+            }
+            if (!onPanel) st.events.push_back(MapEvent{MapEvent::Select});   // stake: size_t(-1)
+        }
 
         // ---- editing: the whole design dragged (MOVE ALL, or Alt+drag on a stick)
         if (st.edit && !st.drag.on && !st.all.on && legendRow < 0 && (st.moveAll || (io.KeyAlt && hover >= 0)) &&
@@ -2328,7 +2348,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 snprintf(line, sizeof line, "%s%s%s", state, *state ? "  -  " : "",
                          !veh.empty() ? veh.c_str() : st.edit ? (st.moveAll ? "MOVE ALL: drag anywhere to move the whole design (heights kept), right-click or Esc cancels, Num0 undoes"
                                                : "EDIT: drag to move, Alt+drag moves the whole design, right-click adds, middle-click or Delete removes, Num0 undoes")
-                                 : "drag to pan, wheel to zoom, click a stick to select it");
+                                 : "drag to pan, wheel to zoom, click a stick to select it, click empty map to select none");
             }
             Dim(line);
         }
