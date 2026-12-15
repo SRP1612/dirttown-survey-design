@@ -11,6 +11,9 @@
   with a curve at every stick. With blades follow curves on, the machines grade to the loop. **Shift+Ctrl+Num7**
   tidies the order to the shortest way round; **Ctrl+Num1** moves one stick a place later. A stick added later goes
   between its nearest neighbours on the loop. Kept per save (`<save>_loops.txt` beside the curve radii).
+- **Blades follow curves is on by default:** the game's grade-hold button alone now follows the mod's curves,
+  banks and loops; **Numpad +** switches back to the game's straight lines between sticks. A saved `off` in
+  `mod_configs\survey_design.ini` still wins: set it to `on` there (or press Numpad +).
 - **Road edges along the whole road:** the edge lines (each in its cut / fill colour) now run along straights too,
   not only over banked curves, on the map and in the world.
 
