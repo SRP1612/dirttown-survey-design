@@ -71,8 +71,8 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
   mapview 573/573, RR4/RR5; CLEAR-undo loop wiring still untested: the rig can't plant). `w6/loop-legs` merged (Codex;
   L1-L6; run_tests all passed, mapview 573/573, RR4/RR5). Limits in FEATURES row 12. **Review queue from fix-review-r3 is
   empty.** Wave 6 left: 6.2a-d (save I/O off the game thread, behind `async save io`), 6.3 map window resize/save,
-  6.4 status bar, 6.6 docs-vs-code packet, 6.7 cross-provider review of the Wave 6 diff. Round-1 queue: `w6/r1-locks-guests` merged (`cfa9ccb`; 3a/3b/3d/4); `w6/r1-rest` (5, 2, 3c, 1) running in `DT\sd-r1rest`
-  (Codex, told not to touch `mapview.h`). Another thread has `w6/map-window` (6.3) in `DT\sd-mapwin`. Packet
+  6.4 status bar, 6.6 docs-vs-code packet, 6.7 cross-provider review of the Wave 6 diff. Round-1 queue: `w6/r1-locks-guests` merged (`cfa9ccb`; 3a/3b/3d/4); `w6/r1-rest` (5, 2, 3c, 1) merged too: **round-1 queue
+  empty**. Another thread has `w6/map-window` (6.3) in `DT\sd-mapwin`. Packet
   `docs-vs-code` (6.6) written and built, waiting for the user to send it.
 
 ## 2026-12-15: Wave 5 task 6, docs (`f14cf9c`, `66223dc`; Codex, reviewed by Claude)
