@@ -959,6 +959,7 @@ stick-to-stick chords. Curves off: as before.
 - [ ] R1-3. Select a locked road stick and change Radius and Bank using both the keys and radial menu. Verify each reports the lock and leaves the bend unchanged.
 - [ ] R1-4. As host, save a ramp and record the contents of the save's `_ramps.txt`. Join as a guest and trigger a stretch to be marked edited; verify the in-memory status updates but the file remains unchanged. Repeat after reloading as host to verify host saves still work.
 
+The real map draw performance test runs in `mod\tests\run_tests.bat`. On a slow or loaded PC, set `MAP_PERF_SCALE=3` (or another positive factor) to scale its wall-clock budgets; vertex and correctness limits remain unchanged.
 
 ## Wave 6: round-1 fixes (capture, radial, undo locks)
 
@@ -966,3 +967,15 @@ stick-to-stick chords. Curves off: as before.
 - [ ] R1-6. Hold select to open the first-person radial on a stick; move the aim and cursor over an ImGui window, then pick an action. Verify the menu stays open and acts on the original stick. Verify mouse capture blocks opening a new menu.
 - [ ] R1-7. Edit sticks, lock a touched colour, and undo. Verify the colour is named and neither stack nor sticks change. Unlock and undo; lock again and verify redo is refused, then unlock and redo. Repeat with a multi-colour step.
 - [ ] R1-8. Exercise level with a NaN target in the integration rig: it levels to the first selected height; infinity is refused.
+
+## Wave 7 pad geometry
+
+- [ ] SP-1. Place an interior peak and a stick near a long edge. Compare pad heights and cut/fill near that edge with the game.
+- [ ] SP-2. Edit a height, move a corner and delete a stick with several dense pads visible. Check the other pads retain their heights and outlines.
+- [ ] SP-3. Change the pad edge limit and restore it. Compare the result with a reload.
+
+## Wave 7 map performance
+
+- [ ] MP-1. Open a dense site with proposed contours, tint, cut/fill and side slopes. Record time to the complete overlay and check cursor input while it fills.
+- [ ] MP-2. Pan and zoom repeatedly. Compare the final contours to a fresh open at the same extent.
+- [ ] MP-3. Drag a stick while the overlay fills. Check the final tint and readout match the last position. Check the hitch log for long frames.

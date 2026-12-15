@@ -363,7 +363,8 @@ struct MapState {
     int groundPerFrame = 600;                            // ground reads a frame while a grid fills (at least)
     double groundMs = 3;                                 // ... and more while the frame has spent less than this (0: no)
     int refreshPerFrame = 150;                           // and after, re-reading it in turn (digging)
-    int designPerFrame = 4000;                           // design surface samples a frame
+    int designPerFrame = 4000;                           // maximum design surface samples a frame
+    double designMs = 3;                                 // incremental sampling time budget per frame
     // view (kept while the window is shut)
     double cx = 0, cz = 0, ppm = 0;                      // world point at the middle, pixels per metre
     bool placed = false, follow = true;
@@ -774,11 +775,15 @@ inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, doub
     }
     if (st.designNext.w) {
         const vol::Ground ground = [&st](float x, float z, float* y) { double g; if (!st.ground.At(x, z, &g)) return false; *y = float(g); return true; };
-        st.designNext.Fill(map_perf::Budget(st.designPerFrame, st.detail), [&](double x, double z) {
-            vol::Hit hit;
-            if (!st.surf.At(x, z, ground, &hit)) return std::numeric_limits<float>::quiet_NaN();
-            return float(hit.y);
-        });
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::duration<double, std::milli>(st.designMs);
+        int budget = map_perf::Budget(st.designPerFrame, st.detail);
+        do {
+            st.designNext.Fill(1, [&](double x, double z) {
+                vol::Hit hit;
+                if (!st.surf.At(x, z, ground, &hit)) return std::numeric_limits<float>::quiet_NaN();
+                return float(hit.y);
+            });
+        } while (--budget > 0 && st.designNext.left && std::chrono::steady_clock::now() < deadline);
         if (!st.designNext.left) {
             st.design = std::move(st.designNext); st.designNext = Grid();
             st.designHash = st.designNextHash; st.fgDirty = true; st.cfDirty = true;

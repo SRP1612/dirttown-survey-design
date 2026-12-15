@@ -10,7 +10,7 @@ set OUT=build\zig
 if not exist %OUT% mkdir %OUT%
 set CXX=python -m ziglang c++ -std=c++20 -O2
 set FAILED=
-for %%t in (*_test.cpp) do if /i not "%%t"=="mapview_test.cpp" (
+for %%t in (*_test.cpp) do if /i not "%%t"=="mapview_test.cpp" if /i not "%%t"=="map_draw_perf_test.cpp" (
   if exist %OUT%\%%~nt.exe del /q %OUT%\%%~nt.exe
   %CXX% -o %OUT%\%%~nt.exe %%t || (echo BUILD FAILED: %%t & set FAILED=!FAILED! %%~nt)
   if exist %OUT%\%%~nt.exe (
@@ -27,5 +27,6 @@ if exist "%IMGUI%\imgui.cpp" (
     %OUT%\mapview_test.exe || (echo FAILED: mapview_test.cpp & set FAILED=!FAILED! mapview_test)
   )
 ) else echo == mapview_test skipped: no Dear ImGui at "%IMGUI%" - set LOADER
+rem map_draw_perf_test (timings of the real Draw path) is MSVC-only: run_tests.bat runs it
 if defined FAILED (echo FAILED:%FAILED% & exit /b 1)
 echo all tests passed
