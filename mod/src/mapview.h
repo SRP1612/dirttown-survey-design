@@ -269,8 +269,6 @@ struct Pen {
     std::vector<dtools::SnapCandidate> cands;            // ranked; the plain cursor point last
     int picked = -1;                                     // index of the one in use
     dtools::Placement place;                             // the next point with the locks applied
-    dtools::Placement lastPlace; bool haveLast = false;  // the last one shown with the cursor on the map: the Lock buttons
-                                                         // (on the toolbar, off the map, where place is empty) lock at it
     bool ok = false; std::string why;                    // may it go in; if not, why
     std::vector<dtools::PlantPoint> preview;             // a pad's corners as they would be planted (heights set), when buildable
     dtools::Built built; bool haveBuilt = false;
@@ -1438,7 +1436,7 @@ struct PenIn {
 };
 inline void PenNote(Pen& p, const std::string& s, double now) { p.note = s; p.noteUntil = now + 4; }
 // the tool off; what the player set (snap, grid, pad mode ...) stays for the next feature
-inline void PenEnd(Pen& p) { p.kind = 0; p.draft.clear(); p.locks = dtools::Locks(); p.lockSel = -1; p.haveLast = false; p.pick.Reset(); p.reqFinish = p.reqBack = p.reqReverse = p.reqLevel = false; p.reqOffset = 0; }
+inline void PenEnd(Pen& p) { p.kind = 0; p.draft.clear(); p.locks = dtools::Locks(); p.lockSel = -1; p.pick.Reset(); p.reqFinish = p.reqBack = p.reqReverse = p.reqLevel = false; p.reqOffset = 0; }
 inline void PenStart(MapState& st, int kind) {
     if (st.pen.kind == kind) { PenEnd(st.pen); return; }                     // the button again: off
     st.edit = false; st.moveAll = false; st.drag = StickDrag(); st.all = AllDrag(); st.box = BoxDrag();
@@ -1575,7 +1573,6 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     pen.picked = int(sc - pen.cands.data());
     const Locks lk = rect ? Locks() : pen.locks;
     pen.place = Place(from, sc->x, sc->z, sc->y, lk, c.ground);
-    pen.lastPlace = pen.place; pen.haveLast = true;
     pen.ok = sc->valid; pen.why = sc->why;
     if (!SnapHolds(*sc, pen.place)) {                              // the locks pulled the point off its snap: no join is claimed, judge it as a free point
         SnapCtx fc = c; fc.enabled = false; fc.grid = 0;
@@ -2030,13 +2027,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             else if (i == 2) snprintf(v, sizeof v, "H %.2f##pl%d", pen.locks.elevM, i);
                             else snprintf(v, sizeof v, "%.0f deg##pl%d", pen.locks.bearingDeg, i);
                             if (Tool(v, on, full, &used, i == 3 ? "Lock Bearing" : "Lock Length")) {
-                                // the button is on the toolbar, so the cursor is off the map and pen.place is empty this frame:
-                                // lock at the last preview shown on the map (Gemini r2 #3); none yet: nothing to lock at
-                                const dtools::Placement& pl = pen.haveLast ? pen.lastPlace : pen.place;
+                                const dtools::Placement& pl = pen.place;
                                 bool* flag = i == 0 ? &pen.locks.length : i == 1 ? &pen.locks.grade : i == 2 ? &pen.locks.elev : &pen.locks.bearing;
-                                if (!*flag && !pen.haveLast) PenNote(pen, "Move the cursor on the map first: a lock takes the preview's value", ImGui::GetTime());
-                                else { *flag = !*flag; pen.lockSel = *flag ? i : -1; }
-                                if (*flag && pen.haveLast) {      // locks at what the preview showed
+                                *flag = !*flag; pen.lockSel = *flag ? i : -1;
+                                if (*flag) {                      // locks at what the preview shows now
                                     if (i == 0) pen.locks.lengthM = std::max(0.5, std::round(pl.length * 100) / 100);
                                     else if (i == 1) pen.locks.gradePct = std::round(pl.grade * 10) / 10;
                                     else if (i == 2) pen.locks.elevM = std::round(pl.y * 100) / 100;
