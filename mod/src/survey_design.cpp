@@ -2251,6 +2251,7 @@ static int g_typeArea = -1, g_typeN = 0; static uint32_t g_typeId = 0;
 // a typed height goes to the stick selected when typing began, found by its id (sticks may have been added or deleted
 // meanwhile). The success line only when the stick took it (R2 #5: a locked colour's refusal was overwritten by it).
 static bool ApplyTypedHeight(int area, uint32_t id, int shownN, double to) {
+    if (!CanEdit()) return false;
     if (RefuseLocked(area, "Height edit")) return false;      // locked since typing began
     stake::Stick* sp; stake::Stick cur; int idx = -1;
     for (int k = 0; StickPtr(area, k, &sp); k++) if (PeekStick(sp, &cur) && cur.id == id) { idx = k; break; }

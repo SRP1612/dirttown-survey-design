@@ -75,6 +75,11 @@ int wmain(int argc, wchar_t** argv) {
         REQUIRE(Deleted(3, 0, sticks[0]).road == 0 && Deleted(5, 0, sticks[0]).road == -1);
         g_design = keep;
     }
+    // A guest typing the existing height must keep the host-only refusal.
+    api.version = 5;
+    api.Session = [](int* player) { *player = 1; return 1; };
+    REQUIRE(!ApplyTypedHeight(0, 3, 3, sticks[2].mark) && strstr(g_hud.msg, "only the host") != nullptr);
+    api.version = 0; api.Session = nullptr;
     // R2 #5: a typed height on a locked colour is refused, and no success line overwrites the refusal
     g_lockedColours = 1;
     REQUIRE(!ApplyTypedHeight(0, 3, 3, 9.0) && sticks[2].mark != 9.0f && strstr(g_hud.msg, "refused") != nullptr);
