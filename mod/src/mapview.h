@@ -1798,9 +1798,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             dl->AddRectFilled(ImVec2(a.x, y), ImVec2(b.x, y + 1), Col(kInk, 0.16f));
         }
 
-        if (st.contours) DrawContours(dl, st.egSegs, P, a, b, IM_COL32(150, 112, 62, 170), IM_COL32(120, 82, 36, 255), 1.0f, Px(2), taken);
-        if (st.proposed) DrawContours(dl, st.fgSegs, P, a, b, IM_COL32(150, 30, 120, 210), IM_COL32(120, 10, 100, 255), Px(1), Px(2), taken);
-        if (st.cfContours) DrawCfContours(dl, st.cfSegs, P, a, b, taken);
+        // contour numbers keep out of each other's way only: stick names, grades and curve tags are drawn later on
+        // their own paper patch over them, so a "2.5" never hides a stick's name (R5 went missing on Valley, 2026-12-14)
+        std::vector<ImVec4> ctaken;
+        if (st.contours) DrawContours(dl, st.egSegs, P, a, b, IM_COL32(150, 112, 62, 170), IM_COL32(120, 82, 36, 255), 1.0f, Px(2), ctaken);
+        if (st.proposed) DrawContours(dl, st.fgSegs, P, a, b, IM_COL32(150, 30, 120, 210), IM_COL32(120, 10, 100, 255), Px(1), Px(2), ctaken);
+        if (st.cfContours) DrawCfContours(dl, st.cfSegs, P, a, b, ctaken);
 
         if (st.grades && in.design) {                      // GRADES: each leg in its band's colour under the line, its grade beside it
             Font f(fMonoBold, kSmall);

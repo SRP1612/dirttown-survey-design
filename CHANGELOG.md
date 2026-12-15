@@ -35,6 +35,9 @@
   stick and the map highlights none. Next / nearest stake pick one again. Keys that change a stick say
   `Select a stake first`; Num0 (undo) still works. A new site or load now starts with nothing selected (it was the
   first stake), and a selected stick that is gone leaves nothing selected rather than jumping to the first.
+- **Fix: labels.** A slip row too long for one line (e.g. "Green pad  cut 147  fill 5978 m3") puts its value on
+  a second line instead of writing over the name. Map contour numbers no longer hide a stick's name (they gave way
+  to each other only).
 - **Fix: road stick numbers run along the road.** A stick added at a road's start or in its middle kept its placing
   number, so the map card could say "stick 5 of 5" with a TO NEXT row while R3 was the road's end. A road's sticks
   are now numbered 1..M in the order the game links them, so the tag, "N of M", start / end, TO PREV / TO NEXT and

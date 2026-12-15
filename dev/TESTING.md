@@ -226,6 +226,12 @@ New key `clear selection` (Num-). Any site with sticks of 2+ colours, `stakeout 
       rings, yellow curve lines or bank ribbon). Num- (nothing selected): every colour faint. Ctrl+I to everything:
       all labels back.
 
+## 0.8.2 step 7d: label fixes (from dumps 211000 / 211603; built + unit-tested, not yet tried)
+- [ ] LB1. Ctrl+B volumes with a pad selected whose numbers are long (e.g. Green pad, fill 5978): the slip's colour
+      row shows the name, then the cut / fill on its own line under it, nothing written over.
+- [ ] LB2. Map with CONTOURS / PROPOSED on: every stick has its name even where a contour number would sit (Valley
+      Red pad R5 at E 265.6 N -83.4 had none). Contour numbers may be partly covered by a stick name's patch.
+
 ## 0.8.2 step 7c: road stick numbers run along the road (fix; built + unit-tested, not yet tried)
 - [x] RN1. Map, EDIT: on a road of 3+ sticks, add a stick mid-road and one at the start (right-click): numbers run
       along the road, the card's N of M, TO PREV / TO NEXT and start / end agree; raise / type height on it changes
@@ -394,6 +400,9 @@ Default `output folder` (empty). Nothing should be written to Documents / OneDri
       ignored too.
 
 ## Blades follow curves, banked turns (new; not yet tried)
+*Dump check 2026-12-14 evening: B1-B8 were ticked, but the 21:05 session ran with `blades follow curves = off`,
+`bank percent = 0` (ini saved 21:05) and modloader.log only keeps the last session, so no dump or log shows
+them. Keep the ticks if you tried them earlier; next time check B1's log lines before closing the game.*
 Needs G1-G2 first, with CAEG Smooth Grading out of `mods\` (B7 waits for a CAEG update). Settings in
 `survey_design.ini`; a road colour with 3 sticks making a ~60-90 degree bend, R 15.
 - [x] B1. `blades follow curves = on`. Log: "blades follow curves: ... call at +0x... hooked" six times and "the
@@ -409,7 +418,7 @@ Needs G1-G2 first, with CAEG Smooth Grading out of `mods\` (B7 waits for a CAEG 
       tilts outside-up on the arc (survey: outside edge ~4 cm/m higher), level again 20 m past the PT.
 - [x] B6. Move a stick of the curved colour (Num4 or the map): within a frame the hold follows the new curve; with
       `blades follow curves = off` the hold goes back to the chords at once.
-- [x] B7. *(skip until CAEG Smooth Grading supports the new build)* CAEG on (F7): the curved colour follows this mod's
+- [skip] B7. *(un-ticked 2026-12-14 dump check: CAEG is not in mods\, so this could not have run)* *(skip until CAEG Smooth Grading supports the new build)* CAEG on (F7): the curved colour follows this mod's
       arc; another road colour still gets CAEG's smooth vertical curve. Log says "after another mod's hook".
 - [x] B8. Excavator with grade hold on the curved colour: the bucket follows the same surface.
 
@@ -434,7 +443,9 @@ A road colour with 3+ sticks and a ~60-90 degree bend, R 15 or more, `road curve
 - [ ] S7. Map (Ctrl+M): the road's edges drawn over each banked span with bars at the level / full stations and an
       arrow "bank 6%" to the high side. BANK DIAGRAM button: a panel bottom right with blue (left edge) and red
       (right edge) cross-slope lines, PC / PT shaded, "lvl" / "full" dashes, "you x%" where you stand.
-- [ ] S8. Walk onto the banked curve: the slip's CROSS row reads e.g. "6.0% up NE" (the compass way to the high
+- [ ] S8. *(dump 211329: CROSS `12.0% up NW` on the R 30 bend, world "high side bank 12% R 30"; per-save
+      `flower_hill_3_curve_bank.txt` holds 12. Still to see: the runoff toward level, and banks back after a restart.)*
+      Walk onto the banked curve: the slip's CROSS row reads e.g. "6.0% up NE" (the compass way to the high
       side) on the arc, falls toward "level" through the runoff. Restart the game, reload the save: the banks are
       back (`sites\<site>\<save>_curve_bank.txt` beside the radii file).
 - [ ] S9. With `blades follow curves = on`: the hold tilts outside-up by each bend's own bank (B5 per bend).
@@ -447,11 +458,14 @@ A road colour with 3+ sticks and a ~60-90 degree bend, R 15 or more, `road curve
       back to auto: x%" and the row says auto again. Restart: set banks are back, auto ones follow the speed.
 - [ ] S12. `bank runoff m = 0`: an 8 % curve's ribbon starts ~30 m before the PC on a 6 m road (20 km/h row; less
       with a smaller bank, never under 10 m). The BANK DIAGRAM's level / full dashes move to match.
-- [ ] S13. Bake: select a stick of a banked road (3+ sticks, one free colour), Ctrl+Num6: "Bake <road>: planting N
+- [ ] S13. *(dump 211122: "Baked 54 sticks into Yellow pad from Red road; undo removes them"; the modloader.log
+      line is gone, overwritten by the next run.)* Bake: select a stick of a banked road (3+ sticks, one free colour), Ctrl+Num6: "Bake <road>: planting N
       sticks as <Colour> pad...", then "Baked N sticks into <Colour> pad from <road>; undo removes them". Pairs of
       sticks along both edges; the game's grade grid / contours (hold that colour's stick tool) show the outside edge
       high on the curve. modloader.log: "bake <road>: ... offline pad: ... across 0".
-- [ ] S14. Hold that pad colour's grade: the blade follows the bank across the road (vanilla, no
+- [ ] S14. *(dump 211434, `pad max edge m = 0`: the Yellow pad's outline closes with a long straight chord from
+      near R1 to Y53, so the game's pad fills the whole inside of the bend. Try it again with `pad max edge m = 20`.)*
+      Hold that pad colour's grade: the blade follows the bank across the road (vanilla, no
       blades-follow-curves). Save, reload: the pad is still there. Check the pad looks whole (the game clears a pad
       whose outline is not one loop; the offline check says one loop, but the game's own handling of the pairs'
       cyclic quads is untested).

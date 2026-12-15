@@ -2497,7 +2497,12 @@ static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col 
     ImVec2 p = ImGui::GetCursorScreenPos(); float full = ImGui::GetContentRegionAvail().x, rh = std::floor(22 * S());
     ImVec2 ls, vs;
     { Font f(fBold, kCaps); ls = ImGui::CalcTextSize(label); dl->AddText(ImVec2(p.x, p.y + std::floor((rh - ls.y) * 0.5f)), kMuted, label); }
-    { Font f(fMonoBold, kMono * 1.1f); vs = ImGui::CalcTextSize(value); dl->AddText(ImVec2(p.x + full - vs.x, p.y + std::floor((rh - vs.y) * 0.5f)), col, value); }
+    Font fv(fMonoBold, kMono * 1.1f); vs = ImGui::CalcTextSize(value);
+    if (ls.x + vs.x + 12 * S() > full) {   // too long for one line (e.g. "Green pad" + "cut 147  fill 5978 m3"): value on its own line
+        dl->AddText(ImVec2(p.x + full - vs.x, p.y + rh + std::floor((rh - vs.y) * 0.5f)), col, value);
+        ImGui::Dummy(ImVec2(full, 2 * rh)); return;
+    }
+    dl->AddText(ImVec2(p.x + full - vs.x, p.y + std::floor((rh - vs.y) * 0.5f)), col, value);
     Leader(dl, p.x + ls.x + 6 * S(), p.x + full - vs.x - 6 * S(), p.y + rh * 0.62f);
     ImGui::Dummy(ImVec2(full, rh));
 }
