@@ -1324,6 +1324,9 @@ static bool AddStick(int area, double x, double z, double y, bool sayIt = true) 
 }
 // Removes a stick (area, index in the game's list: P::idx, not n) through the game; undo plants it back at its place and height
 // shown: the stick's number as the map shows it (P::n), 0 = say its place in the game's list
+// the undo entry for one stick deleted: with the colour's mode now, so undo of a delete that empties the colour plants
+// it back as a pad or road again (R2 #28: a batch delete of every stick of a pad came back a road)
+static Was Deleted(int area, int idx, const stake::Stick& cur) { return Removed(area, idx, cur, ModeOf(area)); }
 static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0, bool sayIt = true) {
     if (!CanEdit() || RefuseLocked(area, "Delete stick")) return false;
     if (!g_live || !gfn::g_edit) { Say("Delete stick: needs live sticks and the game's stick edit"); return false; }
@@ -1332,7 +1335,7 @@ static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0, bool 
     if (!StickPtr(area, idx, &sp) || !PeekStick(sp, &cur)) { Say("Delete stick: it is gone"); return false; }
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = cur.id;
     if (!gfn::Edit(g_areas, op)) { Say("Delete stick: the game refused it"); return false; }
-    Was w = Removed(area, idx, cur); PushUndoV({w}, "Delete");
+    Was w = Deleted(area, idx, cur); PushUndoV({w}, "Delete");
     if (session::record) evidence::Event("delete", evidence::Object{}.Add("area", area).Add("id", cur.id)
         .Add("radius", w.radius).Add("bank", w.bank).Add("from", w.from).Add("to", w.to));
     if (sayIt) Say("%s stick %d deleted (undo puts it back)", stake::kStickCol[area & 7], shown > 0 ? shown : idx + 1);

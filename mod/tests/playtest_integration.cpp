@@ -48,6 +48,14 @@ int wmain(int argc, wchar_t** argv) {
     Undo();
     REQUIRE(MoveStick(0, 1, 1, 0, 5, 2));
     REQUIRE(g_pickArea == 0 && g_pickId == 2);
+    // R2 #28: a deleted stick's undo entry carries its colour's mode (road here; a pad colour: 0)
+    REQUIRE(Deleted(0, 0, sticks[0]).road == 1);
+    {
+        stake::Design keep = g_design; g_design = stake::Design();
+        stake::AddArea(g_design, 3, true, sticks, 4);
+        REQUIRE(Deleted(3, 0, sticks[0]).road == 0 && Deleted(5, 0, sticks[0]).road == -1);
+        g_design = keep;
+    }
     for (int i = 0; i < 400; ++i) MeasureSession(16, .01, .02);
     CapturePlaytest();
     ResetDesign();
