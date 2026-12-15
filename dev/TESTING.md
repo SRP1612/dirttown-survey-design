@@ -15,7 +15,7 @@ Build (`moduild.bat`), package (`package.bat`), then test with `dist\survey_des
 folder that has 0.8.0 installed as a folder, with some original ground and bend radii / banks in a save (for DZ1-DZ3).
 - [ ] R0. `modloader.log` has `survey_design: survey_design 0.8.1 on game build 25c710534b58` (startup line).
 - [ ] R1. After DZ1: the slip, map (Ctrl+M), world overlay (Ctrl+O) and volumes (Ctrl+B) work as in 0.8.0.
-- [ ] R2. The zip holds only `mods\survey_design\` (mod.toml, survey_design.dll, README.txt, docs\GUIDE.pdf,
+- [x] R2. (2026-12-14, zip from main ce9cfe8: tar -tf of both zips matches) The zip holds only `mods\survey_design\` (mod.toml, survey_design.dll, README.txt, docs\GUIDE.pdf,
       KEYS.txt, CHANGELOG.txt, LICENSE.txt); the tools zip holds `tools\` and LICENSE.
 Gate: DZ1, DZ2, DZ3, DZ4, DZ5, DZ6, DZ7
 
