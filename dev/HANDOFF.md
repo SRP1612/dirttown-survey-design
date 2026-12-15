@@ -1,13 +1,13 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
-Last updated 2026-12-14 (late), Wave 0 code done, not yet installed or verified in game.
+Last updated 2026-12-14 (late), 0.8.3 `cd83749` installed; Wave 0 mostly verified in game.
 
 ## Starting point for the next session
 
 - Start from current `main` (mod version 0.8.3). Wave 0 is implemented and every C++,
-  integration and Python test passes. The installed DLL is still the 0.8.2 build: install
-  0.8.3 (see the deploy notes) before the in-game checks below.
+  integration and Python test passes. The installed DLL is `cd83749` (0.8.3 with the Nearest fix);
+  the game's settings have `playtest mode = guided`.
 - Read [PLAN.md](PLAN.md) for Wave 0 and the four subsequent waves.
 - For in-game checks, the last observed settings were `pad max edge m = 0`,
   `blades follow curves = off`, `bank percent = 0` and `bank max percent = 8`.
@@ -34,14 +34,27 @@ Last updated 2026-12-14 (late), Wave 0 code done, not yet installed or verified 
   closes the group owners panel (it kept the mouse free) and drops the old site's ground grid;
   ResetDesign clears the import/bake/clear-all state and LiveSticks' 2 s search throttle.
 
+### Wave 0: verified in game (2026-12-14, two sessions)
+
+- **Nearest hold colour** (`cd83749`): the first session showed the D11 on the red curve switching to the blue
+  dugout's level. The F8 dumps' `grade_hold area` matched the colour of the nearest *stick*. The game's
+  NearestColour (25c7 `+0x1172010`) is now hooked at its 3 calls (`bladehook.h`, test `bladenear_test`).
+  Second session: 3 of 3 hooked, 48,211 picks, 3,274 kept on the red road instead of the game's choice.
+- Marked ramp and one-step undo, verified by readback (RR4 ticked). Bank steps 0.5 to 8 % applied as asked.
+- The journal, F8 snapshots and `dev/evidence.py` report work end to end (152 entries, guided panel events).
+
 ### Wave 0: still open (needs the game)
 
-1. Install 0.8.3, set `playtest mode = guided`, play a short session with F8 captures, then
-   "review my testing session" (run `dev/evidence.py`). This is the plan's verification step.
-2. Undo after deleting a bend, after Clear All, and with the map open on a marked ramp;
-   selection after moves and undo; controls in a brand-new save (report not yet reproduced).
-3. Frame-time baseline with `playtest mode = benchmark` vs `off` (recording overhead), shared with
-   the wave 1 rendering owner.
+1. Undo after Clear All and after deleting a bend; selection after moves and undo; controls in a brand-new
+   save (report not yet reproduced).
+2. Frame-time baseline: same spot, `playtest mode = benchmark` vs `off`. Shared with the wave 1 rendering
+   owner. Sessions showed 67 to 82 fps and occasional 0.2 to 0.8 s frames: find their cause.
+3. Before wave 1: agree the shared interfaces (below), then launch Claude A, OpenAI A and Gemini A.
+   OpenAI hit its usage limit on 2026-12-14; check it has reset or reassign OpenAI A.
+
+Ramp feedback found in testing (a marked ramp looks the same before and after Num/; no warning when a ramp
+moves a stick ~13 m) is planned in [PLAN.md](PLAN.md) under P1 for Claude A, and applied ramps kept on the
+map and profile for OpenAI C.
 
 ### Integration responsibilities
 

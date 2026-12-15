@@ -145,7 +145,9 @@ Use a road of 6 or more sticks at different heights (e.g. Green), `stakeout from
 - [ ] RR3. Press **Num/** (`grade road`): only the sticks between G2 and G5 change, on an even slope from G2's
       height to G5's (check the marks on the slip or the map card; each is on a 0.02 m step). G2, G5 and every other
       stick keep their heights. The message names the range: `Green road G2 to G5 ramped ... : n stick(s) changed`.
-- [ ] RR4. **Num0** once puts every stick of that ramp back (one undo step).
+- [x] RR4. **Num0** once puts every stick of that ramp back (one undo step). 2026-12-14, 0.8.3 `cd83749`,
+      playtest journal `134417866024206957_22988` entries 48 and 51: Red R1 to R4 ramp (2 sticks), one undo restored
+      both, verified by reading the heights back.
 - [ ] RR5. Mark them the other way round (FROM at G5, TO at G2): Num/ gives the same heights as RR3.
 - [ ] RR6. **Ctrl+click** a stick: it becomes FROM; Ctrl+click another: TO; a third Ctrl+click starts again from
       FROM. A plain click only selects. Ctrl+click two sticks next to each other, Num/: "Ramp: no sticks between

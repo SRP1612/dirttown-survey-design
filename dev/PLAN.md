@@ -65,6 +65,12 @@ in scope for 0.9.0. Keep the paper survey style and preserve keyboard shortcuts 
   gestures outside drawing mode and show the active mode's controls.
 - **Live placement preview.** Show length, elevation, grade, bearing and cut/fill. Allow a lock on
   length, grade, elevation or bearing while placing the next point.
+- **Ramp: marked versus applied** (playtest 2026-12-14: a marked ramp looked the same before and after Num/).
+  Draw a marked range dashed with "press Num/ to ramp" and an **Apply ramp** button in the selection panel.
+  After applying, draw it solid with a check mark and its grade, and say the heights were verified by readback.
+- **Ramp: preview the change.** Label each stick the ramp will move with its change (for example +12.92 m).
+  When any stick would move more than about 3 m, the first Num/ or Apply only shows the plan and a second one
+  applies it. (The same session's ramp raised one stick almost 13 m.)
 - **First-person selection.** Highlight the stick closest to the crosshair, using player distance to
   break ties. Show selected properties on the slip. Offer rebindable Mouse4 to select, Mouse5 to clear,
   modifier + Mouse4 to cycle overlapping targets and modifier + wheel to adjust height. Check conflicts
@@ -124,14 +130,14 @@ Waves follow dependencies. The main thread coordinates integration and verificat
 
 | Wave | Agent | Scope and handoff |
 |---|---|---|
-| 1 | Claude A | #1 map layout, task tabs, panels, design manager, context menus, multiple selection and shared edit/history actions. Test input handling. |
+| 1 | Claude A | #1 map layout, task tabs, panels, design manager, context menus, multiple selection and shared edit/history actions, including the two ramp items under P1 (marked versus applied, change preview). Test input handling. |
 | 1 | OpenAI A | Map performance, layer timing, adaptive detail, contour visibility, caching and interaction benchmarks. |
 | 1 | Gemini A | #3 and #5 settings, layer preferences, binding hints and onboarding. Coordinate layout with Claude A. |
 | 2 | Claude B | Road and pad generation, snapping, junctions, live previews and constraints. Use shared actions for grouped undo and redo. |
 | 2 | OpenAI B | #2 and #4 ground sampling, quantities and completion. Test partial coverage and unchanged original estimates. |
 | 2 | Gemini B | First-person targeting, selection feedback, rebindable controls and radial editing. Test tap versus hold and vehicle input. |
 | 3 | Claude C | #7 validation report, connection checks and tests using agreed settings and vehicle limits. |
-| 3 | OpenAI C | #6 interactive profile sampling, chart, shared selection and elevation edits with undo. |
+| 3 | OpenAI C | #6 interactive profile sampling, chart, shared selection and elevation edits with undo. Keep applied ramps as labelled stretches (saved per save like curve radii, flagged when their sticks are edited later) on the profile and the map, and let the next ramp start from the last TO. |
 | 3 | Gemini C | #8 read-only Python preflight, sample designs, tests and Civil 3D guide examples. |
 | 4 | Claude reviewer | Review OpenAI's rendering benchmarks, coverage, volume baselines, grade tolerance and profile accuracy. |
 | 4 | OpenAI reviewer | Review Gemini's settings, onboarding, input conflicts, first-person selection and preflight file safety. |
