@@ -1455,6 +1455,21 @@ static void TestPenSnaps() {
     CHECK(g.st.pen.cands[0].kind == dtools::SnapKind::Grid && Near(g.st.pen.place.x, 10) && Near(g.st.pen.place.z, 10));
     }
 }
+// ---- R2 #3: the Lock buttons sit on the toolbar (the cursor off the map): they lock at the last on-map preview
+static void TestPenLockOffMap() {
+    Rig r; StartPen(r, "New road##pen1");
+    CHECK(r.Button("Lock Length##pl0") && !r.st.pen.locks.length && r.st.pen.note.find("Move the cursor on the map first") == 0);
+    CHECK(r.Button("Snap##psn") && !r.st.pen.snap);       // snapping off: the preview is the cursor point
+    r.Click(0, r.Px(5, 8));
+    r.Move(r.Px(15, 8));                                  // 10 m on
+    CHECK(Near(r.st.pen.place.length, 10, 0.2));
+    CHECK(r.Button("Lock Length##pl0"));                  // the mouse went to the toolbar: pen.place is empty there
+    CHECK(r.st.pen.locks.length && Near(r.st.pen.locks.lengthM, 10, 0.2));
+    r.Move(r.Px(15, 8)); r.Move(r.Px(30, -8));            // back on the map
+    CHECK(r.Button("Lock Bearing##pl3") && r.st.pen.locks.bearing);
+    CHECK(r.st.pen.locks.bearingDeg != 0 || r.st.pen.lastPlace.bearing == 0);
+}
+
 static void TestPenBlocked() {
     // continue Red (a road in use): a join back onto Red's own centreline is the same colour: refused with the reason, no point added
     {
@@ -1648,7 +1663,7 @@ int main() {
     TestLegendZoom(); TestLegendLocks();
     TestUndoRedo();
     TestRampPreview();
-    TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked();
+    TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLockOffMap();
     TestLoopRoad();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
