@@ -42,7 +42,9 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 The editing keys (Numpad 8, 2, 5, *, /, 4, 6, 0 and Ctrl+Numpad 4) work on the game's sticks, with `stakeout from = sticks`.
 
 On the map *(not yet tried in game)*: **Ctrl+click** two sticks of a road to mark RAMP FROM and TO for Numpad /.
-With **VEHICLE** on, **right-click** pins the design vehicle (again lets it go) and **Ctrl+mouse wheel** turns it.
+With **VEHICLE** on, **right-click** pins the design vehicle (again lets it go; in EDIT use **Shift+right-click**),
+**Ctrl+mouse wheel** turns it and **Ctrl+right-click** lines it up with the road again. The button beside VEHICLE
+picks the vehicle (click: next, right-click: the one before).
 
 The start state of blades follow curves and the banks' defaults are settings (`blades follow curves`, `bank percent`,
 `design speed kmh`, `bank max percent`, `bank runoff m` (0 = auto), `road width m`, see the player guide). The hold itself is the game's own **Hold grade** control.

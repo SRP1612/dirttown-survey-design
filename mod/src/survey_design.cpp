@@ -467,6 +467,15 @@ static double g_bankPct = 0, g_bankRunoff = 20, g_bankTan = 1, g_roadWidth = 6;
 // g_eMax %; "bank runoff m" 0 = each curve's runoff from the relative gradient (bank.h AutoRunoff)
 static double g_speed = 0, g_eMax = 8;
 static turn::Vehicle g_vehicle = turn::kPreset[0]; static turn::Grades g_grades;   // design vehicle, grade bands (turn.h)
+// the map's vehicle button: the preset it picked (saved with SetSetting too); "" = the setting's. A change to the
+// setting itself (the ini edited, or the write landing) drops it, so the ini still decides.
+static std::string g_vehicleIni, g_vehiclePick;
+static void MakeVehicle() {
+    const std::string ini = SettingStr("design vehicle");
+    if (ini != g_vehicleIni) { g_vehicleIni = ini; g_vehiclePick.clear(); }
+    g_vehicle = turn::Make(g_vehiclePick.empty() ? ini : g_vehiclePick, SettingNum("vehicle wheelbase m", 0), SettingNum("vehicle width m", 0),
+                           SettingNum("vehicle length m", 0), SettingNum("vehicle steer deg", 0));
+}
 static std::vector<bank::Surface> g_bank;                  // one per g_align entry (same order), rebuilt with it
 // a bend's key: the colour (or, for a design file, the feature) and the stick's id (or game number)
 static uint64_t BendKey(int area, size_t fi, const stake::P& q) {
@@ -2150,8 +2159,7 @@ static void Update(uintptr_t site) {
             g_bankRunoff = std::clamp(SettingNum("bank runoff m", 20), 0.0, 500.0);
             g_bankTan = std::clamp(SettingNum("bank runoff on tangent", 1), 0.0, 1.0);
             g_roadWidth = std::clamp(SettingNum("road width m", 6), 1.0, 50.0);
-            g_vehicle = turn::Make(SettingStr("design vehicle"), SettingNum("vehicle wheelbase m", 0), SettingNum("vehicle width m", 0),
-                                   SettingNum("vehicle length m", 0), SettingNum("vehicle steer deg", 0));
+            MakeVehicle();
             g_grades = turn::MakeGrades(SettingNum("grade ok percent", 10), SettingNum("grade max percent", 15));
             { std::string u = SettingStr("volume units"); for (auto& ch : u) ch = (char)tolower((unsigned char)ch); g_yd3 = u.find("yd") != std::string::npos || u.find("yard") != std::string::npos; }
         }
@@ -2913,6 +2921,14 @@ static void MapEdit(const mapview::MapEvent& e) {
     if (e.kind == mapview::MapEvent::Export) { ExportDesign(); return; }
     if (e.kind == mapview::MapEvent::ImportScan) { ScanImports(); return; }
     if (e.kind == mapview::MapEvent::Import) { ImportPick(e.stake); return; }
+    if (e.kind == mapview::MapEvent::Vehicle) {          // the preset button beside VEHICLE: the other sizes stay
+        if (e.area < 0 || e.area >= turn::kPresets) return;
+        const char* name = turn::kPreset[e.area].name;
+        const bool saved = ml->SetSetting && ml->SetSetting(MOD, "design vehicle", name) == 1;
+        g_vehiclePick = name; MakeVehicle();
+        Say("Design vehicle: %s%s", name, saved ? "" : " (this session: the settings file could not be written)");
+        return;
+    }
     if (e.kind == mapview::MapEvent::World) {
         if (e.area < 0 || e.area > 7) return;
         g_worldHide ^= 1u << e.area;

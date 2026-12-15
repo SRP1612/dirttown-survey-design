@@ -139,7 +139,8 @@ struct MapInput {
 // what the player did (MapState::events)
 struct MapEvent {
     enum Kind { None, Select, Move, Add, Delete, Clear, Folder, Export, Import, World, ImportScan,
-                MoveAll, ClearAll };                  // MoveAll: x, z = the offset; ClearAll: every colour
+                MoveAll, ClearAll, Vehicle };         // MoveAll: x, z = the offset; ClearAll: every colour
+    // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
     // show or hide in the world overlay
@@ -235,9 +236,10 @@ struct MapState {
     bool contours = true, proposed = true, tint = true, curves = true, tintOrig = false;
     bool bankPanel = false;                              // the superelevation diagram of the selected road
     bool vehicle = false;                                // VEHICLE: the design vehicle's footprint and turn circle at the cursor
-    bool vPinned = false; double vx = 0, vz = 0;         // ... pinned there (a right-click; again lets it go)
-    double vAngle = std::numeric_limits<double>::quiet_NaN();   // its heading (rad, game x toward z); NaN: along the nearest road
-    double vShown = 0;                                   // the heading it was last drawn at (pinning keeps it)
+    bool vPinned = false; double vx = 0, vz = 0;         // ... pinned there (a right-click, Shift+right-click in EDIT; again lets it go)
+    double vAngle = std::numeric_limits<double>::quiet_NaN();   // its heading (rad, game x toward z), turned by hand (Ctrl+wheel);
+                                                         // NaN: along the nearest road (Ctrl+right-click goes back to that)
+    double vShown = 0;                                   // the heading it was last drawn at
     bool grades = false;                                 // GRADES: each road / pad leg tinted works / at your own risk / too steep   // tintOrig: cut / fill vs the original ground
     int shade = 0;                                       // cut / fill style: 0 classic, 1 smooth (per-vertex), 2 bands
     int bandStep = 1;                                    // band / cut-fill contour step: 0 = 0.1, 1 = 0.25, 2 = 0.5 m
@@ -1269,11 +1271,22 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Tip("Superelevation diagram of the selected road: the cross-slope of its left and right edges along it, with the PC / PT and where each bank starts (level) and is full.");
             if (Tool("Vehicle##veh", st.vehicle, full, &used)) { st.vehicle = !st.vehicle; st.vPinned = false; st.vAngle = std::numeric_limits<double>::quiet_NaN(); }
             {
-                char tt[320];
+                char tt[400];
                 snprintf(tt, sizeof tt, "The design vehicle (%s) to scale at the cursor: its footprint and the circle it needs to turn round in. "
-                         "It lines up with the nearest road. Right-click pins it, right-click again lets it go; Ctrl+wheel turns it. "
-                         "Pick the vehicle in the settings (design vehicle).", VehicleOf(in).name);
+                         "It lines up with the nearest road. Right-click pins it, right-click again lets it go (in EDIT: Shift+right-click); "
+                         "Ctrl+wheel turns it, Ctrl+right-click lines it up with the road again. The button beside it picks the vehicle.", VehicleOf(in).name);
                 Tip(tt);
+            }
+            {                                              // the design vehicle: click for the next preset, right-click the one before
+                const int cur = std::max(0, turn::Find(VehicleOf(in).name));
+                char lab[48]; snprintf(lab, sizeof lab, "%s >##vp", turn::kPreset[cur].name);
+                int pick = -1;
+                if (Tool(lab, false, full, &used, "dump truck >")) pick = (cur + 1) % turn::kPresets;
+                else if (ImGui::IsItemHovered() && ImGui::IsMouseReleased(1)) pick = (cur + turn::kPresets - 1) % turn::kPresets;
+                if (pick >= 0) { MapEvent e{MapEvent::Vehicle}; e.area = pick; st.events.push_back(e); }
+                Tip("The design vehicle: click for the next one, right-click for the one before (haul truck, dump truck, loader, excavator, "
+                    "pickup, dozer). It is saved as the design vehicle setting. Your own sizes there (vehicle wheelbase m and the rest) still "
+                    "apply to whichever you pick.");
             }
             if (Tool("Grades##gr", st.grades, full, &used)) st.grades = !st.grades;
             {
@@ -1712,16 +1725,22 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
         if (held >= 0) hover = held;
-        if (st.edit && released && hov && hover < 0 && legendRow < 0 && ImGui::IsMouseReleased(1) && !io.MouseDown[0] && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k) {
+        // a right-click (not a right-drag, which pans). VEHICLE on: Ctrl+right-click lines the vehicle up with the road
+        // again (a pin stays put); Shift+right-click (any mode) or a plain one outside EDIT pins it / lets it go. EDIT: any
+        // other right-click off a stick adds one; with VEHICLE on, a Shift / Ctrl one never does.
+        const bool rclick = released && hov && legendRow < 0 && ImGui::IsMouseReleased(1) && !io.MouseDown[0] && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k;
+        const bool vehKey = st.vehicle && (io.KeyCtrl || io.KeyShift);
+        if (rclick && st.vehicle && io.KeyCtrl) st.vAngle = std::numeric_limits<double>::quiet_NaN();
+        else if (rclick && st.vehicle && (io.KeyShift || !st.edit)) {
+            if (st.vPinned) st.vPinned = false;            // a pin keeps the heading it has: along the road unless turned
+            else { st.vPinned = true; st.vx = P.X(mouse.x); st.vz = P.Z(mouse.y); }
+        }
+        if (st.edit && rclick && hover < 0 && !vehKey) {
             const double x = P.X(mouse.x), z = P.Z(mouse.y);
             float gy = 0; const bool g = in.ground && in.ground(float(x), float(z), &gy);
             MapEvent e{MapEvent::Add, hasSel ? in.selected : size_t(-1), x, z, g ? double(gy) : std::numeric_limits<double>::quiet_NaN()};
             e.area = st.addColour; e.road = st.addRoad;
             st.events.push_back(e);
-        }
-        if (!st.edit && st.vehicle && released && hov && legendRow < 0 && ImGui::IsMouseReleased(1) && !io.MouseDown[0] && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k) {
-            if (st.vPinned) st.vPinned = false;            // VEHICLE: a right-click pins it there, the next lets it go
-            else { st.vPinned = true; st.vx = P.X(mouse.x); st.vz = P.Z(mouse.y); if (!std::isfinite(st.vAngle)) st.vAngle = st.vShown; }
         }
         if (st.edit && hov && hover >= 0 && !st.drag.on && !st.all.on && ImGui::IsMouseReleased(2) && io.MouseDragMaxDistanceSqr[2] <= 16 * k * k)
             stickEvent(MapEvent::Delete, size_t(hover));       // middle-click a stick: pull it
@@ -1967,9 +1986,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             else show = false;
             if (show) {
                 double ang = st.vAngle;
-                if (!std::isfinite(ang)) {                 // along the nearest road, else the way you face, else east
+                if (!std::isfinite(ang)) {                 // along the nearest road, else (pinned) as it was, else the way you face, else east
                     double dx = 0, dz = 0;
                     if (NearestRoadDir(in, cx, cz, std::max(12.0, 30 * k / st.ppm), &dx, &dz)) ang = std::atan2(dz, dx);
+                    else if (st.vPinned) ang = st.vShown;
                     else if (!atMouse && in.headingOk) { const double h = in.heading * turn::kPi / 180; ang = std::atan2(-std::cos(h), std::sin(h)); }
                     else ang = 0;
                 }
@@ -2253,7 +2273,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
             ImGui::Dummy(ImVec2(size.x, std::floor(19 * k)));
 
-            char line[256] = "";
+            char line[400] = "";
             if (allShow) {
                 const Extent ex = SticksExtent(in.design);
                 if (!Inside(mouse, a, b)) snprintf(line, sizeof line, "MOVE ALL: let go out here to leave the design where it is");
@@ -2299,7 +2319,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                   RampName(rf, st.ramp.from ? st.ramp.from : st.ramp.to).c_str(), st.ramp.from ? "end" : "start");
                 }
                 std::string veh;                           // VEHICLE on: what the drawing means, and its mouse keys
-                if (st.vehicle && !st.edit) veh = turn::Describe(VehicleOf(in)) + (st.vPinned ? "  -  right-click lets it go" : "  -  right-click pins it, Ctrl+wheel turns it");
+                const char* back = std::isfinite(st.vAngle) ? ", Ctrl+right-click follows the road again" : "";
+                if (st.vehicle && !st.edit)
+                    veh = turn::Describe(VehicleOf(in)) + (st.vPinned ? "  -  right-click lets it go, Ctrl+wheel turns it" : "  -  right-click pins it, Ctrl+wheel turns it") + back;
+                else if (st.vehicle && !st.moveAll)        // EDIT: a plain right-click adds a stick, so the vehicle takes Shift
+                    veh = std::string("EDIT: drag to move, right-click adds, middle-click removes  -  VEHICLE: Shift+right-click ") +
+                          (st.vPinned ? "lets it go" : "pins it") + ", Ctrl+wheel turns it" + back;
                 snprintf(line, sizeof line, "%s%s%s", state, *state ? "  -  " : "",
                          !veh.empty() ? veh.c_str() : st.edit ? (st.moveAll ? "MOVE ALL: drag anywhere to move the whole design (heights kept), right-click or Esc cancels, Num0 undoes"
                                                : "EDIT: drag to move, Alt+drag moves the whole design, right-click adds, middle-click or Delete removes, Num0 undoes")

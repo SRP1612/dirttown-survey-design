@@ -246,7 +246,8 @@ Open the map (**Ctrl+M**) and click a colour's **swatch** in the legend. Click i
 | Zoom (about the cursor) | Mouse wheel |
 | Select a stick | Click it |
 | Mark a ramp on a road | **Ctrl+click** two sticks of the road (see [Ramping part of a road](#ramping-part-of-a-road-ramp)) |
-| Pin or turn the design vehicle | With **Vehicle** on: **right-click** pins it, **Ctrl+wheel** turns it |
+| Pin or turn the design vehicle | With **Vehicle** on: **right-click** pins it (in **EDIT**: **Shift+right-click**), **Ctrl+wheel** turns it, **Ctrl+right-click** lines it up with the road again |
+| Pick the design vehicle | The button beside **Vehicle** (e.g. **HAUL TRUCK >**): click for the next, right-click for the one before |
 | Close the map | **Ctrl+M** or the **X** |
 
 The line under the map reads out position and ground height at the cursor, plus original ground, design and cut or fill where they apply. Contours fill in over about a second as the mod reads the terrain.
@@ -430,7 +431,14 @@ bend (**R min**) and the turning circle, e.g. `haul truck 8.0 x 2.9 m, R min 7.0
 
 - It lines up with the nearest road. With the cursor off the map, it stands where you are.
 - **Right-click** pins it where it is (the label says `(pinned)`); right-click again lets it go. **Ctrl+wheel**
-  turns it, 15° a notch. In **EDIT** mode a right-click adds a stick instead.
+  turns it, 15° a notch. Once turned it keeps that heading; **Ctrl+right-click** lines it up with the road again
+  (a pinned one stays where it is). The line under the map says so while it is turned.
+- In **EDIT** mode a plain right-click adds a stick, as always. Use **Shift+right-click** to pin the vehicle or
+  let it go there; Ctrl+wheel and Ctrl+right-click work as above. None of them touch the sticks.
+- The button beside **Vehicle** shows the design vehicle (e.g. **HAUL TRUCK >**). Click it for the next preset,
+  right-click for the one before. It saves your pick as the `design vehicle` setting, so it is kept next time;
+  editing the setting in the ini still works too. Your own sizes (`vehicle wheelbase m` and the rest, below) apply
+  to whichever preset you pick.
 - Every bend tighter than its R min gets a **red ring** on the map with e.g. `R 6.0 < 7.0 min`. In the world that
   bend's label turns red and ends `< R min 7.0`. The stick card's **VEHICLE** row says the same, or how much wider
   the road should be on the bend for the rear wheels, which cut inside it (e.g. `widen 0.3 m for the haul truck`).
@@ -1032,7 +1040,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `fill slope` | `2` | 0 = none, or run:rise | Side slope from a road shoulder or pad edge down to the ground where the design is above it |
 | `slope reach m` | `15` | m | How far past the edge a side slope is followed; one that has not met the ground by then is left short (volumes say so) |
 | `road width m` | `6` | 1–50 m | Banked road width. Drives the drawn edges, the **bake** width, **auto runoff** and the "outside +x cm" figures (not drawing only) |
-| `design vehicle` | `haul truck` | haul truck, dump truck, loader, excavator, pickup, dozer (or 1–6) | The machine the map's **Vehicle** button draws to scale and checks bends against. Sizes from the game's own machine files |
+| `design vehicle` | `haul truck` | haul truck, dump truck, loader, excavator, pickup, dozer (or 1–6) | The machine the map's **Vehicle** button draws to scale and checks bends against. Sizes from the game's own machine files. The button beside **Vehicle** on the map changes it too |
 | `vehicle wheelbase m` | `0` | m, 0 = preset | Front axle to rear axle |
 | `vehicle width m` | `0` | m, 0 = preset | Overall width |
 | `vehicle length m` | `0` | m, 0 = preset | Overall length |

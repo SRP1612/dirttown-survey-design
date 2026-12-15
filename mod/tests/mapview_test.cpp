@@ -83,17 +83,24 @@ struct Rig {
     void Press(ImGuiKey key) { Key(key, true); Key(key, false); }
     void Shift(bool down) { ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, down); Key(ImGuiKey_LeftShift, down); }
 
+    void Ctrl(bool down) { ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, down); Key(ImGuiKey_LeftCtrl, down); }
+
     // a toolbar button, found by moving the mouse over the toolbar until ImGui says it is the hovered item
-    bool Button(const char* label) {
+    bool Hover(const char* label) {
         ImGuiWindow* w = ImGui::FindWindowByName("##survey_design_map");
         if (!w) return false;
         const ImGuiID id = w->GetID(label);
         for (float y = w->Pos.y + 2; y < st.canvasMin.y; y += 6)
             for (float x = w->Pos.x + 2; x < w->Pos.x + w->Size.x; x += 6) {
                 Move(ImVec2(x, y));
-                if (GImGui->HoveredId == id) { Button(0, true); Button(0, false); Frame(); return true; }
+                if (GImGui->HoveredId == id) return true;
             }
         return false;
+    }
+    bool Button(const char* label) {
+        if (!Hover(label)) return false;
+        Button(0, true); Button(0, false); Frame();
+        return true;
     }
 
     size_t Count(MapEvent::Kind k) const { size_t n = 0; for (auto& e : log) if (e.kind == k) n++; return n; }
@@ -494,6 +501,11 @@ static void TestVehicle() {
     CHECK(r.st.ppm > ppm * 1.1);
     r.View(); r.Frame();
 
+    r.Ctrl(true); r.Click(1, r.Px(30, 8)); r.Ctrl(false);   // Ctrl+right-click: along the road again, the pin stays
+    CHECK(std::isnan(r.st.vAngle) && Near(std::fabs(r.st.vShown), 0, 1e-6));
+    CHECK(r.st.vPinned && Near(r.st.vx, r.WX(p)) && Near(r.st.vz, r.WZ(p)));
+    CHECK(r.log.empty());
+
     r.Click(1, r.Px(10, 8));                             // right-click again lets it go
     CHECK(!r.st.vPinned);
     const double cx = r.st.cx;
@@ -504,7 +516,48 @@ static void TestVehicle() {
     r.st.edit = true; r.Frame();                          // EDIT: a right-click adds, as before
     r.Click(1, r.Px(10, 8));
     CHECK(r.Count(MapEvent::Add) == 1 && !r.st.vPinned);
+    r.Clear();
+
+    // EDIT: Shift+right-click pins and lets go, Ctrl+wheel turns, Ctrl+right-click lines up again; none of it adds,
+    // moves or deletes a stick (on a stick or off one)
+    const ImVec2 q = r.Px(10, 8), onStick = r.Px(20, 0);
+    r.Shift(true); r.Click(1, q); r.Shift(false);
+    CHECK(r.st.vPinned && Near(r.st.vx, r.WX(q)) && Near(r.st.vz, r.WZ(q)));
+    r.Ctrl(true);
+    ImGui::GetIO().AddMouseWheelEvent(0, 1); r.Frame();
+    CHECK(Near(r.st.vAngle, turn::kPi / 12, 1e-6));
+    r.Click(1, onStick);
+    r.Ctrl(false);
+    CHECK(std::isnan(r.st.vAngle) && r.st.vPinned);
+    r.Shift(true); r.Click(1, onStick); r.Shift(false);
+    CHECK(!r.st.vPinned);
+    r.Shift(true); r.Click(1, onStick); r.Shift(false);   // pins on a stick too
+    CHECK(r.st.vPinned);
+    CHECK(r.log.empty());                                // no Add, Move, Delete or Select
+    r.Click(1, r.Px(10, 8));                             // a plain right-click still adds, and leaves the pin alone
+    CHECK(r.Count(MapEvent::Add) == 1 && r.log.size() == 1 && r.st.vPinned);
+    r.st.vehicle = false; r.Clear();                     // VEHICLE off: Shift / Ctrl+right-click add as before
+    r.Shift(true); r.Click(1, r.Px(10, 12)); r.Shift(false);
+    r.Ctrl(true); r.Click(1, r.Px(10, 14)); r.Ctrl(false);
+    CHECK(r.Count(MapEvent::Add) == 2);
+    r.st.vehicle = true; r.st.vPinned = false;
     r.st.edit = false; r.Clear();
+
+    // the preset button beside VEHICLE: a click asks for the next, a right-click for the one before (the mod then
+    // hands the map that vehicle)
+    CHECK(r.Button("haul truck >##vp"));
+    CHECK(r.Count(MapEvent::Vehicle) == 1 && r.log.back().area == 1);
+    r.in.vehicle = &turn::kPreset[1]; r.Clear(); r.Frame();
+    CHECK(r.Button("dump truck >##vp"));
+    CHECK(r.Count(MapEvent::Vehicle) == 1 && r.log.back().area == 2);
+    r.Clear();
+    CHECK(r.Hover("dump truck >##vp"));
+    r.Button(1, true); r.Button(1, false); r.Frame();
+    CHECK(r.Count(MapEvent::Vehicle) == 1 && r.log.back().area == 0);
+    r.in.vehicle = &turn::kPreset[5]; r.Clear(); r.Frame();   // the last wraps round to the first
+    CHECK(r.Button("dozer >##vp"));
+    CHECK(r.Count(MapEvent::Vehicle) == 1 && r.log.back().area == 0);
+    r.in.vehicle = nullptr; r.Clear(); r.Frame();
 
     CHECK(r.Button("Grades##gr"));                       // GRADES and a vehicle that can't make the bends: draws, reports nothing
     CHECK(r.st.grades);

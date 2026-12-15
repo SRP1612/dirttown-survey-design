@@ -81,9 +81,21 @@ Uses the presets as built (the game's machine sizes).
 - [ ] VM7. **Pin and turn.** Right-click pins it (label says "(pinned)"); the mouse moves freely; right-click again
       lets it go. Ctrl+wheel turns it 15 degrees a notch and does not zoom; the wheel alone still zooms. A
       right-drag still pans and does not pin. In EDIT a right-click still adds a stick (no pin).
+- [ ] VM7a. **Back to the road.** Ctrl+wheel the vehicle round: the line under the map adds "Ctrl+right-click
+      follows the road again". Ctrl+right-click: it lines up with the nearest road again and the note goes. Pinned
+      and turned: Ctrl+right-click lines it up but it stays where it is pinned. Pin, then right-click to let it go:
+      it still follows the roads (pinning no longer freezes its heading).
+- [ ] VM7b. **Pin in EDIT.** EDIT and VEHICLE on: Shift+right-click pins it (no new stick), again lets it go, also
+      with the cursor on a stick. Ctrl+wheel and Ctrl+right-click turn / line it up, no stick changes. A plain
+      right-click still adds a stick. The EDIT line under the map names Shift+right-click.
 - [ ] VM8. **Settings.** `design vehicle` = loader / excavator / 2 / dump: the label and sizes change within a
       second. `vehicle length m = 12`: the footprint gets longer; back to 0: the preset's size again. Excavator and
       `dozer` (6): "turns on the spot", no axles, two track lines; the dozer is 4.1 m wide (its blade).
+- [ ] VM8a. **Vehicle button.** The button beside VEHICLE says e.g. HAUL TRUCK >. Click: DUMP TRUCK, LOADER ...
+      DOZER, then back to HAUL TRUCK; right-click goes back one. The footprint, labels, red bend rings and the stick
+      card change at once, a toast names it, and `design vehicle` in mod_configs\survey_design.ini now holds it (kept
+      after a restart). Edit the ini to another preset: the map follows within a second. With `vehicle length m = 12`
+      every preset picked is 12 m long.
 - [ ] VM9. **Too-tight bends.** A road bend with curve radius 6 (Ctrl+Num2) and the haul truck: a red ring and
       "R 6.0 < 7.0 min" on the map; the stick card has VEHICLE "R 6.0 under the haul truck's 7.0: too tight" (red).
       In the world (Ctrl+O, the road focused) the bend's label is red with "< R min 7.0". Radius 15: no flag; the

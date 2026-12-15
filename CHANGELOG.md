@@ -18,6 +18,11 @@
   machine sizes are the game's own (hauler, hook truck, wheel loader, excavator, pickup and a new **dozer**
   preset), read from its machine files; the haul truck is articulated, as in the game. Grade limits are still first
   guesses.
+- **Vehicle fixes (#12, from the first try):** **Ctrl+right-click** lines a hand-turned vehicle up with the road
+  again (a pin stays put); pinning no longer freezes its heading. In EDIT, **Shift+right-click** pins it or lets it
+  go, so it no longer needs EDIT off and never adds a stick; a plain right-click still adds one. A new button beside
+  **Vehicle** picks the design vehicle (click: next, right-click: back) and saves it as the `design vehicle` setting;
+  the four `vehicle ... m/deg` sizes still apply to whichever you pick.
 - **Undo (#7):** the number of steps is the setting `undo steps` (default 50, up to 500). Undo no longer loses a
   step when pressed while the game's sticks are briefly not found. The history clears when another save opens.
 - **Frame rate:** the mod no longer rebuilds the live sticks' design, the road curves, banks and the proposed
