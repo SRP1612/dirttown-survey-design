@@ -888,3 +888,20 @@ Lock a colour: right-click its name in the map legend, or "Lock <colour>" in a s
 - [ ] R2-14 First person: Mouse5 cycles to the second target; stand still and let the camera sway: the target stays.
       Turn about 2 degrees or more: it goes back to the nearest.
 - Row 1 (ImGui context crash) is fixed on `w5/imgui-context`, not here.
+
+## Wave 5: profile arc chainage (branch `w5/profile-arc`; built + unit-tested, not yet tried in game)
+
+With road curves on, the PROFILE panel runs along the curved centreline (as volumes and the cut/fill overlay do), not
+stick-to-stick chords. Curves off: as before.
+
+- [ ] PA-1. A road with one sharp bend (radius 15): the chart's length is shorter than the sum of the legs, and the
+      chainage at the far stick matches the distance along the yellow curve path on the map.
+- [ ] PA-2. The proposed line on the chart follows the overlay's design height through the bend (no step at the PC or
+      PT); a bend's stick marker sits at the middle of its arc. Dragging a marker / +/- still changes that stick (one undo).
+- [ ] PA-3. Change a bend's radius (Num8 / Num2): the chart's length and the bend stick's chainage update.
+- [ ] PA-4. A loop road: stick 1 at 0 and again at the end, sticks in order round it; a ramp stretch from R1 shades
+      from 0 (LP-8 still holds).
+- [ ] PA-6. A road tied to another road (its end on the other one's side): the chart starts at the tie (stick 1 a little
+      way in, on its arc), like the yellow path on the map.
+- [ ] PA-7. A road that doubles back close past one of its own bend sticks: the markers stay in order and on their bends.
+- [ ] PA-5. Road curves off (setting): the chart is the old stick-to-stick one (length = sum of legs).

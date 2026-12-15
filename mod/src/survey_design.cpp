@@ -4002,7 +4002,9 @@ static void MapFrame(uintptr_t site, const Hud& h) {
                 uint64_t nowSig=DesignSig();
                 for (const auto& q : g_design.f[fi].pts) { nowSig ^= q.id; nowSig *= 1099511628211ull; }
                 if (!valid || sig!=nowSig || gen!=g_map.groundGen || feature!=fi || area!=g_design.f[fi].area || cachedSite!=uint64_t(site) || egRev!=g_egRev || egOn!=g_egOn || egData!=g_eg.Result().y.data()) {
-                    cached=profile::Build(g_design.f[fi], in.original, in.ground);
+                    const bank::Surface* surf=nullptr;                       // curves on: chainage along the arcs, as volumes / the overlay
+                    for (const auto& bs : g_bank) if (bs.feature==fi && !bs.el.empty()) surf=&bs;
+                    cached=profile::Build(g_design.f[fi], in.original, in.ground, 2, surf);
                     sig=nowSig; gen=g_map.groundGen; feature=fi; area=g_design.f[fi].area; cachedSite=uint64_t(site); egRev=g_egRev; egOn=g_egOn; egData=g_eg.Result().y.data(); valid=true;
                 }
                 in.profileRoad=&cached; in.profileFeature=fi; in.profileArea=area;
