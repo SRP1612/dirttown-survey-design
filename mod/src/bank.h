@@ -296,8 +296,9 @@ inline std::vector<Tick> Ticks(const Surface& s, double every) {
     if (!(s.e > 0) || s.cv.empty() || !(every > 0.05)) return out;
     double lo = 1e300, hi = -1e300;
     for (auto& c : s.cv) if (c.e > 0) { lo = std::min(lo, c.sLevelIn); hi = std::max(hi, c.sLevelOut); }
-    lo = std::max(lo, 0.0); hi = std::min(hi, s.total);         // the drawn road ends at its end sticks
-    for (double st = lo; st <= hi + 1e-9; st += every) {
+    if (s.closed && s.total > 0) { lo = 0; hi = std::nextafter(s.total, 0.0); }
+    else { lo = std::max(lo, 0.0); hi = std::min(hi, s.total); }
+    for (double st = lo; s.closed ? st < s.total : st <= hi + 1e-9; st += every) {
         double full = 0;
         const double q = Cross(s, st, &full);
         if (std::fabs(q) < 1e-6 || !(full > 0)) continue;
