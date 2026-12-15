@@ -1,3 +1,4 @@
+#include "settings_spec.h"
 #include "map_perf.h"
 #include <unordered_map>
 // mapview.h - the survey_design mod's MAP WINDOW: a plan view on the loader's paper with existing-ground contours,
@@ -126,6 +127,7 @@ inline double NextTolerance(double value) { int cm = int(std::round(value * 100)
 inline bool MissingCoverage(const vol::Totals& t) { return t.missing > 0; }
 
 struct MapInput {
+    settings_spec::Values settings;
     const vol::Report* originalVolumes = nullptr;
     const vol::Report* currentVolumes = nullptr;
     bool volumesReady = false;
@@ -363,6 +365,7 @@ struct MapState {
     float legendBox = 0;                                 // the swatch column's right edge (a click left of it: show / hide)
     bool importOpen = false;                             // the IMPORT panel
     bool importAll = false;                              // ... lists every file, not only the last 7 days'
+    bool settingsOpen = false;
     bool helpOpen = false;                               // the HOW TO SHARE slip
     int clearArm = -1; double clearUntil = 0;           // CLEAR pressed once for this colour, until this time            // edit mode: the colour a right-click adds to (-1: the selected stick's)
     double snapDist = 3;                                 // metres: Shift-drag snaps to a ring this near
@@ -1674,6 +1677,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 Tip("Step by step: how to send your design to a friend, and how to plant one a friend sent you.");
                 EndToolMenu();
             }
+            if (Tool("Settings", st.settingsOpen, full, &used)) st.settingsOpen = !st.settingsOpen;
+            Tip("Change units, road, pad, slope and vehicle settings in game (saved to the mod's settings file).");
             if (BeginToolMenu("Layers  v###mlay", "##m_layers", false, full, &used, menuW)) {
                 const float full = menuW; float used = 0;
                 ToolGroup("GROUND", full, &used, true);
@@ -2028,6 +2033,31 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     Tip("Drop the drawing (Esc); again to leave the tool.");
                 }
             ToolIndent() = 0;
+        }
+
+        if (st.settingsOpen) {
+            Rule();
+            BeginSlip("##settings", std::floor(260 * k));
+            for (const char* group : {"Units & HUD", "Roads & Banking", "Slopes & Pad trimming", "Grades & Vehicle"}) {
+                if (ImGui::CollapsingHeader(group)) {
+                    for (const auto& spec : settings_spec::kSettings) {
+                        if (strcmp(spec.group, group) != 0) continue;
+                        ImGui::PushID(spec.name);
+                        char value[128]; const std::string current = settings_spec::CurrentValueString(spec.name, in.settings);
+                        snprintf(value, sizeof value, "%s", current.c_str());
+                        ImGui::TextUnformatted(spec.label); if (spec.experimental) { ImGui::SameLine(); ImGui::TextUnformatted("[Experimental]"); }
+                        Tip(spec.help);
+                        ImGui::SetNextItemWidth(160 * k);
+                        if (ImGui::InputText("##value", value, sizeof value, ImGuiInputTextFlags_EnterReturnsTrue)) {
+                            MapEvent e{MapEvent::Setting}; e.name = spec.name; e.value = value; st.events.push_back(e);
+                        }
+                        Tip(spec.help);
+                        ImGui::PopID();
+                    }
+                }
+            }
+            ImGui::TextUnformatted("Enter a value and press Enter to apply.");
+            EndSlip();
         }
 
         // ---- the HOW TO SHARE slip: plain steps for sending a design and planting one

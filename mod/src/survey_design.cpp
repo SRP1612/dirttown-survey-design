@@ -1,3 +1,4 @@
+#include "fpselect.h"
 // survey_design.cpp - Survey and Design: a code mod for the Dirt Town Mod Loader 3.0.
 //
 //   HUD slip (top left):   E / N / elevation of the ground where you are, a compass tape and survey state.
@@ -2233,19 +2234,24 @@ static void BendBankStep(size_t fi, size_t pi, bool up) {
         return;
     }
 }
-static void EditKeys(bool have, const double* pos) {
+static void EditKeys(bool have, const double* pos, int action = 0) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
-    const bool up = ml->KeyPressed(MOD, "raise stake") && !ctrlDown, down = ml->KeyPressed(MOD, "lower stake") && !ctrlDown;
-    const bool level = ml->KeyPressed(MOD, "level colour"), grade = ml->KeyPressed(MOD, "grade road"), undo = ml->KeyPressed(MOD, "undo edit");
-    const bool here = ml->KeyPressed(MOD, "move stake here") && !ctrlDown, snap = ml->KeyPressed(MOD, "snap to curve") && !ctrlDown;   // Ctrl+Num6 is the bake
-    const bool rup = ml->KeyPressed(MOD, "curve radius up"), rdn = ml->KeyPressed(MOD, "curve radius down");
-    // Ctrl+Num9 / Ctrl+Num3: the loader lets a Ctrl+ key fire with Shift held too, so Shift is checked here
+    const bool up = action == 1 || (!action && ml->KeyPressed(MOD, "raise stake") && !ctrlDown);
+    const bool down = action == 2 || (!action && ml->KeyPressed(MOD, "lower stake") && !ctrlDown);
+    const bool level = action == 6 || (!action && ml->KeyPressed(MOD, "level colour"));
+    const bool grade = action == 7 || (!action && ml->KeyPressed(MOD, "grade road"));
+    const bool undo = !action && ml->KeyPressed(MOD, "undo edit");
+    const bool here = action == 5 || (!action && ml->KeyPressed(MOD, "move stake here") && !ctrlDown);
+    const bool snap = !action && ml->KeyPressed(MOD, "snap to curve") && !ctrlDown;
+    const bool rup = action == 3 || (!action && ml->KeyPressed(MOD, "curve radius up"));
+    const bool rdn = action == 9 || (!action && ml->KeyPressed(MOD, "curve radius down"));
     const bool shiftDown = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-    const bool bup = ml->KeyPressed(MOD, "curve bank up") && !shiftDown, bdn = ml->KeyPressed(MOD, "curve bank down") && !shiftDown;
-    const bool place = ml->KeyPressed(MOD, "place curve sticks");
-    const bool bakeK = ml->KeyPressed(MOD, "bake bank to pad") && !shiftDown;
-    const bool del = ml->KeyPressed(MOD, "delete stake");
-    const bool edgeK = ml->KeyPressed(MOD, "snap to edge") && !shiftDown;   // Ctrl+Num4 (plain Num4 is move here)
+    const bool bup = action == 4 || (!action && ml->KeyPressed(MOD, "curve bank up") && !shiftDown);
+    const bool bdn = action == 10 || (!action && ml->KeyPressed(MOD, "curve bank down") && !shiftDown);
+    const bool place = !action && ml->KeyPressed(MOD, "place curve sticks");
+    const bool bakeK = !action && ml->KeyPressed(MOD, "bake bank to pad") && !shiftDown;
+    const bool del = (action == 8) || (!action && (ml->KeyPressed(MOD, "delete stake")));
+    const bool edgeK = !action && ml->KeyPressed(MOD, "snap to edge") && !shiftDown;   // Ctrl+Num4 (plain Num4 is move here)
     const bool undoK = undo && !ctrlDown;                     // Ctrl+Num0 is delete
     if (!(up || down || level || grade || undoK || here || snap || edgeK || rup || rdn || bup || bdn || place || bakeK || del) || g_typing) return;
     if (undoK && !(rup || rdn || bup || bdn)) {                // undo needs no selected stake
@@ -2796,6 +2802,7 @@ static void Update(uintptr_t site) {
         const size_t fi = sfi, pi = spi;
         const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
         snprintf(g_hud.stakeName, sizeof g_hud.stakeName, "%s %zu/%zu", ft.name.c_str(), q.n ? size_t(q.n) : pi + 1, ft.pts.size());
+        { char id[24]; snprintf(id, sizeof id, "  ID %u", q.id); strncat_s(g_hud.stakeName, id, _TRUNCATE); }
         g_hud.sx = q.x; g_hud.sz = q.z; g_hud.sy = q.y;
         if (have) {
             double dx = q.x - p[0], dz = q.z - p[2];
@@ -3370,7 +3377,8 @@ static void KeysCard(float x, float y) {
 
 // ------------------------------------------------------------------ the map window (mapview.h): plan view, contours,
 // design, curves, sticks; a click selects a stake. The mouse is freed while it is open.
-static void MapMouse() { const bool want = g_mapOpen || mpown::PanelOpen(); if (want != g_mapFree) { g_mapFree = want; ml->FreeMouse(MOD, want ? 1 : 0); } }
+static bool g_fpOpen = false;
+static void MapMouse() { const bool want = g_mapOpen || mpown::PanelOpen() || g_fpOpen; if (want != g_mapFree) { g_mapFree = want; ml->FreeMouse(MOD, want ? 1 : 0); } }
 // the sticks a batch event names, as they are now: found by (colour, id), never by index; locked colours left out
 static std::vector<selection::Found> BatchSticks(const std::vector<selection::StickRef>& refs, unsigned locked, int* lockedOut = nullptr) {
     std::vector<selection::Found> f = selection::Resolve(g_design, refs), out;
@@ -3534,12 +3542,31 @@ static void ApplyRamp() {
     (void)fi;
     GradeRoad(*road, road->name.empty() ? '?' : road->name[0]);
 }
+static settings_spec::Values SettingsSnapshot() {
+    settings_spec::Values v;
+    v.volumeUnits = g_yd3 ? "yd3" : "m3";
+    v.hudCorner = settings_spec::kHudCorners[g_corner];
+    v.editStep = std::clamp(std::round(SettingNum("edit step", .1) / .02) * .02, .02, 5.0);
+    v.undoSteps = int(g_undo.Cap()); v.roadHalfWidth = g_roadHalf; v.roadWidthM = g_roadWidth;
+    v.roadCurves = g_curves; v.curveRadius = g_curveR; v.curveStickSpacing = g_curveSpacing;
+    v.bladesFollowCurves = g_follow; v.bankPercent = g_bankPct; v.bankMaxPercent = g_eMax;
+    v.designSpeedKmh = g_speed; v.bankRunoffM = g_bankRunoff; v.bankRunoffOnTangent = g_bankTan;
+    v.cutSlope = g_cutSlope; v.fillSlope = g_fillSlope; v.slopeReachM = g_slopeReach; v.padMaxEdgeM = g_padMaxEdge;
+    v.gradeOkPercent = g_grades.okPct; v.gradeMaxPercent = g_grades.maxPct;
+    v.designVehicle = g_vehiclePick.empty() ? SettingStr("design vehicle") : g_vehiclePick;
+    return v;
+}
 // a setting the map asks for (INTERFACES.md section 4): written, read back at once, and said
 static void ApplySetting(const std::string& name, const std::string& value) {
-    if (name.empty() || value.empty() || name.size() > 64 || value.size() > 64) { Say("Setting: nothing to change"); return; }
-    const bool saved = ml->SetSetting && ml->SetSetting(MOD, name.c_str(), value.c_str()) == 1;
-    g_nextSettings = 0;                                       // the 1 s refresh block reads the globals again
-    Say("%s = %s%s", name.c_str(), value.c_str(), saved ? "" : " (not saved: the game refused it)");
+    if (name.size() > 64 || value.size() > 64) { Say("Setting refused: name or value too long"); return; }
+    const auto result = settings_spec::ValidateSetting(name, value, SettingsSnapshot());
+    if (!result.ok) { Say("Setting refused: %s", result.message.c_str()); return; }
+    const auto* spec = settings_spec::FindSpec(name);
+    const bool saved = ml->SetSetting && ml->SetSetting(MOD, spec->name, result.normalizedValue.c_str()) == 1;
+    if (!saved) { Say("Setting refused by game: %s", spec->name); return; }
+    g_nextSettings = 0;
+    if (result.clamped) Say("%s", result.message.c_str());
+    else Say("%s = %s", spec->name, result.normalizedValue.c_str());
 }
 // the map's EDIT mode: drag a stick to move it, right-click to add one (selected stick's colour), DELETE to pull one
 static void MapEdit(const mapview::MapEvent& e) {
@@ -3636,6 +3663,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         double p[3] = {}; const bool have = ml->PlayerPos(site, p) != 0;
         DtMap m{}; const bool rect = DtMapRect(site, &m);
         mapview::MapInput in;
+        in.settings = SettingsSnapshot();
         in.originalVolumes = &g_vol.Result(); in.currentVolumes = &g_volCurrent.Result();
         in.volumesReady = g_volOn && g_vol.Done() && g_volCurrent.Done();
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
@@ -3798,6 +3826,82 @@ static void MeasureSession(double frame, double update, double draw) {
         w = {}; session::costs = {};
     }
 }
+
+static fpselect::Hold g_fpHold;
+static fpselect::Ref g_fpTarget{-1, 0};
+static ImVec2 g_fpCentre;
+static bool g_fpCycleHeld = false, g_fpCycleLatch = false;
+static fpselect::Vec g_fpLastForward{0,0,0};
+static void FirstPerson(uintptr_t site) {
+    ImGuiIO& io = ImGui::GetIO();
+    const bool enabled = !g_mapOpen && !mpown::PanelOpen() && !io.WantCaptureMouse && !g_typing;
+    const bool select = ml->KeyHeld(MOD, "select target") != 0;
+    const bool cycle = ml->KeyHeld(MOD, "cycle target") != 0;
+    const bool clear = ml->KeyPressed(MOD, "clear target") != 0;
+    View v;
+    std::vector<fpselect::Candidate> candidates;
+    if (enabled && MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v)) {
+        std::vector<fpselect::Point> points;
+        for (const auto& ft : g_design.f) if (ft.area >= 0)
+            for (const auto& q : ft.pts) points.push_back({{ft.area, q.id}, {q.x, q.y, q.z}});
+        candidates = fpselect::Targets(points, {v.e[0],v.e[1],v.e[2]}, {v.f[0],v.f[1],v.f[2]}, 0.12);
+    }
+    const bool movedAim = candidates.empty() || std::fabs(v.f[0]-g_fpLastForward.x) + std::fabs(v.f[1]-g_fpLastForward.y) + std::fabs(v.f[2]-g_fpLastForward.z) > 0.002;
+    if (!candidates.empty()) g_fpLastForward = {v.f[0],v.f[1],v.f[2]};
+    if (candidates.empty()) g_fpTarget = {-1,0};
+    else if (cycle && !g_fpCycleHeld) g_fpTarget = fpselect::Cycle(candidates, g_fpTarget);
+    else if (movedAim || std::none_of(candidates.begin(), candidates.end(), [](const auto& c) { return c.ref == g_fpTarget; })) g_fpTarget = candidates.front().ref;
+    g_fpCycleHeld = cycle;
+    if (cycle) g_fpCycleLatch = true;
+    if (!select && !cycle) g_fpCycleLatch = false;
+    auto choose = [&]() {
+        size_t i = 0;
+        for (const auto& ft : g_design.f) for (const auto& q : ft.pts) {
+            if (ft.area == g_fpTarget.area && q.id == g_fpTarget.id) { g_stake = i; g_pickArea = ft.area; g_pickId = q.id; return; }
+            ++i;
+        }
+    };
+    if (enabled && clear) { g_stake = kNoStake; g_pickArea = -1; Say("No stake selected"); }
+    int sector = -1;
+    if (g_fpOpen) {
+        const float dx = io.MousePos.x-g_fpCentre.x, dy = io.MousePos.y-g_fpCentre.y;
+        if (std::isfinite(dx) && std::isfinite(dy) && dx*dx+dy*dy > 28*28) {
+            double a = std::atan2(double(dy), double(dx)) + 3.141592653589793/2 + 3.141592653589793/8;
+            if (a < 0) a += 2*3.141592653589793;
+            sector = int(a / (3.141592653589793/4)) % 8;
+        }
+    }
+    auto gesture = g_fpHold.Update(select && !g_fpCycleLatch, GetTickCount64()/1000.0, 0.30, enabled && !g_fpCycleLatch, sector >= 0);
+    if (gesture == fpselect::Gesture::Tap) choose();
+    if (gesture == fpselect::Gesture::Open && g_fpTarget.area >= 0) { choose(); g_fpOpen = true; g_fpCentre = io.MousePos; MapMouse(); }
+    if (gesture == fpselect::Gesture::Pick) {
+        double pos[3]{}; bool have = ml->PlayerPos(site, pos) != 0;
+        int action = sector+1;
+        if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) && action == 3) action = 9;
+        if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) && action == 4) action = 10;
+        EditKeys(have, pos, action);
+    }
+    if (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Cancel || (!enabled && g_fpOpen)) { g_fpOpen = false; MapMouse(); }
+    if (enabled && g_fpTarget.area >= 0 && !g_fpOpen) {
+        for (const auto& ft : g_design.f) for (const auto& q : ft.pts) if (ft.area == g_fpTarget.area && q.id == g_fpTarget.id) {
+            ImVec2 pt; if (v.Point(q.x,q.y,q.z,&pt)) { auto* dl = ImGui::GetForegroundDrawList(); dl->AddCircle(pt, 12, IM_COL32(255,230,60,255), 24, 3); }
+        }
+    }
+    if (g_fpOpen) {
+        static const char* names[] = {"Raise", "Lower", "Radius", "Bank", "Move here", "Level", "Ramp", "Delete"};
+        auto* dl = ImGui::GetForegroundDrawList();
+        dl->AddCircleFilled(g_fpCentre, 105, IM_COL32(20,20,20,215));
+        dl->AddCircle(g_fpCentre, 28, IM_COL32(220,220,220,255));
+        for (int i=0;i<8;i++) {
+            double a = i*3.141592653589793/4-3.141592653589793/2;
+            ImVec2 p(float(g_fpCentre.x+70*std::cos(a)), float(g_fpCentre.y+70*std::sin(a)));
+            ImVec2 sz=ImGui::CalcTextSize(names[i]);
+            dl->AddText(ImVec2(p.x-sz.x/2,p.y-sz.y/2), i==sector ? IM_COL32(255,220,60,255) : IM_COL32_WHITE, names[i]);
+        }
+        dl->AddText(ImVec2(g_fpCentre.x-25,g_fpCentre.y-7), IM_COL32_WHITE, "Cancel");
+    }
+}
+
 static void OnFrameBody(uintptr_t site, double* drawStart);
 static void OnFrame(uintptr_t site) {
     MoveFromModFolder();                                         // once: an older install's files, before any is read
@@ -3805,6 +3909,7 @@ static void OnFrame(uintptr_t site) {
         if (g_site) {
             ResetDesign(); ResetRadii(); g_site = 0;
             g_eg.Clear(); g_egOn = g_egLoaded = false;          // Clear: the old site's grid is not kept in the menu
+            g_fpOpen = false; g_fpHold = {}; g_fpTarget = {-1, 0};
             mpown::g_open = false; mpown::g_site = 0;            // mpown::Frame does not run in the menu
             MapMouse();
         }
@@ -3843,10 +3948,11 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     if (ml->KeyPressed(MOD, "world detail")) { g_detail = (g_detail + 1) % kDetails; if (!g_world) g_world = true; Say("World: %s", kDetailName[g_detail]); }
     Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
     if (h.typing) h.on = true;                                   // the entry shows on the slip
-    if (!h.on && !(g_world && h.design) && !g_keysCard && !g_mapOpen && !session::guided) return;
+    if (!h.on && !h.design && !g_keysCard && !g_mapOpen && !session::guided && !g_fpOpen) return;   // no sticks: no first-person target either
     MLImGui g;
     if (!ml->ImGui(&g)) return;
     paper::Begin(g);
+    FirstPerson(site);
     if (g_world && h.design) {                                      // a click-through window, so fonts have one to push on
         ImGui::SetNextWindowPos(ImVec2(0, 0)); ImGui::SetNextWindowSize(ImVec2(1, 1)); ImGui::SetNextWindowBgAlpha(0);
         if (ImGui::Begin("##survey_design_world", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
@@ -3891,6 +3997,18 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         dl->PushClipRectFullScreen(); Paper(dl, wp, ImVec2(wp.x + ws.x, wp.y + ws.y)); dl->PopClipRect();
         { Font f(fBlack, kSection); ImGui::TextUnformatted("SURVEY"); }
         Rule();
+        { static bool mapDiscovered = false;
+          if (g_mapOpen) mapDiscovered = true;
+          char mapKey[64] = {}, helpKey[64] = {};
+          ml->KeyName(MOD, "show map", mapKey, sizeof mapKey); ml->KeyName(MOD, "show keys", helpKey, sizeof helpKey);
+          if (!mapDiscovered) { const std::string hint = settings_spec::SlipFooter(mapKey, helpKey); Note(hint.c_str()); }
+          if (!(GetKeyState(VK_NUMLOCK) & 1)) {
+              for (const char* binding : {"show keys", "next stake", "previous stake", "next colour", "nearest stake", "clear selection", "raise stake", "lower stake", "level colour", "grade road", "move stake here", "snap to curve", "snap to edge", "curve radius up", "curve radius down", "curve bank up", "curve bank down", "place curve sticks", "bake bank to pad", "delete stake", "undo edit", "type height", "follow curves"}) {
+                  char key[64] = {}; ml->KeyName(MOD, binding, key, sizeof key);
+                  if (settings_spec::NeedsNumLockWarning(key)) { Note("Num Lock is off; numpad bindings may not work."); break; }
+              }
+          }
+        }
         char v[64];
         if (h.have) {
             snprintf(v, sizeof v, "%.3f", h.x + h.e0); Row(dl, "E", v);

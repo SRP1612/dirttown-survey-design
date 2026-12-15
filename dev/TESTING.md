@@ -1,3 +1,10 @@
+First-person controls planned checks (not yet tried in game; integration pending):
+
+- [ ] W2G-1 (not yet tried in game): Tap select target (Mouse4); hold and release over each radial sector or centre to cancel. Shift lowers radius/bank. Verify one undo per edit.
+- [ ] W2G-2 (not yet tried in game): Verify suppression with the map open or ImGui owning the mouse. Vehicle detection is unavailable; vehicle conflicts remain unverified.
+- [ ] W2G-3 (not yet tried in game): Rebind select target, clear target and cycle target; check walking and vehicle conflicts. Wheel height editing is omitted because vehicle suppression cannot be verified.
+- [ ] W2G-4 (not yet tried in game): Cycle overlapping targets; check highlight, selected colour, ID, height and bend radius/bank. Verify nearest stake remains separate.
+
 # In-game test checklist
 
 Tick items as you go (`[x]`). Make an F8 dump when something looks wrong and note the item number.
@@ -725,3 +732,7 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 
 - **Remaining cut/fill ? not yet tried in game:** capture original ground, grade part of a site, refresh quantities and check original, remaining and missing coverage for the site and selected colour.
 - **Grade completion ? not yet tried in game:** change tolerance and toggle UNFINISHED; check cut and fill highlights and missing coverage against the graded site.
+
+- W1G-01: not yet tried in game — open Settings, edit each group, and verify clamped and refused values are reported on the slip.
+- W1G-02: not yet tried in game — check grading half-width and banked road width change independently and survive reload.
+- W1G-03: not yet tried in game — rebind map and help, check slip hints, and toggle Num Lock with numpad bindings.
