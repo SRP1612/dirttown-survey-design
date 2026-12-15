@@ -37,4 +37,5 @@ sign-in elsewhere.
 
 | id | Status | Purpose | Feeds |
 |---|---|---|---|
-| [io-hitch-audit](io-hitch-audit.md) | ready | Static audit of game-thread I/O and per-frame cost behind the 0.2-0.8 s hitches | Wave 5b item 3, with WAVE5 task 1 |
+| [io-hitch-audit](io-hitch-audit.md) | ready | Static audit of game-thread I/O and per-frame cost behind the 0.2-0.8 s hitches | Wave 6 item 2, with WAVE5 task 1 |
+| [untested-features-review](untested-features-review.md) | ready | Play-test by reading: predicts which open Wave 1-4 TESTING checks fail | Wave 6 item 1 |

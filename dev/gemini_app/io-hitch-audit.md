@@ -4,7 +4,7 @@ Status: ready
 Model: Gemini Pro (Thinking). Deep Research: no
 Attach: `io-hitch-audit.bundle.txt` (build with `python -I dev/gemini_app/pack.py io-hitch-audit`; about 1 MB)
 Answer goes in: `io-hitch-audit.answer.md`
-Feeds: WAVE5 5b item 3 (move save I/O off the game thread?). This static audit pairs with WAVE5 task 1 (runtime spike
+Feeds: WAVE5 Wave 6 item 2 (move save I/O off the game thread?). This static audit pairs with WAVE5 task 1 (runtime spike
 attribution): the play-test log says *when* hitches happen, this says *what* code could cause them.
 
 ## Files

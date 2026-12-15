@@ -1,0 +1,10 @@
+# Feature ledger (what is waiting for an in-game test)
+
+One row per merge to `main` since the game was last available. Work down it in order at the next play-test. A feature
+that fails and can't be fixed quickly: `git revert -m 1 <merge>`. Workflow: `WAVE5.md`, "Offline workflow".
+
+Game status: `untested` / `passed` / `failed` / `reverted`. Risk: what could hurt a player's save or game if it's wrong.
+
+| # | Feature | Branch | Merge | TESTING.md section | Setting toggle | Risk | Game status |
+|---|---|---|---|---|---|---|---|
+| 0 | Waves 1-4 (as one block; merged before this ledger) | `wave1-*`..`wave4-fixes` (deleted) | up to `6d02498` | W1, W1G, W2, W2G, W3C, W3O, W3G, W4, DD | - | medium | untested |

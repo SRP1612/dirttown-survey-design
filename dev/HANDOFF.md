@@ -3,7 +3,7 @@
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
 Last updated 2026-12-15 09:30: 0.9.0 Waves 1-4 all merged on `main` (`6d02498`, incl. Wave 4 review fixes). **Installed: `6d02498`** (09:28, backup `backups\mods_survey_design-20261215-092840`). Nothing from Waves 1-4 tried in game yet.
 **Planning the next wave: read [NEXT_WAVE.md](NEXT_WAVE.md)** (lessons from Waves 1-4 and the candidate backlog).
-**Wave 5 plan drafted 2026-12-15: [WAVE5.md](WAVE5.md)** (5a now / play-test / 5b fixes; three user decisions open).
+**No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Next: Wave 5 task 1 (`w5/hitch-log`). Housekeeping done 2026-12-15; `closed-loop` (unmerged loop-roads work, worktree `DT\sd-loop`) is Wave 5 task 2.
 
 ## 2026-12-15: Waves 1-4 complete on main (`6d02498`)
 

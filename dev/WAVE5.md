@@ -1,68 +1,81 @@
-# Wave 5 plan (drafted 2026-12-15)
+# Offline waves 5-7 plan (2026-12-15, revised)
 
-Inputs: `NEXT_WAVE.md` (backlog + lessons), `HANDOFF.md` (state), `ORCHESTRATION.md`, `QUOTA.md`.
-Baseline: `main` = `fdd31e4`, installed build = `6d02498`. Nothing from Waves 1-4 has been tried in game (115 TESTING items open).
+Inputs: `NEXT_WAVE.md` (backlog + lessons), `HANDOFF.md` (state), `ORCHESTRATION.md`, `QUOTA.md`, `gemini_app/README.md`.
+Baseline: `main` = `33e39fb`, installed build = `6d02498`. **No game access for a while** (user, 2026-12-15): we keep
+going as far as we can offline. Nothing since Waves 1-4 has been tried in game (115 TESTING items open).
 
-## Shape
+User decisions (2026-12-15): keep the drop-down toolbar (task tabs dropped from the plan); hitch logging goes in before
+any play-test; housekeeping deletes done; split work into feature branches so it can be tested piece by piece later.
 
-The play-test is still the main input, so Wave 5 is split:
+## Offline workflow (applies to every wave until game access returns)
 
-- **5a (now, no play-test needed):** work that is either play-test-independent or makes the play-test more useful.
-- **Play-test session (user):** on the installed build, with 5a's instrumentation if it lands first.
-- **5b (after the play-test):** fixes grouped by file. Size it from the F8 evidence, not from guesses.
+1. **One branch per feature or fix:** `w<wave>/<slug>` off current `main`, one task each. Delegates commit WIP early.
+2. **Merge to `main` with `--no-ff`** once the automated checks pass, so each feature is **one merge commit** that can
+   be reverted alone (`git revert -m 1 <merge>`). Keep the branch until it passes in game. Don't let branches sit
+   unmerged: every wave touches `mapview.h`, and long-lived branches would conflict.
+3. **Ledger:** every merge adds a row to [`FEATURES.md`](FEATURES.md): branch, merge commit, TESTING.md section, risk,
+   game status. That's the piecemeal test list for later.
+4. **TESTING.md:** each feature adds its own section with checks a player can tick, written at merge time.
+5. **Risky behaviour changes go behind a setting** where it's cheap (default = old behaviour), so one install can test
+   them on and off. First use: moving save I/O off the game thread.
+6. **Offline stand-ins for the play-test:**
+   - every UI change extends `playtest_integration` (the rig) or `mapview_test` with a scenario, not only unit tests;
+   - **Gemini app packets** (user sends by hand, see `gemini_app/README.md`) do static "play-test by reading" and
+     audits; the main thread checks every claim against the code before it becomes a task;
+   - one cross-provider review per wave for large diffs (Claude Sonnet if Codex wrote it).
+7. **Checks before each merge:** build, `run_tests.bat` 0 failed, `mapview_test`, `playtest_integration` RR4/RR5,
+   Python tool tests. No installs into the game folder while offline. `dist` zips only if a wave asks for one.
+8. **Providers:** Claude orchestrates and does small tasks inline; Codex (`gpt-6.1-terra`, medium) implements bounded
+   tasks with `isolation: "shared"`, one at a time; Gemini Antigravity is locked until ~2026-12-17 23:30 (QUOTA.md):
+   after that, probe twice before giving it work. Check `/usage` and Codex `/status` at the start of each wave.
+9. **Order within a wave:** inline tasks that touch `mapview.h` / `survey_design.cpp` first, then delegate tasks that
+   share no files. The main thread owns `survey_design.cpp`, `mapview.h`, `mod.toml` and all merges.
 
-**Providers:** Claude + Codex only. Gemini is locked until about 2026-12-17 23:30 CST (QUOTA.md); don't probe before then.
-**Gemini app packet:** `dev/gemini_app/io-hitch-audit.md` is ready for the user to send. When the answer comes back,
-check it against the code and use it to decide 5b item 3.
-Check `/usage` and Codex `/status` before starting. Delegates use `isolation: "shared"`, one at a time, each on its own
-branch, and commit WIP early. The main thread merges and owns `survey_design.cpp`, `mapview.h` and `mod.toml`.
+## Wave 5 (now)
 
-## 5a tasks (in this order)
-
-| # | Task | Who | Files | Touches mapview.h? | Review |
+| # | Branch | Task | Who | Files | Review |
 |---|---|---|---|---|---|
-| 1 | **Spike attribution:** log the mod's own per-layer cost on frames > 100 ms into the session/evidence log, so the 0.2-0.8 s hitches can be blamed or cleared in the play-test | inline (Claude) | `session_stats.h`, `map_perf.h`, small hook in `survey_design.cpp` | no | self |
-| 2 | **Legend shows locked colours** (open finding) | inline | `mapview.h` (legend only) | yes, small | self |
-| 3 | **Profile uses arc chainage** to match volumes/overlay on curves. Acceptance: new test, curved road, profile chainage == `align.h` arc length to within 1 cm at every sample; `mapview_test` still 520/520 | Codex medium | `profile.h`, `align.h` (read), `mapview.h` ~L2153 axis text, `mod/tests/` new `profile_test.cpp` | yes, small | Claude main thread |
-| 4 | **Preflight spacing check: grid bucket** instead of O(n²). Acceptance: `test_dt_preflight.py` passes + a 50k-point case runs in < 2 s | inline (small, Python only) | `tools/dt_preflight.py`, its test | no | self |
-| 5 | **Docs catch-up:** CHANGELOG `Unreleased` for Waves 1-4; GUIDE + KEYS sections for settings panel, Mouse4/5 + radial, CHECK DESIGN, PROFILE + ramp stretches, remaining cut/fill, grade completion, New Road/New Pad/snapping, drop-down toolbar. UTF-8 only. **No screenshots yet** (UI may change in 5b) | Codex medium (split in 2: CHANGELOG+KEYS, then GUIDE) | `CHANGELOG.md`, `docs/GUIDE.md`, `docs/KEYS.md`; do not touch code or `docs/images` | no | Claude reads diff |
-| 6 | **Housekeeping:** prune merged branches (`wave1-*`..`wave4-fixes`, `features-0.9`, `worktree-agent-*`), delete `DT\sd-base`, `DT\sd-wave2b` (and check `sd-loop`, `sd-mapfix`), old zips in `dist\` | inline, **after user OK** (deletes) | n/a | no | n/a |
+| 1 | `w5/hitch-log` | **Spike attribution:** on frames > 100 ms, write the mod's own per-layer and per-hook cost into the session/evidence log, so the hitches can be blamed or cleared at the first play-test. Unit test for the record format | inline | `session_stats.h`, `map_perf.h`, hook in `survey_design.cpp`, `evidence.py` reader | self |
+| 2 | `w5/closed-loop` | **Bring `closed-loop` onto main.** 3 unmerged commits from 2026-12-15 00:34-00:45 (loop roads, blades follow curves on by default, loop key without Shift), based on pre-Wave 1 `089a95e`, 14 files / +600. Rebase onto main, resolve against Waves 1-4, add tests. Then remove the `DT\sd-loop` worktree | inline | per the branch (`design_tools.h`, `mapview.h`, ...) | Claude Sonnet subagent (big merge) |
+| 3 | `w5/legend-locks` | **Legend shows locked colours** (open finding) | inline | `mapview.h` (legend) | self |
+| 4 | `w5/preflight-grid` | **Preflight spacing check: grid bucket** instead of O(n²). Acceptance: `test_dt_preflight.py` passes + a 50k-point case under 2 s | inline | `tools/dt_preflight.py`, its test | self |
+| 5 | `w5/profile-arc` | **Profile uses arc chainage** (matches volumes/overlay on curves). Acceptance: `profile_test` case on a curved road, profile chainage == `align.h` arc length within 1 cm at every sample; `mapview_test` all pass | Codex medium | `profile.h`, `align.h` (read), `mapview.h` axis text, `mod/tests/profile_test.cpp` | Claude main thread |
+| 6 | `w5/docs` | **Docs catch-up**, two Codex runs: (a) CHANGELOG `Unreleased` for Waves 1-4 + KEYS; (b) GUIDE sections: settings panel, Mouse4/5 + radial, CHECK DESIGN, PROFILE + ramp stretches, remaining cut/fill, grade completion, New Road/New Pad/snapping, drop-down toolbar, loop roads. UTF-8 only. No screenshots (need the game) | Codex medium | `CHANGELOG.md`, `docs/GUIDE.md`, `docs/KEYS.md`; don't touch code or `docs/images` | Claude reads diff |
 
-Tasks 1-2 go first and get rebuilt and installed so the play-test captures spike attribution. Tasks 3-5 can run while
-the user plays (3 only merges, not installed, until the session ends). Code-wise, only 2 and 3 touch `mapview.h`:
-run them one after the other.
+**Gemini app packets (user sends whenever convenient):**
+- `io-hitch-audit`: ready. Static audit of game-thread I/O and per-frame cost. Feeds Wave 6 task "save I/O off the game thread".
+- `untested-features-review`: ready. Predicts which open Wave 1-4 TESTING checks would fail. Feeds the Wave 6 fixes.
+  Send **after task 2 merges** if possible, so it reads loop roads too (rebuild the bundle then).
 
-Verification before each install: build, `run_tests.bat` 0 failed, `mapview_test`, `playtest_integration` RR4/RR5,
-Python tool tests.
+## Wave 6 (after the Wave 5 merges and both packet answers)
 
-## Play-test session (user)
+1. **Confirmed findings from `untested-features-review`**: each fix gets its own branch, a rig/unit test that reproduces
+   it first, then the fix. Group by file; `mapview.h` fixes run one after another.
+2. **Save I/O off the game thread** (if `io-hitch-audit` confirms `eg::Load/Save`, the FollowSave double read or
+   SiteLoads): Codex, behind a setting `async save io` (default off), Claude review (threading). Also fix the cheap
+   per-frame caches the audit confirms.
+3. **Map window:** resizable / full-screen, position and size saved (drop `NoSavedSettings` or save our own);
+   collapsible left panel. Rig scenario for resize and reopen.
+4. **Bottom status bar:** snap mode, coordinates, elevation, grade under the cursor.
+5. **Persistent colour locks** (saved per save, via `persave.h`), legend already shows them after Wave 5 task 3.
+6. Packet: **docs-vs-code audit** (GUIDE/KEYS against the code after Wave 5 task 6).
+7. One cross-provider review of the Wave 6 diff.
 
-`playtest mode = guided` (or `record`), F8 on anything odd, then "review my testing session" (`python -I dev/evidence.py`).
-Priority order, if time is short:
-1. **DD-1..8** drop-down toolbar and **W1** selection/panel/history: used on every edit.
-2. **W2-1..8** New Road / New Pad / snapping, including Shift+click insert on an existing road (link order).
-3. **W2G** first person + radial: Mouse4/5 conflicts on foot **and in a vehicle**.
-4. **W3C** CHECK DESIGN thresholds (1 m join, 1-3 m near miss, 0.15 m height, 2 m short road): note false alarms/misses.
-5. **W3O** profile + ramp stretches; grade completion 3 cm tolerance.
-6. **W1G** settings/onboarding, **W3G** preflight, **W4-01..10** review fixes.
-7. Hitches: keep recording while navigating and editing (task 1 attributes them).
+## Wave 7 (if still offline)
 
-## 5b (after the play-test)
+Design manager list (names, point counts, rename, hide, lock, zoom, edit); opacity on every drawing layer; zoom-adaptive
+contour labels (check what Wave 1 OpenAI A already covered); New Road extras (continue, branch, reverse, parallel
+offset, match elevation) checked against PLAN P0, with rig scenarios; `map_perf_test` through the real `mapview::Draw`
+path; merge `ShapePad` with `bake::Delaunay`; clip map cut-pad dashes; HOW TO SHARE slip names the current folders.
+Release prep that needs no game: version bump to 0.9.0 on a branch, `release_gate.py` dry run, CHANGELOG tidy.
 
-1. Run `dev/evidence.py`; group failures by file. Anything in `mapview.h` is one sequential stream, owned by the main thread or one Codex task at a time.
-2. Fixes outside `mapview.h` (`validate.h` thresholds, `fpselect.h`, `design_tools.h` insert order) can go to Codex in parallel *only* if they share no files.
-3. If task 1 blames the mod's disk I/O (`eg::Load/Save`, FollowSave double read, SiteLoads): add "move save I/O off the game thread" as a 5b task (Codex, with Claude review, since it is threading).
-4. One cross-provider review if the 5b diff is large (rule 4). Reviewer: Claude Sonnet if Codex wrote it; Gemini only if it is open again after 12-17 23:30 and passes the two-probe check.
+## When game access returns
 
-## Wave 6 candidates (picked by what the play-test shows)
+1. Install `main` (back up first, per [[deploy-via-zip]]), `playtest mode = guided`, work down `FEATURES.md` in order,
+   F8 on anything odd, then `python -I dev/evidence.py`.
+2. A feature that fails and can't be fixed quickly: `git revert -m 1 <its merge>` and carry on.
+3. Then screenshots, sign-off, 0.9.0 release (GitHub; Nexus is still on 0.8.0 and needs the API key set up).
 
-Resizable/full-screen map window with saved position; bottom status bar (snap, coords, elevation, grade); design manager
-list; persistent colour locks; opacity on every layer; zoom-adaptive contour labels (check W1 OpenAI A first); New Road
-extras checked against PLAN P0; real-draw-path `map_perf_test`. Then the 0.9.0 release track: screenshots, version bump,
-`release_gate.py`, sign-off, push, GitHub release (Nexus still on 0.8.0, API key not set up).
-
-## Decisions needed from the user
-
-- **Tabs:** keep the drop-down toolbar (current) or still build the Survey/Design/Earthworks/Inspect/Files tabs?
-- **Install timing:** play-test now on `6d02498`, or wait about 30 min for tasks 1-2 (spike attribution + lock legend)?
-- **Housekeeping deletes** (task 6): OK to remove the merged branches and leftover `sd-*` folders?
+**Risk of going far offline:** each wave stacks more untested code on Waves 1-4. The ledger, one merge per feature, the
+settings toggles and the review packets keep it testable and reversible. If the `untested-features-review` answer
+predicts many failures, spend Wave 6 on fixes and skip the new features in Wave 6 items 3-5.
