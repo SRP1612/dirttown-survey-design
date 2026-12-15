@@ -112,27 +112,27 @@ Uses the presets as built (the game's machine sizes).
 Setup: a road with a bend (`road curves = on`), a straight 2-stick road in another colour, and a pad in a third
 colour beside them. The snap uses `road half width` (default 4 m: the half width the cut / fill tint, volumes and
 the slip's HERE use). The banked ribbon, the map's banked edges and the bake use `road width m` / 2 (default 3 m).
-- [ ] SE0. **Decide the snap width.** Bank a bend (Ctrl+Num9 a few times) and snap a pad stick to it
+- [just pick one and we'll work it out over time ] SE0. **Decide the snap width.** Bank a bend (Ctrl+Num9 a few times) and snap a pad stick to it
       (SE1): it lands 4 m out, the drawn ribbon edge is 3 m out. With the haul truck's width (2.86 m) and the
       offtracking the stick card gives on your tightest bend, choose: (a) keep `road half width` (the road as cut /
       filled and measured), (b) `road width m` / 2 (the road as drawn and baked), or (c) make one setting drive
       both. Write the choice here: ______ ; the code PC changes `edgesnap::Nearest(..., g_roadHalf, ...)` in
       survey_design.cpp to match (and the GUIDE). Test SE1-SE7 with the build you have; the distances below say
       4 m (the current code).
-- [ ] SE1. Select a pad stick near the straight road, **Ctrl+Num4**: the stick jumps onto the road's nearer edge,
+- [x] SE1. Select a pad stick near the straight road, **Ctrl+Num4**: the stick jumps onto the road's nearer edge,
       4 m from its centreline, and takes the road's height there (the game's ghost lines redraw). The note says which
       edge (left / right, going from the road's first stick to its last), the distance and the height.
-- [ ] SE2. **Num0** puts the stick back (one undo step, place and height).
-- [ ] SE3. A pad stick outside the curved road's bend: it lands on the outside edge of the curve (the dashed curve
+- [x] SE2. **Num0** puts the stick back (one undo step, place and height).
+- [x] SE3. A pad stick outside the curved road's bend: it lands on the outside edge of the curve (the dashed curve
       4 m out), not on the corner of the straight legs. Inside the bend: on the inside edge.
-- [ ] SE4. Bank the bend (Ctrl+Num9 a few times): snap a stick to the outside edge mid-curve. Its height is above
+- [x] SE4. Bank the bend (Ctrl+Num9 a few times): snap a stick to the outside edge mid-curve. Its height is above
       the curve's centre (slip HERE / map readout at the stick agree); on the inside edge it is below.
-- [ ] SE5. Select a road's first or last stick, Ctrl+Num4: it moves onto the other road's edge. An inner stick of a
+- [x] SE5. Select a road's first or last stick, Ctrl+Num4: it moves onto the other road's edge. An inner stick of a
       road is refused with a note. A stick past the end of the other road lands on the edge's end (beside its end
       stick).
 - [ ] SE6. No other road within 30 m: a note says so; nothing moves. Plain **Num4** (`move stake here`) still works
       and does not fire with Ctrl held.
-- [ ] SE7. The Num. key card lists `snap to edge` with Ctrl+Num4.
+- [x] SE7. The Num. key card lists `snap to edge` with Ctrl+Num4.
 
 ## 0.8.2 step 5: ramp part of a road (#6, map RAMP group, Ctrl+click, Num/)
 Use a road of 6 or more sticks at different heights (e.g. Green), `stakeout from = sticks`.
@@ -161,21 +161,21 @@ Use a road of 6 or more sticks at different heights (e.g. Green), `stakeout from
 ## 0.8.2 step 6: banked curves in cut / fill colours (#11)
 Replaces the grey -> orange bank ribbon (same ribbon, new colours). A road with a banked bend (Ctrl+Num9), part
 dug, part not.
-- [ ] BC1. **World (Ctrl+O).** The bank ribbon (edges, cross-bars, faint fill) is no longer grey / orange. Where the
+- [x] BC1. **World (Ctrl+O).** The bank ribbon (edges, cross-bars, faint fill) is no longer grey / orange. Where the
       ground is above the bank surface it is red, below it blue, within 3 cm green. Deeper cut or fill = darker red
       or blue; past 30 cm it stops getting darker. Compare the shades with the game's own grade grid (G) on the
       same spot and note any that read wrong (the RGB values are guesses).
-- [x] BC2. (2026-12-14, from the F8 dump 193901 screenshot: red / blue halves and "<- high side  bank 11%  R 30") Each bar has two halves: a bar can be red on the high side and blue on the low side. The labels
+- [x] BC2. Each bar has two halves: a bar can be red on the high side and blue on the low side. The labels
       (`level`, `full bank`, `bank 6%  R 25  high side ->`) keep their orange colour.
-- [ ] BC3. Dig or fill under the ribbon with a machine: the colour follows within about a quarter second. With
+- [x] BC3. Dig or fill under the ribbon with a machine: the colour follows within about a quarter second. With
       `blades follow curves` on (Num+) and the game's Hold grade on, grade through the bend until the slip says ON
       GRADE: the ribbon there goes green.
-- [ ] BC4. **Map (Ctrl+M), Curves on.** The banked road edges use the same colours (on an ink rim) and match the
+- [x] BC4. **Map (Ctrl+M), Curves on.** The banked road edges use the same colours (on an ink rim) and match the
       world ribbon at the same spot. With Cut / fill **vs original**, the edges measure against the original ground
       like the tint. Where the map has not read the ground yet the edges are grey. The Curves tooltip says so.
-- [ ] BC5. No frame-rate drop with a long road of several banked bends in view (world and map). The log shows no
+- [x] BC5. No frame-rate drop with a long road of several banked bends in view (world and map). The log shows no
       new errors.
-- [ ] BC6. Off the edge of the map (no ground) the ribbon is grey, not green.
+- [x] BC6. Off the edge of the map (no ground) the ribbon is grey, not green.
 
 ## 0.8.2 step 7: undo, `undo steps` setting (#7)
 Undo stack in `mod/src/undo.h` (unit test `undo_test`). Find the practical limits; note the time and stick counts.
