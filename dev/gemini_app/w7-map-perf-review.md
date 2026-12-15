@@ -47,9 +47,9 @@ short branch and three pads, with banked alignments and the proposed-surface pro
 mod does. Each timed frame is `ImGui::NewFrame` -> `mapview::Draw` -> `ImGui::Render`; the per-layer split comes from the
 `MapState::timer` hooks. It reports cold open, a matrix of layer sets, pan / zoom / hover / edit mode / design edited
 every frame (the edit row times draw only and separately reports the alignment, bank and projection rebuild), and asserts only **gross** budgets (steady frame < 50 ms, worst frame < 2000 ms, cold-open work < 20 s,
-settle within 200 frames, < 600k vertices) plus structural checks that the layers really produced contours.
+settle within 10000 frames, < 600k vertices) plus structural checks that the layers really produced contours.
 
-**Measured (author's PC, release /O2, other work running; timings vary about 2x between runs):**
+**Measured before the time-budget fix (author's PC, release /O2, other work running; timings vary about 2x between runs):**
 steady frame, every layer on: 2-4 ms (bare map 1-2 ms; detail High 4 ms; zoomed in on the loop 4 ms; 110-225k vertices).
 Cold open, pan release, zoom release and a design edit: **one frame of 200-440 ms for about 20 frames**, nearly all of it
 in the "design" layer (`UpdateDesign` sampling the proposed surface, `designPerFrame` = 4000 samples a frame with no time
@@ -67,7 +67,7 @@ cap; about 40-90 microseconds a sample). Turning side slopes off halves it. Grou
    cost of tens of microseconds plausible for a scene of this size (how does `At` scale with the number of features and
    with the dense centreline points `proj::Centreline` makes), and is the test scene unrealistically heavy or light
    compared with a real Dirt Town design? What is the smallest safe fix (a time cap like `groundMs`, a smaller budget,
-   a spatial index)? Do not write the fix; describe it.
+   a spatial index)? Review the current 3 ms incremental sampling fix and its correctness.
 4. Are the thresholds sensible? They are meant to fail loudly only on gross regressions and never flake. Say for each
    whether it is too loose to catch a real regression or too tight to survive a slow CI-less home PC, and what you would
    change. Is "median of 90 steady frames" a good statistic here? Is the worst-frame limit useful given the known stall?

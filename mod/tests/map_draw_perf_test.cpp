@@ -157,7 +157,7 @@ struct Rig {
         return st.groundNext.left > 0 || st.designNext.left > 0 || (st.contours && st.egDirty) || (st.proposed && st.fgDirty) || (st.cfContours && st.cfDirty);
     }
     // frames until the caches are full and the contours traced (cold open, or after the view changed); the samples go in `out`
-    int Settle(std::vector<Sample>* out = nullptr, int cap = 600) {
+    int Settle(std::vector<Sample>* out = nullptr, int cap = 20000) {
         int quiet = 0, n = 0;
         while (n < cap && quiet < 3) { Sample s = Frame(); if (out) out->push_back(s); ++n; quiet = Busy() ? 0 : quiet + 1; }
         return n;
@@ -215,6 +215,16 @@ int main() {
         CHECK(r.st.ground.w > 0 && r.st.design.w > 0);
         CHECKF(r.st.egSegs.size() > 200 && r.st.fgSegs.size() > 100 && r.st.cfSegs.size() > 50, "contours %zu / %zu / %zu", r.st.egSegs.size(), r.st.fgSegs.size(), r.st.cfSegs.size());
         CHECK(!r.Busy());
+        // The completed grid drives tint: compare representative cells against the same exact surface.
+        bool matches = r.st.design.w && r.st.design.left == 0; int finite = 0;
+        const vol::Ground ground = [&r](float x, float z, float* y) { double g; if (!r.st.ground.At(x, z, &g)) return false; *y = float(g); return true; };
+        for (size_t i = 0; i < r.st.design.Size(); i += 31) {
+            vol::Hit hit; const bool got = r.st.surf.At(r.st.design.X(int(i % r.st.design.w)), r.st.design.Z(int(i / r.st.design.w)), ground, &hit);
+            const float actual = r.st.design.y[i];
+            if (got) { finite++; matches &= std::isfinite(actual) && std::fabs(actual - float(hit.y)) < 1e-4f; }
+            else matches &= !std::isfinite(actual);
+        }
+        CHECKF(matches && finite > 0, "completed tint grid matches surface (%d finite samples)", finite);
         if (!g_quiet) printf("  settled after %d frames, %.1f ms of work in all\n", settleFrames, coldWork);
     }
 
@@ -311,6 +321,9 @@ int main() {
         Row("design edited: draw only (12)", ed);
         if (!g_quiet) { const Stat b = Of(rebuild); printf("  edit rebuild separately: median %.2f ms, p95 %.2f ms, max %.2f ms\n", b.med, b.p95, b.max); }
         editS = Col(ed, &Sample::total);
+        const uint64_t oldHash = r.st.designHash;
+        r.Settle();
+        CHECK(!r.Busy() && r.st.designHash != oldHash && r.st.designHash == r.st.designNextHash);
     }
 
     // ---- budgets: only gross regressions (6 to 30 times the usual figures on a busy machine: other work running makes
@@ -320,7 +333,7 @@ int main() {
     const double kBare = 25 * g_scale;        // ms: a steady frame with no layers (usual 1 to 2 ms)
     const double kWorst = 2000 * g_scale;     // ms: the worst single frame of any case (usual: 250 to 450 ms, the design layer, see below)
     const double kCold = 20000 * g_scale;     // ms: all the work of a cold open (usual 3 to 6 s)
-    const int kSettleFrames = 200;            // frames to fill the caches on a cold open (usual 20)
+    const int kSettleFrames = int(10000 * std::max(1.0, g_scale));            // frames to fill the caches on a cold open (usual 20)
     const int kVtx = 600000;                  // vertices in a frame (usual 130k; the game's backend takes 32-bit indices)
     const double worst = g_worst;
     CHECKF(steadyAll.med < kSteady, "steady frame, all layers: median %.2f ms > %.0f", steadyAll.med, kSteady);
@@ -329,10 +342,10 @@ int main() {
     CHECKF(settleFrames <= kSettleFrames, "cold open took %d frames > %d to settle", settleFrames, kSettleFrames);
     CHECKF(coldWork < kCold, "cold open work %.1f ms > %.0f", coldWork, kCold);
     CHECKF(g_maxVtx < kVtx, "vertices in a frame %d > %d", g_maxVtx, kVtx);
-    if (g_fails) printf("Timing budget override: MAP_PERF_SCALE=<factor> (current %.2f).\n", g_scale);
     // not a failure, a finding: the frames a player would see as a stall (the usual 16.7 ms frame is 60 fps)
-    if (worst > 50) printf("\nNOTE: the worst frame took %.0f ms (> 50 ms: a visible stall). The design layer samples designPerFrame = %d points\n"
-                           "      of the proposed surface per frame with no time cap (ground has groundMs); that is the cost in the tables above.\n", worst, 4000);
+    CHECKF(Col(cold, &Sample::total).max < 250 * g_scale, "refill worst frame %.2f ms > %.0f (MAP_PERF_SCALE)", Col(cold, &Sample::total).max, 250 * g_scale);
+
+    if (g_fails) printf("Timing budget override: MAP_PERF_SCALE=<factor> (current %.2f).\n", g_scale);
 
     ImGui::DestroyContext();
     printf("\nmap_draw_perf: %d checks, %d failed\n", g_checks, g_fails);
