@@ -1,7 +1,8 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
-Last updated 2026-12-15 (waves thread): 0.9.0 Waves 1-4 all merged on `main` (`6d02498`, incl. Wave 4 review fixes). Installed: `4f9066a` (Waves 1-3, no Wave 4 fixes). Nothing from Waves 1-4 tried in game yet.
+Last updated 2026-12-15 09:30: 0.9.0 Waves 1-4 all merged on `main` (`6d02498`, incl. Wave 4 review fixes). **Installed: `6d02498`** (09:28, backup `backups\mods_survey_design-20261215-092840`). Nothing from Waves 1-4 tried in game yet.
+**Planning the next wave: read [NEXT_WAVE.md](NEXT_WAVE.md)** (lessons from Waves 1-4 and the candidate backlog).
 
 ## 2026-12-15: Waves 1-4 complete on main (`6d02498`)
 
@@ -30,7 +31,7 @@ Last updated 2026-12-15 (waves thread): 0.9.0 Waves 1-4 all merged on `main` (`6
   (does not exercise `mapview::Draw`); preflight spacing check is O(n^2); legend does not show which colours are locked.
 - **Verification on `6d02498`:** build OK; `run_tests.bat` 0 failed; `mapview_test` 520/520; `playtest_integration` RR4/RR5 pass;
   `python -I -m unittest discover -s tools/tests` OK.
-- **Next:** install `6d02498` (game closed; zip/tar per RELEASING.md) and play through TESTING.md W1G-, W2G-, W3C-, W3O-, W3G-, W4- and DD- items.
+- **Next:** (`6d02498` is installed) play through TESTING.md W1G-, W2G-, W3C-, W3O-, W3G-, W4- and DD- items.
 
 ## 2026-12-15 08:40: map drop-down toolbar on main (`0894647`, from the "Map Menus and Pad Settings" thread)
 
