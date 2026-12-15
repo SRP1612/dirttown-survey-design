@@ -369,3 +369,8 @@ help = "Multiplayer: opens the group owners panel. The host picks which players 
 name = "playtest mode"
 default = "off"
 help = "Local testing only. off, benchmark (timings only), record (events and F8 snapshots), or guided (also show the test panel). Files go under the output folder in evidence. Captures can include save names, bindings and design coordinates."
+
+[[setting]]
+name = "async save io"
+default = "off"
+help = "Experimental. on: the mod's save-related file writes (bend radii, banks, loop roads, ramps, colour locks, map window, the original ground's save and .bak copy) and the game-log polling run on background threads instead of the game thread, to avoid hitches. Writes go to a temporary file and are renamed into place, and the queue is flushed when the game saves, the site changes and the game exits. off (default): everything runs on the game thread as before."

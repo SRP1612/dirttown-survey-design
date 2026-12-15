@@ -34,10 +34,12 @@
 #include "validate.h"
 #include "evidence.h"
 #include "session_stats.h"
+#include "save_io.h"
 #include "test_guide.h"
 #ifndef SURVEY_COMMIT
 #define SURVEY_COMMIT "unknown"
 #endif
+#include <atomic>
 #include <map>
 #include <shlobj.h>
 #include <shellapi.h>
@@ -72,7 +74,7 @@ struct Hud {
     bool gameH = false; float gameHv = 0; char gameHOn[24] = "";   // the game's own design height (gamefn T2)
     double dist = 0, bearing = 0; bool here = false; double hereDesign = 0; char hereOn[64] = "";
     int corner = 0;                       // 0 top left, 1 top right, 2 bottom left, 3 bottom right
-    bool job = false; float egProg = 0, egCover = -1, egW = 0, egD = 0; char egDate[16] = ""; bool writing = false;
+    bool job = false, egLoading = false; float egProg = 0, egCover = -1, egW = 0, egD = 0; char egDate[16] = ""; bool writing = false;
     char msg[160] = "";
     ULONGLONG msgUntil = 0;
     bool typing = false; char typed[24] = "";
@@ -98,6 +100,11 @@ static void Say(const char* fmt, ...) {
     AcquireSRWLockExclusive(&g_lk); snprintf(g_hud.msg, sizeof g_hud.msg, "%s", t); g_hud.msgUntil = GetTickCount64() + 6000;
     ReleaseSRWLockExclusive(&g_lk);
 }
+
+// `async save io` (default off, read once a second): the save-related file writes run on worker threads (save_io.h). The
+// queue holds the small per-save files; the big queue the original ground's save / load / .bak copy (never behind each other).
+static std::atomic<bool> g_asyncIo{false};
+static saveio::Queue g_saveQ, g_bigQ;
 
 // ------------------------------------------------------------------ settings (read once a second)
 static double SettingNum(const char* name, double def) {
@@ -319,7 +326,18 @@ static std::string SiteKey(const SiteInfo& si) {
     if (si.source.empty()) return Slug(si.name);
     return Slug(si.source.substr(0, si.source.find('/')));
 }
-// FNV-1a 64 of a file's bytes as 16 hex digits ("" when it cannot be read); cached by path, size and write time
+// FNV-1a 64 of a file's bytes as 16 hex digits ("" when it cannot be read). No cache and no shared state: a worker thread may call it.
+static std::string FileHashRaw(const std::string& path) {
+    if (path.empty()) return "";
+    HANDLE h = CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return "";
+    uint64_t v = 1469598103934665603ull; char buf[65536]; DWORD got = 0;
+    while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) for (DWORD i = 0; i < got; i++) { v ^= (uint8_t)buf[i]; v *= 1099511628211ull; }
+    CloseHandle(h);
+    char b[20]; snprintf(b, sizeof b, "%016llx", (unsigned long long)v);
+    return b;
+}
+// the same, cached by path, size and write time (the game thread only)
 static std::string FileHash(const std::string& path) {
     struct C { std::string path, hash; ULONGLONG size = 0; FILETIME t{}; };
     static C c;
@@ -327,13 +345,9 @@ static std::string FileHash(const std::string& path) {
     if (path.empty() || !GetFileAttributesExW(W(path).c_str(), GetFileExInfoStandard, &fa)) return "";
     const ULONGLONG size = (ULONGLONG(fa.nFileSizeHigh) << 32) | fa.nFileSizeLow;
     if (c.path == path && c.size == size && CompareFileTime(&c.t, &fa.ftLastWriteTime) == 0) return c.hash;
-    HANDLE h = CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return "";
-    uint64_t v = 1469598103934665603ull; char buf[65536]; DWORD got = 0;
-    while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) for (DWORD i = 0; i < got; i++) { v ^= (uint8_t)buf[i]; v *= 1099511628211ull; }
-    CloseHandle(h);
-    char b[20]; snprintf(b, sizeof b, "%016llx", (unsigned long long)v);
-    c = C{path, b, size, fa.ftLastWriteTime};
+    const std::string hash = FileHashRaw(path);
+    if (hash.empty()) return "";
+    c = C{path, hash, size, fa.ftLastWriteTime};
     return c.hash;
 }
 static std::string Stamp() {
@@ -1514,6 +1528,110 @@ static void PlaceCurveSticks(size_t fi) {
     else Say("Curve sticks: %zu %s sticks placed on %s's rings; undo removes them", placed, stake::kStickCol[t], al->name.c_str());
 }
 
+// ------------------------------------------------------------------ async save I/O (Wave 6, 6.2a / 6.2c; save_io.h)
+// The game thread builds a file's whole new content (a copy) and Submit()s it; with `async save io` on, one worker per
+// queue writes `<file>.tmp` and renames it over the file (never a half-written file); off, the very same write runs in
+// place. A worker touches no game memory and no session:: counter (the costs.io timers stay on the game thread).
+static bool MakeDirsW(std::wstring d) {
+    while (!d.empty() && (d.back() == L'\\' || d.back() == L'/')) d.pop_back();
+    if (d.size() <= 2) return true;                          // a drive root
+    const DWORD a = GetFileAttributesW(d.c_str());
+    if (a != INVALID_FILE_ATTRIBUTES) return (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    const size_t k = d.find_last_of(L"\\/");
+    if (k != std::wstring::npos && !MakeDirsW(d.substr(0, k))) return false;
+    return CreateDirectoryW(d.c_str(), nullptr) || GetLastError() == ERROR_ALREADY_EXISTS;
+}
+static bool EnsureParent(const std::wstring& file) {
+    const size_t k = file.find_last_of(L"\\/");
+    return k == std::wstring::npos || MakeDirsW(file.substr(0, k));
+}
+static std::string LastErr(const char* what) { char b[96]; snprintf(b, sizeof b, "%s (error %lu)", what, GetLastError()); return b; }
+static bool ExecIo(const saveio::Job& j, std::string* err) {
+    const std::wstring file = W(j.path), tmp = file + L".tmp";
+    switch (j.kind) {
+    case saveio::Kind::Write: {
+        if (!EnsureParent(file)) { *err = LastErr("cannot make the folder"); return false; }
+        HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h == INVALID_HANDLE_VALUE) { *err = LastErr("cannot open the temporary file"); return false; }
+        std::string text; const std::string* out = &j.data;
+        if (j.carryCrLf) { text.reserve(j.data.size() + j.data.size() / 16); for (char c : j.data) { if (c == '\n') text += '\r'; text += c; } out = &text; }
+        bool ok = true; size_t off = 0;
+        while (ok && off < out->size()) {
+            DWORD put = 0; const DWORD n = DWORD(std::min<size_t>(out->size() - off, 1u << 20));
+            ok = WriteFile(h, out->data() + off, n, &put, nullptr) && put == n; off += n;
+        }
+        if (!ok) *err = LastErr("cannot write the temporary file");
+        if (!CloseHandle(h) && ok) { ok = false; *err = LastErr("cannot close the temporary file"); }
+        if (ok && !MoveFileExW(tmp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING)) { ok = false; *err = LastErr("cannot move the temporary file into place"); }
+        if (!ok) DeleteFileW(tmp.c_str());
+        return ok;
+    }
+    case saveio::Kind::Delete:
+        if (DeleteFileW(file.c_str())) return true;
+        if (GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND) return true;
+        *err = LastErr("cannot delete"); return false;
+    case saveio::Kind::Copy: {
+        if (!EnsureParent(file)) { *err = LastErr("cannot make the folder"); return false; }
+        if (!CopyFileW(W(j.from).c_str(), tmp.c_str(), FALSE)) {
+            const DWORD e = GetLastError();
+            if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) return true;   // nothing to keep
+            SetLastError(e); *err = LastErr("cannot copy"); return false;
+        }
+        if (!MoveFileExW(tmp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING)) { *err = LastErr("cannot move the copy into place"); DeleteFileW(tmp.c_str()); return false; }
+        return true;
+    }
+    case saveio::Kind::Task: return j.run && j.run(err);
+    }
+    return false;
+}
+struct IoArg { saveio::Queue* q; HMODULE self; };
+static DWORD WINAPI IoWorker(LPVOID v) {
+    IoArg a = *(IoArg*)v; delete (IoArg*)v;
+    saveio::Work(*a.q, ExecIo, a.q == &g_bigQ ? 1 : 3);       // until the queue is empty, then the thread ends (a 64 MB snapshot is not retried)
+    if (a.self) FreeLibraryAndExitThread(a.self, 0);         // never returns into code that may be unloaded
+    return 0;
+}
+static void StartIoWorker(saveio::Queue& q) {
+    IoArg* a = new IoArg{&q, nullptr};
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&ExecIo, &a->self);   // the DLL stays loaded until the writer is done
+    HANDLE th = CreateThread(nullptr, 0, IoWorker, a, 0, nullptr);
+    if (th) { CloseHandle(th); return; }
+    HMODULE self = a->self; delete a;
+    saveio::Work(q, ExecIo);                                 // no thread: write here, the old way
+    if (self) FreeLibrary(self);
+}
+static void Submit(saveio::Queue& q, saveio::Job j) {
+    if (g_asyncIo.load()) { if (q.Push(std::move(j))) StartIoWorker(q); return; }
+    std::string err;
+    if (!ExecIo(j, &err)) { ml->Log(MOD, "write failed: %s: %s", j.path.c_str(), err.c_str()); }
+}
+static void PutFile(const std::string& file, std::string data, bool crlf) {
+    saveio::Job j; j.kind = saveio::Kind::Write; j.path = file; j.data = std::move(data); j.carryCrLf = crlf;
+    Submit(g_saveQ, std::move(j));
+}
+static void RemoveFile(const std::string& file) {
+    if (file.empty()) return;
+    saveio::Job j; j.kind = saveio::Kind::Delete; j.path = file;
+    Submit(g_saveQ, std::move(j));
+}
+// everything queued is on disk: before a read of a file that may be queued, on a game save, a site change, a setting
+// change. A stuck disk never hangs the game: it waits 2 s, says so in the log and goes on.
+static void FlushSaves(const char* why) {
+    if (!g_saveQ.Busy()) return;
+    if (!g_saveQ.Flush(2000)) ml->Log(MOD, "save I/O: still writing %zu file(s) after 2 s (%s)", g_saveQ.Size(), why);
+}
+// Write failures from the workers, told to the player once each (the game thread; Say touches the HUD).
+static void ReportIoFailures() {
+    for (saveio::Queue* q : {&g_saveQ, &g_bigQ}) {
+        for (const saveio::Failure& f : q->TakeFailures()) {
+            const size_t k = f.path.find_last_of("\\/");
+            const std::string leaf = k == std::string::npos ? f.path : f.path.substr(k + 1);
+            ml->Log(MOD, "save I/O failed: %s: %s", f.path.c_str(), f.error.c_str());
+            Say("Could not save %s: %s", leaf.c_str(), f.error.c_str());
+        }
+    }
+}
+
 // Bend radii the player chose, kept per save in <output>\sites\<site>\<save>_curve_radii.txt ("key radius" lines;
 // persave.h), so they survive a restart. Keys hold the colour and the stick's id, unique only within one save.
 // Nothing is read or written until the log names the site (never the menu's); a new game keeps its radii in
@@ -1521,27 +1639,26 @@ static void PlaceCurveSticks(size_t fi) {
 static std::string SiteFile(const char* suffix) { return SitesDir() + "\\" + SiteKey(ReadSite()) + suffix; }
 static std::string g_radiiFile, g_atSite, g_atSave;          // the file in use; the site and save it is for ("" = not known)
 static ULONGLONG g_followAt = 0;                              // FollowSave: re-read the log now
-static bool Exists(const std::string& p) { return !p.empty() && GetFileAttributesW(W(p).c_str()) != INVALID_FILE_ATTRIBUTES; }
+static bool Exists(const std::string& p) {                    // what a reader sees once the queued writes have run
+    if (p.empty()) return false;
+    const saveio::Last q = g_saveQ.Pending(p);
+    if (q != saveio::Last::None) return q == saveio::Last::Exists;
+    return GetFileAttributesW(W(p).c_str()) != INVALID_FILE_ATTRIBUTES;
+}
 static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std::string() : persave::File(SitesDir(), g_atSite, g_atSave, suffix); }
 static void ResetRadii() { g_lockedColours = 0; g_stretches.clear(); g_radius.clear(); g_bankE.clear(); g_loops = loop::Set(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
 static void SaveRadii() {
     session::Timer timer{session::costs.io};
     if (g_radiiFile.empty()) return;                          // the site is not known yet: held until it is
-    MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);   // a new install: no folders yet
-    std::string tmp = g_radiiFile + ".tmp";
-    FILE* f = stake::Open(tmp, "w");
-    if (!f) return;
-    for (auto& kv : g_radius) fprintf(f, "%llu %g\n", (unsigned long long)kv.first, kv.second);
-    fclose(f);
-    MoveFileExW(W(tmp).c_str(), W(g_radiiFile).c_str(), MOVEFILE_REPLACE_EXISTING);
+    std::string data; char b[64];                             // the folders (a new install has none yet) are made by the writer
+    for (auto& kv : g_radius) { snprintf(b, sizeof b, "%llu %g\n", (unsigned long long)kv.first, kv.second); data += b; }
+    PutFile(g_radiiFile, std::move(data), true);
 }
 static void SaveLocks() {
     session::Timer timer{session::costs.io};
     if (Guest()) return;
     const std::string file = SaveFile("_locks.txt"); if (file.empty()) return;
-    MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
-    const std::string tmp = file + ".tmp", data = colour_locks::Serialize(g_lockedColours);
-    if (FILE* f = stake::Open(tmp, "wb")) { fwrite(data.data(), 1, data.size(), f); fclose(f); MoveFileExW(W(tmp).c_str(), W(file).c_str(), MOVEFILE_REPLACE_EXISTING); }
+    PutFile(file, colour_locks::Serialize(g_lockedColours), false);
 }
 static void LoadLocks() {
     session::Timer timer{session::costs.io};
@@ -1567,18 +1684,14 @@ static void SaveMapWindow() {
     const map_window::State s = MapWindowNow();
     if (s == g_mapWinSaved || !s.win.Ok()) return;
     session::Timer timer{session::costs.io};
-    MakeDir(OutputRoot());
-    const std::string file = MapWindowFile(), tmp = file + ".tmp", data = map_window::Serialize(s);
-    if (FILE* f = stake::Open(tmp, "wb")) { fwrite(data.data(), 1, data.size(), f); fclose(f); MoveFileExW(W(tmp).c_str(), W(file).c_str(), MOVEFILE_REPLACE_EXISTING); }
+    PutFile(MapWindowFile(), map_window::Serialize(s), false);
     g_mapWinSaved = s;
 }
 static void SaveStretches() {
     session::Timer timer{session::costs.io};
     if (Guest()) return;
     const std::string file = SaveFile("_ramps.txt"); if (file.empty()) return;
-    MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
-    const std::string tmp = file + ".tmp", data = stretches::Serialize(g_stretches);
-    if (FILE* f = stake::Open(tmp, "wb")) { fwrite(data.data(), 1, data.size(), f); fclose(f); MoveFileExW(W(tmp).c_str(), W(file).c_str(), MOVEFILE_REPLACE_EXISTING); }
+    PutFile(file, stretches::Serialize(g_stretches), false);
 }
 static void LoadStretches() {
     session::Timer timer{session::costs.io};
@@ -1596,13 +1709,9 @@ static void SaveBank() {
     session::Timer timer{session::costs.io};
     const std::string file = BankFile(g_radiiFile);
     if (file.empty()) return;                                 // the site is not known yet: held until it is
-    MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
-    std::string tmp = file + ".tmp";
-    FILE* f = stake::Open(tmp, "w");
-    if (!f) return;
-    for (auto& kv : g_bankE) fprintf(f, "%llu %g\n", (unsigned long long)kv.first, kv.second);
-    fclose(f);
-    MoveFileExW(W(tmp).c_str(), W(file).c_str(), MOVEFILE_REPLACE_EXISTING);
+    std::string data; char b[64];
+    for (auto& kv : g_bankE) { snprintf(b, sizeof b, "%llu %g\n", (unsigned long long)kv.first, kv.second); data += b; }
+    PutFile(file, std::move(data), true);
 }
 static void ReadBank(const std::string& radiiFrom) {          // the banks beside the radii file read (if any)
     const std::string file = BankFile(radiiFrom);
@@ -1620,13 +1729,7 @@ static void SaveLoops() {
     const std::string file = LoopsFile(g_radiiFile);
     if (file.empty()) return;                                 // the site is not known yet: held until it is
     if (!g_loops.Any() && !Exists(file)) return;
-    MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
-    const std::string tmp = file + ".tmp", text = loop::Write(g_loops);
-    FILE* f = stake::Open(tmp, "w");
-    if (!f) return;
-    fwrite(text.data(), 1, text.size(), f);
-    fclose(f);
-    MoveFileExW(W(tmp).c_str(), W(file).c_str(), MOVEFILE_REPLACE_EXISTING);
+    PutFile(file, loop::Write(g_loops), true);
 }
 static void ReadLoops(const std::string& radiiFrom) {
     const std::string file = LoopsFile(radiiFrom);
@@ -1723,6 +1826,7 @@ static void FollowSave() {
             ResetDesign();
             if (site != g_atSite) { g_eg.Clear(); g_egOn = g_egLoaded = false; }
         }
+        FlushSaves("another save opened");                    // its files are read next: none may still be queued
         LoadRadii(site, save);
         if (mpown::g_online || mpown::g_open) mpown::Load();
         return;
@@ -1739,8 +1843,9 @@ static void FollowSave() {
         SaveLoops();                                          // and the loop roads (none now: an old file there is emptied)
         if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
         else if (Exists(ownWas)) CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE);
-        if (fresh) { if (!Guest()) DeleteFileW(W(locksWas).c_str()); DeleteFileW(W(rampsWas).c_str()); DeleteFileW(W(was).c_str()); DeleteFileW(W(ownWas).c_str()); if (!BankFile(was).empty()) DeleteFileW(W(BankFile(was)).c_str()); if (!LoopsFile(was).empty()) DeleteFileW(W(LoopsFile(was)).c_str()); }
+        if (fresh) { if (!Guest()) RemoveFile(locksWas); RemoveFile(rampsWas); RemoveFile(was); DeleteFileW(W(ownWas).c_str()); RemoveFile(BankFile(was)); RemoveFile(LoopsFile(was)); }   // ownWas: mpown writes it itself, in place
         ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", ev.path.c_str(), g_radius.size(), g_radiiFile.c_str());
+        FlushSaves("the game saved");                         // the files of the save are on disk with it
         return;
     }
     }
@@ -2646,15 +2751,20 @@ static void EgDate() {
 // a site edit of the file) gives other ground under the same name: that snapshot is not used for cut / fill.
 struct EgId { std::string source, hash, map; };
 static std::string EgIdFile() { return g_egFile.substr(0, g_egFile.size() - 5) + ".source.txt"; }   // ".dteg" -> ".source.txt"
-static EgId EgIdNow() {
-    EgId id; const SiteInfo si = ReadSite();
-    id.source = si.source; id.hash = FileHash(si.sourceAbs);
+static std::string EgMapString() {                            // game memory: the game thread only
     DtMap m{};
-    if (g_site && DtMapRect(g_site, &m)) { char b[96]; snprintf(b, sizeof b, "%u %u %d %d %g", m.w, m.h, m.ox, m.oz, m.cell); id.map = b; }
+    if (!g_site || !DtMapRect(g_site, &m)) return "";
+    char b[96]; snprintf(b, sizeof b, "%u %u %d %d %g", m.w, m.h, m.ox, m.oz, m.cell); return b;
+}
+// hash: the map file's, when a worker has already read it (null: read it here)
+static EgId EgIdNow(const std::string* hash = nullptr) {
+    EgId id; const SiteInfo si = ReadSite();
+    id.source = si.source; id.hash = hash ? *hash : FileHash(si.sourceAbs);
+    id.map = EgMapString();
     return id;
 }
-static bool EgIdRead(EgId* id) {
-    FILE* f = stake::Open(EgIdFile(), "r");
+static bool EgIdReadFrom(const std::string& file, EgId* id) {   // no shared state: a worker may call it
+    FILE* f = stake::Open(file, "r");
     if (!f) return false;
     char line[1024];
     while (fgets(line, sizeof line, f)) {
@@ -2666,35 +2776,82 @@ static bool EgIdRead(EgId* id) {
     fclose(f);
     return true;
 }
+static bool EgIdRead(EgId* id) { return EgIdReadFrom(EgIdFile(), id); }
+static std::string EgIdText(const EgId& id) {
+    char b[1536];
+    snprintf(b, sizeof b, "# Survey and Design: the map this original ground was captured on\nsource %s\nhash %s\nmap %s\n",
+             id.source.c_str(), id.hash.c_str(), id.map.c_str());
+    return b;
+}
 static void EgIdWrite(const EgId& id) {
     if (id.source.empty() && id.map.empty()) return;          // nothing known about this map yet
-    FILE* f = stake::Open(EgIdFile(), "w");
-    if (!f) return;
-    fprintf(f, "# Survey and Design: the map this original ground was captured on\nsource %s\nhash %s\nmap %s\n",
-            id.source.c_str(), id.hash.c_str(), id.map.c_str());
-    fclose(f);
+    PutFile(EgIdFile(), EgIdText(id), true);
 }
 static bool g_egStale = false;                                // the snapshot is from another version of this map: unused
+static bool g_egLoading = false;                              // async save io: the snapshot is being read (no snapshot yet)
+// What follows a successful load of the snapshot (the grid is already in g_eg): is it still this map's?
+static void EgLoaded(const eg::Grid& gr, bool haveWas, const EgId& was, const std::string* hash) {
+    ml->Log(MOD, "original ground: %d x %d at %g m (%.0f%% captured) from %s", gr.nx, gr.nz, gr.cell, gr.Coverage() * 100, g_egFile.c_str());
+    EgDate();
+    const EgId now = EgIdNow(hash);
+    if (!haveWas) { EgIdWrite(now); return; }                 // made before the check: adopt this map as its own
+    std::string why;
+    if (!was.source.empty() && !now.source.empty() && was.source != now.source) why = "map file " + was.source + " -> " + now.source;
+    else if (!was.hash.empty() && !now.hash.empty() && was.hash != now.hash) why = "map file " + now.source + " changed";
+    else if (!was.map.empty() && !now.map.empty() && was.map != now.map) why = "map size " + was.map + " -> " + now.map;
+    if (!why.empty()) {
+        ml->Log(MOD, "original ground: NOT USED, captured on another version of this map (%s)", why.c_str());
+        g_eg.Clear(); g_egStale = true; g_egAuto = true;      // no automatic capture over it: the player decides
+        Say("Original ground: this map has changed since it was captured%s%s, so it is not used. Press Ctrl+L to capture it again (the old one is kept as .bak)",
+            g_egDate.empty() ? "" : " on ", g_egDate.c_str());
+    } else if (was.hash.empty() || was.map.empty()) EgIdWrite(now);   // fill in what was not known then
+}
+// async save io: a save in flight (or the .bak copy) must be on disk before the same file is read, copied or replaced
+static void EgJoin() {
+    if (g_bigQ.Busy() && !g_bigQ.Flush(30000)) ml->Log(MOD, "original ground: its file is still being written after 30 s");
+}
+// async save io: the snapshot is read on the worker; the next frame that sees it done applies it (EgLoadPoll). Until then
+// there is no snapshot (g_egLoading): nothing captures over it and the HUD says so.
+struct EgLoadRes { bool done = false, ok = false, haveWas = false; unsigned serial = 0; std::string file, err, hash, sourceAbs; eg::Grid grid; EgId was; };
+static EgLoadRes g_egLoadRes;                                 // under g_lk
+static unsigned g_egLoadSerial = 0;
+static void EgLoadAsync() {
+    g_egLoading = true;
+    const unsigned serial = g_egLoadSerial;
+    const std::string file = g_egFile, idFile = EgIdFile(), sourceAbs = ReadSite().sourceAbs;
+    saveio::Job j; j.kind = saveio::Kind::Task; j.path = "load:" + file;
+    j.run = [serial, file, idFile, sourceAbs](std::string*) {
+        EgLoadRes r; r.serial = serial; r.file = file; r.sourceAbs = sourceAbs;
+        r.ok = eg::Load(file, &r.grid, &r.err);
+        if (r.ok) { r.haveWas = EgIdReadFrom(idFile, &r.was); r.hash = FileHashRaw(sourceAbs); }
+        r.done = true;
+        AcquireSRWLockExclusive(&g_lk); g_egLoadRes = std::move(r); ReleaseSRWLockExclusive(&g_lk);
+        return true;
+    };
+    Submit(g_bigQ, std::move(j));
+}
+static void EgLoadPoll() {
+    if (!g_egLoading) return;
+    EgLoadRes r;
+    AcquireSRWLockExclusive(&g_lk);
+    if (g_egLoadRes.done) { r = std::move(g_egLoadRes); g_egLoadRes = EgLoadRes(); }
+    ReleaseSRWLockExclusive(&g_lk);
+    if (!r.done || r.serial != g_egLoadSerial) return;        // none yet, or one for a load since replaced
+    g_egLoading = false;
+    if (!g_egLoaded || r.file != g_egFile) return;            // the site changed meanwhile
+    g_egRev++;
+    if (r.ok && g_eg.Set(r.grid)) EgLoaded(r.grid, r.haveWas, r.was, ReadSite().sourceAbs == r.sourceAbs ? &r.hash : nullptr);
+    else g_egDate.clear();
+}
 static void LoadEg() {
     session::Timer timer{session::costs.io};
+    EgJoin();
     g_eg.Clear(); g_egOn = false; g_egFile = EgFile(); g_egLoaded = true; g_egAuto = false; g_egArm = 0; g_egStale = false; g_egRev++;
+    g_egLoadSerial++; g_egLoading = false;                    // a load still running for an older one is dropped when it ends
+    if (g_asyncIo.load()) { g_egDate.clear(); EgLoadAsync(); return; }
     eg::Grid gr; std::string err;
-    if (eg::Load(g_egFile, &gr, &err) && g_eg.Set(gr)) {
-        ml->Log(MOD, "original ground: %d x %d at %g m (%.0f%% captured) from %s", gr.nx, gr.nz, gr.cell, gr.Coverage() * 100, g_egFile.c_str());
-        EgDate();
-        const EgId now = EgIdNow(); EgId was;
-        if (!EgIdRead(&was)) { EgIdWrite(now); return; }      // made before the check: adopt this map as its own
-        std::string why;
-        if (!was.source.empty() && !now.source.empty() && was.source != now.source) why = "map file " + was.source + " -> " + now.source;
-        else if (!was.hash.empty() && !now.hash.empty() && was.hash != now.hash) why = "map file " + now.source + " changed";
-        else if (!was.map.empty() && !now.map.empty() && was.map != now.map) why = "map size " + was.map + " -> " + now.map;
-        if (!why.empty()) {
-            ml->Log(MOD, "original ground: NOT USED, captured on another version of this map (%s)", why.c_str());
-            g_eg.Clear(); g_egStale = true; g_egAuto = true;  // no automatic capture over it: the player decides
-            Say("Original ground: this map has changed since it was captured%s%s, so it is not used. Press Ctrl+L to capture it again (the old one is kept as .bak)",
-                g_egDate.empty() ? "" : " on ", g_egDate.c_str());
-        } else if (was.hash.empty() || was.map.empty()) EgIdWrite(now);   // fill in what was not known then
-    } else g_egDate.clear();
+    if (eg::Load(g_egFile, &gr, &err) && g_eg.Set(gr)) { EgId was; const bool have = EgIdRead(&was); EgLoaded(gr, have, was, nullptr); }
+    else g_egDate.clear();
 }
 // the snapshot already covers the whole map
 static bool EgCoversMap(const DtMap& m) {
@@ -2707,6 +2864,7 @@ static bool EgCoversMap(const DtMap& m) {
 // Cells already captured keep their first reading, unless retake (the player asked to start again from the ground now).
 static void StartEg(uintptr_t site, bool have, double px, double pz, bool retake = false, bool quiet = false) {
     if (g_egFile != EgFile()) LoadEg();                      // the site's name came late
+    if (g_egLoading) { if (!quiet) Say("Original ground: still reading the saved snapshot; press again in a moment"); return; }
     if (g_egStale) { g_egStale = false; retake = true; }      // a changed map: start afresh (a re-take keeps the old as .bak)
     double x0 = 1e300, z0 = 1e300, x1 = -1e300, z1 = -1e300;
     DtMap m{};
@@ -2731,10 +2889,38 @@ static void StartEg(uintptr_t site, bool have, double px, double pz, bool retake
     if (!g_eg.Start(x0, z0, x1, z1, cell, retake)) { Say("Original ground: %s", g_eg.Error().c_str()); return; }
     g_egOn = true;
     if (retake) {                                             // keep the one we replace, in case
-        { session::Timer timer{session::costs.io}; CopyFileW(W(g_egFile).c_str(), W(g_egFile + ".bak").c_str(), FALSE); }
+        {   // the copy of up to 64 MB goes after any save still queued, and before the new one (the same worker, in order)
+            session::Timer timer{session::costs.io};
+            saveio::Job c; c.kind = saveio::Kind::Copy; c.from = g_egFile; c.path = g_egFile + ".bak";
+            if (g_asyncIo.load()) Submit(g_bigQ, std::move(c)); else CopyFileW(W(g_egFile).c_str(), W(g_egFile + ".bak").c_str(), FALSE);
+        }
         Say("Original ground: re-taking %.0f x %.0f m from the ground as it is now. Ctrl+L stops it and keeps the old one (also kept as .bak)", x1 - x0, z1 - z0);
     } else if (quiet) Say("Original ground: first visit to this site, capturing the whole map (%.0f x %.0f m)", x1 - x0, z1 - z0);
     else Say("Original ground: capturing %.0f x %.0f m at %g m (cells already captured are kept). Ctrl+L stops it", x1 - x0, z1 - z0, cell);
+}
+// async save io: the finished snapshot is copied (the worker never reads g_eg) and saved, with its map id, on the worker;
+// the player is told, and the date re-read, by the next frame (g_egSaved). A failure comes back through ReportIoFailures.
+static std::atomic<bool> g_egSaved{false};
+static void EgSaveAsync(const eg::Grid& gr) {
+    auto grid = std::make_shared<const eg::Grid>(gr);
+    const std::string noHash;
+    const EgId now0 = EgIdNow(&noHash);                       // source and map now (game memory); the hash is read by the worker
+    const std::string file = g_egFile, idFile = EgIdFile(), sourceAbs = ReadSite().sourceAbs;
+    char msg[160]; snprintf(msg, sizeof msg, "Original ground saved: %.0f x %.0f m, %.0f%% captured", gr.Bounds().Width(), gr.Bounds().Depth(), gr.Coverage() * 100);
+    const std::string note = msg;
+    saveio::Job j; j.kind = saveio::Kind::Task; j.path = file;
+    j.run = [grid, file, idFile, sourceAbs, now0, note](std::string* err) {
+        if (!EnsureParent(W(file))) { *err = LastErr("cannot make the folder"); return false; }
+        if (!eg::Save(*grid, file, err)) return false;
+        EgId id = now0; id.hash = FileHashRaw(sourceAbs);
+        if (!(id.source.empty() && id.map.empty())) {
+            saveio::Job w; w.kind = saveio::Kind::Write; w.path = idFile; w.data = EgIdText(id); w.carryCrLf = true;
+            std::string e2; ExecIo(w, &e2);                   // best effort, as before
+        }
+        SayLater("%s", note.c_str()); g_egSaved = true;
+        return true;
+    };
+    Submit(g_bigQ, std::move(j));
 }
 static void StepEg(uintptr_t site) {
     if (!g_egOn) return;
@@ -2745,6 +2931,7 @@ static void StepEg(uintptr_t site) {
     const eg::Grid& gr = g_eg.Result();
     std::string err;
     if (!g_eg.Error().empty()) Say("Original ground: %s", g_eg.Error().c_str());
+    else if (g_asyncIo.load()) EgSaveAsync(gr);
     else {
         session::Timer timer{session::costs.io};
         if (MakeDir(OutputRoot()), MakeDir(SitesDir()), eg::Save(gr, g_egFile, &err) && (EgDate(), EgIdWrite(EgIdNow()), true)) Say("Original ground saved: %.0f x %.0f m, %.0f%% captured", gr.Bounds().Width(), gr.Bounds().Depth(), gr.Coverage() * 100);
@@ -2827,15 +3014,28 @@ static void Update(uintptr_t site) {
         if (g_egLoaded && !g_egOn && g_egFile != root + "_original_ground.dteg") LoadEg();
     }
     if (site != g_site) {
+        FlushSaves("the site changed");                       // the old site's queued files land before anything of the new one is read
         ResetDesign(); ResetRadii();
         g_site = site; g_anchor = false; g_eg.Clear(); g_egOn = false; g_egLoaded = false;
         PrepareFolders();
     }
     FollowSave();
+    ReportIoFailures();
+    EgLoadPoll();
+    if (g_egSaved.exchange(false)) EgDate();
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
         PlaytestSettings();
+        {   // async save io: off by default; turning it off waits for what is queued, so the sync writes never race a worker
+            std::string a = datadir::Trim(SettingStr("async save io")); for (auto& ch : a) ch = (char)tolower((unsigned char)ch);
+            const bool on = a == "on" || a == "yes" || a == "true" || a == "1";
+            if (on != g_asyncIo.load()) {
+                if (!on) { FlushSaves("async save io turned off"); g_bigQ.Flush(5000); }
+                g_asyncIo = on;
+                ml->Log(MOD, "async save io: %s", on ? "on (file writes run on worker threads)" : "off (file writes run in place)");
+            }
+        }
         g_e0 = std::clamp(SettingNum("origin easting", 0), -1e9, 1e9); g_n0 = std::clamp(SettingNum("origin northing", 0), -1e9, 1e9);
         g_spacing = float(std::clamp(SettingNum("survey spacing", 0.5), 0.25, 10.0));
         g_undo.SetCap(undo::ClampCap(SettingNum("undo steps", undo::kDefaultCap))); g_redo.SetCap(g_undo.Cap());   // 1..500; a smaller cap drops the oldest
@@ -2984,7 +3184,8 @@ static void Update(uintptr_t site) {
         DtMap m{};
         if (g_egOn) {
             g_eg.Cancel(); g_egOn = false; LoadEg(); g_egAuto = true; g_egArm = 0; s_egQuiet = GetTickCount64() + 800;
-            Say(g_eg.Result().Valid() && !g_eg.Result().Empty() ? "Original ground: stopped. Nothing changed, your earlier snapshot is still the one in use"
+            Say(g_egLoading ? "Original ground: stopped. Nothing changed, your earlier snapshot is being read back"
+                : g_eg.Result().Valid() && !g_eg.Result().Empty() ? "Original ground: stopped. Nothing changed, your earlier snapshot is still the one in use"
                                                                  : "Original ground: stopped (nothing saved)");
         }
         else if (DtMapRect(site, &m) && EgCoversMap(m)) {   // there is one: re-take only when pressed twice
@@ -2998,7 +3199,7 @@ static void Update(uintptr_t site) {
     }
     // first load of a site (once its name is known): capture the whole map in the background if not yet captured;
     // never replaces readings already taken
-    if (g_egLoaded && !g_egAuto && !g_egOn && GetTickCount64() > g_siteSince + 5000 &&
+    if (g_egLoaded && !g_egLoading && !g_egAuto && !g_egOn && GetTickCount64() > g_siteSince + 5000 &&
         g_egFile.find("\\site_original_ground.dteg") == std::string::npos) {
         DtMap m{};
         if (DtMapRect(site, &m)) {
@@ -3155,7 +3356,7 @@ static void Update(uintptr_t site) {
         }
     }
     g_hud.typing = g_typing; snprintf(g_hud.typed, sizeof g_hud.typed, "%s", g_typed.c_str());
-    g_hud.job = g_egOn; g_hud.egProg = g_eg.Progress();
+    g_hud.job = g_egOn; g_hud.egProg = g_eg.Progress(); g_hud.egLoading = g_egLoading;
     { const eg::Grid& gr = g_eg.Result(); const bool any = !g_egOn && gr.Valid() && !gr.Empty();
       snprintf(g_hud.egDate, sizeof g_hud.egDate, "%s", g_egDate.c_str());
       // the share of cells captured scans the whole grid: once per grid (a capture or a load ends with the job off,
@@ -4457,7 +4658,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             snprintf(v, sizeof v, "%.0fx%.0f m %.0f%%", h.egW, h.egD, h.egCover * 100);   // short: the label must fit
             Row(dl, "ORIGINAL", v);
             if (h.egDate[0]) Row(dl, "CAPTURED", h.egDate);
-        } else Row(dl, "ORIGINAL", "not captured", kMuted);
+        } else if (h.egLoading) Row(dl, "ORIGINAL", "reading...", kMuted);
+        else Row(dl, "ORIGINAL", "not captured", kMuted);
         if (h.writing) Row(dl, "WRITING", "...", kRed);
         if (h.vol) {
             Rule();
@@ -4481,7 +4683,13 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     ImGui::PopStyleVar();
 }
 
-BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID) {
+BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
+    if (why == DLL_PROCESS_DETACH && reserved) {              // the process is ending: the workers are already gone. What they had accepted but
+        try {                                                 // not finished (queued, or cut off mid-write) is written here, so nothing is lost.
+            g_saveQ.DrainNow(ExecIo); g_bigQ.DrainNow(ExecIo);
+        } catch (...) {}
+        return TRUE;
+    }
     if (why != DLL_PROCESS_ATTACH) return TRUE;
     DisableThreadLibraryCalls(hi);
     if (!(ml = MLBind())) return TRUE;
