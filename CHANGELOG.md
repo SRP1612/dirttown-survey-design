@@ -3,7 +3,7 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## 0.8.1 (GitHub main only, not on Nexus yet)
+## 0.8.1 (2026-12-14)
 
 - **Drop-in zip:** the release zip now holds `mods\survey_design\`, the layout the Mod Loader reads straight from a
   zip. Put the zip into `<game folder>\mods\` as it is, or unzip it into `<game folder>\` (not into `mods\`).
