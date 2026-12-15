@@ -8,13 +8,13 @@ Last updated 2026-12-14, before the 0.9.0 work.
 - Start from current `main`. The old `features-0.9` branch is already included in main.
   The latest code commit is `6504028` (slip wrapping and map label fixes). The installed DLL
   matches the local 0.8.2 build. In-game verification and release sign-off are still open.
-- Read the first section of [PLAN.md](PLAN.md) for the approved scope and four waves.
+- Read [PLAN.md](PLAN.md) for Wave 0 and the four subsequent waves.
   Wait for the user's go-ahead before implementation or agent launches.
 - For in-game checks, the last observed settings were `pad max edge m = 0`,
   `blades follow curves = off`, `bank percent = 0` and `bank max percent = 8`.
   Record the settings used for each check in [TESTING.md](TESTING.md).
 
-### Proposed stabilization work before wave 1
+### Wave 0
 
 The previous sessions stopped before assigning the remaining review items. See the Neon notes
 below for the full list. Keep these tasks separate from the twelve planned assignments.
@@ -23,7 +23,10 @@ below for the full list. Keep these tasks separate from the twelve planned assig
    The new-save report still needs reproduction.
 2. Measure frame times before changing geometry caches, large undo operations or disk reads.
    Share the baseline with the wave 1 rendering owner.
-3. Decide which checks to automate using the evidence plan below. Keep manual checks separate.
+3. Follow the [Wave 0 plan](PLAN.md#wave-0--stabilization-and-testing) for the journal, F8 snapshots,
+   guided testing, dashboard, screenshot search and performance comparisons. Recheck historical
+   estimates against the current checklist. Search [existing dumps](SCREENSHOTS.md#dump-matching)
+   before asking the player to repeat a setup.
 
 ### Integration responsibilities
 

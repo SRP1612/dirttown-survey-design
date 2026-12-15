@@ -255,8 +255,9 @@ left out.
 - [ ] PM6. With `blades follow curves` on as well: curved roads still follow (FOLLOWING CURVES box) and the pad too.
 
 ## 0.8.2 step 8: screenshots
-Once the features above pass, take the shots in dev/SCREENSHOTS.md "Next version (0.8.2)": the retakes the
-new features made out of date and the new shots for the GUIDE (F8 dumps; note which shot each dump is).
+Once the features above pass, [check existing F8 dumps for matches](SCREENSHOTS.md#dump-matching)
+against the 0.8.2 retakes and new GUIDE shots. Capture only missing or unsuitable views. Record each
+source dump and shot number alongside the relevant test ID. Keep visual approval separate from test results.
 
 ## Release 0.7.0 check (released 2026-12-14; confirm on the shipped zip)
 Anyone testing can tick items here and add notes (what you saw, game build, F8 dump name).

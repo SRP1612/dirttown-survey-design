@@ -81,7 +81,42 @@ in scope for 0.9.0. Keep the paper survey style and preserve keyboard shortcuts 
 - **History.** Label undo and redo with the affected action and design. Treat a generated road, pad or
   batch edit as one reversible operation.
 
-### Staffing and sequence
+### Wave 0 — Stabilization and testing
+
+Planning only. Wait for the user's go-ahead before implementation or agent launches.
+Alongside [stabilization](HANDOFF.md#wave-0), plan four testing assignments. Keep instrumentation
+optional and detailed recording off by default in public builds.
+
+**Session workflow.** Play normally and press F8 when something is worth capturing. On
+“review my testing session”, process the session locally, search older dumps for useful shots,
+and report failures, regressions, screenshot candidates and remaining manual checks.
+Use common session, build, capture and checklist identifiers across all four assignments.
+
+1. **Journal and F8 snapshots.** Buffer JSONL events and write asynchronously. Record stick moves,
+   ramp grades and deviations, undo restoration, requested and applied banks, save changes,
+   original/current/proposed elevations and map activity. Pair each F8 dump with game and mod versions,
+   commit, site and save, settings, bindings, selection, geometry, slopes, banking, cut/fill,
+   recent actions, self-checks and timings. Flag uncertain pairings. Support older dumps without snapshots.
+2. **Dashboard and guided testing.** Map evidence to [test IDs](TESTING.md). Produce a local HTML
+   report with pass, fail, blocked, untested and needs-review results and regression flags. Link to
+   screenshots, calculations, settings and log excerpts. Propose checklist edits with evidence.
+   An optional in-game panel shows progress, the next action, prerequisites and warnings, with
+   F8, Skip and Next controls. Advance automatically only when the required evidence is present.
+3. **Screenshot search and preparation.** Follow the [matching guide](SCREENSHOTS.md#dump-matching)
+   for existing and future dumps. Extract both views, group near-duplicates, categorize scenes,
+   generate thumbnails and contact sheets, and flag outdated UI. Prepare banner-free crops and
+   GitHub and Nexus sizes as candidates. Preserve originals and require visual review for publication.
+4. **Performance monitoring.** Compare equivalent scenes across builds using average FPS, 1% lows,
+   frame spikes, update and draw times, per-layer cost, geometry rebuild counts and disk timings.
+   Measure recording overhead with capture on and off. Give wave 1 a repeatable baseline and
+   identify the first build showing each regression when the evidence permits.
+
+**Verification.** Review an older session and a newly instrumented one. Confirm that missing
+prerequisites block tests, incomplete evidence stays unverified and before/after pairs link to the
+right actions. Repeating a review should create no duplicates or changes to source dumps,
+published images or checklist ticks.
+
+### Staffing and sequence for waves 1–4
 
 Twelve subagent calls across four waves, with at most three running at once. Claude, OpenAI and Gemini
 each handle three implementation assignments and one independent review of another provider's work.

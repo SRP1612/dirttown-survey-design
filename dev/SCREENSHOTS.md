@@ -7,6 +7,32 @@ Save all captures in `docs\images\` (big full-screen shots as .jpg, quality 88) 
 - Ensure original ground is captured on the site so `ORIGINAL` / `CAPTURED` and `vs now / vs original` appear.
 - Keep `hud corner = top left` (default) so the screenshots match the guide text.
 
+## Dump matching
+
+Planned for [Wave 0](PLAN.md#wave-0--stabilization-and-testing). Search existing F8 archives and new
+sessions before requesting retakes. Start with the 2026-12-14 dumps. Check open, weak and outdated
+shots across the guide, gallery, Nexus refresh and release lists, plus visual checks in
+[TESTING.md](TESTING.md). Use the newest applicable instructions when filenames repeat.
+
+| Shot | Related check | Look for |
+|---|---|---|
+| 36–37 | RR2–RR3 | Map with FROM/TO and the marked range, then world labels showing the resulting grade |
+| 38–39 | SE1, SE3–SE4 | Same stick, road and viewpoint before and after an edge snap |
+| 40 | BC series | Banked bend with cut/fill visible across its width |
+| 41 | VM6–VM8 | Vehicle footprint and turning circle on the map |
+| 42–43 | Vehicle grade checks | Normal, risky and too-steep legs on the map or in the world |
+| 44 | U3 | Undo message and restored colours after CLEAR ALL |
+
+Compare `shot_ui.jpg` and `shot.jpg` with each shot's required details. Use stick data, settings,
+logs and any matching snapshot to narrow the search. Group by scene (map, world, vehicle, editing
+or settings). Keep related before/after frames together, even when they look nearly identical.
+
+For each target, show ranked thumbnails linked to the source archive, image name, timestamp,
+known build, test IDs, matching details and anything missing. Link each capture back to every
+applicable target. Separate strong matches, partial matches, outdated UI and missing shots.
+Show the specific setup still needed for each gap. A picture can illustrate a feature without
+proving the underlying calculation or action. Leave ticks and published files unchanged until reviewed.
+
 ## Status (2026-12-14; what to retake: see *Nexus refresh checklist* below the 14 shot sections)
 
 Taken from F8 dumps (`shot_ui.jpg` inside each dump zip, debug-dump banner cropped off). An F8 dump is the easiest
