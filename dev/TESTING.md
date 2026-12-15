@@ -740,3 +740,11 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 - W3C-02: not yet tried in game — click a finding: its sticks should select (two or more become a multiple selection) and the map centres on them; edit a stick and confirm the list updates without a stutter.
 - W3C-03: not yet tried in game — build a road steeper than Grade max, and a bend under the design vehicle's minimum radius; check the grade warning, and that the bend finding says "vehicle limits not verified in game".
 - W3C-04: not yet tried in game — end a road 2 m short of another colour's road (near miss) and at a different height (height mismatch); check each is reported, and a clean join is not.
+
+
+### W3 OpenAI C: interactive road profile
+
+- W3O-01 ? not yet tried in game: open Profile for a road; check original, current and proposed lines, cut/fill shading, grades and chainage.
+- W3O-02 ? not yet tried in game: click a profile marker and confirm the map selects the same stick; try a pad or no selection.
+- W3O-03 ? not yet tried in game: drag a marker vertically, then use + and -; verify heights, one undo/redo step per action, and locked colours refuse edits.
+- W3O-04 ? not yet tried in game: change the ground or select another road and confirm the profile refreshes.

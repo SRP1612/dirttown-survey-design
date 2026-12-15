@@ -3618,6 +3618,14 @@ static void MapEdit(const mapview::MapEvent& e) {
     }
     switch (e.kind) {                                         // wave 1: batch edits name their sticks by (colour, id)
     case mapview::MapEvent::MoveMany: MoveMany(e.refs, e.x, e.z); return;
+    case mapview::MapEvent::SetHeight: {
+        int lockedN = 0; const auto batch = BatchSticks(e.refs, g_lockedColours, &lockedN);
+        if (lockedN) { Say("Height edit refused: colour is locked"); return; }
+        if (batch.size() != 1 || !std::isfinite(e.y)) return;
+        const auto& q = batch[0]; const std::string label = "Height " + selection::Name(g_design, batch);
+        { UndoGroup group(label.c_str()); SetHeights({{q.ref.area, q.idx, q.ref.id, e.y}}); }
+        KeepSelected(); return;
+    }
     case mapview::MapEvent::Heights: ChangeHeights(e.refs, false, e.y); return;
     case mapview::MapEvent::Level: ChangeHeights(e.refs, true, e.y); return;
     case mapview::MapEvent::DeleteMany: DeleteMany(e.refs); return;
@@ -3739,6 +3747,19 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             if (rect && (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1)) return false;
             return DtGround(site, x, z, y);
         };
+        if (g_map.profileOpen) {
+            size_t fi=0, pi=0;
+            if (g_design.At(g_stake, &fi, &pi) && !g_design.f[fi].pad && g_design.f[fi].area >= 0) {
+                static profile::Road cached; static uint64_t sig=0, gen=0, cachedSite=0; static size_t feature=size_t(-1); static int area=-1; static bool valid=false; static unsigned egRev=0; static bool egOn=false; static const float* egData=nullptr;
+                uint64_t nowSig=DesignSig();
+                for (const auto& q : g_design.f[fi].pts) { nowSig ^= q.id; nowSig *= 1099511628211ull; }
+                if (!valid || sig!=nowSig || gen!=g_map.groundGen || feature!=fi || area!=g_design.f[fi].area || cachedSite!=uint64_t(site) || egRev!=g_egRev || egOn!=g_egOn || egData!=g_eg.Result().y.data()) {
+                    cached=profile::Build(g_design.f[fi], in.original, in.ground);
+                    sig=nowSig; gen=g_map.groundGen; feature=fi; area=g_design.f[fi].area; cachedSite=uint64_t(site); egRev=g_egRev; egOn=g_egOn; egData=g_eg.Result().y.data(); valid=true;
+                }
+                in.profileRoad=&cached; in.profileFeature=fi; in.profileArea=area;
+            }
+        }
         mapview::Draw(g_map, in, &g_mapOpen);
         if (g_map.refreshVolumes) {
             g_map.refreshVolumes = false;

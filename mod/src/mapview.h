@@ -1,3 +1,4 @@
+#include "profile.h"
 #include "settings_spec.h"
 #include "map_perf.h"
 // mapview.h - the survey_design mod's MAP WINDOW: a plan view on the loader's paper with existing-ground contours,
@@ -127,6 +128,9 @@ inline double NextTolerance(double value) { int cm = int(std::round(value * 100)
 inline bool MissingCoverage(const vol::Totals& t) { return t.missing > 0; }
 
 struct MapInput {
+    const profile::Road* profileRoad = nullptr;
+    size_t profileFeature = size_t(-1);
+    int profileArea = -1;
     settings_spec::Values settings;
     const vol::Report* originalVolumes = nullptr;
     const vol::Report* currentVolumes = nullptr;
@@ -192,7 +196,7 @@ struct MapEvent {
                 MoveAll, ClearAll, Vehicle,           // MoveAll: x, z = the offset; ClearAll: every colour
                 Undo, Redo, Setting,                  // the UNDO / REDO buttons (as the keys); Setting: a change request, name + value
                 MoveMany, Heights, Level, DeleteMany, Radius, Bank, RampApply,
-                PlantMany };                          // PlantMany: a generated road or pad (below)
+                PlantMany, SetHeight };                          // PlantMany: a generated road or pad (below)
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -367,6 +371,10 @@ struct MapState {
     bool importOpen = false;                             // the IMPORT panel
     bool importAll = false;                              // ... lists every file, not only the last 7 days'
     bool settingsOpen = false;
+    bool profileOpen = false;
+    bool profileDragging = false, profileMoved = false;
+    StickRef profileDragRef; double profileDragY = 0, profileStartY = 0; float profileMouseY = 0, profileScaleY = 1;
+    ImVec2 profileChartMin{}, profileChartMax{};
     bool checkOpen = false;                              // the CHECK panel (design validation findings)
     bool helpOpen = false;                               // the HOW TO SHARE slip
     int clearArm = -1; double clearUntil = 0;           // CLEAR pressed once for this colour, until this time            // edit mode: the colour a right-click adds to (-1: the selected stick's)
@@ -405,7 +413,7 @@ struct MapState {
         designHash = designNextHash = 0; surfHash = 0; groundGen++; egWant = fgWant = egStep = fgStep = cfWant = cfStep = 0;
         egDirty = fgDirty = cfDirty = cfWasOrig = changed = false; refreshAt = 0; sincePartial = 0;
         placed = false; follow = true; cardRect = {}; settleFrames = 0; cacheKeyValid = false;
-        drag = StickDrag(); all = AllDrag(); clearAllArm = false; events.clear();
+        drag = StickDrag(); all = AllDrag(); clearAllArm = false; profileDragging = false; events.clear();
         ramp::Clear(ramp); multi.clear(); box = BoxDrag(); ctx = StickRef(); delArm = 0; panelRect = {}; pen = Pen();
         vPinned = false; vAngle = std::numeric_limits<double>::quiet_NaN();   // a pinned vehicle belongs to the old map
     }
@@ -1638,6 +1646,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Tip("Step by step: how to send your design to a friend, and how to plant one a friend sent you.");
             if (Tool("Settings", st.settingsOpen, full, &used)) st.settingsOpen = !st.settingsOpen;
             Tip("Change units, road, slope and vehicle settings.");
+            if (Tool("Profile##profile", st.profileOpen, full, &used)) { st.profileOpen = !st.profileOpen; st.profileDragging = false; }
+            Tip("Show the selected road profile and edit stick heights.");
             if (Tool("Check design##chk", st.checkOpen, full, &used)) st.checkOpen = !st.checkOpen;
             Tip("List problems in the design: stick spacing, full colours, steep grades, tight bends, roads that miss each other. Click one to select its sticks.");
             ToolGroup("SHOW", full, &used, true);
@@ -1996,6 +2006,79 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
             }
             ImGui::TextUnformatted("Enter a value and press Enter to apply.");
+            EndSlip();
+        }
+
+        // Longitudinal profile: all terrain samples are supplied by the caller.
+        if (st.profileOpen) {
+            Rule(); BeginSlip("##profileSlip", std::floor(280 * k));
+            ImGui::TextUnformatted("ROAD PROFILE   brown: original   grey: current   blue: proposed");
+            const profile::Road* road = in.profileRoad;
+            if (!road || road->samples.empty() || in.profileArea < 0) {
+                st.profileDragging = false;
+                ImGui::TextUnformatted("Select a road stick to see its profile.");
+            } else {
+                double lo = road->samples[0].proposed, hi = lo;
+                for (const auto& p : road->samples) {
+                    lo = std::min(lo, p.proposed); hi = std::max(hi, p.proposed);
+                    if (p.hasOriginal) { lo = std::min(lo, p.original); hi = std::max(hi, p.original); }
+                    if (p.hasCurrent) { lo = std::min(lo, p.current); hi = std::max(hi, p.current); }
+                }
+                if (st.profileDragging) { lo = std::min(lo, st.profileDragY); hi = std::max(hi, st.profileDragY); }
+                double margin = std::max(0.5, (hi-lo)*0.12); lo -= margin; hi += margin;
+                const double length = std::max(1.0, road->samples.back().chain);
+                ImVec2 origin = ImGui::GetCursorScreenPos();
+                float width = std::max(100.0f, ImGui::GetContentRegionAvail().x), height = 190*k;
+                ImGui::InvisibleButton("##profileChart", ImVec2(width, height));
+                ImVec2 a(origin.x+35*k, origin.y+12*k), b(origin.x+width-12*k, origin.y+height-24*k);
+                st.profileChartMin = a; st.profileChartMax = b;
+                auto px = [&](double chain, double y) { return ImVec2(a.x+float(chain/length)*(b.x-a.x), b.y-float((y-lo)/(hi-lo))*(b.y-a.y)); };
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                dl->AddRectFilled(a,b,IM_COL32(255,252,235,255)); dl->AddRect(a,b,IM_COL32(70,60,45,255));
+                for (size_t i=1; i<road->samples.size(); ++i) {
+                    const auto& u=road->samples[i-1]; const auto& v=road->samples[i];
+                    if (u.hasCurrent && v.hasCurrent) {
+                        // Split at a crossing so cut and fill do not form a bow-tie.
+                        double du=u.current-u.proposed, dv=v.current-v.proposed;
+                        auto shade = [&](double t0,double t1, ImU32 col) {
+                            auto interp=[&](double x,double y,double t){return x+(y-x)*t;};
+                            double c0=interp(u.chain,v.chain,t0), c1=interp(u.chain,v.chain,t1);
+                            dl->AddQuadFilled(px(c0,interp(u.current,v.current,t0)),px(c1,interp(u.current,v.current,t1)),px(c1,interp(u.proposed,v.proposed,t1)),px(c0,interp(u.proposed,v.proposed,t0)),col);
+                        };
+                        ImU32 cut=IM_COL32(185,105,65,75), fill=IM_COL32(65,145,190,75);
+                        if (du*dv<0) { double t=du/(du-dv); shade(0,t,du>0?cut:fill); shade(t,1,dv>0?cut:fill); }
+                        else shade(0,1,(du+dv)>0?cut:fill);
+                        dl->AddLine(px(u.chain,u.current),px(v.chain,v.current),IM_COL32(110,110,110,255),2*k);
+                    }
+                    if (u.hasOriginal && v.hasOriginal) dl->AddLine(px(u.chain,u.original),px(v.chain,v.original),IM_COL32(145,95,50,255),2*k);
+                    dl->AddLine(px(u.chain,u.proposed),px(v.chain,v.proposed),IM_COL32(30,105,210,255),2*k);
+                }
+                for (size_t i=0; i<road->sticks.size(); ++i) {
+                    const auto& q=road->sticks[i]; StickRef ref{in.profileArea,q.id};
+                    bool selected=selRef == ref; double y=(st.profileDragging && st.profileDragRef == ref)?st.profileDragY:q.height;
+                    ImVec2 pos=px(q.chain,y); dl->AddCircleFilled(pos, selected?6*k:4*k, selected?IM_COL32(20,65,160,255):IM_COL32(30,105,210,255));
+                    if (i+1<road->sticks.size() && i<road->grades.size()) { char label[32]; snprintf(label,sizeof label,"%+.1f%%",road->grades[i]); ImVec2 mid=px((q.chain+road->sticks[i+1].chain)*0.5,(q.height+road->sticks[i+1].height)*0.5); dl->AddText(ImVec2(mid.x,mid.y-16*k),IM_COL32(40,55,80,255),label); }
+                    if (ImGui::IsItemHovered() && ImGui::IsMouseClicked(0) && std::hypot(io.MousePos.x-pos.x,io.MousePos.y-pos.y)<=9*k && !((in.locked>>in.profileArea)&1)) {
+                        size_t index=stakeOf(ref); if (index!=size_t(-1)) { st.multi.clear(); stickEvent(MapEvent::Select,index); st.events.back().refs={ref}; }
+                        st.profileDragging=true; st.profileMoved=false; st.profileDragRef=ref; st.profileStartY=q.height; st.profileDragY=q.height; st.profileMouseY=io.MousePos.y; st.profileScaleY=float((hi-lo)/(b.y-a.y));
+                        break;
+                    }
+                }
+                if (st.profileDragging) {
+                    if (st.profileDragRef.area != in.profileArea || ((in.locked>>in.profileArea)&1)) st.profileDragging=false;
+                    else { float dy=io.MousePos.y-st.profileMouseY; if (std::fabs(dy)>3*k) st.profileMoved=true; st.profileDragY=st.profileStartY-dy*st.profileScaleY;
+                        if (ImGui::IsMouseReleased(0)) { if (st.profileMoved) { MapEvent e{MapEvent::SetHeight}; e.refs={st.profileDragRef}; e.y=st.profileDragY; st.events.push_back(e); } st.profileDragging=false; }
+                    }
+                }
+                char axis[80]; snprintf(axis,sizeof axis,"%.1f m to %.1f m elevation   |   0 to %.1f m chainage",lo,hi,road->samples.back().chain); ImGui::TextUnformatted(axis);
+                for (const auto& q : road->sticks) if (selRef == StickRef{in.profileArea,q.id}) {
+                    ImGui::BeginDisabled((in.locked>>in.profileArea)&1);
+                    auto set = [&](double y) { MapEvent e{MapEvent::SetHeight}; e.refs={selRef}; e.y=y; st.events.push_back(e); };
+                    if (ImGui::Button("-##profileHeight")) set(q.height-std::max(0.02,in.editStep)); ImGui::SameLine();
+                    if (ImGui::Button("+##profileHeight")) set(q.height+std::max(0.02,in.editStep)); ImGui::SameLine();
+                    ImGui::Text("Selected: %.2f m (drag marker vertically)",q.height); ImGui::EndDisabled(); break;
+                }
+            }
             EndSlip();
         }
 

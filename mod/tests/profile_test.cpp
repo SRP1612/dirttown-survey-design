@@ -11,6 +11,10 @@ int main() {
     assert(p.samples.front().hasOriginal && p.samples.front().hasCurrent && p.samples.front().CutFill()==0);
     assert(profile::ChainAt(150,100,200,15)==7.5 && profile::NearestStick(p,6)==1);
     assert(profile::NearestStick(profile::Road{},0)==size_t(-1));
+    stake::Feature edge; edge.pts = {{0,0,2,1,1},{0,0,3,2,2},{3,4,4,3,3}};
+    auto e=profile::Build(edge, {}, {}, 0);
+    assert(e.sticks.size()==3 && e.grades[0]==0 && e.sticks.back().chain==5);
+    assert(!e.samples[0].hasCurrent && !e.samples[0].hasOriginal);
     f.pad=true; assert(profile::Build(f,original,current).samples.empty());
     puts("profile tests passed");
 }
