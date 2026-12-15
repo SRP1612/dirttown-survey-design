@@ -298,6 +298,7 @@ struct MapState {
     map_perf::Detail detail = map_perf::Detail::Normal;
     float terrainOpacity = 1, designOpacity = 1, annotationOpacity = 1;
     int settleFrames = 0;
+    map_perf::Key cacheKey{}; bool cacheKeyValid = false;
     bool bankPanel = false;                              // the superelevation diagram of the selected road
     bool vehicle = false;                                // VEHICLE: the design vehicle's footprint and turn circle at the cursor
     bool vPinned = false; double vx = 0, vz = 0;         // ... pinned there (a right-click, Shift+right-click in EDIT; again lets it go)
@@ -352,7 +353,7 @@ struct MapState {
         egSegs.clear(); fgSegs.clear(); cfSegs.clear();
         designHash = designNextHash = 0; surfHash = 0; groundGen++; egWant = fgWant = egStep = fgStep = cfWant = cfStep = 0;
         egDirty = fgDirty = cfDirty = cfWasOrig = changed = false; refreshAt = 0; sincePartial = 0;
-        placed = false; follow = true; cardRect = {}; settleFrames = 0;
+        placed = false; follow = true; cardRect = {}; settleFrames = 0; cacheKeyValid = false;
         drag = StickDrag(); all = AllDrag(); clearAllArm = false; events.clear();
         ramp::Clear(ramp); multi.clear(); box = BoxDrag(); ctx = StickRef(); delArm = 0; panelRect = {};
         vPinned = false; vAngle = std::numeric_limits<double>::quiet_NaN();   // a pinned vehicle belongs to the old map
@@ -1766,6 +1767,16 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         const double span = std::max(view.x1 - view.x0, view.z1 - view.z0);
 
         // ---- caches
+        const map_perf::Key key{in.surfaceSig, in.design ? Hash(*in.design, in.roadHalf) : 0, st.groundGen,
+            uint64_t(st.contours) | (uint64_t(st.proposed) << 1) | (uint64_t(st.tint) << 2) | (uint64_t(st.cfContours) << 3),
+            st.cx, st.cz, st.ppm, double(size.x), double(size.y), st.detail};
+        if (st.cacheKeyValid && st.cacheKey != key) {
+            if (st.cacheKey.detail != key.detail) st.egDirty = st.fgDirty = st.cfDirty = true;
+            if (st.cacheKey.surfaceSig != key.surfaceSig || st.cacheKey.designHash != key.designHash || st.cacheKey.groundGen != key.groundGen)
+                st.fgDirty = st.cfDirty = true;
+            if (st.cacheKey.layers != key.layers) st.egDirty = st.fgDirty = st.cfDirty = true;
+        }
+        st.cacheKey = key; st.cacheKeyValid = true;
         const bool bigLists = (io.BackendFlags & ImGuiBackendFlags_RendererHasVtxOffset) != 0;   // else 64k vertices
         const bool interacting = map_perf::Settling((hov && io.MouseWheel != 0) || (active && (ImGui::IsMouseDragging(0, 4 * k) || ImGui::IsMouseDragging(1, 4 * k) || ImGui::IsMouseDragging(2, 4 * k))) || st.drag.on || st.all.on, st.settleFrames);
         const size_t egCap = bigLists ? map_perf::Cap(40000, st.detail) : 4000, fgCap = bigLists ? map_perf::Cap(6000, st.detail) : 2000, cfCap = bigLists ? map_perf::Cap(12000, st.detail) : 2000;
@@ -2044,7 +2055,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         dl->PushClipRect(a, b, true);
         std::vector<ImVec4> taken;                         // where labels already are
         started = st.timer.Start();
+        const int tintFirst = dl->VtxBuffer.Size;
         if (st.tint && !interacting) DrawTint(dl, st, in, P, a, b, tintCap, bigLists);
+        const float tintAlpha = map_perf::Opacity(st.designOpacity);
+        for (int i = tintFirst; i < dl->VtxBuffer.Size; ++i) {
+            ImU32& c = dl->VtxBuffer[i].col;
+            c = (c & ~IM_COL32_A_MASK) | (ImU32(float((c & IM_COL32_A_MASK) >> IM_COL32_A_SHIFT) * tintAlpha) << IM_COL32_A_SHIFT);
+        }
         st.timer.End(started, st.timer.tint);
 
         const double gstep = NiceStep(100 * k / st.ppm);   // E / N grid
@@ -2062,7 +2079,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         std::vector<ImVec4> ctaken;
         started = st.timer.Start();
         if (st.contours) DrawContours(dl, st.egSegs, P, a, b, IM_COL32(150, 112, 62, int(170 * map_perf::Opacity(st.terrainOpacity, st.edit))), IM_COL32(120, 82, 36, int(255 * map_perf::Opacity(st.terrainOpacity, st.edit))), 1.0f, Px(2), ctaken);
-        if (st.proposed) DrawContours(dl, st.fgSegs, P, a, b, IM_COL32(150, 30, 120, int(210 * map_perf::Opacity(st.designOpacity))), IM_COL32(120, 10, 100, int(255 * map_perf::Opacity(st.annotationOpacity))), Px(1), Px(2), ctaken);
+        if (st.proposed) DrawContours(dl, st.fgSegs, P, a, b, IM_COL32(150, 30, 120, int(210 * map_perf::Opacity(st.designOpacity))), IM_COL32(120, 10, 100, int(255 * map_perf::Opacity(st.designOpacity) * map_perf::Opacity(st.annotationOpacity))), Px(1), Px(2), ctaken);
         if (st.cfContours) DrawCfContours(dl, st.cfSegs, P, a, b, ctaken);
         st.timer.End(started, st.timer.contours);
 

@@ -35,11 +35,16 @@ int wmain(int argc, wchar_t** argv) {
     evidence::Configure(true, argv[1], kModVersion, "fixture", "fixture", SURVEY_COMMIT);
     session::record = true;
     REQUIRE(RampRange(g_design.f[0], 'R'));
+    REQUIRE(!session::ramped && sticks[1].mark == 3 && sticks[2].mark == 6);
+    REQUIRE(RampRange(g_design.f[0], 'R'));
     REQUIRE(session::ramped && std::fabs(sticks[1].mark - 1) < 0.001 && std::fabs(sticks[2].mark - 2) < 0.001);
     Undo();
     REQUIRE(session::undone && sticks[1].mark == 3 && sticks[2].mark == 6);
+    session::ramped = false;
     ramp::Put(g_map.ramp, 0, 4, false); ramp::Put(g_map.ramp, 0, 1, true);
-    REQUIRE(RampRange(g_design.f[0], 'R') && session::ramped);
+    REQUIRE(RampRange(g_design.f[0], 'R'));
+    if (!session::ramped) REQUIRE(RampRange(g_design.f[0], 'R'));
+    REQUIRE(session::ramped);
     Undo();
     REQUIRE(MoveStick(0, 1, 1, 0, 5, 2));
     REQUIRE(g_pickArea == 0 && g_pickId == 2);

@@ -702,3 +702,5 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 - Check default layers show ground contours, outlines and sticks, with Proposed and cut/fill off; cursor design elevation remains available.
 - Cycle Low, Normal and High detail and check contour appearance and terrain fade in edit mode.
 - Pan, zoom and drag with Proposed and cut/fill enabled; check responsiveness and refinement after input settles.
+
+- Not yet tried in game: map detail levels, edit-mode terrain fade, and interaction settling with proposed contours and cut/fill layers.

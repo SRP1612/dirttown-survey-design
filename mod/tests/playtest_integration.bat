@@ -16,5 +16,4 @@ set "FIXTURE=%TEMP%\survey-playtest-%RANDOM%-%RANDOM%"
 mkdir "%FIXTURE%" || exit /b 1
 build\playtest_integration.exe "%FIXTURE%" || exit /b 1
 python -I ..\..\dev\evidence.py --dumps "%FIXTURE%" --evidence "%FIXTURE%" --out "%FIXTURE%\report" --no-shots || exit /b 1
-findstr /i "RR4" "%FIXTURE%\report\proposals.md" || exit /b 1
-findstr /i "RR5" "%FIXTURE%\report\proposals.md" || exit /b 1
+python -I "%~dp0playtest_evidence_check.py" "%FIXTURE%" || exit /b 1

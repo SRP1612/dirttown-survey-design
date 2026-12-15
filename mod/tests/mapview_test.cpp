@@ -646,6 +646,8 @@ static void TestShadeAndCfContours() {
     CHECK(r.st.shade == mapview::ShadeClassic);
     CHECK(r.st.bandStep == 1);
     CHECK(!r.st.cfContours);
+    CHECK(!r.st.design.w && !r.st.designNext.w); // hidden layers do not sample
+    r.st.tint = true;
     r.Frame(10);                                         // let ground and design grids finish
     const double classicCell = r.st.design.cell;
     CHECK(classicCell > 0);
@@ -1215,6 +1217,9 @@ int main() {
         mapview::MapState defaults;
         CHECK(defaults.contours && defaults.curves && !defaults.proposed && !defaults.tint && !defaults.cfContours);
         CHECK(defaults.detail == map_perf::Detail::Normal);
+        CHECK(defaults.terrainOpacity == 1 && defaults.designOpacity == 1 && defaults.annotationOpacity == 1);
+        CHECK(!map_perf::NeedsDesign(defaults.proposed, defaults.tint, defaults.cfContours));
+        CHECK(map_perf::Opacity(defaults.terrainOpacity, true) == 0.5f);
     }
     {
         ImVec2 p(-20000, 5), q(20000, 5);
