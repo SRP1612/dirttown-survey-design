@@ -72,7 +72,11 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
   L1-L6; run_tests all passed, mapview 573/573, RR4/RR5). Limits in FEATURES row 12. **Review queue from fix-review-r3 is
   empty.** Wave 6 left: 6.2a-d (save I/O off the game thread, behind `async save io`), 6.3 map window resize/save,
   6.4 status bar, 6.6 docs-vs-code packet, 6.7 cross-provider review of the Wave 6 diff. Round-1 queue: `w6/r1-locks-guests` merged (`cfa9ccb`; 3a/3b/3d/4); `w6/r1-rest` (5, 2, 3c, 1) merged too: **round-1 queue
-  empty**. Another thread has `w6/map-window` (6.3) in `DT\sd-mapwin`. Packet
+  empty**. `w6/map-window` (6.3 + 6.4) merged (`09382db`; FEATURES row 15, MW-1..7): `map_window.h` + test, full-screen
+  button, `map_window.txt` (LoadMapWindow before the first Draw, SaveMapWindow after it, not mid-drag), legend fold
+  (`onLegend` replaces `legendRow < 0` in the map's click gates), status bar (`StatusMode`/`StatusSnap`, `Grid::Slope`).
+  Checks: build OK, run_tests all passed (mapview 603/0), RR4/RR5 pass. Not tried in game; no file-I/O rig case (the
+  rig's output root isn't isolated). No F11 key (might clash with the game). Wave 6 left: 6.2a-d, 6.6 answer, 6.7. Packet
   `docs-vs-code` (6.6) written and built, waiting for the user to send it.
 
 ## 2026-12-15: Wave 5 task 6, docs (`f14cf9c`, `66223dc`; Codex, reviewed by Claude)
