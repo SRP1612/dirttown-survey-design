@@ -53,6 +53,44 @@ int wmain(int argc, wchar_t** argv) {
     EditKeys(false, nullptr);
     REQUIRE(g_loops.ids[0] == std::vector<uint32_t>({1, 2, 3, 4}) && strstr(g_hud.msg, "only the host") != nullptr);
     g_loops = loop::Set(); api.version = 0; api.Session = nullptr; api.KeyPressed = nullptr;
+    // R1-2: both free-colour users must bypass locked empty colours and detect exhaustion.
+    REQUIRE(FreeColour() == 1);
+    g_lockedColours = 1u << 1;
+    REQUIRE(FreeColour() == 2);
+    g_lockedColours = 0xfe;
+    REQUIRE(FreeColour() == -1);
+    g_lockedColours = 0;
+    // R1-3: both map bend actions report the selected colour's lock.
+    g_lockedColours = 1;
+    for (auto kind : {mapview::MapEvent::Radius, mapview::MapEvent::Bank}) {
+        mapview::MapEvent e; e.kind = kind; e.refs.push_back({0, 1}); e.x = 1;
+        MapEdit(e);
+        REQUIRE(strstr(g_hud.msg, "locked") && strstr(g_hud.msg, stake::kStickCol[0]));
+    }
+    g_lockedColours = 0;
+    // R1-4: a guest may mark a stretch edited but must not overwrite the host file.
+    static std::string fixtureRoot = U8(argv[1]);
+    api.Setting = [](const char*, const char* key, char* out, int n) {
+        if (strcmp(key, "output folder") != 0) return 0;
+        snprintf(out, n, "%s", fixtureRoot.c_str()); return 1;
+    };
+    g_stretches = {{0, 1, 2, 1, "fixture", false, {{1, 999, 0, 0}, {2, 1, 0, 3}}}};
+    SaveStretches();
+    const std::string rampFile = SaveFile("_ramps.txt");
+    auto readRamp = [&]() { std::string v; if (FILE* f = stake::Open(rampFile, "rb")) { char b[512]; size_t n; while ((n = fread(b, 1, sizeof b, f))) v.append(b, n); fclose(f); } return v; };
+    const std::string hostRamp = readRamp(); REQUIRE(!hostRamp.empty());
+    api.version = 5; api.Session = [](int* player) { *player = 1; return 1; };
+    REQUIRE(stretches::MarkEdited(g_stretches, g_design));
+    SaveStretches(); REQUIRE(g_stretches[0].edited && readRamp() == hostRamp);
+    api.version = 0; api.Session = nullptr; g_stretches.clear();
+    api.Setting = [](const char*, const char*, char*, int) { return 0; };
+    // R1-1: an import touching a locked colour must refuse before planning any pulls or plants.
+    g_imp.sticks = {stake::ShareStick{}, stake::ShareStick{}};
+    g_imp.sticks[1].colour = 1;
+    g_lockedColours = 1;
+    StartImport();
+    REQUIRE(!g_importBusy && g_impOps.empty() && strstr(g_hud.msg, stake::kStickCol[0]));
+    g_lockedColours = 0; g_imp.sticks.clear();
     ramp::Put(g_map.ramp, 0, 1, false); ramp::Put(g_map.ramp, 0, 4, true);
     stake::P q{}; q.id = 1;
     g_radius[BendKey(0, 0, q)] = 8;
