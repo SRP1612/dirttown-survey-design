@@ -906,3 +906,12 @@ stick-to-stick chords. Curves off: as before.
       way in, on its arc), like the yellow path on the map.
 - [ ] PA-7. A road that doubles back close past one of its own bend sticks: the markers stay in order and on their bends.
 - [ ] PA-5. Road curves off (setting): the chart is the old stick-to-stick one (length = sum of legs).
+
+
+## Wave 6: colour locks kept per save
+
+- PL-1: Lock a colour, save and reload; verify it remains locked and blocks edits.
+- PL-2: Load another save and verify its own locks are loaded.
+- PL-3: Start a new game and verify no colours are locked.
+- PL-4: As a multiplayer guest, toggle a lock and verify no locks file is written.
+- PL-5: Save under a new name and verify the locks carry over when reloaded.

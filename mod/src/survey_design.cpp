@@ -21,6 +21,7 @@
 #include "bladehook.h"
 #include "eg.h"
 #include "persave.h"
+#include "colour_locks.h"
 #include "bake.h"
 #include "edgesnap.h"
 #include "datadir.h"
@@ -994,7 +995,7 @@ static bool CanEdit() {
     Say("Stick editing: only the host can edit sticks in multiplayer");
     return false;
 }
-static unsigned g_lockedColours = 0;                      // colours the map may not edit (bit = area); this session only, not saved
+static unsigned g_lockedColours = 0;                      // colours the map may not edit (bit = area), kept per save
 static bool Locked(int area) { return area >= 0 && area < 8 && ((g_lockedColours >> area) & 1); }
 // true (and said) when the colour is locked: the one gate every stick edit goes through, map, keys and radial menu alike
 static bool RefuseLocked(int area, const char* what) {
@@ -1507,7 +1508,7 @@ static std::string g_radiiFile, g_atSite, g_atSave;          // the file in use;
 static ULONGLONG g_followAt = 0;                              // FollowSave: re-read the log now
 static bool Exists(const std::string& p) { return !p.empty() && GetFileAttributesW(W(p).c_str()) != INVALID_FILE_ATTRIBUTES; }
 static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std::string() : persave::File(SitesDir(), g_atSite, g_atSave, suffix); }
-static void ResetRadii() { g_stretches.clear(); g_radius.clear(); g_bankE.clear(); g_loops = loop::Set(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
+static void ResetRadii() { g_lockedColours = 0; g_stretches.clear(); g_radius.clear(); g_bankE.clear(); g_loops = loop::Set(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
 static void SaveRadii() {
     session::Timer timer{session::costs.io};
     if (g_radiiFile.empty()) return;                          // the site is not known yet: held until it is
@@ -1518,6 +1519,20 @@ static void SaveRadii() {
     for (auto& kv : g_radius) fprintf(f, "%llu %g\n", (unsigned long long)kv.first, kv.second);
     fclose(f);
     MoveFileExW(W(tmp).c_str(), W(g_radiiFile).c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+static void SaveLocks() {
+    session::Timer timer{session::costs.io};
+    if (Guest()) return;
+    const std::string file = SaveFile("_locks.txt"); if (file.empty()) return;
+    MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
+    const std::string tmp = file + ".tmp", data = colour_locks::Serialize(g_lockedColours);
+    if (FILE* f = stake::Open(tmp, "wb")) { fwrite(data.data(), 1, data.size(), f); fclose(f); MoveFileExW(W(tmp).c_str(), W(file).c_str(), MOVEFILE_REPLACE_EXISTING); }
+}
+static void LoadLocks() {
+    session::Timer timer{session::costs.io};
+    g_lockedColours = 0;
+    const std::string file = SaveFile("_locks.txt");
+    if (FILE* f = stake::Open(file, "rb")) { std::string data; char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f))) data.append(buf, n); fclose(f); g_lockedColours = colour_locks::Parse(data); }
 }
 static void SaveStretches() {
     session::Timer timer{session::costs.io};
@@ -1619,6 +1634,7 @@ static void LoadRadii(const std::string& site, const std::string& save) {
     g_radius.clear(); g_bankE.clear(); g_loops = loop::Set(); g_atSite = site; g_atSave = save;
     g_radiiFile = SaveFile("_curve_radii.txt");
     LoadStretches();
+    if (save.empty()) g_lockedColours = 0; else LoadLocks();
     if (!heldStretches.empty()) { g_stretches.insert(g_stretches.end(), heldStretches.begin(), heldStretches.end()); SaveStretches(); }
     g_pruneAt = GetTickCount64() + 3000;                      // once the sticks read are this save's
     const std::string old = persave::Legacy(SitesDir(), site, "_curve_radii.txt");
@@ -1672,17 +1688,18 @@ static void FollowSave() {
         return;
     case persave::kCarry: {
         const bool fresh = g_atSave.empty();                  // a new game's first save: move its files, not copy
-        const std::string was = g_radiiFile, ownWas = SaveFile("_owners.txt"), rampsWas = SaveFile("_ramps.txt");
+        const std::string was = g_radiiFile, ownWas = SaveFile("_owners.txt"), rampsWas = SaveFile("_ramps.txt"), locksWas = SaveFile("_locks.txt");
         g_atSave = save; g_radiiFile = SaveFile("_curve_radii.txt");
         const std::string ownNew = SaveFile("_owners.txt");
         PruneBends(bendkeys::kAbsent, "the game saved");      // the sticks now are the ones saved
         if (!g_radius.empty() || Exists(g_radiiFile) || Exists(persave::Legacy(SitesDir(), g_atSite, "_curve_radii.txt"))) SaveRadii();   // so it is never seeded
         if (!g_bankE.empty()) SaveBank();                     // the banks go with them
         SaveStretches();
+        SaveLocks();
         SaveLoops();                                          // and the loop roads (none now: an old file there is emptied)
         if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
         else if (Exists(ownWas)) CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE);
-        if (fresh) { DeleteFileW(W(rampsWas).c_str()); DeleteFileW(W(was).c_str()); DeleteFileW(W(ownWas).c_str()); if (!BankFile(was).empty()) DeleteFileW(W(BankFile(was)).c_str()); if (!LoopsFile(was).empty()) DeleteFileW(W(LoopsFile(was)).c_str()); }
+        if (fresh) { if (!Guest()) DeleteFileW(W(locksWas).c_str()); DeleteFileW(W(rampsWas).c_str()); DeleteFileW(W(was).c_str()); DeleteFileW(W(ownWas).c_str()); if (!BankFile(was).empty()) DeleteFileW(W(BankFile(was)).c_str()); if (!LoopsFile(was).empty()) DeleteFileW(W(LoopsFile(was)).c_str()); }
         ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", ev.path.c_str(), g_radius.size(), g_radiiFile.c_str());
         return;
     }
@@ -3837,8 +3854,9 @@ static void MapEdit(const mapview::MapEvent& e) {
     if (e.kind == mapview::MapEvent::LockColour) {
         if (e.area < 0 || e.area > 7) return;
         g_lockedColours ^= 1u << e.area;
+        SaveLocks();
         Say("%s %s: %s", stake::kStickCol[e.area], Locked(e.area) ? "locked" : "unlocked",
-            Locked(e.area) ? "the map and keys will not edit it (session only)" : "editing allowed again");
+            Locked(e.area) ? Guest() ? "the map and keys will not edit it (this session)" : "the map and keys will not edit it (kept per save)" : "editing allowed again");
         return;
     }
     if (e.kind == mapview::MapEvent::Setting) { ApplySetting(e.name, e.value); return; }
