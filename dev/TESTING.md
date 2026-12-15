@@ -978,6 +978,30 @@ The real map draw performance test runs in `mod\tests\run_tests.bat`. On a slow 
 - [ ] R1-7. Edit sticks, lock a touched colour, and undo. Verify the colour is named and neither stack nor sticks change. Unlock and undo; lock again and verify redo is refused, then unlock and redo. Repeat with a multi-colour step.
 - [ ] R1-8. Exercise level with a NaN target in the integration rig: it levels to the first selected height; infinity is refused.
 
+## Wave 6: guest radius/bank gate and control hints (branch `w6/audit-controls`; built + rig-tested, not yet tried in game)
+
+Needs two players for AC-1..AC-4: a host and a guest on the same save. Before the guest test, note the host's
+`sites\<site>\<save>_curve_radii.txt` / `_curve_bank.txt` and the guest's own copies (size, time); expected: no
+change to the host's game either way (a guest's radii were only ever local), but the guest must not edit or write them.
+
+- [ ] AC-1. **Guest, numpad.** Guest selects a road bend and presses Ctrl+Num8 / Ctrl+Num2 / Ctrl+Num9 / Ctrl+Num3:
+      each says "only the host can edit sticks in multiplayer"; the bend label (radius, bank) does not change; the
+      guest's radii / bank files are not written (time unchanged).
+- [ ] AC-2. **Guest, first-person radial.** Guest holds Mouse4 on a bend and releases on Radius and on Bank, then
+      again with Shift held: the same refusal each time, nothing changes.
+- [ ] AC-3. **Guest, map.** Guest selects a bend stick on the map and uses the selection panel's Radius and Bank
+      buttons (and the right-click menu's, if shown): the same refusal, nothing changes.
+- [ ] AC-4. **Host still edits.** The host changes a radius and a bank by keys, radial and map: they apply and the
+      host's files are written. Repeat alone (single player): they apply. During an import or CLEAR ALL a step says
+      "wait" and changes nothing.
+- [ ] AC-5. **Ramp hint.** Mark only RAMP FROM on a road and press Num/: the message says "(RAMP TO, or
+      Ctrl+Shift+click)", and Ctrl+Shift+click on a stick does mark TO.
+- [ ] AC-6. **Num Lock note.** Num Lock off, every binding but loop road / loop stick later rebound off the numpad:
+      the slip still shows "Num Lock is off; numpad bindings may not work." Turn Num Lock on: it goes.
+- [ ] AC-7. **Help text.** In the loader's settings, bake bank to pad and place curve sticks say "first unlocked colour
+      with no sticks"; curve radius up / curve bank up say only the host changes radii and banks; grade road
+      describes the RAMP marks.
+
 ## Wave 7 pad geometry
 
 - [ ] SP-1. Place an interior peak and a stick near a long edge. Compare pad heights and cut/fill near that edge with the game.

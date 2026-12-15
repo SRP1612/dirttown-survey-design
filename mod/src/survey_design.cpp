@@ -1718,7 +1718,8 @@ static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std:
 static void ResetRadii() { g_lockedColours = 0; g_stretches.clear(); g_radius.clear(); g_bankE.clear(); g_loops = loop::Set(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
 static void SaveRadii() {
     session::Timer timer{session::costs.io};
-    if (g_radiiFile.empty()) return;                          // the site is not known yet: held until it is
+    if (g_radiiFile.empty() || Guest()) return;               // the site is not known yet: held until it is; a guest
+                                                              // writes none (the host's design, 6.6A)
     std::string data; char b[64];                             // the folders (a new install has none yet) are made by the writer
     for (auto& kv : g_radius) { snprintf(b, sizeof b, "%llu %g\n", (unsigned long long)kv.first, kv.second); data += b; }
     PutFile(g_radiiFile, std::move(data), true);
@@ -1776,6 +1777,7 @@ static std::string BankFile(const std::string& radiiFile) {
 }
 static void SaveBank() {
     session::Timer timer{session::costs.io};
+    if (Guest()) return;                                      // a guest writes none (6.6A), as SaveRadii
     const std::string file = BankFile(g_radiiFile);
     if (file.empty()) return;                                 // the site is not known yet: held until it is
     std::string data; char b[64];
@@ -2551,7 +2553,7 @@ static bool RampRange(const stake::Feature& ft, char tag) {
     if (g_map.site != (uint64_t)g_site) ramp::Clear(rm);       // marked on another load, the map shut since
     ramp::Follow(rm, ft.area);                                // marks on another colour than the selected stick's: gone
     if (!ramp::Any(rm) || ft.pad) return false;
-    if (!ramp::Full(rm)) { Say("Ramp: mark the %s too on the map (RAMP %s, or Ctrl+click), or CLEAR the mark", rm.from ? "end" : "start", rm.from ? "TO" : "FROM"); return true; }
+    if (!ramp::Full(rm)) { Say("Ramp: mark the %s too on the map (RAMP %s, or Ctrl+Shift+click), or CLEAR the mark", rm.from ? "end" : "start", rm.from ? "TO" : "FROM"); return true; }
     const long a = ramp::Find(ft.pts, rm.from), b = ramp::Find(ft.pts, rm.to);
     if (a < 0 || b < 0) { ramp::Clear(rm); Say("Ramp: a marked stick is gone; mark FROM and TO again"); return true; }
     const ramp::Preview pv = ramp::Make2(ft.pts, size_t(a), size_t(b));
@@ -2590,8 +2592,10 @@ static void GradeRoad(const stake::Feature& ft, char tag) {
     const int n = GradeHeights(ft, to, false, pv.plan.Grade(), "Ramp " + ft.name);
     Say("%s graded %.2f to %.2f (%+.1f%%): %d stick(s) changed", ft.name.c_str(), pv.plan.y0, pv.plan.y1, pv.plan.Grade() * 100, n);
 }
-// a bend's radius one round number up / down (the curve radius keys, and the selection panel's buttons)
+// a bend's radius one round number up / down (the curve radius keys, the radial menu, and the selection panel's buttons)
+// The one gate for every radius / bank path (6.6A): a guest's bend edit is refused like its stick edits (host only).
 static void BendRadiusStep(size_t fi, size_t pi, bool up) {
+    if (!CanEdit()) return;
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
     const char tag = ft.name.empty() ? '?' : ft.name[0];
     {
@@ -2609,6 +2613,7 @@ static void BendRadiusStep(size_t fi, size_t pi, bool up) {
 }
 // a bend's bank 0.5 % up / down (the curve bank keys, and the selection panel's buttons)
 static void BendBankStep(size_t fi, size_t pi, bool up) {
+    if (!CanEdit()) return;                                   // host only, as BendRadiusStep
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
     const char tag = ft.name.empty() ? '?' : ft.name[0];
     {
@@ -4676,7 +4681,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
           ml->KeyName(MOD, "show map", mapKey, sizeof mapKey); ml->KeyName(MOD, "show keys", helpKey, sizeof helpKey);
           if (!mapDiscovered) { const std::string hint = settings_spec::SlipFooter(mapKey, helpKey); Note(hint.c_str()); }
           if (!(GetKeyState(VK_NUMLOCK) & 1)) {
-              for (const char* binding : {"show keys", "next stake", "previous stake", "next colour", "nearest stake", "clear selection", "raise stake", "lower stake", "level colour", "grade road", "move stake here", "snap to curve", "snap to edge", "curve radius up", "curve radius down", "curve bank up", "curve bank down", "place curve sticks", "bake bank to pad", "delete stake", "undo edit", "type height", "follow curves"}) {
+              for (const char* binding : settings_spec::kNumLockBindings) {
                   char key[64] = {}; ml->KeyName(MOD, binding, key, sizeof key);
                   if (settings_spec::NeedsNumLockWarning(key)) { Note("Num Lock is off; numpad bindings may not work."); break; }
               }
