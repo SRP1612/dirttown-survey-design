@@ -5,6 +5,26 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
 **Planning the next wave: read [NEXT_WAVE.md](NEXT_WAVE.md)** (lessons from Waves 1-4 and the candidate backlog).
 **No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12); task 3 `w5/legend-locks` merged (`9426d5b`; LL-1..4); `w5/loop-load-guard` merged (`0130214`; R-LOOP-1/3/4 + the loop rows of [REVIEW_R2_PLAYTEST.md](REVIEW_R2_PLAYTEST.md)); `w5/imgui-context` merged (`df16bd4`; R2 #1, W4-04b); `w5/pen-locks` merged (`4aff562`; R2 #3, W4-09b); `w5/r2-fixes` merged (`1516f08`; R2 #4, #5, #6/#18, #14, #20, #28 + TESTING corrections). Decided order: loop-load-guard, then r2-fixes, then task 4 (`w5/preflight-grid`); task 4 in fact merged (`6946c69`) before r2-fixes, with no overlap. `w5/profile-arc` merged (`c380e06`; PA-1..7). **2026-12-15 evening: Wave 6 follow-ups split into threads, see [WAVE6_FOLLOWUPS.md](WAVE6_FOLLOWUPS.md)** (6.6A `w6/audit-controls`, 6.6B/C `w6/audit-docs`, 6.8 `w6/overlay-row`, 6.9 `w6/playtest-route`; threads do not merge, the orchestrator does). Earlier next: Wave 5 task 6 status / Wave 6 (see WAVE5.md); send the `fix-review-r3` Gemini packet.
 
+## 2026-12-15 evening: Wave 6 follow-ups merged (`3c193cf` + fix commit; triage thread)
+
+- Merged `--no-ff` in this order: `w6/audit-controls` (6.6A: guest radius/bank gated at `BendRadiusStep`/`BendBankStep`,
+  `SaveRadii`/`SaveBank` write nothing for a guest; Ctrl+Shift+click ramp hint; Num Lock list `kNumLockBindings` incl. loop keys;
+  mod.toml help; TESTING AC-1..7, AC-1..4 need two players), `w6/audit-docs` (6.6B/C: GUIDE, KEYS, CHANGELOG, tools/README, README),
+  `w6/overlay-row` (6.8: differential test, persisted fill row, bench: no measurable change, clock polling left alone),
+  `w6/playtest-route` (6.9: `dev/signoff/0.8.3-route.md`, test-doc fixes, draft `## Release 0.8.3 check` with `Gate:` blank).
+  No conflicts. Branches and `sd-auditctl`/`sd-auditdocs`/`sd-overlayrow`/`sd-playroute` kept until pushed.
+- Triage fixes: the mod's own README.txt now lists `_ramps/_locks/_loops` files; stale "session only" comment in `mapview.h`.
+- Checks on merged main: build OK; `run_tests.bat` all passed (mapview 603/0, map_draw_perf 20/0, volumes 20/20);
+  `playtest_integration` RR4/RR5 pass. Not tried in game, not pushed, not installed.
+- Release gate dry run (`release_gate.py`): keys/settings, links, pictures, Nexus text, unit tests, git OK. Fails (expected):
+  `## Release 0.8.3 check` names no items (**user picks the `Gate:` items**), dist zip older than docs/DLL (run `package.bat`),
+  33 sign-off boxes unticked, 28 planned screenshots not taken. NOTE: the gate rewrites `dev/signoff/0.8.3.md` and drops the
+  picture lines: `git checkout -- dev/signoff/0.8.3.md` after a dry run.
+- Next: send Gemini packets `audit-controls-review` (build the bundle now that it is merged: diff vs the pre-merge commit
+  `147c495`..`a375c01`), `w7-map-perf-review`, `w7-shapepad-review`; 6.6D (GUIDE section 9 has an HTML comment marker for the
+  guest wording); 6.7 cross-provider review of the Wave 6 diff; Wave 7 (touches `mapview.h`, now free); old merged `sd-*`
+  worktree folders need hand deletion (OneDrive "Permission denied").
+
 ## 2026-12-15: Wave 5 task 5, profile arc chainage (`c380e06`, branch `w5/profile-arc` kept; worktree `DT\sd-profilearc` removed)
 
 - `profile::Build(..., surf)`: with road curves on, the profile samples the road's `bank::Surface` (volumes' and the

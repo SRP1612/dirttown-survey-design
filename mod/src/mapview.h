@@ -201,7 +201,7 @@ struct MapEvent {
                 Undo, Redo, Setting,                  // the UNDO / REDO buttons (as the keys); Setting: a change request, name + value
                 MoveMany, Heights, Level, DeleteMany, Radius, Bank, RampApply,
                 PlantMany, SetHeight,                            // PlantMany: a generated road or pad (below)
-                LockColour };                                    // LockColour: area = the colour whose lock to toggle (session only)
+                LockColour };                                    // LockColour: area = the colour whose lock to toggle (kept per save)
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
