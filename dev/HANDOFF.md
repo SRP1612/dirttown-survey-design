@@ -3,7 +3,21 @@
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
 Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 Waves 1-4 all merged on `main` (`6d02498`, incl. Wave 4 review fixes). **Installed: `6d02498`** (09:28, backup `backups\mods_survey_design-20261215-092840`). Nothing from Waves 1-4 tried in game yet.
 **Planning the next wave: read [NEXT_WAVE.md](NEXT_WAVE.md)** (lessons from Waves 1-4 and the candidate backlog).
-**No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12). **Next: Wave 5 task 3 (`w5/legend-locks`)**: the legend shows locked colours.
+**No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12); task 3 `w5/legend-locks` merged (`9426d5b`; LL-1..4). **Next: `w5/loop-load-guard`** (R-LOOP-1, with R-LOOP-3/-4; see [REVIEW_W5_LOOP.md](REVIEW_W5_LOOP.md)), then Wave 5 task 4 (`w5/preflight-grid`).
+
+## 2026-12-15: Wave 5 task 3, legend locks (`9426d5b`, branch kept)
+
+- `mapview.h`: `LegendLabel` / `LegendShows`; a locked colour's row gets a padlock on the swatch, muted text and
+  "LOCKED"; a locked colour with no sticks is listed too (New Road skips it; right-click unlocks). `MapState::legendLocked`
+  (rows drawn locked last frame) for the rig. The legend tooltip buffer was 160 chars and cut off the lock hint: now 360,
+  and it says lock or unlock. `mapview_test` TestLegendLocks (540/540).
+- Checks: build OK; `run_tests.bat` 0 failed; `playtest_integration` RR4/RR5 pass; tool tests 29 OK; `test_evidence.py` OK.
+- **Inserted before task 4 (peer review of `d8baf89`, `REVIEW_W5_LOOP.md`):** `w5/loop-load-guard`: R-LOOP-1 (BuildAlignments
+  copies loop order into `g_loops` + SaveLoops with no `g_pruneAt` guard: a load could save the old save's order), R-LOOP-3
+  (per-frame vector in LiveSticks' stale check), R-LOOP-4 (ramp direction on a loop: test + LP-10 note). R-LOOP-2 is a
+  play-test watch (edges along every road: per-frame cost). R-LOOP-5 done. Not added to WAVE5.md: that file holds another
+  session's uncommitted edits.
+- Note: a stray `mapview_test.exe` (another session's) held `build\mapview_test.exe` once; it exited on its own.
 
 ## 2026-12-15: Wave 5 task 2, loop roads (`d8baf89`, branches `closed-loop` and `w5/closed-loop` kept)
 
