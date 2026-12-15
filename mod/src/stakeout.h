@@ -60,6 +60,8 @@ struct Feature {
     size_t ring = 0;                                      // 0: every point is on the outline
     std::vector<std::array<int, 3>> tri;
     std::vector<std::array<int, 3>> cut;                  // a pad's triangles `pad max edge m` left out (tri = the rest)
+    double padEdgeLimit = 0;
+    bool shapedPad = false; // ShapePad owns the surface, including an empty or fully trimmed mesh.
 };
 // the points on a feature's outline (a pad's ring, a road's chain): pts[0 .. Ring)
 inline size_t Ring(const Feature& f) { return f.ring && f.ring <= f.pts.size() ? f.ring : f.pts.size(); }
@@ -80,6 +82,7 @@ inline bool PadTop(const Feature& ft, double x, double z, double* y) {
         for (auto& t : ft.tri) if (InTri(ft.pts[t[0]], ft.pts[t[1]], ft.pts[t[2]], x, z, y)) return true;
         return false;
     }
+    if (ft.shapedPad) return false;
     const size_t n = Ring(ft);
     for (size_t i = 1; i + 1 < n; i++) if (InTri(ft.pts[0], ft.pts[i], ft.pts[i + 1], x, z, y)) return true;
     return false;
@@ -89,7 +92,8 @@ inline bool PadTop(const Feature& ft, double x, double z, double* y) {
 // the sticks inside after it, and the Delaunay triangulation of all of them (tin::Delaunay, delaunay.h, the one path
 // bake::PadTin uses too; a pad holds <= 256 sticks).
 inline void ShapePad(Feature& ft) {
-    ft.ring = 0; ft.tri.clear();
+    ft.shapedPad = true;
+    ft.ring = 0; ft.tri.clear(); ft.cut.clear();
     const size_t n = ft.pts.size();
     if (n < 3) return;
     std::vector<size_t> o(n);
@@ -105,15 +109,21 @@ inline void ShapePad(Feature& ft) {
     for (size_t i = n - 1, t = k + 1; i-- > 0;) { while (k >= t && cross(h[k - 2], h[k - 1], o[i]) <= 1e-9) k--; h[k++] = o[i]; }
     h.resize(k > 1 ? k - 1 : k);
     if (h.size() < 3) return;                             // all in a line: leave it as it was
+    std::vector<double> X(n), Z(n);
+    for (size_t i = 0; i < n; i++) { X[i] = ft.pts[i].x; Z[i] = ft.pts[i].z; }
+    auto result = tin::Postprocess(tin::Delaunay(X, Z), X, Z);
     std::vector<bool> on(n, false);
+    std::vector<size_t> order;
     std::vector<P> pts;
-    for (size_t i : h) { on[i] = true; pts.push_back(ft.pts[i]); }
-    for (size_t i = 0; i < n; i++) if (!on[i]) pts.push_back(ft.pts[i]);
+    for (size_t i : h) { on[i] = true; pts.push_back(ft.pts[i]); order.push_back(i); }
+    for (size_t i = 0; i < n; i++) if (!on[i]) { pts.push_back(ft.pts[i]); order.push_back(i); }
     ft.pts.swap(pts); ft.ring = h.size();
 
-    std::vector<double> X(n), Z(n);                      // the shared Delaunay (delaunay.h): indices are into the reordered pts
-    for (size_t i = 0; i < n; i++) { X[i] = ft.pts[i].x; Z[i] = ft.pts[i].z; }
-    ft.tri = tin::Delaunay(X, Z);
+    if (!result.oneLoop) return;
+    std::vector<int> remap(n);
+    for (size_t i = 0; i < n; i++) remap[order[i]] = int(i);
+    ft.tri = std::move(result.tri);
+    for (auto& t : ft.tri) for (int& i : t) i = remap[i];
 }
 struct Design {
     std::vector<Feature> f;
@@ -331,6 +341,7 @@ inline std::vector<padtrim::V> PadVerts(const Feature& ft) {
 }
 // leave out a pad's triangles with an edge longer than maxEdge (kept in ft.cut); none kept: all stay
 inline void TrimPad(Feature& ft, double maxEdge) {
+    ft.padEdgeLimit = maxEdge;
     ft.cut.clear();
     if (!ft.pad || maxEdge <= 0 || ft.tri.empty()) return;
     std::vector<std::array<int, 3>> keep, cut;
@@ -381,6 +392,29 @@ inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n, c
     } else if (!pad && ft.pts.size() > 1) RoadOrder(ft);      // a road: in the game's link order, numbered along it (idx keeps the game's index)
     if (pad) { ShapePad(ft); TrimPad(ft, g_padMaxEdge); }     // the hull as its outline, the sticks inside as peaks; long triangles out
     d.f.push_back(ft);
+}
+
+// ShapePad reorders the hull. Match by the original slot so insertion order,
+// including the tie-break for cyclic quads, stays part of the geometry key.
+inline void AddLiveArea(Design& next, const Design& previous, int colour, bool pad,
+                        const Stick* sticks, size_t count, const std::vector<uint32_t>* loopIds = nullptr) {
+    if (!count) return;
+    if (pad && previous.file == "the game (live)") {
+        for (const Feature& old : previous.f) {
+            if (old.area != colour || !old.shapedPad || old.padEdgeLimit != g_padMaxEdge || old.pts.size() != count) continue;
+            const bool same = std::all_of(old.pts.begin(), old.pts.end(), [&](const P& point) {
+                return size_t(point.idx) < count && point.x == sticks[point.idx].x && point.z == sticks[point.idx].z;
+            });
+            if (!same) break;
+            next.f.push_back(old);
+            for (P& point : next.f.back().pts) {
+                point.y = sticks[point.idx].mark;
+                point.id = sticks[point.idx].id;
+            }
+            return;
+        }
+    }
+    AddArea(next, colour, pad, sticks, count, loopIds);
 }
 
 inline Design LoadSticks(const std::string& path) {

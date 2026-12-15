@@ -10,7 +10,7 @@ Feeds: Wave 7 task `w7/shapepad-delaunay` (merge `stake::ShapePad` with `bake::D
 ## What the branch did (for the main thread; Gemini gets the same text in the prompt)
 
 - New `mod/src/delaunay.h` (`tin::Delaunay`): the former `bake::Delaunay` body plus a directed-edge map for the cavity growth.
-- `bake::Delaunay` now forwards to it; `bake::PadTin` (hull gap fill, 5 degree peel) is unchanged.
+- `bake::Delaunay` forwards to it; `bake::PadTin` and `ShapePad` share hull gap fill and 5 degree peel.
 - `stake::ShapePad` keeps the convex-hull ordering (hull ring first, inside sticks after) and replaces its own
   circumcentre-and-radius Bowyer-Watson with `tin::Delaunay`.
 - `mod/tests/shapepad_test.cpp` pins the old ShapePad results (written first, commit `5daade4`), then one case flipped.
@@ -24,6 +24,9 @@ mod/src/delaunay.h
 mod/src/bake.h
 mod/src/stakeout.h
 mod/src/padtrim.h
+mod/src/volumes.h
+mod/src/mapview.h
+dev/research/stick_functions.md
 mod/tests/shapepad_test.cpp
 mod/tests/padtrim_test.cpp
 mod/tests/bake_test.cpp
@@ -44,12 +47,12 @@ numbers). Do not guess at code that is not in the bundle.
 
 Background. The game builds a "pad" from placed sticks: the convex hull of the sticks is the outline and a Delaunay
 triangulation of all of them (Bowyer-Watson in a super-triangle 10000 x the bounding box, triangles that touch it dropped,
-a point within 1e-6 of an earlier point skipped) is the top. The mod had two copies of this: `stake::ShapePad`
+a point within 1e-6 of an earlier point skipped), followed by hull-gap fill and five-degree sliver peeling, defines the top. See stick_functions.md for the game research. The mod had two copies of this: `stake::ShapePad`
 (`stakeout.h`, used for the map, volumes and cut/fill of every pad) and `bake::Delaunay` (`bake.h`, used by the offline
 check of a baked banked road). `ShapePad` tested "inside circle" with a circumcentre and radius (`dx*dx+dz*dz < r2*(1-1e-12)`)
 and removed every edge of the "bad" triangles not shared by two of them; `bake::Delaunay` tests the in-circle determinant
 about the new point, grows the hole only across edges from the triangle holding the point, and skips duplicates. The branch
-moves the second into `delaunay.h` as `tin::Delaunay` and makes `ShapePad` call it after its hull ordering. Coordinates are
+moves the second into `delaunay.h` as `tin::Delaunay` and makes `ShapePad` triangulate in original order and remap indices after hull ordering. Coordinates are
 metres in game space (x, z up to a few thousand), pads hold at most 256 sticks (an imported design file can hold more).
 
 Your job: find any way the unified path can give a different or worse pad than the old `ShapePad`, or a wrong or slow one on
@@ -74,10 +77,9 @@ its own. Check, with the code in front of you (not from memory):
 4. **Tests**: `shapepad_test.cpp` compares triangle sets by stick label, because ShapePad reorders sticks (hull first). Is any
    pinned case wrong, is a claimed property not actually checked, and which edge case in the list above is missing a test?
 
-Known, not a bug in this branch: a near-collinear hull leaves a sliver of the hull uncovered because of the super-triangle
-(`shapepad_test.cpp` pins it: "strip" and the three-stick "sliver" cases); `bake::PadTin` fills such gaps (the game's own hull
-gap fill) and `ShapePad` still does not. Say if you think `ShapePad` should call that fill too, and what it would change, but
-do not count it as a finding against the branch.
+Check the hull-gap fill, sliver peeling and boundary validation against the game research and both consumers. Check
+that duplicate sticks retain the first input elevation and that triangle indices survive hull reordering. Compare the
+circumcentre/radius game algorithm with the determinant-based path on cyclic and near-cyclic inputs, including bake quads.
 
 ### Answer format
 

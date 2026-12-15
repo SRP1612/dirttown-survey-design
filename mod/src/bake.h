@@ -181,66 +181,11 @@ inline Tin PadTin(const std::vector<Pt>& p) {
     std::vector<double> X, Z;
     for (auto& q : p) { X.push_back(double(float(q.x))); Z.push_back(double(float(q.z))); }
     t.tri = Delaunay(X, Z);
-    if (t.tri.empty()) return t;
-    using E = std::pair<int, int>;
-    auto boundary = [&](std::vector<E>* out) {               // directed edges no other triangle shares
-        std::map<E, int> cnt;
-        for (auto& a : t.tri) for (int k = 0; k < 3; k++) cnt[{a[k], a[(k + 1) % 3]}]++;
-        out->clear();
-        for (auto& kv : cnt) if (!cnt.count({kv.first.second, kv.first.first})) out->push_back(kv.first);
-    };
-    std::vector<E> bd;
-    // hull gap fill: wherever the boundary turns in (v -> a -> b turning right), add (v, b, a)
-    for (int guard = 0; guard < 4096; guard++) {
-        boundary(&bd);
-        std::map<int, int> next;
-        for (auto& e : bd) next[e.first] = e.second;
-        bool any = false;
-        for (auto& e : bd) {
-            const int v = e.first, a = e.second;
-            auto it = next.find(a); if (it == next.end()) continue;
-            const int b = it->second; if (b == v) continue;
-            const double vax = p[a].x - p[v].x, vaz = p[a].z - p[v].z, abx = p[b].x - p[a].x, abz = p[b].z - p[a].z;
-            const double cr = vax * abz - vaz * abx;
-            if (cr < -1e-6 * std::hypot(vax, vaz) * std::hypot(abx, abz)) { t.tri.push_back({v, b, a}); t.filled++; any = true; break; }
-        }
-        if (!any) break;
-    }
-    // sliver peeling: a triangle with exactly one boundary edge, its third corner not on the boundary, both base angles
-    // under 5 degrees; the flattest first, again and again
-    const double kTan5 = 0.0874887;
-    for (int guard = 0; guard < 4096; guard++) {
-        boundary(&bd);
-        std::set<E> be(bd.begin(), bd.end()); std::set<int> bv;
-        for (auto& e : bd) { bv.insert(e.first); bv.insert(e.second); }
-        int best = -1; double flat = 1e300;
-        for (size_t i = 0; i < t.tri.size(); i++) {
-            const auto& a = t.tri[i]; int nb = 0, k0 = -1;
-            for (int k = 0; k < 3; k++) if (be.count({a[k], a[(k + 1) % 3]})) { nb++; k0 = k; }
-            if (nb != 1) continue;
-            const int u = a[k0], v = a[(k0 + 1) % 3], w = a[(k0 + 2) % 3];
-            if (bv.count(w)) continue;
-            auto tanAt = [&](int o, int x, int y) {          // tan of the angle at o between o->x and o->y
-                const double ax = p[x].x - p[o].x, az = p[x].z - p[o].z, bx = p[y].x - p[o].x, bz = p[y].z - p[o].z;
-                const double d = ax * bx + az * bz; if (d <= 0) return 1e300;
-                return std::fabs(ax * bz - az * bx) / d;
-            };
-            const double t1 = tanAt(u, v, w), t2 = tanAt(v, u, w);
-            if (t1 < kTan5 && t2 < kTan5 && std::max(t1, t2) < flat) { flat = std::max(t1, t2); best = int(i); }
-        }
-        if (best < 0) break;
-        t.tri.erase(t.tri.begin() + best); t.peeled++;
-    }
-    // the boundary must be one closed loop (else the game clears the pad)
-    boundary(&bd);
-    std::map<int, int> next; bool ok = !bd.empty();
-    for (auto& e : bd) { if (next.count(e.first)) ok = false; next[e.first] = e.second; }
-    if (ok) {
-        int at = bd.front().first; size_t n = 0;
-        do { auto it = next.find(at); if (it == next.end()) { ok = false; break; } at = it->second; n++; } while (at != bd.front().first && n <= bd.size());
-        ok = ok && n == bd.size();
-    }
-    t.oneLoop = ok;
+    std::vector<double> px, pz; // preserve the original double-precision post-processing coordinates
+    for (auto& q : p) { px.push_back(q.x); pz.push_back(q.z); }
+    auto result = tin::Postprocess(std::move(t.tri), px, pz);
+    t.tri = std::move(result.tri); t.oneLoop = result.oneLoop;
+    t.filled = result.filled; t.peeled = result.peeled;
     return t;
 }
 

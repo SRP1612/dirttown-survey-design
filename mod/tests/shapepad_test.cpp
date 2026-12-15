@@ -63,9 +63,61 @@ static bool Used(const stake::Feature& f, int label) {
 static bool AllCcw(const stake::Feature& f) { for (auto& t : f.tri) if (!(Area2(f, t) > 1e-9)) return false; return true; }
 static bool RingCcw(const stake::Feature& f) { return f.ring >= 3 && HullArea(f) > 0; }
 
+// A filled and peeled disk still uses every distinct stick. Count its actual boundary,
+// which can include sticks inside the convex hull after a shallow triangle is peeled.
+static bool DiskUsesAllPoints(const stake::Feature& f) {
+    std::map<std::pair<int, int>, int> edges;
+    std::set<int> used;
+    for (const auto& t : f.tri) {
+        for (int i = 0; i < 3; ++i) {
+            used.insert(t[i]);
+            ++edges[std::minmax(t[i], t[(i + 1) % 3])];
+        }
+    }
+    size_t boundary = 0;
+    for (const auto& edge : edges) {
+        if (edge.second == 1) ++boundary;
+        else if (edge.second != 2) return false;
+    }
+    return used.size() == f.pts.size() && f.tri.size() + boundary + 2 == 2 * used.size();
+}
+
 int main(int argc, char** argv) {
     g_dump = argc > 1 && !strcmp(argv[1], "dump");
     const std::vector<XZ> sq = {{0, 0}, {10, 0}, {10, 10}, {0, 10}};
+
+    {
+        stake::Stick sticks[] = {{10,10,1}, {0,0,2}, {0,10,3}, {10,0,4}, {5,5,5}};
+        stake::Design previous;
+        previous.file = "the game (live)";
+        stake::AddArea(previous, 3, true, sticks, 5);
+        auto compare = [&](const char* label, size_t count, bool pad) {
+            stake::Design next, fresh;
+            next.file = previous.file;
+            stake::AddLiveArea(next, previous, 3, pad, sticks, count);
+            stake::AddArea(fresh, 3, pad, sticks, count);
+            const auto &a = next.f.front(), &b = fresh.f.front();
+            bool ok = a.pad == b.pad && a.ring == b.ring && a.tri == b.tri && a.cut == b.cut && a.pts.size() == b.pts.size();
+            for (size_t i = 0; ok && i < a.pts.size(); ++i) {
+                const auto &x = a.pts[i], &y = b.pts[i];
+                ok = x.idx == y.idx && x.id == y.id && x.x == y.x && x.z == y.z && x.y == y.y;
+            }
+            True(label, ok);
+            previous = std::move(next);
+        };
+        sticks[0].mark = 42;
+        sticks[0].id = 123;
+        compare("live height and ID refresh after hull ordering", 5, true);
+        sticks[4].x = 2;
+        compare("live move", 5, true);
+        stake::g_padMaxEdge = 11;
+        compare("live edge limit", 5, true);
+        stake::g_padMaxEdge = 0;
+        compare("live trim reset", 5, true);
+        compare("live deletion", 4, true);
+        compare("live pad to road", 4, false);
+        compare("live road to pad", 4, true);
+    }
 
     // ---- plain shapes
     {
@@ -93,7 +145,7 @@ int main(int argc, char** argv) {
         auto g = Pad({{0, 0}, {10, 0}, {8, 4}, {2, 4}});
         Tris("isosceles trapezoid", g, {{1, 2, 3}, {1, 3, 4}});
         auto h = Pad({{0, 0}, {6, 0}, {6, 5}, {0, 5}, {0, 5}, {6, 5}, {6, 10}, {0, 10}});   // two bake pairs: repeated corners
-        Tris("two pairs (bake-like, shared corners)", h, {{1, 2, 3}, {1, 3, 4}, {3, 7, 8}, {3, 8, 4}});
+        Tris("two pairs (bake-like, shared corners)", h, {{1, 2, 3}, {1, 3, 4}, {3, 7, 4}, {4, 7, 8}});
         True("two pairs: whole 6 x 10 area covered", std::fabs(TriArea(h) - 60) < 1e-9 && !Used(h, 5) && !Used(h, 6));
     }
     {   // a 4 x 4 grid: every interior square cyclic
@@ -101,7 +153,19 @@ int main(int argc, char** argv) {
         auto f = Pad(v);
         True("grid 4x4: ring 4, 18 triangles, area 9", f.ring == 4 && f.tri.size() == 18);
         Near("grid 4x4: area", TriArea(f), 9);
-        Tris("grid 4x4", f, {{1, 2, 5}, {2, 3, 6}, {2, 6, 5}, {3, 4, 7}, {3, 7, 6}, {4, 8, 7}, {5, 6, 9}, {6, 7, 10}, {6, 10, 9}, {7, 8, 11}, {7, 11, 10}, {8, 12, 11}, {9, 10, 13}, {10, 11, 14}, {10, 14, 13}, {11, 12, 16}, {11, 15, 14}, {11, 16, 15}});
+        Tris("grid 4x4", f, {{1, 2, 5}, {2, 3, 6}, {2, 6, 5}, {3, 4, 7}, {3, 7, 6}, {4, 8, 7}, {5, 6, 9}, {6, 7, 10}, {6, 10, 9}, {7, 8, 11}, {7, 11, 10}, {8, 12, 11}, {9, 10, 13}, {10, 11, 14}, {10, 14, 13}, {11, 12, 15}, {11, 15, 14}, {12, 16, 15}});
+    }
+
+    {   // The middle stick lies 0.2 m inside a 10 m edge. Both base angles
+        // are atan(0.2 / 5), below the game's five-degree peeling threshold.
+        auto v = sq; v.push_back({5, 0.2});
+        auto f = Pad(v);
+        Near("peeled pad: hull less the 1 square metre wedge", TriArea(f), 99);
+        double height = 0;
+        True("peeled wedge has no height", !stake::PadTop(f, 5, 0.1, &height));
+        True("surface behind peeled wedge has height", stake::PadTop(f, 5, 1, &height));
+        stake::Feature polygon; polygon.pts = f.pts; polygon.ring = f.ring;
+        True("unshaped polygon retains its fan", stake::PadTop(polygon, 5, 0.1, &height));
     }
 
     // ---- duplicates
@@ -160,6 +224,8 @@ int main(int argc, char** argv) {
         for (double h : {1e-4, 1e-8, 1e-12}) {
             auto g = Pad({{0, 0}, {100, 0}, {50, h}});
             char t[96]; snprintf(t, sizeof t, "sliver 100 x %g: outline kept, no triangles (PINNED)", h);
+            double height = 0;
+            True("rejected sliver has no surface", !stake::PadTop(g, 50, h / 3, &height));
             True(t, g.ring == (h > 1e-9 ? 3u : 0u) && g.tri.empty());
         }
     }
@@ -220,12 +286,12 @@ int main(int argc, char** argv) {
         auto f = Pad(v);
         Tris("square + centre at (3000, -2500)", f, {{1, 2, 5}, {1, 5, 4}, {2, 3, 5}, {3, 4, 5}});
     }
-    // ---- a thin strip, where the 1e4 x super-triangle leaves a sliver of the hull uncovered (the game fills it; ShapePad does not)
+    // ---- a thin strip, where the 1e4 x super-triangle leaves a sliver of the hull uncovered (the shallow boundary wedge is absent after postprocessing)
     {
         auto f = Pad({{26.3, 1}, {40.2, 0.3}, {14.4, 1.6}, {29.2, 0.6}});
         True("strip: ring 3 (the fourth is inside, 0.0x m off the chord)", f.ring == 3 || f.ring == 4);
         if (g_dump) printf("DUMP strip ring=%zu area=%.6f hull=%.6f\n", f.ring, TriArea(f), HullArea(f));
-        True("strip: PINNED: the triangles cover less than the hull (hull gap not filled)", TriArea(f) < HullArea(f) - 1e-3);
+        True("strip: PINNED: the triangles cover less than the hull (after peeling)", TriArea(f) < HullArea(f) - 1e-3);
         Near("strip: triangle area", TriArea(f), 3.275, 1e-6);
         Near("strip: hull area", HullArea(f), 3.28, 1e-6);
     }
@@ -233,7 +299,7 @@ int main(int argc, char** argv) {
     // ---- properties on random sets: Delaunay, counter-clockwise, no overlap, inside the hull
     {
         std::mt19937 g(123); std::uniform_real_distribution<double> u(0, 1);
-        int bad = 0, badOrient = 0, badCircle = 0, badOver = 0, badEuler = 0;
+        int bad = 0, badOrient = 0, badCircle = 0, badOver = 0;
         for (int it = 0; it < 400; it++) {
             std::vector<XZ> v; const int n = 3 + int(g() % 40);
             const bool quant = it % 2;                       // half of them on a 0.5 m grid (many cocircular / duplicate sticks)
@@ -245,7 +311,7 @@ int main(int argc, char** argv) {
             if (f.ring < 3) continue;
             if (!AllCcw(f)) badOrient++;
             if (TriArea(f) > HullArea(f) + 1e-6) badOver++;  // a triangle list overlapping itself would add up to more than the hull
-            if (std::fabs(HullArea(f) - TriArea(f)) > 1e-6 * std::max(1.0, HullArea(f)) && it % 2 == 0 && TriArea(f) < HullArea(f) * 0.999) bad++;
+            if (!quant && !DiskUsesAllPoints(f)) bad++;
             for (auto& t : f.tri) for (size_t k = 0; k < f.pts.size(); k++) {   // the empty circle: no other stick inside a triangle's circle
                 if (int(k) == t[0] || int(k) == t[1] || int(k) == t[2]) continue;
                 const auto &a = f.pts[t[0]], &b = f.pts[t[1]], &c = f.pts[t[2]], &d = f.pts[k];
@@ -267,16 +333,15 @@ int main(int argc, char** argv) {
         True("random: every triangle counter-clockwise", badOrient == 0);
         True("random: no stick inside a triangle's circle", badCircle == 0);
         True("random: triangles never overlap or leave the hull", badOver == 0);
-        True("random (general position): the triangles cover the hull", bad == 0);
+        True("random (general position): mesh uses every stick and satisfies the disk Euler count", bad == 0);
     }
     // ---- 256 sticks (a game pad's limit): the Euler count holds
     {
         std::mt19937 g(9); std::uniform_real_distribution<double> u(0, 200);
         std::vector<XZ> v; for (int i = 0; i < 256; i++) v.push_back({u(g), u(g)});
         auto f = Pad(v);
-        // a triangulation of n points with h on the hull has 2n - 2 - h triangles when it covers the hull
-        Near("256 sticks: area vs hull", TriArea(f), HullArea(f), 0.5);
-        True("256 sticks: 2n - 2 - h triangles (or a few short where the hull is thin)", int(f.tri.size()) <= 2 * 256 - 2 - int(f.ring) && int(f.tri.size()) >= 2 * 256 - 2 - int(f.ring) - 3);
+        True("256 sticks: peeling removes shallow hull triangles", TriArea(f) > 0 && TriArea(f) < HullArea(f));
+        True("256 sticks: disk Euler count on the peeled boundary", DiskUsesAllPoints(f));
     }
 
     printf(g_fail ? "\n%d FAILED\n" : "\nall passed\n", g_fail);
