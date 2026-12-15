@@ -1646,7 +1646,8 @@ static void LoadRadii(const std::string& site, const std::string& save) {
         fclose(f);
     }
     ml->Log(MOD, "curve radii: %zu for site %s, save %s (%s)", g_radius.size(), site.c_str(), save.empty() ? "(not saved yet)" : save.c_str(), g_radiiFile.c_str());
-    if (!from.empty()) ReadBank(from);
+    const std::string bankFrom = persave::BankSource(g_radiiFile, from, !save.empty() && Exists(BankFile(g_radiiFile)));
+    if (!bankFrom.empty()) ReadBank(bankFrom);
     if (!save.empty()) ReadLoops(g_radiiFile);                // loops: the save's own file only, never the per-map seed (#10)
     for (int a = 0; a < 8; a++) if (heldLoops.on[a]) { g_loops.on[a] = true; g_loops.ids[a] = heldLoops.ids[a]; }
     if (heldLoops.Any()) SaveLoops();

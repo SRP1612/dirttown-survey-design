@@ -13,6 +13,9 @@ int main() {
         CHECK(File("S", "flower_hill", "", "_owners.txt") == "S\\flower_hill\\unsaved_owners.txt");
         CHECK(Legacy("S", "flower_hill", "_curve_radii.txt") == "S\\flower_hill_curve_radii.txt");
         CHECK(Seed("a", false, true)); CHECK(!Seed("a", true, true)); CHECK(!Seed("a", false, false));
+        CHECK(BankSource("save", "legacy", true) == "save"); // save bank wins even when radii seed from legacy
+        CHECK(BankSource("save", "legacy", false) == "legacy");
+        CHECK(BankSource("save", "", false).empty());
         CHECK(!Seed("", false, true));                       // a new game: its ids start again
     }
     {   // the log's save
