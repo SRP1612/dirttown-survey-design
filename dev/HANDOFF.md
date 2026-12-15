@@ -1,11 +1,40 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
-Last updated: 2026-12-14 (late), by Claude.
+Last updated 2026-12-14, before the 0.9.0 work.
+
+## Starting point for the next session
+
+- Start from current `main`. The old `features-0.9` branch is already included in main.
+  The latest code commit is `6504028` (slip wrapping and map label fixes). The installed DLL
+  matches the local 0.8.2 build. In-game verification and release sign-off are still open.
+- Read the first section of [PLAN.md](PLAN.md) for the approved scope and four waves.
+  Wait for the user's go-ahead before implementation or agent launches.
+- For in-game checks, the last observed settings were `pad max edge m = 0`,
+  `blades follow curves = off`, `bank percent = 0` and `bank max percent = 8`.
+  Record the settings used for each check in [TESTING.md](TESTING.md).
+
+### Proposed stabilization work before wave 1
+
+The previous sessions stopped before assigning the remaining review items. See the Neon notes
+below for the full list. Keep these tasks separate from the twelve planned assignments.
+
+1. Check undo after deleting a bend, selection after moves, site changes and controls in a new save.
+   The new-save report still needs reproduction.
+2. Measure frame times before changing geometry caches, large undo operations or disk reads.
+   Share the baseline with the wave 1 rendering owner.
+3. Decide which checks to automate using the evidence plan below. Keep manual checks separate.
+
+### Integration responsibilities
+
+The main thread owns `mod/src/survey_design.cpp`, `mod/src/mapview.h` and `mod/mod.toml`.
+Before parallel edits, agree on how the map passes selection and undoable actions to editing tools,
+how rendering receives layer settings and reports timings, and who saves settings and bindings.
+Record those decisions with the assignments. Integrate and test each wave on main before the next.
 
 ## Environment
 - Repo: https://github.com/SRP1612/dirttown-survey-design (public), branch main. surveys/, backups/, *.save and mod/build/ are git-ignored. `mod\build.bat` and the test scripts expect the loader source at `..\DirtTownModLoader-4.0.1` (next to this folder; GitHub tag v4.0.1). Its SDK is API-identical to 3.0.0 (only comments changed).
-- Game: Dirt Town 0.2.0 build 5c25db8fe242, `C:\Program Files (x86)\Steam\steamapps\common\Dirt Town`.
+- Game: Dirt Town 0.2.0 build 25c710534b58, `C:\Program Files (x86)\Steam\steamapps\common\Dirt Town`.
 - Mod Loader 4.0.1 (MIT) installed; its source is at `..\DirtTownModLoader-4.0.1` (docs\LUAU.md, docs\CODE_MODS.md, sdk\). `..\DirtTownModLoader-3.0.0` is the old source, no longer used by the build.
 - Profile: `%APPDATA%\Dirt Town\<account>\` (saves\, log\run.*.log, dumps\*.zip from F8).
 - Tools: Python 3.14 (`python -I`), Visual Studio 2022 (build via the loader's tools\vsenv.bat; "vswhere not recognized" on stderr is harmless), Civil 3D, Blender 5.3.
@@ -13,7 +42,7 @@ Last updated: 2026-12-14 (late), by Claude.
 ## 2026-12-14 (night, game PC): status, Neon review, evidence plan
 - The pad looked unchanged in the 21:10-21:16 dumps because the ini still had `pad max edge m = 0` (off).
 - Done (6e52de5): banks up to 20 % (bank max percent, Ctrl+Num9); blade::Install null-original race and servo
-  state fixed. Not installed yet.
+  state fixed. Included in the local build.
 - Neon review, NOT yet fixed (all S unless noted): Legs()/Edges() rebuild a std::map per call (cache on Feature;
   volumes NearestEdge calls it per cell); StickPtr O(N^2) + VirtualQuery in Undo/Clear (big undo = long freeze);
   sync disk I/O on the game thread (eg::Load/Save, FollowSave reads the log twice, SiteLoads) = likely the 32 ms
