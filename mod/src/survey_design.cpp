@@ -2913,7 +2913,8 @@ static void FollowBox(ImDrawList* dl) {
     const float k = S(), full = ImGui::GetContentRegionAvail().x, pad = 7 * k;
     ImVec2 hs, ss;
     { Font f(fBlack, kCaps); hs = ImGui::CalcTextSize(head); }
-    { Font f(fBold, kSmall); ss = ImGui::CalcTextSize(sub); }
+    const float wrap = std::max(full - 2 * pad, 40 * k);   // the reason wraps inside the box instead of running past it
+    { Font f(fBold, kSmall); ss = ImGui::CalcTextSize(sub, nullptr, false, wrap); }
     ImVec2 p = ImGui::GetCursorScreenPos(); p.y += 3 * k;
     const ImVec2 b(p.x + full, p.y + pad * 2 + hs.y + 2 * k + ss.y);
     dl->AddRectFilled(p, b, Col(c, holding ? 0.22f : 0.12f));
@@ -2921,7 +2922,7 @@ static void FollowBox(ImDrawList* dl) {
     const float dot = 4.5f * k, dx = p.x + pad + dot, dy = p.y + pad + hs.y * 0.5f;   // a lamp: lit while holding
     if (holding || !on) dl->AddCircleFilled(ImVec2(dx, dy), dot, c); else dl->AddCircle(ImVec2(dx, dy), dot, c, 0, Px(1.5f));
     { Font f(fBlack, kCaps); dl->AddText(ImVec2(dx + dot + 6 * k, p.y + pad), c, head); }
-    { Font f(fBold, kSmall); dl->AddText(ImVec2(p.x + pad, p.y + pad + hs.y + 2 * k), kInk, sub); }
+    { Font f(fBold, kSmall); dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(p.x + pad, p.y + pad + hs.y + 2 * k), kInk, sub, nullptr, wrap); }
     ImGui::Dummy(ImVec2(full, b.y - ImGui::GetCursorScreenPos().y + 4 * k));
 }
 static const char* Point(float d) {

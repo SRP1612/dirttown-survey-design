@@ -2073,7 +2073,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
 
         // ---- the canvas and its input
-        const float foot = std::floor(44 * k);
+        const float foot = std::floor(60 * k);   // the cursor row and a hint that may wrap to two lines
         const ImVec2 a = ImGui::GetCursorScreenPos(), avail = ImGui::GetContentRegionAvail();
         const ImVec2 size(std::max(avail.x, 100 * k), std::max(avail.y - foot, 100 * k)), b(a.x + size.x, a.y + size.y);
         st.canvasMin = a; st.canvasMax = b;
@@ -2262,14 +2262,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
         // a plain left-click on the empty map, outside EDIT: nothing selected (a drag still pans; EDIT keeps its own
         // left-click, MOVE ALL)
-        if (!st.edit && st.pen.kind == 0 && released && hov && hover < 0 && legendRow < 0 && in.selected != size_t(-1) && ImGui::IsMouseReleased(0) &&
+        if (!st.edit && st.pen.kind == 0 && released && hov && hover < 0 && legendRow < 0 && (in.selected != size_t(-1) || !st.multi.empty()) && ImGui::IsMouseReleased(0) &&
             io.MouseDragMaxDistanceSqr[0] <= 16 * k * k && !io.MouseDown[1] && !io.MouseDown[2] && !io.KeyCtrl && !io.KeyShift && !io.KeyAlt) {
             bool onPanel = onCard;
             if (st.bankPanel) {
                 ImVec2 po, pe; BankPanelBox(a, b, st.tint && st.shade != ShadeClassic ? std::floor(56 * k) : 0.0f, &po, &pe);
                 onPanel |= Inside(mouse, po, pe);
             }
-            if (!onPanel) st.events.push_back(MapEvent{MapEvent::Select});   // stake: size_t(-1)
+            if (!onPanel) { st.multi.clear(); st.events.push_back(MapEvent{MapEvent::Select}); }   // stake: size_t(-1)
         }
 
         st.cardRect = {};
@@ -3145,6 +3145,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             if (Step("Level to mean##lm", hw3, &first)) { MapEvent e{MapEvent::Level}; e.y = selection::LevelHeight(found, selection::Level::ToMean); e.refs = chosen; st.events.push_back(e); }
                             Tip("Every selected stick to their average height.");
                         }
+                        if (!single) first = true;        // two level buttons fill the row: Delete starts the next one
                         {
                             const bool armed = st.delArm == int(found.size()) && !single;
                             char dl2[48]; if (single) snprintf(dl2, sizeof dl2, "Delete##dl"); else snprintf(dl2, sizeof dl2, armed ? "Sure? delete %zu##dl" : "Delete %zu##dl", found.size());
@@ -3452,7 +3453,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                                : "EDIT: drag to move, Alt+drag moves the whole design, right-click adds, middle-click or Delete removes, Num0 undoes")
                                  : "drag to pan, wheel to zoom, click a stick to select it (Ctrl+click adds, Shift+drag boxes, right-click for its menu), click empty map to select none");
             }
-            Dim(line);
+            ImGui::PushTextWrapPos(0); Dim(line); ImGui::PopTextWrapPos();
         }
     }
     ImGui::End();
