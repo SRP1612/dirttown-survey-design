@@ -422,6 +422,8 @@ inline uint64_t Hash(const stake::Design& d, double roadHalf) {     // FNV-1a ov
     for (auto& ft : d.f) {
         mix(ft.pad ? 2 : 1); mix(double(ft.pts.size()));
         for (auto& q : ft.pts) { mix(q.x); mix(q.z); mix(q.y); }
+        mix(double(ft.tri.size())); mix(double(ft.cut.size()));   // pad max edge m: the same sticks, other triangles
+        for (auto& t : ft.tri) for (int k : t) mix(double(k));
     }
     return h;
 }
@@ -2103,8 +2105,16 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const size_t n = stake::Ring(ft), i = heldPoint;
             const ImVec2 from = P(st.drag.x, st.drag.z), to = P(toX, toZ);
             const bool ring = ft.pad && n > 2, inside = i >= n;   // a stick inside a pad has no outline legs
-            if (!inside && (i > 0 || ring)) { const stake::P& q = ft.pts[(i + n - 1) % n]; dl->AddLine(P(q.x, q.z), to, Col(kInk, 0.55f), Px(2)); }
-            if (!inside && (i + 1 < n || ring)) { const stake::P& q = ft.pts[(i + 1) % n]; dl->AddLine(to, P(q.x, q.z), Col(kInk, 0.55f), Px(2)); }
+            if (stake::Trimmed(ft)) {                      // a trimmed pad: its legs on the kept outline
+                for (auto& lg : stake::Legs(ft))
+                    if (size_t(lg.first) == i || size_t(lg.second) == i) {
+                        const stake::P& q = ft.pts[size_t(lg.first) == i ? lg.second : lg.first];
+                        dl->AddLine(P(q.x, q.z), to, Col(kInk, 0.55f), Px(2));
+                    }
+            } else {
+                if (!inside && (i > 0 || ring)) { const stake::P& q = ft.pts[(i + n - 1) % n]; dl->AddLine(P(q.x, q.z), to, Col(kInk, 0.55f), Px(2)); }
+                if (!inside && (i + 1 < n || ring)) { const stake::P& q = ft.pts[(i + 1) % n]; dl->AddLine(to, P(q.x, q.z), Col(kInk, 0.55f), Px(2)); }
+            }
             dl->AddLine(from, to, kRed, Px(1.5f));
             dl->AddCircle(from, 8 * k, kRed, 0, Px(1.5f));
             dl->AddCircleFilled(to, 6.5f * k, Col(col, 0.7f));
@@ -2124,9 +2134,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const ImVec2 from = P(st.all.x, st.all.z), to = P(st.all.x + allDx, st.all.z + allDz);
             for (auto& ft : in.design->f) {
                 char tag; const ImU32 col = FeatureCol(ft.name, &tag);
-                const size_t n = stake::Ring(ft), legs = ft.pad && n > 2 ? n : (n ? n - 1 : 0);
-                for (size_t i = 0; i < legs; i++) {
-                    const ImVec2 p = P(ft.pts[i].x + allDx, ft.pts[i].z + allDz), q = P(ft.pts[(i + 1) % n].x + allDx, ft.pts[(i + 1) % n].z + allDz);
+                for (auto& lg : stake::Legs(ft)) {
+                    const auto &u = ft.pts[lg.first], &w = ft.pts[lg.second];
+                    const ImVec2 p = P(u.x + allDx, u.z + allDz), q = P(w.x + allDx, w.z + allDz);
                     if (!Outside(p, q, a, b)) dl->AddLine(p, q, Col(col, 0.6f), Px(2.5f));
                 }
                 for (auto& q : ft.pts) {

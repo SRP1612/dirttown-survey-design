@@ -643,15 +643,15 @@ static void PublishBlade() {
     // "pad max edge m": a pad that lost long triangles is answered too (padtrim.h), with or without the curves
     bool pads = false;
     for (auto& ft : g_design.f) if (stake::Trimmed(ft) && ft.area >= 0 && ft.area <= 7) pads = true;
-    if (!g_follow && !pads) { if (s_have || blade::g_on.load()) { blade::g_on.store(false); blade::Publish(nullptr); s_have = false; } return; }
+    if (!g_follow && !pads) { if (s_have || blade::g_on.load()) { blade::g_on.store(false); blade::Publish(nullptr); s_have = false; s_wasPads = 0; } return; }
     if (!g_live || !g_areas || !gfn::Sane(g_areas)) {
-        g_followState = g_follow ? kFollowNoLive : kFollowOff; s_have = false;
+        g_followState = g_follow ? kFollowNoLive : kFollowOff; s_have = false; s_wasPads = 0;
         blade::g_on.store(false); blade::Publish(nullptr);
         if (g_follow && !toldLive) { toldLive = true; Say("Blades follow curves: needs stakeout from = sticks (the game's live sticks)"); }
         return;
     }
     if (!blade::Install(ml, MOD)) {
-        g_followState = g_follow ? kFollowNoBuild : kFollowOff; s_have = false;
+        g_followState = g_follow ? kFollowNoBuild : kFollowOff; s_have = false; s_wasPads = 0;
         blade::g_on.store(false); blade::Publish(nullptr);
         if (g_follow && !toldBuild) { toldBuild = true; Say("Blades follow curves: off on this game build (the log says why)"); }
         if (!g_follow && !s_toldPadBuild) { s_toldPadBuild = true; Say("Pad max edge: the machines keep the game's whole pad on this game build (the log says why)"); }

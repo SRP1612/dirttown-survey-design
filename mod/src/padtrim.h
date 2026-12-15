@@ -70,7 +70,7 @@ inline std::vector<int> Loose(size_t nPts, const std::vector<Tri>& keep) {
 struct Surface {
     std::vector<V> v;
     std::vector<Tri> tri;
-    struct Plane { double x0, z0, x1, z1; double a, gx, gz; bool ok; };   // box; y = a + gx x + gz z
+    struct Plane { double x0, z0, x1, z1; double a, gx, gz, absDen; bool ok; };   // box; y = a + gx x + gz z; |2 x area|
     std::vector<Plane> pl;
     std::vector<Edge> outline;
     bool Empty() const { return tri.empty(); }
@@ -85,7 +85,8 @@ inline Surface Make(const std::vector<V>& v, const std::vector<Tri>& keep) {
         p.z0 = std::min({A.z, B.z, C.z}); p.z1 = std::max({A.z, B.z, C.z});
         const double ux = B.x - A.x, uz = B.z - A.z, uy = B.y - A.y, wx = C.x - A.x, wz = C.z - A.z, wy = C.y - A.y;
         const double den = ux * wz - uz * wx;
-        p.ok = std::fabs(den) > 1e-12;
+        p.absDen = std::fabs(den);
+        p.ok = p.absDen > 1e-9;                                // as stake::InTri / ShapePad: no near-collinear slivers
         if (p.ok) {
             p.gx = (uy * wz - uz * wy) / den;
             p.gz = (ux * wy - uy * wx) / den;
@@ -104,7 +105,7 @@ inline bool In(const Surface& s, size_t k, double x, double z) {
     const V &A = s.v[s.tri[k][0]], &B = s.v[s.tri[k][1]], &C = s.v[s.tri[k][2]];
     auto side = [&](const V& a, const V& b) { return (b.x - a.x) * (z - a.z) - (b.z - a.z) * (x - a.x); };
     const double d1 = side(A, B), d2 = side(B, C), d3 = side(C, A);
-    const double eps = 1e-7 * (1 + (p.x1 - p.x0) * (p.z1 - p.z0));
+    const double eps = 1e-6 * p.absDen;                        // relative to the triangle: a sliver gets no slack
     const bool neg = d1 < -eps || d2 < -eps || d3 < -eps, pos = d1 > eps || d2 > eps || d3 > eps;
     return !(neg && pos);
 }

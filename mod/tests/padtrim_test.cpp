@@ -102,6 +102,16 @@ int main() {
         True("small square: a hull stick is on the outline", stake::PadPlace(f, 0) == 1);
     }
 
+    // ---- a near-collinear sliver (sticks snapped along a 45 degree line): no slack outside it, no huge planes
+    {
+        std::vector<padtrim::V> v = {{500, 500, 5}, {510, 510, 6}, {520, 520 + 3e-5, 7}, {510, 530, 6}};
+        auto s = padtrim::Make(v, {{0, 1, 2}, {0, 2, 3}});
+        True("sliver: a point off it is not in it", !padtrim::In(s, 0, 512, 515));
+        double h = 0;
+        True("sliver: a point beside it is in the real triangle", padtrim::HeightGrad(s, 512, 515, &h, nullptr, nullptr));
+        True("sliver: a sane height there", h > 4.9 && h < 7.1);
+    }
+
     printf(g_fail ? "\n%d FAILED\n" : "\nall passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

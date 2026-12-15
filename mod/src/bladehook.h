@@ -57,7 +57,7 @@ struct Snap {
 };
 inline SRWLOCK g_lk = SRWLOCK_INIT;
 inline std::shared_ptr<const Snap> g_snap;
-inline std::atomic<uint64_t> g_calls{0}, g_ours{0};   // for the log
+inline std::atomic<uint64_t> g_calls{0}, g_ours{0}, g_oursPad{0};   // for the log (g_ours: curves; the FOLLOWING CURVES lamp)
 
 // an area's mode (1 road), the game's rebuild generation and its stick count; read under SEH
 inline bool ReadArea(uintptr_t g, int area, uint8_t* mode, uint32_t* gen, size_t* count) {
@@ -102,7 +102,7 @@ inline bool Ours(const void* sticks, const void* cache, const void* ctx, float x
     *h = float(hh);
     if (gx) *gx = float(ggx);
     if (gz) *gz = float(ggz);
-    g_ours.fetch_add(1, std::memory_order_relaxed);
+    (a.pad ? g_oursPad : g_ours).fetch_add(1, std::memory_order_relaxed);
     return true;
 }
 template <int I> bool Hook(const void* sticks, const void* cache, const void* ctx, float x, float z, float* h, float* gx, float* gz) {
