@@ -2222,6 +2222,16 @@ static bool g_typing = false; static std::string g_typed; static ULONGLONG g_typ
 // tools) are never involved. Numpad digits and Num. type, Num- deletes (Backspace is the game's respawn key),
 // Enter sets, Num* or Num- on an empty entry cancels; 30 s untouched cancels too.
 static int g_typeArea = -1, g_typeN = 0; static uint32_t g_typeId = 0;
+// The game's ImGui context, bound at the top of every frame. Update reads ImGui (does a settings text box have the
+// keyboard?) before the draw half, and the mod's own copy of ImGui has no context until one is bound: a null context
+// there is a crash on the first frame after a load. False (and nothing bound) when the loader has no ImGui this frame.
+static bool BindImGui(MLImGui* g) {
+    if (!ml->ImGui || !ml->ImGui(g) || !g->context) { ImGui::SetCurrentContext(nullptr); return false; }
+    paper::Begin(*g);
+    return true;
+}
+// an ImGui text box has the keyboard (false with no context bound)
+static bool ImGuiWantsText() { return ImGui::GetCurrentContext() && ImGui::GetIO().WantTextInput; }
 static void TypeKeys() {
     // a plain numpad key must not also fire with Ctrl held (Ctrl+Num5 is "place curve sticks")
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
@@ -2234,7 +2244,7 @@ static void TypeKeys() {
                                VK_NUMPAD8, VK_NUMPAD9, VK_DECIMAL, VK_SUBTRACT, VK_MULTIPLY, VK_RETURN, VK_ADD};
     if (!g_typing) {
         for (int vk : keys) edge(vk);                         // keep the edges current, so the opening press types nothing
-        if (!open || !g_design.Stakes() || ImGui::GetIO().WantTextInput) return;   // a text box (a setting) has the numpad
+        if (!open || !g_design.Stakes() || ImGuiWantsText()) return;   // a text box (a setting) has the numpad
         if (!g_live) { Say("Typing a height works on the game's sticks: set stakeout from = sticks"); return; }
         size_t fi, pi;
         if (!g_design.At(g_stake, &fi, &pi)) { Say("Select a stake first (next / nearest stake, or click one on the map)"); return; }
@@ -2932,7 +2942,7 @@ static void Update(uintptr_t site) {
     const bool typingBefore = g_typing;
     TypeKeys();
     // the frame that ends typing types nothing else either; nor while an ImGui text box (the settings) has the keyboard
-    const bool typingNow = g_typing || typingBefore || ImGui::GetIO().WantTextInput;
+    const bool typingNow = g_typing || typingBefore || ImGuiWantsText();
     const size_t ns = g_design.Stakes();
     if (ns) {
         // next / previous stay in the selected colour, by the shown number (1 of 4 ... 4 of 4, then 1 of 4): a road's
@@ -4212,6 +4222,8 @@ static void OnFrame(uintptr_t site) {
     perf::Frame(t1 - t0, t2 - t1);
 }
 static void OnFrameBody(uintptr_t site, double* drawStart) {
+    MLImGui g;
+    const bool gui = BindImGui(&g);                              // before Update: it reads ImGui too
     Update(site);
     *drawStart = perf::Now();
     {
@@ -4239,9 +4251,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
     if (h.typing) h.on = true;                                   // the entry shows on the slip
     if (!h.on && !h.design && !g_keysCard && !g_mapOpen && !session::guided && !g_fpOpen) return;   // no sticks: no first-person target either
-    MLImGui g;
-    if (!ml->ImGui(&g)) return;
-    paper::Begin(g);
+    if (!gui) return;
+    paper::Begin(g);                                             // again: mpown::Frame may have bound it meanwhile
     { session::Timer timer{session::costs.fp}; FirstPerson(site); }
     if (g_world && h.design) {                                      // a click-through window, so fonts have one to push on
         ImGui::SetNextWindowPos(ImVec2(0, 0)); ImGui::SetNextWindowSize(ImVec2(1, 1)); ImGui::SetNextWindowBgAlpha(0);

@@ -11,6 +11,25 @@ int wmain(int argc, wchar_t** argv) {
     api.Toast = [](const char*) {};
     api.Setting = api.KeyName = [](const char*, const char*, char*, int) { return 0; };
     ml = &api;
+    // the ImGui context (Gemini round 2 #1): Update reads ImGui before the draw half, so the frame binds it first
+    {
+        api.ImGui = [](MLImGui*) { return 0; };                  // the loader has no ImGui this frame
+        MLImGui g{};
+        REQUIRE(!BindImGui(&g) && !ImGui::GetCurrentContext() && !ImGuiWantsText());   // nothing bound, no crash
+        static ImGuiContext* ctx = ImGui::CreateContext();
+        ImGui::SetCurrentContext(nullptr);
+        api.ImGui = [](MLImGui* o) {
+            *o = MLImGui{}; o->context = ctx; o->scale = 1;
+            o->alloc = [](size_t n, void*) { return malloc(n); }; o->free = [](void* p, void*) { free(p); };
+            return 1;
+        };
+        REQUIRE(BindImGui(&g) && ImGui::GetCurrentContext() == ctx && !ImGuiWantsText());
+        ImGui::GetIO().WantTextInput = true;
+        REQUIRE(ImGuiWantsText());                               // a settings text box has the keyboard
+        ImGui::GetIO().WantTextInput = false;
+        api.ImGui = [](MLImGui*) { return 0; };
+        REQUIRE(!BindImGui(&g) && !ImGui::GetCurrentContext() && !ImGuiWantsText());   // unbound again
+    }
     Area areas[8]{};
     for (auto& a : areas) a.next = 1;
     stake::Stick sticks[] = {{0,0,0,0,0,1}, {1,0,3,3,0,2}, {2,0,6,6,0,3}, {3,0,3,3,0,4}};
