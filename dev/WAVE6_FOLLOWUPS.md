@@ -65,6 +65,24 @@ merge, no correctness defect.
 3. Benchmark only (no change): sparse + dense site, slopes on/off, `fffc049` vs new; report numbers. Do **not**
    change per-sample clock polling unless the numbers show it matters.
 
+**Done on `w6/overlay-row`** (not merged): (1) `volumes_test.cpp` differential test, committed first, passes on the old code and
+fails when `Margin` is shrunk; (2) `MapState::designRow` + `designRowSurf` (invalidated by `surfHash`, `Reset`), checked by
+`map_draw_perf_test.cpp` section 4 (a fill cut off mid-row, then a road added along that row; fails without the invalidation);
+(3) `mod/tests/overlay_row_bench.bat` (cold open, design layer only; `OVERLAY_BENCH_RUNS`), before = `147c495`, after = this
+branch, interleaved x3, 15 runs each, median total design ms over the cold open (p95 frame is the 3 ms `designMs` cap in
+every case, so the total is the figure that moves):
+
+| scene | slopes | before | after |
+|---|---|---|---|
+| sparse (perf scene, 3399 pts, 68k cells) | off | 23.6 / 23.6 / 22.0 | 24.0 / 23.6 / 21.9 |
+| sparse | 2:1 r15 | 117 / 116 / 107 | 117 / 117 / 107 |
+| dense E-W road + 3 pads (883 pts, 5-10k cells) | off | 10.0 / 9.8 / 9.1 | 9.9 / 10.0 / 9.1 |
+| dense | 2:1 r15 | 53.7 / 53.4 / 49.7 | 53.8 / 53.7 / 49.2 |
+
+No measurable change (within the 1-2 % run-to-run noise): the per-frame `Row` allocation was never significant, and a row
+cut off mid-way is rare. `steady_clock::now()` costs 16 ns against 324 ns (sparse, slopes off) to 4.8 us (dense, slopes on)
+per cell, so the per-sample poll is at most about 5 % of the cheapest case: **not worth changing**.
+
 ## 6.9: playtest route, branch `w6/playtest-route`
 
 Source: [playtest-route answer](gemini_app/playtest-route.answer.md) (not yet checked).

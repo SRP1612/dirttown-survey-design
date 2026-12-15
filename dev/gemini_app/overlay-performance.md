@@ -1,6 +1,6 @@
 # Packet: overlay-performance
 
-Status: answered (2026-12-15; Codex verified: approve, keep merge; follow-ups queued as W6.8)
+Status: applied (2026-12-15; W6.8 `w6/overlay-row`: differential At-vs-AtRow test, fill row persisted in MapState (re-cut on surface change), benchmark shows no measurable change and clock polling left alone)
 Model: Gemini Pro (Thinking). Deep Research: no
 Attach: all overlay-performance.bundle parts together
 Answer goes in: overlay-performance.answer.md
