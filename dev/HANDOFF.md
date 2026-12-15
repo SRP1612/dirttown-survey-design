@@ -1,7 +1,7 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
-Last updated 2026-12-15, 0.8.3 `0fee203` installed; Wave 0 verified in game; Wave 1: interfaces agreed, Claude A running.
+Last updated 2026-12-15, 0.8.3 `0fee203` installed; Wave 0 verified in game; Wave 1: interfaces agreed, Claude A merged (`3687ba5`, not tried in game); OpenAI A next.
 
 ## Starting point for the next session
 
@@ -79,8 +79,7 @@ map and profile for OpenAI C.
 
 **Status 2026-12-15:** step 1 done: [INTERFACES.md](INTERFACES.md) agreed (drafts confirmed against the code;
 additions: `StickRef`, `MapState::multi`, `MapEvent::refs`, labelled `undo::Stack::Push`, RAII `UndoGroup`,
-redo as a second stack, `MapEvent::Setting` change requests). Claude A launched as the only delegate on branch
-`wave1-claude-a` (see "Wave 1 progress" below). OpenAI A and Gemini A wait until Claude A is integrated.
+redo as a second stack, `MapEvent::Setting` change requests). Claude A done and merged (see "Wave 1 progress" below). OpenAI A next, then Gemini A.
 
 The user asked to "agree the shared interfaces and start wave 1" in a fresh thread. Do it in this order:
 
@@ -109,9 +108,23 @@ The user asked to "agree the shared interfaces and start wave 1" in a fresh thre
 
 ### Wave 1 progress
 
-- Claude A (Claude Sonnet 5.5 delegate, branch `wave1-claude-a`, main checkout): running. On return: review the diff
-  against INTERFACES.md, run `mod\build.bat` + `mod\tests\run_tests.bat`, merge to main, record here, then
-  OpenAI A.
+- **Claude A: merged to main 2026-12-15 (`3687ba5`, rebased onto main; built clean, run_tests + mapview_test 399/0
+  pass; NOT built into the game or tried in game).** Done: StickRef (in `selection.h`), MapState::multi,
+  MapEvent::refs; labelled undo steps, `undo::Normalize`, RAII `UndoGroup`, redo (second stack via `UndoTop(.., &other)`);
+  multi-select (Ctrl+click toggles, Shift+drag on empty map box-selects), batch move/raise/lower/level/delete as one
+  step (batch move refused as a whole if any stick lands within the gap); selection panel + stick context menu;
+  Undo/Redo buttons with labels (Ctrl+Z/Y in the map); ramp marked vs applied, change labels, >3 m gate (second press
+  within 20 s applies). **Ramp FROM/TO marking moved from Ctrl+click to Ctrl+Shift+click** (docs updated).
+  TESTING.md has the new items (not tried in game).
+- Left from Claude A's scope (P0/P2): task tabs, collapsible side panels, design manager list (only double-click a
+  legend colour to zoom is in); locked colours are plumbing only (`MapInput::locked`, `g_lockedColours` never set).
+  Height/radius/bank are steppers, not typed inputs (game keyboard input in ImGui untested).
+- Review notes for later waves: `ApplySetting` (MapEvent::Setting) writes any name/value with no validation or clamp
+  yet: Gemini A must add a per-setting whitelist + clamp there (INTERFACES.md section 4). Batch moves call
+  `gfn::Rebuild` once per stick (fine for tens; watch big selections in OpenAI A's benchmarks). `ChangeHeights`'
+  NaN-level branch is dead (the map always sends a height). `run_tests_zig.bat` not run; GUIDE.html not rebuilt.
+- Next: build + install for an in-game pass of the new TESTING items, or go on to OpenAI A (map performance) first.
+  Claude A thread: t3 child of the main Wave 1 thread ("Wave 1 Claude A: map editing").
 
 ### Integration responsibilities
 
