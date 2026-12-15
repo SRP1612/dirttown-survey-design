@@ -929,3 +929,11 @@ stick-to-stick chords. Curves off: as before.
 - [ ] R3-1. With legacy map radii present and no save radii file, give the save its own curve bank; reload and verify the save bank is used. Remove the save bank and verify the legacy bank is used instead.
 - [ ] R3-2. In New Road, place two points and preview another; click Reverse, then Lock Length, Grade or Bearing with the cursor off the map. Verify stale values are refused until a new preview is shown.
 - [ ] R3-3. As a multiplayer guest, type a selected stick's current height. Verify the host-only refusal remains visible and the stick is unchanged. Repeat while an import or clear is in progress.
+
+
+## Wave 6: round-1 fixes (locks and guests)
+
+- [ ] R1-1. Lock two colours present in a shared design, then import it. Verify the refusal names both colours and no existing or imported sticks change. Unlock them and verify the import works.
+- [ ] R1-2. Lock the first empty colour, then bake a road and use Curve sticks on a loop road. Verify each uses the next unlocked empty colour; when all empty colours are locked, verify each refuses.
+- [ ] R1-3. Select a locked road stick and change Radius and Bank using both the keys and radial menu. Verify each reports the lock and leaves the bend unchanged.
+- [ ] R1-4. As host, save a ramp and record the contents of the save's `_ramps.txt`. Join as a guest and trigger a stretch to be marked edited; verify the in-memory status updates but the file remains unchanged. Repeat after reloading as host to verify host saves still work.
