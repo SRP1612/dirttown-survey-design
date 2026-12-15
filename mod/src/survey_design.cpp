@@ -575,12 +575,12 @@ static align::Tie FindTie(size_t self, const stake::P& at, double hx, double hz,
 }
 static void SaveLoops();
 static void BuildAlignments() {
-    {   // a loop's order as built (a stick added since slotted in, a deleted one gone) is the one kept for the save
+    if (!g_pruneAt) {   // a loop's order as built is the one kept for the save; not while a load settles (loop::Sync)
         bool changed = false;
         for (auto& ft : g_design.f) {
-            if (!ft.closed || ft.area < 0 || ft.area > 7) continue;
+            if (!ft.closed) continue;
             std::vector<uint32_t> ids; for (auto& q : ft.pts) ids.push_back(q.id);
-            if (ids != g_loops.ids[ft.area]) { g_loops.ids[ft.area].swap(ids); changed = true; }
+            changed |= loop::Sync(g_loops, ft.area, ids, g_pruneAt != 0);
         }
         if (changed) SaveLoops();
     }
@@ -891,8 +891,7 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
         bool dropped = false;
         for (int i = 0; i < 8 && !g_pruneAt; i++) {
             if (!g_loops.on[i] || a[i].mode == 0 || st[i].empty()) continue;
-            std::vector<uint32_t> now; now.reserve(st[i].size()); for (auto& s : st[i]) now.push_back(s.id);
-            if (!loop::Stale(g_loops.ids[i], now)) continue;
+            if (!loop::StaleIds(g_loops.ids[i], st[i].data(), st[i].size())) continue;
             g_loops.on[i] = false; g_loops.ids[i].clear(); dropped = true;
             ml->Log(MOD, "loop road: %s has none of its loop's sticks left: an ordinary road again", stake::kStickCol[i]);
         }

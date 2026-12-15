@@ -134,6 +134,12 @@ inline bool Stale(const std::vector<uint32_t>& stored, const std::vector<uint32_
     for (uint32_t id : now) if (std::find(stored.begin(), stored.end(), id) != stored.end()) return false;
     return true;
 }
+// the same over n records with an .id (the game's sticks), with no list built: it runs every frame (R-LOOP-3)
+template <class T> bool StaleIds(const std::vector<uint32_t>& stored, const T* p, size_t n) {
+    if (stored.empty() || !n) return false;
+    for (size_t i = 0; i < n; i++) if (std::find(stored.begin(), stored.end(), uint32_t(p[i].id)) != stored.end()) return false;
+    return true;
+}
 
 // swap stick id with the next one along the loop (the last with the first); false if id is not in the loop
 inline bool Later(std::vector<uint32_t>& ids, uint32_t id) {
@@ -149,6 +155,14 @@ struct Set {
     std::vector<uint32_t> ids[8];
     bool Any() const { for (bool b : on) if (b) return true; return false; }
 };
+// A loop's order as built (a stick added since slotted in, a deleted one gone) becomes the one kept for the save.
+// Not while a load settles (R-LOOP-1): the sticks read then may still be the last save's, and their order would
+// overwrite this save's (a tidied or hand-swapped order lost). true: s changed (save it).
+inline bool Sync(Set& s, int area, const std::vector<uint32_t>& built, bool settling) {
+    if (settling || area < 0 || area > 7 || !s.on[area] || built == s.ids[area]) return false;
+    s.ids[area] = built;
+    return true;
+}
 inline std::string Write(const Set& s) {
     std::string t;
     for (int a = 0; a < 8; a++) {

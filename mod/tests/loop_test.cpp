@@ -3,6 +3,7 @@
 #include "../src/bank.h"
 #include "../src/design_tools.h"
 #include "../src/profile.h"
+#include "../src/ramp.h"
 #include "../src/validate.h"
 #include <cstdio>
 
@@ -196,6 +197,44 @@ int main() {
         cands = dtools::FindSnaps(c, 0.3, 0.3);                     // at R1: a stick, not a road end
         bool endpoint = false; for (auto& k : cands) endpoint = endpoint || k.kind == dtools::SnapKind::Endpoint;
         CHECK(!endpoint && cands[0].kind == dtools::SnapKind::Stick);
+    }
+
+
+    // ---- R-LOOP-1: a load settling must not overwrite this save's loop order with the last save's sticks
+    {
+        loop::Set ls; ls.on[0] = true; ls.ids[0] = {21, 24, 23, 22};   // this save: a hand-fixed order (the other way round)
+        // the last save's Red sticks are still read for a moment: built in their own order, none of this save's ids
+        stake::Stick old[4] = {{0, 0, 5, 5, 0, 7}, {9, 0, 5, 5, 0, 8}, {9, 9, 5, 5, 0, 9}, {0, 9, 5, 5, 0, 6}};
+        stake::Design dOld; stake::AddArea(dOld, 0, false, old, 4, &ls.ids[0]);
+        std::vector<uint32_t> built; for (auto& q : dOld.f[0].pts) built.push_back(q.id);
+        CHECK(!loop::Sync(ls, 0, built, true));                  // settling: kept
+        CHECK((ls.ids[0] == std::vector<uint32_t>{21, 24, 23, 22}));
+        CHECK(loop::StaleIds(ls.ids[0], old, 4));                 // (and LiveSticks' stale check would drop it: it waits too)
+        // then this save's sticks: built in the stored order, nothing to write
+        stake::Stick cur[4] = {{0, 0, 10, 10, 0, 21}, {40, 0, 10, 10, 0, 22}, {40, 40, 10, 10, 0, 23}, {0, 40, 10, 10, 0, 24}};
+        stake::Design dCur; stake::AddArea(dCur, 0, false, cur, 4, &ls.ids[0]);
+        built.clear(); for (auto& q : dCur.f[0].pts) built.push_back(q.id);
+        CHECK((built == std::vector<uint32_t>{21, 24, 23, 22}) && !loop::Sync(ls, 0, built, false));
+        CHECK(!loop::StaleIds(ls.ids[0], cur, 4));
+        // once settled a real change is kept: a stick deleted leaves the order
+        built = {21, 24, 22};
+        CHECK(loop::Sync(ls, 0, built, false) && ls.ids[0] == built);
+        CHECK(!loop::Sync(ls, 3, built, false));                  // not a loop colour: nothing
+        // StaleIds agrees with Stale
+        CHECK(!loop::StaleIds(std::vector<uint32_t>{}, cur, 4) && !loop::StaleIds(ls.ids[0], cur, 0));
+    }
+
+    // ---- R-LOOP-4: a ramp on a loop runs between FROM and TO in the loop's stick order (R1, R2 ...), never across the
+    // seam (the last stick back to the first); TO before FROM is the same stretch (lo..hi)
+    {
+        stake::Stick sq[6]; for (int i = 0; i < 6; i++) { const double t = 2 * align::kPi * i / 6; sq[i] = {float(30 * std::cos(t)), float(30 * std::sin(t)), float(10 + i), float(10 + i), 0, uint32_t(40 + i)}; }
+        stake::Design dr; std::vector<uint32_t> none; stake::AddArea(dr, 0, false, sq, 6, &none);
+        const auto& pts = dr.f[0].pts;
+        auto fw = ramp::Make2(pts, 1, 4), bw = ramp::Make2(pts, 4, 1);
+        CHECK(fw.ok && bw.ok && fw.plan.lo == 1 && fw.plan.hi == 4 && bw.plan.lo == 1 && bw.plan.hi == 4);
+        CHECK(fw.plan.to.size() == 2 && fw.plan.to[0].first == 2 && fw.plan.to[1].first == 3);   // R3, R4 between: not R6, R1
+        auto seam = ramp::Make2(pts, 5, 0);                       // R6 to R1 are neighbours across the seam: the ramp runs
+        CHECK(seam.ok && seam.plan.to.size() == 4);               // the long way, R2..R5 between (stick order, not the seam)
     }
 
     if (g_fail) { printf("%d FAILED\n", g_fail); return 1; }
