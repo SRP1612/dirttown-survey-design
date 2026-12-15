@@ -1,7 +1,7 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
-Last updated 2026-12-15, 0.8.3 `0fee203` installed; Wave 0 verified in game; Wave 1 not started (next thread).
+Last updated 2026-12-15, 0.8.3 `0fee203` installed; Wave 0 verified in game; Wave 1: interfaces agreed, Claude A running.
 
 ## Starting point for the next session
 
@@ -66,6 +66,11 @@ map and profile for OpenAI C.
 
 ### Wave 1 kickoff (start here in the new thread)
 
+**Status 2026-12-15:** step 1 done: [INTERFACES.md](INTERFACES.md) agreed (drafts confirmed against the code;
+additions: `StickRef`, `MapState::multi`, `MapEvent::refs`, labelled `undo::Stack::Push`, RAII `UndoGroup`,
+redo as a second stack, `MapEvent::Setting` change requests). Claude A launched as the only delegate on branch
+`wave1-claude-a` (see "Wave 1 progress" below). OpenAI A and Gemini A wait until Claude A is integrated.
+
 The user asked to "agree the shared interfaces and start wave 1" in a fresh thread. Do it in this order:
 
 1. **Write `dev/INTERFACES.md`** and link it from PLAN.md. Draft decisions to confirm against the code:
@@ -90,6 +95,12 @@ The user asked to "agree the shared interfaces and start wave 1" in a fresh thre
    - Gemini A (Neon, `thought_level: medium`): #3 in-game settings and #5 onboarding.
 3. Notes to carry: the guided panel's PM2 wording is unclear; spike attribution needs the mod's own cost per
    spike frame (hitches of 0.2-0.8 s happen with recording off too).
+
+### Wave 1 progress
+
+- Claude A (Claude Sonnet 5.5 delegate, branch `wave1-claude-a`, main checkout): running. On return: review the diff
+  against INTERFACES.md, run `mod\build.bat` + `mod\tests\run_tests.bat`, merge to main, record here, then
+  OpenAI A.
 
 ### Integration responsibilities
 

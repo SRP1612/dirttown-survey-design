@@ -143,7 +143,8 @@ Waves follow dependencies. The main thread coordinates integration and verificat
 | 4 | OpenAI reviewer | Review Gemini's settings, onboarding, input conflicts, first-person selection and preflight file safety. |
 | 4 | Gemini reviewer | Review Claude's map workflows, snapping, generated geometry, batch history and validation messages. |
 
-Before wave 1, review the other threads' changes and agree on shared interfaces. The main thread owns
+Before wave 1, review the other threads' changes and agree on shared interfaces (agreed 2026-12-15:
+[INTERFACES.md](INTERFACES.md)). The main thread owns
 integration in `survey_design.cpp`, `mapview.h` and `mod.toml`. Agents deliver separate components and
 tests. Integrate and check each wave before the next. Keep unrelated bug fixes in their existing thread.
 
