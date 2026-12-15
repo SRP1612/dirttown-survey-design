@@ -198,7 +198,7 @@ placed. The game itself shows no stick numbers (its log names sticks by an inter
 
 ### Picking a stick without the map
 
-*(not yet tried in game)* Aim at a stick and press **Mouse4** to target it. Hold **Mouse4** for a radial menu with raise, lower, radius, bank, move here, level, ramp and delete actions. **Shift+Mouse4** cycles candidates; **Mouse5** selects no stick (the same as **Num-**). Radius and bank edits are not on the undo stack.
+*(not yet tried in game)* Aim at a stick and press **Mouse4** to target it. Hold **Mouse4** for a radial menu with raise, lower, radius, bank, move here, level, ramp and delete actions. **Shift+Mouse4** cycles candidates; **Mouse5** selects no stick (the same as **Num-**). Hold **Shift** while you release over **Radius** or **Bank** to lower it instead of raising it. Radius and bank edits are not on the undo stack.
 
 
 | Key | Selects |
@@ -313,7 +313,7 @@ It lists each colour in use, whether it is a **pad** or a **road**, and its stic
 
 - **Click the colour name** to make it the active colour (outlined). **ADD TO** and **CLEAR** follow it. Click again to release it.
 - **Click the swatch** (the coloured box) to hide or show that colour in the world overlay. A hidden colour has a hollow box.
-- *(not yet tried in game)* **Double-click a colour name** to zoom to its sticks. Right-click the name to lock or unlock it against edits. A padlock and **LOCKED** appear in the legend, even for an empty colour. Locks are kept per save in `<save>_locks.txt`.
+- *(not yet tried in game)* **Double-click a colour name** to zoom to its sticks. Right-click the name (or a stick of that colour) to lock or unlock it against edits. A padlock and **LOCKED** appear in the legend, even for an empty colour. Locks are kept per save in `<save>_locks.txt`; a multiplayer guest's locks last only for the session.
 
 ### The selected-stick card (top right)
 
@@ -353,7 +353,7 @@ Closing the map leaves **EDIT** mode and turns off **MOVE ALL**.
 
 The selection panel on the right offers height, radius, bank, level colour, ramp, delete and zoom controls for one stick. For several, it offers raise and lower, 0.5 m nudges, level to the first or mean height, delete and zoom. Confirm a multiple delete with a second click within 3 seconds.
 
-Right-click a stick for ramp, raise, lower, level, delete, zoom and select none. With VEHICLE on and EDIT off, right-click pins the vehicle; use **Alt+right-click** for the stick menu. **UNDO** and **REDO** name the next action. With the map focused use **Ctrl+Z**, **Ctrl+Y** or **Ctrl+Shift+Z**. A batch is one step. A new edit or another save clears redo. Radius and bank edits are not undoable.
+Right-click a stick for lock or unlock of its colour, ramp, raise, lower, level, delete, zoom and select none (a locked colour offers only Unlock). With VEHICLE on and EDIT off, right-click pins the vehicle; use **Alt+right-click** for the stick menu. **UNDO** and **REDO** name the next action. With the map focused use **Ctrl+Z**, **Ctrl+Y** or **Ctrl+Shift+Z**. A batch is one step. A new edit or another save clears redo. Radius and bank edits are not undoable.
 
 ### Drawing roads and pads
 
@@ -363,9 +363,29 @@ Snaps include ends, sticks, midpoints, centrelines, road edges, curve rings, per
 
 **Backspace** or right-click removes the last point. **Esc** cancels the drawing, then leaves the tool on a second press. A completed drawing is one undo step.
 
+**More while drawing a road** *(not yet tried in game)*:
+
+- **Ctrl+click** with two or more points drawn puts a new point on the nearest side of the drawing, so you can add a bend without starting again.
+- **Shift+click** with nothing drawn yet plants a new stick on the nearest road that is not locked, right on its line. It is one undo step, and the usual 0.5 m gap and 256-stick limits apply.
+- **Level** locks the next point's height to the last point's (or to the end of the road you are continuing).
+- **Reverse** turns the drawing round, so the last point becomes the first. It needs two points. The game links a road in the order its sticks were planted.
+- **Offset left** and **Offset right** plant a parallel copy of the selected road, in the next free colour. The button beside them sets the distance: click to step it from 3 m to 20 m (6 m to start with). They stay grey until a road stick is selected.
+
+**More while drawing a pad** *(not yet tried in game)*: with two corners (not freeform), **Turn -** and **Turn +** rotate the rectangle's sides, 5 degrees a press, to any compass angle.
+
 ### Check design
 
-*(not yet tried in game)* **CHECK DESIGN** lists errors, warnings and advisories for stick spacing and capacity, road grades, bend radii and road connections, including near misses and height differences. Click a finding to select its sticks. Vehicle limits are advisory and have not been verified in game. The join distances and height thresholds are first guesses, not game rules.
+*(not yet tried in game)* **CHECK DESIGN** lists errors, warnings and advisories for stick spacing and capacity, road grades, bend radii and road connections, including near misses and height differences. Click a finding to select its sticks. Vehicle limits are advisory and have not been verified in game. The thresholds below are first guesses, not game rules:
+
+| Finding | When it shows |
+|---|---|
+| Road ends near another road | A road end is more than 1 m but within 3 m of another colour's road without joining it |
+| Join heights differ | A road end within 1 m of another colour's road is more than 0.15 m above or below it |
+| Short road | A road with one stick, or under 2 m long end to end |
+| Small pad | A pad with fewer than 3 sticks |
+| Grades | A leg over `grade ok percent` (advisory) or `grade max percent` (warning) |
+
+The list keeps at most 40 findings of each kind and counts the rest in one summary line, so fix the first ones and check again.
 
 ### Road profile
 

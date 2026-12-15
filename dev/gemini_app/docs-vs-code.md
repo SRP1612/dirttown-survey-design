@@ -20,6 +20,27 @@ notes and the code, and the code has changed since (Wave 6 fixes). This checks e
 - [ ] Resolve guest radius and bank behavior before promising a restriction. EditKeys checks colour locks but routes bend steps without CanEdit, and the steps call SaveRadii or SaveBank (survey_design.cpp 2594-2637, 2735-2776). Check keyboard, radial and map paths with a guest.
 - [ ] Check remaining claims individually before marking applied. Keep release version changes separate.
 
+## Applied on `w6/audit-docs` (6.6B + 6.6C; Status stays `answered` until 6.6D)
+
+Each claim was checked in `mod/src` / `mod/mod.toml` before it went into the docs.
+
+- **Mismatch rows applied:** blades follow curves default (GUIDE 7.4); side slopes counted in volumes; profile chainage
+  (GUIDE, CHANGELOG); QUANTITIES needs Ctrl+B (and Refresh / Tolerance behaviour); KEYS lock line; Mouse5 selects no
+  stake (GUIDE, KEYS); road edges / ribbon along the whole road; per-save files table (+ unsaved_, Save as);
+  slip row names; FILE v / LAYERS v references (GUIDE, KEYS); settings ranges; key-card omissions; `Long triangles`
+  section ref; both bake messages; `Sure? click again` / `Sure? clear all`; `R min 7.0` (haul truck named); stake
+  `ID` on the slip; version wording (header says 0.8.3 covering upcoming 0.9.0, bug-report example uses
+  `<version>`, tools zip name `<version>`); tools README "Three".
+- **Missing items applied:** #1 (Shift on radial Radius / Bank), #2-#6 (NEW ROAD Ctrl+click, Shift+click, Offset,
+  Level, Reverse; NEW PAD Turn), #7 (lock from a stick's right-click menu), #8 (CHECK DESIGN thresholds and the
+  40-per-code cap), #9 (Tolerance 1-50 cm), #10 (settings not in the SETTINGS panel), #11 (hitch log: > 100 ms, 600
+  records, `evidence\`).
+- **Left to 6.6A (code):** the ramp hint `Ctrl+click` -> `Ctrl+Shift+click` (survey_design.cpp:2554); guest radius /
+  bank gate (the docs describe the host-only rule, with a comment marker in GUIDE section 9); the Num Lock
+  warning list (missing loop keys); the README.txt the mod writes lists only radii / bank / owners files
+  (survey_design.cpp:2177).
+- **Kept as is:** the "Latest release 0.8.1" lines in README and GUIDE install text, every "(not yet tried in game)" marker.
+
 ## Files
 
 ```files

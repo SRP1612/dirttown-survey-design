@@ -53,7 +53,7 @@ On the map *(not yet tried in game)*:
 - Ctrl+Shift+click two road sticks to mark RAMP FROM and TO. Right-click a stick for its menu; with VEHICLE on and EDIT off, Alt+right-click opens the menu.
 - In EDIT, drag a stick to move it (Shift snaps a single stick to a curve ring), right-click empty map to add, and middle-click or Delete to remove. Right-click while dragging cancels.
 - With the map focused, Ctrl+Z undoes; Ctrl+Y or Ctrl+Shift+Z redoes.
-- While drawing a road or pad, Tab cycles snaps, Alt temporarily disables snapping, Backspace or right-click removes the last point, and Esc cancels. Double-click or Enter finishes a road.
+- While drawing a road or pad, Tab cycles snaps, Alt temporarily disables snapping, Backspace or right-click removes the last point, and Esc cancels. Double-click or Enter finishes a road. In NEW ROAD, Ctrl+click puts a point on the nearest side of the drawing, and Shift+click with nothing drawn plants a stick on the nearest unlocked road. NEW ROAD also has Level, Reverse and Offset left / right buttons; NEW PAD has Turn - / + (5 degrees a press) for a two-corner rectangle.
 - With VEHICLE on, right-click pins or releases it (in EDIT use Shift+right-click). Ctrl+mouse wheel turns it and Ctrl+right-click lines it up with the road. The button beside VEHICLE picks the vehicle (click: next, right-click: previous).
 - Right-click a legend colour name, or a stick's right-click menu, to lock or unlock its colour. Locks are kept per save (a guest's only for the session). Double-click a colour name to zoom to its sticks.
 
