@@ -197,7 +197,7 @@ placed. The game itself shows no stick numbers (its log names sticks by an inter
 | **Num-** | Nothing: no stick selected |
 
 With nothing selected the slip has no distance or bearing to a stake (STAKE reads `none`), the world overlay
-rings no stick and shows every colour unfocused, and the map highlights nothing. Your position, heading and the
+rings no stick and (in **Focus** detail) shows every colour as a faint line, and the map highlights nothing. Your position, heading and the
 design under you (HERE) still show. **Num9** or **Num1** then starts at the first stick, **Num3** picks the
 nearest. Keys that change a stick (raise, move here, bank and the rest) say `Select a stake first` and do nothing.
 A new site or load starts with nothing selected.
@@ -229,7 +229,7 @@ Most labels appear only when you are reasonably close.
 
 | Mode | Slip shows | What you get |
 |---|---|---|
-| **Focus** (default) | `focus` | Full labels for the selected stick's colour. Other colours show lines, curves, nearby curve rings and stick names. |
+| **Focus** (default) | `focus` | Full labels for the selected stick's colour. The other colours show only as faint lines: no names, rings, curves or banks. With nothing selected (Num-), every colour is a faint line. |
 | **Everything** | `everything` | All labels for every colour, out to longer distances |
 | **Stakes only** | `stakes` | Stick labels and lines. No curves or rings. |
 | **Lines only** | `lines` | Lines and posts. Only the selected stick is labelled. |

@@ -41,6 +41,9 @@
   and the ground snapshot's coverage is worked out once, not every frame.
 - **perf line in the log:** once a minute `mods\modloader.log` gets a `perf:` line with what the mod's update and
   drawing cost per frame against the game's frame time, for reports of low FPS.
+- **Focus detail (Ctrl+I) is quieter:** the colours other than the selected one show only as faint lines, with no
+  stick names, curve rings, curves or bank ribbons (before, they kept most of their labels). With nothing selected,
+  every colour is a faint line.
 
 ## 0.8.1 (2026-12-14)
 

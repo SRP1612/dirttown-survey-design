@@ -615,6 +615,7 @@ static uint64_t GeomSig() {
         mixi(ft.pad); mixi(uint64_t(int64_t(ft.area))); mixi(ft.ring); mixi(ft.pts.size()); mixi(ft.tri.size());
         for (auto& q : ft.pts) { mixd(q.x); mixd(q.z); mixd(q.y); mixi(uint64_t(int64_t(q.n))); mixi(q.id); mixd(q.r); mixd(q.b); }
         for (auto& t : ft.tri) mixb(t.data(), sizeof t);
+        mixi(ft.cut.size());
     }
     mixi(g_curves); mixd(g_curveSpacing); mixd(g_curveR);
     mixd(g_bankPct); mixd(g_speed); mixd(g_eMax); mixd(g_bankRunoff); mixd(g_bankTan); mixd(g_roadWidth);
@@ -631,22 +632,29 @@ static bool g_toldLive = false, g_toldBuild = false, g_toldNone = true;   // one
 // for the slip's indicator box: what "blades follow curves" is doing this frame
 enum FollowState { kFollowOff, kFollowNoLive, kFollowNoBuild, kFollowNoCurve, kFollowOn };
 static FollowState g_followState = kFollowOff; static int g_followN = 0;
+static double g_padMaxEdge = 0;                                 // setting "pad max edge m" (padtrim.h), 0 = off
+static int g_trimPads = 0;                                      // trimmed pads the machines follow (published snapshot)
 static void PublishBlade() {
     bool& toldLive = g_toldLive; bool& toldBuild = g_toldBuild; static ULONGLONG nextLog = 0;
     static uint64_t s_key = 0; static bool s_have = false;    // what the published snapshot was made from
-    const int wasN = g_followN;                               // the curved colours in the published snapshot
-    g_followState = kFollowOff; g_followN = 0;
-    if (!g_follow) { if (s_have || blade::g_on.load()) { blade::g_on.store(false); blade::Publish(nullptr); s_have = false; } return; }
+    static int s_wasPads = 0; static bool s_toldPadBuild = false;
+    const int wasN = g_followN, wasPads = s_wasPads;          // the curved colours / trimmed pads in the published snapshot
+    g_followState = kFollowOff; g_followN = 0; g_trimPads = 0;
+    // "pad max edge m": a pad that lost long triangles is answered too (padtrim.h), with or without the curves
+    bool pads = false;
+    for (auto& ft : g_design.f) if (stake::Trimmed(ft) && ft.area >= 0 && ft.area <= 7) pads = true;
+    if (!g_follow && !pads) { if (s_have || blade::g_on.load()) { blade::g_on.store(false); blade::Publish(nullptr); s_have = false; } return; }
     if (!g_live || !g_areas || !gfn::Sane(g_areas)) {
-        g_followState = kFollowNoLive; s_have = false;
+        g_followState = g_follow ? kFollowNoLive : kFollowOff; s_have = false;
         blade::g_on.store(false); blade::Publish(nullptr);
-        if (!toldLive) { toldLive = true; Say("Blades follow curves: needs stakeout from = sticks (the game's live sticks)"); }
+        if (g_follow && !toldLive) { toldLive = true; Say("Blades follow curves: needs stakeout from = sticks (the game's live sticks)"); }
         return;
     }
     if (!blade::Install(ml, MOD)) {
-        g_followState = kFollowNoBuild; s_have = false;
+        g_followState = g_follow ? kFollowNoBuild : kFollowOff; s_have = false;
         blade::g_on.store(false); blade::Publish(nullptr);
-        if (!toldBuild) { toldBuild = true; Say("Blades follow curves: off on this game build (the log says why)"); }
+        if (g_follow && !toldBuild) { toldBuild = true; Say("Blades follow curves: off on this game build (the log says why)"); }
+        if (!g_follow && !s_toldPadBuild) { s_toldPadBuild = true; Say("Pad max edge: the machines keep the game's whole pad on this game build (the log says why)"); }
         return;
     }
     // the snapshot copies every curved road's surface: only when the curves or the game's sticks (mode, rebuild
@@ -654,16 +662,23 @@ static void PublishBlade() {
     const uintptr_t g = g_areas - 0x1610;
     uint64_t key = 1469598103934665603ull;
     auto mix = [&](uint64_t v) { for (int i = 0; i < 8; i++) { key ^= (v >> (8 * i)) & 0xFF; key *= 1099511628211ull; } };
-    mix(g_geomRev); mix(g);
+    mix(g_geomRev); mix(g); mix(g_follow); mix(pads);
     for (int ar = 0; ar < 8; ar++) {
         uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
         if (blade::ReadArea(g, ar, &mode, &gen, &cnt)) { mix(mode); mix(gen); mix(cnt); } else mix(~0ull);
     }
-    int n = 0;
-    if (s_have && key == s_key) n = wasN;                     // the published snapshot still holds
+    int n = 0, np = 0;
+    if (s_have && key == s_key) { n = wasN; np = wasPads; }  // the published snapshot still holds
     else {
         auto sn = std::make_shared<blade::Snap>(); sn->g = g;
-        for (size_t i = 0; i < g_align.size() && i < g_bank.size(); i++) {
+        for (auto& ft : g_design.f) {                            // trimmed pads: what the mod draws
+            if (!stake::Trimmed(ft) || ft.area < 0 || ft.area > 7) continue;
+            uint8_t mode = 1; uint32_t gen = 0; size_t cnt = 0;
+            if (!blade::ReadArea(sn->g, ft.area, &mode, &gen, &cnt) || mode != 0 || cnt != ft.pts.size()) continue;
+            auto& a = sn->a[ft.area]; a.on = true; a.pad = true; a.gen = gen; a.count = cnt;
+            a.p = padtrim::Make(stake::PadVerts(ft), ft.tri); np++;
+        }
+        for (size_t i = 0; g_follow && i < g_align.size() && i < g_bank.size(); i++) {
             const auto& al = g_align[i];
             if (al.area < 0 || al.area > 7 || al.feature >= g_design.f.size() || g_design.f[al.feature].pad) continue;
             if (!g_bank[i].Curved()) continue;                   // straight roads stay the game's (or another mod's)
@@ -672,9 +687,12 @@ static void PublishBlade() {
             auto& a = sn->a[al.area]; a.on = true; a.gen = gen; a.count = cnt; a.s = g_bank[i]; n++;   // each bend its own bank
         }
         blade::Publish(sn);
-        s_key = key; s_have = true;
+        s_key = key; s_have = true; s_wasPads = np;
+        if (np != wasPads) ml->Log(MOD, "pad max edge %g m: the machines follow %d trimmed pad(s)", g_padMaxEdge, np);
     }
     blade::g_on.store(true);
+    g_trimPads = np;
+    if (!g_follow) return;
     g_followState = n ? kFollowOn : kFollowNoCurve; g_followN = n;
     if (!g_toldNone) { g_toldNone = true; if (n == 0) Say("Blades follow curves: on, but no road has a curve yet (3+ sticks with a bend)"); else Say("Blades follow curves: on, %d curved road colour(s)", n); }
     if (GetTickCount64() >= nextLog) {                         // what the hooks did, every 30 s
@@ -701,6 +719,7 @@ static uint64_t DesignSig() {                                  // changes when a
     uint64_t h = 1469598103934665603ull;
     auto mix = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)p)[i]; h *= 1099511628211ull; } };
     for (auto& ft : g_design.f) { mix(&ft.pad, sizeof ft.pad); for (auto& q : ft.pts) { mix(&q.x, 8); mix(&q.z, 8); mix(&q.y, 8); } }
+    mix(&g_padMaxEdge, 8);
     mix(&g_roadHalf, 8); mix(&g_projSig, 8); mix(&g_cutSlope, 8); mix(&g_fillSlope, 8); mix(&g_slopeReach, 8);
     return h;
 }
@@ -812,6 +831,7 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
         if (!st[i].empty() && !CopySticks(a[i], st[i].data())) { g_areas = 0; return false; }
         mix(&a[i].mode, 8); mix(st[i].data(), st[i].size() * 24);
     }
+    mix(&stake::g_padMaxEdge, 8);                             // pad max edge m: the pads' triangles change
     if (h == *sig) return true;                               // unchanged: the design built last time stands
     stake::Design t; t.file = "the game (live)";              // road order and pad shapes: only when a stick changed
     for (int i = 0; i < 8; i++) stake::AddArea(t, i, a[i].mode == 0, st[i].data(), st[i].size());
@@ -2158,6 +2178,11 @@ static void Update(uintptr_t site) {
         g_spacing = float(std::clamp(SettingNum("survey spacing", 0.5), 0.25, 10.0));
         g_undo.SetCap(undo::ClampCap(SettingNum("undo steps", undo::kDefaultCap)));   // 1..500; a smaller cap drops the oldest
         g_roadHalf = std::clamp(SettingNum("road half width", 4), 0.5, 50.0);
+        {
+            double pm = SettingNum("pad max edge m", 0);
+            pm = pm > 0 ? std::clamp(pm, 2.0, 1000.0) : 0;       // 0 = the game's whole pad
+            if (pm != g_padMaxEdge) { g_padMaxEdge = pm; stake::g_padMaxEdge = pm; g_designTime = {}; }   // a save design: read again (live sticks: their hash)
+        }
         g_cutSlope = std::clamp(SettingNum("cut slope", 2), 0.0, 20.0);     // run:rise; 0 = no side slope
         g_fillSlope = std::clamp(SettingNum("fill slope", 2), 0.0, 20.0);
         g_slopeReach = std::clamp(SettingNum("slope reach m", 15), 0.0, 100.0);
@@ -2819,8 +2844,11 @@ static void DrawWorld(uintptr_t site, size_t selected) {
         const auto& ft = g_design.f[fidx]; const size_t base = start[fidx];
         if (ft.area >= 0 && ft.area < 8 && ((g_worldHide >> ft.area) & 1)) continue;   // hidden from the map's legend
         const bool focus = g_detail == kFull || (g_detail == kFocus && fidx == selF);   // this colour gets all its text
+        // focus: every other colour (all of them with nothing selected) is a faint line only - no names, rings,
+        // curves, banks or pad triangles
+        const bool other = g_detail == kFocus && fidx != selF;
         const bool legText = focus && g_detail != kStakes;
-        const bool stickText = g_detail != kLines;                 // name (and, unless dimmed, height / cut)
+        const bool stickText = g_detail != kLines && !other;       // name (and, unless dimmed, height / cut)
         const bool stickFull = focus || g_detail == kStakes;
         const bool curveText = focus;
         const bool ringText = g_detail == kFull || g_detail == kFocus;
@@ -2832,10 +2860,11 @@ static void DrawWorld(uintptr_t site, size_t selected) {
         // the design line, then a label for each leg: length and slope (rise over run, + uphill in stick order)
         for (size_t i = 0; i < legs; i++) {
             const auto& a = ft.pts[i]; const auto& b = ft.pts[(i + 1) % rn];
+            if (other) { Line3(dl, v, a, a.y, b, b.y, Col(edge, 0.5f), 3 * k); Line3(dl, v, a, a.y, b, b.y, Col(col, 0.55f), 1.5f * k); continue; }
             Line3(dl, v, a, a.y, b, b.y, edge, 5 * k);
             Line3(dl, v, a, a.y, b, b.y, col, 2.5f * k);
         }
-        if (ft.pad && rn < n && g_detail != kStakes)                      // sticks inside a pad: the game's triangles, faint
+        if (ft.pad && rn < n && g_detail != kStakes && !other)                      // sticks inside a pad: the game's triangles, faint
             for (auto& t : ft.tri) for (int e = 0; e < 3; e++) {
                 const int i = t[e], j = t[(e + 1) % 3];
                 if (i < int(rn) && j < int(rn) && (j == (i + 1) % int(rn) || i == (j + 1) % int(rn))) continue;   // the outline
@@ -2855,7 +2884,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
         // (filled once another colour's stick stands on one), and each bend's radius and state at its PI
         const align::Alignment* al = nullptr;
         for (auto& a : g_align) if (a.feature == size_t(&ft - g_design.f.data())) al = &a;
-        if (al && (g_detail == kFull || g_detail == kFocus)) {   // stakes / lines: no curves
+        if (al && (g_detail == kFull || (g_detail == kFocus && !other))) {   // stakes / lines / focus's other colours: no curves
             const bool yel = ft.area == 2 || stake::Lower(ft.name).find("yellow") != std::string::npos;
             const ImU32 cc = yel ? IM_COL32(250, 250, 250, 230) : IM_COL32(255, 215, 30, 235);
             for (size_t i = 0; i + 1 < al->path.size(); i++)

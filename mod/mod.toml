@@ -148,7 +148,7 @@ help = "Imports the newest .dtdesign (a design another player exported with Ctrl
 [[setting]]
 name = "world detail"
 default = "Ctrl+I"
-help = "Cycles how much the design in the world says: focus on the selected colour (others show lines, rings and stick names), everything, stakes only, lines only."
+help = "Cycles how much the design in the world says: focus on the selected colour (the other colours, or all of them with nothing selected, show as faint lines only), everything, stakes only, lines only."
 
 [[setting]]
 name = "show map"

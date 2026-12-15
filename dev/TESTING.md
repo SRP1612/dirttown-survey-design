@@ -221,6 +221,10 @@ New key `clear selection` (Num-). Any site with sticks of 2+ colours, `stakeout 
 - [ ] NS6. Map, EDIT on: a click on empty map does nothing (MOVE ALL still drags the design). Right-click with
       nothing selected and ADD TO "as selected": "pick a colour ..." note, nothing added. Num- works in EDIT too.
 - [ ] NS7. Typing a height (Num5 on a selected stick): Num- still deletes a digit and does not clear the selection.
+- [ ] NS8. **Focus detail** (Ctrl+I until the slip's WORLD says focus), with several colours on the site: the
+      selected colour has all its labels; every other colour is a faint thin line only (no stick names, numbered
+      rings, yellow curve lines or bank ribbon). Num- (nothing selected): every colour faint. Ctrl+I to everything:
+      all labels back.
 
 ## 0.8.2 step 7c: road stick numbers run along the road (fix; built + unit-tested, not yet tried)
 - [ ] RN1. Map, EDIT: on a road of 3+ sticks, add a stick mid-road and one at the start (right-click): numbers run
