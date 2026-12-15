@@ -1,0 +1,71 @@
+# Packet: fix-review-r3
+
+Status: draft (build and send **after `w5/r2-fixes` merges to main**, so the bundle has those fixes too)
+Model: Gemini Pro (Thinking). Deep Research: no
+Attach: `fix-review-r3.bundle.txt` (build with `python -I dev/gemini_app/pack.py fix-review-r3`; about 1.7 MB)
+Answer goes in: `fix-review-r3.answer.md`
+Feeds: closes out Wave 5's review loop before Wave 6. Checks that the fixes for the round-1/round-2 findings and the
+loop review actually close them, and that they broke nothing nearby. Written 2026-12-15 on `main` `df16bd4`.
+
+Before sending: if the `w5/r2-fixes` merge or later fix branches changed which findings were addressed, update the
+"Fix status we claim" list below so Gemini checks the right ones.
+
+## Files
+
+```files
+mod/src/*.h
+mod/src/survey_design.cpp
+mod/tests/*.cpp
+dev/REVIEW_R2_PLAYTEST.md
+dev/REVIEW_W5_LOOP.md
+dev/gemini_app/untested-features-review.md
+```
+
+```diff
+c0ad4cb
+mod/src
+mod/tests
+```
+
+## Prompt (pack.py puts everything below this line at the top of the bundle)
+
+You are reviewing "Survey and Design", a C++ mod DLL for the game Dirt Town (terrain survey and road/pad design; an
+ImGui map window in `mapview.h`, game hooks in `survey_design.cpp`, closed "loop" roads in `loop.h`). The attached
+bundle has every source file and every unit test with line numbers, three review documents, and at the end a
+`git diff` of the source and tests since the commit you last reviewed (`c0ad4cb`). Cite locations as `path:line`
+using the numbers in the FILE sections (not the diff's @@ numbers). Do not guess at code that is not in the bundle.
+
+**Situation:** you (in an earlier conversation you can't see) reviewed this code twice and found bugs. Your findings
+and our verdicts are in `dev/REVIEW_R2_PLAYTEST.md` (round 2, 30 rows), `dev/gemini_app/untested-features-review.md`
+(round 1 verdict table) and `dev/REVIEW_W5_LOOP.md` (R-LOOP-1..5, a separate review of loop roads). Line numbers in
+those documents refer to older commits: find the code by function name, not by line. We have since written fixes;
+the diff at the end shows them. The game is not available, so this review stands in for a play-test.
+
+**Fix status we claim** (check each one):
+- Round 2 rows 2, 8, 10, 11, 13, 23, 24, 26 and R-LOOP-1, R-LOOP-3, R-LOOP-4: fixed (merge `0130214`).
+- Round 2 row 1 (ImGui context not bound before `Update` reads it): fixed (merge `df16bd4`).
+- Round 2 rows 3 and 28: fixed (branch `w5/r2-fixes`). Any other row the diff touches: check it too.
+- Everything else in the "Fix queue" sections and the round-1 table: not fixed yet. Don't review those, except to
+  say if a fix above made one of them worse.
+
+**Task:**
+1. For each fix claimed above, say whether it fully closes the finding as described in the review documents. Look
+   at the edge cases the finding named, and at every other place the same bug pattern appears (for example, if a
+   loop's closing leg was fixed in one leg count, are there other leg counts, `n - 1` loops or `pts.back()` uses
+   that still ignore `closed`?).
+2. Look for **regressions** in the diff: behaviour that changed for ordinary (non-loop) roads and pads, undo/redo,
+   saves loaded from older versions, multiplayer guests (`Guest()`), and colour locks.
+3. Say whether the unit tests the diff adds would actually fail if the fix were reverted (a test that passes either
+   way is a weak test).
+
+### Answer format
+
+1. **Fix table**, one row per claimed fix: finding id (e.g. `R2#11`, `R-LOOP-1`), verdict (closed / partly closed /
+   not closed), `path:line` of the fix, the reason in one or two sentences, and whether its test would catch a
+   revert (yes / no / no test). Confidence (high/medium/low) per row.
+2. **New problems:** a table of at most 15 rows, most serious first: `path:line`, what goes wrong and when (the steps
+   a player would take), severity (high/medium/low), confidence (high/medium/low).
+3. **Same pattern elsewhere:** places the fixed bug pattern still exists, one line each, at most 10.
+
+Keep it under about 1,500 words. Skip fixes that are plainly right with one short "closed" row. Don't rewrite whole
+files; give the smallest change for anything you report.

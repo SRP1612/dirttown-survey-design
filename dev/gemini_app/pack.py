@@ -6,7 +6,8 @@ Reads dev/gemini_app/<packet-id>.md, takes the globs from its ```files block
 (relative to the repo root) and writes dev/gemini_app/<packet-id>.bundle.txt:
 one UTF-8 text file: the packet's prompt (everything under its "## Prompt" heading)
 first, then a header (commit, date, file list) and every file with line numbers,
-so Gemini's answers can cite path:line that match our tree. Attach the bundle and
+so Gemini's answers can cite path:line that match our tree. An optional ```diff block
+(first line a base revision, then pathspecs) appends `git diff <base>..HEAD`. Attach the bundle and
 type "Follow the instructions at the top of the attached file."
 Bundles are gitignored; rebuild before each send.
 """
@@ -27,6 +28,17 @@ def files_block(text):
     if not m:
         sys.exit("packet has no ```files block")
     return [ln.strip() for ln in m.group(1).splitlines() if ln.strip() and not ln.strip().startswith("#")]
+
+
+def diff_block(text):
+    """Optional ```diff block: first line a base revision, then pathspecs. Returns (base, paths) or None."""
+    m = re.search(r"```diff\s*\n(.*?)```", text, re.S)
+    if not m:
+        return None
+    lines = [ln.strip() for ln in m.group(1).splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    if not lines:
+        return None
+    return lines[0], lines[1:]
 
 
 def prompt_text(text):
@@ -79,6 +91,20 @@ def main():
         out.append(f"===== FILE: {p} =====")
         out += [f"{i}| {ln}" for i, ln in enumerate(lines, 1)]
         out.append("")
+
+    diff = diff_block(text)
+    if diff:
+        base, specs = diff
+        try:
+            d = subprocess.run(["git", "-C", ROOT, "diff", f"{base}..HEAD", "--"] + specs,
+                               capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               check=True).stdout
+        except Exception as e:
+            sys.exit(f"git diff {base}..HEAD failed: {e}")
+        out.append(f"===== DIFF: git diff {base}..HEAD -- {' '.join(specs)} =====")
+        out.append("(The diff's own @@ line numbers are not the bundle's; cite the FILE sections above.)")
+        out += d.splitlines()
+        out.append("===== END OF DIFF =====")
 
     data = "\n".join(out)
     dest = os.path.join(HERE, pid + ".bundle.txt")
