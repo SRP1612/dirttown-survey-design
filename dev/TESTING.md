@@ -1,3 +1,10 @@
+First-person controls planned checks (not yet tried in game; integration pending):
+
+- [ ] W2G-1 (not yet tried in game): Tap select target (Mouse4); hold and release over each radial sector or centre to cancel. Shift lowers radius/bank. Verify one undo per edit.
+- [ ] W2G-2 (not yet tried in game): Verify suppression with the map open or ImGui owning the mouse. Vehicle detection is unavailable; vehicle conflicts remain unverified.
+- [ ] W2G-3 (not yet tried in game): Rebind select target, clear target and cycle target; check walking and vehicle conflicts. Wheel height editing is omitted because vehicle suppression cannot be verified.
+- [ ] W2G-4 (not yet tried in game): Cycle overlapping targets; check highlight, selected colour, ID, height and bend radius/bank. Verify nearest stake remains separate.
+
 # In-game test checklist
 
 Tick items as you go (`[x]`). Make an F8 dump when something looks wrong and note the item number.

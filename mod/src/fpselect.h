@@ -1,0 +1,60 @@
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+// Pure first-person targeting and gesture logic. Identity is always (area, id).
+namespace fpselect {
+struct Ref { int area; uint32_t id; };
+inline bool operator==(Ref a, Ref b) { return a.area == b.area && a.id == b.id; }
+struct Vec { double x, y, z; };
+struct Point { Ref ref; Vec pos; };
+struct Candidate { Ref ref; double angle, distance; };
+inline std::vector<Candidate> Targets(const std::vector<Point>& points, Vec eye, Vec forward, double coneRadians) {
+    std::vector<Candidate> result;
+    const double fl = std::sqrt(forward.x*forward.x + forward.y*forward.y + forward.z*forward.z);
+    if (!std::isfinite(fl) || fl < 1e-9 || !std::isfinite(coneRadians) || coneRadians < 0) return result;
+    for (const auto& p : points) {
+        const double x=p.pos.x-eye.x, y=p.pos.y-eye.y, z=p.pos.z-eye.z;
+        const double d=std::sqrt(x*x+y*y+z*z);
+        if (!std::isfinite(d) || d < 1e-9) continue;
+        const double dot=(x*forward.x+y*forward.y+z*forward.z)/(d*fl);
+        const double a=std::acos(std::clamp(dot, -1.0, 1.0));
+        if (dot > 0 && a <= coneRadians) result.push_back({p.ref,a,d});
+    }
+    std::sort(result.begin(), result.end(), [](const Candidate& a, const Candidate& b) {
+        if (a.angle != b.angle) return a.angle < b.angle;
+        if (a.distance != b.distance) return a.distance < b.distance;
+        if (a.ref.area != b.ref.area) return a.ref.area < b.ref.area;
+        return a.ref.id < b.ref.id;
+    });
+    return result;
+}
+inline Ref Cycle(const std::vector<Candidate>& candidates, Ref current) {
+    if (candidates.empty()) return {-1, 0};
+    for (size_t i=0; i<candidates.size(); ++i)
+        if (candidates[i].ref == current) return candidates[(i+1)%candidates.size()].ref;
+    return candidates.front().ref;
+}
+enum class Gesture { None, Tap, Open, Pick, Cancel };
+struct Hold {
+    bool down = false, open = false;
+    double started = 0;
+    Gesture Update(bool held, double now, double threshold, bool enabled = true, bool sector = false) {
+        if (!enabled || !std::isfinite(now)) {
+            const bool was = down; down = open = false;
+            return was ? Gesture::Cancel : Gesture::None;
+        }
+        threshold = std::isfinite(threshold) ? std::max(0.0, threshold) : 0.25;
+        if (held && !down) { down = true; open = false; started = now; }
+        if (down && held && !open && now - started >= threshold) { open = true; return Gesture::Open; }
+        if (down && !held) {
+            const bool wasOpen = open; down = open = false;
+            if (wasOpen) return sector ? Gesture::Pick : Gesture::Cancel;
+            return now - started < threshold ? Gesture::Tap : Gesture::Cancel;
+        }
+        return Gesture::None;
+    }
+};
+}

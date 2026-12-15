@@ -61,6 +61,21 @@ default = "Numpad3"
 help = "Stakeout: the stake nearest to you."
 
 [[setting]]
+name = "select target"
+default = "Mouse4"
+help = "Tap to select the crosshair target; hold for the radial menu. Shift on Radius or Bank lowers it."
+
+[[setting]]
+name = "clear target"
+default = "Mouse5"
+help = "Clear the selected stake."
+
+[[setting]]
+name = "cycle target"
+default = "Shift+Mouse4"
+help = "Cycle sticks near the crosshair."
+
+[[setting]]
 name = "clear selection"
 default = "NumpadMinus"
 help = "Stakeout: select no stake (the slip, the world and the map highlight none). Next / nearest stake picks one again. While typing a height, Num- deletes a digit instead."
