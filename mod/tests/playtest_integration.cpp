@@ -116,11 +116,11 @@ int wmain(int argc, wchar_t** argv) {
     // Reuse the isolated output folder for a real incremental log read.
     g_logPath = fixtureRoot + "\\fixture.log";
     g_logNext = GetTickCount64() + 60000;
-    PutFile(g_logPath, "site 'test' loaded in 1 ms\\nsite 'next", false);
+    PutFile(g_logPath, "site 'test' loaded in 1 ms\nsite 'next", false);
     REQUIRE(g_saveQ.Flush(5000));
     PumpOnce();
     REQUIRE(ReadSite().name == "test");
-    PutFile(g_logPath, "site 'test' loaded in 1 ms\\nsite 'next' loaded in 2 ms\\n", false);
+    PutFile(g_logPath, "site 'test' loaded in 1 ms\nsite 'next' loaded in 2 ms\n", false);
     REQUIRE(g_saveQ.Flush(5000));
     PumpOnce();
     REQUIRE(ReadSite().name == "next");
