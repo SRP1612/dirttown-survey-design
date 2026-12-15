@@ -132,7 +132,7 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
         } else { line(cur, p[i]); cur = p[i]; }
     }
     line(cur, p.back());
-    if (!s.el.empty()) {
+    if (!s.el.empty() && !a.closed) {                         // a loop has no ends to run on past
         if (!s.el.front().arc) s.el.front().openStart = true;
         if (!s.el.back().arc) s.el.back().openEnd = true;
     }

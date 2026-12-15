@@ -651,3 +651,21 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
   (originals, no resized copies). Open Graph / canonical tags point at https://srp1612.github.io/dirttown-survey-design/.
   docs/.nojekyll so Pages serves the folder as-is. Pages must be enabled once: repo Settings -> Pages -> Deploy from
   a branch -> main, /docs. The claude.ai artifact above is now a stale copy.
+
+## Loop roads (branch `closed-loop`, worktree `..\sd-loop`, 2026-12-15, alongside wave 1)
+
+Built and unit-tested (all suites pass, `tests/loop_test.cpp` new), **not yet tried in game, not merged**.
+- `src/loop.h` (pure): loop order (placing order, stored ids per save, new sticks by cheapest insertion), Tidy
+  (farthest insertion + 2-opt), Crossings, Later, `<save>_loops.txt` format.
+- `stakeout.h`: `Feature::closed`; `AddArea(..., loopIds)`; `Legs` / `Elevation` close the ring. `align.h`: a closed
+  road opens at a virtual seam point on its longest leg (every stick a bend; `Alignment::closed`). `bank.h`: no open
+  ends on a loop. `volumes.h`: closing leg.
+- `survey_design.cpp`: `g_loops` (per save beside the radii: Load/Carry/Reset), ReadLive hashes it, BuildAlignments
+  keeps the stored order current and gives loops no ties (others can tie onto a loop's closing leg), PublishBlade
+  always publishes a loop, Num/ refuses a loop, keys `loop road` (Ctrl+Num7, +Shift tidy) and `loop stick later`
+  (Ctrl+Num1); Num7 / Num1 ignore Ctrl now.
+- Road edges (cut / fill) now drawn along the whole road on the map and in the world (was banked spans only).
+- Merge notes: touches `survey_design.cpp` and `mapview.h` (small, local hunks), which Claude A also edits; merge
+  after wave 1's Claude A is integrated, then run TESTING.md "Loop roads" LR1-LR7.
+- Known limits: the game's own ghost lines still show its order; a bank runoff that crosses the seam is cut there
+  (the seam is on the longest leg to make that rare); the loop toggle is not on the Num0 undo stack.

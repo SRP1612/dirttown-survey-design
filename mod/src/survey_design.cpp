@@ -478,6 +478,7 @@ static bool g_curves = true; static double g_curveSpacing = 5, g_curveR = 15;   
 static std::vector<align::Alignment> g_align;              // every road with a bend or a tie-in, rebuilt each frame
 static std::map<uint64_t, double> g_radius;                 // a bend's chosen radius, by (colour, stick id)
 static std::map<uint64_t, double> g_bankE;                  // a bend's chosen bank in %, keyed the same way
+static loop::Set g_loops;                                   // loop roads (loop.h): which colours, each one's stick order; per save
 // banked curves (bank.h): the default bank (%), runoff (m) and its share on the tangent; road width for drawings
 static double g_bankPct = 0, g_bankRunoff = 20, g_bankTan = 1, g_roadWidth = 6;
 // a design speed (km/h, 0 = off) gives every bend the player has not set its own bank (bank.h AutoPct), at most
@@ -528,6 +529,7 @@ static align::Tie FindTie(size_t self, const stake::P& at, double hx, double hz,
         const auto& o = g_design.f[j];
         if (j == self || o.pad || o.pts.size() < 2) continue;
         auto p = RoadOrder(o);
+        if (o.closed && p.size() > 2) p.push_back(p.front());  // a loop: its closing leg too
         std::vector<double> run(p.size(), 0.0);                // distance along the other road to each stick
         for (size_t k = 1; k < p.size(); k++) run[k] = run[k - 1] + std::hypot(p[k].x - p[k - 1].x, p[k].z - p[k - 1].z);
         for (size_t k = 0; k + 1 < p.size(); k++) {
@@ -566,7 +568,17 @@ static align::Tie FindTie(size_t self, const stake::P& at, double hx, double hz,
     }
     return best;
 }
+static void SaveLoops();
 static void BuildAlignments() {
+    {   // a loop's order as built (a stick added since slotted in, a deleted one gone) is the one kept for the save
+        bool changed = false;
+        for (auto& ft : g_design.f) {
+            if (!ft.closed || ft.area < 0 || ft.area > 7) continue;
+            std::vector<uint32_t> ids; for (auto& q : ft.pts) ids.push_back(q.id);
+            if (ids != g_loops.ids[ft.area]) { g_loops.ids[ft.area].swap(ids); changed = true; }
+        }
+        if (changed) SaveLoops();
+    }
     g_align.clear(); g_bank.clear();
     if (!g_curves) return;
     auto radiusFor = [](int area, size_t i) {
@@ -581,6 +593,7 @@ static void BuildAlignments() {
     for (size_t i = 0; i < g_design.f.size(); i++) {
         const auto& ft = g_design.f[i];
         if (ft.pad || ft.pts.size() < 2) continue;
+        if (ft.closed) { g_align.push_back(align::Build(ft, i, radiusFor(ft.area, i), g_curveSpacing)); continue; }   // a loop: no ends to tie
         auto p = RoadOrder(ft);
         align::Tie ts, te; std::string ws, we;
         size_t m = p.size();
@@ -628,7 +641,7 @@ static uint64_t GeomSig() {
     mixi(g_design.f.size());
     for (auto& ft : g_design.f) {
         mixi(ft.name.size()); mixb(ft.name.data(), ft.name.size());
-        mixi(ft.pad); mixi(uint64_t(int64_t(ft.area))); mixi(ft.ring); mixi(ft.pts.size()); mixi(ft.tri.size());
+        mixi(ft.pad); mixi(ft.closed); mixi(uint64_t(int64_t(ft.area))); mixi(ft.ring); mixi(ft.pts.size()); mixi(ft.tri.size());
         for (auto& q : ft.pts) { mixd(q.x); mixd(q.z); mixd(q.y); mixi(uint64_t(int64_t(q.n))); mixi(q.id); mixd(q.r); mixd(q.b); }
         for (auto& t : ft.tri) mixb(t.data(), sizeof t);
         mixi(ft.cut.size());
@@ -698,7 +711,7 @@ static void PublishBlade() {
         for (size_t i = 0; g_follow && i < g_align.size() && i < g_bank.size(); i++) {
             const auto& al = g_align[i];
             if (al.area < 0 || al.area > 7 || al.feature >= g_design.f.size() || g_design.f[al.feature].pad) continue;
-            if (!g_bank[i].Curved()) continue;                   // straight roads stay the game's (or another mod's)
+            if (!g_bank[i].Curved() && !al.closed) continue;     // straight roads stay the game's (or another mod's); a loop never
             uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
             if (!blade::ReadArea(sn->g, al.area, &mode, &gen, &cnt) || mode != 1) continue;
             auto& a = sn->a[al.area]; a.on = true; a.gen = gen; a.count = cnt; a.s = g_bank[i]; n++;   // each bend its own bank
@@ -849,9 +862,14 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
         mix(&a[i].mode, 8); mix(st[i].data(), st[i].size() * 24);
     }
     mix(&stake::g_padMaxEdge, 8);                             // pad max edge m: the pads' triangles change
+    for (int i = 0; i < 8; i++) {                             // loop roads (loop.h): their order is the mod's
+        const uint8_t on = g_loops.on[i]; mix(&on, 1);
+        if (on) mix(g_loops.ids[i].data(), g_loops.ids[i].size() * 4);
+    }
     if (h == *sig) return true;                               // unchanged: the design built last time stands
     stake::Design t; t.file = "the game (live)";              // road order and pad shapes: only when a stick changed
-    for (int i = 0; i < 8; i++) stake::AddArea(t, i, a[i].mode == 0, st[i].data(), st[i].size());
+    for (int i = 0; i < 8; i++)
+        stake::AddArea(t, i, a[i].mode == 0, st[i].data(), st[i].size(), g_loops.on[i] && a[i].mode != 0 ? &g_loops.ids[i] : nullptr);
     *sig = h; *d = std::move(t);
     return true;
 }
@@ -1379,7 +1397,7 @@ static std::string g_radiiFile, g_atSite, g_atSave;          // the file in use;
 static ULONGLONG g_followAt = 0;                              // FollowSave: re-read the log now
 static bool Exists(const std::string& p) { return !p.empty() && GetFileAttributesW(W(p).c_str()) != INVALID_FILE_ATTRIBUTES; }
 static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std::string() : persave::File(SitesDir(), g_atSite, g_atSave, suffix); }
-static void ResetRadii() { g_radius.clear(); g_bankE.clear(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; }   // a new site
+static void ResetRadii() { g_radius.clear(); g_bankE.clear(); g_loops = loop::Set(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; }   // a new site
 static void SaveRadii() {
     session::Timer timer{session::costs.io};
     if (g_radiiFile.empty()) return;                          // the site is not known yet: held until it is
@@ -1419,11 +1437,41 @@ static void ReadBank(const std::string& radiiFrom) {          // the banks besid
         if (!g_bankE.empty()) ml->Log(MOD, "curve banks: %zu from %s", g_bankE.size(), file.c_str());
     }
 }
+// Loop roads (loop.h) go beside the radii too, in <save>_loops.txt ("area id id ..." lines): per save, as the ids are.
+static std::string LoopsFile(const std::string& radiiFile) {
+    const std::string b = BankFile(radiiFile);
+    return b.empty() ? b : b.substr(0, b.size() - std::string("_curve_bank.txt").size()) + "_loops.txt";
+}
+static void SaveLoops() {
+    session::Timer timer{session::costs.io};
+    const std::string file = LoopsFile(g_radiiFile);
+    if (file.empty()) return;                                 // the site is not known yet: held until it is
+    if (!g_loops.Any() && !Exists(file)) return;
+    MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
+    const std::string tmp = file + ".tmp", text = loop::Write(g_loops);
+    FILE* f = stake::Open(tmp, "w");
+    if (!f) return;
+    fwrite(text.data(), 1, text.size(), f);
+    fclose(f);
+    MoveFileExW(W(tmp).c_str(), W(file).c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+static void ReadLoops(const std::string& radiiFrom) {
+    const std::string file = LoopsFile(radiiFrom);
+    if (FILE* f = file.empty() ? nullptr : stake::Open(file, "r")) {
+        std::string t; char buf[4096]; size_t n;
+        while ((n = fread(buf, 1, sizeof buf, f)) > 0) t.append(buf, n);
+        fclose(f);
+        g_loops = loop::Read(t);
+        int k = 0; for (bool b : g_loops.on) k += b;
+        if (k) ml->Log(MOD, "loop roads: %d from %s", k, file.c_str());
+    }
+}
 // the save's radii (a new game: none); a save with no file starts from the old per-map one. Radii set before the
 // site was known are kept on top.
 static void LoadRadii(const std::string& site, const std::string& save) {
     std::map<uint64_t, double> held, heldBank; if (g_atSite.empty()) { held.swap(g_radius); heldBank.swap(g_bankE); }
-    g_radius.clear(); g_bankE.clear(); g_atSite = site; g_atSave = save;
+    loop::Set heldLoops; if (g_atSite.empty()) std::swap(heldLoops, g_loops);
+    g_radius.clear(); g_bankE.clear(); g_loops = loop::Set(); g_atSite = site; g_atSave = save;
     g_radiiFile = SaveFile("_curve_radii.txt");
     const std::string old = persave::Legacy(SitesDir(), site, "_curve_radii.txt");
     std::string from = save.empty() ? std::string() : g_radiiFile;
@@ -1434,7 +1482,9 @@ static void LoadRadii(const std::string& site, const std::string& save) {
         fclose(f);
     }
     ml->Log(MOD, "curve radii: %zu for site %s, save %s (%s)", g_radius.size(), site.c_str(), save.empty() ? "(not saved yet)" : save.c_str(), g_radiiFile.c_str());
-    if (!from.empty()) ReadBank(from);
+    if (!from.empty()) { ReadBank(from); ReadLoops(from); }
+    for (int a = 0; a < 8; a++) if (heldLoops.on[a]) { g_loops.on[a] = true; g_loops.ids[a] = heldLoops.ids[a]; }
+    if (heldLoops.Any()) SaveLoops();
     for (auto& kv : held) g_radius[kv.first] = kv.second;
     for (auto& kv : heldBank) g_bankE[kv.first] = kv.second;
     if (!held.empty()) SaveRadii();
@@ -1478,9 +1528,10 @@ static void FollowSave() {
         const std::string ownNew = SaveFile("_owners.txt");
         if (!g_radius.empty() || Exists(g_radiiFile) || Exists(persave::Legacy(SitesDir(), g_atSite, "_curve_radii.txt"))) SaveRadii();   // so it is never seeded
         if (!g_bankE.empty()) SaveBank();                     // the banks go with them
+        if (g_loops.Any()) SaveLoops();                       // and the loop roads
         if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
         else if (Exists(ownWas)) CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE);
-        if (fresh) { DeleteFileW(W(was).c_str()); DeleteFileW(W(ownWas).c_str()); if (!BankFile(was).empty()) DeleteFileW(W(BankFile(was)).c_str()); }
+        if (fresh) { DeleteFileW(W(was).c_str()); DeleteFileW(W(ownWas).c_str()); if (!BankFile(was).empty()) DeleteFileW(W(BankFile(was)).c_str()); if (!LoopsFile(was).empty()) DeleteFileW(W(LoopsFile(was)).c_str()); }
         ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", ev.path.c_str(), g_radius.size(), g_radiiFile.c_str());
         return;
     }
@@ -1539,7 +1590,7 @@ static void ExportDesign() {
         if (ft.pts.size() < 2) single++;
         const size_t rn = stake::Ring(ft);
         std::vector<stake::P> pts(ft.pts.begin(), ft.pts.begin() + rn), inner(ft.pts.begin() + rn, ft.pts.end());
-        if (ft.pad && pts.size() > 2) pts.push_back(pts.front());            // a pad as a closed feature line
+        if ((ft.pad || ft.closed) && pts.size() > 2) pts.push_back(pts.front());   // a pad (or a loop road) as a closed feature line
         auto line = [&](const std::string& fname, const std::vector<stake::P>& q) {
             fprintf(x, "    <PlanFeature name=\"%s\">\n      <CoordGeom>\n", fname.c_str());
             for (size_t i = 0; i + 1 < q.size(); i++)
@@ -2092,6 +2143,48 @@ static bool RampRange(const stake::Feature& ft, char tag) {
     return true;
 }
 
+// Loop roads (loop.h): "loop road" (Ctrl+Num7) makes the selected stick's road a loop, in the order its sticks were
+// placed (tidied to the shortest loop when that order crosses itself), or an ordinary road again; with Shift it
+// tidies the loop's order. "loop stick later" (Ctrl+Num1) swaps the selected stick with the next one round the loop.
+// The order is the mod's, kept per save; the machines grade to it through the blade hook (blades follow curves).
+static void LoopKey(const stake::Feature& ft, const stake::P& q, bool tidy, bool later) {
+    const char tag = ft.name.empty() ? '?' : ft.name[0];
+    if (!g_live) { Say("Loop roads work on the game's sticks: set stakeout from = sticks"); return; }
+    if (ft.pad) { Say("Loop: select a stick of a road (%s is a pad)", ft.name.c_str()); return; }
+    if (ft.area < 0 || ft.area > 7) return;
+    const int a = ft.area;
+    std::vector<loop::Pt> lp(ft.pts.size());                  // in the game's list order: the order they were placed
+    for (auto& p : ft.pts) if (p.idx >= 0 && size_t(p.idx) < lp.size()) lp[size_t(p.idx)] = {p.x, p.z, p.id};
+    g_pickArea = a; g_pickId = q.id;                          // the road re-sorts: keep this stick selected
+    auto followNote = []() { return g_follow ? "" : ". Turn on blades follow curves (NumPlus) so the machines grade it"; };
+    if (later) {
+        if (!ft.closed) { Say("Loop: %s is not a loop (Ctrl+Num7 makes it one)", ft.name.c_str()); return; }
+        std::vector<uint32_t> ids = g_loops.ids[a];
+        if (!loop::Later(ids, q.id)) return;
+        g_loops.ids[a] = ids; SaveLoops();
+        std::vector<size_t> o = loop::Order(lp, ids);
+        const int x = loop::Crossings(lp, o);
+        Say("%c%d moved one place later round the loop%s", tag, q.n, x ? " (the loop crosses itself: Shift+Ctrl+Num7 tidies it)" : "");
+        return;
+    }
+    if (ft.closed && !tidy) {
+        g_loops.on[a] = false; g_loops.ids[a].clear(); SaveLoops();
+        Say("%s is an ordinary road again: the game links its sticks (end to end, farthest apart)", ft.name.c_str());
+        return;
+    }
+    if (ft.pts.size() < 3) { Say("Loop: %s needs 3 or more sticks", ft.name.c_str()); return; }
+    std::vector<size_t> o = loop::Order(lp, {});
+    const int crossed = loop::Crossings(lp, o);
+    const bool tidied = tidy || crossed > 0;
+    if (tidied) o = loop::Tidy(lp);
+    g_loops.on[a] = true; g_loops.ids[a] = loop::Ids(lp, o); SaveLoops();
+    const double len = loop::Length(lp, o);
+    if (tidy && ft.closed) Say("%s loop tidied: the shortest way round its %zu sticks, %.0f m%s", ft.name.c_str(), o.size(), len, followNote());
+    else if (tidied) Say("%s is a loop: the order you placed them crossed itself %d time(s), so it takes the shortest way round (%zu sticks, %.0f m). Ctrl+Num1 moves a stick one place later%s",
+                         ft.name.c_str(), crossed, o.size(), len, followNote());
+    else Say("%s is a loop: %zu sticks in the order you placed them, %.0f m round%s", ft.name.c_str(), o.size(), len, followNote());
+}
+
 static void EditKeys(bool have, const double* pos) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
     const bool up = ml->KeyPressed(MOD, "raise stake") && !ctrlDown, down = ml->KeyPressed(MOD, "lower stake") && !ctrlDown;
@@ -2105,8 +2198,9 @@ static void EditKeys(bool have, const double* pos) {
     const bool bakeK = ml->KeyPressed(MOD, "bake bank to pad") && !shiftDown;
     const bool del = ml->KeyPressed(MOD, "delete stake");
     const bool edgeK = ml->KeyPressed(MOD, "snap to edge") && !shiftDown;   // Ctrl+Num4 (plain Num4 is move here)
+    const bool loopK = ml->KeyPressed(MOD, "loop road"), laterK = ml->KeyPressed(MOD, "loop stick later");   // Ctrl+Num7 / Ctrl+Num1
     const bool undoK = undo && !ctrlDown;                     // Ctrl+Num0 is delete
-    if (!(up || down || level || grade || undoK || here || snap || edgeK || rup || rdn || bup || bdn || place || bakeK || del) || g_typing) return;
+    if (!(up || down || level || grade || undoK || here || snap || edgeK || rup || rdn || bup || bdn || place || bakeK || del || loopK || laterK) || g_typing) return;
     if (undoK && !(rup || rdn || bup || bdn)) {                // undo needs no selected stake
         if (!g_live) Say("Editing works on the game's sticks: set stakeout from = sticks"); else Undo();
         return;
@@ -2115,6 +2209,7 @@ static void EditKeys(bool have, const double* pos) {
     if (!g_design.At(g_stake, &fi, &pi)) { Say("Select a stake first (next / nearest stake, or click one on the map)"); return; }
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
     char tag = ft.name.empty() ? '?' : ft.name[0];
+    if (loopK || laterK) { LoopKey(ft, q, loopK && shiftDown, laterK && !loopK); return; }
     if (!(rup || rdn || bup || bdn)) {
         if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
         if (undoK) { Undo(); return; }
@@ -2203,6 +2298,7 @@ static void EditKeys(bool have, const double* pos) {
     if (grade) {                                              // a road: an even slope from its first stick to its last
         if (RampRange(ft, tag)) return;                       // ... or only between the map's RAMP FROM / TO sticks
         if (ft.pad || ft.pts.size() < 3) { Say("Grade road: needs a road of 3 or more sticks (pads: use level)"); return; }
+        if (ft.closed) { Say("Grade road: %s is a loop, with no first or last stick. Mark RAMP FROM and TO on the map, then press this again", ft.name.c_str()); return; }
         std::vector<stake::P> chain(ft.pts);                  // a road's points are in the game's link order already
         std::vector<double> run(chain.size(), 0);
         for (size_t i = 1; i < chain.size(); i++) run[i] = run[i - 1] + std::hypot(chain[i].x - chain[i - 1].x, chain[i].z - chain[i - 1].z);
@@ -2632,7 +2728,7 @@ static void Update(uintptr_t site) {
         // runs along the road, a pad's is the game's placing order;
         // the next colour key moves to another colour
         const bool nxt = ml->KeyPressed(MOD, "next stake") && !shift && !typingNow;
-        const bool prv = ml->KeyPressed(MOD, "previous stake") && !shift && !typingNow;
+        const bool prv = ml->KeyPressed(MOD, "previous stake") && !shift && !typingNow && !(GetAsyncKeyState(VK_CONTROL) & 0x8000);   // Ctrl+Num7: loop road
         if (nxt || prv) {
             size_t fi, pi, start = 0;
             if (g_design.At(g_stake, &fi, &pi)) {
@@ -2643,7 +2739,7 @@ static void Update(uintptr_t site) {
                 for (size_t i = 0; i < m; i++) if (num(i) == want) { g_stake = start + i; break; }
             } else g_stake = 0;                                // none selected: start at the first stake
         }
-        if (ml->KeyPressed(MOD, "next colour") && !shift && !typingNow) {          // the first stake of the next feature (GreenPad, BlackRoad...)
+        if (ml->KeyPressed(MOD, "next colour") && !shift && !typingNow && !(GetAsyncKeyState(VK_CONTROL) & 0x8000)) {   // Ctrl+Num1: loop stick later          // the first stake of the next feature (GreenPad, BlackRoad...)
             size_t fi = 0, pi = 0, start = 0;
             if (g_design.At(g_stake, &fi, &pi)) fi = (fi + 1) % g_design.f.size();
             else fi = 0;                                       // none selected: the first colour
@@ -3041,10 +3137,9 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         Line3(dl, v, a, a.y, b, b.y, halo, hw);
         Line3(dl, v, a, a.y, m, m.y, mapview::CutFillCol((dL + dC) * 0.5, 235), w); Line3(dl, v, m, m.y, b, b.y, mapview::CutFillCol((dC + dR) * 0.5, 235), w);
     };
-    for (auto& c : bs.cv) {
-        double lo, hi;
-        if (!bank::Span(bs, c, &lo, &hi)) continue;
-        const int n = std::clamp(int(std::ceil((hi - lo) / 1.0)), 2, 400);   // about every metre
+    {   // the edges along the whole road, straights and curves alike, each in its cut / fill
+        const double lo = 0, hi = bs.total;
+        const int n = hi > lo ? std::clamp(int(std::ceil((hi - lo) / 1.0)), 2, 4000) : -1;   // about every metre
         bank::Edge pl, pr; double pL = NAN, pC = NAN, pR = NAN; bool havePrev = false, pRead = false; double sinceBar = 1e9;
         for (int i = 0; i <= n; i++) {
             const double st = lo + (hi - lo) * i / n;
@@ -3076,6 +3171,10 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
             }
             pl = L; pr = R; pL = dL; pC = dC; pR = dR; pRead = true; havePrev = true;
         }
+    }
+    for (auto& c : bs.cv) {
+        double lo, hi;
+        if (!bank::Span(bs, c, &lo, &hi)) continue;
         if (!text) continue;
         // the critical stations: a stronger bar and a word on the high side
         auto mark = [&](double st, const char* word) {
@@ -3150,7 +3249,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
         const bool dark = col == IM_COL32(40, 40, 40, 255);               // black sticks: a light edge and label
         const ImU32 edge = dark ? IM_COL32(235, 235, 235, 200) : halo;
         const size_t n = ft.pts.size(), rn = stake::Ring(ft);         // a pad: its outline (rn), sticks inside after it
-        const size_t nLegs = ft.pad && rn > 2 ? rn : (rn ? rn - 1 : 0);
+        const size_t nLegs = (ft.pad || ft.closed) && rn > 2 ? rn : (rn ? rn - 1 : 0);   // a loop road closes too
         // the legs: the outline (pad) or chain (road); a trimmed pad (pad max edge m): its kept triangles' outline
         std::vector<padtrim::Edge> legE, innerE;
         if (stake::Trimmed(ft)) padtrim::Edges(ft.tri, &legE, &innerE);
@@ -3204,7 +3303,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
                 Font f(fMono, kSmall); Label(dl, ImVec2(sp.x, sp.y + 8 * k), cc, t);
             }
             const size_t ai = size_t(al - g_align.data());
-            if (ai < g_bank.size() && g_bank[ai].Banked()) DrawBank(dl, v, site, g_bank[ai], *al, curveText);
+            if (ai < g_bank.size()) DrawBank(dl, v, site, g_bank[ai], *al, curveText);   // the road's edges, its banks
             for (auto& b : al->bends) {
                 if (b.st == align::Straight || !curveText) continue;
                 ImVec2 sp; double dd;
@@ -3241,6 +3340,7 @@ static void KeysCard(float x, float y) {
         {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
         {"", "curve bank up", "bend bank +0.5 %"}, {"", "curve bank down", "bend bank -0.5 %"}, {"", "place curve sticks", "sticks on every ring"},
         {"", "bake bank to pad", "bake bank to a pad"},
+        {"", "loop road", "loop road on / off (+Shift: tidy)"}, {"", "loop stick later", "loop: stick one place later"},
         {"", "follow curves", "blades follow curves"},
         {"OTHER", "show map", "map window"}, {"", "volumes", "cut / fill"}, {"", "export design", "export / share file"},
         {"", "import design", "import a shared design"},
@@ -3425,7 +3525,7 @@ static void CapturePlaytest() {
          "next stake", "previous stake", "next colour", "nearest stake", "clear selection", "show in world",
          "raise stake", "lower stake", "level colour", "grade road", "move stake here", "snap to curve",
          "snap to edge", "curve radius up", "curve radius down", "curve bank up", "curve bank down",
-         "place curve sticks", "bake bank to pad", "export design", "import design", "world detail", "volumes",
+         "place curve sticks", "bake bank to pad", "loop road", "loop stick later", "export design", "import design", "world detail", "volumes",
          "delete stake", "undo edit", "type height", "follow curves", "group owners"}) {
         char keyName[96]{};
         if (ml->KeyName(MOD, key, keyName, sizeof keyName)) bindings.Add(key, keyName);

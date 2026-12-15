@@ -607,6 +607,27 @@ The catch: a **switchback or deep U in one colour can link across its opening**,
 straight you never meant. If you see that, build each leg of the switchback in its **own colour** and join them
 with a junction (below), or add sticks so the legs are no longer the shortest way round.
 
+#### Loop roads (`Ctrl+Num7`)
+
+> [!WARNING]
+> **Experimental, not yet tried in game.** The machines grade to a loop only with `blades follow curves` on
+> (Numpad +). The game's own design lines still show its order, which cuts across the loop; the mod's lines,
+> curves, map and the machines follow the loop.
+
+A track or a ring road can be one colour. Lay its sticks round the loop, select any of them and press
+**Ctrl+Num7**. The road closes from its last stick back to its first, and every stick becomes a bend.
+
+- **Order:** the sticks are linked in the order you **placed** them. If that order crosses itself, the mod takes
+  the shortest way round instead and says so. **Shift+Ctrl+Num7** tidies the order like that at any time.
+- **Fixing one stick:** **Ctrl+Num1** swaps the selected stick with the next one round the loop. The numbers
+  (`B1`, `B2` ...) show the order.
+- **Adding and deleting:** a stick you add later goes between its two nearest neighbours on the loop. A deleted
+  stick leaves the order.
+- **Off again:** **Ctrl+Num7** on a loop makes it an ordinary road again (the game's order).
+- A loop has no first or last stick, so **Num/** on its own does not ramp it. Mark **RAMP FROM** and **TO** on the
+  map to ramp part of it. Other roads can still join a loop with a junction.
+- The order is kept per save in `site_data\<site>\<save>_loops.txt`, beside the curve radii.
+
 #### Setting a bend's radius
 
 | Key | What it does |
@@ -1225,6 +1246,9 @@ so an L-shaped or other concave pad fills its inside corner. Split it into two p
 
 **A switchback road joins its legs with a straight.** The game links a road's sticks by position (section 7.1), so a
 deep U can link across its opening. Put each leg in its own colour and tie them with a junction.
+
+**A ring road cuts across the middle or veers off.** The same cause. Make it a loop road (**Ctrl+Num7**, section 7.1),
+with blades follow curves on.
 
 **A junction will not tie.** It is on the other road's bend or inside its curve, or at its very end. Move it onto a
 straight part, as the slip says.

@@ -35,6 +35,7 @@ struct Alignment {
     std::vector<Ring> rings;
     std::vector<std::string> warn;
     bool tieStart = false, tieEnd = false;     // pts.front() / pts.back() is then a virtual point on the other road
+    bool closed = false;                       // a loop (loop.h): pts.front() and pts.back() are one virtual point, the seam
 };
 
 constexpr double kPi = 3.14159265358979;
@@ -58,12 +59,43 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
         }
         a.pts.push_back(q);
     }
-    if (a.pts.size() >= 2 && tieS.on && tieS.avail > 0.05) {    // a virtual point back along the other road
+    // a loop: open it at a seam on its longest leg, so every stick is a bend. The seam sits where the two curves at
+    // that leg's ends leave the leg between them (their tangents as wanted, else shared in proportion).
+    if (ft.closed && a.pts.size() >= 3 && std::hypot(a.pts.back().x - a.pts.front().x, a.pts.back().z - a.pts.front().z) < 0.05) {
+        char w[96]; snprintf(w, sizeof w, "%c%d and %c%d are on the same spot: move one", tag, a.pts.back().n, tag, a.pts.front().n);
+        a.warn.push_back(w); a.pts.pop_back();
+    }
+    if (ft.closed && a.pts.size() >= 3) {
+        const size_t m = a.pts.size();
+        auto L = [&](size_t i) { const auto &A = a.pts[i % m], &B = a.pts[(i + 1) % m]; return std::hypot(B.x - A.x, B.z - A.z); };
+        size_t s = 0; for (size_t i = 1; i < m; i++) if (L(i) > L(s)) s = i;   // the seam leg: s -> s+1
+        auto wantT = [&](size_t i) {                                        // the tangent the bend at stick i wants
+            const auto &A = a.pts[(i + m - 1) % m], &B = a.pts[i], &C = a.pts[(i + 1) % m];
+            const double l1 = std::hypot(B.x - A.x, B.z - A.z), l2 = std::hypot(C.x - B.x, C.z - B.z);
+            if (l1 < 1e-6 || l2 < 1e-6) return 0.0;
+            const double ux = (B.x - A.x) / l1, uz = (B.z - A.z) / l1, vx = (C.x - B.x) / l2, vz = (C.z - B.z) / l2;
+            const double d = std::fabs(std::atan2(ux * vz - uz * vx, ux * vx + uz * vz));
+            if (d < kStraight || d > kSharp) return 0.0;
+            double r = radius(B); if (!std::isfinite(r) || r <= 0) r = 15;
+            return r * std::tan(d / 2);
+        };
+        const double Ls = L(s), ta = wantT(s), tb = wantT((s + 1) % m);
+        double f = 0.5;
+        if (Ls > 1e-6) f = ta + tb <= Ls ? (ta + (Ls - ta - tb) / 2) / Ls : (ta + tb > 0 ? ta / (ta + tb) : 0.5);
+        const auto &A = a.pts[s], &B = a.pts[(s + 1) % m];
+        stake::P seam{Lerp(A.x, B.x, f), Lerp(A.z, B.z, f), Lerp(A.y, B.y, f)}; seam.n = 0; seam.id = 0; seam.idx = -1;
+        std::vector<stake::P> r; r.reserve(m + 2);
+        r.push_back(seam);
+        for (size_t k = 1; k <= m; k++) r.push_back(a.pts[(s + k) % m]);
+        r.push_back(seam);
+        a.pts.swap(r); a.closed = true;
+    }
+    if (!a.closed && a.pts.size() >= 2 && tieS.on && tieS.avail > 0.05) {    // a virtual point back along the other road
         const auto& S = a.pts.front();
         stake::P v{S.x - tieS.dx * tieS.avail, S.z - tieS.dz * tieS.avail, S.y - tieS.grade * tieS.avail};
         a.pts.insert(a.pts.begin(), v); a.tieStart = true;
     }
-    if (a.pts.size() >= 2 && tieE.on && tieE.avail > 0.05) {    // and on along it from the end
+    if (!a.closed && a.pts.size() >= 2 && tieE.on && tieE.avail > 0.05) {    // and on along it from the end
         const auto& E = a.pts.back();
         a.pts.push_back({E.x + tieE.dx * tieE.avail, E.z + tieE.dz * tieE.avail, E.y + tieE.grade * tieE.avail});
         a.tieEnd = true;
@@ -151,7 +183,7 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
     if (s0) {
         const Bend& b = a.bends.front();
         if (!curved(b)) { a.path.push_back(b.pi); ring(b.pi, "tie"); }
-    } else { a.path.push_back(a.pts.front()); ring(a.pts.front(), "start"); }
+    } else { a.path.push_back(a.pts.front()); ring(a.pts.front(), a.closed ? "seam" : "start"); }
     for (auto& b : a.bends) {
         if (!curved(b)) { if (!((s0 && &b == &a.bends.front()) || (e0 && &b == &a.bends.back()))) a.path.push_back(b.pi); continue; }
         int seg = std::max(8, int(b.L / 0.5));
@@ -163,7 +195,7 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
     if (e0) {
         const Bend& b = a.bends.back();
         if (!curved(b)) { a.path.push_back(b.pi); ring(b.pi, "tie"); }
-    } else { a.path.push_back(a.pts.back()); ring(a.pts.back(), "end"); }
+    } else { a.path.push_back(a.pts.back()); if (!a.closed) ring(a.pts.back(), "end"); }
     return a;
 }
 

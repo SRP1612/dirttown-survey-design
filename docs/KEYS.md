@@ -37,6 +37,8 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Ctrl+Numpad 9 | `curve bank up` | 0.5 % more bank on the selected bend (outside of the curve up) *(experimental)* |
 | Ctrl+Numpad 3 | `curve bank down` | 0.5 % less bank on the selected bend; at a set 0 % once more: back to auto (design speed) or the default *(experimental)* |
 | Ctrl+Numpad 6 | `bake bank to pad` | Bake the selected road (curves, banks, run-offs) into a pad of grade sticks along both edges, in a free colour, so the game itself has the banked road; undo removes them *(experimental)* |
+| Ctrl+Numpad 7 | `loop road` | Make the selected stick's road a closed loop, linked in the order its sticks were placed, or an ordinary road again. With Shift: tidy the loop to the shortest way round *(experimental, not yet tried in game)* |
+| Ctrl+Numpad 1 | `loop stick later` | Move the selected stick one place later round its loop *(experimental, not yet tried in game)* |
 | Numpad + | `follow curves` | Blades follow curves on / off: the game's grade hold, grade grid and contours follow the road curves and banks, or the straight lines between sticks again *(experimental)* |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
 

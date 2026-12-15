@@ -315,6 +315,23 @@ Flower Hill, a road colour with a bend.
 - [x] RX2. Import it (Ctrl+J twice) into another save: the bends show the same radii (slip / map card).
 - [x] RX3. `stakeout from = design`, `design file` = that `.dtdesign` (or `.sticks.csv`): it loads, with its radii.
 
+## Loop roads and full-length road edges (branch `closed-loop`; built + unit-tested, not yet tried)
+
+Settings: `blades follow curves = on`, `road curves = on`. Record `road width m` and `bank percent`.
+
+- [ ] LR1 Eight or more sticks of one road colour in a ring. Before: the mod's line and the map cut across or veer.
+      Ctrl+Num7 on a stick: the slip says it is a loop in placing order; the map and world close the ring, every
+      stick has a curve, the numbers run round it.
+- [ ] LR2 Place the sticks out of order: Ctrl+Num7 says the order crossed itself and tidies it. Shift+Ctrl+Num7 on a
+      loop tidies again. Ctrl+Num1 swaps one stick with the next (numbers change).
+- [ ] LR3 A dozer with the grade hold on that colour (and on Nearest) follows the loop all the way round, including
+      the far side the game's own road cuts across (FOLLOWING CURVES lamp; log "answered by the curves" grows).
+- [ ] LR4 Add a stick on the loop: it slots in between its neighbours. Delete one: the loop closes past it.
+- [ ] LR5 Save, quit to the menu, load the save: still a loop, same order (`<save>_loops.txt`). Save as: the file follows.
+- [ ] LR6 Ctrl+Num7 again: an ordinary road (the game's order). Num/ on a loop is refused with the RAMP hint.
+- [ ] LR7 Road edges (cut / fill colours) run along straights as well as curves, on the map and in the world; frame
+      time near a long road stays as before.
+
 ## Map closing (new; not yet tried)
 - [x] MC1. Map in EDIT with MOVE ALL on and CLEAR armed: close with the red X. Reopen: view mode, MOVE ALL off,
       CLEAR not armed. Same with the map key (Ctrl+M) and while dragging a stick (the stick is dropped, not moved).
