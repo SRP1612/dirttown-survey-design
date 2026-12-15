@@ -1,0 +1,179 @@
+"""Run with python -I dev/test_evidence.py. Fixtures are entirely temporary."""
+import contextlib
+from datetime import datetime
+from io import StringIO
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import evidence as ev
+
+
+def record(seq, event, **fields):
+    return dict(schema=1, session="sample", seq=seq, event=event, game_build="abc",
+                timestamp=f"2026-12-14T22:14:{seq:02}.150", **fields)
+
+
+class ReviewTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.out = self.root / "report"
+        self.journal = self.root / "sample.jsonl"
+        self.ramp = record(1, "ramp", marked=True, count=3, verified=True, max_error_m=.007)
+        self.undo = record(2, "undo", source="ramp", back=3, gone=0, kept=0, verified=True)
+
+    def archive(self, second):
+        path = self.root / f"mark_74343324-20261214-2214{second:02}_t123.zip"
+        with ZipFile(path, "w") as z:
+            z.writestr("log.txt", "run log: run.20261214-220919.40988.log\nDirt Town 0.2.0 (abc)\n"
+                                   "save: loaded <script>bad()</script>")
+            z.writestr("state.txt", "[world]\nsite data/sites/valley/valley.toml\n")
+            z.writestr("frames.txt", "at_s\twall_ms\r\r\n1\t10\r\r\n2\t30\r\r\n3\tnan\r\r\n")
+        return path
+
+    def run_cli(self, *options):
+        args = ["--no-shots", "--evidence", str(self.root), "--dumps", str(self.root), "--out", str(self.out)]
+        with contextlib.redirect_stdout(StringIO()) as log:
+            ev.main(args + list(options))
+        return log.getvalue()
+
+    def test_reversed_profile(self):
+        points = [dict(id=i, x=i, z=0, before_m=i*i, after_m=2*i) for i in (1, 2, 3)]
+        self.ramp.update(area=1, complete=True, profile=points, **{"from": 1, "to": 3})
+        reverse = {**self.ramp, "seq": 3, "from": 3, "to": 1}
+        rows = [self.ramp, self.undo, reverse]
+        self.assertEqual(ev.assess(rows)["RR5"].status, "pass")
+        reverse["area"] = 0
+        self.assertNotIn("RR5", ev.assess(rows))
+
+    def test_undo_follows_replant(self):
+        rows = [record(1, "height", area=3, id=1, before_m=3, after_m=4),
+                record(2, "delete", area=3, id=1), record(3, "replant", area=3, old_id=1, id=5),
+                record(4, "undo", area=3, id=1, back=1, kept=0, gone=0),
+                record(5, "undo", area=3, id=5, back=1, kept=0, gone=0, verified=True, restored_m=3)]
+        self.assertEqual(ev.assess(rows)["U5"].status, "pass")
+        rows[-1]["id"] = 6
+        self.assertNotIn("U5", ev.assess(rows))
+
+    def test_legacy_session(self):
+        self.archive(1)
+        self.archive(3)
+        self.assertIn("2 dumps 0 entries", self.run_cli("--list"))
+        self.assertFalse(self.out.exists())
+        self.assertIn("2 dumps | 0 warnings", self.run_cli())
+        html = (self.out / "index.html").read_text("utf-8")
+        self.assertIn("valley", html)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertNotIn("<script>bad", html)
+        self.assertIn("Legacy session", html)
+
+    def test_frames(self):
+        stats = ev.read_dump(self.archive(3)).perf
+        self.assertEqual(stats["frames"], 2)
+        self.assertEqual(stats["fps"], 50)
+        self.assertAlmostEqual(stats["low_1_fps"], 1000 / 30)
+        self.assertEqual(ev.frame_stats("bad header"), {})
+
+    def test_repeatable_review_and_deduplication(self):
+        self.archive(3)
+        snap = record(3, "capture", settings={"pad max edge m": 0, "blades follow curves": False})
+        self.journal.write_text("\n".join(map(json.dumps, (self.ramp, self.undo, snap))), "utf-8")
+        (self.root / "sample_3_survey.json").write_text(json.dumps(dict(snap, recent_actions=[self.ramp])), "utf-8")
+        sources = {p: p.read_bytes() for p in [*self.root.iterdir(), ev.TESTS, ev.HERE / "SCREENSHOTS.md"]}
+        self.assertIn("sample | 1 dumps | 0 warnings", self.run_cli())
+        html = (self.out / "index.html").read_text("utf-8")
+        self.assertIn("Snapshot #3", html)
+        self.assertEqual(html.count('id="event-3"'), 1)
+        self.assertIn("Pad trimming disabled", html)
+        self.assertIn("RR4.", (self.out / "proposals.md").read_text("utf-8"))
+        self.run_cli()
+        self.assertEqual(html, (self.out / "index.html").read_text("utf-8"))
+        for path, content in sources.items():
+            self.assertEqual(content, path.read_bytes())
+
+    def test_uncertain_pairings(self):
+        dumps = [ev.read_dump(self.archive(n)) for n in (1, 2)]
+        for count, captures in ((2, [1]), (1, [1, 2])):
+            self.journal.write_text("\n".join(json.dumps(record(n, "capture")) for n in captures), "utf-8")
+            warnings = []
+            ev.pair(dumps[:count], ev.load_records(self.root, warnings), warnings)
+            self.assertTrue(warnings)
+            self.assertFalse(any(d.snapshot for d in dumps))
+
+    def test_missing_and_corrupt_input(self):
+        self.journal.write_text(json.dumps(record(1, "capture")) + "\n{", "utf-8")
+        (self.root / "broken.zip").write_bytes(b"partial")
+        self.assertIn("3 warnings", self.run_cli())
+        self.assertNotIn("[x]", (self.out / "proposals.md").read_text("utf-8"))
+
+    def test_undo_needs_complete_pair(self):
+        self.assertEqual(ev.assess([self.ramp, self.undo])["RR4"].status, "pass")
+        for other in ({"seq": 3}, {"dropped": 2}, {"kept": 1}, {"verified": None}, {"back": 2}):
+            self.assertEqual(ev.assess([self.ramp, dict(self.undo, **other)])["RR4"].status, "needs review")
+        self.assertEqual(ev.assess([self.ramp, dict(self.undo, verified=False)])["RR4"].status, "fail")
+        self.assertNotIn("RR4", ev.assess([self.ramp, record(2, "save"), dict(self.undo, seq=3)]))
+        self.assertNotIn("RR4", ev.assess([self.undo]))
+        self.assertNotIn("RR4", ev.assess([dict(self.ramp, marked=False), self.undo]))
+
+    def test_guide_and_prerequisites(self):
+        for status in ("observed", "skipped", "next"):
+            findings = ev.assess([record(1, "guide", status=status, test_id="RR4")])
+            self.assertEqual(findings["RR4"].status, "needs review")
+        findings = ev.assess([record(1, "capture", settings={"pad max edge m": 0, "blades follow curves": "off"})])
+        self.assertEqual(findings["PM2"].status, "blocked")
+        self.assertEqual(findings["S9"].status, "blocked")
+
+    def test_legacy_ocr_is_only_a_candidate(self):
+        dump = ev.read_dump(self.archive(1))
+        dump.ocr = "ramp from ramp to clear survey map contours every"
+        self.assertEqual(ev.visual_checks([dump]), {"RR1": [0], "LB2": [0]})
+        self.out.mkdir()
+        counts = ev.render(self.out, dump.run, [dump], {}, [], "")
+        self.assertEqual(counts["needs review"], 2)
+        self.assertEqual(counts["pass"], 0)
+
+    def test_layers_and_multiple_banks(self):
+        snapshot = record(1, "capture", settings={"road width m": 8}, map_open=True,
+                          layers={"contours": True, "proposed": False, "tint": True},
+                          sticks=[{"effective_radius": 15, "effective_bank": x} for x in (3, 5)])
+        status = ev.assess([snapshot])
+        self.assertEqual(status["LB2"].status, "blocked")
+        for key in ("S6", "S18", "PC1", "PC3"):
+            self.assertEqual(status[key].status, "needs review")
+        self.assertNotIn("PC2", status)
+
+    def test_duplicate_conflicting_action_cannot_pass(self):
+        conflict = dict(self.undo, back=0)
+        self.journal.write_text("\n".join(map(json.dumps, (self.ramp, self.undo, conflict))), "utf-8")
+        warnings = []
+        groups = ev.load_records(self.root, warnings)
+        self.assertTrue(warnings)
+        self.assertEqual(ev.assess(groups["sample"])["RR4"].status, "needs review")
+
+    def test_perf_matching_and_overhead(self):
+        def sample(t, commit, fps, recording=True):
+            return dict(event="perf", _time=datetime(2026, 12, 14, 22, 0, t), commit=commit,
+                        site="valley", save="1", scene="map", game_build="abc", recording=recording,
+                        frames=1000, fps=fps, draw_ms=200 / fps)
+        old, new = sample(1, "a", 100), sample(3, "b", 70)
+        result = ev.comparisons({"old": [old], "new": [new], "off": [sample(2, "b", 95, False)]}, "new")
+        self.assertEqual(len(result), 2)
+        self.assertTrue(all(flag for *_, flag in result[0][2]))
+        self.assertFalse(any(flag for *_, flag in result[1][2]))
+        history = ev.comparisons({"old": [old], "mid": [new], "latest": [sample(4, "c", 71)]}, "latest")
+        self.assertTrue(all(flag == "b" for *_, flag in history[1][2]))
+        reverse = ev.comparisons({"old": [old], "off": [sample(2, "a", 105, False)]}, "off")
+        self.assertEqual(reverse[0][2][0], ("fps", 105, 100, ""))
+        for changed in ({"save": "2"}, {"site": "hill"}, {"scene": "world"}, {"game_build": "xyz"},
+                        {"recording": False}, {"frames": 20}, {"commit": "unknown"}):
+            self.assertEqual(ev.comparisons({"old": [old], "new": [dict(new, **changed)]}, "new"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

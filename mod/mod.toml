@@ -2,7 +2,7 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.8.2"
+version = "0.8.3"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.0"
@@ -339,3 +339,8 @@ help = "Where everything the mod writes goes (exports, share files, original gro
 name = "group owners"
 default = "Ctrl+G"
 help = "Multiplayer: opens the group owners panel. The host picks which players may edit each grade stick group (colour); the host's game then drops guests' stick edits on groups that are not theirs. A guest sees its player number and the host's copy there."
+
+[[setting]]
+name = "playtest mode"
+default = "off"
+help = "Local testing only. off, benchmark (timings only), record (events and F8 snapshots), or guided (also show the test panel). Files go under the output folder in evidence. Captures can include save names, bindings and design coordinates."

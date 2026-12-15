@@ -1,32 +1,47 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
-Last updated 2026-12-14, before the 0.9.0 work.
+Last updated 2026-12-14 (late), Wave 0 code done, not yet installed or verified in game.
 
 ## Starting point for the next session
 
-- Start from current `main`. The old `features-0.9` branch is already included in main.
-  The latest code commit is `6504028` (slip wrapping and map label fixes). The installed DLL
-  matches the local 0.8.2 build. In-game verification and release sign-off are still open.
+- Start from current `main` (mod version 0.8.3). Wave 0 is implemented and every C++,
+  integration and Python test passes. The installed DLL is still the 0.8.2 build: install
+  0.8.3 (see the deploy notes) before the in-game checks below.
 - Read [PLAN.md](PLAN.md) for Wave 0 and the four subsequent waves.
-  Wait for the user's go-ahead before implementation or agent launches.
 - For in-game checks, the last observed settings were `pad max edge m = 0`,
   `blades follow curves = off`, `bank percent = 0` and `bank max percent = 8`.
   Record the settings used for each check in [TESTING.md](TESTING.md).
 
-### Wave 0
+### Wave 0: what was built
 
-The previous sessions stopped before assigning the remaining review items. See the Neon notes
-below for the full list. Keep these tasks separate from the twelve planned assignments.
+- **Setting `playtest mode`** (`off` by default; `benchmark`, `record`, `guided`). Files go to
+  `<output folder>\evidence`. `src/evidence.h` (buffered JSONL journal, F8 companion snapshots),
+  `src/session_stats.h` (frame timings, update/draw/io costs, rebuild counts), `src/test_guide.h`
+  (in-game guided panel). `build.bat` stamps the git commit (`-dirty` when src differs).
+- **Report:** `python -I dev/evidence.py` (latest session; `--list`, `--session`, `--no-shots`)
+  writes `surveys/evidence/index.html` and `proposals.md` (suggested TESTING.md ticks, never applied).
+  `dev/evidence_shots.py` matches dumps to SCREENSHOTS.md targets (thumbs, crops, duplicates).
+  Tests: `dev/test_evidence*.py`, `mod/tests/*evidence*`, `session_stats_test`, `test_guide_test`,
+  `playtest_integration.bat` (journal -> report end to end).
+- **Stability fixes:** a geometry cache for repeated pad calculations (10,000 samples went from 142 ms
+  to 2.7 ms in a focused benchmark); batched stick lookups in undo; cached ground cleared on reload;
+  the map ignores clicks under its info card; owners hook sender is thread-local; undo restores
+  bend radius, bank and ramp marks.
+- **Gemini review fixes (Claude, after OpenAI's limit):** edit keys and Num0 work with zero sticks
+  (undo of Clear All or of the last delete); after undo the design is re-read at once, so restored
+  ramp marks survive the map's prune and the selected stick stays selected by id; leaving to the menu
+  closes the group owners panel (it kept the mouse free) and drops the old site's ground grid;
+  ResetDesign clears the import/bake/clear-all state and LiveSticks' 2 s search throttle.
 
-1. Check undo after deleting a bend, selection after moves, site changes and controls in a new save.
-   The new-save report still needs reproduction.
-2. Measure frame times before changing geometry caches, large undo operations or disk reads.
-   Share the baseline with the wave 1 rendering owner.
-3. Follow the [Wave 0 plan](PLAN.md#wave-0--stabilization-and-testing) for the journal, F8 snapshots,
-   guided testing, dashboard, screenshot search and performance comparisons. Recheck historical
-   estimates against the current checklist. Search [existing dumps](SCREENSHOTS.md#dump-matching)
-   before asking the player to repeat a setup.
+### Wave 0: still open (needs the game)
+
+1. Install 0.8.3, set `playtest mode = guided`, play a short session with F8 captures, then
+   "review my testing session" (run `dev/evidence.py`). This is the plan's verification step.
+2. Undo after deleting a bend, after Clear All, and with the map open on a marked ramp;
+   selection after moves and undo; controls in a brand-new save (report not yet reproduced).
+3. Frame-time baseline with `playtest mode = benchmark` vs `off` (recording overhead), shared with
+   the wave 1 rendering owner.
 
 ### Integration responsibilities
 

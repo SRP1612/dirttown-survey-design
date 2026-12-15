@@ -823,6 +823,12 @@ static void TestRampRange() {
 // no stick selected: a plain left-click on the empty map, outside EDIT, selects none; a click on a stick still selects
 static void TestSelectNone() {
     Rig r;
+    r.Frame();
+    const auto card = r.st.cardRect;
+    CHECK(card.z > card.x && card.w > card.y);
+    r.Click(0, ImVec2(card.x + 10, card.y + 10));
+    CHECK(r.log.empty());
+    r.Clear();
     CHECK(r.in.selected == 0);
     const ImVec2 empty = r.Px(10, 8);
     r.Click(0, empty);
@@ -909,6 +915,13 @@ static void TestCardPlace() {
 }
 
 int main() {
+    {
+        ImVec2 p(-20000, 5), q(20000, 5);
+        CHECK(mapview::ClipEdge(p, q, {0, 0}, {10, 10}));
+        CHECK(Near(p.x, 0, .01) && Near(q.x, 10, .01));
+        p = {-10, -5}; q = {30, -5};
+        CHECK(!mapview::ClipEdge(p, q, {0, 0}, {10, 10}));
+    }
     TestCardPlace();
     TestSelectNone();
     TestTraceCappedKeepsInterval();

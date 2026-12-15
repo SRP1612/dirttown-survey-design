@@ -20,7 +20,10 @@ namespace undo {
 
 // area: colour 0..7; idx: index in the game's order when it was kept (a hint: the list shifts, the id decides)
 // added: undo pulls it; removed: undo plants it back; road: the colour's mode to put back (0 pad, 1 road, -1 leave)
-struct Was { int area, idx; stake::Stick old; bool added = false, removed = false; int road = -1; };
+struct Was { int area, idx; stake::Stick old; bool added = false, removed = false; int road = -1;
+    bool ramp = false, from = false, to = false;
+    double radius = 0, bank = -1;
+};
 using Step = std::vector<Was>;
 
 constexpr int kDefaultCap = 50, kMinCap = 1, kMaxCap = 500;   // setting `undo steps`

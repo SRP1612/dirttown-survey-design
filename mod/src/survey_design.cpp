@@ -25,6 +25,12 @@
 #include "datadir.h"
 #include "undo.h"
 #include "turn.h"
+#include "evidence.h"
+#include "session_stats.h"
+#include "test_guide.h"
+#ifndef SURVEY_COMMIT
+#define SURVEY_COMMIT "unknown"
+#endif
 #include <map>
 #include <shlobj.h>
 #include <shellapi.h>
@@ -40,7 +46,7 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
-static const char* const kModVersion = "0.8.2";             // as mod.toml; written into exports
+static const char* const kModVersion = "0.8.3";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
 
 // ------------------------------------------------------------------ state shared by tick (writes) and frame (reads)
@@ -204,7 +210,8 @@ template <class Fn> static bool WithLogText(Fn&& fn) {
     return true;
 }
 // Read on from where the last call stopped (complete lines only); the parse state carries over.
-static SiteInfo ReadSite() {
+static persave::Event ParseSave(const std::string& text, unsigned gen);
+static SiteInfo ReadSite(persave::Event* save = nullptr) {
     struct St { unsigned gen = ~0u; size_t pos = 0; SiteInfo si; int w = 0, hh = 0, cx = 0, cz = 0, nx = 0; double cell = 0;
                 bool rect = false; long long seeds = 0; std::string src; };
     static St st;
@@ -240,6 +247,7 @@ static SiteInfo ReadSite() {
         }
     }
     st.pos = pos; out = si;
+    if (save) *save = ParseSave(text, gen);
     });
     return out;
 }
@@ -250,6 +258,7 @@ static unsigned SiteLoads() {
     static unsigned loads = 0; static std::string file; static LONGLONG at = -1; static ULONGLONG next = 0; static std::string part;
     const ULONGLONG now = GetTickCount64();
     if (now < next) return loads;
+    session::Timer timer{session::costs.io};
     next = now + 500;
     const std::string path = NewestLog();
     if (path.empty()) return loads;
@@ -276,16 +285,21 @@ static unsigned SiteLoads() {
 }
 // the save the game has open: the last "save: loaded ... from <path>" or "save: wrote <path> at" in the newest log
 // (persave::LastSave), read on from where the last call stopped (complete lines only)
-static persave::Event LogSave() {
+static persave::Event ParseSave(const std::string& text, unsigned gen) {
     static unsigned s_gen = ~0u; static size_t s_pos = 0; static persave::Event s_ev;
-    persave::Event ev;
-    if (!WithLogText([&](const std::string& text, unsigned gen) {
-            if (gen != s_gen) { s_gen = gen; s_pos = 0; s_ev = persave::Event(); }
-            const size_t end = text.rfind('\n');
-            if (end != std::string::npos && end + 1 > s_pos) { s_ev = persave::LastSave(text.substr(s_pos, end + 1 - s_pos), s_ev); s_pos = end + 1; }
-            ev = s_ev;
-        })) return persave::Event();
+    if (gen != s_gen) { s_gen = gen; s_pos = 0; s_ev = persave::Event(); }
+    const size_t end = text.rfind('\n');
+    if (end != std::string::npos && end + 1 > s_pos) {
+        s_ev = persave::LastSave(text.substr(s_pos, end + 1 - s_pos), s_ev);
+        s_pos = end + 1;
+    }
+    auto ev = s_ev;
     if (ev.path.rfind("<home>", 0) == 0) { wchar_t up[MAX_PATH]; if (GetEnvironmentVariableW(L"USERPROFILE", up, MAX_PATH)) ev.path = U8(up) + ev.path.substr(6); }
+    return ev;
+}
+static persave::Event LogSave() {
+    persave::Event ev;
+    WithLogText([&](const std::string& text, unsigned gen) { ev = ParseSave(text, gen); });
     return ev;
 }
 static std::string CurrentSave() { return LogSave().path; }
@@ -456,6 +470,7 @@ static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* ou
 static void WriteAsync(Grid g);
 static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
 static bool g_fromSticks = false, g_live = false; static uint64_t g_liveSig = 0;
+static ULONGLONG g_stickSearchAt = 0;                      // LiveSticks' last search; ResetDesign clears it
 static uintptr_t g_areas = 0;                               // the game's 8 stick areas (see LiveSticks)
 static stake::Design g_design; static std::string g_designPath; static FILETIME g_designTime = {};
 static bool g_curves = true; static double g_curveSpacing = 5, g_curveR = 15;   // road alignments (settings)
@@ -802,9 +817,9 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
     Area a[8] = {};
     if (!g_areas || !AreasAt(g_areas, a, true)) {             // once found, all sticks deleted is still the game's
         g_areas = 0;
-        static ULONGLONG last = 0; ULONGLONG now = GetTickCount64();
-        if (now - last < 2000) return false;                  // a search at most every 2 s
-        last = now;
+        const ULONGLONG now = GetTickCount64();
+        if (g_stickSearchAt && now - g_stickSearchAt < 2000) return false;   // a search at most every 2 s (0: a load, search now)
+        g_stickSearchAt = now;
         NT_TIB* tib = (NT_TIB*)NtCurrentTeb();
         // only the live frames above this one: dead frames below hold stale copies (StickPtr's, ours)
         uintptr_t lo = (uintptr_t)_AddressOfReturnAddress() + 8, hi = (uintptr_t)tib->StackBase;
@@ -844,6 +859,27 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
 // sets it, so an edit changes steps and mark and keeps base. Every edit first keeps the old values for undo.
 using undo::Was;                                           // undo.h: one stick as it was; added / removed / road
 static undo::Stack g_undo;                                 // newest last; cap = setting `undo steps`; cleared on a new load
+static int StickCount(int area);
+static void SaveRadii();
+static void SaveBank();
+static Was Removed(int area, int idx, const stake::Stick& old, int road = -1) {
+    Was w{area, idx, old, false, true, road};
+    stake::P q{}; q.id = old.id;
+    w.radius = ChosenR(area, 0, q);
+    w.bank = ChosenBank(area, 0, q);
+    w.from = g_map.ramp.area == area && g_map.ramp.from == old.id;
+    w.to = g_map.ramp.area == area && g_map.ramp.to == old.id;
+    return w;
+}
+static void RestoreBend(const Was& w, uint32_t id) {
+    stake::P q{}; q.id = w.old.id;
+    const auto old = BendKey(w.area, 0, q);
+    q.id = id;
+    const auto key = BendKey(w.area, 0, q);
+    if (w.radius > 0) { g_radius.erase(old); g_radius[key] = w.radius; }
+    if (w.bank >= 0) { g_bankE.erase(old); g_bankE[key] = w.bank; }
+    if (w.from || w.to) ramp::Put(g_map.ramp, w.area, id, w.to);
+}
 static bool StickPtr(int area, int idx, stake::Stick** out) {
     if (!g_areas || area < 0 || area > 7 || idx < 0) return false;
     Area a[8] = {};
@@ -877,13 +913,34 @@ static bool CanEdit() {
     Say("Stick editing: only the host can edit sticks in multiplayer");
     return false;
 }
+// Reuse validation within a synchronous batch of non-structural edits. An edit
+// through the game can move an array, so discard the view before every pull/plant.
+struct StickBatch {
+    Area areas[8]{};
+    bool ready = false;
+    bool Find(int area, int hint, uint32_t id, int& index, stake::Stick*& p, stake::Stick& current) {
+        if (!g_areas || area < 0 || area >= 8) return false;
+        if (!ready) ready = AreasAt(g_areas, areas, true);
+        if (!ready) return false;
+        const Area& a = areas[area];
+        const int count = int((a.e - a.b) / sizeof(stake::Stick));
+        auto match = [&](int k) {
+            if (k < 0 || k >= count) return false;
+            p = reinterpret_cast<stake::Stick*>(a.b) + k;
+            if (!PeekStick(p, &current) || (id && current.id != id)) return false;
+            index = k;
+            return true;
+        };
+        if (match(hint)) return true;
+        if (id) for (int k = 0; k < count; ++k) if (match(k)) return true;
+        return false;
+    }
+};
 // the index of stick id in an area, trying idx first (the list shifts when the game adds or pulls one); -1 if gone
 static int FindStick(int area, int idx, uint32_t id) {
+    StickBatch batch;
     stake::Stick* p; stake::Stick cur;
-    if (StickPtr(area, idx, &p) && PeekStick(p, &cur) && (!id || cur.id == id)) return idx;
-    if (!id) return -1;
-    for (int k = 0; StickPtr(area, k, &p); k++) if (PeekStick(p, &cur) && cur.id == id) return k;
-    return -1;
+    return batch.Find(area, idx, id, idx, p, cur) ? idx : -1;
 }
 static bool MoveStick(int area, int idx, double x, double z, double height, uint32_t id = 0) {
     if (!CanEdit()) return false;
@@ -897,6 +954,14 @@ static bool MoveStick(int area, int idx, double x, double z, double height, uint
     if (!PokeStick(p, v)) return false;
     // the game keeps road order / pad triangles / grade grid from before the move until something rebuilds them
     if (v.x != cur.x || v.z != cur.z) gfn::Rebuild(g_areas, area);
+    g_pickArea = area; g_pickId = cur.id;
+    if (session::record) {
+        auto point = [](const stake::Stick& s) {
+            return evidence::Object{}.Add("x", s.x).Add("y", s.mark).Add("z", s.z);
+        };
+        evidence::Event("move", evidence::Object{}.Add("area", area).Add("id", cur.id)
+            .Add("before", point(cur)).Add("after", point(v)));
+    }
     g_undo.Push({{area, idx, cur}});
     return true;
 }
@@ -905,57 +970,137 @@ static bool MoveStick(int area, int idx, double x, double z, double height, uint
 struct HeightTo { int area, idx; uint32_t id; double y; };
 static HeightTo To(int area, const stake::P& q, double y) { return {area, q.idx, q.id, y}; }
 // set sticks to heights, snapped to the game's 0.02 m steps; one undo step
-static int SetHeights(const std::vector<HeightTo>& to) {
+static int SetHeights(const std::vector<HeightTo>& to, bool ramp = false) {
     if (!CanEdit()) return 0;
     std::vector<Was> undo; int n = 0;
+    StickBatch batch;
     for (auto& t : to) {
         if (t.idx < 0) continue;                              // not a game stick
-        const int idx = FindStick(t.area, t.idx, t.id);
+        int idx;
         stake::Stick* p; stake::Stick cur;
-        if (idx < 0 || !StickPtr(t.area, idx, &p) || !PeekStick(p, &cur)) continue;
+        if (!batch.Find(t.area, t.idx, t.id, idx, p, cur)) continue;
         if (!std::isfinite(t.y) || std::fabs(t.y) >= 1e4) continue;
         int32_t steps = (int32_t)std::lround((t.y - cur.base) / 0.02);
         float mark = cur.base + steps * 0.02f;
         if (steps == cur.steps) continue;
-        if (PokeMark(p, mark, steps)) { undo.push_back({t.area, idx, cur}); n++; }
+        if (PokeMark(p, mark, steps)) {
+            undo.push_back({t.area, idx, cur}); undo.back().ramp = ramp; n++;
+            if (session::record && !ramp) evidence::Event("height", evidence::Object{}
+                .Add("area", t.area).Add("id", cur.id).Add("before_m", cur.mark).Add("after_m", mark));
+        }
     }
     if (!undo.empty()) { g_undo.Push(std::move(undo)); }
     return n;
 }
+static int GradeHeights(const stake::Feature& ft, const std::vector<HeightTo>& to, bool marked, double grade) {
+    const int changed = SetHeights(to, true);
+    if (!session::record) return changed;
+    // Read back the entire road once, including the endpoints and ungraded legs.
+    Area areas[8]{};
+    bool complete = g_areas && ft.area >= 0 && ft.area < 8 && AreasAt(g_areas, areas, true);
+    double error = 0;
+    std::map<uint32_t, double> target;
+    for (const auto& t : to) target[t.id] = t.y;
+    std::string profile = "[";
+    bool untouched = true;
+    for (const auto& q : ft.pts) {
+        if (!complete) break;
+        const auto& a = areas[ft.area];
+        stake::Stick v{};
+        if (q.idx < 0 || size_t(q.idx) >= (a.e - a.b) / sizeof(v) ||
+            !PeekStick(reinterpret_cast<const stake::Stick*>(a.b) + q.idx, &v) || v.id != q.id) {
+            complete = false; break;
+        }
+        auto it = target.find(q.id);
+        if (it == target.end()) untouched &= v.mark == q.y;
+        else error = std::max(error, std::fabs(v.mark - it->second));
+        if (profile.size() > 1) profile += ',';
+        profile += evidence::Object{}.Add("id", q.id).Add("x", v.x).Add("z", v.z)
+            .Add("before_m", q.y).Add("after_m", v.mark).Json();
+    }
+    const bool verified = complete && untouched && !to.empty() && error <= 0.0101;
+    const auto& rm = g_map.ramp;
+    evidence::Event("ramp", evidence::Object{}.Add("count", changed).Add("marked", marked)
+        .Add("area", ft.area).Add("from", marked ? rm.from : 0).Add("to", marked ? rm.to : 0)
+        .Add("complete", complete).Add("untouched", untouched).Raw("profile", profile + "]")
+        .Add("grade_pct", grade * 100).Add("max_error_m", error).Add("verified", verified));
+    session::ramped = marked && changed && verified;
+    return changed;
+}
 static void Undo() {
     if (!CanEdit()) return;
-    if (g_undo.Empty()) { Say("Nothing to undo"); return; }
+    if (g_undo.Empty()) {
+        if (session::record) evidence::Event("undo_empty");
+        Say("Nothing to undo"); return;
+    }
     if (!g_areas) { Say("Undo: needs live sticks (the step is kept)"); return; }   // else every stick reads as gone and the step is lost
     bool rebuild[8] = {};
     struct Ops {                                              // undo.h's UndoTop: the order, refused plants kept, the id remap
         bool* rebuild;
+        bool verified = true, radii = false, banks = false;
+        StickBatch batch;
         bool Pull(const Was& w) {                             // a stick the mod planted: pull it through the game
+            batch.ready = false;
             gfn::StickOp op; op.area = uint8_t(w.area); op.kind = gfn::kPull; op.id = w.old.id;
+            verified = false; // no position readback for removal
             return gfn::Edit(g_areas, op);
         }
         bool Plant(const Was& w, uint32_t* id) {              // a stick the mod pulled: plant it back (a new id)
+            batch.ready = false;
             gfn::StickOp op; op.area = uint8_t(w.area); op.kind = gfn::kPlant; op.x = w.old.x; op.z = w.old.z; op.y = w.old.mark;
             if (!gfn::Edit(g_areas, op)) return false;        // e.g. a stick within 0.5 m now: kept for another try
             if (w.road >= 0) { gfn::StickOp m; m.area = uint8_t(w.area); m.kind = gfn::kMode; m.road = uint8_t(w.road); gfn::Edit(g_areas, m); }
             stake::Stick* sp; stake::Stick last{}; int k = 0;  // its new id (the area's last): older undo steps follow it
-            while (StickPtr(w.area, k + 1, &sp)) k++;
-            if (StickPtr(w.area, k, &sp) && PeekStick(sp, &last)) *id = last.id;
+            k = StickCount(w.area) - 1;
+            verified = false; // replants receive new IDs and bases
+            if (StickPtr(w.area, k, &sp) && PeekStick(sp, &last) && last.id) {
+                *id = last.id;
+                RestoreBend(w, *id);
+                if (session::record) evidence::Event("replant", evidence::Object{}.Add("area", w.area)
+                    .Add("old_id", w.old.id).Add("id", *id).Add("radius", w.radius).Add("bank", w.bank));
+                radii |= w.radius > 0; banks |= w.bank >= 0;
+            }
             return true;
         }
         bool Restore(const Was& w) {                          // by id: the game may have added or deleted sticks since
             stake::Stick* p; stake::Stick cur;
-            int idx = w.idx;
-            if (!StickPtr(w.area, idx, &p) || !PeekStick(p, &cur) || cur.id != w.old.id) {
-                idx = -1;
-                for (int k = 0; StickPtr(w.area, k, &p); k++) if (PeekStick(p, &cur) && cur.id == w.old.id) { idx = k; break; }
+            int idx;
+            if (!batch.Find(w.area, w.idx, w.old.id, idx, p, cur) || !PokeStick(p, w.old)) return false;
+            if (session::record) {
+                stake::Stick v{};
+                verified &= PeekStick(p, &v) && v.id == w.old.id && v.x == w.old.x && v.z == w.old.z &&
+                    v.mark == w.old.mark && v.base == w.old.base && v.steps == w.old.steps;
             }
-            if (idx < 0 || !StickPtr(w.area, idx, &p) || !PokeStick(p, w.old)) return false;
             if (cur.x != w.old.x || cur.z != w.old.z) rebuild[w.area & 7] = true;
             return true;
         }
     } ops{rebuild};
+    int keepArea = -1; uint32_t keepId = 0;                   // the selected stick, by id: a re-sorted road moves its index
+    { size_t fi, pi; if (g_design.At(g_stake, &fi, &pi) && g_design.f[fi].area >= 0) { keepArea = g_design.f[fi].area; keepId = g_design.f[fi].pts[pi].id; } }
+    const auto first = g_undo.At(g_undo.Size() - 1).front();
+    const bool wasRamp = first.ramp;
     const undo::Result r = undo::UndoTop(g_undo, ops);
+    if (ops.radii) SaveRadii();
+    if (ops.banks) SaveBank();
+    if (session::record) {
+        const bool verified = ops.verified && r.back && !r.kept && !r.gone;
+        evidence::Event("undo", evidence::Object{}.Add("source", wasRamp ? "ramp" : "edit")
+            .Add("area", first.area).Add("id", first.old.id).Add("restored_m", first.old.mark)
+            .Add("back", r.back).Add("kept", r.kept).Add("gone", r.gone).Add("verified", verified));
+        session::undone = verified && wasRamp;
+    }
     for (int a = 0; a < 8; a++) if (rebuild[a]) gfn::Rebuild(g_areas, a);
+    // read the sticks again now: later this frame the map prunes ramp marks against g_design (a replant's new id)
+    // and follows the selected stick's colour
+    if (g_live) {
+        LiveSticks(&g_design, &g_liveSig);
+        if (keepArea >= 0) {
+            size_t i = 0, found = kNoStake;
+            for (auto& ft : g_design.f) for (auto& q : ft.pts) { if (ft.area == keepArea && q.id == keepId) found = i; i++; }
+            g_stake = found;
+        } else if (g_stake >= g_design.Stakes()) g_stake = kNoStake;
+        g_pickArea = -1;
+    }
     if (r.kept) Say("Undone: %d stick(s) back; %d the game refused (another stick within 0.5 m?) - move that one and press undo again", r.back, r.kept);
     else if (r.gone) Say("Undone: %d stick(s) back, %d no longer there", r.back, r.gone);
     else Say("Undone: %d stick(s) back", r.back);
@@ -999,7 +1144,9 @@ static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0) {
     if (!StickPtr(area, idx, &sp) || !PeekStick(sp, &cur)) { Say("Delete stick: it is gone"); return false; }
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = cur.id;
     if (!gfn::Edit(g_areas, op)) { Say("Delete stick: the game refused it"); return false; }
-    Was w{area, idx, cur, false, true}; g_undo.Push({w});
+    Was w = Removed(area, idx, cur); g_undo.Push({w});
+    if (session::record) evidence::Event("delete", evidence::Object{}.Add("area", area).Add("id", cur.id)
+        .Add("radius", w.radius).Add("bank", w.bank).Add("from", w.from).Add("to", w.to));
     Say("%s stick %d deleted (undo puts it back)", stake::kStickCol[area & 7], shown > 0 ? shown : idx + 1);
     return true;
 }
@@ -1009,14 +1156,16 @@ static int ClearColour(int area) {
     if (!CanEdit()) return 0;
     if (!g_live || !gfn::g_edit || area < 0 || area > 7) { Say("Clear: needs live sticks and the game's stick edit"); return 0; }
     std::vector<stake::Stick> all;
-    stake::Stick* sp; stake::Stick cur;
-    for (int k = 0; StickPtr(area, k, &sp); k++) if (PeekStick(sp, &cur)) all.push_back(cur);
+    Area areas[8]{};
+    if (!g_areas || !AreasAt(g_areas, areas, true)) return 0;
+    all.resize((areas[area].e - areas[area].b) / sizeof(stake::Stick));
+    if (!all.empty() && !CopySticks(areas[area], all.data())) return 0;
     int road = -1;
     for (auto& ft : g_design.f) if (ft.area == area) road = ft.pad ? 0 : 1;
     std::vector<Was> undo; int n = 0;
     for (size_t i = 0; i < all.size(); i++) {
         gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = all[i].id;
-        if (gfn::Edit(g_areas, op)) { undo.push_back({area, int(i), all[i], false, true, road}); n++; }
+        if (gfn::Edit(g_areas, op)) { undo.push_back(Removed(area, int(i), all[i], road)); n++; }
     }
     if (!undo.empty()) { g_undo.Push(std::move(undo)); }
     Say("%s: %d stick(s) removed%s", stake::kStickCol[area], n, n ? " (undo puts them back)" : "");
@@ -1064,6 +1213,7 @@ static int MoveAllSticks(double dx, double dz) {
     for (int ar = 0; ar < 8; ar++) if (touched[ar]) gfn::Rebuild(g_areas, ar);
     const int n = int(undo.size());
     g_undo.Push(std::move(undo));
+    if (session::record) evidence::Event("move_all", evidence::Object{}.Add("count", n).Add("dx", dx).Add("dz", dz));
     Say("Moved all %d stick(s) in %d colour(s) by dE %+.2f dN %+.2f m (%.2f m), heights kept; undo puts them back",
         n, colours, dx, -dz, std::hypot(dx, dz));
     return n;
@@ -1079,6 +1229,7 @@ static void EndClearAll(bool stopped) {
     bool col[8] = {}; int colours = 0;
     for (auto& w : g_clearUndo) if (!col[w.area & 7]) { col[w.area & 7] = true; colours++; }
     const size_t n = g_clearUndo.size();
+    if (session::record) evidence::Event("clear_all", evidence::Object{}.Add("count", n).Add("colours", colours));
     if (!g_clearUndo.empty()) { g_undo.Push(std::move(g_clearUndo)); }
     g_clearUndo.clear(); g_clearOps.clear(); g_clearAt = 0;
     if (stopped) Say("Clear all stopped (sticks no longer live): %zu stick(s) removed; undo puts them back", n);
@@ -1107,7 +1258,7 @@ static void StepClearAll() {
     for (int n = 0; n < 64 && g_clearAt < g_clearOps.size(); n++, g_clearAt++) {
         const ClearOp& o = g_clearOps[g_clearAt];
         gfn::StickOp op; op.area = uint8_t(o.area); op.kind = gfn::kPull; op.id = o.old.id;
-        if (gfn::Edit(g_areas, op)) g_clearUndo.push_back({o.area, 0, o.old, false, true, o.road});
+        if (gfn::Edit(g_areas, op)) g_clearUndo.push_back(Removed(o.area, 0, o.old, o.road));
         else g_clearRefused++;
     }
     if (g_clearAt >= g_clearOps.size()) EndClearAll(false);
@@ -1138,7 +1289,7 @@ static void PlaceCurveSticks(size_t fi) {
         op.x = float(r.p.x); op.z = float(r.p.z); op.y = float(std::round(r.p.y / 0.02) * 0.02);
         if (!gfn::Edit(g_areas, op)) { skipped++; continue; }
         stake::Stick* sp; stake::Stick last{}; int k = 0;      // the new record is the area's last
-        while (StickPtr(t, k + 1, &sp)) k++;
+        k = StickCount(t) - 1;
         if (!StickPtr(t, k, &sp) || !PeekStick(sp, &last)) continue;
         Was w{t, k, last, true}; undo.push_back(w);
         all.push_back({r.p.x, r.p.z, r.p.y});
@@ -1163,6 +1314,7 @@ static bool Exists(const std::string& p) { return !p.empty() && GetFileAttribute
 static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std::string() : persave::File(SitesDir(), g_atSite, g_atSave, suffix); }
 static void ResetRadii() { g_radius.clear(); g_bankE.clear(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; }   // a new site
 static void SaveRadii() {
+    session::Timer timer{session::costs.io};
     if (g_radiiFile.empty()) return;                          // the site is not known yet: held until it is
     MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);   // a new install: no folders yet
     std::string tmp = g_radiiFile + ".tmp";
@@ -1180,6 +1332,7 @@ static std::string BankFile(const std::string& radiiFile) {
     return radiiFile.substr(0, radiiFile.size() - r.size()) + "_curve_bank.txt";
 }
 static void SaveBank() {
+    session::Timer timer{session::costs.io};
     const std::string file = BankFile(g_radiiFile);
     if (file.empty()) return;                                 // the site is not known yet: held until it is
     MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
@@ -1222,10 +1375,12 @@ static void LoadRadii(const std::string& site, const std::string& save) {
 }
 // Follows the log (when it changes, at most every 2 s): the site named late, another save opened, a save-as or a
 // new game's first save (what is held goes to the new save's file; the unsaved file is removed). Owners too.
+static void ResetDesign();
 static void FollowSave() {
     const ULONGLONG now = GetTickCount64();
     if (now < g_followAt) return;
     g_followAt = now + 2000;
+    session::Timer timer{session::costs.io};
     static std::string s_log; static ULONGLONG s_size = 0; static FILETIME s_t{};
     const std::string log = NewestLog();
     WIN32_FILE_ATTRIBUTE_DATA fa{};
@@ -1233,16 +1388,19 @@ static void FollowSave() {
     const ULONGLONG size = (ULONGLONG(fa.nFileSizeHigh) << 32) | fa.nFileSizeLow;
     if (!g_atSite.empty() && log == s_log && size == s_size && CompareFileTime(&s_t, &fa.ftLastWriteTime) == 0) return;
     s_log = log; s_size = size; s_t = fa.ftLastWriteTime;
-    const std::string site = SiteKey(ReadSite());
-    const persave::Event ev = LogSave();
+    persave::Event ev;
+    const std::string site = SiteKey(ReadSite(&ev));
     const std::string save = persave::SaveSlug(ev.path);
     switch (persave::Next(g_atSite, g_atSave, site, ev)) {
     case persave::kStay: return;
     case persave::kLoad:
         // another save opened without a new site load seen: its stick ids are another save's, so the undo steps go
         // (a new load normally clears them already; "" = the log naming the site late, the same sticks: kept)
-        if (!g_atSite.empty() && !g_undo.Empty()) { g_undo.Clear(); ml->Log(MOD, "undo: another save opened, undo steps cleared"); }
-        if (!g_atSite.empty()) ramp::Clear(g_map.ramp);       // RAMP FROM / TO name the old save's stick ids too
+        if (!g_atSite.empty() && !g_undo.Empty()) ml->Log(MOD, "undo: another save opened, undo steps cleared");
+        if (!g_atSite.empty()) {
+            ResetDesign();
+            if (site != g_atSite) { g_eg.Clear(); g_egOn = g_egLoaded = false; }
+        }
         LoadRadii(site, save);
         if (mpown::g_online || mpown::g_open) mpown::Load();
         return;
@@ -1560,6 +1718,7 @@ static void EndImport(bool stopped) {
     else Say("Design imported: %d stick(s) planted, %d replaced; undo takes it all back", planted, g_impPulled);
 }
 static void StartImport() {
+    g_impBake.clear();                                         // a plain import (BakeRoad sets it after its own start)
     g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impAt = 0; g_impPulled = 0;
     for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = false; }
     bool in[8] = {}; bool road[8] = {};
@@ -1588,7 +1747,7 @@ static void StepImport() {
         const ImpOp& o = g_impOps[g_impAt];
         if (o.pull) {
             gfn::StickOp op; op.area = uint8_t(o.area); op.kind = gfn::kPull; op.id = o.old.id;   // gone already: the game refuses
-            if (gfn::Edit(g_areas, op)) { g_impRemoved.push_back({o.area, 0, o.old, false, true, o.road ? 1 : 0}); g_impPulled++; }
+            if (gfn::Edit(g_areas, op)) { g_impRemoved.push_back(Removed(o.area, 0, o.old, o.road ? 1 : 0)); g_impPulled++; }
             continue;
         }
         if (g_impPlanted[o.area] >= 256) { g_impSkipped[o.area]++; continue; }   // the game's limit (the colour was cleared)
@@ -1860,7 +2019,7 @@ static bool RampRange(const stake::Feature& ft, char tag) {
     if (!pl.ok) { Say("Ramp: %s", pl.why); return true; }
     std::vector<HeightTo> to;
     for (auto& t : pl.to) to.push_back(To(ft.area, ft.pts[t.first], t.second));
-    const int n = SetHeights(to);
+    const int n = GradeHeights(ft, to, true, pl.Grade());
     Say("%s %c%d to %c%d ramped %.2f to %.2f (%+.1f%%): %d stick(s) changed", ft.name.c_str(), tag, ft.pts[pl.lo].n, tag, ft.pts[pl.hi].n,
         pl.y0, pl.y1, pl.Grade() * 100, n);
     return true;
@@ -1951,7 +2110,9 @@ static void EditKeys(bool have, const double* pos) {
             else Say("%c%d bank back to the default: %.1f%% (bank percent; set a design speed for auto)", tag, q.n, back);
             return;
         }
-        const double to = std::clamp(std::round(cur / 0.5) * 0.5 + (bup ? 0.5 : -0.5), 0.0, 20.0);
+        const double requested = std::round(cur / 0.5) * 0.5 + (bup ? 0.5 : -0.5);
+        const double to = std::clamp(requested, 0.0, 20.0);
+        if (session::record) evidence::Event("bank", evidence::Object{}.Add("requested", requested).Add("applied", to).Add("id", q.id).Add("area", ft.area));
         g_bankE[BendKey(ft.area, fi, q)] = to; SaveBank();
         const double half = g_roadWidth * 0.5;
         if (to > 0) Say("%c%d bank %.1f%%: outside edge +%.0f cm, inside -%.0f cm at %g m wide (R %.1f)", tag, q.n, to, to * half, to * half, g_roadWidth, b->R);
@@ -1981,7 +2142,7 @@ static void EditKeys(bool have, const double* pos) {
         if (L < 0.01) return;
         std::vector<HeightTo> to;
         for (size_t i = 1; i + 1 < chain.size(); i++) to.push_back(To(ft.area, chain[i], y0 + (y1 - y0) * run[i] / L));
-        int n = SetHeights(to);
+        int n = GradeHeights(ft, to, false, (y1 - y0) / L);
         Say("%s graded %.2f to %.2f (%+.1f%%): %d stick(s) changed", ft.name.c_str(), y0, y1, (y1 - y0) / L * 100, n);
     }
 }
@@ -2059,6 +2220,7 @@ static void EgIdWrite(const EgId& id) {
 }
 static bool g_egStale = false;                                // the snapshot is from another version of this map: unused
 static void LoadEg() {
+    session::Timer timer{session::costs.io};
     g_eg.Clear(); g_egOn = false; g_egFile = EgFile(); g_egLoaded = true; g_egAuto = false; g_egArm = 0; g_egStale = false; g_egRev++;
     eg::Grid gr; std::string err;
     if (eg::Load(g_egFile, &gr, &err) && g_eg.Set(gr)) {
@@ -2126,8 +2288,11 @@ static void StepEg(uintptr_t site) {
     const eg::Grid& gr = g_eg.Result();
     std::string err;
     if (!g_eg.Error().empty()) Say("Original ground: %s", g_eg.Error().c_str());
-    else if (MakeDir(OutputRoot()), MakeDir(SitesDir()), eg::Save(gr, g_egFile, &err) && (EgDate(), EgIdWrite(EgIdNow()), true)) Say("Original ground saved: %.0f x %.0f m, %.0f%% captured", gr.Bounds().Width(), gr.Bounds().Depth(), gr.Coverage() * 100);
-    else Say("Original ground: saving failed: %s", err.c_str());
+    else {
+        session::Timer timer{session::costs.io};
+        if (MakeDir(OutputRoot()), MakeDir(SitesDir()), eg::Save(gr, g_egFile, &err) && (EgDate(), EgIdWrite(EgIdNow()), true)) Say("Original ground saved: %.0f x %.0f m, %.0f%% captured", gr.Bounds().Width(), gr.Bounds().Depth(), gr.Coverage() * 100);
+        else Say("Original ground: saving failed: %s", err.c_str());
+    }
 }
 // the original ground where captured, else the ground now
 static bool OriginalGround(uintptr_t site, float x, float z, float* y) {
@@ -2148,6 +2313,42 @@ static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* ou
     return true;
 }
 
+static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
+static void ResetDesign() {
+    blade::g_on.store(false);
+    blade::Publish(nullptr);
+    if (session::record) evidence::Event("reset", evidence::Object{}.Add("site", g_atSite)
+        .Add("save", g_atSave).Add("undo_before", g_undo.Size()).Add("marked_before", ramp::Any(g_map.ramp)));
+    g_design = {}; g_designPath.clear(); g_designTime = {};
+    g_live = false; g_liveSig = 0; g_areas = 0;
+    g_postGround.clear(); g_postAt = 0;
+    g_align.clear(); g_bank.clear(); g_proj = {}; g_projSig = 0;
+    g_nextSettings = 0; g_stake = kNoStake; g_pickArea = -1;
+    g_undo.Clear(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; g_impArmedIdx = -1; g_impAt = 0;
+    g_impBake.clear(); g_impRadii = g_impBanks = false;
+    g_clearAt = 0; g_clearRefused = 0; g_stickSearchAt = 0;
+    g_impRemoved.clear(); g_impAdded.clear();
+    g_clearBusy = false; g_clearOps.clear(); g_clearUndo.clear();
+    g_map.Reset(); g_map.edit = g_map.moveAll = g_mapOpen = g_typing = false;
+    g_vol.Cancel(); g_volOn = false; g_volSig = 0;
+    session::Reset(); testguide::Reset();
+}
+static void PlaytestSettings() {
+    std::string mode = datadir::Trim(SettingStr("playtest mode"));
+    for (auto& c : mode) c = char(tolower((unsigned char)c));
+    const bool guided = mode == "guided", record = guided || mode == "record";
+    const bool active = record || mode == "benchmark";
+    if (guided != session::guided || record != session::record || active != evidence::Enabled()) {
+        session::Reset(); testguide::Reset();
+        evidence::Configure(false, {}, {}, {}, {}, {});
+    }
+    session::guided = guided;
+    session::record = record;
+    if (active) evidence::Configure(true, W(OutputRoot() + "\\evidence"), kModVersion,
+        ml->version >= 3 && ml->game_version ? ml->game_version : "",
+        ml->version >= 3 && ml->game_id ? ml->game_id : "", SURVEY_COMMIT);
+}
+
 // Runs at the start of every frame: the loader reads the ground in that hook too (kit_cmd's `ground`), never in a tick.
 static void Update(uintptr_t site) {
     if (!site) return;
@@ -2163,17 +2364,21 @@ static void Update(uintptr_t site) {
         if (site == g_site) { ml->Log(MOD, "site: a new load at the same address: closing the map, resetting"); g_site = 0; }
     }
     if (site != g_site) { s_siteCheckUntil = GetTickCount64() + 30000; g_siteSince = GetTickCount64(); }
-    if (site != g_site) ramp::Clear(g_map.ramp);              // a new load: the map's ramp range (RAMP FROM / TO) goes
     if (GetTickCount64() < s_siteCheckUntil && GetTickCount64() >= s_nextSiteCheck && site == g_site) {
         s_nextSiteCheck = GetTickCount64() + 2000;           // the log names the site late: reload its files when it does
         const std::string slug = SiteKey(ReadSite()), root = SitesDir() + "\\" + slug;
         if (g_egLoaded && !g_egOn && g_egFile != root + "_original_ground.dteg") LoadEg();
     }
-    if (site != g_site) { g_site = site; g_anchor = false; g_eg.Cancel(); g_egOn = false; g_egLoaded = false; g_areas = 0; g_undo.Clear(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; g_clearBusy = false; g_clearOps.clear(); g_clearUndo.clear(); ResetRadii(); g_mapOpen = false; g_typing = false; g_vol.Cancel(); g_volOn = false; g_stake = kNoStake; g_pickArea = -1; PrepareFolders(); }   // a new site: nothing selected
-    FollowSave();                                             // the site and save the bend radii and owners are for
+    if (site != g_site) {
+        ResetDesign(); ResetRadii();
+        g_site = site; g_anchor = false; g_eg.Clear(); g_egOn = false; g_egLoaded = false;
+        PrepareFolders();
+    }
+    FollowSave();
     ULONGLONG now = GetTickCount64();
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
+        PlaytestSettings();
         g_e0 = std::clamp(SettingNum("origin easting", 0), -1e9, 1e9); g_n0 = std::clamp(SettingNum("origin northing", 0), -1e9, 1e9);
         g_spacing = float(std::clamp(SettingNum("survey spacing", 0.5), 0.25, 10.0));
         g_undo.SetCap(undo::ClampCap(SettingNum("undo steps", undo::kDefaultCap)));   // 1..500; a smaller cap drops the oldest
@@ -2233,6 +2438,18 @@ static void Update(uintptr_t site) {
         for (auto& ch : c) ch = (char)tolower((unsigned char)ch);
         g_corner = c.find("bottom") != std::string::npos ? (c.find("right") != std::string::npos ? 3 : 2)
                                                           : (c.find("right") != std::string::npos ? 1 : 0);
+    }
+    if (session::record) {
+        static std::string lastSite, lastSave;
+        static bool mapOpen = false;
+        if (mapOpen != g_mapOpen) {
+            mapOpen = g_mapOpen;
+            evidence::Event("map", evidence::Object{}.Add("open", mapOpen).Add("edit", g_map.edit));
+        }
+        if (lastSite != g_atSite || lastSave != g_atSave) {
+            lastSite = g_atSite; lastSave = g_atSave;
+            evidence::Event("save", evidence::Object{}.Add("site", lastSite).Add("save", lastSave));
+        }
     }
     if (g_fromSticks) {                                       // live sticks: what you see, as you change it
         bool was = g_live;
@@ -2332,7 +2549,10 @@ static void Update(uintptr_t site) {
     {   // the alignments, banks and projection: rebuilt when what they are made from changes, not every frame
         static uint64_t s_geom = 0; static bool s_built = false;
         const uint64_t gs = GeomSig();
-        if (!s_built || gs != s_geom) { BuildAlignments(); BuildProjection(); s_geom = gs; s_built = true; g_geomRev++; }
+        if (!s_built || gs != s_geom || !g_projSig) {
+            BuildAlignments(); BuildProjection(); s_geom = gs; s_built = true; g_geomRev++;
+            if (evidence::Enabled()) session::window.rebuilds++;
+        }
     }
     PublishBlade();
     const bool typingBefore = g_typing;
@@ -2376,7 +2596,8 @@ static void Update(uintptr_t site) {
     }
 
     if (ml->KeyPressed(MOD, "show keys") && !typingNow) g_keysCard = !g_keysCard;
-    if (ns && !typingNow) EditKeys(have, p); else if (ns) { bool t = g_typing; g_typing = true; EditKeys(have, p); g_typing = t; }   // drain the presses
+    // also with no sticks: undo puts back a Clear All or the last stick deleted
+    if (!typingNow) EditKeys(have, p); else { bool t = g_typing; g_typing = true; EditKeys(have, p); g_typing = t; }   // drain the presses
     if (ml->KeyPressed(MOD, "export design") && !shift && !typingNow) ExportDesign();
     if (ml->KeyPressed(MOD, "import design") && !shift && !typingNow) ImportKey();
     StepImport();
@@ -2681,7 +2902,7 @@ static bool Label(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, bool centr
     if (g_lblOn) dl->ChannelsSetCurrent(0);
     return true;
 }
-static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
+
 // How much the world overlay says (the "world detail" key cycles it):
 //   focus  the selected stake's colour in full (labels near you); other colours: lines, curves, rings, stick names
 //   full   everything for every colour
@@ -3026,7 +3247,7 @@ static void MapEdit(const mapview::MapEvent& e) {
             Say("New %s %s started: right-click to add its next sticks", stake::kStickCol[area], e.road ? "road" : "pad");
         }
         stake::Stick* sp; stake::Stick last{}; int k = 0;     // select the new stick (to raise or lower it next)
-        while (StickPtr(area, k + 1, &sp)) k++;
+        k = StickCount(area) - 1;
         if (StickPtr(area, k, &sp) && PeekStick(sp, &last)) { g_pickArea = area; g_pickId = last.id; }
         return;
     }
@@ -3117,13 +3338,105 @@ static void Frame(double update, double draw) {
     g_update = g_draw = g_frame = Acc(); g_n = g_slow = 0; g_since = now;
 }
 }  // namespace perf
+static void CapturePlaytest() {
+    session::Timer timer{session::costs.capture};
+    using evidence::Object;
+    Object settings, bindings, snapshot;
+    settings.Add("pad max edge m", g_padMaxEdge).Add("blades follow curves", g_follow)
+        .Add("bank percent", g_bankPct).Add("bank max percent", g_eMax).Add("design speed kmh", g_speed)
+        .Add("bank runoff m", g_bankRunoff).Add("bank runoff on tangent", g_bankTan)
+        .Add("road width m", g_roadWidth).Add("road half width", g_roadHalf)
+        .Add("road curves", g_curves).Add("curve radius", g_curveR).Add("curve stick spacing", g_curveSpacing)
+        .Add("cut slope", g_cutSlope).Add("fill slope", g_fillSlope).Add("slope reach m", g_slopeReach)
+        .Add("origin easting", g_e0).Add("origin northing", g_n0).Add("survey spacing", g_spacing);
+    for (const char* key : {"hud corner", "stakeout from", "design vehicle", "vehicle wheelbase m", "vehicle length m",
+         "vehicle width m", "vehicle steer deg", "grade ok percent", "grade max percent", "volume units",
+         "undo steps", "edit step", "playtest mode"}) settings.Add(key, SettingStr(key));
+    for (const char* key : {"show hud", "show map", "show keys", "area survey", "radius up", "radius down",
+         "next stake", "previous stake", "next colour", "nearest stake", "clear selection", "show in world",
+         "raise stake", "lower stake", "level colour", "grade road", "move stake here", "snap to curve",
+         "snap to edge", "curve radius up", "curve radius down", "curve bank up", "curve bank down",
+         "place curve sticks", "bake bank to pad", "export design", "import design", "world detail", "volumes",
+         "delete stake", "undo edit", "type height", "follow curves", "group owners"}) {
+        char keyName[96]{};
+        if (ml->KeyName(MOD, key, keyName, sizeof keyName)) bindings.Add(key, keyName);
+    }
+    std::string sticks = "[";
+    for (size_t fi = 0; fi < g_design.f.size(); ++fi) {
+        const auto& ft = g_design.f[fi];
+        for (const auto& q : ft.pts) {
+            if (sticks.size() > 1) sticks += ',';
+            Object pt;
+            pt.Add("area", ft.area).Add("id", q.id).Add("number", q.n).Add("pad", ft.pad)
+              .Add("x", q.x).Add("y", q.y).Add("z", q.z)
+              .Add("radius", ChosenR(ft.area, fi, q)).Add("bank", ChosenBank(ft.area, fi, q));
+            for (const auto& a : g_align) if (a.feature == fi) for (const auto& b : a.bends)
+                if (q.n == b.n && (b.st == align::Ok || b.st == align::Reduced))
+                    pt.Add("effective_radius", b.R).Add("effective_bank", BendBank(ft.area, fi, q, b.R));
+            sticks += pt.Json();
+        }
+    }
+    const auto& h = g_hud;
+    snapshot.Add("site", g_atSite).Add("save", g_atSave).Add("live", g_live).Add("map_open", g_mapOpen)
+        .Add("edit", g_mapOpen && g_map.edit).Add("world", g_world).Add("selected", h.stakeSel ? h.stakeName : "")
+        .Add("settings", settings).Add("bindings", bindings).Add("undo_depth", g_undo.Size()).Add("undo_cap", g_undo.Cap()).Raw("sticks", sticks + "]")
+        .Add("layers", Object{}.Add("contours", g_map.contours).Add("proposed", g_map.proposed)
+            .Add("tint", g_map.tint).Add("vehicle", g_map.vehicle).Add("grades", g_map.grades)
+            .Add("curves", g_map.curves).Add("bank_panel", g_map.bankPanel).Add("ppm", g_map.ppm))
+        .Add("ramp", Object{}.Add("area", g_map.ramp.area).Add("from", g_map.ramp.from).Add("to", g_map.ramp.to))
+        .Add("perf", session::window.Summary(g_atSite, g_atSave));
+    if (h.have) {
+        snapshot.Add("x", h.x).Add("z", h.z);
+        float original;
+        if (!g_egOn && g_eg.Result().Valid() && g_eg.Result().Height(float(h.x), float(h.z), &original))
+            snapshot.Add("original_m", original);
+        if (h.ground) snapshot.Add("current_m", h.elev);
+        if (h.here) snapshot.Add("design_m", h.hereDesign);
+    }
+    if (h.vol == 2) snapshot.Add("cut_m3", h.cut).Add("fill_m3", h.fill).Add("stale", h.volStale).Add("missing", h.volMissing);
+    evidence::Capture(snapshot);
+}
+
+static void MeasureSession(double frame, double update, double draw) {
+    auto& w = session::window;
+    char name[192];
+    snprintf(name, sizeof name, "%s/%zu/%.2f/%d%d%d%d%d%d%d%d/%d/%d", g_mapOpen ? "map" : "world",
+        g_hud.stakes, g_mapOpen ? g_map.ppm : 0., g_world, g_mapOpen && g_map.contours, g_mapOpen && g_map.proposed,
+        g_mapOpen && g_map.tint, g_mapOpen && g_map.curves, g_mapOpen && g_map.grades, g_mapOpen && g_map.vehicle,
+        g_mapOpen && g_map.cfContours, g_detail, g_mapOpen ? int(g_map.shade) : 0);
+    if (w.scene != name) {
+        if (!w.scene.empty()) {
+            if (w.intervals.size() >= 100) evidence::Event("perf", w.Summary(g_atSite, g_atSave));
+            w = {}; session::costs = {};
+        }
+        w.scene = name;
+    }
+    if (frame <= 0) return;
+    w.Add(frame, update, draw);
+    if (w.elapsed >= 5000 || w.intervals.size() >= 8192) {
+        evidence::Event("perf", w.Summary(g_atSite, g_atSave));
+        w = {}; session::costs = {};
+    }
+}
 static void OnFrameBody(uintptr_t site, double* drawStart);
 static void OnFrame(uintptr_t site) {
     MoveFromModFolder();                                         // once: an older install's files, before any is read
-    if (!site) { perf::g_update = perf::g_draw = perf::g_frame = perf::Acc(); perf::g_n = perf::g_slow = 0; perf::g_last = perf::g_since = 0; return; }   // the menu: not counted
+    if (!site) {
+        if (g_site) {
+            ResetDesign(); ResetRadii(); g_site = 0;
+            g_eg.Clear(); g_egOn = g_egLoaded = false;          // Clear: the old site's grid is not kept in the menu
+            mpown::g_open = false; mpown::g_site = 0;            // mpown::Frame does not run in the menu
+            MapMouse();
+        }
+        perf::g_update = perf::g_draw = perf::g_frame = perf::Acc(); perf::g_n = perf::g_slow = 0; perf::g_last = perf::g_since = 0;
+        return;
+    }
     const double t0 = perf::Now(); double t1 = 0;
+    const double prev = perf::g_last;
+    session::ramped = session::undone = false;
     OnFrameBody(site, &t1);
     const double t2 = perf::Now();
+    if (evidence::Enabled()) MeasureSession(prev ? t2 - prev : 0, t1 - t0, t2 - t1);
     perf::Frame(t1 - t0, t2 - t1);
 }
 static void OnFrameBody(uintptr_t site, double* drawStart) {
@@ -3131,10 +3444,12 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     *drawStart = perf::Now();
     mpown::Frame(ml, MOD, site, ml->KeyPressed(MOD, "group owners"));   // multiplayer: who may edit which group
     MapMouse();                                                  // closed by the key: give the mouse back at once
+    bool captured = false;
     {   // F8 (the game's debug dump): log the camera the overlay uses, to set against the dump's [camera] block
         static bool f8 = false;
         const bool down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
         if (down && !f8) {
+            if (session::record) { CapturePlaytest(); captured = true; }
             DtCam c{};
             if (DtCamera(site, &c)) {
                 const double yaw = std::atan2(c.fwd[0], -c.fwd[2]) * 180 / 3.14159265358979, pitch = std::asin(std::clamp(double(c.fwd[1]), -1.0, 1.0)) * 180 / 3.14159265358979;
@@ -3148,7 +3463,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     if (ml->KeyPressed(MOD, "world detail")) { g_detail = (g_detail + 1) % kDetails; if (!g_world) g_world = true; Say("World: %s", kDetailName[g_detail]); }
     Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
     if (h.typing) h.on = true;                                   // the entry shows on the slip
-    if (!h.on && !(g_world && h.design) && !g_keysCard && !g_mapOpen) return;
+    if (!h.on && !(g_world && h.design) && !g_keysCard && !g_mapOpen && !session::guided) return;
     MLImGui g;
     if (!ml->ImGui(&g)) return;
     paper::Begin(g);
@@ -3157,10 +3472,21 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         if (ImGui::Begin("##survey_design_world", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
                          ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
                          ImGuiWindowFlags_NoBringToFrontOnFocus))
+        {
+            session::Timer timer{session::costs.world};
             DrawWorld(site, h.stakeIdx);
+        }
         ImGui::End();
     }
+    g_map.timer = evidence::Enabled() ? mapview::LayerTimer{session::Now, &session::costs.ground,
+        &session::costs.design, &session::costs.contours, &session::costs.tint} : mapview::LayerTimer{};
     MapFrame(site, h);
+    if (session::guided) {
+        const bool banked = std::any_of(g_bank.begin(), g_bank.end(), [](const auto& b) { return b.Banked(); });
+        const bool trimmed = std::any_of(g_design.f.begin(), g_design.f.end(), stake::Trimmed);
+        testguide::Draw(g_mapOpen, g_map.edit, ramp::Full(g_map.ramp), session::ramped, session::undone,
+                        banked && (g_mapOpen ? g_map.curves : g_world), trimmed && g_padMaxEdge == 20, captured);
+    }
     if (g_keysCard) {                                            // beside the slip, on the side away from its corner
         ImGuiIO& io2 = ImGui::GetIO(); const float k2 = paper::S();
         const float top2 = std::max(ml->NoticeBottom(), 60 * k2) + 12 * k2;

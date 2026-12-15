@@ -1,0 +1,53 @@
+// Exercise the mod's real edit, snapshot and reset paths with a local array of sticks.
+// No game or loader process. The caller supplies an isolated evidence directory.
+#include "../src/survey_design.cpp"
+
+static void IgnoreLog(const char*, const char*, ...) {}
+#define REQUIRE(expr) do { if (!(expr)) { printf("FAIL %d: %s\n", __LINE__, #expr); return 1; } } while (0)
+int wmain(int argc, wchar_t** argv) {
+    REQUIRE(argc == 2);
+    MLApi api{};
+    api.Log = IgnoreLog;
+    api.Toast = [](const char*) {};
+    api.Setting = api.KeyName = [](const char*, const char*, char*, int) { return 0; };
+    ml = &api;
+    Area areas[8]{};
+    for (auto& a : areas) a.next = 1;
+    stake::Stick sticks[] = {{0,0,0,0,0,1}, {1,0,3,3,0,2}, {2,0,6,6,0,3}, {3,0,3,3,0,4}};
+    areas[0] = {1, 5, uintptr_t(sticks), uintptr_t(sticks + 4), uintptr_t(sticks + 4)};
+    g_areas = uintptr_t(areas);
+    g_atSite = "fixture"; g_atSave = "slot1";
+    g_live = true;
+    stake::AddArea(g_design, 0, false, sticks, 4);
+    REQUIRE(g_design.Stakes() == 4);
+    ramp::Put(g_map.ramp, 0, 1, false); ramp::Put(g_map.ramp, 0, 4, true);
+    stake::P q{}; q.id = 1;
+    g_radius[BendKey(0, 0, q)] = 8;
+    g_bankE[BendKey(0, 0, q)] = 0;
+    const Was w = Removed(0, 0, sticks[0]);
+    REQUIRE(w.from && !w.to && w.radius == 8 && w.bank == 0);
+    RestoreBend(w, 7);
+    REQUIRE(g_map.ramp.from == 7 && g_map.ramp.to == 4);
+    REQUIRE(ChosenR(0, 0, q) == 0 && ChosenBank(0, 0, q) == -1);
+    q.id = 7;
+    REQUIRE(ChosenR(0, 0, q) == 8 && ChosenBank(0, 0, q) == 0);
+    ramp::Put(g_map.ramp, 0, 1, false);
+    evidence::Configure(true, argv[1], kModVersion, "fixture", "fixture", SURVEY_COMMIT);
+    session::record = true;
+    REQUIRE(RampRange(g_design.f[0], 'R'));
+    REQUIRE(session::ramped && std::fabs(sticks[1].mark - 1) < 0.001 && std::fabs(sticks[2].mark - 2) < 0.001);
+    Undo();
+    REQUIRE(session::undone && sticks[1].mark == 3 && sticks[2].mark == 6);
+    ramp::Put(g_map.ramp, 0, 4, false); ramp::Put(g_map.ramp, 0, 1, true);
+    REQUIRE(RampRange(g_design.f[0], 'R') && session::ramped);
+    Undo();
+    REQUIRE(MoveStick(0, 1, 1, 0, 5, 2));
+    REQUIRE(g_pickArea == 0 && g_pickId == 2);
+    for (int i = 0; i < 400; ++i) MeasureSession(16, .01, .02);
+    CapturePlaytest();
+    ResetDesign();
+    REQUIRE(!g_live && !g_areas && !g_design.Stakes() && g_undo.Empty() && !ramp::Any(g_map.ramp));
+    REQUIRE(g_pickArea == -1 && !blade::g_on.load());
+    REQUIRE(evidence::Flush() && !evidence::Dropped());
+    puts("playtest integration: ok");
+}

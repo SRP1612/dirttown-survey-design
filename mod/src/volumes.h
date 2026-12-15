@@ -67,12 +67,15 @@ public:
     void Set(const stake::Design& d, const Params& pr) {
         p_ = Sane(pr);
         f_ = d.f;
+        outlines_.clear();
+        outlines_.resize(f_.size());
         prim_.clear();
         all_.clear();
         for (size_t fi = 0; fi < f_.size(); fi++) {
             const auto& pts = f_[fi].pts;
             if (f_[fi].pad) {
                 if (pts.size() < 3) continue;
+                outlines_[fi] = stake::Legs(f_[fi]);  // immutable for the lifetime of this surface
                 Prim pm{true, int(fi), 0, pts[0].x, pts[0].z, pts[0].x, pts[0].z};
                 bool ok = true;
                 for (auto& q : pts) { ok = ok && Finite(q); pm.Grow(q); }
@@ -170,7 +173,7 @@ private:
             const Prim& pm = prim_[ids[k]];
             const auto& pts = f_[pm.feature].pts;
             if (pm.pad) {
-                for (auto& lg : stake::Legs(f_[pm.feature])) {   // the outline only (a trimmed pad: its kept part)
+                for (auto& lg : outlines_[pm.feature]) {   // the outline only (a trimmed pad: its kept part)
                     const stake::P &a = pts[lg.first], &b = pts[lg.second];
                     double t, d = Near(a, b, x, z, &t);
                     if (got ? d < best : d <= best) {
@@ -207,6 +210,7 @@ private:
     Params p_;
     Exact exact_;
     std::vector<stake::Feature> f_;
+    std::vector<std::vector<padtrim::Edge>> outlines_;
     std::vector<Prim> prim_;
     std::vector<int> all_;
 };

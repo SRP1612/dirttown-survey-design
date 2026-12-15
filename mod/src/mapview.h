@@ -227,7 +227,15 @@ struct Grid {
     std::vector<contour::Seg> Trace(double interval) const { return contour::Trace(y.data(), w, h, X(0), Z(0), cell, interval); }
 };
 
+struct LayerTimer {
+    double (*now)() = nullptr;
+    double *ground = nullptr, *design = nullptr, *contours = nullptr, *tint = nullptr;
+    double Start() const { return now ? now() : 0; }
+    void End(double start, double* cost) const { if (now && cost) *cost += now() - start; }
+};
 struct MapState {
+    LayerTimer timer;
+    ImVec4 cardRect{}; // previous frame, like the colour legend
     // tuning
     int groundPerFrame = 600;                            // ground reads a frame while a grid fills (at least)
     double groundMs = 3;                                 // ... and more while the frame has spent less than this (0: no)
@@ -285,7 +293,7 @@ struct MapState {
         egSegs.clear(); fgSegs.clear(); cfSegs.clear();
         designHash = designNextHash = 0; surfHash = 0; groundGen++; egWant = fgWant = egStep = fgStep = cfWant = cfStep = 0;
         egDirty = fgDirty = cfDirty = cfWasOrig = changed = false; refreshAt = 0; sincePartial = 0;
-        placed = false; follow = true;
+        placed = false; follow = true; cardRect = {};
         drag = StickDrag(); all = AllDrag(); clearAllArm = false; events.clear();
         ramp::Clear(ramp);
         vPinned = false; vAngle = std::numeric_limits<double>::quiet_NaN();   // a pinned vehicle belongs to the old map
@@ -635,6 +643,22 @@ struct Proj {
     double X(float sx) const { return cx + (sx - mid.x) / ppm; }
     double Z(float sy) const { return cz + (sy - mid.y) / ppm; }
 };
+// Clip before subdividing a dashed edge. A long line at high zoom can otherwise
+// consume the entire draw list even when only a few pixels are visible.
+inline bool ClipEdge(ImVec2& p, ImVec2& q, ImVec2 a, ImVec2 b) {
+    float lo = 0, hi = 1;
+    auto limit = [&](float start, float delta, float left, float right) {
+        if (!delta) return start >= left && start <= right;
+        float u = (left - start) / delta, v = (right - start) / delta;
+        lo = std::max(lo, std::min(u, v)); hi = std::min(hi, std::max(u, v));
+        return lo <= hi;
+    };
+    const float dx = q.x - p.x, dy = q.y - p.y;
+    if (!limit(p.x, dx, a.x, b.x) || !limit(p.y, dy, a.y, b.y)) return false;
+    q = ImVec2(p.x + hi * dx, p.y + hi * dy);
+    p = ImVec2(p.x + lo * dx, p.y + lo * dy);
+    return true;
+}
 inline bool Outside(const ImVec2& p, const ImVec2& q, const ImVec2& a, const ImVec2& b) {
     return (p.x < a.x && q.x < a.x) || (p.x > b.x && q.x > b.x) || (p.y < a.y && q.y < a.y) || (p.y > b.y && q.y > b.y);
 }
@@ -1464,7 +1488,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             ImGui::SetCursorScreenPos(ImVec2(top.x + full - cw, top.y));
             if (paper::Button("Close##help", ImVec2(cw, 0), false, kCaps, std::floor(24 * k))) st.helpOpen = false;
             ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, top.y + 26 * k) + 2 * k));
-            const char* dir = in.folder && *in.folder ? in.folder : "<game folder>\\mods\\survey_design";
+            const char* dir = in.folder && *in.folder ? in.folder : "<game folder>\\mod_configs\\survey_design";
             char t[512];
             BeginSlip("##howto", std::floor(230 * k));
             {
@@ -1485,7 +1509,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 line("4. Press PLANT, then PLANT again within 10 s. Only the colours in the file are replaced; your other colours stay.");
                 snprintf(t, sizeof t, "5. Changed your mind? %s undoes the whole import. (%s plants the newest file without the panel.)", in.keyUndo, in.keyImport); line(t);
                 ImGui::Dummy(ImVec2(1, 4 * k));
-                snprintf(t, sizeof t, "The folder: %s (share, import, civil3d, sites).", dir);
+                snprintf(t, sizeof t, "The folder: %s (share, import, civil3d, site_data).", dir);
                 Font f(fLabel, kSmall);
                 ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 4 * k);
                 ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kMuted)); ImGui::TextUnformatted(t); ImGui::PopStyleColor();
@@ -1608,9 +1632,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         const bool bigLists = (io.BackendFlags & ImGuiBackendFlags_RendererHasVtxOffset) != 0;   // else 64k vertices
         const size_t egCap = bigLists ? 40000 : 4000, fgCap = bigLists ? 6000 : 2000, cfCap = bigLists ? 12000 : 2000;
         const int tintCap = bigLists ? 8000 : 2000;
+        double started = st.timer.Start();
         UpdateGround(st, in, view, NiceCell(span / (bigLists ? 256 : 128), 0.5));   // finer ground for 0.5 m contours
+        st.timer.End(started, st.timer.ground);
+        started = st.timer.Start();
         const bool fineDesign = bigLists && ((st.tint && st.shade != ShadeClassic) || st.cfContours);
         if (st.proposed || st.tint || st.cfContours) UpdateDesign(st, in, view, span, fineDesign);
+        st.timer.End(started, st.timer.design);
+        started = st.timer.Start();
         const double stepOf[5] = {AutoInterval(span), 0.5, 1, 2, 5};
         const double want = stepOf[st.step];
         if (st.groundNext.w) {                             // a grid filling (first view, pan, zoom): show it coming
@@ -1647,6 +1676,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
 
+        st.timer.End(started, st.timer.contours);
         // ---- a legend row under the mouse: a click shows / hides that colour in the world overlay
         int legendRow = -1;
         if (hov) for (int i = 0; i < 8; i++) {
@@ -1665,8 +1695,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
         // ---- the sticks under the mouse
+        const auto& card = st.cardRect;
+        const bool onCard = card.z > card.x && Inside(mouse, ImVec2(card.x, card.y), ImVec2(card.z, card.w));
         int hover = -1;
-        if (hov && in.design && legendRow < 0) {
+        if (hov && !onCard && in.design && legendRow < 0) {
             float best = 11 * k * 11 * k; int idx = 0;
             for (auto& ft : in.design->f) for (auto& q : ft.pts) {
                 const ImVec2 s = P(q.x, q.z);
@@ -1686,14 +1718,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         // left-click, MOVE ALL)
         if (!st.edit && released && hov && hover < 0 && legendRow < 0 && in.selected != size_t(-1) && ImGui::IsMouseReleased(0) &&
             io.MouseDragMaxDistanceSqr[0] <= 16 * k * k && !io.MouseDown[1] && !io.MouseDown[2] && !io.KeyCtrl && !io.KeyShift && !io.KeyAlt) {
-            bool onPanel = false;
+            bool onPanel = onCard;
             if (st.bankPanel) {
                 ImVec2 po, pe; BankPanelBox(a, b, st.tint && st.shade != ShadeClassic ? std::floor(56 * k) : 0.0f, &po, &pe);
-                onPanel = Inside(mouse, po, pe);
+                onPanel |= Inside(mouse, po, pe);
             }
             if (!onPanel) st.events.push_back(MapEvent{MapEvent::Select});   // stake: size_t(-1)
         }
 
+        st.cardRect = {};
         // ---- editing: the whole design dragged (MOVE ALL, or Alt+drag on a stick)
         if (st.edit && !st.drag.on && !st.all.on && legendRow < 0 && (st.moveAll || (io.KeyAlt && hover >= 0)) &&
             in.design && SticksExtent(in.design).sticks && ImGui::IsItemActivated() && ImGui::IsMouseClicked(0)) {
@@ -1786,7 +1819,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         dl->AddRectFilled(a, b, IM_COL32(246, 236, 196, 255));
         dl->PushClipRect(a, b, true);
         std::vector<ImVec4> taken;                         // where labels already are
+        started = st.timer.Start();
         if (st.tint) DrawTint(dl, st, in, P, a, b, tintCap, bigLists);
+        st.timer.End(started, st.timer.tint);
 
         const double gstep = NiceStep(100 * k / st.ppm);   // E / N grid
         for (double E = std::ceil((view.x0 + in.e0) / gstep) * gstep; E <= view.x1 + in.e0; E += gstep) {
@@ -1801,9 +1836,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         // contour numbers keep out of each other's way only: stick names, grades and curve tags are drawn later on
         // their own paper patch over them, so a "2.5" never hides a stick's name (R5 went missing on Valley, 2026-12-14)
         std::vector<ImVec4> ctaken;
+        started = st.timer.Start();
         if (st.contours) DrawContours(dl, st.egSegs, P, a, b, IM_COL32(150, 112, 62, 170), IM_COL32(120, 82, 36, 255), 1.0f, Px(2), ctaken);
         if (st.proposed) DrawContours(dl, st.fgSegs, P, a, b, IM_COL32(150, 30, 120, 210), IM_COL32(120, 10, 100, 255), Px(1), Px(2), ctaken);
         if (st.cfContours) DrawCfContours(dl, st.cfSegs, P, a, b, ctaken);
+        st.timer.End(started, st.timer.contours);
 
         if (st.grades && in.design) {                      // GRADES: each leg in its band's colour under the line, its grade beside it
             Font f(fMonoBold, kSmall);
@@ -1841,7 +1878,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     cutE.insert(cutE.end(), inner.begin(), inner.end());
                     for (auto& e : cutE) {
                         if (std::binary_search(kept.begin(), kept.end(), e)) continue;
-                        ImVec2 p, q; if (!seg(e, &p, &q)) continue;
+                        ImVec2 p, q; if (!seg(e, &p, &q) || !ClipEdge(p, q, a, b)) continue;
                         const float len = std::hypot(q.x - p.x, q.y - p.y), dash = Px(6), gap = Px(5);
                         for (float t = 0; t < len; t += dash + gap) {
                             const float t1 = std::min(len, t + dash);
@@ -2267,6 +2304,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             { Font f(fBlack, kLabel); hw = ImGui::CalcTextSize(head).x; }
             const float lh = std::floor(18 * k), w = std::max(lw + vw + 26 * k, hw + 30 * k);
             const ImVec2 o(b.x - 12 * k - w, a.y + 66 * k), e(b.x - 12 * k, o.y + 30 * k + rows.size() * lh + 6 * k);
+            st.cardRect = ImVec4(o.x, o.y, e.x, e.y);
             dl->AddRectFilled(o, e, IM_COL32(246, 236, 196, 242), 3);
             dl->AddRect(o, e, kInk, 3, 0, Px(1.5f));
             dl->AddRectFilled(ImVec2(o.x, o.y), ImVec2(o.x + 5 * k, e.y), col, 3);

@@ -14,7 +14,11 @@ rem Dear ImGui, the game's version (we draw in the game's own context); built on
 if not exist build\imgui\imgui_widgets.obj (
   cl %FLAGS% /W1 /c /Fobuild\imgui\ "%IMGUI%\imgui.cpp" "%IMGUI%\imgui_draw.cpp" "%IMGUI%\imgui_tables.cpp" "%IMGUI%\imgui_widgets.cpp" || (echo BUILD FAILED & exit /b 1)
 )
-cl %FLAGS% /W3 /Fobuild\ src\survey_design.cpp /LD /Fe:build\survey_design.dll build\imgui\imgui.obj build\imgui\imgui_draw.obj build\imgui\imgui_tables.obj build\imgui\imgui_widgets.obj /link user32.lib shell32.lib ole32.lib
+set "REV=unknown"
+for /f %%i in ('git rev-parse --short HEAD 2^>nul') do set "REV=%%i"
+git diff --quiet HEAD -- src mod.toml >nul 2>&1
+if errorlevel 1 set "REV=%REV%-dirty"
+cl %FLAGS% /DSURVEY_COMMIT=\"%REV%\" /W3 /Fobuild\ src\survey_design.cpp /LD /Fe:build\survey_design.dll build\imgui\imgui.obj build\imgui\imgui_draw.obj build\imgui\imgui_tables.obj build\imgui\imgui_widgets.obj /link user32.lib shell32.lib ole32.lib
 if errorlevel 1 (echo BUILD FAILED & exit /b 1)
 echo built build\survey_design.dll
 if /i "%1"=="install" (

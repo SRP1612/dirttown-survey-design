@@ -57,8 +57,7 @@ inline int g_hookState = 0;                  // 0 not tried, 1 in, -1 off (misma
 // the table the hooks read (written on the frame thread, read wherever the game applies ops)
 inline std::atomic<bool> g_on{false};
 inline std::atomic<uint32_t> g_mask[8];
-inline std::atomic<int> g_sender{-1};
-inline std::atomic<DWORD> g_senderTid{0};
+inline thread_local int g_sender = -1;
 inline std::atomic<int> g_unknown{0};        // ops let through: sender not known (logged from the frame)
 struct Refusal { int player, area, kind; };
 inline SRWLOCK g_rlk = SRWLOCK_INIT;
@@ -95,15 +94,15 @@ inline int ReadU8(const void* p, int def) {
 // ---- the hooks
 template <int N> uintptr_t OnDispatch(void* net, void* site, void* peer, void* frame) {
     const int who = peer ? ReadI32((const uint8_t*)peer + 8, -1) : -1;
-    const int was = g_sender.load(); const DWORD wasTid = g_senderTid.load();
-    g_senderTid = GetCurrentThreadId(); g_sender = who;
+    const int was = g_sender;
+    g_sender = who;
     const uintptr_t r = g_origDispatch[N](net, site, peer, frame);
-    g_sender = was; g_senderTid = wasTid;
+    g_sender = was;
     return r;
 }
 inline bool OnApply(void* g, const void* op) {
     if (g_on.load() && op) {
-        const int who = g_senderTid.load() == GetCurrentThreadId() ? g_sender.load() : -1;
+        const int who = g_sender;
         const int area = ReadU8(op, -1), kind = ReadU8((const uint8_t*)op + 1, -1);
         if (who < 0 || area < 0) g_unknown++;
         else if (area <= 7 && !owners::Allowed(true, g_mask[area].load(), who)) {
