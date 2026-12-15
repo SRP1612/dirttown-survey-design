@@ -96,7 +96,7 @@ was.
 ### Known conflicts
 
 - **CAEG Smooth Grading** and **Road Stake Grades** (other people's mods) were made for the old game build. Keep them out of `<game folder>\mods\` until they are updated.
-- The experimental setting **`blades follow curves`** (off by default) hooks the same game code as CAEG Smooth Grading. With an updated CAEG installed, the two are chained: this mod handles road colours that have a curve, and CAEG handles the rest.
+- The experimental setting **`blades follow curves`** (on by default since the loop-roads build) hooks the same game code as CAEG Smooth Grading. With an updated CAEG installed, the two are chained: this mod handles road colours that have a curve, and CAEG handles the rest.
 
 ---
 

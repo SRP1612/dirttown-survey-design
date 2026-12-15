@@ -272,8 +272,8 @@ help = "Switches blades follow curves on / off while playing: the grade hold, th
 
 [[setting]]
 name = "blades follow curves"
-default = "off"
-help = "on: the game's grade hold (and grade grid) follow this mod's road curves (and bank) instead of the straight lines between sticks, for road colours with a fitted curve. Needs stakeout from = sticks. Pads and straight roads stay the game's."
+default = "on"
+help = "on (default): the game's grade hold (and grade grid) follow this mod's road curves (and bank) instead of the straight lines between sticks, for road colours with a fitted curve. Needs stakeout from = sticks. Pads and straight roads stay the game's. off: the game's straight lines between sticks everywhere (Numpad + switches while playing)."
 
 [[setting]]
 name = "bank percent"
