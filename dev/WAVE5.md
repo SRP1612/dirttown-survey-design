@@ -38,6 +38,7 @@ any play-test; housekeeping deletes done; split work into feature branches so it
 | 1 | `w5/hitch-log` | **Spike attribution:** on frames > 100 ms, write the mod's own per-layer and per-hook cost into the session/evidence log, so the hitches can be blamed or cleared at the first play-test. Unit test for the record format | inline | `session_stats.h`, `map_perf.h`, hook in `survey_design.cpp`, `evidence.py` reader | self |
 | 2 | `w5/closed-loop` | **Bring `closed-loop` onto main.** 3 unmerged commits from 2026-12-15 00:34-00:45 (loop roads, blades follow curves on by default, loop key without Shift), based on pre-Wave 1 `089a95e`, 14 files / +600. Rebase onto main, resolve against Waves 1-4, add tests. Then remove the `DT\sd-loop` worktree | inline | per the branch (`design_tools.h`, `mapview.h`, ...) | Claude Sonnet subagent (big merge) |
 | 3 | `w5/legend-locks` | **Legend shows locked colours** (open finding) | inline | `mapview.h` (legend) | self |
+| 3b | `w5/loop-load-guard` | **Loop review fixes** (`REVIEW_W5_LOOP.md`): R-LOOP-1 (no loop-order save before `g_pruneAt` clears after a load), R-LOOP-3 (no per-frame vector in LiveSticks' stale check), R-LOOP-4 (ramp direction on a loop: test + LP-10 note). Also the loop items of `REVIEW_R2_PLAYTEST.md` fix queue (a) | inline | `survey_design.cpp`, `loop.h`, `profile.h`, `mapview.h`, tests | self |
 | 4 | `w5/preflight-grid` | **Preflight spacing check: grid bucket** instead of O(n²). Acceptance: `test_dt_preflight.py` passes + a 50k-point case under 2 s | inline | `tools/dt_preflight.py`, its test | self |
 | 5 | `w5/profile-arc` | **Profile uses arc chainage** (matches volumes/overlay on curves). Acceptance: `profile_test` case on a curved road, profile chainage == `align.h` arc length within 1 cm at every sample; `mapview_test` all pass | Codex medium | `profile.h`, `align.h` (read), `mapview.h` axis text, `mod/tests/profile_test.cpp` | Claude main thread |
 | 6 | `w5/docs` | **Docs catch-up**, two Codex runs: (a) CHANGELOG `Unreleased` for Waves 1-4 + KEYS; (b) GUIDE sections: settings panel, Mouse4/5 + radial, CHECK DESIGN, PROFILE + ramp stretches, remaining cut/fill, grade completion, New Road/New Pad/snapping, drop-down toolbar, loop roads. UTF-8 only. No screenshots (need the game) | Codex medium | `CHANGELOG.md`, `docs/GUIDE.md`, `docs/KEYS.md`; don't touch code or `docs/images` | Claude reads diff |
@@ -51,9 +52,13 @@ any play-test; housekeeping deletes done; split work into feature branches so it
 
 1. **Confirmed findings from `untested-features-review`**: each fix gets its own branch, a rig/unit test that reproduces
    it first, then the fix. Group by file; `mapview.h` fixes run one after another.
+   **Answered 2026-12-15:** the ordered task list is in `gemini_app/untested-features-review.md` ## Verdict
+   (import vs locked colours first). Loop roads were not in that bundle.
 2. **Save I/O off the game thread** (if `io-hitch-audit` confirms `eg::Load/Save`, the FollowSave double read or
    SiteLoads): Codex, behind a setting `async save io` (default off), Claude review (threading). Also fix the cheap
    per-frame caches the audit confirms.
+   **Answered 2026-12-15:** see `gemini_app/io-hitch-audit.md` ## Verdict. Do 6.2e first (one-line `spikeMod`
+   double count, missing `costs.io` timers) so the HL hitch log blames I/O correctly before moving anything to a worker.
 3. **Map window:** resizable / full-screen, position and size saved (drop `NoSavedSettings` or save our own);
    collapsible left panel. Rig scenario for resize and reopen.
 4. **Bottom status bar:** snap mode, coordinates, elevation, grade under the cursor.

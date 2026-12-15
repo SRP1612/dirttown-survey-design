@@ -4,8 +4,10 @@ Usage:  python -I dev/gemini_app/pack.py <packet-id>
 
 Reads dev/gemini_app/<packet-id>.md, takes the globs from its ```files block
 (relative to the repo root) and writes dev/gemini_app/<packet-id>.bundle.txt:
-one UTF-8 text file with a header (commit, date, file list) and every file with
-line numbers, so Gemini's answers can cite path:line that match our tree.
+one UTF-8 text file: the packet's prompt (everything under its "## Prompt" heading)
+first, then a header (commit, date, file list) and every file with line numbers,
+so Gemini's answers can cite path:line that match our tree. Attach the bundle and
+type "Follow the instructions at the top of the attached file."
 Bundles are gitignored; rebuild before each send.
 """
 import glob
@@ -27,13 +29,22 @@ def files_block(text):
     return [ln.strip() for ln in m.group(1).splitlines() if ln.strip() and not ln.strip().startswith("#")]
 
 
+def prompt_text(text):
+    m = re.search(r"^## Prompt[^\n]*\n(.*)", text, re.S | re.M)
+    if not m:
+        sys.exit("packet has no '## Prompt' section")
+    return m.group(1).strip()
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     pid = sys.argv[1].removesuffix(".md")
     packet = os.path.join(HERE, pid + ".md")
     with open(packet, encoding="utf-8") as f:
-        globs = files_block(f.read())
+        text = f.read()
+    globs = files_block(text)
+    prompt = prompt_text(text)
 
     paths = []
     for g in globs:
@@ -55,7 +66,9 @@ def main():
     except Exception:
         commit = "unknown"
 
-    out = [f"BUNDLE for packet {pid}", f"repo: survey_design   commit: {commit}",
+    out = ["===== INSTRUCTIONS (read these first; the source files follow) =====", prompt, "",
+           "===== END OF INSTRUCTIONS =====", "",
+           f"BUNDLE for packet {pid}", f"repo: survey_design   commit: {commit}",
            f"built: {datetime.now():%Y-%m-%d %H:%M}", f"files ({len(paths)}):"]
     out += [f"  {p}" for p in paths]
     out.append("Each file below starts with '===== FILE: <path> =====' and every line is prefixed '<line>| '.")

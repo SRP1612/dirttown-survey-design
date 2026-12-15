@@ -12,7 +12,7 @@ Feeds: <wave / task this informs>
 # globs relative to the repo root, one per line
 ```
 
-## Prompt (paste everything below this line)
+## Prompt (pack.py puts everything below this line at the top of the bundle)
 
 You are reviewing part of a C++ mod for the game Dirt Town. The attached bundle contains the source, and every line has
 a number. Cite locations as `path:line` using those numbers. Do not guess at code that is not in the bundle.
