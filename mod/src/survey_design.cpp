@@ -4061,13 +4061,23 @@ static void OnFrame(uintptr_t site) {
     session::ramped = session::undone = false;
     OnFrameBody(site, &t1);
     const double t2 = perf::Now();
-    if (evidence::Enabled()) MeasureSession(prev ? t2 - prev : 0, t1 - t0, t2 - t1);
+    if (evidence::Enabled()) {
+        const double frame = prev ? t2 - prev : 0;
+        // Spike frames: the mod's per-layer and per-hook share, queued (no disk I/O on this thread).
+        if (session::hitches.Check(frame))
+            evidence::Event("hitch", session::hitches.Record(frame, t1 - t0, t2 - t1, session::window.scene));
+        MeasureSession(frame, t1 - t0, t2 - t1);
+        session::hitches.Sync();                                 // MeasureSession may have reset the cost counters
+    }
     perf::Frame(t1 - t0, t2 - t1);
 }
 static void OnFrameBody(uintptr_t site, double* drawStart) {
     Update(site);
     *drawStart = perf::Now();
-    mpown::Frame(ml, MOD, site, ml->KeyPressed(MOD, "group owners"));   // multiplayer: who may edit which group
+    {
+        session::Timer timer{session::costs.mp};
+        mpown::Frame(ml, MOD, site, ml->KeyPressed(MOD, "group owners"));   // multiplayer: who may edit which group
+    }
     MapMouse();                                                  // closed by the key: give the mouse back at once
     bool captured = false;
     {   // F8 (the game's debug dump): log the camera the overlay uses, to set against the dump's [camera] block
@@ -4092,7 +4102,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     MLImGui g;
     if (!ml->ImGui(&g)) return;
     paper::Begin(g);
-    FirstPerson(site);
+    { session::Timer timer{session::costs.fp}; FirstPerson(site); }
     if (g_world && h.design) {                                      // a click-through window, so fonts have one to push on
         ImGui::SetNextWindowPos(ImVec2(0, 0)); ImGui::SetNextWindowSize(ImVec2(1, 1)); ImGui::SetNextWindowBgAlpha(0);
         if (ImGui::Begin("##survey_design_world", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
@@ -4106,7 +4116,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     }
     g_map.timer = evidence::Enabled() ? mapview::LayerTimer{session::Now, &session::costs.ground,
         &session::costs.design, &session::costs.contours, &session::costs.tint} : mapview::LayerTimer{};
-    MapFrame(site, h);
+    { session::Timer timer{session::costs.map}; MapFrame(site, h); }
     if (session::guided) {
         const bool banked = std::any_of(g_bank.begin(), g_bank.end(), [](const auto& b) { return b.Banked(); });
         const bool trimmed = std::any_of(g_design.f.begin(), g_design.f.end(), stake::Trimmed);
