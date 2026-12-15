@@ -1,6 +1,6 @@
 # Packet: playtest-route
 
-Status: answered (2026-12-15; not yet checked against the docs)
+Status: applied (2026-12-15; Claude, branch w6/playtest-route: 5 of Gemini's 6 findings confirmed and fixed in TESTING / SCREENSHOTS, the route is dev/signoff/0.8.3-route.md, a draft Release 0.8.3 check is in TESTING)
 Model: Gemini Pro (Thinking). Deep Research: no
 Attach: playtest-route.bundle.txt
 Answer goes in: playtest-route.answer.md

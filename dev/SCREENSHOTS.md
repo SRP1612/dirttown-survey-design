@@ -287,7 +287,7 @@ These shots and F8 debug dumps cover the features added after the initial `v0.6.
 
 ## Next version (0.8.2): retakes and new shots
 
-Features from branch `features-0.9` (CHANGELOG `## 0.8.2`): #6 ramp part of a road (map RAMP group, Ctrl+click, `Num/`),
+Features from branch `features-0.9` (CHANGELOG `## 0.8.2`): #6 ramp part of a road (map `Ramp v` menu, Ctrl+Shift+click, `Num/`),
 #10 snap to a road edge (`Ctrl+Num4`), #11 banked curves in cut / fill colours (red cut / blue fill / green on grade;
 replaces the grey -> orange ribbon, same ribbon shape), #12 design vehicle + grades on the map (LAYERS > **Vehicle** /
 **Grades**, red ring on too-tight bends), #7 `undo steps`. Take these on the 0.8.2 build only, after the matching
@@ -308,9 +308,9 @@ GUIDE / index.html / Nexus links keep working; after a retake update its `[[imag
 | 28 | `images/hero_thumb.jpg` *(retake)* | **todo** | docs/index.html social preview | Same as 27, `1200x630`, no UI. |
 | 29 | `images/header_banner.jpg` *(retake)* | **todo** | docs/index.html header | Same as 27, `1920x480`, no UI; its note says "orange cross-bars". |
 | 30 | `images/header_1300x372.jpg` *(retake)* | **todo** | Nexus header | Same as 27, `1300x372`. |
-| 31 | `images/map_overview.jpg` *(retake)* | **todo** | §5 The map | The toolbar now has **Vehicle** and **Grades** in SHOW and a RAMP group after EDIT. Retake as shot 4 (EDIT off, legend with one `(hidden)` colour, Fit design), Vehicle and Grades off so the picture stays about the basics. |
-| 32 | `images/map_edit.jpg` *(retake)* | **todo** | §5 Editing on the map | EDIT row now followed by the RAMP group (Ramp from / Ramp to / Clear). Retake as shot 5 with a road stick selected so the RAMP buttons are active (not greyed). |
-| 33 | `images/map_cutfill_tint.jpg` *(check)* | **todo** | §6 Seeing cut and fill on the map | Shows the toolbar with the EDIT row on: retake only if the new SHOW / RAMP buttons show in the crop. Otherwise tick it as still right in the sign-off. |
+| 31 | `images/map_overview.jpg` *(retake)* | **todo** | §5 The map | The toolbar now has **Vehicle** and **Grades** in `LAYERS v` and a `Ramp v` menu after `Draw v` (0.8.3 one-row toolbar). Retake as shot 4 (EDIT off, legend with one `(hidden)` colour, Fit design), Vehicle and Grades off so the picture stays about the basics. |
+| 32 | `images/map_edit.jpg` *(retake)* | **todo** | §5 Editing on the map | The `Ramp v` menu (Ramp from / Ramp to / Clear) sits after `Draw v`. Retake as shot 5 with `DRAW > EDIT` on and a road stick selected so Ramp from / Ramp to are active (not greyed). |
+| 33 | `images/map_cutfill_tint.jpg` *(check)* | **todo** | §6 Seeing cut and fill on the map | Shows the toolbar with the EDIT row on: retake only if the `LAYERS v` / `Ramp v` buttons show in the crop. Otherwise tick it as still right in the sign-off. |
 | 34 | `images/map_stick_card.png` *(check)* | **todo** | §5 The selected-stick card | The card gained a VEHICLE row on bends and RISKY / TOO STEEP on TO PREV / TO NEXT (#12). If R3 is a bend or a leg is over 10 %, retake (a bend that fits the vehicle: no VEHICLE warning, or "widen x m" is fine). |
 | 35 | `images/gallery_pad_slope_cut.jpg` *(check)* | **todo** | §5 How pads take their shape / Nexus gallery | Its `-12%` leg label would now be amber with "RISKY" in the world (#12 grade colours, over `grade ok percent` 10). Retake or caption it; check `world_overlay.jpg` for legs over 10 % too. |
 
@@ -323,7 +323,7 @@ coloured: take it on the 0.8.2 build) and #20 `key_card.png` (Ctrl+Num4 row).
 
 | # | Target File | Status | Guide Section | What to Capture + F8 Dump Note |
 |---|---|---|---|---|
-| 36 | `images/ramp_range_map.png` | **todo** | §5 Ramping part of a road (RAMP) | Map with a marked ramp: FROM / TO on a road, orange band between, `From G2` / `To G5` buttons, the `RAMP G2 to G5` line under the map. |
+| 36 | `images/ramp_range_map.png` | **todo** | §5 Ramping part of a road (RAMP) | Map with a marked ramp: FROM / TO on a road, orange band between, the `Ramp: G2 > G5 v` button (menu items `From G2` / `To G5`), the `RAMP G2 to G5` line under the map. |
 | 37 | `images/ramp_after_world.jpg` | **todo** | §5 Ramping part of a road (RAMP) | Optional. World overlay after `Num/`: the legs between FROM and TO with one even grade label, the legs outside unchanged. |
 | 38 | `images/snap_edge_before.jpg` | **todo** | §5 Snap to a road edge (`Ctrl+Num4`) | A pad stick selected beside a curved road, before `Ctrl+Num4`. |
 | 39 | `images/snap_edge_after.jpg` | **todo** | §5 Snap to a road edge (`Ctrl+Num4`) | The same camera after `Ctrl+Num4`: the stick on the road's edge, the note naming edge / distance / height. |
@@ -335,8 +335,8 @@ coloured: take it on the 0.8.2 build) and #20 `key_card.png` (Ctrl+Num4 row).
 
 #### 36. `images/ramp_range_map.png`
 - **Guide section:** §5 *Ramping part of a road (RAMP)*
-- **Setup in game:** A road of 6-8 sticks with uneven heights (e.g. Green, some sticks raised with Num8 so the legs show different grades). Open the map (`Ctrl+M`), EDIT off, Curves on. Select G2, press **Ramp from**; select G5, press **Ramp to** (or Ctrl+click G2 then G5). Do **not** press Num/ yet.
-- **What must be on screen:** The toolbar with the RAMP group reading `From G2` / `To G5`, the orange squares and FROM / TO tags on G2 and G5, the orange band along the road between them, the line under the map `RAMP G2 to G5: Num/ grades the sticks between`, and the stick card of the selected stick.
+- **Setup in game:** A road of 6-8 sticks with uneven heights (e.g. Green, some sticks raised with Num8 so the legs show different grades). Open the map (`Ctrl+M`), EDIT off, Curves on. Select G2, `Ramp v` > **Ramp from**; select G5, `Ramp v` > **Ramp to** (or Ctrl+Shift+click G2 then G5). Do **not** press Num/ yet. Capture before Num/.
+- **What must be on screen:** The toolbar's `Ramp: G2 > G5 v` button (open the menu for `From G2` / `To G5` only if the shot needs it), the orange squares and FROM / TO tags on G2 and G5, the orange band along the road between them, the line under the map `RAMP G2 to G5: Num/ grades the sticks between`, and the stick card of the selected stick.
 - **Crop guidance:** Map window from the toolbar down to the footer line, zoomed so the whole road fills about two thirds of the width (~1200 px wide).
 
 #### 37. `images/ramp_after_world.jpg` (optional)
@@ -347,7 +347,7 @@ coloured: take it on the 0.8.2 build) and #20 `key_card.png` (Ctrl+Num4 row).
 
 #### 38-39. `images/snap_edge_before.jpg` / `images/snap_edge_after.jpg`
 - **Guide section:** §5 *Snap to a road edge (`Ctrl+Num4`)*
-- **Setup in game:** Only after TESTING SE0 has fixed the snap width (the stick's landing spot depends on it). A road with a bend (Curves on, the bend banked a few % so the edge height differs from the centre) and a pad colour with one stick 5-10 m outside the bend. World overlay on, Focus mode on the pad colour. Stand (or park) so the bend, its edge and the pad stick are all in view, slightly above.
+- **Setup in game:** The snap width (TESTING SE0) is still open: the owner's note there is "just pick one and we'll work it out over time", so the current code (`road half width`, 4 m) is what the shot shows. Take it now with the defaults and retake if the width changes (the stick's landing spot depends on it). A road with a bend (Curves on, the bend banked a few % so the edge height differs from the centre) and a pad colour with one stick 5-10 m outside the bend. World overlay on, Focus mode on the pad colour. Stand (or park) so the bend, its edge and the pad stick are all in view, slightly above.
 - **What must be on screen:** *Before:* the selected pad stick (circled) off the road, its post and mark. *After:* press `Ctrl+Num4` without moving the camera: the stick on the outside edge of the curve, the game's ghost lines redrawn, and the note naming the edge (left / right), distance and height.
 - **Crop guidance:** Full `16:9`, the same frame for both so they read as a pair (or crop both to the same ~1400x800 box). Same dump session; do not move the mouse between them.
 
@@ -359,7 +359,7 @@ coloured: take it on the 0.8.2 build) and #20 `key_card.png` (Ctrl+Num4 row).
 
 #### 41. `images/vehicle_turning_map.png`
 - **Guide section:** §5 *Design vehicle and grades*
-- **Setup in game:** After TESTING VM1-VM4 with the measured sizes in the build (or the ini overrides), `design vehicle = haul truck`. A road with one bend set tighter than the truck can drive (e.g. `Ctrl+Num2` down to R 6) and one bend that fits. Map open, LAYERS > **Vehicle** on; move the footprint to the tight bend so it lines up with the road, right-click to pin it; click the tight bend's stick so its card shows.
+- **Setup in game:** Held while TESTING VM2-VM4 (turning circle, grades) stay DEFERRED: the sizes in the build are spec-derived (VM1) and the `grade ok / max percent` values are first guesses. Shoot it only if you accept those numbers (retake after VM2-VM4), with the build's sizes (or the ini overrides), `design vehicle = haul truck`. A road with one bend set tighter than the truck can drive (e.g. `Ctrl+Num2` down to R 6) and one bend that fits. Map open, LAYERS > **Vehicle** on; move the footprint to the tight bend so it lines up with the road, right-click to pin it; click the tight bend's stick so its card shows.
 - **What must be on screen:** The blue footprint (axles, front arrow) and dashed turning circle, the label (`haul truck L x W m, R min x` / `turns in x m`, `(pinned)`), the red ring and `R 6.0 < x min` on the tight bend, no ring on the bend that fits, the stick card's red VEHICLE row, the line under the map.
 - **Crop guidance:** Map window cropped to the bends + the stick card (~1200x800). Readable label text matters more than the toolbar.
 
