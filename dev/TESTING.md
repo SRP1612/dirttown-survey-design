@@ -784,6 +784,7 @@ text cut off, pad settings only in the ini.
 - W4-02 — not yet tried in game: NEW ROAD / NEW PAD where the game refuses a point part-way (a stick 0.5 m away that the mod could not see): the planted points come back, the undo and redo history are untouched, and the message names any that could not be taken back.
 - W4-03 — not yet tried in game: open the radial menu on a stick, delete or move it from the map or another key, then pick an entry: it cancels with a message. In a design file (no live sticks) the radial menu does nothing.
 - W4-04 — not yet tried in game: click a text setting in SETTINGS and type with the numpad: no height typing, selection or edit keys fire.
+- W4-04b — not yet tried in game (`w5/imgui-context`): start the game and load a save with the slip hidden and no design (nothing of the mod on screen), then a save with sticks: no crash on the first frame; W4-04 still holds. (Before: `Update` read ImGui before the context was bound.)
 - W4-05 — not yet tried in game: change "design vehicle" in SETTINGS after using the map's vehicle button: the VEHICLE footprint follows the setting.
 - W4-06 — not yet tried in game: with volumes on, start an original-ground capture: the original cut/fill wait and restart when it finishes; the REFRESH button after changing the design remeasures or says why not.
 - W4-07 — not yet tried in game: UNFINISHED overlay on a huge design stays smooth; REMAINING cut/fill drop to 0 where the ground is within the tolerance.
