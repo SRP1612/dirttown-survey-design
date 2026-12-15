@@ -3,7 +3,15 @@
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
 Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 Waves 1-4 all merged on `main` (`6d02498`, incl. Wave 4 review fixes). **Installed: `6d02498`** (09:28, backup `backups\mods_survey_design-20261215-092840`). Nothing from Waves 1-4 tried in game yet.
 **Planning the next wave: read [NEXT_WAVE.md](NEXT_WAVE.md)** (lessons from Waves 1-4 and the candidate backlog).
-**No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12); task 3 `w5/legend-locks` merged (`9426d5b`; LL-1..4); `w5/loop-load-guard` merged (`0130214`; R-LOOP-1/3/4 + the loop rows of [REVIEW_R2_PLAYTEST.md](REVIEW_R2_PLAYTEST.md)). **Next: decide** whether the non-loop R2 fixes go ahead of Wave 5 task 4 (`w5/preflight-grid`); not started.
+**No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12); task 3 `w5/legend-locks` merged (`9426d5b`; LL-1..4); `w5/loop-load-guard` merged (`0130214`; R-LOOP-1/3/4 + the loop rows of [REVIEW_R2_PLAYTEST.md](REVIEW_R2_PLAYTEST.md)); `w5/imgui-context` merged (`df16bd4`; R2 #1, W4-04b). **Next: decide** whether the other non-loop R2 fixes (fix queue (b): #3, #4, #28, ...) go ahead of Wave 5 task 4 (`w5/preflight-grid`); not started.
+
+## 2026-12-15: ImGui context before Update (`df16bd4`, branch kept; worktree `DT\sd-imguictx`)
+
+- R2 #1: `Update` (TypeKeys, the typing check) read `ImGui::GetIO()` before the draw half's `paper::Begin` bound the
+  game's context (skipped entirely while nothing of the mod is on screen): a null context, likely a crash on the first
+  frame after a load. Now `BindImGui` runs at the top of `OnFrameBody` (unbinds when the loader has no ImGui);
+  `ImGuiWantsText` reads false with no context. Rig case in `playtest_integration.cpp` (crashes without the guard).
+- Checks on `df16bd4`: build OK; `run_tests.bat` 0 failed (mapview 542); `playtest_integration` RR4/RR5 pass. Not installed.
 
 ## 2026-12-15: loop load guard + R2 loop fixes (`0130214`, branch kept; worktree `DT\sd-loopguard` removed)
 
