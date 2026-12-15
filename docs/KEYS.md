@@ -12,16 +12,16 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Ctrl+PageDown | `radius down` | With no design, a smaller capture round you |
 | Ctrl+O | `show in world` | Show or hide the design drawn in the world |
 | Ctrl+I | `world detail` | Cycle the overlay's detail: focus on the selected colour, everything, stakes only, lines only |
-| Ctrl+M | `show map` | Open or close the map window (contours, design, curves, sticks; click a stick to select it, click empty map to select none; EDIT: drag to move, right-click to add (ADD TO picks the colour, or starts a new pad / road), Delete or middle-click to pull; FILES opens the output folder, CLEAR <colour> twice to remove a colour) |
+| Ctrl+M | `show map` | Open or close the map window (contours, design, curves, sticks; click a stick to select it, click empty map to select none; DRAW v > EDIT: drag to move, right-click to add (ADD TO picks the colour, or starts a new pad / road), Delete or middle-click to pull, CLEAR <colour> twice to remove a colour; FILE v > Files opens the output folder) |
 | Ctrl+B | `volumes` | Measure cut and fill of the design against the ground; again to hide or re-measure |
 | Ctrl+E | `export design` | Export the shown sticks or design (LandXML, PNEZD, sticks CSV) and a `.dtdesign` share file |
-| Ctrl+J | `import design` | Import the newest shared design from `<output folder>\import`: once to see what it holds, again within 10 s to plant it (or IMPORT on the map); Numpad 0 undoes it |
+| Ctrl+J | `import design` | Import the newest shared design from `<output folder>\import`: once to see what it holds, again within 10 s to plant it (or FILE v > Import on the map); Numpad 0 undoes it |
 | Numpad 9 | `next stake` | Next stake of the selected colour |
 | Numpad 7 | `previous stake` | Previous stake of the selected colour |
 | Numpad 1 | `next colour` | First stake of the next colour |
 | Numpad 3 | `nearest stake` | Stake nearest to you |
-| Mouse4 | `select target` | Tap to select the stick in view; hold for the radial editing menu, then release over an action |
-| Mouse5 | `clear target` | Clear the first-person target |
+| Mouse4 | `select target` | Tap to select the stick in view; hold for the radial editing menu, then release over an action (hold Shift on Radius or Bank to lower it) |
+| Mouse5 | `clear target` | Select no stake (the same as Numpad -) |
 | Shift+Mouse4 | `cycle target` | Cycle sticks in view |
 | Numpad - | `clear selection` | Select no stake (the slip, the world and the map highlight none); a click on empty map with EDIT off does the same |
 | Numpad 8 | `raise stake` | Raise the selected stick by the edit step |
@@ -55,7 +55,7 @@ On the map *(not yet tried in game)*:
 - With the map focused, Ctrl+Z undoes; Ctrl+Y or Ctrl+Shift+Z redoes.
 - While drawing a road or pad, Tab cycles snaps, Alt temporarily disables snapping, Backspace or right-click removes the last point, and Esc cancels. Double-click or Enter finishes a road.
 - With VEHICLE on, right-click pins or releases it (in EDIT use Shift+right-click). Ctrl+mouse wheel turns it and Ctrl+right-click lines it up with the road. The button beside VEHICLE picks the vehicle (click: next, right-click: previous).
-- Right-click a legend colour name to lock or unlock it for this session. Double-click its name to zoom to its sticks.
+- Right-click a legend colour name, or a stick's right-click menu, to lock or unlock its colour. Locks are kept per save (a guest's only for the session). Double-click a colour name to zoom to its sticks.
 
 The start state of blades follow curves and the banks' defaults are settings (`blades follow curves`, `bank percent`,
 `design speed kmh`, `bank max percent`, `bank runoff m` (0 = auto), `road width m`, see the player guide). The hold itself is the game's own **Hold grade** control.

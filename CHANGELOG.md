@@ -53,7 +53,7 @@
 
 ### Profile and ramp stretches
 
-- PROFILE shows original ground, current ground and proposed heights along a road. Select a stick from the chart and edit heights with undo. Chainage uses straight chords on curves, so it can differ from the curved overlay and volumes.
+- PROFILE shows original ground, current ground and proposed heights along a road. Select a stick from the chart and edit heights with undo. With road curves on, chainage is the arc length along the curved road (a loop returns to stick 1; a tie to another road can add a stretch before the first stick or past the last); with curves off it follows the straight chords.
 - Applied ramp stretches are kept per save in `<save>_ramps.txt`, shown on the profile and marked when edited since application. The next ramp starts from the last TO. A loop ramp does not cross the seam.
 
 ### Import preflight tool
