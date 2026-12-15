@@ -179,6 +179,19 @@ static void Header(const char* title) {
     printf("\n%s\n  %-34s %4s  %7s %7s %7s | %6s %6s %6s %6s %6s | %7s\n", title, "case", "n", "med ms", "p95", "max", "ground", "design", "contrs", "tint", "other", "vtx");
 }
 
+// every cell of the finished design grid against Surface::At (the reference, no row filtering) on the same ground grid
+static bool GridMatchesSurface(Rig& r, int* finite) {
+    bool matches = r.st.design.w && r.st.design.left == 0;
+    const vol::Ground ground = [&r](float x, float z, float* y) { double g; if (!r.st.ground.At(x, z, &g)) return false; *y = float(g); return true; };
+    for (size_t i = 0; i < r.st.design.Size(); ++i) {
+        vol::Hit hit; const bool got = r.st.surf.At(r.st.design.X(int(i % r.st.design.w)), r.st.design.Z(int(i / r.st.design.w)), ground, &hit);
+        const float actual = r.st.design.y[i];
+        if (got) { ++*finite; matches &= std::isfinite(actual) && actual == float(hit.y); }
+        else matches &= !std::isfinite(actual);
+    }
+    return matches;
+}
+
 // every layer on: what a player editing a road with the cut / fill tint sees
 static void AllOn(Rig& r) { r.Layers(true, true, true, 1, true); r.st.curves = true; r.st.unfinished = false; }
 
@@ -216,14 +229,8 @@ int main() {
         CHECKF(r.st.egSegs.size() > 200 && r.st.fgSegs.size() > 100 && r.st.cfSegs.size() > 50, "contours %zu / %zu / %zu", r.st.egSegs.size(), r.st.fgSegs.size(), r.st.cfSegs.size());
         CHECK(!r.Busy());
         // The completed grid drives tint: compare every cell against the same exact surface.
-        bool matches = r.st.design.w && r.st.design.left == 0; int finite = 0;
-        const vol::Ground ground = [&r](float x, float z, float* y) { double g; if (!r.st.ground.At(x, z, &g)) return false; *y = float(g); return true; };
-        for (size_t i = 0; i < r.st.design.Size(); ++i) {
-            vol::Hit hit; const bool got = r.st.surf.At(r.st.design.X(int(i % r.st.design.w)), r.st.design.Z(int(i / r.st.design.w)), ground, &hit);
-            const float actual = r.st.design.y[i];
-            if (got) { finite++; matches &= std::isfinite(actual) && actual == float(hit.y); }
-            else matches &= !std::isfinite(actual);
-        }
+        int finite = 0;
+        const bool matches = GridMatchesSurface(r, &finite);
         CHECKF(matches && finite > 0, "completed tint grid matches surface (%d finite samples)", finite);
         if (!g_quiet) printf("  settled after %d frames, %.1f ms of work in all\n", settleFrames, coldWork);
     }
@@ -324,6 +331,37 @@ int main() {
         const uint64_t oldHash = r.st.designHash;
         r.Settle();
         CHECK(!r.Busy() && r.st.designHash != oldHash && r.st.designHash == r.st.designNextHash);
+        // the persisted fill row (MapState::designRow) must not outlive the surface it was cut from: the edited surface's grid
+        // equals Surface::At cell for cell
+        int editFinite = 0;
+        const bool editMatches = GridMatchesSurface(r, &editFinite);
+        CHECKF(editMatches && editFinite > 0, "grid after the design edit matches the edited surface (%d finite samples)", editFinite);
+    }
+
+    // ---- 4. a fill cut off in the middle of a row, then the surface changes under it ------------------------------------
+    // The fill row is kept across frames (MapState::designRow). Zoomed in, the grid's first row is inside the design; one
+    // sample a frame leaves the fill in the middle of it, and the surface then gains a road along that very row: a row not
+    // re-cut for the new surface would not see it. The finished grid must still equal Surface::At cell for cell.
+    {
+        Rig r; AllOn(r); r.View(6, 0, 0); r.Settle();
+        r.st.designPerFrame = 1;
+        r.in.surfaceSig++;                                  // a new surface (same shape): a fresh grid, filled one sample a frame
+        int n = 0;
+        while (n < 20000 && !(r.st.designNext.left > 0 && r.st.designNext.next > 0 && !r.st.designRow.ids.empty() && r.st.designRowSurf == r.st.surfHash)) { r.Frame(); n++; }
+        CHECKF(n < 20000 && r.st.designNext.next < size_t(r.st.designNext.w), "fill is mid-way through its first row with primitives in it (%d frames)", n);
+        const uint64_t before = r.st.surfHash;
+        stake::Feature extra; extra.name = "extra road";           // a road along the very row the fill is cutting
+        const auto& g = r.st.designNext;
+        extra.pts = {{g.X(20), g.Z(0), 22.0}, {g.X(g.w - 20), g.Z(0), 22.0}};
+        r.sc.pj.d.f.push_back(extra);
+        r.in.surfaceSig++;
+        r.Frame();
+        CHECK(r.st.surfHash != before);
+        r.st.designPerFrame = 4000;
+        r.Settle();
+        int finite = 0;
+        const bool matches = GridMatchesSurface(r, &finite);
+        CHECKF(matches && finite > 0, "grid after the surface changed mid-row matches the new surface (%d finite samples)", finite);
     }
 
     // ---- budgets: only gross regressions (6 to 30 times the usual figures on a busy machine: other work running makes
