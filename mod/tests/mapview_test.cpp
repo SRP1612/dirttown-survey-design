@@ -101,10 +101,30 @@ struct Rig {
             }
         return false;
     }
+    // a toolbar button: on the toolbar itself, or in one of its drop-down menus (opened, the button clicked, closed again)
     bool Button(const char* label) {
-        if (!Hover(label)) return false;
-        Button(0, true); Button(0, false); Frame();
-        return true;
+        if (Hover(label)) { Button(0, true); Button(0, false); Frame(); return true; }
+        static const char* const menus[] = {"###mfile", "###mlay", "###mqty", "###mdraw", "###mramp"};
+        for (const char* m : menus) {
+            if (!Hover(m)) continue;
+            const ImVec2 at = ImGui::GetIO().MousePos;
+            Button(0, true); Button(0, false); Frame();  // opens the menu
+            const bool found = GImGui->OpenPopupStack.Size > 0 && HoverIn(GImGui->OpenPopupStack.back().Window, label);
+            if (found) { Button(0, true); Button(0, false); Frame(); }
+            Move(at); Button(0, true); Button(0, false); Frame(2);   // the menu's button closes it
+            if (found) return true;
+        }
+        return false;
+    }
+    bool HoverIn(ImGuiWindow* w, const char* label) {
+        if (!w) return false;
+        const ImGuiID id = w->GetID(label);
+        for (float y = w->Pos.y + 2; y < w->Pos.y + w->Size.y; y += 6)
+            for (float x = w->Pos.x + 2; x < w->Pos.x + w->Size.x; x += 6) {
+                Move(ImVec2(x, y));
+                if (GImGui->HoveredId == id) return true;
+            }
+        return false;
     }
 
     size_t Count(MapEvent::Kind k) const { size_t n = 0; for (auto& e : log) if (e.kind == k) n++; return n; }
@@ -557,8 +577,15 @@ static void TestVehicle() {
     CHECK(r.Button("dump truck >##vp"));
     CHECK(r.Count(MapEvent::Vehicle) == 1 && r.log.back().area == 2);
     r.Clear();
-    CHECK(r.Hover("dump truck >##vp"));
-    r.Button(1, true); r.Button(1, false); r.Frame();
+    CHECK(r.Hover("###mlay"));                          // the preset button is in the LAYERS menu
+    {
+        const ImVec2 at = ImGui::GetIO().MousePos;
+        r.Button(0, true); r.Button(0, false); r.Frame();
+        CHECK(GImGui->OpenPopupStack.Size > 0 && r.HoverIn(GImGui->OpenPopupStack.back().Window, "dump truck >##vp"));
+        r.Button(1, true); r.Button(1, false); r.Frame();
+        r.Move(at); r.Button(0, true); r.Button(0, false); r.Frame(2);
+        CHECK(GImGui->OpenPopupStack.Size == 0);
+    }
     CHECK(r.Count(MapEvent::Vehicle) == 1 && r.log.back().area == 0);
     r.in.vehicle = &turn::kPreset[5]; r.Clear(); r.Frame();   // the last wraps round to the first
     CHECK(r.Button("dozer >##vp"));
@@ -972,6 +999,13 @@ static void TestMultiSelect() {
     r.in.selected = 2; r.Clear(); r.Frame();
     r.Click(0, r.Px(20, 0));
     CHECK(r.st.multi.empty() && r.Count(MapEvent::Select) == 1 && r.log[0].stake == 1);
+    // a click on the empty map drops a multiple selection too (it used to keep st.multi, so the sticks came back)
+    r.in.selected = 0; r.Clear(); r.Frame();
+    r.Ctrl(true); r.Click(0, r.Px(40, 0)); r.Ctrl(false);
+    CHECK(r.st.multi.size() == 2);
+    r.in.selected = 2; r.Clear(); r.Frame();
+    r.Click(0, r.Px(10, 8));
+    CHECK(r.st.multi.empty() && r.Count(MapEvent::Select) == 1 && r.log[0].stake == size_t(-1));
     // another colour's stick joins (ids repeat per colour: (1, 1) is not (0, 1))
     r.in.selected = 0; r.Clear(); r.Frame();
     r.Ctrl(true); r.Click(0, r.Px(0, 20)); r.Ctrl(false);
