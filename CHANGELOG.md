@@ -35,8 +35,6 @@
   once the sticks between its ends are on the line (read back from the game) it is solid with a check mark and its
   grade. Every stick the ramp would move is labelled with its change. When any would move more than 3 m the first
   Num/ or APPLY only shows the plan; the second one (within 20 s) applies it.
-
-
 - Radius and bank changes are not on the undo stack.
 
 ### First-person target and radial menu
@@ -78,10 +76,9 @@
 - **Road edges along the whole road:** the edge lines (each in its cut / fill colour) now run along straights on roads of three or more sticks too,
   not only over banked curves, on the map and in the world.
 
-
 ### Fixes from reviews
 
-- Lock or unlock a colour from the legend right-click or stick menu. Locks prevent edits and last for the session only. The legend shows a padlock and LOCKED, including for empty locked colours.
+- Lock or unlock a colour by right-clicking its name in the legend (the stick menu can lock but not yet unlock). Locks prevent edits and last for the session only. The legend shows a padlock and LOCKED, including for empty locked colours.
 - Failed multi-stick planting rolls back without disturbing undo or redo. Radial picks resolve the stick again, and mod keys do not fire while ImGui text input is active. Changing the design vehicle setting clears the button selection.
 - Original cut and fill waits for capture; when no original snapshot is available it falls back to current ground; remaining volumes account for missing coverage. Snaps check join angles and are dropped if placement locks move the point away.
 - Loop order is kept while a load settles and through undo and CLEAR. The closing leg is drawn, profile stretches start at R1, loop data comes only from the save, exports contain each stick once and cross-slope wraps the seam. Loop keys respect edit permissions. Loop toggles are not undoable.
