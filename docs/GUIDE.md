@@ -87,7 +87,9 @@ Everything the mod writes goes into `<game folder>\mod_configs\survey_design\`, 
 | `share\` | Your exported designs, to send to other players |
 | `import\` | Designs other players sent you |
 | `civil3d\` | CAD / Civil 3D exports |
-| `site_data\` | Original-ground snapshots, plus each save's curve settings and multiplayer group owners |
+| `site_data\` | Original-ground snapshots, plus each save's bend radii, banks, loops, ramps, colour locks and multiplayer group owners (Section 8.2) |
+| `map_window.txt` | Where the map window sits, its size, full screen and the folded legend |
+| `evidence\` | Test records (`playtest mode`) and the hitch log; only when that setting is on |
 | `<game folder>\mod_configs\survey_design.ini` | Settings and key bindings (written on the first run) |
 
 **Upgrading from an older version:** versions 0.6.0 to 0.8.0 kept these files in the mod's own folder
@@ -385,7 +387,7 @@ Snaps include ends, sticks, midpoints, centrelines, road edges, curve rings, per
 | Small pad | A pad with fewer than 3 sticks |
 | Grades | A leg over `grade ok percent` (advisory) or `grade max percent` (warning) |
 
-The list keeps at most 40 findings of each kind and counts the rest in one summary line, so fix the first ones and check again.
+The list keeps at most 40 findings of each type (for example, 40 "Road ends near another road") and counts the rest in one summary line, so fix the first ones and check again.
 
 ### Road profile
 
@@ -1133,8 +1135,7 @@ When a guest tries to edit a colour they may not, the host's game drops the edit
 - **Ctrl+G** shows **`You are player N`** and a read-only view of the rules.
 - To see the host's rules: put the host's `<save>_owners.txt` in your `import\` folder and click **Read again**. The
   map legend then shows each colour's owners, e.g. `edit: host only` or `edit: host + 1, 3`.
-- The mod's own edit tools (numpad edits, map Edit, import, bake, Clear all, Move all, and the bend radius and bank keys) are off for guests: only the host edits.
-  <!-- 6.6A: radius/bank host-only gate (BendRadiusStep / BendBankStep / radial menu); 6.6D to confirm in the code -->
+- The mod's own edit tools (numpad edits, map Edit, import, bake, Clear all, Move all, loops, and the bend radius and bank keys, the first-person radial menu and the map's Radius and Bank buttons) are off for guests: only the host edits. A guest's radius, bank, ramp and lock settings are not written to disk. *(Not yet tried with two players.)*
 
 ### Current limitations
 
