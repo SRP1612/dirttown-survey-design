@@ -1057,9 +1057,13 @@ static void TestBoxSelect() {
     // Esc cancels a box in progress
     r.Shift(true);
     r.Move(r.Px(-5, -5)); r.Button(0, true); r.Move(r.Px(25, 5)); CHECK(r.st.box.on);
-    r.Press(ImGuiKey_Escape); CHECK(!r.st.box.on);
+    r.Press(ImGuiKey_Escape); CHECK(r.st.box.dead);       // cancelled, the button still down
+    // R2 #20: moving on with the left button held does not pan; letting go ends it
+    const double px0 = r.st.cx, pz0 = r.st.cz;
+    r.Move(r.Px(40, 15)); r.Move(Add(r.Px(40, 15), 80, 40));
+    CHECK(r.st.cx == px0 && r.st.cz == pz0);
     r.Button(0, false); r.Shift(false);
-    CHECK(r.st.multi.empty());
+    CHECK(r.st.multi.empty() && !r.st.box.on);
 }
 
 static void TestMultiDrag() {

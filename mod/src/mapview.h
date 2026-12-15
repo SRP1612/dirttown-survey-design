@@ -235,6 +235,8 @@ struct StickDrag {
 // Shift+drag on the empty map: the box select
 struct BoxDrag {
     bool on = false, moved = false, add = false;         // held; past the threshold; with Ctrl: added to the selection
+    bool dead = false;                                   // cancelled (Esc / right-click) with the left button still down: no pan
+                                                         // until it is let go (R2 #20), as StickDrag::dead
     ImVec2 from{0, 0};                                   // where it began (screen)
 };
 
@@ -2606,7 +2608,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         ImVec2 boxTo = mouse;
         if (st.box.on) {
             const bool let = ImGui::IsMouseReleased(0);
-            if (ImGui::IsMouseClicked(1) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || !ImGui::IsMousePosValid()) { st.box = BoxDrag(); }
+            if (st.box.dead) { if (let || !io.MouseDown[0]) st.box = BoxDrag(); }   // cancelled: held until the button goes up
+            else if (ImGui::IsMouseClicked(1) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || !ImGui::IsMousePosValid()) {
+                st.box = BoxDrag();
+                if (io.MouseDown[0]) { st.box.on = true; st.box.dead = true; }
+            }
             else if (!active && !let) st.box = BoxDrag();    // the button went up unseen
             else {
                 if (!st.box.moved && io.MouseDragMaxDistanceSqr[0] > 16 * k * k) { st.box.moved = true; st.follow = false; }
@@ -3569,7 +3575,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 Tag(dl, ImVec2(m.x + 14 * k, m.y + 14 * k), kInk, t, taken, true);
             }
         }
-        if (st.box.on && st.box.moved) {                   // the selection box
+        if (st.box.on && st.box.moved && !st.box.dead) {   // the selection box
             const ImVec2 p0(std::min(st.box.from.x, boxTo.x), std::min(st.box.from.y, boxTo.y)), p1(std::max(st.box.from.x, boxTo.x), std::max(st.box.from.y, boxTo.y));
             dl->AddRectFilled(p0, p1, Col(kRampMark, 0.12f));
             Dashed(dl, p0, ImVec2(p1.x, p0.y), kInk, Px(1.5f), 6 * k, 4 * k); Dashed(dl, ImVec2(p1.x, p0.y), p1, kInk, Px(1.5f), 6 * k, 4 * k);
