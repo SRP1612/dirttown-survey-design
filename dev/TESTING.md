@@ -35,13 +35,13 @@ percent` (10), `grade max percent` (15). New key: `snap to edge` (Ctrl+Num4). Nu
 (`undo edit`) change what they do; the map gets a RAMP group and SHOW > Vehicle / Grades.
 
 ## 0.8.2 step 1: build and unit tests
-- [x ] FB1. (build part done 2026-12-14 on the game PC: MSVC /W3 clean, no warnings; `install` NOT done, so the
+- [x] FB1. (build part done 2026-12-14 on the game PC: MSVC /W3 clean, no warnings; `install` NOT done, so the
       game keeps 0.8.1 for its release check) `mod\build.bat` (MSVC) builds with no errors or new warnings: the first MSVC build of ramp.h, edgesnap.h,
       cutfill.h, turn.h, undo.h and the mapview.h `(long long)(x)` fix. Then `mod\build.bat install` with the game
       closed.
 - [x] FB2. (2026-12-14, game PC, MSVC, after the review fixes) `mod\tests\run_tests.bat` passes: every `== <name>_test` line, new ones included (ramp_test,
       edgesnap_test, cutfill_test, turn_test, undo_test), then the mapview test.
-- [x ] FB3. Start the game, load Flower Hill: `modloader.log` has the `survey_design ... on game build` startup line
+- [x] FB3. Start the game, load Flower Hill: `modloader.log` has the `survey_design ... on game build` startup line
       and no new errors; the slip (Ctrl+U), key card (Num.) and map (Ctrl+M) open as before.
 
 ## 0.8.2 step 2: the machines and grades (#12) - sizes done from the game's files; the rest DEFERRED
@@ -73,38 +73,38 @@ percent` (10), `grade max percent` (15). New key: `snap to edge` (Ctrl+Num4). Nu
 
 ## 0.8.2 step 3: design vehicle and grades on the map (#12)
 Uses the presets as built (the game's machine sizes).
-- [ ] VM5. **Scale bar.** Zoom in and out: the bar under the map always shows a round length (1, 2, 5, 10, 20, 50
+- [x] VM5. **Scale bar.** Zoom in and out: the bar under the map always shows a round length (1, 2, 5, 10, 20, 50
       ... m) and is never longer than about 160 px. It agrees with the tape (two sticks a known distance apart).
-- [ ] VM6. **Vehicle** (SHOW row): a blue footprint (axles, a front arrow) and a dashed circle follow the cursor,
+- [x] VM6. **Vehicle** (SHOW row): a blue footprint (axles, a front arrow) and a dashed circle follow the cursor,
       labelled e.g. "haul truck 8.0 x 2.9 m, R min 7.0" and "turns in 14.6 m". Near a road it lines up with the
       road (curves too). Off the map it sits on you, facing your way. The line under the map describes it.
-- [ ] VM7. **Pin and turn.** Right-click pins it (label says "(pinned)"); the mouse moves freely; right-click again
+- [x] VM7. **Pin and turn.** Right-click pins it (label says "(pinned)"); the mouse moves freely; right-click again
       lets it go. Ctrl+wheel turns it 15 degrees a notch and does not zoom; the wheel alone still zooms. A
       right-drag still pans and does not pin. In EDIT a right-click still adds a stick (no pin).
-- [ ] VM7a. **Back to the road.** Ctrl+wheel the vehicle round: the line under the map adds "Ctrl+right-click
+- [x] VM7a. **Back to the road.** Ctrl+wheel the vehicle round: the line under the map adds "Ctrl+right-click
       follows the road again". Ctrl+right-click: it lines up with the nearest road again and the note goes. Pinned
       and turned: Ctrl+right-click lines it up but it stays where it is pinned. Pin, then right-click to let it go:
       it still follows the roads (pinning no longer freezes its heading).
-- [ ] VM7b. **Pin in EDIT.** EDIT and VEHICLE on: Shift+right-click pins it (no new stick), again lets it go, also
+- [x] VM7b. **Pin in EDIT.** EDIT and VEHICLE on: Shift+right-click pins it (no new stick), again lets it go, also
       with the cursor on a stick. Ctrl+wheel and Ctrl+right-click turn / line it up, no stick changes. A plain
       right-click still adds a stick. The EDIT line under the map names Shift+right-click.
-- [ ] VM8. **Settings.** `design vehicle` = loader / excavator / 2 / dump: the label and sizes change within a
+- [x] VM8. **Settings.** `design vehicle` = loader / excavator / 2 / dump: the label and sizes change within a
       second. `vehicle length m = 12`: the footprint gets longer; back to 0: the preset's size again. Excavator and
       `dozer` (6): "turns on the spot", no axles, two track lines; the dozer is 4.1 m wide (its blade).
-- [ ] VM8a. **Vehicle button.** The button beside VEHICLE says e.g. HAUL TRUCK >. Click: DUMP TRUCK, LOADER ...
+- [x] VM8a. **Vehicle button.** The button beside VEHICLE says e.g. HAUL TRUCK >. Click: DUMP TRUCK, LOADER ...
       DOZER, then back to HAUL TRUCK; right-click goes back one. The footprint, labels, red bend rings and the stick
       card change at once, a toast names it, and `design vehicle` in mod_configs\survey_design.ini now holds it (kept
       after a restart). Edit the ini to another preset: the map follows within a second. With `vehicle length m = 12`
       every preset picked is 12 m long.
-- [ ] VM9. **Too-tight bends.** A road bend with curve radius 6 (Ctrl+Num2) and the haul truck: a red ring and
+- [defer] VM9. **Too-tight bends.** A road bend with curve radius 6 (Ctrl+Num2) and the haul truck: a red ring and
       "R 6.0 < 7.0 min" on the map; the stick card has VEHICLE "R 6.0 under the haul truck's 7.0: too tight" (red).
       In the world (Ctrl+O, the road focused) the bend's label is red with "< R min 7.0". Radius 15: no flag; the
       card says "widen 0.2 m for the haul truck" (its hinge sits forward, so the rear still cuts in).
       `design vehicle = loader`: no widening (hinge in the middle).
-- [ ] VM10. **Grades** (SHOW row): road and pad legs get a green / amber / red band under the line and their grade
+- [defer] VM10. **Grades** (SHOW row): road and pad legs get a green / amber / red band under the line and their grade
       ("+6.0%") when long enough on screen. Raise a stick (Num8) until a leg passes 10 %: amber; past 15 %: red.
       The stick card's TO PREV / TO NEXT rows say RISKY / TOO STEEP in that colour.
-- [ ] VM11. **World labels** (Ctrl+O): a leg's "20.0 m +6.0%" label stays white up to `grade ok percent`, then
+- [defer] VM11. **World labels** (Ctrl+O): a leg's "20.0 m +6.0%" label stays white up to `grade ok percent`, then
       amber with "RISKY", red with "TOO STEEP" over `grade max percent`. Changing either setting moves the bands
       within a second (map and world).
 
@@ -165,7 +165,7 @@ dug, part not.
       ground is above the bank surface it is red, below it blue, within 3 cm green. Deeper cut or fill = darker red
       or blue; past 30 cm it stops getting darker. Compare the shades with the game's own grade grid (G) on the
       same spot and note any that read wrong (the RGB values are guesses).
-- [ ] BC2. Each bar has two halves: a bar can be red on the high side and blue on the low side. The labels
+- [x] BC2. (2026-12-14, from the F8 dump 193901 screenshot: red / blue halves and "<- high side  bank 11%  R 30") Each bar has two halves: a bar can be red on the high side and blue on the low side. The labels
       (`level`, `full bank`, `bank 6%  R 25  high side ->`) keep their orange colour.
 - [ ] BC3. Dig or fill under the ribbon with a machine: the colour follows within about a quarter second. With
       `blades follow curves` on (Num+) and the game's Hold grade on, grade through the bend until the slip says ON
