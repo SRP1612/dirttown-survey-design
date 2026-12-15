@@ -1,4 +1,4 @@
-﻿#include "../src/colour_locks.h"
+#include "../src/colour_locks.h"
 #include <cstdio>
 int main() {
     for (unsigned mask = 0; mask < 256; ++mask)
