@@ -777,10 +777,16 @@ inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, doub
         const vol::Ground ground = [&st](float x, float z, float* y) { double g; if (!st.ground.At(x, z, &g)) return false; *y = float(g); return true; };
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::duration<double, std::milli>(st.designMs);
         int budget = map_perf::Budget(st.designPerFrame, st.detail);
+        vol::Surface::Row row;
+        bool first = true;
         do {
             st.designNext.Fill(1, [&](double x, double z) {
                 vol::Hit hit;
-                if (!st.surf.At(x, z, ground, &hit)) return std::numeric_limits<float>::quiet_NaN();
+                if (first || row.z != z) {
+                    st.surf.PrepareRow(z, row);
+                    first = false;
+                }
+                if (!st.surf.AtRow(x, row, ground, &hit)) return std::numeric_limits<float>::quiet_NaN();
                 return float(hit.y);
             });
         } while (--budget > 0 && st.designNext.left && std::chrono::steady_clock::now() < deadline);

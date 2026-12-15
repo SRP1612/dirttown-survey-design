@@ -114,18 +114,51 @@ public:
 
     // the design at any point, side slopes included (they need the ground); false = off the design
     bool At(double x, double z, const Ground& ground, Hit* h) const {
+        return Sample(x, z, ground, h, all_);
+    }
+
+    // Grid fills scan left to right. Keep only primitives that can reach this row,
+    // in design order so equal-distance ties resolve exactly as in At().
+    struct Row {
+        double z = 0;
+        std::vector<int> ids, nearby;
+    };
+    void PrepareRow(double z, Row& row) const {
+        row.z = z;
+        row.ids.clear();
+        for (int id : all_) {
+            const auto& pm = prim_[id];
+            const double margin = Margin(pm.pad);
+            if (z >= pm.z0 - margin && z <= pm.z1 + margin) row.ids.push_back(id);
+        }
+    }
+    bool AtRow(double x, Row& row, const Ground& ground, Hit* h) const {
+        row.nearby.clear();
+        for (int id : row.ids) {
+            const auto& pm = prim_[id];
+            const double margin = Margin(pm.pad);
+            if (x >= pm.x0 - margin && x <= pm.x1 + margin) row.nearby.push_back(id);
+        }
+        return Sample(x, row.z, ground, h, row.nearby);
+    }
+
+private:
+    // Include PadTop's bounding-box tolerance and round outward at shoulder ties.
+    double Margin(bool pad) const {
+        return (Slopes() ? p_.maxReach : 0) + (pad ? 0.01 : p_.roadHalf) + 1e-8;
+    }
+    bool Sample(double x, double z, const Ground& ground, Hit* h, const std::vector<int>& ids) const {
         *h = Hit();
-        if (Top(x, z, all_.data(), all_.size(), &h->feature, &h->y)) return true;
+        if (Top(x, z, ids.data(), ids.size(), &h->feature, &h->y)) return true;
         Edge e;
         float g;
         size_t n = 0;
-        if (!Slopes() || !NearestEdge(x, z, all_.data(), all_.size(), &e) || !Read(ground, x, z, &g, &n)) return false;
+        if (!Slopes() || !NearestEdge(x, z, ids.data(), ids.size(), &e) || !Read(ground, x, z, &g, &n)) return false;
         if (!Batter(e, g, ground, &n, &h->y)) return false;
         h->feature = e.feature; h->slope = true; h->out = e.d;
         return true;
     }
 
-private:
     friend class Job;
     struct Prim {
         bool pad; int feature; size_t seg;              // seg: a road's segment pts[seg]..pts[seg + 1]
