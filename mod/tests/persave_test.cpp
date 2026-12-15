@@ -25,6 +25,19 @@ int main() {
         CHECK(e.path == "C:\\x/saves/flower_hill.8.save" && e.wrote);
         CHECK(LastSave(std::string(load) + wrote + menu).path.empty());
         CHECK(LastSave("site 'Flower Hill' loaded in 9 ms\n").path.empty());
+        // read on in pieces (the mod reads only what the game appended): the same as reading it whole
+        const std::string all = std::string(menu) + load + wrote + "tick 9 stick 3\n" + menu + load + "tick 12\n";
+        for (size_t cut1 = 0; cut1 <= all.size(); cut1++) {
+            if (cut1 && all[cut1 - 1] != '\n') continue;            // pieces end at a line's end
+            for (size_t cut2 = cut1; cut2 <= all.size(); cut2++) {
+                if (cut2 && all[cut2 - 1] != '\n') continue;
+                Event p = LastSave(all.substr(0, cut1), Event());
+                p = LastSave(all.substr(cut1, cut2 - cut1), p);
+                p = LastSave(all.substr(cut2), p);
+                const Event whole = LastSave(all);
+                CHECK(p.path == whole.path && p.wrote == whole.wrote);
+            }
+        }
     }
     {   // when to switch
         Event none, b7{"x/flower_hill.7.save", false}, w8{"x/flower_hill.8.save", true}, w7{"x/flower_hill.7.save", true};

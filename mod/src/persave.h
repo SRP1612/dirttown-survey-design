@@ -37,8 +37,9 @@ inline bool Seed(const std::string& save, bool have, bool legacy) { return !save
 
 // the save in play by the log: the last load or write since the menu (path "" = none: a new game, or the menu)
 struct Event { std::string path; bool wrote = false; };
-inline Event LastSave(const std::string& text) {
-    Event ev; size_t pos = 0;
+// ev: the event before text (the log read so far), so a growing log can be read on from where it was
+inline Event LastSave(const std::string& text, Event ev) {
+    size_t pos = 0;
     while (pos < text.size()) {
         size_t e = text.find('\n', pos); if (e == std::string::npos) e = text.size();
         const std::string l = text.substr(pos, e - pos); pos = e + 1;
@@ -50,6 +51,7 @@ inline Event LastSave(const std::string& text) {
     while (!ev.path.empty() && (ev.path.back() == '\r' || ev.path.back() == ' ')) ev.path.pop_back();
     return ev;
 }
+inline Event LastSave(const std::string& text) { return LastSave(text, Event()); }
 
 // What to do when the log is read again. site: the log's site key ("site" = not known: the menu, or not yet logged);
 // at / atSave: the site and save the files in use belong to (at "" = none yet).

@@ -148,7 +148,7 @@ static std::string RelSource(std::string p) {
     const size_t k = lo.rfind("/sites/");
     return k == std::string::npos ? std::string() : lo.substr(k + 7);
 }
-static std::string NewestLog() {
+static std::string NewestLogScan() {
     wchar_t app[MAX_PATH]; if (!GetEnvironmentVariableW(L"APPDATA", app, MAX_PATH)) return "";
     std::wstring best; FILETIME bt = {};
     WIN32_FIND_DATAW a; std::wstring root = std::wstring(app) + L"\\Dirt Town\\";
@@ -165,18 +165,52 @@ static std::string NewestLog() {
     FindClose(ha);
     return U8(best.c_str());
 }
-static SiteInfo ReadSite() {
-    SiteInfo si;
-    std::string path = NewestLog();
-    HANDLE h = CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return si;
-    std::string text; char buf[65536]; DWORD got = 0;
-    while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) text.append(buf, got);
+// the scan above walks every account's log folder: at most every 2 s (a new run's log is seen within 2 s)
+static SRWLOCK g_logLk = SRWLOCK_INIT;
+static std::string NewestLog() {
+    static std::string path; static ULONGLONG next = 0;
+    AcquireSRWLockExclusive(&g_logLk);
+    const ULONGLONG now = GetTickCount64();
+    if (now >= next || path.empty()) { path = NewestLogScan(); next = now + 2000; }
+    std::string r = path;
+    ReleaseSRWLockExclusive(&g_logLk);
+    return r;
+}
+// The newest log's text, read once and then only what the game appended since (it was read whole, several times
+// every 2 s, on the game thread). A new log, or a shorter one (rewritten), is read from its start. fn runs on it
+// under the lock with the text and its generation (a new one each time the text starts again); false when the log
+// cannot be opened.
+template <class Fn> static bool WithLogText(Fn&& fn) {
+    static std::string file, text; static unsigned gen = 0;
+    const std::string path = NewestLog();
+    AcquireSRWLockExclusive(&g_logLk);
+    HANDLE h = path.empty() ? INVALID_HANDLE_VALUE
+             : CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) { ReleaseSRWLockExclusive(&g_logLk); return false; }
+    LARGE_INTEGER size{}; GetFileSizeEx(h, &size);
+    if (path != file || size.QuadPart < (LONGLONG)text.size()) { file = path; text.clear(); gen++; }
+    if (size.QuadPart > (LONGLONG)text.size()) {
+        LARGE_INTEGER p; p.QuadPart = (LONGLONG)text.size(); SetFilePointerEx(h, p, nullptr, FILE_BEGIN);
+        char buf[65536]; DWORD got = 0;
+        while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) text.append(buf, got);
+    }
     CloseHandle(h);
-    int w = 0, hh = 0, cx = 0, cz = 0, nx = 0; double cell = 0; bool rect = false; long long seeds = 0; std::string src;
-    size_t pos = 0;
-    while (pos < text.size()) {
-        size_t e = text.find('\n', pos); if (e == std::string::npos) e = text.size();
+    fn(text, gen);
+    ReleaseSRWLockExclusive(&g_logLk);
+    return true;
+}
+// Read on from where the last call stopped (complete lines only); the parse state carries over.
+static SiteInfo ReadSite() {
+    struct St { unsigned gen = ~0u; size_t pos = 0; SiteInfo si; int w = 0, hh = 0, cx = 0, cz = 0, nx = 0; double cell = 0;
+                bool rect = false; long long seeds = 0; std::string src; };
+    static St st;
+    SiteInfo out;
+    WithLogText([&](const std::string& text, unsigned gen) {
+    if (st.gen != gen) st = St{gen};
+    SiteInfo& si = st.si; int& w = st.w; int& hh = st.hh; int& cx = st.cx; int& cz = st.cz; int& nx = st.nx; double& cell = st.cell;
+    bool& rect = st.rect; long long& seeds = st.seeds; std::string& src = st.src;
+    size_t pos = st.pos, e;
+    while ((e = text.find('\n', pos)) != std::string::npos) {
         std::string l = text.substr(pos, e - pos); pos = e + 1;
         while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
         size_t k;
@@ -201,7 +235,9 @@ static SiteInfo ReadSite() {
             rect = false; cell = 0; nx = 0; seeds = 0; src.clear();
         }
     }
-    return si;
+    st.pos = pos; out = si;
+    });
+    return out;
 }
 // A count of "site '<name>' loaded" lines written to the game's log since the mod started (the menu is site 'start').
 // The game can reuse the site's memory for the next map, so a new pointer alone misses "back to the menu, new game".
@@ -235,22 +271,17 @@ static unsigned SiteLoads() {
     return loads;
 }
 // the save the game has open: the last "save: loaded ... from <path>" or "save: wrote <path> at" in the newest log
-// (persave::LastSave); cached by the log's path, size and write time
+// (persave::LastSave), read on from where the last call stopped (complete lines only)
 static persave::Event LogSave() {
-    static std::string file; static ULONGLONG size = ~0ull; static FILETIME t{}; static persave::Event ev;
-    const std::string path = NewestLog();
-    WIN32_FILE_ATTRIBUTE_DATA fa{};
-    if (path.empty() || !GetFileAttributesExW(W(path).c_str(), GetFileExInfoStandard, &fa)) return persave::Event();
-    const ULONGLONG sz = (ULONGLONG(fa.nFileSizeHigh) << 32) | fa.nFileSizeLow;
-    if (path == file && sz == size && CompareFileTime(&t, &fa.ftLastWriteTime) == 0) return ev;
-    HANDLE h = CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return persave::Event();
-    std::string text; char buf[65536]; DWORD got = 0;
-    while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) text.append(buf, got);
-    CloseHandle(h);
-    ev = persave::LastSave(text);
+    static unsigned s_gen = ~0u; static size_t s_pos = 0; static persave::Event s_ev;
+    persave::Event ev;
+    if (!WithLogText([&](const std::string& text, unsigned gen) {
+            if (gen != s_gen) { s_gen = gen; s_pos = 0; s_ev = persave::Event(); }
+            const size_t end = text.rfind('\n');
+            if (end != std::string::npos && end + 1 > s_pos) { s_ev = persave::LastSave(text.substr(s_pos, end + 1 - s_pos), s_ev); s_pos = end + 1; }
+            ev = s_ev;
+        })) return persave::Event();
     if (ev.path.rfind("<home>", 0) == 0) { wchar_t up[MAX_PATH]; if (GetEnvironmentVariableW(L"USERPROFILE", up, MAX_PATH)) ev.path = U8(up) + ev.path.substr(6); }
-    file = path; size = sz; t = fa.ftLastWriteTime;
     return ev;
 }
 static std::string CurrentSave() { return LogSave().path; }
@@ -415,6 +446,7 @@ static void WriteGrid(Grid g) {
 static uintptr_t g_site = 0; static ULONGLONG g_siteSince = 0;   // when this site was loaded
 static double g_anchorX = 0, g_anchorZ = 0; static bool g_anchor = false;
 static eg::Job g_eg; static std::string g_egFile; static bool g_egOn = false, g_egLoaded = false;   // the original ground
+static unsigned g_egRev = 0;                                // bumped when LoadEg swaps the grid in (the HUD caches its coverage)
 static bool OriginalGround(uintptr_t site, float x, float z, float* y);
 static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* out);
 static void WriteAsync(Grid g);
@@ -554,6 +586,27 @@ static void BuildProjection() {
     for (auto& ft : g_proj.d.f) for (auto& q : ft.pts) { mix(q.x); mix(q.z); mix(q.y); }
     g_projSig = h;
 }
+// everything BuildAlignments / BuildProjection read: the design, the curve and bank settings, the chosen radii and
+// banks. Both rebuild only when it changes (they ran every frame: up to a few ms on a big site).
+static uint64_t g_geomRev = 0;                             // counts rebuilds of g_align / g_bank / g_proj
+static uint64_t GeomSig() {
+    uint64_t h = 1469598103934665603ull;
+    auto mixb = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)p)[i]; h *= 1099511628211ull; } };
+    auto mixd = [&](double v) { mixb(&v, sizeof v); };
+    auto mixi = [&](uint64_t v) { mixb(&v, sizeof v); };
+    mixi(g_design.f.size());
+    for (auto& ft : g_design.f) {
+        mixi(ft.name.size()); mixb(ft.name.data(), ft.name.size());
+        mixi(ft.pad); mixi(uint64_t(int64_t(ft.area))); mixi(ft.ring); mixi(ft.pts.size()); mixi(ft.tri.size());
+        for (auto& q : ft.pts) { mixd(q.x); mixd(q.z); mixd(q.y); mixi(uint64_t(int64_t(q.n))); mixi(q.id); mixd(q.r); mixd(q.b); }
+        for (auto& t : ft.tri) mixb(t.data(), sizeof t);
+    }
+    mixi(g_curves); mixd(g_curveSpacing); mixd(g_curveR);
+    mixd(g_bankPct); mixd(g_speed); mixd(g_eMax); mixd(g_bankRunoff); mixd(g_bankTan); mixd(g_roadWidth);
+    mixi(g_radius.size()); for (auto& [k, v] : g_radius) { mixi(k); mixd(v); }
+    mixi(g_bankE.size()); for (auto& [k, v] : g_bankE) { mixi(k); mixd(v); }
+    return h;
+}
 // the proposed height of feature f at (x, z): a curved road's banked surface, else the game's own (live sticks)
 static bool ProposedHeight(size_t f, double x, double z, double* y);
 // "blades follow curves" (bladehook.h): the grade hold takes the curved, banked road surface (bank.h)
@@ -565,32 +618,47 @@ enum FollowState { kFollowOff, kFollowNoLive, kFollowNoBuild, kFollowNoCurve, kF
 static FollowState g_followState = kFollowOff; static int g_followN = 0;
 static void PublishBlade() {
     bool& toldLive = g_toldLive; bool& toldBuild = g_toldBuild; static ULONGLONG nextLog = 0;
+    static uint64_t s_key = 0; static bool s_have = false;    // what the published snapshot was made from
+    const int wasN = g_followN;                               // the curved colours in the published snapshot
     g_followState = kFollowOff; g_followN = 0;
-    if (!g_follow) { blade::g_on.store(false); blade::Publish(nullptr); return; }
+    if (!g_follow) { if (s_have || blade::g_on.load()) { blade::g_on.store(false); blade::Publish(nullptr); s_have = false; } return; }
     if (!g_live || !g_areas || !gfn::Sane(g_areas)) {
-        g_followState = kFollowNoLive;
+        g_followState = kFollowNoLive; s_have = false;
         blade::g_on.store(false); blade::Publish(nullptr);
         if (!toldLive) { toldLive = true; Say("Blades follow curves: needs stakeout from = sticks (the game's live sticks)"); }
         return;
     }
     if (!blade::Install(ml, MOD)) {
-        g_followState = kFollowNoBuild;
+        g_followState = kFollowNoBuild; s_have = false;
         blade::g_on.store(false); blade::Publish(nullptr);
         if (!toldBuild) { toldBuild = true; Say("Blades follow curves: off on this game build (the log says why)"); }
         return;
     }
-    auto sn = std::make_shared<blade::Snap>(); sn->g = g_areas - 0x1610;
-    int n = 0;
-    for (size_t i = 0; i < g_align.size() && i < g_bank.size(); i++) {
-        const auto& al = g_align[i];
-        if (al.area < 0 || al.area > 7 || al.feature >= g_design.f.size() || g_design.f[al.feature].pad) continue;
-        bank::Surface bs = g_bank[i];                            // each bend its own bank
-        if (!bs.Curved()) continue;                              // straight roads stay the game's (or another mod's)
+    // the snapshot copies every curved road's surface: only when the curves or the game's sticks (mode, rebuild
+    // generation, count: what the hooks check) changed since the last one
+    const uintptr_t g = g_areas - 0x1610;
+    uint64_t key = 1469598103934665603ull;
+    auto mix = [&](uint64_t v) { for (int i = 0; i < 8; i++) { key ^= (v >> (8 * i)) & 0xFF; key *= 1099511628211ull; } };
+    mix(g_geomRev); mix(g);
+    for (int ar = 0; ar < 8; ar++) {
         uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
-        if (!blade::ReadArea(sn->g, al.area, &mode, &gen, &cnt) || mode != 1) continue;
-        auto& a = sn->a[al.area]; a.on = true; a.gen = gen; a.count = cnt; a.s = std::move(bs); n++;
+        if (blade::ReadArea(g, ar, &mode, &gen, &cnt)) { mix(mode); mix(gen); mix(cnt); } else mix(~0ull);
     }
-    blade::Publish(sn);
+    int n = 0;
+    if (s_have && key == s_key) n = wasN;                     // the published snapshot still holds
+    else {
+        auto sn = std::make_shared<blade::Snap>(); sn->g = g;
+        for (size_t i = 0; i < g_align.size() && i < g_bank.size(); i++) {
+            const auto& al = g_align[i];
+            if (al.area < 0 || al.area > 7 || al.feature >= g_design.f.size() || g_design.f[al.feature].pad) continue;
+            if (!g_bank[i].Curved()) continue;                   // straight roads stay the game's (or another mod's)
+            uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
+            if (!blade::ReadArea(sn->g, al.area, &mode, &gen, &cnt) || mode != 1) continue;
+            auto& a = sn->a[al.area]; a.on = true; a.gen = gen; a.count = cnt; a.s = g_bank[i]; n++;   // each bend its own bank
+        }
+        blade::Publish(sn);
+        s_key = key; s_have = true;
+    }
     blade::g_on.store(true);
     g_followState = n ? kFollowOn : kFollowNoCurve; g_followN = n;
     if (!g_toldNone) { g_toldNone = true; if (n == 0) Say("Blades follow curves: on, but no road has a curve yet (3+ sticks with a bend)"); else Say("Blades follow curves: on, %d curved road colour(s)", n); }
@@ -719,14 +787,16 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
     }
     uint64_t h = 1469598103934665603ull;                     // FNV-1a over the blocks and the sticks: rebuild on change
     auto mix = [&](const void* v, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)v)[i]; h *= 1099511628211ull; } };
-    stake::Design t; t.file = "the game (live)";
+    static std::vector<stake::Stick> st[8];                   // kept: no allocation per frame
     for (int i = 0; i < 8; i++) {
-        std::vector<stake::Stick> st((a[i].e - a[i].b) / 24);
-        if (!st.empty() && !CopySticks(a[i], st.data())) { g_areas = 0; return false; }
-        mix(&a[i].mode, 8); mix(st.data(), st.size() * 24);
-        stake::AddArea(t, i, a[i].mode == 0, st.data(), st.size());
+        st[i].resize((a[i].e - a[i].b) / 24);
+        if (!st[i].empty() && !CopySticks(a[i], st[i].data())) { g_areas = 0; return false; }
+        mix(&a[i].mode, 8); mix(st[i].data(), st[i].size() * 24);
     }
-    if (h != *sig) { *sig = h; *d = std::move(t); }
+    if (h == *sig) return true;                               // unchanged: the design built last time stands
+    stake::Design t; t.file = "the game (live)";              // road order and pad shapes: only when a stick changed
+    for (int i = 0; i < 8; i++) stake::AddArea(t, i, a[i].mode == 0, st[i].data(), st[i].size());
+    *sig = h; *d = std::move(t);
     return true;
 }
 
@@ -1903,7 +1973,7 @@ static void EgIdWrite(const EgId& id) {
 }
 static bool g_egStale = false;                                // the snapshot is from another version of this map: unused
 static void LoadEg() {
-    g_eg.Clear(); g_egOn = false; g_egFile = EgFile(); g_egLoaded = true; g_egAuto = false; g_egArm = 0; g_egStale = false;
+    g_eg.Clear(); g_egOn = false; g_egFile = EgFile(); g_egLoaded = true; g_egAuto = false; g_egArm = 0; g_egStale = false; g_egRev++;
     eg::Grid gr; std::string err;
     if (eg::Load(g_egFile, &gr, &err) && g_eg.Set(gr)) {
         ml->Log(MOD, "original ground: %d x %d at %g m (%.0f%% captured) from %s", gr.nx, gr.nz, gr.cell, gr.Coverage() * 100, g_egFile.c_str());
@@ -2164,8 +2234,11 @@ static void Update(uintptr_t site) {
     StepEg(site);
 
     // stakeout: pick a stake, then distance / bearing to it and the design under you
-    BuildAlignments();
-    BuildProjection();
+    {   // the alignments, banks and projection: rebuilt when what they are made from changes, not every frame
+        static uint64_t s_geom = 0; static bool s_built = false;
+        const uint64_t gs = GeomSig();
+        if (!s_built || gs != s_geom) { BuildAlignments(); BuildProjection(); s_geom = gs; s_built = true; g_geomRev++; }
+    }
     PublishBlade();
     const bool typingBefore = g_typing;
     TypeKeys();
@@ -2293,7 +2366,12 @@ static void Update(uintptr_t site) {
     g_hud.job = g_egOn; g_hud.egProg = g_eg.Progress();
     { const eg::Grid& gr = g_eg.Result(); const bool any = !g_egOn && gr.Valid() && !gr.Empty();
       snprintf(g_hud.egDate, sizeof g_hud.egDate, "%s", g_egDate.c_str());
-      g_hud.egCover = any ? float(gr.Coverage()) : -1.f; g_hud.egW = any ? float(gr.Bounds().Width()) : 0; g_hud.egD = any ? float(gr.Bounds().Depth()) : 0; }
+      // the share of cells captured scans the whole grid: once per grid (a capture or a load ends with the job off,
+      // or swaps the grid), not every frame
+      static const float* s_y = nullptr; static size_t s_n = 0; static unsigned s_rev = ~0u; static bool s_any = false; static float s_cover = -1.f;
+      if (any && (!s_any || s_rev != g_egRev || s_y != gr.y.data() || s_n != gr.y.size())) { s_cover = float(gr.Coverage()); s_rev = g_egRev; s_y = gr.y.data(); s_n = gr.y.size(); }
+      s_any = any;
+      g_hud.egCover = any ? s_cover : -1.f; g_hud.egW = any ? float(gr.Bounds().Width()) : 0; g_hud.egD = any ? float(gr.Bounds().Depth()) : 0; }
     g_hud.vol = !g_volOn ? 0 : g_vol.Running() ? 1 : 2; g_hud.volProg = g_vol.Progress(); g_hud.volFeatOn = false;
     if (g_volOn) {
         const auto& r = g_vol.Result();
@@ -2860,10 +2938,39 @@ static void MapFrame(uintptr_t site, const Hud& h) {
     MapMouse();
 }
 
+// What the mod costs each frame, logged once a minute (modloader.log "perf: ..."): its update and its drawing,
+// average and worst in ms, against the time between frames, so a report of low FPS shows the mod's share.
+namespace perf {
+static double Now() { static LARGE_INTEGER f{}; if (!f.QuadPart) QueryPerformanceFrequency(&f); LARGE_INTEGER t; QueryPerformanceCounter(&t); return double(t.QuadPart) * 1000.0 / double(f.QuadPart); }
+struct Acc { double sum = 0, max = 0; void Add(double ms) { sum += ms; if (ms > max) max = ms; } };
+static Acc g_update, g_draw, g_frame; static unsigned g_n = 0, g_slow = 0; static double g_last = 0, g_since = 0;
+static void Frame(double update, double draw) {
+    const double now = Now();
+    if (g_last > 0) g_frame.Add(now - g_last);
+    g_last = now;
+    if (!g_since) g_since = now;
+    g_update.Add(update); g_draw.Add(draw); g_n++;
+    if (update + draw > 2.0) g_slow++;
+    if (now - g_since < 60000 || g_n < 2) return;
+    ml->Log(MOD, "perf: %u frames, %.0f fps; the mod's update avg %.3f / max %.2f ms, drawing avg %.3f / max %.2f ms; "
+                 "frames where the mod took over 2 ms: %u; frame time avg %.2f / max %.1f ms",
+            g_n, g_n * 1000.0 / (now - g_since), g_update.sum / g_n, g_update.max, g_draw.sum / g_n, g_draw.max, g_slow,
+            g_frame.sum / std::max(1u, g_n - 1), g_frame.max);
+    g_update = g_draw = g_frame = Acc(); g_n = g_slow = 0; g_since = now;
+}
+}  // namespace perf
+static void OnFrameBody(uintptr_t site, double* drawStart);
 static void OnFrame(uintptr_t site) {
     MoveFromModFolder();                                         // once: an older install's files, before any is read
-    if (!site) return;
+    if (!site) { perf::g_update = perf::g_draw = perf::g_frame = perf::Acc(); perf::g_n = perf::g_slow = 0; perf::g_last = perf::g_since = 0; return; }   // the menu: not counted
+    const double t0 = perf::Now(); double t1 = 0;
+    OnFrameBody(site, &t1);
+    const double t2 = perf::Now();
+    perf::Frame(t1 - t0, t2 - t1);
+}
+static void OnFrameBody(uintptr_t site, double* drawStart) {
     Update(site);
+    *drawStart = perf::Now();
     mpown::Frame(ml, MOD, site, ml->KeyPressed(MOD, "group owners"));   // multiplayer: who may edit which group
     MapMouse();                                                  // closed by the key: give the mouse back at once
     {   // F8 (the game's debug dump): log the camera the overlay uses, to set against the dump's [camera] block

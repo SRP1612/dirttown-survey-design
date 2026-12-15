@@ -3,6 +3,15 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## Unreleased
+
+- **Frame rate:** the mod no longer rebuilds the live sticks' design, the road curves, banks and the proposed
+  surface every frame, only when a stick, a setting or a chosen radius / bank changes (up to a few ms a frame on a
+  big site). The game's log is read once and then only what it appends (it was read whole several times every 2 s),
+  and the ground snapshot's coverage is worked out once, not every frame.
+- **perf line in the log:** once a minute `mods\modloader.log` gets a `perf:` line with what the mod's update and
+  drawing cost per frame against the game's frame time, for reports of low FPS.
+
 ## 0.8.1 (2026-12-14)
 
 - **Drop-in zip:** the release zip now holds `mods\survey_design\`, the layout the Mod Loader reads straight from a
