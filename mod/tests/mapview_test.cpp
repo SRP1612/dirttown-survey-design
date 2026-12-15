@@ -26,6 +26,7 @@ struct Rig {
     bool open = true;
     std::vector<MapEvent> log;                           // every event since Clear()
     int hit = -1;                                        // the last click Draw returned
+    bool applySelect = false;                            // a Select event moves in.selected at once (the mod does)
 
     Rig() {
         ImGui::CreateContext();
@@ -55,13 +56,15 @@ struct Rig {
     ~Rig() { ImGui::DestroyContext(); }
 
     void View() { st.cx = 20; st.cz = 0; st.ppm = 10; st.follow = false; st.placed = true; }
+    // the sticks left of the selection panel and the stick card, which sit over the map's right side
+    void Left() { st.cx = 20; st.cz = 10; st.ppm = 6; applySelect = true; Frame(2); }
     void Clear() { log.clear(); hit = -1; }
     void Frame(int n = 1) {
         for (int i = 0; i < n; i++) {
             ImGui::NewFrame();
             const int r = mapview::Draw(st, in, &open);
             if (r >= 0) hit = r;
-            for (auto& e : st.events) log.push_back(e);
+            for (auto& e : st.events) { log.push_back(e); if (applySelect && e.kind == MapEvent::Select) in.selected = e.stake; }   // as the mod's MapEdit does
             ImGui::Render();
         }
     }
@@ -249,8 +252,10 @@ static void TestAdd() {
     CHECK(r.log.size() == 1 && r.log[0].stake == size_t(-1));
     r.Clear();
 
-    r.Click(1, r.Px(20, 0));                             // on a stick: nothing
-    CHECK(r.log.empty());
+    r.Click(1, r.Px(20, 0));                             // on a stick: its menu opens and selects it, nothing is added or moved
+    CHECK(r.Count(MapEvent::Add) == 0 && r.Count(MapEvent::Move) == 0 && r.Count(MapEvent::Select) == 1 && GImGui->OpenPopupStack.Size == 1);
+    r.Click(0, r.Px(5, 15)); r.Clear();                  // a click elsewhere closes it
+    CHECK(GImGui->OpenPopupStack.Size == 0);
 
     const double cx = r.st.cx;
     r.Drag(1, p, Add(p, 60, 0));                         // a right-drag pans, it does not add
@@ -786,7 +791,7 @@ static void TestImportPanel() {
 // RAMP FROM / TO: the buttons mark the selected road stick, Ctrl+click marks FROM then TO, another colour or a gone
 // stick drops the marks, a new site forgets them
 static void TestRampRange() {
-    Rig r;
+    Rig r; r.Left();
     auto ctrl = [&](bool down) { ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, down); r.Key(ImGuiKey_LeftCtrl, down); };
     r.in.selected = 0; r.Frame();                        // red 1
     CHECK(r.Button("###rampf"));
@@ -797,12 +802,12 @@ static void TestRampRange() {
     CHECK(r.Button("Clear##rampc"));
     CHECK(!ramp::Any(r.st.ramp));
 
-    r.Clear();                                           // Ctrl+click: FROM, then TO (and each click still selects)
-    ctrl(true);
+    r.Clear();                                           // Ctrl+Shift+click: FROM, then TO (and each click still selects)
+    ctrl(true); r.Shift(true);
     r.Click(0, r.Px(40, 0));
     CHECK(r.st.ramp.area == 0 && r.st.ramp.from == 3 && r.st.ramp.to == 0);
     r.Click(0, r.Px(0, 0));
-    ctrl(false);
+    r.Shift(false); ctrl(false);
     CHECK(r.st.ramp.from == 3 && r.st.ramp.to == 1);
     CHECK(r.Count(MapEvent::Select) == 2);
     r.Click(0, r.Px(20, 0));                             // a plain click marks nothing
@@ -914,6 +919,284 @@ static void TestCardPlace() {
     CHECK(!p.prev && !p.next && p.of == 4);
 }
 
+// ---- wave 1: multiple selection, box select, the stick menu, the selection panel, undo / redo, ramp preview
+
+// find a button inside a window (a child or a popup) by moving the mouse over its rectangle until ImGui hovers it
+static bool PressIn(Rig& r, ImGuiWindow* w, const char* label) {
+    if (!w) return false;
+    const ImGuiID id = w->GetID(label);
+    for (float y = w->Pos.y + 2; y < w->Pos.y + w->Size.y; y += 5)
+        for (float x = w->Pos.x + 2; x < w->Pos.x + w->Size.x; x += 5) {
+            r.Move(ImVec2(x, y));
+            if (GImGui->HoveredId == id) { r.Button(0, true); r.Button(0, false); r.Frame(); return true; }
+        }
+    return false;
+}
+static ImGuiWindow* Named(const char* part) {
+    for (ImGuiWindow* w : GImGui->Windows) if (w->WasActive && strstr(w->Name, part)) return w;
+    return nullptr;
+}
+static ImGuiWindow* Popup() { return GImGui->OpenPopupStack.Size ? GImGui->OpenPopupStack[0].Window : nullptr; }
+static bool Same(const std::vector<mapview::StickRef>& v, std::initializer_list<mapview::StickRef> w) {
+    if (v.size() != w.size()) return false;
+    for (auto& x : w) if (!selection::Has(v, x)) return false;
+    return true;
+}
+using mapview::StickRef;
+
+static void TestMultiSelect() {
+    Rig r; r.Left();
+    r.in.selected = 0; r.Frame();                        // red 1 selected
+    r.Ctrl(true);
+    r.Click(0, r.Px(40, 0));                             // Ctrl+click red 3: both
+    r.Ctrl(false);
+    CHECK(Same(r.st.multi, {StickRef{0, 1}, StickRef{0, 3}}));
+    CHECK(r.Count(MapEvent::Select) == 1 && r.log[0].stake == 2);
+    CHECK(r.st.ramp.area < 0);                           // Ctrl+click no longer marks the ramp
+    r.in.selected = 2; r.Clear(); r.Frame();
+    r.Ctrl(true); r.Click(0, r.Px(20, 0)); r.Ctrl(false);   // a third
+    CHECK(r.st.multi.size() == 3 && r.Count(MapEvent::Select) == 1 && r.log[0].stake == 1);
+    r.in.selected = 1; r.Clear(); r.Frame();
+    r.Ctrl(true); r.Click(0, r.Px(20, 0)); r.Ctrl(false);   // the primary out again: another takes over
+    CHECK(Same(r.st.multi, {StickRef{0, 1}, StickRef{0, 3}}) && r.Count(MapEvent::Select) == 1);
+    r.in.selected = r.log[0].stake; r.Clear(); r.Frame();
+    r.Ctrl(true); r.Click(0, r.Px(0, 0)); r.Ctrl(false);    // down to one: single selection, that stick selected
+    CHECK(r.st.multi.empty() && r.Count(MapEvent::Select) == 1 && r.log[0].stake == 2);
+    // a plain click replaces a multiple selection
+    r.in.selected = 0; r.Frame();
+    r.Ctrl(true); r.Click(0, r.Px(40, 0)); r.Ctrl(false);
+    CHECK(r.st.multi.size() == 2);
+    r.in.selected = 2; r.Clear(); r.Frame();
+    r.Click(0, r.Px(20, 0));
+    CHECK(r.st.multi.empty() && r.Count(MapEvent::Select) == 1 && r.log[0].stake == 1);
+    // another colour's stick joins (ids repeat per colour: (1, 1) is not (0, 1))
+    r.in.selected = 0; r.Clear(); r.Frame();
+    r.Ctrl(true); r.Click(0, r.Px(0, 20)); r.Ctrl(false);
+    CHECK(Same(r.st.multi, {StickRef{0, 1}, StickRef{1, 1}}));
+    // Esc with the map focused drops it; a stick that is gone drops out by itself
+    r.in.selected = 3; r.Frame();
+    r.Press(ImGuiKey_Escape);
+    CHECK(r.st.multi.empty());
+    r.in.selected = 0; r.Frame();
+    r.Ctrl(true); r.Click(0, r.Px(40, 0)); r.Click(0, r.Px(20, 0)); r.Ctrl(false);
+    r.in.selected = 1; r.Frame();
+    CHECK(r.st.multi.size() == 3);
+    r.d.f[0].pts.pop_back(); r.Frame();                  // red 3 pulled
+    CHECK(Same(r.st.multi, {StickRef{0, 1}, StickRef{0, 2}}));
+    r.d.f[0].pts.pop_back(); r.Frame();                  // and red 2: one left, so it is a single selection again
+    CHECK(r.st.multi.empty());
+}
+static void TestMultiLocked() {
+    // locked colours are not selectable
+    Rig q; q.Left(); q.in.locked = 1u << 1; q.in.selected = 0; q.Frame();
+    q.Ctrl(true); q.Click(0, q.Px(0, 20)); q.Ctrl(false);
+    CHECK(q.st.multi.empty() || !selection::Has(q.st.multi, StickRef{1, 1}));
+}
+
+static void TestBoxSelect() {
+    Rig r; r.Left();
+    r.in.selected = 3; r.Frame();                        // blue 1
+    const double cx = r.st.cx, cz = r.st.cz;
+    r.Shift(true);
+    r.Drag(0, r.Px(-5, -5), r.Px(25, 5));                // a box round red 1 and 2
+    r.Shift(false);
+    CHECK(Same(r.st.multi, {StickRef{0, 1}, StickRef{0, 2}}) && r.Count(MapEvent::Select) == 1 && r.log[0].stake == 0);
+    CHECK(r.st.cx == cx && r.st.cz == cz && !r.st.box.on);   // it did not pan
+    r.in.selected = 0; r.Clear(); r.Frame();
+    r.Ctrl(true); r.Shift(true);                         // with Ctrl: added to it
+    r.Drag(0, r.Px(35, -5), r.Px(45, 25));               // red 3 (x = 40) and, in the box's z range, nothing of blue (x 40, z 20 is in)
+    r.Shift(false); r.Ctrl(false);
+    CHECK(r.st.multi.size() == 4 && selection::Has(r.st.multi, StickRef{0, 3}) && selection::Has(r.st.multi, StickRef{1, 2}));
+    // an empty box selects none; a bare drag still pans; Shift+click on the empty map does nothing
+    r.in.selected = 0; r.Clear(); r.Frame();
+    r.Shift(true); r.Drag(0, r.Px(5, 8), r.Px(8, 12)); r.Shift(false);
+    CHECK(r.st.multi.empty() && r.Count(MapEvent::Select) == 1 && r.log[0].stake == size_t(-1));
+    r.Clear();
+    const double x0 = r.st.cx;
+    r.Drag(0, r.Px(5, 8), Add(r.Px(5, 8), 60, 0));
+    CHECK(r.st.cx < x0 - 3 && r.log.empty());
+    r.Shift(true); r.Click(0, r.Px(5, 8)); r.Shift(false);
+    CHECK(r.log.empty());
+    // Esc cancels a box in progress
+    r.Shift(true);
+    r.Move(r.Px(-5, -5)); r.Button(0, true); r.Move(r.Px(25, 5)); CHECK(r.st.box.on);
+    r.Press(ImGuiKey_Escape); CHECK(!r.st.box.on);
+    r.Button(0, false); r.Shift(false);
+    CHECK(r.st.multi.empty());
+}
+
+static void TestMultiDrag() {
+    Rig r; r.Left();
+    r.st.edit = true;
+    r.in.selected = 0; r.Frame();
+    r.Ctrl(true); r.Click(0, r.Px(20, 0)); r.Ctrl(false);   // red 1 and 2
+    r.in.selected = 1; r.Clear(); r.Frame();
+    r.Drag(0, r.Px(20, 0), r.Px(20, 5));                 // drag red 2: both go 5 m south (+z)
+    CHECK(r.Count(MapEvent::MoveMany) == 1 && r.Count(MapEvent::Move) == 0);
+    const MapEvent& e = r.log[0];
+    CHECK(Near(e.x, 0, 0.2) && Near(e.z, 5, 0.2) && Same(e.refs, {StickRef{0, 1}, StickRef{0, 2}}));
+    // a stick outside the selection moves alone
+    r.Clear();
+    r.Drag(0, r.Px(40, 0), r.Px(40, 5));
+    CHECK(r.Count(MapEvent::Move) == 1 && r.Count(MapEvent::MoveMany) == 0);
+}
+
+static void TestStickMenu() {
+    Rig r; r.Left();
+    r.Click(1, r.Px(20, 0));                             // right-click red 2: selects it, opens the menu
+    CHECK(r.Count(MapEvent::Select) == 1 && r.log[0].stake == 1 && Popup());
+    r.in.selected = 1; r.Frame();
+    CHECK(PressIn(r, Popup(), "Start a ramp from here##cx1"));
+    CHECK(r.st.ramp.area == 0 && r.st.ramp.from == 2 && !Popup());
+    r.Click(1, r.Px(40, 0)); r.in.selected = 2; r.Frame();
+    CHECK(PressIn(r, Popup(), "End a ramp here##cx2"));
+    CHECK(ramp::Full(r.st.ramp) && r.st.ramp.to == 3);
+    r.Clear();
+    r.Click(1, r.Px(40, 0)); r.in.selected = 2; r.Frame();
+    CHECK(PressIn(r, Popup(), "Raise 0.1 m##cx3"));
+    CHECK(r.Count(MapEvent::Heights) == 1 && Near(r.log.back().y, 0.1) && Same(r.log.back().refs, {StickRef{0, 3}}));
+    r.Clear();
+    r.Click(1, r.Px(40, 0)); r.in.selected = 2; r.Frame();
+    CHECK(PressIn(r, Popup(), "Level this colour to 12.00##cx6"));
+    CHECK(r.Count(MapEvent::Level) == 1 && r.log.back().refs.size() == 3 && Near(r.log.back().y, 12));
+    r.Clear();
+    r.Click(1, r.Px(40, 0)); r.in.selected = 2; r.Frame();
+    CHECK(PressIn(r, Popup(), "Delete stick##cx7"));
+    CHECK(r.Count(MapEvent::DeleteMany) == 1 && Same(r.log.back().refs, {StickRef{0, 3}}));
+    r.Clear();
+    r.Click(1, r.Px(40, 0)); r.in.selected = 2; r.Frame();
+    const double cx = r.st.cx;
+    CHECK(PressIn(r, Popup(), "Zoom to selection##cx8"));
+    r.Frame(2);
+    CHECK(r.st.cx != cx && !r.st.follow);
+    // on a multiple selection the menu acts on all of it, and deleting asks twice
+    r.st.multi = {StickRef{0, 1}, StickRef{0, 3}}; r.in.selected = 0; r.Frame(); r.Clear();
+    r.Click(1, r.Px(40, 0));
+    CHECK(Same(r.st.multi, {StickRef{0, 1}, StickRef{0, 3}}) && r.Count(MapEvent::Select) == 0);   // already part of it: kept
+    CHECK(PressIn(r, Popup(), "Raise 0.1 m##cx3"));
+    CHECK(r.Count(MapEvent::Heights) == 1 && r.log.back().refs.size() == 2);
+    r.Clear();
+    r.Click(1, r.Px(40, 0));
+    CHECK(PressIn(r, Popup(), "Delete 2 sticks (click twice)##cx7") && r.Count(MapEvent::DeleteMany) == 0 && Popup());
+    r.st.delUntil = ImGui::GetTime() + 100;
+    CHECK(PressIn(r, Popup(), "Sure? delete 2 sticks##cx7") && r.Count(MapEvent::DeleteMany) == 1 && r.log.back().refs.size() == 2);
+}
+static void TestMenuVehicle() {
+    // VEHICLE on, EDIT off: the right-click keeps pinning the vehicle (no menu); Alt+right-click opens it
+    Rig v; v.Left(); v.st.vehicle = true; v.Frame();
+    v.Click(1, v.Px(20, 0));
+    CHECK(!Popup() && v.st.vPinned);
+    v.Click(1, v.Px(20, 0)); CHECK(!v.st.vPinned);
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Alt, true); v.Key(ImGuiKey_LeftAlt, true);
+    v.Click(1, v.Px(20, 0));
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Alt, false); v.Key(ImGuiKey_LeftAlt, false);
+    CHECK(Popup());
+}
+
+static void TestSelectionPanel() {
+    Rig r; r.Left();
+    r.in.selected = 1; r.Frame(2);
+    CHECK(r.st.panelRect.z > r.st.panelRect.x);          // a stick is selected: the panel is there
+    ImGuiWindow* pw = Named("selpanel");
+    CHECK(pw != nullptr);
+    CHECK(PressIn(r, pw, "+1##hu1"));
+    CHECK(r.Count(MapEvent::Heights) == 1 && Near(r.log[0].y, 1) && Same(r.log[0].refs, {StickRef{0, 2}}));
+    r.Clear();
+    CHECK(PressIn(r, Named("selpanel"), "-0.1##hd"));
+    CHECK(r.Count(MapEvent::Heights) == 1 && Near(r.log[0].y, -0.1));
+    r.Clear();
+    CHECK(PressIn(r, Named("selpanel"), "Level colour##lv"));
+    CHECK(r.Count(MapEvent::Level) == 1 && Near(r.log[0].y, 11) && r.log[0].refs.size() == 3);
+    r.Clear();
+    CHECK(PressIn(r, Named("selpanel"), "Delete##dl"));  // one stick: no second press
+    CHECK(r.Count(MapEvent::DeleteMany) == 1 && r.log[0].refs.size() == 1);
+    // a bend: radius and bank
+    r.Clear();
+    r.in.bend = [](size_t f, size_t p, mapview::MapInput::Bend* b) { if (f != 0 || p != 1) return false; b->bend = true; b->R = 12; b->bank = 2.5; b->radiusSet = true; return true; };
+    r.Frame(2);
+    CHECK(PressIn(r, Named("selpanel"), "Bigger##ru"));
+    CHECK(r.Count(MapEvent::Radius) == 1 && Near(r.log[0].x, 1));
+    r.Clear();
+    CHECK(PressIn(r, Named("selpanel"), "-0.5%##bd"));
+    CHECK(r.Count(MapEvent::Bank) == 1 && Near(r.log[0].x, -1));
+    // nothing selected: no panel
+    r.in.selected = size_t(-1); r.Frame(2);
+    CHECK(!(r.st.panelRect.z > r.st.panelRect.x));
+    // several: batch buttons, one event each; delete asks twice and the arm expires
+    r.st.multi = {StickRef{0, 1}, StickRef{0, 2}, StickRef{1, 1}}; r.in.selected = 0; r.Clear(); r.Frame(2);
+    CHECK(PressIn(r, Named("selpanel"), "+1##hu1"));
+    CHECK(r.Count(MapEvent::Heights) == 1 && r.log[0].refs.size() == 3);
+    r.Clear();
+    CHECK(PressIn(r, Named("selpanel"), "N##nn"));
+    CHECK(r.Count(MapEvent::MoveMany) == 1 && Near(r.log[0].x, 0) && Near(r.log[0].z, -0.5) && r.log[0].refs.size() == 3);
+    r.Clear();
+    CHECK(PressIn(r, Named("selpanel"), "Level to first##lv"));
+    CHECK(r.Count(MapEvent::Level) == 1 && Near(r.log[0].y, 10));
+    r.Clear();
+    CHECK(PressIn(r, Named("selpanel"), "Delete 3##dl") && r.Count(MapEvent::DeleteMany) == 0);
+    CHECK(r.st.delArm == 3);
+    r.st.delUntil = ImGui::GetTime() + 100;              // (the search for a button takes the test's clock past 3 s)
+    CHECK(PressIn(r, Named("selpanel"), "Sure? delete 3##dl") && r.Count(MapEvent::DeleteMany) == 1 && r.log[0].refs.size() == 3);
+    r.Clear();
+    CHECK(PressIn(r, Named("selpanel"), "Delete 3##dl"));                  // armed again ...
+    r.st.delUntil = ImGui::GetTime() - 1; r.Frame(2);                      // ... and it runs out
+    CHECK(r.st.delArm == 0);
+    CHECK(PressIn(r, Named("selpanel"), "Delete 3##dl") && r.Count(MapEvent::DeleteMany) == 0 && r.st.delArm == 3);   // still needs two
+}
+static void TestPanelLocked() {
+    // a locked colour's sticks: no edit buttons act (disabled)
+    Rig l; l.Left(); l.in.locked = 1u; l.in.selected = 0; l.Frame(2); l.Clear();
+    PressIn(l, Named("selpanel"), "+1##hu1");
+    CHECK(l.Count(MapEvent::Heights) == 0);
+}
+
+static void TestUndoRedo() {
+    Rig r; r.Left();
+    r.Button("Undo##undo"); CHECK(r.Count(MapEvent::Undo) == 0);     // nothing to undo: the button is off (and says only UNDO)
+    r.in.undoLabel = "Move 5 sticks (Red)"; r.in.redoLabel = nullptr; r.Frame(2);
+    r.Button("Redo##redo"); CHECK(r.Count(MapEvent::Redo) == 0);
+    CHECK(r.Button("Undo: Move 5 sticks (Red)##undo") && r.Count(MapEvent::Undo) == 1);
+    r.in.undoLabel = nullptr; r.in.redoLabel = "Clear All"; r.Frame(2); r.Clear();
+    CHECK(r.Button("Redo: Clear All##redo") && r.Count(MapEvent::Redo) == 1);
+    r.in.undoLabel = "x"; r.Frame(2);
+    CHECK(mapview::Trim("a very long label for an action of the player", 12) == "a very lon..");
+    // the keys, with the map focused: Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z
+    r.Clear(); r.Click(0, r.Px(10, 10));                 // focus the map
+    r.Clear(); r.Ctrl(true); r.Press(ImGuiKey_Z); r.Ctrl(false);
+    CHECK(r.Count(MapEvent::Undo) == 1);
+    r.Clear(); r.Ctrl(true); r.Press(ImGuiKey_Y); r.Ctrl(false);
+    CHECK(r.Count(MapEvent::Redo) == 1);
+    r.Clear(); r.Ctrl(true); r.Shift(true); r.Press(ImGuiKey_Z); r.Shift(false); r.Ctrl(false);
+    CHECK(r.Count(MapEvent::Redo) == 1 && r.Count(MapEvent::Undo) == 0);
+}
+
+static void TestRampPreview() {
+    Rig r; r.Left();                                               // red: heights 10, 11, 12 at 0, 20, 40 m: already on the line
+    r.in.selected = 0; r.Frame();
+    ramp::Put(r.st.ramp, 0, 1, false); ramp::Put(r.st.ramp, 0, 3, true); r.Frame(2); r.Clear();
+    r.Button("Apply ramp##rampa"); CHECK(r.Count(MapEvent::RampApply) == 0);   // applied (read back from the sticks): nothing to apply
+    r.d.f[0].pts[1].y = 12.5;                            // an edit: now 1.5 m off the line
+    r.Frame(2);
+    CHECK(r.Button("Apply ramp##rampa") && r.Count(MapEvent::RampApply) == 1);
+    r.Clear();
+    r.d.f[0].pts[1].y = 3.0;                             // 8 m off: over 3 m, so the first press only shows the plan
+    r.Frame(2);
+    r.Clear(); r.Button("Sure? apply##rampa"); CHECK(r.Count(MapEvent::RampApply) == 0);   // not armed: the plain label
+    CHECK(r.Button("Apply ramp##rampa") && r.Count(MapEvent::RampApply) == 1);
+    r.in.rampArmed = true; r.Frame(2); r.Clear();        // the main thread says the plan was shown
+    CHECK(r.Button("Sure? apply##rampa") && r.Count(MapEvent::RampApply) == 1);
+    // the panel has the same button; a stick within 1 cm of the line counts as applied
+    r.d.f[0].pts[1].y = 11.009; r.in.rampArmed = false; r.Frame(2); r.Clear();
+    r.Button("Apply ramp##rampa"); CHECK(r.Count(MapEvent::RampApply) == 0);
+    r.d.f[0].pts[1].y = 11.012; r.Frame(2);
+    r.Button("Apply ramp##rampa"); CHECK(r.Count(MapEvent::RampApply) == 1);
+    // no marks, but armed with a big change: the whole road is the plan
+    ramp::Clear(r.st.ramp); r.d.f[0].pts[1].y = 3.0; r.in.rampArmed = true; r.Frame(2); r.Clear();
+    CHECK(r.Button("Sure? apply##rampa") && r.Count(MapEvent::RampApply) == 1);
+    r.in.rampArmed = false; r.Frame(2);
+    r.Clear(); r.Button("Apply ramp##rampa"); CHECK(r.Count(MapEvent::RampApply) == 0);   // not armed, no marks: only the key applies the whole road
+}
+
 int main() {
     {
         ImVec2 p(-20000, 5), q(20000, 5);
@@ -942,6 +1225,13 @@ int main() {
     TestClearAll();
     TestRampRange();
     TestVehicle();
+    TestMultiSelect(); TestMultiLocked();
+    TestBoxSelect();
+    TestMultiDrag();
+    TestStickMenu(); TestMenuVehicle();
+    TestSelectionPanel(); TestPanelLocked();
+    TestUndoRedo();
+    TestRampPreview();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

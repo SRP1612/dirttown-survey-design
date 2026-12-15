@@ -105,7 +105,7 @@ struct MovePlan {
     bool ok = false;
     std::vector<size_t> order;                            // indices into the batch: the order to move them in
     size_t bad = size_t(-1);                              // refused: the batch member that would land too close ...
-    int near = -1; double dist = 0;                       // ... to this one of `others`, this far
+    int nearest = -1; double dist = 0;                       // ... to this one of `others`, this far
 };
 // shift every stick by (dx, dz). Refused (the whole batch, nothing moves) when any lands within minGap of a stick that
 // is not in the batch: a rigid move keeps the batch's own spacing, so only the outsiders matter. `others`: every stick
@@ -116,7 +116,7 @@ inline MovePlan PlanMove(const std::vector<Found>& batch, double dx, double dz, 
     for (size_t i = 0; i < batch.size(); i++) {
         double d = 0;
         const int k = gap::TooClose(others, minGap, batch[i].x + dx, batch[i].z + dz, &d);
-        if (k >= 0) { p.bad = i; p.near = k; p.dist = d; return p; }
+        if (k >= 0) { p.bad = i; p.nearest = k; p.dist = d; return p; }
     }
     p.order.resize(batch.size());
     for (size_t i = 0; i < batch.size(); i++) p.order[i] = i;

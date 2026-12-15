@@ -55,7 +55,7 @@ int main() {
         auto p = PlanMove(f, 0, 5, others, 0.5);                         // 5 m north: clear
         CHECK(p.ok && p.order.size() == 3);
         p = PlanMove(f, 1, 0, others, 0.5);                              // red 13 would land on (3, 0): on red 14
-        CHECK(!p.ok && p.bad == 2 && p.near == 0 && p.dist < 0.5);
+        CHECK(!p.ok && p.bad == 2 && p.nearest == 0 && p.dist < 0.5);
         p = PlanMove(f, 0.8, 0, others, 0.5);                            // 13 -> (2.8, 0): 0.2 m from (3, 0)
         CHECK(!p.ok && p.bad == 2);
         p = PlanMove(f, 0.2, 0, {{2.1, 0.7}}, 0.5);                      // nobody within the gap
