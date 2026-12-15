@@ -60,6 +60,14 @@ int wmain(int argc, wchar_t** argv) {
     g_lockedColours = 0xfe;
     REQUIRE(FreeColour() == -1);
     g_lockedColours = 0;
+    // R1-3: both map bend actions report the selected colour's lock.
+    g_lockedColours = 1;
+    for (auto kind : {mapview::MapEvent::Radius, mapview::MapEvent::Bank}) {
+        mapview::MapEvent e; e.kind = kind; e.refs.push_back({0, 1}); e.x = 1;
+        MapEdit(e);
+        REQUIRE(strstr(g_hud.msg, "locked") && strstr(g_hud.msg, stake::kStickCol[0]));
+    }
+    g_lockedColours = 0;
     // R1-1: an import touching a locked colour must refuse before planning any pulls or plants.
     g_imp.sticks = {stake::ShareStick{}, stake::ShareStick{}};
     g_imp.sticks[1].colour = 1;

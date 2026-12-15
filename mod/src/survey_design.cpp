@@ -3913,6 +3913,8 @@ static void MapEdit(const mapview::MapEvent& e) {
     case mapview::MapEvent::RampApply: ApplyRamp(); return;
     case mapview::MapEvent::PlantMany: PlantMany(e); return;
     case mapview::MapEvent::Radius: case mapview::MapEvent::Bank: {
+        const auto selected = BatchSticks(e.refs, 0);
+        if (selected.size() == 1 && RefuseLocked(selected[0].ref.area, e.kind == mapview::MapEvent::Radius ? "Radius" : "Bank")) return;
         const auto f = BatchSticks(e.refs, g_lockedColours);
         if (f.size() != 1 || g_design.f[f[0].feature].pad) { Say("Bend: select one road stick"); return; }
         if (e.kind == mapview::MapEvent::Radius) BendRadiusStep(f[0].feature, f[0].point, e.x > 0);
