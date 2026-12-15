@@ -61,6 +61,22 @@ Wait until the bend radii and banked turns are verified in game, then do these i
 4. **Swept path**: run a bicycle model along the centreline and draw the inner/outer wheel paths in the world
    overlay (Ctrl+O) and the map window. Do with or after the design editor.
 
+### More than 8 colours, added 2026-12-14
+Idea only, no use case yet. The game's 8 colours are hard-coded in the exe: the stick lists (`g+0x1610`, 8 × 0x20)
+run directly into the built surfaces (`g+0x1710`, 8 × 0x60), which run into the counter at `g+0x1A10`.
+`DesignHeightForArea` refuses area > 7, the multiplayer changed-colour flags are one byte (`g+0x1A38/39`), and
+saves store exactly 8 colours, Red to Cyan. Patching the game to hold more is not worth it: every offset and loop
+bound would need patching, saves and multiplayer would change, and it breaks with each game update.
+If it ever matters:
+
+1. **Reserved colour backed by the mod**: pick one colour (e.g. Cyan) and have the existing sampler hook
+   (`bladehook.h`) answer for it from any number of the mod's own pads and roads, using the nearest one or the one
+   under the machine. The grade grid and the machine hold both use that sampler. Only that colour's sticks show in
+   game; the mod draws the rest in its map and world overlay.
+2. **Swap features in and out**: keep the full design in a `.dtdesign` or LandXML file and load whichever 8
+   features are needed into the game's colours, automatically by job area (import by stages, `--only`, already
+   does this by hand).
+
 ## Open questions
 
 - The game's design surface: road width / cross-section / side slopes, pad triangulation (D, E).

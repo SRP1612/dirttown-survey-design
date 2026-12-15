@@ -7,27 +7,27 @@ Save all captures in `docs\images\` (big full-screen shots as .jpg, quality 88) 
 - Ensure original ground is captured on the site so `ORIGINAL` / `CAPTURED` and `vs now / vs original` appear.
 - Keep `hud corner = top left` (default) so the screenshots match the guide text.
 
-## Status (2026-12-14)
+## Status (2026-12-14; what to retake: see *Nexus refresh checklist* below the 14 shot sections)
 
 Taken from F8 dumps (`shot_ui.jpg` inside each dump zip, debug-dump banner cropped off). An F8 dump is the easiest
 way to take the rest: set the scene, press F8, and note which shot it is.
 
 | # | File | Status | Source dump | Note |
 |---|------|--------|-------------|------|
-| 1 | hero_overview.jpg | done | 220426 | Flower Hill, bike, every colour; **Nexus main image** |
+| 1 | hero_overview.jpg | done, **weak** | 220426 | Flower Hill, bike, every colour. No longer the Nexus main image (cluttered, `R 15 does not fit`, `off design`); guide-only, retake optional (R5) |
 | 2 | quick_start_pad.jpg | done | 222354 | on foot inside 4-stick flat Red pad (R4 8.00), slip showing DESIGN 8.000 / CUT 0.28 |
-| 3 | survey_slip.png | done | 220802 | slip with CUT 0.15 and GAME / MOD row |
-| 4 | map_overview.jpg | done | 223356 | EDIT off, 7 colours in legend with Cyan pad `(hidden)` hollow swatch, contours, curves, cut/fill tint, C1 card |
-| 5 | map_edit.jpg | done | 221021 | EDIT row, card, curve rings, footer hint |
-| 6 | map_stick_card.png | done | 221021 | R3 card with CUT on ground and original |
-| 7 | world_overlay.jpg | done | 223225 | bright daylight on-foot view; multiple colours, posts, stick heights, leg lengths/slopes, circled K5, curve rings |
+| 3 | survey_slip.png | done, **retake** (R4) | 220802 | slip with CUT 0.15 and GAME / MOD row (purple mismatch row looks like a bug) |
+| 4 | map_overview.jpg | **retake** (R1) | 223356 | old toolbar. Was: EDIT off, 7 colours in legend with Cyan pad `(hidden)` hollow swatch, contours, curves, cut/fill tint, C1 card |
+| 5 | map_edit.jpg | **retake** (R1) | 221021 | old toolbar. Was: EDIT row, card, curve rings, footer hint |
+| 6 | map_stick_card.png | done (check) | 221021 | card crop only, probably still fine; retake with R1 if the card changed. Was: R3 card with CUT on ground and original |
+| 7 | world_overlay.jpg | done, **weak** | 223225 | marketing: cluttered, has a `does not fit` warning; guide-only, retake optional (R5). Was: bright daylight on-foot view; multiple colours, posts, stick heights, leg lengths/slopes, circled K5, curve rings |
 | 8 | world_overlay_machine.jpg | done | 220652 | in the loader, red pyramid pad, slip CUT 0.67 (mode everything, not focus) |
 | 9 | volumes_slip.png | done | 222535 | slip with ORIGINAL / CAPTURED and CUT 231 m³ / FILL 187 m³ / NET +44 m³ spare |
-| 10 | map_cutfill_tint.jpg | done | 222535 | dug pit with CUT / FILL tint, VS NOW tooltip, ORIG 7.50 in footer (EDIT row on) |
+| 10 | map_cutfill_tint.jpg | **retake** (R1, R2) | 222535 | old toolbar, and tint now follows curves + side slopes. Was: dug pit with CUT / FILL tint, VS NOW tooltip, ORIG 7.50 in footer (EDIT row on) |
 | 11 | road_curves_world.jpg | done | 223649 | bend stick K2 (Black road 2/5) selected; slip shows BEND 41.3° R 15.0 and T/L T 5.7 L 10.8, yellow curve arc and numbered rings visible |
-| 12 | road_curves_map.jpg | done | 221021 | rings 1-20 on a curve; no junction |
-| 13 | map_import_list.jpg | done | 222605 | IMPORT panel with 4 files (same terrain + older files) and PLANT buttons |
-| 14 | key_card.png | done | 223232 | Num. key card with default bindings |
+| 12 | road_curves_map.jpg | **retake** (R1) | 221021 | old toolbar (if it is in frame). Was: rings 1-20 on a curve; no junction |
+| 13 | map_import_list.jpg | **retake** (R1) | 222605 | old toolbar (IMPORT now under SHARE); 0.8.1 moved `import\` to `mod_configs\survey_design\`. Was: IMPORT panel with 4 files (same terrain + older files) and PLANT buttons |
+| 14 | key_card.png | **retake** (R3) | 223232 | card is now two columns and has bank / bake / Num+ rows |
 
 Do not use dump 221012: the ADD TO list there shows a Dear ImGui "Missing PopFont()" error (bug being fixed).
 Hide the game's job note (top right) if you can; the Balance and control hints are fine.
@@ -112,8 +112,8 @@ last section of this file (take them on the game PC after the 0.9 steps in dev/T
 
 ## 13. `images/map_import_list.jpg`
 - **Guide section:** *Sharing designs > Import a design someone sent you*
-- **What must be on screen:** Site map open (`Ctrl+M`) with **IMPORT** clicked, showing the list of `.dtdesign` files from `<game folder>\mods\survey_design\import\`, the map each was made on, whether its terrain matches the current map, and the **PLANT** button.
-- **Suggested in-game situation:** Put 2–3 `.dtdesign` files in `<game folder>\mods\survey_design\import\` — ideally at least one made on the current site (matching terrain) and one made on a different site (non-matching terrain) so players can see both states.
+- **What must be on screen:** Site map open (`Ctrl+M`) with **IMPORT** clicked, showing the list of `.dtdesign` files from `<game folder>\mod_configs\survey_design\import\`, the map each was made on, whether its terrain matches the current map, and the **PLANT** button.
+- **Suggested in-game situation:** Put 2–3 `.dtdesign` files in `<game folder>\mod_configs\survey_design\import\` — ideally at least one made on the current site (matching terrain) and one made on a different site (non-matching terrain) so players can see both states.
 - **Crop guidance:** Crop tightly to the map window, or to the import panel plus the top toolbar so the list text and **PLANT** button are sharp and easy to read.
 
 ## 14. `images/key_card.png`
@@ -121,6 +121,71 @@ last section of this file (take them on the game PC after the 0.9 steps in dev/T
 - **What must be on screen:** In-game key card opened with **Numpad .** (`Num.`), showing the default keybindings cleanly. Close the map so the card stands out against simple terrain or sky.
 - **Suggested in-game situation:** Stand looking at a plain area of grass or sky with default bindings loaded.
 - **Crop guidance:** Tight crop around the key card with ~20–30 px margin.
+
+## Nexus refresh checklist (2026-12-14, game on 0.8.1) — work from this list
+
+What outdated the shots: 0.7.1 key card in two columns; 0.7.3 / 0.8.0 slip box `FOLLOWING CURVES` /
+`CURVES: NOT IN EFFECT` while blades follow curves is on; 0.8.0 map toolbar in labelled groups (**VIEW | SHARE, SHOW,
+EDIT**), cut / fill tint and proposed contours follow road curves and banks, 2:1 side slopes past road shoulders and
+pad edges; 0.8.1 files in `<game folder>\mod_configs\survey_design\`. The release gate (`dev/release_gate.toml`
+`[[image]]` entries + the `nexus-images` sign-off) flags pictures older than these changes.
+
+**Timing with `features-0.9`** (branch, not built or tried in game yet): it changes the map toolbar again (SHOW gets
+**Vehicle** / **Grades**, a RAMP group after EDIT), the key card (`Ctrl+Num4`), and recolours the bank ribbon
+(cut / fill / on grade instead of grey -> orange). Its retakes are rows 25-35 in the *Next version* section at the end
+of this file (on that branch until it merges). Anything marked **0.9** below would be outdated again by it: take
+those on the 0.9 build, once, unless the Nexus page needs them sooner. The **now** shots are not touched by 0.9.
+
+Every shot: daylight, 1920x1080, `hud corner = top left`, job note hidden, no red `does not fit` / `off design`
+text in frame, an F8 dump per shot (note which shot it is). After a retake: keep the file name, update its
+`[[image]]` entry (`build`) in `dev/release_gate.toml`; a new file needs a new entry.
+
+**A. Retakes: the UI changed since they were taken**
+- [ ] **now — R1a map shots with the grouped toolbar** that 0.9 leaves alone: #10 `map_cutfill_tint.jpg` (see R2),
+  #12 `road_curves_map.jpg`, #13 `map_import_list.jpg`. Toolbar must show the VIEW / SHARE / SHOW / EDIT labels.
+  (0.9 adds SHOW buttons too, so crop the toolbar off #12 / #13 where the shot does not need it.)
+- [ ] **now — R2 `map_cutfill_tint.jpg`** with curved tint + side slopes: Cut / fill on, a curved (unbanked, or
+  wait for 0.9 if banked) road on a side hill so the tint bends with the arc and the 2:1 slopes daylight past the
+  shoulders; Cut / fill contours on so the bold zero line shows. Best "map" image for the Nexus gallery.
+- [ ] **now — R4 `survey_slip.png`:** same framing, no GAME / MOD mismatch row (stand on grade, or blades follow
+  curves off).
+- [ ] **0.9 — R1b** #4 `map_overview.jpg`, #5 `map_edit.jpg` (= 0.9 rows 31, 32); re-check #6 `map_stick_card.png`
+  (row 34).
+- [ ] **0.9 — R3 `key_card.png`** (= #20): two columns, `Num+`, `Ctrl+Num9/3`, `Ctrl+Num6`, `Ctrl+Num4`.
+
+**B. Retakes: Nexus gallery quality**
+- [ ] **0.9 — H1 clean hero / main image** (= 0.9 rows 26-30: `hero_main`, `hero_thumb`, `header_banner`,
+  `header_1300x372`, `blades_follow_curves`): D11 or grader on a 6–8 % bend whose radius fits (no `does not fit`),
+  `Num+` on so the slip shows the green **FOLLOWING CURVES** box, `HERE ON GRADE`, `CROSS`; Hold grade engaged;
+  job note hidden. Frame it wide enough to re-crop the 1300x372 header and 1200x630 thumb.
+- [ ] **0.9 — H2 `bank_curve_world.jpg`** (= 0.9 row 25): also drop the `R 50 does not fit` note over the cab.
+- [ ] **now, optional — R5 `hero_overview.jpg` / `world_overlay.jpg`** (guide only): 2–3 colours instead of 7, no
+  warnings, no leg over 10 % (0.9 colours those amber). Low priority: the Nexus gallery no longer uses them.
+
+**C. New shots still missing**
+- [ ] **now** #17 `bank_slip_readout.png` — slip on a banked bend: BEND, BANK, CROSS (+ an `R below min` variant).
+  Slip only, so the ribbon colour does not matter; crop the world off.
+- [ ] **now** **N1 `curves_indicator_slip.png`** (new) — slip crop with the amber `CURVES: NOT IN EFFECT` + reason,
+  for GUIDE §7.4 (the green one is in H1).
+- [ ] **now** #18 `bank_bake_pad.png` — after `Ctrl+Num6`: the baked pad's stick pairs + the game's grade grid on
+  the bank. *High for Nexus.* Bake is still unconfirmed in game, so this doubles as the test. Frame it on the game's
+  grid, not the mod's ribbon, and it survives 0.9.
+- [ ] **0.9** #16 `bank_diagram_map.png` — Bank diagram (SHOW) + SUPERELEVATION panel; its banked edges change colour
+  in 0.9 (same dump as 0.9 row 40). *High for Nexus.*
+- [ ] **now, optional** **N2 `side_slopes_world.jpg`** (new) — world view of a road cut on a side hill with the
+  daylight line, only if the overlay shows something worth it; otherwise R2 covers side slopes.
+- [ ] #21 `mp_group_owners.png` — Ctrl+G panel (needs a multiplayer session).
+- [ ] #22–24 Civil 3D (`c3d_import_surface.png`, `c3d_feature_lines.png`, `c3d_export_landxml.png`) — taken in
+  Civil 3D, not in game. #22 is also a Nexus gallery candidate.
+- [ ] **0.9** new-feature shots #36–44 (ramp, snap to edge, bank cut / fill map, vehicle, grades): see the
+  *Next version* section.
+
+**D. Short clips (optional, Nexus videos / Reddit):** see `dev/research/marketing_2026-12-14.md` §4.
+
+**Suggested order.** Now, on 0.8.1: one map session (R1a + R2), one banked-bend session (#17 + N1 + #18), R4 on foot.
+On the 0.9 build, after its TESTING.md steps: the rest of A and B together with 0.9 rows 25-44.
+After capturing: update `docs/GUIDE.md` alt text where the picture changed, rebuild GUIDE.pdf, check
+`docs/index.html` captions, and the Nexus images (release gate `nexus-images` sign-off).
 
 ## Gallery & Sloped-Pad Cuts (Nexus gallery + `GUIDE.md` §5)
 
