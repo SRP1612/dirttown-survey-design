@@ -849,9 +849,9 @@ Lock a colour: right-click its name in the map legend, or "Lock <colour>" in a s
 
 - [ ] LL-1 Lock a colour with sticks: its legend row gets a small padlock on the swatch, greys out and ends in "LOCKED".
       Unlock (right-click again): the padlock and LOCKED go, the row is dark again.
-- [ ] LL-2 Lock an empty colour (stick menu of another colour won't do it: lock it while it has sticks, then delete
-      them, or lock via the legend before clearing): the legend keeps a row "Purple empty  0  LOCKED". New Road skips
-      that colour; right-clicking the row unlocks it, and the row goes when unlocked.
+- [ ] LL-2 Lock a colour, then take its sticks away with the game's own stick tool (the mod refuses edits to a locked
+      colour): the legend keeps a row "Purple empty  0  LOCKED". New Road skips that colour; right-clicking the row
+      unlocks it, and the row goes once unlocked.
 - [ ] LL-3 Hover a legend name: the tooltip ends "Right-click the name: lock it (no edits until unlocked)", or
       "unlock it (LOCKED: ...)" on a locked colour. The whole sentence shows (it used to be cut off).
 - [ ] LL-4 A locked + hidden colour shows both "(hidden)" and "LOCKED"; in multiplayer the "edit: <names>" still follows.
