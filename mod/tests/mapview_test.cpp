@@ -1180,6 +1180,18 @@ static void TestSelectionPanel() {
     CHECK(r.st.delArm == 0);
     CHECK(PressIn(r, Named("selpanel"), "Delete 3##dl") && r.Count(MapEvent::DeleteMany) == 0 && r.st.delArm == 3);   // still needs two
 }
+// R2 #5: right-click on a locked colour's stick opens a menu with Unlock only; it selects nothing and edits nothing
+static void TestLockedStickMenu() {
+    Rig r; r.Left(); r.in.locked = 1u; r.in.selected = size_t(-1); r.Frame(); r.Clear();
+    r.Click(1, r.Px(40, 0));                              // red 3, Red locked
+    CHECK(Popup() && r.Count(MapEvent::Select) == 0);
+    CHECK(!PressIn(r, Popup(), "Raise 0.1 m##cx3") && r.Count(MapEvent::Heights) == 0);
+    if (!Popup()) r.Click(1, r.Px(40, 0));
+    CHECK(PressIn(r, Popup(), "Unlock Red (stops edits)##cxL"));
+    size_t n = 0; for (auto& e : r.log) if (e.kind == MapEvent::LockColour && e.area == 0) n++;
+    CHECK(n == 1);
+}
+
 static void TestPanelLocked() {
     // a locked colour's sticks: no edit buttons act (disabled)
     Rig l; l.Left(); l.in.locked = 1u; l.in.selected = 0; l.Frame(2); l.Clear();
@@ -1664,7 +1676,7 @@ int main() {
     TestMultiSelect(); TestMultiLocked();
     TestBoxSelect();
     TestMultiDrag();
-    TestStickMenu(); TestMenuVehicle();
+    TestStickMenu(); TestMenuVehicle(); TestLockedStickMenu();
     TestSelectionPanel(); TestPanelLocked();
     TestLegendZoom(); TestLegendLocks();
     TestUndoRedo();

@@ -2677,9 +2677,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                              !st.drag.on && !st.all.on && !st.box.on && !onCard;
         if (ctxOpen) {
             StickRef cr; selection::RefAt(*in.design, size_t(hover), &cr);
-            if (cr.Ok() && !((in.locked >> cr.area) & 1)) {
+            if (cr.Ok()) {                                 // a locked colour's stick: the menu has Unlock only, and selects nothing (R2 #5)
                 st.ctx = cr; st.ctxAt = mouse; ImGui::OpenPopup("##stickctx");
-                if (!(many && selection::Has(st.multi, cr))) { st.multi.clear(); stickEvent(MapEvent::Select, size_t(hover)); }   // it selects the stick, as a click does
+                if (!((in.locked >> cr.area) & 1) && !(many && selection::Has(st.multi, cr))) { st.multi.clear(); stickEvent(MapEvent::Select, size_t(hover)); }   // it selects the stick, as a click does
             }
         }
         if (rclick && st.vehicle && io.KeyCtrl) st.vAngle = std::numeric_limits<double>::quiet_NaN();
@@ -3337,6 +3337,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         char lab[96];
                         snprintf(lab, sizeof lab, "%s %s (stops edits)##cxL", ((in.locked >> (cft.area & 7)) & 1) ? "Unlock" : "Lock", kColourNames[cft.area & 7]);
                         if (item(lab)) { MapEvent e{MapEvent::LockColour}; e.area = cft.area; st.events.push_back(e); }
+                        if (!((in.locked >> (cft.area & 7)) & 1)) {   // locked: nothing else (no edit, no ramp, no select)
                         const bool road = !cft.pad && cq.id != 0;
                         if (!inSel) {
                             snprintf(lab, sizeof lab, "Ramp from here (%s)##cx1", in.keyRamp);
@@ -3367,6 +3368,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         } else if (item("Delete stick##cx7")) { MapEvent e{MapEvent::DeleteMany}; e.refs = target; st.events.push_back(e); }
                         if (item("Zoom to selection##cx8")) zoomTo(target);
                         if (item("Select none##cx9")) { st.multi.clear(); st.events.push_back(MapEvent{MapEvent::Select}); }
+                        }
                     }
                 }
                 ImGui::EndPopup();

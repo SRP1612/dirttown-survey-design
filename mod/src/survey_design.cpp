@@ -2225,6 +2225,22 @@ static bool g_typing = false; static std::string g_typed; static ULONGLONG g_typ
 // tools) are never involved. Numpad digits and Num. type, Num- deletes (Backspace is the game's respawn key),
 // Enter sets, Num* or Num- on an empty entry cancels; 30 s untouched cancels too.
 static int g_typeArea = -1, g_typeN = 0; static uint32_t g_typeId = 0;
+// a typed height goes to the stick selected when typing began, found by its id (sticks may have been added or deleted
+// meanwhile). The success line only when the stick took it (R2 #5: a locked colour's refusal was overwritten by it).
+static bool ApplyTypedHeight(int area, uint32_t id, int shownN, double to) {
+    if (RefuseLocked(area, "Height edit")) return false;      // locked since typing began
+    stake::Stick* sp; stake::Stick cur; int idx = -1;
+    for (int k = 0; StickPtr(area, k, &sp); k++) if (PeekStick(sp, &cur) && cur.id == id) { idx = k; break; }
+    if (idx < 0) { Say("Height: the stick is gone"); return false; }
+    const double got = cur.base + std::lround((to - cur.base) / 0.02) * 0.02;
+    SetHeights({{area, idx, id, to}});
+    stake::Stick now;
+    if (!StickPtr(area, idx, &sp) || !PeekStick(sp, &now) || now.id != id || std::fabs(now.mark - got) > 0.011) return false;   // refused (said)
+    const char tg = stake::kStickCol[area & 7][0];
+    if (std::fabs(got - to) > 0.001) Say("%c%d: %.2f (the nearest 0.02 m step to %.3f)", tg, shownN, got, to);
+    else Say("%c%d: %.2f", tg, shownN, got);
+    return true;
+}
 static void TypeKeys() {
     // a plain numpad key must not also fire with Ctrl held (Ctrl+Num5 is "place curve sticks")
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
@@ -2241,7 +2257,7 @@ static void TypeKeys() {
         if (!g_live) { Say("Typing a height works on the game's sticks: set stakeout from = sticks"); return; }
         size_t fi, pi;
         if (!g_design.At(g_stake, &fi, &pi)) { Say("Select a stake first (next / nearest stake, or click one on the map)"); return; }
-        if (g_design.f[fi].area < 0) return;
+        if (g_design.f[fi].area < 0 || RefuseLocked(g_design.f[fi].area, "Type height")) return;   // R2 #5: not after typing
         g_typeArea = g_design.f[fi].area; g_typeId = g_design.f[fi].pts[pi].id; g_typeN = g_design.f[fi].pts[pi].n;
         g_typing = true; g_typed.clear(); g_typedAt = GetTickCount64();
         return;
@@ -2259,15 +2275,7 @@ static void TypeKeys() {
     g_typing = false;
     char* end = nullptr; double to = strtod(g_typed.c_str(), &end);
     if (g_typed.empty() || !end || *end || !std::isfinite(to) || std::fabs(to) > 10000) { Say("Height: \"%s\" is not a number", g_typed.c_str()); return; }
-    // the stick selected when typing began, found by its id (sticks may have been added or deleted meanwhile)
-    stake::Stick* sp; stake::Stick cur; int idx = -1;
-    for (int k = 0; StickPtr(g_typeArea, k, &sp); k++) if (PeekStick(sp, &cur) && cur.id == g_typeId) { idx = k; break; }
-    if (idx < 0) { Say("Height: the stick is gone"); return; }
-    const double got = cur.base + std::lround((to - cur.base) / 0.02) * 0.02;
-    SetHeights({{g_typeArea, idx, g_typeId, to}});
-    const char tg = stake::kStickCol[g_typeArea & 7][0];
-    if (std::fabs(got - to) > 0.001) Say("%c%d: %.2f (the nearest 0.02 m step to %.3f)", tg, g_typeN, got, to);
-    else Say("%c%d: %.2f", tg, g_typeN, got);
+    ApplyTypedHeight(g_typeArea, g_typeId, g_typeN, to);
 }
 
 // "grade road" with a ramp range marked on the map (RAMP FROM / TO, ramp.h): only the sticks between the two, on an

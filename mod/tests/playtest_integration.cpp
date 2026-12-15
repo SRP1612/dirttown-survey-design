@@ -56,6 +56,12 @@ int wmain(int argc, wchar_t** argv) {
         REQUIRE(Deleted(3, 0, sticks[0]).road == 0 && Deleted(5, 0, sticks[0]).road == -1);
         g_design = keep;
     }
+    // R2 #5: a typed height on a locked colour is refused, and no success line overwrites the refusal
+    g_lockedColours = 1;
+    REQUIRE(!ApplyTypedHeight(0, 3, 3, 9.0) && sticks[2].mark != 9.0f && strstr(g_hud.msg, "refused") != nullptr);
+    g_lockedColours = 0;
+    REQUIRE(ApplyTypedHeight(0, 3, 3, 9.0) && std::fabs(sticks[2].mark - 9.0f) < 0.011 && strstr(g_hud.msg, "R3: 9.00") != nullptr);
+    Undo();
     for (int i = 0; i < 400; ++i) MeasureSession(16, .01, .02);
     CapturePlaytest();
     ResetDesign();
