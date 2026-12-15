@@ -54,6 +54,20 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
   `ImGuiWantsText` reads false with no context. Rig case in `playtest_integration.cpp` (crashes without the guard).
 - Checks on `df16bd4`: build OK; `run_tests.bat` 0 failed (mapview 542); `playtest_integration` RR4/RR5 pass. Not installed.
 
+## 2026-12-15: Wave 6 started (coordinating thread: the docs/Codex one)
+
+- 6.2e `w6/hitch-io-accounting` merged (`ddb5206`; Codex): `spike_mod_ms` = update + draw (I/O was counted twice); `costs.io`
+  timers on stretches, export, import scan, open folder, `.bak` copy; nested I/O timers defer to the outer one. HL-6.
+  Checks: build OK, `run_tests.bat` all passed (mapview 569/569), `playtest_integration` RR4/RR5 pass.
+- `fix-review-r3` answered (`5ac1127`, not yet verified by Claude): 19 of 20 fixes closed; R2#10 partly (save's
+  `_curve_bank.txt` ignored when a legacy radii file seeds, `LoadRadii`); new: New Road Reverse leaves stale lock
+  values (`pen.haveSeen`), `ApplyTypedHeight` overwrites a guest refusal when the typed height equals the mark; six
+  places still treat a loop as open (edgesnap::Straight, Shift+click insert, ParallelOffset, FindSnaps join angle,
+  EditKeys snap-to-edge ends, bank::Ticks). Next: verify, then one `w6/r3-fixes` branch.
+- **Codex branches get their own worktree** (`git worktree add ..\sd-<name> -b <branch> main`), never the main checkout:
+  a branch switch there made other sessions' commits land on the Codex branch. In progress: 6.5 `w6/persistent-locks`
+  in `DT\sd-persistlocks` (Codex).
+
 ## 2026-12-15: Wave 5 task 6, docs (`f14cf9c`, `66223dc`; Codex, reviewed by Claude)
 
 - Part A `w5/docs`: one `Unreleased (0.9.0)` CHANGELOG section for Waves 1-5; KEYS lists Mouse4/5, loop keys, map actions.
