@@ -61,6 +61,7 @@ Third session (2026-12-15, after `0fee203`): Clear All undo gave "UNDONE: 32 STI
    Red stick (next id 7), so a future Red id 13 would have become a 200 m bend. `bendkeys.h` + PruneBends: 3 s after
    a save's radii load, keys with id >= the colour's next id go; when the game saves, every key whose stick is gone
    goes (undo still restores from its Was). Guests never prune. Log line `curve radii: ... dropped`, journal `prune_bends`.
+   INSTALLED 2026-12-15 00:31 (main `1a0c3cc`, zip; backup in backups\mods_survey_design-20261215-003145).
    In game: load valley_3, check the log drops 1 radius and valley_3_curve_radii.txt loses the 4294967309 line.
 2. Frame-time baseline: same spot, `playtest mode = benchmark` vs `off`. Shared with the wave 1 rendering
    owner. Sessions showed 67 to 82 fps and occasional 0.2 to 0.8 s frames: find their cause.
