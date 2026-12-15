@@ -5,6 +5,8 @@
 
 ## 0.8.2 (GitHub main only, not on Nexus yet; built with MSVC and unit-tested, NOT yet tried in game)
 
+- **Steeper banks:** `bank max percent` and a bend's own bank (Ctrl+Num9) now go up to 20 % (was 12 %), for steep
+  haul-road or track-style banking. The defaults are unchanged (8 %).
 - **Pad max edge (`pad max edge m`, default 0 = off):** pads leave out triangles with an edge longer than this,
   like Civil 3D's maximum triangle length, so far sticks no longer fan long thin faces over a pad (the "pyramid")
   and a curved row of sticks keeps its curve. The machines' grade hold and the G grid follow the trimmed pad

@@ -118,7 +118,7 @@ help = "Road curves: a smaller radius for the selected bend."
 [[setting]]
 name = "curve bank up"
 default = "Ctrl+Numpad9"
-help = "Banked curves: 0.5 % more bank (superelevation) on the selected bend, up to 12 %. The outside of the curve goes up, the inside down."
+help = "Banked curves: 0.5 % more bank (superelevation) on the selected bend, up to 20 %. The outside of the curve goes up, the inside down."
 
 [[setting]]
 name = "curve bank down"
@@ -263,7 +263,7 @@ help = "Banked curves: a design speed in km/h (0 = off). Every bend you have not
 [[setting]]
 name = "bank max percent"
 default = "8"
-help = "Banked curves: the most bank the design speed gives a curve, in % (0 to 12). 8 is the usual rural value; 10 to 12 for gravel haul roads."
+help = "Banked curves: the most bank the design speed gives a curve, in % (0 to 20). 8 is the usual rural value; 10 to 12 for gravel haul roads; up to 20 for steep track-style banking."
 
 [[setting]]
 name = "bank runoff m"

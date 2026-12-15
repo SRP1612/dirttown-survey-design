@@ -1937,7 +1937,7 @@ static void EditKeys(bool have, const double* pos) {
         Say("%c%d curve radius %g m", tag, q.n, to);
         return;
     }
-    if (bup || bdn) {                                         // a bend's bank, in 0.5 % steps from 0 to 12 %
+    if (bup || bdn) {                                         // a bend's bank, in 0.5 % steps from 0 to 20 %
         const align::Bend* b = nullptr;
         for (auto& a : g_align) if (a.feature == fi) for (auto& x : a.bends) if (x.n == q.n) b = &x;
         if (!b) { Say("Bank: select a road stick with a stick either side (a bend)"); return; }
@@ -1951,7 +1951,7 @@ static void EditKeys(bool have, const double* pos) {
             else Say("%c%d bank back to the default: %.1f%% (bank percent; set a design speed for auto)", tag, q.n, back);
             return;
         }
-        const double to = std::clamp(std::round(cur / 0.5) * 0.5 + (bup ? 0.5 : -0.5), 0.0, 12.0);
+        const double to = std::clamp(std::round(cur / 0.5) * 0.5 + (bup ? 0.5 : -0.5), 0.0, 20.0);
         g_bankE[BendKey(ft.area, fi, q)] = to; SaveBank();
         const double half = g_roadWidth * 0.5;
         if (to > 0) Say("%c%d bank %.1f%%: outside edge +%.0f cm, inside -%.0f cm at %g m wide (R %.1f)", tag, q.n, to, to * half, to * half, g_roadWidth, b->R);
@@ -2198,7 +2198,7 @@ static void Update(uintptr_t site) {
             }
             g_bankPct = std::clamp(SettingNum("bank percent", 0), 0.0, 20.0);
             g_speed = std::clamp(SettingNum("design speed kmh", 0), 0.0, 200.0);
-            g_eMax = std::clamp(SettingNum("bank max percent", 8), 0.0, 12.0);
+            g_eMax = std::clamp(SettingNum("bank max percent", 8), 0.0, 20.0);   // bank.h allows 20 (as a bend's own bank)
             g_bankRunoff = std::clamp(SettingNum("bank runoff m", 20), 0.0, 500.0);
             g_bankTan = std::clamp(SettingNum("bank runoff on tangent", 1), 0.0, 1.0);
             g_roadWidth = std::clamp(SettingNum("road width m", 6), 1.0, 50.0);

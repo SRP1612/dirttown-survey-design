@@ -703,7 +703,7 @@ Each bend takes the first of these that applies. The slip says which one (`set`,
 
 | Key | What it does |
 |---|---|
-| **Ctrl+Num9** | Bank **+0.5 %**, up to **12 %** |
+| **Ctrl+Num9** | Bank **+0.5 %**, up to **20 %** |
 | **Ctrl+Num3** | Bank **−0.5 %**, down to **0 %** |
 
 - Steps start from the bend's current value (set, auto or default), rounded to 0.5 %.
@@ -1059,9 +1059,9 @@ apply without a restart. Your own values are kept when you update the mod.
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
 | `blades follow curves` | `off` | `on` / `off` | Start state of the blade hook (section 7.4). **Num+** overrides it until the ini value changes |
-| `bank percent` | `0` | 0–20 % | Default bank for bends you have not set (when design speed is off). The keys cap at 12 % |
+| `bank percent` | `0` | 0–20 % | Default bank for bends you have not set (when design speed is off). The keys cap at 20 % |
 | `design speed kmh` | `0` | 0–200 (0 = off) | Auto bank from speed and radius |
-| `bank max percent` | `8` | 0–12 % | Most bank auto can give (e_max) |
+| `bank max percent` | `8` | 0–20 % | Most bank auto can give (e_max). 8 is usual for roads, 10–12 for gravel haul roads; up to 20 for steep track-style banking |
 | `bank runoff m` | `20` | 0–500 m, **0 = auto** | Length of the level-to-full-bank transition. 0 gives each curve its own runoff |
 | `bank runoff on tangent` | `1` | 0–1 | Share of the runoff on the straight: 1 = all, 0.67 = two thirds |
 | `cut slope` | `2` | 0 = none, or run:rise | Side slope (2 = 2:1) from a road shoulder or pad edge up to the ground where the design is below it; the cut / fill tint, proposed contours and volumes follow it to the daylight line |
@@ -1136,7 +1136,7 @@ the keys you have now.
 |---|---|---|
 | **Ctrl+Num8** | `curve radius up` | Next larger bend radius (3–200 m) |
 | **Ctrl+Num2** | `curve radius down` | Next smaller bend radius |
-| **Ctrl+Num9** | `curve bank up` | Bend bank +0.5 % (max 12 %) |
+| **Ctrl+Num9** | `curve bank up` | Bend bank +0.5 % (max 20 %) |
 | **Ctrl+Num3** | `curve bank down` | Bend bank −0.5 %; at 0 % again: back to auto / default |
 | **Ctrl+Num5** | `place curve sticks` | Plant a stick on every ring of the road's curves |
 | **Ctrl+Num6** | `bake bank to pad` | Bake the road into a pad in the first empty colour |

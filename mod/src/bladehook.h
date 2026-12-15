@@ -133,14 +133,17 @@ inline bool Install(const MLApi* ml, const char* mod) {
         }
     int n = 0;
     for (int i = 0; i < 6; i++) {
-        void* orig = nullptr;
-        g_hooked[i] = ml->HookCall(mod, b->site[i], b->grad, kHooks[i], &orig) != 0 && orig;
-        if (g_hooked[i]) { g_orig[i] = (GradFn)orig; n++; }
+        // the loader writes the original into g_orig[i] BEFORE it patches the call, so a game thread that reaches
+        // Hook<i> at once never calls a null original (a local copied afterwards left that window open)
+        g_orig[i] = (GradFn)(ml->game + b->grad);
+        g_hooked[i] = ml->HookCall(mod, b->site[i], b->grad, kHooks[i], (void**)&g_orig[i]) != 0 && g_orig[i];
+        const void* orig = (const void*)g_orig[i];
+        if (g_hooked[i]) n++;
         ml->Log(mod, "blades follow curves: %s call at +0x%X %s%s", kSiteName[i], b->site[i], g_hooked[i] ? "hooked" : "NOT hooked",
                 g_hooked[i] && (uint8_t*)orig != ml->game + b->grad ? " (after another mod's hook, e.g. CAEG Smooth Grading)" : "");
     }
     const bool servo = g_hooked[2] && g_hooked[3] && g_hooked[4];
-    g_state = n ? 1 : -1;
+    g_state = servo ? 1 : -1;                // the readout not hooked: off for good (not "on" on the next call)
     ml->Log(mod, "blades follow curves: build %s, %d of 6 calls hooked; the grade hold %s", id, n, servo ? "follows the curves" : "does NOT follow (readout not hooked)");
     return servo;
 }
