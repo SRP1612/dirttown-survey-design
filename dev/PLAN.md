@@ -1,11 +1,127 @@
-# Survey and Design: plan (updated 2026-12-13, overnight run)
+# Survey and Design roadmap (updated 2026-12-14)
 
 ## Direction
 
 The **whole loop in game**: survey, design, stake, grade, check, with no outside program. Civil 3D stays an option
 (export Ctrl+E, import `dt_sticks.py`) for those who have it, but nothing new depends on it.
 
-## Done and verified in game
+## 0.9.0 priorities
+
+All eight items are in scope for 0.9.0, in the order below. Planning only. Hold implementation and
+agent launches until usage has reset, the other threads have finished and the user gives the go-ahead.
+
+| Priority | Feature | What players should be able to do |
+|---|---|---|
+| 1 | Mouse-based map editing | Place a pad, adjust height, level it and undo from the map without a numpad. On roads, apply a marked ramp and adjust bend radius and bank. Keep keyboard shortcuts available. |
+| 2 | Remaining cut and fill | Refresh a current-ground estimate alongside the original estimate for the site and selected colour. Label the baseline and flag areas without ground data. |
+| 3 | In-game settings | Adjust units, HUD position, edit step, road and banking settings, slopes, pad trimming and grade limits from the map. Label grading half-width and banked road width separately and preserve existing values. |
+| 4 | Grade completion | See the percentage of sampled design area within tolerance and highlight unfinished areas. Start at 3 cm, allow adjustment and show missing coverage separately. |
+| 5 | First-launch assistance | Discover map and help controls from the slip, see current bindings and get a Num Lock warning when relevant. Show contextual shortcuts and experimental status in tooltips. |
+| 6 | Interactive road profiles | Compare original, current and proposed elevations by distance along a road. Show grades and cut/fill, select a stick in either view and edit its elevation with undo. |
+| 7 | Design validation report | Check stick spacing, capacity, grades, bend radii and connections. Identify affected sticks and label unverified vehicle limits as advisory. |
+| 8 | Civil 3D import preflight | Check a design without writing a save. Report bounds, colours, stick counts, spacing and unsupported geometry. Distinguish in-game and Python import rules and identify checks that need a save. |
+
+### 0.9.0 map and first-person design
+
+These additions expand #1, #3 and #5. P0, P1 and P2 set the order within this work. All three are
+in scope for 0.9.0. Keep the paper survey style and preserve keyboard shortcuts alongside mouse controls.
+
+#### P0 — Responsive map and faster design creation
+
+- **Group tools by task.** Use Survey (ground, elevations, measurements, contours), Design (roads,
+  pads, sticks, snapping), Earthworks (cut/fill, quantities, completion), Inspect (grades, vehicles,
+  validation, profiles) and Files (import, export, sharing, saved designs). Keep Settings, Undo, Redo,
+  Fit Design and Centre on Player accessible across tabs.
+- **Give the map more space.** Support full-screen and resizable views, remember window position and
+  size, and collapse either side panel. Put designs and layers on the left. Show properties on the
+  right only for a selection. Fit the selected design or all designs. Show snap mode, coordinates,
+  elevation and grade along the bottom.
+- **Reduce clutter.** Start with existing ground contours, design outlines and sticks visible. Default
+  purple Proposed contours, cut/fill shading and lines, bank diagram, vehicles and grade analysis to
+  off. Offer relevant layers in Earthworks and Inspect. Keep the proposed surface available for
+  calculations. Fade terrain during editing, adapt contour intervals and labels to zoom, highlight the
+  active design and offer separate terrain, design and annotation opacity controls.
+- **Keep interaction responsive.** Measure each layer before attributing the observed stalls to Proposed.
+  Skip hidden contour generation, reuse shared surface data, simplify during pan, zoom and drag, then
+  refine affected areas after input settles. Offer Low, Normal and High detail. Compare the same site
+  and camera with Proposed alone, shading alone, both enabled and both disabled.
+- **New Road.** Choose the next free colour automatically, allow an override, then click successive
+  points with a preview of the next segment. Double-click or Enter finishes, Escape cancels. Explain
+  when no colour is free. Support branching, continuing, inserting points, matching elevation, parallel
+  offsets and reversing direction where the game's link order permits.
+- **New Pad.** Create a rectangle with two opposite corners or draw a freeform boundary. Offer level
+  from the first point, slope by grade and direction, and offset from an existing design.
+- **Automatic snapping.** When starting a different-colour road, preview a connection to an existing
+  point, endpoint, centreline, road edge or curve with the target height. Also support midpoint,
+  perpendicular, parallel and adjustable grid snaps. Show the target, intersection angle, grade and
+  elevation before placement. Tab cycles candidates and a held modifier temporarily disables snapping.
+  Respect stick spacing and tangent requirements. Explain invalid joins before planting.
+
+#### P1 — Direct editing and feedback
+
+- **Selection panel and context menu.** Edit height, radius and bank inline. Offer level, ramp,
+  split and delete where applicable. Right-click a stick or segment for relevant actions including
+  starting a ramp, branching, inserting a point and zooming to selection. Preserve existing empty-map
+  gestures outside drawing mode and show the active mode's controls.
+- **Live placement preview.** Show length, elevation, grade, bearing and cut/fill. Allow a lock on
+  length, grade, elevation or bearing while placing the next point.
+- **First-person selection.** Highlight the stick closest to the crosshair, using player distance to
+  break ties. Show selected properties on the slip. Offer rebindable Mouse4 to select, Mouse5 to clear,
+  modifier + Mouse4 to cycle overlapping targets and modifier + wheel to adjust height. Check conflicts
+  with walking and vehicle controls. Preserve nearest-stick selection as a separate action.
+
+#### P2 — Design management and repeated edits
+
+- **Named designs.** Show names, colours and point counts. Allow rename, hide, lock, zoom and edit
+  while retaining the game's colour assignments.
+- **Multiple selection.** Box-select sticks to move, raise, lower, level, apply a common grade or delete
+  with confirmation. Respect locked designs.
+- **First-person radial menu.** Hold the selection binding for raise, lower, radius, bank, move here,
+  level, ramp and delete. Distinguish a hold from a selection tap.
+- **History.** Label undo and redo with the affected action and design. Treat a generated road, pad or
+  batch edit as one reversible operation.
+
+### Staffing and sequence
+
+Twelve subagent calls across four waves, with at most three running at once. Claude, OpenAI and Gemini
+each handle three implementation assignments and one independent review of another provider's work.
+Waves follow dependencies. The main thread coordinates integration and verification.
+
+| Wave | Agent | Scope and handoff |
+|---|---|---|
+| 1 | Claude A | #1 map layout, task tabs, panels, design manager, context menus, multiple selection and shared edit/history actions. Test input handling. |
+| 1 | OpenAI A | Map performance, layer timing, adaptive detail, contour visibility, caching and interaction benchmarks. |
+| 1 | Gemini A | #3 and #5 settings, layer preferences, binding hints and onboarding. Coordinate layout with Claude A. |
+| 2 | Claude B | Road and pad generation, snapping, junctions, live previews and constraints. Use shared actions for grouped undo and redo. |
+| 2 | OpenAI B | #2 and #4 ground sampling, quantities and completion. Test partial coverage and unchanged original estimates. |
+| 2 | Gemini B | First-person targeting, selection feedback, rebindable controls and radial editing. Test tap versus hold and vehicle input. |
+| 3 | Claude C | #7 validation report, connection checks and tests using agreed settings and vehicle limits. |
+| 3 | OpenAI C | #6 interactive profile sampling, chart, shared selection and elevation edits with undo. |
+| 3 | Gemini C | #8 read-only Python preflight, sample designs, tests and Civil 3D guide examples. |
+| 4 | Claude reviewer | Review OpenAI's rendering benchmarks, coverage, volume baselines, grade tolerance and profile accuracy. |
+| 4 | OpenAI reviewer | Review Gemini's settings, onboarding, input conflicts, first-person selection and preflight file safety. |
+| 4 | Gemini reviewer | Review Claude's map workflows, snapping, generated geometry, batch history and validation messages. |
+
+Before wave 1, review the other threads' changes and agree on shared interfaces. The main thread owns
+integration in `survey_design.cpp`, `mapview.h` and `mod.toml`. Agents deliver separate components and
+tests. Integrate and check each wave before the next. Keep unrelated bug fixes in their existing thread.
+
+After integrating wave 3, launch three fresh reviewers against the same build. Reviews are read-only.
+Each reviewer reports findings by severity, supporting evidence and gaps in test coverage. The main
+thread consolidates findings and verifies any resulting changes before release.
+
+Before release, run the C++ and Python suites. Check a two-click pad, a different-colour road branch,
+blocked snaps, grouped undo/redo, locked selections, first-person targeting and remapped controls.
+Compare layer timings while navigating and editing. Verify quantities before and after grading, profile
+edits and undo, and confirm preflight leaves input files unchanged.
+Record in-game checks in [TESTING.md](TESTING.md) and follow [RELEASING.md](RELEASING.md).
+
+## Historical notes from 2026-12-13
+
+The following status, assignments and priorities describe the earlier development run. The 0.9.0
+list above supersedes them.
+
+### Done and verified in game
 
 - Survey: slip (E / N / elevation / compass), spot shots, area surveys, full-map survey (`dt_survey.py`).
 - Civil 3D round trip: LandXML feature lines -> sticks (8 colours / 256 sticks enforced), export back (Ctrl+E).
@@ -13,7 +129,7 @@ The **whole loop in game**: survey, design, stake, grade, check, with no outside
 - Live sticks read from the game's memory; live editing: raise / lower, typed height, level, ramp, move here, undo.
   The game's own ghost lines and contours follow every edit at once.
 
-## Workstreams (overnight, 2026-12-13)
+### Workstreams (overnight, 2026-12-13)
 
 Each stream owns its files; the main thread (Claude, this session) owns `survey_design.cpp`, `mod.toml`,
 `PLAN.md`, `HANDOFF.md`, and merges and commits everything.
@@ -28,7 +144,7 @@ Each stream owns its files; the main thread (Claude, this session) owns `survey_
 | F. Code review of the mod and tools | Gemini Neon | research/review_2026-12-13.md | findings |
 | G. Player guide, key table, release zip | Claude Sonnet | docs/, package.bat, README.md | docs + zip |
 
-## Roadmap after tonight, easiest first
+### Earlier roadmap, easiest first
 
 | # | What | Depends on | Size |
 |---|---|---|---|
