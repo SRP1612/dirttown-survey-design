@@ -842,3 +842,16 @@ Record `road width m` and `bank percent`. Keys: **Ctrl+Num7** `loop road`, **Ctr
 - [ ] LP-12 Delete every stick of a loop colour, then plant a new road of 3+ sticks in it: an ordinary road (log "has
       none of its loop's sticks left"), and New Road can continue it. Save over a slot that had a loop while this
       session has none: load it again, no loop comes back.
+
+## Wave 5: legend shows locked colours (branch `w5/legend-locks`; built + rig-tested, not yet tried in game)
+
+Lock a colour: right-click its name in the map legend, or "Lock <colour>" in a stick's right-click menu (session only).
+
+- [ ] LL-1 Lock a colour with sticks: its legend row gets a small padlock on the swatch, greys out and ends in "LOCKED".
+      Unlock (right-click again): the padlock and LOCKED go, the row is dark again.
+- [ ] LL-2 Lock a colour, then take its sticks away with the game's own stick tool (the mod refuses edits to a locked
+      colour): the legend keeps a row "Purple empty  0  LOCKED". New Road skips that colour; right-clicking the row
+      unlocks it, and the row goes once unlocked.
+- [ ] LL-3 Hover a legend name: the tooltip ends "Right-click the name: lock it (no edits until unlocked)", or
+      "unlock it (LOCKED: ...)" on a locked colour. The whole sentence shows (it used to be cut off).
+- [ ] LL-4 A locked + hidden colour shows both "(hidden)" and "LOCKED"; in multiplayer the "edit: <names>" still follows.

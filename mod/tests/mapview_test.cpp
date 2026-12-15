@@ -1200,6 +1200,27 @@ static void TestLegendZoom() {
     CHECK(r.st.addColour == 1 && r.st.cz > cz + 4 && r.st.ppm != ppm && !r.st.follow);
 }
 
+// ---- Wave 5 task 3: the legend shows locked colours (a padlock and LOCKED), an empty locked colour too
+static void TestLegendLocks() {
+    Rig r; r.Left();
+    CHECK(r.st.legendLocked == 0 && r.st.legend[5].z <= r.st.legend[5].x);   // nothing locked; Purple (empty) not listed
+    mapview::Group g; g.sticks = 3; g.roads = 1;
+    CHECK(mapview::LegendLabel(1, g, false, true, nullptr) == "Blue road  3  LOCKED");
+    CHECK(mapview::LegendLabel(1, g, true, true, "Ann") == "Blue road  3  (hidden)  LOCKED  edit: Ann");
+    CHECK(mapview::LegendLabel(1, g, false, false, nullptr) == "Blue road  3");
+    CHECK(!mapview::LegendShows(mapview::Group{}, false) && mapview::LegendShows(mapview::Group{}, true));
+    r.in.locked = (1u << 1) | (1u << 5); r.Frame(2);       // Blue (in use) and Purple (empty) locked
+    CHECK(r.st.legendLocked == ((1u << 1) | (1u << 5)));
+    CHECK(r.st.legend[1].z > r.st.legend[1].x && r.st.legend[5].z > r.st.legend[5].x);
+    CHECK(r.st.legend[0].z > r.st.legend[0].x);            // Red still listed, not locked
+    const ImVec4 L = r.st.legend[5];                       // right-click Purple's name: unlock asked for
+    r.Clear(); r.Click(1, ImVec2(L.z - 12, (L.y + L.w) * 0.5f));
+    size_t n = 0; for (auto& e : r.log) if (e.kind == MapEvent::LockColour && e.area == 5) n++;
+    CHECK(n == 1);
+    r.in.locked = 0; r.Frame(2);                           // unlocked: Purple leaves the legend again
+    CHECK(r.st.legendLocked == 0 && r.st.legend[5].z <= r.st.legend[5].x);
+}
+
 static void TestUndoRedo() {
     Rig r; r.Left();
     r.Button("Undo##undo"); CHECK(r.Count(MapEvent::Undo) == 0);     // nothing to undo: the button is off (and says only UNDO)
@@ -1622,7 +1643,7 @@ int main() {
     TestMultiDrag();
     TestStickMenu(); TestMenuVehicle();
     TestSelectionPanel(); TestPanelLocked();
-    TestLegendZoom();
+    TestLegendZoom(); TestLegendLocks();
     TestUndoRedo();
     TestRampPreview();
     TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked();
