@@ -1,5 +1,5 @@
 // save_io_test.cpp - the single-writer queue behind `async save io` (save_io.h): ordering, coalescing, flush, error
-// reporting, retries, and no loss when the worker is gone at shutdown. No game, no files: a fake Exec records the work.
+// reporting, retries and contention. No game, no files: a fake Exec records the work.
 #include "../src/save_io.h"
 #include <atomic>
 #include <cstdio>
@@ -49,6 +49,15 @@ int main() {
         CHECK(d.log.size() == 3 && d.log[0] == "w a=1" && d.log[1] == "w b=2" && d.log[2] == "w c=3");
         CHECK(!q.Busy() && q.Size() == 0);
         CHECK(q.Push(W("a", "4")));                 // the worker ended: the next Push asks for a new one
+    }
+    {   // a backup must see the version queued before the copy
+        Queue q; Disk d;
+        q.Push(W("grid", "first"));
+        Job backup; backup.kind = Kind::Copy; backup.from = "grid"; backup.path = "backup";
+        q.Push(backup);
+        q.Push(W("grid", "second"));
+        Work(q, d.Make());
+        CHECK(d.files["backup"] == "first" && d.files["grid"] == "second");
     }
     {   // coalescing: last write wins, only the newest content is written, and it keeps the order of the LAST request
         Queue q; Disk d;
@@ -145,20 +154,6 @@ int main() {
         q.Push(W("a", "2")); q.Push(W("a", "3"));
         stage = 2; w.join();
         CHECK(d.log.size() == 2 && d.log[0] == "w a=1" && d.log[1] == "w a=3" && d.files["a"] == "3");
-    }
-    {   // shutdown with the worker dead: the job it was running and everything queued still land
-        Queue q; Disk d;
-        q.Push(W("a", "1")); q.Push(W("b", "2")); q.Push(W("c", "3"));
-        Job taken; CHECK(q.Next(&taken) && taken.path == "a");   // the worker took "a" and was killed before Finish
-        CHECK(q.Busy() && q.Size() == 3);
-        CHECK(q.DrainNow(d.Make()) == 3);
-        CHECK(d.files["a"] == "1" && d.files["b"] == "2" && d.files["c"] == "3");
-        CHECK(!q.Busy() && q.Pending("a") == Last::None);
-        CHECK(q.Push(W("d", "4")));                  // and a worker could start again
-        Queue empty; CHECK(empty.DrainNow(d.Make()) == 0);
-        Queue q2; Disk d2; d2.failPath = "b";        // a failure at shutdown is kept, the rest still lands
-        q2.Push(W("b", "1")); q2.Push(W("c", "2"));
-        CHECK(q2.DrainNow(d2.Make(), 2) == 2 && d2.files["c"] == "2" && q2.TakeFailures().size() == 1);
     }
     {   // many writers, one worker: every path ends with its newest content (no loss under contention)
         Queue q; Disk d; std::mutex wm; std::vector<std::thread> workers;

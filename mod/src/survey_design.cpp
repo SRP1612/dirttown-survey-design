@@ -51,6 +51,7 @@
 #include <cstdio>
 #include <ctime>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -189,38 +190,46 @@ static std::string NewestLogScan() {
     FindClose(ha);
     return U8(best.c_str());
 }
+// The log's shared state, under g_logLk: the newest log's path (scanned every 2 s), and its text, read once and then only
+// what the game appended since (it was read whole, several times every 2 s, on the game thread).
+static std::mutex g_logLk;
+static std::string g_logPath, g_logTextFile, g_logText; static ULONGLONG g_logNext = 0; static unsigned g_logGen = 0;
+// async save io (6.2b): a log pump thread keeps all of that current and the game thread only
+// reads the copy. PumpUp(): the pump is running; otherwise (off, or not started yet) the game thread does it, as before.
+struct LogStat { std::string path; ULONGLONG size = 0; FILETIME t{}; bool ok = false; };
+static std::atomic<bool> g_pumpAlive{false};
+static std::atomic<ULONGLONG> g_pumpPing{0};
+static LogStat g_logStat;                                     // the newest log as the pump last saw it (g_logLk)
+static bool PumpUp() { return g_asyncIo.load() && g_pumpAlive.load(); }
 // the scan above walks every account's log folder: at most every 2 s (a new run's log is seen within 2 s)
-static SRWLOCK g_logLk = SRWLOCK_INIT;
 static std::string NewestLog() {
-    static std::string path; static ULONGLONG next = 0;
-    AcquireSRWLockExclusive(&g_logLk);
+    std::lock_guard<std::mutex> lock(g_logLk);
     const ULONGLONG now = GetTickCount64();
-    if (now >= next || path.empty()) { path = NewestLogScan(); next = now + 2000; }
-    std::string r = path;
-    ReleaseSRWLockExclusive(&g_logLk);
-    return r;
+    if (!PumpUp() && (now >= g_logNext || g_logPath.empty())) {
+        g_logPath = NewestLogScan();
+        g_logNext = now + 2000;
+    }
+    return g_logPath;
 }
-// The newest log's text, read once and then only what the game appended since (it was read whole, several times
-// every 2 s, on the game thread). A new log, or a shorter one (rewritten), is read from its start. fn runs on it
-// under the lock with the text and its generation (a new one each time the text starts again); false when the log
-// cannot be opened.
+// The newest log's text, read once and then only what the game appended since. A new log, or a shorter one (rewritten),
+// is read from its start. fn runs on it under the lock with the text and its generation (a new one each time the text
+// starts again); false when the log cannot be opened. With the pump running, nothing is read here.
 template <class Fn> static bool WithLogText(Fn&& fn) {
-    static std::string file, text; static unsigned gen = 0;
     const std::string path = NewestLog();
-    AcquireSRWLockExclusive(&g_logLk);
+    std::lock_guard<std::mutex> lock(g_logLk);
+    if (PumpUp()) { fn(g_logText, g_logGen); return true; }
     HANDLE h = path.empty() ? INVALID_HANDLE_VALUE
              : CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (h == INVALID_HANDLE_VALUE) { ReleaseSRWLockExclusive(&g_logLk); return false; }
+    if (h == INVALID_HANDLE_VALUE) { return false; }
     LARGE_INTEGER size{}; GetFileSizeEx(h, &size);
-    if (path != file || size.QuadPart < (LONGLONG)text.size()) { file = path; text.clear(); gen++; }
-    if (size.QuadPart > (LONGLONG)text.size()) {
-        LARGE_INTEGER p; p.QuadPart = (LONGLONG)text.size(); SetFilePointerEx(h, p, nullptr, FILE_BEGIN);
+    if (path != g_logTextFile || size.QuadPart < (LONGLONG)g_logText.size()) { g_logTextFile = path; g_logText.clear(); g_logGen++; }
+    if (size.QuadPart > (LONGLONG)g_logText.size()) {
+        LARGE_INTEGER p; p.QuadPart = (LONGLONG)g_logText.size(); SetFilePointerEx(h, p, nullptr, FILE_BEGIN);
         char buf[65536]; DWORD got = 0;
-        while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) text.append(buf, got);
+        while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) g_logText.append(buf, got);
     }
     CloseHandle(h);
-    fn(text, gen);
-    ReleaseSRWLockExclusive(&g_logLk);
+    fn(g_logText, g_logGen);
     return true;
 }
 // Read on from where the last call stopped (complete lines only); the parse state carries over.
@@ -267,35 +276,94 @@ static SiteInfo ReadSite(persave::Event* save = nullptr) {
 }
 // A count of "site '<name>' loaded" lines written to the game's log since the mod started (the menu is site 'start').
 // The game can reuse the site's memory for the next map, so a new pointer alone misses "back to the menu, new game".
-// Reads only what was appended since the last call (at most every 500 ms); a new log file starts at its end.
+// One cursor across mode changes, including a line split across two reads.
+// WithLogText holds g_logLk and supplies the same bytes used by ReadSite and ParseSave.
 static unsigned SiteLoads() {
-    static unsigned loads = 0; static std::string file; static LONGLONG at = -1; static ULONGLONG next = 0; static std::string part;
+    static unsigned loads = 0, generation = 0;
+    static size_t pos = 0;
+    static std::string file;
+    static ULONGLONG next = 0;
     const ULONGLONG now = GetTickCount64();
     if (now < next) return loads;
-    session::Timer timer{session::costs.io};
     next = now + 500;
-    const std::string path = NewestLog();
-    if (path.empty()) return loads;
-    HANDLE h = CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return loads;
-    LARGE_INTEGER size{}; GetFileSizeEx(h, &size);
-    if (path != file || at < 0 || size.QuadPart < at) {                // first look, a new log, or a rewritten one: from its end
-        const bool fresh = !file.empty() && path != file;              // a new run's log: whatever it already holds is new
-        file = path; at = fresh ? 0 : size.QuadPart; part.clear();
-    }
-    if (size.QuadPart > at) {
-        LARGE_INTEGER p; p.QuadPart = at; SetFilePointerEx(h, p, nullptr, FILE_BEGIN);
-        char buf[65536]; DWORD got = 0;
-        while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) { part.append(buf, got); at += got; }
-        size_t pos = 0, e;
-        while ((e = part.find('\n', pos)) != std::string::npos) {
-            const std::string l = part.substr(pos, e - pos); pos = e + 1;
-            if (l.find("site '") != std::string::npos && l.find("' loaded in") != std::string::npos) loads++;
+    session::Timer timer{session::costs.io};
+    WithLogText([&](const std::string& text, unsigned gen) {
+        if (g_logTextFile.empty()) return;
+        if (file.empty() || generation != gen) {
+            pos = !file.empty() && file != g_logTextFile ? 0 : text.size();
+            file = g_logTextFile;
+            generation = gen;
         }
-        part.erase(0, pos);
+        size_t end;
+        while ((end = text.find('\n', pos)) != std::string::npos) {
+            const std::string_view line(text.data() + pos, end - pos);
+            if (line.find("site '") != std::string_view::npos && line.find("' loaded in") != std::string_view::npos) ++loads;
+            pos = end + 1;
+        }
+    });
+    return loads;
+}
+
+// Read outside the lock so the game thread never waits for disk access.
+static void PumpOnce() {
+    const ULONGLONG now = GetTickCount64();
+    std::string path;
+    {
+        std::lock_guard<std::mutex> lock(g_logLk);
+        if (now < g_logNext) path = g_logPath;
+    }
+    if (path.empty()) {
+        path = NewestLogScan();
+        std::lock_guard<std::mutex> lock(g_logLk);
+        if (!PumpUp()) return;
+        g_logPath = path;
+        g_logNext = now + 2000;
+    }
+    if (path.empty()) return;
+    WIN32_FILE_ATTRIBUTE_DATA fa{};
+    if (!GetFileAttributesExW(W(path).c_str(), GetFileExInfoStandard, &fa)) return;
+    LogStat st; st.path = path; st.size = (ULONGLONG(fa.nFileSizeHigh) << 32) | fa.nFileSizeLow; st.t = fa.ftLastWriteTime; st.ok = true;
+    HANDLE h = CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return;
+    LARGE_INTEGER size{}; GetFileSizeEx(h, &size);
+    size_t from;
+    {
+        std::lock_guard<std::mutex> lock(g_logLk);
+        const bool reset = path != g_logTextFile || size.QuadPart < (LONGLONG)g_logText.size();
+        from = reset ? 0 : g_logText.size();
+    }
+    std::string chunk;
+    if (size.QuadPart > (LONGLONG)from) {
+        LARGE_INTEGER p; p.QuadPart = (LONGLONG)from; SetFilePointerEx(h, p, nullptr, FILE_BEGIN);
+        char buf[65536]; DWORD got = 0;
+        while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) chunk.append(buf, got);
     }
     CloseHandle(h);
-    return loads;
+    std::lock_guard<std::mutex> lock(g_logLk);
+    if (!PumpUp() || path != g_logPath) return;
+    const bool reset2 = path != g_logTextFile || size.QuadPart < (LONGLONG)g_logText.size();   // the game thread may have read meanwhile
+    if ((reset2 ? 0 : g_logText.size()) != from) { return; }   // not what we read on from: the next round
+    if (reset2) { g_logTextFile = path; g_logText.clear(); g_logGen++; }
+    g_logText += chunk;
+    g_logStat = st;
+}
+static DWORD WINAPI PumpThread(LPVOID v) {
+    HMODULE self = (HMODULE)v;
+    // runs while the setting is on and the game thread still pings (a hot reload or the menu lets it end: it holds the DLL loaded)
+    while (g_asyncIo.load() && GetTickCount64() < g_pumpPing.load() + 3000) { try { PumpOnce(); } catch (...) {} Sleep(250); }
+    g_pumpAlive = false;
+    if (self) FreeLibraryAndExitThread(self, 0);
+    return 0;
+}
+// the game thread, every frame: keep the pump alive while the setting is on
+static void EnsurePump() {
+    if (!g_asyncIo.load()) return;
+    g_pumpPing = GetTickCount64();
+    if (g_pumpAlive.exchange(true)) return;
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&PumpThread, &self);
+    HANDLE th = self ? CreateThread(nullptr, 0, PumpThread, self, 0, nullptr) : nullptr;
+    if (th) CloseHandle(th); else { g_pumpAlive = false; if (self) FreeLibrary(self); }   // no thread: the game thread reads the log, as before
 }
 // the save the game has open: the last "save: loaded ... from <path>" or "save: wrote <path> at" in the newest log
 // (persave::LastSave), read on from where the last call stopped (complete lines only)
@@ -1594,7 +1662,7 @@ static DWORD WINAPI IoWorker(LPVOID v) {
 static void StartIoWorker(saveio::Queue& q) {
     IoArg* a = new IoArg{&q, nullptr};
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&ExecIo, &a->self);   // the DLL stays loaded until the writer is done
-    HANDLE th = CreateThread(nullptr, 0, IoWorker, a, 0, nullptr);
+    HANDLE th = a->self ? CreateThread(nullptr, 0, IoWorker, a, 0, nullptr) : nullptr;
     if (th) { CloseHandle(th); return; }
     HMODULE self = a->self; delete a;
     saveio::Work(q, ExecIo);                                 // no thread: write here, the old way
@@ -1807,18 +1875,32 @@ static void FollowSave() {
     g_followAt = now + 2000;
     session::Timer timer{session::costs.io};
     static std::string s_log; static ULONGLONG s_size = 0; static FILETIME s_t{};
-    const std::string log = NewestLog();
-    WIN32_FILE_ATTRIBUTE_DATA fa{};
-    if (log.empty() || !GetFileAttributesExW(W(log).c_str(), GetFileExInfoStandard, &fa)) return;
-    const ULONGLONG size = (ULONGLONG(fa.nFileSizeHigh) << 32) | fa.nFileSizeLow;
-    if (!g_atSite.empty() && log == s_log && size == s_size && CompareFileTime(&s_t, &fa.ftLastWriteTime) == 0) return;
-    s_log = log; s_size = size; s_t = fa.ftLastWriteTime;
+    std::string log; ULONGLONG size = 0; FILETIME mtime{};
+    if (PumpUp()) {                                           // async save io: the pump's last look at the log, no disk access here
+        std::lock_guard<std::mutex> lock(g_logLk);
+        const LogStat& st = g_logStat;
+        if (!st.ok) { g_followAt = now + 100; return; }       // the pump has not looked yet: soon again, not in 2 s
+        log = st.path; size = st.size; mtime = st.t;
+    } else {
+        log = NewestLog();
+        WIN32_FILE_ATTRIBUTE_DATA fa{};
+        if (log.empty() || !GetFileAttributesExW(W(log).c_str(), GetFileExInfoStandard, &fa)) return;
+        size = (ULONGLONG(fa.nFileSizeHigh) << 32) | fa.nFileSizeLow; mtime = fa.ftLastWriteTime;
+    }
+    if (!g_atSite.empty() && log == s_log && size == s_size && CompareFileTime(&s_t, &mtime) == 0) return;
+    s_log = log; s_size = size; s_t = mtime;
     persave::Event ev;
     const std::string site = SiteKey(ReadSite(&ev));
     const std::string save = persave::SaveSlug(ev.path);
     switch (persave::Next(g_atSite, g_atSave, site, ev)) {
     case persave::kStay: return;
     case persave::kLoad:
+        if (g_saveQ.Busy()) {
+            // Retry the same log event once its files are ready, without blocking a frame.
+            s_log.clear();
+            g_followAt = now + 100;
+            return;
+        }
         // another save opened without a new site load seen: its stick ids are another save's, so the undo steps go
         // (a new load normally clears them already; "" = the log naming the site late, the same sticks: kept)
         if (!g_atSite.empty() && !g_undo.Empty()) ml->Log(MOD, "undo: another save opened, undo steps cleared");
@@ -1826,7 +1908,6 @@ static void FollowSave() {
             ResetDesign();
             if (site != g_atSite) { g_eg.Clear(); g_egOn = g_egLoaded = false; }
         }
-        FlushSaves("another save opened");                    // its files are read next: none may still be queued
         LoadRadii(site, save);
         if (mpown::g_online || mpown::g_open) mpown::Load();
         return;
@@ -2785,7 +2866,8 @@ static std::string EgIdText(const EgId& id) {
 }
 static void EgIdWrite(const EgId& id) {
     if (id.source.empty() && id.map.empty()) return;          // nothing known about this map yet
-    PutFile(EgIdFile(), EgIdText(id), true);
+    saveio::Job job; job.path = EgIdFile(); job.data = EgIdText(id); job.carryCrLf = true;
+    Submit(g_bigQ, std::move(job));
 }
 static bool g_egStale = false;                                // the snapshot is from another version of this map: unused
 static bool g_egLoading = false;                              // async save io: the snapshot is being read (no snapshot yet)
@@ -2805,10 +2887,6 @@ static void EgLoaded(const eg::Grid& gr, bool haveWas, const EgId& was, const st
         Say("Original ground: this map has changed since it was captured%s%s, so it is not used. Press Ctrl+L to capture it again (the old one is kept as .bak)",
             g_egDate.empty() ? "" : " on ", g_egDate.c_str());
     } else if (was.hash.empty() || was.map.empty()) EgIdWrite(now);   // fill in what was not known then
-}
-// async save io: a save in flight (or the .bak copy) must be on disk before the same file is read, copied or replaced
-static void EgJoin() {
-    if (g_bigQ.Busy() && !g_bigQ.Flush(30000)) ml->Log(MOD, "original ground: its file is still being written after 30 s");
 }
 // async save io: the snapshot is read on the worker; the next frame that sees it done applies it (EgLoadPoll). Until then
 // there is no snapshot (g_egLoading): nothing captures over it and the HUD says so.
@@ -2845,7 +2923,7 @@ static void EgLoadPoll() {
 }
 static void LoadEg() {
     session::Timer timer{session::costs.io};
-    EgJoin();
+    // Snapshot reads and writes share the same FIFO, including the map ID.
     g_eg.Clear(); g_egOn = false; g_egFile = EgFile(); g_egLoaded = true; g_egAuto = false; g_egArm = 0; g_egStale = false; g_egRev++;
     g_egLoadSerial++; g_egLoading = false;                    // a load still running for an older one is dropped when it ends
     if (g_asyncIo.load()) { g_egDate.clear(); EgLoadAsync(); return; }
@@ -2915,7 +2993,7 @@ static void EgSaveAsync(const eg::Grid& gr) {
         EgId id = now0; id.hash = FileHashRaw(sourceAbs);
         if (!(id.source.empty() && id.map.empty())) {
             saveio::Job w; w.kind = saveio::Kind::Write; w.path = idFile; w.data = EgIdText(id); w.carryCrLf = true;
-            std::string e2; ExecIo(w, &e2);                   // best effort, as before
+            if (!ExecIo(w, err)) return false;
         }
         SayLater("%s", note.c_str()); g_egSaved = true;
         return true;
@@ -3020,6 +3098,7 @@ static void Update(uintptr_t site) {
         PrepareFolders();
     }
     FollowSave();
+    EnsurePump();
     ReportIoFailures();
     EgLoadPoll();
     if (g_egSaved.exchange(false)) EgDate();
@@ -3030,8 +3109,8 @@ static void Update(uintptr_t site) {
         {   // async save io: off by default; turning it off waits for what is queued, so the sync writes never race a worker
             std::string a = datadir::Trim(SettingStr("async save io")); for (auto& ch : a) ch = (char)tolower((unsigned char)ch);
             const bool on = a == "on" || a == "yes" || a == "true" || a == "1";
-            if (on != g_asyncIo.load()) {
-                if (!on) { FlushSaves("async save io turned off"); g_bigQ.Flush(5000); }
+            // Retry the setting next tick while a writer owns files. Never race it with synchronous I/O.
+            if (on != g_asyncIo.load() && (on || (!g_saveQ.Busy() && !g_bigQ.Busy()))) {
                 g_asyncIo = on;
                 ml->Log(MOD, "async save io: %s", on ? "on (file writes run on worker threads)" : "off (file writes run in place)");
             }
@@ -4485,6 +4564,9 @@ static void OnFrame(uintptr_t site) {
     MoveFromModFolder();                                         // once: an older install's files, before any is read
     if (!site) {
         if (g_site) {
+            // Drain while the workers can still run. Process detach can strand locks.
+            FlushSaves("return to menu");
+            if (!g_bigQ.Flush(5000)) ml->Log(MOD, "original ground: still working after return to menu");
             ResetDesign(); ResetRadii(); g_site = 0;
             g_eg.Clear(); g_egOn = g_egLoaded = false;          // Clear: the old site's grid is not kept in the menu
             g_fpOpen = false; g_fpHold = {}; g_fpTarget = {-1, 0};
@@ -4684,12 +4766,6 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
 }
 
 BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
-    if (why == DLL_PROCESS_DETACH && reserved) {              // the process is ending: the workers are already gone. What they had accepted but
-        try {                                                 // not finished (queued, or cut off mid-write) is written here, so nothing is lost.
-            g_saveQ.DrainNow(ExecIo); g_bigQ.DrainNow(ExecIo);
-        } catch (...) {}
-        return TRUE;
-    }
     if (why != DLL_PROCESS_ATTACH) return TRUE;
     DisableThreadLibraryCalls(hi);
     if (!(ml = MLBind())) return TRUE;

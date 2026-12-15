@@ -10,9 +10,6 @@
 //   * Flush(): waits until nothing is queued and nothing is running (the game thread calls it on a game save, a site
 //     change and a load, so no later read sees an older file).
 //   * Errors: a job that fails (after `tries` attempts) is recorded; the game thread TakeFailures() and tells the player.
-//   * Shutdown: the worker thread is gone when the process exits (the loader's DLL_PROCESS_DETACH). DrainNow() then runs
-//     the job the worker was in the middle of (it re-runs it: a write is idempotent) and everything still queued, on the
-//     calling thread, so no accepted write is lost. Call it ONLY when the worker is known to be dead.
 // The worker never touches game memory: a job carries copies only.
 #pragma once
 #include <chrono>
@@ -54,8 +51,18 @@ public:
     bool Push(Job j) {
         std::lock_guard<std::mutex> lk(m_);
         stats_.pushed++;
-        for (auto it = q_.begin(); it != q_.end(); ++it)
-            if (it->path == j.path) { q_.erase(it); stats_.coalesced++; break; }
+        // A copy or task can observe any earlier write. Never coalesce across it.
+        if (j.kind == Kind::Write || j.kind == Kind::Delete) {
+            for (auto it = q_.end(); it != q_.begin();) {
+                --it;
+                if (it->kind == Kind::Copy || it->kind == Kind::Task) break;
+                if (it->path == j.path) {
+                    q_.erase(it);
+                    stats_.coalesced++;
+                    break;
+                }
+            }
+        }
         q_.push_back(std::move(j));
         const bool start = !active_;
         active_ = true;
@@ -67,13 +74,13 @@ public:
         std::unique_lock<std::mutex> lk(m_);
         if (q_.empty()) { active_ = false; running_ = false; idle_.notify_all(); return false; }
         *out = std::move(q_.front()); q_.pop_front();
-        inflight_ = *out; running_ = true;
+        inflight_ = out->path; deleting_ = out->kind == Kind::Delete; running_ = true;
         return true;
     }
     // Worker: the job it took is done (ok) or has failed for good (err).
     void Finish(const Job& j, bool ok, const std::string& err) {
         std::lock_guard<std::mutex> lk(m_);
-        running_ = false; inflight_ = Job();
+        running_ = false; inflight_.clear();
         if (ok) stats_.written++;
         else {
             stats_.failed++;
@@ -94,7 +101,7 @@ public:
         std::lock_guard<std::mutex> lk(m_);
         for (auto it = q_.rbegin(); it != q_.rend(); ++it)
             if (it->path == path) return it->kind == Kind::Delete ? Last::Gone : Last::Exists;
-        if (running_ && inflight_.path == path) return inflight_.kind == Kind::Delete ? Last::Gone : Last::Exists;
+        if (running_ && inflight_ == path) return deleting_ ? Last::Gone : Last::Exists;
         return Last::None;
     }
     // The failures since the last call (the game thread tells the player once).
@@ -104,32 +111,13 @@ public:
         return r;
     }
     Stats GetStats() const { std::lock_guard<std::mutex> lk(m_); return stats_; }
-    // Shutdown with the worker dead: run the interrupted job, then everything queued, here. Returns how many jobs ran.
-    size_t DrainNow(const Exec& exec, int tries = 2) {
-        std::vector<Job> todo;
-        {
-            std::lock_guard<std::mutex> lk(m_);
-            if (running_) todo.push_back(std::move(inflight_));
-            running_ = false; inflight_ = Job();
-            while (!q_.empty()) { todo.push_back(std::move(q_.front())); q_.pop_front(); }
-            active_ = false;
-        }
-        for (auto& j : todo) {
-            std::string err; bool ok = false;
-            for (int t = 0; t < tries && !ok; t++) { err.clear(); ok = exec(j, &err); }
-            std::lock_guard<std::mutex> lk(m_);
-            if (ok) stats_.written++; else { stats_.failed++; failures_.push_back({j.path, err}); }
-        }
-        std::lock_guard<std::mutex> lk(m_);
-        idle_.notify_all();
-        return todo.size();
-    }
 private:
     static constexpr size_t kMaxFailures = 16;
     mutable std::mutex m_;
     std::condition_variable idle_;
     std::deque<Job> q_;
-    Job inflight_;
+    std::string inflight_;
+    bool deleting_ = false;
     bool active_ = false, running_ = false;
     std::vector<Failure> failures_;
     Stats stats_;

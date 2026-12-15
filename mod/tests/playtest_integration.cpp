@@ -84,6 +84,34 @@ int wmain(int argc, wchar_t** argv) {
     const std::string rampFile = SaveFile("_ramps.txt");
     auto readRamp = [&]() { std::string v; if (FILE* f = stake::Open(rampFile, "rb")) { char b[512]; size_t n; while ((n = fread(b, 1, sizeof b, f))) v.append(b, n); fclose(f); } return v; };
     const std::string hostRamp = readRamp(); REQUIRE(!hostRamp.empty());
+    // Exercise the real worker, atomic replacement and deletion in the isolated fixture.
+    REQUIRE(!g_asyncIo.load());
+    g_asyncIo = true;
+    PutFile(rampFile, "first", false);
+    RemoveFile(rampFile);
+    PutFile(rampFile, "latest\n", true);
+    REQUIRE(g_saveQ.Flush(5000) && readRamp() == "latest\r\n");
+    RemoveFile(rampFile);
+    REQUIRE(g_saveQ.Flush(5000) && !Exists(rampFile));
+    SaveStretches();
+    REQUIRE(g_saveQ.Flush(5000) && readRamp() == hostRamp && g_saveQ.TakeFailures().empty());
+    // Use an isolated snapshot and an empty cached log, with no game process.
+    g_pumpAlive = true;
+    g_egFile = fixtureRoot + "\\fixture.dteg";
+    g_egLoaded = true;
+    eg::Grid grid{0, 0, 1.0, 2, 2, {1, 2, 3, 4}};
+    EgSaveAsync(grid);
+    grid.y[0] = 99;
+    EgLoadAsync();
+    REQUIRE(g_bigQ.Flush(5000) && g_bigQ.TakeFailures().empty());
+    EgLoadPoll();
+    REQUIRE(!g_egLoading && g_eg.Result().y.size() == 4 && g_eg.Result().y[0] == 1);
+    g_eg.Clear();
+    g_egLoaded = false;
+    g_egSaved = false;
+    g_egFile.clear();
+    g_pumpAlive = false;
+    g_asyncIo = false;
     api.version = 5; api.Session = [](int* player) { *player = 1; return 1; };
     REQUIRE(stretches::MarkEdited(g_stretches, g_design));
     SaveStretches(); REQUIRE(g_stretches[0].edited && readRamp() == hostRamp);
