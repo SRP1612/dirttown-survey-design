@@ -131,6 +131,66 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(stretches::MarkEdited(g_stretches, g_design));
     SaveStretches(); REQUIRE(g_stretches[0].edited && readRamp() == hostRamp);
     api.version = 0; api.Session = nullptr; g_stretches.clear();
+    // 6.6A: a guest's bend radius / bank step is refused on every path (numpad keys, radial menu, map buttons) and
+    // writes no radii / bank file; a lone player's (or the host's) still works.
+    {
+        g_radiiFile = SaveFile("_curve_radii.txt");
+        const std::string bankFile = BankFile(g_radiiFile);
+        REQUIRE(!g_radiiFile.empty() && !bankFile.empty());
+        RemoveFile(g_radiiFile); RemoveFile(bankFile);
+        const auto& bendStick = g_design.f[0].pts[1];
+        align::Alignment al; al.area = 0; al.feature = 0;
+        align::Bend bend; bend.n = bendStick.n; bend.id = bendStick.id; bend.st = align::Ok; bend.R = bend.want = 10;
+        al.bends.push_back(bend);
+        g_align = {al};
+        g_radius.clear(); g_bankE.clear();
+        size_t sfi = 0, spi = 0; size_t bendIdx = 0;
+        while (g_design.At(bendIdx, &sfi, &spi) && !(sfi == 0 && spi == 1)) bendIdx++;
+        REQUIRE(sfi == 0 && spi == 1);
+        g_stake = bendIdx;
+        auto noBend = [&]() { return g_radius.empty() && g_bankE.empty() && !Exists(g_radiiFile) && !Exists(bankFile); };
+        api.version = 5; api.Session = [](int* player) { *player = 1; return 1; };
+        g_hud.msg[0] = 0; BendRadiusStep(0, 1, true);
+        REQUIRE(noBend() && strstr(g_hud.msg, "only the host") != nullptr);
+        g_hud.msg[0] = 0; BendBankStep(0, 1, true);
+        REQUIRE(noBend() && strstr(g_hud.msg, "only the host") != nullptr);
+        for (int action : {3, 4, 9, 10}) {                     // the radial menu: radius up, bank up, radius down, bank down
+            g_hud.msg[0] = 0; EditKeys(false, nullptr, action);
+            REQUIRE(noBend() && strstr(g_hud.msg, "only the host") != nullptr);
+        }
+        static const char* s_key = nullptr;
+        api.KeyPressed = [](const char*, const char* key) { return int(s_key && strcmp(key, s_key) == 0); };
+        for (const char* k : {"curve radius up", "curve radius down", "curve bank up", "curve bank down"}) {   // numpad keys
+            s_key = k; g_hud.msg[0] = 0; EditKeys(false, nullptr);
+            REQUIRE(noBend() && strstr(g_hud.msg, "only the host") != nullptr);
+        }
+        s_key = nullptr; api.KeyPressed = nullptr;
+        for (auto kind : {mapview::MapEvent::Radius, mapview::MapEvent::Bank}) {   // the map's selection panel
+            mapview::MapEvent e; e.kind = kind; e.refs.push_back({0, bendStick.id}); e.x = 1;
+            g_hud.msg[0] = 0; MapEdit(e);
+            REQUIRE(noBend() && strstr(g_hud.msg, "only the host") != nullptr);
+        }
+        g_radius[12345] = 9; g_bankE[12345] = 2;                // the writers themselves never write a guest's file
+        SaveRadii(); SaveBank();
+        REQUIRE(!Exists(g_radiiFile) && !Exists(bankFile));
+        g_radius.clear(); g_bankE.clear();
+        api.version = 0; api.Session = nullptr;                // alone: both steps apply and are saved
+        BendRadiusStep(0, 1, true);
+        REQUIRE(g_radius.size() == 1 && g_radius.begin()->second == 12 && Exists(g_radiiFile));
+        BendBankStep(0, 1, true);
+        REQUIRE(g_bankE.size() == 1 && Exists(bankFile));
+        g_importBusy = true;                                   // mid import: refused like every other edit
+        BendRadiusStep(0, 1, true);
+        REQUIRE(g_radius.begin()->second == 12 && strstr(g_hud.msg, "imported") != nullptr);
+        g_importBusy = false;
+        RemoveFile(g_radiiFile); RemoveFile(bankFile);
+        g_align.clear(); g_radius.clear(); g_bankE.clear(); g_radiiFile.clear(); g_stake = 0;
+    }
+    // 6.6A: a ramp with one end marked names the map's real shortcut, Ctrl+Shift+click (Ctrl+click is multi-select)
+    ramp::Clear(g_map.ramp); ramp::Put(g_map.ramp, 0, 1, false);
+    g_map.site = (uint64_t)g_site;
+    REQUIRE(RampRange(g_design.f[0], 'R') && strstr(g_hud.msg, "Ctrl+Shift+click") != nullptr);
+    ramp::Clear(g_map.ramp);
     api.Setting = [](const char*, const char*, char*, int) { return 0; };
     // R1-1: an import touching a locked colour must refuse before planning any pulls or plants.
     g_imp.sticks = {stake::ShareStick{}, stake::ShareStick{}};

@@ -36,7 +36,7 @@ inline void Put(Mark& m, int area, uint32_t id, bool to) {
     if (to) { m.to = id; if (m.from == id) m.from = 0; }
     else { m.from = id; if (m.to == id) m.to = 0; }
 }
-// Ctrl+click on the map: FROM first, then TO; with both marked, a new FROM (the range starts again)
+// Ctrl+Shift+click on the map: FROM first, then TO; with both marked, a new FROM (the range starts again)
 inline void Click(Mark& m, int area, uint32_t id) {
     if (area < 0 || !id) return;
     if (m.area != area || !m.from || (m.from && m.to)) { Clear(m); Put(m, area, id, false); return; }
