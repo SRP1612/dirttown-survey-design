@@ -3,6 +3,17 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## 0.8.3 (GitHub main only, not on Nexus yet)
+
+- **The grade hold stays on a curved road (Nearest):** with the hold set to Nearest, the game picks the colour of
+  the nearest *stick*, so on a road with sticks far apart the hold jumped to a pad beside it (a dugout's level)
+  even with the blade on the road. With blades follow curves on, the blade on a curved road (within road half
+  width + 1 m of its centreline) now keeps that road; off the road (in the dugout) the game's choice stands.
+- **Playtest mode** (`playtest mode`, default off): `benchmark`, `record` or `guided` keep a local testing
+  journal, details with each F8 capture and frame timings; `guided` adds an in-game test panel. For testing only.
+- Fixes: Num0 undoes a Clear All or the last stick deleted; undo keeps a road's bend radius, bank, ramp marks and
+  the selected stick; leaving to the menu closes the group owners panel (it kept the mouse free).
+
 ## 0.8.2 (GitHub main only, not on Nexus yet; built with MSVC and unit-tested, NOT yet tried in game)
 
 - **Steeper banks:** `bank max percent` and a bend's own bank (Ctrl+Num9) now go up to 20 % (was 12 %), for steep

@@ -12,6 +12,13 @@
 // Also "pad max edge m" (padtrim.h): a pad colour that lost long triangles is answered with the trimmed pad, so
 // the hold and the grid match what the mod draws. Pads with nothing trimmed stay the game's.
 //
+// "Nearest" hold colour (dev/research/blade_follow_2026-12-13.md): the game's NearestColour(g, x, z) picks the colour
+// of the nearest STICK, with no distance limit, so a road with sticks far apart loses the hold to a pad's sticks
+// beside it (2026-12-14 session: the dozer on the red curve went to the blue dugout's level). Its 3 calls (the hold's
+// colour, the hold capture, a display) come here too: within road half width + 1 m of a curved road's centreline
+// (this mod's curve, inside its stations) that road is the answer, the nearest one if several; anywhere else the
+// game's choice stands (in the dugout: its pad). Only while the curves are on (the snapshot has roads).
+//
 // Addresses per game build, keyed by ml->game_id; each checked against byte patterns before HookCall (which
 // checks the call itself again). Unknown build or a mismatch: off, logged once.
 #pragma once
@@ -54,10 +61,12 @@ inline int g_state = 0;                      // 0 not tried, 1 hooked (some or a
 struct Snap {
     uintptr_t g = 0;                         // the game's stick object (areas - 0x1610)
     struct A { bool on = false; bool pad = false; uint32_t gen = 0; size_t count = 0; bank::Surface s; padtrim::Surface p; } a[8];
+    double reach = 5;                        // Nearest: a curved road wins within this of its centreline (half width + 1 m)
 };
 inline SRWLOCK g_lk = SRWLOCK_INIT;
 inline std::shared_ptr<const Snap> g_snap;
-inline std::atomic<uint64_t> g_calls{0}, g_ours{0}, g_oursPad{0};   // for the log (g_ours: curves; the FOLLOWING CURVES lamp)
+inline std::atomic<uint64_t> g_calls{0}, g_ours{0}, g_oursPad{0};
+inline std::atomic<uint64_t> g_nearCalls{0}, g_nearRoad{0}, g_nearChanged{0};   // Nearest: asked, a road answered, not the game's pick   // for the log (g_ours: curves; the FOLLOWING CURVES lamp)
 
 // an area's mode (1 road), the game's rebuild generation and its stick count; read under SEH
 inline bool ReadArea(uintptr_t g, int area, uint8_t* mode, uint32_t* gen, size_t* count) {
@@ -111,6 +120,67 @@ template <int I> bool Hook(const void* sticks, const void* cache, const void* ct
 }
 inline void* const kHooks[6] = {(void*)&Hook<0>, (void*)&Hook<1>, (void*)&Hook<2>, (void*)&Hook<3>, (void*)&Hook<4>, (void*)&Hook<5>};
 
+// ---- "Nearest" hold colour
+// the curved road whose centreline is within reach of (x, z), the nearest; -1: none (the game's choice stands)
+inline int NearRoad(const Snap& sn, float x, float z) {
+    int best = -1; double bestD = sn.reach;
+    for (int ar = 0; ar < 8; ar++) {
+        const Snap::A& a = sn.a[ar];
+        if (!a.on || a.pad || !a.s.Curved()) continue;
+        uint8_t mode = 0; uint32_t gen = 0; size_t count = 0;
+        if (!ReadArea(sn.g, ar, &mode, &gen, &count) || mode != 1 || gen != a.gen || count != a.count) continue;   // changed since
+        bank::Where w;
+        if (!bank::Locate(a.s, x, z, &w) || w.s < 0 || w.s > a.s.total) continue;   // past the road's ends: not on it
+        if (w.d <= bestD) { bestD = w.d; best = ar; }
+    }
+    return best;
+}
+using NearFn = int (*)(void* g, float x, float z);
+constexpr int kNearSites = 3;
+inline NearFn g_nearOrig[kNearSites] = {};
+inline bool g_nearHooked[kNearSites] = {};
+template <int I> int NearHook(void* g, float x, float z) {
+    const int game = g_nearOrig[I](g, x, z);
+    if (!g_on.load(std::memory_order_relaxed) || !std::isfinite(x) || !std::isfinite(z)) return game;
+    g_nearCalls.fetch_add(1, std::memory_order_relaxed);
+    std::shared_ptr<const Snap> sp;
+    AcquireSRWLockShared(&g_lk); sp = g_snap; ReleaseSRWLockShared(&g_lk);
+    if (!sp || sp->g != (uintptr_t)g) return game;
+    const int road = NearRoad(*sp, x, z);
+    if (road < 0) return game;
+    g_nearRoad.fetch_add(1, std::memory_order_relaxed);
+    if (road != game) g_nearChanged.fetch_add(1, std::memory_order_relaxed);
+    return road;
+}
+inline void* const kNearHooks[kNearSites] = {(void*)&NearHook<0>, (void*)&NearHook<1>, (void*)&NearHook<2>};
+struct NearBuild { const char* id; uint32_t fn; uint32_t site[kNearSites]; };
+inline const NearBuild kNearBuilds[] = {
+    { "25c710534b58", 0x1172010, {0xCD0A49, 0xCD143C, 0x112B58F} },   // 5c25: not looked for
+};
+inline const char* const kNearName[kNearSites] = {"hold colour", "hold capture colour", "display colour"};
+inline const char* const kNearFnPat = "4883ec28c5fa101d";            // NearestColour: sub rsp,28; vmovss xmm3,[rip+..] (FLT_MAX)
+inline const char* const kNearPrePat[kNearSites] = {"c5f35ac9", "c5f877", "4889f9"};   // the instruction before each call
+inline const uint32_t kNearPreLen[kNearSites] = {4, 3, 3};
+inline void InstallNearest(const MLApi* ml, const char* mod, const char* id) {
+    const NearBuild* b = nullptr;
+    for (auto& r : kNearBuilds) if (!strcmp(r.id, id)) b = &r;
+    if (!b) { ml->Log(mod, "blades follow curves: Nearest hold colour not known on build %s: the game's nearest stick decides", id); return; }
+    if (!dtg::Is(b->fn, kNearFnPat)) { ml->Log(mod, "blades follow curves: NearestColour at +0x%X does not match: the game's nearest stick decides", b->fn); return; }
+    int n = 0;
+    for (int i = 0; i < kNearSites; i++) {
+        if (!dtg::Is(b->site[i] - kNearPreLen[i], kNearPrePat[i])) {
+            ml->Log(mod, "blades follow curves: Nearest %s call at +0x%X: the bytes before it do not match: not hooked", kNearName[i], b->site[i]);
+            continue;
+        }
+        g_nearOrig[i] = (NearFn)(ml->game + b->fn);
+        g_nearHooked[i] = ml->HookCall(mod, b->site[i], b->fn, kNearHooks[i], (void**)&g_nearOrig[i]) != 0 && g_nearOrig[i];
+        if (g_nearHooked[i]) n++;
+        ml->Log(mod, "blades follow curves: Nearest %s call at +0x%X %s", kNearName[i], b->site[i], g_nearHooked[i] ? "hooked" : "NOT hooked");
+    }
+    ml->Log(mod, "blades follow curves: Nearest hold colour: %d of %d calls hooked; %s", n, kNearSites,
+            g_nearHooked[0] ? "on a curved road the hold keeps that road" : "the game's nearest stick decides");
+}
+
 // hook the 6 calls (once). True when at least the readout's 3 calls (what the hold's servo reads) are in.
 inline bool Install(const MLApi* ml, const char* mod) {
     if (g_state) return g_state > 0;
@@ -143,6 +213,7 @@ inline bool Install(const MLApi* ml, const char* mod) {
                 g_hooked[i] && (uint8_t*)orig != ml->game + b->grad ? " (after another mod's hook, e.g. CAEG Smooth Grading)" : "");
     }
     const bool servo = g_hooked[2] && g_hooked[3] && g_hooked[4];
+    if (servo) InstallNearest(ml, mod, id);   // optional: without it a hold set to a colour still follows the curve
     g_state = servo ? 1 : -1;                // the readout not hooked: off for good (not "on" on the next call)
     ml->Log(mod, "blades follow curves: build %s, %d of 6 calls hooked; the grade hold %s", id, n, servo ? "follows the curves" : "does NOT follow (readout not hooked)");
     return servo;

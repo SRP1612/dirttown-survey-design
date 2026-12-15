@@ -4,7 +4,7 @@ call "%~dp0..\..\..\DirtTownModLoader-4.0.1\tools\vsenv.bat" >nul 2>&1
 cd /d "%~dp0"
 if not exist build mkdir build
 for %%t in (*_test.cpp) do if /i not "%%t"=="mapview_test.cpp" (
-  cl /nologo /std:c++20 /EHsc /O2 /Fe:build\%%~nt.exe /Fo:build\ %%t >nul || (echo BUILD FAILED: %%t & exit /b 1)
+  cl /nologo /std:c++20 /EHsc /O2 /I"%~dp0..\..\..\DirtTownModLoader-4.0.1\sdk" /Fe:build\%%~nt.exe /Fo:build\ %%t >nul || (echo BUILD FAILED: %%t & exit /b 1)
   echo == %%~nt
   build\%%~nt.exe || (echo FAILED: %%t & exit /b 1)
 )

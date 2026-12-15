@@ -649,6 +649,7 @@ enum FollowState { kFollowOff, kFollowNoLive, kFollowNoBuild, kFollowNoCurve, kF
 static FollowState g_followState = kFollowOff; static int g_followN = 0;
 static double g_padMaxEdge = 0;                                 // setting "pad max edge m" (padtrim.h), 0 = off
 static int g_trimPads = 0;                                      // trimmed pads the machines follow (published snapshot)
+static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4;
 static void PublishBlade() {
     bool& toldLive = g_toldLive; bool& toldBuild = g_toldBuild; static ULONGLONG nextLog = 0;
     static uint64_t s_key = 0; static bool s_have = false;    // what the published snapshot was made from
@@ -685,7 +686,7 @@ static void PublishBlade() {
     int n = 0, np = 0;
     if (s_have && key == s_key) { n = wasN; np = wasPads; }  // the published snapshot still holds
     else {
-        auto sn = std::make_shared<blade::Snap>(); sn->g = g;
+        auto sn = std::make_shared<blade::Snap>(); sn->g = g; sn->reach = g_roadHalf + 1.0;   // Nearest: on the road and 1 m past its edge
         for (auto& ft : g_design.f) {                            // trimmed pads: what the mod draws
             if (!stake::Trimmed(ft) || ft.area < 0 || ft.area > 7) continue;
             uint8_t mode = 1; uint32_t gen = 0; size_t cnt = 0;
@@ -712,11 +713,11 @@ static void PublishBlade() {
     if (!g_toldNone) { g_toldNone = true; if (n == 0) Say("Blades follow curves: on, but no road has a curve yet (3+ sticks with a bend)"); else Say("Blades follow curves: on, %d curved road colour(s)", n); }
     if (GetTickCount64() >= nextLog) {                         // what the hooks did, every 30 s
         nextLog = GetTickCount64() + 30000;
-        ml->Log(MOD, "blades follow curves: %d curved colour(s), bank %.1f %% (default; %zu bend(s) set; design speed %g km/h) over %.0f m (0 = auto) (%.0f %% on the tangent); %llu height calls, %llu answered by the curves",
-                n, g_bankPct, g_bankE.size(), g_speed, g_bankRunoff, g_bankTan * 100, (unsigned long long)blade::g_calls.load(), (unsigned long long)blade::g_ours.load());
+        ml->Log(MOD, "blades follow curves: %d curved colour(s), bank %.1f %% (default; %zu bend(s) set; design speed %g km/h) over %.0f m (0 = auto) (%.0f %% on the tangent); %llu height calls, %llu answered by the curves; Nearest colour: %llu asked, %llu on a curved road, %llu kept on the road instead of the game's nearest stick",
+                n, g_bankPct, g_bankE.size(), g_speed, g_bankRunoff, g_bankTan * 100, (unsigned long long)blade::g_calls.load(), (unsigned long long)blade::g_ours.load(),
+                (unsigned long long)blade::g_nearCalls.load(), (unsigned long long)blade::g_nearRoad.load(), (unsigned long long)blade::g_nearChanged.load());
     }
 }
-static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4;
 // the selected stake, in stake::Design::At order; kNoStake: none (a new site starts with none). Being past the end,
 // it fails every g_design.At(), so nothing indexes with it; a stale index (sticks deleted) becomes none too.
 static constexpr size_t kNoStake = SIZE_MAX;
