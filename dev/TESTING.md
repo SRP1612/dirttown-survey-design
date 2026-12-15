@@ -733,6 +733,26 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 - **Remaining cut/fill ? not yet tried in game:** capture original ground, grade part of a site, refresh quantities and check original, remaining and missing coverage for the site and selected colour.
 - **Grade completion ? not yet tried in game:** change tolerance and toggle UNFINISHED; check cut and fill highlights and missing coverage against the graded site.
 
-- W1G-01: not yet tried in game — open Settings, edit each group, and verify clamped and refused values are reported on the slip.
-- W1G-02: not yet tried in game — check grading half-width and banked road width change independently and survive reload.
-- W1G-03: not yet tried in game — rebind map and help, check slip hints, and toggle Num Lock with numpad bindings.
+- W1G-01: not yet tried in game - open Settings, edit each group, and verify clamped and refused values are reported on the slip.
+- W1G-02: not yet tried in game - check grading half-width and banked road width change independently and survive reload.
+- W1G-03: not yet tried in game - rebind map and help, check slip hints, and toggle Num Lock with numpad bindings.
+
+## Map: drop-down toolbar and selection fixes (2026-12-15, branch map-fixes-0815; built + unit-tested, not yet tried in game)
+
+From the 2026-12-15 07:33 test (dumps `..._073346_t3232`, `..._073353_t3676`): menus cluttered, could not deselect,
+text cut off, pad settings only in the ini.
+
+- [ ] DD-1. **One toolbar row**: CENTRE ON ME, FIT DESIGN, UNDO, REDO | FILE v, SETTINGS, LAYERS v, QUANTITIES v,
+      DRAW v, RAMP v. Each menu opens under its button, stays open while its toggles are clicked, closes on a click
+      outside or on its button. Closing a menu by clicking the map does not drop the selection.
+- [ ] DD-2. **Layers** groups GROUND (contours, step, detail), DESIGN (proposed, curves, bank diagram, grades),
+      CUT/FILL (cut/fill, vs now, shade, band, C/F lines), VEHICLE (vehicle, preset; right-click = previous).
+- [ ] DD-3. **Draw**: EDIT / NEW ROAD / NEW PAD; the active tool's options (Add to, Clear, Move all; snap, grid,
+      locks...) still show on their own row under the toolbar. The button reads "DRAW: EDIT" etc. while one is on.
+- [ ] DD-4. **Ramp** button shows the marked range ("RAMP: R3 > R7").
+- [ ] DD-5. **Deselect**: with several sticks selected (Shift+drag box), a plain click on empty map (EDIT off) clears
+      all of them (it used to keep the multiple selection).
+- [ ] DD-6. **Multiple-selection panel**: DELETE N is on its own row (it was off the panel's right edge).
+- [ ] DD-7. **Cut-off text**: the hint line under the map wraps; the survey sheet's "CURVES: NOT IN EFFECT" reason
+      wraps inside its box.
+- [ ] DD-8. **Pad settings in game**: SETTINGS > Slopes & Pad trimming > Pad max edge changes trimming without the ini.
