@@ -1544,8 +1544,8 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     };
 
     // ---- the toolbar's requests
-    if (pen.reqReverse) { if (pen.draft.size() >= 2) Reverse(&pen.draft); pen.reqReverse = false; }
-    if (pen.reqBack) { if (!pen.draft.empty()) pen.draft.pop_back(); pen.reqBack = false; }
+    if (pen.reqReverse) { if (pen.draft.size() >= 2) { Reverse(&pen.draft); pen.haveSeen = false; } pen.reqReverse = false; }
+    if (pen.reqBack) { if (!pen.draft.empty()) { pen.draft.pop_back(); pen.haveSeen = false; } pen.reqBack = false; }
     if (pen.reqLevel) {                                           // keep the next point at the height of the last
         pen.reqLevel = false;
         if (!pen.draft.empty()) { pen.locks.elev = true; pen.locks.elevM = pen.draft.back().y; pen.lockSel = 2; }
@@ -1573,8 +1573,8 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
         }
     }
     // ---- keys
-    if (pi.esc) { if (!pen.draft.empty()) { pen.draft.clear(); pen.locks = Locks(); pen.lockSel = -1; PenNote(pen, "Drawing cancelled.", pi.now); } else { PenEnd(pen); return; } }
-    if (pi.back || (pi.rclick && pi.cursor)) { if (!pen.draft.empty()) pen.draft.pop_back(); }
+    if (pi.esc) { if (!pen.draft.empty()) { pen.draft.clear(); pen.haveSeen = false; pen.locks = Locks(); pen.lockSel = -1; PenNote(pen, "Drawing cancelled.", pi.now); } else { PenEnd(pen); return; } }
+    if (pi.back || (pi.rclick && pi.cursor)) { if (!pen.draft.empty()) { pen.draft.pop_back(); pen.haveSeen = false; } }
     if (pi.enter || pen.reqFinish) { pen.reqFinish = false; finish(); if (pen.kind == 0) return; }
     if (!pi.cursor) return;
 

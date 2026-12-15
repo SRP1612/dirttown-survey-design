@@ -915,3 +915,10 @@ stick-to-stick chords. Curves off: as before.
 - PL-3: Start a new game and verify no colours are locked.
 - PL-4: As a multiplayer guest, toggle a lock and verify no locks file is written.
 - PL-5: Save under a new name and verify the locks carry over when reloaded.
+
+
+## Wave 6: round-3 fixes
+
+- [ ] R3-1. With legacy map radii present and no save radii file, give the save its own curve bank; reload and verify the save bank is used. Remove the save bank and verify the legacy bank is used instead.
+- [ ] R3-2. In New Road, place two points and preview another; click Reverse, then Lock Length, Grade or Bearing with the cursor off the map. Verify stale values are refused until a new preview is shown.
+- [ ] R3-3. As a multiplayer guest, type a selected stick's current height. Verify the host-only refusal remains visible and the stick is unchanged. Repeat while an import or clear is in progress.

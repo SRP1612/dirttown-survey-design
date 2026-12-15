@@ -35,6 +35,10 @@ inline std::string Legacy(const std::string& sites, const std::string& site, con
 // a save with no file of its own starts from the old per-map file; a new game never does (its ids start again)
 inline bool Seed(const std::string& save, bool have, bool legacy) { return !save.empty() && !have && legacy; }
 
+inline std::string BankSource(const std::string& own, const std::string& radiiFrom, bool ownBankExists) {
+    return ownBankExists ? own : radiiFrom;
+}
+
 // the save in play by the log: the last load or write since the menu (path "" = none: a new game, or the menu)
 struct Event { std::string path; bool wrote = false; };
 // ev: the event before text (the log read so far), so a growing log can be read on from where it was

@@ -39,6 +39,20 @@ int wmain(int argc, wchar_t** argv) {
     g_live = true;
     stake::AddArea(g_design, 0, false, sticks, 4);
     REQUIRE(g_design.Stakes() == 4);
+    const uint64_t openSig = DesignSig();
+    g_design.f[0].closed = true;
+    REQUIRE(DesignSig() != openSig);
+    g_design.f[0].closed = false;
+    g_stake = 0;
+    api.version = 5; api.Session = [](int* player) { *player = 1; return 1; };
+    api.KeyPressed = [](const char*, const char* key) { return int(strcmp(key, "loop road") == 0); };
+    EditKeys(false, nullptr);
+    REQUIRE(!g_loops.on[0] && strstr(g_hud.msg, "only the host") != nullptr);
+    api.KeyPressed = [](const char*, const char* key) { return int(strcmp(key, "loop stick later") == 0); };
+    g_loops.on[0] = true; g_loops.ids[0] = {1, 2, 3, 4};
+    EditKeys(false, nullptr);
+    REQUIRE(g_loops.ids[0] == std::vector<uint32_t>({1, 2, 3, 4}) && strstr(g_hud.msg, "only the host") != nullptr);
+    g_loops = loop::Set(); api.version = 0; api.Session = nullptr; api.KeyPressed = nullptr;
     ramp::Put(g_map.ramp, 0, 1, false); ramp::Put(g_map.ramp, 0, 4, true);
     stake::P q{}; q.id = 1;
     g_radius[BendKey(0, 0, q)] = 8;
@@ -75,6 +89,11 @@ int wmain(int argc, wchar_t** argv) {
         REQUIRE(Deleted(3, 0, sticks[0]).road == 0 && Deleted(5, 0, sticks[0]).road == -1);
         g_design = keep;
     }
+    // A guest typing the existing height must keep the host-only refusal.
+    api.version = 5;
+    api.Session = [](int* player) { *player = 1; return 1; };
+    REQUIRE(!ApplyTypedHeight(0, 3, 3, sticks[2].mark) && strstr(g_hud.msg, "only the host") != nullptr);
+    api.version = 0; api.Session = nullptr;
     // R2 #5: a typed height on a locked colour is refused, and no success line overwrites the refusal
     g_lockedColours = 1;
     REQUIRE(!ApplyTypedHeight(0, 3, 3, 9.0) && sticks[2].mark != 9.0f && strstr(g_hud.msg, "refused") != nullptr);
@@ -89,3 +108,4 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(evidence::Flush() && !evidence::Dropped());
     puts("playtest integration: ok");
 }
+
