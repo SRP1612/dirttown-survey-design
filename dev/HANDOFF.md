@@ -49,7 +49,8 @@ Last updated: 2026-12-14 (afternoon), by Claude.
 ## 2026-12-14 (afternoon): branch features-0.9, issues #6 #7 #10 #11 #12 (code-only PC; NOT built with MSVC or tried in game)
 - Branch `features-0.9` (PR into main). Kept off main so the 0.8.1 release is not blocked. Release 0.8.1 from main
   first, then merge this and give it the next version.
-- All unit tests pass with `mod	estsun_tests_zig.bat` (new; zig clang, includes mapview_test with ImGui).
+- All unit tests pass with `mod	ests
+un_tests_zig.bat` (new; zig clang, includes mapview_test with ImGui).
   survey_design.cpp compiles to an object with clang (-fms-extensions). The release gate's keys/settings and unit
   test checks pass on the branch. mapview.h `long long(x)` fixed to `(long long)(x)`.
 - On the game PC: `moduild.bat`, `run_tests.bat`, then dev/TESTING.md sections (all marked NOT built or tried):
@@ -65,7 +66,8 @@ Last updated: 2026-12-14 (afternoon), by Claude.
     G grid. GUIDE text / screenshots that say "orange edge ribbon" still need updating. Items BC1-BC6.
   - #12 Design vehicle + grades: `turn.h`; map SHOW buttons Vehicle (footprint + turning circle at the cursor,
     right-click pins, Ctrl+wheel turns) and Grades (green/amber/red legs); red ring on bends under R min; world
-    labels coloured. 7 new settings. Machine sizes and 10/15 % limits are PLACEHOLDERS: measure in game. VM1-VM10.
+    labels coloured. 7 new settings. Machine sizes from the game's spec files (2026-12-14, dozer preset added,
+    articulated hauler with its off-centre hinge); 10/15 % limits still guesses. VM2-VM4 deferred.
 - CHANGELOG has a `## Next` section. GUIDE (prose + tables) and KEYS.md describe the new features, marked "not yet
   tried in game". GUIDE.html / GUIDE.pdf not rebuilt (build_manual.py needs Edge): rebuild on the game PC.
 - User decisions (2026-12-14): machine sizes get measured on the game PC; the placeholders in turn.h are fine until

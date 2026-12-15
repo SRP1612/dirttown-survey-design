@@ -14,8 +14,10 @@
   red for cut, blue for fill (darker = deeper, full colour at 30 cm) and green on grade (within 3 cm).
 - **Design vehicle and grades on the map (#12):** **Vehicle** draws a machine to scale at the cursor with the
   circle it needs to turn round in (right-click pins it, Ctrl+wheel turns it). Bends tighter than it can drive
-  get a red ring. **Grades** colours road and pad legs green / amber (at your own risk) / red (too steep). Machine
-  sizes and grade limits are first guesses until measured in game.
+  get a red ring. **Grades** colours road and pad legs green / amber (at your own risk) / red (too steep). The
+  machine sizes are the game's own (hauler, hook truck, wheel loader, excavator, pickup and a new **dozer**
+  preset), read from its machine files; the haul truck is articulated, as in the game. Grade limits are still first
+  guesses.
 - **Undo (#7):** the number of steps is the setting `undo steps` (default 50, up to 500). Undo no longer loses a
   step when pressed while the game's sticks are briefly not found. The history clears when another save opens.
 - **Frame rate:** the mod no longer rebuilds the live sticks' design, the road curves, banks and the proposed

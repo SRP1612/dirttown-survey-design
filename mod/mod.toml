@@ -273,7 +273,7 @@ help = "Banked curves: the road width in metres: the drawn edges and cross bars,
 [[setting]]
 name = "design vehicle"
 default = "haul truck"
-help = "The machine the map's VEHICLE button draws to scale and checks road bends against: haul truck, dump truck, loader, excavator or pickup (or 1-5). Sizes are first guesses; the four settings below override them."
+help = "The machine the map's VEHICLE button draws to scale and checks road bends against: haul truck, dump truck, loader, excavator, pickup or dozer (or 1-6). Sizes are the game's own machines (hauler, hooklift, large loader, excavator, pickup, dozer), from their spec files; the four settings below override them."
 
 [[setting]]
 name = "vehicle wheelbase m"
@@ -293,7 +293,7 @@ help = "Design vehicle: overall length in metres (0 = the preset's)."
 [[setting]]
 name = "vehicle steer deg"
 default = "0"
-help = "Design vehicle: the most the front wheels turn, in degrees (0 = the preset's). The tightest bend it drives is wheelbase / tan(steer) + width / 2 (the loader, articulated: half the wheelbase / tan(half the steer) + width / 2)."
+help = "Design vehicle: the most the front wheels turn, in degrees (0 = the preset's). The tightest bend it drives is wheelbase / tan(steer) + width / 2 (articulated haul truck and loader: steer is the hinge angle, and the axle on the wider circle sets it)."
 
 [[setting]]
 name = "grade ok percent"

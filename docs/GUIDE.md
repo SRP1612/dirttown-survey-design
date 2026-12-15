@@ -294,8 +294,8 @@ It lists each colour in use, whether it is a **pad** or a **road**, and its stic
 The card shows the stick's tag, **E** / **N**, **MARK** (its height), and the **GROUND** and **ORIGINAL** heights with cut or fill. For a pad stick it says whether it is on the outline or inside. For a road stick it shows the length and slope **TO PREV** and **TO NEXT**, and any note about the bend.
 
 *Not yet tried in game:* a slope over the grade limits reads amber `RISKY` or red `TOO STEEP`. On a bend, a
-**VEHICLE** row says when the design vehicle cannot drive it (`R 6.0 under the haul truck's 9.0: too tight`, in red)
-or how much wider the road should be for its rear wheels (`widen 1.2 m for the haul truck`).
+**VEHICLE** row says when the design vehicle cannot drive it (`R 6.0 under the haul truck's 7.0: too tight`, in red)
+or how much wider the road should be for its rear wheels (`widen 0.3 m for the haul truck`).
 
 ### Editing on the map
 
@@ -418,32 +418,38 @@ against the side of a road, or to end a branch road on another road's edge.
 ### Design vehicle and grades
 
 > [!WARNING]
-> **Not yet tried in game.** The machine sizes and the 10 % / 15 % grade limits below are **first guesses**. They
-> have not been measured against the game's own machines yet. Change them in the settings if yours differ.
+> **Not yet tried in game.** The machine sizes below are the game's own machines, read from their spec files, but
+> nobody has driven a turning circle to check them yet. The 10 % / 15 % grade limits are still **first guesses**.
+> Change any of them in the settings if yours differ.
 
 Two **SHOW** buttons on the map help you judge whether a machine can use a road.
 
 **Vehicle** draws the `design vehicle` to scale at the cursor: its outline, with the axles and an arrow at the
 front, and a dashed circle the size of the space it needs to turn round in. Labels give its size, its tightest
-bend (**R min**) and the turning circle, e.g. `haul truck 9.0 x 3.5 m, R min 9.0` and `turns in 22.4 m`.
+bend (**R min**) and the turning circle, e.g. `haul truck 8.0 x 2.9 m, R min 7.0` and `turns in 14.6 m`.
 
 - It lines up with the nearest road. With the cursor off the map, it stands where you are.
 - **Right-click** pins it where it is (the label says `(pinned)`); right-click again lets it go. **Ctrl+wheel**
   turns it, 15° a notch. In **EDIT** mode a right-click adds a stick instead.
-- Every bend tighter than its R min gets a **red ring** on the map with e.g. `R 6.0 < 9.0 min`. In the world that
-  bend's label turns red and ends `< R min 9.0`. The stick card's **VEHICLE** row says the same, or how much wider
-  the road should be on the bend for the rear wheels, which cut inside it (e.g. `widen 1.2 m for the haul truck`).
+- Every bend tighter than its R min gets a **red ring** on the map with e.g. `R 6.0 < 7.0 min`. In the world that
+  bend's label turns red and ends `< R min 7.0`. The stick card's **VEHICLE** row says the same, or how much wider
+  the road should be on the bend for the rear wheels, which cut inside it (e.g. `widen 0.3 m for the haul truck`).
 
-| Preset (`design vehicle`) | Size (length x width) | R min | Turns in |
-|---|---|---|---|
-| haul truck (1) | 9.0 x 3.5 m | 9.0 m | 22.4 m |
-| dump truck (2) | 7.5 x 2.5 m | 6.4 m | 17.2 m |
-| loader (3) | 7.5 x 2.7 m | 5.7 m | 12.3 m |
-| excavator (4) | 4.5 x 3.0 m | turns on the spot | 5.4 m |
-| pickup (5) | 5.5 x 2.0 m | 5.7 m | 14.4 m |
+| Preset (`design vehicle`) | The game's machine | Size (length x width) | R min | Turns in |
+|---|---|---|---|---|
+| haul truck (1) | articulated hauler | 8.0 x 2.9 m | 7.0 m | 14.6 m |
+| dump truck (2) | hook truck | 8.3 x 2.5 m | 8.5 m | 21.5 m |
+| loader (3) | large wheel loader (bucket carried) | 8.5 x 3.0 m | 6.3 m | 14.1 m |
+| excavator (4) | excavator (tracks) | 4.7 x 3.5 m | turns on the spot | 5.8 m |
+| pickup (5) | pickup | 5.6 x 2.0 m | 5.8 m | 14.3 m |
+| dozer (6) | dozer (blade 4.1 m wide) | 5.6 x 4.1 m | turns on the spot | 6.9 m |
+
+The excavator's house swings its tail out to about 3.4 m from the centre, wider than its tracks.
 
 To use your own numbers, set `vehicle wheelbase m`, `vehicle width m`, `vehicle length m` and `vehicle steer deg`
-(0 keeps the preset's). R min is wheelbase / tan(steer) + width / 2; for the articulated loader, half the wheelbase / tan(half the steer) + width / 2.
+(0 keeps the preset's). R min is wheelbase / tan(steer) + width / 2. For the articulated haul truck and loader,
+steer is the hinge angle: each axle runs its own circle, and the wider one plus half the width is R min. The haul
+truck's hinge sits well forward of the middle, so its rear wheels still cut inside a bend.
 
 **Grades** colours each road leg and pad edge by its slope, with the grade beside it when the leg is long enough
 on screen:
@@ -1026,11 +1032,11 @@ apply without a restart. Your own values are kept when you update the mod.
 | `fill slope` | `2` | 0 = none, or run:rise | Side slope from a road shoulder or pad edge down to the ground where the design is above it |
 | `slope reach m` | `15` | m | How far past the edge a side slope is followed; one that has not met the ground by then is left short (volumes say so) |
 | `road width m` | `6` | 1–50 m | Banked road width. Drives the drawn edges, the **bake** width, **auto runoff** and the "outside +x cm" figures (not drawing only) |
-| `design vehicle` | `haul truck` | haul truck, dump truck, loader, excavator, pickup (or 1–5) | The machine the map's **Vehicle** button draws to scale and checks bends against. Sizes are first guesses |
+| `design vehicle` | `haul truck` | haul truck, dump truck, loader, excavator, pickup, dozer (or 1–6) | The machine the map's **Vehicle** button draws to scale and checks bends against. Sizes from the game's own machine files |
 | `vehicle wheelbase m` | `0` | m, 0 = preset | Front axle to rear axle |
 | `vehicle width m` | `0` | m, 0 = preset | Overall width |
 | `vehicle length m` | `0` | m, 0 = preset | Overall length |
-| `vehicle steer deg` | `0` | degrees, 0 = preset | Most the front wheels turn. Tightest bend = wheelbase / tan(steer) + width / 2 (articulated loader: (wheelbase / 2) / tan(steer / 2) + width / 2) |
+| `vehicle steer deg` | `0` | degrees, 0 = preset | Most the front wheels turn. Tightest bend = wheelbase / tan(steer) + width / 2 (articulated haul truck and loader: steer is the hinge angle) |
 | `grade ok percent` | `10` | % | Map **Grades**: legs up to this grade (up or down) show green |
 | `grade max percent` | `15` | % | Legs up to this show amber (at your own risk); steeper show red |
 | `undo steps` | `50` | 1–500 | How many edits Num0 can undo; cleared when another save or site loads |

@@ -24,8 +24,8 @@ Everything else can ship as before. Can't run one? Waive it: `- [-] DZ5. ... wai
 ## Next version (0.8.2): game-PC session, in this order (#6 #7 #10 #11 #12; built with MSVC, not yet tried in game)
 From branch `features-0.9` (PR #13, merged into main 2026-12-14 after 0.8.1 went out as a GitHub-only release). Five
 features written on the code-only PC, reviewed and built with MSVC on the game PC (unit tests pass). Work down the
-sections below in order: build and tests, measure the machines (the vehicle numbers and the snap-to-edge width
-depend on them), then the features. Every item here is **new**. Send back the VM1-VM4 table, the SE0 choice and an
+sections below in order: build and tests, the machines (sizes done from the game's files; circle and grade tests
+deferred), then the features. Every item here is **new**. Send back the SE0 choice and an
 F8 dump for anything that looks wrong (note the item id).
 
 Settings are in `<game folder>\mod_configs\survey_design.ini`; the mod reads changes within about a second.
@@ -35,92 +35,60 @@ percent` (10), `grade max percent` (15). New key: `snap to edge` (Ctrl+Num4). Nu
 (`undo edit`) change what they do; the map gets a RAMP group and SHOW > Vehicle / Grades.
 
 ## 0.8.2 step 1: build and unit tests
-- [ ] FB1. (build part done 2026-12-14 on the game PC: MSVC /W3 clean, no warnings; `install` NOT done, so the
+- [x ] FB1. (build part done 2026-12-14 on the game PC: MSVC /W3 clean, no warnings; `install` NOT done, so the
       game keeps 0.8.1 for its release check) `mod\build.bat` (MSVC) builds with no errors or new warnings: the first MSVC build of ramp.h, edgesnap.h,
       cutfill.h, turn.h, undo.h and the mapview.h `(long long)(x)` fix. Then `mod\build.bat install` with the game
       closed.
 - [x] FB2. (2026-12-14, game PC, MSVC, after the review fixes) `mod\tests\run_tests.bat` passes: every `== <name>_test` line, new ones included (ramp_test,
       edgesnap_test, cutfill_test, turn_test, undo_test), then the mapview test.
-- [ ] FB3. Start the game, load Flower Hill: `modloader.log` has the `survey_design ... on game build` startup line
+- [x ] FB3. Start the game, load Flower Hill: `modloader.log` has the `survey_design ... on game build` startup line
       and no new errors; the slip (Ctrl+U), key card (Num.) and map (Ctrl+M) open as before.
 
-## 0.8.2 step 2: measure the machines and grades (#12; numbers go into turn.h)
-The design vehicle's sizes (`mod/src/turn.h`, `kPreset`) and the 10 / 15 % grade limits are PLACEHOLDERS (typical
-real machines). Measure the game's own machines here; everything in step 3 and SE0 uses the result.
+## 0.8.2 step 2: the machines and grades (#12) - sizes done from the game's files; the rest DEFERRED
+- [x] VM1. **Sizes.** Done 2026-12-14 without a tape: the game's own spec files (`machines/<class>.toml` in
+      data.pack, read with the loader's `tools/dt_files.py`) give axle positions, track, tyres, steer lock, hinge
+      positions and collision boxes. Checked against an F8 dump in the hauler (its two bodies 4.27 m apart, the
+      spec's hinge points 4.275 m). Now the `kPreset` rows in `mod/src/turn.h`; working in
+      `dev/research/machine_specs_2026-12-14.md`.
 
-**Tape measure in game.** Use a spare road colour (one with no sticks) as a tape: plant two sticks, and the world
-overlay (Ctrl+O) labels the leg `<length> m <grade>%`; the map's stick card (click a stick) shows TO PREV / TO NEXT
-the same way. Plant each stick with the game's stick tool right on the spot to mark (or, on foot, read E / N on the
-slip at each spot and work out the distance). Clear the colour (map EDIT > CLEAR <colour> twice) between machines.
+| Preset | Game class | Length m | Width m | Wheelbase m | Steer deg | Kind |
+|---|---|---|---|---|---|---|
+| haul truck | `hauler` | 8.0 | 2.86 (tyres 2.78) | 4.35 (1.325 ahead of the hinge, 3.025 behind) | 45 (hinge) | articulated |
+| dump truck | `hooklift` | 8.26 | 2.49 | 5.085 (to the tandem's middle) | 35 | rigid |
+| loader | `large_loader` | 8.5 with the bucket carried | 3.02 (bucket) | 3.52 (hinge in the middle) | 40 (hinge) | articulated |
+| excavator | `excavator` | 4.7 (tracks) | 3.48 | - | turns on the spot | tracks |
+| pickup | `truck` | 5.6 | 2.0 | 3.327 | 35 | rigid |
+| dozer | `dozer` | 5.6 (blade to rear) | 4.08 (blade; tracks 3.0) | - | turns on the spot | tracks |
 
-**Machine names.** Write down the game's name for each machine and the preset it stands for: haul truck (rigid
-off-road dump truck), dump truck (road tipper), loader (articulated wheel loader), excavator (tracks), pickup (the
-player's ute / bike). Also note any other road machine (dozer, grader) the same way: it may become a preset.
-
-- [ ] VM1. **Sizes (park on flat ground, wheels straight).** For each machine:
-      - *length*: front-most to rear-most point (bumper to bumper; tracked machine: the length of track on the ground);
-      - *width*: outside of the tyres (or tracks) on one axle to the other side, at the widest axle; mirrors and
-        a body wider than the tyres: note them separately;
-      - *wheelbase*: centre of the front wheel hub to centre of the rear hub on one side (twin rear axles: to the
-        middle between them; articulated loader: front axle to rear axle through the hinge, wheels straight).
-      Plant one stick at each end of the measurement (stand against the machine, at ground level under the point).
-- [ ] VM2. **Turning circle (full lock).** Flat open ground, wheels at full lock (hold the steer key), crawl round.
-      Stop, get out, plant a stick touching the OUTSIDE of the outer front tyre. Get back in and drive on at full
-      lock until the slip's HEADING has changed by 180 degrees (compass on the slip), stop, plant a second stick at
-      the same tyre. The distance between them is the kerb-to-kerb turning circle D. Repeat once the other way
-      round; if the two differ by more than 0.5 m, do it a third time and take the middle one. If the ground keeps
-      tyre tracks, planting both sticks on the outermost track after one full circle is quicker and gives the same D.
-      Tracked machines (excavator, dozer): note "turns on the spot" (or the circle if they cannot), no D.
-- [ ] VM3. **Work out the steer angle** from D, the wheelbase L and the width W (all metres):
-      - rigid (haul truck, dump truck, pickup): rear-axle radius `Ra = sqrt((D/2)^2 - L^2) - W/2`, steer
-        `= atan(L / Ra)` in degrees;
-      - articulated (loader): `Ra = D/2 - W/2`, hinge angle `= 2 * atan((L/2) / Ra)` in degrees.
-      Check in game: put the numbers in the ini (`design vehicle = <preset>`, `vehicle wheelbase m`, `vehicle
-      width m`, `vehicle length m`, `vehicle steer deg`), open the map with **Vehicle** on: the label's
-      `turns in <x> m` should be D or a little more (it is the outer front CORNER's circle, overhang included), and
-      `R min` about `Ra + W/2`. Set the four overrides back to 0 when done (0 = the preset).
-- [ ] VM4. **Grades.** Find the steepest slope a LOADED haul truck climbs without stalling or sliding back, and the
-      steepest it comes down under control; then the same EMPTY. Measure each slope with the tape (two sticks on
-      the ground at the foot and top of the stretch, marks at ground level: the stick card shows ground = mark),
-      reading the leg's grade. The loaded climb sets `grade ok percent` (comfortable), the steepest it manages at
-      all sets `grade max percent`. Note if the dump truck / pickup are much worse.
-
-Results (fill in; send to the code PC):
-
-| Machine (game name) | Preset | Length m | Width m | Wheelbase m | D m (VM2) | Steer deg (VM3) | Articulated / tracks |
-|---|---|---|---|---|---|---|---|
-| | haul truck | | | | | | |
-| | dump truck | | | | | | |
-| | loader | | | | | | articulated |
-| | excavator | | | | turns on spot? | 0 | tracks |
-| | pickup | | | | | | |
-
-Grades: loaded climb ___ %, loaded descent ___ %, empty climb ___ %, empty descent ___ % -> `grade ok percent`
-___, `grade max percent` ___.
-
-Where the numbers go (on the code PC, after this session): the `kPreset` rows in `mod/src/turn.h` (name, wheelbase,
-width, length, steer, articulated) and its "PLACEHOLDERS" comments; the hard-coded preset sizes in
-`mod/tests/turn_test.cpp` (excavator 4.5 x 3.0, dump truck 4 / 2.5, haul truck `TooTight` 6 / 9); the
-`grade ok percent` / `grade max percent` defaults in `mod/mod.toml` (and the code's fallbacks); GUIDE §10.1 and the
-CHANGELOG `## Next` "first guesses" line. Until then, the ini overrides of VM3 give the measured machine in game.
+- [ ] VM2. **DEFERRED (2026-12-14, user):** drive a full-lock circle to check the spec-derived turning circles
+      (tyre slip could make the real one a little wider). When picked up: flat ground, full lock, a stick at the
+      outer front tyre, drive until the slip's HEADING has turned 180 degrees, a second stick at the same tyre; the
+      distance is D. Compare with the map's `turns in` for the haul truck and dump truck.
+- [ ] VM3. **DEFERRED:** only needed if VM2 disagrees by more than about 0.5 m: work the steer angle back from D
+      (rigid: `Ra = sqrt((D/2)^2 - L^2) - W/2`, steer `= atan(L / Ra)`) and set it in `kPreset`.
+- [ ] VM4. **DEFERRED (2026-12-14, user): grades.** The spec files give power and rimpull, not a climbable
+      slope. When picked up: the steepest slope a loaded / empty haul truck climbs and comes down under control,
+      measured with two sticks; the loaded climb sets `grade ok percent`, the steepest it manages at all sets
+      `grade max percent`. Until then 10 / 15 % stay first guesses (mod.toml defaults, turn.h fallbacks, GUIDE).
 
 ## 0.8.2 step 3: design vehicle and grades on the map (#12)
-Uses the presets as built (placeholders) unless you left VM3's overrides in.
+Uses the presets as built (the game's machine sizes).
 - [ ] VM5. **Scale bar.** Zoom in and out: the bar under the map always shows a round length (1, 2, 5, 10, 20, 50
       ... m) and is never longer than about 160 px. It agrees with the tape (two sticks a known distance apart).
 - [ ] VM6. **Vehicle** (SHOW row): a blue footprint (axles, a front arrow) and a dashed circle follow the cursor,
-      labelled e.g. "haul truck 9.0 x 3.5 m, R min 9.0" and "turns in 22.4 m". Near a road it lines up with the
+      labelled e.g. "haul truck 8.0 x 2.9 m, R min 7.0" and "turns in 14.6 m". Near a road it lines up with the
       road (curves too). Off the map it sits on you, facing your way. The line under the map describes it.
 - [ ] VM7. **Pin and turn.** Right-click pins it (label says "(pinned)"); the mouse moves freely; right-click again
       lets it go. Ctrl+wheel turns it 15 degrees a notch and does not zoom; the wheel alone still zooms. A
       right-drag still pans and does not pin. In EDIT a right-click still adds a stick (no pin).
 - [ ] VM8. **Settings.** `design vehicle` = loader / excavator / 2 / dump: the label and sizes change within a
-      second. `vehicle length m = 12`: the footprint gets longer; back to 0: the preset's size again. Excavator:
-      "turns on the spot", no axles, two track lines.
+      second. `vehicle length m = 12`: the footprint gets longer; back to 0: the preset's size again. Excavator and
+      `dozer` (6): "turns on the spot", no axles, two track lines; the dozer is 4.1 m wide (its blade).
 - [ ] VM9. **Too-tight bends.** A road bend with curve radius 6 (Ctrl+Num2) and the haul truck: a red ring and
-      "R 6.0 < 9.0 min" on the map; the stick card has VEHICLE "R 6.0 under the haul truck's 9.0: too tight" (red).
-      In the world (Ctrl+O, the road focused) the bend's label is red with "< R min 9.0". Radius 15: no flag; the
-      card says "widen 0.7 m for the haul truck". `design vehicle = loader`: no widening (articulated).
+      "R 6.0 < 7.0 min" on the map; the stick card has VEHICLE "R 6.0 under the haul truck's 7.0: too tight" (red).
+      In the world (Ctrl+O, the road focused) the bend's label is red with "< R min 7.0". Radius 15: no flag; the
+      card says "widen 0.2 m for the haul truck" (its hinge sits forward, so the rear still cuts in).
+      `design vehicle = loader`: no widening (hinge in the middle).
 - [ ] VM10. **Grades** (SHOW row): road and pad legs get a green / amber / red band under the line and their grade
       ("+6.0%") when long enough on screen. Raise a stick (Num8) until a leg passes 10 %: amber; past 15 %: red.
       The stick card's TO PREV / TO NEXT rows say RISKY / TOO STEEP in that colour.
@@ -132,8 +100,8 @@ Uses the presets as built (placeholders) unless you left VM3's overrides in.
 Setup: a road with a bend (`road curves = on`), a straight 2-stick road in another colour, and a pad in a third
 colour beside them. The snap uses `road half width` (default 4 m: the half width the cut / fill tint, volumes and
 the slip's HERE use). The banked ribbon, the map's banked edges and the bake use `road width m` / 2 (default 3 m).
-- [ ] SE0. **Decide the snap width** (after VM1-VM3). Bank a bend (Ctrl+Num9 a few times) and snap a pad stick to it
-      (SE1): it lands 4 m out, the drawn ribbon edge is 3 m out. With the measured haul truck width and the
+- [ ] SE0. **Decide the snap width.** Bank a bend (Ctrl+Num9 a few times) and snap a pad stick to it
+      (SE1): it lands 4 m out, the drawn ribbon edge is 3 m out. With the haul truck's width (2.86 m) and the
       offtracking the stick card gives on your tightest bend, choose: (a) keep `road half width` (the road as cut /
       filled and measured), (b) `road width m` / 2 (the road as drawn and baked), or (c) make one setting drive
       both. Write the choice here: ______ ; the code PC changes `edgesnap::Nearest(..., g_roadHalf, ...)` in
