@@ -357,7 +357,7 @@ Snaps include ends, sticks, midpoints, centrelines, road edges, curve rings, per
 
 ### Road profile
 
-*(not yet tried in game)* Select a road stick and open **PROFILE**. Brown shows original ground, grey current ground and blue the proposed road. Select a stick on the chart and edit its height with undo. Applied ramp stretches appear on the profile and are marked if edited since application. Chainage follows straight chords on curves, so it can differ from the curved overlay and volumes.
+*(not yet tried in game)* Select a road stick and open **PROFILE**. Brown shows original ground, grey current ground and blue the proposed road. Select a stick on the chart and drag its marker vertically, or use the height buttons. The edit can be undone. Applied ramp stretches appear on the profile and are marked if edited since application. Chainage follows straight chords on curves, so it can differ from the curved overlay and volumes.
 
 
 > [!NOTE]
@@ -436,7 +436,7 @@ ends on the map first:
 
 1. Set the heights of the two sticks where the ramp starts and ends (**Num5**, **Num8** / **Num2**).
 2. Open the map (**Ctrl+M**). Select the start stick and click **Ramp from**, then select the end stick and click
-   **Ramp to**. Or **Ctrl+Shift+click** the two sticks: the first is FROM, the second TO. A third one starts again. (Plain **Ctrl+click** now adds a stick to the selection.)
+   **Ramp to**. Or **Ctrl+Shift+click** the two sticks: the first is FROM, the second TO. After an applied stretch, the last TO can supply the next FROM. (Plain **Ctrl+click** adds a stick to the selection.)
 3. The marked stretch is dashed, with **FROM** and **TO** squares and the planned height changes. Once applied and read back from the game, it is solid with a check mark and grade.
 4. Press **Num/** with a stick of that road selected, or choose **APPLY RAMP** in **RAMP v**. The sticks between FROM and TO take an even slope, by distance along the road. FROM, TO and the
    rest of the road keep their heights. The slip says e.g. `Blue B2 to B6 ramped 10.00 to 12.40 (+4.8%): 3 stick(s)
@@ -445,7 +445,7 @@ ends on the map first:
 - "Between" follows the road's order (the way the game links its sticks), so FROM and TO can be marked either way
   round. There must be at least one stick between them.
 - If any stick would move more than 3 m, the first press shows the plan. Press again within 20 seconds to apply it.
-- Applied stretches are saved in `site_data\<site>\<save>_ramps.txt`. The next ramp starts from the last TO. A loop ramp cannot cross the seam.
+- Applied stretches are saved in `site_data\<site>\<save>_ramps.txt`. When no FROM is marked, choosing a new TO can use the last applied TO as FROM. A loop ramp cannot cross the seam.
 - One **Num0** puts the whole ramp back.
 - The marks go when you select a stick of another colour, when a marked stick is deleted, and on a new load.
   **Clear** forgets them by hand. Then **Num/** ramps the whole road again.
