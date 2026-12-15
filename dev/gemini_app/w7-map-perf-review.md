@@ -2,7 +2,7 @@
 
 Status: ready
 Model: Gemini Pro (Thinking). Deep Research: no
-Attach: `w7-map-perf-review.bundle.txt` (build with `python -I dev/gemini_app/pack.py w7-map-perf-review`; about 450 KB, so 2 parts)
+Attach: all numbered parts: `w7-map-perf-review.bundle-1-of-3.txt`, `w7-map-perf-review.bundle-2-of-3.txt`, and `w7-map-perf-review.bundle-3-of-3.txt` (build with `python -I dev/gemini_app/pack.py w7-map-perf-review`)
 Answer goes in: `w7-map-perf-review.answer.md`
 Feeds: Wave 7 backlog "map_perf_test is synthetic" (branch `w7/map-perf-real-draw`), and the design-layer stall it found
 
@@ -13,6 +13,7 @@ mod/tests/map_draw_perf_test.cpp
 mod/tests/map_perf_test.cpp
 mod/src/map_perf.h
 mod/src/mapview.h
+mod/src/survey_design.cpp
 mod/src/volumes.h
 mod/src/contours.h
 mod/src/proj.h
@@ -32,6 +33,8 @@ You are reviewing a performance test for the map window of "Survey and Design", 
 attached bundle has the source, with line numbers. Cite locations as `path:line` using those numbers. Do not guess at
 code that is not in the bundle; say "not in the bundle" instead.
 
+This branch predates main's map-window merge `09382db`; mapview.h line numbers differ from main.
+
 **Background.** The map window is `mapview::Draw` (`mapview.h`), called once per game frame inside the game's Dear ImGui
 frame (the mod's hook runs on the game's render thread, between `ImGui::NewFrame` and the game's own `ImGui::Render` /
 DX11 backend submit). Players report hitches of 0.2-0.8 s while the map is open. The old test, `map_perf_test.cpp`,
@@ -43,7 +46,7 @@ does) and a scene of about 300 sticks: a straight road, a serpentine road with r
 short branch and three pads, with banked alignments and the proposed-surface projection (`proj.h`, `bank.h`) built as the
 mod does. Each timed frame is `ImGui::NewFrame` -> `mapview::Draw` -> `ImGui::Render`; the per-layer split comes from the
 `MapState::timer` hooks. It reports cold open, a matrix of layer sets, pan / zoom / hover / edit mode / design edited
-every frame, and asserts only **gross** budgets (steady frame < 50 ms, worst frame < 2000 ms, cold-open work < 20 s,
+every frame (the edit row times draw only and separately reports the alignment, bank and projection rebuild), and asserts only **gross** budgets (steady frame < 50 ms, worst frame < 2000 ms, cold-open work < 20 s,
 settle within 200 frames, < 600k vertices) plus structural checks that the layers really produced contours.
 
 **Measured (author's PC, release /O2, other work running; timings vary about 2x between runs):**

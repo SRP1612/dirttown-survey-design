@@ -35,6 +35,8 @@ static int g_fails = 0, g_checks = 0;
 static double NowMs() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 static double g_scale = 1;
 static bool g_quiet = false;
+static double g_worst = 0;
+static int g_maxVtx = 0;
 
 // ---- the scene -------------------------------------------------------------------------------------------------------
 static bool Ground(float x, float z, float* y) {
@@ -146,6 +148,8 @@ struct Rig {
         ImGui::Render();
         Sample s = acc; s.total = NowMs() - t0;
         if (const ImDrawData* dd = ImGui::GetDrawData()) { s.vtx = dd->TotalVtxCount; s.idx = dd->TotalIdxCount; }
+        g_worst = std::max(g_worst, s.total);
+        g_maxVtx = std::max(g_maxVtx, s.vtx);
         return s;
     }
     // a cache still filling or waiting to be traced (a layer that is off keeps its dirty flag; that is not work)
@@ -222,12 +226,10 @@ int main() {
         {"proposed contours only", true, false, false, 2}, {"tint only (classic)", false, true, false, 2},
         {"all layers, side slopes off", true, true, true, 0}, {"all layers, side slopes 2:1", true, true, true, 2},
     };
-    double worstVariant = 0;
     for (const Variant& v : variants) {
         Rig r; r.Layers(true, v.p, v.t, v.t ? 0 : 1, v.cf); r.in.cutSlope = r.in.fillSlope = v.slope; r.in.slopeReach = v.slope > 0 ? 15 : 0;
         std::vector<Sample> s; const int n = r.Settle(&s);
         double work = 0, worst = 0; for (auto& x : s) { work += x.total; worst = std::max(worst, x.total); }
-        worstVariant = std::max(worstVariant, worst);
         Row(v.name, s, n);
         if (!g_quiet) printf("      work %.0f ms, worst frame %.0f ms\n", work, worst);
     }
@@ -247,14 +249,12 @@ int main() {
         {"all, detail High", true, true, true, 1, true, map_perf::Detail::High},
     };
     Stat steadyAll{}, steadyBare{};
-    int maxVtx = 0;
     for (const Combo& c : combos) {
         Rig r; r.Layers(c.c, c.p, c.t, c.shade, c.cf); r.st.detail = c.detail;
         r.Settle();
         auto v = r.Steady(90);
         Row(c.name, v);
         const Stat t = Col(v, &Sample::total);
-        for (auto& s : v) maxVtx = std::max(maxVtx, s.vtx);
         if (!std::string(c.name).compare(0, 3, "all") && c.detail == map_perf::Detail::Normal) steadyAll = t;
         if (!std::string(c.name).compare(0, 4, "bare")) steadyBare = t;
     }
@@ -297,16 +297,19 @@ int main() {
         r.View(2.0, 0, 40); r.st.edit = true; r.in.selected = 20; r.Settle();
         Row("edit mode, stick selected", r.Steady(90));
         // a road edit: the design changes every frame (a stick dragged): the design is re-hashed, the surface rebuilt
-        std::vector<Sample> ed;
+        std::vector<Sample> ed; std::vector<double> rebuild;
         for (int i = 0; i < 12; i++) {
             r.sc.d.f[0].pts[10].z = float(-150 + (i % 8)); r.sc.d.f[0].pts[10].y = float(25 + (i % 5) * 0.1);   // the stick moves; the surface follows
+            const double rebuildStart = NowMs();
             r.sc.al.clear(); r.sc.banks.clear();
             for (size_t k = 0; k < r.sc.d.f.size(); k++) { const auto& ft = r.sc.d.f[k]; if (!ft.pad && ft.pts.size() >= 3) r.sc.al.push_back(align::Build(ft, k, [](const stake::P&) { return 15.0; }, 5.0)); }
             for (auto& a : r.sc.al) r.sc.banks.push_back(bank::Make(a, 4.0, 20, 0.67));
             r.sc.pj = proj::Build(r.sc.d, r.sc.banks, 1.0); r.in.surfaceSig = 100 + uint64_t(i);
+            rebuild.push_back(NowMs() - rebuildStart);
             ed.push_back(r.Frame());
         }
-        Row("design edited every frame (12)", ed);
+        Row("design edited: draw only (12)", ed);
+        if (!g_quiet) { const Stat b = Of(rebuild); printf("  edit rebuild separately: median %.2f ms, p95 %.2f ms, max %.2f ms\n", b.med, b.p95, b.max); }
         editS = Col(ed, &Sample::total);
     }
 
@@ -319,14 +322,14 @@ int main() {
     const double kCold = 20000 * g_scale;     // ms: all the work of a cold open (usual 3 to 6 s)
     const int kSettleFrames = 200;            // frames to fill the caches on a cold open (usual 20)
     const int kVtx = 600000;                  // vertices in a frame (usual 130k; the game's backend takes 32-bit indices)
-    double worst = 0; for (auto& s : cold) worst = std::max(worst, s.total);
-    worst = std::max({worst, worstVariant, panS.max, zoomS.max, afterS.max, steadyAll.max, editS.max});
+    const double worst = g_worst;
     CHECKF(steadyAll.med < kSteady, "steady frame, all layers: median %.2f ms > %.0f", steadyAll.med, kSteady);
     CHECKF(steadyBare.med < kBare, "steady frame, no layers: median %.2f ms > %.0f", steadyBare.med, kBare);
     CHECKF(worst < kWorst, "worst single frame %.2f ms > %.0f", worst, kWorst);
     CHECKF(settleFrames <= kSettleFrames, "cold open took %d frames > %d to settle", settleFrames, kSettleFrames);
     CHECKF(coldWork < kCold, "cold open work %.1f ms > %.0f", coldWork, kCold);
-    CHECKF(maxVtx < kVtx, "vertices in a frame %d > %d", maxVtx, kVtx);
+    CHECKF(g_maxVtx < kVtx, "vertices in a frame %d > %d", g_maxVtx, kVtx);
+    if (g_fails) printf("Timing budget override: MAP_PERF_SCALE=<factor> (current %.2f).\n", g_scale);
     // not a failure, a finding: the frames a player would see as a stall (the usual 16.7 ms frame is 60 fps)
     if (worst > 50) printf("\nNOTE: the worst frame took %.0f ms (> 50 ms: a visible stall). The design layer samples designPerFrame = %d points\n"
                            "      of the proposed surface per frame with no time cap (ground has groundMs); that is the cost in the tables above.\n", worst, 4000);

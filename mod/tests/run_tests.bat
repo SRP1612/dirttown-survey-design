@@ -1,5 +1,6 @@
 @echo off
 rem Builds and runs the standalone header tests (no game needed): run_tests.bat
+rem MAP_PERF_SCALE=3 scales map_draw_perf wall-clock budgets for a slow or loaded PC.
 call "%~dp0..\..\..\DirtTownModLoader-4.0.1\tools\vsenv.bat" >nul 2>&1
 cd /d "%~dp0"
 if not exist build mkdir build
