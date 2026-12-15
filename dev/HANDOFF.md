@@ -3,7 +3,29 @@
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
 Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 Waves 1-4 all merged on `main` (`6d02498`, incl. Wave 4 review fixes). **Installed: `6d02498`** (09:28, backup `backups\mods_survey_design-20261215-092840`). Nothing from Waves 1-4 tried in game yet.
 **Planning the next wave: read [NEXT_WAVE.md](NEXT_WAVE.md)** (lessons from Waves 1-4 and the candidate backlog).
-**No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12); task 3 `w5/legend-locks` merged (`9426d5b`; LL-1..4); `w5/loop-load-guard` merged (`0130214`; R-LOOP-1/3/4 + the loop rows of [REVIEW_R2_PLAYTEST.md](REVIEW_R2_PLAYTEST.md)); `w5/imgui-context` merged (`df16bd4`; R2 #1, W4-04b); `w5/pen-locks` merged (`4aff562`; R2 #3, W4-09b). **Next: decide** whether the other non-loop R2 fixes (fix queue (b): #3, #4, #28, ...) go ahead of Wave 5 task 4 (`w5/preflight-grid`); not started.
+**No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12); task 3 `w5/legend-locks` merged (`9426d5b`; LL-1..4); `w5/loop-load-guard` merged (`0130214`; R-LOOP-1/3/4 + the loop rows of [REVIEW_R2_PLAYTEST.md](REVIEW_R2_PLAYTEST.md)); `w5/imgui-context` merged (`df16bd4`; R2 #1, W4-04b); `w5/pen-locks` merged (`4aff562`; R2 #3, W4-09b); `w5/r2-fixes` merged (`1516f08`; R2 #4, #5, #6/#18, #14, #20, #28 + TESTING corrections). Decided order: loop-load-guard, then r2-fixes, then task 4 (`w5/preflight-grid`); task 4 in fact merged (`6946c69`) before r2-fixes, with no overlap. **Next:** `w5/profile-arc` (task 5); send the `fix-review-r3` Gemini packet.
+
+## 2026-12-15: round-2 playtest fixes (`1516f08`, branch `w5/r2-fixes` kept; worktree `DT\sd-r2fixes` removed)
+
+- The user's decision: the non-loop round-2 fixes go before Wave 5 task 4, so the order is loop-load-guard, then
+  r2-fixes, then task 4. In practice `w5/preflight-grid` (Python tools only) merged first, with no overlap.
+- The CONFIRMED items of [REVIEW_R2_PLAYTEST.md](REVIEW_R2_PLAYTEST.md) fix queue (b), each with a test that runs
+  without the game:
+  - #28: the undo entry of a deleted stick keeps its colour's road/pad mode (`Deleted`; rig).
+  - #4: a freeform pad's readout lists corners, H and corner cut/fill (`PadSummary`; mapview_test).
+  - #5: typing a height on a locked colour is refused when typing starts, and no success line follows a refusal
+    (`ApplyTypedHeight`; rig). Right-click on a locked stick opens a menu with only Unlock (mapview_test).
+  - #6/#18: Ctrl+Shift+click and CHECK DESIGN findings skip locked colours (mapview_test).
+  - #20: a box select cancelled with the button still down holds (`box.dead`) until release, so it never turns
+    into a pan (mapview_test).
+  - #14: the first-person Mouse5 cycle survives camera sway. The aim is measured from the anchor at which the
+    target was chosen, threshold 0.04 L1 (`fpselect::AimMoved` / `Keep`; fpselect_test).
+- Done elsewhere: row 1 (crash) is `w5/imgui-context`. #3 is `w5/pen-locks`: my own #3 was reverted on the branch
+  in favour of it.
+- TESTING corrections from section (c): RR1 + `test_guide.h` (the `Ramp v` menu), RR6, LP-3, W2G-1, W3C-01 and
+  line 1. LP-11 was already right. New checks R2-4..R2-28 are in "Wave 5: round-2 playtest fixes".
+- Checks: build, run_tests (mapview 569/0), playtest_integration ok with RR4/RR5 pass, tools 31 OK,
+  test_evidence OK. Not tried in game, not pushed, not installed.
 
 ## 2026-12-15: NEW ROAD Lock buttons (`4aff562`, branch kept; worktree `DT\sd-penlocks`)
 
