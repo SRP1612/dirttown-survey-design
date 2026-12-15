@@ -1,6 +1,7 @@
-﻿#include "../src/profile.h"
+#include "../src/profile.h"
 #include <cassert>
 #include <cstdio>
+#include <cmath>
 int main() {
     stake::Feature f; f.pts = {{0,0,10,1,11},{3,4,11,2,12},{3,14,9,3,13}};
     auto original=[](float,float,float* y){*y=12; return true;};
@@ -16,5 +17,42 @@ int main() {
     assert(e.sticks.size()==3 && e.grades[0]==0 && e.sticks.back().chain==5);
     assert(!e.samples[0].hasCurrent && !e.samples[0].hasOriginal);
     f.pad=true; assert(profile::Build(f,original,current).samples.empty());
+    // arc chainage (WAVE5 task 5): on a curved road the profile runs along the arcs, as volumes and the overlay do
+    {
+        stake::Feature r; r.pts = {{0,0,10,1,1},{40,0,12,2,2},{40,40,8,3,3}};   // one 90 degree bend at stick 2
+        auto al = align::Build(r, 0, [](const stake::P&) { return 15.0; }, 5);
+        auto bs = bank::Make(al, 0.0, 20.0);
+        assert(bs.Curved() && bs.total > 0);
+        auto chord = profile::Build(r, original, current, 2);
+        auto arc = profile::Build(r, original, current, 2, &bs);
+        assert(std::fabs(chord.sticks.back().chain - 80) < 1e-9);
+        assert(std::fabs(arc.sticks.back().chain - bs.total) < 0.01 && arc.sticks.back().chain < 80 - 1);   // the arc cuts the corner
+        double worst = 0, last = -1;
+        for (const auto& q : arc.samples) {                    // every sample: its chainage is its station on the alignment
+            bank::Where w; assert(bank::Locate(bs, q.x, q.z, &w));
+            worst = std::max(worst, std::fabs(w.s - q.chain));
+            assert(w.d < 0.01 && q.chain >= last); last = q.chain;
+            double h; assert(bank::Height(bs, q.x, q.z, &h) && std::fabs(h - q.proposed) < 0.01);   // the design height volumes use
+        }
+        printf("arc chainage: worst %.4f m over %zu samples, length %.2f (chords 80)\n", worst, arc.samples.size(), bs.total);
+        assert(worst < 0.01 && std::fabs(arc.samples.back().chain - bs.total) < 0.01);
+        const double mid = bs.cv[0].sPC + (bs.cv[0].sPT - bs.cv[0].sPC) / 2;   // the bend's stick: the middle of its arc
+        assert(std::fabs(arc.sticks[1].chain - mid) < 0.01);
+        assert(arc.grades.size() == 2 && std::fabs(arc.grades[0] - 100 * 2 / arc.sticks[1].chain) < 1e-9);
+        bank::Surface none; assert(profile::Build(r, original, current, 2, &none).sticks.back().chain == 80);   // no pieces: chords
+    }
+    // a loop: stick 1 at 0 and again at the full length, sticks in order round it
+    {
+        stake::Feature lp; lp.closed = true; lp.pts = {{0,0,5,1,1},{40,0,5,2,2},{40,40,5,3,3},{0,40,5,4,4}};
+        auto al = align::Build(lp, 0, [](const stake::P&) { return 10.0; }, 5);
+        auto bs = bank::Make(al, 0.0, 20.0);
+        assert(bs.closed && bs.Curved());
+        auto p = profile::Build(lp, {}, {}, 2, &bs);
+        assert(p.sticks.size() == 5 && p.sticks.front().chain == 0 && p.sticks.back().id == 1 && std::fabs(p.sticks.back().chain - bs.total) < 1e-9);
+        for (size_t k = 1; k < p.sticks.size(); ++k) assert(p.sticks[k].chain > p.sticks[k - 1].chain);
+        assert(std::fabs(p.sticks[1].chain - bs.total / 4) < 0.01 && std::fabs(p.sticks[2].chain - bs.total / 2) < 0.01);   // a square: quarter by quarter
+        assert(std::fabs(p.samples.back().chain - bs.total) < 1e-9 && p.grades.size() == 4);
+        double a, b; assert(profile::StretchSpan(p, 1, 3, &a, &b) && a == 0 && std::fabs(b - p.sticks[2].chain) < 1e-12);
+    }
     puts("profile tests passed");
 }
