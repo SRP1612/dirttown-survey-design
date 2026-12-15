@@ -1714,6 +1714,36 @@ static void TestLegendFold() {
 }
 
 // ---- Wave 6.4: the status bar's tool, snapping and grade at the cursor
+// Wave 7 MP2-1: a dashed edge (cut pad triangles, ramp stretches, pen drafts) is cut to the map's draw area first, so a
+// long edge at high zoom costs only its visible dashes, and the dashes keep their place as the view pans.
+static void TestDashClip() {
+    Rig r;
+    ImGui::NewFrame();
+    ImDrawList dl(ImGui::GetDrawListSharedData());
+    dl._ResetForNewFrame();
+    dl.PushClipRect(ImVec2(0, 0), ImVec2(100, 100));
+    mapview::Dashed(&dl, ImVec2(-1e6f, 50), ImVec2(1e6f, 50), IM_COL32_WHITE, 1, 6, 5);
+    CHECK(dl.VtxBuffer.Size > 0 && dl.VtxBuffer.Size < 20 * 8);          // about 10 dashes, not 180 000
+    int outside = 0;
+    for (auto& v : dl.VtxBuffer) outside += v.pos.x < -10 || v.pos.x > 110;
+    CHECK(outside == 0);
+    ImGui::EndFrame();
+    // the dashes in a window sit where the unclipped line's dashes are (period 11: dash 0-6, 11-17, ...)
+    std::vector<std::pair<float, float>> sp;
+    auto keep = [&](ImVec2 u, ImVec2 v) { sp.push_back({u.x, v.x}); };
+    CHECK(mapview::DashSpans(ImVec2(0, 0), ImVec2(1000, 0), 6, 5, 0, ImVec2(20, -1), ImVec2(40, 1), keep) == 2);
+    CHECK(sp.size() == 2 && Near(sp[0].first, 22) && Near(sp[0].second, 28) && Near(sp[1].first, 33) && Near(sp[1].second, 39));
+    sp.clear();                                          // a window starting mid-dash cuts that dash, not the pattern
+    mapview::DashSpans(ImVec2(0, 0), ImVec2(1000, 0), 6, 5, 0, ImVec2(25, -1), ImVec2(36, 1), keep);
+    CHECK(sp.size() == 2 && Near(sp[0].first, 25) && Near(sp[0].second, 28) && Near(sp[1].first, 33) && Near(sp[1].second, 36));
+    sp.clear();                                          // a path's second segment carries the pattern on (start 4: dash ends at 2)
+    mapview::DashSpans(ImVec2(0, 0), ImVec2(30, 0), 6, 5, 4, ImVec2(-1, -1), ImVec2(100, 1), keep);
+    CHECK(!sp.empty() && Near(sp[0].first, 0) && Near(sp[0].second, 2) && Near(sp[1].first, 7));
+    sp.clear();
+    CHECK(mapview::DashSpans(ImVec2(0, 50), ImVec2(1000, 50), 6, 5, 0, ImVec2(0, 0), ImVec2(100, 10), keep) == 0 && sp.empty());
+    CHECK(mapview::DashSpans(ImVec2(0, 0), ImVec2(0.1f, 0), 6, 5, 0, ImVec2(-1, -1), ImVec2(1, 1), keep) == 0);
+}
+
 static void TestStatusBar() {
     Rig r;
     CHECK(std::string(r.st.statusMode) == "VIEW" && r.st.statusSnap.empty());
@@ -1798,6 +1828,7 @@ int main() {
     TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
     TestLoopRoad();
     TestMapWindow(); TestLegendFold(); TestStatusBar();
+    TestDashClip();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

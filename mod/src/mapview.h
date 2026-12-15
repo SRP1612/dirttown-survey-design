@@ -1424,15 +1424,28 @@ inline std::string RampName(const stake::Feature* f, uint32_t id) {
     return t;
 }
 
-// a dashed line (the marked ramp: not applied yet)
-inline void Dashed(ImDrawList* dl, ImVec2 p, ImVec2 q, ImU32 col, float w, float dash, float gap) {
+// The dashes of p-q that fall inside the rectangle a-b, each as emit(from, to); returns how many. `start` is how far
+// along the dash pattern p sits (a path dashed across several segments). The line is clipped first, so a long edge at
+// high zoom costs only its visible dashes, and the dashes stay put in the world as the view pans.
+template <class F> inline int DashSpans(ImVec2 p, ImVec2 q, float dash, float gap, float start, ImVec2 a, ImVec2 b, F&& emit) {
     const float dx = q.x - p.x, dy = q.y - p.y, len = std::sqrt(dx * dx + dy * dy);
-    if (!(len > 0.5f)) return;
-    const float ux = dx / len, uy = dy / len;
-    for (float t = 0; t < len; t += dash + gap) {
-        const float e = std::min(len, t + dash);
-        dl->AddLine(ImVec2(p.x + ux * t, p.y + uy * t), ImVec2(p.x + ux * e, p.y + uy * e), col, w);
+    if (!(len > 0.5f) || !(dash > 0.1f) || !(gap >= 0) || !std::isfinite(len)) return 0;
+    ImVec2 c = p, d = q;
+    if (!ClipEdge(c, d, a, b)) return 0;
+    const float ux = dx / len, uy = dy / len, period = dash + gap;
+    const float t0 = std::hypot(c.x - p.x, c.y - p.y), t1 = std::hypot(d.x - p.x, d.y - p.y);
+    int n = 0;
+    for (float t = std::floor((start + t0) / period) * period - start; t < t1; t += period) {
+        const float s = std::max(t, t0), e = std::min(t + dash, t1);
+        if (e > s) { emit(ImVec2(p.x + ux * s, p.y + uy * s), ImVec2(p.x + ux * e, p.y + uy * e)); n++; }
     }
+    return n;
+}
+// a dashed line (the marked ramp: not applied yet), cut to the draw list's clip rectangle (the map's draw area)
+inline void Dashed(ImDrawList* dl, ImVec2 p, ImVec2 q, ImU32 col, float w, float dash, float gap) {
+    ImVec2 a(-1e30f, -1e30f), b(1e30f, 1e30f);
+    if (dl->_ClipRectStack.Size) { a = dl->GetClipRectMin(); b = dl->GetClipRectMax(); a.x -= w; a.y -= w; b.x += w; b.y += w; }
+    DashSpans(p, q, dash, gap, 0, a, b, [&](ImVec2 u, ImVec2 v) { dl->AddLine(u, v, col, w); });
 }
 inline void CheckMark(ImDrawList* dl, ImVec2 c, float r, ImU32 col, float w) {      // a tick
     dl->AddLine(ImVec2(c.x - r * 0.9f, c.y), ImVec2(c.x - r * 0.25f, c.y + r * 0.7f), col, w);
@@ -2911,13 +2924,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     cutE.insert(cutE.end(), inner.begin(), inner.end());
                     for (auto& e : cutE) {
                         if (std::binary_search(kept.begin(), kept.end(), e)) continue;
-                        ImVec2 p, q; if (!seg(e, &p, &q) || !ClipEdge(p, q, a, b)) continue;
-                        const float len = std::hypot(q.x - p.x, q.y - p.y), dash = Px(6), gap = Px(5);
-                        for (float t = 0; t < len; t += dash + gap) {
-                            const float t1 = std::min(len, t + dash);
-                            dl->AddLine(ImVec2(p.x + (q.x - p.x) * t / len, p.y + (q.y - p.y) * t / len),
-                                        ImVec2(p.x + (q.x - p.x) * t1 / len, p.y + (q.y - p.y) * t1 / len), Col(col, 0.35f), Px(1.2f));
-                        }
+                        ImVec2 p, q; if (seg(e, &p, &q)) Dashed(dl, p, q, Col(col, 0.35f), Px(1.2f), Px(6), Px(5));
                     }
                     for (int pass = 0; pass < 2; pass++) for (auto& e : outl) {
                         ImVec2 p, q; if (!seg(e, &p, &q)) continue;
@@ -2953,18 +2960,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 for (size_t i = 0; i + 1 < al.path.size(); i++) {
                     const ImVec2 p = P(al.path[i].x, al.path[i].z), q = P(al.path[i + 1].x, al.path[i + 1].z);
                     const float len = std::hypot(q.x - p.x, q.y - p.y);
-                    if (!(len > 0.01f) || Outside(p, q, a, b) || len > 1e5f) continue;
-                    for (float s = 0; s < len;) {
-                        const float phase = std::fmod(along + s, dash + gap);
-                        const bool on = phase < dash;
-                        const float to = std::min(len, s + std::max((on ? dash : dash + gap) - phase, 0.5f));
-                        if (on) {
-                            const ImVec2 u(p.x + (q.x - p.x) * s / len, p.y + (q.y - p.y) * s / len), v(p.x + (q.x - p.x) * to / len, p.y + (q.y - p.y) * to / len);
-                            if (!Outside(u, v, a, b)) { dl->AddLine(u, v, Col(kInk, 0.9f), Px(4)); dl->AddLine(u, v, yellow, Px(2)); }
-                        }
-                        s = to;
-                    }
-                    along += len;
+                    if (!(len > 0.01f) || !std::isfinite(len)) continue;
+                    if (!Outside(p, q, a, b))
+                        DashSpans(p, q, dash, gap, std::fmod(along, dash + gap), a, b, [&](ImVec2 u, ImVec2 v) { dl->AddLine(u, v, Col(kInk, 0.9f), Px(4)); dl->AddLine(u, v, yellow, Px(2)); });
+                    along = std::fmod(along + len, dash + gap);
                 }
             }
             Font f(fMonoBold, 11.5f);
