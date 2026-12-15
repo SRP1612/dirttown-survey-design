@@ -1,14 +1,16 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
-Last updated 2026-12-15, 0.8.3 `0fee203` installed; Wave 0 verified in game; Wave 1: interfaces agreed, Claude A merged (`3687ba5`, not tried in game); OpenAI A next.
+Last updated 2026-12-15 07:28, 0.8.3 `62d2538` installed; Wave 0 verified; Wave 1 Claude A + OpenAI A and Wave 2 Claude B + OpenAI B merged & installed; Wave 1 Gemini A WIP (`58e578e` on `wave1-gemini-a`), Wave 2 Gemini B, Wave 3 (Claude C, OpenAI C, Gemini C), and Wave 4 reviews next.
 
 ## Starting point for the next session
 
-- Start from current `main` (mod version 0.8.3). Wave 0 is implemented and every C++,
-  integration and Python test passes. The installed DLL is `cd83749` (0.8.3 with the Nearest fix);
-  the game's settings have `playtest mode = guided`.
-- Read [PLAN.md](PLAN.md) for Wave 0 and the four subsequent waves.
+- Start from current `main` (commit `62d2538` + this handoff commit, 6 commits ahead of `origin/main`; mod version 0.8.3).
+- **Installed DLL**: `62d2538` is installed in `C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\mods\survey_design\` (backup in `backups\mods_survey_design-20261215-072724`). User is running a quick in-game status test; do **not** run `build.bat install` while the game is open.
+- **Verification**: `mod\build.bat`, `mod\tests\run_tests.bat` (27/27 test programs), `mod\tests\mapview_test.bat` (495/495 checks), and `mod\tests\playtest_integration.bat` (2/2 checks: RR4, RR5) all pass on `main`.
+- **Orchestration tip**: `delegate_task` with `isolation: "worktree"` fails on Windows here (`PermissionDenied: FileSystem.symlink` on `DirtTownModLoader-3.0.0`). Use `isolation: "shared"` and run delegates **one at a time**, committing each on its own branch (`wave1-gemini-a`, `wave2-gemini-b`, `wave3-claude-c`, etc.).
+- **Quotas (checked 2026-12-15 07:28)**: all three pools are available — Codex (89% 5h left / 83% weekly left), Claude (4% 5h used / 52% weekly used), Gemini (0% 5h used / 6% weekly used).
+- Read [PLAN.md](PLAN.md) and [INTERFACES.md](INTERFACES.md) for the full wave schedule and shared contracts.
 - For in-game checks, the last observed settings were `pad max edge m = 0`,
   `blades follow curves = off`, `bank percent = 0` and `bank max percent = 8`.
   Record the settings used for each check in [TESTING.md](TESTING.md).
@@ -106,25 +108,27 @@ The user asked to "agree the shared interfaces and start wave 1" in a fresh thre
 3. Notes to carry: the guided panel's PM2 wording is unclear; spike attribution needs the mod's own cost per
    spike frame (hitches of 0.2-0.8 s happen with recording off too).
 
-### Wave 1 progress
+### Wave 1 & Wave 2 progress (2026-12-15)
 
-- **Claude A: merged to main 2026-12-15 (`3687ba5`, rebased onto main; built clean, run_tests + mapview_test 399/0
-  pass; NOT built into the game or tried in game).** Done: StickRef (in `selection.h`), MapState::multi,
-  MapEvent::refs; labelled undo steps, `undo::Normalize`, RAII `UndoGroup`, redo (second stack via `UndoTop(.., &other)`);
-  multi-select (Ctrl+click toggles, Shift+drag on empty map box-selects), batch move/raise/lower/level/delete as one
-  step (batch move refused as a whole if any stick lands within the gap); selection panel + stick context menu;
-  Undo/Redo buttons with labels (Ctrl+Z/Y in the map); ramp marked vs applied, change labels, >3 m gate (second press
-  within 20 s applies). **Ramp FROM/TO marking moved from Ctrl+click to Ctrl+Shift+click** (docs updated).
-  TESTING.md has the new items (not tried in game).
-- Left from Claude A's scope (P0/P2): task tabs, collapsible side panels, design manager list (only double-click a
-  legend colour to zoom is in); locked colours are plumbing only (`MapInput::locked`, `g_lockedColours` never set).
-  Height/radius/bank are steppers, not typed inputs (game keyboard input in ImGui untested).
-- Review notes for later waves: `ApplySetting` (MapEvent::Setting) writes any name/value with no validation or clamp
-  yet: Gemini A must add a per-setting whitelist + clamp there (INTERFACES.md section 4). Batch moves call
-  `gfn::Rebuild` once per stick (fine for tens; watch big selections in OpenAI A's benchmarks). `ChangeHeights`'
-  NaN-level branch is dead (the map always sends a height). `run_tests_zig.bat` not run; GUIDE.html not rebuilt.
-- Next: build + install for an in-game pass of the new TESTING items, or go on to OpenAI A (map performance) first.
-  Claude A thread: t3 child of the main Wave 1 thread ("Wave 1 Claude A: map editing").
+- **Wave 1 — Claude A: merged (`3687ba5`), installed (`62d2538`), not yet tried in game.** Done: `StickRef` (`selection.h`), `MapState::multi`, `MapEvent::refs`; labelled undo steps, `undo::Normalize`, RAII `UndoGroup`, redo stack; multi-select (`Ctrl+click`, `Shift+drag` box), batch move/raise/lower/level/delete as one step; selection panel + stick context menu; Undo/Redo buttons with labels (`Ctrl+Z`/`Ctrl+Y`); ramp marked vs applied, change labels, >3 m confirm gate (`Ctrl+Shift+click` to mark); double-click legend colour to zoom.
+  - Left from Claude A's P0/P2 scope: task tabs, collapsible side panels, design manager list, UI to toggle locked colours (`MapInput::locked` / `g_lockedColours` plumbing exists).
+- **Wave 1 — OpenAI A: merged (`4eef7e9`), installed (`62d2538`), not yet tried in game.** Done: `mod/src/map_perf.h` + `mod/tests/map_perf_test.cpp`; clutter-free defaults (`proposed = false`, `tint = false`); hidden-layer contour/sampling skipping; Low/Normal/High detail selector; edit-mode terrain fade; interaction settling; spike counters in `session_stats.h`; fixed `playtest_integration` ramp fixture (`RR4`/`RR5` pass).
+  - Left/polish notes from OpenAI A: opacity controls not applied to every drawing layer yet; synthetic benchmark tests layer skipping rather than full ImGui draw path; full per-layer spike attribution to verify in game.
+- **Wave 1 — Gemini A: WIP on branch `wave1-gemini-a` (`58e578e`).** Wrote `mod/src/settings_spec.h` (355 lines) before hitting a transient 429. Still to do: rebase/merge onto `main`, add `mod/tests/settings_spec_test.cpp`, wire per-setting whitelist + clamp into `ApplySetting` (`survey_design.cpp`), add in-game Settings panel (`#3`) + tooltips + first-launch slip discovery & Num Lock warning (`#5`), update `TESTING.md`.
+- **Wave 2 — Claude B: merged (`7919b93` -> `1e341dd`), installed (`62d2538`), not yet tried in game.** Done: `mod/src/design_tools.h` + `mod/tests/design_tools_test.cpp` (135 checks); NEW ROAD & NEW PAD tools (2-click rect, freeform, level/sloped/offset); automatic snapping (endpoint, stick, midpoint, centreline, road edge, curve ring, perpendicular, parallel, grid; `Tab` cycles, `Alt` disables); live placement readout & locks; `MapEvent::PlantMany` wired in `survey_design.cpp` in one `UndoGroup`; `TESTING.md` items W2-1..W2-8.
+  - In-game risk flagged in `TESTING.md`: Shift+click inserting a point on an existing road may connect in an unexpected order depending on the game's link order.
+- **Wave 2 — OpenAI B: merged (`62d2538`), installed (`62d2538`), not yet tried in game.** Done: `#2` remaining vs original cut/fill baselines (site + selected colour, original stays unchanged on refresh) and `#4` grade completion (% within adjustable tolerance starting at 3 cm, unfinished overlay toggle, missing coverage reported separately) in `volumes.h`, `mapview.h`, `survey_design.cpp`, tests, and `TESTING.md`.
+
+### Next steps for the fresh thread
+
+1. **Wave 1 — Gemini A** (finish from `wave1-gemini-a` `58e578e` rebased onto `main`): `#3` in-game settings panel + `ApplySetting` whitelist/clamp (`settings_spec.h`), `#5` first-launch slip hints & Num Lock warning.
+2. **Wave 2 — Gemini B**: first-person targeting, selection feedback, rebindable Mouse4/Mouse5 + modifier controls, and radial editing menu (test tap vs hold and vehicle input).
+3. **Wave 3** (sequential on `main`, one delegate at a time):
+   - **Claude C**: `#7` design validation report, connection checks, advisory vehicle limits.
+   - **OpenAI C** (or reassign if preferred): `#6` interactive road profile chart, shared selection & elevation edits with undo, persistent applied ramp stretches (saved per save like curve radii, flagged when sticks change, next ramp starts from last TO).
+   - **Gemini C**: `#8` read-only Python preflight (`tools/`), sample designs, tests, and Civil 3D guide examples.
+4. **Wave 4 — Independent cross-provider reviews** (read-only): Claude reviews OpenAI's work; OpenAI reviews Gemini's work; Gemini reviews Claude's work; consolidate & fix findings on `main`.
+5. Note: leftover empty/unregistered folders `DT\sd-wave2b` and `DT\sd-base` (Windows `Permission denied` on `git worktree remove` delete) can be deleted manually if still present; `git worktree list` already shows only `survey_design` and `sd-loop`.
 
 ### Integration responsibilities
 
