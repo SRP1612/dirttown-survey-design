@@ -40,7 +40,7 @@ Docs against code, no game. Nothing here was tried in game. Versions were **not*
 
 ## Release gate (`python -I dev\release_gate.py --no-tests`, 0.8.3)
 
-7 failures, 30 warnings, as expected before a release: README "Latest release" is 0.8.1; CHANGELOG heading is "GitHub main only"; `## Release 0.8.3 check` has no `Gate:` items (owner's choice); `dist\` zips missing (run `build.bat`, `package.bat`); git (branch not `main`, uncommitted before the commit); sign-off file has 33 unticked boxes. Warnings: 28 planned screenshots not taken; GUIDE also names build `5c25db8fe242` (correct: the hooks support both builds). `dev/signoff/0.8.3.md` restored with `git checkout -- dev/signoff/0.8.3.md`. The gate's own test step was skipped (the build and test results above stand in for it).
+6 failures (7 while the tree was dirty), 30 warnings, as expected before a release: README "Latest release" is 0.8.1; CHANGELOG heading is "GitHub main only"; `## Release 0.8.3 check` has no `Gate:` items (owner's choice); `dist\` zips missing (run `build.bat`, `package.bat`); sign-off file has 33 unticked boxes. Git only warns that the branch is not `main`. Warnings: 28 planned screenshots not taken; GUIDE also names build `5c25db8fe242` (correct: the hooks support both builds). `dev/signoff/0.8.3.md` restored with `git checkout -- dev/signoff/0.8.3.md`. The gate's own test step was skipped (the build and test results above stand in for it).
 
 ## What each release number needs
 
