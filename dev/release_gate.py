@@ -522,6 +522,9 @@ def check_testing(rep: Report, version: str) -> list[str]:
     return record
 
 
+MZ = "mods/survey_design/"  # the mod's folder inside the release zip
+
+
 def check_dist(rep: Report, version: str) -> None:
     items = rep.section("Release zips (dist/)")
     z = REPO / "dist" / f"survey_design-{version}.zip"
@@ -533,14 +536,17 @@ def check_dist(rep: Report, version: str) -> None:
         return
     with zipfile.ZipFile(z) as zf:
         names = set(zf.namelist())
-        for need in ("survey_design/mod.toml", "survey_design/survey_design.dll", "docs/GUIDE.pdf", "docs/KEYS.txt",
-                     "README.txt", "CHANGELOG.txt", "LICENSE"):
+        # package.bat (0.8.1, #9): everything under mods/survey_design/, the layout the loader reads from a zip
+        for need in (MZ + "mod.toml", MZ + "survey_design.dll", MZ + "docs/GUIDE.pdf", MZ + "docs/KEYS.txt",
+                     MZ + "README.txt", MZ + "docs/CHANGELOG.txt", MZ + "docs/LICENSE.txt"):
             if need not in names:
                 fail(items, f"{z.name} lacks {need}")
         if any(n.endswith(".py") for n in names):
             fail(items, f"{z.name} holds .py files (they belong in the tools zip)")
-        if "survey_design/mod.toml" in names:
-            zv = toml_version(zf.read("survey_design/mod.toml").decode("utf-8", "replace"))
+        if any(not n.startswith("mods/") for n in names if not n.endswith("/")):
+            fail(items, f"{z.name} has files outside mods/: the loader would not read it as a drop-in zip")
+        if MZ + "mod.toml" in names:
+            zv = toml_version(zf.read(MZ + "mod.toml").decode("utf-8", "replace"))
             if zv != version:
                 fail(items, f"{z.name}: its mod.toml says {zv}")
     zt = z.stat().st_mtime

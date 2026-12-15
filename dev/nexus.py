@@ -37,6 +37,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 CFG_PATH = REPO / "dev" / "nexus.toml"
 API = os.environ.get("NEXUSMODS_API_BASE", "https://api.nexusmods.com/v3").rstrip("/")
+# the API key goes to API: never let an environment variable point it at another host
+if not re.fullmatch(r"https://api\.nexusmods\.com(/.*)?", API):
+    sys.exit(f"NEXUSMODS_API_BASE={API} is not https://api.nexusmods.com: refusing to send the API key there")
 UA = "survey-design-release/1.0"
 KEY_FILE = Path.home() / ".nexusmods_api_key"
 PLACEHOLDER = re.compile(r"\{\{\s*(\w+)\s*\}\}")
