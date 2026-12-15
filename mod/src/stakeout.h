@@ -23,6 +23,7 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include "delaunay.h"
 #include "padtrim.h"
 #include "loop.h"
 
@@ -85,7 +86,8 @@ inline bool PadTop(const Feature& ft, double x, double z, double* y) {
 }
 
 // The game's pad from its sticks: the convex hull as the outline (counter-clockwise in x, z, as the old angle sort),
-// the sticks inside after it, and a Delaunay triangulation of all of them (Bowyer-Watson; a pad holds <= 256 sticks).
+// the sticks inside after it, and the Delaunay triangulation of all of them (tin::Delaunay, delaunay.h, the one path
+// bake::PadTin uses too; a pad holds <= 256 sticks).
 inline void ShapePad(Feature& ft) {
     ft.ring = 0; ft.tri.clear();
     const size_t n = ft.pts.size();
@@ -109,48 +111,9 @@ inline void ShapePad(Feature& ft) {
     for (size_t i = 0; i < n; i++) if (!on[i]) pts.push_back(ft.pts[i]);
     ft.pts.swap(pts); ft.ring = h.size();
 
-    // Bowyer-Watson in a frame round the pad's middle (keeps the numbers small)
-    double x0 = 1e300, z0 = 1e300, x1 = -1e300, z1 = -1e300;
-    for (auto& q : ft.pts) { x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); z0 = std::min(z0, q.z); z1 = std::max(z1, q.z); }
-    const double cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, span = std::max({x1 - x0, z1 - z0, 1.0});
-    std::vector<double> X(n + 3), Z(n + 3);
-    for (size_t i = 0; i < n; i++) { X[i] = ft.pts[i].x - cx; Z[i] = ft.pts[i].z - cz; }
-    X[n] = -1e4 * span; Z[n] = -1e4 * span; X[n + 1] = 1e4 * span; Z[n + 1] = -1e4 * span; X[n + 2] = 0; Z[n + 2] = 1e4 * span;   // far out, as the game
-    struct T { int a, b, c; double ux, uz, r2; };
-    auto make = [&](int a, int b, int c) {
-        if ((X[b] - X[a]) * (Z[c] - Z[a]) - (Z[b] - Z[a]) * (X[c] - X[a]) < 0) std::swap(b, c);
-        const double ax = X[a], az = Z[a], bx = X[b], bz = Z[b], qx = X[c], qz = Z[c];
-        const double d = 2 * (ax * (bz - qz) + bx * (qz - az) + qx * (az - bz));
-        T t{a, b, c, 0, 0, 1e300};
-        if (std::fabs(d) > 1e-12) {
-            t.ux = ((ax * ax + az * az) * (bz - qz) + (bx * bx + bz * bz) * (qz - az) + (qx * qx + qz * qz) * (az - bz)) / d;
-            t.uz = ((ax * ax + az * az) * (qx - bx) + (bx * bx + bz * bz) * (ax - qx) + (qx * qx + qz * qz) * (bx - ax)) / d;
-            t.r2 = (ax - t.ux) * (ax - t.ux) + (az - t.uz) * (az - t.uz);
-        }
-        return t;
-    };
-    std::vector<T> tris = {make(int(n), int(n + 1), int(n + 2))};
-    for (size_t i = 0; i < n; i++) {
-        std::vector<std::pair<int, int>> edges;
-        std::vector<T> keep;
-        for (auto& t : tris) {
-            const double dx = X[i] - t.ux, dz = Z[i] - t.uz;
-            if (dx * dx + dz * dz < t.r2 * (1 - 1e-12)) { edges.push_back({t.a, t.b}); edges.push_back({t.b, t.c}); edges.push_back({t.c, t.a}); }
-            else keep.push_back(t);
-        }
-        for (size_t e = 0; e < edges.size(); e++) {       // the hole's boundary: edges only one bad triangle has
-            bool shared = false;
-            for (size_t f = 0; f < edges.size() && !shared; f++)
-                shared = f != e && edges[f].first == edges[e].second && edges[f].second == edges[e].first;
-            if (!shared) keep.push_back(make(edges[e].first, edges[e].second, int(i)));
-        }
-        tris.swap(keep);
-    }
-    for (auto& t : tris) {
-        if (t.a >= int(n) || t.b >= int(n) || t.c >= int(n)) continue;
-        const double area2 = (X[t.b] - X[t.a]) * (Z[t.c] - Z[t.a]) - (Z[t.b] - Z[t.a]) * (X[t.c] - X[t.a]);
-        if (std::fabs(area2) > 1e-9) ft.tri.push_back({t.a, t.b, t.c});
-    }
+    std::vector<double> X(n), Z(n);                      // the shared Delaunay (delaunay.h): indices are into the reordered pts
+    for (size_t i = 0; i < n; i++) { X[i] = ft.pts[i].x; Z[i] = ft.pts[i].z; }
+    ft.tri = tin::Delaunay(X, Z);
 }
 struct Design {
     std::vector<Feature> f;

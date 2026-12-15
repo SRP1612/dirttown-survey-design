@@ -116,11 +116,14 @@ int main(int argc, char** argv) {
         True("dup interior: 4 triangles, the repeat is in none", g.tri.size() == 4 && Used(g, 5) != Used(g, 6));
         Tris("dup interior", g, {{1, 2, 5}, {1, 5, 4}, {2, 3, 5}, {3, 4, 5}});
     }
-    {   // within 1e-6 m but not exactly: the old ShapePad made slivers of it, the game (and bake::Delaunay) skip the second stick
+    {   // within 1e-6 m but not exactly: the game skips the second stick, now so does ShapePad (it used to make slivers of it:
+        // 6 triangles, {1,2,5} {1,5,4} {2,3,5} {3,4,6} {3,6,5} {4,5,6}, two of them 1e-7 m wide)
         auto v = sq; v.push_back({5, 5}); v.push_back({5, 5.0000001});
         auto f = Pad(v);
-        True("near dup 1e-7: PINNED OLD: the second stick makes slivers (6 triangles)", f.tri.size() == 6);
-        Tris("near dup 1e-7 (old)", f, {{1, 2, 5}, {1, 5, 4}, {2, 3, 5}, {3, 4, 6}, {3, 6, 5}, {4, 5, 6}});
+        True("near dup 1e-7: CHANGED: the second stick is in no triangle (4 triangles)", f.tri.size() == 4 && !Used(f, 6) && Used(f, 5));
+        Tris("near dup 1e-7", f, {{1, 2, 5}, {1, 5, 4}, {2, 3, 5}, {3, 4, 5}});
+        auto w = sq; w.push_back({5, 5}); w.push_back({5, 5.00001});     // 1e-5 apart: a real second stick
+        True("near dup 1e-5: both sticks are used", Used(Pad(w), 5) && Used(Pad(w), 6));
     }
 
     // ---- collinear

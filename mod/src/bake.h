@@ -22,6 +22,7 @@
 // Pure maths: no game calls. Tested by tests/bake_test.cpp.
 #pragma once
 #include "bank.h"
+#include "delaunay.h"
 #include <algorithm>
 #include <array>
 #include <map>
@@ -169,70 +170,9 @@ inline Result Bake(const bank::Surface& s, const Options& o) {
 // ------------------------------------------------------------------ the game's pad triangulation, offline
 struct Tin { std::vector<std::array<int, 3>> tri; bool oneLoop = false; int filled = 0, peeled = 0; };
 
-// Delaunay of the points (x, z) as the game does it (Bowyer-Watson in a super-triangle 10000 x the box, triangles
-// touching it dropped). Not stake::ShapePad: the bake's pairs make cyclic quads (rectangles on straights, isosceles
-// trapezoids on arcs), where ShapePad's circumcentre-and-radius test can make overlapping triangles. Here the
-// in-circle test is the determinant about the new point, and the hole grows only across edges from the triangle
-// that holds the point, so it is always one piece.
+// The one triangulation path (src/delaunay.h): stake::ShapePad and PadTin both call it.
 inline std::vector<std::array<int, 3>> Delaunay(const std::vector<double>& X0, const std::vector<double>& Z0) {
-    const size_t n = X0.size();
-    std::vector<std::array<int, 3>> out;
-    if (n < 3) return out;
-    double x0 = 1e300, z0 = 1e300, x1 = -1e300, z1 = -1e300;
-    for (size_t i = 0; i < n; i++) { x0 = std::min(x0, X0[i]); x1 = std::max(x1, X0[i]); z0 = std::min(z0, Z0[i]); z1 = std::max(z1, Z0[i]); }
-    const double cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, span = std::max({x1 - x0, z1 - z0, 1.0});
-    std::vector<double> X(n + 3), Z(n + 3);
-    for (size_t i = 0; i < n; i++) { X[i] = X0[i] - cx; Z[i] = Z0[i] - cz; }
-    X[n] = -1e4 * span; Z[n] = -1e4 * span; X[n + 1] = 1e4 * span; Z[n + 1] = -1e4 * span; X[n + 2] = 0; Z[n + 2] = 1e4 * span;
-    auto orient = [&](int a, int b, int c) { return (X[b] - X[a]) * (Z[c] - Z[a]) - (Z[b] - Z[a]) * (X[c] - X[a]); };
-    auto inCircle = [&](const std::array<int, 3>& t, int d) {   // > 0: d inside the circle of counter-clockwise t
-        const double ax = X[t[0]] - X[d], az = Z[t[0]] - Z[d], bx = X[t[1]] - X[d], bz = Z[t[1]] - Z[d], qx = X[t[2]] - X[d], qz = Z[t[2]] - Z[d];
-        return (ax * ax + az * az) * (bx * qz - qx * bz) - (bx * bx + bz * bz) * (ax * qz - qx * az) + (qx * qx + qz * qz) * (ax * bz - bx * az);
-    };
-    std::vector<std::array<int, 3>> T = {{int(n), int(n + 1), int(n + 2)}};
-    std::vector<bool> alive = {true};
-    for (size_t i = 0; i < n; i++) {
-        const int d = int(i);
-        bool dup = false;                                     // the game skips a point within 1e-6 of another
-        for (size_t j = 0; j < i && !dup; j++) dup = std::fabs(X[j] - X[d]) < 1e-6 && std::fabs(Z[j] - Z[d]) < 1e-6;
-        if (dup) continue;
-        int start = -1; double bestMin = -1e300;              // the triangle holding d (the least-outside one)
-        for (size_t k = 0; k < T.size(); k++) {
-            if (!alive[k]) continue;
-            const auto& t = T[k];
-            const double m = std::min({orient(t[0], t[1], d), orient(t[1], t[2], d), orient(t[2], t[0], d)});
-            if (m > bestMin) { bestMin = m; start = int(k); }
-        }
-        if (start < 0) continue;
-        std::vector<int> cav = {start}; std::vector<bool> in(T.size(), false); in[start] = true;
-        for (size_t q = 0; q < cav.size(); q++) {             // grow across edges into triangles whose circle holds d
-            const auto& t = T[cav[q]];
-            for (int e = 0; e < 3; e++) {
-                const int a = t[e], b = t[(e + 1) % 3];
-                for (size_t k = 0; k < T.size(); k++) {
-                    if (!alive[k] || in[k]) continue;
-                    const auto& u = T[k];
-                    bool shares = false;
-                    for (int f = 0; f < 3; f++) if (u[f] == b && u[(f + 1) % 3] == a) shares = true;
-                    if (shares && inCircle(u, d) > 0) { in[k] = true; cav.push_back(int(k)); }
-                }
-            }
-        }
-        std::vector<std::pair<int, int>> edges;
-        for (int k : cav) for (int e = 0; e < 3; e++) edges.push_back({T[k][e], T[k][(e + 1) % 3]});
-        for (int k : cav) alive[k] = false;
-        for (auto& e : edges) {
-            bool shared = false;
-            for (auto& f : edges) if (f.first == e.second && f.second == e.first) { shared = true; break; }
-            if (!shared) { T.push_back({e.first, e.second, d}); alive.push_back(true); }
-        }
-    }
-    for (size_t k = 0; k < T.size(); k++) {
-        const auto& t = T[k];
-        if (!alive[k] || t[0] >= int(n) || t[1] >= int(n) || t[2] >= int(n)) continue;
-        if (std::fabs(orient(t[0], t[1], t[2])) > 1e-9) out.push_back(t);
-    }
-    return out;
+    return tin::Delaunay(X0, Z0);
 }
 
 inline Tin PadTin(const std::vector<Pt>& p) {
