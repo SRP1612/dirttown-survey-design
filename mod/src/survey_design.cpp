@@ -4681,7 +4681,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
           ml->KeyName(MOD, "show map", mapKey, sizeof mapKey); ml->KeyName(MOD, "show keys", helpKey, sizeof helpKey);
           if (!mapDiscovered) { const std::string hint = settings_spec::SlipFooter(mapKey, helpKey); Note(hint.c_str()); }
           if (!(GetKeyState(VK_NUMLOCK) & 1)) {
-              for (const char* binding : {"show keys", "next stake", "previous stake", "next colour", "nearest stake", "clear selection", "raise stake", "lower stake", "level colour", "grade road", "move stake here", "snap to curve", "snap to edge", "curve radius up", "curve radius down", "curve bank up", "curve bank down", "place curve sticks", "bake bank to pad", "delete stake", "undo edit", "type height", "follow curves"}) {
+              for (const char* binding : settings_spec::kNumLockBindings) {
                   char key[64] = {}; ml->KeyName(MOD, binding, key, sizeof key);
                   if (settings_spec::NeedsNumLockWarning(key)) { Note("Num Lock is off; numpad bindings may not work."); break; }
               }

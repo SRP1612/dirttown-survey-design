@@ -1,6 +1,8 @@
 #include "../src/settings_spec.h"
 #include <cassert>
 #include <cstdio>
+#include <cstring>
+#include <string>
 int main() {
     using namespace settings_spec;
     Values v;
@@ -15,5 +17,27 @@ int main() {
     assert(NeedsNumLockWarning(false, {"Ctrl+Numpad4"}));
     assert(!NeedsNumLockWarning(true, {"Numpad9"}));
     assert(!NeedsNumLockWarning(false, {"Ctrl+M"}));
+    // 6.6A: the Num Lock warning checks every binding whose mod.toml default is a numpad key (the loop keys were missing)
+    {
+        FILE* f = fopen("../mod.toml", "rb"); assert(f);
+        std::string t; char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f))) t.append(b, n); fclose(f);
+        int numpad = 0; std::string name;
+        for (size_t at = 0, end; at < t.size(); at = end + 1) {
+            end = t.find('\n', at); if (end == std::string::npos) end = t.size();
+            std::string line = t.substr(at, end - at); if (!line.empty() && line.back() == '\r') line.pop_back();
+            auto value = [&](const char* key) -> std::string {
+                const std::string k = std::string(key) + " = \"";
+                return line.rfind(k, 0) == 0 && line.size() > k.size() ? line.substr(k.size(), line.size() - k.size() - 1) : std::string("\x01");
+            };
+            if (value("name") != "\x01") name = value("name");
+            const std::string d = value("default");
+            if (d == "\x01" || !NeedsNumLockWarning(d)) continue;
+            numpad++;
+            bool listed = false; for (const char* k : kNumLockBindings) listed |= name == k;
+            if (!listed) printf("Num Lock warning misses \"%s\" (%s)\n", name.c_str(), d.c_str());
+            assert(listed);
+        }
+        assert(numpad == int(sizeof kNumLockBindings / sizeof *kNumLockBindings));
+    }
     puts("settings_spec: all checks passed");
 }

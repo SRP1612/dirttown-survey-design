@@ -316,6 +316,13 @@ inline bool NeedsNumLockWarning(const std::string& binding) {
     return false;
 }
 
+// The key bindings the slip's Num Lock warning checks (every binding that defaults to a numpad key in mod.toml).
+inline constexpr const char* kNumLockBindings[] = {
+    "show keys", "next stake", "previous stake", "next colour", "nearest stake", "clear selection", "raise stake",
+    "lower stake", "level colour", "grade road", "move stake here", "snap to curve", "snap to edge", "curve radius up",
+    "curve radius down", "curve bank up", "curve bank down", "place curve sticks", "loop road", "loop stick later",
+    "bake bank to pad", "delete stake", "undo edit", "type height", "follow curves"};
+
 // Returns true when Num Lock is off AND at least one active binding uses a Numpad key.
 inline bool NeedsNumLockWarning(bool numLockOn, const std::vector<std::string>& bindings) {
     if (numLockOn) return false;
