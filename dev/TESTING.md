@@ -696,11 +696,29 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
       slip should still show CAPTURED Dec 13 (not a new capture).
 - [x] 32. **Ctrl+E** says the full path of the export and share file. **Ctrl+J** with an empty import folder opens it.
 
-
 ### Wave 1 map performance (not yet tried in game)
 
-- Check default layers show ground contours, outlines and sticks, with Proposed and cut/fill off; cursor design elevation remains available.
-- Cycle Low, Normal and High detail and check contour appearance and terrain fade in edit mode.
-- Pan, zoom and drag with Proposed and cut/fill enabled; check responsiveness and refinement after input settles.
+- [ ] W1-P1. Check default layers show ground contours, outlines and sticks, with Proposed and cut/fill off; cursor design elevation remains available.
+- [ ] W1-P2. Cycle Low, Normal and High detail and check contour appearance and terrain fade in edit mode.
+- [ ] W1-P3. Pan, zoom and drag with Proposed and cut/fill enabled; check responsiveness and refinement after input settles.
 
-- Not yet tried in game: map detail levels, edit-mode terrain fade, and interaction settling with proposed contours and cut/fill layers.
+## Wave 2: New Road / New Pad / snapping (not yet tried in game)
+
+- [ ] W2-1. **New pad, 2-click**: map, NEW PAD, click two corners: a rectangle of sticks at the first free colour
+      (pad), one **Num0** removes the whole thing, redo restores it as a pad.
+- [ ] W2-2. **New pad, freeform / sloped**: Freeform, click 4+ points, Enter (or double-click). Try Level, Slope
+      (grade % + direction) and Offset-from-design heights; the live cut/fill readout matches the result.
+- [ ] W2-3. **New road**: NEW ROAD, click 4+ points, Enter. Spacing stays >= the game's gap; stops at 256 sticks
+      with a message. Esc cancels (nothing planted); Backspace / right-click removes the last point.
+- [ ] W2-4. **Continue / branch**: pick an existing road's colour in the colour cycle and click: the new points
+      start from its last stick. Shift+click on an existing road inserts one point. **Risk**: the game's link order
+      for an inserted stick is unknown; check the road still connects in order.
+- [ ] W2-5. **Road tools**: Reverse, Offset left/right (parallel copy), match elevation; locks (length, bearing,
+      grade, elevation) hold while you place.
+- [ ] W2-6. **Snapping**: endpoint, stick, midpoint, centreline, road edge, curve ring, perpendicular, parallel,
+      grid. **Tab** cycles candidates, **Alt** disables snapping while held; a join that is too sharp or too close
+      shows why it is blocked.
+- [ ] W2-7. **Locked colour / full / too close**: a locked colour or a gap violation refuses the whole feature with
+      a message and plants nothing.
+- [ ] W2-8. **Grouped undo/redo**: after a generated road or pad, one **Num0** undoes it all ("New Green pad (4)")
+      and redo brings it all back.

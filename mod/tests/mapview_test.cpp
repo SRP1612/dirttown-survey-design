@@ -87,6 +87,7 @@ struct Rig {
     void Shift(bool down) { ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, down); Key(ImGuiKey_LeftShift, down); }
 
     void Ctrl(bool down) { ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, down); Key(ImGuiKey_LeftCtrl, down); }
+    void Alt(bool down) { ImGui::GetIO().AddKeyEvent(ImGuiMod_Alt, down); Key(ImGuiKey_LeftAlt, down); }
 
     // a toolbar button, found by moving the mouse over the toolbar until ImGui says it is the hovered item
     bool Hover(const char* label) {
@@ -1212,6 +1213,240 @@ static void TestRampPreview() {
     r.Clear(); r.Button("Apply ramp##rampa"); CHECK(r.Count(MapEvent::RampApply) == 0);   // not armed, no marks: only the key applies the whole road
 }
 
+
+// ---- NEW ROAD / NEW PAD (wave 2): drawing tools, snap candidates, planted as one PlantMany
+static const MapEvent* Planted(const Rig& r) { for (auto& e : r.log) if (e.kind == MapEvent::PlantMany) return &e; return nullptr; }
+static void StartPen(Rig& r, const char* button) {
+    r.Left();
+    CHECK(r.Button(button));
+    r.Frame(2);
+    r.in.selected = size_t(-1); r.Frame();                // nothing selected: no card in the way
+    r.Clear();
+}
+static void TestPenPad() {
+    // two opposite corners: one PlantMany of 4 sticks, level from the first corner, in the first free colour
+    {
+    Rig r; StartPen(r, "New pad##pen2");
+    CHECK(r.st.pen.kind == 2 && !r.st.edit);
+    r.Click(0, r.Px(5, 8));
+    CHECK(r.st.pen.draft.size() == 1 && Planted(r) == nullptr);
+    r.Click(0, r.Px(15, 12));
+    const MapEvent* e = Planted(r);
+    CHECK(e && r.Count(MapEvent::PlantMany) == 1);
+    CHECK(e && e->area == 2 && !e->road && e->pts.size() == 4 && e->name == "New Yellow pad (4)" && e->value.find("level") == 0);
+    CHECK(e && Near(e->pts[0].x, 5, 0.3) && Near(e->pts[2].x, 15, 0.3) && Near(e->pts[0].z, 8, 0.3) && Near(e->pts[2].z, 12, 0.3));
+    CHECK(e && Near(e->pts[0].y, 5.5, 0.05) && Near(e->pts[1].y, e->pts[0].y) && Near(e->pts[3].y, e->pts[0].y));
+    CHECK(r.st.pen.kind == 0 && r.st.pen.draft.empty());
+    // sloped: 10 % rising east
+    }
+    {
+    Rig s; StartPen(s, "New pad##pen2");
+    s.st.pen.padMode = 1; s.st.pen.padGrade = 10; s.st.pen.padDir = 90;
+    s.Click(0, s.Px(5, 8)); s.Click(0, s.Px(15, 12));
+    const MapEvent* e = Planted(s);
+    CHECK(e && e->pts.size() == 4 && e->value.find("sloped") == 0 && Near(e->pts[2].y - e->pts[0].y, 0.1 * (e->pts[2].x - e->pts[0].x), 1e-6));
+    CHECK(e && Near(e->pts[0].y, e->pts[1].y) && Near(e->pts[2].y, e->pts[3].y));
+    // freeform: three outline clicks and Enter; the first colour is Yellow, so the second pad goes in Green
+    }
+    {
+    Rig f; StartPen(f, "New pad##pen2");
+    CHECK(f.Button("2 corners##pk") && f.st.pen.freeform);
+    f.Frame(2);
+    f.Click(0, f.Px(5, 8)); f.Click(0, f.Px(15, 8)); f.Click(0, f.Px(10, 14));
+    CHECK(f.st.pen.draft.size() == 3 && Planted(f) == nullptr);
+    f.Press(ImGuiKey_Enter);
+    const MapEvent* e = Planted(f);
+    CHECK(e && e->pts.size() == 3 && e->name == "New Yellow pad (3)" && !e->road);
+    // a rectangle with two corners on the same spot is refused with a reason, nothing planted
+    }
+    {
+    Rig t; StartPen(t, "New pad##pen2");
+    t.Click(0, t.Px(5, 8)); t.Click(0, t.Px(5, 8));
+    CHECK(Planted(t) == nullptr && t.st.pen.kind == 2 && t.st.pen.draft.size() == 1 && !t.st.pen.note.empty());
+    // Esc drops the corner, a second Esc leaves the tool
+    t.Press(ImGuiKey_Escape); CHECK(t.st.pen.draft.empty() && t.st.pen.kind == 2);
+    t.Press(ImGuiKey_Escape); CHECK(t.st.pen.kind == 0);
+    // the button again turns it off
+    }
+    {
+    Rig u; StartPen(u, "New pad##pen2");
+    CHECK(u.Button("New pad##pen2") && u.st.pen.kind == 0);
+    CHECK(u.Button("New road##pen1") && u.st.pen.kind == 1);
+    CHECK(u.Button("New pad##pen2") && u.st.pen.kind == 2);
+    CHECK(u.Button("Edit") && u.st.edit && u.st.pen.kind == 0);       // EDIT and the drawing tools do not run together
+    }
+}
+static void TestPenRoad() {
+    // click points, Enter plants one road of them
+    {
+    Rig r; StartPen(r, "New road##pen1");
+    CHECK(r.st.pen.kind == 1 && r.st.pen.target.area == 2);
+    r.Click(0, r.Px(5, 8)); r.Click(0, r.Px(15, 11)); r.Click(0, r.Px(25, 8));
+    CHECK(r.st.pen.draft.size() == 3 && Planted(r) == nullptr);
+    r.Press(ImGuiKey_Enter);
+    const MapEvent* e = Planted(r);
+    CHECK(e && r.Count(MapEvent::PlantMany) == 1 && e->area == 2 && e->road && e->pts.size() == 3 && e->name == "New Yellow road (3)");
+    CHECK(e && Near(e->pts[1].x, 15, 0.3) && Near(e->pts[1].z, 11, 0.3) && Near(e->pts[1].y, 5 + 0.1 * e->pts[1].x, 0.05));
+    CHECK(r.st.pen.kind == 0);
+    // double-click on the last point finishes (without a fourth point)
+    }
+    {
+    Rig d; StartPen(d, "New road##pen1");
+    d.Click(0, d.Px(5, 8)); d.Click(0, d.Px(15, 10)); d.Click(0, d.Px(25, 9)); d.Click(0, d.Px(25, 9));
+    const MapEvent* e = Planted(d);
+    CHECK(e && e->pts.size() == 3 && e->road);
+    // a single point cannot be a road: refused, the tool stays
+    }
+    {
+    Rig o; StartPen(o, "New road##pen1");
+    o.Click(0, o.Px(5, 8)); o.Press(ImGuiKey_Enter);
+    CHECK(Planted(o) == nullptr && o.st.pen.kind == 1 && o.st.pen.note.find("2 points") != std::string::npos);
+    // Esc cancels the drawing (nothing planted), again leaves the tool
+    }
+    {
+    Rig c; StartPen(c, "New road##pen1");
+    c.Click(0, c.Px(5, 8)); c.Click(0, c.Px(15, 10));
+    c.Press(ImGuiKey_Escape);
+    CHECK(Planted(c) == nullptr && c.st.pen.draft.empty() && c.st.pen.kind == 1);
+    c.Press(ImGuiKey_Escape); CHECK(c.st.pen.kind == 0 && Planted(c) == nullptr);
+    // Backspace and right-click take the last point back
+    }
+    {
+    Rig b; StartPen(b, "New road##pen1");
+    b.Click(0, b.Px(5, 8)); b.Click(0, b.Px(15, 10)); b.Click(0, b.Px(25, 9));
+    b.Press(ImGuiKey_Backspace); CHECK(b.st.pen.draft.size() == 2);
+    b.Click(1, b.Px(30, 9)); CHECK(b.st.pen.draft.size() == 1);
+    // the other gestures are off while drawing: a click on a stick does not select it
+    }
+    {
+    Rig k; StartPen(k, "New road##pen1");
+    k.Click(0, k.Px(20, 0));
+    CHECK(k.Count(MapEvent::Select) == 0);
+    // the colour override: Blue is a road in use, so the new points continue it from its last stick
+    }
+    {
+    Rig v; StartPen(v, "New road##pen1");
+    v.st.pen.colour = 1; v.Frame();
+    CHECK(v.st.pen.target.area == 1 && v.st.pen.target.extend);
+    v.Click(0, v.Px(55, 20)); v.Click(0, v.Px(55, 12)); v.Press(ImGuiKey_Enter);
+    const MapEvent* e = Planted(v);
+    CHECK(e && e->area == 1 && e->road && e->pts.size() == 2 && e->name == "Extend Blue road (2)");
+    // a parallel copy of the selected road, to its left (north of an eastward road)
+    }
+    {
+    Rig p; p.Left(); CHECK(p.Button("New road##pen1")); p.Frame(2); p.Clear();
+    p.in.selected = 0; p.Frame(2);
+    CHECK(p.Button("Offset left##pol"));
+    const MapEvent* e = Planted(p);
+    CHECK(e && e->area == 2 && e->road && e->pts.size() == 3 && Near(e->pts[0].z, -6) && Near(e->pts[2].x, 40) && Near(e->pts[1].y, 11) && e->value.find("left") != std::string::npos);
+    CHECK(p.st.pen.kind == 0);
+    // Shift+click on a road segment puts one point on it (the colour of that road)
+    }
+    {
+    Rig q; StartPen(q, "New road##pen1");
+    q.Shift(true); q.Click(0, q.Px(10, 1)); q.Shift(false);
+    const MapEvent* e = Planted(q);
+    CHECK(e && e->area == 0 && e->pts.size() == 1 && e->value == "insert" && Near(e->pts[0].x, 10, 0.3) && Near(e->pts[0].z, 0) && Near(e->pts[0].y, 10.5, 0.1));
+    // Ctrl+click puts a point on the drawing itself
+    }
+    {
+    Rig i; StartPen(i, "New road##pen1");
+    i.Click(0, i.Px(5, 8)); i.Click(0, i.Px(25, 8));
+    i.Ctrl(true); i.Click(0, i.Px(15, 9)); i.Ctrl(false);
+    CHECK(i.st.pen.draft.size() == 3 && Near(i.st.pen.draft[1].x, 15, 0.3) && Near(i.st.pen.draft[1].z, i.st.pen.draft[0].z, 0.5));
+    }
+}
+static void TestPenSnaps() {
+    {
+    Rig r; StartPen(r, "New road##pen1");
+    r.Click(0, r.Px(5, 8));                               // free (no feature within reach)
+    CHECK(r.st.pen.draft.size() == 1 && Near(r.st.pen.draft[0].z, 8, 0.2));
+    // the cursor near the red centreline: the candidates are the centreline, then the plain cursor point
+    r.Move(r.Px(14, 1.5));
+    const mapview::Pen& pen = r.st.pen;
+    CHECK(pen.cands.size() == 2 && pen.cands[0].kind == dtools::SnapKind::Centreline && pen.cands[1].kind == dtools::SnapKind::Free);
+    CHECK(pen.picked == 0 && pen.ok && Near(pen.place.z, 0, 1e-6) && Near(pen.place.y, 10.7, 0.1) && Near(pen.cands[0].angleDeg, 41.6, 1.5));
+    // Tab picks the next one: the cursor point; again wraps
+    r.Press(ImGuiKey_Tab);
+    CHECK(pen.picked == 1 && pen.cands[size_t(pen.picked)].kind == dtools::SnapKind::Free && Near(pen.place.z, 1.5, 0.2));
+    r.Press(ImGuiKey_Tab);
+    CHECK(pen.picked == 0);
+    r.Press(ImGuiKey_Tab); r.Press(ImGuiKey_Tab);          // 0 -> 1 -> 0 (two more)
+    CHECK(pen.picked == 0);
+    // moving the cursor starts again from the best
+    r.Press(ImGuiKey_Tab); CHECK(pen.picked == 1);
+    r.Move(r.Px(26, 2.0)); CHECK(pen.picked == 0);
+    // Alt holds snapping off: only the cursor point
+    r.Alt(true);
+    CHECK(pen.cands.size() == 1 && pen.cands[0].kind == dtools::SnapKind::Free);
+    r.Alt(false);
+    CHECK(pen.cands.size() >= 2);
+    // the snap button too
+    CHECK(r.Button("Snap##psn") && !r.st.pen.snap);
+    r.Move(r.Px(14, 1.5));
+    CHECK(pen.cands.size() == 1);
+    CHECK(r.Button("Snap##psn") && r.st.pen.snap);
+    // a click takes the picked candidate: the point lands on the road, at its height
+    r.Move(r.Px(14, 1.5));
+    r.Click(0, r.Px(14, 1.5));
+    CHECK(r.st.pen.draft.size() == 2 && Near(r.st.pen.draft[1].z, 0, 1e-6) && Near(r.st.pen.draft[1].y, 10 + (r.st.pen.draft[1].x) / 20, 0.01));
+    // the grid: 5 m cells
+    }
+    {
+    Rig g; StartPen(g, "New road##pen1");
+    CHECK(g.Button("Grid off##pgr") && g.st.pen.gridIdx == 1);
+    g.st.pen.gridIdx = 3; g.Frame();
+    g.Move(g.Px(11, 9));
+    CHECK(g.st.pen.cands[0].kind == dtools::SnapKind::Grid && Near(g.st.pen.place.x, 10) && Near(g.st.pen.place.z, 10));
+    }
+}
+static void TestPenBlocked() {
+    // continue Red (a road in use): a join back onto Red's own centreline is the same colour: refused with the reason, no point added
+    {
+    Rig r; StartPen(r, "New road##pen1");
+    r.st.pen.colour = 0; r.Frame();
+    CHECK(r.st.pen.target.area == 0 && r.st.pen.target.extend);
+    r.Move(r.Px(25, 1.5));
+    const mapview::Pen& pen = r.st.pen;
+    int ci = -1;
+    for (size_t i = 0; i < pen.cands.size(); i++) if (pen.cands[i].kind == dtools::SnapKind::Centreline) ci = int(i);
+    CHECK(ci >= 0 && !pen.cands[size_t(ci)].valid && pen.cands[size_t(ci)].why.find("Same colour (Red)") == 0);
+    for (int n = 0; n < 5 && pen.picked != ci; n++) r.Press(ImGuiKey_Tab);       // Tab to it
+    CHECK(pen.picked == ci && !pen.ok && pen.why.find("Same colour (Red)") == 0);
+    r.Click(0, r.Px(25, 1.5));
+    CHECK(pen.draft.empty() && pen.note.find("Same colour") == 0);
+    // with snapping held off a point right on a stick is refused for the 0.5 m gap
+    }
+    {
+    Rig s; StartPen(s, "New road##pen1");
+    s.Alt(true);
+    s.Move(s.Px(20, 0)); CHECK(!s.st.pen.ok && s.st.pen.why.find("existing stick") != std::string::npos);
+    s.Click(0, s.Px(20, 0));
+    CHECK(s.st.pen.draft.empty());
+    s.Alt(false);
+    // ... but the snap to that stick keeps the gap by itself and is fine
+    s.Move(s.Px(20, 0.3)); CHECK(s.st.pen.ok && s.st.pen.cands[0].kind == dtools::SnapKind::Stick && s.st.pen.cands[0].nudged);
+    // all eight colours in use: a clear message, nothing can be drawn
+    }
+    {
+    Rig f; f.Left();
+    for (int a = 2; a < 8; a++) f.d.f.push_back({"x", false, {{double(a * 3), 50, 1, 1, 1}}, a});
+    f.Frame();
+    CHECK(f.Button("New road##pen1")); f.Frame(2); f.Clear();
+    CHECK(f.st.pen.target.area < 0 && f.st.pen.colourWhy.find("All 8 colours are in use") == 0);
+    f.Click(0, f.Px(5, 8));
+    CHECK(f.st.pen.draft.empty() && f.st.pen.note.find("All 8") == 0 && Planted(f) == nullptr);
+    // a locked colour is skipped: Yellow locked, so the next free one is Green
+    }
+    {
+    Rig l; l.Left(); l.in.locked = 1u << 2; l.Frame();
+    CHECK(l.Button("New pad##pen2")); l.Frame(2);
+    CHECK(l.st.pen.target.area == 3);
+    // the colour button cycles the eight; a pad cannot go in a used colour
+    CHECK(l.Button("Colour: auto (Green)##pc") && l.st.pen.colour == 0 && l.st.pen.target.area < 0 && !l.st.pen.colourWhy.empty());
+    }
+}
+
 int main() {
     {
         mapview::MapState defaults;
@@ -1256,6 +1491,7 @@ int main() {
     TestLegendZoom();
     TestUndoRedo();
     TestRampPreview();
+    TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

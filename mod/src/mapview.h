@@ -98,6 +98,7 @@
 #include "ramp.h"
 #include "turn.h"
 #include "selection.h"
+#include "design_tools.h"
 
 namespace mapview {
 
@@ -172,6 +173,7 @@ struct MapInput {
     std::function<bool(size_t feature, size_t point, Bend* out)> bend;
     bool rampArmed = false;                              // the ramp key / APPLY was pressed once for a big change: the plan is shown, press again
     unsigned locked = 0;                                 // colours (bit = area) whose sticks the map will not select or edit
+    double minGap = gap::kDefault;                       // the game's minimum gap between sticks (NEW ROAD / NEW PAD keep it)
 };
 
 // what the player did (MapState::events)
@@ -179,7 +181,8 @@ struct MapEvent {
     enum Kind { None, Select, Move, Add, Delete, Clear, Folder, Export, Import, World, ImportScan,
                 MoveAll, ClearAll, Vehicle,           // MoveAll: x, z = the offset; ClearAll: every colour
                 Undo, Redo, Setting,                  // the UNDO / REDO buttons (as the keys); Setting: a change request, name + value
-                MoveMany, Heights, Level, DeleteMany, Radius, Bank, RampApply };
+                MoveMany, Heights, Level, DeleteMany, Radius, Bank, RampApply,
+                PlantMany };                          // PlantMany: a generated road or pad (below)
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -195,6 +198,11 @@ struct MapEvent {
     // of the selected stick); Setting: name, value (INTERFACES.md section 4)
     std::vector<StickRef> refs;
     std::string name, value;
+    // PlantMany (wave 2, NEW ROAD / NEW PAD): plant every point of `pts` in order into colour `area` (a new feature of
+    // kind `road`, or more of the colour's own road) as ONE undo step. name: its label ("New Green pad (4)"); value: a
+    // description for the message ("insert" = one point put on an existing road's segment). Checked again by the main
+    // thread (locks, 256 sticks, the gap) before anything is planted.
+    std::vector<dtools::PlantPoint> pts;
 };
 
 // a stick held in edit mode; found again each frame by feature name, id and place, as the design may be rebuilt
@@ -216,6 +224,34 @@ struct BoxDrag {
 struct AllDrag {
     bool on = false, moved = false, dead = false;        // held; past the threshold; cancelled, waiting for release
     double x = 0, z = 0;                                 // the world point under the press
+};
+
+// NEW ROAD / NEW PAD (wave 2): the drawing tool's state. The map computes what the next click would do (snap candidates,
+// the point with its locks, why not) every frame in PenUpdate; a finished feature leaves as MapEvent::PlantMany.
+struct Pen {
+    int kind = 0;                                        // 0 off, 1 NEW ROAD, 2 NEW PAD
+    int colour = -1;                                     // -1: the next free colour; else the one picked (an empty one, or a road's to continue)
+    bool freeform = false;                               // pad: a drawn boundary (else two opposite corners)
+    int padMode = 0;                                     // pad heights: 0 level from the first corner, 1 sloped, 2 offset from the design
+    double padGrade = 0, padDir = 0, padOffset = 0, padAngle = 0;   // % rising along compass degrees; metres above the design; the rectangle's turn
+    int gridIdx = 0;                                     // snap grid: 0 off, then 1 / 2 / 5 / 10 m
+    bool snap = true;                                    // the SNAP button (Alt held turns snapping off meanwhile)
+    dtools::Locks locks; int lockSel = -1;               // the lock the - / + buttons adjust: 0 length, 1 grade, 2 elevation, 3 bearing
+    double offsetM = 6;                                  // OFFSET ROAD distance, m
+    std::vector<dtools::PlantPoint> draft;               // the points placed so far
+    dtools::SnapPick pick;
+    std::string note; double noteUntil = 0;              // the last refusal / message, shown for a few seconds
+    // asked by the toolbar, done in the next PenUpdate
+    bool reqFinish = false, reqBack = false, reqReverse = false, reqLevel = false; int reqOffset = 0;
+    // computed each frame (read by the overlay and the tests)
+    dtools::Target target; std::string colourWhy;
+    bool cursor = false;                                 // the cursor is on the map
+    std::vector<dtools::SnapCandidate> cands;            // ranked; the plain cursor point last
+    int picked = -1;                                     // index of the one in use
+    dtools::Placement place;                             // the next point with the locks applied
+    bool ok = false; std::string why;                    // may it go in; if not, why
+    std::vector<dtools::PlantPoint> preview;             // a pad's corners as they would be planted (heights set), when buildable
+    dtools::Built built; bool haveBuilt = false;
 };
 
 // samples at the multiples of `cell`, so grids of one cell size share their points
@@ -329,6 +365,7 @@ struct MapState {
     ramp::Mark ramp;                                     // RAMP FROM / TO (or Ctrl+Shift+click): the part of a road the ramp key grades
     std::vector<StickRef> multi;                         // the multiple selection (two or more sticks; fewer: the single selection rules)
     BoxDrag box;
+    Pen pen;                                             // NEW ROAD / NEW PAD
     StickRef ctx; ImVec2 ctxAt{0, 0};                    // the right-click menu's stick, and where it opened
     int delArm = 0; double delUntil = 0;                 // DELETE of several sticks pressed once: this many, until this time
     bool panelOpen = true;                               // the selection panel (its header collapses it)
@@ -355,7 +392,7 @@ struct MapState {
         egDirty = fgDirty = cfDirty = cfWasOrig = changed = false; refreshAt = 0; sincePartial = 0;
         placed = false; follow = true; cardRect = {}; settleFrames = 0; cacheKeyValid = false;
         drag = StickDrag(); all = AllDrag(); clearAllArm = false; events.clear();
-        ramp::Clear(ramp); multi.clear(); box = BoxDrag(); ctx = StickRef(); delArm = 0; panelRect = {};
+        ramp::Clear(ramp); multi.clear(); box = BoxDrag(); ctx = StickRef(); delArm = 0; panelRect = {}; pen = Pen();
         vPinned = false; vAngle = std::numeric_limits<double>::quiet_NaN();   // a pinned vehicle belongs to the old map
     }
 };
@@ -1301,7 +1338,183 @@ inline bool Step(const char* label, float w, bool* first, bool off = false) {
 // closing the map leaves EDIT mode: nothing held, nothing armed, MOVE ALL off
 inline void LeaveEdit(MapState& st) {
     st.edit = false; st.moveAll = false; st.drag = StickDrag(); st.all = AllDrag(); st.box = BoxDrag();
+    st.clearArm = -1; st.clearAllArm = false; st.delArm = 0; st.pen = Pen();
+}
+
+// ---- NEW ROAD / NEW PAD: what the player did this frame (PenIn), and what the tool makes of it. No ImGui in here.
+struct PenIn {
+    bool cursor = false; double cx = 0, cz = 0;          // the cursor is on the map, and where (game metres)
+    double reach = 3;                                    // snap reach in metres (a few pixels at this zoom)
+    double now = 0;                                      // seconds, for how long a message stays
+    bool click = false, dbl = false, rclick = false;     // a left click (dbl: the second click of a double-click), a right click
+    bool tab = false, enter = false, esc = false, back = false;
+    bool alt = false, ctrl = false, shift = false;
+};
+inline void PenNote(Pen& p, const std::string& s, double now) { p.note = s; p.noteUntil = now + 4; }
+// the tool off; what the player set (snap, grid, pad mode ...) stays for the next feature
+inline void PenEnd(Pen& p) { p.kind = 0; p.draft.clear(); p.locks = dtools::Locks(); p.lockSel = -1; p.pick.Reset(); p.reqFinish = p.reqBack = p.reqReverse = p.reqLevel = false; p.reqOffset = 0; }
+inline void PenStart(MapState& st, int kind) {
+    if (st.pen.kind == kind) { PenEnd(st.pen); return; }                     // the button again: off
+    st.edit = false; st.moveAll = false; st.drag = StickDrag(); st.all = AllDrag(); st.box = BoxDrag();
     st.clearArm = -1; st.clearAllArm = false; st.delArm = 0;
+    PenEnd(st.pen); st.pen.kind = kind; st.pen.note.clear();
+}
+constexpr double kGridSteps[5] = {0, 1, 2, 5, 10};
+
+inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
+    using namespace dtools;
+    Pen& pen = st.pen;
+    pen.cands.clear(); pen.picked = -1; pen.place = Placement(); pen.ok = false; pen.why.clear(); pen.preview.clear();
+    pen.haveBuilt = false; pen.built = Built(); pen.cursor = pi.cursor;
+    if (pen.kind == 0) { pen.draft.clear(); return; }
+    static const stake::Design kNone;
+    const stake::Design& d = in.design ? *in.design : kNone;
+    const bool road = pen.kind == 1;
+    pen.target = ResolveColour(d, pen.colour, road, in.locked, &pen.colourWhy);
+    const int area = pen.target.area; const bool extend = pen.target.extend;
+    const double minGap = in.minGap > 0 ? in.minGap : gap::kDefault;
+    std::vector<gap::Pt> others;
+    for (auto& f : d.f) for (auto& q : f.pts) others.push_back({q.x, q.z});
+    const size_t existing = extend ? size_t(SticksIn(d, area)) : 0;
+    PlantPoint endPt{}; const bool haveEnd = extend && pen.draft.empty() && RoadEnd(d, area, &endPt);
+    auto elev = [&](const PlantPoint& first) {
+        PadElev e; e.mode = PadMode(std::clamp(pen.padMode, 0, 2)); e.y0 = first.y; e.ox = first.x; e.oz = first.z;
+        e.gradePct = pen.padGrade; e.dirDeg = pen.padDir; e.offset = pen.padOffset;
+        e.designAt = [&d, &in](double x, double z, double* y) { std::string on; return stake::Elevation(d, x, z, in.roadHalf, y, &on); };
+        return e;
+    };
+    auto emit = [&](int a, bool rd, std::vector<PlantPoint> pts, const std::string& label, const std::string& desc) {
+        MapEvent e{MapEvent::PlantMany}; e.area = a; e.road = rd; e.pts = std::move(pts); e.name = label; e.value = desc;
+        st.events.push_back(std::move(e));
+        PenEnd(pen);
+    };
+    auto finish = [&]() {
+        if (area < 0) { PenNote(pen, pen.colourWhy, pi.now); return; }
+        Built b; std::string desc; char t[96];
+        if (road) {
+            b = BuildRoad(pen.draft, existing, minGap, others);
+            if (b.ok) {
+                double len = 0; for (size_t i = 1; i < b.pts.size(); i++) len += std::hypot(b.pts[i].x - b.pts[i - 1].x, b.pts[i].z - b.pts[i - 1].z);
+                snprintf(t, sizeof t, "%zu points, %.1f m", b.pts.size(), len); desc = t;
+            }
+        } else {
+            std::vector<PlantPoint> c = pen.draft;
+            if (!pen.freeform) {
+                if (c.size() < 2) { PenNote(pen, "Click the opposite corner first.", pi.now); return; }
+                c = PadRect(c[0], c[1], pen.padAngle);
+            }
+            if (c.empty()) { PenNote(pen, "Click the pad's corners first.", pi.now); return; }
+            b = BuildPad(c, elev(pen.draft[0]), minGap, others);
+            if (b.ok) { snprintf(t, sizeof t, "%s pad, %.0f m2", PadModeName(PadMode(pen.padMode)), b.area); desc = t; }
+        }
+        if (!b.ok) { PenNote(pen, b.why, pi.now); return; }
+        emit(area, road, b.pts, PlantLabel(area, road, b.pts.size(), extend), desc);
+    };
+
+    // ---- the toolbar's requests
+    if (pen.reqReverse) { if (pen.draft.size() >= 2) Reverse(&pen.draft); pen.reqReverse = false; }
+    if (pen.reqBack) { if (!pen.draft.empty()) pen.draft.pop_back(); pen.reqBack = false; }
+    if (pen.reqLevel) {                                           // keep the next point at the height of the last
+        pen.reqLevel = false;
+        if (!pen.draft.empty()) { pen.locks.elev = true; pen.locks.elevM = pen.draft.back().y; pen.lockSel = 2; }
+        else if (haveEnd) { pen.locks.elev = true; pen.locks.elevM = endPt.y; pen.lockSel = 2; }
+    }
+    if (pen.reqOffset != 0) {                                     // a parallel copy of the selected road, in the next free colour
+        const int sign = pen.reqOffset; pen.reqOffset = 0;
+        size_t fi = 0, pt = 0; std::string w;
+        if (!in.design || !in.design->At(in.selected, &fi, &pt) || d.f[fi].pad || d.f[fi].area < 0) { PenNote(pen, "Select a road stick first: the offset copies that road.", pi.now); }
+        else {
+            const int a2 = FirstFreeColour(d, (pen.colour >= 0 && !extend) ? pen.colour : -1, in.locked, &w);
+            if (a2 < 0) PenNote(pen, w, pi.now);
+            else {
+                std::vector<PlantPoint> line;
+                for (auto& q : d.f[fi].pts) line.push_back({q.x, q.z, q.y});
+                Built o = ParallelOffset(line, sign * pen.offsetM, minGap);
+                if (o.ok) o = BuildRoad(o.pts, 0, minGap, others);
+                if (!o.ok) PenNote(pen, o.why, pi.now);
+                else {
+                    char t[96]; snprintf(t, sizeof t, "%.1f m %s of %s", pen.offsetM, sign > 0 ? "left" : "right", d.f[fi].name.c_str());
+                    emit(a2, true, o.pts, PlantLabel(a2, true, o.pts.size()), t);
+                    return;
+                }
+            }
+        }
+    }
+    // ---- keys
+    if (pi.esc) { if (!pen.draft.empty()) { pen.draft.clear(); pen.locks = Locks(); pen.lockSel = -1; PenNote(pen, "Drawing cancelled.", pi.now); } else { PenEnd(pen); return; } }
+    if (pi.back || (pi.rclick && pi.cursor)) { if (!pen.draft.empty()) pen.draft.pop_back(); }
+    if (pi.enter || pen.reqFinish) { pen.reqFinish = false; finish(); if (pen.kind == 0) return; }
+    if (!pi.cursor) return;
+
+    // ---- the snaps and the point the next click would place
+    const bool rect = !road && !pen.freeform;
+    const PlantPoint* from = nullptr;
+    if (!pen.draft.empty()) from = &pen.draft.back(); else if (haveEnd) from = &endPt;
+    if (rect && pen.draft.size() != 1) from = nullptr;
+    SnapCtx c;
+    c.design = in.design; c.aligns = in.aligns; c.roadHalf = in.roadHalf; c.colour = area; c.road = road;
+    c.haveFrom = from != nullptr; if (from) c.from = *from;
+    c.draft = &pen.draft; c.existing = existing;
+    c.grid = kGridSteps[std::clamp(pen.gridIdx, 0, 4)]; c.reach = pi.reach; c.minGap = minGap;
+    c.enabled = pen.snap && !pi.alt;
+    if (in.ground) c.ground = [&in](double x, double z, double* y) { float g = 0; if (!in.ground(float(x), float(z), &g) || !std::isfinite(g)) return false; *y = g; return true; };
+    pen.cands = FindSnaps(c, pi.cx, pi.cz);
+    const SnapCandidate* sc = PickSnap(pen.cands, &pen.pick, pi.cx, pi.cz, pi.tab);
+    if (!sc) return;
+    pen.picked = int(sc - pen.cands.data());
+    const Locks lk = rect ? Locks() : pen.locks;
+    pen.place = Place(from, sc->x, sc->z, sc->y, lk, c.ground);
+    pen.ok = sc->valid; pen.why = sc->why;
+    if (area < 0) { pen.ok = false; pen.why = pen.colourWhy; }
+    if (pen.ok && (pen.place.moved || lk.elev || lk.grade)) {
+        const std::string w = SpacingWhy(others, pen.draft, minGap, pen.place.x, pen.place.z);
+        if (!w.empty()) { pen.ok = false; pen.why = w; }
+        else if (!std::isfinite(pen.place.y)) { pen.ok = false; pen.why = "No ground height there: the point cannot be given an elevation."; }
+    }
+    if (!road && pen.ok && !pen.draft.empty() && rect) {          // the rectangle as it would be planted
+        std::vector<PlantPoint> corners = PadRect(pen.draft[0], {pen.place.x, pen.place.z, pen.place.y}, pen.padAngle);
+        pen.built = BuildPad(corners, elev(pen.draft[0]), minGap, others); pen.haveBuilt = true;
+        if (!pen.built.ok) { pen.ok = false; pen.why = pen.built.why; } else pen.preview = pen.built.pts;
+    } else if (!road && !rect && pen.ok && pen.draft.size() >= 2) {
+        std::vector<PlantPoint> poly = pen.draft; poly.push_back({pen.place.x, pen.place.z, pen.place.y});
+        pen.built = BuildPad(poly, elev(pen.draft[0]), minGap, others); pen.haveBuilt = true;
+        if (pen.built.ok) pen.preview = pen.built.pts;
+        else if (pen.built.why.find("cross") != std::string::npos) { pen.ok = false; pen.why = pen.built.why; }
+    }
+
+    // ---- the click
+    if (!pi.click) return;
+    if (pi.dbl) { finish(); return; }
+    if (pi.ctrl && pen.draft.size() >= 2) {                       // Ctrl+click: a point put on the nearest side of the drawing
+        const OnLine o = NearestOnLine(pen.draft, pi.cx, pi.cz);
+        if (o.seg >= 0 && o.dist <= pi.reach) {
+            std::string w;
+            if (InsertOnLine(&pen.draft, pi.cx, pi.cz, minGap, &w, existing) < 0) PenNote(pen, w, pi.now);
+            return;
+        }
+    }
+    if (pi.shift && road && pen.draft.empty() && in.design) {     // Shift+click on a road: a point put on its segment
+        double best = pi.reach; int bf = -1; OnLine bo;
+        for (size_t fi = 0; fi < d.f.size(); fi++) {
+            if (d.f[fi].pad || d.f[fi].area < 0 || ((in.locked >> d.f[fi].area) & 1)) continue;
+            std::vector<PlantPoint> line;
+            for (auto& q : d.f[fi].pts) line.push_back({q.x, q.z, q.y});
+            const OnLine o = NearestOnLine(line, pi.cx, pi.cz);
+            if (o.seg >= 0 && o.dist < best) { best = o.dist; bf = int(fi); bo = o; }
+        }
+        if (bf >= 0) {
+            const int a2 = d.f[size_t(bf)].area;
+            std::string w = CapacityWhy(size_t(SticksIn(d, a2)), 0);
+            if (w.empty()) w = SpacingWhy(others, {}, minGap, bo.x, bo.z);
+            if (!w.empty()) PenNote(pen, w, pi.now);
+            else emit(a2, true, {PlantPoint{bo.x, bo.z, bo.y}}, std::string("Insert ") + stake::kStickCol[a2 & 7] + " road point", "insert");
+            return;
+        }
+    }
+    if (!pen.ok) { PenNote(pen, pen.why.empty() ? "That point cannot go there." : pen.why, pi.now); return; }
+    pen.draft.push_back({pen.place.x, pen.place.z, pen.place.y});
+    pen.pick.Reset();
+    if (rect && pen.draft.size() == 2) finish();                  // two opposite corners: that is the pad
 }
 
 inline int Draw(MapState& st, const MapInput& in, bool* open) {
@@ -1475,7 +1688,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 Tip(tt);
             }
             ToolGroup("EDIT", full, &used, true);
-            if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); st.clearArm = -1; }
+            if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); st.clearArm = -1; if (st.edit) PenEnd(st.pen); }
             Tip("Edit sticks on the map: drag to move (Shift snaps to a curve ring; a stick of a multiple selection moves them all), right-click to add, middle-click or Delete to remove. Num0 undoes.");
             if (!st.edit) { st.clearAllArm = false; st.all = AllDrag(); }   // EDIT off disarms CLEAR ALL, drops a held design
             if (st.edit) {
@@ -1577,6 +1790,115 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (st.clearAllArm) { st.events.push_back(MapEvent{MapEvent::ClearAll}); st.clearAllArm = false; }
                         else { st.clearAllArm = true; st.clearAllUntil = ImGui::GetTime() + 3; }
                     }
+                }
+            }
+            {                                              // DRAW: NEW ROAD / NEW PAD (design_tools.h)
+                Pen& pen = st.pen;
+                ToolGroup("DRAW", full, &used, false, ButtonW("New road"));
+                if (Tool("New road##pen1", pen.kind == 1, full, &used)) PenStart(st, 1);
+                Tip("Draw a new road: click its points (the next free colour is picked for you), double-click or Enter finishes, Esc cancels. "
+                    "Snaps to ends, sticks, centrelines, road edges and curve rings; Tab cycles the snaps, hold Alt to place without them. Num0 undoes the whole road.");
+                if (Tool("New pad##pen2", pen.kind == 2, full, &used)) PenStart(st, 2);
+                Tip("Draw a new pad: click two opposite corners for a rectangle (or turn on freeform and click its outline, double-click to finish). "
+                    "The height is level from the first corner, sloped, or offset from the design under it. Num0 undoes the whole pad.");
+                if (pen.kind) {
+                    char lab[96];
+                    const bool road = pen.kind == 1;
+                    if (pen.colour < 0) { if (pen.target.area >= 0) snprintf(lab, sizeof lab, "Colour: auto (%s)##pc", kColourNames[pen.target.area]); else snprintf(lab, sizeof lab, "Colour: none free##pc"); }
+                    else if (pen.target.area >= 0) snprintf(lab, sizeof lab, "Colour: %s%s##pc", kColourNames[pen.colour], pen.target.extend ? " (continue)" : "");
+                    else snprintf(lab, sizeof lab, "Colour: %s (no)##pc", kColourNames[std::clamp(pen.colour, 0, 7)]);
+                    if (Tool(lab, pen.colour >= 0, full, &used, "Colour: Yellow (continue)")) pen.colour = pen.colour >= 7 ? -1 : pen.colour + 1;
+                    Tip(pen.target.area < 0 && !pen.colourWhy.empty() ? pen.colourWhy.c_str() :
+                        "The colour the new feature goes in. Auto takes the first empty colour; click to cycle the eight. A road colour that already has sticks continues that road from its last stick.");
+                    if (road) {
+                        if (Tool("Snap##psn", pen.snap, full, &used)) pen.snap = !pen.snap;
+                        Tip("Automatic snapping on or off. Holding Alt turns it off for one click.");
+                        snprintf(lab, sizeof lab, pen.gridIdx ? "Grid %g m##pgr" : "Grid off##pgr", kGridSteps[std::clamp(pen.gridIdx, 0, 4)]);
+                        if (Tool(lab, pen.gridIdx > 0, full, &used, "Grid 10 m")) pen.gridIdx = (pen.gridIdx + 1) % 5;
+                        Tip("Snap to a grid of this size (click to cycle off, 1, 2, 5, 10 m).");
+                        static const char* const lockName[4] = {"Length", "Grade", "Height", "Bearing"};
+                        for (int i = 0; i < 4; i++) {
+                            const bool on = i == 0 ? pen.locks.length : i == 1 ? pen.locks.grade : i == 2 ? pen.locks.elev : pen.locks.bearing;
+                            char v[40];
+                            if (!on) snprintf(v, sizeof v, "Lock %s##pl%d", lockName[i], i);
+                            else if (i == 0) snprintf(v, sizeof v, "%.2f m##pl%d", pen.locks.lengthM, i);
+                            else if (i == 1) snprintf(v, sizeof v, "%+.1f %%##pl%d", pen.locks.gradePct, i);
+                            else if (i == 2) snprintf(v, sizeof v, "H %.2f##pl%d", pen.locks.elevM, i);
+                            else snprintf(v, sizeof v, "%.0f deg##pl%d", pen.locks.bearingDeg, i);
+                            if (Tool(v, on, full, &used, i == 3 ? "Lock Bearing" : "Lock Length")) {
+                                const dtools::Placement& pl = pen.place;
+                                bool* flag = i == 0 ? &pen.locks.length : i == 1 ? &pen.locks.grade : i == 2 ? &pen.locks.elev : &pen.locks.bearing;
+                                *flag = !*flag; pen.lockSel = *flag ? i : -1;
+                                if (*flag) {                      // locks at what the preview shows now
+                                    if (i == 0) pen.locks.lengthM = std::max(0.5, std::round(pl.length * 100) / 100);
+                                    else if (i == 1) pen.locks.gradePct = std::round(pl.grade * 10) / 10;
+                                    else if (i == 2) pen.locks.elevM = std::round(pl.y * 100) / 100;
+                                    else pen.locks.bearingDeg = std::round(pl.bearing);
+                                }
+                            }
+                            Tip("Lock this value for the next point (click to lock it at what the preview shows; the - and + buttons then change it). Click again to release.");
+                        }
+                        const bool adj = pen.lockSel >= 0;
+                        ImGui::BeginDisabled(!adj);
+                        if (Tool("-##plm", false, full, &used)) {
+                            if (pen.lockSel == 0) pen.locks.lengthM = std::max(0.5, pen.locks.lengthM - 1);
+                            else if (pen.lockSel == 1) pen.locks.gradePct -= 0.5;
+                            else if (pen.lockSel == 2) pen.locks.elevM -= in.editStep;
+                            else if (pen.lockSel == 3) pen.locks.bearingDeg = std::fmod(pen.locks.bearingDeg + 355, 360);
+                        }
+                        if (Tool("+##plp", false, full, &used)) {
+                            if (pen.lockSel == 0) pen.locks.lengthM += 1;
+                            else if (pen.lockSel == 1) pen.locks.gradePct += 0.5;
+                            else if (pen.lockSel == 2) pen.locks.elevM += in.editStep;
+                            else if (pen.lockSel == 3) pen.locks.bearingDeg = std::fmod(pen.locks.bearingDeg + 5, 360);
+                        }
+                        ImGui::EndDisabled();
+                        Tip("Change the lock you set last: 1 m, 0.5 %, one edit step of height, 5 degrees.");
+                        if (Tool("Level##plv", false, full, &used)) pen.reqLevel = true;
+                        Tip("Lock the next point's height to the last point's (match its elevation).");
+                        ImGui::BeginDisabled(pen.draft.size() < 2);
+                        if (Tool("Reverse##prv", false, full, &used)) pen.reqReverse = true;
+                        ImGui::EndDisabled();
+                        Tip("Turn the drawing round: the last point becomes the first (the game links a road in the order its sticks were planted).");
+                        const bool selRoad = hasSel && !in.design->f[selFeature].pad && in.design->f[selFeature].area >= 0;
+                        ImGui::BeginDisabled(!selRoad);
+                        if (Tool("Offset left##pol", false, full, &used)) pen.reqOffset = 1;
+                        if (Tool("Offset right##por", false, full, &used)) pen.reqOffset = -1;
+                        ImGui::EndDisabled();
+                        Tip("Plant a parallel copy of the selected road, this far to its left or right, in the next free colour.");
+                        snprintf(lab, sizeof lab, "%.0f m##pod", pen.offsetM);
+                        if (Tool(lab, false, full, &used, "20 m")) pen.offsetM = pen.offsetM >= 20 ? 3 : pen.offsetM + 1;
+                        Tip("The offset distance (click to step: 3 to 20 m).");
+                    } else {
+                        if (Tool(pen.freeform ? "Freeform##pk" : "2 corners##pk", pen.freeform, full, &used, "2 corners")) { pen.freeform = !pen.freeform; pen.draft.clear(); }
+                        Tip("Two clicks on opposite corners make a rectangle; freeform lets you click the outline (double-click or Enter to finish).");
+                        if (Tool("Snap##psn", pen.snap, full, &used)) pen.snap = !pen.snap;
+                        Tip("Automatic snapping on or off. Holding Alt turns it off for one click.");
+                        snprintf(lab, sizeof lab, pen.gridIdx ? "Grid %g m##pgr" : "Grid off##pgr", kGridSteps[std::clamp(pen.gridIdx, 0, 4)]);
+                        if (Tool(lab, pen.gridIdx > 0, full, &used, "Grid 10 m")) pen.gridIdx = (pen.gridIdx + 1) % 5;
+                        Tip("Snap to a grid of this size (click to cycle off, 1, 2, 5, 10 m).");
+                        static const char* const modeName[3] = {"Level", "Sloped", "Offset"};
+                        snprintf(lab, sizeof lab, "Height: %s##pm", modeName[std::clamp(pen.padMode, 0, 2)]);
+                        if (Tool(lab, pen.padMode > 0, full, &used, "Height: Sloped")) pen.padMode = (pen.padMode + 1) % 3;
+                        Tip("Level: every corner at the first corner's height. Sloped: a grade and a direction from the first corner. Offset: a height above (or below) the existing design under each corner.");
+                        auto pair = [&](const char* name, double* v, double step, const char* tip) {
+                            char b[64]; snprintf(b, sizeof b, "%s -##pd%s", name, name); if (Tool(b, false, full, &used)) *v -= step;
+                            snprintf(b, sizeof b, "%s +##pu%s", name, name); if (Tool(b, false, full, &used)) *v += step;
+                            Tip(tip);
+                        };
+                        if (pen.padMode == 1) {
+                            pair("Grade", &pen.padGrade, 0.5, "Slope of the pad surface in percent: 0.5 per press (it rises along the direction below).");
+                            pair("Dir", &pen.padDir, 15, "The compass direction the pad rises towards (0 north, 90 east): 15 degrees per press.");
+                            pen.padDir = std::fmod(pen.padDir + 360, 360);
+                        } else if (pen.padMode == 2) pair("Above", &pen.padOffset, in.editStep, "Metres above the design under each corner (negative: below).");
+                        if (!pen.freeform) { pair("Turn", &pen.padAngle, 5, "Turn the rectangle's sides to this compass angle: 5 degrees per press."); pen.padAngle = std::fmod(pen.padAngle + 360, 360); }
+                    }
+                    if (Tool("Undo point##pbk", false, full, &used)) pen.reqBack = true;
+                    Tip("Take the last point back (Backspace or right-click do the same).");
+                    if (Tool("Finish##pfn", false, full, &used)) pen.reqFinish = true;
+                    Tip("Plant what is drawn (double-click or Enter do the same). The whole road or pad is one undo step.");
+                    if (Tool("Cancel##pcn", false, full, &used)) { if (pen.draft.empty()) PenEnd(pen); else { pen.draft.clear(); pen.locks = dtools::Locks(); pen.lockSel = -1; } }
+                    Tip("Drop the drawing (Esc); again to leave the tool.");
                 }
             }
             {                                              // RAMP: the part of a road the ramp key grades
@@ -1861,7 +2183,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         const auto& card = st.cardRect;
         const bool onCard = card.z > card.x && Inside(mouse, ImVec2(card.x, card.y), ImVec2(card.z, card.w));
         int hover = -1;
-        if (hov && !onCard && in.design && legendRow < 0) {
+        if (hov && !onCard && in.design && legendRow < 0 && st.pen.kind == 0) {
             float best = 11 * k * 11 * k; int idx = 0;
             for (auto& ft : in.design->f) for (auto& q : ft.pts) {
                 const ImVec2 s = P(q.x, q.z);
@@ -1869,6 +2191,23 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (d2 < best) { best = d2; hover = idx; }
                 idx++;
             }
+        }
+        {                                                  // NEW ROAD / NEW PAD: the keys and clicks of the drawing tool
+            PenIn pin;
+            const bool win = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows) && !io.WantTextInput;
+            const bool onMap = hov && !onCard && legendRow < 0 && ImGui::IsMousePosValid();
+            const bool still = io.MouseDragMaxDistanceSqr[0] <= 16 * k * k;
+            pin.cursor = onMap; pin.cx = P.X(mouse.x); pin.cz = P.Z(mouse.y);
+            pin.reach = std::clamp(double(14 * k) / st.ppm, 0.5, 25.0); pin.now = ImGui::GetTime();
+            pin.click = st.pen.kind && onMap && released && ImGui::IsMouseReleased(0) && still && !io.MouseDown[1] && !io.MouseDown[2];
+            pin.dbl = pin.click && io.MouseClickedLastCount[0] >= 2;
+            pin.rclick = st.pen.kind && onMap && released && ImGui::IsMouseReleased(1) && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k && !io.MouseDown[0];
+            pin.tab = st.pen.kind && (win || hov) && ImGui::IsKeyPressed(ImGuiKey_Tab, false);
+            pin.enter = st.pen.kind && win && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false));
+            pin.esc = st.pen.kind && win && ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+            pin.back = st.pen.kind && win && ImGui::IsKeyPressed(ImGuiKey_Backspace, false);
+            pin.alt = io.KeyAlt; pin.ctrl = io.KeyCtrl; pin.shift = io.KeyShift;
+            PenUpdate(st, in, pin);
         }
         if (released && hover >= 0 && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0] <= 16 * k * k && !st.box.on) {
             clicked = hover;
@@ -1897,7 +2236,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
         // a plain left-click on the empty map, outside EDIT: nothing selected (a drag still pans; EDIT keeps its own
         // left-click, MOVE ALL)
-        if (!st.edit && released && hov && hover < 0 && legendRow < 0 && in.selected != size_t(-1) && ImGui::IsMouseReleased(0) &&
+        if (!st.edit && st.pen.kind == 0 && released && hov && hover < 0 && legendRow < 0 && in.selected != size_t(-1) && ImGui::IsMouseReleased(0) &&
             io.MouseDragMaxDistanceSqr[0] <= 16 * k * k && !io.MouseDown[1] && !io.MouseDown[2] && !io.KeyCtrl && !io.KeyShift && !io.KeyAlt) {
             bool onPanel = onCard;
             if (st.bankPanel) {
@@ -1937,7 +2276,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
 
         // ---- selection: Shift+drag on the empty map draws a box; the sticks inside are selected (with Ctrl: added)
-        if (!st.box.on && !st.drag.on && !st.all.on && legendRow < 0 && hover < 0 && in.design && io.KeyShift && !io.KeyAlt &&
+        if (!st.box.on && !st.drag.on && !st.all.on && legendRow < 0 && hover < 0 && in.design && io.KeyShift && !io.KeyAlt && st.pen.kind == 0 &&
             !(st.edit && st.moveAll) && !onCard && ImGui::IsItemActivated() && ImGui::IsMouseClicked(0)) {
             st.box = BoxDrag(); st.box.on = true; st.box.add = io.KeyCtrl; st.box.from = mouse;
         }
@@ -2025,7 +2364,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
         if (rclick && st.vehicle && io.KeyCtrl) st.vAngle = std::numeric_limits<double>::quiet_NaN();
-        else if (rclick && st.vehicle && (io.KeyShift || !st.edit) && !ctxOpen) {
+        else if (rclick && st.vehicle && (io.KeyShift || !st.edit) && !ctxOpen && st.pen.kind == 0) {
             if (st.vPinned) st.vPinned = false;            // a pin keeps the heading it has: along the road unless turned
             else { st.vPinned = true; st.vx = P.X(mouse.x); st.vz = P.Z(mouse.y); }
         }
@@ -2865,6 +3204,117 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             selection::Pick(*in.design, P.X(p0.x), P.Z(p0.y), P.X(p1.x), P.Z(p1.y), &inBox, in.locked);
             char t[48]; snprintf(t, sizeof t, "%zu stick%s%s", inBox.size(), inBox.size() == 1 ? "" : "s", st.box.add ? " (added)" : "");
             Font f(fMonoBold, kSmall); Tag(dl, ImVec2(p0.x + 6 * k, p0.y + 6 * k), kInk, t, taken, true);
+        }
+        if (st.pen.kind) {                                 // NEW ROAD / NEW PAD: the drawing, the next point, its snap and readout
+            const Pen& pen = st.pen;
+            const bool road = pen.kind == 1, rect = !road && !pen.freeform;
+            char tg; const std::string cname = pen.target.area >= 0 ? std::string(kColourNames[pen.target.area]) + (road ? " road" : " pad") : std::string("none");
+            const ImU32 col = pen.target.area >= 0 ? FeatureCol(cname, &tg) : IM_COL32(120, 120, 120, 255);
+            const ImU32 bad = IM_COL32(190, 30, 30, 255);
+            const float lw = Px(3.0f);
+            for (size_t i = 0; i + 1 < pen.draft.size(); i++)
+                dl->AddLine(P(pen.draft[i].x, pen.draft[i].z), P(pen.draft[i + 1].x, pen.draft[i + 1].z), col, lw);
+            if (!road && !rect && pen.draft.size() >= 3)       // a freeform pad closes on its first point
+                Dashed(dl, P(pen.draft.back().x, pen.draft.back().z), P(pen.draft[0].x, pen.draft[0].z), col, Px(2.0f), 6 * k, 4 * k);
+            for (size_t i = 0; i < pen.draft.size(); i++) {
+                const ImVec2 q = P(pen.draft[i].x, pen.draft[i].z);
+                dl->AddCircleFilled(q, 4.5f * k, col); dl->AddCircle(q, 4.5f * k, kInk, 12, Px(1.3f));
+            }
+            dtools::PlantPoint endPt{};
+            const bool contEnd = pen.target.extend && pen.draft.empty() && dtools::RoadEnd(*in.design, pen.target.area, &endPt);
+            if (contEnd) { const ImVec2 q = P(endPt.x, endPt.z); dl->AddCircle(q, 8 * k, col, 16, Px(2.5f)); }
+            if (pen.cursor && pen.picked >= 0) {
+                const dtools::SnapCandidate& sc = pen.cands[size_t(pen.picked)];
+                const ImU32 mark = pen.ok ? kInk : bad;
+                const dtools::PlantPoint* from = !pen.draft.empty() ? &pen.draft.back() : contEnd ? &endPt : nullptr;
+                const ImVec2 t = P(pen.place.x, pen.place.z);
+                if (rect && !pen.draft.empty()) {                // the rectangle the second click would make
+                    std::vector<dtools::PlantPoint> rc = !pen.preview.empty() ? pen.preview : dtools::PadRect(pen.draft[0], {pen.place.x, pen.place.z, pen.place.y}, pen.padAngle);
+                    for (size_t i = 0; i < rc.size(); i++) {
+                        const dtools::PlantPoint &p0 = rc[i], &p1 = rc[(i + 1) % rc.size()];
+                        Dashed(dl, P(p0.x, p0.z), P(p1.x, p1.z), pen.ok ? col : bad, Px(2.2f), 7 * k, 4 * k);
+                        dl->AddCircleFilled(P(p0.x, p0.z), 3.5f * k, pen.ok ? col : bad);
+                    }
+                } else if (from) Dashed(dl, P(from->x, from->z), t, pen.ok ? col : bad, Px(2.2f), 7 * k, 4 * k);
+                if (!road && !rect && pen.draft.size() >= 2)     // freeform: the closing side from the cursor
+                    Dashed(dl, t, P(pen.draft[0].x, pen.draft[0].z), pen.ok ? col : bad, Px(1.4f), 4 * k, 5 * k);
+                for (size_t i = 0; i + 1 < pen.cands.size(); i++) {   // the other candidates: small rings (the plain cursor point has none)
+                    if (int(i) == pen.picked) continue;
+                    const ImVec2 q = P(pen.cands[i].x, pen.cands[i].z);
+                    dl->AddCircle(q, 3.5f * k, pen.cands[i].valid ? kMuted : Col(bad, 0.7f), 10, Px(1.2f));
+                }
+                if (sc.kind != dtools::SnapKind::Free) {         // the snap badge: a ring and a cross on the target
+                    dl->AddCircle(t, 8 * k, mark, 20, Px(2.0f));
+                    dl->AddLine(ImVec2(t.x - 5 * k, t.y), ImVec2(t.x + 5 * k, t.y), mark, Px(1.5f));
+                    dl->AddLine(ImVec2(t.x, t.y - 5 * k), ImVec2(t.x, t.y + 5 * k), mark, Px(1.5f));
+                } else dl->AddCircle(t, 5 * k, mark, 14, Px(1.5f));
+                // the readout beside the cursor
+                Font f(fMonoBold, kSmall);
+                std::vector<std::pair<std::string, ImU32>> lines; char tx[200];
+                {
+                    snprintf(tx, sizeof tx, "%s%s%s", dtools::KindName(sc.kind), sc.label.empty() || sc.kind == dtools::SnapKind::Free ? "" : ": ", sc.kind == dtools::SnapKind::Free ? "" : sc.label.c_str());
+                    std::string head = tx;
+                    if (pen.cands.size() > 1) { snprintf(tx, sizeof tx, "  [%d/%zu Tab]", pen.picked + 1, pen.cands.size()); head += tx; }
+                    if (sc.nudged) head += "  (kept 0.5 m off the stick)";
+                    lines.push_back({head, mark});
+                }
+                if (std::isfinite(sc.angleDeg)) { snprintf(tx, sizeof tx, "meets at %.0f deg", sc.angleDeg); lines.push_back({tx, kInk}); }
+                if (!pen.ok) lines.push_back({"REFUSED: " + (pen.why.empty() ? std::string("cannot go there") : pen.why), bad});
+                const dtools::Placement& pl = pen.place;
+                if (road || !rect) {
+                    if (pl.haveFrom) {
+                        snprintf(tx, sizeof tx, "L %.2f m%s  B %03.0f deg%s", pl.length, pen.locks.length ? " (lock)" : "", pl.bearing, pen.locks.bearing ? " (lock)" : "");
+                        lines.push_back({tx, kInk});
+                        snprintf(tx, sizeof tx, "H %.2f%s  grade %+.1f %%%s", pl.y, pen.locks.elev ? " (lock)" : "", pl.grade, pen.locks.grade ? " (lock)" : "");
+                        lines.push_back({tx, kInk});
+                    } else {
+                        snprintf(tx, sizeof tx, "H %.2f%s", pl.y, pen.locks.elev ? " (lock)" : "");
+                        lines.push_back({tx, kInk});
+                    }
+                } else if (!pen.draft.empty() && pen.haveBuilt && pen.built.ok) {
+                    double mn = 1e300, mx = -1e300, cutMax = -1e300, fillMax = 1e300; bool anyG = false;
+                    for (auto& q : pen.built.pts) {
+                        mn = std::min(mn, q.y); mx = std::max(mx, q.y);
+                        float g = 0;
+                        if (in.ground && in.ground(float(q.x), float(q.z), &g)) { anyG = true; cutMax = std::max(cutMax, double(g) - q.y); fillMax = std::min(fillMax, double(g) - q.y); }
+                    }
+                    const dtools::PlantPoint &a0 = pen.draft[0], &a1 = pen.built.pts[2];
+                    snprintf(tx, sizeof tx, "%s pad  %.1f x %.1f m  %.0f m2", dtools::PadModeName(dtools::PadMode(pen.padMode)),
+                             std::hypot(pen.built.pts[1].x - a0.x, pen.built.pts[1].z - a0.z), std::hypot(a1.x - pen.built.pts[1].x, a1.z - pen.built.pts[1].z), pen.built.area);
+                    lines.push_back({tx, kInk});
+                    if (mx - mn < 0.005) snprintf(tx, sizeof tx, "H %.2f", mn); else snprintf(tx, sizeof tx, "H %.2f to %.2f", mn, mx);
+                    lines.push_back({tx, kInk});
+                    if (anyG) { snprintf(tx, sizeof tx, "corners: cut up to %.2f m, fill up to %.2f m", std::max(0.0, cutMax), std::max(0.0, -fillMax)); lines.push_back({tx, kInk}); }
+                } else if (rect) {
+                    snprintf(tx, sizeof tx, "H %.2f  (first corner)", pl.y); lines.push_back({tx, kInk});
+                }
+                if (pl.haveGround) {
+                    if (std::fabs(pl.cutFill) < 0.005) snprintf(tx, sizeof tx, "ground %.2f  on grade", pl.ground);
+                    else snprintf(tx, sizeof tx, "ground %.2f  %s %.2f m", pl.ground, pl.cutFill > 0 ? "CUT" : "FILL", std::fabs(pl.cutFill));
+                    lines.push_back({tx, kInk});
+                }
+                float y = t.y + 16 * k;
+                for (auto& ln : lines) {
+                    Tag(dl, ImVec2(t.x + 14 * k, y), ln.second, ln.first.c_str(), taken, true);
+                    y += ImGui::CalcTextSize(ln.first.c_str()).y + 3 * k;
+                }
+            }
+            {                                                  // what the tool is doing, and the last refusal
+                Font f(fMonoBold, kSmall);
+                std::string head = std::string(road ? "NEW ROAD" : "NEW PAD") + (pen.target.area >= 0 ? ": " + cname + (pen.target.extend ? " (continuing)" : "") : ": no colour");
+                head += road ? "  click points, double-click / Enter finishes, Esc cancels, Tab snaps, Alt no snap"
+                             : (rect ? "  click two opposite corners" : "  click the outline, double-click / Enter finishes") + std::string(", Esc cancels");
+                Tag(dl, ImVec2(a.x + 8 * k, a.y + 8 * k), pen.target.area >= 0 ? kInk : bad, head.c_str(), taken, true);
+                if (pen.target.area < 0 && !pen.colourWhy.empty()) Tag(dl, ImVec2(a.x + 8 * k, a.y + 28 * k), bad, pen.colourWhy.c_str(), taken, true);
+                if (!road) {
+                    char h[120];
+                    if (pen.padMode == 1) snprintf(h, sizeof h, "height: sloped %+.1f %% rising towards %.0f deg", pen.padGrade, pen.padDir);
+                    else if (pen.padMode == 2) snprintf(h, sizeof h, "height: %+.2f m from the design under each corner", pen.padOffset);
+                    else snprintf(h, sizeof h, "height: level from the first corner");
+                    Tag(dl, ImVec2(a.x + 8 * k, a.y + 48 * k), kInk, h, taken, true);
+                }
+                if (!pen.note.empty() && ImGui::GetTime() < pen.noteUntil) Tag(dl, ImVec2(a.x + 8 * k, b.y - 26 * k), bad, pen.note.c_str(), taken, true);
+            }
         }
         dl->PopClipRect();
         Frame(dl, a, b, Px(2), kInk);
