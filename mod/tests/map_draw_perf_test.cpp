@@ -215,13 +215,13 @@ int main() {
         CHECK(r.st.ground.w > 0 && r.st.design.w > 0);
         CHECKF(r.st.egSegs.size() > 200 && r.st.fgSegs.size() > 100 && r.st.cfSegs.size() > 50, "contours %zu / %zu / %zu", r.st.egSegs.size(), r.st.fgSegs.size(), r.st.cfSegs.size());
         CHECK(!r.Busy());
-        // The completed grid drives tint: compare representative cells against the same exact surface.
+        // The completed grid drives tint: compare every cell against the same exact surface.
         bool matches = r.st.design.w && r.st.design.left == 0; int finite = 0;
         const vol::Ground ground = [&r](float x, float z, float* y) { double g; if (!r.st.ground.At(x, z, &g)) return false; *y = float(g); return true; };
-        for (size_t i = 0; i < r.st.design.Size(); i += 31) {
+        for (size_t i = 0; i < r.st.design.Size(); ++i) {
             vol::Hit hit; const bool got = r.st.surf.At(r.st.design.X(int(i % r.st.design.w)), r.st.design.Z(int(i / r.st.design.w)), ground, &hit);
             const float actual = r.st.design.y[i];
-            if (got) { finite++; matches &= std::isfinite(actual) && std::fabs(actual - float(hit.y)) < 1e-4f; }
+            if (got) { finite++; matches &= std::isfinite(actual) && actual == float(hit.y); }
             else matches &= !std::isfinite(actual);
         }
         CHECKF(matches && finite > 0, "completed tint grid matches surface (%d finite samples)", finite);
@@ -331,9 +331,9 @@ int main() {
     // on a slower machine run with MAP_PERF_SCALE=3 or so.
     const double kSteady = 50 * g_scale;      // ms: a steady frame, every layer on (a 60 fps frame is 16.7 ms; usual 2 to 4 ms)
     const double kBare = 25 * g_scale;        // ms: a steady frame with no layers (usual 1 to 2 ms)
-    const double kWorst = 2000 * g_scale;     // ms: the worst single frame of any case (usual: 250 to 450 ms, the design layer, see below)
-    const double kCold = 20000 * g_scale;     // ms: all the work of a cold open (usual 3 to 6 s)
-    const int kSettleFrames = int(10000 * std::max(1.0, g_scale));            // frames to fill the caches on a cold open (usual 20)
+    const double kWorst = 2000 * g_scale;     // ms: the worst single frame of any case (includes OS scheduling delays)
+    const double kCold = 20000 * g_scale;     // ms: all the work of a cold open (includes the draw cost of each refill frame)
+    const int kSettleFrames = int(300 * std::max(1.0, g_scale));            // frames to fill the caches on a cold open (usual 40)
     const int kVtx = 600000;                  // vertices in a frame (usual 130k; the game's backend takes 32-bit indices)
     const double worst = g_worst;
     CHECKF(steadyAll.med < kSteady, "steady frame, all layers: median %.2f ms > %.0f", steadyAll.med, kSteady);
