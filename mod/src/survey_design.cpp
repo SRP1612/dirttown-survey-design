@@ -756,7 +756,7 @@ static bool g_volOrigWait = false;                              // the original 
 static uint64_t DesignSig() {                                  // changes when any stick moves
     uint64_t h = 1469598103934665603ull;
     auto mix = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)p)[i]; h *= 1099511628211ull; } };
-    for (auto& ft : g_design.f) { mix(&ft.pad, sizeof ft.pad); for (auto& q : ft.pts) { mix(&q.x, 8); mix(&q.z, 8); mix(&q.y, 8); } }
+    for (auto& ft : g_design.f) { mix(&ft.pad, sizeof ft.pad); mix(&ft.closed, sizeof ft.closed); for (auto& q : ft.pts) { mix(&q.x, 8); mix(&q.z, 8); mix(&q.y, 8); } }   // a loop on / off (#23)
     mix(&g_padMaxEdge, 8);
     mix(&g_roadHalf, 8); mix(&g_projSig, 8); mix(&g_cutSlope, 8); mix(&g_fillSlope, 8); mix(&g_slopeReach, 8);
     return h;
@@ -2459,7 +2459,7 @@ static void EditKeys(bool have, const double* pos, int action = 0) {
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
     char tag = ft.name.empty() ? '?' : ft.name[0];
     if (!undoK && Locked(ft.area)) { RefuseLocked(ft.area, "Stick edit"); return; }   // keys and the radial menu: a locked colour is not edited
-    if (loopK || laterK) { LoopKey(ft, q, laterK && !loopK); return; }
+    if (loopK || laterK) { if (CanEdit()) LoopKey(ft, q, laterK && !loopK); return; }   // not a guest's, nor mid import / clear (#24)
     if (!(rup || rdn || bup || bdn)) {
         if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
         if (undoK) { Undo(); return; }

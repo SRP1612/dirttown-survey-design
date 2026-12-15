@@ -292,6 +292,26 @@ int main() {
         CHECK(tight > 0 && r0 == 0);
     }
 
+
+    // #26: the cross-slope runs on across a loop's seam: run-offs longer than the seam leg's tangent
+    {
+        stake::Stick sq[4] = {{0, 0, 10, 10, 0, 61}, {40, 0, 10, 10, 0, 62}, {40, 40, 10, 10, 0, 63}, {0, 40, 10, 10, 0, 64}};
+        stake::Design ds; std::vector<uint32_t> none; stake::AddArea(ds, 0, false, sq, 4, &none);
+        auto al = align::Build(ds.f[0], 0, [](const stake::P&) { return 10.0; }, 5);
+        auto bs = bank::Make(al, 6.0, 40.0);
+        CHECK(bs.closed && bs.Banked());
+        const double a0 = bank::Cross(bs, 1e-6), a1 = bank::Cross(bs, bs.total - 1e-6);
+        bank::Surface open = bs; open.closed = false;
+        const double o0 = bank::Cross(open, 1e-6), o1 = bank::Cross(open, bs.total - 1e-6);
+        printf("seam cross-slope: loop %.4f / %.4f, unwrapped %.4f / %.4f\n", a0, a1, o0, o1);
+        CHECK(std::fabs(a0 - a1) < 1e-6);                         // no step at the seam
+        CHECK(std::fabs(a0) > 0.01);                              // the run-offs do reach it (the test bites: unwrapped below)
+        CHECK(std::fabs(o0 - a0) > 1e-3 || std::fabs(o1 - a1) > 1e-3);
+        double jump = 0, prev = NAN;                              // and nowhere round the loop a step
+        for (int k = 0; k <= 4000; k++) { const double q = bank::Cross(bs, bs.total * k / 4000); if (std::isfinite(prev)) jump = std::max(jump, std::fabs(q - prev)); prev = q; }
+        CHECK(jump < 0.005);
+    }
+
     if (g_fail) { printf("%d FAILED\n", g_fail); return 1; }
     printf("loop_test: all passed\n");
     return 0;

@@ -42,6 +42,7 @@ struct Surface {
     std::vector<Curve> cv;        // the arcs, in station order
     double e = 0;                 // the largest bank of any curve (0: none banked)
     double runoff = 20, onTan = 1, total = 0;
+    bool closed = false;          // a loop (align.h): station total is station 0 again; run-offs wrap across the seam
     bool Curved() const { return !cv.empty(); }
     bool Banked() const { return e > 0; }
 };
@@ -100,7 +101,7 @@ inline double AutoRunoff(double width, double e, double V) {
 // the one `runoff` for every curve (the "bank runoff m = 0" auto rule, AutoRunoff)
 inline Surface Make(const align::Alignment& a, const std::function<double(const align::Bend&)>& bankPct, double runoff, double onTan = 1.0,
                     const std::function<double(const Curve&)>& runoffFor = nullptr) {
-    Surface s; s.area = a.area; s.feature = a.feature;
+    Surface s; s.area = a.area; s.feature = a.feature; s.closed = a.closed;
     s.runoff = std::isfinite(runoff) ? std::clamp(runoff, 0.0, 500.0) : 20.0;
     s.onTan = std::isfinite(onTan) ? std::clamp(onTan, 0.0, 1.0) : 1.0;
     const auto& p = a.pts;
@@ -209,11 +210,23 @@ inline void Hold(const Curve& c, double* a, double* b, double* q) {
 // null) gets the bank of the curve that governs there, so |q| / full is the share of full bank.
 // Between two curves whose run-offs overlap (a short tangent) the slope goes straight from one curve's hold to the
 // next one's: reverse curves pass through level on the way, curves turning the same way stay banked.
+// A loop (s.closed): the last curve one lap back and the first one lap on take part too, so the slope runs on across
+// the seam (station 0 = total) without a step (Gemini r2 #26).
+inline Curve ShiftedBy(Curve c, double d) {
+    c.sPC += d; c.sPT += d; c.sLevelIn += d; c.sFullIn += d; c.sFullOut += d; c.sLevelOut += d;
+    return c;
+}
 inline double Cross(const Surface& s, double st, double* full = nullptr) {
     if (full) *full = 0;
     if (!(s.e > 0) || s.cv.empty()) return 0;
+    const bool wrap = s.closed && s.total > 0;
+    const size_t n = s.cv.size(), m = wrap ? n + 2 : n;
+    Curve lap[2];
+    if (wrap) { lap[0] = ShiftedBy(s.cv.back(), -s.total); lap[1] = ShiftedBy(s.cv.front(), s.total); }
+    auto at = [&](size_t k) -> const Curve& { return !wrap ? s.cv[k] : k == 0 ? lap[0] : k == n + 1 ? lap[1] : s.cv[k - 1]; };
     const Curve* pi = nullptr; const Curve* ni = nullptr;      // the curve held last before st, the next after it
-    for (auto& c : s.cv) {
+    for (size_t k = 0; k < m; k++) {
+        const Curve& c = at(k);
         double a, b, q; Hold(c, &a, &b, &q);
         if (st >= a && st <= b) { if (full) *full = c.e; return q; }   // in a curve's hold
         if (b < st) pi = &c;
