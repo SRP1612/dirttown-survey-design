@@ -695,3 +695,10 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
       **FILES** button opens `Documents\Dirt Town Surveys` in Explorer. Your original ground was copied there, so the
       slip should still show CAPTURED Dec 13 (not a new capture).
 - [x] 32. **Ctrl+E** says the full path of the export and share file. **Ctrl+J** with an empty import folder opens it.
+
+
+### Wave 1 map performance (not yet tried in game)
+
+- Check default layers show ground contours, outlines and sticks, with Proposed and cut/fill off; cursor design elevation remains available.
+- Cycle Low, Normal and High detail and check contour appearance and terrain fade in edit mode.
+- Pan, zoom and drag with Proposed and cut/fill enabled; check responsiveness and refinement after input settles.

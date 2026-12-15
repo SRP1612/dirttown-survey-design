@@ -10,7 +10,8 @@ int main() {
     window.Add(50, 1, 2);
     assert(window.Summary("A", "1").Json().find("low_1_fps") == std::string::npos);
     for (int i = 1; i < 100; ++i) window.Add(10, 1, 2);
-    assert(window.spikes == 1 && window.peak == 50);
+    assert(window.spikes == 1 && window.peak == 50 && window.spikeMod == 3);
+    assert(window.Summary("A", "1").Json().find("\"spike_mod_ms\":3") != std::string::npos);
     assert(window.Summary("A", "1").Json().find("\"low_1_fps\":20") != std::string::npos);
     window.Add(30, 1, 2);
     assert(window.Summary("A", "1").Json().find("\"low_1_fps\":25") != std::string::npos);

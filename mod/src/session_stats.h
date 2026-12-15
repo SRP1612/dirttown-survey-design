@@ -25,13 +25,16 @@ struct Window {
     std::vector<double> intervals;
     double elapsed = 0, update = 0, draw = 0, peak = 0;
     unsigned spikes = 0, rebuilds = 0;
+    double spikeUpdate = 0, spikeDraw = 0, spikeIo = 0, spikeMod = 0, lastIo = 0;
     std::string scene;
     void Add(double frame, double u, double d) {
         intervals.push_back(frame);
         elapsed += frame;
         update += u; draw += d;
         peak = std::max(peak, frame);
-        if (frame > 32) ++spikes;
+        const double frameIo = std::max(0.0, costs.io - lastIo);
+        lastIo = costs.io;
+        if (frame > 32) { ++spikes; spikeUpdate += u; spikeDraw += d; spikeIo += frameIo; spikeMod += u + d + frameIo; }
     }
     evidence::Object Summary(const std::string& site, const std::string& save) const {
         auto t = intervals;
@@ -46,7 +49,9 @@ struct Window {
          .Add("frame_max_ms", peak).Add("update_ms", update/n).Add("draw_ms", draw/n)
          .Add("world_ms", costs.world/n).Add("ground_ms", costs.ground/n).Add("design_ms", costs.design/n)
          .Add("contours_ms", costs.contours/n).Add("tint_ms", costs.tint/n)
-         .Add("io_ms", costs.io/n).Add("capture_ms", costs.capture);
+         .Add("io_ms", costs.io/n).Add("capture_ms", costs.capture)
+         .Add("spike_update_ms", spikeUpdate).Add("spike_draw_ms", spikeDraw)
+         .Add("spike_io_ms", spikeIo).Add("spike_mod_ms", spikeMod);
         if (elapsed > 0) o.Add("fps", 1000.0*n/elapsed);
         if (worst > 0 && t.size() >= 100) o.Add("low_1_fps", 1000.0*tail/worst);
         return o;

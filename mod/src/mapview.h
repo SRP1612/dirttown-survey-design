@@ -1,3 +1,4 @@
+#include "map_perf.h"
 // mapview.h - the survey_design mod's MAP WINDOW: a plan view on the loader's paper with existing-ground contours,
 // the design (pads, roads, its own contours and cut / fill tint), road alignments, the sticks and the player.
 // Header only: ImGui + paper.h + stakeout.h + align.h + contours.h. It touches nothing of the game itself: ground
@@ -293,7 +294,10 @@ struct MapState {
     // view (kept while the window is shut)
     double cx = 0, cz = 0, ppm = 0;                      // world point at the middle, pixels per metre
     bool placed = false, follow = true;
-    bool contours = true, proposed = true, tint = true, curves = true, tintOrig = false;
+    bool contours = true, proposed = false, tint = false, curves = true, tintOrig = false;
+    map_perf::Detail detail = map_perf::Detail::Normal;
+    float terrainOpacity = 1, designOpacity = 1, annotationOpacity = 1;
+    int settleFrames = 0;
     bool bankPanel = false;                              // the superelevation diagram of the selected road
     bool vehicle = false;                                // VEHICLE: the design vehicle's footprint and turn circle at the cursor
     bool vPinned = false; double vx = 0, vz = 0;         // ... pinned there (a right-click, Shift+right-click in EDIT; again lets it go)
@@ -348,7 +352,7 @@ struct MapState {
         egSegs.clear(); fgSegs.clear(); cfSegs.clear();
         designHash = designNextHash = 0; surfHash = 0; groundGen++; egWant = fgWant = egStep = fgStep = cfWant = cfStep = 0;
         egDirty = fgDirty = cfDirty = cfWasOrig = changed = false; refreshAt = 0; sincePartial = 0;
-        placed = false; follow = true; cardRect = {};
+        placed = false; follow = true; cardRect = {}; settleFrames = 0;
         drag = StickDrag(); all = AllDrag(); clearAllArm = false; events.clear();
         ramp::Clear(ramp); multi.clear(); box = BoxDrag(); ctx = StickRef(); delArm = 0; panelRect = {};
         vPinned = false; vAngle = std::numeric_limits<double>::quiet_NaN();   // a pinned vehicle belongs to the old map
@@ -600,7 +604,7 @@ inline void UpdateGround(MapState& st, const MapInput& in, const Box& view, doub
         st.groundNext = std::move(g);
     }
     if (st.groundNext.w) {
-        st.groundNext.Fill(std::max(st.groundPerFrame, 1), read);
+        st.groundNext.Fill(map_perf::Budget(st.groundPerFrame, st.detail), read);
         if (st.groundMs > 0 && st.groundNext.left) {      // the frame has time to spare: keep reading, in chunks
             const auto t0 = std::chrono::steady_clock::now();
             while (st.groundNext.left && std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() < st.groundMs)
@@ -664,7 +668,7 @@ inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, doub
     }
     const uint64_t sh = SyncSurf(st, in);
     const uint64_t h = slopes ? sh ^ (st.groundGen * 0xC2B2AE3D27D4EB4Full + 1) : sh;   // slopes daylight on the ground: redo when it changes
-    const double cell = fine ? NiceCell(span / 400, 0.125) : NiceCell(span / 200, 0.25);
+    const double cell = fine ? NiceCell(span / 400 * map_perf::CellScale(st.detail), 0.125) : NiceCell(span / 200 * map_perf::CellScale(st.detail), 0.25);
     const bool filling = st.designNext.w != 0;
     const Grid& target = filling ? st.designNext : st.design;
     if (!target.w || target.cell != cell || (filling ? st.designNextHash : st.designHash) != h || !target.Covers(need.x0, need.z0, need.x1, need.z1)) {
@@ -678,7 +682,7 @@ inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, doub
     }
     if (st.designNext.w) {
         const vol::Ground ground = [&st](float x, float z, float* y) { double g; if (!st.ground.At(x, z, &g)) return false; *y = float(g); return true; };
-        st.designNext.Fill(std::max(st.designPerFrame, 1), [&](double x, double z) {
+        st.designNext.Fill(map_perf::Budget(st.designPerFrame, st.detail), [&](double x, double z) {
             vol::Hit hit;
             if (!st.surf.At(x, z, ground, &hit)) return std::numeric_limits<float>::quiet_NaN();
             return float(hit.y);
@@ -1413,6 +1417,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             else snprintf(stepLab, sizeof stepLab, "%s", steps[st.step]);
             if (Tool(stepLab, false, full, &used, "Step 0.5 > 0.5")) st.step = (st.step + 1) % 5;
             Tip("Contour interval. Auto picks one from the zoom. \"0.5 > 2\": too many lines to draw at this zoom, so 2 m lines are shown; zoom in for 0.5 m.");
+            static const char* const detailLabels[] = {"Detail: Low", "Detail: Normal", "Detail: High"};
+            if (Tool(detailLabels[int(st.detail)], false, full, &used, "Detail: Normal")) { st.detail = map_perf::Detail((int(st.detail) + 1) % 3); st.egDirty = st.fgDirty = st.cfDirty = true; }
+            Tip("Cycle map detail: lower detail uses fewer samples and contour segments.");
             if (Tool("Proposed", st.proposed, full, &used)) st.proposed = !st.proposed; Tip("Design contours (purple): the surface the sticks make.");
             if (Tool("Cut / fill", st.tint, full, &used)) st.tint = !st.tint; Tip("Tint the design: red = cut (ground above design), blue = fill.");
             if (in.original) {                                 // always there with a capture, so nothing after it moves
@@ -1760,32 +1767,33 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
 
         // ---- caches
         const bool bigLists = (io.BackendFlags & ImGuiBackendFlags_RendererHasVtxOffset) != 0;   // else 64k vertices
-        const size_t egCap = bigLists ? 40000 : 4000, fgCap = bigLists ? 6000 : 2000, cfCap = bigLists ? 12000 : 2000;
+        const bool interacting = map_perf::Settling((hov && io.MouseWheel != 0) || (active && (ImGui::IsMouseDragging(0, 4 * k) || ImGui::IsMouseDragging(1, 4 * k) || ImGui::IsMouseDragging(2, 4 * k))) || st.drag.on || st.all.on, st.settleFrames);
+        const size_t egCap = bigLists ? map_perf::Cap(40000, st.detail) : 4000, fgCap = bigLists ? map_perf::Cap(6000, st.detail) : 2000, cfCap = bigLists ? map_perf::Cap(12000, st.detail) : 2000;
         const int tintCap = bigLists ? 8000 : 2000;
         double started = st.timer.Start();
-        UpdateGround(st, in, view, NiceCell(span / (bigLists ? 256 : 128), 0.5));   // finer ground for 0.5 m contours
+        UpdateGround(st, in, view, NiceCell(span / (bigLists ? 256 : 128) * map_perf::CellScale(st.detail), 0.5));   // finer ground for 0.5 m contours
         st.timer.End(started, st.timer.ground);
         started = st.timer.Start();
         const bool fineDesign = bigLists && ((st.tint && st.shade != ShadeClassic) || st.cfContours);
-        if (st.proposed || st.tint || st.cfContours) UpdateDesign(st, in, view, span, fineDesign);
+        if (!interacting && map_perf::NeedsDesign(st.proposed, st.tint, st.cfContours)) UpdateDesign(st, in, view, span, fineDesign);
         st.timer.End(started, st.timer.design);
         started = st.timer.Start();
         const double stepOf[5] = {AutoInterval(span), 0.5, 1, 2, 5};
         const double want = stepOf[st.step];
-        if (st.groundNext.w) {                             // a grid filling (first view, pan, zoom): show it coming
+        if (!interacting && st.contours && st.groundNext.w) {                             // a grid filling (first view, pan, zoom): show it coming
             if (++st.sincePartial >= 8 || st.egWant != want) {
                 st.sincePartial = 0;
                 st.egStep = TraceCapped(st.groundNext, want, egCap, st.egSegs); st.egWant = want;
             }
-        } else if (st.ground.w && (st.egDirty || st.egWant != want)) {
+        } else if (!interacting && st.contours && st.ground.w && (st.egDirty || st.egWant != want)) {
             st.egStep = TraceCapped(st.ground, want, egCap, st.egSegs); st.egWant = want; st.egDirty = false;
         }
         const double fwant = st.egStep > 0 ? st.egStep : want;
-        if (st.design.w && (st.fgDirty || st.fgWant != fwant)) { st.fgStep = TraceCapped(st.design, fwant, fgCap, st.fgSegs); st.fgWant = fwant; st.fgDirty = false; }
+        if (!interacting && st.proposed && st.design.w && (st.fgDirty || st.fgWant != fwant)) { st.fgStep = TraceCapped(st.design, fwant, fgCap, st.fgSegs); st.fgWant = fwant; st.fgDirty = false; }
         const bool cfOrig = st.tintOrig && in.original;
         if (!st.cfContours) {
             if (!st.cfSegs.empty()) { st.cfSegs.clear(); st.cfDirty = true; }
-        } else if (st.design.w && (cfOrig || st.ground.w)) {
+        } else if (!interacting && st.design.w && (cfOrig || st.ground.w)) {
             const double cfWant = kBandSteps[std::clamp(st.bandStep, 0, 2)];
             if (st.cfDirty || st.cfWant != cfWant || st.cfWasOrig != cfOrig) {
                 const Grid& d = st.design;
@@ -2036,7 +2044,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         dl->PushClipRect(a, b, true);
         std::vector<ImVec4> taken;                         // where labels already are
         started = st.timer.Start();
-        if (st.tint) DrawTint(dl, st, in, P, a, b, tintCap, bigLists);
+        if (st.tint && !interacting) DrawTint(dl, st, in, P, a, b, tintCap, bigLists);
         st.timer.End(started, st.timer.tint);
 
         const double gstep = NiceStep(100 * k / st.ppm);   // E / N grid
@@ -2053,8 +2061,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         // their own paper patch over them, so a "2.5" never hides a stick's name (R5 went missing on Valley, 2026-12-14)
         std::vector<ImVec4> ctaken;
         started = st.timer.Start();
-        if (st.contours) DrawContours(dl, st.egSegs, P, a, b, IM_COL32(150, 112, 62, 170), IM_COL32(120, 82, 36, 255), 1.0f, Px(2), ctaken);
-        if (st.proposed) DrawContours(dl, st.fgSegs, P, a, b, IM_COL32(150, 30, 120, 210), IM_COL32(120, 10, 100, 255), Px(1), Px(2), ctaken);
+        if (st.contours) DrawContours(dl, st.egSegs, P, a, b, IM_COL32(150, 112, 62, int(170 * map_perf::Opacity(st.terrainOpacity, st.edit))), IM_COL32(120, 82, 36, int(255 * map_perf::Opacity(st.terrainOpacity, st.edit))), 1.0f, Px(2), ctaken);
+        if (st.proposed) DrawContours(dl, st.fgSegs, P, a, b, IM_COL32(150, 30, 120, int(210 * map_perf::Opacity(st.designOpacity))), IM_COL32(120, 10, 100, int(255 * map_perf::Opacity(st.annotationOpacity))), Px(1), Px(2), ctaken);
         if (st.cfContours) DrawCfContours(dl, st.cfSegs, P, a, b, ctaken);
         st.timer.End(started, st.timer.contours);
 

@@ -1212,6 +1212,11 @@ static void TestRampPreview() {
 
 int main() {
     {
+        mapview::MapState defaults;
+        CHECK(defaults.contours && defaults.curves && !defaults.proposed && !defaults.tint && !defaults.cfContours);
+        CHECK(defaults.detail == map_perf::Detail::Normal);
+    }
+    {
         ImVec2 p(-20000, 5), q(20000, 5);
         CHECK(mapview::ClipEdge(p, q, {0, 0}, {10, 10}));
         CHECK(Near(p.x, 0, .01) && Near(q.x, 10, .01));
