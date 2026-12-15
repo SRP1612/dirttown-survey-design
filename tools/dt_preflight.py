@@ -14,6 +14,47 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dt_sticks as S
 
 
+def _spacing_cell(value):
+    scaled = value * 2
+    if math.isfinite(scaled):
+        return math.floor(scaled)
+    numerator, denominator = value.as_integer_ratio()
+    return (numerator * 2) // denominator
+
+
+def spacing_pairs(pts, new_count):
+    """Return close/duplicate counts and the first five pairs in input order."""
+    cells = {}
+    for i, (_, x, z) in enumerate(pts):
+        if math.isfinite(x) and math.isfinite(z):
+            cell = (_spacing_cell(x), _spacing_cell(z))
+            cells.setdefault(cell, []).append(i)
+    close = duplicate = 0
+    first = []
+    for i, a in enumerate(pts[:new_count]):
+        if not (math.isfinite(a[1]) and math.isfinite(a[2])):
+            continue
+        x, z = _spacing_cell(a[1]), _spacing_cell(a[2])
+        early = []
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                for j in cells.get((x + dx, z + dz), ()):
+                    if j <= i:
+                        continue
+                    b = pts[j]
+                    d = math.hypot(a[1] - b[1], a[2] - b[2])
+                    if d < .5:
+                        close += 1
+                        if len(first) < 5:
+                            early.append((j, d))
+                    if d == 0:
+                        duplicate += 1
+        if len(first) < 5:
+            for j, d in sorted(early)[:5 - len(first)]:
+                first.append((i, j, d))
+    return close, duplicate, first
+
+
 def preflight(path, origin=(0, 0), save=None, extent=None, keep=False):
     result = {'file': path, 'bounds': None, 'colours': {}, 'findings': [], 'needs': []}
     findings = result['findings']
@@ -112,18 +153,10 @@ def preflight(path, origin=(0, 0), save=None, extent=None, keep=False):
             result['existing_sticks'] = {S.COLOURS[i]: len(a['sticks']) for i, a in enumerate(areas)}
         else:
             result['needs'].append('needs a save: existing sticks, retained-stick spacing and --keep capacity')
-        close = duplicate = 0
-        for i, a in enumerate(pts):
-            for b in pts[i + 1:]:
-                if i >= len(rows):
-                    continue  # retained sticks are only compared with new sticks
-                d = math.hypot(a[1] - b[1], a[2] - b[2])
-                if d < .5:
-                    close += 1
-                    if close <= 5:
-                        add('warning', 'spacing', 'both', '%s and %s at (%.3f, %.3f) are %.3f m apart; game planting can skip, Python warns.' % (a[0], b[0], a[1], a[2], d))
-                if d == 0:
-                    duplicate += 1
+        close, duplicate, first = spacing_pairs(pts, len(rows))
+        for i, j, d in first:
+            a, b = pts[i], pts[j]
+            add('warning', 'spacing', 'both', '%s and %s at (%.3f, %.3f) are %.3f m apart; game planting can skip, Python warns.' % (a[0], b[0], a[1], a[2], d))
         if close > 5:
             add('warning', 'spacing', 'both', '%d pairs are under 0.5 m in total.' % close)
         if duplicate:

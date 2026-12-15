@@ -1,4 +1,8 @@
 ﻿import json
+import importlib.util
+import math
+import random
+import time
 import os
 from pathlib import Path
 import subprocess
@@ -9,6 +13,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / 'tools' / 'dt_preflight.py'
 SAMPLES = ROOT / 'tools' / 'samples'
+spec = importlib.util.spec_from_file_location('dt_preflight', SCRIPT)
+preflight_module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(preflight_module)
 
 
 def run(path, *args, cwd=None):
@@ -16,6 +23,41 @@ def run(path, *args, cwd=None):
 
 
 class Preflight(unittest.TestCase):
+    def test_spacing_matches_brute_force(self):
+        rng = random.Random(731)
+        for size in (0, 1, 30, 150):
+            points = [('new', rng.uniform(-4, 4), rng.uniform(-4, 4))
+                      for _ in range(size)]
+            points += [('edge', -1.0, -1.0), ('edge', -0.5, -1.0),
+                       ('duplicate', -1.0, -1.0)]
+            for new_count in (0, len(points) // 2, len(points)):
+                close = duplicate = 0
+                first = []
+                for i, a in enumerate(points[:new_count]):
+                    for j in range(i + 1, len(points)):
+                        b = points[j]
+                        d = math.hypot(a[1] - b[1], a[2] - b[2])
+                        if d < .5:
+                            close += 1
+                            if len(first) < 5:
+                                first.append((i, j, d))
+                        if d == 0:
+                            duplicate += 1
+                self.assertEqual(preflight_module.spacing_pairs(points, new_count),
+                                 (close, duplicate, first))
+
+    @unittest.skipIf(os.environ.get('DT_SKIP_PERF'), 'DT_SKIP_PERF is set')
+    def test_spacing_performance(self):
+        rng = random.Random(1337)
+        points = [('point', rng.uniform(-1000, 1000), rng.uniform(-1000, 1000))
+                  for _ in range(50000)]
+        start = time.perf_counter()
+        close, _, _ = preflight_module.spacing_pairs(points, len(points))
+        elapsed = time.perf_counter() - start
+        print('50k spacing timing: %.3f s' % elapsed)
+        self.assertGreater(close, 0)
+        self.assertLess(elapsed, 2.0)
+
     def test_samples(self):
         for name, code, finding in [('good.csv', 0, 'black: 2/256'), ('too_many.csv', 2, 'capacity'), ('too_close.csv', 1, 'spacing'), ('curve.xml', 1, 'unsupported-geometry')]:
             with self.subTest(name=name):
