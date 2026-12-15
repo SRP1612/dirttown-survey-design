@@ -40,4 +40,4 @@ sign-in elsewhere.
 |---|---|---|---|
 | [io-hitch-audit](io-hitch-audit.md) | applied | Static audit of game-thread I/O and per-frame cost behind the 0.2-0.8 s hitches | Wave 6 item 2, with WAVE5 task 1 |
 | [untested-features-review](untested-features-review.md) | applied (rounds 1-2; see ../REVIEW_R2_PLAYTEST.md) | Play-test by reading: predicts which open Wave 1-4 TESTING checks fail | Wave 6 item 1 |
-| [fix-review-r3](fix-review-r3.md) | ready (fixes through `1516f08`) | Checks the round-1/2 and R-LOOP fixes close their findings; looks for regressions (bundle adds `git diff c0ad4cb..HEAD`) | closes Wave 5 review loop |
+| [fix-review-r3](fix-review-r3.md) | applied (verdict in packet; queued w6/r3-fixes, w6/loop-legs) | Checks the round-1/2 and R-LOOP fixes close their findings; looks for regressions (bundle adds `git diff c0ad4cb..HEAD`) | closes Wave 5 review loop |

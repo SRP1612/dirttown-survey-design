@@ -1,6 +1,6 @@
 # Packet: fix-review-r3
 
-Status: answered (Gemini Pro app, 2026-12-15; answer in fix-review-r3.answer.md)
+Status: applied (verdicts below, checked by Claude on main `5bde229`; fixes queued as w6/r3-fixes and w6/loop-legs)
 Model: Gemini Pro (Thinking). Deep Research: no
 Attach: all `fix-review-r3.bundle-<k>-of-<n>.txt` parts in one message (build with `python -I dev/gemini_app/pack.py fix-review-r3`;
 about 1.3 MB in parts of at most 300 KB: the app cut a single 1.5 MB file at ~393 KB on the first try)
@@ -9,6 +9,26 @@ Feeds: closes out Wave 5's review loop before Wave 6. Checks that the fixes for 
 loop review actually close them, and that they broke nothing nearby. Written 2026-12-15 on `main` `df16bd4`.
 
 Fix list updated 2026-12-15 after `1516f08`. If more fix branches merge before sending, add them below and rebuild.
+
+## Verdict (checked by Claude, 2026-12-15, on `5bde229`)
+
+Answer: `fix-review-r3.answer.md` (bundle from `6c08839`). All claims below hold on `5bde229`.
+
+| # | Claim | Verdict | Queue |
+|---|---|---|---|
+| R2#10 | `LoadRadii` (`survey_design.cpp:1632`) `ReadBank(from)` reads the legacy per-map bank when the save was seeded from legacy radii, ignoring the save's own `_curve_bank.txt` | **Confirmed** (medium) | w6/r3-fixes + LoadRadii-level test |
+| N1 | New Road `Reverse` (`mapview.h:1547`) keeps `pen.haveSeen`, so a Lock right after (cursor off map) locks the old end's values | Confirmed (low) | w6/r3-fixes, mapview_test |
+| N2 | `ApplyTypedHeight` (`survey_design.cpp:2235`) has no `CanEdit()`: a guest typing the current height gets a success line over the refusal | Confirmed (low) | w6/r3-fixes, rig test |
+| T | No tests for R2#23 (`DesignSig` + closed), R2#24 (LoopKey behind CanEdit), R2#11 UndoRedo wiring | True | w6/r3-fixes: rig tests where the rig can reach them |
+| L1 | `edgesnap::Straight` (`edgesnap.h:23`) no closing leg | Confirmed (low: loops with curves off) | w6/loop-legs |
+| L2 | Shift+click insert (`mapview.h:1636`) line lacks the closing leg | Confirmed | w6/loop-legs |
+| L3 | `ParallelOffset` (`design_tools.h:261`) open polyline for a loop | Confirmed | w6/loop-legs (take `closed`; mitre every corner, close the output) |
+| L4 | `FindSnaps` join angle (`design_tools.h:479`) uses the leg before the last stick, not the closing leg | Confirmed (low) | w6/loop-legs |
+| L5 | Snap-to-edge end check (`survey_design.cpp:2517`) ignores `ft.closed` (a loop's R1 / last pass as ends) | Confirmed (low) | w6/loop-legs: refuse on loops like a middle stick |
+| L6 | `bank::Ticks` (`bank.h:296`) clamps to [0, total]; run-off over the seam not drawn | Confirmed (low, drawing only) | w6/loop-legs |
+
+Order: after 6.5 (`w6/persistent-locks`) merges, w6/r3-fixes, then w6/loop-legs (both touch `survey_design.cpp` / `mapview.h`;
+one Codex worktree each, one at a time).
 
 ## Files
 
