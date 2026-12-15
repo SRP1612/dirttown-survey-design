@@ -1042,7 +1042,7 @@ plants it.
 
 #### Import preflight
 
-*(not yet tried in game)* Before importing, run the read-only preflight tool from the repository. It checks the design without changing it or the save:
+*(not yet tried in game)* Before importing, run the read-only preflight tool from the optional tools download (`survey_design-tools` zip, `tools\` folder; needs Python 3). It checks the design without changing it or the save:
 
 ```powershell
 python tools/dt_preflight.py design.dtdesign --save site.save --extent XMIN ZMIN XMAX ZMAX
