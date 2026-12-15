@@ -986,3 +986,8 @@ The real map draw performance test runs in `mod\tests\run_tests.bat`. On a slow 
 - [ ] IO-2. Save as another slot, switch slots and return through the menu. Check each slot keeps its own settings and a guest cannot overwrite host ramps.
 - [ ] IO-3. Capture original ground, retake it and verify the backup. Reload and start volumes during the read. Check original cut/fill uses the completed snapshot.
 - [ ] IO-4. Toggle async save io off during a write. Change a height and save again. Check the latest edits survive reload and compare hitch logs with the setting on and off.
+
+## Wave 7 overlay sampling
+
+- [ ] OS-1. Repeat MP-1..3 on a dense site and time the overlay after opening, panning and zooming. Check that inputs remain responsive.
+- [ ] OS-2. Check tint and contours at road shoulders, pad edges and overlapping side slopes against the cursor elevation. Repeat with side slopes off.

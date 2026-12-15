@@ -26,3 +26,4 @@ Game status: `untested` / `passed` / `failed` / `reverted`. Risk: what could hur
 | 16 | Shared pad triangulation, boundary processing and reuse of unchanged meshes | `w7/shapepad-delaunay` | `ba61cb8` | Wave 7 pad geometry (SP-1..3) | - | medium (surface heights and volumes) | untested |
 | 17 | Time budget for proposed surface sampling during map redraws | `w7/map-perf-real-draw` | `22bc4dc` | Wave 7 map performance (MP-1..3) | - | medium (overlay refresh latency) | untested |
 | 18 | Background save writes, snapshot reads and log polling | `w6/save-io` | `1f78c7c` | Wave 6 async save I/O (IO-1..4) | `async save io` (default off) | high (save ordering and threading) | untested |
+| 19 | Filter overlay samples by row and reach | `w7/overlay-sampling` | `92a6bb9` | Wave 7 overlay sampling (OS-1..2) | - | medium (surface coverage) | untested |
