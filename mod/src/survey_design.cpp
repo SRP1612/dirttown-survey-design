@@ -796,7 +796,7 @@ static void StepVolumes(uintptr_t site) {
     auto inside = [&](float x, float z) { return !rect || (x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1); };
     // the original estimate reads the captured original ground; while a capture runs the grid is half written, so it
     // waits (and a running one is dropped) and starts again when the capture is done
-    if (g_egOn && g_vol.Running()) { g_vol.Cancel(); g_volOrigWait = true; }
+    if (g_egOn && !g_volOrigWait) { g_vol.Cancel(); g_volOrigWait = true; }
     if (g_volOrigWait && !g_egOn) {
         g_volOrigWait = false;
         vol::Params orig = g_volParams; orig.remaining = false;   // the original estimate is the whole earthwork
@@ -1194,6 +1194,7 @@ static void UndoRedo(bool redo) {
         if (session::record) evidence::Event(redo ? "redo_empty" : "undo_empty");
         Say(redo ? "Nothing to redo" : "Nothing to undo"); return;
     }
+    for (const auto& w : stack.At(stack.Size() - 1)) if (RefuseLocked(w.area, redo ? "Redo" : "Undo")) return;
     if (!g_areas) { Say("%s: needs live sticks (the step is kept)", redo ? "Redo" : "Undo"); return; }   // else every stick reads as gone and the step is lost
     bool rebuild[8] = {};
     struct Ops {                                              // undo.h's UndoTop: the order, refused plants kept, the id remap
@@ -2708,6 +2709,7 @@ static void StepEg(uintptr_t site) {
     g_eg.Step([site](float x, float z, float* y) { return DtGround(site, x, z, y) && std::isfinite(*y); }, 6000, 3.0);
     if (g_eg.Running()) return;
     g_egOn = false;
+    if (g_volOn) { g_vol.Cancel(); g_volOrigWait = true; } // capture may start and finish between volume steps
     const eg::Grid& gr = g_eg.Result();
     std::string err;
     if (!g_eg.Error().empty()) Say("Original ground: %s", g_eg.Error().c_str());
@@ -3716,7 +3718,7 @@ static void ChangeHeights(const std::vector<selection::StickRef>& refs, bool lev
     int lockedN = 0;
     const auto batch = BatchSticks(refs, g_lockedColours, &lockedN);
     if (lockedN) { Say("Edit refused: %d stick(s) are in a locked colour", lockedN); return; }
-    if (batch.empty() || !std::isfinite(value)) return;
+    if (batch.empty() || (!std::isfinite(value) && !(level && std::isnan(value)))) return;
     std::vector<HeightTo> to;
     const double target = level && std::isnan(value) ? selection::LevelHeight(batch) : value;
     for (auto& s : batch) to.push_back({s.ref.area, s.idx, s.ref.id, level ? target : s.y + value});
@@ -4168,7 +4170,7 @@ static bool g_fpCycleHeld = false, g_fpCycleLatch = false;
 static fpselect::Vec g_fpLastForward{0,0,0};
 static void FirstPerson(uintptr_t site) {
     ImGuiIO& io = ImGui::GetIO();
-    const bool enabled = !g_mapOpen && !mpown::PanelOpen() && !io.WantCaptureMouse && !g_typing;
+    const bool enabled = fpselect::Enabled(g_mapOpen, mpown::PanelOpen(), io.WantCaptureMouse, g_typing, g_fpOpen);
     const bool select = ml->KeyHeld(MOD, "select target") != 0;
     const bool cycle = ml->KeyHeld(MOD, "cycle target") != 0;
     const bool clear = ml->KeyPressed(MOD, "clear target") != 0;
@@ -4184,12 +4186,10 @@ static void FirstPerson(uintptr_t site) {
     const fpselect::Vec aim{v.f[0],v.f[1],v.f[2]};
     const bool movedAim = candidates.empty() || fpselect::AimMoved(g_fpLastForward, aim);
     const fpselect::Ref was = g_fpTarget;
-    if (candidates.empty()) g_fpTarget = {-1,0};
-    else if (cycle && !g_fpCycleHeld) g_fpTarget = fpselect::Cycle(candidates, g_fpTarget);
-    else g_fpTarget = fpselect::Keep(candidates, g_fpTarget, movedAim);
-    if (!candidates.empty() && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
+    g_fpTarget = fpselect::Target(candidates, g_fpTarget, movedAim, cycle && !g_fpCycleHeld, g_fpOpen);
+    if (!g_fpOpen && !candidates.empty() && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
     g_fpCycleHeld = cycle;
-    if (cycle) g_fpCycleLatch = true;
+    if (cycle && !g_fpOpen) g_fpCycleLatch = true;
     if (!select && !cycle) g_fpCycleLatch = false;
     // select the target by (colour, id) as the design is now; false when there is none or it no longer exists
     auto choose = [&]() -> bool {

@@ -53,6 +53,11 @@ int wmain(int argc, wchar_t** argv) {
     EditKeys(false, nullptr);
     REQUIRE(g_loops.ids[0] == std::vector<uint32_t>({1, 2, 3, 4}) && strstr(g_hud.msg, "only the host") != nullptr);
     g_loops = loop::Set(); api.version = 0; api.Session = nullptr; api.KeyPressed = nullptr;
+    // R1-5: a capture after a completed estimate marks it for a fresh run.
+    g_volOn = true; g_volOrigWait = false; g_egOn = true;
+    StepVolumes(0);
+    REQUIRE(g_volOrigWait);
+    g_volOn = false; g_volOrigWait = false; g_egOn = false;
     // R1-2: both free-colour users must bypass locked empty colours and detect exhaustion.
     REQUIRE(FreeColour() == 1);
     g_lockedColours = 1u << 1;
@@ -104,12 +109,22 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(ChosenR(0, 0, q) == 8 && ChosenBank(0, 0, q) == 0);
     ramp::Put(g_map.ramp, 0, 1, false);
     evidence::Configure(true, argv[1], kModVersion, "fixture", "fixture", SURVEY_COMMIT);
+    // R1-1 height: NaN levels to the first stick; infinity is refused.
+    ChangeHeights({{0, 1}, {0, 2}}, true, std::numeric_limits<double>::quiet_NaN());
+    REQUIRE(sticks[1].mark == sticks[0].mark);
+    Undo();
+    ChangeHeights({{0, 1}, {0, 2}}, true, std::numeric_limits<double>::infinity());
+    REQUIRE(sticks[1].mark == 3);
     session::record = true;
     REQUIRE(RampRange(g_design.f[0], 'R'));
     REQUIRE(!session::ramped && sticks[1].mark == 3 && sticks[2].mark == 6);
     REQUIRE(RampRange(g_design.f[0], 'R'));
     REQUIRE(session::ramped && std::fabs(sticks[1].mark - 1) < 0.001 && std::fabs(sticks[2].mark - 2) < 0.001);
-    Undo();
+    // R1-3c: a locked step is refused atomically, then succeeds after unlock.
+    const size_t undoBefore = g_undo.Size(), redoBefore = g_redo.Size();
+    g_lockedColours = 1; Undo();
+    REQUIRE(g_undo.Size() == undoBefore && g_redo.Size() == redoBefore && sticks[1].mark == 1 && strstr(g_hud.msg, stake::kStickCol[0]));
+    g_lockedColours = 0; Undo();
     REQUIRE(session::undone && sticks[1].mark == 3 && sticks[2].mark == 6);
     session::ramped = false;
     ramp::Put(g_map.ramp, 0, 4, false); ramp::Put(g_map.ramp, 0, 1, true);
