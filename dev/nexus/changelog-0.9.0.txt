@@ -22,4 +22,4 @@
 - Included from 0.8.3: grade hold stays on a curved road (Nearest); sticks keep the game's 0.5 m gap when moved; Num0 undoes Clear All.
 - Included from 0.8.2: banks up to 20 %; pad max edge setting; ramp part of a road; snap to road edge (Ctrl+Num4); cut / fill colours on banked curves; design vehicle and grade colours on the map; "no stake selected" state.
 - Experimental, off by default: async save io and playtest mode (with hitch logging).
-- Requires Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build 25c710534b58.
+- Requires Dirt Town Mod Loader 4.0.1 or later (4.0.5 recommended) on Dirt Town 0.2.0 build 25c710534b58 (public branch; the staging3 build is not supported yet).

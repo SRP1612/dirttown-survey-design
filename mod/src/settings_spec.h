@@ -292,7 +292,7 @@ struct KeyBindings {
     std::string keyKeys = "Num.";
     std::string keyWorld = "Ctrl+O";
     std::string keyVolumes = "Ctrl+B";
-    std::string keyUndo = "Num0";
+    std::string keyUndo = "Ctrl+Z";
     std::string keyRamp = "Num/";
     std::string keyExport = "Ctrl+E";
     std::string keyImport = "Ctrl+J";
@@ -321,7 +321,7 @@ inline constexpr const char* kNumLockBindings[] = {
     "show keys", "next stake", "previous stake", "next colour", "nearest stake", "clear selection", "raise stake",
     "lower stake", "level colour", "grade road", "move stake here", "snap to curve", "snap to edge", "curve radius up",
     "curve radius down", "curve bank up", "curve bank down", "place curve sticks", "loop road", "loop stick later",
-    "bake bank to pad", "delete stake", "undo edit", "type height", "follow curves"};
+    "bake bank to pad", "delete stake", "type height", "follow curves"};
 
 // Returns true when Num Lock is off AND at least one active binding uses a Numpad key.
 inline bool NeedsNumLockWarning(bool numLockOn, const std::vector<std::string>& bindings) {
@@ -344,12 +344,12 @@ inline std::string NumLockWarningText() {
 enum class MapMode { View, Edit, MoveAll, Vehicle };
 
 inline std::string OnboardingTip(MapMode mode, const KeyBindings& keys) {
-    const std::string undo = keys.keyUndo.empty() ? "Num0" : keys.keyUndo;
+    const std::string undo = keys.keyUndo.empty() ? "Ctrl+Z" : keys.keyUndo;
     const std::string ramp = keys.keyRamp.empty() ? "Num/" : keys.keyRamp;
     const std::string mapK = keys.keyMap.empty() ? "Ctrl+M" : keys.keyMap;
     switch (mode) {
     case MapMode::Edit:
-        return "EDIT: drag to move (Shift snaps to curve ring), Alt+drag moves all, right-click adds, middle-click or Delete removes. " + undo + " / Ctrl+Z undoes.";
+        return "EDIT: drag to move (Shift snaps to curve ring), Alt+drag moves all, right-click adds, middle-click or Delete removes. " + (TrimLower(undo) == "ctrl+z" ? undo : undo + " / Ctrl+Z") + " undoes.";
     case MapMode::MoveAll:
         return "MOVE ALL: drag anywhere to move the whole design (heights kept). Right-click or Esc cancels. " + undo + " undoes.";
     case MapMode::Vehicle:

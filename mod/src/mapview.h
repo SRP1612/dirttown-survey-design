@@ -82,6 +82,7 @@
 // than the one asked for (the line under the map names the one in use).
 #pragma once
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstring>
 #include <cmath>
@@ -153,7 +154,8 @@ struct MapInput {
     // the HOW TO SHARE slip: the keys as the player set them, and the mod's folder
     const char* keyExport = "Ctrl+E";
     const char* keyImport = "Ctrl+J";
-    const char* keyUndo = "Num0";
+    const char* keyUndo = "Ctrl+Z";                      // the undo edit key as set: tips; the map skips its own Ctrl+Z when they match
+    const char* keyRedo = "";                            // the redo edit key as set ("" = unbound): the REDO tip; Ctrl+Y here when it is not that key
     const char* keyRamp = "Num/";                        // "ramp the road" (grade road): named on the RAMP buttons' tips
     const char* folder = nullptr;                        // null: "<game folder>\mod_configs\survey_design" (datadir::Root)
     bool have = false;                                   // px, pz are good
@@ -1489,6 +1491,18 @@ inline void CheckMark(ImDrawList* dl, ImVec2 c, float r, ImU32 col, float w) {  
     dl->AddLine(ImVec2(c.x - r * 0.9f, c.y), ImVec2(c.x - r * 0.25f, c.y + r * 0.7f), col, w);
     dl->AddLine(ImVec2(c.x - r * 0.25f, c.y + r * 0.7f), ImVec2(c.x + r, c.y - r * 0.8f), col, w);
 }
+// two key names the same, ignoring case and spaces ("Ctrl+Y" = "ctrl + y"); null or "" match nothing
+inline bool SameKey(const char* a, const char* b) {
+    if (!a || !b || !*a || !*b) return false;
+    for (;;) {
+        while (*a == ' ') a++;
+        while (*b == ' ') b++;
+        if (!*a || !*b) return !*a && !*b;
+        if (std::tolower((unsigned char)*a) != std::tolower((unsigned char)*b)) return false;
+        a++; b++;
+    }
+}
+
 // a label cut to n characters with ".." (the toolbar's UNDO / REDO buttons)
 inline std::string Trim(const char* s, size_t n) {
     std::string t = s ? s : "";
@@ -1908,11 +1922,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ImGui::BeginDisabled(!in.undoLabel);
                 if (Tool((ul + "##undo").c_str(), false, full, &used, "Undo: Move 5 sticks (Purple)")) st.events.push_back(MapEvent{MapEvent::Undo});
                 ImGui::EndDisabled();
-                { char tt[200]; snprintf(tt, sizeof tt, "%s%s%s. Takes back the whole step (%s, or Ctrl+Z with the map focused).", in.undoLabel ? "Undo " : "Nothing to undo", in.undoLabel && *in.undoLabel ? ": " : "", in.undoLabel ? in.undoLabel : "", in.keyUndo); Tip(tt); }
+                { char tt[200]; snprintf(tt, sizeof tt, "%s%s%s. Takes back the whole step (%s%sCtrl+Z with the map focused).", in.undoLabel ? "Undo " : "Nothing to undo", in.undoLabel && *in.undoLabel ? ": " : "", in.undoLabel ? in.undoLabel : "",
+                                           in.keyUndo && *in.keyUndo && !SameKey(in.keyUndo, "Ctrl+Z") ? in.keyUndo : "", in.keyUndo && *in.keyUndo && !SameKey(in.keyUndo, "Ctrl+Z") ? ", or " : ""); Tip(tt); }
                 ImGui::BeginDisabled(!in.redoLabel);
                 if (Tool((rl + "##redo").c_str(), false, full, &used, "Redo: Move 5 sticks (Purple)")) st.events.push_back(MapEvent{MapEvent::Redo});
                 ImGui::EndDisabled();
-                { char tt[200]; snprintf(tt, sizeof tt, "%s%s%s. Puts back what undo took (Ctrl+Y or Ctrl+Shift+Z with the map focused). Any new edit clears it.", in.redoLabel ? "Redo" : "Nothing to redo", in.redoLabel && *in.redoLabel ? ": " : "", in.redoLabel ? in.redoLabel : ""); Tip(tt); }
+                { char tt[240]; snprintf(tt, sizeof tt, "%s%s%s. Puts back what undo took (%s%sCtrl+Y or Ctrl+Shift+Z with the map focused). Any new edit clears it.", in.redoLabel ? "Redo" : "Nothing to redo", in.redoLabel && *in.redoLabel ? ": " : "", in.redoLabel ? in.redoLabel : "",
+                                           in.keyRedo && *in.keyRedo && !SameKey(in.keyRedo, "Ctrl+Y") ? in.keyRedo : "", in.keyRedo && *in.keyRedo && !SameKey(in.keyRedo, "Ctrl+Y") ? ", or " : ""); Tip(tt); }
             }
             ToolSep(&used);
             const float menuW = std::floor(std::min(600 * k, disp.x - 40 * k));
@@ -1934,6 +1950,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (!st.profileOpen) Tip("Show the selected road profile and edit stick heights.");
             if (Tool("Check design##chk", st.checkOpen, full, &used)) st.checkOpen = !st.checkOpen;
             if (!st.checkOpen) Tip("List problems in the design: stick spacing, full colours, steep grades, tight bends, roads that miss each other. Click one to select its sticks.");
+            if (Tool("Cut/fill##cftb", st.tint, full, &used)) st.tint = !st.tint;
+            Tip("Tint the design by cut / fill: red = cut (ground above design), blue = fill. Layers > CUT/FILL has the shading, vs original and C/F lines.");
             if (BeginToolMenu("Layers  v###mlay", "##m_layers", false, full, &used, menuW)) {
                 const float full = menuW; float used = 0;
                 ToolGroup("GROUND", full, &used, true);
@@ -2053,13 +2071,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (BeginToolMenu(dl, "##m_draw", st.edit || pen.kind, full, &used, menuW)) {
                     const float full = menuW; float used = 0;
                     if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); st.clearArm = -1; if (st.edit) PenEnd(st.pen); ImGui::CloseCurrentPopup(); }
-                    Tip("Edit sticks on the map: drag to move (Shift snaps to a curve ring; a stick of a multiple selection moves them all), right-click to add, middle-click or Delete to remove. Num0 undoes.");
+                    Tip("Edit sticks on the map: drag to move (Shift snaps to a curve ring; a stick of a multiple selection moves them all), right-click to add, middle-click or Delete to remove. Ctrl+Z undoes.");
                     if (Tool("New road##pen1", pen.kind == 1, full, &used)) { PenStart(st, 1); ImGui::CloseCurrentPopup(); }
                     Tip("Draw a new road: click its points (the next free colour is picked for you), double-click or Enter finishes, Esc cancels. "
-                        "Snaps to ends, sticks, centrelines, road edges and curve rings; Tab cycles the snaps, hold Alt to place without them. Num0 undoes the whole road.");
+                        "Snaps to ends, sticks, centrelines, road edges and curve rings; Tab cycles the snaps, hold Alt to place without them. Ctrl+Z undoes the whole road.");
                     if (Tool("New pad##pen2", pen.kind == 2, full, &used)) { PenStart(st, 2); ImGui::CloseCurrentPopup(); }
                     Tip("Draw a new pad: click two opposite corners for a rectangle (or turn on freeform and click its outline, double-click to finish). "
-                        "The height is level from the first corner, sloped, or offset from the design under it. Num0 undoes the whole pad.");
+                        "The height is level from the first corner, sloped, or offset from the design under it. Ctrl+Z undoes the whole pad.");
                     EndToolMenu();
                 }
             }
@@ -2181,7 +2199,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     ImGui::BeginDisabled(!can);
                     const bool hit = Tool(armed ? "Sure? click again##clr" : can ? lab[selArea] : "Clear colour##clr", armed, full, &used, "Sure? click again");
                     ImGui::EndDisabled();
-                    Tip("Remove every stick of the active colour (ADD TO, or the selected stick's). Click twice within 3 s. Num0 undoes.");
+                    Tip("Remove every stick of the active colour (ADD TO, or the selected stick's). Click twice within 3 s. Ctrl+Z undoes.");
                     if (can && hit) {
                         if (armed) {
                             MapEvent e{MapEvent::Clear, in.selected}; e.area = selArea;
@@ -2191,7 +2209,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 if (Tool("Move all##mva", st.moveAll, full, &used)) { st.moveAll = !st.moveAll; st.all = AllDrag(); }
                 Tip("Drag anywhere on the map to move the whole design (every stick of every colour) as one; heights stay. "
-                    "Alt+drag on a stick does the same without this button. Right-click or Esc cancels. Num0 undoes.");
+                    "Alt+drag on a stick does the same without this button. Right-click or Esc cancels. Ctrl+Z undoes.");
                 if (st.clearAllArm && ImGui::GetTime() > st.clearAllUntil) st.clearAllArm = false;
                 {                                              // every stick of every colour: press twice
                     const Extent ex = SticksExtent(in.design);
@@ -2199,7 +2217,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     ImGui::BeginDisabled(!ex.sticks);
                     const bool hit = Tool(st.clearAllArm ? "Sure? clear all##clra" : "Clear all##clra", st.clearAllArm, full, &used, "Sure? clear all");
                     ImGui::EndDisabled();
-                    Tip("Remove every stick of every colour. Click twice within 3 s. Num0 puts them all back (and each colour's pad / road).");
+                    Tip("Remove every stick of every colour. Click twice within 3 s. Ctrl+Z puts them all back (and each colour's pad / road).");
                     if (ex.sticks && hit) {
                         if (st.clearAllArm) { st.events.push_back(MapEvent{MapEvent::ClearAll}); st.clearAllArm = false; }
                         else { st.clearAllArm = true; st.clearAllUntil = ImGui::GetTime() + 3; }
@@ -2531,7 +2549,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (paper::Button(lab, ImVec2(bw, 0), armed, kCaps, std::floor(26 * k))) { MapEvent e{MapEvent::Import}; e.stake = size_t(i); st.events.push_back(e); }
                     ImGui::EndDisabled();
                     Tip(it.verdict == 2 ? "This file was made on other terrain: its sticks will not sit right here. Press twice to plant anyway."
-                                        : "Press once to see what it replaces, again within 10 s to plant. Num0 undoes the whole import.");
+                                        : "Press once to see what it replaces, again within 10 s to plant. Ctrl+Z undoes the whole import.");
                     ImGui::SetCursorScreenPos(ImVec2(row.x, std::max(below.y, row.y + 30 * k) + 4 * k));
                     ImGui::Dummy(ImVec2(1, 0));
                     ImGui::PopID();
@@ -2904,8 +2922,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
 
         // keys with the map focused: Ctrl+Z undo, Ctrl+Y / Ctrl+Shift+Z redo, Esc drops a multiple selection
         if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows) && !io.WantTextInput) {
-            if (io.KeyCtrl && !io.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_Z, false)) st.events.push_back(MapEvent{io.KeyShift ? MapEvent::Redo : MapEvent::Undo});
-            else if (io.KeyCtrl && !io.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_Y, false)) st.events.push_back(MapEvent{MapEvent::Redo});
+            if (io.KeyCtrl && !io.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_Z, false)) {   // Ctrl+Z: unless the undo edit key is Ctrl+Z (it does it, once)
+                if (io.KeyShift) st.events.push_back(MapEvent{MapEvent::Redo});
+                else if (!SameKey(in.keyUndo, "Ctrl+Z")) st.events.push_back(MapEvent{MapEvent::Undo});
+            }
+            else if (io.KeyCtrl && !io.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_Y, false) && !SameKey(in.keyRedo, "Ctrl+Y")) st.events.push_back(MapEvent{MapEvent::Redo});   // else the redo edit key does it (once)
             else if (many && !st.drag.on && !st.all.on && !st.box.on && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) st.multi.clear();
         }
 
@@ -4032,7 +4053,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                               allCut ? "  -  stopped at the map edge" : "");
             } else if (st.edit && st.clearAllArm) {
                 const Extent ex = SticksExtent(in.design);
-                snprintf(line, sizeof line, "CLEAR ALL: press again within 3 s to remove all sticks (%d stick%s in %d colour%s); Num0 puts them back",
+                snprintf(line, sizeof line, "CLEAR ALL: press again within 3 s to remove all sticks (%d stick%s in %d colour%s); Ctrl+Z puts them back",
                          ex.sticks, ex.sticks == 1 ? "" : "s", ex.colours, ex.colours == 1 ? "" : "s");
             } else if (moving) {
                 const auto& ft = in.design->f[heldFeature]; const auto& q = ft.pts[heldPoint];
@@ -4079,8 +4100,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     veh = std::string("EDIT: drag to move, right-click adds, middle-click removes  -  VEHICLE: Shift+right-click ") +
                           (st.vPinned ? "lets it go" : "pins it") + ", Ctrl+wheel turns it" + back;
                 snprintf(line, sizeof line, "%s%s%s", state, *state ? "  -  " : "",
-                         !veh.empty() ? veh.c_str() : st.edit ? (st.moveAll ? "MOVE ALL: drag anywhere to move the whole design (heights kept), right-click or Esc cancels, Num0 undoes"
-                                               : "EDIT: drag to move, Alt+drag moves the whole design, right-click adds, middle-click or Delete removes, Num0 undoes")
+                         !veh.empty() ? veh.c_str() : st.edit ? (st.moveAll ? "MOVE ALL: drag anywhere to move the whole design (heights kept), right-click or Esc cancels, Ctrl+Z undoes"
+                                               : "EDIT: drag to move, Alt+drag moves the whole design, right-click adds, middle-click or Delete removes, Ctrl+Z undoes")
                                  : "drag to pan, wheel to zoom, click a stick to select it (Ctrl+click adds, Shift+drag boxes, right-click for its menu), click empty map to select none");
             }
             ImGui::PushTextWrapPos(0); Dim(line); ImGui::PopTextWrapPos();

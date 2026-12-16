@@ -27,9 +27,45 @@ These crops are in the guide. Recreate them with `dev/video_frames.py crop` usin
 | `quantities_menu.jpg` | 492 | 916:316:862:236 | Buttons only, tolerance changed to 38 cm. Keep the remaining-work shot on the list. |
 | `map_layers.jpg` | 521 | 914:286:862:230 | Layer groups and opacity controls |
 
+### Thread and dump scan (2026-12-16)
+
+These are candidates from the screenshots pasted into threads and the F8 dumps taken after the 07:33 search on 2026-12-15. None are signed off. Crop the debug banner and the job note before use.
+
+| Source | Shows | Use for | Problem |
+|---|---|---|---|
+| dump `20261215-000714_t92643` | Note `UNDONE: 32 STICK(S) BACK`, the slip line and all five colours in the legend | #44 `undo_note.png`, as a crop of the note and legend | Old 0.8.x toolbar, so crop it out. |
+| dump `20261215-234459_t27847` | Slip with ORIGINAL CUT/FILL/NET, REMAINING and COMPLETE 3.7 % after a little digging. The map has the B6 card and the single-stick panel (HEIGHT, -1 to +1, LEVEL COLOUR, DELETE, ZOOM, SELECT NONE) | Interim `remaining_work.png` slip crop; possible new shot of the stick panel for section 5 | 3.7 % is barely dug. The tolerance is unknown, so check the dump settings for 3 cm. The volumes line is still measuring. |
+| dump `20261215-234624_t32773` | World leg label `49.3 m +34.4% TOO STEEP` in red behind the Esc menu | #43 `grades_world.jpg` | The Esc menu covers most of it and there is no white or amber label. Retake. |
+| dump `20261215-000741_t94163` | Stick card `TO NEXT 41.0 m +22.4% TOO STEEP`, banked bends and the cut/fill tint | #34 stick card and #42 card part | Old 0.8.x toolbar. The map needs Grades on. |
+| dump `20261216-044146_t3139` | DRAW > NEW PAD bar (COLOUR, 2 CORNERS, SNAP, TURN -/+, UNDO POINT, FINISH, CANCEL) and the `click two opposite corners` hint | Possible two-corner pad shot for section 2 or 5 | The Draw menu stays open over SNAP. That bug is fixed in the *Close Draw Menu After Selection* thread, so retake after the fix. |
+| Pasted image in *Close Draw Menu After Selection* | DRAW > NEW ROAD bar and the NEW ROAD tooltip | — | Same open-menu bug. Do not use it. |
+| Pasted images in *Fix Backward Right-Click Increment* | Offset `7 M` tooltip; QUANTITIES menu with UNFINISHED, TOLERANCE 5 CM and REFRESH QUANTITIES | Check `quantities_menu.jpg`: it should still show these three items | Tolerance is not the 3 cm default. The bar is cropped. |
+
+The other recent pasted images are Nexus, usage pages or Explorer windows. None are game shots.
+
+**Retakes caused by work in progress (2026-12-16):**
+- The *Add Map Cut Fill and Redo Shortcut* thread adds a Cut/fill button to the main map bar. After it merges, retake #4 `map_overview.jpg` and any crop that includes the bar.
+- The same thread adds a `redo edit` key (default Ctrl+Y). Retake #14/#20 `key_card.png` after it merges.
+- The *Snap Selected Points to Ground Elevation* thread adds snap-to-ground for selected sticks. Capture it in `multi_select.jpg` or add a new section 5 shot showing selected sticks before and after.
+
+## How-to screenshots for 0.9.0
+
+Use the same images for the web guide and PDF. Keep missing shots here until reviewed.
+
+| Done | Section | Capture |
+|---|---|---|
+| [ ] | 2. First level pad | `first_pad_edit.jpg` with DRAW > EDIT, four corners of a single colour and a selected height before Num*. Keep the existing world view as the result. |
+| [ ] | 3. Stakeout | `stakeout_target.png` with STAKE, arrow, distance and HERE visible together. |
+| [ ] | 5. Multiple sticks | `multi_select.jpg` showing the selection box, highlighted sticks and selection count. |
+| [ ] | 5. Check design | `check_design.png` with an unobscured warning and the corresponding selected sticks. |
+| [ ] | 5. Road profile and turns | Replace `road_profile.jpg` after digging so all three lines separate. Retake #41 pinned at the bend with the red ring and readable dimensions. |
+| [ ] | 6. Remaining work | `remaining_work.png` after a partial cut, with original, remaining and completion at the default 3 cm tolerance. |
+| [ ] | 7. Hold grade | `curves_indicator_slip.png` with FOLLOWING CURVES, CROSS and HERE legible. |
+| [ ] | 9. Group owners | #21 `mp_group_owners.png` with the host assigning a colour. Use example names. |
+
 ## Current main capture order
 
-Use the 0.8.3 UI for these shots. This list supersedes older toolbar instructions below.
+Use the 0.9.0 UI for these shots. This list supersedes older toolbar instructions below.
 Open **FILE** for import, **LAYERS** for display controls and **DRAW** for editing.
 Use F8 and keep the original dump ID with each image. Crop the debug banner before publishing.
 
@@ -38,7 +74,7 @@ Use F8 and keep the original dump ID with each image. Crop the debug banner befo
 | Map basics | Replace #4 overview with the current toolbar, legend and status bar visible. Capture #5 in DRAW > EDIT and check the #6 card crop. Take #12 on the same bend and #13 with FILE > IMPORT open. | DD-1 to DD-3, MW-4 to MW-6 |
 | Road and grading | Replace #10 with curved cut/fill bands. Reuse the scene for #16 bank diagram, #36 ramp range, #40 bank tint and #41?42 vehicle and grades. Keep #38?39 at identical camera position. | DD-4, RR2?3, SE1?4, VM6?10 |
 | HUD and controls | Refresh #3 without a mismatch warning and #14/#20 with default bindings. Check text at guide size. | W1G-03 |
-| New walkthroughs | For ?5 capture `road_profile.png` with a selected marker and three lines, then `check_design.png` with a finding and its selected sticks. For ?6 capture `remaining_work.png` with original and remaining totals after grading. | W3O-01?02, W3C-01?02, QTY-1?2 |
+| New walkthroughs | For section 5 recapture `road_profile.jpg` with a selected marker and three lines, then `check_design.png` with a finding and its selected sticks. For section 6 capture `remaining_work.png` with original and remaining totals after grading. | W3O-01?02, W3C-01?02, QTY-1?2 |
 
 The 2026-12-15 search covered 194 captures through 07:33, before the toolbar fixes.
 Plan fresh map shots even when the matcher says Strong. It found only partial matches for
