@@ -1123,3 +1123,22 @@ colour's name for its menu. Plan and limits: [DESIGN_MANAGER.md](DESIGN_MANAGER.
       (`(hidden)`, hollow swatch). Lock / Unlock does what it did on right-click before (padlock, `LOCKED`, per save).
 - [ ] DM-8. **Multiplayer guest.** As a guest, rename a colour: the slip adds "(this session: a guest's names are not
       saved)", and no `_names.txt` is written on the guest's PC. The host's names are not shown to the guest.
+
+## Wave 7: pad order (branch `w7/pad-order`; built + unit-tested, not yet tried in game)
+
+The mod's pad triangulation (map, volumes, bake check) now inserts the sticks sorted by (x, then z), as the game's
+`BuildAreaGeometry` does, so the order the sticks were placed in no longer picks a rectangle's diagonal.
+
+- [ ] PO-1. **Rectangle, two orders.** On flat ground, place a 4-stick pad about 20 x 6 m with uneven corner heights
+      (say +1.0, +3.0, +1.5, +4.0 m, no two diagonal pairs adding up the same) going round it from the west-south
+      corner. Let the game shape it. On the map, read the elevation at the pad's middle and along both diagonals; walk
+      the ground there with the stick readout: they agree (within a few cm, the game blends near the crease). The
+      crease runs along the diagonal from the low-x, high-z corner to the high-x, low-z corner (x then z sorted).
+- [ ] PO-2. **Same pad, other order.** Remove it and place the same four sticks at the same spots and heights in a
+      different order (start at the opposite corner, go the other way round). The game's ground and the mod's map and
+      VOLUMES come out the same as in PO-1 (same crease, same middle height, same cut / fill total).
+- [ ] PO-3. **Two sticks on one spot.** Place a pad with one corner stick twice at the same spot (different heights).
+      The mod's height at that corner matches the game's ground (which of the two the game keeps for an exact repeat
+      is not known; record which).
+- [ ] PO-4. (Only if a dev tool for it exists by then; none does yet.) Read the game's pad cache +0x00 (triangles,
+      indices into the area's stick vector) for the PO-1 / PO-2 pads and compare with the mod's triangles.
