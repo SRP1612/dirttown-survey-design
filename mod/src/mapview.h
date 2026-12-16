@@ -129,6 +129,7 @@ inline bool Recent(const ImportItem& it, long long now, long long days = kRecent
 }
 
 inline double NextTolerance(double value) { int cm = int(std::round(value * 100)); return (cm >= 50 ? 1 : std::max(1, cm + 1)) / 100.0; }
+inline double PrevTolerance(double value) { int cm = int(std::round(value * 100)); return (cm <= 1 ? 50 : std::min(50, cm - 1)) / 100.0; }
 inline bool MissingCoverage(const vol::Totals& t) { return t.missing > 0; }
 
 struct MapInput {
@@ -1324,6 +1325,8 @@ inline bool Tool(const char* label, bool on, float full, float* used, const char
     }
     return paper::Button(label, ImVec2(w, 0), on, paper::kCaps, std::floor(26 * k));
 }
+// the last toolbar button was right-clicked: a cycling button steps back (left-click steps forward)
+inline bool ToolBack() { return ImGui::IsItemHovered() && ImGui::IsMouseReleased(1); }
 // a divider between toolbar buttons on one row
 inline void ToolSep(float* used) {
     using namespace paper;
@@ -1941,9 +1944,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (st.step > 0 && st.egStep > st.egWant + 1e-9 && st.egWant > 0) snprintf(stepLab, sizeof stepLab, "%.*s > %g##step", int(strcspn(steps[st.step], "#")), steps[st.step], st.egStep);
                 else snprintf(stepLab, sizeof stepLab, "%s", steps[st.step]);
                 if (Tool(stepLab, false, full, &used, "Step 0.5 > 0.5")) st.step = (st.step + 1) % 5;
+                else if (ToolBack()) st.step = (st.step + 4) % 5;
                 Tip("Contour interval. Auto picks one from the zoom. \"0.5 > 2\": too many lines to draw at this zoom, so 2 m lines are shown; zoom in for 0.5 m.");
                 static const char* const detailLabels[] = {"Detail: Low", "Detail: Normal", "Detail: High"};
                 if (Tool(detailLabels[int(st.detail)], false, full, &used, "Detail: Normal")) { st.detail = map_perf::Detail((int(st.detail) + 1) % 3); st.egDirty = st.fgDirty = st.cfDirty = true; }
+                else if (ToolBack()) { st.detail = map_perf::Detail((int(st.detail) + 2) % 3); st.egDirty = st.fgDirty = st.cfDirty = true; }
                 Tip("Cycle map detail: lower detail uses fewer samples and contour segments.");
                 ToolGroup("DESIGN", full, &used, true);
                 if (Tool("Proposed", st.proposed, full, &used)) st.proposed = !st.proposed; Tip("Design contours (purple): the surface the sticks make.");
@@ -1970,12 +1975,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     st.shade = std::clamp(st.shade, 0, 2);
                     ImGui::BeginDisabled(!st.tint);
                     if (Tool(shades[st.shade], false, full, &used, "Shade: classic")) st.shade = (st.shade + 1) % 3;
+                    else if (ToolBack()) st.shade = (st.shade + 2) % 3;
                     ImGui::EndDisabled();
                     Tip("Cut / fill shading style. Classic: 3-step flat tint (default). Smooth: finer grid with continuous red / blue shading. Bands: stepped depth bands.");
                     static const char* const bands[3] = {"Band 0.1##band", "Band 0.25##band", "Band 0.5##band"};
                     st.bandStep = std::clamp(st.bandStep, 0, 2);
                     ImGui::BeginDisabled(!((st.tint && st.shade == ShadeBands) || st.cfContours));
                     if (Tool(bands[st.bandStep], false, full, &used, "Band 0.25")) st.bandStep = (st.bandStep + 1) % 3;
+                    else if (ToolBack()) st.bandStep = (st.bandStep + 2) % 3;
                     ImGui::EndDisabled();
                     Tip("Depth step (0.1 / 0.25 / 0.5 m) for banded cut / fill shading and cut / fill contour lines.");
                     if (Tool("C/F lines##cf", st.cfContours, full, &used)) { st.cfContours = !st.cfContours; st.cfDirty = true; }
@@ -1995,7 +2002,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     char lab[48]; snprintf(lab, sizeof lab, "%s >##vp", turn::kPreset[cur].name);
                     int pick = -1;
                     if (Tool(lab, false, full, &used, "dump truck >")) pick = (cur + 1) % turn::kPresets;
-                    else if (ImGui::IsItemHovered() && ImGui::IsMouseReleased(1)) pick = (cur + turn::kPresets - 1) % turn::kPresets;
+                    else if (ToolBack()) pick = (cur + turn::kPresets - 1) % turn::kPresets;
                     if (pick >= 0) { MapEvent e{MapEvent::Vehicle}; e.area = pick; st.events.push_back(e); }
                     Tip("The design vehicle: click for the next one, right-click for the one before (haul truck, dump truck, loader, excavator, "
                         "pickup, dozer). It is saved as the design vehicle setting. Your own sizes there (vehicle wheelbase m and the rest) still "
@@ -2010,7 +2017,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     for (auto& r : rows) {
                         char lab[40]; snprintf(lab, sizeof lab, "%s %d%%%s", r.name, int(std::lround(map_perf::Opacity(*r.v) * 100)), r.id);
                         if (Tool(lab, false, full, &used, "Design 100%")) *r.v = map_perf::NextOpacity(*r.v);
-                        else if (ImGui::IsItemHovered() && ImGui::IsMouseReleased(1)) *r.v = map_perf::PrevOpacity(*r.v);
+                        else if (ToolBack()) *r.v = map_perf::PrevOpacity(*r.v);
                         Tip(r.tip);
                     }
                 }
@@ -2021,6 +2028,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (Tool("UNFINISHED", st.unfinished, full, &used)) st.unfinished = !st.unfinished; Tip("Shade where the ground is not yet within the tolerance of the design.");
                 char tolLabel[40]; snprintf(tolLabel, sizeof tolLabel, "Tolerance: %.0f cm##tol", st.tolerance * 100);
                 if (Tool(tolLabel, false, full, &used, "Tolerance: 50 cm")) { st.tolerance = NextTolerance(st.tolerance); st.refreshVolumes = true; }
+                else if (ToolBack()) { st.tolerance = PrevTolerance(st.tolerance); st.refreshVolumes = true; }
+                Tip("The tolerance UNFINISHED and the quantities use: click for 1 cm more, right-click for 1 cm less.");
                 if (Tool("Refresh quantities", false, full, &used)) st.refreshVolumes = true;
                 if (in.volumesReady && in.currentVolumes && in.originalVolumes) {
                     const auto& c = in.currentVolumes->total; const auto& o = in.originalVolumes->total;
@@ -2043,12 +2052,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 const char* dl = st.edit ? "Draw: Edit  v###mdraw" : pen.kind == 1 ? "Draw: New road  v###mdraw" : pen.kind == 2 ? "Draw: New pad  v###mdraw" : "Draw  v###mdraw";
                 if (BeginToolMenu(dl, "##m_draw", st.edit || pen.kind, full, &used, menuW)) {
                     const float full = menuW; float used = 0;
-                    if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); st.clearArm = -1; if (st.edit) PenEnd(st.pen); }
+                    if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); st.clearArm = -1; if (st.edit) PenEnd(st.pen); ImGui::CloseCurrentPopup(); }
                     Tip("Edit sticks on the map: drag to move (Shift snaps to a curve ring; a stick of a multiple selection moves them all), right-click to add, middle-click or Delete to remove. Num0 undoes.");
-                    if (Tool("New road##pen1", pen.kind == 1, full, &used)) PenStart(st, 1);
+                    if (Tool("New road##pen1", pen.kind == 1, full, &used)) { PenStart(st, 1); ImGui::CloseCurrentPopup(); }
                     Tip("Draw a new road: click its points (the next free colour is picked for you), double-click or Enter finishes, Esc cancels. "
                         "Snaps to ends, sticks, centrelines, road edges and curve rings; Tab cycles the snaps, hold Alt to place without them. Num0 undoes the whole road.");
-                    if (Tool("New pad##pen2", pen.kind == 2, full, &used)) PenStart(st, 2);
+                    if (Tool("New pad##pen2", pen.kind == 2, full, &used)) { PenStart(st, 2); ImGui::CloseCurrentPopup(); }
                     Tip("Draw a new pad: click two opposite corners for a rectangle (or turn on freeform and click its outline, double-click to finish). "
                         "The height is level from the first corner, sloped, or offset from the design under it. Num0 undoes the whole pad.");
                     EndToolMenu();
@@ -2205,14 +2214,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     else if (pen.target.area >= 0) snprintf(lab, sizeof lab, "Colour: %s%s##pc", kColourNames[pen.colour], pen.target.extend ? " (continue)" : "");
                     else snprintf(lab, sizeof lab, "Colour: %s (no)##pc", kColourNames[std::clamp(pen.colour, 0, 7)]);
                     if (Tool(lab, pen.colour >= 0, full, &used, "Colour: Yellow (continue)")) pen.colour = pen.colour >= 7 ? -1 : pen.colour + 1;
+                    else if (ToolBack()) pen.colour = pen.colour <= -1 ? 7 : pen.colour - 1;
                     Tip(pen.target.area < 0 && !pen.colourWhy.empty() ? pen.colourWhy.c_str() :
                         "The colour the new feature goes in. Auto takes the first empty colour; click to cycle the eight. A road colour that already has sticks continues that road from its last stick.");
                     if (road) {
                         if (Tool("Snap##psn", pen.snap, full, &used)) pen.snap = !pen.snap;
                         Tip("Automatic snapping on or off. Holding Alt turns it off for one click.");
                         snprintf(lab, sizeof lab, pen.gridIdx ? "Grid %g m##pgr" : "Grid off##pgr", kGridSteps[std::clamp(pen.gridIdx, 0, 4)]);
-                        if (Tool(lab, pen.gridIdx > 0, full, &used, "Grid 10 m")) pen.gridIdx = (pen.gridIdx + 1) % 5;
-                        Tip("Snap to a grid of this size (click to cycle off, 1, 2, 5, 10 m).");
+                        if (Tool(lab, pen.gridIdx > 0, full, &used, "Grid 10 m")) pen.gridIdx = (pen.gridIdx + 1) % 5; else if (ToolBack()) pen.gridIdx = (pen.gridIdx + 4) % 5;
+                        Tip("Snap to a grid of this size (click to cycle off, 1, 2, 5, 10 m; right-click goes back).");
                         static const char* const lockName[4] = {"Length", "Grade", "Height", "Bearing"};
                         for (int i = 0; i < 4; i++) {
                             const bool on = i == 0 ? pen.locks.length : i == 1 ? pen.locks.grade : i == 2 ? pen.locks.elev : pen.locks.bearing;
@@ -2255,18 +2265,20 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         Tip("Plant a parallel copy of the selected road, this far to its left or right, in the next free colour.");
                         snprintf(lab, sizeof lab, "%.0f m##pod", pen.offsetM);
                         if (Tool(lab, false, full, &used, "20 m")) pen.offsetM = pen.offsetM >= 20 ? 3 : pen.offsetM + 1;
-                        Tip("The offset distance (click to step: 3 to 20 m).");
+                        else if (ToolBack()) pen.offsetM = pen.offsetM <= 3 ? 20 : pen.offsetM - 1;
+                        Tip("The offset distance (click to step: 3 to 20 m; right-click steps back).");
                     } else {
                         if (Tool(pen.freeform ? "Freeform##pk" : "2 corners##pk", pen.freeform, full, &used, "2 corners")) { pen.freeform = !pen.freeform; pen.draft.clear(); }
                         Tip("Two clicks on opposite corners make a rectangle; freeform lets you click the outline (double-click or Enter to finish).");
                         if (Tool("Snap##psn", pen.snap, full, &used)) pen.snap = !pen.snap;
                         Tip("Automatic snapping on or off. Holding Alt turns it off for one click.");
                         snprintf(lab, sizeof lab, pen.gridIdx ? "Grid %g m##pgr" : "Grid off##pgr", kGridSteps[std::clamp(pen.gridIdx, 0, 4)]);
-                        if (Tool(lab, pen.gridIdx > 0, full, &used, "Grid 10 m")) pen.gridIdx = (pen.gridIdx + 1) % 5;
-                        Tip("Snap to a grid of this size (click to cycle off, 1, 2, 5, 10 m).");
+                        if (Tool(lab, pen.gridIdx > 0, full, &used, "Grid 10 m")) pen.gridIdx = (pen.gridIdx + 1) % 5; else if (ToolBack()) pen.gridIdx = (pen.gridIdx + 4) % 5;
+                        Tip("Snap to a grid of this size (click to cycle off, 1, 2, 5, 10 m; right-click goes back).");
                         static const char* const modeName[3] = {"Level", "Sloped", "Offset"};
                         snprintf(lab, sizeof lab, "Height: %s##pm", modeName[std::clamp(pen.padMode, 0, 2)]);
                         if (Tool(lab, pen.padMode > 0, full, &used, "Height: Sloped")) pen.padMode = (pen.padMode + 1) % 3;
+                        else if (ToolBack()) pen.padMode = (pen.padMode + 2) % 3;
                         Tip("Level: every corner at the first corner's height. Sloped: a grade and a direction from the first corner. Offset: a height above (or below) the existing design under each corner.");
                         auto pair = [&](const char* name, double* v, double step, const char* tip) {
                             char b[64]; snprintf(b, sizeof b, "%s -##pd%s", name, name); if (Tool(b, false, full, &used)) *v -= step;
