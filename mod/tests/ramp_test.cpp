@@ -102,6 +102,9 @@ int main() {
     {   // the preview: each stick's change, marked versus applied, the biggest move
         std::vector<P> r = road;                          // heights 100, 99, 97, 50, 104
         Preview v = Make2(r, 0, 4);
+        const Preview reverse = Make2(r, 4, 0);
+        CHECK(Near(v.markedGrade, 4 / 60.0) && Near(reverse.markedGrade, -4 / 60.0));
+        CHECK(reverse.plan.to == v.plan.to);
         CHECK(v.ok && v.between == 3 && v.moves.size() == 3 && !v.applied);
         CHECK(Near(v.moves[0].by, (100 + 4 * 10 / 60.0) - 99) && v.moves[0].index == 1);
         CHECK(v.maxAt == 3 && Near(v.maxMove, std::fabs(50 - (100 + 4 * 50 / 60.0))));        // stick 3 is the one 53 m off

@@ -1494,6 +1494,14 @@ static void TestPenPad() {
     CHECK(r.st.pen.kind == 2 && !r.st.edit);
     r.Click(0, r.Px(5, 8));
     CHECK(r.st.pen.draft.size() == 1 && Planted(r) == nullptr);
+    r.Move(r.Px(15, 12));
+    auto& pen = r.st.pen;
+    CHECK(pen.havePadTarget && pen.built.ok && Near(pen.padTarget, pen.built.pts[2].y));
+    CHECK(pen.place.haveGround && Near(pen.place.ground - pen.padTarget, 1, 0.05));
+    pen.padMode = 1; pen.padGrade = 10; pen.padDir = 90;
+    r.Frame(2);
+    CHECK(pen.havePadTarget && Near(pen.place.ground, pen.padTarget, 0.01));
+    pen.padMode = 0;
     r.Click(0, r.Px(15, 12));
     const MapEvent* e = Planted(r);
     CHECK(e && r.Count(MapEvent::PlantMany) == 1);
@@ -1520,6 +1528,9 @@ static void TestPenPad() {
     CHECK(f.st.pen.draft.size() == 3 && Planted(f) == nullptr);
     f.Move(f.Px(4, 13));                                  // R2 #4: the readout shows the built pad, as a rectangle's does
     {
+        const auto& pen = f.st.pen;
+        CHECK(pen.havePadTarget && pen.built.ok && Near(pen.padTarget, pen.built.pts.back().y));
+        CHECK(pen.place.haveGround && pen.place.ground < pen.padTarget);
         const auto ro = mapview::PadSummary(f.st.pen, false, f.in);
         CHECK(f.st.pen.haveBuilt && f.st.pen.built.ok && ro.size() == 3);
         CHECK(ro.size() == 3 && ro[0].find("4 corners") != std::string::npos && ro[1].rfind("H ", 0) == 0 && ro[2].find("cut up to") != std::string::npos);

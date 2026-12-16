@@ -1264,7 +1264,7 @@ static int GradeHeights(const stake::Feature& ft, const std::vector<HeightTo>& t
         long a = marked ? ramp::Find(ft.pts, rm.from) : 0, b = marked ? ramp::Find(ft.pts, rm.to) : long(ft.pts.size())-1;
         if (a >= 0 && b >= 0) {
             const int step = a <= b ? 1 : -1;
-            stretches::Stretch stretch{ft.area, ft.pts[a].id, ft.pts[b].id, grade * 100 * step, "", false, {}};
+            stretches::Stretch stretch{ft.area, ft.pts[a].id, ft.pts[b].id, grade * 100, "", false, {}};
             char text[128]; const char tag = ft.name.empty() ? '?' : ft.name[0];
             snprintf(text, sizeof text, "Ramp %c%d-%c%d %+.1f %%", tag, ft.pts[a].n, tag, ft.pts[b].n, stretch.gradePct);
             stretch.label = text;
@@ -2661,15 +2661,15 @@ static bool RampRange(const stake::Feature& ft, char tag) {
     // the plan is on the map (labels beside the sticks); a stick that would move over 3 m: press again to apply
     if (!ramp::Allow(g_rampGate, ft.area, rm.from, rm.to, pv.between, pv.maxMove, NowSec())) {
         Say("Ramp %c%d to %c%d would move a stick %.2f m (the plan is on the map). Press again within 20 s to apply, or CLEAR the marks",
-            tag, ft.pts[pl.lo].n, tag, ft.pts[pl.hi].n, pv.maxMove);
+            tag, ft.pts[a].n, tag, ft.pts[b].n, pv.maxMove);
         return true;
     }
     std::vector<HeightTo> to;
     for (auto& t : pl.to) to.push_back(To(ft.area, ft.pts[t.first], t.second));
-    char lab[64]; snprintf(lab, sizeof lab, "Ramp %c%d-%c%d", tag, ft.pts[pl.lo].n, tag, ft.pts[pl.hi].n);
-    const int n = GradeHeights(ft, to, true, pl.Grade(), lab);
-    Say("%s %c%d to %c%d ramped %.2f to %.2f (%+.1f%%): %d stick(s) changed", ft.name.c_str(), tag, ft.pts[pl.lo].n, tag, ft.pts[pl.hi].n,
-        pl.y0, pl.y1, pl.Grade() * 100, n);
+    char lab[64]; snprintf(lab, sizeof lab, "Ramp %c%d-%c%d", tag, ft.pts[a].n, tag, ft.pts[b].n);
+    const int n = GradeHeights(ft, to, true, pv.markedGrade, lab);
+    Say("%s %c%d to %c%d ramped %.2f to %.2f (%+.1f%%): %d stick(s) changed", ft.name.c_str(), tag, ft.pts[a].n, tag, ft.pts[b].n,
+        ft.pts[a].y, ft.pts[b].y, pv.markedGrade * 100, n);
     return true;
 }
 
@@ -2734,7 +2734,7 @@ static void BendBankStep(size_t fi, size_t pi, bool up) {
         if (session::record) evidence::Event("bank", evidence::Object{}.Add("requested", requested).Add("applied", to).Add("id", q.id).Add("area", ft.area));
         g_bankE[BendKey(ft.area, fi, q)] = to; SaveBank();
         const double half = g_roadWidth * 0.5;
-        if (to > 0) Say("%c%d bank %.1f%%: outside edge +%.0f cm, inside -%.0f cm at %g m wide (R %.1f)", tag, q.n, to, to * half, to * half, g_roadWidth, b->R);
+        if (to > 0) Say("%c%d bank %.1f%%: outside edge +%.1f cm, inside -%.1f cm at %g m wide (R %.1f)", tag, q.n, to, to * half, to * half, g_roadWidth, b->R);
         else Say("%c%d bank 0%%: level across (bank down again: back to %s)", tag, q.n, g_speed > 0 ? "auto" : "the default");
         return;
     }
@@ -2807,7 +2807,7 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
     LoopEvent(crossed ? "on (tidied)" : "on", ft, o.size(), crossed, len);
 }
 
-static void EditKeys(bool have, const double* pos, int action = 0) {
+static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtPoll = false) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
     const bool up = action == 1 || (!action && ml->KeyPressed(MOD, "raise stake") && !ctrlDown);
     const bool down = action == 2 || (!action && ml->KeyPressed(MOD, "lower stake") && !ctrlDown);
@@ -2819,7 +2819,7 @@ static void EditKeys(bool have, const double* pos, int action = 0) {
     const bool snap = !action && ml->KeyPressed(MOD, "snap to curve") && !ctrlDown;
     const bool rup = action == 3 || (!action && ml->KeyPressed(MOD, "curve radius up"));
     const bool rdn = action == 9 || (!action && ml->KeyPressed(MOD, "curve radius down"));
-    const bool shiftDown = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+    const bool shiftDown = shiftAtPoll || (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
     const bool bup = action == 4 || (!action && ml->KeyPressed(MOD, "curve bank up") && !shiftDown);
     const bool bdn = action == 10 || (!action && ml->KeyPressed(MOD, "curve bank down") && !shiftDown);
     const bool place = !action && ml->KeyPressed(MOD, "place curve sticks");
@@ -3195,6 +3195,13 @@ static void PlaytestSettings() {
         ml->version >= 3 && ml->game_id ? ml->game_id : "", SURVEY_COMMIT);
 }
 
+static void HandleVolumesKey(bool shift, bool typingNow, bool hasDesign) {
+    // KeyPressed consumes the rising edge, including when Shift is down.
+    const bool volumesPressed = ml->KeyPressed(MOD, "volumes") && !typingNow;
+    if (volumesPressed && !shift) { if (hasDesign) VolumesKey(); else Say("Volumes: no design or sticks to measure"); }
+    else if (volumesPressed && g_volOn) { g_volDetail = !g_volDetail; Say(g_volDetail ? "Volumes: every row on the slip" : "Volumes: summary on the slip"); }
+}
+
 // Runs at the start of every frame: the loader reads the ground in that hook too (kit_cmd's `ground`), never in a tick.
 static void Update(uintptr_t site) {
     if (!site) return;
@@ -3459,7 +3466,7 @@ static void Update(uintptr_t site) {
 
     if (ml->KeyPressed(MOD, "show keys") && !typingNow) g_keysCard = !g_keysCard;
     // also with no sticks: undo puts back a Clear All or the last stick deleted
-    if (!typingNow) EditKeys(have, p); else { bool t = g_typing; g_typing = true; EditKeys(have, p); g_typing = t; }   // drain the presses
+    if (!typingNow) EditKeys(have, p, 0, shift); else { bool t = g_typing; g_typing = true; EditKeys(have, p, 0, shift); g_typing = t; }   // drain the presses
     if (ml->KeyPressed(MOD, "export design") && !shift && !typingNow) ExportDesign();
     if (ml->KeyPressed(MOD, "import design") && !shift && !typingNow) ImportKey();
     StepImport();
@@ -3470,8 +3477,7 @@ static void Update(uintptr_t site) {
         if (g_follow) { g_toldLive = g_toldBuild = g_toldNone = false; }   // PublishBlade says how many colours, or why not
         else Say("Blades follow curves: off (the game's straight lines between sticks)");
     }
-    if (ml->KeyPressed(MOD, "volumes") && !shift && !typingNow) { if (ns) VolumesKey(); else Say("Volumes: no design or sticks to measure"); }
-    else if (ml->KeyPressed(MOD, "volumes") && shift && !typingNow && g_volOn) { g_volDetail = !g_volDetail; Say(g_volDetail ? "Volumes: every row on the slip" : "Volumes: summary on the slip"); }
+    HandleVolumesKey(shift, typingNow, ns != 0);
     StepVolumes(site);
 
     struct ExLock { ExLock() { AcquireSRWLockExclusive(&g_lk); } ~ExLock() { ReleaseSRWLockExclusive(&g_lk); } } lock;   // released on any unwind (/EHa)
@@ -3532,7 +3538,7 @@ static void Update(uintptr_t site) {
                     const char* hw = how == kBankSet ? "set" : how == kBankAuto ? "auto" : "default";
                     if (e > 0) {
                         snprintf(g_hud.bendBank, sizeof g_hud.bendBank, "%.1f%% %s", e, hw);
-                        snprintf(g_hud.bendBankNote, sizeof g_hud.bendBankNote, "outside +%.0f cm at %g m", e * g_roadWidth * 0.5, g_roadWidth);
+                        snprintf(g_hud.bendBankNote, sizeof g_hud.bendBankNote, "outside +%.1f cm at %g m", e * g_roadWidth * 0.5, g_roadWidth);
                     } else snprintf(g_hud.bendBank, sizeof g_hud.bendBank, "level %s", hw);
                     const double rmin = bank::RMin(g_speed, g_eMax);
                     if (g_speed > 0 && b.R < rmin - 1e-6)

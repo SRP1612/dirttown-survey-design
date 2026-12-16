@@ -30,6 +30,17 @@ int wmain(int argc, wchar_t** argv) {
         api.ImGui = [](MLImGui*) { return 0; };
         REQUIRE(!BindImGui(&g) && !ImGui::GetCurrentContext() && !ImGuiWantsText());   // unbound again
     }
+    {
+        static int polls = 0;
+        api.KeyPressed = [](const char*, const char* key) { return int(!strcmp(key, "volumes") && ++polls == 1); };
+        g_volOn = true; g_volDetail = false;
+        HandleVolumesKey(true, false, true);
+        REQUIRE(polls == 1 && g_volOn && g_volDetail);
+        polls = 0;
+        HandleVolumesKey(true, true, true);
+        REQUIRE(polls == 1 && g_volDetail);
+        g_volOn = g_volDetail = false; api.KeyPressed = nullptr;
+    }
     Area areas[8]{};
     for (auto& a : areas) a.next = 1;
     stake::Stick sticks[] = {{0,0,0,0,0,1}, {1,0,3,3,0,2}, {2,0,6,6,0,3}, {3,0,3,3,0,4}};
@@ -169,6 +180,10 @@ int wmain(int argc, wchar_t** argv) {
             s_key = k; g_hud.msg[0] = 0; EditKeys(false, nullptr);
             REQUIRE(noBend() && strstr(g_hud.msg, "only the host") != nullptr);
         }
+        for (const char* k : {"curve bank up", "curve bank down"}) {
+            s_key = k; g_hud.msg[0] = 0; EditKeys(false, nullptr, 0, true);
+            REQUIRE(noBend() && !g_hud.msg[0]);
+        }
         s_key = nullptr; api.KeyPressed = nullptr;
         for (auto kind : {mapview::MapEvent::Radius, mapview::MapEvent::Bank}) {   // the map's selection panel
             mapview::MapEvent e; e.kind = kind; e.refs.push_back({0, bendStick.id}); e.x = 1;
@@ -184,6 +199,8 @@ int wmain(int argc, wchar_t** argv) {
         REQUIRE(g_radius.size() == 1 && g_radius.begin()->second == 12 && Exists(g_radiiFile));
         BendBankStep(0, 1, true);
         REQUIRE(g_bankE.size() == 1 && Exists(bankFile));
+        BendBankStep(0, 1, true); BendBankStep(0, 1, true);
+        REQUIRE(strstr(g_hud.msg, "outside edge +4.5 cm, inside -4.5 cm") != nullptr);
         g_importBusy = true;                                   // mid import: refused like every other edit
         BendRadiusStep(0, 1, true);
         REQUIRE(g_radius.begin()->second == 12 && strstr(g_hud.msg, "imported") != nullptr);

@@ -97,6 +97,7 @@
 #include <vector>
 #include "imgui.h"
 #include "paper.h"
+#include "word_wrap.h"
 #include "stakeout.h"
 #include "align.h"
 #include "bank.h"
@@ -280,6 +281,8 @@ struct Pen {
     bool cursor = false;                                 // the cursor is on the map
     std::vector<dtools::SnapCandidate> cands;            // ranked; the plain cursor point last
     int picked = -1;                                     // index of the one in use
+    double padTarget = 0;
+    bool havePadTarget = false;
     dtools::Placement place;                             // the next point with the locks applied
     bool ok = false; std::string why;                    // may it go in; if not, why
     std::vector<dtools::PlantPoint> preview;             // a pad's corners as they would be planted (heights set), when buildable
@@ -1273,13 +1276,21 @@ inline void DrawContours(ImDrawList* dl, const std::vector<contour::Seg>& segs, 
 }
 
 // a tooltip on the paper's colours (the last item, hovered a moment; disabled items too)
+inline std::string WrappedText(const char* text, float width) {
+    std::string result;
+    for (const auto& line : wordwrap::BreakFit(text, width, [](const std::string& s) { return ImGui::CalcTextSize(s.c_str()).x; })) {
+        if (!result.empty()) result += '\n';
+        result += line;
+    }
+    return result;
+}
 inline void TipNow(const char* t) {
     ImGui::PushStyleColor(ImGuiCol_PopupBg, ImGui::ColorConvertU32ToFloat4(paper::kPaper));
     ImGui::PushStyleColor(ImGuiCol_Border, ImGui::ColorConvertU32ToFloat4(paper::kInk));
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(paper::kInk));
     {
         paper::Font f(paper::fLabel, paper::kSmall);
-        if (ImGui::BeginTooltip()) { ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28); ImGui::TextUnformatted(t); ImGui::PopTextWrapPos(); ImGui::EndTooltip(); }
+        if (ImGui::BeginTooltip()) { ImGui::TextUnformatted(WrappedText(t, ImGui::GetFontSize() * 28).c_str()); ImGui::EndTooltip(); }
     }
     ImGui::PopStyleColor(3);
 }
@@ -1322,6 +1333,13 @@ inline float ToolLabelW() {                                // the label column: 
     for (const char* t : {"SHARE", "GROUND", "DESIGN", "CUT/FILL", "VEHICLE", "OPACITY"}) w = std::max(w, ImGui::CalcTextSize(t).x);
     return std::ceil(w) + 10 * paper::S();
 }
+// The loader draws paper buttons directly with opaque ink, bypassing ImGui's disabled alpha.
+inline bool MapButton(const char* label, ImVec2 size, bool on, float fontSize, float height) {
+    const bool hit = paper::Button(label, size, on, fontSize, height);
+    if (ImGui::GetItemFlags() & ImGuiItemFlags_Disabled)
+        ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), paper::Col(paper::kPaper, 0.60f));
+    return hit;
+}
 inline bool Tool(const char* label, bool on, float full, float* used, const char* minW = nullptr, bool newRow = false) {
     const float k = paper::S(), gap = 5 * k, w = std::max(paper::ButtonW(label), minW ? paper::ButtonW(minW) : 0.f);
     if (*used > 0 && !newRow && *used + gap + w <= full) { ImGui::SameLine(0, gap); *used += gap + w; }
@@ -1330,7 +1348,7 @@ inline bool Tool(const char* label, bool on, float full, float* used, const char
         if (ind > 0) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ind);
         *used = ind + w;
     }
-    return paper::Button(label, ImVec2(w, 0), on, paper::kCaps, std::floor(26 * k));
+    return MapButton(label, ImVec2(w, 0), on, paper::kCaps, std::floor(26 * k));
 }
 // the last toolbar button was right-clicked: a cycling button steps back (left-click steps forward)
 inline bool ToolBack() { return ImGui::IsItemHovered() && ImGui::IsMouseReleased(1); }
@@ -1520,7 +1538,7 @@ inline bool Step(const char* label, float w, bool* first, bool off = false) {
     if (!*first) ImGui::SameLine(0, 4 * k);
     *first = false;
     ImGui::BeginDisabled(off);
-    const bool hit = paper::Button(label, ImVec2(w, 0), false, paper::kCaps, std::floor(24 * k));
+    const bool hit = MapButton(label, ImVec2(w, 0), false, paper::kCaps, std::floor(24 * k));
     ImGui::EndDisabled();
     return hit;
 }
@@ -1655,7 +1673,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     using namespace dtools;
     Pen& pen = st.pen;
     pen.cands.clear(); pen.picked = -1; pen.place = Placement(); pen.ok = false; pen.why.clear(); pen.preview.clear();
-    pen.haveBuilt = false; pen.built = Built(); pen.cursor = pi.cursor;
+    pen.havePadTarget = false; pen.haveBuilt = false; pen.built = Built(); pen.cursor = pi.cursor;
     if (pen.kind == 0) { pen.draft.clear(); return; }
     static const stake::Design kNone;
     const stake::Design& d = in.design ? *in.design : kNone;
@@ -1756,6 +1774,11 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     pen.picked = int(sc - pen.cands.data());
     const Locks lk = rect ? Locks() : pen.locks;
     pen.place = Place(from, sc->x, sc->z, sc->y, lk, c.ground);
+    // Keep the raw point for locks and planting. The pad mode determines the actual corner elevation.
+    if (!road) {
+        const PlantPoint cursor{pen.place.x, pen.place.z, pen.place.y};
+        pen.padTarget = PadHeightAt(elev(pen.draft.empty() ? cursor : pen.draft.front()), cursor.x, cursor.z, &pen.havePadTarget);
+    }
     pen.seen = pen.place; pen.haveSeen = true; pen.seenDraft = pen.draft.size();
     pen.ok = sc->valid; pen.why = sc->why;
     if (!SnapHolds(*sc, pen.place)) {                              // the locks pulled the point off its snap: no join is claimed, judge it as a free point
@@ -2458,7 +2481,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 dl->AddRectFilled(a,b,IM_COL32(255,252,235,255)); dl->AddRect(a,b,IM_COL32(70,60,45,255));
                 if (in.stretches) for (const auto& stretch : *in.stretches) if (stretch.area==in.profileArea) {
                     double x0=-1,x1=-1;
-                    if(profile::StretchSpan(*road, stretch.fromId, stretch.toId, &x0, &x1)) { float left=px(std::min(x0,x1),lo).x, right=px(std::max(x0,x1),lo).x; ImU32 col=stretch.edited?IM_COL32(220,130,30,90):IM_COL32(40,150,70,70); dl->AddRectFilled(ImVec2(left,a.y),ImVec2(right,b.y),col); std::string label=stretch.label+(stretch.edited?" (edited since)":""); dl->AddText(ImVec2(left,a.y+2*k),IM_COL32(70,55,30,255),label.c_str()); }
+                    if(profile::StretchSpan(*road, stretch.fromId, stretch.toId, &x0, &x1)) { float left=px(std::min(x0,x1),lo).x, right=px(std::max(x0,x1),lo).x; ImU32 col=stretch.edited?IM_COL32(220,130,30,90):IM_COL32(40,150,70,70); dl->AddRectFilled(ImVec2(left,a.y),ImVec2(right,b.y),col); std::string label=stretch.label+(stretch.edited?" (history: edited since)":""); dl->AddText(ImVec2(left,a.y+2*k),IM_COL32(70,55,30,255),label.c_str()); }
                 }
                 for (size_t i=1; i<road->samples.size(); ++i) {
                     const auto& u=road->samples[i-1]; const auto& v=road->samples[i];
@@ -3260,7 +3283,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             long i0=ramp::Find(road.pts,stretch.fromId), i1=ramp::Find(road.pts,stretch.toId); if(i0<0 || i1<0) continue;
             size_t lo=size_t(std::min(i0,i1)), hi=size_t(std::max(i0,i1)); ImU32 color=stretch.edited?IM_COL32(225,125,25,255):IM_COL32(35,145,65,255); ImVec2 mid(0,0); int count=0;
             for(size_t i=lo;i<hi;i++) { ImVec2 p0=P(road.pts[i].x,road.pts[i].z), p1=P(road.pts[i+1].x,road.pts[i+1].z); if(Outside(p0,p1,a,b)) continue; if(stretch.edited) Dashed(dl,p0,p1,color,Px(4),9*k,6*k); else dl->AddLine(p0,p1,color,Px(4)); mid.x+=p0.x;mid.y+=p0.y;count++; }
-            if(count) { mid.x/=count;mid.y/=count; std::string label=stretch.label+(stretch.edited?" (edited since)":""); Tag(dl,mid,color,label.c_str(),taken,true); }
+            if(count) { mid.x/=count;mid.y/=count; std::string label=stretch.label+(stretch.edited?" (history: edited since)":""); Tag(dl,mid,color,label.c_str(),taken,true); }
         } }
 
         if (const stake::Feature* rf = ramp::Any(st.ramp) ? RampRoad(in, st.ramp) : rvRoad) {   // the ramp range
@@ -3304,10 +3327,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (both && rv.ok && midN) {                   // one line at the middle of the stretch: its state
                 mid.x /= float(midN); mid.y /= float(midN);
                 char t[96];
-                if (applied) snprintf(t, sizeof t, "applied %+.1f%%  heights read back", rv.plan.Grade() * 100);
+                if (applied) snprintf(t, sizeof t, "applied %+.1f%%  FROM to TO", rv.markedGrade * 100);
                 else if (rampBig && in.rampArmed) snprintf(t, sizeof t, "biggest change %.2f m: press %s again to apply", rv.maxMove, in.keyRamp);
-                else if (rampBig) snprintf(t, sizeof t, "marked %+.1f%%, biggest change %.2f m: press %s to see the plan", rv.plan.Grade() * 100, rv.maxMove, in.keyRamp);
-                else snprintf(t, sizeof t, "marked %+.1f%%: press %s to ramp", rv.plan.Grade() * 100, in.keyRamp);
+                else if (rampBig) snprintf(t, sizeof t, "marked %+.1f%%, biggest change %.2f m: press %s to see the plan", rv.markedGrade * 100, rv.maxMove, in.keyRamp);
+                else snprintf(t, sizeof t, "marked %+.1f%%: press %s to ramp", rv.markedGrade * 100, in.keyRamp);
                 if (applied) CheckMark(dl, ImVec2(mid.x, mid.y - 22 * k), 8 * k, band, Px(3.5f));
                 Tag(dl, ImVec2(mid.x - 70 * k, mid.y - (applied ? 12 : 16) * k + (applied ? 0 : 0)), band, t, taken, true);
             }
@@ -3907,10 +3930,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             const char* st1 = rv.applied ? "applied  (check)" : rampBig ? "marked: big change" : "marked, not applied";
                             label("RAMP", rvWhole ? "whole road" : st1);
                             char t[200];
-                            if (rv.applied) snprintf(t, sizeof t, "%+.1f%% over %.1f m; every stick between within %.1f cm of the line (read back from the game).", rv.plan.Grade() * 100, rv.plan.len, rv.maxErr * 100);
-                            else snprintf(t, sizeof t, "%+.1f%% over %.1f m: %zu stick%s would move, the most by %.2f m.%s", rv.plan.Grade() * 100, rv.plan.len, rv.moves.size(), rv.moves.size() == 1 ? "" : "s", rv.maxMove,
+                            if (rv.applied) snprintf(t, sizeof t, "%+.1f%% over %.1f m; every stick between within %.1f cm of the line (read back from the game).", rv.markedGrade * 100, rv.plan.len, rv.maxErr * 100);
+                            else snprintf(t, sizeof t, "%+.1f%% over %.1f m: %zu stick%s would move, the most by %.2f m.%s", rv.markedGrade * 100, rv.plan.len, rv.moves.size(), rv.moves.size() == 1 ? "" : "s", rv.maxMove,
                                           rampBig ? (in.rampArmed ? " Press APPLY (or the ramp key) again to apply." : " Over 3 m: the first press only shows the plan.") : "");
-                            Note(t);
+                            {
+                                Font font(fLabel, kSmall);
+                                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "%s", WrappedText(t, ImGui::GetContentRegionAvail().x).c_str());
+                            }
                             first = true;
                             ImGui::BeginDisabled(rv.applied);
                             char al[48]; snprintf(al, sizeof al, rampBig && in.rampArmed ? "Sure? apply ramp##ra" : "Apply ramp##ra");
@@ -4030,7 +4056,16 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (std::isfinite(sc.angleDeg)) { snprintf(tx, sizeof tx, "meets at %.0f deg", sc.angleDeg); lines.push_back({tx, kInk}); }
                 if (!pen.ok) lines.push_back({"REFUSED: " + (pen.why.empty() ? std::string("cannot go there") : pen.why), bad});
                 const dtools::Placement& pl = pen.place;
-                if (road || !rect) {
+                if (!road) {
+                    if (!rect && pl.haveFrom) {
+                        snprintf(tx, sizeof tx, "L %.2f m  B %03.0f deg", pl.length, pl.bearing);
+                        lines.push_back({tx, kInk});
+                    }
+                    if (pen.havePadTarget) snprintf(tx, sizeof tx, "Corner H %.2f", pen.padTarget);
+                    else snprintf(tx, sizeof tx, "No design height at corner");
+                    lines.push_back({tx, kInk});
+                    for (const auto& summary : PadSummary(pen, rect, in)) lines.push_back({summary, kInk});
+                } else {
                     if (pl.haveFrom) {
                         snprintf(tx, sizeof tx, "L %.2f m%s  B %03.0f deg%s", pl.length, pen.locks.length ? " (lock)" : "", pl.bearing, pen.locks.bearing ? " (lock)" : "");
                         lines.push_back({tx, kInk});
@@ -4040,15 +4075,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         snprintf(tx, sizeof tx, "H %.2f%s", pl.y, pen.locks.elev ? " (lock)" : "");
                         lines.push_back({tx, kInk});
                     }
-                    if (!road) for (auto& s2 : PadSummary(pen, rect, in)) lines.push_back({s2, kInk});   // a freeform pad: its built heights, cut / fill (R2 #4)
-                } else if (!PadSummary(pen, rect, in).empty()) {
-                    for (auto& s2 : PadSummary(pen, rect, in)) lines.push_back({s2, kInk});
-                } else if (rect) {
-                    snprintf(tx, sizeof tx, "H %.2f  (first corner)", pl.y); lines.push_back({tx, kInk});
                 }
-                if (pl.haveGround) {
-                    if (std::fabs(pl.cutFill) < 0.005) snprintf(tx, sizeof tx, "ground %.2f  on grade", pl.ground);
-                    else snprintf(tx, sizeof tx, "ground %.2f  %s %.2f m", pl.ground, pl.cutFill > 0 ? "CUT" : "FILL", std::fabs(pl.cutFill));
+                if (pl.haveGround && (road || pen.havePadTarget)) {
+                    const double delta = road ? pl.cutFill : pl.ground - pen.padTarget;
+                    if (std::fabs(delta) < 0.005) snprintf(tx, sizeof tx, "ground %.2f  on grade", pl.ground);
+                    else snprintf(tx, sizeof tx, "ground %.2f  %s %.2f m", pl.ground, delta > 0 ? "CUT" : "FILL", std::fabs(delta));
                     lines.push_back({tx, kInk});
                 }
                 float y = t.y + 16 * k;
@@ -4180,7 +4211,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 if (ramp::Any(st.ramp)) {                  // the ramp range says what the ramp key will do
                     const stake::Feature* rf = RampRoad(in, st.ramp);
-                    if (ramp::Full(st.ramp) && rv.ok && rv.applied) snprintf(state, sizeof state, "RAMP %s to %s: applied, %+.1f%% (heights read back from the game)", RampName(rf, st.ramp.from).c_str(), RampName(rf, st.ramp.to).c_str(), rv.plan.Grade() * 100);
+                    if (ramp::Full(st.ramp) && rv.ok && rv.applied) snprintf(state, sizeof state, "RAMP %s to %s: applied, %+.1f%% (heights read back from the game)", RampName(rf, st.ramp.from).c_str(), RampName(rf, st.ramp.to).c_str(), rv.markedGrade * 100);
                     else if (ramp::Full(st.ramp) && rv.ok && rampBig) snprintf(state, sizeof state, "RAMP %s to %s: would move a stick %.2f m - %s", RampName(rf, st.ramp.from).c_str(), RampName(rf, st.ramp.to).c_str(), rv.maxMove,
                                                                            in.rampArmed ? "press the ramp key or APPLY again to apply" : "the first press shows the plan");
                     else if (ramp::Full(st.ramp)) snprintf(state, sizeof state, "RAMP %s to %s: marked, not applied - %s or APPLY grades the sticks between", RampName(rf, st.ramp.from).c_str(), RampName(rf, st.ramp.to).c_str(), in.keyRamp);

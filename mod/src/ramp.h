@@ -110,6 +110,7 @@ struct Change { size_t index; double to, by; };           // a road stick (index
 struct Preview {
     bool ok = false; const char* why = "";
     Plan plan;
+    double markedGrade = 0;   // FROM to TO. The plan itself always runs in road order.
     std::vector<Change> moves;                            // the sticks the ramp would move (|by| >= kShowMin)
     double maxMove = 0;                                   // the biggest |by| over every stick between the ends
     size_t maxAt = 0;                                     // ... and where
@@ -122,6 +123,7 @@ template <class Pt> Preview Make2(const std::vector<Pt>& pts, size_t i, size_t j
     Preview v;
     v.plan = Make(pts, i, j);
     if (!v.plan.ok) { v.why = v.plan.why; return v; }
+    v.markedGrade = i > j ? -v.plan.Grade() : v.plan.Grade();
     v.ok = true; v.between = v.plan.to.size();
     for (const auto& t : v.plan.to) {
         const double by = t.second - pts[t.first].y;
