@@ -67,6 +67,13 @@ int main() {
         assert(BreakLines("", 10, chars).empty() && BreakLines("   ", 10, chars).empty());
         assert(BreakLines("  two  spaces ", 40, chars).size() == 1 && BreakLines("  two  spaces ", 40, chars)[0] == "two spaces");
     }
+    {
+        auto chars = [](const std::string& t) { return float(t.size()); };
+        const auto lines = BreakFit("N -173.320 longword", 4, chars);
+        assert(lines.size() == 4 && lines[0] == "N" && lines[1] == "-173.320" && lines[2] == "long" && lines[3] == "word");
+        const auto words = BreakFit("game's straight lines", 12, chars);
+        assert(words.size() == 3 && words[0] == "game's" && words[1] == "straight" && words[2] == "lines");
+    }
     std::puts("test_guide_test: ok");
     return 0;
 }

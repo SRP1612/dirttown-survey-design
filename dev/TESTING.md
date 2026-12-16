@@ -1142,3 +1142,10 @@ The mod's pad triangulation (map, volumes, bake check) now inserts the sticks so
       is not known; record which).
 - [ ] PO-4. (Only if a dev tool for it exists by then; none does yet.) Read the game's pad cache +0x00 (triangles,
       indices into the area's stick vector) for the PO-1 / PO-2 pads and compare with the mod's triangles.
+
+
+## Text fit checks
+
+- TF-1: At 2560x1369, check the slip curves reason, coordinates and stale/clipped volume notes wrap at word boundaries and numbers stay whole.
+- TF-2: Select an endpoint road stick; confirm the no-bend message fits the selection card. Check the other card labels and notes.
+- TF-3: Hover PROFILE and CHECK DESIGN with each panel closed and open; confirm open panels and the EDIT row are unobscured, and other tooltips still appear.

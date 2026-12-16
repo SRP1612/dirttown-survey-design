@@ -167,6 +167,28 @@ template <class Measure> std::vector<std::string> BreakLines(const std::string& 
     return out;
 }
 
+// Slip variant: split an oversized word only when necessary, keeping numbers intact.
+template <class Measure> std::vector<std::string> BreakFit(const std::string& text, float width, Measure measure) {
+    std::vector<std::string> out;
+    for (const auto& line : BreakLines(text, width, measure)) {
+        bool number = false;
+        for (char c : line) if (c >= '0' && c <= '9') number = true;
+        if (number || measure(line) <= width) { out.push_back(line); continue; }
+        size_t start = 0;
+        while (start < line.size()) {
+            size_t end = start, fit = start;
+            while (end < line.size()) {
+                ++end;
+                while (end < line.size() && (static_cast<unsigned char>(line[end]) & 0xc0) == 0x80) ++end;
+                if (measure(line.substr(start, end - start)) > width && fit > start) break;
+                fit = end;
+            }
+            out.push_back(line.substr(start, fit - start)); start = fit;
+        }
+    }
+    return out;
+}
+
 #ifndef TESTGUIDE_NO_UI
 namespace detail {
 // one paragraph in a face, size and colour, wrapped to the sheet's width by BreakLines
