@@ -261,6 +261,17 @@ int main() {
     }
 
     {
+        Begin("completion before any digging is the share of cells already within tolerance (QS-3)");
+        stake::Design d; d.f = {Rect("pad", 0, 0, 2, 2, 10)};
+        vol::Params p; p.cell = 0.5; p.tolerance = 0.10; p.remaining = true;
+        vol::Job j; j.Start(d, p);
+        auto ground = [](float x, float, float* y) { *y = x < 0.5f ? 10.05f : 12.0f; return true; };   // one column of four of cells is within 10 cm
+        while (j.Running()) j.Step(ground, 1000);
+        Check("undug: completion = within-tolerance share", j.Result().total.cells == 16 && std::fabs(j.Result().total.Completion() - 25.0) < 0.001);
+        End();
+    }
+
+    {
         // Surface::At is the reference; PrepareRow + AtRow (the map overlay's row-filtered path) must give the same
         // bool, feature, slope, y, out, the same ground reads (x, z in order) and the same exact reads.
         Begin("row-filtered AtRow == At: pads, roads, ties, rounded ends, ground, slopes, exact, boundaries");

@@ -1142,3 +1142,16 @@ The mod's pad triangulation (map, volumes, bake check) now inserts the sticks so
       is not known; record which).
 - [ ] PO-4. (Only if a dev tool for it exists by then; none does yet.) Read the game's pad cache +0x00 (triangles,
       indices into the area's stick vector) for the PO-1 / PO-2 pads and compare with the mod's triangles.
+
+## Wave 9: quantities and status (branch `w9/qty-status`; built + unit-tested, not yet tried in game)
+
+- [ ] QS-1. **Refresh with volumes off.** With volumes off, map QUANTITIES > Refresh quantities turns volumes on and
+      starts measuring ("Volumes: measuring cut and fill..."), no "not refreshed" refusal.
+- [ ] QS-2. **Tolerance steps are quiet.** With volumes off, click Tolerance (and right-click) several times: no toast
+      and no modloader.log "Volumes: not refreshed" lines. With volumes on, the numbers update. The refusal text appears
+      only when the Refresh button is clicked while the original is still being measured, once per click.
+- [ ] QS-3. **COMPLETE wording.** Before digging, the slip reads `COMPLETE 3.9 % within tolerance (missing x %)`: the
+      share of cells already within the tolerance of the design.
+- [ ] QS-4. **Stale "No stake selected".** Press the clear key with nothing selected: no toast. Clear a selected stake
+      (toast shows), then select one at once (STAKEOUT or radial menu): the footer note disappears and never shows next to
+      a selected stake.

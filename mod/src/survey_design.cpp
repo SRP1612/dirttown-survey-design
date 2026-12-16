@@ -3536,6 +3536,7 @@ static void Update(uintptr_t site) {
       if (any && (!s_any || s_rev != g_egRev || s_y != gr.y.data() || s_n != gr.y.size())) { s_cover = float(gr.Coverage()); s_rev = g_egRev; s_y = gr.y.data(); s_n = gr.y.size(); }
       s_any = any;
       g_hud.egCover = any ? s_cover : -1.f; g_hud.egW = any ? float(gr.Bounds().Width()) : 0; g_hud.egD = any ? float(gr.Bounds().Depth()) : 0; }
+    if (g_stake != kNoStake && !strcmp(g_hud.msg, "No stake selected")) g_hud.msgUntil = 0;   // a stake got selected since: the note is stale
     g_hud.vol = !g_volOn ? 0 : (g_vol.Running() || g_volCurrent.Running() || g_volOrigWait) ? 1 : 2; g_hud.volProg = g_vol.Progress(); g_hud.volFeatOn = false;
     if (g_volOn) {
         const auto& r = g_vol.Result();
@@ -4472,10 +4473,12 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         mapview::Draw(g_map, in, &g_mapOpen);
         SaveMapWindow();
         if (g_map.refreshVolumes) {
-            g_map.refreshVolumes = false;
-            if (g_volOn && DesignSig() == g_volSig) { g_volParams.tolerance = g_map.tolerance; g_volCurrent.Start(g_proj.d, g_volParams); }
-            else if (g_volOn && !g_vol.Running() && !g_volOrigWait) VolumesKey();   // the design changed since: measure both again (the key's own restart)
-            else Say("Volumes: not refreshed (%s)", g_volOn ? "still measuring the original, or the design changed meanwhile" : "volumes are off: press the volumes key");
+            const bool explicitClick = g_map.refreshExplicit;   // a tolerance change refreshes quietly; only the button speaks
+            g_map.refreshVolumes = g_map.refreshExplicit = false;
+            if (!g_volOn) { if (explicitClick) VolumesKey(); }   // off: the button turns volumes on and measures; a tolerance step with volumes off does nothing
+            else if (DesignSig() == g_volSig) { g_volParams.tolerance = g_map.tolerance; g_volCurrent.Start(g_proj.d, g_volParams); }
+            else if (!g_vol.Running() && !g_volOrigWait) VolumesKey();   // the design changed since: measure both again (the key's own restart)
+            else if (explicitClick) Say("Volumes: not refreshed (still measuring the original, or the design changed meanwhile)");
         }
         for (const mapview::MapEvent& e : g_map.events) MapEdit(e);
     } else if (g_map.edit || g_map.moveAll) mapview::LeaveEdit(g_map);   // closed by the key or a new site: EDIT off too
@@ -4622,7 +4625,7 @@ static void FirstPerson(uintptr_t site) {
         }
         return false;
     };
-    if (enabled && clear) { g_stake = kNoStake; g_pickArea = -1; Say("No stake selected"); }
+    if (enabled && clear) { const bool had = g_stake != kNoStake; g_stake = kNoStake; g_pickArea = -1; if (had) Say("No stake selected"); }   // say it only when a stake was cleared
     int sector = -1;
     if (g_fpOpen) {
         const float dx = io.MousePos.x-g_fpCentre.x, dy = io.MousePos.y-g_fpCentre.y;
@@ -4858,7 +4861,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             const double net = h.cut - h.fill;
             snprintf(v, sizeof v, "%+.0f %s %s", VolU(net), VolUnit(), net > 0.5 ? "spare" : net < -0.5 ? "short" : "");
             Row(dl, "ORIGINAL NET", v);
-            if (h.vol == 2) { const auto& c = g_volCurrent.Result().total; snprintf(v, sizeof v, "cut %.0f fill %.0f %s", VolU(c.cut), VolU(c.fill), VolUnit()); Row(dl, "REMAINING", v); snprintf(v, sizeof v, "%.1f %% (missing %.1f %%)", c.Completion(), c.MissingPercent()); Row(dl, "COMPLETE", v); }
+            if (h.vol == 2) { const auto& c = g_volCurrent.Result().total; snprintf(v, sizeof v, "cut %.0f fill %.0f %s", VolU(c.cut), VolU(c.fill), VolUnit()); Row(dl, "REMAINING", v); snprintf(v, sizeof v, "%.1f %% within tolerance (missing %.1f %%)", c.Completion(), c.MissingPercent()); Row(dl, "COMPLETE", v); }
             if (h.volFeatOn) { snprintf(v, sizeof v, "cut %.0f  fill %.0f %s", VolU(h.fcut), VolU(h.ffill), VolUnit()); Row(dl, h.volFeat, v); }
             if (h.volMissing) { char w[96]; snprintf(w, sizeof w, "%zu cells had no ground reading (off the map?)", h.volMissing); Note(w); }
             if (h.volClipped) { char w[96]; snprintf(w, sizeof w, "side slopes cut off at %g m (%zu cells): more earthwork past that", g_slopeReach, h.volClipped); Note(w); }
