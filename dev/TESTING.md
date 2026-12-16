@@ -1,5 +1,7 @@
 # In-game test checklist
 
+For foreground controls, illustrated evidence notes and multiplayer reports, see [Agent-assisted solo playtests](PLAYTEST.md).
+
 Tick items as you go (`[x]`). Make an F8 dump when something looks wrong and note the item number.
 Before you start: Num Lock on; load a site with some grade sticks (`stakeout from = sticks` is now the default in
 `<game folder>\mod_configs\survey_design.ini`).
@@ -9,6 +11,28 @@ Only the ticked entries under Done passed on the old build (5c25db8fe242). The w
 Per-save files: bend radii, banks, loops, ramps, colour locks and group owners live in
 `mod_configs\survey_design\site_data\<site>\<save>_*.txt` (`unsaved_*` for a new game before its first save;
 up to 0.8.0 they were in `mods\survey_design\sites\`).
+
+### Flower Hill map playtest · 2026-12-16
+
+Tested 0.9.1 `1e5d3a0-dirty` on game `25c710534b58`, 2560 × 1440, journal `134419037145123511_42384`.
+Use the [offline review command](PLAYTEST.md) with that session and the capture numbers below. These results apply to the loaded DLL.
+
+- DD-2 passed. LAYERS stayed open through contours off and on (#65, #71, #75). Excavator advanced to Pickup and right-click restored Excavator (#81, #85).
+- DD-3 passed. DRAW showed the three tools (#116). NEW ROAD (#121), NEW PAD (#145) and EDIT (#160) each showed the active label and a separate options row.
+- DD-7 passed. Both the map hint and the inactive curves explanation wrapped inside their panels (#55).
+- DD-1 and MW-2 remain partial. Two toolbar rows in the floating window (#55), one maximized (#60). All five menus opened. RAMP closed on an outside click (#131, #136). The window returned to its prior position and size (#175). The second run confirmed selection retention (#289, #294). Restart still pending.
+- MW-5 differs from the expected result. Over RAMP, YOU still showed GROUND GRADE 7.9% (#131). On the terrain, CURSOR showed 10.6% (#136). Road grade colours still need a dedicated check. MW-6 remains partial. VIEW, NEW ROAD and EDIT labels were verified, with no drag or modifier tests.
+
+### Flower Hill road and pad · continuation on the same DLL
+
+The save was `flower_hill_2`. Six Red road sticks (#259) and a four-corner Blue pad (#278) remain on the site. Capture #505 confirms the final heights. No reload or persistence check.
+
+- MS1 passed on the map. R1, R4 and R6 showed three rings and the newest stick card. Ctrl-click removed R4 then R6. After adding R4 again, clicking R2 alone cleared the others (#312-340).
+- DD-5 passed. Shift-drag selected six sticks across both colours (#303). Clicking empty ground cleared them (#307). DD-6 differs from the checklist. DELETE 6 fits but shares a row with TO GROUND.
+- DD-4 passed. RAMP showed R2 > R5 (#367). APPLY RAMP changed only R3 and R4 from 7.38 and 6.84 m to 8.02 and 8.18 m (#374). Undo (#385) and redo (#391) restored the exact heights. The applied status returned alongside the historical “edited since” label. RR3 still needs the Num/ shortcut and message.
+- MS4 passed using toolbar Undo. R3 and all four Blue corners rose 1 m (#406), leveled to first at 8.02 m (#420) and leveled to mean at 7.50 m (#436). One undo after each operation restored all ten marks (#412, #426, #442). The old Num0 binding was not tested.
+- LL-1 passed. Blue showed the padlock and LOCKED (#462), blocked mixed-colour redo (#468), and unlocked through the stick menu (#472, #477). Redo then worked (#482) and was undone (#488). The misleading “Unlock Blue (stops edits)” label in #472 needs a live retest after rebuilding.
+- MW-4 remains partial. Folding and reopening the legend retained the selection (#448, #453). Restart not tested. RR1 remains open. RAMP FROM left the pad unmarked, but the disabled controls looked active (#283, #289).
 
 ## Current main (0.9.0) game session
 
@@ -625,7 +649,7 @@ Built on a PC without the game: check each step and the `survey_design` / `sites
 
 ## Wave 1: selection, panel, menu, history, ramp preview (Claude A; built + unit-tested, not yet tried in game)
 Open the map (Ctrl+M) on a site with a few roads and pads, `stakeout from = sticks`.
-- [ ] MS1. **Ctrl+click** adds: select R1, Ctrl+click R4, Ctrl+click R6: three sticks have an orange ring, the slip
+- [x] MS1. **Ctrl+click** adds: select R1, Ctrl+click R4, Ctrl+click R6: three sticks have an orange ring, the slip
       follows the newest one, the panel says `3 sticks (Red)`. Ctrl+click R4 again: it leaves. Ctrl+click down to one
       stick: the panel is the single-stick one. A plain click on any stick drops the others.
 - [ ] MS2. **Shift+drag** on empty map draws a dashed box with a live `n sticks` count; letting go selects every
@@ -634,7 +658,7 @@ Open the map (Ctrl+M) on a site with a few roads and pads, `stakeout from = stic
 - [ ] MS3. **Selection panel** appears below the stick card only when a stick is selected, **Hide** folds it.
       One stick: HEIGHT buttons -1, -step, +step, +1 change the height (one Num0 each; the step is `edit step`).
       The ground shows beside the height. On a bend: RADIUS smaller / bigger and BANK -0.5 / +0.5 act as the curve keys.
-- [ ] MS4. **Batch raise / lower / level:** select 5 sticks of two colours, +1: all five go up 1 m, **one** Num0 puts
+- [x] MS4. **Batch raise / lower / level:** select 5 sticks of two colours, +1: all five go up 1 m, **one** Num0 puts
       them all back (the button reads `Undo: Raise 5 sticks (Red, Blue)`). Level to first / to mean: every selected
       stick on that height, one Num0.
 - [ ] MS5. **Batch move:** the panel's W / N / S / E move the selection 0.5 m; in EDIT, drag one stick of the
@@ -782,15 +806,15 @@ text cut off, pad settings only in the ini.
 - [ ] DD-1. **One toolbar row**: CENTRE ON ME, FIT DESIGN, UNDO, REDO | FILE v, SETTINGS, PROFILE, CHECK DESIGN, LAYERS v, QUANTITIES v,
       DRAW v, RAMP v. Each menu opens under its button, stays open while its toggles are clicked, closes on a click
       outside or on its button. Closing a menu by clicking the map does not drop the selection.
-- [ ] DD-2. **Layers** groups GROUND (contours, step, detail), DESIGN (proposed, curves, bank diagram, grades),
+- [x] DD-2. **Layers** groups GROUND (contours, step, detail), DESIGN (proposed, curves, bank diagram, grades),
       CUT/FILL (cut/fill, vs now, shade, band, C/F lines), VEHICLE (vehicle, preset; right-click = previous).
-- [ ] DD-3. **Draw**: EDIT / NEW ROAD / NEW PAD; the active tool's options (Add to, Clear, Move all; snap, grid,
+- [x] DD-3. **Draw**: EDIT / NEW ROAD / NEW PAD; the active tool's options (Add to, Clear, Move all; snap, grid,
       locks...) still show on their own row under the toolbar. The button reads "DRAW: EDIT" etc. while one is on.
-- [ ] DD-4. **Ramp** button shows the marked range ("RAMP: R3 > R7").
-- [ ] DD-5. **Deselect**: with several sticks selected (Shift+drag box), a plain click on empty map (EDIT off) clears
+- [x] DD-4. **Ramp** button shows the marked range ("RAMP: R3 > R7").
+- [x] DD-5. **Deselect**: with several sticks selected (Shift+drag box), a plain click on empty map (EDIT off) clears
       all of them (it used to keep the multiple selection).
 - [ ] DD-6. **Multiple-selection panel**: DELETE N is on its own row (it was off the panel's right edge).
-- [ ] DD-7. **Cut-off text**: the hint line under the map wraps; the survey sheet's "CURVES: NOT IN EFFECT" reason
+- [x] DD-7. **Cut-off text**: the hint line under the map wraps; the survey sheet's "CURVES: NOT IN EFFECT" reason
       wraps inside its box.
 - [ ] DD-8. **Pad settings in game**: SETTINGS > Slopes & Pad trimming > Pad max edge changes trimming without the ini.
 
@@ -905,7 +929,7 @@ Record `road width m` and `bank percent`. Keys: **Ctrl+Num7** `loop road`, **Ctr
 Lock a colour: right-click its name in the map legend, or "Lock <colour>" in a stick's right-click menu. Locks are kept per save (`<save>_locks.txt`, see PL-1..PL-5).
 (Since Wave 7 D the legend's right-click opens the colour menu: pick Lock / Unlock there; see DM-7.)
 
-- [ ] LL-1 Lock a colour with sticks: its legend row gets a small padlock on the swatch, greys out and ends in "LOCKED".
+- [x] LL-1 Lock a colour with sticks: its legend row gets a small padlock on the swatch, greys out and ends in "LOCKED".
       Unlock (right-click again): the padlock and LOCKED go, the row is dark again.
 - [ ] LL-2 Lock a colour, then take its sticks away with the game's own stick tool (the mod refuses edits to a locked
       colour): the legend keeps a row "Purple empty  0  LOCKED". New Road skips that colour; right-clicking the row

@@ -1,0 +1,39 @@
+﻿# Agent-assisted solo playtests
+
+Use a disposable single-player save, Num Lock on, default Steam install and output folder, and **playtest mode = record**. Load the site and leave Dirt Town in front. Ask the agent to run a specific checklist item, then return focus to the game. Let the agent control the mouse and keyboard during the run. Switch away to stop subsequent input. This Windows tool checks focus before input but cannot prevent a focus change during a keypress. It never activates a window, launches the game or installs a build.
+
+## First run
+
+From the repository root, run `python -I dev/evidence.py --list`. Match the session suffix to the running dirttown process ID. In PowerShell set `$session` to that numeric journal ID as a string. Wait for a recent journal entry.
+
+1. Run `python -I dev/playtest.py $session capture`. Open the returned full-size image and read the snapshot. Start in the world with the map closed and no dialogs.
+2. Use `python -I dev/playtest.py $session map --source 42`, replacing 42 with the inspected capture sequence. Allow more than five seconds between captures. Each action takes its own F8 after a short delay. Check for a map event with open true, map_open true in the snapshot and a visible map in the image.
+3. Inspect the toolbar against DD-1. For a menu, use `python -I dev/playtest.py $session click X Y WIDTH HEIGHT --source SEQ` with the button centre and dimensions in original screenshot pixels. Inspect the next frame. Click the same button again to close it. Verify each required menu interaction separately. Use another map action to restore the initial view and verify the closed state.
+4. For a slow redraw, use capture again after it settles. If anything fails, inspect state before retrying. An action may already have taken effect. A missing F8, mismatched capture, stale build or incomplete journal leaves the check open.
+
+Other toggles are `world`, `slip` and `volumes`. They require the recorded default binding. Verify the result visually. Input requires a recent source capture from this session and no intervening recorded changes except performance samples. The tool checks client size and cursor ownership for clicks. **Read the active tool and button label before clicking.** Even with edit false, NEW ROAD can be active. Some controls change data immediately. Keep the first run to viewing and opening menus. Drags, driving, text entry and save management still need manual input.
+
+Use `right-click` with the same arguments as `click` for a previous preset. In EDIT, ordinary clicks are blocked. Use `edit-click` only after inspecting the active EDIT screenshot and identifying the intended control. To exit EDIT, open DRAW and click EDIT again, checking the new capture between actions. These clicks can change the design.
+
+For multi-selection, use `ctrl-click X Y WIDTH HEIGHT` to toggle one stick or `box X1 Y1 X2 Y2 WIDTH HEIGHT` to Shift-drag from empty terrain. Both require VIEW with EDIT off. Check the screenshot for any active drawing tool first. Inspect the rings and the selected count after release. The snapshot names only the primary stick.
+
+## Evidence, fixes and documentation
+
+Each action writes an illustrated Markdown note, action JSON, snapshot and original UI JPEG under `surveys/playtest/SESSION/SEQ/`. Complete the note with the checklist ID, expectation, journal observations, visible result and verdict. Reopening a capture preserves written notes. To practice offline, run `python -I dev/playtest.py 134418937385898591_38504 review 99` on the original recording machine. This Flower Hill frame shows B4 and a same-colour warning. It supports only the toolbar layout portion of DD-1.
+
+Run `python -I dev/evidence.py --session $session --out surveys/evidence/$session` for the full report and proposed checks. Compare the recorded commit with the tested build. A dirty build needs a separate record of the exact changes. Tick [TESTING.md](TESTING.md) only when all conditions are demonstrated. For a bug, keep the failing note, steps and starting save, fix the cause, add a regression test, rebuild and rerun on the same starting state after loading the new build. Cross-link the two notes and compare the recorded commits.
+
+For verified guide changes, follow [SCREENSHOTS.md](SCREENSHOTS.md). Record the source session, sequence, dump and crop. Check for private details and debug banners. Copy only the reviewed image into docs/images, update GUIDE.md with the observed labels and alt text, rebuild with `python docs/build_manual.py` and inspect the rendered page. Keep raw dumps and local reports private.
+
+## Multiplayer reports
+
+Reserve host and guest checks for two players. A tester can send a report without providing a save or full dump. Ask both sides to identify the same attempt and include the following.
+
+- Checklist ID, attempt label, host or guest, game build, loader and mod versions
+- Starting state, relevant settings, numbered actions and which player performed each
+- Expected and actual result on each side, including what persisted after rejoining
+- Time with zone, screenshot, session and sequence or F8 ID, relevant redacted journal excerpt
+
+Record one-sided reports as reported. Check both perspectives before closing a synchronization or ownership test. Leave missing evidence open.
+
+Run `python -I dev/test_playtest.py` to exercise offline pairing and input guards without sending input.
