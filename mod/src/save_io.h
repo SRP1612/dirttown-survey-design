@@ -97,6 +97,8 @@ public:
     bool Busy() const { std::lock_guard<std::mutex> lk(m_); return !q_.empty() || running_; }
     size_t Size() const { std::lock_guard<std::mutex> lk(m_); return q_.size() + (running_ ? 1 : 0); }
     // What a reader of `path` should assume about it once the queue has run (the newest queued job decides).
+    // A queued Copy counts as Exists even though the executor writes nothing when its source is missing (W6-10):
+    // do not ask about a Copy destination (e.g. a .bak) and rely on it.
     Last Pending(const std::string& path) const {
         std::lock_guard<std::mutex> lk(m_);
         for (auto it = q_.rbegin(); it != q_.rend(); ++it)
