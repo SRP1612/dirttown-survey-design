@@ -3970,9 +3970,11 @@ static void KeysCard(float x, float y) {
         {"", "bake bank to pad", "bake bank to a pad"},
         {"", "loop road", "loop road on / tidy (twice: off)"}, {"", "loop stick later", "loop: swap with next stick"},
         {"", "follow curves", "blades follow curves"},
+        {"PICKING", "select target", "select (hold: radial menu)"}, {"", "cycle target", "cycle sticks near crosshair"},
+        {"", "clear target", "clear the selected stake"},
         {"OTHER", "show map", "map window"}, {"", "volumes", "cut / fill"}, {"", "export design", "export / share file"},
         {"", "import design", "import a shared design"},
-        {"", "show keys", "this card"}};
+        {"", "group owners", "group owners (multiplayer)"}, {"", "show keys", "this card"}};
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(kKeysCardW * k, 0));
     ImGui::SetNextWindowBgAlpha(0);

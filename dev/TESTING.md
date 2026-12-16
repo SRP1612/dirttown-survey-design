@@ -1088,3 +1088,6 @@ From [REVIEW_W6.md](REVIEW_W6.md) and [RELEASE_VERIFY_6.6D.md](RELEASE_VERIFY_6.
       (its `_locks.txt` is written) and make a loop road. Then join the host on that map as a guest: no colour shows
       LOCKED on the guest's map until the guest locks one, and after 10 s and a host save the guest's own
       `<save>_locks.txt` and `<save>_loops.txt` are unchanged (time and size).
+- [ ] RF-4. **Key card lists the mouse and Ctrl+G.** Press Num. : the right column has a PICKING group with select
+      (hold: radial menu) Mouse4, cycle sticks Shift+Mouse4 and clear Mouse5, and OTHER lists group owners Ctrl+G;
+      rebind one in `survey_design.ini` and the card shows the new key. The card fits on screen at 1080p.

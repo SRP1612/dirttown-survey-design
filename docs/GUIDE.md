@@ -1271,7 +1271,7 @@ the keys you have now.
 |---|---|---|
 | **Ctrl+E** | `export design` | Export to `share\` and `civil3d\` |
 | **Ctrl+J** | `import design` | Preview the newest import; again within 10 s to plant |
-| **Ctrl+G** | `group owners` | Open / close the Group Owners panel (not listed on the key card, nor are the three mouse bindings in *Picking a stake*) |
+| **Ctrl+G** | `group owners` | Open / close the Group Owners panel |
 
 #### Typing a height (after **Num5**)
 
