@@ -1304,9 +1304,11 @@ The vehicle overrides apply to whichever `design vehicle` preset is picked. A va
 Numpad keys need **Num Lock on**. Change any key in the ini; `none` turns a key off. Press **Num.** in game to see
 the keys you have now.
 
-![The in-game key card (Num.) with the default keys](images/key_card.png)
+![The key card shows Ctrl+Z for undo and Ctrl+Y for redo under EDIT STICKS](images/key_card.png)
 
-*The image shows the default keys; press **Num.** for your own.*
+*Look under **EDIT STICKS** for undo and redo. Both work with the map open or closed.*
+
+**Upgrading from 0.9.0?** If undo was still on **Numpad 0**, 0.9.1 switches it to **Ctrl+Z** once. Other bindings stay as you set them. You can switch back to **Numpad 0** in the ini after the first run.
 
 #### Views and survey
 

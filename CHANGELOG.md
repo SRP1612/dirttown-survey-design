@@ -4,22 +4,18 @@
 The staging build `a6b08be93651` (2026-12-15) is not supported yet: Loader 4.0.5 runs there, but this mod does not know that build.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## Unreleased
-
-- Map: **right-click cancels the tool in use**, as in most CAD software. In NEW ROAD / NEW PAD it drops the unfinished drawing and leaves the tool (Backspace or **Undo point** still takes back one point); with MOVE ALL on it leaves MOVE ALL, during a drag too. That right-click does nothing else (no stick menu, stick or vehicle pin). EDIT's right-click still adds a stick.
-
 ## 0.9.1 (2026-12-16)
 
-Fixes and small additions from the first 0.9.0 play session. Not yet tried in game.
-
-- **Undo is now Ctrl+Z and redo is Ctrl+Y** (new `redo edit` setting), with the map open or not; Ctrl+Shift+Z also redoes in the focused map.
-- Map: **To ground** on the selection panel and **Snap to the ground** in the stick right-click menu set each selected stick to the ground under it as it is now, as one undo step. Sticks with no ground reading are left out and reported; locked colours refuse it.
-- Map: the toolbar's Cut/fill button tints the design red (cut) / blue (fill).
-- Map menus: right-click on a cycle button (Step, Detail, Shade, Band, Tolerance, pen Colour, Grid, pad Height, offset) steps back. The DRAW menu closes after Edit, New road or New pad.
-- Quantities: Refresh turns volumes on; tolerance steps refresh without filling the log; "No stake selected" only shows when a stake was cleared; COMPLETE reads "x % within tolerance".
-- CHECK DESIGN: advisory for banks over 10 %.
-- Slip text wraps on spaces (numbers stay whole) and the PROFILE / CHECK DESIGN tooltips hide while their panel is open.
-- Guide: new and retaken screenshots, longer survey and map walkthroughs, and an HTML copy (docs/GUIDE.html).
+- **Ctrl+Z** now undoes stick edits and **Ctrl+Y** redoes them with the map open or closed. Ctrl+Shift+Z also redoes when the map has focus. Updating from 0.9.0 moves an undo key still on the old Numpad 0 to Ctrl+Z once (a toast says so). Press Numpad . to check your bindings.
+- **Snap to ground** sets each selected stick to the current ground beneath it. Choose **To ground** in the selection panel or **Snap to the ground** in a stick's menu. One undo restores the whole group. Locked colours are protected and missing ground readings are reported.
+- **Right-click on the map** cancels an unfinished NEW ROAD or NEW PAD drawing or exits MOVE ALL. Backspace removes just the last point. In EDIT, right-clicking empty space still adds a stick.
+- The map toolbar's **Cut/fill** button colours the design red for cut and blue for fill.
+- Right-click a cycling control to step backwards through options such as grid spacing, pen colour and tolerance. DRAW closes after you choose Edit, New road or New pad.
+- Quantities now turns on volumes when you press Refresh. COMPLETE shows the percentage within grade tolerance. Changing tolerance refreshes the results without repeated log entries.
+- CHECK DESIGN now flags banks over 10% for review.
+- Settings now use toggles for road curves and blade following, plus dropdowns for volume units, HUD corner and design vehicle.
+- Fixed numbers splitting across lines on the slip, stray "No stake selected" messages and tooltips covering the PROFILE and CHECK DESIGN panels.
+- Expanded the illustrated guide with survey and map walkthroughs, updated screenshots and an HTML edition.
 
 ## 0.9.0 (2026-12-15)
 

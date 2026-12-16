@@ -3,6 +3,8 @@
 Numpad keys need **Num Lock on**. To change a key, edit `<game folder>\mod_configs\survey_design.ini` using the
 setting name below; `none` turns a key off. In game, **Num.** shows a card with your own keys.
 
+**Upgrading from 0.9.0?** If undo was still on **Numpad 0**, 0.9.1 switches it to **Ctrl+Z** once. Other bindings stay as you set them. You can switch back to **Numpad 0** in the ini after the first run.
+
 | Default key | Setting name | What it does |
 |---|---|---|
 | Ctrl+U | `show hud` | Show or hide the survey slip |
