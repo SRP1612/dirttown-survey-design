@@ -1,0 +1,25 @@
+- Experimental release: the new features still need in-game testing. Try them on a copy of your save.
+- Upgrading from 0.8.1: includes all 0.8.2 and 0.8.3 changes. On the map, Ctrl+click now selects sticks; mark a ramp with Ctrl+Shift+click. Blades follow curves is now on by default (a saved "off" in survey_design.ini still wins).
+- Map toolbar reorganised into FILE, LAYERS, QUANTITIES, DRAW and RAMP drop-downs.
+- New: NEW ROAD and NEW PAD drawing tools with snapping (ends, sticks, midpoints, centrelines, edges, perpendicular, parallel, grid), live readout, road offsets and rotated pads. Each drawing is one undo step.
+- New: multi-stick selection (Ctrl+click, Shift+drag box) with a selection panel to raise, lower, nudge, level, delete and zoom. Dragging one selected stick moves them all.
+- New: right-click menu on sticks (ramp, raise, lower, level, delete, zoom).
+- New: named undo / redo (Ctrl+Z, Ctrl+Y) with UNDO / REDO buttons on the map. Batch edits are one step.
+- New: legend colour menu - rename, select all, zoom, lock / unlock, hide on map or in the world. Names and locks are saved per save.
+- New: CHECK DESIGN reports design problems, road connections and bends too tight for the design vehicle. Click a finding to select its stick.
+- New: PROFILE view of original ground, current ground and proposed heights along a road, with editable heights. Applied ramp stretches are kept per save.
+- New: remaining cut / fill against current ground (after Ctrl+B) and grade completion within a tolerance (3 cm default).
+- New (experimental): loop roads - Ctrl+Num7 closes a road into a loop linked in placement order, with curves at every stick.
+- New: first-person radial menu (hold Mouse4) for raise, lower, radius, bank, move here, level, ramp and delete. Mouse4 selects the stick in view, Shift+Mouse4 cycles, Mouse5 clears.
+- Ramps show marked vs applied, label every stick's change, and ask for confirmation before moving any stick more than 3 m.
+- Road edge lines now run along straights too, not only banked curves.
+- Map window: full-screen button, remembers its size and position, foldable legend, Low / Normal / High detail levels, and a status bar with grade at cursor, snap and tool.
+- Settings panel edits settings with typed values. The slip shows hints until the map is first opened and warns when Num Lock is off.
+- Pad sticks are now triangulated in the game's order, so corner placement order no longer changes the pad diagonal.
+- New tool: tools/dt_preflight.py checks a design before import (in the optional Tools download).
+- Guests can no longer change a bend's radius or bank (host only, like the other edit tools).
+- Fixes: failed multi-stick planting rolls back cleanly; mod keys ignored while typing in a text box; loop order kept through load, undo and CLEAR; original cut / fill falls back to current ground when no snapshot exists; possible first-frame crash after loading addressed.
+- Included from 0.8.3: grade hold stays on a curved road (Nearest); sticks keep the game's 0.5 m gap when moved; Num0 undoes Clear All.
+- Included from 0.8.2: banks up to 20 %; pad max edge setting; ramp part of a road; snap to road edge (Ctrl+Num4); cut / fill colours on banked curves; design vehicle and grade colours on the map; "no stake selected" state.
+- Experimental, off by default: async save io and playtest mode (with hitch logging).
+- Requires Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build 25c710534b58.
