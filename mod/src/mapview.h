@@ -205,7 +205,8 @@ struct MapEvent {
                 MoveMany, Heights, Level, DeleteMany, Radius, Bank, RampApply,
                 PlantMany, SetHeight,                            // PlantMany: a generated road or pad (below)
                 LockColour,                                      // LockColour: area = the colour whose lock to toggle (kept per save)
-                NameColour };                                    // NameColour: area = the colour, name = its new name ("" clears it; kept per save)
+                NameColour,                                      // NameColour: area = the colour, name = its new name ("" clears it; kept per save)
+                ToGround };                                      // ToGround: each ref to the ground under it now (ys: the heights, as refs)
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -220,6 +221,7 @@ struct MapEvent {
     // x = +1 / -1 (the next / previous step, as the keys); RampApply: the ramp key's job (the marked range, else the road
     // of the selected stick); Setting: name, value (INTERFACES.md section 4)
     std::vector<StickRef> refs;
+    std::vector<double> ys;                               // ToGround: refs[i]'s height (the current ground, read by the map); NaN: none
     std::string name, value;
     // PlantMany (wave 2, NEW ROAD / NEW PAD): plant every point of `pts` in order into colour `area` (a new feature of
     // kind `road`, or more of the colour's own road) as ONE undo step. name: its label ("New Green pad (4)"); value: a
@@ -1504,6 +1506,21 @@ inline bool Step(const char* label, float w, bool* first, bool off = false) {
     const bool hit = paper::Button(label, ImVec2(w, 0), false, paper::kCaps, std::floor(24 * k));
     ImGui::EndDisabled();
     return hit;
+}
+
+// SNAP TO GROUND: the sticks in refs, each to the current ground under it (in.ground, read now). Sticks off the
+// ground (no read) are left out. False when nothing could be read (no ground function, or no stick on the ground).
+inline bool GroundEvent(const MapInput& in, const std::vector<StickRef>& refs, MapEvent* out) {
+    if (!in.ground || !in.design) return false;
+    MapEvent e{MapEvent::ToGround};
+    for (const auto& f : selection::Resolve(*in.design, refs)) {
+        float gy = 0;
+        if (!in.ground(float(f.x), float(f.z), &gy) || !std::isfinite(gy)) continue;
+        e.refs.push_back(f.ref); e.ys.push_back(double(gy));
+    }
+    if (e.refs.empty()) return false;
+    *out = std::move(e);
+    return true;
 }
 
 // closing the map leaves EDIT mode: nothing held, nothing armed, MOVE ALL off
@@ -3565,6 +3582,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (item(lab)) { MapEvent e{MapEvent::Heights}; e.y = in.editStep; e.refs = target; st.events.push_back(e); }
                         snprintf(lab, sizeof lab, "Lower %.2g m##cx4", in.editStep);
                         if (item(lab)) { MapEvent e{MapEvent::Heights}; e.y = -in.editStep; e.refs = target; st.events.push_back(e); }
+                        if (item(inSel ? "Snap the selection to the ground##cxG" : "Snap to the ground##cxG", bool(in.ground))) { MapEvent e; if (GroundEvent(in, target, &e)) st.events.push_back(std::move(e)); }
                         if (inSel) {
                             snprintf(lab, sizeof lab, "Level the selection to %.2f##cx5", cq.y);
                             if (item(lab)) { MapEvent e{MapEvent::Level}; e.y = cq.y; e.refs = target; st.events.push_back(e); }
@@ -3759,7 +3777,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             if (Step("Level to mean##lm", hw3, &first)) { MapEvent e{MapEvent::Level}; e.y = selection::LevelHeight(found, selection::Level::ToMean); e.refs = chosen; st.events.push_back(e); }
                             Tip("Every selected stick to their average height.");
                         }
-                        if (!single) first = true;        // two level buttons fill the row: Delete starts the next one
+                        if (!single) first = true;        // two level buttons fill the row: To ground + Delete the next one
+                        if (Step("To ground##tg", hw3, &first, !in.ground)) { MapEvent e; if (GroundEvent(in, chosen, &e)) st.events.push_back(std::move(e)); }
+                        Tip(single ? "Set this stick to the current ground under it (as dug now, not the original ground). One step to undo."
+                                   : "Set every selected stick to the current ground under it, each its own height (as dug now, not the original ground). One step to undo.");
+                        if (single) first = true;         // single: Level colour + To ground fill the row
                         {
                             const bool armed = st.delArm == int(found.size()) && !single;
                             char dl2[48]; if (single) snprintf(dl2, sizeof dl2, "Delete##dl"); else snprintf(dl2, sizeof dl2, armed ? "Sure? delete %zu##dl" : "Delete %zu##dl", found.size());
