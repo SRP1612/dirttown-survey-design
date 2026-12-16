@@ -49,7 +49,7 @@
 
 ### Check design
 
-- CHECK DESIGN reports design problems and advisory vehicle limits, including road connections and bends too tight to fit. Click a finding to select its stick. Vehicle limits are advisory. It keeps 40 findings of each kind and counts the rest.
+- CHECK DESIGN reports design problems and advisory vehicle limits, including road connections and bends too tight to fit. Click a finding to select its stick. Vehicle limits are advisory. It keeps 40 findings of each type and counts the rest.
 
 ### Profile and ramp stretches
 
@@ -90,6 +90,11 @@
 ### Play-test evidence and hitch log
 
 - With `playtest mode` set to benchmark, record or guided, frames over 100 ms record the mod's per-layer and per-hook costs as hitch events under `evidence\` (the first 600 of a session). The evidence review lists spike frames. Play-test mode is off by default.
+
+### Under the hood
+
+- `async save io` (default **off**, experimental): the mod's save-related file writes (radii, banks, loops, ramps, colour locks, the map window, the original ground) and the game-log polling can run on background threads, with writes through a temporary file and flushed when the game saves, the site changes or you return to the menu. Not tried in game: leave it off until you have.
+- Pads share one triangulation, and the map's proposed-surface sampling has a time budget and works by row. This is meant to leave pad heights, cut / fill and volumes as they were, but nobody has compared them with the game yet.
 
 ## 0.8.3 (GitHub main only, not on Nexus yet)
 

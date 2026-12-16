@@ -6,7 +6,7 @@ Before you start: Num Lock on; load a site with some grade sticks (`stakeout fro
 
 Status key: **new** = never tried in game; **retest** = changed since you last tried it.
 Only the ticked entries under Done passed on the old build (5c25db8fe242). The wave checks below them are separate.
-Per-save files: bend radii, banks and group owners live in
+Per-save files: bend radii, banks, loops, ramps, colour locks and group owners live in
 `mod_configs\survey_design\site_data\<site>\<save>_*.txt` (`unsaved_*` for a new game before its first save;
 up to 0.8.0 they were in `mods\survey_design\sites\`).
 
@@ -37,7 +37,7 @@ then the gate reports "names no items". None of these has been tried in game.
 - Stop 5: W3O-01, W3O-02, W3O-03, PA-1, PA-2, W3C-01, W3C-02, QTY-1, QTY-2
 - Stop 6: W2G-1, W2G-2, W2G-4, R2-14, R1-6, SE1, SE6, S1, S8
 - Stop 7 (disposable save): LP-1, LP-3, LP-6, LP-14, S13, S15, PL-1, PL-2, PL-3, PL-5, IO-1, U3
-- Stop 8 (needs two players): LP-17, PL-4, R1-4, R3-3, U10, IO-2 (guest part); guest radius / bank has no id until 6.6A adds one
+- Stop 8 (needs two players): AC-1, AC-2, AC-3, AC-4 (guest radius / bank), LP-17, PL-4, R1-4, R3-3, U10, IO-2 (guest part)
 
 Gate: (user to choose)
 
@@ -1003,7 +1003,7 @@ The real map draw performance test runs in `mod\tests\run_tests.bat`. On a slow 
 ## Wave 6: guest radius/bank gate and control hints (branch `w6/audit-controls`; built + rig-tested, not yet tried in game)
 
 Needs two players for AC-1..AC-4: a host and a guest on the same save. Before the guest test, note the host's
-`sites\<site>\<save>_curve_radii.txt` / `_curve_bank.txt` and the guest's own copies (size, time); expected: no
+`site_data\<site>\<save>_curve_radii.txt` / `_curve_bank.txt` and the guest's own copies (size, time); expected: no
 change to the host's game either way (a guest's radii were only ever local), but the guest must not edit or write them.
 
 - [ ] AC-1. **Guest, numpad.** Guest selects a road bend and presses Ctrl+Num8 / Ctrl+Num2 / Ctrl+Num9 / Ctrl+Num3:
