@@ -1943,7 +1943,10 @@ static void FollowSave() {
         SaveLoops();                                          // and the loop roads (none now: an old file there is emptied)
         if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
         else if (Exists(ownWas)) CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE);
-        if (fresh) { if (!Guest()) RemoveFile(locksWas); RemoveFile(rampsWas); RemoveFile(was); DeleteFileW(W(ownWas).c_str()); RemoveFile(BankFile(was)); RemoveFile(LoopsFile(was)); }   // ownWas: mpown writes it itself, in place
+        if (fresh) {                                          // a guest wrote none of these (W6-7); ownWas: mpown writes it itself, in place
+            if (!Guest()) { RemoveFile(locksWas); RemoveFile(rampsWas); RemoveFile(was); RemoveFile(BankFile(was)); RemoveFile(LoopsFile(was)); }
+            DeleteFileW(W(ownWas).c_str());
+        }
         ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", ev.path.c_str(), g_radius.size(), g_radiiFile.c_str());
         FlushSaves("the game saved");                         // the files of the save are on disk with it
         return;
