@@ -1071,3 +1071,12 @@ change to the host's game either way (a guest's radii were only ever local), but
 - [ ] MP2-5. **Tools stay solid.** At 25 % on all three: the player arrow, VEHICLE, a dragged stick's ghost and
       readout, a NEW ROAD / NEW PAD draft, the crosshair and the selection box are drawn solid. Close and reopen the
       map: the opacities are kept for the session; a game restart puts them back to 100 %.
+
+## Wave 6: review fixes (branch `w6/review-fixes`; built + rig-tested, not yet tried in game)
+
+From [REVIEW_W6.md](REVIEW_W6.md) and [RELEASE_VERIFY_6.6D.md](RELEASE_VERIFY_6.6D.md).
+
+- [ ] RF-1. **An early lock is kept.** Load a save and open the map at once (within the first seconds, before the log
+      names the site); lock a colour in the legend ("kept per save"). Wait 5 s: the colour is still locked and the map
+      refuses to edit it; `site_data\<site>\<save>_locks.txt` now exists. Same on a new game: the lock survives, and
+      the first save carries it to the new save's `_locks.txt`.

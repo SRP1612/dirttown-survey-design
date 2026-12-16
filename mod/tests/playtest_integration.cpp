@@ -207,6 +207,25 @@ int wmain(int argc, wchar_t** argv) {
         RemoveFile(loops);
         g_loops = loop::Set(); g_radiiFile.clear();
     }
+    // W6-2 (REVIEW_W6): a colour locked on the map before the log names the site survives LoadRadii (held, as radii
+    // are) and is written to the save's _locks.txt once the file is known; the same on a new game.
+    {
+        ResetRadii();                                          // a new site, its name not in the log yet
+        mapview::MapEvent e; e.kind = mapview::MapEvent::LockColour; e.area = 2;
+        MapEdit(e);
+        REQUIRE(Locked(2));
+        LoadRadii("fixture", "lockslot");                     // the log names the site and the save (no _locks.txt yet)
+        const std::string locks = SaveFile("_locks.txt");
+        REQUIRE(Locked(2) && Exists(locks));
+        RemoveFile(locks);
+        ResetRadii();
+        MapEdit(e);                                            // a new game (no save yet)
+        LoadRadii("fixture", "");
+        REQUIRE(Locked(2));
+        RemoveFile(SaveFile("_locks.txt"));
+        ResetRadii();
+        g_atSite = "fixture"; g_atSave = "slot1";
+    }
     // 6.6A: a ramp with one end marked names the map's real shortcut, Ctrl+Shift+click (Ctrl+click is multi-select)
     ramp::Clear(g_map.ramp); ramp::Put(g_map.ramp, 0, 1, false);
     g_map.site = (uint64_t)g_site;

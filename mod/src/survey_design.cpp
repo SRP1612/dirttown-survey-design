@@ -1845,10 +1845,12 @@ static void PruneBends(bendkeys::Mode mode, const char* why) {
 static void LoadRadii(const std::string& site, const std::string& save) {
     std::map<uint64_t, double> held, heldBank; std::vector<stretches::Stretch> heldStretches; if (g_atSite.empty()) { held.swap(g_radius); heldBank.swap(g_bankE); heldStretches.swap(g_stretches); }
     loop::Set heldLoops; if (g_atSite.empty()) std::swap(heldLoops, g_loops);
+    const unsigned heldLocks = g_atSite.empty() ? g_lockedColours : 0;   // locked on the map before the site was named (W6-2)
     g_radius.clear(); g_bankE.clear(); g_loops = loop::Set(); g_atSite = site; g_atSave = save;
     g_radiiFile = SaveFile("_curve_radii.txt");
     LoadStretches();
     if (save.empty()) g_lockedColours = 0; else LoadLocks();
+    if (heldLocks) { g_lockedColours |= heldLocks; SaveLocks(); }
     if (!heldStretches.empty()) { g_stretches.insert(g_stretches.end(), heldStretches.begin(), heldStretches.end()); SaveStretches(); }
     g_pruneAt = GetTickCount64() + 3000;                      // once the sticks read are this save's
     const std::string old = persave::Legacy(SitesDir(), site, "_curve_radii.txt");
