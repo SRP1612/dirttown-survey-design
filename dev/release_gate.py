@@ -18,7 +18,7 @@ It fails (exit 1) when anything a player sees is out of step with the release:
                 "Gate:" line) must be ticked [x] or waived by you ([-] ... waived: <why>); the rest never blocks
   nexus         dev/nexus/description.bbcode (the Nexus page text release.bat pushes) renders, its BBCode tags
                 balance, its GitHub links resolve, it has none of the stale_words in dev/nexus.toml
-  sign-off      dev/signoff/<version>.md (written by this script) has every box ticked: the doc read-throughs,
+  sign-off      dev/signoff/<version>.md (written by this script) records reviews or explicit waivers for the docs,
                 the Nexus page and the flagged pictures
   dist          the zips exist, hold this version and are newer than the docs (skip with --no-dist)
   tests         tools/tests (Python) and mod/tests/run_tests.bat pass (skip with --no-tests)
@@ -214,12 +214,16 @@ def write_signoff(version: str, build: str, groups: list[tuple[str, list[tuple[s
                   test_record: list[str] | None = None) -> tuple[Path, int, int]:
     path = SIGNOFF_DIR / f"{version}.md"
     old_ticks: dict[str, bool] = {}
+    waivers: dict[str, str] = {}
     notes = "\n\n"
     if path.exists():
         _, old_ticks, notes = parse_signoff(path)
+        # Waivers apply only to this version. Never count them as prior picture reviews.
+        body = path.read_text(encoding="utf-8").split("\n## Notes", 1)[0]
+        waivers = dict(re.findall(r"^- \[-\] `([^`\n]+)` .*? waived:[ \t]*(\S.*)$", body, re.M))
     lines = [f"# Release {version} sign-off", "",
              f"Game build: `{build}`. Written by `dev/release_gate.py`; it keeps your ticks when it runs again.",
-             "Tick a box (`[x]`) only after you have looked. Commit this file with the release.", ""]
+             "Use `[x]` after review or `[-]` with `waived: <reason>` for an owner-approved exception.", ""]
     total = done = 0
     for title, items in groups:
         if not items:
@@ -228,8 +232,12 @@ def write_signoff(version: str, build: str, groups: list[tuple[str, list[tuple[s
         for item_id, text in items:
             t = old_ticks.get(item_id, False)
             total += 1
-            done += t
-            lines.append(f"- [{'x' if t else ' '}] `{item_id}` {text}")
+            reason = waivers.get(item_id)
+            done += bool(t or reason)
+            if reason:
+                lines.append(f"- [-] `{item_id}` {text} waived: {reason}")
+            else:
+                lines.append(f"- [{'x' if t else ' '}] `{item_id}` {text}")
         lines.append("")
     if test_record:
         lines += ["## In-game tests that gated this release (from dev/TESTING.md, for the record)", "", *test_record, ""]
@@ -640,7 +648,7 @@ def main() -> int:
     ], test_record)
     items = rep.section(f"Sign-off ({path.relative_to(REPO).as_posix()})")
     if done < total:
-        fail(items, f"{total - done} of {total} boxes not ticked: open the file, check each one, tick it, run again")
+        fail(items, f"{total - done} of {total} reviews outstanding: review or explicitly waive each one")
     ok(items)
 
     print(f"Release gate for {version}\n")

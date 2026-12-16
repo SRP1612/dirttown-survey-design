@@ -36,6 +36,7 @@ def out(*cmd: str) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--yes", action="store_true", help="don't ask before tagging and pushing")
+    ap.add_argument("--github-only", action="store_true", help="skip all Nexus requests, including the dry run")
     a = ap.parse_args()
 
     m = re.search(r'^\s*version\s*=\s*"([^"]+)"', (REPO / "mod" / "mod.toml").read_text(encoding="utf-8"), re.M)
@@ -73,6 +74,9 @@ def main() -> int:
     else:
         print(f"\nGitHub CLI not found. On GitHub: Releases > Draft a new release > tag {tag}, paste\n"
               f"  {notes}\nand attach\n  " + "\n  ".join(zips))
+    if a.github_only:
+        print("GitHub only. Nexus unchanged.")
+        return 0
     nexus = [sys.executable, "-I", str(REPO / "dev" / "nexus.py")]
     later = "python -I dev\\nexus.py publish"
     print(f"\n== Nexus (mod 397) ==")

@@ -34,6 +34,9 @@ work in progress. Every Nexus update is a numbered release, and GitHub ships tha
    `dev/signoff/X.Y.Z.md` before running it. It turns on the repo's hooks (`dev/hooks`): any push of a `v*` tag,
    even one made by hand, runs the gate again and is refused if it fails (`git push --no-verify` overrides; don't).
    Pictures and their features: `dev/release_gate.toml` (every image in `docs/images` needs an entry).
+   For a GitHub-only release, use `release.bat --github-only` to skip all Nexus requests.
+   When the owner defers a review, change its sign-off box to `[-]` and append `waived: <reason>` on the same line.
+   This applies only to that release. Deferred pictures remain eligible for review next time.
 5. **Nexus:** at the end, `release.bat` shows what will change on Nexus (dry run) and asks; on yes it uploads the
    **same** zips as new versions of the two Nexus files (the old ones go to Archived), sets the mod version, adds
    the CHANGELOG section as the Nexus changelog, and replaces the page text with `dev/nexus/description.bbcode`.
