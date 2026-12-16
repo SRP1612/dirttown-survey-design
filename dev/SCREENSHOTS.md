@@ -15,6 +15,18 @@ The video sources are from the 1920x1080 Bandicam recording of 2026-12-15; times
 - #41 interim `vehicle_footprint_map.jpg`: taken 2026-12-16 (video t537), not signed off. Excavator footprint is 4.7 x 3.5 m; its label overlaps rings, it is not pinned, and there is no tight-bend red ring. #41 remains todo.
 - Still to capture: `check_design.png` (every frame had a tooltip over the first warning; fixed in `w9/text-fit`), `remaining_work.png` (nothing was dug), and `curves_indicator_slip.png` (slip wrapped mid-word; fixed).
 
+### Guide walkthroughs from the same recording
+
+These crops are in the guide. Recreate them with `dev/video_frames.py crop` using seconds and `W:H:X:Y`. The earlier profile and vehicle shots stay in place.
+
+| Image | Time | Crop | What to look for |
+|---|---|---|---|
+| `road_draft.jpg` | 150 | 920:520:834:220 | Dashed preview, free placement and grade |
+| `steep_leg.jpg` | 264 | 260:164:756:440 | R4 on grade with a steep approach |
+| `pad_freeform.jpg` | 420 | 918:772:862:190 | Parallel snap and six-corner preview |
+| `quantities_menu.jpg` | 492 | 916:316:862:236 | Buttons only, tolerance changed to 38 cm. Keep the remaining-work shot on the list. |
+| `map_layers.jpg` | 521 | 914:286:862:230 | Layer groups and opacity controls |
+
 ## Current main capture order
 
 Use the 0.8.3 UI for these shots. This list supersedes older toolbar instructions below.

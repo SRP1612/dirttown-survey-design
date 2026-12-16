@@ -27,8 +27,11 @@
    - [The toolbar](#the-toolbar)
    - [Selecting and editing several sticks](#selecting-and-editing-several-sticks)
    - [Drawing roads and pads](#drawing-roads-and-pads)
+   - [Draw a road and control its grade](#draw-a-road-and-control-its-grade)
+   - [Build a rectangular or freeform pad](#build-a-rectangular-or-freeform-pad)
    - [Check design](#check-design)
    - [Road profile](#road-profile)
+   - [Check a turn before widening the road](#check-a-turn-before-widening-the-road)
 6. [Original Ground & Cut/Fill Volumes](#6-original-ground--cutfill-volumes)
    - [Remaining work and grade completion](#remaining-work-and-grade-completion)
 7. [Roads, Curves, Banked Turns (Superelevation) & Baking](#7-roads-curves-banked-turns-superelevation--baking)
@@ -180,6 +183,13 @@ This appears once the site has sticks (or you have loaded a design file).
 
 On road bends the block also shows **BEND** and **T / L**, and on banked roads **BANK** and **CROSS**. See Section 7.
 
+#### Find a stake and check the ground between stakes
+
+1. Show the slip with **Ctrl+U** and the world overlay with **Ctrl+O**. Press **Num3** for the nearest stick. Check the colour and number on **STAKE** before moving.
+2. Turn towards the arrow and walk until the distance falls towards zero. If the wrong post is ringed, use **Num9** or **Num7** to step along that colour.
+3. Walk back towards the next post and watch **HERE**. Halfway up a sloping road, **DESIGN** still gives the selected post's height. Use **HERE** to decide how much material to move at your feet.
+4. Press **Num-** to clear the ring and keep checking the surface. If **HERE** says **off design**, step inside the pad outline or towards the road centreline.
+
 ### Other rows
 
 - **ORIGINAL CUT / ORIGINAL FILL / ORIGINAL NET**, and then **REMAINING** and **COMPLETE**: earthwork volumes, after you press **Ctrl+B** (Section 6).
@@ -309,6 +319,15 @@ The map remembers its size, its place, full screen and the folded legend between
 
 Contour **Step** cycles auto, 0.5, 1, 2 and 5 m. A label such as `Step 0.5 > 2` means the map draws a coarser interval at this zoom. **Detail** cycles Low, Normal and High. Layer controls include the colour and shading options described in section 6.
 
+#### Read a busy map
+
+![LAYERS open with separate Ground, Design, Cut/Fill, Vehicle and Opacity controls](images/map_layers.jpg)
+
+1. Click **FIT DESIGN** to find the site. If one road fills only a corner of the map, double-click its colour name in the legend.
+2. Open **LAYERS v**. To trace a road across dense contours, click **Ground 100%** twice in the **Opacity** row to fade the contours to 50%. Leave **Design** at 100%. Right-click the same control to step back.
+3. To see which legs are steep, switch off **Cut / fill** and switch on **Grades**. Here red means a steep leg. When checking depths later, switch **Grades** off so you can read red as cut and blue as fill.
+4. If another colour gets in the way of snapping, right-click its name and choose **Hide on the map**. Use **Show on the map** on the same row when finished. The swatch controls visibility in the world.
+
 ### The legend (top left)
 
 It lists each colour in use, whether it is a **pad** or a **road**, and its stick count.
@@ -360,15 +379,39 @@ The selection panel on the right offers height, radius, bank, level colour, ramp
 
 Right-click a stick for lock or unlock of its colour, ramp, raise, lower, level, delete, zoom and select none (a locked colour offers only Unlock). With VEHICLE on and EDIT off, right-click pins the vehicle; use **Alt+right-click** for the stick menu. **UNDO** and **REDO** name the next action. With the map focused use **Ctrl+Z**, **Ctrl+Y** or **Ctrl+Shift+Z**. A batch is one step. A new edit or another save clears redo. Radius and bank edits are not undoable.
 
+#### Level just one edge of a pad
+
+1. Click the corner whose height you want to keep. Check **MARK** on its card.
+2. **Ctrl+click** the other corner of the edge. Check the selection count before changing heights. If you included a third corner, **Ctrl+click** it again.
+3. Choose **Level to first** to match the first corner. Choose **Level to mean** to split the difference instead. For corners at 20.00 and 20.40 m, the mean puts both at 20.20 m.
+4. Select each corner separately to check **MARK**. If you picked the wrong reference, use **Ctrl+Z** with the map focused, then pick the reference first. **Level colour** affects the entire colour.
+
 ### Drawing roads and pads
 
-*(not yet tried in game)* Open **DRAW v** and choose **NEW ROAD** or **NEW PAD**. Choose a colour or let Auto pick an empty one. A road can continue an existing road colour from its last stick. Click road points, then double-click or press **Enter** to finish. A pad can use two opposite corners or a freeform outline. Its height can be level, sloped in a chosen direction, or offset from the design beneath each corner.
+Open the map (**Ctrl+M**) with `stakeout from = sticks`. Use **DRAW v > EDIT** for individual changes to planted sticks. **NEW ROAD** and **NEW PAD** let you preview a shape before planting it. In multiplayer the host does the drawing.
 
-Snaps include ends, sticks, midpoints, centrelines, road edges, curve rings, perpendicular, parallel and a grid. **Tab** cycles candidates; hold **Alt** to disable snapping temporarily. The preview gives a live readout. Road locks hold length, grade, height or bearing at the preview value; use their plus and minus controls to adjust them. A lock that moves the point off a snap drops that snap.
+#### Draw a road and control its grade
 
-**Backspace** or right-click removes the last point. **Esc** cancels the drawing, then leaves the tool on a second press. A completed drawing is one undo step.
+1. Choose **DRAW v > NEW ROAD**. Read **Colour** before clicking the map. **Auto** picks an empty colour. To extend an open road, cycle **Colour** to that road and look for **continuing**. Your first new leg starts at its last stick.
+2. For a new road, click the start. Move the pointer to the next bend and pause. The dashed line shows the proposed leg. Read **L** for length, **B** for bearing, **H** for the next height and **grade** for the slope.
+3. For a flat approach, press **Level**. For a climb, preview the uphill leg, click **Lock grade** and adjust with **+** or **-**. Move the pointer again and check the height against the ground. Click the locked value to release it.
+4. Click each bend in travel order. Press **Backspace** or right-click to take back a point. After the last click press **Enter** or choose **Finish**. Select the road and open **PROFILE** to check the grades.
 
-**More while drawing a road** *(not yet tried in game)*:
+![NEW ROAD with a dashed preview of a 9.51 m leg at -10.1% and the four lock buttons above the map](images/road_draft.jpg)
+
+The preview above says **on grade** because the proposed end is at ground height. The leg still drops 10.1%, nearly a metre in 9.51 m. Move the end farther out at the same height to reduce the slope.
+
+If a lock asks you to point at the map, move back over the map until the preview updates, then try again. Length, grade and bearing need a starting point.
+
+#### Place a point precisely
+
+- **Pick a snap.** Move near a stick, end, midpoint, centreline, road edge or curve ring. Read the snap name by the pointer. Press **Tab** to cycle competing candidates, including parallel and perpendicular alignments. Hold **Alt** for one free click.
+- **Space points on a grid.** Enable **Snap**, then click **Grid off** to cycle through 1, 2, 5 and 10 m. Right-click to go back a step. Check the preview for the grid snap before clicking.
+- **Hold a dimension.** On a road, use **Lock length**, **Lock bearing** or **Lock height** the same way as **Lock grade**. If the lock moves the point off a snap, the snap drops. Release the lock and check the snap name again if the connection matters.
+
+#### More road tools
+
+These controls still need checking in game.
 
 - **Ctrl+click** with two or more points drawn puts a new point on the nearest side of the drawing, so you can add a bend without starting again.
 - **Shift+click** with nothing drawn yet plants a new stick on the nearest road that is not locked, right on its line. It is one undo step, and the usual 0.5 m gap and 256-stick limits apply.
@@ -376,7 +419,24 @@ Snaps include ends, sticks, midpoints, centrelines, road edges, curve rings, per
 - **Reverse** turns the drawing round, so the last point becomes the first. It needs two points. The game links a road in the order its sticks were planted.
 - **Offset left** and **Offset right** plant a parallel copy of the selected road, in the next free colour. The button beside them sets the distance: click to step it from 3 m to 20 m (6 m to start with). They stay grey until a road stick is selected.
 
-**More while drawing a pad** *(not yet tried in game)*: with two corners (not freeform), **Turn -** and **Turn +** rotate the rectangle's sides, 5 degrees a press, to any compass angle.
+#### Build a rectangular or freeform pad
+
+1. Choose **DRAW v > NEW PAD** and check the empty colour shown. Choose **2 corners** or **Freeform** before starting. Switching between them clears the unfinished outline.
+2. Click **Height** to choose the surface in the table below. On a level pad, start at the corner whose height you want to keep.
+3. For **2 corners**, set **Turn -** or **Turn +** in 5° steps, click one corner and move diagonally across the site. Check the preview before clicking the opposite corner. That second click plants the rectangle.
+4. For **Freeform**, click around the perimeter. Check the corner count, area and cut/fill estimates by the pointer. Press **Enter** after the last corner to finish. Select a planted corner and check its **MARK**.
+
+| Height mode | How to set it |
+|---|---|
+| **Level** | All corners take the first corner's height. For a flat yard, compare the preview's deepest cut and fill before committing. |
+| **Sloped** | **Grade +/-** changes slope by 0.5 percentage points. **Dir +/-** changes the uphill direction by 15°. At +2% towards 90° (east), a corner 10 m east of the first is 0.20 m higher. |
+| **Offset** | Set **Above** for the height relative to the design under each corner. Use a negative value to go below it. If the underlying heights vary, the new corners will vary too. |
+
+![A blue freeform pad inside a red road with Parallel selected and a six-corner preview at 27.88 m](images/pad_freeform.jpg)
+
+In this example **Parallel** aligns the next blue edge with a red road leg. The **R4** card belongs to the road. Read the pad height beside the pointer while drawing.
+
+**Esc** cancels the drawing, then leaves the tool on a second press. Once planted, the whole drawing is one undo step (**Num0**).
 
 ### Check design
 
@@ -393,9 +453,24 @@ Snaps include ends, sticks, midpoints, centrelines, road edges, curve rings, per
 
 The list keeps at most 40 findings of each type (for example, 40 "Road ends near another road") and counts the rest in one summary line, so fix the first ones and check again.
 
+#### Fix a missed join
+
+1. Click a **Road ends near another road** finding. Zoom in on the two colours and identify the loose end.
+2. Open **DRAW v > EDIT**. Drag the end towards the other road's centreline. At a bend, hold **Shift** within 3 m of a curve ring to snap to it. Keep at least 0.5 m from other sticks.
+3. Check the findings again. If **Join heights differ** appears, adjust the end stick's height to meet the other road at the join. Check the slope back to the previous stick as well.
+
 ### Road profile
 
 *(not yet tried in game)* Select a road stick and open **PROFILE**. Brown shows original ground, grey current ground and blue the proposed road. Select a stick on the chart and drag its marker vertically, or use the height buttons. The edit can be undone. Applied ramp stretches appear on the profile and are marked if edited since application. With `road curves` on, chainage is the arc length along the curved road, as in the overlay and volumes, and a loop returns to stick 1. A road tied to another road can show a stretch before its first stick or past its last. With `road curves` off, chainage follows the straight chords between sticks.
+
+#### Ease a steep leg
+
+![Red road stick R4 sits on grade at 40.20 m but the 39.9 m leg to the previous stick reads -42.5% TOO STEEP](images/steep_leg.jpg)
+
+1. Select the flagged stick. Here **GROUND** matches **MARK** at R4, but **TO PREV** flags the stretch between R3 and R4. Check both ends before deciding which one to move.
+2. Open **PROFILE** and find the steep blue segment. If R4 has to meet a yard at 40.20 m, leave it there. Select R3 and drag its marker towards R4's height, or use the height buttons for small changes.
+3. Check the grades on **both** sides of R3. If the next leg is now too steep, undo the edit. With both ends fixed, lengthen the route in plan view or spread the rise over a longer stretch with [RAMP](#ramping-part-of-a-road-ramp).
+4. Run **CHECK DESIGN** again and inspect the cut/fill tint. A gentler grade may require more excavation or fill.
 
 ![The ROAD PROFILE panel: original ground in brown, the proposed road in blue with its leg grades, and the selected stick's marker](images/road_profile.jpg)
 
@@ -541,6 +616,13 @@ bend (**R min**) and the turning circle, e.g. `haul truck 8.0 x 2.9 m, R min 7.0
   bend's label turns red and ends `< R min 7.0`. The stick card's **VEHICLE** row says the same, or how much wider
   the road should be on the bend for the rear wheels, which cut inside it (e.g. `widen 0.3 m for the haul truck`).
 
+#### Check a turn before widening the road
+
+1. Leave **EDIT** off. Open **LAYERS v**, turn on **Vehicle** and cycle the adjacent preset to the machine you plan to drive.
+2. Move the cursor along the approach. Right-click to pin the footprint at the tightest spot. Use **Ctrl+wheel** to see where the corners swing, then **Ctrl+right-click** to restore road alignment.
+3. Select the bend stick. For a red **R min** warning, try a larger bend radius. For a **widen** message, check the inside edge for rear-wheel clearance. The dashed circle shows the space for turning round.
+4. Right-click to unpin and check the exit too. Treat this as a planning estimate and try the route with the machine.
+
 | Preset (`design vehicle`) | The game's machine | Size (length x width) | R min | Turns in |
 |---|---|---|---|---|
 | haul truck (1) | articulated hauler | 8.0 x 2.9 m | 7.0 m | 14.6 m |
@@ -620,7 +702,19 @@ The mod remembers which version of a map each snapshot came from. If the map fil
 
 ### Remaining work and grade completion
 
-*(not yet tried in game)* Open **QUANTITIES v** to compare original cut and fill with the remaining cut and fill against current ground. The panel shows site totals and, when a stick is selected, figures for its colour. Until volumes are measured it shows only its buttons. **Refresh quantities** turns volumes on and starts measuring if they are off. With volumes on, it remeasures the remaining work; if you changed the design since the original measurement, it measures both again. A Refresh click can say `Volumes: not refreshed (still measuring the original, or the design changed meanwhile)` while the original is still being measured. Completion is the share of measured ground within the chosen tolerance of the design. It can already show a few percent before digging because some ground is already within tolerance. The default tolerance is 3 cm; **Tolerance** steps it from 1 cm to 50 cm in 1 cm steps, then back to 1 cm, and remeasures when volumes are on. With volumes off, changing tolerance does not start a measurement or show a message. **UNFINISHED** shades ground outside that tolerance. Missing ground coverage is reported separately, so it is not a measure of finished work.
+#### Check what is left after a pass
+
+1. Select a stick on the road or pad you are working on. Open **QUANTITIES v**. If you see only buttons, choose **Refresh quantities** to turn volumes on and start measuring. Wait for the progress bar to finish.
+2. Read the site totals and the selected colour separately. **Original** tells you what the job called for. **Remaining** tells you how much to cut and fill now.
+3. Set **Tolerance** to the finish you want. It starts at 3 cm. Each click adds 1 cm up to 50 cm, then wraps to 1 cm. With volumes on, changing it remeasures. With volumes off, use **Refresh quantities** to start.
+4. Turn on **UNFINISHED** to locate patches outside tolerance. Use **LAYERS v > Cut / fill** with **vs now** to see which need cutting and which need filling. Check **HERE** on the ground before digging.
+5. After another pass, choose **Refresh quantities** again. Keep the same tolerance when comparing passes. If the design changed, the mod measures both original and remaining work again.
+
+![QUANTITIES open with Unfinished, Tolerance and Refresh quantities above the selected Blue pad stick B6](images/quantities_menu.jpg)
+
+The example has been stepped up to **38 cm**. At that setting a spot 10 cm high counts towards **COMPLETE**. At 3 cm it still needs work. Some ground can already be within tolerance before you dig. **Missing** reports gaps in ground readings separately.
+
+If you see `Volumes: not refreshed (still measuring the original, or the design changed meanwhile)`, let the original measurement finish, then refresh again with the design unchanged. The latest refresh behaviour still needs checking in game.
 
 ### Seeing cut and fill on the map
 
@@ -1162,7 +1256,11 @@ When a guest tries to edit a colour they may not, the host's game drops the edit
 
 ### 10.1 Settings
 
-*(not yet tried in game)* Open the map and choose **SETTINGS** to edit supported settings. Type a value and press **Enter** to apply it.
+#### Make smaller height adjustments
+
+1. Open the map (**Ctrl+M**) and choose **SETTINGS**. Hover over a field for help. The in-game editor still needs testing.
+2. Find `edit step` and note your current value. Enter `0.02` and press **Enter** to apply it. If a setting is missing from the panel, use the file below.
+3. Select a stick, close the map and press **Num8** once. Its mark should rise by 2 cm. **Num2** brings it back down. Restore your previous step when you finish fine grading.
 
 Settings live in `<game folder>\mod_configs\survey_design.ini`. The mod re-reads it about once a second, so changes
 apply without a restart. Your own values are kept when you update the mod.
