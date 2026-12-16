@@ -6,11 +6,24 @@ Tick items as you go (`[x]`). Make an F8 dump when something looks wrong and not
 Before you start: Num Lock on; load a site with some grade sticks (`stakeout from = sticks` is now the default in
 `<game folder>\mod_configs\survey_design.ini`).
 
-Status key: **new** = never tried in game; **retest** = changed since you last tried it.
-Only the ticked entries under Done passed on the old build (5c25db8fe242). The wave checks below them are separate.
+Ticks record the build tested. An empty box includes partial results and discrepancies. Older branch notes describe
+the original test plan. See Done for build `5c25db8fe242`. For current runs use the Num. key card and configured keys.
+Since 0.9.1, plain Num0 in older undo steps means Ctrl+Z by default. Redo is Ctrl+Y (also Ctrl+Shift+Z in the
+focused map). Ctrl+Num0 still deletes. Right-click a legend name to open its menu, then choose Lock or Unlock.
 Per-save files: bend radii, banks, loops, ramps, colour locks and group owners live in
 `mod_configs\survey_design\site_data\<site>\<save>_*.txt` (`unsaved_*` for a new game before its first save;
 up to 0.8.0 they were in `mods\survey_design\sites\`).
+
+## Release 0.9.2 check
+
+Use a fresh launch with the DLL from `dist/survey_design-0.9.2.zip` and a disposable save. Record the package hash,
+game build, session and capture numbers. All three checks need fresh evidence.
+
+- [-] PK-1. Confirm the loader reports 0.9.2 on the supported build with no new errors. Open the slip and map, select a road stick and open PROFILE. Its marker selects the matching stick. waived: Owner deferred this packaged check until a fresh launch after the GitHub release.
+- [-] PK-2. On sloping ground preview a LEVEL rectangle at a cut corner and a LEVEL freeform pad at a fill corner. Each preview must name the right direction and agree with the planted corner within one 0.02 m step. Undo each pad in one step. waived: Owner deferred this packaged check until a fresh launch after the GitHub release.
+- [-] PK-3. Lock a road colour, confirm an edit is refused and the menu clearly offers Unlock. Unlock, raise an interior stick and grade a marked range in both directions. Undo between directions. Check that each undo restores the raised stick, both directions give equal final heights and the labels agree with the marked direction. waived: Owner deferred this packaged check until a fresh launch after the GitHub release.
+
+## Recorded solo runs on 0.9.1
 
 ### Flower Hill map playtest · 2026-12-16
 
@@ -29,15 +42,50 @@ The save was `flower_hill_2`. Six Red road sticks (#259) and a four-corner Blue 
 
 - MS1 passed on the map. R1, R4 and R6 showed three rings and the newest stick card. Ctrl-click removed R4 then R6. After adding R4 again, clicking R2 alone cleared the others (#312-340).
 - DD-5 passed. Shift-drag selected six sticks across both colours (#303). Clicking empty ground cleared them (#307). DD-6 differs from the checklist. DELETE 6 fits but shares a row with TO GROUND.
-- DD-4 passed. RAMP showed R2 > R5 (#367). APPLY RAMP changed only R3 and R4 from 7.38 and 6.84 m to 8.02 and 8.18 m (#374). Undo (#385) and redo (#391) restored the exact heights. The applied status returned alongside the historical “edited since” label. RR3 still needs the Num/ shortcut and message.
+- DD-4 passed. RAMP showed R2 > R5 (#367). APPLY RAMP changed only R3 and R4 from 7.38 and 6.84 m to 8.02 and 8.18 m (#374). Undo (#385) and redo (#391) restored the exact heights. The applied status returned alongside the historical “edited since” label. This run used the button. See the later Num/ run below.
 - MS4 passed using toolbar Undo. R3 and all four Blue corners rose 1 m (#406), leveled to first at 8.02 m (#420) and leveled to mean at 7.50 m (#436). One undo after each operation restored all ten marks (#412, #426, #442). The old Num0 binding was not tested.
 - LL-1 passed. Blue showed the padlock and LOCKED (#462), blocked mixed-colour redo (#468), and unlocked through the stick menu (#472, #477). Redo then worked (#482) and was undone (#488). The misleading “Unlock Blue (stops edits)” label in #472 needs a live retest after rebuilding.
 - MW-4 remains partial. Folding and reopening the legend retained the selection (#448, #453). Restart not tested. RR1 remains open. RAMP FROM left the pad unmarked, but the disabled controls looked active (#283, #289).
 
-## Current main (0.9.0) game session
+### Flower Hill solo follow-up on the same DLL
+
+[Detailed results and reproduction steps](signoff/2026-12-16-solo.md) cover #582-1705. The loaded DLL differed
+from the checkout. The final ten sticks matched #582. No reload was performed. Undo here used Ctrl+Z. Later snapshots #1793, #1805 and #1812 show R3 still selected before, during and after opening the map. They add no restart coverage.
+
+**Demonstrated on 0.9.1**
+
+- G2, W3O-01, W3O-02, UB-5. The loader found the required functions. PROFILE showed all three surfaces over 68.9 m, selected R4 and prompted for a road on a pad or empty selection (#600-620, #1356). Zero bank gave no advisory (#626).
+- QS-1, QS-4. Refresh started measurement with volumes off (#783-787). Clear, repeated clear and immediate reselect left no stale note (#851-865).
+- PC2, PC3. Tint changed at 20%, 10% and zero bank (#963-1014). The road, side slope and ground beyond showed DESIGN, SLOPE and ground alone (#1023-1033).
+- DM-1, DM-4, DM-5. Red's menu listed six sticks and the expected actions (#1047). Lock disabled Select all. After unlocking, raising all six left Blue unchanged, undo restored Red and Zoom to framed it (#1079-1127).
+- W2-8, LP-14, W2-1. Undo and redo grouped the eight-point Yellow road (#1194-1214) and Green rectangle (#1396-1412). Undoing Clear Yellow restored loop order (#1323-1337). Pad creation passed independently of the preview error below.
+- R2-28, U5. Deleted loop and pad sticks returned to the right kind (#1290-1297, #1474-1481). Undo followed G4 from ID 12 to 13 and restored 8.74 to 8.64 m (#1468-1486).
+- R3-2. Reverse invalidated Length, Grade and Bearing until a fresh preview (#1523-1560).
+- RR3, RR5, W4-08. Num/ on Red R2-R5 corrected only R3 from 8.12 to 8.02 m (#1604-1610). Reverse gave identical heights (#1631-1636). The log named R2 to R5 in ascending order. Reapplication reported zero changes and left one stored stretch (#1657).
+- MS8, TF-2. Empty click cleared selection (#307), drag panned and wheel zoomed (#1682-1694). Both endpoint cards fit the no-bend text (#953, #1504).
+
+**Findings and incomplete checks**
+
+- W2-2, R2-4. LEVEL said "on grade" before a 0.94 m cut (#1391, #1417) and a 0.96 m fill (#1452, #1462). Count and corner range appeared. Repeat after changing height mode, including Slope and Offset.
+- LL-3, TF-3, RP1, RR2, RR5. Legend, CHECK DESIGN and ramp text split words (#1042, #1065, #1351, #1604). Open panels suppressed their tips (#1347, #1356). Check remaining tips, range controls and disabled states. Reverse showed applied +1.2% beside R5-R2 -1.2% (#1636). Check direction separately from heights and historical "edited since" (#1644).
+- RR7, W4-09b. FROM alone refused Num/ (#1599). Still try Clear then whole-road grading. Fresh locks held 13.43 m, +47%, 8.94 m and 270 degrees (#1546-1560). Check refusal before any preview or after Back.
+- W3C-01 through W3C-03. The 15.2% warning and 13.6% advisory selected and centred pairs and refreshed on undo (#647-667). Smoothness, imported gap and tight bend remain open.
+- QS-2, QTY-1, QTY-2. Tolerance 3/4/3 cm was quiet with volumes off (#672-682). With volumes on, completion went 6.2/9.0/6.2%, missing stayed zero and UNFINISHED toggled (#787-806). Check refusals during measurement and repeat after digging.
+- UB-1, UB-3, UB-4. Undo preserved then lowered an existing R1 (#1565-1577). A 15 m bend flagged at 20%, selected R2 and cleared at 10% (#948-988). Repeat with a hand-planted stick, 30 m radius and automatic bank.
+- DM-6, DM-7, LL-4, R2-5, R1-7, W4-01. World hide/show and lock indicators worked (#1052-1093). Typed height and undo were refused. Map hide cleared selection, prevented click/box picks and retained tint (#1136-1158). Check hidden snapping, lock persistence, remaining edit paths and both history stacks.
+- LP-1/2/3/5/7/8/10/15/22, PA-4. The closing leg warned at 29.2%, PROFILE returned to Y1 at 75.6 m, unmarked grading and both endpoint snaps refused (#1224-1249). Export had eight unique rows per file and closed LandXML (#1255). Swap, tidy, reopen and delete/undo worked (#1266-1297). Still check world joins, key conflicts, insertion, marked seam grading and shading, snap controls and re-import.
+- HL-3 through HL-6. Journal #1364 recorded 1,613.63 ms of file I/O in a 1,639.15 ms frame with async off and standalone tests running. The operation is unknown. Trace file activity with async off/on without concurrent builds or repeated captures.
+
+## Remaining test runs
+
+- **Automation.** Run standalone mod and tools tests on the candidate. Use recorded solo input and fresh dumps for repeatable map, history and preview checks. Standalone results cannot establish live passes.
+- **Manual solo.** With a physical keyboard check S1 (1.5% displayed 4 cm vs expected 4.5 cm), S5 (automated Ctrl+Shift+Num9 raised bank, #878-900) and QS-3 (Shift+Ctrl+B left the summary unchanged, #815-836). Include clean install, restart, slot migration, first-person aiming, digging, other maps and dense-site timing. Vehicle measurements remain deferred.
+- **Multiplayer.** Use a host and guest for ownership, guest edits and local data isolation, including AC-1 through AC-4, LP-17, PL-4, RF-3, DM-8, LL-4 and guest IO-2.
+
+### Broader regression route
 
 Use a copy of a save. Record the commit, game build and dump IDs. A tick on an earlier build is history.
-This is a suggested run order. Release gates still need to be chosen for 0.9.0.
+This is a suggested run order. The historical route below is separate from the packaged smoke checks.
 
 1. Start with the map window and status bar, drop-down toolbar, selection and first-person checks. Use FILE for import/export, LAYERS for visibility and DRAW for editing.
 2. Work through open 0.8.2 checks and Waves 1-5 on the same site. Keep deferred vehicle measurements separate. Capture [guide shots](SCREENSHOTS.md#current-main-capture-order) while the scenes are set up.
@@ -46,13 +94,9 @@ This is a suggested run order. Release gates still need to be chosen for 0.9.0.
 
 A timed run order with shots and capture-first notes is in [signoff/0.9.0-route.md](signoff/0.9.0-route.md).
 
-## Release 0.9.0 check (DRAFT: candidates only, the owner chooses what gates)
+## Release 0.9.0 check (historical route candidates)
 
-`dev/release_gate.py` needs this section. The ids below are **candidates** taken from the timed route
-([signoff/0.9.0-route.md](signoff/0.9.0-route.md)); they are plain bullets on purpose, not checklist items, so
-**nothing gates yet**. Choose per RELEASING.md step 3: put the ids you want on the `Gate:` line (each must then be
-ticked `[x]` in its own section, or waived `- [-] ID. ... waived: <why>`), or move ids in as checklist items. Until
-then the gate reports "names no items". None of these has been tried in game.
+These stops preserve the original suggested order.
 
 - Stop 1: G2, W4-04b, W1G-03
 - Stop 2: DD-1, DD-2, DD-3, DD-7, MW-4, MW-5, MW-6, LL-1, LL-3
@@ -62,8 +106,6 @@ then the gate reports "names no items". None of these has been tried in game.
 - Stop 6: W2G-1, W2G-2, W2G-4, R2-14, R1-6, SE1, SE6, S1, S8
 - Stop 7 (disposable save): LP-1, LP-3, LP-6, LP-14, S13, S15, PL-1, PL-2, PL-3, PL-5, IO-1, U3
 - Stop 8 (needs two players): AC-1, AC-2, AC-3, AC-4 (guest radius / bank), LP-17, PL-4, R1-4, R3-3, U10, IO-2 (guest part)
-
-Gate: (user to choose)
 
 ## First-person controls
 
@@ -83,11 +125,11 @@ Gate: DZ1, DZ2, DZ3, DZ4, DZ5, DZ6, DZ7
 
 Everything else can ship as before. Can't run one? Waive it: `- [-] DZ5. ... waived: <why>`.
 
-## 0.8.2 feature checks: game-PC session, in this order (#6 #7 #10 #11 #12; built with MSVC, not yet tried in game)
+## 0.8.2 feature checks: game-PC session, in this order (#6 #7 #10 #11 #12; built with MSVC)
 From branch `features-0.9` (PR #13, merged into main 2026-12-14 after 0.8.1 went out as a GitHub-only release). Five
 features written on the code-only PC, reviewed and built with MSVC on the game PC (unit tests pass). Work down the
 sections below in order: build and tests, the machines (sizes done from the game's files; circle and grade tests
-deferred), then the features. Every item here is **new**. Send back the SE0 choice and an
+deferred), then the features. Send back the SE0 choice and an
 F8 dump for anything that looks wrong (note the item id).
 
 Settings are in `<game folder>\mod_configs\survey_design.ini`; the mod reads changes within about a second.
@@ -203,13 +245,13 @@ Use a road of 6 or more sticks at different heights (e.g. Green), `stakeout from
 - [ ] RR2. Select G2, press **Ramp from**: the button reads `From G2`, the stick gets an orange square and FROM.
       Select G5, press **Ramp to**: `To G5`, TO at G5, an orange band along the road from G2 to G5. The line under
       the map says `RAMP G2 to G5: Num/ grades the sticks between`.
-- [ ] RR3. Press **Num/** (`grade road`): only the sticks between G2 and G5 change, on an even slope from G2's
+- [x] RR3. Press **Num/** (`grade road`): only the sticks between G2 and G5 change, on an even slope from G2's
       height to G5's (check the marks on the slip or the map card; each is on a 0.02 m step). G2, G5 and every other
       stick keep their heights. The message names the range: `Green road G2 to G5 ramped ... : n stick(s) changed`.
 - [x] RR4. **Num0** once puts every stick of that ramp back (one undo step). 2026-12-14, 0.9.0 `cd83749`,
       playtest journal `134417866024206957_22988` entries 48 and 51: Red R1 to R4 ramp (2 sticks), one undo restored
       both, verified by reading the heights back.
-- [ ] RR5. Mark them the other way round (FROM at G5, TO at G2): Num/ gives the same heights as RR3.
+- [x] RR5. Mark them the other way round (FROM at G5, TO at G2): Num/ gives the same heights as RR3.
 - [ ] RR6. (Once a ramp stretch exists, the first Ctrl+Shift+click pre-fills FROM with the last TO, so that click is
       TO; start from Clear.) **Ctrl+Shift+click** a stick: it becomes FROM; Ctrl+Shift+click another: TO; a third starts again from
       FROM. A plain click only selects (plain **Ctrl+click** adds to the selection since wave 1: MS1). Ctrl+Shift+click two sticks next to each other, Num/: "Ramp: no sticks between
@@ -254,8 +296,8 @@ Undo stack in `mod/src/undo.h` (unit test `undo_test`). Find the practical limit
       (F8 dump).
 - [ ] U4. **Refused plant.** Delete a stick (Ctrl+Num0), plant a stick by hand within 0.5 m of where it was, Num0:
       "... 1 the game refused ... press undo again"; nothing else lost. Move the hand stick away, Num0: back.
-- [ ] U5. **Re-planted id followed.** Nudge a stick's height (Num8), delete it (Ctrl+Num0), Num0 (back, new id),
-      Num0 again: the re-planted stick's height goes back to before the nudge (not "no longer there").
+- [x] U5. **Re-planted id followed.** Nudge a stick's height (Num8), delete it (Ctrl+Num0), Ctrl+Z (back, new id),
+      Ctrl+Z again: the re-planted stick's height goes back to before the nudge (not "no longer there").
 - [ ] U6. **Across a save.** Make 3 edits, save (same slot): Num0 still undoes them. Save-as (a new slot): still
       undoes them (same sticks).
 - [ ] U7. **Another save.** Make edits, load ANOTHER save of the same site (and also: back to the menu, reload the
@@ -344,7 +386,7 @@ The game updated on 2026-12-13. The **official Mod Loader 4.0.1** supports this 
 build). If G1 or G2 fails, stop and send `<game folder>\mods\modloader.log`.
 - [x] G1. The game starts with mods on. `modloader.log` starts with `Dirt Town Mod Loader 4.0.1`, has
       `game: Dirt Town 0.2.0 25c710534b58`, and no line saying the loader's hooks are not in.
-- [ ] G2. The log has `survey_design: dt_game: game 25c710534b58: ground height on, ... map rectangle on, camera
+- [x] G2. The log has `survey_design: dt_game: game 25c710534b58: ground height on, ... map rectangle on, camera
       the game's render camera` and `gamefn: design height found, rebuild found, stick edit found`.
 - [x] G3. On foot: the slip (Num.) shows ground and stakeout numbers; **Ctrl+O** lines and posts sit on the sticks.
 - [x] G4. In a machine (chase and cab view): the overlay stays on the sticks (the camera moved in this build).
@@ -487,7 +529,7 @@ Needs G1-G2 first, with CAEG Smooth Grading out of `mods\` (B7 waits for a CAEG 
       arc; another road colour still gets CAEG's smooth vertical curve. Log says "after another mod's hook".
 - [x] B8. Excavator with grade hold on the curved colour: the bucket follows the same surface.
 
-## Superelevation: a bank per bend (new 2026-12-13; built + installed, not yet tried)
+## Superelevation: a bank per bend (new 2026-12-13; built + installed)
 A road colour with 3+ sticks and a ~60-90 degree bend, R 15 or more, `road curves = on`, world detail "focus" (Ctrl+I).
 - [ ] S1. Select the bend's middle stick (Num7 / Num9), Ctrl+Num9 three times: the note says e.g. "B2 bank 1.5%:
       outside edge +4.5 cm, inside -4.5 cm at 6 m wide (R ..)"; the slip shows BANK 1.5% and "outside +4.5 cm at
@@ -546,13 +588,13 @@ A road colour with 3+ sticks and a ~60-90 degree bend, R 15 or more, `road curve
       grows to match, and a bake (S13) puts its edge sticks 8 m apart. `bank max percent = 6` with a design speed:
       no auto bank above 6 %.
 
-## Proposed cut / fill follows curves, side slopes (0.7.2, built + installed 2026-12-14, not yet tried)
+## Proposed cut / fill follows curves, side slopes (0.7.2, built + installed 2026-12-14)
 A road of 3+ sticks with a bend (e.g. the screenshot's R1-R2-R3), Cut / fill on in the map.
 - [ ] PC1. The tint runs along the dashed curve, `road half width` either side: no tint on the outside corner at the
       middle stick (the PI), tint on the inside of the curve where the straight legs left it bare.
-- [ ] PC2. Beside the road a band of lighter cut / fill fades out where the 2:1 side slope meets the ground (the
+- [x] PC2. Beside the road a band of lighter cut / fill fades out where the 2:1 side slope meets the ground (the
       daylight line); the readout under the map says SLOPE there, DESIGN on the road.
-- [ ] PC3. Set a bend's bank (Ctrl+Num9): the tint changes across that curve (outside higher: more fill / less cut).
+- [x] PC3. Set a bend's bank (Ctrl+Num9): the tint changes across that curve (outside higher: more fill / less cut).
 - [ ] PC4. Ctrl+B volumes: numbers change against 0.7.1 (curve + slopes). `cut slope = 0`, `fill slope = 0` in the
       ini: the tint stops at the road edge again; volumes match the top only.
 - [ ] PC5. Stand on the curve: HERE matches the map readout. With blades follow curves OFF the slip shows a GAME
@@ -647,7 +689,7 @@ Built on a PC without the game: check each step and the `survey_design` / `sites
       `imgui.ini`, or a fresh install): the map opens right of the card (~840 px in), not over it. With the slip in a
       right-hand corner the map opens near the left edge instead. Screens under ~1400 px wide still centre the map.
 
-## Wave 1: selection, panel, menu, history, ramp preview (Claude A; built + unit-tested, not yet tried in game)
+## Wave 1: selection, panel, menu, history, ramp preview (Claude A; built + unit-tested)
 Open the map (Ctrl+M) on a site with a few roads and pads, `stakeout from = sticks`.
 - [x] MS1. **Ctrl+click** adds: select R1, Ctrl+click R4, Ctrl+click R6: three sticks have an orange ring, the slip
       follows the newest one, the panel says `3 sticks (Red)`. Ctrl+click R4 again: it leaves. Ctrl+click down to one
@@ -658,9 +700,9 @@ Open the map (Ctrl+M) on a site with a few roads and pads, `stakeout from = stic
 - [ ] MS3. **Selection panel** appears below the stick card only when a stick is selected, **Hide** folds it.
       One stick: HEIGHT buttons -1, -step, +step, +1 change the height (one Num0 each; the step is `edit step`).
       The ground shows beside the height. On a bend: RADIUS smaller / bigger and BANK -0.5 / +0.5 act as the curve keys.
-- [x] MS4. **Batch raise / lower / level:** select 5 sticks of two colours, +1: all five go up 1 m, **one** Num0 puts
+- [x] MS4. **Batch raise / lower / level:** select 5 sticks of two colours, +1: all five go up 1 m, **one** Undo puts
       them all back (the button reads `Undo: Raise 5 sticks (Red, Blue)`). Level to first / to mean: every selected
-      stick on that height, one Num0.
+      stick on that height, one Undo.
 - [ ] MS5. **Batch move:** the panel's W / N / S / E move the selection 0.5 m; in EDIT, drag one stick of the
       selection: all follow (ghosts show where) and land by the same offset; one Num0 puts them back. Drag the
       selection so one stick would end within 0.5 m of a stick outside it: refused as a whole, the message names
@@ -672,7 +714,7 @@ Open the map (Ctrl+M) on a site with a few roads and pads, `stakeout from = stic
       zoom to selection, select none; the stick is selected. On a stick of a multiple selection the menu acts on all
       of it (delete asks twice). With VEHICLE on and EDIT off a right-click still pins the vehicle; Alt+right-click
       opens the menu. Right-click on empty map: unchanged (EDIT adds, VEHICLE pins).
-- [ ] MS8. Empty-map gestures outside EDIT are unchanged: a plain click selects none, drag pans, wheel zooms.
+- [x] MS8. Empty-map gestures outside EDIT are unchanged: a plain click selects none, drag pans, wheel zooms.
 - [ ] HI1. **Labels and redo:** make a move, a height change and a delete; the toolbar's UNDO button names the
       newest (`Undo: Delete 1 stick (Red)`), REDO is greyed. Num0 or the button undoes it: REDO now names it. Ctrl+Y
       (map focused) or the REDO button puts it back, and so on for each. Any new edit greys REDO. Load another save:
@@ -765,10 +807,10 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 - [ ] W1-P2. Cycle Low, Normal and High detail and check contour appearance and terrain fade in edit mode.
 - [ ] W1-P3. Pan, zoom and drag with Proposed and cut/fill enabled; check responsiveness and refinement after input settles.
 
-## Wave 2: New Road / New Pad / snapping (not yet tried in game)
+## Wave 2: New Road / New Pad / snapping
 
-- [ ] W2-1. **New pad, 2-click**: map, NEW PAD, click two corners: a rectangle of sticks at the first free colour
-      (pad), one **Num0** removes the whole thing, redo restores it as a pad.
+- [x] W2-1. **New pad, 2-click**: map, NEW PAD, click two corners: a rectangle of sticks at the first free colour
+      (pad), one **Ctrl+Z** removes the whole thing, redo restores it as a pad.
 - [ ] W2-2. **New pad, freeform / sloped**: Freeform, click 4+ points, Enter (or double-click). Try Level, Slope
       (grade % + direction) and Offset-from-design heights; the live cut/fill readout matches the result.
 - [ ] W2-3. **New road**: NEW ROAD, click 4+ points, Enter. Spacing stays >= the game's gap; stops at 256 sticks
@@ -783,7 +825,7 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
       shows why it is blocked.
 - [ ] W2-7. **Locked colour / full / too close**: a locked colour or a gap violation refuses the whole feature with
       a message and plants nothing.
-- [ ] W2-8. **Grouped undo/redo**: after a generated road or pad, one **Num0** undoes it all ("New Green pad (4)")
+- [x] W2-8. **Grouped undo/redo**: after a generated road or pad, one **Ctrl+Z** undoes it all ("New Green pad (4)")
       and redo brings it all back.
 
 - [ ] QTY-1. **Remaining cut/fill** capture original ground, grade part of a site, refresh quantities and check original, remaining and missing coverage for the site and selected colour.
@@ -798,7 +840,7 @@ Passed 2026-12-13 (1-20b and 26-32; the overlay in machines included):
 - [ ] W3C-03. Build a road steeper than Grade max, and a bend under the design vehicle's minimum radius; check the grade warning, and that the bend finding says "vehicle limits not verified in game".
 - [ ] W3C-04. End a road 2 m short of another colour's road (near miss) and at a different height (height mismatch); check each is reported, and a clean join is not.
 
-## Map: drop-down toolbar and selection fixes (2026-12-15, branch map-fixes-0815; built + unit-tested, not yet tried in game)
+## Map: drop-down toolbar and selection fixes (2026-12-15, branch map-fixes-0815; built + unit-tested)
 
 From the 2026-12-15 07:33 test (dumps `..._073346_t3232`, `..._073353_t3676`): menus cluttered, could not deselect,
 text cut off, pad settings only in the ini.
@@ -820,8 +862,8 @@ text cut off, pad settings only in the ini.
 
 ### W3 OpenAI C: interactive road profile
 
-- [ ] W3O-01. Open Profile for a road; check original, current and proposed lines, cut/fill shading, grades and chainage.
-- [ ] W3O-02. Click a profile marker and confirm the map selects the same stick; try a pad or no selection.
+- [x] W3O-01. Open Profile for a road; check original, current and proposed lines, cut/fill shading, grades and chainage.
+- [x] W3O-02. Click a profile marker and confirm the map selects the same stick; try a pad or no selection.
 - [ ] W3O-03. Drag a marker vertically, then use + and -; verify heights, one undo/redo step per action, and locked colours refuse edits.
 - [ ] W3O-04. Change the ground or select another road and confirm the profile refreshes.
 
@@ -844,12 +886,12 @@ text cut off, pad settings only in the ini.
 - [ ] W4-05. Change "design vehicle" in SETTINGS after using the map's vehicle button: the VEHICLE footprint follows the setting.
 - [ ] W4-06. With volumes on, start an original-ground capture: the original cut/fill wait and restart when it finishes; the REFRESH button after changing the design remeasures or says why not.
 - [ ] W4-07. UNFINISHED overlay on a huge design stays smooth; REMAINING cut/fill drop to 0 where the ground is within the tolerance.
-- [ ] W4-08. Apply a ramp over a road already ramped: the old overlapping stretch is replaced (no duplicate in the list); applying the same ramp twice adds nothing.
+- [x] W4-08. Apply a ramp over a road already ramped: the old overlapping stretch is replaced (no duplicate in the list); applying the same ramp twice adds nothing.
 - [ ] W4-09. NEW ROAD with the length/bearing/height lock moving a snapped point: the snap marker drops to the cursor and no join is claimed; a midpoint snap refuses a shallow join like a centreline does.
 - [ ] W4-09b. (`w5/pen-locks`) NEW ROAD, place a point, point at the map 10 m away, then click each Lock button on the toolbar: it locks the value the preview showed (not 0.50 m / 0 % / H 0.00 / 0 deg). Before any preview (or after Back), a Lock click refuses with a note.
 - [ ] W4-10. CHECK lists a too-tight or too-sharp road bend against the design vehicle.
 
-## Wave 5: hitch log (branch `w5/hitch-log`; built + unit-tested, not yet tried in game)
+## Wave 5: hitch log (branch `w5/hitch-log`; built + unit-tested)
 
 Frames slower than 100 ms write a `hitch` entry to the evidence journal: the frame time, the mod's own time in it
 (update and draw halves; map window, world drawing, first person, multiplayer panel, file work, F8 capture; map
@@ -867,7 +909,7 @@ layers ground, design, contours, tint). Only with `playtest mode` = benchmark, r
 - [ ] HL-5. Opening a save / F8 capture during a hitch: `io_ms` / `capture_ms` show the file work in that frame.
 - [ ] HL-6. A hitch during export or import scan shows the time under `hooks.io_ms`, and `spike_mod_ms` does not count it twice.
 
-## Wave 5: loop roads (branch `w5/closed-loop`; built + unit-tested, not yet tried in game)
+## Wave 5: loop roads (branch `w5/closed-loop`; built + unit-tested)
 
 Replaces the older "Loop roads" checks (LR1-LR8 of branch `closed-loop`; LR8 was the Shift+Num7 Num Lock bug, fixed).
 Settings: `stakeout from = sticks`, `road curves = on`, `blades follow curves` left at its new default (**on**).
@@ -909,7 +951,7 @@ Record `road width m` and `bank percent`. Keys: **Ctrl+Num7** `loop road`, **Ctr
       none of its loop's sticks left"), and New Road can continue it. Save over a slot that had a loop while this
       session has none: load it again, no loop comes back.
 - [ ] LP-13 Curves off (`road curves = off`): the map's colour line of a loop still closes (R4 back to R1) (#2).
-- [ ] LP-14 CLEAR (or Clear all) on a loop colour, then Undo: the sticks come back and it is still a loop, same order (#11).
+- [x] LP-14 CLEAR (or Clear all) on a loop colour, then Undo: the sticks come back and it is still a loop, same order (#11).
 - [ ] LP-15 Export (Ctrl+E) a loop: `.csv` / `.sticks.csv` / `.dtdesign` list each stick once; the LandXML line closes
       back to R1; re-importing the `.dtdesign` skips no stick (#13).
 - [ ] LP-16 A banked loop with long run-offs (bank percent 6, runoff 40) on a small ring: no step in the road edges or
@@ -924,13 +966,13 @@ Record `road width m` and `bank percent`. Keys: **Ctrl+Num7** `loop road`, **Ctr
 - [ ] LP-22 Snap to edge from the first and last loop sticks; both should say the loop has no ends. Check a pad and open road end still work.
 - [ ] LP-23 Bank a loop curve with runoff across the seam; bank ticks should continue on both sides of the seam.
 
-## Wave 5: legend shows locked colours (branch `w5/legend-locks`; built + rig-tested, not yet tried in game)
+## Wave 5: legend shows locked colours (branch `w5/legend-locks`; built + rig-tested)
 
 Lock a colour: right-click its name in the map legend, or "Lock <colour>" in a stick's right-click menu. Locks are kept per save (`<save>_locks.txt`, see PL-1..PL-5).
 (Since Wave 7 D the legend's right-click opens the colour menu: pick Lock / Unlock there; see DM-7.)
 
 - [x] LL-1 Lock a colour with sticks: its legend row gets a small padlock on the swatch, greys out and ends in "LOCKED".
-      Unlock (right-click again): the padlock and LOCKED go, the row is dark again.
+      Unlock via the colour menu: the padlock and LOCKED go, the row is dark again.
 - [ ] LL-2 Lock a colour, then take its sticks away with the game's own stick tool (the mod refuses edits to a locked
       colour): the legend keeps a row "Purple empty  0  LOCKED". New Road skips that colour; right-clicking the row
       unlocks it, and the row goes once unlocked.
@@ -938,7 +980,7 @@ Lock a colour: right-click its name in the map legend, or "Lock <colour>" in a s
       lock: no edits until unlocked)", or "unlock: LOCKED, ..." on a locked colour. The whole sentence shows.
 - [ ] LL-4 A locked + hidden colour shows both "(hidden)" and "LOCKED"; in multiplayer the "edit: <names>" still follows.
 
-## Wave 5: round-2 playtest fixes (branch `w5/r2-fixes`; built + unit/rig-tested, not yet tried in game)
+## Wave 5: round-2 playtest fixes (branch `w5/r2-fixes`; built + unit/rig-tested)
 
 - R2 #3 (Lock buttons) is W4-09b, fixed on `w5/pen-locks`.
 - [ ] R2-4 New Pad, freeform: the cursor readout lists the corner count, H and the corner cut/fill, as a rectangle
@@ -949,12 +991,12 @@ Lock a colour: right-click its name in the map legend, or "Lock <colour>" in a s
       select that colour's sticks.
 - [ ] R2-20 Start a box select, press Esc (or right-click) with the left button still down, keep dragging: no box and
       no panning until the button is let go; the next drag works as normal.
-- [ ] R2-28 Delete a road stick on the map, Num0: the stick comes back on the road (pad sticks back on the pad).
+- [x] R2-28 Delete a road stick on the map, Ctrl+Z: the stick comes back on the road (pad sticks back on the pad).
 - [ ] R2-14 First person: Shift+Mouse4 (`cycle target`; Mouse5 is `clear target`) cycles to the second target; stand still and let the camera sway: the target stays.
       Turn about 2 degrees or more: it goes back to the nearest.
 - Row 1 (ImGui context crash) is fixed on `w5/imgui-context`, not here.
 
-## Wave 5: profile arc chainage (branch `w5/profile-arc`; built + unit-tested, not yet tried in game)
+## Wave 5: profile arc chainage (branch `w5/profile-arc`; built + unit-tested)
 
 With road curves on, the PROFILE panel runs along the curved centreline (as volumes and the cut/fill overlay do), not
 stick-to-stick chords. Curves off: as before.
@@ -981,7 +1023,7 @@ stick-to-stick chords. Curves off: as before.
 - [ ] PL-5. Save under a new name and verify the locks carry over when reloaded.
 
 
-## Wave 6: map window and status bar (branch `w6/map-window`; built + rig-tested, not yet tried in game)
+## Wave 6: map window and status bar (branch `w6/map-window`; built + rig-tested)
 
 - [ ] MW-1. Open the map, drag it somewhere else and resize it by its corner. Close and reopen it, then quit the game and
       start it again: the map opens where you left it, the same size. `map_window.txt` is in the output folder.
@@ -1005,7 +1047,7 @@ stick-to-stick chords. Curves off: as before.
 ## Wave 6: round-3 fixes
 
 - [ ] R3-1. With legacy map radii present and no save radii file, give the save its own curve bank; reload and verify the save bank is used. Remove the save bank and verify the legacy bank is used instead.
-- [ ] R3-2. In New Road, place two points and preview another; click Reverse, then Lock Length, Grade or Bearing with the cursor off the map. Verify stale values are refused until a new preview is shown.
+- [x] R3-2. In New Road, place two points and preview another; click Reverse, then Lock Length, Grade or Bearing with the cursor off the map. Verify stale values are refused until a new preview is shown.
 - [ ] R3-3. As a multiplayer guest, type a selected stick's current height. Verify the host-only refusal remains visible and the stick is unchanged. Repeat while an import or clear is in progress.
 
 
@@ -1117,12 +1159,12 @@ From [REVIEW_W6.md](REVIEW_W6.md) and [RELEASE_VERIFY_6.6D.md](RELEASE_VERIFY_6.
       (hold: radial menu) Mouse4, cycle sticks Shift+Mouse4 and clear Mouse5, and OTHER lists group owners Ctrl+G;
       rebind one in `survey_design.ini` and the card shows the new key. The card fits on screen at 1080p.
 
-## Wave 7: design manager (branch `w7/design-manager`; built + rig-tested, not yet tried in game)
+## Wave 7: design manager (branch `w7/design-manager`; built + rig-tested)
 
 The map's legend is the list of the design's colours (name, road / pad, stick count, locked, hidden). Right-click a
 colour's name for its menu. Plan and limits: [DESIGN_MANAGER.md](DESIGN_MANAGER.md).
 
-- [ ] DM-1. **The list.** Open the map with two or three colours in use: each row shows the colour, road / pad and its
+- [x] DM-1. **The list.** Open the map with two or three colours in use: each row shows the colour, road / pad and its
       stick count as before. Right-click a name: a menu opens (it no longer locks at once) headed by the colour, its kind
       and stick count, with Rename..., Select all N sticks (edit), Zoom to, Hide on the map, Hide in the world, Lock.
 - [ ] DM-2. **Rename.** Rename... shows a box with the current name; type `North haul` and press Enter: the row reads
@@ -1132,10 +1174,10 @@ colour's name for its menu. Plan and limits: [DESIGN_MANAGER.md](DESIGN_MANAGER.
       are back (`site_data\<site>\<save>_names.txt`). Load another save of the same map: its own names (none if it has
       none). Save As a new name: the names go with it. A new game named before its first save: the names are kept and
       move to the save's file at the first save (no `unsaved_names.txt` left).
-- [ ] DM-4. **Select all (edit).** Pick it: every stick of the colour is selected (the selection panel shows them all)
+- [x] DM-4. **Select all (edit).** Pick it: every stick of the colour is selected (the selection panel shows them all)
       and the colour is the active one; Raise, Level or a drag then act on all of them. On a locked colour the item is
       greyed out.
-- [ ] DM-5. **Zoom to.** Pick it: the map centres on the colour's sticks and zooms to fit them (as a double-click on the
+- [x] DM-5. **Zoom to.** Pick it: the map centres on the colour's sticks and zooms to fit them (as a double-click on the
       name does).
 - [ ] DM-6. **Hide on the map.** Pick it on a colour with a selected stick: its lines, sticks, labels, grade bands,
       curves, road edges and stretches leave the map; the selection goes; the row stays, greyed with a strike over the
@@ -1170,27 +1212,27 @@ The mod's pad triangulation (map, volumes, bake check) now inserts the sticks so
 
 ## Text fit checks
 
-- TF-1: At 2560x1369, check the slip curves reason, coordinates and stale/clipped volume notes wrap at word boundaries and numbers stay whole.
-- TF-2: Select an endpoint road stick; confirm the no-bend message fits the selection card. Check the other card labels and notes.
-- TF-3: Hover PROFILE and CHECK DESIGN with each panel closed and open; confirm open panels and the EDIT row are unobscured, and other tooltips still appear.
+- [ ] TF-1. At 2560x1369, check the slip curves reason, coordinates and stale/clipped volume notes wrap at word boundaries and numbers stay whole.
+- [x] TF-2. Select an endpoint road stick; confirm the no-bend message fits the selection card. Check the other card labels and notes.
+- [ ] TF-3. Hover PROFILE and CHECK DESIGN with each panel closed and open; confirm open panels and the EDIT row are unobscured, and other tooltips still appear.
 
-## Wave 9: quantities and status (branch `w9/qty-status`; built + unit-tested, not yet tried in game)
+## Wave 9: quantities and status (branch `w9/qty-status`; built + unit-tested)
 
-- [ ] QS-1. **Refresh with volumes off.** With volumes off, map QUANTITIES > Refresh quantities turns volumes on and
+- [x] QS-1. **Refresh with volumes off.** With volumes off, map QUANTITIES > Refresh quantities turns volumes on and
       starts measuring ("Volumes: measuring cut and fill..."), no "not refreshed" refusal.
 - [ ] QS-2. **Tolerance steps are quiet.** With volumes off, click Tolerance (and right-click) several times: no toast
       and no modloader.log "Volumes: not refreshed" lines. With volumes on, the numbers update. The refusal text appears
       only when the Refresh button is clicked while the original is still being measured, once per click.
 - [ ] QS-3. **COMPLETE wording.** Before digging, the slip reads `COMPLETE 3.9 % within tolerance (missing x %)`: the
       share of cells already within the tolerance of the design.
-- [ ] QS-4. **Stale "No stake selected".** Press the clear key with nothing selected: no toast. Clear a selected stake
+- [x] QS-4. **Stale "No stake selected".** Press the clear key with nothing selected: no toast. Clear a selected stake
       (toast shows), then select one at once (STAKEOUT or radial menu): the footer note disappears and never shows next to
       a selected stake.
 
 ## Undo of NEW ROAD, and the bank advisory (w9/undo-bank)
 
-- **UB-1** Plant a Red stick by hand, raise it, then draw NEW ROAD in another colour; Num0 (undo) once removes only the road and the stick keeps its raised height; undo again lowers it. (Video review 6: a NEW ROAD only goes into an EMPTY colour, so it can never have included an older stick.)
-- **UB-2** Plant a stick, pick it up in the game itself (not the mod), then undo its Height step: "no longer there" is the expected message, not a bug.
-- **UB-3** Make a bend (R 30), set its bank to 20 % (Ctrl+Num9). CHECK DESIGN lists an Advisory "Red stick N (Red road): bank 20.0% is over the advisory limit 10.0%", and clicking it selects that stick.
-- **UB-4** Set that bank to 10 % or less: the advisory goes away (the list refreshes without reopening). Auto bank from a design speed counts too.
-- **UB-5** A straight road, or a bend at 0 % bank, shows no bank advisory.
+- [ ] UB-1. Plant a Red stick by hand, raise it, then draw NEW ROAD in another colour; Num0 (undo) once removes only the road and the stick keeps its raised height; undo again lowers it. (Video review 6: a NEW ROAD only goes into an EMPTY colour, so it can never have included an older stick.)
+- [ ] UB-2. Plant a stick, pick it up in the game itself (not the mod), then undo its Height step: "no longer there" is the expected message, not a bug.
+- [ ] UB-3. Make a bend (R 30), set its bank to 20 % (Ctrl+Num9). CHECK DESIGN lists an Advisory "Red stick N (Red road): bank 20.0% is over the advisory limit 10.0%", and clicking it selects that stick.
+- [ ] UB-4. Set that bank to 10 % or less: the advisory goes away (the list refreshes without reopening). Auto bank from a design speed counts too.
+- [x] UB-5. A straight road, or a bend at 0 % bank, shows no bank advisory.
