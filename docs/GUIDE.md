@@ -1,6 +1,6 @@
 # Survey and Design — Guide
 
-**Survey and Design** (version `0.8.3`, covering the upcoming 0.9.0; Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.1`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
+**Survey and Design** (version `0.9.0`; Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.1`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
 
 - **Survey & stakeout:** live Easting / Northing / Elevation and compass HUD, automatic original-ground capture, and real-time cut / fill readouts.
 - **Design in game:** 3D world overlay, interactive top-down site map with live stick editing, convex-hull pads with interior peaks/dips, smooth curved road alignments, per-bend banked curves (superelevation), and road-to-pad baking.
@@ -8,6 +8,8 @@
 - **Civil 3D integration (optional):** LandXML / DEM / PNEZD survey exports and feature-line design imports back into Dirt Town.
 
 ![Site overview with world overlay and survey slip](images/hero_overview.jpg)
+
+> **Work in progress.** The detailed guide and tutorial videos are still in progress. Some screenshots show earlier builds. Use the key card below for controls.
 
 > **Quick tips:**
 > - Keep **Num Lock ON** — most shortcuts live on the numpad.

@@ -3,7 +3,13 @@
 0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## Unreleased (0.9.0: built and unit-tested, NOT yet tried in game)
+## 0.9.0 (2026-12-15)
+
+The new features still need in-game testing. Try them on a copy of your save.
+
+**Upgrading from Nexus 0.8.1?** This update includes the 0.8.2 and 0.8.3 changes listed below. On the map, **Ctrl+click** now selects sticks. Use **Ctrl+Shift+click** to mark a ramp. Blades follow curves by default unless you already saved that setting as off.
+
+The detailed guide and tutorial videos are still in progress. See the [key reference](docs/KEYS.md) for controls.
 
 ### Map and editing
 
@@ -14,7 +20,7 @@
 
 ### Selection and undo
 
-- Map legend: double-click a colour's name to zoom to that colour's sticks (the active colour stays).
+- Right-click a colour in the map legend to rename it, select all its sticks, zoom, lock it or hide it on the map or in the world. Names are saved per site (for guests, only for the session). Hiding a colour on the map also prevents picking and snapping to it there. Design checks and volumes still include it. Double-click a name to zoom without changing the active colour.
 - The map window has a full-screen button beside the X, and remembers its size, place, full screen and folded legend between sessions (`map_window.txt` in the output folder). A place saved on a bigger screen is fitted onto the current one. Click the legend's COLOURS header to fold it away.
 - A status bar at the right end of the line under the map shows the grade at the cursor (design, or ground off the design, coloured by the grade settings), what snapping will do, and the tool in use (VIEW, EDIT, MOVE ALL, NEW ROAD, NEW PAD).
 
@@ -94,9 +100,9 @@
 ### Under the hood
 
 - `async save io` (default **off**, experimental): the mod's save-related file writes (radii, banks, loops, ramps, colour locks, the map window, the original ground) and the game-log polling can run on background threads, with writes through a temporary file and flushed soon after the game saves, when the site changes or you return to the menu. Not tried in game: leave it off until you have.
-- Pads share one triangulation, and the map's proposed-surface sampling has a time budget and works by row. This is meant to leave pad heights, cut / fill and volumes as they were, but nobody has compared them with the game yet.
+- The mod now sorts pad sticks by position before triangulating, as the game does. Placing the same four corners in a different order no longer changes which diagonal the mod uses. The map samples the proposed surface one row at a time within a time budget. In-game comparisons of pad heights, cut / fill and volumes are still pending.
 
-## 0.8.3 (GitHub main only, not on Nexus yet)
+### Included changes from 0.8.3
 
 - **The grade hold stays on a curved road (Nearest):** with the hold set to Nearest, the game picks the colour of
   the nearest *stick*, so on a road with sticks far apart the hold jumped to a pad beside it (a dugout's level)
@@ -111,7 +117,7 @@
 - Fixes: Num0 undoes a Clear All or the last stick deleted; undo keeps a road's bend radius, bank, ramp marks and
   the selected stick; leaving to the menu closes the group owners panel (it kept the mouse free).
 
-## 0.8.2 (GitHub main only, not on Nexus yet; built with MSVC and unit-tested, NOT yet tried in game)
+### Included changes from 0.8.2
 
 - **Steeper banks:** `bank max percent` and a bend's own bank (Ctrl+Num9) now go up to 20 % (was 12 %), for steep
   haul-road or track-style banking. The defaults are unchanged (8 %).

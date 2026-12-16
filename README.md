@@ -1,20 +1,22 @@
 # Survey and Design (Dirt Town ↔ Civil 3D)
 
 A surveying and grade-control mod for Dirt Town, using the Dirt Town Mod Loader 4.0.1.
-Latest release 0.8.1, for Dirt Town 0.2.0 build `25c710534b58`. Download that from Nexus or GitHub Releases: the
-`main` branch is work in progress between releases and may hold changes not yet tested in game. Its builds carry
-their own patch numbers (0.8.1, 0.8.2, ...); see the [changelog](CHANGELOG.md).
+Latest release 0.9.0 supports Dirt Town 0.2.0 build `25c710534b58`. The new features still need in-game testing. Try them on a copy of your save.
+For packaged builds, see Nexus Mods or [GitHub Releases](https://github.com/SRP1612/dirttown-survey-design/releases).
+The `main` branch may contain untested changes between releases. See the [changelog](CHANGELOG.md).
 
 - **Survey:** an on-screen slip with E / N / elevation and compass, the original ground captured before you dig,
   and whole-map surveys.
-- **Design in game:** the game's grade sticks drawn in the world, road curves with numbered rings, and a site map
-  with contours where you can move, add and delete sticks.
-- **Check the work:** stakeout (distance, bearing, cut / fill) and cut and fill volumes against the original ground.
+- **Design in game:** draw roads and pads on the contour map, snap to existing features, and move several grade
+  sticks at once. Check curves and grade sticks in the world.
+- **Check the work:** stake out a point by distance, bearing and cut or fill. Compare original and remaining
+  earthwork volumes and see how much of the design is within grade tolerance.
 - **Civil 3D (optional):** surveys and designs go out as LandXML, and feature lines come back in as grade sticks.
 
 **Download:** [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397) · **Website:** [srp1612.github.io/dirttown-survey-design](https://srp1612.github.io/dirttown-survey-design/) · **Start here:** [Guide](docs/GUIDE.md) (in the release zip as `docs/GUIDE.pdf`) · [Keys](docs/KEYS.md)
 
-Work in progress: features marked experimental in the guide are new and still being tested. More updates to come.
+**The detailed guide and tutorial videos are still in progress.** The current guide includes a walkthrough
+for your first level pad in section 2. Features marked experimental are still being tested.
 
 ## Quick install
 
@@ -22,7 +24,7 @@ Work in progress: features marked experimental in the guide are new and still be
 2. Put the release zip (`survey_design-<version>.zip`) into `<game folder>\mods\` as it is: no unzipping, no
    folders to make, no script to run. The loader reads the zip itself. If you prefer a folder, unzip it into
    `<game folder>\` instead: the zip holds `mods\survey_design\`. Keep one copy only, the zip or the folder.
-3. Turn Num Lock on and load a site.
+3. Turn Num Lock on and load a site. Press **Ctrl+M** to open the site map or **Numpad .** to see your key bindings.
 
 **Updating:** swap the old zip for the new one. **From 0.8.0 or older** (a `mods\survey_design` folder): unzip the
 new version into `<game folder>\` and let Windows replace the files; don't delete the old folder first. On its first

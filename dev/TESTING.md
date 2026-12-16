@@ -10,22 +10,22 @@ Per-save files: bend radii, banks, loops, ramps, colour locks and group owners l
 `mod_configs\survey_design\site_data\<site>\<save>_*.txt` (`unsaved_*` for a new game before its first save;
 up to 0.8.0 they were in `mods\survey_design\sites\`).
 
-## Current main (0.8.3) game session
+## Current main (0.9.0) game session
 
 Use a copy of a save. Record the commit, game build and dump IDs. A tick on an earlier build is history.
-This is a suggested run order. Release gates still need to be chosen for 0.8.3.
+This is a suggested run order. Release gates still need to be chosen for 0.9.0.
 
 1. Start with the map window and status bar, drop-down toolbar, selection and first-person checks. Use FILE for import/export, LAYERS for visibility and DRAW for editing.
 2. Work through open 0.8.2 checks and Waves 1-5 on the same site. Keep deferred vehicle measurements separate. Capture [guide shots](SCREENSHOTS.md#current-main-capture-order) while the scenes are set up.
 3. Run the Wave 6 save and lock checks with two slots. Compare IO-1 through IO-4 with async writes off and on. Reserve host/guest checks for multiplayer.
 4. Use a dense site for SP-1 through SP-3, MP-1 through MP-3 and OS-1 through OS-2. Keep timings with the hitch log.
 
-A timed run order with shots and capture-first notes is in [signoff/0.8.3-route.md](signoff/0.8.3-route.md).
+A timed run order with shots and capture-first notes is in [signoff/0.9.0-route.md](signoff/0.9.0-route.md).
 
-## Release 0.8.3 check (DRAFT: candidates only, the owner chooses what gates)
+## Release 0.9.0 check (DRAFT: candidates only, the owner chooses what gates)
 
 `dev/release_gate.py` needs this section. The ids below are **candidates** taken from the timed route
-([signoff/0.8.3-route.md](signoff/0.8.3-route.md)); they are plain bullets on purpose, not checklist items, so
+([signoff/0.9.0-route.md](signoff/0.9.0-route.md)); they are plain bullets on purpose, not checklist items, so
 **nothing gates yet**. Choose per RELEASING.md step 3: put the ids you want on the `Gate:` line (each must then be
 ticked `[x]` in its own section, or waived `- [-] ID. ... waived: <why>`), or move ids in as checklist items. Until
 then the gate reports "names no items". None of these has been tried in game.
@@ -182,7 +182,7 @@ Use a road of 6 or more sticks at different heights (e.g. Green), `stakeout from
 - [ ] RR3. Press **Num/** (`grade road`): only the sticks between G2 and G5 change, on an even slope from G2's
       height to G5's (check the marks on the slip or the map card; each is on a 0.02 m step). G2, G5 and every other
       stick keep their heights. The message names the range: `Green road G2 to G5 ramped ... : n stick(s) changed`.
-- [x] RR4. **Num0** once puts every stick of that ramp back (one undo step). 2026-12-14, 0.8.3 `cd83749`,
+- [x] RR4. **Num0** once puts every stick of that ramp back (one undo step). 2026-12-14, 0.9.0 `cd83749`,
       playtest journal `134417866024206957_22988` entries 48 and 51: Red R1 to R4 ramp (2 sticks), one undo restored
       both, verified by reading the heights back.
 - [ ] RR5. Mark them the other way round (FROM at G5, TO at G2): Num/ gives the same heights as RR3.

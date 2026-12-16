@@ -19,7 +19,7 @@ name               = "Survey Design {{version}}"
 category           = "main"
 archive_previous   = false                # false: the old version shows under "Old versions", as with 0.7.0
 update_mod_version = true                 # the mod's version on Nexus becomes this one
-description        = 'The mod. Put the zip into <game folder>\mods\ as it is, or unzip it into <game folder>\. Requires Dirt Town Mod Loader {{loader}} and Dirt Town {{game_version}} (build {{game_build}}). Full guide: docs\GUIDE.pdf inside the zip.'
+description        = 'The mod. Put the zip into <game folder>\mods\ as it is, or unzip it into <game folder>\. Requires Dirt Town Mod Loader {{loader}} and Dirt Town {{game_version}} (build {{game_build}}). Detailed guide and videos in progress. Press Num. for shortcuts.'
 
 [[file]]
 zip                = "survey_design-tools-{{version}}.zip"
@@ -28,4 +28,4 @@ name               = "Survey Design Tools {{version}}"
 category           = "optional"
 archive_previous   = false
 update_mod_version = false
-description        = "Optional, for Civil 3D users only: dt_survey.py exports surveys as LandXML, dt_sticks.py turns feature lines into grade sticks. Needs Python 3.8+. Not needed to play. How-to: section 11 of GUIDE.pdf in the main file."
+description        = "Optional Python 3.8+ tools. Export surveys as LandXML with dt_survey.py, convert feature lines to grade sticks with dt_sticks.py and check designs before import with dt_preflight.py. See tools\\README.txt."
