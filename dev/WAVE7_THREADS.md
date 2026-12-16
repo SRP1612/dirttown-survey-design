@@ -92,7 +92,9 @@ small enough for one branch; leave extras as a list. Rig/`mapview_test` scenario
 
 Queue after D: E (contour labels check), F (New Road extras).
 
-## H. Version bump to 0.9.0 (owner decision 2026-12-16): `w7/version-090`, after G and D merge
+## H. Version bump to 0.9.0 (owner decision 2026-12-16): `w7/version-090`, **only after the owner's in-game gate passes**
+
+Owner (2026-12-16): test the major features first, then bump and release 0.9.0; later fixes ship as 0.9.x patches.
 
 The next release is **0.9.0** (not 0.8.3). Per `dev/RELEASE_VERIFY_6.6D.md`: `mod/mod.toml` version, `kModVersion`
 (`survey_design.cpp:59`), CHANGELOG `## Unreleased (0.9.0)` -> `## 0.9.0 (date)` on release day, README "latest release"

@@ -20,7 +20,7 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
 - Checks on merged main: build OK, run_tests all passed (mapview 643/0, map_draw_perf 20/0, volumes 20/20), RR4/RR5 pass.
   NOTE: `cmd //c run_tests.bat` from Git Bash reported exit 0 even on BUILD FAILED: read the output, not the exit code.
 - Next: round 2 in [WAVE7_THREADS.md](WAVE7_THREADS.md) (review fixes; D design manager).
-- **Owner decision 2026-12-16: the next release is 0.9.0** (task H in WAVE7_THREADS.md, after G and D merge).
+- **Owner decision 2026-12-16: the next release is 0.9.0** (task H in WAVE7_THREADS.md: bump only after the in-game gate passes; later fixes are 0.9.x).
 
 ## 2026-12-15 evening: Wave 6 follow-ups merged (`3c193cf` + fix commit; triage thread)
 
