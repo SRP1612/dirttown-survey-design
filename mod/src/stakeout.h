@@ -394,8 +394,9 @@ inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n, c
     d.f.push_back(ft);
 }
 
-// ShapePad reorders the hull. Match by the original slot so insertion order,
-// including the tie-break for cyclic quads, stays part of the geometry key.
+// ShapePad reorders the hull. Match by the original slot (P::idx) and its x, z: the triangulation depends only on
+// where the sticks are (tin::Delaunay inserts them sorted by x, z, as the game does), so a pad whose sticks have not
+// moved keeps its shape and only the heights and IDs are refreshed.
 inline void AddLiveArea(Design& next, const Design& previous, int colour, bool pad,
                         const Stick* sticks, size_t count, const std::vector<uint32_t>* loopIds = nullptr) {
     if (!count) return;

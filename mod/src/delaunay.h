@@ -6,9 +6,14 @@
 // triangles touching it dropped. The in-circle test is the determinant about the new point, and the hole grows only
 // across edges from the triangle that holds the point, so it is always one piece (the old circumcentre-and-radius
 // test of ShapePad could make overlapping triangles on cyclic quads and on repeated corners).
-// A point within 1e-6 m of an earlier one is skipped (the game's rule): it is in no triangle. A triangle under 1e-9 in
-// area (twice) is dropped. Triangles come out counter-clockwise in (x, z); their order in the list is not specified.
-// Indices refer to the input arrays. Pure maths; tested by tests/shapepad_test.cpp and tests/bake_test.cpp.
+// The points go in sorted by (x, then z), as the game's BuildAreaGeometry copies a pad's sticks before its Delaunay
+// (research/stick_functions.md §2 step 1, §3), so the input order never changes the result: not a cyclic quad's
+// diagonal (every rectangle pad) and not which of two near points survives. The sort compares the values as given
+// (bake::PadTin passes the floats the game holds); it is stable, so exact ties keep the input order (the game's
+// introsort is not stable: which of two identical sticks it keeps is unknown, and only matters for their heights).
+// A point within 1e-6 m of one earlier in that order is skipped (the game's rule): it is in no triangle. A triangle
+// under 1e-9 in area (twice) is dropped. Triangles come out counter-clockwise in (x, z); their order in the list is not
+// specified. Indices refer to the input arrays. Pure maths; tested by tests/shapepad_test.cpp and tests/bake_test.cpp.
 #pragma once
 #include <algorithm>
 #include <array>
@@ -28,8 +33,11 @@ inline std::vector<std::array<int, 3>> Delaunay(const std::vector<double>& X0, c
     double x0 = 1e300, z0 = 1e300, x1 = -1e300, z1 = -1e300;
     for (size_t i = 0; i < n; i++) { x0 = std::min(x0, X0[i]); x1 = std::max(x1, X0[i]); z0 = std::min(z0, Z0[i]); z1 = std::max(z1, Z0[i]); }
     const double cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, span = std::max({x1 - x0, z1 - z0, 1.0});
-    std::vector<double> X(n + 3), Z(n + 3);                 // in a frame round the middle (keeps the numbers small)
-    for (size_t i = 0; i < n; i++) { X[i] = X0[i] - cx; Z[i] = Z0[i] - cz; }
+    std::vector<int> perm(n);                               // insertion order: by (x, then z), as the game sorts them
+    for (size_t i = 0; i < n; i++) perm[i] = int(i);
+    std::stable_sort(perm.begin(), perm.end(), [&](int a, int b) { return X0[a] != X0[b] ? X0[a] < X0[b] : Z0[a] < Z0[b]; });
+    std::vector<double> X(n + 3), Z(n + 3);                 // sorted, in a frame round the middle (keeps the numbers small)
+    for (size_t i = 0; i < n; i++) { X[i] = X0[perm[i]] - cx; Z[i] = Z0[perm[i]] - cz; }
     X[n] = -1e4 * span; Z[n] = -1e4 * span; X[n + 1] = 1e4 * span; Z[n + 1] = -1e4 * span; X[n + 2] = 0; Z[n + 2] = 1e4 * span;
     auto orient = [&](int a, int b, int c) { return (X[b] - X[a]) * (Z[c] - Z[a]) - (Z[b] - Z[a]) * (X[c] - X[a]); };
     auto inCircle = [&](const std::array<int, 3>& t, int d) {   // > 0: d inside the circle of counter-clockwise t
@@ -80,7 +88,7 @@ inline std::vector<std::array<int, 3>> Delaunay(const std::vector<double>& X0, c
     for (size_t k = 0; k < T.size(); k++) {
         const auto& t = T[k];
         if (!alive[k] || t[0] >= int(n) || t[1] >= int(n) || t[2] >= int(n)) continue;
-        if (std::fabs(orient(t[0], t[1], t[2])) > 1e-9) out.push_back(t);
+        if (std::fabs(orient(t[0], t[1], t[2])) > 1e-9) out.push_back({perm[t[0]], perm[t[1]], perm[t[2]]});   // back to the caller's indices
     }
     return out;
 }

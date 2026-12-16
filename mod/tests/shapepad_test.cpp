@@ -134,7 +134,7 @@ int main(int argc, char** argv) {
     {
         auto f = Pad(sq);
         True("square: ring 4, 2 triangles", f.ring == 4 && f.tri.size() == 2);
-        Tris("square", f, {{1, 2, 3}, {1, 3, 4}});
+        Tris("square", f, {{1, 2, 4}, {2, 3, 4}});      // CHANGED (pad order): the sorted order's diagonal (0,10)-(10,0)
         Near("square: area = 100", TriArea(f), 100);
         True("square: counter-clockwise", AllCcw(f) && RingCcw(f));
     }
@@ -150,13 +150,14 @@ int main(int argc, char** argv) {
         Tris("triangle", f, {{1, 2, 3}});
         True("triangle: ring 3", f.ring == 3);
     }
-    {   // cyclic quads, where the in-circle test is a tie: the diagonal is whichever the Bowyer-Watson order gives
+    {   // cyclic quads, where the in-circle test is a tie: the diagonal is whichever the Bowyer-Watson order gives, the
+        // (x, z) sorted order as in the game (CHANGED from the list order: rectangles now split (0,6)-(20,0))
         auto f = Pad({{0, 0}, {20, 0}, {20, 6}, {0, 6}});
-        Tris("rectangle 20 x 6", f, {{1, 2, 3}, {1, 3, 4}});
+        Tris("rectangle 20 x 6", f, {{1, 2, 4}, {2, 3, 4}});
         auto g = Pad({{0, 0}, {10, 0}, {8, 4}, {2, 4}});
         Tris("isosceles trapezoid", g, {{1, 2, 3}, {1, 3, 4}});
         auto h = Pad({{0, 0}, {6, 0}, {6, 5}, {0, 5}, {0, 5}, {6, 5}, {6, 10}, {0, 10}});   // two bake pairs: repeated corners
-        Tris("two pairs (bake-like, shared corners)", h, {{1, 2, 3}, {1, 3, 4}, {3, 7, 4}, {4, 7, 8}});
+        Tris("two pairs (bake-like, shared corners)", h, {{1, 2, 4}, {2, 3, 4}, {3, 7, 8}, {3, 8, 4}});
         True("two pairs: whole 6 x 10 area covered", std::fabs(TriArea(h) - 60) < 1e-9 && !Used(h, 5) && !Used(h, 6));
     }
     {   // a 4 x 4 grid: every interior square cyclic
@@ -184,7 +185,7 @@ int main(int argc, char** argv) {
         auto v = sq; v.push_back({0, 0});                  // a stick exactly on a corner
         auto f = Pad(v);
         True("dup corner: ring 4, 2 triangles, the repeat is in none", f.ring == 4 && f.tri.size() == 2 && !Used(f, 5) );
-        Tris("dup corner", f, {{1, 2, 3}, {1, 3, 4}});
+        Tris("dup corner", f, {{1, 2, 4}, {2, 3, 4}});
         True("dup corner: every stick is still in pts", f.pts.size() == 5);
         auto w = sq; w.push_back({5, 5}); w.push_back({5, 5});
         auto g = Pad(w);
