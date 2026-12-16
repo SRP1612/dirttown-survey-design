@@ -93,7 +93,7 @@
 
 ### Under the hood
 
-- `async save io` (default **off**, experimental): the mod's save-related file writes (radii, banks, loops, ramps, colour locks, the map window, the original ground) and the game-log polling can run on background threads, with writes through a temporary file and flushed when the game saves, the site changes or you return to the menu. Not tried in game: leave it off until you have.
+- `async save io` (default **off**, experimental): the mod's save-related file writes (radii, banks, loops, ramps, colour locks, the map window, the original ground) and the game-log polling can run on background threads, with writes through a temporary file and flushed soon after the game saves, when the site changes or you return to the menu. Not tried in game: leave it off until you have.
 - Pads share one triangulation, and the map's proposed-surface sampling has a time budget and works by row. This is meant to leave pad heights, cut / fill and volumes as they were, but nobody has compared them with the game yet.
 
 ## 0.8.3 (GitHub main only, not on Nexus yet)
