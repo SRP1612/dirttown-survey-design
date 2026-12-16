@@ -204,6 +204,8 @@ sticks, terrain edit, survey crawler with a rover pole, per-map false origin sto
 
 ## Future features (parked)
 
+See the [far-off wish list](FAR_OFF_WISH_LIST.md) for longer-term ideas, including Structures and water simulation.
+
 ### Turning / curve guidance ("AutoTURN lite"), added 2026-12-13
 Not a vehicle library: 3-5 design-vehicle presets (e.g. haul truck, dump truck, loader), each just wheelbase L,
 track width T and max steer angle, measured once from the game (vehicle data or an in-game turning test) and
