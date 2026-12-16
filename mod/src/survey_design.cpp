@@ -1739,6 +1739,8 @@ static void SaveLocks() {
 static void LoadLocks() {
     session::Timer timer{session::costs.io};
     g_lockedColours = 0;
+    if (Guest()) return;                                      // a guest's locks last for the session: an old file of
+                                                              // this PC's (a solo or host session) is not theirs now (6.6D)
     const std::string file = SaveFile("_locks.txt");
     if (FILE* f = stake::Open(file, "rb")) { std::string data; char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f))) data.append(buf, n); fclose(f); g_lockedColours = colour_locks::Parse(data); }
 }

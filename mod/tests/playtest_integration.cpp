@@ -231,6 +231,19 @@ int wmain(int argc, wchar_t** argv) {
         ResetRadii();
         g_atSite = "fixture"; g_atSave = "slot1";
     }
+    // 6.6D #2: a guest reads no _locks.txt (an earlier solo / host session's on this PC); the host does
+    {
+        g_lockedColours = 1u << 3; SaveLocks(); g_lockedColours = 0;
+        const std::string locks = SaveFile("_locks.txt");
+        REQUIRE(Exists(locks));
+        api.version = 5; api.Session = [](int* player) { *player = 1; return 1; };
+        LoadLocks();
+        REQUIRE(!Locked(3));
+        api.version = 0; api.Session = nullptr;
+        LoadLocks();
+        REQUIRE(Locked(3));
+        RemoveFile(locks); g_lockedColours = 0;
+    }
     // W6-6 (REVIEW_W6): another save opened while the save queue is busy waits for it, but at most kLoadWaitMs
     REQUIRE(!HoldLoad(false, 1000));
     REQUIRE(HoldLoad(true, 1000) && HoldLoad(true, 1000 + kLoadWaitMs - 1));

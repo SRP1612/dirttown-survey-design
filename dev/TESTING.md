@@ -1084,3 +1084,7 @@ From [REVIEW_W6.md](REVIEW_W6.md) and [RELEASE_VERIFY_6.6D.md](RELEASE_VERIFY_6.
       original-ground snapshot (or move its `.dteg` away); the automatic capture starts. Press Ctrl+L: it says
       "stopped (nothing saved)", not "your earlier snapshot is being read back". With a snapshot there, start a
       re-take and stop it: "being read back", and the HUD's ORIGINAL line comes back.
+- [ ] RF-3. **Guest locks and loops (two players).** On the guest's PC, first play the save alone and lock a colour
+      (its `_locks.txt` is written) and make a loop road. Then join the host on that map as a guest: no colour shows
+      LOCKED on the guest's map until the guest locks one, and after 10 s and a host save the guest's own
+      `<save>_locks.txt` and `<save>_loops.txt` are unchanged (time and size).
