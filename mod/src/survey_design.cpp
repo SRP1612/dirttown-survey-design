@@ -2189,6 +2189,30 @@ static void MoveFromModFolder() {
     if (moved && own.empty()) Say("Survey and Design now keeps its files in %s: moved from the mod's folder", root.c_str());
     else if (moved) Say("Survey and Design: sites\\ in your output folder is now site_data\\");
 }
+// Up to 0.9.0 `undo edit` defaulted to Numpad0; 0.9.1 makes it Ctrl+Z. The loader keeps a value already in the
+// ini, so an upgraded install kept Numpad0. Once per install: an ini still at the old default moves to Ctrl+Z.
+// <data>\undo_key_moved.txt marks it done, so a player who sets Numpad0 again keeps it.
+static void MoveUndoKey() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    const std::string root = DataRoot();
+    if (root.empty()) return;
+    const std::string mark = root + "\\undo_key_moved.txt";
+    if (GetFileAttributesW(W(mark).c_str()) != INVALID_FILE_ATTRIBUTES) return;
+    const std::string was = datadir::Trim(SettingStr("undo edit"));
+    const bool old = stake::Lower(was) == "numpad0" || stake::Lower(was) == "numpad 0";
+    const bool moved = old && ml->SetSetting && ml->SetSetting(MOD, "undo edit", "Ctrl+Z") == 1;
+    if (old && !moved) { ml->Log(MOD, "undo edit: still Numpad0 (the settings file could not be written)"); return; }   // try again next run
+    if (!MakeDir(root)) return;
+    if (FILE* f = stake::Open(mark, "w")) {
+        fprintf(f, "undo edit %s on first run of 0.9.1 or later. Delete this file and the mod checks again.\n",
+                moved ? "moved from Numpad0 (the old default) to Ctrl+Z" : ("left as it was (" + (was.empty() ? std::string("default") : was) + ")").c_str());
+        fclose(f);
+    }
+    if (moved) { ml->Log(MOD, "undo edit: Numpad0 (the 0.9.0 default) is now Ctrl+Z");
+                 Say("Undo is now Ctrl+Z (was Numpad 0). Change it in the mod settings if you want Numpad 0 back."); }
+}
 // the output folder and its import folder, made when a site loads so a player can find them before exporting anything
 static void PrepareFolders() {
     MoveFromModFolder();
@@ -4723,6 +4747,7 @@ static void FirstPerson(uintptr_t site) {
 static void OnFrameBody(uintptr_t site, double* drawStart);
 static void OnFrame(uintptr_t site) {
     MoveFromModFolder();                                         // once: an older install's files, before any is read
+    MoveUndoKey();                                               // once: 0.9.0's Numpad0 undo key becomes Ctrl+Z
     if (!site) {
         if (g_site) {
             // Drain while the workers can still run. Process detach can strand locks.

@@ -5,6 +5,15 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
 **Current threads (2026-12-15 evening): [WAVE7_THREADS.md](WAVE7_THREADS.md).** **Planning the next wave: read [NEXT_WAVE.md](NEXT_WAVE.md)** (lessons from Waves 1-4 and the candidate backlog).
 **No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12); task 3 `w5/legend-locks` merged (`9426d5b`; LL-1..4); `w5/loop-load-guard` merged (`0130214`; R-LOOP-1/3/4 + the loop rows of [REVIEW_R2_PLAYTEST.md](REVIEW_R2_PLAYTEST.md)); `w5/imgui-context` merged (`df16bd4`; R2 #1, W4-04b); `w5/pen-locks` merged (`4aff562`; R2 #3, W4-09b); `w5/r2-fixes` merged (`1516f08`; R2 #4, #5, #6/#18, #14, #20, #28 + TESTING corrections). Decided order: loop-load-guard, then r2-fixes, then task 4 (`w5/preflight-grid`); task 4 in fact merged (`6946c69`) before r2-fixes, with no overlap. `w5/profile-arc` merged (`c380e06`; PA-1..7). **2026-12-15 evening: Wave 6 follow-ups split into threads, see [WAVE6_FOLLOWUPS.md](WAVE6_FOLLOWUPS.md)** (6.6A `w6/audit-controls`, 6.6B/C `w6/audit-docs`, 6.8 `w6/overlay-row`, 6.9 `w6/playtest-route`; threads do not merge, the orchestrator does). Earlier next: Wave 5 task 6 status / Wave 6 (see WAVE5.md); send the `fix-review-r3` Gemini packet.
 
+## 2026-12-16 ~06:15: undo key migration INSTALLED (owner: undo still Numpad 0 in game)
+
+- Cause: 0.9.0 defaulted `undo edit` to Numpad0; the loader keeps a value already in `mod_configs\survey_design.ini`, so
+  the 0.9.1 Ctrl+Z default never reached an upgraded install (the owner's ini line 99; redo, a new setting, got Ctrl+Y).
+- Fix: `MoveUndoKey()` (once per install, first frame): an ini still at Numpad0 is set to Ctrl+Z, toast + log; marker
+  `<data>\undo_key_moved.txt` so a player who picks Numpad0 again keeps it. CHANGELOG 0.9.1 bullet mentions it.
+- Checks: build OK; run_tests all passed (mapview 703/0); playtest_integration ok, RR4/RR5 pass. Installed (DLL matches;
+  backup `backups\mods_survey_design-20261216-061413`, includes the old ini). Not tried in game.
+
 ## 2026-12-16 ~06:05: right-click cancel + settings choices committed, pushed, INSTALLED (`746627d`)
 
 - Map right-click cancels NEW ROAD / NEW PAD / MOVE ALL (CAD style); settings_spec `ChoicesFor` (toggles/dropdowns);
