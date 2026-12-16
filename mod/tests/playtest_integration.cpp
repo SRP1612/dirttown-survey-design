@@ -231,6 +231,13 @@ int wmain(int argc, wchar_t** argv) {
         ResetRadii();
         g_atSite = "fixture"; g_atSave = "slot1";
     }
+    // W6-6 (REVIEW_W6): another save opened while the save queue is busy waits for it, but at most kLoadWaitMs
+    REQUIRE(!HoldLoad(false, 1000));
+    REQUIRE(HoldLoad(true, 1000) && HoldLoad(true, 1000 + kLoadWaitMs - 1));
+    g_hud.msg[0] = 0;
+    REQUIRE(!HoldLoad(true, 1000 + kLoadWaitMs) && strstr(g_hud.msg, "anyway"));
+    REQUIRE(HoldLoad(true, 9000000) && !HoldLoad(false, 9000001) && HoldLoad(true, 9000002));   // a new wait each time
+    HoldLoad(false, 0);
     // 6.6A: a ramp with one end marked names the map's real shortcut, Ctrl+Shift+click (Ctrl+click is multi-select)
     ramp::Clear(g_map.ramp); ramp::Put(g_map.ramp, 0, 1, false);
     g_map.site = (uint64_t)g_site;

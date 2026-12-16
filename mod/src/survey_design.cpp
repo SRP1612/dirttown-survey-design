@@ -1875,6 +1875,19 @@ static void LoadRadii(const std::string& site, const std::string& save) {
 // Follows the log (when it changes, at most every 2 s): the site named late, another save opened, a save-as or a
 // new game's first save (what is held goes to the new save's file; the unsaved file is removed). Owners too.
 static void ResetDesign();
+// Another save opened while the save queue still writes: wait for it, but at most kLoadWaitMs (W6-6: a hung write on a
+// stuck OneDrive / network folder must not keep the old save's state, and its file names, in use for ever).
+static constexpr ULONGLONG kLoadWaitMs = 5000;
+static ULONGLONG g_loadWaitSince = 0;
+static bool HoldLoad(bool busy, ULONGLONG now) {
+    if (!busy) { g_loadWaitSince = 0; return false; }
+    if (!g_loadWaitSince) g_loadWaitSince = now;
+    if (now - g_loadWaitSince < kLoadWaitMs) return true;
+    g_loadWaitSince = 0;
+    ml->Log(MOD, "save I/O: still writing %zu file(s) after %llu s: opening the new save anyway", g_saveQ.Size(), kLoadWaitMs / 1000);
+    Say("Still saving the last save's files (slow folder?): opening the new save anyway");
+    return false;
+}
 static void FollowSave() {
     const ULONGLONG now = GetTickCount64();
     if (now < g_followAt) return;
@@ -1901,7 +1914,7 @@ static void FollowSave() {
     switch (persave::Next(g_atSite, g_atSave, site, ev)) {
     case persave::kStay: return;
     case persave::kLoad:
-        if (g_saveQ.Busy()) {
+        if (HoldLoad(g_saveQ.Busy(), now)) {
             // Retry the same log event once its files are ready, without blocking a frame.
             s_log.clear();
             g_followAt = now + 100;
