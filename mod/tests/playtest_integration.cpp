@@ -238,6 +238,18 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(!HoldLoad(true, 1000 + kLoadWaitMs) && strstr(g_hud.msg, "anyway"));
     REQUIRE(HoldLoad(true, 9000000) && !HoldLoad(false, 9000001) && HoldLoad(true, 9000002));   // a new wait each time
     HoldLoad(false, 0);
+    // W6-8 (REVIEW_W6): two worker notes in one frame are both toasted (the second used to replace the first)
+    {
+        SayPending();                                          // the snapshot save's note from earlier
+        static int s_toasts = 0;
+        api.Toast = [](const char*) { s_toasts++; };
+        SayLater("Survey written"); SayLater("Original ground saved");
+        SayPending();
+        REQUIRE(s_toasts == 2 && strstr(g_hud.msg, "Original ground saved"));
+        SayPending();
+        REQUIRE(s_toasts == 2);
+        api.Toast = [](const char*) {};
+    }
     // 6.6A: a ramp with one end marked names the map's real shortcut, Ctrl+Shift+click (Ctrl+click is multi-select)
     ramp::Clear(g_map.ramp); ramp::Put(g_map.ramp, 0, 1, false);
     g_map.site = (uint64_t)g_site;

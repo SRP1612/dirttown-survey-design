@@ -89,10 +89,16 @@ struct Hud {
 static Hud g_hud;
 static const float kRadii[] = {10, 25, 50, 100, 200};
 
-static std::string g_pending;                             // a note from the writer thread, shown by the next frame
+static std::vector<std::string> g_pending;                // notes from worker threads, shown by the next frame (W6-8: all of them)
 static void SayLater(const char* fmt, ...) {
     char t[160]; va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
-    AcquireSRWLockExclusive(&g_lk); g_pending = t; ReleaseSRWLockExclusive(&g_lk);
+    AcquireSRWLockExclusive(&g_lk); if (g_pending.size() < 8) g_pending.push_back(t); ReleaseSRWLockExclusive(&g_lk);
+}
+static void Say(const char* fmt, ...);
+static void SayPending() {                                // the game thread: each note is toasted and logged
+    std::vector<std::string> notes;
+    AcquireSRWLockExclusive(&g_lk); notes.swap(g_pending); ReleaseSRWLockExclusive(&g_lk);
+    for (const std::string& n : notes) Say("%s", n.c_str());
 }
 static void Say(const char* fmt, ...) {
     char t[160]; va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
@@ -3118,11 +3124,7 @@ static void PlaytestSettings() {
 // Runs at the start of every frame: the loader reads the ground in that hook too (kit_cmd's `ground`), never in a tick.
 static void Update(uintptr_t site) {
     if (!site) return;
-    {
-        std::string note;
-        AcquireSRWLockExclusive(&g_lk); note.swap(g_pending); ReleaseSRWLockExclusive(&g_lk);
-        if (!note.empty()) Say("%s", note.c_str());
-    }
+    SayPending();
     static ULONGLONG s_siteCheckUntil = 0, s_nextSiteCheck = 0;
     static unsigned s_loads = SiteLoads();
     if (const unsigned n = SiteLoads(); n != s_loads) {        // a map (or the menu) loaded, even at the same address
