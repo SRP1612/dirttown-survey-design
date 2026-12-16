@@ -2942,6 +2942,19 @@ static void LoadEg() {
     if (eg::Load(g_egFile, &gr, &err) && g_eg.Set(gr)) { EgId was; const bool have = EgIdRead(&was); EgLoaded(gr, have, was, nullptr); }
     else g_egDate.clear();
 }
+// Is there a snapshot file (or one queued to be written)? The big queue holds the snapshot's writes.
+static bool EgFileThere() {
+    if (g_egFile.empty()) return false;
+    const saveio::Last q = g_bigQ.Pending(g_egFile);
+    if (q != saveio::Last::None) return q == saveio::Last::Exists;
+    return GetFileAttributesW(W(g_egFile).c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+// What Ctrl+L says when it stops a capture (after LoadEg): async, "being read back" only if there is a file (W6-3)
+static const char* EgStopNote() {
+    if (g_egLoading && EgFileThere()) return "Original ground: stopped. Nothing changed, your earlier snapshot is being read back";
+    if (!g_egLoading && g_eg.Result().Valid() && !g_eg.Result().Empty()) return "Original ground: stopped. Nothing changed, your earlier snapshot is still the one in use";
+    return "Original ground: stopped (nothing saved)";
+}
 // the snapshot already covers the whole map
 static bool EgCoversMap(const DtMap& m) {
     const eg::Grid& g = g_eg.Result();
@@ -3274,9 +3287,7 @@ static void Update(uintptr_t site) {
         DtMap m{};
         if (g_egOn) {
             g_eg.Cancel(); g_egOn = false; LoadEg(); g_egAuto = true; g_egArm = 0; s_egQuiet = GetTickCount64() + 800;
-            Say(g_egLoading ? "Original ground: stopped. Nothing changed, your earlier snapshot is being read back"
-                : g_eg.Result().Valid() && !g_eg.Result().Empty() ? "Original ground: stopped. Nothing changed, your earlier snapshot is still the one in use"
-                                                                 : "Original ground: stopped (nothing saved)");
+            Say("%s", EgStopNote());
         }
         else if (DtMapRect(site, &m) && EgCoversMap(m)) {   // there is one: re-take only when pressed twice
             if (GetTickCount64() < g_egArm) { g_egArm = 0; s_egQuiet = GetTickCount64() + 800; StartEg(site, have, p[0], p[2], true); }

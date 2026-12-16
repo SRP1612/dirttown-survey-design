@@ -108,7 +108,12 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(g_bigQ.Flush(5000) && g_bigQ.TakeFailures().empty());
     EgLoadPoll();
     REQUIRE(!g_egLoading && g_eg.Result().y.size() == 4 && g_eg.Result().y[0] == 1);
-    g_eg.Clear();
+    // W6-3 (REVIEW_W6): Ctrl+L stopping a capture while an async load runs names an earlier snapshot only if one exists
+    g_eg.Clear(); g_egLoading = true;
+    REQUIRE(strstr(EgStopNote(), "being read back"));
+    g_egFile = fixtureRoot + "\\none.dteg";
+    REQUIRE(strstr(EgStopNote(), "nothing saved"));
+    g_egFile = fixtureRoot + "\\fixture.dteg"; g_egLoading = false;
     g_volOn = g_volOrigWait = false;
     g_egLoaded = false;
     g_egSaved = false;

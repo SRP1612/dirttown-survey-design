@@ -1080,3 +1080,7 @@ From [REVIEW_W6.md](REVIEW_W6.md) and [RELEASE_VERIFY_6.6D.md](RELEASE_VERIFY_6.
       names the site); lock a colour in the legend ("kept per save"). Wait 5 s: the colour is still locked and the map
       refuses to edit it; `site_data\<site>\<save>_locks.txt` now exists. Same on a new game: the lock survives, and
       the first save carries it to the new save's `_locks.txt`.
+- [ ] RF-2. **Ctrl+L stop, first visit (async save io on).** Turn on `async save io`, go to a map with no
+      original-ground snapshot (or move its `.dteg` away); the automatic capture starts. Press Ctrl+L: it says
+      "stopped (nothing saved)", not "your earlier snapshot is being read back". With a snapshot there, start a
+      re-take and stop it: "being read back", and the HUD's ORIGINAL line comes back.
