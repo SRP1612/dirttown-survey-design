@@ -2911,8 +2911,12 @@ static void EgLoadAsync() {
     saveio::Job j; j.kind = saveio::Kind::Task; j.path = "load:" + file;
     j.run = [serial, file, idFile, sourceAbs](std::string*) {
         EgLoadRes r; r.serial = serial; r.file = file; r.sourceAbs = sourceAbs;
-        r.ok = eg::Load(file, &r.grid, &r.err);
-        if (r.ok) { r.haveWas = EgIdReadFrom(idFile, &r.was); r.hash = FileHashRaw(sourceAbs); }
+        try {
+            r.ok = eg::Load(file, &r.grid, &r.err);
+            if (r.ok) { r.haveWas = EgIdReadFrom(idFile, &r.was); r.hash = FileHashRaw(sourceAbs); }
+        } catch (...) {                                       // W6-4: always post a result, or g_egLoading stays set
+            r.ok = false; r.err = "exception while reading"; r.grid = eg::Grid(); r.hash.clear();
+        }
         r.done = true;
         AcquireSRWLockExclusive(&g_lk); g_egLoadRes = std::move(r); ReleaseSRWLockExclusive(&g_lk);
         return true;
