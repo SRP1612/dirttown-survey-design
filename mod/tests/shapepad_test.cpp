@@ -5,6 +5,7 @@
 // sticks (hull first) and the order of the triangle list is not part of the contract.
 // Run with the argument "dump" to print the triangle sets (to refresh a pinned list after a deliberate change).
 #include "../src/stakeout.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <random>
@@ -60,6 +61,16 @@ static bool Used(const stake::Feature& f, int label) {
     for (auto& t : f.tri) for (int k : t) if (f.pts[k].n == label) return true;
     return false;
 }
+// a pad from sticks given as {x, z, height, label}: the label is the stick's identity (P::n), so the same sticks placed
+// in another order compare equal as label sets
+using XZYL = std::array<double, 4>;
+static stake::Feature PadL(const std::vector<XZYL>& v) {
+    stake::Feature f; f.name = "Green pad"; f.area = 3; f.pad = true; int i = 0;
+    for (auto& q : v) { stake::P p{q[0], q[1], q[2]}; p.n = int(q[3]); p.idx = i++; f.pts.push_back(p); }
+    stake::ShapePad(f);
+    return f;
+}
+static double Top(const stake::Feature& f, double x, double z) { double y = -1e9; return stake::PadTop(f, x, z, &y) ? y : -1e9; }
 static bool AllCcw(const stake::Feature& f) { for (auto& t : f.tri) if (!(Area2(f, t) > 1e-9)) return false; return true; }
 static bool RingCcw(const stake::Feature& f) { return f.ring >= 3 && HullArea(f) > 0; }
 
@@ -277,6 +288,58 @@ int main(int argc, char** argv) {
         };
         coords(r, &a); coords(r2, &b);
         True("the same sticks in another order give the same triangles", a == b && !a.empty());
+    }
+
+    // ---- pad order: the game copies a pad's sticks sorted by (x, then z) before its Delaunay (stick_functions.md §2 step 1,
+    // §3), so the order the sticks were placed in must not change the pad: not a cyclic quad's diagonal (every rectangle),
+    // not which of two sticks within 1e-6 m survives
+    {
+        const std::vector<XZYL> rect = {{0, 0, 1.0, 1}, {20, 0, 3.0, 2}, {20, 6, 1.5, 3}, {0, 6, 4.0, 4}};   // not coplanar
+        const auto base = PadL(rect);
+        const Set want = Sets(base);
+        const double mid = Top(base, 10, 3);
+        bool sameTri = true, sameMid = true;
+        std::vector<int> o = {0, 1, 2, 3};
+        int perms = 0;
+        do {                                              // all 24 orders (the 4 rotations among them)
+            std::vector<XZYL> v; for (int k : o) v.push_back(rect[k]);
+            const auto f = PadL(v);
+            sameTri = sameTri && Sets(f) == want && f.tri.size() == 2;
+            sameMid = sameMid && std::fabs(Top(f, 10, 3) - mid) < 1e-12;
+            perms++;
+        } while (std::next_permutation(o.begin(), o.end()));
+        True("pad order: rectangle, all 24 stick orders give the same 2 triangles", sameTri && perms == 24);
+        True("pad order: rectangle, all 24 orders give the same height at the centre", sameMid);
+        // sorted (0,0) (0,6) (20,0) (20,6): the first three are the first triangle, so the diagonal is (0,6)-(20,0)
+        Tris("pad order: rectangle, the sorted order's diagonal", base, {{1, 2, 4}, {2, 3, 4}});
+        Near("pad order: rectangle centre on the (0,6)-(20,0) diagonal", mid, (3.0 + 4.0) / 2);
+    }
+    {   // a 4 x 4 grid shuffled: every interior square is a cyclic quad
+        std::vector<XZYL> v; int n = 0;
+        for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { n++; v.push_back({double(i), double(j), 0.1 * n * n, double(n)}); }
+        const Set want = Sets(PadL(v));
+        std::mt19937 g(77); bool same = true;
+        for (int it = 0; it < 20; it++) { std::shuffle(v.begin(), v.end(), g); same = same && Sets(PadL(v)) == want; }
+        True("pad order: grid 4x4, 20 shuffles give the same triangles", same && want.size() == 18);
+    }
+    {   // two sticks within 1e-6 m: the game keeps the one first in (x, z) order, wherever it is in the list
+        const XZYL lo = {5, 5, 2.0, 5}, hi = {5, 5.0000001, 9.0, 6};
+        std::vector<XZYL> v = {{0, 0, 0, 1}, {10, 0, 0, 2}, {10, 10, 0, 3}, {0, 10, 0, 4}};
+        auto a = v; a.push_back(lo); a.push_back(hi);
+        auto b = v; b.push_back(hi); b.push_back(lo);
+        const auto fa = PadL(a), fb = PadL(b);
+        True("pad order: near dup, (5,5) kept when placed first", Used(fa, 5) && !Used(fa, 6));
+        True("pad order: near dup, (5,5) kept when placed second", Used(fb, 5) && !Used(fb, 6));
+        Near("pad order: near dup placed second, the peak is the kept stick's", Top(fb, 5, 5), 2.0, 1e-6);
+    }
+    {   // the same at a hull corner: the corner's height is the kept stick's
+        const XZYL lo = {0, 0, 1.0, 1}, hi = {0, 0.0000001, 7.0, 5};
+        const std::vector<XZYL> rest = {{10, 0, 0, 2}, {10, 10, 0, 3}, {0, 10, 0, 4}};
+        std::vector<XZYL> a = {hi, lo}; a.insert(a.end(), rest.begin(), rest.end());
+        std::vector<XZYL> b = {lo, hi}; b.insert(b.end(), rest.begin(), rest.end());
+        const auto fa = PadL(a), fb = PadL(b);
+        True("pad order: dup corner, the sorted-first stick is the corner either way", Used(fa, 1) && !Used(fa, 5) && Used(fb, 1) && !Used(fb, 5));
+        Near("pad order: dup corner placed second, height next to the corner", Top(fa, 0.01, 0.01), 1.0 * (1 - 0.002) + 0, 1e-9);
     }
 
     // ---- far from the origin (game coordinates run to thousands of metres)

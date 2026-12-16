@@ -3,6 +3,8 @@
 // width and match bank::Height at their centroids within 2 cm.
 #include "../src/bake.h"
 #include <cstdio>
+#include <algorithm>
+#include <set>
 
 static int g_fail = 0;
 static void Near(const char* what, double got, double want, double tol = 1e-6) {
@@ -147,6 +149,51 @@ int main() {
         const bake::Tin u = bake::PadTin(q);
         printf("     tin: %zu triangles, %d peeled\n", u.tri.size(), u.peeled);
         True("tin: the hull sliver is peeled", u.peeled >= 1 && u.oneLoop);
+    }
+    {   // pad order: the game sorts the sticks by (x, z) before its Delaunay, so PadTin must not depend on the list order.
+        // Triangles compared as sets of the sticks' labels (Pt::pair here), smallest first, winding kept.
+        using Set = std::set<std::array<int, 3>>;
+        auto labels = [](const std::vector<bake::Pt>& p, const bake::Tin& t) {
+            Set s;
+            for (auto& a : t.tri) {
+                std::array<int, 3> l{p[a[0]].pair, p[a[1]].pair, p[a[2]].pair};
+                int m = 0; for (int i = 1; i < 3; i++) if (l[i] < l[m]) m = i;
+                s.insert({l[m], l[(m + 1) % 3], l[(m + 2) % 3]});
+            }
+            return s;
+        };
+        auto allOrders = [&](const std::vector<bake::Pt>& p, Set* want, int* filled) {
+            const bake::Tin t0 = bake::PadTin(p);
+            *want = labels(p, t0); *filled = t0.filled;
+            std::vector<int> o(p.size()); for (size_t i = 0; i < o.size(); i++) o[i] = int(i);
+            bool same = true;
+            do {
+                std::vector<bake::Pt> q; for (int k : o) q.push_back(p[k]);
+                const bake::Tin t = bake::PadTin(q);
+                same = same && labels(q, t) == *want && t.oneLoop == t0.oneLoop && t.filled == t0.filled;
+            } while (std::next_permutation(o.begin(), o.end()));
+            return same;
+        };
+        Set want; int filled = 0;
+        // a rectangle with uneven corners: a cyclic quad, the diagonal is the sorted order's (0,6)-(20,0)
+        std::vector<bake::Pt> rect = {{0, 0, 1, 1}, {20, 0, 3, 2}, {20, 6, 1.5, 3}, {0, 6, 4, 4}};
+        True("pad order: tin rectangle, all 24 orders give the same triangles", allOrders(rect, &want, &filled));
+        True("pad order: tin rectangle, diagonal (0,6)-(20,0)", want == Set{{1, 2, 4}, {2, 3, 4}});
+        // a thin strip 3 km from the origin: the super-triangle leaves a hull gap, the fill closes it (filled > 0)
+        std::vector<bake::Pt> strip = {{3017.0088, 2000.0048, 0, 1}, {3033.9661, 2000.0554, 0, 2}, {3019.6694, 2000.0249, 0, 3}, {3191.5779, 2000.3937, 0, 4}};
+        True("pad order: strip at 3 km, all 24 orders give the same triangles, fill and loop", allOrders(strip, &want, &filled));
+        printf("     strip at 3 km: %zu triangles, %d filled\n", want.size(), filled);
+        True("pad order: strip at 3 km forces the hull gap fill", filled > 0 && !want.empty());
+        // a short strip near the origin forces it too
+        std::vector<bake::Pt> s2 = {{26.3, 1, 0, 1}, {40.2, 0.3, 0, 2}, {14.4, 1.6, 0, 3}, {29.2, 0.6, 0, 4}};
+        True("pad order: strip near 0, all 24 orders give the same triangles", allOrders(s2, &want, &filled));
+        True("pad order: strip near 0 forces the hull gap fill", filled > 0);
+        // a duplicate (within 1e-6) at a hull corner: the stick first in (x, z) order is the corner, wherever it is listed
+        std::vector<bake::Pt> d = {{0, 0.0000001, 7, 5}, {10, 0, 0, 2}, {10, 10, 0, 3}, {0, 10, 0, 4}, {0, 0, 1, 1}};
+        const bake::Tin td = bake::PadTin(d);
+        bool usesLo = false, usesHi = false;
+        for (auto& a : td.tri) for (int k : a) { usesLo |= d[k].pair == 1; usesHi |= d[k].pair == 5; }
+        True("pad order: dup corner listed first loses to the sorted-first stick", usesLo && !usesHi && td.oneLoop);
     }
     printf(g_fail ? "%d FAILED\n" : "all passed\n", g_fail);
     return g_fail ? 1 : 0;
