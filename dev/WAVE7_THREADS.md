@@ -104,7 +104,7 @@ release gate (restore the sign-off file after) and report.
 
 ## Gemini Wave 7 reviews answered (2026-12-16): queue from [REVIEW_GEMINI_W7.md](REVIEW_GEMINI_W7.md)
 
-- I. `w7/pad-order` (code: `delaunay.h`, `stakeout.h`, `bake.h`; not `mapview.h`): insert pad sticks in the game's (x, z)
+- I. (merged `f44fa42`) `w7/pad-order` (code: `delaunay.h`, `stakeout.h`, `bake.h`; not `mapview.h`): insert pad sticks in the game's (x, z)
   order so a rectangle's diagonal matches the game; tests for rotations, forced hull-gap fill, duplicate-stick height; a
   TESTING row reading the game's pad triangles. Can run beside D.
 - J. `w7/perf-test` (tests only): tighter budgets after 5 recorded runs, an edit-then-settle case, a curved-road selection.

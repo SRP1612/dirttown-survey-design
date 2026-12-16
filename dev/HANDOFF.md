@@ -8,7 +8,8 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
 ## 2026-12-16: Gemini Wave 7 reviews answered (`0293e02`)
 
 - Triage in [REVIEW_GEMINI_W7.md](REVIEW_GEMINI_W7.md). One real finding: the game sorts pad sticks by (x, z) before
-  its Delaunay, the mod inserts in vector order, so a rectangle pad's diagonal can differ (queued as I `w7/pad-order`).
+  its Delaunay, the mod inserts in vector order, so a rectangle pad's diagonal could differ. Fixed: I `w7/pad-order` merged `f44fa42` (build OK, run_tests
+  all passed, mapview 687/0, RR4/RR5 pass; TESTING PO-1..4; not installed, not tried in game).
   Perf-test tightening and coverage queued as J. Audit-controls #1 is W6-1 (already fixed on `w6/review-fixes`).
 
 ## 2026-12-15 ~22:50: round 2 merged, INSTALLED for the 0.9.0 in-game gate (`6901d44`)
