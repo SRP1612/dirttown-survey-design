@@ -89,10 +89,16 @@ struct Hud {
 static Hud g_hud;
 static const float kRadii[] = {10, 25, 50, 100, 200};
 
-static std::string g_pending;                             // a note from the writer thread, shown by the next frame
+static std::vector<std::string> g_pending;                // notes from worker threads, shown by the next frame (W6-8: all of them)
 static void SayLater(const char* fmt, ...) {
     char t[160]; va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
-    AcquireSRWLockExclusive(&g_lk); g_pending = t; ReleaseSRWLockExclusive(&g_lk);
+    AcquireSRWLockExclusive(&g_lk); if (g_pending.size() < 8) g_pending.push_back(t); ReleaseSRWLockExclusive(&g_lk);
+}
+static void Say(const char* fmt, ...);
+static void SayPending() {                                // the game thread: each note is toasted and logged
+    std::vector<std::string> notes;
+    AcquireSRWLockExclusive(&g_lk); notes.swap(g_pending); ReleaseSRWLockExclusive(&g_lk);
+    for (const std::string& n : notes) Say("%s", n.c_str());
 }
 static void Say(const char* fmt, ...) {
     char t[160]; va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
@@ -1733,6 +1739,8 @@ static void SaveLocks() {
 static void LoadLocks() {
     session::Timer timer{session::costs.io};
     g_lockedColours = 0;
+    if (Guest()) return;                                      // a guest's locks last for the session: an old file of
+                                                              // this PC's (a solo or host session) is not theirs now (6.6D)
     const std::string file = SaveFile("_locks.txt");
     if (FILE* f = stake::Open(file, "rb")) { std::string data; char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f))) data.append(buf, n); fclose(f); g_lockedColours = colour_locks::Parse(data); }
 }
@@ -1797,6 +1805,7 @@ static void ReadBank(const std::string& radiiFrom) {          // the banks besid
 static std::string LoopsFile(const std::string& radiiFile) { return loop::FileBeside(radiiFile); }
 static void SaveLoops() {
     session::Timer timer{session::costs.io};
+    if (Guest()) return;                                      // a guest writes none (W6-1), as SaveRadii / SaveLocks
     const std::string file = LoopsFile(g_radiiFile);
     if (file.empty()) return;                                 // the site is not known yet: held until it is
     if (!g_loops.Any() && !Exists(file)) return;
@@ -1844,10 +1853,12 @@ static void PruneBends(bendkeys::Mode mode, const char* why) {
 static void LoadRadii(const std::string& site, const std::string& save) {
     std::map<uint64_t, double> held, heldBank; std::vector<stretches::Stretch> heldStretches; if (g_atSite.empty()) { held.swap(g_radius); heldBank.swap(g_bankE); heldStretches.swap(g_stretches); }
     loop::Set heldLoops; if (g_atSite.empty()) std::swap(heldLoops, g_loops);
+    const unsigned heldLocks = g_atSite.empty() ? g_lockedColours : 0;   // locked on the map before the site was named (W6-2)
     g_radius.clear(); g_bankE.clear(); g_loops = loop::Set(); g_atSite = site; g_atSave = save;
     g_radiiFile = SaveFile("_curve_radii.txt");
     LoadStretches();
     if (save.empty()) g_lockedColours = 0; else LoadLocks();
+    if (heldLocks) { g_lockedColours |= heldLocks; SaveLocks(); }
     if (!heldStretches.empty()) { g_stretches.insert(g_stretches.end(), heldStretches.begin(), heldStretches.end()); SaveStretches(); }
     g_pruneAt = GetTickCount64() + 3000;                      // once the sticks read are this save's
     const std::string old = persave::Legacy(SitesDir(), site, "_curve_radii.txt");
@@ -1872,6 +1883,19 @@ static void LoadRadii(const std::string& site, const std::string& save) {
 // Follows the log (when it changes, at most every 2 s): the site named late, another save opened, a save-as or a
 // new game's first save (what is held goes to the new save's file; the unsaved file is removed). Owners too.
 static void ResetDesign();
+// Another save opened while the save queue still writes: wait for it, but at most kLoadWaitMs (W6-6: a hung write on a
+// stuck OneDrive / network folder must not keep the old save's state, and its file names, in use for ever).
+static constexpr ULONGLONG kLoadWaitMs = 5000;
+static ULONGLONG g_loadWaitSince = 0;
+static bool HoldLoad(bool busy, ULONGLONG now) {
+    if (!busy) { g_loadWaitSince = 0; return false; }
+    if (!g_loadWaitSince) g_loadWaitSince = now;
+    if (now - g_loadWaitSince < kLoadWaitMs) return true;
+    g_loadWaitSince = 0;
+    ml->Log(MOD, "save I/O: still writing %zu file(s) after %llu s: opening the new save anyway", g_saveQ.Size(), kLoadWaitMs / 1000);
+    Say("Still saving the last save's files (slow folder?): opening the new save anyway");
+    return false;
+}
 static void FollowSave() {
     const ULONGLONG now = GetTickCount64();
     if (now < g_followAt) return;
@@ -1898,7 +1922,7 @@ static void FollowSave() {
     switch (persave::Next(g_atSite, g_atSave, site, ev)) {
     case persave::kStay: return;
     case persave::kLoad:
-        if (g_saveQ.Busy()) {
+        if (HoldLoad(g_saveQ.Busy(), now)) {
             // Retry the same log event once its files are ready, without blocking a frame.
             s_log.clear();
             g_followAt = now + 100;
@@ -1927,7 +1951,10 @@ static void FollowSave() {
         SaveLoops();                                          // and the loop roads (none now: an old file there is emptied)
         if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
         else if (Exists(ownWas)) CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE);
-        if (fresh) { if (!Guest()) RemoveFile(locksWas); RemoveFile(rampsWas); RemoveFile(was); DeleteFileW(W(ownWas).c_str()); RemoveFile(BankFile(was)); RemoveFile(LoopsFile(was)); }   // ownWas: mpown writes it itself, in place
+        if (fresh) {                                          // a guest wrote none of these (W6-7); ownWas: mpown writes it itself, in place
+            if (!Guest()) { RemoveFile(locksWas); RemoveFile(rampsWas); RemoveFile(was); RemoveFile(BankFile(was)); RemoveFile(LoopsFile(was)); }
+            DeleteFileW(W(ownWas).c_str());
+        }
         ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", ev.path.c_str(), g_radius.size(), g_radiiFile.c_str());
         FlushSaves("the game saved");                         // the files of the save are on disk with it
         return;
@@ -2908,8 +2935,12 @@ static void EgLoadAsync() {
     saveio::Job j; j.kind = saveio::Kind::Task; j.path = "load:" + file;
     j.run = [serial, file, idFile, sourceAbs](std::string*) {
         EgLoadRes r; r.serial = serial; r.file = file; r.sourceAbs = sourceAbs;
-        r.ok = eg::Load(file, &r.grid, &r.err);
-        if (r.ok) { r.haveWas = EgIdReadFrom(idFile, &r.was); r.hash = FileHashRaw(sourceAbs); }
+        try {
+            r.ok = eg::Load(file, &r.grid, &r.err);
+            if (r.ok) { r.haveWas = EgIdReadFrom(idFile, &r.was); r.hash = FileHashRaw(sourceAbs); }
+        } catch (...) {                                       // W6-4: always post a result, or g_egLoading stays set
+            r.ok = false; r.err = "exception while reading"; r.grid = eg::Grid(); r.hash.clear();
+        }
         r.done = true;
         AcquireSRWLockExclusive(&g_lk); g_egLoadRes = std::move(r); ReleaseSRWLockExclusive(&g_lk);
         return true;
@@ -2938,6 +2969,19 @@ static void LoadEg() {
     eg::Grid gr; std::string err;
     if (eg::Load(g_egFile, &gr, &err) && g_eg.Set(gr)) { EgId was; const bool have = EgIdRead(&was); EgLoaded(gr, have, was, nullptr); }
     else g_egDate.clear();
+}
+// Is there a snapshot file (or one queued to be written)? The big queue holds the snapshot's writes.
+static bool EgFileThere() {
+    if (g_egFile.empty()) return false;
+    const saveio::Last q = g_bigQ.Pending(g_egFile);
+    if (q != saveio::Last::None) return q == saveio::Last::Exists;
+    return GetFileAttributesW(W(g_egFile).c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+// What Ctrl+L says when it stops a capture (after LoadEg): async, "being read back" only if there is a file (W6-3)
+static const char* EgStopNote() {
+    if (g_egLoading && EgFileThere()) return "Original ground: stopped. Nothing changed, your earlier snapshot is being read back";
+    if (!g_egLoading && g_eg.Result().Valid() && !g_eg.Result().Empty()) return "Original ground: stopped. Nothing changed, your earlier snapshot is still the one in use";
+    return "Original ground: stopped (nothing saved)";
 }
 // the snapshot already covers the whole map
 static bool EgCoversMap(const DtMap& m) {
@@ -2997,8 +3041,8 @@ static void EgSaveAsync(const eg::Grid& gr) {
     saveio::Job j; j.kind = saveio::Kind::Task; j.path = file;
     j.run = [grid, file, idFile, sourceAbs, now0, note](std::string* err) {
         if (!EnsureParent(W(file))) { *err = LastErr("cannot make the folder"); return false; }
+        EgId id = now0; id.hash = FileHashRaw(sourceAbs);     // W6-5: hash the map first, so the id follows the snapshot at once
         if (!eg::Save(*grid, file, err)) return false;
-        EgId id = now0; id.hash = FileHashRaw(sourceAbs);
         if (!(id.source.empty() && id.map.empty())) {
             saveio::Job w; w.kind = saveio::Kind::Write; w.path = idFile; w.data = EgIdText(id); w.carryCrLf = true;
             if (!ExecIo(w, err)) return false;
@@ -3082,11 +3126,7 @@ static void PlaytestSettings() {
 // Runs at the start of every frame: the loader reads the ground in that hook too (kit_cmd's `ground`), never in a tick.
 static void Update(uintptr_t site) {
     if (!site) return;
-    {
-        std::string note;
-        AcquireSRWLockExclusive(&g_lk); note.swap(g_pending); ReleaseSRWLockExclusive(&g_lk);
-        if (!note.empty()) Say("%s", note.c_str());
-    }
+    SayPending();
     static ULONGLONG s_siteCheckUntil = 0, s_nextSiteCheck = 0;
     static unsigned s_loads = SiteLoads();
     if (const unsigned n = SiteLoads(); n != s_loads) {        // a map (or the menu) loaded, even at the same address
@@ -3271,9 +3311,7 @@ static void Update(uintptr_t site) {
         DtMap m{};
         if (g_egOn) {
             g_eg.Cancel(); g_egOn = false; LoadEg(); g_egAuto = true; g_egArm = 0; s_egQuiet = GetTickCount64() + 800;
-            Say(g_egLoading ? "Original ground: stopped. Nothing changed, your earlier snapshot is being read back"
-                : g_eg.Result().Valid() && !g_eg.Result().Empty() ? "Original ground: stopped. Nothing changed, your earlier snapshot is still the one in use"
-                                                                 : "Original ground: stopped (nothing saved)");
+            Say("%s", EgStopNote());
         }
         else if (DtMapRect(site, &m) && EgCoversMap(m)) {   // there is one: re-take only when pressed twice
             if (GetTickCount64() < g_egArm) { g_egArm = 0; s_egQuiet = GetTickCount64() + 800; StartEg(site, have, p[0], p[2], true); }
@@ -3932,9 +3970,11 @@ static void KeysCard(float x, float y) {
         {"", "bake bank to pad", "bake bank to a pad"},
         {"", "loop road", "loop road on / tidy (twice: off)"}, {"", "loop stick later", "loop: swap with next stick"},
         {"", "follow curves", "blades follow curves"},
+        {"PICKING", "select target", "select (hold: radial menu)"}, {"", "cycle target", "cycle sticks near crosshair"},
+        {"", "clear target", "clear the selected stake"},
         {"OTHER", "show map", "map window"}, {"", "volumes", "cut / fill"}, {"", "export design", "export / share file"},
         {"", "import design", "import a shared design"},
-        {"", "show keys", "this card"}};
+        {"", "group owners", "group owners (multiplayer)"}, {"", "show keys", "this card"}};
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(kKeysCardW * k, 0));
     ImGui::SetNextWindowBgAlpha(0);

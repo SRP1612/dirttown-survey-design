@@ -1071,3 +1071,23 @@ change to the host's game either way (a guest's radii were only ever local), but
 - [ ] MP2-5. **Tools stay solid.** At 25 % on all three: the player arrow, VEHICLE, a dragged stick's ghost and
       readout, a NEW ROAD / NEW PAD draft, the crosshair and the selection box are drawn solid. Close and reopen the
       map: the opacities are kept for the session; a game restart puts them back to 100 %.
+
+## Wave 6: review fixes (branch `w6/review-fixes`; built + rig-tested, not yet tried in game)
+
+From [REVIEW_W6.md](REVIEW_W6.md) and [RELEASE_VERIFY_6.6D.md](RELEASE_VERIFY_6.6D.md).
+
+- [ ] RF-1. **An early lock is kept.** Load a save and open the map at once (within the first seconds, before the log
+      names the site); lock a colour in the legend ("kept per save"). Wait 5 s: the colour is still locked and the map
+      refuses to edit it; `site_data\<site>\<save>_locks.txt` now exists. Same on a new game: the lock survives, and
+      the first save carries it to the new save's `_locks.txt`.
+- [ ] RF-2. **Ctrl+L stop, first visit (async save io on).** Turn on `async save io`, go to a map with no
+      original-ground snapshot (or move its `.dteg` away); the automatic capture starts. Press Ctrl+L: it says
+      "stopped (nothing saved)", not "your earlier snapshot is being read back". With a snapshot there, start a
+      re-take and stop it: "being read back", and the HUD's ORIGINAL line comes back.
+- [ ] RF-3. **Guest locks and loops (two players).** On the guest's PC, first play the save alone and lock a colour
+      (its `_locks.txt` is written) and make a loop road. Then join the host on that map as a guest: no colour shows
+      LOCKED on the guest's map until the guest locks one, and after 10 s and a host save the guest's own
+      `<save>_locks.txt` and `<save>_loops.txt` are unchanged (time and size).
+- [ ] RF-4. **Key card lists the mouse and Ctrl+G.** Press Num. : the right column has a PICKING group with select
+      (hold: radial menu) Mouse4, cycle sticks Shift+Mouse4 and clear Mouse5, and OTHER lists group owners Ctrl+G;
+      rebind one in `survey_design.ini` and the card shows the new key. The card fits on screen at 1080p.

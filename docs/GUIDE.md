@@ -1135,7 +1135,7 @@ When a guest tries to edit a colour they may not, the host's game drops the edit
 - **Ctrl+G** shows **`You are player N`** and a read-only view of the rules.
 - To see the host's rules: put the host's `<save>_owners.txt` in your `import\` folder and click **Read again**. The
   map legend then shows each colour's owners, e.g. `edit: host only` or `edit: host + 1, 3`.
-- The mod's own edit tools (numpad edits, map Edit, import, bake, Clear all, Move all, loops, and the bend radius and bank keys, the first-person radial menu and the map's Radius and Bank buttons) are off for guests: only the host edits. A guest's radius, bank, ramp and lock settings are not written to disk. *(Not yet tried with two players.)*
+- The mod's own edit tools (numpad edits, map Edit, import, bake, Clear all, Move all, loops, and the bend radius and bank keys, the first-person radial menu and the map's Radius and Bank buttons) are off for guests: only the host edits. A guest's radius, bank, ramp, loop and lock settings are not written to disk, and a guest starts with no colours locked (an old locks file on the guest's PC is not read). *(Not yet tried with two players.)*
 
 ### Current limitations
 
@@ -1271,7 +1271,7 @@ the keys you have now.
 |---|---|---|
 | **Ctrl+E** | `export design` | Export to `share\` and `civil3d\` |
 | **Ctrl+J** | `import design` | Preview the newest import; again within 10 s to plant |
-| **Ctrl+G** | `group owners` | Open / close the Group Owners panel (not listed on the key card, nor are the three mouse bindings in *Picking a stake*) |
+| **Ctrl+G** | `group owners` | Open / close the Group Owners panel |
 
 #### Typing a height (after **Num5**)
 

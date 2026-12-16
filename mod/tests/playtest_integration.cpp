@@ -108,7 +108,12 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(g_bigQ.Flush(5000) && g_bigQ.TakeFailures().empty());
     EgLoadPoll();
     REQUIRE(!g_egLoading && g_eg.Result().y.size() == 4 && g_eg.Result().y[0] == 1);
-    g_eg.Clear();
+    // W6-3 (REVIEW_W6): Ctrl+L stopping a capture while an async load runs names an earlier snapshot only if one exists
+    g_eg.Clear(); g_egLoading = true;
+    REQUIRE(strstr(EgStopNote(), "being read back"));
+    g_egFile = fixtureRoot + "\\none.dteg";
+    REQUIRE(strstr(EgStopNote(), "nothing saved"));
+    g_egFile = fixtureRoot + "\\fixture.dteg"; g_egLoading = false;
     g_volOn = g_volOrigWait = false;
     g_egLoaded = false;
     g_egSaved = false;
@@ -185,6 +190,78 @@ int wmain(int argc, wchar_t** argv) {
         g_importBusy = false;
         RemoveFile(g_radiiFile); RemoveFile(bankFile);
         g_align.clear(); g_radius.clear(); g_bankE.clear(); g_radiiFile.clear(); g_stake = 0;
+    }
+    // W6-1 (REVIEW_W6): a guest's SaveLoops writes no <save>_loops.txt, sync or through the worker, as SaveRadii /
+    // SaveBank / SaveLocks / SaveStretches; BuildAlignments (loop::Sync) and DesignSig call it with no guest edit.
+    {
+        g_radiiFile = SaveFile("_curve_radii.txt");
+        const std::string loops = LoopsFile(g_radiiFile);
+        REQUIRE(!loops.empty());
+        RemoveFile(loops);
+        api.version = 5; api.Session = [](int* player) { *player = 1; return 1; };
+        g_loops.on[0] = true; g_loops.ids[0] = {1, 2, 3};
+        SaveLoops();
+        REQUIRE(!Exists(loops));
+        g_asyncIo = true;
+        SaveLoops();
+        REQUIRE(g_saveQ.Flush(5000) && !Exists(loops));
+        g_asyncIo = false;
+        api.version = 0; api.Session = nullptr;                // alone: written
+        SaveLoops();
+        REQUIRE(Exists(loops));
+        RemoveFile(loops);
+        g_loops = loop::Set(); g_radiiFile.clear();
+    }
+    // W6-2 (REVIEW_W6): a colour locked on the map before the log names the site survives LoadRadii (held, as radii
+    // are) and is written to the save's _locks.txt once the file is known; the same on a new game.
+    {
+        ResetRadii();                                          // a new site, its name not in the log yet
+        mapview::MapEvent e; e.kind = mapview::MapEvent::LockColour; e.area = 2;
+        MapEdit(e);
+        REQUIRE(Locked(2));
+        LoadRadii("fixture", "lockslot");                     // the log names the site and the save (no _locks.txt yet)
+        const std::string locks = SaveFile("_locks.txt");
+        REQUIRE(Locked(2) && Exists(locks));
+        RemoveFile(locks);
+        ResetRadii();
+        MapEdit(e);                                            // a new game (no save yet)
+        LoadRadii("fixture", "");
+        REQUIRE(Locked(2));
+        RemoveFile(SaveFile("_locks.txt"));
+        ResetRadii();
+        g_atSite = "fixture"; g_atSave = "slot1";
+    }
+    // 6.6D #2: a guest reads no _locks.txt (an earlier solo / host session's on this PC); the host does
+    {
+        g_lockedColours = 1u << 3; SaveLocks(); g_lockedColours = 0;
+        const std::string locks = SaveFile("_locks.txt");
+        REQUIRE(Exists(locks));
+        api.version = 5; api.Session = [](int* player) { *player = 1; return 1; };
+        LoadLocks();
+        REQUIRE(!Locked(3));
+        api.version = 0; api.Session = nullptr;
+        LoadLocks();
+        REQUIRE(Locked(3));
+        RemoveFile(locks); g_lockedColours = 0;
+    }
+    // W6-6 (REVIEW_W6): another save opened while the save queue is busy waits for it, but at most kLoadWaitMs
+    REQUIRE(!HoldLoad(false, 1000));
+    REQUIRE(HoldLoad(true, 1000) && HoldLoad(true, 1000 + kLoadWaitMs - 1));
+    g_hud.msg[0] = 0;
+    REQUIRE(!HoldLoad(true, 1000 + kLoadWaitMs) && strstr(g_hud.msg, "anyway"));
+    REQUIRE(HoldLoad(true, 9000000) && !HoldLoad(false, 9000001) && HoldLoad(true, 9000002));   // a new wait each time
+    HoldLoad(false, 0);
+    // W6-8 (REVIEW_W6): two worker notes in one frame are both toasted (the second used to replace the first)
+    {
+        SayPending();                                          // the snapshot save's note from earlier
+        static int s_toasts = 0;
+        api.Toast = [](const char*) { s_toasts++; };
+        SayLater("Survey written"); SayLater("Original ground saved");
+        SayPending();
+        REQUIRE(s_toasts == 2 && strstr(g_hud.msg, "Original ground saved"));
+        SayPending();
+        REQUIRE(s_toasts == 2);
+        api.Toast = [](const char*) {};
     }
     // 6.6A: a ramp with one end marked names the map's real shortcut, Ctrl+Shift+click (Ctrl+click is multi-select)
     ramp::Clear(g_map.ramp); ramp::Put(g_map.ramp, 0, 1, false);

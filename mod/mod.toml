@@ -293,7 +293,7 @@ help = "Banked curves: the most bank the design speed gives a curve, in % (0 to 
 [[setting]]
 name = "bank runoff m"
 default = "20"
-help = "Banked curves: metres over which the bank runs in from level before each curve (and out after it), 1 to 500. 0 = auto: each curve's own runoff from its bank and the road width ((width / 2) x bank / the speed's edge gradient, at least 10 m). Where it sits: bank runoff on tangent."
+help = "Banked curves: metres over which the bank runs in from level before each curve (and out after it), 0 to 500. 0 = auto: each curve's own runoff from its bank and the road width ((width / 2) x bank / the speed's edge gradient, at least 10 m). Where it sits: bank runoff on tangent."
 
 [[setting]]
 name = "bank runoff on tangent"
@@ -373,4 +373,4 @@ help = "Local testing only. off, benchmark (timings only), record (events and F8
 [[setting]]
 name = "async save io"
 default = "off"
-help = "Experimental. on: the mod's save-related file writes (bend radii, banks, loop roads, ramps, colour locks, map window, the original ground's save and .bak copy) and the game-log polling run on background threads instead of the game thread, to avoid hitches. Writes go to a temporary file and are renamed into place, and the queue is flushed when the game saves, the site changes and you return to the menu. Closing the process during a write may leave the previous version on disk. off (default): everything runs on the game thread as before."
+help = "Experimental. on: the mod's save-related file writes (bend radii, banks, loop roads, ramps, colour locks, map window, the original ground's save and .bak copy) and the game-log polling run on background threads instead of the game thread, to avoid hitches. Writes go to a temporary file and are renamed into place, and the queue is flushed soon after the game saves (within about 2 s, when the log shows the save), when the site changes and you return to the menu. Closing the process during a write may leave the previous version on disk. off (default): everything runs on the game thread as before."
