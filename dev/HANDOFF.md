@@ -5,6 +5,14 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
 **Current threads (2026-12-15 evening): [WAVE7_THREADS.md](WAVE7_THREADS.md).** **Planning the next wave: read [NEXT_WAVE.md](NEXT_WAVE.md)** (lessons from Waves 1-4 and the candidate backlog).
 **No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12); task 3 `w5/legend-locks` merged (`9426d5b`; LL-1..4); `w5/loop-load-guard` merged (`0130214`; R-LOOP-1/3/4 + the loop rows of [REVIEW_R2_PLAYTEST.md](REVIEW_R2_PLAYTEST.md)); `w5/imgui-context` merged (`df16bd4`; R2 #1, W4-04b); `w5/pen-locks` merged (`4aff562`; R2 #3, W4-09b); `w5/r2-fixes` merged (`1516f08`; R2 #4, #5, #6/#18, #14, #20, #28 + TESTING corrections). Decided order: loop-load-guard, then r2-fixes, then task 4 (`w5/preflight-grid`); task 4 in fact merged (`6946c69`) before r2-fixes, with no overlap. `w5/profile-arc` merged (`c380e06`; PA-1..7). **2026-12-15 evening: Wave 6 follow-ups split into threads, see [WAVE6_FOLLOWUPS.md](WAVE6_FOLLOWUPS.md)** (6.6A `w6/audit-controls`, 6.6B/C `w6/audit-docs`, 6.8 `w6/overlay-row`, 6.9 `w6/playtest-route`; threads do not merge, the orchestrator does). Earlier next: Wave 5 task 6 status / Wave 6 (see WAVE5.md); send the `fix-review-r3` Gemini packet.
 
+## 2026-12-16 ~06:05: right-click cancel + settings choices committed, pushed, INSTALLED (`746627d`)
+
+- Map right-click cancels NEW ROAD / NEW PAD / MOVE ALL (CAD style); settings_spec `ChoicesFor` (toggles/dropdowns);
+  volumes help mentions Shift; CAEG / Road Stake Grades conflict notes removed. Still versioned 0.9.1 (CHANGELOG "Unreleased").
+- Checks: build OK; run_tests all passed (mapview 703/0, validate 31/0, volumes 21/21, map_draw_perf 20/0, test_guide 124/0);
+  playtest_integration ok, RR4/RR5 pass. Installed from `dist\survey_design-0.9.1.zip` (DLL matches; backup
+  `backups\mods_survey_design-20261216-060437`). Not tried in game. Stale local branch `closed-loop` (pre-Wave 5) left unmerged.
+
 ## 2026-12-16 ~05:20: 0.9.1 merged, packaged and INSTALLED for the recorded play test
 
 - `test/video-capture-090` merged `--no-ff` into `main` (`370d0d2`): snap to ground (`feat/snap-ground`), Ctrl+Z / Ctrl+Y
