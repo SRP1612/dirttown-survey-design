@@ -88,3 +88,12 @@ differential test), `ddb5206`'s timer accounting.
   folder). Not in `run_tests.bat` on purpose: it fails on `main` until the fixes land. Result on `0ead717`:
   W6-1 sync FAIL, W6-1 async FAIL, W6-2 load / save / new game FAIL (5 failed, 1 ok).
 - Baseline on the same tree: `playtest_integration.bat` ok, RR4 pass, RR5 pass.
+
+## Fix status (`w6/review-fixes`, 2026-12-16)
+
+All eleven fixed, one commit each; the `review_w6_checks.*` rig is gone (its checks are in `playtest_integration.cpp`).
+W6-1, W6-2, W6-3, W6-6, W6-8 and 6.6D #2 have rig checks; W6-9 a `design_tools_test` check. W6-4 / W6-5 (PLAUSIBLE)
+are cheap guards with no fault hook to prove them; W6-7 is log-driven (`FollowSave`), read only; W6-10 is a comment;
+W6-11 wording. 6.6D code mismatches: #1 = W6-1, #2 `LoadLocks` returns for a guest, #3 key card PICKING rows + Ctrl+G,
+#4 `bank runoff m` help 0..500; #5 left as history. Player checks: TESTING "Wave 6: review fixes" RF-1..RF-4.
+In-memory `loop::Sync` / stale-loop drops still run for a guest (only the file write is gated).
