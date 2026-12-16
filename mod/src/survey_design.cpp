@@ -23,6 +23,7 @@
 #include "eg.h"
 #include "persave.h"
 #include "colour_locks.h"
+#include "design_names.h"
 #include "bake.h"
 #include "edgesnap.h"
 #include "datadir.h"
@@ -2176,7 +2177,8 @@ static void PrepareFolders() {
          "civil3d\\  For CAD: Ctrl+E also writes LandXML feature lines, csv points and the original ground surface here.\n"
          "site_data\\ Per map: <site>_original_ground.dteg (the ground as it was when the map first loaded; cut / fill\n"
          "          measure against it). Per save, in site_data\\<site>\\: <save>_curve_radii.txt (your road bend radii),\n"
-         "          <save>_curve_bank.txt, <save>_ramps.txt, <save>_locks.txt, <save>_loops.txt and <save>_owners.txt (multiplayer);\n"
+         "          <save>_curve_bank.txt, <save>_ramps.txt, <save>_locks.txt, <save>_names.txt (colour names), <save>_loops.txt\n"
+         "          and <save>_owners.txt (multiplayer);\n"
          "          unsaved_* until a new game is first saved.\n"
          "          Older <site>_curve_radii.txt and <site>_owners.txt (one per map) are read once for a save that has\n"
          "          none, and otherwise left alone.\n\n"
@@ -2471,6 +2473,50 @@ static void ImportPick(size_t i) {                         // PLANT on the map's
     WIN32_FILE_ATTRIBUTE_DATA fa{};
     if (!GetFileAttributesExW(W(g_impPaths[i]).c_str(), GetFileExInfoStandard, &fa)) { Say("Import: the file is gone; press IMPORT to list the folder again"); return; }
     ImportFile(g_impPaths[i], fa.ftLastWriteTime, "PLANT", int(i));
+}
+
+// The design manager's colour names (Wave 7 D; design_names.h), per save in <save>_names.txt beside _locks.txt.
+// SyncNames follows the site and save the other per-save files follow (g_atSite / g_atSave, set by FollowSave) on its
+// own, so the save / load paths stay as they are: another site or save: read its file; a Save As or a new game's first
+// save: the names go to the new save's file. A guest never reads or writes the file (its names last the session).
+static design_names::Names g_names;
+static std::string g_namesSite, g_namesSave;              // the site and save g_names were read for ("" = not known)
+static void SaveNames() {
+    if (Guest()) return;
+    const std::string file = SaveFile("_names.txt"); if (file.empty()) return;   // the site not known yet: held until it is
+    session::Timer timer{session::costs.io};
+    if (design_names::Any(g_names) || Exists(file)) PutFile(file, design_names::Serialize(g_names), false);
+}
+static void SyncNames() {
+    if (g_namesSite == g_atSite && g_namesSave == g_atSave) return;
+    bool wrote = false;
+    if (!g_atSite.empty() && g_namesSite == g_atSite) {       // same site, another save: Save As, or another save opened
+        persave::Event ev; ReadSite(&ev);
+        wrote = ev.wrote && persave::SaveSlug(ev.path) == g_atSave;
+    }
+    const design_names::Act act = design_names::Next(g_namesSite, g_namesSave, g_atSite, g_atSave, wrote);
+    if ((act == design_names::kLoad || act == design_names::kHeld) && !Guest() && g_saveQ.Busy()) return;   // its file may be queued: next frame
+    const bool fresh = g_namesSave.empty();                   // the names were the unsaved file's
+    const std::string was = g_namesSite.empty() ? std::string() : persave::File(SitesDir(), g_namesSite, g_namesSave, "_names.txt");
+    g_namesSite = g_atSite; g_namesSave = g_atSave;
+    switch (act) {
+    case design_names::kStay: return;
+    case design_names::kClear: g_names = design_names::Names(); return;
+    case design_names::kCarry:
+        SaveNames();
+        if (fresh && !Guest() && !was.empty()) RemoveFile(was);
+        return;
+    case design_names::kLoad: case design_names::kHeld: {
+        design_names::Names held; if (act == design_names::kHeld) held = g_names;
+        g_names = design_names::Names();
+        if (!Guest()) {
+            session::Timer timer{session::costs.io};
+            if (FILE* f = stake::Open(SaveFile("_names.txt"), "rb")) { std::string data; char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f))) data.append(buf, n); fclose(f); g_names = design_names::Parse(data); }
+        }
+        if (design_names::Any(held)) { for (int i = 0; i < 8; i++) if (!held[i].empty()) g_names[i] = held[i]; SaveNames(); }
+        return;
+    }
+    }
 }
 
 static unsigned g_worldHide = 0;                          // colours hidden in the world overlay (the map's legend)
@@ -4185,6 +4231,17 @@ static void MapEdit(const mapview::MapEvent& e) {
         Say("World overlay: %s %s", stake::kStickCol[e.area], (g_worldHide >> e.area) & 1 ? "hidden" : "shown");
         return;
     }
+    if (e.kind == mapview::MapEvent::NameColour) {          // the design manager's Rename (kept per save; a guest: this session)
+        if (e.area < 0 || e.area > 7) return;
+        SyncNames();
+        const std::string name = design_names::Clean(e.name);
+        g_names[e.area] = name;
+        SaveNames();
+        if (name.empty()) Say("%s: name cleared", stake::kStickCol[e.area]);
+        else Say("%s is now \"%s\"%s", stake::kStickCol[e.area], name.c_str(),
+                 Guest() ? " (this session: a guest's names are not saved)" : g_atSite.empty() ? " (saved once the site is known)" : "");
+        return;
+    }
     if (e.kind == mapview::MapEvent::LockColour) {
         if (e.area < 0 || e.area > 7) return;
         g_lockedColours ^= 1u << e.area;
@@ -4309,6 +4366,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.left = (h.corner & 1) ? 20.f : 18 + 270 + 12 + kKeysCardW + 20;   // slip + key card on the left: open past them
         if (rect) { in.rect = true; in.rx0 = m.x0; in.rz0 = m.z0; in.rx1 = m.x1; in.rz1 = m.z1; }   // MOVE ALL stays on the map
         for (int i = 0; i < 8; i++) in.owners[i] = mpown::Legend(i);
+        SyncNames();                                       // the design manager's names: this save's
+        for (int i = 0; i < 8; i++) in.names[i] = g_names[i].c_str();
         in.banks = &g_bank; in.roadWidth = g_roadWidth;   // banked curves: edges in plan, the superelevation diagram
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
         in.now = (long long)std::time(nullptr);

@@ -315,7 +315,8 @@ It lists each colour in use, whether it is a **pad** or a **road**, and its stic
 
 - **Click the colour name** to make it the active colour (outlined). **ADD TO** and **CLEAR** follow it. Click again to release it.
 - **Click the swatch** (the coloured box) to hide or show that colour in the world overlay. A hidden colour has a hollow box.
-- *(not yet tried in game)* **Double-click a colour name** to zoom to its sticks. Right-click the name (or a stick of that colour) to lock or unlock it against edits. A padlock and **LOCKED** appear in the legend, even for an empty colour. Locks are kept per save in `<save>_locks.txt`; a multiplayer guest's locks last only for the session.
+- *(not yet tried in game)* **Double-click a colour name** to zoom to its sticks. Lock or unlock a colour against edits from its menu (below) or a stick's right-click menu. A padlock and **LOCKED** appear in the legend, even for an empty colour. Locks are kept per save in `<save>_locks.txt`; a multiplayer guest's locks last only for the session.
+- *(not yet tried in game)* **Right-click a colour name** for its menu (the design manager): **Rename...** (a name such as `North haul`, shown in the legend as `Red "North haul"`; the game's colours stay as they are), **Select all** (its sticks, ready to move, raise or level), **Zoom to**, **Hide on the map** / **Show on the map**, **Hide in the world** / **Show in the world**, and **Lock** / **Unlock**. Names are kept per save in `<save>_names.txt` (a guest's only for the session). Hiding a colour on the map only stops it being drawn, picked and snapped to there (the row stays, marked `(map off)`, until you show it again or change site); CHECK DESIGN, volumes, the cut / fill tint and the world overlay still include it.
 
 ### The selected-stick card (top right)
 
