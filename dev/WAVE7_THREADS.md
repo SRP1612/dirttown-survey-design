@@ -91,3 +91,11 @@ small enough for one branch; leave extras as a list. Rig/`mapview_test` scenario
 "Wave 7: design manager" (DM-1..). Commit WIP early.
 
 Queue after D: E (contour labels check), F (New Road extras).
+
+## H. Version bump to 0.9.0 (owner decision 2026-12-16): `w7/version-090`, after G and D merge
+
+The next release is **0.9.0** (not 0.8.3). Per `dev/RELEASE_VERIFY_6.6D.md`: `mod/mod.toml` version, `kModVersion`
+(`survey_design.cpp:59`), CHANGELOG `## Unreleased (0.9.0)` -> `## 0.9.0 (date)` on release day, README "latest release"
+line at release, GUIDE `(version `0.9.0`...)` wording, TESTING `## Release 0.8.3 check` -> `## Release 0.9.0 check`, route
+file `dev/signoff/0.8.3-route.md` -> `0.9.0-route.md` (and its link); the gate then writes `dev/signoff/0.9.0.md`. Run the
+release gate (restore the sign-off file after) and report.
