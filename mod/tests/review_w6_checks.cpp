@@ -1,5 +1,5 @@
 // Failing tests for dev/REVIEW_W6.md (the Wave 6 cross-provider review). Each CHECK names its finding (W6-n).
-// Built and run by review_w6_test.bat, NOT by run_tests.bat: these fail on main until the fix branches land; a fix
+// Built and run by review_w6_checks.bat, NOT by run_tests.bat: these fail on main until the fix branches land; a fix
 // branch moves its check into playtest_integration.cpp (or the unit test of the file it fixes) once it passes.
 // Same rig as playtest_integration.cpp: the mod's real source, no game, an isolated output folder (argv[1]).
 #include "../src/survey_design.cpp"
@@ -9,7 +9,7 @@ static int g_fails = 0;
 #define CHECK(id, expr) do { if (!(expr)) { printf("FAIL %s (line %d): %s\n", id, __LINE__, #expr); g_fails++; } else printf("ok   %s\n", id); } while (0)
 
 int wmain(int argc, wchar_t** argv) {
-    if (argc != 2) { printf("usage: review_w6_test <empty folder>\n"); return 2; }
+    if (argc != 2) { printf("usage: review_w6_checks <empty folder>\n"); return 2; }
     MLApi api{};
     api.Log = IgnoreLog;
     api.Toast = [](const char*) {};
@@ -66,6 +66,6 @@ int wmain(int argc, wchar_t** argv) {
         ResetRadii();
     }
 
-    printf(g_fails ? "review_w6_test: %d check(s) FAILED (expected until the fixes land)\n" : "review_w6_test: all passed\n", g_fails);
+    printf(g_fails ? "review_w6_checks: %d check(s) FAILED (expected until the fixes land)\n" : "review_w6_checks: all passed\n", g_fails);
     return g_fails ? 1 : 0;
 }

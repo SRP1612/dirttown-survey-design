@@ -63,3 +63,31 @@ Then a FEATURES-ready one-line summary in the merge note.
 - Gemini app packets to send: `audit-controls-review` (rebuild the bundle on `main`: the diff is `147c495..a375c01`),
   `w7-map-perf-review`, `w7-shapepad-review`.
 - `Gate:` line in `dev/TESTING.md` `## Release 0.8.3 check`; release version 0.8.3 vs 0.9.0.
+
+# Round 2 (2026-12-16, base = main after the round-1 merges)
+
+Round 1 merged: A `6a2290d`, B `37b6c8f`, C `85ddf08` (see HANDOFF). Same rules as above.
+
+## G. Review fixes: `w6/review-fixes`, `DT\sd-reviewfix` (code; `survey_design.cpp` save/load paths, `mod.toml`)
+
+The fix queue in [REVIEW_W6.md](REVIEW_W6.md) plus the code mismatches in [RELEASE_VERIFY_6.6D.md](RELEASE_VERIFY_6.6D.md).
+W6-1 first (guest gate in `SaveLoops`, matching `SaveRadii`/`SaveBank`/`SaveLocks`/`SaveStretches`), then W6-2 (keep a
+lock set before the site is named, and write it once the save file is known), then W6-3..6 where a fix is cheap and
+safe (PLAUSIBLE ones: prove first or leave with a note), nits W6-7..11, `LoadLocks` for guests, key card mouse
+bindings + Ctrl+G, `bank runoff m` help range. One commit per finding. Move each passing check from
+`mod/tests/review_w6_checks.cpp` into `mod/tests/playtest_integration.cpp`; delete `review_w6_checks.*` when empty.
+Add TESTING rows for anything a player can see. Stay out of `MapEdit` / `mapview.h` where you can (D owns them now);
+if you must touch them, keep hunks small and say so in the merge note.
+
+## D. Design manager list: `w7/design-manager`, `DT\sd-designmgr` (code; owns `mapview.h`)
+
+PLAN P2 "Named designs" / NEXT_WAVE 3: a list of the design's colours (features) with name, road/pad, point count,
+locked, hidden; actions rename, hide/show on the map, lock/unlock (existing lock path), zoom to, select for edit. Read
+PLAN.md, INTERFACES.md (map never changes the game: it pushes `MapEvent`s), the map window / legend code first, and
+**write a short plan into the top of your merge-note draft before coding**: where names are stored (per save via
+`persave.h`, guests never write, like locks), whether the legend becomes the list or the list is a panel, how hide
+interacts with snapping, CHECK DESIGN and volumes (hide = map drawing only unless there is a strong reason). Keep it
+small enough for one branch; leave extras as a list. Rig/`mapview_test` scenario for each action. TESTING section
+"Wave 7: design manager" (DM-1..). Commit WIP early.
+
+Queue after D: E (contour labels check), F (New Road extras).

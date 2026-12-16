@@ -5,6 +5,22 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
 **Current threads (2026-12-15 evening): [WAVE7_THREADS.md](WAVE7_THREADS.md).** **Planning the next wave: read [NEXT_WAVE.md](NEXT_WAVE.md)** (lessons from Waves 1-4 and the candidate backlog).
 **No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12); task 3 `w5/legend-locks` merged (`9426d5b`; LL-1..4); `w5/loop-load-guard` merged (`0130214`; R-LOOP-1/3/4 + the loop rows of [REVIEW_R2_PLAYTEST.md](REVIEW_R2_PLAYTEST.md)); `w5/imgui-context` merged (`df16bd4`; R2 #1, W4-04b); `w5/pen-locks` merged (`4aff562`; R2 #3, W4-09b); `w5/r2-fixes` merged (`1516f08`; R2 #4, #5, #6/#18, #14, #20, #28 + TESTING corrections). Decided order: loop-load-guard, then r2-fixes, then task 4 (`w5/preflight-grid`); task 4 in fact merged (`6946c69`) before r2-fixes, with no overlap. `w5/profile-arc` merged (`c380e06`; PA-1..7). **2026-12-15 evening: Wave 6 follow-ups split into threads, see [WAVE6_FOLLOWUPS.md](WAVE6_FOLLOWUPS.md)** (6.6A `w6/audit-controls`, 6.6B/C `w6/audit-docs`, 6.8 `w6/overlay-row`, 6.9 `w6/playtest-route`; threads do not merge, the orchestrator does). Earlier next: Wave 5 task 6 status / Wave 6 (see WAVE5.md); send the `fix-review-r3` Gemini packet.
 
+## 2026-12-16 ~00:15: Wave 7 round 1 merged (`6a2290d`, `37b6c8f`, `85ddf08`; triage thread)
+
+- `w6/review` (6.7, Opus): `dev/REVIEW_W6.md`. No high-severity defect; async save I/O traced clean. W6-1 (medium):
+  `SaveLoops` has no `Guest()` gate. W6-2 (low): a lock set before the log names the site is dropped by `LoadRadii`.
+  W6-3..6 low/PLAUSIBLE, W6-7..11 nits. Failing checks in `mod/tests/review_w6_checks.{cpp,bat}` (renamed from
+  `review_w6_test` by the orchestrator: run_tests' `*_test.cpp` wildcard built it, failed, and stopped before mapview ran).
+  5 fail as expected until the fixes land; move each into `playtest_integration.cpp` when fixed.
+- `w6/release-verify` (6.6D, Sonnet): docs match code (39 key defaults, settings, vehicle table, CHECK DESIGN
+  thresholds, links, 75 route ids); route Stop 8 keys fixed; GUIDE files table; docs-vs-code packet applied. Code
+  mismatches in `dev/RELEASE_VERIFY_6.6D.md` (SaveLoops guest = W6-1; LoadLocks reads a guest's old file; key card omits
+  mouse bindings + Ctrl+G; `bank runoff m` help 1-500 vs clamp 0-500). Version choice 0.8.3 vs 0.9.0 written up there.
+- `w7/map-polish` (C): FEATURES row 22. mapview 643/0.
+- Checks on merged main: build OK, run_tests all passed (mapview 643/0, map_draw_perf 20/0, volumes 20/20), RR4/RR5 pass.
+  NOTE: `cmd //c run_tests.bat` from Git Bash reported exit 0 even on BUILD FAILED: read the output, not the exit code.
+- Next: round 2 in [WAVE7_THREADS.md](WAVE7_THREADS.md) (review fixes; D design manager).
+
 ## 2026-12-15 evening: Wave 6 follow-ups merged (`3c193cf` + fix commit; triage thread)
 
 - Merged `--no-ff` in this order: `w6/audit-controls` (6.6A: guest radius/bank gated at `BendRadiusStep`/`BendBankStep`,

@@ -10,7 +10,7 @@ set FLAGS=/nologo /O2 /MT /EHa /std:c++20 /DNDEBUG /DNOMINMAX /D_CRT_SECURE_NO_W
 if not exist build\imgui\imgui_widgets.obj (
   cl %FLAGS% /W1 /c /Fobuild\imgui\ "%IMGUI%\imgui.cpp" "%IMGUI%\imgui_draw.cpp" "%IMGUI%\imgui_tables.cpp" "%IMGUI%\imgui_widgets.cpp" >nul || (echo BUILD FAILED: imgui & exit /b 1)
 )
-cl %FLAGS% /W3 /Fobuild\ /Fe:build\review_w6_test.exe review_w6_test.cpp build\imgui\imgui.obj build\imgui\imgui_draw.obj build\imgui\imgui_tables.obj build\imgui\imgui_widgets.obj /link user32.lib shell32.lib ole32.lib >nul || (echo BUILD FAILED: review_w6_test.cpp & exit /b 1)
+cl %FLAGS% /W3 /Fobuild\ /Fe:build\review_w6_checks.exe review_w6_checks.cpp build\imgui\imgui.obj build\imgui\imgui_draw.obj build\imgui\imgui_tables.obj build\imgui\imgui_widgets.obj /link user32.lib shell32.lib ole32.lib >nul || (echo BUILD FAILED: review_w6_checks.cpp & exit /b 1)
 set "FIXTURE=%TEMP%\survey-review-w6-%RANDOM%-%RANDOM%"
 mkdir "%FIXTURE%" || exit /b 1
-build\review_w6_test.exe "%FIXTURE%"
+build\review_w6_checks.exe "%FIXTURE%"
