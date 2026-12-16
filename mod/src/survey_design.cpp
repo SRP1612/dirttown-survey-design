@@ -1797,6 +1797,7 @@ static void ReadBank(const std::string& radiiFrom) {          // the banks besid
 static std::string LoopsFile(const std::string& radiiFile) { return loop::FileBeside(radiiFile); }
 static void SaveLoops() {
     session::Timer timer{session::costs.io};
+    if (Guest()) return;                                      // a guest writes none (W6-1), as SaveRadii / SaveLocks
     const std::string file = LoopsFile(g_radiiFile);
     if (file.empty()) return;                                 // the site is not known yet: held until it is
     if (!g_loops.Any() && !Exists(file)) return;

@@ -20,33 +20,6 @@ int wmain(int argc, wchar_t** argv) {
         snprintf(out, n, "%s", fixtureRoot.c_str()); return 1;
     };
     ml = &api;
-    auto guest = [&](bool on) {
-        if (on) { api.version = 5; api.Session = [](int* player) { *player = 1; return 1; }; }
-        else { api.version = 0; api.Session = nullptr; }
-    };
-
-    // W6-1: a guest writes <save>_loops.txt. SaveRadii / SaveBank / SaveStretches / SaveLocks return for a guest
-    // (6.6A, R1-4, 6.5); SaveLoops has no Guest() gate, and BuildAlignments (loop::Sync) and DesignSig (a loop
-    // colour whose ids are all gone) call it without any edit by the guest.
-    {
-        ResetRadii();
-        g_atSite = "fixture"; g_atSave = "guestslot";
-        g_radiiFile = SaveFile("_curve_radii.txt");
-        const std::string loops = LoopsFile(g_radiiFile);
-        guest(true);
-        g_loops.on[0] = true; g_loops.ids[0] = {1, 2, 3};
-        SaveLoops();
-        CHECK("W6-1 sync: a guest's SaveLoops writes no file", !Exists(loops));
-        RemoveFile(loops);
-        g_asyncIo = true;                                     // the same through the worker
-        SaveLoops();
-        g_saveQ.Flush(5000);
-        CHECK("W6-1 async: a guest's SaveLoops queues no write", !Exists(loops));
-        g_asyncIo = false;
-        RemoveFile(loops);
-        guest(false);
-        ResetRadii();
-    }
 
     // W6-2: a colour locked before the log names the site (g_atSite empty: SaveLocks writes nothing, the toast says
     // "kept per save") is silently unlocked when the site is named: LoadRadii keeps the radii, banks, ramps and loops

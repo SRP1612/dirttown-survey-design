@@ -186,6 +186,27 @@ int wmain(int argc, wchar_t** argv) {
         RemoveFile(g_radiiFile); RemoveFile(bankFile);
         g_align.clear(); g_radius.clear(); g_bankE.clear(); g_radiiFile.clear(); g_stake = 0;
     }
+    // W6-1 (REVIEW_W6): a guest's SaveLoops writes no <save>_loops.txt, sync or through the worker, as SaveRadii /
+    // SaveBank / SaveLocks / SaveStretches; BuildAlignments (loop::Sync) and DesignSig call it with no guest edit.
+    {
+        g_radiiFile = SaveFile("_curve_radii.txt");
+        const std::string loops = LoopsFile(g_radiiFile);
+        REQUIRE(!loops.empty());
+        RemoveFile(loops);
+        api.version = 5; api.Session = [](int* player) { *player = 1; return 1; };
+        g_loops.on[0] = true; g_loops.ids[0] = {1, 2, 3};
+        SaveLoops();
+        REQUIRE(!Exists(loops));
+        g_asyncIo = true;
+        SaveLoops();
+        REQUIRE(g_saveQ.Flush(5000) && !Exists(loops));
+        g_asyncIo = false;
+        api.version = 0; api.Session = nullptr;                // alone: written
+        SaveLoops();
+        REQUIRE(Exists(loops));
+        RemoveFile(loops);
+        g_loops = loop::Set(); g_radiiFile.clear();
+    }
     // 6.6A: a ramp with one end marked names the map's real shortcut, Ctrl+Shift+click (Ctrl+click is multi-select)
     ramp::Clear(g_map.ramp); ramp::Put(g_map.ramp, 0, 1, false);
     g_map.site = (uint64_t)g_site;
