@@ -180,3 +180,108 @@ build = "25c710534b58"
 file  = "docs/images/blades_follow_curves.jpg"
 shows = ["blades follow curves", "hold", "slip", "curves indicator"]
 build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/check_design.png"
+shows = ["check design", "warning", "bank"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/curves_indicator_slip.png"
+shows = ["curves", "slip", "cross"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/first_pad_edit.jpg"
+shows = ["pad", "edit"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/map_cutfill_curved.jpg"
+shows = ["cut/fill", "curve", "map"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/map_layers.jpg"
+shows = ["map", "layer", "toolbar"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/multi_select.jpg"
+shows = ["selection", "move", "edit"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/pad_freeform.jpg"
+shows = ["pad", "freeform", "preview"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/pad_two_corners.jpg"
+shows = ["pad", "corner", "preview"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/quantities_menu.jpg"
+shows = ["quantities", "cut/fill", "volume"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/ramp_profile.jpg"
+shows = ["ramp", "grade", "profile"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/remaining_work.png"
+shows = ["quantities", "complete", "tolerance"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/road_draft.jpg"
+shows = ["road", "draw", "preview"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/road_profile.jpg"
+shows = ["road", "profile", "grade"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/selected_sticks.jpg"
+shows = ["selection", "stick", "to ground"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/stakeout_target.png"
+shows = ["stakeout", "slip", "target"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/steep_leg.jpg"
+shows = ["grade", "steep", "road"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/vehicle_footprint_map.jpg"
+shows = ["vehicle", "footprint", "map"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/colour_menu.png"
+shows = ["colour", "lock", "legend"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/pad_corner_fill.png"
+shows = ["pad", "fill", "corner"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/grade_findings.png"
+shows = ["check design", "grade", "warning"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/slope_readout.png"
+shows = ["slope", "map", "grade"]
+build = "25c710534b58"

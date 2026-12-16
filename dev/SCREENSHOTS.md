@@ -7,6 +7,17 @@ Save all captures in `docs\images\` (big full-screen shots as .jpg, quality 88) 
 - Ensure original ground is captured on the site so `ORIGINAL` / `CAPTURED` and `vs now / vs original` appear.
 - Keep `hud corner = top left` (default) so the screenshots match the guide text.
 
+## Flower Hill solo session for the 0.9.2 guide
+
+Source files are `surveys/playtest/134419037145123511_42384/<entry>/shot_ui.jpg` from December 16, 2026. Each PNG preserves the source pixels inside the stated 2560 x 1440 frame crop. The recorded DLL was 0.9.1 dirty. These examples illustrate the workflow and do not sign off the patch. See [solo evidence](signoff/2026-12-16-solo.md) for open retests.
+
+| Guide image | F8 entry | Width:height:x:y | What to check |
+|---|---|---|---|
+| colour_menu.png | 1047 | 411:266:1275:443 | Red road, six sticks and separate map and world actions. Batch edit and undo are in 1102, 1112 and 1118. |
+| pad_corner_fill.png | 1462 | 253:192:2280:200 | Planted G4 card, mark 8.64 m and fill 0.96 m. Excludes the earlier preview discrepancy. |
+| grade_findings.png | 652 | 620:110:14:131 | R3 to R4 warning selected above R4 to R5 advisory. The second selection is in 656. |
+| slope_readout.png | 1033 | 632:35:1262:1211 | SLOPE and FILL in the footer. Compare DESIGN in 1023 and bare ground in 1028. |
+
 ## December 16 morning walkthroughs
 
 The current guide uses these crops from Bandicam 2026-12-16 05-22-59-807.mp4 (1920 × 1080, 21:32.72) and the matching F8 session. Times are seconds from the start. Crop coordinates are width:height:x:y in source pixels. The F8 frame uses the 2560 × 1440 shot_ui.jpg.
@@ -338,7 +349,7 @@ These shots and F8 debug dumps cover the features added after the initial `v0.6.
 | [ ] | 17 | `images/bank_slip_readout.png` | **todo** | §7.2 Banked curves (slip) | Tight crop of the **SURVEY** slip while standing on a banked curve with the bend stick selected: shows `BEND`, `BANK` (e.g. `6.0% set` or `4.5% auto` + `outside +18 cm at 6 m`), and `CROSS` (e.g. `6.0% up NE`). Bonus: capture one with an `R below min for X km/h` warning if testing `design speed kmh`. |
 | [ ] | 18 | `images/bank_bake_pad.png` | **todo** | §7.3 Baking to pad sticks | After pressing `Ctrl+Num6` on a banked road: world or map view showing the newly baked pad colour's triangulated stick surface (and the toast/message showing stick count), ready for native grading. Save the F8 dump + `modloader.log` (`bake ...` line). |
 | [x] | 19 | `images/blades_follow_curves.jpg` | **done** (dump 070309) | §7.4 Blades follow curves | Grader or dozer on a curved/banked road with `Num+` (`blades follow curves = on`) active and Hold grade engaged, showing the cab target line / grade grid following the curve and the slip's `GAME / MOD` row agreeing. Save the F8 dump + `modloader.log` (6× `blades follow curves: ... hooked` lines). |
-| [ ] | 20 | `images/key_card.png` *(refresh)* | taken 2026-12-16 (video t40), not signed off; footer cropped (wrapped mid-word) | §10.2 Keys | Re-capture the `Num.` key card with default bindings so the new `bend bank +0.5 %` (`Ctrl+Num9`), `bend bank -0.5 %` (`Ctrl+Num3`), `bake banked road to a pad` (`Ctrl+Num6`), and `blades follow curves` (`Num+`) rows appear. **features-0.9:** also `snap to edge` (`Ctrl+Num4`) and the new wording of `grade road` (`Num/`, ramp between marks) and `undo edit` (`Num0`): take it from the 0.8.2 build, not before. |
+| [ ] | 20 | `images/key_card.png` *(refresh)* | taken 2026-12-16 (video t40), not signed off; footer cropped (wrapped mid-word) | §10.2 Keys | Re-capture the `Num.` key card with default bindings so the new `bend bank +0.5 %` (`Ctrl+Num9`), `bend bank -0.5 %` (`Ctrl+Num3`), `bake banked road to a pad` (`Ctrl+Num6`), and `blades follow curves` (`Num+`) rows appear. **features-0.9:** also `snap to edge` (`Ctrl+Num4`) and the new wording of `grade road` (`Num/`, ramp between marks) and `undo edit` (`Ctrl+Z`) and `redo edit` (`Ctrl+Y`). |
 | [ ] | 21 | `images/mp_group_owners.png` | **todo** | §9 Multiplayer group owners | `Ctrl+G` **GROUP OWNERS** panel open showing `Checking: on` and a mix of `All`, `Host`, and player-number assignments. |
 | [ ] | 22 | `images/c3d_import_surface.png` | **todo** | §11.3 Civil 3D import | Civil 3D screenshot showing a Dirt Town `_original_ground.xml` or `.asc` DEM surface imported in plan/3D view. |
 | [ ] | 23 | `images/c3d_feature_lines.png` | **todo** | §11.4 Naming feature lines | Civil 3D Toolspace / Feature Line Properties showing properly named Site Feature Lines (`GreenPad`, `BlackRoad`) ready for `Output > Export to LandXML`. |
@@ -406,7 +417,7 @@ coloured: take it on the 0.8.2 build) and #20 `key_card.png` (Ctrl+Num4 row).
 | 41 | `images/vehicle_turning_map.png` | **todo**; interim `vehicle_footprint_map.jpg` taken 2026-12-16 (video t537), not signed off | §5 Design vehicle and grades | Map with **Vehicle** on, pinned at a too-tight bend: footprint, dashed turning circle, label, red ring `R 6.0 < 9.0 min`, the stick card's red VEHICLE row. Measured sizes only (TESTING VM1-VM4). |
 | 42 | `images/grades_map.png` | **todo** | §5 Design vehicle and grades | Map with **Grades** on: legs banded green / amber / red with `+x.x%` labels, the stick card's TO NEXT saying RISKY or TOO STEEP. |
 | 43 | `images/grades_world.jpg` | **todo** | §5 Design vehicle and grades (or §4 The world overlay) | Optional. World overlay with a white, an amber `RISKY` and a red `TOO STEEP` leg label in one view. |
-| 44 | `images/undo_note.png` | **todo** | §5 Live editing keys (Num0) / §2 Quick start tip | Optional, low value. The note after CLEAR ALL + one `Num0` ("Undone: N stick(s) back") with the map showing every colour back. |
+| 44 | `images/undo_note.png` | **todo** | §5 Live editing keys (Ctrl+Z) / §2 Quick start tip | Optional, low value. The note after CLEAR ALL + one `Ctrl+Z` ("Undone: N stick(s) back") with the map showing every colour back. |
 
 #### 36. `images/ramp_range_map.png`
 - **Guide section:** §5 *Ramping part of a road (RAMP)*
@@ -451,7 +462,7 @@ coloured: take it on the 0.8.2 build) and #20 `key_card.png` (Ctrl+Num4 row).
 - **Crop guidance:** Full `16:9` or a landscape crop on the three labels.
 
 #### 44. `images/undo_note.png` (optional)
-- **Guide section:** §5 *Live editing keys* (the Num0 row) or the §2 Quick start undo tip
-- **Setup in game:** A site with several colours (a few hundred sticks). Map open, EDIT > **CLEAR ALL** twice, then `Num0` once.
+- **Guide section:** §5 *Live editing keys* (the Ctrl+Z row) or the §2 Quick start undo tip
+- **Setup in game:** A site with several colours (a few hundred sticks). Map open, EDIT > **CLEAR ALL** twice, then `Ctrl+Z` once.
 - **What must be on screen:** The note `Undone: N stick(s) back` and the map / legend with every colour back.
 - **Crop guidance:** Tight crop of the note plus the legend, or the map window. Skip if the note is not readable in a still.

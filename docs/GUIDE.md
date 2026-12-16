@@ -1,6 +1,6 @@
 # Survey and Design — Guide
 
-**Survey and Design** (version `0.9.1`; Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.5`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
+**Survey and Design** (version `0.9.2`; Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.5`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
 
 - **New to the mod?** [Install it](#1-installation--first-launch) and [level your first pad](#2-quick-start-your-first-level-pad-in-5-minutes).
 - **Building a road?** [Set the grade](#draw-a-road-and-control-its-grade), then [check the profile](#road-profile) for steep sections.
@@ -332,6 +332,10 @@ It lists each colour in use, whether it is a **pad** or a **road**, and its stic
 - **Double-click a colour name** to zoom to its sticks. Lock or unlock a colour against edits from its menu (below) or a stick's right-click menu. A padlock and **LOCKED** appear in the legend, even for an empty colour. Locks are kept per save in `<save>_locks.txt`; a multiplayer guest's locks last only for the session.
 - **Right-click a colour name** for its menu (the design manager): **Rename...** (a name such as `North haul`, shown in the legend as `Red "North haul"`; the game's colours stay as they are), **Select all** (its sticks, ready to move, raise or level), **Zoom to**, **Hide on the map** / **Show on the map**, **Hide in the world** / **Show in the world**, and **Lock** / **Unlock**. Names are kept per save in `<save>_names.txt` (a guest's only for the session). Hiding a colour on the map only stops it being drawn, picked and snapped to there (the row stays, marked `(map off)`, until you show it again or change site); CHECK DESIGN, volumes, the cut / fill tint and the world overlay still include it.
 
+![Right-click Red in COLOURS to see how many sticks you will edit. The map and world have separate visibility controls.](images/colour_menu.png)
+
+To raise this road without moving the Blue pad, choose **Select all 6 sticks (edit)**. Check the selection count, then click **+0.1** once to raise all six marks by 10 cm. **Ctrl+Z** restores all six together. If Select all is grey, check for a lock before editing.
+
 ### The selected-stick card (top right)
 
 ![The selected-stick card for a road stick](images/map_stick_card.png)
@@ -400,7 +404,7 @@ Open the map (**Ctrl+M**) with `stakeout from = sticks`. Use **DRAW v > EDIT** f
 
 The preview above says **on grade** because the proposed end is at ground height. The leg still drops 10.1%, nearly a metre in 9.51 m. Move the end farther out at the same height to reduce the slope.
 
-If a lock asks you to point at the map, move back over the map until the preview updates, then try again. Length, grade and bearing need a starting point.
+After **Reverse**, move the pointer back onto the map to preview the next leg from the new end. Check the length, grade and bearing before locking them. If a lock asks you to point at the map, wait for the preview to update and try again.
 
 #### Place a point precisely
 
@@ -437,6 +441,14 @@ In this example **Parallel** aligns the next blue edge with a red road leg. The 
 
 **Esc** cancels the drawing, then leaves the tool on a second press. A right-click on the map does both at once, as in most CAD software. Once planted, the whole drawing is one undo step (**Ctrl+Z**).
 
+#### Check a level pad before digging
+
+Before planting, compare **Corner H** with **ground** at the pointer. The **CUT** or **FILL** beside the pointer applies to that proposed corner. The range for the whole pad can include deeper cuts or fills elsewhere.
+
+Click the planted corner furthest downhill. Compare **MARK** with **GROUND** to see how much fill it needs. Then check the uphill corner for cut. A level pad can need both. If the earthwork is too deep, undo the pad and start at a different height.
+
+![Green corner G4 needs 0.96 m of fill to bring the ground from 7.68 m up to the 8.64 m mark.](images/pad_corner_fill.png)
+
 ### Check design
 
 **CHECK DESIGN** lists errors, warnings and advisories for stick spacing and capacity, road grades, bend radii and road connections, including near misses and height differences. Click a finding to select its sticks. Use the vehicle limits as a guide. Adjust the thresholds to suit your machine.
@@ -453,6 +465,10 @@ In this example **Parallel** aligns the next blue edge with a red road leg. The 
 ![CHECK DESIGN flags the 15.7% grade between B6 and B7 and lists a separate bank advisory for B8.](images/check_design.png)
 
 Click the **warning** to inspect the slope between B6 and B7. Click the **advisory** to check B8’s bank. Changing the bank at B8 will leave the steep leg between B6 and B7 unchanged.
+
+![The selected warning covers R3 to R4 at 15.2%. The advisory covers the next leg from R4 to R5 at 13.6%.](images/grade_findings.png)
+
+Here both legs share **R4**. Click each row in turn to centre the map on the corresponding pair. Open **PROFILE** and click marker **4** to select R4 alone. Check both grades after changing its height. Leave **CHECK DESIGN** open while you edit or undo to see which findings remain.
 
 The list keeps at most 40 findings of each type (for example, 40 "Road ends near another road") and counts the rest in one summary line, so fix the first ones and check again.
 
@@ -521,7 +537,7 @@ You do not need the map open. Select a stick, then (heights always land on the g
 | **Num8** / **Num2** | Raise / lower by `edit step` (default `0.1 m`) |
 | **Num5** | Type an exact height |
 | `Num*` | Set every stick of this colour to this height (flat pad) |
-| **Num/** | Even slope from a road's first stick to its last (3 or more sticks), or only between the sticks marked on the map with **RAMP** |
+| **Num/** | Grade an open road with at least three sticks, or grade between **RAMP** marks. A loop requires both marks. |
 | **Num4** | Move the stick to where you stand, keeping its height |
 | **Num6** | Snap onto the nearest curve ring of another colour's road (within 30 m) |
 | **Ctrl+Num4** | Snap a pad stick or a road's end stick onto the nearest edge of another road (within 30 m), at the edge's height |
@@ -549,24 +565,23 @@ kept)`): press **Ctrl+Z** again a moment later.
 > [!WARNING]
 > Check the heights on the slip after a ramp.
 
-**Num/** on its own ramps a whole road, from its first stick to its last. To ramp only part of it, mark the two
+**Num/** on its own ramps a whole open road, from its first stick to its last. To ramp only part of it, mark the two
 ends on the map first:
 
 1. Set the heights of the two sticks where the ramp starts and ends (**Num5**, **Num8** / **Num2**).
-2. Open the map (**Ctrl+M**). Select the start stick and click **Ramp from**, then select the end stick and click
-   **Ramp to**. Or **Ctrl+Shift+click** the two sticks: the first is FROM, the second TO. After an applied stretch, the last TO can supply the next FROM. (Plain **Ctrl+click** adds a stick to the selection.)
+2. Open the map (**Ctrl+M**). Select the start stick and choose **RAMP v > Ramp from**, then select the end stick and choose **Ramp to**. In the EDIT card the same buttons read **From here** and **To here**. Or **Ctrl+Shift+click** the two sticks: the first is FROM, the second TO. After an applied stretch, the last TO can supply the next FROM. (Plain **Ctrl+click** adds a stick to the selection.)
 3. The marked stretch is dashed, with **FROM** and **TO** squares and the planned height changes. Once applied and read back from the game, it is solid with a check mark and grade.
 4. Press **Num/** with a stick of that road selected, or choose **APPLY RAMP** in **RAMP v**. The sticks between FROM and TO take an even slope, by distance along the road. FROM, TO and the
    rest of the road keep their heights. The slip says e.g. `Blue B2 to B6 ramped 10.00 to 12.40 (+4.8%): 3 stick(s)
    changed`.
 
 - "Between" follows the road's order (the way the game links its sticks), so FROM and TO can be marked either way
-  round. There must be at least one stick between them.
+  round. There must be at least one stick between them. Read the grade **FROM to TO**. A positive grade climbs towards TO. If R2 to R5 climbs at +1.2%, R5 to R2 descends at -1.2%. The stick heights stay the same.
 - If any stick would move more than 3 m, the first press shows the plan. Press again within 20 seconds to apply it.
 - Applied stretches are saved in `site_data\<site>\<save>_ramps.txt`. When no FROM is marked, choosing a new TO can use the last applied TO as FROM. A loop ramp cannot cross the seam.
-- One **Ctrl+Z** puts the whole ramp back.
+- **Ctrl+Z** undoes the height changes in one step. **history: edited since** flags a change since the saved ramp was applied. Check the marked stretch for its current grade.
 - The marks go when you select a stick of another colour, when a marked stick is deleted, and on a new load.
-  **Clear** forgets them by hand. Then **Num/** ramps the whole road again.
+  **Clear** forgets them by hand. On an open road, **Num/** then ramps the whole road again.
 - With only one end marked, **Num/** asks for the other: `Ramp: mark the end too on the map (RAMP TO, or
   Ctrl+Shift+click), or CLEAR the mark`.
 - Only road sticks can be marked; the RAMP buttons stay grey for a pad stick.
@@ -683,6 +698,8 @@ The mod remembers which version of a map each snapshot came from. If the map fil
 
 **Ctrl+B** measures the earth your pads and roads move, sampling every `0.5 m`. A progress bar shows while it works.
 
+With quantities on, press **Ctrl+Shift+B** to switch the survey slip between the summary and every volume row. If you changed the `volumes` binding, hold **Shift** with your assigned key.
+
 ![The survey slip with cut, fill and net volumes](images/volumes_slip.png)
 
 | Row | Meaning |
@@ -731,6 +748,10 @@ Click **CUT/FILL** on the map toolbar to toggle the tint. Open **LAYERS v** for 
 | **bands** | Stepped depth bands sized by the **Band** button, with a key at bottom right |
 
 **C/F lines** draws contours of equal depth (red = cut, blue = fill) every `0.1`, `0.25` or `0.5 m`. The **bold 0 line** is the daylight line, where the ground meets the design and cut turns to fill.
+
+Move the pointer from the road across the lighter band beside it. **DESIGN** gives the road surface height. **SLOPE** gives the height where the side slope runs out towards the terrain. Beyond the band, the footer shows ground alone. Use the label to tell which surface you are checking.
+
+![On the side slope the target is 7.88 m. The ground is 7.70 m, so the cursor shows 0.18 m of fill.](images/slope_readout.png)
 
 ![Close view of the map's cut/fill tint and C/F lines, with the bold zero line](images/map_cutfill_tint.jpg)
 
@@ -809,7 +830,7 @@ A track or a ring road can be one colour. Lay its sticks round the loop, select 
   map to ramp part of it. The ramp cannot cross the seam between the last and first stick. Other roads can still join a loop with a junction.
 - The order is kept per save in `site_data\<site>\<save>_loops.txt`, beside the curve radii. It is preserved through undo and CLEAR. Exports list each stick once.
 - Loop toggles are not undoable. Guests cannot toggle loops. A locked colour refuses loop keys.
-- CHECK DESIGN checks the closing leg and all bends. PROFILE runs back to the first stick. NEW ROAD cannot continue a loop colour, but can snap to its closing leg.
+- Check the closing leg in **CHECK DESIGN**. In **PROFILE**, follow the last segment back to stick 1. For example, on an eight-stick Yellow loop, check Y8 to Y1 even if all seven earlier grades look good. NEW ROAD cannot continue a loop colour, but can snap to its closing leg.
 
 #### Setting a bend's radius
 
@@ -914,10 +935,9 @@ Each bend takes the first of these that applies. The slip says which one (`set`,
 - Only bends with a fitted curve (**green** or **orange**) can be banked. On a straight, tight or sharp bend you
   get `Bank: B3 has no curve to bank …`; on a stick that is not a bend, `select a road stick with a stick either
   side (a bend)`.
-- With Shift held the bank keys do nothing. Without Ctrl, Num9 / Num3 still just pick stakes.
+- Release **Shift** before using the bank keys. Check the displayed bank after each press. Without **Ctrl**, **Num9** and **Num3** select stakes.
 
-Each press reports what it does to the edges (rounded to whole centimetres), e.g. `B2 bank 2.0%: outside edge +6 cm, inside -6 cm at 6 m wide
-(R 15.0)`.
+The bank readout gives each edge's height relative to the centreline to the nearest tenth of a centimetre. On a 6 m wide road each edge is 3 m from the centre. At 1.5% bank, the outside edge rises **4.5 cm** and the inside edge drops **4.5 cm**.
 
 #### Auto bank from a design speed
 
@@ -1322,7 +1342,7 @@ the keys you have now.
 | **Ctrl+L** | `area survey` | Capture original ground; twice within 4 s re-takes it; during a capture, stops it |
 | **Ctrl+PageUp** | `radius up` | Larger fallback capture area |
 | **Ctrl+PageDown** | `radius down` | Smaller fallback capture area |
-| **Ctrl+B** | `volumes` | Measure cut/fill volumes; again to hide or re-measure |
+| **Ctrl+B** | `volumes` | Measure cut/fill volumes. Press again to hide or re-measure. With quantities on, **Ctrl+Shift+B** switches between the summary and detailed slip. |
 
 #### Picking a stake
 
@@ -1345,7 +1365,7 @@ the keys you have now.
 | **Num2** | `lower stake` | Lower by `edit step` |
 | **Num5** | `type height` | Type an exact height (below) |
 | Numpad * | `level colour` | Set every stick of the colour to the selected stick's height |
-| **Num/** | `grade road` | Even grade between a road's first and last stick, or only between RAMP FROM / TO marked on the map |
+| **Num/** | `grade road` | Grade an open road or the stretch between RAMP FROM and TO. Loops require both marks. |
 | **Num4** | `move stake here` | Move the stick to where you stand (keeps its height) |
 | **Num6** | `snap to curve` | Snap onto the nearest ring of another colour's curve (30 m) |
 | **Ctrl+Num4** | `snap to edge` | Snap a pad stick or road end onto the nearest edge of another road (30 m), at its height |
