@@ -93,6 +93,23 @@ inline constexpr SettingMeta kSettings[] = {
     {"design vehicle", "Design vehicle", "Grades & Vehicle", "", "Preset machine for footprint and minimum turning radius checks.", false},
 };
 
+// Fixed choices for a setting the UI shows as a toggle / dropdown instead of a text field.
+// count == 0: free (numeric) entry. isBool: the choices are "on" / "off".
+struct Choices {
+    const char* const* items = nullptr;
+    int count = 0;
+    bool isBool = false;
+};
+inline constexpr const char* kOnOff[2] = {"on", "off"};
+
+inline Choices ChoicesFor(const char* name) {
+    if (!strcmp(name, "volume units")) return {kVolumeUnits, 2, false};
+    if (!strcmp(name, "hud corner")) return {kHudCorners, 4, false};
+    if (!strcmp(name, "design vehicle")) return {kDesignVehicles, 6, false};
+    if (!strcmp(name, "road curves") || !strcmp(name, "blades follow curves")) return {kOnOff, 2, true};
+    return {};
+}
+
 inline std::string TrimLower(const std::string& s) {
     size_t a = 0, b = s.size();
     while (a < b && std::isspace((unsigned char)s[a])) a++;

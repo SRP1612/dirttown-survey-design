@@ -42,5 +42,11 @@ int main() {
         assert(t.find("first colour with no sticks") == std::string::npos);
         assert(t.find("first unlocked colour with no sticks") != std::string::npos);
     }
+    // Fixed-choice settings show as toggles / dropdowns; every choice must validate to itself.
+    for (const auto& m : kSettings) {
+        const Choices ch = ChoicesFor(m.name);
+        for (int i = 0; i < ch.count; i++) { auto r = ValidateSetting(m.name, ch.items[i]); assert(r.ok && r.normalizedValue == ch.items[i]); }
+    }
+    assert(ChoicesFor("volume units").count == 2 && ChoicesFor("road curves").isBool && ChoicesFor("edit step").count == 0);
     puts("settings_spec: all checks passed");
 }

@@ -100,11 +100,6 @@ was.
 > This folder is not part of the mod, so updating, re-installing or removing the mod leaves it alone. Back it up
 > with your saves if you reinstall Windows or the game.
 
-### Known conflicts
-
-- **CAEG Smooth Grading** and **Road Stake Grades** (other people's mods) were made for the old game build. Keep them out of `<game folder>\mods\` until they are updated.
-- The setting **`blades follow curves`** (on by default) hooks the same game code as CAEG Smooth Grading. With an updated CAEG installed, the two are chained: this mod handles road colours that have a curve, and CAEG handles the rest.
-
 ---
 
 ## 2. Quick Start: Your First Level Pad in 5 Minutes
@@ -363,7 +358,7 @@ Open **DRAW v** and click **EDIT**. Editing needs `stakeout from = sticks`. Chan
 | Delete a stick | **DELETE** button, the **Delete** key, or **middle-click** the stick |
 | Remove one colour | **CLEAR \<colour\>**, twice within 3 seconds (the button reads **Sure? click again** after the first click). It clears the active colour (**ADD TO**), or else the selected stick's colour. |
 | Remove everything | **CLEAR ALL**, twice within 3 seconds (the button reads **Sure? clear all** after the first click). The first click says how many sticks in how many colours will go. |
-| Move the whole design | **MOVE ALL** then drag anywhere, or **Alt**+drag any stick. A ghost shows where it goes and the offset (dE, dN); it stops at the map edge. Heights, bend radii and set banks stay the same. Right-click or **Esc** cancels. |
+| Move the whole design | **MOVE ALL** then drag anywhere, or **Alt**+drag any stick. A ghost shows where it goes and the offset (dE, dN); it stops at the map edge. Heights, bend radii and set banks stay the same. **Esc** cancels a drag. A right-click cancels it and leaves MOVE ALL (as it does on the map with no drag). |
 
 Each of these edits is one undo step: a single **Ctrl+Z** brings back a cleared colour, a cleared site or a moved design.
 
@@ -399,7 +394,7 @@ Open the map (**Ctrl+M**) with `stakeout from = sticks`. Use **DRAW v > EDIT** f
 1. Choose **DRAW v > NEW ROAD**. Read **Colour** before clicking the map. **Auto** picks an empty colour. To extend an open road, cycle **Colour** to that road and look for **continuing**. Your first new leg starts at its last stick.
 2. For a new road, click the start. Move the pointer to the next bend and pause. The dashed line shows the proposed leg. Read **L** for length, **B** for bearing, **H** for the next height and **grade** for the slope.
 3. For a flat approach, press **Level**. For a climb, preview the uphill leg, click **Lock grade** and adjust with **+** or **-**. Move the pointer again and check the height against the ground. Click the locked value to release it.
-4. Click each bend in travel order. Press **Backspace** or right-click to take back a point. After the last click press **Enter** or choose **Finish**. Select the road and open **PROFILE** to check the grades.
+4. Click each bend in travel order. Press **Backspace** (or **Undo point**) to take back a point; a right-click cancels the whole drawing and leaves the tool. After the last click press **Enter** or choose **Finish**. Select the road and open **PROFILE** to check the grades.
 
 ![NEW ROAD with a dashed preview of a 9.51 m leg at -10.1% and the four lock buttons above the map](images/road_draft.jpg)
 
@@ -411,7 +406,7 @@ If a lock asks you to point at the map, move back over the map until the preview
 
 - **Pick a snap.** Move near a stick, end, midpoint, centreline, road edge or curve ring. Read the snap name by the pointer. Press **Tab** to cycle competing candidates, including parallel and perpendicular alignments. Hold **Alt** for one free click.
 - **Space points on a grid.** Enable **Snap**, then click **Grid off** to cycle through 1, 2, 5 and 10 m. Right-click to go back a step. Check the preview for the grid snap before clicking.
-- **Hold a dimension.** On a road, use **Lock length**, **Lock bearing** or **Lock height** the same way as **Lock grade**. If the lock moves the point off a snap, the snap drops. Release the lock and check the snap name again if the connection matters.
+- **Hold a dimension.** On a road, use **Lock length**, **Lock bearing** or **Lock height** to hold the preview value. Right-click any of these three buttons to type a value and press Enter. Length and height use metres (minimum length 0.5 m). Bearing uses degrees. Use - or + to adjust the last lock by 1 m of length, one height edit step or 5 degrees. Click an active lock to release it. If the lock moves the point off a snap, the snap drops. Release the lock and check the snap name again if the connection matters.
 
 #### More road tools
 
@@ -440,7 +435,7 @@ If a lock asks you to point at the map, move back over the map until the preview
 
 In this example **Parallel** aligns the next blue edge with a red road leg. The **R4** card belongs to the road. Read the pad height beside the pointer while drawing.
 
-**Esc** cancels the drawing, then leaves the tool on a second press. Once planted, the whole drawing is one undo step (**Ctrl+Z**).
+**Esc** cancels the drawing, then leaves the tool on a second press. A right-click on the map does both at once, as in most CAD software. Once planted, the whole drawing is one undo step (**Ctrl+Z**).
 
 ### Check design
 
@@ -506,7 +501,7 @@ Set `pad max edge m` (for example `20`) to leave out every triangle with an edge
 - The machines' **Hold grade**, the **G** grid, HERE, the volumes and the proposed contours all use the trimmed
   pad. Outside it the height carries on **level** from the nearest kept edge.
 - A pad with no triangle that long is left to the game as before. A pad that would lose every triangle stays whole.
-- It needs `stakeout from = sticks`, and it works on **your PC only**: other players, CAEG Smooth Grading users
+- It needs `stakeout from = sticks`, and it works on **your PC only**: other players
   and Civil 3D see the game's whole pad. In Civil 3D, set the surface's **maximum triangle length** to the same value.
 
 ![A dozer working a sloped pad, with corner heights and edge slopes labelled](images/gallery_pad_slope_cut.jpg)
@@ -1113,9 +1108,6 @@ tracks run on near-grade ground, the blade reaches the bank.
   says so and stays off; `modloader.log` explains why.
 - Past the ends of a road the surface continues along the end straight's grade, and the cross-slope is not cut off
   at the road edge, so keep the hold for the road itself.
-
-**With CAEG Smooth Grading:** both mods hook the same calls and chain. This mod answers for its curved road colours
-and passes everything else on to CAEG, so the two can run together.
 
 **Hook or bake?** The hook is live (it follows your edits within a frame) but needs the mod and a supported build.
 A bake is a fixed snapshot that works for everyone, including players without the mod.

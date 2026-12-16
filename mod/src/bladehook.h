@@ -210,7 +210,7 @@ inline bool Install(const MLApi* ml, const char* mod) {
         const void* orig = (const void*)g_orig[i];
         if (g_hooked[i]) n++;
         ml->Log(mod, "blades follow curves: %s call at +0x%X %s%s", kSiteName[i], b->site[i], g_hooked[i] ? "hooked" : "NOT hooked",
-                g_hooked[i] && (uint8_t*)orig != ml->game + b->grad ? " (after another mod's hook, e.g. CAEG Smooth Grading)" : "");
+                g_hooked[i] && (uint8_t*)orig != ml->game + b->grad ? " (after another mod's hook)" : "");
     }
     const bool servo = g_hooked[2] && g_hooked[3] && g_hooked[4];
     if (servo) InstallNearest(ml, mod, id);   // optional: without it a hold set to a colour still follows the curve

@@ -188,7 +188,7 @@ help = "Units for the cut / fill volumes (Ctrl+B): m3 (cubic metres) or yd3 (cub
 [[setting]]
 name = "volumes"
 default = "Ctrl+B"
-help = "Measures cut and fill of every pad and road against the ground (shown on the slip). Again to hide, or to re-measure after the sticks change."
+help = "Measures cut and fill of every pad and road against the ground (shown on the slip). Again to hide, or to re-measure after the sticks change. With Shift: the slip shows every volume row or just the summary."
 
 [[setting]]
 name = "delete stake"

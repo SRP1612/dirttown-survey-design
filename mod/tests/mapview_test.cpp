@@ -415,16 +415,24 @@ static void TestMoveAll() {
     r.in.rect = false;
     r.Clear();
 
-    // right-click cancels; Esc cancels
+    // right-click cancels the drag and leaves MOVE ALL (CAD style); Esc cancels just the drag
     r.Move(from); r.Button(0, true); r.Move(Add(from, 30, 10));
     r.Button(1, true); r.Button(1, false); r.Move(Add(from, 40, 10));
     r.Button(0, false); r.Frame();
-    CHECK(r.log.empty() && !r.st.all.on);
+    CHECK(r.log.empty() && !r.st.all.on && !r.st.moveAll && r.st.edit);
+    CHECK(Near(r.st.cx, cx));
+    r.st.moveAll = true; r.Frame();
     r.Move(from); r.Button(0, true); r.Move(Add(from, 30, 10));
     r.Press(ImGuiKey_Escape); r.Move(Add(from, 40, 10));
     r.Button(0, false); r.Frame();
     CHECK(r.log.empty() && !r.st.all.on);
-    CHECK(Near(r.st.cx, cx));                            // a cancelled move does not pan either
+    CHECK(Near(r.st.cx, cx) && r.st.moveAll);            // a cancelled move does not pan either; Esc keeps MOVE ALL
+
+    // a plain right-click on the empty map leaves MOVE ALL (back to EDIT) and adds no stick
+    r.Clear();
+    r.Click(1, r.Px(10, 8));
+    CHECK(!r.st.moveAll && r.st.edit && r.log.empty());
+    r.st.moveAll = true; r.Frame();
 
     // MOVE ALL off: the empty map pans again; Alt+drag on a stick moves everything
     CHECK(r.Button("Move all##mva"));
@@ -1462,6 +1470,12 @@ static void TestPenLocks() {
     CHECK(r.st.pen.locks.elev && Near(r.st.pen.locks.elevM, std::round(seen.y * 100) / 100, 1e-9));
     CHECK(r.Button("Lock Bearing##pl3"));
     CHECK(r.st.pen.locks.bearing && Near(r.st.pen.locks.bearingDeg, std::round(seen.bearing), 1e-9));
+    CHECK(PenEnterLock(r.st.pen, 3, "-2.5") && r.st.pen.locks.bearingDeg == 357.5);
+    CHECK(r.Button("+##plp") && r.st.pen.locks.bearingDeg == 2.5);
+    CHECK(PenEnterLock(r.st.pen, 2, "-4.25") && r.st.pen.locks.elevM == -4.25);
+    CHECK(PenEnterLock(r.st.pen, 0, "12.75") && r.st.pen.locks.lengthM == 12.75);
+    CHECK(!PenEnterLock(r.st.pen, 0, "0.2") && !PenEnterLock(r.st.pen, 0, "1.2.3"));
+    r.Frame();
     char lab[40]; snprintf(lab, sizeof lab, "%.2f m##pl0", r.st.pen.locks.lengthM);
     CHECK(r.Button(lab) && !r.st.pen.locks.length);           // a locked one clicked again: released
     }
@@ -1565,13 +1579,15 @@ static void TestPenRoad() {
     c.Press(ImGuiKey_Escape);
     CHECK(Planted(c) == nullptr && c.st.pen.draft.empty() && c.st.pen.kind == 1);
     c.Press(ImGuiKey_Escape); CHECK(c.st.pen.kind == 0 && Planted(c) == nullptr);
-    // Backspace and right-click take the last point back
+    // Backspace takes the last point back; a right-click cancels the drawing and leaves the tool (CAD style)
     }
     {
     Rig b; StartPen(b, "New road##pen1");
     b.Click(0, b.Px(5, 8)); b.Click(0, b.Px(15, 10)); b.Click(0, b.Px(25, 9));
     b.Press(ImGuiKey_Backspace); CHECK(b.st.pen.draft.size() == 2);
-    b.Click(1, b.Px(30, 9)); CHECK(b.st.pen.draft.size() == 1);
+    b.Click(1, b.Px(30, 9)); CHECK(b.st.pen.kind == 0 && b.st.pen.draft.empty() && Planted(b) == nullptr && b.log.empty());
+    b.st.vehicle = true; StartPen(b, "New pad##pen2");   // ... with VEHICLE on it does not pin the vehicle either
+    b.Click(1, b.Px(30, 9)); CHECK(b.st.pen.kind == 0 && !b.st.vPinned && b.log.empty());
     // the other gestures are off while drawing: a click on a stick does not select it
     }
     {

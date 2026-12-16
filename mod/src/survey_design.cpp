@@ -852,6 +852,7 @@ static bool g_yd3 = false;
 static double VolU(double m3) { return g_yd3 ? m3 * 1.30795062 : m3; }
 static const char* VolUnit() { return g_yd3 ? "yd\xC2\xB3" : "m\xC2\xB3"; }
 static vol::Job g_vol, g_volCurrent; static vol::Params g_volParams; static bool g_volOn = false; static uint64_t g_volSig = 0;
+static bool g_volDetail = false;                                 // the slip's volumes: false = the short summary, Shift+volumes key shows every row
 static bool g_volOrigWait = false;                              // the original estimate waits for the ground capture to finish
 static uint64_t DesignSig() {                                  // changes when any stick moves
     uint64_t h = 1469598103934665603ull;
@@ -3446,6 +3447,7 @@ static void Update(uintptr_t site) {
         else Say("Blades follow curves: off (the game's straight lines between sticks)");
     }
     if (ml->KeyPressed(MOD, "volumes") && !shift && !typingNow) { if (ns) VolumesKey(); else Say("Volumes: no design or sticks to measure"); }
+    else if (ml->KeyPressed(MOD, "volumes") && shift && !typingNow && g_volOn) { g_volDetail = !g_volDetail; Say(g_volDetail ? "Volumes: every row on the slip" : "Volumes: summary on the slip"); }
     StepVolumes(site);
 
     struct ExLock { ExLock() { AcquireSRWLockExclusive(&g_lk); } ~ExLock() { ReleaseSRWLockExclusive(&g_lk); } } lock;   // released on any unwind (/EHa)
@@ -4905,16 +4907,32 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         if (h.vol) {
             Rule();
             if (h.vol == 1) { snprintf(v, sizeof v, "%.0f %%", h.volProg * 100); Gauge("VOLUMES", h.volProg, v, Col(kRed, 0.75f), 110); }
-            snprintf(v, sizeof v, "%.0f %s", VolU(h.cut), VolUnit()); Row(dl, "ORIGINAL CUT", v, kRed);
-            snprintf(v, sizeof v, "%.0f %s", VolU(h.fill), VolUnit()); Row(dl, "ORIGINAL FILL", v, IM_COL32(40, 80, 160, 255));
-            const double net = h.cut - h.fill;
-            snprintf(v, sizeof v, "%+.0f %s %s", VolU(net), VolUnit(), net > 0.5 ? "spare" : net < -0.5 ? "short" : "");
-            Row(dl, "ORIGINAL NET", v);
-            if (h.vol == 2) { const auto& c = g_volCurrent.Result().total; snprintf(v, sizeof v, "cut %.0f fill %.0f %s", VolU(c.cut), VolU(c.fill), VolUnit()); Row(dl, "REMAINING", v); snprintf(v, sizeof v, "%.1f %% within tolerance (missing %.1f %%)", c.Completion(), c.MissingPercent()); Row(dl, "COMPLETE", v); }
-            if (h.volFeatOn) { snprintf(v, sizeof v, "cut %.0f  fill %.0f %s", VolU(h.fcut), VolU(h.ffill), VolUnit()); Row(dl, h.volFeat, v); }
-            if (h.volMissing) { char w[96]; snprintf(w, sizeof w, "%zu cells had no ground reading (off the map?)", h.volMissing); SlipNote(w); }
-            if (h.volClipped) { char w[96]; snprintf(w, sizeof w, "side slopes cut off at %g m (%zu cells): more earthwork past that", g_slopeReach, h.volClipped); SlipNote(w); }
-            if (h.volStale) SlipNote("Sticks changed since: press volumes again to re-measure.");
+            if (g_volDetail) {
+                snprintf(v, sizeof v, "%.0f %s", VolU(h.cut), VolUnit()); Row(dl, "ORIGINAL CUT", v, kRed);
+                snprintf(v, sizeof v, "%.0f %s", VolU(h.fill), VolUnit()); Row(dl, "ORIGINAL FILL", v, IM_COL32(40, 80, 160, 255));
+                const double net = h.cut - h.fill;
+                snprintf(v, sizeof v, "%+.0f %s %s", VolU(net), VolUnit(), net > 0.5 ? "spare" : net < -0.5 ? "short" : "");
+                Row(dl, "ORIGINAL NET", v);
+                if (h.vol == 2) { const auto& c = g_volCurrent.Result().total; snprintf(v, sizeof v, "cut %.0f fill %.0f %s", VolU(c.cut), VolU(c.fill), VolUnit()); Row(dl, "REMAINING", v); snprintf(v, sizeof v, "%.1f %% within tolerance (missing %.1f %%)", c.Completion(), c.MissingPercent()); Row(dl, "COMPLETE", v); }
+                if (h.volFeatOn) { snprintf(v, sizeof v, "cut %.0f  fill %.0f %s", VolU(h.fcut), VolU(h.ffill), VolUnit()); Row(dl, h.volFeat, v); }
+                if (h.volMissing) { char w[96]; snprintf(w, sizeof w, "%zu cells had no ground reading (off the map?)", h.volMissing); SlipNote(w); }
+                if (h.volClipped) { char w[96]; snprintf(w, sizeof w, "side slopes cut off at %g m (%zu cells): more earthwork past that", g_slopeReach, h.volClipped); SlipNote(w); }
+                if (h.volStale) SlipNote("Sticks changed since: press volumes again to re-measure.");
+            } else {                                             // the summary: what is left to do, or the original totals until then
+                const bool now = h.vol == 2;                     // REMAINING is known: what is left; else the original totals
+                const double cut = now ? g_volCurrent.Result().total.cut : h.cut, fill = now ? g_volCurrent.Result().total.fill : h.fill;
+                snprintf(v, sizeof v, "%.0f %s", VolU(cut), VolUnit()); Row(dl, now ? "CUT LEFT" : "CUT", v, kRed);
+                snprintf(v, sizeof v, "%.0f %s", VolU(fill), VolUnit()); Row(dl, now ? "FILL LEFT" : "FILL", v, IM_COL32(40, 80, 160, 255));
+                if (now) {
+                    const auto& c = g_volCurrent.Result().total;
+                    if (c.MissingPercent() >= 0.05) snprintf(v, sizeof v, "%.1f %% (%.1f %% missing)", c.Completion(), c.MissingPercent());
+                    else snprintf(v, sizeof v, "%.1f %%", c.Completion());
+                    Row(dl, "COMPLETE", v);
+                }
+                if (h.volStale) SlipNote("Sticks changed: press volumes again to re-measure.");
+                char key[64] = {}; ml->KeyName(MOD, "volumes", key, sizeof key);
+                char w[96]; snprintf(w, sizeof w, "Shift+%s: every volume row", key[0] ? key : "volumes"); SlipNote(w);
+            }
         }
         if (g_world && h.design && g_worldNoCam) Row(dl, "WORLD", "no camera yet", kRed);
         else if (g_world && h.design) { static const char* const m[] = {"focus", "everything", "stakes", "lines"}; Row(dl, "WORLD", m[g_detail & 3]); }

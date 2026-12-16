@@ -4,6 +4,10 @@
 The staging build `a6b08be93651` (2026-12-15) is not supported yet: Loader 4.0.5 runs there, but this mod does not know that build.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## Unreleased
+
+- Map: **right-click cancels the tool in use**, as in most CAD software. In NEW ROAD / NEW PAD it drops the unfinished drawing and leaves the tool (Backspace or **Undo point** still takes back one point); with MOVE ALL on it leaves MOVE ALL, during a drag too. That right-click does nothing else (no stick menu, stick or vehicle pin). EDIT's right-click still adds a stick.
+
 ## 0.9.1 (2026-12-16)
 
 Fixes and small additions from the first 0.9.0 play session. Not yet tried in game.
@@ -295,8 +299,6 @@ More updates to come.
   owners. Only the host needs the mod. Nothing is hooked in single player, or until the host turns checking on;
   addresses are checked per game build (`5c25db8fe242`, `25c710534b58`), anything else leaves it off. Untested in a
   real multiplayer session.
-- **Known conflicts.** CAEG Smooth Grading and Road Stake Grades were made for the old game build; keep them out of
-  `mods\` until they are updated. Blades follow curves hooks the same game code as CAEG Smooth Grading.
 - **Fixed: the mod did not load** (`invalid mod.toml bad escape (line 226)`), from a `\'` in the output folder help.
 
 ## 0.5.0

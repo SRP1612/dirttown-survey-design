@@ -48,8 +48,10 @@
 //           stake: the selected stick, area: its colour.
 //   MoveAll the whole design (every stick, every colour) dragged as one: with the MOVE ALL button on, a left-drag
 //           anywhere on the map; or Alt + left-drag on a stick. x, z: the offset (game metres, rigid in plan; heights
-//           are kept). Clamped while dragging so every stick stays inside in.rect* when that is known. Right-click,
-//           Esc, or letting go outside the map cancels.
+//           are kept). Clamped while dragging so every stick stays inside in.rect* when that is known. Esc or letting
+//           go outside the map cancels the drag; a right-click cancels it and leaves MOVE ALL.
+// Right-click cancels a tool, as in CAD: in NEW ROAD / NEW PAD it drops the drawing and leaves the tool; with MOVE ALL
+// on it leaves MOVE ALL (back to EDIT). That right-click does nothing else (no stick menu, no stick added, no pin).
 //   ClearAll the CLEAR ALL button, pressed twice within 3 s: every stick of every colour.
 // Dragging the empty map (or with another button) still pans in edit mode.
 //
@@ -265,6 +267,7 @@ struct Pen {
     double padGrade = 0, padDir = 0, padOffset = 0, padAngle = 0;   // % rising along compass degrees; metres above the design; the rectangle's turn
     int gridIdx = 0;                                     // snap grid: 0 off, then 1 / 2 / 5 / 10 m
     bool snap = true;                                    // the SNAP button (Alt held turns snapping off meanwhile)
+    char lockInput[32]{};
     dtools::Locks locks; int lockSel = -1;               // the lock the - / + buttons adjust: 0 length, 1 grade, 2 elevation, 3 bearing
     double offsetM = 6;                                  // OFFSET ROAD distance, m
     std::vector<dtools::PlantPoint> draft;               // the points placed so far
@@ -1578,6 +1581,24 @@ inline bool PenToggleLock(Pen& pen, int i, double now) {
     else pen.locks.bearingDeg = std::round(pl.bearing);
     return true;
 }
+inline bool PenEnterLock(Pen& pen, int i, const char* input) {
+    char* end = nullptr;
+    const double value = std::strtod(input, &end);
+    if (end == input || *end || !std::isfinite(value) || (i != 2 && pen.draft.empty())) return false;
+    if (i == 0) {
+        if (value < 0.5) return false;
+        pen.locks.lengthM = value;
+        pen.locks.length = true;
+    } else if (i == 2) {
+        pen.locks.elevM = value;
+        pen.locks.elev = true;
+    } else if (i == 3) {
+        pen.locks.bearingDeg = std::fmod(std::fmod(value, 360.) + 360., 360.);
+        pen.locks.bearing = true;
+    } else return false;
+    pen.lockSel = i;
+    return true;
+}
 // the tool off; what the player set (snap, grid, pad mode ...) stays for the next feature
 inline void PenEnd(Pen& p) { p.kind = 0; p.draft.clear(); p.haveSeen = false; p.locks = dtools::Locks(); p.lockSel = -1; p.pick.Reset(); p.reqFinish = p.reqBack = p.reqReverse = p.reqLevel = false; p.reqOffset = 0; }
 inline void PenStart(MapState& st, int kind) {
@@ -1711,7 +1732,8 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     }
     // ---- keys
     if (pi.esc) { if (!pen.draft.empty()) { pen.draft.clear(); pen.haveSeen = false; pen.locks = Locks(); pen.lockSel = -1; PenNote(pen, "Drawing cancelled.", pi.now); } else { PenEnd(pen); return; } }
-    if (pi.back || (pi.rclick && pi.cursor)) { if (!pen.draft.empty()) { pen.draft.pop_back(); pen.haveSeen = false; } }
+    if (pi.rclick && pi.cursor) { PenEnd(pen); return; }          // a right-click on the map cancels the tool, as in CAD (the drawing is dropped)
+    if (pi.back) { if (!pen.draft.empty()) { pen.draft.pop_back(); pen.haveSeen = false; } }
     if (pi.enter || pen.reqFinish) { pen.reqFinish = false; finish(); if (pen.kind == 0) return; }
     if (!pi.cursor) return;
 
@@ -2090,7 +2112,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (Tool("Edit", st.edit, full, &used)) { st.edit = !st.edit; st.drag = StickDrag(); st.clearArm = -1; if (st.edit) PenEnd(st.pen); ImGui::CloseCurrentPopup(); }
                     Tip("Edit sticks on the map: drag to move (Shift snaps to a curve ring; a stick of a multiple selection moves them all), right-click to add, middle-click or Delete to remove. Ctrl+Z undoes.");
                     if (Tool("New road##pen1", pen.kind == 1, full, &used)) { PenStart(st, 1); ImGui::CloseCurrentPopup(); }
-                    Tip("Draw a new road: click its points (the next free colour is picked for you), double-click or Enter finishes, Esc cancels. "
+                    Tip("Draw a new road: click its points (the next free colour is picked for you), double-click or Enter finishes, Esc or a right-click cancels. "
                         "Snaps to ends, sticks, centrelines, road edges and curve rings; Tab cycles the snaps, hold Alt to place without them. Ctrl+Z undoes the whole road.");
                     if (Tool("New pad##pen2", pen.kind == 2, full, &used)) { PenStart(st, 2); ImGui::CloseCurrentPopup(); }
                     Tip("Draw a new pad: click two opposite corners for a rectangle (or turn on freeform and click its outline, double-click to finish). "
@@ -2226,7 +2248,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 if (Tool("Move all##mva", st.moveAll, full, &used)) { st.moveAll = !st.moveAll; st.all = AllDrag(); }
                 Tip("Drag anywhere on the map to move the whole design (every stick of every colour) as one; heights stay. "
-                    "Alt+drag on a stick does the same without this button. Right-click or Esc cancels. Ctrl+Z undoes.");
+                    "Alt+drag on a stick does the same without this button. Esc cancels a drag; a right-click on the map leaves MOVE ALL. Ctrl+Z undoes.");
                 if (st.clearAllArm && ImGui::GetTime() > st.clearAllUntil) st.clearAllArm = false;
                 {                                              // every stick of every colour: press twice
                     const Extent ex = SticksExtent(in.design);
@@ -2266,9 +2288,34 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             else if (i == 0) snprintf(v, sizeof v, "%.2f m##pl%d", pen.locks.lengthM, i);
                             else if (i == 1) snprintf(v, sizeof v, "%+.1f %%##pl%d", pen.locks.gradePct, i);
                             else if (i == 2) snprintf(v, sizeof v, "H %.2f##pl%d", pen.locks.elevM, i);
-                            else snprintf(v, sizeof v, "%.0f deg##pl%d", pen.locks.bearingDeg, i);
+                            else snprintf(v, sizeof v, "%.6g deg##pl%d", pen.locks.bearingDeg, i);
                             if (Tool(v, on, full, &used, i == 3 ? "Lock Bearing" : "Lock Length")) PenToggleLock(pen, i, ImGui::GetTime());
-                            Tip("Lock this value for the next point (click to lock it at what the preview shows; the - and + buttons then change it). Click again to release.");
+                            if (i == 1) {
+                                Tip("Click to lock or release the preview grade. Adjust with - and +.");
+                                continue;
+                            }
+                            ImGui::PushID(i);
+                            if (ToolBack()) {
+                                pen.lockInput[0] = 0;
+                                if (on) snprintf(pen.lockInput, sizeof pen.lockInput, "%.12g",
+                                    i == 0 ? pen.locks.lengthM : i == 2 ? pen.locks.elevM : pen.locks.bearingDeg);
+                                ImGui::OpenPopup("Enter lock");
+                            }
+                            Tip("Click to lock or release. Right-click to type a value. Adjust with - and +.");
+                            if (ImGui::BeginPopup("Enter lock")) {
+                                ImGui::TextUnformatted(i == 0 ? "Length (m, minimum 0.5)" : i == 2 ? "Height (m)" : "Bearing (degrees)");
+                                if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+                                ImGui::SetNextItemWidth(180 * paper::S());
+                                const bool enter = ImGui::InputText("##number", pen.lockInput, sizeof pen.lockInput,
+                                    ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_EnterReturnsTrue);
+                                if (i != 2 && pen.draft.empty()) ImGui::TextUnformatted("Place the first point first.");
+                                else if (ImGui::Button("Lock") || enter) {
+                                    if (PenEnterLock(pen, i, pen.lockInput)) ImGui::CloseCurrentPopup();
+                                    else PenNote(pen, "Enter a valid number within the indicated range.", ImGui::GetTime());
+                                }
+                                ImGui::EndPopup();
+                            }
+                            ImGui::PopID();
                         }
                         const bool adj = pen.lockSel >= 0;
                         ImGui::BeginDisabled(!adj);
@@ -2328,11 +2375,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (!pen.freeform) { pair("Turn", &pen.padAngle, 5, "Turn the rectangle's sides to this compass angle: 5 degrees per press."); pen.padAngle = std::fmod(pen.padAngle + 360, 360); }
                     }
                     if (Tool("Undo point##pbk", false, full, &used)) pen.reqBack = true;
-                    Tip("Take the last point back (Backspace or right-click do the same).");
+                    Tip("Take the last point back (Backspace does the same).");
                     if (Tool("Finish##pfn", false, full, &used)) pen.reqFinish = true;
                     Tip("Plant what is drawn (double-click or Enter do the same). The whole road or pad is one undo step.");
                     if (Tool("Cancel##pcn", false, full, &used)) { if (pen.draft.empty()) PenEnd(pen); else { pen.draft.clear(); pen.locks = dtools::Locks(); pen.lockSel = -1; } }
-                    Tip("Drop the drawing (Esc); again to leave the tool.");
+                    Tip("Drop the drawing (Esc); again to leave the tool. A right-click on the map drops it and leaves the tool at once.");
                 }
             ToolIndent() = 0;
         }
@@ -2349,16 +2396,36 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         snprintf(value, sizeof value, "%s", current.c_str());
                         ImGui::TextUnformatted(spec.label); if (spec.experimental) { ImGui::SameLine(); ImGui::TextUnformatted("[Experimental]"); }
                         Tip(spec.help);
-                        ImGui::SetNextItemWidth(160 * k);
-                        if (ImGui::InputText("##value", value, sizeof value, ImGuiInputTextFlags_EnterReturnsTrue)) {
-                            MapEvent e{MapEvent::Setting}; e.name = spec.name; e.value = value; st.events.push_back(e);
+                        auto apply = [&](const char* v) { MapEvent e{MapEvent::Setting}; e.name = spec.name; e.value = v; st.events.push_back(e); };
+                        const settings_spec::Choices ch = settings_spec::ChoicesFor(spec.name);
+                        if (ch.isBool) {
+                            bool on = current == "on";
+                            if (ImGui::Checkbox(on ? "On###b" : "Off###b", &on)) apply(on ? "on" : "off");
+                        } else if (ch.count > 0 && ch.count <= 2) {
+                            for (int i = 0; i < ch.count; i++) {
+                                if (i) ImGui::SameLine();
+                                if (ImGui::RadioButton(ch.items[i], current == ch.items[i]) && current != ch.items[i]) apply(ch.items[i]);
+                            }
+                        } else if (ch.count > 0) {
+                            ImGui::SetNextItemWidth(160 * k);
+                            if (ImGui::BeginCombo("##value", current.c_str())) {
+                                for (int i = 0; i < ch.count; i++) {
+                                    const bool sel = current == ch.items[i];
+                                    if (ImGui::Selectable(ch.items[i], sel) && !sel) apply(ch.items[i]);
+                                    if (sel) ImGui::SetItemDefaultFocus();
+                                }
+                                ImGui::EndCombo();
+                            }
+                        } else {
+                            ImGui::SetNextItemWidth(160 * k);
+                            if (ImGui::InputText("##value", value, sizeof value, ImGuiInputTextFlags_EnterReturnsTrue)) apply(value);
                         }
                         Tip(spec.help);
                         ImGui::PopID();
                     }
                 }
             }
-            ImGui::TextUnformatted("Enter a value and press Enter to apply.");
+            ImGui::TextUnformatted("Number fields: type a value and press Enter.");
             EndSlip();
         }
 
@@ -2736,6 +2803,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 idx++;
             }
         }
+        bool rCancelled = false;                           // a right-click that cancelled a tool this frame (CAD style): it does nothing else
         {                                                  // NEW ROAD / NEW PAD: the keys and clicks of the drawing tool
             PenIn pin;
             const bool win = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows) && !io.WantTextInput;
@@ -2752,6 +2820,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             pin.back = st.pen.kind && win && ImGui::IsKeyPressed(ImGuiKey_Backspace, false);
             pin.alt = io.KeyAlt; pin.ctrl = io.KeyCtrl; pin.shift = io.KeyShift;
             PenUpdate(st, in, pin);
+            if (pin.rclick && pin.cursor) rCancelled = true;     // it ended the tool: nothing else takes this right-click
         }
         if (released && hover >= 0 && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0] <= 16 * k * k && !st.box.on) {
             clicked = hover;
@@ -2810,6 +2879,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const bool let = ImGui::IsMouseReleased(0);
             if (!st.edit || !in.design || ImGui::IsMouseClicked(1) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || !ImGui::IsMousePosValid())
                 st.all.dead = true;
+            if (ImGui::IsMouseClicked(1) && st.moveAll) { st.moveAll = false; rCancelled = true; }   // a right-click ends MOVE ALL too, not just this drag
             if (!active && !let) st.all = AllDrag();       // the button went up unseen
             else {
                 if (!st.all.moved && io.MouseDragMaxDistanceSqr[0] > 16 * k * k) { st.all.moved = true; st.follow = false; }
@@ -2907,7 +2977,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         // a right-click (not a right-drag, which pans). VEHICLE on: Ctrl+right-click lines the vehicle up with the road
         // again (a pin stays put); Shift+right-click (any mode) or a plain one outside EDIT pins it / lets it go. EDIT: any
         // other right-click off a stick adds one; with VEHICLE on, a Shift / Ctrl one never does.
-        const bool rclick = released && hov && !onLegend && ImGui::IsMouseReleased(1) && !io.MouseDown[0] && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k;
+        bool rclick = released && hov && !onLegend && ImGui::IsMouseReleased(1) && !io.MouseDown[0] && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k;
+        if (rclick && st.edit && st.moveAll && !st.all.on && !onCard) { st.moveAll = false; rCancelled = true; }   // MOVE ALL: a right-click on the map ends it
+        if (rCancelled) rclick = false;                    // the right-click cancelled a tool: no stick menu, no vehicle pin, no new stick
         const bool vehKey = st.vehicle && (io.KeyCtrl || io.KeyShift);
         // right-click on a stick opens its menu, except where it pins the VEHICLE (VEHICLE on, EDIT off; Alt+right-click then)
         const bool ctxOpen = rclick && hover >= 0 && !io.KeyShift && !io.KeyCtrl && (!st.vehicle || st.edit || io.KeyAlt) &&
@@ -3987,8 +4059,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             {                                                  // what the tool is doing, and the last refusal
                 Font f(fMonoBold, kSmall);
                 std::string head = std::string(road ? "NEW ROAD" : "NEW PAD") + (pen.target.area >= 0 ? ": " + cname + (pen.target.extend ? " (continuing)" : "") : ": no colour");
-                head += road ? "  click points, double-click / Enter finishes, Esc cancels, Tab snaps, Alt no snap"
-                             : (rect ? "  click two opposite corners" : "  click the outline, double-click / Enter finishes") + std::string(", Esc cancels");
+                head += road ? "  click points, double-click / Enter finishes, Esc / right-click cancels, Tab snaps, Alt no snap"
+                             : (rect ? "  click two opposite corners" : "  click the outline, double-click / Enter finishes") + std::string(", Esc / right-click cancels");
                 Tag(dl, ImVec2(a.x + 8 * k, a.y + 8 * k), pen.target.area >= 0 ? kInk : bad, head.c_str(), taken, true);
                 if (pen.target.area < 0 && !pen.colourWhy.empty()) Tag(dl, ImVec2(a.x + 8 * k, a.y + 28 * k), bad, pen.colourWhy.c_str(), taken, true);
                 if (!road) {
@@ -4122,7 +4194,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     veh = std::string("EDIT: drag to move, right-click adds, middle-click removes  -  VEHICLE: Shift+right-click ") +
                           (st.vPinned ? "lets it go" : "pins it") + ", Ctrl+wheel turns it" + back;
                 snprintf(line, sizeof line, "%s%s%s", state, *state ? "  -  " : "",
-                         !veh.empty() ? veh.c_str() : st.edit ? (st.moveAll ? "MOVE ALL: drag anywhere to move the whole design (heights kept), right-click or Esc cancels, Ctrl+Z undoes"
+                         !veh.empty() ? veh.c_str() : st.edit ? (st.moveAll ? "MOVE ALL: drag anywhere to move the whole design (heights kept), Esc cancels a drag, right-click leaves MOVE ALL, Ctrl+Z undoes"
                                                : "EDIT: drag to move, Alt+drag moves the whole design, right-click adds, middle-click or Delete removes, Ctrl+Z undoes")
                                  : "drag to pan, wheel to zoom, click a stick to select it (Ctrl+click adds, Shift+drag boxes, right-click for its menu), click empty map to select none");
             }
