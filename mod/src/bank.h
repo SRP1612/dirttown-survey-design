@@ -36,7 +36,11 @@ struct Curve {
     double sLevelIn = 0, sFullIn = 0, sFullOut = 0, sLevelOut = 0;   // runoff starts / full bank / full ends / level again
     double len = 0;               // runoff length (0: the bank jumps in at the PC)
 };
+struct GradeBreak {
+    double station, half, change;
+};
 struct Surface {
+    std::vector<GradeBreak> grades;
     int area = -1; size_t feature = 0;
     std::vector<El> el;
     std::vector<Curve> cv;        // the arcs, in station order
@@ -47,7 +51,35 @@ struct Surface {
     bool Banked() const { return e > 0; }
 };
 
-inline double CleanPct(double pct) { return std::isfinite(pct) ? std::clamp(pct, 0.0, 20.0) / 100.0 : 0.0; }
+// Equal-tangent vertical parabolas. Limit each side to half its element so
+// consecutive transitions can meet but never overlap, including at the loop seam.
+inline void SmoothGrades(Surface& s, double radius, double maxLength) {
+    s.grades.clear();
+    if (!(radius > 0 && maxLength > 0) || s.el.size() < 2) return;
+    auto slope = [](const El& e) { return (e.arc ? e.yPT - e.yPC : e.by - e.ay) / e.len; };
+    for (size_t i = s.closed ? 0 : 1; i < s.el.size(); ++i) {
+        const El& a = i ? s.el[i-1] : s.el.back();
+        const El& b = s.el[i];
+        double change = slope(b) - slope(a);
+        double length = std::min({radius * std::fabs(change), maxLength, a.len, b.len});
+        if (length > 1e-6) s.grades.push_back({b.s0, length / 2, change});
+    }
+}
+
+// Offset from the original tangent. Both offset and its derivative vanish at the ends.
+inline double GradeOffset(const Surface& s, double st) {
+    for (const auto& g : s.grades) {
+        double d = std::fabs(st - g.station);
+        if (s.closed && g.station == 0) d = std::min(d, std::fabs(s.total - st));
+        if (d < g.half) {
+            double u = g.half - d;
+            return g.change * u * u / (4 * g.half);
+        }
+    }
+    return 0;
+}
+
+inline double CleanPct(double pct) { return std::isfinite(pct) ? std::clamp(pct, 0.0, 30.0) / 100.0 : 0.0; }
 
 // ------------------------------------------------------------------ bank from a design speed
 // dev/research/superelevation_2026-12-13.md section 1: the point-mass rule e + f = V^2 / (127 R) (V km/h, R m, e and f as
@@ -77,14 +109,14 @@ inline double DeltaMax(double V) { return SpeedTable(V, 1); }
 // the smallest radius (m) a design speed V (km/h) may take at bank e_max (%); 0 when V is off
 inline double RMin(double V, double emaxPct) {
     if (!(V > 0) || !std::isfinite(V)) return 0;
-    const double emax = std::clamp(std::isfinite(emaxPct) ? emaxPct : 8.0, 0.0, 20.0) / 100.0;
+    const double emax = std::clamp(std::isfinite(emaxPct) ? emaxPct : 8.0, 0.0, 30.0) / 100.0;
     return V * V / (127.0 * (emax + FMax(V)));
 }
 // the bank (%) a curve of radius R needs at design speed V with bank at most e_max (%): e_max below R_min (the
 // player gets a warning), the Method 5 fit above it, rounded up to 0.5 % and never past e_max. 0 when V is off.
 inline double AutoPct(double V, double R, double emaxPct) {
     if (!(V > 0) || !std::isfinite(V) || !(R > 0) || !std::isfinite(R)) return 0;
-    const double emax = std::clamp(std::isfinite(emaxPct) ? emaxPct : 8.0, 0.0, 20.0);
+    const double emax = std::clamp(std::isfinite(emaxPct) ? emaxPct : 8.0, 0.0, 30.0);
     const double x = std::clamp(RMin(V, emax) / R, 0.0, 1.0);
     const double e = emax * (2 * x - x * x);
     return std::min(emax, std::ceil(e / 0.5 - 1e-9) * 0.5);
@@ -188,7 +220,7 @@ inline bool Locate(const Surface& s, double x, double z, Where* out) {
         w.off = (x - w.fx) * -w.tz + (z - w.fz) * w.tx;
         if (w.d < best.d) { best = w; any = true; }
     }
-    if (any && out) *out = best;
+    if (any && out) { best.base += GradeOffset(s, best.s); *out = best; }
     return any;
 }
 
@@ -285,6 +317,7 @@ inline bool At(const Surface& s, double st, double* x, double* z, double* y, dou
         double phi = std::clamp(u / e.R, 0.0, e.delta);
         ArcAt(e, phi, x, z, tx, tz); *y = e.yPC + (e.yPT - e.yPC) * phi / e.delta;
     }
+    *y += GradeOffset(s, st);
     return true;
 }
 

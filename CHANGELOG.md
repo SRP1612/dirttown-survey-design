@@ -4,6 +4,12 @@
 The staging build `a6b08be93651` (2026-12-15) is not supported yet: Loader 4.0.5 runs there, but this mod does not know that build.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## 0.9.3 (2026-12-16)
+
+- **Bend banking** now accepts 0 to 30%. Select a bend on the map, type a value in BANK % and press Enter. The buttons and shortcuts adjust it by 0.5 percentage points.
+- **Experimental grade smoothing** rounds crests and dips on straight and curved roads for grade hold and the grid. With live sticks, road curves and blades follow curves enabled, the defaults are a 30 m vertical radius and a 6 m maximum transition. Set either to zero to switch smoothing off. Stick heights and pads stay unchanged.
+- F8 logs more detail about how Nearest chooses a road. In-game checks and picture review for this patch are deferred.
+
 ## 0.9.2 (2026-12-16)
 
 - **Pad previews** compare the ground at the cursor with the proposed corner height. A level pad now shows where you need cut or fill before you plant the corner.

@@ -7,7 +7,7 @@
 //   capacity     8 colours (area 0-7) and 256 sticks a colour (dtools::kMaxSticks, design_tools.h; bake.h cap): over
 //                256 or a colour outside 0-7 = ERROR; exactly 256 = ADVISORY (full).
 //   grades       Settings: `grade ok percent` / `grade max percent` (turn::Grades): over max = WARNING, over ok = ADVISORY.
-//   bank         Settings: `bankAdvisoryPct` kBankAdvisory 10 %: a bend banked over it = ADVISORY (the bank cap is 20 %; the
+//   bank         Settings: `bankAdvisoryPct` kBankAdvisory 10 %: a bend banked over it = ADVISORY (the bank cap is 30 %; the
 //                grade "OK limit" style: our own rule, not a game limit).
 //   bend radius  R_min = L / tan(steer) + T / 2 (turn::MinRadius); a bend tighter than it = ADVISORY, labelled
 //                "vehicle limits not verified in game" (the presets come from spec files, not a driven circle).
@@ -35,7 +35,7 @@ constexpr double kJoinTol = 1.0;        // m: a road end this close to another c
 constexpr double kNearMiss = 3.0;       // m: a road end this near (but past kJoinTol) is a near-miss join
 constexpr double kHeightTol = 0.15;     // m: a join whose heights differ more than this does not meet
 constexpr double kShortRoad = 2.0;      // m: a road shorter than this (end to end) is dangling
-constexpr double kBankAdvisory = 10;    // %: a bend banked over this is an advisory (bank.h caps the bank at 20 %)
+constexpr double kBankAdvisory = 10;    // %: a bend banked over this is an advisory (bank.h caps the bank at 30 %)
 constexpr size_t kPerCodeCap = 40;      // findings of one code kept; the rest are counted in one summary finding
 
 struct Finding {

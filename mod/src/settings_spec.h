@@ -30,6 +30,8 @@ struct Values {
     double bankPercent = 0.0;
     double bankMaxPercent = 8.0;
     double designSpeedKmh = 0.0;
+    double gradeRadius = 30.0;
+    double gradeLength = 6.0;
     double bankRunoffM = 20.0;
     double bankRunoffOnTangent = 1.0;
 
@@ -77,9 +79,11 @@ inline constexpr SettingMeta kSettings[] = {
     {"curve radius", "Default curve radius", "Roads & Banking", "m", "Starting radius for new road bends (2..1000 m).", false},
     {"curve stick spacing", "Curve stick spacing", "Roads & Banking", "m", "Spacing between numbered curve rings (1..100 m).", false},
     {"blades follow curves", "Blades follow curves", "Roads & Banking", "", "[Experimental] Machine grade hold and grade grid follow road curves, bank and loop roads (on by default / off).", true},
-    {"bank percent", "Default bank", "Roads & Banking", "%", "Starting cross-slope on road bends (0..20 %).", false},
-    {"bank max percent", "Max auto bank", "Roads & Banking", "%", "Maximum cross-slope from design speed (0..20 %).", false},
+    {"bank percent", "Default bank", "Roads & Banking", "%", "Starting cross-slope on road bends (0..30 %).", false},
+    {"bank max percent", "Max auto bank", "Roads & Banking", "%", "Maximum cross-slope from design speed (0..30 %).", false},
     {"design speed kmh", "Design speed", "Roads & Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false},
+    {"grade radius m", "Grade radius", "Roads & Banking", "m", "Approximate vertical radius for grade hold and grid. Larger values soften crests and dips. 0 to 200 m, 0 disables smoothing.", false},
+    {"grade length m", "Max grade length", "Roads & Banking", "m", "Maximum total transition length. Short segments reduce it automatically. 0 to 30 m, 0 disables smoothing.", false},
     {"bank runoff m", "Bank runoff", "Roads & Banking", "m", "Transition length from level to full bank (0 = auto, up to 500 m).", false},
     {"bank runoff on tangent", "Runoff on tangent", "Roads & Banking", "", "Share of bank runoff placed on the straight before PC / after PT (0..1).", false},
 
@@ -177,6 +181,8 @@ inline std::string CurrentValueString(const std::string& name, const Values& cur
     if (key == "bank percent") return FormatNum(cur.bankPercent, 1);
     if (key == "bank max percent") return FormatNum(cur.bankMaxPercent, 1);
     if (key == "design speed kmh") return FormatNum(cur.designSpeedKmh, 1);
+    if (key == "grade radius m") return FormatNum(cur.gradeRadius, 1);
+    if (key == "grade length m") return FormatNum(cur.gradeLength, 1);
     if (key == "bank runoff m") return FormatNum(cur.bankRunoffM, 1);
     if (key == "bank runoff on tangent") return FormatNum(cur.bankRunoffOnTangent, 2);
     if (key == "cut slope") return FormatNum(cur.cutSlope, 2);
@@ -262,9 +268,11 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     }
     if (key == "curve radius") return numericRange(2.0, 1000.0, 0.0, 2);
     if (key == "curve stick spacing") return numericRange(1.0, 100.0, 0.0, 2);
-    if (key == "bank percent") return numericRange(0.0, 20.0, 0.0, 2);
-    if (key == "bank max percent") return numericRange(0.0, 20.0, 0.0, 1);
+    if (key == "bank percent") return numericRange(0.0, 30.0, 0.0, 2);
+    if (key == "bank max percent") return numericRange(0.0, 30.0, 0.0, 1);
     if (key == "design speed kmh") return numericRange(0.0, 200.0, 0.0, 1);
+    if (key == "grade radius m") return numericRange(0.0, 200.0, 0.0, 1);
+    if (key == "grade length m") return numericRange(0.0, 30.0, 0.0, 1);
     if (key == "bank runoff m") return numericRange(0.0, 500.0, 0.0, 1);
     if (key == "bank runoff on tangent") return numericRange(0.0, 1.0, 0.0, 2);
 

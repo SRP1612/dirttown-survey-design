@@ -14,14 +14,39 @@ Per-save files: bend radii, banks, loops, ramps, colour locks and group owners l
 `mod_configs\survey_design\site_data\<site>\<save>_*.txt` (`unsaved_*` for a new game before its first save;
 up to 0.8.0 they were in `mods\survey_design\sites\`).
 
+## Release 0.9.3 check
+
+- [-] PK93-1. Load the packaged build on a Flower Hill 3 copy. Enter 12.75% on yellow, step to 13.25%, check the 30% limit and reload. waived: Owner deferred manual checks for 0.9.3.
+- [-] PK93-2. Create a crest and dip on green. Compare hold and grid with smoothing on and off, then repeat on a bend with Nearest. waived: Owner deferred manual checks for 0.9.3.
+
 ## Release 0.9.2 check
 
 Use a fresh launch with the DLL from `dist/survey_design-0.9.2.zip` and a disposable save. Record the package hash,
 game build, session and capture numbers. All three checks need fresh evidence.
 
-- [-] PK-1. Confirm the loader reports 0.9.2 on the supported build with no new errors. Open the slip and map, select a road stick and open PROFILE. Its marker selects the matching stick. waived: Owner deferred this packaged check until a fresh launch after the GitHub release.
-- [-] PK-2. On sloping ground preview a LEVEL rectangle at a cut corner and a LEVEL freeform pad at a fill corner. Each preview must name the right direction and agree with the planted corner within one 0.02 m step. Undo each pad in one step. waived: Owner deferred this packaged check until a fresh launch after the GitHub release.
-- [-] PK-3. Lock a road colour, confirm an edit is refused and the menu clearly offers Unlock. Unlock, raise an interior stick and grade a marked range in both directions. Undo between directions. Check that each undo restores the raised stick, both directions give equal final heights and the labels agree with the marked direction. waived: Owner deferred this packaged check until a fresh launch after the GitHub release.
+- [x] PK-1. Confirm the loader reports 0.9.2 on the supported build with no new errors. Open the slip and map, select a road stick and open PROFILE. Its marker selects the matching stick.
+- [x] PK-2. On sloping ground preview a LEVEL rectangle at a cut corner and a LEVEL freeform pad at a fill corner. Each preview must name the right direction and agree with the planted corner within one 0.02 m step. Undo each pad in one step.
+- [x] PK-3. Lock a road colour, confirm an edit is refused and the menu clearly offers Unlock. Unlock, raise an interior stick and grade a marked range in both directions. Undo between directions. Check that each undo restores the raised stick, both directions give equal final heights and the labels agree with the marked direction.
+
+### Packaged run on 2026-12-16
+
+Flower Hill 3, disposable copy. Game 0.2.0 build 25c710534b58, mod 0.9.2 at 1182065,
+session 134419256585745354_32304. ZIP SHA-256
+`59dc1b87fd4b0d75094b7588faa559d58c0dacb2877bc8140e54da7401b6a818`.
+Installed DLL matched the ZIP. Local screenshots are under `surveys/playtest/pkg092/`.
+
+- PK-1 passed. Loader reported the supported build without new errors. Slip and map visible.
+  PROFILE showed R4 at #28. Clicking marker 3 selected Red 3/6 ID 3 at #32.
+- PK-2 passed. LEVEL rectangle Y3 preview CUT 0.80 m, planted CUT 0.79 m.
+  LEVEL freeform Y4 preview and planted FILL 4.52 m. One undo each (#99 and #110)
+  removed Yellow. See local cut-* and fill-* screenshots. These are direct window captures.
+- PK-3 passed. Locked Red disabled +0.1 and kept R3 at 8.02 m. Menu offered Unlock Red.
+  Raised to 8.12 m (#51). R2 to R4 (+1.1%, #59, capture #63) and R4 to R2
+  (-1.1%, #80) both gave 8.02 m. Each undo (#67, #84) restored 8.12 m.
+  Undo #86 removed the initial raise.
+- Human setup verified after Leave Site and reload (#133). Yellow opposing bends, green
+  straight grade, purple rectangle and cyan freeform join the original red road and blue pad.
+  See local ROUTE.md. Physical keyboard and multiplayer checks remain open.
 
 ## Recorded solo runs on 0.9.1
 

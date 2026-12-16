@@ -560,7 +560,7 @@ inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
         };
         k.g = opt(gi, -1e4, 1e4);                             // the ground under it
         if (const double r = opt(ri, 0, 1e4); std::isfinite(r)) k.r = r;   // a bend's radius
-        if (const double e = opt(bi, -1e-9, 20 + 1e-9); std::isfinite(e)) k.b = std::clamp(e, 0.0, 20.0);   // its bank (%), 0 = set level
+        if (const double e = opt(bi, -1e-9, 30 + 1e-9); std::isfinite(e)) k.b = std::clamp(e, 0.0, 30.0);   // its bank (%), 0 = set level
         if (std::fabs(k.x) >= 1e5 || std::fabs(k.z) >= 1e5 || std::fabs(k.y) >= 1e4) return fail(line, "a stick far off the map");
         if (mode[k.colour] >= 0 && mode[k.colour] != int(k.road)) return fail(line, std::string(kStickCol[k.colour]) + " is both a pad and a road");
         mode[k.colour] = int(k.road);

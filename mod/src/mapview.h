@@ -211,7 +211,7 @@ struct MapEvent {
                 PlantMany, SetHeight,                            // PlantMany: a generated road or pad (below)
                 LockColour,                                      // LockColour: area = the colour whose lock to toggle (kept per save)
                 NameColour,                                      // NameColour: area = the colour, name = its new name ("" clears it; kept per save)
-                ToGround };                                      // ToGround: each ref to the ground under it now (ys: the heights, as refs)
+                ToGround, SetBank };                                      // SetBank: value = typed percent for one ref. ToGround: each ref to the ground under it now (ys: the heights, as refs)
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -1599,6 +1599,12 @@ inline bool PenToggleLock(Pen& pen, int i, double now) {
     else pen.locks.bearingDeg = std::round(pl.bearing);
     return true;
 }
+inline bool ParseBendBank(const char* input, double& pct) {
+    char* end = nullptr;
+    pct = std::strtod(input, &end);
+    return end != input && !*end && std::isfinite(pct) && pct >= 0 && pct <= 30;
+}
+
 inline bool PenEnterLock(Pen& pen, int i, const char* input) {
     char* end = nullptr;
     const double value = std::strtod(input, &end);
@@ -3860,12 +3866,23 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 if (Step("Smaller##rd", hw2, &first)) { e = MapEvent{MapEvent::Radius}; e.x = -1; e.refs = chosen; st.events.push_back(e); }
                                 if (Step("Bigger##ru", hw2, &first)) { e = MapEvent{MapEvent::Radius}; e.x = 1; e.refs = chosen; st.events.push_back(e); }
                                 Tip("The bend's radius, to the next round number down / up (as the curve radius keys).");
-                                snprintf(v, sizeof v, "%.1f %%%s", bi.bank, bi.bankSet ? "" : "  (auto)");
-                                label("BANK", v);
+                                ImGui::PushID(chosen.front().area);
+                                ImGui::PushID(int(chosen.front().id));
+                                snprintf(v, sizeof v, "%g", bi.bank);
+                                ImGui::SetNextItemWidth(hw2);
+                                if (ImGui::InputText("##bendBank", v, sizeof v, ImGuiInputTextFlags_CharsDecimal |
+                                        ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_EnterReturnsTrue)) {
+                                    e = MapEvent{MapEvent::SetBank}; e.value = v; e.refs = chosen; st.events.push_back(e);
+                                }
+                                Tip("Type a bank from 0 to 30% and press Enter. At 0%, step down again to restore auto or default.");
+                                ImGui::SameLine(0, 4 * k);
+                                Dim(bi.bankSet ? "BANK %" : "BANK % (auto)");
+                                ImGui::PopID();
+                                ImGui::PopID();
                                 first = true;
                                 if (Step("-0.5%##bd", hw2, &first)) { e = MapEvent{MapEvent::Bank}; e.x = -1; e.refs = chosen; st.events.push_back(e); }
                                 if (Step("+0.5%##bu", hw2, &first)) { e = MapEvent{MapEvent::Bank}; e.x = 1; e.refs = chosen; st.events.push_back(e); }
-                                Tip("The bend's bank (superelevation) in 0.5 % steps, 0 to 20 % (as the curve bank keys).");
+                                Tip("The bend's bank (superelevation) in 0.5 % steps, 0 to 30 % (as the curve bank keys).");
                             } else Dim(pf.pad ? "" : "no bend: needs a stick on each side");
                         }
                         if (!single) {                     // batch nudge: the selection by 0.5 m, in plan

@@ -57,7 +57,7 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
-static const char* const kModVersion = "0.9.2";             // as mod.toml; written into exports
+static const char* const kModVersion = "0.9.3";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
 
 // ------------------------------------------------------------------ state shared by tick (writes) and frame (reads)
@@ -752,6 +752,7 @@ static uint64_t GeomSig() {
 // the proposed height of feature f at (x, z): a curved road's banked surface, else the game's own (live sticks)
 static bool ProposedHeight(size_t f, double x, double z, double* y);
 // "blades follow curves" (bladehook.h): the grade hold takes the curved, banked road surface (bank.h)
+static double g_gradeRadius = 30, g_gradeLength = 6;
 static bool g_follow = settings_spec::Values{}.bladesFollowCurves;   // on by default (settings_spec.h owns the default)
 static std::string g_followSetting = "?";                       // the setting as last read: the key overrides it until it changes
 static bool g_toldLive = false, g_toldBuild = false, g_toldNone = true;   // one note each per switch-on
@@ -789,7 +790,8 @@ static void PublishBlade() {
     const uintptr_t g = g_areas - 0x1610;
     uint64_t key = 1469598103934665603ull;
     auto mix = [&](uint64_t v) { for (int i = 0; i < 8; i++) { key ^= (v >> (8 * i)) & 0xFF; key *= 1099511628211ull; } };
-    mix(g_geomRev); mix(g); mix(g_follow); mix(pads);
+    mix(uint64_t(g_gradeRadius * 1000)); mix(uint64_t(g_gradeLength * 1000));
+    mix(g_geomRev); mix(g); mix(g_follow); mix(pads); mix(uint64_t(g_roadHalf * 1000));
     for (int ar = 0; ar < 8; ar++) {
         uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
         if (blade::ReadArea(g, ar, &mode, &gen, &cnt)) { mix(mode); mix(gen); mix(cnt); } else mix(~0ull);
@@ -799,19 +801,35 @@ static void PublishBlade() {
     else {
         auto sn = std::make_shared<blade::Snap>(); sn->g = g; sn->reach = g_roadHalf + 1.0;   // Nearest: on the road and 1 m past its edge
         for (auto& ft : g_design.f) {                            // trimmed pads: what the mod draws
-            if (!stake::Trimmed(ft) || ft.area < 0 || ft.area > 7) continue;
+            if (!ft.pad || (!g_follow && !stake::Trimmed(ft)) || ft.area < 0 || ft.area > 7) continue;
             uint8_t mode = 1; uint32_t gen = 0; size_t cnt = 0;
             if (!blade::ReadArea(sn->g, ft.area, &mode, &gen, &cnt) || mode != 0 || cnt != ft.pts.size()) continue;
-            auto& a = sn->a[ft.area]; a.on = true; a.pad = true; a.gen = gen; a.count = cnt;
-            a.p = padtrim::Make(stake::PadVerts(ft), ft.tri); np++;
+            auto& a = sn->a[ft.area]; a.on = stake::Trimmed(ft); a.pad = true; a.gen = gen; a.count = cnt;
+            a.p = padtrim::Make(stake::PadVerts(ft), ft.tri); if (a.on) np++;
         }
         for (size_t i = 0; g_follow && i < g_align.size() && i < g_bank.size(); i++) {
             const auto& al = g_align[i];
             if (al.area < 0 || al.area > 7 || al.feature >= g_design.f.size() || g_design.f[al.feature].pad) continue;
-            if (!g_bank[i].Curved() && !al.closed) continue;     // straight roads stay the game's (or another mod's); a loop never
+
             uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
             if (!blade::ReadArea(sn->g, al.area, &mode, &gen, &cnt) || mode != 1) continue;
-            auto& a = sn->a[al.area]; a.on = true; a.gen = gen; a.count = cnt; a.s = g_bank[i]; n++;   // each bend its own bank
+            auto& surface = sn->a[al.area].s;
+            surface = g_bank[i];
+            bank::SmoothGrades(surface, g_gradeRadius, g_gradeLength);
+            // Keep straight geometry for Nearest without taking over its height sampler.
+            auto& a = sn->a[al.area]; a.gen = gen; a.count = cnt;
+            a.on = surface.Curved() || al.closed || !surface.grades.empty();
+            if (a.on) n++;
+        }
+        // Untied two-stick roads are omitted from g_align. Include them for colour selection only.
+        if (g_follow) for (const auto& ft : g_design.f) {
+            if (ft.pad || ft.pts.size() != 2 || ft.area < 0 || ft.area > 7) continue;
+            auto& a = sn->a[ft.area];
+            if (a.count) continue;
+            uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
+            if (!blade::ReadArea(g, ft.area, &mode, &gen, &cnt) || mode != 1 || cnt != 2) continue;
+            a.s = bank::Make(align::Build(ft, 0, [](const stake::P&) { return 0.0; }, 5), 0, 20);
+            a.gen = gen; a.count = cnt;
         }
         blade::Publish(sn);
         s_key = key; s_have = true; s_wasPads = np;
@@ -1798,7 +1816,7 @@ static void ReadBank(const std::string& radiiFrom) {          // the banks besid
     const std::string file = BankFile(radiiFrom);
     if (FILE* f = file.empty() ? nullptr : stake::Open(file, "r")) {
         unsigned long long k; double e;
-        while (fscanf(f, "%llu %lf", &k, &e) == 2) if (std::isfinite(e) && e >= 0 && e <= 20) g_bankE[k] = e;
+        while (fscanf(f, "%llu %lf", &k, &e) == 2) if (std::isfinite(e) && e >= 0 && e <= 30) g_bankE[k] = e;
         fclose(f);
         if (!g_bankE.empty()) ml->Log(MOD, "curve banks: %zu from %s", g_bankE.size(), file.c_str());
     }
@@ -2333,7 +2351,7 @@ static void StepImport() {
         g_impPlanted[o.area]++;
         if (got) g_impAdded.push_back(w);
         if (got && o.r > 0) { stake::P q{}; q.id = w.old.id; g_radius[BendKey(o.area, 0, q)] = o.r; g_impRadii = true; }   // the game gave it its id
-        if (got && o.b >= 0) { stake::P q{}; q.id = w.old.id; g_bankE[BendKey(o.area, 0, q)] = std::min(o.b, 20.0); g_impBanks = true; }   // and its bank
+        if (got && o.b >= 0) { stake::P q{}; q.id = w.old.id; g_bankE[BendKey(o.area, 0, q)] = std::min(o.b, 30.0); g_impBanks = true; }   // and its bank
         if (!g_impMode[o.area]) { g_impMode[o.area] = true; gfn::StickOp m; m.area = uint8_t(o.area); m.kind = gfn::kMode; m.road = o.road ? 1 : 0; gfn::Edit(g_areas, m); }
     }
     if (g_impAt >= g_impOps.size()) { EndImport(false); return; }
@@ -2711,7 +2729,7 @@ static void BendRadiusStep(size_t fi, size_t pi, bool up) {
     }
 }
 // a bend's bank 0.5 % up / down (the curve bank keys, and the selection panel's buttons)
-static void BendBankStep(size_t fi, size_t pi, bool up) {
+static void EditBendBank(size_t fi, size_t pi, int step, double typed = 0) {
     if (!CanEdit()) return;                                   // host only, as BendRadiusStep
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
     const char tag = ft.name.empty() ? '?' : ft.name[0];
@@ -2722,19 +2740,19 @@ static void BendBankStep(size_t fi, size_t pi, bool up) {
         if (b->st != align::Ok && b->st != align::Reduced) { Say("Bank: %c%d has no curve to bank (%s)", tag, q.n, b->note.empty() ? "straight" : b->note.c_str()); return; }
         int how = kBankDefault;
         const double cur = BendBank(ft.area, fi, q, b->R, &how);
-        if (!up && how == kBankSet && cur <= 1e-9) {          // down again at a set 0 %: the bend goes back to auto / the default
+        if (step < 0 && how == kBankSet && cur <= 1e-9) {          // down again at a set 0 %: the bend goes back to auto / the default
             g_bankE.erase(BendKey(ft.area, fi, q)); SaveBank();
             const double back = BendBank(ft.area, fi, q, b->R, &how);
             if (how == kBankAuto) Say("%c%d bank back to auto: %.1f%% at %g km/h (R %.1f)", tag, q.n, back, g_speed, b->R);
             else Say("%c%d bank back to the default: %.1f%% (bank percent; set a design speed for auto)", tag, q.n, back);
             return;
         }
-        const double requested = std::round(cur / 0.5) * 0.5 + (up ? 0.5 : -0.5);
-        const double to = std::clamp(requested, 0.0, 20.0);
+        const double requested = step ? cur + step * 0.5 : typed;
+        const double to = std::clamp(requested, 0.0, 30.0);
         if (session::record) evidence::Event("bank", evidence::Object{}.Add("requested", requested).Add("applied", to).Add("id", q.id).Add("area", ft.area));
         g_bankE[BendKey(ft.area, fi, q)] = to; SaveBank();
         const double half = g_roadWidth * 0.5;
-        if (to > 0) Say("%c%d bank %.1f%%: outside edge +%.1f cm, inside -%.1f cm at %g m wide (R %.1f)", tag, q.n, to, to * half, to * half, g_roadWidth, b->R);
+        if (to > 0) Say("%c%d bank %g%%: outside edge +%.1f cm, inside -%.1f cm at %g m wide (R %.1f)", tag, q.n, to, to * half, to * half, g_roadWidth, b->R);
         else Say("%c%d bank 0%%: level across (bank down again: back to %s)", tag, q.n, g_speed > 0 ? "auto" : "the default");
         return;
     }
@@ -2878,7 +2896,7 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
         return;
     }
     if (rup || rdn) { BendRadiusStep(fi, pi, rup); return; }  // a bend's radius, from a list of round numbers
-    if (bup || bdn) { BendBankStep(fi, pi, bup); return; }    // a bend's bank, in 0.5 % steps from 0 to 20 %
+    if (bup || bdn) { EditBendBank(fi, pi, bup ? 1 : -1); return; }    // a bend's bank, in 0.5 % steps from 0 to 30 %
     if (up || down) {
         double step = std::clamp(std::round(SettingNum("edit step", 0.1) / 0.02) * 0.02, 0.02, 5.0);
         double to = q.y + (up ? step : -step);
@@ -3264,9 +3282,11 @@ static void Update(uintptr_t site) {
                 g_followSetting = bf; g_follow = bf.empty() ? settings_spec::Values{}.bladesFollowCurves : (bf == "on" || bf == "yes" || bf == "true" || bf == "1");
                 if (g_follow) { g_toldLive = g_toldBuild = g_toldNone = false; }
             }
-            g_bankPct = std::clamp(SettingNum("bank percent", 0), 0.0, 20.0);
+            g_bankPct = std::clamp(SettingNum("bank percent", 0), 0.0, 30.0);
             g_speed = std::clamp(SettingNum("design speed kmh", 0), 0.0, 200.0);
-            g_eMax = std::clamp(SettingNum("bank max percent", 8), 0.0, 20.0);   // bank.h allows 20 (as a bend's own bank)
+            g_eMax = std::clamp(SettingNum("bank max percent", 8), 0.0, 30.0);   // bank.h allows 30 (as a bend's own bank)
+            g_gradeRadius = std::clamp(SettingNum("grade radius m", 30), 0.0, 200.0);
+            g_gradeLength = std::clamp(SettingNum("grade length m", 6), 0.0, 30.0);
             g_bankRunoff = std::clamp(SettingNum("bank runoff m", 20), 0.0, 500.0);
             g_bankTan = std::clamp(SettingNum("bank runoff on tangent", 1), 0.0, 1.0);
             g_roadWidth = std::clamp(SettingNum("road width m", 6), 1.0, 50.0);
@@ -4300,6 +4320,7 @@ static settings_spec::Values SettingsSnapshot() {
     v.undoSteps = int(g_undo.Cap()); v.roadHalfWidth = g_roadHalf; v.roadWidthM = g_roadWidth;
     v.roadCurves = g_curves; v.curveRadius = g_curveR; v.curveStickSpacing = g_curveSpacing;
     v.bladesFollowCurves = g_follow; v.bankPercent = g_bankPct; v.bankMaxPercent = g_eMax;
+    v.gradeRadius = g_gradeRadius; v.gradeLength = g_gradeLength;
     v.designSpeedKmh = g_speed; v.bankRunoffM = g_bankRunoff; v.bankRunoffOnTangent = g_bankTan;
     v.cutSlope = g_cutSlope; v.fillSlope = g_fillSlope; v.slopeReachM = g_slopeReach; v.padMaxEdgeM = g_padMaxEdge;
     v.gradeOkPercent = g_grades.okPct; v.gradeMaxPercent = g_grades.maxPct;
@@ -4402,13 +4423,17 @@ static void MapEdit(const mapview::MapEvent& e) {
     case mapview::MapEvent::DeleteMany: DeleteMany(e.refs); return;
     case mapview::MapEvent::RampApply: ApplyRamp(); return;
     case mapview::MapEvent::PlantMany: PlantMany(e); return;
-    case mapview::MapEvent::Radius: case mapview::MapEvent::Bank: {
+    case mapview::MapEvent::Radius: case mapview::MapEvent::Bank: case mapview::MapEvent::SetBank: {
         const auto selected = BatchSticks(e.refs, 0);
         if (selected.size() == 1 && RefuseLocked(selected[0].ref.area, e.kind == mapview::MapEvent::Radius ? "Radius" : "Bank")) return;
         const auto f = BatchSticks(e.refs, g_lockedColours);
         if (f.size() != 1 || g_design.f[f[0].feature].pad) { Say("Bend: select one road stick"); return; }
         if (e.kind == mapview::MapEvent::Radius) BendRadiusStep(f[0].feature, f[0].point, e.x > 0);
-        else BendBankStep(f[0].feature, f[0].point, e.x > 0);
+        else if (e.kind == mapview::MapEvent::SetBank) {
+            double pct;
+            if (!mapview::ParseBendBank(e.value.c_str(), pct)) { Say("Bank: enter a number from 0 to 30%%"); return; }
+            EditBendBank(f[0].feature, f[0].point, 0, pct);
+        } else EditBendBank(f[0].feature, f[0].point, e.x > 0 ? 1 : -1);
         return;
     }
     default: break;
@@ -4593,6 +4618,7 @@ static void CapturePlaytest() {
     Object settings, bindings, snapshot;
     settings.Add("pad max edge m", g_padMaxEdge).Add("blades follow curves", g_follow)
         .Add("bank percent", g_bankPct).Add("bank max percent", g_eMax).Add("design speed kmh", g_speed)
+        .Add("grade radius m", g_gradeRadius).Add("grade length m", g_gradeLength)
         .Add("bank runoff m", g_bankRunoff).Add("bank runoff on tangent", g_bankTan)
         .Add("road width m", g_roadWidth).Add("road half width", g_roadHalf)
         .Add("road curves", g_curves).Add("curve radius", g_curveR).Add("curve stick spacing", g_curveSpacing)
@@ -4799,6 +4825,13 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         const bool down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
         if (down && !f8) {
             if (session::record) { CapturePlaytest(); captured = true; }
+            for (int i = 0; i < blade::kNearSites; ++i) {
+                AcquireSRWLockShared(&blade::g_traceLock);
+                const auto t = blade::g_trace[i];
+                ReleaseSRWLockShared(&blade::g_traceLock);
+                if (t.at) ml->Log(MOD, "Nearest F8 site=%d age=%llu ms x=%.2f z=%.2f game=%d curve=%d distance=%.2f reach=%.2f result=%d reason=%s",
+                    i, GetTickCount64() - t.at, t.x, t.z, t.game, t.curve, t.distance, t.reach, t.result, t.reason);
+            }
             DtCam c{};
             if (DtCamera(site, &c)) {
                 const double yaw = std::atan2(c.fwd[0], -c.fwd[2]) * 180 / 3.14159265358979, pitch = std::asin(std::clamp(double(c.fwd[1]), -1.0, 1.0)) * 180 / 3.14159265358979;

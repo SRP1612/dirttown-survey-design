@@ -20,6 +20,19 @@ static align::Alignment A(const stake::Feature& f, double R) { return align::Bui
 static double H(const bank::Surface& s, double x, double z) { double h = NAN; bank::Height(s, x, z, &h); return h; }
 
 int main() {
+    for (double sign : {-1.0, 1.0}) {
+        auto road = bank::Make(A(F({{0,0,0},{10,0,sign},{20,0,0}}), 0), 0, 0);
+        bank::SmoothGrades(road, 30, 6);
+        Near("vertical midpoint", H(road,10,0), sign * .85);
+        Near("unchanged tangent", H(road,7,0), sign * .7);
+        double h, gx;
+        bank::HeightGrad(road,10,0,&h,&gx,nullptr);
+        Near("continuous grade through break", gx, 0);
+        bank::SmoothGrades(road, 200, 2);
+        Near("length cap", H(road,10,0), sign * .95);
+        bank::SmoothGrades(road, 0, 6);
+        Near("disabled", H(road,10,0), sign);
+    }
     // a 90 degree bend: east along z = 0 (level 10), then +z (10 -> 12 over 20 m). R 10: PC (10, 0), PT (20, 10),
     // centre (10, 10); turn +1. The arc rises evenly from 10.0 at the PC to 11.0 at the PT.
     const auto al = A(F({{0, 0, 10}, {20, 0, 10}, {20, 20, 12}}), 10);
@@ -111,6 +124,8 @@ int main() {
     }
     {   // bad settings are clamped
         const bank::Surface s = bank::Make(al, NAN, -5);
+        Near("manual bank caps at 30 percent", bank::Make(al, 31, 0).e, 0.30);
+        Near("auto bank caps at 30 percent", bank::AutoPct(80, 10, 40), 30);
         Near("NaN bank is 0", s.e, 0);
         Near("negative runoff is 0", s.runoff, 0);
         const bank::Surface t = bank::Make(al, 4, 0);

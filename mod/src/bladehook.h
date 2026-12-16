@@ -16,7 +16,7 @@
 // of the nearest STICK, with no distance limit, so a road with sticks far apart loses the hold to a pad's sticks
 // beside it (2026-12-14 session: the dozer on the red curve went to the blue dugout's level). Its 3 calls (the hold's
 // colour, the hold capture, a display) come here too: within road half width + 1 m of a curved road's centreline
-// (this mod's curve, inside its stations) that road is the answer, the nearest one if several; anywhere else the
+// (this mod's curve, inside its stations) prefer the closest curve, respecting the game's closer road or a pad in the extra metre. Else the
 // game's choice stands (in the dugout: its pad). Only while the curves are on (the snapshot has roads).
 //
 // Addresses per game build, keyed by ml->game_id; each checked against byte patterns before HookCall (which
@@ -122,7 +122,16 @@ inline void* const kHooks[6] = {(void*)&Hook<0>, (void*)&Hook<1>, (void*)&Hook<2
 
 // ---- "Nearest" hold colour
 // the curved road whose centreline is within reach of (x, z), the nearest; -1: none (the game's choice stands)
-inline int NearRoad(const Snap& sn, float x, float z) {
+struct NearTrace {
+    float x = 0, z = 0;
+    int game = -1, curve = -1, result = -1;
+    double distance = -1, reach = 0;
+    const char* reason = "game";
+    ULONGLONG at = 0;
+};
+inline SRWLOCK g_traceLock = SRWLOCK_INIT;
+inline NearTrace g_trace[3];
+inline int NearRoad(const Snap& sn, float x, float z, int game = -1, NearTrace* trace = nullptr) {
     int best = -1; double bestD = sn.reach;
     for (int ar = 0; ar < 8; ar++) {
         const Snap::A& a = sn.a[ar];
@@ -132,6 +141,28 @@ inline int NearRoad(const Snap& sn, float x, float z) {
         bank::Where w;
         if (!bank::Locate(a.s, x, z, &w) || w.s < 0 || w.s > a.s.total) continue;   // past the road's ends: not on it
         if (w.d <= bestD) { bestD = w.d; best = ar; }
+    }
+    if (best < 0) return -1;
+    if (trace) { trace->curve = best; trace->distance = bestD; trace->reason = "curve"; }
+    if (game < 0 || game >= 8 || game == best) return best;
+    const auto& a = sn.a[game];
+    uint8_t mode = 0; uint32_t gen = 0; size_t count = 0;
+    if (!a.count || !ReadArea(sn.g, game, &mode, &gen, &count) || gen != a.gen ||
+        count != a.count || mode != (a.pad ? 0 : 1)) return best;
+    if (a.pad) {
+        // Only the extra metre yields. Never treat extrapolated pad heights as coverage.
+        if (bestD > sn.reach - 1.0)
+            for (size_t k = 0; k < a.p.tri.size(); ++k)
+                if (padtrim::In(a.p, k, x, z)) {
+                    if (trace) trace->reason = "pad-edge";
+                    return -1;
+                }
+    } else {
+        bank::Where w;
+        if (bank::Locate(a.s, x, z, &w) && w.s >= 0 && w.s <= a.s.total && w.d <= bestD) {
+            if (trace) trace->reason = "closer-or-equal-road";
+            return a.on && a.s.Curved() ? game : -1;
+        }
     }
     return best;
 }
@@ -146,7 +177,15 @@ template <int I> int NearHook(void* g, float x, float z) {
     std::shared_ptr<const Snap> sp;
     AcquireSRWLockShared(&g_lk); sp = g_snap; ReleaseSRWLockShared(&g_lk);
     if (!sp || sp->g != (uintptr_t)g) return game;
-    const int road = NearRoad(*sp, x, z);
+    NearTrace t;
+    t.game = game; t.x = x; t.z = z; t.reach = sp->reach;
+    const int road = NearRoad(*sp, x, z, game, &t);
+    t.result = road < 0 ? game : road;
+    t.at = GetTickCount64();
+    if (TryAcquireSRWLockExclusive(&g_traceLock)) {
+        g_trace[I] = t;
+        ReleaseSRWLockExclusive(&g_traceLock);
+    }
     if (road < 0) return game;
     g_nearRoad.fetch_add(1, std::memory_order_relaxed);
     if (road != game) g_nearChanged.fetch_add(1, std::memory_order_relaxed);

@@ -40,12 +40,12 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Ctrl+Numpad 8 | `curve radius up` | Bigger radius for the selected bend |
 | Ctrl+Numpad 2 | `curve radius down` | Smaller radius for the selected bend |
 | Ctrl+Numpad 5 | `place curve sticks` | Plant a stick on every ring of the selected road's curves, in a free colour; undo removes them |
-| Ctrl+Numpad 9 | `curve bank up` | 0.5 % more bank on the selected bend (outside of the curve up) *(experimental)* |
+| Ctrl+Numpad 9 | `curve bank up` | 0.5 percentage points more bank (maximum 30%) on the selected bend (outside of the curve up) *(experimental)* |
 | Ctrl+Numpad 3 | `curve bank down` | 0.5 % less bank on the selected bend; at a set 0 % once more: back to auto (design speed) or the default *(experimental)* |
 | Ctrl+Numpad 6 | `bake bank to pad` | Bake the selected road (curves, banks, run-offs) into a pad of grade sticks along both edges, in a free colour, so the game itself has the banked road; undo removes them *(experimental)* |
 | Ctrl+Numpad 7 | `loop road` | Make the selected stick's road a closed loop, linked in the order its sticks were placed. On a loop: tidy it to the shortest way round; twice within 4 s: an ordinary road again |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected stick with the next one round its loop |
-| Numpad + | `follow curves` | Blades follow curves on / off: the game's grade hold, grade grid and contours follow the road curves and banks, or the straight lines between sticks again *(experimental)* |
+| Numpad + | `follow curves` | Blades follow curves on / off: the game's grade hold, grade grid and contours follow road curves, banks and smoothed grade changes, or the straight lines between sticks again *(experimental)* |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
 
 The editing keys (Numpad 8, 2, 5, *, /, 4, 6, Ctrl+Numpad 4, Ctrl+Z and Ctrl+Y) work on the game's sticks, with `stakeout from = sticks`.
@@ -61,7 +61,7 @@ On the map:
 - Right-click a legend colour name for its menu: rename, select all, zoom to, hide / show on the map or in the world, lock / unlock. A stick's right-click menu also locks its colour. Locks and names are kept per save (a guest's only for the session). Double-click a colour name to zoom to its sticks. Select all is disabled while the colour is locked.
 
 The start state of blades follow curves and the banks' defaults are settings (`blades follow curves`, `bank percent`,
-`design speed kmh`, `bank max percent`, `bank runoff m` (0 = auto), `road width m`, see the player guide). The hold itself is the game's own **Hold grade** control.
+`design speed kmh`, `bank max percent`, `grade radius m`, `grade length m`, `bank runoff m` (0 = auto), `road width m`, see the player guide). The hold itself is the game's own **Hold grade** control.
 
 ## While typing a height
 

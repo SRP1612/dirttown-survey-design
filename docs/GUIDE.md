@@ -1,6 +1,6 @@
 # Survey and Design — Guide
 
-**Survey and Design** (version `0.9.2`; Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.5`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
+**Survey and Design** (version `0.9.3`; Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.5`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
 
 - **New to the mod?** [Install it](#1-installation--first-launch) and [level your first pad](#2-quick-start-your-first-level-pad-in-5-minutes).
 - **Building a road?** [Set the grade](#draw-a-road-and-control-its-grade), then [check the profile](#road-profile) for steep sections.
@@ -460,7 +460,7 @@ Click the planted corner furthest downhill. Compare **MARK** with **GROUND** to 
 | Short road | A road with one stick, or under 2 m long end to end |
 | Small pad | A pad with fewer than 3 sticks |
 | Grades | A leg over `grade ok percent` (advisory) or `grade max percent` (warning) |
-| High bank | A bend banked over 10 % (advisory); the bank cap is 20 % |
+| High bank | A bend banked over 10 % (advisory); the bank cap is 30 % |
 
 ![CHECK DESIGN flags the 15.7% grade between B6 and B7 and lists a separate bank advisory for B8.](images/check_design.png)
 
@@ -925,10 +925,10 @@ Each bend takes the first of these that applies. The slip says which one (`set`,
 
 | Key | What it does |
 |---|---|
-| **Ctrl+Num9** | Bank **+0.5 %**, up to **20 %** |
+| **Ctrl+Num9** | Bank **+0.5 %**, up to **30 %** |
 | **Ctrl+Num3** | Bank **−0.5 %**, down to **0 %** |
 
-- Steps start from the bend's current value (set, auto or default), rounded to 0.5 %.
+- In the map selection panel, type a bank from 0 to 30 in the BANK % field and press Enter. The buttons and keys adjust the current value by 0.5 percentage points (12.75 becomes 13.25).
 - At **0 %** the bend is set to level. Press **Ctrl+Num3 again** and your setting is removed: the bend goes back to
   **auto** (if a design speed is set) or the **default**. The slip says `bank 0%: level across (bank down again:
   back to auto)` and then `bank back to auto: 4.5% at 50 km/h (R 30.0)`.
@@ -1106,7 +1106,7 @@ fitted curve**, they follow the mod's surface instead: along the arcs, with each
 | **Cab target line** | Follows the same surface |
 | **Grade grid / contours** | Show on-grade along the arc |
 
-Pads, straight roads and other colours are left to the game.
+Grade breaks on straight and curved roads also get a vertical curve with live sticks and road curves enabled. Under Roads &amp; Banking, Grade radius (0 to 200 m, default 30) sets how gradually the grade changes. Max grade length (0 to 30 m, default 6) caps the full transition. A 10 percentage point change takes 3 m at the default radius. Short segments shorten the curve to prevent overlap. Set either value to zero to disable smoothing. The hold and grid target sits below a crest or above a dip. Stick heights, design profiles and pads stay unchanged.
 
 ![FOLLOWING CURVES confirms the blade is tracking the curve. HERE reads ON GRADE and CROSS shows a 10% rise to the west.](images/curves_indicator_slip.png)
 
@@ -1288,9 +1288,11 @@ apply without a restart. Your own values are kept when you update the mod.
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
 | `blades follow curves` | `on` | `on` / `off` | Start state of the blade hook (section 7.4). **Num+** overrides it until the ini value changes |
-| `bank percent` | `0` | 0–20 % | Default bank for bends you have not set (when design speed is off). The keys cap at 20 % |
+| `bank percent` | `0` | 0–30 % | Default bank for bends you have not set (when design speed is off). The keys cap at 30 % |
 | `design speed kmh` | `0` | 0–200 (0 = off) | Auto bank from speed and radius |
-| `bank max percent` | `8` | 0–20 % | Most bank auto can give (e_max). 8 is usual for roads, 10–12 for gravel haul roads; up to 20 for steep track-style banking |
+| `bank max percent` | `8` | 0–30 % | Most bank auto can give (e_max). 8 is usual for roads, 10–12 for gravel haul roads; up to 30 for steep track-style banking |
+| `grade radius m` | `30` | 0–200 m | Vertical radius for grade hold and grid. Zero disables smoothing. |
+| `grade length m` | `6` | 0–30 m | Maximum transition length, shortened on short segments. Zero disables smoothing. |
 | `bank runoff m` | `20` | 0–500 m, **0 = auto** | Length of the level-to-full-bank transition. 0 gives each curve its own runoff |
 | `bank runoff on tangent` | `1` | 0–1 | Share of the runoff on the straight: 1 = all, 0.67 = two thirds |
 | `cut slope` | `2` | 0 = none, up to 20 (run:rise) | Side slope (2 = 2:1) from a road shoulder or pad edge up to the ground where the design is below it; the cut / fill tint, proposed contours and volumes follow it to the daylight line |
@@ -1379,7 +1381,7 @@ the keys you have now.
 |---|---|---|
 | **Ctrl+Num8** | `curve radius up` | Next larger bend radius (3–200 m) |
 | **Ctrl+Num2** | `curve radius down` | Next smaller bend radius |
-| **Ctrl+Num9** | `curve bank up` | Bend bank +0.5 % (max 20 %) |
+| **Ctrl+Num9** | `curve bank up` | Bend bank +0.5 % (max 30 %) |
 | **Ctrl+Num3** | `curve bank down` | Bend bank −0.5 %; at 0 % again: back to auto / default |
 | **Ctrl+Num5** | `place curve sticks` | Plant a stick on every ring of the road's curves |
 | **Ctrl+Num6** | `bake bank to pad` | Bake the road into a pad in the first empty colour |

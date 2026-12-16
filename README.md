@@ -3,14 +3,14 @@
 **[Illustrated guide](https://srp1612.github.io/dirttown-survey-design/GUIDE.html)** · [Your first level pad](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#2-quick-start-your-first-level-pad-in-5-minutes) · [Markdown guide](docs/GUIDE.md)
 
 A surveying and grade-control mod for Dirt Town, using the Dirt Town Mod Loader (4.0.5 recommended; 4.0.1 or later works).
-Latest release 0.9.2 supports Dirt Town 0.2.0 build `25c710534b58`. Back up your save before editing.
+Latest release 0.9.3 on GitHub supports Dirt Town 0.2.0 build `25c710534b58`. Back up your save before editing.
 For packaged builds, see Nexus Mods or [GitHub Releases](https://github.com/SRP1612/dirttown-survey-design/releases).
 See the [changelog](CHANGELOG.md).
 
 - **Survey:** an on-screen slip with E / N / elevation and compass, the original ground captured before you dig,
   and whole-map surveys.
 - **Design in game:** draw roads and pads on the contour map, snap to existing features, and move several grade
-  sticks at once. Check curves and grade sticks in the world.
+  sticks at once. Type a bend bank up to 30% and smooth grade changes for the blade and grid.
 - **Check the work:** stake out a point by distance, bearing and cut or fill. Compare original and remaining
   earthwork volumes and see how much of the design is within grade tolerance.
 - **Civil 3D (optional):** surveys and designs go out as LandXML, and feature lines come back in as grade sticks.

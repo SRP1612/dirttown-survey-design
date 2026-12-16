@@ -2,7 +2,7 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.9.2"
+version = "0.9.3"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.0"
@@ -133,7 +133,7 @@ help = "Road curves: a smaller radius for the selected bend."
 [[setting]]
 name = "curve bank up"
 default = "Ctrl+Numpad9"
-help = "Banked curves: 0.5 % more bank (superelevation) on the selected bend, up to 20 %. The outside of the curve goes up, the inside down. In multiplayer only the host can change radii and banks."
+help = "Banked curves: 0.5 % more bank (superelevation) on the selected bend, up to 30 %. The outside of the curve goes up, the inside down. In multiplayer only the host can change radii and banks."
 
 [[setting]]
 name = "curve bank down"
@@ -278,12 +278,12 @@ help = "Switches blades follow curves on / off while playing: the grade hold, th
 [[setting]]
 name = "blades follow curves"
 default = "on"
-help = "on (default): the game's grade hold (and grade grid) follow this mod's road curves (and bank) instead of the straight lines between sticks, for road colours with a fitted curve. Needs stakeout from = sticks. Pads and straight roads stay the game's. off: the game's straight lines between sticks everywhere (Numpad + switches while playing)."
+help = "on (default): the game's grade hold (and grade grid) follow this mod's road curves (and bank) instead of the straight lines between sticks, including vertical transitions on straight roads. Needs road curves enabled and stakeout from = sticks. off: the game's straight lines between sticks everywhere (Numpad + switches while playing)."
 
 [[setting]]
 name = "bank percent"
 default = "0"
-help = "Banked curves: the cross-slope in % a bend starts with, outside of the curve high (0 = level, up to 20). Change one bend with curve bank up / down (Ctrl+Num9 / Ctrl+Num3). Drawn on the curves; the grade hold follows it when blades follow curves is on."
+help = "Banked curves: the cross-slope in % a bend starts with, outside of the curve high (0 = level, up to 30). Change one bend with curve bank up / down (Ctrl+Num9 / Ctrl+Num3). Drawn on the curves; the grade hold follows it when blades follow curves is on."
 
 [[setting]]
 name = "design speed kmh"
@@ -293,7 +293,17 @@ help = "Banked curves: a design speed in km/h (0 = off). Every bend you have not
 [[setting]]
 name = "bank max percent"
 default = "8"
-help = "Banked curves: the most bank the design speed gives a curve, in % (0 to 20). 8 is the usual rural value; 10 to 12 for gravel haul roads; up to 20 for steep track-style banking."
+help = "Banked curves: the most bank the design speed gives a curve, in % (0 to 30). 8 is the usual rural value; 10 to 12 for gravel haul roads; up to 30 for steep track-style banking."
+
+[[setting]]
+name = "grade radius m"
+default = "30"
+help = "Approximate vertical radius for grade hold and grid. Larger values soften crests and dips. 0 to 200 m, 0 disables smoothing."
+
+[[setting]]
+name = "grade length m"
+default = "6"
+help = "Maximum total transition length. Short segments reduce it automatically. 0 to 30 m, 0 disables smoothing."
 
 [[setting]]
 name = "bank runoff m"

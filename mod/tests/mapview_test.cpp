@@ -1183,6 +1183,14 @@ static void TestSelectionPanel() {
     r.Clear();
     CHECK(PressIn(r, Named("selpanel"), "-0.5%##bd"));
     CHECK(r.Count(MapEvent::Bank) == 1 && Near(r.log[0].x, -1));
+    r.Clear();
+    // The bank field sits directly above the decrement button.
+    const ImVec2 down = ImGui::GetIO().MousePos;
+    r.Click(0, {down.x + 12, down.y - 10});
+    ImGui::GetIO().AddInputCharactersUTF8("12.75"); r.Frame(2);
+    r.Press(ImGuiKey_Enter); r.Frame(2);
+    CHECK(r.Count(MapEvent::SetBank) == 1 && r.log[0].value == "12.75" &&
+          Same(r.log[0].refs, {{0, 2}}));
     // nothing selected: no panel
     r.in.selected = size_t(-1); r.Frame(2);
     CHECK(!(r.st.panelRect.z > r.st.panelRect.x));
@@ -2017,6 +2025,12 @@ static void TestStatusBar() {
 }
 
 int main() {
+    double pct;
+    CHECK(mapview::ParseBendBank("12.75", pct) && pct == 12.75);
+    CHECK(mapview::ParseBendBank("0", pct) && pct == 0);
+    CHECK(mapview::ParseBendBank("30", pct) && pct == 30);
+    for (const char* bad : {"", "-1", "30.01", "1.2.3", "nan", "inf"})
+        CHECK(!mapview::ParseBendBank(bad, pct));
     TestProfilePanel();
     TestSettingsSnapshot();
     TestCheckPanel();
