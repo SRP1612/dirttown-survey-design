@@ -266,7 +266,7 @@ Open the map (**Ctrl+M**) and click a colour's **swatch** in the legend. Click i
 
 **Ctrl+M** opens a top-down map of the site with contours, pads, roads, curve guides, every stick and an arrow for you. Your mouse is free while it is open.
 
-![The site map with contours, cut/fill tint, toolbar, legend and selected-stick card](images/map_overview.jpg)
+![The site map maximized: contours, a ring road with curve rings and bank labels, a pad, the cut/fill tint, the legend, the selected-stick card and the design vehicle](images/map_overview.jpg)
 
 | To do this | Do this |
 |---|---|
@@ -334,7 +334,7 @@ or how much wider the road should be for its rear wheels (`widen 0.3 m for the h
 
 Open **DRAW v** and click **EDIT**. Editing needs `stakeout from = sticks`. Changes go through the game's own stick tool, so the game's ghost lines update at once.
 
-![The map in EDIT mode with a road and its curve rings](images/map_edit.jpg)
+![The map in EDIT mode: the EDIT row, a road with curve rings and cut/fill tint, and the card for a bend stick with its height, RADIUS, BANK and RAMP buttons](images/map_edit.jpg)
 
 | To do this | Do this |
 |---|---|
@@ -395,6 +395,8 @@ The list keeps at most 40 findings of each type (for example, 40 "Road ends near
 ### Road profile
 
 *(not yet tried in game)* Select a road stick and open **PROFILE**. Brown shows original ground, grey current ground and blue the proposed road. Select a stick on the chart and drag its marker vertically, or use the height buttons. The edit can be undone. Applied ramp stretches appear on the profile and are marked if edited since application. With `road curves` on, chainage is the arc length along the curved road, as in the overlay and volumes, and a loop returns to stick 1. A road tied to another road can show a stretch before its first stick or past its last. With `road curves` off, chainage follows the straight chords between sticks.
+
+![The ROAD PROFILE panel: original ground in brown, the proposed road in blue with its leg grades, and the selected stick's marker](images/road_profile.jpg)
 
 
 > [!NOTE]
@@ -522,6 +524,8 @@ Two **LAYERS** controls on the map help you judge whether a machine can use a ro
 front, and a dashed circle the size of the space it needs to turn round in. Labels give its size, its tightest
 bend (**R min**) and the turning circle, e.g. `haul truck 8.0 x 2.9 m, R min 7.0` and `turns in 14.6 m`.
 
+![The design vehicle on the map: an excavator footprint lined up with a road, labelled with its size and turning circle](images/vehicle_footprint_map.jpg)
+
 - It lines up with the nearest road. With the cursor off the map, it stands where you are.
 - **Right-click** pins it where it is (the label says `(pinned)`); right-click again lets it go. **Ctrl+wheel**
   turns it, 15° a notch. Once turned it keeps that heading; **Ctrl+right-click** lines it up with the road again
@@ -631,6 +635,8 @@ Open the map, then **LAYERS v**, and turn on **Cut / fill**. The **vs now / vs o
 
 ![Close view of the map's cut/fill tint and C/F lines, with the bold zero line](images/map_cutfill_tint.jpg)
 
+![The cut/fill tint on a curved road before any digging: the tint follows the arcs and the side slopes fan out at the bends](images/map_cutfill_curved.jpg)
+
 ---
 
 ## 7. Roads, Curves, Banked Turns (Superelevation) & Baking
@@ -652,9 +658,9 @@ With `road curves = on` (the default), every road of **3 or more sticks** is dra
 
 ![A road curve in the world: PI, PC, PT and numbered rings](images/road_curves_world.jpg)
 
-![The same kind of road curve on the map, with its numbered rings along the arc](images/road_curves_map.jpg)
+![An S-curve on the map: PC, PT/PC and PT tags and numbered rings 1 to 11 along the arcs](images/road_curves_map.jpg)
 
-*The map view shows the rings on a single road curve (not a junction).*
+*Two bends in a row: the first bend's PT is the second bend's PC, so the tag reads `PT/PC`.*
 
 The curve guide is drawn in yellow (white on a yellow road).
 
@@ -1208,9 +1214,9 @@ The vehicle overrides apply to whichever `design vehicle` preset is picked. A va
 Numpad keys need **Num Lock on**. Change any key in the ini; `none` turns a key off. Press **Num.** in game to see
 the keys you have now.
 
-![The in-game key card (Num.)](images/key_card.png)
+![The in-game key card (Num.) with the default keys](images/key_card.png)
 
-*The image shows the default keys from before the bank and bake keys were added; press **Num.** for your own.*
+*The image shows the default keys; press **Num.** for your own.*
 
 #### Views and survey
 
