@@ -55,7 +55,7 @@ On the map *(not yet tried in game)*:
 - With the map focused, Ctrl+Z undoes; Ctrl+Y or Ctrl+Shift+Z redoes.
 - While drawing a road or pad, Tab cycles snaps, Alt temporarily disables snapping, Backspace or right-click removes the last point, and Esc cancels. Double-click or Enter finishes a road. In NEW ROAD, Ctrl+click puts a point on the nearest side of the drawing, and Shift+click with nothing drawn plants a stick on the nearest unlocked road. NEW ROAD also has Level, Reverse and Offset left / right buttons; NEW PAD has Turn - / + (5 degrees a press) for a two-corner rectangle.
 - With VEHICLE on, right-click pins or releases it (in EDIT use Shift+right-click). Ctrl+mouse wheel turns it and Ctrl+right-click lines it up with the road. The button beside VEHICLE picks the vehicle (click: next, right-click: previous).
-- Right-click a legend colour name, or a stick's right-click menu, to lock or unlock its colour. Locks are kept per save (a guest's only for the session). Double-click a colour name to zoom to its sticks.
+- Right-click a legend colour name for its menu: rename, select all, zoom to, hide / show on the map or in the world, lock / unlock. A stick's right-click menu also locks its colour. Locks and names are kept per save (a guest's only for the session). Double-click a colour name to zoom to its sticks.
 
 The start state of blades follow curves and the banks' defaults are settings (`blades follow curves`, `bank percent`,
 `design speed kmh`, `bank max percent`, `bank runoff m` (0 = auto), `road width m`, see the player guide). The hold itself is the game's own **Hold grade** control.

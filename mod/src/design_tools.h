@@ -442,6 +442,7 @@ struct SnapCtx {
     double minGap = gap::kDefault;
     double maxGradePct = 0;                              // 0: no limit
     bool enabled = true;                                 // false: the snaps are off (Alt held): only the free point
+    unsigned hidden = 0;                                 // colours (bit = area) hidden on the map: no snaps onto them (the gap still counts them)
     GroundFn ground;
 };
 
@@ -484,6 +485,7 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
     if (c.enabled && c.design) {
         const stake::Design& d = *c.design;
         for (auto& f : d.f) {
+            if (f.area >= 0 && f.area < 8 && ((c.hidden >> f.area) & 1)) continue;   // hidden on the map: nothing to aim at
             const size_t n = f.pts.size();
             // sticks and road ends
             for (size_t i = 0; i < n; i++) {
@@ -548,6 +550,7 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
             }
         }
         if (c.aligns) for (auto& al : *c.aligns) for (auto& r : al.rings) {
+            if (al.area >= 0 && al.area < 8 && ((c.hidden >> al.area) & 1)) continue;
             if (std::hypot(r.p.x - cx, r.p.z - cz) > c.reach + c.minGap + 0.1) continue;
             double ux = cx - r.p.x, uz = cz - r.p.z, l = std::hypot(ux, uz);
             if (l < 1e-6) { ux = 1; uz = 0; l = 1; }

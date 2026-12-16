@@ -903,14 +903,15 @@ Record `road width m` and `bank percent`. Keys: **Ctrl+Num7** `loop road`, **Ctr
 ## Wave 5: legend shows locked colours (branch `w5/legend-locks`; built + rig-tested, not yet tried in game)
 
 Lock a colour: right-click its name in the map legend, or "Lock <colour>" in a stick's right-click menu. Locks are kept per save (`<save>_locks.txt`, see PL-1..PL-5).
+(Since Wave 7 D the legend's right-click opens the colour menu: pick Lock / Unlock there; see DM-7.)
 
 - [ ] LL-1 Lock a colour with sticks: its legend row gets a small padlock on the swatch, greys out and ends in "LOCKED".
       Unlock (right-click again): the padlock and LOCKED go, the row is dark again.
 - [ ] LL-2 Lock a colour, then take its sticks away with the game's own stick tool (the mod refuses edits to a locked
       colour): the legend keeps a row "Purple empty  0  LOCKED". New Road skips that colour; right-clicking the row
       unlocks it, and the row goes once unlocked.
-- [ ] LL-3 Hover a legend name: the tooltip ends "Right-click the name: lock it (no edits until unlocked)", or
-      "unlock it (LOCKED: ...)" on a locked colour. The whole sentence shows (it used to be cut off).
+- [ ] LL-3 Hover a legend name: the tooltip ends "Right-click the name: its menu (rename, select all, zoom, hide on the map,
+      lock: no edits until unlocked)", or "unlock: LOCKED, ..." on a locked colour. The whole sentence shows.
 - [ ] LL-4 A locked + hidden colour shows both "(hidden)" and "LOCKED"; in multiplayer the "edit: <names>" still follows.
 
 ## Wave 5: round-2 playtest fixes (branch `w5/r2-fixes`; built + unit/rig-tested, not yet tried in game)
@@ -1091,3 +1092,34 @@ From [REVIEW_W6.md](REVIEW_W6.md) and [RELEASE_VERIFY_6.6D.md](RELEASE_VERIFY_6.
 - [ ] RF-4. **Key card lists the mouse and Ctrl+G.** Press Num. : the right column has a PICKING group with select
       (hold: radial menu) Mouse4, cycle sticks Shift+Mouse4 and clear Mouse5, and OTHER lists group owners Ctrl+G;
       rebind one in `survey_design.ini` and the card shows the new key. The card fits on screen at 1080p.
+
+## Wave 7: design manager (branch `w7/design-manager`; built + rig-tested, not yet tried in game)
+
+The map's legend is the list of the design's colours (name, road / pad, stick count, locked, hidden). Right-click a
+colour's name for its menu. Plan and limits: [DESIGN_MANAGER.md](DESIGN_MANAGER.md).
+
+- [ ] DM-1. **The list.** Open the map with two or three colours in use: each row shows the colour, road / pad and its
+      stick count as before. Right-click a name: a menu opens (it no longer locks at once) headed by the colour, its kind
+      and stick count, with Rename..., Select all N sticks (edit), Zoom to, Hide on the map, Hide in the world, Lock.
+- [ ] DM-2. **Rename.** Rename... shows a box with the current name; type `North haul` and press Enter: the row reads
+      `Red "North haul" road  5`, and the slip says `Red is now "North haul"`. Rename again and press CLEAR NAME: back to
+      `Red road  5`. A very long name is cut at 32 characters; the game's stick colours do not change.
+- [ ] DM-3. **Names are kept per save.** Name two colours, save the game, quit to the menu and load the save: the names
+      are back (`site_data\<site>\<save>_names.txt`). Load another save of the same map: its own names (none if it has
+      none). Save As a new name: the names go with it. A new game named before its first save: the names are kept and
+      move to the save's file at the first save (no `unsaved_names.txt` left).
+- [ ] DM-4. **Select all (edit).** Pick it: every stick of the colour is selected (the selection panel shows them all)
+      and the colour is the active one; Raise, Level or a drag then act on all of them. On a locked colour the item is
+      greyed out.
+- [ ] DM-5. **Zoom to.** Pick it: the map centres on the colour's sticks and zooms to fit them (as a double-click on the
+      name does).
+- [ ] DM-6. **Hide on the map.** Pick it on a colour with a selected stick: its lines, sticks, labels, grade bands,
+      curves, road edges and stretches leave the map; the selection goes; the row stays, greyed with a strike over the
+      swatch and `(map off)`. Clicking where its sticks are, or a Shift+drag box over them, picks nothing of it; NEW ROAD
+      does not snap to it (but still keeps the 0.5 m gap from its sticks). CHECK DESIGN, volumes, the cut / fill tint
+      and the world overlay (Ctrl+O) still include it. Show on the map brings it all back; another site starts with
+      everything shown.
+- [ ] DM-7. **World and lock from the menu.** Hide in the world / Show in the world does what the swatch click does
+      (`(hidden)`, hollow swatch). Lock / Unlock does what it did on right-click before (padlock, `LOCKED`, per save).
+- [ ] DM-8. **Multiplayer guest.** As a guest, rename a colour: the slip adds "(this session: a guest's names are not
+      saved)", and no `_names.txt` is written on the guest's PC. The host's names are not shown to the guest.
