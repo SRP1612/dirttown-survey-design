@@ -8,6 +8,7 @@
 #include "../src/align.h"
 #include "../src/contours.h"
 #include "../src/mapview.h"
+#include "../src/datadir.h"
 
 #include <cstdio>
 #include <cstring>
@@ -1714,6 +1715,111 @@ static void TestLegendFold() {
 }
 
 // ---- Wave 6.4: the status bar's tool, snapping and grade at the cursor
+// Wave 7 MP2-1: a dashed edge (cut pad triangles, ramp stretches, pen drafts) is cut to the map's draw area first, so a
+// long edge at high zoom costs only its visible dashes, and the dashes keep their place as the view pans.
+static void TestDashClip() {
+    Rig r;
+    ImGui::NewFrame();
+    ImDrawList dl(ImGui::GetDrawListSharedData());
+    dl._ResetForNewFrame();
+    dl.PushClipRect(ImVec2(0, 0), ImVec2(100, 100));
+    mapview::Dashed(&dl, ImVec2(-1e6f, 50), ImVec2(1e6f, 50), IM_COL32_WHITE, 1, 6, 5);
+    CHECK(dl.VtxBuffer.Size > 0 && dl.VtxBuffer.Size < 20 * 8);          // about 10 dashes, not 180 000
+    int outside = 0;
+    for (auto& v : dl.VtxBuffer) outside += v.pos.x < -10 || v.pos.x > 110;
+    CHECK(outside == 0);
+    ImGui::EndFrame();
+    // the dashes in a window sit where the unclipped line's dashes are (period 11: dash 0-6, 11-17, ...)
+    std::vector<std::pair<float, float>> sp;
+    auto keep = [&](ImVec2 u, ImVec2 v) { sp.push_back({u.x, v.x}); };
+    CHECK(mapview::DashSpans(ImVec2(0, 0), ImVec2(1000, 0), 6, 5, 0, ImVec2(20, -1), ImVec2(40, 1), keep) == 2);
+    CHECK(sp.size() == 2 && Near(sp[0].first, 22) && Near(sp[0].second, 28) && Near(sp[1].first, 33) && Near(sp[1].second, 39));
+    sp.clear();                                          // a window starting mid-dash cuts that dash, not the pattern
+    mapview::DashSpans(ImVec2(0, 0), ImVec2(1000, 0), 6, 5, 0, ImVec2(25, -1), ImVec2(36, 1), keep);
+    CHECK(sp.size() == 2 && Near(sp[0].first, 25) && Near(sp[0].second, 28) && Near(sp[1].first, 33) && Near(sp[1].second, 36));
+    sp.clear();                                          // a path's second segment carries the pattern on (start 4: dash ends at 2)
+    mapview::DashSpans(ImVec2(0, 0), ImVec2(30, 0), 6, 5, 4, ImVec2(-1, -1), ImVec2(100, 1), keep);
+    CHECK(!sp.empty() && Near(sp[0].first, 0) && Near(sp[0].second, 2) && Near(sp[1].first, 7));
+    sp.clear();
+    CHECK(mapview::DashSpans(ImVec2(0, 50), ImVec2(1000, 50), 6, 5, 0, ImVec2(0, 0), ImVec2(100, 10), keep) == 0 && sp.empty());
+    CHECK(mapview::DashSpans(ImVec2(0, 0), ImVec2(0.1f, 0), 6, 5, 0, ImVec2(-1, -1), ImVec2(1, 1), keep) == 0);
+}
+
+// Wave 7 MP2-2: the HOW TO SHARE slip names the folders the mod really uses (datadir.h, OutputRoot, its README.txt):
+// <game>\mod_configs\survey_design with share, import, civil3d, site_data; Ctrl+E writes <site>_<date>.dtdesign.
+static void TestShareSteps() {
+    mapview::MapInput in;
+    auto all = [&] { std::string t; for (auto& l : mapview::ShareSteps(in)) t += l + "\n"; return t; };
+    auto has = [](const std::string& t, const char* s) { return t.find(s) != std::string::npos; };
+    std::string t = all();
+    CHECK(has(t, "<game folder>\\mod_configs\\survey_design"));
+    CHECK(!has(t, "mods\\survey_design") && !has(t, "mod's folder") && !has(t, "<map>_"));
+    CHECK(has(t, "<site>_<date>.dtdesign"));
+    for (const char* d : {"share", "import", "civil3d", datadir::kSites}) CHECK(has(t, d));
+    CHECK(datadir::Root("D:\\Games\\Dirt Town\\DirtTown.exe", "survey_design") == "D:\\Games\\Dirt Town\\mod_configs\\survey_design");
+    in.folder = "E:\\out"; in.keyExport = "F8"; in.keyUndo = "Ctrl+Z"; in.keyImport = "F9";
+    t = all();
+    CHECK(has(t, "The folder: E:\\out (") && has(t, "(or F8)") && has(t, "Ctrl+Z undoes") && has(t, "(F9 plants"));
+}
+
+// Wave 7 MP2-3: Layers > OPACITY fades every drawing layer by the right control: the design's lines and sticks by Design,
+// every label patch by Labels (a design label by both), the ground contours by Ground; the legend stays solid.
+struct VtxCount { int full = 0, faint = 0; };
+static VtxCount CountRGB(ImU32 rgb, int fullA) {         // vertices of this colour drawn at alpha fullA, and fainter
+    VtxCount n;
+    ImDrawData* dd = ImGui::GetDrawData();
+    for (int l = 0; dd && l < dd->CmdLists.Size; l++)
+        for (auto& v : dd->CmdLists[l]->VtxBuffer) {
+            if ((v.col & 0x00FFFFFF) != (rgb & 0x00FFFFFF)) continue;
+            const int al = int(v.col >> IM_COL32_A_SHIFT);
+            if (al == fullA) n.full++; else if (al > 0 && al < fullA) n.faint++;
+        }
+    return n;
+}
+static void TestOpacity() {
+    CHECK(map_perf::NextOpacity(1) == 0.75f && map_perf::NextOpacity(0.75f) == 0.5f && map_perf::NextOpacity(0.5f) == 0.25f && map_perf::NextOpacity(0.25f) == 1);
+    CHECK(map_perf::PrevOpacity(1) == 0.25f && map_perf::PrevOpacity(0.25f) == 0.5f && map_perf::PrevOpacity(0.75f) == 1);
+    {
+        Rig r0; ImGui::NewFrame();
+        ImDrawList dl(ImGui::GetDrawListSharedData()); dl._ResetForNewFrame(); dl.PushClipRectFullScreen();
+        dl.AddLine(ImVec2(0, 0), ImVec2(10, 0), IM_COL32(10, 20, 30, 200));
+        const int first = dl.VtxBuffer.Size;
+        { mapview::Fade fd(&dl, 0.5f); dl.AddLine(ImVec2(0, 5), ImVec2(10, 5), IM_COL32(10, 20, 30, 200)); }
+        CHECK((dl.VtxBuffer[0].col >> 24) == 200);
+        bool half = first < dl.VtxBuffer.Size;
+        for (int i = first; i < dl.VtxBuffer.Size; i++) half = half && (dl.VtxBuffer[i].col >> 24) <= 100 && (dl.VtxBuffer[i].col & 0xFFFFFF) == (IM_COL32(10, 20, 30, 0) & 0xFFFFFF);
+        CHECK(half);
+        mapview::g_labelAlpha = 0.5f;
+        { mapview::Fade fd(&dl, 0.5f, true); CHECK(mapview::g_labelAlpha == 1); }
+        CHECK(mapview::g_labelAlpha == 0.5f);
+        mapview::g_labelAlpha = 1;
+        ImGui::EndFrame();
+    }
+    Rig r;
+    char tag; const ImU32 red = mapview::FeatureCol("Red road", &tag);
+    const ImU32 patch = IM_COL32(246, 236, 196, 0), brown = IM_COL32(120, 82, 36, 0);
+    r.st.contours = true;
+    r.Frame(2);
+    const VtxCount red1 = CountRGB(red, 255), patch1 = CountRGB(patch, 215), brown1 = CountRGB(brown, 255);
+    CHECK(red1.full > 0 && patch1.full > 0);
+    // the controls: Layers > OPACITY, click for the next step
+    CHECK(r.Button("Design###opd")); CHECK(r.st.designOpacity == 0.75f);
+    CHECK(r.Button("Design###opd")); CHECK(r.Button("Design###opd")); CHECK(r.st.designOpacity == 0.25f);
+    CHECK(r.Button("Labels###opl")); CHECK(r.Button("Labels###opl")); CHECK(r.Button("Labels###opl")); CHECK(r.st.annotationOpacity == 0.25f);
+    r.Move(ImVec2(2, 2)); r.Frame(2);
+    const VtxCount red2 = CountRGB(red, 255), patch2 = CountRGB(patch, 215);
+    CHECK(red2.full < red1.full / 2);                    // only the legend swatch and the stick card stay solid
+    CHECK(red2.faint > 0);
+    CHECK(patch2.full == 0);                             // no label patch is drawn solid
+    CHECK(r.Button("Ground###opg")); CHECK(r.st.terrainOpacity == 0.75f);
+    r.Move(ImVec2(2, 2)); r.Frame(2);
+    const VtxCount brown3 = CountRGB(brown, 255);
+    CHECK(brown1.full == 0 || brown3.full == 0);         // the ground's index contours, when the rig draws any, are faded
+    r.st.terrainOpacity = r.st.designOpacity = r.st.annotationOpacity = 1;
+    r.Frame(2);
+    CHECK(CountRGB(red, 255).full == red1.full);
+}
+
 static void TestStatusBar() {
     Rig r;
     CHECK(std::string(r.st.statusMode) == "VIEW" && r.st.statusSnap.empty());
@@ -1798,6 +1904,7 @@ int main() {
     TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
     TestLoopRoad();
     TestMapWindow(); TestLegendFold(); TestStatusBar();
+    TestDashClip(); TestShareSteps(); TestOpacity();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

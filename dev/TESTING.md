@@ -1047,3 +1047,27 @@ change to the host's game either way (a guest's radii were only ever local), but
 
 - [ ] OS-1. Repeat MP-1..3 on a dense site and time the overlay after opening, panning and zooming. Check that inputs remain responsive.
 - [ ] OS-2. Check tint and contours at road shoulders, pad edges and overlapping side slopes against the cursor elevation. Repeat with side slopes off.
+
+## Wave 7: map polish (branch `w7/map-polish`; built + rig-tested, not yet tried in game)
+
+- [ ] MP2-1. **Dashes clipped.** Trim a pad (pad max edge) so some triangles are cut, mark a RAMP range, and start a
+      NEW ROAD draft. Zoom in as far as the map goes on a cut edge, a dashed ramp leg and the draft's dashed leg, then
+      pan: the dashes stay put on the ground (they do not slide while panning), the map stays smooth, and nothing is
+      drawn outside the map's sheet. Alignment paths (Curves on) stay dashed yellow at extreme zoom (a very long leg
+      used to vanish).
+- [ ] MP2-2. **HOW TO SHARE names the folders.** File > How to share: it says EXPORT writes `<site>_<date>.dtdesign`
+      into share, FILES opens the mod's files folder `mod_configs\survey_design` (not the mod's own folder), and the
+      grey line at the bottom shows your real folder with share, import, civil3d, site_data. Press FILES: Explorer opens
+      that folder and its README.txt agrees. Export once: the file in share is named `<site>_<date>.dtdesign`. Hover
+      File > Import: the tip names your undo key (rebind undo to check).
+- [ ] MP2-3. **Opacity, design.** With a road, a trimmed pad, Grades, Proposed, C/F lines, Cut / fill and a ramp range
+      on, press Layers > OPACITY > Design 100% three times (75, 50, 25 %): the design's lines, pads, sticks, tint,
+      purple and cut / fill contours, grade bands, road edges, stretches and the ramp range all fade together; the
+      ground contours, the legend and the stick card do not. Right-click the button: back one step.
+- [ ] MP2-4. **Opacity, labels and ground.** Labels 25 %: every label patch (stick names, grades, contour heights,
+      bank %, stretch names), the E / N grid and its numbers, the alignment path, its rings and the bend warnings fade;
+      the legend, the scale bar and the north arrow do not. Ground 25 %: only the brown contours fade (in EDIT they are
+      half that again). Back to 100 %: everything looks as before Wave 7.
+- [ ] MP2-5. **Tools stay solid.** At 25 % on all three: the player arrow, VEHICLE, a dragged stick's ghost and
+      readout, a NEW ROAD / NEW PAD draft, the crosshair and the selection box are drawn solid. Close and reopen the
+      map: the opacities are kept for the session; a game restart puts them back to 100 %.

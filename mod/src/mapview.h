@@ -152,7 +152,7 @@ struct MapInput {
     const char* keyImport = "Ctrl+J";
     const char* keyUndo = "Num0";
     const char* keyRamp = "Num/";                        // "ramp the road" (grade road): named on the RAMP buttons' tips
-    const char* folder = nullptr;                        // null: "<game folder>\mods\survey_design"
+    const char* folder = nullptr;                        // null: "<game folder>\mod_configs\survey_design" (datadir::Root)
     bool have = false;                                   // px, pz are good
     double px = 0, pz = 0;
     float heading = 0; bool headingOk = false;           // compass degrees: 0 = north = -z, 90 = east = +x
@@ -826,6 +826,28 @@ inline bool Outside(const ImVec2& p, const ImVec2& q, const ImVec2& a, const ImV
 }
 inline bool Inside(const ImVec2& p, const ImVec2& a, const ImVec2& b) { return p.x >= a.x && p.x <= b.x && p.y >= a.y && p.y <= b.y; }
 
+// Opacity (Layers > OPACITY): a layer is drawn in full, then the alpha of every vertex it added is scaled at once.
+// Ground layers take terrainOpacity, the design's lines, sticks, surfaces and cut / fill designOpacity, and the
+// annotations (labels, grid, alignment path and rings, findings) annotationOpacity. A label on a ground or design layer
+// takes both: Tag fades by g_labelAlpha, and the layer's Fade fades it again. Tool feedback (the player, VEHICLE, a
+// stick on its way, the pens, the crosshair) and the sheet's furniture (legend, scale, north arrow) stay solid.
+inline float g_labelAlpha = 1;                           // annotationOpacity while the sheet's layers draw; 1 otherwise
+inline void FadeSince(ImDrawList* dl, int first, float alpha) {
+    if (!(alpha < 1)) return;
+    alpha = std::max(alpha, 0.0f);
+    for (int i = std::max(first, 0); i < dl->VtxBuffer.Size; ++i) {
+        ImU32& c = dl->VtxBuffer[i].col;
+        c = (c & ~IM_COL32_A_MASK) | (ImU32(float((c & IM_COL32_A_MASK) >> IM_COL32_A_SHIFT) * alpha + 0.5f) << IM_COL32_A_SHIFT);
+    }
+}
+struct Fade {                                            // a layer's scope: what it draws is faded by alpha at the end
+    ImDrawList* dl; float alpha; int first; float label; bool own;
+    // annotation: the layer is itself annotation, so its labels take alpha once, not twice
+    Fade(ImDrawList* d, float a, bool annotation = false) : dl(d), alpha(a), first(d->VtxBuffer.Size), label(g_labelAlpha), own(annotation) { if (own) g_labelAlpha = 1; }
+    ~Fade() { FadeSince(dl, first, alpha); if (own) g_labelAlpha = label; }
+    Fade(const Fade&) = delete; Fade& operator=(const Fade&) = delete;
+};
+
 // text on a patch of paper; false (nothing drawn) when it would sit on a patch already taken
 inline bool Tag(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, std::vector<ImVec4>& taken, bool always = false) {
     const ImVec2 ts = ImGui::CalcTextSize(s);
@@ -833,8 +855,10 @@ inline bool Tag(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, std::vector<
     const ImVec4 r(p.x - 2, p.y - 1, p.x + ts.x + 2, p.y + ts.y + 1);
     if (!always) for (auto& t : taken) if (r.x < t.z && r.z > t.x && r.y < t.w && r.w > t.y) return false;
     taken.push_back(r);
+    const int first = dl->VtxBuffer.Size;
     dl->AddRectFilled(ImVec2(r.x, r.y), ImVec2(r.z, r.w), IM_COL32(246, 236, 196, 215), 2);
     dl->AddText(p, col, s);
+    FadeSince(dl, first, g_labelAlpha);
     return true;
 }
 
@@ -1276,7 +1300,7 @@ inline float& ToolIndent() { static float v = 0; return v; }
 inline float ToolLabelW() {                                // the label column: as wide as the widest label
     paper::Font f(paper::fBold, paper::kCaps);
     float w = 0;
-    for (const char* t : {"SHARE", "GROUND", "DESIGN", "CUT/FILL", "VEHICLE"}) w = std::max(w, ImGui::CalcTextSize(t).x);
+    for (const char* t : {"SHARE", "GROUND", "DESIGN", "CUT/FILL", "VEHICLE", "OPACITY"}) w = std::max(w, ImGui::CalcTextSize(t).x);
     return std::ceil(w) + 10 * paper::S();
 }
 inline bool Tool(const char* label, bool on, float full, float* used, const char* minW = nullptr, bool newRow = false) {
@@ -1424,15 +1448,28 @@ inline std::string RampName(const stake::Feature* f, uint32_t id) {
     return t;
 }
 
-// a dashed line (the marked ramp: not applied yet)
-inline void Dashed(ImDrawList* dl, ImVec2 p, ImVec2 q, ImU32 col, float w, float dash, float gap) {
+// The dashes of p-q that fall inside the rectangle a-b, each as emit(from, to); returns how many. `start` is how far
+// along the dash pattern p sits (a path dashed across several segments). The line is clipped first, so a long edge at
+// high zoom costs only its visible dashes, and the dashes stay put in the world as the view pans.
+template <class F> inline int DashSpans(ImVec2 p, ImVec2 q, float dash, float gap, float start, ImVec2 a, ImVec2 b, F&& emit) {
     const float dx = q.x - p.x, dy = q.y - p.y, len = std::sqrt(dx * dx + dy * dy);
-    if (!(len > 0.5f)) return;
-    const float ux = dx / len, uy = dy / len;
-    for (float t = 0; t < len; t += dash + gap) {
-        const float e = std::min(len, t + dash);
-        dl->AddLine(ImVec2(p.x + ux * t, p.y + uy * t), ImVec2(p.x + ux * e, p.y + uy * e), col, w);
+    if (!(len > 0.5f) || !(dash > 0.1f) || !(gap >= 0) || !std::isfinite(len)) return 0;
+    ImVec2 c = p, d = q;
+    if (!ClipEdge(c, d, a, b)) return 0;
+    const float ux = dx / len, uy = dy / len, period = dash + gap;
+    const float t0 = std::hypot(c.x - p.x, c.y - p.y), t1 = std::hypot(d.x - p.x, d.y - p.y);
+    int n = 0;
+    for (float t = std::floor((start + t0) / period) * period - start; t < t1; t += period) {
+        const float s = std::max(t, t0), e = std::min(t + dash, t1);
+        if (e > s) { emit(ImVec2(p.x + ux * s, p.y + uy * s), ImVec2(p.x + ux * e, p.y + uy * e)); n++; }
     }
+    return n;
+}
+// a dashed line (the marked ramp: not applied yet), cut to the draw list's clip rectangle (the map's draw area)
+inline void Dashed(ImDrawList* dl, ImVec2 p, ImVec2 q, ImU32 col, float w, float dash, float gap) {
+    ImVec2 a(-1e30f, -1e30f), b(1e30f, 1e30f);
+    if (dl->_ClipRectStack.Size) { a = dl->GetClipRectMin(); b = dl->GetClipRectMax(); a.x -= w; a.y -= w; b.x += w; b.y += w; }
+    DashSpans(p, q, dash, gap, 0, a, b, [&](ImVec2 u, ImVec2 v) { dl->AddLine(u, v, col, w); });
 }
 inline void CheckMark(ImDrawList* dl, ImVec2 c, float r, ImU32 col, float w) {      // a tick
     dl->AddLine(ImVec2(c.x - r * 0.9f, c.y), ImVec2(c.x - r * 0.25f, c.y + r * 0.7f), col, w);
@@ -1711,8 +1748,32 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     if (rect && pen.draft.size() == 2) finish();                  // two opposite corners: that is the pad
 }
 
+// The HOW TO SHARE slip's lines: "#" a heading, "~" a muted note, "" a gap. Every folder and file name here matches
+// datadir.h / OutputRoot and the README.txt the mod writes there: <game>\mod_configs\survey_design\ (not the mod's own
+// folder) with share\ (Ctrl+E writes <site>_<date>.dtdesign), import\, civil3d\ and site_data\.
+inline std::vector<std::string> ShareSteps(const MapInput& in) {
+    const char* dir = in.folder && *in.folder ? in.folder : "<game folder>\\mod_configs\\survey_design";
+    char t[640];
+    std::vector<std::string> v;
+    v.push_back("#SEND YOUR DESIGN");
+    snprintf(t, sizeof t, "1. Press EXPORT (or %s). It writes one file, <site>_<date>.dtdesign, into the share folder.", in.keyExport); v.push_back(t);
+    v.push_back("2. Press FILES to open the mod's files folder (mod_configs\\survey_design), then open share.");
+    v.push_back("3. Send that one .dtdesign file to your friend (Discord, email, USB stick...). You don't need to send the civil3d folder: it is only for CAD.");
+    v.push_back("");
+    v.push_back("#PLANT ONE YOU WERE SENT");
+    v.push_back("1. Press FILES, open import and save the .dtdesign file you got there.");
+    v.push_back("2. Load the same map it was made on, and open this map window.");
+    v.push_back("3. Press IMPORT and find the file (newest first). \"same terrain\" means it was made on this map; \"other terrain\" means it was not.");
+    v.push_back("4. Press PLANT, then PLANT again within 10 s. Only the colours in the file are replaced; your other colours stay.");
+    snprintf(t, sizeof t, "5. Changed your mind? %s undoes the whole import. (%s plants the newest file without the panel.)", in.keyUndo, in.keyImport); v.push_back(t);
+    v.push_back("");
+    snprintf(t, sizeof t, "~The folder: %s (share, import, civil3d, site_data). Keep site_data: it holds the original ground and your per-save files. README.txt there says what each folder holds.", dir); v.push_back(t);
+    return v;
+}
+
 inline int Draw(MapState& st, const MapInput& in, bool* open) {
     st.events.clear();
+    g_labelAlpha = 1;
     if (open && !*open) { LeaveEdit(st); return -1; }
     using namespace paper;
     if (in.site != st.site) { st.Reset(); st.site = in.site; }
@@ -1844,9 +1905,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (Tool("Export", false, full, &used)) st.events.push_back(MapEvent{MapEvent::Export});
                 Tip("Save the sticks (Ctrl+E): a share file in the share folder (send it to another player) and Civil 3D files in the civil3d folder.");
                 if (Tool("Import##imp", st.importOpen, full, &used)) { st.importOpen = !st.importOpen; if (st.importOpen) st.events.push_back(MapEvent{MapEvent::ImportScan}); }
-                Tip("Plant a design another player sent you: lists the .dtdesign files in the import folder (FILES opens it), with the map each was made on. Num0 undoes an import.");
+                { char tt[220]; snprintf(tt, sizeof tt, "Plant a design another player sent you: lists the .dtdesign files in the import folder (FILES opens it), with the map each was made on. %s undoes an import.", in.keyUndo); Tip(tt); }
                 if (Tool("Files", false, full, &used)) st.events.push_back(MapEvent{MapEvent::Folder});
-                Tip("Open the mod's folder in Explorer: share (your exports to send), import (designs you were sent), civil3d (CAD files).");
+                Tip("Open the mod's files folder (mod_configs\\survey_design) in Explorer: share (your exports to send), import (designs you were sent), civil3d (CAD files), site_data (keep it: original ground, per-save files).");
                 if (Tool("How to share##help", st.helpOpen, full, &used)) st.helpOpen = !st.helpOpen;
                 Tip("Step by step: how to send your design to a friend, and how to plant one a friend sent you.");
                 EndToolMenu();
@@ -1926,6 +1987,19 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     Tip("The design vehicle: click for the next one, right-click for the one before (haul truck, dump truck, loader, excavator, "
                         "pickup, dozer). It is saved as the design vehicle setting. Your own sizes there (vehicle wheelbase m and the rest) still "
                         "apply to whichever you pick.");
+                }
+                ToolGroup("OPACITY", full, &used, true);
+                {                                              // 100 / 75 / 50 / 25 %: click for the next, right-click for the one before
+                    struct { const char* name; const char* id; float* v; const char* tip; } rows[3] = {
+                        {"Ground", "###opg", &st.terrainOpacity, "How solid the ground layers are: the brown contours (half again in EDIT). Click: 100 / 75 / 50 / 25 %; right-click goes back."},
+                        {"Design", "###opd", &st.designOpacity, "How solid the design is: its lines, pads, sticks, proposed and cut / fill contours, cut / fill tint, grades, road edges, stretches and the ramp range. Click: 100 / 75 / 50 / 25 %; right-click goes back."},
+                        {"Labels", "###opl", &st.annotationOpacity, "How solid the annotations are: every label, the grid, the alignment path and its rings, and the bend warnings. Labels on the ground or design take both. Click: 100 / 75 / 50 / 25 %; right-click goes back."}};
+                    for (auto& r : rows) {
+                        char lab[40]; snprintf(lab, sizeof lab, "%s %d%%%s", r.name, int(std::lround(map_perf::Opacity(*r.v) * 100)), r.id);
+                        if (Tool(lab, false, full, &used, "Design 100%")) *r.v = map_perf::NextOpacity(*r.v);
+                        else if (ImGui::IsItemHovered() && ImGui::IsMouseReleased(1)) *r.v = map_perf::PrevOpacity(*r.v);
+                        Tip(r.tip);
+                    }
                 }
                 EndToolMenu();
             }
@@ -2354,8 +2428,6 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             ImGui::SetCursorScreenPos(ImVec2(top.x + full - cw, top.y));
             if (paper::Button("Close##help", ImVec2(cw, 0), false, kCaps, std::floor(24 * k))) st.helpOpen = false;
             ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, top.y + 26 * k) + 2 * k));
-            const char* dir = in.folder && *in.folder ? in.folder : "<game folder>\\mod_configs\\survey_design";
-            char t[512];
             BeginSlip("##howto", std::floor(230 * k));
             {
                 auto line = [&](const char* s) {
@@ -2363,23 +2435,16 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 4 * k);
                     ImGui::TextUnformatted(s); ImGui::PopTextWrapPos();
                 };
-                { Font f(fBold, kSmall); ImGui::TextUnformatted("SEND YOUR DESIGN"); }
-                snprintf(t, sizeof t, "1. Press EXPORT (or %s). It writes one file, <map>_<date>.dtdesign, into the share folder.", in.keyExport); line(t);
-                line("2. Press FILES to open the mod's folder, then open share.");
-                line("3. Send that one .dtdesign file to your friend (Discord, email, USB stick...). You don't need to send the civil3d folder: it is only for CAD.");
-                ImGui::Dummy(ImVec2(1, 4 * k));
-                { Font f(fBold, kSmall); ImGui::TextUnformatted("PLANT ONE YOU WERE SENT"); }
-                line("1. Press FILES and save the .dtdesign file you got into the import folder.");
-                line("2. Load the same map it was made on, and open this map window.");
-                line("3. Press IMPORT and find the file (newest first). \"same terrain\" means it was made on this map; \"other terrain\" means it was not.");
-                line("4. Press PLANT, then PLANT again within 10 s. Only the colours in the file are replaced; your other colours stay.");
-                snprintf(t, sizeof t, "5. Changed your mind? %s undoes the whole import. (%s plants the newest file without the panel.)", in.keyUndo, in.keyImport); line(t);
-                ImGui::Dummy(ImVec2(1, 4 * k));
-                snprintf(t, sizeof t, "The folder: %s (share, import, civil3d, site_data).", dir);
-                Font f(fLabel, kSmall);
-                ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 4 * k);
-                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kMuted)); ImGui::TextUnformatted(t); ImGui::PopStyleColor();
-                ImGui::PopTextWrapPos();
+                for (const std::string& ln : ShareSteps(in)) {
+                    if (ln.empty()) ImGui::Dummy(ImVec2(1, 4 * k));
+                    else if (ln[0] == '#') { Font f(fBold, kSmall); ImGui::TextUnformatted(ln.c_str() + 1); }
+                    else if (ln[0] == '~') {
+                        Font f(fLabel, kSmall);
+                        ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 4 * k);
+                        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kMuted)); ImGui::TextUnformatted(ln.c_str() + 1); ImGui::PopStyleColor();
+                        ImGui::PopTextWrapPos();
+                    } else line(ln.c_str());
+                }
             }
             EndSlip();
             if (!st.importOpen) Rule();
@@ -2822,6 +2887,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         dl->AddRectFilled(a, b, IM_COL32(246, 236, 196, 255));
         dl->PushClipRect(a, b, true);
+        const float terrainA = map_perf::Opacity(st.terrainOpacity, st.edit), designA = map_perf::Opacity(st.designOpacity), annA = map_perf::Opacity(st.annotationOpacity);
+        g_labelAlpha = annA;                               // until the tool feedback below (see Fade)
         std::vector<ImVec4> taken;                         // where labels already are
         started = st.timer.Start();
         const int tintFirst = dl->VtxBuffer.Size;
@@ -2849,14 +2916,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
             }
         }
-        const float tintAlpha = map_perf::Opacity(st.designOpacity);
-        for (int i = tintFirst; i < dl->VtxBuffer.Size; ++i) {
-            ImU32& c = dl->VtxBuffer[i].col;
-            c = (c & ~IM_COL32_A_MASK) | (ImU32(float((c & IM_COL32_A_MASK) >> IM_COL32_A_SHIFT) * tintAlpha) << IM_COL32_A_SHIFT);
-        }
+        FadeSince(dl, tintFirst, designA);                 // the tint and the unfinished cells: design
         st.timer.End(started, st.timer.tint);
 
         const double gstep = NiceStep(100 * k / st.ppm);   // E / N grid
+        { Fade fd(dl, annA, true);
         for (double E = std::ceil((view.x0 + in.e0) / gstep) * gstep; E <= view.x1 + in.e0; E += gstep) {
             const float x = std::floor(P(E - in.e0, 0).x);
             dl->AddRectFilled(ImVec2(x, a.y), ImVec2(x + 1, b.y), Col(kInk, 0.16f));
@@ -2865,17 +2929,19 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const float y = std::floor(P(0, in.n0 - N).y);
             dl->AddRectFilled(ImVec2(a.x, y), ImVec2(b.x, y + 1), Col(kInk, 0.16f));
         }
+        }
 
         // contour numbers keep out of each other's way only: stick names, grades and curve tags are drawn later on
         // their own paper patch over them, so a "2.5" never hides a stick's name (R5 went missing on Valley, 2026-12-14)
         std::vector<ImVec4> ctaken;
         started = st.timer.Start();
-        if (st.contours) DrawContours(dl, st.egSegs, P, a, b, IM_COL32(150, 112, 62, int(170 * map_perf::Opacity(st.terrainOpacity, st.edit))), IM_COL32(120, 82, 36, int(255 * map_perf::Opacity(st.terrainOpacity, st.edit))), 1.0f, Px(2), ctaken);
-        if (st.proposed) DrawContours(dl, st.fgSegs, P, a, b, IM_COL32(150, 30, 120, int(210 * map_perf::Opacity(st.designOpacity))), IM_COL32(120, 10, 100, int(255 * map_perf::Opacity(st.designOpacity) * map_perf::Opacity(st.annotationOpacity))), Px(1), Px(2), ctaken);
-        if (st.cfContours) DrawCfContours(dl, st.cfSegs, P, a, b, ctaken);
+        if (st.contours) { Fade fd(dl, terrainA); DrawContours(dl, st.egSegs, P, a, b, IM_COL32(150, 112, 62, 170), IM_COL32(120, 82, 36, 255), 1.0f, Px(2), ctaken); }
+        if (st.proposed) { Fade fd(dl, designA); DrawContours(dl, st.fgSegs, P, a, b, IM_COL32(150, 30, 120, 210), IM_COL32(120, 10, 100, 255), Px(1), Px(2), ctaken); }
+        if (st.cfContours) { Fade fd(dl, designA); DrawCfContours(dl, st.cfSegs, P, a, b, ctaken); }
         st.timer.End(started, st.timer.contours);
 
         if (st.grades && in.design) {                      // GRADES: each leg in its band's colour under the line, its grade beside it
+            Fade fd(dl, designA);
             Font f(fMonoBold, kSmall);
             for (auto& ft : in.design->f) {
                 for (auto& lg : stake::Legs(ft)) {
@@ -2893,6 +2959,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
         if (in.design) {                                   // the design's lines: pads closed, roads as chains
+            Fade fd(dl, designA);
             for (auto& ft : in.design->f) {
                 char tag; const ImU32 col = FeatureCol(ft.name, &tag);
                 const bool dark = col == IM_COL32(40, 40, 40, 255);
@@ -2911,13 +2978,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     cutE.insert(cutE.end(), inner.begin(), inner.end());
                     for (auto& e : cutE) {
                         if (std::binary_search(kept.begin(), kept.end(), e)) continue;
-                        ImVec2 p, q; if (!seg(e, &p, &q) || !ClipEdge(p, q, a, b)) continue;
-                        const float len = std::hypot(q.x - p.x, q.y - p.y), dash = Px(6), gap = Px(5);
-                        for (float t = 0; t < len; t += dash + gap) {
-                            const float t1 = std::min(len, t + dash);
-                            dl->AddLine(ImVec2(p.x + (q.x - p.x) * t / len, p.y + (q.y - p.y) * t / len),
-                                        ImVec2(p.x + (q.x - p.x) * t1 / len, p.y + (q.y - p.y) * t1 / len), Col(col, 0.35f), Px(1.2f));
-                        }
+                        ImVec2 p, q; if (seg(e, &p, &q)) Dashed(dl, p, q, Col(col, 0.35f), Px(1.2f), Px(6), Px(5));
                     }
                     for (int pass = 0; pass < 2; pass++) for (auto& e : outl) {
                         ImVec2 p, q; if (!seg(e, &p, &q)) continue;
@@ -2946,6 +3007,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
 
         if (st.curves && in.aligns) {                      // alignments: dashed yellow path, numbered rings
+            const int annFirst = dl->VtxBuffer.Size; g_labelAlpha = 1;   // annotation, up to the road edges
             const ImU32 yellow = IM_COL32(250, 210, 30, 255);
             const float dash = 7 * k, gap = 5 * k;
             for (auto& al : *in.aligns) {
@@ -2953,18 +3015,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 for (size_t i = 0; i + 1 < al.path.size(); i++) {
                     const ImVec2 p = P(al.path[i].x, al.path[i].z), q = P(al.path[i + 1].x, al.path[i + 1].z);
                     const float len = std::hypot(q.x - p.x, q.y - p.y);
-                    if (!(len > 0.01f) || Outside(p, q, a, b) || len > 1e5f) continue;
-                    for (float s = 0; s < len;) {
-                        const float phase = std::fmod(along + s, dash + gap);
-                        const bool on = phase < dash;
-                        const float to = std::min(len, s + std::max((on ? dash : dash + gap) - phase, 0.5f));
-                        if (on) {
-                            const ImVec2 u(p.x + (q.x - p.x) * s / len, p.y + (q.y - p.y) * s / len), v(p.x + (q.x - p.x) * to / len, p.y + (q.y - p.y) * to / len);
-                            if (!Outside(u, v, a, b)) { dl->AddLine(u, v, Col(kInk, 0.9f), Px(4)); dl->AddLine(u, v, yellow, Px(2)); }
-                        }
-                        s = to;
-                    }
-                    along += len;
+                    if (!(len > 0.01f) || !std::isfinite(len)) continue;
+                    if (!Outside(p, q, a, b))
+                        DashSpans(p, q, dash, gap, std::fmod(along, dash + gap), a, b, [&](ImVec2 u, ImVec2 v) { dl->AddLine(u, v, Col(kInk, 0.9f), Px(4)); dl->AddLine(u, v, yellow, Px(2)); });
+                    along = std::fmod(along + len, dash + gap);
                 }
             }
             Font f(fMonoBold, 11.5f);
@@ -3000,7 +3054,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         Tag(dl, ImVec2(s.x + 14 * k, s.y - 26 * k), kRed, t, taken);
                     }
             }
+            FadeSince(dl, annFirst, annA); g_labelAlpha = annA;
             if (in.banks) {                                // every road's edges; on banked curves the critical stations and an arrow to the high side
+                Fade fd(dl, designA);
                 const ImU32 bk = IM_COL32(170, 70, 20, 255);
                 const bool orig = st.tintOrig && in.original;   // cut / fill against the same ground as the tint
                 const ImU32 rim = Col(kInk, 0.55f);
@@ -3057,14 +3113,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
 
-        if (in.stretches && in.design) for (const auto& stretch : *in.stretches) for (const auto& road : in.design->f) if (!road.pad && road.area==stretch.area) {
+        if (in.stretches && in.design) { Fade fd(dl, designA); for (const auto& stretch : *in.stretches) for (const auto& road : in.design->f) if (!road.pad && road.area==stretch.area) {
             long i0=ramp::Find(road.pts,stretch.fromId), i1=ramp::Find(road.pts,stretch.toId); if(i0<0 || i1<0) continue;
             size_t lo=size_t(std::min(i0,i1)), hi=size_t(std::max(i0,i1)); ImU32 color=stretch.edited?IM_COL32(225,125,25,255):IM_COL32(35,145,65,255); ImVec2 mid(0,0); int count=0;
             for(size_t i=lo;i<hi;i++) { ImVec2 p0=P(road.pts[i].x,road.pts[i].z), p1=P(road.pts[i+1].x,road.pts[i+1].z); if(Outside(p0,p1,a,b)) continue; if(stretch.edited) Dashed(dl,p0,p1,color,Px(4),9*k,6*k); else dl->AddLine(p0,p1,color,Px(4)); mid.x+=p0.x;mid.y+=p0.y;count++; }
             if(count) { mid.x/=count;mid.y/=count; std::string label=stretch.label+(stretch.edited?" (edited since)":""); Tag(dl,mid,color,label.c_str(),taken,true); }
-        }
+        } }
 
         if (const stake::Feature* rf = ramp::Any(st.ramp) ? RampRoad(in, st.ramp) : rvRoad) {   // the ramp range
+            Fade fd(dl, designA);
             const ImU32 rc = kRampMark;
             const bool marked = !rvWhole;
             const long i0 = marked ? ramp::Find(rf->pts, st.ramp.from) : long(0), i1 = marked ? ramp::Find(rf->pts, st.ramp.to) : long(rf->pts.size()) - 1;
@@ -3114,6 +3171,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
 
         if (in.design) {                                   // the sticks, numbered as the game numbers them
+            Fade fd(dl, designA);
             Font f(fMonoBold, kSmall);
             for (int pass = 0; pass < 2; pass++) {         // the selected and hovered labels get their room first
                 size_t idx = 0;
@@ -3140,6 +3198,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
 
+        g_labelAlpha = 1;                                  // from here on: tool feedback and the sheet's furniture, solid
         if (in.have) {                                     // the player and where they look
             const ImVec2 s = P(in.px, in.pz);
             if (in.headingOk) {
@@ -3281,6 +3340,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
 
         {                                                  // grid labels
+            Fade fd(dl, annA, true);
             Font f(fMono, 12.0f);
             char t[32];
             const char* const fmt = gstep < 1 ? "%c %.1f" : "%c %.0f";
