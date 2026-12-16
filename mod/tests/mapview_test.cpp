@@ -1230,12 +1230,120 @@ static void TestLegendLocks() {
     CHECK(r.st.legendLocked == ((1u << 1) | (1u << 5)));
     CHECK(r.st.legend[1].z > r.st.legend[1].x && r.st.legend[5].z > r.st.legend[5].x);
     CHECK(r.st.legend[0].z > r.st.legend[0].x);            // Red still listed, not locked
-    const ImVec4 L = r.st.legend[5];                       // right-click Purple's name: unlock asked for
+    const ImVec4 L = r.st.legend[5];                       // right-click Purple's name: its menu, Unlock asked for
     r.Clear(); r.Click(1, ImVec2(L.z - 12, (L.y + L.w) * 0.5f));
+    CHECK(Popup() && r.st.colMenu == 5 && r.Count(MapEvent::LockColour) == 0);   // (Wave 7 D: a menu, no direct toggle)
+    CHECK(PressIn(r, Popup(), "Unlock Purple##dmL"));
     size_t n = 0; for (auto& e : r.log) if (e.kind == MapEvent::LockColour && e.area == 5) n++;
     CHECK(n == 1);
     r.in.locked = 0; r.Frame(2);                           // unlocked: Purple leaves the legend again
     CHECK(r.st.legendLocked == 0 && r.st.legend[5].z <= r.st.legend[5].x);
+}
+
+static void StartPen(Rig& r, const char* button);
+// ---- Wave 7 D: the design manager (the legend is the list; right-click a row's name for the colour menu)
+static bool OpenColourMenu(Rig& r, int area) {
+    const ImVec4 L = r.st.legend[area];
+    if (!(L.z > L.x)) return false;
+    r.Click(1, ImVec2(L.z - 12, (L.y + L.w) * 0.5f));
+    return Popup() && r.st.colMenu == area;
+}
+static size_t CountKind(Rig& r, MapEvent::Kind k, int area) { size_t n = 0; for (auto& e : r.log) if (e.kind == k && e.area == area) n++; return n; }
+// DM-1: names in the legend rows (a named empty colour is listed too)
+static void TestDmNames() {
+    mapview::Group g; g.sticks = 3; g.roads = 1;
+    CHECK(mapview::LegendLabel(0, g, false, false, nullptr, "North haul") == "Red \"North haul\" road  3");
+    CHECK(mapview::LegendLabel(0, g, true, true, nullptr, "N", true) == "Red \"N\" road  3  (map off)  (hidden)  LOCKED");
+    CHECK(mapview::LegendLabel(0, g, false, false, nullptr, "", false) == "Red road  3");
+    CHECK(mapview::LegendShows(mapview::Group{}, false, true));
+    Rig r; r.Left();
+    CHECK(!(r.st.legend[6].z > r.st.legend[6].x));        // Pink: no sticks, no name: not listed
+    r.in.names[6] = "Future pad"; r.in.names[0] = "North haul"; r.Frame(2);
+    CHECK(r.st.legend[6].z > r.st.legend[6].x && r.st.legend[0].z > r.st.legend[0].x);
+}
+// DM-2: Rename... types a name (Enter keeps it); CLEAR NAME sends an empty one
+static void TestDmRename() {
+    Rig r; r.Left(); r.Clear();
+    CHECK(OpenColourMenu(r, 0));
+    CHECK(PressIn(r, Popup(), "Rename...##dmR") && Popup() && r.st.colRename);
+    r.Frame(2);
+    ImGui::GetIO().AddInputCharactersUTF8("  North   haul "); r.Frame(2);
+    r.Press(ImGuiKey_Enter); r.Frame(2);
+    const MapEvent* e = nullptr; for (auto& x : r.log) if (x.kind == MapEvent::NameColour) e = &x;
+    CHECK(e && e->area == 0 && e->name == "North haul");
+    CHECK(!Popup() && !r.st.colRename);
+    r.in.names[0] = "North haul"; r.Frame(2); r.Clear();
+    CHECK(OpenColourMenu(r, 0));
+    CHECK(PressIn(r, Popup(), "Rename...##dmR"));
+    CHECK(std::string(r.st.colName) == "North haul");      // the box starts from the name it has
+    CHECK(PressIn(r, Popup(), "Clear name##dmC"));
+    e = nullptr; for (auto& x : r.log) if (x.kind == MapEvent::NameColour) e = &x;
+    CHECK(e && e->area == 0 && e->name.empty());
+}
+// DM-3: Select all (edit): the colour's sticks become the selection and the active colour; refused for a locked colour
+static void TestDmSelectAll() {
+    {
+    Rig r; r.Left(); r.in.selected = size_t(-1); r.Frame(); r.Clear();
+    CHECK(OpenColourMenu(r, 0));
+    CHECK(PressIn(r, Popup(), "Select all 3 sticks (edit)##dmE"));
+    CHECK(Same(r.st.multi, {StickRef{0, 1}, StickRef{0, 2}, StickRef{0, 3}}) && r.Count(MapEvent::Select) == 1 && r.st.addColour == 0);
+    }
+    Rig l; l.Left(); l.in.locked = 1u; l.in.selected = size_t(-1); l.Frame(2); l.Clear();
+    CHECK(OpenColourMenu(l, 0));
+    PressIn(l, Popup(), "Select all 3 sticks (edit)##dmE");   // greyed out: a click does nothing
+    CHECK(l.st.multi.empty() && l.Count(MapEvent::Select) == 0 && l.st.addColour != 0);
+}
+// DM-4: Zoom to
+static void TestDmZoom() {
+    Rig r; r.Left();
+    const double cz = r.st.cz;
+    CHECK(OpenColourMenu(r, 1));
+    CHECK(PressIn(r, Popup(), "Zoom to Blue##dmZ"));
+    r.Frame(2);
+    CHECK(r.st.cz > cz + 4 && !r.st.follow);               // blue runs along z = 20
+}
+// DM-5: Hide on the map: not drawn, not picked, not box-selected, not snapped to; the selection leaves it; shown again
+static void TestDmHide() {
+    Rig r; r.Left(); r.in.selected = 0; r.Frame(2); r.Clear();   // red 1 selected
+    CHECK(OpenColourMenu(r, 0));
+    CHECK(PressIn(r, Popup(), "Hide on the map##dmM"));
+    CHECK(r.st.mapHide == 1u);
+    bool none = false; for (auto& e : r.log) if (e.kind == MapEvent::Select && e.stake == size_t(-1)) none = true;
+    CHECK(none);                                           // the selected red stick: selected none
+    r.Frame(2); r.Clear();
+    r.Click(0, r.Px(20, 0));                               // red 2's place: nothing to pick (a click on empty map)
+    for (auto& e : r.log) CHECK(!(e.kind == MapEvent::Select && e.stake == 1));
+    r.Clear();
+    r.Shift(true); r.Drag(0, r.Px(-5, -5), r.Px(45, 25)); r.Shift(false);   // a box round everything: blue only
+    CHECK(Same(r.st.multi, {StickRef{1, 1}, StickRef{1, 2}}));
+    CHECK(r.st.legend[0].z > r.st.legend[0].x);           // the row stays, to show it again
+    mapview::Group g; g.sticks = 3; g.roads = 1;
+    // the snaps: NEW ROAD near red's centreline finds only the cursor point
+    r.st.multi.clear(); r.in.selected = size_t(-1); r.Frame();
+    StartPen(r, "New road##pen1");
+    r.Click(0, r.Px(5, 8));
+    r.Move(r.Px(14, 1.5));
+    CHECK(r.st.pen.cands.size() == 1 && r.st.pen.cands[0].kind == dtools::SnapKind::Free);
+    r.Press(ImGuiKey_Escape); r.Press(ImGuiKey_Escape); r.Frame(2);
+    CHECK(r.st.pen.kind == 0);
+    CHECK(OpenColourMenu(r, 0));
+    CHECK(PressIn(r, Popup(), "Show on the map##dmM") && r.st.mapHide == 0);
+    r.Frame(2); r.Clear();
+    r.Click(0, r.Px(20, 0));
+    bool picked = false; for (auto& e : r.log) if (e.kind == MapEvent::Select && e.stake == 1) picked = true;
+    CHECK(picked);
+    r.st.mapHide = 1; r.st.Reset(); CHECK(r.st.mapHide == 0);   // another site: nothing hidden
+}
+// DM-6: hide in the world and lock / unlock from the menu (the existing World / LockColour events)
+static void TestDmWorldLock() {
+    Rig r; r.Left(); r.Clear();
+    CHECK(OpenColourMenu(r, 1));
+    CHECK(PressIn(r, Popup(), "Hide in the world##dmW") && CountKind(r, MapEvent::World, 1) == 1);
+    r.in.worldHide = 2; r.Frame(2);
+    CHECK(OpenColourMenu(r, 1));
+    CHECK(PressIn(r, Popup(), "Show in the world##dmW") && CountKind(r, MapEvent::World, 1) == 2);
+    CHECK(OpenColourMenu(r, 1));
+    CHECK(PressIn(r, Popup(), "Lock Blue (stops edits)##dmL") && CountKind(r, MapEvent::LockColour, 1) == 1);
 }
 
 static void TestUndoRedo() {
@@ -1899,6 +2007,7 @@ int main() {
     TestStickMenu(); TestMenuVehicle(); TestLockedStickMenu(); TestRampClickLocked();
     TestSelectionPanel(); TestPanelLocked();
     TestLegendZoom(); TestLegendLocks();
+    TestDmNames(); TestDmRename(); TestDmSelectAll(); TestDmZoom(); TestDmHide(); TestDmWorldLock(); 
     TestUndoRedo();
     TestRampPreview();
     TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();

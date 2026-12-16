@@ -258,6 +258,13 @@ static void TestSnaps() {
     CHECK(s && s->valid && s->nudged && Near(s->y, 12) && s->label == "Red road, stick 3" && s->area == 0);
     CHECK(!Find(v, SnapKind::Stick));
     CHECK(v[0].kind == SnapKind::Endpoint);
+    {   // Wave 7 D (DM-5): a colour hidden on the map gives no snaps; the gap still counts its sticks
+        SnapCtx h = c; h.hidden = 1u << d.f[0].area;
+        auto hv = FindSnaps(h, 20.2, 0.1);
+        CHECK(!Find(hv, SnapKind::Stick) && !Find(hv, SnapKind::Centreline) && hv.back().kind == SnapKind::Free);
+        CHECK(!hv.back().valid);                                             // the cursor point is still too near red 2
+        h.hidden = 0; CHECK(Find(FindSnaps(h, 20.3, 1), SnapKind::Stick));
+    }
     // a curve ring (from an alignment)
     std::vector<align::Alignment> al(1);
     al[0].area = 0; al[0].name = "Red road"; al[0].rings.push_back({{22, -8, 10.5}, 1, "own"});
