@@ -3017,8 +3017,8 @@ static void EgSaveAsync(const eg::Grid& gr) {
     saveio::Job j; j.kind = saveio::Kind::Task; j.path = file;
     j.run = [grid, file, idFile, sourceAbs, now0, note](std::string* err) {
         if (!EnsureParent(W(file))) { *err = LastErr("cannot make the folder"); return false; }
+        EgId id = now0; id.hash = FileHashRaw(sourceAbs);     // W6-5: hash the map first, so the id follows the snapshot at once
         if (!eg::Save(*grid, file, err)) return false;
-        EgId id = now0; id.hash = FileHashRaw(sourceAbs);
         if (!(id.source.empty() && id.map.empty())) {
             saveio::Job w; w.kind = saveio::Kind::Write; w.path = idFile; w.data = EgIdText(id); w.carryCrLf = true;
             if (!ExecIo(w, err)) return false;
