@@ -293,7 +293,11 @@ inline Built ParallelOffset(const std::vector<PlantPoint>& line, double off, dou
         out.push_back(q);
     }
     if (closed && out.size() > 1 && std::hypot(out.front().x - out.back().x, out.front().z - out.back().z) < minGap) out.pop_back();
-    if (out.size() < (closed ? 3u : 2u)) { r.why = "The offset road collapses to under 2 sticks (the road bends too tightly for that offset)."; return r; }
+    if (out.size() < (closed ? 3u : 2u)) {
+        r.why = closed ? "The offset loop collapses to too few sticks (a loop needs 3; the road bends too tightly for that offset)."
+                       : "The offset road collapses to under 2 sticks (the road bends too tightly for that offset).";
+        return r;
+    }
     r.ok = true; r.pts = out;
     return r;
 }

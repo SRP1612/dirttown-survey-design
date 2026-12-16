@@ -145,6 +145,9 @@ static void TestRoad() {
     CHECK(b.ok && Near(b.pts[0].z, -4) && Near(b.pts[1].x, 16) && Near(b.pts[1].z, -4) && Near(b.pts[2].x, 16));
     CHECK(!ParallelOffset(north, 0.1, 0.5).ok);                              // smaller than the gap
     CHECK(!ParallelOffset({{0, 0, 1}}, 5, 0.5).ok);
+    b = ParallelOffset({{0, 0, 1}, {0, 0, 1}, {0, 0, 1}}, 5, 5, true);     // W6-9: a loop says it needs 3 sticks
+    CHECK(!b.ok && b.why.find("a loop needs 3") != std::string::npos);
+    CHECK(ParallelOffset({{0, 0, 1}, {1, 0, 1}}, 5, 5).why.find("under 2 sticks") != std::string::npos);
     // a tight inside bend collapses points within the gap of the one before
     std::vector<PlantPoint> tight = {{0, 0, 1}, {1, 0, 1}, {1.2, 0.8, 1}, {1.2, 1.6, 1}};
     b = ParallelOffset(tight, 3, 0.5);
