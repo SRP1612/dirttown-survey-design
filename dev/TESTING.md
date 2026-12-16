@@ -1142,3 +1142,11 @@ The mod's pad triangulation (map, volumes, bake check) now inserts the sticks so
       is not known; record which).
 - [ ] PO-4. (Only if a dev tool for it exists by then; none does yet.) Read the game's pad cache +0x00 (triangles,
       indices into the area's stick vector) for the PO-1 / PO-2 pads and compare with the mod's triangles.
+
+## Undo of NEW ROAD, and the bank advisory (w9/undo-bank)
+
+- **UB-1** Plant a Red stick by hand, raise it, then draw NEW ROAD in another colour; Num0 (undo) once removes only the road and the stick keeps its raised height; undo again lowers it. (Video review 6: a NEW ROAD only goes into an EMPTY colour, so it can never have included an older stick.)
+- **UB-2** Plant a stick, pick it up in the game itself (not the mod), then undo its Height step: "no longer there" is the expected message, not a bug.
+- **UB-3** Make a bend (R 30), set its bank to 20 % (Ctrl+Num9). CHECK DESIGN lists an Advisory "Red stick N (Red road): bank 20.0% is over the advisory limit 10.0%", and clicking it selects that stick.
+- **UB-4** Set that bank to 10 % or less: the advisory goes away (the list refreshes without reopening). Auto bank from a design speed counts too.
+- **UB-5** A straight road, or a bend at 0 % bank, shows no bank advisory.

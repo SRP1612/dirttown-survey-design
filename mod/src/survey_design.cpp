@@ -4376,6 +4376,7 @@ static const validate::Report* ValidationReport() {
     uint64_t h = DesignSig();
     auto mix = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)p)[i]; h *= 1099511628211ull; } };
     mix(&minGap, 8); mix(&vMin, 8); mix(&g_grades.okPct, 8); mix(&g_grades.maxPct, 8); mix(&g_curveR, 8); mix(&g_curves, 1);
+    mix(&g_bankPct, 8); mix(&g_speed, 8); mix(&g_eMax, 8); for (auto& [k, v] : g_bankE) { mix(&k, 8); mix(&v, 8); }
     for (auto& ft : g_design.f) { mix(&ft.area, sizeof ft.area); for (auto& q : ft.pts) { mix(&q.id, sizeof q.id); mix(&q.r, 8); } }
     for (auto& a : g_align) for (auto& b : a.bends) { mix(&b.R, 8); mix(&b.n, sizeof b.n); mix(&b.st, sizeof b.st); }
     if (g_validationOk && h == g_validationSig) return &g_validation;
@@ -4387,6 +4388,13 @@ static const validate::Report* ValidationReport() {
         const stake::P& q = g_design.f[f].pts[p];
         for (auto& a : g_align) if (a.feature == f) for (auto& b : a.bends)
             if (b.n == q.n && b.st != align::Straight) return b.fitR;     // too tight / too sharp bends too: their fitting radius
+        return 0.0;
+    };
+    vi.bendBank = [](size_t f, size_t p) {                         // the same bank the blades follow, per bend
+        if (f >= g_design.f.size() || p >= g_design.f[f].pts.size() || g_design.f[f].pad) return 0.0;
+        const stake::P& q = g_design.f[f].pts[p];
+        for (auto& a : g_align) if (a.feature == f) for (auto& b : a.bends)
+            if (b.n == q.n && b.st != align::Straight) return BendBank(g_design.f[f].area, f, b.pi, b.R);
         return 0.0;
     };
     g_validation = validate::Check(vi); g_validationSig = h; g_validationOk = true;
