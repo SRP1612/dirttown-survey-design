@@ -168,6 +168,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <ul class="pts">
         <li><b>See the road from the side</b>Select a road stick and open Profile. Drag a marker up or down to adjust the height.</li>
         <li><b>Check tight turns and steep grades</b>Set the radius and bank for each bend. Check Design flags steep sections and banks over 10% for review.</li>
+        <li><b>Set an exact bank</b>Select a bend, type 0 to 30 in BANK % and press <kbd>Enter</kbd>. The buttons adjust it by half a percentage point.</li>
         <li><b>Follow the curve from the cab</b>With blade following enabled, Hold grade follows the arc and bank. <kbd>Num+</kbd> toggles it.</li>
       </ul>
     </div>
@@ -175,6 +176,14 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <figure>
         <img src="images/road_draft.jpg" alt="Red road draft with a dashed preview from the last bend to the pointer" width="920" height="520" loading="lazy">
         <figcaption class="cap">The next 9.51 m of road would drop at a 10.1% grade.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/bank_limit.png" alt="Red 5 selected with BANK % at 30 and both half-point buttons visible" width="960" height="460" loading="lazy">
+        <figcaption class="cap">Red 5 at the 30% limit. Check Design flags banks over 10% for review.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/grade_transition.png" alt="Grade radius set to 30 and Max grade length set to 6 in Roads and Banking" width="700" height="150" loading="lazy">
+        <figcaption class="cap">Experimental smoothing rounds crests and dips for Hold grade and the grid. The defaults use a 30 m radius and cap the transition at 6 m. The profile still shows the stick grades.</figcaption>
       </figure>
       <figure>
         <img src="images/road_profile.jpg" alt="Side view of a proposed road rising above the original ground before a steep descent" width="910" height="257" loading="lazy">

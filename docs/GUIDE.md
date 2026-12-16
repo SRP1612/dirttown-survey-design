@@ -937,6 +937,12 @@ Each bend takes the first of these that applies. The slip says which one (`set`,
   side (a bend)`.
 - Release **Shift** before using the bank keys. Check the displayed bank after each press. Without **Ctrl**, **Num9** and **Num3** select stakes.
 
+![Red 5 with 12.75 in BANK % and the half-point buttons below. The map rounds the label to 12.8%.](images/bank_entry.png)
+
+Check **BANK %** for the exact value. The map label rounds 12.75% to 12.8%.
+
+![Red 5 at the 30% limit. The survey slip shows a 90 cm rise at the outside edge of the 6 m road.](images/bank_world_30.jpg)
+
 The bank readout gives each edge's height relative to the centreline to the nearest tenth of a centimetre. On a 6 m wide road each edge is 3 m from the centre. At 1.5% bank, the outside edge rises **4.5 cm** and the inside edge drops **4.5 cm**.
 
 #### Auto bank from a design speed
@@ -1107,6 +1113,8 @@ fitted curve**, they follow the mod's surface instead: along the arcs, with each
 | **Grade grid / contours** | Show on-grade along the arc |
 
 Grade breaks on straight and curved roads also get a vertical curve with live sticks and road curves enabled. Under Roads &amp; Banking, Grade radius (0 to 200 m, default 30) sets how gradually the grade changes. Max grade length (0 to 30 m, default 6) caps the full transition. A 10 percentage point change takes 3 m at the default radius. Short segments shorten the curve to prevent overlap. Set either value to zero to disable smoothing. The hold and grid target sits below a crest or above a dip. Stick heights, design profiles and pads stay unchanged.
+
+![Roads and Banking settings with Grade radius at 30 m and Max grade length at 6 m. Hover over Grade radius for its range.](images/grade_transition.png)
 
 ![FOLLOWING CURVES confirms the blade is tracking the curve. HERE reads ON GRADE and CROSS shows a 10% rise to the west.](images/curves_indicator_slip.png)
 

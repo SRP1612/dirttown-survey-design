@@ -242,6 +242,26 @@ shows = ["road", "draw", "preview"]
 build = "25c710534b58"
 
 [[image]]
+file  = "docs/images/bank_entry.png"
+shows = ["bank", "bend"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/bank_limit.png"
+shows = ["bank", "bend"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/bank_world_30.jpg"
+shows = ["bank", "overlay"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/grade_transition.png"
+shows = ["grade", "smoothing"]
+build = "25c710534b58"
+
+[[image]]
 file  = "docs/images/road_profile.jpg"
 shows = ["road", "profile", "grade"]
 build = "25c710534b58"
