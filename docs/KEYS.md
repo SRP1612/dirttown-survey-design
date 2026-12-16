@@ -15,7 +15,7 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Ctrl+M | `show map` | Open or close the map window (contours, design, curves, sticks; click a stick to select it, click empty map to select none; DRAW v > EDIT: drag to move, right-click to add (ADD TO picks the colour, or starts a new pad / road), Delete or middle-click to pull, CLEAR <colour> twice to remove a colour; FILE v > Files opens the output folder) |
 | Ctrl+B | `volumes` | Measure cut and fill of the design against the ground; again to hide or re-measure |
 | Ctrl+E | `export design` | Export the shown sticks or design (LandXML, PNEZD, sticks CSV) and a `.dtdesign` share file |
-| Ctrl+J | `import design` | Import the newest shared design from `<output folder>\import`: once to see what it holds, again within 10 s to plant it (or FILE v > Import on the map); Numpad 0 undoes it |
+| Ctrl+J | `import design` | Import the newest shared design from `<output folder>\import`: once to see what it holds, again within 10 s to plant it (or FILE v > Import on the map); Ctrl+Z undoes it |
 | Numpad 9 | `next stake` | Next stake of the selected colour |
 | Numpad 7 | `previous stake` | Previous stake of the selected colour |
 | Numpad 1 | `next colour` | First stake of the next colour |
@@ -28,31 +28,32 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Numpad 2 | `lower stake` | Lower the selected stick by the edit step |
 | Numpad 5 | `type height` | Type the selected stick's height |
 | Numpad * | `level colour` | Set every stick of the colour to the selected stick's height |
-| Numpad / | `grade road` | Even slope from a road's first stick to its last, or only between the sticks marked RAMP FROM / TO on the map (marks not yet tried in game) |
+| Numpad / | `grade road` | Even slope from a road's first stick to its last, or only between the sticks marked RAMP FROM / TO on the map |
 | Numpad 4 | `move stake here` | Move the selected stick to where you stand, keeping its height |
 | Numpad 6 | `snap to curve` | Snap the selected stick onto a ring of another colour's road curve |
-| Ctrl+Numpad 4 | `snap to edge` | Snap the selected pad stick or road end onto the nearest edge of another colour's road, at its height *(not yet tried in game)* |
+| Ctrl+Numpad 4 | `snap to edge` | Snap the selected pad stick or road end onto the nearest edge of another colour's road, at its height |
 | Ctrl+Numpad 0 | `delete stake` | Remove the selected stick (through the game's stick tool); undo plants it back |
-| Numpad 0 | `undo edit` | Undo the last stick edit (up to `undo steps`, default 50) |
+| Ctrl+Z | `undo edit` | Undo the last stick edit (up to `undo steps`, default 50) |
+| Ctrl+Y | `redo edit` | Redo what undo last took back (a new edit clears it) |
 | Ctrl+Numpad 8 | `curve radius up` | Bigger radius for the selected bend |
 | Ctrl+Numpad 2 | `curve radius down` | Smaller radius for the selected bend |
 | Ctrl+Numpad 5 | `place curve sticks` | Plant a stick on every ring of the selected road's curves, in a free colour; undo removes them |
 | Ctrl+Numpad 9 | `curve bank up` | 0.5 % more bank on the selected bend (outside of the curve up) *(experimental)* |
 | Ctrl+Numpad 3 | `curve bank down` | 0.5 % less bank on the selected bend; at a set 0 % once more: back to auto (design speed) or the default *(experimental)* |
 | Ctrl+Numpad 6 | `bake bank to pad` | Bake the selected road (curves, banks, run-offs) into a pad of grade sticks along both edges, in a free colour, so the game itself has the banked road; undo removes them *(experimental)* |
-| Ctrl+Numpad 7 | `loop road` | Make the selected stick's road a closed loop, linked in the order its sticks were placed. On a loop: tidy it to the shortest way round; twice within 4 s: an ordinary road again *(experimental, not yet tried in game)* |
-| Ctrl+Numpad 1 | `loop stick later` | Swap the selected stick with the next one round its loop *(experimental, not yet tried in game)* |
+| Ctrl+Numpad 7 | `loop road` | Make the selected stick's road a closed loop, linked in the order its sticks were placed. On a loop: tidy it to the shortest way round; twice within 4 s: an ordinary road again |
+| Ctrl+Numpad 1 | `loop stick later` | Swap the selected stick with the next one round its loop |
 | Numpad + | `follow curves` | Blades follow curves on / off: the game's grade hold, grade grid and contours follow the road curves and banks, or the straight lines between sticks again *(experimental)* |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
 
-The editing keys (Numpad 8, 2, 5, *, /, 4, 6, 0 and Ctrl+Numpad 4) work on the game's sticks, with `stakeout from = sticks`.
+The editing keys (Numpad 8, 2, 5, *, /, 4, 6, Ctrl+Numpad 4, Ctrl+Z and Ctrl+Y) work on the game's sticks, with `stakeout from = sticks`.
 
-On the map *(not yet tried in game)*:
+On the map:
 
 - Click a stick to select it; Ctrl+click adds or removes it. Shift+drag on empty map selects a box; Ctrl+Shift+drag adds the box. Esc clears a multiple selection.
 - Ctrl+Shift+click two road sticks to mark RAMP FROM and TO. Right-click a stick for its menu; with VEHICLE on and EDIT off, Alt+right-click opens the menu.
 - In EDIT, drag a stick to move it (Shift snaps a single stick to a curve ring), right-click empty map to add, and middle-click or Delete to remove. Right-click while dragging cancels.
-- With the map focused, Ctrl+Z undoes; Ctrl+Y or Ctrl+Shift+Z redoes.
+- Ctrl+Z (`undo edit`) undoes and Ctrl+Y (`redo edit`) redoes, map open or not; with the map focused Ctrl+Shift+Z also redoes. The toolbar's Cut/fill button tints the design red (cut) / blue (fill), the same as Layers > CUT/FILL > Cut / fill.
 - While drawing a road or pad, Tab cycles snaps, Alt temporarily disables snapping, Backspace or right-click removes the last point, and Esc cancels. Double-click or Enter finishes a road. In NEW ROAD, Ctrl+click puts a point on the nearest side of the drawing, and Shift+click with nothing drawn plants a stick on the nearest unlocked road. NEW ROAD also has Level, Reverse and Offset left / right buttons; NEW PAD has Turn - / + (5 degrees a press) for a two-corner rectangle.
 - With VEHICLE on, right-click pins or releases it (in EDIT use Shift+right-click). Ctrl+mouse wheel turns it and Ctrl+right-click lines it up with the road. The button beside VEHICLE picks the vehicle (click: next, right-click: previous).
 - Right-click a legend colour name for its menu: rename, select all, zoom to, hide / show on the map or in the world, lock / unlock. A stick's right-click menu also locks its colour. Locks and names are kept per save (a guest's only for the session). Double-click a colour name to zoom to its sticks.

@@ -63,7 +63,6 @@ ul.pts{list-style:none;padding:0;margin:16px 0 0}
 ul.pts li{padding:10px 0;border-top:1px solid var(--line)}
 ul.pts li b{display:block}
 .cap{font-size:14px;color:var(--mute);margin-top:8px}
-.note{display:inline-block;font-size:13px;font-weight:600;color:var(--clay);border:1px solid currentColor;border-radius:99px;padding:1px 9px;margin-left:6px;vertical-align:1px}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:14px;align-items:start}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:22px;counter-reset:s}
 .steps div{border-top:4px solid var(--clay);padding-top:12px}
@@ -77,6 +76,8 @@ ul.pts li b{display:block}
 .pro{background:var(--soil);color:#f5efe6}
 .pro .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:28px 48px}
 .pro p{color:#e2d7c8}
+.pro a{color:var(--yellow)}
+.pro p{overflow-wrap:anywhere}
 .pro .num{color:var(--yellow)}
 footer{padding-block:28px;font-size:14px;color:var(--mute)}
 @media(max-width:860px){.hero .wrap,.feat .wrap,.feat.flip .wrap{grid-template-columns:minmax(0,1fr)}.feat.flip .txt{order:0}}
@@ -93,6 +94,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <p class="lede">A free mod for Dirt Town that turns grade sticks into a full site-planning kit: smooth banked roads, a live topo map you edit with the mouse, cut and fill right under your blade, and designs you can hand to a friend.</p>
       <div class="btns">
         <a class="btn main" href="https://www.nexusmods.com/dirttown/mods/397">Download on Nexus Mods</a>
+        <a class="btn" href="GUIDE.html">Illustrated guide</a>
         <a class="btn" href="https://github.com/SRP1612/dirttown-survey-design">Source on GitHub</a>
       </div>
     </div>
@@ -106,7 +108,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <section class="facts band" aria-label="At a glance">
   <div class="wrap">
     <div><b>Free and open source</b><span>MIT licence, full source on GitHub</span></div>
-    <div><b>Mod Loader 4.0.1</b><span>The one requirement besides the game</span></div>
+    <div><b>Mod Loader 4.0.5</b><span>The one requirement besides the game</span></div>
     <div><b>Dirt Town 0.2.0</b><span>Build 25c710534b58 (Dec 13 update)</span></div>
     <div><b>Illustrated guide</b><span>PDF manual and key card in the zip</span></div>
   </div>
@@ -127,8 +129,8 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <ul class="pts">
         <li><b>A radius for every bend</b><kbd>Ctrl+Num8</kbd> / <kbd>Ctrl+Num2</kbd>. Numbered rings show where sticks go.</li>
         <li><b>Banks up to 12 %</b><kbd>Ctrl+Num9</kbd> / <kbd>Ctrl+Num3</kbd>, or set a design speed and every bend banks itself.</li>
-        <li><b>Blades follow curves</b><kbd>Num+</kbd>, then the game's own Hold grade follows the arc and the bank.<span class="note">experimental</span></li>
-        <li><b>Bake for everyone</b><kbd>Ctrl+Num6</kbd> turns a banked road into ordinary grade sticks that work without the mod.<span class="note">in testing</span></li>
+        <li><b>Blades follow curves</b><kbd>Num+</kbd>, then the game's own Hold grade follows the arc and the bank.</li>
+        <li><b>Bake for everyone</b><kbd>Ctrl+Num6</kbd> turns a banked road into ordinary grade sticks that work without the mod.</li>
       </ul>
     </div>
     <figure style="margin:0">
@@ -146,7 +148,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <p>Press <kbd>Ctrl+M</kbd> for a contour map of the site. Turn on EDIT and lay out pads and roads with the mouse, in any of the 8 stick colours.</p>
       <ul class="pts">
         <li><b>Mouse editing</b>Drag to move, right-click to add, middle-click to delete.</li>
-        <li><b>Heights in one key</b>Raise or lower with <kbd>Num8</kbd> / <kbd>Num2</kbd>, type an exact height with <kbd>Num5</kbd>, level a pad with <kbd>Num*</kbd>, ramp a road evenly with <kbd>Num/</kbd>.</li>
+        <li><b>Heights in one key</b>Raise or lower with <kbd>Num8</kbd> / <kbd>Num2</kbd>, type an exact height with <kbd>Num5</kbd>, press Enter, then level a pad with <kbd>Num*</kbd>, ramp a road evenly with <kbd>Num/</kbd>.</li>
         <li><b>50 steps of undo</b><kbd>Num0</kbd>. Every edit goes through the game's own stick tool.</li>
       </ul>
     </div>
@@ -201,7 +203,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <p><kbd>Ctrl+E</kbd> saves your pads, roads, curve radii and banks as a <code>.dtdesign</code> file. A friend drops it in the import folder, opens <kbd>Ctrl+J</kbd>, checks the terrain match and presses PLANT. One undo takes it all back.</p>
       <ul class="pts">
         <li><b>Terrain check</b>The list says whether each file was made on the same ground as your map.</li>
-        <li><b>Co-op colour owners</b><kbd>Ctrl+G</kbd> lets the host lock each stick colour to everyone, the host, or chosen players. Only the host needs the mod.<span class="note">in testing</span></li>
+        <li><b>Co-op colour owners</b><kbd>Ctrl+G</kbd> lets the host lock each stick colour to everyone, the host, or chosen players. Only the host needs the mod.</li>
       </ul>
     </div>
     <figure style="margin:0">
@@ -215,9 +217,9 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     <h2>Your first level pad in five minutes</h2>
     <p>Num Lock on, then:</p>
     <div class="steps">
-      <div><h3>Open the map</h3><p><kbd>Ctrl+M</kbd>, click EDIT, then ADD TO and pick an empty colour.</p></div>
+      <div><h3>Open the map</h3><p><kbd>Ctrl+M</kbd>, open DRAW, click EDIT, then ADD TO and pick an empty colour.</p></div>
       <div><h3>Place four corners</h3><p>Right-click four spots. Drag sticks to tidy the shape.</p></div>
-      <div><h3>Set the height</h3><p>Select a stick, type a height with <kbd>Num5</kbd>, level the rest with <kbd>Num*</kbd>.</p></div>
+      <div><h3>Set the height</h3><p>Select a stick, type a height with <kbd>Num5</kbd>, press Enter, then level the rest with <kbd>Num*</kbd>.</p></div>
       <div><h3>Dig to grade</h3><p>Close the map and push dirt until the slip reads ON GRADE.</p></div>
     </div>
   </div>
@@ -234,7 +236,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <figure><img src="images/road_curves_world.jpg" alt="A road bend in the world with its curve arc and numbered rings" width="1920" height="982" loading="lazy"><p class="cap">A bend stick selected: the slip shows the bend angle, radius and arc length.</p></figure>
       <figure><img src="images/world_overlay_machine.jpg" alt="Machines beside a red pad with the overlay showing its outline and heights" width="1920" height="982" loading="lazy"><p class="cap">Grade lines and cut / fill from the cab.</p></figure>
       <figure><img src="images/quick_start_pad.jpg" alt="Standing inside a new level pad with the slip showing how much to cut" width="1920" height="982" loading="lazy"><p class="cap">Inside a fresh pad: the slip says how much to cut.</p></figure>
-      <figure><img src="images/map_overview.jpg" alt="The site map maximized: a banked ring road around a pad, contours, cut and fill shading and the design vehicle" width="1920" height="1040" loading="lazy"><p class="cap">A banked ring road around a pad, with contours, curve rings and a per-colour legend.</p></figure>
+      <figure><img src="images/map_overview.jpg" alt="A loop road with cut and fill shading, contours and the selected B1 stick" width="1920" height="960" loading="lazy"><p class="cap">Follow the loop to see where to cut (red) and where to fill (blue).</p></figure>
     </div>
   </div>
 </section>
@@ -247,10 +249,10 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <p>Export the original ground and your designs as LandXML, Esri ASCII DEM or PNEZD points. Draw feature lines in Civil 3D and bring them straight back into the game. Optional Python tools are a separate download.</p>
     </div>
     <div>
-      <div class="num">Honest status</div>
-      <h2>What is still in testing</h2>
-      <p>In 0.9.0, the DRAW menu lets you lay out roads and pads with snapping. Ctrl+click selects sticks and Ctrl+Shift+click marks a ramp. These changes still need in-game testing. The detailed guide and tutorial videos are in progress.</p>
-      <p>In earlier builds, map editing, the slip, the overlay, curves, volumes and sharing were tested in game. Banked curves and blades follow curves have been seen working in game and are still being refined. Baking and multiplayer colour owners are not yet confirmed in a full session. Auto-bank speed tables are a good start, not a certified design.</p>
+      <div class="num">Illustrated guide</div>
+      <h2>Plan your first site</h2>
+      <p><a href="GUIDE.html#2-quick-start-your-first-level-pad-in-5-minutes">Level a pad</a>, then <a href="GUIDE.html#draw-a-road-and-control-its-grade">draw a road</a> to reach it. Use the <a href="GUIDE.html#road-profile">road profile</a> to spot steep sections before you dig.</p>
+      <p>For offline use, open <b>mods/survey_design/docs/GUIDE.pdf</b> inside the main release zip.</p>
     </div>
   </div>
 </section>
@@ -259,13 +261,13 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
   <div class="wrap">
     <h2>Install</h2>
     <div class="steps">
-      <div><h3>Get the loader</h3><p>Install <a href="https://github.com/veilednet/DirtTownModLoader">Dirt Town Mod Loader 4.0.1</a> first.</p></div>
+      <div><h3>Get the loader</h3><p>Install Dirt Town Mod Loader 4.0.5 first, from <a href="https://www.nexusmods.com/dirttown/mods/87">Nexus</a> or <a href="https://github.com/veilednet/DirtTownModLoader">GitHub</a>. Any 4.0.1 or later works.</p></div>
       <div><h3>Drop in the zip</h3><p>Game closed, put the zip in <code>&lt;game folder&gt;\mods\</code> as it is (or unzip it into <code>&lt;game folder&gt;\</code>). From 0.8.0 or older: unzip over the old folder; your files move to <code>mod_configs\survey_design\</code>.</p></div>
       <div><h3>Play</h3><p>Num Lock on, load a site, press <kbd>Ctrl+M</kbd> for the map or <kbd>Num.</kbd> for the keys.</p></div>
     </div>
     <div class="btns">
       <a class="btn main" href="https://www.nexusmods.com/dirttown/mods/397">Download on Nexus Mods</a>
-      <a class="btn" href="https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md">Read the guide</a>
+      <a class="btn" href="GUIDE.html">Read the guide</a>
     </div>
   </div>
 </section>

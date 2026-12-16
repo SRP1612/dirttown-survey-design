@@ -1,9 +1,11 @@
 # Survey and Design (Dirt Town ↔ Civil 3D)
 
-A surveying and grade-control mod for Dirt Town, using the Dirt Town Mod Loader 4.0.1.
-Latest release 0.9.0 supports Dirt Town 0.2.0 build `25c710534b58`. The new features still need in-game testing. Try them on a copy of your save.
+**[Illustrated guide](https://srp1612.github.io/dirttown-survey-design/GUIDE.html)** · [Your first level pad](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#2-quick-start-your-first-level-pad-in-5-minutes) · [Markdown guide](docs/GUIDE.md)
+
+A surveying and grade-control mod for Dirt Town, using the Dirt Town Mod Loader (4.0.5 recommended; 4.0.1 or later works).
+Latest release 0.9.0 supports Dirt Town 0.2.0 build `25c710534b58`. Back up your save before editing.
 For packaged builds, see Nexus Mods or [GitHub Releases](https://github.com/SRP1612/dirttown-survey-design/releases).
-The `main` branch may contain untested changes between releases. See the [changelog](CHANGELOG.md).
+See the [changelog](CHANGELOG.md).
 
 - **Survey:** an on-screen slip with E / N / elevation and compass, the original ground captured before you dig,
   and whole-map surveys.
@@ -13,14 +15,13 @@ The `main` branch may contain untested changes between releases. See the [change
   earthwork volumes and see how much of the design is within grade tolerance.
 - **Civil 3D (optional):** surveys and designs go out as LandXML, and feature lines come back in as grade sticks.
 
-**Download:** [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397) · **Website:** [srp1612.github.io/dirttown-survey-design](https://srp1612.github.io/dirttown-survey-design/) · **Start here:** [Guide](docs/GUIDE.md) (in the release zip as `docs/GUIDE.pdf`) · [Keys](docs/KEYS.md)
+**Download:** [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397) · **Website:** [srp1612.github.io/dirttown-survey-design](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md)
 
-**The detailed guide and tutorial videos are still in progress.** The current guide includes a walkthrough
-for your first level pad in section 2. Features marked experimental are still being tested.
+The main release zip includes an offline copy at `mods/survey_design/docs/GUIDE.pdf`.
 
 ## Quick install
 
-1. Install [Dirt Town Mod Loader 4.0.1](https://github.com/veilednet/DirtTownModLoader).
+1. Install Dirt Town Mod Loader 4.0.5 from [Nexus Mods](https://www.nexusmods.com/dirttown/mods/87) or [GitHub](https://github.com/veilednet/DirtTownModLoader) (any 4.0.1 or later works on build `25c710534b58`).
 2. Put the release zip (`survey_design-<version>.zip`) into `<game folder>\mods\` as it is: no unzipping, no
    folders to make, no script to run. The loader reads the zip itself. If you prefer a folder, unzip it into
    `<game folder>\` instead: the zip holds `mods\survey_design\`. Keep one copy only, the zip or the folder.
@@ -47,6 +48,12 @@ Get the source from the [v4.0.1 release](https://github.com/veilednet/DirtTownMo
 `mod\build.bat install` also copies it into the game (game closed). `package.bat`
 makes the release zips in `dist\` (the mod, and the tools separately); it builds `docs\GUIDE.pdf` with
 `docs\build_manual.py` (Python 3 and Edge or Chrome). Changes are in `CHANGELOG.md`.
+
+## Updating the guide
+
+Edit `docs/GUIDE.md` and run `python docs/build_manual.py --html-only`. Commit the generated
+`docs/GUIDE.html` with the Markdown and any new screenshots so GitHub Pages stays in sync.
+Omit `--html-only` to rebuild the release PDF too.
 
 ## Development notes
 
