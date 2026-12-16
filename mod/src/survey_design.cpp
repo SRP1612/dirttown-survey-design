@@ -1016,7 +1016,7 @@ using undo::Was;                                           // undo.h: one stick 
 static undo::Stack g_undo;                                 // newest last; cap = setting `undo steps`; cleared on a new load
 static undo::Stack g_redo;                                 // what undo took back: cleared by any new edit, and with g_undo
 // every edit's undo step goes through PushUndo: a new user action clears redo. While an UndoGroup is open the entries
-// are collected and pushed as ONE step (one Num0) when the outermost group ends. label: exact; verb: "Move" -> "Move 5 sticks (Red)"
+// are collected and pushed as ONE step (one undo) when the outermost group ends. label: exact; verb: "Move" -> "Move 5 sticks (Red)"
 struct UndoGroup {
     static int& Depth() { static int d = 0; return d; }
     static undo::Step& Steps() { static undo::Step s; return s; }
@@ -2214,7 +2214,7 @@ static void PrepareFolders() {
     note(ImportDir() + "\\README.txt",
          "Put a .dtdesign file here (another player makes one with Ctrl+E; it is in their share folder).\n"
          "In the game, on the same map, press Ctrl+J (or IMPORT on the map): the first press says what the newest file holds\n"
-         "and which colours it replaces; press again within 10 s to plant it. Numpad 0 undoes the whole import.\n");
+         "and which colours it replaces; press again within 10 s to plant it. Ctrl+Z undoes the whole import.\n");
     MoveFromDocuments();
 }
 static void OpenFolder(const std::string& dir) {
@@ -2789,6 +2789,7 @@ static void EditKeys(bool have, const double* pos, int action = 0) {
     const bool level = action == 6 || (!action && ml->KeyPressed(MOD, "level colour"));
     const bool grade = action == 7 || (!action && ml->KeyPressed(MOD, "grade road"));
     const bool undo = !action && ml->KeyPressed(MOD, "undo edit");
+    const bool redoK = !action && ml->KeyPressed(MOD, "redo edit");   // Ctrl+Y: the map's REDO as a key
     const bool here = action == 5 || (!action && ml->KeyPressed(MOD, "move stake here") && !ctrlDown);
     const bool snap = !action && ml->KeyPressed(MOD, "snap to curve") && !ctrlDown;
     const bool rup = action == 3 || (!action && ml->KeyPressed(MOD, "curve radius up"));
@@ -2801,10 +2802,10 @@ static void EditKeys(bool have, const double* pos, int action = 0) {
     const bool del = (action == 8) || (!action && (ml->KeyPressed(MOD, "delete stake")));
     const bool edgeK = !action && ml->KeyPressed(MOD, "snap to edge") && !shiftDown;   // Ctrl+Num4 (plain Num4 is move here)
     const bool loopK = !action && ml->KeyPressed(MOD, "loop road"), laterK = !action && ml->KeyPressed(MOD, "loop stick later");   // Ctrl+Num7 / Ctrl+Num1
-    const bool undoK = undo && !ctrlDown;                     // Ctrl+Num0 is delete
-    if (!(up || down || level || grade || undoK || here || snap || edgeK || rup || rdn || bup || bdn || place || bakeK || del || loopK || laterK) || g_typing) return;
-    if (undoK && !(rup || rdn || bup || bdn)) {                // undo needs no selected stake
-        if (!g_live) Say("Editing works on the game's sticks: set stakeout from = sticks"); else Undo();
+    const bool undoK = undo && !del;                          // a key bound to both: delete wins (the loader matches Ctrl / Shift / Alt exactly)
+    if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || place || bakeK || del || loopK || laterK) || g_typing) return;
+    if ((undoK || redoK) && !(rup || rdn || bup || bdn)) {     // undo / redo need no selected stake
+        if (!g_live) Say("Editing works on the game's sticks: set stakeout from = sticks"); else if (undoK) Undo(); else Redo();
         return;
     }
     size_t fi, pi;
@@ -4028,7 +4029,7 @@ static void KeysCard(float x, float y) {
         {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
         {"", "snap to edge", "snap onto a road edge"},
-        {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"},
+        {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"}, {"", "redo edit", "redo"},
         {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
         {"", "curve bank up", "bend bank +0.5 %"}, {"", "curve bank down", "bend bank -0.5 %"}, {"", "place curve sticks", "sticks on every ring"},
         {"", "bake bank to pad", "bake bank to a pad"},
@@ -4152,7 +4153,25 @@ static void ChangeHeights(const std::vector<selection::StickRef>& refs, bool lev
     if (level) Say("%s to %.2f: %d stick(s) changed", name.c_str(), target, n);
     else Say("%s by %+.2f m: %d stick(s) changed", name.c_str(), value, n);
 }
-// the map's NEW ROAD / NEW PAD: every point of a drawn feature, planted as ONE undo step (one Num0 pulls them all, redo
+// the map's SNAP TO GROUND: each stick to the current ground under it (the map read it: ys[i] is refs[i]'s), one undo step
+static void ToGround(const std::vector<selection::StickRef>& refs, const std::vector<double>& ys) {
+    if (!CanEdit()) return;
+    int lockedN = 0;
+    const auto batch = BatchSticks(refs, g_lockedColours, &lockedN);
+    if (lockedN) { Say("Edit refused: %d stick(s) are in a locked colour", lockedN); return; }
+    std::vector<HeightTo> to; int off = 0;
+    for (auto& s : batch) {
+        double y = std::numeric_limits<double>::quiet_NaN();
+        for (size_t i = 0; i < refs.size() && i < ys.size(); i++) if (refs[i] == s.ref) { y = ys[i]; break; }
+        if (std::isfinite(y)) to.push_back({s.ref.area, s.idx, s.ref.id, y}); else off++;
+    }
+    if (to.empty()) { Say("Snap to ground: no ground under the selection"); return; }
+    const std::string name = selection::Name(g_design, batch);
+    const int n = SetHeights(to, false, "To ground " + name);
+    if (off) Say("%s to the ground: %d stick(s) changed, %d with no ground left as they were", name.c_str(), n, off);
+    else Say("%s to the ground: %d stick(s) changed", name.c_str(), n);
+}
+// the map's NEW ROAD / NEW PAD: every point of a drawn feature, planted as ONE undo step (one undo pulls them all, redo
 // plants them back). Checked first, as the game would refuse them one by one: the colour not locked and a pad / road as
 // drawn, 256 sticks a colour, the game's 0.5 m gap from every stick and between the new ones. A refusal plants nothing.
 static void PlantMany(const mapview::MapEvent& e) {
@@ -4207,11 +4226,11 @@ static void PlantMany(const mapview::MapEvent& e) {
         else Say("New %s refused: the game would not take point %zu (too close to a stick, or off the map)%s", col, planted + 1, planted ? "; the others were taken back" : "");
         return;
     }
-    PushUndo(std::move(added), label);                        // one step: Num0 pulls the whole feature
+    PushUndo(std::move(added), label);                        // one step: one undo pulls the whole feature
     stake::Stick* sp; stake::Stick last{};                    // select the last stick planted
     const int k = StickCount(area) - 1;
     if (k >= 0 && StickPtr(area, k, &sp) && PeekStick(sp, &last)) { g_pickArea = area; g_pickId = last.id; }
-    Say("%s: %zu sticks planted%s%s (Num0 undoes the whole %s)", label.c_str(), planted, e.value.empty() ? "" : ", ", e.value == "insert" ? "inserted" : e.value.c_str(), e.road ? "road" : "pad");
+    Say("%s: %zu sticks planted%s%s (Ctrl+Z undoes the whole %s)", label.c_str(), planted, e.value.empty() ? "" : ", ", e.value == "insert" ? "inserted" : e.value.c_str(), e.road ? "road" : "pad");
 }
 // delete a batch: one undo step puts them all back
 static void DeleteMany(const std::vector<selection::StickRef>& refs) {
@@ -4347,6 +4366,7 @@ static void MapEdit(const mapview::MapEvent& e) {
     }
     case mapview::MapEvent::Heights: ChangeHeights(e.refs, false, e.y); return;
     case mapview::MapEvent::Level: ChangeHeights(e.refs, true, e.y); return;
+    case mapview::MapEvent::ToGround: ToGround(e.refs, e.ys); return;
     case mapview::MapEvent::DeleteMany: DeleteMany(e.refs); return;
     case mapview::MapEvent::RampApply: ApplyRamp(); return;
     case mapview::MapEvent::PlantMany: PlantMany(e); return;
@@ -4438,15 +4458,19 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
         in.now = (long long)std::time(nullptr);
         static char kExp[32], kImp[32], kUndo[32]; static std::string folder;
+        if (!ml->KeyName(MOD, "undo edit", kUndo, sizeof kUndo)) kUndo[0] = 0;   // every frame: the map skips its own Ctrl+Z when they match
+        in.keyUndo = kUndo;
+        static char kRedo[32] = "";                        // the REDO button's tip names the redo key as set; the map skips its own Ctrl+Y when they match
+        if (!ml->KeyName(MOD, "redo edit", kRedo, sizeof kRedo)) kRedo[0] = 0;
+        in.keyRedo = kRedo;
         static char kRamp[32] = "";                        // the RAMP buttons' tips name the ramp key as set
         if (!ml->KeyName(MOD, "grade road", kRamp, sizeof kRamp) || !kRamp[0]) snprintf(kRamp, sizeof kRamp, "Num/");   // as set now
         in.keyRamp = kRamp;
         if (g_map.helpOpen) {                              // the HOW TO SHARE slip: the keys as set, and the folder
             if (!ml->KeyName(MOD, "export design", kExp, sizeof kExp) || !kExp[0]) snprintf(kExp, sizeof kExp, "Ctrl+E");
             if (!ml->KeyName(MOD, "import design", kImp, sizeof kImp) || !kImp[0]) snprintf(kImp, sizeof kImp, "Ctrl+J");
-            if (!ml->KeyName(MOD, "undo edit", kUndo, sizeof kUndo) || !kUndo[0]) snprintf(kUndo, sizeof kUndo, "Num0");
             folder = OutputRoot();
-            in.keyExport = kExp; in.keyImport = kImp; in.keyUndo = kUndo; in.folder = folder.c_str();
+            in.keyExport = kExp; in.keyImport = kImp; in.folder = folder.c_str();
         }
         in.exact = ProposedHeight;                         // curved roads banked, else the game's own surface
         in.surface = &g_proj.d; in.surfaceSig = g_projSig;
@@ -4550,7 +4574,7 @@ static void CapturePlaytest() {
          "raise stake", "lower stake", "level colour", "grade road", "move stake here", "snap to curve",
          "snap to edge", "curve radius up", "curve radius down", "curve bank up", "curve bank down",
          "place curve sticks", "bake bank to pad", "loop road", "loop stick later", "export design", "import design", "world detail", "volumes",
-         "delete stake", "undo edit", "type height", "follow curves", "group owners"}) {
+         "delete stake", "undo edit", "redo edit", "type height", "follow curves", "group owners"}) {
         char keyName[96]{};
         if (ml->KeyName(MOD, key, keyName, sizeof keyName)) bindings.Add(key, keyName);
     }

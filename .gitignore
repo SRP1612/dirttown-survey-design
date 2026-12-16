@@ -17,8 +17,7 @@ dist/
 .claude/
 # Nexus upload draft: kept local, not published
 docs/NEXUS_PAGE.md
-# guide builds (docs/build_manual.py); the PDF ships in the release zip
-docs/GUIDE.html
+# Commit GUIDE.html for GitHub Pages. The PDF ships in the release zip.
 docs/GUIDE.pdf
 docs/NEXUS_PAGE_v2.md
 docs/NEXUS_DESCRIPTION_v2.txt

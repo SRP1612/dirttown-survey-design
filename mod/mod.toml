@@ -168,7 +168,7 @@ help = "Writes the sticks (or design) shown now as Civil 3D LandXML feature line
 [[setting]]
 name = "import design"
 default = "Ctrl+J"
-help = "Imports the newest .dtdesign (a design another player exported with Ctrl+E) from the import folder in your output folder. The first press shows what it holds and which colours it replaces; press again within 10 s to plant it. Numpad 0 undoes the whole import."
+help = "Imports the newest .dtdesign (a design another player exported with Ctrl+E) from the import folder in your output folder. The first press shows what it holds and which colours it replaces; press again within 10 s to plant it. Ctrl+Z undoes the whole import."
 
 [[setting]]
 name = "world detail"
@@ -197,13 +197,18 @@ help = "Editing: removes the selected stick through the game's own stick tool. U
 
 [[setting]]
 name = "undo edit"
-default = "Numpad0"
+default = "Ctrl+Z"
 help = "Editing: puts back the sticks the last edit changed (up to undo steps edits)."
+
+[[setting]]
+name = "redo edit"
+default = "Ctrl+Y"
+help = "Editing: puts back what undo edit last took back. Any new edit clears it. (In the focused map Ctrl+Shift+Z does the same.)"
 
 [[setting]]
 name = "undo steps"
 default = "50"
-help = "How many stick edits Numpad 0 can undo (1 to 500). One step can be a whole import, CLEAR ALL or MOVE ALL. History clears when you load another save or change site."
+help = "How many stick edits undo edit (Ctrl+Z) can undo (1 to 500). One step can be a whole import, CLEAR ALL or MOVE ALL. History clears when you load another save or change site."
 
 [[setting]]
 name = "type height"

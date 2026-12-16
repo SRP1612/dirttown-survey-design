@@ -57,7 +57,7 @@ inline constexpr Step kSteps[] = {
     {"RR3", "GRADE THE RANGE", "With FROM and TO marked, press Num/ (grade road).",
      "Only the sticks between change, on an even slope; FROM, TO and the other sticks keep their heights.",
      false, false, false, true, false, false, Needs::Ramped},
-    {"RR4", "UNDO THE RAMP", "Press Num0 once.",
+    {"RR4", "UNDO THE RAMP", "Press Ctrl+Z once.",
      "Every stick of that ramp is back (one undo step).",
      false, false, false, false, false, false, Needs::Undone},
     {"BC4", "BANKED EDGES: MAP", "Bank a bend (Ctrl+Num9), open the map with Curves on.",
@@ -253,7 +253,7 @@ inline void Draw(bool mapOpen, bool edit, bool marked, bool& ramped, bool& undon
                 case Needs::Capture: Para("Ready: press F8 (the key) to capture; that moves on.", fLabel, kSmall, kInk); break;
                 case Needs::Marked: Para("Waiting for FROM and TO to be marked.", fLabel, kSmall, kInk); break;
                 case Needs::Ramped: Para("Waiting for the ramp (Num/). F8 if anything looks wrong.", fLabel, kSmall, kInk); break;
-                case Needs::Undone: Para("Waiting for the undo (Num0). F8 if anything looks wrong.", fLabel, kSmall, kInk); break;
+                case Needs::Undone: Para("Waiting for the undo (Ctrl+Z). F8 if anything looks wrong.", fLabel, kSmall, kInk); break;
             }
             Rule();
             if (mapOpen) {

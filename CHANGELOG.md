@@ -1,6 +1,7 @@
 # Changelog
 
-0.6.0 and later need Dirt Town Mod Loader 4.0.1 on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
+0.6.0 and later need Dirt Town Mod Loader 4.0.1 or later (4.0.5 is current) on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
+The staging build `a6b08be93651` (2026-12-15) is not supported yet: Loader 4.0.5 runs there, but this mod does not know that build.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
 ## 0.9.0 (2026-12-15)
