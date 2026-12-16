@@ -4153,6 +4153,24 @@ static void ChangeHeights(const std::vector<selection::StickRef>& refs, bool lev
     if (level) Say("%s to %.2f: %d stick(s) changed", name.c_str(), target, n);
     else Say("%s by %+.2f m: %d stick(s) changed", name.c_str(), value, n);
 }
+// the map's SNAP TO GROUND: each stick to the current ground under it (the map read it: ys[i] is refs[i]'s), one undo step
+static void ToGround(const std::vector<selection::StickRef>& refs, const std::vector<double>& ys) {
+    if (!CanEdit()) return;
+    int lockedN = 0;
+    const auto batch = BatchSticks(refs, g_lockedColours, &lockedN);
+    if (lockedN) { Say("Edit refused: %d stick(s) are in a locked colour", lockedN); return; }
+    std::vector<HeightTo> to; int off = 0;
+    for (auto& s : batch) {
+        double y = std::numeric_limits<double>::quiet_NaN();
+        for (size_t i = 0; i < refs.size() && i < ys.size(); i++) if (refs[i] == s.ref) { y = ys[i]; break; }
+        if (std::isfinite(y)) to.push_back({s.ref.area, s.idx, s.ref.id, y}); else off++;
+    }
+    if (to.empty()) { Say("Snap to ground: no ground under the selection"); return; }
+    const std::string name = selection::Name(g_design, batch);
+    const int n = SetHeights(to, false, "To ground " + name);
+    if (off) Say("%s to the ground: %d stick(s) changed, %d with no ground left as they were", name.c_str(), n, off);
+    else Say("%s to the ground: %d stick(s) changed", name.c_str(), n);
+}
 // the map's NEW ROAD / NEW PAD: every point of a drawn feature, planted as ONE undo step (one undo pulls them all, redo
 // plants them back). Checked first, as the game would refuse them one by one: the colour not locked and a pad / road as
 // drawn, 256 sticks a colour, the game's 0.5 m gap from every stick and between the new ones. A refusal plants nothing.
@@ -4348,6 +4366,7 @@ static void MapEdit(const mapview::MapEvent& e) {
     }
     case mapview::MapEvent::Heights: ChangeHeights(e.refs, false, e.y); return;
     case mapview::MapEvent::Level: ChangeHeights(e.refs, true, e.y); return;
+    case mapview::MapEvent::ToGround: ToGround(e.refs, e.ys); return;
     case mapview::MapEvent::DeleteMany: DeleteMany(e.refs); return;
     case mapview::MapEvent::RampApply: ApplyRamp(); return;
     case mapview::MapEvent::PlantMany: PlantMany(e); return;

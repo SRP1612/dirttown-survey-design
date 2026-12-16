@@ -1135,6 +1135,17 @@ static void TestMenuVehicle() {
     CHECK(Popup());
 }
 
+// a ToGround event: every ys[i] is the rig's ground under refs[i]
+static bool GroundOk(Rig& r, const MapEvent& e) {
+    if (e.refs.size() != e.ys.size()) return false;
+    for (const auto& f : selection::Resolve(*r.in.design, e.refs)) {
+        float gy = 0; bool hit = false;
+        if (!r.in.ground(float(f.x), float(f.z), &gy)) return false;
+        for (size_t i = 0; i < e.refs.size(); i++) if (e.refs[i] == f.ref) { hit = Near(e.ys[i], gy); break; }
+        if (!hit) return false;
+    }
+    return true;
+}
 static void TestSelectionPanel() {
     Rig r; r.Left();
     r.in.selected = 1; r.Frame(2);
@@ -1149,6 +1160,9 @@ static void TestSelectionPanel() {
     r.Clear();
     CHECK(PressIn(r, Named("selpanel"), "Level colour##lv"));
     CHECK(r.Count(MapEvent::Level) == 1 && Near(r.log[0].y, 11) && r.log[0].refs.size() == 3);
+    r.Clear();
+    CHECK(PressIn(r, Named("selpanel"), "To ground##tg"));   // snap to ground: the ground under the stick, read by the map
+    CHECK(r.Count(MapEvent::ToGround) == 1 && Same(r.log[0].refs, {StickRef{0, 2}}) && r.log[0].ys.size() == 1 && GroundOk(r, r.log[0]));
     r.Clear();
     CHECK(PressIn(r, Named("selpanel"), "Delete##dl"));  // one stick: no second press
     CHECK(r.Count(MapEvent::DeleteMany) == 1 && r.log[0].refs.size() == 1);
@@ -1174,6 +1188,17 @@ static void TestSelectionPanel() {
     r.Clear();
     CHECK(PressIn(r, Named("selpanel"), "Level to first##lv"));
     CHECK(r.Count(MapEvent::Level) == 1 && Near(r.log[0].y, 10));
+    r.Clear();
+    CHECK(PressIn(r, Named("selpanel"), "To ground##tg"));   // each stick its own ground height, one event
+    CHECK(r.Count(MapEvent::ToGround) == 1 && r.log[0].refs.size() == 3 && r.log[0].ys.size() == 3 && GroundOk(r, r.log[0]));
+    {                                                    // a stick off the ground (no read) is left out; none on it: no event
+        MapEvent e; auto keep = r.in.ground;
+        r.in.ground = [](float, float, float*) { return false; };
+        CHECK(!mapview::GroundEvent(r.in, r.st.multi, &e));
+        r.in.ground = nullptr;
+        CHECK(!mapview::GroundEvent(r.in, r.st.multi, &e));
+        r.in.ground = keep;
+    }
     r.Clear();
     CHECK(PressIn(r, Named("selpanel"), "Delete 3##dl") && r.Count(MapEvent::DeleteMany) == 0);
     CHECK(r.st.delArm == 3);
