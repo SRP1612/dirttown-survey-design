@@ -1225,7 +1225,7 @@ static void TestLockedStickMenu() {
     CHECK(Popup() && r.Count(MapEvent::Select) == 0);
     CHECK(!PressIn(r, Popup(), "Raise 0.1 m##cx3") && r.Count(MapEvent::Heights) == 0);
     if (!Popup()) r.Click(1, r.Px(40, 0));
-    CHECK(PressIn(r, Popup(), "Unlock Red (stops edits)##cxL"));
+    CHECK(PressIn(r, Popup(), "Unlock Red##cxL"));
     size_t n = 0; for (auto& e : r.log) if (e.kind == MapEvent::LockColour && e.area == 0) n++;
     CHECK(n == 1);
 }

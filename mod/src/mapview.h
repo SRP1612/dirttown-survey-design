@@ -3662,9 +3662,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             return h && on;
                         };
                         char lab[96];
-                        snprintf(lab, sizeof lab, "%s %s (stops edits)##cxL", ((in.locked >> (cft.area & 7)) & 1) ? "Unlock" : "Lock", kColourNames[cft.area & 7]);
+                        const bool locked = (in.locked >> (cft.area & 7)) & 1;
+                        snprintf(lab, sizeof lab, locked ? "Unlock %s##cxL" : "Lock %s (stops edits)##cxL", kColourNames[cft.area & 7]);
                         if (item(lab)) { MapEvent e{MapEvent::LockColour}; e.area = cft.area; st.events.push_back(e); }
-                        if (!((in.locked >> (cft.area & 7)) & 1)) {   // locked: nothing else (no edit, no ramp, no select)
+                        if (!locked) {   // locked: nothing else (no edit, no ramp, no select)
                         const bool road = !cft.pad && cq.id != 0;
                         if (!inSel) {
                             snprintf(lab, sizeof lab, "Ramp from here (%s)##cx1", in.keyRamp);
