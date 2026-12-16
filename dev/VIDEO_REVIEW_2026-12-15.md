@@ -38,6 +38,9 @@ at native resolution; these show the framing works.
 
 ## Findings
 
+Status 2026-12-16: 1-5, 7 and 9 fixed on main (Wave 9, see HANDOFF); 6 checked, not a bug (R1 was gone before
+NEW ROAD; NEW ROAD only uses an empty colour). 8 open.
+
 1. **REFRESH QUANTITIES refuses while volumes are off.** Toast/slip: `Volumes: not refreshed (volumes are off: press
    the volumes key)` (t 480). `modloader.log` has **35** of these lines, so it also fires on its own (each design
    change?) = log spam. Suggest: the map button turns volumes on and measures, and log it once.

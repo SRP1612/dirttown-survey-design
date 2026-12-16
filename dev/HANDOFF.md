@@ -5,6 +5,22 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
 **Current threads (2026-12-15 evening): [WAVE7_THREADS.md](WAVE7_THREADS.md).** **Planning the next wave: read [NEXT_WAVE.md](NEXT_WAVE.md)** (lessons from Waves 1-4 and the candidate backlog).
 **No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12); task 3 `w5/legend-locks` merged (`9426d5b`; LL-1..4); `w5/loop-load-guard` merged (`0130214`; R-LOOP-1/3/4 + the loop rows of [REVIEW_R2_PLAYTEST.md](REVIEW_R2_PLAYTEST.md)); `w5/imgui-context` merged (`df16bd4`; R2 #1, W4-04b); `w5/pen-locks` merged (`4aff562`; R2 #3, W4-09b); `w5/r2-fixes` merged (`1516f08`; R2 #4, #5, #6/#18, #14, #20, #28 + TESTING corrections). Decided order: loop-load-guard, then r2-fixes, then task 4 (`w5/preflight-grid`); task 4 in fact merged (`6946c69`) before r2-fixes, with no overlap. `w5/profile-arc` merged (`c380e06`; PA-1..7). **2026-12-15 evening: Wave 6 follow-ups split into threads, see [WAVE6_FOLLOWUPS.md](WAVE6_FOLLOWUPS.md)** (6.6A `w6/audit-controls`, 6.6B/C `w6/audit-docs`, 6.8 `w6/overlay-row`, 6.9 `w6/playtest-route`; threads do not merge, the orchestrator does). Earlier next: Wave 5 task 6 status / Wave 6 (see WAVE5.md); send the `fix-review-r3` Gemini packet.
 
+## 2026-12-16: Wave 9 video-review fixes merged (`eb386b2`, `5f3b179`, `3fe57ca`)
+
+- Source: [VIDEO_REVIEW_2026-12-15.md](VIDEO_REVIEW_2026-12-15.md) (Bandicam recording + 3 F8 dumps); frame tool
+  `dev/video_frames.py` (`uv run`, no system ffmpeg). Captures in `DT\captures\bandicam_2026-12-15\` (outside git).
+- `w9/text-fit` (Codex): slip text wraps on spaces (`testguide::BreakFit`, numbers stay whole), shorter no-bend card
+  text, PROFILE / CHECK DESIGN tooltips hidden while their panel is open. TF-1..3.
+- `w9/qty-status` (Sonnet): Refresh quantities turns volumes on; tolerance steps refresh quietly (the 35 log lines were
+  tolerance clicks with volumes off); "No stake selected" only when a stake was cleared, dropped when one is selected;
+  COMPLETE reads "x % within tolerance" (math was right). QS-1..4.
+- `w9/undo-bank` (Sonnet): CHECK DESIGN Advisory `bank-high` over `validate::kBankAdvisory` 10 %. Finding 6 is NOT a
+  bug: NEW ROAD only uses an empty colour; R1 was gone before the road (pin test in undo_test). UB-1..5.
+- Checks on `3fe57ca`: build OK; run_tests all passed (mapview 687/0, validate 31/0, volumes 21/21, map_draw_perf 20/0,
+  undo, test_guide); playtest_integration ok, RR4/RR5 pass. **Not installed, not pushed, not tried in game.**
+- Open from the review: findings 8 (draw cost 1.39 ms with tinted loop) and the shot retakes (F8 at native res).
+  Worktrees `DT\sd-w9-*` kept until pushed.
+
 ## 2026-12-16: Gemini Wave 7 reviews answered (`0293e02`)
 
 - Triage in [REVIEW_GEMINI_W7.md](REVIEW_GEMINI_W7.md). One real finding: the game sorts pad sticks by (x, z) before
