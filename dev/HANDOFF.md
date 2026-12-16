@@ -11,6 +11,17 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
   its Delaunay, the mod inserts in vector order, so a rectangle pad's diagonal can differ (queued as I `w7/pad-order`).
   Perf-test tightening and coverage queued as J. Audit-controls #1 is W6-1 (already fixed on `w6/review-fixes`).
 
+## 2026-12-15 ~22:50: round 2 merged, INSTALLED for the 0.9.0 in-game gate (`6901d44`)
+
+- Merged `--no-ff`: `w6/review-fixes` (G, `7745ecd`: W6-1..11, 6.6D #2-4; `review_w6_checks.*` folded into
+  playtest_integration) and `w7/design-manager` (D, `6901d44`: legend colour menu, names per save, map hide; DM-1..8).
+  One TESTING.md conflict (RF and DM sections side by side), kept both.
+- Checks on `6901d44`: build OK; run_tests all passed (mapview 687/0, design names 21/0, map_draw_perf 20/0, volumes 20/20);
+  playtest_integration ok, RR4/RR5 pass. Packaged (zip still named 0.8.3: **no version bump until release day**, owner).
+- **Installed `6901d44`** (backup `backups\mods_survey_design-20261215-225048`). The log's startup line still says 0.8.3.
+- Next: owner runs the minimum gate (proposed in chat; goes on the `Gate:` line), then task H bump to 0.9.0 and release;
+  later fixes are 0.9.x. Gemini packets: another thread. E/F not started.
+
 ## 2026-12-16 ~00:15: Wave 7 round 1 merged (`6a2290d`, `37b6c8f`, `85ddf08`; triage thread)
 
 - `w6/review` (6.7, Opus): `dev/REVIEW_W6.md`. No high-severity defect; async save I/O traced clean. W6-1 (medium):
