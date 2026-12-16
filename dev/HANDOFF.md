@@ -5,6 +5,12 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
 **Current threads (2026-12-15 evening): [WAVE7_THREADS.md](WAVE7_THREADS.md).** **Planning the next wave: read [NEXT_WAVE.md](NEXT_WAVE.md)** (lessons from Waves 1-4 and the candidate backlog).
 **No game access for a while: offline waves 5-7 planned in [WAVE5.md](WAVE5.md)** (branch per feature, `--no-ff` merges, ledger [FEATURES.md](FEATURES.md), Gemini app packets). Wave 5 task 1 `w5/hitch-log` merged (`aa09083`; HL-1..5); task 2 `w5/closed-loop` merged (`d8baf89`; LP-1..12); task 3 `w5/legend-locks` merged (`9426d5b`; LL-1..4); `w5/loop-load-guard` merged (`0130214`; R-LOOP-1/3/4 + the loop rows of [REVIEW_R2_PLAYTEST.md](REVIEW_R2_PLAYTEST.md)); `w5/imgui-context` merged (`df16bd4`; R2 #1, W4-04b); `w5/pen-locks` merged (`4aff562`; R2 #3, W4-09b); `w5/r2-fixes` merged (`1516f08`; R2 #4, #5, #6/#18, #14, #20, #28 + TESTING corrections). Decided order: loop-load-guard, then r2-fixes, then task 4 (`w5/preflight-grid`); task 4 in fact merged (`6946c69`) before r2-fixes, with no overlap. `w5/profile-arc` merged (`c380e06`; PA-1..7). **2026-12-15 evening: Wave 6 follow-ups split into threads, see [WAVE6_FOLLOWUPS.md](WAVE6_FOLLOWUPS.md)** (6.6A `w6/audit-controls`, 6.6B/C `w6/audit-docs`, 6.8 `w6/overlay-row`, 6.9 `w6/playtest-route`; threads do not merge, the orchestrator does). Earlier next: Wave 5 task 6 status / Wave 6 (see WAVE5.md); send the `fix-review-r3` Gemini packet.
 
+## 2026-12-16: Gemini Wave 7 reviews answered (`0293e02`)
+
+- Triage in [REVIEW_GEMINI_W7.md](REVIEW_GEMINI_W7.md). One real finding: the game sorts pad sticks by (x, z) before
+  its Delaunay, the mod inserts in vector order, so a rectangle pad's diagonal can differ (queued as I `w7/pad-order`).
+  Perf-test tightening and coverage queued as J. Audit-controls #1 is W6-1 (already fixed on `w6/review-fixes`).
+
 ## 2026-12-16 ~00:15: Wave 7 round 1 merged (`6a2290d`, `37b6c8f`, `85ddf08`; triage thread)
 
 - `w6/review` (6.7, Opus): `dev/REVIEW_W6.md`. No high-severity defect; async save I/O traced clean. W6-1 (medium):
