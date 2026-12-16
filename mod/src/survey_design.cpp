@@ -3549,6 +3549,15 @@ static void Update(uintptr_t site) {
     }
 }
 
+// Wrap slip notes at word boundaries using the width of the active font.
+static void SlipNote(const char* text) {
+    paper::Font f(paper::fLabel, paper::kSmall);
+    ImGui::PushStyleColor(ImGuiCol_Text, paper::kMuted);
+    for (const auto& line : testguide::BreakFit(text, ImGui::GetContentRegionAvail().x,
+            [](const std::string& t) { return ImGui::CalcTextSize(t.c_str()).x; }))
+        ImGui::TextUnformatted(line.c_str());
+    ImGui::PopStyleColor();
+}
 // ------------------------------------------------------------------ frame: the slip
 static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col = paper::kInk) {
     using namespace paper;
@@ -3557,8 +3566,13 @@ static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col 
     { Font f(fBold, kCaps); ls = ImGui::CalcTextSize(label); dl->AddText(ImVec2(p.x, p.y + std::floor((rh - ls.y) * 0.5f)), kMuted, label); }
     Font fv(fMonoBold, kMono * 1.1f); vs = ImGui::CalcTextSize(value);
     if (ls.x + vs.x + 12 * S() > full) {   // too long for one line (e.g. "Green pad" + "cut 147  fill 5978 m3"): value on its own line
-        dl->AddText(ImVec2(p.x + full - vs.x, p.y + rh + std::floor((rh - vs.y) * 0.5f)), col, value);
-        ImGui::Dummy(ImVec2(full, 2 * rh)); return;
+        const auto lines = testguide::BreakFit(value, full, [](const std::string& t) { return ImGui::CalcTextSize(t.c_str()).x; });
+        float y = p.y + rh + std::floor((rh - vs.y) * 0.5f);
+        for (const auto& line : lines) {
+            const float width = ImGui::CalcTextSize(line.c_str()).x;
+            dl->AddText(ImVec2(p.x + std::max(0.0f, full - width), y), col, line.c_str()); y += rh;
+        }
+        ImGui::Dummy(ImVec2(full, (1 + lines.size()) * rh)); return;
     }
     dl->AddText(ImVec2(p.x + full - vs.x, p.y + std::floor((rh - vs.y) * 0.5f)), col, value);
     Leader(dl, p.x + ls.x + 6 * S(), p.x + full - vs.x - 6 * S(), p.y + rh * 0.62f);
@@ -3586,7 +3600,9 @@ static void FollowBox(ImDrawList* dl) {
     ImVec2 hs, ss;
     { Font f(fBlack, kCaps); hs = ImGui::CalcTextSize(head); }
     const float wrap = std::max(full - 2 * pad, 40 * k);   // the reason wraps inside the box instead of running past it
-    { Font f(fBold, kSmall); ss = ImGui::CalcTextSize(sub, nullptr, false, wrap); }
+    std::vector<std::string> lines;
+    { Font f(fBold, kSmall); lines = testguide::BreakFit(sub, wrap, [](const std::string& t) { return ImGui::CalcTextSize(t.c_str()).x; });
+      ss = ImVec2(0, ImGui::GetTextLineHeight() * lines.size()); }
     ImVec2 p = ImGui::GetCursorScreenPos(); p.y += 3 * k;
     const ImVec2 b(p.x + full, p.y + pad * 2 + hs.y + 2 * k + ss.y);
     dl->AddRectFilled(p, b, Col(c, holding ? 0.22f : 0.12f));
@@ -3594,7 +3610,8 @@ static void FollowBox(ImDrawList* dl) {
     const float dot = 4.5f * k, dx = p.x + pad + dot, dy = p.y + pad + hs.y * 0.5f;   // a lamp: lit while holding
     if (holding || !on) dl->AddCircleFilled(ImVec2(dx, dy), dot, c); else dl->AddCircle(ImVec2(dx, dy), dot, c, 0, Px(1.5f));
     { Font f(fBlack, kCaps); dl->AddText(ImVec2(dx + dot + 6 * k, p.y + pad), c, head); }
-    { Font f(fBold, kSmall); dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(p.x + pad, p.y + pad + hs.y + 2 * k), kInk, sub, nullptr, wrap); }
+    { Font f(fBold, kSmall); float y = p.y + pad + hs.y + 2 * k;
+      for (const auto& line : lines) { dl->AddText(ImVec2(p.x + pad, y), kInk, line.c_str()); y += ImGui::GetTextLineHeight(); } }
     ImGui::Dummy(ImVec2(full, b.y - ImGui::GetCursorScreenPos().y + 4 * k));
 }
 static const char* Point(float d) {
@@ -4040,7 +4057,7 @@ static void KeysCard(float x, float y) {
         }
         ImGui::Columns(1);
         Rule();
-        Note("Map: a click on empty map (EDIT off) selects no stake. EDIT on: drag moves a stick, right-click adds, middle-click deletes. Numpad keys need Num Lock on. Change keys in mod_configs\\survey_design.ini.");
+        SlipNote("Map: a click on empty map (EDIT off) selects no stake. EDIT on: drag moves a stick, right-click adds, middle-click deletes. Numpad keys need Num Lock on. Change keys in mod_configs\\survey_design.ini.");
     }
     ImGui::End();
     ImGui::PopStyleVar();
@@ -4779,11 +4796,11 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
           if (g_mapOpen) mapDiscovered = true;
           char mapKey[64] = {}, helpKey[64] = {};
           ml->KeyName(MOD, "show map", mapKey, sizeof mapKey); ml->KeyName(MOD, "show keys", helpKey, sizeof helpKey);
-          if (!mapDiscovered) { const std::string hint = settings_spec::SlipFooter(mapKey, helpKey); Note(hint.c_str()); }
+          if (!mapDiscovered) { const std::string hint = settings_spec::SlipFooter(mapKey, helpKey); SlipNote(hint.c_str()); }
           if (!(GetKeyState(VK_NUMLOCK) & 1)) {
               for (const char* binding : settings_spec::kNumLockBindings) {
                   char key[64] = {}; ml->KeyName(MOD, binding, key, sizeof key);
-                  if (settings_spec::NeedsNumLockWarning(key)) { Note("Num Lock is off; numpad bindings may not work."); break; }
+                  if (settings_spec::NeedsNumLockWarning(key)) { SlipNote("Num Lock is off; numpad bindings may not work."); break; }
               }
           }
         }
@@ -4807,17 +4824,17 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 const ImU32 sc = h.bendState == align::Ok ? IM_COL32(40, 120, 50, 255) : h.bendState == align::Reduced ? IM_COL32(190, 110, 20, 255) : kRed;
                 Row(dl, "BEND", h.bendA, sc);
                 Row(dl, "T / L", h.bendB, sc);
-                if (h.bendBank[0]) { Row(dl, "BANK", h.bendBank, IM_COL32(190, 90, 20, 255)); if (h.bendBankNote[0]) Note(h.bendBankNote); if (h.bendBankWarn[0]) Note(h.bendBankWarn); }
+                if (h.bendBank[0]) { Row(dl, "BANK", h.bendBank, IM_COL32(190, 90, 20, 255)); if (h.bendBankNote[0]) SlipNote(h.bendBankNote); if (h.bendBankWarn[0]) SlipNote(h.bendBankWarn); }
             }
-            if (h.bendNote[0]) Note(h.bendNote);
+            if (h.bendNote[0]) SlipNote(h.bendNote);
             if (h.typing) {
                 char t[40]; snprintf(t, sizeof t, "%s%s", h.typed, (GetTickCount64() / 500) % 2 ? "_" : " ");
                 Row(dl, "SET HEIGHT", t, kRed);
-                Note("Numpad: type the height, Num+ makes it negative, Num- deletes, Enter sets it, Num* cancels.");
+                SlipNote("Numpad: type the height, Num+ makes it negative, Num- deletes, Enter sets it, Num* cancels.");
             }
             if (h.features > 8 || h.mostInFeature > 256) {
                 char w[128]; snprintf(w, sizeof w, "%zu features, up to %zu stakes in one: over the game's 8 colours / 256 sticks a colour; import in stages (--only)", h.features, h.mostInFeature);
-                Note(w);
+                SlipNote(w);
             }
             if (h.stakeSel) {                                    // the way to the selected stake and its height
                 ToStake(dl, h);
@@ -4839,7 +4856,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 snprintf(v, sizeof v, "%.3f / %.3f", h.gameHv, h.hereDesign); Row(dl, "GAME / MOD", v, IM_COL32(120, 60, 160, 255));
             }
             Rule();
-        } else if (h.designErr[0]) { Note(h.designErr); Rule(); }
+        } else if (h.designErr[0]) { SlipNote(h.designErr); Rule(); }
         if (h.job) {
             snprintf(v, sizeof v, "%.0f %%", h.egProg * 100);
             Gauge("CAPTURING", h.egProg, v, Col(kRed, 0.75f), 110);
@@ -4860,13 +4877,13 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             Row(dl, "ORIGINAL NET", v);
             if (h.vol == 2) { const auto& c = g_volCurrent.Result().total; snprintf(v, sizeof v, "cut %.0f fill %.0f %s", VolU(c.cut), VolU(c.fill), VolUnit()); Row(dl, "REMAINING", v); snprintf(v, sizeof v, "%.1f %% (missing %.1f %%)", c.Completion(), c.MissingPercent()); Row(dl, "COMPLETE", v); }
             if (h.volFeatOn) { snprintf(v, sizeof v, "cut %.0f  fill %.0f %s", VolU(h.fcut), VolU(h.ffill), VolUnit()); Row(dl, h.volFeat, v); }
-            if (h.volMissing) { char w[96]; snprintf(w, sizeof w, "%zu cells had no ground reading (off the map?)", h.volMissing); Note(w); }
-            if (h.volClipped) { char w[96]; snprintf(w, sizeof w, "side slopes cut off at %g m (%zu cells): more earthwork past that", g_slopeReach, h.volClipped); Note(w); }
-            if (h.volStale) Note("Sticks changed since: press volumes again to re-measure.");
+            if (h.volMissing) { char w[96]; snprintf(w, sizeof w, "%zu cells had no ground reading (off the map?)", h.volMissing); SlipNote(w); }
+            if (h.volClipped) { char w[96]; snprintf(w, sizeof w, "side slopes cut off at %g m (%zu cells): more earthwork past that", g_slopeReach, h.volClipped); SlipNote(w); }
+            if (h.volStale) SlipNote("Sticks changed since: press volumes again to re-measure.");
         }
         if (g_world && h.design && g_worldNoCam) Row(dl, "WORLD", "no camera yet", kRed);
         else if (g_world && h.design) { static const char* const m[] = {"focus", "everything", "stakes", "lines"}; Row(dl, "WORLD", m[g_detail & 3]); }
-        if (h.msg[0] && GetTickCount64() < h.msgUntil) { Rule(); Note(h.msg); }
+        if (h.msg[0] && GetTickCount64() < h.msgUntil) { Rule(); SlipNote(h.msg); }
     }
     ImGui::End();
     ImGui::PopStyleVar();

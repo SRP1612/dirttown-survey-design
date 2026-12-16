@@ -1931,9 +1931,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (Tool("Settings", st.settingsOpen, full, &used)) st.settingsOpen = !st.settingsOpen;
             Tip("Change units, road, pad, slope and vehicle settings in game (saved to the mod's settings file).");
             if (Tool("Profile##profile", st.profileOpen, full, &used)) { st.profileOpen = !st.profileOpen; st.profileDragging = false; }
-            Tip("Show the selected road profile and edit stick heights.");
+            if (!st.profileOpen) Tip("Show the selected road profile and edit stick heights.");
             if (Tool("Check design##chk", st.checkOpen, full, &used)) st.checkOpen = !st.checkOpen;
-            Tip("List problems in the design: stick spacing, full colours, steep grades, tight bends, roads that miss each other. Click one to select its sticks.");
+            if (!st.checkOpen) Tip("List problems in the design: stick spacing, full colours, steep grades, tight bends, roads that miss each other. Click one to select its sticks.");
             if (BeginToolMenu("Layers  v###mlay", "##m_layers", false, full, &used, menuW)) {
                 const float full = menuW; float used = 0;
                 ToolGroup("GROUND", full, &used, true);
@@ -3731,7 +3731,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 if (Step("-0.5%##bd", hw2, &first)) { e = MapEvent{MapEvent::Bank}; e.x = -1; e.refs = chosen; st.events.push_back(e); }
                                 if (Step("+0.5%##bu", hw2, &first)) { e = MapEvent{MapEvent::Bank}; e.x = 1; e.refs = chosen; st.events.push_back(e); }
                                 Tip("The bend's bank (superelevation) in 0.5 % steps, 0 to 20 % (as the curve bank keys).");
-                            } else Dim(pf.pad ? "" : "no bend here (a bend needs a stick either side)");
+                            } else Dim(pf.pad ? "" : "no bend: needs a stick on each side");
                         }
                         if (!single) {                     // batch nudge: the selection by 0.5 m, in plan
                             label("MOVE", "0.5 m");
