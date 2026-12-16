@@ -18,6 +18,9 @@ Last updated 2026-12-15 (Wave 5 task 2 merged `d8baf89`); earlier 09:30: 0.9.0 W
   bug: NEW ROAD only uses an empty colour; R1 was gone before the road (pin test in undo_test). UB-1..5.
 - Checks on `3fe57ca`: build OK; run_tests all passed (mapview 687/0, validate 31/0, volumes 21/21, map_draw_perf 20/0,
   undo, test_guide); playtest_integration ok, RR4/RR5 pass. **Not installed, not pushed, not tried in game.**
+- Guide screenshots (`b073973`, `3f162aa`, merge `cd66ad6`): key_card, map_overview, map_edit, road_curves_map
+  replaced; new map_cutfill_curved, vehicle_footprint_map (interim for #41), road_profile. Guide text updated for
+  Wave 9; SCREENSHOTS.md records sources and caveats. Still to shoot: check_design, remaining_work, curves_indicator_slip.
 - Open from the review: findings 8 (draw cost 1.39 ms with tinted loop) and the shot retakes (F8 at native res).
   Worktrees `DT\sd-w9-*` kept until pushed.
 
