@@ -373,7 +373,7 @@ struct MapState {
     double cx = 0, cz = 0, ppm = 0;                      // world point at the middle, pixels per metre
     bool placed = false, follow = true;
     bool contours = true, proposed = false, tint = false, curves = true, tintOrig = false;
-    bool unfinished = false, refreshVolumes = false;
+    bool unfinished = false, refreshVolumes = false, refreshExplicit = false;   // explicit: the Refresh quantities button (starts volumes if off)
     double tolerance = 0.03;
     map_perf::Detail detail = map_perf::Detail::Normal;
     float terrainOpacity = 1, designOpacity = 1, annotationOpacity = 1;
@@ -2030,7 +2030,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (Tool(tolLabel, false, full, &used, "Tolerance: 50 cm")) { st.tolerance = NextTolerance(st.tolerance); st.refreshVolumes = true; }
                 else if (ToolBack()) { st.tolerance = PrevTolerance(st.tolerance); st.refreshVolumes = true; }
                 Tip("The tolerance UNFINISHED and the quantities use: click for 1 cm more, right-click for 1 cm less.");
-                if (Tool("Refresh quantities", false, full, &used)) st.refreshVolumes = true;
+                if (Tool("Refresh quantities", false, full, &used)) st.refreshVolumes = st.refreshExplicit = true;
                 if (in.volumesReady && in.currentVolumes && in.originalVolumes) {
                     const auto& c = in.currentVolumes->total; const auto& o = in.originalVolumes->total;
                     ImGui::Text("Site original cut %.0f fill %.0f m3", o.cut, o.fill);
