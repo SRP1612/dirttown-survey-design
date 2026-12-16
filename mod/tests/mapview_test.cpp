@@ -1383,6 +1383,11 @@ static void TestUndoRedo() {
     CHECK(mapview::Trim("a very long label for an action of the player", 12) == "a very lon..");
     // the keys, with the map focused: Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z
     r.Clear(); r.Click(0, r.Px(10, 10));                 // focus the map
+    // The loader handles configured shortcuts. The focused map must not repeat them.
+    r.in.keyUndo = "Ctrl+Z"; r.in.keyRedo = "ctrl + y";
+    r.Clear(); r.Ctrl(true); r.Press(ImGuiKey_Z); r.Press(ImGuiKey_Y); r.Ctrl(false);
+    CHECK(r.Count(MapEvent::Undo) == 0 && r.Count(MapEvent::Redo) == 0);
+    r.in.keyUndo = "Numpad0"; r.in.keyRedo = "";
     r.Clear(); r.Ctrl(true); r.Press(ImGuiKey_Z); r.Ctrl(false);
     CHECK(r.Count(MapEvent::Undo) == 1);
     r.Clear(); r.Ctrl(true); r.Press(ImGuiKey_Y); r.Ctrl(false);
