@@ -1,6 +1,6 @@
 # Packet: audit-controls-review
 
-Status: ready
+Status: answered (triaged in ../REVIEW_GEMINI_W7.md)
 Model: Gemini Pro (Thinking). Deep Research: no
 Attach: all `audit-controls-review.bundle-<k>-of-<n>.txt` parts in one message (build with
 `python -I dev/gemini_app/pack.py audit-controls-review` **with `w6/audit-controls` checked out**, or on `main` after it

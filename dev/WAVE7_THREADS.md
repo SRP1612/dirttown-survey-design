@@ -101,3 +101,11 @@ The next release is **0.9.0** (not 0.8.3). Per `dev/RELEASE_VERIFY_6.6D.md`: `mo
 line at release, GUIDE `(version `0.9.0`...)` wording, TESTING `## Release 0.8.3 check` -> `## Release 0.9.0 check`, route
 file `dev/signoff/0.8.3-route.md` -> `0.9.0-route.md` (and its link); the gate then writes `dev/signoff/0.9.0.md`. Run the
 release gate (restore the sign-off file after) and report.
+
+## Gemini Wave 7 reviews answered (2026-12-16): queue from [REVIEW_GEMINI_W7.md](REVIEW_GEMINI_W7.md)
+
+- I. `w7/pad-order` (code: `delaunay.h`, `stakeout.h`, `bake.h`; not `mapview.h`): insert pad sticks in the game's (x, z)
+  order so a rectangle's diagonal matches the game; tests for rotations, forced hull-gap fill, duplicate-stick height; a
+  TESTING row reading the game's pad triangles. Can run beside D.
+- J. `w7/perf-test` (tests only): tighter budgets after 5 recorded runs, an edit-then-settle case, a curved-road selection.
+- Small: `grade road` help wording (`mod.toml`); guest rig additions after G merges.

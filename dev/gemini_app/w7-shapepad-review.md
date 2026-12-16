@@ -1,6 +1,6 @@
 # Packet: w7-shapepad-review
 
-Status: ready
+Status: answered (triaged in ../REVIEW_GEMINI_W7.md)
 Model: Gemini Pro (Thinking). Deep Research: no
 Attach: `w7-shapepad-review.bundle.txt` (build with `python -I dev/gemini_app/pack.py w7-shapepad-review`; one file, well under 300 KB)
 Answer goes in: `w7-shapepad-review.answer.md`

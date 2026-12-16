@@ -1,6 +1,6 @@
 # Packet: w7-map-perf-review
 
-Status: ready
+Status: answered (triaged in ../REVIEW_GEMINI_W7.md)
 Model: Gemini Pro (Thinking). Deep Research: no
 Attach: all numbered parts: `w7-map-perf-review.bundle-1-of-3.txt`, `w7-map-perf-review.bundle-2-of-3.txt`, and `w7-map-perf-review.bundle-3-of-3.txt` (build with `python -I dev/gemini_app/pack.py w7-map-perf-review`)
 Answer goes in: `w7-map-perf-review.answer.md`
