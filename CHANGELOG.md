@@ -4,6 +4,19 @@
 The staging build `a6b08be93651` (2026-12-15) is not supported yet: Loader 4.0.5 runs there, but this mod does not know that build.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## 0.9.1 (2026-12-16)
+
+Fixes and small additions from the first 0.9.0 play session. Not yet tried in game.
+
+- **Undo is now Ctrl+Z and redo is Ctrl+Y** (new `redo edit` setting), with the map open or not; Ctrl+Shift+Z also redoes in the focused map.
+- Map: **To ground** on the selection panel and **Snap to the ground** in the stick right-click menu set each selected stick to the ground under it as it is now, as one undo step. Sticks with no ground reading are left out and reported; locked colours refuse it.
+- Map: the toolbar's Cut/fill button tints the design red (cut) / blue (fill).
+- Map menus: right-click on a cycle button (Step, Detail, Shade, Band, Tolerance, pen Colour, Grid, pad Height, offset) steps back. The DRAW menu closes after Edit, New road or New pad.
+- Quantities: Refresh turns volumes on; tolerance steps refresh without filling the log; "No stake selected" only shows when a stake was cleared; COMPLETE reads "x % within tolerance".
+- CHECK DESIGN: advisory for banks over 10 %.
+- Slip text wraps on spaces (numbers stay whole) and the PROFILE / CHECK DESIGN tooltips hide while their panel is open.
+- Guide: new and retaken screenshots, longer survey and map walkthroughs, and an HTML copy (docs/GUIDE.html).
+
 ## 0.9.0 (2026-12-15)
 
 The new features still need in-game testing. Try them on a copy of your save.
