@@ -213,6 +213,17 @@ int main() {
         Result r = UndoTop(st, g, &rd);
         CHECK(r.gone == 1 && rd.Empty());
     }
+    {   // undoing a NEW ROAD (video review 6): a stick that existed before it stays, with the earlier edits to it
+        Stack st; Game g;
+        g.sticks[{0, 1}] = S(1, 7, 28.5f);                      // R1, planted and raised before the road
+        st.Push({Moved(0, 1, 5)}, "Height 1 stick (Red)");
+        for (uint32_t id = 2; id <= 4; id++) g.sticks[{0, id}] = S(id, float(id) * 10);
+        st.Push({Added(0, 2), Added(0, 3), Added(0, 4)}, "New Red road (3)");
+        Result r = UndoTop(st, g);
+        CHECK(r.back == 3 && r.gone == 0 && g.sticks.size() == 1 && g.sticks.count({0, 1}) == 1);   // only the road's 3 went
+        r = UndoTop(st, g);
+        CHECK(r.back == 1 && r.gone == 0 && g.sticks.at({0, 1}).x == 5.0f);
+    }
     printf(g_fail ? "undo_test: %d FAILED\n" : "undo_test: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

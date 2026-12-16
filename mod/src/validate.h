@@ -7,6 +7,8 @@
 //   capacity     8 colours (area 0-7) and 256 sticks a colour (dtools::kMaxSticks, design_tools.h; bake.h cap): over
 //                256 or a colour outside 0-7 = ERROR; exactly 256 = ADVISORY (full).
 //   grades       Settings: `grade ok percent` / `grade max percent` (turn::Grades): over max = WARNING, over ok = ADVISORY.
+//   bank         Settings: `bankAdvisoryPct` kBankAdvisory 10 %: a bend banked over it = ADVISORY (the bank cap is 20 %; the
+//                grade "OK limit" style: our own rule, not a game limit).
 //   bend radius  R_min = L / tan(steer) + T / 2 (turn::MinRadius); a bend tighter than it = ADVISORY, labelled
 //                "vehicle limits not verified in game" (the presets come from spec files, not a driven circle).
 //   connections  kJoinTol / kNearMiss / kHeightTol / kShortRoad below: our own design rules, not game limits.
@@ -33,6 +35,7 @@ constexpr double kJoinTol = 1.0;        // m: a road end this close to another c
 constexpr double kNearMiss = 3.0;       // m: a road end this near (but past kJoinTol) is a near-miss join
 constexpr double kHeightTol = 0.15;     // m: a join whose heights differ more than this does not meet
 constexpr double kShortRoad = 2.0;      // m: a road shorter than this (end to end) is dangling
+constexpr double kBankAdvisory = 10;    // %: a bend banked over this is an advisory (bank.h caps the bank at 20 %)
 constexpr size_t kPerCodeCap = 40;      // findings of one code kept; the rest are counted in one summary finding
 
 struct Finding {
@@ -44,6 +47,7 @@ struct Finding {
 struct Settings {
     double gradeOkPct = 10, gradeMaxPct = 15;
     double minGap = gap::kDefault;
+    double bankAdvisoryPct = kBankAdvisory;               // a bend banked over this % = advisory; 0 or less = not checked
     double vehicleMinRadius = 0;                          // turn::MinRadius of the design vehicle; 0 = turns on the spot
     std::string vehicleName;
 };
@@ -53,6 +57,8 @@ struct Input {
     Settings settings;
     // the bend radius at road point (feature, point), or <= 0 when it is not a bend (the main thread reads the built alignments)
     std::function<double(size_t feature, size_t point)> bendRadius;
+    // the bank in % at road point (feature, point), or <= 0 when it is not a bend or level (the main thread reads the settings)
+    std::function<double(size_t feature, size_t point)> bendBank;
 };
 
 struct Report {
@@ -184,6 +190,14 @@ inline Report Check(const Input& in) {
                 snprintf(b, sizeof b, "%s: bend radius %.1f m is under the %s's minimum %.1f m (vehicle limits not verified in game).",
                          Name(f, pts[i]).c_str(), R, s.vehicleName.empty() ? "design vehicle" : s.vehicleName.c_str(), s.vehicleMinRadius);
                 out.Add(Severity::Advisory, "bend-radius", b, {Ref(f, pts[i])});
+            }
+        // banks over the advisory limit (a loop: every stick is a bend)
+        if (in.bendBank && s.bankAdvisoryPct > 0)
+            for (size_t i = loop ? 0 : 1; loop ? i < pts.size() : i + 1 < pts.size(); i++) {
+                const double bk = in.bendBank(fi, i);
+                if (!(bk > s.bankAdvisoryPct)) continue;
+                snprintf(b, sizeof b, "%s (%s road): bank %.1f%% is over the advisory limit %.1f%%.", Name(f, pts[i]).c_str(), Colour(f.area), bk, s.bankAdvisoryPct);
+                out.Add(Severity::Advisory, "bank-high", b, {Ref(f, pts[i])});
             }
         // short or dangling roads
         if (pts.size() == 1) {

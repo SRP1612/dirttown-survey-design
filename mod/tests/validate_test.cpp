@@ -52,6 +52,19 @@ int main() {
         CHECK(r.findings[0].severity == Severity::Warning && r.findings[0].refs.size() == 2 && r.findings[0].refs[0].id == 2);   // sorted: warning first
         CHECK(r.Count(Severity::Advisory) == 1);
     }
+    {   // bank over the advisory limit (10 %): an advisory naming the road and stick; at or under it, level, or unset = none
+        stake::Design d; d.f.push_back(Road(0, {P(0, 0, 10, 1, 1), P(10, 0, 10, 2, 2), P(10, 10, 10, 3, 3), P(10, 20, 10, 4, 4)}));
+        auto in = In(d);
+        in.bendBank = [](size_t, size_t p) { return p == 1 ? 20.0 : p == 2 ? 10.0 : 0.0; };
+        auto r = validate::Check(in);
+        CHECK(NCode(r, "bank-high") == 1);
+        const auto* f = Find(r, "bank-high");
+        CHECK(f && f->severity == Severity::Advisory && f->refs.size() == 1 && f->refs[0].id == 2);
+        CHECK(f && f->message.find("Red stick 2") != std::string::npos && f->message.find("Red road") != std::string::npos);
+        in.settings.bankAdvisoryPct = 0; CHECK(NCode(validate::Check(in), "bank-high") == 0);   // switched off
+        in.settings.bankAdvisoryPct = 25; CHECK(NCode(validate::Check(in), "bank-high") == 0);  // under a raised limit
+        in.bendBank = nullptr; in.settings.bankAdvisoryPct = validate::kBankAdvisory; CHECK(validate::Check(in).findings.empty());
+    }
     {   // bend radius vs vehicle minimum: advisory, labelled unverified; not for straight points
         stake::Design d; d.f.push_back(Road(0, {P(0, 0, 10, 1, 1), P(10, 0, 10, 2, 2), P(10, 10, 10, 3, 3), P(10, 20, 10, 4, 4)}));
         auto in = In(d); in.settings.vehicleMinRadius = 9; in.settings.vehicleName = "haul truck";

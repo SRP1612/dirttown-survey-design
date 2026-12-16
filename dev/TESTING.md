@@ -1162,3 +1162,11 @@ The mod's pad triangulation (map, volumes, bake check) now inserts the sticks so
 - [ ] QS-4. **Stale "No stake selected".** Press the clear key with nothing selected: no toast. Clear a selected stake
       (toast shows), then select one at once (STAKEOUT or radial menu): the footer note disappears and never shows next to
       a selected stake.
+
+## Undo of NEW ROAD, and the bank advisory (w9/undo-bank)
+
+- **UB-1** Plant a Red stick by hand, raise it, then draw NEW ROAD in another colour; Num0 (undo) once removes only the road and the stick keeps its raised height; undo again lowers it. (Video review 6: a NEW ROAD only goes into an EMPTY colour, so it can never have included an older stick.)
+- **UB-2** Plant a stick, pick it up in the game itself (not the mod), then undo its Height step: "no longer there" is the expected message, not a bug.
+- **UB-3** Make a bend (R 30), set its bank to 20 % (Ctrl+Num9). CHECK DESIGN lists an Advisory "Red stick N (Red road): bank 20.0% is over the advisory limit 10.0%", and clicking it selects that stick.
+- **UB-4** Set that bank to 10 % or less: the advisory goes away (the list refreshes without reopening). Auto bank from a design speed counts too.
+- **UB-5** A straight road, or a bend at 0 % bank, shows no bank advisory.
