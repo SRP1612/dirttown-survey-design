@@ -4,6 +4,16 @@
 The staging build `a6b08be93651` (2026-12-15) is not supported yet: Loader 4.0.5 runs there, but this mod does not know that build.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## 0.9.2 (2026-12-16)
+
+- **Pad previews** compare the ground at the cursor with the proposed corner height. A level pad now shows where you need cut or fill before you plant the corner.
+- **Ramp grades** follow the direction from the first marked stick to the second. Reversing the marks reverses the sign and keeps the same finished heights.
+- **Quantities** now switches between the summary and detailed slip with **Ctrl+Shift+B** while quantities are on. Bank edge heights show tenths of a centimetre.
+- **Map controls** make disabled buttons easier to spot, keep words together in tooltips and show a clear Unlock command for locked colours.
+- **Illustrated guide** adds Flower Hill examples for selecting a colour, checking a pad corner, tracing grade warnings and reading a side slope.
+
+**Testing:** The live examples were recorded on 0.9.1. The packaged 0.9.2 in-game checks and human review are deferred. Closed loops, banked curves, blade following and multiplayer permissions remain experimental. A single long file I/O stall during recording is still under investigation.
+
 ## 0.9.1 (2026-12-16)
 
 - **Ctrl+Z** now undoes stick edits and **Ctrl+Y** redoes them with the map open or closed. Ctrl+Shift+Z also redoes when the map has focus. Updating from 0.9.0 moves an undo key still on the old Numpad 0 to Ctrl+Z once (a toast says so). Press Numpad . to check your bindings.
