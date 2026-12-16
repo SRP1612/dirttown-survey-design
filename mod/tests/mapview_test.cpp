@@ -1762,6 +1762,64 @@ static void TestShareSteps() {
     CHECK(has(t, "The folder: E:\\out (") && has(t, "(or F8)") && has(t, "Ctrl+Z undoes") && has(t, "(F9 plants"));
 }
 
+// Wave 7 MP2-3: Layers > OPACITY fades every drawing layer by the right control: the design's lines and sticks by Design,
+// every label patch by Labels (a design label by both), the ground contours by Ground; the legend stays solid.
+struct VtxCount { int full = 0, faint = 0; };
+static VtxCount CountRGB(ImU32 rgb, int fullA) {         // vertices of this colour drawn at alpha fullA, and fainter
+    VtxCount n;
+    ImDrawData* dd = ImGui::GetDrawData();
+    for (int l = 0; dd && l < dd->CmdLists.Size; l++)
+        for (auto& v : dd->CmdLists[l]->VtxBuffer) {
+            if ((v.col & 0x00FFFFFF) != (rgb & 0x00FFFFFF)) continue;
+            const int al = int(v.col >> IM_COL32_A_SHIFT);
+            if (al == fullA) n.full++; else if (al > 0 && al < fullA) n.faint++;
+        }
+    return n;
+}
+static void TestOpacity() {
+    CHECK(map_perf::NextOpacity(1) == 0.75f && map_perf::NextOpacity(0.75f) == 0.5f && map_perf::NextOpacity(0.5f) == 0.25f && map_perf::NextOpacity(0.25f) == 1);
+    CHECK(map_perf::PrevOpacity(1) == 0.25f && map_perf::PrevOpacity(0.25f) == 0.5f && map_perf::PrevOpacity(0.75f) == 1);
+    {
+        Rig r0; ImGui::NewFrame();
+        ImDrawList dl(ImGui::GetDrawListSharedData()); dl._ResetForNewFrame(); dl.PushClipRectFullScreen();
+        dl.AddLine(ImVec2(0, 0), ImVec2(10, 0), IM_COL32(10, 20, 30, 200));
+        const int first = dl.VtxBuffer.Size;
+        { mapview::Fade fd(&dl, 0.5f); dl.AddLine(ImVec2(0, 5), ImVec2(10, 5), IM_COL32(10, 20, 30, 200)); }
+        CHECK((dl.VtxBuffer[0].col >> 24) == 200);
+        bool half = first < dl.VtxBuffer.Size;
+        for (int i = first; i < dl.VtxBuffer.Size; i++) half = half && (dl.VtxBuffer[i].col >> 24) <= 100 && (dl.VtxBuffer[i].col & 0xFFFFFF) == (IM_COL32(10, 20, 30, 0) & 0xFFFFFF);
+        CHECK(half);
+        mapview::g_labelAlpha = 0.5f;
+        { mapview::Fade fd(&dl, 0.5f, true); CHECK(mapview::g_labelAlpha == 1); }
+        CHECK(mapview::g_labelAlpha == 0.5f);
+        mapview::g_labelAlpha = 1;
+        ImGui::EndFrame();
+    }
+    Rig r;
+    char tag; const ImU32 red = mapview::FeatureCol("Red road", &tag);
+    const ImU32 patch = IM_COL32(246, 236, 196, 0), brown = IM_COL32(120, 82, 36, 0);
+    r.st.contours = true;
+    r.Frame(2);
+    const VtxCount red1 = CountRGB(red, 255), patch1 = CountRGB(patch, 215), brown1 = CountRGB(brown, 255);
+    CHECK(red1.full > 0 && patch1.full > 0);
+    // the controls: Layers > OPACITY, click for the next step
+    CHECK(r.Button("Design###opd")); CHECK(r.st.designOpacity == 0.75f);
+    CHECK(r.Button("Design###opd")); CHECK(r.Button("Design###opd")); CHECK(r.st.designOpacity == 0.25f);
+    CHECK(r.Button("Labels###opl")); CHECK(r.Button("Labels###opl")); CHECK(r.Button("Labels###opl")); CHECK(r.st.annotationOpacity == 0.25f);
+    r.Move(ImVec2(2, 2)); r.Frame(2);
+    const VtxCount red2 = CountRGB(red, 255), patch2 = CountRGB(patch, 215);
+    CHECK(red2.full < red1.full / 2);                    // only the legend swatch and the stick card stay solid
+    CHECK(red2.faint > 0);
+    CHECK(patch2.full == 0);                             // no label patch is drawn solid
+    CHECK(r.Button("Ground###opg")); CHECK(r.st.terrainOpacity == 0.75f);
+    r.Move(ImVec2(2, 2)); r.Frame(2);
+    const VtxCount brown3 = CountRGB(brown, 255);
+    CHECK(brown1.full == 0 || brown3.full == 0);         // the ground's index contours, when the rig draws any, are faded
+    r.st.terrainOpacity = r.st.designOpacity = r.st.annotationOpacity = 1;
+    r.Frame(2);
+    CHECK(CountRGB(red, 255).full == red1.full);
+}
+
 static void TestStatusBar() {
     Rig r;
     CHECK(std::string(r.st.statusMode) == "VIEW" && r.st.statusSnap.empty());
@@ -1846,7 +1904,7 @@ int main() {
     TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
     TestLoopRoad();
     TestMapWindow(); TestLegendFold(); TestStatusBar();
-    TestDashClip(); TestShareSteps();
+    TestDashClip(); TestShareSteps(); TestOpacity();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }
