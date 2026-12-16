@@ -389,6 +389,7 @@ Snaps include ends, sticks, midpoints, centrelines, road edges, curve rings, per
 | Short road | A road with one stick, or under 2 m long end to end |
 | Small pad | A pad with fewer than 3 sticks |
 | Grades | A leg over `grade ok percent` (advisory) or `grade max percent` (warning) |
+| High bank | A bend banked over 10 % (advisory); the bank cap is 20 % |
 
 The list keeps at most 40 findings of each type (for example, 40 "Road ends near another road") and counts the rest in one summary line, so fix the first ones and check again.
 
@@ -608,7 +609,7 @@ The mod remembers which version of a map each snapshot came from. If the map fil
 | **ORIGINAL FILL** | Space below the design, to bring dirt into |
 | **ORIGINAL NET** | Cut minus fill. **spare** = leftover dirt; **short** = you need more. |
 | **REMAINING** | Cut and fill still to do against the ground as it is now. Shown once both measurements are done. |
-| **COMPLETE** | The share of measured ground within the tolerance of the design, with the share that has no ground reading in brackets |
+| **COMPLETE** | `x % within tolerance (missing y %)`: the share of measured ground within tolerance, followed by the share with no ground reading |
 | Colour row | Cut and fill for the selected colour alone, when there is more than one |
 
 - The **ORIGINAL** rows are always measured **against the original ground** where it is captured, so the totals hold steady while you dig. Where it is not, they use the ground as it is now. **REMAINING** always uses the ground as it is now.
@@ -619,7 +620,7 @@ The mod remembers which version of a map each snapshot came from. If the map fil
 
 ### Remaining work and grade completion
 
-*(not yet tried in game)* Press **Ctrl+B** first: the numbers come from the same measurement. Then open **QUANTITIES v** to compare original cut and fill with the remaining cut and fill against current ground. The panel shows site totals and, when a stick is selected, figures for its colour. Until volumes are measured it shows only its buttons, and **Refresh quantities** (or **Tolerance**) says `volumes are off: press the volumes key`. With volumes on, **Refresh quantities** remeasures the remaining work; if you changed the design since **Ctrl+B**, it measures both again. Completion is the share of measured ground within the chosen tolerance of the design. The default tolerance is 3 cm; **Tolerance** steps it from 1 cm to 50 cm in 1 cm steps, then back to 1 cm, and remeasures. **UNFINISHED** shades ground outside that tolerance. Missing ground coverage is reported separately, so it is not a measure of finished work.
+*(not yet tried in game)* Open **QUANTITIES v** to compare original cut and fill with the remaining cut and fill against current ground. The panel shows site totals and, when a stick is selected, figures for its colour. Until volumes are measured it shows only its buttons. **Refresh quantities** turns volumes on and starts measuring if they are off. With volumes on, it remeasures the remaining work; if you changed the design since the original measurement, it measures both again. A Refresh click can say `Volumes: not refreshed (still measuring the original, or the design changed meanwhile)` while the original is still being measured. Completion is the share of measured ground within the chosen tolerance of the design. It can already show a few percent before digging because some ground is already within tolerance. The default tolerance is 3 cm; **Tolerance** steps it from 1 cm to 50 cm in 1 cm steps, then back to 1 cm, and remeasures when volumes are on. With volumes off, changing tolerance does not start a measurement or show a message. **UNFINISHED** shades ground outside that tolerance. Missing ground coverage is reported separately, so it is not a measure of finished work.
 
 ### Seeing cut and fill on the map
 
@@ -1243,7 +1244,7 @@ the keys you have now.
 | **Num7** | `previous stake` | Previous stake in this colour |
 | **Num1** | `next colour` | First stake of the next colour |
 | **Num3** | `nearest stake` | Stake nearest to you |
-| **Num-** | `clear selection` | No stake selected (while typing a height, Num- deletes a digit instead) |
+| **Num-** | `clear selection` | Clears the selected stake; says `No stake selected` only when a stake was cleared (while typing a height, Num- deletes a digit instead) |
 
 #### Editing sticks
 
