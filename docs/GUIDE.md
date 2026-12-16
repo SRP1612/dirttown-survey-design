@@ -124,6 +124,8 @@ A **pad** is a flat or sloped area outlined by grade sticks of one colour.
 9. **Check the earthworks** with **Ctrl+B** to see total **CUT** and **FILL**.
 10. **Start digging.** Inside the pad, watch the **HERE** line on the slip until it reads **ON GRADE**.
 
+![In EDIT, R2 is selected on a four-corner pad. Its mark is 10.54 m and the ground is 10.26 m, so this corner needs 0.28 m of fill.](images/first_pad_edit.jpg)
+
 ![Standing inside a new level pad: the slip shows how much to cut, and the pad is outlined in the world](images/quick_start_pad.jpg)
 
 > [!TIP]
@@ -164,6 +166,8 @@ This appears once the site has sticks (or you have loaded a design file).
 | **DESIGN** | The height of the selected stick |
 | **HERE** | How the ground under you compares with the design surface **where you stand** |
 | **GAME / MOD** | Shown only when the game's design height under you and the mod's own estimate differ by 1 cm or more. **HERE** uses the game's figure. |
+
+![The selected yellow stake is 4.81 m away at a bearing of 219°. HERE shows that the ground under you needs 0.64 m of fill.](images/stakeout_target.png)
 
 **HERE** reads one of four things:
 
@@ -269,7 +273,7 @@ Open the map (**Ctrl+M**) and click a colour's **swatch** in the legend. Click i
 
 **Ctrl+M** opens a top-down map of the site with contours, pads, roads, curve guides, every stick and an arrow for you. Your mouse is free while it is open.
 
-![The site map maximized: contours, a ring road with curve rings and bank labels, a pad, the cut/fill tint, the legend, the selected-stick card and the design vehicle](images/map_overview.jpg)
+![The blue road follows the contours around a loop. Red shading marks cut and blue marks fill. The card on the right shows the selected stick B1.](images/map_overview.jpg)
 
 | To do this | Do this |
 |---|---|
@@ -296,7 +300,7 @@ The map remembers its size, its place, full screen and the folded legend between
 
 ### The toolbar
 
-Hover over a button for a tip. The toolbar has **CENTRE ON ME**, **FIT DESIGN**, **UNDO**, **REDO**, **FILE v**, **SETTINGS**, **PROFILE**, **CHECK DESIGN**, **LAYERS v**, **QUANTITIES v**, **DRAW v** and **RAMP v**. Open a drop-down to find its controls.
+Hover over a button for a tip. The toolbar has **CENTRE ON ME**, **FIT DESIGN**, **UNDO**, **REDO**, **FILE v**, **SETTINGS**, **PROFILE**, **CHECK DESIGN**, **CUT/FILL**, **LAYERS v**, **QUANTITIES v**, **DRAW v** and **RAMP v**. Open a drop-down to find its controls.
 
 | Place | Controls |
 |---|---|
@@ -305,6 +309,7 @@ Hover over a button for a tip. The toolbar has **CENTRE ON ME**, **FIT DESIGN**,
 | FILE | Export, Import, Files and How to share |
 | SETTINGS | Edit supported settings: type a value and press Enter to apply it |
 | PROFILE / CHECK DESIGN | Open the road profile or design findings |
+| CUT/FILL | Toggle the red cut and blue fill shading |
 | LAYERS | Contours, Step and Detail; Proposed, Curves, Bank diagram and Grades; Cut / fill, vs now / vs original, Shade, Band and C/F lines; Vehicle and its preset |
 | QUANTITIES | Remaining work, completion, tolerance, refresh and unfinished shading |
 | DRAW | Edit, New road and New pad. EDIT reveals ADD TO, pad / road type, DELETE, CLEAR, MOVE ALL and CLEAR ALL |
@@ -368,6 +373,12 @@ Closing the map leaves **EDIT** mode and turns off **MOVE ALL**.
 
 **Ctrl+click** adds or removes a stick from the selection. **Shift+drag** on empty map selects a box; add **Ctrl** to add the box to the selection. **Esc** clears it. In EDIT, dragging one selected stick moves the selection together. The whole move is refused if it would break the 0.5 m gap to a stick outside the selection.
 
+![Hold Shift and drag from empty ground. Check the count in the dashed box before releasing the mouse.](images/multi_select.jpg)
+
+![After release, all four corners have rings and the panel reads 4 sticks (Red).](images/selected_sticks.jpg)
+
+To match the terrain, choose **TO GROUND**. Each selected stick takes the current ground height directly beneath it. This can turn a level pad into a slope. To keep the pad flat, select the reference corner first, add the other corners and choose **LEVEL TO FIRST**.
+
 The selection panel on the right offers height, radius, bank, level colour, ramp, delete and zoom controls for one stick. For several, it offers raise and lower, 0.5 m nudges, level to the first or mean height, delete and zoom. Confirm a multiple delete with a second click within 3 seconds.
 
 Right-click a stick for lock or unlock of its colour, ramp, raise, lower, level, delete, zoom and select none (a locked colour offers only Unlock). With VEHICLE on and EDIT off, right-click pins the vehicle; use **Alt+right-click** for the stick menu. **UNDO** and **REDO** name the next action. **Ctrl+Z** undoes and **Ctrl+Y** redoes (map open or not); with the map focused **Ctrl+Shift+Z** also redoes. A batch is one step. A new edit or another save clears redo. Radius and bank edits are not undoable.
@@ -412,6 +423,8 @@ If a lock asks you to point at the map, move back over the map until the preview
 
 #### Build a rectangular or freeform pad
 
+![NEW PAD with 2 CORNERS and HEIGHT: LEVEL selected. The first click sets the height and the second sets the opposite corner.](images/pad_two_corners.jpg)
+
 1. Choose **DRAW v > NEW PAD** and check the empty colour shown. Choose **2 corners** or **Freeform** before starting. Switching between them clears the unfinished outline.
 2. Click **Height** to choose the surface in the table below. On a level pad, start at the corner whose height you want to keep.
 3. For **2 corners**, set **Turn -** or **Turn +** in 5° steps, click one corner and move diagonally across the site. Check the preview before clicking the opposite corner. That second click plants the rectangle.
@@ -441,6 +454,10 @@ In this example **Parallel** aligns the next blue edge with a red road leg. The 
 | Small pad | A pad with fewer than 3 sticks |
 | Grades | A leg over `grade ok percent` (advisory) or `grade max percent` (warning) |
 | High bank | A bend banked over 10 % (advisory); the bank cap is 20 % |
+
+![CHECK DESIGN flags the 15.7% grade between B6 and B7 and lists a separate bank advisory for B8.](images/check_design.png)
+
+Click the **warning** to inspect the slope between B6 and B7. Click the **advisory** to check B8’s bank. Changing the bank at B8 will leave the steep leg between B6 and B7 unchanged.
 
 The list keeps at most 40 findings of each type (for example, 40 "Road ends near another road") and counts the rest in one summary line, so fix the first ones and check again.
 
@@ -558,6 +575,8 @@ ends on the map first:
 - With only one end marked, **Num/** asks for the other: `Ramp: mark the end too on the map (RAMP TO, or
   Ctrl+Shift+click), or CLEAR the mark`.
 - Only road sticks can be marked; the RAMP buttons stay grey for a pad stick.
+
+![The green band marks the applied ramp from B3 to B5. Read the overall grade of +2.1% at the top left and the individual leg grades along the blue line.](images/ramp_profile.jpg)
 
 ### Snap to a road edge (`Ctrl+Num4`)
 
@@ -700,11 +719,15 @@ The mod remembers which version of a map each snapshot came from. If the map fil
 
 The example has been stepped up to **38 cm**. At that setting a spot 10 cm high counts towards **COMPLETE**. At 3 cm it still needs work. Some ground can already be within tolerance before you dig. **Missing** reports gaps in ground readings separately.
 
+![After a pass, 1.7% of the measured area is within tolerance. The remaining work is 8,272 m³ of cut and 3,971 m³ of fill.](images/remaining_work.png)
+
+**COMPLETE** measures area within tolerance. It can rise even when the remaining volume increases. Here the remaining cut is 6 m³ higher than the original estimate. Check the tint to see where the next pass is needed.
+
 If you see `Volumes: not refreshed (still measuring the original, or the design changed meanwhile)`, let the original measurement finish, then refresh again with the design unchanged.
 
 ### Seeing cut and fill on the map
 
-Open the map, then **LAYERS v**, and turn on **Cut / fill**. The **vs now / vs original** button changes what the map compares against. It does not change the **Ctrl+B** totals.
+Click **CUT/FILL** on the map toolbar to toggle the tint. Open **LAYERS v** for shading and comparison options. The **vs now / vs original** button changes what the map compares against. It does not change the **Ctrl+B** totals.
 
 | Shade | Look |
 |---|---|
@@ -1069,6 +1092,8 @@ fitted curve**, they follow the mod's surface instead: along the arcs, with each
 | **Grade grid / contours** | Show on-grade along the arc |
 
 Pads, straight roads and other colours are left to the game.
+
+![FOLLOWING CURVES confirms the blade is tracking the curve. HERE reads ON GRADE and CROSS shows a 10% rise to the west.](images/curves_indicator_slip.png)
 
 ![The D11 on grade on the banked bend with blades follow curves on: slip HERE ON GRADE, CROSS 11.0% up NW, and the game's Hold grade (AUTO, bottom left) engaged](images/blades_follow_curves.jpg)
 
