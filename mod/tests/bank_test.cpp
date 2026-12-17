@@ -30,12 +30,35 @@ int main() {
         Near("continuous grade through break", gx, 0);
         bank::SmoothGrades(road, 200, 2);
         Near("length cap", H(road,10,0), sign * .95);
+        bank::SmoothGrades(road, 30, 6, [](size_t i) { return i == 0 ? 4. : -1.; });
+        Near("manual full length", H(road,10,0), sign * .90);
+        bank::SmoothGrades(road, 30, 6, [](size_t) { return 0.; });
+        Near("manual zero", H(road,10,0), sign);
+        bank::SmoothGrades(road, 30, 6, [](size_t) { return bank::GradeChoice{-1, 10}; });
+        Near("local radius 10 gives two metres", H(road,10,0), sign * .95);
+        bank::SmoothGrades(road, 30, 6, [](size_t) { return bank::GradeChoice{-1, 0}; });
+        True("zero vertical radius keeps sharp break", road.grades.empty());
+        bank::SmoothGrades(road, 0, 6, [](size_t) { return bank::GradeChoice{-1, 20}; });
+        True("global off overrides local radius", road.grades.empty());
+        bank::SmoothGrades(road, 30, 6);
+        Near("auto restored", H(road,10,0), sign * .85);
         bank::SmoothGrades(road, 0, 6);
         Near("disabled", H(road,10,0), sign);
     }
     // a 90 degree bend: east along z = 0 (level 10), then +z (10 -> 12 over 20 m). R 10: PC (10, 0), PT (20, 10),
     // centre (10, 10); turn +1. The arc rises evenly from 10.0 at the PC to 11.0 at the PT.
     const auto al = A(F({{0, 0, 10}, {20, 0, 10}, {20, 20, 12}}), 10);
+    {
+        auto road = bank::Make(al, 0, 0);
+        bank::SmoothGrades(road, 30, 20, [](size_t i) { return i == 0 ? 15. : -1.; });
+        True("both ends of bend limited by adjacent straights", road.grades.size() == 2 &&
+            std::fabs(road.grades[0].half - 5) < 1e-6 && std::fabs(road.grades[1].half - 5) < 1e-6);
+        bank::SmoothGrades(road, 30, 6, [](size_t) { return 15.; });
+        True("manual respects global cap", road.grades.size() == 2 && road.grades[0].half == 3);
+        bank::SmoothGrades(road, 30, 6, [](size_t) { return bank::GradeChoice{-1, 100}; });
+        True("one radius handles unequal PC and PT grade changes", road.grades.size() == 2 &&
+            road.grades[0].half == 3 && std::fabs(road.grades[1].half - (0.1 - 1 / (5 * std::acos(-1.))) * 50) < 1e-6);
+    }
     True("one curved bend", al.bends.size() == 1 && al.bends[0].st == align::Ok && al.bends[0].turn == 1);
     {
         auto s = bank::Make(al, 4, 20);

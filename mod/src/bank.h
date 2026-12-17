@@ -27,6 +27,7 @@ struct El {                       // one piece of the centreline
     bool openStart = false, openEnd = false;     // the first / last line runs on past its end (the grade carries on)
     // arc: centre, radius, start angle (at the PC), turn (+1 / -1, align.h), deflection; heights at PC and PT
     double cx = 0, cz = 0, R = 0, a0 = 0, delta = 0; int turn = 0; double yPC = 0, yPT = 0;
+    size_t endBend = size_t(-1); // stick owning the grade break at the end of this element
     size_t bend = 0;              // the align::Bend (index in Alignment::bends) of an arc
 };
 // a curve: where it is, which way it turns, its bank and its critical stations
@@ -53,17 +54,32 @@ struct Surface {
 
 // Equal-tangent vertical parabolas. Limit each side to half its element so
 // consecutive transitions can meet but never overlap, including at the loop seam.
-inline void SmoothGrades(Surface& s, double radius, double maxLength) {
-    s.grades.clear();
-    if (!(radius > 0 && maxLength > 0) || s.el.size() < 2) return;
+struct GradeChoice {
+    double length, radius;
+    GradeChoice(double m = -1, double r = -1) : length(m), radius(r) {}
+};
+using GradeOverride = std::function<GradeChoice(size_t)>;
+template<class Visit>
+inline void EachGrade(const Surface& s, double radius, double maxLength, const GradeOverride& manual, Visit visit) {
+    if (s.el.size() < 2) return;
     auto slope = [](const El& e) { return (e.arc ? e.yPT - e.yPC : e.by - e.ay) / e.len; };
     for (size_t i = s.closed ? 0 : 1; i < s.el.size(); ++i) {
         const El& a = i ? s.el[i-1] : s.el.back();
         const El& b = s.el[i];
-        double change = slope(b) - slope(a);
-        double length = std::min({radius * std::fabs(change), maxLength, a.len, b.len});
-        if (length > 1e-6) s.grades.push_back({b.s0, length / 2, change});
+        const double change = slope(b) - slope(a);
+        const GradeChoice choice = manual && a.endBend != size_t(-1) ? manual(a.endBend) : GradeChoice{};
+        const double localRadius = choice.radius >= 0 ? choice.radius : radius;
+        const double requested = choice.length >= 0 ? choice.length : localRadius * std::fabs(change);
+        const double length = radius > 0 && maxLength > 0 && std::fabs(change) > 1e-10
+            ? std::min({requested, maxLength, a.len, b.len}) : 0;
+        visit(a.endBend, GradeBreak{b.s0, length / 2, change});
     }
+}
+inline void SmoothGrades(Surface& s, double radius, double maxLength, const GradeOverride& manual = {}) {
+    s.grades.clear();
+    EachGrade(s, radius, maxLength, manual, [&](size_t, GradeBreak g) {
+        if (g.half > 5e-7) s.grades.push_back(g);
+    });
 }
 
 // Offset from the original tangent. Both offset and its derivative vanish at the ends.
@@ -139,10 +155,10 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
     const auto& p = a.pts;
     if (p.size() < 2) return s;
     double st = 0;
-    auto line = [&](const stake::P& A, const stake::P& B) {
+    auto line = [&](const stake::P& A, const stake::P& B, size_t owner) {
         const double L = std::hypot(B.x - A.x, B.z - A.z);
         if (!(L > 1e-6)) return;
-        El e; e.s0 = st; e.len = L; e.ax = A.x; e.az = A.z; e.ay = A.y; e.bx = B.x; e.bz = B.z; e.by = B.y;
+        El e; e.endBend = owner; e.s0 = st; e.len = L; e.ax = A.x; e.az = A.z; e.ay = A.y; e.bx = B.x; e.bz = B.z; e.by = B.y;
         e.tx = (B.x - A.x) / L; e.tz = (B.z - A.z) / L;
         s.el.push_back(e); st += L;
     };
@@ -150,9 +166,9 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
     for (size_t i = 1; i + 1 < p.size() && i - 1 < a.bends.size(); i++) {
         const align::Bend& b = a.bends[i - 1];
         if ((b.st == align::Ok || b.st == align::Reduced) && b.R > 0 && b.delta > 0) {
-            line(cur, b.pc);
+            line(cur, b.pc, i - 1);
             El e; e.arc = true; e.s0 = st; e.len = b.R * b.delta; e.cx = b.cx; e.cz = b.cz; e.R = b.R; e.delta = b.delta;
-            e.turn = b.turn; e.a0 = std::atan2(b.pc.z - b.cz, b.pc.x - b.cx); e.yPC = b.pc.y; e.yPT = b.pt.y; e.bend = i - 1;
+            e.turn = b.turn; e.a0 = std::atan2(b.pc.z - b.cz, b.pc.x - b.cx); e.yPC = b.pc.y; e.yPT = b.pt.y; e.bend = e.endBend = i - 1;
             s.el.push_back(e);
             Curve c; c.sPC = st; c.sPT = st + e.len; c.turn = b.turn; c.bend = i - 1; c.R = b.R;
             c.e = bankPct ? CleanPct(bankPct(b)) : 0.0; c.len = s.runoff;
@@ -162,9 +178,9 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
             s.e = std::max(s.e, c.e);
             s.cv.push_back(c); st += e.len;
             cur = b.pt;
-        } else { line(cur, p[i]); cur = p[i]; }
+        } else { line(cur, p[i], i - 1); cur = p[i]; }
     }
-    line(cur, p.back());
+    line(cur, p.back(), size_t(-1));
     if (!s.el.empty() && !a.closed) {                         // a loop has no ends to run on past
         if (!s.el.front().arc) s.el.front().openStart = true;
         if (!s.el.back().arc) s.el.back().openEnd = true;

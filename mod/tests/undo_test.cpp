@@ -45,6 +45,41 @@ struct Game {
 };
 
 int main() {
+    {
+        Overrides::Values r, b, length, vertical;
+        Overrides maps{r, b, length, vertical};
+        Was automatic = Moved(1, 4); automatic.kind = Was::BendEdit;
+        maps.Read(automatic, 4);
+        r[4] = 15; b[4] = 0; length[4] = 0;
+        Was manual = automatic; maps.Read(manual, 4);
+        maps.Write(automatic, 4);
+        CHECK(r.empty() && b.empty() && length.empty() && vertical.empty());
+        vertical[4] = 200;
+        Was curve = automatic; maps.Read(curve, 4);
+        maps.Write(manual, 4);
+        CHECK(r.at(4) == 15 && b.at(4) == 0 && length.at(4) == 0 && vertical.empty());
+        maps.Write(curve, 4);
+        CHECK(vertical.at(4) == 200 && length.empty() && b.empty() && r.empty());
+        Was loop = Moved(1, 0); loop.kind = Was::LoopEdit; loop.loopOn = true; loop.order = {3,4,5};
+        Stack st; st.Push({loop, manual});
+        CHECK(st.Remap(1, 4, 12) == 2);
+        CHECK(st.At(0)[0].order == std::vector<uint32_t>({3,12,5}) && st.At(0)[1].old.id == 12);
+    }
+    {
+        struct Replacement : Game {
+            std::vector<int> calls;
+            bool Pull(const Was& w) { calls.push_back(-w.area); return Game::Pull(w); }
+            bool Plant(const Was& w, uint32_t* id) { calls.push_back(w.area); return Game::Plant(w, id); }
+        } game;
+        game.sticks[{1, 10}] = S(10); game.sticks[{2, 20}] = S(20);
+        Stack undoStack, redoStack;
+        undoStack.Push({Removed(3, 30, 0), Added(1, 10), Removed(4, 40, 0), Added(2, 20)});
+        CHECK(UndoTop(undoStack, game, &redoStack).back == 4);
+        CHECK(game.calls == std::vector<int>({-1,-2,3,4}));
+        game.calls.clear();
+        CHECK(UndoTop(redoStack, game, &undoStack).back == 4);
+        CHECK(game.calls == std::vector<int>({-3,-4,1,2}));
+    }
     {   // the cap: oldest steps fall off; empty steps are not steps
         Stack st;
         CHECK(st.Cap() == 50 && st.Empty());

@@ -780,15 +780,15 @@ static ImGuiWindow* ImportsChild() {
         if (w->ParentWindow && !w->Hidden && strstr(w->Name, "##survey_design_map/") && strstr(w->Name, "##imports")) return w;
     return nullptr;
 }
-static bool PlantRow(Rig& r, int i) {                   // click PLANT on the full list's row i, scrolling to it
+static bool PlantRow(Rig& r, int i, const char* label = "Plant") {
     ImGuiWindow* c = ImportsChild();
     if (!c) return false;
-    const ImGuiID id = ImHashStr("Plant", 0, ImHashData(&i, sizeof i, c->ID));
+    const ImGuiID id = ImHashStr(label, 0, ImHashData(&i, sizeof i, c->ID));
     for (float sy = 0; sy <= c->ScrollMax.y + 1; sy += 20) {
         c->Scroll.y = std::min(sy, c->ScrollMax.y); r.Frame(2);
         c = ImportsChild(); if (!c) return false;
         for (float y = c->Pos.y + 2; y < c->Pos.y + c->Size.y; y += 5)
-            for (float x = c->Pos.x + c->Size.x * 0.5f; x < c->Pos.x + c->Size.x; x += 6) {
+            for (float x = c->Pos.x + (strcmp(label, "Plant") ? 4 : c->Size.x * 0.5f); x < c->Pos.x + c->Size.x; x += 6) {
                 r.Move(ImVec2(x, y));
                 if (GImGui->HoveredId == id) { r.Button(0, true); r.Button(0, false); r.Frame(); return true; }
             }
@@ -825,6 +825,17 @@ static void TestImportPanel() {
     CHECK(PlantRow(r, 2));
     CHECK(r.Count(MapEvent::Import) == 1 && r.log.back().kind == MapEvent::Import && r.log.back().stake == 2);
     CHECK(!PlantRow(r, 5));                              // older: not listed
+    files[0].padMaxEdge = 20;
+    r.in.settings.padMaxEdgeM = 0;
+    r.Clear(); r.Frame(2);
+    CHECK(PlantRow(r, 0));
+    CHECK(r.Count(MapEvent::Import) == 1 && r.Count(MapEvent::Setting) == 0);
+    r.Clear();
+    CHECK(PlantRow(r, 0, "Apply to all pads"));
+    CHECK(r.Count(MapEvent::Import) == 0 && r.Count(MapEvent::Setting) == 1 &&
+          r.log.back().name == "pad max edge m" && r.log.back().value == "20");
+    files[0].padMaxEdge = -1;
+    r.Frame(2);
 
     CHECK(r.Button("All files (12)##impall"));
     CHECK(r.st.importAll);
@@ -1110,6 +1121,24 @@ static void TestMultiDrag() {
     CHECK(r.Count(MapEvent::Move) == 1 && r.Count(MapEvent::MoveMany) == 0);
 }
 
+static void TestRoadTools() {
+    Rig r; r.st.edit = true; r.Left();
+    r.st.multi = {{0,3},{0,2}}; r.in.selected = 1; r.st.roadGradePct = -2.5; r.Frame(2);
+    CHECK(PressIn(r, Named("selpanel"), "Apply grade"));
+    CHECK(r.Count(MapEvent::RoadGrade) == 1 && r.log.back().y == -2.5 && r.log.back().refs.size() == 2);
+    r.st.multi.clear(); r.Clear();
+    r.d.f[0].pts.push_back({60,0,13,4,4}); r.Frame(2);
+    r.Click(1, r.Px(30,0)); r.Frame(2);
+    CHECK(!r.Count(MapEvent::Add) && Popup());
+    CHECK(PressIn(r, Popup(), "Split road (move later sticks)"));
+    CHECK(r.Count(MapEvent::SplitRoad) == 1 && r.log.back().area == 2 &&
+          Same(r.log.back().refs, {StickRef{0,2},StickRef{0,3}}));
+    r.Clear(); r.Click(1, r.Px(30,0)); r.Frame(2);
+    CHECK(PressIn(r, Popup(), "Start branch here"));
+    CHECK(r.st.pen.kind == 1 && r.st.pen.colour == 2 && r.st.pen.draft.size() == 1 &&
+          Near(r.st.pen.draft.front().y,11.5) && !r.Count(MapEvent::PlantMany));
+}
+
 static void TestStickMenu() {
     Rig r; r.Left();
     r.Click(1, r.Px(20, 0));                             // right-click red 2: selects it, opens the menu
@@ -1197,7 +1226,7 @@ static void TestSelectionPanel() {
     CHECK(r.Count(MapEvent::DeleteMany) == 1 && r.log[0].refs.size() == 1);
     // a bend: radius and bank
     r.Clear();
-    r.in.bend = [](size_t f, size_t p, mapview::MapInput::Bend* b) { if (f != 0 || p != 1) return false; b->bend = true; b->R = 12; b->bank = 2.5; b->radiusSet = true; return true; };
+    r.in.bend = [](size_t f, size_t p, mapview::MapInput::Bend* b) { if (f != 0 || p != 1) return false; b->bend = true; b->R = 12; b->bank = 2.5; b->breaks = 2; b->length[0] = 3; b->length[1] = 2; b->radiusSet = true; return true; };
     r.Frame(2);
     CHECK(PressIn(r, Named("selpanel"), "Bigger##ru"));
     CHECK(r.Count(MapEvent::Radius) == 1 && Near(r.log[0].x, 1));
@@ -1212,6 +1241,12 @@ static void TestSelectionPanel() {
     r.Press(ImGuiKey_Enter); r.Frame(2);
     CHECK(r.Count(MapEvent::SetBank) == 1 && r.log[0].value == "12.75" &&
           Same(r.log[0].refs, {{0, 2}}));
+    r.Clear();
+    CHECK(PressIn(r, Named("selpanel"), "+0.5##gu"));
+    CHECK(r.Count(MapEvent::SetGrade) == 1 && r.log[0].value == "3.5" && Same(r.log[0].refs, {{0, 2}}));
+    r.Clear();
+    CHECK(PressIn(r, Named("selpanel"), "Auto##ga"));
+    CHECK(r.Count(MapEvent::AutoGrade) == 1 && Same(r.log[0].refs, {{0, 2}}));
     // nothing selected: no panel
     r.in.selected = size_t(-1); r.Frame(2);
     CHECK(!(r.st.panelRect.z > r.st.panelRect.x));
@@ -1513,6 +1548,20 @@ static void TestPenLocks() {
     CHECK(PenEnterLock(r.st.pen, 3, "357.5") && r.st.pen.locks.bearingDeg == 357.5);
     CHECK(r.Button("+##plp") && r.st.pen.locks.bearingDeg == 2.5);
     CHECK(PenEnterLock(r.st.pen, 2, "-4.25") && r.st.pen.locks.elevM == -4.25);
+    char gradeLabel[40];
+    snprintf(gradeLabel, sizeof gradeLabel, "%+.8g %%##pl1", r.st.pen.locks.gradePct);
+    CHECK(r.Hover(gradeLabel));
+    r.Button(1, true); r.Button(1, false); r.Frame(2);
+    CHECK(Popup());
+    ImGui::GetIO().AddInputCharactersUTF8("-2.375"); r.Frame();
+    r.Press(ImGuiKey_Enter);
+    CHECK(!Popup() && r.st.pen.locks.gradePct == -2.375);
+    CHECK(r.st.pen.locks.grade && !r.st.pen.locks.elev && r.st.pen.lockSel == 1);
+    CHECK(PenEnterLock(r.st.pen, 1, "+4.125") && r.st.pen.locks.gradePct == 4.125);
+    for (const char* bad : {"", "4.5%", "nan", "-inf", "100.1", "-100.1"})
+        CHECK(!PenEnterLock(r.st.pen, 1, bad) && r.st.pen.locks.gradePct == 4.125);
+    mapview::Pen empty;
+    CHECK(!PenEnterLock(empty, 1, "3"));
     CHECK(PenEnterLock(r.st.pen, 0, "12.75") && r.st.pen.locks.lengthM == 12.75);
     CHECK(!PenEnterLock(r.st.pen, 0, "0.2") && !PenEnterLock(r.st.pen, 0, "1.2.3"));
     r.Frame();
@@ -2100,11 +2149,16 @@ static void TestGroundLines() {
 int main() {
     TestGroundLines();
     double pct;
-    CHECK(mapview::ParseBendBank("12.75", pct) && pct == 12.75);
-    CHECK(mapview::ParseBendBank("0", pct) && pct == 0);
-    CHECK(mapview::ParseBendBank("30", pct) && pct == 30);
+    CHECK(mapview::ParseZeroToThirty("12.75", pct) && pct == 12.75);
+    CHECK(mapview::ParseRange("17.625", pct, 3, 200) && pct == 17.625);
+    CHECK(!mapview::ParseRange("2.99", pct, 3, 200));
+    CHECK(mapview::ParseRange("0", pct, 0, 200) && mapview::ParseRange("200", pct, 0, 200));
+    for (const char* bad : {"", "-0.1", "200.01", "3m", "nan", "inf"})
+        CHECK(!mapview::ParseRange(bad, pct, 0, 200));
+    CHECK(mapview::ParseZeroToThirty("0", pct) && pct == 0);
+    CHECK(mapview::ParseZeroToThirty("30", pct) && pct == 30);
     for (const char* bad : {"", "-1", "30.01", "1.2.3", "nan", "inf"})
-        CHECK(!mapview::ParseBendBank(bad, pct));
+        CHECK(!mapview::ParseZeroToThirty(bad, pct));
     TestProfilePanel();
     TestSettingsSnapshot();
     TestCheckPanel();
@@ -2149,6 +2203,7 @@ int main() {
     TestMultiSelect(); TestMultiLocked();
     TestBoxSelect();
     TestMultiDrag();
+    TestRoadTools();
     TestStickMenu(); TestMenuVehicle(); TestLockedStickMenu(); TestRampClickLocked();
     TestSelectionPanel(); TestPanelLocked();
     TestLegendZoom(); TestLegendLocks();

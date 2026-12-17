@@ -214,7 +214,7 @@ Hold **Mouse3** or **Mouse4** while aiming at a stick. Move the pointer over an 
 
 To adjust **Height**, **Radius** or **Bank** several times, keep holding the menu button. Hover over the setting and **left-click** to increase it or **right-click** to decrease it. Each click changes the value by one step. Release when finished. After the first click, releasing closes the menu without taking another action. **Cancel** leaves any steps you already took in place. You can also hold **Shift** while left-clicking or releasing to decrease the value.
 
-**Radius and Bank changes cannot be undone.** To reverse a step, click once in the opposite direction.
+**Ctrl+Z** restores the previous curve radius, bank or grade break. **Ctrl+Y** reapplies the change. This includes switching back to automatic values.
 
 **Move here**, **Level**, **Ramp** and **Delete** close the menu after one action. **Level** sets every stick of the same colour to the targeted stick's height. **Delete** removes the targeted stick. If you highlight it by mistake, move to **Cancel** before releasing. A right-click anywhere outside the three adjustable options also cancels.
 
@@ -400,7 +400,7 @@ To match the terrain, choose **TO GROUND**. Each selected stick takes the curren
 
 The selection panel on the right offers height, radius, bank, level colour, ramp, delete and zoom controls for one stick. For several, it offers raise and lower, 0.5 m nudges, level to the first or mean height, delete and zoom. Confirm a multiple delete with a second click within 3 seconds.
 
-Right-click a stick for lock or unlock of its colour, ramp, raise, lower, level, delete, zoom and select none (a locked colour offers only Unlock). With VEHICLE on and EDIT off, right-click releases a pin or hides the preview. Use **Alt+right-click** for the stick menu. Hover over **UNDO** or **REDO** to see the next action. **Ctrl+Z** undoes and **Ctrl+Y** redoes (map open or not); with the map focused **Ctrl+Shift+Z** also redoes. A batch is one step. A new edit or another save clears redo. Radius and bank edits are not undoable.
+Right-click a stick for lock or unlock of its colour, ramp, raise, lower, level, delete, zoom and select none (a locked colour offers only Unlock). With VEHICLE on and EDIT off, right-click releases a pin or hides the preview. Use **Alt+right-click** for the stick menu. Hover over **UNDO** or **REDO** to see the next action. **Ctrl+Z** undoes and **Ctrl+Y** redoes (map open or not); with the map focused **Ctrl+Shift+Z** also redoes. A batch is one step. A new edit or another save clears redo.
 
 #### Level just one edge of a pad
 
@@ -417,7 +417,7 @@ Open the map (**Ctrl+M**) with `stakeout from = sticks`. Use **EDIT** for indivi
 
 1. Choose **EDIT > DRAW v > NEW ROAD**. Read **Colour** before clicking the map. **Auto** picks an empty colour. To extend an open road, cycle **Colour** to that road and look for **continuing**. Your first new leg starts at its last stick.
 2. For a new road, click the start. Move the pointer to the next bend and pause. The dashed line shows the proposed leg. Read **L** for length, **B** for bearing, **H** for the next height and **grade** for the slope.
-3. For a flat approach, press **Level**. For a climb, preview the uphill leg, click **Lock grade** and adjust with **+** or **-**. Move the pointer again and check the height against the ground. Click the locked value to release it.
+3. For a flat approach, press **Level**. For an exact slope after the first point, right-click **Lock grade**, type a signed percentage from -100 to +100 and press Enter. Typing `-2.375` drops 2.375 m over 100 horizontal metres and releases the height lock. You can also click **Lock grade** to capture the preview and adjust with **+** or **-** in 0.5 percentage point steps. Move the pointer again to check the height against the ground. Click the locked value to release it.
 4. Click each bend in travel order. Press **Backspace** (or **Undo point**) to take back a point; a right-click cancels the whole drawing and leaves the tool. After the last click press **Enter** or choose **Finish**. Select the road and open **PROFILE** to check the grades.
 
 ![NEW ROAD with a dashed preview of a 9.51 m leg at -10.1% and the four lock buttons above the map](images/road_draft.jpg)
@@ -425,6 +425,15 @@ Open the map (**Ctrl+M**) with `stakeout from = sticks`. Use **EDIT** for indivi
 The preview above says **on grade** because the proposed end is at ground height. The leg still drops 10.1%, nearly a metre in 9.51 m. Move the end farther out at the same height to reduce the slope.
 
 After **Reverse**, move the pointer back onto the map to preview the next leg from the new end. Check the length, grade and bearing before locking them. If a lock asks you to point at the map, wait for the preview to update and try again.
+
+**Grade several sticks.** Ctrl+click consecutive sticks on one open road in any order. In the selection panel, check the numbered range, enter a signed percentage and choose **Apply grade**. The lowest number stays fixed. A grade of **-2** drops 20 cm every 10 horizontal metres along the links toward higher numbers, including around bends. Heights round to the game's 2 cm steps. Use **0** for level.
+
+**Split or branch.** In **EDIT**, right-click the line between two sticks on an unlocked open road. Zoom in if the stick menu opens. The menu shows the empty colour the new road will use.
+
+- **Split road** removes that link and moves the higher-numbered side to the new colour with its heights, bend radii, banks and grade settings. Both sides need at least two sticks. The edit stops if the game would change the links, a saved ramp uses either colour or a marked endpoint would move.
+- **Start branch here** starts a **NEW ROAD** draft at the height interpolated between those sticks. Leave enough room from other sticks. Click the next point and **Finish**, or right-click to cancel. The original road stays intact.
+
+Each completed edit takes one **Ctrl+Z** to undo.
 
 #### Place a point precisely
 
@@ -851,7 +860,7 @@ A track or a ring road can be one colour. Lay its sticks round the loop, select 
 - A loop has no first or last stick, so **Num/** on its own does not ramp it. Mark **RAMP FROM** and **TO** on the
   map to ramp part of it. The ramp cannot cross the seam between the last and first stick. Other roads can still join a loop with a junction.
 - The order is kept per save in `site_data\<site>\<save>_loops.txt`, beside the curve radii. It is preserved through undo and CLEAR. Exports list each stick once.
-- Loop toggles are not undoable. Guests cannot toggle loops. A locked colour refuses loop keys.
+- Use **Ctrl+Z** and **Ctrl+Y** to undo and redo closing, opening, tidying or swapping sticks on a loop. Guests cannot toggle loops. A locked colour refuses loop keys.
 - Check the closing leg in **CHECK DESIGN**. In **PROFILE**, follow the last segment back to stick 1. For example, on an eight-stick Yellow loop, check Y8 to Y1 even if all seven earlier grades look good. NEW ROAD cannot continue a loop colour, but can snap to its closing leg.
 
 #### Setting a bend's radius
@@ -862,6 +871,8 @@ A track or a ring road can be one colour. Lay its sticks round the loop, select 
 | **Ctrl+Num2** | Next smaller radius |
 
 The radius steps through a fixed list: **3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200 m**.
+
+For a value between steps, select one bend on the map, type a horizontal radius in **RADIUS m** (3 to 200 m) and press Enter. The box keeps your request. If the bend has less room, **Fits** shows the radius the road actually uses.
 A new bend starts at `curve radius` (default 15 m). The selected stick must be a road stick with a stick on each
 side. The slip confirms it, e.g. `B2 curve radius 20 m`.
 
@@ -1145,6 +1156,10 @@ transition can be steep. **Choose a fixed colour** to stay on one design through
 
 Grade breaks on straight and curved roads also get a vertical curve with live sticks and road curves enabled. Under Roads &amp; Banking, Grade radius (0 to 200 m, default 30) sets how gradually the grade changes. Max grade length (0 to 30 m, default 6) caps the full transition. A 10 percentage point change takes 3 m at the default radius. Short segments shorten the curve to prevent overlap. Set either value to zero to disable smoothing. The hold and grid target sits below a crest or above a dip. Stick heights, design profiles and pads stay unchanged.
 
+Select one road stick on the map to see GRADE BREAK. Auto shows the calculated transition length. On a bend, In and Out show the two lengths in travel order. Type a full length in metres (0 to 30) and press Enter, or use the 0.5 m buttons. A manual length applies to both ends of a bend. Max grade length and short segments still limit the result. Enter 0 for a sharp break or click Auto to clear the override. Overrides are saved per game save. Blades follow curves must be on for the grid and grade hold to use these lengths.
+
+To let the length vary with the slope, enter 0 to 200 m in **Vertical R (m)** and press Enter. A 40 m radius gives a 2 m transition for a 5 percentage point change and 4 m for a 10 point change, before limits. Each end of a bend uses its own grade change. Entering a radius replaces the manual length. Typing a length or using the length buttons replaces the radius. **Auto** clears either choice. The global smoothing switches and length limits still apply.
+
 ![Roads and Banking settings with Grade radius at 30 m and Max grade length at 6 m. Hover over Grade radius for its range.](images/grade_transition.png)
 
 ![FOLLOWING CURVES confirms the blade is tracking the curve. HERE reads ON GRADE and CROSS shows a 10% rise to the west.](images/curves_indicator_slip.png)
@@ -1196,6 +1211,8 @@ coordinates, one line per stick:
 colour,mode,x,z,y,ground,radius,bank
 ```
 
+- A road stick can have a line directly below it with `grade_length_m` (full length) or `grade_radius_m` (vertical radius). Zero keeps a sharp break. No line means automatic.
+- Designs with pads include `pad_max_edge_m`. Older mods skip these extra lines and use their own defaults. The CAD and `.sticks.csv` files omit these settings.
 - `ground` is the ground under the stick (used for the terrain check), `radius` a bend's chosen radius, `bank` a
   bend's **set** bank %. Empty means "use the default".
 - The header says `design v1`, `v2` (radii present) or **`v3`** (set banks present). An older mod refuses a newer
@@ -1221,7 +1238,8 @@ colour,mode,x,z,y,ground,radius,bank
 **Ctrl+J** skips the list: the first press previews the **newest** file in `import\`, a second press within 10 s
 plants it.
 
-- Every colour in the file is cleared and replanted, with its pad/road mode, radii and banks. Colours not in the
+- If pad trim differs, **File > Import** shows both values. **Plant** and **Ctrl+J** keep your setting. Choose **Apply to all pads** separately to save the file's maximum edge length for every pad, including existing ones. Zero turns trimming off. Undoing an import leaves this setting in place.
+- Every colour in the file is cleared and replanted, with its pad/road mode, radii, banks and manual grade breaks. Colours not in the
   file are left alone.
 - Sticks within `0.5 m` of another, or past `256` in a colour, are skipped, and the message says how many. Other
   stick edits wait until planting finishes.

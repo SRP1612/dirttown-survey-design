@@ -107,6 +107,33 @@ int main() {
         stake::Design d3; stake::AddArea(d3, 0, true, s, 3);
         Check(d3.f[0].ring == 3 && d3.f[0].tri.size() == 1, "three sticks: one triangle");
     }
+    {
+        stake::Share s, read; std::string err;
+        s.sticks = {{1,true,0,0,0}, {1,true,10,0,0}, {1,true,20,0,0}, {2,false,0,1,2}};
+        s.sticks[0].grade = 0;
+        s.sticks[1].gradeRadius = 200;
+        s.sticks[1].r = 20; s.sticks[1].b = 0;
+        s.sticks[2].grade = 30;
+        for (double trim : {-1., 0., 2., 20.5, 1000.}) {
+            s.padMaxEdge = trim;
+            Check(stake::ReadShare(stake::ShareText(s), &read, &err) && read.padMaxEdge == trim &&
+                  read.sticks[0].grade == 0 && read.sticks[1].gradeRadius == 200 &&
+                  read.sticks[1].grade == -1 && read.sticks[1].b == 0 && read.sticks[2].grade == 30,
+                  "manual grades, bank and optional pad trim survive sharing");
+        }
+        Check(stake::ShareDesign(read).f[0].pts[1].gradeRadius == 200, "grade follows design point");
+        const double savedTrim = stake::g_padMaxEdge;
+        stake::g_padMaxEdge = 12;
+        Check(stake::ShareDesign(read).f[1].padEdgeLimit == 12 && stake::g_padMaxEdge == 12 &&
+              read.padMaxEdge == 1000, "preview keeps local trim and leaves the file's suggestion separate");
+        stake::g_padMaxEdge = savedTrim;
+        const std::string road = "green,road,1,2,3\n";
+        for (auto bad : {"grade_length_m 31", "grade_radius_m nan", "grade_radius_m 201", "grade_length_m -1",
+                         "grade_radius_m 0\ngrade_length_m 5", "pad_max_edge_m 1", "pad_max_edge_m 1001"})
+            Check(!stake::ReadShare(road + bad, &read, &err), "invalid share metadata rejected");
+        Check(stake::ReadShare(road, &read, &err) && read.padMaxEdge < 0 && read.sticks[0].grade < 0 &&
+              read.sticks[0].gradeRadius < 0, "legacy shares leave settings alone");
+    }
     {   // share files (.dtdesign): round trip, CRLF + BOM, the plain .sticks.csv, and refusals
         stake::Share s; s.site = "Red Hill"; s.exported = "2026-12-13 14:02"; s.mod = "0.5.0";
         s.sticks = {{3, false, 10, -20, 5.24}, {3, false, 12.5, -20, 5.24}, {1, true, -100.125, 300, 12}};

@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -29,9 +30,39 @@ namespace undo {
 // added: undo pulls it; removed: undo plants it back; road: the colour's mode to put back (0 pad, 1 road, -1 leave)
 struct Was { int area, idx; stake::Stick old; bool added = false, removed = false; int road = -1;
     bool ramp = false, from = false, to = false;
-    double radius = 0, bank = -1;
+    double radius = 0, bank = -1, grade = -1, gradeRadius = -1;
+    enum Kind { StickEdit, BendEdit, LoopEdit } kind = StickEdit;
+    uint64_t fileKey = 0; // non-live design point
+    bool loopOn = false;
+    std::vector<uint32_t> order;
 };
 using Step = std::vector<Was>;
+
+// Snapshot explicit choices only. Zero bank or grade is a choice, absence means automatic.
+struct Overrides {
+    using Values = std::map<uint64_t, double>;
+    Values &radius, &bank, &length, &vertical;
+    void Read(Was& w, uint64_t key) const {
+        auto get = [key](const Values& m, double def) {
+            auto i = m.find(key);
+            return i == m.end() ? def : i->second;
+        };
+        w.radius = get(radius, 0);
+        w.bank = get(bank, -1);
+        w.grade = get(length, -1);
+        w.gradeRadius = get(vertical, -1);
+    }
+    void Write(const Was& w, uint64_t key) const {
+        auto put = [key](Values& m, double v, bool set) {
+            if (set) m[key] = v;
+            else m.erase(key);
+        };
+        put(radius, w.radius, w.radius > 0);
+        put(bank, w.bank, w.bank >= 0);
+        put(length, w.grade, w.grade >= 0);
+        put(vertical, w.gradeRadius, w.grade < 0 && w.gradeRadius >= 0);
+    }
+};
 
 constexpr int kDefaultCap = 50, kMinCap = 1, kMaxCap = 500;   // setting `undo steps`
 inline size_t ClampCap(double v) {
@@ -66,7 +97,7 @@ inline Step Normalize(Step in) {
     Step out; out.reserve(in.size());
     for (Was& w : in) {
         size_t at = out.size();
-        for (size_t i = 0; i < out.size(); i++) if (out[i].area == w.area && out[i].old.id == w.old.id) { at = i; break; }
+        for (size_t i = 0; i < out.size(); i++) if (out[i].kind == w.kind && out[i].fileKey == w.fileKey && out[i].area == w.area && out[i].old.id == w.old.id) { at = i; break; }
         if (at == out.size()) { out.push_back(std::move(w)); continue; }
         Was& first = out[at];
         if (first.removed) continue;
@@ -99,7 +130,11 @@ public:
     size_t Remap(int area, uint32_t oldId, uint32_t newId) {
         if (oldId == newId) return 0;
         size_t n = 0;
-        for (auto& e : steps_) for (auto& w : e.step) if (w.area == area && w.old.id == oldId) { w.old.id = newId; n++; }
+        for (auto& e : steps_) for (auto& w : e.step) if (w.area == area) {
+            if (w.kind == Was::LoopEdit) {
+                for (auto& id : w.order) if (id == oldId) { id = newId; n++; }
+            } else if (w.old.id == oldId) { w.old.id = newId; n++; }
+        }
         return n;
     }
     void Clear() { steps_.clear(); }
@@ -134,6 +169,9 @@ struct Result { int back = 0, gone = 0, kept = 0; bool none = false; std::string
 template <class Ops> Result UndoTop(Stack& st, Ops& ops, Stack* other = nullptr) {
     Result r; Step step, left, rev;
     if (!st.Pop(&step, &r.label)) { r.none = true; return r; }
+    // A split or replacement can reuse the exact same spot. Its inverse is built
+    // in execution order, so on either stack free those spots before replanting.
+    std::stable_partition(step.begin(), step.end(), [](const Was& w) { return w.added; });
     for (const Was& w : step) {
         if (w.added) {
             Was b;

@@ -573,6 +573,8 @@ static stake::Design g_design; static std::string g_designPath; static FILETIME 
 static bool g_curves = true; static double g_curveSpacing = 5, g_curveR = 15;   // road alignments (settings)
 static std::vector<align::Alignment> g_align;              // every road with a bend or a tie-in, rebuilt each frame
 static std::map<uint64_t, double> g_radius;                 // a bend's chosen radius, by (colour, stick id)
+static std::map<uint64_t, double> g_gradeM; // manual full transition length by road stick
+static std::map<uint64_t, double> g_gradeRadiusM; // alternative vertical radius, metres
 static std::map<uint64_t, double> g_bankE;                  // a bend's chosen bank in %, keyed the same way
 static loop::Set g_loops;                                   // loop roads (loop.h): which colours, each one's stick order; per save
 static ULONGLONG g_pruneAt = 0;                               // a save's radii loaded: drop keys for ids it never had, from then
@@ -762,6 +764,28 @@ static FollowState g_followState = kFollowOff; static int g_followN = 0;
 static double g_padMaxEdge = 0;                                 // setting "pad max edge m" (padtrim.h), 0 = off
 static int g_trimPads = 0;                                      // trimmed pads the machines follow (published snapshot)
 static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4;
+static double GradeSetting(uint64_t key) {
+    auto it = g_gradeM.find(key);
+    return it == g_gradeM.end() ? -1 : it->second;
+}
+static double GradeRadiusSetting(uint64_t key) {
+    auto it = g_gradeRadiusM.find(key);
+    return it == g_gradeRadiusM.end() ? -1 : it->second;
+}
+static void SetGradeChoice(uint64_t key, bank::GradeChoice choice) {
+    g_gradeM.erase(key);
+    g_gradeRadiusM.erase(key);
+    if (choice.length >= 0) g_gradeM[key] = choice.length;
+    else if (choice.radius >= 0) g_gradeRadiusM[key] = choice.radius;
+}
+static bank::GradeOverride GradeOverrides(const align::Alignment& al) {
+    return [&al](size_t i) {
+        const auto key = BendKey(al.area, al.feature, al.bends[i].pi);
+        if (al.area < 0 && !g_gradeM.count(key) && !g_gradeRadiusM.count(key))
+            return bank::GradeChoice{al.bends[i].pi.grade, al.bends[i].pi.gradeRadius};
+        return bank::GradeChoice{GradeSetting(key), GradeRadiusSetting(key)};
+    };
+}
 static void PublishBlade() {
     bool& toldLive = g_toldLive; bool& toldBuild = g_toldBuild; static ULONGLONG nextLog = 0;
     static uint64_t s_key = 0; static bool s_have = false;    // what the published snapshot was made from
@@ -791,6 +815,9 @@ static void PublishBlade() {
     uint64_t key = 1469598103934665603ull;
     auto mix = [&](uint64_t v) { for (int i = 0; i < 8; i++) { key ^= (v >> (8 * i)) & 0xFF; key *= 1099511628211ull; } };
     mix(uint64_t(g_gradeRadius * 1000)); mix(uint64_t(g_gradeLength * 1000));
+    for (const auto& [id, metres] : g_gradeM) { mix(id); mix(std::hash<double>{}(metres)); }
+    mix(g_gradeM.size());
+    for (const auto& [id, metres] : g_gradeRadiusM) { mix(id); mix(std::hash<double>{}(metres)); }
     mix(g_geomRev); mix(g); mix(g_follow); mix(pads); mix(uint64_t(g_roadHalf * 1000));
     for (int ar = 0; ar < 8; ar++) {
         uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
@@ -815,7 +842,7 @@ static void PublishBlade() {
             if (!blade::ReadArea(sn->g, al.area, &mode, &gen, &cnt) || mode != 1) continue;
             auto& surface = sn->a[al.area].s;
             surface = g_bank[i];
-            bank::SmoothGrades(surface, g_gradeRadius, g_gradeLength);
+            bank::SmoothGrades(surface, g_gradeRadius, g_gradeLength, GradeOverrides(al));
             // Keep straight geometry for Nearest without taking over its height sampler.
             auto& a = sn->a[al.area]; a.gen = gen; a.count = cnt;
             a.on = surface.Curved() || al.closed || !surface.grades.empty();
@@ -1067,6 +1094,8 @@ static Was Removed(int area, int idx, const stake::Stick& old, int road = -1) {
     stake::P q{}; q.id = old.id;
     w.radius = ChosenR(area, 0, q);
     w.bank = ChosenBank(area, 0, q);
+    w.grade = GradeSetting(BendKey(area, 0, q));
+    w.gradeRadius = GradeRadiusSetting(BendKey(area, 0, q));
     w.from = g_map.ramp.area == area && g_map.ramp.from == old.id;
     w.to = g_map.ramp.area == area && g_map.ramp.to == old.id;
     return w;
@@ -1077,6 +1106,10 @@ static void RestoreBend(const Was& w, uint32_t id) {
     q.id = id;
     const auto key = BendKey(w.area, 0, q);
     if (w.radius > 0) { g_radius.erase(old); g_radius[key] = w.radius; }
+    if (w.grade >= 0 || w.gradeRadius >= 0) {
+        SetGradeChoice(old, {});
+        SetGradeChoice(key, {w.grade, w.gradeRadius});
+    }
     if (w.bank >= 0) { g_bankE.erase(old); g_bankE[key] = w.bank; }
     if (w.from || w.to) ramp::Put(g_map.ramp, w.area, id, w.to);
 }
@@ -1303,6 +1336,44 @@ static int ModeOf(int area) {                                 // 0 pad, 1 road, 
     return -1;
 }
 // undo (redo = false) or redo the newest step: the same code both ways, through undo.h's UndoTop with the other stack
+static undo::Overrides BendValues() { return {g_radius, g_bankE, g_gradeM, g_gradeRadiusM}; }
+static uint64_t HistoryKey(const Was& w) {
+    stake::P q{}; q.id = w.old.id;
+    return w.fileKey ? w.fileKey : BendKey(w.area, 0, q);
+}
+struct BendHistory {
+    Was before;
+    const char* label;
+    BendHistory(int area, size_t fi, const stake::P& q, const char* name)
+        : before{area, q.idx, {}}, label(name) {
+        before.kind = Was::BendEdit;
+        before.old.id = q.id;
+        if (!g_live || area < 0 || !q.id) before.fileKey = BendKey(area, fi, q);
+        BendValues().Read(before, HistoryKey(before));
+    }
+    ~BendHistory() {
+        Was now = before;
+        BendValues().Read(now, HistoryKey(before));
+        if (before.radius != now.radius || before.bank != now.bank ||
+            before.grade != now.grade || before.gradeRadius != now.gradeRadius)
+            PushUndo({before}, label);
+    }
+};
+static Was LoopState(int area) {
+    Was w{area, -1, {}};
+    w.kind = Was::LoopEdit;
+    w.loopOn = g_loops.on[area];
+    w.order = g_loops.ids[area];
+    return w;
+}
+static int g_loopOffArea = -1; // second press opens the loop
+static void ChangeLoop(int area, bool on, std::vector<uint32_t> ids, const char* label) {
+    if (on == g_loops.on[area] && ids == g_loops.ids[area]) return;
+    PushUndo({LoopState(area)}, label);
+    g_loops.on[area] = on;
+    g_loops.ids[area] = std::move(ids);
+    SaveLoops();
+}
 static void UndoRedo(bool redo) {
     const char* what = redo ? "redo" : "undo";
     undo::Stack& stack = redo ? g_redo : g_undo;
@@ -1313,7 +1384,7 @@ static void UndoRedo(bool redo) {
         Say(redo ? "Nothing to redo" : "Nothing to undo"); return;
     }
     for (const auto& w : stack.At(stack.Size() - 1)) if (RefuseLocked(w.area, redo ? "Redo" : "Undo")) return;
-    if (!g_areas) { Say("%s: needs live sticks (the step is kept)", redo ? "Redo" : "Undo"); return; }   // else every stick reads as gone and the step is lost
+    if ((!g_live || !g_areas) && !stack.At(stack.Size() - 1).front().fileKey) { Say("%s: needs live sticks (the step is kept)", redo ? "Redo" : "Undo"); return; }   // else every stick reads as gone and the step is lost
     bool rebuild[8] = {};
     struct Ops {                                              // undo.h's UndoTop: the order, refused plants kept, the id remap
         bool* rebuild;
@@ -1324,7 +1395,14 @@ static void UndoRedo(bool redo) {
             batch.ready = false;
             gfn::StickOp op; op.area = uint8_t(w.area); op.kind = gfn::kPull; op.id = w.old.id;
             verified = false; // no position readback for removal
-            return gfn::Edit(g_areas, op);
+            if (!gfn::Edit(g_areas, op)) return false;
+            // Before captured the inverse. Drop the old ID's choices even if
+            // the player makes a new edit and never redoes this replacement.
+            const auto key = HistoryKey(w);
+            radii |= g_radius.count(key) != 0;
+            banks |= g_bankE.count(key) || g_gradeM.count(key) || g_gradeRadiusM.count(key);
+            BendValues().Write(Was{}, key);
+            return true;
         }
         bool Plant(const Was& w, uint32_t* id) {              // a stick the mod pulled: plant it back (a new id)
             batch.ready = false;
@@ -1340,11 +1418,13 @@ static void UndoRedo(bool redo) {
                 loops |= loop::Remap(g_loops, w.area, w.old.id, *id);   // a loop: back in its old slot (#11)
                 if (session::record) evidence::Event("replant", evidence::Object{}.Add("area", w.area)
                     .Add("old_id", w.old.id).Add("id", *id).Add("radius", w.radius).Add("bank", w.bank));
-                radii |= w.radius > 0; banks |= w.bank >= 0;
+                radii |= w.radius > 0; banks |= w.bank >= 0 || w.grade >= 0 || w.gradeRadius >= 0;
             }
             return true;
         }
         bool Before(const Was& w, Was* b) {                   // the entry that redoes w: the stick as it is now
+            if (w.kind == Was::LoopEdit) { *b = LoopState(w.area); return true; }
+            if (w.kind == Was::BendEdit) { *b = w; BendValues().Read(*b, HistoryKey(w)); return true; }
             stake::Stick* p; stake::Stick cur; int idx;
             if (!batch.Find(w.area, w.idx, w.old.id, idx, p, cur)) return false;
             if (w.added) *b = Removed(w.area, idx, cur, ModeOf(w.area));
@@ -1352,6 +1432,20 @@ static void UndoRedo(bool redo) {
             return true;
         }
         bool Restore(const Was& w) {                          // by id: the game may have added or deleted sticks since
+            if (w.kind == Was::LoopEdit) {
+                g_loopOffArea = -1;
+                g_loops.on[w.area] = w.loopOn;
+                g_loops.ids[w.area] = w.order;
+                loops = true;
+                return true;
+            }
+            if (w.kind == Was::BendEdit) {
+                int idxChecked; stake::Stick* checked; stake::Stick current;
+                if (!w.fileKey && !batch.Find(w.area, w.idx, w.old.id, idxChecked, checked, current)) return false;
+                BendValues().Write(w, HistoryKey(w));
+                radii = banks = true;
+                return true;
+            }
             stake::Stick* p; stake::Stick cur;
             int idx;
             if (!batch.Find(w.area, w.idx, w.old.id, idx, p, cur) || !PokeStick(p, w.old)) return false;
@@ -1409,6 +1503,7 @@ static void UndoRedo(bool redo) {
             redo ? "Redone" : "Undone", r.back, r.kept, first.c_str(), r.kept > 1 ? " and more (see the log)" : "", what);
     }
     else if (r.gone) Say("%s%s%s: %d stick(s) %s, %d no longer there", redo ? "Redone" : "Undone", r.label.empty() ? "" : " ", r.label.c_str(), r.back, redo ? "redone" : "back", r.gone);
+    else if (first.kind != Was::StickEdit) Say("%s %s", redo ? "Redone" : "Undone", r.label.c_str());
     else Say("%s%s%s: %d stick(s) %s", redo ? "Redone" : "Undone", r.label.empty() ? "" : " ", r.label.c_str(), r.back, redo ? "redone" : "back");
 }
 static void Undo() { UndoRedo(false); }
@@ -1741,13 +1836,13 @@ static bool Exists(const std::string& p) {                    // what a reader s
     return GetFileAttributesW(W(p).c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std::string() : persave::File(SitesDir(), g_atSite, g_atSave, suffix); }
-static void ResetRadii() { g_lockedColours = 0; g_stretches.clear(); g_radius.clear(); g_bankE.clear(); g_loops = loop::Set(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
+static void ResetRadii() { g_lockedColours = 0; g_stretches.clear(); g_radius.clear(); g_bankE.clear(); g_gradeM.clear(); g_gradeRadiusM.clear(); g_loops = loop::Set(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
 static void SaveRadii() {
     session::Timer timer{session::costs.io};
     if (g_radiiFile.empty() || Guest()) return;               // the site is not known yet: held until it is; a guest
                                                               // writes none (the host's design, 6.6A)
     std::string data; char b[64];                             // the folders (a new install has none yet) are made by the writer
-    for (auto& kv : g_radius) { snprintf(b, sizeof b, "%llu %g\n", (unsigned long long)kv.first, kv.second); data += b; }
+    for (auto& kv : g_radius) { snprintf(b, sizeof b, "%llu %.17g\n", (unsigned long long)kv.first, kv.second); data += b; }
     PutFile(g_radiiFile, std::move(data), true);
 }
 static void SaveLocks() {
@@ -1810,6 +1905,9 @@ static void SaveBank() {
     if (file.empty()) return;                                 // the site is not known yet: held until it is
     std::string data; char b[64];
     for (auto& kv : g_bankE) { snprintf(b, sizeof b, "%llu %g\n", (unsigned long long)kv.first, kv.second); data += b; }
+    // Keep legacy numeric bank rows first so older readers can still load them.
+    for (auto& kv : g_gradeM) { snprintf(b, sizeof b, "grade %llu %.17g\n", (unsigned long long)kv.first, kv.second); data += b; }
+    for (auto& kv : g_gradeRadiusM) { snprintf(b, sizeof b, "vertical %llu %.17g\n", (unsigned long long)kv.first, kv.second); data += b; }
     PutFile(file, std::move(data), true);
 }
 static void ReadBank(const std::string& radiiFrom) {          // the banks beside the radii file read (if any)
@@ -1817,6 +1915,12 @@ static void ReadBank(const std::string& radiiFrom) {          // the banks besid
     if (FILE* f = file.empty() ? nullptr : stake::Open(file, "r")) {
         unsigned long long k; double e;
         while (fscanf(f, "%llu %lf", &k, &e) == 2) if (std::isfinite(e) && e >= 0 && e <= 30) g_bankE[k] = e;
+        char row[128], tag[24], extra;
+        while (fgets(row, sizeof row, f)) {
+            if (sscanf(row, "%23s %llu %lf %c", tag, &k, &e, &extra) != 3 || !std::isfinite(e) || e < 0) continue;
+            if (!strcmp(tag, "grade") && e <= 30) SetGradeChoice(k, {e});
+            if (!strcmp(tag, "vertical") && e <= 200) SetGradeChoice(k, {-1, e});
+        }
         fclose(f);
         if (!g_bankE.empty()) ml->Log(MOD, "curve banks: %zu from %s", g_bankE.size(), file.c_str());
     }
@@ -1859,7 +1963,8 @@ static void PruneBends(bendkeys::Mode mode, const char* why) {
     }
     const size_t r = bendkeys::Prune(g_radius, c, mode), b = bendkeys::Prune(g_bankE, c, mode);
     if (r) SaveRadii();
-    if (b) SaveBank();
+    const bool vertical = bendkeys::Prune(g_gradeRadiusM, c, mode);
+    if (bendkeys::Prune(g_gradeM, c, mode) || vertical || b) SaveBank();
     if (stretches::Prune(g_stretches, c, mode)) SaveStretches();
     if (mode == bendkeys::kAbsent) {                          // loop roads: the deleted sticks kept for undo go (loop::Merge)
         bool lp = false; for (int i = 0; i < 8; i++) lp |= loop::Prune(g_loops, i, c[i].ids);
@@ -1871,10 +1976,10 @@ static void PruneBends(bendkeys::Mode mode, const char* why) {
 // the save's radii (a new game: none); a save with no file starts from the old per-map one. Radii set before the
 // site was known are kept on top.
 static void LoadRadii(const std::string& site, const std::string& save) {
-    std::map<uint64_t, double> held, heldBank; std::vector<stretches::Stretch> heldStretches; if (g_atSite.empty()) { held.swap(g_radius); heldBank.swap(g_bankE); heldStretches.swap(g_stretches); }
+    std::map<uint64_t, double> held, heldBank, heldGrade, heldVertical; std::vector<stretches::Stretch> heldStretches; if (g_atSite.empty()) { held.swap(g_radius); heldBank.swap(g_bankE); heldGrade.swap(g_gradeM); heldVertical.swap(g_gradeRadiusM); heldStretches.swap(g_stretches); }
     loop::Set heldLoops; if (g_atSite.empty()) std::swap(heldLoops, g_loops);
     const unsigned heldLocks = g_atSite.empty() ? g_lockedColours : 0;   // locked on the map before the site was named (W6-2)
-    g_radius.clear(); g_bankE.clear(); g_loops = loop::Set(); g_atSite = site; g_atSave = save;
+    g_radius.clear(); g_bankE.clear(); g_gradeM.clear(); g_gradeRadiusM.clear(); g_loops = loop::Set(); g_atSite = site; g_atSave = save;
     g_radiiFile = SaveFile("_curve_radii.txt");
     LoadStretches();
     if (save.empty()) g_lockedColours = 0; else LoadLocks();
@@ -1898,7 +2003,9 @@ static void LoadRadii(const std::string& site, const std::string& save) {
     for (auto& kv : held) g_radius[kv.first] = kv.second;
     for (auto& kv : heldBank) g_bankE[kv.first] = kv.second;
     if (!held.empty()) SaveRadii();
-    if (!heldBank.empty()) SaveBank();
+    for (auto& kv : heldGrade) SetGradeChoice(kv.first, {kv.second});
+    for (auto& kv : heldVertical) SetGradeChoice(kv.first, {-1, kv.second});
+    if (!heldBank.empty() || !heldGrade.empty() || !heldVertical.empty()) SaveBank();
 }
 // Follows the log (when it changes, at most every 2 s): the site named late, another save opened, a save-as or a
 // new game's first save (what is held goes to the new save's file; the unsaved file is removed). Owners too.
@@ -1965,7 +2072,7 @@ static void FollowSave() {
         const std::string ownNew = SaveFile("_owners.txt");
         PruneBends(bendkeys::kAbsent, "the game saved");      // the sticks now are the ones saved
         if (!g_radius.empty() || Exists(g_radiiFile) || Exists(persave::Legacy(SitesDir(), g_atSite, "_curve_radii.txt"))) SaveRadii();   // so it is never seeded
-        if (!g_bankE.empty()) SaveBank();                     // the banks go with them
+        if (!g_bankE.empty() || !g_gradeM.empty() || !g_gradeRadiusM.empty()) SaveBank();                     // the banks go with them
         SaveStretches();
         SaveLocks();
         SaveLoops();                                          // and the loop roads (none now: an old file there is emptied)
@@ -2064,6 +2171,17 @@ static void ExportDesign() {
                 fprintf(g, "%s,%s,%.4f,%.4f,%.4f,%s,%s\n", stickCol.c_str(), ft.pad ? "pad" : "road", pts[i].x, pts[i].z, pts[i].y, rs, bs);
                 share.sticks.push_back({ck & 7, !ft.pad, pts[i].x, pts[i].z, pts[i].y});
                 share.sticks.back().r = r; share.sticks.back().b = bk;
+                if (ft.pad) share.padMaxEdge = g_padMaxEdge;
+                else {
+                    const auto key = BendKey(ft.area, size_t(&ft - g_design.f.data()), pts[i]);
+                    auto& k = share.sticks.back();
+                    k.grade = GradeSetting(key);
+                    k.gradeRadius = GradeRadiusSetting(key);
+                    if (ft.area < 0 && k.grade < 0 && k.gradeRadius < 0) {
+                        k.grade = pts[i].grade;
+                        k.gradeRadius = pts[i].gradeRadius;
+                    }
+                }
                 {                                      // the ground under it: the original where captured, else now
                     float gy = 0; stake::ShareStick& k = share.sticks.back();
                     if (g_eg.Result().Valid() && !g_eg.Result().Empty() && g_eg.Result().Height(float(k.x), float(k.z), &gy) && std::isfinite(gy)) k.g = gy;
@@ -2103,7 +2221,7 @@ static void ExportDesign() {
 // second press within 10 s plants it through the game's stick tool, 64 sticks a frame: each colour in the file is
 // cleared first, then planted, its pad / road mode set. One undo step takes it all back.
 static stake::Share g_imp; static std::string g_impFile; static FILETIME g_impTime = {}; static ULONGLONG g_impArm = 0;
-struct ImpOp { int area; bool pull; stake::Stick old; double x, z, y; bool road; double r = 0; double b = -1; };   // pull: old; plant: x z y, r its bend radius, b its set bank %
+struct ImpOp { int area; bool pull; stake::Stick old; double x, z, y; bool road; double r = 0; double b = -1, grade = -1, gradeRadius = -1; };   // pull: old; plant: x z y, r its bend radius, b its set bank %
 static std::vector<ImpOp> g_impOps; static size_t g_impAt = 0; static ULONGLONG g_impSaid = 0;
 static std::vector<Was> g_impAdded, g_impRemoved;           // the undo step: added first (pulled), then removed (planted back)
 static int g_impPlanted[8], g_impSkipped[8], g_impPulled = 0; static bool g_impMode[8], g_impRadii = false, g_impBanks = false;
@@ -2325,7 +2443,7 @@ static void StartImport() {
             for (size_t k = 0, n = (ar[a].e - ar[a].b) / 24; k < n; k++) {
                 stake::Stick cur; if (PeekStick((const stake::Stick*)ar[a].b + k, &cur)) g_impOps.push_back({a, true, cur, 0, 0, 0, false});
             }
-        for (auto& k : g_imp.sticks) if (k.colour == a) g_impOps.push_back({a, false, {}, k.x, k.z, k.y, road[a], k.r, k.b});
+        for (auto& k : g_imp.sticks) if (k.colour == a) g_impOps.push_back({a, false, {}, k.x, k.z, k.y, road[a], k.r, k.b, k.grade, k.gradeRadius});
     }
     // the colour's mode before the pulls, for undo
     int mode[8]; for (int a = 0; a < 8; a++) mode[a] = -1;
@@ -2352,6 +2470,11 @@ static void StepImport() {
         if (got) g_impAdded.push_back(w);
         if (got && o.r > 0) { stake::P q{}; q.id = w.old.id; g_radius[BendKey(o.area, 0, q)] = o.r; g_impRadii = true; }   // the game gave it its id
         if (got && o.b >= 0) { stake::P q{}; q.id = w.old.id; g_bankE[BendKey(o.area, 0, q)] = std::min(o.b, 30.0); g_impBanks = true; }   // and its bank
+        if (got && o.road && (o.grade >= 0 || o.gradeRadius >= 0)) {
+            stake::P q{}; q.id = w.old.id;
+            SetGradeChoice(BendKey(o.area, 0, q), {o.grade, o.gradeRadius});
+            g_impBanks = true;
+        }
         if (!g_impMode[o.area]) { g_impMode[o.area] = true; gfn::StickOp m; m.area = uint8_t(o.area); m.kind = gfn::kMode; m.road = o.road ? 1 : 0; gfn::Edit(g_areas, m); }
     }
     if (g_impAt >= g_impOps.size()) { EndImport(false); return; }
@@ -2473,6 +2596,7 @@ static void ScanImports() {
             for (int a = 0; a < 8; a++) if (cnt[a]) { char b[48]; snprintf(b, sizeof b, "%s%s %s %d", what.empty() ? "" : ", ", stake::kStickCol[a], road[a] ? "road" : "pad", cnt[a]); what += b; }
             char b[160]; snprintf(b, sizeof b, "%s%s%s, %zu sticks: ", sh.site.empty() ? "map not named" : sh.site.c_str(), sh.exported.empty() ? "" : ", ", sh.exported.c_str(), sh.sticks.size());
             it.about = b + what;
+            it.padMaxEdge = sh.padMaxEdge;
         }
         g_impList.push_back(it); g_impPaths.push_back(x.path);
     }
@@ -2519,7 +2643,9 @@ static void ImportFile(const std::string& path, const FILETIME& when, const char
             FitText(fit, false).c_str(), fit.compared, fit.outside, fit.mapKnown ? (fit.mapSame ? "same" : "other") : "unknown");
     g_impArm = GetTickCount64() + 10000; g_impArmedIdx = listIdx;
     int nrep = 0; for (int a = 0; a < 8; a++) if (cnt[a] && StickCount(a)) nrep++;
-    char rp[48]; if (nrep) snprintf(rp, sizeof rp, ", replacing %d colour%s", nrep, nrep == 1 ? "" : "s"); else rp[0] = 0;
+    char rp[176]; if (nrep) snprintf(rp, sizeof rp, ", replacing %d colour%s", nrep, nrep == 1 ? "" : "s"); else rp[0] = 0;
+    if (g_imp.padMaxEdge >= 0 && g_imp.padMaxEdge != g_padMaxEdge)
+        snprintf(rp + strlen(rp), sizeof rp - strlen(rp), ". Pad trim %g m here, %g m in file. Use Import panel to apply", g_padMaxEdge, g_imp.padMaxEdge);
     const std::string ft = FitText(fit, true) + (ver.empty() ? "" : " (" + ver + ")");
     if (!ver.empty()) ml->Log(MOD, "import: %s: file's map %s, here %s", ver.c_str(), g_imp.source.c_str(), hsi.source.c_str());
     if (fit.verdict == stake::Fit::kOther) Say("%s. %s again within 10 s to plant %zu sticks anyway%s", ft.c_str(), again, g_imp.sticks.size(), rp);
@@ -2711,7 +2837,7 @@ static void GradeRoad(const stake::Feature& ft, char tag) {
 }
 // a bend's radius one round number up / down (the curve radius keys, the radial menu, and the selection panel's buttons)
 // The one gate for every radius / bank path (6.6A): a guest's bend edit is refused like its stick edits (host only).
-static void BendRadiusStep(size_t fi, size_t pi, bool up) {
+static void BendRadiusStep(size_t fi, size_t pi, bool up, double typed = -1) {
     if (!CanEdit()) return;
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
     const char tag = ft.name.empty() ? '?' : ft.name[0];
@@ -2721,8 +2847,10 @@ static void BendRadiusStep(size_t fi, size_t pi, bool up) {
         if (!b) { Say("Curve radius: select a road stick with a stick either side (a bend)"); return; }
         static const double R[] = {3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200};
         double cur = b->want, to = cur;
-        if (up) { for (double r : R) if (r > cur + 1e-6) { to = r; break; } }
+        if (typed >= 0) to = typed;
+        else if (up) { for (double r : R) if (r > cur + 1e-6) { to = r; break; } }
         else for (int i = int(sizeof R / sizeof *R) - 1; i >= 0; i--) if (R[i] < cur - 1e-6) { to = R[i]; break; }
+        BendHistory history(ft.area, fi, q, "Curve radius");
         g_radius[BendKey(ft.area, fi, q)] = to; SaveRadii();
         Say("%c%d curve radius %g m", tag, q.n, to);
         return;
@@ -2741,6 +2869,7 @@ static void EditBendBank(size_t fi, size_t pi, int step, double typed = 0) {
         int how = kBankDefault;
         const double cur = BendBank(ft.area, fi, q, b->R, &how);
         if (step < 0 && how == kBankSet && cur <= 1e-9) {          // down again at a set 0 %: the bend goes back to auto / the default
+            BendHistory history(ft.area, fi, q, "Automatic bank");
             g_bankE.erase(BendKey(ft.area, fi, q)); SaveBank();
             const double back = BendBank(ft.area, fi, q, b->R, &how);
             if (how == kBankAuto) Say("%c%d bank back to auto: %.1f%% at %g km/h (R %.1f)", tag, q.n, back, g_speed, b->R);
@@ -2750,6 +2879,7 @@ static void EditBendBank(size_t fi, size_t pi, int step, double typed = 0) {
         const double requested = step ? cur + step * 0.5 : typed;
         const double to = std::clamp(requested, 0.0, 30.0);
         if (session::record) evidence::Event("bank", evidence::Object{}.Add("requested", requested).Add("applied", to).Add("id", q.id).Add("area", ft.area));
+        BendHistory history(ft.area, fi, q, "Bank");
         g_bankE[BendKey(ft.area, fi, q)] = to; SaveBank();
         const double half = g_roadWidth * 0.5;
         if (to > 0) Say("%c%d bank %g%%: outside edge +%.1f cm, inside -%.1f cm at %g m wide (R %.1f)", tag, q.n, to, to * half, to * half, g_roadWidth, b->R);
@@ -2769,7 +2899,7 @@ static void LoopEvent(const char* what, const stake::Feature& ft, size_t sticks,
         .Add("crossings", crossed).Add("length_m", len));
 }
 static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
-    static int s_offArea = -1; static ULONGLONG s_offUntil = 0;          // armed: the next press makes it a road again
+    static ULONGLONG s_offUntil = 0;
     const char tag = ft.name.empty() ? '?' : ft.name[0];
     if (!g_live) { Say("Loop roads work on the game's sticks: set stakeout from = sticks"); return; }
     if (ft.pad) { Say("Loop: select a stick of a road (%s is a pad)", ft.name.c_str()); return; }
@@ -2786,7 +2916,7 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
         if (at == ids.size() || !loop::Later(ids, q.id)) return;
         const uint32_t other = ids[at];                       // the neighbour now where the stick was
         int otherN = 0; for (auto& p : ft.pts) if (p.id == other) otherN = p.n;
-        g_loops.ids[a] = ids; SaveLoops();
+        ChangeLoop(a, true, ids, "Swap loop sticks");
         std::vector<size_t> o = loop::Order(lp, ids);
         const int x = loop::Crossings(lp, o);
         Say("Loop order: %c%d and %c%d swapped places, so the road now runs to the other one first%s", tag, q.n, tag, otherN,
@@ -2795,9 +2925,9 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
         return;
     }
     if (ft.closed) {
-        if (s_offArea == a && GetTickCount64() < s_offUntil) {   // the second press: an ordinary road again
-            s_offArea = -1;
-            g_loops.on[a] = false; g_loops.ids[a].clear(); SaveLoops();
+        if (g_loopOffArea == a && GetTickCount64() < s_offUntil) {   // the second press: an ordinary road again
+            g_loopOffArea = -1;
+            ChangeLoop(a, false, {}, "Open loop");
             Say("%s is an ordinary road again: the game links its sticks (end to end, from the two farthest apart)", ft.name.c_str());
             LoopEvent("off", ft, ft.pts.size(), 0, 0);
             return;
@@ -2805,8 +2935,8 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
         std::vector<size_t> o = loop::Tidy(lp);
         std::vector<uint32_t> was; for (auto& p : ft.pts) was.push_back(p.id);   // the loop as built (no deleted sticks)
         const bool same = loop::Ids(lp, o) == was;
-        g_loops.ids[a] = loop::Ids(lp, o); SaveLoops();
-        s_offArea = a; s_offUntil = GetTickCount64() + 4000;
+        ChangeLoop(a, true, loop::Ids(lp, o), "Tidy loop");
+        g_loopOffArea = a; s_offUntil = GetTickCount64() + 4000;
         Say("%s loop %s: the shortest way round its %zu sticks, %.0f m. Press Ctrl+Num7 again within 4 s to make it an ordinary road",
             ft.name.c_str(), same ? "already tidy" : "tidied", o.size(), loop::Length(lp, o));
         LoopEvent(same ? "tidy (no change)" : "tidy", ft, o.size(), loop::Crossings(lp, o), loop::Length(lp, o));
@@ -2816,8 +2946,8 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
     std::vector<size_t> o = loop::Order(lp, {});
     const int crossed = loop::Crossings(lp, o);
     if (crossed) o = loop::Tidy(lp);
-    g_loops.on[a] = true; g_loops.ids[a] = loop::Ids(lp, o); SaveLoops();
-    s_offArea = -1;
+    ChangeLoop(a, true, loop::Ids(lp, o), "Close loop");
+    g_loopOffArea = -1;
     const double len = loop::Length(lp, o);
     if (crossed) Say("%s is a loop: the order you placed them crossed itself %d time(s), so it takes the shortest way round (%zu sticks, %.0f m)%s",
                      ft.name.c_str(), crossed, o.size(), len, followNote());
@@ -2848,7 +2978,7 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
     const bool undoK = undo && !del;                          // a key bound to both: delete wins (the loader matches Ctrl / Shift / Alt exactly)
     if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || place || bakeK || del || loopK || laterK) || g_typing) return;
     if ((undoK || redoK) && !(rup || rdn || bup || bdn)) {     // undo / redo need no selected stake
-        if (!g_live) Say("Editing works on the game's sticks: set stakeout from = sticks"); else if (undoK) Undo(); else Redo();
+        if (undoK) Undo(); else Redo();
         return;
     }
     size_t fi, pi;
@@ -4191,6 +4321,114 @@ static void MoveMany(const std::vector<selection::StickRef>& refs, double dx, do
     if (moved == int(batch.size())) Say("%s by dE %+.2f dN %+.2f m (%.2f m)", label.c_str(), dx, -dz, std::hypot(dx, dz));
     else Say("%s: %d of %zu moved (the game's sticks changed under it)", label.c_str(), moved, batch.size());
 }
+// Verify the whole road, including the unselected points that determine link order.
+static bool LiveRoad(const stake::Feature& f, undo::Step& snapshot) {
+    StickBatch batch;
+    for (const auto& p : f.pts) {
+        stake::Stick* ptr; stake::Stick cur; int idx;
+        if (!p.id || !batch.Find(f.area, p.idx, p.id, idx, ptr, cur) ||
+            cur.x != p.x || cur.z != p.z || cur.mark != p.y) return false;
+        snapshot.push_back(Removed(f.area, idx, cur, 1));
+    }
+    const Area& a = batch.areas[f.area];
+    return a.mode && !g_loops.on[f.area] && (a.e-a.b)/sizeof(stake::Stick) == f.pts.size();
+}
+
+static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& before) {
+    const int src = run.road->area;
+    const size_t cut = run.first + 1;
+    std::string why = roadtools::SplitWhy(run);
+    Area areas[8]{};
+    if (!gfn::g_edit || !AreasAt(g_areas, areas, true) || dest < 0 || dest >= 8 || Locked(dest) ||
+        g_loops.on[dest] || areas[dest].b != areas[dest].e || before.size()-cut > dtools::kMaxSticks)
+        why = "Need an empty unlocked colour and live stick editing.";
+    for (const auto& s : g_stretches) if (s.area == src || s.area == dest)
+        why = "A saved ramp uses this colour. Splitting could lose its marks.";
+    for (size_t i = cut; why.empty() && i < before.size(); ++i) {
+        const Was& w = before[i];
+        if (w.from || w.to) why = "Clear the ramp endpoints first.";
+        else why = dtools::SpacingWhy(OtherSticks(src, w.old.id), {}, MinGap(), w.old.x, w.old.z);
+    }
+    if (!why.empty()) { Say("Split refused: %s", why.c_str()); return; }
+
+    auto pull = [](const Was& w) {
+        gfn::StickOp op; op.kind = gfn::kPull; op.area = uint8_t(w.area); op.id = w.old.id;
+        return gfn::Edit(g_areas, op);
+    };
+    auto plant = [](int area, const Was& w, Was& added) {
+        bool got = false;
+        if (!PlantStick(area, w.old.x, w.old.z, w.old.mark, &added, &got) || !got) return false;
+        stake::Stick* ptr;
+        BendValues().Write(w, HistoryKey(added));
+        if (!StickPtr(area, added.idx, &ptr) || !PokeStick(ptr, w.old)) return false;
+        const uint32_t id = added.old.id;
+        added.old = w.old; added.old.id = id;
+        return true;
+    };
+    undo::Step step;
+    bool ok = true;
+    for (size_t i = cut; i < before.size(); ++i) {
+        const Was& w = before[i];
+        if (!pull(w)) { ok = false; break; }
+        step.push_back(w);
+        Was added{};
+        ok = plant(dest, w, added);
+        if (added.added) step.push_back(added);
+        if (!ok) break;
+        if (i == cut) {
+            gfn::StickOp mode; mode.kind = gfn::kMode; mode.area = uint8_t(dest); mode.road = 1;
+            gfn::Edit(g_areas, mode);
+            if (!AreasAt(g_areas, areas, true) || !areas[dest].mode) { ok = false; break; }
+        }
+    }
+    if (!ok) {
+        // Roll back in pairs. Keep any refused recovery on the ordinary undo stack.
+        undo::Step retry;
+        while (!step.empty()) {
+            if (step.back().added) {
+                const Was a = step.back(); step.pop_back();
+                if (!pull(a)) { retry.push_back(a); retry.push_back(step.back()); step.pop_back(); continue; }
+                BendValues().Write(Was{}, HistoryKey(a));
+            }
+            const Was w = step.back(); step.pop_back();
+            Was restored{};
+            if (!plant(src, w, restored) && !restored.added) { retry.push_back(w); continue; }
+            g_undo.Remap(src, w.old.id, restored.old.id);
+            g_redo.Remap(src, w.old.id, restored.old.id);
+            BendValues().Write(Was{}, HistoryKey(w));
+        }
+        if (!retry.empty()) { PushUndo(std::move(retry), "Recover split"); Say("Split interrupted: check both colours and use Undo to recover remaining sticks."); }
+        else Say("Split refused by game. Previous sticks replanted.");
+    } else {
+        for (size_t i = cut; i < before.size(); ++i) BendValues().Write(Was{}, HistoryKey(before[i]));
+        PushUndo(std::move(step), "Split road");
+        Say("Split after #%zu: %zu sticks moved to %s. Ctrl+Z undoes both sides.", cut, before.size()-cut, stake::kStickCol[dest]);
+    }
+    SaveRadii(); SaveBank();
+}
+
+static void RoadEdit(const mapview::MapEvent& e) {
+    if (!CanEdit()) return;
+    const bool split = e.kind == mapview::MapEvent::SplitRoad;
+    roadtools::Run r;
+    const auto why = roadtools::Plan(g_design, e.refs, g_lockedColours, split ? 0 : e.y, r);
+    if (!why.empty()) { Say("Road edit refused: %s", why.c_str()); return; }
+    if (split && (e.refs.size() != 2 || r.road->pts[r.first].id != e.refs.front().id)) {
+        Say("Road order changed. Pick the segment again."); return;
+    }
+    undo::Step snapshot;
+    if (!g_live || !LiveRoad(*r.road, snapshot)) { Say("Road changed or unavailable. Select the live sticks again."); return; }
+    if (split) { SplitRoad(r, e.area, snapshot); return; }
+    std::vector<HeightTo> targets;
+    for (size_t i = 1; i < r.heights.size(); ++i) {
+        const Was& w = snapshot[r.first+i];
+        targets.push_back({w.area, w.idx, w.old.id, r.heights[i]});
+    }
+    int n = SetHeights(targets, false, "Grade selection");
+    KeepSelected();
+    Say("Grade %+.3f%% from #%zu in road order: %d heights changed (2 cm steps)", e.y, r.first+1, n);
+}
+
 // raise / lower (delta) or level (to) a batch: one undo step
 static void ChangeHeights(const std::vector<selection::StickRef>& refs, bool level, double value) {
     if (!CanEdit()) return;
@@ -4383,7 +4621,7 @@ static void MapEdit(const mapview::MapEvent& e) {
         return;
     }
     if (e.kind == mapview::MapEvent::Setting) { ApplySetting(e.name, e.value); return; }
-    if ((e.kind == mapview::MapEvent::Undo || e.kind == mapview::MapEvent::Redo) && g_live) { if (e.kind == mapview::MapEvent::Undo) Undo(); else Redo(); return; }
+    if (e.kind == mapview::MapEvent::Undo || e.kind == mapview::MapEvent::Redo) { if (e.kind == mapview::MapEvent::Undo) Undo(); else Redo(); return; }
     if (!g_live) {
         if (g_fromSticks) Say("Map editing: plant one stick with the game's stick tool first (the mod finds the sticks from it)");
         else Say("Map editing works on the game's sticks: set stakeout from = sticks");
@@ -4421,19 +4659,45 @@ static void MapEdit(const mapview::MapEvent& e) {
     }
     case mapview::MapEvent::Heights: ChangeHeights(e.refs, false, e.y); return;
     case mapview::MapEvent::Level: ChangeHeights(e.refs, true, e.y); return;
+    case mapview::MapEvent::RoadGrade: case mapview::MapEvent::SplitRoad: RoadEdit(e); return;
     case mapview::MapEvent::ToGround: ToGround(e.refs, e.ys); return;
     case mapview::MapEvent::DeleteMany: DeleteMany(e.refs); return;
     case mapview::MapEvent::RampApply: ApplyRamp(); return;
     case mapview::MapEvent::PlantMany: PlantMany(e); return;
+    case mapview::MapEvent::SetGradeRadius:
+    case mapview::MapEvent::SetGrade: case mapview::MapEvent::AutoGrade: {
+        if (!CanEdit()) return;
+        const auto f = BatchSticks(e.refs, 0);
+        if (f.size() != 1 || RefuseLocked(f[0].ref.area, "Grade break")) return;
+        const auto& ft = g_design.f[f[0].feature];
+        if (ft.pad) return;
+        const auto key = BendKey(ft.area, f[0].feature, ft.pts[f[0].point]);
+        BendHistory history(ft.area, f[0].feature, ft.pts[f[0].point], "Grade break");
+        if (e.kind == mapview::MapEvent::AutoGrade) SetGradeChoice(key, {});
+        else {
+            double metres;
+            const bool vertical = e.kind == mapview::MapEvent::SetGradeRadius;
+            if (!mapview::ParseRange(e.value.c_str(), metres, 0, vertical ? 200 : 30)) {
+                Say("Grade break: enter 0 to %d m", vertical ? 200 : 30); return;
+            }
+            SetGradeChoice(key, vertical ? bank::GradeChoice{-1, metres} : bank::GradeChoice{metres});
+        }
+        SaveBank();
+        return;
+    }
     case mapview::MapEvent::Radius: case mapview::MapEvent::Bank: case mapview::MapEvent::SetBank: {
         const auto selected = BatchSticks(e.refs, 0);
         if (selected.size() == 1 && RefuseLocked(selected[0].ref.area, e.kind == mapview::MapEvent::Radius ? "Radius" : "Bank")) return;
         const auto f = BatchSticks(e.refs, g_lockedColours);
         if (f.size() != 1 || g_design.f[f[0].feature].pad) { Say("Bend: select one road stick"); return; }
-        if (e.kind == mapview::MapEvent::Radius) BendRadiusStep(f[0].feature, f[0].point, e.x > 0);
+        if (e.kind == mapview::MapEvent::Radius) {
+            double typed = -1;
+            if (!e.x && !mapview::ParseRange(e.value.c_str(), typed, 3, 200)) { Say("Curve radius: enter 3 to 200 m"); return; }
+            BendRadiusStep(f[0].feature, f[0].point, e.x > 0, typed);
+        }
         else if (e.kind == mapview::MapEvent::SetBank) {
             double pct;
-            if (!mapview::ParseBendBank(e.value.c_str(), pct)) { Say("Bank: enter a number from 0 to 30%%"); return; }
+            if (!mapview::ParseZeroToThirty(e.value.c_str(), pct)) { Say("Bank: enter a number from 0 to 30%%"); return; }
             EditBendBank(f[0].feature, f[0].point, 0, pct);
         } else EditBendBank(f[0].feature, f[0].point, e.x > 0 ? 1 : -1);
         return;
@@ -4547,10 +4811,25 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.bend = [](size_t f, size_t p, mapview::MapInput::Bend* out) {   // the selection panel's radius and bank
             if (f >= g_design.f.size() || p >= g_design.f[f].pts.size() || g_design.f[f].pad) return false;
             const stake::Feature& ft = g_design.f[f]; const stake::P& q = ft.pts[p];
+            for (size_t i = 0; i < g_align.size() && i < g_bank.size(); ++i) {
+                const auto& a = g_align[i];
+                if (a.feature != f) continue;
+                out->manual = GradeSetting(BendKey(ft.area, f, q));
+                out->vertical = GradeRadiusSetting(BendKey(ft.area, f, q));
+                if (ft.area < 0 && out->manual < 0 && out->vertical < 0) {
+                    out->manual = q.grade;
+                    out->vertical = q.gradeRadius;
+                }
+                out->smoothingOff = !g_follow || !g_live || g_gradeRadius <= 0 || g_gradeLength <= 0 || g_followState == kFollowNoBuild;
+                bank::EachGrade(g_bank[i], g_gradeRadius, g_gradeLength, GradeOverrides(a), [&](size_t j, bank::GradeBreak g) {
+                    if (j < a.bends.size() && a.bends[j].n == q.n && out->breaks < 2)
+                        out->length[out->breaks++] = 2 * g.half;
+                });
+            }
             for (auto& a : g_align) if (a.feature == f) for (auto& b : a.bends) {
                 if (b.n != q.n || (b.st != align::Ok && b.st != align::Reduced)) continue;
                 int how = kBankDefault;
-                out->bend = true; out->R = b.R; out->bank = BendBank(ft.area, f, q, b.R, &how);
+                out->bend = true; out->R = b.R; out->requestedR = b.want; out->bank = BendBank(ft.area, f, q, b.R, &how);
                 out->radiusSet = g_radius.count(BendKey(ft.area, f, q)) > 0; out->bankSet = how == kBankSet;
                 return true;
             }
