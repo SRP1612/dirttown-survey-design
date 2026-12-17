@@ -7,11 +7,11 @@ Plan a driveway, a building pad or an entire haul road on Dirt Town's live topog
 
 [size=4][b]What's new in {{version}}[/b][/size]
 [list]
-[*][b]Edit on foot with the middle mouse button.[/b] Aim at a stick and tap Mouse3 or Mouse4 to select it. Hold either button to open the radial menu. Shift+Mouse4 no longer cycles through sticks.[/*]
-[*][b]Make several adjustments in one go.[/b] Keep the menu open over Height, Radius or Bank. Left-click to increase or right-click to decrease. Releasing after a click adds no extra step.[/*]
-[*][b]Give the map more room.[/b] Choose VIEW to explore or EDIT to show the drawing tools. Click FOCUS to hide or restore the toolbar, legend and panels while keeping your tool active.[/*]
+[*][b]Set exact road grades.[/b] Type a bend radius or signed grade for a new road. At each grade break, choose Auto or enter a transition length or vertical radius.[/*]
+[*][b]Extend an existing road.[/b] Start a branch from a segment or split a road into two colours. To grade a run of consecutive sticks, start from the lowest stick number.[/*]
+[*][b]Undo more edits.[/b] Ctrl+Z and Ctrl+Y now cover bend radius, banking, grade overrides and loop changes.[/*]
+[*][b]Follow smoother surfaces.[/b] Nearest blends overlapping roads and eases onto pads. Trimmed pads also have softer joins between triangles.[/*]
 [/list]
-The [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#on-foot-radial-menu]illustrated guide[/url] shows the radial menu and how to cancel before deleting a stick.
 
 [size=4][b]Quick start[/b][/size]
 Turn on Num Lock and load a site. Press [b]Ctrl+M[/b], choose [b]EDIT > DRAW > NEW ROAD[/b] and click to place points. Press Enter to finish. Open PROFILE to compare your road with the ground.
@@ -31,6 +31,8 @@ Draw roads and pads directly on the map. Snap to endpoints, midpoints, edges, ce
 Use Ctrl+click to select several sticks or Shift+drag on empty map space to draw a selection box. Move, level or adjust the group together. In EDIT, right-click empty space to add a stick. Lock a colour from the legend to protect finished work.
 
 [size=4][b]Edit sticks on foot[/b][/size]
+Tap Mouse3 or Mouse4 to select a stick. Hold either button over Height, Radius or Bank and click repeatedly to adjust it. Left-click increases the value and right-click decreases it. Releasing after a click adds no extra step.
+
 Hold Mouse3 (press the scroll wheel) or Mouse4 and release over an action to use it once. Hold Shift to decrease Height, Radius or Bank on release or left-click. To cancel, click the centre or right-click outside those three options. Releasing over Delete removes the targeted stick.
 
 [size=4][b]Design roads and banked turns[/b][/size]
@@ -41,13 +43,13 @@ Grade smoothing requires live sticks, road curves and blade following. It defaul
 Compare original ground, current ground and design elevations in PROFILE. Run CHECK DESIGN before digging. Place sticks along curves or convert a banked road into ordinary grade sticks.
 
 [size=4][b]Survey and grade from the cab[/b][/size]
-Read easting, northing, elevation, distance and bearing on the survey HUD. See stakes and design lines in the world. Live CUT, FILL and ON GRADE readings show how far you are from the target. Blades follow designed curves and banking by default. Numpad + toggles this setting.
+Read easting, northing, elevation, distance and bearing on the survey HUD. See stakes and design lines in the world. Live CUT, FILL and ON GRADE readings show how far you are from the target. Blades follow designed curves and banking by default. Numpad + toggles this setting. Use Nearest to blend road heights at crossings and ease onto pads at shoulders and open road ends. Select a fixed colour to follow one road through a crossing.
 
 [size=4][b]Track earthworks[/b][/size]
 With quantities on, press Ctrl+Shift+B to switch between the summary and detailed slip. The mod captures the original ground on your first visit. Compare the original quantities with the work remaining, check the net surplus or shortage in cubic metres or cubic yards, and adjust the grade tolerance for your project.
 
 [size=4][b]Share designs and work together[/b][/size]
-Export roads, pads, curves and banking in a [b].dtdesign[/b] file. Check terrain compatibility before importing. Multiplayer hosts can assign editing permissions by stick colour.
+Export roads, pads, curves, banking, grade overrides and pad trim settings in a [b].dtdesign[/b] file. Check terrain compatibility before importing. Import keeps your local trim settings unless you choose to apply the shared settings to all pads. Multiplayer hosts can assign editing permissions by stick colour.
 
 [size=4][b]Civil 3D and external tools[/b][/size]
 Export LandXML surfaces and designs, Esri ASCII DEMs and PNEZD survey files. Import Civil 3D feature lines and check designs before placement. Civil 3D and the standalone Python utilities are optional.
@@ -67,7 +69,7 @@ If you prefer an extracted installation, unzip into the main game directory. Kee
 [size=4][b]Experimental features and known limitations[/b][/size]
 Back up your save before trying experimental features. Closed-loop roads, banked curves, grade smoothing, blade following, bank conversion and multiplayer permissions are still being tested. Automatic banking and vehicle speed estimates are approximate. Compatibility with other grading mods is still being evaluated.
 
-[b]Undo does not cover curve radius, banking or loop changes.[/b]
+[b]Ctrl+Z[/b] undoes stick edits, including bend radius, banking, grade overrides and loop changes. Press [b]Ctrl+Y[/b] to redo.
 
 [size=4][b]Feedback and bug reports[/b][/size]
 Please include your game build and mod version, what you did, what you expected and what happened. Attach [b]mods\modloader.log[/b] if available. For a diagnostic dump, press [b]F8[/b] when the issue occurs, then choose [b]OPEN DUMPS FOLDER[/b] from the Escape menu and attach the newest ZIP.

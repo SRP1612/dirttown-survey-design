@@ -466,3 +466,26 @@ coloured: take it on the 0.8.2 build) and #20 `key_card.png` (Ctrl+Num4 row).
 - **Setup in game:** A site with several colours (a few hundred sticks). Map open, EDIT > **CLEAR ALL** twice, then `Ctrl+Z` once.
 - **What must be on screen:** The note `Undone: N stick(s) back` and the map / legend with every colour back.
 - **Crop guidance:** Tight crop of the note plus the legend, or the map window. Skip if the note is not readable in a still.
+
+## December 17 road editing and Focus retest
+
+Solo SD1217 on game build `25c710534b58`. The original session
+`134419802557569815_20516` used `54a3edc`. The installed retest
+`134419808613078739_27604` used `add29d4`. All crops use 2560 x 1440
+desktop captures. Coordinates below are left, top, right, bottom in pixels.
+
+| Guide image | Source frame | Crop | What it shows |
+|---|---|---|---|
+| road_grade_signed.png | grade_signed | 784,144,1184,291 | Entering -2.5% after a +4.5% climb |
+| road_transition.png | transition | 2186,454,2531,1082 | 18 m bend and an 8 m request limited to 6 m |
+| road_vertical.png | vertical | 2186,454,2531,1082 | 80 m vertical radius |
+| road_segment.png | segment | 1251,538,1946,829 | Split and branch menu in Edit |
+| road_branch_clean.png | branch_clean | 1248,304,2064,826 | Branch preview |
+| road_branch_result.png | retest newbranched | 698,246,2112,1008 | Completed junction without virtual approach lines, F8 tick 2817 |
+| road_split.png | retest newsplit | 704,262,2080,995 | Two red sticks remain and three move to yellow |
+| road_applied.png | retest newapplied | 2186,202,2531,794 | +3.5% from Y1 to Y3, F8 tick 7179 |
+
+Focus check NS2 used retest F8 ticks 3905 (selection cleared), 4741
+(Everything) and 5895 (blue selected). The map cleared its highlight.
+Turning off the world design confirmed that the remaining physical sticks
+belong to the game. The mod's labels and posts followed the selection.
