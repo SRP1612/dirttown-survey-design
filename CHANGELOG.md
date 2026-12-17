@@ -6,6 +6,10 @@ The staging build `a6b08be93651` (2026-12-15) is not supported yet: Loader 4.0.5
 
 ## Unreleased
 
+- **Road precision** lets you type a bend radius or signed New Road grade and choose Auto, transition length or vertical radius at each grade break.
+- **Road editing** lets you grade consecutive sticks from the lowest stick number, split a road into two colours or start a branch from a segment.
+- **Undo and redo** now cover bend radius, bank, grade overrides and loop edits.
+- **Design sharing** carries grade overrides and pad trim settings. Import keeps local trim settings unless you choose to apply the shared settings to all pads.
 - **Nearest grade hold** blends overlapping road heights and eases onto pads at shoulders and open road ends. Select a fixed colour to follow one design through a crossing.
 - **Trimmed pads** soften the slope within 1 m of a shared triangle edge. Removed triangles no longer contribute to the surface.
 

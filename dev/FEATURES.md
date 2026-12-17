@@ -1,5 +1,27 @@
 # Feature ledger (what is waiting for an in-game test)
 
+## Work started after 0.9.3.1
+
+**2026-12-17 local build.** All nine features are committed on main. Auto-follow and pad creases landed in `92e3ec2`, followed by the remaining seven in `b3fe242`. The 0.9.3.1 release includes only global smoothing for grade breaks.
+
+Focused automated checks passed, including 801 headless map checks. All nine features still need live validation and release.
+
+| Feature | In-game acceptance check | Implemented behaviour | Automated checks passed | Source | Released version | In-game evidence |
+|---|---|---|---|---|---|---|
+| Grade breaks | Switch one crest and one bend between Auto, length and radius. Reload and compare both grid and hold with a nearby unchanged break. | Auto, length 0–30 m or vertical radius 0–200 m | Bank geometry, map UI, storage and restoration | `b3fe242` | Unreleased | Pending |
+| Bend radius | Enter a decimal horizontal radius, check fit and reload. Reject invalid input without losing the last value. | Typed horizontal radius 3–200 m | Map UI | `b3fe242` | Unreleased | Pending |
+| New Road grade | Enter positive, negative and zero grades. Check the planted elevation against length and grade. | Signed entry from −100% to +100% | Map UI | `b3fe242` | Unreleased | Pending |
+| Batch grade | Select out of order, verify the anchor and signed elevations, then undo once. Check locked colours. | Consecutive sticks on one open road, lowest number fixed | Road tools and map UI | `b3fe242` | Unreleased | Pending |
+| Split and branch | Check both sides of a split, branch tie height, colour exhaustion, cancellation and undo after a reload of the original fixture. | Transfer later sticks to a free colour or start a draft at link height | Road tools, map UI and split regression below | `b3fe242` | Unreleased | Pending |
+| History | Mix keyboard, map and radial edits to bank, radius, transitions and loops. Undo and redo in order, then reload. | Radius, bank, grade overrides and loop edits | Undo, loop and split regression below | `b3fe242` | Unreleased | Pending |
+| Auto-follow | Cross a road and pad in both directions and pause at the boundary. Compare Nearest with a fixed colour and capture F8 data. | Nearest blends road targets and eases onto pads | Blade Nearest tests | `92e3ec2` | Unreleased | Pending |
+| Sharing | Round-trip Auto, zero, length, radius and pad trim on a different save. Check legacy files and unrelated pads. | Grade overrides and optional site-wide pad trim on import | Stakeout and import UI | `b3fe242` | Unreleased | Pending |
+| Pad creases | Compare a known crease against game heights on both sides and at the edge. Check planar sections stay unchanged. | Trimmed pads blend within 1 m of shared edges | Pad trim tests | `92e3ec2` | Unreleased | Pending |
+
+**Split regression.** [UndoTop](../mod/src/undo.h) processes pulls before replants in both directions, preserving order within each group. The [road tools test](../mod/tests/road_tools_test.cpp) passed eight alternating undo/redo operations with replacement IDs, retained bend and grade settings, and zero refused or missing sticks. Repeat in game to check link order and persistence. Applying a shared pad trim setting affects every pad and is independent of import undo.
+
+## Historical merge ledger through Wave 7
+
 One row per merge to `main` since the game was last available. Work down it in order at the next play-test. A feature
 that fails and can't be fixed quickly: `git revert -m 1 <merge>`. Workflow: `WAVE5.md`, "Offline workflow".
 
