@@ -536,6 +536,8 @@ Set `pad max edge m` (for example `20`) to leave out every triangle with an edge
   triangles are faint dashes; a stick that only sat on them says **left out (pad max edge)** on its card.
 - The machines' **Hold grade**, the **G** grid, HERE, the volumes and the proposed contours all use the trimmed
   pad. Outside it the height carries on **level** from the nearest kept edge.
+- Within **1 m** of a shared edge, the trimmed pad blends the slopes of the two triangles. The height on
+  the crease stays the same. A removed triangle has no effect on the slope along the new outline.
 - A pad with no triangle that long is left to the game as before. A pad that would lose every triangle stays whole.
 - It needs `stakeout from = sticks`, and it works on **your PC only**: other players
   and Civil 3D see the game's whole pad. In Civil 3D, set the surface's **maximum triangle length** to the same value.
@@ -1131,6 +1133,15 @@ fitted curve**, they follow the mod's surface instead: along the arcs, with each
 | **Hold grade** | The blade or bucket follows the arc's heights, not the chord. A machine that **tilts** its blade follows the cross-slope (outside up); one that only raises and lowers holds the height at the blade centre. Works with the colour selected or **Nearest**. |
 | **Cab target line** | Follows the same surface |
 | **Grade grid / contours** | Show on-grade along the arc |
+
+On game build `25c710534b58`, **Nearest** blends the blade's target height where designs overlap.
+When two road centrelines are within 1 m of being equally close, both contribute. Where a pad covers
+the shoulder, the target changes from road to pad over the metre beyond the road edge. It also eases
+onto an overlapping pad over the last metre of an open road. The blade centre sets the blend for both
+ends. Stopping holds the same height and reversing retraces the transition.
+
+The grid and cab line still show individual designs. If the surfaces are far apart vertically, even a smooth
+transition can be steep. **Choose a fixed colour** to stay on one design through a crossing.
 
 Grade breaks on straight and curved roads also get a vertical curve with live sticks and road curves enabled. Under Roads &amp; Banking, Grade radius (0 to 200 m, default 30) sets how gradually the grade changes. Max grade length (0 to 30 m, default 6) caps the full transition. A 10 percentage point change takes 3 m at the default radius. Short segments shorten the curve to prevent overlap. Set either value to zero to disable smoothing. The hold and grid target sits below a crest or above a dip. Stick heights, design profiles and pads stay unchanged.
 

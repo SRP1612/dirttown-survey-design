@@ -114,7 +114,109 @@ inline bool Ours(const void* sticks, const void* cache, const void* ctx, float x
     (a.pad ? g_oursPad : g_ours).fetch_add(1, std::memory_order_relaxed);
     return true;
 }
+// The active hold caches its colour (+5C8), so a NearestColour call need not precede
+// a sample. Scope the choice to one GradeReadout, including nested calls. Use the
+// centre's weights at both blade ends so crossing a seam doesn't twist the blade.
+struct Readout {
+    uintptr_t g;
+    std::shared_ptr<const Snap> snap;
+    int area = -1;
+    double weight[8]{};
+};
+inline thread_local Readout* current = nullptr;
+using ReadFn = void* (*)(void*, void*, void*);
+inline ReadFn originalRead = nullptr;
+inline void* ReadHook(void* out, void* g, void* machine) {
+    Readout r{uintptr_t(g)};
+    struct Restore { Readout* old; ~Restore() { current = old; } } restore{current};
+    int colour = 0;
+    current = g_on.load() && machine && dtg::Rd(uintptr_t(machine) + 0x5DC, &colour) && colour == -1 ? &r : nullptr;
+    return originalRead(out, g, machine);
+}
+
+inline bool Live(const Snap& sn, int i) {
+    const auto& a = sn.a[i];
+    uint8_t mode; uint32_t gen; size_t count;
+    return a.count && ReadArea(sn.g, i, &mode, &gen, &count) && mode == (a.pad ? 0 : 1)
+        && gen == a.gen && count == a.count;
+}
+inline double Ease(double t) {
+    t = std::clamp(t, 0., 1.);
+    return t * t * (3 - 2 * t);
+}
+inline bool Weights(Readout& r, const Snap& sn, int area, double x, double z) {
+    double dist[8]{}, nearest = sn.reach, coverage = 0;
+    int pad = -1;
+    bool haveRoad = false;
+    if (!Live(sn, area)) return false;
+    for (int i = 0; i < 8; ++i) {
+        const auto& a = sn.a[i];
+        if (a.pad || !Live(sn, i)) continue;
+        haveRoad = true;
+        bank::Where w;
+        if (!bank::Locate(a.s, x, z, &w) || w.d >= sn.reach || w.s < 0 || w.s > a.s.total) continue;
+        const double ends = a.s.closed ? 1 : Ease(std::min(w.s, a.s.total - w.s));
+        r.weight[i] = ends * Ease(sn.reach - w.d);
+        if (r.weight[i] <= 0) continue;
+        // As an open road ends, let its competitor back into the blend before
+        // the last station, even if their centreline distances differ by >1 m.
+        dist[i] = w.d + (sn.reach - w.d) * (1 - ends);
+        nearest = std::min(nearest, dist[i]);
+        coverage = std::max(coverage, r.weight[i]);
+    }
+    if (!haveRoad || (!coverage && sn.a[area].pad)) return false;
+    if (coverage < 1) for (int i = 0; i < 8; ++i) {
+        const auto& a = sn.a[i];
+        if (!a.pad || !Live(sn, i)) continue;
+        for (size_t k = 0; k < a.p.tri.size(); ++k)
+            if (padtrim::In(a.p, k, x, z)) { pad = i; break; }
+        if (pad >= 0) break; // stable colour order in overlapping pads
+    }
+    double sum = 0;
+    for (int i = 0; i < 8; ++i)
+        sum += (r.weight[i] *= Ease(1 + nearest - dist[i]));
+    if (sum > 0) for (auto& w : r.weight) w = w / sum * (pad < 0 ? 1 : coverage);
+    if (pad >= 0) r.weight[pad] = 1 - coverage;
+    return (sum > 0 || pad >= 0) && r.weight[area] < 1;
+}
+
+inline bool Follow(int site, const void* sticks, const void* cache, const void* ctx, float x, float z,
+                   float* h, float* gx, float* gz) {
+    auto& r = *current;
+    uintptr_t g; int area;
+    if (!h || !g_on.load() || !std::isfinite(x) || !std::isfinite(z) ||
+        !Identify(sticks, cache, ctx, &g, &area) || g != r.g) return false;
+    AcquireSRWLockShared(&g_lk); auto sn = g_snap; ReleaseSRWLockShared(&g_lk);
+    if (!sn || sn->g != g) return false;
+    if (site == 2) {
+        r = Readout{g};
+        if (!Weights(r, *sn, area, x, z)) return false;
+        r.snap = sn; r.area = area;
+    }
+    if (r.snap != sn || r.area != area || !Live(*sn, area)) return false;
+    double y = 0, dx = 0, dz = 0;
+    for (int i = 0; i < 8; ++i) {
+        const double w = r.weight[i];
+        if (!(w > 0)) continue;
+        if (!Live(*sn, i)) return false;
+        const void* st = (const void*)(g + 0x1618 + i * 0x20);
+        const void* ca = (const void*)(g + 0x1710 + i * 0x60);
+        float v = 0, u = 0, t = 0;
+        const auto sample = sn->a[i].on ? &Ours : g_orig[site];
+        if (!sample(st, ca, ctx, x, z, &v, gx ? &u : nullptr, gz ? &t : nullptr) ||
+            !std::isfinite(v) || !std::isfinite(u) || !std::isfinite(t)) return false;
+        y += w * v; dx += w * u; dz += w * t;
+    }
+    AcquireSRWLockShared(&g_lk); const bool valid = sn == g_snap; ReleaseSRWLockShared(&g_lk);
+    if (!valid || !g_on.load() || !Live(*sn, area)) return false;
+    *h = float(y);
+    if (gx) *gx = float(dx);
+    if (gz) *gz = float(dz);
+    return true;
+}
 template <int I> bool Hook(const void* sticks, const void* cache, const void* ctx, float x, float z, float* h, float* gx, float* gz) {
+    if constexpr (I >= 2 && I <= 4)
+        if (current && Follow(I, sticks, cache, ctx, x, z, h, gx, gz)) return true;
     if (Ours(sticks, cache, ctx, x, z, h, gx, gz)) return true;
     return g_orig[I](sticks, cache, ctx, x, z, h, gx, gz);
 }
@@ -215,6 +317,13 @@ inline void InstallNearest(const MLApi* ml, const char* mod, const char* id) {
         g_nearHooked[i] = ml->HookCall(mod, b->site[i], b->fn, kNearHooks[i], (void**)&g_nearOrig[i]) != 0 && g_nearOrig[i];
         if (g_nearHooked[i]) n++;
         ml->Log(mod, "blades follow curves: Nearest %s call at +0x%X %s", kNearName[i], b->site[i], g_nearHooked[i] ? "hooked" : "NOT hooked");
+    }
+    // 25c7 per-machine update: GradeReadout(&out, g, machine), then store out at +5E0.
+    if (!strcmp(id, "25c710534b58") && dtg::Is(0x11639E8, "4d89e84c89f2") &&
+        dtg::Is(0x11639F3, "c5fe6f842400030000c4c17e7f85e0050000")) {
+        originalRead = (ReadFn)(ml->game + 0xCD0BF0);
+        const bool ok = ml->HookCall(mod, 0x11639EE, 0xCD0BF0, (void*)&ReadHook, (void**)&originalRead) != 0;
+        ml->Log(mod, "blades follow curves: Nearest height handoff %s", ok ? "on" : "off");
     }
     ml->Log(mod, "blades follow curves: Nearest hold colour: %d of %d calls hooked; %s", n, kNearSites,
             g_nearHooked[0] ? "on a curved road the hold keeps that road" : "the game's nearest stick decides");

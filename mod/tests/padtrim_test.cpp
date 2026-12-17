@@ -27,6 +27,33 @@ static double Longest(const stake::Feature& f) {
 }
 
 int main() {
+    // Recorded 1 m soft width (HANDOFF, T0) and the formula in stick_functions.md.
+    // Planes y=10 and y=10+z meet at z=0. At half width the other plane weighs 1/4.
+    {
+        stake::Feature f; f.pad = true;
+        f.pts = {{-3,0,10},{3,0,10},{0,4,14},{0,-4,10},{20,5,30}};
+        f.tri = {{0,1,2},{1,0,3},{1,4,2}};
+        stake::TrimPad(f, 7);
+        True("fixture trimmed", stake::Trimmed(f));
+        auto s = padtrim::Make(stake::PadVerts(f), f.tri);
+        auto check = [&](double z, double expected, double slope) {
+            double h, gx, gz, top;
+            True("on pad", padtrim::HeightGrad(s,0,z,&h,&gx,&gz));
+            Near("crease height",h,expected);
+            Near("along crease",gx,0);
+            Near("across crease",gz,slope);
+            True("on trimmed stakeout", stake::PadTop(f,0,z,&top));
+            Near("stakeout matches hold",top,h);
+        };
+        check(-1.5,10,0); check(-1,10,0); check(-.5,9.875,-.125);
+        check(0,10,.5); check(.5,10.375,1.125); check(1,11,1); check(1.5,11.5,1);
+        double h;
+        padtrim::HeightGrad(s,1.49,2,&h,nullptr,nullptr);
+        Near("cut neighbour cannot soften outline",h,12);
+        std::reverse(f.tri.begin(), f.tri.end());
+        s = padtrim::Make(stake::PadVerts(f), f.tri);
+        check(0,10,.5);
+    }
     const auto green = {std::array<double, 3>{60.714, 36.665, 7.56}, {71.465, 40.906, 6.28}, {75.695, 38.641, 6.72},
                         {79.442, 37.220, 7.08}, {85.140, 35.962, 7.60}, {91.281, 35.303, 7.56}, {74.553, 26.876, 12.00},
                         {85.355, 25.526, 10.00}, {60.918, 51.404, 4.94}, {53.693, 32.479, 11.00}, {64.864, 46.338, 5.52},

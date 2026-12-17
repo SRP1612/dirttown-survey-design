@@ -62,6 +62,7 @@ struct Feature {
     std::vector<std::array<int, 3>> cut;                  // a pad's triangles `pad max edge m` left out (tri = the rest)
     double padEdgeLimit = 0;
     bool shapedPad = false; // ShapePad owns the surface, including an empty or fully trimmed mesh.
+    padtrim::Surface trimmedTop;
 };
 // the points on a feature's outline (a pad's ring, a road's chain): pts[0 .. Ring)
 inline size_t Ring(const Feature& f) { return f.ring && f.ring <= f.pts.size() ? f.ring : f.pts.size(); }
@@ -78,6 +79,7 @@ inline bool InTri(const P& a, const P& b, const P& c, double x, double z, double
 }
 // a pad's top at (x, z): its triangles, or a fan over its ring
 inline bool PadTop(const Feature& ft, double x, double z, double* y) {
+    if (!ft.trimmedTop.Empty()) return padtrim::InsideHeight(ft.trimmedTop, x, z, y, nullptr, nullptr);
     if (!ft.tri.empty()) {
         for (auto& t : ft.tri) if (InTri(ft.pts[t[0]], ft.pts[t[1]], ft.pts[t[2]], x, z, y)) return true;
         return false;
@@ -94,6 +96,7 @@ inline bool PadTop(const Feature& ft, double x, double z, double* y) {
 inline void ShapePad(Feature& ft) {
     ft.shapedPad = true;
     ft.ring = 0; ft.tri.clear(); ft.cut.clear();
+    ft.trimmedTop = {};
     const size_t n = ft.pts.size();
     if (n < 3) return;
     std::vector<size_t> o(n);
@@ -342,11 +345,13 @@ inline std::vector<padtrim::V> PadVerts(const Feature& ft) {
 // leave out a pad's triangles with an edge longer than maxEdge (kept in ft.cut); none kept: all stay
 inline void TrimPad(Feature& ft, double maxEdge) {
     ft.padEdgeLimit = maxEdge;
+    ft.trimmedTop = {};
     ft.cut.clear();
     if (!ft.pad || maxEdge <= 0 || ft.tri.empty()) return;
     std::vector<std::array<int, 3>> keep, cut;
     padtrim::Split(PadVerts(ft), ft.tri, maxEdge, &keep, &cut);
     ft.tri.swap(keep); ft.cut.swap(cut);
+    if (!ft.cut.empty()) ft.trimmedTop = padtrim::Make(PadVerts(ft), ft.tri);
 }
 inline bool Trimmed(const Feature& ft) { return ft.pad && !ft.cut.empty(); }
 // a pad's outline as (i, j) legs: the hull ring, or a trimmed pad's kept triangles' outline; a road: its chain

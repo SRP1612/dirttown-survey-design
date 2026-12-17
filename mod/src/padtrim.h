@@ -6,7 +6,7 @@
 // an edge longer than that (in plan) is left out, like Civil 3D's "maximum triangle length".
 //
 // The surface (what the mod draws, the slip's HERE, volumes, and what the machines' grade hold and grid read through
-// bladehook.h): inside a kept triangle its plane; anywhere else the height of the nearest point on the kept
+// bladehook.h): inside, planes with a 1 m soft crease at shared edges; elsewhere the nearest point on the kept
 // triangles' outline, level outward (gradient 0). A pad that would lose every triangle keeps them all.
 #pragma once
 #include <algorithm>
@@ -72,6 +72,7 @@ struct Surface {
     std::vector<Tri> tri;
     struct Plane { double x0, z0, x1, z1; double a, gx, gz, absDen; bool ok; };   // box; y = a + gx x + gz z; |2 x area|
     std::vector<Plane> pl;
+    std::vector<Tri> neighbour; // across edge j -> (j+1)%3, -1 on the trimmed outline
     std::vector<Edge> outline;
     bool Empty() const { return tri.empty(); }
 };
@@ -94,6 +95,18 @@ inline Surface Make(const std::vector<V>& v, const std::vector<Tri>& keep) {
         }
         s.pl.push_back(p);
     }
+    std::map<Edge, Edge> owner;
+    s.neighbour.resize(keep.size(), {-1,-1,-1});
+    for (int k = 0; k < int(keep.size()); ++k) if (s.pl[k].ok)
+        for (int j = 0; j < 3; ++j) {
+            const auto& t = keep[k];
+            auto [it, first] = owner.emplace(std::minmax(t[j], t[(j+1)%3]), Edge{k,j});
+            if (!first) {
+                const auto [other, edge] = it->second;
+                s.neighbour[k][j] = other;
+                s.neighbour[other][edge] = k;
+            }
+        }
     Edges(keep, &s.outline, nullptr);
     return s;
 }
@@ -110,16 +123,46 @@ inline bool In(const Surface& s, size_t k, double x, double z) {
     return !(neg && pos);
 }
 
-// true inside a kept triangle (its plane), false outside (*h etc. still set: the nearest outline point, level)
-inline bool HeightGrad(const Surface& s, double x, double z, double* h, double* gx, double* gz) {
+// dev/research/design_surface.md section 2 and stick_functions.md: blend the two
+// planes across the nearest interior edge. Differentiate the weight as well.
+inline bool InsideHeight(const Surface& s, double x, double z, double* h, double* gx, double* gz) {
     for (size_t k = 0; k < s.tri.size(); k++)
         if (In(s, k, x, z)) {
             const auto& p = s.pl[k];
             *h = p.a + p.gx * x + p.gz * z;
             if (gx) *gx = p.gx;
             if (gz) *gz = p.gz;
+            const auto& t = s.tri[k];
+            double best = 1, nx = 0, nz = 0;
+            int other = -1;
+            for (int j = 0; j < 3; ++j) {
+                const auto &a = s.v[t[j]], &b = s.v[t[(j+1)%3]];
+                if (x == a.x && z == a.z) { *h = a.y; return true; }
+                if (s.neighbour[k][j] < 0) continue;
+                const double dx = b.x - a.x, dz = b.z - a.z;
+                const double len = std::hypot(dx, dz);
+                const double d = ((z-a.z)*dx - (x-a.x)*dz) / len;
+                if (std::abs(d) >= best) continue;
+                best = std::abs(d); other = s.neighbour[k][j];
+                nx = (d < 0 ? dz : -dz) / len;
+                nz = (d < 0 ? -dx : dx) / len;
+            }
+            if (other >= 0) {
+                const auto& q = s.pl[other];
+                const double diff = q.a + q.gx*x + q.gz*z - *h;
+                const double w = .5 * (1 - best*best*(3 - 2*best));
+                const double dw = -3 * best * (1-best);
+                *h += w * diff;
+                if (gx) *gx += w*(q.gx-p.gx) + dw*diff*nx;
+                if (gz) *gz += w*(q.gz-p.gz) + dw*diff*nz;
+            }
             return true;
         }
+    return false;
+}
+
+inline bool HeightGrad(const Surface& s, double x, double z, double* h, double* gx, double* gz) {
+    if (InsideHeight(s, x, z, h, gx, gz)) return true;
     double best = 1e300, hy = 0;
     for (auto& e : s.outline) {
         const V &a = s.v[e.first], &b = s.v[e.second];

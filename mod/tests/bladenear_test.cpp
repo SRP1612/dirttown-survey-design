@@ -13,6 +13,27 @@ static void Is(const char* what, int got, int want) {
     printf("%s %-62s %d (want %d)\n", ok ? "ok  " : "FAIL", what, got, want);
 }
 
+struct Probe {
+    float z, centre = 0, left = 0, right = 0, grid = 0;
+    bool invalidate = false;
+    int area = 0;
+};
+static void* Read(void* out, void* game, void*) {
+    auto& p = *(Probe*)out;
+    auto* g = (uint8_t*)game;
+    auto sample = [&](int site, float z, float* y) {
+        auto fn = (blade::GradFn)blade::kHooks[site];
+        if (!fn(g + 0x1618 + p.area * 32, g + 0x1710 + p.area * 96, g + 0x1A3C,
+                10, z, y, nullptr, nullptr)) ++g_fail;
+    };
+    sample(2, p.z, &p.centre);
+    sample(0, p.z, &p.grid);
+    if (p.invalidate) blade::Publish(std::make_shared<blade::Snap>(*blade::g_snap));
+    sample(3, p.z - 2, &p.left);
+    sample(4, p.z + 2, &p.right);
+    return out;
+}
+
 int main() {
     // the red road in road order (x, z, y); the bend at (357.9, 184.6) had R 200 in game, here every bend gets 60
     // so each one fits between its short neighbours (what matters is that the road is curved)
@@ -74,6 +95,62 @@ int main() {
     setArea(0, 1, 4); a.pad = true;
     Is("a trimmed pad in the snapshot is not a road: the game's", blade::NearRoad(sn, 346.3f, 169.1f), -1);
 
+    // A flat road at 10 m, and a pad at 20 m covering the entire shoulder.
+    float step = .02f; memcpy(mem.data() + 0x1A3C, &step, 4);
+    auto road = [&](double z, double y) {
+        f.pts = {{0,z,y},{20,z,y}};
+        return bank::Make(align::Build(f, 0, [](const stake::P&) { return 0.; }, 5), 0, 20);
+    };
+    a.pad = false; a.count = 2; a.s = road(0,10); setArea(0,1,2);
+    b.pad = b.on = true; b.count = 3; setArea(1,0,3);
+    b.p = padtrim::Make({{0,0,20},{20,0,20},{10,20,20}}, {{0,1,2}});
+    blade::Publish(std::make_shared<blade::Snap>(sn));
+    blade::g_on = true; blade::originalRead = Read;
+    std::vector<uint8_t> machine(0x600);
+    auto probe = [&](float z, int colour = -1, int area = 0, bool invalidate = false) {
+        memcpy(machine.data() + 0x5DC, &colour, 4);
+        Probe p{z}; p.invalidate = invalidate; p.area = area;
+        blade::ReadHook(&p, mem.data(), machine.data());
+        if (blade::current || p.grid != (area ? 20 : 10)) ++g_fail;
+        return p;
+    };
+    for (int i = 0; i <= 100; ++i) {
+        const float z = 4 + i * .01f;
+        const auto p = probe(z);
+        if (!(p.centre >= 10 && p.centre <= 20) || p.left != p.centre || p.right != p.centre ||
+            p.centre != probe(z,-1,1).centre || p.centre != probe(z).centre ||
+            (i && (p.centre < probe(z-.01f).centre || p.centre - probe(z-.01f).centre > .151f))) ++g_fail;
+    }
+    Is("road edge", int(probe(4).centre), 10);
+    Is("half shoulder", int(probe(4.5f).centre), 15);
+    Is("beyond shoulder follows pad despite cached road", int(probe(6).centre), 20);
+    Is("fixed road stays exact", int(probe(4.5f,0).centre), 10);
+    Is("fixed pad stays exact", int(probe(4.5f,1,1).centre), 20);
+    Is("republished snapshot cancels end weights", int(probe(4.5f,-1,0,true).left), 10);
+    blade::Readout end{g};
+    Is("half metre before road end blends with pad", blade::Weights(end,sn,0,19.5,0), 1);
+    Is("equal shares at half metre", int(end.weight[1]*100), 50);
+    for (int site : {2,3,4})
+        blade::g_orig[site] = [](const void* st, const void* ca, const void* ctx, float, float,
+                                float* h, float*, float*) {
+            uintptr_t base; int colour;
+            if (!blade::Identify(st,ca,ctx,&base,&colour) || colour != 1) return false;
+            *h = 24;
+            return true;
+        };
+    b.on = false;
+    blade::Publish(std::make_shared<blade::Snap>(sn));
+    Is("untrimmed pad uses chained sampler", int(probe(4.5f).centre), 17);
+    b.on = true;
+    setArea(1,0,4);
+    Is("changed pad count invalidates blend", int(probe(4.5f).centre), 10);
+    b.pad = false; b.count = 2; b.s = road(4,20); setArea(1,1,2);
+    blade::Publish(std::make_shared<blade::Snap>(sn));
+    Is("two roads equal distance", int(probe(2).centre), 15);
+    Is("road tie independent of cached colour", int(probe(2,-1,1).centre), 15);
+    Is("nearer second road", int(probe(2.5f).centre), 20);
+    Is("reverse crossing", int(probe(1.5f,-1,1).centre), 10);
+    blade::g_on = false; blade::Publish(nullptr);
     printf(g_fail ? "%d FAILED\n" : "bladenear: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

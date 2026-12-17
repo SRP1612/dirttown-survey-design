@@ -4,6 +4,11 @@
 The staging build `a6b08be93651` (2026-12-15) is not supported yet: Loader 4.0.5 runs there, but this mod does not know that build.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## Unreleased
+
+- **Nearest grade hold** blends overlapping road heights and eases onto pads at shoulders and open road ends. Select a fixed colour to follow one design through a crossing.
+- **Trimmed pads** soften the slope within 1 m of a shared triangle edge. Removed triangles no longer contribute to the surface.
+
 ## 0.9.3.1 (2026-12-16)
 
 - **On-foot radial menu** now lets you adjust Height, Radius or Bank repeatedly. Hold Mouse3 (middle button) or Mouse4 over a stick, point to a setting and left-click to increase or right-click to decrease. Releasing after a click adds no extra step. For a single step, release over the setting without clicking. Hold Shift to decrease it. Radius and Bank changes cannot be undone.
