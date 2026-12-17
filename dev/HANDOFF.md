@@ -2,9 +2,9 @@
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
 
-## 2026-12-16 | 0.9.3.1 release preparation
+## 2026-12-16 | 0.9.3.1 GitHub release
 
-Four-part patch for on-foot editing and map controls. The packaged checks in [TESTING.md](TESTING.md) and [release reviews](signoff/0.9.3.1.md) are pending. The guide and Nexus gallery use the open menu and highlighted Delete captures. No release tag or upload yet.
+Four-part patch for on-foot editing and map controls. The owner waived the remaining [packaged checks](TESTING.md) and [reviews](signoff/0.9.3.1.md) for this release. The guide and Nexus gallery use the open menu and highlighted Delete captures. Nexus will be updated manually.
 
 ## 2026-12-16 | 0.9.3 GitHub release
 

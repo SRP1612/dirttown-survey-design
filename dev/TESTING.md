@@ -18,9 +18,9 @@ up to 0.8.0 they were in `mods\survey_design\sites\`).
 
 Use a copy of a save with a road bend and the packaged 0.9.3.1 build.
 
-- [ ] PK931-1. Tap Mouse3 and Mouse4 to select a stick. Clear with Ctrl+Mouse3 and Mouse5. Hold to open the menu, point to Delete, then release over Cancel. Confirm the stick remains.
-- [ ] PK931-2. On the bend, try Height, Radius and Bank. Left-click twice and right-click once while holding the menu open. Verify one net increase and no extra step on release. Shift-release once to return to the original value.
-- [ ] PK931-3. Choose EDIT and DRAW. Check Tab cycles snaps during drawing. Finish the road and toggle FOCUS with Tab. Verify the toolbar and legend return and VIEW still allows panning.
+- [-] PK931-1. Tap Mouse3 and Mouse4 to select a stick. Clear with Ctrl+Mouse3 and Mouse5. Hold to open the menu, point to Delete, then release over Cancel. Confirm the stick remains. waived: Owner deferred remaining checks for the 0.9.3.1 GitHub release.
+- [-] PK931-2. On the bend, try Height, Radius and Bank. Left-click twice and right-click once while holding the menu open. Verify one net increase and no extra step on release. Shift-release once to return to the original value. waived: Owner deferred remaining checks for the 0.9.3.1 GitHub release.
+- [-] PK931-3. Choose EDIT and DRAW. Check Tab cycles snaps during drawing. Finish the road and toggle FOCUS with Tab. Verify the toolbar and legend return and VIEW still allows panning. waived: Owner deferred remaining checks for the 0.9.3.1 GitHub release.
 
 ## Release 0.9.3 check
 
