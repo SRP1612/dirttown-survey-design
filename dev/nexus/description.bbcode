@@ -7,32 +7,34 @@ Plan a driveway, a building pad or an entire haul road on Dirt Town's live topog
 
 [size=4][b]What's new in {{version}}[/b][/size]
 [list]
-[*][b]Set the bank on each bend.[/b] Select a bend on the map, type 0 to 30 in BANK % and press Enter. The buttons and shortcuts adjust the bank by half a percentage point. CHECK DESIGN flags banks over 10% for review.[/*]
-[*][b]Round off crests and dips.[/b] Experimental grade smoothing eases the change between slopes on straight and curved roads. It affects grade hold and the grid while leaving stick heights and pads alone.[/*]
-[*][b]Preview a pad corner.[/b] Move the cursor to see how much to cut or fill before placing the next corner.[/*]
-[*][b]Read ramp grades in the direction you marked.[/b] Swap the two marks to reverse the grade sign. The finished heights stay the same.[/*]
-[*][b]Switch quantities views.[/b] With Quantities on, press Ctrl+Shift+B to switch between the summary and the detailed slip.[/*]
+[*][b]Edit on foot with the middle mouse button.[/b] Aim at a stick and tap Mouse3 or Mouse4 to select it. Hold either button to open the radial menu. Shift+Mouse4 no longer cycles through sticks.[/*]
+[*][b]Make several adjustments in one go.[/b] Keep the menu open over Height, Radius or Bank. Left-click to increase or right-click to decrease. Releasing after a click adds no extra step.[/*]
+[*][b]Give the map more room.[/b] Choose VIEW to explore or EDIT to show the drawing tools. Click FOCUS to hide or restore the toolbar, legend and panels while keeping your tool active.[/*]
 [/list]
-The [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html]illustrated guide[/url] shows how to set bend banking, read grade transitions and check a pad corner at Flower Hill.
+The [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#on-foot-radial-menu]illustrated guide[/url] shows the radial menu and how to cancel before deleting a stick.
 
 [size=4][b]Quick start[/b][/size]
-Turn on Num Lock and load a site. Press [b]Ctrl+M[/b], open [b]DRAW > NEW ROAD[/b] and click to place points. Press Enter to finish. Open PROFILE to compare your road with the ground.
+Turn on Num Lock and load a site. Press [b]Ctrl+M[/b], choose [b]EDIT > DRAW > NEW ROAD[/b] and click to place points. Press Enter to finish. Open PROFILE to compare your road with the ground.
 [list]
 [*][b]Ctrl+Z / Ctrl+Y[/b]    Undo / redo a stick edit[/*]
 [*][b]Ctrl+O / Ctrl+U[/b]    Toggle the 3D overlay / survey HUD[/*]
 [*][b]Ctrl+B[/b]    Toggle earthwork quantities[/*]
 [*][b]Ctrl+E / Ctrl+J[/b]    Export / import a design[/*]
 [*][b]Ctrl+G[/b]    Manage multiplayer permissions[/*]
-[*][b]Mouse 4[/b]    Aim at a stick on foot and tap to select or hold for the radial menu[/*]
+[*][b]Mouse3 / Mouse4[/b]    Aim at a stick on foot and tap to select or hold for the radial menu[/*]
+[*][b]Ctrl+Mouse3 / Mouse5 / Numpad -[/b]    Clear the selection[/*]
 [*][b]Numpad .[/b]    Show your shortcuts[/*]
 [/list]
 [size=4][b]Plan the site[/b][/size]
-Draw roads and pads directly on the map. Snap to endpoints, midpoints, edges, centrelines and existing sticks. Tab cycles nearby targets. Hold Alt to place freely.
+Draw roads and pads directly on the map. Snap to endpoints, midpoints, edges, centrelines and existing sticks. With the map focused, Tab toggles FOCUS. While drawing, Tab cycles nearby snap targets instead. Hold Alt to place freely.
 
 Use Ctrl+click to select several sticks or Shift+drag on empty map space to draw a selection box. Move, level or adjust the group together. In EDIT, right-click empty space to add a stick. Lock a colour from the legend to protect finished work.
 
+[size=4][b]Edit sticks on foot[/b][/size]
+Hold Mouse3 (press the scroll wheel) or Mouse4 and release over an action to use it once. Hold Shift to decrease Height, Radius or Bank on release or left-click. To cancel, click the centre or right-click outside those three options. Releasing over Delete removes the targeted stick.
+
 [size=4][b]Design roads and banked turns[/b][/size]
-Create parallel roads with offsets, adjust individual curve radii and transition smoothly into banked turns. Set banking manually or let the mod calculate it from your design speed. Use Ctrl+Shift+click to mark ramp endpoints.
+Create parallel roads with offsets, adjust individual curve radii and transition smoothly into banked turns. Select a bend and enter 0 to 30 in BANK % to set banking manually or let the mod calculate it from your design speed. Use Ctrl+Shift+click to mark ramp endpoints.
 
 Grade smoothing requires live sticks, road curves and blade following. It defaults to a 30 m vertical radius and a maximum transition length of 6 m. Set either value to zero to turn smoothing off.
 
@@ -42,7 +44,7 @@ Compare original ground, current ground and design elevations in PROFILE. Run CH
 Read easting, northing, elevation, distance and bearing on the survey HUD. See stakes and design lines in the world. Live CUT, FILL and ON GRADE readings show how far you are from the target. Blades follow designed curves and banking by default. Numpad + toggles this setting.
 
 [size=4][b]Track earthworks[/b][/size]
-The mod captures the original ground on your first visit. Compare the original quantities with the work remaining, check the net surplus or shortage in cubic metres or cubic yards, and adjust the grade tolerance for your project.
+With quantities on, press Ctrl+Shift+B to switch between the summary and detailed slip. The mod captures the original ground on your first visit. Compare the original quantities with the work remaining, check the net surplus or shortage in cubic metres or cubic yards, and adjust the grade tolerance for your project.
 
 [size=4][b]Share designs and work together[/b][/size]
 Export roads, pads, curves and banking in a [b].dtdesign[/b] file. Check terrain compatibility before importing. Multiplayer hosts can assign editing permissions by stick colour.

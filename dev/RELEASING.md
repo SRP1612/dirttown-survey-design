@@ -27,7 +27,7 @@ If the update also changes the mod or tools, follow the normal rules below for t
 
 ## Cutting a release (when Nexus gets a new build)
 
-1. Pick the release number: the next minor (0.8.0) when the batch adds features, or keep the current patch
+1. A small follow-up can use a fourth numeric component, e.g. 0.9.3.1 after 0.9.3. Use the full number in the tag, sign-off and test heading. Pick the release number: the next minor (0.8.0) when the batch adds features, or keep the current patch
    number when it is only fixes. Set it in `mod.toml` and `kModVersion` (and the README / GUIDE version lines). In
    `CHANGELOG.md`, put the patch sections since the last Nexus release under one `## X.Y.Z (date)` heading, which
    is also the Nexus changelog text.

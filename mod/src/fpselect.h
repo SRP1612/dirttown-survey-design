@@ -31,19 +31,13 @@ inline std::vector<Candidate> Targets(const std::vector<Point>& points, Vec eye,
     });
     return result;
 }
-inline Ref Cycle(const std::vector<Candidate>& candidates, Ref current) {
-    if (candidates.empty()) return {-1, 0};
-    for (size_t i=0; i<candidates.size(); ++i)
-        if (candidates[i].ref == current) return candidates[(i+1)%candidates.size()].ref;
-    return candidates.front().ref;
-}
 // Camera sway moves the aim a few thousandths each frame. Measure against the aim
-// when the target was last chosen (the anchor), so sway never undoes a cycled pick
+// when the target was last chosen (the anchor), so sway never undoes the current pick
 // but a real turn (about 2 degrees) does.
 inline bool AimMoved(Vec anchor, Vec now, double threshold = 0.04) {
     return std::fabs(now.x-anchor.x) + std::fabs(now.y-anchor.y) + std::fabs(now.z-anchor.z) > threshold;
 }
-// The target to show this frame when the cycle key was not pressed.
+// The target to show this frame.
 inline Ref Keep(const std::vector<Candidate>& candidates, Ref current, bool aimMoved) {
     if (candidates.empty()) return {-1, 0};
     if (!aimMoved)
@@ -53,8 +47,26 @@ inline Ref Keep(const std::vector<Candidate>& candidates, Ref current, bool aimM
 inline bool Enabled(bool map, bool panel, bool mouse, bool typing, bool open) {
     return !map && !panel && (!mouse || open) && !typing;
 }
-inline Ref Target(const std::vector<Candidate>& c, Ref current, bool moved, bool cycle, bool open) {
-    return open ? current : cycle ? Cycle(c, current) : Keep(c, current, moved);
+inline Ref Target(const std::vector<Candidate>& c, Ref current, bool moved, bool open) {
+    return open ? current : Keep(c, current, moved);
+}
+constexpr int selectSector = 7;
+constexpr int sectorCount = selectSector + 1;
+constexpr double quarterTurn = 1.5707963267948966;
+constexpr double sectorAngle = 4 * quarterTurn / sectorCount;
+inline int Sector(double dx, double dy) {
+    if (!std::isfinite(dx) || !std::isfinite(dy) || dx*dx + dy*dy <= 28*28) return -1;
+    double a = std::atan2(dy, dx) + quarterTurn + sectorAngle / 2;
+    if (a < 0) a += 4 * quarterTurn;
+    return int(a / sectorAngle) % sectorCount;
+}
+inline bool Adjustable(int sector) { return sector >= 0 && sector < 3; }
+// EditKeys action numbers: Height, Radius, Bank, Move here, Level, Ramp, Delete.
+inline int EditAction(int sector, bool decrease) {
+    constexpr int up[] = {1,3,4,5,6,7,8};
+    constexpr int down[] = {2,9,10};
+    if (sector < 0 || sector >= selectSector) return 0;
+    return decrease && Adjustable(sector) ? down[sector] : up[sector];
 }
 enum class Gesture { None, Tap, Open, Step, Pick, Cancel };
 struct Hold {
@@ -71,8 +83,8 @@ struct Hold {
         if (down && held && !open && now - started >= threshold) { open = true; return Gesture::Open; }
         if (open && click) {
             clicked = true;
-            // Raise, Lower, Radius and Bank can step repeatedly on the same stick.
-            if (held && sector >= 0 && sector < 4) return Gesture::Step;
+            // Height, Radius and Bank can step repeatedly on the same stick.
+            if (held && Adjustable(sector)) return Gesture::Step;
             down = open = false;
             dismissed = held;
             return sector >= 0 ? Gesture::Pick : Gesture::Cancel;

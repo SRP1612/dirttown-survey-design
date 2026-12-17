@@ -57,7 +57,7 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
-static const char* const kModVersion = "0.9.3";             // as mod.toml; written into exports
+static const char* const kModVersion = "0.9.3.1";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
 
 // ------------------------------------------------------------------ state shared by tick (writes) and frame (reads)
@@ -4087,8 +4087,10 @@ static void KeysCard(float x, float y) {
         {"", "bake bank to pad", "bake bank to a pad"},
         {"", "loop road", "loop road on / tidy (twice: off)"}, {"", "loop stick later", "loop: swap with next stick"},
         {"", "follow curves", "blades follow curves"},
-        {"PICKING", "select target", "select (hold: radial menu)"}, {"", "cycle target", "cycle sticks near crosshair"},
+        {"PICKING", "select target", "select (hold: radial menu)"},
         {"", "clear target", "clear the selected stake"},
+        {"", "select target alternate", "select (hold: radial menu)"},
+        {"", "clear target alternate", "clear the selected stake"},
         {"OTHER", "show map", "map window"}, {"", "volumes", "cut / fill"}, {"", "export design", "export / share file"},
         {"", "import design", "import a shared design"},
         {"", "group owners", "group owners (multiplayer)"}, {"", "show keys", "this card"}};
@@ -4696,15 +4698,24 @@ static void MeasureSession(double frame, double update, double draw) {
 
 static fpselect::Hold g_fpHold;
 static fpselect::Ref g_fpTarget{-1, 0};
-static ImVec2 g_fpCentre;
-static bool g_fpCycleHeld = false, g_fpCycleLatch = false;
+static bool g_fpWaitingForCentre = false;
+static bool CentreRadialCursor() {
+    HWND window = GetForegroundWindow();
+    DWORD pid = 0;
+    GetWindowThreadProcessId(window, &pid);
+    RECT client{};
+    if (pid != GetCurrentProcessId() || !GetClientRect(window, &client) ||
+        client.right <= 0 || client.bottom <= 0) return false;
+    POINT centre{client.right / 2, client.bottom / 2};
+    return ClientToScreen(window, &centre) && SetCursorPos(centre.x, centre.y);
+}
+static bool g_fpClearLatch = false;
 static fpselect::Vec g_fpLastForward{0,0,0};
 static void FirstPerson(uintptr_t site) {
     ImGuiIO& io = ImGui::GetIO();
     const bool enabled = fpselect::Enabled(g_mapOpen, mpown::PanelOpen(), io.WantCaptureMouse, g_typing, g_fpOpen);
-    const bool select = ml->KeyHeld(MOD, "select target") != 0;
-    const bool cycle = ml->KeyHeld(MOD, "cycle target") != 0;
-    const bool clear = ml->KeyPressed(MOD, "clear target") != 0;
+    const bool select = ml->KeyHeld(MOD, "select target") != 0 || ml->KeyHeld(MOD, "select target alternate") != 0;
+    const bool clear = ml->KeyPressed(MOD, "clear target") != 0 || ml->KeyPressed(MOD, "clear target alternate") != 0;
     View v;
     std::vector<fpselect::Candidate> candidates;
     if (enabled && MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v)) {
@@ -4717,11 +4728,12 @@ static void FirstPerson(uintptr_t site) {
     const fpselect::Vec aim{v.f[0],v.f[1],v.f[2]};
     const bool movedAim = candidates.empty() || fpselect::AimMoved(g_fpLastForward, aim);
     const fpselect::Ref was = g_fpTarget;
-    g_fpTarget = fpselect::Target(candidates, g_fpTarget, movedAim, cycle && !g_fpCycleHeld, g_fpOpen);
+    g_fpTarget = fpselect::Target(candidates, g_fpTarget, movedAim, g_fpOpen);
     if (!g_fpOpen && !candidates.empty() && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
-    g_fpCycleHeld = cycle;
-    if (cycle && !g_fpOpen) g_fpCycleLatch = true;
-    if (!select && !cycle) g_fpCycleLatch = false;
+    if (clear) g_fpClearLatch = true;
+    // Releasing Ctrl before Mouse3 must not start a fresh select gesture.
+    if (g_fpClearLatch && !select && !clear &&
+        !ml->KeyHeld(MOD, "clear target alternate") && !ml->KeyHeld(MOD, "clear target")) g_fpClearLatch = false;
     // select the target by (colour, id) as the design is now; false when there is none or it no longer exists
     auto choose = [&]() -> bool {
         if (g_fpTarget.area < 0) return false;                // none (a file design's sticks have area -1)
@@ -4732,34 +4744,55 @@ static void FirstPerson(uintptr_t site) {
         }
         return false;
     };
-    if (enabled && clear) { const bool had = g_stake != kNoStake; g_stake = kNoStake; g_pickArea = -1; if (had) Say("No stake selected"); }   // say it only when a stake was cleared
-    int sector = -1;
-    if (g_fpOpen) {
-        const float dx = io.MousePos.x-g_fpCentre.x, dy = io.MousePos.y-g_fpCentre.y;
-        if (std::isfinite(dx) && std::isfinite(dy) && dx*dx+dy*dy > 28*28) {
-            double a = std::atan2(double(dy), double(dx)) + 3.141592653589793/2 + 3.141592653589793/8;
-            if (a < 0) a += 2*3.141592653589793;
-            sector = int(a / (3.141592653589793/4)) % 8;
-        }
+    auto deselect = [] {
+        const bool had = g_stake != kNoStake;
+        g_stake = kNoStake;
+        g_pickArea = -1;
+        if (had) Say("No stake selected");
+    };
+    if (enabled && clear) deselect();
+    auto selected = [] {
+        size_t fi, pi;
+        return g_design.At(g_stake, &fi, &pi) && g_design.f[fi].area == g_fpTarget.area &&
+               g_design.f[fi].pts[pi].id == g_fpTarget.id;
+    };
+    const ImVec2 centre(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
+    const float dx = io.MousePos.x - centre.x, dy = io.MousePos.y - centre.y;
+    // FreeMouse takes effect on the next game input pass. Ignore stale coordinates
+    // until ImGui sees the cursor in Cancel, so a quick release cannot edit a point.
+    if (g_fpOpen && g_fpWaitingForCentre) {
+        if (dx*dx + dy*dy <= 28*28) g_fpWaitingForCentre = false;
+        else if (select) CentreRadialCursor();
     }
-    // Shift+Mouse4 can switch the loader's exact binding from select to cycle mid-hold.
-    const bool held = select || (g_fpOpen && cycle && (GetAsyncKeyState(VK_SHIFT) & 0x8000));
-    auto gesture = g_fpHold.Update(held && !g_fpCycleLatch, GetTickCount64()/1000.0, 0.30,
-                                   enabled && !g_fpCycleLatch, sector, g_fpOpen && ImGui::IsMouseClicked(0));
+    const int sector = g_fpOpen && !g_fpWaitingForCentre ? fpselect::Sector(dx, dy) : -1;
+    const bool right = g_fpOpen && ImGui::IsMouseClicked(1);
+    const bool click = right || (g_fpOpen && ImGui::IsMouseClicked(0));
+    // A right-click outside an adjustable sector cancels, even over Delete.
+    const int pick = right && !fpselect::Adjustable(sector) ? -1 : sector;
+    const bool held = select;
+    auto gesture = g_fpHold.Update(held && !g_fpClearLatch, GetTickCount64()/1000.0, 0.30,
+                                   enabled && !g_fpClearLatch, pick, click);
     if (gesture == fpselect::Gesture::Tap) choose();
-    if (gesture == fpselect::Gesture::Open && g_fpTarget.area >= 0) { choose(); g_fpOpen = true; g_fpCentre = io.MousePos; MapMouse(); }
+    if (gesture == fpselect::Gesture::Open && g_fpTarget.area >= 0) {
+        g_fpOpen = true;
+        MapMouse();
+        g_fpWaitingForCentre = true;
+        CentreRadialCursor();
+    }
     if (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Step) {
+        const bool wasSelected = selected();
         if (!choose()) {
             g_fpHold = {};
             g_fpHold.dismissed = held;
             gesture = fpselect::Gesture::Cancel;
             Say("Radial menu cancelled: the stick is gone or no longer targeted");
         }   // the design may have changed while it was open
+        else if (sector == fpselect::selectSector) {
+            if (wasSelected) deselect();
+        }
         else {
             double pos[3]{}; bool have = ml->PlayerPos(site, pos) != 0;
-            int action = sector+1;
-            if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) && action == 3) action = 9;
-            if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) && action == 4) action = 10;
+            const int action = fpselect::EditAction(sector, right || (GetAsyncKeyState(VK_SHIFT) & 0x8000));
             EditKeys(have, pos, action);
         }
     }
@@ -4770,17 +4803,24 @@ static void FirstPerson(uintptr_t site) {
         }
     }
     if (g_fpOpen) {
-        static const char* names[] = {"Raise", "Lower", "Radius", "Bank", "Move here", "Level", "Ramp", "Delete"};
+        const char* names[fpselect::sectorCount] = {"Height", "Radius", "Bank", "Move here", "Level", "Ramp", "Delete", selected() ? "Deselect" : "Select point"};
         auto* dl = ImGui::GetForegroundDrawList();
-        dl->AddCircleFilled(g_fpCentre, 105, IM_COL32(20,20,20,215));
-        dl->AddCircle(g_fpCentre, 28, IM_COL32(220,220,220,255));
-        for (int i=0;i<8;i++) {
-            double a = i*3.141592653589793/4-3.141592653589793/2;
-            ImVec2 p(float(g_fpCentre.x+70*std::cos(a)), float(g_fpCentre.y+70*std::sin(a)));
+        dl->AddCircleFilled(centre, 150, IM_COL32(20,20,20,215));
+        dl->AddCircle(centre, 28, IM_COL32(220,220,220,255));
+        for (int i=0;i<fpselect::sectorCount;i++) {
+            double a = i*fpselect::sectorAngle-fpselect::quarterTurn;
+            ImVec2 p(float(centre.x+105*std::cos(a)), float(centre.y+105*std::sin(a)));
             ImVec2 sz=ImGui::CalcTextSize(names[i]);
             dl->AddText(ImVec2(p.x-sz.x/2,p.y-sz.y/2), i==sector ? IM_COL32(255,220,60,255) : IM_COL32_WHITE, names[i]);
         }
-        dl->AddText(ImVec2(g_fpCentre.x-25,g_fpCentre.y-7), IM_COL32_WHITE, "Cancel");
+        if (fpselect::Adjustable(sector)) {
+            const char* hint = sector == 0 ? "Left: raise   Right or Shift: lower" : "Left: increase   Right or Shift: decrease";
+            ImVec2 sz = ImGui::CalcTextSize(hint);
+            ImVec2 at(centre.x-sz.x/2, centre.y+155);
+            dl->AddRectFilled(ImVec2(at.x-6,at.y-3), ImVec2(at.x+sz.x+6,at.y+sz.y+3), IM_COL32(20,20,20,215), 4);
+            dl->AddText(at, IM_COL32_WHITE, hint);
+        }
+        dl->AddText(ImVec2(centre.x-25,centre.y-7), IM_COL32_WHITE, "Cancel");
     }
 }
 

@@ -127,7 +127,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 
 <section class="facts band" aria-label="At a glance">
   <div class="wrap">
-    <div><b>Survey and Design 0.9.2</b><span>Free and open source under the MIT licence</span></div>
+    <div><b>Survey and Design 0.9.3.1</b><span>Free and open source under the MIT licence</span></div>
     <div><b>Mod Loader 4.0.1+</b><span>Recommended version 4.0.5</span></div>
     <div><b>Dirt Town 0.2.0</b><span>Build 25c710534b58 · Staging unsupported</span></div>
     <div><b>Illustrated guide</b><span>PDF manual and key card in the zip</span></div>
@@ -136,16 +136,16 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 
 <nav class="band nav" aria-label="Sections" style="padding-block:6px">
   <div class="wrap scroll" style="display:flex;gap:6px 22px;flex-wrap:wrap">
-    <a href="#map">Map editor</a><a href="#curves">Banked roads</a><a href="#dig">Dig to grade</a><a href="#dirt">Volumes</a><a href="#share">Sharing</a><a href="#start">First pad</a><a href="#install">Install</a>
+    <a href="#map">Map editor</a><a href="#radial">On foot</a><a href="#curves">Banked roads</a><a href="#dig">Dig to grade</a><a href="#dirt">Volumes</a><a href="#share">Sharing</a><a href="#start">First pad</a><a href="#install">Install</a>
   </div>
 </nav>
 
 <section class="feat band" id="map">
   <div class="wrap">
     <div class="txt">
-      <div class="num">Map editor · New in 0.9.1</div>
+      <div class="num">Map editor</div>
       <h2>Move a whole pad in one edit</h2>
-      <p>Press <kbd>Ctrl+M</kbd> and choose Draw → Edit. Hold <kbd>Shift</kbd> and drag from empty ground to box in the corners. Drag any selected stick to move them together.</p>
+      <p>Press <kbd>Ctrl+M</kbd> and choose Edit. Hold <kbd>Shift</kbd> and drag from empty ground to box in the corners. Drag any selected stick to move them together.</p>
       <ul class="pts">
         <li><b>Match the terrain</b>Choose To ground to set each stick to the ground beneath it. For a flat pad, choose Level to first or Level to mean.</li>
         <li><b>Undo from the cab</b><kbd>Ctrl+Z</kbd> undoes the whole move. <kbd>Ctrl+Y</kbd> redoes it, even with the map closed.</li>
@@ -159,12 +159,30 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
   </div>
 </section>
 
+<section class="feat band" id="radial">
+  <div class="wrap">
+    <div class="txt">
+      <div class="num">On foot</div>
+      <h2>Adjust a stick without opening the map</h2>
+      <p>Aim at a stick and tap the middle mouse button or <kbd>Mouse4</kbd> to select it. Hold the same button to open the radial menu.</p>
+      <ul class="pts">
+        <li><b>Change one step</b>Point to Height, Radius or Bank and release to increase it. Hold <kbd>Shift</kbd> as you release to decrease it.</li>
+        <li><b>Fine-tune the value</b>Keep holding the menu button and left-click to increase or right-click to decrease. Release when done. Radius and Bank changes have no undo, so use the opposite click to reverse a step.</li>
+      </ul>
+    </div>
+    <figure>
+      <img src="images/radial_menu.jpg" alt="Radial menu with Height above Cancel and Radius and Bank on the right" width="880" height="590" loading="lazy">
+      <figcaption class="cap">Move back to Cancel before releasing to skip the highlighted action.</figcaption>
+    </figure>
+  </div>
+</section>
+
 <section class="feat flip alt band" id="curves">
   <div class="wrap">
     <div class="txt">
       <div class="num">Banked roads</div>
       <h2>Check the climb before you dig</h2>
-      <p>Choose Draw → New road and click each bend in travel order. Lock the grade for a steady climb or let the preview show the slope to your next point. Press <kbd>Enter</kbd> to finish.</p>
+      <p>Choose Edit → Draw → New road and click each bend in travel order. Lock the grade for a steady climb or let the preview show the slope to your next point. Press <kbd>Enter</kbd> to finish.</p>
       <ul class="pts">
         <li><b>See the road from the side</b>Select a road stick and open Profile. Drag a marker up or down to adjust the height.</li>
         <li><b>Check tight turns and steep grades</b>Set the radius and bank for each bend. Check Design flags steep sections and banks over 10% for review.</li>
@@ -201,7 +219,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <p>Design lines, posts, lengths and slopes are drawn right on the ground (<kbd>Ctrl+O</kbd>). The survey slip (<kbd>Ctrl+U</kbd>) tells you if the spot under you needs a CUT, a FILL or is ON GRADE.</p>
       <ul class="pts">
         <li><b>Four detail levels</b><kbd>Ctrl+I</kbd> cycles focus, everything, stakes only and lines only, so the screen stays clean.</li>
-        <li><b>Find a stick on foot</b>Aim at a stick and tap <kbd>Mouse 4</kbd> to select it. Hold the button to open its menu.</li>
+        <li><b>Find a stick on foot</b>Aim at a stick and tap the middle mouse button or <kbd>Mouse 4</kbd> to select it. Hold the button to open its menu.</li>
         <li><b>Every key on one card</b><kbd>Num.</kbd> shows your current bindings in game.</li>
       </ul>
     </div>
@@ -257,7 +275,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
   <div class="wrap">
     <h2>Your first level pad in two clicks</h2>
     <div class="steps">
-      <div><h3>Open the map</h3><p>Turn on Num Lock. Press <kbd>Ctrl+M</kbd>, choose Draw → New pad and check the empty colour.</p></div>
+      <div><h3>Open the map</h3><p>Turn on Num Lock. Press <kbd>Ctrl+M</kbd>, choose Edit → Draw → New pad and check the empty colour.</p></div>
       <div><h3>Pick the height</h3><p>Choose 2 corners and set Height to Level. Click the corner whose ground height you want to keep.</p></div>
       <div><h3>Plant the pad</h3><p>Move diagonally to preview the outline. Click the opposite corner to plant all four sticks.</p></div>
       <div><h3>Check the grade</h3><p>Select a corner to compare Mark with Ground. Close the map and dig or fill until the slip reads On grade.</p></div>

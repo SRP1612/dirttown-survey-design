@@ -100,7 +100,7 @@ def normalize(bb: str) -> str:
 def changelog_text(version: str) -> str:
     """The CHANGELOG.md section for this version as Nexus changelog lines: one '- ' line per bullet, no markdown."""
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    m = re.search(rf"^## {re.escape(version)}\b[^\n]*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+    m = re.search(rf"^## {re.escape(version)}(?=\s|$)[^\n]*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
     if not m:
         raise NexusError(f"CHANGELOG.md has no '## {version}' section")
     entries: list[str] = []

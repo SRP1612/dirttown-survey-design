@@ -7,24 +7,34 @@ int main() {
     std::vector<Point> p = {{{1,2},{0,0,10}}, {{2,2},{0,0,5}}, {{3,3},{1,0,10}}, {{4,4},{0,0,-1}}};
     auto c = Targets(p,{0,0,0},{0,0,1},0.2);
     check(c.size()==3 && c[0].ref == Ref{2,2} && c[1].ref == Ref{1,2}, "cone and distance tie");
-    check(Cycle(c,{2,2}) == Ref{1,2} && Cycle(c,{3,3}) == Ref{2,2}, "cycle and wrap");
     check(Targets(p,{0,0,0},{0,0,0},0.2).empty(), "zero direction");
-    {   // R2 #14: sway keeps a cycled target; a real turn or a lost target resets it.
+    {   // R2 #14: sway keeps the current target; a real turn or a lost target resets it.
         Vec anchor{0,0,1};
-        Ref t = Cycle(c,{2,2});
+        Ref t{1,2};
         bool held = true;
         for (int i = 0; i < 20; ++i) {
             Vec sway{0.003*((i%3)-1), 0.002*((i%2)?1:-1), 1};
             t = Keep(c, t, AimMoved(anchor, sway));
             held = held && t == Ref{1,2};
         }
-        check(held, "sway keeps the cycled target");
+        check(held, "sway keeps the current target");
         check(Keep(c, t, AimMoved(anchor, {0.05,0,1})) == Ref{2,2}, "a real turn resets to the nearest");
         check(Keep(c, Ref{9,9}, false) == Ref{2,2} && Keep({}, Ref{1,2}, false) == Ref{-1,0}, "lost target resets");
     }
     check(Enabled(false, false, true, false, true), "mouse capture does not cancel open radial");
     check(!Enabled(false, false, true, false, false), "mouse capture blocks opening");
-    check(Target(c, Ref{1,2}, true, true, true) == Ref{1,2}, "open radial freezes target");
+    check(Target(c, Ref{1,2}, true, true) == Ref{1,2}, "open radial freezes target");
+    check(Sector(0,0) == -1 && Sector(28,0) == -1, "centre cancels");
+    for (int i=0; i<sectorCount; ++i) {
+        double a = i*sectorAngle-quarterTurn;
+        check(Sector(105*std::cos(a),105*std::sin(a)) == i, "label hits its own action");
+    }
+    check(EditAction(0,false)==1 && EditAction(0,true)==2, "height up and down");
+    check(EditAction(1,false)==3 && EditAction(1,true)==9, "radius up and down");
+    check(EditAction(2,false)==4 && EditAction(2,true)==10, "bank up and down");
+    for (int i=3; i<selectSector; ++i)
+        check(!Adjustable(i) && EditAction(i,false)==i+2 && EditAction(i,true)==i+2, "one-shot edit mapping");
+    check(EditAction(selectSector,false)==0 && EditAction(-1,true)==0, "selection and cancel never edit");
     Hold h;
     check(h.Update(true,0,0.25)==Gesture::None && h.Update(false,0.2,0.25)==Gesture::Tap, "tap");
     check(h.Update(true,1,0.25)==Gesture::None && h.Update(true,1.25,0.25)==Gesture::Open && h.Update(false,1.3,0.25,true,0)==Gesture::Pick, "hold and pick");
@@ -32,12 +42,12 @@ int main() {
     check(h.Update(true,3,0.25)==Gesture::None && h.Update(true,3.1,0.25,false)==Gesture::Cancel && h.Update(false,3.2,0.25)==Gesture::None, "input conflict cancels gesture");
     auto openMenu = [&]() { h.Update(true,4,0.25); return h.Update(true,4.3,0.25)==Gesture::Open; };
     check(openMenu(), "open for repeated edits");
-    for (int sector : {0,0,1,2,3}) {
+    for (int sector : {0,0,1,2}) {
         check(h.Update(true,4.4,0.25,true,sector,true)==Gesture::Step, "step on each click");
         check(h.Update(true,4.5,0.25,true,sector)==Gesture::None, "hover does not repeat");
     }
-    check(h.Update(false,5,0.25,true,7)==Gesture::Cancel, "release after clicks cannot delete");
-    for (int sector : {-1,4,5,6,7}) {
+    check(h.Update(false,5,0.25,true,6)==Gesture::Cancel, "release after clicks cannot delete");
+    for (int sector : {-1,3,4,5,6,selectSector}) {
         check(openMenu() && h.Update(true,4.4,0.25,true,sector,true)==(sector<0 ? Gesture::Cancel : Gesture::Pick), "close immediately");
         check(h.Update(true,5,0.25)==Gesture::None && h.Update(true,6,0.25)==Gesture::None &&
               h.Update(false,7,0.25,true,0)==Gesture::None, "wait for release after closing");

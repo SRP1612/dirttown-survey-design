@@ -96,8 +96,11 @@ def git(*args: str, check: bool = False) -> str:
     return r.stdout.rstrip() if r.returncode == 0 else ""
 
 
+VERSION_RE = r"\d+\.\d+\.\d+(?:\.\d+)?(?![\d.])"
+
+
 def vtuple(v: str) -> tuple[int, ...]:
-    return tuple(int(p) for p in re.findall(r"\d+", v)[:3])
+    return tuple(int(p) for p in re.findall(r"\d+", v)[:4])
 
 
 def toml_version(text: str) -> str | None:
@@ -180,7 +183,7 @@ def changelog_sections(text: str) -> list[tuple[str, str, list[str]]]:
     """[(version, heading rest, lines)] in file order."""
     out: list[tuple[str, str, list[str]]] = []
     for line in text.splitlines():
-        m = re.match(r"^##\s+(\d+\.\d+\.\d+)\s*(.*)$", line)
+        m = re.match(rf"^##\s+({VERSION_RE})\s*(.*)$", line)
         if m:
             out.append((m.group(1), m.group(2), []))
         elif out:
@@ -204,7 +207,7 @@ def parse_signoff(path: Path) -> tuple[str | None, dict[str, bool], str]:
 def past_signoffs(before: str) -> list[tuple[str, str | None, dict[str, bool]]]:
     out = []
     for p in SIGNOFF_DIR.glob("*.md"):
-        if re.fullmatch(r"\d+\.\d+\.\d+", p.stem) and vtuple(p.stem) < vtuple(before):
+        if re.fullmatch(VERSION_RE, p.stem) and vtuple(p.stem) < vtuple(before):
             build, ticks, _ = parse_signoff(p)
             out.append((p.stem, build, ticks))
     return sorted(out, key=lambda t: vtuple(t[0]))
@@ -257,9 +260,9 @@ def check_versions(rep: Report, want: str | None) -> tuple[str, list]:
     found = {"mod/mod.toml": mod}
     m = re.search(r'kModVersion\s*=\s*"([^"]+)"', read("mod/src/survey_design.cpp"))
     found["kModVersion (survey_design.cpp)"] = m.group(1) if m else "missing"
-    m = re.search(r"Latest release (\d+\.\d+\.\d+)", read("README.md"))
-    found["README 'Latest release'"] = m.group(1) if m else "missing"
-    m = re.search(r"\(version `(\d+\.\d+\.\d+)`", read("docs/GUIDE.md"))
+    m = re.search(rf"(?:Latest release|Release build) ({VERSION_RE})", read("README.md"))
+    found["README release version"] = m.group(1) if m else "missing"
+    m = re.search(rf"\(version `({VERSION_RE})`", read("docs/GUIDE.md"))
     found["GUIDE.md intro '(version ...)'"] = m.group(1) if m else "missing"
     secs = changelog_sections(read("CHANGELOG.md"))
     found["CHANGELOG.md first section"] = secs[0][0] if secs else "missing"
@@ -404,7 +407,7 @@ def check_wording(rep: Report, cfg: dict, version: str, secs) -> None:
         for n, line in enumerate(read(doc).splitlines(), 1):
             if re.search(r"\b(TODO|TBD|FIXME|XXX)\b|lorem ipsum", line):
                 warn(items, f"{doc}:{n}: placeholder text: {line.strip()[:90]}")
-            for m in re.finditer(r"\(new(?: in (\d+\.\d+(?:\.\d+)?))?[,)]", line, re.I):
+            for m in re.finditer(r"\(new(?: in (\d+\.\d+(?:\.\d+){0,2}))?[,)]", line, re.I):
                 if not m.group(1):
                     warn(items, f"{doc}:{n}: bare '(new)' note: new since which version?")
                 elif prev and vtuple(m.group(1)) < vtuple(prev):

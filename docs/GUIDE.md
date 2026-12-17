@@ -1,6 +1,6 @@
 # Survey and Design — Guide
 
-**Survey and Design** (version `0.9.3`; Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.5`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
+**Survey and Design** (version `0.9.3.1`; Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.5`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
 
 - **New to the mod?** [Install it](#1-installation--first-launch) and [level your first pad](#2-quick-start-your-first-level-pad-in-5-minutes).
 - **Building a road?** [Set the grade](#draw-a-road-and-control-its-grade), then [check the profile](#road-profile) for steep sections.
@@ -108,7 +108,7 @@ A **pad** is a flat or sloped area outlined by grade sticks of one colour.
 
 1. **Check the basics.** Num Lock is on, and `stakeout from = sticks` in the settings file (this is the default).
 2. **Open the site map** with **Ctrl+M**. Your mouse is free while the map is open.
-3. Open **DRAW v** and click **EDIT**. A site with no sticks yet is fine.
+3. Click **EDIT**. A site with no sticks yet is fine.
 4. **Click ADD TO** and pick an empty colour. The button next to it should read **STARTS: PAD**.
 5. **Right-click four spots** on the map to place your corners. Drag a stick to tidy up the shape.
 6. **Click one stick** to select it, then set its height:
@@ -204,8 +204,23 @@ placed. The game itself shows no stick numbers (its log names sticks by an inter
 
 ### Picking a stick without the map
 
-Aim at a stick and press **Mouse4** to target it. Hold **Mouse4** to open the radial menu. Left-click Raise, Lower, Radius or Bank once per step while holding Mouse4. Move here, Level, Ramp and Delete run once and close the menu. Click the centre to cancel. Releasing Mouse4 picks the highlighted action only if you haven't clicked. **Shift+Mouse4** cycles candidates; **Mouse5** selects no stick (the same as **Num-**). Hold **Shift** while you click or release over **Radius** or **Bank** to lower it instead of raising it. Radius and bank edits are not on the undo stack.
+On foot, aim at a stick and tap **Mouse3** (press the scroll wheel) or **Mouse4** to select it. To clear the selection, press **Ctrl+Mouse3**, **Mouse5** or **Num-**.
 
+#### On-foot radial menu
+
+Hold **Mouse3** or **Mouse4** while aiming at a stick. Move the pointer over an option and release the button to use it once. Choose **Select point** to select the stick, or **Deselect** if it is already selected. Before choosing an action, click **Cancel** in the centre to leave the selection unchanged.
+
+![On foot with the radial menu open. Height is at the top, Radius and Bank on the right, and Cancel in the centre.](images/radial_menu.jpg)
+
+To adjust **Height**, **Radius** or **Bank** several times, keep holding the menu button. Hover over the setting and **left-click** to increase it or **right-click** to decrease it. Each click changes the value by one step. Release when finished. After the first click, releasing closes the menu without taking another action. **Cancel** leaves any steps you already took in place. You can also hold **Shift** while left-clicking or releasing to decrease the value.
+
+**Radius and Bank changes cannot be undone.** To reverse a step, click once in the opposite direction.
+
+**Move here**, **Level**, **Ramp** and **Delete** close the menu after one action. **Level** sets every stick of the same colour to the targeted stick's height. **Delete** removes the targeted stick. If you highlight it by mistake, move to **Cancel** before releasing. A right-click anywhere outside the three adjustable options also cancels.
+
+![Delete highlighted in yellow on the left of the radial menu. Move back to Cancel before releasing to keep the stick.](images/radial_delete.jpg)
+
+#### Selecting with the numpad
 
 | Key | Selects |
 |---|---|
@@ -295,19 +310,24 @@ The map remembers its size, its place, full screen and the folded legend between
 
 ### The toolbar
 
-Hover over a button for a tip. The toolbar has **CENTRE ON ME**, **FIT DESIGN**, **UNDO**, **REDO**, **FILE v**, **SETTINGS**, **PROFILE**, **CHECK DESIGN**, **CUT/FILL**, **LAYERS v**, **QUANTITIES v**, **DRAW v** and **RAMP v**. Open a drop-down to find its controls.
+Choose **VIEW** to explore or **EDIT** to work on sticks. Navigation, undo and analysis stay in place. EDIT adds a second row. Starting a road or pad replaces that row with drawing controls. Finish or cancel the draft before switching modes.
+
+**FILE**, **SETTINGS** and **FOCUS** sit at the top of the map. Click **FOCUS** to hide the toolbar, legend and panels while keeping the current tool active. Click again to restore them. **Tab** toggles Focus when the map has keyboard focus, except while drawing, when it cycles snaps.
 
 | Place | Controls |
 |---|---|
-| Centre / Fit | Follow your position or fit all sticks on the map |
-| Undo / Redo | Take back or restore the named edit |
+| Previous / Next (arrows) | Return to an earlier map view or go forward again without changing sticks |
+| ME / FIT | Follow your position or fit all sticks on the map |
+| Undo / Redo | Hover for the name of the edit each button will undo or redo |
 | FILE | Export, Import, Files and How to share |
 | SETTINGS | Edit supported settings: type a value and press Enter to apply it |
 | PROFILE / CHECK DESIGN | Open the road profile or design findings |
 | CUT/FILL | Toggle the red cut and blue fill shading |
 | LAYERS | Contours, Step and Detail; Proposed, Curves, Bank diagram and Grades; Cut / fill, vs now / vs original, Shade, Band and C/F lines; Vehicle and its preset |
 | QUANTITIES | Remaining work, completion, tolerance, refresh and unfinished shading |
-| DRAW | Edit, New road and New pad. EDIT reveals ADD TO, pad / road type, DELETE, CLEAR, MOVE ALL and CLEAR ALL |
+| EDIT | ADD TO, pad / road type, DRAW, RAMP, MOVE ALL, DELETE and MORE |
+| DRAW | New road and New pad |
+| MORE | Clear the active colour or all sticks. Closing the menu cancels confirmation |
 | RAMP | Ramp from, Ramp to, Apply ramp and Clear |
 
 Contour **Step** cycles auto, 0.5, 1, 2 and 5 m. A label such as `Step 0.5 > 2` means the map draws a coarser interval at this zoom. **Detail** cycles Low, Normal and High. Layer controls include the colour and shading options described in section 6.
@@ -316,7 +336,7 @@ Contour **Step** cycles auto, 0.5, 1, 2 and 5 m. A label such as `Step 0.5 > 2` 
 
 ![LAYERS open with separate Ground, Design, Cut/Fill, Vehicle and Opacity controls](images/map_layers.jpg)
 
-1. Click **FIT DESIGN** to find the site. If one road fills only a corner of the map, double-click its colour name in the legend.
+1. Click **FIT** to find the site. If one road fills only a corner of the map, double-click its colour name in the legend.
 2. Open **LAYERS v**. To trace a road across dense contours, click **Ground 100%** twice in the **Opacity** row to fade the contours to 50%. Leave **Design** at 100%. Right-click the same control to step back.
 3. To see which legs are steep, switch off **Cut / fill** and switch on **Grades**. Here red means a steep leg. When checking depths later, switch **Grades** off so you can read red as cut and blue as fill.
 4. If another colour gets in the way of snapping, right-click its name and choose **Hide on the map**. Use **Show on the map** on the same row when finished. The swatch controls visibility in the world.
@@ -348,7 +368,7 @@ or how much wider the road should be for its rear wheels (`widen 0.3 m for the h
 
 ### Editing on the map
 
-Open **DRAW v** and click **EDIT**. Editing needs `stakeout from = sticks`. Changes go through the game's own stick tool, so the game's ghost lines update at once.
+Click **EDIT**. Editing needs `stakeout from = sticks`. Changes go through the game's own stick tool, so the game's ghost lines update at once.
 
 ![The map in EDIT mode: the EDIT row, a road with curve rings and cut/fill tint, and the card for a bend stick with its height, RADIUS, BANK and RAMP buttons](images/map_edit.jpg)
 
@@ -360,8 +380,8 @@ Open **DRAW v** and click **EDIT**. Editing needs `stakeout from = sticks`. Chan
 | Choose the colour to add to | **ADD TO** (lists all eight colours with their type and stick count), or click a name in the legend. **as selected** follows the selected stick. |
 | Pad or road | An empty colour shows **STARTS: PAD** / **STARTS: ROAD**; click to switch. A colour in use shows **IS: PAD** / **IS: ROAD** and keeps that type. |
 | Delete a stick | **DELETE** button, the **Delete** key, or **middle-click** the stick |
-| Remove one colour | **CLEAR \<colour\>**, twice within 3 seconds (the button reads **Sure? click again** after the first click). It clears the active colour (**ADD TO**), or else the selected stick's colour. |
-| Remove everything | **CLEAR ALL**, twice within 3 seconds (the button reads **Sure? clear all** after the first click). The first click says how many sticks in how many colours will go. |
+| Remove one colour | **MORE v > CLEAR \<colour\>**, twice within 3 seconds (the button reads **Sure? click again** after the first click). It clears the active colour (**ADD TO**), or else the selected stick's colour. |
+| Remove everything | **MORE v > CLEAR ALL**, twice within 3 seconds (the button reads **Sure? clear all** after the first click). The first click says how many sticks in how many colours will go. |
 | Move the whole design | **MOVE ALL** then drag anywhere, or **Alt**+drag any stick. A ghost shows where it goes and the offset (dE, dN); it stops at the map edge. Heights, bend radii and set banks stay the same. **Esc** cancels a drag. A right-click cancels it and leaves MOVE ALL (as it does on the map with no drag). |
 
 Each of these edits is one undo step: a single **Ctrl+Z** brings back a cleared colour, a cleared site or a moved design.
@@ -380,7 +400,7 @@ To match the terrain, choose **TO GROUND**. Each selected stick takes the curren
 
 The selection panel on the right offers height, radius, bank, level colour, ramp, delete and zoom controls for one stick. For several, it offers raise and lower, 0.5 m nudges, level to the first or mean height, delete and zoom. Confirm a multiple delete with a second click within 3 seconds.
 
-Right-click a stick for lock or unlock of its colour, ramp, raise, lower, level, delete, zoom and select none (a locked colour offers only Unlock). With VEHICLE on and EDIT off, right-click releases a pin or hides the preview. Use **Alt+right-click** for the stick menu. **UNDO** and **REDO** name the next action. **Ctrl+Z** undoes and **Ctrl+Y** redoes (map open or not); with the map focused **Ctrl+Shift+Z** also redoes. A batch is one step. A new edit or another save clears redo. Radius and bank edits are not undoable.
+Right-click a stick for lock or unlock of its colour, ramp, raise, lower, level, delete, zoom and select none (a locked colour offers only Unlock). With VEHICLE on and EDIT off, right-click releases a pin or hides the preview. Use **Alt+right-click** for the stick menu. Hover over **UNDO** or **REDO** to see the next action. **Ctrl+Z** undoes and **Ctrl+Y** redoes (map open or not); with the map focused **Ctrl+Shift+Z** also redoes. A batch is one step. A new edit or another save clears redo. Radius and bank edits are not undoable.
 
 #### Level just one edge of a pad
 
@@ -391,11 +411,11 @@ Right-click a stick for lock or unlock of its colour, ramp, raise, lower, level,
 
 ### Drawing roads and pads
 
-Open the map (**Ctrl+M**) with `stakeout from = sticks`. Use **DRAW v > EDIT** for individual changes to planted sticks. **NEW ROAD** and **NEW PAD** let you preview a shape before planting it. In multiplayer the host does the drawing.
+Open the map (**Ctrl+M**) with `stakeout from = sticks`. Use **EDIT** for individual changes to planted sticks. **NEW ROAD** and **NEW PAD** let you preview a shape before planting it. In multiplayer the host does the drawing.
 
 #### Draw a road and control its grade
 
-1. Choose **DRAW v > NEW ROAD**. Read **Colour** before clicking the map. **Auto** picks an empty colour. To extend an open road, cycle **Colour** to that road and look for **continuing**. Your first new leg starts at its last stick.
+1. Choose **EDIT > DRAW v > NEW ROAD**. Read **Colour** before clicking the map. **Auto** picks an empty colour. To extend an open road, cycle **Colour** to that road and look for **continuing**. Your first new leg starts at its last stick.
 2. For a new road, click the start. Move the pointer to the next bend and pause. The dashed line shows the proposed leg. Read **L** for length, **B** for bearing, **H** for the next height and **grade** for the slope.
 3. For a flat approach, press **Level**. For a climb, preview the uphill leg, click **Lock grade** and adjust with **+** or **-**. Move the pointer again and check the height against the ground. Click the locked value to release it.
 4. Click each bend in travel order. Press **Backspace** (or **Undo point**) to take back a point; a right-click cancels the whole drawing and leaves the tool. After the last click press **Enter** or choose **Finish**. Select the road and open **PROFILE** to check the grades.
@@ -424,7 +444,7 @@ After **Reverse**, move the pointer back onto the map to preview the next leg fr
 
 ![NEW PAD with 2 CORNERS and HEIGHT: LEVEL selected. The first click sets the height and the second sets the opposite corner.](images/pad_two_corners.jpg)
 
-1. Choose **DRAW v > NEW PAD** and check the empty colour shown. Choose **2 corners** or **Freeform** before starting. Switching between them clears the unfinished outline.
+1. Choose **EDIT > DRAW v > NEW PAD** and check the empty colour shown. Choose **2 corners** or **Freeform** before starting. Switching between them clears the unfinished outline.
 2. Click **Height** to choose the surface in the table below. On a level pad, start at the corner whose height you want to keep.
 3. For **2 corners**, set **Turn -** or **Turn +** in 5° steps, click one corner and move diagonally across the site. Check the preview before clicking the opposite corner. That second click plants the rectangle.
 4. For **Freeform**, click around the perimeter. Check the corner count, area and cut/fill estimates by the pointer. Press **Enter** after the last corner to finish. Select a planted corner and check its **MARK**.
@@ -475,7 +495,7 @@ The list keeps at most 40 findings of each type (for example, 40 "Road ends near
 #### Fix a missed join
 
 1. Click a **Road ends near another road** finding. Zoom in on the two colours and identify the loose end.
-2. Open **DRAW v > EDIT**. Drag the end towards the other road's centreline. At a bend, hold **Shift** within 3 m of a curve ring to snap to it. Keep at least 0.5 m from other sticks.
+2. Open **EDIT**. Drag the end towards the other road's centreline. At a bend, hold **Shift** within 3 m of a curve ring to snap to it. Keep at least 0.5 m from other sticks.
 3. Check the findings again. If **Join heights differ** appears, adjust the end stick's height to meet the other road at the join. Check the slope back to the previous stick as well.
 
 ### Road profile
@@ -569,9 +589,9 @@ kept)`): press **Ctrl+Z** again a moment later.
 ends on the map first:
 
 1. Set the heights of the two sticks where the ramp starts and ends (**Num5**, **Num8** / **Num2**).
-2. Open the map (**Ctrl+M**). Select the start stick and choose **RAMP v > Ramp from**, then select the end stick and choose **Ramp to**. In the EDIT card the same buttons read **From here** and **To here**. Or **Ctrl+Shift+click** the two sticks: the first is FROM, the second TO. After an applied stretch, the last TO can supply the next FROM. (Plain **Ctrl+click** adds a stick to the selection.)
+2. Open the map (**Ctrl+M**). Select the start stick and choose **EDIT > RAMP v > Ramp from**, then select the end stick and choose **Ramp to**. In the EDIT card the same buttons read **From here** and **To here**. Or **Ctrl+Shift+click** the two sticks: the first is FROM, the second TO. After an applied stretch, the last TO can supply the next FROM. (Plain **Ctrl+click** adds a stick to the selection.)
 3. The marked stretch is dashed, with **FROM** and **TO** squares and the planned height changes. Once applied and read back from the game, it is solid with a check mark and grade.
-4. Press **Num/** with a stick of that road selected, or choose **APPLY RAMP** in **RAMP v**. The sticks between FROM and TO take an even slope, by distance along the road. FROM, TO and the
+4. Press **Num/** with a stick of that road selected, or choose **APPLY RAMP** in **EDIT > RAMP v**. The sticks between FROM and TO take an even slope, by distance along the road. FROM, TO and the
    rest of the road keep their heights. The slip says e.g. `Blue B2 to B6 ramped 10.00 to 12.40 (+4.8%): 3 stick(s)
    changed`.
 
@@ -1334,9 +1354,9 @@ The vehicle overrides apply to whichever `design vehicle` preset is picked. A va
 Numpad keys need **Num Lock on**. Change any key in the ini; `none` turns a key off. Press **Num.** in game to see
 the keys you have now.
 
-![The key card shows Ctrl+Z for undo and Ctrl+Y for redo under EDIT STICKS](images/key_card.png)
+Under **PICKING**, check which buttons open the [on-foot radial menu](#on-foot-radial-menu). The defaults are **Mouse3** and **Mouse4**. **Shift+Mouse4** no longer cycles through nearby sticks.
 
-*Look under **EDIT STICKS** for undo and redo. Both work with the map open or closed.*
+Under **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both work with the map open or closed.
 
 **Upgrading from 0.9.0?** If undo was still on **Numpad 0**, 0.9.1 switches it to **Ctrl+Z** once. Other bindings stay as you set them. You can switch back to **Numpad 0** in the ini after the first run.
 
@@ -1359,9 +1379,10 @@ the keys you have now.
 | Key | Setting | What it does |
 |---|---|---|
 | **Num9** | `next stake` | Next stake in this colour |
-| **Mouse4** | `select target` | Tap to select a stick in view or hold for the radial menu (**Shift** on Radius or Bank lowers it) |
+| **Mouse3** | `select target alternate` | Tap the middle button to select a point or hold for the radial menu |
+| **Ctrl+Mouse3** | `clear target alternate` | Deselect the current point |
+| **Mouse4** | `select target` | Tap to select a stick in view or hold for the radial menu (**Shift** on Height, Radius or Bank decreases it) |
 | **Mouse5** | `clear target` | Select no stake (the same as **Num-**) |
-| **Shift+Mouse4** | `cycle target` | Cycle sticks in view |
 | **Num7** | `previous stake` | Previous stake in this colour |
 | **Num1** | `next colour` | First stake of the next colour |
 | **Num3** | `nearest stake` | Stake nearest to you |

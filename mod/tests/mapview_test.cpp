@@ -95,8 +95,8 @@ struct Rig {
         ImGuiWindow* w = ImGui::FindWindowByName("##survey_design_map");
         if (!w) return false;
         const ImGuiID id = w->GetID(label);
-        for (float y = w->Pos.y + 2; y < st.canvasMin.y; y += 6)
-            for (float x = w->Pos.x + 2; x < w->Pos.x + w->Size.x; x += 6) {
+        for (float y = w->Pos.y + 2; y < st.canvasMin.y; y += 12)
+            for (float x = w->Pos.x + 2; x < w->Pos.x + w->Size.x; x += 12) {
                 Move(ImVec2(x, y));
                 if (GImGui->HoveredId == id) return true;
             }
@@ -112,7 +112,8 @@ struct Rig {
             Button(0, true); Button(0, false); Frame();  // opens the menu
             const bool found = GImGui->OpenPopupStack.Size > 0 && HoverIn(GImGui->OpenPopupStack.back().Window, label);
             if (found) { Button(0, true); Button(0, false); Frame(); }
-            Move(at); Button(0, true); Button(0, false); Frame(2);   // the menu's button closes it
+            // Drawing tools close their own menu and replace the row beneath it.
+            if (GImGui->OpenPopupStack.Size) { Move(at); Button(0, true); Button(0, false); Frame(2); }
             if (found) return true;
         }
         return false;
@@ -120,8 +121,8 @@ struct Rig {
     bool HoverIn(ImGuiWindow* w, const char* label) {
         if (!w) return false;
         const ImGuiID id = w->GetID(label);
-        for (float y = w->Pos.y + 2; y < w->Pos.y + w->Size.y; y += 6)
-            for (float x = w->Pos.x + 2; x < w->Pos.x + w->Size.x; x += 6) {
+        for (float y = w->Pos.y + 2; y < w->Pos.y + w->Size.y; y += 12)
+            for (float x = w->Pos.x + 2; x < w->Pos.x + w->Size.x; x += 12) {
                 Move(ImVec2(x, y));
                 if (GImGui->HoveredId == id) return true;
             }
@@ -158,8 +159,20 @@ static void TestOff() {
 
 static void TestToolbar() {
     Rig r;
+    const float top = r.st.canvasMin.y;
+    CHECK(r.Button("Fit"));
+    const double fitted = r.st.ppm;
+    CHECK(r.Button("Fit") && r.st.previous.size() == 1);
+    CHECK(!Near(fitted, 10));
+    CHECK(r.Button("<##previous") && Near(r.st.ppm, 10));
+    CHECK(r.Button(">##next") && Near(r.st.ppm, fitted));
+    CHECK(r.Button("<##previous"));
+    CHECK(r.Button("Focus") && r.st.focus);
+    CHECK(r.st.canvasMin.y < top && r.st.legendHead.z == 0 && r.st.cardRect.z == 0);
+    r.Press(ImGuiKey_Tab);
+    CHECK(!r.st.focus && r.st.canvasMin.y == top);
     CHECK(r.Button("Edit"));
-    CHECK(r.st.edit);
+    CHECK(r.st.edit && r.st.canvasMin.y > top);
     CHECK(r.log.empty());
 
     r.in.selected = 2;
@@ -172,7 +185,7 @@ static void TestToolbar() {
     r.Button("Delete");
     CHECK(r.log.empty());
 
-    CHECK(r.Button("Edit"));
+    CHECK(r.Button("View"));
     CHECK(!r.st.edit);
     CHECK(!r.Button("Delete"));                          // and is not there with edit mode off
 }
@@ -458,21 +471,26 @@ static void TestClearAll() {
     Rig r;
     r.st.edit = true;
     r.Frame();
-    CHECK(r.Button("Clear all##clra"));                 // once: armed, nothing yet
+    CHECK(r.Button("###mmore"));
+    auto clearAll = [&]() {
+        if (!GImGui->OpenPopupStack.Size || !r.HoverIn(GImGui->OpenPopupStack.back().Window, "Clear all##clra")) return false;
+        r.Button(0, true); r.Button(0, false); r.Frame();
+        return true;
+    };
+    CHECK(clearAll());
     CHECK(r.st.clearAllArm && r.log.empty());
-    r.Button(0, true); r.Button(0, false); r.Frame();   // twice (the mouse is still on it; same size): every colour
+    r.Button(0, true); r.Button(0, false); r.Frame();
     CHECK(r.Count(MapEvent::ClearAll) == 1 && !r.st.clearAllArm);
     r.Clear();
-    CHECK(r.Button("Clear all##clra"));                 // armed, then 3 s go by: disarmed
-    CHECK(r.st.clearAllArm);
+    CHECK(clearAll() && r.st.clearAllArm);
     r.Frame(200);
     CHECK(!r.st.clearAllArm);
-    CHECK(r.Button("Clear all##clra"));                 // armed, then EDIT off: disarmed
-    r.st.edit = false; r.Frame();
+    CHECK(clearAll() && r.st.clearAllArm);
+    r.Press(ImGuiKey_Escape); r.Frame(2);
     CHECK(!r.st.clearAllArm && r.Count(MapEvent::ClearAll) == 0);
-    r.st.edit = true; r.Frame();
-    stake::Design none; r.in.design = &none; r.Frame(2); // no sticks: the button does nothing
-    r.Button("Clear all##clra"); r.Button("Clear all##clra");
+    stake::Design none; r.in.design = &none; r.Frame(2);
+    CHECK(r.Button("###mmore"));
+    clearAll(); clearAll();
     CHECK(!r.st.clearAllArm && r.Count(MapEvent::ClearAll) == 0);
 }
 
@@ -833,6 +851,7 @@ static void TestRampRange() {
     Rig r; r.Left();
     auto ctrl = [&](bool down) { ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, down); r.Key(ImGuiKey_LeftCtrl, down); };
     r.in.selected = 0; r.Frame();                        // red 1
+    CHECK(r.Button("Edit"));
     CHECK(r.Button("###rampf"));
     CHECK(r.st.ramp.area == 0 && r.st.ramp.from == 1 && r.st.ramp.to == 0);
     r.in.selected = 2; r.Frame();                        // red 3
@@ -928,7 +947,7 @@ static void TestSelectNone() {
         CHECK(r.Count(MapEvent::Delete) == 0);
         r.Clear();
     }
-    CHECK(r.Button("Edit"));
+    CHECK(r.Button("View"));
     CHECK(!r.st.edit);
     r.in.selected = 99; r.Clear();                       // a stale index: the click reports none
     r.Click(0, empty);
@@ -1394,11 +1413,10 @@ static void TestUndoRedo() {
     r.Button("Undo##undo"); CHECK(r.Count(MapEvent::Undo) == 0);     // nothing to undo: the button is off (and says only UNDO)
     r.in.undoLabel = "Move 5 sticks (Red)"; r.in.redoLabel = nullptr; r.Frame(2);
     r.Button("Redo##redo"); CHECK(r.Count(MapEvent::Redo) == 0);
-    CHECK(r.Button("Undo: Move 5 sticks (Red)##undo") && r.Count(MapEvent::Undo) == 1);
+    CHECK(r.Button("Undo##undo") && r.Count(MapEvent::Undo) == 1);
     r.in.undoLabel = nullptr; r.in.redoLabel = "Clear All"; r.Frame(2); r.Clear();
-    CHECK(r.Button("Redo: Clear All##redo") && r.Count(MapEvent::Redo) == 1);
+    CHECK(r.Button("Redo##redo") && r.Count(MapEvent::Redo) == 1);
     r.in.undoLabel = "x"; r.Frame(2);
-    CHECK(mapview::Trim("a very long label for an action of the player", 12) == "a very lon..");
     // the keys, with the map focused: Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z
     r.Clear(); r.Click(0, r.Px(10, 10));                 // focus the map
     // The loader handles configured shortcuts. The focused map must not repeat them.
@@ -1446,6 +1464,7 @@ static void TestRampPreview() {
 static const MapEvent* Planted(const Rig& r) { for (auto& e : r.log) if (e.kind == MapEvent::PlantMany) return &e; return nullptr; }
 static void StartPen(Rig& r, const char* button) {
     r.Left();
+    CHECK(r.Button("Edit"));
     CHECK(r.Button(button));
     r.Frame(2);
     r.in.selected = size_t(-1); r.Frame();                // nothing selected: no card in the way
@@ -1568,12 +1587,14 @@ static void TestPenPad() {
     // Esc drops the corner, a second Esc leaves the tool
     t.Press(ImGuiKey_Escape); CHECK(t.st.pen.draft.empty() && t.st.pen.kind == 2);
     t.Press(ImGuiKey_Escape); CHECK(t.st.pen.kind == 0);
-    // the button again turns it off
+    // View leaves the drawing tool, Edit restores the drawing choices
     }
     {
     Rig u; StartPen(u, "New pad##pen2");
-    CHECK(u.Button("New pad##pen2") && u.st.pen.kind == 0);
+    CHECK(u.Button("View") && u.st.pen.kind == 0);
+    CHECK(u.Button("Edit"));
     CHECK(u.Button("New road##pen1") && u.st.pen.kind == 1);
+    CHECK(u.Button("Edit"));
     CHECK(u.Button("New pad##pen2") && u.st.pen.kind == 2);
     CHECK(u.Button("Edit") && u.st.edit && u.st.pen.kind == 0);       // EDIT and the drawing tools do not run together
     }
@@ -1638,7 +1659,7 @@ static void TestPenRoad() {
     // a parallel copy of the selected road, to its left (north of an eastward road)
     }
     {
-    Rig p; p.Left(); CHECK(p.Button("New road##pen1")); p.Frame(2); p.Clear();
+    Rig p; p.Left(); CHECK(p.Button("Edit") && p.Button("New road##pen1")); p.Frame(2); p.Clear();
     p.in.selected = 0; p.Frame(2);
     CHECK(p.Button("Offset left##pol"));
     const MapEvent* e = Planted(p);
@@ -1736,7 +1757,7 @@ static void TestPenBlocked() {
     Rig f; f.Left();
     for (int a = 2; a < 8; a++) f.d.f.push_back({"x", false, {{double(a * 3), 50, 1, 1, 1}}, a});
     f.Frame();
-    CHECK(f.Button("New road##pen1")); f.Frame(2); f.Clear();
+    CHECK(f.Button("Edit") && f.Button("New road##pen1")); f.Frame(2); f.Clear();
     CHECK(f.st.pen.target.area < 0 && f.st.pen.colourWhy.find("All 8 colours are in use") == 0);
     f.Click(0, f.Px(5, 8));
     CHECK(f.st.pen.draft.empty() && f.st.pen.note.find("All 8") == 0 && Planted(f) == nullptr);
@@ -1744,7 +1765,7 @@ static void TestPenBlocked() {
     }
     {
     Rig l; l.Left(); l.in.locked = 1u << 2; l.Frame();
-    CHECK(l.Button("New pad##pen2")); l.Frame(2);
+    CHECK(l.Button("Edit") && l.Button("New pad##pen2")); l.Frame(2);
     CHECK(l.st.pen.target.area == 3);
     // the colour button cycles the eight; a pad cannot go in a used colour
     CHECK(l.Button("Colour: auto (Green)##pc") && l.st.pen.colour == 0 && l.st.pen.target.area < 0 && !l.st.pen.colourWhy.empty());
@@ -2037,7 +2058,47 @@ static void TestStatusBar() {
     CHECK(!g.Slope(3.3, 4.7, &pct));
 }
 
+static void TestGroundLines() {
+    Rig r;
+    ImGui::NewFrame();
+    mapview::GroundLines cache;
+    mapview::Proj view{0, 0, 1, {0, 0}};
+    std::vector<contour::Seg> segs;
+    for (int i = 0; i < 20000; ++i)
+        segs.push_back({float(i % 500), float(i / 500), float(i % 500 + 1), 42, 5, i % 5 == 0});
+    auto draw = [&](ImDrawList& dl, mapview::GroundLines* lines, int prefix) {
+        dl._ResetForNewFrame();
+        dl.Flags |= ImDrawListFlags_AllowVtxOffset;
+        dl.PushClipRectFullScreen();
+        for (int i = 0; i < prefix; ++i) dl.AddRectFilled({0,0}, {4,4}, IM_COL32_WHITE);
+        std::vector<ImVec4> taken;
+        mapview::DrawContours(&dl, segs, view, {0,0}, {600,500}, 0xff000001, 0xff000002, 1, 2, taken, lines);
+        dl.AddLine({0,0}, {10,10}, IM_COL32_WHITE);
+    };
+    ImDrawList warm(ImGui::GetDrawListSharedData()), ref(ImGui::GetDrawListSharedData()), hit(ImGui::GetDrawListSharedData());
+    draw(warm, &cache, 1);
+    draw(warm, &cache, 1);
+    CHECK(cache.ready && cache.runs.size() > 1);
+    draw(ref, nullptr, 23);
+    draw(hit, &cache, 23);
+    CHECK(ref.VtxBuffer.Size == hit.VtxBuffer.Size &&
+          !std::memcmp(ref.VtxBuffer.Data, hit.VtxBuffer.Data, ref.VtxBuffer.Size * sizeof(ImDrawVert)));
+    auto absolute = [](const ImDrawList& dl) {
+        std::vector<unsigned> indices;
+        for (auto& cmd : dl.CmdBuffer)
+            for (unsigned i = 0; i < cmd.ElemCount; ++i)
+                indices.push_back(cmd.VtxOffset + dl.IdxBuffer[cmd.IdxOffset + i]);
+        return indices;
+    };
+    CHECK(absolute(ref) == absolute(hit));
+    view.cx += 1;
+    draw(hit, &cache, 0);
+    CHECK(!cache.ready);
+    ImGui::EndFrame();
+}
+
 int main() {
+    TestGroundLines();
     double pct;
     CHECK(mapview::ParseBendBank("12.75", pct) && pct == 12.75);
     CHECK(mapview::ParseBendBank("0", pct) && pct == 0);

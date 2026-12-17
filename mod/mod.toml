@@ -2,7 +2,7 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.9.3"
+version = "0.9.3.1"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.0"
@@ -63,7 +63,7 @@ help = "Stakeout: the stake nearest to you."
 [[setting]]
 name = "select target"
 default = "Mouse4"
-help = "Tap to select the crosshair target; hold for the radial menu. Shift on Radius or Bank lowers it."
+help = "Tap to select the crosshair target; hold for the radial menu. Right-click or Shift decreases Height, Radius or Bank."
 
 [[setting]]
 name = "clear target"
@@ -71,9 +71,14 @@ default = "Mouse5"
 help = "Clear the selected stake."
 
 [[setting]]
-name = "cycle target"
-default = "Shift+Mouse4"
-help = "Cycle sticks near the crosshair."
+name = "select target alternate"
+default = "Mouse3"
+help = "Tap to select a point or hold for the radial menu."
+
+[[setting]]
+name = "clear target alternate"
+default = "Ctrl+Mouse3"
+help = "Deselect the current point."
 
 [[setting]]
 name = "clear selection"

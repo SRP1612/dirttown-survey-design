@@ -3,9 +3,13 @@
 **[Illustrated guide](https://srp1612.github.io/dirttown-survey-design/GUIDE.html)** · [Your first level pad](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#2-quick-start-your-first-level-pad-in-5-minutes) · [Markdown guide](docs/GUIDE.md)
 
 A surveying and grade-control mod for Dirt Town, using the Dirt Town Mod Loader (4.0.5 recommended; 4.0.1 or later works).
-Latest release 0.9.3 on GitHub supports Dirt Town 0.2.0 build `25c710534b58`. Back up your save before editing.
+Release build 0.9.3.1 supports Dirt Town 0.2.0 build `25c710534b58`. Back up your save before editing.
 For packaged builds, see Nexus Mods or [GitHub Releases](https://github.com/SRP1612/dirttown-survey-design/releases).
 See the [changelog](CHANGELOG.md).
+
+**New in 0.9.3.1**
+
+On foot, hold **Mouse3** (middle button) or **Mouse4** while aiming at a stick to open the [radial menu](docs/GUIDE.md#on-foot-radial-menu). Point to **Height**, **Radius** or **Bank** and click repeatedly to adjust it. Left-click increases the value and right-click decreases it. Release to finish without an extra step. The map also gains **VIEW**, **EDIT** and **FOCUS** controls.
 
 - **Survey:** an on-screen slip with E / N / elevation and compass, the original ground captured before you dig,
   and whole-map surveys.

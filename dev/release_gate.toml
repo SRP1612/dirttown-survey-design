@@ -153,6 +153,7 @@ build = "unknown"
 
 [[image]]
 file  = "docs/images/key_card.png"
+used  = "Historical RF-4a evidence in dev/TESTING.md. The old cycling shortcut was removed in 0.9.3.1."
 shows = ["key", "num+", "ctrl+"]
 build = "unknown"
 
@@ -304,4 +305,14 @@ build = "25c710534b58"
 [[image]]
 file  = "docs/images/slope_readout.png"
 shows = ["slope", "map", "grade"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/radial_menu.jpg"
+shows = ["radial", "height", "radius", "bank"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/radial_delete.jpg"
+shows = ["radial", "delete", "cancel"]
 build = "25c710534b58"

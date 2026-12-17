@@ -65,7 +65,7 @@ def main() -> int:
         sys.exit("release stopped: the tag push was refused; the local tag was removed")
 
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    sec = re.search(rf"^## {re.escape(version)}\b.*?\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+    sec = re.search(rf"^## {re.escape(version)}(?=\s|$).*?\n(.*?)(?=^## |\Z)", text, re.S | re.M)
     notes = REPO / "dist" / f"release-notes-{version}.md"
     notes.write_text(sec.group(1).strip() + "\n", encoding="utf-8")
     zips = [str(REPO / "dist" / f"survey_design-{version}.zip"), str(REPO / "dist" / f"survey_design-tools-{version}.zip")]

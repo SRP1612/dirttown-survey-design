@@ -9,6 +9,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_gate as gate
 
 
+class ReleaseVersions(unittest.TestCase):
+    def test_four_part_patch(self):
+        sections = gate.changelog_sections("## 0.9.3.1 (2026-12-16)\n- New\n## 0.9.3 (2026-12-16)\n- Old")
+        self.assertEqual(sections[0], ("0.9.3.1", "(2026-12-16)", ["- New"]))
+        self.assertLess(gate.vtuple("0.9.3"), gate.vtuple("0.9.3.1"))
+        self.assertLess(gate.vtuple("0.9.3.1"), gate.vtuple("0.9.4"))
+        with tempfile.TemporaryDirectory() as tmp, patch.object(gate, "SIGNOFF_DIR", Path(tmp)):
+            for version in ("0.9.3", "0.9.3.1", "0.9.4"):
+                gate.write_signoff(version, "25c710534b58", [])
+            self.assertEqual([v for v, *_ in gate.past_signoffs("0.9.4")], ["0.9.3", "0.9.3.1"])
+
+
 class ReviewExceptions(unittest.TestCase):
     def test_waivers_are_local_and_need_reasons(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(gate, "SIGNOFF_DIR", Path(tmp)):

@@ -4,6 +4,13 @@
 The staging build `a6b08be93651` (2026-12-15) is not supported yet: Loader 4.0.5 runs there, but this mod does not know that build.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## 0.9.3.1 (2026-12-16)
+
+- **On-foot radial menu** now lets you adjust Height, Radius or Bank repeatedly. Hold Mouse3 (middle button) or Mouse4 over a stick, point to a setting and left-click to increase or right-click to decrease. Releasing after a click adds no extra step. For a single step, release over the setting without clicking. Hold Shift to decrease it. Radius and Bank changes cannot be undone.
+- **Stick selection** now works with a tap of Mouse3 or Mouse4. Ctrl+Mouse3 or Mouse5 clears the selection. Shift+Mouse4 no longer cycles through nearby sticks.
+- **Map controls** now group tools under VIEW and EDIT. In EDIT, use DRAW to start a road or pad and MORE to clear sticks. FOCUS hides the toolbar, legend and panels while keeping your tool active. Tab toggles FOCUS when the map has keyboard focus and still cycles snaps while drawing.
+- **Illustrated guide** adds examples of the radial menu, bend banking and grade transitions.
+
 ## 0.9.3 (2026-12-16)
 
 - **Bend banking** now accepts 0 to 30%. Select a bend on the map, type a value in BANK % and press Enter. The buttons and shortcuts adjust it by 0.5 percentage points.

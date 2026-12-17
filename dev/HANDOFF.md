@@ -2,6 +2,10 @@
 
 Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
 
+## 2026-12-16 | 0.9.3.1 release preparation
+
+Four-part patch for on-foot editing and map controls. The packaged checks in [TESTING.md](TESTING.md) and [release reviews](signoff/0.9.3.1.md) are pending. The guide and Nexus gallery use the open menu and highlighted Delete captures. No release tag or upload yet.
+
 ## 2026-12-16 | 0.9.3 GitHub release
 
 The 0.9.2 packaged checks passed. Flower Hill 3 reloaded with 28 sticks and saved again on clean exit. Preserve the fixture and test on a copy. See [the checklist](TESTING.md) for deferred banking and grade checks. Nexus remains manual.

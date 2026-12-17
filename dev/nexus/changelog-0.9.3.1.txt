@@ -1,0 +1,4 @@
+- On-foot radial menu now lets you adjust Height, Radius or Bank repeatedly. Hold Mouse3 (middle button) or Mouse4 over a stick, point to a setting and left-click to increase or right-click to decrease. Releasing after a click adds no extra step. For a single step, release over the setting without clicking. Hold Shift to decrease it. Radius and Bank changes cannot be undone.
+- Stick selection now works with a tap of Mouse3 or Mouse4. Ctrl+Mouse3 or Mouse5 clears the selection. Shift+Mouse4 no longer cycles through nearby sticks.
+- Map controls now group tools under VIEW and EDIT. In EDIT, use DRAW to start a road or pad and MORE to clear sticks. FOCUS hides the toolbar, legend and panels while keeping your tool active. Tab toggles FOCUS when the map has keyboard focus and still cycles snaps while drawing.
+- Illustrated guide adds examples of the radial menu, bend banking and grade transitions.
