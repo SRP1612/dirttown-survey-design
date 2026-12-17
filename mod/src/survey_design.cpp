@@ -20,6 +20,9 @@
 #include "gamefn.h"
 #include "mpowner.h"
 #include "bladehook.h"
+#ifdef SURVEY_DEPTH_PROBE
+#include "depth_probe.h"
+#endif
 #include "eg.h"
 #include "persave.h"
 #include "colour_locks.h"
@@ -5095,6 +5098,9 @@ static void FirstPerson(uintptr_t site) {
 
 static void OnFrameBody(uintptr_t site, double* drawStart);
 static void OnFrame(uintptr_t site) {
+#ifdef SURVEY_DEPTH_PROBE
+    if (!site) depthprobe::Publish();
+#endif
     MoveFromModFolder();                                         // once: an older install's files, before any is read
     MoveUndoKey();                                               // once: 0.9.0's Numpad0 undo key becomes Ctrl+Z
     if (!site) {
@@ -5141,6 +5147,10 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         static bool f8 = false;
         const bool down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
         if (down && !f8) {
+#ifdef SURVEY_DEPTH_PROBE
+            ml->Log(MOD, "depth probe F8: pipeline=%d draws=%u live=%d world=%d", int(depthprobe::ready.load()),
+                    depthprobe::draws.load(), int(g_live), int(g_world));
+#endif
             if (session::record) { CapturePlaytest(); captured = true; }
             for (int i = 0; i < blade::kNearSites; ++i) {
                 AcquireSRWLockShared(&blade::g_traceLock);
@@ -5161,12 +5171,20 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     if (ml->KeyPressed(MOD, "show in world")) { g_world = !g_world; Say("Design in the world: %s", g_world ? "on" : "off"); }
     if (ml->KeyPressed(MOD, "world detail")) { g_detail = (g_detail + 1) % kDetails; if (!g_world) g_world = true; Say("World: %s", kDetailName[g_detail]); }
     Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
+    bool drawOverlay = g_world && h.design;
+#ifdef SURVEY_DEPTH_PROBE
+    depthprobe::Segment probe;
+    if (drawOverlay && h.stakeSel && g_live && g_areas && depthprobe::ready)
+        probe = depthprobe::Select(g_design, h.stakeIdx, g_areas - 0x1610, g_worldHide);
+    depthprobe::Publish(probe);
+    if (probe.state) drawOverlay = false; // isolate the segment, with no ImGui copy over the vehicle
+#endif
     if (h.typing) h.on = true;                                   // the entry shows on the slip
     if (!h.on && !h.design && !g_keysCard && !g_mapOpen && !session::guided && !g_fpOpen) return;   // no sticks: no first-person target either
     if (!gui) return;
     paper::Begin(g);                                             // again: mpown::Frame may have bound it meanwhile
     { session::Timer timer{session::costs.fp}; FirstPerson(site); }
-    if (g_world && h.design) {                                      // a click-through window, so fonts have one to push on
+    if (drawOverlay) {                                             // a click-through window, so fonts have one to push on
         ImGui::SetNextWindowPos(ImVec2(0, 0)); ImGui::SetNextWindowSize(ImVec2(1, 1)); ImGui::SetNextWindowBgAlpha(0);
         if (ImGui::Begin("##survey_design_world", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
                          ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
@@ -5315,6 +5333,10 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 char w[96]; snprintf(w, sizeof w, "Shift+%s: every volume row", key[0] ? key : "volumes"); SlipNote(w);
             }
         }
+#ifdef SURVEY_DEPTH_PROBE
+        if (probe.state) Row(dl, "WORLD", "depth test");
+        else
+#endif
         if (g_world && h.design && g_worldNoCam) Row(dl, "WORLD", "no camera yet", kRed);
         else if (g_world && h.design) { static const char* const m[] = {"focus", "everything", "stakes", "lines"}; Row(dl, "WORLD", m[g_detail & 3]); }
         if (h.msg[0] && GetTickCount64() < h.msgUntil) { Rule(); SlipNote(h.msg); }
@@ -5329,6 +5351,9 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
     if (!(ml = MLBind())) return TRUE;
     ml->Log(MOD, "survey_design %s on game build %s", kModVersion, ml->version >= 3 && ml->game_id && *ml->game_id ? ml->game_id : "(unknown)");
     bool ground = DtGameInit(ml, MOD);
+#ifdef SURVEY_DEPTH_PROBE
+    ml->Log(MOD, "depth probe: %s", depthprobe::Install(ml, MOD) ? "hooks installed" : "unsupported build or hook failure, using ImGui");
+#endif
     gfn::Init(ml, MOD);
     mpown::g_paths.file = [] {                               // per save, as the bend radii ("" until the log names the site)
         const std::string p = SaveFile("_owners.txt"), old = persave::Legacy(SitesDir(), g_atSite, "_owners.txt");

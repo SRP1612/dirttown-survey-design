@@ -8,7 +8,7 @@ cd /d "%~dp0"
 if not defined LOADER set LOADER=%~dp0..\..\..\DirtTownModLoader-4.0.1
 set OUT=build\zig
 if not exist %OUT% mkdir %OUT%
-set CXX=python -m ziglang c++ -std=c++20 -O2
+set CXX=python -m ziglang c++ -std=c++20 -O2 -I"%LOADER%\sdk"
 set FAILED=
 for %%t in (*_test.cpp) do if /i not "%%t"=="mapview_test.cpp" if /i not "%%t"=="map_draw_perf_test.cpp" (
   if exist %OUT%\%%~nt.exe del /q %OUT%\%%~nt.exe

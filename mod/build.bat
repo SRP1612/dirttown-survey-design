@@ -2,6 +2,7 @@
 rem Builds survey_design.dll with MSVC (Visual Studio 2022+, "Desktop development with C++").
 rem   build.bat           build into mod\build\survey_design.dll
 rem   build.bat install   also copy mod.toml + the DLL into the game's mods\survey_design\
+rem   build.bat probe     separate experimental build, never installs
 setlocal
 set LOADER=%~dp0..\..\DirtTownModLoader-4.0.1
 set GAME=C:\Program Files (x86)\Steam\steamapps\common\Dirt Town
@@ -18,9 +19,16 @@ set "REV=unknown"
 for /f %%i in ('git rev-parse --short HEAD 2^>nul') do set "REV=%%i"
 git diff --quiet HEAD -- src mod.toml >nul 2>&1
 if errorlevel 1 set "REV=%REV%-dirty"
-cl %FLAGS% /DSURVEY_COMMIT=\"%REV%\" /W3 /Fobuild\ src\survey_design.cpp /LD /Fe:build\survey_design.dll build\imgui\imgui.obj build\imgui\imgui_draw.obj build\imgui\imgui_tables.obj build\imgui\imgui_widgets.obj /link user32.lib shell32.lib ole32.lib
+set "OUT=build"
+set "PROBE_FLAG="
+if /i "%1"=="probe" (
+  set "OUT=build\probe"
+  if not exist build\probe mkdir build\probe
+  set "PROBE_FLAG=/DSURVEY_DEPTH_PROBE"
+)
+cl %FLAGS% %PROBE_FLAG% /DSURVEY_COMMIT=\"%REV%\" /W3 /Fo%OUT%\ src\survey_design.cpp /LD /Fe:%OUT%\survey_design.dll build\imgui\imgui.obj build\imgui\imgui_draw.obj build\imgui\imgui_tables.obj build\imgui\imgui_widgets.obj /link user32.lib shell32.lib ole32.lib
 if errorlevel 1 (echo BUILD FAILED & exit /b 1)
-echo built build\survey_design.dll
+echo built %OUT%\survey_design.dll
 if /i "%1"=="install" (
   if not exist "%GAME%\mods\survey_design" mkdir "%GAME%\mods\survey_design"
   copy /y mod.toml "%GAME%\mods\survey_design\" >nul || (echo INSTALL FAILED: is the game running? & exit /b 1)
