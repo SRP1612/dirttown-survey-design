@@ -2146,7 +2146,29 @@ static void TestGroundLines() {
     ImGui::EndFrame();
 }
 
+static void TestBranchEdges() {
+    Rig r;
+    r.st.curves = true;
+    r.in.ground = [](float, float, float* y) { *y = 9; return true; };
+    std::vector<bank::Surface> banks;
+    // A straight tie changes only the virtual approach, never the visible blue edges.
+    auto drawn = [&](double approach) {
+        r.al = {align::Build(r.d.f[1], 1, [](const stake::P&) { return 15.; }, 5, 2,
+                             align::Tie{approach > 0, 1, 0, 0, approach})};
+        banks = {bank::Make(r.al.front(), 0, 20)};
+        r.in.banks = &banks;
+        r.Frame(2);
+        return CountRGB(mapview::CutFillCol(0), 255).full;
+    };
+    r.Frame();
+    const int baseline = CountRGB(mapview::CutFillCol(0), 255).full;
+    const int plain = drawn(0);
+    CHECK(plain > baseline);
+    CHECK(drawn(15) == plain);
+}
+
 int main() {
+    TestBranchEdges();
     TestGroundLines();
     double pct;
     CHECK(mapview::ParseZeroToThirty("12.75", pct) && pct == 12.75);

@@ -3453,7 +3453,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (mapOff((*in.aligns)[ai].area)) continue;   // hidden on the map (design manager)
                     const bank::Surface& bs = (*in.banks)[ai];
                     {   // the road's edges along its whole length, straights and curves alike, each in its cut / fill
-                        const double lo = 0, hi = bs.total;
+                        const double lo = bs.roadStart, hi = bs.roadEnd;
                         if (hi > lo) {
                         const int n = std::clamp(int((hi - lo) * st.ppm / (4 * k)), 2, 4000);   // a point every few pixels
                         ImVec2 pl, pr; double pdl = NAN, pdr = NAN; bool have = false;

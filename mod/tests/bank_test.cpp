@@ -20,6 +20,37 @@ static align::Alignment A(const stake::Feature& f, double R) { return align::Bui
 static double H(const bank::Surface& s, double x, double z) { double h = NAN; bank::Height(s, x, z, &h); return h; }
 
 int main() {
+    {   // SD1217: a blue branch leaves the eastbound red tangent at B1.
+        const auto branch = F({{83.44304,61.72996,32.08},{93.16456,48.76793,30},{111.72996,43.36709,30}});
+        align::Tie east{true,1,0,-0.025,62.2};
+        auto check = [](const stake::Feature& f, align::Tie start, align::Tie end) {
+            auto a = align::Build(f, 0, [](const stake::P&) { return 15.; }, 5, 2, start, end);
+            auto s = bank::Make(a, 6, 20);
+            True("physical road has positive length", s.roadEnd > s.roadStart);
+            auto endpoint = [&](double st, const stake::P& p) {
+                bank::Edge l, r;
+                True("sample both edges", bank::Edges(s, st, 3, &l, &r));
+                Near("edge midpoint matches drawn path x", (l.x+r.x)/2, p.x);
+                Near("edge midpoint matches drawn path z", (l.z+r.z)/2, p.z);
+            };
+            endpoint(s.roadStart, a.path.front());
+            endpoint(s.roadEnd, a.path.back());
+            for (const auto& c : s.cv) {
+                double lo, hi;
+                True("bank markings stop at road ends", bank::Span(s,c,&lo,&hi) && lo >= s.roadStart && hi <= s.roadEnd);
+            }
+            return s;
+        };
+        const auto blue = check(branch, east, {});
+        True("exclude virtual approach", blue.roadStart > 50);
+        Near("free end unchanged", blue.roadEnd, blue.total);
+        const auto both = check(F({{0,0,0},{20,20,0},{40,0,0}}), east, east);
+        True("clip both curved ties", both.roadStart > 0 && both.roadEnd < both.total);
+        const auto straight = check(F({{0,0,0},{20,0,0}}), east, east);
+        Near("straight ties stop at sticks", straight.roadEnd - straight.roadStart, 20);
+        check(branch, {}, {});
+    }
+
     for (double sign : {-1.0, 1.0}) {
         auto road = bank::Make(A(F({{0,0,0},{10,0,sign},{20,0,0}}), 0), 0, 0);
         bank::SmoothGrades(road, 30, 6);

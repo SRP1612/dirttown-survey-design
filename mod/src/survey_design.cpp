@@ -2494,17 +2494,7 @@ static void BakeRoad(size_t fi) {
     int t = FreeColour();
     if (t < 0) { Say("Bake: no unlocked empty colour; clear or unlock one first (the bake needs an empty colour for its pad)"); return; }
     bake::Options o; o.width = g_roadWidth;
-    // a tied end starts / stops on the other road at its curve's PC / PT (or at the stick): not along the other road
-    if (al.tieStart && !al.bends.empty()) {
-        const align::Bend& b = al.bends.front(); bank::Where w;
-        if ((b.st == align::Ok || b.st == align::Reduced) && !bs.cv.empty()) o.lo = bs.cv.front().sPC;
-        else if (bank::Locate(bs, b.pi.x, b.pi.z, &w)) o.lo = w.s;
-    }
-    if (al.tieEnd && !al.bends.empty()) {
-        const align::Bend& b = al.bends.back(); bank::Where w;
-        if ((b.st == align::Ok || b.st == align::Reduced) && !bs.cv.empty()) o.hi = bs.cv.back().sPT;
-        else if (bank::Locate(bs, b.pi.x, b.pi.z, &w)) o.hi = w.s;
-    }
+    o.lo = bs.roadStart; o.hi = bs.roadEnd;
     for (auto& ft : g_design.f) for (auto& q : ft.pts) o.others.push_back({q.x, q.z});
     const bake::Result r = bake::Bake(bs, o);
     if (!r.ok) { Say("Bake %s: refused, %s", al.name.c_str(), r.why.c_str()); return; }
@@ -3943,7 +3933,7 @@ static bool Label(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, bool centr
 }
 
 // How much the world overlay says (the "world detail" key cycles it):
-//   focus  the selected stake's colour in full (labels near you); other colours: lines, curves, rings, stick names
+//   focus  the selected stake's colour in full (labels near you); other colours: faint lines only
 //   full   everything for every colour
 //   stakes stick labels (name, height, cut / fill) and lines; no curves
 //   lines  lines and posts; only the selected stick is labelled; no curves
@@ -4013,7 +4003,7 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         Line3(dl, v, a, a.y, m, m.y, mapview::CutFillCol((dL + dC) * 0.5, 235), w); Line3(dl, v, m, m.y, b, b.y, mapview::CutFillCol((dC + dR) * 0.5, 235), w);
     };
     {   // the edges along the whole road, straights and curves alike, each in its cut / fill
-        const double lo = 0, hi = bs.total;
+        const double lo = bs.roadStart, hi = bs.roadEnd;
         const int n = hi > lo ? std::clamp(int(std::ceil((hi - lo) / 1.0)), 2, 4000) : -1;   // about every metre
         bank::Edge pl, pr; double pL = NAN, pC = NAN, pR = NAN; bool havePrev = false, pRead = false; double sinceBar = 1e9;
         for (int i = 0; i <= n; i++) {
@@ -4145,7 +4135,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
                 if (i < int(rn) && j < int(rn) && (j == (i + 1) % int(rn) || i == (j + 1) % int(rn))) continue;   // the outline
                 Line3(dl, v, ft.pts[i], ft.pts[i].y, ft.pts[j], ft.pts[j].y, Col(col, 0.45f), 1.5f * k);
             }
-        DrawPosts(dl, v, ft, base, n, selected, stickText, stickFull, g_detail == kFull ? 60 : 40);
+        if (!other) DrawPosts(dl, v, ft, base, n, selected, stickText, stickFull, g_detail == kFull ? 60 : 40);
         for (size_t i = 0; i < legs && legText; i++) {
             const auto& a = ft.pts[legE[i].first]; const auto& b = ft.pts[legE[i].second];
             ImVec2 s; double d;

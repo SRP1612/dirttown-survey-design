@@ -353,8 +353,9 @@ Undo stack in `mod/src/undo.h` (unit test `undo_test`). Find the practical limit
 New key `clear selection` (Num-). Any site with sticks of 2+ colours, `stakeout from = sticks`.
 - [x] NS1. Load a save: nothing is selected. The slip's STAKEOUT reads STAKE `none`, with no arrow / distance and
       no DESIGN row; E / N / ELEV / HEADING and HERE (on a pad or road) still show.
-- [x] NS2. World overlay (Ctrl+I focus): no stick has the white ring, no colour is in full (all show lines, rings
-      and stick names only). The map highlights no stick.
+- [ ] NS2. In Focus (Ctrl+I), select a stick with two colours visible. Only its colour shows posts and dots.
+      Press Num- to clear selection. All colours show faint lines only, with no posts, dots, rings or labels.
+      The map highlights no stick. Cycle to Everything and check that posts and dots return for both colours.
 - [x] NS3. Num9 selects the first stick, Num1 the first stick of the first colour, Num3 the nearest. Num- then
       clears it again ("No stake selected"); the key card lists `clear selection`.
 - [x] NS4. With none selected, each of Num8, Num2, Num5, Num4, Num6, Num*, Num/, Ctrl+Num4, Ctrl+Num8 / 2,

@@ -47,6 +47,8 @@ struct Surface {
     std::vector<Curve> cv;        // the arcs, in station order
     double e = 0;                 // the largest bank of any curve (0: none banked)
     double runoff = 20, onTan = 1, total = 0;
+    // Physical road stations exclude virtual tangents used to fit junctions.
+    double roadStart = 0, roadEnd = 0;
     bool closed = false;          // a loop (align.h): station total is station 0 again; run-offs wrap across the seam
     bool Curved() const { return !cv.empty(); }
     bool Banked() const { return e > 0; }
@@ -180,7 +182,13 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
             cur = b.pt;
         } else { line(cur, p[i], i - 1); cur = p[i]; }
     }
+    // The first bend starts at its PC (or the first stick for a straight tie).
+    // The last bend ends at its PT (or the last stick), before the final tangent.
+    if (a.tieStart && !a.bends.empty() && !s.el.empty() && !s.el.front().arc)
+        s.roadStart = s.el.front().len;
+    s.roadEnd = st;
     line(cur, p.back(), size_t(-1));
+    if (!a.tieEnd) s.roadEnd = st;
     if (!s.el.empty() && !a.closed) {                         // a loop has no ends to run on past
         if (!s.el.front().arc) s.el.front().openStart = true;
         if (!s.el.back().arc) s.el.back().openEnd = true;
@@ -346,7 +354,7 @@ inline std::vector<Tick> Ticks(const Surface& s, double every) {
     double lo = 1e300, hi = -1e300;
     for (auto& c : s.cv) if (c.e > 0) { lo = std::min(lo, c.sLevelIn); hi = std::max(hi, c.sLevelOut); }
     if (s.closed && s.total > 0) { lo = 0; hi = std::nextafter(s.total, 0.0); }
-    else { lo = std::max(lo, 0.0); hi = std::min(hi, s.total); }
+    else { lo = std::max(lo, s.roadStart); hi = std::min(hi, s.roadEnd); }
     for (double st = lo; s.closed ? st < s.total : st <= hi + 1e-9; st += every) {
         double full = 0;
         const double q = Cross(s, st, &full);
@@ -375,7 +383,7 @@ inline bool Edges(const Surface& s, double st, double half, Edge* L, Edge* R, do
 
 // the stretch of road a curve's bank covers (runoff in, curve, runoff out), within the road's ends
 inline bool Span(const Surface& s, const Curve& c, double* lo, double* hi) {
-    *lo = std::max(0.0, c.sLevelIn); *hi = std::min(s.total, c.sLevelOut);
+    *lo = std::max(s.roadStart, c.sLevelIn); *hi = std::min(s.roadEnd, c.sLevelOut);
     return c.e > 0 && *hi > *lo;
 }
 
