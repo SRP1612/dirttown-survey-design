@@ -63,9 +63,9 @@
 //   Shift+drag     on empty map: a box; the sticks inside become the selection (with Ctrl: added to it). Plain drag
 //                  still pans, right / middle drag too. Esc or a right-click cancels the box; Esc with the map
 //                  focused clears a multiple selection.
-//   Right-click    on a stick (not with VEHICLE on and EDIT off, where it pins the vehicle: Alt+right-click then):
+//   Right-click    on a stick (not with VEHICLE on and EDIT off, where it cancels the vehicle: Alt+right-click then):
 //                  the stick menu (ramp from / to, level, raise, lower, delete, zoom to, select none). On empty map
-//                  nothing changed: EDIT adds a stick, VEHICLE pins.
+//                  EDIT adds a stick, VEHICLE releases or hides the preview.
 //   EDIT + drag    on a stick of a multiple selection moves all of them by the same offset.
 // The selection panel (right side, below the stick card, only with something selected) edits a single stick's
 // height, bend radius and bank, and runs batch raise / lower / level / nudge / delete (delete: click twice within 3 s)
@@ -391,7 +391,7 @@ struct MapState {
     map_perf::Key cacheKey{}; bool cacheKeyValid = false;
     bool bankPanel = false;                              // the superelevation diagram of the selected road
     bool vehicle = false;                                // VEHICLE: the design vehicle's footprint and turn circle at the cursor
-    bool vPinned = false; double vx = 0, vz = 0;         // ... pinned there (a right-click, Shift+right-click in EDIT; again lets it go)
+    bool vPinned = false; double vx = 0, vz = 0;         // ... pinned there (Shift+right-click; again lets it go)
     double vAngle = std::numeric_limits<double>::quiet_NaN();   // its heading (rad, game x toward z), turned by hand (Ctrl+wheel);
                                                          // NaN: along the nearest road (Ctrl+right-click goes back to that)
     double vShown = 0;                                   // the heading it was last drawn at
@@ -1617,7 +1617,8 @@ inline bool PenEnterLock(Pen& pen, int i, const char* input) {
         pen.locks.elevM = value;
         pen.locks.elev = true;
     } else if (i == 3) {
-        pen.locks.bearingDeg = std::fmod(std::fmod(value, 360.) + 360., 360.);
+        if (value < 0 || value > 360) return false;
+        pen.locks.bearingDeg = value == 360 ? 0 : value;
         pen.locks.bearing = true;
     } else return false;
     pen.lockSel = i;
@@ -2079,7 +2080,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 {
                     char tt[400];
                     snprintf(tt, sizeof tt, "The design vehicle (%s) to scale at the cursor: its footprint and the circle it needs to turn round in. "
-                             "It lines up with the nearest road. Right-click pins it, right-click again lets it go (in EDIT: Shift+right-click); "
+                             "It lines up with the nearest road. Shift+right-click pins or releases it. Outside EDIT, right-click releases it or hides the preview. "
                              "Ctrl+wheel turns it, Ctrl+right-click lines it up with the road again. The button beside it picks the vehicle.", VehicleOf(in).name);
                     Tip(tt);
                 }
@@ -2323,16 +2324,19 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 Tip("Click to lock or release the preview grade. Adjust with - and +.");
                                 continue;
                             }
+                            const bool typeValue = ToolBack();
+                            Tip("Click to lock or release. Right-click to type a value. Adjust with - and +.");
+                            const bool setBearing = i == 3 && Tool("Set deg##bearing", false, full, &used);
                             ImGui::PushID(i);
-                            if (ToolBack()) {
+                            if (setBearing || typeValue) {
                                 pen.lockInput[0] = 0;
                                 if (on) snprintf(pen.lockInput, sizeof pen.lockInput, "%.12g",
                                     i == 0 ? pen.locks.lengthM : i == 2 ? pen.locks.elevM : pen.locks.bearingDeg);
                                 ImGui::OpenPopup("Enter lock");
                             }
-                            Tip("Click to lock or release. Right-click to type a value. Adjust with - and +.");
+                            if (i == 3) Tip("Type a bearing from 0 to 360 degrees. Press Enter to lock it.");
                             if (ImGui::BeginPopup("Enter lock")) {
-                                ImGui::TextUnformatted(i == 0 ? "Length (m, minimum 0.5)" : i == 2 ? "Height (m)" : "Bearing (degrees)");
+                                ImGui::TextUnformatted(i == 0 ? "Length (m, minimum 0.5)" : i == 2 ? "Height (m)" : "Bearing (0-360 degrees)");
                                 if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
                                 ImGui::SetNextItemWidth(180 * paper::S());
                                 const bool enter = ImGui::InputText("##number", pen.lockInput, sizeof pen.lockInput,
@@ -2347,14 +2351,18 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             ImGui::PopID();
                         }
                         const bool adj = pen.lockSel >= 0;
+                        const bool keys = adj && !io.WantTextInput && !io.KeyCtrl && !io.KeyAlt && !io.KeySuper &&
+                            ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows) && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
                         ImGui::BeginDisabled(!adj);
-                        if (Tool("-##plm", false, full, &used)) {
+                        if (Tool("-##plm", false, full, &used) ||
+                            (keys && (ImGui::IsKeyPressed(ImGuiKey_Minus) || ImGui::IsKeyPressed(ImGuiKey_KeypadSubtract)))) {
                             if (pen.lockSel == 0) pen.locks.lengthM = std::max(0.5, pen.locks.lengthM - 1);
                             else if (pen.lockSel == 1) pen.locks.gradePct -= 0.5;
                             else if (pen.lockSel == 2) pen.locks.elevM -= in.editStep;
                             else if (pen.lockSel == 3) pen.locks.bearingDeg = std::fmod(pen.locks.bearingDeg + 355, 360);
                         }
-                        if (Tool("+##plp", false, full, &used)) {
+                        if (Tool("+##plp", false, full, &used) ||
+                            (keys && (ImGui::IsKeyPressed(ImGuiKey_Equal) || ImGui::IsKeyPressed(ImGuiKey_KeypadAdd)))) {
                             if (pen.lockSel == 0) pen.locks.lengthM += 1;
                             else if (pen.lockSel == 1) pen.locks.gradePct += 0.5;
                             else if (pen.lockSel == 2) pen.locks.elevM += in.editStep;
@@ -3004,13 +3012,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
         if (held >= 0) hover = held;
         // a right-click (not a right-drag, which pans). VEHICLE on: Ctrl+right-click lines the vehicle up with the road
-        // again (a pin stays put); Shift+right-click (any mode) or a plain one outside EDIT pins it / lets it go. EDIT: any
+        // again (a pin stays put); Shift+right-click in either mode pins it / lets it go. EDIT: any
         // other right-click off a stick adds one; with VEHICLE on, a Shift / Ctrl one never does.
         bool rclick = released && hov && !onLegend && ImGui::IsMouseReleased(1) && !io.MouseDown[0] && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k;
         if (rclick && st.edit && st.moveAll && !st.all.on && !onCard) { st.moveAll = false; rCancelled = true; }   // MOVE ALL: a right-click on the map ends it
         if (rCancelled) rclick = false;                    // the right-click cancelled a tool: no stick menu, no vehicle pin, no new stick
         const bool vehKey = st.vehicle && (io.KeyCtrl || io.KeyShift);
-        // right-click on a stick opens its menu, except where it pins the VEHICLE (VEHICLE on, EDIT off; Alt+right-click then)
+        // right-click on a stick opens its menu, except where it cancels the VEHICLE (VEHICLE on, EDIT off; Alt+right-click then)
         const bool ctxOpen = rclick && hover >= 0 && !io.KeyShift && !io.KeyCtrl && (!st.vehicle || st.edit || io.KeyAlt) &&
                              !st.drag.on && !st.all.on && !st.box.on && !onCard;
         if (ctxOpen) {
@@ -3021,7 +3029,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
         if (rclick && st.vehicle && io.KeyCtrl) st.vAngle = std::numeric_limits<double>::quiet_NaN();
-        else if (rclick && st.vehicle && (io.KeyShift || !st.edit) && !ctxOpen && st.pen.kind == 0) {
+        else if (rclick && st.vehicle && !st.edit && !io.KeyShift && !io.KeyAlt && st.pen.kind == 0) {
+            if (st.vPinned) st.vPinned = false;
+            else st.vehicle = false;
+        }
+        else if (rclick && st.vehicle && io.KeyShift && !ctxOpen && st.pen.kind == 0) {
             if (st.vPinned) st.vPinned = false;            // a pin keeps the heading it has: along the road unless turned
             else { st.vPinned = true; st.vx = P.X(mouse.x); st.vz = P.Z(mouse.y); }
         }
@@ -4238,7 +4250,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 std::string veh;                           // VEHICLE on: what the drawing means, and its mouse keys
                 const char* back = std::isfinite(st.vAngle) ? ", Ctrl+right-click follows the road again" : "";
                 if (st.vehicle && !st.edit)
-                    veh = turn::Describe(VehicleOf(in)) + (st.vPinned ? "  -  right-click lets it go, Ctrl+wheel turns it" : "  -  right-click pins it, Ctrl+wheel turns it") + back;
+                    veh = turn::Describe(VehicleOf(in)) + (st.vPinned ? "  -  right-click lets it go, Ctrl+wheel turns it" : "  -  Shift+right-click pins it, right-click hides it, Ctrl+wheel turns it") + back;
                 else if (st.vehicle && !st.moveAll)        // EDIT: a plain right-click adds a stick, so the vehicle takes Shift
                     veh = std::string("EDIT: drag to move, right-click adds, middle-click removes  -  VEHICLE: Shift+right-click ") +
                           (st.vPinned ? "lets it go" : "pins it") + ", Ctrl+wheel turns it" + back;

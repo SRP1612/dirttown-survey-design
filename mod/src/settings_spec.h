@@ -378,7 +378,7 @@ inline std::string OnboardingTip(MapMode mode, const KeyBindings& keys) {
     case MapMode::MoveAll:
         return "MOVE ALL: drag anywhere to move the whole design (heights kept). Right-click or Esc cancels. " + undo + " undoes.";
     case MapMode::Vehicle:
-        return "VEHICLE: right-click pins / releases (Shift+right-click in Edit), Ctrl+wheel turns, Ctrl+right-click aligns to road.";
+        return "VEHICLE: Shift+right-click pins or releases, right-click outside Edit releases or hides, Ctrl+wheel turns, Ctrl+right-click aligns to road.";
     case MapMode::View:
     default:
         return "Drag to pan, wheel to zoom, click a stick to select (Ctrl+click multi, Shift+drag box, right-click menu). " + ramp + " ramps, " + mapK + " toggles map.";

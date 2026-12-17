@@ -506,7 +506,7 @@ static void TestDesignChanges() {
     CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Add && r.log[0].stake == size_t(-1));
 }
 
-// VEHICLE: the footprint lines up with the nearest road, a right-click pins it (and lets it go), Ctrl+wheel turns it
+// VEHICLE: the footprint lines up with the nearest road, Shift+right-click pins it (and lets it go), Ctrl+wheel turns it
 // instead of zooming; in EDIT a right-click still adds a stick. GRADES and the bend check only draw.
 static void TestVehicle() {
     Rig r;
@@ -520,7 +520,7 @@ static void TestVehicle() {
     CHECK(Near(std::fabs(r.st.vShown), 0, 1e-6));
 
     const ImVec2 p = r.Px(10, 8);
-    r.Click(1, p);                                       // pin it
+    r.Shift(true); r.Click(1, p); r.Shift(false);         // pin it
     CHECK(r.st.vPinned && Near(r.st.vx, r.WX(p)) && Near(r.st.vz, r.WZ(p)));
     CHECK(r.log.empty());                                // no Add: EDIT is off
     r.Move(r.Px(30, 8)); r.Frame();
@@ -1132,11 +1132,13 @@ static void TestStickMenu() {
     CHECK(PressIn(r, Popup(), "Sure? delete 2 sticks##cx7") && r.Count(MapEvent::DeleteMany) == 1 && r.log.back().refs.size() == 2);
 }
 static void TestMenuVehicle() {
-    // VEHICLE on, EDIT off: the right-click keeps pinning the vehicle (no menu); Alt+right-click opens it
+    // VEHICLE on, EDIT off: Shift+right-click pins the vehicle (no menu); Alt+right-click opens it
     Rig v; v.Left(); v.st.vehicle = true; v.Frame();
-    v.Click(1, v.Px(20, 0));
+    v.Shift(true); v.Click(1, v.Px(20, 0)); v.Shift(false);
     CHECK(!Popup() && v.st.vPinned);
-    v.Click(1, v.Px(20, 0)); CHECK(!v.st.vPinned);
+    v.Click(1, v.Px(20, 0)); CHECK(!v.st.vPinned && v.st.vehicle);
+    v.Click(1, v.Px(20, 0)); CHECK(!v.st.vehicle && !Popup());
+    v.st.vehicle = true; v.Frame();
     ImGui::GetIO().AddKeyEvent(ImGuiMod_Alt, true); v.Key(ImGuiKey_LeftAlt, true);
     v.Click(1, v.Px(20, 0));
     ImGui::GetIO().AddKeyEvent(ImGuiMod_Alt, false); v.Key(ImGuiKey_LeftAlt, false);
@@ -1478,7 +1480,18 @@ static void TestPenLocks() {
     CHECK(r.st.pen.locks.elev && Near(r.st.pen.locks.elevM, std::round(seen.y * 100) / 100, 1e-9));
     CHECK(r.Button("Lock Bearing##pl3"));
     CHECK(r.st.pen.locks.bearing && Near(r.st.pen.locks.bearingDeg, std::round(seen.bearing), 1e-9));
-    CHECK(PenEnterLock(r.st.pen, 3, "-2.5") && r.st.pen.locks.bearingDeg == 357.5);
+    CHECK(r.Button("Set deg##bearing") && Popup());
+    r.Frame(2);
+    ImGui::GetIO().AddInputCharactersUTF8("123.5"); r.Frame();
+    r.Key(ImGuiKey_Enter, true); r.Key(ImGuiKey_Enter, false);
+    CHECK(!Popup() && r.st.pen.locks.bearingDeg == 123.5);
+    CHECK(!PenEnterLock(r.st.pen, 3, "-2.5") && !PenEnterLock(r.st.pen, 3, "361"));
+    CHECK(PenEnterLock(r.st.pen, 3, "360") && r.st.pen.locks.bearingDeg == 0);
+    r.Key(ImGuiKey_Minus, true); r.Key(ImGuiKey_Minus, false);
+    CHECK(r.st.pen.locks.bearingDeg == 355);
+    r.Key(ImGuiKey_KeypadAdd, true); r.Key(ImGuiKey_KeypadAdd, false);
+    CHECK(r.st.pen.locks.bearingDeg == 0);
+    CHECK(PenEnterLock(r.st.pen, 3, "357.5") && r.st.pen.locks.bearingDeg == 357.5);
     CHECK(r.Button("+##plp") && r.st.pen.locks.bearingDeg == 2.5);
     CHECK(PenEnterLock(r.st.pen, 2, "-4.25") && r.st.pen.locks.elevM == -4.25);
     CHECK(PenEnterLock(r.st.pen, 0, "12.75") && r.st.pen.locks.lengthM == 12.75);

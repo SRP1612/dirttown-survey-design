@@ -27,9 +27,21 @@ int main() {
     check(Target(c, Ref{1,2}, true, true, true) == Ref{1,2}, "open radial freezes target");
     Hold h;
     check(h.Update(true,0,0.25)==Gesture::None && h.Update(false,0.2,0.25)==Gesture::Tap, "tap");
-    check(h.Update(true,1,0.25)==Gesture::None && h.Update(true,1.25,0.25)==Gesture::Open && h.Update(false,1.3,0.25,true,true)==Gesture::Pick, "hold and pick");
+    check(h.Update(true,1,0.25)==Gesture::None && h.Update(true,1.25,0.25)==Gesture::Open && h.Update(false,1.3,0.25,true,0)==Gesture::Pick, "hold and pick");
     check(h.Update(true,2,0.25)==Gesture::None && h.Update(false,2.3,0.25)==Gesture::Cancel, "late release without menu does not tap");
     check(h.Update(true,3,0.25)==Gesture::None && h.Update(true,3.1,0.25,false)==Gesture::Cancel && h.Update(false,3.2,0.25)==Gesture::None, "input conflict cancels gesture");
+    auto openMenu = [&]() { h.Update(true,4,0.25); return h.Update(true,4.3,0.25)==Gesture::Open; };
+    check(openMenu(), "open for repeated edits");
+    for (int sector : {0,0,1,2,3}) {
+        check(h.Update(true,4.4,0.25,true,sector,true)==Gesture::Step, "step on each click");
+        check(h.Update(true,4.5,0.25,true,sector)==Gesture::None, "hover does not repeat");
+    }
+    check(h.Update(false,5,0.25,true,7)==Gesture::Cancel, "release after clicks cannot delete");
+    for (int sector : {-1,4,5,6,7}) {
+        check(openMenu() && h.Update(true,4.4,0.25,true,sector,true)==(sector<0 ? Gesture::Cancel : Gesture::Pick), "close immediately");
+        check(h.Update(true,5,0.25)==Gesture::None && h.Update(true,6,0.25)==Gesture::None &&
+              h.Update(false,7,0.25,true,0)==Gesture::None, "wait for release after closing");
+    }
     std::printf("fpselect: %d checks, %d failed\n", count, failures);
     return failures ? 1 : 0;
 }

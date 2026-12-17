@@ -204,7 +204,7 @@ placed. The game itself shows no stick numbers (its log names sticks by an inter
 
 ### Picking a stick without the map
 
-Aim at a stick and press **Mouse4** to target it. Hold **Mouse4** for a radial menu with raise, lower, radius, bank, move here, level, ramp and delete actions. **Shift+Mouse4** cycles candidates; **Mouse5** selects no stick (the same as **Num-**). Hold **Shift** while you release over **Radius** or **Bank** to lower it instead of raising it. Radius and bank edits are not on the undo stack.
+Aim at a stick and press **Mouse4** to target it. Hold **Mouse4** to open the radial menu. Left-click Raise, Lower, Radius or Bank once per step while holding Mouse4. Move here, Level, Ramp and Delete run once and close the menu. Click the centre to cancel. Releasing Mouse4 picks the highlighted action only if you haven't clicked. **Shift+Mouse4** cycles candidates; **Mouse5** selects no stick (the same as **Num-**). Hold **Shift** while you click or release over **Radius** or **Bank** to lower it instead of raising it. Radius and bank edits are not on the undo stack.
 
 
 | Key | Selects |
@@ -380,7 +380,7 @@ To match the terrain, choose **TO GROUND**. Each selected stick takes the curren
 
 The selection panel on the right offers height, radius, bank, level colour, ramp, delete and zoom controls for one stick. For several, it offers raise and lower, 0.5 m nudges, level to the first or mean height, delete and zoom. Confirm a multiple delete with a second click within 3 seconds.
 
-Right-click a stick for lock or unlock of its colour, ramp, raise, lower, level, delete, zoom and select none (a locked colour offers only Unlock). With VEHICLE on and EDIT off, right-click pins the vehicle; use **Alt+right-click** for the stick menu. **UNDO** and **REDO** name the next action. **Ctrl+Z** undoes and **Ctrl+Y** redoes (map open or not); with the map focused **Ctrl+Shift+Z** also redoes. A batch is one step. A new edit or another save clears redo. Radius and bank edits are not undoable.
+Right-click a stick for lock or unlock of its colour, ramp, raise, lower, level, delete, zoom and select none (a locked colour offers only Unlock). With VEHICLE on and EDIT off, right-click releases a pin or hides the preview. Use **Alt+right-click** for the stick menu. **UNDO** and **REDO** name the next action. **Ctrl+Z** undoes and **Ctrl+Y** redoes (map open or not); with the map focused **Ctrl+Shift+Z** also redoes. A batch is one step. A new edit or another save clears redo. Radius and bank edits are not undoable.
 
 #### Level just one edge of a pad
 
@@ -410,7 +410,7 @@ After **Reverse**, move the pointer back onto the map to preview the next leg fr
 
 - **Pick a snap.** Move near a stick, end, midpoint, centreline, road edge or curve ring. Read the snap name by the pointer. Press **Tab** to cycle competing candidates, including parallel and perpendicular alignments. Hold **Alt** for one free click.
 - **Space points on a grid.** Enable **Snap**, then click **Grid off** to cycle through 1, 2, 5 and 10 m. Right-click to go back a step. Check the preview for the grid snap before clicking.
-- **Hold a dimension.** On a road, use **Lock length**, **Lock bearing** or **Lock height** to hold the preview value. Right-click any of these three buttons to type a value and press Enter. Length and height use metres (minimum length 0.5 m). Bearing uses degrees. Use - or + to adjust the last lock by 1 m of length, one height edit step or 5 degrees. Click an active lock to release it. If the lock moves the point off a snap, the snap drops. Release the lock and check the snap name again if the connection matters.
+- **Hold a dimension.** On a road, use **Lock length**, **Lock bearing** or **Lock height** to hold the preview value. Right-click any of these three buttons to type a value and press Enter. Length and height use metres (minimum length 0.5 m). Click Set deg to enter a bearing from 0 to 360 degrees (360 equals 0). Use the - or + buttons or keys to adjust the last lock by 1 m of length, one height edit step or 5 degrees. Click an active lock to release it. If the lock moves the point off a snap, the snap drops. Release the lock and check the snap name again if the connection matters.
 
 #### More road tools
 
@@ -618,7 +618,7 @@ bend (**R min**) and the turning circle, e.g. `haul truck 8.0 x 2.9 m, R min 7.0
 ![The design vehicle on the map: an excavator footprint lined up with a road, labelled with its size and turning circle](images/vehicle_footprint_map.jpg)
 
 - It lines up with the nearest road. With the cursor off the map, it stands where you are.
-- **Right-click** pins it where it is (the label says `(pinned)`); right-click again lets it go. **Ctrl+wheel**
+- **Shift+right-click** pins it where it is (the label says `(pinned)`); repeat to release it. Outside EDIT, right-click releases the pin or hides an unpinned preview. **Ctrl+wheel**
   turns it, 15° a notch. Once turned it keeps that heading; **Ctrl+right-click** lines it up with the road again
   (a pinned one stays where it is). The line under the map says so while it is turned.
 - In **EDIT** mode a plain right-click adds a stick, as always. Use **Shift+right-click** to pin the vehicle or
@@ -634,7 +634,7 @@ bend (**R min**) and the turning circle, e.g. `haul truck 8.0 x 2.9 m, R min 7.0
 #### Check a turn before widening the road
 
 1. Leave **EDIT** off. Open **LAYERS v**, turn on **Vehicle** and cycle the adjacent preset to the machine you plan to drive.
-2. Move the cursor along the approach. Right-click to pin the footprint at the tightest spot. Use **Ctrl+wheel** to see where the corners swing, then **Ctrl+right-click** to restore road alignment.
+2. Move the cursor along the approach. Shift+right-click to pin the footprint at the tightest spot. Use **Ctrl+wheel** to see where the corners swing, then **Ctrl+right-click** to restore road alignment.
 3. Select the bend stick. For a red **R min** warning, try a larger bend radius. For a **widen** message, check the inside edge for rear-wheel clearance. The dashed circle shows the space for turning round.
 4. Right-click to unpin and check the exit too. Treat this as a planning estimate and try the route with the machine.
 

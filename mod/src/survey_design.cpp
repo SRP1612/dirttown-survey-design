@@ -4742,11 +4742,19 @@ static void FirstPerson(uintptr_t site) {
             sector = int(a / (3.141592653589793/4)) % 8;
         }
     }
-    auto gesture = g_fpHold.Update(select && !g_fpCycleLatch, GetTickCount64()/1000.0, 0.30, enabled && !g_fpCycleLatch, sector >= 0);
+    // Shift+Mouse4 can switch the loader's exact binding from select to cycle mid-hold.
+    const bool held = select || (g_fpOpen && cycle && (GetAsyncKeyState(VK_SHIFT) & 0x8000));
+    auto gesture = g_fpHold.Update(held && !g_fpCycleLatch, GetTickCount64()/1000.0, 0.30,
+                                   enabled && !g_fpCycleLatch, sector, g_fpOpen && ImGui::IsMouseClicked(0));
     if (gesture == fpselect::Gesture::Tap) choose();
     if (gesture == fpselect::Gesture::Open && g_fpTarget.area >= 0) { choose(); g_fpOpen = true; g_fpCentre = io.MousePos; MapMouse(); }
-    if (gesture == fpselect::Gesture::Pick) {
-        if (!choose()) Say("Radial menu cancelled: the stick is gone or no longer targeted");   // the design may have changed while it was open
+    if (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Step) {
+        if (!choose()) {
+            g_fpHold = {};
+            g_fpHold.dismissed = held;
+            gesture = fpselect::Gesture::Cancel;
+            Say("Radial menu cancelled: the stick is gone or no longer targeted");
+        }   // the design may have changed while it was open
         else {
             double pos[3]{}; bool have = ml->PlayerPos(site, pos) != 0;
             int action = sector+1;

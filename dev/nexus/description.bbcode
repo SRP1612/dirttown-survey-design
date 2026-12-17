@@ -7,20 +7,20 @@ Plan a driveway, a building pad or an entire haul road on Dirt Town's live topog
 
 [size=4][b]What's new in {{version}}[/b][/size]
 [list]
-[*][b]Undo and redo anywhere.[/b] Ctrl+Z undoes stick edits and Ctrl+Y redoes them, even with the map closed. Press Numpad . to see your current bindings.[/*]
-[*][b]Match the ground under each stick.[/b] Select a group and click To ground, or right-click a stick and choose Snap to the ground. One undo restores the whole group.[/*]
-[*][b]Right-click to cancel.[/b] In NEW ROAD or NEW PAD, right-click discards the unfinished drawing. Backspace removes just the last point. Right-click also exits MOVE ALL.[/*]
-[*][b]Check your progress.[/b] Click Cut/fill on the toolbar to see cut in red and fill in blue. In Quantities, COMPLETE shows the percentage within your grade tolerance.[/*]
-[*]CHECK DESIGN now flags banks over 10%. Several settings now have toggles or dropdowns.[/*]
+[*][b]Set the bank on each bend.[/b] Select a bend on the map, type 0 to 30 in BANK % and press Enter. The buttons and shortcuts adjust the bank by half a percentage point. CHECK DESIGN flags banks over 10% for review.[/*]
+[*][b]Round off crests and dips.[/b] Experimental grade smoothing eases the change between slopes on straight and curved roads. It affects grade hold and the grid while leaving stick heights and pads alone.[/*]
+[*][b]Preview a pad corner.[/b] Move the cursor to see how much to cut or fill before placing the next corner.[/*]
+[*][b]Read ramp grades in the direction you marked.[/b] Swap the two marks to reverse the grade sign. The finished heights stay the same.[/*]
+[*][b]Switch quantities views.[/b] With Quantities on, press Ctrl+Shift+B to switch between the summary and the detailed slip.[/*]
 [/list]
-The [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html]illustrated guide[/url] now walks you through surveying and map editing. Video walkthroughs are in progress.
+The [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html]illustrated guide[/url] shows how to set bend banking, read grade transitions and check a pad corner at Flower Hill.
 
 [size=4][b]Quick start[/b][/size]
 Turn on Num Lock and load a site. Press [b]Ctrl+M[/b], open [b]DRAW > NEW ROAD[/b] and click to place points. Press Enter to finish. Open PROFILE to compare your road with the ground.
 [list]
 [*][b]Ctrl+Z / Ctrl+Y[/b]    Undo / redo a stick edit[/*]
 [*][b]Ctrl+O / Ctrl+U[/b]    Toggle the 3D overlay / survey HUD[/*]
-[*][b]Ctrl+B[/b]    Check earthwork quantities[/*]
+[*][b]Ctrl+B[/b]    Toggle earthwork quantities[/*]
 [*][b]Ctrl+E / Ctrl+J[/b]    Export / import a design[/*]
 [*][b]Ctrl+G[/b]    Manage multiplayer permissions[/*]
 [*][b]Mouse 4[/b]    Aim at a stick on foot and tap to select or hold for the radial menu[/*]
@@ -33,6 +33,8 @@ Use Ctrl+click to select several sticks or Shift+drag on empty map space to draw
 
 [size=4][b]Design roads and banked turns[/b][/size]
 Create parallel roads with offsets, adjust individual curve radii and transition smoothly into banked turns. Set banking manually or let the mod calculate it from your design speed. Use Ctrl+Shift+click to mark ramp endpoints.
+
+Grade smoothing requires live sticks, road curves and blade following. It defaults to a 30 m vertical radius and a maximum transition length of 6 m. Set either value to zero to turn smoothing off.
 
 Compare original ground, current ground and design elevations in PROFILE. Run CHECK DESIGN before digging. Place sticks along curves or convert a banked road into ordinary grade sticks.
 
@@ -61,7 +63,7 @@ If you prefer an extracted installation, unzip into the main game directory. Kee
 [b]Updating from 0.8.0 or older?[/b] Extract into the main game directory over your existing installation. Leave the old folder in place so the mod can migrate your files on first launch. Settings and designs live separately in [b]mod_configs[/b].
 
 [size=4][b]Experimental features and known limitations[/b][/size]
-Back up your save before trying experimental features. Closed-loop roads, banked curves, blade following, bank conversion and multiplayer permissions are still being tested. Automatic banking and vehicle speed estimates are approximate. Compatibility with other grading mods is still being evaluated.
+Back up your save before trying experimental features. Closed-loop roads, banked curves, grade smoothing, blade following, bank conversion and multiplayer permissions are still being tested. Automatic banking and vehicle speed estimates are approximate. Compatibility with other grading mods is still being evaluated.
 
 [b]Undo does not cover curve radius, banking or loop changes.[/b]
 

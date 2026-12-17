@@ -75,7 +75,7 @@ The other recent pasted images are Nexus, usage pages or Explorer windows. None 
 
 **Retakes caused by work in progress (2026-12-16):**
 - The *Add Map Cut Fill and Redo Shortcut* thread adds a Cut/fill button to the main map bar. After it merges, retake #4 `map_overview.jpg` and any crop that includes the bar.
-- The same thread adds a `redo edit` key (default Ctrl+Y). Retake #14/#20 `key_card.png` after it merges.
+- The merged key card in e133de1 shows both Ctrl+Z and Ctrl+Y (#14/#20).
 - The *Snap Selected Points to Ground Elevation* thread adds snap-to-ground for selected sticks. Capture it in `multi_select.jpg` or add a new section 5 shot showing selected sticks before and after.
 
 ## How-to screenshots for 0.9.0
@@ -101,15 +101,15 @@ Use F8 and keep the original dump ID with each image. Crop the debug banner befo
 
 | Session | Guide images and acceptance criteria | Checks |
 |---|---|---|
-| Map basics | Replace #4 overview with the current toolbar, legend and status bar visible. Capture #5 in DRAW > EDIT and check the #6 card crop. Take #12 on the same bend and #13 with FILE > IMPORT open. | DD-1 to DD-3, MW-4 to MW-6 |
+| Map basics | Replace #4 overview with the current toolbar, legend and status bar visible. Capture #5 in DRAW > EDIT and retake #6 with grade warnings. Capture #13 with FILE > IMPORT open. | DD-1 to DD-3, MW-4 to MW-6 |
 | Road and grading | Replace #10 with curved cut/fill bands. Reuse the scene for #16 bank diagram, #36 ramp range, #40 bank tint and #41?42 vehicle and grades. Keep #38?39 at identical camera position. | DD-4, RR2?3, SE1?4, VM6?10 |
-| HUD and controls | Refresh #3 without a mismatch warning and #14/#20 with default bindings. Check text at guide size. | W1G-03 |
+| HUD and controls | Refresh #3 without a mismatch warning. The default key card is complete. Test rebinding separately. | W1G-03, RF-4 |
 | New walkthroughs | For section 5 recapture `road_profile.jpg` with a selected marker and three lines, then `check_design.png` with a finding and its selected sticks. For section 6 capture `remaining_work.png` with original and remaining totals after grading. | W3O-01?02, W3C-01?02, QTY-1?2 |
 
 The 2026-12-15 search covered 194 captures through 07:33, before the toolbar fixes.
 Plan fresh map shots even when the matcher says Strong. It found only partial matches for
 #18, #31, #39 and #41, and no #38 before frame. Capture both halves of the snap again.
-Review the #3 and #20 candidates against the current HUD and bindings before retaking them.
+Review #3 against the current HUD before retaking it.
 
 The walkthrough filenames are suggestions. Add guide links only after reviewing the images.
 Keep optional shots #37, #43 and #44 for the end of the session.
@@ -152,15 +152,15 @@ way to take the rest: set the scene, press F8, and note which shot it is.
 | [ ] | 3 | survey_slip.png | done, **retake** (R4) | 220802 | slip with CUT 0.15 and GAME / MOD row (purple mismatch row looks like a bug) |
 | [ ] | 4 | map_overview.jpg | taken 2026-12-16, not signed off | Dec 16 t1101 | Current toolbar, EDIT and Vehicle off. Retake with one colour hidden and no selection. |
 | [ ] | 5 | map_edit.jpg | taken 2026-12-16, not signed off | video t324 | DRAW: EDIT row, R3 bend card with RADIUS/BANK and RAMP FROM HERE/TO HERE, rings and footer hint. |
-| [ ] | 6 | map_stick_card.png | done (check) | 221021 | card crop only, probably still fine; retake with R1 if the card changed. Was: R3 card with CUT on ground and original |
+| [ ] | 6 | map_stick_card.png | **retake** (#34) | 221021 | R3 shows -16.9% and +16.9% without grade warnings. Capture with Grades on. |
 | [ ] | 7 | world_overlay.jpg | done, **weak** | 223225 | marketing: cluttered, has a `does not fit` warning; guide-only, retake optional (R5). Was: bright daylight on-foot view; multiple colours, posts, stick heights, leg lengths/slopes, circled K5, curve rings |
 | [x] | 8 | world_overlay_machine.jpg | done | 220652 | in the loader, red pyramid pad, slip CUT 0.67 (mode everything, not focus) |
 | [x] | 9 | volumes_slip.png | done | 222535 | slip with ORIGINAL / CAPTURED and CUT 231 m³ / FILL 187 m³ / NET +44 m³ spare |
 | [ ] | 10 | map_cutfill_tint.jpg | kept; new capture not signed off | 222535 | `map_cutfill_curved.jpg` taken 2026-12-16 (video t324 crop), not signed off: tint follows the curved road and side slopes; undug. |
 | [x] | 11 | road_curves_world.jpg | done | 223649 | bend stick K2 (Black road 2/5) selected; slip shows BEND 41.3° R 15.0 and T/L T 5.7 L 10.8, yellow curve arc and numbered rings visible |
-| [ ] | 12 | road_curves_map.jpg | taken 2026-12-16, not signed off | F8 dump 231027_t5061 | Native 2560 crop: S-curve PC, PT/PC, PT, rings 1-11, no card. |
+| [x] | 12 | road_curves_map.jpg | reviewed | F8 dump 231027_t5061 | S-curve with PC, PT/PC, PT and numbered rings. No old toolbar or card in frame. |
 | [ ] | 13 | map_import_list.jpg | **retake** (R1) | 222605 | old toolbar (IMPORT now under FILE); 0.8.1 moved `import\` to `mod_configs\survey_design\`. Was: IMPORT panel with 4 files (same terrain + older files) and PLANT buttons |
-| [ ] | 14 | key_card.png | taken 2026-12-16, not signed off | video t40 | Default bindings including Ctrl+Num4/6/9/3 and Num+; cropped above footer note, which wrapped mid-word in that build. |
+| [x] | 14 | key_card.png | reviewed | e133de1 | Both columns and the complete footer are legible. See #20. |
 
 Do not use dump 221012: the ADD TO list there shows a Dear ImGui "Missing PopFont()" error (bug being fixed).
 Hide the game's job note (top right) if you can; the Balance and control hints are fine.
@@ -275,7 +275,7 @@ text in frame, an F8 dump per shot (note which shot it is). After a retake: keep
 
 **A. Retakes: the UI changed since they were taken**
 - [ ] **now — R1a map shots with the grouped toolbar** that 0.8.2 leaves alone: #10 `map_cutfill_tint.jpg` (see R2),
-  #12 `road_curves_map.jpg`, #13 `map_import_list.jpg`. Show the current drop-down toolbar.
+  #13 `map_import_list.jpg`. Show the current drop-down toolbar. #12 passed crop review.
   (0.8.2 adds SHOW buttons too, so crop the toolbar off #12 / #13 where the shot does not need it.)
 - [ ] **now — R2 `map_cutfill_tint.jpg`** with curved tint + side slopes: Cut / fill on, a curved (unbanked, or
   wait for 0.8.2 if banked) road on a side hill so the tint bends with the arc and the 2:1 slopes daylight past the
@@ -284,7 +284,7 @@ text in frame, an F8 dump per shot (note which shot it is). After a retake: keep
   curves off).
 - [ ] **0.8.2 — R1b** #4 `map_overview.jpg`, #5 `map_edit.jpg` (= 0.8.2 rows 31, 32); re-check #6 `map_stick_card.png`
   (row 34).
-- [ ] **0.8.2 — R3 `key_card.png`** (= #20): two columns, `Num+`, `Ctrl+Num9/3`, `Ctrl+Num6`, `Ctrl+Num4`.
+- [x] **0.8.2 — R3 `key_card.png`** (= #20): two columns, `Num+`, `Ctrl+Num9/3`, `Ctrl+Num6`, `Ctrl+Num4`.
 
 **B. Retakes: Nexus gallery quality**
 - [ ] **0.8.2 — H1 clean hero / main image** (= 0.8.2 rows 26-30: `hero_main`, `hero_thumb`, `header_banner`,
@@ -296,7 +296,7 @@ text in frame, an F8 dump per shot (note which shot it is). After a retake: keep
   warnings, no leg over 10 % (0.8.2 colours those amber). Low priority: the Nexus gallery no longer uses them.
 
 **C. New shots still missing**
-- [ ] **now** #17 `bank_slip_readout.png` — slip on a banked bend: BEND, BANK, CROSS (+ an `R below min` variant).
+- [x] #17 The guide uses the full slip in `bank_world_30.jpg`. A minimum-radius warning remains optional.
   Slip only, so the ribbon colour does not matter; crop the world off.
 - [ ] **now** **N1 `curves_inactive_slip.png`** (new) — slip crop with the amber `CURVES: NOT IN EFFECT` + reason,
   for GUIDE §7.4 (the green one is in H1).
@@ -346,10 +346,10 @@ These shots and F8 debug dumps cover the features added after the initial `v0.6.
 |:----:|---|---|---|---|---|
 | [x] | 15 | `images/bank_curve_world.jpg` | **done** (dump 070112) | §7.2 Banked curves (world) | Daylight view of a banked road bend (`Ctrl+Num9` to 4–8 %) in **Focus** mode (`Ctrl+I`). Must show the two elevated/depressed road edges, grey-to-orange cross-bars, `level` / `full bank` station labels, and `bank X% R Y high side ->` mid-curve. Save the F8 dump + `modloader.log`. Out of date with features-0.9 (#11 cut / fill colours): retake, see row 25. |
 | [ ] | 16 | `images/bank_diagram_map.png` | **todo** | §7.2 Banked curves (map) | Site map (`Ctrl+M`) zoomed to a banked curve (or S-curve) with the **Bank diagram** toolbar button active so the **SUPERELEVATION** panel is visible alongside the banked road edges in plan (showing left/right edge lines, PC/PT yellow band, `lvl`/`full` markers, and `you X%` line). |
-| [ ] | 17 | `images/bank_slip_readout.png` | **todo** | §7.2 Banked curves (slip) | Tight crop of the **SURVEY** slip while standing on a banked curve with the bend stick selected: shows `BEND`, `BANK` (e.g. `6.0% set` or `4.5% auto` + `outside +18 cm at 6 m`), and `CROSS` (e.g. `6.0% up NE`). Bonus: capture one with an `R below min for X km/h` warning if testing `design speed kmh`. |
+| [x] | 17 | `images/bank_world_30.jpg` | **done** | §7.2 Banked curves (slip) | The guide uses the wider world view in place of a separate crop. Red 5 shows BEND 18.3°, BANK 30.0% set, outside +90.0 cm at 6 m and CROSS 30.0% up N. |
 | [ ] | 18 | `images/bank_bake_pad.png` | **todo** | §7.3 Baking to pad sticks | After pressing `Ctrl+Num6` on a banked road: world or map view showing the newly baked pad colour's triangulated stick surface (and the toast/message showing stick count), ready for native grading. Save the F8 dump + `modloader.log` (`bake ...` line). |
 | [x] | 19 | `images/blades_follow_curves.jpg` | **done** (dump 070309) | §7.4 Blades follow curves | Grader or dozer on a curved/banked road with `Num+` (`blades follow curves = on`) active and Hold grade engaged, showing the cab target line / grade grid following the curve and the slip's `GAME / MOD` row agreeing. Save the F8 dump + `modloader.log` (6× `blades follow curves: ... hooked` lines). |
-| [ ] | 20 | `images/key_card.png` *(refresh)* | taken 2026-12-16 (video t40), not signed off; footer cropped (wrapped mid-word) | §10.2 Keys | Re-capture the `Num.` key card with default bindings so the new `bend bank +0.5 %` (`Ctrl+Num9`), `bend bank -0.5 %` (`Ctrl+Num3`), `bake banked road to a pad` (`Ctrl+Num6`), and `blades follow curves` (`Num+`) rows appear. **features-0.9:** also `snap to edge` (`Ctrl+Num4`) and the new wording of `grade road` (`Num/`, ramp between marks) and `undo edit` (`Ctrl+Z`) and `redo edit` (`Ctrl+Y`). |
+| [x] | 20 | `images/key_card.png` | **done** (e133de1) | §10.2 Keys | Ctrl+Num9/3, Ctrl+Num6, Num+, Ctrl+Num4, ramp the road (Num/), undo (Ctrl+Z) and redo (Ctrl+Y) match the default card. |
 | [ ] | 21 | `images/mp_group_owners.png` | **todo** | §9 Multiplayer group owners | `Ctrl+G` **GROUP OWNERS** panel open showing `Checking: on` and a mix of `All`, `Host`, and player-number assignments. |
 | [ ] | 22 | `images/c3d_import_surface.png` | **todo** | §11.3 Civil 3D import | Civil 3D screenshot showing a Dirt Town `_original_ground.xml` or `.asc` DEM surface imported in plan/3D view. |
 | [ ] | 23 | `images/c3d_feature_lines.png` | **todo** | §11.4 Naming feature lines | Civil 3D Toolspace / Feature Line Properties showing properly named Site Feature Lines (`GreenPad`, `BlackRoad`) ready for `Output > Export to LandXML`. |
@@ -397,7 +397,7 @@ GUIDE / index.html / Nexus links keep working; after a retake update its `[[imag
 | 31 | `images/map_overview.jpg` *(retake)* | Dec 16 t1101, Vehicle off, still need one hidden colour | §5 The map | The toolbar now has **Vehicle** and **Grades** in `LAYERS v` and a `Ramp v` menu after `Draw v` (0.8.3 one-row toolbar). Retake as shot 4 (EDIT off, legend with one `(hidden)` colour, Fit design), Vehicle and Grades off so the picture stays about the basics. |
 | 32 | `images/map_edit.jpg` *(retake)* | taken 2026-12-16 (video t324), not signed off | §5 Editing on the map | The `Ramp v` menu (Ramp from / Ramp to / Clear) sits after `Draw v`. Retake as shot 5 with `DRAW > EDIT` on and a road stick selected so Ramp from / Ramp to are active (not greyed). |
 | 33 | `images/map_cutfill_tint.jpg` *(check)* | **todo**; `map_cutfill_curved.jpg` taken 2026-12-16 (video t324), not signed off; undug | §6 Seeing cut and fill on the map | Shows the toolbar with the EDIT row on: retake only if the `LAYERS v` / `Ramp v` buttons show in the crop. Otherwise tick it as still right in the sign-off. |
-| 34 | `images/map_stick_card.png` *(check)* | **todo** | §5 The selected-stick card | The card gained a VEHICLE row on bends and RISKY / TOO STEEP on TO PREV / TO NEXT (#12). If R3 is a bend or a leg is over 10 %, retake (a bend that fits the vehicle: no VEHICLE warning, or "widen x m" is fine). |
+| 34 | `images/map_stick_card.png` *(check)* | **retake** (both legs 16.9%) | §5 The selected-stick card | The card gained a VEHICLE row on bends and RISKY / TOO STEEP on TO PREV / TO NEXT (#12). If R3 is a bend or a leg is over 10 %, retake (a bend that fits the vehicle: no VEHICLE warning, or "widen x m" is fine). |
 | 35 | `images/gallery_pad_slope_cut.jpg` *(check)* | **todo** | §5 How pads take their shape / Nexus gallery | Its `-12%` leg label would now be amber with "RISKY" in the world (#12 grade colours, over `grade ok percent` 10). Retake or caption it; check `world_overlay.jpg` for legs over 10 % too. |
 
 Not affected: `road_curves_world.jpg`, `road_curves_map.jpg` (no bank, no toolbar change in frame: check the map one's

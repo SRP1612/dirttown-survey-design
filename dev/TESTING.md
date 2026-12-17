@@ -19,10 +19,15 @@ up to 0.8.0 they were in `mods\survey_design\sites\`).
 - [-] PK93-1. Load the packaged build on a Flower Hill 3 copy. Enter 12.75% on yellow, step to 13.25%, check the 30% limit and reload. waived: Owner deferred manual checks for 0.9.3.
 - [-] PK93-2. Create a crest and dip on green. Compare hold and grid with smoothing on and off, then repeat on a bend with Nearest. waived: Owner deferred manual checks for 0.9.3.
 
+### Screenshot evidence reviewed December 16
+
+- PK93-1 and S8. [Bank entry](../docs/images/bank_entry.png) shows Red 5 at 12.75% with a 12.8% map label. [The map](../docs/images/bank_limit.png) and [the slip](../docs/images/bank_world_30.jpg) agree at 30%, with CROSS up N and a 90 cm rise at 6 m width. Still verify the Yellow half-step, limit enforcement, runoff and persistence after restart.
+- PK93-2. [Grade settings](../docs/images/grade_transition.png) shows 30 m and 6 m with the radius tooltip. Hold and grid comparisons on the straight and bend remain unverified.
+
 ## Release 0.9.2 check
 
 Use a fresh launch with the DLL from `dist/survey_design-0.9.2.zip` and a disposable save. Record the package hash,
-game build, session and capture numbers. All three checks need fresh evidence.
+game build, session and capture numbers. The packaged run below covers all three checks.
 
 - [x] PK-1. Confirm the loader reports 0.9.2 on the supported build with no new errors. Open the slip and map, select a road stick and open PROFILE. Its marker selects the matching stick.
 - [x] PK-2. On sloping ground preview a LEVEL rectangle at a cut corner and a LEVEL freeform pad at a fill corner. Each preview must name the right direction and agree with the planted corner within one 0.02 m step. Undo each pad in one step.
@@ -1180,9 +1185,8 @@ From [REVIEW_W6.md](REVIEW_W6.md) and [RELEASE_VERIFY_6.6D.md](RELEASE_VERIFY_6.
       (its `_locks.txt` is written) and make a loop road. Then join the host on that map as a guest: no colour shows
       LOCKED on the guest's map until the guest locks one, and after 10 s and a host save the guest's own
       `<save>_locks.txt` and `<save>_loops.txt` are unchanged (time and size).
-- [ ] RF-4. **Key card lists the mouse and Ctrl+G.** Press Num. : the right column has a PICKING group with select
-      (hold: radial menu) Mouse4, cycle sticks Shift+Mouse4 and clear Mouse5, and OTHER lists group owners Ctrl+G;
-      rebind one in `survey_design.ini` and the card shows the new key. The card fits on screen at 1080p.
+- [x] RF-4a. [Default key card](../docs/images/key_card.png) (e133de1). PICKING lists Mouse4 for select and radial, Shift+Mouse4 for cycle and Mouse5 for clear. OTHER lists Ctrl+G for group owners.
+- [ ] RF-4. Rebind one of those actions in `survey_design.ini`, press Num. and verify the changed key and full card fit on screen at 1080p.
 
 ## Wave 7: design manager (branch `w7/design-manager`; built + rig-tested)
 

@@ -1,0 +1,14 @@
+- Set each bend's bank from 0 to 30%. Select a bend, type the value in BANK % and press Enter. Buttons and shortcuts adjust it by 0.5 percentage points.
+- Experimental grade smoothing rounds crests and dips on straight and curved roads for grade hold and the grid. Stick heights and pads stay unchanged.
+- Smoothing requires live sticks, road curves and blade following. The default vertical radius is 30 m and the maximum transition length is 6 m. Set either to zero to disable it.
+- F8 diagnostics now show more detail about how Nearest chooses a road.
+- The illustrated guide now shows bend banking and grade transitions.
+
+Also included from 0.9.2
+- Pad previews compare the proposed corner height with the ground under the cursor so you can see cut or fill before placing the corner.
+- Ramp grades now run from the first marked stick to the second. Reversing the marks flips the sign and preserves the finished heights.
+- Press Ctrl+Shift+B with Quantities on to switch between the summary and detailed slip. Bank edge heights now show tenths of a centimetre.
+- Disabled map buttons are easier to spot, tooltips keep words together and locked colours have an Unlock command.
+- New Flower Hill examples cover colour selection, pad corners, grade warnings and side slopes.
+
+In-game checks for the packaged 0.9.2 and 0.9.3 builds are still pending.

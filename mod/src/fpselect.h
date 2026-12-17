@@ -56,21 +56,30 @@ inline bool Enabled(bool map, bool panel, bool mouse, bool typing, bool open) {
 inline Ref Target(const std::vector<Candidate>& c, Ref current, bool moved, bool cycle, bool open) {
     return open ? current : cycle ? Cycle(c, current) : Keep(c, current, moved);
 }
-enum class Gesture { None, Tap, Open, Pick, Cancel };
+enum class Gesture { None, Tap, Open, Step, Pick, Cancel };
 struct Hold {
-    bool down = false, open = false;
+    bool down = false, open = false, clicked = false, dismissed = false;
     double started = 0;
-    Gesture Update(bool held, double now, double threshold, bool enabled = true, bool sector = false) {
+    Gesture Update(bool held, double now, double threshold, bool enabled = true, int sector = -1, bool click = false) {
+        if (dismissed) { dismissed = held; return Gesture::None; }
         if (!enabled || !std::isfinite(now)) {
             const bool was = down; down = open = false;
             return was ? Gesture::Cancel : Gesture::None;
         }
         threshold = std::isfinite(threshold) ? std::max(0.0, threshold) : 0.25;
-        if (held && !down) { down = true; open = false; started = now; }
+        if (held && !down) { down = true; open = clicked = false; started = now; }
         if (down && held && !open && now - started >= threshold) { open = true; return Gesture::Open; }
+        if (open && click) {
+            clicked = true;
+            // Raise, Lower, Radius and Bank can step repeatedly on the same stick.
+            if (held && sector >= 0 && sector < 4) return Gesture::Step;
+            down = open = false;
+            dismissed = held;
+            return sector >= 0 ? Gesture::Pick : Gesture::Cancel;
+        }
         if (down && !held) {
             const bool wasOpen = open; down = open = false;
-            if (wasOpen) return sector ? Gesture::Pick : Gesture::Cancel;
+            if (wasOpen) return !clicked && sector >= 0 ? Gesture::Pick : Gesture::Cancel;
             return now - started < threshold ? Gesture::Tap : Gesture::Cancel;
         }
         return Gesture::None;

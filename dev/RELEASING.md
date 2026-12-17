@@ -1,12 +1,22 @@
 # Releasing: GitHub `main` vs. Nexus
 
 Nexus (mod 397) is updated only after a decent batch of changes has built up. In between, GitHub `main` is the
-work in progress. Every Nexus update is a numbered release, and GitHub ships that same zip at the same time.
+work in progress. Each new Nexus mod build gets a numbered release, and GitHub ships that same zip at the same time.
+
+## Documentation and screenshot updates
+
+When only documentation, screenshots or both change, keep the current version. No new changelog section,
+build, packaging, playtest, full release gate, sign-off or release tag is required.
+
+Review the changed content for accuracy, check affected links and preview changed pages or images with
+their captions. Keep the image entries in `dev/release_gate.toml` current for `docs/images`.
+
+If the update also changes the mod or tools, follow the normal rules below for those changes.
 
 ## Between Nexus updates
 
 - Push to `main` freely. Players download from Nexus and from GitHub **Releases**, never from `main`.
-- **Patch numbers for development builds.** The first player-visible change after a push bumps the patch number
+- **Patch numbers for development builds.** The first player-visible mod change after a push bumps the patch number
   (0.7.0 -> 0.7.1 -> 0.7.2), in both `mod/mod.toml` and `kModVersion` in `mod/src/survey_design.cpp`. Every pushed build
   then has its own number for bug reports and exported files. Don't tag these builds: tags mean releases.
 - `CHANGELOG.md` gets a section per patch, headed `## 0.7.1 (GitHub main only, not on Nexus yet)`. Add a line for
@@ -15,7 +25,7 @@ work in progress. Every Nexus update is a numbered release, and GitHub ships tha
 - Optional, for testers: a GitHub **pre-release** of a patch build (tag e.g. `v0.7.3-beta`). GitHub doesn't mark it
   "Latest", so most visitors still get the stable version. Don't upload it to Nexus.
 
-## Cutting a release (when Nexus gets an update)
+## Cutting a release (when Nexus gets a new build)
 
 1. Pick the release number: the next minor (0.8.0) when the batch adds features, or keep the current patch
    number when it is only fixes. Set it in `mod.toml` and `kModVersion` (and the README / GUIDE version lines). In
