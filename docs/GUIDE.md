@@ -184,12 +184,12 @@ On road bends the block also shows **BEND** and **T / L**, and on banked roads *
 
 ### Other rows
 
-- **S&D Contour Tracking:** a status circle below the compass shows whether blade contour tracking is active: **green (`ON`)** when following curved/banked roads, **orange (`OFF`)** when inactive or no curved road is present, and **red (`OFF PLANE`)** only when on and an active blade contour hold deviates by more than 15 cm.
+- **STD Contour Tracking:** a status circle below the compass shows whether contour tracking is active: **green (`ON`)** when following curved/banked roads with auto-shoulders, **orange (`IN-GAME` / `OFF`)** when switched to in-game stick tracking (`Num+` or click) or no curved road is present, and **red (`OFF PLANE`)** when an active contour hold deviates beyond `off plane tolerance m` (default 0.15 m).
 - **`[+] MORE POINT INFO` / `[-] LESS POINT INFO`:** click to expand or collapse extra details for the selected stick (coordinates `PT E` / `PT N`, bend angle and radius, curve `T` / `L`, and bank/edge rise) while keeping the default slip compact.
 - **ORIGINAL CUT / ORIGINAL FILL / ORIGINAL NET**, and then **REMAINING** and **COMPLETE**: earthwork volumes, after you press **Ctrl+B** (Section 6).
 - **WORLD:** the overlay detail mode (Section 4), plus `World overlay: see-through` when depth testing is toggled off with **Ctrl+Shift+O**. `WORLD: no camera yet` means the mod is still looking for the game's camera; look around and wait a few seconds.
 
-![The compact 0.9.3.3 survey slip with green S&D Contour Tracking ON and the collapsible MORE POINT INFO section expanded](images/survey_slip_contour_info.png)
+![The compact 0.9.3.3 survey slip with green STD Contour Tracking ON and the collapsible MORE POINT INFO section expanded](images/survey_slip_contour_info.png)
 
 Until you first open the map each launch, the slip shows hints for the map and keys. It also warns if Num Lock is off and an active binding needs it.
 
@@ -369,7 +369,7 @@ To raise this road without moving the Blue pad, choose **Select all 6 sticks (ed
 
 ### The selected-stick card (top right)
 
-![The selected-stick card for a road stick](images/map_stick_card.png)
+![The selected-stick card for road stick B2 showing TO PREV +23.1% TOO STEEP, haul-truck widening note, RADIUS, BANK %, Smooth Bank Entry and GRADE BREAK controls](images/map_stick_card.png)
 
 The card shows the stick's tag, **E** / **N**, **MARK** (its height), and the **GROUND** and **ORIGINAL** heights with cut or fill. For a pad stick it says whether it is on the outline or inside. For a road stick it shows the length and slope **TO PREV** and **TO NEXT**, and any note about the bend.
 
@@ -381,7 +381,7 @@ or how much wider the road should be for its rear wheels (`widen 0.3 m for the h
 
 Click **EDIT**. Editing needs `stakeout from = sticks`. Changes go through the game's own stick tool, so the game's ghost lines update at once.
 
-![The map in EDIT mode: the EDIT row, a road with curve rings and cut/fill tint, and the card for a bend stick with its height, RADIUS, BANK and RAMP buttons](images/map_edit.jpg)
+![The map in EDIT mode: the EDIT row, curved Blue and Red roads with teal vertical transitions, and the B2 bend card with height, RADIUS, BANK %, Smooth Bank Entry, GRADE BREAK and RAMP buttons](images/map_edit.jpg)
 
 | To do this | Do this |
 |---|---|
@@ -503,11 +503,11 @@ Click the planted corner furthest downhill. Compare **MARK** with **GROUND** to 
 | Short road | A road with one stick, or under 2 m long end to end |
 | Small pad | A pad with fewer than 3 sticks |
 | Grades | A leg over `grade ok percent` (advisory) or `grade max percent` (warning) |
-| High bank | A bend banked over 10 % (advisory); the bank cap is 30 % |
+| High bank | A bend banked over 10 % (advisory); the bank cap is 84 % (~40°) |
 
-![CHECK DESIGN flags the 15.7% grade between B6 and B7 and lists a separate bank advisory for B8.](images/check_design.png)
+![CHECK DESIGN flags steep grades on Red and Blue roads, a 0.78 m join height mismatch where Blue stick 4 meets the Red road, and separate bank advisories for Red sticks 3 and 4.](images/check_design.png)
 
-Click the **warning** to inspect the slope between B6 and B7. Click the **advisory** to check B8’s bank. Changing the bank at B8 will leave the steep leg between B6 and B7 unchanged.
+Click a **warning** to jump to a steep leg or a mismatched road join. Click an **advisory** to inspect a steep OK-band leg or a high bank. Changing a bend's bank leaves the grade warnings on other legs unchanged.
 
 ![The selected warning covers R3 to R4 at 15.2%. The advisory covers the next leg from R4 to R5 at 13.6%.](images/grade_findings.png)
 
@@ -772,9 +772,9 @@ With quantities on, press **Ctrl+Shift+B** to switch the survey slip between the
 4. Turn on **UNFINISHED** to locate patches outside tolerance. Use **LAYERS v > Cut / fill** with **vs now** to see which need cutting and which need filling. Check **HERE** on the ground before digging.
 5. After another pass, choose **Refresh quantities** again. Keep the same tolerance when comparing passes. If the design changed, the mod measures both original and remaining work again.
 
-![QUANTITIES open with Unfinished, Tolerance and Refresh quantities above the selected Blue pad stick B6](images/quantities_menu.jpg)
+![QUANTITIES open with Unfinished, default 3 cm Tolerance, Refresh quantities, and live site original, remaining and completion totals](images/quantities_menu.jpg)
 
-The example has been stepped up to **38 cm**. At that setting a spot 10 cm high counts towards **COMPLETE**. At 3 cm it still needs work. Some ground can already be within tolerance before you dig. **Missing** reports gaps in ground readings separately.
+At the default **3 cm** tolerance, ground within 3 cm of design counts towards **COMPLETE**. Stepping the tolerance up counts wider tolerances as complete. Some ground can already be within tolerance before you dig. **Missing** reports gaps in ground readings separately.
 
 ![After a pass, 1.7% of the measured area is within tolerance. The remaining work is 8,272 m³ of cut and 3,971 m³ of fill.](images/remaining_work.png)
 
@@ -800,7 +800,7 @@ Move the pointer from the road across the lighter band beside it. **DESIGN** giv
 
 ![Close view of the map's cut/fill tint and C/F lines, with the bold zero line](images/map_cutfill_tint.jpg)
 
-![The cut/fill tint on a curved road before any digging: the tint follows the arcs and the side slopes fan out at the bends](images/map_cutfill_curved.jpg)
+![Cut/fill tint on curved roads and pads: red marks cut and blue marks fill along the curved Blue and Red roads, Pink pad and Purple pad, with teal vertical transitions](images/map_cutfill_curved.jpg)
 
 ---
 
@@ -953,12 +953,9 @@ colour and any curve-stick colour count towards the game's limit of **256 sticks
 A banked curve tilts the road across: the **outside of the curve is higher** than the inside by the bank
 percentage of the distance from the centreline (4 % = 4 cm per metre). Straights stay level across.
 
-![A D11 working an 11 % banked bend (R 39): the orange edge ribbon with cross-bars, full bank label, numbered curve rings, and the slip's CROSS row reading 11.0% up NW](images/bank_curve_world.jpg)
+![A D11 carving a 45 % banked bend: depth-tested cut/fill edge ribbon, full bank label, cyan V-trans 3.1 m vertical transition, and the compact slip showing S&D Contour Tracking ON and CROSS 42.7% up SE](images/bank_curve_world.jpg)
 
-*Flower Hill, red road R1-R2-R3. The bend asked for R 50 but the legs only allow 38.6 m, so the label explains it
-and the curve is fitted at the most that fits (orange = reduced). The ribbon's outside edge (right) stands higher;
-the slip shows the cut left at the blade and the 11 % cross-slope where the machine stands. The picture shows the
-ribbon's older orange colours: it is now coloured by cut and fill (below).*
+*Flower Hill, red road R1–R3. The ribbon is coloured by cut and fill (red = cut, blue = fill, green = on grade) and depth-tested behind terrain and the machine; the compact slip shows `S&D Contour Tracking ON`, the cut remaining at the machine, and the live cross-slope (`CROSS 42.7% up SE`).*
 
 #### Where a bend's bank comes from
 
@@ -1180,9 +1177,9 @@ To let the length vary with the slope, enter 0 to 200 m in **Vertical R (m)** an
 
 ![Roads and Banking settings with Grade radius at 30 m and Max grade length at 6 m. Hover over Grade radius for its range.](images/grade_transition.png)
 
-![FOLLOWING CURVES confirms the blade is tracking the curve. HERE reads ON GRADE and CROSS shows a 10% rise to the west.](images/curves_indicator_slip.png)
+![S&D Contour Tracking ON confirms the blade is tracking the curve. HERE reads ON GRADE and CROSS shows a 45.0% rise to the east.](images/curves_indicator_slip.png)
 
-![The D11 on grade on the banked bend with blades follow curves on: slip HERE ON GRADE, CROSS 11.0% up NW, and the game's Hold grade (AUTO, bottom left) engaged](images/blades_follow_curves.jpg)
+![The D11 following the 45% banked bend with S&D Contour Tracking ON, depth-tested green/blue/red cut/fill ribbon and bank 45% R 25 high side label](images/blades_follow_curves.jpg)
 
 **To use it:** press **Num+** (the slip says `on, N curved road colour(s)`), then engage the game's own **Hold grade**
 (**/**) on that colour. Num+ only changes what the hold follows; it does not engage the hold. For the bank, keep

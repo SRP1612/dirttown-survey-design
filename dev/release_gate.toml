@@ -109,12 +109,12 @@ build = "unknown"
 [[image]]
 file  = "docs/images/map_edit.jpg"
 shows = ["map", "toolbar", "edit", "add to"]
-build = "unknown"
+build = "25c710534b58"
 
 [[image]]
 file  = "docs/images/map_stick_card.png"
 shows = ["stick card", "selected-stick card", "card"]
-build = "unknown"
+build = "25c710534b58"
 
 [[image]]
 file  = "docs/images/world_overlay.jpg"

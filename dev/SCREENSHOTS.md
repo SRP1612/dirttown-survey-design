@@ -7,6 +7,25 @@ Save all captures in `docs\images\` (big full-screen shots as .jpg, quality 88) 
 - Ensure original ground is captured on the site so `ORIGINAL` / `CAPTURED` and `vs now / vs original` appear.
 - Keep `hud corner = top left` (default) so the screenshots match the guide text.
 
+## December 18, 2026 — 0.9.3.3 Bandicam recording & F8 dumps
+
+Captured on Dirt Town 0.2.0 (`25c710534b58` / `0.9.3.3`) from `bandicam 2026-12-18 13-28-27-367.mp4` (1920 × 1080, 27:16.12) and afternoon F8 dumps (`mark_74343324-20261218-13*.zip`, 2560 × 1440 `shot_ui.jpg`). Replaces the older Dec 14 orange-ribbon hero/bank shots and pre-0.9.3.3 map/slip shots.
+
+| Guide / Nexus image | Source | Crop / size | What is visible |
+|---|---|---|---|
+| `hero_main.jpg` | F8 `135758_t134287` | `(0, 52, 2292, 1341)` → `1920x1080` | Dozer grading 45% banked curve with depth-tested green/blue cut/fill shading, cyan `V-trans 2.2 m`, and compact 0.9.3.3 slip (`S&D Contour Tracking ON`, `HERE FILL 0.06`, `CROSS 45.0% up SE`, `[+] MORE POINT INFO`). |
+| `hero_thumb.jpg` | F8 `135816_t135357` | `(180, 160, 2292, 1269)` → `1200x630` | Same scene without UI slip for social preview (`og:image`). |
+| `header_banner.jpg` | F8 `135816_t135357` | `(260, 410, 2292, 918)` → `1920x480` | Wide UI-free banner of the dozer on the depth-tested banked curve. |
+| `header_1300x372.jpg` | F8 `135816_t135357` | `(240, 380, 2292, 967)` → `1300x372` | Nexus header at exact `1300x372`. |
+| `bank_curve_world.jpg` | F8 `134407_t89876` | `(0, 52, 2292, 1341)` → `1920x1080` | CAT D11 carving 45% banked bend with depth-tested cut/fill ribbon, `full bank`, cyan `V-trans 3.1 m`, `S&D Contour Tracking ON`, `CROSS 42.7% up SE`. |
+| `blades_follow_curves.jpg` | F8 `134419_t90589` | `(0, 52, 2292, 1341)` → `1920x1080` | CAT D11 on the 45% banked road (`bank 45% R 25 high side ->`) with green/blue/red cut/fill ribbon and `S&D Contour Tracking ON`. |
+| `curves_indicator_slip.png` | Video `t=1596` | `(12, 62, 274, 524)` | Compact 0.9.3.3 slip showing green `S&D Contour Tracking ON`, `HERE ON GRADE`, `CROSS 45.0% up E`, `[+] MORE POINT INFO`. |
+| `map_edit.jpg` | Video `t=522` | `(0, 54, 1920, 1020)` | 0.9.3.3 Map EDIT view with curved Blue/Red roads, teal vertical transitions (`V 3.5m`, `V 4.8m`), `B2 Blue road` stick card and edit controls. |
+| `map_stick_card.png` | Video `t=522` | `(1610, 178, 1916, 875)` | `B2 Blue road` selected-stick card (`TO PREV +23.1% TOO STEEP`, `VEHICLE widen 0.2 m`, `RADIUS`, `BANK %`, `SMOOTH BANK ENTRY: ON`, `GRADE BREAK`). |
+| `check_design.png` | Video `t=720` | `(0, 54, 960, 272)` | Unobscured `CHECK DESIGN` panel with 3 warnings (grades + 0.78 m join mismatch) and 3 advisories (grade + 45%/20% bank). |
+| `quantities_menu.jpg` | Video `t=690` | `(410, 54, 1326, 370)` | `QUANTITIES` dropdown at default `TOLERANCE: 3 CM` with live site original, remaining and completion totals. |
+| `map_cutfill_curved.jpg` | Video `t=702` | `(0, 54, 1920, 1020)` | 0.9.3.3 Cut/Fill tint across curved Red/Blue roads plus Pink and Purple pads. |
+
 ## Flower Hill solo session for the 0.9.2 guide
 
 Source files are `surveys/playtest/134419037145123511_42384/<entry>/shot_ui.jpg` from December 16, 2026. Each PNG preserves the source pixels inside the stated 2560 x 1440 frame crop. The recorded DLL was 0.9.1 dirty. These examples illustrate the workflow and do not sign off the patch. See [solo evidence](signoff/2026-12-16-solo.md) for open retests.
