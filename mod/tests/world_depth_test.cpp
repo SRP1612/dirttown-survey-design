@@ -202,6 +202,13 @@ int main() {
     g_controlledMock = uintptr_t(fakeWalker);
     assert(ActiveGradeOffset(&loader, uintptr_t(fakeSite.data())) == 0.0);
 
+    // staging3 (6b14b4017d86): grade offset shifted +0x30 to +0x608
+    alignas(16) unsigned char fakeMachine6b14[0x640]{};
+    float offset6b14 = 1.75f;
+    memcpy(fakeMachine6b14 + 0x608, &offset6b14, sizeof(float));
+    const dtg::Build* b6b14 = &dtg::kBuilds[7]; // 6b14b4017d86
+    assert(std::fabs(MachineGradeOffset(uintptr_t(fakeMachine6b14), b6b14) - 1.75) < 1e-6);
+
     puts("PASS world depth pipeline, bias, atlas caching, fallback, release and grade offset");
     return 0;
 }

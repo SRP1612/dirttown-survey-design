@@ -42,6 +42,7 @@ inline const Build kBuilds[] = {
     { "4b79ec0bbdee", 32819200, 0xC619F0, "c5d857e4448b81582c0000", 0x1A5F160, 0x1110, 0x15790, 0x15B7C, 0x15C34, 0x156C0 }, // kit_bring.cpp:146-159, kit.cpp:639-647
     { "3c3449b46d64", 33298944, 0xCBD8F0, "c5d857e4448b81582c0000", 0x1AC7760, 0x1110, 0x15110, 0x154EC, 0x155B4, 0x15040 }, // loader 4.0.0 k3c34
     { "25c710534b58", 33303552, 0xCBD930, "c5d857e4448b81582c0000", 0x1AC8320, 0x1110, 0x15110, 0x154EC, 0x155B4, 0x15040 }, // local loader port (research/port_tools)
+    { "6b14b4017d86", 34386712, 0xD42890, "c5e057db448b81a82c0000", 0x1BB0AE0, 0x1170, 0x154A0, 0x1589C, 0x15954, 0x153D0 }, // loader 4.0.6 kB6b1 (staging3 27489676)
 };
 using GroundFn = float (*)(uintptr_t site, float x, float z);   // kit_bring.cpp:367
 using RotFn = float* (*)(float* out, uintptr_t m);              // kit_bring.cpp:57: out = quaternion (x, y, z, w)
@@ -52,9 +53,12 @@ inline uint8_t* g_ib = nullptr;          // the game's image base: ml->game (sdk
 inline const Build* g_b = nullptr;
 inline GroundFn g_ground = nullptr;
 inline RotFn g_rot = nullptr;
-inline bool g_grid = false;              // DtMapRect verified (5c25, 25c7)
+inline bool g_grid = false;              // DtMapRect verified (5c25, 25c7, 6b14)
+inline uint32_t g_gridOff = 0x3990;      // site + this: terrain grid (5c25/25c7 0x3990, 6b14 0x39F0)
 inline uint32_t g_gridShift = 0;         // grid fields +0x18 on 25c7 (ground routine reads grid+0xC4 for the cell, not +0xAC)
-inline uint32_t g_renderCam = 0x35BA0;      // site + this: the render camera (5c25 0x35BA0, 25c7 0x34EC0)
+inline uint32_t g_renderCam = 0x35BA0;   // site + this: the render camera (5c25 0x35BA0, 25c7 0x34EC0, 6b14 0x356A0)
+inline uint32_t g_areasOff = 0x1610;     // stick object g -> areas offset (5c25/25c7 0x1610, 6b14 0x1650)
+inline uint32_t g_machShift = 0;         // machine grade-hold fields shift from 25c7 (6b14: +0x30)
 
 // kit_bring.cpp:163-170: the bytes at rva are `hex`
 inline bool Is(uint32_t rva, const char* hex) {
@@ -206,10 +210,19 @@ inline bool DtGameInit(const MLApi* ml, const char* mod) {
         g_grid = Is(g_b->ground + 0x0B, "c5fa1099543a0000") && Is(g_b->ground + 0xC4, "442b89643a0000") &&
                  Is(g_b->ground + 0xD8, "442b81683a0000") && Is(g_b->ground + 0xE4, "448b91443a0000") &&
                  Is(g_b->ground + 0xF0, "443b81483a0000") && Is(g_b->ground + 0x10F, "4c8d9190390000");
-        g_gridShift = 0x18;
+        g_gridOff = 0x3990; g_gridShift = 0x18;
+    }
+    if (g_ground && !strcmp(g_b->id, "6b14b4017d86")) {
+        // 6b14: ground tail-calls 0xD427C0, which reads grid at site+0x39F0 with unshifted field offsets (cell +0xAC, w +0x9C, h +0xA0, ox +0xBC, oz +0xC0)
+        g_grid = Is(0xD427C0 + 0x00, "c5fa10819c3a0000") && Is(0xD427C0 + 0x1A, "442b81b03a0000") &&
+                 Is(0xD427C0 + 0x2E, "442b89ac3a0000") && Is(0xD427C0 + 0x3A, "448b918c3a0000") &&
+                 Is(0xD427C0 + 0x46, "443981903a0000") && Is(0xD427C0 + 0x65, "4c8d91f0390000");
+        g_gridOff = 0x39F0; g_gridShift = 0;
+        g_areasOff = 0x1650; g_machShift = 0x30;
     }
     if (!strcmp(g_b->id, "5c25db8fe242")) g_gameCam = Is(0x89A6A7, "498d8424a05b0300");
     if (!strcmp(g_b->id, "25c710534b58")) { g_gameCam = Is(0x9097F6, "498d8424c04e0300"); g_renderCam = 0x34EC0; }
+    if (!strcmp(g_b->id, "6b14b4017d86")) { g_gameCam = Is(0x985AA3, "498d87a0560300"); g_renderCam = 0x356A0; }
     ml->Log(g_mod, "dt_game: game %s: ground height %s (game+0x%X), machine rotation %s, map rectangle %s, camera %s",
             g_b->id, g_ground ? "on" : "OFF (routine bytes differ)", g_b->ground, g_rot ? "on" : "off", g_grid ? "on" : "off", g_gameCam ? "the game's render camera" : "by search (on foot only)");
     return g_ground != nullptr;
@@ -263,7 +276,7 @@ inline bool DtHeading(uintptr_t site, float* deg) {
 struct DtMap { uint32_t w, h; int32_t ox, oz; float cell; double x0, z0, x1, z1; };
 inline bool DtMapRect(uintptr_t site, DtMap* out) {
     if (!dtg::g_grid || !site || !out) return false;
-    const uintptr_t g = site + 0x3990;
+    const uintptr_t g = site + dtg::g_gridOff;
     DtMap d{};
     const uint32_t k = dtg::g_gridShift;
     if (!dtg::Rd(g + k + 0x9C, &d.w) || !dtg::Rd(g + k + 0xA0, &d.h) || !dtg::Rd(g + k + 0xAC, &d.cell) ||

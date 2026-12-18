@@ -29,21 +29,22 @@ namespace mpown {
 struct Build {
     const char* id;
     uint32_t dispatchSite[2], dispatcher;   // the calls of the frame dispatcher, and it
+    const char* dispatchPat;                // dispatcher fn+0 prologue
     uint32_t moveArgs;                      // in the dispatcher: mov r13, rdx; mov r14, r8 (r14 = the peer)
     uint32_t peerUse; const char* peerPat;  // ... and its read of the sender's number, [r14 + 8]
     uint32_t decodeSite, decode;            // the 0x22 case: decode the frame into a StickOp ...
     uint32_t applySite, apply;              // ... then ApplyStickEditLogged(site, &op)
+    const char* beforeApply;                // 11 bytes before applySite
+    const char* applyPat2;                  // apply fn+0x4A: ctx & areas offsets
 };
 inline const Build kBuilds[] = {
-    {"5c25db8fe242", {0xB5D143, 0xB5D1B1}, 0xB505A0, 0xB50618, 0xB5064A, "418b4e08", 0xB5ABA2, 0x81E4D0, 0xB5ABBA, 0x11056E0},
-    {"25c710534b58", {0xBD08B3, 0xBD0921}, 0xBC42E0, 0xBC4359, 0xBC4399, "458b4e08", 0xBCC0A6, 0x8840F0, 0xBCC0BE, 0x11704E0},
+    {"5c25db8fe242", {0xB5D143, 0xB5D1B1}, 0xB505A0, "4157415641554154555756534881ece80a0000", 0xB50618, 0xB5064A, "418b4e08", 0xB5ABA2, 0x81E4D0, 0xB5ABBA, 0x11056E0, "488d9424600600004c89e9", "488da93c1a0000488db910160000"},
+    {"25c710534b58", {0xBD08B3, 0xBD0921}, 0xBC42E0, "4157415641554154555756534881ece80a0000", 0xBC4359, 0xBC4399, "458b4e08", 0xBCC0A6, 0x8840F0, 0xBCC0BE, 0x11704E0, "488d9424600600004c89e9", "488da93c1a0000488db910160000"},
+    {"6b14b4017d86", {0xC520B3, 0xC52121}, 0xC44D20, "4157415641554154555756534881ec080b0000", 0xC44D98, 0xC44DD9, "458b4e08", 0xC4B44A, 0x8E7300, 0xC4B462, 0x122A8A0, "488d9424800600004c89e9", "488da97c1a0000488db950160000"},
 };
-constexpr const char* kDispatchPat = "4157415641554154555756534881ece80a0000";   // fn+0, both builds
 constexpr const char* kMoveArgsPat = "4989d54d89c6";
 constexpr const char* kDecodePat = "4989c94885d27e118039220f95c0";               // fn+0: size > 0, frame[0] == 0x22
-constexpr const char* kBeforeApply = "488d9424600600004c89e9";                   // lea rdx, [rsp+0x660]; mov rcx, r13
 constexpr const char* kApplyPat = "4157415641554154555756534881ecc8000000";      // fn+0
-constexpr const char* kApplyPat2 = "488da93c1a0000488db910160000";               // fn+0x4A: ctx g+0x1A3C, areas g+0x1610
 
 using DispatchFn = uintptr_t (*)(void* net, void* site, void* peer, void* frame);
 using ApplyFn = bool (*)(void* g, const void* op);
@@ -124,11 +125,11 @@ inline void Install() {
     for (const Build& x : kBuilds) if (strcmp(x.id, id) == 0) b = &x;
     if (!b) { g_ml->Log(g_mod, "group owners: game build '%s' is not one this mod knows: guests' stick edits are not checked", id); return; }
     if (g_ml->version < 2 || !g_ml->HookCall) { g_ml->Log(g_mod, "group owners: the loader has no HookCall: off"); return; }
-    const bool ok = Is(b->dispatcher, kDispatchPat) && Is(b->moveArgs, kMoveArgsPat) && Is(b->peerUse, b->peerPat) &&
+    const bool ok = Is(b->dispatcher, b->dispatchPat) && Is(b->moveArgs, kMoveArgsPat) && Is(b->peerUse, b->peerPat) &&
                     CallsTo(b->dispatchSite[0], b->dispatcher) && CallsTo(b->dispatchSite[1], b->dispatcher) &&
                     CallsTo(b->decodeSite, b->decode) && Is(b->decode, kDecodePat) &&
-                    Is(b->applySite - 11, kBeforeApply) && CallsTo(b->applySite, b->apply) &&
-                    Is(b->apply, kApplyPat) && Is(b->apply + 0x4A, kApplyPat2);
+                    Is(b->applySite - 11, b->beforeApply) && CallsTo(b->applySite, b->apply) &&
+                    Is(b->apply, kApplyPat) && Is(b->apply + 0x4A, b->applyPat2);
     if (!ok) { g_ml->Log(g_mod, "group owners: PATTERN MISMATCH on build %s: guests' stick edits are not checked", id); return; }
     const int d0 = g_ml->HookCall(g_mod, b->dispatchSite[0], b->dispatcher, (void*)&OnDispatch<0>, (void**)&g_origDispatch[0]);
     const int d1 = g_ml->HookCall(g_mod, b->dispatchSite[1], b->dispatcher, (void*)&OnDispatch<1>, (void**)&g_origDispatch[1]);

@@ -15,13 +15,16 @@ namespace worlddepth {
 constexpr unsigned char world_vs[]={0}, world_fs[]={1};
 #endif
 
-// Shift geometry vertically by the controlled machine's active grade offset (+0x5D8)
+// Shift geometry vertically by the controlled machine's active grade offset (+0x5D8 on 5c25/25c7, +0x608 on 6b14)
 // without altering design heights, auto-level servo targets, or cut/fill differences.
 inline double MachineGradeOffset(uintptr_t machine, const dtg::Build* build) {
     if (!machine || !build) return 0.0;
-    if (strcmp(build->id, "25c710534b58") && strcmp(build->id, "5c25db8fe242")) return 0.0;
+    uint32_t offField = 0;
+    if (!strcmp(build->id, "25c710534b58") || !strcmp(build->id, "5c25db8fe242")) offField = 0x5D8;
+    else if (!strcmp(build->id, "6b14b4017d86")) offField = 0x608;
+    else return 0.0;
     float off = 0.f;
-    if (!dtg::Rd(machine + 0x5D8, &off) || !std::isfinite(off) || std::fabs(off) > 100.f) return 0.0;
+    if (!dtg::Rd(machine + offField, &off) || !std::isfinite(off) || std::fabs(off) > 100.f) return 0.0;
     return std::fabs(off) < 1e-5f ? 0.0 : double(off);
 }
 inline double ActiveGradeOffset(const MLApi* ml, uintptr_t site) {
@@ -69,9 +72,9 @@ inline void Fail(const char* why) {
     Publish();
 }
 
-// SDL GPU entry points in this executable. Verify all of them before installing any hook.
+// SDL GPU entry points per executable build. Verify all of them before installing any hook.
 struct Entry { unsigned rva; const char* bytes; };
-constexpr Entry entries[] = {
+constexpr Entry entries25c7[] = {
     {0x13bd790,"48ff2561c98600"}, {0x13bd750,"48ff2581c98600"}, {0x13bd7d0,"48ff2541c98600"},
     {0x13bf990,"450fb6c048ff2525b88600"}, {0x13c0de0,"48ff25a1ad8600"}, {0x13bd350,"48ff2581cb8600"},
     {0x13c0ea0,"450fb6c948ff253dad8600"}, {0x13bdbf0,"48ff2531c78600"}, {0x13bd400,"48ff2529cb8600"},
@@ -79,13 +82,23 @@ constexpr Entry entries[] = {
     {0x13bfec0,"48ff2569b58600"}, {0x13bff30,"48ff2531b58600"}, {0x13bfef0,"48ff2551b58600"},
     {0x13bd7b0,"48ff2551c98600"}, {0x13bff10,"48ff2541b58600"}, {0x13bd3e0,"48ff2539cb8600"}
 };
+constexpr Entry entries6b14[] = {
+    {0x1496010,"48ff25e1318800"}, {0x1495fd0,"48ff2501328800"}, {0x1496050,"48ff25c1318800"},
+    {0x1498210,"450fb6c048ff25a5208800"}, {0x1499660,"48ff2521168800"}, {0x1495bd0,"48ff2501348800"},
+    {0x1499720,"450fb6c948ff25bd158800"}, {0x1496470,"48ff25b12f8800"}, {0x1495c80,"48ff25a9338800"},
+    {0x1495cc0,"48ff2589338800"}, {0x1498580,"48ff25c91e8800"}, {0x14963d0,"48ff2501308800"},
+    {0x1498740,"48ff25e91d8800"}, {0x14987b0,"48ff25b11d8800"}, {0x1498770,"48ff25d11d8800"},
+    {0x1496030,"48ff25d1318800"}, {0x1498790,"48ff25c11d8800"}, {0x1495c60,"48ff25b9338800"}
+};
+inline const Entry* activeEntries = entries25c7;
+inline unsigned nativePipelineOff = 0xcf0;
 enum Fn { CreatePipeline, CreateBuffer, CreateTransfer, Map, Unmap, BeginCopy, Copy, EndCopy,
           BindPipeline, BindStorage, PushVertex, DrawPrimitives, FreeBuffer, FreeTransfer, FreePipeline, CreateShader, FreeShader, BindFragment };
 #ifdef WORLD_DEPTH_TEST
 inline H mock[BindFragment+1]{};
 template<class T> inline T Sdl(Fn f) { return reinterpret_cast<T>(mock[f]); }
 #else
-template<class T> inline T Sdl(Fn f) { return reinterpret_cast<T>(api->game + entries[f].rva); }
+template<class T> inline T Sdl(Fn f) { return reinterpret_cast<T>(api->game + activeEntries[f].rva); }
 #endif
 struct Info { unsigned usage,size,props; };
 struct Region { H buffer; unsigned offset,size; };
@@ -189,7 +202,7 @@ inline void PrepareHook(H renderer,H state,H view,const double* origin) {
     auto mesh=published.load();
     if (ready && mesh && (!mesh->state || mesh->state==uintptr_t(state))) {
         H native{};
-        if (dtg::Rd(uintptr_t(renderer)+0xcf0,&native) && native==gpu.native) {
+        if (dtg::Rd(uintptr_t(renderer)+nativePipelineOff,&native) && native==gpu.native) {
             frame.renderer=renderer;
             frame.state=state;
             frame.mesh=mesh;
@@ -238,18 +251,42 @@ inline void DrawHook(H renderer,H cmd,H pass,H view,bool alt,H extra) {
 }
 inline bool Install(const MLApi* loader,const char* name) {
     api=loader; mod=name;
-    if (api->version<3 || !dtg::g_b || strcmp(dtg::g_b->id,"25c710534b58") || !api->HookCall ||
-        !dtg::Is(0xc51cc2,"c684247206000000") || !dtg::Is(0xc51bc9,"c684247306000000") ||
-        !dtg::Is(0xc5c054,"c5fe6f00488dbb34170000c5fe7f842430020000c5f877") ||
-        !dtg::Is(0xc5c07b,"488b9424982000004d89f84889d9") ||
-        !dtg::Is(0xc62d1c,"48c7442428000000004c8b4c24504d89e04889d9c744242000000000488b942498200000")) return false;
-    for (auto e: entries) if (!dtg::Is(e.rva,e.bytes)) return false;
+    if (api->version<3 || !dtg::g_b || !api->HookCall) return false;
+    struct WdBuild {
+        const char* id; const Entry* entries; unsigned nativeOff;
+        unsigned chkFlag1, chkFlag2, chkPrep, chkUpload, chkDraw;
+        const char* patPrep; const char* patUpload; const char* patDraw;
+        unsigned relSite, relFn, prepSite, prepFn, upSite, upFn, drawSite, drawFn, makeSite, makeFn;
+    };
+    static constexpr WdBuild kWdBuilds[] = {
+        { "25c710534b58", entries25c7, 0xcf0,
+          0xc51cc2, 0xc51bc9, 0xc5c054, 0xc5c07b, 0xc62d1c,
+          "c5fe6f00488dbb34170000c5fe7f842430020000c5f877",
+          "488b9424982000004d89f84889d9",
+          "48c7442428000000004c8b4c24504d89e04889d9c744242000000000488b942498200000",
+          0xc1db4a, 0x13bfef0, 0xc5c06b, 0xc452c0, 0xc5c089, 0xc5a680, 0xc62d40, 0xc34cd0, 0xc51ce2, 0x1a8f540 },
+        { "6b14b4017d86", entries6b14, 0xcf8,
+          0xcd4097, 0xcd3f9e, 0xcde3a1, 0xcde3c8, 0xce511c,
+          "c5fe6f00488dbb34170000c5fe7f842420020000c5f877",
+          "488b9424882000004d89f84889d9",
+          "48c7442428000000004c8b4c24504d89e04889d9c744242000000000488b942488200000",
+          0xc9fe0a, 0x1498770, 0xcde3b8, 0xcc7740, 0xcde3d6, 0xcdca80, 0xce5140, 0xcb6f90, 0xcd40b7, 0x1b71e70 },
+    };
+    const WdBuild* wb = nullptr;
+    for (const auto& b : kWdBuilds) if (!strcmp(dtg::g_b->id, b.id)) wb = &b;
+    if (!wb) return false;
+    if (!dtg::Is(wb->chkFlag1,"c684247206000000") || !dtg::Is(wb->chkFlag2,"c684247306000000") ||
+        !dtg::Is(wb->chkPrep,wb->patPrep) || !dtg::Is(wb->chkUpload,wb->patUpload) ||
+        !dtg::Is(wb->chkDraw,wb->patDraw)) return false;
+    for (int i = 0; i <= BindFragment; ++i) if (!dtg::Is(wb->entries[i].rva,wb->entries[i].bytes)) return false;
+    activeEntries = wb->entries;
+    nativePipelineOff = wb->nativeOff;
     // Creation last. A partial installation just forwards the original calls.
-    installed=api->HookCall(mod,0xc1db4a,0x13bfef0,(H)ReleaseHook,(H*)&releaseNext) &&
-              api->HookCall(mod,0xc5c06b,0xc452c0,(H)PrepareHook,(H*)&prepareNext) &&
-              api->HookCall(mod,0xc5c089,0xc5a680,(H)UploadHook,(H*)&uploadNext) &&
-              api->HookCall(mod,0xc62d40,0xc34cd0,(H)DrawHook,(H*)&drawNext) &&
-              api->HookCall(mod,0xc51ce2,0x1a8f540,(H)MakeHook,(H*)&makeNext);
+    installed=api->HookCall(mod,wb->relSite,wb->relFn,(H)ReleaseHook,(H*)&releaseNext) &&
+              api->HookCall(mod,wb->prepSite,wb->prepFn,(H)PrepareHook,(H*)&prepareNext) &&
+              api->HookCall(mod,wb->upSite,wb->upFn,(H)UploadHook,(H*)&uploadNext) &&
+              api->HookCall(mod,wb->drawSite,wb->drawFn,(H)DrawHook,(H*)&drawNext) &&
+              api->HookCall(mod,wb->makeSite,wb->makeFn,(H)MakeHook,(H*)&makeNext);
     return installed;
 }
 } // namespace worlddepth

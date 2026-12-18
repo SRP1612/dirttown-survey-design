@@ -18,14 +18,15 @@ inline HeightFn g_height = nullptr;
 // DesignHeightForArea(g, area, x, z, &h, &gx, &gz); RebuildAreaCache(g, area): after the mod moves a stick's x / z;
 // RequestStickEdit(g, &op): what the stick tool calls per click. Patterns: height fn+0 (up to a rel8) and fn+11,
 // rebuild fn+0, edit fn+0 and fn+0x18 (which holds the take flag's offset, g+0x1630A in 5c25, g+0x15CAA in 25c7).
-struct FnBuild { const char* id; uint32_t height, rebuild, edit; const char* editPat2; };
+struct FnBuild { const char* id; uint32_t height, rebuild, edit; const char* heightPat2; const char* editPat2; };
 inline const FnBuild kFnBuilds[] = {
-    { "5c25db8fe242", 0xC68790, 0x1105410, 0x1105C20, "0fb63a4889cb4889d680b90a63010000" },
-    { "25c710534b58", 0xCD0910, 0x1170210, 0x1170A20, "0fb63a4889cb4889d680b9aa5c010000" },
+    { "5c25db8fe242", 0xC68790, 0x1105410, 0x1105C20, "89d2c5fa115c24204c8d813c1a0000", "0fb63a4889cb4889d680b90a63010000" },
+    { "25c710534b58", 0xCD0910, 0x1170210, 0x1170A20, "89d2c5fa115c24204c8d813c1a0000", "0fb63a4889cb4889d680b9aa5c010000" },
+    { "6b14b4017d86", 0xD54C80, 0x122A5D0, 0x122ADE0, "89d2c5fa115c24204c8d817c1a0000", "0fb63a4889cb4889d680b9fa60010000" },
 };
 inline uint32_t kHeight = 0, kRebuild = 0, kEdit = 0;
 constexpr const char* kHeightPat = "4883ec4831c083fa0777";   // up to the rel8 wildcard
-constexpr const char* kHeightPat2 = "89d2c5fa115c24204c8d813c1a0000";   // after it (fn+11)
+inline const char* kHeightPat2 = "";                                        // after it (fn+11), per build
 constexpr const char* kRebuildPat = "56534881ec880000004863f24889cb488d4c2420";
 constexpr const char* kEditPat = "415741564154555756534881ec500100";        // fn+0
 inline const char* kEditPat2 = "";                                          // fn+0x18, per build
@@ -57,7 +58,7 @@ inline bool Init(const MLApi* ml, const char* mod) {
         if (ml) ml->Log(mod, "gamefn: game build %s is not one this mod knows: the game's stick functions are off", *id ? id : "(none)");
         return false;
     }
-    kHeight = fb->height; kRebuild = fb->rebuild; kEdit = fb->edit; kEditPat2 = fb->editPat2;
+    kHeight = fb->height; kRebuild = fb->rebuild; kEdit = fb->edit; kHeightPat2 = fb->heightPat2; kEditPat2 = fb->editPat2;
     const bool h = Is(kHeight, kHeightPat) && Is(kHeight + 11, kHeightPat2);
     const bool r = Is(kRebuild, kRebuildPat);
     const bool e = Is(kEdit, kEditPat) && Is(kEdit + 0x18, kEditPat2);
@@ -105,13 +106,13 @@ inline bool Read(uintptr_t areas, Probe* p) {
 // stale g would let the game free or grow memory that is not its vectors
 inline bool Sane(uintptr_t areas) {
     float step = 0;
-    return areas && dtg::Rd(areas - 0x1610 + 0x1A3C, &step) && std::fabs(step - 0.02f) < 1e-4f;
+    return areas && dtg::Rd(areas + 0x42C, &step) && std::fabs(step - 0.02f) < 1e-4f;
 }
 
 // T2: the game's design height of an area at (x, z)
 inline bool Height(uintptr_t areas, int area, double x, double z, float* h) {
     if (!g_ok || !g_height || !areas || area < 0 || area > 7 || !Sane(areas)) return false;
-    void* g = (void*)(areas - 0x1610);
+    void* g = (void*)(areas - dtg::g_areasOff);
     bool r = false; float out = NAN;
     __try { r = g_height(g, area, float(x), float(z), &out, nullptr, nullptr); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     if (!r || !std::isfinite(out)) return false;
@@ -122,14 +123,14 @@ inline bool Height(uintptr_t areas, int area, double x, double z, float* h) {
 // the game rebuilds an area's road order / pad triangles and its grade grid (after the mod moved a stick)
 inline bool Rebuild(uintptr_t areas, int area) {
     if (!g_rebuild || !areas || area < 0 || area > 7 || !Sane(areas)) return false;
-    __try { g_rebuild((void*)(areas - 0x1610), area); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    __try { g_rebuild((void*)(areas - dtg::g_areasOff), area); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     return true;
 }
 // a stick edit through the game (validated, logged, rebuilt, sent to the host in a net game); true = applied / queued
 inline bool Edit(uintptr_t areas, const StickOp& op) {
     if (!g_edit || !areas || op.area > 7 || !Sane(areas)) return false;
     bool r = false;
-    __try { r = g_edit((void*)(areas - 0x1610), &op); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    __try { r = g_edit((void*)(areas - dtg::g_areasOff), &op); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     return r;
 }
 
