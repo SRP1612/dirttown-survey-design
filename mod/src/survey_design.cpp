@@ -827,7 +827,7 @@ static void PublishBlade() {
     }
     // the snapshot copies every curved road's surface: only when the curves or the game's sticks (mode, rebuild
     // generation, count: what the hooks check) changed since the last one
-    const uintptr_t g = g_areas - 0x1610;
+    const uintptr_t g = g_areas - dtg::g_areasOff;
     uint64_t key = 1469598103934665603ull;
     auto mix = [&](uint64_t v) { for (int i = 0; i < 8; i++) { key ^= (v >> (8 * i)) & 0xFF; key *= 1099511628211ull; } };
     mix(uint64_t(g_gradeRadius * 1000)); mix(uint64_t(g_gradeLength * 1000));
@@ -1033,7 +1033,7 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
         // so a fresh site can import or edit without planting a stick by hand first
         if (!g_areas)
             for (uintptr_t p = (lo + 7) & ~uintptr_t(7); p + 8 * 32 <= hi; p += 8) {
-                if (p < lo + 0x1610 || !AreasAt(p, a, true)) continue;
+                if (p < lo + dtg::g_areasOff || !AreasAt(p, a, true)) continue;
                 float gap = 0;
                 if (!gfn::Sane(p) || !dtg::Rd(p - 0x1610 + 0x1A58, &gap) || std::fabs(gap - 0.5f) > 1e-4f) continue;
                 g_areas = p; ml->Log(MOD, "sticks: the game's 8 areas at stack+0x%llX (none planted yet)", (unsigned long long)(hi - p)); break;
@@ -4325,7 +4325,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
     }
     const double yOff = worlddepth::ActiveGradeOffset(ml, site);
     if (g_worldDepth && worlddepth::ready.load()) {
-        const uintptr_t state = g_live && g_areas ? g_areas - 0x1610 : site;
+        const uintptr_t state = g_live && g_areas ? g_areas - dtg::g_areasOff : site;
         worlddepth::Builder builder(v.e, state, io.DisplaySize);
         g_worldDepthBuild = &builder;
         DrawWorldScene(&builder.list, v, site, selected, yOff);
@@ -5411,7 +5411,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
 #ifdef SURVEY_DEPTH_PROBE
     depthprobe::Segment probe;
     if (drawOverlay && h.stakeSel && g_live && g_areas && depthprobe::ready)
-        probe = depthprobe::Select(g_design, h.stakeIdx, g_areas - 0x1610, g_worldHide);
+        probe = depthprobe::Select(g_design, h.stakeIdx, g_areas - dtg::g_areasOff, g_worldHide);
     depthprobe::Publish(probe);
     if (probe.state) drawOverlay = false; // isolate the segment, with no ImGui copy over the vehicle
 #endif
