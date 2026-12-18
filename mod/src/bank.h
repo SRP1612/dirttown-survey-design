@@ -49,6 +49,7 @@ struct Surface {
     double runoff = 20, onTan = 1, total = 0;
     // Physical road stations exclude virtual tangents used to fit junctions.
     double roadStart = 0, roadEnd = 0;
+    double halfWidth = 0;         // >0: clamp banked cross-slope offset to [-halfWidth, +halfWidth] (flat auto-shoulder beyond edge)
     bool closed = false;          // a loop (align.h): station total is station 0 again; run-offs wrap across the seam
     bool Curved() const { return !cv.empty(); }
     bool Banked() const { return e > 0; }
@@ -97,9 +98,10 @@ inline double GradeOffset(const Surface& s, double st) {
     return 0;
 }
 
-// Maximum bank (superelevation) in percent: 84% (~40.0 degrees, tan(40 deg) = 83.91%).
-inline constexpr double kMaxBankPct = 84.0;
+// Maximum bank (superelevation) on a 0..100 slope scale: 100 = 45.0 degrees (tan(45 deg) = 1.00).
+inline constexpr double kMaxBankPct = 100.0;
 inline double CleanPct(double pct) { return std::isfinite(pct) ? std::clamp(pct, 0.0, kMaxBankPct) / 100.0 : 0.0; }
+inline double PctToDeg(double pct) { return std::isfinite(pct) ? std::atan(pct / 100.0) * 180.0 / align::kPi : 0.0; }
 
 // ------------------------------------------------------------------ bank from a design speed
 // dev/research/superelevation_2026-12-13.md section 1: the point-mass rule e + f = V^2 / (127 R) (V km/h, R m, e and f as
@@ -313,7 +315,8 @@ inline double Cross(const Surface& s, double st, double* full = nullptr) {
 inline bool Height(const Surface& s, double x, double z, double* h, Where* where = nullptr) {
     Where w;
     if (!Locate(s, x, z, &w)) return false;
-    const double v = w.base + Cross(s, w.s) * w.off;
+    const double off = s.halfWidth > 0 ? std::clamp(w.off, -s.halfWidth, s.halfWidth) : w.off;
+    const double v = w.base + Cross(s, w.s) * off;
     if (!std::isfinite(v)) return false;
     *h = v;
     if (where) *where = w;

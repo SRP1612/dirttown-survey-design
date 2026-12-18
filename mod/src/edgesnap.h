@@ -21,7 +21,7 @@
 namespace edgesnap {
 
 inline bool CanSnapStick(const stake::Feature& ft, size_t pi) {
-    return ft.pad || (!ft.closed && (pi == 0 || pi + 1 == ft.pts.size()));
+    return ft.pad || (!ft.unlinked && !ft.closed && (pi == 0 || pi + 1 == ft.pts.size()));
 }
 
 // a road with no alignment as a Surface: its straight legs between sticks (in road order), level across
@@ -56,7 +56,7 @@ inline std::vector<bank::Surface> Roads(const proj::Projection& p, size_t skip =
     std::vector<bank::Surface> out;
     for (size_t j = 0; j < p.d.f.size(); j++) {
         const auto& ft = p.d.f[j];
-        if (j == skip || ft.pad || ft.pts.size() < 2) continue;
+        if (j == skip || ft.pad || ft.unlinked || ft.pts.size() < 2) continue;
         if (p.Curved(j)) {
             auto s = p.surf[size_t(p.bank[j])];
             // the road stops at its end sticks here: an endless first / last line would call a real edge further

@@ -29,11 +29,18 @@ int main() {
         double a = i*sectorAngle-quarterTurn;
         check(Sector(105*std::cos(a),105*std::sin(a)) == i, "label hits its own action");
     }
+    for (int i=0; i<8; ++i) {
+        double a = i*(4*quarterTurn/8)-quarterTurn;
+        check(Sector(105*std::cos(a),105*std::sin(a),8) == i, "8-colour picker sector hits its colour");
+    }
     check(EditAction(0,false)==1 && EditAction(0,true)==2, "height up and down");
     check(EditAction(1,false)==3 && EditAction(1,true)==9, "radius up and down");
     check(EditAction(2,false)==4 && EditAction(2,true)==10, "bank up and down");
-    for (int i=3; i<selectSector; ++i)
-        check(!Adjustable(i) && EditAction(i,false)==i+2 && EditAction(i,true)==i+2, "one-shot edit mapping");
+    check(EditAction(3,false)==11 && EditAction(3,true)==12, "grade break up and down");
+    check(!Adjustable(4) && EditAction(4,false)==13 && EditAction(4,true)==13, "place point one-shot");
+    check(!Adjustable(5) && EditAction(5,false)==5 && EditAction(5,true)==5, "move here one-shot");
+    check(!Adjustable(6) && EditAction(6,false)==6 && EditAction(6,true)==6, "level one-shot");
+    check(!Adjustable(7) && EditAction(7,false)==8 && EditAction(7,true)==8, "delete one-shot");
     check(EditAction(selectSector,false)==0 && EditAction(-1,true)==0, "selection and cancel never edit");
     Hold h;
     check(h.Update(true,0,0.25)==Gesture::None && h.Update(false,0.2,0.25)==Gesture::Tap, "tap");
@@ -42,12 +49,12 @@ int main() {
     check(h.Update(true,3,0.25)==Gesture::None && h.Update(true,3.1,0.25,false)==Gesture::Cancel && h.Update(false,3.2,0.25)==Gesture::None, "input conflict cancels gesture");
     auto openMenu = [&]() { h.Update(true,4,0.25); return h.Update(true,4.3,0.25)==Gesture::Open; };
     check(openMenu(), "open for repeated edits");
-    for (int sector : {0,0,1,2}) {
+    for (int sector : {0,0,1,2,3}) {
         check(h.Update(true,4.4,0.25,true,sector,true)==Gesture::Step, "step on each click");
         check(h.Update(true,4.5,0.25,true,sector)==Gesture::None, "hover does not repeat");
     }
-    check(h.Update(false,5,0.25,true,6)==Gesture::Cancel, "release after clicks cannot delete");
-    for (int sector : {-1,3,4,5,6,selectSector}) {
+    check(h.Update(false,5,0.25,true,7)==Gesture::Cancel, "release after clicks cannot delete");
+    for (int sector : {-1,4,5,6,7,selectSector}) {
         check(openMenu() && h.Update(true,4.4,0.25,true,sector,true)==(sector<0 ? Gesture::Cancel : Gesture::Pick), "close immediately");
         check(h.Update(true,5,0.25)==Gesture::None && h.Update(true,6,0.25)==Gesture::None &&
               h.Update(false,7,0.25,true,0)==Gesture::None, "wait for release after closing");

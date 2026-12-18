@@ -57,24 +57,39 @@ using GradFn = bool (*)(const void* sticks, const void* cache, const void* ctx, 
 inline GradFn g_orig[6] = {};
 inline bool g_hooked[6] = {};
 inline std::atomic<bool> g_on{false};        // a snapshot is live (curves and / or trimmed pads)
+inline std::atomic<bool> g_stdTracking{false}; // true = STD Contour Tracking owns road surfaces & Nearest; false = pure in-game tracking
 inline int g_state = 0;                      // 0 not tried, 1 hooked (some or all sites), -1 off (build / patterns)
 
 // what the hooks answer: per colour, the surface and the state of the game's sticks it was built from
 struct Snap {
     uintptr_t g = 0;                         // the game's stick object (areas - 0x1610)
-    struct A { bool on = false; bool pad = false; uint32_t gen = 0; size_t count = 0; bank::Surface s; padtrim::Surface p; } a[8];
+    struct A {
+        bool on = false; bool pad = false; bool customPath = false;
+        uint32_t gen = 0; size_t count = 0;
+        bank::Surface s;
+        std::vector<bank::Surface> extra;    // additional chains in the same colour (roadpath.h)
+        padtrim::Surface p;
+    } a[8];
     double reach = 5;                        // Nearest: a curved road wins within this of its centreline (half width + 1 m)
 };
 inline SRWLOCK g_lk = SRWLOCK_INIT;
 inline std::shared_ptr<const Snap> g_snap;
 inline std::atomic<uint64_t> g_calls{0}, g_ours{0}, g_oursPad{0};
 inline std::atomic<uint64_t> g_nearCalls{0}, g_nearRoad{0}, g_nearChanged{0};   // Nearest: asked, a road answered, not the game's pick   // for the log (g_ours: curves; the FOLLOWING CURVES lamp)
-// Blade contour-plane tracking telemetry (from GradeReadout): tracks whether an active contour hold is staying on plane
-inline std::atomic<uint64_t> g_holdActiveAt{0};   // tick ms when a machine last had contour hold active (not level mode)
-inline std::atomic<uint64_t> g_holdOffSince{0};   // tick ms when blade continuously exceeded kOffPlaneM (0 = on plane)
-inline std::atomic<uint64_t> g_holdOffAt{0};      // tick ms when blade was last seen exceeding kOffPlaneM
-inline std::atomic<int> g_holdErrMm{0};           // latest max |blade - design| in mm while holding
-inline constexpr float kOffPlaneM = 0.15f;        // 15 cm off the contour plane = cannot maintain following
+// Implement contour-plane tracking telemetry (from GradeReadout): tracks whether the seated machine's active contour hold is staying on plane
+inline std::atomic<uintptr_t> g_controlledMachine{0}; // seated/controlled machine pointer from ml->Controlled(site) (0 = unfiltered fallback)
+inline std::atomic<uint64_t> g_holdActiveAt{0};   // tick ms when controlled machine last had contour hold active (not level mode)
+inline std::atomic<uint64_t> g_holdEngagedAt{0};  // tick ms when contour hold started (0 = not holding); used for engage-settle grace window
+inline std::atomic<uint64_t> g_holdOffSince{0};   // tick ms when edge continuously exceeded g_offPlaneM (0 = on plane)
+inline std::atomic<uint64_t> g_holdOffAt{0};      // tick ms when edge was last seen exceeding g_offPlaneM
+inline std::atomic<int> g_holdErrMm{0};           // latest max |edge - design| in mm while holding
+inline std::atomic<int> g_holdCtrErrMm{0};        // latest centre |ctr| in mm while holding
+inline std::atomic<int> g_holdTipErrMm{0};        // latest max tip |e1|, |e2| in mm while holding
+inline std::atomic<bool> g_holdOnCorridor{false}; // true if last controlled GradeReadout sampled an STD surface
+inline constexpr float kOffPlaneM = 0.15f;        // default 15 cm off the contour plane = cannot maintain following
+inline constexpr uint64_t kEngageSettleMs = 1000; // grace window after engaging hold while blade/bucket lowers to plane
+inline std::atomic<float> g_offPlaneM{kOffPlaneM}; // user-configurable OFF PLANE tolerance (m)
+inline thread_local bool g_readoutUsedStd = false; // set by Hook<2..4> during ReadHook when STD answered a sample
 
 // an area's mode (1 road), the game's rebuild generation and its stick count; read under SEH
 inline bool ReadArea(uintptr_t g, int area, uint8_t* mode, uint32_t* gen, size_t* count) {
@@ -102,6 +117,55 @@ inline bool Identify(const void* sticks, const void* cache, const void* ctx, uin
     return true;
 }
 
+template <class Fn> inline void ForEachRoad(const Snap::A& a, Fn&& fn) {
+    if (!a.s.el.empty()) fn(a.s);
+    for (const auto& ex : a.extra) if (!ex.el.empty()) fn(ex);
+}
+
+inline double Ease(double t) {
+    t = std::clamp(t, 0., 1.);
+    return t * t * (3 - 2 * t);
+}
+
+// Multi-chain road height & gradient for one colour: fast-path for 1 chain, smoothstep blend near T-junctions for N chains.
+inline bool RoadHeightGrad(const Snap::A& a, double reach, double x, double z, double* h, double* gx, double* gz) {
+    if (a.extra.empty()) return bank::HeightGrad(a.s, x, z, h, gx, gz);
+    const double R = reach > 0 ? reach : 5.0;
+    struct Cand { const bank::Surface* s; double w, dist; };
+    std::vector<Cand> cands;
+    double nearestIn = R;
+    const bank::Surface* bestAny = nullptr;
+    double bestAnyD = 1e300;
+    ForEachRoad(a, [&](const bank::Surface& s) {
+        bank::Where w;
+        if (!bank::Locate(s, x, z, &w)) return;
+        if (w.d < bestAnyD) { bestAnyD = w.d; bestAny = &s; }
+        if (w.d >= R || w.s < 0 || w.s > s.total) return;
+        const double ends = s.closed ? 1.0 : Ease(std::min(w.s, s.total - w.s));
+        const double wt = ends * Ease(R - w.d);
+        if (wt <= 0) return;
+        const double effD = w.d + (R - w.d) * (1.0 - ends);
+        nearestIn = std::min(nearestIn, effD);
+        cands.push_back({&s, wt, effD});
+    });
+    if (cands.empty()) return bestAny && bank::HeightGrad(*bestAny, x, z, h, gx, gz);
+    double sum = 0;
+    for (auto& c : cands) { c.w *= Ease(1.0 + nearestIn - c.dist); sum += c.w; }
+    if (!(sum > 0)) return bestAny && bank::HeightGrad(*bestAny, x, z, h, gx, gz);
+    double yh = 0, yx = 0, yz = 0;
+    for (const auto& c : cands) {
+        if (!(c.w > 0)) continue;
+        double ch = 0, cgx = 0, cgz = 0;
+        if (!bank::HeightGrad(*c.s, x, z, &ch, gx ? &cgx : nullptr, gz ? &cgz : nullptr)) continue;
+        const double f = c.w / sum;
+        yh += f * ch; yx += f * cgx; yz += f * cgz;
+    }
+    *h = yh;
+    if (gx) *gx = yx;
+    if (gz) *gz = yz;
+    return true;
+}
+
 inline bool Ours(const void* sticks, const void* cache, const void* ctx, float x, float z, float* h, float* gx, float* gz) {
     if (!g_on.load(std::memory_order_relaxed) || !h || !std::isfinite(x) || !std::isfinite(z)) return false;
     g_calls.fetch_add(1, std::memory_order_relaxed);
@@ -112,11 +176,12 @@ inline bool Ours(const void* sticks, const void* cache, const void* ctx, float x
     if (!sp || sp->g != g) return false;
     const Snap::A& a = sp->a[area];
     if (!a.on) return false;
+    if (!a.pad && !g_stdTracking.load(std::memory_order_relaxed)) return false;   // STD contour tracking off: pass road queries straight to the game
     uint8_t mode = 0; uint32_t gen = 0; size_t count = 0;
     if (!ReadArea(g, area, &mode, &gen, &count) || mode != (a.pad ? 0 : 1) || gen != a.gen || count != a.count) return false;   // changed since
     double hh = 0, ggx = 0, ggz = 0;
     if (a.pad) padtrim::HeightGrad(a.p, x, z, &hh, gx ? &ggx : nullptr, gz ? &ggz : nullptr);   // outside: level from its edge
-    else if (!bank::HeightGrad(a.s, x, z, &hh, gx ? &ggx : nullptr, gz ? &ggz : nullptr)) return false;
+    else if (!RoadHeightGrad(a, sp->reach, x, z, &hh, gx ? &ggx : nullptr, gz ? &ggz : nullptr)) return false;
     *h = float(hh);
     if (gx) *gx = float(ggx);
     if (gz) *gz = float(ggz);
@@ -137,28 +202,53 @@ using ReadFn = void* (*)(void*, void*, void*);
 inline ReadFn originalRead = nullptr;
 inline void* ReadHook(void* out, void* g, void* machine) {
     Readout r{uintptr_t(g)};
-    struct Restore { Readout* old; ~Restore() { current = old; } } restore{current};
+    struct Restore {
+        Readout* old;
+        bool oldUsed;
+        ~Restore() { current = old; g_readoutUsedStd = oldUsed; }
+    } restore{current, g_readoutUsedStd};
+    const bool stdOn = g_on.load(std::memory_order_relaxed) && g_stdTracking.load(std::memory_order_relaxed);
     int colour = 0;
-    current = g_on.load() && machine && dtg::Rd(uintptr_t(machine) + 0x5DC + dtg::g_machShift, &colour) && colour == -1 ? &r : nullptr;
+    current = stdOn && machine && dtg::Rd(uintptr_t(machine) + 0x5DC + dtg::g_machShift, &colour) && colour == -1 ? &r : nullptr;
+    g_readoutUsedStd = false;
     void* ret = originalRead(out, g, machine);
-    if (g_on.load(std::memory_order_relaxed) && machine && out) {
-        uint8_t holdOn = 0, levelMode = 0, valid = 0;
-        if (dtg::Rd(uintptr_t(machine) + 0x5BC + dtg::g_machShift, &holdOn) && holdOn &&
-            dtg::Rd(uintptr_t(machine) + 0x5C4 + dtg::g_machShift, &levelMode) && !levelMode &&
-            dtg::Rd(uintptr_t(out), &valid) && valid) {
-            float e1 = 0, e2 = 0, ctr = 0;
-            if (dtg::Rd(uintptr_t(out) + 0x04, &e1) && dtg::Rd(uintptr_t(out) + 0x08, &e2) && dtg::Rd(uintptr_t(out) + 0x0C, &ctr)) {
-                const float err = (std::max)((std::max)(std::fabs(e1), std::fabs(e2)), std::fabs(ctr));
-                if (std::isfinite(err)) {
-                    const uint64_t now = GetTickCount64();
-                    g_holdActiveAt.store(now, std::memory_order_relaxed);
-                    g_holdErrMm.store(int(std::lround(err * 1000.0f)), std::memory_order_relaxed);
-                    if (err > kOffPlaneM) {
+    if (stdOn && machine && out) {
+        const uintptr_t ctrl = g_controlledMachine.load(std::memory_order_relaxed);
+        if (!ctrl || uintptr_t(machine) == ctrl) {
+            uint8_t holdOn = 0, levelMode = 0, valid = 0;
+            const bool active = dtg::Rd(uintptr_t(machine) + 0x5BC + dtg::g_machShift, &holdOn) && holdOn &&
+                                dtg::Rd(uintptr_t(machine) + 0x5C4 + dtg::g_machShift, &levelMode) && !levelMode &&
+                                dtg::Rd(uintptr_t(out), &valid) && valid;
+            if (!active) {
+                g_holdEngagedAt.store(0, std::memory_order_relaxed);
+                g_holdOffSince.store(0, std::memory_order_relaxed);
+                g_holdOnCorridor.store(false, std::memory_order_relaxed);
+            } else {
+                float e1 = 0, e2 = 0, ctr = 0;
+                if (dtg::Rd(uintptr_t(out) + 0x04, &e1) && dtg::Rd(uintptr_t(out) + 0x08, &e2) && dtg::Rd(uintptr_t(out) + 0x0C, &ctr)) {
+                    const float ctrErr = std::fabs(ctr);
+                    const float tipErr = (std::max)(std::fabs(e1), std::fabs(e2));
+                    const float err = (std::max)(ctrErr, tipErr);
+                    if (std::isfinite(err)) {
+                        const uint64_t now = GetTickCount64();
                         uint64_t zero = 0;
-                        g_holdOffSince.compare_exchange_strong(zero, now, std::memory_order_relaxed);
-                        g_holdOffAt.store(now, std::memory_order_relaxed);
-                    } else {
-                        g_holdOffSince.store(0, std::memory_order_relaxed);
+                        g_holdEngagedAt.compare_exchange_strong(zero, now, std::memory_order_relaxed);
+                        const uint64_t engagedAt = g_holdEngagedAt.load(std::memory_order_relaxed);
+                        const bool settled = engagedAt > 0 && now >= engagedAt && (now - engagedAt) >= kEngageSettleMs;
+                        const bool onCorridor = g_readoutUsedStd;
+                        const float tol = std::clamp(g_offPlaneM.load(std::memory_order_relaxed), 0.02f, 2.0f);
+                        g_holdActiveAt.store(now, std::memory_order_relaxed);
+                        g_holdErrMm.store(int(std::lround(err * 1000.0f)), std::memory_order_relaxed);
+                        g_holdCtrErrMm.store(int(std::lround(ctrErr * 1000.0f)), std::memory_order_relaxed);
+                        g_holdTipErrMm.store(int(std::lround(tipErr * 1000.0f)), std::memory_order_relaxed);
+                        g_holdOnCorridor.store(onCorridor, std::memory_order_relaxed);
+                        if (onCorridor && settled && err > tol) {
+                            uint64_t z2 = 0;
+                            g_holdOffSince.compare_exchange_strong(z2, now, std::memory_order_relaxed);
+                            g_holdOffAt.store(now, std::memory_order_relaxed);
+                        } else {
+                            g_holdOffSince.store(0, std::memory_order_relaxed);
+                        }
                     }
                 }
             }
@@ -173,10 +263,6 @@ inline bool Live(const Snap& sn, int i) {
     return a.count && ReadArea(sn.g, i, &mode, &gen, &count) && mode == (a.pad ? 0 : 1)
         && gen == a.gen && count == a.count;
 }
-inline double Ease(double t) {
-    t = std::clamp(t, 0., 1.);
-    return t * t * (3 - 2 * t);
-}
 inline bool Weights(Readout& r, const Snap& sn, int area, double x, double z) {
     double dist[8]{}, nearest = sn.reach, coverage = 0;
     int pad = -1;
@@ -186,14 +272,19 @@ inline bool Weights(Readout& r, const Snap& sn, int area, double x, double z) {
         const auto& a = sn.a[i];
         if (a.pad || !Live(sn, i)) continue;
         haveRoad = true;
-        bank::Where w;
-        if (!bank::Locate(a.s, x, z, &w) || w.d >= sn.reach || w.s < 0 || w.s > a.s.total) continue;
-        const double ends = a.s.closed ? 1 : Ease(std::min(w.s, a.s.total - w.s));
-        r.weight[i] = ends * Ease(sn.reach - w.d);
-        if (r.weight[i] <= 0) continue;
-        // As an open road ends, let its competitor back into the blend before
-        // the last station, even if their centreline distances differ by >1 m.
-        dist[i] = w.d + (sn.reach - w.d) * (1 - ends);
+        double bestW = 0, bestEff = sn.reach;
+        ForEachRoad(a, [&](const bank::Surface& s) {
+            bank::Where w;
+            if (!bank::Locate(s, x, z, &w) || w.d >= sn.reach || w.s < 0 || w.s > s.total) return;
+            const double ends = s.closed ? 1 : Ease(std::min(w.s, s.total - w.s));
+            const double wt = ends * Ease(sn.reach - w.d);
+            if (wt <= 0) return;
+            const double eff = w.d + (sn.reach - w.d) * (1 - ends);
+            if (wt > bestW) { bestW = wt; bestEff = eff; }
+        });
+        if (bestW <= 0) continue;
+        r.weight[i] = bestW;
+        dist[i] = bestEff;
         nearest = std::min(nearest, dist[i]);
         coverage = std::max(coverage, r.weight[i]);
     }
@@ -250,9 +341,12 @@ inline bool Follow(int site, const void* sticks, const void* cache, const void* 
 }
 template <int I> bool Hook(const void* sticks, const void* cache, const void* ctx, float x, float z, float* h, float* gx, float* gz) {
     if constexpr (I >= 2 && I <= 4)
-        if (current && Follow(I, sticks, cache, ctx, x, z, h, gx, gz)) return true;
-    if (Ours(sticks, cache, ctx, x, z, h, gx, gz)) return true;
-    return g_orig[I](sticks, cache, ctx, x, z, h, gx, gz);
+        if (current && Follow(I, sticks, cache, ctx, x, z, h, gx, gz)) { g_readoutUsedStd = true; return true; }
+    if (Ours(sticks, cache, ctx, x, z, h, gx, gz)) {
+        if constexpr (I >= 2 && I <= 4) g_readoutUsedStd = true;
+        return true;
+    }
+    return g_orig[I] ? g_orig[I](sticks, cache, ctx, x, z, h, gx, gz) : false;
 }
 inline void* const kHooks[6] = {(void*)&Hook<0>, (void*)&Hook<1>, (void*)&Hook<2>, (void*)&Hook<3>, (void*)&Hook<4>, (void*)&Hook<5>};
 
@@ -271,12 +365,18 @@ inline int NearRoad(const Snap& sn, float x, float z, int game = -1, NearTrace* 
     int best = -1; double bestD = sn.reach;
     for (int ar = 0; ar < 8; ar++) {
         const Snap::A& a = sn.a[ar];
-        if (!a.on || a.pad || !a.s.Curved()) continue;
+        if (!a.on || a.pad) continue;
+        bool eligible = a.customPath;
+        if (!eligible) ForEachRoad(a, [&](const bank::Surface& s) { if (s.Curved()) eligible = true; });
+        if (!eligible) continue;
         uint8_t mode = 0; uint32_t gen = 0; size_t count = 0;
         if (!ReadArea(sn.g, ar, &mode, &gen, &count) || mode != 1 || gen != a.gen || count != a.count) continue;   // changed since
-        bank::Where w;
-        if (!bank::Locate(a.s, x, z, &w) || w.s < 0 || w.s > a.s.total) continue;   // past the road's ends: not on it
-        if (w.d <= bestD) { bestD = w.d; best = ar; }
+        ForEachRoad(a, [&](const bank::Surface& s) {
+            if (!a.customPath && !s.Curved()) return;
+            bank::Where w;
+            if (!bank::Locate(s, x, z, &w) || w.s < 0 || w.s > s.total) return;   // past the road's ends: not on it
+            if (w.d <= bestD) { bestD = w.d; best = ar; }
+        });
     }
     if (best < 0) return -1;
     if (trace) { trace->curve = best; trace->distance = bestD; trace->reason = "curve"; }
@@ -294,10 +394,16 @@ inline int NearRoad(const Snap& sn, float x, float z, int game = -1, NearTrace* 
                     return -1;
                 }
     } else {
-        bank::Where w;
-        if (bank::Locate(a.s, x, z, &w) && w.s >= 0 && w.s <= a.s.total && w.d <= bestD) {
+        double minD = 1e300;
+        bool anyCurved = a.customPath;
+        ForEachRoad(a, [&](const bank::Surface& s) {
+            if (s.Curved()) anyCurved = true;
+            bank::Where w;
+            if (bank::Locate(s, x, z, &w) && w.s >= 0 && w.s <= s.total && w.d < minD) minD = w.d;
+        });
+        if (minD <= bestD) {
             if (trace) trace->reason = "closer-or-equal-road";
-            return a.on && a.s.Curved() ? game : -1;
+            return a.on && anyCurved ? game : -1;
         }
     }
     return best;
@@ -308,7 +414,7 @@ inline NearFn g_nearOrig[kNearSites] = {};
 inline bool g_nearHooked[kNearSites] = {};
 template <int I> int NearHook(void* g, float x, float z) {
     const int game = g_nearOrig[I](g, x, z);
-    if (!g_on.load(std::memory_order_relaxed) || !std::isfinite(x) || !std::isfinite(z)) return game;
+    if (!g_on.load(std::memory_order_relaxed) || !g_stdTracking.load(std::memory_order_relaxed) || !std::isfinite(x) || !std::isfinite(z)) return game;
     g_nearCalls.fetch_add(1, std::memory_order_relaxed);
     std::shared_ptr<const Snap> sp;
     AcquireSRWLockShared(&g_lk); sp = g_snap; ReleaseSRWLockShared(&g_lk);

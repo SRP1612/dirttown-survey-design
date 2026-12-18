@@ -61,6 +61,7 @@ int main() {
         const auto* f = Find(r, "bank-high");
         CHECK(f && f->severity == Severity::Advisory && f->refs.size() == 1 && f->refs[0].id == 2);
         CHECK(f && f->message.find("Red stick 2") != std::string::npos && f->message.find("Red road") != std::string::npos);
+        CHECK(f && f->message.find("11.3\xC2\xB0") != std::string::npos && f->message.find("5.7\xC2\xB0") != std::string::npos);
         in.settings.bankAdvisoryPct = 0; CHECK(NCode(validate::Check(in), "bank-high") == 0);   // switched off
         in.settings.bankAdvisoryPct = 25; CHECK(NCode(validate::Check(in), "bank-high") == 0);  // under a raised limit
         in.bendBank = nullptr; in.settings.bankAdvisoryPct = validate::kBankAdvisory; CHECK(validate::Check(in).findings.empty());

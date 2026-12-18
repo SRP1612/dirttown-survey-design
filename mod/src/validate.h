@@ -7,7 +7,7 @@
 //   capacity     8 colours (area 0-7) and 256 sticks a colour (dtools::kMaxSticks, design_tools.h; bake.h cap): over
 //                256 or a colour outside 0-7 = ERROR; exactly 256 = ADVISORY (full).
 //   grades       Settings: `grade ok percent` / `grade max percent` (turn::Grades): over max = WARNING, over ok = ADVISORY.
-//   bank         Settings: `bankAdvisoryPct` kBankAdvisory 10 %: a bend banked over it = ADVISORY (the bank cap is 30 %; the
+//   bank         Settings: `bankAdvisoryPct` kBankAdvisory 10 % (~5.7 deg): a bend banked over it = ADVISORY (bank cap is 100 = 45 deg; the
 //                grade "OK limit" style: our own rule, not a game limit).
 //   bend radius  R_min = L / tan(steer) + T / 2 (turn::MinRadius); a bend tighter than it = ADVISORY, labelled
 //                "vehicle limits not verified in game" (the presets come from spec files, not a driven circle).
@@ -35,7 +35,7 @@ constexpr double kJoinTol = 1.0;        // m: a road end this close to another c
 constexpr double kNearMiss = 3.0;       // m: a road end this near (but past kJoinTol) is a near-miss join
 constexpr double kHeightTol = 0.15;     // m: a join whose heights differ more than this does not meet
 constexpr double kShortRoad = 2.0;      // m: a road shorter than this (end to end) is dangling
-constexpr double kBankAdvisory = 10;    // %: a bend banked over this is an advisory (bank.h caps the bank at 30 %)
+constexpr double kBankAdvisory = 10;    // % (~5.7 deg): a bend banked over this is an advisory (bank.h caps the bank at 100 = 45 deg)
 constexpr size_t kPerCodeCap = 40;      // findings of one code kept; the rest are counted in one summary finding
 
 struct Finding {
@@ -196,7 +196,9 @@ inline Report Check(const Input& in) {
             for (size_t i = loop ? 0 : 1; loop ? i < pts.size() : i + 1 < pts.size(); i++) {
                 const double bk = in.bendBank(fi, i);
                 if (!(bk > s.bankAdvisoryPct)) continue;
-                snprintf(b, sizeof b, "%s (%s road): bank %.1f%% is over the advisory limit %.1f%%.", Name(f, pts[i]).c_str(), Colour(f.area), bk, s.bankAdvisoryPct);
+                const double bkDeg = std::atan(bk / 100.0) * 180.0 / 3.14159265358979323846;
+                const double limDeg = std::atan(s.bankAdvisoryPct / 100.0) * 180.0 / 3.14159265358979323846;
+                snprintf(b, sizeof b, "%s (%s road): bank %.1f\xC2\xB0 is over the advisory limit %.1f\xC2\xB0.", Name(f, pts[i]).c_str(), Colour(f.area), bkDeg, limDeg);
                 out.Add(Severity::Advisory, "bank-high", b, {Ref(f, pts[i])});
             }
         // short or dangling roads

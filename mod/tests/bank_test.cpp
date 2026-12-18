@@ -178,8 +178,9 @@ int main() {
     }
     {   // bad settings are clamped
         const bank::Surface s = bank::Make(al, NAN, -5);
-        Near("manual bank caps at 84 percent (~40 deg)", bank::Make(al, 90, 0).e, 0.84);
-        Near("auto bank caps at 84 percent (~40 deg)", bank::AutoPct(80, 10, 95), 84);
+        Near("manual bank caps at 100 (45 deg)", bank::Make(al, 120, 0).e, 1.0);
+        Near("auto bank caps at 100 (45 deg)", bank::AutoPct(80, 10, 120), 100);
+        Near("PctToDeg(100) is 45 deg", bank::PctToDeg(100), 45.0, 1e-9);
         Near("NaN bank is 0", s.e, 0);
         Near("negative runoff is 0", s.runoff, 0);
         const bank::Surface t = bank::Make(al, 4, 0);
@@ -332,6 +333,26 @@ int main() {
         const bank::Surface a = bank::Make(r2, [](const align::Bend& b) { return bank::AutoPct(30, b.R, 8); }, 20, 0.67);
         Near("auto: R 30 at 30 km/h: 8 %", a.cv[0].e, 0.08, 1e-12);
         Near("auto: R 75 at 30 km/h: 5 %", a.cv[1].e, 0.05, 1e-12);
+    }
+    // auto-shoulder: clamping banked cross-slope past halfWidth keeps shoulders flat instead of plunging
+    {
+        const auto r = A(F({{0, 0, 10}, {60, 0, 10}, {60, 60, 10}}), 20);
+        bank::Surface s = bank::Make(r, 45.0, 20);
+        s.halfWidth = 4.0;
+        const double mid = (s.cv[0].sPC + s.cv[0].sPT) * 0.5;
+        double cx = 0, cz = 0, cy = 0, tx = 0, tz = 0;
+        True("shoulder: centreline midpoint valid", bank::At(s, mid, &cx, &cz, &cy, &tx, &tz));
+        const double nx = -tz, nz = tx;   // left normal
+        const double q = bank::Cross(s, mid);
+        double hIn = 0, hEdge = 0, hFar = 0, hFarOpp = 0;
+        True("shoulder: inside halfWidth", bank::Height(s, cx + nx * 2.0, cz + nz * 2.0, &hIn));
+        True("shoulder: at edge", bank::Height(s, cx + nx * 4.0, cz + nz * 4.0, &hEdge));
+        True("shoulder: past edge (+10 m)", bank::Height(s, cx + nx * 10.0, cz + nz * 10.0, &hFar));
+        True("shoulder: past opposite edge (-10 m)", bank::Height(s, cx - nx * 10.0, cz - nz * 10.0, &hFarOpp));
+        Near("shoulder: inside +2 m uses full bank", hIn, cy + q * 2.0, 1e-4);
+        Near("shoulder: at +4 m uses edge height", hEdge, cy + q * 4.0, 1e-4);
+        Near("shoulder: at +10 m clamps flat to +4 m edge", hFar, hEdge, 1e-4);
+        Near("shoulder: at -10 m clamps flat to -4 m edge", hFarOpp, cy - q * 4.0, 1e-4);
     }
     printf(g_fail ? "%d FAILED\n" : "all passed\n", g_fail);
     return g_fail ? 1 : 0;

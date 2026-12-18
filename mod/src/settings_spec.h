@@ -27,6 +27,7 @@ struct Values {
     double curveRadius = 15.0;
     double curveStickSpacing = 5.0;
     bool bladesFollowCurves = true;      // experimental; on by default since loop roads (Wave 5)
+    double offPlaneToleranceM = 0.15;    // OFF PLANE indicator tolerance in metres (0.02..2.0, default 0.15)
     double bankPercent = 0.0;
     double bankMaxPercent = 8.0;
     double designSpeedKmh = 0.0;
@@ -79,9 +80,10 @@ inline constexpr SettingMeta kSettings[] = {
     {"road curves", "Road curves", "Roads & Banking", "", "Show circular curve alignments and rings on 3+ stick roads (on / off).", false},
     {"curve radius", "Default curve radius", "Roads & Banking", "m", "Starting radius for new road bends (2..1000 m).", false},
     {"curve stick spacing", "Curve stick spacing", "Roads & Banking", "m", "Spacing between numbered curve rings (1..100 m).", false},
-    {"blades follow curves", "Blades follow curves", "Roads & Banking", "", "[Experimental] Machine grade hold and grade grid follow road curves, bank and loop roads (on by default / off).", true},
-    {"bank percent", "Default bank", "Roads & Banking", "%", "Starting cross-slope on road bends (0..84 %, up to 40 deg).", false},
-    {"bank max percent", "Max auto bank", "Roads & Banking", "%", "Maximum cross-slope from design speed (0..84 %, up to 40 deg).", false},
+    {"blades follow curves", "STD contour tracking", "Roads & Banking", "", "[Experimental] STD Contour Tracking: machine grade hold and grade grid follow road curves, bank and loop roads (on = STD, off = in-game sticks).", true},
+    {"off plane tolerance m", "Off-plane tolerance", "Roads & Banking", "m", "Distance an active contour hold edge may deviate from the design plane before showing OFF PLANE (0.02..2.0 m, default 0.15).", false},
+    {"bank percent", "Default bank", "Roads & Banking", "0-100", "Starting cross-slope on road bends (0..100, up to 45 deg).", false},
+    {"bank max percent", "Max auto bank", "Roads & Banking", "0-100", "Maximum cross-slope from design speed (0..100, up to 45 deg).", false},
     {"design speed kmh", "Design speed", "Roads & Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false},
     {"grade radius m", "Grade radius", "Roads & Banking", "m", "Approximate vertical radius for grade hold and grid. Larger values soften crests and dips. 0 to 200 m, 0 disables smoothing.", false},
     {"grade length m", "Max grade length", "Roads & Banking", "m", "Maximum total transition length. Short segments reduce it automatically. 0 to 30 m, 0 disables smoothing.", false},
@@ -180,6 +182,7 @@ inline std::string CurrentValueString(const std::string& name, const Values& cur
     if (key == "curve radius") return FormatNum(cur.curveRadius, 2);
     if (key == "curve stick spacing") return FormatNum(cur.curveStickSpacing, 2);
     if (key == "blades follow curves") return cur.bladesFollowCurves ? "on" : "off";
+    if (key == "off plane tolerance m") return FormatNum(cur.offPlaneToleranceM, 2);
     if (key == "bank percent") return FormatNum(cur.bankPercent, 1);
     if (key == "bank max percent") return FormatNum(cur.bankMaxPercent, 1);
     if (key == "design speed kmh") return FormatNum(cur.designSpeedKmh, 1);
@@ -271,8 +274,9 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     }
     if (key == "curve radius") return numericRange(2.0, 1000.0, 0.0, 2);
     if (key == "curve stick spacing") return numericRange(1.0, 100.0, 0.0, 2);
-    if (key == "bank percent") return numericRange(0.0, 84.0, 0.0, 2);
-    if (key == "bank max percent") return numericRange(0.0, 84.0, 0.0, 1);
+    if (key == "off plane tolerance m") return numericRange(0.02, 2.0, 0.01, 2);
+    if (key == "bank percent") return numericRange(0.0, 100.0, 0.0, 2);
+    if (key == "bank max percent") return numericRange(0.0, 100.0, 0.0, 1);
     if (key == "design speed kmh") return numericRange(0.0, 200.0, 0.0, 1);
     if (key == "grade radius m") return numericRange(0.0, 200.0, 0.0, 1);
     if (key == "grade length m") return numericRange(0.0, 30.0, 0.0, 1);
@@ -363,6 +367,10 @@ inline std::string SlipFooter(const std::string& keyMap, const std::string& keyK
     const std::string m = keyMap.empty() ? "Ctrl+M" : keyMap;
     const std::string k = keyKeys.empty() ? "Num." : keyKeys;
     return "Map: " + m + "   Keys: " + k;
+}
+
+inline std::string MouseHintText() {
+    return "Esc: unlock mouse";
 }
 
 inline std::string NumLockWarningText() {

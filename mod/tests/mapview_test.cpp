@@ -1265,7 +1265,7 @@ static void TestSelectionPanel() {
     CHECK(PressIn(r, Named("selpanel"), "Bigger##ru"));
     CHECK(r.Count(MapEvent::Radius) == 1 && Near(r.log[0].x, 1));
     r.Clear();
-    CHECK(PressIn(r, Named("selpanel"), "-0.5%##bd"));
+    CHECK(PressIn(r, Named("selpanel"), "-0.5##bd"));
     CHECK(r.Count(MapEvent::Bank) == 1 && Near(r.log[0].x, -1));
     r.Clear();
     // The bank field sits directly above the decrement button.
@@ -1851,7 +1851,10 @@ static void TestPenBlocked() {
     CHECK(l.Button("Edit") && l.Button("New pad##pen2")); l.Frame(2);
     CHECK(l.st.pen.target.area == 3);
     // the colour button cycles the eight; a pad cannot go in a used colour
-    CHECK(l.Button("Colour: auto (Green)##pc") && l.st.pen.colour == 0 && l.st.pen.target.area < 0 && !l.st.pen.colourWhy.empty());
+    CHECK(l.Button("Colour: auto (Green)  v##pc"));
+    CHECK(Popup() != nullptr && PressIn(l, Popup(), "Red      road, 3 sticks (in use)##pcr0"));
+    l.Frame();
+    CHECK(l.st.pen.colour == 0 && l.st.pen.target.area < 0 && !l.st.pen.colourWhy.empty());
     }
 }
 
@@ -2395,6 +2398,100 @@ static void TestKeybindsPanel() {
     CHECK(!r.st.keysOpen);
 }
 
+// Tests for the Map update track: #38 (Draw Pad right-click -> Edit), #37 (Rotation Angle),
+// #35 (Colour dropdown), #31 (Stake quantities + total), #39 (Full-screen bottom tooltips), #36 (Bottom toolbar + right-panel tools)
+static void TestMapUpdateTrack() {
+    // #38: Draw Pad right-click cancels action and lands back in Edit mode without adding a stick
+    {
+        Rig r; r.Left();
+        CHECK(r.Button("Edit") && r.st.edit);
+        CHECK(r.Button("New pad##pen2") && r.st.pen.kind == 2 && !r.st.edit);
+        r.Clear();
+        r.Click(0, r.Px(10, -5));                                // 1st corner placed
+        CHECK(r.st.pen.draft.size() == 1);
+        r.Click(1, r.Px(18, -5));                                // right-click cancels and returns to Edit
+        CHECK(r.st.pen.kind == 0 && r.st.pen.draft.empty() && r.st.edit && r.log.empty());
+        // Entering New road from Edit and right-clicking immediately also lands back in Edit
+        CHECK(r.Button("New road##pen1") && r.st.pen.kind == 1);
+        r.Click(1, r.Px(10, -5));
+        CHECK(r.st.pen.kind == 0 && r.st.edit && r.log.empty());
+    }
+    // #37: Rotation Angle (0/360 = up) replaces Turn - / +
+    {
+        Rig r; r.Left();
+        CHECK(r.Button("Edit") && r.Button("New pad##pen2"));
+        CHECK(Near(r.st.pen.padAngle, 0.0));
+        CHECK(r.Button("+##padrotp") && Near(r.st.pen.padAngle, 5.0));
+        CHECK(r.Button("-##padrotm") && Near(r.st.pen.padAngle, 0.0));
+        CHECK(r.Button("-##padrotm") && Near(r.st.pen.padAngle, 355.0));
+        CHECK(r.Button("+##padrotp") && Near(r.st.pen.padAngle, 0.0));
+        CHECK(Near(mapview::NormalizeAngleDeg(360.0), 0.0));
+        CHECK(Near(mapview::NormalizeAngleDeg(-15.0), 345.0));
+    }
+    // #35: Colour dropdown selects Auto, empty colour, or continuing road
+    {
+        Rig r; r.Left();
+        CHECK(r.Button("Edit") && r.Button("New road##pen1"));
+        CHECK(r.Button("Colour: auto (Yellow)  v##pc") && Popup() != nullptr);
+        CHECK(PressIn(r, Popup(), "Blue     road, 2 sticks (continue)##pcr1"));
+        r.Frame();
+        CHECK(r.st.pen.colour == 1 && r.st.pen.target.area == 1 && r.st.pen.target.extend);
+        CHECK(r.Button("Colour: Blue (continue)  v##pc") && Popup() != nullptr);
+        CHECK(PressIn(r, Popup(), "Auto  (first free colour)##pcr_auto"));
+        r.Frame();
+        CHECK(r.st.pen.colour == -1 && r.st.pen.target.area == 2);
+    }
+    // #31: Total stake count tracked for legend & Quantities menu
+    {
+        Rig r; r.Frame(2);
+        CHECK(r.st.legendTotal == 5);
+        r.d.f[0].pts.push_back({50, 0, 12, 4, 4});
+        r.Frame(2);
+        CHECK(r.st.legendTotal == 6);
+    }
+    // #39: Bottom tooltips flip above cursor and stay inside DisplaySize in full-screen mode
+    {
+        Rig r; r.st.full = true; r.Frame(3);
+        const ImVec2 disp = ImGui::GetIO().DisplaySize;
+        ImGui::NewFrame();
+        ImGui::GetIO().MousePos = ImVec2(disp.x * 0.5f, disp.y - 6.0f);
+        mapview::TipNow("Bottom tooltip test in full-screen mode that should flip above the cursor.");
+        ImGui::Render();
+        const ImVec4 tr = mapview::LastTipRect();
+        CHECK(tr.z > tr.x && tr.w > tr.y);
+        CHECK(tr.w <= disp.y - 8.0f && tr.y >= 8.0f);
+    }
+    // #36: Right-hand panel More tools + dedicated bottom toolbar emit expected MapEvents
+    {
+        Rig r; r.Left(); r.in.have = true; r.in.px = 5; r.in.pz = 5; r.in.selected = 0; r.Frame(2);
+        auto pressBottom = [&](const char* label) {
+            ImGuiWindow* w = ImGui::FindWindowByName("##survey_design_map");
+            if (!w) return false;
+            const ImGuiID id = w->GetID(label);
+            for (float y = r.st.canvasMax.y + 4; y < w->Pos.y + w->Size.y; y += 8)
+                for (float x = w->Pos.x + 2; x < w->Pos.x + w->Size.x; x += 10) {
+                    r.Move(ImVec2(x, y));
+                    if (GImGui->HoveredId == id) { r.Button(0, true); r.Button(0, false); r.Frame(); return true; }
+                }
+            return false;
+        };
+        r.Clear(); CHECK(pressBottom("Raise##btr") && r.Count(MapEvent::Heights) == 1 && Near(r.log[0].y, r.in.editStep));
+        r.Clear(); CHECK(pressBottom("Lower##btl") && r.Count(MapEvent::Heights) == 1 && Near(r.log[0].y, -r.in.editStep));
+        r.Clear(); CHECK(pressBottom("Snap curve##btsc") && r.Count(MapEvent::SnapToCurve) == 1);
+        r.Clear(); CHECK(pressBottom("Snap edge##btse") && r.Count(MapEvent::SnapToEdge) == 1);
+        r.Clear(); CHECK(pressBottom("Move here##btmv") && r.Count(MapEvent::MoveHere) == 1);
+        r.Clear(); CHECK(pressBottom("Curves##btfc") && r.Count(MapEvent::ToggleFollowCurves) == 1);
+        r.Clear(); CHECK(pressBottom("World##btwo") && r.Count(MapEvent::ToggleWorld) == 1);
+        r.Clear(); CHECK(pressBottom("Prev##btprv") && r.Count(MapEvent::SelectPrev) == 1);
+        r.Clear(); CHECK(pressBottom("Next##btnxt") && r.Count(MapEvent::SelectNext) == 1);
+        CHECK(PressIn(r, Named("selpanel"), "More tools...##spxt") && r.st.panelToolsOpen);
+        r.Frame(2);
+        r.Clear(); CHECK(PressIn(r, Named("selpanel"), "Curve sticks##sprc") && r.Count(MapEvent::PlaceCurveSticks) == 1);
+        r.Clear(); CHECK(PressIn(r, Named("selpanel"), "Bake bank##sprb") && r.Count(MapEvent::BakeBank) == 1);
+        r.Clear(); CHECK(PressIn(r, Named("selpanel"), "Loop road##sprl") && r.Count(MapEvent::LoopRoad) == 1);
+    }
+}
+
 int main() {
     TestBranchEdges();
     TestGroundLines();
@@ -2407,7 +2504,8 @@ int main() {
         CHECK(!mapview::ParseRange(bad, pct, 0, 200));
     CHECK(mapview::ParseZeroToThirty("0", pct) && pct == 0);
     CHECK(mapview::ParseZeroToThirty("30", pct) && pct == 30);
-    for (const char* bad : {"", "-1", "84.01", "1.2.3", "nan", "inf"})
+    CHECK(mapview::ParseZeroToThirty("100", pct) && pct == 100);
+    for (const char* bad : {"", "-1", "100.01", "1.2.3", "nan", "inf"})
         CHECK(!mapview::ParseZeroToThirty(bad, pct));
     TestProfilePanel();
     TestSettingsSnapshot();
@@ -2464,6 +2562,7 @@ int main() {
     TestLoopRoad();
     TestMapWindow(); TestLegendFold(); TestStatusBar();
     TestDashClip(); TestShareSteps(); TestOpacity(); TestBankResizeAndSurveyPanel(); TestEditNoneAndCancel(); TestManualHeightDisplay(); TestKeybindsPanel();
+    TestMapUpdateTrack();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

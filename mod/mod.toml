@@ -63,7 +63,7 @@ help = "Stakeout: the stake nearest to you."
 [[setting]]
 name = "select target"
 default = "Mouse4"
-help = "Tap to select the crosshair target; hold for the radial menu. Right-click or Shift decreases Height, Radius or Bank."
+help = "Tap to select the crosshair target; hold for the radial menu (including Grade break and Place point). Right-click or Shift decreases Height, Radius, Bank or Grade break."
 
 [[setting]]
 name = "clear target"
@@ -143,7 +143,7 @@ help = "Road curves: a smaller radius for the selected bend."
 [[setting]]
 name = "curve bank up"
 default = "Ctrl+Numpad9"
-help = "Banked curves: 0.5 % more bank (superelevation) on the selected bend, up to 30 %. The outside of the curve goes up, the inside down. In multiplayer only the host can change radii and banks."
+help = "Banked curves: 0.5 more bank (superelevation) on the selected bend, on a 0 to 100 scale (up to 45 deg). The outside of the curve goes up, the inside down. In multiplayer only the host can change radii and banks."
 
 [[setting]]
 name = "curve bank down"
@@ -288,12 +288,17 @@ help = "Switches blades follow curves on / off while playing: the grade hold, th
 [[setting]]
 name = "blades follow curves"
 default = "on"
-help = "on (default): the game's grade hold (and grade grid) follow this mod's road curves (and bank) instead of the straight lines between sticks, including vertical transitions on straight roads. Needs road curves enabled and stakeout from = sticks. off: the game's straight lines between sticks everywhere (Numpad + switches while playing)."
+help = "on (default): STD Contour Tracking drives machine grade hold (and grade grid) along this mod's road curves, banked shoulders and vertical transitions. Needs road curves enabled and stakeout from = sticks. off: pure in-game stick tracking everywhere (Numpad + toggles while playing)."
+
+[[setting]]
+name = "off plane tolerance m"
+default = "0.15"
+help = "STD Contour Tracking: maximum edge deviation (in metres, 0.02 to 2.0, default 0.15) before the HUD slip indicates OFF PLANE."
 
 [[setting]]
 name = "bank percent"
 default = "0"
-help = "Banked curves: the cross-slope in % a bend starts with, outside of the curve high (0 = level, up to 84 %, ~40 deg). Change one bend with curve bank up / down (Ctrl+Num9 / Ctrl+Num3). Drawn on the curves; the grade hold follows it when blades follow curves is on."
+help = "Banked curves: the starting cross-slope on a 0 to 100 scale (0 = level, 100 = 45 deg), outside of the curve high. Change one bend with curve bank up / down (Ctrl+Num9 / Ctrl+Num3). Displayed as bank angle in degrees; the grade hold follows it when blades follow curves is on."
 
 [[setting]]
 name = "design speed kmh"
@@ -303,7 +308,7 @@ help = "Banked curves: a design speed in km/h (0 = off). Every bend you have not
 [[setting]]
 name = "bank max percent"
 default = "8"
-help = "Banked curves: the most bank the design speed gives a curve, in % (0 to 84 %, ~40 deg). 8 is the usual rural value; 10 to 12 for gravel haul roads; up to 84 (40 deg) for steep track-style banking."
+help = "Banked curves: the most bank the design speed gives a curve, on a 0 to 100 scale (0 to 45 deg). 8 is the usual rural value; 10 to 12 for gravel haul roads; up to 100 (45 deg) for steep track-style banking."
 
 [[setting]]
 name = "grade radius m"

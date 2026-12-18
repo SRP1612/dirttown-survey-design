@@ -13,6 +13,9 @@ int main() {
     assert(ValidateSetting("curve radius", "999").normalizedValue == "999");
     assert(ValidateSetting("slope reach m", "200").clamped);
     assert(ValidateSetting("pad max edge m", "1").normalizedValue == "2");
+    assert(ValidateSetting("off plane tolerance m", "0.15").normalizedValue == "0.15");
+    assert(ValidateSetting("off plane tolerance m", "0.001").normalizedValue == "0.02");
+    assert(ValidateSetting("off plane tolerance m", "5").normalizedValue == "2");
     assert(ValidateSetting("grade max percent", "5", v).normalizedValue == "15");
     assert(NeedsNumLockWarning(false, {"Ctrl+Numpad4"}));
     assert(!NeedsNumLockWarning(true, {"Numpad9"}));
@@ -48,5 +51,9 @@ int main() {
         for (int i = 0; i < ch.count; i++) { auto r = ValidateSetting(m.name, ch.items[i]); assert(r.ok && r.normalizedValue == ch.items[i]); }
     }
     assert(ChoicesFor("volume units").count == 2 && ChoicesFor("road curves").isBool && ChoicesFor("edit step").count == 0);
+    assert(ValidateSetting("bank percent", "100").ok && !ValidateSetting("bank percent", "100").clamped);
+    assert(ValidateSetting("bank percent", "120").normalizedValue == "100");
+    assert(ValidateSetting("bank max percent", "100").ok && !ValidateSetting("bank max percent", "100").clamped);
+    assert(MouseHintText() == "Esc: unlock mouse");
     puts("settings_spec: all checks passed");
 }

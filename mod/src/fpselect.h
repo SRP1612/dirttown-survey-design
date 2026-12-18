@@ -50,21 +50,23 @@ inline bool Enabled(bool map, bool panel, bool mouse, bool typing, bool open) {
 inline Ref Target(const std::vector<Candidate>& c, Ref current, bool moved, bool open) {
     return open ? current : Keep(c, current, moved);
 }
-constexpr int selectSector = 7;
+constexpr int selectSector = 8;
 constexpr int sectorCount = selectSector + 1;
 constexpr double quarterTurn = 1.5707963267948966;
 constexpr double sectorAngle = 4 * quarterTurn / sectorCount;
-inline int Sector(double dx, double dy) {
-    if (!std::isfinite(dx) || !std::isfinite(dy) || dx*dx + dy*dy <= 28*28) return -1;
-    double a = std::atan2(dy, dx) + quarterTurn + sectorAngle / 2;
+inline int Sector(double dx, double dy, int count = sectorCount) {
+    if (count <= 0 || !std::isfinite(dx) || !std::isfinite(dy) || dx*dx + dy*dy <= 28*28) return -1;
+    const double ang = 4 * quarterTurn / count;
+    double a = std::atan2(dy, dx) + quarterTurn + ang / 2;
     if (a < 0) a += 4 * quarterTurn;
-    return int(a / sectorAngle) % sectorCount;
+    return int(a / ang) % count;
 }
-inline bool Adjustable(int sector) { return sector >= 0 && sector < 3; }
-// EditKeys action numbers: Height, Radius, Bank, Move here, Level, Ramp, Delete.
+inline bool Adjustable(int sector) { return sector >= 0 && sector < 4; }
+// EditKeys action numbers: Height (1/2), Radius (3/9), Bank (4/10), Grade break (11/12),
+// Place point (13), Move here (5), Level (6), Delete (8).
 inline int EditAction(int sector, bool decrease) {
-    constexpr int up[] = {1,3,4,5,6,7,8};
-    constexpr int down[] = {2,9,10};
+    constexpr int up[] = {1,3,4,11,13,5,6,8};
+    constexpr int down[] = {2,9,10,12};
     if (sector < 0 || sector >= selectSector) return 0;
     return decrease && Adjustable(sector) ? down[sector] : up[sector];
 }
@@ -72,7 +74,7 @@ enum class Gesture { None, Tap, Open, Step, Pick, Cancel };
 struct Hold {
     bool down = false, open = false, clicked = false, dismissed = false;
     double started = 0;
-    Gesture Update(bool held, double now, double threshold, bool enabled = true, int sector = -1, bool click = false) {
+    Gesture Update(bool held, double now, double threshold, bool enabled = true, int sector = -1, bool click = false, bool repeatable = true) {
         if (dismissed) { dismissed = held; return Gesture::None; }
         if (!enabled || !std::isfinite(now)) {
             const bool was = down; down = open = false;
@@ -83,8 +85,8 @@ struct Hold {
         if (down && held && !open && now - started >= threshold) { open = true; return Gesture::Open; }
         if (open && click) {
             clicked = true;
-            // Height, Radius and Bank can step repeatedly on the same stick.
-            if (held && Adjustable(sector)) return Gesture::Step;
+            // Height, Radius, Bank and Grade break can step repeatedly on the same stick.
+            if (held && repeatable && Adjustable(sector)) return Gesture::Step;
             down = open = false;
             dismissed = held;
             return sector >= 0 ? Gesture::Pick : Gesture::Cancel;

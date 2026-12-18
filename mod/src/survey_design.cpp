@@ -581,6 +581,7 @@ static std::map<uint64_t, double> g_gradeM; // manual full transition length by 
 static std::map<uint64_t, double> g_gradeRadiusM; // alternative vertical radius, metres
 static std::map<uint64_t, double> g_bankE;                  // a bend's chosen bank in %, keyed the same way
 static loop::Set g_loops;                                   // loop roads (loop.h): which colours, each one's stick order; per save
+static roadpath::Set g_roadPaths;                           // Issue #30: multi-chain road pathing, auto-snap off, T-junction anchors; per save
 static ULONGLONG g_pruneAt = 0;                               // a save's radii loaded: drop keys for ids it never had, from then
 // banked curves (bank.h): the default bank (%), runoff (m) and its share on the tangent; road width for drawings
 static double g_bankPct = 0, g_bankRunoff = 20, g_bankTan = 1, g_roadWidth = 6;
@@ -675,15 +676,84 @@ static align::Tie FindTie(size_t self, const stake::P& at, double hx, double hz,
     return best;
 }
 static void SaveLoops();
+static void SaveRoadPaths();
+static bool FindAnchorInDesign(int area, size_t self, uint32_t anchorId, size_t* fiOut, size_t* piOut) {
+    if (!anchorId) return false;
+    for (size_t j = 0; j < g_design.f.size(); j++) {
+        if (j == self) continue;
+        const auto& o = g_design.f[j];
+        if (o.area != area || o.pad || o.unlinked) continue;
+        for (size_t k = 0; k < o.pts.size(); k++) if (o.pts[k].id == anchorId) {
+            if (fiOut) *fiOut = j;
+            if (piOut) *piOut = k;
+            return true;
+        }
+    }
+    return false;
+}
+static align::Tie AnchorTie(size_t self, int area, uint32_t anchorId, const stake::P& adj, bool start, stake::P* anchorOut) {
+    size_t fi = 0, k = 0;
+    if (!FindAnchorInDesign(area, self, anchorId, &fi, &k)) return align::Tie();
+    const auto& o = g_design.f[fi];
+    const auto& ap = o.pts[k];
+    if (anchorOut) { *anchorOut = ap; anchorOut->n = 0; anchorOut->id = 0; anchorOut->idx = -1; }
+    if (o.pts.size() < 2) return align::Tie();
+    const double hx = start ? (adj.x - ap.x) : (ap.x - adj.x);
+    const double hz = start ? (adj.z - ap.z) : (ap.z - adj.z);
+    // Pick the trunk leg adjacent to stick k that turns least into the branch.
+    align::Tie best; double bestDot = -2.0;
+    auto tryLeg = [&](size_t a, size_t b) {
+        const auto& pa = o.pts[a]; const auto& pb = o.pts[b];
+        const double ex = pb.x - pa.x, ez = pb.z - pa.z, L = std::hypot(ex, ez);
+        if (L < 0.05) return;
+        const double ux = ex / L, uz = ez / L, g = (pb.y - pa.y) / L;
+        const double hl = std::hypot(hx, hz);
+        const double dot = hl > 1e-6 ? (ux * hx + uz * hz) / hl : 1.0;
+        if (dot > bestDot) {
+            bestDot = dot;
+            best.on = true; best.to = o.name;
+            best.dx = ux; best.dz = uz; best.grade = g;
+            best.avail = L;
+        }
+    };
+    const size_t m = o.pts.size();
+    if (k > 0) tryLeg(k - 1, k);
+    else if (o.closed && m >= 3) tryLeg(m - 1, 0);
+    if (k + 1 < m) tryLeg(k + 1, k);
+    else if (o.closed && m >= 3) tryLeg(0, m - 1);
+    // Flip direction for end tie (arriving at anchor) vs start tie (leaving anchor).
+    if (best.on && !start) { best.dx = -best.dx; best.dz = -best.dz; best.grade = -best.grade; }
+    return best;
+}
 static void BuildAlignments() {
     if (!g_pruneAt) {   // a loop's order as built is the one kept for the save; not while a load settles (loop::Sync)
         bool changed = false;
         for (auto& ft : g_design.f) {
-            if (!ft.closed) continue;
+            if (!ft.closed || ft.area < 0 || ft.area > 7 || !g_loops.on[ft.area]) continue;
             std::vector<uint32_t> ids; for (auto& q : ft.pts) ids.push_back(q.id);
             changed |= loop::Sync(g_loops, ft.area, ids, g_pruneAt != 0);
         }
         if (changed) SaveLoops();
+        bool rpChanged = false;
+        for (int a = 0; a < 8; a++) {
+            if (!g_roadPaths.col[a].manual) continue;
+            std::vector<roadpath::Pt> pts;
+            roadpath::Resolved res;
+            for (const auto& ft : g_design.f) {
+                if (ft.area != a || ft.pad) continue;
+                if (ft.unlinked) {
+                    for (const auto& q : ft.pts) { res.unlinked.push_back(pts.size()); pts.push_back({q.x, q.z, q.id}); }
+                } else {
+                    roadpath::ResolvedChain rc;
+                    rc.closed = ft.closed; rc.tieStartId = ft.tieStartId; rc.tieEndId = ft.tieEndId;
+                    rc.capStart = ft.capStart; rc.capEnd = ft.capEnd;
+                    for (const auto& q : ft.pts) { rc.indices.push_back(pts.size()); pts.push_back({q.x, q.z, q.id}); }
+                    if (!rc.indices.empty()) res.chains.push_back(std::move(rc));
+                }
+            }
+            if (!pts.empty()) rpChanged |= roadpath::Sync(g_roadPaths, a, pts, res, g_pruneAt != 0);
+        }
+        if (rpChanged) SaveRoadPaths();
     }
     g_align.clear(); g_bank.clear();
     if (!g_curves) return;
@@ -694,21 +764,43 @@ static void BuildAlignments() {
     std::vector<align::Alignment> base;
     for (size_t i = 0; i < g_design.f.size(); i++) {
         const auto& ft = g_design.f[i];
-        if (!ft.pad && ft.pts.size() >= 3) base.push_back(align::Build(ft, i, radiusFor(ft.area, i), g_curveSpacing));
+        if (!ft.pad && !ft.unlinked && ft.pts.size() >= 3) base.push_back(align::Build(ft, i, radiusFor(ft.area, i), g_curveSpacing));
     }
     for (size_t i = 0; i < g_design.f.size(); i++) {
         const auto& ft = g_design.f[i];
-        if (ft.pad || ft.pts.size() < 2) continue;
-        if (ft.closed) { g_align.push_back(align::Build(ft, i, radiusFor(ft.area, i), g_curveSpacing)); continue; }   // a loop: no ends to tie
-        auto p = RoadOrder(ft);
+        if (ft.pad || ft.unlinked) continue;
+        if (ft.closed) {
+            if (ft.pts.size() >= 3) g_align.push_back(align::Build(ft, i, radiusFor(ft.area, i), g_curveSpacing));
+            continue;
+        }
+        stake::Feature alignedFt = ft;
         align::Tie ts, te; std::string ws, we;
+        bool hasAnchorS = false, hasAnchorE = false;
+        if (ft.tieStartId && !ft.pts.empty()) {
+            stake::P ap{};
+            ts = AnchorTie(i, ft.area, ft.tieStartId, ft.pts.front(), true, &ap);
+            if (ap.x != 0 || ap.z != 0 || ap.y != 0 || ts.on) {
+                alignedFt.pts.insert(alignedFt.pts.begin(), ap);
+                hasAnchorS = true;
+            }
+        }
+        if (ft.tieEndId && !ft.pts.empty()) {
+            stake::P ap{};
+            te = AnchorTie(i, ft.area, ft.tieEndId, ft.pts.back(), false, &ap);
+            if (ap.x != 0 || ap.z != 0 || ap.y != 0 || te.on) {
+                alignedFt.pts.push_back(ap);
+                hasAnchorE = true;
+            }
+        }
+        const auto& p = alignedFt.pts;
         size_t m = p.size();
-        if (std::hypot(p[1].x - p[0].x, p[1].z - p[0].z) > 0.05)
+        if (m < 2) continue;
+        if (!hasAnchorS && std::hypot(p[1].x - p[0].x, p[1].z - p[0].z) > 0.05)
             ts = FindTie(i, p[0], p[1].x - p[0].x, p[1].z - p[0].z, true, base, &ws);
-        if (std::hypot(p[m - 1].x - p[m - 2].x, p[m - 1].z - p[m - 2].z) > 0.05)
+        if (!hasAnchorE && std::hypot(p[m - 1].x - p[m - 2].x, p[m - 1].z - p[m - 2].z) > 0.05)
             te = FindTie(i, p[m - 1], p[m - 1].x - p[m - 2].x, p[m - 1].z - p[m - 2].z, false, base, &we);
         if (m < 3 && !ts.on && !te.on && ws.empty() && we.empty()) continue;
-        g_align.push_back(align::Build(ft, i, radiusFor(ft.area, i), g_curveSpacing, 2, ts, te));
+        g_align.push_back(align::Build(alignedFt, i, radiusFor(ft.area, i), g_curveSpacing, 2, ts, te));
         if (!ws.empty()) g_align.back().warn.insert(g_align.back().warn.begin(), ws);
         if (!we.empty()) g_align.back().warn.insert(g_align.back().warn.begin(), we);
     }
@@ -754,7 +846,8 @@ static uint64_t GeomSig() {
     mixi(g_design.f.size());
     for (auto& ft : g_design.f) {
         mixi(ft.name.size()); mixb(ft.name.data(), ft.name.size());
-        mixi(ft.pad); mixi(ft.closed); mixi(uint64_t(int64_t(ft.area))); mixi(ft.ring); mixi(ft.pts.size()); mixi(ft.tri.size());
+        mixi(ft.pad); mixi(ft.closed); mixi(uint64_t(int64_t(ft.area))); mixi(uint64_t(int64_t(ft.chain)));
+        mixi(ft.tieStartId); mixi(ft.tieEndId); mixi(ft.unlinked); mixi(ft.ring); mixi(ft.pts.size()); mixi(ft.tri.size());
         for (auto& q : ft.pts) { mixd(q.x); mixd(q.z); mixd(q.y); mixi(uint64_t(int64_t(q.n))); mixi(q.id); mixd(q.r); mixd(q.b); }
         for (auto& t : ft.tri) mixb(t.data(), sizeof t);
         mixi(ft.cut.size());
@@ -772,6 +865,7 @@ static uint64_t GeomSig() {
 static bool ProposedHeight(size_t f, double x, double z, double* y);
 // "blades follow curves" (bladehook.h): the grade hold takes the curved, banked road surface (bank.h)
 static bool g_follow = settings_spec::Values{}.bladesFollowCurves;   // on by default (settings_spec.h owns the default)
+static double g_offPlaneTol = settings_spec::Values{}.offPlaneToleranceM;   // OFF PLANE indicator tolerance (m)
 static std::string g_followSetting = "?";                       // the setting as last read: the key overrides it until it changes
 static bool g_toldLive = false, g_toldBuild = false, g_toldNone = true;   // one note each per switch-on
 // for the slip's indicator box: what "blades follow curves" is doing this frame
@@ -811,17 +905,23 @@ static void PublishBlade() {
     // "pad max edge m": a pad that lost long triangles is answered too (padtrim.h), with or without the curves
     bool pads = false;
     for (auto& ft : g_design.f) if (stake::Trimmed(ft) && ft.area >= 0 && ft.area <= 7) pads = true;
-    if (!g_follow && !pads) { if (s_have || blade::g_on.load()) { blade::g_on.store(false); blade::Publish(nullptr); s_have = false; s_wasPads = 0; } return; }
+    if (!g_follow && !pads) {
+        blade::g_stdTracking.store(false, std::memory_order_relaxed);
+        if (s_have || blade::g_on.load()) { blade::g_on.store(false); blade::Publish(nullptr); s_have = false; s_wasPads = 0; }
+        return;
+    }
     if (!g_live || !g_areas || !gfn::Sane(g_areas)) {
         g_followState = g_follow ? kFollowNoLive : kFollowOff; s_have = false; s_wasPads = 0;
+        blade::g_stdTracking.store(false, std::memory_order_relaxed);
         blade::g_on.store(false); blade::Publish(nullptr);
-        if (g_follow && !toldLive) { toldLive = true; Say("Blades follow curves: needs stakeout from = sticks (the game's live sticks)"); }
+        if (g_follow && !toldLive) { toldLive = true; Say("STD Contour Tracking: needs stakeout from = sticks (the game's live sticks)"); }
         return;
     }
     if (!blade::Install(ml, MOD)) {
         g_followState = g_follow ? kFollowNoBuild : kFollowOff; s_have = false; s_wasPads = 0;
+        blade::g_stdTracking.store(false, std::memory_order_relaxed);
         blade::g_on.store(false); blade::Publish(nullptr);
-        if (g_follow && !toldBuild) { toldBuild = true; Say("Blades follow curves: off on this game build (the log says why)"); }
+        if (g_follow && !toldBuild) { toldBuild = true; Say("STD Contour Tracking: off on this game build (the log says why)"); }
         if (!g_follow && !s_toldPadBuild) { s_toldPadBuild = true; Say("Pad max edge: the machines keep the game's whole pad on this game build (the log says why)"); }
         return;
     }
@@ -834,7 +934,7 @@ static void PublishBlade() {
     for (const auto& [id, metres] : g_gradeM) { mix(id); mix(std::hash<double>{}(metres)); }
     mix(g_gradeM.size());
     for (const auto& [id, metres] : g_gradeRadiusM) { mix(id); mix(std::hash<double>{}(metres)); }
-    mix(g_geomRev); mix(g); mix(g_follow); mix(pads); mix(uint64_t(g_roadHalf * 1000));
+    mix(g_geomRev); mix(g); mix(g_follow); mix(pads); mix(uint64_t(g_roadHalf * 1000)); mix(uint64_t(g_roadWidth * 1000));
     for (int ar = 0; ar < 8; ar++) {
         uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
         if (blade::ReadArea(g, ar, &mode, &gen, &cnt)) { mix(mode); mix(gen); mix(cnt); } else mix(~0ull);
@@ -850,39 +950,52 @@ static void PublishBlade() {
             auto& a = sn->a[ft.area]; a.on = stake::Trimmed(ft); a.pad = true; a.gen = gen; a.count = cnt;
             a.p = padtrim::Make(stake::PadVerts(ft), ft.tri); if (a.on) np++;
         }
+        auto addRoadSurf = [](blade::Snap::A& a, bank::Surface surf) {
+            if (surf.el.empty()) return;
+            if (a.s.el.empty()) a.s = std::move(surf);
+            else a.extra.push_back(std::move(surf));
+        };
+        std::vector<bool> alignedFeat(g_design.f.size(), false);
         for (size_t i = 0; g_follow && i < g_align.size() && i < g_bank.size(); i++) {
             const auto& al = g_align[i];
             if (al.area < 0 || al.area > 7 || al.feature >= g_design.f.size() || g_design.f[al.feature].pad) continue;
 
             uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
             if (!blade::ReadArea(sn->g, al.area, &mode, &gen, &cnt) || mode != 1) continue;
-            auto& surface = sn->a[al.area].s;
-            surface = g_bank[i];
+            alignedFeat[al.feature] = true;
+            bank::Surface surface = g_bank[i];
+            surface.halfWidth = std::max(g_roadHalf, g_roadWidth * 0.5);   // auto-shoulder: clamp banked cross-slope past road edge
             bank::SmoothGrades(surface, g_gradeRadius, g_gradeLength, GradeOverrides(al));
-            // Keep straight geometry for Nearest without taking over its height sampler.
             auto& a = sn->a[al.area]; a.gen = gen; a.count = cnt;
-            a.on = surface.Curved() || al.closed || !surface.grades.empty();
-            if (a.on) n++;
+            const bool custom = g_roadPaths.col[al.area].manual;
+            a.customPath |= custom;
+            a.on |= surface.Curved() || al.closed || !surface.grades.empty() || custom;
+            addRoadSurf(a, std::move(surface));
         }
-        // Untied two-stick roads are omitted from g_align. Include them for colour selection only.
-        if (g_follow) for (const auto& ft : g_design.f) {
-            if (ft.pad || ft.pts.size() != 2 || ft.area < 0 || ft.area > 7) continue;
+        // Straight / untied 2-stick chains omitted from g_align: include for colour selection and for manual-path grading.
+        if (g_follow) for (size_t fi = 0; fi < g_design.f.size(); fi++) {
+            const auto& ft = g_design.f[fi];
+            if (ft.pad || ft.unlinked || alignedFeat[fi] || ft.pts.size() < 2 || ft.area < 0 || ft.area > 7) continue;
             auto& a = sn->a[ft.area];
-            if (a.count) continue;
             uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
-            if (!blade::ReadArea(g, ft.area, &mode, &gen, &cnt) || mode != 1 || cnt != 2) continue;
-            a.s = bank::Make(align::Build(ft, 0, [](const stake::P&) { return 0.0; }, 5), 0, 20);
+            if (!blade::ReadArea(g, ft.area, &mode, &gen, &cnt) || mode != 1) continue;
+            auto surface = bank::Make(align::Build(ft, fi, [](const stake::P&) { return 0.0; }, 5), 0, 20);
+            surface.halfWidth = std::max(g_roadHalf, g_roadWidth * 0.5);
             a.gen = gen; a.count = cnt;
+            if (g_roadPaths.col[ft.area].manual) { a.customPath = true; a.on = true; }
+            addRoadSurf(a, std::move(surface));
         }
+        for (int ar = 0; ar < 8; ar++) if (!sn->a[ar].pad && sn->a[ar].on) n++;
         blade::Publish(sn);
         s_key = key; s_have = true; s_wasPads = np;
         if (np != wasPads) ml->Log(MOD, "pad max edge %g m: the machines follow %d trimmed pad(s)", g_padMaxEdge, np);
     }
+    blade::g_stdTracking.store(g_follow && n > 0, std::memory_order_relaxed);
     blade::g_on.store(true);
     g_trimPads = np;
     if (!g_follow) return;
     g_followState = n ? kFollowOn : kFollowNoCurve; g_followN = n;
-    if (!g_toldNone) { g_toldNone = true; if (n == 0) Say("Blades follow curves: on, but no road has a curve yet (3+ sticks with a bend)"); else Say("Blades follow curves: on, %d curved road colour(s)", n); }
+    if (!g_toldNone) { g_toldNone = true; if (n == 0) Say("STD Contour Tracking: on, but no road has a curve yet (3+ sticks with a bend)"); else Say("STD Contour Tracking: on, %d curved road colour(s)", n); }
     if (GetTickCount64() >= nextLog) {                         // what the hooks did, every 30 s
         nextLog = GetTickCount64() + 30000;
         ml->Log(MOD, "blades follow curves: %d curved colour(s), bank %.1f %% (default; %zu bend(s) set; design speed %g km/h) over %.0f m (0 = auto) (%.0f %% on the tangent); %llu height calls, %llu answered by the curves; Nearest colour: %llu asked, %llu on a curved road, %llu kept on the road instead of the game's nearest stick",
@@ -1051,23 +1164,41 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
     mix(&stake::g_padMaxEdge, 8);                             // pad max edge m: the pads' triangles change
     {   // a loop colour whose sticks are all new (every stick of it deleted, then a new road planted): an ordinary road.
         // Not while a load settles (g_pruneAt): the sticks read then may still be the last save's.
-        bool dropped = false;
+        bool dropped = false, rpDropped = false;
         for (int i = 0; i < 8 && !g_pruneAt; i++) {
-            if (!g_loops.on[i] || a[i].mode == 0 || st[i].empty()) continue;
-            if (!loop::StaleIds(g_loops.ids[i], st[i].data(), st[i].size())) continue;
-            g_loops.on[i] = false; g_loops.ids[i].clear(); dropped = true;
-            ml->Log(MOD, "loop road: %s has none of its loop's sticks left: an ordinary road again", stake::kStickCol[i]);
+            if (g_loops.on[i] && a[i].mode != 0 && !st[i].empty() && loop::StaleIds(g_loops.ids[i], st[i].data(), st[i].size())) {
+                g_loops.on[i] = false; g_loops.ids[i].clear(); dropped = true;
+                ml->Log(MOD, "loop road: %s has none of its loop's sticks left: an ordinary road again", stake::kStickCol[i]);
+            }
+            if (g_roadPaths.col[i].manual && a[i].mode != 0 && !st[i].empty() && roadpath::StaleIds(g_roadPaths.col[i], st[i].data(), st[i].size())) {
+                g_roadPaths.col[i] = roadpath::ColourPath{}; rpDropped = true;
+                ml->Log(MOD, "road pathing: %s has none of its sticks left: auto-pathing again", stake::kStickCol[i]);
+            }
         }
         if (dropped) SaveLoops();
+        if (rpDropped) SaveRoadPaths();
     }
-    for (int i = 0; i < 8; i++) {                             // loop roads (loop.h): their order is the mod's
+    for (int i = 0; i < 8; i++) {                             // loop roads (loop.h) & manual road paths (roadpath.h)
         const uint8_t on = g_loops.on[i]; mix(&on, 1);
         if (on) mix(g_loops.ids[i].data(), g_loops.ids[i].size() * 4);
+        const auto& rp = g_roadPaths.col[i];
+        const uint8_t man = rp.manual ? 1 : 0; mix(&man, 1);
+        if (man) {
+            const uint32_t nc = uint32_t(rp.chains.size()); mix(&nc, 4);
+            for (const auto& c : rp.chains) {
+                const uint8_t fl = (c.closed ? 1 : 0) | (c.capStart ? 2 : 0) | (c.capEnd ? 4 : 0);
+                mix(&fl, 1); mix(&c.tieStartId, 4); mix(&c.tieEndId, 4);
+                mix(c.ids.data(), c.ids.size() * 4);
+            }
+            mix(rp.unlinked.data(), rp.unlinked.size() * 4);
+        }
     }
     if (h == *sig) return true;                               // unchanged: the design built last time stands
     stake::Design t; t.file = "the game (live)";              // road order and pad shapes: only when a stick changed
     for (int i = 0; i < 8; i++)
-        stake::AddLiveArea(t, *d, i, a[i].mode == 0, st[i].data(), st[i].size(), g_loops.on[i] && a[i].mode != 0 ? &g_loops.ids[i] : nullptr);
+        stake::AddLiveArea(t, *d, i, a[i].mode == 0, st[i].data(), st[i].size(),
+                           (!g_roadPaths.col[i].manual && g_loops.on[i] && a[i].mode != 0) ? &g_loops.ids[i] : nullptr,
+                           (g_roadPaths.col[i].manual && a[i].mode != 0) ? &g_roadPaths.col[i] : nullptr);
     *sig = h; *d = std::move(t);
     return true;
 }
@@ -1383,6 +1514,34 @@ static Was LoopState(int area) {
     w.order = g_loops.ids[area];
     return w;
 }
+static Was RoadPathState(int area) {
+    Was w{area, -1, {}};
+    w.kind = Was::RoadPathEdit;
+    w.roadPath = g_roadPaths.col[area];
+    w.loopOn = g_loops.on[area];
+    w.order = g_loops.ids[area];
+    return w;
+}
+static void ChangeRoadPath(int area, roadpath::ColourPath next, const char* label) {
+    if (area < 0 || area > 7) return;
+    if (next == g_roadPaths.col[area] && (!next.manual || !g_loops.on[area])) return;
+    PushUndo({RoadPathState(area)}, label);
+    g_roadPaths.col[area] = std::move(next);
+    if (g_roadPaths.col[area].manual && g_loops.on[area]) { g_loops.on[area] = false; g_loops.ids[area].clear(); SaveLoops(); }
+    SaveRoadPaths();
+}
+static void SeedRoadPathIfNeeded(int area, roadpath::ColourPath& cp) {
+    if (cp.manual) return;
+    std::vector<uint32_t> ids;
+    bool closed = false;
+    for (const auto& ft : g_design.f) {
+        if (ft.area != area || ft.pad || ft.unlinked) continue;
+        closed = ft.closed;
+        for (const auto& q : ft.pts) if (q.id) ids.push_back(q.id);
+        break;
+    }
+    roadpath::SeedFromOrder(cp, ids, closed);
+}
 static int g_loopOffArea = -1; // second press opens the loop
 static void ChangeLoop(int area, bool on, std::vector<uint32_t> ids, const char* label) {
     if (on == g_loops.on[area] && ids == g_loops.ids[area]) return;
@@ -1405,7 +1564,7 @@ static void UndoRedo(bool redo) {
     bool rebuild[8] = {};
     struct Ops {                                              // undo.h's UndoTop: the order, refused plants kept, the id remap
         bool* rebuild;
-        bool verified = true, radii = false, banks = false, loops = false;
+        bool verified = true, radii = false, banks = false, loops = false, roadPaths = false;
         std::vector<Was> refused;                             // plants the game refused (named in the message)
         StickBatch batch;
         bool Pull(const Was& w) {                             // a stick the mod planted: pull it through the game
@@ -1433,6 +1592,7 @@ static void UndoRedo(bool redo) {
                 *id = last.id;
                 RestoreBend(w, *id);
                 loops |= loop::Remap(g_loops, w.area, w.old.id, *id);   // a loop: back in its old slot (#11)
+                roadPaths |= roadpath::Remap(g_roadPaths, w.area, w.old.id, *id);
                 if (session::record) evidence::Event("replant", evidence::Object{}.Add("area", w.area)
                     .Add("old_id", w.old.id).Add("id", *id).Add("radius", w.radius).Add("bank", w.bank));
                 radii |= w.radius > 0; banks |= w.bank >= 0 || w.grade >= 0 || w.gradeRadius >= 0;
@@ -1441,6 +1601,7 @@ static void UndoRedo(bool redo) {
         }
         bool Before(const Was& w, Was* b) {                   // the entry that redoes w: the stick as it is now
             if (w.kind == Was::LoopEdit) { *b = LoopState(w.area); return true; }
+            if (w.kind == Was::RoadPathEdit) { *b = RoadPathState(w.area); return true; }
             if (w.kind == Was::BendEdit) { *b = w; BendValues().Read(*b, HistoryKey(w)); return true; }
             stake::Stick* p; stake::Stick cur; int idx;
             if (!batch.Find(w.area, w.idx, w.old.id, idx, p, cur)) return false;
@@ -1453,6 +1614,14 @@ static void UndoRedo(bool redo) {
                 g_loopOffArea = -1;
                 g_loops.on[w.area] = w.loopOn;
                 g_loops.ids[w.area] = w.order;
+                loops = true;
+                return true;
+            }
+            if (w.kind == Was::RoadPathEdit) {
+                g_roadPaths.col[w.area] = w.roadPath;
+                g_loops.on[w.area] = w.loopOn;
+                g_loops.ids[w.area] = w.order;
+                roadPaths = true;
                 loops = true;
                 return true;
             }
@@ -1482,6 +1651,7 @@ static void UndoRedo(bool redo) {
     const undo::Result r = undo::UndoTop(stack, ops, other);
     if (ops.radii) SaveRadii();
     if (ops.loops) SaveLoops();
+    if (ops.roadPaths) SaveRoadPaths();
     if (ops.banks) SaveBank();
     if (session::record) {
         const bool verified = ops.verified && r.back && !r.kept && !r.gone;
@@ -1853,7 +2023,7 @@ static bool Exists(const std::string& p) {                    // what a reader s
     return GetFileAttributesW(W(p).c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std::string() : persave::File(SitesDir(), g_atSite, g_atSave, suffix); }
-static void ResetRadii() { g_lockedColours = 0; g_stretches.clear(); g_radius.clear(); g_bankE.clear(); g_gradeM.clear(); g_gradeRadiusM.clear(); g_loops = loop::Set(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
+static void ResetRadii() { g_lockedColours = 0; g_stretches.clear(); g_radius.clear(); g_bankE.clear(); g_gradeM.clear(); g_gradeRadiusM.clear(); g_loops = loop::Set(); g_roadPaths = roadpath::Set(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
 static void SaveRadii() {
     session::Timer timer{session::costs.io};
     if (g_radiiFile.empty() || Guest()) return;               // the site is not known yet: held until it is; a guest
@@ -1953,6 +2123,26 @@ static void SaveLoops() {
     if (!g_loops.Any() && !Exists(file)) return;
     PutFile(file, loop::Write(g_loops), true);
 }
+static std::string RoadPathsFile(const std::string& radiiFile) { return roadpath::FileBeside(radiiFile); }
+static void SaveRoadPaths() {
+    session::Timer timer{session::costs.io};
+    if (Guest()) return;
+    const std::string file = RoadPathsFile(g_radiiFile);
+    if (file.empty()) return;
+    if (!g_roadPaths.Any() && !Exists(file)) return;
+    PutFile(file, roadpath::Write(g_roadPaths), true);
+}
+static void ReadRoadPaths(const std::string& radiiFrom) {
+    const std::string file = RoadPathsFile(radiiFrom);
+    if (FILE* f = file.empty() ? nullptr : stake::Open(file, "r")) {
+        std::string t; char buf[4096]; size_t n;
+        while ((n = fread(buf, 1, sizeof buf, f)) > 0) t.append(buf, n);
+        fclose(f);
+        g_roadPaths = roadpath::Read(t);
+        int k = 0; for (const auto& c : g_roadPaths.col) if (c.manual) k++;
+        if (k) ml->Log(MOD, "road paths: %d colour(s) from %s", k, file.c_str());
+    }
+}
 static void ReadLoops(const std::string& radiiFrom) {
     const std::string file = LoopsFile(radiiFrom);
     if (FILE* f = file.empty() ? nullptr : stake::Open(file, "r")) {
@@ -1984,9 +2174,14 @@ static void PruneBends(bendkeys::Mode mode, const char* why) {
     const bool vertical = bendkeys::Prune(g_gradeRadiusM, c, mode);
     if (bendkeys::Prune(g_gradeM, c, mode) || vertical || b) SaveBank();
     if (stretches::Prune(g_stretches, c, mode)) SaveStretches();
-    if (mode == bendkeys::kAbsent) {                          // loop roads: the deleted sticks kept for undo go (loop::Merge)
-        bool lp = false; for (int i = 0; i < 8; i++) lp |= loop::Prune(g_loops, i, c[i].ids);
+    if (mode == bendkeys::kAbsent) {                          // loop roads & road paths: the deleted sticks kept for undo go
+        bool lp = false, rp = false;
+        for (int i = 0; i < 8; i++) {
+            lp |= loop::Prune(g_loops, i, c[i].ids);
+            rp |= roadpath::Prune(g_roadPaths, i, c[i].ids);
+        }
         if (lp) SaveLoops();
+        if (rp) SaveRoadPaths();
     }
     if (r || b) ml->Log(MOD, "curve radii: %zu radius and %zu bank setting(s) dropped for sticks no longer there (%s)", r, b, why);
     if ((r || b) && session::record) evidence::Event("prune_bends", evidence::Object{}.Add("why", why).Add("radii", int(r)).Add("banks", int(b)));
@@ -1996,8 +2191,9 @@ static void PruneBends(bendkeys::Mode mode, const char* why) {
 static void LoadRadii(const std::string& site, const std::string& save) {
     std::map<uint64_t, double> held, heldBank, heldGrade, heldVertical; std::vector<stretches::Stretch> heldStretches; if (g_atSite.empty()) { held.swap(g_radius); heldBank.swap(g_bankE); heldGrade.swap(g_gradeM); heldVertical.swap(g_gradeRadiusM); heldStretches.swap(g_stretches); }
     loop::Set heldLoops; if (g_atSite.empty()) std::swap(heldLoops, g_loops);
+    roadpath::Set heldPaths; if (g_atSite.empty()) std::swap(heldPaths, g_roadPaths);
     const unsigned heldLocks = g_atSite.empty() ? g_lockedColours : 0;   // locked on the map before the site was named (W6-2)
-    g_radius.clear(); g_bankE.clear(); g_gradeM.clear(); g_gradeRadiusM.clear(); g_loops = loop::Set(); g_atSite = site; g_atSave = save;
+    g_radius.clear(); g_bankE.clear(); g_gradeM.clear(); g_gradeRadiusM.clear(); g_loops = loop::Set(); g_roadPaths = roadpath::Set(); g_atSite = site; g_atSave = save;
     g_radiiFile = SaveFile("_curve_radii.txt");
     LoadStretches();
     if (save.empty()) g_lockedColours = 0; else LoadLocks();
@@ -2015,9 +2211,11 @@ static void LoadRadii(const std::string& site, const std::string& save) {
     ml->Log(MOD, "curve radii: %zu for site %s, save %s (%s)", g_radius.size(), site.c_str(), save.empty() ? "(not saved yet)" : save.c_str(), g_radiiFile.c_str());
     const std::string bankFrom = persave::BankSource(g_radiiFile, from, !save.empty() && Exists(BankFile(g_radiiFile)));
     if (!bankFrom.empty()) ReadBank(bankFrom);
-    if (!save.empty()) ReadLoops(g_radiiFile);                // loops: the save's own file only, never the per-map seed (#10)
+    if (!save.empty()) { ReadLoops(g_radiiFile); ReadRoadPaths(g_radiiFile); }   // loops & road paths: per save only
     for (int a = 0; a < 8; a++) if (heldLoops.on[a]) { g_loops.on[a] = true; g_loops.ids[a] = heldLoops.ids[a]; }
     if (heldLoops.Any()) SaveLoops();
+    for (int a = 0; a < 8; a++) if (heldPaths.col[a].Active()) g_roadPaths.col[a] = heldPaths.col[a];
+    if (heldPaths.Any()) SaveRoadPaths();
     for (auto& kv : held) g_radius[kv.first] = kv.second;
     for (auto& kv : heldBank) g_bankE[kv.first] = kv.second;
     if (!held.empty()) SaveRadii();
@@ -2094,10 +2292,11 @@ static void FollowSave() {
         SaveStretches();
         SaveLocks();
         SaveLoops();                                          // and the loop roads (none now: an old file there is emptied)
+        SaveRoadPaths();
         if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
         else if (Exists(ownWas)) CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE);
         if (fresh) {                                          // a guest wrote none of these (W6-7); ownWas: mpown writes it itself, in place
-            if (!Guest()) { RemoveFile(locksWas); RemoveFile(rampsWas); RemoveFile(was); RemoveFile(BankFile(was)); RemoveFile(LoopsFile(was)); }
+            if (!Guest()) { RemoveFile(locksWas); RemoveFile(rampsWas); RemoveFile(was); RemoveFile(BankFile(was)); RemoveFile(LoopsFile(was)); RemoveFile(RoadPathsFile(was)); }
             DeleteFileW(W(ownWas).c_str());
         }
         ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", ev.path.c_str(), g_radius.size(), g_radiiFile.c_str());
@@ -2147,11 +2346,14 @@ static void ExportDesign() {
         for (char ch : v) { if (ch == '&') o += "&amp;"; else if (ch == '<') o += "&lt;"; else if (ch == '>') o += "&gt;"; else if (ch == '"') o += "&quot;"; else o += ch; }
         return o;
     };
+    std::map<std::pair<int, uint32_t>, int> shareIdxByColId;
+    int shareColCount[8] = {};
     for (auto& ft : g_design.f) {
         int ck = ft.area >= 0 ? ft.area : colourIn(ft.name);
         if (ck < 0) for (int k = 0; k < 8 && ck < 0; k++) if (!used[k]) { ck = k; used[k] = true; }
         const std::string stickCol = ck >= 0 ? stake::Lower(stake::kStickCol[ck & 7]) : "";
-        if (!stickCol.empty() && !ft.pad && ft.closed && ft.pts.size() >= 3) share.loop[ck & 7] = true;
+        if (!stickCol.empty() && !ft.pad && ft.closed && ft.pts.size() >= 3 && !(ft.area >= 0 && g_roadPaths.col[ft.area].manual))
+            share.loop[ck & 7] = true;
         const std::string lname = stake::Lower(ft.name);
         const bool named = lname.find("pad") != std::string::npos || lname.find("road") != std::string::npos;
         std::string col = ft.area >= 0 ? stake::kStickCol[ft.area] : ft.name, nm;
@@ -2189,6 +2391,8 @@ static void ExportDesign() {
                 char rs[32] = "", bs[32] = ""; if (r > 0) snprintf(rs, sizeof rs, "%g", r); if (bk >= 0) snprintf(bs, sizeof bs, "%g", bk);
                 fprintf(g, "%s,%s,%.4f,%.4f,%.4f,%s,%s\n", stickCol.c_str(), ft.pad ? "pad" : "road", pts[i].x, pts[i].z, pts[i].y, rs, bs);
                 share.sticks.push_back({ck & 7, !ft.pad, pts[i].x, pts[i].z, pts[i].y});
+                if (pts[i].id) shareIdxByColId[{ck & 7, pts[i].id}] = shareColCount[ck & 7];
+                shareColCount[ck & 7]++;
                 share.sticks.back().r = r; share.sticks.back().b = bk;
                 if (ft.pad) share.padMaxEdge = g_padMaxEdge;
                 else {
@@ -2206,6 +2410,28 @@ static void ExportDesign() {
                     if (g_eg.Result().Valid() && !g_eg.Result().Empty() && g_eg.Result().Height(float(k.x), float(k.z), &gy) && std::isfinite(gy)) k.g = gy;
                     else if (g_site && DtGround(g_site, float(k.x), float(k.z), &gy) && std::isfinite(gy)) k.g = gy;
                 }
+            }
+        }
+    }
+    for (int a = 0; a < 8; a++) {
+        if (!g_roadPaths.col[a].manual) continue;
+        share.manualPath[a] = true;
+        auto idxOf = [&](uint32_t id) -> int {
+            auto it = shareIdxByColId.find({a, id});
+            return it != shareIdxByColId.end() ? it->second : -1;
+        };
+        for (const auto& ft : g_design.f) {
+            if (ft.area != a || ft.pad) continue;
+            if (ft.unlinked) {
+                for (const auto& q : ft.pts) if (int ix = idxOf(q.id); ix >= 0) share.unlinked[a].push_back(ix);
+            } else {
+                stake::ShareChain sc;
+                sc.colour = a; sc.closed = ft.closed;
+                sc.tieStart = ft.tieStartId ? idxOf(ft.tieStartId) : -1;
+                sc.tieEnd = ft.tieEndId ? idxOf(ft.tieEndId) : -1;
+                sc.capStart = ft.capStart; sc.capEnd = ft.capEnd;
+                for (const auto& q : ft.pts) if (int ix = idxOf(q.id); ix >= 0) sc.idx.push_back(ix);
+                if (!sc.idx.empty()) share.chains.push_back(std::move(sc));
             }
         }
     }
@@ -2247,7 +2473,7 @@ struct ImpOp { int area; bool pull; stake::Stick old; double x, z, y; bool road;
 static std::vector<ImpOp> g_impOps; static size_t g_impAt = 0; static ULONGLONG g_impSaid = 0;
 static std::vector<Was> g_impAdded, g_impRemoved;           // the undo step: added first (pulled), then removed (planted back)
 static int g_impPlanted[8], g_impSkipped[8], g_impPulled = 0; static bool g_impMode[8], g_impRadii = false, g_impBanks = false;
-static bool g_impIn[8], g_impLoopOn[8]; static std::vector<uint32_t> g_impLoopIds[8]; static std::vector<Was> g_impLoopBefore;
+static bool g_impIn[8], g_impLoopOn[8]; static std::vector<uint32_t> g_impLoopIds[8], g_impPlantedIds[8]; static std::vector<Was> g_impLoopBefore;
 static std::string g_impBake;                                // a bake (BakeRoad) using the import's planting: the road's name   // radii: some set (save them at the end)
 static std::string ImportDir() { return OutputRoot() + "\\import"; }   // designs other players sent: Ctrl+J reads them
 static std::string ShareDir() { return OutputRoot() + "\\share"; }     // your designs, to send: Ctrl+E writes them
@@ -2425,18 +2651,38 @@ static bool NewestShare(std::string* path, FILETIME* when) {
 static void EndImport(bool stopped) {
     g_importBusy = false;
     if (g_impBake.empty()) {
-        bool loopsChanged = false;
+        bool loopsChanged = false, rpChanged = false;
         for (int a = 0; a < 8; a++) {
             if (!g_impIn[a]) continue;
-            const bool wantOn = g_impLoopOn[a] && g_impLoopIds[a].size() >= 3;
+            const bool wantOn = !g_imp.manualPath[a] && g_impLoopOn[a] && g_impLoopIds[a].size() >= 3;
             const std::vector<uint32_t> wantIds = wantOn ? g_impLoopIds[a] : std::vector<uint32_t>{};
             if (g_loops.on[a] != wantOn || g_loops.ids[a] != wantIds) {
                 g_loops.on[a] = wantOn;
                 g_loops.ids[a] = wantIds;
                 loopsChanged = true;
             }
+            roadpath::ColourPath wantRp;
+            if (g_imp.manualPath[a]) {
+                wantRp.manual = true;
+                const auto& pids = g_impPlantedIds[a];
+                auto idAt = [&](int ix) -> uint32_t { return ix >= 0 && size_t(ix) < pids.size() ? pids[size_t(ix)] : 0; };
+                for (const auto& sc : g_imp.chains) {
+                    if (sc.colour != a) continue;
+                    roadpath::Chain c;
+                    c.closed = sc.closed; c.capStart = sc.capStart; c.capEnd = sc.capEnd;
+                    c.tieStartId = idAt(sc.tieStart); c.tieEndId = idAt(sc.tieEnd);
+                    for (int ix : sc.idx) if (uint32_t id = idAt(ix)) c.ids.push_back(id);
+                    if (!c.ids.empty()) wantRp.chains.push_back(std::move(c));
+                }
+                for (int ix : g_imp.unlinked[a]) if (uint32_t id = idAt(ix)) wantRp.unlinked.push_back(id);
+            }
+            if (!(g_roadPaths.col[a] == wantRp)) {
+                g_roadPaths.col[a] = std::move(wantRp);
+                rpChanged = true;
+            }
         }
         if (loopsChanged) SaveLoops();
+        if (rpChanged) SaveRoadPaths();
     }
     std::vector<Was> step(g_impAdded.begin(), g_impAdded.end());
     if (g_impBake.empty()) step.insert(step.end(), g_impLoopBefore.begin(), g_impLoopBefore.end());
@@ -2448,7 +2694,7 @@ static void EndImport(bool stopped) {
         if (g_impPlanted[a] || g_impSkipped[a]) ml->Log(MOD, "import: %s %d planted, %d skipped", stake::kStickCol[a], g_impPlanted[a], g_impSkipped[a]);
     }
     g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impLoopBefore.clear();
-    for (int a = 0; a < 8; a++) { g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); }
+    for (int a = 0; a < 8; a++) { g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); g_impPlantedIds[a].clear(); }
     if (g_impRadii) { g_impRadii = false; SaveRadii(); }
     if (g_impBanks) { g_impBanks = false; SaveBank(); }
     if (!g_impBake.empty()) {                                 // a bake: one colour, planted as a pad
@@ -2466,7 +2712,7 @@ static void EndImport(bool stopped) {
 static void StartImport() {
     g_impBake.clear();                                         // a plain import (BakeRoad sets it after its own start)
     g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impLoopBefore.clear(); g_impAt = 0; g_impPulled = 0;
-    for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); }
+    for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); g_impPlantedIds[a].clear(); }
     bool in[8] = {}; bool road[8] = {};
     for (auto& k : g_imp.sticks) { in[k.colour] = true; road[k.colour] = k.road; }
     std::string locked;
@@ -2478,7 +2724,8 @@ static void StartImport() {
     for (int a = 0; a < 8; a++) {
         g_impIn[a] = in[a];
         g_impLoopOn[a] = in[a] && road[a] && g_imp.loop[a];
-        if (in[a] && (g_loops.on[a] || g_impLoopOn[a])) g_impLoopBefore.push_back(LoopState(a));
+        if (in[a] && (g_roadPaths.col[a].manual || g_imp.manualPath[a])) g_impLoopBefore.push_back(RoadPathState(a));
+        else if (in[a] && (g_loops.on[a] || g_impLoopOn[a])) g_impLoopBefore.push_back(LoopState(a));
     }
     for (int a = 0; a < 8; a++) {                              // each colour: its old sticks out, then the file's in
         if (!in[a]) continue;
@@ -2509,8 +2756,9 @@ static void StepImport() {
         }
         if (g_impPlanted[o.area] >= 256) { g_impSkipped[o.area]++; continue; }   // the game's limit (the colour was cleared)
         Was w{}; bool got = false;
-        if (!PlantStick(o.area, o.x, o.z, o.y, &w, &got)) { g_impSkipped[o.area]++; continue; }
+        if (!PlantStick(o.area, o.x, o.z, o.y, &w, &got)) { g_impSkipped[o.area]++; g_impPlantedIds[o.area].push_back(0); continue; }
         g_impPlanted[o.area]++;
+        g_impPlantedIds[o.area].push_back(got ? w.old.id : 0);
         if (got) g_impAdded.push_back(w);
         if (got && g_impLoopOn[o.area]) g_impLoopIds[o.area].push_back(w.old.id);
         if (got && o.r > 0) { stake::P q{}; q.id = w.old.id; g_radius[BendKey(o.area, 0, q)] = o.r; g_impRadii = true; }   // the game gave it its id
@@ -2549,7 +2797,7 @@ static void BakeRoad(size_t fi) {
             al.name.c_str(), r.pts.size(), r.st.size(), r.nearOthers, tin.tri.size(), c.onRoad, c.offRoad, tin.filled, tin.peeled, int(tin.oneLoop), c.across, c.wide, c.high, c.worst * 1000);
     if (!tin.oneLoop || c.across || c.wide || !c.onRoad) { Say("Bake %s: refused, %s. Bake the curves one by one, or give the legs more room", al.name.c_str(), c.why.c_str()); return; }
     g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impLoopBefore.clear(); g_impAt = 0; g_impPulled = 0;
-    for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); }
+    for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); g_impPlantedIds[a].clear(); }
     for (auto& p : r.pts) g_impOps.push_back({t, false, {}, p.x, p.z, p.y, false});
     g_impBake = al.name; g_importBusy = true; g_impSaid = GetTickCount64();
     if (r.nearOthers) Say("Bake %s: planting %zu sticks as %s pad (%d pair(s) left out: another stick within 0.5 m)...", al.name.c_str(), r.pts.size(), stake::kStickCol[t], r.nearOthers);
@@ -2911,8 +3159,8 @@ static void EditBendBank(size_t fi, size_t pi, int step, double typed = 0) {
             BendHistory history(ft.area, fi, q, "Automatic bank");
             g_bankE.erase(BendKey(ft.area, fi, q)); SaveBank();
             const double back = BendBank(ft.area, fi, q, b->R, &how);
-            if (how == kBankAuto) Say("%c%d bank back to auto: %.1f%% at %g km/h (R %.1f)", tag, q.n, back, g_speed, b->R);
-            else Say("%c%d bank back to the default: %.1f%% (bank percent; set a design speed for auto)", tag, q.n, back);
+            if (how == kBankAuto) Say("%c%d bank back to auto: %.1f\xC2\xB0 at %g km/h (R %.1f)", tag, q.n, bank::PctToDeg(back), g_speed, b->R);
+            else Say("%c%d bank back to the default: %.1f\xC2\xB0 (bank percent; set a design speed for auto)", tag, q.n, bank::PctToDeg(back));
             return;
         }
         const double requested = step ? cur + step * 0.5 : typed;
@@ -2921,10 +3169,42 @@ static void EditBendBank(size_t fi, size_t pi, int step, double typed = 0) {
         BendHistory history(ft.area, fi, q, "Bank");
         g_bankE[BendKey(ft.area, fi, q)] = to; SaveBank();
         const double half = g_roadWidth * 0.5;
-        if (to > 0) Say("%c%d bank %g%%: outside edge +%.1f cm, inside -%.1f cm at %g m wide (R %.1f)", tag, q.n, to, to * half, to * half, g_roadWidth, b->R);
-        else Say("%c%d bank 0%%: level across (bank down again: back to %s)", tag, q.n, g_speed > 0 ? "auto" : "the default");
+        if (to > 0) Say("%c%d bank %.1f\xC2\xB0 (%g/100): outside edge +%.1f cm, inside -%.1f cm at %g m wide (R %.1f)", tag, q.n, bank::PctToDeg(to), to, to * half, to * half, g_roadWidth, b->R);
+        else Say("%c%d bank 0\xC2\xB0: level across (bank down again: back to %s)", tag, q.n, g_speed > 0 ? "auto" : "the default");
         return;
     }
+}
+// a road stick's vertical grade break transition length 0.5 m up / down (radial menu)
+static void EditGradeBreak(size_t fi, size_t pi, int step) {
+    if (!CanEdit()) return;
+    const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
+    const char tag = ft.name.empty() ? '?' : ft.name[0];
+    if (ft.pad) { Say("Grade break: select a road stick (this is a pad)"); return; }
+    if (RefuseLocked(ft.area, "Grade break")) return;
+    int breaks = 0; double len[2] = {0, 0};
+    for (size_t i = 0; i < g_align.size() && i < g_bank.size(); i++) {
+        const auto& a = g_align[i];
+        if (a.feature != fi) continue;
+        bank::EachGrade(g_bank[i], g_gradeRadius, g_gradeLength, GradeOverrides(a), [&](size_t j, bank::GradeBreak g) {
+            if (j < a.bends.size() && a.bends[j].n == q.n && breaks < 2) len[breaks++] = 2 * g.half;
+        });
+        break;
+    }
+    if (!breaks) { Say("Grade break: select a road stick with a stick on each side"); return; }
+    const uint64_t key = BendKey(ft.area, fi, q);
+    const double manual = GradeSetting(key);
+    if (step < 0 && manual >= 0 && manual <= 1e-9) {          // down again at manual 0 m: back to auto
+        BendHistory history(ft.area, fi, q, "Automatic grade break");
+        SetGradeChoice(key, {}); SaveBank();
+        Say("%c%d grade break back to auto", tag, q.n);
+        return;
+    }
+    const double base = manual >= 0 ? manual : std::max(len[0], len[1]);
+    const double to = std::clamp(std::round((base + step * 0.5) * 2.0) / 2.0, 0.0, 30.0);
+    BendHistory history(ft.area, fi, q, "Grade break");
+    SetGradeChoice(key, {to}); SaveBank();
+    if (to > 0) Say("%c%d grade break transition %.1f m", tag, q.n, to);
+    else Say("%c%d grade break 0 m: sharp break (decrease again: back to auto)", tag, q.n);
 }
 // Loop roads (loop.h). "loop road" (Ctrl+Num7): on a road, makes it a loop in the order its sticks were placed
 // (the shortest way round when that order crosses itself); on a loop, tidies it to the shortest way round, and a
@@ -2994,6 +3274,9 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
     LoopEvent(crossed ? "on (tidied)" : "on", ft, o.size(), crossed, len);
 }
 
+static bool g_mapWantOwners = false;
+static bool g_mapWantAreaSurvey = false;
+
 static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtPoll = false) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
     const bool up = action == 1 || (!action && ml->KeyPressed(MOD, "raise stake") && !ctrlDown);
@@ -3003,20 +3286,22 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
     const bool undo = !action && ml->KeyPressed(MOD, "undo edit");
     const bool redoK = !action && ml->KeyPressed(MOD, "redo edit");   // Ctrl+Y: the map's REDO as a key
     const bool here = action == 5 || (!action && ml->KeyPressed(MOD, "move stake here") && !ctrlDown);
-    const bool snap = !action && ml->KeyPressed(MOD, "snap to curve") && !ctrlDown;
+    const bool snap = action == 21 || (!action && ml->KeyPressed(MOD, "snap to curve") && !ctrlDown);
     const bool rup = action == 3 || (!action && ml->KeyPressed(MOD, "curve radius up"));
     const bool rdn = action == 9 || (!action && ml->KeyPressed(MOD, "curve radius down"));
     const bool shiftDown = shiftAtPoll || (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
     const bool bup = action == 4 || (!action && ml->KeyPressed(MOD, "curve bank up") && !shiftDown);
     const bool bdn = action == 10 || (!action && ml->KeyPressed(MOD, "curve bank down") && !shiftDown);
-    const bool place = !action && ml->KeyPressed(MOD, "place curve sticks");
-    const bool bakeK = !action && ml->KeyPressed(MOD, "bake bank to pad") && !shiftDown;
+    const bool gup = action == 11, gdn = action == 12;        // radial: grade break transition raise / lower
+    const bool place = action == 23 || (!action && ml->KeyPressed(MOD, "place curve sticks"));
+    const bool bakeK = action == 24 || (!action && ml->KeyPressed(MOD, "bake bank to pad") && !shiftDown);
     const bool del = (action == 8) || (!action && (ml->KeyPressed(MOD, "delete stake")));
-    const bool edgeK = !action && ml->KeyPressed(MOD, "snap to edge") && !shiftDown;   // Ctrl+Num4 (plain Num4 is move here)
-    const bool loopK = !action && ml->KeyPressed(MOD, "loop road"), laterK = !action && ml->KeyPressed(MOD, "loop stick later");   // Ctrl+Num7 / Ctrl+Num1
+    const bool edgeK = action == 22 || (!action && ml->KeyPressed(MOD, "snap to edge") && !shiftDown);   // Ctrl+Num4 (plain Num4 is move here)
+    const bool loopK = action == 25 || (!action && ml->KeyPressed(MOD, "loop road"));
+    const bool laterK = action == 26 || (!action && ml->KeyPressed(MOD, "loop stick later"));   // Ctrl+Num7 / Ctrl+Num1
     const bool undoK = undo && !del;                          // a key bound to both: delete wins (the loader matches Ctrl / Shift / Alt exactly)
-    if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || place || bakeK || del || loopK || laterK) || g_typing) return;
-    if ((undoK || redoK) && !(rup || rdn || bup || bdn)) {     // undo / redo need no selected stake
+    if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || gup || gdn || place || bakeK || del || loopK || laterK) || g_typing) return;
+    if ((undoK || redoK) && !(rup || rdn || bup || bdn || gup || gdn)) {     // undo / redo need no selected stake
         if (undoK) Undo(); else Redo();
         return;
     }
@@ -3026,7 +3311,7 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
     char tag = ft.name.empty() ? '?' : ft.name[0];
     if (!undoK && Locked(ft.area)) { RefuseLocked(ft.area, "Stick edit"); return; }   // keys and the radial menu: a locked colour is not edited
     if (loopK || laterK) { if (CanEdit()) LoopKey(ft, q, laterK && !loopK); return; }   // not a guest's, nor mid import / clear (#24)
-    if (!(rup || rdn || bup || bdn)) {
+    if (!(rup || rdn || bup || bdn || gup || gdn)) {
         if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
         if (undoK) { Undo(); return; }
         if (place) { PlaceCurveSticks(fi); return; }
@@ -3065,7 +3350,8 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
         return;
     }
     if (rup || rdn) { BendRadiusStep(fi, pi, rup); return; }  // a bend's radius, from a list of round numbers
-    if (bup || bdn) { EditBendBank(fi, pi, bup ? 1 : -1); return; }    // a bend's bank, in 0.5 % steps from 0 to 30 %
+    if (bup || bdn) { EditBendBank(fi, pi, bup ? 1 : -1); return; }    // a bend's bank, in 0.5 steps from 0 to 100
+    if (gup || gdn) { EditGradeBreak(fi, pi, gup ? 1 : -1); return; }  // vertical grade break transition, in 0.5 m steps
     if (up || down) {
         double step = std::clamp(std::round(SettingNum("edit step", 0.1) / 0.02) * 0.02, 0.02, 5.0);
         double to = q.y + (up ? step : -step);
@@ -3455,6 +3741,8 @@ static void Update(uintptr_t site) {
                 g_followSetting = bf; g_follow = bf.empty() ? settings_spec::Values{}.bladesFollowCurves : (bf == "on" || bf == "yes" || bf == "true" || bf == "1");
                 if (g_follow) { g_toldLive = g_toldBuild = g_toldNone = false; }
             }
+            g_offPlaneTol = std::clamp(SettingNum("off plane tolerance m", settings_spec::Values{}.offPlaneToleranceM), 0.02, 2.0);
+            blade::g_offPlaneM.store(float(g_offPlaneTol), std::memory_order_relaxed);
             g_bankPct = std::clamp(SettingNum("bank percent", 0), 0.0, bank::kMaxBankPct);
             g_speed = std::clamp(SettingNum("design speed kmh", 0), 0.0, 200.0);
             g_eMax = std::clamp(SettingNum("bank max percent", 8), 0.0, bank::kMaxBankPct);
@@ -3588,7 +3876,8 @@ static void Update(uintptr_t site) {
     // starting or stopping is ignored, so a hurried double or triple tap never re-takes and then stops, or stops
     // and then arms a re-take.
     static ULONGLONG s_egQuiet = 0;
-    if (ml->KeyPressed(MOD, "area survey") && !shift && GetTickCount64() >= s_egQuiet) {
+    if ((g_mapWantAreaSurvey || (ml->KeyPressed(MOD, "area survey") && !shift)) && GetTickCount64() >= s_egQuiet) {
+        g_mapWantAreaSurvey = false;
         DtMap m{};
         if (g_egOn) {
             g_eg.Cancel(); g_egOn = false; LoadEg(); g_egAuto = true; g_egArm = 0; s_egQuiet = GetTickCount64() + 800;
@@ -3624,6 +3913,7 @@ static void Update(uintptr_t site) {
             if (evidence::Enabled()) session::window.rebuilds++;
         }
     }
+    blade::g_controlledMachine.store(ml && ml->Controlled && site ? ml->Controlled(site) : 0, std::memory_order_relaxed);
     PublishBlade();
     const bool typingBefore = g_typing;
     TypeKeys();
@@ -3634,8 +3924,9 @@ static void Update(uintptr_t site) {
         // next / previous stay in the selected colour, by the shown number (1 of 4 ... 4 of 4, then 1 of 4): a road's
         // runs along the road, a pad's is the game's placing order;
         // the next colour key moves to another colour
-        const bool nxt = ml->KeyPressed(MOD, "next stake") && !shift && !typingNow;
-        const bool prv = ml->KeyPressed(MOD, "previous stake") && !shift && !typingNow && !(GetAsyncKeyState(VK_CONTROL) & 0x8000);   // Ctrl+Num7: loop road
+        const bool ctrlNav = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+        const bool nxt = ml->KeyPressed(MOD, "next stake") && !shift && !typingNow && !ctrlNav;   // Ctrl+Num9: curve bank up
+        const bool prv = ml->KeyPressed(MOD, "previous stake") && !shift && !typingNow && !ctrlNav;   // Ctrl+Num7: loop road
         if (nxt || prv) {
             size_t fi, pi, start = 0;
             if (g_design.At(g_stake, &fi, &pi)) {
@@ -3646,14 +3937,14 @@ static void Update(uintptr_t site) {
                 for (size_t i = 0; i < m; i++) if (num(i) == want) { g_stake = start + i; break; }
             } else g_stake = 0;                                // none selected: start at the first stake
         }
-        if (ml->KeyPressed(MOD, "next colour") && !shift && !typingNow && !(GetAsyncKeyState(VK_CONTROL) & 0x8000)) {   // Ctrl+Num1: loop stick later          // the first stake of the next feature (GreenPad, BlackRoad...)
+        if (ml->KeyPressed(MOD, "next colour") && !shift && !typingNow && !ctrlNav) {   // Ctrl+Num1: loop stick later          // the first stake of the next feature (GreenPad, BlackRoad...)
             size_t fi = 0, pi = 0, start = 0;
             if (g_design.At(g_stake, &fi, &pi)) fi = (fi + 1) % g_design.f.size();
             else fi = 0;                                       // none selected: the first colour
             for (size_t k = 0; k < fi; k++) start += g_design.f[k].pts.size();
             g_stake = start;
         }
-        if (ml->KeyPressed(MOD, "nearest stake") && have && !shift && !typingNow) {
+        if (ml->KeyPressed(MOD, "nearest stake") && have && !shift && !typingNow && !ctrlNav) {   // Ctrl+Num3: curve bank down
             double best = 1e300;
             for (size_t i = 0; i < ns; i++) {
                 size_t fi, pi; g_design.At(i, &fi, &pi); auto& q = g_design.f[fi].pts[pi];
@@ -3674,10 +3965,10 @@ static void Update(uintptr_t site) {
     StepImport();
     StepClearAll();
     if (ml->KeyPressed(MOD, "show map") && !shift && !typingNow) { g_mapOpen = !g_mapOpen; if (g_mapOpen) g_map.follow = true; }
-    if (ml->KeyPressed(MOD, "follow curves") && !shift && !typingNow) {   // blades + the game's grade grid / contours
+    if (ml->KeyPressed(MOD, "follow curves") && !shift && !typingNow) {   // toggle STD Contour Tracking vs in-game tracking
         g_follow = !g_follow;
         if (g_follow) { g_toldLive = g_toldBuild = g_toldNone = false; }   // PublishBlade says how many colours, or why not
-        else Say("Blades follow curves: off (the game's straight lines between sticks)");
+        else Say("STD Contour Tracking: OFF (in-game stick tracking)");
     }
     HandleVolumesKey(shift, typingNow, ns != 0);
     StepVolumes(site);
@@ -3739,7 +4030,7 @@ static void Update(uintptr_t site) {
                     const double e = BendBank(a.area, fi, q, b.R, &how);
                     const char* hw = how == kBankSet ? "set" : how == kBankAuto ? "auto" : "default";
                     if (e > 0) {
-                        snprintf(g_hud.bendBank, sizeof g_hud.bendBank, "%.1f%% %s", e, hw);
+                        snprintf(g_hud.bendBank, sizeof g_hud.bendBank, "%.1f\xC2\xB0 %s", bank::PctToDeg(e), hw);
                         snprintf(g_hud.bendBankNote, sizeof g_hud.bendBankNote, "outside +%.1f cm at %g m", e * g_roadWidth * 0.5, g_roadWidth);
                     } else snprintf(g_hud.bendBank, sizeof g_hud.bendBank, "level %s", hw);
                     const double rmin = bank::RMin(g_speed, g_eMax);
@@ -4200,7 +4491,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
         const bool dark = col == IM_COL32(40, 40, 40, 255);               // black sticks: a light edge and label
         const ImU32 edge = dark ? IM_COL32(235, 235, 235, 200) : halo;
         const size_t n = ft.pts.size(), rn = stake::Ring(ft);         // a pad: its outline (rn), sticks inside after it
-        const size_t nLegs = (ft.pad || ft.closed) && rn > 2 ? rn : (rn ? rn - 1 : 0);   // a loop road closes too
+        const size_t nLegs = ft.unlinked ? 0 : ((ft.pad || ft.closed) && rn > 2 ? rn : (rn ? rn - 1 : 0));   // a loop road closes too
         // the legs: the outline (pad) or chain (road); a trimmed pad (pad max edge m): its kept triangles' outline
         std::vector<padtrim::Edge> legE, innerE;
         if (stake::Trimmed(ft)) padtrim::Edges(ft.tri, &legE, &innerE);
@@ -4212,6 +4503,17 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
             if (other) { Line3(dl, v, a, a.y + yOff, b, b.y + yOff, Col(edge, 0.5f), 3 * k); Line3(dl, v, a, a.y + yOff, b, b.y + yOff, Col(col, 0.55f), 1.5f * k); continue; }
             Line3(dl, v, a, a.y + yOff, b, b.y + yOff, edge, 5 * k);
             Line3(dl, v, a, a.y + yOff, b, b.y + yOff, col, 2.5f * k);
+        }
+        if (!ft.pad && !ft.unlinked && !ft.pts.empty() && (ft.tieStartId || ft.tieEndId)) {
+            auto drawTie3 = [&](uint32_t anchorId, const stake::P& endPt) {
+                size_t afi = 0, api = 0;
+                if (!FindAnchorInDesign(ft.area, fidx, anchorId, &afi, &api)) return;
+                const auto& a = g_design.f[afi].pts[api];
+                if (other) { Line3(dl, v, a, a.y + yOff, endPt, endPt.y + yOff, Col(edge, 0.5f), 3 * k); Line3(dl, v, a, a.y + yOff, endPt, endPt.y + yOff, Col(col, 0.55f), 1.5f * k); }
+                else { Line3(dl, v, a, a.y + yOff, endPt, endPt.y + yOff, edge, 5 * k); Line3(dl, v, a, a.y + yOff, endPt, endPt.y + yOff, col, 2.5f * k); }
+            };
+            drawTie3(ft.tieStartId, ft.pts.front());
+            drawTie3(ft.tieEndId, ft.pts.back());
         }
         if (stake::Trimmed(ft) && g_detail != kStakes && !other)                  // a trimmed pad's inside edges, faint
             for (auto& e : innerE) Line3(dl, v, ft.pts[e.first], ft.pts[e.first].y + yOff, ft.pts[e.second], ft.pts[e.second].y + yOff, Col(col, 0.45f), 1.5f * k);
@@ -4345,7 +4647,7 @@ static void KeysCard(float x, float y) {
     const float k = S();
     static const struct { const char* group; const char* name; const char* what; } rows[] = {
         {"SURVEY", "show hud", "survey slip"}, {"", "area survey", "capture original ground"},
-        {"", "radius up", "capture bigger"}, {"", "radius down", "capture smaller"}, {"", "show in world", "design in world"}, {"", "world detail", "world detail"},
+        {"", "radius up", "capture bigger"}, {"", "radius down", "capture smaller"}, {"", "show in world", "design in world (Shift: depth)"}, {"", "world detail", "world detail"},
         {"STAKEOUT", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"}, {"", "clear selection", "select no stake"},
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
@@ -4700,7 +5002,7 @@ static settings_spec::Values SettingsSnapshot() {
     v.editStep = std::clamp(std::round(SettingNum("edit step", .1) / .02) * .02, .02, 5.0);
     v.undoSteps = int(g_undo.Cap()); v.roadHalfWidth = g_roadHalf; v.roadWidthM = g_roadWidth;
     v.roadCurves = g_curves; v.curveRadius = g_curveR; v.curveStickSpacing = g_curveSpacing;
-    v.bladesFollowCurves = g_follow; v.bankPercent = g_bankPct; v.bankMaxPercent = g_eMax;
+    v.bladesFollowCurves = g_follow; v.offPlaneToleranceM = g_offPlaneTol; v.bankPercent = g_bankPct; v.bankMaxPercent = g_eMax;
     v.gradeRadius = g_gradeRadius; v.gradeLength = g_gradeLength;
     v.designSpeedKmh = g_speed; v.bankRunoffM = g_bankRunoff; v.bankRunoffOnTangent = g_bankTan; v.bankAutoTransition = g_bankAutoTrans;
     v.cutSlope = g_cutSlope; v.fillSlope = g_fillSlope; v.slopeReachM = g_slopeReach; v.padMaxEdgeM = g_padMaxEdge;
@@ -4722,8 +5024,167 @@ static void ApplySetting(const std::string& name, const std::string& value) {
     else Say("%s = %s", spec->name, result.normalizedValue.c_str());
 }
 // the map's EDIT mode: drag a stick to move it, right-click to add one (selected stick's colour), DELETE to pull one
-static void MapEdit(const mapview::MapEvent& e) {
+static void MapEdit(const mapview::MapEvent& e, bool have = false, const double* pos = nullptr) {
     if (e.kind == mapview::MapEvent::Select) { g_stake = e.stake; return; }
+    // #36: Right-hand panel & dedicated bottom toolbar actions
+    if (e.kind == mapview::MapEvent::SelectPrev || e.kind == mapview::MapEvent::SelectNext) {
+        const size_t ns = g_design.Stakes();
+        if (!ns) return;
+        const bool nxt = e.kind == mapview::MapEvent::SelectNext;
+        size_t fi = 0, pi = 0, start = 0;
+        if (g_design.At(g_stake, &fi, &pi)) {
+            for (size_t k = 0; k < fi; k++) start += g_design.f[k].pts.size();
+            const auto& pts = g_design.f[fi].pts; const size_t m = pts.size();
+            auto num = [&](size_t i) { return pts[i].n ? size_t(pts[i].n) : i + 1; };
+            size_t want = (num(pi) - 1 + (nxt ? 1 : m - 1)) % m + 1;
+            for (size_t i = 0; i < m; i++) if (num(i) == want) { g_stake = start + i; break; }
+        } else g_stake = 0;
+        return;
+    }
+    if (e.kind == mapview::MapEvent::SelectNextColour) {
+        if (g_design.f.empty()) return;
+        size_t fi = 0, pi = 0, start = 0;
+        if (g_design.At(g_stake, &fi, &pi)) fi = (fi + 1) % g_design.f.size();
+        else fi = 0;
+        for (size_t k = 0; k < fi; k++) start += g_design.f[k].pts.size();
+        g_stake = start;
+        return;
+    }
+    if (e.kind == mapview::MapEvent::SelectNearest) {
+        const size_t ns = g_design.Stakes();
+        if (!ns || !have || !pos) return;
+        double best = 1e300;
+        for (size_t i = 0; i < ns; i++) {
+            size_t fi = 0, pi = 0; g_design.At(i, &fi, &pi); const auto& q = g_design.f[fi].pts[pi];
+            const double d2 = (q.x - pos[0]) * (q.x - pos[0]) + (q.z - pos[2]) * (q.z - pos[2]);
+            if (d2 < best) { best = d2; g_stake = i; }
+        }
+        return;
+    }
+    if (e.kind == mapview::MapEvent::MoveHere) { EditKeys(have, pos, 5); return; }
+    if (e.kind == mapview::MapEvent::SnapToCurve) { EditKeys(have, pos, 21); return; }
+    if (e.kind == mapview::MapEvent::SnapToEdge) { EditKeys(have, pos, 22); return; }
+    if (e.kind == mapview::MapEvent::PlaceCurveSticks) { EditKeys(have, pos, 23); return; }
+    if (e.kind == mapview::MapEvent::BakeBank) { EditKeys(have, pos, 24); return; }
+    if (e.kind == mapview::MapEvent::LoopRoad) { EditKeys(have, pos, 25); return; }
+    if (e.kind == mapview::MapEvent::LoopStickLater) { EditKeys(have, pos, 26); return; }
+    if (e.kind == mapview::MapEvent::ToggleFollowCurves) {
+        g_follow = !g_follow;
+        if (g_follow) { g_toldLive = g_toldBuild = g_toldNone = false; }
+        else Say("STD Contour Tracking: OFF (in-game stick tracking)");
+        return;
+    }
+    if (e.kind == mapview::MapEvent::ToggleWorld) {
+        g_world = !g_world;
+        if (!g_world) worlddepth::Publish();
+        Say("Design in the world: %s", g_world ? "on" : "off");
+        return;
+    }
+    if (e.kind == mapview::MapEvent::ToggleWorldDepth) {
+        g_worldDepth = !g_worldDepth;
+        if (!g_world) g_world = true;
+        if (ml->SetSetting) {
+            const char* val = g_worldDepth ? "on" : "off";
+            if (ml->SetSetting(MOD, "world depth", val) == 1) g_worldDepthSetting = val;
+        }
+        if (g_worldDepth && !worlddepth::ready.load()) Say("World overlay: depth-tested requested (active on supported build; using see-through)");
+        else Say("World overlay: %s", g_worldDepth ? "depth-tested (hidden behind vehicles and ground)" : "see-through");
+        return;
+    }
+    if (e.kind == mapview::MapEvent::CycleWorldDetail) {
+        g_detail = (g_detail + 1) % kDetails;
+        if (!g_world) g_world = true;
+        Say("World: %s", kDetailName[g_detail]);
+        return;
+    }
+    if (e.kind == mapview::MapEvent::AreaSurvey) { g_mapWantAreaSurvey = true; return; }
+    if (e.kind == mapview::MapEvent::ToggleVolumes) { VolumesKey(); return; }
+    if (e.kind == mapview::MapEvent::ToggleHud) {
+        AcquireSRWLockExclusive(&g_lk); g_hud.on = !g_hud.on; ReleaseSRWLockExclusive(&g_lk);
+        return;
+    }
+    if (e.kind == mapview::MapEvent::GroupOwners) { g_mapWantOwners = true; return; }
+    if (e.kind == mapview::MapEvent::PathMode) {
+        if (e.area < 0 || e.area > 7 || !CanEdit() || RefuseLocked(e.area, "Road pathing")) return;
+        roadpath::ColourPath next = g_roadPaths.col[e.area];
+        if (e.road) {
+            SeedRoadPathIfNeeded(e.area, next);
+            ChangeRoadPath(e.area, std::move(next), "Enable manual road pathing");
+            Say("%s: manual road pathing ON (branches, T-junctions & auto-snap control; blades follow mod paths)", stake::kStickCol[e.area]);
+        } else {
+            next = roadpath::ColourPath{};
+            ChangeRoadPath(e.area, std::move(next), "Reset to game auto-pathing");
+            Say("%s: reset to game auto-pathing", stake::kStickCol[e.area]);
+        }
+        return;
+    }
+    if (e.kind == mapview::MapEvent::PathBreak) {
+        if (e.area < 0 || e.area > 7 || e.refs.size() < 2 || !CanEdit() || RefuseLocked(e.area, "Break road link")) return;
+        roadpath::ColourPath next = g_roadPaths.col[e.area];
+        SeedRoadPathIfNeeded(e.area, next);
+        std::string msg;
+        if (!roadpath::BreakLeg(next, e.refs[0].id, e.refs[1].id, &msg)) { Say("Break link: %s", msg.c_str()); return; }
+        ChangeRoadPath(e.area, std::move(next), "Break road link");
+        Say("%s: %s", stake::kStickCol[e.area], msg.c_str());
+        return;
+    }
+    if (e.kind == mapview::MapEvent::PathConnect) {
+        if (e.area < 0 || e.area > 7 || e.refs.size() < 2 || !CanEdit() || RefuseLocked(e.area, "Connect sticks")) return;
+        roadpath::ColourPath next = g_roadPaths.col[e.area];
+        SeedRoadPathIfNeeded(e.area, next);
+        std::string msg;
+        if (!roadpath::Connect(next, e.refs[0].id, e.refs[1].id, &msg)) { Say("Connect sticks: %s", msg.c_str()); return; }
+        ChangeRoadPath(e.area, std::move(next), "Connect road sticks");
+        Say("%s: %s", stake::kStickCol[e.area], msg.c_str());
+        return;
+    }
+    if (e.kind == mapview::MapEvent::PathAutoSnap) {
+        if (e.area < 0 || e.area > 7 || e.refs.empty() || !CanEdit() || RefuseLocked(e.area, "Toggle auto-snap")) return;
+        roadpath::ColourPath next = g_roadPaths.col[e.area];
+        SeedRoadPathIfNeeded(e.area, next);
+        if (!roadpath::SetAutoSnap(next, e.refs[0].id, e.road)) return;
+        ChangeRoadPath(e.area, std::move(next), e.road ? "Re-enable stick auto-snap" : "Disable stick auto-snap");
+        Say("%s: stick auto-snap %s", stake::kStickCol[e.area], e.road ? "re-enabled" : "disabled (unlinked)");
+        return;
+    }
+    if (e.kind == mapview::MapEvent::PathCap) {
+        if (e.area < 0 || e.area > 7 || e.refs.empty() || !CanEdit() || RefuseLocked(e.area, "Cap road endpoint")) return;
+        roadpath::ColourPath next = g_roadPaths.col[e.area];
+        SeedRoadPathIfNeeded(e.area, next);
+        bool capped = false;
+        if (!roadpath::ToggleCap(next, e.refs[0].id, &capped)) { Say("Cap endpoint: select an open road endpoint"); return; }
+        ChangeRoadPath(e.area, std::move(next), capped ? "Cap road endpoint" : "Uncap road endpoint");
+        Say("%s: endpoint %s", stake::kStickCol[e.area], capped ? "capped (new sticks will not auto-append here)" : "uncapped");
+        return;
+    }
+    if (e.kind == mapview::MapEvent::PathDetachTie) {
+        if (e.area < 0 || e.area > 7 || e.refs.empty() || !CanEdit() || RefuseLocked(e.area, "Detach T-junction")) return;
+        roadpath::ColourPath next = g_roadPaths.col[e.area];
+        if (!roadpath::DetachTie(next, e.refs[0].id)) return;
+        ChangeRoadPath(e.area, std::move(next), "Detach T-junction");
+        Say("%s: T-junction detached", stake::kStickCol[e.area]);
+        return;
+    }
+    if (e.kind == mapview::MapEvent::PathBranchSame) {
+        if (e.area < 0 || e.area > 7 || !CanEdit() || RefuseLocked(e.area, "Start branch")) return;
+        if (!g_live || !gfn::g_edit) { Say("Start branch: needs live stick editing"); return; }
+        UndoGroup ug("Start same-colour branch");
+        roadpath::ColourPath next = g_roadPaths.col[e.area];
+        SeedRoadPathIfNeeded(e.area, next);
+        Was added{}; bool got = false;
+        if (!PlantStick(e.area, e.x, e.z, e.y, &added, &got) || !got || !added.old.id) {
+            Say("Start branch refused by game (too close to another stick or colour full)");
+            return;
+        }
+        PushUndo({RoadPathState(e.area), added}, "Start same-colour branch");
+        roadpath::StartBranchChain(next, added.old.id, 0);
+        g_roadPaths.col[e.area] = std::move(next);
+        if (g_loops.on[e.area]) { g_loops.on[e.area] = false; g_loops.ids[e.area].clear(); SaveLoops(); }
+        SaveRoadPaths();
+        g_pickArea = e.area; g_pickId = added.old.id;
+        Say("%s: started new branch in the same colour (plant more sticks nearby to extend it)", stake::kStickCol[e.area]);
+        return;
+    }
     if (e.kind == mapview::MapEvent::Folder) { PrepareFolders(); OpenFolder(OutputRoot()); return; }
     if (e.kind == mapview::MapEvent::Export) { ExportDesign(); return; }
     if (e.kind == mapview::MapEvent::ImportScan) { ScanImports(e.area != 0); return; }
@@ -4839,7 +5300,7 @@ static void MapEdit(const mapview::MapEvent& e) {
         }
         else if (e.kind == mapview::MapEvent::SetBank) {
             double pct;
-            if (!mapview::ParseZeroToThirty(e.value.c_str(), pct)) { Say("Bank: enter a number from 0 to 84%% (up to 40 deg)"); return; }
+            if (!mapview::ParseZeroToThirty(e.value.c_str(), pct)) { Say("Bank: enter a number from 0 to 100 (up to 45\xC2\xB0)"); return; }
             EditBendBank(f[0].feature, f[0].point, 0, pct);
         } else EditBendBank(f[0].feature, f[0].point, e.x > 0 ? 1 : -1);
         return;
@@ -5000,6 +5461,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.stretches = &g_stretches;
         in.rampArmed = ramp::Armed(g_rampGate, NowSec());  // a big ramp was shown: the second press applies it
         in.locked = g_lockedColours;
+        in.manualPaths = 0;
+        for (int a = 0; a < 8; a++) if (g_roadPaths.col[a].manual) in.manualPaths |= 1u << a;
         in.minGap = MinGap();
         if (g_map.checkOpen) in.validation = ValidationReport();   // CHECK panel: recomputed only when the design or settings change
         in.bend = [](size_t f, size_t p, mapview::MapInput::Bend* out) {   // the selection panel's radius and bank
@@ -5050,6 +5513,14 @@ static void MapFrame(uintptr_t site, const Hud& h) {
                 in.profileRoad=&cached; in.profileFeature=fi; in.profileArea=area;
             }
         }
+        in.worldOn = g_world;
+        in.worldDepthOn = g_worldDepth;
+        in.worldDetailName = kDetailName[g_detail & 3];
+        in.followCurvesOn = g_follow;
+        in.hudOn = h.on;
+        in.volumesOn = g_volOn;
+        in.areaSurveyOn = g_egOn;
+        in.isMultiplayer = mpown::Legend(0) != nullptr || Guest();
         if (!g_mapWinLoaded) LoadMapWindow();
         mapview::Draw(g_map, in, &g_mapOpen);
         SaveMapWindow();
@@ -5061,7 +5532,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             else if (!g_vol.Running() && !g_volOrigWait) VolumesKey();   // the design changed since: measure both again (the key's own restart)
             else if (explicitClick) Say("Volumes: not refreshed (still measuring the original, or the design changed meanwhile)");
         }
-        for (const mapview::MapEvent& e : g_map.events) MapEdit(e);
+        for (const mapview::MapEvent& e : g_map.events) MapEdit(e, have, p);
     } else if (g_map.edit || g_map.moveAll) mapview::LeaveEdit(g_map);   // closed by the key or a new site: EDIT off too
     MapMouse();
 }
@@ -5092,6 +5563,7 @@ static void CapturePlaytest() {
     using evidence::Object;
     Object settings, bindings, snapshot;
     settings.Add("pad max edge m", g_padMaxEdge).Add("blades follow curves", g_follow)
+        .Add("off plane tolerance m", g_offPlaneTol)
         .Add("bank percent", g_bankPct).Add("bank max percent", g_eMax).Add("design speed kmh", g_speed)
         .Add("grade radius m", g_gradeRadius).Add("grade length m", g_gradeLength)
         .Add("bank runoff m", g_bankRunoff).Add("bank runoff on tangent", g_bankTan)
@@ -5172,6 +5644,17 @@ static void MeasureSession(double frame, double update, double draw) {
 static fpselect::Hold g_fpHold;
 static fpselect::Ref g_fpTarget{-1, 0};
 static bool g_fpWaitingForCentre = false;
+static bool g_fpPickColour = false;                           // 8-colour picker radial for placing the first point on an empty site
+static bool PlacePointHere(uintptr_t site, int area, bool have, const double* pos) {
+    if (!have || area < 0 || area > 7) return false;
+    float gy = NAN;
+    const double y = (DtGround(site, float(pos[0]), float(pos[2]), &gy) && std::isfinite(gy)) ? double(gy) : pos[1];
+    if (!AddStick(area, pos[0], pos[2], y)) return false;
+    const int k = StickCount(area) - 1;
+    stake::Stick* sp = nullptr; stake::Stick last{};
+    if (k >= 0 && StickPtr(area, k, &sp) && PeekStick(sp, &last)) { g_pickArea = area; g_pickId = last.id; }
+    return true;
+}
 static bool CentreRadialCursor() {
     HWND window = GetForegroundWindow();
     DWORD pid = 0;
@@ -5249,39 +5732,73 @@ static void FirstPerson(uintptr_t site) {
         if (dx*dx + dy*dy <= 28*28) g_fpWaitingForCentre = false;
         else if (select) CentreRadialCursor();
     }
-    const int sector = g_fpOpen && !g_fpWaitingForCentre ? fpselect::Sector(dx, dy) : -1;
+    const int sector = g_fpOpen && !g_fpWaitingForCentre ? fpselect::Sector(dx, dy, g_fpPickColour ? 8 : fpselect::sectorCount) : -1;
     const bool right = g_fpOpen && ImGui::IsMouseClicked(1);
     const bool click = right || (g_fpOpen && ImGui::IsMouseClicked(0));
     // A right-click outside an adjustable sector cancels, even over Delete.
-    const int pick = right && !fpselect::Adjustable(sector) ? -1 : sector;
+    const int pick = right && (g_fpPickColour || !fpselect::Adjustable(sector)) ? -1 : sector;
     const bool held = select;
     auto gesture = g_fpHold.Update(held && !g_fpClearLatch, GetTickCount64()/1000.0, 0.30,
-                                   enabled && !g_fpClearLatch, pick, click);
+                                   enabled && !g_fpClearLatch, pick, click, !g_fpPickColour);
     if (gesture == fpselect::Gesture::Tap) choose();
-    if (gesture == fpselect::Gesture::Open && g_fpTarget.area >= 0) {
-        g_fpOpen = true;
-        MapMouse();
-        g_fpWaitingForCentre = true;
-        CentreRadialCursor();
+    if (gesture == fpselect::Gesture::Open) {
+        size_t sfi = 0, spi = 0;
+        const bool hasSel = g_design.At(g_stake, &sfi, &spi);
+        const bool anySticks = g_design.Stakes() > 0;
+        if (g_fpTarget.area >= 0) {
+            g_fpPickColour = false;
+            g_fpOpen = true; MapMouse(); g_fpWaitingForCentre = true; CentreRadialCursor();
+        } else if (!anySticks) {
+            g_fpPickColour = true;
+            g_fpOpen = true; MapMouse(); g_fpWaitingForCentre = true; CentreRadialCursor();
+        } else if (hasSel) {
+            g_fpTarget = {g_design.f[sfi].area, g_design.f[sfi].pts[spi].id};
+            g_fpPickColour = false;
+            g_fpOpen = true; MapMouse(); g_fpWaitingForCentre = true; CentreRadialCursor();
+        }
     }
     if (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Step) {
-        const bool wasSelected = selected();
-        if (!choose()) {
-            g_fpHold = {};
-            g_fpHold.dismissed = held;
-            gesture = fpselect::Gesture::Cancel;
-            Say("Radial menu cancelled: the stick is gone or no longer targeted");
-        }   // the design may have changed while it was open
-        else if (sector == fpselect::selectSector) {
-            if (wasSelected) deselect();
-        }
-        else {
-            double pos[3]{}; bool have = ml->PlayerPos(site, pos) != 0;
+        if (g_fpPickColour) {
+            if (sector >= 0 && sector < 8) {
+                double pos[3]{}; bool have = ml->PlayerPos(site, pos) != 0;
+                PlacePointHere(site, sector, have, pos);
+            }
+        } else {
+            size_t preFi = 0, prePi = 0;
+            const bool hadSelected = g_design.At(g_stake, &preFi, &prePi);
+            const int preArea = hadSelected ? g_design.f[preFi].area : -1;
+            const bool wasSelected = selected();
             const int action = fpselect::EditAction(sector, right || (GetAsyncKeyState(VK_SHIFT) & 0x8000));
-            EditKeys(have, pos, action);
+            if (action == 13) {                               // Place point (#34): needs a selected point first, else colour picker if none exist
+                if (g_design.Stakes() == 0) {
+                    g_fpPickColour = true;
+                    g_fpHold.down = g_fpHold.open = true; g_fpHold.clicked = g_fpHold.dismissed = false;
+                    g_fpWaitingForCentre = true;
+                    CentreRadialCursor();
+                    gesture = fpselect::Gesture::None;
+                } else if (!hadSelected || preArea < 0) {
+                    Say("Place point: select a point first to choose its colour");
+                } else {
+                    double pos[3]{}; bool have = ml->PlayerPos(site, pos) != 0;
+                    PlacePointHere(site, preArea, have, pos);
+                }
+            } else if (!choose()) {
+                g_fpHold = {};
+                g_fpHold.dismissed = held;
+                gesture = fpselect::Gesture::Cancel;
+                Say("Radial menu cancelled: the stick is gone or no longer targeted");
+            }   // the design may have changed while it was open
+            else if (sector == fpselect::selectSector) {
+                if (wasSelected) deselect();
+            } else {
+                double pos[3]{}; bool have = ml->PlayerPos(site, pos) != 0;
+                EditKeys(have, pos, action);
+            }
         }
     }
-    if (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Cancel || (!enabled && g_fpOpen)) { g_fpOpen = false; MapMouse(); }
+    if (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Cancel || (!enabled && g_fpOpen)) {
+        g_fpOpen = false; g_fpPickColour = false; MapMouse();
+    }
     if (enabled && g_fpTarget.area >= 0 && !g_fpOpen) {
         size_t idx = 0;
         for (const auto& ft : g_design.f) for (const auto& q : ft.pts) {
@@ -5292,22 +5809,41 @@ static void FirstPerson(uintptr_t site) {
         }
     }
     if (g_fpOpen) {
-        const char* names[fpselect::sectorCount] = {"Height", "Radius", "Bank", "Move here", "Level", "Ramp", "Delete", selected() ? "Deselect" : "Select point"};
         auto* dl = ImGui::GetForegroundDrawList();
-        dl->AddCircleFilled(centre, 150, IM_COL32(20,20,20,215));
+        dl->AddCircleFilled(centre, 155, IM_COL32(20,20,20,215));
         dl->AddCircle(centre, 28, IM_COL32(220,220,220,255));
-        for (int i=0;i<fpselect::sectorCount;i++) {
-            double a = i*fpselect::sectorAngle-fpselect::quarterTurn;
-            ImVec2 p(float(centre.x+105*std::cos(a)), float(centre.y+105*std::sin(a)));
-            ImVec2 sz=ImGui::CalcTextSize(names[i]);
-            dl->AddText(ImVec2(p.x-sz.x/2,p.y-sz.y/2), i==sector ? IM_COL32(255,220,60,255) : IM_COL32_WHITE, names[i]);
-        }
-        if (fpselect::Adjustable(sector)) {
-            const char* hint = sector == 0 ? "Left: raise   Right or Shift: lower" : "Left: increase   Right or Shift: decrease";
+        if (g_fpPickColour) {
+            static const ImU32 kDot[8] = {
+                IM_COL32(220,60,50,255), IM_COL32(60,130,235,255), IM_COL32(235,205,50,255), IM_COL32(65,185,80,255),
+                IM_COL32(90,90,95,255), IM_COL32(165,85,220,255), IM_COL32(235,115,175,255), IM_COL32(60,210,220,255)};
+            const double ang = 4 * fpselect::quarterTurn / 8;
+            for (int i = 0; i < 8; i++) {
+                const double a = i * ang - fpselect::quarterTurn;
+                ImVec2 p(float(centre.x + 105 * std::cos(a)), float(centre.y + 105 * std::sin(a)));
+                ImVec2 sz = ImGui::CalcTextSize(stake::kStickCol[i]);
+                dl->AddCircleFilled(ImVec2(p.x - sz.x * 0.5f - 8, p.y), 5, kDot[i], 16);
+                dl->AddText(ImVec2(p.x - sz.x * 0.5f + 2, p.y - sz.y * 0.5f), i == sector ? IM_COL32(255,220,60,255) : IM_COL32_WHITE, stake::kStickCol[i]);
+            }
+            const char* hint = "No points yet — pick a colour to place the first point";
             ImVec2 sz = ImGui::CalcTextSize(hint);
-            ImVec2 at(centre.x-sz.x/2, centre.y+155);
-            dl->AddRectFilled(ImVec2(at.x-6,at.y-3), ImVec2(at.x+sz.x+6,at.y+sz.y+3), IM_COL32(20,20,20,215), 4);
+            ImVec2 at(centre.x - sz.x / 2, centre.y + 160);
+            dl->AddRectFilled(ImVec2(at.x - 6, at.y - 3), ImVec2(at.x + sz.x + 6, at.y + sz.y + 3), IM_COL32(20,20,20,215), 4);
             dl->AddText(at, IM_COL32_WHITE, hint);
+        } else {
+            const char* names[fpselect::sectorCount] = {"Height", "Radius", "Bank", "Grade break", "Place point", "Move here", "Level", "Delete", selected() ? "Deselect" : "Select point"};
+            for (int i=0;i<fpselect::sectorCount;i++) {
+                double a = i*fpselect::sectorAngle-fpselect::quarterTurn;
+                ImVec2 p(float(centre.x+108*std::cos(a)), float(centre.y+108*std::sin(a)));
+                ImVec2 sz=ImGui::CalcTextSize(names[i]);
+                dl->AddText(ImVec2(p.x-sz.x/2,p.y-sz.y/2), i==sector ? IM_COL32(255,220,60,255) : IM_COL32_WHITE, names[i]);
+            }
+            if (fpselect::Adjustable(sector)) {
+                const char* hint = sector == 0 ? "Left: raise   Right or Shift: lower" : "Left: increase   Right or Shift: decrease";
+                ImVec2 sz = ImGui::CalcTextSize(hint);
+                ImVec2 at(centre.x-sz.x/2, centre.y+160);
+                dl->AddRectFilled(ImVec2(at.x-6,at.y-3), ImVec2(at.x+sz.x+6,at.y+sz.y+3), IM_COL32(20,20,20,215), 4);
+                dl->AddText(at, IM_COL32_WHITE, hint);
+            }
         }
         dl->AddText(ImVec2(centre.x-25,centre.y-7), IM_COL32_WHITE, "Cancel");
     }
@@ -5328,7 +5864,7 @@ static void OnFrame(uintptr_t site) {
             if (!g_bigQ.Flush(5000)) ml->Log(MOD, "original ground: still working after return to menu");
             ResetDesign(); ResetRadii(); g_site = 0;
             g_eg.Clear(); g_egOn = g_egLoaded = false;          // Clear: the old site's grid is not kept in the menu
-            g_fpOpen = false; g_fpHold = {}; g_fpTarget = {-1, 0};
+            g_fpOpen = false; g_fpPickColour = false; g_fpHold = {}; g_fpTarget = {-1, 0};
             mpown::g_open = false; mpown::g_site = 0;            // mpown::Frame does not run in the menu
             MapMouse();
         }
@@ -5357,7 +5893,9 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     *drawStart = perf::Now();
     {
         session::Timer timer{session::costs.mp};
-        mpown::Frame(ml, MOD, site, ml->KeyPressed(MOD, "group owners"));   // multiplayer: who may edit which group
+        const bool openOwners = ml->KeyPressed(MOD, "group owners") || g_mapWantOwners;
+        g_mapWantOwners = false;
+        mpown::Frame(ml, MOD, site, openOwners);   // multiplayer: who may edit which group
     }
     MapMouse();                                                  // closed by the key: give the mouse back at once
     bool captured = false;
@@ -5416,7 +5954,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     if (probe.state) drawOverlay = false; // isolate the segment, with no ImGui copy over the vehicle
 #endif
     if (h.typing) h.on = true;                                   // the entry shows on the slip
-    if (!h.on && !h.design && !g_keysCard && !g_mapOpen && !session::guided && !g_fpOpen) return;   // no sticks: no first-person target either
+    const bool fpWant = g_fpOpen || g_fpHold.down || ml->KeyHeld(MOD, "select target") != 0 || ml->KeyHeld(MOD, "select target alternate") != 0;
+    if (!h.on && !h.design && !g_keysCard && !g_mapOpen && !session::guided && !fpWant) return;
     if (!gui) return;
     paper::Begin(g);                                             // again: mpown::Frame may have bound it meanwhile
     { session::Timer timer{session::costs.fp}; FirstPerson(site); }
@@ -5491,7 +6030,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         else snprintf(v, sizeof v, "move to read");
         Row(dl, "HEADING", v);
         Compass(dl, h.heading, h.headingOk);
-        // S&D Contour Tracking indicator: green = On/Following, orange = Off/Not in effect, red = On but blade cannot maintain contour plane
+        // STD Contour Tracking indicator: green = ON (STD following), orange = IN-GAME / OFF, red = OFF PLANE
         {
             Rule();
             const uint64_t nowMs = GetTickCount64();
@@ -5503,14 +6042,23 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             const ImU32 dotCol = !followOn ? IM_COL32(215, 125, 25, 255)
                                : offPlane  ? kRed
                                            : IM_COL32(40, 145, 55, 255);
-            const char* stateTxt = !followOn ? "OFF" : offPlane ? "OFF PLANE" : "ON";
+            const char* stateTxt = !g_follow ? "IN-GAME" : !followOn ? "OFF" : offPlane ? "OFF PLANE" : "ON";
             const ImVec2 p = ImGui::GetCursorScreenPos();
             const float r = 5.0f * k;
             const float rowH = std::max(16 * k, ImGui::GetTextLineHeight());
+            const float fullW = ImGui::GetContentRegionAvail().x;
+            if (ImGui::InvisibleButton("##std_contour_toggle", ImVec2(fullW, rowH))) {
+                g_follow = !g_follow;
+                if (g_follow) { g_toldLive = g_toldBuild = g_toldNone = false; }
+                else Say("STD Contour Tracking: OFF (in-game stick tracking)");
+            }
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("Click or press Num+ to toggle STD Contour Tracking vs in-game tracking (tolerance: %.2f m)", g_offPlaneTol);
+            }
             dl->AddCircleFilled(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, dotCol, 20);
             dl->AddCircle(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, Col(kInk, 0.45f), 20, Px(1.0f));
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + r * 2 + 7 * k);
-            { Font f(fBold, kSmall); ImGui::TextUnformatted("S&D Contour Tracking"); }
+            ImGui::SetCursorScreenPos(ImVec2(p.x + r * 2 + 7 * k, p.y));
+            { Font f(fBold, kSmall); ImGui::TextUnformatted("STD Contour Tracking"); }
             ImGui::SameLine();
             {
                 Font f(fMonoBold, kSmall);
@@ -5521,7 +6069,11 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             }
             if (offPlane) {
                 const double errM = double(blade::g_holdErrMm.load(std::memory_order_relaxed)) / 1000.0;
-                char warn[64]; snprintf(warn, sizeof warn, "Blade %.2f m off contour plane", errM);
+                const double ctrM = double(blade::g_holdCtrErrMm.load(std::memory_order_relaxed)) / 1000.0;
+                const double tipM = double(blade::g_holdTipErrMm.load(std::memory_order_relaxed)) / 1000.0;
+                const bool tiltOnly = ctrM <= g_offPlaneTol && tipM > g_offPlaneTol;
+                char warn[80];
+                snprintf(warn, sizeof warn, tiltOnly ? "Edge %.2f m off plane (tilt limit)" : "Edge %.2f m off contour plane", errM);
                 SlipNote(warn);
             }
         }
@@ -5548,7 +6100,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             } else Row(dl, "HERE", "off design");
             if (h.bankHere) {                                    // the design cross-slope where you stand on a banked road
                 if (h.bankQ < 0.05) snprintf(v, sizeof v, "level");
-                else snprintf(v, sizeof v, "%.1f%% up %s", h.bankQ, Point(float(h.bankUp)));
+                else snprintf(v, sizeof v, "%.1f\xC2\xB0 up %s", bank::PctToDeg(h.bankQ), Point(float(h.bankUp)));
                 Row(dl, "CROSS", v, IM_COL32(190, 90, 20, 255));
             }
             // Toggleable extra point info section (click when cursor is free)
@@ -5596,6 +6148,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         if (probe.state) { Rule(); Row(dl, "WORLD", "depth test"); }
 #endif
         if (h.msg[0] && GetTickCount64() < h.msgUntil) { Rule(); SlipNote(h.msg); }
+        Rule();
+        SlipNote(settings_spec::MouseHintText().c_str());
     }
     ImGui::End();
     ImGui::PopStyleVar();

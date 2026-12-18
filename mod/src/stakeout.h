@@ -26,6 +26,7 @@
 #include "delaunay.h"
 #include "padtrim.h"
 #include "loop.h"
+#include "roadpath.h"
 
 namespace stake {
 
@@ -57,6 +58,10 @@ struct P { double x, z, y; int n = 0; uint32_t id = 0; double r = 0; double b = 
 struct Feature {
     std::string name; bool pad = false; std::vector<P> pts; int area = -1;
     bool closed = false;                                  // a road the mod links as a loop (loop.h): last stick back to the first
+    int chain = 0;                                        // 0-based chain index within area (roadpath.h); -1 = unlinked sticks
+    uint32_t tieStartId = 0, tieEndId = 0;                // optional anchor stick id on another chain in the same colour
+    bool capStart = false, capEnd = false;                // capped endpoint: auto-append skips it
+    bool unlinked = false;                                // auto-snap disabled sticks (no legs drawn or graded)
     size_t ring = 0;                                      // 0: every point is on the outline
     std::vector<std::array<int, 3>> tri;
     std::vector<std::array<int, 3>> cut;                  // a pad's triangles `pad max edge m` left out (tri = the rest)
@@ -357,6 +362,7 @@ inline bool Trimmed(const Feature& ft) { return ft.pad && !ft.cut.empty(); }
 // a pad's outline as (i, j) legs: the hull ring, or a trimmed pad's kept triangles' outline; a road: its chain
 inline std::vector<padtrim::Edge> Legs(const Feature& ft) {
     std::vector<padtrim::Edge> e;
+    if (ft.unlinked) return e;
     if (Trimmed(ft)) { padtrim::Edges(ft.tri, &e, nullptr); return e; }
     const size_t n = ft.ring && ft.ring <= ft.pts.size() ? ft.ring : ft.pts.size(), legs = (ft.pad || ft.closed) && n > 2 ? n : (n ? n - 1 : 0);
     for (size_t i = 0; i < legs; i++) e.push_back({int(i), int((i + 1) % n)});
@@ -385,8 +391,46 @@ inline void ExportPoints(const Feature& ft, std::vector<P>* line, std::vector<P>
     if ((ft.pad || ft.closed) && line->size() > 2) line->push_back(line->front());
 }
 
-inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n, const std::vector<uint32_t>* loopIds = nullptr) {
+inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n, const std::vector<uint32_t>* loopIds = nullptr,
+                    const roadpath::ColourPath* roadPath = nullptr) {
     if (!n) return;
+    if (!pad && roadPath && roadPath->manual) {
+        std::vector<roadpath::Pt> rp; rp.reserve(n);
+        for (size_t i = 0; i < n; i++) rp.push_back({s[i].x, s[i].z, s[i].id});
+        const roadpath::Resolved res = roadpath::Resolve(rp, *roadPath);
+        const bool multi = res.chains.size() > 1;
+        for (size_t ci = 0; ci < res.chains.size(); ci++) {
+            const auto& rc = res.chains[ci];
+            Feature ft;
+            ft.name = std::string(kStickCol[colour & 7]) + " road" + (multi ? " #" + std::to_string(ci + 1) : "");
+            ft.pad = false; ft.area = colour & 7; ft.chain = int(ci);
+            ft.closed = rc.closed && rc.indices.size() >= 3;
+            ft.tieStartId = rc.tieStartId; ft.tieEndId = rc.tieEndId;
+            ft.capStart = rc.capStart; ft.capEnd = rc.capEnd;
+            ft.pts.reserve(rc.indices.size());
+            for (size_t k = 0; k < rc.indices.size(); k++) {
+                const size_t idx = rc.indices[k];
+                P q{s[idx].x, s[idx].z, s[idx].mark};
+                q.n = int(k + 1); q.idx = int(idx); q.id = s[idx].id;
+                ft.pts.push_back(q);
+            }
+            d.f.push_back(std::move(ft));
+        }
+        if (!res.unlinked.empty()) {
+            Feature ft;
+            ft.name = std::string(kStickCol[colour & 7]) + " unlinked";
+            ft.pad = false; ft.area = colour & 7; ft.chain = -1; ft.unlinked = true;
+            ft.pts.reserve(res.unlinked.size());
+            for (size_t k = 0; k < res.unlinked.size(); k++) {
+                const size_t idx = res.unlinked[k];
+                P q{s[idx].x, s[idx].z, s[idx].mark};
+                q.n = int(k + 1); q.idx = int(idx); q.id = s[idx].id;
+                ft.pts.push_back(q);
+            }
+            d.f.push_back(std::move(ft));
+        }
+        return;
+    }
     Feature ft; ft.name = std::string(kStickCol[colour & 7]) + (pad ? " pad" : " road"); ft.pad = pad; ft.area = colour & 7;
     for (size_t i = 0; i < n; i++) { P q{s[i].x, s[i].z, s[i].mark}; q.n = int(i + 1); q.idx = int(i); q.id = s[i].id; ft.pts.push_back(q); }
     if (!pad && loopIds && ft.pts.size() >= 3) {              // a loop: the mod's order, numbered round it
@@ -403,7 +447,8 @@ inline void AddArea(Design& d, int colour, bool pad, const Stick* s, size_t n, c
 // where the sticks are (tin::Delaunay inserts them sorted by x, z, as the game does), so a pad whose sticks have not
 // moved keeps its shape and only the heights and IDs are refreshed.
 inline void AddLiveArea(Design& next, const Design& previous, int colour, bool pad,
-                        const Stick* sticks, size_t count, const std::vector<uint32_t>* loopIds = nullptr) {
+                        const Stick* sticks, size_t count, const std::vector<uint32_t>* loopIds = nullptr,
+                        const roadpath::ColourPath* roadPath = nullptr) {
     if (!count) return;
     if (pad && previous.file == "the game (live)") {
         for (const Feature& old : previous.f) {
@@ -420,7 +465,7 @@ inline void AddLiveArea(Design& next, const Design& previous, int colour, bool p
             return;
         }
     }
-    AddArea(next, colour, pad, sticks, count, loopIds);
+    AddArea(next, colour, pad, sticks, count, loopIds, roadPath);
 }
 
 inline Design LoadSticks(const std::string& path) {
@@ -473,7 +518,8 @@ inline Design LoadSticks(const std::string& path) {
 // the map's terrain grid (cells, origin, cell size) it lets an import tell the same terrain from another map
 struct ShareStick { int colour = 0; bool road = false; double x = 0, z = 0, y = 0, g = std::numeric_limits<double>::quiet_NaN(), r = 0, b = -1, grade = -1, gradeRadius = -1; };   // r: bend radius, 0 = the default; b: bend bank %, -1 = not set
 struct ShareMap { long long w = 0, h = 0, ox = 0, oz = 0; double cell = 0; bool Known() const { return w > 0 && h > 0 && cell > 0; } };
-struct Share { int version = 0; std::string site, exported, mod, source, sourceHash; ShareMap map; std::vector<ShareStick> sticks; double padMaxEdge = -1; bool loop[8] = {}; };   // source: the map file (sites-relative), sourceHash: its FNV-1a 64; loop: closed road colours (sticks are in loop order)
+struct ShareChain { int colour = 0; bool closed = false; int tieStart = -1, tieEnd = -1; bool capStart = false, capEnd = false; std::vector<int> idx; };
+struct Share { int version = 0; std::string site, exported, mod, source, sourceHash; ShareMap map; std::vector<ShareStick> sticks; double padMaxEdge = -1; bool loop[8] = {}; bool manualPath[8] = {}; std::vector<ShareChain> chains; std::vector<int> unlinked[8]; };   // source: the map file (sites-relative), sourceHash: its FNV-1a 64; loop: closed road colours (sticks are in loop order); manualPath/chains/unlinked: roadpath.h topology (0-based per-colour stick indices)
 inline const int kShareVersion = 3;                  // v2: the radius column; v3: the bank column
 
 inline int ColourIndex(const std::string& name) {
@@ -492,6 +538,20 @@ inline std::string ShareText(const Share& s) {
     if (s.padMaxEdge >= 0) { snprintf(b, sizeof b, "pad_max_edge_m %.17g\n", s.padMaxEdge); o += b; }
     if (!s.source.empty()) o += "source " + (s.sourceHash.empty() ? std::string("-") : s.sourceHash) + " " + s.source + "\n";
     for (int a = 0; a < 8; a++) if (s.loop[a]) o += "loop " + Lower(kStickCol[a]) + "\n";
+    for (int a = 0; a < 8; a++) if (s.manualPath[a]) o += "road_path " + Lower(kStickCol[a]) + "\n";
+    for (const auto& ch : s.chains) {
+        if (ch.colour < 0 || ch.colour > 7 || ch.idx.empty()) continue;
+        o += "road_chain " + Lower(kStickCol[ch.colour]) + " " + std::to_string(ch.closed ? 1 : 0) + " " +
+             std::to_string(ch.tieStart) + " " + std::to_string(ch.tieEnd) + " " +
+             std::to_string(ch.capStart ? 1 : 0) + " " + std::to_string(ch.capEnd ? 1 : 0);
+        for (int ix : ch.idx) o += " " + std::to_string(ix);
+        o += "\n";
+    }
+    for (int a = 0; a < 8; a++) if (!s.unlinked[a].empty()) {
+        o += "road_unlinked " + Lower(kStickCol[a]);
+        for (int ix : s.unlinked[a]) o += " " + std::to_string(ix);
+        o += "\n";
+    }
     o += "# colour,mode,x,z,y[,ground[,radius[,bank]]] (game coordinates: x east, z south, y height; ground under the stick; bend radius; bend bank %)\n";
     for (auto& k : s.sticks) {
         snprintf(b, sizeof b, "%s,%s,%.4f,%.4f,%.4f", Lower(kStickCol[k.colour & 7]).c_str(), k.road ? "road" : "pad", k.x, k.z, k.y); o += b;
@@ -564,6 +624,34 @@ inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
                 if (c < 0) return fail(line, "unknown loop colour \"" + v + "\"");
                 s.loop[c] = true;
             }
+            else if (k == "road_path") {
+                const int c = ColourIndex(v);
+                if (c >= 0) s.manualPath[c] = true;
+            }
+            else if (k == "road_chain") {
+                std::istringstream ls(v);
+                std::string col; int cl = 0, ts = -1, te = -1, cs = 0, ce = 0;
+                if (ls >> col >> cl >> ts >> te >> cs >> ce) {
+                    const int c = ColourIndex(col);
+                    if (c >= 0) {
+                        ShareChain ch; ch.colour = c; ch.closed = cl != 0; ch.tieStart = ts; ch.tieEnd = te;
+                        ch.capStart = cs != 0; ch.capEnd = ce != 0;
+                        int ix = 0; while (ls >> ix) if (ix >= 0) ch.idx.push_back(ix);
+                        if (!ch.idx.empty()) { s.manualPath[c] = true; s.chains.push_back(std::move(ch)); }
+                    }
+                }
+            }
+            else if (k == "road_unlinked") {
+                std::istringstream ls(v);
+                std::string col;
+                if (ls >> col) {
+                    const int c = ColourIndex(col);
+                    if (c >= 0) {
+                        s.manualPath[c] = true;
+                        int ix = 0; while (ls >> ix) if (ix >= 0) s.unlinked[c].push_back(ix);
+                    }
+                }
+            }
             continue;
         }
         std::vector<std::string> f;
@@ -616,9 +704,38 @@ inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
 inline Design ShareDesign(const Share& s) {
     Design d;
     for (int a = 0; a < 8; a++) {
-        Feature ft; ft.area = -1;
-        for (auto& k : s.sticks) if (k.colour == a) { P q{k.x, k.z, k.y}; q.n = int(ft.pts.size() + 1); q.idx = int(ft.pts.size()); q.r = k.r; q.b = k.b; q.grade = k.grade; q.gradeRadius = k.gradeRadius; ft.pts.push_back(q); ft.pad = !k.road; }
-        if (ft.pts.empty()) continue;
+        std::vector<P> all; bool isPad = false;
+        for (auto& k : s.sticks) if (k.colour == a) { P q{k.x, k.z, k.y}; q.n = int(all.size() + 1); q.idx = int(all.size()); q.id = uint32_t(all.size() + 1); q.r = k.r; q.b = k.b; q.grade = k.grade; q.gradeRadius = k.gradeRadius; all.push_back(q); isPad = !k.road; }
+        if (all.empty()) continue;
+        if (!isPad && s.manualPath[a]) {
+            std::vector<bool> used(all.size(), false);
+            std::vector<ShareChain> chs;
+            for (const auto& ch : s.chains) if (ch.colour == a) chs.push_back(ch);
+            const bool multi = chs.size() > 1;
+            int ci = 0;
+            for (const auto& ch : chs) {
+                Feature ft; ft.area = -1; ft.pad = false; ft.chain = ci;
+                ft.name = std::string(kStickCol[a]) + " road" + (multi ? " #" + std::to_string(ci + 1) : "");
+                ft.closed = ch.closed; ft.capStart = ch.capStart; ft.capEnd = ch.capEnd;
+                ft.tieStartId = ch.tieStart >= 0 && size_t(ch.tieStart) < all.size() ? all[size_t(ch.tieStart)].id : 0;
+                ft.tieEndId = ch.tieEnd >= 0 && size_t(ch.tieEnd) < all.size() ? all[size_t(ch.tieEnd)].id : 0;
+                for (int ix : ch.idx) if (ix >= 0 && size_t(ix) < all.size() && !used[size_t(ix)]) {
+                    P q = all[size_t(ix)]; q.n = int(ft.pts.size() + 1); ft.pts.push_back(q); used[size_t(ix)] = true;
+                }
+                if (ft.pts.size() < 3) ft.closed = false;
+                if (!ft.pts.empty()) { d.f.push_back(std::move(ft)); ci++; }
+            }
+            if (!s.unlinked[a].empty()) {
+                Feature ft; ft.area = -1; ft.pad = false; ft.chain = -1; ft.unlinked = true;
+                ft.name = std::string(kStickCol[a]) + " unlinked";
+                for (int ix : s.unlinked[a]) if (ix >= 0 && size_t(ix) < all.size() && !used[size_t(ix)]) {
+                    P q = all[size_t(ix)]; q.n = int(ft.pts.size() + 1); ft.pts.push_back(q); used[size_t(ix)] = true;
+                }
+                if (!ft.pts.empty()) d.f.push_back(std::move(ft));
+            }
+            continue;
+        }
+        Feature ft; ft.area = -1; ft.pad = isPad; ft.pts = std::move(all);
         ft.name = std::string(kStickCol[a]) + (ft.pad ? " pad" : " road");
         if (!ft.pad && s.loop[a] && ft.pts.size() >= 3) ft.closed = true;
         else if (!ft.pad && ft.pts.size() > 1) RoadOrder(ft);
@@ -680,7 +797,7 @@ inline bool Elevation(const Design& d, double x, double z, double roadHalf, doub
     }
     double best = roadHalf; bool got = false;
     for (auto& ft : d.f) {
-        if (ft.pad) continue;
+        if (ft.pad || ft.unlinked) continue;
         const size_t legs = ft.closed && ft.pts.size() > 2 ? ft.pts.size() : ft.pts.size() - (ft.pts.empty() ? 0 : 1);
         for (size_t i = 0; i < legs; i++) {
             const P &a = ft.pts[i], &b = ft.pts[(i + 1) % ft.pts.size()];

@@ -18,10 +18,11 @@ inline std::string Plan(const stake::Design& d, const std::vector<StickRef>& ref
     const int a = refs.front().area;
     if ((locked >> a) & 1) return "Unlock the road first.";
     if (!std::isfinite(pct)) return "Enter a finite grade in percent.";
-    for (const auto& f : d.f) if (f.area == a && !f.pad && !f.closed) {
+    for (const auto& f : d.f) if (f.area == a && !f.pad && !f.unlinked && !f.closed) {
         size_t first = 0;
         while (first < f.pts.size() && !selection::Has(refs, {a, f.pts[first].id})) ++first;
-        if (refs.size() > f.pts.size() - first) break;
+        if (first >= f.pts.size()) continue;
+        if (refs.size() > f.pts.size() - first) return "Select consecutive sticks on one open road.";
         double run = 0;
         for (size_t i = first; i < first + refs.size(); ++i) {
             const auto& p = f.pts[i];

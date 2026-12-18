@@ -31,10 +31,11 @@ namespace undo {
 struct Was { int area, idx; stake::Stick old; bool added = false, removed = false; int road = -1;
     bool ramp = false, from = false, to = false;
     double radius = 0, bank = -1, grade = -1, gradeRadius = -1;
-    enum Kind { StickEdit, BendEdit, LoopEdit } kind = StickEdit;
+    enum Kind { StickEdit, BendEdit, LoopEdit, RoadPathEdit } kind = StickEdit;
     uint64_t fileKey = 0; // non-live design point
     bool loopOn = false;
     std::vector<uint32_t> order;
+    roadpath::ColourPath roadPath;
 };
 using Step = std::vector<Was>;
 
@@ -133,6 +134,8 @@ public:
         for (auto& e : steps_) for (auto& w : e.step) if (w.area == area) {
             if (w.kind == Was::LoopEdit) {
                 for (auto& id : w.order) if (id == oldId) { id = newId; n++; }
+            } else if (w.kind == Was::RoadPathEdit) {
+                if (roadpath::Remap(w.roadPath, oldId, newId)) n++;
             } else if (w.old.id == oldId) { w.old.id = newId; n++; }
         }
         return n;

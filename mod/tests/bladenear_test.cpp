@@ -108,7 +108,7 @@ int main() {
     b.pad = b.on = true; b.count = 3; setArea(1,0,3);
     b.p = padtrim::Make({{0,0,20},{20,0,20},{10,20,20}}, {{0,1,2}});
     blade::Publish(std::make_shared<blade::Snap>(sn));
-    blade::g_on = true; blade::originalRead = Read;
+    blade::g_on = true; blade::g_stdTracking = true; blade::originalRead = Read;
     std::vector<uint8_t> machine(0x600);
     auto probe = [&](float z, int colour = -1, int area = 0, bool invalidate = false) {
         memcpy(machine.data() + 0x5DC, &colour, 4);
@@ -153,7 +153,62 @@ int main() {
     Is("road tie independent of cached colour", int(probe(2,-1,1).centre), 15);
     Is("nearer second road", int(probe(2.5f).centre), 20);
     Is("reverse crossing", int(probe(1.5f,-1,1).centre), 10);
-    blade::g_on = false; blade::Publish(nullptr);
+
+    // STD vs in-game tracking separation: with g_stdTracking=false, road queries pass straight through to g_orig
+    blade::g_stdTracking = false;
+    for (int site : {0,2,3,4})
+        blade::g_orig[site] = [](const void*, const void*, const void*, float, float, float* h, float*, float*) {
+            *h = 77.0f;
+            return true;
+        };
+    {
+        int colour = -1;
+        memcpy(machine.data() + 0x5DC, &colour, 4);
+        Probe p{2.0f}; p.area = 0;
+        blade::ReadHook(&p, mem.data(), machine.data());
+        Is("in-game tracking mode bypasses STD road surface", int(p.centre), 77);
+        Is("in-game tracking mode bypasses STD grid road", int(p.grid), 77);
+    }
+
+    // Controlled-machine filtering & configurable OFF PLANE tolerance in ReadHook
+    blade::g_stdTracking = true;
+    blade::g_offPlaneM = 0.25f;
+    blade::g_holdOffSince = 0; blade::g_holdEngagedAt = 0; blade::g_holdErrMm = 0;
+    blade::g_holdCtrErrMm = 0; blade::g_holdTipErrMm = 0;
+    struct OutMock { uint8_t valid; uint8_t pad[3]; float e1, e2, ctr; };
+    blade::originalRead = [](void* out, void* game, void*) -> void* {
+        auto* o = (OutMock*)out;
+        o->valid = 1; o->e1 = 0.30f; o->e2 = -0.10f; o->ctr = 0.05f;
+        // Simulate Hook<2> answering from STD corridor
+        auto* g = (uint8_t*)game;
+        float h = 0;
+        ((blade::GradFn)blade::kHooks[2])(g + 0x1618, g + 0x1710, g + 0x1A3C, 10, 2, &h, nullptr, nullptr);
+        return out;
+    };
+    std::vector<uint8_t> otherMach(0x640);
+    machine.assign(0x640, 0);
+    machine[0x5BC] = 1; machine[0x5C4] = 0;
+    otherMach[0x5BC] = 1; otherMach[0x5C4] = 0;
+    blade::g_controlledMachine = (uintptr_t)machine.data();
+    OutMock om{};
+    blade::ReadHook(&om, mem.data(), otherMach.data());
+    Is("non-controlled machine ignored by telemetry", blade::g_holdErrMm.load(), 0);
+    // Controlled machine: first call starts engage-settle window (not yet off plane)
+    blade::ReadHook(&om, mem.data(), machine.data());
+    Is("controlled machine records max err mm", blade::g_holdErrMm.load(), 300);
+    Is("controlled machine records ctr err mm", blade::g_holdCtrErrMm.load(), 50);
+    Is("controlled machine records tip err mm", blade::g_holdTipErrMm.load(), 300);
+    Is("engage-settle grace suppresses immediate OFF PLANE", blade::g_holdOffSince.load() != 0 ? 1 : 0, 0);
+    // Simulate settled (>1000 ms after engage)
+    blade::g_holdEngagedAt = GetTickCount64() - 1500;
+    blade::ReadHook(&om, mem.data(), machine.data());
+    Is("settled error > 0.25 m triggers OFF PLANE", blade::g_holdOffSince.load() != 0 ? 1 : 0, 1);
+    blade::g_offPlaneM = 0.35f;
+    blade::ReadHook(&om, mem.data(), machine.data());
+    Is("raising tolerance above 0.30 m clears OFF PLANE", blade::g_holdOffSince.load() != 0 ? 1 : 0, 0);
+
+    blade::g_controlledMachine = 0; blade::g_offPlaneM = blade::kOffPlaneM;
+    blade::g_stdTracking = false; blade::g_on = false; blade::Publish(nullptr);
     printf(g_fail ? "%d FAILED\n" : "bladenear: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }
