@@ -27,6 +27,8 @@ import html
 import json
 import os
 import re
+import shutil
+import ssl
 import sys
 import time
 import tomllib
@@ -135,6 +137,23 @@ def api_key() -> str:
     return key
 
 
+def _ssl_fallback_context() -> ssl.SSLContext | None:
+    """Return a verified SSLContext using Git's Mozilla CA bundle on Windows when the OS store trips OpenSSL."""
+    git = shutil.which("git")
+    candidates = []
+    if git:
+        root = Path(git).resolve().parent.parent
+        candidates.extend([
+            root / "mingw64" / "etc" / "ssl" / "certs" / "ca-bundle.crt",
+            root / "usr" / "ssl" / "certs" / "ca-bundle.crt",
+        ])
+    candidates.append(Path(r"C:\Program Files\Git\mingw64\etc\ssl\certs\ca-bundle.crt"))
+    for ca in candidates:
+        if ca.is_file():
+            return ssl.create_default_context(cafile=str(ca))
+    return None
+
+
 def request(method: str, url: str, *, key: str | None = None, body: bytes | None = None,
             headers: dict[str, str] | None = None, want_json: bool = True, raw_headers: bool = False):
     h = {"User-Agent": UA, **(headers or {})}
@@ -143,7 +162,18 @@ def request(method: str, url: str, *, key: str | None = None, body: bytes | None
     full = url if url.startswith("http") else API + url
     req = urllib.request.Request(full, data=body, method=method, headers=h)
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:
+        try:
+            r_cm = urllib.request.urlopen(req, timeout=120)
+        except urllib.error.URLError as e:
+            if isinstance(e.reason, ssl.SSLCertVerificationError):
+                ctx = _ssl_fallback_context()
+                if ctx is not None:
+                    r_cm = urllib.request.urlopen(req, timeout=120, context=ctx)
+                else:
+                    raise
+            else:
+                raise
+        with r_cm as r:
             data = r.read()
             if raw_headers:
                 return r.headers

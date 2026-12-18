@@ -316,3 +316,86 @@ build = "25c710534b58"
 file  = "docs/images/radial_delete.jpg"
 shows = ["radial", "delete", "cancel"]
 build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/world_depth_on.jpg"
+shows = ["world depth", "overlay", "bank", "vertical transition"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/world_depth_seethrough.jpg"
+shows = ["world depth", "see-through", "overlay"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/survey_slip_contour_info.png"
+shows = ["slip", "contour tracking", "more point info"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/map_bank_transitions.jpg"
+shows = ["map", "bank", "superelevation", "profile", "vertical transition"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/map_keys_panel.jpg"
+shows = ["map", "keybinds", "ctrl+d"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/map_num5_entry.png"
+shows = ["map", "num5", "manual height"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/map_import_folders.jpg"
+shows = ["map", "import", "share folder"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/road_applied.png"
+used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
+shows = ["road", "grade", "map"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/road_branch_clean.png"
+used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
+shows = ["road", "branch", "junction"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/road_branch_result.png"
+used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
+shows = ["road", "branch", "junction"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/road_grade_signed.png"
+used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
+shows = ["road", "grade", "signed"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/road_segment.png"
+used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
+shows = ["road", "segment", "map"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/road_split.png"
+used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
+shows = ["road", "split", "map"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/road_transition.png"
+used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
+shows = ["road", "transition", "grade"]
+build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/road_vertical.png"
+used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
+shows = ["road", "vertical", "radius"]
+build = "25c710534b58"

@@ -1,4 +1,4 @@
-# Survey and Design 0.9.3.1: keys
+# Survey and Design 0.9.3.3: keys
 
 Numpad keys need **Num Lock on**. To change a key, edit `<game folder>\mod_configs\survey_design.ini` using the
 setting name below; `none` turns a key off. In game, **Num.** shows a card with your own keys.
@@ -13,6 +13,7 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Ctrl+PageUp | `radius up` | With no design loaded, a bigger original-ground capture round you (10, 25, 50, 100, 200 m half-width) |
 | Ctrl+PageDown | `radius down` | With no design, a smaller capture round you |
 | Ctrl+O | `show in world` | Show or hide the design drawn in the world |
+| Ctrl+Shift+O | `world depth` | Toggle world overlay between depth-tested (default, hidden behind terrain and machines) and see-through |
 | Ctrl+I | `world detail` | Cycle the overlay's detail: focus on the selected colour, everything, stakes only, lines only |
 | Ctrl+M | `show map` | Open or close the map window (contours, design, curves, sticks; click a stick to select it, click empty map to select none; EDIT: drag to move, right-click to add (ADD TO picks the colour, or starts a new pad / road), Delete or middle-click to pull, MORE v > CLEAR <colour> twice to remove a colour; FILE v > Files opens the output folder) |
 | Ctrl+B | `volumes` | Measure cut and fill. Press again to hide or re-measure. With quantities on, **Ctrl+Shift+B** toggles the slip between summary and detail (Shift plus your volumes key). |
@@ -41,7 +42,7 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Ctrl+Numpad 8 | `curve radius up` | Bigger radius for the selected bend |
 | Ctrl+Numpad 2 | `curve radius down` | Smaller radius for the selected bend |
 | Ctrl+Numpad 5 | `place curve sticks` | Plant a stick on every ring of the selected road's curves, in a free colour; undo removes them |
-| Ctrl+Numpad 9 | `curve bank up` | 0.5 percentage points more bank (maximum 30%) on the selected bend (outside of the curve up) *(experimental)* |
+| Ctrl+Numpad 9 | `curve bank up` | 0.5 percentage points more bank (maximum 84% / ~40°) on the selected bend (outside of the curve up) *(experimental)* |
 | Ctrl+Numpad 3 | `curve bank down` | 0.5 % less bank on the selected bend; at a set 0 % once more: back to auto (design speed) or the default *(experimental)* |
 | Ctrl+Numpad 6 | `bake bank to pad` | Bake the selected road (curves, banks, run-offs) into a pad of grade sticks along both edges, in a free colour, so the game itself has the banked road; undo removes them *(experimental)* |
 | Ctrl+Numpad 7 | `loop road` | Make the selected stick's road a closed loop, linked in the order its sticks were placed. On a loop: tidy it to the shortest way round; twice within 4 s: an ordinary road again |
@@ -55,13 +56,14 @@ The editing keys (Numpad 8, 2, 5, *, /, 4, 6, Ctrl+Numpad 4, Ctrl+Z and Ctrl+Y) 
 
 On the map:
 
-- Click a stick to select it; Ctrl+click adds or removes it. Shift+drag on empty map selects a box; Ctrl+Shift+drag adds the box. Esc clears a multiple selection.
+- Click a stick to select it; Ctrl+click adds or removes it. Shift+drag on empty map selects a box; Ctrl+Shift+drag adds the box. **Ctrl+D** cancels a tool or clears selection without opening the pause menu.
+- Press **F1** or **?** (or click **KEYS**) with the map focused to open the in-map Keybinds & Map Controls panel.
 - Ctrl+Shift+click a road stick for RAMP FROM, then another for TO. Leave at least one stick between them. A positive grade climbs from FROM to TO. Use EDIT > RAMP > Clear to remove the marks. Right-click a stick for its menu; with VEHICLE on and EDIT off, Alt+right-click opens the menu.
-- In EDIT, drag a stick to move it (Shift snaps a single stick to a curve ring), right-click empty map to add, and middle-click or Delete to remove. Right-click while dragging cancels.
+- In EDIT, drag a stick to move it (Shift snaps a single stick to a curve ring), right-click empty map to add (click **NONE** next to ADD TO to disable right-click adding), and middle-click or Delete to remove. Right-click while dragging cancels.
 - Ctrl+Z (`undo edit`) undoes and Ctrl+Y (`redo edit`) redoes, map open or not; with the map focused Ctrl+Shift+Z also redoes. The toolbar's Cut/fill button tints the design red (cut) / blue (fill), the same as Layers > CUT/FILL > Cut / fill.
 - With the map focused and no drawing tool active, Tab hides or restores the toolbar, legend and panels. The current tool stays active.
-- While drawing a road or pad, Tab cycles snaps, Alt temporarily disables snapping, Backspace removes the last point, and Esc cancels. A right-click on the map cancels the drawing and leaves the tool (as in CAD); with MOVE ALL on, it leaves MOVE ALL. Double-click or Enter finishes a road. In NEW ROAD, Ctrl+click puts a point on the nearest side of the drawing, and Shift+click with nothing drawn plants a stick on the nearest unlocked road. NEW ROAD also has Level, Reverse and Offset left / right buttons; NEW PAD has Turn - / + (5 degrees a press) for a two-corner rectangle.
-- With VEHICLE on, right-click pins or releases it (in EDIT use Shift+right-click). Ctrl+mouse wheel turns it and Ctrl+right-click lines it up with the road. The button beside VEHICLE picks the vehicle (click: next, right-click: previous).
+- While drawing a road or pad, Tab cycles snaps, Alt temporarily disables snapping, Backspace removes the last point, and **Ctrl+D** cancels. A right-click on the map cancels the drawing and leaves the tool (as in CAD); with MOVE ALL on, it leaves MOVE ALL. Double-click or Enter finishes a road. In NEW ROAD, Ctrl+click puts a point on the nearest side of the drawing, and Shift+click with nothing drawn plants a stick on the nearest unlocked road. NEW ROAD also has Level, Reverse and Offset left / right buttons; NEW PAD has Turn - / + (5 degrees a press) for a two-corner rectangle.
+- With VEHICLE on, right-click pins or releases it (in EDIT use Shift+right-click). Ctrl+mouse wheel turns it manually (showing `(manual - Ctrl+R-click: follow road)`), and Ctrl+right-click or **LAYERS > VEHICLE > FOLLOW ROAD** lines it up with the road again. The button beside VEHICLE picks the vehicle (click: next, right-click: previous).
 - Right-click a legend colour name for its menu: rename, select all, zoom to, hide / show on the map or in the world, lock / unlock. A stick's right-click menu also locks its colour. Locks and names are kept per save (a guest's only for the session). Double-click a colour name to zoom to its sticks. Select all is disabled while the colour is locked.
 
 The start state of blades follow curves and the banks' defaults are settings (`blades follow curves`, `bank percent`,

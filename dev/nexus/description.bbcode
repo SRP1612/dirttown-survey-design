@@ -3,14 +3,15 @@
 
 Plan a driveway, a building pad or an entire haul road on Dirt Town's live topographic map. Check how much dirt you'll need to move, then follow your design from the cab with live cut and fill readings.
 
-[url=https://srp1612.github.io/dirttown-survey-design/]Website & Screenshots[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html]Illustrated User Guide[/url]  |  [url=https://github.com/SRP1612/dirttown-survey-design]GitHub[/url]
+[url=https://srp1612.github.io/dirttown-survey-design/]Website & Screenshots[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html]Illustrated User Guide[/url]  |  [url=https://github.com/SRP1612/dirttown-survey-design]GitHub[/url]  |  [url=https://discord.com/channels/1548790761850544318/1583228809795338250]Discord[/url]
 
 [size=4][b]What's new in {{version}}[/b][/size]
 [list]
-[*][b]Set exact road grades.[/b] Type a bend radius or signed grade for a new road. At each grade break, choose Auto or enter a transition length or vertical radius.[/*]
-[*][b]Extend an existing road.[/b] Start a branch from a segment or split a road into two colours. To grade a run of consecutive sticks, start from the lowest stick number.[/*]
-[*][b]Undo more edits.[/b] Ctrl+Z and Ctrl+Y now cover bend radius, banking, grade overrides and loop changes.[/*]
-[*][b]Follow smoother surfaces.[/b] Nearest blends overlapping roads and eases onto pads. Trimmed pads also have softer joins between triangles.[/*]
+[*][b]Depth-tested 3D world overlay.[/b] World lines and posts now hide behind terrain and machines by default. Press [b]Ctrl+Shift+O[/b] to toggle between depth-tested and see-through mode.[/*]
+[*][b]Compact survey slip & S&D Contour Tracking.[/b] Secondary status moves into Map > Survey, `[+] MORE POINT INFO` expands on demand, and the new indicator shows Contour Tracking ON (green), OFF (orange), or OFF PLANE (red when active hold deviates > 15 cm).[/*]
+[*][b]Smoother map editing & Keybinds panel.[/b] Open the in-map Keybinds panel (`Keys` / `F1` / `?`), use [b]Ctrl+D[/b] to cancel/deselect without opening the pause menu, switch Import/Share folders directly in Import, and type live `Num5` heights in map mode.[/*]
+[*][b]40-degree banking & visible vertical transitions.[/b] Bank bends up to 84% (~40 deg) with Smooth Bank Entry, resizable Superelevation diagram, teal/cyan proposed vertical transitions on Map & 3D World Overlay, and 15% / 25% default grade bands.[/*]
+[*][b]Exact road grades, splitting, branching & undo.[/b] Type bend radii or signed grades, split or branch roads, undo bend/bank/grade/loop edits, and follow smoother Nearest transitions onto pads.[/*]
 [/list]
 
 [size=4][b]Quick start[/b][/size]
@@ -36,7 +37,7 @@ Tap Mouse3 or Mouse4 to select a stick. Hold either button over Height, Radius o
 Hold Mouse3 (press the scroll wheel) or Mouse4 and release over an action to use it once. Hold Shift to decrease Height, Radius or Bank on release or left-click. To cancel, click the centre or right-click outside those three options. Releasing over Delete removes the targeted stick.
 
 [size=4][b]Design roads and banked turns[/b][/size]
-Create parallel roads with offsets, adjust individual curve radii and transition smoothly into banked turns. Select a bend and enter 0 to 30 in BANK % to set banking manually or let the mod calculate it from your design speed. Use Ctrl+Shift+click to mark ramp endpoints.
+Create parallel roads with offsets, adjust individual curve radii and transition smoothly into banked turns. Select a bend and enter 0 to 84 in BANK % (~40 deg) to set banking manually or let the mod calculate it from your design speed. Use Ctrl+Shift+click to mark ramp endpoints.
 
 Grade smoothing requires live sticks, road curves and blade following. It defaults to a 30 m vertical radius and a maximum transition length of 6 m. Set either value to zero to turn smoothing off.
 

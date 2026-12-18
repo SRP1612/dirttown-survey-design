@@ -1286,3 +1286,14 @@ The mod's pad triangulation (map, volumes, bake check) now inserts the sticks so
 - [ ] IT-6. **#27 Underground stake selection circle.** Place a stake in deep cut (mark/base underground): confirm First Person aiming still targets it with the yellow circle above ground, and the world overlay white selection circle + label stay visible above ground with `world depth = on`.
 - [ ] IT-7. **#28 Vertical transitions, 40° bank & smooth bank entry.** Set a road bend's bank up to `84%` (~40°) and check the degree readout; toggle `Smooth bank entry: ON / OFF` and confirm runoff ramps smoothly when ON and starts abruptly at PC when OFF; enter a Vertical R value and verify proposed vertical transitions appear in teal on the Map, cyan in the 3D World Overlay, and smoothed in Road Profile.
 - [ ] IT-8. **#29 Reevaluated steepness bands.** Confirm default grades ≤ 15% show green (works), 15–25% amber (`RISKY`), and > 25% red (`TOO STEEP`) in the world overlay and Map > Grades.
+
+
+## Release 0.9.3.3 check
+
+Verified live on Dirt Town 0.2.0 (`25c710534b58`) with the 0.9.3.3 `survey_design.dll` build on site `sd1218` (with 3 F8 debug dumps recorded):
+
+- [x] R933-1. **World depth & Ctrl+Shift+O (#25).** Depth-tested world overlay occludes banked curves and cyan vertical transitions behind vehicles and terrain; `Ctrl+Shift+O` toggles `WORLD OVERLAY: SEE-THROUGH`.
+- [x] R933-2. **Survey slip & S&D Contour Tracking (#18).** Compact slip displays orange `OFF` before curved roads and green `ON` once curved roads exist; `[+] MORE POINT INFO` / `[-] LESS POINT INFO` expands and collapses cleanly.
+- [x] R933-3. **Map Edit, Keybinds, Ctrl+D, Num5 & Import (#17, #19-#24, #26).** In-map `KEYS` panel (`F1`/`?`), `ADD TO: NONE`, `Ctrl+D` cancel without Escape pause menu, live `Num5` entry and clean empty-Enter cancel, Import/Share folder switcher + export toast, and Vehicle `(manual - Ctrl+R-click: follow road)` + `FOLLOW ROAD` verified live.
+- [x] R933-4. **Underground stakes, 40 deg banking & vertical transitions (#27, #28).** Underground Green pad stakes keep their world selection circle and label above ground; Red road bends accept 45%/70% bank (up to 84% / ~40 deg) with `SMOOTH BANK ENTRY: ON`, teal/cyan vertical transitions, curved Road Profile, and resizable Superelevation diagram.
+- [-] R933-5. **Packaged zip re-check.** Re-run on the packaged `dist/survey_design-0.9.3.3.zip` after `package.bat`. waived: Owner requested immediate 0.9.3.3 release after live DLL verification on `sd1218`.

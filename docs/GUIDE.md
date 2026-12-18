@@ -1,6 +1,6 @@
 # Survey and Design — Guide
 
-**Survey and Design** (version `0.9.3.1`; Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.5`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
+**Survey and Design** (version `0.9.3.3`; Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.5`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
 
 - **New to the mod?** [Install it](#1-installation--first-launch) and [level your first pad](#2-quick-start-your-first-level-pad-in-5-minutes).
 - **Building a road?** [Set the grade](#draw-a-road-and-control-its-grade), then [check the profile](#road-profile) for steep sections.
@@ -184,8 +184,12 @@ On road bends the block also shows **BEND** and **T / L**, and on banked roads *
 
 ### Other rows
 
+- **S&D Contour Tracking:** a status circle below the compass shows whether blade contour tracking is active: **green (`ON`)** when following curved/banked roads, **orange (`OFF`)** when inactive or no curved road is present, and **red (`OFF PLANE`)** only when on and an active blade contour hold deviates by more than 15 cm.
+- **`[+] MORE POINT INFO` / `[-] LESS POINT INFO`:** click to expand or collapse extra details for the selected stick (coordinates `PT E` / `PT N`, bend angle and radius, curve `T` / `L`, and bank/edge rise) while keeping the default slip compact.
 - **ORIGINAL CUT / ORIGINAL FILL / ORIGINAL NET**, and then **REMAINING** and **COMPLETE**: earthwork volumes, after you press **Ctrl+B** (Section 6).
-- **WORLD:** the overlay detail mode (Section 4). `WORLD: no camera yet` means the mod is still looking for the game's camera; look around and wait a few seconds.
+- **WORLD:** the overlay detail mode (Section 4), plus `World overlay: see-through` when depth testing is toggled off with **Ctrl+Shift+O**. `WORLD: no camera yet` means the mod is still looking for the game's camera; look around and wait a few seconds.
+
+![The compact 0.9.3.3 survey slip with green S&D Contour Tracking ON and the collapsible MORE POINT INFO section expanded](images/survey_slip_contour_info.png)
 
 Until you first open the map each launch, the slip shows hints for the map and keys. It also warns if Num Lock is off and an active binding needs it.
 
@@ -239,17 +243,21 @@ A new site or load starts with nothing selected.
 
 ## 4. The World Overlay
 
-**Ctrl+O** turns the 3D overlay on or off (on by default). It draws **through the terrain**, so you can see a design that is buried or high in the air. It works on foot and in machines, in chase view and cab view.
+**Ctrl+O** turns the 3D overlay on or off (on by default). By default (`world depth = on`), the overlay is **depth-tested** so lines and posts hide cleanly behind terrain and machines. Press **Ctrl+Shift+O** to toggle between depth-tested and **see-through** mode whenever you want to inspect buried lines or check a design through hills and vehicles. It works on foot and in machines, in chase view and cab view.
+
+![Depth-tested world overlay (default): the banked curve and cyan vertical transition hide cleanly behind the wheel loader and bulldozer](images/world_depth_on.jpg)
+
+![See-through world overlay (Ctrl+Shift+O): the same lines draw through the machines with a WORLD OVERLAY: SEE-THROUGH banner](images/world_depth_seethrough.jpg)
 
 ![The world overlay on foot: design lines, posts, road curves and labels](images/world_overlay.jpg)
 
 ### What you see
 
-- **Lines at design height:** closed outlines for pads, and segments in stick order for roads.
-- **A post** from the ground to each stick, with the stick's tag and height.
+- **Lines at design height:** closed outlines for pads, and segments in stick order for roads, plus **cyan** vertical transition curves at smoothed grade breaks.
+- **A post** from the ground to each stick, with the stick's tag and height. When a stake's base or mark is underground (a cut stake), the first-person targeting ring and selection circle stay visible above ground.
 - **CUT**, **FILL** or **ON GRADE** at the post.
 - **Leg length and slope** between sticks. `+` means it climbs in stick order. A leg steeper than `grade ok percent`
-  (10 %) reads amber with `RISKY`; one steeper than `grade max percent` (15 %) reads red with `TOO STEEP`. These
+  (default 15 %) reads amber with `RISKY`; one steeper than `grade max percent` (default 25 %) reads red with `TOO STEEP`. These
   limits are adjustable (see [Design vehicle and grades](#design-vehicle-and-grades)).
 - **Faint triangle lines** inside a pad that has sticks in its middle.
 - **A circle** round the selected stick. Its label stays readable from much further away.
@@ -312,7 +320,9 @@ The map remembers its size, its place, full screen and the folded legend between
 
 Choose **VIEW** to explore or **EDIT** to work on sticks. Navigation, undo and analysis stay in place. EDIT adds a second row. Starting a road or pad replaces that row with drawing controls. Finish or cancel the draft before switching modes.
 
-**FILE**, **SETTINGS** and **FOCUS** sit at the top of the map. Click **FOCUS** to hide the toolbar, legend and panels while keeping the current tool active. Click again to restore them. **Tab** toggles Focus when the map has keyboard focus, except while drawing, when it cycles snaps.
+**FILE**, **SETTINGS**, **KEYS** and **FOCUS** sit at the top of the map. Click **KEYS** (or press **F1** / **?** while the map is focused) to open the in-map Keybinds & Map Controls reference. Click **FOCUS** to hide the toolbar, legend and panels while keeping the current tool active. Click again to restore them. **Tab** toggles Focus when the map has keyboard focus, except while drawing, when it cycles snaps. Press **Ctrl+D** to cancel an active tool or deselect without opening the game's pause menu.
+
+![In-map Keybinds and Map Controls panel opened via KEYS, F1, or ?](images/map_keys_panel.jpg)
 
 | Place | Controls |
 |---|---|
@@ -321,11 +331,12 @@ Choose **VIEW** to explore or **EDIT** to work on sticks. Navigation, undo and a
 | Undo / Redo | Hover for the name of the edit each button will undo or redo |
 | FILE | Export, Import, Files and How to share |
 | SETTINGS | Edit supported settings: type a value and press Enter to apply it |
+| KEYS | Open the in-map Keybinds & Map Controls panel (`F1` or `?`) |
 | PROFILE / CHECK DESIGN | Open the road profile or design findings |
 | CUT/FILL | Toggle the red cut and blue fill shading |
-| LAYERS | Contours, Step and Detail; Proposed, Curves, Bank diagram and Grades; Cut / fill, vs now / vs original, Shade, Band and C/F lines; Vehicle and its preset |
+| LAYERS | Contours, Step and Detail; Proposed, Curves, Bank diagram and Grades; Cut / fill, vs now / vs original, Shade, Band and C/F lines; Vehicle, preset and **Follow road** (after manual `Ctrl+wheel` rotation) |
 | QUANTITIES | Remaining work, completion, tolerance, refresh and unfinished shading |
-| EDIT | ADD TO, pad / road type, DRAW, RAMP, MOVE ALL, DELETE and MORE |
+| EDIT | ADD TO, **NONE** (disable right-click adding), pad / road type, DRAW, RAMP, MOVE ALL, DELETE, CANCEL and MORE |
 | DRAW | New road and New pad |
 | MORE | Clear the active colour or all sticks. Closing the menu cancels confirmation |
 | RAMP | Ramp from, Ramp to, Apply ramp and Clear |
@@ -382,7 +393,10 @@ Click **EDIT**. Editing needs `stakeout from = sticks`. Changes go through the g
 | Delete a stick | **DELETE** button, the **Delete** key, or **middle-click** the stick |
 | Remove one colour | **MORE v > CLEAR \<colour\>**, twice within 3 seconds (the button reads **Sure? click again** after the first click). It clears the active colour (**ADD TO**), or else the selected stick's colour. |
 | Remove everything | **MORE v > CLEAR ALL**, twice within 3 seconds (the button reads **Sure? clear all** after the first click). The first click says how many sticks in how many colours will go. |
-| Move the whole design | **MOVE ALL** then drag anywhere, or **Alt**+drag any stick. A ghost shows where it goes and the offset (dE, dN); it stops at the map edge. Heights, bend radii and set banks stay the same. **Esc** cancels a drag. A right-click cancels it and leaves MOVE ALL (as it does on the map with no drag). |
+| Move the whole design | **MOVE ALL** then drag anywhere, or **Alt**+drag any stick. A ghost shows where it goes and the offset (dE, dN); it stops at the map edge. Heights, bend radii and set banks stay the same. **Ctrl+D** cancels a drag or tool without opening the pause menu. A right-click cancels it and leaves MOVE ALL (as it does on the map with no drag). |
+| Type a stick's height in map mode | Select a stick and press **Num5**: a live `SET HEIGHT` banner and panel readout show what you type (`Num0`–`Num9`, `Num.`, `Num+` sign, `Num-` delete, `Enter` commit; empty `Enter` after `Num-` cancels cleanly). |
+
+![Live Num5 manual height entry shown inside the map banner and selection panel](images/map_num5_entry.png)
 
 Each of these edits is one undo step: a single **Ctrl+Z** brings back a cleared colour, a cleared site or a moved design.
 
@@ -688,8 +702,8 @@ truck's hinge sits well forward of the middle, so its rear wheels still cut insi
 **Grades** colours each road leg and pad edge by its slope, with the grade beside it when the leg is long enough
 on screen:
 
-- **green** up to `grade ok percent` (10 %): machines manage it;
-- **amber** up to `grade max percent` (15 %): at your own risk;
+- **green** up to `grade ok percent` (15 %): machines manage it;
+- **amber** up to `grade max percent` (25 %): at your own risk;
 - **red** steeper: too steep.
 
 Up and down count the same: a loaded truck has to brake on the way down. The same colours show on the stick card
@@ -958,10 +972,14 @@ Each bend takes the first of these that applies. The slip says which one (`set`,
 
 | Key | What it does |
 |---|---|
-| **Ctrl+Num9** | Bank **+0.5 %**, up to **30 %** |
+| **Ctrl+Num9** | Bank **+0.5 %**, up to **84 %** (~40°) |
 | **Ctrl+Num3** | Bank **−0.5 %**, down to **0 %** |
 
-- In the map selection panel, type a bank from 0 to 30 in the BANK % field and press Enter. The buttons and keys adjust the current value by 0.5 percentage points (12.75 becomes 13.25).
+- In the map selection panel, type a bank from 0 to 84 in the **BANK %** field (with live degree readout) and press Enter. The buttons and keys adjust the current value by 0.5 percentage points (12.75 becomes 13.25).
+- Toggle **SMOOTH BANK ENTRY: ON / OFF** (`bank auto transition`) in the bend card to ramp smoothly from flat road into the banked curve, and open **LAYERS > BANK DIAGRAM** to view the resizable **Superelevation** cross-slope diagram (its size is remembered between sessions).
+- Proposed vertical grade-break transitions render in **teal** on the Map (with `V ... m` length labels), **cyan** in the 3D World Overlay, and as smooth curves on the **Road Profile**.
+
+![Full-screen map showing 45% and 70% banked curves, Smooth Bank Entry ON, teal vertical transitions, Road Profile curves, and the resizable Superelevation diagram](images/map_bank_transitions.jpg)
 - At **0 %** the bend is set to level. Press **Ctrl+Num3 again** and your setting is removed: the bend goes back to
   **auto** (if a design speed is set) or the **default**. The slip says `bank 0%: level across (bank down again:
   back to auto)` and then `bank back to auto: 4.5% at 50 km/h (R 30.0)`.
@@ -1212,7 +1230,8 @@ colour,mode,x,z,y,ground,radius,bank
 ```
 
 - A road stick can have a line directly below it with `grade_length_m` (full length) or `grade_radius_m` (vertical radius). Zero keeps a sharp break. No line means automatic.
-- Designs with pads include `pad_max_edge_m`. Older mods skip these extra lines and use their own defaults. The CAD and `.sticks.csv` files omit these settings.
+- Designs with pads include `pad_max_edge_m`, and closed loops include `loop <colour>` so exported loops round-trip automatically on import. (Older exports without `loop` can be closed after import with `Ctrl+Num7`.) Older mods skip extra lines and use their own defaults. The CAD and `.sticks.csv` files omit these settings.
+- Exporting inside full-screen map mode shows a confirmation toast at the top of the map.
 - `ground` is the ground under the stick (used for the terrain check), `radius` a bend's chosen radius, `bank` a
   bend's **set** bank %. Empty means "use the default".
 - The header says `design v1`, `v2` (radii present) or **`v3`** (set banks present). An older mod refuses a newer
@@ -1221,9 +1240,10 @@ colour,mode,x,z,y,ground,radius,bank
 
 #### Import (`Ctrl+J` or map **FILE v > Import**)
 
-1. Put the file in `import\` and load the map it was made for (`stakeout from = sticks`).
-2. Open the map (**Ctrl+M**) and choose **FILE v > Import**. The list shows files from the **last 7 days**, newest first;
-   **ALL FILES** shows older ones too.
+1. Put the file in `import\` (or switch to your `share\` folder directly with **IMPORT FOLDER** / **SHARE FOLDER**) and load the map it was made for (`stakeout from = sticks`).
+2. Open the map (**Ctrl+M**) and choose **FILE v > Import**. Use **REFRESH**, **OPEN FOLDER** and **CLOSE** to manage the list. The list shows files from the **last 7 days**, newest first; **ALL FILES** shows older ones too.
+
+![Import panel with IMPORT FOLDER / SHARE FOLDER switcher, REFRESH, OPEN FOLDER and CLOSE buttons](images/map_import_folders.jpg)
 3. Each row shows the file's date, site, stick count and a **terrain check**:
 
    | Check | Meaning |
@@ -1336,6 +1356,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | Setting | Default | Range | What it does |
 |---|---|---|---|
 | `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
+| `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+O` toggles depth-tested vs. see-through while playing) |
 | `volume units` | `m3` | `m3`, `yd3` | Units for cut/fill volumes |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for editing, import, bake and blades follow curves); `design` stakes out from `design file`, view only |
@@ -1345,11 +1366,12 @@ apply without a restart. Your own values are kept when you update the mod.
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
 | `blades follow curves` | `on` | `on` / `off` | Start state of the blade hook (section 7.4). **Num+** overrides it until the ini value changes |
-| `bank percent` | `0` | 0–30 % | Default bank for bends you have not set (when design speed is off). The keys cap at 30 % |
+| `bank percent` | `0` | 0–84 % (~40°) | Default bank for bends you have not set (when design speed is off). The keys cap at 84 % (~40°) |
 | `design speed kmh` | `0` | 0–200 (0 = off) | Auto bank from speed and radius |
-| `bank max percent` | `8` | 0–30 % | Most bank auto can give (e_max). 8 is usual for roads, 10–12 for gravel haul roads; up to 30 for steep track-style banking |
+| `bank max percent` | `8` | 0–84 % (~40°) | Most bank auto can give (e_max). 8 is usual for roads, 10–12 for gravel haul roads; up to 84 (~40°) for steep track-style banking |
 | `grade radius m` | `30` | 0–200 m | Vertical radius for grade hold and grid. Zero disables smoothing. |
 | `grade length m` | `6` | 0–30 m | Maximum transition length, shortened on short segments. Zero disables smoothing. |
+| `bank auto transition` | `on` | `on` / `off` | Smoothly ramps a flat road into banked curves using at least the auto runoff length; `off` starts bank abruptly at the curve PC |
 | `bank runoff m` | `20` | 0–500 m, **0 = auto** | Length of the level-to-full-bank transition. 0 gives each curve its own runoff |
 | `bank runoff on tangent` | `1` | 0–1 | Share of the runoff on the straight: 1 = all, 0.67 = two thirds |
 | `cut slope` | `2` | 0 = none, up to 20 (run:rise) | Side slope (2 = 2:1) from a road shoulder or pad edge up to the ground where the design is below it; the cut / fill tint, proposed contours and volumes follow it to the daylight line |
@@ -1362,8 +1384,8 @@ apply without a restart. Your own values are kept when you update the mod.
 | `vehicle width m` | `0` | 0.5–20 m, 0 = preset | Overall width |
 | `vehicle length m` | `0` | 0.5–40 m, 0 = preset | Overall length. It is never set shorter than the wheelbase |
 | `vehicle steer deg` | `0` | 5–60 degrees, 0 = preset | Most the front wheels turn. Tightest bend = wheelbase / tan(steer) + width / 2 (articulated haul truck and loader: steer is the hinge angle) |
-| `grade ok percent` | `10` | 0.5–100 % | Map **Grades**: legs up to this grade (up or down) show green |
-| `grade max percent` | `15` | 0.5–100 % | Legs up to this show amber (at your own risk); steeper show red. It is never set below `grade ok percent` |
+| `grade ok percent` | `15` | 0.5–100 % | Map **Grades**: legs up to this grade (up or down) show green |
+| `grade max percent` | `25` | 0.5–100 % | Legs up to this show amber (at your own risk); steeper show red. It is never set below `grade ok percent` |
 | `undo steps` | `50` | 1–500 | How many edits Ctrl+Z can undo; cleared when another save or site loads |
 | `playtest mode` | `off` | off, benchmark, record, guided | Local testing. Benchmark logs timings. Record saves events and F8 snapshots. Guided also shows the test panel. Check evidence for save names, bindings and coordinates before sharing. All three modes also log **hitches** (see below). |
 | `async save io` | `off` | off / on | Background file writes and log polling. Let saves finish before quitting. Forcing the game closed can leave the previous file on disk. |
