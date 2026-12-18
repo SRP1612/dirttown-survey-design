@@ -1,8 +1,12 @@
 # Changelog
 
-0.6.0 and later need Dirt Town Mod Loader 4.0.1 or later (4.0.5 is current) on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
-The staging build `a6b08be93651` (2026-12-15) is not supported yet: Loader 4.0.5 runs there, but this mod does not know that build.
+0.6.0 and later need Dirt Town Mod Loader 4.0.1 or later (4.0.5 is current for public) on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
+The `staging3` build `6b14b4017d86` (2026-12-17, Steam `27489676`) is supported via the separate optional file on Nexus Mods (branch `compat/staging`, requires Dirt Town Mod Loader 4.0.6).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
+
+## 0.9.3.3-staging3 (2026-12-18, optional staging3 build)
+
+- **Dirt Town `staging3` (`6b14b4017d86`, Steam `27489676`) support** (requires Dirt Town Mod Loader 4.0.6): ported ground height, terrain grid rectangle (`site + 0x39F0`), render camera (`site + 0x356A0`), stick object (`areas` `+0x40`), machine grade-hold/offset fields (`+0x30`), `gamefn`, `bladehook` (6/6 sampler + 3/3 Nearest + GradeReadout handoff), `mpowner`, and `world_depth` (18 SDL3 GPU thunks, 5 render hooks, pipeline `renderer + 0xCF8`).
 
 ## 0.9.3.3 (2026-12-18)
 

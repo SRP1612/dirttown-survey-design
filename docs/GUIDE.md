@@ -1,6 +1,6 @@
 # Survey and Design — Guide
 
-**Survey and Design** (version `0.9.3.3`; Dirt Town `0.2.0` build `25c710534b58`, Mod Loader `4.0.5`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
+**Survey and Design** (version `0.9.3.3`; Dirt Town `0.2.0` public build `25c710534b58` with Mod Loader `4.0.5`, and `staging3` build `6b14b4017d86` with Mod Loader `4.0.6`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
 
 - **New to the mod?** [Install it](#1-installation--first-launch) and [level your first pad](#2-quick-start-your-first-level-pad-in-5-minutes).
 - **Building a road?** [Set the grade](#draw-a-road-and-control-its-grade), then [check the profile](#road-profile) for steep sections.
@@ -45,8 +45,8 @@
 
 | Item | Version | Notes |
 |---|---|---|
-| Dirt Town | `0.2.0`, build `25c710534b58` | A later game update can turn parts of the mod off until the mod is updated. |
-| Dirt Town Mod Loader ([Nexus](https://www.nexusmods.com/dirttown/mods/87), [GitHub](https://github.com/veilednet/DirtTownModLoader)) | `4.0.5` (4.0.1 or later works) | Install it first. |
+| Dirt Town | `0.2.0`, public `25c710534b58` or `staging3` `6b14b4017d86` | A later game update can turn parts of the mod off until the mod is updated. |
+| Dirt Town Mod Loader ([Nexus](https://www.nexusmods.com/dirttown/mods/87), [GitHub](https://github.com/veilednet/DirtTownModLoader)) | `4.0.5` for public (`4.0.1+` works); `4.0.6` for `staging3` | Install it first. |
 | Python | `3.8` or newer | **Optional.** Only for the Civil 3D helper scripts, a separate download (Section 11). |
 
 ### Install steps
@@ -1163,7 +1163,7 @@ fitted curve**, they follow the mod's surface instead: along the arcs, with each
 | **Cab target line** | Follows the same surface |
 | **Grade grid / contours** | Show on-grade along the arc |
 
-On game build `25c710534b58`, **Nearest** blends the blade's target height where designs overlap.
+On game builds `25c710534b58` and `6b14b4017d86`, **Nearest** blends the blade's target height where designs overlap.
 When two road centrelines are within 1 m of being equally close, both contribute. Where a pad covers
 the shoulder, the target changes from road to pad over the metre beyond the road edge. It also eases
 onto an overlapping pad over the last metre of an open road. The blade centre sets the blend for both
@@ -1196,7 +1196,7 @@ tracks run on near-grade ground, the blade reaches the bank.
 - **Num+** toggles it while you play and overrides the ini until you change the ini value itself.
 - Messages: `Blades follow curves: on, N curved road colour(s)`, or `on, but no road has a curve yet`, or `off (the
   game's straight lines between sticks)`.
-- **Needs** `stakeout from = sticks` and a supported game build (**5c25db8fe242** or **25c710534b58**). Otherwise it
+- **Needs** `stakeout from = sticks` and a supported game build (**5c25db8fe242**, **25c710534b58**, or **6b14b4017d86**). Otherwise it
   says so and stays off; `modloader.log` explains why.
 - Past the ends of a road the surface continues along the end straight's grade, and the cross-slope is not cut off
   at the road edge, so keep the hold for the road itself.
@@ -1335,7 +1335,7 @@ When a guest tries to edit a colour they may not, the host's game drops the edit
 - **Rules are not synced:** guests only see them by copying the file.
 - **Session player numbers:** rules follow the session's player numbers, not accounts. A player who rejoins may get
   a different number.
-- **Build-specific hooks:** checking needs a known game build (**5c25db8fe242** or **25c710534b58**). On any other
+- **Build-specific hooks:** checking needs a known game build (**5c25db8fe242**, **25c710534b58**, or **6b14b4017d86**). On any other
   build it stays off (shown in red in the panel) and nothing is blocked.
 
 ---

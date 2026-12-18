@@ -2,8 +2,8 @@
 
 **[Illustrated guide](https://srp1612.github.io/dirttown-survey-design/GUIDE.html)** · [Your first level pad](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#2-quick-start-your-first-level-pad-in-5-minutes) · [Markdown guide](docs/GUIDE.md)
 
-A surveying and grade-control mod for Dirt Town, using the Dirt Town Mod Loader (4.0.5 recommended; 4.0.1 or later works).
-Release build 0.9.3.3 supports Dirt Town 0.2.0 build `25c710534b58`. Back up your save before editing.
+A surveying and grade-control mod for Dirt Town, using the Dirt Town Mod Loader (4.0.5 recommended for public; 4.0.6 required for `staging3`).
+Release build 0.9.3.3 supports Dirt Town 0.2.0 public build `25c710534b58`, and `staging3` build `6b14b4017d86` is supported via the separate optional file on Nexus Mods (branch `compat/staging`). Back up your save before editing.
 For packaged builds, see Nexus Mods or [GitHub Releases](https://github.com/SRP1612/dirttown-survey-design/releases).
 See the [changelog](CHANGELOG.md).
 
@@ -25,7 +25,7 @@ The main release zip includes an offline copy at `mods/survey_design/docs/GUIDE.
 
 ## Quick install
 
-1. Install Dirt Town Mod Loader 4.0.5 from [Nexus Mods](https://www.nexusmods.com/dirttown/mods/87) or [GitHub](https://github.com/veilednet/DirtTownModLoader) (any 4.0.1 or later works on build `25c710534b58`).
+1. Install Dirt Town Mod Loader 4.0.5 (public) or 4.0.6 (`staging3`) from [Nexus Mods](https://www.nexusmods.com/dirttown/mods/87) or [GitHub](https://github.com/veilednet/DirtTownModLoader) (any 4.0.1 or later works on public build `25c710534b58`).
 2. Put the release zip (`survey_design-<version>.zip`) into `<game folder>\mods\` as it is: no unzipping, no
    folders to make, no script to run. The loader reads the zip itself. If you prefer a folder, unzip it into
    `<game folder>\` instead: the zip holds `mods\survey_design\`. Keep one copy only, the zip or the folder.
