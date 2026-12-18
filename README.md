@@ -19,7 +19,7 @@ World overlay depth testing (**Ctrl+Shift+O** toggles depth-tested vs. see-throu
   earthwork volumes and see how much of the design is within grade tolerance.
 - **Civil 3D (optional):** surveys and designs go out as LandXML, and feature lines come back in as grade sticks.
 
-**Download:** [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397) · **Website:** [srp1612.github.io/dirttown-survey-design](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md)
+**Download:** [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397) · **Website:** [srp1612.github.io/dirttown-survey-design](https://srp1612.github.io/dirttown-survey-design/) · **Community:** [Discord](https://discord.gg/euJyEn5FG) · [Keys](docs/KEYS.md)
 
 The main release zip includes an offline copy at `mods/survey_design/docs/GUIDE.pdf`.
 
