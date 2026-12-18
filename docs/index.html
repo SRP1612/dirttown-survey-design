@@ -69,10 +69,11 @@ figure{margin:0}
 .shot{display:block;position:relative;width:fit-content;cursor:zoom-in}
 .shot::after{content:"\2922";position:absolute;right:6px;bottom:6px;background:#17130ee6;color:white;border-radius:4px;font:22px/32px system-ui;text-align:center;width:32px}
 .shot:focus-visible{outline:3px solid var(--clay);outline-offset:3px}
-#work{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:18px}
-#work .cap{max-width:26ch;margin:0}
-#work .shot::after{position:static;display:block;content:"Enlarge reading";font:600 14px/32px Inter,system-ui,sans-serif;margin-top:4px}
-@media(max-width:580px){#work{grid-template-columns:1fr;gap:8px}#work .cap{max-width:none}}
+#work,#slip-shot{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:18px}
+#work .cap,#slip-shot .cap{max-width:28ch;margin:0}
+#work .shot::after,#slip-shot .shot::after{position:static;display:block;content:"Enlarge reading";font:600 14px/32px Inter,system-ui,sans-serif;margin-top:4px}
+#slip-shot img{max-height:360px;width:auto}
+@media(max-width:580px){#work,#slip-shot{grid-template-columns:1fr;gap:8px}#work .cap,#slip-shot .cap{max-width:none}}
 dialog{padding:0;border:0;border-radius:8px;background:var(--soil);color:white;max-width:96vw;max-height:96dvh}
 dialog::backdrop{background:#000d}
 .viewer-tools{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:6px}
@@ -116,6 +117,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
         <a class="btn main" href="https://www.nexusmods.com/dirttown/mods/397">Download on Nexus Mods</a>
         <a class="btn" href="GUIDE.html">Illustrated guide</a>
         <a class="btn" href="https://github.com/SRP1612/dirttown-survey-design">Source on GitHub</a>
+        <a class="btn" href="https://discord.gg/euJyEn5FG">Join Discord</a>
       </div>
     </div>
     <figure>
@@ -127,7 +129,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 
 <section class="facts band" aria-label="At a glance">
   <div class="wrap">
-    <div><b>Survey and Design 0.9.3.1</b><span>Free and open source under the MIT licence</span></div>
+    <div><b>Survey and Design 0.9.3.3</b><span>Free and open source under the MIT licence</span></div>
     <div><b>Mod Loader 4.0.1+</b><span>Recommended version 4.0.5</span></div>
     <div><b>Dirt Town 0.2.0</b><span>Build 25c710534b58 · Staging unsupported</span></div>
     <div><b>Illustrated guide</b><span>PDF manual and key card in the zip</span></div>
@@ -148,14 +150,20 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <p>Press <kbd>Ctrl+M</kbd> and choose Edit. Hold <kbd>Shift</kbd> and drag from empty ground to box in the corners. Drag any selected stick to move them together.</p>
       <ul class="pts">
         <li><b>Match the terrain</b>Choose To ground to set each stick to the ground beneath it. For a flat pad, choose Level to first or Level to mean.</li>
-        <li><b>Undo from the cab</b><kbd>Ctrl+Z</kbd> undoes the whole move. <kbd>Ctrl+Y</kbd> redoes it, even with the map closed.</li>
-        <li><b>Keep drawing or start over</b>In New road or New pad, <kbd>Backspace</kbd> removes the last point. Right-click cancels the drawing. In Edit, right-click on empty ground adds a stick.</li>
+        <li><b>Undo everything, even from the cab</b><kbd>Ctrl+Z</kbd> undoes stick moves, bend radii, banks, grade overrides and loop edits. <kbd>Ctrl+Y</kbd> redoes them, even with the map closed.</li>
+        <li><b>Stay in flow while drawing</b>In New road or New pad, <kbd>Backspace</kbd> removes the last point and right-click cancels. Press <kbd>Ctrl+D</kbd> to cancel or deselect without opening the pause menu, or <kbd>F1</kbd> / <kbd>?</kbd> for the in-map Keybinds panel.</li>
       </ul>
     </div>
-    <figure>
-      <img src="images/selected_sticks.jpg" alt="Four red pad corners selected together beside the move, level and To ground controls" width="823" height="389" loading="lazy">
-      <figcaption class="cap">Rings mark all four selected corners. The panel shows how many sticks will change.</figcaption>
-    </figure>
+    <div class="shots">
+      <figure>
+        <img src="images/selected_sticks.jpg" alt="Four red pad corners selected together beside the move, level and To ground controls" width="823" height="389" loading="lazy">
+        <figcaption class="cap">Rings mark all four selected corners. The panel shows how many sticks will change.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/map_keys_panel.jpg" alt="In-map Keybinds and Map Controls panel showing map, edit and height-typing shortcuts" width="1920" height="348" loading="lazy">
+        <figcaption class="cap">Open the Keybinds panel from the toolbar or press F1 / ? with the map focused.</figcaption>
+      </figure>
+    </div>
   </div>
 </section>
 
@@ -167,7 +175,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <p>Aim at a stick and tap the middle mouse button or <kbd>Mouse4</kbd> to select it. Hold the same button to open the radial menu.</p>
       <ul class="pts">
         <li><b>Change one step</b>Point to Height, Radius or Bank and release to increase it. Hold <kbd>Shift</kbd> as you release to decrease it.</li>
-        <li><b>Fine-tune the value</b>Keep holding the menu button and left-click to increase or right-click to decrease. Release when done. Radius and Bank changes have no undo, so use the opposite click to reverse a step.</li>
+        <li><b>Fine-tune with full undo</b>Keep holding the menu button and left-click to increase or right-click to decrease. Release when done. <kbd>Ctrl+Z</kbd> undoes Height, Radius and Bank changes, and stakes with underground marks keep their target ring and label above ground.</li>
       </ul>
     </div>
     <figure>
@@ -184,28 +192,24 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <h2>Check the climb before you dig</h2>
       <p>Choose Edit → Draw → New road and click each bend in travel order. Lock the grade for a steady climb or let the preview show the slope to your next point. Press <kbd>Enter</kbd> to finish.</p>
       <ul class="pts">
-        <li><b>See the road from the side</b>Select a road stick and open Profile. Drag a marker up or down to adjust the height.</li>
-        <li><b>Check tight turns and steep grades</b>Set the radius and bank for each bend. Check Design flags steep sections and banks over 10% for review.</li>
-        <li><b>Set an exact bank</b>Select a bend, type 0 to 30 in BANK % and press <kbd>Enter</kbd>. The buttons adjust it by half a percentage point.</li>
-        <li><b>Follow the curve from the cab</b>With blade following enabled, Hold grade follows the arc and bank. <kbd>Num+</kbd> toggles it.</li>
+        <li><b>Bank bends up to 40° (84%)</b>Select a bend, type 0 to 84 in BANK % (with live degree readout) and press <kbd>Enter</kbd>, or toggle Smooth bank entry for a flat-to-bank ramp-in. Resize the Superelevation diagram to inspect the transition.</li>
+        <li><b>Visible vertical transitions</b>Choose Auto, transition length or vertical radius at each grade break. Proposed vertical curves render in teal on the map, cyan in the 3D world overlay and directly on the Road Profile.</li>
+        <li><b>Split, branch and check grades</b>Type exact bend radii or signed New road grades, split a road into two colours or branch off a segment. Default grade bands flag 15% OK / 25% max, and Check Design reviews steep stretches and banks over 10%.</li>
+        <li><b>Follow the curve from the cab</b>With blade following enabled (<kbd>Num+</kbd>), Nearest blends overlapping road heights and eases smoothly onto pads at shoulders and open road ends.</li>
       </ul>
     </div>
     <div class="shots">
       <figure>
+        <img src="images/map_bank_transitions.jpg" alt="Road Profile, map with teal vertical transitions and 45 percent banked bend with Smooth Bank Entry on, and resizable Superelevation diagram" width="1920" height="978" loading="lazy">
+        <figcaption class="cap">Profile, map and resizable Superelevation diagram together: 45% (24.2°) bank with Smooth Bank Entry and teal vertical transitions.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/road_branch_result.png" alt="Blue branch road smoothly tying into a red main road with clipped junction edges and curve rings" width="1414" height="762" loading="lazy">
+        <figcaption class="cap">Branch a new road off an existing segment or split a road into two colours, with clipped junction edges.</figcaption>
+      </figure>
+      <figure>
         <img src="images/road_draft.jpg" alt="Red road draft with a dashed preview from the last bend to the pointer" width="920" height="520" loading="lazy">
         <figcaption class="cap">The next 9.51 m of road would drop at a 10.1% grade.</figcaption>
-      </figure>
-      <figure>
-        <img src="images/bank_limit.png" alt="Red 5 selected with BANK % at 30 and both half-point buttons visible" width="960" height="460" loading="lazy">
-        <figcaption class="cap">Red 5 at the 30% limit. Check Design flags banks over 10% for review.</figcaption>
-      </figure>
-      <figure>
-        <img src="images/grade_transition.png" alt="Grade radius set to 30 and Max grade length set to 6 in Roads and Banking" width="700" height="150" loading="lazy">
-        <figcaption class="cap">Experimental smoothing rounds crests and dips for Hold grade and the grid. The defaults use a 30 m radius and cap the transition at 6 m. The profile still shows the stick grades.</figcaption>
-      </figure>
-      <figure>
-        <img src="images/road_profile.jpg" alt="Side view of a proposed road rising above the original ground before a steep descent" width="910" height="257" loading="lazy">
-        <figcaption class="cap">The blue line shows the proposed road. The brown line follows the original ground.</figcaption>
       </figure>
     </div>
   </div>
@@ -216,17 +220,23 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     <div class="txt">
       <div class="num">From the cab or on foot</div>
       <h2>See your grade while you dig</h2>
-      <p>Design lines, posts, lengths and slopes are drawn right on the ground (<kbd>Ctrl+O</kbd>). The survey slip (<kbd>Ctrl+U</kbd>) tells you if the spot under you needs a CUT, a FILL or is ON GRADE.</p>
+      <p>Design lines, posts, vertical transitions and slopes are drawn right in the world (<kbd>Ctrl+O</kbd>). The compact survey slip (<kbd>Ctrl+U</kbd>) tells you if the spot under you needs a CUT, a FILL or is ON GRADE.</p>
       <ul class="pts">
-        <li><b>Four detail levels</b><kbd>Ctrl+I</kbd> cycles focus, everything, stakes only and lines only, so the screen stays clean.</li>
-        <li><b>Find a stick on foot</b>Aim at a stick and tap the middle mouse button or <kbd>Mouse 4</kbd> to select it. Hold the button to open its menu.</li>
-        <li><b>Every key on one card</b><kbd>Num.</kbd> shows your current bindings in game.</li>
+        <li><b>Depth-tested 3D overlay</b>Lines and posts hide naturally behind terrain and machines by default. Press <kbd>Ctrl+Shift+O</kbd> anytime to toggle between depth-tested and see-through mode.</li>
+        <li><b>S&amp;D Contour Tracking indicator</b>The slip shows green when Contour Tracking is ON, orange when OFF, or red (<code>OFF PLANE</code>) if an active blade hold drifts more than 15 cm. Expand <code>[+] MORE POINT INFO</code> when you want full bend and bank details.</li>
+        <li><b>Four detail levels &amp; key card</b><kbd>Ctrl+I</kbd> cycles focus, everything, stakes only and lines only. Press <kbd>Num.</kbd> anytime to show your current bindings.</li>
       </ul>
     </div>
-    <figure>
-      <img src="images/gallery_pad_slope_cut.jpg" alt="A dozer cutting a hillside inside a sloped blue pad, with red cut and blue fill contours and a curved road behind" width="1920" height="982" loading="lazy">
-      <p class="cap">The dozer is cutting a sloped pad. Red contours mark high ground and blue contours mark low ground.</p>
-    </figure>
+    <div class="shots">
+      <figure>
+        <img src="images/world_depth_on.jpg" alt="Depth-tested 3D world overlay tucked behind a loader and dozer, with cyan vertical transition line and compact survey slip showing S&amp;D Contour Tracking ON" width="1920" height="1038" loading="lazy">
+        <figcaption class="cap">Depth-tested world lines tuck behind the loader and dozer, while the cyan line marks a 4.9 m vertical transition.</figcaption>
+      </figure>
+      <figure id="slip-shot">
+        <img src="images/survey_slip_contour_info.png" alt="Expanded survey slip showing S&amp;D Contour Tracking ON, stakeout bearing, bend angle, curve radius and 45 percent bank" width="346" height="774" loading="lazy">
+        <figcaption class="cap">Expand <code>[+] MORE POINT INFO</code> for coordinates, bend angle, curve length and bank readout.</figcaption>
+      </figure>
+    </div>
   </div>
 </section>
 
@@ -259,14 +269,15 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     <div class="txt">
       <div class="num">Builds travel</div>
       <h2>Share a whole site in one small file</h2>
-      <p><kbd>Ctrl+E</kbd> saves your pads, roads, curve radii and banks as a <code>.dtdesign</code> file. Your friend puts it in the import folder and opens File → Import on the map. Check for “same terrain”, then choose Plant and confirm. <kbd>Ctrl+Z</kbd> undoes the entire import.</p>
+      <p><kbd>Ctrl+E</kbd> saves your pads, roads, curve radii, banks, grade overrides, closed loops and pad trim settings as a <code>.dtdesign</code> file (with a confirmation toast right in the full-screen map). Switch between Import and Share folders in File → Import, check terrain match, then choose Plant and confirm. <kbd>Ctrl+Z</kbd> undoes the entire import.</p>
       <ul class="pts">
-        <li><b>Import the newest file</b>Press <kbd>Ctrl+J</kbd> to preview it, then press again within 10 seconds to plant it.</li>
+        <li><b>Import the newest file</b>Press <kbd>Ctrl+J</kbd> to preview it, then press again within 10 seconds to plant it. Local pad trim settings stay untouched unless you apply the shared ones.</li>
         <li><b>Co-op colour owners</b><kbd>Ctrl+G</kbd> lets the host lock each stick colour to everyone, the host, or chosen players. Only the host needs the mod.</li>
       </ul>
     </div>
     <figure>
-      <img src="images/map_import_list.jpg" alt="The map's import list of design files with terrain-match notes and PLANT buttons" width="1237" height="1117" loading="lazy">
+      <img src="images/map_import_folders.jpg" alt="The map's import panel with Import Folder and Share Folder tabs, Refresh, Open Folder, terrain-match notes and PLANT buttons" width="1920" height="264" loading="lazy">
+      <figcaption class="cap">Switch directly between Import and Share folders, refresh the list or open the folder from the map.</figcaption>
     </figure>
   </div>
 </section>
@@ -294,12 +305,14 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <div class="arrows"><button type="button" id="prev" aria-label="Previous picture">&#8592;</button><button type="button" id="next" aria-label="Next picture">&#8594;</button></div>
     </div>
     <div class="gal" id="gal" tabindex="0" aria-label="Screenshot gallery">
-      <figure><img src="images/gallery_road_and_pad_above.jpg" alt="A curved road and a sloped pad seen from above" width="1920" height="982" loading="lazy"><p class="cap">A curved road running past a sloped pad, with grades labelled.</p></figure>
+      <figure><img src="images/gallery_pad_slope_cut.jpg" alt="A dozer cutting a hillside inside a sloped blue pad, with red cut and blue fill contours and a curved road behind" width="1920" height="982" loading="lazy"><figcaption class="cap">Cutting a sloped pad. Red contours mark high ground and blue contours mark low ground.</figcaption></figure>
+      <figure><img src="images/gallery_road_and_pad_above.jpg" alt="A curved road and a sloped pad seen from above" width="1920" height="982" loading="lazy"><figcaption class="cap">A curved road running past a sloped pad, with grades labelled.</figcaption></figure>
+      <figure><img src="images/map_num5_entry.png" alt="Live Num5 height entry banner inside map mode setting Red 3 to 34.5 m" width="1625" height="492" loading="lazy"><figcaption class="cap">Type an exact stick elevation with Num5 directly inside map mode.</figcaption></figure>
       <figure><img src="images/vehicle_footprint_map.jpg" alt="Excavator footprint at B1 on the inside of a road bend" width="760" height="420" loading="lazy"><figcaption class="cap">Check how much room an excavator needs at the bend.</figcaption></figure>
-      <figure><img src="images/road_curves_world.jpg" alt="A road bend in the world with its curve arc and numbered rings" width="1920" height="982" loading="lazy"><p class="cap">A bend stick selected: the slip shows the bend angle, radius and arc length.</p></figure>
-      <figure><img src="images/world_overlay_machine.jpg" alt="Machines beside a red pad with the overlay showing its outline and heights" width="1920" height="982" loading="lazy"><p class="cap">Grade lines and cut / fill from the cab.</p></figure>
-      <figure><img src="images/quick_start_pad.jpg" alt="Standing inside a new level pad with the slip showing how much to cut" width="1920" height="982" loading="lazy"><p class="cap">Inside a fresh pad: the slip says how much to cut.</p></figure>
-      <figure id="cut-map"><img src="images/map_overview.jpg" alt="A loop road with cut and fill shading, contours and the selected B1 stick" width="1920" height="960" loading="lazy"><p class="cap">Follow the loop to see where to cut (red) and where to fill (blue).</p></figure>
+      <figure><img src="images/road_curves_world.jpg" alt="A road bend in the world with its curve arc and numbered rings" width="1920" height="982" loading="lazy"><figcaption class="cap">A bend stick selected: the slip shows the bend angle, radius and arc length.</figcaption></figure>
+      <figure><img src="images/world_overlay_machine.jpg" alt="Machines beside a red pad with the overlay showing its outline and heights" width="1920" height="982" loading="lazy"><figcaption class="cap">Grade lines and cut / fill from the cab.</figcaption></figure>
+      <figure><img src="images/quick_start_pad.jpg" alt="Standing inside a new level pad with the slip showing how much to cut" width="1920" height="982" loading="lazy"><figcaption class="cap">Inside a fresh pad: the slip says how much to cut.</figcaption></figure>
+      <figure id="cut-map"><img src="images/map_overview.jpg" alt="A loop road with cut and fill shading, contours and the selected B1 stick" width="1920" height="960" loading="lazy"><figcaption class="cap">Follow the loop to see where to cut (red) and where to fill (blue).</figcaption></figure>
     </div>
   </div>
 </section>
@@ -326,11 +339,12 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     <div class="steps">
       <div><h3>Get the loader</h3><p>Install Dirt Town Mod Loader 4.0.5 first, from <a href="https://www.nexusmods.com/dirttown/mods/87">Nexus</a> or <a href="https://github.com/veilednet/DirtTownModLoader">GitHub</a>. Any 4.0.1 or later works.</p></div>
       <div><h3>Drop in the zip</h3><p>With the game closed, put the zip in <code>&lt;game folder&gt;\mods\</code> as it is (or unzip it into <code>&lt;game folder&gt;\</code>). If upgrading from 0.8.0 or earlier, unzip over the old folder. Your files move to <code>mod_configs\survey_design\</code>.</p></div>
-      <div><h3>Play</h3><p>Num Lock on, load a site, press <kbd>Ctrl+M</kbd> for the map or <kbd>Num.</kbd> for the keys.</p></div>
+      <div><h3>Play</h3><p>Num Lock on, load a site, press <kbd>Ctrl+M</kbd> for the map, <kbd>F1</kbd> / <kbd>?</kbd> for map controls or <kbd>Num.</kbd> for all keys.</p></div>
     </div>
     <div class="btns">
       <a class="btn main" href="https://www.nexusmods.com/dirttown/mods/397">Download on Nexus Mods</a>
       <a class="btn" href="GUIDE.html">Read the guide</a>
+      <a class="btn" href="https://discord.gg/euJyEn5FG">Join Discord</a>
     </div>
   </div>
 </section>
