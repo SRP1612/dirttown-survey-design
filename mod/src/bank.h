@@ -97,7 +97,9 @@ inline double GradeOffset(const Surface& s, double st) {
     return 0;
 }
 
-inline double CleanPct(double pct) { return std::isfinite(pct) ? std::clamp(pct, 0.0, 30.0) / 100.0 : 0.0; }
+// Maximum bank (superelevation) in percent: 84% (~40.0 degrees, tan(40 deg) = 83.91%).
+inline constexpr double kMaxBankPct = 84.0;
+inline double CleanPct(double pct) { return std::isfinite(pct) ? std::clamp(pct, 0.0, kMaxBankPct) / 100.0 : 0.0; }
 
 // ------------------------------------------------------------------ bank from a design speed
 // dev/research/superelevation_2026-12-13.md section 1: the point-mass rule e + f = V^2 / (127 R) (V km/h, R m, e and f as
@@ -127,14 +129,14 @@ inline double DeltaMax(double V) { return SpeedTable(V, 1); }
 // the smallest radius (m) a design speed V (km/h) may take at bank e_max (%); 0 when V is off
 inline double RMin(double V, double emaxPct) {
     if (!(V > 0) || !std::isfinite(V)) return 0;
-    const double emax = std::clamp(std::isfinite(emaxPct) ? emaxPct : 8.0, 0.0, 30.0) / 100.0;
+    const double emax = std::clamp(std::isfinite(emaxPct) ? emaxPct : 8.0, 0.0, kMaxBankPct) / 100.0;
     return V * V / (127.0 * (emax + FMax(V)));
 }
 // the bank (%) a curve of radius R needs at design speed V with bank at most e_max (%): e_max below R_min (the
 // player gets a warning), the Method 5 fit above it, rounded up to 0.5 % and never past e_max. 0 when V is off.
 inline double AutoPct(double V, double R, double emaxPct) {
     if (!(V > 0) || !std::isfinite(V) || !(R > 0) || !std::isfinite(R)) return 0;
-    const double emax = std::clamp(std::isfinite(emaxPct) ? emaxPct : 8.0, 0.0, 30.0);
+    const double emax = std::clamp(std::isfinite(emaxPct) ? emaxPct : 8.0, 0.0, kMaxBankPct);
     const double x = std::clamp(RMin(V, emax) / R, 0.0, 1.0);
     const double e = emax * (2 * x - x * x);
     return std::min(emax, std::ceil(e / 0.5 - 1e-9) * 0.5);

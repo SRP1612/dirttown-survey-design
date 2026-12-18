@@ -67,6 +67,12 @@ inline SRWLOCK g_lk = SRWLOCK_INIT;
 inline std::shared_ptr<const Snap> g_snap;
 inline std::atomic<uint64_t> g_calls{0}, g_ours{0}, g_oursPad{0};
 inline std::atomic<uint64_t> g_nearCalls{0}, g_nearRoad{0}, g_nearChanged{0};   // Nearest: asked, a road answered, not the game's pick   // for the log (g_ours: curves; the FOLLOWING CURVES lamp)
+// Blade contour-plane tracking telemetry (from GradeReadout): tracks whether an active contour hold is staying on plane
+inline std::atomic<uint64_t> g_holdActiveAt{0};   // tick ms when a machine last had contour hold active (not level mode)
+inline std::atomic<uint64_t> g_holdOffSince{0};   // tick ms when blade continuously exceeded kOffPlaneM (0 = on plane)
+inline std::atomic<uint64_t> g_holdOffAt{0};      // tick ms when blade was last seen exceeding kOffPlaneM
+inline std::atomic<int> g_holdErrMm{0};           // latest max |blade - design| in mm while holding
+inline constexpr float kOffPlaneM = 0.15f;        // 15 cm off the contour plane = cannot maintain following
 
 // an area's mode (1 road), the game's rebuild generation and its stick count; read under SEH
 inline bool ReadArea(uintptr_t g, int area, uint8_t* mode, uint32_t* gen, size_t* count) {
@@ -131,7 +137,31 @@ inline void* ReadHook(void* out, void* g, void* machine) {
     struct Restore { Readout* old; ~Restore() { current = old; } } restore{current};
     int colour = 0;
     current = g_on.load() && machine && dtg::Rd(uintptr_t(machine) + 0x5DC, &colour) && colour == -1 ? &r : nullptr;
-    return originalRead(out, g, machine);
+    void* ret = originalRead(out, g, machine);
+    if (g_on.load(std::memory_order_relaxed) && machine && out) {
+        uint8_t holdOn = 0, levelMode = 0, valid = 0;
+        if (dtg::Rd(uintptr_t(machine) + 0x5BC, &holdOn) && holdOn &&
+            dtg::Rd(uintptr_t(machine) + 0x5C4, &levelMode) && !levelMode &&
+            dtg::Rd(uintptr_t(out), &valid) && valid) {
+            float e1 = 0, e2 = 0, ctr = 0;
+            if (dtg::Rd(uintptr_t(out) + 0x04, &e1) && dtg::Rd(uintptr_t(out) + 0x08, &e2) && dtg::Rd(uintptr_t(out) + 0x0C, &ctr)) {
+                const float err = (std::max)((std::max)(std::fabs(e1), std::fabs(e2)), std::fabs(ctr));
+                if (std::isfinite(err)) {
+                    const uint64_t now = GetTickCount64();
+                    g_holdActiveAt.store(now, std::memory_order_relaxed);
+                    g_holdErrMm.store(int(std::lround(err * 1000.0f)), std::memory_order_relaxed);
+                    if (err > kOffPlaneM) {
+                        uint64_t zero = 0;
+                        g_holdOffSince.compare_exchange_strong(zero, now, std::memory_order_relaxed);
+                        g_holdOffAt.store(now, std::memory_order_relaxed);
+                    } else {
+                        g_holdOffSince.store(0, std::memory_order_relaxed);
+                    }
+                }
+            }
+        }
+    }
+    return ret;
 }
 
 inline bool Live(const Snap& sn, int i) {

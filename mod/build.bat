@@ -3,12 +3,19 @@ rem Builds survey_design.dll with MSVC (Visual Studio 2022+, "Desktop developmen
 rem   build.bat           build into mod\build\survey_design.dll
 rem   build.bat install   also copy mod.toml + the DLL into the game's mods\survey_design\
 rem   build.bat probe     separate experimental build, never installs
-setlocal
+setlocal enabledelayedexpansion
 set LOADER=%~dp0..\..\DirtTownModLoader-4.0.1
 set GAME=C:\Program Files (x86)\Steam\steamapps\common\Dirt Town
 call "%LOADER%\tools\vsenv.bat" || exit /b 1
 cd /d "%~dp0"
 if not exist build\imgui mkdir build\imgui
+if not exist build\world_vs.h (
+  set "DXC="
+  for /f "delims=" %%d in ('dir /b /s /o-n "C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\dxc.exe" 2^>nul') do if not defined DXC set "DXC=%%d"
+  if not defined DXC (echo BUILD FAILED: dxc.exe not found in Windows SDK & exit /b 1)
+  "!DXC!" -T vs_6_0 -E world_vs -Vn world_vs -Fh build\world_vs.h src\world_depth.hlsl >nul || (echo BUILD FAILED: world_vs shader & exit /b 1)
+  "!DXC!" -T ps_6_0 -E world_fs -Vn world_fs -Fh build\world_fs.h src\world_depth.hlsl >nul || (echo BUILD FAILED: world_fs shader & exit /b 1)
+)
 set IMGUI=%LOADER%\third_party\imgui-1.92.9-docking
 set FLAGS=/nologo /O2 /MT /EHa /std:c++20 /DNDEBUG /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN /I"%LOADER%\sdk" /I"%IMGUI%" /DIMGUI_USER_CONFIG="\"imconfig_game.h\""
 rem Dear ImGui, the game's version (we draw in the game's own context); built once

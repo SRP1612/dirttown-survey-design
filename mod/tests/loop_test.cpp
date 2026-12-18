@@ -166,6 +166,7 @@ int main() {
         stake::Stick bl[2] = {{-1.5f, -1.5f, 10, 10, 0, 31}, {-30, -30, 10, 10, 0, 32}};   // Blue ends 2 m from R1
         stake::AddArea(dv, 1, false, bl, 2);
         validate::Input vi; vi.design = &dv; vi.settings.vehicleMinRadius = 12; vi.settings.minGap = 0;
+        vi.settings.gradeOkPct = 10; vi.settings.gradeMaxPct = 15;
         vi.bendRadius = [](size_t f, size_t) { return f == 0 ? 8.0 : 0.0; };
         auto rep = validate::Check(vi);
         int closing = 0, bends = 0, loopEnds = 0, blueEnd = 0;

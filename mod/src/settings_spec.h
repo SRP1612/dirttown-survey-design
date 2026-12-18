@@ -34,6 +34,7 @@ struct Values {
     double gradeLength = 6.0;
     double bankRunoffM = 20.0;
     double bankRunoffOnTangent = 1.0;
+    bool bankAutoTransition = true;      // smoothly ramp flat road into banked curves (off = abrupt at PC)
 
     // Slopes & pad trimming
     double cutSlope = 2.0;
@@ -42,8 +43,8 @@ struct Values {
     double padMaxEdgeM = 0.0;            // 0 = off, else 2..1000
 
     // Grades & vehicle
-    double gradeOkPercent = 10.0;
-    double gradeMaxPercent = 15.0;
+    double gradeOkPercent = 15.0;
+    double gradeMaxPercent = 25.0;
     std::string designVehicle = "haul truck";
 };
 
@@ -79,12 +80,13 @@ inline constexpr SettingMeta kSettings[] = {
     {"curve radius", "Default curve radius", "Roads & Banking", "m", "Starting radius for new road bends (2..1000 m).", false},
     {"curve stick spacing", "Curve stick spacing", "Roads & Banking", "m", "Spacing between numbered curve rings (1..100 m).", false},
     {"blades follow curves", "Blades follow curves", "Roads & Banking", "", "[Experimental] Machine grade hold and grade grid follow road curves, bank and loop roads (on by default / off).", true},
-    {"bank percent", "Default bank", "Roads & Banking", "%", "Starting cross-slope on road bends (0..30 %).", false},
-    {"bank max percent", "Max auto bank", "Roads & Banking", "%", "Maximum cross-slope from design speed (0..30 %).", false},
+    {"bank percent", "Default bank", "Roads & Banking", "%", "Starting cross-slope on road bends (0..84 %, up to 40 deg).", false},
+    {"bank max percent", "Max auto bank", "Roads & Banking", "%", "Maximum cross-slope from design speed (0..84 %, up to 40 deg).", false},
     {"design speed kmh", "Design speed", "Roads & Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false},
     {"grade radius m", "Grade radius", "Roads & Banking", "m", "Approximate vertical radius for grade hold and grid. Larger values soften crests and dips. 0 to 200 m, 0 disables smoothing.", false},
     {"grade length m", "Max grade length", "Roads & Banking", "m", "Maximum total transition length. Short segments reduce it automatically. 0 to 30 m, 0 disables smoothing.", false},
-    {"bank runoff m", "Bank runoff", "Roads & Banking", "m", "Transition length from level to full bank (0 = auto, up to 500 m).", false},
+    {"bank auto transition", "Smooth bank entry", "Roads & Banking", "", "Automatically ramp flat road smoothly into banked curves (on) or start bank abruptly at the curve (off).", false},
+    {"bank runoff m", "Bank runoff", "Roads & Banking", "m", "Minimum transition length from level to full bank (0 = auto from bank & width, up to 500 m).", false},
     {"bank runoff on tangent", "Runoff on tangent", "Roads & Banking", "", "Share of bank runoff placed on the straight before PC / after PT (0..1).", false},
 
     {"cut slope", "Cut slope", "Slopes & Pad trimming", "run:rise", "Side slope up to ground in cut (0 = off, 0..20).", false},
@@ -110,7 +112,7 @@ inline Choices ChoicesFor(const char* name) {
     if (!strcmp(name, "volume units")) return {kVolumeUnits, 2, false};
     if (!strcmp(name, "hud corner")) return {kHudCorners, 4, false};
     if (!strcmp(name, "design vehicle")) return {kDesignVehicles, 6, false};
-    if (!strcmp(name, "road curves") || !strcmp(name, "blades follow curves")) return {kOnOff, 2, true};
+    if (!strcmp(name, "road curves") || !strcmp(name, "blades follow curves") || !strcmp(name, "bank auto transition")) return {kOnOff, 2, true};
     return {};
 }
 
@@ -183,6 +185,7 @@ inline std::string CurrentValueString(const std::string& name, const Values& cur
     if (key == "design speed kmh") return FormatNum(cur.designSpeedKmh, 1);
     if (key == "grade radius m") return FormatNum(cur.gradeRadius, 1);
     if (key == "grade length m") return FormatNum(cur.gradeLength, 1);
+    if (key == "bank auto transition") return cur.bankAutoTransition ? "on" : "off";
     if (key == "bank runoff m") return FormatNum(cur.bankRunoffM, 1);
     if (key == "bank runoff on tangent") return FormatNum(cur.bankRunoffOnTangent, 2);
     if (key == "cut slope") return FormatNum(cur.cutSlope, 2);
@@ -261,15 +264,15 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     // Roads & banking
     if (key == "road half width") return numericRange(0.5, 50.0, 0.0, 2);
     if (key == "road width m") return numericRange(1.0, 50.0, 0.0, 2);
-    if (key == "road curves" || key == "blades follow curves") {
+    if (key == "road curves" || key == "blades follow curves" || key == "bank auto transition") {
         bool b = false;
         if (!parseBool(&b)) return reject("expected on or off");
         res.ok = true; res.normalizedValue = b ? "on" : "off"; return res;
     }
     if (key == "curve radius") return numericRange(2.0, 1000.0, 0.0, 2);
     if (key == "curve stick spacing") return numericRange(1.0, 100.0, 0.0, 2);
-    if (key == "bank percent") return numericRange(0.0, 30.0, 0.0, 2);
-    if (key == "bank max percent") return numericRange(0.0, 30.0, 0.0, 1);
+    if (key == "bank percent") return numericRange(0.0, 84.0, 0.0, 2);
+    if (key == "bank max percent") return numericRange(0.0, 84.0, 0.0, 1);
     if (key == "design speed kmh") return numericRange(0.0, 200.0, 0.0, 1);
     if (key == "grade radius m") return numericRange(0.0, 200.0, 0.0, 1);
     if (key == "grade length m") return numericRange(0.0, 30.0, 0.0, 1);

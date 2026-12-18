@@ -166,15 +166,15 @@ inline bool TooTight(const Vehicle& v, double R) { return R > 0 && R < MinRadius
 
 enum Band { Works = 0, Risky = 1, TooSteep = 2 };
 
-// PLACEHOLDERS (to confirm in game): up to okPct a loaded machine climbs and brakes fine; up to maxPct it may, at
-// your own risk; over that it will not.
+// Default grade bands tuned for Dirt Town machines: up to okPct (15%) climbs and brakes comfortably;
+// up to maxPct (25%) is steep / at your own risk; over that is too steep.
 struct Grades {
-    double okPct = 10, maxPct = 15;
+    double okPct = 15, maxPct = 25;
 };
 inline Grades MakeGrades(double okPct, double maxPct) {
     Grades g;
-    g.okPct = std::isfinite(okPct) && okPct > 0 ? std::clamp(okPct, 0.5, 100.0) : 10;
-    g.maxPct = std::isfinite(maxPct) && maxPct > 0 ? std::clamp(maxPct, 0.5, 100.0) : 15;
+    g.okPct = std::isfinite(okPct) && okPct > 0 ? std::clamp(okPct, 0.5, 100.0) : 15;
+    g.maxPct = std::isfinite(maxPct) && maxPct > 0 ? std::clamp(maxPct, 0.5, 100.0) : 25;
     if (g.maxPct < g.okPct) g.maxPct = g.okPct;
     return g;
 }

@@ -1,6 +1,9 @@
 // bladenear_test.cpp - the "Nearest" hold colour (src/bladehook.h NearRoad): a curved road keeps the hold within
 // reach of its centreline; anywhere else (a pad beside it, past its ends, the game's sticks changed) the game decides.
 // The layout is the 2026-12-14 session's: the red road's 4 sticks (F8 dumps, road order) and the D11's positions.
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <array>
 #include "../src/bladehook.h"
 #include <cstdio>

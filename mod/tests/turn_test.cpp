@@ -93,7 +93,7 @@ int main() {
     CHECK(Classify(15.1, g) == TooSteep); CHECK(Classify(-40, g) == TooSteep); CHECK(Classify(std::nan(""), g) == TooSteep);
     const Grades bad = MakeGrades(20, 8);                // max under ok: max = ok (no amber band)
     CHECK(Near(bad.okPct, 20)); CHECK(Near(bad.maxPct, 20)); CHECK(Classify(20.5, bad) == TooSteep);
-    const Grades def = MakeGrades(0, -1); CHECK(Near(def.okPct, 10)); CHECK(Near(def.maxPct, 15));
+    const Grades def = MakeGrades(0, -1); CHECK(Near(def.okPct, 15)); CHECK(Near(def.maxPct, 25));
     CHECK(std::string(BandName(Risky)) == "at your own risk"); CHECK(std::string(BandShort(Works)).empty());
     double pct = 0;
     CHECK(LegGrade(0, 10, 0, 20, 11.2, 0, &pct) && Near(pct, 6.0));

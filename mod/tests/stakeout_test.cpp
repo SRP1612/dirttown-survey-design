@@ -197,8 +197,8 @@ int main() {
                       rb.sticks[0].b < 0 && rb.sticks[1].b == 4 && rb.sticks[1].r == 30 && rb.sticks[2].b < 0, "bank: .sticks.csv column by its header");
                 Check(stake::ReadShare("colour,mode,x,z,elev,bank,radius\nblack,road,9,2,3,5,30\n", &rb, &eb) && rb.sticks[0].b == 5 && rb.sticks[0].r == 30,
                       "bank: header order decides");
-                Check(stake::ReadShare("black,road,1,2,3,,,-2\nblack,road,5,2,3,,,abc\nblack,road,9,2,3,,,31\nblack,road,10,2,3,,,30\n", &rb, &eb) &&
-                      rb.sticks[0].b < 0 && rb.sticks[1].b < 0 && rb.sticks[2].b < 0 && rb.sticks[3].b == 30, "bank: accept 30 and ignore invalid values");
+                Check(stake::ReadShare("black,road,1,2,3,,,-2\nblack,road,5,2,3,,,abc\nblack,road,9,2,3,,,85\nblack,road,10,2,3,,,84\n", &rb, &eb) &&
+                      rb.sticks[0].b < 0 && rb.sticks[1].b < 0 && rb.sticks[2].b < 0 && rb.sticks[3].b == 84, "bank: accept 84 (~40 deg) and ignore invalid values");
                 Check(stake::ReadShare("colour,mode,x,z,elev,radius\nblack,road,9,2,3,30\n", &rb, &eb) && rb.sticks[0].b < 0, "bank: older .sticks.csv without it");
                 Check(stake::ReadShare("black,road,0,0,1\nblack,road,20,0,1,,15,3.5\nblack,road,10,0,1\n", &rb, &eb), "bank: design text reads");
                 const stake::Design db = stake::ShareDesign(rb);
@@ -219,6 +219,70 @@ int main() {
         Check(!stake::ReadShare("green,pad,1,2\n", &r, &err), "share: too few fields");
         Check(!stake::ReadShare("green,pad,1,2,3\ngreen,road,5,2,3\n", &r, &err), "share: a colour both pad and road");
         Check(!stake::ReadShare("# Survey and Design design v1\nsite x\n", &r, &err) && err == "no sticks in the file", "share: no sticks");
+        {   // Issue #24: closed loop save -> export -> import round-trip preserves loop order and closed geometry
+            // Place 6 sticks around a hexagon in a non-sequential order where RoadOrder would cut across instead of looping
+            const stake::Stick raw[6] = {
+                {0, 0, 10, 10, 0, 101},
+                {20, 0, 10, 10, 0, 102},
+                {30, 15, 10, 10, 0, 103},
+                {20, 30, 10, 10, 0, 104},
+                {0, 30, 10, 10, 0, 105},
+                {-10, 15, 10, 10, 0, 106},
+            };
+            // Save a custom loop order in loop::Set (persave _loops.txt round-trip)
+            loop::Set savedLoops;
+            savedLoops.on[0] = true;
+            savedLoops.ids[0] = {101, 102, 103, 104, 105, 106};
+            const loop::Set reloadedLoops = loop::Read(loop::Write(savedLoops));
+            Check(reloadedLoops.on[0] && reloadedLoops.ids[0] == savedLoops.ids[0], "loop: _loops.txt round-trip");
+
+            stake::Design orig;
+            stake::AddArea(orig, 0, false, raw, 6, &reloadedLoops.ids[0]);
+            Check(orig.f.size() == 1 && orig.f[0].closed && orig.f[0].pts.size() == 6, "loop: original design is closed");
+
+            // ExportDesign -> Share -> ShareText
+            std::vector<stake::P> line, every;
+            stake::ExportPoints(orig.f[0], &line, &every);
+            Check(line.size() == 7 && every.size() == 6, "loop: ExportPoints closes line but keeps 6 sticks");
+            stake::Share exp; exp.site = "Loop Site"; exp.loop[0] = orig.f[0].closed;
+            for (const auto& q : every) exp.sticks.push_back({0, true, q.x, q.z, q.y});
+            const std::string text = stake::ShareText(exp);
+            Check(text.find("loop red\n") != std::string::npos, "loop: ShareText writes loop metadata");
+            Check(text.find("design v1\n") != std::string::npos, "loop: ShareText stays v1 compatible");
+
+            // Import -> ReadShare -> ShareDesign & simulated live planting with new IDs
+            stake::Share imp; std::string ierr;
+            Check(stake::ReadShare(text, &imp, &ierr) && imp.loop[0] && imp.sticks.size() == 6, "loop: ReadShare restores loop flag");
+            const stake::Design preview = stake::ShareDesign(imp);
+            Check(preview.f.size() == 1 && preview.f[0].closed && preview.f[0].pts.size() == 6, "loop: ShareDesign keeps closed loop");
+            bool previewMatch = preview.f.size() == 1 && preview.f[0].pts.size() == orig.f[0].pts.size();
+            for (size_t i = 0; previewMatch && i < 6; i++)
+                previewMatch &= std::fabs(preview.f[0].pts[i].x - orig.f[0].pts[i].x) < 1e-3 &&
+                                std::fabs(preview.f[0].pts[i].z - orig.f[0].pts[i].z) < 1e-3;
+            Check(previewMatch, "loop: ShareDesign preserves exact loop vertex order");
+
+            // Simulated live import: newly planted sticks get brand-new IDs (501..506)
+            std::vector<stake::Stick> planted;
+            loop::Set impLoops;
+            impLoops.on[0] = imp.loop[0];
+            for (size_t i = 0; i < imp.sticks.size(); i++) {
+                const uint32_t newId = uint32_t(501 + i);
+                planted.push_back({float(imp.sticks[i].x), float(imp.sticks[i].z), float(imp.sticks[i].y), float(imp.sticks[i].y), 0, newId});
+                impLoops.ids[0].push_back(newId);
+            }
+            stake::Design afterImp;
+            stake::AddArea(afterImp, 0, false, planted.data(), planted.size(), impLoops.on[0] ? &impLoops.ids[0] : nullptr);
+            Check(afterImp.f.size() == 1 && afterImp.f[0].closed && afterImp.f[0].pts.size() == 6, "loop: imported live design is closed immediately");
+            bool liveMatch = afterImp.f.size() == 1 && afterImp.f[0].pts.size() == orig.f[0].pts.size();
+            for (size_t i = 0; liveMatch && i < 6; i++)
+                liveMatch &= std::fabs(afterImp.f[0].pts[i].x - orig.f[0].pts[i].x) < 1e-3 &&
+                             std::fabs(afterImp.f[0].pts[i].z - orig.f[0].pts[i].z) < 1e-3;
+            Check(liveMatch, "loop: imported live design matches original geometry without Ctrl+Num7");
+
+            // Validation edge cases
+            Check(!stake::ReadShare("loop mauve\nred,road,0,0,1\n", &imp, &ierr), "loop: unknown loop colour refused");
+            Check(!stake::ReadShare("loop green\ngreen,pad,0,0,1\n", &imp, &ierr), "loop: loop on pad refused");
+        }
     }
     printf(fails ? "%d failed\n" : "stakeout: all passed\n", fails);
     return fails ? 1 : 0;

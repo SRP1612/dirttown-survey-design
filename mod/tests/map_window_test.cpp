@@ -4,14 +4,17 @@ static int g_fails = 0;
 #define CHECK(x) do { if (!(x)) { printf("FAIL %d: %s\n", __LINE__, #x); g_fails++; } } while (0)
 int main() {
     using map_window::Rect; using map_window::State;
-    State s; s.win = {120, 80, 1000, 700}; s.full = true; s.legendFolded = true;
+    State s; s.win = {120, 80, 1000, 700}; s.full = true; s.legendFolded = true; s.bankW = 720; s.bankH = 310;
     CHECK(map_window::Parse(map_window::Serialize(s)) == s);
-    State none;                                          // never placed: no window line, defaults back
+    State none;                                          // never placed: no window or bank line, defaults back
     CHECK(map_window::Serialize(none).find("\nwindow ") == std::string::npos);
+    CHECK(map_window::Serialize(none).find("\nbank ") == std::string::npos);
     CHECK(map_window::Parse(map_window::Serialize(none)) == none);
     // CRLF, unknown keys, bad values skipped
-    State p = map_window::Parse("map-window-v1\r\nwindow 10 20 800 600\r\nzoom 3\nfull 2\nlegend 1\n");
-    CHECK(p.win == (Rect{10, 20, 800, 600}) && !p.full && p.legendFolded);
+    State p = map_window::Parse("map-window-v1\r\nwindow 10 20 800 600\r\nzoom 3\nfull 2\nlegend 1\nbank 640 280\n");
+    CHECK(p.win == (Rect{10, 20, 800, 600}) && !p.full && p.legendFolded && p.bankW == 640 && p.bankH == 280);
+    CHECK(map_window::Parse("map-window-v1\nbank 0 200\n").bankW == 0);
+    CHECK(map_window::Parse("map-window-v1\nbank nan 200\n").bankW == 0);
     CHECK(!map_window::Parse("map-window-v1\nwindow 10 20 0 600\n").win.Ok());       // zero width
     CHECK(!map_window::Parse("map-window-v1\nwindow 10 20 nan 600\n").win.Ok());
     CHECK(!map_window::Parse("map-window-v1\nwindow 10 20 800\n").win.Ok());         // short line

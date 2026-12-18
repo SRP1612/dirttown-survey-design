@@ -4,8 +4,19 @@
 The staging build `a6b08be93651` (2026-12-15) is not supported yet: Loader 4.0.5 runs there, but this mod does not know that build.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## Unreleased
+## 0.9.3.3 (2026-12-18)
 
+- **World overlay depth testing (#25)** hides world overlay lines and posts behind terrain and vehicles by default (`world depth = on`, `Ctrl+Shift+O` toggles depth-tested vs. see-through).
+- **Survey slip redesign & S&D Contour Tracking (#18)** keeps the HUD slip compact (moving secondary status into Map > Survey), adds a collapsible **`[+] MORE POINT INFO`** section, and adds an **S&D Contour Tracking** indicator circle (green = On/Following, orange = Off, red = `OFF PLANE` only when On and an active blade contour hold deviates > 15 cm).
+- **Map Edit & Keybinds (#17, #19, #20, #21, #22, #23, #24, #26):**
+  - Added in-map Keybinds panel (`Keys`, `F1`, `?`), `Add to: None` toggle, and rebound map cancel/deselect from `Esc` to **`Ctrl+D`** so it never opens the game's pause menu.
+  - Made the superelevation Bank diagram resizable (size saved) and kept it clear of the selection card.
+  - Shown live `Num5` manual height entry inside map mode, and made empty Enter after `Num-` cancel cleanly instead of showing `"" is not a number`.
+  - Fixed File menu bounds, added Share/Import folder switcher + Refresh/Open/Close on Import, showed export confirmation toast inside full-screen map, and added `loop <colour>` round-trip to `.dtdesign` export/import (with `Ctrl+Num7` workaround note for older exports).
+  - Added `Follow road` button in Map > Display and `(manual - Ctrl+R-click: follow road)` tag on the vehicle overlay after manual `Ctrl+wheel` rotation.
+- **First Person UI (#27)** keeps First Person stick targeting/yellow circle and the world overlay selection circle + label above ground when a stake's base/mark is underground.
+- **Grade break transitions & banking (#28):** raised max bank to **84% (~40°)** with degree readout, added toggleable **`bank auto transition` (`Smooth bank entry: ON / OFF`)** for smooth flat-to-bank ramp-in, rendered proposed vertical transitions on the Map (teal), 3D World Overlay (cyan), and Road Profile, and expanded Vertical R / Grade Break tooltips.
+- **Overlay steepness thresholds (#29)** updated default grade bands to **15% OK / 25% max**.
 - **Road precision** lets you type a bend radius or signed New Road grade and choose Auto, transition length or vertical radius at each grade break.
 - **Road editing** lets you grade consecutive sticks from the lowest stick number, split a road into two colours or start a branch from a segment.
 - **Undo and redo** now cover bend radius, bank, grade overrides and loop edits.

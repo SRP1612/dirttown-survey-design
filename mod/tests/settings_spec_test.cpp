@@ -13,7 +13,7 @@ int main() {
     assert(ValidateSetting("curve radius", "999").normalizedValue == "999");
     assert(ValidateSetting("slope reach m", "200").clamped);
     assert(ValidateSetting("pad max edge m", "1").normalizedValue == "2");
-    assert(ValidateSetting("grade max percent", "5", v).normalizedValue == "10");
+    assert(ValidateSetting("grade max percent", "5", v).normalizedValue == "15");
     assert(NeedsNumLockWarning(false, {"Ctrl+Numpad4"}));
     assert(!NeedsNumLockWarning(true, {"Numpad9"}));
     assert(!NeedsNumLockWarning(false, {"Ctrl+M"}));

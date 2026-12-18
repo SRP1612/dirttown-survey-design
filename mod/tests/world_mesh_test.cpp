@@ -1,0 +1,87 @@
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#define WORLD_DEPTH_TEST
+#include "../src/world_mesh.h"
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+
+int main() {
+    ImGuiContext* ctx = ImGui::CreateContext();
+    ImGui::SetCurrentContext(ctx);
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.DisplaySize = ImVec2(1920, 1080);
+    io.DeltaTime = 1.0f / 60.f;
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
+    ImGui::NewFrame();
+
+    // Ensure font atlas pixels exist for FontPixels()
+    ImTextureData* tex = io.Fonts->TexData;
+    assert(tex && tex->Pixels && tex->Width > 0 && tex->Height > 0);
+    tex->Status = ImTextureStatus_OK;
+
+    const double eye[3] = {100.0, 20.0, -50.0};
+    const uintptr_t state = 0x12345678u;
+
+    {
+        worlddepth::Builder b(eye, state, io.DisplaySize);
+        ImDrawList* dl = &b.list;
+        dl->ChannelsSplit(2);
+        dl->ChannelsSetCurrent(0);
+
+        // Channel 0: line + quad + circle
+        const ImVec2 p0(400.f, 500.f), p1(800.f, 520.f);
+        dl->AddLine(p0, p1, IM_COL32(255, 215, 30, 235), 2.5f);
+        b.Line({105.0, 23.0, -60.0, p0}, {115.0, 23.0, -65.0, p1});
+
+        struct Pt { double x, y, z; };
+        b.Quad(Pt{105, 23, -60}, Pt{108, 23, -60}, Pt{108, 23, -65}, Pt{105, 23, -65},
+               ImVec2(400, 500), ImVec2(450, 500), ImVec2(450, 550), ImVec2(400, 550),
+               IM_COL32(90, 220, 100, 55));
+
+        const ImVec2 ringPx(600.f, 510.f);
+        dl->AddCircle(ringPx, 6.f, IM_COL32(0, 0, 0, 170), 16, 3.5f);
+        dl->AddCircleFilled(ringPx, 5.f, IM_COL32(255, 215, 30, 235), 16);
+        b.Tag({110.0, 23.0, -62.5, ringPx});
+
+        // Channel 1: label rect + text (simulating LabelAt)
+        dl->ChannelsSetCurrent(1);
+        const ImVec2 lblAnchor(600.f, 490.f);
+        dl->AddRectFilled(ImVec2(580, 480), ImVec2(620, 498), IM_COL32(0, 0, 0, 150), 3.f);
+        dl->AddText(ImVec2(583, 481), IM_COL32(255, 255, 255, 255), "R1  23.00");
+        dl->ChannelsSetCurrent(0);
+        b.Tag({110.0, 23.4, -62.5, lblAnchor});
+
+        dl->ChannelsMerge();
+        assert(b.Finish());
+    }
+
+    auto mesh = worlddepth::published.load();
+    assert(mesh != nullptr);
+    assert(mesh->state == state);
+    assert(mesh->atlas != nullptr && mesh->atlas->w == unsigned(tex->Width) && mesh->atlas->h == unsigned(tex->Height));
+    assert(!mesh->vertices.empty() && (mesh->vertices.size() % 3) == 0);
+
+    // Check first line vertex anchor relative to eye (105 - 100 = 5, 23 - 20 = 3, -60 - (-50) = -10)
+    assert(std::fabs(mesh->vertices[0].xyz[0] - 5.f) < 1e-4f);
+    assert(std::fabs(mesh->vertices[0].xyz[1] - 3.f) < 1e-4f);
+    assert(std::fabs(mesh->vertices[0].xyz[2] - (-10.f)) < 1e-4f);
+
+    // Check last vertices belong to channel 1 label (y = 23.4 - 20 = 3.4)
+    const auto& lastVtx = mesh->vertices.back();
+    assert(std::fabs(lastVtx.xyz[1] - 3.4f) < 1e-4f);
+
+    // Empty frame unpublishes cleanly
+    {
+        worlddepth::Builder empty(eye, state, io.DisplaySize);
+        assert(empty.Finish());
+    }
+    assert(worlddepth::published.load() == nullptr);
+
+    ImGui::Render();
+    ImGui::DestroyContext(ctx);
+    puts("PASS world mesh builder tessellation, channel ordering, anchors and empty reset");
+    return 0;
+}

@@ -473,7 +473,7 @@ inline Design LoadSticks(const std::string& path) {
 // the map's terrain grid (cells, origin, cell size) it lets an import tell the same terrain from another map
 struct ShareStick { int colour = 0; bool road = false; double x = 0, z = 0, y = 0, g = std::numeric_limits<double>::quiet_NaN(), r = 0, b = -1, grade = -1, gradeRadius = -1; };   // r: bend radius, 0 = the default; b: bend bank %, -1 = not set
 struct ShareMap { long long w = 0, h = 0, ox = 0, oz = 0; double cell = 0; bool Known() const { return w > 0 && h > 0 && cell > 0; } };
-struct Share { int version = 0; std::string site, exported, mod, source, sourceHash; ShareMap map; std::vector<ShareStick> sticks; double padMaxEdge = -1; };   // source: the map file (sites-relative), sourceHash: its FNV-1a 64
+struct Share { int version = 0; std::string site, exported, mod, source, sourceHash; ShareMap map; std::vector<ShareStick> sticks; double padMaxEdge = -1; bool loop[8] = {}; };   // source: the map file (sites-relative), sourceHash: its FNV-1a 64; loop: closed road colours (sticks are in loop order)
 inline const int kShareVersion = 3;                  // v2: the radius column; v3: the bank column
 
 inline int ColourIndex(const std::string& name) {
@@ -491,6 +491,7 @@ inline std::string ShareText(const Share& s) {
     if (s.map.Known()) { snprintf(b, sizeof b, "map %lld %lld %lld %lld %g\n", s.map.w, s.map.h, s.map.ox, s.map.oz, s.map.cell); o += b; }
     if (s.padMaxEdge >= 0) { snprintf(b, sizeof b, "pad_max_edge_m %.17g\n", s.padMaxEdge); o += b; }
     if (!s.source.empty()) o += "source " + (s.sourceHash.empty() ? std::string("-") : s.sourceHash) + " " + s.source + "\n";
+    for (int a = 0; a < 8; a++) if (s.loop[a]) o += "loop " + Lower(kStickCol[a]) + "\n";
     o += "# colour,mode,x,z,y[,ground[,radius[,bank]]] (game coordinates: x east, z south, y height; ground under the stick; bend radius; bend bank %)\n";
     for (auto& k : s.sticks) {
         snprintf(b, sizeof b, "%s,%s,%.4f,%.4f,%.4f", Lower(kStickCol[k.colour & 7]).c_str(), k.road ? "road" : "pad", k.x, k.z, k.y); o += b;
@@ -558,6 +559,11 @@ inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
                 ShareMap m;
                 if (sscanf(v.c_str(), "%lld %lld %lld %lld %lf", &m.w, &m.h, &m.ox, &m.oz, &m.cell) == 5 && m.Known() && m.w < 1000000 && m.h < 1000000) s.map = m;
             }
+            else if (k == "loop") {
+                const int c = ColourIndex(v);
+                if (c < 0) return fail(line, "unknown loop colour \"" + v + "\"");
+                s.loop[c] = true;
+            }
             continue;
         }
         std::vector<std::string> f;
@@ -588,7 +594,7 @@ inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
         };
         k.g = opt(gi, -1e4, 1e4);                             // the ground under it
         if (const double r = opt(ri, 0, 1e4); std::isfinite(r)) k.r = r;   // a bend's radius
-        if (const double e = opt(bi, -1e-9, 30 + 1e-9); std::isfinite(e)) k.b = std::clamp(e, 0.0, 30.0);   // its bank (%), 0 = set level
+        if (const double e = opt(bi, -1e-9, 84 + 1e-9); std::isfinite(e)) k.b = std::clamp(e, 0.0, 84.0);   // its bank (%), 0 = set level, max 84% (~40 deg)
         if (std::fabs(k.x) >= 1e5 || std::fabs(k.z) >= 1e5 || std::fabs(k.y) >= 1e4) return fail(line, "a stick far off the map");
         if (mode[k.colour] >= 0 && mode[k.colour] != int(k.road)) return fail(line, std::string(kStickCol[k.colour]) + " is both a pad and a road");
         mode[k.colour] = int(k.road);
@@ -596,6 +602,11 @@ inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
         s.sticks.push_back(k);
     }
     if (s.sticks.empty()) { if (err) *err = "no sticks in the file"; return false; }
+    for (int a = 0; a < 8; a++) {
+        if (!s.loop[a]) continue;
+        if (mode[a] == 0) { if (err) *err = std::string(kStickCol[a]) + " is marked as a loop but is a pad"; return false; }
+        if (mode[a] != 1) s.loop[a] = false;
+    }
     *out = std::move(s);
     return true;
 }
@@ -609,7 +620,8 @@ inline Design ShareDesign(const Share& s) {
         for (auto& k : s.sticks) if (k.colour == a) { P q{k.x, k.z, k.y}; q.n = int(ft.pts.size() + 1); q.idx = int(ft.pts.size()); q.r = k.r; q.b = k.b; q.grade = k.grade; q.gradeRadius = k.gradeRadius; ft.pts.push_back(q); ft.pad = !k.road; }
         if (ft.pts.empty()) continue;
         ft.name = std::string(kStickCol[a]) + (ft.pad ? " pad" : " road");
-        if (!ft.pad && ft.pts.size() > 1) RoadOrder(ft);
+        if (!ft.pad && s.loop[a] && ft.pts.size() >= 3) ft.closed = true;
+        else if (!ft.pad && ft.pts.size() > 1) RoadOrder(ft);
         if (ft.pad) { ShapePad(ft); TrimPad(ft, g_padMaxEdge); } // preview uses the player's local setting
         d.f.push_back(ft);
     }

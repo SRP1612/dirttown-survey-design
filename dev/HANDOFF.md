@@ -1003,3 +1003,29 @@ Test: 15. Ctrl+E: the .dtdesign is in the output folder. Copy it to `<output>\im
   docs/.nojekyll so Pages serves the folder as-is. Pages must be enabled once: repo Settings -> Pages -> Deploy from
   a branch -> main, /docs. The claude.ai artifact above is now a stale copy.
 
+
+
+## 2026-12-18: Issue tracker batch (#18-#29), #30 design & thread triage
+- **Implemented & verified on `main` (uncommitted, ready to commit/package/install):**
+  - **#18 (Survey Slip):** Added colour-coded **S&D Contour Tracking** indicator circle on the HUD slip (green = On/Following, orange = Off/Not in effect, red = `OFF PLANE` only when ON and an active contour hold deviates > 0.15 m for ≥ 250 ms; lock-free telemetry in `bladehook.h` `ReadHook` via `machine+0x5BC/+0x5C4` and `out+0x00..0x0C`). Added collapsible `[+] MORE POINT INFO` / `[-] LESS POINT INFO` section in STAKEOUT (clickable when cursor is free).
+  - **#19 (Map Edit Mode):** Rebound map cancel/deselect from `Esc` (which opens the game's pause menu) to **`Ctrl+D`** (`CancelKeyPressed` in `mapview.h`, works during Shift+drag box too); updated all map tooltips, hints, keybinds table, and `mapview_test.cpp`.
+  - **#21 (Map Menu):** Empty Enter in `TypeKeys()` (e.g., after deleting the last digit with `Num-`) now cancels cleanly (`Height: cancelled`) instead of reporting `Height: "" is not a number`.
+  - **#24 (Loop export/import):** Verified `loop <colour>` export/import round-trip (`stakeout.h`, `survey_design.cpp`); added `Ctrl+Num7` caveat/workaround note for older exports to `ShareSteps` in `mapview.h`.
+  - **#26 (Vehicle overlay):** Added `Follow road` button in Map > Display when manual rotation (`Ctrl+wheel`) is active, added `(manual - Ctrl+R-click: follow road)` on the on-map vehicle label, and documented in Keybinds.
+  - **#27 (First Person UI):** Raised First Person targeting/yellow circle (`FirstPerson`) and world overlay white selection ring + selected stake labels (`DrawPosts`) to `max(qy, ground + 0.25..0.35 m)` so underground stake bases/marks remain targetable and visible under depth testing.
+  - **#28 (Grade Break Transitions & Banking):**
+    - Raised max bank from `30%` to **`84%` (~40°)** across `bank.h`, `stakeout.h`, `settings_spec.h`, `mod.toml`, `mapview.h`, `survey_design.cpp`; added degree readout next to `%`.
+    - Added toggleable `bank auto transition` (`Smooth bank entry: ON / OFF`) in Settings and the bend panel to smoothly ramp flat road into banked curves (at least `AutoRunoff`) or start abruptly at PC when off.
+    - Called `bank::SmoothGrades` in `BuildAligns` and mixed grade overrides + `g_bankAutoTrans` into `GeomSig()` / `g_projSig`, so proposed vertical transitions render in Map (teal centreline highlight + end ticks + `V %.1fm`), 3D World Overlay (cyan curve + ticks), Road Profile, and proposed contours.
+    - Expanded Vertical R / Grade Break tooltips explaining `length = R * |slope change|`, `Max grade length`, and adjacent segment caps.
+  - **#29 (Overlay Info):** Reevaluated default grade bands from `10% / 15%` to **`15%` OK / `25%` max** (`turn.h`, `validate.h`, `settings_spec.h`, `mod.toml`, `survey_design.cpp`).
+- **Build & test evidence:**
+  - `mod\build.bat` -> `mod\build\survey_design.dll` built cleanly.
+  - `mod\tests\run_tests.bat`: all 35+ unit test suites passed (including `bladenear_test` after adding `NOMINMAX`, `bank_test`, `loop_test`, `stakeout_test`, `turn_test`, `settings_spec_test`, `validate_test`, `world_depth_test`).
+  - `mod\tests\mapview_test.bat`: 882 checks, 0 failed.
+- **Future development — #30 (Road pathing / single-colour T-junctions & manual stick connections):**
+  - Dirt Town's native road mode stores one unbranched nearest-neighbour chain per colour, causing unwanted loops/erroneous snaps and preventing same-colour T-junctions.
+  - Proposed workaround (paralleling `loop.h`): store explicit stick-ID branches/edges per colour in a per-save file (`_paths.txt`), add map Edit actions (**Break link**, **Connect stick A → B**, **Start new branch from stick**), and evaluate/draw those explicit branches in `align.h`, `bank.h`, `bladehook.h` (with smooth junction blending), Map, and World Overlay.
+- **Pending packaging / continuation:**
+  - All changes from `#17`–`#29` (including depth-tested world overlay `#25`, resizable bank diagram `#20`, export/import UI `#22`–`#24`, and the `#18`/`#19`/`#21`/`#26`–`#29` fixes) sit uncommitted on `main`.
+  - Next steps: commit on `main`, install `mod\build\survey_design.dll` + `mod\mod.toml` for live in-game playtest (see `TESTING.md` IT-1..IT-8), then package (`package.bat`) / decide whether to start `#30`.

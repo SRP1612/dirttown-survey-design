@@ -45,7 +45,7 @@ struct Finding {
 };
 
 struct Settings {
-    double gradeOkPct = 10, gradeMaxPct = 15;
+    double gradeOkPct = 15, gradeMaxPct = 25;
     double minGap = gap::kDefault;
     double bankAdvisoryPct = kBankAdvisory;               // a bend banked over this % = advisory; 0 or less = not checked
     double vehicleMinRadius = 0;                          // turn::MinRadius of the design vehicle; 0 = turns on the spot

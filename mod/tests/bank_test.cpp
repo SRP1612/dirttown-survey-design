@@ -178,8 +178,8 @@ int main() {
     }
     {   // bad settings are clamped
         const bank::Surface s = bank::Make(al, NAN, -5);
-        Near("manual bank caps at 30 percent", bank::Make(al, 31, 0).e, 0.30);
-        Near("auto bank caps at 30 percent", bank::AutoPct(80, 10, 40), 30);
+        Near("manual bank caps at 84 percent (~40 deg)", bank::Make(al, 90, 0).e, 0.84);
+        Near("auto bank caps at 84 percent (~40 deg)", bank::AutoPct(80, 10, 95), 84);
         Near("NaN bank is 0", s.e, 0);
         Near("negative runoff is 0", s.runoff, 0);
         const bank::Surface t = bank::Make(al, 4, 0);

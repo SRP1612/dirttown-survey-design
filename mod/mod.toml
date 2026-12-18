@@ -2,7 +2,7 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.9.3.1"
+version = "0.9.3.3"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.0"
@@ -88,7 +88,12 @@ help = "Stakeout: select no stake (the slip, the world and the map highlight non
 [[setting]]
 name = "show in world"
 default = "Ctrl+O"
-help = "Shows or hides the design drawn in the world: every colour's line, posts and labels (length, slope, cut / fill)."
+help = "Shows or hides the design drawn in the world: every colour's line, posts and labels (length, slope, cut / fill). With Shift (Ctrl+Shift+O): switches world depth between depth-tested (hidden behind machines and ground) and see-through."
+
+[[setting]]
+name = "world depth"
+default = "on"
+help = "on (default): vehicles and ground hide the world overlay where they stand in front of it (falls back to see-through on unknown game builds). off: see-through overlay drawn through terrain and machines (Shift + show in world switches while playing)."
 
 [[setting]]
 name = "raise stake"
@@ -288,7 +293,7 @@ help = "on (default): the game's grade hold (and grade grid) follow this mod's r
 [[setting]]
 name = "bank percent"
 default = "0"
-help = "Banked curves: the cross-slope in % a bend starts with, outside of the curve high (0 = level, up to 30). Change one bend with curve bank up / down (Ctrl+Num9 / Ctrl+Num3). Drawn on the curves; the grade hold follows it when blades follow curves is on."
+help = "Banked curves: the cross-slope in % a bend starts with, outside of the curve high (0 = level, up to 84 %, ~40 deg). Change one bend with curve bank up / down (Ctrl+Num9 / Ctrl+Num3). Drawn on the curves; the grade hold follows it when blades follow curves is on."
 
 [[setting]]
 name = "design speed kmh"
@@ -298,7 +303,7 @@ help = "Banked curves: a design speed in km/h (0 = off). Every bend you have not
 [[setting]]
 name = "bank max percent"
 default = "8"
-help = "Banked curves: the most bank the design speed gives a curve, in % (0 to 30). 8 is the usual rural value; 10 to 12 for gravel haul roads; up to 30 for steep track-style banking."
+help = "Banked curves: the most bank the design speed gives a curve, in % (0 to 84 %, ~40 deg). 8 is the usual rural value; 10 to 12 for gravel haul roads; up to 84 (40 deg) for steep track-style banking."
 
 [[setting]]
 name = "grade radius m"
@@ -311,9 +316,14 @@ default = "6"
 help = "Maximum total transition length. Short segments reduce it automatically. 0 to 30 m, 0 disables smoothing."
 
 [[setting]]
+name = "bank auto transition"
+default = "on"
+help = "Banked curves: on (default) smoothly ramps a flat road into banked curves using at least the auto runoff length so cross-slope does not jump abruptly. off: bank starts abruptly at the curve PC."
+
+[[setting]]
 name = "bank runoff m"
 default = "20"
-help = "Banked curves: metres over which the bank runs in from level before each curve (and out after it), 0 to 500. 0 = auto: each curve's own runoff from its bank and the road width ((width / 2) x bank / the speed's edge gradient, at least 10 m). Where it sits: bank runoff on tangent."
+help = "Banked curves: minimum metres over which the bank runs in from level before each curve (and out after it), 0 to 500. 0 = auto: each curve's own runoff from its bank and the road width ((width / 2) x bank / the speed's edge gradient, at least 10 m). Where it sits: bank runoff on tangent."
 
 [[setting]]
 name = "bank runoff on tangent"
@@ -352,13 +362,13 @@ help = "Design vehicle: the most the front wheels turn, in degrees (0 = the pres
 
 [[setting]]
 name = "grade ok percent"
-default = "10"
-help = "Grades: road and pad legs up to this grade (%, up or down) show green: machines manage them. First guess, to confirm in game."
+default = "15"
+help = "Grades: road and pad legs up to this grade (%, up or down) show green: machines manage them comfortably."
 
 [[setting]]
 name = "grade max percent"
-default = "15"
-help = "Grades: legs up to this grade show amber (at your own risk); steeper ones show red (too steep). First guess, to confirm in game."
+default = "25"
+help = "Grades: legs up to this grade show amber (at your own risk); steeper ones show red (too steep)."
 
 [[setting]]
 name = "survey spacing"

@@ -1274,3 +1274,15 @@ The mod's pad triangulation (map, volumes, bake check) now inserts the sticks so
 - [ ] UB-3. Make a bend (R 30), set its bank to 20 % (Ctrl+Num9). CHECK DESIGN lists an Advisory "Red stick N (Red road): bank 20.0% is over the advisory limit 10.0%", and clicking it selects that stick.
 - [ ] UB-4. Set that bank to 10 % or less: the advisory goes away (the list refreshes without reopening). Auto bank from a design speed counts too.
 - [x] UB-5. A straight road, or a bend at 0 % bank, shows no bank advisory.
+
+
+## Issue tracker batch (#18-#29, 2026-12-18; built + unit-tested)
+
+- [ ] IT-1. **#18 S&D Contour Tracking indicator.** On the Survey Slip, confirm the indicator circle is **green (ON)** when `blades follow curves` is on with a curved road, **orange (OFF)** when toggled off (`Num+`), and **red (OFF PLANE)** *only* when ON and a machine in contour hold breaks > 15 cm off the contour plane (e.g. blade hits vertical ram limit on a steep ramp). Never turns red when OFF.
+- [ ] IT-2. **#18 Expandable extra point info.** With mouse cursor free (e.g. map open or free cursor), click `[+] MORE POINT INFO` on the Survey Slip to expand coordinates, `ON`, bend/bank, and `GAME / MOD` diff; click `[-] LESS POINT INFO` to collapse.
+- [ ] IT-3. **#19 Map Edit cancel (`Ctrl+D`).** In Map > Edit, press `Ctrl+D` to cancel active drag, box select, Move All, explicit add colour, selection, or keybinds panel — confirm it never opens Dirt Town's Escape pause menu.
+- [ ] IT-4. **#21 Manual height empty Enter.** Press `Num5`, type a digit, delete it with `Num-`, then press `Enter`: confirm it says `Height: cancelled` (no `"" is not a number`).
+- [ ] IT-5. **#26 Vehicle overlay follow road.** Turn on Map > Display > Vehicle, rotate manually with `Ctrl+wheel`: confirm the on-map tag shows `(manual - Ctrl+R-click: follow road)` and Display shows a `Follow road` button; confirm both `Follow road` and `Ctrl+right-click` return the vehicle to auto-aligning with the road.
+- [ ] IT-6. **#27 Underground stake selection circle.** Place a stake in deep cut (mark/base underground): confirm First Person aiming still targets it with the yellow circle above ground, and the world overlay white selection circle + label stay visible above ground with `world depth = on`.
+- [ ] IT-7. **#28 Vertical transitions, 40° bank & smooth bank entry.** Set a road bend's bank up to `84%` (~40°) and check the degree readout; toggle `Smooth bank entry: ON / OFF` and confirm runoff ramps smoothly when ON and starts abruptly at PC when OFF; enter a Vertical R value and verify proposed vertical transitions appear in teal on the Map, cyan in the 3D World Overlay, and smoothed in Road Profile.
+- [ ] IT-8. **#29 Reevaluated steepness bands.** Confirm default grades ≤ 15% show green (works), 15–25% amber (`RISKY`), and > 25% red (`TOO STEEP`) in the world overlay and Map > Grades.

@@ -88,6 +88,7 @@ struct Rig {
     void Shift(bool down) { ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, down); Key(ImGuiKey_LeftShift, down); }
 
     void Ctrl(bool down) { ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, down); Key(ImGuiKey_LeftCtrl, down); }
+    void Cancel() { Ctrl(true); Press(ImGuiKey_D); Ctrl(false); }
     void Alt(bool down) { ImGui::GetIO().AddKeyEvent(ImGuiMod_Alt, down); Key(ImGuiKey_LeftAlt, down); }
 
     // a toolbar button, found by moving the mouse over the toolbar until ImGui says it is the hovered item
@@ -436,7 +437,7 @@ static void TestMoveAll() {
     CHECK(Near(r.st.cx, cx));
     r.st.moveAll = true; r.Frame();
     r.Move(from); r.Button(0, true); r.Move(Add(from, 30, 10));
-    r.Press(ImGuiKey_Escape); r.Move(Add(from, 40, 10));
+    r.Cancel(); r.Move(Add(from, 40, 10));
     r.Button(0, false); r.Frame();
     CHECK(r.log.empty() && !r.st.all.on);
     CHECK(Near(r.st.cx, cx) && r.st.moveAll);            // a cancelled move does not pan either; Esc keeps MOVE ALL
@@ -486,7 +487,7 @@ static void TestClearAll() {
     r.Frame(200);
     CHECK(!r.st.clearAllArm);
     CHECK(clearAll() && r.st.clearAllArm);
-    r.Press(ImGuiKey_Escape); r.Frame(2);
+    r.Cancel(); r.Frame(2);
     CHECK(!r.st.clearAllArm && r.Count(MapEvent::ClearAll) == 0);
     stake::Design none; r.in.design = &none; r.Frame(2);
     CHECK(r.Button("###mmore"));
@@ -854,6 +855,39 @@ static void TestImportPanel() {
     CHECK(r.st.helpOpen);
     CHECK(r.Button("Close##help"));
     CHECK(!r.st.helpOpen);
+
+    // Issue #23: FILE menu stays inside window bounds, closes after action, and IMPORT panel has folder/refresh/close
+    r.Clear();
+    CHECK(r.Button("File  v###mfile"));
+    r.Frame(2);
+    CHECK(r.st.fileMenuRect.z > r.st.fileMenuRect.x);
+    CHECK(r.st.fileMenuRect.x >= 0.0f && r.st.fileMenuRect.z <= r.st.win.x + r.st.win.w + 1.0f);
+    r.Click(0, r.Px(10, 8)); r.Frame(); r.Clear(); CHECK(r.Button("Share folder##impsrc1"));
+    CHECK(r.st.importFromShare && r.Count(MapEvent::ImportScan) == 1 && r.log.back().area == 1);
+    r.Clear();
+    CHECK(r.Button("Refresh##impref"));
+    CHECK(r.Count(MapEvent::ImportScan) == 1 && r.log.back().area == 1);
+    r.Clear();
+    CHECK(r.Button("Open folder##impdir"));
+    CHECK(r.Count(MapEvent::ImportFolder) == 1 && r.log.back().area == 1);
+    r.Clear();
+    CHECK(r.Button("Import folder##impsrc0"));
+    CHECK(!r.st.importFromShare && r.Count(MapEvent::ImportScan) == 1 && r.log.back().area == 0);
+    CHECK(r.Button("Close##impcls"));
+    CHECK(!r.st.importOpen);
+
+    // Issue #22: export confirmation notice is visibly rendered in full-screen map mode
+    r.in.notice = "Exported 12 sticks. To share: send share\\site_01.dtdesign";
+    r.st.full = false;
+    r.Frame(2);
+    CHECK(!r.st.noticeDrawn);
+    r.st.full = true;
+    r.Frame(2);
+    CHECK(r.st.noticeDrawn);
+    r.in.notice = nullptr;
+    r.Frame(2);
+    CHECK(!r.st.noticeDrawn);
+    r.st.full = false;
 }
 
 // RAMP FROM / TO: the buttons mark the selected road stick, Ctrl+click marks FROM then TO, another colour or a gone
@@ -1051,7 +1085,7 @@ static void TestMultiSelect() {
     CHECK(Same(r.st.multi, {StickRef{0, 1}, StickRef{1, 1}}));
     // Esc with the map focused drops it; a stick that is gone drops out by itself
     r.in.selected = 3; r.Frame();
-    r.Press(ImGuiKey_Escape);
+    r.Cancel();
     CHECK(r.st.multi.empty());
     r.in.selected = 0; r.Frame();
     r.Ctrl(true); r.Click(0, r.Px(40, 0)); r.Click(0, r.Px(20, 0)); r.Ctrl(false);
@@ -1096,7 +1130,7 @@ static void TestBoxSelect() {
     // Esc cancels a box in progress
     r.Shift(true);
     r.Move(r.Px(-5, -5)); r.Button(0, true); r.Move(r.Px(25, 5)); CHECK(r.st.box.on);
-    r.Press(ImGuiKey_Escape); CHECK(r.st.box.dead);       // cancelled, the button still down
+    r.Cancel(); CHECK(r.st.box.dead);       // cancelled, the button still down
     // R2 #20: moving on with the left button held does not pan; letting go ends it
     const double px0 = r.st.cx, pz0 = r.st.cz;
     r.Move(r.Px(40, 15)); r.Move(Add(r.Px(40, 15), 80, 40));
@@ -1421,7 +1455,7 @@ static void TestDmHide() {
     r.Click(0, r.Px(5, 8));
     r.Move(r.Px(14, 1.5));
     CHECK(r.st.pen.cands.size() == 1 && r.st.pen.cands[0].kind == dtools::SnapKind::Free);
-    r.Press(ImGuiKey_Escape); r.Press(ImGuiKey_Escape); r.Frame(2);
+    r.Cancel(); r.Cancel(); r.Frame(2);
     CHECK(r.st.pen.kind == 0);
     CHECK(OpenColourMenu(r, 0));
     CHECK(PressIn(r, Popup(), "Show on the map##dmM") && r.st.mapHide == 0);
@@ -1634,8 +1668,8 @@ static void TestPenPad() {
     t.Click(0, t.Px(5, 8)); t.Click(0, t.Px(5, 8));
     CHECK(Planted(t) == nullptr && t.st.pen.kind == 2 && t.st.pen.draft.size() == 1 && !t.st.pen.note.empty());
     // Esc drops the corner, a second Esc leaves the tool
-    t.Press(ImGuiKey_Escape); CHECK(t.st.pen.draft.empty() && t.st.pen.kind == 2);
-    t.Press(ImGuiKey_Escape); CHECK(t.st.pen.kind == 0);
+    t.Cancel(); CHECK(t.st.pen.draft.empty() && t.st.pen.kind == 2);
+    t.Cancel(); CHECK(t.st.pen.kind == 0);
     // View leaves the drawing tool, Edit restores the drawing choices
     }
     {
@@ -1678,9 +1712,9 @@ static void TestPenRoad() {
     {
     Rig c; StartPen(c, "New road##pen1");
     c.Click(0, c.Px(5, 8)); c.Click(0, c.Px(15, 10));
-    c.Press(ImGuiKey_Escape);
+    c.Cancel();
     CHECK(Planted(c) == nullptr && c.st.pen.draft.empty() && c.st.pen.kind == 1);
-    c.Press(ImGuiKey_Escape); CHECK(c.st.pen.kind == 0 && Planted(c) == nullptr);
+    c.Cancel(); CHECK(c.st.pen.kind == 0 && Planted(c) == nullptr);
     // Backspace takes the last point back; a right-click cancels the drawing and leaves the tool (CAD style)
     }
     {
@@ -2167,6 +2201,200 @@ static void TestBranchEdges() {
     CHECK(drawn(15) == plain);
 }
 
+static void TestBankResizeAndSurveyPanel() {
+    Rig r;
+    r.d.f[0].pts = {{0, 0, 10, 1, 1}, {80, 0, 10, 2, 2}, {160, 60, 11, 3, 3}, {240, 60, 12, 4, 4}, {320, 0, 12, 5, 5}, {400, 0, 11, 6, 6}};
+    std::vector<align::Alignment> aligns;
+    aligns.push_back(align::Build(r.d.f[0], 0, [](const stake::P&) { return 25.0; }, 5.0));
+    std::vector<bank::Surface> banks;
+    for (const auto& a : aligns) banks.push_back(bank::Make(a, 12.0, 20.0, 1.0));
+    r.in.aligns = &aligns; r.in.banks = &banks; r.in.selected = 1;
+    r.Frame(3);
+    CHECK(r.Button("Bank diagram##se"));
+    CHECK(r.st.bankPanel);
+    r.Frame(2);
+
+    ImVec2 po0, pe0;
+    mapview::BankPanelBox(r.st.canvasMin, r.st.canvasMax, 0, &po0, &pe0, r.st.bankW, r.st.bankH);
+    const float w0 = pe0.x - po0.x, h0 = pe0.y - po0.y;
+    const double cx0 = r.st.cx, cz0 = r.st.cz;
+    CHECK(mapview::BankPanelEdge(ImVec2(po0.x + 6, po0.y + 6), po0, pe0) == 3);
+    CHECK(mapview::BankPanelEdge(ImVec2(po0.x + 2, (po0.y + pe0.y) * 0.5f), po0, pe0) == 1);
+    CHECK(mapview::BankPanelEdge(ImVec2((po0.x + pe0.x) * 0.5f, po0.y + 2), po0, pe0) == 2);
+
+    // Drag the top-left corner up-left to grow both width and height without panning the map.
+    r.Drag(0, ImVec2(po0.x + 6, po0.y + 6), ImVec2(po0.x - 160, po0.y - 90));
+    CHECK(r.st.bankW > w0 + 100 && r.st.bankH > h0 + 50);
+    CHECK(Near(r.st.cx, cx0, 1e-6) && Near(r.st.cz, cz0, 1e-6));
+    CHECK(r.log.empty());
+
+    // Clamping: oversized custom dimensions stay inside the canvas.
+    ImVec2 poBig, peBig;
+    mapview::BankPanelBox(r.st.canvasMin, r.st.canvasMax, 0, &poBig, &peBig, 50000, 50000);
+    CHECK(poBig.x >= r.st.canvasMin.x && poBig.y >= r.st.canvasMin.y);
+    CHECK(peBig.x <= r.st.canvasMax.x && peBig.y <= r.st.canvasMax.y);
+
+    // Survey status panel in the map UI (secondary HUD info).
+    r.in.survey.valid = true;
+    r.in.survey.followState = 1; r.in.survey.followRoads = 1; r.in.survey.followHolding = true;
+    r.in.survey.worldMode = "focus";
+    r.in.survey.egCover = 0.98f; r.in.survey.egW = 500; r.in.survey.egD = 500; r.in.survey.egDate = "2026-12-17";
+    r.in.survey.bend = true; r.in.survey.bendState = align::Ok; r.in.survey.bendA = "R 25 m"; r.in.survey.bendB = "T 14 m / L 28 m";
+    r.in.survey.bendBank = "12.0%"; r.in.survey.bendBankNote = "outside +36 cm at 6 m";
+    r.in.survey.vol = 2; r.in.survey.origCut = 1200; r.in.survey.origFill = 950;
+    r.in.survey.remCut = 300; r.in.survey.remFill = 220; r.in.survey.completePct = 74.5;
+    CHECK(r.Button("Survey##survey"));
+    CHECK(r.st.surveyOpen);
+    r.Frame(2);
+    CHECK(r.Button("Close##survey"));
+    CHECK(!r.st.surveyOpen);
+}
+
+static void TestEditNoneAndCancel() {
+    Rig r; r.Left();
+    r.in.selected = 1;
+    CHECK(r.Button("Edit") && r.st.edit);
+    CHECK(r.st.addColour == mapview::kAddSel);
+    r.Clear();
+
+    // Toggle "None" on the Edit toolbar: right-click on empty map no longer places sticks, even with a stick selected.
+    CHECK(r.Button("None##addnone") && r.st.addColour == mapview::kAddNone);
+    r.Click(1, r.Px(10, 8));
+    CHECK(r.Count(MapEvent::Add) == 0);
+    // Right-clicking a stick still opens its context menu, and dragging a stick still moves it.
+    r.Click(1, r.Px(20, 0));
+    CHECK(Popup() != nullptr && r.Count(MapEvent::Add) == 0);
+    r.Click(0, r.Px(5, 15)); r.Clear();
+    r.Drag(0, r.Px(20, 0), r.Px(22, 0));
+    CHECK(r.Count(MapEvent::Move) == 1);
+    r.Clear();
+
+    // Toggle "None" off again: back to "as selected", right-click adds again.
+    CHECK(r.Button("None##addnone") && r.st.addColour == mapview::kAddSel);
+    r.Click(1, r.Px(10, 8));
+    CHECK(r.Count(MapEvent::Add) == 1 && r.log.back().area == mapview::kAddSel);
+    r.Clear();
+
+    // Pick "None" from the "Add to:" dropdown popup, and right-click the "Add to:" button to toggle back.
+    CHECK(r.Button("Add to: as selected  v##add") && Popup() != nullptr);
+    CHECK(PressIn(r, Popup(), "None  (right-click does not add)##rnone") && r.st.addColour == mapview::kAddNone);
+    r.Click(1, r.Px(10, 8));
+    CHECK(r.Count(MapEvent::Add) == 0);
+    CHECK(r.Hover("Add to: none  v##add"));
+    r.Button(1, true); r.Button(1, false); r.Frame();
+    CHECK(r.st.addColour == mapview::kAddSel);
+
+    // Stuck on "as selected" with a stick selected: Esc (or Cancel) deselects first, then turns Add to: none.
+    r.in.selected = 1; r.Frame(); r.Clear();
+    r.Click(0, r.Px(10, 8)); // focus map
+    r.Cancel();
+    CHECK(r.Count(MapEvent::Select) == 1 && r.log.back().stake == size_t(-1) && r.in.selected == size_t(-1));
+    CHECK(r.st.addColour == mapview::kAddSel);
+    r.Clear();
+    CHECK(r.Button("Cancel##ecancel") && r.st.addColour == mapview::kAddNone);
+    CHECK(!mapview::CanCancelEdit(r.st, false, false));
+
+    // Explicit colour + Move all: Cancel / Esc steps out cleanly.
+    r.st.addColour = 2; r.st.moveAll = true; r.Frame();
+    CHECK(r.Button("Cancel##ecancel") && !r.st.moveAll && r.st.addColour == 2);
+    r.Click(0, r.Px(10, 8));
+    r.Cancel();
+    CHECK(r.st.addColour == mapview::kAddNone);
+
+    // Esc during an active single-stick drag cancels only the drag.
+    r.in.selected = 1; r.Frame(); r.Clear();
+    r.Move(r.Px(20, 0)); r.Button(0, true); r.Move(r.Px(25, 4));
+    CHECK(r.st.drag.on && r.st.drag.moved);
+    r.Cancel();
+    r.Button(0, false); r.Frame();
+    CHECK(r.Count(MapEvent::Move) == 0 && r.Count(MapEvent::Select) == 0 && r.in.selected == 1);
+}
+
+static void TestManualHeightDisplay() {
+    mapview::MapInput in;
+    CHECK(mapview::HeightEntryTitle(in) == "SET HEIGHT");
+    in.typingTarget = "Red 2"; in.typed = "14.25"; in.typingCursor = true;
+    CHECK(mapview::HeightEntryTitle(in) == "SET HEIGHT  (Red 2)");
+    CHECK(mapview::HeightEntryValue(in) == "14.25_ m");
+    in.typingCursor = false;
+    CHECK(mapview::HeightEntryValue(in) == "14.25  m");
+    in.typed = "-3.5"; in.typingCursor = true;
+    CHECK(mapview::HeightEntryValue(in) == "-3.5_ m");
+
+    {
+        Rig r; r.Left();
+        r.in.selected = 1; r.Frame(2);
+        CHECK(!(r.st.typingRect.z > r.st.typingRect.x));
+
+        // Active Num5 entry draws visibly in windowed, Focus, and Full-screen (below any full-screen notice).
+        r.in.typing = true; r.in.typed = "14.25"; r.in.typingTarget = "Red 2"; r.in.typingCursor = true;
+        r.Frame(2);
+        CHECK(r.st.typingRect.z > r.st.typingRect.x && r.st.typingRect.w > r.st.typingRect.y);
+        CHECK(r.st.typingRect.x >= r.st.canvasMin.x && r.st.typingRect.z <= r.st.canvasMax.x);
+
+        r.st.focus = true; r.Frame(2);
+        CHECK(r.st.typingRect.z > r.st.typingRect.x);
+        r.st.focus = false;
+
+        r.st.full = true; r.in.notice = "Toast notice"; r.Frame(2);
+        CHECK(r.st.noticeDrawn && r.st.typingRect.z > r.st.typingRect.x);
+        CHECK(r.st.typingRect.y > r.st.canvasMin.y + 30);
+        r.st.full = false; r.in.notice = nullptr;
+    }
+
+    // While Num5 typing is active, Enter does not prematurely finish a road drawing.
+    {
+        Rig r2;
+        StartPen(r2, "New road##pen1");
+        r2.in.typing = true;
+        r2.Click(0, r2.Px(5, 8)); r2.Click(0, r2.Px(15, 10));
+        r2.Press(ImGuiKey_Enter);
+        CHECK(r2.st.pen.kind == 1 && r2.Count(MapEvent::PlantMany) == 0);
+        r2.in.typing = false; r2.Frame();
+        CHECK(!(r2.st.typingRect.z > r2.st.typingRect.x));
+    }
+}
+
+static void TestKeybindsPanel() {
+    mapview::MapInput in;
+    const mapview::KeySpec* typeSpec = nullptr;
+    const mapview::KeySpec* mapCtrl = nullptr;
+    for (const auto& s : mapview::kKeySpecs) {
+        if (s.setting && strcmp(s.setting, "type height") == 0) typeSpec = &s;
+        if (!s.setting && strcmp(s.what, "pan / zoom") == 0) mapCtrl = &s;
+    }
+    CHECK(typeSpec != nullptr && mapCtrl != nullptr);
+    if (typeSpec && mapCtrl) {
+        CHECK(mapview::ResolveKeySpec(*typeSpec, in) == "Num5");
+        CHECK(mapview::ResolveKeySpec(*mapCtrl, in) == "Drag / Wheel");
+        in.keyName = [](const char* n) -> std::string { return strcmp(n, "type height") == 0 ? "F7" : ""; };
+        CHECK(mapview::ResolveKeySpec(*typeSpec, in) == "F7");
+        for (const auto& s : mapview::kKeySpecs)
+            if (s.setting && strcmp(s.setting, "show map") == 0)
+                CHECK(mapview::ResolveKeySpec(s, in) == "none");
+    }
+
+    Rig r;
+    CHECK(!r.st.keysOpen);
+    r.st.focus = true; r.Frame();
+    CHECK(r.Button("Keys##mkeys") && r.st.keysOpen && !r.st.focus);
+    r.Frame(2);
+    CHECK(Named("##keybinds") != nullptr);
+    CHECK(r.Button("Close##keys") && !r.st.keysOpen);
+
+    // Hotkeys inside the focused map window: F1 and ? (Shift+/), and Esc closes in View mode.
+    r.Click(0, r.Px(10, 8));
+    r.Press(ImGuiKey_F1);
+    CHECK(r.st.keysOpen);
+    r.Cancel();
+    CHECK(!r.st.keysOpen);
+
+    r.Shift(true); r.Press(ImGuiKey_Slash); r.Shift(false);
+    CHECK(r.st.keysOpen);
+    r.Shift(true); r.Press(ImGuiKey_Slash); r.Shift(false);
+    CHECK(!r.st.keysOpen);
+}
+
 int main() {
     TestBranchEdges();
     TestGroundLines();
@@ -2179,7 +2407,7 @@ int main() {
         CHECK(!mapview::ParseRange(bad, pct, 0, 200));
     CHECK(mapview::ParseZeroToThirty("0", pct) && pct == 0);
     CHECK(mapview::ParseZeroToThirty("30", pct) && pct == 30);
-    for (const char* bad : {"", "-1", "30.01", "1.2.3", "nan", "inf"})
+    for (const char* bad : {"", "-1", "84.01", "1.2.3", "nan", "inf"})
         CHECK(!mapview::ParseZeroToThirty(bad, pct));
     TestProfilePanel();
     TestSettingsSnapshot();
@@ -2235,7 +2463,7 @@ int main() {
     TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
     TestLoopRoad();
     TestMapWindow(); TestLegendFold(); TestStatusBar();
-    TestDashClip(); TestShareSteps(); TestOpacity();
+    TestDashClip(); TestShareSteps(); TestOpacity(); TestBankResizeAndSurveyPanel(); TestEditNoneAndCancel(); TestManualHeightDisplay(); TestKeybindsPanel();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

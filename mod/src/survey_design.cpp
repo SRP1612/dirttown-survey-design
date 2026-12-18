@@ -20,6 +20,7 @@
 #include "gamefn.h"
 #include "mpowner.h"
 #include "bladehook.h"
+#include "world_mesh.h"
 #ifdef SURVEY_DEPTH_PROBE
 #include "depth_probe.h"
 #endif
@@ -60,7 +61,7 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
-static const char* const kModVersion = "0.9.3.1";             // as mod.toml; written into exports
+static const char* const kModVersion = "0.9.3.3";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
 
 // ------------------------------------------------------------------ state shared by tick (writes) and frame (reads)
@@ -583,9 +584,12 @@ static loop::Set g_loops;                                   // loop roads (loop.
 static ULONGLONG g_pruneAt = 0;                               // a save's radii loaded: drop keys for ids it never had, from then
 // banked curves (bank.h): the default bank (%), runoff (m) and its share on the tangent; road width for drawings
 static double g_bankPct = 0, g_bankRunoff = 20, g_bankTan = 1, g_roadWidth = 6;
+static bool g_bankAutoTrans = true;
 // a design speed (km/h, 0 = off) gives every bend the player has not set its own bank (bank.h AutoPct), at most
 // g_eMax %; "bank runoff m" 0 = each curve's runoff from the relative gradient (bank.h AutoRunoff)
 static double g_speed = 0, g_eMax = 8;
+static double g_gradeRadius = 30, g_gradeLength = 6;
+static bank::GradeOverride GradeOverrides(const align::Alignment& al);
 static turn::Vehicle g_vehicle = turn::kPreset[0]; static turn::Grades g_grades;   // design vehicle, grade bands (turn.h)
 // the map's vehicle button: the preset it picked (saved with SetSetting too); "" = the setting's. A change to the
 // setting itself (the ini edited, or the write landing) drops it, so the ini still decides.
@@ -709,12 +713,18 @@ static void BuildAlignments() {
         if (!we.empty()) g_align.back().warn.insert(g_align.back().warn.begin(), we);
     }
     // each road as a banked surface: every bend its own bank (Ctrl+Num9 / Ctrl+Num3), else from the design speed,
-    // else the "bank percent" setting; runoff the setting's, or (0) each curve's from its bank
-    auto autoRunoff = [](const bank::Curve& c) { return bank::AutoRunoff(g_roadWidth, c.e, g_speed); };
+    // else the "bank percent" setting; when bank auto transition is on, smoothly ramp from flat road into the bank
+    // using at least AutoRunoff (or g_bankRunoff if larger); when off, bank starts abruptly at the PC.
+    auto autoRunoff = [](const bank::Curve& c) {
+        if (!g_bankAutoTrans) return 0.0;
+        const double ar = bank::AutoRunoff(g_roadWidth, c.e, g_speed);
+        return g_bankRunoff > 0 ? std::max(g_bankRunoff, ar) : ar;
+    };
     for (auto& al : g_align) {
         const int area = al.area; const size_t fi = al.feature;
         g_bank.push_back(bank::Make(al, [area, fi](const align::Bend& b) { return BendBank(area, fi, b.pi, b.R); },
-                                    g_bankRunoff, g_bankTan, g_bankRunoff > 0 ? std::function<double(const bank::Curve&)>() : autoRunoff));
+                                    g_bankAutoTrans ? g_bankRunoff : 0.0, g_bankTan, autoRunoff));
+        bank::SmoothGrades(g_bank.back(), g_gradeRadius, g_gradeLength, GradeOverrides(al));
     }
 }
 // the PROPOSED surface (proj.h): curved roads along their curves and banks, for the map's cut / fill, volumes and
@@ -728,6 +738,7 @@ static void BuildProjection() {
     for (auto& bs : g_proj.surf) {
         mix(double(bs.feature)); mix(bs.total); mix(bs.runoff); mix(bs.onTan);
         for (auto& c : bs.cv) { mix(c.e); mix(c.R); mix(c.len); mix(c.sPC); mix(c.sPT); }
+        for (auto& g : bs.grades) { mix(g.station); mix(g.half); mix(g.change); }
     }
     for (auto& ft : g_proj.d.f) for (auto& q : ft.pts) { mix(q.x); mix(q.z); mix(q.y); }
     g_projSig = h;
@@ -749,15 +760,17 @@ static uint64_t GeomSig() {
         mixi(ft.cut.size());
     }
     mixi(g_curves); mixd(g_curveSpacing); mixd(g_curveR);
-    mixd(g_bankPct); mixd(g_speed); mixd(g_eMax); mixd(g_bankRunoff); mixd(g_bankTan); mixd(g_roadWidth);
+    mixd(g_bankPct); mixd(g_speed); mixd(g_eMax); mixd(g_bankRunoff); mixd(g_bankTan); mixd(g_roadWidth); mixi(g_bankAutoTrans);
+    mixd(g_gradeRadius); mixd(g_gradeLength);
     mixi(g_radius.size()); for (auto& [k, v] : g_radius) { mixi(k); mixd(v); }
     mixi(g_bankE.size()); for (auto& [k, v] : g_bankE) { mixi(k); mixd(v); }
+    mixi(g_gradeM.size()); for (auto& [k, v] : g_gradeM) { mixi(k); mixd(v); }
+    mixi(g_gradeRadiusM.size()); for (auto& [k, v] : g_gradeRadiusM) { mixi(k); mixd(v); }
     return h;
 }
 // the proposed height of feature f at (x, z): a curved road's banked surface, else the game's own (live sticks)
 static bool ProposedHeight(size_t f, double x, double z, double* y);
 // "blades follow curves" (bladehook.h): the grade hold takes the curved, banked road surface (bank.h)
-static double g_gradeRadius = 30, g_gradeLength = 6;
 static bool g_follow = settings_spec::Values{}.bladesFollowCurves;   // on by default (settings_spec.h owns the default)
 static std::string g_followSetting = "?";                       // the setting as last read: the key overrides it until it changes
 static bool g_toldLive = false, g_toldBuild = false, g_toldNone = true;   // one note each per switch-on
@@ -893,6 +906,7 @@ static map_window::State g_mapWinSaved; static bool g_mapWinLoaded = false; stat
 static map_window::State MapWindowNow() {
     map_window::State s; s.full = g_map.full; s.legendFolded = g_map.legendFolded;
     s.win = g_map.full ? g_map.winBack : g_map.win;      // full screen: the place to go back to
+    s.bankW = g_map.bankW; s.bankH = g_map.bankH;
     return s;
 }
 // volume units (setting "volume units"): cubic metres, or cubic yards
@@ -1870,6 +1884,7 @@ static void LoadMapWindow() {
     if (FILE* f = stake::Open(MapWindowFile(), "rb")) { char buf[1024]; size_t n; while ((n = fread(buf, 1, sizeof buf, f))) data.append(buf, n); fclose(f); }
     const map_window::State s = map_window::Parse(data);
     g_map.winSet = g_map.winBack = s.win; g_map.full = s.full; g_map.legendFolded = s.legendFolded;
+    g_map.bankW = s.bankW; g_map.bankH = s.bankH;
     g_mapWinSaved = s;
 }
 static void SaveMapWindow() {
@@ -2095,7 +2110,7 @@ static void FollowSave() {
 // Every feature of the design shown now (the game's live sticks, or the design file) written for Civil 3D:
 // LandXML feature lines (PlanFeatures, "GreenPad" / "BlackRoad", pads closed) that Civil 3D imports and
 // dt_sticks.py import reads back, a PNEZD csv with "GREEN PAD" descriptions, and dt_sticks.py's own csv.
-static std::string ShareDir(); static std::string CadDir(); static void PrepareFolders();
+static std::string ShareDir(); static std::string CadDir(); static void PrepareFolders(); static void ScanImports(bool fromShare = false);
 static void ExportDesign() {
     session::Timer timer{session::costs.io};
     if (!g_design.Stakes()) { Say("Export: no design or sticks to write"); return; }
@@ -2136,6 +2151,7 @@ static void ExportDesign() {
         int ck = ft.area >= 0 ? ft.area : colourIn(ft.name);
         if (ck < 0) for (int k = 0; k < 8 && ck < 0; k++) if (!used[k]) { ck = k; used[k] = true; }
         const std::string stickCol = ck >= 0 ? stake::Lower(stake::kStickCol[ck & 7]) : "";
+        if (!stickCol.empty() && !ft.pad && ft.closed && ft.pts.size() >= 3) share.loop[ck & 7] = true;
         const std::string lname = stake::Lower(ft.name);
         const bool named = lname.find("pad") != std::string::npos || lname.find("road") != std::string::npos;
         std::string col = ft.area >= 0 ? stake::kStickCol[ft.area] : ft.name, nm;
@@ -2214,7 +2230,10 @@ static void ExportDesign() {
     if (single) Say("Design exported to %s (%d one-stick feature(s) only in the .csv files: a feature line needs 2)", dir.c_str(), single);
     else if (!shareName.empty()) Say("Exported %zu sticks. To share: send share\\%s (FILES opens the folder). CAD files are in civil3d.", g_design.Stakes(), shareName.c_str());
     else Say("Design exported: %zu feature(s), %zu stick(s) to %s", g_design.f.size(), g_design.Stakes(), dir.c_str());
-    if (!shareName.empty()) ml->Log(MOD, "export: share file %s\\%s (another player puts it in their <output>\\import folder); CAD files %s", ShareDir().c_str(), shareName.c_str(), dir.c_str());
+    if (!shareName.empty()) {
+        ml->Log(MOD, "export: share file %s\\%s (another player puts it in their <output>\\import folder); CAD files %s", ShareDir().c_str(), shareName.c_str(), dir.c_str());
+        if (g_mapOpen && g_map.importOpen && g_map.importFromShare) ScanImports(true);
+    }
     Grid og;                                                  // and the original ground as a surface beside it
     if (EgToSurvey(dir, name + "_original_ground", &og)) WriteAsync(std::move(og));
 }
@@ -2228,6 +2247,7 @@ struct ImpOp { int area; bool pull; stake::Stick old; double x, z, y; bool road;
 static std::vector<ImpOp> g_impOps; static size_t g_impAt = 0; static ULONGLONG g_impSaid = 0;
 static std::vector<Was> g_impAdded, g_impRemoved;           // the undo step: added first (pulled), then removed (planted back)
 static int g_impPlanted[8], g_impSkipped[8], g_impPulled = 0; static bool g_impMode[8], g_impRadii = false, g_impBanks = false;
+static bool g_impIn[8], g_impLoopOn[8]; static std::vector<uint32_t> g_impLoopIds[8]; static std::vector<Was> g_impLoopBefore;
 static std::string g_impBake;                                // a bake (BakeRoad) using the import's planting: the road's name   // radii: some set (save them at the end)
 static std::string ImportDir() { return OutputRoot() + "\\import"; }   // designs other players sent: Ctrl+J reads them
 static std::string ShareDir() { return OutputRoot() + "\\share"; }     // your designs, to send: Ctrl+E writes them
@@ -2404,7 +2424,22 @@ static bool NewestShare(std::string* path, FILETIME* when) {
 }
 static void EndImport(bool stopped) {
     g_importBusy = false;
+    if (g_impBake.empty()) {
+        bool loopsChanged = false;
+        for (int a = 0; a < 8; a++) {
+            if (!g_impIn[a]) continue;
+            const bool wantOn = g_impLoopOn[a] && g_impLoopIds[a].size() >= 3;
+            const std::vector<uint32_t> wantIds = wantOn ? g_impLoopIds[a] : std::vector<uint32_t>{};
+            if (g_loops.on[a] != wantOn || g_loops.ids[a] != wantIds) {
+                g_loops.on[a] = wantOn;
+                g_loops.ids[a] = wantIds;
+                loopsChanged = true;
+            }
+        }
+        if (loopsChanged) SaveLoops();
+    }
     std::vector<Was> step(g_impAdded.begin(), g_impAdded.end());
+    if (g_impBake.empty()) step.insert(step.end(), g_impLoopBefore.begin(), g_impLoopBefore.end());
     step.insert(step.end(), g_impRemoved.begin(), g_impRemoved.end());
     if (!step.empty()) { PushUndo(std::move(step), "Import design"); }
     int planted = 0, skipped = 0; std::string per;
@@ -2412,7 +2447,8 @@ static void EndImport(bool stopped) {
         planted += g_impPlanted[a]; skipped += g_impSkipped[a];
         if (g_impPlanted[a] || g_impSkipped[a]) ml->Log(MOD, "import: %s %d planted, %d skipped", stake::kStickCol[a], g_impPlanted[a], g_impSkipped[a]);
     }
-    g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear();
+    g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impLoopBefore.clear();
+    for (int a = 0; a < 8; a++) { g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); }
     if (g_impRadii) { g_impRadii = false; SaveRadii(); }
     if (g_impBanks) { g_impBanks = false; SaveBank(); }
     if (!g_impBake.empty()) {                                 // a bake: one colour, planted as a pad
@@ -2429,8 +2465,8 @@ static void EndImport(bool stopped) {
 }
 static void StartImport() {
     g_impBake.clear();                                         // a plain import (BakeRoad sets it after its own start)
-    g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impAt = 0; g_impPulled = 0;
-    for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = false; }
+    g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impLoopBefore.clear(); g_impAt = 0; g_impPulled = 0;
+    for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); }
     bool in[8] = {}; bool road[8] = {};
     for (auto& k : g_imp.sticks) { in[k.colour] = true; road[k.colour] = k.road; }
     std::string locked;
@@ -2439,6 +2475,11 @@ static void StartImport() {
         locked += stake::kStickCol[a];
     }
     if (!locked.empty()) { Say("Import refused: locked colours: %s", locked.c_str()); return; }
+    for (int a = 0; a < 8; a++) {
+        g_impIn[a] = in[a];
+        g_impLoopOn[a] = in[a] && road[a] && g_imp.loop[a];
+        if (in[a] && (g_loops.on[a] || g_impLoopOn[a])) g_impLoopBefore.push_back(LoopState(a));
+    }
     for (int a = 0; a < 8; a++) {                              // each colour: its old sticks out, then the file's in
         if (!in[a]) continue;
         Area ar[8] = {};
@@ -2471,8 +2512,9 @@ static void StepImport() {
         if (!PlantStick(o.area, o.x, o.z, o.y, &w, &got)) { g_impSkipped[o.area]++; continue; }
         g_impPlanted[o.area]++;
         if (got) g_impAdded.push_back(w);
+        if (got && g_impLoopOn[o.area]) g_impLoopIds[o.area].push_back(w.old.id);
         if (got && o.r > 0) { stake::P q{}; q.id = w.old.id; g_radius[BendKey(o.area, 0, q)] = o.r; g_impRadii = true; }   // the game gave it its id
-        if (got && o.b >= 0) { stake::P q{}; q.id = w.old.id; g_bankE[BendKey(o.area, 0, q)] = std::min(o.b, 30.0); g_impBanks = true; }   // and its bank
+        if (got && o.b >= 0) { stake::P q{}; q.id = w.old.id; g_bankE[BendKey(o.area, 0, q)] = std::min(o.b, bank::kMaxBankPct); g_impBanks = true; }   // and its bank
         if (got && o.road && (o.grade >= 0 || o.gradeRadius >= 0)) {
             stake::P q{}; q.id = w.old.id;
             SetGradeChoice(BendKey(o.area, 0, q), {o.grade, o.gradeRadius});
@@ -2506,8 +2548,8 @@ static void BakeRoad(size_t fi) {
     ml->Log(MOD, "bake %s: %zu sticks at %zu stations, %d pair(s) dropped near other sticks; offline pad: %zu triangles (%d on the road, %d off), %d filled, %d peeled, one loop %d, across %d, wide %d, high %d, worst %.1f mm",
             al.name.c_str(), r.pts.size(), r.st.size(), r.nearOthers, tin.tri.size(), c.onRoad, c.offRoad, tin.filled, tin.peeled, int(tin.oneLoop), c.across, c.wide, c.high, c.worst * 1000);
     if (!tin.oneLoop || c.across || c.wide || !c.onRoad) { Say("Bake %s: refused, %s. Bake the curves one by one, or give the legs more room", al.name.c_str(), c.why.c_str()); return; }
-    g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impAt = 0; g_impPulled = 0;
-    for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = false; }
+    g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impLoopBefore.clear(); g_impAt = 0; g_impPulled = 0;
+    for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); }
     for (auto& p : r.pts) g_impOps.push_back({t, false, {}, p.x, p.z, p.y, false});
     g_impBake = al.name; g_importBusy = true; g_impSaid = GetTickCount64();
     if (r.nearOthers) Say("Bake %s: planting %zu sticks as %s pad (%d pair(s) left out: another stick within 0.5 m)...", al.name.c_str(), r.pts.size(), stake::kStickCol[t], r.nearOthers);
@@ -2548,18 +2590,19 @@ static std::string FitText(const stake::Fit& f, bool caps) {
 }
 // the files in the import folder, newest first, for the map's IMPORT panel
 static std::vector<mapview::ImportItem> g_impList; static std::vector<std::string> g_impPaths; static int g_impArmedIdx = -1;
-static void ScanImports() {
+static void ScanImports(bool fromShare) {
     session::Timer timer{session::costs.io};
     struct F { std::string path, name; FILETIME when; };
     std::vector<F> fs;
     PrepareFolders();
-    WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(W(ImportDir() + "\\*").c_str(), &f);
+    const std::string dir = fromShare ? ShareDir() : ImportDir();
+    WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(W(dir + "\\*").c_str(), &f);
     if (h != INVALID_HANDLE_VALUE) {
         do {
             if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
             const std::string n = U8(f.cFileName), l = stake::Lower(n);
             auto ends = [&](const char* e) { const size_t k = strlen(e); return l.size() > k && l.compare(l.size() - k, k, e) == 0; };
-            if (ends(".dtdesign") || ends(".sticks.csv")) fs.push_back({ImportDir() + "\\" + n, n, f.ftLastWriteTime});
+            if (ends(".dtdesign") || ends(".sticks.csv")) fs.push_back({dir + "\\" + n, n, f.ftLastWriteTime});
         } while (FindNextFileW(h, &f));
         FindClose(h);
     }
@@ -2586,7 +2629,7 @@ static void ScanImports() {
             int cnt[8] = {}; bool road[8] = {};
             for (auto& k : sh.sticks) { cnt[k.colour]++; road[k.colour] = k.road; }
             std::string what;
-            for (int a = 0; a < 8; a++) if (cnt[a]) { char b[48]; snprintf(b, sizeof b, "%s%s %s %d", what.empty() ? "" : ", ", stake::kStickCol[a], road[a] ? "road" : "pad", cnt[a]); what += b; }
+            for (int a = 0; a < 8; a++) if (cnt[a]) { char b[48]; snprintf(b, sizeof b, "%s%s %s %d", what.empty() ? "" : ", ", stake::kStickCol[a], road[a] ? (sh.loop[a] ? "loop" : "road") : "pad", cnt[a]); what += b; }
             char b[160]; snprintf(b, sizeof b, "%s%s%s, %zu sticks: ", sh.site.empty() ? "map not named" : sh.site.c_str(), sh.exported.empty() ? "" : ", ", sh.exported.c_str(), sh.sticks.size());
             it.about = b + what;
             it.padMaxEdge = sh.padMaxEdge;
@@ -2626,7 +2669,7 @@ static void ImportFile(const std::string& path, const FILETIME& when, const char
     std::string what, repl;
     for (int a = 0; a < 8; a++) {
         if (!cnt[a]) continue;
-        char b[48]; snprintf(b, sizeof b, "%s%s %s %d", what.empty() ? "" : ", ", stake::kStickCol[a], road[a] ? "road" : "pad", cnt[a]);
+        char b[48]; snprintf(b, sizeof b, "%s%s %s %d", what.empty() ? "" : ", ", stake::kStickCol[a], road[a] ? (g_imp.loop[a] ? "loop" : "road") : "pad", cnt[a]);
         what += b;
         if (const int have = StickCount(a)) { snprintf(b, sizeof b, "%s%s (%d)", repl.empty() ? "" : ", ", stake::kStickCol[a], have); repl += b; }
     }
@@ -2709,6 +2752,8 @@ static void SyncNames() {
 }
 
 static unsigned g_worldHide = 0;                          // colours hidden in the world overlay (the map's legend)
+static bool g_worldDepth = true;                           // setting "world depth": depth-tested vs see-through
+static std::string g_worldDepthSetting;
 static bool g_keysCard = false;                            // the card of every key ("show keys")
 static bool g_typing = false; static std::string g_typed; static ULONGLONG g_typedAt = 0;
 // A height typed on the numpad (Num5 opens it): read straight from the keys, so the game's own number keys (its
@@ -2774,8 +2819,9 @@ static void TypeKeys() {
     if (star || GetTickCount64() - g_typedAt > 30000) { g_typing = false; Say("Height: cancelled"); return; }
     if (!enter) return;
     g_typing = false;
+    if (g_typed.empty()) { Say("Height: cancelled"); return; }
     char* end = nullptr; double to = strtod(g_typed.c_str(), &end);
-    if (g_typed.empty() || !end || *end || !std::isfinite(to) || std::fabs(to) > 10000) { Say("Height: \"%s\" is not a number", g_typed.c_str()); return; }
+    if (!end || *end || !std::isfinite(to) || std::fabs(to) > 10000) { Say("Height: \"%s\" is not a number", g_typed.c_str()); return; }
     ApplyTypedHeight(g_typeArea, g_typeId, g_typeN, to);
 }
 
@@ -2870,7 +2916,7 @@ static void EditBendBank(size_t fi, size_t pi, int step, double typed = 0) {
             return;
         }
         const double requested = step ? cur + step * 0.5 : typed;
-        const double to = std::clamp(requested, 0.0, 30.0);
+        const double to = std::clamp(requested, 0.0, bank::kMaxBankPct);
         if (session::record) evidence::Event("bank", evidence::Object{}.Add("requested", requested).Add("applied", to).Add("id", q.id).Add("area", ft.area));
         BendHistory history(ft.area, fi, q, "Bank");
         g_bankE[BendKey(ft.area, fi, q)] = to; SaveBank();
@@ -3340,7 +3386,11 @@ static void HandleVolumesKey(bool shift, bool typingNow, bool hasDesign) {
     // KeyPressed consumes the rising edge, including when Shift is down.
     const bool volumesPressed = ml->KeyPressed(MOD, "volumes") && !typingNow;
     if (volumesPressed && !shift) { if (hasDesign) VolumesKey(); else Say("Volumes: no design or sticks to measure"); }
-    else if (volumesPressed && g_volOn) { g_volDetail = !g_volDetail; Say(g_volDetail ? "Volumes: every row on the slip" : "Volumes: summary on the slip"); }
+    else if (volumesPressed && g_volOn) {
+        g_volDetail = !g_volDetail;
+        if (g_mapOpen) g_map.surveyOpen = true;
+        Say("Volumes: full breakdown is in Map > Survey");
+    }
 }
 
 // Runs at the start of every frame: the loader reads the ground in that hook too (kit_cmd's `ground`), never in a tick.
@@ -3405,17 +3455,26 @@ static void Update(uintptr_t site) {
                 g_followSetting = bf; g_follow = bf.empty() ? settings_spec::Values{}.bladesFollowCurves : (bf == "on" || bf == "yes" || bf == "true" || bf == "1");
                 if (g_follow) { g_toldLive = g_toldBuild = g_toldNone = false; }
             }
-            g_bankPct = std::clamp(SettingNum("bank percent", 0), 0.0, 30.0);
+            g_bankPct = std::clamp(SettingNum("bank percent", 0), 0.0, bank::kMaxBankPct);
             g_speed = std::clamp(SettingNum("design speed kmh", 0), 0.0, 200.0);
-            g_eMax = std::clamp(SettingNum("bank max percent", 8), 0.0, 30.0);   // bank.h allows 30 (as a bend's own bank)
+            g_eMax = std::clamp(SettingNum("bank max percent", 8), 0.0, bank::kMaxBankPct);
             g_gradeRadius = std::clamp(SettingNum("grade radius m", 30), 0.0, 200.0);
             g_gradeLength = std::clamp(SettingNum("grade length m", 6), 0.0, 30.0);
+            { std::string bat = datadir::Trim(SettingStr("bank auto transition")); for (auto& ch : bat) ch = (char)tolower((unsigned char)ch);
+              g_bankAutoTrans = !(bat == "off" || bat == "0" || bat == "false" || bat == "no"); }
             g_bankRunoff = std::clamp(SettingNum("bank runoff m", 20), 0.0, 500.0);
             g_bankTan = std::clamp(SettingNum("bank runoff on tangent", 1), 0.0, 1.0);
             g_roadWidth = std::clamp(SettingNum("road width m", 6), 1.0, 50.0);
             MakeVehicle();
-            g_grades = turn::MakeGrades(SettingNum("grade ok percent", 10), SettingNum("grade max percent", 15));
+            g_grades = turn::MakeGrades(SettingNum("grade ok percent", 15), SettingNum("grade max percent", 25));
             { std::string u = SettingStr("volume units"); for (auto& ch : u) ch = (char)tolower((unsigned char)ch); g_yd3 = u.find("yd") != std::string::npos || u.find("yard") != std::string::npos; }
+            {
+                std::string wd = datadir::Trim(SettingStr("world depth")); for (auto& ch : wd) ch = (char)tolower((unsigned char)ch);
+                if (wd != g_worldDepthSetting) {
+                    g_worldDepthSetting = wd;
+                    g_worldDepth = !(wd == "off" || wd == "no" || wd == "false" || wd == "0");
+                }
+            }
         }
         std::string src = SettingStr("stakeout from");
         for (auto& ch : src) ch = (char)tolower((unsigned char)ch);
@@ -3859,6 +3918,7 @@ static void ToStake(ImDrawList* dl, const Hud& h) {
 // labels the game has not got: stick number, design elevation, cut / fill at the stick, and each leg's length and
 // slope. Drawn on ImGui's background list (under the slip), through the terrain (no depth test).
 static bool g_world = true, g_worldNoCam = false;
+static thread_local worlddepth::Builder* g_worldDepthBuild = nullptr;
 struct View {
     double e[3], f[3], r[3], u[3], t, aspect, w, h;
     bool Cam(double x, double y, double z, double* c) const {      // camera space: right, up, depth
@@ -3893,16 +3953,26 @@ static bool MakeView(uintptr_t site, float w, float h, View* v) {
     v->t = std::tan(c.fov * 0.5 * 3.14159265358979 / 180.0); v->w = w; v->h = h; v->aspect = w / (h > 1 ? h : 1);
     return true;
 }
+static void TagWorld(double x, double y, double z, ImVec2 pixel) {
+    if (g_worldDepthBuild) g_worldDepthBuild->Tag({x, y, z, pixel});
+}
 // a world segment, cut at the near plane
 static void Line3(ImDrawList* dl, const View& v, const stake::P& a, double ay, const stake::P& b, double by, ImU32 col, float th) {
     double ca[3], cb[3]; bool ia = v.Cam(a.x, ay, a.z, ca), ib = v.Cam(b.x, by, b.z, cb);
     if (!ia && !ib) return;
+    double ax = a.x, az = a.z, aay = ay, bx = b.x, bz = b.z, bby = by;
     if (!ia || !ib) {
         double* o = ia ? cb : ca; const double* in = ia ? ca : cb;
         double k = (in[2] - 0.3) / (in[2] - o[2]);
         for (int i = 0; i < 3; i++) o[i] = in[i] + (o[i] - in[i]) * k;
+        if (ia) { bx = ax + (bx - ax) * k; bby = aay + (bby - aay) * k; bz = az + (bz - az) * k; }
+        else { ax = bx + (ax - bx) * k; aay = bby + (aay - bby) * k; az = bz + (az - bz) * k; }
     }
-    dl->AddLine(v.Scr(ca), v.Scr(cb), col, th);
+    const ImVec2 sa = v.Scr(ca), sb = v.Scr(cb);
+    const int before = dl->VtxBuffer.Size;
+    dl->AddLine(sa, sb, col, th);
+    if (g_worldDepthBuild && dl->VtxBuffer.Size > before)
+        g_worldDepthBuild->Line({ax, aay, az, sa}, {bx, bby, bz, sb});
 }
 static ImU32 FeatureCol(const std::string& name, char* tag) {
     static const struct { const char* n; char t; ImU32 c; } k[] = {
@@ -3934,6 +4004,11 @@ static bool Label(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, bool centr
     if (g_lblOn) dl->ChannelsSetCurrent(0);
     return true;
 }
+static bool LabelAt(ImDrawList* dl, ImVec2 p, double wx, double wy, double wz, ImVec2 anchorPx, ImU32 col, const char* s, bool centre = true) {
+    const bool ok = Label(dl, p, col, s, centre);
+    if (ok) TagWorld(wx, wy, wz, anchorPx);
+    return ok;
+}
 
 // How much the world overlay says (the "world detail" key cycles it):
 //   focus  the selected stake's colour in full (labels near you); other colours: faint lines only
@@ -3945,7 +4020,7 @@ static int g_detail = kFocus;
 static const char* const kDetailName[kDetails] = {"focus on the selected colour", "everything", "stakes only", "lines only"};
 // the posts of one feature: ground to mark, with the stick's number, its mark and cut / fill there
 static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, size_t base, size_t n, size_t selected,
-                      bool stickText, bool stickFull, double farLabel) {
+                      bool stickText, bool stickFull, double farLabel, double yOff) {
     using namespace paper;
     const float k = S();
     char tag; ImU32 col = FeatureCol(ft.name, &tag);
@@ -3954,27 +4029,39 @@ static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, s
     for (size_t pass = 0; pass < 2; pass++) for (size_t i = 0; i < n; i++) {
             if ((base + i == selected) != (pass == 0)) continue;   // the selected stick's label first: it always shows
             const auto& q = ft.pts[i]; const float g = g_postGround[base + i]; const bool sel = base + i == selected;
-            const double gy = std::isfinite(g) ? g : q.y;
-            Line3(dl, v, q, gy, q, q.y + 0.4, edge, (sel ? 6 : 4) * k);
-            Line3(dl, v, q, gy, q, q.y + 0.4, col, (sel ? 3.5f : 2) * k);
+            const double qy = q.y + yOff;
+            const double gy = std::isfinite(g) ? double(g) : qy;
+            const double visY = std::max(qy, gy + 0.25);
+            Line3(dl, v, q, gy, q, qy + 0.4, edge, (sel ? 6 : 4) * k);
+            Line3(dl, v, q, gy, q, qy + 0.4, col, (sel ? 3.5f : 2) * k);
             ImVec2 s, top; double d;
-            if (!v.Point(q.x, q.y, q.z, &s, &d)) continue;
-            dl->AddCircleFilled(s, (sel ? 6 : 4) * k, edge); dl->AddCircleFilled(s, (sel ? 4.5f : 3) * k, col);
-            if (sel) dl->AddCircle(s, 11 * k, IM_COL32(255, 255, 255, 230), 24, 2 * k);
+            if (v.Point(q.x, qy, q.z, &s, &d)) {
+                dl->AddCircleFilled(s, (sel ? 6 : 4) * k, edge); dl->AddCircleFilled(s, (sel ? 4.5f : 3) * k, col);
+                TagWorld(q.x, qy, q.z, s);
+            }
+            if (sel) {
+                // Keep the selection circle above ground so depth-testing never hides it when the stake's mark/base is underground.
+                ImVec2 sc;
+                if (v.Point(q.x, visY, q.z, &sc, &d)) {
+                    dl->AddCircle(sc, 11 * k, IM_COL32(255, 255, 255, 230), 24, 2 * k);
+                    TagWorld(q.x, visY, q.z, sc);
+                }
+            }
             if (!sel && !stickText) continue;
-            if (d > (sel ? 400 : farLabel) || !v.Point(q.x, q.y + 0.4, q.z, &top)) continue;
+            const double topY = std::max(qy, gy) + 0.4;
+            if (!v.Point(q.x, topY, q.z, &top, &d) || d > (sel ? 400 : farLabel)) continue;
             const bool full = sel || stickFull;
             char t[48];
             if (full) snprintf(t, sizeof t, "%c%zu  %.2f", tag, q.n ? size_t(q.n) : i + 1, q.y);
             else snprintf(t, sizeof t, "%c%zu", tag, q.n ? size_t(q.n) : i + 1);
             float y = top.y - 34 * k;
-            { Font f(fMonoBold, kMono); Label(dl, ImVec2(top.x, y), dark ? IM_COL32(235, 235, 235, 255) : col, t); }
+            { Font f(fMonoBold, kMono); LabelAt(dl, ImVec2(top.x, y), q.x, topY, q.z, top, dark ? IM_COL32(235, 235, 235, 255) : col, t); }
             if (full && std::isfinite(g)) {
-                double cut = g - q.y;
+                double cut = g - qy;
                 if (std::fabs(cut) < 0.03) snprintf(t, sizeof t, "ON GRADE");
                 else snprintf(t, sizeof t, "%s %.2f", cut > 0 ? "CUT" : "FILL", std::fabs(cut));
                 Font f(fMonoBold, kSmall);
-                Label(dl, ImVec2(top.x, y + 17 * k), std::fabs(cut) < 0.03 ? IM_COL32(90, 220, 100, 255) : cut > 0 ? IM_COL32(255, 90, 80, 255) : IM_COL32(90, 150, 255, 255), t);
+                LabelAt(dl, ImVec2(top.x, y + 17 * k), q.x, topY, q.z, top, std::fabs(cut) < 0.03 ? IM_COL32(90, 220, 100, 255) : cut > 0 ? IM_COL32(255, 90, 80, 255) : IM_COL32(90, 150, 255, 255), t);
             }
         }
 }
@@ -3987,7 +4074,7 @@ static ImU32 BankCol(double f, int a = 235) {
     f = std::clamp(f, 0.0, 1.0);
     return IM_COL32(int(200 + 55 * f), int(200 - 60 * f), int(200 - 140 * f), a);
 }
-static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::Surface& bs, const align::Alignment& al, bool text) {
+static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::Surface& bs, const align::Alignment& al, bool text, double yOff) {
     using namespace paper;
     const float k = S();
     const ImU32 halo = IM_COL32(0, 0, 0, 150);
@@ -3995,13 +4082,13 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
     static cutfill::GroundCache ground; static uintptr_t groundSite = 0;   // ground under the ribbon, 4 reads a second a spot
     if (site != groundSite) { ground.Clear(); groundSite = site; }
     const uint64_t now = GetTickCount64();
-    auto dy = [&](const bank::Edge& e) {                       // ground - design there: + cut, - fill, NaN no ground
-        return ground.At(e.x, e.z, now, [site](float x, float z, float* y) { return DtGround(site, x, z, y); }) - e.y;
+    auto dy = [&](const bank::Edge& e) {                       // ground - design (with active grade offset): + cut, - fill, NaN no ground
+        return ground.At(e.x, e.z, now, [site](float x, float z, float* y) { return DtGround(site, x, z, y); }) - (e.y + yOff);
     };
     auto mid = [](const bank::Edge& a, const bank::Edge& b) { bank::Edge m; m.x = (a.x + b.x) * 0.5; m.z = (a.z + b.z) * 0.5; m.y = (a.y + b.y) * 0.5; return m; };
     auto across = [&](const bank::Edge& L, const bank::Edge& R, double dL, double dC, double dR, float hw, float w) {   // a bar: each half its colour
         const bank::Edge C = mid(L, R);
-        const stake::P a{L.x, L.z, L.y}, m{C.x, C.z, C.y}, b{R.x, R.z, R.y};
+        const stake::P a{L.x, L.z, L.y + yOff}, m{C.x, C.z, C.y + yOff}, b{R.x, R.z, R.y + yOff};
         Line3(dl, v, a, a.y, b, b.y, halo, hw);
         Line3(dl, v, a, a.y, m, m.y, mapview::CutFillCol((dL + dC) * 0.5, 235), w); Line3(dl, v, m, m.y, b, b.y, mapview::CutFillCol((dC + dR) * 0.5, 235), w);
     };
@@ -4014,21 +4101,29 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
             bank::Edge L, R; double q;
             if (!bank::Edges(bs, st, half, &L, &R, &q)) { havePrev = false; continue; }
             ImVec2 sl, sr; double dl0, dr0;
-            const bool vis = v.Point(L.x, L.y, L.z, &sl, &dl0) && v.Point(R.x, R.y, R.z, &sr, &dr0) && std::min(dl0, dr0) < farLines;
+            const bool vis = v.Point(L.x, L.y + yOff, L.z, &sl, &dl0) && v.Point(R.x, R.y + yOff, R.z, &sr, &dr0) && std::min(dl0, dr0) < farLines;
             if (!vis) { pl = L; pr = R; pRead = false; havePrev = true; sinceBar += (hi - lo) / n; continue; }   // the ground is read only where the ribbon shows
             const bank::Edge C = mid(L, R);
             const double dL = dy(L), dC = dy(C), dR = dy(R);
             if (havePrev && !pRead) { pL = dy(pl); pC = dy(mid(pl, pr)); pR = dy(pr); }   // a step in from off screen
             if (havePrev) {
                 ImVec2 ql, qr, qc, sc;
-                if (v.Point(pl.x, pl.y, pl.z, &ql) && v.Point(pr.x, pr.y, pr.z, &qr)) {
+                if (v.Point(pl.x, pl.y + yOff, pl.z, &ql) && v.Point(pr.x, pr.y + yOff, pr.z, &qr)) {
                     const bank::Edge pm = mid(pl, pr);
-                    if (v.Point(pm.x, pm.y, pm.z, &qc) && v.Point(C.x, C.y, C.z, &sc)) {   // the faint fill, each half its colour
-                        dl->AddQuadFilled(ql, qc, sc, sl, mapview::CutFillCol((pL + pC + dL + dC) * 0.25, 55));
-                        dl->AddQuadFilled(qc, qr, sr, sc, mapview::CutFillCol((pC + pR + dC + dR) * 0.25, 55));
+                    if (v.Point(pm.x, pm.y + yOff, pm.z, &qc) && v.Point(C.x, C.y + yOff, C.z, &sc)) {   // the faint fill, each half its colour
+                        const ImU32 cL = mapview::CutFillCol((pL + pC + dL + dC) * 0.25, 55);
+                        const ImU32 cR = mapview::CutFillCol((pC + pR + dC + dR) * 0.25, 55);
+                        if (g_worldDepthBuild) {
+                            struct Pt { double x, y, z; };
+                            g_worldDepthBuild->Quad(Pt{pl.x, pl.y + yOff, pl.z}, Pt{pm.x, pm.y + yOff, pm.z}, Pt{C.x, C.y + yOff, C.z}, Pt{L.x, L.y + yOff, L.z}, ql, qc, sc, sl, cL);
+                            g_worldDepthBuild->Quad(Pt{pm.x, pm.y + yOff, pm.z}, Pt{pr.x, pr.y + yOff, pr.z}, Pt{R.x, R.y + yOff, R.z}, Pt{C.x, C.y + yOff, C.z}, qc, qr, sr, sc, cR);
+                        } else {
+                            dl->AddQuadFilled(ql, qc, sc, sl, cL);
+                            dl->AddQuadFilled(qc, qr, sr, sc, cR);
+                        }
                     }
                 }
-                const stake::P a0{pl.x, pl.z, pl.y}, a1{L.x, L.z, L.y}, b0{pr.x, pr.z, pr.y}, b1{R.x, R.z, R.y};
+                const stake::P a0{pl.x, pl.z, pl.y + yOff}, a1{L.x, L.z, L.y + yOff}, b0{pr.x, pr.z, pr.y + yOff}, b1{R.x, R.z, R.y + yOff};
                 Line3(dl, v, a0, a0.y, a1, a1.y, halo, 4 * k); Line3(dl, v, a0, a0.y, a1, a1.y, mapview::CutFillCol((pL + dL) * 0.5, 235), 2 * k);
                 Line3(dl, v, b0, b0.y, b1, b1.y, halo, 4 * k); Line3(dl, v, b0, b0.y, b1, b1.y, mapview::CutFillCol((pR + dR) * 0.5, 235), 2 * k);
             }
@@ -4055,8 +4150,8 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
             const bank::Edge& outE = c.turn > 0 ? R : L;
             const bank::Edge& at = std::fabs(q) > 1e-6 ? hiE : outE;
             ImVec2 sp; double dd;
-            if (!v.Point(at.x, at.y + 0.3, at.z, &sp, &dd) || dd > 60) return;
-            Font fo(fMono, kSmall); Label(dl, sp, BankCol(f, 255), word);
+            if (!v.Point(at.x, at.y + yOff + 0.3, at.z, &sp, &dd) || dd > 60) return;
+            Font fo(fMono, kSmall); LabelAt(dl, sp, at.x, at.y + yOff + 0.3, at.z, sp, BankCol(f, 255), word);
         };
         mark(c.sLevelIn, "level");
         mark(c.sLevelOut, "level");
@@ -4067,7 +4162,7 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         ImVec2 sc, sh; double dd;
         const double ox = c.turn > 0 ? tz : -tz, oz = c.turn > 0 ? -tx : tx;   // toward the outside: the high side
         const double peak = std::fabs(bank::Cross(bs, mid)) * 100;
-        if (!v.Point(x, y + 0.6, z, &sc, &dd) || dd > 90 || !v.Point(x + ox * half, y + 0.6 + peak / 100 * half, z + oz * half, &sh)) continue;
+        if (!v.Point(x, y + yOff + 0.6, z, &sc, &dd) || dd > 90 || !v.Point(x + ox * half, y + yOff + 0.6 + peak / 100 * half, z + oz * half, &sh)) continue;
         const bool right = sh.x >= sc.x;                       // which way the high side lies on screen
         const align::Bend* b = c.bend < al.bends.size() ? &al.bends[c.bend] : nullptr;
         char t[80];
@@ -4075,23 +4170,11 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
             snprintf(t, sizeof t, right ? "bank %g%%  R %.0f  high side ->" : "<- high side  bank %g%%  R %.0f", std::round(c.e * 1000) / 10, b ? b->R : c.R);
         else snprintf(t, sizeof t, right ? "bank %.1f%% of %g%% (short)  R %.0f  high side ->" : "<- high side  bank %.1f%% of %g%% (short)  R %.0f",
                       peak, std::round(c.e * 1000) / 10, b ? b->R : c.R);
-        Font fo(fMonoBold, kSmall); Label(dl, sc, BankCol(1, 255), t);
+        Font fo(fMonoBold, kSmall); LabelAt(dl, sc, x, y + yOff + 0.6, z, sc, BankCol(1, 255), t);
     }
 }
-static void DrawWorld(uintptr_t site, size_t selected) {
-    const size_t ns = g_design.Stakes();
-    if (!ns) return;
-    ImGuiIO& io = ImGui::GetIO();
-    View v; if (!MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v)) { g_worldNoCam = true; return; }
-    g_worldNoCam = false;
-    ULONGLONG now = GetTickCount64();
-    if (g_postGround.size() != ns || now - g_postAt > 250) {            // the ground under each stick, 4 times a second
-        g_postGround.assign(ns, NAN); g_postAt = now;
-        size_t i = 0;
-        for (auto& ft : g_design.f) for (auto& q : ft.pts) { float y; if (DtGround(site, float(q.x), float(q.z), &y)) g_postGround[i] = y; i++; }
-    }
+static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t selected, double yOff) {
     using namespace paper;
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();
     const float k = S();
     const ImU32 halo = IM_COL32(0, 0, 0, 170);
     size_t selF = SIZE_MAX;                                     // the selected stake's feature
@@ -4126,27 +4209,28 @@ static void DrawWorld(uintptr_t site, size_t selected) {
         // the design line, then a label for each leg: length and slope (rise over run, + uphill in stick order)
         for (size_t i = 0; i < legs; i++) {
             const auto& a = ft.pts[legE[i].first]; const auto& b = ft.pts[legE[i].second];
-            if (other) { Line3(dl, v, a, a.y, b, b.y, Col(edge, 0.5f), 3 * k); Line3(dl, v, a, a.y, b, b.y, Col(col, 0.55f), 1.5f * k); continue; }
-            Line3(dl, v, a, a.y, b, b.y, edge, 5 * k);
-            Line3(dl, v, a, a.y, b, b.y, col, 2.5f * k);
+            if (other) { Line3(dl, v, a, a.y + yOff, b, b.y + yOff, Col(edge, 0.5f), 3 * k); Line3(dl, v, a, a.y + yOff, b, b.y + yOff, Col(col, 0.55f), 1.5f * k); continue; }
+            Line3(dl, v, a, a.y + yOff, b, b.y + yOff, edge, 5 * k);
+            Line3(dl, v, a, a.y + yOff, b, b.y + yOff, col, 2.5f * k);
         }
         if (stake::Trimmed(ft) && g_detail != kStakes && !other)                  // a trimmed pad's inside edges, faint
-            for (auto& e : innerE) Line3(dl, v, ft.pts[e.first], ft.pts[e.first].y, ft.pts[e.second], ft.pts[e.second].y, Col(col, 0.45f), 1.5f * k);
+            for (auto& e : innerE) Line3(dl, v, ft.pts[e.first], ft.pts[e.first].y + yOff, ft.pts[e.second], ft.pts[e.second].y + yOff, Col(col, 0.45f), 1.5f * k);
         else if (ft.pad && rn < n && g_detail != kStakes && !other)                 // sticks inside a pad: the game's triangles, faint
             for (auto& t : ft.tri) for (int e = 0; e < 3; e++) {
                 const int i = t[e], j = t[(e + 1) % 3];
                 if (i < int(rn) && j < int(rn) && (j == (i + 1) % int(rn) || i == (j + 1) % int(rn))) continue;   // the outline
-                Line3(dl, v, ft.pts[i], ft.pts[i].y, ft.pts[j], ft.pts[j].y, Col(col, 0.45f), 1.5f * k);
+                Line3(dl, v, ft.pts[i], ft.pts[i].y + yOff, ft.pts[j], ft.pts[j].y + yOff, Col(col, 0.45f), 1.5f * k);
             }
-        if (!other) DrawPosts(dl, v, ft, base, n, selected, stickText, stickFull, g_detail == kFull ? 60 : 40);
+        if (!other) DrawPosts(dl, v, ft, base, n, selected, stickText, stickFull, g_detail == kFull ? 60 : 40, yOff);
         for (size_t i = 0; i < legs && legText; i++) {
             const auto& a = ft.pts[legE[i].first]; const auto& b = ft.pts[legE[i].second];
+            const double mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5 + yOff, mz = (a.z + b.z) * 0.5;
             ImVec2 s; double d;
-            if (!v.Point((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5, &s, &d) || d > (g_detail == kFull ? 90 : 40)) continue;
+            if (!v.Point(mx, my, mz, &s, &d) || d > (g_detail == kFull ? 90 : 40)) continue;
             double run = std::hypot(b.x - a.x, b.z - a.z), slope = run > 0.01 ? (b.y - a.y) / run * 100 : 0;
             const turn::Band band = turn::Classify(slope, g_grades);   // works / at your own risk / too steep
             char t[64]; snprintf(t, sizeof t, "%.1f m  %+.1f%%%s%s", run, slope, band == turn::Works ? "" : "  ", turn::BandShort(band));
-            Font f(fMono, kSmall); Label(dl, ImVec2(s.x, s.y + 4 * k), band == turn::Works ? IM_COL32(235, 235, 235, 255) : mapview::BandColWorld(band), t);
+            Font f(fMono, kSmall); LabelAt(dl, ImVec2(s.x, s.y + 4 * k), mx, my, mz, s, band == turn::Works ? IM_COL32(235, 235, 235, 255) : mapview::BandColWorld(band), t);
         }
         // the road's alignment: tangents and PC-PT arcs in yellow, numbered rings where the real road's sticks go
         // (filled once another colour's stick stands on one), and each bend's radius and state at its PI
@@ -4156,38 +4240,102 @@ static void DrawWorld(uintptr_t site, size_t selected) {
             const bool yel = ft.area == 2 || stake::Lower(ft.name).find("yellow") != std::string::npos;
             const ImU32 cc = yel ? IM_COL32(250, 250, 250, 230) : IM_COL32(255, 215, 30, 235);
             for (size_t i = 0; i + 1 < al->path.size(); i++)
-                Line3(dl, v, al->path[i], al->path[i].y, al->path[i + 1], al->path[i + 1].y, cc, 2.5f * k);
+                Line3(dl, v, al->path[i], al->path[i].y + yOff, al->path[i + 1], al->path[i + 1].y + yOff, cc, 2.5f * k);
             for (auto& r : al->rings) {
+                const double ry = r.p.y + yOff;
                 ImVec2 sp; double dd;
-                if (!v.Point(r.p.x, r.p.y, r.p.z, &sp, &dd) || dd > (g_detail == kFull ? 150 : 60)) continue;
+                if (!v.Point(r.p.x, ry, r.p.z, &sp, &dd) || dd > (g_detail == kFull ? 150 : 60)) continue;
                 bool taken = false;
                 for (auto& of : g_design.f) if (&of != &ft) for (auto& q : of.pts) if (std::hypot(q.x - r.p.x, q.z - r.p.z) < 0.3) taken = true;
                 dl->AddCircle(sp, 6 * k, halo, 16, 3.5f * k);
                 if (taken) dl->AddCircleFilled(sp, 5 * k, cc, 16); else dl->AddCircle(sp, 6 * k, cc, 16, 2 * k);
+                TagWorld(r.p.x, ry, r.p.z, sp);
                 if (!ringText || dd > (g_detail == kFull ? 60 : 25)) continue;
                 char t[48];
                 if (curveText) snprintf(t, sizeof t, "%d%s%s  %.2f", r.num, r.tag.empty() ? "" : " ", r.tag.c_str(), r.p.y);
                 else snprintf(t, sizeof t, "%d  %.2f", r.num, r.p.y);   // another colour's ring: number and height to set
-                Font f(fMono, kSmall); Label(dl, ImVec2(sp.x, sp.y + 8 * k), cc, t);
+                Font f(fMono, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y + 8 * k), r.p.x, ry, r.p.z, sp, cc, t);
             }
             const size_t ai = size_t(al - g_align.data());
-            if (ai < g_bank.size()) DrawBank(dl, v, site, g_bank[ai], *al, curveText);   // the road's edges, its banks
+            if (ai < g_bank.size()) {
+                DrawBank(dl, v, site, g_bank[ai], *al, curveText, yOff);   // the road's edges, its banks
+                // Proposed vertical grade-break transitions: smoothed centreline curve in cyan with end ticks
+                const bank::Surface& bs = g_bank[ai];
+                const ImU32 vcol = IM_COL32(45, 225, 225, 235);
+                for (const auto& gb : bs.grades) {
+                    const double s0 = std::max(bs.roadStart, gb.station - gb.half);
+                    const double s1 = std::min(bs.roadEnd, gb.station + gb.half);
+                    if (s1 - s0 < 0.05) continue;
+                    const int segs = std::clamp(int(std::ceil((s1 - s0) / 0.5)), 4, 48);
+                    double px = 0, pz = 0, py = 0; bool haveP = false;
+                    for (int kseg = 0; kseg <= segs; kseg++) {
+                        const double st = s0 + (s1 - s0) * kseg / segs;
+                        double x, z, y, tx, tz;
+                        if (!bank::At(bs, st, &x, &z, &y, &tx, &tz)) continue;
+                        y += yOff;
+                        if (haveP) {
+                            Line3(dl, v, {px, pz, py}, py, {x, z, y}, y, halo, 5 * k);
+                            Line3(dl, v, {px, pz, py}, py, {x, z, y}, y, vcol, 2.5f * k);
+                        }
+                        if (kseg == 0 || kseg == segs) {
+                            Line3(dl, v, {x, z, y}, y - 0.15, {x, z, y}, y + 0.35, halo, 4 * k);
+                            Line3(dl, v, {x, z, y}, y - 0.15, {x, z, y}, y + 0.35, vcol, 2 * k);
+                        }
+                        px = x; pz = z; py = y; haveP = true;
+                    }
+                    if (curveText) {
+                        double mx, mz, my, mtx, mtz; ImVec2 sp; double dd;
+                        if (bank::At(bs, gb.station, &mx, &mz, &my, &mtx, &mtz) &&
+                            v.Point(mx, my + yOff + 0.45, mz, &sp, &dd) && dd <= 90) {
+                            char t[40]; snprintf(t, sizeof t, "V-trans %.1f m", 2 * gb.half);
+                            Font f(fMonoBold, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y - 12 * k), mx, my + yOff + 0.45, mz, sp, vcol, t);
+                        }
+                    }
+                }
+            }
             for (auto& b : al->bends) {
                 if (b.st == align::Straight || !curveText) continue;
+                const double py = b.pi.y + yOff;
                 ImVec2 sp; double dd;
-                if (!v.Point(b.pi.x, b.pi.y, b.pi.z, &sp, &dd) || dd > 120) continue;
+                if (!v.Point(b.pi.x, py, b.pi.z, &sp, &dd) || dd > 120) continue;
                 const bool tight = (b.st == align::Ok || b.st == align::Reduced) && turn::TooTight(g_vehicle, b.R);   // the design vehicle can't drive it
                 const ImU32 sc = b.st == align::Ok && !tight ? IM_COL32(90, 220, 100, 255) : b.st == align::Reduced && !tight ? IM_COL32(255, 165, 40, 255) : IM_COL32(255, 90, 80, 255);
                 char t[64];
                 if (b.st == align::Ok || b.st == align::Reduced) snprintf(t, sizeof t, "%.0f\xC2\xB0  R %.1f  L %.1f", b.delta * 180 / align::kPi, b.R, b.L);
                 else snprintf(t, sizeof t, "%.0f\xC2\xB0  no curve", b.delta * 180 / align::kPi);
                 if (tight) snprintf(t + strlen(t), sizeof t - strlen(t), "  < R min %.1f", turn::MinRadius(g_vehicle));
-                { Font f(fMonoBold, kSmall); Label(dl, ImVec2(sp.x, sp.y + 10 * k), sc, t); }
-                if (!b.note.empty() && dd < (g_detail == kFull ? 60 : 30)) { Font f(fMono, kSmall); Label(dl, ImVec2(sp.x, sp.y + 27 * k), sc, b.note.c_str()); }
+                { Font f(fMonoBold, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y + 10 * k), b.pi.x, py, b.pi.z, sp, sc, t); }
+                if (!b.note.empty() && dd < (g_detail == kFull ? 60 : 30)) { Font f(fMono, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y + 27 * k), b.pi.x, py, b.pi.z, sp, sc, b.note.c_str()); }
             }
         }
     }
     dl->ChannelsMerge(); g_lblOn = false;
+}
+static void DrawWorld(uintptr_t site, size_t selected) {
+    const size_t ns = g_design.Stakes();
+    if (!ns) { worlddepth::Publish(); return; }
+    ImGuiIO& io = ImGui::GetIO();
+    View v; if (!MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v)) { g_worldNoCam = true; worlddepth::Publish(); return; }
+    g_worldNoCam = false;
+    ULONGLONG now = GetTickCount64();
+    if (g_postGround.size() != ns || now - g_postAt > 250) {            // the ground under each stick, 4 times a second
+        g_postGround.assign(ns, NAN); g_postAt = now;
+        size_t i = 0;
+        for (auto& ft : g_design.f) for (auto& q : ft.pts) { float y; if (DtGround(site, float(q.x), float(q.z), &y)) g_postGround[i] = y; i++; }
+    }
+    const double yOff = worlddepth::ActiveGradeOffset(ml, site);
+    if (g_worldDepth && worlddepth::ready.load()) {
+        const uintptr_t state = g_live && g_areas ? g_areas - 0x1610 : site;
+        worlddepth::Builder builder(v.e, state, io.DisplaySize);
+        g_worldDepthBuild = &builder;
+        DrawWorldScene(&builder.list, v, site, selected, yOff);
+        g_worldDepthBuild = nullptr;
+        if (builder.Finish()) return;
+        worlddepth::Publish();
+    } else {
+        worlddepth::Publish();
+    }
+    DrawWorldScene(ImGui::GetBackgroundDrawList(), v, site, selected, yOff);
 }
 
 // every key of the mod, as the player's settings have them now
@@ -4554,7 +4702,7 @@ static settings_spec::Values SettingsSnapshot() {
     v.roadCurves = g_curves; v.curveRadius = g_curveR; v.curveStickSpacing = g_curveSpacing;
     v.bladesFollowCurves = g_follow; v.bankPercent = g_bankPct; v.bankMaxPercent = g_eMax;
     v.gradeRadius = g_gradeRadius; v.gradeLength = g_gradeLength;
-    v.designSpeedKmh = g_speed; v.bankRunoffM = g_bankRunoff; v.bankRunoffOnTangent = g_bankTan;
+    v.designSpeedKmh = g_speed; v.bankRunoffM = g_bankRunoff; v.bankRunoffOnTangent = g_bankTan; v.bankAutoTransition = g_bankAutoTrans;
     v.cutSlope = g_cutSlope; v.fillSlope = g_fillSlope; v.slopeReachM = g_slopeReach; v.padMaxEdgeM = g_padMaxEdge;
     v.gradeOkPercent = g_grades.okPct; v.gradeMaxPercent = g_grades.maxPct;
     v.designVehicle = g_vehiclePick.empty() ? SettingStr("design vehicle") : g_vehiclePick;
@@ -4578,7 +4726,8 @@ static void MapEdit(const mapview::MapEvent& e) {
     if (e.kind == mapview::MapEvent::Select) { g_stake = e.stake; return; }
     if (e.kind == mapview::MapEvent::Folder) { PrepareFolders(); OpenFolder(OutputRoot()); return; }
     if (e.kind == mapview::MapEvent::Export) { ExportDesign(); return; }
-    if (e.kind == mapview::MapEvent::ImportScan) { ScanImports(); return; }
+    if (e.kind == mapview::MapEvent::ImportScan) { ScanImports(e.area != 0); return; }
+    if (e.kind == mapview::MapEvent::ImportFolder) { PrepareFolders(); OpenFolder(e.area != 0 ? ShareDir() : ImportDir()); return; }
     if (e.kind == mapview::MapEvent::Import) { ImportPick(e.stake); return; }
     if (e.kind == mapview::MapEvent::Vehicle) {          // the preset button beside VEHICLE: the other sizes stay
         if (e.area < 0 || e.area >= turn::kPresets) return;
@@ -4690,7 +4839,7 @@ static void MapEdit(const mapview::MapEvent& e) {
         }
         else if (e.kind == mapview::MapEvent::SetBank) {
             double pct;
-            if (!mapview::ParseZeroToThirty(e.value.c_str(), pct)) { Say("Bank: enter a number from 0 to 30%%"); return; }
+            if (!mapview::ParseZeroToThirty(e.value.c_str(), pct)) { Say("Bank: enter a number from 0 to 84%% (up to 40 deg)"); return; }
             EditBendBank(f[0].feature, f[0].point, 0, pct);
         } else EditBendBank(f[0].feature, f[0].point, e.x > 0 ? 1 : -1);
         return;
@@ -4771,7 +4920,44 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         SyncNames();                                       // the design manager's names: this save's
         for (int i = 0; i < 8; i++) in.names[i] = g_names[i].c_str();
         in.banks = &g_bank; in.roadWidth = g_roadWidth;   // banked curves: edges in plan, the superelevation diagram
+        {                                                  // secondary survey / site status moved off the HUD slip
+            auto& sv = in.survey;
+            sv.valid = true;
+            static uint64_t lastOurs = 0; static ULONGLONG lastAns = 0;
+            const uint64_t ours = blade::g_ours.load(std::memory_order_relaxed); const ULONGLONG nowMs = GetTickCount64();
+            if (ours != lastOurs) { lastOurs = ours; lastAns = nowMs; }
+            sv.followState = g_followState == kFollowOn ? 1 : g_followState == kFollowNoLive ? 2 : g_followState == kFollowNoBuild ? 3 : g_followState == kFollowNoCurve ? 4 : 0;
+            sv.followHolding = g_followState == kFollowOn && nowMs - lastAns < 1500;
+            sv.followRoads = g_followN;
+            if (g_world && h.design && g_worldNoCam) { sv.worldMode = "no camera yet"; sv.worldNoCam = true; }
+            else if (g_world && h.design) {
+                static const char* const wm[] = {"focus", "everything", "stakes", "lines"};
+                static char worldModeBuf[48];
+                snprintf(worldModeBuf, sizeof worldModeBuf, "%s (%s)", wm[g_detail & 3], (g_worldDepth && worlddepth::ready.load()) ? "depth" : "see-through");
+                sv.worldMode = worldModeBuf;
+            }
+            else if (!g_world) sv.worldMode = "off";
+            sv.egCapturing = h.job; sv.egProg = h.egProg; sv.egLoading = h.egLoading;
+            sv.egCover = h.egCover; sv.egW = h.egW; sv.egD = h.egD; sv.egDate = h.egDate;
+            sv.bend = h.bend; sv.bendState = h.bendState;
+            sv.bendA = h.bendA; sv.bendB = h.bendB; sv.bendNote = h.bendNote;
+            sv.bendBank = h.bendBank; sv.bendBankNote = h.bendBankNote; sv.bendBankWarn = h.bendBankWarn;
+            sv.hasGameDiff = h.gameH && h.here && std::fabs(h.gameHv - h.hereDesign) >= 0.01;
+            sv.gameHv = h.gameHv; sv.modHv = h.hereDesign;
+            sv.features = h.features; sv.mostInFeature = h.mostInFeature;
+            sv.designErr = h.designErr;
+            sv.vol = h.vol; sv.volProg = h.volProg; sv.volStale = h.volStale;
+            sv.volUnit = VolUnit(); sv.volScale = g_yd3 ? 1.30795062 : 1.0;
+            sv.origCut = h.cut; sv.origFill = h.fill;
+            if (h.vol == 2) {
+                const auto& c = g_volCurrent.Result().total;
+                sv.remCut = c.cut; sv.remFill = c.fill; sv.completePct = c.Completion(); sv.missingPct = c.MissingPercent();
+            }
+            sv.volFeatOn = h.volFeatOn; sv.volFeat = h.volFeat; sv.fcut = h.fcut; sv.ffill = h.ffill;
+            sv.volMissing = h.volMissing; sv.volClipped = h.volClipped; sv.slopeReach = g_slopeReach;
+        }
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
+        if (h.msg[0] && GetTickCount64() < h.msgUntil) in.notice = h.msg;
         in.now = (long long)std::time(nullptr);
         static char kExp[32], kImp[32], kUndo[32]; static std::string folder;
         if (!ml->KeyName(MOD, "undo edit", kUndo, sizeof kUndo)) kUndo[0] = 0;   // every frame: the map skips its own Ctrl+Z when they match
@@ -4788,6 +4974,21 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             folder = OutputRoot();
             in.keyExport = kExp; in.keyImport = kImp; in.folder = folder.c_str();
         }
+        static char typingTarget[32] = "";
+        if (h.typing) {                                    // Num5 manual height entry: shown inside map mode too
+            in.typing = true;
+            in.typed = h.typed;
+            in.typingCursor = ((GetTickCount64() / 500) % 2) != 0;
+            if (g_typeArea >= 0 && g_typeArea < 8 && g_typeN > 0)
+                snprintf(typingTarget, sizeof typingTarget, "%s %d", stake::kStickCol[g_typeArea], g_typeN);
+            else
+                snprintf(typingTarget, sizeof typingTarget, "%s", h.stakeSel ? h.stakeName : "");
+            in.typingTarget = typingTarget;
+        }
+        in.keyName = [](const char* name) -> std::string {
+            char b[64] = "";
+            return (ml && ml->KeyName && ml->KeyName(MOD, name, b, sizeof b) > 0 && b[0]) ? std::string(b) : std::string("none");
+        };
         in.exact = ProposedHeight;                         // curved roads banked, else the game's own surface
         in.surface = &g_proj.d; in.surfaceSig = g_projSig;
         in.cutSlope = g_cutSlope; in.fillSlope = g_fillSlope; in.slopeReach = g_slopeReach;
@@ -4990,10 +5191,22 @@ static void FirstPerson(uintptr_t site) {
     const bool clear = ml->KeyPressed(MOD, "clear target") != 0 || ml->KeyPressed(MOD, "clear target alternate") != 0;
     View v;
     std::vector<fpselect::Candidate> candidates;
+    auto stakeVisY = [&](size_t idx, const stake::P& q) -> double {
+        double y = q.y;
+        float g = (idx < g_postGround.size()) ? g_postGround[idx] : NAN;
+        if (!std::isfinite(g)) DtGround(site, float(q.x), float(q.z), &g);
+        if (std::isfinite(g)) y = std::max(y, double(g) + 0.35);
+        return y;
+    };
     if (enabled && MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v)) {
         std::vector<fpselect::Point> points;
-        for (const auto& ft : g_design.f) if (ft.area >= 0)
-            for (const auto& q : ft.pts) points.push_back({{ft.area, q.id}, {q.x, q.y, q.z}});
+        size_t idx = 0;
+        for (const auto& ft : g_design.f) {
+            for (const auto& q : ft.pts) {
+                if (ft.area >= 0) points.push_back({{ft.area, q.id}, {q.x, stakeVisY(idx, q), q.z}});
+                ++idx;
+            }
+        }
         candidates = fpselect::Targets(points, {v.e[0],v.e[1],v.e[2]}, {v.f[0],v.f[1],v.f[2]}, 0.12);
     }
     // g_fpLastForward is the aim when the target was last chosen, not last frame's aim (R2 #14).
@@ -5070,8 +5283,12 @@ static void FirstPerson(uintptr_t site) {
     }
     if (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Cancel || (!enabled && g_fpOpen)) { g_fpOpen = false; MapMouse(); }
     if (enabled && g_fpTarget.area >= 0 && !g_fpOpen) {
-        for (const auto& ft : g_design.f) for (const auto& q : ft.pts) if (ft.area == g_fpTarget.area && q.id == g_fpTarget.id) {
-            ImVec2 pt; if (v.Point(q.x,q.y,q.z,&pt)) { auto* dl = ImGui::GetForegroundDrawList(); dl->AddCircle(pt, 12, IM_COL32(255,230,60,255), 24, 3); }
+        size_t idx = 0;
+        for (const auto& ft : g_design.f) for (const auto& q : ft.pts) {
+            if (ft.area == g_fpTarget.area && q.id == g_fpTarget.id) {
+                ImVec2 pt; if (v.Point(q.x, stakeVisY(idx, q), q.z, &pt)) { auto* dl = ImGui::GetForegroundDrawList(); dl->AddCircle(pt, 12, IM_COL32(255,230,60,255), 24, 3); }
+            }
+            ++idx;
         }
     }
     if (g_fpOpen) {
@@ -5098,6 +5315,7 @@ static void FirstPerson(uintptr_t site) {
 
 static void OnFrameBody(uintptr_t site, double* drawStart);
 static void OnFrame(uintptr_t site) {
+    if (!site) worlddepth::Publish();
 #ifdef SURVEY_DEPTH_PROBE
     if (!site) depthprobe::Publish();
 #endif
@@ -5147,6 +5365,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         static bool f8 = false;
         const bool down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
         if (down && !f8) {
+            ml->Log(MOD, "world depth F8: setting=%d pipeline=%d draws=%u live=%d world=%d offset=%.3f", int(g_worldDepth),
+                    int(worlddepth::ready.load()), worlddepth::draws.load(), int(g_live), int(g_world), worlddepth::ActiveGradeOffset(ml, site));
 #ifdef SURVEY_DEPTH_PROBE
             ml->Log(MOD, "depth probe F8: pipeline=%d draws=%u live=%d world=%d", int(depthprobe::ready.load()),
                     depthprobe::draws.load(), int(g_live), int(g_world));
@@ -5168,10 +5388,26 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         }
         f8 = down;
     }
-    if (ml->KeyPressed(MOD, "show in world")) { g_world = !g_world; Say("Design in the world: %s", g_world ? "on" : "off"); }
+    if (ml->KeyPressed(MOD, "show in world")) {
+        if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) {
+            g_worldDepth = !g_worldDepth;
+            if (!g_world) g_world = true;
+            if (ml->SetSetting) {
+                const char* val = g_worldDepth ? "on" : "off";
+                if (ml->SetSetting(MOD, "world depth", val) == 1) g_worldDepthSetting = val;
+            }
+            if (g_worldDepth && !worlddepth::ready.load()) Say("World overlay: depth-tested requested (active on supported build; using see-through)");
+            else Say("World overlay: %s", g_worldDepth ? "depth-tested (hidden behind vehicles and ground)" : "see-through");
+        } else {
+            g_world = !g_world;
+            if (!g_world) worlddepth::Publish();
+            Say("Design in the world: %s", g_world ? "on" : "off");
+        }
+    }
     if (ml->KeyPressed(MOD, "world detail")) { g_detail = (g_detail + 1) % kDetails; if (!g_world) g_world = true; Say("World: %s", kDetailName[g_detail]); }
     Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
     bool drawOverlay = g_world && h.design;
+    if (!drawOverlay) worlddepth::Publish();
 #ifdef SURVEY_DEPTH_PROBE
     depthprobe::Segment probe;
     if (drawOverlay && h.stakeSel && g_live && g_areas && depthprobe::ready)
@@ -5219,8 +5455,12 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                             ImGuiCond_Always, ImVec2(right ? 1.0f : 0.0f, bottom ? 1.0f : 0.0f));
     ImGui::SetNextWindowSize(ImVec2(270 * k, 0));
     ImGui::SetNextWindowBgAlpha(0);
-    const ImGuiWindowFlags fl = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
-                                ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus;
+    CURSORINFO ci{}; ci.cbSize = sizeof ci;
+    const bool cursorFree = g_mapOpen || (GetCursorInfo(&ci) && (ci.flags & CURSOR_SHOWING) != 0);
+    ImGuiWindowFlags fl = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoNav |
+                          ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus;
+    if (!cursorFree) fl |= ImGuiWindowFlags_NoInputs;
+    static bool s_slipExtra = false;
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14 * k, 10 * k));
     if (ImGui::Begin("##survey_design_hud", nullptr, fl)) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -5251,26 +5491,50 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         else snprintf(v, sizeof v, "move to read");
         Row(dl, "HEADING", v);
         Compass(dl, h.heading, h.headingOk);
-        Rule();
-        if (g_followState != kFollowOff) { FollowBox(dl); Rule(); }
+        // S&D Contour Tracking indicator: green = On/Following, orange = Off/Not in effect, red = On but blade cannot maintain contour plane
+        {
+            Rule();
+            const uint64_t nowMs = GetTickCount64();
+            const bool followOn = g_followState == kFollowOn;
+            const uint64_t offSince = blade::g_holdOffSince.load(std::memory_order_relaxed);
+            const uint64_t offAt = blade::g_holdOffAt.load(std::memory_order_relaxed);
+            const uint64_t activeAt = blade::g_holdActiveAt.load(std::memory_order_relaxed);
+            const bool offPlane = followOn && offSince > 0 && nowMs - activeAt < 750 && nowMs - offAt < 500 && nowMs - offSince >= 250;
+            const ImU32 dotCol = !followOn ? IM_COL32(215, 125, 25, 255)
+                               : offPlane  ? kRed
+                                           : IM_COL32(40, 145, 55, 255);
+            const char* stateTxt = !followOn ? "OFF" : offPlane ? "OFF PLANE" : "ON";
+            const ImVec2 p = ImGui::GetCursorScreenPos();
+            const float r = 5.0f * k;
+            const float rowH = std::max(16 * k, ImGui::GetTextLineHeight());
+            dl->AddCircleFilled(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, dotCol, 20);
+            dl->AddCircle(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, Col(kInk, 0.45f), 20, Px(1.0f));
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + r * 2 + 7 * k);
+            { Font f(fBold, kSmall); ImGui::TextUnformatted("S&D Contour Tracking"); }
+            ImGui::SameLine();
+            {
+                Font f(fMonoBold, kSmall);
+                const float tw = ImGui::CalcTextSize(stateTxt).x;
+                const float rx = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x - tw;
+                if (rx > ImGui::GetCursorScreenPos().x + 4 * k) ImGui::SetCursorScreenPos(ImVec2(rx, p.y));
+                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(dotCol), "%s", stateTxt);
+            }
+            if (offPlane) {
+                const double errM = double(blade::g_holdErrMm.load(std::memory_order_relaxed)) / 1000.0;
+                char warn[64]; snprintf(warn, sizeof warn, "Blade %.2f m off contour plane", errM);
+                SlipNote(warn);
+            }
+        }
+        // Keep the HUD slip compact: main top position/heading plus brief point info, expandable extra point info, and active transient feedback.
+        // Secondary details (original ground, volumes, world overlay) live in Map > Survey.
         if (h.design) {
+            Rule();
             { Font f(fBlack, kCaps); ImGui::TextUnformatted("STAKEOUT"); }
             if (h.stakeSel) Row(dl, "STAKE", h.stakeName); else Row(dl, "STAKE", "none", kMuted);
-            if (h.bend) {
-                const ImU32 sc = h.bendState == align::Ok ? IM_COL32(40, 120, 50, 255) : h.bendState == align::Reduced ? IM_COL32(190, 110, 20, 255) : kRed;
-                Row(dl, "BEND", h.bendA, sc);
-                Row(dl, "T / L", h.bendB, sc);
-                if (h.bendBank[0]) { Row(dl, "BANK", h.bendBank, IM_COL32(190, 90, 20, 255)); if (h.bendBankNote[0]) SlipNote(h.bendBankNote); if (h.bendBankWarn[0]) SlipNote(h.bendBankWarn); }
-            }
-            if (h.bendNote[0]) SlipNote(h.bendNote);
             if (h.typing) {
                 char t[40]; snprintf(t, sizeof t, "%s%s", h.typed, (GetTickCount64() / 500) % 2 ? "_" : " ");
                 Row(dl, "SET HEIGHT", t, kRed);
                 SlipNote("Numpad: type the height, Num+ makes it negative, Num- deletes, Enter sets it, Num* cancels.");
-            }
-            if (h.features > 8 || h.mostInFeature > 256) {
-                char w[128]; snprintf(w, sizeof w, "%zu features, up to %zu stakes in one: over the game's 8 colours / 256 sticks a colour; import in stages (--only)", h.features, h.mostInFeature);
-                SlipNote(w);
             }
             if (h.stakeSel) {                                    // the way to the selected stake and its height
                 ToStake(dl, h);
@@ -5287,58 +5551,50 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 else snprintf(v, sizeof v, "%.1f%% up %s", h.bankQ, Point(float(h.bankUp)));
                 Row(dl, "CROSS", v, IM_COL32(190, 90, 20, 255));
             }
-            if (h.gameH && h.here && std::fabs(h.gameHv - h.hereDesign) >= 0.01) {
-                // where the mod's own surface model differs from the game's (pads of 4+ corners, road corners)
-                snprintf(v, sizeof v, "%.3f / %.3f", h.gameHv, h.hereDesign); Row(dl, "GAME / MOD", v, IM_COL32(120, 60, 160, 255));
-            }
-            Rule();
-        } else if (h.designErr[0]) { SlipNote(h.designErr); Rule(); }
-        if (h.job) {
-            snprintf(v, sizeof v, "%.0f %%", h.egProg * 100);
-            Gauge("CAPTURING", h.egProg, v, Col(kRed, 0.75f), 110);
-        } else if (h.egCover >= 0) {
-            snprintf(v, sizeof v, "%.0fx%.0f m %.0f%%", h.egW, h.egD, h.egCover * 100);   // short: the label must fit
-            Row(dl, "ORIGINAL", v);
-            if (h.egDate[0]) Row(dl, "CAPTURED", h.egDate);
-        } else if (h.egLoading) Row(dl, "ORIGINAL", "reading...", kMuted);
-        else Row(dl, "ORIGINAL", "not captured", kMuted);
-        if (h.writing) Row(dl, "WRITING", "...", kRed);
-        if (h.vol) {
-            Rule();
-            if (h.vol == 1) { snprintf(v, sizeof v, "%.0f %%", h.volProg * 100); Gauge("VOLUMES", h.volProg, v, Col(kRed, 0.75f), 110); }
-            if (g_volDetail) {
-                snprintf(v, sizeof v, "%.0f %s", VolU(h.cut), VolUnit()); Row(dl, "ORIGINAL CUT", v, kRed);
-                snprintf(v, sizeof v, "%.0f %s", VolU(h.fill), VolUnit()); Row(dl, "ORIGINAL FILL", v, IM_COL32(40, 80, 160, 255));
-                const double net = h.cut - h.fill;
-                snprintf(v, sizeof v, "%+.0f %s %s", VolU(net), VolUnit(), net > 0.5 ? "spare" : net < -0.5 ? "short" : "");
-                Row(dl, "ORIGINAL NET", v);
-                if (h.vol == 2) { const auto& c = g_volCurrent.Result().total; snprintf(v, sizeof v, "cut %.0f fill %.0f %s", VolU(c.cut), VolU(c.fill), VolUnit()); Row(dl, "REMAINING", v); snprintf(v, sizeof v, "%.1f %% within tolerance (missing %.1f %%)", c.Completion(), c.MissingPercent()); Row(dl, "COMPLETE", v); }
-                if (h.volFeatOn) { snprintf(v, sizeof v, "cut %.0f  fill %.0f %s", VolU(h.fcut), VolU(h.ffill), VolUnit()); Row(dl, h.volFeat, v); }
-                if (h.volMissing) { char w[96]; snprintf(w, sizeof w, "%zu cells had no ground reading (off the map?)", h.volMissing); SlipNote(w); }
-                if (h.volClipped) { char w[96]; snprintf(w, sizeof w, "side slopes cut off at %g m (%zu cells): more earthwork past that", g_slopeReach, h.volClipped); SlipNote(w); }
-                if (h.volStale) SlipNote("Sticks changed since: press volumes again to re-measure.");
-            } else {                                             // the summary: what is left to do, or the original totals until then
-                const bool now = h.vol == 2;                     // REMAINING is known: what is left; else the original totals
-                const double cut = now ? g_volCurrent.Result().total.cut : h.cut, fill = now ? g_volCurrent.Result().total.fill : h.fill;
-                snprintf(v, sizeof v, "%.0f %s", VolU(cut), VolUnit()); Row(dl, now ? "CUT LEFT" : "CUT", v, kRed);
-                snprintf(v, sizeof v, "%.0f %s", VolU(fill), VolUnit()); Row(dl, now ? "FILL LEFT" : "FILL", v, IM_COL32(40, 80, 160, 255));
-                if (now) {
-                    const auto& c = g_volCurrent.Result().total;
-                    if (c.MissingPercent() >= 0.05) snprintf(v, sizeof v, "%.1f %% (%.1f %% missing)", c.Completion(), c.MissingPercent());
-                    else snprintf(v, sizeof v, "%.1f %%", c.Completion());
-                    Row(dl, "COMPLETE", v);
+            // Toggleable extra point info section (click when cursor is free)
+            const bool hasExtra = h.stakeSel || (h.here && h.hereOn[0]) || h.bend;
+            if (hasExtra) {
+                ImGui::Dummy(ImVec2(1, 2 * k));
+                const char* exLab = s_slipExtra ? "[-] LESS POINT INFO##slipex" : "[+] MORE POINT INFO##slipex";
+                if (paper::Button(exLab, ImVec2(ImGui::GetContentRegionAvail().x, 0), s_slipExtra, kSmall, std::floor(20 * k)))
+                    s_slipExtra = !s_slipExtra;
+                if (s_slipExtra) {
+                    if (h.stakeSel) {
+                        snprintf(v, sizeof v, "%.2f", h.sx + h.e0); Row(dl, "PT E", v);
+                        snprintf(v, sizeof v, "%.2f", -h.sz + h.n0); Row(dl, "PT N", v);
+                    }
+                    if (h.here && h.hereOn[0]) Row(dl, "ON", h.hereOn);
+                    if (h.bend) {
+                        const ImU32 bc = h.bendState == 1 ? IM_COL32(40, 120, 50, 255) : h.bendState == 2 ? IM_COL32(190, 90, 20, 255) : kRed;
+                        if (h.bendA[0]) Row(dl, "BEND", h.bendA, bc);
+                        if (h.bendB[0]) Row(dl, "CURVE", h.bendB);
+                        if (h.bendBank[0]) Row(dl, "BANK", h.bendBank, IM_COL32(190, 90, 20, 255));
+                        if (h.bendBankNote[0]) SlipNote(h.bendBankNote);
+                        if (h.bendBankWarn[0]) SlipNote(h.bendBankWarn);
+                        if (h.bendNote[0]) SlipNote(h.bendNote);
+                    }
+                    if (h.gameH && h.here && std::fabs(h.gameHv - h.hereDesign) >= 0.01) {
+                        snprintf(v, sizeof v, "%.3f / %.3f", h.gameHv, h.hereDesign);
+                        Row(dl, "GAME / MOD", v, IM_COL32(120, 60, 160, 255));
+                    }
                 }
-                if (h.volStale) SlipNote("Sticks changed: press volumes again to re-measure.");
-                char key[64] = {}; ml->KeyName(MOD, "volumes", key, sizeof key);
-                char w[96]; snprintf(w, sizeof w, "Shift+%s: every volume row", key[0] ? key : "volumes"); SlipNote(w);
+            }
+        } else if (h.designErr[0]) { Rule(); SlipNote(h.designErr); }
+        if (h.job || h.writing || h.vol == 1) {
+            Rule();
+            if (h.job) {
+                snprintf(v, sizeof v, "%.0f %%", h.egProg * 100);
+                Gauge("CAPTURING", h.egProg, v, Col(kRed, 0.75f), 110);
+            }
+            if (h.writing) Row(dl, "WRITING", "...", kRed);
+            if (h.vol == 1) {
+                snprintf(v, sizeof v, "%.0f %%", h.volProg * 100);
+                Gauge("VOLUMES", h.volProg, v, Col(kRed, 0.75f), 110);
             }
         }
 #ifdef SURVEY_DEPTH_PROBE
-        if (probe.state) Row(dl, "WORLD", "depth test");
-        else
+        if (probe.state) { Rule(); Row(dl, "WORLD", "depth test"); }
 #endif
-        if (g_world && h.design && g_worldNoCam) Row(dl, "WORLD", "no camera yet", kRed);
-        else if (g_world && h.design) { static const char* const m[] = {"focus", "everything", "stakes", "lines"}; Row(dl, "WORLD", m[g_detail & 3]); }
         if (h.msg[0] && GetTickCount64() < h.msgUntil) { Rule(); SlipNote(h.msg); }
     }
     ImGui::End();
@@ -5353,6 +5609,8 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
     bool ground = DtGameInit(ml, MOD);
 #ifdef SURVEY_DEPTH_PROBE
     ml->Log(MOD, "depth probe: %s", depthprobe::Install(ml, MOD) ? "hooks installed" : "unsupported build or hook failure, using ImGui");
+#else
+    ml->Log(MOD, "world depth: %s", worlddepth::Install(ml, MOD) ? "hooks installed" : "unsupported build or hook failure, using see-through");
 #endif
     gfn::Init(ml, MOD);
     mpown::g_paths.file = [] {                               // per save, as the bend radii ("" until the log names the site)
