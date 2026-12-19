@@ -49,7 +49,7 @@ what = "Nexus images tab, main image and header (docs/images/hero_main.jpg, head
 
 [[review]]
 id   = "github-release"
-what = "GitHub Release text = the CHANGELOG section; both zips attached"
+what = "Review the GitHub draft against CHANGELOG and both ZIP names before publication."
 
 # ---------------------------------------------------------------------------------------------------------------
 # Pictures. Every image in docs/images needs an entry.

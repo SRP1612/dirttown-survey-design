@@ -1,95 +1,208 @@
-"""Cut a release, only through the release gate:  release.bat   (or python -I dev\\release.py)
-
-  1. turns the repo's git hooks on (a tag push re-runs the gate, so a hand-made tag can't skip it)
-  2. runs dev/release_gate.py in full; stops unless it says READY
-  3. asks, then tags vX.Y.Z on HEAD and pushes main and the tag
-  4. writes dist/release-notes-X.Y.Z.md (the CHANGELOG section) and makes the GitHub Release with both zips
-     (needs the GitHub CLI 'gh'; without it, it prints the steps to do it on the website)
-  5. asks, then updates Nexus (dev/nexus.py publish): both zips as new file versions, the mod version, the
-     changelog, the page text from dev/nexus/description.bbcode. Needs a Nexus API key (see dev/nexus.py); without
-     one it prints the command to run later. Pictures stay a manual step.
-"""
+"""Survey and Design releases. Default: offline plan. See dev/RELEASING.md."""
 from __future__ import annotations
 
 import argparse
+import http.client
+import json
+import os
+from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
-from pathlib import Path
+import tempfile
 
-REPO = Path(__file__).resolve().parent.parent
-
-
-def run(*cmd: str, check: bool = True) -> subprocess.CompletedProcess:
-    print("> " + " ".join(cmd))
-    r = subprocess.run(cmd, cwd=REPO)
-    if check and r.returncode:
-        sys.exit(f"release stopped: '{' '.join(cmd)}' failed")
-    return r
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "dev"))
+import release_gate as gate
+import release_packet as packet
+import release_policy as policy
 
 
-def out(*cmd: str) -> str:
-    return subprocess.run(cmd, cwd=REPO, capture_output=True, text=True).stdout.strip()
+def run(*args):
+    subprocess.run(args, cwd=REPO, check=True)
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--yes", action="store_true", help="don't ask before tagging and pushing")
-    ap.add_argument("--github-only", action="store_true", help="skip all Nexus requests, including the dry run")
-    a = ap.parse_args()
+def confirm(question):
+    return input(question + " [y/N] ").strip().lower() == "y"
 
-    m = re.search(r'^\s*version\s*=\s*"([^"]+)"', (REPO / "mod" / "mod.toml").read_text(encoding="utf-8"), re.M)
-    version = m.group(1)
-    tag = f"v{version}"
 
-    if out("git", "config", "core.hooksPath") != "dev/hooks":
+def check(plan, partial=False):
+    cmd = [sys.executable, "-I", "dev/release_gate.py", "--version", plan.version]
+    if partial:
+        cmd += ["--no-dist", "--no-tests"]
+    result = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    report = result.stdout + result.stderr
+    print(report)
+    packet.save(plan.folder, "release-report.md", "# " + ("Preflight" if partial else "Full gate") + "\n\n~~~\n" + report + "\n~~~")
+    return result.returncode
+
+
+def verify_github(plan):
+    policy.require_tag(plan.version)
+    tag = "v" + plan.version
+    refs = policy.git("ls-remote", "--tags", "origin", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}")
+    if policy.git("rev-parse", "HEAD") not in [row.split()[0] for row in refs.splitlines()]:
+        raise ValueError("Remote tag does not point to this commit")
+    raw = subprocess.check_output(["gh", "release", "view", tag, "--json", "isDraft,isPrerelease,url"], cwd=REPO)
+    release = json.loads(raw)
+    if release["isDraft"] or release["isPrerelease"] or release["url"].lower() != f"{packet.GITHUB}/releases/tag/{tag}".lower():
+        raise ValueError("Expected a published GitHub release in this repository")
+    with tempfile.TemporaryDirectory() as tmp:
+        for archive in plan.archives:
+            run("gh", "release", "download", tag, "--pattern", archive.name, "--dir", tmp)
+        if policy.checksums([Path(tmp) / p.name for p in plan.archives]) != policy.checksums(plan.archives):
+            raise ValueError("GitHub download checksum mismatch")
+    print("Verified GitHub tag and both downloads.")
+    return release["url"]
+
+
+def verify(plan):
+    url = verify_github(plan)
+    lines = [url, *policy.checksums(plan.archives)]
+    if plan.nexus_base:
+        print("Check both Nexus downloads after scanning, description, gallery, changelog and staging labels.")
+        print(*policy.checksums(plan.archives), sep="\n")
+        if not confirm(f"Did you verify Nexus {plan.version}, including both downloaded checksums?"):
+            raise ValueError("Nexus verification remains open")
+        lines.append(f"Nexus mod 397 {plan.version} verified by operator")
+    packet.save(plan.folder, "verified.md", "# Verified downloads\n\n" + packet.bullets(lines))
+    print("Downloads verified. Review the Discord draft, then run release.bat discord --send or post it manually.")
+
+
+def publish(plan, args):
+    tag = "v" + plan.version
+    notes = plan.folder / "publishing/github-release.md"
+    if not shutil.which("gh"):
+        raise ValueError("Install and authenticate gh before publication. No tag created.")
+    run("gh", "auth", "status")
+    hooks = subprocess.run(["git", "config", "--get", "core.hooksPath"], cwd=REPO, capture_output=True, text=True)
+    if hooks.stdout.strip() not in ("", "dev/hooks"):
+        raise ValueError("Existing custom hooks configured. Integrate dev/hooks/pre-push before release.")
+    repo_url = policy.git("remote", "get-url", "--push", "origin").lower().removesuffix(".git")
+    if repo_url not in (packet.GITHUB.lower(), packet.GITHUB.lower().replace("https://github.com/", "git@github.com:")):
+        raise ValueError("Check the origin push destination against the GitHub release link")
+    if not args.yes and not confirm(f"Publish {tag} on GitHub from main?"):
+        return 1
+    if not hooks.stdout.strip():
         run("git", "config", "core.hooksPath", "dev/hooks")
-
-    print(f"\n== Release gate for {version} ==")
-    if subprocess.run([sys.executable, "-I", str(REPO / "dev" / "release_gate.py")], cwd=REPO).returncode:
-        print(f"\nNo release: the gate did not pass. Fix what it lists and run this again.")
-        return 1
-
-    if out("git", "ls-remote", "--tags", "origin", f"refs/tags/{tag}"):
-        sys.exit(f"{tag} is already on GitHub: bump the version for a new release")
-    if not a.yes and input(f"\nTag {tag} on HEAD and publish it? [y/N] ").strip().lower() != "y":
-        print("Nothing done.")
-        return 1
-
-    if not out("git", "tag", "--list", tag):
-        run("git", "tag", "-a", tag, "-m", f"Survey and Design {version}")
-    run("git", "push", "origin", "HEAD:main")
-    if run("git", "push", "origin", tag, check=False).returncode:   # the pre-push hook runs the gate again
-        run("git", "tag", "-d", tag, check=False)
-        sys.exit("release stopped: the tag push was refused; the local tag was removed")
-
-    text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    sec = re.search(rf"^## {re.escape(version)}(?=\s|$).*?\n(.*?)(?=^## |\Z)", text, re.S | re.M)
-    notes = REPO / "dist" / f"release-notes-{version}.md"
-    notes.write_text(sec.group(1).strip() + "\n", encoding="utf-8")
-    zips = [str(REPO / "dist" / f"survey_design-{version}.zip"), str(REPO / "dist" / f"survey_design-tools-{version}.zip")]
-    if shutil.which("gh"):
-        run("gh", "release", "create", tag, *zips, "--title", f"Survey and Design {version}", "--notes-file", str(notes))
-    else:
-        print(f"\nGitHub CLI not found. On GitHub: Releases > Draft a new release > tag {tag}, paste\n"
-              f"  {notes}\nand attach\n  " + "\n  ".join(zips))
-    if a.github_only:
-        print("GitHub only. Nexus unchanged.")
-        return 0
-    nexus = [sys.executable, "-I", str(REPO / "dev" / "nexus.py")]
-    later = "python -I dev\\nexus.py publish"
-    print(f"\n== Nexus (mod 397) ==")
-    if subprocess.run([*nexus, "publish", "--dry-run"], cwd=REPO).returncode:
-        print(f"Nexus not updated. Fix the above (API key: see dev\\nexus.py), then run: {later}")
-        return 0
-    if a.yes or input("\nUpload to Nexus and update its page as shown? [y/N] ").strip().lower() == "y":
-        if subprocess.run([*nexus, "publish"], cwd=REPO).returncode:
-            print(f"Nexus update stopped part way. Run again (done steps are skipped): {later}")
-    else:
-        print(f"Nexus not updated. Later: {later}")
+    if not policy.git("tag", "--list", tag):
+        run("git", "tag", "-a", tag, "-m", f"Survey and Design {plan.version}")
+    policy.require_tag(plan.version)
+    run("git", "push", "--atomic", "origin", "HEAD:main", f"refs/tags/{tag}")
+    # A push can succeed before gh fails. Never replace an existing release or re-upload changed assets.
+    if subprocess.run(["gh", "release", "view", tag], cwd=REPO, stdout=subprocess.DEVNULL).returncode:
+        run("gh", "release", "create", tag, "--verify-tag", *map(str, plan.archives),
+            "--title", f"Survey and Design {plan.version}", "--notes-file", str(notes))
+    verify_github(plan)
+    if plan.nexus_base and not args.github_only:
+        cmd = [sys.executable, "-I", "dev/nexus.py", "publish"]
+        print("For manual upload use the reviewed ZIPs and", plan.folder / "publishing", flush=True)
+        run(*cmd, "--dry-run")
+        if not args.yes and not confirm("Update Nexus files, changelog and page as shown?"):
+            print("Nexus pending. Resume with publish or complete the manual upload.")
+            return 1
+        run(*cmd)
+    elif plan.nexus_base:
+        print("Nexus deferred. Complete the manual upload before verification.")
+    print("Next: release.bat verify after all targeted downloads are available. Discord has not been sent.")
     return 0
 
 
+def send_discord(plan, message):
+    policy.require_tag(plan.version)
+    proof = plan.folder / "verified.md"
+    receipt = plan.folder / "discord-receipt.txt"
+    if not proof.exists() or receipt.exists():
+        raise ValueError("Run verify first and check for an existing Discord receipt before attempting delivery.")
+    evidence = proof.read_text("utf-8")
+    if not all(s in evidence for s in policy.checksums(plan.archives)) or (plan.nexus_base and "Nexus mod 397" not in evidence):
+        raise ValueError("Verification does not cover this release. Run verify again.")
+    url = os.environ.get("SURVEY_DESIGN_DISCORD_WEBHOOK", "").strip()
+    match = re.fullmatch(r"https://discord\.com(/api(?:/v[0-9]+)?/webhooks/[0-9]+/[A-Za-z0-9._-]+)", url)
+    if not match:
+        raise ValueError("Set SURVEY_DESIGN_DISCORD_WEBHOOK to a Discord channel webhook outside the repo.")
+    if not confirm("Verified the downloads and destination, and checked this message has not already been posted? Send now?"):
+        return 1
+    payload = json.dumps({"content": message, "allowed_mentions": {"parse": []}}).encode()
+    conn = http.client.HTTPSConnection("discord.com", timeout=20)
+    with receipt.open("x", encoding="utf-8") as f:
+        f.write("Delivery unconfirmed. Check the channel before retrying.\n")
+    try:
+        conn.request("POST", match[1] + "?wait=true", payload, {"Content-Type": "application/json"})
+        response = conn.getresponse()
+        if response.status != 200:
+            raise ValueError("Webhook request failed")
+        message_id = json.loads(response.read())["id"]
+    except (OSError, ValueError, KeyError, http.client.HTTPException):
+        raise ValueError("Delivery unconfirmed. Inspect the channel and local receipt before retrying.") from None
+    finally:
+        conn.close()
+    receipt.write_text(f"Discord message {message_id}\n", encoding="utf-8")
+    print("Posted Discord update", message_id)
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("command", nargs="?", default="plan",
+                    choices=["plan", "playtest", "prepare", "build", "preview", "check", "publish", "verify", "discord"])
+    ap.add_argument("kind", nargs="?", choices=policy.KINDS, help="plan only: suggest a version without editing files")
+    ap.add_argument("--feature", help="playtest only: match a case ID or text")
+    modes = ap.add_mutually_exclusive_group()
+    for mode in packet.MODES:
+        if mode != "playtest":
+            modes.add_argument("--" + mode, dest="mode", action="store_const", const=mode)
+    ap.add_argument("--github-only", action="store_true", help="publish only: defer a planned Nexus upload")
+    ap.add_argument("--yes", action="store_true", help="publish only: approve GitHub and targeted Nexus writes")
+    ap.add_argument("--send", action="store_true", help="discord only: request a separate interactive confirmation")
+    args = ap.parse_args()
+    cmd = args.command
+    # Preserve the previous release.bat --github-only / --yes entry points.
+    if (args.yes or args.github_only) and cmd == "plan" and "plan" not in sys.argv[1:]:
+        cmd = "publish"
+    if ((args.kind and cmd != "plan") or ((args.mode or args.feature) and cmd != "playtest")
+            or (args.send and cmd != "discord") or ((args.yes or args.github_only) and cmd != "publish")):
+        ap.error("Options do not match the command. See --help.")
+    if cmd == "plan":
+        base = max(policy.tags(), key=policy.parts, default="0.0.0")
+        current = gate.toml_version(gate.read("mod/mod.toml"))
+        print(f"Working version {current}")
+        print(f"Latest local release v{base}. Fetch tags before freezing a release.")
+        for kind in ([args.kind] if args.kind else policy.KINDS):
+            print(f"{kind:7} {policy.bump(base, kind)}   GitHub" + (" + Nexus" if kind in ("major", "minor") else ""))
+        return 0
+    plan = policy.load()
+    print(f"{plan.version} {plan.kind} | GitHub" + (f" + Nexus since {plan.nexus_base}" if plan.nexus_base else " only"))
+    if cmd == "build":
+        if policy.git("tag", "--list", "v" + plan.version):
+            raise ValueError("Refusing to replace archives for a tagged version")
+        run("cmd", "/d", "/c", r"mod\build.bat")
+        run("cmd", "/d", "/c", r".\package.bat")
+        packet.generate(plan)
+        print("Built both ZIPs. Test these exact files before sign-off.", plan.folder)
+        return 0
+    if cmd == "verify":
+        verify(plan)
+        return 0
+    if cmd == "playtest":
+        packet.generate(plan, args.mode or "playtest", args.feature, testing_only=True)
+        print(plan.folder / "testing")
+        return 0
+    if cmd in ("discord", "preview"):
+        message = packet.publishing(plan)
+        print(plan.folder / "publishing", "\n\n" + message)
+        return send_discord(plan, message) if args.send else 0
+    packet.generate(plan)
+    print(plan.folder, flush=True)
+    result = check(plan, partial=cmd == "prepare")
+    if result or cmd != "publish":
+        return result
+    return publish(plan, args)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.CalledProcessError, EOFError) as exc:
+        sys.exit(f"Release stopped: {exc}")

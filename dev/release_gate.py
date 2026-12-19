@@ -16,12 +16,14 @@ It fails (exit 1) when anything a player sees is out of step with the release:
                 (CHANGELOG words), or taken on another game build, must be re-taken or ticked as still right
   in-game test  you choose: the items in dev/TESTING.md's "## Release <version> check" (and any ids on its
                 "Gate:" line) must be ticked [x] or waived by you ([-] ... waived: <why>); the rest never blocks
-  nexus         dev/nexus/description.bbcode (the Nexus page text release.bat pushes) renders, its BBCode tags
+  nexus         for Nexus releases dev/nexus/description.bbcode renders, its BBCode tags
                 balance, its GitHub links resolve, it has none of the stale_words in dev/nexus.toml
+  findings      unresolved bugs need verification or a permitted deferral in dev/releases/<version>.toml
+  launch        major releases need evidence or an explicit owner waiver for every launch review
   sign-off      dev/signoff/<version>.md (written by this script) records reviews or explicit waivers for the docs,
                 the Nexus page and the flagged pictures
   dist          the zips exist, hold this version and are newer than the docs (skip with --no-dist)
-  tests         tools/tests (Python) and mod/tests/run_tests.bat pass (skip with --no-tests)
+  tests         Python tools, release tests and mod/tests/run_tests.bat pass (skip with --no-tests)
   git           clean working tree, on main; a tag vX.Y.Z, if it exists, is HEAD
 
 Warnings (stale "(new)" notes, TODOs, unused pictures, planned shots) are printed but only fail with --strict.
@@ -39,6 +41,9 @@ import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "dev"))
+import release_policy as policy
+
 CFG_PATH = REPO / "dev" / "release_gate.toml"
 SIGNOFF_DIR = REPO / "dev" / "signoff"
 IMG_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
@@ -180,15 +185,7 @@ def md_table_rows(text: str) -> list[list[str]]:
 
 
 def changelog_sections(text: str) -> list[tuple[str, str, list[str]]]:
-    """[(version, heading rest, lines)] in file order."""
-    out: list[tuple[str, str, list[str]]] = []
-    for line in text.splitlines():
-        m = re.match(rf"^##\s+({VERSION_RE})\s*(.*)$", line)
-        if m:
-            out.append((m.group(1), m.group(2), []))
-        elif out:
-            out[-1][2].append(line)
-    return out
+    return policy.sections(text)
 
 
 # ---------------------------------------------------------------------------------------------------- sign-off
@@ -199,9 +196,9 @@ def parse_signoff(path: Path) -> tuple[str | None, dict[str, bool], str]:
     """(game build in its header, {id: ticked}, the free notes after '## Notes')."""
     text = path.read_text(encoding="utf-8")
     m = re.search(r"Game build:\s*`?([0-9a-f]{12})", text)
-    ticks = {mm.group(2): bool(mm.group(1)) for mm in map(SIGN_RE.match, text.splitlines()) if mm}
-    notes = text.split("\n## Notes", 1)[1] if "\n## Notes" in text else "\n\n"
-    return (m.group(1) if m else None), ticks, notes
+    body, _, notes = text.partition("\n## Notes")
+    ticks = {mm.group(2): bool(mm.group(1)) for mm in map(SIGN_RE.match, body.splitlines()) if mm}
+    return (m.group(1) if m else None), ticks, notes or "\n\n"
 
 
 def past_signoffs(before: str) -> list[tuple[str, str | None, dict[str, bool]]]:
@@ -214,16 +211,19 @@ def past_signoffs(before: str) -> list[tuple[str, str | None, dict[str, bool]]]:
 
 
 def write_signoff(version: str, build: str, groups: list[tuple[str, list[tuple[str, str]]]],
-                  test_record: list[str] | None = None) -> tuple[Path, int, int]:
+                  test_record: list[str] | None = None, *, report: Report | None = None) -> tuple[Path, int, int]:
     path = SIGNOFF_DIR / f"{version}.md"
     old_ticks: dict[str, bool] = {}
     waivers: dict[str, str] = {}
+    evidence: dict[str, str] = {}
+    pending_launch = []
     notes = "\n\n"
     if path.exists():
         _, old_ticks, notes = parse_signoff(path)
         # Waivers apply only to this version. Never count them as prior picture reviews.
         body = path.read_text(encoding="utf-8").split("\n## Notes", 1)[0]
         waivers = dict(re.findall(r"^- \[-\] `([^`\n]+)` .*? waived:[ \t]*(\S.*)$", body, re.M))
+        evidence = dict(re.findall(r"^- \[[ xX]\] `(launch:[^`\n]+)` .*? evidence:[ \t]*(\S.*)$", body, re.M))
     lines = [f"# Release {version} sign-off", "",
              f"Game build: `{build}`. Written by `dev/release_gate.py`; it keeps your ticks when it runs again.",
              "Use `[x]` after review or `[-]` with `waived: <reason>` for an owner-approved exception.", ""]
@@ -232,16 +232,29 @@ def write_signoff(version: str, build: str, groups: list[tuple[str, list[tuple[s
         if not items:
             continue
         lines += [f"## {title}", ""]
+        if any(key.startswith("launch:") for key, _ in items):
+            lines += ["For each `[x]`, append `evidence:` and a file, link or session ID on the same line.", ""]
         for item_id, text in items:
             t = old_ticks.get(item_id, False)
             total += 1
             reason = waivers.get(item_id)
+            if item_id.startswith("launch:") and not reason:
+                ref = evidence.get(item_id, "").strip()
+                if ref.casefold() in {"", "-", "tbd", "todo", "pending", "<reference>"}:
+                    t = False
+                else:
+                    text += f" evidence: {ref}"
+                if not t:
+                    pending_launch.append(item_id)
             done += bool(t or reason)
             if reason:
                 lines.append(f"- [-] `{item_id}` {text} waived: {reason}")
             else:
                 lines.append(f"- [{'x' if t else ' '}] `{item_id}` {text}")
         lines.append("")
+    if report is not None and pending_launch:
+        fail(report.section("Sign-off for major launch"),
+             "Review with evidence or explicitly waive: " + ", ".join(pending_launch))
     if test_record:
         lines += ["## In-game tests that gated this release (from dev/TESTING.md, for the record)", "", *test_record, ""]
     lines.append("## Notes" + notes.rstrip() + "\n")
@@ -262,8 +275,16 @@ def check_versions(rep: Report, want: str | None) -> tuple[str, list]:
     found["kModVersion (survey_design.cpp)"] = m.group(1) if m else "missing"
     m = re.search(rf"(?:Latest release|Release build) ({VERSION_RE})", read("README.md"))
     found["README release version"] = m.group(1) if m else "missing"
+    m = re.search(rf"^# Survey and Design ({VERSION_RE}): keys", read("docs/KEYS.md"))
+    found["KEYS.md heading"] = m.group(1) if m else "missing"
+    if "**Development preview.**" in read("docs/GUIDE.md"):
+        fail(items, "Retire the GUIDE.md development preview notice when finalizing the release")
     m = re.search(rf"\(version `({VERSION_RE})`", read("docs/GUIDE.md"))
     found["GUIDE.md intro '(version ...)'"] = m.group(1) if m else "missing"
+    m = re.search(rf"Survey and Design ({VERSION_RE})<", read("docs/index.html"))
+    found["showcase"] = m.group(1) if m else "missing"
+    if f'<strong>{v}</strong>' not in read("docs/GUIDE.html"):
+        fail(items, "Regenerate docs/GUIDE.html using docs/build_manual.py")
     secs = changelog_sections(read("CHANGELOG.md"))
     found["CHANGELOG.md first section"] = secs[0][0] if secs else "missing"
     for where, got in found.items():
@@ -272,7 +293,7 @@ def check_versions(rep: Report, want: str | None) -> tuple[str, list]:
     ok(items, f"{v} everywhere" if all(g == v for g in found.values()) else "")
     if secs and secs[0][0] == v:
         rest = secs[0][1]
-        if "main only" in rest.lower() or not re.search(r"\(\d{4}-\d{2}-\d{2}\)", rest):
+        if not policy.dated(rest):
             fail(items, f"CHANGELOG heading '## {v} {rest}' is not a release heading: want '## {v} (YYYY-MM-DD)'")
         if not any(l.strip() for l in secs[0][2]):
             fail(items, f"CHANGELOG section {v} is empty")
@@ -489,6 +510,38 @@ TEST_ID = r"[A-Z]+(?:\d+[A-Z]*)?(?:-[A-Za-z0-9]+)+|[A-Z]+\d+"
 TEST_ITEM_RE = re.compile(rf"^\s*-\s*\[([^\]]*)\]\s*({TEST_ID})\.?\s+(.*)$")
 
 
+def selected_tests(version, items):
+    text = read("dev/TESTING.md")
+    sections = re.findall(rf"^## Release {re.escape(version)} check\b.*?(?=^## |\Z)", text, re.S | re.M)
+    if not sections:
+        fail(items, f"no '## Release {version} check' section: add it and list the items that gate this release")
+        return {}, []
+    if len(sections) != 1:
+        fail(items, f"Duplicate checklist headings for {version}")
+    sec = sections[0]
+    for line in sec.splitlines():
+        if re.match(r"^\s*[-*]\s+\[", line) and not TEST_ITEM_RE.match(line):
+            fail(items, f"Malformed release check: {line[:90]}")
+    all_items = {mm.group(2): mm for mm in map(TEST_ITEM_RE.match, text.splitlines()) if mm}
+    own = {mm.group(2): mm for mm in map(TEST_ITEM_RE.match, sec.splitlines()) if mm}
+    if sum(bool(TEST_ITEM_RE.match(line)) for line in sec.splitlines()) != len(own):
+        fail(items, "Duplicate test IDs in this release")
+    all_items.update(own)   # ids like R0 repeat in each release's section: this release's own ones count
+    chosen = list(own)
+    for g in re.findall(r"^[ \t]*Gate:[ \t]*(.*)$", sec, re.M | re.I):
+        for key in re.split(r"[,\s]+", g.strip()):
+            if not re.fullmatch(TEST_ID, key):
+                fail(items, f"Invalid test ID on Gate line: {key!r}")
+            elif key not in chosen:
+                chosen.append(key)
+    for key in chosen:
+        if key not in all_items:
+            fail(items, f"{key}: no such item in dev/TESTING.md")
+    if not chosen:
+        fail(items, f"'## Release {version} check' names no items: list them, or a 'Gate:' line")
+    return all_items, chosen
+
+
 def check_testing(rep: Report, version: str) -> list[str]:
     """You decide what gates. Only these gate a release:
       - every checklist item inside '## Release <version> check' in dev/TESTING.md
@@ -496,25 +549,11 @@ def check_testing(rep: Report, version: str) -> list[str]:
     Each must be ticked [x], or waived [-] with a reason after 'waived:' (your call; it goes into the sign-off record).
     Everything else in TESTING.md is listed for information and never blocks."""
     items = rep.section("In-game release check (dev/TESTING.md, the items you chose)")
-    text = read("dev/TESTING.md")
-    m = re.search(rf"^## Release {re.escape(version)} check.*?(?=^## |\Z)", text, re.S | re.M)
-    if not m:
-        fail(items, f"no '## Release {version} check' section: add it and list the items that gate this release")
-        return []
-    sec = m.group(0)
-    all_items = {mm.group(2): mm for mm in map(TEST_ITEM_RE.match, text.splitlines()) if mm}
-    own = {mm.group(2): mm for mm in map(TEST_ITEM_RE.match, sec.splitlines()) if mm}
-    all_items.update(own)   # ids like R0 repeat in each release's section: this release's own ones count
-    chosen = list(own)
-    for g in re.findall(r"^\s*Gate:\s*(.+)$", sec, re.M | re.I):
-        chosen += [i for i in re.findall(rf"\b(?:{TEST_ID})\b", g) if i not in chosen]
-    if not chosen:
-        fail(items, f"'## Release {version} check' names no items: list them, or a 'Gate:' line")
+    all_items, chosen = selected_tests(version, items)
     record, passed = [], 0
     for i in chosen:
         mm = all_items.get(i)
         if not mm:
-            fail(items, f"{i}: no such item in dev/TESTING.md")
             continue
         mark, rest = mm.group(1).strip().lower(), mm.group(3)
         if mark == "x":
@@ -561,6 +600,23 @@ def check_dist(rep: Report, version: str) -> None:
             zv = toml_version(zf.read(MZ + "mod.toml").decode("utf-8", "replace"))
             if zv != version:
                 fail(items, f"{z.name}: its mod.toml says {zv}")
+        if MZ + "mod.toml" in names and zf.read(MZ + "mod.toml") != (REPO / "mod/mod.toml").read_bytes():
+            fail(items, "Packaged manifest differs from the working tree")
+        dll = REPO / "mod/build/survey_design.dll"
+        if MZ + "survey_design.dll" in names:
+            data = zf.read(MZ + "survey_design.dll")
+            if not dll.exists() or dll.read_bytes() != data or version.encode() + b"\0" not in data:
+                fail(items, "Packaged DLL differs from the build or lacks the candidate version")
+            elif any(p.stat().st_mtime > dll.stat().st_mtime + 1 for p in (REPO / "mod/src").glob("*") if p.is_file()):
+                fail(items, "Mod sources changed after build. Rebuild and repackage.")
+    if tz.exists():
+        with zipfile.ZipFile(tz) as tools:
+            for src in (REPO / "tools").glob("*.py"):
+                if "tools/" + src.name not in tools.namelist() or tools.read("tools/" + src.name) != src.read_bytes():
+                    fail(items, f"Missing or stale tool: {src.name}")
+            for doc in ("tools/README.txt", "LICENSE"):
+                if doc not in tools.namelist():
+                    fail(items, f"Missing {doc} in tools archive")
     zt = z.stat().st_mtime
     for doc in ("docs/GUIDE.md", "docs/KEYS.md", "README.md", "CHANGELOG.md", "mod/mod.toml"):
         if (REPO / doc).stat().st_mtime > zt + 1:
@@ -577,26 +633,31 @@ def check_tests(rep: Report) -> None:
                        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode:
         fail(items, "tools/tests failed:\n         " + "\n         ".join((r.stdout + r.stderr).strip().splitlines()[-8:]))
+    dev = subprocess.run([sys.executable, "-I", "-m", "unittest", "discover", "-s", "dev", "-p", "test_release*.py"],
+                         cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if dev.returncode:
+        fail(items, "Release tests failed: " + dev.stderr[-1000:])
     if sys.platform == "win32":
         r = subprocess.run(["cmd", "/c", str(REPO / "mod" / "tests" / "run_tests.bat")], cwd=REPO,
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode:
             fail(items, "mod/tests/run_tests.bat failed:\n         " + "\n         ".join((r.stdout + r.stderr).strip().splitlines()[-8:]))
     else:
-        warn(items, "mod/tests/run_tests.bat needs Windows: not run")
+        fail(items, "mod/tests/run_tests.bat needs Windows: not run")
     ok(items)
 
 
 def check_git(rep: Report, version: str) -> None:
     items = rep.section("Git")
-    dirty = [l for l in git("status", "--porcelain").splitlines() if not l[3:].startswith("dev/signoff/")]
+    dirty = [l for l in git("status", "--porcelain", "--untracked-files=all", check=True).splitlines()
+             if l[3:] != f"dev/signoff/{version}.md"]
     if dirty:
         fail(items, f"{len(dirty)} uncommitted change(s), e.g. {dirty[0][3:]}")
-    if git("status", "--porcelain", "--", f"dev/signoff/{version}.md"):
-        warn(items, f"commit dev/signoff/{version}.md with the release (it records what was checked)")
+    if git("status", "--porcelain", "--", f"dev/signoff/{version}.md", check=True):
+        fail(rep.section("Sign-off commit"), f"commit dev/signoff/{version}.md with the release (it records what was checked)")
     br = git("rev-parse", "--abbrev-ref", "HEAD")
     if br != "main":
-        warn(items, f"on branch {br}, releases are cut from main")
+        fail(items, f"on branch {br}, releases are cut from main")
     tag = git("rev-parse", "-q", "--verify", f"refs/tags/v{version}^{{commit}}")
     if tag and tag != git("rev-parse", "HEAD"):
         fail(items, f"tag v{version} already exists on another commit")
@@ -605,11 +666,8 @@ def check_git(rep: Report, version: str) -> None:
 
 def check_nexus(rep: Report, version: str) -> None:
     """The Nexus page text in the repo (dev/nexus/description.bbcode), which release.bat pushes: offline checks."""
-    import importlib.util
+    import nexus
     items = rep.section("Nexus page text (dev/nexus)")
-    spec = importlib.util.spec_from_file_location("nexus", REPO / "dev" / "nexus.py")
-    nexus = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(nexus)
     for problem in nexus.cmd_check(nexus.load_cfg(), version):
         fail(items, problem)
     try:
@@ -631,35 +689,66 @@ def main() -> int:
     cfg = tomllib.loads(CFG_PATH.read_text(encoding="utf-8"))
     rep = Report()
     version, secs = check_versions(rep, a.version)
+    try:
+        plan = policy.load(version)
+        policy.notes(read("CHANGELOG.md"), version)
+    except (ValueError, KeyError, subprocess.CalledProcessError) as e:
+        print(f"BLOCKED: {e}")
+        return 1
+    findings = rep.section("Release findings")
+    for error in policy.finding_errors(plan.findings):
+        fail(findings, error)
     check_game_loader(rep, cfg)
     check_keys_settings(rep)
     used = check_links(rep, cfg)
     check_wording(rep, cfg, version, secs)
     flagged = check_images(rep, cfg, version, secs, used)
-    check_nexus(rep, version)
+    if plan.nexus_base:
+        check_nexus(rep, version)
     test_record = check_testing(rep, version)
     if not a.no_dist:
-        check_dist(rep, version)
+        try:
+            check_dist(rep, version)
+        except (OSError, zipfile.BadZipFile) as e:
+            fail(rep.section("Archive integrity"), str(e))
     if not a.no_tests:
         check_tests(rep)
-    check_git(rep, version)
-
-    reviews = [(f"review:{r['id']}", r["what"]) for r in cfg.get("review", [])]
+    launch = plan.launch_reviews()
+    reviews = [(f"review:{r['id']}", r["what"]) for r in cfg.get("review", [])
+               if r["id"] not in launch and (plan.nexus_base or not r["id"].startswith("nexus-"))]
+    if plan.kind == "hotfix":
+        reviews = [r for r in reviews if r[0] not in ("review:showcase", "review:tools-readme")]
+    reviews += [(f"review:{key}", what) for key, what in plan.reviews()]
+    if all(p.is_file() for p in plan.archives):
+        sums = policy.checksums(plan.archives)
+        fingerprint = "-".join(line[:12] for line in sums)
+        reviews.append((f"review:archives-{fingerprint}", "Confirm packaged checks and evidence cover these exact ZIPs."))
+        test_record += ["", "## Reviewed archives (SHA-256)", "", *["- " + line for line in sums]]
     path, done, total = write_signoff(version, cfg["game_build"], [
+        ("Major launch", [(f"launch:{key}", text) for key, text in launch.items()]),
         ("Read through before release", reviews),
         ("Pictures that may be out of date", flagged),
-    ], test_record)
+    ], test_record, report=rep)
+    check_git(rep, version)
     items = rep.section(f"Sign-off ({path.relative_to(REPO).as_posix()})")
     if done < total:
         fail(items, f"{total - done} of {total} reviews outstanding: review or explicitly waive each one")
     ok(items)
 
-    print(f"Release gate for {version}\n")
+    print(f"Release gate for {version} ({plan.kind}, GitHub" + (" + Nexus" if plan.nexus_base else " only") + ")\n")
     rep.print()
     fails, warns = rep.count("fail"), rep.count("warn")
     blocked = fails or (a.strict and warns)
     print(f"\n{fails} failure(s), {warns} warning(s){' (strict: warnings fail)' if a.strict and warns else ''}.")
-    print(f"NOT READY: fix the above before tagging v{version}." if blocked else f"READY to tag v{version}.")
+    if blocked:
+        hard = any(lv == "fail" and not name.startswith(("In-game release check", "Sign-off"))
+                   for name, rows in rep.sections for lv, _ in rows)
+        state = "BLOCKED" if hard else "REVIEW REQUIRED"
+        print(f"{state}: fix the above before tagging v{version}.")
+    elif a.no_dist or a.no_tests:
+        print("Partial checks passed. Full gate still required.")
+    else:
+        print(f"READY to tag v{version}.")
     return 1 if blocked else 0
 
 

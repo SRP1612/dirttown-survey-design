@@ -7,12 +7,34 @@ Before you start: Num Lock on; load a site with some grade sticks (`stakeout fro
 `<game folder>\mod_configs\survey_design.ini`).
 
 Ticks record the build tested. An empty box includes partial results and discrepancies. Older branch notes describe
-the original test plan. See Done for build `5c25db8fe242`. For current runs use the Num. key card and configured keys.
+the original test plan. See Done for build `5c25db8fe242`. For current runs use the Ctrl+K key card and configured keys.
 Since 0.9.1, plain Num0 in older undo steps means Ctrl+Z by default. Redo is Ctrl+Y (also Ctrl+Shift+Z in the
 focused map). Ctrl+Num0 still deletes. Right-click a legend name to open its menu, then choose Lock or Unlock.
 Per-save files: bend radii, banks, loops, ramps, colour locks and group owners live in
 `mod_configs\survey_design\site_data\<site>\<save>_*.txt` (`unsaved_*` for a new game before its first save;
 up to 0.8.0 they were in `mods\survey_design\sites\`).
+
+## Release 1.0.0.0 check
+
+Candidate scope. Add one numbered case per new behaviour. MAN items are player-only.
+Run `release.bat playtest` to regenerate the [operator prompts](RELEASING.md).
+
+- [ ] KEYS-1. On foot, compare KEYS with configured bindings. On defaults Ctrl+K opens and closes the key card. Check that the old binding does not also toggle it.
+- [ ] MAP-1. In the map, start a new road on an unused colour. Cancel with the displayed cancel binding. Verify no draft remains, the game is not paused and no extra stick was planted.
+- [ ] MAP-2. Select a demo stick and enter an exact height in the right panel. Compare the map and slip, then undo. Verify the bottom toolbar and hovering hints remain readable near the bottom edge.
+- [ ] MAP-3. Toggle World and HUD using the bottom toolbar, compare with their configured shortcuts, then restore both. Check one action per click.
+- [ ] PATH-1. On a disposable road, enable Manual path. Drag an interior stick past a neighbour and verify the original connections stay intact. Compare with game auto-pathing on a separate demo road.
+- [ ] PATH-2. With a separate same-colour branch, use Connect to join a trunk stick. Inspect the junction and confirm the unrelated legs retain their order. Test Unlink and Relink on a demo stick.
+- [ ] PAD-1. Choose an unused colour in NEW PAD. Preview a two-corner pad at 0 and 90 degrees. Check the clockwise orientation. Finish and compare the legend count for the colour and the site total.
+- [ ] ROAD-WIDTH-1. On a disposable road with three or more legs and a bend, set WHOLE ROAD WIDTH to 8 m in Properties. Check each leg, then extend the road and check the new leg inherits 8 m.
+- [ ] ROAD-WIDTH-2. Set WIDTH TO a single neighbour to 5 m. Check the other legs remain 8 m, Varies appears and the drawn edges taper at the join.
+- [ ] ROAD-WIDTH-3. Set the whole road to 6 m. Undo once to restore mixed widths, redo to restore 6 m. Verify the selected IDs and both adjacent widths after each action.
+- [ ] ROAD-WIDTH-4. Try 26 m on one leg. Verify the 25 m cap. Try 0.5 m and verify the narrow-road warning. Restore the original value.
+- [ ] GRADE-1. On foot, raise the radial grade break length on a short leg. Verify it stops at the usable transition length and repeated input cannot exceed it.
+- [ ] MAN-1. Run IT-1 in dev/TESTING.md for vehicle entry, Ctrl+T, native hold release, switching vehicles and OFF PLANE. Compare STD and native behaviour.
+- [ ] MAN-2. Compare a clean install and upgrade from 0.9.3.3 with customized bindings on copies. Verify site data, per-leg widths and settings survive save, exit and reload. Confirm recovery using the backup.
+- [ ] MAN-3. Compare host and guest permissions and design state after reconnecting. Keep both perspectives.
+- [ ] MAN-4. Compare a large-site map, contours and editing against the previous release on the same machine. Record frame times and any new stalls.
 
 ## Release 0.9.3.1 check
 

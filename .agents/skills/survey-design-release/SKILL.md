@@ -1,0 +1,80 @@
+---
+name: survey-design-release
+description: "Plan, test, prepare and publish releases of the Survey and Design mod for Dirt Town. Use for release status, feature freeze, Skydive or fallback test prompts, bug hunts, retests, launch materials, GitHub and Nexus releases, or Discord updates for this mod."
+---
+
+# Survey and Design releases
+
+Work in the user's Survey and Design checkout containing `release.bat`, `mod/mod.toml`
+and [the release handbook](../../../dev/RELEASING.md). Use the handbook section for
+the requested phase. Inspect `git status -sb` and `.\release.bat plan`. Read the current
+candidate from the manifest and use its full number wherever `V` appears below.
+Keep an existing candidate through repeated preparations. Check for a published tag
+before starting a new candidate or resuming an interrupted release.
+
+## Choose the requested phase
+
+**Release status.** Keep this read-only. Compare the working version and latest local
+tag with `dev/nexus.toml`, the release section in `dev/TESTING.md`, `dev/releases/V.toml`
+and `dev/signoff/V.md`. Inspect any report, checksums and receipts under
+`dist/release-V/`. Distinguish a preflight from a full gate. Flag stale or absent
+evidence and identify the remaining blockers. Both `prepare` and `check` rewrite
+the packet and sign-off. Run them only for a requested refresh or release work.
+
+**“It's time for a release” or “prepare a release”.** Start local preparation.
+Reconcile tags, commits, working changes and player-visible behavior with the changelog
+and acceptance cases. Follow the handbook's version rules if a new number is needed.
+Intermediate releases normally stay on GitHub. Major and minor releases also target
+Nexus, with cumulative notes since its last verified main file. Run `.\release.bat prepare`.
+Read the report even on a nonzero exit. Resolve in-scope gaps and return the release
+plan, outstanding decisions and testing links. Leave external publication pending.
+
+**Feature freeze.** Record the agreed scope and release date when known. Focus on
+stabilization, tests, documentation and media. For a major release, follow all eight
+launch checks in the handbook. Review migration from the actual Nexus baseline,
+including native game controls and existing designs. Use `.\release.bat build` for the
+candidate when ready for packaged tests. Preserve reviewed ZIPs across retries.
+Any changed package needs renewed evidence for affected cases and archive review.
+
+## Start release testing
+
+Run `.\release.bat playtest` for a fresh packet. Add `--feature road-width` or another
+matching ID or phrase to narrow scope. Use one mode per run.
+
+| Request | Mode |
+| --- | --- |
+| Full regression | No mode flag |
+| Find bugs or explore edge cases | `--bughunt` |
+| Collect screenshots, feature GIF footage or guide evidence | `--documentation` |
+| Verify fixes against recorded failures | `--retest` |
+
+Open the generated assignments and confirm they cover the request. If a feature is
+missing, add concrete cases to the candidate's testing section before regenerating.
+Each run replaces the current testing files. Preserve distinct copies when asked for
+multiple packets. Link the actual files in `dist/release-V/testing/` in the reply.
+
+- `skydive-prompt.md` is the primary handoff. Provide it for the user to paste into Skydive.
+- `agent-prompt.md` is the regular-agent fallback. For an authorized live session follow
+  [PLAYTEST.md](../../../dev/PLAYTEST.md) and [SKYDIVE.md](../../../dev/SKYDIVE.md).
+- Include `manual-tests.md` and `capture-list.md`. Use one controller on a disposable solo
+  site. Leave vehicles, save management, imports, installation and multiplayer to players.
+
+Generating prompts does not run the game. For returned evidence, match build, session
+and case IDs. Preserve failures, log findings, and compare new evidence after fixes.
+Keep unobserved cases open. Only record an owner waiver when explicitly granted.
+Major launch approvals require an evidence reference on the checked line.
+
+## Ship, verify and announce
+
+For “ship it”, check the intended candidate and destinations. Review the drafts with
+`.\release.bat preview` and run `.\release.bat check`. Report blockers and stop
+publication unless the full gate is READY. Publish only within explicit authorization
+using `.\release.bat publish`. Bare `--github-only` and `--yes` also invoke publication.
+Never use them for a preview or bypass owner decisions.
+
+Use `.\release.bat verify` on the clean tag. Confirm actual downloaded hashes before
+attesting to Nexus verification. Reconcile partial uploads with live state before retrying.
+Preview Discord with `.\release.bat discord`. Only use `discord --send` after verified
+downloads and explicit posting authorization. Check the destination and receipt first.
+If delivery is uncertain, inspect the channel before retrying. Follow the handbook's
+closeout steps. Report what was published, verified, deferred or left unsent.

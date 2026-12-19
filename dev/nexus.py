@@ -37,6 +37,9 @@ import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "dev"))
+import release_policy as policy
+
 CFG_PATH = REPO / "dev" / "nexus.toml"
 API = os.environ.get("NEXUSMODS_API_BASE", "https://api.nexusmods.com/v3").rstrip("/")
 # the API key goes to API: never let an environment variable point it at another host
@@ -100,13 +103,18 @@ def normalize(bb: str) -> str:
 
 
 def changelog_text(version: str) -> str:
-    """The CHANGELOG.md section for this version as Nexus changelog lines: one '- ' line per bullet, no markdown."""
+    """All stable changes since the last Nexus main file, as plain bullets."""
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    m = re.search(rf"^## {re.escape(version)}(?=\s|$)[^\n]*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
-    if not m:
-        raise NexusError(f"CHANGELOG.md has no '## {version}' section")
+    try:
+        body = policy.notes(text, version, load_cfg()["last_release"], policy.tags())
+    except ValueError as e:
+        raise NexusError(str(e)) from None
+    return plain_notes(body)
+
+
+def plain_notes(body: str) -> str:
     entries: list[str] = []
-    for line in m.group(1).splitlines():
+    for line in body.splitlines():
         s = line.strip()
         if not s:
             if entries and entries[-1] != "":
@@ -300,8 +308,10 @@ def cmd_files(cfg: dict, key: str) -> int:
     return 0
 
 
-def cmd_page(cfg: dict, version: str, key: str, dry: bool) -> None:
+def cmd_page(cfg: dict, version: str, key: str, dry: bool, *, uploading=False) -> None:
     mod = find_mod(cfg, key)
+    if mod.get("version") != version and not (dry and uploading):
+        raise NexusError("The page must describe the current live Nexus version")
     desc, summary = page_text(cfg, version)
     if normalize(mod.get("description") or "") == normalize(desc) and summary is None:
         print("page: already matches the repo")
@@ -318,6 +328,9 @@ def cmd_page(cfg: dict, version: str, key: str, dry: bool) -> None:
 
 def cmd_upload(cfg: dict, version: str, key: str, dry: bool) -> None:
     mod = find_mod(cfg, key)
+    changes = changelog_text(version)
+    if mod.get("version") not in (cfg["last_release"], version):
+        raise NexusError(f"Live Nexus version {mod.get('version')} differs from last_release. Reconcile before uploading.")
     vals = values(version)
     for entry, f in resolve_files(cfg, mod["id"], key):
         path = REPO / "dist" / render(entry["zip"], vals)
@@ -350,9 +363,9 @@ def cmd_upload(cfg: dict, version: str, key: str, dry: bool) -> None:
     if any(c["version"] == version for c in have):
         print(f"changelog: {version} already there")
     elif dry:
-        print(f"changelog: would add {version}:\n" + changelog_text(version))
+        print(f"changelog: would add {version}:\n" + changes)
     else:
-        call("POST", f"/mods/{mod['id']}/changelogs", key, {"version": version, "changelog": changelog_text(version)})
+        call("POST", f"/mods/{mod['id']}/changelogs", key, {"version": version, "changelog": changes})
         print(f"changelog: {version} added")
 
 
@@ -371,17 +384,22 @@ def main() -> int:
             return 1 if problems else 0
         if a.command == "diff":
             return cmd_diff(cfg, version)
+        if a.command in ("upload", "publish"):
+            if version != mod_version() or not policy.load(version).nexus_base:
+                raise NexusError("This build does not target Nexus. See dev/RELEASING.md.")
+            if not a.dry_run:
+                policy.require_tag(version)
         key = api_key()
         if a.command == "files":
             return cmd_files(cfg, key)
         if a.command in ("upload", "publish"):
             cmd_upload(cfg, version, key, a.dry_run)
         if a.command in ("page", "publish"):
-            cmd_page(cfg, version, key, a.dry_run)
+            cmd_page(cfg, version, key, a.dry_run, uploading=a.command == "publish")
         if a.command == "publish" and not a.dry_run:
             print(f"\nNexus updated for {version}. By hand, if they changed: pictures (main image, header, gallery).")
         return 0
-    except NexusError as e:
+    except (NexusError, ValueError, OSError) as e:
         print(f"nexus: {e}", file=sys.stderr)
         return 1
 

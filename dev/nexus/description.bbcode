@@ -6,15 +6,15 @@ Plan a driveway, a building pad or an entire haul road on Dirt Town's live topog
 [url=https://srp1612.github.io/dirttown-survey-design/]Website & Screenshots[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html]Illustrated User Guide[/url]  |  [url=https://github.com/SRP1612/dirttown-survey-design]GitHub[/url]  |  [url=https://discord.gg/euJyEn5FG]Discord[/url]
 
 [center][size=4][u]Playing on the staging branch?[/u][/size][/center]
-[size=4]If you play on Dirt Town's [b]staging3[/b] branch (build [b]6b14b4017d86[/b]), download the separate [b]staging3[/b] optional file ([b]survey_design-{{version}}-staging3.zip[/b]) from the Files tab instead of the main file. It includes full support for the staging3 build and requires Dirt Town Mod Loader [b]4.0.6[/b] ([url=https://www.nexusmods.com/dirttown/mods/87]Nexus Mods[/url] | [url=https://github.com/veilednet/DirtTownModLoader]GitHub[/url]). Place that ZIP directly in your [b]mods[/b] folder and keep only one version of Survey & Design installed at a time.[/size]
+[size=4]If you play on Dirt Town's [b]staging3[/b] branch (build [b]6b14b4017d86[/b]), download the separate [b]staging3[/b] optional file ([b]survey_design-0.9.3.3-staging3.zip[/b]) from the Files tab instead of the main file. It includes full support for the staging3 build and requires Dirt Town Mod Loader [b]4.0.6[/b] ([url=https://www.nexusmods.com/dirttown/mods/87]Nexus Mods[/url] | [url=https://github.com/veilednet/DirtTownModLoader]GitHub[/url]). Place that ZIP directly in your [b]mods[/b] folder and keep only one version of Survey & Design installed at a time.[/size]
 
 [size=4][b]What's new in {{version}}[/b][/size]
 [list]
-[*][b]Depth-tested 3D world overlay.[/b] World lines and posts now hide behind terrain and machines by default. Press [b]Ctrl+Shift+O[/b] to toggle between depth-tested and see-through mode.[/*]
-[*][b]Compact survey slip & S&D Contour Tracking.[/b] Secondary status moves into Map > Survey, `[+] MORE POINT INFO` expands on demand, and the new indicator shows Contour Tracking ON (green), OFF (orange), or OFF PLANE (red when active hold deviates > 15 cm).[/*]
-[*][b]Smoother map editing & Keybinds panel.[/b] Open the in-map Keybinds panel (`Keys` / `F1` / `?`), use [b]Ctrl+D[/b] to cancel/deselect without opening the pause menu, switch Import/Share folders directly in Import, and type live `Num5` heights in map mode.[/*]
-[*][b]40-degree banking & visible vertical transitions.[/b] Bank bends up to 84% (~40 deg) with Smooth Bank Entry, resizable Superelevation diagram, teal/cyan proposed vertical transitions on Map & 3D World Overlay, and 15% / 25% default grade bands.[/*]
-[*][b]Exact road grades, splitting, branching & undo.[/b] Type bend radii or signed grades, split or branch roads, undo bend/bank/grade/loop edits, and follow smoother Nearest transitions onto pads.[/*]
+[*][b]Manual road paths.[/b] Keep stick order while moving a road and connect a branch to a trunk in the same colour.[/*]
+[*][b]Map controls.[/b] Use the bottom toolbar, enter an exact height in the selection panel and rotate a two-corner pad.[/*]
+[*][b]Road widths.[/b] Set a width for the entire road and future extensions in Properties. Use WIDTH TO to change one leg and undo to restore the previous widths.[/*]
+[*][b]Grade breaks.[/b] Radial edits stop at the usable transition length.[/*]
+[*][b]New controls.[/b] Ctrl+K shows your shortcuts. Ctrl+T controls STD Contour Tracking. Check your bindings after upgrading.[/*]
 [/list]
 
 [size=4][b]Quick start[/b][/size]
@@ -27,7 +27,7 @@ Turn on Num Lock and load a site. Press [b]Ctrl+M[/b], choose [b]EDIT > DRAW > N
 [*][b]Ctrl+G[/b]    Manage multiplayer permissions[/*]
 [*][b]Mouse3 / Mouse4[/b]    Aim at a stick on foot and tap to select or hold for the radial menu[/*]
 [*][b]Ctrl+Mouse3 / Mouse5 / Numpad -[/b]    Clear the selection[/*]
-[*][b]Numpad .[/b]    Show your shortcuts[/*]
+[*][b]Ctrl+K[/b]    Show your shortcuts[/*]
 [/list]
 [size=4][b]Plan the site[/b][/size]
 Draw roads and pads directly on the map. Snap to endpoints, midpoints, edges, centrelines and existing sticks. With the map focused, Tab toggles FOCUS. While drawing, Tab cycles nearby snap targets instead. Hold Alt to place freely.
@@ -47,7 +47,7 @@ Grade smoothing requires live sticks, road curves and blade following. It defaul
 Compare original ground, current ground and design elevations in PROFILE. Run CHECK DESIGN before digging. Place sticks along curves or convert a banked road into ordinary grade sticks.
 
 [size=4][b]Survey and grade from the cab[/b][/size]
-Read easting, northing, elevation, distance and bearing on the survey HUD. See stakes and design lines in the world. Live CUT, FILL and ON GRADE readings show how far you are from the target. Blades follow designed curves and banking by default. Numpad + toggles this setting. Use Nearest to blend road heights at crossings and ease onto pads at shoulders and open road ends. Select a fixed colour to follow one road through a crossing.
+Read easting, northing, elevation, distance and bearing on the survey HUD. See stakes and design lines in the world. Live CUT, FILL and ON GRADE readings show how far you are from the target. Vehicle tracking starts off on entry. Press Ctrl+T on an STD road to engage Hold grade. Press it again to release a hold started by STD. Use Nearest to blend road heights at crossings and ease onto pads at shoulders and open road ends. Select a fixed colour to follow one road through a crossing.
 
 [size=4][b]Track earthworks[/b][/size]
 With quantities on, press Ctrl+Shift+B to switch between the summary and detailed slip. The mod captures the original ground on your first visit. Compare the original quantities with the work remaining, check the net surplus or shortage in cubic metres or cubic yards, and adjust the grade tolerance for your project.

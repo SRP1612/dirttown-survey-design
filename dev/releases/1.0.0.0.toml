@@ -1,0 +1,14 @@
+# One entry per defect. Keep raw captures private and use evidence IDs.
+# To request a retest, set status = "fixed" and add the fix commit.
+# After reproducing on the new build set status = "verified" and add retest evidence.
+#
+# [[finding]]
+# id = "BUG-1"    # MAN- prefix reserves it for the player
+# severity = "high"
+# status = "open"
+# steps = "Initial setup and exact inputs"
+# expected = "What should have happened"
+# actual = "What happened, frequency and affected build"
+# evidence = "Session and frame or timestamp"
+# fix = ""
+# retest = ""

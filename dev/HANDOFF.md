@@ -1,6 +1,6 @@
 # Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
 
-Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Releases: follow `RELEASING.md` (GitHub `main` vs. Nexus updates).
+Read this first if you are a new agent picking the project up. Also read `PLAN.md` (roadmap, next to this file) and the top-level `README.md` (tool usage). Follow [the release process](RELEASING.md) for candidate tests, distribution and Discord. Older release notes below are historical.
 
 ## 2026-12-16 | 0.9.3.1 GitHub release
 

@@ -1,6 +1,8 @@
 # Survey and Design — Guide
 
-**Survey and Design** (version `0.9.3.3`; Dirt Town `0.2.0` public build `25c710534b58` with Mod Loader `4.0.5`, and `staging3` build `6b14b4017d86` with Mod Loader `4.0.6`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
+**Survey and Design** (version `1.0.0.0`; Dirt Town `0.2.0` public build `25c710534b58` with Mod Loader `4.0.5`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
+
+> **Development preview.** These controls apply to the upcoming 1.0.0.0 build. For the current release, use its included guide. The separate staging3 download has its own compatibility requirements.
 
 - **New to the mod?** [Install it](#1-installation--first-launch) and [level your first pad](#2-quick-start-your-first-level-pad-in-5-minutes).
 - **Building a road?** [Set the grade](#draw-a-road-and-control-its-grade), then [check the profile](#road-profile) for steep sections.
@@ -11,7 +13,7 @@
 
 > **Quick tips:**
 > - Keep **Num Lock ON** — most shortcuts live on the numpad.
-> - Press **Numpad .** (`Num.`) at any time in game to show or hide your live key card.
+> - Press **Ctrl+K** at any time in game to show or hide your live key card.
 
 ## Contents
 
@@ -73,7 +75,7 @@ For offline reading, open `mods\survey_design\docs\GUIDE.pdf` inside the main zi
 The Civil 3D helper scripts are not in the main download. If you want them, see Section 11.
 
 > [!TIP]
-> Press **Numpad .** at any time to show a key card with your own current key bindings. `docs\KEYS.txt` in the
+> Press **Ctrl+K** at any time to show a key card with your own current key bindings. `docs\KEYS.txt` in the
 > download lists every key and its setting name.
 
 ### Where your files live
@@ -858,8 +860,8 @@ with a junction (below), or add sticks so the legs are no longer the shortest wa
 #### Loop roads (`Ctrl+Num7`)
 
 > [!WARNING]
-> The machines grade to a loop only with `blades follow curves` on
-> (Numpad +). The game's own design lines still show its order, which cuts across the loop; the mod's lines,
+> Machines grade to a loop only with STD Contour Tracking on
+> (Ctrl+T). The game's own design lines still show its order, which cuts across the loop; the mod's lines,
 > curves, map and the machines follow the loop.
 
 A track or a ring road can be one colour. Lay its sticks round the loop, select any of them and press
@@ -1371,6 +1373,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `road curves` | `on` | `on` / `off` | Draw roads of 3+ sticks as alignments with curves and rings. Banking, baking and blades follow curves need it on |
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
+| `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before an active STD hold can show OFF PLANE |
 | `blades follow curves` | `on` | `on` / `off` | On-foot grid and contour surface (section 7.4). Tracking starts off in each vehicle |
 | `bank percent` | `0` | 0–84 % (~40°) | Default bank for bends you have not set (when design speed is off). The keys cap at 84 % (~40°) |
 | `design speed kmh` | `0` | 0–200 (0 = off) | Auto bank from speed and radius |
@@ -1408,7 +1411,7 @@ The vehicle overrides apply to whichever `design vehicle` preset is picked. A va
 
 ### 10.2 Keys
 
-Numpad keys need **Num Lock on**. Change any key in the ini; `none` turns a key off. Press **Num.** in game to see
+Numpad keys need **Num Lock on**. Change any key in the ini; `none` turns a key off. Press **Ctrl+K** in game to see
 the keys you have now.
 
 Under **PICKING**, check the bindings for the [on-foot radial menu](#on-foot-radial-menu). The default preset uses **Mouse3**.
@@ -1422,7 +1425,7 @@ Under **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both 
 | Key | Setting | What it does |
 |---|---|---|
 | **Ctrl+U** | `show hud` | Show / hide the survey slip |
-| **Num.** | `show keys` | Show / hide the key card |
+| **Ctrl+K** | `show keys` | Show / hide the key card |
 | **Ctrl+O** | `show in world` | Show / hide the world overlay |
 | **Ctrl+I** | `world detail` | Cycle overlay detail: focus, everything, stakes only, lines only |
 | **Ctrl+M** | `show map` | Open / close the map |
@@ -1532,7 +1535,7 @@ zip: delete or rename it once your files have moved. Look for `survey_design` li
 **Numpad keys do nothing, or turn the camera.** Turn **Num Lock** on.
 
 **A key does nothing, or does something else.** The game or another mod may use the same key. Change it (or set it to
-`none`) in `survey_design.ini`, and press **Num.** to see your keys. An ini kept from an older version keeps your old
+`none`) in `survey_design.ini`, and press **Ctrl+K** to see your keys. An ini kept from an older version keeps your old
 values, which can differ from the new defaults.
 
 **I can't see the world overlay, or a colour is missing.** Press **Ctrl+O**, and check the map legend for a hollow

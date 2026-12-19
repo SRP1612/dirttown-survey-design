@@ -1,0 +1,4 @@
+interface:
+  display_name: "Survey and Design Release"
+  short_description: "Prepare, test and verify Survey and Design releases"
+  default_prompt: "Use $survey-design-release to check release readiness and show outstanding tests and launch requirements."

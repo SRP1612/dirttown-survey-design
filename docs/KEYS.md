@@ -1,14 +1,14 @@
-# Survey and Design 0.9.3.3: keys
+# Survey and Design 1.0.0.0: keys
 
 Numpad keys need **Num Lock on**. To change a key, edit `<game folder>\mod_configs\survey_design.ini` using the
-setting name below; `none` turns a key off. In game, **Num.** shows a card with your own keys.
+setting name below; `none` turns a key off. In game, **Ctrl+K** shows a card with your own keys.
 
 **Upgrading from 0.9.0?** If undo was still on **Numpad 0**, 0.9.1 switches it to **Ctrl+Z** once. Other bindings stay as you set them. You can switch back to **Numpad 0** in the ini after the first run.
 
 | Default key | Setting name | What it does |
 |---|---|---|
 | Ctrl+U | `show hud` | Show or hide the survey slip |
-| Numpad . | `show keys` | Show or hide the key card |
+| Ctrl+K | `show keys` | Show or hide the key card |
 | Ctrl+L | `area survey` | Capture the original ground (automatic on a site's first load); twice to re-take it; while capturing, stop |
 | Ctrl+PageUp | `radius up` | With no design loaded, a bigger original-ground capture round you (10, 25, 50, 100, 200 m half-width) |
 | Ctrl+PageDown | `radius down` | With no design, a smaller capture round you |
@@ -47,7 +47,7 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Ctrl+Numpad 6 | `bake bank to pad` | Bake the selected road (curves, banks, run-offs) into a pad of grade sticks along both edges, in a free colour, so the game itself has the banked road; undo removes them *(experimental)* |
 | Ctrl+Numpad 7 | `loop road` | Make the selected stick's road a closed loop, linked in the order its sticks were placed. On a loop: tidy it to the shortest way round; twice within 4 s: an ordinary road again |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected stick with the next one round its loop |
-| Numpad + | `follow curves` | Blades follow curves on / off: the game's grade hold, grade grid and contours follow road curves, banks and smoothed grade changes, or the straight lines between sticks again *(experimental)* |
+| Ctrl+T | `follow curves` | Toggle STD Contour Tracking. On a valid STD road this can engage Hold grade and move the tool. Toggle off to release a hold started by STD *(experimental)* |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
 
 **On-foot radial menu.** Set `radial mouse` to `3 button` (default), `5 button`, or `right mouse` in `survey_design.ini`. With `right mouse`, hold right-click to open and press Mouse3 to deselect. Use this preset if right-click is free in your Dirt Town controls.
@@ -70,7 +70,7 @@ On the map:
 - With VEHICLE on, right-click pins or releases it (in EDIT use Shift+right-click). Ctrl+mouse wheel turns it manually (showing `(manual - Ctrl+R-click: follow road)`), and Ctrl+right-click or **LAYERS > VEHICLE > FOLLOW ROAD** lines it up with the road again. The button beside VEHICLE picks the vehicle (click: next, right-click: previous).
 - Right-click a legend colour name for its menu: rename, select all, zoom to, hide / show on the map or in the world, lock / unlock. A stick's right-click menu also locks its colour. Locks and names are kept per save (a guest's only for the session). Double-click a colour name to zoom to its sticks. Select all is disabled while the colour is locked.
 
-The start state of blades follow curves and the banks' defaults are settings (`blades follow curves`, `bank percent`,
+Vehicle tracking starts off on entry. The on-foot surface and bank defaults are settings (`blades follow curves`, `bank percent`,
 `design speed kmh`, `bank max percent`, `grade radius m`, `grade length m`, `bank runoff m` (0 = auto), `road width m`, see the player guide). The hold itself is the game's own **Hold grade** control.
 
 ## While typing a height

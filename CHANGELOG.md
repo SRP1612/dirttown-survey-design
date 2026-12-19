@@ -4,6 +4,15 @@
 The `staging3` build `6b14b4017d86` (2026-12-17, Steam `27489676`) is supported via the separate optional file on Nexus Mods (branch `compat/staging`, requires Dirt Town Mod Loader 4.0.6).
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## 1.0.0.0 (Unreleased)
+
+- **Road connections** can now follow a manual path independently of the game's automatic ordering. Connect sticks of the same colour to create a junction.
+- **Map tools** include a bottom toolbar, exact height entry in the selection panel, stake counts by colour and rotation for two-corner pads.
+- **Road design** now lets you set one width for a road and its future extensions, or adjust individual legs in Properties.
+- **Shortcuts** now default to `Ctrl+K` for the key card and `Ctrl+T` for STD Contour Tracking. Check your bindings after upgrading.
+- **Contour Tracking** starts off on vehicle entry. Engage it on an STD road to use Hold grade. The off-plane warning tolerance is configurable.
+- **Grade breaks** limit radial edits to the usable transition length.
+
 ## 0.9.3.3-staging3 (2026-12-18, optional staging3 build)
 
 - **Dirt Town `staging3` (`6b14b4017d86`, Steam `27489676`) support** (requires Dirt Town Mod Loader 4.0.6): ported ground height, terrain grid rectangle (`site + 0x39F0`), render camera (`site + 0x356A0`), stick object (`areas` `+0x40`), machine grade-hold/offset fields (`+0x30`), `gamefn`, `bladehook` (6/6 sampler + 3/3 Nearest + GradeReadout handoff), `mpowner`, and `world_depth` (18 SDL3 GPU thunks, 5 render hooks, pipeline `renderer + 0xCF8`).
