@@ -25,6 +25,7 @@
 #include "bank.h"
 #include "padtrim.h"
 #include "dt_game.h"
+#include "stakeless.h"
 #include <atomic>
 #include <memory>
 
@@ -172,7 +173,22 @@ struct Control {
         if (!fresh || !machine || sample != machine || !toggleGrade || Vehicle(site) != machine ||
             !dtg::Rd(machine + 0x5DC + dtg::g_machShift, &pick) || pick < -1 || pick > 7 ||
             !dtg::Rd(machine + 0x5BC + dtg::g_machShift, &on) || on) return;
-        owned = toggleGrade(site) == 0 && Holding(machine);
+        auto run = trial::active.load();
+        if (!run) {
+            owned = toggleGrade(site) == 0 && Holding(machine);
+            return;
+        }
+        if (run->machine != machine || run->site != site || pick != -1 ||
+            trial::lost || !trial::Empty(site)) return;
+        trial::Capture attempt{run.get()};
+        trial::capture = &attempt;
+        const int result = toggleGrade(site);
+        trial::capture = nullptr;
+        owned = Holding(machine);
+        if (result || !owned || !attempt.answered) {
+            Release();
+            trial::lost = true;
+        } else ++trial::captures;
     }
 };
 inline Control control;
@@ -302,6 +318,12 @@ inline void* ReadHook(void* out, void* g, void* machine) {
         const uintptr_t ctrl = g_controlledMachine.load(std::memory_order_relaxed);
         if (uintptr_t(machine) == ctrl) {
             uint8_t levelMode = 0, valid = 0;
+            // 25c7 skips all three sampler calls when the area is empty.
+            // Keep its pose telemetry, supplying only the missing blade errors.
+            if (auto run = trial::active.load(); run && run->site == uintptr_t(g) && run->machine == ctrl) {
+                g_readoutRoad = !trial::lost && !*static_cast<uint8_t*>(out) && trial::Read(*run, ctrl, out);
+                if (!g_readoutRoad) trial::lost = true;
+            }
             const bool ok = dtg::Rd(uintptr_t(out), &valid) && valid;
             g_roadSample = ok && g_readoutRoad ? ctrl : UINTPTR_MAX;
             const bool active = ok && Holding(ctrl) &&
@@ -427,6 +449,15 @@ inline bool Follow(int site, const void* sticks, const void* cache, const void* 
     return true;
 }
 template <int I> bool Hook(const void* sticks, const void* cache, const void* ctx, float x, float z, float* h, float* gx, float* gz) {
+    if constexpr (I == 5) {
+        auto* c = trial::capture;
+        if (c && c->selected && !c->answered && h && !gx && !gz &&
+            uintptr_t(ctx) == c->run->site + 0x1A3C && uintptr_t(sticks) == c->run->site + 0x1618) {
+            *h = c->height;
+            c->answered = true;
+            return true;
+        }
+    }
     if constexpr (I >= 2 && I <= 4)
         if (current && Follow(I, sticks, cache, ctx, x, z, h, gx, gz)) {
             if constexpr (I == 2) for (int j = 0; j < 8; ++j) {
@@ -509,6 +540,8 @@ constexpr int kNearSites = 3;
 inline NearFn g_nearOrig[kNearSites] = {};
 inline bool g_nearHooked[kNearSites] = {};
 template <int I> int NearHook(void* g, float x, float z) {
+    if constexpr (I == 1)
+        if (trial::Select(uintptr_t(g), x, z)) return 0;
     const int game = g_nearOrig[I](g, x, z);
     if (!g_on.load(std::memory_order_relaxed) || !g_stdTracking.load(std::memory_order_relaxed) || !std::isfinite(x) || !std::isfinite(z)) return game;
     g_nearCalls.fetch_add(1, std::memory_order_relaxed);

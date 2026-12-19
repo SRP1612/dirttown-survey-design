@@ -573,6 +573,7 @@ static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
 static bool g_fromSticks = false, g_live = false; static uint64_t g_liveSig = 0;
 static ULONGLONG g_stickSearchAt = 0;                      // LiveSticks' last search; ResetDesign clears it
 static uintptr_t g_areas = 0;                               // the game's 8 stick areas (see LiveSticks)
+static std::shared_ptr<const trial::Run> g_trial;  // main thread, retained with tracking off
 static stake::Design g_design; static std::string g_designPath; static FILETIME g_designTime = {};
 static bool g_curves = true; static double g_curveSpacing = 5, g_curveR = 15;   // road alignments (settings)
 static std::vector<align::Alignment> g_align;              // every road with a bend or a tie-in, rebuilt each frame
@@ -759,6 +760,11 @@ static align::Tie AnchorTie(size_t self, int area, uint32_t anchorId, const stak
     return best;
 }
 static void BuildAlignments() {
+    if (g_trial) {
+        g_align = {trial::Alignment(g_design.f.front())};
+        g_bank = {g_trial->road};
+        return;
+    }
     if (!g_pruneAt) {   // a loop's order as built is the one kept for the save; not while a load settles (loop::Sync)
         bool changed = false;
         for (auto& ft : g_design.f) {
@@ -956,6 +962,19 @@ static void PublishBlade() {
     static int s_wasPads = 0; static bool s_toldPadBuild = false;
     const int wasN = g_followN, wasPads = s_wasPads;          // the curved colours / trimmed pads in the published snapshot
     g_followState = kFollowOff; g_followN = 0; g_trimPads = 0;
+    if (g_trial) {
+        if (s_have) blade::Publish(nullptr);
+        s_have = false;
+        s_wasPads = 0;
+        const bool on = g_follow && blade::control.machine == g_trial->machine;
+        if (on && !trial::active.load()) trial::active.store(g_trial);
+        if (!on) trial::active.store(nullptr);
+        blade::g_on = on;
+        blade::g_stdTracking = on;
+        g_followN = on ? 1 : 0;
+        g_followState = on ? kFollowOn : kFollowOff;
+        return;
+    }
     // "pad max edge m": a pad that lost long triangles is answered too (padtrim.h), with or without the curves
     bool pads = false;
     for (auto& ft : g_design.f) if (stake::Trimmed(ft) && ft.area >= 0 && ft.area <= 7) pads = true;
@@ -1064,8 +1083,17 @@ static void CheckSeat(uintptr_t site) {
     auto& c = blade::control;
     const uintptr_t m = blade::Vehicle(site);
     if (c.Seat(site, m)) {
+        if (g_trial) {
+            trial::active.store(nullptr);
+            trial::lost = true;
+        }
         g_follow = !m && g_footFollow;
         blade::g_stdTracking = false;
+    } else if (g_trial && g_follow && trial::lost) {
+        c.Release();
+        g_follow = false;
+        blade::g_stdTracking = false;
+        trial::active.store(nullptr);
     } else if (c.owned && !blade::Holding(m)) {
         // The driver released Hold grade. Never fight that input.
         c.Release();
@@ -1077,6 +1105,15 @@ static void CheckSeat(uintptr_t site) {
 static void ToggleFollow() {
     CheckSeat(g_site);
     auto& c = blade::control;
+    if (g_trial && !g_follow) {
+        int pick = -2;
+        if (!c.machine || c.machine != g_trial->machine || blade::Holding(c.machine) ||
+            !dtg::Rd(c.machine + 0x5DC, &pick) || pick != -1 || !trial::Empty(g_site)) {
+            Say("Zero stakes: release Hold grade, select Nearest and keep all stake groups empty");
+            return;
+        }
+        trial::lost = false;
+    }
     g_follow = !g_follow;
     if (!c.machine) g_footFollow = g_follow;
     if (!g_follow) {
@@ -1387,6 +1424,7 @@ static bool Guest() {
 static bool g_importBusy = false;                         // a shared design being planted: no other edits till it ends
 static bool g_clearBusy = false;                          // CLEAR ALL pulling sticks over frames: likewise
 static bool CanEdit() {
+    if (g_trial) { Say("Zero stakes: the temporary road is read-only"); return false; }
     if (g_importBusy) { Say("Stick editing: wait, a design is being imported"); return false; }
     if (g_clearBusy) { Say("Stick editing: wait, the sticks are being cleared"); return false; }
     if (!Guest()) return true;
@@ -3773,6 +3811,8 @@ static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* ou
 
 static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
 static void ResetDesign() {
+    trial::active.store(nullptr);
+    g_trial.reset();
     blade::control.Seat(0, 0);
     blade::g_stdTracking = false;
     blade::g_on.store(false);
@@ -3820,6 +3860,57 @@ static void HandleVolumesKey(bool shift, bool typingNow, bool hasDesign) {
     }
 }
 
+// The experiment uses the file-design rendering path. It never imports,
+// plants, hides or removes stakes. Switching back re-reads the configured source.
+static void TrialKey(uintptr_t site) {
+    const bool pressed = ml->KeyPressed(MOD, "zero stake road") && !g_typing && !ImGuiWantsText();
+    if (!pressed && !g_trial) return;
+    CheckSeat(site);
+    auto& ctl = blade::control;
+    int player = -1;
+    const bool solo = ml->version >= 5 && ml->Session && !ml->Session(&player);
+    if (g_trial) {
+        if (!pressed && solo && g_trial->machine == ctl.machine && trial::Empty(site)) return;
+        if (ctl.machine == g_trial->machine) ctl.Release();
+        g_follow = !ctl.machine && g_footFollow;
+        blade::g_stdTracking = false;
+        blade::g_on = false;
+        trial::active.store(nullptr);
+        g_trial.reset();
+        g_design = {}; g_designPath.clear(); g_designTime = {};
+        g_stake = kNoStake; g_nextSettings = 0; g_projSig = 0;
+        Say("Zero-stake test ended. Restoring the configured design.");
+        return;
+    }
+    if (!solo || !trial::Supported()) { Say("Zero stakes: solo play on public build 25c710534b58 only"); return; }
+    if (!trial::Empty(site)) { Say("Zero stakes: use a test save with all eight groups empty"); return; }
+    if (!ctl.machine || ctl.deadline || blade::Holding(ctl.machine) || g_importBusy || g_clearBusy || g_mapOpen) {
+        Say("Zero stakes: sit in a dozer, release Hold grade and close the map"); return;
+    }
+    if (!blade::Install(ml, MOD) || !blade::toggleGrade || !blade::readHooked ||
+        !blade::g_nearHooked[1] || !blade::g_hooked[5]) {
+        Say("Zero stakes: required grade hooks unavailable"); return;
+    }
+    trial::Edge e{};
+    float ground = 0, heading = 0;
+    if (!trial::Pose(ctl.machine, &e) || std::hypot(e.dx, e.dz) < .9 ||
+        !DtGround(site, float(e.x), float(e.z), &ground) || !std::isfinite(ground) ||
+        !DtHeading(site, &heading) || !std::isfinite(heading)) {
+        Say("Zero stakes: need a level blade, ground and a forward view"); return;
+    }
+    auto f = trial::Road(e, heading, ground);
+    auto road = trial::Surface(trial::Alignment(f));
+    if (!road.Banked() || e.width > 8) { Say("Zero stakes: road unavailable or blade wider than 8 m"); return; }
+    g_follow = false;
+    g_live = false; g_liveSig = 0; g_areas = 0;
+    g_stake = kNoStake; g_pickArea = -1; g_projSig = 0;
+    g_design = {}; g_design.file = "Zero-stake experiment"; g_design.f.push_back(std::move(f));
+    g_trial = std::make_shared<trial::Run>(trial::Run{site, ctl.machine, std::move(road)});
+    trial::captures = 0; trial::samples = 0; trial::lost = false;
+    ml->Log(MOD, "Zero stakes: blade (%.3f, %.3f) road elevation %.3f, 8 m wide, R20, 6%% bank", e.x, e.z, ground);
+    Say("Zero stakes: temporary 6%% bank at %.2f m. Nearest + Ctrl+T engages. Ctrl+F7 removes.", ground);
+}
+
 // Runs at the start of every frame: the loader reads the ground in that hook too (kit_cmd's `ground`), never in a tick.
 static void Update(uintptr_t site) {
     if (!site) return;
@@ -3848,6 +3939,7 @@ static void Update(uintptr_t site) {
     EgLoadPoll();
     if (g_egSaved.exchange(false)) EgDate();
     ULONGLONG now = GetTickCount64();
+    TrialKey(site);
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
         PlaytestSettings();
@@ -3917,7 +4009,8 @@ static void Update(uintptr_t site) {
         while (!dp.empty() && (dp.front() == ' ' || dp.front() == '"')) dp.erase(0, 1);
         WIN32_FILE_ATTRIBUTE_DATA fa = {};
         bool exists = !dp.empty() && GetFileAttributesExW(W(dp).c_str(), GetFileExInfoStandard, &fa);
-        if (fromSticks && g_live) { /* the game's own sticks, read below every frame */ }
+        if (g_trial) { /* keep the temporary design until explicitly removed or the seat changes */ }
+        else if (fromSticks && g_live) { /* the game's own sticks, read below every frame */ }
         else if (dp != g_designPath || (exists && CompareFileTime(&fa.ftLastWriteTime, &g_designTime) != 0) || g_e0 != g_designE0 || g_n0 != g_designN0) {
             g_designPath = dp; g_designTime = fa.ftLastWriteTime; g_designE0 = g_e0; g_designN0 = g_n0;
             if (dp.empty()) g_design = stake::Design();
@@ -3947,7 +4040,7 @@ static void Update(uintptr_t site) {
             evidence::Event("save", evidence::Object{}.Add("site", lastSite).Add("save", lastSave));
         }
     }
-    if (g_fromSticks) {                                       // live sticks: what you see, as you change it
+    if (g_fromSticks && !g_trial) {                           // live sticks: what you see, as you change it
         bool was = g_live;
         g_live = LiveSticks(&g_design, &g_liveSig);
         if (g_live && !was) { g_designPath = "the game (live)"; Say("Sticks: read live from the game, %zu stake(s)", g_design.Stakes()); }
@@ -4059,12 +4152,17 @@ static void Update(uintptr_t site) {
     CheckSeat(site);
     PublishBlade();
     auto& ctl = blade::control;
+    if (g_trial && trial::lost.exchange(false)) {
+        Say("Zero stakes: tracking stopped. Check Nearest, blade position and road limits.");
+    }
     if (g_followState != kFollowOn) {
         if (ctl.deadline || ctl.owned) ctl.Release();
     } else if (ctl.deadline) {
         ctl.Capture(GetTickCount64());
-        if (!ctl.deadline && !blade::Holding(ctl.machine))
+        if (!ctl.deadline && !blade::Holding(ctl.machine)) {
+            if (g_trial) { g_follow = false; PublishBlade(); }
             Say("STD surface ready. Hold grade needs a grade tool and a road target.");
+        }
     }
     const bool typingBefore = g_typing;
     TypeKeys();
@@ -6089,6 +6187,23 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         static bool f8 = false;
         const bool down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
         if (down && !f8) {
+            if (g_trial) {
+                ml->Log(MOD, "Zero stakes F8: empty=%d points=%zu captures=%llu readouts=%llu centre=%dmm tips=%dmm",
+                    int(trial::Empty(site)), g_design.Stakes(), (unsigned long long)trial::captures.load(),
+                    (unsigned long long)trial::samples.load(), blade::g_holdCtrErrMm.load(), blade::g_holdTipErrMm.load());
+                trial::Edge edge{};
+                trial::Errors errors{};
+                float offset = 0;
+                const auto m = blade::Vehicle(site);
+                if (m == g_trial->machine && trial::Pose(m, &edge) && dtg::Rd(m + 0x5D8, &offset) &&
+                    trial::Sample(g_trial->road, edge, offset, &errors)) {
+                    const double actual = edge.width * edge.dy;
+                    const double target = actual - (errors.plus - errors.minus);
+                    ml->Log(MOD, "Zero stakes F8: blade=(%.3f,%.3f,%.3f) width=%.3f offset=%.3f m "
+                        "tip delta actual=%+.3f target=%+.3f m error centre=%+.3f plus=%+.3f minus=%+.3f m",
+                        edge.x, edge.y, edge.z, edge.width, offset, actual, target, errors.centre, errors.plus, errors.minus);
+                }
+            }
             ml->Log(MOD, "STD F8: enabled=%d surface=%d hold=%d owned=%d following=%d",
                     int(g_follow), int(g_followState == kFollowOn), int(blade::Holding(blade::control.machine)),
                     int(blade::control.owned), int(blade::Following(GetTickCount64())));
@@ -6254,6 +6369,10 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 const float rx = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x - tw;
                 if (rx > ImGui::GetCursorScreenPos().x + 4 * k) ImGui::SetCursorScreenPos(ImVec2(rx, p.y));
                 ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(dotCol), "%s", stateTxt);
+            }
+            if (g_trial) {
+                Row(dl, "TEST ROAD", "0 stakes / 6% bank");
+                SlipNote("Ctrl+F7 removes the temporary road.");
             }
             if (offPlane) {
                 const double errM = double(blade::g_holdErrMm.load(std::memory_order_relaxed)) / 1000.0;

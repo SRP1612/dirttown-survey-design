@@ -1,0 +1,135 @@
+// Exercise the real control, nearest, capture and readout hooks with no game or stick records.
+#define NOMINMAX
+#include "../src/bladehook.h"
+#include <cassert>
+#include <cstdio>
+
+static trial::Edge edge{};
+static uintptr_t machine;
+static int toggles;
+static bool Pose(uintptr_t m, trial::Edge* out) {
+    assert(m == machine);
+    *out = edge;
+    return true;
+}
+static int Toggle(uintptr_t site) {
+    ++toggles;
+    auto& holding = *reinterpret_cast<uint8_t*>(machine + 0x5BC);
+    if (holding) { holding = 0; return 1; }
+    // An empty area causes HoldOnSticks to ask for Nearest before sampling.
+    const int a = blade::NearHook<1>((void*)site, float(edge.x), float(edge.z));
+    assert(a == 0);
+    float h = 0;
+    assert(blade::Hook<5>((void*)(site+0x1618), (void*)(site+0x1710), (void*)(site+0x1A3C),
+                          float(edge.x), float(edge.z), &h, nullptr, nullptr));
+    assert(std::abs(h - 10) < 1e-5);
+    holding = 1;
+    return 0;
+}
+struct Result { int valid; trial::Errors err; float telemetry[4]; };
+static_assert(sizeof(Result) == 32);
+static void* EmptyRead(void* out, void*, void*) {
+    *static_cast<Result*>(out) = {0, {}, {1,2,3,4}};
+    return out;
+}
+int main() {
+    std::vector<uint8_t> world(0x2000), vehicle(0x700), other(0x700);
+    const auto site = uintptr_t(world.data());
+    const float step = .02f;
+    memcpy(world.data()+0x1A3C, &step, 4);
+    uintptr_t table[90]{};
+    table[0x268/8] = uintptr_t(&Pose);
+    auto ptr = uintptr_t(table);
+    memcpy(vehicle.data(), &ptr, 8);
+    const int nearest = -1;
+    memcpy(vehicle.data()+0x5DC, &nearest, 4);
+    machine = uintptr_t(vehicle.data());
+    MLApi api{};
+    api.Controlled = [](uintptr_t){return machine;};
+    dtg::g_ml = &api;
+    dtg::Build layout{};
+    layout.seat = 32; layout.walkers = 40; layout.player = 48;
+    dtg::g_b = &layout;
+    world[36] = 2; world[40] = 6;
+    const auto saved = world;
+    edge = {100,10.125,200,0, 0,0,1,0, 4};
+    auto f = trial::Road(edge,90,10);
+    assert(f.area < 0 && f.pts.size() == 3);
+    auto road = trial::Surface(trial::Alignment(f));
+    assert(road.Banked() && road.cv.size()==1);
+    assert(std::abs(road.cv[0].e-.06)<1e-8);
+    auto run = std::make_shared<trial::Run>(trial::Run{site,machine,road});
+    auto& ctl = blade::control;
+    blade::toggleGrade = &Toggle;
+    blade::originalRead = &EmptyRead;
+    blade::g_nearOrig[1] = [](void*, float, float){return -1;};
+    ctl.Seat(site, machine);
+    assert(!toggles && !ctl.owned);
+    Result out{};
+    auto read = [&] { blade::ReadHook(&out,world.data(),vehicle.data()); };
+    read();
+    assert(!out.valid);
+    trial::active.store(run);
+    blade::g_on = true;
+    blade::g_stdTracking = true;
+    ctl.Request(100);
+    blade::ReadHook(&out,world.data(),other.data());
+    ctl.Capture(101);
+    assert(!out.valid && !toggles);
+    read();
+    assert(out.valid && out.err.centre == .125f && out.err.plus == out.err.minus);
+    assert(out.telemetry[0] == 1 && out.telemetry[3] == 4);
+    ctl.Capture(102); ctl.Capture(103);
+    assert(ctl.owned && toggles==1 && trial::captures==1);
+    assert(blade::NearHook<1>(world.data(),100,200)==-1);
+    float stepDummy = 0;
+    assert(!blade::Hook<5>(world.data()+0x1618, world.data()+0x1710, world.data()+0x1A3C,100,200,&stepDummy,nullptr,nullptr));
+    puts("PASS explicit capture, empty areas, unrelated machines, native fallback and telemetry");
+
+    // Move forward to the PC at full bank. A 4 m blade spans 24 cm of fall.
+    edge.x += 15;
+    float offset = .05f;
+    memcpy(vehicle.data()+0x5D8, &offset, 4);
+    read();
+    assert(out.valid && blade::Following(GetTickCount64()));
+    assert(std::abs(out.err.centre - .075f)<1e-5 && std::abs(out.err.plus-.195f)<1e-5 &&
+           std::abs(out.err.minus+.045f)<1e-5);
+    for (int k = 0; k <= 20; ++k) {
+        double dx, dz;
+        bank::ArcAt(road.el[1], align::kPi*k/40, &edge.x, &edge.z, &dx, &dz);
+        edge.dx = float(-dz); edge.dz = float(dx);
+        read();
+        assert(out.valid && std::abs(out.err.plus - out.err.minus - .24f) < 1e-4);
+    }
+    // Follow the same bank with the actual blade rolled to the target.
+    edge.y = 10 + offset;
+    edge.dy = -.06f / std::sqrt(1.f + .06f*.06f);
+    edge.dx = -1.f / std::sqrt(1.f + .06f*.06f);
+    read();
+    assert(out.valid && std::abs(out.err.plus)<1e-5 && std::abs(out.err.minus)<1e-5);
+    assert(saved == world);
+    puts("PASS 21 arc positions, signed blade tip errors, centre, grade offset and zero area changes");
+
+    edge.x += 100;
+    read();
+    assert(!out.valid && trial::lost);
+    ctl.Release(); ctl.Capture(200);
+    assert(!ctl.owned && !blade::Holding(machine) && toggles==2);
+    trial::lost=false;
+    edge = {100,10,200,0,0,0,1,0,4};
+    edge.z+=3;
+    read(); // One tip outside, never a partial answer.
+    assert(!out.valid && trial::lost);
+    edge.z-=3;
+    trial::lost=false;
+    world[0x1620 + 7*32] = 24;
+    read();
+    assert(!out.valid && trial::lost);
+    world[0x1620 + 7*32] = 0;
+    trial::lost=false;
+    vehicle[0x5DC]=0;
+    read();
+    assert(!out.valid && trial::lost);
+    trial::active.store(nullptr);
+    puts("PASS off-road, partial coverage, native stake and selector changes");
+}

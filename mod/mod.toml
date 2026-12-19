@@ -281,6 +281,11 @@ default = "5"
 help = "Metres between the numbered rings along a curve (1 to 100)."
 
 [[setting]]
+name = "zero stake road"
+default = "Ctrl+F7"
+help = "Experimental solo test. Create/remove a temporary banked road at your blade with all stake groups empty. Use Nearest and Ctrl+T to engage."
+
+[[setting]]
 name = "follow curves"
 default = "Ctrl+T"
 help = "Toggle STD Contour Tracking. In a vehicle, enable to engage Hold grade on an STD road. Disable to release a hold started by STD. Entering a vehicle resets tracking to off."
