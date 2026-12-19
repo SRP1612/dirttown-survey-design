@@ -84,8 +84,15 @@ int main() {
         bank::SmoothGrades(road, 30, 20, [](size_t i) { return i == 0 ? 15. : -1.; });
         True("both ends of bend limited by adjacent straights", road.grades.size() == 2 &&
             std::fabs(road.grades[0].half - 5) < 1e-6 && std::fabs(road.grades[1].half - 5) < 1e-6);
+        True("radial respects adjacent straight before global cap",
+            std::fabs(bank::StepGrade(10, road.grades[0].limit, 1) - 10) < 1e-6);
         bank::SmoothGrades(road, 30, 6, [](size_t) { return 15.; });
         True("manual respects global cap", road.grades.size() == 2 && road.grades[0].half == 3);
+        True("radial stops at configured cap", bank::StepGrade(6, road.grades[0].limit, 1) == 6);
+        True("radial reaches fractional cap", bank::StepGrade(4, 4.12, 1) == 4.12);
+        True("radial holds fractional cap", bank::StepGrade(4.12, 4.12, 1) == 4.12);
+        True("old oversized setting steps down immediately", bank::StepGrade(20, 4.12, -1) == 3.5);
+        True("disabled smoothing", bank::StepGrade(0, 0, 1) == 0);
         bank::SmoothGrades(road, 30, 6, [](size_t) { return bank::GradeChoice{-1, 100}; });
         True("one radius handles unequal PC and PT grade changes", road.grades.size() == 2 &&
             road.grades[0].half == 3 && std::fabs(road.grades[1].half - (0.1 - 1 / (5 * std::acos(-1.))) * 50) < 1e-6);

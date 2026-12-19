@@ -3181,12 +3181,16 @@ static void EditGradeBreak(size_t fi, size_t pi, int step) {
     const char tag = ft.name.empty() ? '?' : ft.name[0];
     if (ft.pad) { Say("Grade break: select a road stick (this is a pad)"); return; }
     if (RefuseLocked(ft.area, "Grade break")) return;
-    int breaks = 0; double len[2] = {0, 0};
+    int breaks = 0; double effective = 0, limit = 0;
     for (size_t i = 0; i < g_align.size() && i < g_bank.size(); i++) {
         const auto& a = g_align[i];
         if (a.feature != fi) continue;
         bank::EachGrade(g_bank[i], g_gradeRadius, g_gradeLength, GradeOverrides(a), [&](size_t j, bank::GradeBreak g) {
-            if (j < a.bends.size() && a.bends[j].n == q.n && breaks < 2) len[breaks++] = 2 * g.half;
+            if (j >= a.bends.size() || a.bends[j].n != q.n) return;
+            // Both ends share one setting. Keep stepping while either end can grow.
+            ++breaks;
+            effective = std::max(effective, 2 * g.half);
+            limit = std::max(limit, g.limit);
         });
         break;
     }
@@ -3199,11 +3203,14 @@ static void EditGradeBreak(size_t fi, size_t pi, int step) {
         Say("%c%d grade break back to auto", tag, q.n);
         return;
     }
-    const double base = manual >= 0 ? manual : std::max(len[0], len[1]);
-    const double to = std::clamp(std::round((base + step * 0.5) * 2.0) / 2.0, 0.0, 30.0);
+    const double to = bank::StepGrade(effective, limit, step);
+    if (step > 0 && to == effective && manual <= effective) {
+        Say("%c%d grade break maximum %.2f m", tag, q.n, effective);
+        return;
+    }
     BendHistory history(ft.area, fi, q, "Grade break");
     SetGradeChoice(key, {to}); SaveBank();
-    if (to > 0) Say("%c%d grade break transition %.1f m", tag, q.n, to);
+    if (to > 0) Say("%c%d grade break transition %.2f m", tag, q.n, to);
     else Say("%c%d grade break 0 m: sharp break (decrease again: back to auto)", tag, q.n);
 }
 // Loop roads (loop.h). "loop road" (Ctrl+Num7): on a road, makes it a loop in the order its sticks were placed

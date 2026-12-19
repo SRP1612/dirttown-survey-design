@@ -38,7 +38,7 @@ struct Curve {
     double len = 0;               // runoff length (0: the bank jumps in at the PC)
 };
 struct GradeBreak {
-    double station, half, change;
+    double station, half, change, limit;
 };
 struct Surface {
     std::vector<GradeBreak> grades;
@@ -73,10 +73,15 @@ inline void EachGrade(const Surface& s, double radius, double maxLength, const G
         const GradeChoice choice = manual && a.endBend != size_t(-1) ? manual(a.endBend) : GradeChoice{};
         const double localRadius = choice.radius >= 0 ? choice.radius : radius;
         const double requested = choice.length >= 0 ? choice.length : localRadius * std::fabs(change);
-        const double length = radius > 0 && maxLength > 0 && std::fabs(change) > 1e-10
-            ? std::min({requested, maxLength, a.len, b.len}) : 0;
-        visit(a.endBend, GradeBreak{b.s0, length / 2, change});
+        const double limit = radius > 0 && maxLength > 0 && std::fabs(change) > 1e-10
+            ? std::min({maxLength, a.len, b.len}) : 0;
+        visit(a.endBend, GradeBreak{b.s0, std::min(requested, limit) / 2, change, limit});
     }
+}
+inline double StepGrade(double current, double limit, int step) {
+    limit = std::min(limit, 30.0);
+    const double base = std::min(current, limit);
+    return std::clamp(std::round(base * 2 + step) / 2, 0.0, limit);
 }
 inline void SmoothGrades(Surface& s, double radius, double maxLength, const GradeOverride& manual = {}) {
     s.grades.clear();
