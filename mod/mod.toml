@@ -338,17 +338,7 @@ help = "Banked curves: the share of the runoff on the straight before the PC (an
 [[setting]]
 name = "road width m"
 default = "6"
-help = "Banked curves: the road width in metres: the drawn edges and cross bars, the slip's outside-edge rise, auto runoff (bank runoff m = 0) and the width bake bank to pad plants at."
-
-[[setting]]
-name = "road width min m"
-default = "1"
-help = "Minimum selectable roadway width in metres (1 to 50, up to the maximum roadway width)."
-
-[[setting]]
-name = "road width max m"
-default = "50"
-help = "Maximum selectable roadway width in metres (1 to 50, at least the minimum roadway width)."
+help = "Banked curves: the road width in metres: the drawn edges and cross bars, the slip's outside-edge rise, auto runoff (bank runoff m = 0) and the width bake bank to pad plants at. Recommended range is 1 to 50 m."
 
 [[setting]]
 name = "design vehicle"

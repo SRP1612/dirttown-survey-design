@@ -1375,7 +1375,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `fill slope` | `2` | 0 = none, up to 20 (run:rise) | Side slope from a road shoulder or pad edge down to the ground where the design is above it |
 | `pad max edge m` | `0` | 0 = off, 2–1000 m | Leaves out pad triangles with an edge longer than this (see **Long triangles** in §5). The machines follow the trimmed pad. Try 15–25 |
 | `slope reach m` | `15` | 0–100 m | How far past the edge a side slope is followed. A slope stops where it meets the ground (daylight) or at this reach, whichever comes first. One that has not met the ground by the reach is left short (volumes say so) |
-| `road width m` | `6` | 1–50 m | Banked road width. Drives the drawn edges, the **bake** width, **auto runoff** and the "outside +x cm" figures (not drawing only) |
+| `road width m` | `6` | 1–50 m recommended | Banked road width. Drives the drawn edges, the **bake** width, **auto runoff** and the "outside +x cm" figures. The map warns when the width is outside the recommended range. |
 | `design vehicle` | `haul truck` | haul truck, dump truck, loader, excavator, pickup, dozer (or 1–6) | The machine the map's **Vehicle** button draws to scale and checks bends against. Sizes from the game's own machine files. The button beside **Vehicle** on the map changes it too |
 | `vehicle wheelbase m` | `0` | 0.5–30 m, 0 = preset | Front axle to rear axle |
 | `vehicle width m` | `0` | 0.5–20 m, 0 = preset | Overall width |

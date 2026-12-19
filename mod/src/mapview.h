@@ -3377,15 +3377,22 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (strcmp(spec.name, "road width m") == 0) {
                             const double width = in.settings.roadWidthM;
                             ImGui::SameLine();
-                            ImGui::BeginDisabled(width <= in.settings.roadWidthMinM);
-                            if (ImGui::Button("-##width")) apply(settings_spec::FormatNum(width - 0.5, 2).c_str());
+                            ImGui::BeginDisabled(width <= settings_spec::kMinRoadWidthM);
+                            if (ImGui::Button("-##width"))
+                                apply(settings_spec::FormatNum(std::max(width - 0.5, settings_spec::kMinRoadWidthM), 2).c_str());
                             ImGui::EndDisabled();
                             Tip("Narrow the roadway by up to 0.5 m.");
                             ImGui::SameLine();
-                            ImGui::BeginDisabled(width >= in.settings.roadWidthMaxM);
-                            if (ImGui::Button("+##width")) apply(settings_spec::FormatNum(width + 0.5, 2).c_str());
+                            ImGui::BeginDisabled(width >= settings_spec::kMaxRoadWidthM);
+                            if (ImGui::Button("+##width"))
+                                apply(settings_spec::FormatNum(std::min(width + 0.5, settings_spec::kMaxRoadWidthM), 2).c_str());
                             ImGui::EndDisabled();
                             Tip("Widen the roadway by up to 0.5 m.");
+                            if (const char* warning = settings_spec::RoadWidthWarning(width)) {
+                                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kRed));
+                                ImGui::TextWrapped("%s", warning);
+                                ImGui::PopStyleColor();
+                            }
                         }
                         ImGui::PopID();
                     }
