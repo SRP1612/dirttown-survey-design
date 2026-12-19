@@ -1793,11 +1793,18 @@ static void TestIndependentSnaps() {
         CHECK(r.log.size() == 1 && e && e->area == 2 && e->road && e->pts.size() == 2 &&
               e->pts[0].x == anchor && e->pts[0].z == 0 && e->pts[0].y == height);
     }
-    {
-        Rig r; r.in.independent = true; StartPen(r, "New road##pen1");
-        r.Shift(true); r.Click(0, r.Px(10, 0)); r.Shift(false);
+    for (double x : {10.0, 9.96, 10.2}) {
+        Rig r; r.in.independent = true;
+        // The cursor can be closer to Blue's centreline than to Red's midpoint.
+        if (x > 10) for (auto& p : r.d.f[1].pts) p.z = 0.1;
+        StartPen(r, "New road##pen1");
+        const auto cursor = r.Px(x, x > 10 ? 0.1 : 0);
+        r.Shift(true); r.Move(cursor);
+        CHECK(r.st.pen.ok && r.st.pen.cands.at(r.st.pen.picked).kind == dtools::SnapKind::Midpoint);
+        r.Click(0, cursor); r.Shift(false);
         const auto* e = Planted(r);
         CHECK(e && e->area == 0 && e->value == "insert" && e->pts.size() == 1);
+        CHECK(e && e->pts.size() == 1 && e->pts[0].x == 10 && e->pts[0].z == 0 && e->pts[0].y == 10.5);
     }
     for (const bool road : {false, true}) {
         Rig r; r.in.independent = true; StartPen(r, road ? "New road##pen1" : "New pad##pen2");

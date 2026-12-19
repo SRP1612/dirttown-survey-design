@@ -2317,9 +2317,18 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
         }
     }
     if (insertOnRoad) {                                           // Shift+click on a road: a point put on its segment
+        // The cursor may be several centimetres off the displayed midpoint.
+        // Use that snap's road and interpolated height, even near another road.
+        const bool midpoint = in.independent && sc->kind == SnapKind::Midpoint && SnapHolds(*sc, pen.place);
         double best = pi.reach; int bf = -1; OnLine bo;
         for (size_t fi = 0; fi < d.f.size(); fi++) {
             if (d.f[fi].pad || d.f[fi].area < 0 || (slots::NativeFlag(in.locked, d.f[fi].area) || st.mapHide.Has(d.f[fi].area))) continue;   // locked, or hidden on the map
+            if (midpoint) {
+                if (d.f[fi].area != sc->area) continue;
+                bf = int(fi);
+                bo.x = sc->x; bo.z = sc->z; bo.y = sc->y;
+                break;
+            }
             const auto line = RoadLine(d.f[fi]);
             const OnLine o = NearestOnLine(line, pi.cx, pi.cz);
             if (o.seg >= 0 && o.dist < best) { best = o.dist; bf = int(fi); bo = o; }
