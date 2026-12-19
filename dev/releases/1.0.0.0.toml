@@ -27,13 +27,13 @@ retest = "134421897433020853_10468, 702dc5f-dirty DLL 109a52c8, archived bank-fi
 [[finding]]
 id = "SNAP-1"
 severity = "high"
-status = "fixed"
+status = "verified"
 steps = "SDE-11. In solo S&D create an isolated straight level road with two 40 m legs. Choose New road, a new element and Snap on. Hold Shift and click just off the middle point while its point snap is visible. Release Shift and extend the draft perpendicular for 50 m. Finish and check both element IDs. On a separate demo road try Shift+click on a segment away from points."
 expected = "The first click only starts a draft at the exact point and height. The trunk keeps three points. Finish creates a separate road. A deliberate segment click still inserts a point."
 actual = "Pass 2, one attempt. The click inserted R02.3 ID 7 just 0.0896 m from ID 5. No independent branch. Nine checks failed in the regression before the fix."
 evidence = "134421897433020853_10468, 702dc5f-dirty, clip A 11:40-11:55, separate F8 155213_t32607, survey #251"
 fix = "77be3d4"
-retest = ""
+retest = "134421945805081202_32832, 3ed2d55. Bandicam 17-00-31-222 at 06:12-06:15, #156/161/172. R01 unchanged, ID 4 exactly matched ID 2 on a separate 45 m R02. #223/227 and 09:06 show one intentional insertion and undo. See MIDPOINT-1 for placement accuracy."
 
 [[finding]]
 id = "MAN-PAUSE-1"
@@ -49,10 +49,21 @@ retest = ""
 [[finding]]
 id = "CAPTURE-1"
 severity = "medium"
-status = "fixed"
+status = "verified"
 steps = "In record mode on foot with the game focused, take three short F8 taps at least six seconds apart, one with the map open. Check each ZIP time against the survey JSON and journal. Repeat with a held key."
 expected = "One fresh survey snapshot per accepted F8 dump, with source, selected point and tracking state. No duplicate for a held press."
 actual = "50 ZIPs and 10 survey snapshots, only eight same-second pairs. No journal drops. Polling only current physical state can miss a tap during a dump. Queued input fallback needs live confirmation."
 evidence = "134421897433020853_10468, 702dc5f-dirty, 154050 to 162820. Missing snapshot for 155213 and both pause dumps."
 fix = "3ed2d55"
+retest = "134421945805081202_32832, 3ed2d55. F8 170409/170415/170422/170428 paired with #109/113/119/122. One per tap and reported hold. All 26 ZIPs matched distinct snapshots and journal entries with source, selection and tracking. See PASS3_2026-12-19.md."
+
+[[finding]]
+id = "MIDPOINT-1"
+severity = "medium"
+status = "fixed"
+steps = "In S&D draw an isolated sloping straight road. New road, Snap on. Hold Shift slightly off centre until Midpoint is shown. Capture the preview, click once and capture the new ID. Undo and check the count. Repeat near a second road."
+expected = "One point on the previewed road at the exact mean of both endpoints in plan and height. Check unrounded survey coordinates. Undo restores both endpoints."
+actual = "Pass 3, one attempt. R03 ID 8 was 0.039497 m west and 0.003466 m high. The click projected the cursor onto the nearest line. Reproduced in TestIndependentSnaps."
+evidence = "134421945805081202_32832, 3ed2d55, 17-00-31-222 at 09:01-09:06, #223/227"
+fix = "f697e43"
 retest = ""
