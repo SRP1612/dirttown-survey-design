@@ -2569,6 +2569,79 @@ static void TestMapUpdateTrack() {
     }
 }
 
+static void TestForkEditor() {
+    using E = mapview::MapEvent;
+    independent::Editor ed;
+    independent::Options opt;
+    independent::Ref selection;
+    std::string saved, error;
+    bool writable = true;
+    auto apply = [&](const E& event) {
+        return ed.Apply(independent::Design(ed.project),event,selection,opt,20,
+            [&](const independent::Project& p, std::string& why) {
+                if (!writable) { why = "disk full"; return false; }
+                saved = independent::Encode(p);
+                return !saved.empty();
+            },error);
+    };
+    E add{E::PlantMany};
+    add.road = true; add.area = 0; add.pts = {{-40,0,10},{0,0,10},{40,0,10}};
+    CHECK(apply(add));
+    add.area = 1; add.pts = {{0,0,10},{0,45,6}};
+    CHECK(apply(add) && ed.project.forks.empty());
+    Rig rig;
+    rig.in.independent = true;
+    rig.in.project = &ed.project;
+    rig.d = independent::Design(ed.project);
+    rig.in.selected = 3;
+    rig.st.edit = true;
+    rig.Frame(2);
+    rig.Clear();
+    CHECK(rig.Button("T fork##t4_2") && rig.Count(E::JoinFork)==1);
+    if (!rig.Count(E::JoinFork)) return;
+    E join = rig.log.back();
+    CHECK(join.refs.size()==2 && join.refs[0].id==2 && join.refs[1].id==4);
+    rig.Clear();
+    CHECK(rig.Button("Via Red 1##via1_1") && rig.Count(E::JoinFork)==1);
+    CHECK(!rig.log.empty() && rig.log.back().refs.size()==3 && rig.log.back().refs[2].id==1);
+    writable = false;
+    CHECK(!apply(join) && error == "disk full" && ed.project.forks.empty() && ed.undo.size()==2);
+    writable = true;
+    CHECK(apply(join) && saved.starts_with("SDPROJECT 2 "));
+    if (ed.project.forks.empty()) { CHECK(false); return; }
+    rig.in.forkLength[1] = 10;
+    rig.Clear();
+    CHECK(rig.Button("+5 m##forkmore") && rig.Count(E::JoinFork)==1 && rig.log.back().x==15);
+    rig.Clear();
+    CHECK(rig.Button("Detach fork##forkoff") && rig.Count(E::DetachFork)==1);
+    const auto original = saved;
+    join.x = .1;
+    CHECK(!apply(join) && saved == original && ed.undo.size()==3);
+    join.x = 15;
+    CHECK(apply(join) && ed.project.forks.size()==1 && ed.project.forks[0].length==15);
+    CHECK(apply(E{E::Undo}) && saved==original);
+    CHECK(apply(E{E::Redo}) && ed.project.forks[0].length==15);
+    E move{E::Move,3,1,0,10.125};
+    CHECK(apply(move) && ed.project.features[0].pts[1].x==1 && ed.project.features[0].pts[1].y==10.125);
+    E raise{E::Heights}; raise.refs = {{0,2}}; raise.y = .25;
+    CHECK(apply(raise) && ed.project.features[1].pts[0].y==10.375);
+    raise.refs.push_back({1,4});
+    CHECK(apply(raise) && ed.project.features[1].pts[0].y==10.625);
+    E ground{E::ToGround}; ground.refs = raise.refs; ground.ys = {9,10};
+    CHECK(!apply(ground) && ed.project.features[0].pts[1].y==10.625);
+    CHECK(!apply(E{E::Delete,3}));
+    E clear{E::Clear}; clear.area = 0;
+    CHECK(apply(clear) && ed.project.forks.empty());
+    CHECK(apply(E{E::Undo}) && ed.project.forks.size()==1);
+    E detach{E::DetachFork}; detach.refs = {{1,4}};
+    CHECK(apply(detach) && saved.starts_with("SDPROJECT 1 "));
+    move.x = 2;
+    CHECK(apply(move) && ed.project.features[0].pts[1].x==1);
+    CHECK(!apply(join));
+    CHECK(apply(E{E::Undo}) && apply(E{E::Undo}) && ed.project.forks.size()==1);
+    CHECK(apply(E{E::ClearAll}) && ed.project.forks.empty());
+}
+
 static void TestIndependentEditor() {
     using E = mapview::MapEvent;
     independent::Editor editor;
@@ -2639,6 +2712,7 @@ static void TestIndependentEditor() {
 }
 
 int main() {
+    TestForkEditor();
     TestIndependentEditor();
     TestBranchEdges();
     TestGroundLines();

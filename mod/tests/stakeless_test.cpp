@@ -1,6 +1,7 @@
 // Exercise the real control, nearest, capture and readout hooks with no game or stick records.
 #define NOMINMAX
 #include "../src/bladehook.h"
+#include "../src/independent_fork.h"
 #include <cassert>
 #include <cstdio>
 
@@ -162,4 +163,46 @@ int main() {
     assert(!out.valid && trial::lost);
     trial::active.store(nullptr);
     puts("PASS off-road, partial coverage, native stake and selector changes");
+
+    // Capture on the through road while the selected source is the descending
+    // branch. Every sample must use the linked surface in both directions.
+    independent::Project project;
+    project.features.resize(2);
+    project.features[0].pts = {{-40,0,10},{0,0,10},{40,0,10}};
+    project.features[1].pts = {{0,0,10},{0,45,6}};
+    for (int i=0; i<2; ++i) {
+        project.features[i].area=i;
+        for (auto& p : project.features[i].pts) p.id=project.nextId++;
+    }
+    project.forks.push_back({2,4});
+    auto fork = std::make_shared<junction::Fork>();
+    assert(independent::Validate(project) && independent::FitFork(project,project.forks[0],{},fork.get()));
+    auto joined = std::make_shared<trial::Run>(trial::Run{site,machine,fork->branch.surface,fork});
+    memcpy(vehicle.data()+0x5DC,&nearest,4);
+    trial::active.store(joined);
+    trial::lost=false;
+    edge = {0,10,2,0,1,0,0,0,4};
+    ctl.Request(300);
+    read(); ctl.Capture(301);
+    assert(ctl.owned && toggles==3 && trial::captures==2);
+    for (int i=0; i<=200; ++i) {
+        edge.z = 2 + (100-std::abs(i-100))*.125;
+        double h,gx,gz;
+        assert(fork->HeightGrad(edge.x,edge.z,&h,&gx,&gz));
+        assert(Refresh(site,machine));
+        assert(std::abs(*reinterpret_cast<float*>(machine+0x5C0)-h)<1e-5);
+        assert(std::abs(*reinterpret_cast<float*>(machine+0x5D0)-gx)<1e-5);
+        assert(std::abs(*reinterpret_cast<float*>(machine+0x5D4)-gz)<1e-5);
+        read();
+        assert(out.valid && std::abs(out.err.centre-(edge.y-h-offset))<1e-5);
+        assert(std::abs(out.err.plus-out.err.minus)<1e-5 && !trial::lost);
+    }
+    assert(toggles==3 && saved==world);
+    edge.x=12; edge.z=12;
+    read();
+    assert(!out.valid && trial::lost);
+    ctl.Release(); ctl.Capture(600);
+    trial::active.store(nullptr);
+    assert(!ctl.owned && toggles==4);
+    puts("PASS fork capture, 201 bidirectional grade refreshes, blade readout and target loss");
 }

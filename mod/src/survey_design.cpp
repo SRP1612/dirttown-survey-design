@@ -764,6 +764,10 @@ static align::Tie AnchorTie(size_t self, int area, uint32_t anchorId, const stak
     if (best.on && !start) { best.dx = -best.dx; best.dz = -best.dz; best.grade = -best.grade; }
     return best;
 }
+static independent::RoadSettings ProjectSettings() {
+    return {g_roadWidth,g_curveR,g_bankPct,g_curveSpacing,g_bankRunoff,g_bankTan,g_speed,g_eMax,
+            g_gradeRadius,g_gradeLength,g_bankAutoTrans};
+}
 static void BuildAlignments() {
     if (g_trial && !g_independent) {
         g_align = {trial::Alignment(g_design.f.front())};
@@ -816,8 +820,14 @@ static void BuildAlignments() {
         if (g_independent) {
             // The authored order is authoritative. Coincidence with a different
             // feature never requests an implicit tangent or a grade tie.
-            if (ft.pts.size() >= 2)
-                g_align.push_back(align::Build(ft, i, radiusFor(ft.area, i), g_curveSpacing, 2, {}, {}, independent::kTolerance));
+            if (ft.pts.size() < 2) continue;
+            align::Tie start, end;
+            for (const auto& link : g_editor.project.forks) {
+                independent::ForkRef r;
+                if (independent::ResolveFork(g_editor.project,link,r) && i == r.branch)
+                    (r.atEnd ? end : start) = r.tangent;
+            }
+            g_align.push_back(independent::RoadAlignment(ft,i,ProjectSettings(),start,end));
             continue;
         }
         if (ft.closed) {
@@ -863,6 +873,10 @@ static void BuildAlignments() {
     // else the "bank percent" setting; when bank auto transition is on, smoothly ramp from flat road into the bank
     // using at least AutoRunoff (or g_bankRunoff if larger); when off, bank starts abruptly at the PC.
     for (auto& al : g_align) {
+        if (g_independent) {
+            g_bank.push_back(independent::RoadSurface(al,ProjectSettings()));
+            continue;
+        }
         const int area = al.area; const size_t fi = al.feature;
         const double defaultWidth = DefaultWidth(g_design.f[fi]);
         std::vector<double> widths;
@@ -889,11 +903,29 @@ static void BuildAlignments() {
 // the PROPOSED surface (proj.h): curved roads along their curves and banks, for the map's cut / fill, volumes and
 // HERE; side slopes (run:rise, 0 = none) out to daylight. Rebuilt with the alignments.
 static proj::Projection g_proj; static uint64_t g_projSig = 0;
+static std::map<size_t,std::string> g_forkErrors;
 static double g_cutSlope = 2, g_fillSlope = 2, g_slopeReach = 15;
 static void BuildProjection() {
     g_proj = proj::Build(g_design, g_bank, 1.0);
     uint64_t h = 1469598103934665603ull;
     auto mix = [&](double v) { const unsigned char* p = (const unsigned char*)&v; for (size_t i = 0; i < sizeof v; i++) { h ^= p[i]; h *= 1099511628211ull; } };
+    g_forkErrors.clear();
+    if (g_independent) for (const auto& link : g_editor.project.forks) {
+        independent::ForkRef r;
+        if (!independent::ResolveFork(g_editor.project,link,r)) continue;
+        auto fork = std::make_shared<junction::Fork>();
+        std::string why;
+        if (!g_curves) why = "Enable road curves for junctions";
+        else if (!g_proj.Curved(r.main) || !g_proj.Curved(r.branch)) why = "Missing road surface";
+        else if (junction::Build({g_proj.surf[g_proj.bank[r.main]],g_roadWidth},
+                                 {g_proj.surf[g_proj.bank[r.branch]],g_roadWidth},
+                                 {r.atEnd,link.length,link.gradeLimit},fork.get(),&why)) {
+            proj::Attach(g_proj,fork);
+            mix(link.main); mix(link.tip); mix(link.approach); mix(link.length); mix(link.gradeLimit); mix(g_roadWidth);
+            continue;
+        }
+        g_forkErrors[r.main] = g_forkErrors[r.branch] = why;
+    }
     for (auto& bs : g_proj.surf) {
         mix(double(bs.feature)); mix(bs.total); mix(bs.runoff); mix(bs.onTan);
         for (auto& c : bs.cv) { mix(c.e); mix(c.R); mix(c.len); mix(c.sPC); mix(c.sPT); }
@@ -920,6 +952,10 @@ static uint64_t GeomSig() {
         mixi(ft.cut.size());
     }
     mixi(g_curves); mixd(g_curveSpacing); mixd(g_curveR);
+    mixi(g_independent);
+    if (g_independent) for (const auto& link : g_editor.project.forks) {
+        mixi(link.main); mixi(link.tip); mixi(link.approach); mixd(link.length); mixd(link.gradeLimit);
+    }
     mixi(g_roadWidths.size());
     for (const auto& [key, width] : g_roadWidths) {
         const auto& [area, a, b] = key;
@@ -1152,12 +1188,20 @@ static void ToggleFollow() {
         }
         trial::Run run{g_site, c.machine, *road};
         run.road.halfWidth = g_roadWidth / 2;
+        if (auto err = g_forkErrors.find(road->feature); err != g_forkErrors.end()) {
+            Say("Fork unavailable - %s",err->second.c_str());
+            return;
+        }
+        if (road->feature < g_proj.forks.size()) run.fork = g_proj.forks[road->feature];
         trial::Edge edge{};
         trial::Errors errors{};
-        if (!trial::Pose(c.machine, &edge) || !trial::Sample(run.road, edge, 0, &errors)) {
+        if (!trial::Pose(c.machine, &edge) || !trial::Sample(run, edge, 0, &errors)) {
             Say("Centre the full blade inside the selected S&D road first");
             return;
         }
+        // Start with full coverage. During a turn only a tip may borrow the
+        // nearest lateral edge, up to half a metre on explicitly joined roads.
+        if (run.fork) run.tipAllowance = .5;
         g_trial = std::make_shared<trial::Run>(std::move(run));
         trial::captures = 0; trial::refreshes = 0; trial::samples = 0;
     }
@@ -3330,17 +3374,21 @@ static const bank::Surface* ProjectRoad() {
 static bool ProjectEdit(const mapview::MapEvent& e) {
     if (g_follow) { Say("Turn off contour tracking before editing S&D points"); return false; }
     independent::Options opt;
-    opt.width = g_roadWidth;
-    opt.radius = g_curveR;
-    opt.bankPct = g_bankPct;
+    static_cast<independent::RoadSettings&>(opt) = ProjectSettings();
     opt.road = ProjectRoad();
+    if (e.kind == mapview::MapEvent::JoinFork && !g_curves) { Say("Enable road curves before joining roads"); return false; }
+    if (e.kind == mapview::MapEvent::BakeBank && opt.road && (g_forkErrors.count(opt.road->feature) ||
+        (opt.road->feature < g_proj.forks.size() && g_proj.forks[opt.road->feature]))) {
+        Say("Detach the fork before baking either road");
+        return false;
+    }
     if (!e.refs.empty()) {
         size_t fi, pi;
         if (g_design.At(independent::Index(g_design, e.refs.front()), &fi, &pi)) {
             const auto& q = g_design.f[fi].pts[pi];
             for (const auto& a : g_align) if (a.feature == fi)
                 for (const auto& b : a.bends) if (b.n == q.n && b.R > 0)
-                    opt.bankPct = BendBank(a.area, fi, q, b.R);
+                    opt.selectedBankPct = BendBank(a.area, fi, q, b.R);
         }
     }
     DtMap m{};
@@ -3362,6 +3410,12 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
     // Another command (including capture) can arrive in this same frame.
     RefreshGeometry();
     if (e.kind == mapview::MapEvent::BakeBank) Say("Baked a separate S&D pad. Select the source road for tracking.");
+    if (e.kind == mapview::MapEvent::DetachFork) Say("Fork detached. The points can move independently.");
+    if (e.kind == mapview::MapEvent::JoinFork && !e.refs.empty()) {
+        size_t fi, pi;
+        if (g_design.At(independent::Index(g_design,e.refs.front()),&fi,&pi) && fi < g_proj.forks.size())
+            if (auto fork = g_proj.forks[fi]) Say("Fork joined - %.1f m transition, %.1f%% slope limit",fork->finish-fork->exit,100*fork->grade);
+    }
     return true;
 }
 static void TypeKeys() {
@@ -6031,6 +6085,9 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.minGap = g_independent ? 0 : MinGap();
         if (g_independent) {
             in.independent = true;
+            in.project = &g_editor.project;
+            for (const auto& f : g_proj.forks) if (f)
+                in.forkLength[f->branch.surface.area] = f->finish - f->exit;
             in.locked = in.manualPaths = 0;
             in.stretches = nullptr;
             in.undoLabel = g_editor.undo.empty() ? nullptr : "S&D edit";
@@ -6506,7 +6563,10 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 float offset = 0;
                 const auto m = blade::Vehicle(site);
                 if (m == g_trial->machine && trial::Pose(m, &edge) && dtg::Rd(m + 0x5D8, &offset) &&
-                    trial::Sample(g_trial->road, edge, offset, &errors)) {
+                    trial::Sample(*g_trial, edge, offset, &errors)) {
+                    if (auto fork = g_trial->fork)
+                        ml->Log(MOD,"S&D fork F8: main=%d branch=%d exit=%.3f finish=%.3f grade=%.4f tipAllowance=%.2f",
+                            fork->main.surface.area,fork->branch.surface.area,fork->exit,fork->finish,fork->grade,g_trial->tipAllowance);
                     const double actual = edge.width * edge.dy;
                     const double target = actual - (errors.plus - errors.minus);
                     ml->Log(MOD, "Zero stakes F8: blade=(%.3f,%.3f,%.3f) width=%.3f offset=%.3f m "

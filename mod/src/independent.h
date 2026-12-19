@@ -17,10 +17,59 @@ namespace independent {
 
 inline constexpr double kTolerance = 1e-5;
 
+// Point IDs are unique across a project. A snapped point alone is never a
+// connection. An optional neighbouring main point selects the approach leg.
+struct ForkLink {
+    uint32_t main = 0, tip = 0, approach = 0;
+    double length = 0, gradeLimit = .20;
+};
 struct Project {
     std::vector<stake::Feature> features;
     uint32_t nextId = 1;
+    std::vector<ForkLink> forks;
 };
+
+struct ForkRef {
+    size_t main = SIZE_MAX, branch = SIZE_MAX;
+    bool atEnd = false;
+    align::Tie tangent;
+};
+inline bool ResolveFork(const Project& p, const ForkLink& link, ForkRef& result, std::string* error = nullptr) {
+    auto fail = [&](const char* reason) { if (error) *error = reason; return false; };
+    if (!(link.length >= 0 && std::isfinite(link.length) && link.gradeLimit > 0 && link.gradeLimit <= 1))
+        return fail("Invalid fork length or slope");
+    ForkRef r;
+    size_t anchor = 0, tip = 0;
+    for (size_t i = 0; i < p.features.size(); ++i) {
+        const auto& f = p.features[i];
+        if (f.pad || f.closed) continue;
+        for (size_t j = 0; j < f.pts.size(); ++j) {
+            if (f.pts[j].id == link.main) { r.main = i; anchor = j; }
+            if (f.pts[j].id == link.tip) { r.branch = i; tip = j; }
+        }
+    }
+    if (r.main == SIZE_MAX || r.branch == SIZE_MAX || r.main == r.branch)
+        return fail("A fork needs two separate open roads");
+    const auto& main = p.features[r.main].pts;
+    const auto& branch = p.features[r.branch].pts;
+    if (!anchor || anchor+1 >= main.size() || branch.size() < 2 || (tip && tip+1 != branch.size()))
+        return fail("Join a branch endpoint to an interior through-road point");
+    const auto& a = main[anchor];
+    const auto& b = branch[tip];
+    if (a.x != b.x || a.z != b.z || a.y != b.y)
+        return fail("Snap the branch endpoint to the through-road point first");
+    r.atEnd = tip != 0;
+    if (link.approach) {
+        const auto& v = main[anchor-1].id == link.approach ? main[anchor-1] : main[anchor+1];
+        if (v.id != link.approach) return fail("Fork approach must be an adjacent through-road point");
+        const double length = std::hypot(a.x-v.x, a.z-v.z);
+        if (!(length > .05)) return fail("Fork approach is too short for a tangent");
+        const double scale = (r.atEnd ? -1. : 1.) / length;
+        r.tangent = {true,(a.x-v.x)*scale,(a.z-v.z)*scale,(a.y-v.y)*scale,length};
+    }
+    result = r;
+    return true;
+}
 
 inline bool Validate(const Project& project, std::string* error = nullptr) {
     if (error) error->clear();
@@ -70,10 +119,18 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
             if (mesh.tri != f.tri) return fail("Strip faces do not match the neighbouring edge pairs");
         }
     }
+    // The current surface solver handles isolated pairs only.
+    std::set<size_t> joined;
+    for (const auto& link : project.forks) {
+        ForkRef r;
+        if (!ResolveFork(project,link,r,error)) return false;
+        if (!joined.insert(r.main).second || !joined.insert(r.branch).second)
+            return fail("Detach the existing fork before joining either road again");
+    }
     return true;
 }
 
-// Version 1 stores only authoring data, plus the explicit faces of a baked strip.
+// Keep v1 byte-compatible for unlinked projects. Version 2 adds explicit forks.
 // No display indices or live-game records. Classic decimal notation preserves
 // double coordinates across machines with different system locales.
 inline std::string Encode(const Project& project) {
@@ -81,7 +138,7 @@ inline std::string Encode(const Project& project) {
     std::ostringstream out;
     out.imbue(std::locale::classic());
     out << std::setprecision(std::numeric_limits<double>::max_digits10);
-    out << "SDPROJECT 1 " << project.nextId << ' ' << project.features.size() << '\n';
+    out << "SDPROJECT " << (project.forks.empty() ? 1 : 2) << ' ' << project.nextId << ' ' << project.features.size() << '\n';
     for (const auto& f : project.features) {
         out << (f.shapedPad ? "strip" : f.pad ? "pad" : "road") << ' ' << f.area << ' ' << f.closed << ' '
             << f.pts.size() << ' ' << f.ring << ' ' << f.tri.size() << ' ' << std::quoted(f.name) << '\n';
@@ -89,6 +146,11 @@ inline std::string Encode(const Project& project) {
             out << "p " << p.id << ' ' << p.x << ' ' << p.z << ' ' << p.y << ' ' << p.r << ' ' << p.b
                 << ' ' << p.grade << ' ' << p.gradeRadius << '\n';
         for (const auto& t : f.tri) out << "t " << t[0] << ' ' << t[1] << ' ' << t[2] << '\n';
+    }
+    if (!project.forks.empty()) {
+        out << "forks " << project.forks.size() << '\n';
+        for (const auto& f : project.forks)
+            out << "fork " << f.main << ' ' << f.tip << ' ' << f.approach << ' ' << f.length << ' ' << f.gradeLimit << '\n';
     }
     out << "end\n";
     return out.str();
@@ -112,7 +174,8 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     Project project;
     std::string tag;
     size_t count = 0;
-    if (!(in >> tag) || tag != "SDPROJECT" || !(in >> tag) || tag != "1" ||
+    unsigned version;
+    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || (version != 1 && version != 2) ||
         !Number(in, project.nextId) || !Number(in, count) || count > 8) return fail("Invalid project header or version");
     for (size_t i = 0; i < count; ++i) {
         auto& f = project.features.emplace_back();
@@ -140,6 +203,17 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
             if (!(in >> tag) || tag != "t" || !Number(in, t[0]) || !Number(in, t[1]) || !Number(in, t[2]))
                 return fail("Invalid or incomplete strip triangle");
             f.tri.push_back(t);
+        }
+    }
+    if (version == 2) {
+        size_t n;
+        if (!(in >> tag) || tag != "forks" || !Number(in,n) || !n || n > count/2)
+            return fail("Invalid fork count");
+        for (size_t i=0; i<n; ++i) {
+            auto& f = project.forks.emplace_back();
+            if (!(in >> tag) || tag != "fork" || !Number(in,f.main) || !Number(in,f.tip) ||
+                !Number(in,f.approach) || !Number(in,f.length) || !Number(in,f.gradeLimit))
+                return fail("Invalid fork record");
         }
     }
     if (!(in >> tag) || tag != "end" || in >> tag) return fail("Missing project end or unexpected additional data");

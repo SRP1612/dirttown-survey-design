@@ -3,6 +3,7 @@
 #include "map_perf.h"
 #include "map_window.h"
 #include "design_names.h"
+#include "independent.h"
 #include <unordered_map>
 // mapview.h - the survey_design mod's MAP WINDOW: a plan view on the loader's paper with existing-ground contours,
 // the design (pads, roads, its own contours and cut / fill tint), road alignments, the sticks and the player.
@@ -253,6 +254,8 @@ struct MapInput {
     bool isMultiplayer = false;
     unsigned manualPaths = 0;                            // bitmask of road colours using roadpath.h manual topology
     bool independent = false;                            // S&D project points, no game stake spacing or capacity
+    const independent::Project* project = nullptr;
+    double forkLength[8] = {}; // fitted distance by colour, zero when unavailable
 };
 
 // what the player did (MapState::events)
@@ -271,7 +274,10 @@ struct MapEvent {
                 ToggleFollowCurves, ToggleWorld, ToggleWorldDepth, CycleWorldDetail,
                 AreaSurvey, ToggleVolumes, ToggleHud, GroupOwners,
                 // Issue #30: same-colour road pathing (roadpath.h)
-                PathBreak, PathConnect, PathAutoSnap, PathCap, PathDetachTie, PathMode, PathBranchSame, SegmentWidth, WholeRoadWidth };
+                PathBreak, PathConnect, PathAutoSnap, PathCap, PathDetachTie, PathMode, PathBranchSame, SegmentWidth, WholeRoadWidth,
+                // JoinFork: refs = main, branch tip, optional approach. x = length (0 auto), z = slope fraction.
+                // DetachFork: refs = either linked point.
+                JoinFork, DetachFork };
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -2658,6 +2664,76 @@ inline void DrawPadRotationControl(Pen& pen, float full, float* used) {
     Tip("Increase Rotation Angle by 5\xC2\xB0 (clockwise). 0\xC2\xB0/360\xC2\xB0 points up (North).");
 }
 
+// Exact snaps offer a choice. Only pressing a fork button creates a link.
+inline void ForkTools(MapState& st, const MapInput& in, size_t fi, size_t pi, float full, float& used) {
+    if (!in.project) return;
+    const auto& selected = in.design->f[fi];
+    const auto& q = selected.pts[pi];
+    for (const auto& link : in.project->forks) {
+        independent::ForkRef ref;
+        if (!independent::ResolveFork(*in.project,link,ref) || (fi != ref.main && fi != ref.branch)) continue;
+        const int main = in.design->f[ref.main].area, branch = in.design->f[ref.branch].area;
+        const double length = in.forkLength[branch];
+        char label[90];
+        snprintf(label,sizeof label,"%s to %s   %.1f m%s",stake::kStickCol[branch],stake::kStickCol[main],
+                 length, length <= 0 ? " (unavailable)" : link.length ? "" : " (auto)");
+        ImGui::TextUnformatted(label);
+        used = 0;
+        auto change = [&](double metres) {
+            MapEvent e{MapEvent::JoinFork};
+            e.refs = {{main,link.main},{branch,link.tip}};
+            if (link.approach) e.refs.push_back({main,link.approach});
+            e.x = metres; e.z = link.gradeLimit;
+            st.events.push_back(e);
+        };
+        if (Tool("Auto##forkauto",!link.length,full,&used)) change(0);
+        Tip("Fit the shortest available transition within the slope limit.");
+        const double run = link.length ? link.length : length;
+        ImGui::BeginDisabled(run <= 5);
+        if (Tool("-5 m##forkless",false,full,&used)) change(run-5);
+        ImGui::EndDisabled();
+        if (Tool("+5 m##forkmore",false,full,&used)) change(run+5);
+        Tip("Lengthen the transition to ease the branch grade.");
+        if (Tool("Detach fork##forkoff",false,full,&used)) {
+            MapEvent e{MapEvent::DetachFork};
+            e.refs = {{branch,link.tip}};
+            st.events.push_back(e);
+        }
+        Tip("Keep both roads and let their points move independently again.");
+        return;
+    }
+    if (selected.closed || selected.pts.size()<2) return;
+    for (const auto& other : in.design->f) {
+        if (&other == &selected || other.pad || other.closed || other.pts.size()<2) continue;
+        for (size_t j=0; j<other.pts.size(); ++j) {
+            const auto& p = other.pts[j];
+            if (p.x!=q.x || p.z!=q.z || p.y!=q.y) continue;
+            const bool tip = !pi || pi+1 == selected.pts.size();
+            if (tip == (!j || j+1 == other.pts.size())) continue;
+            const auto& main = tip ? other : selected;
+            const auto& branch = tip ? selected : other;
+            const size_t at = tip ? j : pi;
+            char label[96];
+            snprintf(label,sizeof label,"Join %s to %s",stake::kStickCol[branch.area],stake::kStickCol[main.area]);
+            ImGui::TextUnformatted(label);
+            used = 0;
+            for (size_t via : {at,at-1,at+1}) {
+                const auto& a = main.pts[via];
+                if (via == at) snprintf(label,sizeof label,"T fork##t%u_%u",q.id,p.id);
+                else snprintf(label,sizeof label,"Via %s %d##via%u_%u",stake::kStickCol[main.area],a.n,a.id,branch.area);
+                if (Tool(label,false,full,&used)) {
+                    MapEvent e{MapEvent::JoinFork};
+                    e.refs = {{main.area,main.pts[at].id},{branch.area,tip ? q.id : p.id}};
+                    if (via != at) e.refs.push_back({main.area,a.id});
+                    st.events.push_back(e);
+                }
+                Tip(via==at ? "Keep the branch straight into the through road." :
+                    "Curve into the branch from this neighbouring through-road point. Preserve the main road grade.");
+            }
+        }
+    }
+}
+
 inline int Draw(MapState& st, const MapInput& in, bool* open) {
     st.events.clear();
     g_labelAlpha = 1;
@@ -3202,6 +3278,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (selIsRoad && in.independent) {
                         if (Tool("Bake bank##sprb", false, full, &used)) st.events.push_back(MapEvent{MapEvent::BakeBank});
                         Tip("Create an S&D pad along the selected road in a free colour.");
+                        ForkTools(st,in,selFeature,selPoint,full,used);
                         ImGui::Separator();
                         used = 0;
                     } else if (selIsRoad) {

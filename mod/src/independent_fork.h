@@ -1,0 +1,52 @@
+// Resolve authored connections outside the vehicle tick. Each fitted fork
+// owns copies of the two surfaces, so later edits cannot change a live run.
+#pragma once
+#include "independent.h"
+#include "junction.h"
+
+namespace independent {
+
+struct RoadSettings {
+    double width = 6, radius = 15, bankPct = 0;
+    double spacing = 5, runoff = 20, onTan = 1, speed = 0, maxBank = 8;
+    double gradeRadius = 30, gradeLength = 6;
+    bool autoTransition = true;
+};
+
+inline align::Alignment RoadAlignment(const stake::Feature& road, size_t fi, const RoadSettings& opt,
+                                      const align::Tie& start = {}, const align::Tie& end = {}) {
+    return align::Build(road,fi,[&](const stake::P& p){ return p.r > 0 ? p.r : opt.radius; },
+                        opt.spacing,2,start,end,kTolerance);
+}
+
+inline bank::Surface RoadSurface(const align::Alignment& a, const RoadSettings& opt) {
+    auto pct = [&](const align::Bend& b) {
+        if (b.pi.b >= 0) return b.pi.b;
+        return opt.speed > 0 ? bank::AutoPct(opt.speed,b.R,opt.maxBank) : opt.bankPct;
+    };
+    auto runoff = [&](const bank::Curve& c) {
+        return opt.autoTransition ? std::max(opt.runoff,bank::AutoRunoff(opt.width,c.e,opt.speed)) : 0.;
+    };
+    auto s = bank::Make(a,pct,opt.autoTransition ? opt.runoff : 0.,opt.onTan,runoff);
+    bank::SmoothGrades(s,opt.gradeRadius,opt.gradeLength,[&](size_t i){
+        const auto& p = a.bends[i].pi;
+        return bank::GradeChoice{p.grade,p.gradeRadius};
+    });
+    return s;
+}
+
+// The caller supplies a validated project. Never infer an approach from
+// proximity or feature order. At a square T the branch needs no virtual leg.
+inline bool FitFork(const Project& p, const ForkLink& link, const RoadSettings& opt,
+                    junction::Fork* out, std::string* error = nullptr) {
+    ForkRef ref;
+    if (!ResolveFork(p,link,ref,error)) return false;
+    auto main = RoadAlignment(p.features[ref.main],ref.main,opt);
+    const align::Tie none{};
+    auto branch = RoadAlignment(p.features[ref.branch],ref.branch,opt,
+                                ref.atEnd ? none : ref.tangent,ref.atEnd ? ref.tangent : none);
+    return junction::Build({RoadSurface(main,opt),opt.width},{RoadSurface(branch,opt),opt.width},
+                           {ref.atEnd,link.length,link.gradeLimit},out,error);
+}
+
+} // namespace independent

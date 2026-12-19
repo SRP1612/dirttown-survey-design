@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "../src/junction.h"
-#include "../src/independent.h"
+#include "../src/independent_fork.h"
+#include "../src/proj.h"
 #include <cassert>
 #include <cstdio>
 
@@ -27,21 +28,42 @@ static void FlowerHill() {
         project.features[i].area = i+1;
         for (auto& p : project.features[i].pts) p.id = project.nextId++;
     }
+    const auto legacy = independent::Encode(project);
+    assert(legacy.starts_with("SDPROJECT 1 ") && independent::Decode(legacy,&loaded) && loaded.forks.empty());
+    project.forks.push_back({4,7,3});
     const auto saved = independent::Encode(project);
-    assert(!saved.empty() && independent::Decode(saved,&loaded));
+    assert(saved.starts_with("SDPROJECT 2 ") && independent::Decode(saved,&loaded));
+    assert(loaded.forks.size() == 1 && independent::Encode(loaded) == saved);
+    for (auto bad : {"forks 2", "forks 0", "forks 1 fork 4 7 3 0", "forks 1 fork 4 7 3 0 nan",
+                     "forks 1 fork 4 7 3 -1 .2", "forks 1 fork 4 7 3 0 0", "forks 1 fork 4 7 99 0 .2",
+                     "forks 1 fork 4 8 3 0 .2", "forks 1 fork 4 7 1 0 .2", "forks 1 fork 4 2 3 0 .2"}) {
+        assert(!independent::Decode(saved.substr(0,saved.find("forks ")) + bad + "\nend\n",&loaded));
+        assert(independent::Encode(loaded) == saved);
+    }
+    auto reversed = loaded;
+    auto& pts = reversed.features[1].pts;
+    std::reverse(pts.begin(),pts.end());
+    std::swap(reversed.features[0],reversed.features[1]);
+    independent::ForkRef ref;
+    assert(independent::Validate(reversed) && independent::ResolveFork(reversed,reversed.forks[0],ref));
+    assert(ref.atEnd && ref.main==1 && ref.branch==0 && ref.tangent.on && ref.tangent.dx>0);
+    reversed.forks.push_back(loaded.forks[0]);
+    assert(!independent::Validate(reversed));
     const auto design = independent::Design(loaded);
     assert(design.f.size()==2 && design.f[0].pts[3].id != design.f[1].pts[0].id);
 
-    // Project v1 stores both roads. Supply the explicit choice of junction and
-    // incoming tangent separately, without merging the snapped point IDs.
-    const auto& a = design.f[0].pts[2];
-    const auto& b = design.f[0].pts[3];
-    const double x=b.x-a.x,z=b.z-a.z,L=std::hypot(x,z);
-    const auto main = Road(design.f[0].pts,10);
-    const auto branch = Road(design.f[1].pts,10,{true,x/L,z/L,(b.y-a.y)/L,L});
     junction::Fork f;
     std::string why;
-    assert(junction::Build(main,branch,{false,0,.20},&f,&why));
+    independent::RoadSettings settings;
+    settings.width = 10;
+    assert(independent::FitFork(loaded,loaded.forks.front(),settings,&f,&why));
+    const auto main = f.main, branch = f.branch;
+    auto projection = proj::Build(design,{main.surface,branch.surface});
+    proj::Attach(projection,std::make_shared<const junction::Fork>(f));
+    assert(projection.forks[0] == projection.forks[1]);
+    const auto first = f.Point(0,0);
+    const auto& centre = projection.d.f[1].pts.front();
+    assert(std::hypot(centre.x-first.x,centre.z-first.z)<1e-6);
     printf("Flower Hill exit %.2f finish %.2f anchors %zu\n",f.exit,f.finish,f.edge.size());
 
     // Blade centres and projected blade axes recovered from dozer body 2
@@ -73,6 +95,10 @@ static void FlowerHill() {
         double h,gx,gz;
         assert(f.HeightGrad(x,z,&h,&gx,&gz));
         assert(h == blade.centre && h == height(x,z));
+        for (size_t fi : {0,1}) {
+            double proposed;
+            assert(projection.Height(fi,x,z,&proposed) && proposed == h);
+        }
         peak = std::max(peak,std::hypot(gx,gz));
         tilt = std::max(tilt,std::abs(blade.plus-blade.minus)/4.08);
         bow = std::max(bow,std::abs((blade.plus+blade.minus)*.5-h));

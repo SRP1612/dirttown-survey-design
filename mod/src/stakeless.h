@@ -2,6 +2,7 @@
 // None of these functions creates a Stick, edits an area or rebuilds a game cache.
 #pragma once
 #include "bank.h"
+#include "junction.h"
 #include "dt_game.h"
 #include <atomic>
 #include <memory>
@@ -96,7 +97,33 @@ inline bool Sample(const bank::Surface& s, const Edge& e, float offset, Errors* 
     return true;
 }
 
-struct Run { uintptr_t site, machine; bank::Surface road; };
+struct Run {
+    uintptr_t site, machine;
+    bank::Surface road;
+    std::shared_ptr<const junction::Fork> fork;
+    double tipAllowance = 0;
+};
+inline bool Target(const Run& run, double x, double z, double* y) {
+    return run.fork ? run.fork->Height(x,z,y) : Target(run.road,x,z,y);
+}
+inline bool Gradient(const Run& run, double x, double z, double* y, double* dx, double* dz) {
+    if (run.fork) return run.fork->HeightGrad(x,z,y,dx,dz);
+    return Target(run.road,x,z,y) && bank::HeightGrad(run.road,x,z,y,dx,dz);
+}
+inline bool Sample(const Run& run, const Edge& e, float offset, Errors* out) {
+    if (!out) return false;
+    if (!run.fork) return Sample(run.road,e,offset,out);
+    if (!Valid(e) || !std::isfinite(offset)) return false;
+    junction::Fork::Blade blade;
+    const float arm = e.width/2;
+    if (!run.fork->SampleBlade(e.x,e.z,arm*e.dx,arm*e.dz,&blade,run.tipAllowance)) return false;
+    Errors r{float(e.y+arm*e.dy)-float(blade.plus)-offset,
+             float(e.y-arm*e.dy)-float(blade.minus)-offset,
+             float(e.y)-float(blade.centre)-offset};
+    if (!std::isfinite(r.plus) || !std::isfinite(r.minus) || !std::isfinite(r.centre)) return false;
+    *out = r;
+    return true;
+}
 inline std::atomic<std::shared_ptr<const Run>> active;
 inline std::atomic<uint64_t> samples{0}, captures{0}, refreshes{0};
 inline std::atomic<uintptr_t> heldMachine{0};
@@ -115,7 +142,7 @@ inline bool Select(uintptr_t site, float x, float z) {
     auto* c = capture;
     if (!c || !c->run || c->run->site != site || !Empty(site)) return false;
     double h;
-    if (!Target(c->run->road, x, z, &h)) return false;
+    if (!Target(*c->run, x, z, &h)) return false;
     c->height = float(h);
     return c->selected = true;
 }
@@ -137,7 +164,7 @@ inline bool Refresh(const void* sticks, const void* cache, const void* ctx, floa
     double y, dx, dz;
     if (lost || !Empty(run->site) || !dtg::Rd(m + 0x5BC, &holding) || holding != 1 ||
         !dtg::Rd(m + 0x5C4, &level) || level || !dtg::Rd(m + 0x5DC, &pick) || pick != -1 ||
-        !Target(run->road, x, z, &y) || !bank::HeightGrad(run->road, x, z, &y, &dx, &dz) ||
+        !Gradient(*run, x, z, &y, &dx, &dz) ||
         !std::isfinite(dx) || !std::isfinite(dz) || heldMachine.load() != m || active.load() != run)
         return false;
     *h = float(y);
@@ -156,7 +183,7 @@ inline bool Read(const Run& run, uintptr_t machine, void* out) {
     if (machine != run.machine || !Empty(run.site) || !dtg::Rd(machine + 0x5DC, &pick) || pick != -1 ||
         !dtg::Rd(machine + 0x5BC, &holding) || !dtg::Rd(machine + 0x5C4, &level) || (holding && level) ||
         !dtg::Rd(machine + 0x5D8, &offset) || !Pose(machine, &e) ||
-        !Sample(run.road, e, offset, &v) || active.load().get() != &run) return false;
+        !Sample(run, e, offset, &v) || active.load().get() != &run) return false;
     memcpy(static_cast<uint8_t*>(out) + 4, &v, sizeof v);
     *static_cast<uint8_t*>(out) = 1;
     ++samples;

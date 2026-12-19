@@ -1,6 +1,6 @@
 // Commands edit authoring order by ID. Never edit the hull-sorted display copy.
 #pragma once
-#include "independent.h"
+#include "independent_fork.h"
 #include "mapview.h"
 
 namespace independent {
@@ -37,19 +37,58 @@ inline size_t InsertAt(const stake::Feature& f, const stake::P& q) {
     return at;
 }
 
-struct Options {
+struct Options : RoadSettings {
     const bank::Surface* road = nullptr;
-    double width = 6, radius = 15, bankPct = 0;
+    double selectedBankPct = -1;
     bool bounds = false;
     double x0 = 0, z0 = 0, x1 = 0, z1 = 0;
 };
+inline stake::P* Point(Project& p, uint32_t id) {
+    for (auto& f : p.features) for (auto& q : f.pts) if (q.id == id) return &q;
+    return nullptr;
+}
+inline bool SyncForks(Project& p, const std::vector<Ref>& refs, std::string& error) {
+    auto edited = [&](uint32_t id) {
+        return std::any_of(refs.begin(),refs.end(),[&](auto r){ return r.id == id; });
+    };
+    for (const auto& link : p.forks) {
+        const bool main = edited(link.main), tip = edited(link.tip);
+        if (!main && !tip) continue;
+        auto* a = Point(p,link.main);
+        auto* b = Point(p,link.tip);
+        if (!a || !b) { error = "Detach the fork before deleting a linked point"; return false; }
+        // A multi-selection has already applied its delta to each point once.
+        // Let validation reject conflicting absolute targets.
+        if (main && tip) continue;
+        if (tip) std::swap(a,b);
+        b->x = a->x; b->z = a->z; b->y = a->y;
+    }
+    return true;
+}
 inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& selected,
                    const Options& opt, std::string& error) {
     auto fail = [&](const char* message) { error = message; return false; };
     const auto target = At(d, e.stake);
     const int area = e.area >= 0 ? e.area : target.area;
     constexpr auto baked = "Clear the baked pad and bake its source road again";
-    if (e.kind == Event::BakeBank) {
+    if (e.kind == Event::JoinFork || e.kind == Event::DetachFork) {
+        for (auto r : e.refs) if (Index(d,r) == SIZE_MAX) return fail("Fork selection changed");
+        if (e.kind == Event::DetachFork) {
+            if (e.refs.size() != 1) return fail("Select one linked point");
+            const auto id = e.refs[0].id;
+            if (!std::erase_if(p.forks,[&](auto& f){ return f.main == id || f.tip == id; }))
+                return fail("This point has no fork");
+        } else {
+            if (e.refs.size() < 2 || e.refs.size() > 3) return fail("Select the main point and branch endpoint");
+            ForkLink link{e.refs[0].id,e.refs[1].id,e.refs.size()==3 ? e.refs[2].id : 0,
+                          e.x,e.z == 0 ? ForkLink{}.gradeLimit : e.z};
+            auto it = std::find_if(p.forks.begin(),p.forks.end(),[&](auto& f){
+                return f.main == link.main && f.tip == link.tip;
+            });
+            if (it != p.forks.end()) *it = link;
+            else p.forks.push_back(link);
+        }
+    } else if (e.kind == Event::BakeBank) {
         if (!opt.road) return fail("Select a road to bake");
         int a = 0;
         while (a < 8 && Group(p,a)) ++a;
@@ -79,6 +118,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
     } else if (e.kind == Event::ClearAll || e.kind == Event::Clear) {
         if (e.kind == Event::Clear && !Group(p,area)) return fail("Choose a feature first");
         std::erase_if(p.features,[&](const auto& f) { return e.kind == Event::ClearAll || f.area == area; });
+        std::erase_if(p.forks,[&](auto& f){ return !Point(p,f.main) || !Point(p,f.tip); });
     } else if (e.kind == Event::MoveAll) {
         for (auto& f : p.features) for (auto& q : f.pts) { q.x += e.x; q.z += e.z; }
     } else {
@@ -111,7 +151,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
                 if (e.x) q.r=std::clamp((q.r>0?q.r:opt.radius)+e.x,3.,200.);
                 else if (!mapview::ParseRange(e.value.c_str(),q.r,3,200)) return fail("Invalid radius");
                 break;
-            case Event::Bank: q.b=std::clamp((q.b>=0?q.b:opt.bankPct)+e.x*.5,0.,bank::kMaxBankPct); break;
+            case Event::Bank: q.b=std::clamp((q.b>=0?q.b:(opt.selectedBankPct>=0?opt.selectedBankPct:opt.bankPct))+e.x*.5,0.,bank::kMaxBankPct); break;
             case Event::SetBank:
                 if (!mapview::ParseZeroToThirty(e.value.c_str(),q.b)) return fail("Invalid bank");
                 break;
@@ -126,6 +166,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
             default: return fail("This tool is unavailable in the S&D preview");
             }
         }
+        if (!SyncForks(p,refs,error)) return false;
         std::erase_if(p.features,[](const auto& f){ return f.pts.empty(); });
     }
     if (opt.bounds) for (auto& f : p.features) for (auto& q : f.pts)
@@ -153,6 +194,10 @@ struct Editor {
         } else {
             after = project;
             if (!Change(after,view,e,next,opt,error)) return false;
+        }
+        for (const auto& link : after.forks) {
+            junction::Fork fit;
+            if (!FitFork(after,link,opt,&fit,&error)) return false;
         }
         if (!save(after,error)) return false;
         if (back || forward) src.pop_back(); else redo.clear();

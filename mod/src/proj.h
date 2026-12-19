@@ -9,6 +9,8 @@
 #pragma once
 #include "stakeout.h"
 #include "bank.h"
+#include "junction.h"
+#include <memory>
 #include <vector>
 
 namespace proj {
@@ -17,8 +19,10 @@ struct Projection {
     stake::Design d;                    // the design, curved roads as dense centrelines
     std::vector<int> bank;              // per feature: index into surf, -1 = none (the design's own surface)
     std::vector<bank::Surface> surf;
+    std::vector<std::shared_ptr<const junction::Fork>> forks; // same fitted pair for both feature indices
     // the proposed height of feature f at (x, z) where it has a curved surface; false = use the feature's own
     bool Height(size_t f, double x, double z, double* y) const {
+        if (f < forks.size() && forks[f]) return forks[f]->Height(x,z,y);
         if (f >= bank.size() || bank[f] < 0) return false;
         return bank::Height(surf[size_t(bank[f])], x, z, y);
     }
@@ -27,7 +31,7 @@ struct Projection {
 
 // the centreline of a surface as points from its first stick (station 0) to its last (total): every `step` m on
 // lines, at most every step / 4 or 0.5 m (whichever is larger) on arcs, and always at each element's ends
-inline std::vector<stake::P> Centreline(const bank::Surface& s, double step) {
+inline std::vector<stake::P> Centreline(const bank::Surface& s, double step, bool trim = false) {
     std::vector<stake::P> out;
     if (s.el.empty() || !(s.total > 0)) return out;
     if (!(step > 0.05)) step = 1;
@@ -38,7 +42,8 @@ inline std::vector<stake::P> Centreline(const bank::Surface& s, double step) {
         stake::P q{x, z, y}; out.push_back(q);
     };
     for (const auto& e : s.el) {
-        const double a = std::max(e.s0, 0.0), b = std::min(e.s0 + e.len, s.total);
+        const double a = std::max(e.s0, trim ? s.roadStart : 0.0);
+        const double b = std::min(e.s0 + e.len, trim && s.roadEnd > 0 ? s.roadEnd : s.total);
         if (b < a) continue;
         const double ds = e.arc ? std::max(step / 4, 0.5) : step;
         const int n = std::max(1, int(std::ceil((b - a) / ds - 1e-9)));
@@ -62,6 +67,17 @@ inline Projection Build(const stake::Design& d, const std::vector<bank::Surface>
         p.d.f[s.feature].ring = 0;
     }
     return p;
+}
+
+// Trim the virtual approach before building footprint queries. Keep the
+// fitted heights in the polyline too, for interpolated centreline readouts.
+inline void Attach(Projection& p, const std::shared_ptr<const junction::Fork>& fork, double step = 1.) {
+    const auto& branch = fork->branch.surface;
+    auto pts = Centreline(branch,step,true);
+    for (auto& q : pts) fork->Height(q.x,q.z,&q.y);
+    p.d.f.at(branch.feature).pts = std::move(pts);
+    p.forks.resize(p.d.f.size());
+    p.forks.at(branch.feature) = p.forks.at(fork->main.surface.feature) = fork;
 }
 
 // the proposed design height at (x, z): stake::Elevation's footprint over the projection, bank::Height on curves
