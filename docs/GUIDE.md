@@ -208,21 +208,27 @@ placed. The game itself shows no stick numbers (its log names sticks by an inter
 
 ### Picking a stick without the map
 
-On foot, aim at a stick and tap **Mouse3** (press the scroll wheel) or **Mouse4** to select it. To clear the selection, press **Ctrl+Mouse3**, **Mouse5** or **Num-**.
+With the three- or five-button preset, aim at a stake or S&D point and tap the radial menu button to select it. **Num-** clears the selection in any preset.
 
 #### On-foot radial menu
 
-Hold **Mouse3** or **Mouse4** while aiming at a stick. Move the pointer over an option and release the button to use it once. Choose **Select point** to select the stick, or **Deselect** if it is already selected. Before choosing an action, click **Cancel** in the centre to leave the selection unchanged.
+Set `radial mouse` in `survey_design.ini` to choose the on-foot controls.
 
-![On foot with the radial menu open. Height is at the top, Radius and Bank on the right, and Cancel in the centre.](images/radial_menu.jpg)
+| Preset | Open radial | Deselect |
+|---|---|---|
+| `3 button` (default) | Hold Mouse3 (middle button) | Ctrl+Mouse3 |
+| `5 button` | Hold Mouse4 | Mouse5 |
+| `right mouse` | Hold right-click | Mouse3 |
 
-To adjust **Height**, **Radius** or **Bank** several times, keep holding the menu button. Hover over the setting and **left-click** to increase it or **right-click** to decrease it. Each click changes the value by one step. Release when finished. After the first click, releasing closes the menu without taking another action. **Cancel** leaves any steps you already took in place. You can also hold **Shift** while left-clicking or releasing to decrease the value.
+With the right-mouse preset, use the **Select** wedge to select a target. Use this preset if right-click is free in your Dirt Town controls.
+
+To adjust **Height**, **Radius**, **Bank** or **Grade break**, hover the wedge and scroll up to increase or down to decrease. Each notch changes the value by one step. After scrolling, releasing the opener closes the menu. For **Select**, **Move here**, **Level** and **Delete**, release over the wedge to use it once or release over **Cancel** in the centre.
 
 **Ctrl+Z** restores the previous curve radius, bank or grade break. **Ctrl+Y** reapplies the change. This includes switching back to automatic values.
 
-**Move here**, **Level**, **Ramp** and **Delete** close the menu after one action. **Level** sets every stick of the same colour to the targeted stick's height. **Delete** removes the targeted stick. If you highlight it by mistake, move to **Cancel** before releasing. A right-click anywhere outside the three adjustable options also cancels.
+**Place here** works on open ground. It places a point at ground height at your feet. In S&D mode it uses the map's active **Add to** colour or the selected point's colour. With neither set, pick a colour once and keep placing as you walk. Choosing an empty colour in the radial starts an S&D road. To start a pad, choose its colour and type in the map first.
 
-![Delete highlighted in yellow on the left of the radial menu. Move back to Cancel before releasing to keep the stick.](images/radial_delete.jpg)
+The radial targets project points in S&D mode and game stakes in legacy mode. Dirt Town's original stake tool continues to work in S&D mode.
 
 #### Selecting with the numpad
 
@@ -1405,7 +1411,7 @@ The vehicle overrides apply to whichever `design vehicle` preset is picked. A va
 Numpad keys need **Num Lock on**. Change any key in the ini; `none` turns a key off. Press **Num.** in game to see
 the keys you have now.
 
-Under **PICKING**, check which buttons open the [on-foot radial menu](#on-foot-radial-menu). The defaults are **Mouse3** and **Mouse4**. **Shift+Mouse4** no longer cycles through nearby sticks.
+Under **PICKING**, check the bindings for the [on-foot radial menu](#on-foot-radial-menu). The default preset uses **Mouse3**.
 
 Under **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both work with the map open or closed.
 
@@ -1430,10 +1436,10 @@ Under **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both 
 | Key | Setting | What it does |
 |---|---|---|
 | **Num9** | `next stake` | Next stake in this colour |
-| **Mouse3** | `select target alternate` | Tap the middle button to select a point or hold for the radial menu |
-| **Ctrl+Mouse3** | `clear target alternate` | Deselect the current point |
-| **Mouse4** | `select target` | Tap to select a stick in view or hold for the radial menu (**Shift** on Height, Radius or Bank decreases it) |
-| **Mouse5** | `clear target` | Select no stake (the same as **Num-**) |
+| **Mouse3** | `select target alternate` | 3-button preset: tap to select or hold for the radial menu |
+| **Ctrl+Mouse3** | `clear target alternate` | 3-button preset: deselect |
+| **Mouse4** | `select target` | 5-button preset: tap to select or hold for the radial menu |
+| **Mouse5** | `clear target` | 5-button preset: deselect |
 | **Num7** | `previous stake` | Previous stake in this colour |
 | **Num1** | `next colour` | First stake of the next colour |
 | **Num3** | `nearest stake` | Stake nearest to you |

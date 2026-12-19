@@ -61,24 +61,29 @@ default = "Numpad3"
 help = "Stakeout: the stake nearest to you."
 
 [[setting]]
+name = "radial mouse"
+default = "3 button"
+help = "On-foot controls: 3 button (Mouse3 and Ctrl+Mouse3), 5 button (Mouse4 and Mouse5), or right mouse (hold right-click and clear with Mouse3). Use right mouse only if it does not conflict with your Dirt Town controls."
+
+[[setting]]
 name = "select target"
 default = "Mouse4"
-help = "Tap to select the crosshair target; hold for the radial menu (including Grade break and Place point). Right-click or Shift decreases Height, Radius, Bank or Grade break."
+help = "5-button preset: tap to select the crosshair target or hold for the radial menu."
 
 [[setting]]
 name = "clear target"
 default = "Mouse5"
-help = "Clear the selected stake."
+help = "5-button preset: clear the selection."
 
 [[setting]]
 name = "select target alternate"
 default = "Mouse3"
-help = "Tap to select a point or hold for the radial menu."
+help = "3-button preset: tap to select the crosshair target or hold for the radial menu."
 
 [[setting]]
 name = "clear target alternate"
 default = "Ctrl+Mouse3"
-help = "Deselect the current point."
+help = "3-button preset: clear the selection."
 
 [[setting]]
 name = "clear selection"

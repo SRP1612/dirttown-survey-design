@@ -23,10 +23,10 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Numpad 7 | `previous stake` | Previous stake of the selected colour |
 | Numpad 1 | `next colour` | First stake of the next colour |
 | Numpad 3 | `nearest stake` | Stake nearest to you |
-| Mouse3 | `select target alternate` | Tap to select the stick in view or hold for the on-foot radial menu |
-| Ctrl+Mouse3 | `clear target alternate` | Deselect the current point |
-| Mouse4 | `select target` | Tap to select the stick in view or hold for the on-foot radial menu |
-| Mouse5 | `clear target` | Select no stake (the same as Numpad -) |
+| Mouse3 | `select target alternate` | 3-button preset: tap to select or hold for the on-foot radial |
+| Ctrl+Mouse3 | `clear target alternate` | 3-button preset: deselect |
+| Mouse4 | `select target` | 5-button preset: tap to select or hold for the on-foot radial |
+| Mouse5 | `clear target` | 5-button preset: deselect |
 | Numpad - | `clear selection` | Select no stake (the slip, the world and the map highlight none); a click on empty map with EDIT off does the same |
 | Numpad 8 | `raise stake` | Raise the selected stick by the edit step |
 | Numpad 2 | `lower stake` | Lower the selected stick by the edit step |
@@ -50,7 +50,9 @@ setting name below; `none` turns a key off. In game, **Num.** shows a card with 
 | Numpad + | `follow curves` | Blades follow curves on / off: the game's grade hold, grade grid and contours follow road curves, banks and smoothed grade changes, or the straight lines between sticks again *(experimental)* |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
 
-**On-foot radial menu.** Hold Mouse3 (middle button) or Mouse4 and release over an action to use it once. For Height, Radius or Bank, keep holding and left-click to increase or right-click to decrease. Shift+left-click or holding Shift on release also decreases the value. After any adjustment click, release adds no extra step. Click the centre to cancel. Undo does not cover Radius or Bank.
+**On-foot radial menu.** Set `radial mouse` to `3 button` (default), `5 button`, or `right mouse` in `survey_design.ini`. With `right mouse`, hold right-click to open and press Mouse3 to deselect. Use this preset if right-click is free in your Dirt Town controls.
+
+Hover Height, Radius, Bank or Grade break and scroll up or down to adjust one step per notch. After scrolling, releasing only closes the menu. For other actions, release over the wedge to use it once, or over the centre to cancel. **Place here** works on open ground and plants at your feet. S&D mode places project points in the active colour. Legacy mode places game stakes.
 
 The editing keys (Numpad 8, 2, 5, *, /, 4, 6, Ctrl+Numpad 4, Ctrl+Z and Ctrl+Y) work on the game's sticks, with `stakeout from = sticks`.
 

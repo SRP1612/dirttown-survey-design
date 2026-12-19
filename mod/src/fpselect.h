@@ -50,6 +50,7 @@ inline bool Enabled(bool map, bool panel, bool mouse, bool typing, bool open) {
 inline Ref Target(const std::vector<Candidate>& c, Ref current, bool moved, bool open) {
     return open ? current : Keep(c, current, moved);
 }
+constexpr int placeSector = 4;
 constexpr int selectSector = 8;
 constexpr int sectorCount = selectSector + 1;
 constexpr double quarterTurn = 1.5707963267948966;
@@ -72,31 +73,44 @@ inline int EditAction(int sector, bool decrease) {
 }
 enum class Gesture { None, Tap, Open, Step, Pick, Cancel };
 struct Hold {
-    bool down = false, open = false, clicked = false, dismissed = false;
+    bool down = false, open = false, scrolled = false, dismissed = false;
     double started = 0;
-    Gesture Update(bool held, double now, double threshold, bool enabled = true, int sector = -1, bool click = false, bool repeatable = true) {
+    int wheelSector = -1;
+    double wheelRemainder = 0;
+    Gesture Update(bool held, double now, double threshold, bool enabled = true, int sector = -1, double wheel = 0) {
         if (dismissed) { dismissed = held; return Gesture::None; }
         if (!enabled || !std::isfinite(now)) {
             const bool was = down; down = open = false;
+            dismissed = held;
             return was ? Gesture::Cancel : Gesture::None;
         }
         threshold = std::isfinite(threshold) ? std::max(0.0, threshold) : 0.25;
-        if (held && !down) { down = true; open = clicked = false; started = now; }
+        if (held && !down) {
+            down = true; open = scrolled = false; started = now;
+            wheelSector = -1; wheelRemainder = 0;
+        }
         if (down && held && !open && now - started >= threshold) { open = true; return Gesture::Open; }
-        if (open && click) {
-            clicked = true;
-            // Height, Radius, Bank and Grade break can step repeatedly on the same stick.
-            if (held && repeatable && Adjustable(sector)) return Gesture::Step;
-            down = open = false;
-            dismissed = held;
-            return sector >= 0 ? Gesture::Pick : Gesture::Cancel;
+        if (open) {
+            if (sector != wheelSector) { wheelSector = sector; wheelRemainder = 0; }
+            if (std::isfinite(wheel) && wheel != 0) {
+                scrolled = true;
+                if (held && Adjustable(sector)) {
+                    wheelRemainder += wheel;
+                    if (std::abs(wheelRemainder) >= 1) return Gesture::Step;
+                }
+            }
         }
         if (down && !held) {
             const bool wasOpen = open; down = open = false;
-            if (wasOpen) return !clicked && sector >= 0 ? Gesture::Pick : Gesture::Cancel;
+            if (wasOpen) return !scrolled && sector >= 0 && !Adjustable(sector) ? Gesture::Pick : Gesture::Cancel;
             return now - started < threshold ? Gesture::Tap : Gesture::Cancel;
         }
         return Gesture::None;
+    }
+    int TakeSteps() {
+        const int steps = static_cast<int>(wheelRemainder);
+        wheelRemainder -= steps;
+        return steps;
     }
 };
 }

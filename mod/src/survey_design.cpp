@@ -2508,6 +2508,7 @@ static void LoadRadii(const std::string& site, const std::string& save) {
 // Follows the log (when it changes, at most every 2 s): the site named late, another save opened, a save-as or a
 // new game's first save (what is held goes to the new save's file; the unsaved file is removed). Owners too.
 static void ResetDesign();
+static void ResetRadial();
 // Another save opened while the save queue still writes: wait for it, but at most kLoadWaitMs (W6-6: a hung write on a
 // stuck OneDrive / network folder must not keep the old save's state, and its file names, in use for ever).
 static constexpr ULONGLONG kLoadWaitMs = 5000;
@@ -3326,8 +3327,8 @@ static const bank::Surface* ProjectRoad() {
     for (const auto& road : g_bank) if (road.feature == fi && road.total > 0) return &road;
     return nullptr;
 }
-static void ProjectEdit(const mapview::MapEvent& e) {
-    if (g_follow) { Say("Turn off contour tracking before editing S&D points"); return; }
+static bool ProjectEdit(const mapview::MapEvent& e) {
+    if (g_follow) { Say("Turn off contour tracking before editing S&D points"); return false; }
     independent::Options opt;
     opt.width = g_roadWidth;
     opt.radius = g_curveR;
@@ -3351,7 +3352,7 @@ static void ProjectEdit(const mapview::MapEvent& e) {
     std::string error;
     if (!g_editor.Apply(g_design, e, selected, opt, g_undo.Cap(), StoreProject, error)) {
         Say("S&D points - %s", error.c_str());
-        return;
+        return false;
     }
     g_design = independent::Design(g_editor.project);
     g_stake = independent::Index(g_design, selected);
@@ -3361,6 +3362,7 @@ static void ProjectEdit(const mapview::MapEvent& e) {
     // Another command (including capture) can arrive in this same frame.
     RefreshGeometry();
     if (e.kind == mapview::MapEvent::BakeBank) Say("Baked a separate S&D pad. Select the source road for tracking.");
+    return true;
 }
 static void TypeKeys() {
     // a plain numpad key must not also fire with Ctrl held (Ctrl+Num5 is "place curve sticks")
@@ -3506,27 +3508,34 @@ static void EditBendBank(size_t fi, size_t pi, int step, double typed = 0) {
         return;
     }
 }
-// a road stick's vertical grade break transition length 0.5 m up / down (radial menu)
-static void EditGradeBreak(size_t fi, size_t pi, int step) {
-    if (!CanEdit()) return;
+// The effective grade transition can be shorter than the stored setting.
+static bool GradeBreakLength(size_t fi, size_t pi, double& effective, double& limit) {
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
-    const char tag = ft.name.empty() ? '?' : ft.name[0];
-    if (ft.pad) { Say("Grade break: select a road stick (this is a pad)"); return; }
-    if (RefuseLocked(ft.area, "Grade break")) return;
-    int breaks = 0; double effective = 0, limit = 0;
+    if (ft.pad) { Say("Grade break: select a road point"); return false; }
+    bool found = false;
     for (size_t i = 0; i < g_align.size() && i < g_bank.size(); i++) {
         const auto& a = g_align[i];
         if (a.feature != fi) continue;
         bank::EachGrade(g_bank[i], g_gradeRadius, g_gradeLength, GradeOverrides(a), [&](size_t j, bank::GradeBreak g) {
             if (j >= a.bends.size() || a.bends[j].n != q.n) return;
             // Both ends share one setting. Keep stepping while either end can grow.
-            ++breaks;
+            found = true;
             effective = std::max(effective, 2 * g.half);
             limit = std::max(limit, g.limit);
         });
         break;
     }
-    if (!breaks) { Say("Grade break: select a road stick with a stick on each side"); return; }
+    if (!found) Say("Grade break: select a road point with a point on each side");
+    return found;
+}
+// A road point's vertical grade break transition length, in 0.5 m steps.
+static void EditGradeBreak(size_t fi, size_t pi, int step) {
+    if (!CanEdit()) return;
+    const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
+    const char tag = ft.name.empty() ? '?' : ft.name[0];
+    if (RefuseLocked(ft.area, "Grade break")) return;
+    double effective = 0, limit = 0;
+    if (!GradeBreakLength(fi, pi, effective, limit)) return;
     const uint64_t key = BendKey(ft.area, fi, q);
     const double manual = GradeSetting(key);
     if (step < 0 && manual >= 0 && manual <= 1e-9) {          // down again at manual 0 m: back to auto
@@ -3650,7 +3659,22 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
         else if (bakeK) e.kind = E::BakeBank;
         else if (del) e.kind = E::Delete;
         else if (here && have) { e.kind = E::Move; e.x = pos[0]; e.z = pos[2]; }
-        else if (rup || rdn || bup || bdn) {
+        else if (gup || gdn) {
+            size_t fi, pi;
+            if (!g_design.At(g_stake, &fi, &pi)) { Say("Grade break: select a road point"); return; }
+            double effective = 0, limit = 0;
+            if (!GradeBreakLength(fi, pi, effective, limit)) return;
+            const double manual = g_design.f[fi].pts[pi].grade;
+            if (gdn && manual >= 0 && manual <= 1e-9) e.kind = E::AutoGrade;
+            else {
+                const double length = bank::StepGrade(effective, limit, gup ? 1 : -1);
+                if (gup && length == effective && manual <= effective) {
+                    Say("Grade break maximum %.2f m", effective); return;
+                }
+                e.kind = E::SetGrade;
+                e.value = std::to_string(length);
+            }
+        } else if (rup || rdn || bup || bdn) {
             e.kind = rup || rdn ? E::Radius : E::Bank;
             e.x = rup || bup ? 1 : -1;
         } else if (up || down) {
@@ -3996,6 +4020,7 @@ static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* ou
 }
 
 static void ResetDesign() {
+    ResetRadial();
     if (g_independent) {
         std::swap(g_worldHide, g_projectHide);
         g_follow = false;
@@ -4070,6 +4095,7 @@ static void ProjectKey(uintptr_t site) {
     blade::control.Release();
     trial::active.store(nullptr);
     g_trial.reset();
+    ResetRadial();
     std::swap(g_worldHide, g_projectHide);
     g_independent = !g_independent;
     g_follow = !g_independent && !blade::control.machine && g_footFollow;
@@ -5133,8 +5159,8 @@ static void KeysCard(float x, float y) {
         {"", "world detail", "world detail"}, {"", "volumes", "cut / fill"}, {"", "area survey", "capture original ground"},
         {"STAKEOUT & PICKING", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"}, {"", "clear selection", "select no stake"},
-        {"", "select target", "select (hold: radial menu)"}, {"", "clear target", "clear the selected stake"},
-        {"", "select target alternate", "select alt (hold: radial)"}, {"", "clear target alternate", "clear selected alt"},
+        {"", "select target", "5 button: select (hold for radial)"}, {"", "clear target", "5 button: deselect"},
+        {"", "select target alternate", "3 button: select (hold for radial)"}, {"", "clear target alternate", "3 button: deselect"},
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
         {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
@@ -6191,34 +6217,66 @@ static void MeasureSession(double frame, double update, double draw) {
 static fpselect::Hold g_fpHold;
 static fpselect::Ref g_fpTarget{-1, 0};
 static bool g_fpWaitingForCentre = false;
-static bool g_fpPickColour = false;                           // 8-colour picker radial for placing the first point on an empty site
-static bool PlacePointHere(uintptr_t site, int area, bool have, const double* pos) {
-    if (!have || area < 0 || area > 7) return false;
+static bool g_fpPickColour = false;
+static bool g_fpClearLatch = false;
+static fpselect::Vec g_fpLastForward{0,0,0};
+enum class RadialMouse { Three, Five, Right };
+static RadialMouse g_fpMouse = RadialMouse::Three;
+
+static void ResetRadial() {
+    g_fpHold = {};
+    g_fpHold.dismissed = true; // a press already in progress belongs to the old context
+    g_fpTarget = {-1, 0};
+    g_fpOpen = g_fpPickColour = g_fpWaitingForCentre = g_fpClearLatch = false;
+    MapMouse();
+}
+static void PlacePointHere(uintptr_t site, int area, bool road) {
+    double pos[3]{};
+    if (area < 0 || area > 7 || !ml->PlayerPos(site, pos)) return;
     float gy = NAN;
-    const double y = (DtGround(site, float(pos[0]), float(pos[2]), &gy) && std::isfinite(gy)) ? double(gy) : pos[1];
-    if (!AddStick(area, pos[0], pos[2], y)) return false;
+    const bool ground = DtGround(site, float(pos[0]), float(pos[2]), &gy) && std::isfinite(gy);
+    if (g_independent) {
+        if (!ground) { Say("Place point: no ground elevation at your feet"); return; }
+        mapview::MapEvent e;
+        e.kind = mapview::MapEvent::Add;
+        e.area = area; e.road = road;
+        e.x = pos[0]; e.z = pos[2]; e.y = gy;
+        if (ProjectEdit(e)) {
+            g_map.addColour = area;
+            Say("%s S&D point placed at your feet", stake::kStickCol[area]);
+        }
+        return;
+    }
+    if (!AddStick(area, pos[0], pos[2], ground ? double(gy) : pos[1])) return;
     const int k = StickCount(area) - 1;
     stake::Stick* sp = nullptr; stake::Stick last{};
     if (k >= 0 && StickPtr(area, k, &sp) && PeekStick(sp, &last)) { g_pickArea = area; g_pickId = last.id; }
-    return true;
 }
-static bool CentreRadialCursor() {
+static HWND RadialWindow() {
     HWND window = GetForegroundWindow();
     DWORD pid = 0;
     GetWindowThreadProcessId(window, &pid);
+    return pid == GetCurrentProcessId() ? window : nullptr;
+}
+static bool CentreRadialCursor() {
+    HWND window = RadialWindow();
     RECT client{};
-    if (pid != GetCurrentProcessId() || !GetClientRect(window, &client) ||
+    if (!window || !GetClientRect(window, &client) ||
         client.right <= 0 || client.bottom <= 0) return false;
     POINT centre{client.right / 2, client.bottom / 2};
     return ClientToScreen(window, &centre) && SetCursorPos(centre.x, centre.y);
 }
-static bool g_fpClearLatch = false;
-static fpselect::Vec g_fpLastForward{0,0,0};
-static void FirstPerson(uintptr_t site) {
+static bool RadialHeld() {
+    if (g_fpMouse == RadialMouse::Right) return RadialWindow() && (GetAsyncKeyState(VK_RBUTTON) & 0x8000);
+    return ml->KeyHeld(MOD, g_fpMouse == RadialMouse::Five ? "select target" : "select target alternate") != 0;
+}
+static void FirstPerson(uintptr_t site, bool held) {
     ImGuiIO& io = ImGui::GetIO();
-    const bool enabled = !g_independent && fpselect::Enabled(g_mapOpen, mpown::PanelOpen(), io.WantCaptureMouse, g_typing, g_fpOpen);
-    const bool select = ml->KeyHeld(MOD, "select target") != 0 || ml->KeyHeld(MOD, "select target alternate") != 0;
-    const bool clear = ml->KeyPressed(MOD, "clear target") != 0 || ml->KeyPressed(MOD, "clear target alternate") != 0;
+    const bool enabled = RadialWindow() && !blade::control.machine &&
+        fpselect::Enabled(g_mapOpen, mpown::PanelOpen(), io.WantCaptureMouse, g_typing || io.WantTextInput, g_fpOpen);
+    const char* clearKey = g_fpMouse == RadialMouse::Five ? "clear target" :
+        g_fpMouse == RadialMouse::Right ? "select target alternate" : "clear target alternate";
+    const bool clear = ml->KeyPressed(MOD, clearKey) != 0;
     View v;
     std::vector<fpselect::Candidate> candidates;
     auto stakeVisY = [&](size_t idx, const stake::P& q) -> double {
@@ -6247,104 +6305,81 @@ static void FirstPerson(uintptr_t site) {
     if (!g_fpOpen && !candidates.empty() && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
     if (clear) g_fpClearLatch = true;
     // Releasing Ctrl before Mouse3 must not start a fresh select gesture.
-    if (g_fpClearLatch && !select && !clear &&
-        !ml->KeyHeld(MOD, "clear target alternate") && !ml->KeyHeld(MOD, "clear target")) g_fpClearLatch = false;
+    if (g_fpClearLatch && !held && !clear && !ml->KeyHeld(MOD, clearKey)) g_fpClearLatch = false;
     // select the target by (colour, id) as the design is now; false when there is none or it no longer exists
     auto choose = [&]() -> bool {
         if (g_fpTarget.area < 0) return false;                // none (a file design's sticks have area -1)
         size_t i = 0;
         for (const auto& ft : g_design.f) for (const auto& q : ft.pts) {
-            if (ft.area == g_fpTarget.area && q.id == g_fpTarget.id) { g_stake = i; g_pickArea = ft.area; g_pickId = q.id; return true; }
+            if (ft.area == g_fpTarget.area && q.id == g_fpTarget.id) {
+                g_stake = i;
+                if (!g_independent) { g_pickArea = ft.area; g_pickId = q.id; }
+                return true;
+            }
             ++i;
         }
         return false;
     };
-    auto deselect = [] {
-        const bool had = g_stake != kNoStake;
+    if (enabled && clear) {
+        const bool had = g_stake != kNoStake || !g_map.multi.empty();
         g_stake = kNoStake;
         g_pickArea = -1;
-        if (had) Say("No stake selected");
-    };
-    if (enabled && clear) deselect();
-    auto selected = [] {
-        size_t fi, pi;
-        return g_design.At(g_stake, &fi, &pi) && g_design.f[fi].area == g_fpTarget.area &&
-               g_design.f[fi].pts[pi].id == g_fpTarget.id;
-    };
+        g_map.multi.clear();
+        if (had) Say(g_independent ? "No S&D point selected" : "No stake selected");
+    }
     const ImVec2 centre(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
     const float dx = io.MousePos.x - centre.x, dy = io.MousePos.y - centre.y;
     // FreeMouse takes effect on the next game input pass. Ignore stale coordinates
     // until ImGui sees the cursor in Cancel, so a quick release cannot edit a point.
-    if (g_fpOpen && g_fpWaitingForCentre) {
+    if (enabled && g_fpOpen && g_fpWaitingForCentre) {
         if (dx*dx + dy*dy <= 28*28) g_fpWaitingForCentre = false;
-        else if (select) CentreRadialCursor();
+        else CentreRadialCursor();
     }
     const int sector = g_fpOpen && !g_fpWaitingForCentre ? fpselect::Sector(dx, dy, g_fpPickColour ? 8 : fpselect::sectorCount) : -1;
-    const bool right = g_fpOpen && ImGui::IsMouseClicked(1);
-    const bool click = right || (g_fpOpen && ImGui::IsMouseClicked(0));
-    // A right-click outside an adjustable sector cancels, even over Delete.
-    const int pick = right && (g_fpPickColour || !fpselect::Adjustable(sector)) ? -1 : sector;
-    const bool held = select;
-    auto gesture = g_fpHold.Update(held && !g_fpClearLatch, GetTickCount64()/1000.0, 0.30,
-                                   enabled && !g_fpClearLatch, pick, click, !g_fpPickColour);
-    if (gesture == fpselect::Gesture::Tap) choose();
-    if (gesture == fpselect::Gesture::Open) {
-        size_t sfi = 0, spi = 0;
-        const bool hasSel = g_design.At(g_stake, &sfi, &spi);
-        const bool anySticks = g_design.Stakes() > 0;
-        if (g_fpTarget.area >= 0) {
-            g_fpPickColour = false;
-            g_fpOpen = true; MapMouse(); g_fpWaitingForCentre = true; CentreRadialCursor();
-        } else if (!anySticks) {
-            g_fpPickColour = true;
-            g_fpOpen = true; MapMouse(); g_fpWaitingForCentre = true; CentreRadialCursor();
-        } else if (hasSel) {
-            g_fpTarget = {g_design.f[sfi].area, g_design.f[sfi].pts[spi].id};
-            g_fpPickColour = false;
-            g_fpOpen = true; MapMouse(); g_fpWaitingForCentre = true; CentreRadialCursor();
+    const auto selected = independent::At(g_design, g_stake);
+    const bool mapDestination = g_independent && g_map.addColour >= 0;
+    const int placeArea = mapDestination ? g_map.addColour : selected.area;
+    auto openMenu = [] {
+        g_fpOpen = g_fpWaitingForCentre = true;
+        MapMouse();
+        CentreRadialCursor();
+    };
+    if (g_fpPickColour) {
+        const bool pick = !g_fpWaitingForCentre && ImGui::IsMouseClicked(0);
+        const bool cancel = !enabled || g_fpClearLatch || ImGui::IsMouseClicked(1);
+        if (cancel || pick) {
+            if (!cancel && sector >= 0) PlacePointHere(site, sector, true);
+            g_fpOpen = g_fpPickColour = false;
+            g_fpHold.dismissed = held;
+            MapMouse();
         }
-    }
-    if (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Step) {
-        if (g_fpPickColour) {
-            if (sector >= 0 && sector < 8) {
-                double pos[3]{}; bool have = ml->PlayerPos(site, pos) != 0;
-                PlacePointHere(site, sector, have, pos);
-            }
-        } else {
-            size_t preFi = 0, prePi = 0;
-            const bool hadSelected = g_design.At(g_stake, &preFi, &prePi);
-            const int preArea = hadSelected ? g_design.f[preFi].area : -1;
-            const bool wasSelected = selected();
-            const int action = fpselect::EditAction(sector, right || (GetAsyncKeyState(VK_SHIFT) & 0x8000));
-            if (action == 13) {                               // Place point (#34): needs a selected point first, else colour picker if none exist
-                if (g_design.Stakes() == 0) {
-                    g_fpPickColour = true;
-                    g_fpHold.down = g_fpHold.open = true; g_fpHold.clicked = g_fpHold.dismissed = false;
-                    g_fpWaitingForCentre = true;
-                    CentreRadialCursor();
-                    gesture = fpselect::Gesture::None;
-                } else if (!hadSelected || preArea < 0) {
-                    Say("Place point: select a point first to choose its colour");
-                } else {
-                    double pos[3]{}; bool have = ml->PlayerPos(site, pos) != 0;
-                    PlacePointHere(site, preArea, have, pos);
-                }
+    } else {
+        const auto gesture = g_fpHold.Update(held, GetTickCount64()/1000.0, 0.30, enabled && !g_fpClearLatch,
+            sector, g_fpOpen ? io.MouseWheel : 0.0);
+        if (gesture == fpselect::Gesture::Tap && g_fpMouse != RadialMouse::Right) choose();
+        if (gesture == fpselect::Gesture::Open) {
+            if (g_fpTarget.area < 0 && selected.Ok()) g_fpTarget = {selected.area, selected.id};
+            openMenu();
+        }
+        if (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Step) {
+            const int steps = gesture == fpselect::Gesture::Step ? g_fpHold.TakeSteps() : 1;
+            const int action = fpselect::EditAction(sector, steps < 0);
+            if (sector == fpselect::placeSector) {
+                if (placeArea >= 0) PlacePointHere(site, placeArea, mapDestination ? g_map.addRoad : true);
+                else { g_fpPickColour = true; openMenu(); }
             } else if (!choose()) {
-                g_fpHold = {};
-                g_fpHold.dismissed = held;
-                gesture = fpselect::Gesture::Cancel;
-                Say("Radial menu cancelled: the stick is gone or no longer targeted");
-            }   // the design may have changed while it was open
-            else if (sector == fpselect::selectSector) {
-                if (wasSelected) deselect();
-            } else {
-                double pos[3]{}; bool have = ml->PlayerPos(site, pos) != 0;
-                EditKeys(have, pos, action);
+                Say(g_independent ? "Aim at an S&D point first" : "Aim at a game stake first");
+                ResetRadial();
+            } else if (sector != fpselect::selectSector) {
+                double pos[3]{};
+                const bool have = action == 5 && ml->PlayerPos(site, pos);
+                for (int i = 0; i < std::abs(steps); ++i) EditKeys(have, pos, action);
             }
         }
-    }
-    if (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Cancel || (!enabled && g_fpOpen)) {
-        g_fpOpen = false; g_fpPickColour = false; MapMouse();
+        if (gesture == fpselect::Gesture::Cancel || (gesture == fpselect::Gesture::Pick && !g_fpPickColour)) {
+            g_fpOpen = false;
+            MapMouse();
+        }
     }
     if (enabled && g_fpTarget.area >= 0 && !g_fpOpen) {
         size_t idx = 0;
@@ -6359,6 +6394,8 @@ static void FirstPerson(uintptr_t site) {
         auto* dl = ImGui::GetForegroundDrawList();
         dl->AddCircleFilled(centre, 155, IM_COL32(20,20,20,215));
         dl->AddCircle(centre, 28, IM_COL32(220,220,220,255));
+        const char* hint = g_independent ? "S&D points" : "Game stakes";
+        char placeHint[100];
         if (g_fpPickColour) {
             static const ImU32 kDot[8] = {
                 IM_COL32(220,60,50,255), IM_COL32(60,130,235,255), IM_COL32(235,205,50,255), IM_COL32(65,185,80,255),
@@ -6371,27 +6408,32 @@ static void FirstPerson(uintptr_t site) {
                 dl->AddCircleFilled(ImVec2(p.x - sz.x * 0.5f - 8, p.y), 5, kDot[i], 16);
                 dl->AddText(ImVec2(p.x - sz.x * 0.5f + 2, p.y - sz.y * 0.5f), i == sector ? IM_COL32(255,220,60,255) : IM_COL32_WHITE, stake::kStickCol[i]);
             }
-            const char* hint = "No points yet — pick a colour to place the first point";
-            ImVec2 sz = ImGui::CalcTextSize(hint);
-            ImVec2 at(centre.x - sz.x / 2, centre.y + 160);
-            dl->AddRectFilled(ImVec2(at.x - 6, at.y - 3), ImVec2(at.x + sz.x + 6, at.y + sz.y + 3), IM_COL32(20,20,20,215), 4);
-            dl->AddText(at, IM_COL32_WHITE, hint);
+            hint = g_independent ? "Click a colour. An empty colour starts a road." : "Click a game stake colour";
         } else {
-            const char* names[fpselect::sectorCount] = {"Height", "Radius", "Bank", "Grade break", "Place point", "Move here", "Level", "Delete", selected() ? "Deselect" : "Select point"};
+            const char* names[fpselect::sectorCount] = {"Height", "Radius", "Bank", "Grade break", "Place here", "Move here", "Level", "Delete", "Select"};
             for (int i=0;i<fpselect::sectorCount;i++) {
                 double a = i*fpselect::sectorAngle-fpselect::quarterTurn;
                 ImVec2 p(float(centre.x+108*std::cos(a)), float(centre.y+108*std::sin(a)));
                 ImVec2 sz=ImGui::CalcTextSize(names[i]);
-                dl->AddText(ImVec2(p.x-sz.x/2,p.y-sz.y/2), i==sector ? IM_COL32(255,220,60,255) : IM_COL32_WHITE, names[i]);
+                const ImU32 ink = (i != fpselect::placeSector && g_fpTarget.area < 0) ? IM_COL32(160,160,160,255) :
+                    i == sector ? IM_COL32(255,220,60,255) : IM_COL32_WHITE;
+                dl->AddText(ImVec2(p.x-sz.x/2,p.y-sz.y/2), ink, names[i]);
             }
-            if (fpselect::Adjustable(sector)) {
-                const char* hint = sector == 0 ? "Left: raise   Right or Shift: lower" : "Left: increase   Right or Shift: decrease";
-                ImVec2 sz = ImGui::CalcTextSize(hint);
-                ImVec2 at(centre.x-sz.x/2, centre.y+160);
-                dl->AddRectFilled(ImVec2(at.x-6,at.y-3), ImVec2(at.x+sz.x+6,at.y+sz.y+3), IM_COL32(20,20,20,215), 4);
-                dl->AddText(at, IM_COL32_WHITE, hint);
+            if (fpselect::Adjustable(sector) && g_fpTarget.area >= 0) {
+                hint = "Wheel up to increase, down to decrease";
+            } else if (sector == fpselect::placeSector) {
+                if (placeArea >= 0 && placeArea < 8) {
+                    snprintf(placeHint, sizeof placeHint, "Release to place a %s %s at your feet", stake::kStickCol[placeArea],
+                             g_independent ? "S&D point" : "stake");
+                    hint = placeHint;
+                } else hint = "Release to choose a colour";
             }
         }
+        if (g_fpHold.scrolled && !g_fpPickColour && !fpselect::Adjustable(sector)) hint = "Release to close";
+        ImVec2 sz = ImGui::CalcTextSize(hint);
+        ImVec2 at(centre.x - sz.x / 2, centre.y + 160);
+        dl->AddRectFilled(ImVec2(at.x - 6, at.y - 3), ImVec2(at.x + sz.x + 6, at.y + sz.y + 3), IM_COL32(20,20,20,215), 4);
+        dl->AddText(at, IM_COL32_WHITE, hint);
         dl->AddText(ImVec2(centre.x-25,centre.y-7), IM_COL32_WHITE, "Cancel");
     }
 }
@@ -6411,7 +6453,6 @@ static void OnFrame(uintptr_t site) {
             if (!g_bigQ.Flush(5000)) ml->Log(MOD, "original ground: still working after return to menu");
             ResetDesign(); ResetRadii(); g_site = 0;
             g_eg.Clear(); g_egOn = g_egLoaded = false;          // Clear: the old site's grid is not kept in the menu
-            g_fpOpen = false; g_fpPickColour = false; g_fpHold = {}; g_fpTarget = {-1, 0};
             mpown::g_open = false; mpown::g_site = 0;            // mpown::Frame does not run in the menu
             MapMouse();
         }
@@ -6527,11 +6568,15 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     if (probe.state) drawOverlay = false; // isolate the segment, with no ImGui copy over the vehicle
 #endif
     if (h.typing) h.on = true;                                   // the entry shows on the slip
-    const bool fpWant = g_fpOpen || g_fpHold.down || ml->KeyHeld(MOD, "select target") != 0 || ml->KeyHeld(MOD, "select target alternate") != 0;
+    const std::string radial = stake::Lower(datadir::Trim(SettingStr("radial mouse")));
+    const auto preset = radial == "5 button" ? RadialMouse::Five : radial == "right mouse" ? RadialMouse::Right : RadialMouse::Three;
+    if (preset != g_fpMouse) { g_fpMouse = preset; ResetRadial(); }
+    const bool fpHeld = RadialHeld();
+    const bool fpWant = g_fpOpen || g_fpHold.down || g_fpHold.dismissed || fpHeld;
     if (!h.on && !h.design && !g_keysCard && !g_mapOpen && !session::guided && !fpWant) return;
-    if (!gui) return;
+    if (!gui) { if (g_fpOpen || g_fpHold.down) ResetRadial(); return; }
     paper::Begin(g);                                             // again: mpown::Frame may have bound it meanwhile
-    { session::Timer timer{session::costs.fp}; FirstPerson(site); }
+    { session::Timer timer{session::costs.fp}; FirstPerson(site, fpHeld); }
     if (drawOverlay) {                                             // a click-through window, so fonts have one to push on
         ImGui::SetNextWindowPos(ImVec2(0, 0)); ImGui::SetNextWindowSize(ImVec2(1, 1)); ImGui::SetNextWindowBgAlpha(0);
         if (ImGui::Begin("##survey_design_world", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
