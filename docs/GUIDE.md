@@ -112,7 +112,7 @@ A **pad** is a flat or sloped area outlined by grade sticks of one colour.
 2. **Open the site map** with **Ctrl+M**. Your mouse is free while the map is open.
 3. Click **EDIT**. A site with no sticks yet is fine.
 4. **Click ADD TO** and pick an empty colour. The button next to it should read **STARTS: PAD**.
-5. **Right-click four spots** on the map to place your corners. Drag a stick to tidy up the shape.
+5. With **Place stick** active, **left-click four spots** for the corners. Press **Ctrl+D** to stop placing. Drag a stick without modifiers to tidy up the shape.
 6. **Click one stick** to select it, then set its height:
    - **Num8** / **Num2** raise or lower it `0.1 m` at a time, or
    - press **Num5**, type a height (for example `12.5`) and press **Enter**.
@@ -220,7 +220,14 @@ The map legend lists **S&D Elements**. Right-click a row and choose **Rename**. 
 
 S&D can hold more than eight elements. Choose **New** to start one or choose an existing road to extend it. Swatches repeat, so use the code or name to identify a road or pad. Open **Elements** to search by code, name or type. Choosing a result reveals it on the map, centres the view on its first point and selects that point. The world visibility setting stays as you left it. Scroll over the legend to change pages. Click a swatch to hide or show the element in the world.
 
-To copy coordinates without linking, use Shift+click in **Place point** or Shift+drag onto another element's point. Turn placement off and click the shared position repeatedly to cycle through visible points, even if their heights differ. Dragging moves the selected point. Joining two roads as a fork is a separate command.
+To copy coordinates without linking, use Shift+click in **Place point** or Shift+drag onto another element's point. Turn placement off and click the shared position repeatedly to cycle through visible points, even if their heights differ. Drag with no modifier to move one selected point. **Alt+drag moves the entire project.** Right-click during a drag to cancel. After an accidental move, undo once and compare the coordinates of each element.
+
+#### Start a branch at a trunk point
+
+1. In **S&D points**, draw a straight road with a point in the middle. Choose **Edit > Draw > New road**, a new element and **Snap** on.
+2. Hold **Shift** over the middle point. Check that the preview names the point. Click once and release Shift. The draft starts at the exact coordinates and height. The trunk count should stay unchanged. Clicking a segment away from a point with Shift inserts a point into that road.
+3. Draw the branch well out from the trunk and press **Enter**. Turn placement off. Click the shared position repeatedly to cycle between the two point IDs. The heights are still independent.
+4. Select the branch endpoint and open **Edit > More**. Check both road codes. Choose **T fork** for a direct entry or **Via** to approach from a neighbouring trunk point. For a refused fit, give the transition more length or reduce the height difference. **Detach fork** separates the roads again.
 
 Save the game before leaving a **Session only** project. Named projects save edits automatically. The first edit to an older project creates a backup next to it before upgrading the file. Earlier preview builds can read the backup after you restore its original filename.
 
@@ -371,7 +378,7 @@ Choose **VIEW** to explore or **EDIT** to work on sticks. Navigation, undo and a
 | CUT/FILL | Toggle the red cut and blue fill shading |
 | LAYERS | Contours, Step and Detail; Proposed, Curves, Bank diagram and Grades; Cut / fill, vs now / vs original, Shade, Band and C/F lines; Vehicle, preset and **Follow road** (after manual `Ctrl+wheel` rotation) |
 | QUANTITIES | Remaining work, completion, tolerance, refresh and unfinished shading |
-| EDIT | ADD TO, **NONE** (disable right-click adding), pad / road type, DRAW, RAMP, MOVE ALL, DELETE, CANCEL and MORE |
+| EDIT | PLACE STICK, ADD TO, **NONE** (placement off), pad / road type, DRAW, RAMP, MOVE ALL, DELETE, CANCEL and MORE |
 | DRAW | New road and New pad |
 | MORE | Clear the active colour or all sticks. Closing the menu cancels confirmation |
 | RAMP | Ramp from, Ramp to, Apply ramp and Clear |
@@ -422,10 +429,10 @@ Click **EDIT**. Editing needs `stakeout from = sticks`. Changes go through the g
 |---|---|
 | Move a stick | Drag it. Right-click while dragging, or release outside the map, to cancel. |
 | Snap to another road's curve ring | Hold **Shift** while dragging (within 3 m of the ring) |
-| Add a stick | **Right-click** an empty spot. It is planted at ground height and selected. |
+| Add a stick | Choose a destination under **Add to**. With placement active, left-click open ground to plant. Right-click or press **Ctrl+D** to stop placing. |
 | Choose the colour to add to | **ADD TO** (lists all eight colours with their type and stick count), or click a name in the legend. **as selected** follows the selected stick. |
 | Pad or road | An empty colour shows **STARTS: PAD** / **STARTS: ROAD**; click to switch. A colour in use shows **IS: PAD** / **IS: ROAD** and keeps that type. |
-| Delete a stick | **DELETE** button, the **Delete** key, or **middle-click** the stick |
+| Delete a stick | Select the point and press **Delete** or click **DELETE** |
 | Remove one colour | **MORE v > CLEAR \<colour\>**, twice within 3 seconds (the button reads **Sure? click again** after the first click). It clears the active colour (**ADD TO**), or else the selected stick's colour. |
 | Remove everything | **MORE v > CLEAR ALL**, twice within 3 seconds (the button reads **Sure? clear all** after the first click). The first click says how many sticks in how many colours will go. |
 | Move the whole design | **MOVE ALL** then drag anywhere, or **Alt**+drag any stick. A ghost shows where it goes and the offset (dE, dN); it stops at the map edge. Heights, bend radii and set banks stay the same. **Ctrl+D** cancels a drag or tool without opening the pause menu. A right-click cancels it and leaves MOVE ALL (as it does on the map with no drag). |
@@ -439,7 +446,7 @@ Closing the map leaves **EDIT** mode and turns off **MOVE ALL**.
 
 ### Selecting and editing several sticks
 
-**Ctrl+click** adds or removes a stick from the selection. **Shift+drag** on empty map selects a box; add **Ctrl** to add the box to the selection. **Esc** clears it. In EDIT, dragging one selected stick moves the selection together. The whole move is refused if it would break the 0.5 m gap to a stick outside the selection.
+**Ctrl+click** adds or removes a stick from the selection. **Shift+drag** on empty map selects a box; add **Ctrl** to add the box to the selection. **Ctrl+D** clears it. In EDIT, dragging one selected stick moves the selection together. The whole move is refused if it would break the 0.5 m gap to a stick outside the selection.
 
 ![Hold Shift and drag from empty ground. Check the count in the dashed box before releasing the mouse.](images/multi_select.jpg)
 
@@ -493,7 +500,7 @@ Each completed edit takes one **Ctrl+Z** to undo.
 #### More road tools
 
 - **Ctrl+click** with two or more points drawn puts a new point on the nearest side of the drawing, so you can add a bend without starting again.
-- **Shift+click** with nothing drawn yet plants a new stick on the nearest road that is not locked, right on its line. It is one undo step, and the usual 0.5 m gap and 256-stick limits apply.
+- **Shift+click** before the first point inserts a stick on a nearby unlocked game road. In S&D, [snapping to a visible point](#start-a-branch-at-a-trunk-point) starts the branch draft there. Use a segment away from points for an insertion.
 - **Level** locks the next point's height to the last point's (or to the end of the road you are continuing).
 - **Reverse** turns the drawing round, so the last point becomes the first. It needs two points. The game links a road in the order its sticks were planted.
 - **Offset left** and **Offset right** plant a parallel copy of the selected road, in the next free colour. The button beside them sets the distance: click to step it from 3 m to 20 m (6 m to start with). They stay grey until a road stick is selected.
@@ -517,7 +524,7 @@ Each completed edit takes one **Ctrl+Z** to undo.
 
 In this example **Parallel** aligns the next blue edge with a red road leg. The **R4** card belongs to the road. Read the pad height beside the pointer while drawing.
 
-**Esc** cancels the drawing, then leaves the tool on a second press. A right-click on the map does both at once, as in most CAD software. Once planted, the whole drawing is one undo step (**Ctrl+Z**).
+**Ctrl+D** cancels the drawing, then leaves the tool on a second press. A right-click on the map does both at once, as in most CAD software. Once planted, the whole drawing is one undo step (**Ctrl+Z**).
 
 #### Check a level pad before digging
 
@@ -538,7 +545,7 @@ Click the planted corner furthest downhill. Compare **MARK** with **GROUND** to 
 | Short road | A road with one stick, or under 2 m long end to end |
 | Small pad | A pad with fewer than 3 sticks |
 | Grades | A leg over `grade ok percent` (advisory) or `grade max percent` (warning) |
-| High bank | A bend banked over 10 % (advisory); the bank cap is 84 % (~40°) |
+| High bank | A bend banked over 10 % (advisory); the maximum is 100 % (45°) |
 
 ![CHECK DESIGN flags steep grades on Red and Blue roads, a 0.78 m join height mismatch where Blue stick 4 meets the Red road, and separate bank advisories for Red sticks 3 and 4.](images/check_design.png)
 
@@ -700,7 +707,7 @@ bend (**R min**) and the turning circle, e.g. `haul truck 8.0 x 2.9 m, R min 7.0
 - **Shift+right-click** pins it where it is (the label says `(pinned)`); repeat to release it. Outside EDIT, right-click releases the pin or hides an unpinned preview. **Ctrl+wheel**
   turns it, 15° a notch. Once turned it keeps that heading; **Ctrl+right-click** lines it up with the road again
   (a pinned one stays where it is). The line under the map says so while it is turned.
-- In **EDIT** mode a plain right-click adds a stick, as always. Use **Shift+right-click** to pin the vehicle or
+- In **EDIT** mode leave placement with **Ctrl+D** first. Use **Shift+right-click** to pin the vehicle or
   let it go there; Ctrl+wheel and Ctrl+right-click work as above. None of them touch the sticks.
 - The button beside **Vehicle** shows the design vehicle (e.g. **HAUL TRUCK >**). Click it for the next preset,
   right-click for the one before. It saves your pick as the `design vehicle` setting, so it is kept next time;
@@ -1001,17 +1008,15 @@ Each bend takes the first of these that applies. The slip says which one (`set`,
 
 | Key | What it does |
 |---|---|
-| **Ctrl+Num9** | Bank **+0.5 %**, up to **84 %** (~40°) |
+| **Ctrl+Num9** | Bank **+0.5 %**, up to **100 %** (45°) |
 | **Ctrl+Num3** | Bank **−0.5 %**, down to **0 %** |
 
-- In the map selection panel, type a bank from 0 to 84 in the **BANK %** field (with live degree readout) and press Enter. The buttons and keys adjust the current value by 0.5 percentage points (12.75 becomes 13.25).
+- In the map selection panel, type a number from 0 to 100 in **Bank** and press Enter. The input is cross-slope in percent. The angle beside it is in degrees. For example, 84 gives about 40° and 100 gives 45°. The buttons and keys adjust the current value by 0.5 percentage points (12.75 becomes 13.25).
 - Toggle **SMOOTH BANK ENTRY: ON / OFF** (`bank auto transition`) in the bend card to ramp smoothly from flat road into the banked curve, and open **LAYERS > BANK DIAGRAM** to view the resizable **Superelevation** cross-slope diagram (its size is remembered between sessions).
 - Proposed vertical grade-break transitions render in **teal** on the Map (with `V ... m` length labels), **cyan** in the 3D World Overlay, and as smooth curves on the **Road Profile**.
 
 ![Full-screen map showing 45% and 70% banked curves, Smooth Bank Entry ON, teal vertical transitions, Road Profile curves, and the resizable Superelevation diagram](images/map_bank_transitions.jpg)
-- At **0 %** the bend is set to level. Press **Ctrl+Num3 again** and your setting is removed: the bend goes back to
-  **auto** (if a design speed is set) or the **default**. The slip says `bank 0%: level across (bank down again:
-  back to auto)` and then `bank back to auto: 4.5% at 50 km/h (R 30.0)`.
+- **Manual zero** holds the bend level. Click **−0.5** again at zero to return to **Auto** or the default. Both can display 0, so check the Auto label. **Ctrl+Z** restores manual zero and **Ctrl+Y** reapplies the reset.
 - Only bends with a fitted curve (**green** or **orange**) can be banked. On a straight, tight or sharp bend you
   get `Bank: B3 has no curve to bank …`; on a stick that is not a bend, `select a road stick with a stick either
   side (a bend)`.
@@ -1021,7 +1026,7 @@ Each bend takes the first of these that applies. The slip says which one (`set`,
 
 Check **BANK %** for the exact value. The map label rounds 12.75% to 12.8%.
 
-![Red 5 at the 30% limit. The survey slip shows a 90 cm rise at the outside edge of the 6 m road.](images/bank_world_30.jpg)
+![Red 5 at 30% bank. The survey slip shows a 90 cm rise at the outside edge of the 6 m road.](images/bank_world_30.jpg)
 
 The bank readout gives each edge's height relative to the centreline to the nearest tenth of a centimetre. On a 6 m wide road each edge is 3 m from the centre. At 1.5% bank, the outside edge rises **4.5 cm** and the inside edge drops **4.5 cm**.
 
@@ -1191,9 +1196,11 @@ within 0.5 m of an existing stick (`N pair(s) left out`).
 2. With the map closed, use **Ctrl+F6** to enter S&D points. On the map, select a point of the road to follow. An explicit fork or pad join extends that road. Crossing another design does not add it to your route.
 3. Stop with the centre and both tips on the road. Release any game hold. Press **Ctrl+T** or click **S&D Contour Tracking** on the slip. The tool can move immediately.
 4. Look for **ON** with **GAME HOLD OFF**. S&D uses the project elevation and cross-slope directly. Changing the game's colour, Nearest or grade offset has no effect on the target.
-5. Press **Ctrl+T** again to stop. Manual blade control, float, loss of coverage, leaving the seat or starting game Hold Grade also stop S&D. After an override, start S&D again explicitly.
+5. Press **Ctrl+T** again to stop. Manual blade control, float, leaving the seat, opening the Esc menu or starting game Hold Grade also stop S&D. After resuming, check that tracking is **OFF** before you arm it again. A prolonged stall in simulation updates can also release tracking.
 
 On a project road, a blade tip can ride up to 0.75 m past a side edge using the shoulder height. This allowance does not extend the road ends or the pad boundary. **TIP OUT** means S&D has paused its blade commands while a tip is outside coverage. Return within 12 machine steps (about 0.24 seconds) to continue. Tracking stops if the tip stays out or the centre leaves the design. Manual control and game Hold Grade always take priority.
+
+**OFF PLANE** means the tool is outside the error tolerance. A blade can reach its travel limit while the tracks are still high on uneven ground. Stop and turn tracking off before repositioning. Check the approach and take shallower passes. **TIP OUT** concerns coverage, so check the width and position of the blade instead.
 
 This controller is experimental. On other machines or builds you can still use game Hold Grade.
 
@@ -1375,6 +1382,11 @@ apply without a restart. Your own values are kept when you update the mod.
 
 | Setting | Default | Range | What it does |
 |---|---|---|---|
+| `radial mouse` | `3 button` | `3 button`, `5 button`, `right mouse` | Choose the [on-foot controls](#on-foot-radial-menu). Only the active preset handles clicks. |
+| `select target alternate` | `Mouse3` | Key binding | Select or hold for the radial in 3-button mode. Deselect in right-mouse mode. |
+| `clear target alternate` | `Ctrl+Mouse3` | Key binding | Deselect in 3-button mode |
+| `select target` | `Mouse4` | Key binding | Select or hold for the radial in 5-button mode |
+| `clear target` | `Mouse5` | Key binding | Deselect in 5-button mode |
 | `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+O` toggles depth-tested vs. see-through while playing) |
 | `volume units` | `m3` | `m3`, `yd3` | Units for cut/fill volumes |
@@ -1387,9 +1399,9 @@ apply without a restart. Your own values are kept when you update the mod.
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before an active STD hold can show OFF PLANE |
 | `blades follow curves` | `on` | `on` / `off` | Allow S&D tracking on supported dozers (section 7.4). Tracking starts off in each vehicle |
-| `bank percent` | `0` | 0–84 % (~40°) | Default bank for bends you have not set (when design speed is off). The keys cap at 84 % (~40°) |
+| `bank percent` | `0` | 0–100 % (45°) | Default bank for bends you have not set (when design speed is off). A manual bend setting takes precedence |
 | `design speed kmh` | `0` | 0–200 (0 = off) | Auto bank from speed and radius |
-| `bank max percent` | `8` | 0–84 % (~40°) | Most bank auto can give (e_max). 8 is usual for roads, 10–12 for gravel haul roads; up to 84 (~40°) for steep track-style banking |
+| `bank max percent` | `8` | 0–100 % (45°) | Most bank auto can give (e_max). 8 is usual for roads, 10–12 for gravel haul roads; up to 100 (45°) for steep track-style banking |
 | `grade radius m` | `30` | 0–200 m | Vertical radius for S&D surfaces. Zero disables smoothing. |
 | `grade length m` | `6` | 0–30 m | Maximum transition length, shortened on short segments. Zero disables smoothing. |
 | `bank auto transition` | `on` | `on` / `off` | Smoothly ramps a flat road into banked curves using at least the auto runoff length; `off` starts bank abruptly at the curve PC |
@@ -1440,6 +1452,8 @@ Under **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both 
 | **Ctrl+K** | `show keys` | Show / hide the key card |
 | **Ctrl+O** | `show in world` | Show / hide the world overlay |
 | **Ctrl+I** | `world detail` | Cycle overlay detail: focus, everything, stakes only, lines only |
+| **Ctrl+F6** | `independent design` | Close the map first, then switch between the configured source and S&D points in solo play |
+| **Ctrl+F7** | `zero stake road` | Experimental temporary road at the blade. Requires solo play with empty game groups, S&D points off and the map closed. |
 | **Ctrl+M** | `show map` | Open / close the map |
 | **Ctrl+L** | `area survey` | Capture original ground; twice within 4 s re-takes it; during a capture, stops it |
 | **Ctrl+PageUp** | `radius up` | Larger fallback capture area |
@@ -1482,7 +1496,7 @@ Under **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both 
 |---|---|---|
 | **Ctrl+Num8** | `curve radius up` | Next larger bend radius (3–200 m) |
 | **Ctrl+Num2** | `curve radius down` | Next smaller bend radius |
-| **Ctrl+Num9** | `curve bank up` | Bend bank +0.5 % (max 30 %) |
+| **Ctrl+Num9** | `curve bank up` | Bend bank +0.5 % (max 100 %, 45°) |
 | **Ctrl+Num3** | `curve bank down` | Bend bank −0.5 %; at 0 % again: back to auto / default |
 | **Ctrl+Num5** | `place curve sticks` | Plant a stick on every ring of the road's curves |
 | **Ctrl+Num6** | `bake bank to pad` | Bake the road into a pad in the first empty colour |

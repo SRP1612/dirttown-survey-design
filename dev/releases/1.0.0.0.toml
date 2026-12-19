@@ -12,3 +12,47 @@
 # evidence = "Session and frame or timestamp"
 # fix = ""
 # retest = ""
+
+[[finding]]
+id = "BANK-1"
+severity = "low"
+status = "verified"
+steps = "SDE-14. Select an unlinked S&D bend in Edit. Type Bank 0, press Enter, then click -0.5 once. Also step down twice from 0.5."
+expected = "Manual zero remains distinct from Auto. One downward step from manual zero clears the override. Undo restores manual zero and redo restores Auto or default."
+actual = "702dc5f, R06 #2. Bank stayed manual at zero across two clicks in one trial. Reproduced in the editor test."
+evidence = "134421870026441088_54696, Bandicam 2026-12-19 14:50:42 at 09:30-09:42, F8 150019_t22923, TestIndependentEditor"
+fix = "35465a8"
+retest = "134421897433020853_10468, 702dc5f-dirty DLL 109a52c8, archived bank-fix.patch matches 35465a8. R01 #2, clip A 08:43-09:02 and F8 154754/154809. Typed zero to Auto, undo/redo and 0.5 to manual zero to Auto observed."
+
+[[finding]]
+id = "SNAP-1"
+severity = "high"
+status = "fixed"
+steps = "SDE-11. In solo S&D create an isolated straight level road with two 40 m legs. Choose New road, a new element and Snap on. Hold Shift and click just off the middle point while its point snap is visible. Release Shift and extend the draft perpendicular for 50 m. Finish and check both element IDs. On a separate demo road try Shift+click on a segment away from points."
+expected = "The first click only starts a draft at the exact point and height. The trunk keeps three points. Finish creates a separate road. A deliberate segment click still inserts a point."
+actual = "Pass 2, one attempt. The click inserted R02.3 ID 7 just 0.0896 m from ID 5. No independent branch. Nine checks failed in the regression before the fix."
+evidence = "134421897433020853_10468, 702dc5f-dirty, clip A 11:40-11:55, separate F8 155213_t32607, survey #251"
+fix = "77be3d4"
+retest = ""
+
+[[finding]]
+id = "MAN-PAUSE-1"
+severity = "high"
+status = "fixed"
+steps = "MAN-7. From rest on a clear, fully covered project road or joined pad, arm tracking with game hold off. Press Esc to open the site menu. Wait, resume without Ctrl+T, then check manual rearm. Repeat a quick Esc pause. Compare an ordinary F8 hitch."
+expected = "Pause cancels tracking. No blade commands or automatic restart after resume. A fresh Ctrl+T is required. An isolated long frame should not release tracking."
+actual = "Pass 2, one attempt. Esc paused simulation, the HUD changed to READY and tracking returned to ON without rearming."
+evidence = "134421897433020853_10468, 702dc5f-dirty, F8 162627_t135808 paused 1 and 162636_t136217 paused 0, clip D 26:22-26:31"
+fix = "4e9c5a5"
+retest = ""
+
+[[finding]]
+id = "CAPTURE-1"
+severity = "medium"
+status = "fixed"
+steps = "In record mode on foot with the game focused, take three short F8 taps at least six seconds apart, one with the map open. Check each ZIP time against the survey JSON and journal. Repeat with a held key."
+expected = "One fresh survey snapshot per accepted F8 dump, with source, selected point and tracking state. No duplicate for a held press."
+actual = "50 ZIPs and 10 survey snapshots, only eight same-second pairs. No journal drops. Polling only current physical state can miss a tap during a dump. Queued input fallback needs live confirmation."
+evidence = "134421897433020853_10468, 702dc5f-dirty, 154050 to 162820. Missing snapshot for 155213 and both pause dumps."
+fix = "3ed2d55"
+retest = ""

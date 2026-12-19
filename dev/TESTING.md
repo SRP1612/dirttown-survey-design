@@ -19,28 +19,59 @@ up to 0.8.0 they were in `mods\survey_design\sites\`).
 Candidate scope. Add one numbered case per new behaviour. MAN items are player-only.
 Run `release.bat playtest` to regenerate the [operator prompts](RELEASING.md).
 
-- [ ] SDE-1. On foot with the map closed, press Ctrl+F6 and verify S&D points. Open Ctrl+M. Draw roads and pads until there are at least nine elements. Record codes and names for the first and ninth. Verify the ninth is independent even when swatches repeat.
+Reviewed 2026-12-19 on 702dc5f, Dirt Town 25c710534b58, local loader 4.0.6.
+Session 134421870026441088_54696. Times below are offsets in the 14:50:42 Bandicam recording.
+These checks cover this build only. Loader 4.0.5 and the patched build still need their own evidence.
+
+| Case | Reviewed evidence |
+| --- | --- |
+| MAP-1 | 04:27-04:36, empty road draft cancelled, Elements empty, play continued. Journal #79 and #84 both have zero points. |
+| PAD-1 | 04:46-04:57, 0 to 90 degrees. F8 145530, 145536, 145542 and #104 show P01 level, four of four points. |
+| SDE-1 | 04:10-04:20 and 10:03-10:36, empty S&D project to nine elements. P01 unnamed and P09 Baked S Road share a swatch. F8 150115 and 150141, #222 and #235. |
+| SDE-7 | 06:16-06:50, R03 #3 at 9.04 m over P01 at 8.04 m. Visual comparison of profile, contours and fill at the 7 m transition. F8 145658, 145704, 145710, 145725, 145731. |
+| SDE-8 | 06:30-07:17, 12 m then 7 m Auto, detach and history, steep R04 refused before a milder join. R03 heights unchanged in #129 and #157. |
+| SDE-16 | 10:03-10:23, P09 height refused, first undo removes the bake, redo restores it. All 97 point records match between #222 and #235. |
+
+Use checklist IDs below over provisional operator IDs. Place here is SDE-6, baked refusal is SDE-16.
+The later radial segment changed R03 #2 and added R06 #4 (ID 100). The final capture #478
+has 98 points. Do not reuse that project as the 97-point baseline. The fork choices were visible but the short branch did not fit.
+
+### Pass 2 on 2026-12-19
+
+[Evidence review and remaining checks](PASS2_2026-12-19.md) for session `134421897433020853_10468`,
+`702dc5f-dirty`, loader 4.0.6. The bank reset passed on the archived patch. Leave SDE-14 open
+for the ribbon comparison. Retest SNAP-1, MAN-PAUSE-1 and CAPTURE-1 on the new build.
+The other ticks above belong to the earlier session only.
+
+- [x] SDE-1. On foot with the map closed, press Ctrl+F6 and verify S&D points. Open Ctrl+M. Draw roads and pads until there are at least nine elements. Record codes and names for the first and ninth. Verify the ninth is independent even when swatches repeat.
+- [ ] CAPTURE-1. In record mode compare three short F8 taps and a held press with the corresponding ZIP times, survey snapshots and journal. Space each capture at least six seconds apart. Verify one snapshot each, source, selected point and tracking state.
 - [ ] SDE-2. With nine or more S&D elements, scroll on the legend to change pages without changing zoom. Right-click a later row to rename it. Search Elements by ID, partial name, road and pad. Choose a result and check the first point, active row and map position.
 - [ ] SDE-3. Put two S&D points on the same plan position using Shift+click in Place point. Turn placement off. Vary one height and click repeatedly. Verify both IDs cycle, the selected point alone drags and undo restores it. Hide one on the map and confirm it is skipped. Check two very close but separate points too.
 - [ ] SDE-4. Hide a later S&D element in the world and on the map independently. Verify an earlier element with the same swatch stays visible. Reveal the later one via Elements. Verify its world visibility stays off. Clear it, create a replacement and check for a fresh ID and visible state.
 - [ ] SDE-5. With eight S&D elements and curves enabled, bake a curved road. Inspect the new pad on the second legend page, hide the road and check the inside bend for a shortcut line. Undo and redo. Switch out with Ctrl+F6 with the map closed and compare the original game groups.
 - [ ] SDE-6. With the radial enabled in S&D on foot, press Num- to clear the destination and selection. Use Place here. Page to a later road, place a point and confirm only that road changed. Clear the destination and selection, then repeat with New. Verify no wooden post appears.
 - [ ] MAN-5. SDE migration. On a disposable copy of a named v3 project, create a ninth element. Inspect the pre-v4 backup and reload. Check IDs, shared coordinates, forks and baked faces. Try Save As on another copy.
-- [ ] SDE-7. On foot in S&D, draw a level rectangular pad and a 40 m open road ending just inside it. Set the road 1 m higher. With road curves on, verify overlap alone leaves the heights independent. Select the endpoint, choose Edit > More > Join pad and check the proposed profile, contours and cut/fill across the boundary.
-- [ ] SDE-8. On a joined road, try +5 m, Auto and Detach pad. Confirm the original heights survive detach, undo and redo. Try a very short, steep approach. A refused fit must leave the last design intact.
-- [ ] SDE-9. Connect another approach to the same pad using the opposite road end. Check both road codes. Hide the pad and check that new joins are unavailable. Check that a baked strip cannot receive a join. Switch sources and compare the pre-existing game points.
-- [ ] SDE-10. On foot in game stake mode, then in S&D points mode on a selected road, press Ctrl+T. Verify tracking stays off and no points change. Check the Roads & Banking setting, map tooltip and separate S&D and game hold indicators where available. Leave machine operation to the player.
+- [x] SDE-7. On foot in S&D, draw a level rectangular pad and a 40 m open road ending just inside it. Set the road 1 m higher. With road curves on, verify overlap alone leaves the heights independent. Select the endpoint, choose Edit > More > Join pad and check the proposed profile, contours and cut/fill across the boundary.
+- [x] SDE-8. On a joined road, try +5 m, Auto and Detach pad. Confirm the original heights survive detach, undo and redo. Try a very short, steep approach. A refused fit must leave the last design intact.
+- [ ] SDE-9. Connect another approach to the same pad using the opposite road end. Check both road codes. Hide the pad on the map and check that new joins are unavailable. Show it on the map and hide only its world overlay. The join should remain available. Check that a baked strip cannot receive a join. Switch sources and compare the pre-existing game points.
+- [ ] SDE-10. On foot in game stake mode, then in S&D points mode on a selected road, press Ctrl+T. Verify tracking stays off and no points change. Check the Roads & Banking setting, map tooltip and separate S&D and game hold indicators where available. Stay on foot throughout.
+- [ ] SDE-11. In S&D with Snap on, Shift+click a trunk point in New road on a fresh element. Check that the first click creates a draft only. Finish a long perpendicular branch and confirm the original trunk count and both anchor coordinates (SNAP-1). Before joining, change one height and verify the other stays fixed. Undo to exact coincidence. Select the endpoint and check Edit > More offers the correct pair of codes, T fork and Via options.
+- [ ] SDE-12. On the isolated pair, join via a neighbouring trunk point. Record the fitted length, try +5 m and Auto, then raise an anchor one step and check both heights. Undo, detach, verify independent heights and undo the edit. Try T fork on the coincident detached pair. Record refusals and check for partial edits.
+- [ ] SDE-13. On a demo bend hold the configured radial button. Scroll Height, Radius and Bank one notch at a time, checking the resulting values. Releasing after scrolling must add no extra step. Check centre cancel, undo and redo against the same point ID.
+- [ ] SDE-14. On an unlinked S&D bend, check the bank readout at 0, 84 and 100 on the bank scale (0, about 40 and 45 degrees). Verify out-of-range input cannot exceed the limit and restore the starting bank. Compare the section diagram, map and world ribbon. Set 0.5, step down once to manual zero and again to Auto or default. Undo and redo the reset. Repeat from typed zero (BANK-1).
+- [ ] SDE-15. In S&D compare the legacy-only Manual path, Connect, ramp, edge snap and individual width controls with their disabled or hidden states. Switch to Game stakes with the map closed and compare native counts and marks with the initial capture. Re-enter S&D and verify IDs, names and joins without editing native data.
+- [x] SDE-16. Select a point on a freshly baked S&D strip and attempt one height step. Check that the read-only pad refuses the edit, the source and footprint are unchanged and the rejected edit adds no undo entry. Never clear an existing design.
 - [ ] MAN-6. SDE tracking. On a disposable solo site on build 25c710534b58, try the stock dozer and D11 separately. Select an S&D road joined to a pad. Stop with the whole blade inside and game hold off. Start Ctrl+T. Compare empty groups with an overlapping game road at a different height, fixed game colour and nonzero game offset. Capture F8 before, during the blend, on the pad and after Ctrl+T stops. Check enabled=1 following=1 nativeHold=0, driver=stock or script, rising updates, matching target codes and actual blade tilt and elevation settling toward the S&D target.
-- [ ] MAN-7. SDE coexistence. Verify normal game Hold Grade on native stakes. With it active, Ctrl+T must leave it alone. Release game hold, start S&D, then engage game hold. Verify S&D stops, game hold works normally and releasing it never restarts S&D. Repeat S&D with manual lift, tilt, float, pause and seat change. Check 0.75 m of lateral tip overhang, TIP OUT recovery within 12 steps, sustained tip loss above a valid native surface and immediate release on centre loss. Try game hold during TIP OUT. Check no automatic fallback or restart, no change to game selector, offset, grid, points or elevations. Save F8 before and after each transition.
+- [ ] MAN-7. SDE coexistence. Verify normal game Hold Grade on native stakes. With it active, Ctrl+T must leave it alone. Release game hold, start S&D, then engage game hold. Verify S&D stops, game hold works normally and releasing it never restarts S&D. Repeat S&D with manual lift, tilt, float, Esc site menu and seat change. Capture paused and resumed frames before rearming (MAN-PAUSE-1). Check 0.75 m of lateral tip overhang, TIP OUT recovery within 12 steps, sustained tip loss above a valid native surface and immediate release on centre loss. Try game hold during TIP OUT. Check no automatic fallback or restart, no change to game selector, offset, grid, points or elevations. Save F8 before and after each transition.
 - [ ] MAN-8. SDE v5 migration. On a copy of a v3 or v4 project join a road to a pad, verify the backup, save and reload. Check automatic and manual fits, names, original point heights and pad links. Detach the last connection and verify compatibility with the oldest applicable v3 or v4 format.
 - [ ] KEYS-1. On foot, compare KEYS with configured bindings. On defaults Ctrl+K opens and closes the key card. Check that the old binding does not also toggle it.
-- [ ] MAP-1. In the map, start a new road on an unused colour. Cancel with the displayed cancel binding. Verify no draft remains, the game is not paused and no extra stick was planted.
+- [x] MAP-1. In the map, start a new road on an unused colour. Cancel with the displayed cancel binding. Verify no draft remains, the game is not paused and no extra stick was planted.
 - [ ] MAP-2. Select a demo stick and enter an exact height in the right panel. Compare the map and slip, then undo. Verify the bottom toolbar and hovering hints remain readable near the bottom edge.
 - [ ] MAP-3. Toggle World and HUD using the bottom toolbar, compare with their configured shortcuts, then restore both. Check one action per click.
-- [ ] PATH-1. On a disposable road, enable Manual path. Drag an interior stick past a neighbour and verify the original connections stay intact. Compare with game auto-pathing on a separate demo road.
+- [ ] PATH-1. In a separate approved Game stakes fixture, enable Manual path on a disposable road. Drag an interior stick past a neighbour and verify the original connections stay intact. Compare with game auto-pathing on a separate demo road.
 - [ ] PATH-2. With a separate same-colour branch, use Connect to join a trunk stick. Inspect the junction and confirm the unrelated legs retain their order. Test Unlink and Relink on a demo stick.
-- [ ] PAD-1. Choose an unused colour in NEW PAD. Preview a two-corner pad at 0 and 90 degrees. Check the clockwise orientation. Finish and compare the legend count for the colour and the site total.
-- [ ] ROAD-WIDTH-1. On a disposable road with three or more legs and a bend, set WHOLE ROAD WIDTH to 8 m in Properties. Check each leg, then extend the road and check the new leg inherits 8 m.
+- [x] PAD-1. Choose an unused colour in NEW PAD. Preview a two-corner pad at 0 and 90 degrees. Check the clockwise orientation. Finish and compare the legend count for the colour and the site total.
+- [ ] ROAD-WIDTH-1. In a separate approved Game stakes fixture with a disposable road of three or more legs and a bend, set WHOLE ROAD WIDTH to 8 m in Properties. Check each leg, then extend the road and check the new leg inherits 8 m.
 - [ ] ROAD-WIDTH-2. Set WIDTH TO a single neighbour to 5 m. Check the other legs remain 8 m, Varies appears and the drawn edges taper at the join.
 - [ ] ROAD-WIDTH-3. Set the whole road to 6 m. Undo once to restore mixed widths, redo to restore 6 m. Verify the selected IDs and both adjacent widths after each action.
 - [ ] ROAD-WIDTH-4. Try 26 m on one leg. Verify the 25 m cap. Try 0.5 m and verify the narrow-road warning. Restore the original value.
