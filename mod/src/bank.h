@@ -16,6 +16,7 @@
 #pragma once
 #include "align.h"
 #include <functional>
+#include <iterator>
 
 namespace bank {
 
@@ -45,6 +46,7 @@ struct Surface {
     int area = -1; size_t feature = 0;
     std::vector<El> el;
     std::vector<Curve> cv;        // the arcs, in station order
+    std::vector<std::pair<double, double>> widths; // station and full roadway width at each transition point
     double e = 0;                 // the largest bank of any curve (0: none banked)
     double runoff = 20, onTan = 1, total = 0;
     // Physical road stations exclude virtual tangents used to fit junctions.
@@ -54,6 +56,16 @@ struct Surface {
     bool Curved() const { return !cv.empty(); }
     bool Banked() const { return e > 0; }
 };
+
+inline double WidthAt(const Surface& s, double station, double fallback) {
+    if (s.widths.empty()) return fallback;
+    const auto next = std::upper_bound(s.widths.begin(), s.widths.end(), station,
+        [](double st, const auto& point) { return st < point.first; });
+    if (next == s.widths.begin()) return next->second;
+    const auto& [at, width] = *std::prev(next);
+    if (next == s.widths.end()) return width;
+    return std::lerp(width, next->second, (station - at) / (next->first - at));
+}
 
 // Equal-tangent vertical parabolas. Limit each side to half its element so
 // consecutive transitions can meet but never overlap, including at the loop seam.
@@ -159,25 +171,42 @@ inline double AutoRunoff(double width, double e, double V) {
 // runoffFor (may be empty): a curve's own runoff in m from its bank (c.e, fraction) and radius (c.R), instead of
 // the one `runoff` for every curve (the "bank runoff m = 0" auto rule, AutoRunoff)
 inline Surface Make(const align::Alignment& a, const std::function<double(const align::Bend&)>& bankPct, double runoff, double onTan = 1.0,
-                    const std::function<double(const Curve&)>& runoffFor = nullptr) {
+                    const std::function<double(const Curve&)>& runoffFor = nullptr, const std::vector<double>& legWidths = {}) {
     Surface s; s.area = a.area; s.feature = a.feature; s.closed = a.closed;
     s.runoff = std::isfinite(runoff) ? std::clamp(runoff, 0.0, 500.0) : 20.0;
     s.onTan = std::isfinite(onTan) ? std::clamp(onTan, 0.0, 1.0) : 1.0;
     const auto& p = a.pts;
     if (p.size() < 2) return s;
+    const bool variableWidth = legWidths.size() == p.size() - 1;
     double st = 0;
-    auto line = [&](const stake::P& A, const stake::P& B, size_t owner) {
+    auto widthPoint = [&](double station, double width) {
+        if (!s.widths.empty() && s.widths.back().first == station) s.widths.back().second = width;
+        else s.widths.emplace_back(station, width);
+    };
+    auto line = [&](const stake::P& A, const stake::P& B, size_t owner, size_t leg, bool taperStart, bool taperEnd) {
         const double L = std::hypot(B.x - A.x, B.z - A.z);
         if (!(L > 1e-6)) return;
         El e; e.endBend = owner; e.s0 = st; e.len = L; e.ax = A.x; e.az = A.z; e.ay = A.y; e.bx = B.x; e.bz = B.z; e.by = B.y;
         e.tx = (B.x - A.x) / L; e.tz = (B.z - A.z) / L;
+        if (variableWidth) {
+            const double width = legWidths[leg], taper = std::min(2.0, L * 0.5);
+            if (taperStart && legWidths[leg - 1] != width) {
+                widthPoint(st, (legWidths[leg - 1] + width) * 0.5);
+                widthPoint(st + taper, width);
+            } else widthPoint(st, width);
+            if (taperEnd && legWidths[leg + 1] != width) {
+                widthPoint(st + L - taper, width);
+                widthPoint(st + L, (width + legWidths[leg + 1]) * 0.5);
+            } else widthPoint(st + L, width);
+        }
         s.el.push_back(e); st += L;
     };
     stake::P cur = p.front();
+    bool taperStart = false;
     for (size_t i = 1; i + 1 < p.size() && i - 1 < a.bends.size(); i++) {
         const align::Bend& b = a.bends[i - 1];
         if ((b.st == align::Ok || b.st == align::Reduced) && b.R > 0 && b.delta > 0) {
-            line(cur, b.pc, i - 1);
+            line(cur, b.pc, i - 1, i - 1, taperStart, false);
             El e; e.arc = true; e.s0 = st; e.len = b.R * b.delta; e.cx = b.cx; e.cz = b.cz; e.R = b.R; e.delta = b.delta;
             e.turn = b.turn; e.a0 = std::atan2(b.pc.z - b.cz, b.pc.x - b.cx); e.yPC = b.pc.y; e.yPT = b.pt.y; e.bend = e.endBend = i - 1;
             s.el.push_back(e);
@@ -187,16 +216,21 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
             c.sLevelIn = c.sPC - s.onTan * c.len; c.sFullIn = c.sPC + (1 - s.onTan) * c.len;
             c.sFullOut = c.sPT - (1 - s.onTan) * c.len; c.sLevelOut = c.sPT + s.onTan * c.len;
             s.e = std::max(s.e, c.e);
+            if (variableWidth) {
+                widthPoint(st, legWidths[i - 1]);
+                widthPoint(st + e.len, legWidths[i]);
+            }
             s.cv.push_back(c); st += e.len;
             cur = b.pt;
-        } else { line(cur, p[i], i - 1); cur = p[i]; }
+            taperStart = false;
+        } else { line(cur, p[i], i - 1, i - 1, taperStart, true); cur = p[i]; taperStart = true; }
     }
     // The first bend starts at its PC (or the first stick for a straight tie).
     // The last bend ends at its PT (or the last stick), before the final tangent.
     if (a.tieStart && !a.bends.empty() && !s.el.empty() && !s.el.front().arc)
         s.roadStart = s.el.front().len;
     s.roadEnd = st;
-    line(cur, p.back(), size_t(-1));
+    line(cur, p.back(), size_t(-1), p.size() - 2, taperStart, false);
     if (!a.tieEnd) s.roadEnd = st;
     if (!s.el.empty() && !a.closed) {                         // a loop has no ends to run on past
         if (!s.el.front().arc) s.el.front().openStart = true;
@@ -320,7 +354,8 @@ inline double Cross(const Surface& s, double st, double* full = nullptr) {
 inline bool Height(const Surface& s, double x, double z, double* h, Where* where = nullptr) {
     Where w;
     if (!Locate(s, x, z, &w)) return false;
-    const double off = s.halfWidth > 0 ? std::clamp(w.off, -s.halfWidth, s.halfWidth) : w.off;
+    const double half = std::max(s.halfWidth, WidthAt(s, w.s, 0) * 0.5);
+    const double off = s.halfWidth > 0 ? std::clamp(w.off, -half, half) : w.off;
     const double v = w.base + Cross(s, w.s) * off;
     if (!std::isfinite(v)) return false;
     *h = v;

@@ -50,6 +50,7 @@
 #include <shellapi.h>
 #include <intrin.h>
 #include <algorithm>
+#include <tuple>
 #include <array>
 #include <cstdarg>
 #include <cmath>
@@ -585,6 +586,28 @@ static roadpath::Set g_roadPaths;                           // Issue #30: multi-
 static ULONGLONG g_pruneAt = 0;                               // a save's radii loaded: drop keys for ids it never had, from then
 // banked curves (bank.h): the default bank (%), runoff (m) and its share on the tangent; road width for drawings
 static double g_bankPct = 0, g_bankRunoff = 20, g_bankTan = 1, g_roadWidth = 6;
+using RoadWidthKey = std::tuple<int, uint32_t, uint32_t>;
+static std::map<RoadWidthKey, double> g_segmentWidths;
+static RoadWidthKey SegmentWidthKey(int area, uint32_t a, uint32_t b) {
+    return {area, std::min(a, b), std::max(a, b)};
+}
+static double SegmentWidth(int area, uint32_t a, uint32_t b) {
+    const auto it = g_segmentWidths.find(SegmentWidthKey(area, a, b));
+    return it == g_segmentWidths.end() ? g_roadWidth : it->second;
+}
+static bool RemapSegmentWidths(int area, uint32_t oldId, uint32_t newId) {
+    if (oldId == newId) return false;
+    bool changed = false;
+    for (auto it = g_segmentWidths.begin(); it != g_segmentWidths.end();) {
+        const auto [colour, a, b] = it->first;
+        if (colour != area || (a != oldId && b != oldId)) { ++it; continue; }
+        auto saved = g_segmentWidths.extract(it++);
+        saved.key() = SegmentWidthKey(area, newId, a == oldId ? b : a);
+        g_segmentWidths.insert(std::move(saved));
+        changed = true;
+    }
+    return changed;
+}
 static bool g_bankAutoTrans = true;
 // a design speed (km/h, 0 = off) gives every bend the player has not set its own bank (bank.h AutoPct), at most
 // g_eMax %; "bank runoff m" 0 = each curve's runoff from the relative gradient (bank.h AutoRunoff)
@@ -602,6 +625,19 @@ static void MakeVehicle() {
                            SettingNum("vehicle length m", 0), SettingNum("vehicle steer deg", 0));
 }
 static std::vector<bank::Surface> g_bank;                  // one per g_align entry (same order), rebuilt with it
+static double BendWidth(size_t feature, const stake::P& point) {
+    for (size_t i = 0; i < g_bank.size(); ++i) {
+        const auto& surface = g_bank[i];
+        if (surface.feature != feature) continue;
+        for (const auto& curve : surface.cv) {
+            const auto& bend = g_align[i].bends[curve.bend];
+            if (point.id ? bend.pi.id == point.id : bend.n == point.n)
+                return bank::WidthAt(surface, (curve.sPC + curve.sPT) * 0.5, g_roadWidth);
+        }
+        break;
+    }
+    return g_roadWidth;
+}
 // a bend's key: the colour (or, for a design file, the feature) and the stick's id (or its place in the file, 1..;
 // not n, which runs along the road and would move a saved radius to another stick)
 static uint64_t BendKey(int area, size_t fi, const stake::P& q) {
@@ -799,7 +835,8 @@ static void BuildAlignments() {
             ts = FindTie(i, p[0], p[1].x - p[0].x, p[1].z - p[0].z, true, base, &ws);
         if (!hasAnchorE && std::hypot(p[m - 1].x - p[m - 2].x, p[m - 1].z - p[m - 2].z) > 0.05)
             te = FindTie(i, p[m - 1], p[m - 1].x - p[m - 2].x, p[m - 1].z - p[m - 2].z, false, base, &we);
-        if (m < 3 && !ts.on && !te.on && ws.empty() && we.empty()) continue;
+        const bool customWidth = m == 2 && g_segmentWidths.count(SegmentWidthKey(ft.area, p[0].id, p[1].id));
+        if (m < 3 && !customWidth && !ts.on && !te.on && ws.empty() && we.empty()) continue;
         g_align.push_back(align::Build(alignedFt, i, radiusFor(ft.area, i), g_curveSpacing, 2, ts, te));
         if (!ws.empty()) g_align.back().warn.insert(g_align.back().warn.begin(), ws);
         if (!we.empty()) g_align.back().warn.insert(g_align.back().warn.begin(), we);
@@ -807,15 +844,26 @@ static void BuildAlignments() {
     // each road as a banked surface: every bend its own bank (Ctrl+Num9 / Ctrl+Num3), else from the design speed,
     // else the "bank percent" setting; when bank auto transition is on, smoothly ramp from flat road into the bank
     // using at least AutoRunoff (or g_bankRunoff if larger); when off, bank starts abruptly at the PC.
-    auto autoRunoff = [](const bank::Curve& c) {
-        if (!g_bankAutoTrans) return 0.0;
-        const double ar = bank::AutoRunoff(g_roadWidth, c.e, g_speed);
-        return g_bankRunoff > 0 ? std::max(g_bankRunoff, ar) : ar;
-    };
     for (auto& al : g_align) {
         const int area = al.area; const size_t fi = al.feature;
+        std::vector<double> widths;
+        const auto& pts = al.pts;
+        for (size_t i = 0; i + 1 < pts.size(); ++i)
+            widths.push_back(SegmentWidth(area, pts[i].id, pts[i + 1].id));
+        if (widths.size() > 1 && al.closed)
+            widths.front() = widths.back() = SegmentWidth(area, pts[1].id, pts[pts.size() - 2].id);
+        else if (widths.size() > 1) {
+            if (!pts.front().id) widths.front() = widths[1];
+            if (!pts.back().id) widths.back() = widths[widths.size() - 2];
+        }
+        auto autoRunoff = [&](const bank::Curve& c) {
+            if (!g_bankAutoTrans) return 0.0;
+            const double width = c.bend + 1 < widths.size() ? std::max(widths[c.bend], widths[c.bend + 1]) : g_roadWidth;
+            return std::max(g_bankRunoff, bank::AutoRunoff(width, c.e, g_speed));
+        };
+        if (std::all_of(widths.begin(), widths.end(), [](double width) { return width == g_roadWidth; })) widths.clear();
         g_bank.push_back(bank::Make(al, [area, fi](const align::Bend& b) { return BendBank(area, fi, b.pi, b.R); },
-                                    g_bankAutoTrans ? g_bankRunoff : 0.0, g_bankTan, autoRunoff));
+                                    g_bankAutoTrans ? g_bankRunoff : 0.0, g_bankTan, autoRunoff, widths));
         bank::SmoothGrades(g_bank.back(), g_gradeRadius, g_gradeLength, GradeOverrides(al));
     }
 }
@@ -853,6 +901,11 @@ static uint64_t GeomSig() {
         mixi(ft.cut.size());
     }
     mixi(g_curves); mixd(g_curveSpacing); mixd(g_curveR);
+    mixi(g_segmentWidths.size());
+    for (const auto& [key, width] : g_segmentWidths) {
+        const auto& [area, a, b] = key;
+        mixi(area); mixi(a); mixi(b); mixd(width);
+    }
     mixd(g_bankPct); mixd(g_speed); mixd(g_eMax); mixd(g_bankRunoff); mixd(g_bankTan); mixd(g_roadWidth); mixi(g_bankAutoTrans);
     mixd(g_gradeRadius); mixd(g_gradeLength);
     mixi(g_radius.size()); for (auto& [k, v] : g_radius) { mixi(k); mixd(v); }
@@ -964,7 +1017,7 @@ static void PublishBlade() {
             if (!blade::ReadArea(sn->g, al.area, &mode, &gen, &cnt) || mode != 1) continue;
             alignedFeat[al.feature] = true;
             bank::Surface surface = g_bank[i];
-            surface.halfWidth = std::max(g_roadHalf, g_roadWidth * 0.5);   // auto-shoulder: clamp banked cross-slope past road edge
+            surface.halfWidth = surface.widths.empty() ? std::max(g_roadHalf, g_roadWidth * 0.5) : g_roadHalf;
             bank::SmoothGrades(surface, g_gradeRadius, g_gradeLength, GradeOverrides(al));
             auto& a = sn->a[al.area]; a.gen = gen; a.count = cnt;
             const bool custom = g_roadPaths.col[al.area].manual;
@@ -1485,6 +1538,15 @@ static int ModeOf(int area) {                                 // 0 pad, 1 road, 
 }
 // undo (redo = false) or redo the newest step: the same code both ways, through undo.h's UndoTop with the other stack
 static undo::Overrides BendValues() { return {g_radius, g_bankE, g_gradeM, g_gradeRadiusM}; }
+static Was SegmentWidthState(int area, uint32_t a, uint32_t b) {
+    Was state{area, -1, {}};
+    state.kind = Was::SegmentWidthEdit;
+    state.old.id = a;
+    state.segmentEnd = b;
+    const auto it = g_segmentWidths.find(SegmentWidthKey(area, a, b));
+    if (it != g_segmentWidths.end()) state.width = it->second;
+    return state;
+}
 static uint64_t HistoryKey(const Was& w) {
     stake::P q{}; q.id = w.old.id;
     return w.fileKey ? w.fileKey : BendKey(w.area, 0, q);
@@ -1593,6 +1655,7 @@ static void UndoRedo(bool redo) {
                 RestoreBend(w, *id);
                 loops |= loop::Remap(g_loops, w.area, w.old.id, *id);   // a loop: back in its old slot (#11)
                 roadPaths |= roadpath::Remap(g_roadPaths, w.area, w.old.id, *id);
+                banks |= RemapSegmentWidths(w.area, w.old.id, *id);
                 if (session::record) evidence::Event("replant", evidence::Object{}.Add("area", w.area)
                     .Add("old_id", w.old.id).Add("id", *id).Add("radius", w.radius).Add("bank", w.bank));
                 radii |= w.radius > 0; banks |= w.bank >= 0 || w.grade >= 0 || w.gradeRadius >= 0;
@@ -1602,6 +1665,7 @@ static void UndoRedo(bool redo) {
         bool Before(const Was& w, Was* b) {                   // the entry that redoes w: the stick as it is now
             if (w.kind == Was::LoopEdit) { *b = LoopState(w.area); return true; }
             if (w.kind == Was::RoadPathEdit) { *b = RoadPathState(w.area); return true; }
+            if (w.kind == Was::SegmentWidthEdit) { *b = SegmentWidthState(w.area, w.old.id, w.segmentEnd); return true; }
             if (w.kind == Was::BendEdit) { *b = w; BendValues().Read(*b, HistoryKey(w)); return true; }
             stake::Stick* p; stake::Stick cur; int idx;
             if (!batch.Find(w.area, w.idx, w.old.id, idx, p, cur)) return false;
@@ -1610,6 +1674,13 @@ static void UndoRedo(bool redo) {
             return true;
         }
         bool Restore(const Was& w) {                          // by id: the game may have added or deleted sticks since
+            if (w.kind == Was::SegmentWidthEdit) {
+                const auto key = SegmentWidthKey(w.area, w.old.id, w.segmentEnd);
+                if (w.width > 0) g_segmentWidths[key] = w.width;
+                else g_segmentWidths.erase(key);
+                banks = true;
+                return true;
+            }
             if (w.kind == Was::LoopEdit) {
                 g_loopOffArea = -1;
                 g_loops.on[w.area] = w.loopOn;
@@ -2023,7 +2094,7 @@ static bool Exists(const std::string& p) {                    // what a reader s
     return GetFileAttributesW(W(p).c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std::string() : persave::File(SitesDir(), g_atSite, g_atSave, suffix); }
-static void ResetRadii() { g_lockedColours = 0; g_stretches.clear(); g_radius.clear(); g_bankE.clear(); g_gradeM.clear(); g_gradeRadiusM.clear(); g_loops = loop::Set(); g_roadPaths = roadpath::Set(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
+static void ResetRadii() { g_lockedColours = 0; g_stretches.clear(); g_radius.clear(); g_bankE.clear(); g_gradeM.clear(); g_gradeRadiusM.clear(); g_segmentWidths.clear(); g_loops = loop::Set(); g_roadPaths = roadpath::Set(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
 static void SaveRadii() {
     session::Timer timer{session::costs.io};
     if (g_radiiFile.empty() || Guest()) return;               // the site is not known yet: held until it is; a guest
@@ -2096,6 +2167,11 @@ static void SaveBank() {
     // Keep legacy numeric bank rows first so older readers can still load them.
     for (auto& kv : g_gradeM) { snprintf(b, sizeof b, "grade %llu %.17g\n", (unsigned long long)kv.first, kv.second); data += b; }
     for (auto& kv : g_gradeRadiusM) { snprintf(b, sizeof b, "vertical %llu %.17g\n", (unsigned long long)kv.first, kv.second); data += b; }
+    for (const auto& [key, width] : g_segmentWidths) {
+        const auto& [area, from, to] = key;
+        snprintf(b, sizeof b, "width %d %u %u %.17g\n", area, from, to, width);
+        data += b;
+    }
     PutFile(file, std::move(data), true);
 }
 static void ReadBank(const std::string& radiiFrom) {          // the banks beside the radii file read (if any)
@@ -2105,6 +2181,12 @@ static void ReadBank(const std::string& radiiFrom) {          // the banks besid
         while (fscanf(f, "%llu %lf", &k, &e) == 2) if (std::isfinite(e) && e >= 0 && e <= 30) g_bankE[k] = e;
         char row[128], tag[24], extra;
         while (fgets(row, sizeof row, f)) {
+            int area; unsigned from, to;
+            if (sscanf(row, "width %d %u %u %lf %c", &area, &from, &to, &e, &extra) == 4) {
+                if (area >= 0 && area < 8 && from && to && from != to && std::isfinite(e) && e >= settings_spec::kMinRoadWidthM)
+                    g_segmentWidths[SegmentWidthKey(area, from, to)] = std::min(e, settings_spec::kMaxRoadWidthM);
+                continue;
+            }
             if (sscanf(row, "%23s %llu %lf %c", tag, &k, &e, &extra) != 3 || !std::isfinite(e) || e < 0) continue;
             if (!strcmp(tag, "grade") && e <= 30) SetGradeChoice(k, {e});
             if (!strcmp(tag, "vertical") && e <= 200) SetGradeChoice(k, {-1, e});
@@ -2189,6 +2271,8 @@ static void PruneBends(bendkeys::Mode mode, const char* why) {
 // the save's radii (a new game: none); a save with no file starts from the old per-map one. Radii set before the
 // site was known are kept on top.
 static void LoadRadii(const std::string& site, const std::string& save) {
+    auto heldWidths = g_atSite.empty() ? std::move(g_segmentWidths) : decltype(g_segmentWidths){};
+    g_segmentWidths.clear();
     std::map<uint64_t, double> held, heldBank, heldGrade, heldVertical; std::vector<stretches::Stretch> heldStretches; if (g_atSite.empty()) { held.swap(g_radius); heldBank.swap(g_bankE); heldGrade.swap(g_gradeM); heldVertical.swap(g_gradeRadiusM); heldStretches.swap(g_stretches); }
     loop::Set heldLoops; if (g_atSite.empty()) std::swap(heldLoops, g_loops);
     roadpath::Set heldPaths; if (g_atSite.empty()) std::swap(heldPaths, g_roadPaths);
@@ -2221,7 +2305,8 @@ static void LoadRadii(const std::string& site, const std::string& save) {
     if (!held.empty()) SaveRadii();
     for (auto& kv : heldGrade) SetGradeChoice(kv.first, {kv.second});
     for (auto& kv : heldVertical) SetGradeChoice(kv.first, {-1, kv.second});
-    if (!heldBank.empty() || !heldGrade.empty() || !heldVertical.empty()) SaveBank();
+    for (const auto& [key, width] : heldWidths) g_segmentWidths[key] = width;
+    if (!heldBank.empty() || !heldGrade.empty() || !heldVertical.empty() || !heldWidths.empty()) SaveBank();
 }
 // Follows the log (when it changes, at most every 2 s): the site named late, another save opened, a save-as or a
 // new game's first save (what is held goes to the new save's file; the unsaved file is removed). Owners too.
@@ -2288,7 +2373,8 @@ static void FollowSave() {
         const std::string ownNew = SaveFile("_owners.txt");
         PruneBends(bendkeys::kAbsent, "the game saved");      // the sticks now are the ones saved
         if (!g_radius.empty() || Exists(g_radiiFile) || Exists(persave::Legacy(SitesDir(), g_atSite, "_curve_radii.txt"))) SaveRadii();   // so it is never seeded
-        if (!g_bankE.empty() || !g_gradeM.empty() || !g_gradeRadiusM.empty()) SaveBank();                     // the banks go with them
+        if (!g_bankE.empty() || !g_gradeM.empty() || !g_gradeRadiusM.empty() || !g_segmentWidths.empty() ||
+            Exists(BankFile(g_radiiFile))) SaveBank();
         SaveStretches();
         SaveLocks();
         SaveLoops();                                          // and the loop roads (none now: an old file there is emptied)
@@ -2774,7 +2860,7 @@ static void StepImport() {
     if (GetTickCount64() - g_impSaid > 1000) { g_impSaid = GetTickCount64(); Say("%s: %zu of %zu steps...", g_impBake.empty() ? "Import" : "Bake", g_impAt, g_impOps.size()); }
 }
 // Bakes the selected road's banked surface (bank.h, every bend's bank and runoff as drawn) into a pad of grade sticks
-// (bake.h): pairs at both edges, road width "road width m", planted in the first colour with no sticks as a PAD,
+// (bake.h): pairs at both edges at the segment widths, planted in the first colour with no sticks as a PAD,
 // through the import's planting (64 a frame, one undo step). Checked first offline against the game's pad
 // triangulation: refused when a triangle would reach across to another leg of the road, or past 256 sticks.
 static void BakeRoad(size_t fi) {
@@ -3168,8 +3254,8 @@ static void EditBendBank(size_t fi, size_t pi, int step, double typed = 0) {
         if (session::record) evidence::Event("bank", evidence::Object{}.Add("requested", requested).Add("applied", to).Add("id", q.id).Add("area", ft.area));
         BendHistory history(ft.area, fi, q, "Bank");
         g_bankE[BendKey(ft.area, fi, q)] = to; SaveBank();
-        const double half = g_roadWidth * 0.5;
-        if (to > 0) Say("%c%d bank %.1f\xC2\xB0 (%g/100): outside edge +%.1f cm, inside -%.1f cm at %g m wide (R %.1f)", tag, q.n, bank::PctToDeg(to), to, to * half, to * half, g_roadWidth, b->R);
+        const double width = BendWidth(fi, q);
+        if (to > 0) Say("%c%d bank %.1f\xC2\xB0 (%g/100): outside edge +%.1f cm, inside -%.1f cm at %g m wide (R %.1f)", tag, q.n, bank::PctToDeg(to), to, to * width * 0.5, to * width * 0.5, width, b->R);
         else Say("%c%d bank 0\xC2\xB0: level across (bank down again: back to %s)", tag, q.n, g_speed > 0 ? "auto" : "the default");
         return;
     }
@@ -3760,7 +3846,7 @@ static void Update(uintptr_t site) {
             g_bankRunoff = std::clamp(SettingNum("bank runoff m", 20), 0.0, 500.0);
             g_bankTan = std::clamp(SettingNum("bank runoff on tangent", 1), 0.0, 1.0);
             const double roadWidth = SettingNum("road width m", 6);
-            g_roadWidth = settings_spec::IsValidRoadWidth(roadWidth) ? roadWidth : 6;
+            g_roadWidth = roadWidth >= settings_spec::kMinRoadWidthM ? std::min(roadWidth, settings_spec::kMaxRoadWidthM) : 6;
             MakeVehicle();
             g_grades = turn::MakeGrades(SettingNum("grade ok percent", 15), SettingNum("grade max percent", 25));
             { std::string u = SettingStr("volume units"); for (auto& ch : u) ch = (char)tolower((unsigned char)ch); g_yd3 = u.find("yd") != std::string::npos || u.find("yard") != std::string::npos; }
@@ -4039,7 +4125,8 @@ static void Update(uintptr_t site) {
                     const char* hw = how == kBankSet ? "set" : how == kBankAuto ? "auto" : "default";
                     if (e > 0) {
                         snprintf(g_hud.bendBank, sizeof g_hud.bendBank, "%.1f\xC2\xB0 %s", bank::PctToDeg(e), hw);
-                        snprintf(g_hud.bendBankNote, sizeof g_hud.bendBankNote, "outside +%.1f cm at %g m", e * g_roadWidth * 0.5, g_roadWidth);
+                        const double width = BendWidth(fi, q);
+                        snprintf(g_hud.bendBankNote, sizeof g_hud.bendBankNote, "outside +%.1f cm at %g m", e * width * 0.5, width);
                     } else snprintf(g_hud.bendBank, sizeof g_hud.bendBank, "level %s", hw);
                     const double rmin = bank::RMin(g_speed, g_eMax);
                     if (g_speed > 0 && b.R < rmin - 1e-6)
@@ -4398,7 +4485,7 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         for (int i = 0; i <= n; i++) {
             const double st = lo + (hi - lo) * i / n;
             bank::Edge L, R; double q;
-            if (!bank::Edges(bs, st, half, &L, &R, &q)) { havePrev = false; continue; }
+        if (!bank::Edges(bs, st, bank::WidthAt(bs, st, half * 2) * 0.5, &L, &R, &q)) { havePrev = false; continue; }
             ImVec2 sl, sr; double dl0, dr0;
             const bool vis = v.Point(L.x, L.y + yOff, L.z, &sl, &dl0) && v.Point(R.x, R.y + yOff, R.z, &sr, &dr0) && std::min(dl0, dr0) < farLines;
             if (!vis) { pl = L; pr = R; pRead = false; havePrev = true; sinceBar += (hi - lo) / n; continue; }   // the ground is read only where the ribbon shows
@@ -4442,7 +4529,7 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         auto mark = [&](double st, const char* word) {
             if (st < lo - 1e-6 || st > hi + 1e-6) return;
             bank::Edge L, R; double q;
-            if (!bank::Edges(bs, st, half, &L, &R, &q)) return;
+            if (!bank::Edges(bs, st, bank::WidthAt(bs, st, half * 2) * 0.5, &L, &R, &q)) return;
             const double f = c.e > 0 ? std::min(1.0, std::fabs(q) / c.e) : 0;
             across(L, R, dy(L), dy(mid(L, R)), dy(R), 5 * k, 3 * k);
             const bank::Edge& hiE = q > 0 ? L : R;                // the label stands on the high (or, level, the outside) edge
@@ -5236,6 +5323,31 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         return;
     }
     if (e.kind == mapview::MapEvent::Setting) { ApplySetting(e.name, e.value); return; }
+    if (e.kind == mapview::MapEvent::SegmentWidth) {
+        if (!CanEdit() || !g_live) return;
+        const auto legs = selection::Resolve(g_design, e.refs);
+        if (legs.size() != 2 || legs[0].feature != legs[1].feature) return;
+        const auto& road = g_design.f[legs[0].feature];
+        if (road.pad || road.unlinked || road.area < 0 || RefuseLocked(road.area, "Roadway width")) return;
+        const size_t first = std::min(legs[0].point, legs[1].point), last = std::max(legs[0].point, legs[1].point);
+        if (last != first + 1 && !(road.closed && first == 0 && last + 1 == road.pts.size())) return;
+        auto values = SettingsSnapshot();
+        const uint32_t a = road.pts[first].id, b = road.pts[last].id;
+        if (!a || !b || a == b) return;
+        values.roadWidthM = SegmentWidth(road.area, a, b);
+        const auto result = settings_spec::ValidateSetting("road width m", e.value, values);
+        if (!result.ok) { Say("%s", result.message.c_str()); return; }
+        const double width = std::stod(result.normalizedValue);
+        const auto before = SegmentWidthState(road.area, a, b);
+        if (before.width != width) {
+            PushUndo({before}, "Roadway width");
+            g_segmentWidths[SegmentWidthKey(road.area, a, b)] = width;
+            SaveBank();
+        }
+        if (result.message.empty()) Say("Segment width set to %s m.", result.normalizedValue.c_str());
+        else Say("%s", result.message.c_str());
+        return;
+    }
     if (e.kind == mapview::MapEvent::Undo || e.kind == mapview::MapEvent::Redo) { if (e.kind == mapview::MapEvent::Undo) Undo(); else Redo(); return; }
     if (!g_live) {
         if (g_fromSticks) Say("Map editing: plant one stick with the game's stick tool first (the mod finds the sticks from it)");
@@ -5393,6 +5505,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         SyncNames();                                       // the design manager's names: this save's
         for (int i = 0; i < 8; i++) in.names[i] = g_names[i].c_str();
         in.banks = &g_bank; in.roadWidth = g_roadWidth;   // banked curves: edges in plan, the superelevation diagram
+        in.segmentWidth = SegmentWidth;
         {                                                  // secondary survey / site status moved off the HUD slip
             auto& sv = in.survey;
             sv.valid = true;

@@ -13,17 +13,10 @@
 namespace settings_spec {
 
 inline constexpr double kRecommendedRoadWidthMinM = 1.0;
-inline constexpr double kRecommendedRoadWidthMaxM = 50.0;
 inline constexpr double kMinRoadWidthM = 0.01;
-// Keep generated edge coordinates within the range where the game's floats still resolve sub-metre distances.
-inline constexpr double kMaxRoadWidthM = 1e6;
-
-inline bool IsValidRoadWidth(double width) {
-    return std::isfinite(width) && width >= kMinRoadWidthM && width <= kMaxRoadWidthM;
-}
+inline constexpr double kMaxRoadWidthM = 25.0;
 
 inline const char* RoadWidthWarning(double width) {
-    if (width > kRecommendedRoadWidthMaxM) return "Above the recommended maximum of 50 m.";
     if (width < kRecommendedRoadWidthMinM) return "Below the recommended minimum of 1 m.";
     return nullptr;
 }
@@ -92,7 +85,7 @@ inline constexpr SettingMeta kSettings[] = {
     {"undo steps", "Undo steps", "Units & HUD", "", "Maximum undo history steps (1..500).", false},
 
     {"road half width", "Grading half-width", "Roads & Banking", "m", "Distance either side of road centreline counted as on-road for cut / fill grading (0.5..50 m).", false},
-    {"road width m", "Roadway width (m)", "Roads & Banking", "m", "Full width for the drawn road edges, automatic bank runoff and Bake bank. Recommended range is 1 to 50 m.", false},
+    {"road width m", "Roadway width (m)", "Roads & Banking", "m", "Full width for the drawn road edges, automatic bank runoff and Bake bank. Maximum 25 m.", false},
     {"road curves", "Road curves", "Roads & Banking", "", "Show circular curve alignments and rings on 3+ stick roads (on / off).", false},
     {"curve radius", "Default curve radius", "Roads & Banking", "m", "Starting radius for new road bends (2..1000 m).", false},
     {"curve stick spacing", "Curve stick spacing", "Roads & Banking", "m", "Spacing between numbered curve rings (1..100 m).", false},
@@ -285,8 +278,14 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     if (key == "road width m") {
         double width = 0;
         if (!ParseNumber(val, &width)) return reject("expected a number");
-        if (!IsValidRoadWidth(width)) return reject("enter a width from 0.01 to 1,000,000 m");
+        if (width < kMinRoadWidthM) return reject("enter a width of at least 0.01 m");
         res.ok = true;
+        if (width > kMaxRoadWidthM) {
+            res.clamped = true;
+            res.normalizedValue = FormatNum(kMaxRoadWidthM, 2);
+            res.message = "Roadway width limited to " + res.normalizedValue + " m.";
+            return res;
+        }
         width = std::round(width * 100) / 100;
         res.normalizedValue = FormatNum(width, 2);
         if (const char* warning = RoadWidthWarning(width))

@@ -52,6 +52,7 @@ inline double Snap(double y, double step) { return step > 0 ? std::round(y / ste
 
 // the edges at station st; a corner of two straights (a bend too tight or sharp for a curve) gets a mitre
 inline bool EdgePair(const bank::Surface& s, double st, double half, bank::Edge* L, bank::Edge* R) {
+    half = bank::WidthAt(s, st, half * 2) * 0.5;
     if (!bank::Edges(s, st, half, L, R)) return false;
     for (size_t i = 0; i + 1 < s.el.size(); i++) {
         const bank::El &a = s.el[i], &b = s.el[i + 1];
@@ -76,6 +77,7 @@ inline std::vector<double> Stations(const bank::Surface& s, double W, double lo,
     std::vector<C> c;
     auto add = [&](double st, bool crit) { if (st >= lo - 1e-9 && st <= hi + 1e-9) c.push_back({std::clamp(st, lo, hi), crit}); };
     add(lo, true); add(hi, true);
+    for (const auto& [station, width] : s.widths) add(station, true);
     for (auto& e : s.el) add(e.s0, true);
     for (auto& cv : s.cv) {
         add(cv.sPC, true); add(cv.sPT, true);
@@ -88,7 +90,8 @@ inline std::vector<double> Stations(const bank::Surface& s, double W, double lo,
         const bool banked = cv.e > 0;
         const double a = std::max(lo, banked ? std::min(cv.sLevelIn, cv.sPC) : cv.sPC), b = std::min(hi, banked ? std::max(cv.sLevelOut, cv.sPT) : cv.sPT);
         if (!(b > a)) continue;
-        const double base = std::min({W, std::sqrt(0.4 * std::max(cv.R, 0.1)), 5.0});
+        const double width = std::max(bank::WidthAt(s, cv.sPC, W), bank::WidthAt(s, cv.sPT, W));
+        const double base = std::min({width, std::sqrt(0.4 * std::max(cv.R, 0.1)), 5.0});
         std::vector<double> cut = {a};
         for (double x : crit) if (x > a + 1e-9 && x < b - 1e-9) cut.push_back(x);
         cut.push_back(b);
@@ -101,7 +104,7 @@ inline std::vector<double> Stations(const bank::Surface& s, double W, double lo,
                     rate = std::max(rate, std::fabs(bank::Cross(s, u + 0.05) - bank::Cross(s, u - 0.05)) / 0.1);
                 }
                 double n = base;
-                if (rate > 1e-9) n = std::min(n, 0.036 / (W * rate));
+                if (rate > 1e-9) n = std::min(n, 0.036 / (width * rate));
                 n = std::max(n, gap + 0.1);
                 const int k = std::max(1, int(std::ceil((v - st) / n - 1e-9)));   // even steps up to v: no short last one
                 st += (v - st) / k;
@@ -134,15 +137,21 @@ inline std::vector<double> Stations(const bank::Surface& s, double W, double lo,
 inline Result Bake(const bank::Surface& s, const Options& o) {
     Result r;
     const double W = o.width;
-    if (!(W >= 2 * o.gap + 0.1) || !std::isfinite(W)) { r.why = "road width too small for the game's 0.5 m stick gap"; return r; }
     if (s.el.empty()) { r.why = "no road"; return r; }
     const double lo = std::max(0.0, o.lo), hi = o.hi < 0 ? s.total : std::min(o.hi, s.total);
     if (!(hi > lo)) { r.why = "no road"; return r; }
-    for (auto& cv : s.cv)                                     // the inside edge would fold over itself
-        if (cv.R < W * 0.5 + 1 && cv.sPT > lo && cv.sPC < hi) {
-            char w[128]; snprintf(w, sizeof w, "a curve of R %.1f is too tight for a %g m road (R %g or more)", cv.R, W, W * 0.5 + 1);
+    double minWidth = std::min(bank::WidthAt(s, lo, W), bank::WidthAt(s, hi, W));
+    for (const auto& [station, width] : s.widths)
+        if (station > lo && station < hi) minWidth = std::min(minWidth, width);
+    if (!(minWidth >= 2 * o.gap + 0.1) || !std::isfinite(minWidth)) { r.why = "road width too small for the game's 0.5 m stick gap"; return r; }
+    for (auto& cv : s.cv) {
+        if (cv.sPT <= lo || cv.sPC >= hi) continue;
+        const double width = std::max(bank::WidthAt(s, std::max(lo, cv.sPC), W), bank::WidthAt(s, std::min(hi, cv.sPT), W));
+        if (cv.R < width * 0.5 + 1) {
+            char w[128]; snprintf(w, sizeof w, "a curve of R %.1f is too tight for a %g m road (R %g or more)", cv.R, width, width * 0.5 + 1);
             r.why = w; return r;
         }
+    }
     const auto st = Stations(s, W, lo, hi, o.gap);
     const double half = W * 0.5;
     for (double x : st) {
@@ -200,18 +209,17 @@ struct Check {
 inline Check Verify(const bank::Surface& s, const std::vector<Pt>& p, const Tin& t, double W, double tol = 0.02, double lo = 0, double hi = -1) {
     Check c;
     if (hi < 0) hi = s.total;
-    const double half = W * 0.5;
     for (auto& a : t.tri) {
         const double cx = (p[a[0]].x + p[a[1]].x + p[a[2]].x) / 3, cz = (p[a[0]].z + p[a[1]].z + p[a[2]].z) / 3;
         const double cy = (p[a[0]].y + p[a[1]].y + p[a[2]].y) / 3;   // a plane's height at the centroid
         bank::Where w;
-        if (!bank::Locate(s, cx, cz, &w) || w.d > half - 1e-3 || w.s < lo - 1e-6 || w.s > hi + 1e-6) { c.offRoad++; continue; }
+        if (!bank::Locate(s, cx, cz, &w) || w.d > bank::WidthAt(s, w.s, W) * 0.5 - 1e-3 || w.s < lo - 1e-6 || w.s > hi + 1e-6) { c.offRoad++; continue; }
         c.onRoad++;
         const int pmin = std::min({p[a[0]].pair, p[a[1]].pair, p[a[2]].pair}), pmax = std::max({p[a[0]].pair, p[a[1]].pair, p[a[2]].pair});
         if (pmax - pmin > 1) c.across++;
         for (int k = 0; k < 3; k++) {
             bank::Where v;
-            if (!bank::Locate(s, p[a[k]].x, p[a[k]].z, &v) || v.d > half + 0.01) { c.wide++; break; }
+            if (!bank::Locate(s, p[a[k]].x, p[a[k]].z, &v) || v.d > bank::WidthAt(s, v.s, W) * 0.5 + 0.01) { c.wide++; break; }
         }
         double h = 0;
         if (!bank::Height(s, cx, cz, &h)) { c.high++; continue; }

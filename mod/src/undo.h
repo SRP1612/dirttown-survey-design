@@ -31,11 +31,13 @@ namespace undo {
 struct Was { int area, idx; stake::Stick old; bool added = false, removed = false; int road = -1;
     bool ramp = false, from = false, to = false;
     double radius = 0, bank = -1, grade = -1, gradeRadius = -1;
-    enum Kind { StickEdit, BendEdit, LoopEdit, RoadPathEdit } kind = StickEdit;
+    enum Kind { StickEdit, BendEdit, LoopEdit, RoadPathEdit, SegmentWidthEdit } kind = StickEdit;
     uint64_t fileKey = 0; // non-live design point
     bool loopOn = false;
     std::vector<uint32_t> order;
     roadpath::ColourPath roadPath;
+    uint32_t segmentEnd = 0;
+    double width = 0;
 };
 using Step = std::vector<Was>;
 
@@ -98,7 +100,7 @@ inline Step Normalize(Step in) {
     Step out; out.reserve(in.size());
     for (Was& w : in) {
         size_t at = out.size();
-        for (size_t i = 0; i < out.size(); i++) if (out[i].kind == w.kind && out[i].fileKey == w.fileKey && out[i].area == w.area && out[i].old.id == w.old.id) { at = i; break; }
+        for (size_t i = 0; i < out.size(); i++) if (out[i].kind == w.kind && out[i].fileKey == w.fileKey && out[i].area == w.area && out[i].old.id == w.old.id && out[i].segmentEnd == w.segmentEnd) { at = i; break; }
         if (at == out.size()) { out.push_back(std::move(w)); continue; }
         Was& first = out[at];
         if (first.removed) continue;
@@ -136,7 +138,10 @@ public:
                 for (auto& id : w.order) if (id == oldId) { id = newId; n++; }
             } else if (w.kind == Was::RoadPathEdit) {
                 if (roadpath::Remap(w.roadPath, oldId, newId)) n++;
-            } else if (w.old.id == oldId) { w.old.id = newId; n++; }
+            } else {
+                if (w.old.id == oldId) { w.old.id = newId; n++; }
+                if (w.segmentEnd == oldId) { w.segmentEnd = newId; n++; }
+            }
         }
         return n;
     }

@@ -63,6 +63,17 @@ static void Props(const char* name, const bank::Surface& s, const bake::Result& 
 }
 
 int main() {
+    {
+        const auto alignment = A(F({{0,0,0},{20,0,0},{40,0,0}}), 8);
+        const auto road = bank::Make(alignment, nullptr, 0, 1, nullptr, {4, 12});
+        const auto baked = bake::Bake(road, {});
+        True("variable-width road bakes", baked.ok);
+        if (baked.ok) {
+            Near("first baked pair width", std::fabs(baked.pts[0].z - baked.pts[1].z), 4);
+            Near("last baked pair width", std::fabs(baked.pts.back().z - baked.pts[baked.pts.size() - 2].z), 12);
+            True("variable-width bake verifies", bake::Verify(road, baked.pts, bake::PadTin(baked.pts), 6).ok);
+        }
+    }
     {   // the 90 degree bend of bank_test, 6 % bank, 20 m runoff all on the tangent, 6 m road
         const auto al = A(F({{0, 0, 10}, {20, 0, 10}, {20, 20, 12}}), 10);
         const bank::Surface s = bank::Make(al, 6, 20);

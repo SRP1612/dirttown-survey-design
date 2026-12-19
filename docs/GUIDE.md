@@ -1016,7 +1016,11 @@ the same way:
 |---|---|---|
 | `bank runoff m` | `20` | Length of the transition from level to full bank. **`0` = auto**: each curve gets its own runoff from its bank, the road width and the design speed (10–500 m). Example: a 6 m road at 6 % and 60 km/h gets about 30 m. |
 | `bank runoff on tangent` | `1` | Share of the runoff on the straight before the PC (and after the PT). **`1.0`** = all of it on the straight: full bank from PC to PT. **`0.67`** = usual highway practice: two thirds on the straight, one third inside the curve. |
-| `road width m` | `6` | Width of the banked surface. It sets the drawn edges, the bake's width, the auto runoff and the "outside +x cm" figures. |
+| `road width m` | `6` | Default full width for road segments without a width set in the map. |
+
+Select a road stick in the map and use **WIDTH TO #… (m)** in **Properties** to set the width of the leg to that
+neighbour. Type a value and press Enter, or use **−** and **+** to adjust it by 0.5 m. Widths are saved per road
+segment and capped at 25 m. Differences in width taper through curves and near straight joins.
 
 With the defaults (20 m, 1.0) a curve is level 20 m before the PC, at full bank from PC to PT, and level again
 20 m after the PT. With 0.67 it is level about 13 m before the PC and reaches full bank about 7 m into the curve.
@@ -1095,7 +1099,7 @@ anyone who loads the save without the mod.
 #### Before you bake
 
 - `stakeout from = sticks` (the default), `road curves = on`, and you are allowed to edit (not a multiplayer guest).
-- **Finish the design first:** radii, banks, runoff and `road width m`. A bake is a snapshot.
+- Finish setting the radii, banks, runoff and segment widths before baking. A bake is a snapshot.
 - **Leave one colour empty.** The bake plants into the first colour with no sticks. If every colour is in use or locked, it
   says `Bake: no unlocked empty colour; clear or unlock one first`.
 
@@ -1113,7 +1117,7 @@ anyone who loads the save without the mod.
 
 #### What it builds
 
-- Pairs of sticks at **±`road width m` / 2** from the centreline, each at the design height there (centreline height
+- Pairs of sticks at **half the local roadway width** on either side of the centreline, each at the design height there (centreline height
   ± cross-slope), snapped to the game's 0.02 m height steps.
 - Pairs at the road ends, every grade break (each straight stick, each PC and PT), every `level` / `full bank`
   station, and evenly along each curve and runoff, closer where the bank twists, so the surface stays within a few
@@ -1124,7 +1128,7 @@ anyone who loads the save without the mod.
 
 | Message says | Why | Fix |
 |---|---|---|
-| `road width too small…` | `road width m` under 1.1 m | Widen the road |
+| `road width too small…` | The width is under 1.1 m somewhere along the bake | Widen that segment |
 | `a curve of R x is too tight for a 6 m road` | A radius under half the width + 1 m | Raise that bend's radius |
 | `needs N sticks, a colour holds 256` | Too many stick pairs | Narrower road, larger radii, fewer curves, longer runoff, or bake part of the road |
 | `too short to bake` | Under 2 stations | Lengthen the road |
@@ -1375,7 +1379,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `fill slope` | `2` | 0 = none, up to 20 (run:rise) | Side slope from a road shoulder or pad edge down to the ground where the design is above it |
 | `pad max edge m` | `0` | 0 = off, 2–1000 m | Leaves out pad triangles with an edge longer than this (see **Long triangles** in §5). The machines follow the trimmed pad. Try 15–25 |
 | `slope reach m` | `15` | 0–100 m | How far past the edge a side slope is followed. A slope stops where it meets the ground (daylight) or at this reach, whichever comes first. One that has not met the ground by the reach is left short (volumes say so) |
-| `road width m` | `6` | 1–50 m recommended | Banked road width. Drives the drawn edges, the **bake** width, **auto runoff** and the "outside +x cm" figures. The map warns when the width is outside the recommended range. |
+| `road width m` | `6` | 0.01–25 m | Default full roadway width in `survey_design.ini`. Set individual segment widths in the map's Properties panel. The map warns below 1 m. |
 | `design vehicle` | `haul truck` | haul truck, dump truck, loader, excavator, pickup, dozer (or 1–6) | The machine the map's **Vehicle** button draws to scale and checks bends against. Sizes from the game's own machine files. The button beside **Vehicle** on the map changes it too |
 | `vehicle wheelbase m` | `0` | 0.5–30 m, 0 = preset | Front axle to rear axle |
 | `vehicle width m` | `0` | 0.5–20 m, 0 = preset | Overall width |

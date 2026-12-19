@@ -20,6 +20,20 @@ static align::Alignment A(const stake::Feature& f, double R) { return align::Bui
 static double H(const bank::Surface& s, double x, double z) { double h = NAN; bank::Height(s, x, z, &h); return h; }
 
 int main() {
+    {
+        const auto alignment = A(F({{0,0,0},{30,0,0},{30,30,0}}), 8);
+        const auto road = bank::Make(alignment, [](const auto&) { return 4.0; }, 0, 1, nullptr, {4, 12});
+        const auto& bend = road.cv.front();
+        Near("first leg has its selected width", bank::WidthAt(road, 5, 6), 4);
+        Near("width tapers through the curve", bank::WidthAt(road, (bend.sPC + bend.sPT) * 0.5, 6), 8);
+        Near("second leg has its selected width", bank::WidthAt(road, road.total - 5, 6), 12);
+
+        const auto straight = A(F({{0,0,0},{20,0,0},{40,0,0}}), 8);
+        const auto tapered = bank::Make(straight, nullptr, 0, 1, nullptr, {4, 12});
+        Near("width upstream of a straight join", bank::WidthAt(tapered, 17, 6), 4);
+        Near("width at a straight join", bank::WidthAt(tapered, 20, 6), 8);
+        Near("width downstream of a straight join", bank::WidthAt(tapered, 23, 6), 12);
+    }
     {   // SD1217: a blue branch leaves the eastbound red tangent at B1.
         const auto branch = F({{83.44304,61.72996,32.08},{93.16456,48.76793,30},{111.72996,43.36709,30}});
         align::Tie east{true,1,0,-0.025,62.2};

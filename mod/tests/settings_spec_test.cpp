@@ -19,16 +19,16 @@ int main() {
     assert(ValidateSetting("grade max percent", "5", v).normalizedValue == "15");
     {
         const auto wide = ValidateSetting("road width m", "60.25");
-        assert(wide.ok && !wide.clamped && wide.normalizedValue == "60.25");
-        assert(wide.message.find("Above the recommended maximum") != std::string::npos);
+        assert(wide.ok && wide.clamped && wide.normalizedValue == "25");
+        assert(wide.message.find("limited to 25 m") != std::string::npos);
         const auto narrow = ValidateSetting("road width m", "0.5");
         assert(narrow.ok && !narrow.clamped && narrow.normalizedValue == "0.5");
         assert(narrow.message.find("Below the recommended minimum") != std::string::npos);
-        assert(ValidateSetting("road width m", "50").message.empty());
+        assert(ValidateSetting("road width m", "25").message.empty());
         assert(ValidateSetting("road width m", "1").message.empty());
         assert(!ValidateSetting("road width m", "0").ok);
         assert(!ValidateSetting("road width m", "nan").ok);
-        assert(!ValidateSetting("road width m", "1e50").ok);
+        assert(ValidateSetting("road width m", "1e50").normalizedValue == "25");
     }
     assert(NeedsNumLockWarning(false, {"Ctrl+Numpad4"}));
     assert(!NeedsNumLockWarning(true, {"Numpad9"}));

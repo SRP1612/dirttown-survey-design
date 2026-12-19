@@ -171,6 +171,7 @@ struct MapInput {
     // banked curves (bank.h): one surface per entry of aligns (same order); null or none banked: nothing drawn
     const std::vector<bank::Surface>* banks = nullptr;
     double roadWidth = 6;                                // the width the banked edges are drawn at
+    std::function<double(int, uint32_t, uint32_t)> segmentWidth;
     float left = 580;                                    // where the map first opens (px at 100 % UI): past the slip and key card
     uint64_t site = 0;                                   // any value that changes with the site: drops the caches
     bool rect = false; double rx0 = 0, rz0 = 0, rx1 = 0, rz1 = 0;   // the map's rectangle (game x, z) when known: MOVE ALL stays inside
@@ -268,7 +269,7 @@ struct MapEvent {
                 ToggleFollowCurves, ToggleWorld, ToggleWorldDepth, CycleWorldDetail,
                 AreaSurvey, ToggleVolumes, ToggleHud, GroupOwners,
                 // Issue #30: same-colour road pathing (roadpath.h)
-                PathBreak, PathConnect, PathAutoSnap, PathCap, PathDetachTie, PathMode, PathBranchSame };
+                PathBreak, PathConnect, PathAutoSnap, PathCap, PathDetachTie, PathMode, PathBranchSame, SegmentWidth };
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -3344,6 +3345,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (ImGui::CollapsingHeader(group)) {
                     for (const auto& spec : settings_spec::kSettings) {
                         if (strcmp(spec.group, group) != 0) continue;
+                        if (strcmp(spec.name, "road width m") == 0) continue;
                         ImGui::PushID(spec.name);
                         char value[128]; const std::string current = settings_spec::CurrentValueString(spec.name, in.settings);
                         snprintf(value, sizeof value, "%s", current.c_str());
@@ -3374,26 +3376,6 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             if (ImGui::InputText("##value", value, sizeof value, ImGuiInputTextFlags_EnterReturnsTrue)) apply(value);
                         }
                         Tip(spec.help);
-                        if (strcmp(spec.name, "road width m") == 0) {
-                            const double width = in.settings.roadWidthM;
-                            ImGui::SameLine();
-                            ImGui::BeginDisabled(width <= settings_spec::kMinRoadWidthM);
-                            if (ImGui::Button("-##width"))
-                                apply(settings_spec::FormatNum(std::max(width - 0.5, settings_spec::kMinRoadWidthM), 2).c_str());
-                            ImGui::EndDisabled();
-                            Tip("Narrow the roadway by up to 0.5 m.");
-                            ImGui::SameLine();
-                            ImGui::BeginDisabled(width >= settings_spec::kMaxRoadWidthM);
-                            if (ImGui::Button("+##width"))
-                                apply(settings_spec::FormatNum(std::min(width + 0.5, settings_spec::kMaxRoadWidthM), 2).c_str());
-                            ImGui::EndDisabled();
-                            Tip("Widen the roadway by up to 0.5 m.");
-                            if (const char* warning = settings_spec::RoadWidthWarning(width)) {
-                                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kRed));
-                                ImGui::TextWrapped("%s", warning);
-                                ImGui::PopStyleColor();
-                            }
-                        }
                         ImGui::PopID();
                     }
                 }
@@ -4549,7 +4531,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         for (int i = 0; i <= n; i++) {
                             const double s0 = lo + (hi - lo) * i / n;
                             bank::Edge L, R; double q;
-                            if (!bank::Edges(bs, s0, in.roadWidth * 0.5, &L, &R, &q)) { have = false; continue; }
+                            if (!bank::Edges(bs, s0, bank::WidthAt(bs, s0, in.roadWidth) * 0.5, &L, &R, &q)) { have = false; continue; }
                             double full = 0; bank::Cross(bs, s0, &full);
                             const float f = float(full > 0 ? std::min(1.0, std::fabs(q) / full) : 0);   // thicker towards full bank
                             double gl = NAN, gr = NAN;             // each edge in cut / fill (ground - design), as the game's grid
@@ -4570,7 +4552,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         auto bar = [&](double s0, ImU32 col) {     // the critical stations: a bar across the road
                             if (s0 < lo - 1e-6 || s0 > hi + 1e-6) return;
                             bank::Edge L, R;
-                            if (!bank::Edges(bs, s0, in.roadWidth * 0.5, &L, &R)) return;
+                            if (!bank::Edges(bs, s0, bank::WidthAt(bs, s0, in.roadWidth) * 0.5, &L, &R)) return;
                             const ImVec2 sl = P(L.x, L.z), sr = P(R.x, R.z);
                             if (!Outside(sl, sr, a, b)) dl->AddLine(sl, sr, col, Px(1.6f));
                         };
@@ -5287,6 +5269,48 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (Step("+1##hu1", sw, &first)) bump(1);
                         Tip("Change the height by this many metres (the first and last buttons: 1 m; the middle two: the edit step setting). One step to undo.");
                         if (single) DrawSelHeightInput(st, in, chosen, pq, inner);
+                        if (single && in.segmentWidth && pq.id && pf.area >= 0 && !pf.pad && !pf.unlinked && pf.pts.size() > 1) {
+                            const size_t at = found[0].point, count = pf.pts.size();
+                            auto legWidth = [&](size_t other) {
+                                const auto& q = pf.pts[other];
+                                if (!q.id) return;
+                                ImGui::PushID(int(pq.id));
+                                ImGui::PushID(int(q.id));
+                                const double width = in.segmentWidth(pf.area, pq.id, q.id);
+                                auto setWidth = [&](const char* value) {
+                                    MapEvent e{MapEvent::SegmentWidth};
+                                    e.refs = {chosen.front(), {pf.area, q.id}};
+                                    e.value = value;
+                                    st.events.push_back(std::move(e));
+                                };
+                                ImGui::Text("WIDTH TO #%d (m)", q.n);
+                                const std::string current = settings_spec::FormatNum(width, 2);
+                                snprintf(v, sizeof v, "%s", current.c_str());
+                                ImGui::SetNextItemWidth(86 * k);
+                                if (ImGui::InputText("##legwidth", v, sizeof v, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
+                                    setWidth(v);
+                                Tip("Full width of this road segment. Press Enter to apply. Maximum 25 m.");
+                                ImGui::SameLine();
+                                ImGui::BeginDisabled(width <= settings_spec::kMinRoadWidthM);
+                                if (ImGui::Button("-##legwidth"))
+                                    setWidth(settings_spec::FormatNum(std::max(width - 0.5, settings_spec::kMinRoadWidthM), 2).c_str());
+                                ImGui::EndDisabled();
+                                ImGui::SameLine();
+                                ImGui::BeginDisabled(width >= settings_spec::kMaxRoadWidthM);
+                                if (ImGui::Button("+##legwidth"))
+                                    setWidth(settings_spec::FormatNum(std::min(width + 0.5, settings_spec::kMaxRoadWidthM), 2).c_str());
+                                ImGui::EndDisabled();
+                                if (const char* warning = settings_spec::RoadWidthWarning(width)) {
+                                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kRed));
+                                    ImGui::TextWrapped("%s", warning);
+                                    ImGui::PopStyleColor();
+                                }
+                                ImGui::PopID();
+                                ImGui::PopID();
+                            };
+                            if (at > 0 || pf.closed) legWidth((at + count - 1) % count);
+                            if (at + 1 < count || (pf.closed && count > 2)) legWidth((at + 1) % count);
+                        }
                         if (single && !pf.pad && in.bend) {  // a road's bend: radius and bank, as the curve keys
                             MapInput::Bend bi;
                             if (in.bend(found[0].feature, found[0].point, &bi) && bi.bend) {
