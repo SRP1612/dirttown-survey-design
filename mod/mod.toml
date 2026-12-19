@@ -341,6 +341,16 @@ default = "6"
 help = "Banked curves: the road width in metres: the drawn edges and cross bars, the slip's outside-edge rise, auto runoff (bank runoff m = 0) and the width bake bank to pad plants at."
 
 [[setting]]
+name = "road width min m"
+default = "1"
+help = "Minimum selectable roadway width in metres (1 to 50, up to the maximum roadway width)."
+
+[[setting]]
+name = "road width max m"
+default = "50"
+help = "Maximum selectable roadway width in metres (1 to 50, at least the minimum roadway width)."
+
+[[setting]]
 name = "design vehicle"
 default = "haul truck"
 help = "The machine the map's VEHICLE button draws to scale and checks road bends against: haul truck, dump truck, loader, excavator, pickup or dozer (or 1-6). Sizes are the game's own machines (hauler, hooklift, large loader, excavator, pickup, dozer), from their spec files; the four settings below override them."

@@ -585,6 +585,7 @@ static roadpath::Set g_roadPaths;                           // Issue #30: multi-
 static ULONGLONG g_pruneAt = 0;                               // a save's radii loaded: drop keys for ids it never had, from then
 // banked curves (bank.h): the default bank (%), runoff (m) and its share on the tangent; road width for drawings
 static double g_bankPct = 0, g_bankRunoff = 20, g_bankTan = 1, g_roadWidth = 6;
+static double g_roadWidthMin = settings_spec::kRoadWidthMinM, g_roadWidthMax = settings_spec::kRoadWidthMaxM;
 static bool g_bankAutoTrans = true;
 // a design speed (km/h, 0 = off) gives every bend the player has not set its own bank (bank.h AutoPct), at most
 // g_eMax %; "bank runoff m" 0 = each curve's runoff from the relative gradient (bank.h AutoRunoff)
@@ -3759,7 +3760,11 @@ static void Update(uintptr_t site) {
               g_bankAutoTrans = !(bat == "off" || bat == "0" || bat == "false" || bat == "no"); }
             g_bankRunoff = std::clamp(SettingNum("bank runoff m", 20), 0.0, 500.0);
             g_bankTan = std::clamp(SettingNum("bank runoff on tangent", 1), 0.0, 1.0);
-            g_roadWidth = std::clamp(SettingNum("road width m", 6), 1.0, 50.0);
+            g_roadWidthMin = std::clamp(SettingNum("road width min m", settings_spec::kRoadWidthMinM),
+                                        settings_spec::kRoadWidthMinM, settings_spec::kRoadWidthMaxM);
+            g_roadWidthMax = std::clamp(SettingNum("road width max m", settings_spec::kRoadWidthMaxM),
+                                        g_roadWidthMin, settings_spec::kRoadWidthMaxM);
+            g_roadWidth = std::clamp(SettingNum("road width m", 6), g_roadWidthMin, g_roadWidthMax);
             MakeVehicle();
             g_grades = turn::MakeGrades(SettingNum("grade ok percent", 15), SettingNum("grade max percent", 25));
             { std::string u = SettingStr("volume units"); for (auto& ch : u) ch = (char)tolower((unsigned char)ch); g_yd3 = u.find("yd") != std::string::npos || u.find("yard") != std::string::npos; }
@@ -5012,6 +5017,7 @@ static settings_spec::Values SettingsSnapshot() {
     v.hudCorner = settings_spec::kHudCorners[g_corner];
     v.editStep = std::clamp(std::round(SettingNum("edit step", .1) / .02) * .02, .02, 5.0);
     v.undoSteps = int(g_undo.Cap()); v.roadHalfWidth = g_roadHalf; v.roadWidthM = g_roadWidth;
+    v.roadWidthMinM = g_roadWidthMin; v.roadWidthMaxM = g_roadWidthMax;
     v.roadCurves = g_curves; v.curveRadius = g_curveR; v.curveStickSpacing = g_curveSpacing;
     v.bladesFollowCurves = g_follow; v.offPlaneToleranceM = g_offPlaneTol; v.bankPercent = g_bankPct; v.bankMaxPercent = g_eMax;
     v.gradeRadius = g_gradeRadius; v.gradeLength = g_gradeLength;

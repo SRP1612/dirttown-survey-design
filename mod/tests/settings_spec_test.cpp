@@ -17,6 +17,19 @@ int main() {
     assert(ValidateSetting("off plane tolerance m", "0.001").normalizedValue == "0.02");
     assert(ValidateSetting("off plane tolerance m", "5").normalizedValue == "2");
     assert(ValidateSetting("grade max percent", "5", v).normalizedValue == "15");
+    {
+        Values road;
+        road.roadWidthMinM = 4.5;
+        road.roadWidthMaxM = 8.25;
+        assert(ValidateSetting("road width m", "3", road).normalizedValue == "4.5");
+        assert(ValidateSetting("road width m", "9", road).normalizedValue == "8.25");
+        assert(!ValidateSetting("road width m", "6.75", road).clamped);
+        assert(ValidateSetting("road width min m", "9", road).normalizedValue == "8.25");
+        assert(ValidateSetting("road width max m", "3", road).normalizedValue == "4.5");
+        assert(!ValidateSetting("road width min m", "nan", road).ok);
+        road.roadWidthMinM = road.roadWidthMaxM;
+        assert(ValidateSetting("road width m", "6", road).normalizedValue == "8.25");
+    }
     assert(NeedsNumLockWarning(false, {"Ctrl+Numpad4"}));
     assert(!NeedsNumLockWarning(true, {"Numpad9"}));
     assert(!NeedsNumLockWarning(false, {"Ctrl+M"}));

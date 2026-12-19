@@ -3374,6 +3374,19 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             if (ImGui::InputText("##value", value, sizeof value, ImGuiInputTextFlags_EnterReturnsTrue)) apply(value);
                         }
                         Tip(spec.help);
+                        if (strcmp(spec.name, "road width m") == 0) {
+                            const double width = in.settings.roadWidthM;
+                            ImGui::SameLine();
+                            ImGui::BeginDisabled(width <= in.settings.roadWidthMinM);
+                            if (ImGui::Button("-##width")) apply(settings_spec::FormatNum(width - 0.5, 2).c_str());
+                            ImGui::EndDisabled();
+                            Tip("Narrow the roadway by up to 0.5 m.");
+                            ImGui::SameLine();
+                            ImGui::BeginDisabled(width >= in.settings.roadWidthMaxM);
+                            if (ImGui::Button("+##width")) apply(settings_spec::FormatNum(width + 0.5, 2).c_str());
+                            ImGui::EndDisabled();
+                            Tip("Widen the roadway by up to 0.5 m.");
+                        }
                         ImGui::PopID();
                     }
                 }
