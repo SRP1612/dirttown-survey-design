@@ -9,7 +9,7 @@ This preview joins one open branch to an interior point on a through road. Each 
 3. Select either coincident point, open **Edit > More** and check the indicated branch and main road. Choose **Via** followed by the neighbouring through-road point you want to approach from. For the captured Flower Hill example, join R3 at R2.4 via R2.3. Choose **T fork** for a branch that enters directly without a tangent.
 4. Select any point of either road and return to **More** to see the fitted length. **+5 m** and **-5 m** change it. **Auto** finds the first feasible sampled rejoin within 100 m of the centreline exit. A rejected change leaves the previous design in place. The editor uses a 20% limit for the fitted extension. Steep portions of the original roads may still exceed it.
 5. Moving or changing the elevation of either linked point updates both. **Detach fork** keeps the points and lets them move independently. Detach before deleting an anchor, changing its approach leg or extending the attached end. Clearing a whole road removes its links. Undo and redo include these changes.
-6. For a dozer on build 25c710534b58, select either road and set the game selector to Nearest. Stop with the full blade inside the design before pressing **Ctrl+T**. Tracking stays off on entry. Once engaged, each tip can borrow up to 0.50 m from the nearest lateral edge. The centre must remain on the road. Capture **F8** on approach, at the join and on exit in both directions. Check lift and tilt travel against the target and try manual release.
+6. On build 25c710534b58 in solo play, select either S&D road, leave game Hold Grade off and stop with the entire blade inside the design before pressing **Ctrl+T**. Keep the centre and both tips inside. Capture **F8** on approach, at the join and on exit in both directions. Check lift and tilt travel against the target and try manual release.
 
 ## Storage and geometry
 
@@ -33,10 +33,8 @@ The pad surface wins throughout its triangles. Outside the pad, the fit uses the
 
 ### Coexistence evidence
 
-Use a disposable named solo site on build 25c710534b58. Compare the same crossing with empty groups and with a nearby native design at a different height. Start stopped on the road with Nearest selected and Hold Grade released. Record F8 before capture, on the approach, inside the pad and after release. Space captures more than five seconds apart.
+On a disposable solo site, compare the same crossing with empty groups and with a game road at a different elevation. Try a fixed game colour and nonzero offset. Start stopped with game Hold Grade off. Press **Ctrl+T**. Save F8 before engagement, during the transition, on the pad and after stopping.
 
-* Confirm the selected road and pad codes, fitted length (finish minus exit), grade, ownership, both blade tips and the refresh counter. A rising nativeReadouts count means S&D replaced a valid native blade result. A populated group alone does not prove an actual overlap.
-* Move out of coverage on the disposable test course. Check that hold releases instead of following the native surface. A rejectedRefreshes count records a refused simulation update. Loss may also be detected by the blade readout first.
-* With tracking off, verify native manual capture and release, the native grid and the other groups. A manual hold that was already running should prevent S&D capture. Switch sources with Ctrl+F6 and check native point counts, heights and order.
-
-The selector value supplied during synchronous S&D capture is only used for routing. The game still controls the machine and Hold Grade. Coexistence and blade motion need live confirmation.
+* Look for `enabled=1 following=1 nativeHold=0`, `driver=stock` or `driver=script`, rising `updates` and the expected road and pad codes. Compare the actual and target blade differences and centre error. Check the blade itself and the grade it leaves.
+* Drive off the S&D surface above a native design. S&D must stop. Also check manual input, float and leaving the seat.
+* Start a native hold first. Ctrl+T must leave it alone. Start game hold during S&D tracking. Game hold should take over and releasing it should leave S&D off. Compare the original game selector, offset, grid and stakes after switching sources.

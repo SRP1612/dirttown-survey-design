@@ -37,7 +37,9 @@ The radial menu, [explicit road forks](JUNCTIONS.md), contour pilot, road widths
 
 **Road-to-pad joins** use v5. The link stores the endpoint point ID, pad element ID, length and slope limit. The projection and vehicle use the same fitted surface. The original point heights survive detach. See [the fitting rules](JUNCTIONS.md) and [focused checks](TESTING.md#release-1000-check).
 
-**Native coexistence** is experimental. The selected solo machine still uses the game servo. An explicit capture can now use a project with populated native groups. The disposable Ctrl+F7 demonstration keeps its original empty-site restriction. No native stake record or cache is written by this adapter.
+**Native coexistence** is experimental. The initial Flower Hill result above used game Hold Grade. The independent controller needs a fresh vehicle test. It ignores game stake groups, Nearest, game bank settings and grade offset. A native hold blocks engagement and takes priority during tracking. The Ctrl+F7 demonstration still requires an empty site.
+
+On public build 25c710534b58, `contour_control.h` samples an immutable road and any explicit fork or pad join at the blade centre and both tips. The stock dozer receives lift and tilt inputs at its hydraulic step. The supported D11 receives step-local engagement, lock and error responses for its script. Neither path writes the game hold flag. The live mod leaves the game selector, height refresh, readout and grid alone. Unsupported builds and machines decline engagement.
 
 ## First preview on feature/independent-designs
 
@@ -50,10 +52,10 @@ This implements the authoring and road pilot portions of steps 1 and 2. The mode
 3. Try moving, raising and deleting a point, then **Ctrl+Z** and **Ctrl+Y**. Edit a bend radius, bank and grade transition. Check the map, world and proposed surface. **Ctrl+I** cycles world detail. Lines only omits point markers.
 4. With road curves enabled and a road point selected, use **Bake bank** or **Ctrl+Numpad6**. A separate read-only pad occupies a free slot. Inspect the inside bend for a shortcut line and check its proposed footprint with the original road hidden. Clear the pad and rebake to update it. Loops, folds and self-intersections are refused. Ordinary hand-drawn pads still use a convex hull.
 5. Close the map and toggle **Ctrl+F6** off. Verify native stakes and edits are unchanged. Re-enter and check the project. Save, reopen the game and re-enter to verify coordinates, bank settings and the baked footprint. History is per session.
-6. For tracking use public build 25c710534b58, a dozer, road curves on and the game selector set to Nearest. Select a point of the source road, release Hold grade and position the whole blade inside the road. Press **Ctrl+T** while stopped. Capture **F8** on approach, mid-turn and exit. Compare selected and target element codes, hold ownership, refresh counts and actual versus expected blade tilt. Check manual release and tip loss. Repeat over a native road with a deliberately different grade. Confirm the selected S&D target remains in control until release and the native grid and manual hold still work afterwards. Edits require tracking off.
+6. For tracking use a supported dozer in solo play with road curves enabled. Select a point on the S&D road, release game hold and stop with the whole blade on the road. Press **Ctrl+T**. Follow the [coexistence checks](JUNCTIONS.md#coexistence-evidence). Stop tracking before editing.
 
 ### Files and remaining constraints
 
 * A named game writes each edit immediately to `site_data/<site>/<save>_points.sdpoints` under the output folder using a temporary file and replace. Changes are independent of rolling a game save back. A new game keeps points in memory until its first named save. A Save As collision or failed carry leaves the in-memory project session-only. Save to a fresh name before leaving. Invalid project files block activation and stay untouched.
 * The road width setting controls the pilot footprint, bake and tracking. Global defaults remain mod settings. Coordinates, IDs, explicit bend and grade settings and strip faces belong to the project. The [fork preview](JUNCTIONS.md) adds persistent links for isolated road pairs. Automatic import, network sync, stake export and baked-pad vehicle tracking remain unavailable.
-* The automated tests cover the codec, map gestures, command transactions, geometry and the existing hold adapter. Physical blade behavior with a user-authored road, real Save As transitions and coexistence still require the in-game checks above.
+* The controller fixture covers stock and scripted machine inputs. Physical response on each machine, real Save As transitions and coexistence need in-game confirmation.

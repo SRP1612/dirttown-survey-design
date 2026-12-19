@@ -1,0 +1,192 @@
+// Solo S&D controller. Never toggles, captures or refreshes Dirt Town Hold Grade.
+// The only outputs are lift/tilt requests for the current machine step.
+#pragma once
+#include "grade_vehicle.h"
+#include "stakeless.h"
+
+namespace contour {
+using grade_vehicle::Vehicle;
+using grade_vehicle::Holding;
+
+enum class Driver { None, Dozer, Script };
+enum class Stop { None, Native, Manual, Coverage, Seat, Timeout };
+struct Session {
+    std::shared_ptr<const trial::Run> run;
+    Driver driver;
+    uint64_t start;
+    std::atomic<Stop> stopped{Stop::None};
+    std::atomic<uint64_t> updates{0}, last{0}, offSince{0};
+    std::atomic<int> centreMm{0}, tipMm{0};
+    std::atomic<float> lift{0}, tilt{0};
+    Session(std::shared_ptr<const trial::Run> r, Driver d, uint64_t now)
+        : run(std::move(r)), driver(d), start(now) {}
+    void Cancel(Stop why) {
+        auto expected = Stop::None;
+        stopped.compare_exchange_strong(expected,why);
+    }
+};
+inline std::atomic<std::shared_ptr<Session>> active;
+inline std::atomic<float> tolerance{.2f};
+inline void Clear() {
+    if (auto s = active.exchange(nullptr)) s->Cancel(Stop::Seat);
+}
+inline bool Following(uint64_t now) {
+    auto s = active.load();
+    return s && s->stopped == Stop::None && s->updates && now-s->last.load()<750;
+}
+inline bool Matches(const Session& s, uintptr_t m, Driver d) {
+    return s.driver == d && s.run->machine == m && s.stopped == Stop::None;
+}
+inline bool Available(Session& s) {
+    const auto m = s.run->machine;
+    uint8_t native = 0, driver = 0;
+    if (!dtg::Rd(m+0x5BC,&native) || native) { s.Cancel(Stop::Native); return false; }
+    if (!dtg::Rd(m+0xCA4,&driver) || driver != 2) { s.Cancel(Stop::Seat); return false; }
+    return s.stopped == Stop::None;
+}
+
+struct Demand { double lift, tilt; };
+inline bool Calculate(const trial::Run& run, const trial::Edge& e, Demand& cmd, trial::Errors& err) {
+    // No native area, hold height, tilt lock or offset. Sample the centre and
+    // both tips on the same immutable project surface, including joined pads.
+    if (!trial::Sample(run,e,0,&err)) return false;
+    cmd = {-double(err.centre),double(err.plus)-err.minus};
+    return std::isfinite(cmd.lift) && std::isfinite(cmd.tilt);
+}
+inline bool Measure(Session& s, Demand& cmd) {
+    trial::Edge edge{};
+    trial::Errors err{};
+    if (!trial::Pose(s.run->machine,&edge) || !Calculate(*s.run,edge,cmd,err)) {
+        s.Cancel(Stop::Coverage);
+        return false;
+    }
+    if (!Available(s)) return false;
+    const auto now = GetTickCount64();
+    const float tip = std::max(std::abs(err.plus),std::abs(err.minus));
+    const float centre = std::abs(err.centre);
+    s.centreMm = int(std::min(100000.f,centre)*1000+.5f);
+    s.tipMm = int(std::min(100000.f,tip)*1000+.5f);
+    if (std::max(tip,centre) <= tolerance.load()) s.offSince=0;
+    else if (!s.offSince) s.offSince=now;
+    s.lift = float(cmd.lift); s.tilt = float(cmd.tilt);
+    s.last = now; ++s.updates;
+    return true;
+}
+
+// 25c7 stock dozer. Inputs at the hydraulic step are machine, lift,
+// two auxiliary controls, tilt, hydraulic speed and elapsed seconds.
+using Hydraulics = void (*)(uintptr_t,float,float,float,float,float,float);
+inline Hydraulics hydraulics = nullptr;
+inline void Drive(uintptr_t m,float lift,float a,float b,float tilt,float speed,float dt) {
+    {
+        auto s = active.load();
+        if (s && Matches(*s,m,Driver::Dozer) && Available(*s)) {
+            uint8_t floating = 0;
+            if (!dtg::Rd(m+0xCCC,&floating) || floating ||
+                !(std::abs(lift)<=.1f && std::abs(tilt)<=.1f)) s->Cancel(Stop::Manual);
+            else {
+                Demand cmd;
+                if (Measure(*s,cmd)) {
+                    lift = float(std::clamp(10*cmd.lift,-1.,1.));
+                    tilt = float(std::clamp(10*cmd.tilt,-1.,1.));
+                }
+            }
+        }
+    }
+    hydraulics(m,lift,a,b,tilt,speed,dt);
+}
+
+// D11 step scripts drive their own valves. Only the four return sites
+// inside those step methods see the S&D demand. Cab, UI, controller state
+// and every other machine keep their original values.
+using PushBool = void (*)(void*,int);
+using PushNumber = void (*)(void*,double);
+using StepData = void* (*)(void*);
+inline StepData originalStep = nullptr;
+inline PushBool engaged = nullptr, locked = nullptr;
+inline PushNumber error = nullptr, cross = nullptr;
+struct Step { uintptr_t machine=0, commands=0; };
+inline bool Context(void* L, Step& step) {
+    uintptr_t global=0, context=0, input=0, table=0;
+    uint8_t phase=0;
+    return L && dtg::Rd(uintptr_t(L)+0x18,&global) && global &&
+        dtg::Rd(global+0x668,&context) && context &&
+        dtg::Rd(context+0x18,&phase) && phase==2 &&
+        dtg::Rd(context,&input) && input && dtg::Rd(input,&table) &&
+        table==uintptr_t(dtg::g_ib)+0x1C5BCF0 && dtg::Rd(input+8,&step.machine) &&
+        dtg::Rd(context+8,&step.commands) && step.commands;
+}
+inline std::shared_ptr<Session> Script(void* L) {
+    auto s=active.load();
+    Step step;
+    if (!s || s->driver!=Driver::Script || !Context(L,step) ||
+        !Matches(*s,step.machine,Driver::Script) || !Available(*s)) return {};
+    uint8_t release=0;
+    if (!dtg::Rd(step.commands+0xE0,&release) || release) {
+        s->Cancel(Stop::Manual);
+        return {};
+    }
+    return s;
+}
+// The step script may skip engaged() entirely on float. Observe its
+// let_go() immediately, even for a one-tick hand override.
+inline void* Release(void* L) {
+    if (auto s=Script(L)) s->Cancel(Stop::Manual);
+    return originalStep(L);
+}
+inline void Engaged(void* L,int value) {
+    if (auto s=Script(L)) {
+        Demand cmd;
+        if (Measure(*s,cmd)) value=1;
+    }
+    engaged(L,value);
+}
+inline void Locked(void* L,int value) {
+    if (Script(L)) value=1;
+    locked(L,value);
+}
+inline void Error(void* L,double value) {
+    if (auto s=Script(L); s && s->updates) value=s->lift.load();
+    error(L,value);
+}
+inline void Cross(void* L,double value) {
+    if (auto s=Script(L); s && s->updates) value=s->tilt.load();
+    cross(L,value);
+}
+inline bool Supported() {
+    return dtg::g_b && !strcmp(dtg::g_b->id,"25c710534b58") && dtg::g_ib;
+}
+inline Driver Install(const MLApi* api,const char* mod,uintptr_t m) {
+    uintptr_t table=0, pose=0;
+    if (!Supported() || !api || api->version<5 || !api->HookCall || !m ||
+        !dtg::Rd(m,&table) || !table || !dtg::Rd(table+0x268,&pose)) return Driver::None;
+    const auto base = uintptr_t(dtg::g_ib);
+    if (pose==base+0x1AC7300 && table==base+0x1E44490) {
+        if (hydraulics) return Driver::Dozer;
+        if (!dtg::Is(0x1AC7300,"5756534883ec70488d5c243f4889ce") ||
+            !dtg::Is(0x2740C4,"c5fa117c2430c4c17a1044243c4889d9c57a11542420c5fa11442428") ||
+            !dtg::Is(0x273100,"41574156555756534881ec18010000")) return Driver::None;
+        if (api->HookCall(mod,0x2740E0,0x273100,(void*)Drive,(void**)&hydraulics) && hydraulics)
+            return Driver::Dozer;
+        return Driver::None;
+    }
+    if (pose!=base+0x1C07B0 || !api->MachineName) return Driver::None;
+    char name[96]{};
+    api->MachineName(m,name,sizeof name);
+    if (_stricmp(name,"bulldozer_d11") && _stricmp(name,"Bulldozer D11")) return Driver::None;
+    if (!dtg::Is(0x1C07B0,"4881ecd8000000c5f811b424c00000") ||
+        !dtg::Is(0x18A9B90,"488b4118480568060000c3") ||
+        !dtg::Is(0x3C849E,"400fb6d6") || !dtg::Is(0x3C9900,"0fb65424214889d9") ||
+        !dtg::Is(0x3C9886,"4889d9") || !dtg::Is(0x3C97E6,"4889d9")) return Driver::None;
+    auto hook=[&](uint32_t at,uint32_t target,void* fn,void** orig) {
+        return *orig || (api->HookCall(mod,at,target,fn,orig) && *orig);
+    };
+    // Install the engagement answer last. A partial install stays passive.
+    return hook(0x3C835F,0x18A9B90,(void*)Release,(void**)&originalStep) &&
+           hook(0x3C9889,0x18A6080,(void*)Error,(void**)&error) &&
+           hook(0x3C97E9,0x18A6080,(void*)Cross,(void**)&cross) &&
+           hook(0x3C9908,0x18A65F0,(void*)Locked,(void**)&locked) &&
+           hook(0x3C84A2,0x18A65F0,(void*)Engaged,(void**)&engaged)
+        ? Driver::Script : Driver::None;
+}
+} // namespace contour

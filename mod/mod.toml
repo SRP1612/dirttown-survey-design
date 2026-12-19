@@ -163,7 +163,7 @@ help = "Road curves: plants a stick on every ring of the selected road's curves,
 [[setting]]
 name = "loop road"
 default = "Ctrl+Numpad7"
-help = "Loop roads: makes the selected stick's road a closed loop, linked in the order its sticks were placed (the mod's order, not the game's). On a loop: tidies it to the shortest way round; press again within 4 s to make it an ordinary road. The machines grade to the loop with blades follow curves on."
+help = "Loop roads: makes the selected stick's road a closed loop, linked in the order its sticks were placed (the mod's order, not the game's). On a loop: tidies it to the shortest way round; press again within 4 s to make it an ordinary road. Game Hold Grade uses the native route."
 
 [[setting]]
 name = "loop stick later"
@@ -263,7 +263,7 @@ help = "Proposed cut / fill: the side slope (run:rise, 2 = 2:1) from a road shou
 [[setting]]
 name = "pad max edge m"
 default = "0"
-help = "Pads: leave out triangles with an edge longer than this many metres (in plan), like Civil 3D's maximum triangle length. Stops far sticks fanning long thin faces over a pad and bridging a curved row of sticks. 0 = off (the game's whole pad); 2 to 1000. The machines' grade hold and the G grid follow the trimmed pad (live sticks, this PC only); outside it the height carries on level from the nearest kept edge. A pad that would lose every triangle stays whole. Try 15 to 25."
+help = "Pads: leave out triangles with an edge longer than this many metres (in plan), like Civil 3D's maximum triangle length. Stops far sticks fanning long thin faces over a pad and bridging a curved row of sticks. 0 = off (the game's whole pad); 2 to 1000. Game Hold Grade and the G grid keep using the original game pad. A pad that would lose every triangle stays whole. Try 15 to 25."
 
 [[setting]]
 name = "slope reach m"
@@ -293,17 +293,17 @@ help = "Solo preview. With the map closed, switch between S&D points and the con
 [[setting]]
 name = "zero stake road"
 default = "Ctrl+F7"
-help = "Experimental solo test. Create/remove a temporary banked road at your blade with all stake groups empty. Use Nearest and Ctrl+T to engage."
+help = "Experimental solo test. Create/remove a temporary banked road at your blade with all stake groups empty. Use Ctrl+T to engage independent tracking."
 
 [[setting]]
 name = "follow curves"
 default = "Ctrl+T"
-help = "Toggle STD Contour Tracking. In a vehicle, enable to engage Hold grade on an STD road. Disable to release a hold started by STD. Entering a vehicle resets tracking to off."
+help = "Start or stop S&D blade control on the selected project road. Manual lift, tilt, float or game Hold Grade stops S&D tracking."
 
 [[setting]]
 name = "blades follow curves"
 default = "on"
-help = "On-foot STD road surface for the grid and contours. Needs road curves and stakeout from = sticks. Vehicle tracking starts off on entry. Use Ctrl+T to engage it."
+help = "Allow independent S&D tracking on supported dozers. Defaults to off on vehicle entry. Press Ctrl+T to start tracking a selected S&D road."
 
 [[setting]]
 name = "off plane tolerance m"
@@ -313,7 +313,7 @@ help = "STD Contour Tracking: maximum edge deviation (in metres, 0.02 to 2.0, de
 [[setting]]
 name = "bank percent"
 default = "0"
-help = "Banked curves: the starting cross-slope on a 0 to 100 scale (0 = level, 100 = 45 deg), outside of the curve high. Change one bend with curve bank up / down (Ctrl+Num9 / Ctrl+Num3). Displayed as bank angle in degrees; the grade hold follows it when blades follow curves is on."
+help = "Banked curves: the starting cross-slope on a 0 to 100 scale (0 = level, 100 = 45 deg), outside of the curve high. Change one bend with curve bank up / down (Ctrl+Num9 / Ctrl+Num3). Displayed as bank angle in degrees; S&D tracking follows the project surface."
 
 [[setting]]
 name = "design speed kmh"
@@ -328,7 +328,7 @@ help = "Banked curves: the most bank the design speed gives a curve, on a 0 to 1
 [[setting]]
 name = "grade radius m"
 default = "30"
-help = "Approximate vertical radius for grade hold and grid. Larger values soften crests and dips. 0 to 200 m, 0 disables smoothing."
+help = "Approximate vertical radius for the proposed surface. Larger values soften crests and dips. 0 to 200 m, 0 disables smoothing."
 
 [[setting]]
 name = "grade length m"

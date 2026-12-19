@@ -26,8 +26,91 @@
 #include "padtrim.h"
 #include "dt_game.h"
 #include "stakeless.h"
+#include "grade_vehicle.h"
 #include <atomic>
 #include <memory>
+
+// Historical native-hold pilot, retained for the offline replay fixtures only.
+namespace trial {
+inline std::atomic<std::shared_ptr<const Run>> active;
+inline std::atomic<uint64_t> samples{0}, captures{0}, refreshes{0};
+inline std::atomic<uint64_t> nativeReadouts{0}, rejectedRefreshes{0};
+inline std::atomic<uintptr_t> heldMachine{0};
+inline std::atomic<bool> lost{false};
+
+// Only the synchronous STD toggle may provide the game's capture colour
+// and height. Zero is a return value for its 0..7 selector, never a reserved
+// colour. The normal grid, cab display and manual captures stay native.
+struct Capture {
+    const Run* run;
+    bool selected = false, answered = false;
+    float height = 0;
+};
+inline thread_local Capture* capture = nullptr;
+inline bool Select(uintptr_t site, float x, float z) {
+    auto* c = capture;
+    if (!c || !c->run || c->run->site != site || !c->run->Ready()) return false;
+    double h;
+    if (!Target(*c->run, x, z, &h)) return false;
+    c->height = float(h);
+    return c->selected = true;
+}
+
+// 25c7 +1162447 rechecks the held design every simulation tick. A failed
+// query clears Hold grade before the blade can use the next readout.
+// Its sampler also handles grid and HUD queries. Only answer the exact
+// triplet of outputs for the machine that completed our explicit capture.
+enum class Reply { Native, Answered, Reject };
+inline Reply Refresh(const void* sticks, const void* cache, const void* ctx, float x, float z,
+                    float* h, float* gx, float* gz) {
+    const auto m = heldMachine.load();
+    if (!m || uintptr_t(h) != m + 0x5C0 || uintptr_t(gx) != m + 0x5D0 || uintptr_t(gz) != m + 0x5D4)
+        return Reply::Native;
+    auto run = active.load();
+    if (!run || run->machine != m || uintptr_t(ctx) != run->site + 0x1A3C) return Reply::Native;
+    // From here the game is updating our captured machine's three fields.
+    // An invalid target must release hold, never fall through to a nearby native design.
+    auto reject = [&] {
+        if (active.load() == run && heldMachine.load() == m) {
+            lost = true;
+            ++rejectedRefreshes;
+        }
+        return Reply::Reject;
+    };
+    if (uintptr_t(sticks) != run->site + 0x1618 || uintptr_t(cache) != run->site + 0x1710)
+        return reject();
+    uint8_t holding = 0, level = 0;
+    int pick = -2;
+    double y, dx, dz;
+    if (lost || !run->Ready() || !dtg::Rd(m + 0x5BC, &holding) || holding != 1 ||
+        !dtg::Rd(m + 0x5C4, &level) || level || !dtg::Rd(m + 0x5DC, &pick) || pick != -1 ||
+        !Gradient(*run, x, z, &y, &dx, &dz) ||
+        !std::isfinite(float(y)) || !std::isfinite(float(dx)) || !std::isfinite(float(dz)) ||
+        heldMachine.load() != m || active.load() != run) return reject();
+    *h = float(y);
+    *gx = float(dx);
+    *gz = float(dz);
+    ++refreshes;
+    return Reply::Answered;
+}
+
+inline bool Read(const Run& run, uintptr_t machine, void* out) {
+    Edge e{};
+    float offset;
+    uint8_t holding, level;
+    int pick;
+    Errors v;
+    if (machine != run.machine || !run.Ready() || !dtg::Rd(machine + 0x5DC, &pick) || pick != -1 ||
+        !dtg::Rd(machine + 0x5BC, &holding) || !dtg::Rd(machine + 0x5C4, &level) || (holding && level) ||
+        !dtg::Rd(machine + 0x5D8, &offset) || !Pose(machine, &e) ||
+        !Sample(run, e, offset, &v) || active.load().get() != &run) return false;
+    if (*static_cast<uint8_t*>(out)) ++nativeReadouts;
+    memcpy(static_cast<uint8_t*>(out) + 4, &v, sizeof v);
+    *static_cast<uint8_t*>(out) = 1;
+    ++samples;
+    return true;
+}
+} // namespace trial
 
 namespace blade {
 
@@ -111,23 +194,8 @@ inline void InitGradeControl(const MLApi* ml, const char* mod) {
     ml->Log(mod, "STD Hold grade action: %s", toggleGrade ? "verified" : "unavailable, use in-game control");
 }
 
-inline uintptr_t Vehicle(uintptr_t site) {
-    if (!site || !dtg::g_b || !dtg::g_ml || !dtg::g_ml->Controlled) return 0;
-    int mode = 0;
-    if (!dtg::Rd(site + dtg::g_b->seat + 4, &mode) || mode != 2) return 0;
-    // Controlled also returns the local walker on foot in control mode 2.
-    int seat = -1, player = -1;
-    int64_t walkers = -1;
-    if (!dtg::Rd(site + dtg::g_b->seat, &seat) || seat < 0 ||
-        !dtg::Rd(site + dtg::g_b->player, &player) || player < 0 ||
-        !dtg::Rd(site + dtg::g_b->walkers, &walkers) || walkers < 0 ||
-        walkers == int64_t(seat) - player) return 0;
-    return dtg::g_ml->Controlled(site);
-}
-inline bool Holding(uintptr_t m) {
-    uint8_t on = 0;
-    return m && dtg::Rd(m + 0x5BC + dtg::g_machShift, &on) && on == 1;
-}
+using grade_vehicle::Vehicle;
+using grade_vehicle::Holding;
 inline void ResetTelemetry() {
     g_holdEngagedAt = 0; g_holdActiveAt = 0; g_holdOffSince = 0; g_holdOffAt = 0; g_holdOnCorridor = false;
 }

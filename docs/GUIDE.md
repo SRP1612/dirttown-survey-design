@@ -186,7 +186,7 @@ On road bends the block also shows **BEND** and **T / L**, and on banked roads *
 
 ### Other rows
 
-- **STD Contour Tracking** starts **OFF** each time you enter a vehicle. Press **Ctrl+T** or click the tracking row to start. **READY** means the surface is available. Green **ON** means your machine is holding an STD road. Red **OFF PLANE** means the blade has stayed outside the tolerance (default 0.15 m). **IN-GAME** means the game's hold is active with STD off.
+- **S&D Contour Tracking** starts **OFF**. **READY** means it is armed and waiting for machine updates. Green **ON** means it is tracking. **OFF PLANE** warns that the blade has stayed outside tolerance. **GAME HOLD** shows the separate Dirt Town control.
 - **`[+] MORE POINT INFO` / `[-] LESS POINT INFO`:** click to expand or collapse extra details for the selected stick (coordinates `PT E` / `PT N`, bend angle and radius, curve `T` / `L`, and bank/edge rise) while keeping the default slip compact.
 - **ORIGINAL CUT / ORIGINAL FILL / ORIGINAL NET**, and then **REMAINING** and **COMPLETE**: earthwork volumes, after you press **Ctrl+B** (Section 6).
 - **WORLD:** the overlay detail mode (Section 4), plus `World overlay: see-through` when depth testing is toggled off with **Ctrl+Shift+O**. `WORLD: no camera yet` means the mod is still looking for the game's camera; look around and wait a few seconds.
@@ -235,9 +235,9 @@ A pad can have several approach roads. Each road can have one pad connection or 
 
 #### Track an S&D road beside game stakes
 
-For this solo preview on build 25c710534b58, select the S&D road, set **Nearest**, release any existing hold and centre the full blade on the road. Press **Ctrl+T** while stationary. This engages the game's Hold Grade and can move the blade. A joined road continues onto its pad. To leave by a different approach, release tracking and select that road.
+For this solo preview on build `25c710534b58`, select a point of the S&D road, release game Hold Grade and centre the full blade on the road. Stop before pressing **Ctrl+T**. The blade can move immediately. A joined road continues onto its linked pad.
 
-Existing game stakes can stay in place. The native grid may still show a different grade. S&D supplies the selected machine's targets during tracking. Press **Ctrl+T** again or use the game's release control before editing or switching sources. Leaving the design should release tracking. The separate **Ctrl+F7** demo still needs empty native groups.
+Leave the game selector and grade offset as you like. S&D ignores both. Game stakes can stay in place, and the native grid can show a different elevation. Press **Ctrl+T** again before editing or switching sources. See section 7.4 for override controls.
 
 #### On-foot radial menu
 
@@ -592,8 +592,7 @@ Set `pad max edge m` (for example `20`) to leave out every triangle with an edge
 
 - The outline follows the triangles that are left, so a curved row stays curved. On the map the left-out
   triangles are faint dashes; a stick that only sat on them says **left out (pad max edge)** on its card.
-- The machines' **Hold grade**, the **G** grid, HERE, the volumes and the proposed contours all use the trimmed
-  pad. Outside it the height carries on **level** from the nearest kept edge.
+- HERE, volumes and proposed contours use the trimmed pad. The game grid and Hold Grade use the original game geometry.
 - Within **1 m** of a shared edge, the trimmed pad blends the slopes of the two triangles. The height on
   the crease stays the same. A removed triangle has no effect on the slope along the new outline.
 - A pad with no triangle that long is left to the game as before. A pad that would lose every triangle stays whole.
@@ -887,9 +886,7 @@ with a junction (below), or add sticks so the legs are no longer the shortest wa
 #### Loop roads (`Ctrl+Num7`)
 
 > [!WARNING]
-> Machines grade to a loop only with STD Contour Tracking on
-> (Ctrl+T). The game's own design lines still show its order, which cuts across the loop; the mod's lines,
-> curves, map and the machines follow the loop.
+> The mod shows the loop on the map and in its world overlay. Game lines and Hold Grade still use the game's own order, which can cut across a loop.
 
 A track or a ring road can be one colour. Lay its sticks round the loop, select any of them and press
 **Ctrl+Num7**. The road closes from its last stick back to its first, and every stick becomes a bend.
@@ -1186,35 +1183,21 @@ within 0.5 m of an existing stick (`N pair(s) left out`).
 
 ---
 
-### 7.4 Blades follow curves (`Ctrl+T`)
+### 7.4 S&D Contour Tracking (`Ctrl+T`)
 
-**Entering a vehicle resets tracking to OFF**, including when you switch machines or load a save in a seat. On supported builds the mod also releases a hold left on that machine. The on-foot grid preference stays separate.
+**Game Hold Grade** works with game designs and the regular game controls. S&D leaves it alone on vehicle entry and exit. Only one controller can move the blade at a time. Game Hold Grade has priority.
 
-1. Position the blade or bucket over the road. Select its colour or **Nearest** in the game.
-2. Press **Ctrl+T**, click **STD Contour Tracking** on the slip or click **Curves** on the map. With a valid STD road target, the mod engages **Hold grade** once. The tool can move as soon as you do this.
-3. Look for green **ON**. If the slip stays at **READY**, check the grade tool and road colour. If the game build lacks the automatic control, engage **Hold grade** with **/**. Level hold keeps a fixed height.
-4. Toggle STD off to release a hold it started. Releasing that hold in the game also stops tracking. A hold you started separately stays under game control when you toggle STD off.
+1. In solo play on build `25c710534b58`, use the stock dozer or the supported D11. Enable **Road curves** and **S&D tracking** in Roads & Banking.
+2. With the map closed, use **Ctrl+F6** to enter S&D points. On the map, select a point of the road to follow. An explicit fork or pad join extends that road. Crossing another design does not add it to your route.
+3. Stop with the centre and both tips on the road. Release any game hold. Press **Ctrl+T** or click **S&D Contour Tracking** on the slip. The tool can move immediately.
+4. Look for **ON** with **GAME HOLD OFF**. S&D uses the project elevation and cross-slope directly. Changing the game's colour, Nearest or grade offset has no effect on the target.
+5. Press **Ctrl+T** again to stop. Manual blade control, float, loss of coverage, leaving the seat or starting game Hold Grade also stop S&D. After an override, start S&D again explicitly.
 
-With STD enabled, the road surface follows the fitted arcs, bank and runoff.
-
-| Game feature | With blades follow curves on |
-|---|---|
-| **Hold grade** | The blade or bucket follows the arc's heights, not the chord. A machine that **tilts** its blade follows the cross-slope (outside up); one that only raises and lowers holds the height at the blade centre. Works with the colour selected or **Nearest**. |
-| **Cab target line** | Follows the same surface |
-| **Grade grid / contours** | Show on-grade along the arc |
-
-On game builds `25c710534b58` and `6b14b4017d86`, **Nearest** blends the blade's target height where designs overlap.
-When two road centrelines are within 1 m of being equally close, both contribute. Where a pad covers
-the shoulder, the target changes from road to pad over the metre beyond the road edge. It also eases
-onto an overlapping pad over the last metre of an open road. The blade centre sets the blend for both
-ends. Stopping holds the same height and reversing retraces the transition.
-
-The grid and cab line still show individual designs. If the surfaces are far apart vertically, even a smooth
-transition can be steep. **Choose a fixed colour** to stay on one design through a crossing.
+This controller is experimental. On other machines or builds you can still use game Hold Grade.
 
 Grade breaks on straight and curved roads also get a vertical curve with live sticks and road curves enabled. Under Roads &amp; Banking, Grade radius (0 to 200 m, default 30) sets how gradually the grade changes. Max grade length (0 to 30 m, default 6) caps the full transition. A 10 percentage point change takes 3 m at the default radius. Short segments shorten the curve to prevent overlap. Set either value to zero to disable smoothing. The hold and grid target sits below a crest or above a dip. Stick heights, design profiles and pads stay unchanged.
 
-Select one road stick on the map to see GRADE BREAK. Auto shows the calculated transition length. On a bend, In and Out show the two lengths in travel order. Type a full length in metres (0 to 30) and press Enter, or use the 0.5 m buttons. A manual length applies to both ends of a bend. Max grade length and short segments still limit the result. Enter 0 for a sharp break or click Auto to clear the override. Overrides are saved per game save. Blades follow curves must be on for the grid and grade hold to use these lengths.
+Select one road stick on the map to see GRADE BREAK. Auto shows the calculated transition length. On a bend, In and Out show the two lengths in travel order. Type a full length in metres (0 to 30) and press Enter, or use the 0.5 m buttons. A manual length applies to both ends of a bend. Max grade length and short segments still limit the result. Enter 0 for a sharp break or click Auto to clear the override. Overrides are saved per game save.
 
 To let the length vary with the slope, enter 0 to 200 m in **Vertical R (m)** and press Enter. A 40 m radius gives a 2 m transition for a 5 percentage point change and 4 m for a 10 point change, before limits. Each end of a bend uses its own grade change. Entering a radius replaces the manual length. Typing a length or using the length buttons replaces the radius. **Auto** clears either choice. The global smoothing switches and length limits still apply.
 
@@ -1394,18 +1377,18 @@ apply without a restart. Your own values are kept when you update the mod.
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+O` toggles depth-tested vs. see-through while playing) |
 | `volume units` | `m3` | `m3`, `yd3` | Units for cut/fill volumes |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
-| `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for editing, import, bake and blades follow curves); `design` stakes out from `design file`, view only |
+| `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |
 | `design file` | *(empty)* | Path | LandXML, PNEZD, `.dtdesign` or `.sticks.csv` used when `stakeout from = design` (a `.dtdesign` or `.sticks.csv` keeps its bend radii and banks) |
 | `road half width` | `4` | 0.5–50 m | Half-width either side of a road centreline for cut/fill, volumes, map tint and the slip's CROSS row |
 | `road curves` | `on` | `on` / `off` | Draw roads of 3+ sticks as alignments with curves and rings. Banking, baking and blades follow curves need it on |
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before an active STD hold can show OFF PLANE |
-| `blades follow curves` | `on` | `on` / `off` | On-foot grid and contour surface (section 7.4). Tracking starts off in each vehicle |
+| `blades follow curves` | `on` | `on` / `off` | Allow S&D tracking on supported dozers (section 7.4). Tracking starts off in each vehicle |
 | `bank percent` | `0` | 0–84 % (~40°) | Default bank for bends you have not set (when design speed is off). The keys cap at 84 % (~40°) |
 | `design speed kmh` | `0` | 0–200 (0 = off) | Auto bank from speed and radius |
 | `bank max percent` | `8` | 0–84 % (~40°) | Most bank auto can give (e_max). 8 is usual for roads, 10–12 for gravel haul roads; up to 84 (~40°) for steep track-style banking |
-| `grade radius m` | `30` | 0–200 m | Vertical radius for grade hold and grid. Zero disables smoothing. |
+| `grade radius m` | `30` | 0–200 m | Vertical radius for S&D surfaces. Zero disables smoothing. |
 | `grade length m` | `6` | 0–30 m | Maximum transition length, shortened on short segments. Zero disables smoothing. |
 | `bank auto transition` | `on` | `on` / `off` | Smoothly ramps a flat road into banked curves using at least the auto runoff length; `off` starts bank abruptly at the curve PC |
 | `bank runoff m` | `20` | 0–500 m, **0 = auto** | Length of the level-to-full-bank transition. 0 gives each curve its own runoff |
@@ -1501,7 +1484,7 @@ Under **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both 
 | **Ctrl+Num3** | `curve bank down` | Bend bank −0.5 %; at 0 % again: back to auto / default |
 | **Ctrl+Num5** | `place curve sticks` | Plant a stick on every ring of the road's curves |
 | **Ctrl+Num6** | `bake bank to pad` | Bake the road into a pad in the first empty colour |
-| **Ctrl+T** | `follow curves` | Toggle STD tracking and engage Hold grade on a road |
+| **Ctrl+T** | `follow curves` | Start or stop independent tracking on the selected S&D road |
 | **Ctrl+Num7** | `loop road` | Close a road or tidy a loop. Press twice within 4 seconds on a loop to reopen it |
 | **Ctrl+Num1** | `loop stick later` | Swap the selected stick with the next one on the loop |
 
@@ -1571,7 +1554,7 @@ values, which can differ from the new defaults.
 
 **My character respawned while I typed a height.** **Backspace** is the game's respawn key. Use **Num-** to delete.
 
-**Editing, import, bake or Ctrl+T say they need the game's sticks.** Set `stakeout from = sticks` (the default).
+**Editing, import or bake say they need the game's sticks.** Set `stakeout from = sticks` (the default). For **Ctrl+T**, switch to S&D points with **Ctrl+F6** and select an S&D road.
 
 **ELEV shows `--`, or live sticks / the world overlay stopped after a game update.** The mod does not recognise this
 game build (or you are off the map). On an unknown build it turns its live features off rather than guess, and
@@ -1589,8 +1572,7 @@ so an L-shaped or other concave pad fills its inside corner. Split it into two p
 **A switchback road joins its legs with a straight.** The game links a road's sticks by position (section 7.1), so a
 deep U can link across its opening. Put each leg in its own colour and tie them with a junction.
 
-**A ring road cuts across the middle or veers off.** The same cause. Make it a loop road (**Ctrl+Num7**, section 7.1),
-with blades follow curves on.
+**A ring road cuts across the middle or veers off.** Make it a loop road (**Ctrl+Num7**, section 7.1) for the S&D overlay. Game Hold Grade follows the game order.
 
 **A junction will not tie.** It is on the other road's bend or inside its curve, or at its very end. Move it onto a
 straight part, as the slip says.
@@ -1876,7 +1858,7 @@ origin northing = 0
 
 - Reads LandXML (`.xml`), PNEZD (`.csv` / `.txt`), `.dtdesign`, and `.sticks.csv`.
 - Reloads within a second whenever you save `survey_design.ini` or overwrite `design.xml` from Civil 3D.
-- View-only: it does not plant grade sticks, so machine **Hold grade** and stick editing stay off until you switch back to `stakeout from = sticks`.
+- View-only: it does not plant grade sticks, so the file is unavailable to game Hold Grade. Switch back to `stakeout from = sticks` for stick editing.
 
 ##### 2. Convert and plant as live grade sticks (`Ctrl+E` then `Ctrl+J`)
 
@@ -1927,7 +1909,7 @@ When `<out.save>` already exists, `dt_sticks.py` first copies it to `backups\<sa
 
 Dirt Town `.save` files do not store the mod's road bend radii or superelevation (`bank`), and both LandXML readers split `<Curve>` arcs into `5 m` straight chords rather than mod PI radii.
 
-To use the mod's road alignments (**Ctrl+Num8** / **Ctrl+Num2**), **Ctrl+T** (`blades follow curves`), or banked turns (**Ctrl+Num9** / **Ctrl+Num3**), import only the PIs as road sticks and set radii and bank in game (stored per save in `site_data\<site>\<save>_curve_radii.txt` and `<save>_curve_bank.txt`), or share and plant via `.dtdesign` / `.sticks.csv`, which keep `radius` and `bank` columns.
+To use the mod's road alignments (**Ctrl+Num8** / **Ctrl+Num2**), or banked turns (**Ctrl+Num9** / **Ctrl+Num3**), import only the PIs as road sticks and set radii and bank in game (stored per save in `site_data\<site>\<save>_curve_radii.txt` and `<save>_curve_bank.txt`), or share and plant via `.dtdesign` / `.sticks.csv`, which keep `radius` and `bank` columns.
 
 ---
 

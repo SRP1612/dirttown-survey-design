@@ -369,7 +369,7 @@ int wmain(int argc, wchar_t** argv) {
     CapturePlaytest();
     ResetDesign();
     REQUIRE(!g_live && !g_areas && !g_design.Stakes() && g_undo.Empty() && !ramp::Any(g_map.ramp));
-    REQUIRE(g_pickArea == -1 && !blade::g_on.load());
+    REQUIRE(g_pickArea == -1 && !contour::active.load());
     REQUIRE(evidence::Flush() && !evidence::Dropped());
     puts("playtest integration: ok");
 }

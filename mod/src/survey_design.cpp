@@ -19,7 +19,7 @@
 #include "map_window.h"
 #include "gamefn.h"
 #include "mpowner.h"
-#include "bladehook.h"
+#include "contour_control.h"
 #include "world_mesh.h"
 #ifdef SURVEY_DEPTH_PROBE
 #include "depth_probe.h"
@@ -1000,16 +1000,15 @@ static void RefreshGeometry() {
 }
 // the proposed height of feature f at (x, z): a curved road's banked surface, else the game's own (live sticks)
 static bool ProposedHeight(size_t f, double x, double z, double* y);
-// "blades follow curves" (bladehook.h): the grade hold takes the curved, banked road surface (bank.h)
-static bool g_follow = settings_spec::Values{}.bladesFollowCurves;   // on by default (settings_spec.h owns the default)
+// Project tracking is explicitly armed for a single seat and surface.
+static bool g_follow = false;
+static bool g_contourEnabled = settings_spec::Values{}.bladesFollowCurves;
+static uintptr_t g_machine = 0;
 static double g_offPlaneTol = settings_spec::Values{}.offPlaneToleranceM;   // OFF PLANE indicator tolerance (m)
-static std::string g_followSetting = "?";                       // the setting as last read: the key overrides it until it changes
-static bool g_toldLive = false, g_toldBuild = false, g_toldNone = true;   // one note each per switch-on
-// for the slip's indicator box: what "blades follow curves" is doing this frame
+static std::string g_followSetting = "?";
 enum FollowState { kFollowOff, kFollowNoLive, kFollowNoBuild, kFollowNoCurve, kFollowOn };
 static FollowState g_followState = kFollowOff; static int g_followN = 0;
 static double g_padMaxEdge = 0;                                 // setting "pad max edge m" (padtrim.h), 0 = off
-static int g_trimPads = 0;                                      // trimmed pads the machines follow (published snapshot)
 static double g_designE0 = 1e300, g_designN0 = 1e300, g_roadHalf = 4;
 static double GradeSetting(uint64_t key) {
     auto it = g_gradeM.find(key);
@@ -1033,234 +1032,73 @@ static bank::GradeOverride GradeOverrides(const align::Alignment& al) {
         return bank::GradeChoice{GradeSetting(key), GradeRadiusSetting(key)};
     };
 }
-static void PublishBlade() {
-    bool& toldLive = g_toldLive; bool& toldBuild = g_toldBuild; static ULONGLONG nextLog = 0;
-    static uint64_t s_key = 0; static bool s_have = false;    // what the published snapshot was made from
-    static int s_wasPads = 0; static bool s_toldPadBuild = false;
-    const int wasN = g_followN, wasPads = s_wasPads;          // the curved colours / trimmed pads in the published snapshot
-    g_followState = kFollowOff; g_followN = 0; g_trimPads = 0;
-    if (g_independent && !g_follow && g_trial) g_trial.reset();
-    if (g_independent && !g_trial) {
-        trial::active.store(nullptr);
-        if (s_have) blade::Publish(nullptr);
-        blade::g_on = blade::g_stdTracking = false;
-        s_have = false;
-        s_wasPads = 0;
-        return;
-    }
-    if (g_trial) {
-        if (s_have) blade::Publish(nullptr);
-        s_have = false;
-        s_wasPads = 0;
-        const bool on = g_follow && blade::control.machine == g_trial->machine;
-        if (on && !trial::active.load()) trial::active.store(g_trial);
-        if (!on) trial::active.store(nullptr);
-        blade::g_on = on;
-        blade::g_stdTracking = on;
-        g_followN = on ? 1 : 0;
-        g_followState = on ? kFollowOn : kFollowOff;
-        return;
-    }
-    // "pad max edge m": a pad that lost long triangles is answered too (padtrim.h), with or without the curves
-    bool pads = false;
-    for (auto& ft : g_design.f) if (stake::Trimmed(ft) && ft.area >= 0 && ft.area <= 7) pads = true;
-    if (!g_follow && !pads) {
-        blade::g_stdTracking.store(false, std::memory_order_relaxed);
-        if (s_have || blade::g_on.load()) { blade::g_on.store(false); blade::Publish(nullptr); s_have = false; s_wasPads = 0; }
-        return;
-    }
-    if (!g_live || !g_areas || !gfn::Sane(g_areas)) {
-        g_followState = g_follow ? kFollowNoLive : kFollowOff; s_have = false; s_wasPads = 0;
-        blade::g_stdTracking.store(false, std::memory_order_relaxed);
-        blade::g_on.store(false); blade::Publish(nullptr);
-        if (g_follow && !toldLive) { toldLive = true; Say("STD Contour Tracking: needs stakeout from = sticks (the game's live sticks)"); }
-        return;
-    }
-    if (!blade::Install(ml, MOD)) {
-        g_followState = g_follow ? kFollowNoBuild : kFollowOff; s_have = false; s_wasPads = 0;
-        blade::g_stdTracking.store(false, std::memory_order_relaxed);
-        blade::g_on.store(false); blade::Publish(nullptr);
-        if (g_follow && !toldBuild) { toldBuild = true; Say("STD Contour Tracking: off on this game build (the log says why)"); }
-        if (!g_follow && !s_toldPadBuild) { s_toldPadBuild = true; Say("Pad max edge: the machines keep the game's whole pad on this game build (the log says why)"); }
-        return;
-    }
-    // the snapshot copies every curved road's surface: only when the curves or the game's sticks (mode, rebuild
-    // generation, count: what the hooks check) changed since the last one
-    const uintptr_t g = g_areas - dtg::g_areasOff;
-    uint64_t key = 1469598103934665603ull;
-    auto mix = [&](uint64_t v) { for (int i = 0; i < 8; i++) { key ^= (v >> (8 * i)) & 0xFF; key *= 1099511628211ull; } };
-    mix(uint64_t(g_gradeRadius * 1000)); mix(uint64_t(g_gradeLength * 1000));
-    for (const auto& [id, metres] : g_gradeM) { mix(id); mix(std::hash<double>{}(metres)); }
-    mix(g_gradeM.size());
-    for (const auto& [id, metres] : g_gradeRadiusM) { mix(id); mix(std::hash<double>{}(metres)); }
-    mix(g_geomRev); mix(g); mix(g_follow); mix(pads); mix(uint64_t(g_roadHalf * 1000)); mix(uint64_t(g_roadWidth * 1000));
-    for (int ar = 0; ar < 8; ar++) {
-        uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
-        if (blade::ReadArea(g, ar, &mode, &gen, &cnt)) { mix(mode); mix(gen); mix(cnt); } else mix(~0ull);
-    }
-    int n = 0, np = 0;
-    if (s_have && key == s_key) { n = wasN; np = wasPads; }  // the published snapshot still holds
-    else {
-        auto sn = std::make_shared<blade::Snap>(); sn->g = g; sn->reach = g_roadHalf + 1.0;   // Nearest: on the road and 1 m past its edge
-        for (auto& ft : g_design.f) {                            // trimmed pads: what the mod draws
-            if (!ft.pad || (!g_follow && !stake::Trimmed(ft)) || ft.area < 0 || ft.area > 7) continue;
-            uint8_t mode = 1; uint32_t gen = 0; size_t cnt = 0;
-            if (!blade::ReadArea(sn->g, ft.area, &mode, &gen, &cnt) || mode != 0 || cnt != ft.pts.size()) continue;
-            auto& a = sn->a[ft.area]; a.on = stake::Trimmed(ft); a.pad = true; a.gen = gen; a.count = cnt;
-            a.p = padtrim::Make(stake::PadVerts(ft), ft.tri); if (a.on) np++;
-        }
-        auto addRoadSurf = [](blade::Snap::A& a, bank::Surface surf) {
-            if (surf.el.empty()) return;
-            if (a.s.el.empty()) a.s = std::move(surf);
-            else a.extra.push_back(std::move(surf));
-        };
-        std::vector<bool> alignedFeat(g_design.f.size(), false);
-        for (size_t i = 0; g_follow && i < g_align.size() && i < g_bank.size(); i++) {
-            const auto& al = g_align[i];
-            if (al.area < 0 || al.area > 7 || al.feature >= g_design.f.size() || g_design.f[al.feature].pad) continue;
-
-            uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
-            if (!blade::ReadArea(sn->g, al.area, &mode, &gen, &cnt) || mode != 1) continue;
-            alignedFeat[al.feature] = true;
-            bank::Surface surface = g_bank[i];
-            surface.halfWidth = surface.widths.empty() ? std::max(g_roadHalf, g_roadWidth * 0.5) : g_roadHalf;
-            bank::SmoothGrades(surface, g_gradeRadius, g_gradeLength, GradeOverrides(al));
-            auto& a = sn->a[al.area]; a.gen = gen; a.count = cnt;
-            const bool custom = g_roadPaths.col[al.area].manual;
-            a.customPath |= custom;
-            a.on |= surface.Curved() || al.closed || !surface.grades.empty() || custom;
-            addRoadSurf(a, std::move(surface));
-        }
-        // Straight / untied 2-stick chains omitted from g_align: include for colour selection and for manual-path grading.
-        if (g_follow) for (size_t fi = 0; fi < g_design.f.size(); fi++) {
-            const auto& ft = g_design.f[fi];
-            if (ft.pad || ft.unlinked || alignedFeat[fi] || ft.pts.size() < 2 || ft.area < 0 || ft.area > 7) continue;
-            auto& a = sn->a[ft.area];
-            uint8_t mode = 0; uint32_t gen = 0; size_t cnt = 0;
-            if (!blade::ReadArea(g, ft.area, &mode, &gen, &cnt) || mode != 1) continue;
-            auto surface = bank::Make(align::Build(ft, fi, [](const stake::P&) { return 0.0; }, 5), 0, 20);
-            surface.halfWidth = std::max(g_roadHalf, g_roadWidth * 0.5);
-            a.gen = gen; a.count = cnt;
-            if (g_roadPaths.col[ft.area].manual) { a.customPath = true; a.on = true; }
-            addRoadSurf(a, std::move(surface));
-        }
-        for (int ar = 0; ar < 8; ar++) if (!sn->a[ar].pad && sn->a[ar].on) n++;
-        blade::Publish(sn);
-        s_key = key; s_have = true; s_wasPads = np;
-        if (np != wasPads) ml->Log(MOD, "pad max edge %g m: the machines follow %d trimmed pad(s)", g_padMaxEdge, np);
-    }
-    blade::g_stdTracking.store(g_follow && n > 0, std::memory_order_relaxed);
-    blade::g_on.store(true);
-    g_trimPads = np;
-    if (!g_follow) return;
-    g_followState = n ? kFollowOn : kFollowNoCurve; g_followN = n;
-    if (!g_toldNone) { g_toldNone = true; if (n == 0) Say("STD Contour Tracking: on, but no road has a curve yet (3+ sticks with a bend)"); else Say("STD Contour Tracking: on, %d curved road colour(s)", n); }
-    if (GetTickCount64() >= nextLog) {                         // what the hooks did, every 30 s
-        nextLog = GetTickCount64() + 30000;
-        ml->Log(MOD, "blades follow curves: %d curved colour(s), bank %.1f %% (default; %zu bend(s) set; design speed %g km/h) over %.0f m (0 = auto) (%.0f %% on the tangent); %llu height calls, %llu answered by the curves; Nearest colour: %llu asked, %llu on a curved road, %llu kept on the road instead of the game's nearest stick",
-                n, g_bankPct, g_bankE.size(), g_speed, g_bankRunoff, g_bankTan * 100, (unsigned long long)blade::g_calls.load(), (unsigned long long)blade::g_ours.load(),
-                (unsigned long long)blade::g_nearCalls.load(), (unsigned long long)blade::g_nearRoad.load(), (unsigned long long)blade::g_nearChanged.load());
+static void StopContour() {
+    contour::Clear();
+    g_follow = false;
+    g_followState = kFollowOff;
+    g_followN = 0;
+    if (g_independent) g_trial.reset();
+}
+static void CheckSeatTick(uintptr_t site) {
+    if (auto s = contour::active.load()) {
+        const auto machine = contour::Vehicle(site);
+        int player = -1;
+        if (s->run->site != site || s->run->machine != machine || !ml->Session || ml->Session(&player))
+            s->Cancel(contour::Stop::Seat);
+        else if (contour::Holding(machine)) s->Cancel(contour::Stop::Native);
+        else if (GetTickCount64() - std::max(s->last.load(),s->start) > 1500) s->Cancel(contour::Stop::Timeout);
     }
 }
-// Keep the on-foot surface preference separate from each vehicle's switch.
-// The tick catches a seat change between frames, even with the HUD hidden.
-static bool g_footFollow = g_follow;
 static void CheckSeat(uintptr_t site) {
-    auto& c = blade::control;
-    const uintptr_t m = blade::Vehicle(site);
-    if (c.Seat(site, m, !g_independent)) {
-        if (g_trial) {
-            trial::active.store(nullptr);
-            trial::lost = true;
-        }
-        g_follow = !g_independent && !m && g_footFollow;
-        blade::g_stdTracking = false;
-    } else if (g_trial && g_follow && trial::lost) {
-        c.Release();
-        g_follow = false;
-        blade::g_stdTracking = false;
-        trial::active.store(nullptr);
-    } else if (c.owned && !blade::Holding(m)) {
-        // The driver released Hold grade. Never fight that input.
-        c.Release();
-        g_follow = false;
-        blade::g_stdTracking = false;
-    }
+    g_machine = contour::Vehicle(site);
+    CheckSeatTick(site);
 }
-
 static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
 static const bank::Surface* ProjectRoad();
 static void ToggleFollow() {
+    if (g_follow) { StopContour(); Say("S&D contour tracking off"); return; }
     CheckSeat(g_site);
-    auto& c = blade::control;
-    if (g_independent && !g_follow) {
-        if (!c.machine || !trial::Supported() || !trial::SiteReady(g_site,true)) {
-            Say("S&D tracking requires a compatible machine and site on build 25c7");
-            return;
-        }
+    if (!g_contourEnabled) { Say("Enable S&D tracking in Roads & Banking first"); return; }
+    if (!g_independent && !g_trial) { Say("Switch to S&D points and select a road first"); return; }
+    int player = -1;
+    if (!g_machine || !contour::Supported() || ml->version < 5 || !ml->Session || ml->Session(&player)) {
+        Say("S&D tracking needs a supported dozer in solo play on build 25c7"); return;
+    }
+    if (contour::Holding(g_machine)) { Say("Release game Hold Grade before starting S&D tracking"); return; }
+    auto target = g_trial;
+    if (g_independent) {
         const auto* road = ProjectRoad();
         if (!road) { Say("Select an S&D road with at least two points and enable curves"); return; }
-        if (!blade::Install(ml, MOD) || !blade::toggleGrade || !blade::readHooked ||
-            !blade::g_nearHooked[1] || !blade::g_hooked[0] || !blade::g_hooked[5]) {
-            Say("S&D grade hooks unavailable");
-            return;
+        if (auto err = g_joinErrors.find(road->feature); err != g_joinErrors.end()) {
+            Say("Junction unavailable - %s",err->second.c_str()); return;
         }
-        trial::Run run{g_site, c.machine, *road};
+        trial::Run run{g_site,g_machine,*road};
         run.project = true;
         run.road.halfWidth = g_roadWidth / 2;
-        if (auto err = g_joinErrors.find(road->feature); err != g_joinErrors.end()) {
-            Say("Junction unavailable - %s",err->second.c_str());
-            return;
-        }
         if (road->feature < g_proj.forks.size()) run.fork = g_proj.forks[road->feature];
         if (road->feature < g_proj.pads.size()) run.pad = g_proj.pads[road->feature];
-        trial::Edge edge{};
-        trial::Errors errors{};
-        if (!trial::Pose(c.machine, &edge) || !trial::Sample(run, edge, 0, &errors)) {
-            Say("Centre the full blade inside the selected S&D road first");
-            return;
-        }
-        // Start with full coverage. During a turn only a tip may borrow the
-        // nearest lateral edge, up to half a metre on explicitly joined roads.
-        if (run.fork) run.tipAllowance = .5;
-        g_trial = std::make_shared<trial::Run>(std::move(run));
-        trial::captures = 0; trial::refreshes = 0; trial::samples = 0;
-        trial::nativeReadouts = 0; trial::rejectedRefreshes = 0;
+        target = std::make_shared<trial::Run>(std::move(run));
     }
-    if (g_trial && !g_follow) {
-        int pick = -2;
-        if (!c.machine || c.machine != g_trial->machine || blade::Holding(c.machine) ||
-            !dtg::Rd(c.machine + 0x5DC, &pick) || pick != -1 || !g_trial->Ready()) {
-            if (g_independent) g_trial.reset();
-            Say(g_independent ? "S&D tracking requires Nearest and Hold grade off" :
-                "Zero stakes: release Hold grade, select Nearest and keep all stake groups empty");
-            return;
-        }
-        trial::lost = false;
-    }
-    g_follow = !g_follow;
-    if (!c.machine) g_footFollow = g_follow;
-    if (!g_follow) {
-        c.Release();
-        PublishBlade();
-        Say("STD Contour Tracking: OFF (in-game stick tracking)");
+    if (!target || target->site!=g_site || target->machine!=g_machine) return;
+    const auto driver = contour::Install(ml,MOD,g_machine);
+    if (driver == contour::Driver::None) {
+        char name[96]{};
+        if (ml->MachineName) ml->MachineName(g_machine,name,sizeof name);
+        ml->Log(MOD,"S&D controls unavailable: machine=%s build=%s", name,dtg::g_b->id);
+        Say("S&D independent controls unavailable for this machine");
         return;
     }
-    g_toldLive = g_toldBuild = false;
-    g_toldNone = c.machine != 0;
-    PublishBlade();  // the capture must see the new surface
-    if (!c.machine) return;
-    if (g_followState != kFollowOn) {
-        if (g_followState == kFollowNoCurve) Say("STD: no road surface available for Hold grade");
-        return;
+    trial::Edge edge{};
+    trial::Errors errors{};
+    if (!trial::Pose(g_machine,&edge) || !trial::Sample(*target,edge,0,&errors)) {
+        Say("Centre the full blade inside the selected S&D surface first"); return;
     }
-    if (!blade::toggleGrade || !blade::readHooked || !blade::g_hooked[5]) {
-        Say("STD surface ready. Use the game's Hold grade control on this build.");
-    } else if (blade::Holding(c.machine)) {
-        Say("STD surface ready. Keeping the current Hold grade mode.");
-    } else {
-        c.Request(GetTickCount64());
-    }
+    g_trial = target;
+    contour::active.store(std::make_shared<contour::Session>(target,driver,GetTickCount64()));
+    g_follow = true;
+    g_followState = kFollowOn;
+    g_followN = 1;
+    Say("S&D contour tracking armed. Manual blade input releases it.");
 }
 
 // the selected stake, in stake::Design::At order; kNoStake: none (a new site starts with none). Being past the end,
@@ -3675,8 +3513,7 @@ static void EditGradeBreak(size_t fi, size_t pi, int step) {
 // (the shortest way round when that order crosses itself); on a loop, tidies it to the shortest way round, and a
 // second press within 4 s makes it an ordinary road again. No Shift: with Num Lock on, Shift+Num7 reaches Windows as
 // Home with Shift let go, so it would read as a plain Ctrl+Num7. "loop stick later" (Ctrl+Num1) swaps the selected
-// stick with the next one round the loop. The order is the mod's, kept per save; the machines grade to it through
-// the blade hook (blades follow curves).
+// stick with the next one round the loop. The mod stores this order per save. Native grade uses game order.
 static void LoopEvent(const char* what, const stake::Feature& ft, size_t sticks, int crossed, double len) {
     ml->Log(MOD, "loop road: %s %s (%zu sticks, %d crossing(s), %.0f m round)", ft.name.c_str(), what, sticks, crossed, len);
     evidence::Event("loop", evidence::Object{}.Add("action", what).Add("area", ft.area).Add("sticks", int(sticks))
@@ -3692,7 +3529,7 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
     std::vector<loop::Pt> lp(ft.pts.size());                  // in the game's list order: the order they were placed
     for (auto& p : ft.pts) if (p.idx >= 0 && size_t(p.idx) < lp.size()) lp[size_t(p.idx)] = {p.x, p.z, p.id};
     g_pickArea = a; g_pickId = q.id;                          // the road re-sorts: keep this stick selected
-    auto followNote = []() { return g_follow ? "" : ". Turn on STD Contour Tracking to grade it"; };
+    auto followNote = []() { return ". Game Hold Grade uses game stakes"; };
     if (later) {
         if (!ft.closed) { Say("Loop: %s is not a loop (Ctrl+Num7 makes it one)", ft.name.c_str()); return; }
         std::vector<uint32_t> ids; for (auto& p : ft.pts) ids.push_back(p.id);   // the loop as built: no deleted sticks in it
@@ -4147,12 +3984,9 @@ static void ResetDesign() {
     g_independent = g_projectLoaded = false;
     g_editor = {};
     g_projectPath.clear();
-    trial::active.store(nullptr);
+    StopContour();
     g_trial.reset();
-    blade::control.Seat(0, 0);
-    blade::g_stdTracking = false;
-    blade::g_on.store(false);
-    blade::Publish(nullptr);
+    g_machine = 0;
     if (session::record) evidence::Event("reset", evidence::Object{}.Add("site", g_atSite)
         .Add("save", g_atSave).Add("undo_before", g_undo.Size()).Add("marked_before", ramp::Any(g_map.ramp)));
     g_design = {}; g_designPath.clear(); g_designTime = {};
@@ -4210,16 +4044,11 @@ static void ProjectKey(uintptr_t site) {
     if (!g_independent && !LoadProject()) return;
 
     CheckSeat(site);
-    blade::control.Release();
-    trial::active.store(nullptr);
+    StopContour();
     g_trial.reset();
     ResetRadial();
     std::swap(g_worldHide, g_projectHide);
     g_independent = !g_independent;
-    g_follow = !g_independent && !blade::control.machine && g_footFollow;
-    blade::g_stdTracking = false;
-    blade::g_on = false;
-    blade::Publish(nullptr);
     g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volSig = 0; g_volOrigWait = false;
     g_design = g_independent ? independent::Design(g_editor.project) : stake::Design{};
     g_live = false; g_liveSig = 0; g_areas = 0;
@@ -4245,34 +4074,25 @@ static void TrialKey(uintptr_t site) {
     }
     if (!pressed && !g_trial) return;
     CheckSeat(site);
-    auto& ctl = blade::control;
     int player = -1;
     const bool solo = ml->version >= 5 && ml->Session && !ml->Session(&player);
     if (g_trial) {
-        if (!pressed && solo && g_trial->machine == ctl.machine && trial::Empty(site)) return;
-        if (ctl.machine == g_trial->machine) ctl.Release();
-        g_follow = !ctl.machine && g_footFollow;
-        blade::g_stdTracking = false;
-        blade::g_on = false;
-        trial::active.store(nullptr);
+        if (!pressed && solo && g_trial->machine == g_machine && trial::Empty(site)) return;
+        StopContour();
         g_trial.reset();
         g_design = {}; g_designPath.clear(); g_designTime = {};
         g_stake = kNoStake; g_nextSettings = 0; g_projSig = 0;
         Say("Zero-stake test ended. Restoring the configured design.");
         return;
     }
-    if (!solo || !trial::Supported()) { Say("Zero stakes: solo play on public build 25c710534b58 only"); return; }
+    if (!solo || !contour::Supported()) { Say("Zero stakes: solo play on public build 25c710534b58 only"); return; }
     if (!trial::Empty(site)) { Say("Zero stakes: use a test save with all eight groups empty"); return; }
-    if (!ctl.machine || ctl.deadline || blade::Holding(ctl.machine) || g_importBusy || g_clearBusy || g_mapOpen) {
+    if (!g_machine || contour::Holding(g_machine) || g_importBusy || g_clearBusy || g_mapOpen) {
         Say("Zero stakes: sit in a dozer, release Hold grade and close the map"); return;
-    }
-    if (!blade::Install(ml, MOD) || !blade::toggleGrade || !blade::readHooked ||
-        !blade::g_nearHooked[1] || !blade::g_hooked[0] || !blade::g_hooked[5]) {
-        Say("Zero stakes: required grade hooks unavailable"); return;
     }
     trial::Edge e{};
     float ground = 0, heading = 0;
-    if (!trial::Pose(ctl.machine, &e) || std::hypot(e.dx, e.dz) < .9 ||
+    if (!trial::Pose(g_machine, &e) || std::hypot(e.dx, e.dz) < .9 ||
         !DtGround(site, float(e.x), float(e.z), &ground) || !std::isfinite(ground) ||
         !DtHeading(site, &heading) || !std::isfinite(heading)) {
         Say("Zero stakes: need a level blade, ground and a forward view"); return;
@@ -4284,10 +4104,9 @@ static void TrialKey(uintptr_t site) {
     g_live = false; g_liveSig = 0; g_areas = 0;
     g_stake = kNoStake; g_pickArea = -1; g_projSig = 0;
     g_design = {}; g_design.file = "Zero-stake experiment"; g_design.f.push_back(std::move(f));
-    g_trial = std::make_shared<trial::Run>(trial::Run{site, ctl.machine, std::move(road)});
-    trial::captures = 0; trial::refreshes = 0; trial::samples = 0; trial::lost = false;
+    g_trial = std::make_shared<trial::Run>(trial::Run{site, g_machine, std::move(road)});
     ml->Log(MOD, "Zero stakes: blade (%.3f, %.3f) road elevation %.3f, 8 m wide, R20, 6%% bank", e.x, e.z, ground);
-    Say("Zero stakes: temporary 6%% bank at %.2f m. Nearest + Ctrl+T engages. Ctrl+F7 removes.", ground);
+    Say("Zero stakes: temporary 6%% bank at %.2f m. Ctrl+T engages. Ctrl+F7 removes.", ground);
 }
 
 // Runs at the start of every frame: the loader reads the ground in that hook too (kit_cmd's `ground`), never in a tick.
@@ -4350,13 +4169,12 @@ static void Update(uintptr_t site) {
             g_curveSpacing = std::clamp(SettingNum("curve stick spacing", 5), 1.0, 100.0);
             g_curveR = std::clamp(SettingNum("curve radius", 15), 2.0, 1000.0);
             std::string bf = SettingStr("blades follow curves"); for (auto& ch : bf) ch = (char)tolower((unsigned char)ch);
-            if (bf != g_followSetting) {                         // the ini changed (or first read): it decides again
-                g_followSetting = bf; g_footFollow = bf.empty() ? settings_spec::Values{}.bladesFollowCurves : (bf == "on" || bf == "yes" || bf == "true" || bf == "1");
-                if (!g_independent && !blade::control.machine) g_follow = g_footFollow;
-                if (g_follow) { g_toldLive = g_toldBuild = g_toldNone = false; }
+            if (bf != g_followSetting) {
+                g_followSetting = bf; g_contourEnabled = bf.empty() ? settings_spec::Values{}.bladesFollowCurves : (bf == "on" || bf == "yes" || bf == "true" || bf == "1");
+                if (!g_contourEnabled && g_follow) StopContour();
             }
             g_offPlaneTol = std::clamp(SettingNum("off plane tolerance m", settings_spec::Values{}.offPlaneToleranceM), 0.02, 2.0);
-            blade::g_offPlaneM.store(float(g_offPlaneTol), std::memory_order_relaxed);
+            contour::tolerance.store(float(g_offPlaneTol), std::memory_order_relaxed);
             g_bankPct = std::clamp(SettingNum("bank percent", 0), 0.0, bank::kMaxBankPct);
             g_speed = std::clamp(SettingNum("design speed kmh", 0), 0.0, 200.0);
             g_eMax = std::clamp(SettingNum("bank max percent", 8), 0.0, bank::kMaxBankPct);
@@ -4525,24 +4343,21 @@ static void Update(uintptr_t site) {
     const auto previousGeometry = g_geomRev;
     RefreshGeometry();
     if (g_independent && g_follow && previousGeometry != g_geomRev) {
-        blade::control.Release();
-        g_follow = false;
+        StopContour();
         Say("S&D surface settings changed. Re-engage tracking when ready.");
     }
     CheckSeat(site);
-    PublishBlade();
-    auto& ctl = blade::control;
-    if ((g_independent || g_trial) && trial::lost.exchange(false)) {
-        Say("Tracking stopped. Check Nearest, blade position and design limits.");
-    }
-    if (g_followState != kFollowOn) {
-        if (ctl.deadline || ctl.owned) ctl.Release();
-    } else if (ctl.deadline) {
-        ctl.Capture(GetTickCount64());
-        if (!ctl.deadline && !blade::Holding(ctl.machine)) {
-            if (g_trial) { g_follow = false; PublishBlade(); }
-            Say("STD surface ready. Hold grade needs a grade tool and a road target.");
-        }
+    if (auto s = contour::active.load(); s && s->stopped != contour::Stop::None) {
+        const auto reason = s->stopped.load();
+        ml->Log(MOD,"S&D controls stopped: reason=%s updates=%llu",
+                reason == contour::Stop::Native ? "native" : reason == contour::Stop::Manual ? "manual" :
+                reason == contour::Stop::Timeout ? "timeout" : reason == contour::Stop::Coverage ? "coverage" : "seat",
+                (unsigned long long)s->updates.load());
+        StopContour();
+        Say(reason == contour::Stop::Native ? "S&D off. Game Hold Grade has control." :
+            reason == contour::Stop::Manual ? "S&D off. Manual blade control." :
+            reason == contour::Stop::Timeout ? "S&D off. No machine updates." :
+            reason == contour::Stop::Coverage ? "S&D off. Blade outside the design." : "S&D off. Seat or session changed.");
     }
     const bool typingBefore = g_typing;
     TypeKeys();
@@ -4731,17 +4546,16 @@ static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col 
     Leader(dl, p.x + ls.x + 6 * S(), p.x + full - vs.x - 6 * S(), p.y + rh * 0.62f);
     ImGui::Dummy(ImVec2(full, rh));
 }
-// "blades follow curves" indicator: a framed box, green while the machines hold to the mod's curved, banked
-// surface (and the game's grade grid / contours draw it), amber when switched on but not in effect, and why.
+// Green only while the selected S&D surface is actively driving the blade.
 static void FollowBox(ImDrawList* dl) {
     using namespace paper;
     if (g_followState == kFollowOff) return;
-    const bool on = g_followState == kFollowOn, holding = on && blade::Following(GetTickCount64());
+    const bool on = g_followState == kFollowOn, holding = on && contour::Following(GetTickCount64());
     const ImU32 c = holding ? IM_COL32(40, 120, 50, 255) : IM_COL32(190, 90, 20, 255);
     char head[48], sub[96];
     snprintf(head, sizeof head, "%s", holding ? "FOLLOWING CURVES" : on ? "SURFACE READY" : "CURVES: NOT IN EFFECT");
     switch (g_followState) {
-    case kFollowOn: snprintf(sub, sizeof sub, "%d curved road%s%s", g_followN, g_followN == 1 ? "" : "s", holding ? " - blade on curve" : " - contours follow"); break;
+    case kFollowOn: snprintf(sub, sizeof sub, "%s", holding ? "Tracking selected S&D road" : "Waiting for machine updates"); break;
     case kFollowNoLive: snprintf(sub, sizeof sub, "needs stakeout from = sticks"); break;
     case kFollowNoBuild: snprintf(sub, sizeof sub, "not on this game build (see log)"); break;
     default: snprintf(sub, sizeof sub, "no road has a bend yet: game's straight lines"); break;
@@ -5258,7 +5072,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
         size_t i = 0;
         for (auto& ft : g_design.f) for (auto& q : ft.pts) { float y; if (DtGround(site, float(q.x), float(q.z), &y)) g_postGround[i] = y; i++; }
     }
-    const double yOff = worlddepth::ActiveGradeOffset(ml, site);
+    const double yOff = (g_independent || g_trial) ? 0 : worlddepth::ActiveGradeOffset(ml, site);
     if (g_worldDepth && worlddepth::ready.load()) {
         const uintptr_t state = g_live && g_areas ? g_areas - dtg::g_areasOff : site;
         worlddepth::Builder builder(v.e, state, io.DisplaySize);
@@ -5280,7 +5094,7 @@ static void KeysCard(float x, float y) {
     const float k = S();
     static const struct { const char* group; const char* name; const char* what; } rows[] = {
         {"PANELS & VIEW", "show hud", "survey slip"}, {"", "show map", "map window"}, {"", "show keys", "this card"},
-        {"", "follow curves", "STD contour tracking"}, {"", "show in world", "design in world (Shift: depth)"},
+        {"", "follow curves", "S&D contour tracking"}, {"", "show in world", "design in world (Shift: depth)"},
         {"", "world detail", "world detail"}, {"", "volumes", "cut / fill"}, {"", "area survey", "capture original ground"},
         {"STAKEOUT & PICKING", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"}, {"", "clear selection", "select no stake"},
@@ -5639,7 +5453,7 @@ static settings_spec::Values SettingsSnapshot() {
     v.editStep = std::clamp(std::round(SettingNum("edit step", .1) / .02) * .02, .02, 5.0);
     v.undoSteps = int(g_undo.Cap()); v.roadHalfWidth = g_roadHalf; v.roadWidthM = g_roadWidth;
     v.roadCurves = g_curves; v.curveRadius = g_curveR; v.curveStickSpacing = g_curveSpacing;
-    v.bladesFollowCurves = g_footFollow; v.offPlaneToleranceM = g_offPlaneTol; v.bankPercent = g_bankPct; v.bankMaxPercent = g_eMax;
+    v.bladesFollowCurves = g_contourEnabled; v.offPlaneToleranceM = g_offPlaneTol; v.bankPercent = g_bankPct; v.bankMaxPercent = g_eMax;
     v.gradeRadius = g_gradeRadius; v.gradeLength = g_gradeLength;
     v.designSpeedKmh = g_speed; v.bankRunoffM = g_bankRunoff; v.bankRunoffOnTangent = g_bankTan; v.bankAutoTransition = g_bankAutoTrans;
     v.cutSlope = g_cutSlope; v.fillSlope = g_fillSlope; v.slopeReachM = g_slopeReach; v.padMaxEdgeM = g_padMaxEdge;
@@ -6078,7 +5892,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             auto& sv = in.survey;
             sv.valid = true;
             sv.followState = g_followState == kFollowOn ? 1 : g_followState == kFollowNoLive ? 2 : g_followState == kFollowNoBuild ? 3 : g_followState == kFollowNoCurve ? 4 : 0;
-            sv.followHolding = g_followState == kFollowOn && blade::Following(GetTickCount64());
+            sv.followHolding = g_followState == kFollowOn && contour::Following(GetTickCount64());
             sv.followRoads = g_followN;
             if (g_world && h.design && g_worldNoCam) { sv.worldMode = "no camera yet"; sv.worldNoCam = true; }
             else if (g_world && h.design) {
@@ -6180,7 +5994,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
                     out->manual = q.grade;
                     out->vertical = q.gradeRadius;
                 }
-                out->smoothingOff = (!g_independent && (!g_follow || !g_live)) || g_gradeRadius <= 0 || g_gradeLength <= 0 || g_followState == kFollowNoBuild;
+                out->smoothingOff = (!g_independent && !g_live) || g_gradeRadius <= 0 || g_gradeLength <= 0 || g_followState == kFollowNoBuild;
                 bank::EachGrade(g_bank[i], g_gradeRadius, g_gradeLength, GradeOverrides(a), [&](size_t j, bank::GradeBreak g) {
                     if (j < a.bends.size() && a.bends[j].n == q.n && out->breaks < 2)
                         out->length[out->breaks++] = 2 * g.half;
@@ -6269,7 +6083,7 @@ static void CapturePlaytest() {
     session::Timer timer{session::costs.capture};
     using evidence::Object;
     Object settings, bindings, snapshot;
-    settings.Add("pad max edge m", g_padMaxEdge).Add("blades follow curves", g_follow)
+    settings.Add("pad max edge m", g_padMaxEdge).Add("blades follow curves", g_contourEnabled)
         .Add("off plane tolerance m", g_offPlaneTol)
         .Add("bank percent", g_bankPct).Add("bank max percent", g_eMax).Add("design speed kmh", g_speed)
         .Add("grade radius m", g_gradeRadius).Add("grade length m", g_gradeLength)
@@ -6406,7 +6220,7 @@ static bool RadialHeld() {
 }
 static void FirstPerson(uintptr_t site, bool held) {
     ImGuiIO& io = ImGui::GetIO();
-    const bool enabled = RadialWindow() && !blade::control.machine &&
+    const bool enabled = RadialWindow() && !g_machine &&
         fpselect::Enabled(g_mapOpen, mpown::PanelOpen(), io.WantCaptureMouse, g_typing || io.WantTextInput, g_fpOpen);
     const char* clearKey = g_fpMouse == RadialMouse::Five ? "clear target" :
         g_fpMouse == RadialMouse::Right ? "select target alternate" : "clear target alternate";
@@ -6662,21 +6476,20 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 const auto ref = independent::At(g_design, g_stake);
                 const auto selectedCode = ref.Ok() ? mapview::SlotName(&g_design, ref.area) : "-";
                 const auto targetCode = g_trial ? mapview::SlotName(&g_design, g_trial->road.area) : "-";
-                ml->Log(MOD, "S&D coexistence F8: nativeReadouts=%llu rejectedRefreshes=%llu padLinks=%zu",
-                    (unsigned long long)trial::nativeReadouts.load(), (unsigned long long)trial::rejectedRefreshes.load(), g_editor.project.pads.size());
                 ml->Log(MOD, "S&D F8: features=%zu points=%zu saved=%d selected=%d/%u tracking=%d target=%d width=%.3f gameEmpty=%d element=%s trackingElement=%s",
                     g_design.f.size(), g_design.Stakes(), int(!g_projectPath.empty()), ref.area, ref.id,
-                    int(g_follow), g_trial ? g_trial->road.area : -1, g_roadWidth, int(trial::Supported() && trial::Empty(site)), selectedCode.c_str(), targetCode.c_str());
+                    int(g_follow), g_trial ? g_trial->road.area : -1, g_roadWidth, int(contour::Supported() && trial::Empty(site)), selectedCode.c_str(), targetCode.c_str());
             }
             if (g_trial) {
-                ml->Log(MOD, "Zero stakes F8: empty=%d points=%zu captures=%llu refreshes=%llu readouts=%llu centre=%dmm tips=%dmm",
-                    int(trial::Empty(site)), g_design.Stakes(), (unsigned long long)trial::captures.load(),
-                    (unsigned long long)trial::refreshes.load(), (unsigned long long)trial::samples.load(), blade::g_holdCtrErrMm.load(), blade::g_holdTipErrMm.load());
+                if (auto s = contour::active.load())
+                    ml->Log(MOD,"S&D controls F8: driver=%s updates=%llu liftError=%.4f tiltError=%.4f padLinks=%zu",
+                            s->driver==contour::Driver::Dozer ? "stock" : "script",
+                            (unsigned long long)s->updates.load(), s->lift.load(), s->tilt.load(), g_editor.project.pads.size());
                 trial::Edge edge{};
                 trial::Errors errors{};
                 float offset = 0;
-                const auto m = blade::Vehicle(site);
-                if (m == g_trial->machine && trial::Pose(m, &edge) && dtg::Rd(m + 0x5D8, &offset) &&
+                const auto m = contour::Vehicle(site);
+                if (m == g_trial->machine && trial::Pose(m, &edge) &&
                     trial::Sample(*g_trial, edge, offset, &errors)) {
                     if (auto fork = g_trial->fork)
                         ml->Log(MOD,"S&D fork F8: main=%d branch=%d exit=%.3f finish=%.3f grade=%.4f tipAllowance=%.2f",
@@ -6687,14 +6500,13 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                             join->exit,join->finish,join->grade);
                     const double actual = edge.width * edge.dy;
                     const double target = actual - (errors.plus - errors.minus);
-                    ml->Log(MOD, "Zero stakes F8: blade=(%.3f,%.3f,%.3f) width=%.3f offset=%.3f m "
+                    ml->Log(MOD, "S&D F8: blade=(%.3f,%.3f,%.3f) width=%.3f offset=%.3f m "
                         "tip delta actual=%+.3f target=%+.3f m error centre=%+.3f plus=%+.3f minus=%+.3f m",
                         edge.x, edge.y, edge.z, edge.width, offset, actual, target, errors.centre, errors.plus, errors.minus);
                 }
             }
-            ml->Log(MOD, "STD F8: enabled=%d surface=%d hold=%d owned=%d following=%d",
-                    int(g_follow), int(g_followState == kFollowOn), int(blade::Holding(blade::control.machine)),
-                    int(blade::control.owned), int(blade::Following(GetTickCount64())));
+            ml->Log(MOD, "S&D F8: enabled=%d following=%d nativeHold=%d",
+                    int(g_follow),int(contour::Following(GetTickCount64())),int(contour::Holding(g_machine)));
             ml->Log(MOD, "world depth F8: setting=%d pipeline=%d draws=%u live=%d world=%d offset=%.3f", int(g_worldDepth),
                     int(worlddepth::ready.load()), worlddepth::draws.load(), int(g_live), int(g_world), worlddepth::ActiveGradeOffset(ml, site));
 #ifdef SURVEY_DEPTH_PROBE
@@ -6702,13 +6514,6 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                     depthprobe::draws.load(), int(g_live), int(g_world));
 #endif
             if (session::record) { CapturePlaytest(); captured = true; }
-            for (int i = 0; i < blade::kNearSites; ++i) {
-                AcquireSRWLockShared(&blade::g_traceLock);
-                const auto t = blade::g_trace[i];
-                ReleaseSRWLockShared(&blade::g_traceLock);
-                if (t.at) ml->Log(MOD, "Nearest F8 site=%d age=%llu ms x=%.2f z=%.2f game=%d curve=%d distance=%.2f reach=%.2f result=%d reason=%s",
-                    i, GetTickCount64() - t.at, t.x, t.z, t.game, t.curve, t.distance, t.reach, t.result, t.reason);
-            }
             DtCam c{};
             if (DtCamera(site, &c)) {
                 const double yaw = std::atan2(c.fwd[0], -c.fwd[2]) * 180 / 3.14159265358979, pitch = std::asin(std::clamp(double(c.fwd[1]), -1.0, 1.0)) * 180 / 3.14159265358979;
@@ -6830,16 +6635,14 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         {
             Rule();
             const uint64_t nowMs = GetTickCount64();
-            const bool followOn = g_followState == kFollowOn && blade::Following(nowMs);
-            const uint64_t offSince = blade::g_holdOffSince.load(std::memory_order_relaxed);
-            const uint64_t offAt = blade::g_holdOffAt.load(std::memory_order_relaxed);
-            const uint64_t activeAt = blade::g_holdActiveAt.load(std::memory_order_relaxed);
-            const bool offPlane = followOn && offSince > 0 && nowMs - activeAt < 750 && nowMs - offAt < 500 && nowMs - offSince >= 250;
+            const bool followOn = g_followState == kFollowOn && contour::Following(nowMs);
+            const auto tracking = contour::active.load();
+            const auto offSince = tracking ? tracking->offSince.load() : 0;
+            const bool offPlane = followOn && offSince && nowMs >= offSince && nowMs - offSince >= 250;
             const ImU32 dotCol = !followOn ? IM_COL32(215, 125, 25, 255)
                                : offPlane  ? kRed
                                            : IM_COL32(40, 145, 55, 255);
-            const char* stateTxt = !g_follow && blade::Holding(blade::control.machine) ? "IN-GAME" :
-                                   !g_follow || g_followState != kFollowOn ? "OFF" :
+            const char* stateTxt = !g_follow || g_followState != kFollowOn ? "OFF" :
                                    !followOn ? "READY" : offPlane ? "OFF PLANE" : "ON";
             const ImVec2 p = ImGui::GetCursorScreenPos();
             const float r = 5.0f * k;
@@ -6848,12 +6651,12 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             if (ImGui::InvisibleButton("##std_contour_toggle", ImVec2(fullW, rowH))) ToggleFollow();
             if (ImGui::IsItemHovered()) {
                 char fk[24] = ""; ml->KeyName(MOD, "follow curves", fk, sizeof fk);
-                ImGui::SetTooltip("Click or press %s to toggle STD and engage Hold grade on a road. Vehicle entry turns it off.\nOff-plane tolerance: %.2f m", fk[0] ? fk : "Ctrl+T", g_offPlaneTol);
+                ImGui::SetTooltip("Click or press %s to follow the selected S&D road. Game Hold Grade takes priority.\nOff-plane tolerance: %.2f m", fk[0] ? fk : "Ctrl+T", g_offPlaneTol);
             }
             dl->AddCircleFilled(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, dotCol, 20);
             dl->AddCircle(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, Col(kInk, 0.45f), 20, Px(1.0f));
             ImGui::SetCursorScreenPos(ImVec2(p.x + r * 2 + 7 * k, p.y));
-            { Font f(fBold, kSmall); ImGui::TextUnformatted("STD Contour Tracking"); }
+            { Font f(fBold, kSmall); ImGui::TextUnformatted("S&D Contour Tracking"); }
             ImGui::SameLine();
             {
                 Font f(fMonoBold, kSmall);
@@ -6862,6 +6665,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 if (rx > ImGui::GetCursorScreenPos().x + 4 * k) ImGui::SetCursorScreenPos(ImVec2(rx, p.y));
                 ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(dotCol), "%s", stateTxt);
             }
+            if (g_machine) Row(dl, "GAME HOLD", contour::Holding(g_machine) ? "ON" : "OFF");
             if (g_independent) {
                 Row(dl, "S&D POINTS", g_projectPath.empty() ? "Session only" : "Saved project");
                 if (g_trial && g_follow && g_trial->road.feature < g_design.f.size())
@@ -6871,9 +6675,9 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 SlipNote("Ctrl+F7 removes the temporary road.");
             }
             if (offPlane) {
-                const double errM = double(blade::g_holdErrMm.load(std::memory_order_relaxed)) / 1000.0;
-                const double ctrM = double(blade::g_holdCtrErrMm.load(std::memory_order_relaxed)) / 1000.0;
-                const double tipM = double(blade::g_holdTipErrMm.load(std::memory_order_relaxed)) / 1000.0;
+                const double ctrM = tracking ? tracking->centreMm.load() / 1000. : 0;
+                const double tipM = tracking ? tracking->tipMm.load() / 1000. : 0;
+                const double errM = std::max(ctrM,tipM);
                 const bool tiltOnly = ctrM <= g_offPlaneTol && tipM > g_offPlaneTol;
                 char warn[80];
                 snprintf(warn, sizeof warn, tiltOnly ? "Edge %.2f m off plane (tilt limit)" : "Edge %.2f m off contour plane", errM);
@@ -6964,7 +6768,6 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
     if (!(ml = MLBind())) return TRUE;
     ml->Log(MOD, "survey_design %s on game build %s", kModVersion, ml->version >= 3 && ml->game_id && *ml->game_id ? ml->game_id : "(unknown)");
     bool ground = DtGameInit(ml, MOD);
-    blade::InitGradeControl(ml, MOD);
 #ifdef SURVEY_DEPTH_PROBE
     ml->Log(MOD, "depth probe: %s", depthprobe::Install(ml, MOD) ? "hooks installed" : "unsupported build or hook failure, using ImGui");
 #else
@@ -6984,8 +6787,8 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
         PrepareFolders(); return ShareDir() + "\\" + (g_atSave.empty() ? Slug(ReadSite().name) : g_atSave) + "_owners.txt";
     };
     mpown::g_paths.import = [] { return ImportDir(); };
-    if (!ml->Subscribe(MOD, ML_TICK, (void*)&CheckSeat))
-        ml->Log(MOD, "STD seat reset: tick unavailable, checking each frame");
+    if (!ml->Subscribe(MOD, ML_TICK, (void*)&CheckSeatTick))
+        ml->Log(MOD, "S&D seat check: tick unavailable, checking each frame");
     bool f = ml->Subscribe(MOD, ML_FRAME, (void*)&OnFrame);
     char k1[24] = "", k2[24] = "", k3[24] = "";
     ml->KeyName(MOD, "show hud", k1, sizeof k1); ml->KeyName(MOD, "show map", k2, sizeof k2); ml->KeyName(MOD, "area survey", k3, sizeof k3);

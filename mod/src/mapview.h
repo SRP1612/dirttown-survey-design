@@ -1971,7 +1971,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"PANELS & VIEW", "show hud", "Ctrl+U", "survey slip"},
     {"", "show map", "Ctrl+M", "map window"},
     {"", "show keys", "Ctrl+K", "HUD key card"},
-    {"", "follow curves", "Ctrl+T", "STD contour tracking"},
+    {"", "follow curves", "Ctrl+T", "S&D contour tracking"},
     {"", "show in world", "Ctrl+O", "design in world"},
     {"", nullptr, "Shift+Ctrl+O", "world depth / see-through"},
     {"", "world detail", "Ctrl+I", "world detail"},
@@ -2547,7 +2547,7 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
 
     // 4. VIEW / OVERLAY
     if (BarTool("Curves##btfc", in.followCurvesOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleFollowCurves});
-    snprintf(tt, sizeof tt, "Toggle STD (%s). In a vehicle, switching on also engages Hold grade on a road.", KeyHint(in, "follow curves", "Ctrl+T").c_str()); Tip(tt);
+    snprintf(tt, sizeof tt, "Toggle S&D tracking (%s) on the selected project road. Game Hold Grade takes priority.", KeyHint(in, "follow curves", "Ctrl+T").c_str()); Tip(tt);
     if (BarTool("World##btwo", in.worldOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleWorld});
     snprintf(tt, sizeof tt, "Show or hide the design in the world (%s).", KeyHint(in, "show in world", "Ctrl+O").c_str()); Tip(tt);
     if (BarTool(in.worldDepthOn ? "Depth##btwd" : "See-thru##btwd", in.worldDepthOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleWorldDepth});
@@ -5753,7 +5753,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 if (bi.breaks == 2) snprintf(v, sizeof v, "In %.1f m   Out %.1f m", bi.length[0], bi.length[1]);
                                 else snprintf(v, sizeof v, "Length %.1f m", bi.length[0]);
                                 Dim(v);
-                                Tip("Actual vertical transition length(s) used by grade hold, grid, map and world overlay.\n"
+                                Tip("Actual vertical transition length(s) used by S&D surfaces, map and world overlay.\n"
                                     "Each grade break smooths the crest or sag where two road slopes meet into a parabola.\n"
                                     "Formula: length = Vertical R x |slope change|, capped by 'Max grade length' (Settings) and half of each adjacent segment.\n"
                                     "On a bend, In = entry (PC) and Out = exit (PT) each use their own slope change.");

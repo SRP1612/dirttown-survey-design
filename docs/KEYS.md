@@ -48,7 +48,7 @@ setting name below; `none` turns a key off. In game, **Ctrl+K** shows a card wit
 | Ctrl+Numpad 6 | `bake bank to pad` | Bake the selected road (curves, banks, run-offs) into a pad of grade sticks along both edges, in a free colour, so the game itself has the banked road; undo removes them *(experimental)* |
 | Ctrl+Numpad 7 | `loop road` | Make the selected stick's road a closed loop, linked in the order its sticks were placed. On a loop: tidy it to the shortest way round; twice within 4 s: an ordinary road again |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected stick with the next one round its loop |
-| Ctrl+T | `follow curves` | Toggle STD Contour Tracking. On a valid STD road this can engage Hold grade and move the tool. Toggle off to release a hold started by STD *(experimental)* |
+| Ctrl+T | `follow curves` | Start or stop S&D tracking on the selected project road. The blade may move immediately. Game Hold Grade has priority. |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
 
 **On-foot radial menu.** Set `radial mouse` to `3 button` (default), `5 button`, or `right mouse` in `survey_design.ini`. With `right mouse`, hold right-click to open and press Mouse3 to deselect. Use this preset if right-click is free in your Dirt Town controls.
@@ -57,7 +57,7 @@ Hover Height, Radius, Bank or Grade break and scroll up or down to adjust one st
 
 In the S&D map, **Elements** searches IDs, names and types. Scroll over the legend to change pages. With placement off, click a shared position repeatedly to select each visible point.
 
-Select a road endpoint on an editable pad and choose **Edit > More > Join pad**. Use **Auto**, **-5 m**, **+5 m** or **Detach pad** on the joined road. **Ctrl+T** follows the selected road and its linked pad with the game selector set to Nearest. Native stake groups can stay populated.
+Select a road endpoint on an editable pad and choose **Edit > More > Join pad**. Use **Auto**, **-5 m**, **+5 m** or **Detach pad** on the joined road. **Ctrl+T** follows the selected S&D road onto its linked pad. Native groups and grade offsets stay separate.
 
 The editing keys (Numpad 8, 2, 5, *, /, 4, 6, Ctrl+Numpad 4, Ctrl+Z and Ctrl+Y) work on the game's sticks, with `stakeout from = sticks`.
 
@@ -75,8 +75,7 @@ On the map:
 - With VEHICLE on, right-click pins or releases it (in EDIT use Shift+right-click). Ctrl+mouse wheel turns it manually (showing `(manual - Ctrl+R-click: follow road)`), and Ctrl+right-click or **LAYERS > VEHICLE > FOLLOW ROAD** lines it up with the road again. The button beside VEHICLE picks the vehicle (click: next, right-click: previous).
 - Right-click a legend colour name for its menu: rename, select all, zoom to, hide / show on the map or in the world, lock / unlock. A stick's right-click menu also locks its colour. Locks and names are kept per save (a guest's only for the session). Double-click a colour name to zoom to its sticks. Select all is disabled while the colour is locked.
 
-Vehicle tracking starts off on entry. The on-foot surface and bank defaults are settings (`blades follow curves`, `bank percent`,
-`design speed kmh`, `bank max percent`, `grade radius m`, `grade length m`, `bank runoff m` (0 = auto), `road width m`, see the player guide). The hold itself is the game's own **Hold grade** control.
+S&D tracking starts off on entry. In solo play on build 25c710534b58, stop the stock dozer or supported D11 with the full blade on the S&D road and game Hold Grade off. Manual blade input, float, loss of coverage or game Hold Grade stops S&D. Use **Ctrl+T** to restart.
 
 ## While typing a height
 
