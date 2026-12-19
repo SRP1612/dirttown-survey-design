@@ -8,6 +8,7 @@
 #include "../src/align.h"
 #include "../src/contours.h"
 #include "../src/mapview.h"
+#include "../src/independent_edit.h"
 #include "../src/datadir.h"
 
 #include <cstdio>
@@ -1707,6 +1708,35 @@ static void TestPenPad() {
     CHECK(u.Button("Edit") && u.st.edit && u.st.pen.kind == 0);       // EDIT and the drawing tools do not run together
     }
 }
+static void TestIndependentSnaps() {
+    for (const bool road : {false, true}) {
+        Rig r; r.in.independent = true; StartPen(r, road ? "New road##pen1" : "New pad##pen2");
+        r.Move(r.Px(40.2, 0));
+        CHECK(r.st.pen.ok && r.st.pen.place.x == 40 && r.st.pen.place.z == 0 && r.st.pen.place.y == 12);
+        r.Click(0, r.Px(40.2, 0));
+        r.Click(0, r.Px(50, 10));
+        if (road) r.Press(ImGuiKey_Enter);
+        const auto* e = Planted(r);
+        CHECK(e && e->area == 2 && e->road == road && !e->pts.empty() &&
+              e->pts.front().x == 40 && e->pts.front().z == 0 && e->pts.front().y == 12);
+    }
+    Rig r; r.in.independent = true; r.st.edit = true; r.Left();
+    r.Shift(true); r.Drag(0, r.Px(20, 0), r.Px(39.5, 20)); r.Shift(false);
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Move && r.log[0].stake == 1 &&
+          r.log[0].x == 40 && r.log[0].z == 20 && r.log[0].y == 9);
+    r.Clear(); r.st.placeStick = true; r.st.addColour = 2; r.Frame();
+    r.Shift(true); r.Click(0, r.Px(40, 20)); r.Shift(false);
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Add && r.log[0].area == 2 &&
+          r.log[0].x == 40 && r.log[0].z == 20 && r.log[0].y == 9);
+    r.Clear(); r.st.mapHide = 1u << 1; r.Frame();
+    r.Shift(true); r.Click(0, r.Px(40, 20)); r.Shift(false);
+    CHECK(!r.Count(MapEvent::Add));
+    r.st.placeStick = false; r.st.mapHide = 0; r.in.selected = 4;
+    r.d.f[1].pts[1].z = 0; r.Frame(); r.Clear();
+    r.Drag(0, r.Px(40, 0), r.Px(42, 8));
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Move && r.log[0].stake == 4);
+}
+
 static void TestPenRoad() {
     // click points, Enter plants one road of them
     {
@@ -2539,7 +2569,77 @@ static void TestMapUpdateTrack() {
     }
 }
 
+static void TestIndependentEditor() {
+    using E = mapview::MapEvent;
+    independent::Editor editor;
+    independent::Options opt;
+    independent::Ref selection;
+    std::string saved, error;
+    bool writable = true;
+    auto apply = [&](const E& event) {
+        return editor.Apply(independent::Design(editor.project), event, selection, opt, 10,
+            [&](const independent::Project& p, std::string& why) {
+                if (!writable) { why = "disk full"; return false; }
+                saved = independent::Encode(p);
+                return !saved.empty();
+            }, error);
+    };
+    E road{E::PlantMany};
+    road.area = 0; road.road = true;
+    road.pts = {{0,0,12.125}, {40,0,12.125}, {40,40,12.125}};
+    CHECK(apply(road));
+    CHECK(editor.undo.size() == 1 && selection.id == 3);
+    E insert{E::PlantMany};
+    insert.area = 0; insert.road = true; insert.value = "insert";
+    insert.pts = {{15,0,12.125}};
+    CHECK(apply(insert) && editor.project.features[0].pts[1].id == 4);
+    CHECK(apply(E{E::Undo}) && editor.project.features[0].pts.size() == 3);
+    E add{E::Add};
+    add.area = 1; add.y = 12.125;
+    CHECK(apply(add) && selection.id == 5 && editor.redo.empty());
+    const auto shared = selection;
+    CHECK(independent::Index(independent::Design(editor.project), shared) == 3);
+    const auto before = saved;
+    CHECK(!apply(add) && saved == before && selection == shared);
+    E move{E::Move,3,.01,0,12.333333333};
+    writable = false;
+    CHECK(!apply(move) && error == "disk full" && independent::Encode(editor.project) == before);
+    CHECK(!apply(E{E::Undo}) && editor.undo.size() == 2 && editor.redo.empty());
+    writable = true;
+    CHECK(apply(move) && editor.project.features[0].pts[0].x == 0);
+    CHECK(apply(E{E::Undo}) && editor.project.features[1].pts[0].x == 0);
+    CHECK(apply(E{E::Redo}) && editor.project.features[1].pts[0].y == move.y);
+    E heights{E::Heights}; heights.y = 1; heights.refs = {shared,{1,99}};
+    const auto snapshot = saved;
+    CHECK(!apply(heights) && independent::Encode(editor.project) == snapshot);
+    opt.bounds = true; opt.x1 = 100; opt.z1 = 100;
+    move.x = -1;
+    CHECK(!apply(move) && saved == snapshot);
+    opt.bounds = false;
+    E bankEdit{E::SetBank}; bankEdit.refs = {{0,2}}; bankEdit.value = "6";
+    CHECK(apply(bankEdit) && editor.project.features[0].pts[1].b == 6);
+    const auto d = independent::Design(editor.project);
+    const auto al = align::Build(d.f[0], 0, [](auto&){ return 15.; }, 5);
+    const auto surface = bank::Make(al, [](const align::Bend& b){ return b.pi.b; }, 10, 1);
+    opt.road = &surface;
+    CHECK(apply(E{E::BakeBank}));
+    independent::Project copy;
+    CHECK(independent::Decode(saved, &copy, &error));
+    if (copy.features.size() != 3) { CHECK(false); return; }
+    const auto baked = independent::Design(copy);
+    double y;
+    CHECK(baked.f[2].shapedPad && !baked.f[2].tri.empty());
+    CHECK(!stake::PadTop(baked.f[2],20,20,&y) && stake::PadTop(baked.f[2],10,0,&y));
+    move.stake = independent::Index(baked, selection);
+    CHECK(!apply(move));
+    CHECK(apply(E{E::Undo}) && editor.project.features.size() == 2);
+    CHECK(apply(E{E::Redo}) && editor.project.features[2].tri == baked.f[2].tri);
+    CHECK(apply(E{E::ClearAll}) && editor.project.features.empty());
+    CHECK(apply(E{E::Undo}) && editor.project.features.size() == 3);
+}
+
 int main() {
+    TestIndependentEditor();
     TestBranchEdges();
     TestGroundLines();
     double pct;
@@ -2606,7 +2706,7 @@ int main() {
     TestDmNames(); TestDmRename(); TestDmSelectAll(); TestDmZoom(); TestDmHide(); TestDmWorldLock(); 
     TestUndoRedo();
     TestRampPreview();
-    TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
+    TestIndependentSnaps(); TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
     TestLoopRoad();
     TestMapWindow(); TestLegendFold(); TestStatusBar();
     TestDashClip(); TestShareSteps(); TestOpacity(); TestBankResizeAndSurveyPanel(); TestEditNoneAndCancel(); TestManualHeightDisplay(); TestKeybindsPanel();

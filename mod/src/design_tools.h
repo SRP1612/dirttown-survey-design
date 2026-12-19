@@ -95,7 +95,7 @@ inline int FirstFreeColour(const stake::Design& d, int wanted = -1, unsigned loc
 // which colour a new road or pad goes in: wanted -1 = the next free one; wanted 0..7 an empty one (a new feature),
 // or - for a ROAD only - the colour of an existing road, which the new points then continue from its last stick.
 struct Target { int area = -1; bool extend = false; };
-inline Target ResolveColour(const stake::Design& d, int wanted, bool road, unsigned locked, std::string* why) {
+inline Target ResolveColour(const stake::Design& d, int wanted, bool road, unsigned locked, std::string* why, bool independent = false) {
     Target t;
     if (wanted >= 0 && wanted <= 7 && SticksIn(d, wanted) > 0) {
         const int m = ModeOf(d, wanted);
@@ -106,7 +106,7 @@ inline Target ResolveColour(const stake::Design& d, int wanted, bool road, unsig
             return t;
         }
         if ((locked >> wanted) & 1) { if (why) *why = std::string(stake::kStickCol[wanted]) + " is locked."; return t; }
-        if (SticksIn(d, wanted) >= kMaxSticks) { if (why) *why = std::string(stake::kStickCol[wanted]) + " is full (256 sticks)."; return t; }
+        if (!independent && SticksIn(d, wanted) >= kMaxSticks) { if (why) *why = std::string(stake::kStickCol[wanted]) + " is full (256 sticks)."; return t; }
         t.area = wanted; t.extend = true;
         return t;
     }
@@ -172,12 +172,23 @@ inline Placement Place(const PlantPoint* from, double tx, double tz, double ty, 
 
 // why (x, z) cannot take a stick: too near an existing stick or one of the points already drawn, or the colour is full.
 // Empty string = fine.
+// S&D keeps only the same-feature duplicate tolerance used by project validation.
+constexpr double kPointTolerance = 1e-5;
+inline std::vector<gap::Pt> SpacingPoints(const stake::Design& d, int area, bool independent) {
+    std::vector<gap::Pt> others;
+    for (auto& f : d.f) if (!independent || f.area == area)
+        for (auto& q : f.pts) others.push_back({q.x, q.z});
+    return others;
+}
+
 inline std::string SpacingWhy(const std::vector<gap::Pt>& others, const std::vector<PlantPoint>& draft, double minGap, double x, double z) {
     double d = 0; char b[160];
     const int i = gap::TooClose(others, minGap, x, z, &d);
+    if (i >= 0 && minGap == kPointTolerance) return "This group already has a point here.";
     if (i >= 0) { snprintf(b, sizeof b, "%.2f m from an existing stick: the game needs %.2f m between sticks.", d, minGap); return b; }
     for (auto& q : draft) {
         const double dd = std::hypot(q.x - x, q.z - z);
+        if (dd < minGap && minGap == kPointTolerance) return "You already placed a point here.";
         if (dd < minGap) { snprintf(b, sizeof b, "%.2f m from a point you already placed: sticks need %.2f m between them.", dd, minGap); return b; }
     }
     return "";
@@ -201,11 +212,12 @@ inline std::string RoadPointWhy(const std::vector<gap::Pt>& others, const std::v
     return w.empty() ? SpacingWhy(others, draft, minGap, x, z) : w;
 }
 // the finished road: at least two sticks, all apart by the gap, within capacity
-inline Built BuildRoad(const std::vector<PlantPoint>& pts, size_t existing, double minGap, const std::vector<gap::Pt>& others = {}) {
+inline Built BuildRoad(const std::vector<PlantPoint>& pts, size_t existing, double minGap, const std::vector<gap::Pt>& others = {}, bool independent = false) {
+    if (independent) minGap = kPointTolerance;
     Built r; r.pts = pts;
     if (existing == 0 && pts.size() < 2) { r.why = "A road needs at least 2 points."; return r; }
     if (pts.empty()) { r.why = "Nothing to plant."; return r; }
-    if (!CapacityWhy(existing, pts.size(), 0).empty()) { r.why = CapacityWhy(existing, pts.size(), 0); return r; }
+    if (!independent && !CapacityWhy(existing, pts.size(), 0).empty()) { r.why = CapacityWhy(existing, pts.size(), 0); return r; }
     for (size_t i = 0; i < pts.size(); i++) {
         if (!std::isfinite(pts[i].x) || !std::isfinite(pts[i].z) || !std::isfinite(pts[i].y)) { r.why = "A point has no height."; return r; }
         std::vector<PlantPoint> before(pts.begin(), pts.begin() + std::ptrdiff_t(i));
@@ -238,14 +250,15 @@ inline std::vector<PlantPoint> RoadLine(const stake::Feature& f) {
 
 // a point inserted on the segment of the line nearest (x, z): the line gets it after point `seg`; returns the new
 // index, -1 (with *why) when it would sit too close to a neighbour or the line is too short
-inline int InsertOnLine(std::vector<PlantPoint>* line, double x, double z, double minGap, std::string* why = nullptr, size_t existing = 0) {
+inline int InsertOnLine(std::vector<PlantPoint>* line, double x, double z, double minGap, std::string* why = nullptr, size_t existing = 0, bool independent = false) {
+    if (independent) minGap = kPointTolerance;
     if (line->size() < 2) { if (why) *why = "Nothing to insert into yet."; return -1; }
     const OnLine o = NearestOnLine(*line, x, z);
     if (o.seg < 0) { if (why) *why = "Nothing to insert into."; return -1; }
-    const std::string cap = CapacityWhy(existing, line->size());
+    const std::string cap = independent ? std::string() : CapacityWhy(existing, line->size());
     if (!cap.empty()) { if (why) *why = cap; return -1; }
     for (auto& q : *line) if (std::hypot(q.x - o.x, q.z - o.z) < minGap) {
-        if (why) *why = "That is within the gap of a stick on the road: pick a spot further along the segment.";
+        if (why) *why = independent ? "There is already a point here." : "That is within the gap of a stick on the road: pick a spot further along the segment.";
         return -1;
     }
     line->insert(line->begin() + o.seg + 1, PlantPoint{o.x, o.z, o.y});
@@ -365,10 +378,11 @@ inline double PadHeightAt(const PadElev& e, double x, double z, bool* ok) {
 // the sticks of a pad from its boundary points (2-click rectangles come through PadRect first): heights set by the
 // elevation mode; refused when under 3 points, a side crosses another, two points are within the gap, a point is within
 // the gap of an existing stick, there is no design under a corner (offset mode), or the colour would be over 256.
-inline Built BuildPad(std::vector<PlantPoint> pts, const PadElev& e, double minGap, const std::vector<gap::Pt>& others = {}) {
+inline Built BuildPad(std::vector<PlantPoint> pts, const PadElev& e, double minGap, const std::vector<gap::Pt>& others = {}, bool independent = false) {
+    if (independent) minGap = kPointTolerance;
     Built r;
     if (pts.size() < 3) { r.why = "A pad needs at least 3 corners."; return r; }
-    if (!CapacityWhy(0, pts.size(), 0).empty()) { r.why = CapacityWhy(0, pts.size(), 0); return r; }
+    if (!independent && !CapacityWhy(0, pts.size(), 0).empty()) { r.why = CapacityWhy(0, pts.size(), 0); return r; }
     for (size_t i = 0; i < pts.size(); i++) {
         bool ok = true;
         pts[i].y = PadHeightAt(e, pts[i].x, pts[i].z, &ok);
@@ -381,7 +395,7 @@ inline Built BuildPad(std::vector<PlantPoint> pts, const PadElev& e, double minG
     if (SelfCrossing(pts)) { r.why = "The pad's sides cross each other: redraw the boundary without a twist."; return r; }
     r.area = PolyArea(pts);
     if (r.area < 1e-6) { r.why = "The corners are in a line: the pad has no area."; return r; }
-    if (!IsConvex(pts)) r.note = "The game shapes a pad from the convex hull of its sticks: the dents in this outline will be filled.";
+    if (!IsConvex(pts)) r.note = independent ? "This preview fills dents in the pad boundary." : "The game shapes a pad from the convex hull of its sticks: the dents in this outline will be filled.";
     r.ok = true; r.pts = std::move(pts);
     return r;
 }
@@ -444,6 +458,7 @@ struct SnapCtx {
     bool enabled = true;                                 // false: the snaps are off (Alt held): only the free point
     unsigned hidden = 0;                                 // colours (bit = area) hidden on the map: no snaps onto them (the gap still counts them)
     GroundFn ground;
+    bool independent = false;
 };
 
 inline double Weight(SnapKind k) {                       // metres added to the distance: a point beats a line at the same distance
@@ -470,15 +485,16 @@ inline std::string StickLabel(const stake::Feature& f, size_t i) { return f.name
 // reach it. Invalid ones stay in the list with the reason (the player sees why a join is refused before planting).
 inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double cz) {
     std::vector<SnapCandidate> out;
-    std::vector<gap::Pt> others; std::vector<int> otherArea;
-    if (c.design) for (auto& f : c.design->f) for (auto& q : f.pts) { others.push_back({q.x, q.z}); otherArea.push_back(f.area); }
+    const auto others = c.design ? SpacingPoints(*c.design, c.colour, c.independent) : std::vector<gap::Pt>();
+    const double minGap = c.independent ? kPointTolerance : c.minGap;
+    const double snapOffset = c.independent ? 0 : minGap + gap::kMargin;
     const std::vector<PlantPoint> none;
     const std::vector<PlantPoint>& draft = c.draft ? *c.draft : none;
     auto groundAt = [&](double x, double z) { double g = kNaN; if (c.ground) { double v; if (c.ground(x, z, &v) && std::isfinite(v)) g = v; } return g; };
     auto add = [&](SnapKind k, double x, double z, double y, double ang, int area, const std::string& label, bool nudged = false) {
         SnapCandidate s; s.kind = k; s.x = x; s.z = z; s.y = y; s.angleDeg = ang; s.area = area; s.label = label; s.nudged = nudged;
         s.dist = std::hypot(x - cx, z - cz); s.score = s.dist + Weight(k);
-        if (k != SnapKind::Free && s.dist > c.reach + (nudged ? c.minGap + 0.1 : 0)) return;
+        if (k != SnapKind::Free && s.dist > c.reach + (nudged ? minGap + 0.1 : 0)) return;
         if (!std::isfinite(s.y)) s.y = groundAt(x, z);
         out.push_back(std::move(s));
     };
@@ -490,7 +506,7 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
             // sticks and road ends
             for (size_t i = 0; i < n; i++) {
                 const stake::P& q = f.pts[i];
-                if (std::hypot(q.x - cx, q.z - cz) > c.reach + c.minGap + 0.1) continue;
+                if (std::hypot(q.x - cx, q.z - cz) > c.reach + minGap + 0.1) continue;
                 const bool end = !f.pad && !f.closed && (i == 0 || i + 1 == n);   // a loop road has no ends
                 double ang = kNaN;
                 if (!f.pad && n >= 2 && c.haveFrom) {
@@ -499,11 +515,11 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
                     const double rx = f.pts[next].x - f.pts[k].x, rz = f.pts[next].z - f.pts[k].z;
                     ang = LineAngle(q.x - c.from.x, q.z - c.from.z, rx, rz);
                 }
-                // the target keeps the gap: a point beside the stick, towards the cursor
+                // Only game stakes offset the target towards the cursor.
                 double ux = cx - q.x, uz = cz - q.z, l = std::hypot(ux, uz);
                 if (l < 1e-6) { ux = 1; uz = 0; l = 1; }
-                const double r = c.minGap + gap::kMargin;
-                add(end ? SnapKind::Endpoint : SnapKind::Stick, q.x + ux / l * r, q.z + uz / l * r, q.y, ang, f.area, detail::StickLabel(f, i), true);
+                const double r = snapOffset;
+                add(end ? SnapKind::Endpoint : SnapKind::Stick, q.x + ux / l * r, q.z + uz / l * r, q.y, ang, f.area, detail::StickLabel(f, i), !c.independent);
             }
             // segments: midpoint, centreline, edges
             const bool ring = f.pad || (f.closed && n >= 3);             // a pad's outline, a loop road's closing leg
@@ -537,11 +553,11 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
                     // parallel: the previous point's ray along the segment's direction, nearest the cursor
                     const double fmx = (a.x + b.x) / 2 - c.from.x, fmz = (a.z + b.z) / 2 - c.from.z;
                     const double offLine = std::fabs((c.from.x - a.x) * (-sz / l) + (c.from.z - a.z) * (sx / l));   // how far the previous point is off this road's line
-                    if (std::hypot(fmx, fmz) <= c.parallelRange + l / 2 && offLine >= c.minGap) {   // (on its line, a parallel run would lie on the road itself)
+                    if (std::hypot(fmx, fmz) <= c.parallelRange + l / 2 && offLine >= minGap) {   // (on its line, a parallel run would lie on the road itself)
                         for (int sg = -1; sg <= 1; sg += 2) {
                             const double ux = sx / l * sg, uz = sz / l * sg;
                             const double tt = (cx - c.from.x) * ux + (cz - c.from.z) * uz;
-                            if (tt < c.minGap) continue;
+                            if (tt < minGap) continue;
                             const double tx = c.from.x + ux * tt, tz = c.from.z + uz * tt;
                             add(SnapKind::Parallel, tx, tz, groundAt(tx, tz), 0, f.area, name);
                         }
@@ -551,11 +567,11 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
         }
         if (c.aligns) for (auto& al : *c.aligns) for (auto& r : al.rings) {
             if (al.area >= 0 && al.area < 8 && ((c.hidden >> al.area) & 1)) continue;
-            if (std::hypot(r.p.x - cx, r.p.z - cz) > c.reach + c.minGap + 0.1) continue;
+            if (std::hypot(r.p.x - cx, r.p.z - cz) > c.reach + minGap + 0.1) continue;
             double ux = cx - r.p.x, uz = cz - r.p.z, l = std::hypot(ux, uz);
             if (l < 1e-6) { ux = 1; uz = 0; l = 1; }
-            const double rr = c.minGap + gap::kMargin;
-            add(SnapKind::Ring, r.p.x + ux / l * rr, r.p.z + uz / l * rr, r.p.y, kNaN, al.area, al.name + ", ring " + std::to_string(r.num), true);
+            const double rr = snapOffset;
+            add(SnapKind::Ring, r.p.x + ux / l * rr, r.p.z + uz / l * rr, r.p.y, kNaN, al.area, al.name + ", ring " + std::to_string(r.num), !c.independent);
         }
     }
     if (c.enabled && c.grid > 0) {
@@ -573,9 +589,10 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
         if (c.haveFrom) {
             const double len = std::hypot(s.x - c.from.x, s.z - c.from.z);
             if (std::isfinite(s.y) && len > 1e-9) s.gradePct = (s.y - c.from.y) / len * 100.0;
-            if (len < c.minGap) { char b[120]; snprintf(b, sizeof b, "%.2f m from the previous point: sticks need %.2f m between them.", len, c.minGap); bad(b); }
+            if (c.independent && len < minGap) bad("The previous point is already here.");
+            else if (len < minGap) { char b[120]; snprintf(b, sizeof b, "%.2f m from the previous point: sticks need %.2f m between them.", len, minGap); bad(b); }
         }
-        const std::string sw = SpacingWhy(others, draft, c.minGap, s.x, s.z);
+        const std::string sw = SpacingWhy(others, draft, minGap, s.x, s.z);
         if (!sw.empty()) bad(sw);
         if (c.road && c.colour >= 0 && IsTie(s.kind) && s.area == c.colour) bad(std::string("Same colour (") + stake::kStickCol[c.colour & 7] + "): a road cannot tie into itself. Pick another colour or draw this one from its end.");
         if (c.road && c.haveFrom && std::isfinite(s.angleDeg) && (s.kind == SnapKind::Centreline || s.kind == SnapKind::Edge || s.kind == SnapKind::Midpoint) && s.angleDeg < kMinJoinDeg) {
@@ -590,14 +607,14 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
         if (c.maxGradePct > 0 && std::isfinite(s.gradePct) && std::fabs(s.gradePct) > c.maxGradePct) {
             char b[120]; snprintf(b, sizeof b, "Grade %.1f%% is steeper than the %.1f%% limit.", s.gradePct, c.maxGradePct); bad(b);
         }
-        if (c.road) { const std::string cap = CapacityWhy(c.existing, draft.size()); if (!cap.empty()) bad(cap); }
+        if (c.road && !c.independent) { const std::string cap = CapacityWhy(c.existing, draft.size()); if (!cap.empty()) bad(cap); }
     }
     // the same place offered twice (a stick that ends a road and the midpoint of a one-metre segment ...) once
     std::stable_sort(out.begin(), out.end(), [](const SnapCandidate& a, const SnapCandidate& b) { return a.score < b.score; });
     std::vector<SnapCandidate> uniq;
     for (auto& s : out) {
         bool dup = false;
-        for (auto& u : uniq) if (u.kind == s.kind && std::hypot(u.x - s.x, u.z - s.z) < 0.05) { dup = true; break; }
+        for (auto& u : uniq) if (u.kind == s.kind && (!c.independent || u.area == s.area) && std::hypot(u.x - s.x, u.z - s.z) < (c.independent ? kPointTolerance : 0.05)) { dup = true; break; }
         if (!dup) uniq.push_back(std::move(s));
     }
     return uniq;

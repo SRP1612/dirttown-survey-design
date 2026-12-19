@@ -1,0 +1,115 @@
+// Standalone project round trips, validation and projection into the map.
+#include "../src/independent.h"
+#include <cassert>
+#include <cstdio>
+
+using independent::Project;
+static stake::P point(Project& p, double x, double z, double y = 0) {
+    return {x, z, y, 0, p.nextId++};
+}
+static void rejected(const Project& p) {
+    std::string err;
+    assert(!Validate(p, &err) && !err.empty() && Encode(p).empty());
+}
+static void malformed(const std::string& text) {
+    Project before;
+    before.nextId = 77;
+    std::string err;
+    assert(!Decode(text, &before, &err) && !err.empty());
+    assert(before.nextId == 77 && before.features.empty());
+}
+static Project roundTrip(const Project& p) {
+    const auto text = Encode(p);
+    Project q;
+    assert(!text.empty() && Decode(text, &q) && text == Encode(q));
+    return q;
+}
+int main() {
+    {
+        stake::Feature tiny;
+        tiny.pts = {{0,0,1},{.01,0,1},{1,0,1}};
+        auto radius = [](const stake::P&) { return 15.; };
+        assert(align::Build(tiny, 0, radius, 5).pts.size() == 2);
+        const auto path = align::Build(tiny, 0, radius, 5, 2, {}, {}, independent::kTolerance);
+        assert(path.pts.size() == 3 && path.pts[1].x == .01);
+    }
+    Project p;
+    assert(roundTrip(p).features.empty());
+    auto& road = p.features.emplace_back();
+    road.area = 4;
+    road.name = "Black road \"access\" \\ west";
+    road.pts = {point(p, 4, -4, 9.871234567891234), point(p, 0, -10), point(p, 4.005, -4)};
+    road.closed = true;
+    auto& q = road.pts.front();
+    q.r = 12.189346; q.b = 6.31159; q.grade = 5.00023; q.gradeRadius = 45.338;
+    auto& pad = p.features.emplace_back();
+    pad.area = 1; pad.pad = true;
+    pad.pts = {point(p,4,-4,9.871234567891234)};
+    assert(Design(roundTrip(p)).f[1].pts.size() == 1);
+    pad.pts.push_back(point(p,0,-10));
+    assert(Design(roundTrip(p)).f[1].pts.size() == 2);
+    pad.pts.push_back(point(p,15,-10));
+    pad.pts.push_back(point(p,0,10));
+    auto copy = roundTrip(p);
+    const auto& a = copy.features.front().pts.front();
+    assert(a.y == p.features[0].pts.front().y && a.y == copy.features[1].pts.front().y);
+    assert(a.r == 12.189346 && a.b == 6.31159 && a.grade == 5.00023 && a.gradeRadius == 45.338);
+    assert(copy.nextId == p.nextId && copy.features[0].closed && copy.features[0].name == p.features[0].name);
+    const auto d = Design(copy);
+    assert(d.f[0].area == 4 && d.f[0].pts[1].x == 0 && d.f[0].pts[2].x == 4.005);
+    assert(d.f[1].name == "Blue pad" && d.f[1].shapedPad && d.f[1].ring == 3);
+    assert(d.f[1].pts.back().idx == 0 && d.f[1].pts.back().n == 1 && d.f[1].pts.back().id == pad.pts[0].id);
+    assert(!copy.features[1].shapedPad && copy.features[1].pts[0].id == pad.pts[0].id);
+    puts("PASS exact snaps across features, authoring order, double precision and display-only pad shaping");
+
+    Project large;
+    large.features.emplace_back().area = 0;
+    for (int i = 0; i < 600; ++i) large.features[0].pts.push_back(point(large, i * 0.03, 0));
+    assert(roundTrip(large).features.front().pts.size() == 600);
+    copy = p; copy.nextId--; rejected(copy);
+    copy = p; copy.nextId = 0; rejected(copy);
+    copy = p; copy.features[1].pts[0].id = p.features[0].pts[0].id; rejected(copy);
+    copy = p; copy.features[1].closed = true; rejected(copy);
+    copy = p; copy.features[0].pts.resize(2); rejected(copy);
+    copy = p; copy.features[1].area = 4; rejected(copy);
+    copy = p; copy.features[1].area = 8; rejected(copy);
+    copy = p; copy.features[1].pts[0].id = 0; rejected(copy);
+    copy = p; copy.features[1].pts.push_back(point(copy, 4 - 0.000004,-4,100)); rejected(copy);
+    copy = p; copy.features[0].pts[0].z = NAN; rejected(copy);
+    copy = p; copy.features[0].pts[0].b = INFINITY; rejected(copy);
+    copy = p; copy.features[0].pts[0].b = bank::kMaxBankPct;
+    assert(roundTrip(copy).features[0].pts[0].b == bank::kMaxBankPct);
+    copy.features[0].pts[0].b += 0.001; rejected(copy);
+    copy = p; copy.features[0].pts[0].grade = -2; rejected(copy);
+    const auto encoded = Encode(p);
+    malformed(encoded.substr(0, encoded.size()-2));
+    malformed(encoded.substr(0, encoded.size()/2));
+    malformed(encoded + "more");
+    malformed("SDPROJECT 2 1 0 end");
+    malformed("SDPROJECT 1 -1 0 end");
+    malformed("SDPROJECT 1 4294967296 0 end");
+    malformed("SDPROJECT 1 3 1 pad 0 0 1 0 0 \"\" p 1 0 1 2 0 nan -1 -1 end");
+    malformed("SDPROJECT 1 3 1 road 0 0 4294967295 0 0 \"\" end");
+    puts("PASS more than 256 points, stale or duplicate IDs, bad geometry and transactional failures");
+
+    Project strip;
+    auto& mesh = strip.features.emplace_back();
+    mesh.area = 2;
+    mesh.pts = {point(strip, 0, 0),point(strip, 5, 0),point(strip, 8, 1),
+                point(strip, 7, 3),point(strip, 5, 2),point(strip, 0, 2)};
+    assert(road_strip::Mesh(&mesh, nullptr));
+    for (size_t ring : {mesh.pts.size(), size_t(0)}) {
+        mesh.ring = ring;
+        const auto shown = Design(roundTrip(strip));
+        assert(shown.f[0].ring == ring && shown.f[0].tri == mesh.tri && shown.f[0].shapedPad);
+        double y;
+        assert(!stake::PadTop(shown.f[0], 3, 2.2, &y));
+    }
+    auto text = Encode(strip);
+    text.replace(text.find("t 0 1 4"), 7, "t 0 1 99999");
+    malformed(text);
+    copy = strip; copy.features[0].tri[0][2] = 2; rejected(copy);
+    copy = strip; copy.features[0].ring = 3; rejected(copy);
+    copy = strip; copy.features[0].pts[4].z = -1; rejected(copy);
+    puts("PASS explicit strip perimeter, concavity, neighbouring faces and bad indices");
+}

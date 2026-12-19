@@ -47,13 +47,14 @@ inline double Lerp(double a, double b, double f) { return a + (b - a) * f; }
 
 // radius(stick): the radius the player chose for that PI (or the default); spacing: metres between rings on arcs
 inline Alignment Build(const stake::Feature& ft, size_t feature, const std::function<double(const stake::P&)>& radius,
-                       double spacing, double minR = 2, const Tie& tieS = Tie(), const Tie& tieE = Tie()) {
+                       double spacing, double minR = 2, const Tie& tieS = Tie(), const Tie& tieE = Tie(),
+                       double pointTolerance = 0.05) {
     Alignment a; a.area = ft.area; a.feature = feature; a.name = ft.name;
     const char tag = ft.name.empty() ? '?' : ft.name[0];
     std::vector<stake::P> p(ft.pts);
     // the road in its given order: the game's link order for live sticks (stakeout.h GameRoadOrder), file order otherwise
     for (auto& q : p) {
-        if (!a.pts.empty() && std::hypot(q.x - a.pts.back().x, q.z - a.pts.back().z) < 0.05) {
+        if (!a.pts.empty() && std::hypot(q.x - a.pts.back().x, q.z - a.pts.back().z) < pointTolerance) {
             char w[96]; snprintf(w, sizeof w, "%c%d and %c%d are on the same spot: move one", tag, a.pts.back().n, tag, q.n);
             a.warn.push_back(w);
             continue;
@@ -62,7 +63,7 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
     }
     // a loop: open it at a seam on its longest leg, so every stick is a bend. The seam sits where the two curves at
     // that leg's ends leave the leg between them (their tangents as wanted, else shared in proportion).
-    if (ft.closed && a.pts.size() >= 3 && std::hypot(a.pts.back().x - a.pts.front().x, a.pts.back().z - a.pts.front().z) < 0.05) {
+    if (ft.closed && a.pts.size() >= 3 && std::hypot(a.pts.back().x - a.pts.front().x, a.pts.back().z - a.pts.front().z) < pointTolerance) {
         char w[96]; snprintf(w, sizeof w, "%c%d and %c%d are on the same spot: move one", tag, a.pts.back().n, tag, a.pts.front().n);
         a.warn.push_back(w); a.pts.pop_back();
     }

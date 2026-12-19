@@ -275,6 +275,26 @@ static void TestSnaps() {
     v = FindSnaps(c, 22, -7);
     s = Find(v, SnapKind::Ring);
     CHECK(s && s->valid && Near(s->y, 10.5) && s->label.find("ring 1") != std::string::npos);
+    {   // S&D points copy exact XYZ across colours, even at the game stick limit.
+        SnapCtx own = c; own.independent = true; own.existing = kMaxSticks;
+        auto snaps = FindSnaps(own, 41, 0.5);
+        const auto* hit = Find(snaps, SnapKind::Endpoint);
+        CHECK(hit && hit->valid && !hit->nudged && hit->x == 40 && hit->z == 0 && hit->y == 12);
+        snaps = FindSnaps(own, 22, -7);
+        hit = Find(snaps, SnapKind::Ring);
+        CHECK(hit && hit->valid && !hit->nudged && hit->x == 22 && hit->z == -8 && hit->y == 10.5);
+        own.road = false;
+        snaps = FindSnaps(own, 20.3, 1);
+        hit = Find(snaps, SnapKind::Stick);
+        CHECK(hit && hit->valid && !hit->nudged && hit->x == 20 && hit->z == 0 && hit->y == 11);
+        CHECK(FindSnaps(own, 20, 0).back().valid);
+        own.colour = 0;
+        CHECK(!FindSnaps(own, 20, 0).back().valid);
+        const auto others = SpacingPoints(d, 2, true);
+        CHECK(BuildRoad({{40,0,12},{40.1,0,12}}, kMaxSticks, 0.5, others, true).ok);
+        CHECK(!BuildRoad({{40,0,12},{40,0,11}}, 0, 0.5, others, true).ok);
+        CHECK(BuildPad({{40,0,12},{40.1,0,12},{40,3,12}}, {}, 0.5, others, true).ok);
+    }
     c.aligns = nullptr;
     // perpendicular from the previous point, and the grid
     c.haveFrom = true; c.from = {12, 10, 8};

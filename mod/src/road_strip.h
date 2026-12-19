@@ -1,0 +1,142 @@
+// road_strip.h - an open road as a pad with an explicit, possibly concave perimeter.
+// Only adjacent cross-sections share triangles. Do not pass this pad through ShapePad.
+#pragma once
+#include "bake.h"
+#include <limits>
+
+namespace road_strip {
+
+inline double Turn(const stake::P& a, const stake::P& b, const stake::P& c) {
+    return (b.x-a.x)*(c.z-a.z) - (b.z-a.z)*(c.x-a.x);
+}
+
+// Crossing, touching or overlapping non-neighbouring edges would give a point
+// multiple possible elevations. Sweep boxes along the longer map dimension.
+inline bool SelfIntersects(const std::vector<stake::P>& p) {
+    if (p.empty()) return false;
+    auto [west,east] = std::minmax_element(p.begin(), p.end(), [](const auto& a, const auto& b) { return a.x < b.x; });
+    auto [north,south] = std::minmax_element(p.begin(), p.end(), [](const auto& a, const auto& b) { return a.z < b.z; });
+    const bool alongX = east->x - west->x >= south->z - north->z;
+    auto axis = [alongX](const auto& v) { return alongX ? v.x : v.z; };
+    auto other = [alongX](const auto& v) { return alongX ? v.z : v.x; };
+    struct Edge { size_t i, j; double lo, hi; };
+    std::vector<Edge> edges;
+    edges.reserve(p.size());
+    for (size_t i = 0; i < p.size(); ++i) {
+        const size_t j = (i+1) % p.size();
+        edges.push_back({i, j, std::min(axis(p[i]), axis(p[j])), std::max(axis(p[i]), axis(p[j]))});
+    }
+    std::sort(edges.begin(), edges.end(), [](const Edge& a, const Edge& b) { return a.lo < b.lo; });
+    auto side = [](double t) { return (t > 1e-9) - (t < -1e-9); };
+    for (size_t i = 0; i < edges.size(); ++i) {
+        const auto& u = edges[i];
+        const auto &a = p[u.i], &b = p[u.j];
+        for (size_t j = i+1; j < edges.size() && edges[j].lo <= u.hi + 1e-9; ++j) {
+            const auto& v = edges[j];
+            if (u.i == v.j || u.j == v.i) continue;
+            const auto &c = p[v.i], &d = p[v.j];
+            if (std::min(other(a),other(b)) > std::max(other(c),other(d)) + 1e-9 ||
+                std::min(other(c),other(d)) > std::max(other(a),other(b)) + 1e-9) continue;
+            if (side(Turn(a,b,c))*side(Turn(a,b,d)) <= 0 &&
+                side(Turn(c,d,a))*side(Turn(c,d,b)) <= 0) return true;
+        }
+    }
+    return false;
+}
+
+// Right edge in increasing station order, then left edge in reverse. This
+// ordering alone is enough to reconstruct the triangles after project reload.
+inline bool Mesh(stake::Feature* pad, std::string* error) {
+    auto fail = [&](const char* why) { if (error) *error = why; return false; };
+    if (!pad || pad->pts.size() < 4 || pad->pts.size()%2 ||
+        pad->pts.size() > size_t((std::numeric_limits<int>::max)()))
+        return fail("A road strip needs at least two complete pairs of points");
+    const auto& p = pad->pts;
+    for (const auto& q : p)
+        if (!std::isfinite(q.x) || !std::isfinite(q.z) || !std::isfinite(q.y))
+            return fail("Invalid road edge coordinate");
+    const int n = int(p.size());
+    std::vector<std::array<int,3>> triangles;
+    triangles.reserve(n-2);
+    for (int i = 0; i+1 < n/2; ++i) {
+        const int a = i, b = i+1, c = n-2-i, d = n-1-i;
+        // Each quad must face forward on both sides, including at mitres.
+        if (!(Turn(p[a],p[b],p[c]) > 1e-9 && Turn(p[b],p[c],p[d]) > 1e-9 &&
+              Turn(p[c],p[d],p[a]) > 1e-9 && Turn(p[d],p[a],p[b]) > 1e-9))
+            return fail("Road edges fold or collapse. Reduce the width or increase the turn radius");
+        triangles.push_back({a,b,c});
+        triangles.push_back({a,c,d});
+    }
+    if (SelfIntersects(p)) return fail("Road strip intersects itself");
+    pad->pad = pad->shapedPad = true;
+    pad->ring = p.size();
+    pad->tri = std::move(triangles);
+    pad->cut.clear();
+    pad->trimmedTop = {};
+    pad->padEdgeLimit = 0;
+    if (error) error->clear();
+    return true;
+}
+
+// Geometry only. The caller assigns the project area, name and stable IDs.
+// Failed builds leave the destination unchanged.
+inline bool Build(const bank::Surface& s, double width, stake::Feature* out, std::string* error) {
+    auto fail = [&](const char* why) { if (error) *error = why; return false; };
+    if (!out || s.closed || s.el.empty()) return fail("Select an open road for the strip");
+    const double lo = s.roadStart, hi = s.roadEnd == 0 ? s.total : s.roadEnd;
+    if (!std::isfinite(s.total) || !(lo >= 0 && lo < hi && hi <= s.total))
+        return fail("Invalid road extent");
+    if (!std::isfinite(width) || width <= 0) return fail("Invalid road width");
+    double prev = -1;
+    for (auto [at,w] : s.widths) {
+        if (!(at >= 0 && at <= s.total && at > prev && w > 0 && std::isfinite(w)))
+            return fail("Invalid road width transition");
+        prev = at;
+    }
+    // Reuse the bank/runoff sampler. Restore exact control stations even
+    // when the native baker's spacing margin would discard a close pair.
+    auto stations = bake::Stations(s, width, lo, hi, 0);
+    auto add = [&](double at) { if (at >= lo && at <= hi) stations.push_back(at); };
+    add(lo); add(hi);
+    for (const auto& e : s.el) add(e.s0);
+    for (const auto& w : s.widths) add(w.first);
+    for (const auto& c : s.cv) {
+        add(c.sPC); add(c.sPT);
+        if (c.e > 0) { add(c.sLevelIn); add(c.sFullIn); add(c.sFullOut); add(c.sLevelOut); }
+    }
+    // Chord error along each half of a parabolic grade transition <= 4 mm.
+    for (const auto& g : s.grades) {
+        const double count = std::ceil(std::sqrt(std::abs(g.change) * g.half / .064));
+        if (!(g.half > 0 && count >= 1 && count < 1e6)) return fail("Invalid vertical curve");
+        for (int i = -int(count); i <= int(count); ++i) add(g.station + g.half * i / count);
+    }
+    std::sort(stations.begin(), stations.end());
+    size_t kept = 0;
+    for (double at : stations)
+        if (!kept || at - stations[kept-1] > 1e-8) stations[kept++] = at;
+    stations.resize(kept);
+    stations.back() = hi;
+
+    stake::Feature pad;
+    pad.pts.resize(2 * stations.size());
+    for (size_t i = 0; i < stations.size(); ++i) {
+        bank::Edge l, r;
+        if (!bake::EdgePair(s, stations[i], width/2, &l, &r)) return fail("Cannot sample road edges");
+        // A mitre in the native baker uses the unsmoothed grade-break height.
+        // Keep its plan shape but centre both heights on the designed profile.
+        if (!s.grades.empty()) {
+            double x, z, y, tx, tz;
+            if (!bank::At(s, stations[i], &x, &z, &y, &tx, &tz)) return fail("Cannot sample road profile");
+            const double rise = (l.y - r.y)/2;
+            l.y = y + rise;
+            r.y = y - rise;
+        }
+        pad.pts[i] = {r.x, r.z, r.y};
+        pad.pts[pad.pts.size()-1-i] = {l.x, l.z, l.y};
+    }
+    if (!Mesh(&pad, error)) return false;
+    *out = std::move(pad);
+    return true;
+}
+
+} // namespace road_strip

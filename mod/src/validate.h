@@ -50,6 +50,7 @@ struct Settings {
     double bankAdvisoryPct = kBankAdvisory;               // a bend banked over this % = advisory; 0 or less = not checked
     double vehicleMinRadius = 0;                          // turn::MinRadius of the design vehicle; 0 = turns on the spot
     std::string vehicleName;
+    bool independent = false;
 };
 
 struct Input {
@@ -133,6 +134,7 @@ inline Report Check(const Input& in) {
     int used = 0;
     for (int a = 0; a < kColours; a++) {
         if (count[a]) used++;
+        if (s.independent) continue;
         if (count[a] > kMaxSticks) { snprintf(b, sizeof b, "%s has %zu sticks; the game holds %zu a colour.", Colour(a), count[a], kMaxSticks); out.Add(Severity::Error, "capacity", b, {}); }
         else if (count[a] == kMaxSticks) { snprintf(b, sizeof b, "%s is full (%zu sticks): no more can be planted.", Colour(a), kMaxSticks); out.Add(Severity::Advisory, "capacity-full", b, {}); }
     }
@@ -142,7 +144,7 @@ inline Report Check(const Input& in) {
     struct S { const stake::Feature* f; const stake::P* p; };
     std::vector<S> all;
     for (auto& f : d.f) for (auto& p : f.pts) all.push_back({&f, &p});
-    if (s.minGap > 0) {
+    if (!s.independent && s.minGap > 0) {
         std::vector<size_t> ord(all.size());
         for (size_t i = 0; i < ord.size(); i++) ord[i] = i;
         std::sort(ord.begin(), ord.end(), [&](size_t a, size_t c) { return all[a].p->x < all[c].p->x; });

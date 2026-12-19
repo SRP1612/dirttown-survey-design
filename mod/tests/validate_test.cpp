@@ -39,6 +39,11 @@ int main() {
         f.pts.push_back(P(300, 0, 10, 257, 2000)); d.f[0] = f;
         r = validate::Check(In(d));
         CHECK(NCode(r, "capacity") == 1 && Find(r, "capacity")->severity == Severity::Error);
+        d.f.push_back(Road(4, {P(0, 0, 10, 1, 4), P(1, 0, 10, 2, 5)}));
+        auto project = In(d);
+        project.settings.independent = true;
+        r = validate::Check(project);
+        CHECK(!NCode(r, "capacity") && !NCode(r, "gap"));
         stake::Design e; for (int a = 0; a < 8; a++) e.f.push_back(Road(a, {P(0, a * 10, 10, 1, 50u + a), P(10, a * 10, 10, 2, 60u + a)}));
         r = validate::Check(In(e)); CHECK(NCode(r, "colours-full") == 1);
         stake::Design bad; bad.f.push_back(Road(9, {P(0, 0, 0, 1, 1), P(5, 0, 0, 2, 2)}));

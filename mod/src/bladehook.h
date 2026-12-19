@@ -152,13 +152,13 @@ struct Control {
         owned = false;
         ResetTelemetry();
     }
-    bool Seat(uintptr_t s, uintptr_t m) {
+    bool Seat(uintptr_t s, uintptr_t m, bool resetHold = true) {
         if (site == s && machine == m) return false;
         trial::heldMachine = 0;
         *this = {s, m};
         ResetTelemetry();
         g_controlledMachine = m;
-        if (m && toggleGrade && Vehicle(s) == m && Holding(m)) toggleGrade(s);
+        if (resetHold && m && toggleGrade && Vehicle(s) == m && Holding(m)) toggleGrade(s);
         return true;
     }
     void Request(uint64_t now) {

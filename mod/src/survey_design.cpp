@@ -29,6 +29,7 @@
 #include "colour_locks.h"
 #include "design_names.h"
 #include "bake.h"
+#include "independent_edit.h"
 #include "edgesnap.h"
 #include "datadir.h"
 #include "undo.h"
@@ -573,6 +574,9 @@ static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
 static bool g_fromSticks = false, g_live = false; static uint64_t g_liveSig = 0;
 static ULONGLONG g_stickSearchAt = 0;                      // LiveSticks' last search; ResetDesign clears it
 static uintptr_t g_areas = 0;                               // the game's 8 stick areas (see LiveSticks)
+static bool g_independent = false, g_projectLoaded = false;
+static independent::Editor g_editor;
+static std::string g_projectPath;
 static std::shared_ptr<const trial::Run> g_trial;  // main thread, retained with tracking off
 static stake::Design g_design; static std::string g_designPath; static FILETIME g_designTime = {};
 static bool g_curves = true; static double g_curveSpacing = 5, g_curveR = 15;   // road alignments (settings)
@@ -588,10 +592,11 @@ static ULONGLONG g_pruneAt = 0;                               // a save's radii 
 static double g_bankPct = 0, g_bankRunoff = 20, g_bankTan = 1, g_roadWidth = 6;
 static bank::RoadWidths g_roadWidths;
 static double SegmentWidth(int area, uint32_t a, uint32_t b, double fallback) {
+    if (g_independent) return fallback;
     return bank::LegWidth(g_roadWidths, area, a, b, fallback);
 }
 static double DefaultWidth(const stake::Feature& road) {
-    return bank::RoadDefaultWidth(g_roadWidths, road, g_roadWidth);
+    return g_independent ? g_roadWidth : bank::RoadDefaultWidth(g_roadWidths, road, g_roadWidth);
 }
 static bool RemapRoadWidths(int area, uint32_t oldId, uint32_t newId) {
     if (oldId == newId) return false;
@@ -643,15 +648,15 @@ static uint64_t BendKey(int area, size_t fi, const stake::P& q) {
     return (hi << 32) | (q.id ? q.id : uint32_t(q.idx >= 0 ? q.idx + 1 : q.n));
 }
 // a bend's radius when not the default: the one chosen here, else a share file's (design file); 0 = the default
-static double ChosenR(int area, size_t fi, const stake::P& q) { auto it = g_radius.find(BendKey(area, fi, q)); return it != g_radius.end() ? it->second : q.r; }
+static double ChosenR(int area, size_t fi, const stake::P& q) { if (g_independent) return q.r; auto it = g_radius.find(BendKey(area, fi, q)); return it != g_radius.end() ? it->second : q.r; }
 // a bend's bank in % when the player set it (here, or a share file's for a design file); -1 = not set
-static double ChosenBank(int area, size_t fi, const stake::P& q) { auto it = g_bankE.find(BendKey(area, fi, q)); return it != g_bankE.end() ? it->second : q.b; }
+static double ChosenBank(int area, size_t fi, const stake::P& q) { if (g_independent) return q.b; auto it = g_bankE.find(BendKey(area, fi, q)); return it != g_bankE.end() ? it->second : q.b; }
 // a bend's bank in %: the player's (Ctrl+Num9 / Ctrl+Num3: "set"), else from the design speed and its radius R
 // ("auto"), else the "bank percent" setting ("default"). how (may be null): 0 default, 1 auto, 2 set
 enum { kBankDefault = 0, kBankAuto = 1, kBankSet = 2 };
 static double BendBank(int area, size_t fi, const stake::P& q, double R, int* how = nullptr) {
     auto it = g_bankE.find(BendKey(area, fi, q));
-    if (it != g_bankE.end()) { if (how) *how = kBankSet; return it->second; }
+    if (!g_independent && it != g_bankE.end()) { if (how) *how = kBankSet; return it->second; }
     if (q.b >= 0) { if (how) *how = kBankSet; return q.b; }  // a share file's (design file)
     if (g_speed > 0) { if (how) *how = kBankAuto; return bank::AutoPct(g_speed, R, g_eMax); }
     if (how) *how = kBankDefault;
@@ -760,12 +765,12 @@ static align::Tie AnchorTie(size_t self, int area, uint32_t anchorId, const stak
     return best;
 }
 static void BuildAlignments() {
-    if (g_trial) {
+    if (g_trial && !g_independent) {
         g_align = {trial::Alignment(g_design.f.front())};
         g_bank = {g_trial->road};
         return;
     }
-    if (!g_pruneAt) {   // a loop's order as built is the one kept for the save; not while a load settles (loop::Sync)
+    if (!g_independent && !g_pruneAt) {   // a loop's order as built is the one kept for the save; not while a load settles (loop::Sync)
         bool changed = false;
         for (auto& ft : g_design.f) {
             if (!ft.closed || ft.area < 0 || ft.area > 7 || !g_loops.on[ft.area]) continue;
@@ -803,11 +808,18 @@ static void BuildAlignments() {
     std::vector<align::Alignment> base;
     for (size_t i = 0; i < g_design.f.size(); i++) {
         const auto& ft = g_design.f[i];
-        if (!ft.pad && !ft.unlinked && ft.pts.size() >= 3) base.push_back(align::Build(ft, i, radiusFor(ft.area, i), g_curveSpacing));
+        if (!g_independent && !ft.pad && !ft.unlinked && ft.pts.size() >= 3) base.push_back(align::Build(ft, i, radiusFor(ft.area, i), g_curveSpacing));
     }
     for (size_t i = 0; i < g_design.f.size(); i++) {
         const auto& ft = g_design.f[i];
         if (ft.pad || ft.unlinked) continue;
+        if (g_independent) {
+            // The authored order is authoritative. Coincidence with a different
+            // feature never requests an implicit tangent or a grade tie.
+            if (ft.pts.size() >= 2)
+                g_align.push_back(align::Build(ft, i, radiusFor(ft.area, i), g_curveSpacing, 2, {}, {}, independent::kTolerance));
+            continue;
+        }
         if (ft.closed) {
             if (ft.pts.size() >= 3) g_align.push_back(align::Build(ft, i, radiusFor(ft.area, i), g_curveSpacing));
             continue;
@@ -903,7 +915,7 @@ static uint64_t GeomSig() {
         mixi(ft.name.size()); mixb(ft.name.data(), ft.name.size());
         mixi(ft.pad); mixi(ft.closed); mixi(uint64_t(int64_t(ft.area))); mixi(uint64_t(int64_t(ft.chain)));
         mixi(ft.tieStartId); mixi(ft.tieEndId); mixi(ft.unlinked); mixi(ft.ring); mixi(ft.pts.size()); mixi(ft.tri.size());
-        for (auto& q : ft.pts) { mixd(q.x); mixd(q.z); mixd(q.y); mixi(uint64_t(int64_t(q.n))); mixi(q.id); mixd(q.r); mixd(q.b); }
+        for (auto& q : ft.pts) { mixd(q.x); mixd(q.z); mixd(q.y); mixi(uint64_t(int64_t(q.n))); mixi(q.id); mixd(q.r); mixd(q.b); mixd(q.grade); mixd(q.gradeRadius); }
         for (auto& t : ft.tri) mixb(t.data(), sizeof t);
         mixi(ft.cut.size());
     }
@@ -920,6 +932,16 @@ static uint64_t GeomSig() {
     mixi(g_gradeM.size()); for (auto& [k, v] : g_gradeM) { mixi(k); mixd(v); }
     mixi(g_gradeRadiusM.size()); for (auto& [k, v] : g_gradeRadiusM) { mixi(k); mixd(v); }
     return h;
+}
+static void RefreshGeometry() {
+    static uint64_t signature = 0;
+    const auto current = GeomSig();
+    if (g_projSig && current == signature) return;
+    BuildAlignments();
+    BuildProjection();
+    signature = current;
+    ++g_geomRev;
+    if (evidence::Enabled()) session::window.rebuilds++;
 }
 // the proposed height of feature f at (x, z): a curved road's banked surface, else the game's own (live sticks)
 static bool ProposedHeight(size_t f, double x, double z, double* y);
@@ -951,7 +973,7 @@ static void SetGradeChoice(uint64_t key, bank::GradeChoice choice) {
 static bank::GradeOverride GradeOverrides(const align::Alignment& al) {
     return [&al](size_t i) {
         const auto key = BendKey(al.area, al.feature, al.bends[i].pi);
-        if (al.area < 0 && !g_gradeM.count(key) && !g_gradeRadiusM.count(key))
+        if (g_independent || (al.area < 0 && !g_gradeM.count(key) && !g_gradeRadiusM.count(key)))
             return bank::GradeChoice{al.bends[i].pi.grade, al.bends[i].pi.gradeRadius};
         return bank::GradeChoice{GradeSetting(key), GradeRadiusSetting(key)};
     };
@@ -962,6 +984,15 @@ static void PublishBlade() {
     static int s_wasPads = 0; static bool s_toldPadBuild = false;
     const int wasN = g_followN, wasPads = s_wasPads;          // the curved colours / trimmed pads in the published snapshot
     g_followState = kFollowOff; g_followN = 0; g_trimPads = 0;
+    if (g_independent && !g_follow && g_trial) g_trial.reset();
+    if (g_independent && !g_trial) {
+        trial::active.store(nullptr);
+        if (s_have) blade::Publish(nullptr);
+        blade::g_on = blade::g_stdTracking = false;
+        s_have = false;
+        s_wasPads = 0;
+        return;
+    }
     if (g_trial) {
         if (s_have) blade::Publish(nullptr);
         s_have = false;
@@ -1082,12 +1113,12 @@ static bool g_footFollow = g_follow;
 static void CheckSeat(uintptr_t site) {
     auto& c = blade::control;
     const uintptr_t m = blade::Vehicle(site);
-    if (c.Seat(site, m)) {
+    if (c.Seat(site, m, !g_independent)) {
         if (g_trial) {
             trial::active.store(nullptr);
             trial::lost = true;
         }
-        g_follow = !m && g_footFollow;
+        g_follow = !g_independent && !m && g_footFollow;
         blade::g_stdTracking = false;
     } else if (g_trial && g_follow && trial::lost) {
         c.Release();
@@ -1102,13 +1133,39 @@ static void CheckSeat(uintptr_t site) {
     }
 }
 
+static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
+static const bank::Surface* ProjectRoad();
 static void ToggleFollow() {
     CheckSeat(g_site);
     auto& c = blade::control;
+    if (g_independent && !g_follow) {
+        if (!c.machine || !trial::Supported() || !trial::Empty(g_site)) {
+            Say("S&D tracking requires a dozer on build 25c7 and empty game stake groups");
+            return;
+        }
+        const auto* road = ProjectRoad();
+        if (!road) { Say("Select an S&D road with at least two points and enable curves"); return; }
+        if (!blade::Install(ml, MOD) || !blade::toggleGrade || !blade::readHooked ||
+            !blade::g_nearHooked[1] || !blade::g_hooked[0] || !blade::g_hooked[5]) {
+            Say("S&D grade hooks unavailable");
+            return;
+        }
+        trial::Run run{g_site, c.machine, *road};
+        run.road.halfWidth = g_roadWidth / 2;
+        trial::Edge edge{};
+        trial::Errors errors{};
+        if (!trial::Pose(c.machine, &edge) || !trial::Sample(run.road, edge, 0, &errors)) {
+            Say("Centre the full blade inside the selected S&D road first");
+            return;
+        }
+        g_trial = std::make_shared<trial::Run>(std::move(run));
+        trial::captures = 0; trial::refreshes = 0; trial::samples = 0;
+    }
     if (g_trial && !g_follow) {
         int pick = -2;
         if (!c.machine || c.machine != g_trial->machine || blade::Holding(c.machine) ||
             !dtg::Rd(c.machine + 0x5DC, &pick) || pick != -1 || !trial::Empty(g_site)) {
+            if (g_independent) g_trial.reset();
             Say("Zero stakes: release Hold grade, select Nearest and keep all stake groups empty");
             return;
         }
@@ -1424,6 +1481,7 @@ static bool Guest() {
 static bool g_importBusy = false;                         // a shared design being planted: no other edits till it ends
 static bool g_clearBusy = false;                          // CLEAR ALL pulling sticks over frames: likewise
 static bool CanEdit() {
+    if (g_independent) { Say("Game stake editing is disabled in S&D projects"); return false; }
     if (g_trial) { Say("Zero stakes: the temporary road is read-only"); return false; }
     if (g_importBusy) { Say("Stick editing: wait, a design is being imported"); return false; }
     if (g_clearBusy) { Say("Stick editing: wait, the sticks are being cleared"); return false; }
@@ -2178,6 +2236,60 @@ static bool Exists(const std::string& p) {                    // what a reader s
     return GetFileAttributesW(W(p).c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std::string() : persave::File(SitesDir(), g_atSite, g_atSave, suffix); }
+// Independent projects never share a file or writer queue with native edit state.
+// A new, unnamed game has no stable identity until the first Save.
+static bool StoreProject(const independent::Project& p, std::string& error) {
+    if (g_projectPath.empty()) return true;
+    saveio::Job job;
+    job.path = g_projectPath;
+    job.data = independent::Encode(p);
+    if (job.data.empty()) { error = "Could not encode S&D points"; return false; }
+    return ExecIo(job, &error);
+}
+static bool MissingProject(const std::string& path) {
+    if (GetFileAttributesW(W(path).c_str()) != INVALID_FILE_ATTRIBUTES) return false;
+    const DWORD e = GetLastError();
+    return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
+}
+static bool LoadProject() {
+    if (g_projectLoaded) return true;
+    if (g_atSite.empty()) { Say("Waiting for the game to identify the site"); return false; }
+    const auto path = g_atSave.empty() ? std::string{} : SaveFile("_points.sdpoints");
+    independent::Project p;
+    if (!path.empty() && !MissingProject(path)) {
+        FILE* file = stake::Open(path, "rb");
+        if (!file) { Say("Cannot open the S&D project"); return false; }
+        std::string data, error;
+        char chunk[8192];
+        while (size_t n = fread(chunk, 1, sizeof chunk, file)) data.append(chunk, n);
+        const bool failed = ferror(file) != 0;
+        fclose(file);
+        if (failed || !independent::Decode(data, &p, &error)) {
+            Say("S&D project left untouched. %s", failed ? "Read failed" : error.c_str());
+            return false;
+        }
+    }
+    g_editor.project = std::move(p);
+    g_projectPath = path;
+    g_projectLoaded = true;
+    return true;
+}
+static void CarryProject() {
+    if (!g_projectLoaded) return;
+    const auto path = SaveFile("_points.sdpoints");
+    if (path == g_projectPath) return;
+    g_projectPath.clear();
+    if (path.empty() || !MissingProject(path)) {
+        Say("S&D points are session only. Save under a new name to avoid overwriting a project.");
+        return;
+    }
+    g_projectPath = path;
+    std::string error;
+    if (!StoreProject(g_editor.project, error)) {
+        g_projectPath.clear();
+        Say("S&D points are session only. Save failed (%s)", error.c_str());
+    }
+}
 static void ResetRadii() { g_lockedColours = 0; g_stretches.clear(); g_radius.clear(); g_bankE.clear(); g_gradeM.clear(); g_gradeRadiusM.clear(); g_roadWidths.clear(); g_loops = loop::Set(); g_roadPaths = roadpath::Set(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
 static void SaveRadii() {
     session::Timer timer{session::costs.io};
@@ -2324,6 +2436,7 @@ static void ReadLoops(const std::string& radiiFrom) {
 // kFuture (after a load): ids the game has not handed out yet; kAbsent (the game saved): every id not held now.
 // Only the host's (or a lone player's) own read sticks; a deleted stick's radius still comes back on undo (its Was).
 static void PruneBends(bendkeys::Mode mode, const char* why) {
+    if (g_independent) return;
     if (!g_live || !g_areas || g_radiiFile.empty() || Guest()) return;
     Area a[8] = {};
     if (!AreasAt(g_areas, a, true)) return;
@@ -2454,6 +2567,7 @@ static void FollowSave() {
         const bool fresh = g_atSave.empty();                  // a new game's first save: move its files, not copy
         const std::string was = g_radiiFile, ownWas = SaveFile("_owners.txt"), rampsWas = SaveFile("_ramps.txt"), locksWas = SaveFile("_locks.txt");
         g_atSave = save; g_radiiFile = SaveFile("_curve_radii.txt");
+        CarryProject();
         const std::string ownNew = SaveFile("_owners.txt");
         PruneBends(bendkeys::kAbsent, "the game saved");      // the sticks now are the ones saved
         if (!g_radius.empty() || Exists(g_radiiFile) || Exists(persave::Legacy(SitesDir(), g_atSite, "_curve_radii.txt"))) SaveRadii();   // so it is never seeded
@@ -3169,6 +3283,7 @@ static void SyncNames() {
     }
 }
 
+static unsigned g_projectHide = 0;
 static unsigned g_worldHide = 0;                          // colours hidden in the world overlay (the map's legend)
 static bool g_worldDepth = true;                           // setting "world depth": depth-tested vs see-through
 static std::string g_worldDepthSetting;
@@ -3205,6 +3320,48 @@ static bool BindImGui(MLImGui* g) {
 }
 // an ImGui text box has the keyboard (false with no context bound)
 static bool ImGuiWantsText() { return ImGui::GetCurrentContext() && ImGui::GetIO().WantTextInput; }
+static const bank::Surface* ProjectRoad() {
+    size_t fi, pi;
+    if (!g_design.At(g_stake, &fi, &pi)) return nullptr;
+    for (const auto& road : g_bank) if (road.feature == fi && road.total > 0) return &road;
+    return nullptr;
+}
+static void ProjectEdit(const mapview::MapEvent& e) {
+    if (g_follow) { Say("Turn off contour tracking before editing S&D points"); return; }
+    independent::Options opt;
+    opt.width = g_roadWidth;
+    opt.radius = g_curveR;
+    opt.bankPct = g_bankPct;
+    opt.road = ProjectRoad();
+    if (!e.refs.empty()) {
+        size_t fi, pi;
+        if (g_design.At(independent::Index(g_design, e.refs.front()), &fi, &pi)) {
+            const auto& q = g_design.f[fi].pts[pi];
+            for (const auto& a : g_align) if (a.feature == fi)
+                for (const auto& b : a.bends) if (b.n == q.n && b.R > 0)
+                    opt.bankPct = BendBank(a.area, fi, q, b.R);
+        }
+    }
+    DtMap m{};
+    if (DtMapRect(g_site, &m)) {
+        opt.bounds = true;
+        opt.x0 = m.x0; opt.x1 = m.x1; opt.z0 = m.z0; opt.z1 = m.z1;
+    }
+    auto selected = independent::At(g_design, g_stake);
+    std::string error;
+    if (!g_editor.Apply(g_design, e, selected, opt, g_undo.Cap(), StoreProject, error)) {
+        Say("S&D points - %s", error.c_str());
+        return;
+    }
+    g_design = independent::Design(g_editor.project);
+    g_stake = independent::Index(g_design, selected);
+    std::erase_if(g_map.multi, [](auto r) { return independent::Index(g_design, r) == kNoStake; });
+    g_postAt = 0;
+    g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volOrigWait = false;
+    // Another command (including capture) can arrive in this same frame.
+    RefreshGeometry();
+    if (e.kind == mapview::MapEvent::BakeBank) Say("Baked a separate S&D pad. Select the source road for tracking.");
+}
 static void TypeKeys() {
     // a plain numpad key must not also fire with Ctrl held (Ctrl+Num5 is "place curve sticks")
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
@@ -3218,10 +3375,10 @@ static void TypeKeys() {
     if (!g_typing) {
         for (int vk : keys) edge(vk);                         // keep the edges current, so the opening press types nothing
         if (!open || !g_design.Stakes() || ImGuiWantsText()) return;   // a text box (a setting) has the numpad
-        if (!g_live) { Say("Typing a height works on the game's sticks: set stakeout from = sticks"); return; }
+        if (!g_independent && !g_live) { Say("Typing a height works on the game's sticks: set stakeout from = sticks"); return; }
         size_t fi, pi;
         if (!g_design.At(g_stake, &fi, &pi)) { Say("Select a stake first (next / nearest stake, or click one on the map)"); return; }
-        if (g_design.f[fi].area < 0 || RefuseLocked(g_design.f[fi].area, "Type height")) return;   // R2 #5: not after typing
+        if (g_design.f[fi].area < 0 || (!g_independent && RefuseLocked(g_design.f[fi].area, "Type height"))) return;   // R2 #5: not after typing
         g_typeArea = g_design.f[fi].area; g_typeId = g_design.f[fi].pts[pi].id; g_typeN = g_design.f[fi].pts[pi].n;
         g_typing = true; g_typed.clear(); g_typedAt = GetTickCount64();
         return;
@@ -3240,7 +3397,12 @@ static void TypeKeys() {
     if (g_typed.empty()) { Say("Height: cancelled"); return; }
     char* end = nullptr; double to = strtod(g_typed.c_str(), &end);
     if (!end || *end || !std::isfinite(to) || std::fabs(to) > 10000) { Say("Height: \"%s\" is not a number", g_typed.c_str()); return; }
-    ApplyTypedHeight(g_typeArea, g_typeId, g_typeN, to);
+    if (g_independent) {
+        mapview::MapEvent e{mapview::MapEvent::SetHeight};
+        e.refs = {{g_typeArea, g_typeId}};
+        e.y = to;
+        ProjectEdit(e);
+    } else ApplyTypedHeight(g_typeArea, g_typeId, g_typeN, to);
 }
 
 // "grade road" with a ramp range marked on the map (RAMP FROM / TO, ramp.h): only the sticks between the two, on an
@@ -3478,6 +3640,30 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
     const bool laterK = action == 26 || (!action && ml->KeyPressed(MOD, "loop stick later"));   // Ctrl+Num7 / Ctrl+Num1
     const bool undoK = undo && !del;                          // a key bound to both: delete wins (the loader matches Ctrl / Shift / Alt exactly)
     if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || gup || gdn || place || bakeK || del || loopK || laterK) || g_typing) return;
+    if (g_independent) {
+        using E = mapview::MapEvent;
+        E e;
+        e.stake = g_stake;
+        auto ref = independent::At(g_design, g_stake);
+        if (ref.Ok()) e.refs = {ref};
+        if (undoK || redoK) e.kind = undoK ? E::Undo : E::Redo;
+        else if (bakeK) e.kind = E::BakeBank;
+        else if (del) e.kind = E::Delete;
+        else if (here && have) { e.kind = E::Move; e.x = pos[0]; e.z = pos[2]; }
+        else if (rup || rdn || bup || bdn) {
+            e.kind = rup || rdn ? E::Radius : E::Bank;
+            e.x = rup || bup ? 1 : -1;
+        } else if (up || down) {
+            e.kind = E::Heights;
+            e.y = (up ? 1 : -1) * std::clamp(SettingNum("edit step", 0.1), 0.02, 5.0);
+        } else if (level && ref.Ok()) {
+            e.kind = E::Level;
+            for (auto& f : g_design.f) if (f.area == ref.area)
+                for (auto& q : f.pts) if (q.id != ref.id) e.refs.push_back({ref.area,q.id});
+        } else { Say("Use the S&D map editor for this tool"); return; }
+        ProjectEdit(e);
+        return;
+    }
     if ((undoK || redoK) && !(rup || rdn || bup || bdn || gup || gdn)) {     // undo / redo need no selected stake
         if (undoK) Undo(); else Redo();
         return;
@@ -3809,8 +3995,15 @@ static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* ou
     return true;
 }
 
-static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
 static void ResetDesign() {
+    if (g_independent) {
+        std::swap(g_worldHide, g_projectHide);
+        g_follow = false;
+    }
+    g_projectHide = 0;
+    g_independent = g_projectLoaded = false;
+    g_editor = {};
+    g_projectPath.clear();
     trial::active.store(nullptr);
     g_trial.reset();
     blade::control.Seat(0, 0);
@@ -3860,10 +4053,52 @@ static void HandleVolumesKey(bool shift, bool typingNow, bool hasDesign) {
     }
 }
 
+static void ProjectKey(uintptr_t site) {
+    const bool pressed = ml->KeyPressed(MOD, "independent design") && !g_typing && !ImGuiWantsText();
+    if (!pressed && !g_independent) return;
+    int player = -1;
+    const bool solo = ml->version >= 5 && ml->Session && !ml->Session(&player);
+    if (!pressed && solo) return;
+    if (!g_independent && !solo) { Say("S&D points currently require solo play"); return; }
+    if (solo && (g_mapOpen || g_clearBusy || g_importBusy || (!g_independent && g_trial))) {
+        Say("Close the map, finish pending edits and remove any temporary test road first");
+        return;
+    }
+    if (!g_independent && !LoadProject()) return;
+
+    CheckSeat(site);
+    blade::control.Release();
+    trial::active.store(nullptr);
+    g_trial.reset();
+    std::swap(g_worldHide, g_projectHide);
+    g_independent = !g_independent;
+    g_follow = !g_independent && !blade::control.machine && g_footFollow;
+    blade::g_stdTracking = false;
+    blade::g_on = false;
+    blade::Publish(nullptr);
+    g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volSig = 0; g_volOrigWait = false;
+    g_design = g_independent ? independent::Design(g_editor.project) : stake::Design{};
+    g_live = false; g_liveSig = 0; g_areas = 0;
+    g_stake = kNoStake; g_pickArea = -1; g_nextSettings = 0;
+    g_designPath.clear(); g_designTime = {}; g_postGround.clear();
+    g_projSig = 0; g_map.Reset(); g_typing = false;
+    g_map.importOpen = false;
+    g_map.addColour = mapview::kAddSel;
+    g_map.placeStick = false;
+    g_impArm = 0; g_impArmedIdx = -1;
+    if (!g_independent) Say("S&D points off. Restoring the configured design.");
+    else if (g_projectPath.empty()) Say("S&D points on. Session only until you save the game.");
+    else Say("S&D points on. Open the map to edit. Changes save automatically.");
+}
+
 // The experiment uses the file-design rendering path. It never imports,
 // plants, hides or removes stakes. Switching back re-reads the configured source.
 static void TrialKey(uintptr_t site) {
     const bool pressed = ml->KeyPressed(MOD, "zero stake road") && !g_typing && !ImGuiWantsText();
+    if (g_independent) {
+        if (pressed) Say("Switch off S&D points before using the temporary road");
+        return;
+    }
     if (!pressed && !g_trial) return;
     CheckSeat(site);
     auto& ctl = blade::control;
@@ -3939,6 +4174,7 @@ static void Update(uintptr_t site) {
     EgLoadPoll();
     if (g_egSaved.exchange(false)) EgDate();
     ULONGLONG now = GetTickCount64();
+    ProjectKey(site);
     TrialKey(site);
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
@@ -3972,7 +4208,7 @@ static void Update(uintptr_t site) {
             std::string bf = SettingStr("blades follow curves"); for (auto& ch : bf) ch = (char)tolower((unsigned char)ch);
             if (bf != g_followSetting) {                         // the ini changed (or first read): it decides again
                 g_followSetting = bf; g_footFollow = bf.empty() ? settings_spec::Values{}.bladesFollowCurves : (bf == "on" || bf == "yes" || bf == "true" || bf == "1");
-                if (!blade::control.machine) g_follow = g_footFollow;
+                if (!g_independent && !blade::control.machine) g_follow = g_footFollow;
                 if (g_follow) { g_toldLive = g_toldBuild = g_toldNone = false; }
             }
             g_offPlaneTol = std::clamp(SettingNum("off plane tolerance m", settings_spec::Values{}.offPlaneToleranceM), 0.02, 2.0);
@@ -3988,6 +4224,7 @@ static void Update(uintptr_t site) {
             g_bankTan = std::clamp(SettingNum("bank runoff on tangent", 1), 0.0, 1.0);
             const double roadWidth = SettingNum("road width m", 6);
             g_roadWidth = roadWidth >= settings_spec::kMinRoadWidthM ? std::min(roadWidth, settings_spec::kMaxRoadWidthM) : 6;
+            if (g_independent) g_roadHalf = g_roadWidth * .5;
             MakeVehicle();
             g_grades = turn::MakeGrades(SettingNum("grade ok percent", 15), SettingNum("grade max percent", 25));
             { std::string u = SettingStr("volume units"); for (auto& ch : u) ch = (char)tolower((unsigned char)ch); g_yd3 = u.find("yd") != std::string::npos || u.find("yard") != std::string::npos; }
@@ -4004,12 +4241,12 @@ static void Update(uintptr_t site) {
         const bool fromSticks = src.find("stick") != std::string::npos || src.find("save") != std::string::npos;
         g_fromSticks = fromSticks;
         // live sticks need no save file: skip reading the whole game log every second
-        std::string dp = fromSticks ? (g_live ? g_designPath : CurrentSave()) : SettingStr("design file");
+        std::string dp = g_independent ? std::string() : fromSticks ? (g_live ? g_designPath : CurrentSave()) : SettingStr("design file");
         while (!dp.empty() && (dp.back() == ' ' || dp.back() == '"')) dp.pop_back();
         while (!dp.empty() && (dp.front() == ' ' || dp.front() == '"')) dp.erase(0, 1);
         WIN32_FILE_ATTRIBUTE_DATA fa = {};
         bool exists = !dp.empty() && GetFileAttributesExW(W(dp).c_str(), GetFileExInfoStandard, &fa);
-        if (g_trial) { /* keep the temporary design until explicitly removed or the seat changes */ }
+        if (g_independent || g_trial) { /* keep the active S&D design */ }
         else if (fromSticks && g_live) { /* the game's own sticks, read below every frame */ }
         else if (dp != g_designPath || (exists && CompareFileTime(&fa.ftLastWriteTime, &g_designTime) != 0) || g_e0 != g_designE0 || g_n0 != g_designN0) {
             g_designPath = dp; g_designTime = fa.ftLastWriteTime; g_designE0 = g_e0; g_designN0 = g_n0;
@@ -4040,7 +4277,7 @@ static void Update(uintptr_t site) {
             evidence::Event("save", evidence::Object{}.Add("site", lastSite).Add("save", lastSave));
         }
     }
-    if (g_fromSticks && !g_trial) {                           // live sticks: what you see, as you change it
+    if (g_fromSticks && !g_trial && !g_independent) {                           // live sticks: what you see, as you change it
         bool was = g_live;
         g_live = LiveSticks(&g_design, &g_liveSig);
         if (g_live && !was) { g_designPath = "the game (live)"; Say("Sticks: read live from the game, %zu stake(s)", g_design.Stakes()); }
@@ -4141,18 +4378,17 @@ static void Update(uintptr_t site) {
     StepEg(site);
 
     // stakeout: pick a stake, then distance / bearing to it and the design under you
-    {   // the alignments, banks and projection: rebuilt when what they are made from changes, not every frame
-        static uint64_t s_geom = 0; static bool s_built = false;
-        const uint64_t gs = GeomSig();
-        if (!s_built || gs != s_geom || !g_projSig) {
-            BuildAlignments(); BuildProjection(); s_geom = gs; s_built = true; g_geomRev++;
-            if (evidence::Enabled()) session::window.rebuilds++;
-        }
+    const auto previousGeometry = g_geomRev;
+    RefreshGeometry();
+    if (g_independent && g_follow && previousGeometry != g_geomRev) {
+        blade::control.Release();
+        g_follow = false;
+        Say("S&D surface settings changed. Re-engage tracking when ready.");
     }
     CheckSeat(site);
     PublishBlade();
     auto& ctl = blade::control;
-    if (g_trial && trial::lost.exchange(false)) {
+    if ((g_independent || g_trial) && trial::lost.exchange(false)) {
         Say("Zero stakes: tracking stopped. Check Nearest, blade position and road limits.");
     }
     if (g_followState != kFollowOn) {
@@ -4168,7 +4404,7 @@ static void Update(uintptr_t site) {
     TypeKeys();
     // the frame that ends typing types nothing else either; nor while an ImGui text box (the settings) has the keyboard
     const bool typingNow = g_typing || typingBefore || ImGuiWantsText();
-    const size_t ns = g_design.Stakes();
+    size_t ns = g_design.Stakes();
     if (ns) {
         // next / previous stay in the selected colour, by the shown number (1 of 4 ... 4 of 4, then 1 of 4): a road's
         // runs along the road, a pad's is the game's placing order;
@@ -4209,10 +4445,10 @@ static void Update(uintptr_t site) {
     if (ml->KeyPressed(MOD, "show keys") && !typingNow) g_keysCard = !g_keysCard;
     // also with no sticks: undo puts back a Clear All or the last stick deleted
     if (!typingNow) EditKeys(have, p, 0, shift); else { bool t = g_typing; g_typing = true; EditKeys(have, p, 0, shift); g_typing = t; }   // drain the presses
-    if (ml->KeyPressed(MOD, "export design") && !shift && !typingNow) ExportDesign();
-    if (ml->KeyPressed(MOD, "import design") && !shift && !typingNow) ImportKey();
-    StepImport();
-    StepClearAll();
+    if (ml->KeyPressed(MOD, "export design") && !shift && !typingNow && !g_independent) ExportDesign();
+    if (ml->KeyPressed(MOD, "import design") && !shift && !typingNow && !g_independent) ImportKey();
+    if (g_independent) ns = g_design.Stakes();
+    else { StepImport(); StepClearAll(); }
     if (ml->KeyPressed(MOD, "show map") && !shift && !typingNow) { g_mapOpen = !g_mapOpen; if (g_mapOpen) g_map.follow = true; }
     if (ml->KeyPressed(MOD, "follow curves") && !shift && !typingNow) ToggleFollow();
     HandleVolumesKey(shift, typingNow, ns != 0);
@@ -4566,8 +4802,10 @@ static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, s
             const double qy = q.y + yOff;
             const double gy = std::isfinite(g) ? double(g) : qy;
             const double visY = std::max(qy, gy + 0.25);
-            Line3(dl, v, q, gy, q, qy + 0.4, edge, (sel ? 6 : 4) * k);
-            Line3(dl, v, q, gy, q, qy + 0.4, col, (sel ? 3.5f : 2) * k);
+            if (!g_independent) {
+                Line3(dl, v, q, gy, q, qy + 0.4, edge, (sel ? 6 : 4) * k);
+                Line3(dl, v, q, gy, q, qy + 0.4, col, (sel ? 3.5f : 2) * k);
+            }
             ImVec2 s, top; double d;
             if (v.Point(q.x, qy, q.z, &s, &d)) {
                 dl->AddCircleFilled(s, (sel ? 6 : 4) * k, edge); dl->AddCircleFilled(s, (sel ? 4.5f : 3) * k, col);
@@ -4760,13 +4998,14 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
         }
         if (stake::Trimmed(ft) && g_detail != kStakes && !other)                  // a trimmed pad's inside edges, faint
             for (auto& e : innerE) Line3(dl, v, ft.pts[e.first], ft.pts[e.first].y + yOff, ft.pts[e.second], ft.pts[e.second].y + yOff, Col(col, 0.45f), 1.5f * k);
-        else if (ft.pad && rn < n && g_detail != kStakes && !other)                 // sticks inside a pad: the game's triangles, faint
+        else if (!g_independent && ft.pad && rn < n && g_detail != kStakes && !other)                 // sticks inside a pad: the game's triangles, faint
             for (auto& t : ft.tri) for (int e = 0; e < 3; e++) {
                 const int i = t[e], j = t[(e + 1) % 3];
                 if (i < int(rn) && j < int(rn) && (j == (i + 1) % int(rn) || i == (j + 1) % int(rn))) continue;   // the outline
                 Line3(dl, v, ft.pts[i], ft.pts[i].y + yOff, ft.pts[j], ft.pts[j].y + yOff, Col(col, 0.45f), 1.5f * k);
             }
-        if (!other) DrawPosts(dl, v, ft, base, n, selected, stickText, stickFull, g_detail == kFull ? 60 : 40, yOff);
+        if (!other && (!g_independent || g_detail != kLines))
+            DrawPosts(dl, v, ft, base, n, selected, stickText, stickFull, g_detail == kFull ? 60 : 40, yOff);
         for (size_t i = 0; i < legs && legText; i++) {
             const auto& a = ft.pts[legE[i].first]; const auto& b = ft.pts[legE[i].second];
             const double mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5 + yOff, mz = (a.z + b.z) * 0.5;
@@ -5272,6 +5511,18 @@ static void ApplySetting(const std::string& name, const std::string& value) {
 }
 // the map's EDIT mode: drag a stick to move it, right-click to add one (selected stick's colour), DELETE to pull one
 static void MapEdit(const mapview::MapEvent& e, bool have = false, const double* pos = nullptr) {
+    if (g_independent) {
+        using E = mapview::MapEvent;
+        // Only view and selection actions are shared. New edit tools fail closed.
+        switch (e.kind) {
+        case E::Select: case E::SelectPrev: case E::SelectNext: case E::SelectNextColour:
+        case E::SelectNearest: case E::MoveHere: case E::ToggleFollowCurves: case E::ToggleWorld:
+        case E::ToggleWorldDepth: case E::CycleWorldDetail: case E::AreaSurvey: case E::ToggleVolumes:
+        case E::ToggleHud: case E::Vehicle: case E::World: case E::Folder: case E::Setting:
+            break;
+        default: ProjectEdit(e); return;
+        }
+    }
     if (e.kind == mapview::MapEvent::Select) { g_stake = e.stake; return; }
     // #36: Right-hand panel & dedicated bottom toolbar actions
     if (e.kind == mapview::MapEvent::SelectPrev || e.kind == mapview::MapEvent::SelectNext) {
@@ -5621,7 +5872,7 @@ static bool ProposedHeight(size_t f, double x, double z, double* y) {
 // the CHECK panel's report (validate.h): rebuilt only when the design, the alignments or the settings it reads change
 static validate::Report g_validation; static uint64_t g_validationSig = 0; static bool g_validationOk = false;
 static const validate::Report* ValidationReport() {
-    const double minGap = MinGap(), vMin = turn::MinRadius(g_vehicle);
+    const double minGap = g_independent ? 0 : MinGap(), vMin = turn::MinRadius(g_vehicle);
     uint64_t h = DesignSig();
     auto mix = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)p)[i]; h *= 1099511628211ull; } };
     mix(&minGap, 8); mix(&vMin, 8); mix(&g_grades.okPct, 8); mix(&g_grades.maxPct, 8); mix(&g_curveR, 8); mix(&g_curves, 1);
@@ -5631,7 +5882,7 @@ static const validate::Report* ValidationReport() {
     if (g_validationOk && h == g_validationSig) return &g_validation;
     validate::Input vi; vi.design = &g_design;
     vi.settings.gradeOkPct = g_grades.okPct; vi.settings.gradeMaxPct = g_grades.maxPct;
-    vi.settings.minGap = minGap; vi.settings.vehicleMinRadius = vMin; vi.settings.vehicleName = g_vehicle.name;
+    vi.settings.independent = g_independent; vi.settings.minGap = minGap; vi.settings.vehicleMinRadius = vMin; vi.settings.vehicleName = g_vehicle.name;
     vi.bendRadius = [](size_t f, size_t p) {                       // the built alignments' bend at this road point, as in.bend
         if (f >= g_design.f.size() || p >= g_design.f[f].pts.size() || g_design.f[f].pad) return 0.0;
         const stake::P& q = g_design.f[f].pts[p];
@@ -5662,9 +5913,13 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
         in.left = (h.corner & 1) ? 20.f : 18 + 270 + 12 + kKeysCardW + 20;   // slip + key card on the left: open past them
         if (rect) { in.rect = true; in.rx0 = m.x0; in.rz0 = m.z0; in.rx1 = m.x1; in.rz1 = m.z1; }   // MOVE ALL stays on the map
-        for (int i = 0; i < 8; i++) in.owners[i] = mpown::Legend(i);
-        SyncNames();                                       // the design manager's names: this save's
-        for (int i = 0; i < 8; i++) in.names[i] = g_names[i].c_str();
+        if (!g_independent) {
+            SyncNames();
+            for (int i = 0; i < 8; i++) {
+                in.owners[i] = mpown::Legend(i);
+                in.names[i] = g_names[i].c_str();
+            }
+        }
         in.banks = &g_bank; in.roadWidth = g_roadWidth;   // banked curves: edges in plan, the superelevation diagram
         in.segmentWidth = SegmentWidth;
         in.roadDefaultWidth = DefaultWidth;
@@ -5747,7 +6002,15 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.locked = g_lockedColours;
         in.manualPaths = 0;
         for (int a = 0; a < 8; a++) if (g_roadPaths.col[a].manual) in.manualPaths |= 1u << a;
-        in.minGap = MinGap();
+        in.minGap = g_independent ? 0 : MinGap();
+        if (g_independent) {
+            in.independent = true;
+            in.locked = in.manualPaths = 0;
+            in.stretches = nullptr;
+            in.undoLabel = g_editor.undo.empty() ? nullptr : "S&D edit";
+            in.redoLabel = g_editor.redo.empty() ? nullptr : "S&D edit";
+            in.rampArmed = false;
+        }
         if (g_map.checkOpen) in.validation = ValidationReport();   // CHECK panel: recomputed only when the design or settings change
         in.bend = [](size_t f, size_t p, mapview::MapInput::Bend* out) {   // the selection panel's radius and bank
             if (f >= g_design.f.size() || p >= g_design.f[f].pts.size() || g_design.f[f].pad) return false;
@@ -5755,13 +6018,13 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             for (size_t i = 0; i < g_align.size() && i < g_bank.size(); ++i) {
                 const auto& a = g_align[i];
                 if (a.feature != f) continue;
-                out->manual = GradeSetting(BendKey(ft.area, f, q));
-                out->vertical = GradeRadiusSetting(BendKey(ft.area, f, q));
+                out->manual = g_independent ? q.grade : GradeSetting(BendKey(ft.area, f, q));
+                out->vertical = g_independent ? q.gradeRadius : GradeRadiusSetting(BendKey(ft.area, f, q));
                 if (ft.area < 0 && out->manual < 0 && out->vertical < 0) {
                     out->manual = q.grade;
                     out->vertical = q.gradeRadius;
                 }
-                out->smoothingOff = !g_follow || !g_live || g_gradeRadius <= 0 || g_gradeLength <= 0 || g_followState == kFollowNoBuild;
+                out->smoothingOff = (!g_independent && (!g_follow || !g_live)) || g_gradeRadius <= 0 || g_gradeLength <= 0 || g_followState == kFollowNoBuild;
                 bank::EachGrade(g_bank[i], g_gradeRadius, g_gradeLength, GradeOverrides(a), [&](size_t j, bank::GradeBreak g) {
                     if (j < a.bends.size() && a.bends[j].n == q.n && out->breaks < 2)
                         out->length[out->breaks++] = 2 * g.half;
@@ -5771,7 +6034,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
                 if (b.n != q.n || (b.st != align::Ok && b.st != align::Reduced)) continue;
                 int how = kBankDefault;
                 out->bend = true; out->R = b.R; out->requestedR = b.want; out->bank = BendBank(ft.area, f, q, b.R, &how);
-                out->radiusSet = g_radius.count(BendKey(ft.area, f, q)) > 0; out->bankSet = how == kBankSet;
+                out->radiusSet = g_independent ? q.r > 0 : g_radius.count(BendKey(ft.area, f, q)) > 0; out->bankSet = how == kBankSet;
                 return true;
             }
             return false;
@@ -5953,7 +6216,7 @@ static bool g_fpClearLatch = false;
 static fpselect::Vec g_fpLastForward{0,0,0};
 static void FirstPerson(uintptr_t site) {
     ImGuiIO& io = ImGui::GetIO();
-    const bool enabled = fpselect::Enabled(g_mapOpen, mpown::PanelOpen(), io.WantCaptureMouse, g_typing, g_fpOpen);
+    const bool enabled = !g_independent && fpselect::Enabled(g_mapOpen, mpown::PanelOpen(), io.WantCaptureMouse, g_typing, g_fpOpen);
     const bool select = ml->KeyHeld(MOD, "select target") != 0 || ml->KeyHeld(MOD, "select target alternate") != 0;
     const bool clear = ml->KeyPressed(MOD, "clear target") != 0 || ml->KeyPressed(MOD, "clear target alternate") != 0;
     View v;
@@ -6187,6 +6450,12 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         static bool f8 = false;
         const bool down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
         if (down && !f8) {
+            if (g_independent) {
+                const auto ref = independent::At(g_design, g_stake);
+                ml->Log(MOD, "S&D F8: features=%zu points=%zu saved=%d selected=%d/%u tracking=%d target=%d width=%.3f gameEmpty=%d",
+                    g_design.f.size(), g_design.Stakes(), int(!g_projectPath.empty()), ref.area, ref.id,
+                    int(g_follow), g_trial ? g_trial->road.area : -1, g_roadWidth, int(trial::Supported() && trial::Empty(site)));
+            }
             if (g_trial) {
                 ml->Log(MOD, "Zero stakes F8: empty=%d points=%zu captures=%llu refreshes=%llu readouts=%llu centre=%dmm tips=%dmm",
                     int(trial::Empty(site)), g_design.Stakes(), (unsigned long long)trial::captures.load(),
@@ -6370,7 +6639,9 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 if (rx > ImGui::GetCursorScreenPos().x + 4 * k) ImGui::SetCursorScreenPos(ImVec2(rx, p.y));
                 ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(dotCol), "%s", stateTxt);
             }
-            if (g_trial) {
+            if (g_independent) {
+                Row(dl, "S&D POINTS", g_projectPath.empty() ? "Session only" : "Saved project");
+            } else if (g_trial) {
                 Row(dl, "TEST ROAD", "0 stakes / 6% bank");
                 SlipNote("Ctrl+F7 removes the temporary road.");
             }
