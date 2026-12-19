@@ -29,7 +29,7 @@ With road curves enabled, put an open road endpoint anywhere on a visible ordina
 
 The pad surface wins throughout its triangles. Outside the pad, the fit uses the boundary edges and adjacent face slopes to ease the road into its original cross section. Distance starts at the centreline exit from the pad. Auto searches for enough clearance across the full width up to 100 m beyond that exit. Manual lengths fit the grade within the stored limit, initially 20%. This limits the generated transition, not existing road grades. The fit rejects steep pad faces, insufficient road length and a later return across the pad. A failed fit leaves the previous edit intact. A settings change that prevents fitting blocks tracking on the affected road.
 
-**Ctrl+T** captures the selected road with its linked pad. A second approach requires its own capture. The centre and both tips need coverage. The profile and world ribbon show the fitted design while the point controls retain authored elevations. **Detach pad** removes only the link. The first write of a linked project upgrades to SDPROJECT 5 with a backup of the previous format.
+**Ctrl+T** captures the selected road with its linked pad. A second approach requires its own capture. The centre must stay on the design. A tip can use the lateral road shoulder up to 0.75 m beyond it. TIP OUT suspends S&D commands for up to 12 machine steps before releasing. The profile and world ribbon show the fitted design while the point controls retain authored elevations. **Detach pad** removes only the link. The first write of a linked project upgrades to SDPROJECT 5 with a backup of the previous format.
 
 ### Coexistence evidence
 

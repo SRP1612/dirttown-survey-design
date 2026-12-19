@@ -9,17 +9,32 @@ using grade_vehicle::Vehicle;
 using grade_vehicle::Holding;
 
 enum class Driver { None, Dozer, Script };
-enum class Stop { None, Native, Manual, Coverage, Seat, Timeout };
+enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre };
+inline constexpr double kTipAllowance = .75; // metres, lateral shoulders only
+inline constexpr unsigned kTipWait = 12; // 240 ms at 50 Hz, no output while waiting
+inline constexpr unsigned kTimeoutTicks = 75;
 struct Session {
     std::shared_ptr<const trial::Run> run;
     Driver driver;
     uint64_t start;
     std::atomic<Stop> stopped{Stop::None};
     std::atomic<uint64_t> updates{0}, last{0}, offSince{0};
+    std::atomic<unsigned> tipMisses{0}, recovered{0};
+    std::atomic<float> inputLift{0}, inputTilt{0};
+    std::atomic<int> floatState{-1};
+    // Only the main-thread simulation tick advances the watchdog.
+    unsigned idleTicks=0;
+    uint64_t observed=0;
     std::atomic<int> centreMm{0}, tipMm{0};
     std::atomic<float> lift{0}, tilt{0};
     Session(std::shared_ptr<const trial::Run> r, Driver d, uint64_t now)
         : run(std::move(r)), driver(d), start(now) {}
+    void Tick() {
+        const auto count=updates.load();
+        if (observed!=count) { observed=count; idleTicks=0; }
+        else if (++idleTicks>=kTimeoutTicks) Cancel(Stop::Timeout);
+    }
+    bool HasSample() const { return updates && !tipMisses && stopped==Stop::None; }
     void Cancel(Stop why) {
         auto expected = Stop::None;
         stopped.compare_exchange_strong(expected,why);
@@ -32,7 +47,7 @@ inline void Clear() {
 }
 inline bool Following(uint64_t now) {
     auto s = active.load();
-    return s && s->stopped == Stop::None && s->updates && now-s->last.load()<750;
+    return s && s->HasSample() && now-s->last.load()<750;
 }
 inline bool Matches(const Session& s, uintptr_t m, Driver d) {
     return s.driver == d && s.run->machine == m && s.stopped == Stop::None;
@@ -56,11 +71,16 @@ inline bool Calculate(const trial::Run& run, const trial::Edge& e, Demand& cmd, 
 inline bool Measure(Session& s, Demand& cmd) {
     trial::Edge edge{};
     trial::Errors err{};
-    if (!trial::Pose(s.run->machine,&edge) || !Calculate(*s.run,edge,cmd,err)) {
-        s.Cancel(Stop::Coverage);
-        return false;
+    if (!trial::Pose(s.run->machine,&edge)) { s.Cancel(Stop::Pose); return false; }
+    if (!Calculate(*s.run,edge,cmd,err)) {
+        double centre;
+        if (!trial::Target(*s.run,edge.x,edge.z,&centre)) s.Cancel(Stop::Centre);
+        else if (++s.tipMisses >= kTipWait) s.Cancel(Stop::Coverage);
+        s.offSince=0;
+        return false; // no lift, tilt or cached D11 error while either tip lacks support
     }
     if (!Available(s)) return false;
+    if (s.tipMisses.exchange(0)) ++s.recovered;
     const auto now = GetTickCount64();
     const float tip = std::max(std::abs(err.plus),std::abs(err.minus));
     const float centre = std::abs(err.centre);
@@ -82,9 +102,11 @@ inline void Drive(uintptr_t m,float lift,float a,float b,float tilt,float speed,
         auto s = active.load();
         if (s && Matches(*s,m,Driver::Dozer) && Available(*s)) {
             uint8_t floating = 0;
-            if (!dtg::Rd(m+0xCCC,&floating) || floating ||
-                !(std::abs(lift)<=.1f && std::abs(tilt)<=.1f)) s->Cancel(Stop::Manual);
-            else {
+            const bool known=dtg::Rd(m+0xCCC,&floating);
+            if (!known || floating || !(std::abs(lift)<=.1f && std::abs(tilt)<=.1f)) {
+                s->inputLift=lift; s->inputTilt=tilt; s->floatState=known ? int(floating) : -1;
+                s->Cancel(Stop::Manual);
+            } else {
                 Demand cmd;
                 if (Measure(*s,cmd)) {
                     lift = float(std::clamp(10*cmd.lift,-1.,1.));
@@ -142,15 +164,15 @@ inline void Engaged(void* L,int value) {
     engaged(L,value);
 }
 inline void Locked(void* L,int value) {
-    if (Script(L)) value=1;
+    if (auto s=Script(L); s && s->HasSample()) value=1;
     locked(L,value);
 }
 inline void Error(void* L,double value) {
-    if (auto s=Script(L); s && s->updates) value=s->lift.load();
+    if (auto s=Script(L); s && s->HasSample()) value=s->lift.load();
     error(L,value);
 }
 inline void Cross(void* L,double value) {
-    if (auto s=Script(L); s && s->updates) value=s->tilt.load();
+    if (auto s=Script(L); s && s->HasSample()) value=s->tilt.load();
     cross(L,value);
 }
 inline bool Supported() {

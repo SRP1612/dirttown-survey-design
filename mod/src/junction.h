@@ -13,13 +13,19 @@ struct Road {
     double Half(double s) const { return bank::WidthAt(surface, s, width) * .5; }
     double End() const { return surface.roadEnd > 0 ? surface.roadEnd : surface.total; }
     bool Contains(const bank::Where& w, double x, double z, double extra = 0) const {
+        return ContainsAt(surface, width, w, x, z, extra);
+    }
+    static bool ContainsAt(const bank::Surface& surface, double width, const bank::Where& w,
+                           double x, double z, double extra) {
+        const double end = surface.roadEnd > 0 ? surface.roadEnd : surface.total;
         // Locate clamps to the endpoint of an arc. Reject points past its end plane.
         if (!surface.closed) {
             const double along = (x-w.fx)*w.tx + (z-w.fz)*w.tz;
             if ((w.s <= surface.roadStart + 1e-7 && along < -1e-7) ||
-                (w.s >= End() - 1e-7 && along > 1e-7)) return false;
+                (w.s >= end - 1e-7 && along > 1e-7)) return false;
         }
-        return w.s >= surface.roadStart - 1e-7 && w.s <= End() + 1e-7 && w.d <= Half(w.s) + extra + 1e-7;
+        return w.s >= surface.roadStart - 1e-7 && w.s <= end + 1e-7 &&
+               w.d <= bank::WidthAt(surface,w.s,width)*.5 + extra + 1e-7;
     }
 };
 struct Options {

@@ -1039,19 +1039,23 @@ static void StopContour() {
     g_followN = 0;
     if (g_independent) g_trial.reset();
 }
-static void CheckSeatTick(uintptr_t site) {
+static bool g_haveSeatTick = false;
+static void ValidateSeat(uintptr_t site, bool tick) {
     if (auto s = contour::active.load()) {
         const auto machine = contour::Vehicle(site);
         int player = -1;
         if (s->run->site != site || s->run->machine != machine || !ml->Session || ml->Session(&player))
             s->Cancel(contour::Stop::Seat);
         else if (contour::Holding(machine)) s->Cancel(contour::Stop::Native);
-        else if (GetTickCount64() - std::max(s->last.load(),s->start) > 1500) s->Cancel(contour::Stop::Timeout);
+        else if (tick) s->Tick();
+        else if (!g_haveSeatTick && GetTickCount64() - std::max(s->last.load(),s->start) > 1500)
+            s->Cancel(contour::Stop::Timeout);
     }
 }
+static void CheckSeatTick(uintptr_t site) { ValidateSeat(site,true); }
 static void CheckSeat(uintptr_t site) {
     g_machine = contour::Vehicle(site);
-    CheckSeatTick(site);
+    ValidateSeat(site,false);
 }
 static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
 static const bank::Surface* ProjectRoad();
@@ -1074,6 +1078,7 @@ static void ToggleFollow() {
         }
         trial::Run run{g_site,g_machine,*road};
         run.project = true;
+        run.tipAllowance = contour::kTipAllowance;
         run.road.halfWidth = g_roadWidth / 2;
         if (road->feature < g_proj.forks.size()) run.fork = g_proj.forks[road->feature];
         if (road->feature < g_proj.pads.size()) run.pad = g_proj.pads[road->feature];
@@ -4349,15 +4354,22 @@ static void Update(uintptr_t site) {
     CheckSeat(site);
     if (auto s = contour::active.load(); s && s->stopped != contour::Stop::None) {
         const auto reason = s->stopped.load();
-        ml->Log(MOD,"S&D controls stopped: reason=%s updates=%llu",
+        ml->Log(MOD,"S&D controls stopped: reason=%s updates=%llu tipMisses=%u recovered=%u driver=%s",
                 reason == contour::Stop::Native ? "native" : reason == contour::Stop::Manual ? "manual" :
-                reason == contour::Stop::Timeout ? "timeout" : reason == contour::Stop::Coverage ? "coverage" : "seat",
-                (unsigned long long)s->updates.load());
+                reason == contour::Stop::Timeout ? "timeout" : reason == contour::Stop::Coverage ? "tip" :
+                reason == contour::Stop::Centre ? "centre" : reason == contour::Stop::Pose ? "pose" : "seat",
+                (unsigned long long)s->updates.load(),s->tipMisses.load(),s->recovered.load(),
+                s->driver==contour::Driver::Dozer ? "stock" : "script");
+        if (reason==contour::Stop::Manual && s->driver==contour::Driver::Dozer)
+            ml->Log(MOD,"S&D manual override: lift=%.4f tilt=%.4f float=%d",
+                    s->inputLift.load(),s->inputTilt.load(),s->floatState.load());
         StopContour();
         Say(reason == contour::Stop::Native ? "S&D off. Game Hold Grade has control." :
             reason == contour::Stop::Manual ? "S&D off. Manual blade control." :
             reason == contour::Stop::Timeout ? "S&D off. No machine updates." :
-            reason == contour::Stop::Coverage ? "S&D off. Blade outside the design." : "S&D off. Seat or session changed.");
+            reason == contour::Stop::Coverage ? "S&D off. Blade tip outside the design." :
+            reason == contour::Stop::Centre ? "S&D off. Blade centre outside the design." :
+            reason == contour::Stop::Pose ? "S&D off. Blade position unavailable." : "S&D off. Seat or session changed.");
     }
     const bool typingBefore = g_typing;
     TypeKeys();
@@ -6482,9 +6494,10 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             }
             if (g_trial) {
                 if (auto s = contour::active.load())
-                    ml->Log(MOD,"S&D controls F8: driver=%s updates=%llu liftError=%.4f tiltError=%.4f padLinks=%zu",
+                    ml->Log(MOD,"S&D controls F8: driver=%s updates=%llu liftError=%.4f tiltError=%.4f padLinks=%zu tipAllowance=%.2f tipMisses=%u recovered=%u",
                             s->driver==contour::Driver::Dozer ? "stock" : "script",
-                            (unsigned long long)s->updates.load(), s->lift.load(), s->tilt.load(), g_editor.project.pads.size());
+                            (unsigned long long)s->updates.load(), s->lift.load(), s->tilt.load(), g_editor.project.pads.size(),
+                            s->run->tipAllowance,s->tipMisses.load(),s->recovered.load());
                 trial::Edge edge{};
                 trial::Errors errors{};
                 float offset = 0;
@@ -6643,7 +6656,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                                : offPlane  ? kRed
                                            : IM_COL32(40, 145, 55, 255);
             const char* stateTxt = !g_follow || g_followState != kFollowOn ? "OFF" :
-                                   !followOn ? "READY" : offPlane ? "OFF PLANE" : "ON";
+                                   tracking && tracking->tipMisses ? "TIP OUT" : !followOn ? "READY" : offPlane ? "OFF PLANE" : "ON";
             const ImVec2 p = ImGui::GetCursorScreenPos();
             const float r = 5.0f * k;
             const float rowH = std::max(16 * k, ImGui::GetTextLineHeight());
@@ -6787,7 +6800,8 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
         PrepareFolders(); return ShareDir() + "\\" + (g_atSave.empty() ? Slug(ReadSite().name) : g_atSave) + "_owners.txt";
     };
     mpown::g_paths.import = [] { return ImportDir(); };
-    if (!ml->Subscribe(MOD, ML_TICK, (void*)&CheckSeatTick))
+    g_haveSeatTick = ml->Subscribe(MOD, ML_TICK, (void*)&CheckSeatTick);
+    if (!g_haveSeatTick)
         ml->Log(MOD, "S&D seat check: tick unavailable, checking each frame");
     bool f = ml->Subscribe(MOD, ML_FRAME, (void*)&OnFrame);
     char k1[24] = "", k2[24] = "", k3[24] = "";

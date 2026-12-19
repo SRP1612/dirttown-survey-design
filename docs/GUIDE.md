@@ -1193,6 +1193,8 @@ within 0.5 m of an existing stick (`N pair(s) left out`).
 4. Look for **ON** with **GAME HOLD OFF**. S&D uses the project elevation and cross-slope directly. Changing the game's colour, Nearest or grade offset has no effect on the target.
 5. Press **Ctrl+T** again to stop. Manual blade control, float, loss of coverage, leaving the seat or starting game Hold Grade also stop S&D. After an override, start S&D again explicitly.
 
+On a project road, a blade tip can ride up to 0.75 m past a side edge using the shoulder height. This allowance does not extend the road ends or the pad boundary. **TIP OUT** means S&D has paused its blade commands while a tip is outside coverage. Return within 12 machine steps (about 0.24 seconds) to continue. Tracking stops if the tip stays out or the centre leaves the design. Manual control and game Hold Grade always take priority.
+
 This controller is experimental. On other machines or builds you can still use game Hold Grade.
 
 Grade breaks on straight and curved roads also get a vertical curve with live sticks and road curves enabled. Under Roads &amp; Banking, Grade radius (0 to 200 m, default 30) sets how gradually the grade changes. Max grade length (0 to 30 m, default 6) caps the full transition. A 10 percentage point change takes 3 m at the default radius. Short segments shorten the curve to prevent overlap. Set either value to zero to disable smoothing. The hold and grid target sits below a crest or above a dip. Stick heights, design profiles and pads stay unchanged.

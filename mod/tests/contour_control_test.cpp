@@ -36,6 +36,7 @@ int main() {
     edge={100,10.05,200,0,0,0,1,0,4};
     auto road=trial::Surface(trial::Alignment(trial::Road(edge,90,10)));
     auto target=std::make_shared<trial::Run>(trial::Run{1,m,road});
+    target->tipAllowance=kTipAllowance;
     auto arm=[&](Driver driver=Driver::Dozer) {
         active.store(std::make_shared<Session>(target,driver,GetTickCount64()));
     };
@@ -56,13 +57,13 @@ int main() {
     drive(m);
     assert(std::abs(tiltOut)==1 && vehicle==before);
     drive(m,.25f);
-    assert(active.load()->stopped==Stop::Manual && liftOut==.25f);
+    assert(active.load()->stopped==Stop::Manual && liftOut==.25f && active.load()->inputLift==.25f);
     drive(m);
     assert(!liftOut && !tiltOut);
     arm();
     vehicle[0xCCC]=1;
     drive(m);
-    assert(active.load()->stopped==Stop::Manual && !liftOut);
+    assert(active.load()->stopped==Stop::Manual && !liftOut && active.load()->floatState==1);
     vehicle[0xCCC]=0;
     arm();
     vehicle[0x5BC]=1;
@@ -72,10 +73,59 @@ int main() {
     assert(vehicle[0x5BC]==1);
     vehicle[0x5BC]=0;
     arm();
+    const auto banked=edge;
+    edge.z+=2.65;
+    drive(m);
+    assert(active.load()->HasSample() && tiltOut!=0);
+    edge.z+=.35;
+    for (unsigned i=1;i<kTipWait;++i) {
+        drive(m);
+        assert(active.load()->tipMisses==i && !liftOut && !tiltOut && !Following(GetTickCount64()));
+    }
+    edge=banked;
+    drive(m);
+    assert(active.load()->recovered==1 && tiltOut!=0 && active.load()->HasSample());
+    edge.z+=3;
+    for (unsigned i=0;i<kTipWait;++i) drive(m);
+    assert(active.load()->stopped==Stop::Coverage && !liftOut && !tiltOut);
+    edge=banked;
+    drive(m);
+    assert(!liftOut && !tiltOut);
+    arm();
+    drive(m);
     edge.z+=3;
     drive(m);
-    assert(active.load()->stopped==Stop::Coverage && !liftOut && !tiltOut);
-    edge.z-=3;
+    assert(active.load()->tipMisses==1);
+    vehicle[0x5BC]=1;
+    drive(m,.32f,.28f);
+    assert(active.load()->stopped==Stop::Native && liftOut==.32f && tiltOut==.28f);
+    vehicle[0x5BC]=0;
+    edge=banked;
+    drive(m);
+    assert(!liftOut && !tiltOut);
+    arm();
+    edge.z+=4.01;
+    drive(m);
+    assert(active.load()->stopped==Stop::Centre && !liftOut && !tiltOut);
+    edge=banked;
+    arm();
+    drive(m);
+    auto session=active.load();
+    session->Tick();
+    for (unsigned i=1;i<kTimeoutTicks;++i) session->Tick();
+    assert(session->stopped==Stop::None);
+    drive(m);
+    session->Tick();
+    assert(!session->idleTicks);
+    for (unsigned i=0;i<kTimeoutTicks;++i) session->Tick();
+    assert(session->stopped==Stop::Timeout);
+    // A shoulder may support the tip. It must never extend the end of a road.
+    double y;
+    assert(!trial::Target(road,89.9,200,&y,kTipAllowance));
+    road.widths={{0,6},{road.total,6}};
+    assert(trial::Target(road,115,203.7,&y,kTipAllowance));
+    assert(std::abs(y-(10+3*bank::Cross(road,25)))<1e-5);
+    assert(!trial::Target(road,115,203.8,&y,kTipAllowance));
     // Model the D11 step accessor. No script or game state is written.
     uintptr_t lua[4]{},global[210]{},context[4]{},input[2]{};
     uint8_t commands[240]{};
@@ -87,6 +137,13 @@ int main() {
     Engaged(lua,0); assert(flag==1);
     Error(lua,5); assert(std::abs(result+.05)<.001);
     Cross(lua,5); assert(std::abs(std::abs(result)-.24)<.001);
+    edge.z+=3;
+    Engaged(lua,0); assert(!flag);
+    Locked(lua,0); assert(!flag);
+    Error(lua,5); assert(result==5);
+    Cross(lua,4); assert(result==4);
+    edge=banked;
+    Engaged(lua,0); assert(flag && active.load()->recovered==1);
     input[1]=uintptr_t(other.data());
     Engaged(lua,0); assert(!flag);
     Error(lua,5); assert(result==5);
@@ -98,5 +155,5 @@ int main() {
     Clear();
     vehicle[0x5BC]=0;
     assert(vehicle==before);
-    puts("PASS independent blade demand, lift and tilt, float, hand release and native priority");
+    puts("PASS stock and script control, shoulder limits, tip recovery, tick timeout, float, hand release and native priority");
 }

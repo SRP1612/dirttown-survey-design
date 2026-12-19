@@ -80,19 +80,23 @@ inline bank::Surface Surface(const align::Alignment& a) {
     s.halfWidth = 4;
     return s;
 }
-inline bool Target(const bank::Surface& s, double x, double z, double* y) {
+inline bool Target(const bank::Surface& s, double x, double z, double* y, double extra=0) {
     bank::Where w;
-    return bank::Height(s, x, z, y, &w) && w.s >= 0 && w.s <= s.total && w.d <= s.halfWidth;
+    if (!bank::Locate(s,x,z,&w) || !junction::Road::ContainsAt(s,2*s.halfWidth,w,x,z,extra)) return false;
+    // Borrow the height at the actual shoulder, never a station beyond an end.
+    const double half=bank::WidthAt(s,w.s,2*s.halfWidth)*.5;
+    *y=w.base + bank::Cross(s,w.s)*std::clamp(w.off,-half,half);
+    return std::isfinite(*y);
 }
 
 // Match GradeReadout's sign, tip order and offset. Preserve native pitch,
 // roll, tool and scale data. Never output a partial set of blade errors.
 struct Errors { float plus, minus, centre; };
-inline bool Sample(const bank::Surface& s, const Edge& e, float offset, Errors* out) {
+inline bool Sample(const bank::Surface& s, const Edge& e, float offset, Errors* out, double tipAllowance=0) {
     if (!Valid(e) || !std::isfinite(offset)) return false;
     auto at = [&](float arm, float* error) {
         double y;
-        if (!Target(s, e.x + arm*e.dx, e.z + arm*e.dz, &y)) return false;
+        if (!Target(s, e.x + arm*e.dx, e.z + arm*e.dz, &y, arm==0 ? 0 : tipAllowance)) return false;
         *error = float(e.y + arm*e.dy) - float(y) - offset;
         return std::isfinite(*error);
     };
@@ -122,7 +126,7 @@ inline bool Gradient(const Run& run, double x, double z, double* y, double* dx, 
 }
 inline bool Sample(const Run& run, const Edge& e, float offset, Errors* out) {
     if (!out) return false;
-    if (!run.fork && !run.pad) return Sample(run.road,e,offset,out);
+    if (!run.fork && !run.pad) return Sample(run.road,e,offset,out,run.tipAllowance);
     if (!Valid(e) || !std::isfinite(offset)) return false;
     junction::Fork::Blade blade;
     const float arm = e.width/2;
