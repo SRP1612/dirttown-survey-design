@@ -77,7 +77,7 @@ inline std::shared_ptr<const Snap> g_snap;
 inline std::atomic<uint64_t> g_calls{0}, g_ours{0}, g_oursPad{0};
 inline std::atomic<uint64_t> g_nearCalls{0}, g_nearRoad{0}, g_nearChanged{0};   // Nearest: asked, a road answered, not the game's pick   // for the log (g_ours: curves; the FOLLOWING CURVES lamp)
 // Implement contour-plane tracking telemetry (from GradeReadout): tracks whether the seated machine's active contour hold is staying on plane
-inline std::atomic<uintptr_t> g_controlledMachine{0}; // seated/controlled machine pointer from ml->Controlled(site) (0 = unfiltered fallback)
+inline std::atomic<uintptr_t> g_controlledMachine{0}; // seated/controlled machine pointer from ml->Controlled(site) (0 = none)
 inline std::atomic<uint64_t> g_holdActiveAt{0};   // tick ms when controlled machine last had contour hold active (not level mode)
 inline std::atomic<uint64_t> g_holdEngagedAt{0};  // tick ms when contour hold started (0 = not holding); used for engage-settle grace window
 inline std::atomic<uint64_t> g_holdOffSince{0};   // tick ms when edge continuously exceeded g_offPlaneM (0 = on plane)
@@ -89,7 +89,93 @@ inline std::atomic<bool> g_holdOnCorridor{false}; // true if last controlled Gra
 inline constexpr float kOffPlaneM = 0.15f;        // default 15 cm off the contour plane = cannot maintain following
 inline constexpr uint64_t kEngageSettleMs = 1000; // grace window after engaging hold while blade/bucket lowers to plane
 inline std::atomic<float> g_offPlaneM{kOffPlaneM}; // user-configurable OFF PLANE tolerance (m)
-inline thread_local bool g_readoutUsedStd = false; // set by Hook<2..4> during ReadHook when STD answered a sample
+inline thread_local bool g_readoutRoad = false; // the blade centre sampled an STD road
+
+// Dirt Town's Hold grade action validates the seat, tool and driver. Check the
+// entry, branch to HoldOnSticks and release before allowing either operation.
+using ToggleFn = int (*)(uintptr_t site);
+inline ToggleFn toggleGrade = nullptr;
+inline bool readHooked = false;
+inline void InitGradeControl(const MLApi* ml, const char* mod) {
+    if (!dtg::g_b || !ml->game || !ml->Controlled) return;
+    const bool staging = !strcmp(dtg::g_b->id, "6b14b4017d86");
+    if (!staging && strcmp(dtg::g_b->id, "25c710534b58")) return;
+    const uint32_t capture = staging ? 0xD555A0 : 0xCD1230;
+    const uint32_t action = capture + 0x420;
+    if (dtg::Is(capture, kFnPat[5]) &&
+        dtg::Is(action, staging ? "4883ec384989c883b9a0580100020f8584000000" : "4883ec384989c883b9f0540100020f8584000000") &&
+        dtg::Is(action + 0x80, staging ? "80baec05000000751f4c89c14883c438e94bfbffff" : "80babc05000000751f4c89c14883c438e94bfbffff") &&
+        dtg::Is(action + 0xA8, staging ? "31c0c682ec05000000" : "31c0c682bc05000000"))
+        toggleGrade = (ToggleFn)(ml->game + action);
+    ml->Log(mod, "STD Hold grade action: %s", toggleGrade ? "verified" : "unavailable, use in-game control");
+}
+
+inline uintptr_t Vehicle(uintptr_t site) {
+    if (!site || !dtg::g_b || !dtg::g_ml || !dtg::g_ml->Controlled) return 0;
+    int mode = 0;
+    if (!dtg::Rd(site + dtg::g_b->seat + 4, &mode) || mode != 2) return 0;
+    // Controlled also returns the local walker on foot in control mode 2.
+    int seat = -1, player = -1;
+    int64_t walkers = -1;
+    if (!dtg::Rd(site + dtg::g_b->seat, &seat) || seat < 0 ||
+        !dtg::Rd(site + dtg::g_b->player, &player) || player < 0 ||
+        !dtg::Rd(site + dtg::g_b->walkers, &walkers) || walkers < 0 ||
+        walkers == int64_t(seat) - player) return 0;
+    return dtg::g_ml->Controlled(site);
+}
+inline bool Holding(uintptr_t m) {
+    uint8_t on = 0;
+    return m && dtg::Rd(m + 0x5BC + dtg::g_machShift, &on) && on == 1;
+}
+inline void ResetTelemetry() {
+    g_holdEngagedAt = 0; g_holdActiveAt = 0; g_holdOffSince = 0; g_holdOffAt = 0; g_holdOnCorridor = false;
+}
+inline bool Following(uint64_t now) {
+    return g_stdTracking && g_holdOnCorridor && now - g_holdActiveAt.load() < 750;
+}
+
+// The readout reports a sample only. Invoke the game action from the main
+// thread, outside the sampler, after checking the seat again.
+inline std::atomic<uintptr_t> g_roadSample{0}; // machine, 0 awaiting readout, UINTPTR_MAX invalid
+
+// Main thread only (frame and simulation tick). Only an
+// explicit toggle requests capture. Never carry one to another seat or site.
+struct Control {
+    uintptr_t site = 0, machine = 0;
+    uint64_t deadline = 0;
+    bool owned = false;
+    void Release() {
+        deadline = 0;
+        if (owned && toggleGrade && Vehicle(site) == machine && Holding(machine)) toggleGrade(site);
+        owned = false;
+        ResetTelemetry();
+    }
+    bool Seat(uintptr_t s, uintptr_t m) {
+        if (site == s && machine == m) return false;
+        *this = {s, m};
+        ResetTelemetry();
+        g_controlledMachine = m;
+        if (m && toggleGrade && Vehicle(s) == m && Holding(m)) toggleGrade(s);
+        return true;
+    }
+    void Request(uint64_t now) {
+        g_roadSample = 0;
+        deadline = now + 500;
+    }
+    void Capture(uint64_t now) {
+        const auto sample = g_roadSample.load();
+        if (!deadline || (!sample && now <= deadline)) return;
+        const bool fresh = now <= deadline;
+        deadline = 0;
+        int pick = -2;
+        uint8_t on = 1;
+        if (!fresh || !machine || sample != machine || !toggleGrade || Vehicle(site) != machine ||
+            !dtg::Rd(machine + 0x5DC + dtg::g_machShift, &pick) || pick < -1 || pick > 7 ||
+            !dtg::Rd(machine + 0x5BC + dtg::g_machShift, &on) || on) return;
+        owned = toggleGrade(site) == 0 && Holding(machine);
+    }
+};
+inline Control control;
 
 // an area's mode (1 road), the game's rebuild generation and its stick count; read under SEH
 inline bool ReadArea(uintptr_t g, int area, uint8_t* mode, uint32_t* gen, size_t* count) {
@@ -205,20 +291,21 @@ inline void* ReadHook(void* out, void* g, void* machine) {
     struct Restore {
         Readout* old;
         bool oldUsed;
-        ~Restore() { current = old; g_readoutUsedStd = oldUsed; }
-    } restore{current, g_readoutUsedStd};
+        ~Restore() { current = old; g_readoutRoad = oldUsed; }
+    } restore{current, g_readoutRoad};
     const bool stdOn = g_on.load(std::memory_order_relaxed) && g_stdTracking.load(std::memory_order_relaxed);
     int colour = 0;
     current = stdOn && machine && dtg::Rd(uintptr_t(machine) + 0x5DC + dtg::g_machShift, &colour) && colour == -1 ? &r : nullptr;
-    g_readoutUsedStd = false;
+    g_readoutRoad = false;
     void* ret = originalRead(out, g, machine);
     if (stdOn && machine && out) {
         const uintptr_t ctrl = g_controlledMachine.load(std::memory_order_relaxed);
-        if (!ctrl || uintptr_t(machine) == ctrl) {
-            uint8_t holdOn = 0, levelMode = 0, valid = 0;
-            const bool active = dtg::Rd(uintptr_t(machine) + 0x5BC + dtg::g_machShift, &holdOn) && holdOn &&
-                                dtg::Rd(uintptr_t(machine) + 0x5C4 + dtg::g_machShift, &levelMode) && !levelMode &&
-                                dtg::Rd(uintptr_t(out), &valid) && valid;
+        if (uintptr_t(machine) == ctrl) {
+            uint8_t levelMode = 0, valid = 0;
+            const bool ok = dtg::Rd(uintptr_t(out), &valid) && valid;
+            g_roadSample = ok && g_readoutRoad ? ctrl : UINTPTR_MAX;
+            const bool active = ok && Holding(ctrl) &&
+                                dtg::Rd(ctrl + 0x5C4 + dtg::g_machShift, &levelMode) && !levelMode;
             if (!active) {
                 g_holdEngagedAt.store(0, std::memory_order_relaxed);
                 g_holdOffSince.store(0, std::memory_order_relaxed);
@@ -235,7 +322,7 @@ inline void* ReadHook(void* out, void* g, void* machine) {
                         g_holdEngagedAt.compare_exchange_strong(zero, now, std::memory_order_relaxed);
                         const uint64_t engagedAt = g_holdEngagedAt.load(std::memory_order_relaxed);
                         const bool settled = engagedAt > 0 && now >= engagedAt && (now - engagedAt) >= kEngageSettleMs;
-                        const bool onCorridor = g_readoutUsedStd;
+                        const bool onCorridor = g_readoutRoad;
                         const float tol = std::clamp(g_offPlaneM.load(std::memory_order_relaxed), 0.02f, 2.0f);
                         g_holdActiveAt.store(now, std::memory_order_relaxed);
                         g_holdErrMm.store(int(std::lround(err * 1000.0f)), std::memory_order_relaxed);
@@ -341,9 +428,18 @@ inline bool Follow(int site, const void* sticks, const void* cache, const void* 
 }
 template <int I> bool Hook(const void* sticks, const void* cache, const void* ctx, float x, float z, float* h, float* gx, float* gz) {
     if constexpr (I >= 2 && I <= 4)
-        if (current && Follow(I, sticks, cache, ctx, x, z, h, gx, gz)) { g_readoutUsedStd = true; return true; }
+        if (current && Follow(I, sticks, cache, ctx, x, z, h, gx, gz)) {
+            if constexpr (I == 2) for (int j = 0; j < 8; ++j) {
+                const auto& a = current->snap->a[j];
+                if (current->weight[j] > 0 && a.on && !a.pad) g_readoutRoad = true;
+            }
+            return true;
+        }
     if (Ours(sticks, cache, ctx, x, z, h, gx, gz)) {
-        if constexpr (I >= 2 && I <= 4) g_readoutUsedStd = true;
+        if constexpr (I == 2) {
+            uint8_t mode = 0;
+            g_readoutRoad = dtg::Rd(uintptr_t(sticks) - 8, &mode) && mode == 1;
+        }
         return true;
     }
     return g_orig[I] ? g_orig[I](sticks, cache, ctx, x, z, h, gx, gz) : false;
@@ -464,6 +560,7 @@ inline void InstallNearest(const MLApi* ml, const char* mod, const char* id) {
         dtg::Is(0x11639F3, "c5fe6f842400030000c4c17e7f85e0050000")) {
         originalRead = (ReadFn)(ml->game + 0xCD0BF0);
         const bool ok = ml->HookCall(mod, 0x11639EE, 0xCD0BF0, (void*)&ReadHook, (void**)&originalRead) != 0;
+        readHooked = ok && originalRead;
         ml->Log(mod, "blades follow curves: Nearest height handoff %s", ok ? "on" : "off");
     }
     // 6b14 per-machine update: GradeReadout(&out, g, machine), then store out at +610.
@@ -471,6 +568,7 @@ inline void InstallNearest(const MLApi* ml, const char* mod, const char* id) {
         dtg::Is(0x121D2B3, "c5fe6f842400030000c4c17e7f8510060000")) {
         originalRead = (ReadFn)(ml->game + 0xD54F60);
         const bool ok = ml->HookCall(mod, 0x121D2AE, 0xD54F60, (void*)&ReadHook, (void**)&originalRead) != 0;
+        readHooked = ok && originalRead;
         ml->Log(mod, "blades follow curves: Nearest height handoff %s", ok ? "on" : "off");
     }
     ml->Log(mod, "blades follow curves: Nearest hold colour: %d of %d calls hooked; %s", n, kNearSites,

@@ -184,7 +184,7 @@ On road bends the block also shows **BEND** and **T / L**, and on banked roads *
 
 ### Other rows
 
-- **STD Contour Tracking:** a status circle below the compass shows whether contour tracking is active: **green (`ON`)** when following curved/banked roads with auto-shoulders, **orange (`IN-GAME` / `OFF`)** when switched to in-game stick tracking (`Num+` or click) or no curved road is present, and **red (`OFF PLANE`)** when an active contour hold deviates beyond `off plane tolerance m` (default 0.15 m).
+- **STD Contour Tracking** starts **OFF** each time you enter a vehicle. Press **Ctrl+T** or click the tracking row to start. **READY** means the surface is available. Green **ON** means your machine is holding an STD road. Red **OFF PLANE** means the blade has stayed outside the tolerance (default 0.15 m). **IN-GAME** means the game's hold is active with STD off.
 - **`[+] MORE POINT INFO` / `[-] LESS POINT INFO`:** click to expand or collapse extra details for the selected stick (coordinates `PT E` / `PT N`, bend angle and radius, curve `T` / `L`, and bank/edge rise) while keeping the default slip compact.
 - **ORIGINAL CUT / ORIGINAL FILL / ORIGINAL NET**, and then **REMAINING** and **COMPLETE**: earthwork volumes, after you press **Ctrl+B** (Section 6).
 - **WORLD:** the overlay detail mode (Section 4), plus `World overlay: see-through` when depth testing is toggled off with **Ctrl+Shift+O**. `WORLD: no camera yet` means the mod is still looking for the game's camera; look around and wait a few seconds.
@@ -1151,14 +1151,16 @@ within 0.5 m of an existing stick (`N pair(s) left out`).
 
 ---
 
-### 7.4 Blades follow curves (`Num+`)
+### 7.4 Blades follow curves (`Ctrl+T`)
 
-> [!WARNING]
-> On by default (`blades follow curves = on`). It hooks the game's code, so it only works on known game builds.
+**Entering a vehicle resets tracking to OFF**, including when you switch machines or load a save in a seat. On supported builds the mod also releases a hold left on that machine. The on-foot grid preference stays separate.
 
-Normally the game's **Hold grade**, cab target line and grade grid follow straight lines between sticks, level
-across. Turn on `blades follow curves` (or press **Num+** in game) and, for every **road colour with at least one
-fitted curve**, they follow the mod's surface instead: along the arcs, with each bend's bank and runoff.
+1. Position the blade or bucket over the road. Select its colour or **Nearest** in the game.
+2. Press **Ctrl+T**, click **STD Contour Tracking** on the slip or click **Curves** on the map. With a valid STD road target, the mod engages **Hold grade** once. The tool can move as soon as you do this.
+3. Look for green **ON**. If the slip stays at **READY**, check the grade tool and road colour. If the game build lacks the automatic control, engage **Hold grade** with **/**. Level hold keeps a fixed height.
+4. Toggle STD off to release a hold it started. Releasing that hold in the game also stops tracking. A hold you started separately stays under game control when you toggle STD off.
+
+With STD enabled, the road surface follows the fitted arcs, bank and runoff.
 
 | Game feature | With blades follow curves on |
 |---|---|
@@ -1187,18 +1189,13 @@ To let the length vary with the slope, enter 0 to 200 m in **Vertical R (m)** an
 
 ![The D11 following the 45% banked bend with S&D Contour Tracking ON, depth-tested green/blue/red cut/fill ribbon and bank 45% R 25 high side label](images/blades_follow_curves.jpg)
 
-**To use it:** press **Num+** (the slip says `on, N curved road colour(s)`), then engage the game's own **Hold grade**
-(**/**) on that colour. Num+ only changes what the hold follows; it does not engage the hold. For the bank, keep
-**Tilt lock** (**H**) on automatic.
+For the bank, keep **Tilt lock** (**H**) on automatic.
 
 **Banks on a side hill:** the blade tilts only so far against the machine (the D11: 8.5 degrees). While the tracks
 still sit on steep original ground, the machine itself leans more than the bank, and the blade cannot tilt back far
 enough: it holds the height at its centre, but the cross-slope comes out wrong. Bench the slope down in passes. Once the
 tracks run on near-grade ground, the blade reaches the bank.
 
-- **Num+** toggles it while you play and overrides the ini until you change the ini value itself.
-- Messages: `Blades follow curves: on, N curved road colour(s)`, or `on, but no road has a curve yet`, or `off (the
-  game's straight lines between sticks)`.
 - **Needs** `stakeout from = sticks` and a supported game build (**5c25db8fe242**, **25c710534b58**, or **6b14b4017d86**). Otherwise it
   says so and stays off; `modloader.log` explains why.
 - Past the ends of a road the surface continues along the end straight's grade, and the cross-slope is not cut off
@@ -1368,7 +1365,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `road curves` | `on` | `on` / `off` | Draw roads of 3+ sticks as alignments with curves and rings. Banking, baking and blades follow curves need it on |
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
-| `blades follow curves` | `on` | `on` / `off` | Start state of the blade hook (section 7.4). **Num+** overrides it until the ini value changes |
+| `blades follow curves` | `on` | `on` / `off` | On-foot grid and contour surface (section 7.4). Tracking starts off in each vehicle |
 | `bank percent` | `0` | 0–84 % (~40°) | Default bank for bends you have not set (when design speed is off). The keys cap at 84 % (~40°) |
 | `design speed kmh` | `0` | 0–200 (0 = off) | Auto bank from speed and radius |
 | `bank max percent` | `8` | 0–84 % (~40°) | Most bank auto can give (e_max). 8 is usual for roads, 10–12 for gravel haul roads; up to 84 (~40°) for steep track-style banking |
@@ -1468,7 +1465,7 @@ Under **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both 
 | **Ctrl+Num3** | `curve bank down` | Bend bank −0.5 %; at 0 % again: back to auto / default |
 | **Ctrl+Num5** | `place curve sticks` | Plant a stick on every ring of the road's curves |
 | **Ctrl+Num6** | `bake bank to pad` | Bake the road into a pad in the first empty colour |
-| **Num+** | `follow curves` | Blades follow curves on / off |
+| **Ctrl+T** | `follow curves` | Toggle STD tracking and engage Hold grade on a road |
 | **Ctrl+Num7** | `loop road` | Close a road or tidy a loop. Press twice within 4 seconds on a loop to reopen it |
 | **Ctrl+Num1** | `loop stick later` | Swap the selected stick with the next one on the loop |
 
@@ -1538,7 +1535,7 @@ values, which can differ from the new defaults.
 
 **My character respawned while I typed a height.** **Backspace** is the game's respawn key. Use **Num-** to delete.
 
-**Editing, import, bake or Num+ say they need the game's sticks.** Set `stakeout from = sticks` (the default).
+**Editing, import, bake or Ctrl+T say they need the game's sticks.** Set `stakeout from = sticks` (the default).
 
 **ELEV shows `--`, or live sticks / the world overlay stopped after a game update.** The mod does not recognise this
 game build (or you are off the map). On an unknown build it turns its live features off rather than guess, and
@@ -1894,7 +1891,7 @@ When `<out.save>` already exists, `dt_sticks.py` first copies it to `backups\<sa
 
 Dirt Town `.save` files do not store the mod's road bend radii or superelevation (`bank`), and both LandXML readers split `<Curve>` arcs into `5 m` straight chords rather than mod PI radii.
 
-To use the mod's road alignments (**Ctrl+Num8** / **Ctrl+Num2**), **Num+** (`blades follow curves`), or banked turns (**Ctrl+Num9** / **Ctrl+Num3**), import only the PIs as road sticks and set radii and bank in game (stored per save in `site_data\<site>\<save>_curve_radii.txt` and `<save>_curve_bank.txt`), or share and plant via `.dtdesign` / `.sticks.csv`, which keep `radius` and `bank` columns.
+To use the mod's road alignments (**Ctrl+Num8** / **Ctrl+Num2**), **Ctrl+T** (`blades follow curves`), or banked turns (**Ctrl+Num9** / **Ctrl+Num3**), import only the PIs as road sticks and set radii and bank in game (stored per save in `site_data\<site>\<save>_curve_radii.txt` and `<save>_curve_bank.txt`), or share and plant via `.dtdesign` / `.sticks.csv`, which keep `radius` and `bank` columns.
 
 ---
 

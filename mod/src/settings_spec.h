@@ -89,7 +89,7 @@ inline constexpr SettingMeta kSettings[] = {
     {"road curves", "Road curves", "Roads & Banking", "", "Show circular curve alignments and rings on 3+ stick roads (on / off).", false},
     {"curve radius", "Default curve radius", "Roads & Banking", "m", "Starting radius for new road bends (2..1000 m).", false},
     {"curve stick spacing", "Curve stick spacing", "Roads & Banking", "m", "Spacing between numbered curve rings (1..100 m).", false},
-    {"blades follow curves", "STD contour tracking", "Roads & Banking", "", "[Experimental] STD Contour Tracking: machine grade hold and grade grid follow road curves, bank and loop roads (on = STD, off = in-game sticks).", true},
+    {"blades follow curves", "STD contour tracking", "Roads & Banking", "", "Use the STD road surface on foot. Vehicles start with tracking off. Use the tracking toggle to engage Hold grade.", true},
     {"off plane tolerance m", "Off-plane tolerance", "Roads & Banking", "m", "Distance an active contour hold edge may deviate from the design plane before showing OFF PLANE (0.02..2.0 m, default 0.15).", false},
     {"bank percent", "Default bank", "Roads & Banking", "0-100", "Starting cross-slope on road bends (0..100, up to 45 deg).", false},
     {"bank max percent", "Max auto bank", "Roads & Banking", "0-100", "Maximum cross-slope from design speed (0..100, up to 45 deg).", false},

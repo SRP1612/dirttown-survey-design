@@ -2480,7 +2480,7 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
 
     // 4. VIEW / OVERLAY
     if (BarTool("Curves##btfc", in.followCurvesOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleFollowCurves});
-    snprintf(tt, sizeof tt, "Toggle STD Contour Tracking vs in-game tracking (%s).", KeyHint(in, "follow curves", "Ctrl+T").c_str()); Tip(tt);
+    snprintf(tt, sizeof tt, "Toggle STD (%s). In a vehicle, switching on also engages Hold grade on a road.", KeyHint(in, "follow curves", "Ctrl+T").c_str()); Tip(tt);
     if (BarTool("World##btwo", in.worldOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleWorld});
     snprintf(tt, sizeof tt, "Show or hide the design in the world (%s).", KeyHint(in, "show in world", "Ctrl+O").c_str()); Tip(tt);
     if (BarTool(in.worldDepthOn ? "Depth##btwd" : "See-thru##btwd", in.worldDepthOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleWorldDepth});
@@ -3533,8 +3533,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 char buf[160];
                 if (sv.followState != 0) {
                     const bool on = sv.followState == 1;
-                    const ImU32 fc = on ? IM_COL32(40, 120, 50, 255) : IM_COL32(190, 90, 20, 255);
-                    if (on) snprintf(buf, sizeof buf, "FOLLOWING CURVES (%d road%s%s)", sv.followRoads, sv.followRoads == 1 ? "" : "s", sv.followHolding ? " - blade on curve" : " - contours follow");
+                    const ImU32 fc = on && sv.followHolding ? IM_COL32(40, 120, 50, 255) : IM_COL32(190, 90, 20, 255);
+                    if (on) snprintf(buf, sizeof buf, "%s (%d road%s)", sv.followHolding ? "FOLLOWING CURVES" : "SURFACE READY", sv.followRoads, sv.followRoads == 1 ? "" : "s");
                     else if (sv.followState == 2) snprintf(buf, sizeof buf, "NOT IN EFFECT (needs stakeout from = sticks)");
                     else if (sv.followState == 3) snprintf(buf, sizeof buf, "NOT IN EFFECT (not on this game build; see log)");
                     else snprintf(buf, sizeof buf, "NOT IN EFFECT (no road has a bend yet)");
