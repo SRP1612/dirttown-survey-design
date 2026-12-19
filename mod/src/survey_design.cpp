@@ -61,7 +61,7 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
-static const char* const kModVersion = "0.9.3.3";             // as mod.toml; written into exports
+static const char* const kModVersion = "0.9.4.0";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
 
 // ------------------------------------------------------------------ state shared by tick (writes) and frame (reads)
@@ -3044,7 +3044,7 @@ static void TypeKeys() {
     static bool was[256] = {};
     auto edge = [&](int vk) { bool d = ours && (GetAsyncKeyState(vk) & 0x8000); bool e = d && !was[vk]; was[vk] = d; return e; };
     static const int keys[] = {VK_NUMPAD0, VK_NUMPAD1, VK_NUMPAD2, VK_NUMPAD3, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6, VK_NUMPAD7,
-                               VK_NUMPAD8, VK_NUMPAD9, VK_DECIMAL, VK_SUBTRACT, VK_MULTIPLY, VK_RETURN, VK_ADD};
+                               VK_NUMPAD8, VK_NUMPAD9, VK_DECIMAL, VK_SUBTRACT, VK_MULTIPLY, VK_RETURN, VK_ADD, 'D'};
     if (!g_typing) {
         for (int vk : keys) edge(vk);                         // keep the edges current, so the opening press types nothing
         if (!open || !g_design.Stakes() || ImGuiWantsText()) return;   // a text box (a setting) has the numpad
@@ -3061,7 +3061,7 @@ static void TypeKeys() {
     if (edge(VK_DECIMAL)) { if (g_typed.find('.') == std::string::npos && g_typed.size() < 10) g_typed += '.'; any = true; }
     if (edge(VK_ADD)) { if (!g_typed.empty() && g_typed[0] == '-') g_typed.erase(0, 1); else g_typed.insert(0, "-"); any = true; }   // Num+ : below zero
     const bool back = edge(VK_SUBTRACT);                     // Num- deletes (Backspace is the game's respawn)
-    const bool star = edge(VK_MULTIPLY), enter = edge(VK_RETURN);
+    const bool star = edge(VK_MULTIPLY) || (ctrlDown && edge('D')), enter = edge(VK_RETURN);
     if (any || back) g_typedAt = GetTickCount64();
     if (back) { if (g_typed.empty()) { g_typing = false; Say("Height: cancelled"); return; } else g_typed.pop_back(); }
     if (star || GetTickCount64() - g_typedAt > 30000) { g_typing = false; Say("Height: cancelled"); return; }
@@ -4646,27 +4646,24 @@ static void KeysCard(float x, float y) {
     using namespace paper;
     const float k = S();
     static const struct { const char* group; const char* name; const char* what; } rows[] = {
-        {"SURVEY", "show hud", "survey slip"}, {"", "area survey", "capture original ground"},
-        {"", "radius up", "capture bigger"}, {"", "radius down", "capture smaller"}, {"", "show in world", "design in world (Shift: depth)"}, {"", "world detail", "world detail"},
-        {"STAKEOUT", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
+        {"PANELS & VIEW", "show hud", "survey slip"}, {"", "show map", "map window"}, {"", "show keys", "this card"},
+        {"", "follow curves", "STD contour tracking"}, {"", "show in world", "design in world (Shift: depth)"},
+        {"", "world detail", "world detail"}, {"", "volumes", "cut / fill"}, {"", "area survey", "capture original ground"},
+        {"STAKEOUT & PICKING", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"}, {"", "clear selection", "select no stake"},
+        {"", "select target", "select (hold: radial menu)"}, {"", "clear target", "clear the selected stake"},
+        {"", "select target alternate", "select alt (hold: radial)"}, {"", "clear target alternate", "clear selected alt"},
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
         {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
         {"", "snap to edge", "snap onto a road edge"},
         {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"}, {"", "redo edit", "redo"},
         {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
-        {"", "curve bank up", "bend bank +0.5 %"}, {"", "curve bank down", "bend bank -0.5 %"}, {"", "place curve sticks", "sticks on every ring"},
+        {"", "curve bank up", "bend bank +0.5 (0-100)"}, {"", "curve bank down", "bend bank -0.5 (0-100)"}, {"", "place curve sticks", "sticks on every ring"},
         {"", "bake bank to pad", "bake bank to a pad"},
         {"", "loop road", "loop road on / tidy (twice: off)"}, {"", "loop stick later", "loop: swap with next stick"},
-        {"", "follow curves", "blades follow curves"},
-        {"PICKING", "select target", "select (hold: radial menu)"},
-        {"", "clear target", "clear the selected stake"},
-        {"", "select target alternate", "select (hold: radial menu)"},
-        {"", "clear target alternate", "clear the selected stake"},
-        {"OTHER", "show map", "map window"}, {"", "volumes", "cut / fill"}, {"", "export design", "export / share file"},
-        {"", "import design", "import a shared design"},
-        {"", "group owners", "group owners (multiplayer)"}, {"", "show keys", "this card"}};
+        {"SHARE & MP", "export design", "export / share file"}, {"", "import design", "import a shared design"},
+        {"", "group owners", "group owners (multiplayer)"}};
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(kKeysCardW * k, 0));
     ImGui::SetNextWindowBgAlpha(0);
@@ -4686,7 +4683,7 @@ static void KeysCard(float x, float y) {
         }
         ImGui::Columns(1);
         Rule();
-        SlipNote("Map: a click on empty map (EDIT off) selects no stake. EDIT on: drag moves a stick, right-click adds, middle-click deletes. Numpad keys need Num Lock on. Change keys in mod_configs\\survey_design.ini.");
+        SlipNote("Map: Left-click selects/places (in Place stick or Draw), Right-click cancels tool or opens menu, Middle-drag pans, Middle-click finishes Draw. Numpad needs Num Lock on. Change keys in mod_configs\\survey_design.ini.");
     }
     ImGui::End();
     ImGui::PopStyleVar();
@@ -4988,7 +4985,14 @@ static void DeleteMany(const std::vector<selection::StickRef>& refs) {
 static void ApplyRamp() {
     if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
     const stake::Feature* road = nullptr; size_t fi = 0;
-    if (ramp::Any(g_map.ramp)) for (size_t i = 0; i < g_design.f.size(); i++) if (g_design.f[i].area == g_map.ramp.area && !g_design.f[i].pad) { road = &g_design.f[i]; fi = i; }
+    if (ramp::Any(g_map.ramp)) {
+        const uint32_t want = g_map.ramp.from ? g_map.ramp.from : g_map.ramp.to;
+        for (size_t i = 0; i < g_design.f.size(); i++) {
+            const auto& f = g_design.f[i];
+            if (f.area != g_map.ramp.area || f.pad || f.unlinked) continue;
+            if (!want || ramp::Find(f.pts, want) >= 0) { road = &f; fi = i; break; }
+        }
+    }
     size_t sf, sp;
     if (!road && g_design.At(g_stake, &sf, &sp)) { road = &g_design.f[sf]; fi = sf; }
     if (!road || road->area < 0) { Say("Ramp: select a road stick first"); return; }
@@ -6053,7 +6057,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 else Say("STD Contour Tracking: OFF (in-game stick tracking)");
             }
             if (ImGui::IsItemHovered()) {
-                ImGui::SetTooltip("Click or press Num+ to toggle STD Contour Tracking vs in-game tracking (tolerance: %.2f m)", g_offPlaneTol);
+                char fk[24] = ""; ml->KeyName(MOD, "follow curves", fk, sizeof fk);
+                ImGui::SetTooltip("Click or press %s to toggle STD Contour Tracking vs in-game tracking (tolerance: %.2f m)", fk[0] ? fk : "Ctrl+T", g_offPlaneTol);
             }
             dl->AddCircleFilled(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, dotCol, 20);
             dl->AddCircle(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, Col(kInk, 0.45f), 20, Px(1.0f));
@@ -6086,7 +6091,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             if (h.typing) {
                 char t[40]; snprintf(t, sizeof t, "%s%s", h.typed, (GetTickCount64() / 500) % 2 ? "_" : " ");
                 Row(dl, "SET HEIGHT", t, kRed);
-                SlipNote("Numpad: type the height, Num+ makes it negative, Num- deletes, Enter sets it, Num* cancels.");
+                SlipNote("Numpad: type the height, Num+ makes it negative, Num- deletes, Enter sets it, Ctrl+D or Num* cancels.");
             }
             if (h.stakeSel) {                                    // the way to the selected stake and its height
                 ToStake(dl, h);

@@ -106,7 +106,7 @@ struct Rig {
     // a toolbar button: on the toolbar itself, or in one of its drop-down menus (opened, the button clicked, closed again)
     bool Button(const char* label) {
         if (Hover(label)) { Button(0, true); Button(0, false); Frame(); return true; }
-        static const char* const menus[] = {"###mfile", "###mlay", "###mqty", "###mdraw", "###mramp"};
+        static const char* const menus[] = {"###mfile", "###mlay", "###mqty", "###mdraw", "###mramp", "###mmore"};
         for (const char* m : menus) {
             if (!Hover(m)) continue;
             const ImVec2 at = ImGui::GetIO().MousePos;
@@ -273,20 +273,25 @@ static void TestAdd() {
     r.Frame();
 
     const ImVec2 p = r.Px(10, 8);
-    r.Click(1, p);
+    r.Click(1, p);                                       // idle Edit: right-click on open ground does not add
+    CHECK(r.log.empty());
+    CHECK(r.Button("Place stick##placestk") && r.st.placeStick);
+    r.Click(0, p);
     CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Add && r.log[0].stake == 3);
     CHECK(r.log.size() == 1 && Near(r.log[0].x, r.WX(p)) && Near(r.log[0].z, r.WZ(p)));
     CHECK(r.log.size() == 1 && Near(r.log[0].y, 5 + 0.1 * r.WX(p), 1e-4));
     r.Clear();
 
-    r.Click(1, r.Px(-25, 8));                            // off the map: the height is not known
+    r.Click(0, r.Px(-25, 8));                            // off the map: the height is not known
     CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Add && std::isnan(r.log[0].y));
     r.Clear();
 
     r.in.selected = size_t(-1);
-    r.Click(1, p);
+    r.Click(0, p);
     CHECK(r.log.size() == 1 && r.log[0].stake == size_t(-1));
     r.Clear();
+    r.Click(1, p);                                       // right-click exits Place stick back to idle Edit
+    CHECK(!r.st.placeStick && r.log.empty() && GImGui->OpenPopupStack.Size == 0);
 
     r.Click(1, r.Px(20, 0));                             // on a stick: its menu opens and selects it, nothing is added or moved
     CHECK(r.Count(MapEvent::Add) == 0 && r.Count(MapEvent::Move) == 0 && r.Count(MapEvent::Select) == 1 && GImGui->OpenPopupStack.Size == 1);
@@ -305,6 +310,8 @@ static void TestDelete() {
     r.in.selected = 4;
     r.Frame();
     r.Click(0, r.Px(10, 8));                             // focus the map
+    CHECK(r.log.empty());
+    r.Click(2, r.Px(20, 0));                             // middle-click on a stick does not delete
     CHECK(r.log.empty());
 
     r.Key(ImGuiKey_Delete, true);
@@ -520,7 +527,8 @@ static void TestDesignChanges() {
     CHECK(!r.st.drag.on);
 
     r.in.design = nullptr;                               // and no design at all is fine
-    r.Click(1, r.Px(10, 8));
+    r.st.placeStick = true; r.Frame();
+    r.Click(0, r.Px(10, 8));
     r.Press(ImGuiKey_Delete);
     CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Add && r.log[0].stake == size_t(-1));
 }
@@ -567,10 +575,10 @@ static void TestVehicle() {
     CHECK(!r.st.vPinned && r.st.cx < cx - 3);
     r.View(); r.Frame();
 
-    r.st.edit = true; r.Frame();                          // EDIT: a right-click adds, as before
-    r.Click(1, r.Px(10, 8));
+    r.st.edit = true; r.st.placeStick = true; r.Frame(); // EDIT + Place stick: left-click adds, vehicle stays unpinned
+    r.Click(0, r.Px(10, 8));
     CHECK(r.Count(MapEvent::Add) == 1 && !r.st.vPinned);
-    r.Clear();
+    r.st.placeStick = false; r.Clear();
 
     // EDIT: Shift+right-click pins and lets go, Ctrl+wheel turns, Ctrl+right-click lines up again; none of it adds,
     // moves or deletes a stick (on a stick or off one)
@@ -588,12 +596,13 @@ static void TestVehicle() {
     r.Shift(true); r.Click(1, onStick); r.Shift(false);   // pins on a stick too
     CHECK(r.st.vPinned);
     CHECK(r.log.empty());                                // no Add, Move, Delete or Select
-    r.Click(1, r.Px(10, 8));                             // a plain right-click still adds, and leaves the pin alone
+    r.st.placeStick = true; r.Frame();
+    r.Click(0, r.Px(10, 8));                             // Place stick left-click adds, and leaves the pin alone
     CHECK(r.Count(MapEvent::Add) == 1 && r.log.size() == 1 && r.st.vPinned);
-    r.st.vehicle = false; r.Clear();                     // VEHICLE off: Shift / Ctrl+right-click add as before
-    r.Shift(true); r.Click(1, r.Px(10, 12)); r.Shift(false);
-    r.Ctrl(true); r.Click(1, r.Px(10, 14)); r.Ctrl(false);
-    CHECK(r.Count(MapEvent::Add) == 2);
+    r.st.placeStick = false;
+    r.st.vehicle = false; r.Clear();                     // idle Edit: right-click on open ground does not add
+    r.Click(1, r.Px(10, 12));
+    CHECK(r.Count(MapEvent::Add) == 0);
     r.st.vehicle = true; r.st.vPinned = false;
     r.st.edit = false; r.Clear();
 
@@ -986,8 +995,10 @@ static void TestSelectNone() {
         r.Frame(3);
         r.Click(0, empty);
         CHECK(r.Count(MapEvent::Select) == 0);
-        r.Click(1, empty);                                   // EDIT right-click: Add with no stick to take a colour from
+        r.st.placeStick = true; r.Frame();
+        r.Click(0, empty);                                   // Place stick left-click: Add with no stick to take a colour from
         CHECK(r.Count(MapEvent::Add) == 1 && r.log.back().stake == size_t(-1));
+        r.st.placeStick = false;
         r.Press(ImGuiKey_Delete);
         CHECK(r.Count(MapEvent::Delete) == 0);
         r.Clear();
@@ -1568,7 +1579,8 @@ static void TestPenLocks() {
     CHECK(r.st.pen.locks.elev && Near(r.st.pen.locks.elevM, std::round(seen.y * 100) / 100, 1e-9));
     CHECK(r.Button("Lock Bearing##pl3"));
     CHECK(r.st.pen.locks.bearing && Near(r.st.pen.locks.bearingDeg, std::round(seen.bearing), 1e-9));
-    CHECK(r.Button("Set deg##bearing") && Popup());
+    char blab[32]; snprintf(blab, sizeof blab, "%.6g deg##pl3", r.st.pen.locks.bearingDeg);
+    CHECK(r.Hover(blab)); r.Button(1, true); r.Button(1, false); CHECK(Popup());
     r.Frame(2);
     ImGui::GetIO().AddInputCharactersUTF8("123.5"); r.Frame();
     r.Key(ImGuiKey_Enter, true); r.Key(ImGuiKey_Enter, false);
@@ -2257,14 +2269,12 @@ static void TestEditNoneAndCancel() {
     Rig r; r.Left();
     r.in.selected = 1;
     CHECK(r.Button("Edit") && r.st.edit);
-    CHECK(r.st.addColour == mapview::kAddSel);
+    CHECK(!r.st.placeStick && r.st.addColour == mapview::kAddSel);
     r.Clear();
 
-    // Toggle "None" on the Edit toolbar: right-click on empty map no longer places sticks, even with a stick selected.
-    CHECK(r.Button("None##addnone") && r.st.addColour == mapview::kAddNone);
+    // Idle Edit: right-click on open ground does NOT add; right-clicking a stick opens its context menu; dragging moves it.
     r.Click(1, r.Px(10, 8));
     CHECK(r.Count(MapEvent::Add) == 0);
-    // Right-clicking a stick still opens its context menu, and dragging a stick still moves it.
     r.Click(1, r.Px(20, 0));
     CHECK(Popup() != nullptr && r.Count(MapEvent::Add) == 0);
     r.Click(0, r.Px(5, 15)); r.Clear();
@@ -2272,37 +2282,27 @@ static void TestEditNoneAndCancel() {
     CHECK(r.Count(MapEvent::Move) == 1);
     r.Clear();
 
-    // Toggle "None" off again: back to "as selected", right-click adds again.
-    CHECK(r.Button("None##addnone") && r.st.addColour == mapview::kAddSel);
-    r.Click(1, r.Px(10, 8));
+    // Activate Place stick: left-click on open ground places a stick, right-click exits Place stick.
+    CHECK(r.Button("Place stick##placestk") && r.st.placeStick);
+    r.Click(0, r.Px(10, 8));
     CHECK(r.Count(MapEvent::Add) == 1 && r.log.back().area == mapview::kAddSel);
     r.Clear();
-
-    // Pick "None" from the "Add to:" dropdown popup, and right-click the "Add to:" button to toggle back.
-    CHECK(r.Button("Add to: as selected  v##add") && Popup() != nullptr);
-    CHECK(PressIn(r, Popup(), "None  (right-click does not add)##rnone") && r.st.addColour == mapview::kAddNone);
     r.Click(1, r.Px(10, 8));
-    CHECK(r.Count(MapEvent::Add) == 0);
-    CHECK(r.Hover("Add to: none  v##add"));
-    r.Button(1, true); r.Button(1, false); r.Frame();
-    CHECK(r.st.addColour == mapview::kAddSel);
+    CHECK(!r.st.placeStick && r.Count(MapEvent::Add) == 0);
 
-    // Stuck on "as selected" with a stick selected: Esc (or Cancel) deselects first, then turns Add to: none.
-    r.in.selected = 1; r.Frame(); r.Clear();
+    // Pick "None" from the "Add to:" dropdown popup turns placement off; picking a colour activates Place stick.
+    CHECK(r.Button("Add to: as selected  v##add") && Popup() != nullptr);
+    CHECK(PressIn(r, Popup(), "None  (placement off)##rnone") && r.st.addColour == mapview::kAddNone && !r.st.placeStick);
+    CHECK(r.Button("Place stick##placestk") && r.st.placeStick && r.st.addColour == mapview::kAddSel);
+
+    // Cancel / Ctrl+D steps out cleanly: Move all -> Place stick -> Selection.
+    r.st.moveAll = true; r.st.placeStick = true; r.in.selected = 1; r.Frame(); r.Clear();
+    CHECK(r.Button("Cancel##ecancel") && !r.st.moveAll && r.st.placeStick);
+    CHECK(r.Button("Cancel##ecancel") && !r.st.placeStick && r.in.selected == 1);
     r.Click(0, r.Px(10, 8)); // focus map
     r.Cancel();
     CHECK(r.Count(MapEvent::Select) == 1 && r.log.back().stake == size_t(-1) && r.in.selected == size_t(-1));
-    CHECK(r.st.addColour == mapview::kAddSel);
-    r.Clear();
-    CHECK(r.Button("Cancel##ecancel") && r.st.addColour == mapview::kAddNone);
     CHECK(!mapview::CanCancelEdit(r.st, false, false));
-
-    // Explicit colour + Move all: Cancel / Esc steps out cleanly.
-    r.st.addColour = 2; r.st.moveAll = true; r.Frame();
-    CHECK(r.Button("Cancel##ecancel") && !r.st.moveAll && r.st.addColour == 2);
-    r.Click(0, r.Px(10, 8));
-    r.Cancel();
-    CHECK(r.st.addColour == mapview::kAddNone);
 
     // Esc during an active single-stick drag cancels only the drag.
     r.in.selected = 1; r.Frame(); r.Clear();
@@ -2311,6 +2311,13 @@ static void TestEditNoneAndCancel() {
     r.Cancel();
     r.Button(0, false); r.Frame();
     CHECK(r.Count(MapEvent::Move) == 0 && r.Count(MapEvent::Select) == 0 && r.in.selected == 1);
+
+    // Middle-click finishes Draw Road (unified confirm/finish).
+    StartPen(r, "New road##pen1");
+    r.Click(0, r.Px(5, 8));
+    r.Click(0, r.Px(15, 10));
+    r.Click(2, r.Px(15, 10));
+    CHECK(r.Count(MapEvent::PlantMany) == 1 && r.st.pen.kind == 0);
 }
 
 static void TestManualHeightDisplay() {
@@ -2362,14 +2369,20 @@ static void TestKeybindsPanel() {
     mapview::MapInput in;
     const mapview::KeySpec* typeSpec = nullptr;
     const mapview::KeySpec* mapCtrl = nullptr;
+    const mapview::KeySpec* keysSpec = nullptr;
+    const mapview::KeySpec* trackSpec = nullptr;
     for (const auto& s : mapview::kKeySpecs) {
         if (s.setting && strcmp(s.setting, "type height") == 0) typeSpec = &s;
-        if (!s.setting && strcmp(s.what, "pan / zoom") == 0) mapCtrl = &s;
+        if (!s.setting && strcmp(s.what, "select / multi-select") == 0) mapCtrl = &s;
+        if (s.setting && strcmp(s.setting, "show keys") == 0) keysSpec = &s;
+        if (s.setting && strcmp(s.setting, "follow curves") == 0) trackSpec = &s;
     }
-    CHECK(typeSpec != nullptr && mapCtrl != nullptr);
-    if (typeSpec && mapCtrl) {
+    CHECK(typeSpec != nullptr && mapCtrl != nullptr && keysSpec != nullptr && trackSpec != nullptr);
+    if (typeSpec && mapCtrl && keysSpec && trackSpec) {
         CHECK(mapview::ResolveKeySpec(*typeSpec, in) == "Num5");
-        CHECK(mapview::ResolveKeySpec(*mapCtrl, in) == "Drag / Wheel");
+        CHECK(mapview::ResolveKeySpec(*mapCtrl, in) == "Left-click / Ctrl+click");
+        CHECK(mapview::ResolveKeySpec(*keysSpec, in) == "Ctrl+K");
+        CHECK(mapview::ResolveKeySpec(*trackSpec, in) == "Ctrl+T");
         in.keyName = [](const char* n) -> std::string { return strcmp(n, "type height") == 0 ? "F7" : ""; };
         CHECK(mapview::ResolveKeySpec(*typeSpec, in) == "F7");
         for (const auto& s : mapview::kKeySpecs)
@@ -2475,8 +2488,9 @@ static void TestMapUpdateTrack() {
                 }
             return false;
         };
-        r.Clear(); CHECK(pressBottom("Raise##btr") && r.Count(MapEvent::Heights) == 1 && Near(r.log[0].y, r.in.editStep));
-        r.Clear(); CHECK(pressBottom("Lower##btl") && r.Count(MapEvent::Heights) == 1 && Near(r.log[0].y, -r.in.editStep));
+        r.Clear(); CHECK(pressBottom("To ground##bttg") && r.Count(MapEvent::ToGround) == 1);
+        r.Clear(); CHECK(pressBottom("Manual path##btmp") && r.Count(MapEvent::PathMode) == 1);
+        r.Clear(); CHECK(pressBottom("Unlink##btul") && r.Count(MapEvent::PathAutoSnap) == 1);
         r.Clear(); CHECK(pressBottom("Snap curve##btsc") && r.Count(MapEvent::SnapToCurve) == 1);
         r.Clear(); CHECK(pressBottom("Snap edge##btse") && r.Count(MapEvent::SnapToEdge) == 1);
         r.Clear(); CHECK(pressBottom("Move here##btmv") && r.Count(MapEvent::MoveHere) == 1);
@@ -2484,11 +2498,10 @@ static void TestMapUpdateTrack() {
         r.Clear(); CHECK(pressBottom("World##btwo") && r.Count(MapEvent::ToggleWorld) == 1);
         r.Clear(); CHECK(pressBottom("Prev##btprv") && r.Count(MapEvent::SelectPrev) == 1);
         r.Clear(); CHECK(pressBottom("Next##btnxt") && r.Count(MapEvent::SelectNext) == 1);
-        CHECK(PressIn(r, Named("selpanel"), "More tools...##spxt") && r.st.panelToolsOpen);
-        r.Frame(2);
-        r.Clear(); CHECK(PressIn(r, Named("selpanel"), "Curve sticks##sprc") && r.Count(MapEvent::PlaceCurveSticks) == 1);
-        r.Clear(); CHECK(PressIn(r, Named("selpanel"), "Bake bank##sprb") && r.Count(MapEvent::BakeBank) == 1);
-        r.Clear(); CHECK(PressIn(r, Named("selpanel"), "Loop road##sprl") && r.Count(MapEvent::LoopRoad) == 1);
+        r.st.edit = true; r.Frame(2);
+        r.Clear(); CHECK(r.Button("Curve sticks##sprc") && r.Count(MapEvent::PlaceCurveSticks) == 1);
+        r.Clear(); CHECK(r.Button("Bake bank##sprb") && r.Count(MapEvent::BakeBank) == 1);
+        r.Clear(); CHECK(r.Button("Loop road##sprl") && r.Count(MapEvent::LoopRoad) == 1);
     }
 }
 

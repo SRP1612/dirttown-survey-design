@@ -2,7 +2,7 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.9.3.3"
+version = "0.9.4.0"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.0"
@@ -17,7 +17,7 @@ help = "Shows or hides the survey slip (E, N, elevation, heading)."
 
 [[setting]]
 name = "show keys"
-default = "NumpadDot"
+default = "Ctrl+K"
 help = "Shows or hides a card of every key this mod uses."
 
 [[setting]]
@@ -223,7 +223,7 @@ help = "How many stick edits undo edit (Ctrl+Z) can undo (1 to 500). One step ca
 [[setting]]
 name = "type height"
 default = "Numpad5"
-help = "Editing: type the selected stick's height on the numpad (digits and Num.), Num- deletes, Enter sets it, Num* cancels."
+help = "Editing: type the selected stick's height on the numpad (digits and Num.), Num- deletes, Enter sets it, Ctrl+D or Num* cancels."
 
 [[setting]]
 name = "edit step"
@@ -282,13 +282,13 @@ help = "Metres between the numbered rings along a curve (1 to 100)."
 
 [[setting]]
 name = "follow curves"
-default = "NumpadPlus"
-help = "Switches blades follow curves on / off while playing: the grade hold, the game's grade grid and its contours follow this mod's road curves (and bank), or the straight lines between sticks again."
+default = "Ctrl+T"
+help = "Toggles STD Contour Tracking vs pure in-game stick tracking while playing: machine grade hold, grade grid and contours follow this mod's road curves (and bank), or the straight lines between sticks again."
 
 [[setting]]
 name = "blades follow curves"
 default = "on"
-help = "on (default): STD Contour Tracking drives machine grade hold (and grade grid) along this mod's road curves, banked shoulders and vertical transitions. Needs road curves enabled and stakeout from = sticks. off: pure in-game stick tracking everywhere (Numpad + toggles while playing)."
+help = "on (default): STD Contour Tracking drives machine grade hold (and grade grid) along this mod's road curves, banked shoulders and vertical transitions. Needs road curves enabled and stakeout from = sticks. off: pure in-game stick tracking everywhere (Ctrl+T toggles while playing)."
 
 [[setting]]
 name = "off plane tolerance m"
