@@ -258,6 +258,7 @@ struct MapInput {
     bool independent = false;                            // S&D project points, no game stake spacing or capacity
     const independent::Project* project = nullptr;
     std::map<int,double> forkLength; // fitted distance by colour, zero when unavailable
+    std::map<int,double> padLength;  // fitted distance from the pad edge, by road slot
 };
 
 // what the player did (MapState::events)
@@ -279,7 +280,9 @@ struct MapEvent {
                 PathBreak, PathConnect, PathAutoSnap, PathCap, PathDetachTie, PathMode, PathBranchSame, SegmentWidth, WholeRoadWidth,
                 // JoinFork: refs = main, branch tip, optional approach. x = length (0 auto), z = slope fraction.
                 // DetachFork: refs = either linked point.
-                JoinFork, DetachFork };
+                JoinFork, DetachFork,
+                // Pad transitions use the road tip in refs[0], the pad elementId and x for length (0 auto).
+                JoinPad, DetachPad, PadLength };
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -301,7 +304,7 @@ struct MapEvent {
     // description for the message ("insert" = one point put on an existing road's segment). Checked again by the main
     // thread (locks, 256 sticks, the gap) before anything is planted.
     std::vector<dtools::PlantPoint> pts;
-    uint32_t elementId = 0; // Guard rename against a stale menu after slot reuse.
+    uint32_t elementId = 0; // Stable rename or pad target even if a slot is reused.
 };
 
 // a stick held in edit mode; found again each frame by feature name, id and place, as the design may be rebuilt
@@ -2429,7 +2432,7 @@ inline void DrawSelExtraTools(MapState& st, const MapInput& in, const std::vecto
         first = true;
         if (in.independent) {
             if (btn("Bake bank##sprb", inner, &first)) st.events.push_back(MapEvent{MapEvent::BakeBank});
-            Tip("Create an S&D pad along the selected road in a free colour.");
+            Tip("Create a separate read-only S&D pad along this road.");
             return;
         }
         if (btn("Curve sticks##sprc", hw3, &first)) st.events.push_back(MapEvent{MapEvent::PlaceCurveSticks});
@@ -2701,7 +2704,70 @@ inline void DrawPadRotationControl(Pen& pen, float full, float* used) {
     Tip("Increase Rotation Angle by 5\xC2\xB0 (clockwise). 0\xC2\xB0/360\xC2\xB0 points up (North).");
 }
 
-// Exact snaps offer a choice. Only pressing a fork button creates a link.
+// ShapePad triangulates ordinary pads on the display copy. Only the
+// authored feature distinguishes a read-only baked strip from an editable pad.
+inline bool BakedPad(const MapInput& in, size_t fi) {
+    const auto& f = in.design->f[fi];
+    if (!f.pad) return false;
+    if (!in.project || fi >= in.project->features.size()) return f.shapedPad;
+    const auto& source = in.project->features[fi];
+    return source.elementId != f.elementId || source.shapedPad;
+}
+
+inline const independent::PadLink* LinkedPad(const independent::Project& project, const stake::Feature& road) {
+    if (road.pts.empty()) return nullptr;
+    for (const auto& link : project.pads)
+        if (road.pts.front().id == link.tip || road.pts.back().id == link.tip) return &link;
+    return nullptr;
+}
+
+// The road and pad can have different elevations at the same plan position.
+inline void PadTools(MapState& st, const MapInput& in, const stake::Feature& road, size_t pi,
+                     const independent::PadLink* link, float full, float& used) {
+    auto emit = [&](MapEvent::Kind kind, uint32_t pad, double length = 0.) {
+        MapEvent e{kind};
+        e.refs = {{road.area,link ? link->tip : road.pts[pi].id}};
+        e.elementId = pad;
+        e.x = length;
+        st.events.push_back(e);
+    };
+    if (link) {
+        independent::PadRef ref;
+        if (!independent::ResolvePad(*in.project,*link,ref)) return;
+        const auto fitted = in.padLength.find(road.area);
+        const double length = fitted == in.padLength.end() ? 0 : fitted->second;
+        const auto& pad = in.project->features[ref.pad];
+        ImGui::Text("%s to %s   %.1f m%s", road.Code().c_str(), pad.Code().c_str(),
+                    length, length <= 0 ? " (unavailable)" : link->length ? "" : " (auto)");
+        used = 0;
+        if (Tool("Auto##padauto", !link->length, full, &used)) emit(MapEvent::PadLength,link->pad);
+        Tip("Fit the transition length from the pad edge along the road within the slope limit.");
+        const double run = link->length ? link->length : length;
+        ImGui::BeginDisabled(run <= 5);
+        if (Tool("-5 m##padless", false, full, &used)) emit(MapEvent::PadLength,link->pad,run-5);
+        ImGui::EndDisabled();
+        if (Tool("+5 m##padmore", false, full, &used)) emit(MapEvent::PadLength,link->pad,run+5);
+        Tip("Extend the transition farther along the road for a gentler grade.");
+        if (Tool("Detach pad##padoff", false, full, &used)) emit(MapEvent::DetachPad,link->pad);
+        Tip("Remove the transition and keep the original road and pad heights.");
+        return;
+    }
+    if (pi && pi+1 != road.pts.size()) return;
+    const auto& q = road.pts[pi];
+    for (size_t i = 0; i < in.design->f.size(); ++i) {
+        const auto& pad = in.design->f[i];
+        double top;
+        if (!pad.pad || BakedPad(in,i) || st.mapHide.Has(pad.area) || !stake::PadTop(pad,q.x,q.z,&top)) continue;
+        char button[80], tip[160];
+        snprintf(button,sizeof button,"Join pad %s##joinpad%u_%u",pad.Code().c_str(),q.id,pad.elementId);
+        if (Tool(button,false,full,&used)) emit(MapEvent::JoinPad,pad.elementId);
+        snprintf(tip,sizeof tip,"Blend %s into %s at %.3f m. Keep the pad surface and the original point heights.",
+                 road.Code().c_str(),pad.Code().c_str(),top);
+        Tip(tip);
+    }
+}
+
+// Exact snaps offer a choice. Only pressing a join button creates a link.
 inline void ForkTools(MapState& st, const MapInput& in, size_t fi, size_t pi, float full, float& used) {
     if (!in.project) return;
     const auto& selected = in.design->f[fi];
@@ -2741,8 +2807,11 @@ inline void ForkTools(MapState& st, const MapInput& in, size_t fi, size_t pi, fl
         return;
     }
     if (selected.closed || selected.pts.size()<2) return;
+    const auto* padLink = LinkedPad(*in.project,selected);
+    PadTools(st,in,selected,pi,padLink,full,used);
+    if (padLink) return;
     for (const auto& other : in.design->f) {
-        if (&other == &selected || other.pad || other.closed || other.pts.size()<2) continue;
+        if (&other == &selected || other.pad || other.closed || other.pts.size()<2 || LinkedPad(*in.project,other)) continue;
         for (size_t j=0; j<other.pts.size(); ++j) {
             const auto& p = other.pts[j];
             if (p.x!=q.x || p.z!=q.z || p.y!=q.y) continue;
@@ -3020,13 +3089,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (ImGui::BeginChild("##elementRows", ImVec2(width, 245 * k))) {
                     size_t base = 0;
                     int row = 0, matches = 0;
-                    for (const auto& f : in.design->f) {
+                    for (size_t fi = 0; fi < in.design->f.size(); ++fi) {
+                        const auto& f = in.design->f[fi];
                         if (f.pts.empty()) continue;
+                        const bool baked = BakedPad(in,fi);
                         const size_t first = base;
                         base += f.pts.size();
                         const int page = row++ / pageSize;
                         const std::string title = *nameFor(f.area)
-                            ? f.name + (f.shapedPad ? "   Baked pad" : f.pad ? "   Pad" : "   Road") : f.name;
+                            ? f.name + (baked ? "   Baked pad" : f.pad ? "   Pad" : "   Road") : f.name;
                         const char* query = st.elementSearch;
                         if (*query && std::search(title.begin(), title.end(), query, query + std::strlen(query),
                             [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); }) == title.end()) continue;
@@ -3043,8 +3114,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         st.mapHide.Set(f.area, false);
                         st.legendPage = page;
                         st.legendFolded = false;
-                        st.addColour = f.shapedPad ? kAddNone : f.area;
-                        if (f.shapedPad) st.placeStick = false;
+                        st.addColour = baked ? kAddNone : f.area;
+                        if (baked) st.placeStick = false;
                         st.multi.clear();
                         st.RememberView();
                         st.cx = f.pts.front().x; st.cz = f.pts.front().z; st.follow = false;
@@ -3390,7 +3461,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                            !(slots::NativeFlag(in.locked, in.design->f[selFeature].area));
                     if (selIsRoad && in.independent) {
                         if (Tool("Bake bank##sprb", false, full, &used)) st.events.push_back(MapEvent{MapEvent::BakeBank});
-                        Tip("Create an S&D pad along the selected road in a free colour.");
+                        Tip("Create a separate read-only S&D pad along this road.");
                         ForkTools(st,in,selFeature,selPoint,full,used);
                         ImGui::Separator();
                         used = 0;

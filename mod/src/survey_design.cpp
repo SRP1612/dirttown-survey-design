@@ -904,13 +904,13 @@ static void BuildAlignments() {
 // the PROPOSED surface (proj.h): curved roads along their curves and banks, for the map's cut / fill, volumes and
 // HERE; side slopes (run:rise, 0 = none) out to daylight. Rebuilt with the alignments.
 static proj::Projection g_proj; static uint64_t g_projSig = 0;
-static std::map<size_t,std::string> g_forkErrors;
+static std::map<size_t,std::string> g_joinErrors;
 static double g_cutSlope = 2, g_fillSlope = 2, g_slopeReach = 15;
 static void BuildProjection() {
     g_proj = proj::Build(g_design, g_bank, 1.0);
     uint64_t h = 1469598103934665603ull;
     auto mix = [&](double v) { const unsigned char* p = (const unsigned char*)&v; for (size_t i = 0; i < sizeof v; i++) { h ^= p[i]; h *= 1099511628211ull; } };
-    g_forkErrors.clear();
+    g_joinErrors.clear();
     if (g_independent) for (const auto& link : g_editor.project.forks) {
         independent::ForkRef r;
         if (!independent::ResolveFork(g_editor.project,link,r)) continue;
@@ -925,7 +925,22 @@ static void BuildProjection() {
             mix(link.main); mix(link.tip); mix(link.approach); mix(link.length); mix(link.gradeLimit); mix(g_roadWidth);
             continue;
         }
-        g_forkErrors[r.main] = g_forkErrors[r.branch] = why;
+        g_joinErrors[r.main] = g_joinErrors[r.branch] = why;
+    }
+    if (g_independent) for (const auto& link : g_editor.project.pads) {
+        independent::PadRef r;
+        if (!independent::ResolvePad(g_editor.project,link,r)) continue;
+        auto join = std::make_shared<junction::PadTransition>();
+        std::string why;
+        if (!g_curves) why = "Enable road curves for pad transitions";
+        else if (!g_proj.Curved(r.road)) why = "Missing road surface";
+        else if (junction::BuildPad({g_proj.surf[g_proj.bank[r.road]],g_roadWidth},g_design.f[r.pad],
+                                   {r.atEnd,link.length,link.gradeLimit},join.get(),&why)) {
+            proj::Attach(g_proj,join);
+            mix(link.tip); mix(link.pad); mix(link.length); mix(link.gradeLimit); mix(g_roadWidth);
+            continue;
+        }
+        g_joinErrors[r.road] = why;
     }
     for (auto& bs : g_proj.surf) {
         mix(double(bs.feature)); mix(bs.total); mix(bs.runoff); mix(bs.onTan);
@@ -956,6 +971,9 @@ static uint64_t GeomSig() {
     mixi(g_independent);
     if (g_independent) for (const auto& link : g_editor.project.forks) {
         mixi(link.main); mixi(link.tip); mixi(link.approach); mixd(link.length); mixd(link.gradeLimit);
+    }
+    if (g_independent) for (const auto& link : g_editor.project.pads) {
+        mixi(link.tip); mixi(link.pad); mixd(link.length); mixd(link.gradeLimit);
     }
     mixi(g_roadWidths.size());
     for (const auto& [key, width] : g_roadWidths) {
@@ -1176,8 +1194,8 @@ static void ToggleFollow() {
     CheckSeat(g_site);
     auto& c = blade::control;
     if (g_independent && !g_follow) {
-        if (!c.machine || !trial::Supported() || !trial::Empty(g_site)) {
-            Say("S&D tracking requires a dozer on build 25c7 and empty game stake groups");
+        if (!c.machine || !trial::Supported() || !trial::SiteReady(g_site,true)) {
+            Say("S&D tracking requires a compatible machine and site on build 25c7");
             return;
         }
         const auto* road = ProjectRoad();
@@ -1188,12 +1206,14 @@ static void ToggleFollow() {
             return;
         }
         trial::Run run{g_site, c.machine, *road};
+        run.project = true;
         run.road.halfWidth = g_roadWidth / 2;
-        if (auto err = g_forkErrors.find(road->feature); err != g_forkErrors.end()) {
-            Say("Fork unavailable - %s",err->second.c_str());
+        if (auto err = g_joinErrors.find(road->feature); err != g_joinErrors.end()) {
+            Say("Junction unavailable - %s",err->second.c_str());
             return;
         }
         if (road->feature < g_proj.forks.size()) run.fork = g_proj.forks[road->feature];
+        if (road->feature < g_proj.pads.size()) run.pad = g_proj.pads[road->feature];
         trial::Edge edge{};
         trial::Errors errors{};
         if (!trial::Pose(c.machine, &edge) || !trial::Sample(run, edge, 0, &errors)) {
@@ -1205,13 +1225,15 @@ static void ToggleFollow() {
         if (run.fork) run.tipAllowance = .5;
         g_trial = std::make_shared<trial::Run>(std::move(run));
         trial::captures = 0; trial::refreshes = 0; trial::samples = 0;
+        trial::nativeReadouts = 0; trial::rejectedRefreshes = 0;
     }
     if (g_trial && !g_follow) {
         int pick = -2;
         if (!c.machine || c.machine != g_trial->machine || blade::Holding(c.machine) ||
-            !dtg::Rd(c.machine + 0x5DC, &pick) || pick != -1 || !trial::Empty(g_site)) {
+            !dtg::Rd(c.machine + 0x5DC, &pick) || pick != -1 || !g_trial->Ready()) {
             if (g_independent) g_trial.reset();
-            Say("Zero stakes: release Hold grade, select Nearest and keep all stake groups empty");
+            Say(g_independent ? "S&D tracking requires Nearest and Hold grade off" :
+                "Zero stakes: release Hold grade, select Nearest and keep all stake groups empty");
             return;
         }
         trial::lost = false;
@@ -3393,9 +3415,13 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
     static_cast<independent::RoadSettings&>(opt) = ProjectSettings();
     opt.road = ProjectRoad();
     if (e.kind == mapview::MapEvent::JoinFork && !g_curves) { Say("Enable road curves before joining roads"); return false; }
-    if (e.kind == mapview::MapEvent::BakeBank && opt.road && (g_forkErrors.count(opt.road->feature) ||
+    if ((e.kind == mapview::MapEvent::JoinPad || e.kind == mapview::MapEvent::PadLength) && !g_curves) {
+        Say("Enable road curves to fit a pad transition"); return false;
+    }
+    if (e.kind == mapview::MapEvent::BakeBank && opt.road && (g_joinErrors.count(opt.road->feature) ||
+        (opt.road->feature < g_proj.pads.size() && g_proj.pads[opt.road->feature]) ||
         (opt.road->feature < g_proj.forks.size() && g_proj.forks[opt.road->feature]))) {
-        Say("Detach the fork before baking either road");
+        Say("Detach the junction before baking this road");
         return false;
     }
     if (!e.refs.empty()) {
@@ -3441,6 +3467,12 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
     // Another command (including capture) can arrive in this same frame.
     RefreshGeometry();
     if (e.kind == mapview::MapEvent::BakeBank) Say("Baked a separate S&D pad. Select the source road for tracking.");
+    if (e.kind == mapview::MapEvent::DetachPad) Say("Pad detached. Original road elevations restored.");
+    if ((e.kind == mapview::MapEvent::JoinPad || e.kind == mapview::MapEvent::PadLength) && !e.refs.empty()) {
+        size_t fi, pi;
+        if (g_design.At(independent::Index(g_design,e.refs.front()),&fi,&pi) && fi < g_proj.pads.size())
+            if (auto join = g_proj.pads[fi]) Say("Pad joined - %.1f m transition, %.1f%% slope limit",join->finish-join->exit,100*join->grade);
+    }
     if (e.kind == mapview::MapEvent::DetachFork) Say("Fork detached. The points can move independently.");
     if (e.kind == mapview::MapEvent::JoinFork && !e.refs.empty()) {
         size_t fi, pi;
@@ -4501,7 +4533,7 @@ static void Update(uintptr_t site) {
     PublishBlade();
     auto& ctl = blade::control;
     if ((g_independent || g_trial) && trial::lost.exchange(false)) {
-        Say("Zero stakes: tracking stopped. Check Nearest, blade position and road limits.");
+        Say("Tracking stopped. Check Nearest, blade position and design limits.");
     }
     if (g_followState != kFollowOn) {
         if (ctl.deadline || ctl.owned) ctl.Release();
@@ -4961,7 +4993,16 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
     auto dy = [&](const bank::Edge& e) {                       // ground - design (with active grade offset): + cut, - fill, NaN no ground
         return ground.At(e.x, e.z, now, [site](float x, float z, float* y) { return DtGround(site, x, z, y); }) - (e.y + yOff);
     };
-    auto mid = [](const bank::Edge& a, const bank::Edge& b) { bank::Edge m; m.x = (a.x + b.x) * 0.5; m.z = (a.z + b.z) * 0.5; m.y = (a.y + b.y) * 0.5; return m; };
+    const auto* padJoin = bs.feature < g_proj.pads.size() ? g_proj.pads[bs.feature].get() : nullptr;
+    auto fit = [&](bank::Edge& e) {
+        if (padJoin) padJoin->Height(e.x,e.z,&e.y);
+    };
+    auto mid = [&](const bank::Edge& a, const bank::Edge& b) {
+        bank::Edge m;
+        m.x = (a.x + b.x) * 0.5; m.z = (a.z + b.z) * 0.5; m.y = (a.y + b.y) * 0.5;
+        fit(m);
+        return m;
+    };
     auto across = [&](const bank::Edge& L, const bank::Edge& R, double dL, double dC, double dR, float hw, float w) {   // a bar: each half its colour
         const bank::Edge C = mid(L, R);
         const stake::P a{L.x, L.z, L.y + yOff}, m{C.x, C.z, C.y + yOff}, b{R.x, R.z, R.y + yOff};
@@ -4975,7 +5016,8 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         for (int i = 0; i <= n; i++) {
             const double st = lo + (hi - lo) * i / n;
             bank::Edge L, R; double q;
-        if (!bank::Edges(bs, st, bank::WidthAt(bs, st, half * 2) * 0.5, &L, &R, &q)) { havePrev = false; continue; }
+            if (!bank::Edges(bs, st, bank::WidthAt(bs, st, half * 2) * 0.5, &L, &R, &q)) { havePrev = false; continue; }
+            if (padJoin && padJoin->Distance(st) <= padJoin->finish) { fit(L); fit(R); }
             ImVec2 sl, sr; double dl0, dr0;
             const bool vis = v.Point(L.x, L.y + yOff, L.z, &sl, &dl0) && v.Point(R.x, R.y + yOff, R.z, &sr, &dr0) && std::min(dl0, dr0) < farLines;
             if (!vis) { pl = L; pr = R; pRead = false; havePrev = true; sinceBar += (hi - lo) / n; continue; }   // the ground is read only where the ribbon shows
@@ -5020,6 +5062,7 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
             if (st < lo - 1e-6 || st > hi + 1e-6) return;
             bank::Edge L, R; double q;
             if (!bank::Edges(bs, st, bank::WidthAt(bs, st, half * 2) * 0.5, &L, &R, &q)) return;
+            if (padJoin && padJoin->Distance(st) <= padJoin->finish) return; // authored bank is changing here
             const double f = c.e > 0 ? std::min(1.0, std::fabs(q) / c.e) : 0;
             across(L, R, dy(L), dy(mid(L, R)), dy(R), 5 * k, 3 * k);
             const bank::Edge& hiE = q > 0 ? L : R;                // the label stands on the high (or, level, the outside) edge
@@ -5127,7 +5170,11 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
         if (al && (g_detail == kFull || (g_detail == kFocus && !other))) {   // stakes / lines / focus's other colours: no curves
             const bool yel = ft.area == 2 || stake::Lower(ft.name).find("yellow") != std::string::npos;
             const ImU32 cc = yel ? IM_COL32(250, 250, 250, 230) : IM_COL32(255, 215, 30, 235);
-            for (size_t i = 0; i + 1 < al->path.size(); i++)
+            if (fidx < g_proj.pads.size() && g_proj.pads[fidx]) {
+                const auto& path = g_proj.d.f[fidx].pts;
+                for (size_t i = 1; i < path.size(); ++i)
+                    Line3(dl, v, path[i-1], path[i-1].y + yOff, path[i], path[i].y + yOff, cc, 2.5f * k);
+            } else for (size_t i = 0; i + 1 < al->path.size(); i++)
                 Line3(dl, v, al->path[i], al->path[i].y + yOff, al->path[i + 1], al->path[i + 1].y + yOff, cc, 2.5f * k);
             for (auto& r : al->rings) {
                 const double ry = r.p.y + yOff;
@@ -6112,6 +6159,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             in.project = &g_editor.project;
             for (const auto& f : g_proj.forks) if (f)
                 in.forkLength[f->branch.surface.area] = f->finish - f->exit;
+            for (const auto& join : g_proj.pads) if (join)
+                in.padLength[join->road.surface.area] = join->finish - join->exit;
             in.locked = in.manualPaths = 0;
             in.stretches = nullptr;
             in.undoLabel = g_editor.undo.empty() ? nullptr : "S&D edit";
@@ -6162,6 +6211,10 @@ static void MapFrame(uintptr_t site, const Hud& h) {
                     const bank::Surface* surf=nullptr;                       // curves on: chainage along the arcs, as volumes / the overlay
                     for (const auto& bs : g_bank) if (bs.feature==fi && !bs.el.empty()) surf=&bs;
                     cached=profile::Build(g_design.f[fi], in.original, in.ground, 2, surf);
+                    // The editable points retain their authored heights. The
+                    // proposed profile follows the same blend as the blade.
+                    if (fi < g_proj.pads.size() && g_proj.pads[fi])
+                        for (auto& q : cached.samples) g_proj.Height(fi,q.x,q.z,&q.proposed);
                     sig=nowSig; gen=g_map.groundGen; feature=fi; area=g_design.f[fi].area; cachedSite=uint64_t(site); egRev=g_egRev; egOn=g_egOn; egData=g_eg.Result().y.data(); valid=true;
                 }
                 in.profileRoad=&cached; in.profileFeature=fi; in.profileArea=area;
@@ -6425,7 +6478,7 @@ static void FirstPerson(uintptr_t site, bool held) {
     std::vector<int> choices;
     int newSlot = -1, pickPages = 1;
     if (g_independent && g_fpOpen) {
-        for (const auto& f : g_design.f) if (!f.shapedPad) choices.push_back(f.area);
+        for (const auto& f : g_editor.project.features) if (!f.shapedPad) choices.push_back(f.area);
         newSlot = independent::FirstFreeSlot(g_design);
         if (newSlot >= 0) choices.push_back(newSlot);
         pickPages = std::max(1, (int(choices.size()) + 7) / 8);
@@ -6609,6 +6662,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 const auto ref = independent::At(g_design, g_stake);
                 const auto selectedCode = ref.Ok() ? mapview::SlotName(&g_design, ref.area) : "-";
                 const auto targetCode = g_trial ? mapview::SlotName(&g_design, g_trial->road.area) : "-";
+                ml->Log(MOD, "S&D coexistence F8: nativeReadouts=%llu rejectedRefreshes=%llu padLinks=%zu",
+                    (unsigned long long)trial::nativeReadouts.load(), (unsigned long long)trial::rejectedRefreshes.load(), g_editor.project.pads.size());
                 ml->Log(MOD, "S&D F8: features=%zu points=%zu saved=%d selected=%d/%u tracking=%d target=%d width=%.3f gameEmpty=%d element=%s trackingElement=%s",
                     g_design.f.size(), g_design.Stakes(), int(!g_projectPath.empty()), ref.area, ref.id,
                     int(g_follow), g_trial ? g_trial->road.area : -1, g_roadWidth, int(trial::Supported() && trial::Empty(site)), selectedCode.c_str(), targetCode.c_str());
@@ -6626,6 +6681,10 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                     if (auto fork = g_trial->fork)
                         ml->Log(MOD,"S&D fork F8: main=%d branch=%d exit=%.3f finish=%.3f grade=%.4f tipAllowance=%.2f",
                             fork->main.surface.area,fork->branch.surface.area,fork->exit,fork->finish,fork->grade,g_trial->tipAllowance);
+                    if (auto join = g_trial->pad)
+                        ml->Log(MOD,"S&D pad F8: road=%s pad=%s exit=%.3f finish=%.3f grade=%.4f",
+                            mapview::SlotName(&g_design,join->road.surface.area).c_str(),join->pad.Code().c_str(),
+                            join->exit,join->finish,join->grade);
                     const double actual = edge.width * edge.dy;
                     const double target = actual - (errors.plus - errors.minus);
                     ml->Log(MOD, "Zero stakes F8: blade=(%.3f,%.3f,%.3f) width=%.3f offset=%.3f m "

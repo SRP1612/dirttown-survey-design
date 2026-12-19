@@ -10,6 +10,7 @@
 #include "stakeout.h"
 #include "bank.h"
 #include "junction.h"
+#include "pad_transition.h"
 #include <memory>
 #include <vector>
 
@@ -20,8 +21,11 @@ struct Projection {
     std::vector<int> bank;              // per feature: index into surf, -1 = none (the design's own surface)
     std::vector<bank::Surface> surf;
     std::vector<std::shared_ptr<const junction::Fork>> forks; // same fitted pair for both feature indices
+    // Index by road only. A pad can serve multiple independent approaches.
+    std::vector<std::shared_ptr<const junction::PadTransition>> pads;
     // the proposed height of feature f at (x, z) where it has a curved surface; false = use the feature's own
     bool Height(size_t f, double x, double z, double* y) const {
+        if (f < pads.size() && pads[f]) return pads[f]->Height(x,z,y);
         if (f < forks.size() && forks[f]) return forks[f]->Height(x,z,y);
         if (f >= bank.size() || bank[f] < 0) return false;
         return bank::Height(surf[size_t(bank[f])], x, z, y);
@@ -78,6 +82,13 @@ inline void Attach(Projection& p, const std::shared_ptr<const junction::Fork>& f
     p.d.f.at(branch.feature).pts = std::move(pts);
     p.forks.resize(p.d.f.size());
     p.forks.at(branch.feature) = p.forks.at(fork->main.surface.feature) = fork;
+}
+
+inline void Attach(Projection& p, const std::shared_ptr<const junction::PadTransition>& join) {
+    const size_t fi = join->road.surface.feature;
+    for (auto& q : p.d.f.at(fi).pts) join->Height(q.x,q.z,&q.y);
+    p.pads.resize(p.d.f.size());
+    p.pads.at(fi) = join;
 }
 
 // the proposed design height at (x, z): stake::Elevation's footprint over the projection, bank::Height on curves

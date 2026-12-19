@@ -224,7 +224,20 @@ To copy coordinates without linking, use Shift+click in **Place point** or Shift
 
 Save the game before leaving a **Session only** project. Named projects save edits automatically. The first edit to an older project creates a backup next to it before upgrading the file. Earlier preview builds can read the backup after you restore its original filename.
 
-To try tracking, choose a point on an S&D road, leave all native stake groups empty, set **Nearest** and centre the blade on the road. **Ctrl+T** engages the game's Hold grade using S&D heights and slopes and can move the blade. Turn tracking off before editing.
+#### Join a road to a pad
+
+1. Enable road curves. Place either end of an open road on the boundary or inside a visible, hand-drawn pad. The road and pad can start at different elevations.
+2. Select that road endpoint. In **Edit > More**, choose **Join pad** with the pad's code, such as **P02**. Simply overlapping the pad leaves the road independent.
+3. Check the proposed profile and cut/fill. The pad keeps its own surface. The road eases from the pad edge back to its original grade and bank. Use **+5 m** to make the approach longer, **-5 m** to shorten it, or **Auto** to fit it again.
+4. Choose **Detach pad** to remove the transition and expose the original road heights. Detach before extending the joined end, moving it outside the pad or baking the road.
+
+A pad can have several approach roads. Each road can have one pad connection or one fork. Read-only baked strips cannot receive a join. If the fit fails, check the approach length, pad slopes and available road width. The previous design remains in place.
+
+#### Track an S&D road beside game stakes
+
+For this solo preview on build 25c710534b58, select the S&D road, set **Nearest**, release any existing hold and centre the full blade on the road. Press **Ctrl+T** while stationary. This engages the game's Hold Grade and can move the blade. A joined road continues onto its pad. To leave by a different approach, release tracking and select that road.
+
+Existing game stakes can stay in place. The native grid may still show a different grade. S&D supplies the selected machine's targets during tracking. Press **Ctrl+T** again or use the game's release control before editing or switching sources. Leaving the design should release tracking. The separate **Ctrl+F7** demo still needs empty native groups.
 
 #### On-foot radial menu
 

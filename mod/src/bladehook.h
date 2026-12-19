@@ -181,7 +181,7 @@ struct Control {
             return;
         }
         if (run->machine != machine || run->site != site || pick != -1 ||
-            trial::lost || !trial::Empty(site)) return;
+            trial::lost || !run->Ready()) return;
         trial::Capture attempt{run.get()};
         trial::capture = &attempt;
         const int result = toggleGrade(site);
@@ -323,11 +323,19 @@ inline void* ReadHook(void* out, void* g, void* machine) {
         const uintptr_t ctrl = g_controlledMachine.load(std::memory_order_relaxed);
         if (uintptr_t(machine) == ctrl) {
             uint8_t levelMode = 0, valid = 0;
-            // 25c7 skips all three sampler calls when the area is empty.
-            // Keep its pose telemetry, supplying only the missing blade errors.
+            // Keep native pose telemetry. A project may overlap a valid native
+            // surface, but all three errors must come from one captured surface.
             if (auto run = trial::active.load(); run && run->site == uintptr_t(g) && run->machine == ctrl) {
-                g_readoutRoad = !trial::lost && !*static_cast<uint8_t*>(out) && trial::Read(*run, ctrl, out);
-                if (!g_readoutRoad) trial::lost = true;
+                const bool owned = trial::heldMachine.load() == ctrl;
+                const bool manual = !owned && Holding(ctrl);
+                auto& validByte = *static_cast<uint8_t*>(out);
+                g_readoutRoad = !manual && !trial::lost && (run->project || !validByte) && trial::Read(*run, ctrl, out);
+                if (!g_readoutRoad) {
+                    // Never feed native errors to the servo while we own hold.
+                    // A manual hold started during capture keeps its native data.
+                    if (owned) validByte = 0;
+                    trial::lost = true;
+                }
             }
             const bool ok = dtg::Rd(uintptr_t(out), &valid) && valid;
             g_roadSample = ok && g_readoutRoad ? ctrl : UINTPTR_MAX;
@@ -455,13 +463,17 @@ inline bool Follow(int site, const void* sticks, const void* cache, const void* 
 }
 template <int I> bool Hook(const void* sticks, const void* cache, const void* ctx, float x, float z, float* h, float* gx, float* gz) {
     if constexpr (I == 0) {
-        if (g_stdTracking.load(std::memory_order_relaxed) && trial::Refresh(sticks, cache, ctx, x, z, h, gx, gz))
-            return true;
+        if (g_stdTracking.load(std::memory_order_relaxed)) {
+            const auto reply = trial::Refresh(sticks, cache, ctx, x, z, h, gx, gz);
+            if (reply != trial::Reply::Native) return reply == trial::Reply::Answered;
+        }
     }
     if constexpr (I == 5) {
         auto* c = trial::capture;
-        if (c && c->selected && !c->answered && h && !gx && !gz &&
-            uintptr_t(ctx) == c->run->site + 0x1A3C && uintptr_t(sticks) == c->run->site + 0x1618) {
+        if (c && c->run && uintptr_t(ctx) == c->run->site + 0x1A3C) {
+            if (!c->selected || c->answered || !h || gx || gz || trial::lost ||
+                uintptr_t(sticks) != c->run->site + 0x1618 || uintptr_t(cache) != c->run->site + 0x1710)
+                return false;
             *h = c->height;
             c->answered = true;
             return true;
@@ -549,8 +561,11 @@ constexpr int kNearSites = 3;
 inline NearFn g_nearOrig[kNearSites] = {};
 inline bool g_nearHooked[kNearSites] = {};
 template <int I> int NearHook(void* g, float x, float z) {
-    if constexpr (I == 1)
-        if (trial::Select(uintptr_t(g), x, z)) return 0;
+    if constexpr (I == 1) {
+        auto* c = trial::capture;
+        if (c && c->run && c->run->site == uintptr_t(g))
+            return trial::Select(uintptr_t(g), x, z) ? 0 : -1;
+    }
     const int game = g_nearOrig[I](g, x, z);
     if (!g_on.load(std::memory_order_relaxed) || !g_stdTracking.load(std::memory_order_relaxed) || !std::isfinite(x) || !std::isfinite(z)) return game;
     g_nearCalls.fetch_add(1, std::memory_order_relaxed);

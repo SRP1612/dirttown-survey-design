@@ -3,6 +3,7 @@
 #pragma once
 #include "independent.h"
 #include "junction.h"
+#include "pad_transition.h"
 
 namespace independent {
 
@@ -47,6 +48,17 @@ inline bool FitFork(const Project& p, const ForkLink& link, const RoadSettings& 
                                 ref.atEnd ? none : ref.tangent,ref.atEnd ? ref.tangent : none);
     return junction::Build({RoadSurface(main,opt),opt.width},{RoadSurface(branch,opt),opt.width},
                            {ref.atEnd,link.length,link.gradeLimit},out,error);
+}
+
+inline bool FitPad(const Project& p, const PadLink& link, const RoadSettings& opt,
+                   junction::PadTransition* out, std::string* error = nullptr) {
+    PadRef r;
+    if (!ResolvePad(p,link,r,error)) return false;
+    auto pad = p.features[r.pad];
+    stake::ShapePad(pad);
+    const auto road = RoadAlignment(p.features[r.road],r.road,opt);
+    return junction::BuildPad({RoadSurface(road,opt),opt.width},std::move(pad),
+                              {r.atEnd,link.length,link.gradeLimit},out,error);
 }
 
 } // namespace independent

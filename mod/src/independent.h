@@ -24,11 +24,18 @@ struct ForkLink {
     uint32_t main = 0, tip = 0, approach = 0;
     double length = 0, gradeLimit = .20;
 };
+// Unlike a fork, a transition connects a point to an entire pad surface.
+// Neither an individual pad vertex nor the authored road height is constrained.
+struct PadLink {
+    uint32_t tip = 0, pad = 0; // Endpoint point ID and pad element ID.
+    double length = 0, gradeLimit = .20;
+};
 struct Project {
     std::vector<stake::Feature> features;
     uint32_t nextId = 1;
     std::vector<ForkLink> forks;
     uint32_t nextElementId = 1; // One sequence for roads, pads and baked pads.
+    std::vector<PadLink> pads;
     stake::Feature& Create(int slot, bool pad) {
         auto& f = features.emplace_back();
         f.area = slot;
@@ -93,6 +100,32 @@ inline bool ResolveFork(const Project& p, const ForkLink& link, ForkRef& result,
     return true;
 }
 
+struct PadRef {
+    size_t road = SIZE_MAX, pad = SIZE_MAX;
+    bool atEnd = false;
+};
+// Resolve stable references without triangulating the pad on each UI frame.
+// Validate checks footprint containment and FitPad checks the approach geometry.
+inline bool ResolvePad(const Project& p, const PadLink& link, PadRef& result, std::string* error = nullptr) {
+    auto fail = [&](const char* reason) { if (error) *error = reason; return false; };
+    if (!(link.length >= 0 && std::isfinite(link.length) && link.gradeLimit > 0 && link.gradeLimit <= 1))
+        return fail("Invalid pad transition length or slope");
+    PadRef r;
+    for (size_t i = 0; i < p.features.size(); ++i) {
+        const auto& f = p.features[i];
+        if (f.pad && !f.shapedPad && f.elementId == link.pad) r.pad = i;
+        if (f.pad || f.closed || f.pts.size() < 2) continue;
+        if (f.pts.front().id == link.tip || f.pts.back().id == link.tip) {
+            r.road = i;
+            r.atEnd = f.pts.back().id == link.tip;
+        }
+    }
+    if (r.road == SIZE_MAX) return fail("Keep the linked point at the end of an open road or detach the pad first");
+    if (r.pad == SIZE_MAX) return fail("A road transition needs an editable pad");
+    result = r;
+    return true;
+}
+
 inline bool Validate(const Project& project, std::string* error = nullptr) {
     if (error) error->clear();
     auto fail = [&](const std::string& reason) { if (error) *error = reason; return false; };
@@ -143,7 +176,7 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
             if (mesh.tri != f.tri) return fail("Strip faces do not match the neighbouring edge pairs");
         }
     }
-    // The current surface solver handles isolated pairs only.
+    // A road participates in one transition. A yard may serve multiple roads.
     std::set<size_t> joined;
     for (const auto& link : project.forks) {
         ForkRef r;
@@ -151,13 +184,27 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
         if (!joined.insert(r.main).second || !joined.insert(r.branch).second)
             return fail("Detach the existing fork before joining either road again");
     }
+    std::map<size_t,stake::Feature> shaped;
+    for (const auto& link : project.pads) {
+        PadRef r;
+        if (!ResolvePad(project,link,r,error)) return false;
+        if (!joined.insert(r.road).second) return fail("Detach the existing road connection first");
+        auto [it, inserted] = shaped.try_emplace(r.pad,project.features[r.pad]);
+        if (inserted) stake::ShapePad(it->second);
+        const auto& pts = project.features[r.road].pts;
+        const auto& tip = r.atEnd ? pts.back() : pts.front();
+        double y;
+        if (!stake::PadTop(it->second,tip.x,tip.z,&y))
+            return fail("Keep the road endpoint inside or on the pad edge, or detach the pad first");
+    }
     return true;
 }
 
 // V3 stores a stable element ID independent of the display slot. V4 has
-// the same record layout but permits slots beyond the legacy range. Keep
-// writing V3 when possible, even if the project's next element ID is high.
+// the same layout with extended slots. Only V5 has a pad transition section.
+// Keep writing the oldest compatible format after detaching or clearing.
 inline unsigned ProjectVersion(const Project& p) {
+    if (!p.pads.empty()) return 5;
     for (const auto& f : p.features) if (f.area >= 8) return 4;
     return 3;
 }
@@ -183,6 +230,11 @@ inline std::string Encode(const Project& project) {
         for (const auto& f : project.forks)
             out << "fork " << f.main << ' ' << f.tip << ' ' << f.approach << ' ' << f.length << ' ' << f.gradeLimit << '\n';
     }
+    if (!project.pads.empty()) {
+        out << "pads " << project.pads.size() << '\n';
+        for (const auto& link : project.pads)
+            out << "join " << link.tip << ' ' << link.pad << ' ' << link.length << ' ' << link.gradeLimit << '\n';
+    }
     out << "end\n";
     return out.str();
 }
@@ -206,7 +258,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     std::string tag;
     size_t count = 0;
     unsigned version;
-    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 4 ||
+    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 5 ||
         (version >= 3 && !Number(in, project.nextElementId)) ||
         !Number(in, project.nextId) || !Number(in, count) || (version < 4 && count > 8) ||
         count >= project.nextId || (version >= 3 && count >= project.nextElementId))
@@ -250,6 +302,19 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
             if (!(in >> tag) || tag != "fork" || !Number(in,f.main) || !Number(in,f.tip) ||
                 !Number(in,f.approach) || !Number(in,f.length) || !Number(in,f.gradeLimit))
                 return fail("Invalid fork record");
+        }
+    }
+    if (version >= 5) {
+        size_t n;
+        // Each fork reserves two roads. Each transition needs its own road
+        // and at least one more element must remain for a shared pad.
+        if (!(in >> tag) || tag != "pads" || !Number(in,n) || !n || n >= count - 2*project.forks.size())
+            return fail("Invalid pad transition count");
+        for (size_t i = 0; i < n; ++i) {
+            auto& link = project.pads.emplace_back();
+            if (!(in >> tag) || tag != "join" || !Number(in,link.tip) || !Number(in,link.pad) ||
+                !Number(in,link.length) || !Number(in,link.gradeLimit))
+                return fail("Invalid pad transition record");
         }
     }
     if (!(in >> tag) || tag != "end" || in >> tag) return fail("Missing project end or unexpected additional data");

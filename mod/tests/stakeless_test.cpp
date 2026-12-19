@@ -2,6 +2,7 @@
 #define NOMINMAX
 #include "../src/bladehook.h"
 #include "../src/independent_fork.h"
+#include "../src/proj.h"
 #include <cassert>
 #include <cstdio>
 
@@ -206,4 +207,66 @@ int main() {
     trial::active.store(nullptr);
     assert(!ctl.owned && toggles==4);
     puts("PASS fork capture, 201 bidirectional grade refreshes, blade readout and target loss");
+
+    // Every native group is occupied. Even group zero has a valid, unrelated
+    // grade. Grid and other machines must keep it throughout the crossing.
+    uint8_t sticks[8][24]{};
+    for (int i=0;i<8;++i) {
+        uintptr_t v[] = {uintptr_t(sticks[i]),uintptr_t(sticks[i])+24,uintptr_t(sticks[i])+24};
+        memcpy(world.data()+0x1618+i*32,v,sizeof v);
+    }
+    const auto populated = world;
+    assert(trial::SiteReady(site,true) && !trial::Empty(site));
+    blade::originalRead = [](void* result,void*,void*) -> void* {
+        *static_cast<Result*>(result) = {1,{8,9,10},{1,2,3,4}};
+        return result;
+    };
+    blade::g_orig[0] = [](const void*,const void*,const void*,float,float,float* h,float*,float*) {
+        *h = 55; return true;
+    };
+    blade::g_nearOrig[1] = [](void*,float,float){return 6;};
+    independent::Project yard;
+    yard.Create(65,false).pts = {{100,200,11,1,1},{140,200,11,2,2}};
+    yard.Create(0,true).pts = {{90,190,10,1,3},{100,190,10,2,4},{100,210,10,3,5},{90,210,10,4,6}};
+    yard.nextId = 7;
+    yard.pads.push_back({1,2});
+    auto pad = std::make_shared<junction::PadTransition>();
+    assert(independent::Validate(yard) && independent::FitPad(yard,yard.pads.front(),{},pad.get()));
+    auto design = proj::Build(independent::Design(yard),{pad->road.surface});
+    proj::Attach(design,pad);
+    auto mixed = std::make_shared<trial::Run>(trial::Run{site,machine,pad->road.surface});
+    mixed->project = true;
+    mixed->pad = pad;
+    trial::active.store(mixed);
+    trial::lost=false;
+    edge = {100,10,200,0,0,0,1,0,4};
+    ctl.Request(700);
+    read();
+    assert(out.valid && std::abs(out.err.centre+offset)<1e-5 && out.telemetry[3]==4);
+    ctl.Capture(701);
+    assert(ctl.owned && trial::heldMachine==machine && trial::nativeReadouts>0);
+    assert(blade::NearHook<1>(world.data(),100,200)==6);
+    blade::ReadHook(&out,world.data(),other.data());
+    assert(out.valid && out.err.centre==10);
+    assert(blade::Hook<0>(world.data()+0x1618,world.data()+0x1710,world.data()+0x1A3C,100,200,&grid,&gx,&gz) && grid==55);
+    for (int i=0;i<=160;i++) {
+        edge.x = 95 + (80-std::abs(i-80))*.25;
+        double h;
+        std::string on;
+        assert(proj::Elevation(design,edge.x,edge.z,3,&h,&on));
+        assert(Refresh(site,machine));
+        assert(std::abs(*reinterpret_cast<float*>(machine+0x5C0)-h)<1e-5);
+        read();
+        assert(out.valid && std::abs(out.err.centre-(edge.y-h-offset))<1e-5 && !trial::lost);
+    }
+    edge.z+=50;
+    read();
+    assert(!out.valid && trial::lost);
+    assert(!Refresh(site,machine) && trial::rejectedRefreshes==1);
+    assert(*reinterpret_cast<float*>(machine+0x5C0)!=55);
+    ctl.Release();
+    trial::active.store(nullptr);
+    read();
+    assert(out.valid && out.err.centre==10 && world==populated);
+    puts("PASS native coexistence, pad crossing, no native fallback at coverage loss and clean release");
 }

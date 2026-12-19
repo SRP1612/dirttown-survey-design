@@ -2638,6 +2638,71 @@ static void TestMapUpdateTrack() {
     }
 }
 
+static void TestPadTransitionEditor() {
+    using E = mapview::MapEvent;
+    independent::Editor ed;
+    auto& p = ed.project;
+    p.Create(65,false).pts = {{-60,0,11,1,1},{2,0,11,2,2}};
+    p.Create(9,true).pts = {{0,-10,10,1,3},{20,-10,10,2,4},{20,10,10,3,5},{0,10,10,4,6}};
+    p.nextId = 7;
+    Rig rig;
+    rig.in.independent = true;
+    rig.in.project = &p;
+    rig.d = independent::Design(p);
+    rig.in.selected = 1;
+    rig.st.edit = true;
+    rig.Frame(2);
+    if (rig.d.f.size()!=2) { CHECK(false); return; }
+    // ShapePad has triangulated the display copy. This is still an editable pad.
+    CHECK(rig.d.f[1].shapedPad && !mapview::BakedPad(rig.in,1));
+    rig.Clear();
+    CHECK(rig.Button("Join pad P02##joinpad2_2") && rig.Count(E::JoinPad)==1);
+    if (!rig.Count(E::JoinPad)) return;
+    const auto join = rig.log.back();
+    CHECK(join.refs.size()==1 && join.refs[0].area==65 && join.refs[0].id==2 && join.elementId==2 && join.x==0);
+    independent::Options opt;
+    independent::Ref selection{65,2};
+    std::string saved = independent::Encode(p), error;
+    const auto original = saved;
+    auto apply = [&](const E& event) {
+        const bool changed = ed.Apply(rig.d,event,selection,opt,20,
+            [&](const independent::Project& next, std::string&) {
+                saved = independent::Encode(next);
+                return !saved.empty();
+            },error);
+        if (changed) rig.d = independent::Design(p);
+        return changed;
+    };
+    CHECK(apply(join) && p.pads.size()==1 && saved.starts_with("SDPROJECT 5 "));
+    if (p.pads.empty()) return;
+    CHECK(p.features[0].pts.back().y==11 && p.features[1].pts[0].y==10);
+    const auto linked = saved;
+    CHECK(apply(E{E::Undo}) && saved==original && p.pads.empty());
+    CHECK(apply(E{E::Redo}) && saved==linked && p.pads.size()==1);
+    // Adjustments from the other end of the road still address the linked tip.
+    rig.in.selected = 0;
+    rig.in.padLength[65] = 15;
+    rig.Clear();
+    CHECK(rig.Button("+5 m##padmore") && rig.Count(E::PadLength)==1);
+    if (!rig.Count(E::PadLength)) return;
+    auto change = rig.log.back();
+    CHECK(change.x==20 && change.elementId==2 && change.refs==join.refs);
+    change.x = 500; // longer than the whole approach
+    CHECK(!apply(change) && saved==linked && independent::Encode(p)==linked && ed.undo.size()==1);
+    change.x = 20;
+    CHECK(apply(change) && p.pads.size()==1 && p.pads.front().length==20);
+    rig.Clear();
+    CHECK(rig.Button("Auto##padauto") && rig.Count(E::PadLength)==1 && rig.log.back().x==0);
+    if (rig.Count(E::PadLength)) CHECK(apply(rig.log.back()) && saved==linked);
+    rig.Clear();
+    CHECK(rig.Button("Detach pad##padoff") && rig.Count(E::DetachPad)==1);
+    if (!rig.Count(E::DetachPad)) return;
+    CHECK(apply(rig.log.back()) && saved==original && p.pads.empty());
+    CHECK(!apply(change) && saved==original);
+    CHECK(apply(E{E::Undo}) && saved==linked);
+    CHECK(apply(E{E::Redo}) && saved==original);
+}
+
 static void TestForkEditor() {
     using E = mapview::MapEvent;
     independent::Editor ed;
@@ -2795,6 +2860,7 @@ static void TestIndependentEditor() {
 }
 
 int main() {
+    TestPadTransitionEditor();
     TestForkEditor();
     TestIndependentEditor();
     TestBranchEdges();

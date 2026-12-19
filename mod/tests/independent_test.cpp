@@ -34,7 +34,7 @@ static void ManyElements() {
     }
     const auto oldId = p.features[65].elementId;
     p.features.erase(p.features.begin()+3);
-    assert(FirstFreeSlot(p) == 3 && FirstFreeSlot(Design(p)) == 3);
+    assert(FirstFreeSlot(p) == 3 && independent::FirstFreeSlot(Design(p)) == 3);
     assert(p.features[64].area == 65 && p.features[64].elementId == oldId);
     auto& replacement = p.Create(FirstFreeSlot(p), false);
     replacement.pts = {point(p,0,0)};
@@ -66,8 +66,63 @@ static void ManyElements() {
     malformed("SDPROJECT 4 2 2 1 pad 1 2147483648 0 1 0 0 \"\" p 1 0 1 2 0 -1 -1 -1 forks 0 end");
     puts("PASS dynamic elements, sparse display slots, v4 fork reload and slot reuse");
 }
+static void PadConnections() {
+    Project p;
+    // Two entrances share a yard. The authored heights remain independent.
+    p.Create(17, false).pts = {point(p,0,0,11),point(p,30,0,11),point(p,60,0,11)};
+    p.Create(65, true).pts = {point(p,-20,-20,10),point(p,0,-20,10),
+                              point(p,0,20,10),point(p,-20,20,10)};
+    p.Create(1, false).pts = {point(p,-80,0,10),point(p,-20,0,10)};
+    assert(ProjectVersion(p) == 4 && roundTrip(p).pads.empty());
+    p.pads = {{1,2},{9,2,20,.15}};
+    std::swap(p.features[0],p.features[1]);
+    auto copy = roundTrip(p);
+    assert(ProjectVersion(copy) == 5 && copy.pads.size() == 2);
+    assert(copy.pads[1].length == 20 && copy.pads[1].gradeLimit == .15);
+    for (size_t i = 0; i < copy.pads.size(); ++i) {
+        independent::PadRef r;
+        const auto& link = copy.pads[i];
+        assert(ResolvePad(copy,link,r) && r.pad == 0 && r.road == i+1 && r.atEnd == (i == 1));
+        junction::PadTransition fit;
+        assert(FitPad(copy,link,{},&fit));
+        double y;
+        assert(fit.Height(i ? -20 : 0,0,&y) && std::abs(y-10) < 1e-6);
+    }
+    assert(copy.features[1].pts.front().y == 11 && !copy.features[0].shapedPad);
+    copy.features[1].pts.front().x = -1;
+    assert(Validate(copy)); // An endpoint can also lie inside a pad.
+    copy.features[1].pts.front().x = .1;
+    rejected(copy);
+    copy = p; copy.pads[0].tip = 2; rejected(copy); // interior road point
+    copy = p; copy.pads[0].pad = 1; rejected(copy); // other element is a road
+    copy = p; copy.pads[0].pad = 65; rejected(copy); // slot is not an ID
+    copy = p; copy.pads[0].gradeLimit = 0; rejected(copy);
+    copy = p; copy.pads[0].length = -1; rejected(copy);
+    copy = p; copy.pads[0].length = INFINITY; rejected(copy);
+    copy = p; copy.pads.push_back(copy.pads.front()); rejected(copy);
+    copy = p; copy.features[1].closed = true; rejected(copy);
+    copy = p; copy.features[0].pts.resize(2); rejected(copy);
+    copy = p;
+    copy.Create(2, false).pts = {point(copy,30,0,11),point(copy,30,50,11)};
+    copy.forks.push_back({2,10});
+    rejected(copy); // through road is already joined to the yard
+    copy.pads.erase(copy.pads.begin());
+    assert(roundTrip(copy).forks.size() == 1);
+    copy.pads.clear();
+    assert(ProjectVersion(copy) == 4);
+    const auto text = Encode(p);
+    const auto header = text.substr(0,text.find("pads "));
+    malformed(header + "end\n");
+    malformed(header + "pads 0\nend\n");
+    malformed(header + "pads 1\njoin 1 2 0\nend\n");
+    malformed(header + "pads 1\njoin -1 2 0 .2\nend\n");
+    malformed(header + "pads 4294967295\nend\n");
+    malformed("SDPROJECT 4" + text.substr(11));
+    puts("PASS v5 road and pad identities, shared yard, fitting, invalid links and version fallback");
+}
 int main() {
     ManyElements();
+    PadConnections();
     {
         stake::Feature tiny;
         tiny.pts = {{0,0,1},{.01,0,1},{1,0,1}};
@@ -164,6 +219,10 @@ int main() {
         double y;
         assert(!stake::PadTop(shown.f[0], 3, 2.2, &y));
     }
+    copy = strip;
+    copy.Create(0,false).pts = {point(copy,1,1),point(copy,-29,1)};
+    copy.pads.push_back({copy.features[1].pts[0].id,copy.features[0].elementId});
+    rejected(copy); // A strip has an explicit mesh and cannot serve as a yard.
     auto text = Encode(strip);
     text.replace(text.find("t 0 1 4"), 7, "t 0 1 99999");
     malformed(text);

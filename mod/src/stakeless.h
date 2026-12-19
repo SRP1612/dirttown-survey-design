@@ -3,6 +3,7 @@
 #pragma once
 #include "bank.h"
 #include "junction.h"
+#include "pad_transition.h"
 #include "dt_game.h"
 #include <atomic>
 #include <memory>
@@ -40,16 +41,20 @@ inline bool Supported() {
         dtg::Is(0x116240A, "488d83d4050000") && dtg::Is(0x1162428, "488d83d0050000") &&
         dtg::Is(0x1162434, "488d83c0050000") && dtg::Is(0x1162447, "e8c4e4b6ff");
 }
-inline bool Empty(uintptr_t site) {
+inline bool SiteReady(uintptr_t site, bool allowStakes) {
     float step = 0;
     if (!site || !dtg::Rd(site + 0x1A3C, &step) || !(std::abs(step - .02f) < 1e-5f)) return false;
     for (int i = 0; i < 8; ++i) {
         const uintptr_t v = site + 0x1618 + i * 32;
         uintptr_t first = 0, last = 0;
-        if (!dtg::Rd(v, &first) || !dtg::Rd(v + 8, &last) || first != last) return false;
+        if (!dtg::Rd(v, &first) || !dtg::Rd(v + 8, &last) || last < first) return false;
+        // Native groups may be populated, but the same 25c7 layout must still be present.
+        if (first != last && (!allowStakes || !first || (last-first)%24 || (last-first)/24 > 256)) return false;
     }
     return true;
 }
+
+inline bool Empty(uintptr_t site) { return SiteReady(site,false); }
 
 // Centre the approach on the cutting edge. The camera selects which way to
 // travel along its perpendicular. Level centreline, 6% bank, 12 m transitions.
@@ -102,21 +107,28 @@ struct Run {
     bank::Surface road;
     std::shared_ptr<const junction::Fork> fork;
     double tipAllowance = 0;
+    bool project = false; // Ctrl+F7 still requires a completely empty site.
+    std::shared_ptr<const junction::PadTransition> pad;
+    bool Ready() const { return SiteReady(site,project); }
 };
 inline bool Target(const Run& run, double x, double z, double* y) {
+    if (run.pad) return run.pad->Height(x,z,y);
     return run.fork ? run.fork->Height(x,z,y) : Target(run.road,x,z,y);
 }
 inline bool Gradient(const Run& run, double x, double z, double* y, double* dx, double* dz) {
+    if (run.pad) return run.pad->HeightGrad(x,z,y,dx,dz);
     if (run.fork) return run.fork->HeightGrad(x,z,y,dx,dz);
     return Target(run.road,x,z,y) && bank::HeightGrad(run.road,x,z,y,dx,dz);
 }
 inline bool Sample(const Run& run, const Edge& e, float offset, Errors* out) {
     if (!out) return false;
-    if (!run.fork) return Sample(run.road,e,offset,out);
+    if (!run.fork && !run.pad) return Sample(run.road,e,offset,out);
     if (!Valid(e) || !std::isfinite(offset)) return false;
     junction::Fork::Blade blade;
     const float arm = e.width/2;
-    if (!run.fork->SampleBlade(e.x,e.z,arm*e.dx,arm*e.dz,&blade,run.tipAllowance)) return false;
+    if (run.pad) {
+        if (!run.pad->SampleBlade(e.x,e.z,arm*e.dx,arm*e.dz,&blade,run.tipAllowance)) return false;
+    } else if (!run.fork->SampleBlade(e.x,e.z,arm*e.dx,arm*e.dz,&blade,run.tipAllowance)) return false;
     Errors r{float(e.y+arm*e.dy)-float(blade.plus)-offset,
              float(e.y-arm*e.dy)-float(blade.minus)-offset,
              float(e.y)-float(blade.centre)-offset};
@@ -126,6 +138,7 @@ inline bool Sample(const Run& run, const Edge& e, float offset, Errors* out) {
 }
 inline std::atomic<std::shared_ptr<const Run>> active;
 inline std::atomic<uint64_t> samples{0}, captures{0}, refreshes{0};
+inline std::atomic<uint64_t> nativeReadouts{0}, rejectedRefreshes{0};
 inline std::atomic<uintptr_t> heldMachine{0};
 inline std::atomic<bool> lost{false};
 
@@ -140,7 +153,7 @@ struct Capture {
 inline thread_local Capture* capture = nullptr;
 inline bool Select(uintptr_t site, float x, float z) {
     auto* c = capture;
-    if (!c || !c->run || c->run->site != site || !Empty(site)) return false;
+    if (!c || !c->run || c->run->site != site || !c->run->Ready()) return false;
     double h;
     if (!Target(*c->run, x, z, &h)) return false;
     c->height = float(h);
@@ -151,27 +164,38 @@ inline bool Select(uintptr_t site, float x, float z) {
 // query clears Hold grade before the blade can use the next readout.
 // Its sampler also handles grid and HUD queries. Only answer the exact
 // triplet of outputs for the machine that completed our explicit capture.
-inline bool Refresh(const void* sticks, const void* cache, const void* ctx, float x, float z,
+enum class Reply { Native, Answered, Reject };
+inline Reply Refresh(const void* sticks, const void* cache, const void* ctx, float x, float z,
                     float* h, float* gx, float* gz) {
     const auto m = heldMachine.load();
     if (!m || uintptr_t(h) != m + 0x5C0 || uintptr_t(gx) != m + 0x5D0 || uintptr_t(gz) != m + 0x5D4)
-        return false;
+        return Reply::Native;
     auto run = active.load();
-    if (!run || run->machine != m || uintptr_t(ctx) != run->site + 0x1A3C ||
-        uintptr_t(sticks) != run->site + 0x1618 || uintptr_t(cache) != run->site + 0x1710) return false;
+    if (!run || run->machine != m || uintptr_t(ctx) != run->site + 0x1A3C) return Reply::Native;
+    // From here the game is updating our captured machine's three fields.
+    // An invalid target must release hold, never fall through to a nearby native design.
+    auto reject = [&] {
+        if (active.load() == run && heldMachine.load() == m) {
+            lost = true;
+            ++rejectedRefreshes;
+        }
+        return Reply::Reject;
+    };
+    if (uintptr_t(sticks) != run->site + 0x1618 || uintptr_t(cache) != run->site + 0x1710)
+        return reject();
     uint8_t holding = 0, level = 0;
     int pick = -2;
     double y, dx, dz;
-    if (lost || !Empty(run->site) || !dtg::Rd(m + 0x5BC, &holding) || holding != 1 ||
+    if (lost || !run->Ready() || !dtg::Rd(m + 0x5BC, &holding) || holding != 1 ||
         !dtg::Rd(m + 0x5C4, &level) || level || !dtg::Rd(m + 0x5DC, &pick) || pick != -1 ||
         !Gradient(*run, x, z, &y, &dx, &dz) ||
-        !std::isfinite(dx) || !std::isfinite(dz) || heldMachine.load() != m || active.load() != run)
-        return false;
+        !std::isfinite(float(y)) || !std::isfinite(float(dx)) || !std::isfinite(float(dz)) ||
+        heldMachine.load() != m || active.load() != run) return reject();
     *h = float(y);
     *gx = float(dx);
     *gz = float(dz);
     ++refreshes;
-    return true;
+    return Reply::Answered;
 }
 
 inline bool Read(const Run& run, uintptr_t machine, void* out) {
@@ -180,10 +204,11 @@ inline bool Read(const Run& run, uintptr_t machine, void* out) {
     uint8_t holding, level;
     int pick;
     Errors v;
-    if (machine != run.machine || !Empty(run.site) || !dtg::Rd(machine + 0x5DC, &pick) || pick != -1 ||
+    if (machine != run.machine || !run.Ready() || !dtg::Rd(machine + 0x5DC, &pick) || pick != -1 ||
         !dtg::Rd(machine + 0x5BC, &holding) || !dtg::Rd(machine + 0x5C4, &level) || (holding && level) ||
         !dtg::Rd(machine + 0x5D8, &offset) || !Pose(machine, &e) ||
         !Sample(run, e, offset, &v) || active.load().get() != &run) return false;
+    if (*static_cast<uint8_t*>(out)) ++nativeReadouts;
     memcpy(static_cast<uint8_t*>(out) + 4, &v, sizeof v);
     *static_cast<uint8_t*>(out) = 1;
     ++samples;

@@ -88,6 +88,21 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
             if (it != p.forks.end()) *it = link;
             else p.forks.push_back(link);
         }
+    } else if (e.kind == Event::JoinPad || e.kind == Event::DetachPad || e.kind == Event::PadLength) {
+        if (e.refs.size() != 1 || Index(d,e.refs.front()) == SIZE_MAX || !e.elementId)
+            return fail("Pad transition selection changed");
+        const uint32_t tip = e.refs.front().id;
+        auto it = std::find_if(p.pads.begin(),p.pads.end(),[&](const auto& link) {
+            return link.tip == tip && link.pad == e.elementId;
+        });
+        if (e.kind == Event::JoinPad) {
+            if (it != p.pads.end()) return fail("This road already joins the pad");
+            p.pads.push_back({tip,e.elementId,e.x});
+        } else {
+            if (it == p.pads.end()) return fail("This pad transition has changed");
+            if (e.kind == Event::DetachPad) p.pads.erase(it);
+            else it->length = e.x;
+        }
     } else if (e.kind == Event::NameColour) {
         auto* f = Group(p, area);
         if (!f || f->elementId != e.elementId) return fail("Element selection changed");
@@ -122,6 +137,10 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         if (e.kind == Event::Clear && !Group(p,area)) return fail("Choose a feature first");
         std::erase_if(p.features,[&](const auto& f) { return e.kind == Event::ClearAll || f.area == area; });
         std::erase_if(p.forks,[&](auto& f){ return !Point(p,f.main) || !Point(p,f.tip); });
+        std::erase_if(p.pads,[&](const auto& link) {
+            return !Point(p,link.tip) || std::none_of(p.features.begin(),p.features.end(),
+                [&](const auto& f){ return f.elementId == link.pad; });
+        });
     } else if (e.kind == Event::MoveAll) {
         for (auto& f : p.features) for (auto& q : f.pts) { q.x += e.x; q.z += e.z; }
     } else {
@@ -202,6 +221,10 @@ struct Editor {
         for (const auto& link : after.forks) {
             junction::Fork fit;
             if (!FitFork(after,link,opt,&fit,&error)) return false;
+        }
+        for (const auto& link : after.pads) {
+            junction::PadTransition fit;
+            if (!FitPad(after,link,opt,&fit,&error)) return false;
         }
         if (!save(after,error)) return false;
         if (back || forward) src.pop_back(); else redo.clear();

@@ -57,6 +57,8 @@ Hover Height, Radius, Bank or Grade break and scroll up or down to adjust one st
 
 In the S&D map, **Elements** searches IDs, names and types. Scroll over the legend to change pages. With placement off, click a shared position repeatedly to select each visible point.
 
+Select a road endpoint on an editable pad and choose **Edit > More > Join pad**. Use **Auto**, **-5 m**, **+5 m** or **Detach pad** on the joined road. **Ctrl+T** follows the selected road and its linked pad with the game selector set to Nearest. Native stake groups can stay populated.
+
 The editing keys (Numpad 8, 2, 5, *, /, 4, 6, Ctrl+Numpad 4, Ctrl+Z and Ctrl+Y) work on the game's sticks, with `stakeout from = sticks`.
 
 On the map:
