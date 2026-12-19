@@ -3888,7 +3888,7 @@ static void TrialKey(uintptr_t site) {
         Say("Zero stakes: sit in a dozer, release Hold grade and close the map"); return;
     }
     if (!blade::Install(ml, MOD) || !blade::toggleGrade || !blade::readHooked ||
-        !blade::g_nearHooked[1] || !blade::g_hooked[5]) {
+        !blade::g_nearHooked[1] || !blade::g_hooked[0] || !blade::g_hooked[5]) {
         Say("Zero stakes: required grade hooks unavailable"); return;
     }
     trial::Edge e{};
@@ -3906,7 +3906,7 @@ static void TrialKey(uintptr_t site) {
     g_stake = kNoStake; g_pickArea = -1; g_projSig = 0;
     g_design = {}; g_design.file = "Zero-stake experiment"; g_design.f.push_back(std::move(f));
     g_trial = std::make_shared<trial::Run>(trial::Run{site, ctl.machine, std::move(road)});
-    trial::captures = 0; trial::samples = 0; trial::lost = false;
+    trial::captures = 0; trial::refreshes = 0; trial::samples = 0; trial::lost = false;
     ml->Log(MOD, "Zero stakes: blade (%.3f, %.3f) road elevation %.3f, 8 m wide, R20, 6%% bank", e.x, e.z, ground);
     Say("Zero stakes: temporary 6%% bank at %.2f m. Nearest + Ctrl+T engages. Ctrl+F7 removes.", ground);
 }
@@ -6188,9 +6188,9 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         const bool down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
         if (down && !f8) {
             if (g_trial) {
-                ml->Log(MOD, "Zero stakes F8: empty=%d points=%zu captures=%llu readouts=%llu centre=%dmm tips=%dmm",
+                ml->Log(MOD, "Zero stakes F8: empty=%d points=%zu captures=%llu refreshes=%llu readouts=%llu centre=%dmm tips=%dmm",
                     int(trial::Empty(site)), g_design.Stakes(), (unsigned long long)trial::captures.load(),
-                    (unsigned long long)trial::samples.load(), blade::g_holdCtrErrMm.load(), blade::g_holdTipErrMm.load());
+                    (unsigned long long)trial::refreshes.load(), (unsigned long long)trial::samples.load(), blade::g_holdCtrErrMm.load(), blade::g_holdTipErrMm.load());
                 trial::Edge edge{};
                 trial::Errors errors{};
                 float offset = 0;

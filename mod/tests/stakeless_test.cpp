@@ -7,6 +7,15 @@
 static trial::Edge edge{};
 static uintptr_t machine;
 static int toggles;
+
+// The 25c7 simulation refreshes grade before the next readout. An empty
+// native area returns false, which releases the hold immediately.
+static bool Refresh(uintptr_t site, uintptr_t m) {
+    const bool ok = blade::Hook<0>((void*)(site+0x1618), (void*)(site+0x1710), (void*)(site+0x1A3C),
+        float(edge.x), float(edge.z), (float*)(m+0x5C0), (float*)(m+0x5D0), (float*)(m+0x5D4));
+    if (!ok) *reinterpret_cast<uint8_t*>(m+0x5BC) = 0;
+    return ok;
+}
 static bool Pose(uintptr_t m, trial::Edge* out) {
     assert(m == machine);
     *out = edge;
@@ -81,6 +90,12 @@ int main() {
     assert(out.telemetry[0] == 1 && out.telemetry[3] == 4);
     ctl.Capture(102); ctl.Capture(103);
     assert(ctl.owned && toggles==1 && trial::captures==1);
+    assert(Refresh(site,machine) && blade::Holding(machine));
+    assert(*reinterpret_cast<float*>(machine+0x5C0)==10);
+    assert(!Refresh(site,uintptr_t(other.data())));
+    float grid = -1, gx = -1, gz = -1;
+    assert(!blade::Hook<0>(world.data()+0x1618, world.data()+0x1710, world.data()+0x1A3C,100,200,&grid,&gx,&gz));
+    assert(grid == -1 && gx == -1 && gz == -1);
     assert(blade::NearHook<1>(world.data(),100,200)==-1);
     float stepDummy = 0;
     assert(!blade::Hook<5>(world.data()+0x1618, world.data()+0x1710, world.data()+0x1A3C,100,200,&stepDummy,nullptr,nullptr));
@@ -98,6 +113,10 @@ int main() {
         double dx, dz;
         bank::ArcAt(road.el[1], align::kPi*k/40, &edge.x, &edge.z, &dx, &dz);
         edge.dx = float(-dz); edge.dz = float(dx);
+        assert(Refresh(site,machine));
+        const float sx = *reinterpret_cast<float*>(machine+0x5D0);
+        const float sz = *reinterpret_cast<float*>(machine+0x5D4);
+        assert(std::abs(sx*edge.dx + sz*edge.dz + .06f)<1e-4);
         read();
         assert(out.valid && std::abs(out.err.plus - out.err.minus - .24f) < 1e-4);
     }
@@ -107,7 +126,17 @@ int main() {
     edge.dx = -1.f / std::sqrt(1.f + .06f*.06f);
     read();
     assert(out.valid && std::abs(out.err.plus)<1e-5 && std::abs(out.err.minus)<1e-5);
-    assert(saved == world);
+    assert(toggles==1 && saved == world && trial::refreshes == 22);
+    // Reproduce the 4.08 m blade in the live dumps. The hold must survive
+    // successive ticks on a straight without issuing new toggle requests.
+    edge = {100,10.522,200,0,0,0,1,0,4.08f};
+    for (int tick=0; tick<120; ++tick) {
+        assert(Refresh(site,machine));
+        read();
+        assert(out.valid && blade::Holding(machine) && blade::Following(GetTickCount64()));
+    }
+    assert(toggles==1 && trial::captures==1 && trial::refreshes==142);
+    puts("PASS hold survives tick refresh, rotating 6% cross slope, no grid or other machine overrides");
     puts("PASS 21 arc positions, signed blade tip errors, centre, grade offset and zero area changes");
 
     edge.x += 100;
@@ -115,6 +144,7 @@ int main() {
     assert(!out.valid && trial::lost);
     ctl.Release(); ctl.Capture(200);
     assert(!ctl.owned && !blade::Holding(machine) && toggles==2);
+    assert(!trial::heldMachine && !Refresh(site,machine));
     trial::lost=false;
     edge = {100,10,200,0,0,0,1,0,4};
     edge.z+=3;

@@ -34,7 +34,10 @@ inline bool Pose(uintptr_t machine, Edge* edge) {
 inline bool Supported() {
     return dtg::g_b && !strcmp(dtg::g_b->id, "25c710534b58") &&
         dtg::Is(0xCD0D2A, "41ff9068020000") && dtg::Is(0xCD1259, "ff9068020000") &&
-        dtg::Is(0xCD0DA6, "48394808") && dtg::Is(0xCD101A, "c5fa115e0c");
+        dtg::Is(0xCD0DA6, "48394808") && dtg::Is(0xCD101A, "c5fa115e0c") &&
+        // Per-tick hold refresh passes &height, &gx and &gz to DesignHeightForArea.
+        dtg::Is(0x116240A, "488d83d4050000") && dtg::Is(0x1162428, "488d83d0050000") &&
+        dtg::Is(0x1162434, "488d83c0050000") && dtg::Is(0x1162447, "e8c4e4b6ff");
 }
 inline bool Empty(uintptr_t site) {
     float step = 0;
@@ -95,7 +98,8 @@ inline bool Sample(const bank::Surface& s, const Edge& e, float offset, Errors* 
 
 struct Run { uintptr_t site, machine; bank::Surface road; };
 inline std::atomic<std::shared_ptr<const Run>> active;
-inline std::atomic<uint64_t> samples{0}, captures{0};
+inline std::atomic<uint64_t> samples{0}, captures{0}, refreshes{0};
+inline std::atomic<uintptr_t> heldMachine{0};
 inline std::atomic<bool> lost{false};
 
 // Only the synchronous STD toggle may provide the game's capture colour
@@ -114,6 +118,33 @@ inline bool Select(uintptr_t site, float x, float z) {
     if (!Target(c->run->road, x, z, &h)) return false;
     c->height = float(h);
     return c->selected = true;
+}
+
+// 25c7 +1162447 rechecks the held design every simulation tick. A failed
+// query clears Hold grade before the blade can use the next readout.
+// Its sampler also handles grid and HUD queries. Only answer the exact
+// triplet of outputs for the machine that completed our explicit capture.
+inline bool Refresh(const void* sticks, const void* cache, const void* ctx, float x, float z,
+                    float* h, float* gx, float* gz) {
+    const auto m = heldMachine.load();
+    if (!m || uintptr_t(h) != m + 0x5C0 || uintptr_t(gx) != m + 0x5D0 || uintptr_t(gz) != m + 0x5D4)
+        return false;
+    auto run = active.load();
+    if (!run || run->machine != m || uintptr_t(ctx) != run->site + 0x1A3C ||
+        uintptr_t(sticks) != run->site + 0x1618 || uintptr_t(cache) != run->site + 0x1710) return false;
+    uint8_t holding = 0, level = 0;
+    int pick = -2;
+    double y, dx, dz;
+    if (lost || !Empty(run->site) || !dtg::Rd(m + 0x5BC, &holding) || holding != 1 ||
+        !dtg::Rd(m + 0x5C4, &level) || level || !dtg::Rd(m + 0x5DC, &pick) || pick != -1 ||
+        !Target(run->road, x, z, &y) || !bank::HeightGrad(run->road, x, z, &y, &dx, &dz) ||
+        !std::isfinite(dx) || !std::isfinite(dz) || heldMachine.load() != m || active.load() != run)
+        return false;
+    *h = float(y);
+    *gx = float(dx);
+    *gz = float(dz);
+    ++refreshes;
+    return true;
 }
 
 inline bool Read(const Run& run, uintptr_t machine, void* out) {

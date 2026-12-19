@@ -146,6 +146,7 @@ struct Control {
     uint64_t deadline = 0;
     bool owned = false;
     void Release() {
+        trial::heldMachine = 0;
         deadline = 0;
         if (owned && toggleGrade && Vehicle(site) == machine && Holding(machine)) toggleGrade(site);
         owned = false;
@@ -153,6 +154,7 @@ struct Control {
     }
     bool Seat(uintptr_t s, uintptr_t m) {
         if (site == s && machine == m) return false;
+        trial::heldMachine = 0;
         *this = {s, m};
         ResetTelemetry();
         g_controlledMachine = m;
@@ -188,7 +190,10 @@ struct Control {
         if (result || !owned || !attempt.answered) {
             Release();
             trial::lost = true;
-        } else ++trial::captures;
+        } else {
+            trial::heldMachine = machine;
+            ++trial::captures;
+        }
     }
 };
 inline Control control;
@@ -449,6 +454,10 @@ inline bool Follow(int site, const void* sticks, const void* cache, const void* 
     return true;
 }
 template <int I> bool Hook(const void* sticks, const void* cache, const void* ctx, float x, float z, float* h, float* gx, float* gz) {
+    if constexpr (I == 0) {
+        if (g_stdTracking.load(std::memory_order_relaxed) && trial::Refresh(sticks, cache, ctx, x, z, h, gx, gz))
+            return true;
+    }
     if constexpr (I == 5) {
         auto* c = trial::capture;
         if (c && c->selected && !c->answered && h && !gx && !gz &&
