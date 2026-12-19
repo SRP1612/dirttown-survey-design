@@ -5,6 +5,16 @@
 
 int main() {
     using namespace session;
+    CaptureKey key;
+    assert(key.Pressed(false, true, 0));       // released during the game dump
+    assert(!key.Pressed(true, true, 20));
+    assert(!key.Pressed(false, false, 40));
+    assert(key.Pressed(true, false, 6000));    // polling fallback without ImGui
+    assert(!key.Pressed(false, false, 6010));
+    assert(!key.Pressed(false, true, 6500));   // delayed copy of the same tap
+    assert(!key.Pressed(false, true, 9000));   // held, no repeat
+    assert(!key.Pressed(false, false, 9100));
+    assert(key.Pressed(true, true, 12000));
     Reset();
     window.scene = "map";
     costs.io = 0.5;

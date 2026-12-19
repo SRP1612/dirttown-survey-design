@@ -8,6 +8,21 @@
 #include "evidence.h"
 
 namespace session {
+// The game's dump can block the frame long enough to miss a physical tap.
+// ImGui also reports queued key events. Treat the two sources as a single
+// press, even if the queued event arrives a few frames after the live key.
+struct CaptureKey {
+    bool held = false;
+    uint64_t next = 0;
+    bool Pressed(bool physical, bool queued, uint64_t now) {
+        const bool down = physical || queued;
+        const bool edge = down && !held;
+        held = down;
+        if (!edge || now < next) return false;
+        next = now + 1000;
+        return true;
+    }
+};
 inline bool record = false, guided = false, ramped = false, undone = false;
 inline double Now() {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();

@@ -6119,7 +6119,7 @@ static void CapturePlaytest() {
          "raise stake", "lower stake", "level colour", "grade road", "move stake here", "snap to curve",
          "snap to edge", "curve radius up", "curve radius down", "curve bank up", "curve bank down",
          "place curve sticks", "bake bank to pad", "loop road", "loop stick later", "export design", "import design", "world detail", "volumes",
-         "delete stake", "undo edit", "redo edit", "type height", "follow curves", "group owners"}) {
+         "delete stake", "undo edit", "redo edit", "type height", "follow curves", "independent design", "group owners"}) {
         char keyName[96]{};
         if (ml->KeyName(MOD, key, keyName, sizeof keyName)) bindings.Add(key, keyName);
     }
@@ -6139,7 +6139,19 @@ static void CapturePlaytest() {
         }
     }
     const auto& h = g_hud;
-    snapshot.Add("site", g_atSite).Add("save", g_atSave).Add("live", g_live).Add("map_open", g_mapOpen)
+    Object tracking;
+    tracking.Add("enabled", g_follow).Add("following", contour::Following(GetTickCount64()))
+        .Add("native_hold", contour::Holding(g_machine));
+    if (auto s = contour::active.load()) {
+        tracking.Add("driver", s->driver == contour::Driver::Dozer ? "stock" : "script")
+            .Add("updates", s->updates.load()).Add("tip_misses", s->tipMisses.load())
+            .Add("recovered", s->recovered.load());
+        if (s->HasSample())
+            tracking.Add("lift_error_m", s->lift.load()).Add("tilt_error_m", s->tilt.load());
+        if (g_independent) tracking.Add("road", mapview::SlotName(&g_design, s->run->road.area));
+    }
+    snapshot.Add("independent", g_independent).Add("tracking", tracking)
+        .Add("site", g_atSite).Add("save", g_atSave).Add("live", g_live).Add("map_open", g_mapOpen)
         .Add("edit", g_mapOpen && g_map.edit).Add("world", g_world).Add("selected", h.stakeSel ? h.stakeName : "")
         .Add("settings", settings).Add("bindings", bindings).Add("undo_depth", g_undo.Size()).Add("undo_cap", g_undo.Cap()).Raw("sticks", sticks + "]")
         .Add("layers", Object{}.Add("contours", g_map.contours).Add("proposed", g_map.proposed)
@@ -6491,9 +6503,9 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     MapMouse();                                                  // closed by the key: give the mouse back at once
     bool captured = false;
     {   // F8 (the game's debug dump): log the camera the overlay uses, to set against the dump's [camera] block
-        static bool f8 = false;
+        static session::CaptureKey f8;
         const bool down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
-        if (down && !f8) {
+        if (f8.Pressed(down, gui && ImGui::IsKeyDown(ImGuiKey_F8), GetTickCount64())) {
             if (g_independent) {
                 const auto ref = independent::At(g_design, g_stake);
                 const auto selectedCode = ref.Ok() ? mapview::SlotName(&g_design, ref.area) : "-";
@@ -6544,7 +6556,6 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                         dtg::g_gameCamUsed ? "render camera" : "fallback search", c.eye[0], c.eye[1], c.eye[2], c.fwd[0], c.fwd[1], c.fwd[2], yaw, pitch, c.fov, c.roll * 180 / 3.14159265358979);
             } else ml->Log(MOD, "camera at F8: none");
         }
-        f8 = down;
     }
     if (ml->KeyPressed(MOD, "show in world")) {
         if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) {
