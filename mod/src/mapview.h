@@ -299,6 +299,7 @@ struct MapEvent {
     // description for the message ("insert" = one point put on an existing road's segment). Checked again by the main
     // thread (locks, 256 sticks, the gap) before anything is planted.
     std::vector<dtools::PlantPoint> pts;
+    uint32_t elementId = 0; // Guard rename against a stale menu after slot reuse.
 };
 
 // a stick held in edit mode; found again each frame by feature name, id and place, as the design may be rebuilt
@@ -560,6 +561,7 @@ struct MapState {
     // the design manager (Wave 7 D): the legend is the list of colours; right-click a row's name for its menu
     unsigned mapHide = 0;                                // colours (bit = area) hidden on the map: drawing, picking and snapping only
     int colMenu = -1; ImVec2 colMenuAt{0, 0};            // the colour whose menu is open, and where it opened
+    uint32_t renameId = 0;
     bool colRename = false, colFocus = false;           // the menu's rename box is showing; give it the keyboard next frame
     char colName[64] = {};                               // the rename box's text
     // the window (Wave 6.3): where it is now, a place to put it next frame (the saved one, or the one before full
@@ -761,6 +763,21 @@ inline ImU32 FeatureCol(const std::string& name, char* tag) {   // as FeatureCol
     return k[bi].c;
 }
 
+// Project swatches are visual slots only. Never parse a user name for a colour.
+inline ImU32 ProjectColour(int slot) {
+    static constexpr ImU32 colours[] = {
+        IM_COL32(0,146,136,255), IM_COL32(225,113,23,255),
+        IM_COL32(85,91,188,255), IM_COL32(167,55,99,255),
+        IM_COL32(116,143,25,255), IM_COL32(155,87,36,255),
+        IM_COL32(51,110,143,255), IM_COL32(123,83,151,255)
+    };
+    return colours[slot & 7];
+}
+inline ImU32 FeatureCol(const stake::Feature& f, char* tag) {
+    if (!f.elementId) return FeatureCol(f.name, tag);
+    *tag = f.pad ? 'P' : 'R';
+    return ProjectColour(f.area);
+}
 inline uint64_t Hash(const stake::Design& d, double roadHalf) {     // FNV-1a over what the surface is made of
     uint64_t h = 1469598103934665603ull;
     auto mix = [&](double v) { const unsigned char* p = (const unsigned char*)&v; for (size_t i = 0; i < sizeof v; i++) { h ^= p[i]; h *= 1099511628211ull; } };
@@ -1582,6 +1599,18 @@ inline const char* KindOf(const Group& g) {
     return !g.sticks ? "empty" : g.pads && g.roads ? "pad + road" : g.pads ? "pad" : "road";
 }
 inline const char* const kColourNames[8] = {"Red", "Blue", "Yellow", "Green", "Black", "Purple", "Pink", "Cyan"};
+inline std::string SlotName(const stake::Design* design, int slot) {
+    if (design) for (const auto& f : design->f)
+        if (f.area == slot && f.elementId) return f.Code();
+    return "Slot " + std::to_string(slot + 1);
+}
+inline std::string SlotLabel(const MapInput& in, int slot) {
+    return in.independent ? SlotName(in.design, slot) : kColourNames[slot & 7];
+}
+inline ImU32 SlotColour(const MapInput& in, int slot) {
+    char tag;
+    return in.independent ? ProjectColour(slot) : FeatureCol(kColourNames[slot & 7], &tag);
+}
 // the legs the map draws for a feature's design line (leg i: point i to (i + 1) % Ring): a pad's outline and a loop
 // road close back to the first point; an open road is a chain
 inline size_t DesignLegs(const stake::Feature& ft) {
@@ -1593,9 +1622,9 @@ inline size_t DesignLegs(const stake::Feature& ft) {
 // "  (hidden)" (in the world overlay), "  LOCKED", the multiplayer editors. A locked or named colour shows even with
 // no sticks ("Purple empty  0  LOCKED"): New Road skips a locked one, so the player can see why and unlock it.
 inline bool LegendShows(const Group& g, bool locked, bool named = false) { return g.sticks > 0 || locked || named; }
-inline std::string LegendLabel(int area, const Group& g, bool hidden, bool locked, const char* owner, const char* name = nullptr, bool mapOff = false, bool manualPath = false) {
+inline std::string LegendLabel(int area, const Group& g, bool hidden, bool locked, const char* owner, const char* name = nullptr, bool mapOff = false, bool manualPath = false, const char* code = nullptr) {
     char t[240];
-    const std::string title = design_names::Title(kColourNames[area & 7], name ? name : "");
+    const std::string title = design_names::Title(code ? code : kColourNames[area & 7], name ? name : "");
     snprintf(t, sizeof t, "%s %s  %d%s%s%s%s%s%s", title.c_str(), KindOf(g), g.sticks, manualPath ? "  [M]" : "",
              mapOff ? "  (map off)" : "", hidden ? "  (hidden)" : "",
              locked ? "  LOCKED" : "", owner ? "  edit: " : "", owner ? owner : "");
@@ -2281,7 +2310,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
                                            : CapacityWhy(size_t(SticksIn(d, a2)), 0);
             if (!in.independent && w.empty()) w = SpacingWhy(others, {}, minGap, bo.x, bo.z);
             if (!w.empty()) PenNote(pen, w, pi.now);
-            else emit(a2, true, {PlantPoint{bo.x, bo.z, bo.y}}, std::string("Insert ") + stake::kStickCol[a2 & 7] + " road point", "insert");
+            else emit(a2, true, {PlantPoint{bo.x, bo.z, bo.y}}, std::string("Insert ") + SlotLabel(in, a2) + " road point", "insert");
             return;
         }
     }
@@ -2526,28 +2555,29 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
 }
 
 // #35: Dropdown colour picker for NEW ROAD / NEW PAD (matches Add to: dropdown style)
-inline void DrawPenColourDropdown(Pen& pen, const Group grp[8], unsigned locked, float full, float* used) {
+inline void DrawPenColourDropdown(const MapInput& in, Pen& pen, const Group grp[8], unsigned locked, float full, float* used) {
     using namespace paper;
     const float k = S();
     const bool road = pen.kind == 1;
     char lab[96];
     if (pen.colour < 0) {
-        if (pen.target.area >= 0) snprintf(lab, sizeof lab, "Colour: auto (%s)  v##pc", kColourNames[pen.target.area]);
-        else snprintf(lab, sizeof lab, "Colour: none free  v##pc");
+        if (pen.target.area >= 0) snprintf(lab, sizeof lab, in.independent ? "Element: auto (%s)  v##pc" : "Colour: auto (%s)  v##pc", SlotLabel(in, pen.target.area).c_str());
+        else snprintf(lab, sizeof lab, in.independent ? "No free slot  v##pc" : "Colour: none free  v##pc");
     } else if (pen.target.area >= 0) {
-        snprintf(lab, sizeof lab, "Colour: %s%s  v##pc", kColourNames[pen.colour], pen.target.extend ? " (continue)" : "");
+        snprintf(lab, sizeof lab, in.independent ? "Element: %s%s  v##pc" : "Colour: %s%s  v##pc", SlotLabel(in, pen.colour).c_str(), pen.target.extend ? " (continue)" : "");
     } else {
-        snprintf(lab, sizeof lab, "Colour: %s (no)  v##pc", kColourNames[std::clamp(pen.colour, 0, 7)]);
+        snprintf(lab, sizeof lab, in.independent ? "Element: %s (no)  v##pc" : "Colour: %s (no)  v##pc", SlotLabel(in, std::clamp(pen.colour, 0, 7)).c_str());
     }
     const bool openCol = Tool(lab, pen.colour >= 0, full, used, "Colour: Yellow (continue)  v");
     if (ToolBack()) pen.colour = -1;                               // right-click resets quickly to Auto
     const ImVec2 r0 = ImGui::GetItemRectMin(), r1 = ImGui::GetItemRectMax();
     Tip(pen.target.area < 0 && !pen.colourWhy.empty() ? pen.colourWhy.c_str() :
+        in.independent ? "Auto uses a free S&D slot. Choose an existing road to continue it." :
         "Pick the colour for the new feature from the dropdown (Auto takes the first free colour; right-click resets to Auto). "
         "Picking an existing open road colour continues that road from its last stick.");
     const int barCol = pen.colour >= 0 ? std::clamp(pen.colour, 0, 7) : pen.target.area;
     if (barCol >= 0) {
-        char tg; const ImU32 c = FeatureCol(std::string(kColourNames[barCol]), &tg);
+        const ImU32 c = SlotColour(in, barCol);
         ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(r0.x + 3 * k, r1.y - 5 * k), ImVec2(r1.x - 3 * k, r1.y - 2 * k), c);
     }
     if (openCol) ImGui::OpenPopup("##pencol");
@@ -2564,20 +2594,20 @@ inline void DrawPenColourDropdown(Pen& pen, const Group grp[8], unsigned locked,
         Font f(fLabel, kLabel);
         const float rowW = 310 * k, sw = 18 * k;
         char row[112];
-        if (pen.colour < 0 && pen.target.area >= 0) snprintf(row, sizeof row, "Auto  (first free: %s)##pcr_auto", kColourNames[pen.target.area]);
-        else snprintf(row, sizeof row, "Auto  (first free colour)##pcr_auto");
+        if (pen.colour < 0 && pen.target.area >= 0) snprintf(row, sizeof row, "Auto  (first free: %s)##pcr_auto", SlotLabel(in, pen.target.area).c_str());
+        else snprintf(row, sizeof row, in.independent ? "Auto  (first free slot)##pcr_auto" : "Auto  (first free colour)##pcr_auto");
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
         if (ImGui::Selectable(row, pen.colour < 0, 0, ImVec2(rowW, 0))) pen.colour = -1;
         for (int i = 0; i < 8; i++) {
             const bool lk = (locked >> i) & 1;
-            if (lk) snprintf(row, sizeof row, "%-7s  LOCKED##pcr%d", kColourNames[i], i);
-            else if (!grp[i].sticks) snprintf(row, sizeof row, "%-7s  empty##pcr%d", kColourNames[i], i);
-            else if (road && grp[i].roads && !grp[i].pads) snprintf(row, sizeof row, "%-7s  road, %d stick%s (continue)##pcr%d", kColourNames[i], grp[i].sticks, grp[i].sticks == 1 ? "" : "s", i);
-            else snprintf(row, sizeof row, "%-7s  %s, %d stick%s (in use)##pcr%d", kColourNames[i], KindOf(grp[i]), grp[i].sticks, grp[i].sticks == 1 ? "" : "s", i);
+            if (lk) snprintf(row, sizeof row, "%-7s  LOCKED##pcr%d", SlotLabel(in, i).c_str(), i);
+            else if (!grp[i].sticks) snprintf(row, sizeof row, "%-7s  empty##pcr%d", SlotLabel(in, i).c_str(), i);
+            else if (road && grp[i].roads && !grp[i].pads) snprintf(row, sizeof row, in.independent ? "%-7s  road, %d point%s (continue)##pcr%d" : "%-7s  road, %d stick%s (continue)##pcr%d", SlotLabel(in, i).c_str(), grp[i].sticks, grp[i].sticks == 1 ? "" : "s", i);
+            else snprintf(row, sizeof row, in.independent ? "%-7s  %s, %d point%s (in use)##pcr%d" : "%-7s  %s, %d stick%s (in use)##pcr%d", SlotLabel(in, i).c_str(), KindOf(grp[i]), grp[i].sticks, grp[i].sticks == 1 ? "" : "s", i);
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
             if (ImGui::Selectable(row, pen.colour == i, 0, ImVec2(rowW, 0))) pen.colour = i;
             const ImVec2 q0 = ImGui::GetItemRectMin(), q1 = ImGui::GetItemRectMax();
-            char tg; const ImU32 c = FeatureCol(std::string(kColourNames[i]), &tg);
+            const ImU32 c = SlotColour(in, i);
             const float cy = std::floor((q0.y + q1.y) * 0.5f);
             ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(q0.x - sw - 4 * k, cy - 6 * k), ImVec2(q0.x - 4 * k, cy + 6 * k), c);
             ImGui::GetWindowDrawList()->AddRect(ImVec2(q0.x - sw - 4 * k, cy - 6 * k), ImVec2(q0.x - 4 * k, cy + 6 * k), kInk);
@@ -2675,7 +2705,7 @@ inline void ForkTools(MapState& st, const MapInput& in, size_t fi, size_t pi, fl
         const int main = in.design->f[ref.main].area, branch = in.design->f[ref.branch].area;
         const double length = in.forkLength[branch];
         char label[90];
-        snprintf(label,sizeof label,"%s to %s   %.1f m%s",stake::kStickCol[branch],stake::kStickCol[main],
+        snprintf(label,sizeof label,"%s to %s   %.1f m%s",SlotLabel(in, branch).c_str(),SlotLabel(in, main).c_str(),
                  length, length <= 0 ? " (unavailable)" : link.length ? "" : " (auto)");
         ImGui::TextUnformatted(label);
         used = 0;
@@ -2714,13 +2744,13 @@ inline void ForkTools(MapState& st, const MapInput& in, size_t fi, size_t pi, fl
             const auto& branch = tip ? selected : other;
             const size_t at = tip ? j : pi;
             char label[96];
-            snprintf(label,sizeof label,"Join %s to %s",stake::kStickCol[branch.area],stake::kStickCol[main.area]);
+            snprintf(label,sizeof label,"Join %s to %s",SlotLabel(in, branch.area).c_str(),SlotLabel(in, main.area).c_str());
             ImGui::TextUnformatted(label);
             used = 0;
             for (size_t via : {at,at-1,at+1}) {
                 const auto& a = main.pts[via];
                 if (via == at) snprintf(label,sizeof label,"T fork##t%u_%u",q.id,p.id);
-                else snprintf(label,sizeof label,"Via %s %d##via%u_%u",stake::kStickCol[main.area],a.n,a.id,branch.area);
+                else snprintf(label,sizeof label,"Via %s %d##via%u_%u",SlotLabel(in, main.area).c_str(),a.n,a.id,branch.area);
                 if (Tool(label,false,full,&used)) {
                     MapEvent e{MapEvent::JoinFork};
                     e.refs = {{main.area,main.pts[at].id},{branch.area,tip ? q.id : p.id}};
@@ -2756,7 +2786,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     if (many) chosen = st.multi; else if (selRef.Ok()) chosen.push_back(selRef);
     // the ramp range: dropped when the selection goes to another colour, an end when its stick is gone
     if (in.independent) {
-        st.importOpen = st.helpOpen = st.colRename = false;
+        st.importOpen = st.helpOpen = false;
         st.connectFrom = {};
         ramp::Clear(st.ramp);
     }
@@ -2971,15 +3001,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         for (int i = 0; i < 8; i++) {
                             if (!grp[i].sticks) continue;
                             const ImVec2 p = ImGui::GetCursorScreenPos();
-                            char tg; const ImU32 c = FeatureCol(std::string(kColourNames[i]), &tg);
+                            const ImU32 c = SlotColour(in, i);
                             const float cy = p.y + ImGui::GetTextLineHeight() * 0.5f;
                             ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(p.x, cy - 4.5f * k), ImVec2(p.x + sw, cy + 4.5f * k), c);
                             ImGui::GetWindowDrawList()->AddRect(ImVec2(p.x, cy - 4.5f * k), ImVec2(p.x + sw, cy + 4.5f * k), kInk);
                             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
-                            const std::string title = design_names::Title(kColourNames[i], in.names[i] ? in.names[i] : "");
+                            const std::string title = design_names::Title(SlotLabel(in, i).c_str(), in.names[i] ? in.names[i] : "");
                             ImGui::Text("%s (%s): %d", title.c_str(), KindOf(grp[i]), grp[i].sticks);
                         }
-                        ImGui::Text("Total: %d stake%s", totalSticks, totalSticks == 1 ? "" : "s");
+                        ImGui::Text(in.independent ? "Total: %d point%s" : "Total: %d stake%s", totalSticks, totalSticks == 1 ? "" : "s");
                     }
                 }
                 if (in.volumesReady && in.currentVolumes && in.originalVolumes) {
@@ -3112,13 +3142,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 char lab[64];
                 if (st.addColour == kAddNone) snprintf(lab, sizeof lab, "Add to: none  v##add");
                 else if (st.addColour < 0) snprintf(lab, sizeof lab, "Add to: as selected  v##add");
-                else snprintf(lab, sizeof lab, "Add to: %s  v##add", kColourNames[st.addColour]);
+                else snprintf(lab, sizeof lab, "Add to: %s  v##add", SlotLabel(in, st.addColour).c_str());
                 const bool openList = Tool(lab, st.addColour >= 0 && st.placeStick, full, &used, "Add to: as selected  v");
                 if (ToolBack()) { st.placeStick = false; }
                 const ImVec2 r0 = ImGui::GetItemRectMin(), r1 = ImGui::GetItemRectMax();
                 Tip("The colour Place stick adds to. Pick an empty colour to start a new pad or road.");
                 if (st.addColour >= 0) {
-                    char tag; const ImU32 c = FeatureCol(std::string(kColourNames[st.addColour]), &tag);
+                    const ImU32 c = SlotColour(in, st.addColour);
                     ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(r0.x + 3 * k, r1.y - 5 * k), ImVec2(r1.x - 3 * k, r1.y - 2 * k), c);
                 }
                 if (openList) ImGui::OpenPopup("##addlist");
@@ -3137,9 +3167,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     for (int i = kAddNone; i < 8; i++) {
                         char row[96];
                         if (i == kAddNone) snprintf(row, sizeof row, "None  (placement off)##rnone");
-                        else if (i < 0) snprintf(row, sizeof row, "As selected%s%s##r", selArea0 >= 0 ? ": " : "", selArea0 >= 0 ? kColourNames[selArea0] : "");
-                        else if (!grp[i].sticks) snprintf(row, sizeof row, "%-7s  empty: new pad or road##r%d", kColourNames[i], i);
-                        else snprintf(row, sizeof row, "%-7s  %s, %d stick%s##r%d", kColourNames[i], KindOf(grp[i]), grp[i].sticks, grp[i].sticks == 1 ? "" : "s", i);
+                        else if (i < 0) snprintf(row, sizeof row, "As selected%s%s##r", selArea0 >= 0 ? ": " : "", selArea0 >= 0 ? SlotLabel(in, selArea0).c_str() : "");
+                        else if (!grp[i].sticks) snprintf(row, sizeof row, "%-7s  empty: new pad or road##r%d", SlotLabel(in, i).c_str(), i);
+                        else snprintf(row, sizeof row, in.independent ? "%-7s  %s, %d point%s##r%d" : "%-7s  %s, %d stick%s##r%d", SlotLabel(in, i).c_str(), KindOf(grp[i]), grp[i].sticks, grp[i].sticks == 1 ? "" : "s", i);
                         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
                         if (ImGui::Selectable(row, st.addColour == i, 0, ImVec2(rowW, 0))) {
                             st.addColour = i;
@@ -3148,7 +3178,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         }
                         const ImVec2 q0 = ImGui::GetItemRectMin(), q1 = ImGui::GetItemRectMax();
                         if (i >= 0) {
-                            char tg; const ImU32 c = FeatureCol(std::string(kColourNames[i]), &tg);
+                            const ImU32 c = SlotColour(in, i);
                             const float cy = std::floor((q0.y + q1.y) * 0.5f);
                             ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(q0.x - sw - 4 * k, cy - 6 * k), ImVec2(q0.x - 4 * k, cy + 6 * k), c);
                             ImGui::GetWindowDrawList()->AddRect(ImVec2(q0.x - sw - 4 * k, cy - 6 * k), ImVec2(q0.x - 4 * k, cy + 6 * k), kInk);
@@ -3224,9 +3254,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             const auto& s = (*in.stretches)[si];
                             char sl[128];
                             const bool hasPct = s.label.find('%') != std::string::npos;
-                            if (hasPct) snprintf(sl, sizeof sl, "%s: %s%s##sr%zu", kColourNames[s.area & 7], s.label.c_str(), s.edited ? " [edited]" : "", si);
+                            if (hasPct) snprintf(sl, sizeof sl, "%s: %s%s##sr%zu", SlotLabel(in, s.area & 7).c_str(), s.label.c_str(), s.edited ? " [edited]" : "", si);
                             else snprintf(sl, sizeof sl, "%s: %s (%+.1f%%)%s##sr%zu",
-                                     kColourNames[s.area & 7], s.label.empty() ? "ramp" : s.label.c_str(),
+                                     SlotLabel(in, s.area & 7).c_str(), s.label.empty() ? "ramp" : s.label.c_str(),
                                      s.gradePct, s.edited ? " [edited]" : "", si);
                             if (ImGui::Selectable(sl, false)) {
                                 ramp::Clear(st.ramp);
@@ -3340,7 +3370,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ToolGroup(pen.kind == 1 ? "ROAD" : "PAD", full, &used, true);
                     char lab[96];
                     const bool road = pen.kind == 1;
-                    DrawPenColourDropdown(pen, grp, in.locked, full, &used);
+                    DrawPenColourDropdown(in, pen, grp, in.locked, full, &used);
                     if (road) {
                         if (Tool("Snap##psn", pen.snap, full, &used)) pen.snap = !pen.snap;
                         Tip("Automatic snapping on or off. Holding Alt turns it off for one click.");
@@ -4106,8 +4136,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const bool onBox = mouse.x < st.legendBox;  // the swatch: show / hide; the name: the active colour
             const bool lk = (in.locked >> legendRow) & 1;
             char tt[360];
-            if (onBox) snprintf(tt, sizeof tt, "Click: %s %s in the world overlay (Ctrl+O)", (in.worldHide >> legendRow) & 1 ? "show" : "hide", kColourNames[legendRow]);
-            else snprintf(tt, sizeof tt, "Click: make %s the active colour (EDIT: right-click adds to it, CLEAR removes it); double-click zooms to it. The box on the left shows / hides it in the world. Right-click the name: its menu (rename, select all, zoom, hide on the map, %s).", kColourNames[legendRow],
+            if (onBox) snprintf(tt, sizeof tt, "Click: %s %s in the world overlay (Ctrl+O)", (in.worldHide >> legendRow) & 1 ? "show" : "hide", SlotLabel(in, legendRow).c_str());
+            else if (in.independent) snprintf(tt, sizeof tt, "Click to select %s. Double-click to zoom. Right-click to rename or hide this element.", SlotLabel(in, legendRow).c_str());
+            else snprintf(tt, sizeof tt, "Click: make %s the active colour (EDIT: right-click adds to it, CLEAR removes it); double-click zooms to it. The box on the left shows / hides it in the world. Right-click the name: its menu (rename, select all, zoom, hide on the map, %s).", SlotLabel(in, legendRow).c_str(),
                           lk ? "unlock: LOCKED, the map, the keys and New Road leave it alone" : "lock: no edits until unlocked");
             TipNow(tt);
             if (released && ImGui::IsMouseReleased(1) && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k && !io.MouseDown[0]) {
@@ -4525,7 +4556,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Fade fd(dl, designA);
             for (auto& ft : in.design->f) {
                 if (mapOff(ft.area)) continue;                  // hidden on the map (design manager)
-                char tag; const ImU32 col = FeatureCol(ft.name, &tag);
+                char tag; const ImU32 col = FeatureCol(ft, &tag);
                 const bool dark = col == IM_COL32(40, 40, 40, 255);
                 const size_t n = stake::Ring(ft), legs = DesignLegs(ft);   // a pad: its outline; a loop road closes (#2)
                 if (stake::Trimmed(ft)) {                       // pad max edge m: the kept triangles' outline, the cut ones dashed
@@ -4799,7 +4830,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 size_t idx = 0;
                 for (auto& ft : in.design->f) {
                     if (mapOff(ft.area)) { idx += ft.pts.size(); continue; }   // hidden on the map: idx still counts its sticks
-                    char tag; const ImU32 col = FeatureCol(ft.name, &tag);
+                    char tag; const ImU32 col = FeatureCol(ft, &tag);
                     for (size_t i = 0; i < ft.pts.size(); i++, idx++) {
                         const bool sel = idx == in.selected, hot = int(idx) == hover;
                         const bool inMany = many && selection::Has(st.multi, {ft.area, ft.pts[i].id});   // part of a multiple selection
@@ -4824,7 +4855,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if ((pass == 0) != (sel || hot || inMany)) continue;
                         char t[24];
                         const size_t num = ft.pts[i].n ? size_t(ft.pts[i].n) : i + 1;
-                        if (ft.unlinked) snprintf(t, sizeof t, "%cu%zu", tag, num);
+                        if (ft.elementId) snprintf(t, sizeof t, "%s.%zu", ft.Code().c_str(), num);
+                        else if (ft.unlinked) snprintf(t, sizeof t, "%cu%zu", tag, num);
                         else if (ft.chain > 0) snprintf(t, sizeof t, "%c%d.%zu", tag, ft.chain + 1, num);
                         else snprintf(t, sizeof t, "%c%zu", tag, num);
                         Tag(dl, ImVec2(s.x + 8 * k, s.y - 17 * k), sel ? kRed : kInk, t, taken, sel || hot || inMany);
@@ -4910,7 +4942,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
 
         if (held >= 0) {                                   // the stick on its way: legs, ghost, snap target, readout
             const auto& ft = in.design->f[heldFeature];
-            char tag; const ImU32 col = FeatureCol(ft.name, &tag);
+            char tag; const ImU32 col = FeatureCol(ft, &tag);
             const size_t n = stake::Ring(ft), i = heldPoint;
             const ImVec2 from = P(st.drag.x, st.drag.z), to = P(toX, toZ);
             const bool ring = (ft.pad || ft.closed) && n > 2, inside = i >= n;   // a stick inside a pad has no outline legs; a loop road closes
@@ -4944,7 +4976,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (!selection::Has(st.multi, {fo.area, q.id})) continue;
                     const ImVec2 g0 = P(q.x, q.z), g1 = P(q.x + ox, q.z + oz);
                     dl->AddLine(g0, g1, Col(kRed, 0.7f), Px(1.3f));
-                    dl->AddCircleFilled(g1, 5 * k, Col(FeatureCol(fo.name, &tag), 0.7f));
+                    dl->AddCircleFilled(g1, 5 * k, Col(FeatureCol(fo, &tag), 0.7f));
                     dl->AddCircle(g1, 5 * k, IM_COL32(255, 255, 255, 255), 0, Px(1.5f));
                 }
                 snprintf(t + strlen(t), sizeof t - strlen(t), "  (%zu sticks)", st.multi.size());
@@ -4955,7 +4987,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (allShow) {                                     // the whole design on its way: a ghost of every line and stick
             const ImVec2 from = P(st.all.x, st.all.z), to = P(st.all.x + allDx, st.all.z + allDz);
             for (auto& ft : in.design->f) {
-                char tag; const ImU32 col = FeatureCol(ft.name, &tag);
+                char tag; const ImU32 col = FeatureCol(ft, &tag);
                 for (auto& lg : stake::Legs(ft)) {
                     const auto &u = ft.pts[lg.first], &w = ft.pts[lg.second];
                     const ImVec2 p = P(u.x + allDx, u.z + allDz), q = P(w.x + allDx, w.z + allDz);
@@ -5014,13 +5046,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 const bool lk = (in.locked >> i) & 1;
                 const char* nm = in.names[i] && *in.names[i] ? in.names[i] : nullptr;
                 if (!(shows[i] = LegendShows(grp[i], lk, nm != nullptr))) continue;
-                t[i] = LegendLabel(i, grp[i], (in.worldHide >> i) & 1, lk, in.owners[i], nm, mapOff(i), ((in.manualPaths >> i) & 1) != 0);
+                t[i] = LegendLabel(i, grp[i], (in.worldHide >> i) & 1, lk, in.owners[i], nm, mapOff(i), ((in.manualPaths >> i) & 1) != 0, in.independent ? SlotLabel(in,i).c_str() : nullptr);
                 w = std::max(w, ImGui::CalcTextSize(t[i].c_str()).x); rows++;
             }
             st.legendHead = ImVec4(0, 0, 0, 0);
             if (rows && !st.focus) {                       // a header row first: COLOURS, and a click folds the list away
                 char head[64], totalLine[48];
-                snprintf(head, sizeof head, st.legendFolded ? "COLOURS (%d)  %d %s%s  +" : "COLOURS  -", rows, totalSticks, in.independent ? "point" : "stake", totalSticks == 1 ? "" : "s");
+                snprintf(head, sizeof head, in.independent ? (st.legendFolded ? "S&D ELEMENTS (%d)  %d %s%s  +" : "S&D ELEMENTS  -") : (st.legendFolded ? "COLOURS (%d)  %d %s%s  +" : "COLOURS  -"), rows, totalSticks, in.independent ? "point" : "stake", totalSticks == 1 ? "" : "s");
                 snprintf(totalLine, sizeof totalLine, "Total  %d %s%s", totalSticks, in.independent ? "point" : "stake", totalSticks == 1 ? "" : "s");
                 const float hw = ImGui::CalcTextSize(head).x;
                 const float tw = ImGui::CalcTextSize(totalLine).x;
@@ -5039,7 +5071,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (!st.legendFolded) {
                     for (int i = 0; i < 8; i++) if (shows[i]) {
                         const bool off = (in.worldHide >> i) & 1, lk = (in.locked >> i) & 1;
-                        char tg; const ImU32 c = FeatureCol(std::string(kColourNames[i]), &tg);
+                        const ImU32 c = SlotColour(in, i);
                         st.legend[i] = ImVec4(o.x, y, e.x, y + lh); st.legendBox = o.x + sw + 9 * k;
                         if (st.addColour == i) dl->AddRect(ImVec2(o.x + 2 * k, y), ImVec2(e.x - 2 * k, y + lh), kInk, 2, 0, Px(1.5f));
                         if (Inside(mouse, ImVec2(o.x, y), ImVec2(e.x, y + lh))) dl->AddRectFilled(ImVec2(o.x + 2 * k, y), ImVec2(e.x - 2 * k, y + lh), Col(kInk, 0.10f));
@@ -5088,7 +5120,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (!why.empty()) {
                 ImGui::TextUnformatted(why.c_str());
             } else {
-                ImGui::Text("%s %zu - %zu", kColourNames[r.road->area], r.first + 1, r.first + 2);
+                ImGui::Text("%s %zu - %zu", SlotLabel(in, r.road->area).c_str(), r.first + 1, r.first + 2);
                 if (ImGui::MenuItem("Break link here (same colour)")) {
                     MapEvent e{MapEvent::PathBreak}; e.area = r.road->area; e.refs = st.segment; st.events.push_back(e);
                 }
@@ -5104,7 +5136,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 const int dest = dtools::FirstFreeColour(*in.design, -1, in.locked, &fwhy);
                 if (dest < 0) ImGui::TextUnformatted(fwhy.c_str());
                 else {
-                    ImGui::Text("New %s road", kColourNames[dest]);
+                    ImGui::Text("New %s road", SlotLabel(in, dest).c_str());
                     const auto split = roadtools::SplitWhy(r);
                     if (ImGui::MenuItem("Split road (move later sticks)", nullptr, false, split.empty())) {
                         MapEvent e{MapEvent::SplitRoad}; e.refs = st.segment; e.area = dest; st.events.push_back(e);
@@ -5140,7 +5172,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         const float rowW = 250 * k;
                         char head[96];
                         if (inSel) snprintf(head, sizeof head, "%zu selected sticks", st.multi.size());
-                        else snprintf(head, sizeof head, "%s %d  (%s)", kColourNames[cft.area & 7], cq.n ? cq.n : int(cpi) + 1, cft.pad ? "pad" : "road");
+                        else snprintf(head, sizeof head, "%s %d  (%s)", SlotLabel(in, cft.area & 7).c_str(), cq.n ? cq.n : int(cpi) + 1, cft.pad ? "pad" : "road");
                         Dim(head);
                         auto item = [&](const char* lab, bool on = true, bool keep = false) {
                             ImGui::BeginDisabled(!on);
@@ -5150,7 +5182,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         };
                         char lab[96];
                         const bool locked = (in.locked >> (cft.area & 7)) & 1;
-                        snprintf(lab, sizeof lab, locked ? "Unlock %s##cxL" : "Lock %s (stops edits)##cxL", kColourNames[cft.area & 7]);
+                        snprintf(lab, sizeof lab, locked ? "Unlock %s##cxL" : "Lock %s (stops edits)##cxL", SlotLabel(in, cft.area & 7).c_str());
                         if (!in.independent && item(lab)) { MapEvent e{MapEvent::LockColour}; e.area = cft.area; st.events.push_back(e); }
                         if (!locked) {   // locked: nothing else (no edit, no ramp, no select)
                         const bool road = !cft.pad && cq.id != 0;
@@ -5222,7 +5254,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         std::vector<StickRef> all;               // the colour's sticks (the game's ids)
                         if (in.design) for (auto& ft : in.design->f) if (ft.area == ca) for (auto& q : ft.pts) if (q.id) all.push_back({ca, q.id});
                         char head[160];
-                        snprintf(head, sizeof head, "%s  %s  %d stick%s", design_names::Title(kColourNames[ca], nm).c_str(), KindOf(grp[ca]), grp[ca].sticks, grp[ca].sticks == 1 ? "" : "s");
+                        snprintf(head, sizeof head, in.independent ? "%s  %s  %d point%s" : "%s  %s  %d stick%s", design_names::Title(SlotLabel(in, ca).c_str(), nm).c_str(), KindOf(grp[ca]), grp[ca].sticks, grp[ca].sticks == 1 ? "" : "s");
                         Dim(head);
                         auto item = [&](const char* lab, bool on = true, bool keep = false) {
                             ImGui::BeginDisabled(!on);
@@ -5231,12 +5263,19 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             return h && on;
                         };
                         auto rename = [&](const char* to) {
-                            MapEvent e{MapEvent::NameColour}; e.area = ca; e.name = design_names::Clean(to); st.events.push_back(e);
+                            MapEvent e{MapEvent::NameColour}; e.area = ca; e.name = design_names::Clean(to);
+                            if (in.independent) e.elementId = st.renameId;
+                            st.events.push_back(e);
                             st.colRename = false; ImGui::CloseCurrentPopup();
                         };
                         char lab[96];
                         if (!st.colRename) {
-                            if (!in.independent && item("Rename...##dmR", true, true)) { st.colRename = true; st.colFocus = true; snprintf(st.colName, sizeof st.colName, "%s", nm); }
+                            if (item("Rename...##dmR", true, true)) {
+                                st.colRename = true; st.colFocus = true; st.renameId = 0;
+                                if (in.independent && in.design) for (const auto& ft : in.design->f)
+                                    if (ft.area == ca) st.renameId = ft.elementId;
+                                snprintf(st.colName, sizeof st.colName, "%s", nm);
+                            }
                         } else {                                 // the rename box: Enter or SAVE keeps it, CLEAR NAME goes back to the colour's own
                             if (st.colFocus) { ImGui::SetKeyboardFocusHere(); st.colFocus = false; }
                             ImGui::SetNextItemWidth(rowW);
@@ -5244,13 +5283,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             else if (paper::Button("Save name##dmS", ImVec2(0, 0), false, paper::kCaps)) rename(st.colName);
                             else { ImGui::SameLine(0, 6 * k); if (paper::Button("Clear name##dmC", ImVec2(0, 0), false, paper::kCaps)) rename(""); }
                         }
-                        snprintf(lab, sizeof lab, "Select all %zu sticks (edit)##dmE", all.size());
+                        snprintf(lab, sizeof lab, in.independent ? "Select all %zu points (edit)##dmE" : "Select all %zu sticks (edit)##dmE", all.size());
                         if (item(lab, !lk && !off && !all.empty())) {   // the colour's sticks as the selection, and the active colour
                             if (all.size() >= 2) st.multi = all; else st.multi.clear();
                             stickEvent(MapEvent::Select, stakeOf(all[0]));
                             st.addColour = ca;
                         }
-                        snprintf(lab, sizeof lab, "Zoom to %s##dmZ", kColourNames[ca]);
+                        snprintf(lab, sizeof lab, "Zoom to %s##dmZ", SlotLabel(in, ca).c_str());
                         if (item(lab, !all.empty())) zoomTo(all);
                         if (item(off ? "Show on the map##dmM" : "Hide on the map##dmM")) {
                             st.mapHide ^= 1u << ca;
@@ -5268,7 +5307,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             }
                         }
                         if (item(wOff ? "Show in the world##dmW" : "Hide in the world##dmW")) { MapEvent e{MapEvent::World}; e.area = ca; st.events.push_back(e); }
-                        snprintf(lab, sizeof lab, lk ? "Unlock %s##dmL" : "Lock %s (stops edits)##dmL", kColourNames[ca]);
+                        snprintf(lab, sizeof lab, lk ? "Unlock %s##dmL" : "Lock %s (stops edits)##dmL", SlotLabel(in, ca).c_str());
                         if (!in.independent && item(lab)) { MapEvent e{MapEvent::LockColour}; e.area = ca; st.events.push_back(e); }
                         if (!in.independent && !lk && grp[ca].roads > 0) {
                             const bool man = (in.manualPaths >> ca) & 1;
@@ -5313,7 +5352,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ImGui::SetNextWindowSizeConstraints(ImVec2(pw, 0), ImVec2(pw, availH));
                 if (ImGui::BeginChild("##selpanel", ImVec2(pw, 0), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY, ImGuiWindowFlags_NoNav)) {
                     const float inner = ImGui::GetContentRegionAvail().x;
-                    char accentTag; const ImU32 accentCol = FeatureCol(pf.name, &accentTag);
+                    char accentTag; const ImU32 accentCol = FeatureCol(pf, &accentTag);
                     {                                      // coloured left bar + draggable header
                         const ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
                         ImGui::GetWindowDrawList()->AddRectFilled(wp, ImVec2(wp.x + 5 * k, wp.y + ws.y), accentCol, 2);
@@ -5686,8 +5725,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (st.pen.kind) {                                 // NEW ROAD / NEW PAD: the drawing, the next point, its snap and readout
             const Pen& pen = st.pen;
             const bool road = pen.kind == 1, rect = !road && !pen.freeform;
-            char tg; const std::string cname = pen.target.area >= 0 ? std::string(kColourNames[pen.target.area]) + (road ? " road" : " pad") : std::string("none");
-            const ImU32 col = pen.target.area >= 0 ? FeatureCol(cname, &tg) : IM_COL32(120, 120, 120, 255);
+            const std::string cname = pen.target.area >= 0 ? SlotLabel(in, pen.target.area) + (road ? " road" : " pad") : std::string("none");
+            const ImU32 col = pen.target.area >= 0 ? SlotColour(in, pen.target.area) : IM_COL32(120, 120, 120, 255);
             const ImU32 bad = IM_COL32(190, 30, 30, 255);
             const float lw = Px(3.0f);
             for (size_t i = 0; i + 1 < pen.draft.size(); i++)
@@ -5882,7 +5921,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                               allCut ? "  -  stopped at the map edge" : "");
             } else if (st.edit && st.clearAllArm) {
                 const Extent ex = SticksExtent(in.design);
-                snprintf(line, sizeof line, "CLEAR ALL: press again within 3 s to remove all sticks (%d stick%s in %d colour%s); Ctrl+Z puts them back",
+                snprintf(line, sizeof line, in.independent ? "Press again within 3 s to clear %d S&D point%s in %d element%s. Ctrl+Z restores them." : "CLEAR ALL: press again within 3 s to remove all sticks (%d stick%s in %d colour%s); Ctrl+Z puts them back",
                          ex.sticks, ex.sticks == 1 ? "" : "s", ex.colours, ex.colours == 1 ? "" : "s");
             } else if (moving) {
                 const auto& ft = in.design->f[heldFeature]; const auto& q = ft.pts[heldPoint];

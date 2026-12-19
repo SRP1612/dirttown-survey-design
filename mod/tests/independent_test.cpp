@@ -35,15 +35,13 @@ int main() {
     }
     Project p;
     assert(roundTrip(p).features.empty());
-    auto& road = p.features.emplace_back();
-    road.area = 4;
+    auto& road = p.Create(4, false);
     road.name = "Black road \"access\" \\ west";
     road.pts = {point(p, 4, -4, 9.871234567891234), point(p, 0, -10), point(p, 4.005, -4)};
     road.closed = true;
     auto& q = road.pts.front();
     q.r = 12.189346; q.b = 6.31159; q.grade = 5.00023; q.gradeRadius = 45.338;
-    auto& pad = p.features.emplace_back();
-    pad.area = 1; pad.pad = true;
+    auto& pad = p.Create(1, true);
     pad.pts = {point(p,4,-4,9.871234567891234)};
     assert(Design(roundTrip(p)).f[1].pts.size() == 1);
     pad.pts.push_back(point(p,0,-10));
@@ -57,13 +55,32 @@ int main() {
     assert(copy.nextId == p.nextId && copy.features[0].closed && copy.features[0].name == p.features[0].name);
     const auto d = Design(copy);
     assert(d.f[0].area == 4 && d.f[0].pts[1].x == 0 && d.f[0].pts[2].x == 4.005);
-    assert(d.f[1].name == "Blue pad" && d.f[1].shapedPad && d.f[1].ring == 3);
+    assert(d.f[1].name == "P02 Pad" && d.f[1].shapedPad && d.f[1].ring == 3);
     assert(d.f[1].pts.back().idx == 0 && d.f[1].pts.back().n == 1 && d.f[1].pts.back().id == pad.pts[0].id);
     assert(!copy.features[1].shapedPad && copy.features[1].pts[0].id == pad.pts[0].id);
     puts("PASS exact snaps across features, authoring order, double precision and display-only pad shaping");
 
+    assert(d.f[0].Code() == "R01" && d.f[0].name.starts_with("R01 Black road"));
+    copy = p;
+    std::swap(copy.features[0].area,copy.features[1].area);
+    std::swap(copy.features[0],copy.features[1]);
+    copy.features[0].name = copy.features[1].name = "West";
+    auto swapped = Design(roundTrip(copy));
+    assert(swapped.f[0].name == "P02 West" && swapped.f[1].name == "R01 West");
+    copy = p; copy.features[1].elementId = 1; rejected(copy);
+    copy = p; copy.features[1].elementId = 0; rejected(copy);
+    copy = p; copy.nextElementId = 2; rejected(copy);
+    const std::string old = "4 2\nroad 7 0 2 0 0 \"\"\np 1 0 0 1 0 -1 -1 -1\np 2 1 0 1 0 -1 -1 -1\npad 3 0 1 0 0 \"Yard\"\np 3 0 0 1 0 -1 -1 -1\n";
+    Project migrated;
+    unsigned version = 0;
+    assert(Decode("SDPROJECT 1 " + old + "end\n", &migrated, nullptr, &version) && version == 1);
+    assert(Decode(Encode(migrated), &migrated, nullptr, &version) && version == 3);
+    assert(migrated.nextElementId == 3 && Design(roundTrip(migrated)).f[1].name == "P02 Yard");
+    assert(Decode("SDPROJECT 2 6 2\nroad 0 0 3 0 0 \"\"\np 1 0 0 1 0 -1 -1 -1\np 2 1 0 1 0 -1 -1 -1\np 3 2 0 1 0 -1 -1 -1\nroad 4 0 2 0 0 \"\"\np 4 1 0 1 0 -1 -1 -1\np 5 1 1 1 0 -1 -1 -1\nforks 1\nfork 2 4 0 0 .2\nend\n",&migrated));
+    assert(roundTrip(migrated).forks[0].main == 2 && migrated.features[1].Code() == "R02");
+    puts("PASS v1/v2 migration, forks, duplicate names, slot changes and stable element IDs");
     Project large;
-    large.features.emplace_back().area = 0;
+    large.Create(0, false);
     for (int i = 0; i < 600; ++i) large.features[0].pts.push_back(point(large, i * 0.03, 0));
     assert(roundTrip(large).features.front().pts.size() == 600);
     copy = p; copy.nextId--; rejected(copy);
@@ -93,8 +110,7 @@ int main() {
     puts("PASS more than 256 points, stale or duplicate IDs, bad geometry and transactional failures");
 
     Project strip;
-    auto& mesh = strip.features.emplace_back();
-    mesh.area = 2;
+    auto& mesh = strip.Create(2, true);
     mesh.pts = {point(strip, 0, 0),point(strip, 5, 0),point(strip, 8, 1),
                 point(strip, 7, 3),point(strip, 5, 2),point(strip, 0, 2)};
     assert(road_strip::Mesh(&mesh, nullptr));

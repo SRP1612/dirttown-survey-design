@@ -577,6 +577,7 @@ static uintptr_t g_areas = 0;                               // the game's 8 stic
 static bool g_independent = false, g_projectLoaded = false;
 static independent::Editor g_editor;
 static std::string g_projectPath;
+static bool g_backupBeforeUpgrade = false;
 static std::shared_ptr<const trial::Run> g_trial;  // main thread, retained with tracking off
 static stake::Design g_design; static std::string g_designPath; static FILETIME g_designTime = {};
 static bool g_curves = true; static double g_curveSpacing = 5, g_curveR = 15;   // road alignments (settings)
@@ -2288,6 +2289,16 @@ static bool StoreProject(const independent::Project& p, std::string& error) {
     job.path = g_projectPath;
     job.data = independent::Encode(p);
     if (job.data.empty()) { error = "Could not encode S&D points"; return false; }
+    // Preserve a loadable copy for the previous preview before the first v3 write.
+    if (g_backupBeforeUpgrade) {
+        const auto source = W(g_projectPath);
+        const auto backup = source + L".pre-v3-" + std::to_wstring(GetTickCount64()) + L".bak";
+        if (!CopyFileW(source.c_str(), backup.c_str(), TRUE)) {
+            error = LastErr("Cannot back up the previous S&D project");
+            return false;
+        }
+        g_backupBeforeUpgrade = false;
+    }
     return ExecIo(job, &error);
 }
 static bool MissingProject(const std::string& path) {
@@ -2300,6 +2311,7 @@ static bool LoadProject() {
     if (g_atSite.empty()) { Say("Waiting for the game to identify the site"); return false; }
     const auto path = g_atSave.empty() ? std::string{} : SaveFile("_points.sdpoints");
     independent::Project p;
+    unsigned loadedVersion = 0;
     if (!path.empty() && !MissingProject(path)) {
         FILE* file = stake::Open(path, "rb");
         if (!file) { Say("Cannot open the S&D project"); return false; }
@@ -2308,11 +2320,12 @@ static bool LoadProject() {
         while (size_t n = fread(chunk, 1, sizeof chunk, file)) data.append(chunk, n);
         const bool failed = ferror(file) != 0;
         fclose(file);
-        if (failed || !independent::Decode(data, &p, &error)) {
+        if (failed || !independent::Decode(data, &p, &error, &loadedVersion)) {
             Say("S&D project left untouched. %s", failed ? "Read failed" : error.c_str());
             return false;
         }
     }
+    g_backupBeforeUpgrade = loadedVersion && loadedVersion < 3;
     g_editor.project = std::move(p);
     g_projectPath = path;
     g_projectLoaded = true;
@@ -2322,6 +2335,7 @@ static void CarryProject() {
     if (!g_projectLoaded) return;
     const auto path = SaveFile("_points.sdpoints");
     if (path == g_projectPath) return;
+    g_backupBeforeUpgrade = false; // Save As leaves the original file in place.
     g_projectPath.clear();
     if (path.empty() || !MissingProject(path)) {
         Say("S&D points are session only. Save under a new name to avoid overwriting a project.");
@@ -3402,6 +3416,18 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
         Say("S&D points - %s", error.c_str());
         return false;
     }
+    // Visibility belongs to the element. A reused slot starts visible and
+    // must not silently become the destination of an old placement command.
+    for (const auto& old : g_design.f) {
+        auto* current = independent::Group(g_editor.project, old.area);
+        if (current && current->elementId == old.elementId) continue;
+        g_map.mapHide &= ~(1u << old.area);
+        g_worldHide &= ~(1u << old.area);
+        if (g_map.addColour == old.area) {
+            g_map.addColour = mapview::kAddSel;
+            g_map.placeStick = false;
+        }
+    }
     g_design = independent::Design(g_editor.project);
     g_stake = independent::Index(g_design, selected);
     std::erase_if(g_map.multi, [](auto r) { return independent::Index(g_design, r) == kNoStake; });
@@ -4080,6 +4106,7 @@ static void ResetDesign() {
         g_follow = false;
     }
     g_projectHide = 0;
+    g_backupBeforeUpgrade = false;
     g_independent = g_projectLoaded = false;
     g_editor = {};
     g_projectPath.clear();
@@ -4824,18 +4851,6 @@ static void Line3(ImDrawList* dl, const View& v, const stake::P& a, double ay, c
     if (g_worldDepthBuild && dl->VtxBuffer.Size > before)
         g_worldDepthBuild->Line({ax, aay, az, sa}, {bx, bby, bz, sb});
 }
-static ImU32 FeatureCol(const std::string& name, char* tag) {
-    static const struct { const char* n; char t; ImU32 c; } k[] = {
-        {"red", 'R', IM_COL32(230, 55, 45, 255)},   {"blue", 'B', IM_COL32(50, 120, 240, 255)},
-        {"yellow", 'Y', IM_COL32(245, 205, 35, 255)}, {"green", 'G', IM_COL32(60, 190, 80, 255)},
-        {"black", 'K', IM_COL32(40, 40, 40, 255)},  {"purple", 'P', IM_COL32(160, 80, 215, 255)},
-        {"pink", 'p', IM_COL32(245, 120, 190, 255)}, {"cyan", 'C', IM_COL32(45, 205, 225, 255)}};
-    std::string n = stake::Lower(name); size_t best = std::string::npos; int bi = -1;
-    for (int i = 0; i < 8; i++) { size_t at = n.find(k[i].n); if (at < best) { best = at; bi = i; } }
-    if (bi < 0) { *tag = name.empty() ? '?' : (char)toupper((unsigned char)name[0]); return IM_COL32(240, 240, 240, 255); }
-    *tag = k[bi].t;                                                       // pink: lower-case p beside Purple
-    return k[bi].c;
-}
 // World labels never overlap: each frame's labels are kept, and one that would cover an earlier one is not drawn
 // (the selected colour draws first, so it wins). Labels go on channel 1, above every line on channel 0.
 static std::vector<ImVec4> g_lbl; static bool g_lblOn = false;
@@ -4873,7 +4888,7 @@ static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, s
                       bool stickText, bool stickFull, double farLabel, double yOff) {
     using namespace paper;
     const float k = S();
-    char tag; ImU32 col = FeatureCol(ft.name, &tag);
+    char tag; ImU32 col = mapview::FeatureCol(ft, &tag);
     const bool dark = col == IM_COL32(40, 40, 40, 255);
     const ImU32 edge = dark ? IM_COL32(235, 235, 235, 200) : IM_COL32(0, 0, 0, 170);
     for (size_t pass = 0; pass < 2; pass++) for (size_t i = 0; i < n; i++) {
@@ -4904,7 +4919,11 @@ static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, s
             if (!v.Point(q.x, topY, q.z, &top, &d) || d > (sel ? 400 : farLabel)) continue;
             const bool full = sel || stickFull;
             char t[48];
-            if (full) snprintf(t, sizeof t, "%c%zu  %.2f", tag, q.n ? size_t(q.n) : i + 1, q.y);
+            if (ft.elementId) {
+                const auto number = q.n ? size_t(q.n) : i + 1;
+                if (full) snprintf(t, sizeof t, "%s.%zu  %.2f", ft.Code().c_str(), number, q.y);
+                else snprintf(t, sizeof t, "%s.%zu", ft.Code().c_str(), number);
+            } else if (full) snprintf(t, sizeof t, "%c%zu  %.2f", tag, q.n ? size_t(q.n) : i + 1, q.y);
             else snprintf(t, sizeof t, "%c%zu", tag, q.n ? size_t(q.n) : i + 1);
             float y = top.y - 34 * k;
             { Font f(fMonoBold, kMono); LabelAt(dl, ImVec2(top.x, y), q.x, topY, q.z, top, dark ? IM_COL32(235, 235, 235, 255) : col, t); }
@@ -5048,7 +5067,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
         const bool stickFull = focus || g_detail == kStakes;
         const bool curveText = focus;
         const bool ringText = g_detail == kFull || g_detail == kFocus;
-        char tag; ImU32 col = FeatureCol(ft.name, &tag);
+        char tag; ImU32 col = mapview::FeatureCol(ft, &tag);
         const bool dark = col == IM_COL32(40, 40, 40, 255);               // black sticks: a light edge and label
         const ImU32 edge = dark ? IM_COL32(235, 235, 235, 200) : halo;
         const size_t n = ft.pts.size(), rn = stake::Ring(ft);         // a pad: its outline (rn), sticks inside after it
@@ -5774,7 +5793,7 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
     if (e.kind == mapview::MapEvent::World) {
         if (e.area < 0 || e.area > 7) return;
         g_worldHide ^= 1u << e.area;
-        Say("World overlay: %s %s", stake::kStickCol[e.area], (g_worldHide >> e.area) & 1 ? "hidden" : "shown");
+        Say("World overlay: %s %s", g_independent ? mapview::SlotName(&g_design, e.area).c_str() : stake::kStickCol[e.area], (g_worldHide >> e.area) & 1 ? "hidden" : "shown");
         return;
     }
     if (e.kind == mapview::MapEvent::NameColour) {          // the design manager's Rename (kept per save; a guest: this session)
@@ -6060,7 +6079,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             in.typed = h.typed;
             in.typingCursor = ((GetTickCount64() / 500) % 2) != 0;
             if (g_typeArea >= 0 && g_typeArea < 8 && g_typeN > 0)
-                snprintf(typingTarget, sizeof typingTarget, "%s %d", stake::kStickCol[g_typeArea], g_typeN);
+                snprintf(typingTarget, sizeof typingTarget, "%s %d", g_independent ? mapview::SlotName(&g_design, g_typeArea).c_str() : stake::kStickCol[g_typeArea], g_typeN);
             else
                 snprintf(typingTarget, sizeof typingTarget, "%s", h.stakeSel ? h.stakeName : "");
             in.typingTarget = typingTarget;
@@ -6086,6 +6105,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         if (g_independent) {
             in.independent = true;
             in.project = &g_editor.project;
+            for (const auto& f : g_editor.project.features) in.names[f.area] = f.name.c_str();
             for (const auto& f : g_proj.forks) if (f)
                 in.forkLength[f->branch.surface.area] = f->finish - f->exit;
             in.locked = in.manualPaths = 0;
@@ -6300,7 +6320,7 @@ static void PlacePointHere(uintptr_t site, int area, bool road) {
         e.x = pos[0]; e.z = pos[2]; e.y = gy;
         if (ProjectEdit(e)) {
             g_map.addColour = area;
-            Say("%s S&D point placed at your feet", stake::kStickCol[area]);
+            Say("%s point placed at your feet", mapview::SlotName(&g_design, area).c_str());
         }
         return;
     }
@@ -6461,11 +6481,12 @@ static void FirstPerson(uintptr_t site, bool held) {
             for (int i = 0; i < 8; i++) {
                 const double a = i * ang - fpselect::quarterTurn;
                 ImVec2 p(float(centre.x + 105 * std::cos(a)), float(centre.y + 105 * std::sin(a)));
-                ImVec2 sz = ImGui::CalcTextSize(stake::kStickCol[i]);
-                dl->AddCircleFilled(ImVec2(p.x - sz.x * 0.5f - 8, p.y), 5, kDot[i], 16);
-                dl->AddText(ImVec2(p.x - sz.x * 0.5f + 2, p.y - sz.y * 0.5f), i == sector ? IM_COL32(255,220,60,255) : IM_COL32_WHITE, stake::kStickCol[i]);
+                const auto label = g_independent ? mapview::SlotName(&g_design, i) : std::string(stake::kStickCol[i]);
+                ImVec2 sz = ImGui::CalcTextSize(label.c_str());
+                dl->AddCircleFilled(ImVec2(p.x - sz.x * 0.5f - 8, p.y), 5, g_independent ? mapview::ProjectColour(i) : kDot[i], 16);
+                dl->AddText(ImVec2(p.x - sz.x * 0.5f + 2, p.y - sz.y * 0.5f), i == sector ? IM_COL32(255,220,60,255) : IM_COL32_WHITE, label.c_str());
             }
-            hint = g_independent ? "Click a colour. An empty colour starts a road." : "Click a game stake colour";
+            hint = g_independent ? "Choose an element. A free slot starts a road." : "Click a game stake colour";
         } else {
             const char* names[fpselect::sectorCount] = {"Height", "Radius", "Bank", "Grade break", "Place here", "Move here", "Level", "Delete", "Select"};
             for (int i=0;i<fpselect::sectorCount;i++) {
@@ -6480,10 +6501,10 @@ static void FirstPerson(uintptr_t site, bool held) {
                 hint = "Wheel up to increase, down to decrease";
             } else if (sector == fpselect::placeSector) {
                 if (placeArea >= 0 && placeArea < 8) {
-                    snprintf(placeHint, sizeof placeHint, "Release to place a %s %s at your feet", stake::kStickCol[placeArea],
+                    snprintf(placeHint, sizeof placeHint, "Release to place a %s %s at your feet", g_independent ? mapview::SlotName(&g_design, placeArea).c_str() : stake::kStickCol[placeArea],
                              g_independent ? "S&D point" : "stake");
                     hint = placeHint;
-                } else hint = "Release to choose a colour";
+                } else hint = g_independent ? "Release to choose an element" : "Release to choose a colour";
             }
         }
         if (g_fpHold.scrolled && !g_fpPickColour && !fpselect::Adjustable(sector)) hint = "Release to close";
@@ -6550,9 +6571,11 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         if (down && !f8) {
             if (g_independent) {
                 const auto ref = independent::At(g_design, g_stake);
-                ml->Log(MOD, "S&D F8: features=%zu points=%zu saved=%d selected=%d/%u tracking=%d target=%d width=%.3f gameEmpty=%d",
+                const auto selectedCode = ref.Ok() ? mapview::SlotName(&g_design, ref.area) : "-";
+                const auto targetCode = g_trial ? mapview::SlotName(&g_design, g_trial->road.area) : "-";
+                ml->Log(MOD, "S&D F8: features=%zu points=%zu saved=%d selected=%d/%u tracking=%d target=%d width=%.3f gameEmpty=%d element=%s trackingElement=%s",
                     g_design.f.size(), g_design.Stakes(), int(!g_projectPath.empty()), ref.area, ref.id,
-                    int(g_follow), g_trial ? g_trial->road.area : -1, g_roadWidth, int(trial::Supported() && trial::Empty(site)));
+                    int(g_follow), g_trial ? g_trial->road.area : -1, g_roadWidth, int(trial::Supported() && trial::Empty(site)), selectedCode.c_str(), targetCode.c_str());
             }
             if (g_trial) {
                 ml->Log(MOD, "Zero stakes F8: empty=%d points=%zu captures=%llu refreshes=%llu readouts=%llu centre=%dmm tips=%dmm",
@@ -6746,6 +6769,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             }
             if (g_independent) {
                 Row(dl, "S&D POINTS", g_projectPath.empty() ? "Session only" : "Saved project");
+                if (g_trial && g_follow && g_trial->road.feature < g_design.f.size())
+                    Row(dl, "TARGET", g_design.f[g_trial->road.feature].name.c_str());
             } else if (g_trial) {
                 Row(dl, "TEST ROAD", "0 stakes / 6% bank");
                 SlipNote("Ctrl+F7 removes the temporary road.");
@@ -6764,8 +6789,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         // Secondary details (original ground, volumes, world overlay) live in Map > Survey.
         if (h.design) {
             Rule();
-            { Font f(fBlack, kCaps); ImGui::TextUnformatted("STAKEOUT"); }
-            if (h.stakeSel) Row(dl, "STAKE", h.stakeName); else Row(dl, "STAKE", "none", kMuted);
+            { Font f(fBlack, kCaps); ImGui::TextUnformatted(g_independent ? "S&D ELEMENT" : "STAKEOUT"); }
+            if (h.stakeSel) Row(dl, g_independent ? "POINT" : "STAKE", h.stakeName); else Row(dl, g_independent ? "POINT" : "STAKE", "none", kMuted);
             if (h.typing) {
                 char t[40]; snprintf(t, sizeof t, "%s%s", h.typed, (GetTickCount64() / 500) % 2 ? "_" : " ");
                 Row(dl, "SET HEIGHT", t, kRed);

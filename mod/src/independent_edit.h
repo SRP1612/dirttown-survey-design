@@ -88,25 +88,29 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
             if (it != p.forks.end()) *it = link;
             else p.forks.push_back(link);
         }
+    } else if (e.kind == Event::NameColour) {
+        auto* f = Group(p, area);
+        if (!f || f->elementId != e.elementId) return fail("Element selection changed");
+        f->name = design_names::Clean(e.name);
     } else if (e.kind == Event::BakeBank) {
         if (!opt.road) return fail("Select a road to bake");
         int a = 0;
         while (a < 8 && Group(p,a)) ++a;
-        if (a == 8) return fail("Bake needs an empty colour");
+        if (a == 8) return fail("Bake needs a free S&D slot");
         stake::Feature pad;
         if (!road_strip::Build(*opt.road, opt.width, &pad, &error)) return false;
         pad.area = a;
+        pad.elementId = p.nextElementId++;
         for (auto& q : pad.pts) q.id = p.nextId++;
         selected = {a,pad.pts.front().id};
         p.features.push_back(std::move(pad));
     } else if (e.kind == Event::Add || e.kind == Event::PlantMany) {
-        if (area < 0 || area > 7) return fail("Choose a colour first");
+        if (area < 0 || area > 7) return fail("Choose an S&D element first");
         auto f = Group(p, area);
         if (!f) {
-            f = &p.features.emplace_back();
-            f->area = area; f->pad = !e.road;
+            f = &p.Create(area, !e.road);
         } else if (f->shapedPad) return fail(baked);
-        else if (e.kind == Event::PlantMany && f->pad == e.road) return fail("Colour already in use");
+        else if (e.kind == Event::PlantMany && f->pad == e.road) return fail("Element already in use");
         auto add = [&](double x, double z, double y) {
             stake::P q{x,z,y,0,p.nextId++};
             selected = {area,q.id};
@@ -191,6 +195,7 @@ struct Editor {
             if (src.empty()) { error = "No more history"; return false; }
             after = src.back();
             after.nextId = std::max(after.nextId,project.nextId);
+            after.nextElementId = std::max(after.nextElementId,project.nextElementId);
         } else {
             after = project;
             if (!Change(after,view,e,next,opt,error)) return false;

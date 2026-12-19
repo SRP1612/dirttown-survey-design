@@ -99,6 +99,10 @@ inline Target ResolveColour(const stake::Design& d, int wanted, bool road, unsig
     Target t;
     if (wanted >= 0 && wanted <= 7 && SticksIn(d, wanted) > 0) {
         const int m = ModeOf(d, wanted);
+        if (independent) for (const auto& f : d.f) if (f.area == wanted && (!road || f.pad || f.closed)) {
+            if (why) *why = f.Code() + " is in use. Choose a free slot or continue an open road.";
+            return t;
+        }
         if (!road) { if (why) *why = std::string(stake::kStickCol[wanted]) + " already has sticks: pick an empty colour for a pad."; return t; }
         if (m != 1) { if (why) *why = std::string(stake::kStickCol[wanted]) + " is a pad: roads continue only a road."; return t; }
         for (auto& f : d.f) if (f.area == wanted && !f.pad && f.closed) {   // a loop (loop.h) has no end to continue from
@@ -111,6 +115,7 @@ inline Target ResolveColour(const stake::Design& d, int wanted, bool road, unsig
         return t;
     }
     t.area = FirstFreeColour(d, wanted, locked, why);
+    if (independent && t.area < 0 && why) *why = "No free S&D slot. Continue a road or clear an element.";
     return t;
 }
 // the last stick of the road in a colour, in the order the mod lists it (where a continued road goes on from)
@@ -478,7 +483,7 @@ inline bool NearOnSeg(double ax, double az, double bx, double bz, double x, doub
     *px = ax + vx * *t; *pz = az + vz * *t;
     return L > 0;
 }
-inline std::string StickLabel(const stake::Feature& f, size_t i) { return f.name + ", stick " + std::to_string(i + 1); }
+inline std::string StickLabel(const stake::Feature& f, size_t i) { return f.name + (f.elementId ? ", point " : ", stick ") + std::to_string(i + 1); }
 }  // namespace detail
 
 // The ranked snap candidates near the cursor (cx, cz); the last one is always the plain cursor point (Free), so Tab can
@@ -594,7 +599,7 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
         }
         const std::string sw = SpacingWhy(others, draft, minGap, s.x, s.z);
         if (!sw.empty()) bad(sw);
-        if (c.road && c.colour >= 0 && IsTie(s.kind) && s.area == c.colour) bad(std::string("Same colour (") + stake::kStickCol[c.colour & 7] + "): a road cannot tie into itself. Pick another colour or draw this one from its end.");
+        if (c.road && c.colour >= 0 && IsTie(s.kind) && s.area == c.colour) bad(c.independent ? "Choose a different element to snap to." : std::string("Same colour (") + stake::kStickCol[c.colour & 7] + "): a road cannot tie into itself. Pick another colour or draw this one from its end.");
         if (c.road && c.haveFrom && std::isfinite(s.angleDeg) && (s.kind == SnapKind::Centreline || s.kind == SnapKind::Edge || s.kind == SnapKind::Midpoint) && s.angleDeg < kMinJoinDeg) {
             char b[200]; snprintf(b, sizeof b, "Joins at %.0f deg: shallower than %.0f deg, the roads would run on top of each other. Aim more across it.", s.angleDeg, kMinJoinDeg);
             bad(b);

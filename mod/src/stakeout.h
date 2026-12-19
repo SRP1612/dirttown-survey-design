@@ -68,6 +68,13 @@ struct Feature {
     double padEdgeLimit = 0;
     bool shapedPad = false; // ShapePad owns the surface, including an empty or fully trimmed mesh.
     padtrim::Surface trimmedTop;
+    uint32_t elementId = 0; // Project identity. Zero on native stakes and legacy file designs.
+    std::string Code() const {
+        if (!elementId) return {};
+        char text[16];
+        snprintf(text, sizeof text, "%c%02u", pad ? 'P' : 'R', elementId);
+        return text;
+    }
 };
 // the points on a feature's outline (a pad's ring, a road's chain): pts[0 .. Ring)
 inline size_t Ring(const Feature& f) { return f.ring && f.ring <= f.pts.size() ? f.ring : f.pts.size(); }

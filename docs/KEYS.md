@@ -15,6 +15,7 @@ setting name below; `none` turns a key off. In game, **Ctrl+K** shows a card wit
 | Ctrl+O | `show in world` | Show or hide the design drawn in the world |
 | Ctrl+Shift+O | `world depth` | Toggle world overlay between depth-tested (default, hidden behind terrain and machines) and see-through |
 | Ctrl+I | `world detail` | Cycle the overlay's detail: focus on the selected colour, everything, stakes only, lines only |
+| Ctrl+F6 | `independent design` | With the map closed in solo play, switch between S&D project points and the configured source. Right-click a row in S&D Elements to rename it. |
 | Ctrl+M | `show map` | Open or close the map window (contours, design, curves, sticks; click a stick to select it, click empty map to select none; EDIT: drag to move, right-click to add (ADD TO picks the colour, or starts a new pad / road), Delete or middle-click to pull, MORE v > CLEAR <colour> twice to remove a colour; FILE v > Files opens the output folder) |
 | Ctrl+B | `volumes` | Measure cut and fill. Press again to hide or re-measure. With quantities on, **Ctrl+Shift+B** toggles the slip between summary and detail (Shift plus your volumes key). |
 | Ctrl+E | `export design` | Export the shown sticks or design (LandXML, PNEZD, sticks CSV) and a `.dtdesign` share file |
@@ -52,7 +53,7 @@ setting name below; `none` turns a key off. In game, **Ctrl+K** shows a card wit
 
 **On-foot radial menu.** Set `radial mouse` to `3 button` (default), `5 button`, or `right mouse` in `survey_design.ini`. With `right mouse`, hold right-click to open and press Mouse3 to deselect. Use this preset if right-click is free in your Dirt Town controls.
 
-Hover Height, Radius, Bank or Grade break and scroll up or down to adjust one step per notch. After scrolling, releasing only closes the menu. For other actions, release over the wedge to use it once, or over the centre to cancel. **Place here** works on open ground and plants at your feet. S&D mode places project points in the active colour. Legacy mode places game stakes.
+Hover Height, Radius, Bank or Grade break and scroll up or down to adjust one step per notch. After scrolling, releasing only closes the menu. For other actions, release over the wedge to use it once, or over the centre to cancel. **Place here** works on open ground and plants at your feet. S&D mode places project points in the active element. Legacy mode places game stakes.
 
 The editing keys (Numpad 8, 2, 5, *, /, 4, 6, Ctrl+Numpad 4, Ctrl+Z and Ctrl+Y) work on the game's sticks, with `stakeout from = sticks`.
 

@@ -212,6 +212,18 @@ placed. The game itself shows no stick numbers (its log names sticks by an inter
 
 With the three- or five-button preset, aim at a stake or S&D point and tap the radial menu button to select it. **Num-** clears the selection in any preset.
 
+#### Independent S&D elements (solo preview)
+
+Close the map and press **Ctrl+F6** to switch to project points. Open **Ctrl+M** and draw a road or pad. Your existing game stakes stay in the world. Switch back with **Ctrl+F6** to resume working with them.
+
+The map legend lists **S&D Elements**. Right-click a row and choose **Rename**. Try naming your first road *North haul* and the next pad *Shop yard*. The road keeps the code **R01** and the pad keeps **P02**. **R01.6** is the sixth point along the first road. Point numbers can change when you insert points. The element code stays the same. You can reuse a name, and including a colour in the name has no effect on the swatch.
+
+The eight display slots are local to S&D. An empty slot starts a new element with a fresh code. Select an existing road to extend it. To copy coordinates without linking, use Shift+click in **Place point** or Shift+drag onto another element's point. Joining two roads as a fork is a separate command.
+
+Save the game before leaving a **Session only** project. Named projects save edits automatically. The first edit to an older project creates a backup next to it before upgrading the file. Earlier preview builds can read the backup after you restore its original filename.
+
+To try tracking, choose a point on an S&D road, leave all native stake groups empty, set **Nearest** and centre the blade on the road. **Ctrl+T** engages the game's Hold grade using S&D heights and slopes and can move the blade. Turn tracking off before editing.
+
 #### On-foot radial menu
 
 Set `radial mouse` in `survey_design.ini` to choose the on-foot controls.
@@ -228,7 +240,7 @@ To adjust **Height**, **Radius**, **Bank** or **Grade break**, hover the wedge a
 
 **Ctrl+Z** restores the previous curve radius, bank or grade break. **Ctrl+Y** reapplies the change. This includes switching back to automatic values.
 
-**Place here** works on open ground. It places a point at ground height at your feet. In S&D mode it uses the map's active **Add to** colour or the selected point's colour. With neither set, pick a colour once and keep placing as you walk. Choosing an empty colour in the radial starts an S&D road. To start a pad, choose its colour and type in the map first.
+**Place here** works on open ground. It places a point at ground height at your feet. In S&D mode it uses the map's active **Add to** element or the selected point's element. With neither set, pick a destination once and keep placing as you walk. Choosing an empty slot in the radial starts an S&D road. Start a pad on the map first.
 
 The radial targets project points in S&D mode and game stakes in legacy mode. Dirt Town's original stake tool continues to work in S&D mode.
 

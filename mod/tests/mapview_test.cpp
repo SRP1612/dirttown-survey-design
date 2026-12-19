@@ -1419,6 +1419,17 @@ static void TestDmNames() {
 }
 // DM-2: Rename... types a name (Enter keeps it); CLEAR NAME sends an empty one
 static void TestDmRename() {
+    {
+        Rig r; r.in.independent = true;
+        r.d.f[0].elementId = 42; r.d.f[0].name = "R42 Road";
+        r.Left(); r.Clear();
+        CHECK(OpenColourMenu(r, 0));
+        CHECK(PressIn(r, Popup(), "Rename...##dmR") && Popup() && r.st.colRename);
+        r.Frame(2);
+        ImGui::GetIO().AddInputCharactersUTF8("North haul"); r.Frame(2);
+        r.Press(ImGuiKey_Enter); r.Frame(2);
+        CHECK(r.Count(MapEvent::NameColour) == 1 && r.log.back().elementId == 42 && r.log.back().name == "North haul");
+    }
     Rig r; r.Left(); r.Clear();
     CHECK(OpenColourMenu(r, 0));
     CHECK(PressIn(r, Popup(), "Rename...##dmR") && Popup() && r.st.colRename);
@@ -2602,12 +2613,12 @@ static void TestForkEditor() {
     E join = rig.log.back();
     CHECK(join.refs.size()==2 && join.refs[0].id==2 && join.refs[1].id==4);
     rig.Clear();
-    CHECK(rig.Button("Via Red 1##via1_1") && rig.Count(E::JoinFork)==1);
+    CHECK(rig.Button("Via R01 1##via1_1") && rig.Count(E::JoinFork)==1);
     CHECK(!rig.log.empty() && rig.log.back().refs.size()==3 && rig.log.back().refs[2].id==1);
     writable = false;
     CHECK(!apply(join) && error == "disk full" && ed.project.forks.empty() && ed.undo.size()==2);
     writable = true;
-    CHECK(apply(join) && saved.starts_with("SDPROJECT 2 "));
+    CHECK(apply(join) && saved.starts_with("SDPROJECT 3 ") && ed.project.forks.size() == 1);
     if (ed.project.forks.empty()) { CHECK(false); return; }
     rig.in.forkLength[1] = 10;
     rig.Clear();
@@ -2634,7 +2645,7 @@ static void TestForkEditor() {
     CHECK(apply(clear) && ed.project.forks.empty());
     CHECK(apply(E{E::Undo}) && ed.project.forks.size()==1);
     E detach{E::DetachFork}; detach.refs = {{1,4}};
-    CHECK(apply(detach) && saved.starts_with("SDPROJECT 1 "));
+    CHECK(apply(detach) && saved.starts_with("SDPROJECT 3 ") && ed.project.forks.empty());
     move.x = 2;
     CHECK(apply(move) && ed.project.features[0].pts[1].x==1);
     CHECK(!apply(join));
@@ -2709,6 +2720,20 @@ static void TestIndependentEditor() {
     CHECK(apply(E{E::Redo}) && editor.project.features[2].tri == baked.f[2].tri);
     CHECK(apply(E{E::ClearAll}) && editor.project.features.empty());
     CHECK(apply(E{E::Undo}) && editor.project.features.size() == 3);
+    E rename{E::NameColour};
+    rename.area = 2; rename.elementId = 3; rename.name = "  Red   quarry ";
+    CHECK(apply(rename) && editor.project.features[2].name == "Red quarry");
+    auto named = independent::Design(editor.project);
+    CHECK(named.f[2].name == "P03 Red quarry");
+    char tag;
+    CHECK(mapview::FeatureCol(named.f[2], &tag) == mapview::ProjectColour(2) && tag == 'P');
+    CHECK(mapview::FeatureCol(named.f[2], &tag) != mapview::FeatureCol("Red road", &tag));
+    CHECK(apply(E{E::Undo}) && editor.project.features[2].name.empty());
+    CHECK(apply(E{E::Redo}) && editor.project.features[2].name == "Red quarry");
+    CHECK(apply(E{E::ClearAll}) && apply(road) && editor.project.features.front().Code() == "R04");
+    CHECK(apply(E{E::Undo}) && apply(road) && editor.project.features.front().Code() == "R05");
+    rename.area = 0; rename.elementId = 1;
+    CHECK(!apply(rename) && editor.project.features.front().name.empty());
 }
 
 int main() {

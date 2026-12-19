@@ -27,6 +27,14 @@ struct Project {
     std::vector<stake::Feature> features;
     uint32_t nextId = 1;
     std::vector<ForkLink> forks;
+    uint32_t nextElementId = 1; // One sequence for roads, pads and baked pads.
+    stake::Feature& Create(int slot, bool pad) {
+        auto& f = features.emplace_back();
+        f.area = slot;
+        f.pad = pad;
+        f.elementId = nextElementId++;
+        return f;
+    }
 };
 
 struct ForkRef {
@@ -75,17 +83,20 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
     if (error) error->clear();
     auto fail = [&](const std::string& reason) { if (error) *error = reason; return false; };
     if (!project.nextId) return fail("Invalid next point ID");
-    std::set<uint32_t> ids;
+    if (!project.nextElementId) return fail("Invalid next element ID");
+    std::set<uint32_t> ids, elements;
     bool used[8] = {};
     for (const auto& f : project.features) {
-        if (f.area < 0 || f.area >= 8 || used[f.area]) return fail("Invalid or repeated feature colour");
+        if (f.area < 0 || f.area >= 8 || used[f.area]) return fail("Invalid or repeated display slot");
         used[f.area] = true;
+        if (!f.elementId || f.elementId >= project.nextElementId || !elements.insert(f.elementId).second)
+            return fail("Missing, duplicate or stale element ID");
         if (f.name.find_first_of("\r\n\0", 0, 3) != std::string::npos) return fail("Invalid feature name");
         if (f.pts.empty() || f.pts.size() > size_t((std::numeric_limits<int>::max)()) ||
             (f.closed && f.pts.size() < 3)) return fail("Invalid feature point count");
         if (f.closed && f.pad) return fail("Only a road can be marked as a loop");
         if (f.chain || f.unlinked || f.tieStartId || f.tieEndId || f.capStart || f.capEnd)
-            return fail("This project version supports one chain per colour");
+            return fail("This project version supports one chain per element");
         if (!f.cut.empty() || (!f.shapedPad && (!f.tri.empty() || f.ring))) return fail("Unexpected pad geometry");
 
         // Only coincident points WITHIN one feature are ambiguous. A fresh
@@ -130,7 +141,8 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
     return true;
 }
 
-// Keep v1 byte-compatible for unlinked projects. Version 2 adds explicit forks.
+// V3 stores a stable element ID independent of the display slot. Older
+// projects get IDs in file order on read and upgrade only after an edit.
 // No display indices or live-game records. Classic decimal notation preserves
 // double coordinates across machines with different system locales.
 inline std::string Encode(const Project& project) {
@@ -138,16 +150,16 @@ inline std::string Encode(const Project& project) {
     std::ostringstream out;
     out.imbue(std::locale::classic());
     out << std::setprecision(std::numeric_limits<double>::max_digits10);
-    out << "SDPROJECT " << (project.forks.empty() ? 1 : 2) << ' ' << project.nextId << ' ' << project.features.size() << '\n';
+    out << "SDPROJECT 3 " << project.nextElementId << ' ' << project.nextId << ' ' << project.features.size() << '\n';
     for (const auto& f : project.features) {
-        out << (f.shapedPad ? "strip" : f.pad ? "pad" : "road") << ' ' << f.area << ' ' << f.closed << ' '
+        out << (f.shapedPad ? "strip" : f.pad ? "pad" : "road") << ' ' << f.elementId << ' ' << f.area << ' ' << f.closed << ' '
             << f.pts.size() << ' ' << f.ring << ' ' << f.tri.size() << ' ' << std::quoted(f.name) << '\n';
         for (const auto& p : f.pts)
             out << "p " << p.id << ' ' << p.x << ' ' << p.z << ' ' << p.y << ' ' << p.r << ' ' << p.b
                 << ' ' << p.grade << ' ' << p.gradeRadius << '\n';
         for (const auto& t : f.tri) out << "t " << t[0] << ' ' << t[1] << ' ' << t[2] << '\n';
     }
-    if (!project.forks.empty()) {
+    {
         out << "forks " << project.forks.size() << '\n';
         for (const auto& f : project.forks)
             out << "fork " << f.main << ' ' << f.tip << ' ' << f.approach << ' ' << f.length << ' ' << f.gradeLimit << '\n';
@@ -166,7 +178,7 @@ template<class T> inline bool Number(std::istream& in, T& value) {
     return r.ec == std::errc{} && r.ptr == end;
 }
 
-inline bool Decode(const std::string& text, Project* out, std::string* error = nullptr) {
+inline bool Decode(const std::string& text, Project* out, std::string* error = nullptr, unsigned* loadedVersion = nullptr) {
     auto fail = [&](const char* reason) { if (error) *error = reason; return false; };
     if (!out) return fail("Missing project destination");
     std::istringstream in(text);
@@ -175,14 +187,16 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     std::string tag;
     size_t count = 0;
     unsigned version;
-    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || (version != 1 && version != 2) ||
+    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || (version < 1 || version > 3) ||
+        (version == 3 && !Number(in, project.nextElementId)) ||
         !Number(in, project.nextId) || !Number(in, count) || count > 8) return fail("Invalid project header or version");
     for (size_t i = 0; i < count; ++i) {
         auto& f = project.features.emplace_back();
+        if (version < 3) f.elementId = project.nextElementId++;
         unsigned closed;
         size_t n, faces;
         if (!(in >> tag) || (tag != "road" && tag != "pad" && tag != "strip") ||
-            !Number(in, f.area) || !Number(in, closed) || closed > 1 ||
+            (version == 3 && !Number(in, f.elementId)) || !Number(in, f.area) || !Number(in, closed) || closed > 1 ||
             !Number(in, n) || !Number(in, f.ring) || !Number(in, faces) ||
             !(in >> std::ws) || in.peek() != '"' || !(in >> std::quoted(f.name)) ||
             !std::isspace(char(in.peek()), std::locale::classic())) return fail("Invalid feature header");
@@ -205,9 +219,9 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
             f.tri.push_back(t);
         }
     }
-    if (version == 2) {
+    if (version >= 2) {
         size_t n;
-        if (!(in >> tag) || tag != "forks" || !Number(in,n) || !n || n > count/2)
+        if (!(in >> tag) || tag != "forks" || !Number(in,n) || (!n && version == 2) || n > count/2)
             return fail("Invalid fork count");
         for (size_t i=0; i<n; ++i) {
             auto& f = project.forks.emplace_back();
@@ -219,6 +233,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     if (!(in >> tag) || tag != "end" || in >> tag) return fail("Missing project end or unexpected additional data");
     if (!Validate(project, error)) return false;
     *out = std::move(project);
+    if (loadedVersion) *loadedVersion = version;
     return true;
 }
 
@@ -228,7 +243,9 @@ inline stake::Design Design(const Project& project) {
     if (!Validate(project, &d.error)) return d;
     d.f = project.features;
     for (auto& f : d.f) {
-        if (f.name.empty()) f.name = std::string(stake::kStickCol[f.area]) + (f.pad ? " pad" : " road");
+        // Keep the code in the projected name. Two user labels can match,
+        // and projection lookups must still resolve the intended surface.
+        f.name = f.Code() + " " + (f.name.empty() ? (f.shapedPad ? "Baked pad" : f.pad ? "Pad" : "Road") : f.name);
         for (size_t i = 0; i < f.pts.size(); ++i) {
             f.pts[i].idx = int(i);
             f.pts[i].n = int(i + 1);

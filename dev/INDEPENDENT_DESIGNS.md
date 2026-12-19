@@ -27,6 +27,14 @@ The baseline is poc/stakeless-dozer at deb4997. On Flower Hill the dozer recorde
 
 Keep the original test road and legacy path available until the preview passes in-game. Use disposable saves and keep a backup of the installed DLL and manifest. Compare native stake records before and after editing, saving, undoing and reopening an independent project. Test empty, unsaved, Save As and corrupted projects. A successful build alone is insufficient for release.
 
+## Consolidated preview
+
+The radial menu, [explicit road forks](JUNCTIONS.md), contour pilot, road widths and S&D editor are on feature/independent-designs. A fork needs an explicit join. The first implementation supports one isolated fork per road.
+
+**Element identity** is stored in SDPROJECT 3. Each road or pad gets an increasing project-local ID. R01, P02 and R03 share one sequence. Point IDs and fork references are unchanged. The map and radial use a separate S&D palette. Editing a label, clearing a feature and reusing its slot cannot redirect an old rename command. The reader assigns IDs to v1 and v2 projects in file order and preserves the original file before writing v3. Old builds require the backup to roll back.
+
+**Next** replace the remaining eight-slot selection, visibility masks, placement menu and fork lookup arrays with collections keyed by element ID. Add overlap cycling and a searchable element list before allowing more than eight active elements. Keep the native eight groups intact. Test occupied native groups separately before relaxing the vehicle guard.
+
 ## First preview on feature/independent-designs
 
 This implements the authoring and road pilot portions of steps 1 and 2. The mode starts off on load. It uses a separate project per site and save, with one feature per colour. S&D does not plant anything. Its colour numbers only control grouping, selection and presentation. Its editor bypasses the native write path. Some compatibility types and labels still use the word stake.
@@ -34,11 +42,11 @@ This implements the authoring and road pilot portions of steps 1 and 2. The mode
 ### Test drive
 
 1. Use a solo test save. Close the map. Turn off the Ctrl+F7 demonstration if it is active. Press **Ctrl+F6** to enter S&D points. Use **Ctrl+M** to open the map. Verify the status says S&D points. Existing native stakes stay in the game.
-2. Draw a new road with three points and a broad turn. Select a different colour for a pad or a second road. Use **Place point** and Shift+click a visible point to copy its X, Z and elevation. Shift+drag also snaps onto a point or curve ring. The two points retain distinct IDs. Select a colour first or hide the other colour to disambiguate coincident points.
+2. Draw a new road with three points and a broad turn. Select a free slot for a pad or a second road. Use **Place point** and Shift+click a visible point to copy its X, Z and elevation. Shift+drag also snaps onto a point or curve ring. The two points retain distinct IDs. Select an element first or hide the other element to disambiguate coincident points.
 3. Try moving, raising and deleting a point, then **Ctrl+Z** and **Ctrl+Y**. Edit a bend radius, bank and grade transition. Check the map, world and proposed surface. **Ctrl+I** cycles world detail. Lines only omits point markers.
-4. With road curves enabled and a road point selected, use **Bake bank** or **Ctrl+Numpad6**. A separate read-only pad occupies a free colour. Inspect the inside bend for a shortcut line and check its proposed footprint with the original road hidden. Clear the pad and rebake to update it. Loops, folds and self-intersections are refused. Ordinary hand-drawn pads still use a convex hull.
+4. With road curves enabled and a road point selected, use **Bake bank** or **Ctrl+Numpad6**. A separate read-only pad occupies a free slot. Inspect the inside bend for a shortcut line and check its proposed footprint with the original road hidden. Clear the pad and rebake to update it. Loops, folds and self-intersections are refused. Ordinary hand-drawn pads still use a convex hull.
 5. Close the map and toggle **Ctrl+F6** off. Verify native stakes and edits are unchanged. Re-enter and check the project. Save, reopen the game and re-enter to verify coordinates, bank settings and the baked footprint. History is per session.
-6. For tracking use public build 25c710534b58, a dozer, all eight native groups empty, road curves on and the game selector set to Nearest. Select a point of the source road, release Hold grade and position the whole blade inside the road. Press **Ctrl+T** while stopped. Capture **F8** on approach, mid-turn and exit. Compare selected and target colour, hold ownership, refresh counts and actual versus expected blade tilt. Check manual release and tip loss. Try a populated native save separately and verify engagement is refused. Edits require tracking off.
+6. For tracking use public build 25c710534b58, a dozer, all eight native groups empty, road curves on and the game selector set to Nearest. Select a point of the source road, release Hold grade and position the whole blade inside the road. Press **Ctrl+T** while stopped. Capture **F8** on approach, mid-turn and exit. Compare selected and target element codes, hold ownership, refresh counts and actual versus expected blade tilt. Check manual release and tip loss. Try a populated native save separately and verify engagement is refused. Edits require tracking off.
 
 ### Files and remaining constraints
 

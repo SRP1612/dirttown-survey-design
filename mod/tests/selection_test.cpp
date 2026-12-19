@@ -94,6 +94,10 @@ int main() {
         CHECK(Name(d, f) == "3 sticks (Red, Blue)");
         CHECK(Name(d, Resolve(d, {{0, 13}})) == "Red 3");
         CHECK(Name(d, {}) == "nothing selected");
+        auto project = d;
+        for (auto& ft : project.f) { ft.elementId = 11 + ft.area; ft.pad = ft.area == 1; }
+        CHECK(Name(project, f) == "3 points (R11, P12)");
+        CHECK(Name(project, Resolve(project, {{0, 13}})) == "R11.3");
     }
     printf(g_fail ? "selection_test: %d FAILED\n" : "selection_test: all passed\n", g_fail);
     return g_fail ? 1 : 0;

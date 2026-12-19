@@ -140,6 +140,20 @@ inline double LevelHeight(const std::vector<Found>& batch, Level how = Level::To
 // ---- the label of a selection: "R5" for one stick, "5 sticks (Red, Blue)" for several
 inline std::string Name(const stake::Design& d, const std::vector<Found>& f) {
     if (f.empty()) return "nothing selected";
+    if (d.f[f[0].feature].elementId) {
+        const auto& ft = d.f[f.front().feature];
+        if (f.size() == 1) {
+            const auto& q = ft.pts[f.front().point];
+            return ft.Code() + "." + std::to_string(q.n ? q.n : int(f.front().point)+1);
+        }
+        const unsigned slots = Colours(f);
+        std::string codes;
+        for (const auto& feature : d.f) if (feature.area >= 0 && feature.area < 8 && ((slots >> feature.area) & 1)) {
+            if (!codes.empty()) codes += ", ";
+            codes += feature.Code();
+        }
+        return std::to_string(f.size()) + " points (" + codes + ")";
+    }
     if (f.size() == 1) {
         const stake::P& q = d.f[f[0].feature].pts[f[0].point];
         char t[48]; snprintf(t, sizeof t, "%s %d", stake::kStickCol[f[0].ref.area & 7], q.n ? q.n : int(f[0].point) + 1);

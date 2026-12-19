@@ -168,6 +168,7 @@ int main() {
     // branch. Every sample must use the linked surface in both directions.
     independent::Project project;
     project.features.resize(2);
+    for (auto& f : project.features) f.elementId = project.nextElementId++;
     project.features[0].pts = {{-40,0,10},{0,0,10},{40,0,10}};
     project.features[1].pts = {{0,0,10},{0,45,6}};
     for (int i=0; i<2; ++i) {

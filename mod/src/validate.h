@@ -96,6 +96,7 @@ inline const char* Colour(int a) {
     return a >= 0 && a < kColours ? k[a] : "?";
 }
 inline std::string Name(const stake::Feature& f, const stake::P& p) {
+    if (f.elementId) return f.Code() + (p.n > 0 ? "." + std::to_string(p.n) : "");
     char b[96]; if (p.n > 0) snprintf(b, sizeof b, "%s stick %d", Colour(f.area), p.n); else snprintf(b, sizeof b, "%s stick", Colour(f.area)); return b;
 }
 // nearest point of polyline `o` (a road) to (x, z): distance, its height by interpolation
@@ -162,7 +163,7 @@ inline Report Check(const Input& in) {
         const stake::Feature& f = d.f[fi]; const auto& pts = f.pts;
         if (f.pad) {
             if (pts.size() < 3) {
-                snprintf(b, sizeof b, "%s (%s pad) has %zu stick%s; a pad needs at least 3.", f.name.c_str(), Colour(f.area), pts.size(), pts.size() == 1 ? "" : "s");
+                snprintf(b, sizeof b, "%s (%s pad) has %zu stick%s; a pad needs at least 3.", f.name.c_str(), (f.elementId ? f.Code().c_str() : Colour(f.area)), pts.size(), pts.size() == 1 ? "" : "s");
                 std::vector<selection::StickRef> refs; for (auto& p : pts) refs.push_back(Ref(f, p));
                 out.Add(Severity::Warning, "pad-small", b, refs);
             }
@@ -200,17 +201,17 @@ inline Report Check(const Input& in) {
                 if (!(bk > s.bankAdvisoryPct)) continue;
                 const double bkDeg = std::atan(bk / 100.0) * 180.0 / 3.14159265358979323846;
                 const double limDeg = std::atan(s.bankAdvisoryPct / 100.0) * 180.0 / 3.14159265358979323846;
-                snprintf(b, sizeof b, "%s (%s road): bank %.1f\xC2\xB0 is over the advisory limit %.1f\xC2\xB0.", Name(f, pts[i]).c_str(), Colour(f.area), bkDeg, limDeg);
+                snprintf(b, sizeof b, "%s (%s road): bank %.1f\xC2\xB0 is over the advisory limit %.1f\xC2\xB0.", Name(f, pts[i]).c_str(), (f.elementId ? f.Code().c_str() : Colour(f.area)), bkDeg, limDeg);
                 out.Add(Severity::Advisory, "bank-high", b, {Ref(f, pts[i])});
             }
         // short or dangling roads
         if (pts.size() == 1) {
-            snprintf(b, sizeof b, "%s (%s road) is a single stick.", f.name.c_str(), Colour(f.area));
+            snprintf(b, sizeof b, "%s (%s road) is a single stick.", f.name.c_str(), (f.elementId ? f.Code().c_str() : Colour(f.area)));
             out.Add(Severity::Warning, "road-short", b, {Ref(f, pts[0])});
         } else if (pts.size() >= 2) {
             double len = 0; for (size_t i = 0; i < legs; i++) len += std::hypot(pts[(i + 1) % pts.size()].x - pts[i].x, pts[(i + 1) % pts.size()].z - pts[i].z);
             if (len < kShortRoad) {
-                snprintf(b, sizeof b, "%s (%s road) is only %.1f m long.", f.name.c_str(), Colour(f.area), len);
+                snprintf(b, sizeof b, "%s (%s road) is only %.1f m long.", f.name.c_str(), (f.elementId ? f.Code().c_str() : Colour(f.area)), len);
                 std::vector<selection::StickRef> refs; for (auto& p : pts) refs.push_back(Ref(f, p));
                 out.Add(Severity::Warning, "road-short", b, refs);
             }
@@ -223,10 +224,10 @@ inline Report Check(const Input& in) {
                     double oy = 0; const double dist = detail::NearRoad(o, e.x, e.z, &oy);
                     if (dist > kNearMiss) continue;
                     if (dist > kJoinTol) {
-                        snprintf(b, sizeof b, "%s ends %.1f m from the %s road without joining it.", Name(f, e).c_str(), dist, Colour(o.area));
+                        snprintf(b, sizeof b, "%s ends %.1f m from the %s road without joining it.", Name(f, e).c_str(), dist, (o.elementId ? o.Code().c_str() : Colour(o.area)));
                         out.Add(Severity::Warning, "join-near-miss", b, {Ref(f, e)});
                     } else if (std::fabs(e.y - oy) > kHeightTol) {
-                        snprintf(b, sizeof b, "%s meets the %s road %.2f m %s it (heights do not match).", Name(f, e).c_str(), Colour(o.area), std::fabs(e.y - oy), e.y > oy ? "above" : "below");
+                        snprintf(b, sizeof b, "%s meets the %s road %.2f m %s it (heights do not match).", Name(f, e).c_str(), (o.elementId ? o.Code().c_str() : Colour(o.area)), std::fabs(e.y - oy), e.y > oy ? "above" : "below");
                         out.Add(Severity::Warning, "join-height", b, {Ref(f, e)});
                     }
                 }

@@ -21,6 +21,7 @@ static void FlowerHill() {
     const stake::P p3{27.0357933,143.363922,7.78}, p4{11.6319075,138.624268,9};
     independent::Project project, loaded;
     project.features.resize(2);
+    for (auto& f : project.features) f.elementId = project.nextElementId++;
     project.features[0].pts = {{77.5921326,166.904221,7.24},{56.1846848,150.552399,7.20},p3,p4,
                                {7.76118755,115.715919,10.04},{38.920578,50.7129745,8.38}};
     project.features[1].pts = {p4,{41.1370087,101.854683,3.44},{61.5175285,92.8682938,-1.46}};
@@ -29,12 +30,12 @@ static void FlowerHill() {
         for (auto& p : project.features[i].pts) p.id = project.nextId++;
     }
     const auto legacy = independent::Encode(project);
-    assert(legacy.starts_with("SDPROJECT 1 ") && independent::Decode(legacy,&loaded) && loaded.forks.empty());
+    assert(legacy.starts_with("SDPROJECT 3 ") && independent::Decode(legacy,&loaded) && loaded.forks.empty());
     project.forks.push_back({4,7,3});
     const auto saved = independent::Encode(project);
-    assert(saved.starts_with("SDPROJECT 2 ") && independent::Decode(saved,&loaded));
+    assert(saved.starts_with("SDPROJECT 3 ") && independent::Decode(saved,&loaded));
     assert(loaded.forks.size() == 1 && independent::Encode(loaded) == saved);
-    for (auto bad : {"forks 2", "forks 0", "forks 1 fork 4 7 3 0", "forks 1 fork 4 7 3 0 nan",
+    for (auto bad : {"forks 2", "forks 0 extra", "forks 1 fork 4 7 3 0", "forks 1 fork 4 7 3 0 nan",
                      "forks 1 fork 4 7 3 -1 .2", "forks 1 fork 4 7 3 0 0", "forks 1 fork 4 7 99 0 .2",
                      "forks 1 fork 4 8 3 0 .2", "forks 1 fork 4 7 1 0 .2", "forks 1 fork 4 2 3 0 .2"}) {
         assert(!independent::Decode(saved.substr(0,saved.find("forks ")) + bad + "\nend\n",&loaded));
