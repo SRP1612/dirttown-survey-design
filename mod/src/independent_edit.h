@@ -173,7 +173,16 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
                 if (e.x) q.r=std::clamp((q.r>0?q.r:opt.radius)+e.x,3.,200.);
                 else if (!mapview::ParseRange(e.value.c_str(),q.r,3,200)) return fail("Invalid radius");
                 break;
-            case Event::Bank: q.b=std::clamp((q.b>=0?q.b:(opt.selectedBankPct>=0?opt.selectedBankPct:opt.bankPct))+e.x*.5,0.,bank::kMaxBankPct); break;
+            case Event::Bank: {
+                // Zero is a manual override. A further step down clears it.
+                if (e.x < 0 && q.b >= 0 && q.b <= 1e-9) {
+                    q.b = -1;
+                    break;
+                }
+                const double current = q.b >= 0 ? q.b : (opt.selectedBankPct >= 0 ? opt.selectedBankPct : opt.bankPct);
+                q.b = std::clamp(current + e.x * .5, 0., bank::kMaxBankPct);
+                break;
+            }
             case Event::SetBank:
                 if (!mapview::ParseZeroToThirty(e.value.c_str(),q.b)) return fail("Invalid bank");
                 break;

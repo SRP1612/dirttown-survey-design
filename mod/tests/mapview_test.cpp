@@ -1756,24 +1756,25 @@ static void TestIndependentOverlap() {
     r.d.f.push_back({"P03 Yard", true, {{40, 0, 12, 1, 6}}, 2});
     r.d.f.push_back({"R04 Nearby", false, {{40.001, 0, 12, 1, 7}}, 3});
     r.Left();
-    const auto p = r.Px(40, 0);
     auto pick = [&](int index) {
         r.Clear();
-        r.Click(0, p);
+        r.Click(0, r.Px(40, 0));
         CHECK(r.hit == index && r.in.selected == size_t(index) && r.Count(MapEvent::Select) == 1);
         CHECK(!r.Count(MapEvent::Move));
     };
     pick(2); pick(4); pick(5); pick(2); // wrap past the visually close but distinct point
     r.st.edit = true;
+    r.Frame(2); // The Edit toolbar moves the canvas before the next pick.
     r.st.mapHide = 1u << 1;
     pick(5); pick(2);
     r.st.mapHide = 0;
     pick(4);
     r.Shift(true); pick(4); r.Shift(false);
     r.Clear();
-    r.Drag(0, p, r.Px(42, 8));
+    r.Drag(0, r.Px(40, 0), r.Px(42, 8));
     CHECK(r.Count(MapEvent::Move) == 1 && r.log.back().stake == 4 && !r.Count(MapEvent::Select));
     r.in.independent = false;
+    r.Frame(2);
     pick(2); pick(2); // native selection still uses the first hit
 }
 
@@ -2823,7 +2824,14 @@ static void TestIndependentEditor() {
     move.x = -1;
     CHECK(!apply(move) && saved == snapshot);
     opt.bounds = false;
-    E bankEdit{E::SetBank}; bankEdit.refs = {{0,2}}; bankEdit.value = "6";
+    E bankEdit{E::SetBank}; bankEdit.refs = {{0,2}}; bankEdit.value = "0.5";
+    E bankDown{E::Bank}; bankDown.refs = bankEdit.refs; bankDown.x = -1;
+    CHECK(apply(bankEdit));
+    CHECK(apply(bankDown) && editor.project.features[0].pts[1].b == 0);
+    CHECK(apply(bankDown) && editor.project.features[0].pts[1].b == -1);
+    CHECK(apply(E{E::Undo}) && editor.project.features[0].pts[1].b == 0);
+    CHECK(apply(E{E::Redo}) && editor.project.features[0].pts[1].b == -1);
+    bankEdit.value = "6";
     CHECK(apply(bankEdit) && editor.project.features[0].pts[1].b == 6);
     const auto d = independent::Design(editor.project);
     const auto al = align::Build(d.f[0], 0, [](auto&){ return 15.; }, 5);
