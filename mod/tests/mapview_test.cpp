@@ -1891,6 +1891,37 @@ static void TestSettingsSnapshot() {
     for (const auto& e : r.log) CHECK(e.kind != MapEvent::Setting);
 }
 
+static void TestRoadWidthControls() {
+    Rig r; r.Left();
+    r.in.selected = 1;
+    r.in.segmentWidth = [](int, uint32_t a, uint32_t b) { return a == 1 || b == 1 ? 6.0 : 8.0; };
+    r.Frame(2);
+    auto clickWidth = [&](int other, const char* label) {
+        ImGuiWindow* panel = Named("selpanel");
+        if (!panel) return false;
+        const int area = 0, selected = 2;
+        const ImGuiID areaId = ImHashData(&area, sizeof area, panel->ID);
+        const ImGuiID selectedId = ImHashData(&selected, sizeof selected, areaId);
+        const ImGuiID id = ImHashStr(label, 0, ImHashData(&other, sizeof other, selectedId));
+        for (float y = panel->Pos.y + 3; y < panel->Pos.y + panel->Size.y; y += 6)
+            for (float x = panel->Pos.x + 5; x < panel->Pos.x + 175; x += 8) {
+                r.Move({x, y});
+                if (GImGui->HoveredId == id) { r.Click(0, {x, y}); return true; }
+            }
+        return false;
+    };
+    r.Clear();
+    CHECK(clickWidth(0, "##width"));
+    ImGui::GetIO().AddInputCharactersUTF8("10"); r.Frame(2);
+    r.Press(ImGuiKey_Enter);
+    CHECK(r.Count(MapEvent::WholeRoadWidth) == 1 && r.log.back().value == "10" &&
+          Same(r.log.back().refs, {{0, 2}}));
+    r.Clear();
+    CHECK(clickWidth(3, "+##width"));
+    CHECK(r.Count(MapEvent::SegmentWidth) == 1 && r.log.back().value == "8.5" &&
+          Same(r.log.back().refs, {{0, 2}, {0, 3}}));
+}
+
 // the CHECK panel: findings listed by severity; a click selects the sticks the finding names
 static bool ClickFinding(Rig& r, int i) {
     ImGuiWindow* c = nullptr;
@@ -2524,6 +2555,7 @@ int main() {
         CHECK(!mapview::ParseZeroToThirty(bad, pct));
     TestProfilePanel();
     TestSettingsSnapshot();
+    TestRoadWidthControls();
     TestCheckPanel();
     {
         mapview::MapState defaults;

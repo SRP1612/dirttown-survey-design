@@ -5323,28 +5323,42 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         return;
     }
     if (e.kind == mapview::MapEvent::Setting) { ApplySetting(e.name, e.value); return; }
-    if (e.kind == mapview::MapEvent::SegmentWidth) {
+    if (e.kind == mapview::MapEvent::SegmentWidth || e.kind == mapview::MapEvent::WholeRoadWidth) {
         if (!CanEdit() || !g_live) return;
-        const auto legs = selection::Resolve(g_design, e.refs);
-        if (legs.size() != 2 || legs[0].feature != legs[1].feature) return;
-        const auto& road = g_design.f[legs[0].feature];
-        if (road.pad || road.unlinked || road.area < 0 || RefuseLocked(road.area, "Roadway width")) return;
-        const size_t first = std::min(legs[0].point, legs[1].point), last = std::max(legs[0].point, legs[1].point);
-        if (last != first + 1 && !(road.closed && first == 0 && last + 1 == road.pts.size())) return;
-        auto values = SettingsSnapshot();
-        const uint32_t a = road.pts[first].id, b = road.pts[last].id;
-        if (!a || !b || a == b) return;
-        values.roadWidthM = SegmentWidth(road.area, a, b);
-        const auto result = settings_spec::ValidateSetting("road width m", e.value, values);
-        if (!result.ok) { Say("%s", result.message.c_str()); return; }
+        const bool wholeRoad = e.kind == mapview::MapEvent::WholeRoadWidth;
+        const auto selected = selection::Resolve(g_design, e.refs);
+        if (selected.size() != (wholeRoad ? 1 : 2)) return;
+        const auto& road = g_design.f[selected.front().feature];
+        const size_t count = road.pts.size();
+        if (count < 2 || road.pad || road.unlinked || road.area < 0 || RefuseLocked(road.area, "Roadway width")) return;
+        const auto result = settings_spec::ValidateSetting("road width m", e.value, SettingsSnapshot());
+        if (!result.ok) { Say("Roadway width unchanged. Enter a number of at least 0.01 m."); return; }
         const double width = std::stod(result.normalizedValue);
-        const auto before = SegmentWidthState(road.area, a, b);
-        if (before.width != width) {
-            PushUndo({before}, "Roadway width");
-            g_segmentWidths[SegmentWidthKey(road.area, a, b)] = width;
+        undo::Step before;
+        auto remember = [&](size_t a, size_t b) {
+            const uint32_t from = road.pts[a].id, to = road.pts[b].id;
+            if (!from || !to || from == to) return;
+            Was state = SegmentWidthState(road.area, std::min(from, to), std::max(from, to));
+            if (state.width != width) before.push_back(std::move(state));
+        };
+        if (wholeRoad) {
+            for (size_t i = 1; i < count; ++i) remember(i - 1, i);
+            if (road.closed && count > 2) remember(count - 1, 0);
+        } else {
+            if (selected[0].feature != selected[1].feature) return;
+            const size_t first = std::min(selected[0].point, selected[1].point);
+            const size_t last = std::max(selected[0].point, selected[1].point);
+            if (last != first + 1 && !(road.closed && first == 0 && last + 1 == count)) return;
+            remember(first, last);
+        }
+        if (!before.empty()) {
+            for (const auto& state : before)
+                g_segmentWidths[SegmentWidthKey(state.area, state.old.id, state.segmentEnd)] = width;
+            PushUndo(std::move(before), wholeRoad ? "Whole road width" : "Roadway width");
             SaveBank();
         }
-        if (result.message.empty()) Say("Segment width set to %s m.", result.normalizedValue.c_str());
+        if (result.message.empty())
+            Say("%s width set to %s m.", wholeRoad ? "Whole road" : "Segment", result.normalizedValue.c_str());
         else Say("%s", result.message.c_str());
         return;
     }

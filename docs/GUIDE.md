@@ -1018,9 +1018,11 @@ the same way:
 | `bank runoff on tangent` | `1` | Share of the runoff on the straight before the PC (and after the PT). **`1.0`** = all of it on the straight: full bank from PC to PT. **`0.67`** = usual highway practice: two thirds on the straight, one third inside the curve. |
 | `road width m` | `6` | Default full width for road segments without a width set in the map. |
 
-Select a road stick in the map and use **WIDTH TO #… (m)** in **Properties** to set the width of the leg to that
-neighbour. Type a value and press Enter, or use **−** and **+** to adjust it by 0.5 m. Widths are saved per road
-segment and capped at 25 m. Differences in width taper through curves and near straight joins.
+Select a road stick in the map and open **Properties**. Use **WHOLE ROAD WIDTH (m)** to set every existing leg of
+that road to one width, or use **WIDTH TO #… (m)** for the leg to a specific neighbour. The whole-road field shows
+**Varies** when legs have different widths. Enter a new value to make them uniform in one undo step. Type a value
+and press Enter, or use **−** and **+** to adjust a displayed width by 0.5 m. Widths are capped at 25 m. Differences
+in width taper through curves and near straight joins.
 
 With the defaults (20 m, 1.0) a curve is level 20 m before the PC, at full bank from PC to PT, and level again
 20 m after the PT. With 0.67 it is level about 13 m before the PC and reaches full bank about 7 m into the curve.
