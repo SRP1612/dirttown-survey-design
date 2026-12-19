@@ -1040,6 +1040,7 @@ static void StopContour() {
     if (g_independent) g_trial.reset();
 }
 static bool g_haveSeatTick = false;
+static contour::PauseGuard g_trackingPause;
 static void ValidateSeat(uintptr_t site, bool tick) {
     if (auto s = contour::active.load()) {
         const auto machine = contour::Vehicle(site);
@@ -1052,7 +1053,10 @@ static void ValidateSeat(uintptr_t site, bool tick) {
             s->Cancel(contour::Stop::Timeout);
     }
 }
-static void CheckSeatTick(uintptr_t site) { ValidateSeat(site,true); }
+static void CheckSeatTick(uintptr_t site) {
+    g_trackingPause.Tick();
+    ValidateSeat(site,true);
+}
 static void CheckSeat(uintptr_t site) {
     g_machine = contour::Vehicle(site);
     ValidateSeat(site,false);
@@ -1061,6 +1065,7 @@ static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
 static const bank::Surface* ProjectRoad();
 static void ToggleFollow() {
     if (g_follow) { StopContour(); Say("S&D contour tracking off"); return; }
+    if (g_trackingPause.blocked) { Say("Resume play before starting S&D tracking"); return; }
     CheckSeat(g_site);
     if (!g_contourEnabled) { Say("Enable S&D tracking in Roads & Banking first"); return; }
     if (!g_independent && !g_trial) { Say("Switch to S&D points and select a road first"); return; }
@@ -4355,6 +4360,7 @@ static void Update(uintptr_t site) {
     if (auto s = contour::active.load(); s && s->stopped != contour::Stop::None) {
         const auto reason = s->stopped.load();
         ml->Log(MOD,"S&D controls stopped: reason=%s updates=%llu tipMisses=%u recovered=%u driver=%s",
+                reason == contour::Stop::Pause ? "pause" :
                 reason == contour::Stop::Native ? "native" : reason == contour::Stop::Manual ? "manual" :
                 reason == contour::Stop::Timeout ? "timeout" : reason == contour::Stop::Coverage ? "tip" :
                 reason == contour::Stop::Centre ? "centre" : reason == contour::Stop::Pose ? "pose" : "seat",
@@ -4365,6 +4371,7 @@ static void Update(uintptr_t site) {
                     s->inputLift.load(),s->inputTilt.load(),s->floatState.load());
         StopContour();
         Say(reason == contour::Stop::Native ? "S&D off. Game Hold Grade has control." :
+            reason == contour::Stop::Pause ? "S&D off. Tracking released on pause." :
             reason == contour::Stop::Manual ? "S&D off. Manual blade control." :
             reason == contour::Stop::Timeout ? "S&D off. No machine updates." :
             reason == contour::Stop::Coverage ? "S&D off. Blade tip outside the design." :
@@ -6470,6 +6477,9 @@ static void OnFrame(uintptr_t site) {
 static void OnFrameBody(uintptr_t site, double* drawStart) {
     MLImGui g;
     const bool gui = BindImGui(&g);                              // before Update: it reads ImGui too
+    const bool escape = (gui && ImGui::IsKeyDown(ImGuiKey_Escape)) ||
+                        ((GetAsyncKeyState(VK_ESCAPE) & 0x8000) && RadialWindow());
+    g_trackingPause.Frame(GetTickCount64(), escape, g_haveSeatTick);
     Update(site);
     *drawStart = perf::Now();
     {

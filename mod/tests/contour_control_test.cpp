@@ -119,6 +119,39 @@ int main() {
     assert(!session->idleTicks);
     for (unsigned i=0;i<kTimeoutTicks;++i) session->Tick();
     assert(session->stopped==Stop::Timeout);
+    // A rendered Escape menu stops ticks. No new arm until play advances,
+    // and the old session stays dead even if the next machine step comes first.
+    PauseGuard pause;
+    arm();
+    drive(m);
+    pause.Tick();
+    pause.Frame(1000,true,true);
+    assert(pause.blocked && active.load()->stopped==Stop::Pause);
+    pause.Frame(1016,false,true);
+    assert(pause.blocked);
+    pause.Tick();
+    drive(m);
+    assert(!liftOut && !tiltOut && vehicle==before);
+    pause.Frame(1024,false,true);
+    assert(!pause.blocked && !Following(GetTickCount64()));
+    drive(m);
+    assert(!liftOut && !tiltOut && active.load()->updates==1);
+    // A fresh manual arm works. One long F8 stall cannot consume the pause
+    // interval, but continuously rendering with zero steps must release.
+    arm();
+    drive(m);
+    pause.Frame(4024,false,true);
+    assert(!pause.blocked && active.load()->HasSample());
+    pause.Tick();
+    pause.Frame(4032,false,true);
+    for (unsigned i=1;i<25;++i) pause.Frame(4032+i*10,false,true);
+    assert(!pause.blocked && active.load()->HasSample());
+    pause.Frame(4282,false,true);
+    assert(pause.blocked && active.load()->stopped==Stop::Pause);
+    pause.Tick();
+    pause.Frame(4300,false,true);
+    drive(m);
+    assert(!liftOut && !tiltOut && vehicle==before);
     // A shoulder may support the tip. It must never extend the end of a road.
     double y;
     assert(!trial::Target(road,89.9,200,&y,kTipAllowance));
@@ -150,10 +183,19 @@ int main() {
     input[1]=m;
     assert(Release(lua)==lua && active.load()->stopped==Stop::Manual);
     arm(Driver::Script);
+    Engaged(lua,0); assert(flag);
+    pause.Frame(4400,true,true);
+    pause.Tick();
+    pause.Frame(4416,false,true);
+    Engaged(lua,0); assert(!flag && active.load()->stopped==Stop::Pause);
+    Locked(lua,0); assert(!flag);
+    Error(lua,5); assert(result==5);
+    Cross(lua,4); assert(result==4);
+    arm(Driver::Script);
     vehicle[0x5BC]=1;
     Error(lua,2.5); assert(result==2.5 && active.load()->stopped==Stop::Native);
     Clear();
     vehicle[0x5BC]=0;
     assert(vehicle==before);
-    puts("PASS stock and script control, shoulder limits, tip recovery, tick timeout, float, hand release and native priority");
+    puts("PASS stock and script control, shoulder limits, tip recovery, pause release, tick timeout, float, hand release and native priority");
 }

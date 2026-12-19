@@ -9,7 +9,7 @@ using grade_vehicle::Vehicle;
 using grade_vehicle::Holding;
 
 enum class Driver { None, Dozer, Script };
-enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre };
+enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, Pause };
 inline constexpr double kTipAllowance = .75; // metres, lateral shoulders only
 inline constexpr unsigned kTipWait = 12; // 240 ms at 50 Hz, no output while waiting
 inline constexpr unsigned kTimeoutTicks = 75;
@@ -41,6 +41,31 @@ struct Session {
     }
 };
 inline std::atomic<std::shared_ptr<Session>> active;
+// ML_TICK stops in the solo site menu but ML_FRAME continues. Release on
+// Escape immediately. Also cover pauses where no key was seen by counting
+// rendered time without simulation progress. Bound each frame's contribution
+// so a slow F8 dump or one long frame can't look like an open menu.
+struct PauseGuard {
+    std::atomic<bool> stepped{false};
+    uint64_t previousFrame = 0;
+    unsigned idleMs = 0;
+    bool blocked = false;
+    void Tick() { stepped.store(true); }
+    void Frame(uint64_t now, bool escape, bool haveTicks) {
+        if (stepped.exchange(false) || !haveTicks) {
+            idleMs = 0;
+            blocked = false;
+        } else if (!blocked) {
+            idleMs += unsigned(std::min<uint64_t>(now - previousFrame, 50));
+            blocked = idleMs >= 250;
+        }
+        previousFrame = now;
+        if (escape) blocked = true;
+        if (blocked) {
+            if (auto s = active.load()) s->Cancel(Stop::Pause);
+        }
+    }
+};
 inline std::atomic<float> tolerance{.2f};
 inline void Clear() {
     if (auto s = active.exchange(nullptr)) s->Cancel(Stop::Seat);
