@@ -90,7 +90,10 @@ struct Out {
         std::stable_sort(r->findings.begin(), r->findings.end(), [](const Finding& a, const Finding& b) { return int(a.severity) < int(b.severity); });
     }
 };
-inline selection::StickRef Ref(const stake::Feature& f, const stake::P& p) { selection::StickRef q; q.area = f.area; q.id = p.id; return q; }
+inline selection::StickRef Ref(const stake::Feature& f, const stake::P& p) {
+    if (!selection::Selectable(f)) return {};
+    return {f.area, p.id};
+}
 inline const char* Colour(int a) {
     static const char* const k[kColours] = {"Red", "Blue", "Yellow", "Green", "Black", "Purple", "Pink", "Cyan"};
     return a >= 0 && a < kColours ? k[a] : "?";
@@ -122,30 +125,31 @@ inline Report Check(const Input& in) {
     using detail::Ref; using detail::Name; using detail::Colour;
     char b[256];
 
-    // capacity: sticks a colour, colours in range
-    size_t count[kColours] = {};
-    for (auto& f : d.f) {
-        if (f.area < 0 || f.area >= kColours) {
-            snprintf(b, sizeof b, "%s has a colour outside the game's 8 (area %d).", f.name.c_str(), f.area);
-            std::vector<selection::StickRef> refs; for (auto& p : f.pts) refs.push_back(Ref(f, p));
-            out.Add(Severity::Error, "colour-range", b, refs); continue;
+    if (!s.independent) {
+        // capacity: sticks a colour, colours in range
+        size_t count[kColours] = {};
+        for (auto& f : d.f) {
+            if (f.area < 0 || f.area >= kColours) {
+                snprintf(b, sizeof b, "%s has a colour outside the game's 8 (area %d).", f.name.c_str(), f.area);
+                std::vector<selection::StickRef> refs; for (auto& p : f.pts) refs.push_back(Ref(f, p));
+                out.Add(Severity::Error, "colour-range", b, refs); continue;
+            }
+            count[f.area] += f.pts.size();
         }
-        count[f.area] += f.pts.size();
+        int used = 0;
+        for (int a = 0; a < kColours; a++) {
+            if (count[a]) used++;
+            if (count[a] > kMaxSticks) { snprintf(b, sizeof b, "%s has %zu sticks; the game holds %zu a colour.", Colour(a), count[a], kMaxSticks); out.Add(Severity::Error, "capacity", b, {}); }
+            else if (count[a] == kMaxSticks) { snprintf(b, sizeof b, "%s is full (%zu sticks): no more can be planted.", Colour(a), kMaxSticks); out.Add(Severity::Advisory, "capacity-full", b, {}); }
+        }
+        if (used == kColours) out.Add(Severity::Advisory, "colours-full", "All 8 colours are in use: a new road or pad has nowhere to go.", {});
     }
-    int used = 0;
-    for (int a = 0; a < kColours; a++) {
-        if (count[a]) used++;
-        if (s.independent) continue;
-        if (count[a] > kMaxSticks) { snprintf(b, sizeof b, "%s has %zu sticks; the game holds %zu a colour.", Colour(a), count[a], kMaxSticks); out.Add(Severity::Error, "capacity", b, {}); }
-        else if (count[a] == kMaxSticks) { snprintf(b, sizeof b, "%s is full (%zu sticks): no more can be planted.", Colour(a), kMaxSticks); out.Add(Severity::Advisory, "capacity-full", b, {}); }
-    }
-    if (used == kColours) out.Add(Severity::Advisory, "colours-full", "All 8 colours are in use: a new road or pad has nowhere to go.", {});
 
     // spacing: every pair of sticks, all colours (the game checks all 8 when it plants)
     struct S { const stake::Feature* f; const stake::P* p; };
-    std::vector<S> all;
-    for (auto& f : d.f) for (auto& p : f.pts) all.push_back({&f, &p});
     if (!s.independent && s.minGap > 0) {
+        std::vector<S> all;
+        for (auto& f : d.f) for (auto& p : f.pts) all.push_back({&f, &p});
         std::vector<size_t> ord(all.size());
         for (size_t i = 0; i < ord.size(); i++) ord[i] = i;
         std::sort(ord.begin(), ord.end(), [&](size_t a, size_t c) { return all[a].p->x < all[c].p->x; });

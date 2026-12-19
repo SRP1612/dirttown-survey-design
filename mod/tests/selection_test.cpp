@@ -23,13 +23,32 @@ int main() {
     {   // refs: (area, id) is the identity, the same id in another colour is another stick
         StickRef a{0, 11}, b{1, 11}, none;
         CHECK(a.Ok() && b.Ok() && !none.Ok() && !(a == b) && a == StickRef{0, 11} && a != b);
-        CHECK(!StickRef{0, 0}.Ok() && !StickRef{8, 1}.Ok());
+        CHECK(!StickRef{0, 0}.Ok() && !StickRef{-1, 1}.Ok() && StickRef{8, 1}.Ok());
         std::vector<StickRef> v;
         CHECK(Toggle(v, a) && v.size() == 1);
         CHECK(Toggle(v, b) && v.size() == 2);
         CHECK(!Toggle(v, a) && v.size() == 1 && v[0] == b);             // out again
         CHECK(!Toggle(v, none) && v.size() == 1);
         Add(v, b); Add(v, a); CHECK(v.size() == 2);
+    }
+    {   // Coincident points in sparse project slots remain individually selectable.
+        stake::Design many;
+        for (int area : {0, 8, 32, 64, 1000000}) {
+            auto& f = many.f.emplace_back();
+            f.area = area; f.elementId = uint32_t(area + 1);
+            f.pts = {{0, 0, 1, 1, f.elementId}};
+        }
+        StickRef ref;
+        CHECK(RefAt(many, 3, &ref) && ref == StickRef{64, 65});
+        slots::Mask hidden; hidden.Set(64);
+        std::vector<StickRef> picked;
+        CHECK(Pick(many, -1, -1, 1, 1, &picked, hidden | 1u) == 3);
+        const auto found = Resolve(many, picked);
+        const auto mask = Colours(found);
+        CHECK(mask.Has(8) && mask.Has(32) && mask.Has(1000000) && !mask.Has(0) && !mask.Has(64));
+        CHECK(Name(many, found) == "3 points (R09, R33, R1000001)");
+        many.f.back().elementId = 0; // an out-of-range native colour remains invalid
+        CHECK(!RefAt(many, 4, &ref) && Prune(picked, many) == 1);
     }
     {   // box pick: game sticks only, corners either way round, locked colours skipped
         std::vector<StickRef> v;

@@ -20,12 +20,13 @@
 #include <vector>
 #include "gap.h"
 #include "stakeout.h"
+#include "slot_mask.h"
 
 namespace selection {
 
 struct StickRef {
     int area = -1; uint32_t id = 0;                       // area < 0: none
-    bool Ok() const { return area >= 0 && area < 8 && id != 0; }
+    bool Ok() const { return area >= 0 && id != 0; } // project slots may exceed the native range
     bool operator==(const StickRef& o) const { return area == o.area && id == o.id; }
     bool operator!=(const StickRef& o) const { return !(*this == o); }
 };
@@ -40,21 +41,24 @@ inline bool Toggle(std::vector<StickRef>& v, const StickRef& r) {
     return true;
 }
 inline void Add(std::vector<StickRef>& v, const StickRef& r) { if (r.Ok() && !Has(v, r)) v.push_back(r); }
+inline bool Selectable(const stake::Feature& f) {
+    return f.area >= 0 && (f.elementId || f.area < 8);
+}
 // a stick as the design lists it
 inline bool RefAt(const stake::Design& d, size_t i, StickRef* out) {
     size_t fi = 0, pi = 0;
     if (!d.At(i, &fi, &pi)) return false;
     *out = {d.f[fi].area, d.f[fi].pts[pi].id};
-    return out->Ok();
+    return Selectable(d.f[fi]) && out->Ok();
 }
 
-// every game stick in the box (game x, z; corners in any order), skipping the colours in `locked` (bit = colour)
-inline size_t Pick(const stake::Design& d, double x0, double z0, double x1, double z1, std::vector<StickRef>* out, unsigned locked = 0) {
+// Every selectable point in the box, skipping locked or hidden slots.
+inline size_t Pick(const stake::Design& d, double x0, double z0, double x1, double z1, std::vector<StickRef>* out, const slots::Mask& locked = {}) {
     if (x0 > x1) std::swap(x0, x1);
     if (z0 > z1) std::swap(z0, z1);
     size_t n = 0;
     for (const auto& ft : d.f) {
-        if (ft.area < 0 || ft.area > 7 || (locked >> ft.area & 1)) continue;
+        if (!Selectable(ft) || locked.Has(ft.area)) continue;
         for (const auto& q : ft.pts) {
             if (!q.id || q.x < x0 || q.x > x1 || q.z < z0 || q.z > z1) continue;
             const size_t before = out->size();
@@ -77,7 +81,7 @@ inline std::vector<Found> Resolve(const stake::Design& d, const std::vector<Stic
     for (size_t fi = 0; fi < d.f.size(); fi++) {
         for (size_t pi = 0; pi < d.f[fi].pts.size(); pi++, stake++) {
             const stake::P& q = d.f[fi].pts[pi];
-            if (d.f[fi].area < 0 || !q.id || !Has(refs, {d.f[fi].area, q.id})) continue;
+            if (!Selectable(d.f[fi]) || !q.id || !Has(refs, {d.f[fi].area, q.id})) continue;
             out.push_back({{d.f[fi].area, q.id}, fi, pi, stake, q.idx, q.x, q.z, q.y});
         }
     }
@@ -89,7 +93,7 @@ inline size_t Prune(std::vector<StickRef>& v, const stake::Design& d) {
     for (size_t i = v.size(); i-- > 0;) {
         bool there = false;
         for (const auto& ft : d.f) {
-            if (ft.area != v[i].area) continue;
+            if (!Selectable(ft) || ft.area != v[i].area) continue;
             for (const auto& q : ft.pts) if (q.id == v[i].id) { there = true; break; }
             if (there) break;
         }
@@ -97,8 +101,11 @@ inline size_t Prune(std::vector<StickRef>& v, const stake::Design& d) {
     }
     return gone;
 }
-// the colours the selection holds, as a bit mask
-inline unsigned Colours(const std::vector<Found>& f) { unsigned m = 0; for (const auto& s : f) m |= 1u << (s.ref.area & 7); return m; }
+inline slots::Mask Colours(const std::vector<Found>& f) {
+    slots::Mask selected;
+    for (const auto& s : f) selected.Set(s.ref.area);
+    return selected;
+}
 
 // ---- batch move
 struct MovePlan {
@@ -146,9 +153,9 @@ inline std::string Name(const stake::Design& d, const std::vector<Found>& f) {
             const auto& q = ft.pts[f.front().point];
             return ft.Code() + "." + std::to_string(q.n ? q.n : int(f.front().point)+1);
         }
-        const unsigned slots = Colours(f);
+        const auto selected = Colours(f);
         std::string codes;
-        for (const auto& feature : d.f) if (feature.area >= 0 && feature.area < 8 && ((slots >> feature.area) & 1)) {
+        for (const auto& feature : d.f) if (selected.Has(feature.area)) {
             if (!codes.empty()) codes += ", ";
             codes += feature.Code();
         }
@@ -160,7 +167,7 @@ inline std::string Name(const stake::Design& d, const std::vector<Found>& f) {
         return t;
     }
     std::string s = std::to_string(f.size()) + " sticks (";
-    const unsigned m = Colours(f); bool first = true; int c = 0;
+    const unsigned m = Colours(f).Native(); bool first = true; int c = 0;
     for (int i = 0; i < 8; i++) if (m >> i & 1) c++;
     if (c > 3) return s + std::to_string(c) + " colours)";
     for (int i = 0; i < 8; i++) if (m >> i & 1) { if (!first) s += ", "; s += stake::kStickCol[i]; first = false; }

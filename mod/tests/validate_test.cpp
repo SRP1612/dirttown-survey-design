@@ -49,6 +49,20 @@ int main() {
         stake::Design bad; bad.f.push_back(Road(9, {P(0, 0, 0, 1, 1), P(5, 0, 0, 2, 2)}));
         r = validate::Check(In(bad)); CHECK(NCode(r, "colour-range") == 1);
     }
+    {   // Project slots have no native colour limit. Geometry warnings still target the correct points.
+        stake::Design many;
+        for (int a = 0; a < 66; ++a) {
+            auto f = Road(a, {P(0, 10 * a, 10, 1, 2u * a + 1), P(10, 10 * a, a == 65 ? 20 : 10, 2, 2u * a + 2)});
+            f.elementId = uint32_t(a + 1);
+            many.f.push_back(f);
+        }
+        auto in = In(many); in.settings.independent = true;
+        const auto report = validate::Check(in);
+        CHECK(!NCode(report, "colour-range") && !NCode(report, "colours-full"));
+        const auto* issue = Find(report, "grade-max");
+        CHECK(issue && issue->refs.size() == 2 && issue->refs[0].area == 65 && issue->refs[0].id == 131);
+        CHECK(issue && issue->message.find("R66.1") != std::string::npos);
+    }
     {   // grades: 12 % between ok 10 and max 15 = advisory, 20 % = warning
         stake::Design d; d.f.push_back(Road(0, {P(0, 0, 10, 1, 1), P(10, 0, 11.2, 2, 2), P(20, 0, 13.2, 3, 3)}));
         auto in = In(d); in.settings.gradeOkPct = 10; in.settings.gradeMaxPct = 15;

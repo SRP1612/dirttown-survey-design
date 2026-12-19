@@ -1,5 +1,5 @@
 // Standalone project round trips, validation and projection into the map.
-#include "../src/independent.h"
+#include "../src/independent_fork.h"
 #include <cassert>
 #include <cstdio>
 
@@ -24,7 +24,50 @@ static Project roundTrip(const Project& p) {
     assert(!text.empty() && Decode(text, &q) && text == Encode(q));
     return q;
 }
+static void ManyElements() {
+    Project p;
+    for (int i = 0; i < 72; ++i) {
+        assert(FirstFreeSlot(p) == i);
+        auto& f = p.Create(i, true);
+        f.pts = {point(p, i, 0)};
+        assert(ProjectVersion(p) == (i < 8 ? 3 : 4));
+    }
+    const auto oldId = p.features[65].elementId;
+    p.features.erase(p.features.begin()+3);
+    assert(FirstFreeSlot(p) == 3 && FirstFreeSlot(Design(p)) == 3);
+    assert(p.features[64].area == 65 && p.features[64].elementId == oldId);
+    auto& replacement = p.Create(FirstFreeSlot(p), false);
+    replacement.pts = {point(p,0,0)};
+    assert(replacement.elementId == 73 && replacement.area == 3);
+    auto copy = roundTrip(p);
+    assert(copy.features[64].elementId == oldId && FirstFreeSlot(copy) == 72);
+    copy.features.back().area = 65;
+    rejected(copy);
+
+    // Only two elements, but neither slot fits a legacy colour or bit mask.
+    // Loading, allocating and fitting a fork must scale with the actual count.
+    Project sparse;
+    auto& main = sparse.Create(65, false);
+    main.pts = {point(sparse,-40,0,10),point(sparse,0,0,10),point(sparse,40,0,10)};
+    const int high = (std::numeric_limits<int>::max)();
+    auto& branch = sparse.Create(high, false);
+    branch.pts = {point(sparse,0,0,10),point(sparse,0,45,6)};
+    sparse.forks.push_back({2,4});
+    auto text = Encode(sparse);
+    unsigned version = 0;
+    assert(Decode(text,&copy,nullptr,&version) && version == 4);
+    assert(FirstFreeSlot(copy) == 0 && copy.features.back().area == high);
+    junction::Fork fit;
+    assert(FitFork(copy,copy.forks.front(),{},&fit));
+    assert(fit.branch.surface.area == high && fit.main.surface.area == 65);
+    text.replace(0,11,"SDPROJECT 3");
+    malformed(text);
+    malformed("SDPROJECT 4 3 3 999999999999999999 end");
+    malformed("SDPROJECT 4 2 2 1 pad 1 2147483648 0 1 0 0 \"\" p 1 0 1 2 0 -1 -1 -1 forks 0 end");
+    puts("PASS dynamic elements, sparse display slots, v4 fork reload and slot reuse");
+}
 int main() {
+    ManyElements();
     {
         stake::Feature tiny;
         tiny.pts = {{0,0,1},{.01,0,1},{1,0,1}};
@@ -89,7 +132,7 @@ int main() {
     copy = p; copy.features[1].closed = true; rejected(copy);
     copy = p; copy.features[0].pts.resize(2); rejected(copy);
     copy = p; copy.features[1].area = 4; rejected(copy);
-    copy = p; copy.features[1].area = 8; rejected(copy);
+    copy = p; copy.features[1].area = -1; rejected(copy);
     copy = p; copy.features[1].pts[0].id = 0; rejected(copy);
     copy = p; copy.features[1].pts.push_back(point(copy, 4 - 0.000004,-4,100)); rejected(copy);
     copy = p; copy.features[0].pts[0].z = NAN; rejected(copy);

@@ -42,6 +42,25 @@ static void TestColour() {
     for (int a = 0; a < 8; a++) full.f.push_back({"x", false, {{double(a), 0, 1, 1, 1}}, a});
     CHECK(FirstFreeColour(full, -1, 0, &why) == -1);
     CHECK(why.find("All 8 colours are in use") == 0 && why.find("Red") != std::string::npos && why.find("Cyan") != std::string::npos);
+    {   // S&D allocates the lowest free slot and extends only open roads.
+        stake::Design project;
+        for (int a = 0; a < 65; ++a) {
+            auto& f = project.f.emplace_back();
+            f.area = a; f.elementId = uint32_t(a + 1);
+            f.pts = {{double(a), 0, 1, 1, f.elementId}};
+        }
+        CHECK(FirstFreeColour(project, -1, 0, &why, true) == 65);
+        const auto target = ResolveColour(project, 64, true, 0, &why, true);
+        CHECK(target.area == 64 && target.extend);
+        CHECK(ResolveColour(project, 64, false, 0, &why, true).area == -1);
+        project.f.back().closed = true;
+        CHECK(ResolveColour(project, 64, true, 0, &why, true).area == -1);
+        project.f.back().closed = false; project.f.back().pad = true;
+        CHECK(ResolveColour(project, 64, true, 0, &why, true).area == -1);
+        project.f.erase(project.f.begin() + 1);
+        CHECK(FirstFreeColour(project, -1, 0xFFu, &why, true) == 1);
+        CHECK(PlantLabel(64, true, 3, true, true) == "Extend S&D road (3)");
+    }
     // every free colour locked
     CHECK(FirstFreeColour(d, -1, 0xFFu, &why) == -1 && why.find("locked") != std::string::npos);
     // a colour with a feature of no sticks counts as free
@@ -275,6 +294,20 @@ static void TestSnaps() {
     v = FindSnaps(c, 22, -7);
     s = Find(v, SnapKind::Ring);
     CHECK(s && s->valid && Near(s->y, 10.5) && s->label.find("ring 1") != std::string::npos);
+    {   // Hiding a project slot affects both its points and its alignment rings.
+        auto expanded = d; expanded.f[0].area = 64; expanded.f[0].elementId = 7;
+        auto rings = al; rings[0].area = 64;
+        SnapCtx high = c; high.independent = true; high.colour = 0;
+        high.design = &expanded; high.aligns = &rings;
+        high.hidden.Set(0);
+        auto hits = FindSnaps(high, 20.3, 1);
+        const auto* point = Find(hits, SnapKind::Stick);
+        CHECK(point && point->area == 64 && point->valid && point->x == 20);
+        CHECK(Find(FindSnaps(high, 22, -7), SnapKind::Ring));
+        high.hidden.Set(64);
+        CHECK(!Find(FindSnaps(high, 20.3, 1), SnapKind::Stick));
+        CHECK(!Find(FindSnaps(high, 22, -7), SnapKind::Ring));
+    }
     {   // S&D points copy exact XYZ across colours, even at the game stick limit.
         SnapCtx own = c; own.independent = true; own.existing = kMaxSticks;
         auto snaps = FindSnaps(own, 41, 0.5);

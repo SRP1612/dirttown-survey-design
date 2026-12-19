@@ -109,6 +109,8 @@
 #include "stretches.h"
 #include "turn.h"
 #include "selection.h"
+#include "slot_mask.h"
+#include <map>
 #include "road_tools.h"
 #include "design_tools.h"
 #include "validate.h"
@@ -151,7 +153,7 @@ struct MapInput {
     const stake::Design* design = nullptr;
     const std::vector<align::Alignment>* aligns = nullptr;
     size_t selected = size_t(-1);                        // the selected stick, in Design order
-    unsigned worldHide = 0;                              // colours (bit = area) hidden in the world overlay
+    slots::Mask worldHide;                              // colours (bit = area) hidden in the world overlay
     const char* owners[8] = {};                          // multiplayer: who may edit each group (null: anyone / not in a session)
     const char* names[8] = {};                           // the design manager's colour names (null / "": none), kept per save by the mod
     const std::vector<ImportItem>* imports = nullptr;    // the IMPORT panel's files, newest first
@@ -255,7 +257,7 @@ struct MapInput {
     unsigned manualPaths = 0;                            // bitmask of road colours using roadpath.h manual topology
     bool independent = false;                            // S&D project points, no game stake spacing or capacity
     const independent::Project* project = nullptr;
-    double forkLength[8] = {}; // fitted distance by colour, zero when unavailable
+    std::map<int,double> forkLength; // fitted distance by colour, zero when unavailable
 };
 
 // what the player did (MapState::events)
@@ -549,7 +551,11 @@ struct MapState {
     bool edit = false;                                   // the EDIT button
     int addColour = -1; bool addRoad = false;
     bool placeStick = false;                             // Place stick tool in EDIT mode: left-click on open ground adds a stick
-    ImVec4 legend[8] = {};                               // the legend's rows on screen last frame (x0, y0, x1, y1)
+    std::map<int,ImVec4> legend;
+    ImVec4 legendBounds{};
+    static constexpr int legendPageSize = 8;
+    int legendPage = 0;
+    char elementSearch[80] = {};                               // the legend's rows on screen last frame (x0, y0, x1, y1)
     float legendBox = 0;                                 // the swatch column's right edge (a click left of it: show / hide)
     unsigned legendLocked = 0;                           // the legend rows drawn as locked last frame (bit = colour)
     bool legendFolded = false;                           // the legend folded to its header (map_window.txt keeps it)
@@ -559,7 +565,7 @@ struct MapState {
     float lastBottomBarH = 0;                            // measured bottom toolbar height (#36)
     char selHeightInput[32]{};                           // right-hand panel exact height input (#36)
     // the design manager (Wave 7 D): the legend is the list of colours; right-click a row's name for its menu
-    unsigned mapHide = 0;                                // colours (bit = area) hidden on the map: drawing, picking and snapping only
+    slots::Mask mapHide;                                // colours (bit = area) hidden on the map: drawing, picking and snapping only
     int colMenu = -1; ImVec2 colMenuAt{0, 0};            // the colour whose menu is open, and where it opened
     uint32_t renameId = 0;
     bool colRename = false, colFocus = false;           // the menu's rename box is showing; give it the keyboard next frame
@@ -634,6 +640,7 @@ struct MapState {
         placed = false; follow = true; cardRect = {}; settleFrames = 0; cacheKeyValid = false;
         drag = StickDrag(); all = AllDrag(); clearAllArm = false; profileDragging = false; bankResize = 0; events.clear();
         ramp::Clear(ramp); multi.clear(); box = BoxDrag(); ctx = StickRef(); delArm = 0; panelRect = {}; typingRect = {}; pen = Pen();
+        legend.clear(); legendBounds = {}; legendPage = 0; elementSearch[0] = 0;
         mapHide = 0; colMenu = -1; colRename = false;        // hidden colours belong to the old site's design
         legendTotal = 0; lastFootH = 0; lastBottomBarH = 0; selHeightInput[0] = 0;
         vPinned = false; vAngle = std::numeric_limits<double>::quiet_NaN();   // a pinned vehicle belongs to the old map
@@ -836,14 +843,14 @@ struct Extent { bool ok = false; double x0 = 0, z0 = 0, x1 = 0, z1 = 0; int stic
 inline Extent SticksExtent(const stake::Design* d) {
     Extent e;
     if (!d) return e;
-    bool col[8] = {};
+    std::set<int> col;
     for (auto& ft : d->f) for (auto& q : ft.pts) {
         if (!e.ok) { e.x0 = e.x1 = q.x; e.z0 = e.z1 = q.z; e.ok = true; }
         e.x0 = std::min(e.x0, q.x); e.x1 = std::max(e.x1, q.x); e.z0 = std::min(e.z0, q.z); e.z1 = std::max(e.z1, q.z);
         e.sticks++;
-        if (ft.area >= 0 && ft.area < 8) col[ft.area] = true;
+        if (ft.area >= 0) col.insert(ft.area);
     }
-    for (bool c : col) e.colours += c;
+    e.colours = int(col.size());
     return e;
 }
 // a rigid offset (dx, dz) cut down so every stick of e stays inside the rectangle; true when it had to be. A design
@@ -867,10 +874,10 @@ struct SnapTo {
     const stake::P* point = nullptr;
 };
 // Exact S&D points win ties with sampled rings. Never snap back onto the moving group.
-inline const stake::P* NearestPoint(const stake::Design& d, int skipArea, unsigned hidden, double x, double z, double within) {
+inline const stake::P* NearestPoint(const stake::Design& d, int skipArea, const slots::Mask& hidden, double x, double z, double within) {
     const stake::P* best = nullptr;
     for (const auto& f : d.f) {
-        if (f.area == skipArea || f.area < 0 || f.area >= 8 || ((hidden >> f.area) & 1)) continue;
+        if (f.area == skipArea || f.area < 0 || hidden.Has(f.area)) continue;
         for (const auto& q : f.pts) {
             const double dist = std::hypot(q.x - x, q.z - z);
             if (dist <= within) { best = &q; within = dist; }
@@ -879,12 +886,12 @@ inline const stake::P* NearestPoint(const stake::Design& d, int skipArea, unsign
     return best;
 }
 // the nearest ring within `within` metres, leaving out the held stick's own road (its rings move with it)
-inline SnapTo NearestRing(const std::vector<align::Alignment>* aligns, size_t skipFeature, double x, double z, double within, unsigned hidden = 0) {
+inline SnapTo NearestRing(const std::vector<align::Alignment>* aligns, size_t skipFeature, double x, double z, double within, const slots::Mask& hidden = {}) {
     SnapTo best;
     if (!aligns) return best;
     double bd = within;
     for (auto& al : *aligns) {
-        if (al.feature == skipFeature || (al.area >= 0 && al.area < 8 && ((hidden >> al.area) & 1))) continue;
+        if (al.feature == skipFeature || hidden.Has(al.area)) continue;
         for (auto& r : al.rings) {
             const double d = std::hypot(r.p.x - x, r.p.z - z);
             if (d <= bd) { bd = d; best.on = &al; best.ring = &r; }
@@ -1602,7 +1609,7 @@ inline const char* const kColourNames[8] = {"Red", "Blue", "Yellow", "Green", "B
 inline std::string SlotName(const stake::Design* design, int slot) {
     if (design) for (const auto& f : design->f)
         if (f.area == slot && f.elementId) return f.Code();
-    return "Slot " + std::to_string(slot + 1);
+    return "New";
 }
 inline std::string SlotLabel(const MapInput& in, int slot) {
     return in.independent ? SlotName(in.design, slot) : kColourNames[slot & 7];
@@ -2196,7 +2203,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
             if (b.ok) { snprintf(t, sizeof t, "%s pad, %.0f m2", PadModeName(PadMode(pen.padMode)), b.area); desc = t; }
         }
         if (!b.ok) { PenNote(pen, b.why, pi.now); return; }
-        emit(area, road, b.pts, PlantLabel(area, road, b.pts.size(), extend), desc);
+        emit(area, road, b.pts, PlantLabel(area, road, b.pts.size(), extend, in.independent), desc);
     };
 
     // ---- the toolbar's requests
@@ -2212,7 +2219,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
         size_t fi = 0, pt = 0; std::string w;
         if (!in.design || !in.design->At(in.selected, &fi, &pt) || d.f[fi].pad || d.f[fi].area < 0) { PenNote(pen, "Select a road stick first: the offset copies that road.", pi.now); }
         else {
-            const int a2 = FirstFreeColour(d, (pen.colour >= 0 && !extend) ? pen.colour : -1, in.locked, &w);
+            const int a2 = FirstFreeColour(d, (pen.colour >= 0 && !extend) ? pen.colour : -1, in.locked, &w, in.independent);
             if (a2 < 0) PenNote(pen, w, pi.now);
             else {
                 std::vector<PlantPoint> line;
@@ -2222,7 +2229,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
                 if (!o.ok) PenNote(pen, o.why, pi.now);
                 else {
                     char t[96]; snprintf(t, sizeof t, "%.1f m %s of %s", pen.offsetM, sign > 0 ? "left" : "right", d.f[fi].name.c_str());
-                    emit(a2, true, o.pts, PlantLabel(a2, true, o.pts.size()), t);
+                    emit(a2, true, o.pts, PlantLabel(a2, true, o.pts.size(), false, in.independent), t);
                     return;
                 }
             }
@@ -2299,7 +2306,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     if (pi.shift && road && pen.draft.empty() && in.design) {     // Shift+click on a road: a point put on its segment
         double best = pi.reach; int bf = -1; OnLine bo;
         for (size_t fi = 0; fi < d.f.size(); fi++) {
-            if (d.f[fi].pad || d.f[fi].area < 0 || (((in.locked | st.mapHide) >> d.f[fi].area) & 1)) continue;   // locked, or hidden on the map
+            if (d.f[fi].pad || d.f[fi].area < 0 || (slots::NativeFlag(in.locked, d.f[fi].area) || st.mapHide.Has(d.f[fi].area))) continue;   // locked, or hidden on the map
             const auto line = RoadLine(d.f[fi]);
             const OnLine o = NearestOnLine(line, pi.cx, pi.cz);
             if (o.seg >= 0 && o.dist < best) { best = o.dist; bf = int(fi); bo = o; }
@@ -2455,7 +2462,7 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     const bool canEditSel = !chosen.empty() && !lockedSel;
     const stake::Feature* pf = hasSel ? &in.design->f[selFeature] : nullptr;
     const bool isRoad = single && pf && !pf->pad && pf->area >= 0 && !lockedSel;
-    const bool isManual = isRoad && ((in.manualPaths >> pf->area) & 1);
+    const bool isManual = isRoad && (slots::NativeFlag(in.manualPaths, pf->area));
     const bool canSnapEdge = single && pf && (pf->pad || (!pf->unlinked && !pf->closed && (selPoint == 0 || selPoint + 1 == pf->pts.size())));
     const bool canRamp = hasSel && pf && !pf->pad && !pf->unlinked && !lockedSel;
     char tt[240];
@@ -2555,7 +2562,7 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
 }
 
 // #35: Dropdown colour picker for NEW ROAD / NEW PAD (matches Add to: dropdown style)
-inline void DrawPenColourDropdown(const MapInput& in, Pen& pen, const Group grp[8], unsigned locked, float full, float* used) {
+inline void DrawPenColourDropdown(const MapInput& in, Pen& pen, std::map<int,Group>& grp, const std::vector<int>& destinations, unsigned locked, float full, float* used) {
     using namespace paper;
     const float k = S();
     const bool road = pen.kind == 1;
@@ -2566,7 +2573,7 @@ inline void DrawPenColourDropdown(const MapInput& in, Pen& pen, const Group grp[
     } else if (pen.target.area >= 0) {
         snprintf(lab, sizeof lab, in.independent ? "Element: %s%s  v##pc" : "Colour: %s%s  v##pc", SlotLabel(in, pen.colour).c_str(), pen.target.extend ? " (continue)" : "");
     } else {
-        snprintf(lab, sizeof lab, in.independent ? "Element: %s (no)  v##pc" : "Colour: %s (no)  v##pc", SlotLabel(in, std::clamp(pen.colour, 0, 7)).c_str());
+        snprintf(lab, sizeof lab, in.independent ? "Element: %s (no)  v##pc" : "Colour: %s (no)  v##pc", SlotLabel(in, pen.colour).c_str());
     }
     const bool openCol = Tool(lab, pen.colour >= 0, full, used, "Colour: Yellow (continue)  v");
     if (ToolBack()) pen.colour = -1;                               // right-click resets quickly to Auto
@@ -2575,7 +2582,7 @@ inline void DrawPenColourDropdown(const MapInput& in, Pen& pen, const Group grp[
         in.independent ? "Auto uses a free S&D slot. Choose an existing road to continue it." :
         "Pick the colour for the new feature from the dropdown (Auto takes the first free colour; right-click resets to Auto). "
         "Picking an existing open road colour continues that road from its last stick.");
-    const int barCol = pen.colour >= 0 ? std::clamp(pen.colour, 0, 7) : pen.target.area;
+    const int barCol = pen.colour >= 0 ? pen.colour : pen.target.area;
     if (barCol >= 0) {
         const ImU32 c = SlotColour(in, barCol);
         ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(r0.x + 3 * k, r1.y - 5 * k), ImVec2(r1.x - 3 * k, r1.y - 2 * k), c);
@@ -2594,14 +2601,14 @@ inline void DrawPenColourDropdown(const MapInput& in, Pen& pen, const Group grp[
         Font f(fLabel, kLabel);
         const float rowW = 310 * k, sw = 18 * k;
         char row[112];
-        if (pen.colour < 0 && pen.target.area >= 0) snprintf(row, sizeof row, "Auto  (first free: %s)##pcr_auto", SlotLabel(in, pen.target.area).c_str());
-        else snprintf(row, sizeof row, in.independent ? "Auto  (first free slot)##pcr_auto" : "Auto  (first free colour)##pcr_auto");
+        if (!in.independent && pen.colour < 0 && pen.target.area >= 0) snprintf(row, sizeof row, "Auto  (first free: %s)##pcr_auto", SlotLabel(in, pen.target.area).c_str());
+        else snprintf(row, sizeof row, in.independent ? "Auto  (new element)##pcr_auto" : "Auto  (first free colour)##pcr_auto");
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
         if (ImGui::Selectable(row, pen.colour < 0, 0, ImVec2(rowW, 0))) pen.colour = -1;
-        for (int i = 0; i < 8; i++) {
-            const bool lk = (locked >> i) & 1;
+        for (int i : destinations) {
+            const bool lk = slots::NativeFlag(locked, i);
             if (lk) snprintf(row, sizeof row, "%-7s  LOCKED##pcr%d", SlotLabel(in, i).c_str(), i);
-            else if (!grp[i].sticks) snprintf(row, sizeof row, "%-7s  empty##pcr%d", SlotLabel(in, i).c_str(), i);
+            else if (!grp[i].sticks) snprintf(row, sizeof row, in.independent ? "%-7s  element##pcr%d" : "%-7s  empty##pcr%d", SlotLabel(in, i).c_str(), i);
             else if (road && grp[i].roads && !grp[i].pads) snprintf(row, sizeof row, in.independent ? "%-7s  road, %d point%s (continue)##pcr%d" : "%-7s  road, %d stick%s (continue)##pcr%d", SlotLabel(in, i).c_str(), grp[i].sticks, grp[i].sticks == 1 ? "" : "s", i);
             else snprintf(row, sizeof row, in.independent ? "%-7s  %s, %d point%s (in use)##pcr%d" : "%-7s  %s, %d stick%s (in use)##pcr%d", SlotLabel(in, i).c_str(), KindOf(grp[i]), grp[i].sticks, grp[i].sticks == 1 ? "" : "s", i);
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
@@ -2703,7 +2710,8 @@ inline void ForkTools(MapState& st, const MapInput& in, size_t fi, size_t pi, fl
         independent::ForkRef ref;
         if (!independent::ResolveFork(*in.project,link,ref) || (fi != ref.main && fi != ref.branch)) continue;
         const int main = in.design->f[ref.main].area, branch = in.design->f[ref.branch].area;
-        const double length = in.forkLength[branch];
+        const auto fitted = in.forkLength.find(branch);
+        const double length = fitted == in.forkLength.end() ? 0 : fitted->second;
         char label[90];
         snprintf(label,sizeof label,"%s to %s   %.1f m%s",SlotLabel(in, branch).c_str(),SlotLabel(in, main).c_str(),
                  length, length <= 0 ? " (unavailable)" : link.length ? "" : " (auto)");
@@ -2779,7 +2787,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     StickRef selRef;
     if (hasSel) selRef = {in.design->f[selFeature].area, in.design->f[selFeature].pts[selPoint].id};
     if (in.design) selection::Prune(st.multi, *in.design); else st.multi.clear();
-    if (in.locked) st.multi.erase(std::remove_if(st.multi.begin(), st.multi.end(), [&](const StickRef& r) { return (in.locked >> r.area) & 1; }), st.multi.end());
+    if (in.locked) st.multi.erase(std::remove_if(st.multi.begin(), st.multi.end(), [&](const StickRef& r) { return slots::NativeFlag(in.locked, r.area); }), st.multi.end());
     if (st.multi.size() < 2 || (hasSel && !selection::Has(st.multi, selRef))) st.multi.clear();
     const bool many = st.multi.size() >= 2;
     std::vector<StickRef> chosen;                        // what the panel and the batch buttons act on
@@ -2806,11 +2814,40 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         rvRoad = &in.design->f[selFeature]; rv = ramp::MakeWhole(rvRoad->pts); rvWhole = true;   // armed with no marks: the whole road
     }
     const bool rampBig = rv.ok && rv.maxMove > ramp::kConfirmMove;
-    auto mapOff = [&](int area) { return area >= 0 && area < 8 && ((st.mapHide >> area) & 1); };   // hidden on the map (design manager)
-    Group grp[8];
+    auto mapOff = [&](int area) { return st.mapHide.Has(area); };   // hidden on the map (design manager)
+    // A display slot may be sparse, even after all other elements are deleted.
+    // Only materialize the rows that exist plus available placement destinations.
+    std::map<int,Group> grp;
+    std::vector<int> destinations;
+    if (!in.independent) for (int i = 0; i < 8; ++i) destinations.push_back(i);
+    std::map<int,const char*> labels;
+    if (in.independent && in.project) {
+        for (const auto& f : in.project->features) labels[f.area] = f.name.c_str();
+    } else {
+        for (int i = 0; i < 8; ++i) labels[i] = in.names[i];
+    }
+    auto nameFor = [&](int slot) {
+        auto it = labels.find(slot);
+        return it != labels.end() && it->second ? it->second : "";
+    };
     int totalSticks = 0;
     if (in.design) for (auto& ft : in.design->f)
-        if (ft.area >= 0 && ft.area < 8 && !ft.pts.empty()) { Group& g = grp[ft.area]; g.sticks += int(ft.pts.size()); totalSticks += int(ft.pts.size()); (ft.pad ? g.pads : g.roads)++; }
+        if (ft.area >= 0 && (ft.area < 8 || in.independent) && !ft.pts.empty()) { Group& g = grp[ft.area]; g.sticks += int(ft.pts.size()); totalSticks += int(ft.pts.size()); (ft.pad ? g.pads : g.roads)++; }
+    if (in.independent && in.design) {
+        for (const auto& f : in.design->f) destinations.push_back(f.area);
+        const int freeSlot = dtools::FirstFreeColour(*in.design,-1,0,nullptr,true);
+        if (freeSlot >= 0) destinations.insert(destinations.begin(), freeSlot);
+    }
+    for (int slot : destinations) grp.try_emplace(slot);
+    std::vector<int> visibleRows;
+    if (in.independent && in.design) {
+        for (const auto& f : in.design->f) if (!f.pts.empty()) visibleRows.push_back(f.area);
+    } else {
+        for (int i : destinations) if (LegendShows(grp[i], slots::NativeFlag(in.locked,i), *nameFor(i))) visibleRows.push_back(i);
+    }
+    constexpr int pageSize = MapState::legendPageSize;
+    const int pages = std::max(1, (int(visibleRows.size()) + pageSize - 1) / pageSize);
+    st.legendPage = std::clamp(st.legendPage, 0, pages - 1);
     st.legendTotal = totalSticks;
     LastTipRect() = ImVec4{};
     auto stickEvent = [&](MapEvent::Kind kind, size_t i) {      // about stick i, where it is now
@@ -2975,6 +3012,50 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             ImGui::EndDisabled();
             Tip("Edit sticks, draw a road or pad, or mark a ramp. Finish or cancel an unfinished drawing first.");
             ToolSep(&used);
+            if (in.independent && in.design && BeginToolMenu("Elements  v###elements", "##elements_list", false, full, &used, menuW)) {
+                const float width = std::max(menuW, 320 * k);
+                if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+                ImGui::SetNextItemWidth(width);
+                ImGui::InputTextWithHint("##findElement", "Search by ID, name, road or pad", st.elementSearch, sizeof st.elementSearch);
+                if (ImGui::BeginChild("##elementRows", ImVec2(width, 245 * k))) {
+                    size_t base = 0;
+                    int row = 0, matches = 0;
+                    for (const auto& f : in.design->f) {
+                        if (f.pts.empty()) continue;
+                        const size_t first = base;
+                        base += f.pts.size();
+                        const int page = row++ / pageSize;
+                        const std::string title = *nameFor(f.area)
+                            ? f.name + (f.shapedPad ? "   Baked pad" : f.pad ? "   Pad" : "   Road") : f.name;
+                        const char* query = st.elementSearch;
+                        if (*query && std::search(title.begin(), title.end(), query, query + std::strlen(query),
+                            [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); }) == title.end()) continue;
+                        ++matches;
+                        ImGui::PushID(f.area);
+                        const ImVec2 at = ImGui::GetCursorScreenPos();
+                        const float h = ImGui::GetTextLineHeight();
+                        const bool pick = ImGui::Selectable("##element", first <= in.selected && in.selected < base, 0, ImVec2(0, h));
+                        auto* list = ImGui::GetWindowDrawList();
+                        list->AddCircleFilled(ImVec2(at.x + 6*k, at.y + h/2), 5*k, ProjectColour(f.area));
+                        list->AddText(ImVec2(at.x + 18*k, at.y), mapOff(f.area) ? kMuted : kInk, title.c_str());
+                        ImGui::PopID();
+                        if (!pick) continue;
+                        st.mapHide.Set(f.area, false);
+                        st.legendPage = page;
+                        st.legendFolded = false;
+                        st.addColour = f.shapedPad ? kAddNone : f.area;
+                        if (f.shapedPad) st.placeStick = false;
+                        st.multi.clear();
+                        st.RememberView();
+                        st.cx = f.pts.front().x; st.cz = f.pts.front().z; st.follow = false;
+                        stickEvent(MapEvent::Select, first);
+                        ImGui::CloseCurrentPopup();
+                    }
+                    if (!matches) Dim(visibleRows.empty() ? "Draw a road or pad to get started." : "No matching elements.");
+                }
+                ImGui::EndChild();
+                EndToolMenu();
+            }
             if (BarTool("Profile##profile", st.profileOpen, full, &used)) { st.profileOpen = !st.profileOpen; st.profileDragging = false; }
             if (!st.profileOpen) Tip("Show the selected road profile and edit stick heights.");
             if (BarTool("Check design##chk", st.checkOpen, full, &used)) st.checkOpen = !st.checkOpen;
@@ -2992,13 +3073,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 // #31: Stake quantities per colour and total
                 {
                     ImGui::Dummy(ImVec2(1, 2 * k));
-                    { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "STAKE QUANTITIES"); }
+                    { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), in.independent ? "POINT QUANTITIES" : "STAKE QUANTITIES"); }
                     if (totalSticks == 0) {
-                        Dim("No stakes placed.");
+                        Dim(in.independent ? "No S&D points placed." : "No stakes placed.");
                     } else {
                         Font f(fMonoBold, kSmall);
                         const float sw = 10 * k;
-                        for (int i = 0; i < 8; i++) {
+                        for (int i : destinations) {
                             if (!grp[i].sticks) continue;
                             const ImVec2 p = ImGui::GetCursorScreenPos();
                             const ImU32 c = SlotColour(in, i);
@@ -3006,7 +3087,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(p.x, cy - 4.5f * k), ImVec2(p.x + sw, cy + 4.5f * k), c);
                             ImGui::GetWindowDrawList()->AddRect(ImVec2(p.x, cy - 4.5f * k), ImVec2(p.x + sw, cy + 4.5f * k), kInk);
                             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
-                            const std::string title = design_names::Title(SlotLabel(in, i).c_str(), in.names[i] ? in.names[i] : "");
+                            const std::string title = design_names::Title(SlotLabel(in, i).c_str(), nameFor(i));
                             ImGui::Text("%s (%s): %d", title.c_str(), KindOf(grp[i]), grp[i].sticks);
                         }
                         ImGui::Text(in.independent ? "Total: %d point%s" : "Total: %d stake%s", totalSticks, totalSticks == 1 ? "" : "s");
@@ -3129,7 +3210,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (st.edit) {
                 used = 0;
                 // Place stick tool (Option A): left-click on open ground places a stick of the chosen colour; right-click or Ctrl+D exits.
-                st.addColour = std::clamp(st.addColour, kAddNone, 7);
+                if (st.addColour < kAddNone || (st.addColour >= 0 && !grp.contains(st.addColour))) st.addColour = kAddSel;
                 const int selArea0 = hasSel ? in.design->f[selFeature].area : -1;
                 if (BarTool(in.independent ? "Place point##placestk" : "Place stick##placestk", st.placeStick, full, &used)) {
                     st.placeStick = !st.placeStick;
@@ -3164,11 +3245,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                   {                                            // scope: the font must pop before EndPopup
                     Font f(fLabel, kLabel);
                     const float rowW = 300 * k, sw = 18 * k;
-                    for (int i = kAddNone; i < 8; i++) {
+                    std::vector<int> choices{kAddNone,kAddSel};
+                    choices.insert(choices.end(), destinations.begin(), destinations.end());
+                    for (int i : choices) {
                         char row[96];
                         if (i == kAddNone) snprintf(row, sizeof row, "None  (placement off)##rnone");
                         else if (i < 0) snprintf(row, sizeof row, "As selected%s%s##r", selArea0 >= 0 ? ": " : "", selArea0 >= 0 ? SlotLabel(in, selArea0).c_str() : "");
-                        else if (!grp[i].sticks) snprintf(row, sizeof row, "%-7s  empty: new pad or road##r%d", SlotLabel(in, i).c_str(), i);
+                        else if (!grp[i].sticks) snprintf(row, sizeof row, in.independent ? "%s pad or road##r%d" : "%-7s  empty: new pad or road##r%d", SlotLabel(in, i).c_str(), i);
                         else snprintf(row, sizeof row, in.independent ? "%-7s  %s, %d point%s##r%d" : "%-7s  %s, %d stick%s##r%d", SlotLabel(in, i).c_str(), KindOf(grp[i]), grp[i].sticks, grp[i].sticks == 1 ? "" : "s", i);
                         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
                         if (ImGui::Selectable(row, st.addColour == i, 0, ImVec2(rowW, 0))) {
@@ -3304,7 +3387,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (BeginToolMenu("More  v###mmore", "##m_more", false, full, &used, menuW)) {
                     const float full = menuW; float used = 0;
                     const bool selIsRoad = hasSel && !in.design->f[selFeature].pad && in.design->f[selFeature].area >= 0 &&
-                                           !((in.locked >> in.design->f[selFeature].area) & 1);
+                                           !(slots::NativeFlag(in.locked, in.design->f[selFeature].area));
                     if (selIsRoad && in.independent) {
                         if (Tool("Bake bank##sprb", false, full, &used)) st.events.push_back(MapEvent{MapEvent::BakeBank});
                         Tip("Create an S&D pad along the selected road in a free colour.");
@@ -3332,9 +3415,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     {                                              // every stick of the selected colour: press twice
                         static const char* const lab[8] = {"Clear red##clr", "Clear blue##clr", "Clear yellow##clr", "Clear green##clr",
                                                            "Clear black##clr", "Clear purple##clr", "Clear pink##clr", "Clear cyan##clr"};
-                        const bool can = selArea >= 0 && selArea < 8 && grp[selArea].sticks > 0, armed = can && st.clearArm == selArea;
+                        const bool can = selArea >= 0 && grp.contains(selArea) && grp[selArea].sticks > 0, armed = can && st.clearArm == selArea;
                         ImGui::BeginDisabled(!can);
-                        const bool hit = Tool(armed ? "Sure? click again##clr" : can ? lab[selArea] : "Clear colour##clr", armed, full, &used, "Sure? click again");
+                        const auto clearLabel = in.independent ? (can ? "Clear " + SlotLabel(in,selArea) + "##clr" : "Clear element##clr")
+                            : std::string(can ? lab[selArea] : "Clear colour##clr");
+                        const bool hit = Tool(armed ? "Sure? click again##clr" : clearLabel.c_str(), armed, full, &used, "Sure? click again");
                         ImGui::EndDisabled();
                         Tip("Remove every stick of the active colour (ADD TO, or the selected stick's). Click twice within 3 s. Ctrl+Z undoes.");
                         if (can && hit) {
@@ -3370,7 +3455,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ToolGroup(pen.kind == 1 ? "ROAD" : "PAD", full, &used, true);
                     char lab[96];
                     const bool road = pen.kind == 1;
-                    DrawPenColourDropdown(in, pen, grp, in.locked, full, &used);
+                    DrawPenColourDropdown(in, pen, grp, destinations, in.locked, full, &used);
                     if (road) {
                         if (Tool("Snap##psn", pen.snap, full, &used)) pen.snap = !pen.snap;
                         Tip("Automatic snapping on or off. Holding Alt turns it off for one click.");
@@ -3582,21 +3667,21 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     bool selected=selRef == ref; double y=(st.profileDragging && st.profileDragRef == ref)?st.profileDragY:q.height;
                     ImVec2 pos=px(q.chain,y); dl->AddCircleFilled(pos, selected?6*k:4*k, selected?IM_COL32(20,65,160,255):IM_COL32(30,105,210,255));
                     if (i+1<road->sticks.size() && i<road->grades.size()) { char label[32]; snprintf(label,sizeof label,"%+.1f%%",road->grades[i]); ImVec2 mid=px((q.chain+road->sticks[i+1].chain)*0.5,(q.height+road->sticks[i+1].height)*0.5); dl->AddText(ImVec2(mid.x,mid.y-16*k),IM_COL32(40,55,80,255),label); }
-                    if (ImGui::IsItemHovered() && ImGui::IsMouseClicked(0) && std::hypot(io.MousePos.x-pos.x,io.MousePos.y-pos.y)<=9*k && !((in.locked>>in.profileArea)&1)) {
+                    if (ImGui::IsItemHovered() && ImGui::IsMouseClicked(0) && std::hypot(io.MousePos.x-pos.x,io.MousePos.y-pos.y)<=9*k && !(slots::NativeFlag(in.locked, in.profileArea))) {
                         size_t index=stakeOf(ref); if (index!=size_t(-1)) { st.multi.clear(); stickEvent(MapEvent::Select,index); st.events.back().refs={ref}; }
                         st.profileDragging=true; st.profileMoved=false; st.profileDragRef=ref; st.profileStartY=q.height; st.profileDragY=q.height; st.profileMouseY=io.MousePos.y; st.profileScaleY=float((hi-lo)/(b.y-a.y));
                         break;
                     }
                 }
                 if (st.profileDragging) {
-                    if (st.profileDragRef.area != in.profileArea || ((in.locked>>in.profileArea)&1)) st.profileDragging=false;
+                    if (st.profileDragRef.area != in.profileArea || (slots::NativeFlag(in.locked, in.profileArea))) st.profileDragging=false;
                     else { float dy=io.MousePos.y-st.profileMouseY; if (std::fabs(dy)>3*k) st.profileMoved=true; st.profileDragY=st.profileStartY-dy*st.profileScaleY;
                         if (ImGui::IsMouseReleased(0)) { if (st.profileMoved) { MapEvent e{MapEvent::SetHeight}; e.refs={st.profileDragRef}; e.y=st.profileDragY; st.events.push_back(e); } st.profileDragging=false; }
                     }
                 }
                 char axis[80]; snprintf(axis,sizeof axis,"%.1f m to %.1f m elevation   |   0 to %.1f m chainage",lo,hi,road->samples.back().chain); ImGui::TextUnformatted(axis);
                 for (const auto& q : road->sticks) if (selRef == StickRef{in.profileArea,q.id}) {
-                    ImGui::BeginDisabled((in.locked>>in.profileArea)&1);
+                    ImGui::BeginDisabled(slots::NativeFlag(in.locked, in.profileArea));
                     auto set = [&](double y) { MapEvent e{MapEvent::SetHeight}; e.refs={selRef}; e.y=y; st.events.push_back(e); };
                     if (ImGui::Button("-##profileHeight")) set(q.height-std::max(0.02,in.editStep)); ImGui::SameLine();
                     if (ImGui::Button("+##profileHeight")) set(q.height+std::max(0.02,in.editStep)); ImGui::SameLine();
@@ -3630,7 +3715,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         ImGui::PopID();
                         if (!pick || !in.design) continue;
                         auto found = selection::Resolve(*in.design, f.refs);            // those still in the design
-                        found.erase(std::remove_if(found.begin(), found.end(), [&](const auto& q) { return ((in.locked >> (q.ref.area & 7)) & 1) != 0; }), found.end());   // not a locked colour's (R2 #18)
+                        found.erase(std::remove_if(found.begin(), found.end(), [&](const auto& q) { return (slots::NativeFlag(in.locked,q.ref.area)) != 0; }), found.end());   // not a locked colour's (R2 #18)
                         if (found.empty()) continue;
                         std::vector<StickRef> refs; double sx = 0, sz = 0;
                         for (const auto& q : found) { refs.push_back(q.ref); sx += q.x; sz += q.z; }
@@ -4019,7 +4104,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         } else {
             st.bankResize = 0;
         }
-        if (hov && !onBank && !st.bankResize && io.MouseWheel != 0 && st.vehicle && io.KeyCtrl) {   // VEHICLE: Ctrl+wheel turns it, 15 degrees a notch
+        const auto& bounds = st.legendBounds;
+        if (hov && pages > 1 && !st.legendFolded && io.MouseWheel != 0 &&
+            mouse.x >= bounds.x && mouse.x < bounds.z && mouse.y >= bounds.y && mouse.y < bounds.w) {
+            st.legendPage = (st.legendPage + (io.MouseWheel < 0 ? 1 : pages - 1)) % pages;
+            st.legend.clear();
+        } else if (hov && !onBank && !st.bankResize && io.MouseWheel != 0 && st.vehicle && io.KeyCtrl) {   // VEHICLE: Ctrl+wheel turns it, 15 degrees a notch
             const double base = std::isfinite(st.vAngle) ? st.vAngle : st.vShown;
             st.vAngle = std::remainder(base + double(io.MouseWheel) * turn::kPi / 12, 2 * turn::kPi);
         } else if (hov && !onBank && !st.bankResize && io.MouseWheel != 0) {            // zoom about the cursor
@@ -4121,8 +4211,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         };
         // ---- a legend row under the mouse: a click shows / hides that colour in the world overlay
         int legendRow = -1;
-        if (hov) for (int i = 0; i < 8; i++) {
-            const ImVec4& r = st.legend[i];
+        if (hov) for (const auto& [i,r] : st.legend) {
+            if (!grp.contains(i)) continue;
             if (r.z > r.x && mouse.x >= r.x && mouse.x < r.z && mouse.y >= r.y && mouse.y < r.w) legendRow = i;
         }
         const ImVec4& lh0 = st.legendHead;                // the legend's header: a click folds / opens the list
@@ -4134,9 +4224,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
         if (legendRow >= 0) {
             const bool onBox = mouse.x < st.legendBox;  // the swatch: show / hide; the name: the active colour
-            const bool lk = (in.locked >> legendRow) & 1;
+            const bool lk = slots::NativeFlag(in.locked, legendRow);
             char tt[360];
-            if (onBox) snprintf(tt, sizeof tt, "Click: %s %s in the world overlay (Ctrl+O)", (in.worldHide >> legendRow) & 1 ? "show" : "hide", SlotLabel(in, legendRow).c_str());
+            if (onBox) snprintf(tt, sizeof tt, "Click: %s %s in the world overlay (Ctrl+O)", in.worldHide.Has(legendRow) ? "show" : "hide", SlotLabel(in, legendRow).c_str());
             else if (in.independent) snprintf(tt, sizeof tt, "Click to select %s. Double-click to zoom. Right-click to rename or hide this element.", SlotLabel(in, legendRow).c_str());
             else snprintf(tt, sizeof tt, "Click: make %s the active colour (EDIT: right-click adds to it, CLEAR removes it); double-click zooms to it. The box on the left shows / hides it in the world. Right-click the name: its menu (rename, select all, zoom, hide on the map, %s).", SlotLabel(in, legendRow).c_str(),
                           lk ? "unlock: LOCKED, the map, the keys and New Road leave it alone" : "lock: no edits until unlocked");
@@ -4197,9 +4287,30 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (pin.rclick && pin.cursor) rCancelled = true;     // it ended the tool: nothing else takes this right-click
         }
         if (released && hover >= 0 && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0] <= 16 * k * k && !st.box.on) {
+            // Resolve a stack only on click release. Pressing and dragging must
+            // keep the selected point, even when it is underneath another one.
+            if (in.independent && hasSel && size_t(hover) == in.selected && !many &&
+                !st.placeStick && !st.moveAll && !st.all.on && !st.drag.dead &&
+                !io.KeyCtrl && !io.KeyShift && !io.KeyAlt && !io.KeySuper && !io.MouseDown[1] && !io.MouseDown[2]) {
+                const auto& selected = in.design->f[selFeature].pts[selPoint];
+                int first = -1, next = -1, idx = 0;
+                for (const auto& ft : in.design->f) {
+                    if (mapOff(ft.area)) { idx += int(ft.pts.size()); continue; }
+                    for (const auto& q : ft.pts) {
+                        // Compare plan positions, never screen pixels or heights.
+                        if (q.x == selected.x && q.z == selected.z) {
+                            if (first < 0) first = idx;
+                            if (idx > hover) { next = idx; break; }
+                        }
+                        ++idx;
+                    }
+                    if (next >= 0) break;
+                }
+                if (first >= 0) hover = next >= 0 ? next : first;
+            }
             clicked = hover;
             StickRef hr; selection::RefAt(*in.design, size_t(hover), &hr);
-            const bool lockedHit = hr.Ok() && ((in.locked >> hr.area) & 1);
+            const bool lockedHit = hr.Ok() && (slots::NativeFlag(in.locked, hr.area));
             size_t fi = 0, pi = 0;
             if (!in.independent && io.KeyCtrl && io.KeyShift) { // Ctrl+Shift+click on a road stick: RAMP FROM, then TO
                 if (lockedHit) { /* a locked colour: not selected, not marked (R2 #6) */ }
@@ -4342,7 +4453,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 st.drag.on = true; st.drag.name = ft.name; st.drag.id = q.id; st.drag.x = q.x; st.drag.z = q.z;
                 st.drag.offX = q.x - P.X(mouse.x); st.drag.offZ = q.z - P.Z(mouse.y);
                 st.drag.many = many && selection::Has(st.multi, {ft.area, q.id});      // a stick of the selection: all of it moves
-                if (ft.area >= 0 && ((in.locked >> ft.area) & 1)) st.drag = StickDrag();   // a locked colour does not move
+                if (ft.area >= 0 && (slots::NativeFlag(in.locked, ft.area))) st.drag = StickDrag();   // a locked colour does not move
             }
         }
         int held = -1;                                      // the stick shown moving, and where to
@@ -4401,7 +4512,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             StickRef cr; selection::RefAt(*in.design, size_t(hover), &cr);
             if (cr.Ok()) {                                 // a locked colour's stick: the menu has Unlock only, and selects nothing (R2 #5)
                 st.ctx = cr; st.ctxAt = mouse; ImGui::OpenPopup("##stickctx");
-                if (!((in.locked >> cr.area) & 1) && !(many && selection::Has(st.multi, cr))) { st.multi.clear(); stickEvent(MapEvent::Select, size_t(hover)); }   // it selects the stick, as a click does
+                if (!(slots::NativeFlag(in.locked, cr.area)) && !(many && selection::Has(st.multi, cr))) { st.multi.clear(); stickEvent(MapEvent::Select, size_t(hover)); }   // it selects the stick, as a click does
             }
         }
         if (rclick && st.vehicle && io.KeyCtrl) st.vAngle = std::numeric_limits<double>::quiet_NaN();
@@ -4423,7 +4534,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 double best = hitR;
                 for (size_t fi = 0; fi < in.design->f.size(); fi++) {
                     const auto& f = in.design->f[fi];
-                    if (f.pad || f.unlinked || f.area < 0 || f.area >= 8 || (st.mapHide >> f.area & 1)) continue;
+                    if (f.pad || f.unlinked || f.area < 0 || (!in.independent && f.area >= 8) || st.mapHide.Has(f.area)) continue;
                     const auto hit = dtools::NearestOnLine(dtools::RoadLine(f), x, z);
                     if (hit.seg >= 0 && hit.dist < guardR) nearRoadOrStick = true;
                     double effDist = hit.seg >= 0 ? hit.dist : 1e300;
@@ -4448,7 +4559,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 if (!nearRoadOrStick) {
                     for (const auto& f : in.design->f) {
-                        if (f.area >= 0 && (st.mapHide >> f.area & 1)) continue;
+                        if (f.area >= 0 && st.mapHide.Has(f.area)) continue;
                         for (const auto& q : f.pts)
                             if (std::hypot(x - q.x, z - q.z) < guardR) { nearRoadOrStick = true; break; }
                         if (nearRoadOrStick) break;
@@ -4834,7 +4945,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     for (size_t i = 0; i < ft.pts.size(); i++, idx++) {
                         const bool sel = idx == in.selected, hot = int(idx) == hover;
                         const bool inMany = many && selection::Has(st.multi, {ft.area, ft.pts[i].id});   // part of a multiple selection
-                        const bool locked = ft.area >= 0 && ((in.locked >> ft.area) & 1);
+                        const bool locked = ft.area >= 0 && (slots::NativeFlag(in.locked, ft.area));
                         const ImVec2 s = P(ft.pts[i].x, ft.pts[i].z);
                         if (!Inside(s, a, b)) continue;
                         if (pass == 0) {
@@ -5038,15 +5149,17 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Font f(fMonoBold, kSmall);
             const float lh = std::floor(18 * k), sw = 11 * k;
             int rows = 0; float w = 0;
-            std::string t[8];
-            bool shows[8] = {};
+            std::map<int,std::string> t;
+            const int start = pageSize * st.legendPage;
+            const int end = std::min(start + pageSize, int(visibleRows.size()));
+            st.legend.clear();
+            st.legendBounds = {};
             st.legendLocked = 0;
-            for (int i = 0; i < 8; i++) {
-                st.legend[i] = ImVec4(0, 0, 0, 0);
-                const bool lk = (in.locked >> i) & 1;
-                const char* nm = in.names[i] && *in.names[i] ? in.names[i] : nullptr;
-                if (!(shows[i] = LegendShows(grp[i], lk, nm != nullptr))) continue;
-                t[i] = LegendLabel(i, grp[i], (in.worldHide >> i) & 1, lk, in.owners[i], nm, mapOff(i), ((in.manualPaths >> i) & 1) != 0, in.independent ? SlotLabel(in,i).c_str() : nullptr);
+            for (int row = start; row < end; ++row) {
+                const int i = visibleRows[row];
+                const bool lk = slots::NativeFlag(in.locked, i);
+                const char* nm = nameFor(i);
+                t[i] = LegendLabel(i, grp[i], in.worldHide.Has(i), lk, i >= 0 && i < 8 ? in.owners[i] : nullptr, nm, mapOff(i), (slots::NativeFlag(in.manualPaths, i)) != 0, in.independent ? SlotLabel(in,i).c_str() : nullptr);
                 w = std::max(w, ImGui::CalcTextSize(t[i].c_str()).x); rows++;
             }
             st.legendHead = ImVec4(0, 0, 0, 0);
@@ -5054,6 +5167,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 char head[64], totalLine[48];
                 snprintf(head, sizeof head, in.independent ? (st.legendFolded ? "S&D ELEMENTS (%d)  %d %s%s  +" : "S&D ELEMENTS  -") : (st.legendFolded ? "COLOURS (%d)  %d %s%s  +" : "COLOURS  -"), rows, totalSticks, in.independent ? "point" : "stake", totalSticks == 1 ? "" : "s");
                 snprintf(totalLine, sizeof totalLine, "Total  %d %s%s", totalSticks, in.independent ? "point" : "stake", totalSticks == 1 ? "" : "s");
+                if (pages > 1) {
+                    if (st.legendFolded) snprintf(head, sizeof head, "S&D ELEMENTS (%zu)  +", visibleRows.size());
+                    else snprintf(head, sizeof head, "S&D ELEMENTS  %d/%d  (wheel)", st.legendPage+1, pages);
+                }
                 const float hw = ImGui::CalcTextSize(head).x;
                 const float tw = ImGui::CalcTextSize(totalLine).x;
                 if (st.legendFolded) w = hw - sw - 6 * k;
@@ -5064,13 +5181,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 dl->AddRectFilled(o, e, IM_COL32(246, 236, 196, 235), 3);
                 dl->AddRect(o, e, Col(kInk, 0.6f), 3);
                 float y = o.y + 5 * k;
+                st.legendBounds = ImVec4(o.x, o.y, e.x, e.y);
                 st.legendHead = ImVec4(o.x, o.y, e.x, y + lh);
                 if (Inside(mouse, ImVec2(o.x, o.y), ImVec2(e.x, y + lh))) dl->AddRectFilled(ImVec2(o.x + 2 * k, y), ImVec2(e.x - 2 * k, y + lh), Col(kInk, 0.10f));
                 dl->AddText(ImVec2(o.x + 6 * k, y + 1 * k), kMuted, head);
                 y += lh;
                 if (!st.legendFolded) {
-                    for (int i = 0; i < 8; i++) if (shows[i]) {
-                        const bool off = (in.worldHide >> i) & 1, lk = (in.locked >> i) & 1;
+                    for (int row = start; row < end; ++row) {
+                        const int i = visibleRows[row];
+                        const bool off = in.worldHide.Has(i), lk = slots::NativeFlag(in.locked, i);
                         const ImU32 c = SlotColour(in, i);
                         st.legend[i] = ImVec4(o.x, y, e.x, y + lh); st.legendBox = o.x + sw + 9 * k;
                         if (st.addColour == i) dl->AddRect(ImVec2(o.x + 2 * k, y), ImVec2(e.x - 2 * k, y + lh), kInk, 2, 0, Px(1.5f));
@@ -5172,7 +5291,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         const float rowW = 250 * k;
                         char head[96];
                         if (inSel) snprintf(head, sizeof head, "%zu selected sticks", st.multi.size());
-                        else snprintf(head, sizeof head, "%s %d  (%s)", SlotLabel(in, cft.area & 7).c_str(), cq.n ? cq.n : int(cpi) + 1, cft.pad ? "pad" : "road");
+                        else snprintf(head, sizeof head, "%s %d  (%s)", SlotLabel(in, cft.area).c_str(), cq.n ? cq.n : int(cpi) + 1, cft.pad ? "pad" : "road");
                         Dim(head);
                         auto item = [&](const char* lab, bool on = true, bool keep = false) {
                             ImGui::BeginDisabled(!on);
@@ -5181,8 +5300,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             return h && on;
                         };
                         char lab[96];
-                        const bool locked = (in.locked >> (cft.area & 7)) & 1;
-                        snprintf(lab, sizeof lab, locked ? "Unlock %s##cxL" : "Lock %s (stops edits)##cxL", SlotLabel(in, cft.area & 7).c_str());
+                        const bool locked = slots::NativeFlag(in.locked,cft.area);
+                        snprintf(lab, sizeof lab, locked ? "Unlock %s##cxL" : "Lock %s (stops edits)##cxL", SlotLabel(in, cft.area).c_str());
                         if (!in.independent && item(lab)) { MapEvent e{MapEvent::LockColour}; e.area = cft.area; st.events.push_back(e); }
                         if (!locked) {   // locked: nothing else (no edit, no ramp, no select)
                         const bool road = !cft.pad && cq.id != 0;
@@ -5246,10 +5365,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 {                                          // scope: the font must pop before EndPopup
                     Font f(fLabel, kLabel);
                     const int ca = st.colMenu;
-                    if (ca < 0 || ca > 7) ImGui::CloseCurrentPopup();
+                    if (ca < 0 || !grp.contains(ca)) ImGui::CloseCurrentPopup();
                     else {
-                        const bool lk = (in.locked >> ca) & 1, off = mapOff(ca), wOff = (in.worldHide >> ca) & 1;
-                        const char* nm = in.names[ca] ? in.names[ca] : "";
+                        const bool lk = slots::NativeFlag(in.locked, ca), off = mapOff(ca), wOff = in.worldHide.Has(ca);
+                        const char* nm = nameFor(ca);
                         const float rowW = 250 * k;
                         std::vector<StickRef> all;               // the colour's sticks (the game's ids)
                         if (in.design) for (auto& ft : in.design->f) if (ft.area == ca) for (auto& q : ft.pts) if (q.id) all.push_back({ca, q.id});
@@ -5292,7 +5411,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         snprintf(lab, sizeof lab, "Zoom to %s##dmZ", SlotLabel(in, ca).c_str());
                         if (item(lab, !all.empty())) zoomTo(all);
                         if (item(off ? "Show on the map##dmM" : "Hide on the map##dmM")) {
-                            st.mapHide ^= 1u << ca;
+                            st.mapHide.Toggle(ca);
                             if (!off) {                          // now hidden: nothing of it stays selected or active
                                 st.multi.erase(std::remove_if(st.multi.begin(), st.multi.end(), [&](const StickRef& r) { return r.area == ca; }), st.multi.end());
                                 if (st.multi.size() == 1) { stickEvent(MapEvent::Select, stakeOf(st.multi[0])); st.multi.clear(); }
@@ -5310,7 +5429,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         snprintf(lab, sizeof lab, lk ? "Unlock %s##dmL" : "Lock %s (stops edits)##dmL", SlotLabel(in, ca).c_str());
                         if (!in.independent && item(lab)) { MapEvent e{MapEvent::LockColour}; e.area = ca; st.events.push_back(e); }
                         if (!in.independent && !lk && grp[ca].roads > 0) {
-                            const bool man = (in.manualPaths >> ca) & 1;
+                            const bool man = slots::NativeFlag(in.manualPaths, ca);
                             if (item(man ? "Reset to game auto-pathing##dmRP" : "Manual road pathing (branches / T-junctions)##dmRP")) {
                                 MapEvent e{MapEvent::PathMode}; e.area = ca; e.road = !man; st.events.push_back(e);
                             }
@@ -5332,7 +5451,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const float room = b.y - 12 * k - top;
             if (!found.empty() && room > 70 * k) {
                 bool lockedSel = false;
-                for (auto& f1 : found) if ((in.locked >> f1.ref.area) & 1) lockedSel = true;
+                for (auto& f1 : found) if (slots::NativeFlag(in.locked, f1.ref.area)) lockedSel = true;
                 const stake::Feature& pf = in.design->f[found[0].feature];
                 const stake::P& pq = pf.pts[found[0].point];
                 const bool single = found.size() == 1;
@@ -5410,7 +5529,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             if (place.prev) legRow("TO PREV", pf.pts[(found[0].point + np - 1) % np]);
                             if (place.next) legRow("TO NEXT", pf.pts[(found[0].point + 1) % np]);
                             if (!pf.pad && pf.area >= 0) {
-                                const bool man = (in.manualPaths >> pf.area) & 1;
+                                const bool man = slots::NativeFlag(in.manualPaths, pf.area);
                                 if (pf.unlinked) snprintf(v, sizeof v, "unlinked (auto-snap off)");
                                 else if (man) snprintf(v, sizeof v, "manual  chain %d%s", pf.chain + 1, pf.closed ? " (loop)" : "");
                                 else snprintf(v, sizeof v, "auto  (stick %zu of %zu)", place.num, place.of);
@@ -5838,7 +5957,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         const float footStartY = ImGui::GetCursorScreenPos().y;
         if (!st.focus) {
             bool lockedSelFoot = false;
-            for (auto& r : chosen) if (r.area >= 0 && ((in.locked >> r.area) & 1)) lockedSelFoot = true;
+            for (auto& r : chosen) if (r.area >= 0 && (slots::NativeFlag(in.locked, r.area))) lockedSelFoot = true;
             DrawBottomToolbar(st, in, hasSel, selFeature, selPoint, chosen, lockedSelFoot, size.x);
         } else {
             st.lastBottomBarH = 0;

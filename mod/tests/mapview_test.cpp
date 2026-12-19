@@ -1719,6 +1719,64 @@ static void TestPenPad() {
     CHECK(u.Button("Edit") && u.st.edit && u.st.pen.kind == 0);       // EDIT and the drawing tools do not run together
     }
 }
+static void TestIndependentPages() {
+    Rig r;
+    independent::Project project;
+    for (int i = 0; i < 9; ++i) {
+        auto& road = project.Create(i == 8 ? 65 : i, false);
+        road.pts = {{0, i * 10., 10, 1, project.nextId++}, {40, i * 10., 11, 2, project.nextId++}};
+    }
+    r.d = independent::Design(project);
+    r.in.independent = true;
+    r.in.project = &project;
+    r.Left();
+    CHECK(r.st.legend.size() == 8 && !r.st.legend.contains(65));
+    const double scale = r.st.ppm;
+    r.Move({r.st.legendHead.x + 8, r.st.legendHead.y + 5});
+    ImGui::GetIO().AddMouseWheelEvent(0, -1);
+    r.Frame(2);
+    CHECK(r.st.legendPage == 1 && r.st.ppm == scale && r.st.legend.size() == 1);
+    CHECK(r.st.legend.contains(65) && r.st.legendTotal == 18);
+    CHECK(mapview::SlotName(&r.d, 65) == "R09");
+    const auto row = r.st.legend.at(65);
+    r.Clear();
+    r.Click(0, {row.x + 8, (row.y + row.w)/2});
+    CHECK(r.Count(MapEvent::World) == 1 && r.log.back().area == 65);
+    r.st.mapHide.Toggle(65);
+    CHECK(!r.st.mapHide.Has(1) && r.st.mapHide.Has(65));
+    r.st.Reset();
+    CHECK(r.st.legendPage == 0 && !r.st.mapHide.Has(65));
+}
+
+static void TestIndependentOverlap() {
+    Rig r;
+    r.in.independent = true;
+    r.in.selected = size_t(-1);
+    r.d.f[1].pts[1].z = 0; // points 2 and 4 now line up in plan at different heights
+    r.d.f.push_back({"P03 Yard", true, {{40, 0, 12, 1, 6}}, 2});
+    r.d.f.push_back({"R04 Nearby", false, {{40.001, 0, 12, 1, 7}}, 3});
+    r.Left();
+    const auto p = r.Px(40, 0);
+    auto pick = [&](int index) {
+        r.Clear();
+        r.Click(0, p);
+        CHECK(r.hit == index && r.in.selected == size_t(index) && r.Count(MapEvent::Select) == 1);
+        CHECK(!r.Count(MapEvent::Move));
+    };
+    pick(2); pick(4); pick(5); pick(2); // wrap past the visually close but distinct point
+    r.st.edit = true;
+    r.st.mapHide = 1u << 1;
+    pick(5); pick(2);
+    r.st.mapHide = 0;
+    pick(4);
+    r.Shift(true); pick(4); r.Shift(false);
+    r.Clear();
+    r.Drag(0, p, r.Px(42, 8));
+    CHECK(r.Count(MapEvent::Move) == 1 && r.log.back().stake == 4 && !r.Count(MapEvent::Select));
+    r.in.independent = false;
+    pick(2); pick(2); // native selection still uses the first hit
+}
+
 static void TestIndependentSnaps() {
     for (const bool road : {false, true}) {
         Rig r; r.in.independent = true; StartPen(r, road ? "New road##pen1" : "New pad##pen2");
@@ -2805,7 +2863,7 @@ int main() {
     TestDmNames(); TestDmRename(); TestDmSelectAll(); TestDmZoom(); TestDmHide(); TestDmWorldLock(); 
     TestUndoRedo();
     TestRampPreview();
-    TestIndependentSnaps(); TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
+    TestIndependentPages(); TestIndependentOverlap(); TestIndependentSnaps(); TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
     TestLoopRoad();
     TestMapWindow(); TestLegendFold(); TestStatusBar();
     TestDashClip(); TestShareSteps(); TestOpacity(); TestBankResizeAndSurveyPanel(); TestEditNoneAndCancel(); TestManualHeightDisplay(); TestKeybindsPanel();

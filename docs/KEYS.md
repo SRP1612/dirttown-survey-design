@@ -53,7 +53,9 @@ setting name below; `none` turns a key off. In game, **Ctrl+K** shows a card wit
 
 **On-foot radial menu.** Set `radial mouse` to `3 button` (default), `5 button`, or `right mouse` in `survey_design.ini`. With `right mouse`, hold right-click to open and press Mouse3 to deselect. Use this preset if right-click is free in your Dirt Town controls.
 
-Hover Height, Radius, Bank or Grade break and scroll up or down to adjust one step per notch. After scrolling, releasing only closes the menu. For other actions, release over the wedge to use it once, or over the centre to cancel. **Place here** works on open ground and plants at your feet. S&D mode places project points in the active element. Legacy mode places game stakes.
+Hover Height, Radius, Bank or Grade break and scroll up or down to adjust one step per notch. After scrolling, releasing only closes the menu. For other actions, release over the wedge to use it once, or over the centre to cancel. **Place here** works on open ground and plants at your feet. S&D mode places project points in the active element. Legacy mode places game stakes. Press **Num-** on foot to clear both the S&D selection and placement destination. Use **Place here** again to open the picker. Scroll for more elements or choose **New** to start a road.
+
+In the S&D map, **Elements** searches IDs, names and types. Scroll over the legend to change pages. With placement off, click a shared position repeatedly to select each visible point.
 
 The editing keys (Numpad 8, 2, 5, *, /, 4, 6, Ctrl+Numpad 4, Ctrl+Z and Ctrl+Y) work on the game's sticks, with `stakeout from = sticks`.
 

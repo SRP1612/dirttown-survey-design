@@ -94,9 +94,8 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         f->name = design_names::Clean(e.name);
     } else if (e.kind == Event::BakeBank) {
         if (!opt.road) return fail("Select a road to bake");
-        int a = 0;
-        while (a < 8 && Group(p,a)) ++a;
-        if (a == 8) return fail("Bake needs a free S&D slot");
+        const int a = FirstFreeSlot(p);
+        if (a < 0) return fail("No free S&D slot");
         stake::Feature pad;
         if (!road_strip::Build(*opt.road, opt.width, &pad, &error)) return false;
         pad.area = a;
@@ -105,7 +104,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         selected = {a,pad.pts.front().id};
         p.features.push_back(std::move(pad));
     } else if (e.kind == Event::Add || e.kind == Event::PlantMany) {
-        if (area < 0 || area > 7) return fail("Choose an S&D element first");
+        if (area < 0) return fail("Choose an S&D element first");
         auto f = Group(p, area);
         if (!f) {
             f = &p.Create(area, !e.road);

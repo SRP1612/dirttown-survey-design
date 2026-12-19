@@ -577,7 +577,7 @@ static uintptr_t g_areas = 0;                               // the game's 8 stic
 static bool g_independent = false, g_projectLoaded = false;
 static independent::Editor g_editor;
 static std::string g_projectPath;
-static bool g_backupBeforeUpgrade = false;
+static unsigned g_projectVersion = 0;
 static std::shared_ptr<const trial::Run> g_trial;  // main thread, retained with tracking off
 static stake::Design g_design; static std::string g_designPath; static FILETIME g_designTime = {};
 static bool g_curves = true; static double g_curveSpacing = 5, g_curveR = 15;   // road alignments (settings)
@@ -645,7 +645,7 @@ static double BendWidth(size_t feature, const stake::P& point) {
 // a bend's key: the colour (or, for a design file, the feature) and the stick's id (or its place in the file, 1..;
 // not n, which runs along the road and would move a saved radius to another stick)
 static uint64_t BendKey(int area, size_t fi, const stake::P& q) {
-    uint64_t hi = area >= 0 ? uint64_t(area + 1) : uint64_t(1000 + fi);
+    uint64_t hi = area >= 0 ? uint64_t(area) + 1 : uint64_t(1000 + fi);
     return (hi << 32) | (q.id ? q.id : uint32_t(q.idx >= 0 ? q.idx + 1 : q.n));
 }
 // a bend's radius when not the default: the one chosen here, else a share file's (design file); 0 = the default
@@ -2289,17 +2289,19 @@ static bool StoreProject(const independent::Project& p, std::string& error) {
     job.path = g_projectPath;
     job.data = independent::Encode(p);
     if (job.data.empty()) { error = "Could not encode S&D points"; return false; }
-    // Preserve a loadable copy for the previous preview before the first v3 write.
-    if (g_backupBeforeUpgrade) {
+    // Keep a loadable copy for the old preview on the first upgrade this session.
+    const unsigned version = independent::ProjectVersion(p);
+    if (g_projectVersion && g_projectVersion < version) {
         const auto source = W(g_projectPath);
-        const auto backup = source + L".pre-v3-" + std::to_wstring(GetTickCount64()) + L".bak";
+        const auto backup = source + L".pre-v" + std::to_wstring(version) + L"-" + std::to_wstring(GetTickCount64()) + L".bak";
         if (!CopyFileW(source.c_str(), backup.c_str(), TRUE)) {
             error = LastErr("Cannot back up the previous S&D project");
             return false;
         }
-        g_backupBeforeUpgrade = false;
     }
-    return ExecIo(job, &error);
+    if (!ExecIo(job, &error)) return false;
+    g_projectVersion = std::max(g_projectVersion, version);
+    return true;
 }
 static bool MissingProject(const std::string& path) {
     if (GetFileAttributesW(W(path).c_str()) != INVALID_FILE_ATTRIBUTES) return false;
@@ -2325,7 +2327,7 @@ static bool LoadProject() {
             return false;
         }
     }
-    g_backupBeforeUpgrade = loadedVersion && loadedVersion < 3;
+    g_projectVersion = loadedVersion;
     g_editor.project = std::move(p);
     g_projectPath = path;
     g_projectLoaded = true;
@@ -2335,7 +2337,7 @@ static void CarryProject() {
     if (!g_projectLoaded) return;
     const auto path = SaveFile("_points.sdpoints");
     if (path == g_projectPath) return;
-    g_backupBeforeUpgrade = false; // Save As leaves the original file in place.
+    g_projectVersion = 0; // Save As leaves the original file in place.
     g_projectPath.clear();
     if (path.empty() || !MissingProject(path)) {
         Say("S&D points are session only. Save under a new name to avoid overwriting a project.");
@@ -3342,8 +3344,8 @@ static void SyncNames() {
     }
 }
 
-static unsigned g_projectHide = 0;
-static unsigned g_worldHide = 0;                          // colours hidden in the world overlay (the map's legend)
+static slots::Mask g_projectHide;
+static slots::Mask g_worldHide;                          // colours hidden in the world overlay (the map's legend)
 static bool g_worldDepth = true;                           // setting "world depth": depth-tested vs see-through
 static std::string g_worldDepthSetting;
 static bool g_keysCard = false;                            // the card of every key ("show keys")
@@ -3421,8 +3423,8 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
     for (const auto& old : g_design.f) {
         auto* current = independent::Group(g_editor.project, old.area);
         if (current && current->elementId == old.elementId) continue;
-        g_map.mapHide &= ~(1u << old.area);
-        g_worldHide &= ~(1u << old.area);
+        g_map.mapHide.Set(old.area, false);
+        g_worldHide.Set(old.area, false);
         if (g_map.addColour == old.area) {
             g_map.addColour = mapview::kAddSel;
             g_map.placeStick = false;
@@ -3430,6 +3432,9 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
     }
     g_design = independent::Design(g_editor.project);
     g_stake = independent::Index(g_design, selected);
+    size_t feature = 0, point = 0;
+    if (g_design.At(g_stake, &feature, &point))
+        g_map.legendPage = int(feature / mapview::MapState::legendPageSize);
     std::erase_if(g_map.multi, [](auto r) { return independent::Index(g_design, r) == kNoStake; });
     g_postAt = 0;
     g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volOrigWait = false;
@@ -4106,7 +4111,7 @@ static void ResetDesign() {
         g_follow = false;
     }
     g_projectHide = 0;
-    g_backupBeforeUpgrade = false;
+    g_projectVersion = 0;
     g_independent = g_projectLoaded = false;
     g_editor = {};
     g_projectPath.clear();
@@ -5057,7 +5062,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
     dl->ChannelsSplit(2); dl->ChannelsSetCurrent(0); g_lbl.clear(); g_lblOn = true;
     for (size_t fidx : order) {
         const auto& ft = g_design.f[fidx]; const size_t base = start[fidx];
-        if (ft.area >= 0 && ft.area < 8 && ((g_worldHide >> ft.area) & 1)) continue;   // hidden from the map's legend
+        if (g_worldHide.Has(ft.area)) continue;   // hidden from the map's legend
         const bool focus = g_detail == kFull || (g_detail == kFocus && fidx == selF);   // this colour gets all its text
         // focus: every other colour (all of them with nothing selected) is a faint line only - no names, rings,
         // curves, banks or pad triangles
@@ -5791,9 +5796,9 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         return;
     }
     if (e.kind == mapview::MapEvent::World) {
-        if (e.area < 0 || e.area > 7) return;
-        g_worldHide ^= 1u << e.area;
-        Say("World overlay: %s %s", g_independent ? mapview::SlotName(&g_design, e.area).c_str() : stake::kStickCol[e.area], (g_worldHide >> e.area) & 1 ? "hidden" : "shown");
+        if (e.area < 0 || (!g_independent && e.area > 7)) return;
+        g_worldHide.Toggle(e.area);
+        Say("World overlay: %s %s", g_independent ? mapview::SlotName(&g_design, e.area).c_str() : stake::kStickCol[e.area], g_worldHide.Has(e.area) ? "hidden" : "shown");
         return;
     }
     if (e.kind == mapview::MapEvent::NameColour) {          // the design manager's Rename (kept per save; a guest: this session)
@@ -6105,7 +6110,6 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         if (g_independent) {
             in.independent = true;
             in.project = &g_editor.project;
-            for (const auto& f : g_editor.project.features) in.names[f.area] = f.name.c_str();
             for (const auto& f : g_proj.forks) if (f)
                 in.forkLength[f->branch.surface.area] = f->finish - f->exit;
             in.locked = in.manualPaths = 0;
@@ -6309,7 +6313,7 @@ static void ResetRadial() {
 }
 static void PlacePointHere(uintptr_t site, int area, bool road) {
     double pos[3]{};
-    if (area < 0 || area > 7 || !ml->PlayerPos(site, pos)) return;
+    if (area < 0 || (!g_independent && area > 7) || !ml->PlayerPos(site, pos)) return;
     float gy = NAN;
     const bool ground = DtGround(site, float(pos[0]), float(pos[2]), &gy) && std::isfinite(gy);
     if (g_independent) {
@@ -6368,7 +6372,7 @@ static void FirstPerson(uintptr_t site, bool held) {
         size_t idx = 0;
         for (const auto& ft : g_design.f) {
             for (const auto& q : ft.pts) {
-                if (ft.area >= 0) points.push_back({{ft.area, q.id}, {q.x, stakeVisY(idx, q), q.z}});
+                if (ft.area >= 0 && (!g_independent || !g_worldHide.Has(ft.area))) points.push_back({{ft.area, q.id}, {q.x, stakeVisY(idx, q), q.z}});
                 ++idx;
             }
         }
@@ -6402,6 +6406,10 @@ static void FirstPerson(uintptr_t site, bool held) {
         g_stake = kNoStake;
         g_pickArea = -1;
         g_map.multi.clear();
+        if (g_independent) {
+            g_map.addColour = mapview::kAddSel;
+            g_map.placeStick = false;
+        }
         if (had) Say(g_independent ? "No S&D point selected" : "No stake selected");
     }
     const ImVec2 centre(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
@@ -6412,10 +6420,32 @@ static void FirstPerson(uintptr_t site, bool held) {
         if (dx*dx + dy*dy <= 28*28) g_fpWaitingForCentre = false;
         else CentreRadialCursor();
     }
+    static int pickPage = 0;
+    if (!g_fpPickColour) pickPage = 0;
+    std::vector<int> choices;
+    int newSlot = -1, pickPages = 1;
+    if (g_independent && g_fpOpen) {
+        for (const auto& f : g_design.f) if (!f.shapedPad) choices.push_back(f.area);
+        newSlot = independent::FirstFreeSlot(g_design);
+        if (newSlot >= 0) choices.push_back(newSlot);
+        pickPages = std::max(1, (int(choices.size()) + 7) / 8);
+        if (g_fpPickColour && !g_fpWaitingForCentre && io.MouseWheel != 0)
+            pickPage += io.MouseWheel < 0 ? 1 : pickPages - 1;
+        pickPage %= pickPages;
+    }
+    auto slotFor = [&](int wedge) {
+        if (!g_independent || wedge < 0) return wedge;
+        const size_t index = size_t(pickPage) * 8 + wedge;
+        return index < choices.size() ? choices[index] : -1;
+    };
     const int sector = g_fpOpen && !g_fpWaitingForCentre ? fpselect::Sector(dx, dy, g_fpPickColour ? 8 : fpselect::sectorCount) : -1;
     const auto selected = independent::At(g_design, g_stake);
     const bool mapDestination = g_independent && g_map.addColour >= 0;
-    const int placeArea = mapDestination ? g_map.addColour : selected.area;
+    int placeArea = mapDestination ? g_map.addColour : selected.area;
+    if (g_independent && placeArea >= 0) {
+        const auto* f = independent::Group(g_editor.project, placeArea);
+        if (f && f->shapedPad) placeArea = -1;
+    }
     auto openMenu = [] {
         g_fpOpen = g_fpWaitingForCentre = true;
         MapMouse();
@@ -6425,7 +6455,7 @@ static void FirstPerson(uintptr_t site, bool held) {
         const bool pick = !g_fpWaitingForCentre && ImGui::IsMouseClicked(0);
         const bool cancel = !enabled || g_fpClearLatch || ImGui::IsMouseClicked(1);
         if (cancel || pick) {
-            if (!cancel && sector >= 0) PlacePointHere(site, sector, true);
+            if (!cancel && slotFor(sector) >= 0) PlacePointHere(site, slotFor(sector), true);
             g_fpOpen = g_fpPickColour = false;
             g_fpHold.dismissed = held;
             MapMouse();
@@ -6481,12 +6511,18 @@ static void FirstPerson(uintptr_t site, bool held) {
             for (int i = 0; i < 8; i++) {
                 const double a = i * ang - fpselect::quarterTurn;
                 ImVec2 p(float(centre.x + 105 * std::cos(a)), float(centre.y + 105 * std::sin(a)));
-                const auto label = g_independent ? mapview::SlotName(&g_design, i) : std::string(stake::kStickCol[i]);
+                const int slot = slotFor(i);
+                if (slot < 0) continue;
+                const auto label = g_independent ? (slot == newSlot ? "New" : mapview::SlotName(&g_design, slot)) : std::string(stake::kStickCol[i]);
                 ImVec2 sz = ImGui::CalcTextSize(label.c_str());
-                dl->AddCircleFilled(ImVec2(p.x - sz.x * 0.5f - 8, p.y), 5, g_independent ? mapview::ProjectColour(i) : kDot[i], 16);
+                dl->AddCircleFilled(ImVec2(p.x - sz.x * 0.5f - 8, p.y), 5, g_independent ? mapview::ProjectColour(slot) : kDot[i], 16);
                 dl->AddText(ImVec2(p.x - sz.x * 0.5f + 2, p.y - sz.y * 0.5f), i == sector ? IM_COL32(255,220,60,255) : IM_COL32_WHITE, label.c_str());
             }
-            hint = g_independent ? "Choose an element. A free slot starts a road." : "Click a game stake colour";
+            hint = g_independent ? "Choose an element or New for a road" : "Click a game stake colour";
+            if (pickPages > 1) {
+                snprintf(placeHint, sizeof placeHint, "Choose an element   %d/%d   Wheel for more", pickPage + 1, pickPages);
+                hint = placeHint;
+            }
         } else {
             const char* names[fpselect::sectorCount] = {"Height", "Radius", "Bank", "Grade break", "Place here", "Move here", "Level", "Delete", "Select"};
             for (int i=0;i<fpselect::sectorCount;i++) {
@@ -6500,7 +6536,7 @@ static void FirstPerson(uintptr_t site, bool held) {
             if (fpselect::Adjustable(sector) && g_fpTarget.area >= 0) {
                 hint = "Wheel up to increase, down to decrease";
             } else if (sector == fpselect::placeSector) {
-                if (placeArea >= 0 && placeArea < 8) {
+                if (placeArea >= 0 && (g_independent || placeArea < 8)) {
                     snprintf(placeHint, sizeof placeHint, "Release to place a %s %s at your feet", g_independent ? mapview::SlotName(&g_design, placeArea).c_str() : stake::kStickCol[placeArea],
                              g_independent ? "S&D point" : "stake");
                     hint = placeHint;
@@ -6646,7 +6682,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
 #ifdef SURVEY_DEPTH_PROBE
     depthprobe::Segment probe;
     if (drawOverlay && h.stakeSel && g_live && g_areas && depthprobe::ready)
-        probe = depthprobe::Select(g_design, h.stakeIdx, g_areas - dtg::g_areasOff, g_worldHide);
+        probe = depthprobe::Select(g_design, h.stakeIdx, g_areas - dtg::g_areasOff, g_worldHide.Native());
     depthprobe::Publish(probe);
     if (probe.state) drawOverlay = false; // isolate the segment, with no ImGui copy over the vehicle
 #endif

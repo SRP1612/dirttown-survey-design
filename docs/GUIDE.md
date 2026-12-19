@@ -218,7 +218,9 @@ Close the map and press **Ctrl+F6** to switch to project points. Open **Ctrl+M**
 
 The map legend lists **S&D Elements**. Right-click a row and choose **Rename**. Try naming your first road *North haul* and the next pad *Shop yard*. The road keeps the code **R01** and the pad keeps **P02**. **R01.6** is the sixth point along the first road. Point numbers can change when you insert points. The element code stays the same. You can reuse a name, and including a colour in the name has no effect on the swatch.
 
-The eight display slots are local to S&D. An empty slot starts a new element with a fresh code. Select an existing road to extend it. To copy coordinates without linking, use Shift+click in **Place point** or Shift+drag onto another element's point. Joining two roads as a fork is a separate command.
+S&D can hold more than eight elements. Choose **New** to start one or choose an existing road to extend it. Swatches repeat, so use the code or name to identify a road or pad. Open **Elements** to search by code, name or type. Choosing a result reveals it on the map, centres the view on its first point and selects that point. The world visibility setting stays as you left it. Scroll over the legend to change pages. Click a swatch to hide or show the element in the world.
+
+To copy coordinates without linking, use Shift+click in **Place point** or Shift+drag onto another element's point. Turn placement off and click the shared position repeatedly to cycle through visible points, even if their heights differ. Dragging moves the selected point. Joining two roads as a fork is a separate command.
 
 Save the game before leaving a **Session only** project. Named projects save edits automatically. The first edit to an older project creates a backup next to it before upgrading the file. Earlier preview builds can read the backup after you restore its original filename.
 

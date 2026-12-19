@@ -5,6 +5,7 @@
 #include "stakeout.h"
 #include "bank.h"
 #include "road_strip.h"
+#include <algorithm>
 #include <charconv>
 #include <iomanip>
 #include <limits>
@@ -36,6 +37,19 @@ struct Project {
         return f;
     }
 };
+
+// A slot is a sparse display handle, not a vector index. Among N elements,
+// one slot in [0,N] is always free, regardless of the largest authored slot.
+inline int FirstFreeSlot(const std::vector<stake::Feature>& features) {
+    if (features.size() > size_t((std::numeric_limits<int>::max)())) return -1;
+    std::vector<bool> occupied(features.size()+1);
+    for (const auto& f : features) {
+        if (f.area >= 0 && size_t(f.area) < occupied.size()) occupied[f.area] = true;
+    }
+    return int(std::find(occupied.begin(), occupied.end(), false) - occupied.begin());
+}
+inline int FirstFreeSlot(const Project& p) { return FirstFreeSlot(p.features); }
+inline int FirstFreeSlot(const stake::Design& d) { return FirstFreeSlot(d.f); }
 
 struct ForkRef {
     size_t main = SIZE_MAX, branch = SIZE_MAX;
@@ -85,10 +99,9 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
     if (!project.nextId) return fail("Invalid next point ID");
     if (!project.nextElementId) return fail("Invalid next element ID");
     std::set<uint32_t> ids, elements;
-    bool used[8] = {};
+    std::set<int> slots;
     for (const auto& f : project.features) {
-        if (f.area < 0 || f.area >= 8 || used[f.area]) return fail("Invalid or repeated display slot");
-        used[f.area] = true;
+        if (f.area < 0 || !slots.insert(f.area).second) return fail("Invalid or repeated display slot");
         if (!f.elementId || f.elementId >= project.nextElementId || !elements.insert(f.elementId).second)
             return fail("Missing, duplicate or stale element ID");
         if (f.name.find_first_of("\r\n\0", 0, 3) != std::string::npos) return fail("Invalid feature name");
@@ -100,7 +113,7 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
         if (!f.cut.empty() || (!f.shapedPad && (!f.tri.empty() || f.ring))) return fail("Unexpected pad geometry");
 
         // Only coincident points WITHIN one feature are ambiguous. A fresh
-        // spatial index for each feature permits exact snaps across colours.
+        // spatial index for each feature permits exact snaps across elements.
         constexpr double tol = kTolerance;
         std::map<std::pair<int64_t, int64_t>, std::vector<const stake::P*>> cells;
         for (const auto& p : f.pts) {
@@ -141,8 +154,14 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
     return true;
 }
 
-// V3 stores a stable element ID independent of the display slot. Older
-// projects get IDs in file order on read and upgrade only after an edit.
+// V3 stores a stable element ID independent of the display slot. V4 has
+// the same record layout but permits slots beyond the legacy range. Keep
+// writing V3 when possible, even if the project's next element ID is high.
+inline unsigned ProjectVersion(const Project& p) {
+    for (const auto& f : p.features) if (f.area >= 8) return 4;
+    return 3;
+}
+
 // No display indices or live-game records. Classic decimal notation preserves
 // double coordinates across machines with different system locales.
 inline std::string Encode(const Project& project) {
@@ -150,7 +169,7 @@ inline std::string Encode(const Project& project) {
     std::ostringstream out;
     out.imbue(std::locale::classic());
     out << std::setprecision(std::numeric_limits<double>::max_digits10);
-    out << "SDPROJECT 3 " << project.nextElementId << ' ' << project.nextId << ' ' << project.features.size() << '\n';
+    out << "SDPROJECT " << ProjectVersion(project) << ' ' << project.nextElementId << ' ' << project.nextId << ' ' << project.features.size() << '\n';
     for (const auto& f : project.features) {
         out << (f.shapedPad ? "strip" : f.pad ? "pad" : "road") << ' ' << f.elementId << ' ' << f.area << ' ' << f.closed << ' '
             << f.pts.size() << ' ' << f.ring << ' ' << f.tri.size() << ' ' << std::quoted(f.name) << '\n';
@@ -187,16 +206,19 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     std::string tag;
     size_t count = 0;
     unsigned version;
-    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || (version < 1 || version > 3) ||
-        (version == 3 && !Number(in, project.nextElementId)) ||
-        !Number(in, project.nextId) || !Number(in, count) || count > 8) return fail("Invalid project header or version");
+    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 4 ||
+        (version >= 3 && !Number(in, project.nextElementId)) ||
+        !Number(in, project.nextId) || !Number(in, count) || (version < 4 && count > 8) ||
+        count >= project.nextId || (version >= 3 && count >= project.nextElementId))
+        return fail("Invalid project header or version");
     for (size_t i = 0; i < count; ++i) {
         auto& f = project.features.emplace_back();
         if (version < 3) f.elementId = project.nextElementId++;
         unsigned closed;
         size_t n, faces;
         if (!(in >> tag) || (tag != "road" && tag != "pad" && tag != "strip") ||
-            (version == 3 && !Number(in, f.elementId)) || !Number(in, f.area) || !Number(in, closed) || closed > 1 ||
+            (version >= 3 && !Number(in, f.elementId)) || !Number(in, f.area) ||
+            f.area < 0 || (version < 4 && f.area >= 8) || !Number(in, closed) || closed > 1 ||
             !Number(in, n) || !Number(in, f.ring) || !Number(in, faces) ||
             !(in >> std::ws) || in.peek() != '"' || !(in >> std::quoted(f.name)) ||
             !std::isspace(char(in.peek()), std::locale::classic())) return fail("Invalid feature header");

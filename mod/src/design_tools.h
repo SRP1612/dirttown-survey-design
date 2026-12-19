@@ -23,6 +23,8 @@
 #include "stakeout.h"
 #include "gap.h"
 #include "align.h"
+#include "independent.h"
+#include "slot_mask.h"
 
 namespace dtools {
 
@@ -71,10 +73,18 @@ inline int ModeOf(const stake::Design& d, int area) {
     for (auto& f : d.f) if (f.area == area && !f.pts.empty()) return f.pad ? 0 : 1;
     return -1;
 }
-// the next empty colour (0..7, Red first) that is not locked; wanted 0..7 asks for that one instead (it must be empty
-// and not locked). -1 with *why when there is none.
-inline int FirstFreeColour(const stake::Design& d, int wanted = -1, unsigned locked = 0, std::string* why = nullptr) {
+// Independent projects allocate their own display slots. Only game colours
+// consult native locks, capacity and names.
+inline int FirstFreeColour(const stake::Design& d, int wanted = -1, unsigned locked = 0, std::string* why = nullptr, bool independent = false) {
     auto say = [&](const std::string& s) { if (why) *why = s; };
+    if (independent) {
+        if (wanted < 0) return independent::FirstFreeSlot(d);
+        for (const auto& f : d.f) if (f.area == wanted) {
+            say(f.Code() + " is in use. Choose a free slot or continue an open road.");
+            return -1;
+        }
+        return wanted;
+    }
     if (wanted >= 0) {
         if (wanted > 7) { say("There is no such colour."); return -1; }
         if (SticksIn(d, wanted) > 0) { say(std::string(stake::kStickCol[wanted]) + " already has sticks: pick an empty colour, or draw into it by continuing its road."); return -1; }
@@ -97,12 +107,15 @@ inline int FirstFreeColour(const stake::Design& d, int wanted = -1, unsigned loc
 struct Target { int area = -1; bool extend = false; };
 inline Target ResolveColour(const stake::Design& d, int wanted, bool road, unsigned locked, std::string* why, bool independent = false) {
     Target t;
+    if (independent) {
+        if (road && wanted >= 0) {
+            for (const auto& f : d.f) if (f.area == wanted && !f.pad && !f.closed)
+                return {wanted, true};
+        }
+        return {FirstFreeColour(d, wanted, locked, why, true), false};
+    }
     if (wanted >= 0 && wanted <= 7 && SticksIn(d, wanted) > 0) {
         const int m = ModeOf(d, wanted);
-        if (independent) for (const auto& f : d.f) if (f.area == wanted && (!road || f.pad || f.closed)) {
-            if (why) *why = f.Code() + " is in use. Choose a free slot or continue an open road.";
-            return t;
-        }
         if (!road) { if (why) *why = std::string(stake::kStickCol[wanted]) + " already has sticks: pick an empty colour for a pad."; return t; }
         if (m != 1) { if (why) *why = std::string(stake::kStickCol[wanted]) + " is a pad: roads continue only a road."; return t; }
         for (auto& f : d.f) if (f.area == wanted && !f.pad && f.closed) {   // a loop (loop.h) has no end to continue from
@@ -110,12 +123,11 @@ inline Target ResolveColour(const stake::Design& d, int wanted, bool road, unsig
             return t;
         }
         if ((locked >> wanted) & 1) { if (why) *why = std::string(stake::kStickCol[wanted]) + " is locked."; return t; }
-        if (!independent && SticksIn(d, wanted) >= kMaxSticks) { if (why) *why = std::string(stake::kStickCol[wanted]) + " is full (256 sticks)."; return t; }
+        if (SticksIn(d, wanted) >= kMaxSticks) { if (why) *why = std::string(stake::kStickCol[wanted]) + " is full (256 sticks)."; return t; }
         t.area = wanted; t.extend = true;
         return t;
     }
     t.area = FirstFreeColour(d, wanted, locked, why);
-    if (independent && t.area < 0 && why) *why = "No free S&D slot. Continue a road or clear an element.";
     return t;
 }
 // the last stick of the road in a colour, in the order the mod lists it (where a continued road goes on from)
@@ -125,8 +137,12 @@ inline bool RoadEnd(const stake::Design& d, int area, PlantPoint* p) {
 }
 
 // "New Green pad (4)", "New Red road (5)", "Extend Red road (3)"
-inline std::string PlantLabel(int area, bool road, size_t n, bool extend = false) {
+inline std::string PlantLabel(int area, bool road, size_t n, bool extend = false, bool independent = false) {
     char b[96];
+    if (independent) {
+        snprintf(b, sizeof b, "%s S&D %s (%zu)", extend ? "Extend" : "New", road ? "road" : "pad", n);
+        return b;
+    }
     snprintf(b, sizeof b, "%s %s %s (%zu)", extend ? "Extend" : "New", stake::kStickCol[area & 7], road ? "road" : "pad", n);
     return b;
 }
@@ -461,7 +477,7 @@ struct SnapCtx {
     double minGap = gap::kDefault;
     double maxGradePct = 0;                              // 0: no limit
     bool enabled = true;                                 // false: the snaps are off (Alt held): only the free point
-    unsigned hidden = 0;                                 // colours (bit = area) hidden on the map: no snaps onto them (the gap still counts them)
+    slots::Mask hidden;                                  // hidden map elements are excluded from snapping
     GroundFn ground;
     bool independent = false;
 };
@@ -506,7 +522,7 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
     if (c.enabled && c.design) {
         const stake::Design& d = *c.design;
         for (auto& f : d.f) {
-            if (f.area >= 0 && f.area < 8 && ((c.hidden >> f.area) & 1)) continue;   // hidden on the map: nothing to aim at
+            if (c.hidden.Has(f.area)) continue;   // hidden on the map: nothing to aim at
             const size_t n = f.pts.size();
             // sticks and road ends
             for (size_t i = 0; i < n; i++) {
@@ -571,7 +587,7 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
             }
         }
         if (c.aligns) for (auto& al : *c.aligns) for (auto& r : al.rings) {
-            if (al.area >= 0 && al.area < 8 && ((c.hidden >> al.area) & 1)) continue;
+            if (c.hidden.Has(al.area)) continue;
             if (std::hypot(r.p.x - cx, r.p.z - cz) > c.reach + minGap + 0.1) continue;
             double ux = cx - r.p.x, uz = cz - r.p.z, l = std::hypot(ux, uz);
             if (l < 1e-6) { ux = 1; uz = 0; l = 1; }
