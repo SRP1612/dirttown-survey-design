@@ -1249,6 +1249,18 @@ static bool GroundOk(Rig& r, const MapEvent& e) {
     }
     return true;
 }
+static bool PressBottom(Rig& r, const char* label) {
+    ImGuiWindow* w = ImGui::FindWindowByName("##survey_design_map");
+    if (!w) return false;
+    const ImGuiID id = w->GetID(label);
+    for (float y = r.st.canvasMax.y + 4; y < w->Pos.y + w->Size.y; y += 8)
+        for (float x = w->Pos.x + 2; x < w->Pos.x + w->Size.x; x += 10) {
+            r.Move(ImVec2(x, y));
+            if (GImGui->HoveredId == id) { r.Button(0, true); r.Button(0, false); r.Frame(); return true; }
+        }
+    return false;
+}
+
 static void TestSelectionPanel() {
     Rig r; r.Left();
     r.in.selected = 1; r.Frame(2);
@@ -1261,14 +1273,15 @@ static void TestSelectionPanel() {
     CHECK(PressIn(r, Named("selpanel"), "-0.1##hd"));
     CHECK(r.Count(MapEvent::Heights) == 1 && Near(r.log[0].y, -0.1));
     r.Clear();
-    CHECK(PressIn(r, Named("selpanel"), "Level colour##lv"));
+    CHECK(PressBottom(r, "Level##btlv"));
     CHECK(r.Count(MapEvent::Level) == 1 && Near(r.log[0].y, 11) && r.log[0].refs.size() == 3);
     r.Clear();
-    CHECK(PressIn(r, Named("selpanel"), "To ground##tg"));   // snap to ground: the ground under the stick, read by the map
+    CHECK(PressBottom(r, "To ground##bttg"));   // snap to ground: the ground under the stick, read by the map
     CHECK(r.Count(MapEvent::ToGround) == 1 && Same(r.log[0].refs, {StickRef{0, 2}}) && r.log[0].ys.size() == 1 && GroundOk(r, r.log[0]));
     r.Clear();
-    CHECK(PressIn(r, Named("selpanel"), "Delete##dl"));  // one stick: no second press
-    CHECK(r.Count(MapEvent::DeleteMany) == 1 && r.log[0].refs.size() == 1);
+    r.Click(1, r.Px(20, 0)); r.Frame();
+    CHECK(PressIn(r, Popup(), "Delete stick##cx7"));  // one stick: no second press
+    CHECK(r.Count(MapEvent::DeleteMany) == 1 && Same(r.log.back().refs, {StickRef{0, 2}}));
     // a bend: radius and bank
     r.Clear();
     r.in.bend = [](size_t f, size_t p, mapview::MapInput::Bend* b) { if (f != 0 || p != 1) return false; b->bend = true; b->R = 12; b->bank = 2.5; b->breaks = 2; b->length[0] = 3; b->length[1] = 2; b->radiusSet = true; return true; };
@@ -2477,27 +2490,16 @@ static void TestMapUpdateTrack() {
     // #36: Right-hand panel More tools + dedicated bottom toolbar emit expected MapEvents
     {
         Rig r; r.Left(); r.in.have = true; r.in.px = 5; r.in.pz = 5; r.in.selected = 0; r.Frame(2);
-        auto pressBottom = [&](const char* label) {
-            ImGuiWindow* w = ImGui::FindWindowByName("##survey_design_map");
-            if (!w) return false;
-            const ImGuiID id = w->GetID(label);
-            for (float y = r.st.canvasMax.y + 4; y < w->Pos.y + w->Size.y; y += 8)
-                for (float x = w->Pos.x + 2; x < w->Pos.x + w->Size.x; x += 10) {
-                    r.Move(ImVec2(x, y));
-                    if (GImGui->HoveredId == id) { r.Button(0, true); r.Button(0, false); r.Frame(); return true; }
-                }
-            return false;
-        };
-        r.Clear(); CHECK(pressBottom("To ground##bttg") && r.Count(MapEvent::ToGround) == 1);
-        r.Clear(); CHECK(pressBottom("Manual path##btmp") && r.Count(MapEvent::PathMode) == 1);
-        r.Clear(); CHECK(pressBottom("Unlink##btul") && r.Count(MapEvent::PathAutoSnap) == 1);
-        r.Clear(); CHECK(pressBottom("Snap curve##btsc") && r.Count(MapEvent::SnapToCurve) == 1);
-        r.Clear(); CHECK(pressBottom("Snap edge##btse") && r.Count(MapEvent::SnapToEdge) == 1);
-        r.Clear(); CHECK(pressBottom("Move here##btmv") && r.Count(MapEvent::MoveHere) == 1);
-        r.Clear(); CHECK(pressBottom("Curves##btfc") && r.Count(MapEvent::ToggleFollowCurves) == 1);
-        r.Clear(); CHECK(pressBottom("World##btwo") && r.Count(MapEvent::ToggleWorld) == 1);
-        r.Clear(); CHECK(pressBottom("Prev##btprv") && r.Count(MapEvent::SelectPrev) == 1);
-        r.Clear(); CHECK(pressBottom("Next##btnxt") && r.Count(MapEvent::SelectNext) == 1);
+        r.Clear(); CHECK(PressBottom(r, "To ground##bttg") && r.Count(MapEvent::ToGround) == 1);
+        r.Clear(); CHECK(PressBottom(r, "Manual path##btmp") && r.Count(MapEvent::PathMode) == 1);
+        r.Clear(); CHECK(PressBottom(r, "Unlink##btul") && r.Count(MapEvent::PathAutoSnap) == 1);
+        r.Clear(); CHECK(PressBottom(r, "Snap curve##btsc") && r.Count(MapEvent::SnapToCurve) == 1);
+        r.Clear(); CHECK(PressBottom(r, "Snap edge##btse") && r.Count(MapEvent::SnapToEdge) == 1);
+        r.Clear(); CHECK(PressBottom(r, "Move here##btmv") && r.Count(MapEvent::MoveHere) == 1);
+        r.Clear(); CHECK(PressBottom(r, "Curves##btfc") && r.Count(MapEvent::ToggleFollowCurves) == 1);
+        r.Clear(); CHECK(PressBottom(r, "World##btwo") && r.Count(MapEvent::ToggleWorld) == 1);
+        r.Clear(); CHECK(PressBottom(r, "Prev##btprv") && r.Count(MapEvent::SelectPrev) == 1);
+        r.Clear(); CHECK(PressBottom(r, "Next##btnxt") && r.Count(MapEvent::SelectNext) == 1);
         r.st.edit = true; r.Frame(2);
         r.Clear(); CHECK(r.Button("Curve sticks##sprc") && r.Count(MapEvent::PlaceCurveSticks) == 1);
         r.Clear(); CHECK(r.Button("Bake bank##sprb") && r.Count(MapEvent::BakeBank) == 1);

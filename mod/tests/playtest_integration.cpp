@@ -157,7 +157,7 @@ int wmain(int argc, wchar_t** argv) {
         const auto& bendStick = g_design.f[0].pts[1];
         align::Alignment al; al.area = 0; al.feature = 0;
         align::Bend bend; bend.n = bendStick.n; bend.id = bendStick.id; bend.st = align::Ok; bend.R = bend.want = 10;
-        al.bends.push_back(bend);
+        bend.pi = bendStick; al.bends.push_back(bend);
         g_align = {al};
         g_radius.clear(); g_bankE.clear();
         size_t sfi = 0, spi = 0; size_t bendIdx = 0;
@@ -168,7 +168,7 @@ int wmain(int argc, wchar_t** argv) {
         api.version = 5; api.Session = [](int* player) { *player = 1; return 1; };
         g_hud.msg[0] = 0; BendRadiusStep(0, 1, true);
         REQUIRE(noBend() && strstr(g_hud.msg, "only the host") != nullptr);
-        g_hud.msg[0] = 0; BendBankStep(0, 1, true);
+        g_hud.msg[0] = 0; EditBendBank(0, 1, 1);
         REQUIRE(noBend() && strstr(g_hud.msg, "only the host") != nullptr);
         for (int action : {3, 4, 9, 10}) {                     // the radial menu: radius up, bank up, radius down, bank down
             g_hud.msg[0] = 0; EditKeys(false, nullptr, action);
@@ -197,10 +197,25 @@ int wmain(int argc, wchar_t** argv) {
         api.version = 0; api.Session = nullptr;                // alone: both steps apply and are saved
         BendRadiusStep(0, 1, true);
         REQUIRE(g_radius.size() == 1 && g_radius.begin()->second == 12 && Exists(g_radiiFile));
-        BendBankStep(0, 1, true);
+        EditBendBank(0, 1, 1);
         REQUIRE(g_bankE.size() == 1 && Exists(bankFile));
-        BendBankStep(0, 1, true); BendBankStep(0, 1, true);
+        EditBendBank(0, 1, 1); EditBendBank(0, 1, 1);
         REQUIRE(strstr(g_hud.msg, "outside edge +4.5 cm, inside -4.5 cm") != nullptr);
+        // #42: a short approach caps the radial value even between half-metre steps.
+        g_bank.resize(1);
+        auto& el = g_bank[0].el;
+        el = {bank::El{}, bank::El{}};
+        el[0].len = 1.25; el[0].endBend = 0;
+        el[1].len = 10; el[1].by = 1;
+        const auto key = BendKey(0, 0, bendStick);
+        SetGradeChoice(key, {1.0});
+        EditGradeBreak(0, 1, 1);
+        REQUIRE(GradeSetting(key) == 1.25);
+        EditGradeBreak(0, 1, 1);
+        REQUIRE(GradeSetting(key) == 1.25 && strstr(g_hud.msg, "maximum"));
+        EditGradeBreak(0, 1, -1);
+        REQUIRE(GradeSetting(key) == 1.0);
+        SetGradeChoice(key, {}); g_bank.clear();
         g_importBusy = true;                                   // mid import: refused like every other edit
         BendRadiusStep(0, 1, true);
         REQUIRE(g_radius.begin()->second == 12 && strstr(g_hud.msg, "imported") != nullptr);
