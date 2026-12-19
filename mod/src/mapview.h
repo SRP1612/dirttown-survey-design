@@ -2259,6 +2259,16 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     c.hidden = st.mapHide;                                        // colours hidden on the map: nothing to snap onto
     if (in.ground) c.ground = [&in](double x, double z, double* y) { float g = 0; if (!in.ground(float(x), float(z), &g) || !std::isfinite(g)) return false; *y = g; return true; };
     pen.cands = FindSnaps(c, pi.cx, pi.cz);
+    bool insertOnRoad = pi.shift && road && pen.draft.empty() && in.design;
+    if (insertOnRoad && in.independent) {
+        // A near miss on a trunk point can rank its centreline first at low zoom.
+        // Give the visible point priority for both preview and click. Keep Tab
+        // cycling within the draft, without inserting a point into the trunk.
+        const auto lines = std::stable_partition(pen.cands.begin(), pen.cands.end(), [](const SnapCandidate& s) {
+            return s.kind == SnapKind::Stick || s.kind == SnapKind::Endpoint;
+        });
+        insertOnRoad = c.enabled && lines == pen.cands.begin();
+    }
     const SnapCandidate* sc = PickSnap(pen.cands, &pen.pick, pi.cx, pi.cz, pi.tab);
     if (!sc) return;
     pen.picked = int(sc - pen.cands.data());
@@ -2306,7 +2316,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
             return;
         }
     }
-    if (pi.shift && road && pen.draft.empty() && in.design) {     // Shift+click on a road: a point put on its segment
+    if (insertOnRoad) {                                           // Shift+click on a road: a point put on its segment
         double best = pi.reach; int bf = -1; OnLine bo;
         for (size_t fi = 0; fi < d.f.size(); fi++) {
             if (d.f[fi].pad || d.f[fi].area < 0 || (slots::NativeFlag(in.locked, d.f[fi].area) || st.mapHide.Has(d.f[fi].area))) continue;   // locked, or hidden on the map
@@ -3354,7 +3364,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (BeginToolMenu("Draw  v###mdraw", "##m_draw", false, full, &used, menuW)) {
                         const float full = menuW; float used = 0;
                         if (Tool("New road##pen1", pen.kind == 1, full, &used)) { PenStart(st, 1); ImGui::CloseCurrentPopup(); }
-                        Tip("Draw a new road: left-click points (next free colour is picked), double-click / middle-click / Enter finishes, right-click or Ctrl+D cancels. "
+                        Tip(in.independent ? "Click points, Enter finishes, right-click or Ctrl+D cancels. With Snap on, Shift+click a point to start a separate road at its height. "
+                            "Away from points, Shift+click a segment to insert into that road." :
+                            "Draw a new road: left-click points (next free colour is picked), double-click / middle-click / Enter finishes, right-click or Ctrl+D cancels. "
                             "Snaps to ends, sticks, centrelines, road edges and curve rings; Tab cycles snaps, hold Alt for free placement. Ctrl+Z undoes the whole road.");
                         if (Tool("New pad##pen2", pen.kind == 2, full, &used)) { PenStart(st, 2); ImGui::CloseCurrentPopup(); }
                         Tip("Draw a new pad: left-click two opposite corners for a rectangle (or freeform: left-click outline, double-click / middle-click / Enter finishes, right-click cancels). "

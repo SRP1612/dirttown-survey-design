@@ -1779,6 +1779,26 @@ static void TestIndependentOverlap() {
 }
 
 static void TestIndependentSnaps() {
+    // SDE-11: the first Shift+click can be slightly off the trunk point. Even
+    // if its centreline is closer, start a draft, never insert into the trunk.
+    for (double x : {20.0, 20.2, 21.0, 40.2}) {
+        Rig r; r.in.independent = true; StartPen(r, "New road##pen1");
+        const double anchor = x < 30 ? 20 : 40, height = x < 30 ? 11 : 12;
+        r.Shift(true); r.Move(r.Px(x, 0));
+        CHECK(r.st.pen.ok && r.st.pen.place.x == anchor && r.st.pen.place.z == 0 && r.st.pen.place.y == height);
+        r.Click(0, r.Px(x, 0)); r.Shift(false);
+        CHECK(r.log.empty() && r.st.pen.kind == 1 && r.st.pen.draft.size() == 1);
+        r.Click(0, r.Px(anchor, -15)); r.Press(ImGuiKey_Enter);
+        const auto* e = Planted(r);
+        CHECK(r.log.size() == 1 && e && e->area == 2 && e->road && e->pts.size() == 2 &&
+              e->pts[0].x == anchor && e->pts[0].z == 0 && e->pts[0].y == height);
+    }
+    {
+        Rig r; r.in.independent = true; StartPen(r, "New road##pen1");
+        r.Shift(true); r.Click(0, r.Px(10, 0)); r.Shift(false);
+        const auto* e = Planted(r);
+        CHECK(e && e->area == 0 && e->value == "insert" && e->pts.size() == 1);
+    }
     for (const bool road : {false, true}) {
         Rig r; r.in.independent = true; StartPen(r, road ? "New road##pen1" : "New pad##pen2");
         r.Move(r.Px(40.2, 0));
