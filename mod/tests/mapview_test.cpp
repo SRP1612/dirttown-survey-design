@@ -1894,7 +1894,8 @@ static void TestSettingsSnapshot() {
 static void TestRoadWidthControls() {
     Rig r; r.Left();
     r.in.selected = 1;
-    r.in.segmentWidth = [](int, uint32_t a, uint32_t b) { return a == 1 || b == 1 ? 6.0 : 8.0; };
+    r.in.roadDefaultWidth = [](const stake::Feature&) { return 8.0; };
+    r.in.segmentWidth = [](int, uint32_t a, uint32_t b, double fallback) { return a == 1 || b == 1 ? 6.0 : fallback; };
     r.Frame(2);
     auto clickWidth = [&](int other, const char* label) {
         ImGuiWindow* panel = Named("selpanel");

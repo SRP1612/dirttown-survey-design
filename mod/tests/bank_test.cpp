@@ -21,6 +21,19 @@ static double H(const bank::Surface& s, double x, double z) { double h = NAN; ba
 
 int main() {
     {
+        const auto extended = F({{0,0,0},{20,0,0},{40,0,0},{60,0,0}});
+        bank::RoadWidths widths;
+        widths[bank::RoadWidthKey(4, 2, 2)] = 10;
+        widths[bank::RoadWidthKey(4, 3, 3)] = 10;
+        widths[bank::RoadWidthKey(4, 2, 3)] = 16;
+        const double inherited = bank::RoadDefaultWidth(widths, extended, 6);
+        Near("extension beyond the original sticks inherits the road width", bank::LegWidth(widths, 4, 4, 5, inherited), 10);
+        Near("custom lane width stays on its original leg", bank::LegWidth(widths, 4, 3, 2, inherited), 16);
+        auto separate = extended;
+        separate.pts.erase(separate.pts.begin(), separate.pts.begin() + 2);
+        Near("disconnected road of the same colour keeps the global default", bank::RoadDefaultWidth(widths, separate, 6), 6);
+    }
+    {
         const auto alignment = A(F({{0,0,0},{30,0,0},{30,30,0}}), 8);
         const auto road = bank::Make(alignment, [](const auto&) { return 4.0; }, 0, 1, nullptr, {4, 12});
         const auto& bend = road.cv.front();

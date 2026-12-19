@@ -171,7 +171,8 @@ struct MapInput {
     // banked curves (bank.h): one surface per entry of aligns (same order); null or none banked: nothing drawn
     const std::vector<bank::Surface>* banks = nullptr;
     double roadWidth = 6;                                // the width the banked edges are drawn at
-    std::function<double(int, uint32_t, uint32_t)> segmentWidth;
+    std::function<double(int, uint32_t, uint32_t, double)> segmentWidth;
+    std::function<double(const stake::Feature&)> roadDefaultWidth;
     float left = 580;                                    // where the map first opens (px at 100 % UI): past the slip and key card
     uint64_t site = 0;                                   // any value that changes with the site: drops the caches
     bool rect = false; double rx0 = 0, rz0 = 0, rx1 = 0, rz1 = 0;   // the map's rectangle (game x, z) when known: MOVE ALL stays inside
@@ -5271,6 +5272,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (single) DrawSelHeightInput(st, in, chosen, pq, inner);
                         if (single && in.segmentWidth && pq.id && pf.area >= 0 && !pf.pad && !pf.unlinked && pf.pts.size() > 1) {
                             const size_t at = found[0].point, count = pf.pts.size();
+                            const double defaultWidth = in.roadDefaultWidth ? in.roadDefaultWidth(pf) : in.roadWidth;
                             ImGui::PushID(pf.area);
                             ImGui::PushID(int(pq.id));
                             auto widthControl = [&](const char* title, double width, uint32_t other) {
@@ -5290,7 +5292,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 if (ImGui::InputTextWithHint("##width", "Varies", v, sizeof v, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
                                     setWidth(v);
                                 Tip(other ? "Set this leg's full width. Press Enter to apply. Maximum 25 m."
-                                          : "Set one width on every leg of this road, replacing individual widths. Press Enter to apply. Maximum 25 m.");
+                                          : "Set the width of every leg, including future extensions. Replaces individual widths. Press Enter to apply. Maximum 25 m.");
                                 ImGui::SameLine();
                                 ImGui::BeginDisabled(!uniform || width <= settings_spec::kMinRoadWidthM);
                                 if (ImGui::Button("-##width"))
@@ -5308,20 +5310,24 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 }
                                 ImGui::PopID();
                             };
-                            double roadWidth = in.segmentWidth(pf.area, pf.pts[0].id, pf.pts[1].id);
+                            double roadWidth = in.segmentWidth(pf.area, pf.pts[0].id, pf.pts[1].id, defaultWidth);
                             const size_t legs = pf.closed && count > 2 ? count : count - 1;
                             for (size_t i = 1; i < legs; ++i) {
-                                if (in.segmentWidth(pf.area, pf.pts[i].id, pf.pts[(i + 1) % count].id) == roadWidth) continue;
+                                if (in.segmentWidth(pf.area, pf.pts[i].id, pf.pts[(i + 1) % count].id, defaultWidth) == roadWidth) continue;
                                 roadWidth = NAN;
                                 break;
                             }
                             widthControl("WHOLE ROAD WIDTH (m)", roadWidth, 0);
+                            if (!std::isfinite(roadWidth)) {
+                                snprintf(v, sizeof v, "New legs: %g m", defaultWidth);
+                                Dim(v);
+                            }
                             auto legWidth = [&](size_t other) {
                                 const auto& q = pf.pts[other];
                                 if (!q.id) return;
                                 char title[48];
                                 snprintf(title, sizeof title, "WIDTH TO #%d (m)", q.n);
-                                widthControl(title, in.segmentWidth(pf.area, pq.id, q.id), q.id);
+                                widthControl(title, in.segmentWidth(pf.area, pq.id, q.id, defaultWidth), q.id);
                             };
                             if (at > 0 || pf.closed) legWidth((at + count - 1) % count);
                             if (at + 1 < count || (pf.closed && count > 2)) legWidth((at + 1) % count);

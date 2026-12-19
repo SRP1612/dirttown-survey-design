@@ -17,8 +17,33 @@
 #include "align.h"
 #include <functional>
 #include <iterator>
+#include <map>
+#include <tuple>
 
 namespace bank {
+
+// A road-wide default is recorded on each of the road's current stick IDs.
+// Two distinct IDs identify a leg override. A single surviving default is enough for extensions.
+using WidthKey = std::tuple<int, uint32_t, uint32_t>;
+using RoadWidths = std::map<WidthKey, double>;
+inline WidthKey RoadWidthKey(int area, uint32_t a, uint32_t b) {
+    return {area, std::min(a, b), std::max(a, b)};
+}
+inline double RoadDefaultWidth(const RoadWidths& widths, const stake::Feature& road, double fallback) {
+    uint32_t owner = 0;
+    for (const auto& point : road.pts) {
+        if (!point.id || (owner && point.id >= owner)) continue;
+        const auto it = widths.find(RoadWidthKey(road.area, point.id, point.id));
+        if (it == widths.end()) continue;
+        owner = point.id;
+        fallback = it->second;
+    }
+    return fallback;
+}
+inline double LegWidth(const RoadWidths& widths, int area, uint32_t a, uint32_t b, double fallback) {
+    const auto it = widths.find(RoadWidthKey(area, a, b));
+    return it == widths.end() ? fallback : it->second;
+}
 
 struct El {                       // one piece of the centreline
     bool arc = false;
