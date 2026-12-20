@@ -1946,6 +1946,28 @@ inline std::string HeightEntryValue(const MapInput& in) {
     return s;
 }
 
+enum class SourceChoice { None, Configured, Points };
+inline SourceChoice SourceSelector(bool points, bool fromSticks, bool mapOpen, bool solo) {
+    const float k = paper::S(), gap = 4 * k;
+    const float width = std::floor((ImGui::GetContentRegionAvail().x - gap) / 2);
+    auto button = [&](const char* label, const char* hint, bool selected, bool available) {
+        ImGui::BeginDisabled(!available);
+        const bool click = paper::Button(label, ImVec2(width, 0), selected, paper::kSmall, std::floor(23 * k));
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            const char* note = !available ? "S&D points require solo play." :
+                mapOpen ? "Close the map to switch sources." : "This save remembers your choice.";
+            ImGui::SetTooltip("%s\n%s", hint, note);
+        }
+        ImGui::EndDisabled();
+        return click && !selected && available;
+    };
+    const bool configured = button(fromSticks ? "Game stakes" : "Design file",
+        fromSticks ? "Work with Dirt Town's grade stakes." : "View your configured design file.", !points, true);
+    ImGui::SameLine(0, gap);
+    const bool project = button("S&D points", "Plan roads and pads without changing game stakes.", points, solo);
+    return configured ? SourceChoice::Configured : project ? SourceChoice::Points : SourceChoice::None;
+}
+
 // Use a named window on the tooltip layer. It stays above a focused map
 // without taking input or replacing the map's own hover tooltip.
 inline bool BeginKeysCard(ImVec2 pos, float width) {
@@ -1967,22 +1989,23 @@ struct KeySpec {
 inline constexpr KeySpec kKeySpecs[] = {
     {"MAP MOUSE & CONTROLS", nullptr, "Left-click / Ctrl+click", "select / multi-select"},
     {"", nullptr, "Left-drag / Middle-drag", "move stick or pan / always pan"},
-    {"", nullptr, "Shift+drag", "box select (Ctrl adds)"},
+    {"", nullptr, "Shift+drag", "box select from open ground (Ctrl adds)"},
     {"", nullptr, "Wheel", "zoom (Ctrl+wheel: turn vehicle)"},
     {"", nullptr, "Right-click", "cancel active tool, else menu"},
     {"", nullptr, "Middle-click (Draw)", "confirm / finish road or pad"},
     {"", nullptr, "Ctrl+Shift+click", "mark ramp FROM / TO"},
     {"", nullptr, "Tab / F1 or ?", "focus (hide bars) / keybinds"},
-    {"", nullptr, "Edit: Place stick", "left-click open ground adds"},
+    {"", nullptr, "Edit: Place stick / point", "left-click open ground adds"},
     {"", nullptr, "Edit: Drag / Shift", "move stick / snap to ring"},
     {"", nullptr, "Edit: Alt+drag", "move whole design"},
     {"", nullptr, "Edit: Delete / Ctrl+D", "delete stick / cancel or deselect"},
     {"", nullptr, "Draw: Tab / Alt / Back", "cycle snap / free / undo point"},
     {"", nullptr, "Draw: Enter / Mid-click", "finish (R-click or Ctrl+D: cancel)"},
-    {"", nullptr, "Vehicle: Shift / Ctrl+R", "pin / follow road again"},
+    {"", nullptr, "Shift+right-click / Ctrl+right-click", "vehicle: pin or release / follow road"},
     {"PANELS & VIEW", "show hud", "Ctrl+U", "survey slip"},
     {"", "show map", "Ctrl+M", "map window"},
     {"", "show keys", "Ctrl+K", "HUD key card"},
+    {"", "independent design", "Ctrl+F6", "switch design source (solo, map closed)"},
     {"", "follow curves", "Ctrl+T", "S&D contour tracking"},
     {"", "show in world", "Ctrl+O", "design in world"},
     {"", nullptr, "Shift+Ctrl+O", "world depth / see-through"},
@@ -2010,7 +2033,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "delete stake", "Ctrl+Num0", "delete the stick"},
     {"", "undo edit", "Ctrl+Z", "undo"},
     {"", "redo edit", "Ctrl+Y", "redo"},
-    {"TYPING HEIGHT (NUM5)", nullptr, "Num 0-9 / . / Num+", "type height / +/-"},
+    {"TYPING HEIGHT", nullptr, "Num 0-9 / . / Num+", "type height / +/-"},
     {"", nullptr, "Num-", "delete (empty: cancel)"},
     {"", nullptr, "Enter / Ctrl+D or Num*", "set height / cancel"},
     {"ROAD CURVES", "curve radius up", "Ctrl+Num8", "bend radius bigger"},
@@ -2032,6 +2055,63 @@ inline std::string ResolveKeySpec(const KeySpec& s, const MapInput& in) {
         return k.empty() ? std::string("none") : k;
     }
     return s.defaultKey;
+}
+
+inline void DrawKeyReferenceRow(const KeySpec& spec, const MapInput& in) {
+    using namespace paper;
+    const float k = S(), left = ImGui::GetCursorPosX();
+    const float width = ImGui::GetContentRegionAvail().x;
+    const float keySlot = std::min(186 * k, width * 0.52f);
+    const std::string key = ResolveKeySpec(spec, in);
+    bool inlineKey;
+    ImGui::PushTextWrapPos(left + width);
+    {
+        Font f(fMonoBold, kSmall);
+        const float keyWidth = ImGui::CalcTextSize(key.c_str()).x;
+        inlineKey = keyWidth <= keySlot;
+        if (inlineKey) ImGui::SetCursorPosX(left + keySlot - keyWidth);
+        ImGui::PushStyleColor(ImGuiCol_Text, key == "none" ? kMuted : kInk);
+        ImGui::TextUnformatted(key.c_str());
+        ImGui::PopStyleColor();
+    }
+    if (inlineKey) ImGui::SameLine(0, 10 * k);
+    {
+        Font f(fLabel, kSmall);
+        ImGui::TextUnformatted(spec.what);
+    }
+    ImGui::PopTextWrapPos();
+}
+
+inline void DrawKeyReference(const MapInput& in) {
+    using namespace paper;
+    const float k = S();
+    const float width = std::min(ImGui::GetContentRegionAvail().x, 880 * k);
+    const int columns = width >= 760 * k ? 2 : 1;
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(14 * k, 0));
+    ImGui::PushStyleColor(ImGuiCol_TableBorderLight, kRule);
+    if (ImGui::BeginTable("##map_keys_table", columns,
+                          ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_BordersInnerV |
+                          ImGuiTableFlags_NoPadOuterX | ImGuiTableFlags_NoSavedSettings,
+                          ImVec2(width, 0))) {
+        ImGui::TableNextColumn();
+        bool firstGroup = true;
+        for (const auto& spec : kKeySpecs) {
+            if (columns == 2 && std::strcmp(spec.group, "EDIT STICKS") == 0) {
+                ImGui::TableNextColumn();
+                firstGroup = true;
+            }
+            if (spec.group[0]) {
+                if (!firstGroup) Rule();
+                firstGroup = false;
+                Font f(fBlack, kCaps);
+                ImGui::TextUnformatted(spec.group);
+            }
+            DrawKeyReferenceRow(spec, in);
+        }
+        ImGui::EndTable();
+    }
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
 }
 
 // closing the map leaves EDIT mode: nothing held, nothing armed, MOVE ALL off
@@ -2176,6 +2256,14 @@ inline std::vector<std::string> PadSummary(const Pen& pen, bool rect, const MapI
 inline bool AutoRoad(const Pen& pen, const MapInput& in) {
     return pen.kind == 1 && pen.target.area >= 0 && !in.independent && in.design &&
            !slots::NativeFlag(in.manualPaths, pen.target.area);
+}
+
+// After a successful click the next frame previews the very same point. Keep
+// duplicate validation for a real click, but don't call the last point a refusal.
+inline bool AtDraftTip(const Pen& pen) {
+    if (!pen.cursor || pen.picked < 0 || pen.ok || pen.target.area < 0 || pen.draft.empty()) return false;
+    const auto& last = pen.draft.back();
+    return std::hypot(pen.place.x - last.x, pen.place.z - last.z) < dtools::kPointTolerance;
 }
 
 inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
@@ -4032,34 +4120,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (paper::Button("Close##keys", ImVec2(cw, 0), false, kCaps, std::floor(24 * k))) st.keysOpen = false;
             ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, top.y + 26 * k) + 2 * k));
             BeginSlip("##keybinds", std::floor(260 * k));
-            ImGui::Columns(2, "##map_keys_cols", false);
-            bool firstGroup = true;
-            for (const auto& r : kKeySpecs) {
-                if (r.group[0] && std::string(r.group) == "EDIT STICKS") { ImGui::NextColumn(); firstGroup = true; }
-                if (r.group[0]) {
-                    if (!firstGroup) Rule();
-                    firstGroup = false;
-                    Font f(fBlack, kCaps);
-                    ImGui::TextUnformatted(r.group);
-                }
-                const std::string key = ResolveKeySpec(r, in);
-                const bool unbound = key == "none";
-                const float colW = ImGui::GetColumnWidth() - 12 * k;
-                const ImVec2 rowPos = ImGui::GetCursorScreenPos();
-                {
-                    Font f(fLabel, kSmall);
-                    ImGui::TextUnformatted(r.what);
-                }
-                {
-                    Font f(fMonoBold, kSmall);
-                    const ImVec2 ks = ImGui::CalcTextSize(key.c_str());
-                    const float kx = std::max(rowPos.x + colW - ks.x, rowPos.x + 110 * k);
-                    ImGui::GetWindowDrawList()->AddText(ImVec2(kx, rowPos.y), unbound ? kMuted : kInk, key.c_str());
-                }
-            }
-            ImGui::Columns(1);
+            DrawKeyReference(in);
             Rule();
-            Dim("Numpad keys need Num Lock on. Change bindings in mod_configs\\survey_design.ini (set 'none' to unbind).");
+            Note("Numpad keys need Num Lock on. Change bindings in mod_configs\\survey_design.ini (set 'none' to unbind).");
             EndSlip();
             if (!st.importOpen) Rule();
         }
@@ -6025,7 +6088,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             dtools::PlantPoint endPt{};
             const bool contEnd = pen.target.extend && pen.draft.empty() && dtools::RoadEnd(*in.design, pen.target.area, &endPt);
             if (contEnd) { const ImVec2 q = P(endPt.x, endPt.z); dl->AddCircle(q, 8 * k, col, 16, Px(2.5f)); }
-            if (pen.cursor && pen.picked >= 0) {
+            if (AtDraftTip(pen)) {
+                Font f(fMonoBold, kSmall);
+                const ImVec2 t = P(pen.place.x, pen.place.z);
+                const bool ready = road ? pen.target.extend || pen.draft.size() >= 2 : pen.draft.size() >= 3;
+                const char* hint = rect ? "Click the opposite corner." :
+                    ready ? "Click the next point or Finish." : "Click the next point.";
+                Tag(dl, ImVec2(t.x + 14 * k, t.y + 16 * k), kInk, hint, taken, true);
+            } else if (pen.cursor && pen.picked >= 0) {
                 const dtools::SnapCandidate& sc = pen.cands[size_t(pen.picked)];
                 const ImU32 mark = pen.ok ? kInk : bad;
                 const dtools::PlantPoint* from = !pen.draft.empty() ? &pen.draft.back() : contEnd ? &endPt : nullptr;

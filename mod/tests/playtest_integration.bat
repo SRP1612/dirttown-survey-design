@@ -17,3 +17,5 @@ mkdir "%FIXTURE%" || exit /b 1
 build\playtest_integration.exe "%FIXTURE%" || exit /b 1
 python -I ..\..\dev\evidence.py --dumps "%FIXTURE%" --evidence "%FIXTURE%" --out "%FIXTURE%\report" --no-shots || exit /b 1
 python -I "%~dp0playtest_evidence_check.py" "%FIXTURE%" || exit /b 1
+cl %FLAGS% /W3 /Fobuild\ /Fe:build\slip_volumes_integration.exe slip_volumes_integration.cpp build\imgui\imgui.obj build\imgui\imgui_draw.obj build\imgui\imgui_tables.obj build\imgui\imgui_widgets.obj /link user32.lib shell32.lib ole32.lib || (echo BUILD FAILED: slip_volumes_integration.cpp & exit /b 1)
+build\slip_volumes_integration.exe || exit /b 1

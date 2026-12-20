@@ -1655,8 +1655,13 @@ static void TestPenPad() {
     CHECK(r.st.pen.kind == 2 && !r.st.edit);
     r.Click(0, r.Px(5, 8));
     CHECK(r.st.pen.draft.size() == 1 && Planted(r) == nullptr);
+    r.Frame(2);
+    CHECK(AtDraftTip(r.st.pen) && !r.st.pen.ok);
+    r.Move(r.Px(5.2, 8.1));
+    CHECK(!AtDraftTip(r.st.pen) && !r.st.pen.ok);  // a genuinely too-close next corner
     r.Move(r.Px(15, 12));
     auto& pen = r.st.pen;
+    CHECK(!AtDraftTip(pen));
     CHECK(pen.havePadTarget && pen.built.ok && Near(pen.padTarget, pen.built.pts[2].y));
     CHECK(pen.place.haveGround && Near(pen.place.ground - pen.padTarget, 1, 0.05));
     pen.padMode = 1; pen.padGrade = 10; pen.padDir = 90;
@@ -1901,6 +1906,8 @@ static void TestPenRoad() {
     CHECK(r.st.pen.kind == 1 && r.st.pen.target.area == 2);
     r.Click(0, r.Px(5, 8)); r.Click(0, r.Px(15, 11)); r.Click(0, r.Px(25, 8));
     CHECK(r.st.pen.draft.size() == 3 && Planted(r) == nullptr);
+    r.Frame(2);
+    CHECK(AtDraftTip(r.st.pen));
     r.Press(ImGuiKey_Enter);
     const MapEvent* e = Planted(r);
     CHECK(e && r.Count(MapEvent::PlantMany) == 1 && e->area == 2 && e->road && e->pts.size() == 3 && e->name == "New Yellow road (3)");
@@ -2632,17 +2639,66 @@ static void TestKeysCardLayer() {
     }
 }
 
+static void TestSourceSelector() {
+    using Choice = mapview::SourceChoice;
+    Rig r;
+    auto& io = ImGui::GetIO();
+    auto frame = [&](bool points, bool sticks, bool freeMouse, bool solo) {
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(20, 40));
+        ImGui::SetNextWindowSize(ImVec2(270, 100));
+        ImGui::Begin("##slip", nullptr, ImGuiWindowFlags_NoDecoration | (freeMouse ? 0 : ImGuiWindowFlags_NoInputs));
+        const auto clicked = mapview::SourceSelector(points, sticks, false, solo);
+        ImGui::End();
+        ImGui::Render();
+        return clicked;
+    };
+    auto click = [&](bool points, bool right, Choice expected, bool sticks=true, bool freeMouse=true, bool solo=true) {
+        auto draw = [&] { return frame(points, sticks, freeMouse, solo); };
+        draw();
+        io.AddMousePosEvent(right ? 218.f : 80.f, 58.f);
+        CHECK(draw() == Choice::None);
+        io.AddMouseButtonEvent(0, true);
+        CHECK(draw() == Choice::None);
+        io.AddMouseButtonEvent(0, false);
+        CHECK(draw() == expected);
+        CHECK(draw() == Choice::None);
+    };
+    click(false, true, Choice::Points);
+    click(true, false, Choice::Configured);
+    click(true, false, Choice::Configured, false);
+    click(false, false, Choice::None);
+    click(true, true, Choice::None);
+    click(false, true, Choice::None, true, false);
+    click(false, true, Choice::None, true, true, false);
+}
+
 static void TestKeybindsPanel() {
     mapview::MapInput in;
     const mapview::KeySpec* typeSpec = nullptr;
     const mapview::KeySpec* mapCtrl = nullptr;
     const mapview::KeySpec* keysSpec = nullptr;
     const mapview::KeySpec* trackSpec = nullptr;
+    const mapview::KeySpec* pointsSpec = nullptr;
+    const mapview::KeySpec* boxSpec = nullptr;
     for (const auto& s : mapview::kKeySpecs) {
         if (s.setting && strcmp(s.setting, "type height") == 0) typeSpec = &s;
         if (!s.setting && strcmp(s.what, "select / multi-select") == 0) mapCtrl = &s;
         if (s.setting && strcmp(s.setting, "show keys") == 0) keysSpec = &s;
         if (s.setting && strcmp(s.setting, "follow curves") == 0) trackSpec = &s;
+        if (s.setting && strcmp(s.setting, "independent design") == 0) pointsSpec = &s;
+        if (!s.setting && strcmp(s.defaultKey, "Shift+drag") == 0) boxSpec = &s;
+    }
+    CHECK(boxSpec && strcmp(boxSpec->what, "box select from open ground (Ctrl adds)") == 0);
+    CHECK(pointsSpec != nullptr);
+    if (pointsSpec) {
+        CHECK(mapview::ResolveKeySpec(*pointsSpec, in) == "Ctrl+F6");
+        CHECK(strcmp(pointsSpec->what, "switch design source (solo, map closed)") == 0);
+        mapview::MapInput custom;
+        custom.keyName = [](const char*) -> std::string { return "Alt+P"; };
+        CHECK(mapview::ResolveKeySpec(*pointsSpec, custom) == "Alt+P");
+        custom.keyName = [](const char*) -> std::string { return ""; };
+        CHECK(mapview::ResolveKeySpec(*pointsSpec, custom) == "none");
     }
     CHECK(typeSpec != nullptr && mapCtrl != nullptr && keysSpec != nullptr && trackSpec != nullptr);
     if (typeSpec && mapCtrl && keysSpec && trackSpec) {
@@ -2676,6 +2732,41 @@ static void TestKeybindsPanel() {
     CHECK(r.st.keysOpen);
     r.Shift(true); r.Press(ImGuiKey_Slash); r.Shift(false);
     CHECK(!r.st.keysOpen);
+
+    r.st.full = true;
+    r.st.keysOpen = true;
+    auto drawTable = [&](ImVec2 size) -> ImGuiTable* {
+        ImGui::GetIO().DisplaySize = size;
+        r.Frame(2);
+        ImGuiWindow* keys = Named("##keybinds");
+        return keys ? ImGui::TableFindByID(keys->GetID("##map_keys_table")) : nullptr;
+    };
+    auto* wide = drawTable(ImVec2(2560, 1440));
+    CHECK(wide && wide->ColumnsCount == 2 && wide->OuterRect.GetWidth() <= 880 * paper::S());
+    if (wide && wide->ColumnsCount == 2)
+        CHECK(wide->Columns[1].WorkMinX - wide->Columns[0].WorkMaxX >= 24 * paper::S());
+    auto* narrow = drawTable(ImVec2(660, 900));
+    CHECK(narrow && narrow->ColumnsCount == 1 && narrow->OuterRect.GetWidth() < 660);
+
+    // The action stays beside a short key and follows a long rebound key within the same row group.
+    if (pointsSpec) {
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(20, 40));
+        ImGui::SetNextWindowSize(ImVec2(300, 220));
+        ImGui::Begin("##keys_row_test");
+        const ImVec2 start = ImGui::GetCursorScreenPos();
+        mapview::DrawKeyReferenceRow(*pointsSpec, {});
+        CHECK(Near(ImGui::GetItemRectMin().y, start.y) && ImGui::GetItemRectMin().x > start.x);
+        const ImVec2 reboundStart = ImGui::GetCursorScreenPos();
+        const float right = reboundStart.x + ImGui::GetContentRegionAvail().x;
+        mapview::MapInput rebound;
+        rebound.keyName = [](const char*) { return "Ctrl+Shift+Alt+Win+NumpadDecimal"; };
+        mapview::DrawKeyReferenceRow(*pointsSpec, rebound);
+        CHECK(Near(ImGui::GetItemRectMin().x, reboundStart.x) && ImGui::GetItemRectMin().y > reboundStart.y);
+        CHECK(ImGui::GetItemRectMax().x <= right);
+        ImGui::End();
+        ImGui::Render();
+    }
 }
 
 // Tests for the Map update track: #38 (Draw Pad right-click -> Edit), #37 (Rotation Angle),
@@ -3097,7 +3188,7 @@ int main() {
     TestIndependentPages(); TestIndependentOverlap(); TestIndependentSnaps(); TestPenPad(); TestNativeRoadPreview(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
     TestLoopRoad();
     TestMapWindow(); TestLegendFold(); TestStatusBar();
-    TestDashClip(); TestShareSteps(); TestOpacity(); TestBankResizeAndSurveyPanel(); TestEditNoneAndCancel(); TestManualHeightDisplay(); TestKeysCardLayer(); TestKeybindsPanel();
+    TestDashClip(); TestShareSteps(); TestOpacity(); TestBankResizeAndSurveyPanel(); TestEditNoneAndCancel(); TestManualHeightDisplay(); TestKeysCardLayer(); TestSourceSelector(); TestKeybindsPanel();
     TestMapUpdateTrack();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;

@@ -27,6 +27,7 @@
 #endif
 #include "eg.h"
 #include "persave.h"
+#include "project_draft.h"
 #include "colour_locks.h"
 #include "design_names.h"
 #include "bake.h"
@@ -179,12 +180,27 @@ static std::string SiteFile(const char* suffix);
 // with the "site rect: ... W by H cells from (X0, Z0)" and "cellSize C" lines before it. Same as dt_survey.py.
 // source: the map file the terrain was built from, as the log's "N row(s) from <path>'s recipe" names it, relative
 // to its sites folder ("flower_hill/flower_hill.toml", "valley/versions/<id>/valley.toml"); sourceAbs: the full path
-struct SiteInfo { std::string name = "site"; bool rect = false; double x0 = 0, z0 = 0, x1 = 0, z1 = 0; std::string source, sourceAbs; };
-static std::string RelSource(std::string p) {
+struct SiteInfo {
+    std::string name = "site"; bool rect = false; double x0 = 0, z0 = 0, x1 = 0, z1 = 0;
+    std::string source, sourceAbs, log;
+    size_t loadOffset = 0;
+    bool workshop = false;
+};
+static std::string RelSource(std::string p, bool& workshop) {
+    workshop = false;
     for (auto& c : p) if (c == '\\') c = '/';
     std::string lo = stake::Lower(p);
     const size_t k = lo.rfind("/sites/");
-    return k == std::string::npos ? std::string() : lo.substr(k + 7);
+    if (k != std::string::npos) return lo.substr(k + 7);
+    // The game's Workshop recipe lives under the player's account folder.
+    // Retain just the public item ID and recipe, never the machine or account path.
+    const size_t w = lo.rfind("/workshop/");
+    if (w == std::string::npos) return {};
+    const size_t first = w + 10, slash = lo.find('/', first);
+    if (slash == std::string::npos || slash == first || slash + 1 == lo.size() ||
+        lo.find_first_not_of("0123456789", first) != slash) return {};
+    workshop = true;
+    return "workshop-" + lo.substr(first);
 }
 static std::string NewestLogScan() {
     wchar_t app[MAX_PATH]; if (!GetEnvironmentVariableW(L"APPDATA", app, MAX_PATH)) return "";
@@ -247,7 +263,13 @@ template <class Fn> static bool WithLogText(Fn&& fn) {
 }
 // Read on from where the last call stopped (complete lines only); the parse state carries over.
 static persave::Event ParseSave(const std::string& text, unsigned gen);
-static SiteInfo ReadSite(persave::Event* save = nullptr) {
+static project_draft::WriteCursor g_saveWrites;
+struct SavePoll {
+    persave::Event event;
+    project_draft::WriteCursor through;
+    std::vector<std::string> writes;
+};
+static SiteInfo ReadSite(SavePoll* save = nullptr) {
     struct St { unsigned gen = ~0u; size_t pos = 0; SiteInfo si; int w = 0, hh = 0, cx = 0, cz = 0, nx = 0; double cell = 0;
                 bool rect = false; long long seeds = 0; std::string src; };
     static St st;
@@ -258,6 +280,7 @@ static SiteInfo ReadSite(persave::Event* save = nullptr) {
     bool& rect = st.rect; long long& seeds = st.seeds; std::string& src = st.src;
     size_t pos = st.pos, e;
     while ((e = text.find('\n', pos)) != std::string::npos) {
+        const size_t lineStart = pos;
         std::string l = text.substr(pos, e - pos); pos = e + 1;
         while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
         size_t k;
@@ -273,7 +296,8 @@ static SiteInfo ReadSite(persave::Event* save = nullptr) {
             std::string nm = l.substr(k + 6, l.find("' loaded in") - k - 6);
             if (nm == "start") si = SiteInfo();              // back on the menu: no site
             else {
-                si.name = nm; si.sourceAbs = src; si.source = RelSource(src);
+                si.name = nm; si.sourceAbs = src; si.source = RelSource(src, si.workshop);
+                si.log = g_logTextFile; si.loadOffset = lineStart;
                 if (cell > 0 && (rect || (nx > 0 && seeds > 0))) {
                     if (!rect) { w = nx; hh = int(seeds / nx); cx = cz = 0; }
                     si.rect = true; si.x0 = cx * cell; si.z0 = cz * cell; si.x1 = (cx + w) * cell; si.z1 = (cz + hh) * cell;
@@ -283,7 +307,11 @@ static SiteInfo ReadSite(persave::Event* save = nullptr) {
         }
     }
     st.pos = pos; out = si;
-    if (save) *save = ParseSave(text, gen);
+    if (save) {
+        save->event = ParseSave(text, gen);
+        save->through = project_draft::WriteCursor(text, gen, pos);
+        save->writes = g_saveWrites.Advance(text, save->through);
+    }
     });
     return out;
 }
@@ -411,7 +439,9 @@ static std::string Slug(const std::string& s) { return persave::Slug(s); }
 // with the same display name do not share files; the display name when the log gives no map file. The stock maps'
 // folders are their names' slugs, so files made before this rule are found as they were.
 static std::string SiteKey(const SiteInfo& si) {
-    if (si.source.empty()) return Slug(si.name);
+    // Workshop saves already use the site name. Adding a source to exports
+    // must not move their existing original ground, projects or curve files.
+    if (si.source.empty() || si.workshop) return Slug(si.name);
     return Slug(si.source.substr(0, si.source.find('/')));
 }
 // FNV-1a 64 of a file's bytes as 16 hex digits ("" when it cannot be read). No cache and no shared state: a worker thread may call it.
@@ -583,6 +613,8 @@ static bool g_fromSticks = false, g_live = false; static uint64_t g_liveSig = 0;
 static ULONGLONG g_stickSearchAt = 0;                      // LiveSticks' last search; ResetDesign clears it
 static uintptr_t g_areas = 0;                               // the game's 8 stick areas (see LiveSticks)
 static bool g_independent = false, g_projectLoaded = false;
+static mapview::SourceChoice g_sourceClick = mapview::SourceChoice::None;
+static bool g_restorePoints = false; // consumed once, when it is safe to switch after save identification
 static independent::Editor g_editor;
 static std::string g_projectPath;
 static unsigned g_projectVersion = 0;
@@ -1071,16 +1103,26 @@ static void CheckSeat(uintptr_t site) {
 }
 static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
 static const bank::Surface* ProjectRoad();
+static bool SoloSession() {
+    int player = -1;
+    return ml->version >= 5 && ml->Session && !ml->Session(&player);
+}
 static void ToggleFollow() {
     if (g_follow) { StopContour(); Say("S&D contour tracking off"); return; }
     if (g_trackingPause.blocked) { Say("Resume play before starting S&D tracking"); return; }
     CheckSeat(g_site);
     if (!g_contourEnabled) { Say("Enable S&D tracking in Roads & Banking first"); return; }
-    if (!g_independent && !g_trial) { Say("Switch to S&D points and select a road first"); return; }
-    int player = -1;
-    if (!g_machine || !contour::Supported() || ml->version < 5 || !ml->Session || ml->Session(&player)) {
-        Say("S&D tracking needs a supported dozer in solo play on build 25c7"); return;
+    if (!g_independent && !g_trial) {
+        if (!SoloSession()) { Say("S&D points and contour tracking require solo play"); return; }
+        char key[64] = {};
+        ml->KeyName(MOD, "independent design", key, sizeof key);
+        if (*key) Say("With the map closed, press %s for S&D points. Then select an S&D road.", key);
+        else Say("With the map closed, click S&D points on the survey slip. Then select an S&D road.");
+        return;
     }
+    if (!SoloSession()) { Say("S&D contour tracking requires solo play"); return; }
+    if (!contour::Supported()) { Say("S&D contour tracking is unavailable on this game build"); return; }
+    if (!g_machine) { Say("Enter a supported dozer to use contour tracking"); return; }
     if (contour::Holding(g_machine)) { Say("Release game Hold Grade before starting S&D tracking"); return; }
     auto target = g_trial;
     if (g_independent) {
@@ -1103,7 +1145,7 @@ static void ToggleFollow() {
         char name[96]{};
         if (ml->MachineName) ml->MachineName(g_machine,name,sizeof name);
         ml->Log(MOD,"S&D controls unavailable: machine=%s build=%s", name,dtg::g_b->id);
-        Say("S&D independent controls unavailable for this machine");
+        Say("This machine does not support S&D contour tracking. Use a supported dozer.");
         return;
     }
     trial::Edge edge{};
@@ -2165,17 +2207,53 @@ static bool Exists(const std::string& p) {                    // what a reader s
     return GetFileAttributesW(W(p).c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std::string() : persave::File(SitesDir(), g_atSite, g_atSave, suffix); }
+static std::filesystem::path g_projectDraft, g_projectLog, g_sourceDraft;
+static size_t g_projectLoadOffset = 0;
+static bool g_saveSolo = false;
+static std::string g_dormantSource;
+static std::filesystem::path DraftPath() {
+    return project_draft::Path(W(SitesDir() + "\\" + g_atSite), g_projectLog, g_projectLoadOffset);
+}
+
+// Keep the preference outside both design formats. Never rewrite a project just
+// because the player opened it, or change the global "stakeout from" setting.
+static bool RememberSource() {
+    if (g_atSite.empty()) return false;
+    // A Save As collision leaves the open project unlinked. Changing the
+    // current view must not change which project the destination will open.
+    if (!g_atSave.empty() && g_projectLoaded && g_projectPath.empty()) return false;
+    saveio::Job job;
+    if (g_atSave.empty()) {
+        auto draft = DraftPath();
+        if (draft.empty()) return false;
+        draft.replace_extension(L".source");
+        job.path = U8(draft.c_str());
+    } else job.path = SaveFile(project_draft::SourceSuffix);
+    job.data = g_independent ? "points\n" : "configured\n";
+    std::string error;
+    if (!ExecIo(job, &error)) {
+        ml->Log(MOD, "Cannot remember design source: %s", error.c_str());
+        return false;
+    }
+    if (g_atSave.empty()) g_sourceDraft = W(job.path);
+    return true;
+}
 // Independent projects never share a file or writer queue with native edit state.
 // A new, unnamed game has no stable identity until the first Save.
 static bool StoreProject(const independent::Project& p, std::string& error) {
-    if (g_projectPath.empty()) return true;
     saveio::Job job;
     job.path = g_projectPath;
+    const bool pending = job.path.empty() && (g_atSave.empty() || !g_projectDraft.empty());
+    if (pending) {
+        const auto draft = g_projectDraft.empty() ? DraftPath() : g_projectDraft;
+        if (draft.empty()) { error = "Waiting for the game to identify this session"; return false; }
+        job.path = U8(draft.c_str());
+    } else if (job.path.empty()) return true; // named save conflict: never replace another project
     job.data = independent::Encode(p);
     if (job.data.empty()) { error = "Could not encode S&D points"; return false; }
     // Keep a loadable copy for the old preview on the first upgrade this session.
     const unsigned version = independent::ProjectVersion(p);
-    if (g_projectVersion && g_projectVersion < version) {
+    if (!pending && g_projectVersion && g_projectVersion < version) {
         const auto source = W(g_projectPath);
         const auto backup = source + L".pre-v" + std::to_wstring(version) + L"-" + std::to_wstring(GetTickCount64()) + L".bak";
         if (!CopyFileW(source.c_str(), backup.c_str(), TRUE)) {
@@ -2184,6 +2262,7 @@ static bool StoreProject(const independent::Project& p, std::string& error) {
         }
     }
     if (!ExecIo(job, &error)) return false;
+    if (pending) g_projectDraft = W(job.path);
     g_projectVersion = std::max(g_projectVersion, version);
     return true;
 }
@@ -2217,14 +2296,43 @@ static bool LoadProject() {
     g_projectLoaded = true;
     return true;
 }
-static void CarryProject() {
-    if (!g_projectLoaded) return;
+static void CarryProject(const std::string& previous) {
+    if (!SoloSession()) return;
     const auto path = SaveFile("_points.sdpoints");
+    const auto choice = SaveFile(project_draft::SourceSuffix);
+    if (!g_projectLoaded) {
+        // Save As in Game stakes can happen before the editor has ever opened.
+        // Copy the original bytes, including older preview formats, without
+        // activating a project, migrating it, or overwriting either target.
+        if (previous.empty()) return;
+        const auto from = persave::File(SitesDir(), g_atSite, previous, "_points.sdpoints");
+        const auto source = persave::File(SitesDir(), g_atSite, previous, project_draft::SourceSuffix);
+        const bool projectExists = !MissingProject(from), choiceExists = !MissingProject(source);
+        if (!projectExists && !choiceExists) return;
+        if (!MissingProject(path) || !MissingProject(choice)) {
+            Say("Save As kept the destination's existing S&D project or source choice.");
+            return;
+        }
+        if ((projectExists && !CopyFileW(W(from).c_str(), W(path).c_str(), TRUE)) ||
+            (choiceExists && !CopyFileW(W(source).c_str(), W(choice).c_str(), TRUE)))
+            Say("Could not copy all S&D files to this save. The originals are unchanged.");
+        return;
+    }
     if (path == g_projectPath) return;
     g_projectVersion = 0; // Save As leaves the original file in place.
     g_projectPath.clear();
-    if (path.empty() || !MissingProject(path)) {
+    if (path.empty() || !MissingProject(path) || !MissingProject(choice)) {
         Say("S&D points are session only. Save under a new name to avoid overwriting a project.");
+        return;
+    }
+    if (!g_projectDraft.empty()) {
+        if (!MoveFileW(g_projectDraft.c_str(), W(path).c_str())) {
+            Say("Could not link S&D points to this save. Draft kept.");
+            return;
+        }
+        g_projectDraft.clear();
+        g_projectPath = path;
+        g_projectVersion = independent::ProjectVersion(g_editor.project);
         return;
     }
     g_projectPath = path;
@@ -2234,7 +2342,14 @@ static void CarryProject() {
         Say("S&D points are session only. Save failed (%s)", error.c_str());
     }
 }
-static void ResetRadii() { g_lockedColours = 0; g_stretches.clear(); g_radius.clear(); g_bankE.clear(); g_gradeM.clear(); g_gradeRadiusM.clear(); g_roadWidths.clear(); g_loops = loop::Set(); g_roadPaths = roadpath::Set(); g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0; }   // a new site
+static void SyncNames(bool wrote = false);
+static void ResetRadii() {
+    g_lockedColours = 0; g_stretches.clear(); g_radius.clear(); g_bankE.clear();
+    g_gradeM.clear(); g_gradeRadiusM.clear(); g_roadWidths.clear();
+    g_loops = loop::Set(); g_roadPaths = roadpath::Set();
+    g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0;
+    SyncNames();
+}
 static void SaveRadii() {
     session::Timer timer{session::costs.io};
     if (g_radiiFile.empty() || Guest()) return;               // the site is not known yet: held until it is; a guest
@@ -2288,6 +2403,7 @@ static void SaveStretches() {
 static void LoadStretches() {
     session::Timer timer{session::costs.io};
     const std::string file = SaveFile("_ramps.txt"); g_stretches.clear(); g_stretchesDirty = true;
+    if (g_atSave.empty()) return; // A previous unsaved game's IDs may repeat.
     if (FILE* f = stake::Open(file, "rb")) { std::string data; char buf[4096]; size_t n; while ((n=fread(buf,1,sizeof buf,f))) data.append(buf,n); fclose(f); g_stretches=stretches::Parse(data); }
 }
 // Bend banks (%) go beside the radii, in the sibling <save>_curve_bank.txt ("key bank" lines, the same keys): it
@@ -2318,7 +2434,7 @@ static void ReadBank(const std::string& radiiFrom) {          // the banks besid
     const std::string file = BankFile(radiiFrom);
     if (FILE* f = file.empty() ? nullptr : stake::Open(file, "r")) {
         unsigned long long k; double e;
-        while (fscanf(f, "%llu %lf", &k, &e) == 2) if (std::isfinite(e) && e >= 0 && e <= 30) g_bankE[k] = e;
+        while (fscanf(f, "%llu %lf", &k, &e) == 2) if (std::isfinite(e) && e >= 0 && e <= bank::kMaxBankPct) g_bankE[k] = e;
         char row[128], tag[24], extra;
         while (fgets(row, sizeof row, f)) {
             int area; unsigned from, to;
@@ -2420,6 +2536,7 @@ static void LoadRadii(const std::string& site, const std::string& save) {
     const unsigned heldLocks = g_atSite.empty() ? g_lockedColours : 0;   // locked on the map before the site was named (W6-2)
     g_radius.clear(); g_bankE.clear(); g_gradeM.clear(); g_gradeRadiusM.clear(); g_loops = loop::Set(); g_roadPaths = roadpath::Set(); g_atSite = site; g_atSave = save;
     g_radiiFile = SaveFile("_curve_radii.txt");
+    SyncNames(); // A Save As may come before the player opens the map.
     LoadStretches();
     if (save.empty()) g_lockedColours = 0; else LoadLocks();
     if (heldLocks) { g_lockedColours |= heldLocks; SaveLocks(); }
@@ -2466,6 +2583,43 @@ static bool HoldLoad(bool busy, ULONGLONG now) {
     Say("Still saving the last save's files (slow folder?): opening the new save anyway");
     return false;
 }
+// On leaving a site the game's previous live arrays may already be gone.
+// Carry the in-memory settings, without dereferencing old game pointers.
+static void CarrySave(const std::string& save, bool leaving) {
+    const bool fresh = g_atSave.empty();                  // a new game's first save: move its files, not copy
+    const std::string was = g_radiiFile, ownWas = SaveFile("_owners.txt"), rampsWas = SaveFile("_ramps.txt"), locksWas = SaveFile("_locks.txt");
+    // An unopened project still belongs to the loaded slot. An intervening
+    // Save As collision must never become the source for the next copy.
+    const auto previous = g_saveSolo && !g_projectLoaded ? g_dormantSource : g_atSave;
+    g_atSave = save; g_radiiFile = SaveFile("_curve_radii.txt");
+    SyncNames(true);
+    CarryProject(previous);
+    // Only carry a choice alongside a successfully linked project. A Save As
+    // collision must leave the destination's project and preference alone.
+    if (g_projectLoaded && !g_projectPath.empty() && SoloSession()) {
+        if (RememberSource()) {
+            if (!g_sourceDraft.empty()) DeleteFileW(g_sourceDraft.c_str());
+            g_sourceDraft.clear();
+        } else Say("Could not remember the design source for this save.");
+    }
+    const std::string ownNew = SaveFile("_owners.txt");
+    if (!leaving) PruneBends(bendkeys::kAbsent, "the game saved");
+    if (!g_radius.empty() || Exists(g_radiiFile) || Exists(persave::Legacy(SitesDir(), g_atSite, "_curve_radii.txt"))) SaveRadii();   // so it is never seeded
+    if (!g_bankE.empty() || !g_gradeM.empty() || !g_gradeRadiusM.empty() || !g_roadWidths.empty() ||
+        Exists(BankFile(g_radiiFile))) SaveBank();
+    SaveStretches();
+    SaveLocks();
+    SaveLoops();                                          // and the loop roads (none now: an old file there is emptied)
+    SaveRoadPaths();
+    if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
+    else if (Exists(ownWas)) CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE);
+    if (fresh) {                                          // a guest wrote none of these (W6-7); ownWas: mpown writes it itself, in place
+        if (!Guest()) { RemoveFile(locksWas); RemoveFile(rampsWas); RemoveFile(was); RemoveFile(BankFile(was)); RemoveFile(LoopsFile(was)); RemoveFile(RoadPathsFile(was)); }
+        DeleteFileW(W(ownWas).c_str());
+    }
+    ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", save.c_str(), g_radius.size(), g_radiiFile.c_str());
+    FlushSaves("the game saved");                         // the files of the save are on disk with it
+}
 static void FollowSave() {
     const ULONGLONG now = GetTickCount64();
     if (now < g_followAt) return;
@@ -2486,10 +2640,19 @@ static void FollowSave() {
     }
     if (!g_atSite.empty() && log == s_log && size == s_size && CompareFileTime(&s_t, &mtime) == 0) return;
     s_log = log; s_size = size; s_t = mtime;
-    persave::Event ev;
-    const std::string site = SiteKey(ReadSite(&ev));
+    SavePoll poll;
+    const auto info = ReadSite(&poll);
+    const auto& ev = poll.event;
+    const std::string site = SiteKey(info);
     const std::string save = persave::SaveSlug(ev.path);
-    switch (persave::Next(g_atSite, g_atSave, site, ev)) {
+    // Several Save As writes can complete in one two-second poll, including
+    // a return to the starting slot. Apply them in order outside g_logLk.
+    if (g_saveSolo && !poll.writes.empty() && SoloSession())
+        for (const auto& name : poll.writes)
+            if (name != g_atSave) CarrySave(name, !g_saveWrites.next);
+    const bool newLoad = g_saveSolo && site != "site" &&
+        (g_saveWrites.generation != poll.through.generation || g_projectLoadOffset != info.loadOffset);
+    switch (newLoad ? persave::kLoad : persave::Next(g_atSite, g_atSave, site, ev)) {
     case persave::kStay: return;
     case persave::kLoad:
         if (HoldLoad(g_saveQ.Busy(), now)) {
@@ -2505,33 +2668,23 @@ static void FollowSave() {
             ResetDesign();
             if (site != g_atSite) { g_eg.Clear(); g_egOn = g_egLoaded = false; }
         }
+        g_projectLog = W(info.log);
+        g_projectLoadOffset = info.loadOffset;
+        g_saveSolo = SoloSession();
+        if (g_saveSolo) {
+            g_saveWrites = std::move(poll.through);
+            g_dormantSource = save;
+        }
+        if (g_saveSolo && project_draft::Recover(W(SitesDir() + "\\" + site), g_projectLog.parent_path(), save))
+            ml->Log(MOD, "S&D points: recovered first save for %s/%s", site.c_str(), save.c_str());
         LoadRadii(site, save);
+        g_restorePoints = !save.empty() && g_saveSolo &&
+            project_draft::WantsPoints(W(SaveFile(project_draft::SourceSuffix)));
         if (mpown::g_online || mpown::g_open) mpown::Load();
         return;
-    case persave::kCarry: {
-        const bool fresh = g_atSave.empty();                  // a new game's first save: move its files, not copy
-        const std::string was = g_radiiFile, ownWas = SaveFile("_owners.txt"), rampsWas = SaveFile("_ramps.txt"), locksWas = SaveFile("_locks.txt");
-        g_atSave = save; g_radiiFile = SaveFile("_curve_radii.txt");
-        CarryProject();
-        const std::string ownNew = SaveFile("_owners.txt");
-        PruneBends(bendkeys::kAbsent, "the game saved");      // the sticks now are the ones saved
-        if (!g_radius.empty() || Exists(g_radiiFile) || Exists(persave::Legacy(SitesDir(), g_atSite, "_curve_radii.txt"))) SaveRadii();   // so it is never seeded
-        if (!g_bankE.empty() || !g_gradeM.empty() || !g_gradeRadiusM.empty() || !g_roadWidths.empty() ||
-            Exists(BankFile(g_radiiFile))) SaveBank();
-        SaveStretches();
-        SaveLocks();
-        SaveLoops();                                          // and the loop roads (none now: an old file there is emptied)
-        SaveRoadPaths();
-        if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
-        else if (Exists(ownWas)) CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE);
-        if (fresh) {                                          // a guest wrote none of these (W6-7); ownWas: mpown writes it itself, in place
-            if (!Guest()) { RemoveFile(locksWas); RemoveFile(rampsWas); RemoveFile(was); RemoveFile(BankFile(was)); RemoveFile(LoopsFile(was)); RemoveFile(RoadPathsFile(was)); }
-            DeleteFileW(W(ownWas).c_str());
-        }
-        ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", ev.path.c_str(), g_radius.size(), g_radiiFile.c_str());
-        FlushSaves("the game saved");                         // the files of the save are on disk with it
+    case persave::kCarry:
+        if (!g_saveSolo) CarrySave(save, false); // Solo writes were handled above, up to the first load boundary.
         return;
-    }
     }
 }
 
@@ -3193,9 +3346,8 @@ static void ImportPick(size_t i) {                         // PLANT on the map's
 }
 
 // The design manager's colour names (Wave 7 D; design_names.h), per save in <save>_names.txt beside _locks.txt.
-// SyncNames follows the site and save the other per-save files follow (g_atSite / g_atSave, set by FollowSave) on its
-// own, so the save / load paths stay as they are: another site or save: read its file; a Save As or a new game's first
-// save: the names go to the new save's file. A guest never reads or writes the file (its names last the session).
+// Follow the same load/write event as the other per-save files. A guest never
+// reads or writes this file (its names last the session).
 static design_names::Names g_names;
 static std::string g_namesSite, g_namesSave;              // the site and save g_names were read for ("" = not known)
 static void SaveNames() {
@@ -3204,13 +3356,8 @@ static void SaveNames() {
     session::Timer timer{session::costs.io};
     if (design_names::Any(g_names) || Exists(file)) PutFile(file, design_names::Serialize(g_names), false);
 }
-static void SyncNames() {
+static void SyncNames(bool wrote) {
     if (g_namesSite == g_atSite && g_namesSave == g_atSave) return;
-    bool wrote = false;
-    if (!g_atSite.empty() && g_namesSite == g_atSite) {       // same site, another save: Save As, or another save opened
-        persave::Event ev; ReadSite(&ev);
-        wrote = ev.wrote && persave::SaveSlug(ev.path) == g_atSave;
-    }
     const design_names::Act act = design_names::Next(g_namesSite, g_namesSave, g_atSite, g_atSave, wrote);
     if ((act == design_names::kLoad || act == design_names::kHeld) && !Guest() && g_saveQ.Busy()) return;   // its file may be queued: next frame
     const bool fresh = g_namesSave.empty();                   // the names were the unsaved file's
@@ -3226,7 +3373,7 @@ static void SyncNames() {
     case design_names::kLoad: case design_names::kHeld: {
         design_names::Names held; if (act == design_names::kHeld) held = g_names;
         g_names = design_names::Names();
-        if (!Guest()) {
+        if (!Guest() && !g_atSave.empty()) {
             session::Timer timer{session::costs.io};
             if (FILE* f = stake::Open(SaveFile("_names.txt"), "rb")) { std::string data; char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f))) data.append(buf, n); fclose(f); g_names = design_names::Parse(data); }
         }
@@ -3838,7 +3985,9 @@ static void EgLoaded(const eg::Grid& gr, bool haveWas, const EgId& was, const st
         g_eg.Clear(); g_egStale = true; g_egAuto = true;      // no automatic capture over it: the player decides
         Say("Original ground: this map has changed since it was captured%s%s, so it is not used. Press Ctrl+L to capture it again (the old one is kept as .bak)",
             g_egDate.empty() ? "" : " on ", g_egDate.c_str());
-    } else if (was.hash.empty() || was.map.empty()) EgIdWrite(now);   // fill in what was not known then
+    } else if (was.hash.empty() || was.map.empty() ||
+               (was.source.empty() && !now.source.empty() && was.hash == now.hash))
+        EgIdWrite(now);   // backfill missing metadata only after checking the old snapshot
 }
 // async save io: the snapshot is read on the worker; the next frame that sees it done applies it (EgLoadPoll). Until then
 // there is no snapshot (g_egLoading): nothing captures over it and the HUD says so.
@@ -4007,7 +4156,27 @@ static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* ou
 }
 
 static void ResetDesign() {
+    // Dirt Town can save as it leaves, after the final in-world poll. Use
+    // only complete writes from this exact site load, never the next one.
+    if (g_saveSolo && !g_projectLog.empty() && !g_atSite.empty() && SoloSession()) {
+        std::ifstream log(g_projectLog, std::ios::binary);
+        for (const auto& save : g_saveWrites.Finish(log))
+            if (save != g_atSave) CarrySave(save, true);
+    }
+    g_saveWrites = {};
+    g_dormantSource.clear();
+    g_saveSolo = false;
+    if (!g_projectDraft.empty() || !g_sourceDraft.empty()) {
+        const auto& draft = g_projectDraft.empty() ? g_sourceDraft : g_projectDraft;
+        const bool linked = project_draft::Finish(draft, g_projectLog.parent_path());
+        ml->Log(MOD, "S&D points: %s", linked ? "linked draft to first save" : "kept pending draft");
+        g_projectDraft.clear();
+        g_sourceDraft.clear();
+    }
+    g_projectLog.clear();
     ResetRadial();
+    g_sourceClick = mapview::SourceChoice::None;
+    g_restorePoints = false;
     if (g_independent) {
         std::swap(g_worldHide, g_projectHide);
         g_follow = false;
@@ -4054,24 +4223,48 @@ static void PlaytestSettings() {
 
 static void HandleVolumesKey(bool shift, bool typingNow, bool hasDesign) {
     // KeyPressed consumes the rising edge, including when Shift is down.
-    const bool volumesPressed = ml->KeyPressed(MOD, "volumes") && !typingNow;
-    if (volumesPressed && !shift) { if (hasDesign) VolumesKey(); else Say("Volumes: no design or sticks to measure"); }
-    else if (volumesPressed && g_volOn) {
+    if (!ml->KeyPressed(MOD, "volumes") || typingNow) return;
+    if (shift) {
+        if (!g_volOn) return;
         g_volDetail = !g_volDetail;
-        if (g_mapOpen) g_map.surveyOpen = true;
-        Say("Volumes: full breakdown is in Map > Survey");
-    }
+        Say(g_volDetail ? "Volumes: detailed survey slip" : "Volumes: summary on the survey slip");
+    } else if (hasDesign) VolumesKey();
+    else if (g_volOn) {
+        g_vol.Cancel();
+        g_volCurrent.Cancel();
+        g_volOn = false;
+        g_volOrigWait = false;
+        Say("Volumes off");
+    } else Say("Volumes: no design or sticks to measure");
 }
 
 static void ProjectKey(uintptr_t site) {
-    const bool pressed = ml->KeyPressed(MOD, "independent design") && !g_typing && !ImGuiWantsText();
-    if (!pressed && !g_independent) return;
-    int player = -1;
-    const bool solo = ml->version >= 5 && ml->Session && !ml->Session(&player);
-    if (!pressed && solo) return;
-    if (!g_independent && !solo) { Say("S&D points currently require solo play"); return; }
+    using Choice = mapview::SourceChoice;
+    auto choice = g_sourceClick;
+    g_sourceClick = Choice::None;
+    const bool key = ml->KeyPressed(MOD, "independent design");
+    if (key && choice == Choice::None) choice = g_independent ? Choice::Configured : Choice::Points;
+    const bool restoring = g_restorePoints && choice == Choice::None;
+    if (restoring) choice = Choice::Points;
+    if (choice != Choice::None && (g_typing || ImGuiWantsText())) choice = Choice::None;
+    if (choice == Choice::None && !g_independent) return;
+    const bool solo = SoloSession();
+    if (!solo) {
+        g_restorePoints = false;
+        if (!g_independent) { if (!restoring) Say("S&D points currently require solo play"); return; }
+        choice = Choice::Configured; // never persist a forced multiplayer fallback
+    }
+    if (choice == Choice::None) return;
+    const bool usePoints = choice == Choice::Points;
     if (solo && (g_mapOpen || g_clearBusy || g_importBusy || (!g_independent && g_trial))) {
-        Say("Close the map, finish pending edits and remove any temporary test road first");
+        if (!restoring) Say("Close the map, finish pending edits and remove any temporary test road first");
+        return;
+    }
+    // Save detection can finish after the player opens the map. Defer the
+    // automatic request while busy, but try an unreadable project only once.
+    const bool pending = std::exchange(g_restorePoints, false);
+    if (usePoints == g_independent) {
+        if (pending && !restoring && solo && !RememberSource()) Say("Could not remember the design source for this save.");
         return;
     }
     if (!g_independent && !LoadProject()) return;
@@ -4081,7 +4274,7 @@ static void ProjectKey(uintptr_t site) {
     g_trial.reset();
     ResetRadial();
     std::swap(g_worldHide, g_projectHide);
-    g_independent = !g_independent;
+    g_independent = usePoints;
     g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volSig = 0; g_volOrigWait = false;
     g_design = g_independent ? independent::Design(g_editor.project) : stake::Design{};
     g_live = false; g_liveSig = 0; g_areas = 0;
@@ -4092,9 +4285,11 @@ static void ProjectKey(uintptr_t site) {
     g_map.addColour = mapview::kAddSel;
     g_map.placeStick = false;
     g_impArm = 0; g_impArmedIdx = -1;
-    if (!g_independent) Say("S&D points off. Restoring the configured design.");
-    else if (g_projectPath.empty()) Say("S&D points on. Session only until you save the game.");
-    else Say("S&D points on. Open the map to edit. Changes save automatically.");
+    if (solo && !restoring && !RememberSource()) Say("Source switched. Could not remember it for this save.");
+    else if (!g_independent) Say(g_fromSticks ? "Using Game stakes." : "Using the configured design file.");
+    else if (restoring) Say("Restored S&D points for this save.");
+    else if (g_projectPath.empty()) Say("Using S&D points. Save the game to link your project.");
+    else Say("Using S&D points. Open the map to edit. Changes save automatically.");
 }
 
 // The experiment uses the file-design rendering path. It never imports,
@@ -4596,6 +4791,80 @@ static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col 
     Leader(dl, p.x + ls.x + 6 * S(), p.x + full - vs.x - 6 * S(), p.y + rh * 0.62f);
     ImGui::Dummy(ImVec2(full, rh));
 }
+
+static void DrawSlipVolumes(ImDrawList* dl, const Hud& h) {
+    if (!g_volOn) return;
+    using namespace paper;
+    Rule();
+    { Font f(fBlack, kCaps); ImGui::TextUnformatted("EARTHWORK"); }
+
+    const auto& original = g_vol.Result();
+    const auto& remaining = g_volCurrent.Result();
+    const auto& o = original.total;
+    const auto& c = remaining.total;
+    const bool hasOriginal = g_vol.Done() && (o.cells > o.missing || o.slopeArea > 0);
+    const bool hasRemaining = g_volCurrent.Done() && (c.cells > c.missing || c.slopeArea > 0);
+    const ImU32 fillColour = IM_COL32(40, 80, 160, 255);
+    char value[96];
+    auto amount = [&](const char* label, double m3, ImU32 colour) {
+        snprintf(value, sizeof value, "%.1f %s", VolU(m3), VolUnit());
+        Row(dl, label, value, colour);
+    };
+    auto pair = [&](const char* label, double cut, double fill) {
+        snprintf(value, sizeof value, "cut %.1f / fill %.1f %s", VolU(cut), VolU(fill), VolUnit());
+        Row(dl, label, value);
+    };
+    const bool working = g_volOrigWait || g_vol.Running() || g_volCurrent.Running();
+    if (g_volOrigWait) SlipNote("Waiting for the original ground survey.");
+    else if (working) {
+        const float progress = std::min(g_vol.Running() ? g_vol.Progress() : 1.f,
+                                        g_volCurrent.Running() ? g_volCurrent.Progress() : 1.f);
+        snprintf(value, sizeof value, "%.0f %%", progress * 100);
+        Gauge("MEASURING", progress, value, Col(kRed, 0.75f), 110);
+    }
+
+    if (hasOriginal && (g_volDetail || !hasRemaining)) {
+        amount("ORIGINAL CUT", o.cut, kRed);
+        amount("ORIGINAL FILL", o.fill, fillColour);
+        if (g_volDetail) {
+            const double net = VolU(o.Net());
+            snprintf(value, sizeof value, "%.1f %s%s", std::fabs(net), VolUnit(),
+                     net >= 0.05 ? " spare" : net <= -0.05 ? " short" : "");
+            Row(dl, "ORIGINAL NET", value);
+            if (h.volFeatOn && !h.volStale) pair(h.volFeat, h.fcut, h.ffill);
+        }
+    }
+    if (hasRemaining) {
+        if (g_volDetail) pair("REMAINING", c.cut, c.fill);
+        else {
+            amount("CUT LEFT", c.cut, kRed);
+            amount("FILL LEFT", c.fill, fillColour);
+        }
+        if (c.cells > c.missing) {
+            snprintf(value, sizeof value, "%.1f %%", c.Completion());
+            Row(dl, "COMPLETE", value);
+        }
+    }
+
+    if (!original.error.empty()) SlipNote(original.error.c_str());
+    if (!remaining.error.empty() && remaining.error != original.error) SlipNote(remaining.error.c_str());
+    if (!working && !hasOriginal && !hasRemaining && original.error.empty() && remaining.error.empty())
+        SlipNote("No ground readings in the design to measure.");
+    const size_t missingOriginal = g_vol.Done() ? o.missing + o.missingBand : 0;
+    const size_t missingRemaining = g_volCurrent.Done() ? c.missing + c.missingBand : 0;
+    if (missingOriginal || missingRemaining) {
+        if (g_volDetail && g_vol.Done() && g_volCurrent.Done()) {
+            snprintf(value, sizeof value, "Missing ground readings (original %zu, current %zu).", missingOriginal, missingRemaining);
+            SlipNote(value);
+        } else SlipNote("Some ground readings are missing.");
+    }
+    if ((g_vol.Done() && o.clipped) || (g_volCurrent.Done() && c.clipped)) {
+        snprintf(value, sizeof value, "Side slopes extend beyond the %g m measurement reach.", g_volParams.maxReach);
+        SlipNote(value);
+    }
+    if (h.volStale) SlipNote("Design changed. Press the volumes key to remeasure.");
+}
+
 // Green only while the selected S&D surface is actively driving the blade.
 static void FollowBox(ImDrawList* dl) {
     using namespace paper;
@@ -5144,7 +5413,7 @@ static void KeysCard(float x, float y) {
     const float k = S();
     static const struct { const char* group; const char* name; const char* what; } rows[] = {
         {"PANELS & VIEW", "show hud", "survey slip"}, {"", "show map", "map window"}, {"", "show keys", "this card"},
-        {"", "follow curves", "S&D contour tracking"}, {"", "show in world", "design in world (Shift: depth)"},
+        {"", "show in world", "design in world (Shift: depth)"},
         {"", "world detail", "world detail"}, {"", "volumes", "cut / fill"}, {"", "area survey", "capture original ground"},
         {"STAKEOUT & PICKING", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"}, {"", "clear selection", "select no stake"},
@@ -5156,6 +5425,7 @@ static void KeysCard(float x, float y) {
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
         {"", "snap to edge", "snap onto a road edge"},
         {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"}, {"", "redo edit", "redo"},
+        {"S&D (SOLO)", "independent design", "switch source (map closed)"}, {"", "follow curves", "S&D contour tracking"},
         {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
         {"", "curve bank up", "bend bank +0.5 (0-100)"}, {"", "curve bank down", "bend bank -0.5 (0-100)"}, {"", "place curve sticks", "sticks on every ring"},
         {"", "bake bank to pad", "bake bank to a pad"},
@@ -5170,7 +5440,7 @@ static void KeysCard(float x, float y) {
         { Font f(fBlack, kSection); ImGui::TextUnformatted("KEYS"); }
         ImGui::Columns(2, "##keys_cols", false);                  // two columns, so the card stays short
         for (auto& r : rows) {
-            if (r.group[0] && std::string(r.group) == "ROAD CURVES") ImGui::NextColumn();
+            if (r.group[0] && std::string(r.group) == "S&D (SOLO)") ImGui::NextColumn();
             if (r.group[0]) { Rule(); Font f(fBlack, kCaps); ImGui::TextUnformatted(r.group); }
             char key[32] = ""; ml->KeyName(MOD, r.name, key, sizeof key);
             Row(dl, r.what, key[0] ? key : "none", key[0] ? kInk : kMuted);
@@ -6126,6 +6396,11 @@ static void Frame(double update, double draw) {
     g_update = g_draw = g_frame = Acc(); g_n = g_slow = 0; g_since = now;
 }
 }  // namespace perf
+static size_t ActiveUndoDepth() { return g_independent ? g_editor.undo.size() : g_undo.Size(); }
+static const char* ProjectStatus() {
+    if (!g_projectPath.empty()) return g_projectVersion ? "Saved project" : "New project";
+    return !g_projectDraft.empty() ? "Draft" : "Session only";
+}
 static void CapturePlaytest() {
     session::Timer timer{session::costs.capture};
     using evidence::Object;
@@ -6179,10 +6454,14 @@ static void CapturePlaytest() {
             tracking.Add("lift_error_m", s->lift.load()).Add("tilt_error_m", s->tilt.load());
         if (g_independent) tracking.Add("road", mapview::SlotName(&g_design, s->run->road.area));
     }
-    snapshot.Add("independent", g_independent).Add("tracking", tracking).Add("grade_sticks_equipped", g_nativeSticks)
+    if (g_independent) snapshot.Add("project_status", ProjectStatus());
+    snapshot.Add("solo", SoloSession()).Add("machine_detected", g_machine != 0).Add("restore_pending", g_restorePoints)
+        .Add("independent", g_independent).Add("tracking", tracking).Add("grade_sticks_equipped", g_nativeSticks)
+        .Add("draw_tool", g_mapOpen ? g_map.pen.kind : 0).Add("draft_points", g_mapOpen ? g_map.pen.draft.size() : 0)
+        .Add("volumes_on", g_volOn).Add("volumes_detail", g_volOn && g_volDetail)
         .Add("site", g_atSite).Add("save", g_atSave).Add("live", g_live).Add("map_open", g_mapOpen)
         .Add("edit", g_mapOpen && g_map.edit).Add("world", g_world).Add("selected", h.stakeSel ? h.stakeName : "")
-        .Add("settings", settings).Add("bindings", bindings).Add("undo_depth", g_undo.Size()).Add("undo_cap", g_undo.Cap()).Raw("sticks", sticks + "]")
+        .Add("settings", settings).Add("bindings", bindings).Add("undo_depth", ActiveUndoDepth()).Add("undo_cap", g_undo.Cap()).Raw("sticks", sticks + "]")
         .Add("layers", Object{}.Add("contours", g_map.contours).Add("proposed", g_map.proposed)
             .Add("tint", g_map.tint).Add("vehicle", g_map.vehicle).Add("grades", g_map.grades)
             .Add("curves", g_map.curves).Add("bank_panel", g_map.bankPanel).Add("ppm", g_map.ppm))
@@ -6196,7 +6475,15 @@ static void CapturePlaytest() {
         if (h.ground) snapshot.Add("current_m", h.elev);
         if (h.here) snapshot.Add("design_m", h.hereDesign);
     }
-    if (h.vol == 2) snapshot.Add("cut_m3", h.cut).Add("fill_m3", h.fill).Add("stale", h.volStale).Add("missing", h.volMissing);
+    if (h.vol == 2) {
+        snapshot.Add("cut_m3", h.cut).Add("fill_m3", h.fill).Add("stale", h.volStale).Add("missing", h.volMissing);
+        if (g_volCurrent.Done()) {
+            const auto& c = g_volCurrent.Result().total;
+            if (c.cells > c.missing || c.slopeArea > 0)
+                snapshot.Add("remaining_cut_m3", c.cut).Add("remaining_fill_m3", c.fill);
+            if (c.cells > c.missing) snapshot.Add("completion_pct", c.Completion());
+        }
+    }
     evidence::Capture(snapshot);
 }
 
@@ -6731,9 +7018,15 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         else snprintf(v, sizeof v, "move to read");
         Row(dl, "HEADING", v);
         Compass(dl, h.heading, h.headingOk);
+        Rule();
+        char pointsKey[64] = {};
+        ml->KeyName(MOD, "independent design", pointsKey, sizeof pointsKey);
+        const bool solo = SoloSession();
+        Row(dl, "DESIGN SOURCE", solo ? pointsKey : "Multiplayer", kMuted);
+        g_sourceClick = mapview::SourceSelector(g_independent, g_fromSticks, g_mapOpen, solo);
+        if (g_independent) Row(dl, "PROJECT", ProjectStatus());
         // A published surface alone does not mean the machine is following it.
         {
-            Rule();
             const uint64_t nowMs = GetTickCount64();
             const bool followOn = g_followState == kFollowOn && contour::Following(nowMs);
             const auto tracking = contour::active.load();
@@ -6767,7 +7060,6 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             }
             if (g_machine) Row(dl, "GAME HOLD", contour::Holding(g_machine) ? "ON" : "OFF");
             if (g_independent) {
-                Row(dl, "S&D POINTS", g_projectPath.empty() ? "Session only" : "Saved project");
                 if (g_trial && g_follow && g_trial->road.feature < g_design.f.size())
                     Row(dl, "TARGET", g_design.f[g_trial->road.feature].name.c_str());
             } else if (g_trial) {
@@ -6785,7 +7077,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             }
         }
         // Keep the HUD slip compact: main top position/heading plus brief point info, expandable extra point info, and active transient feedback.
-        // Secondary details (original ground, volumes, world overlay) live in Map > Survey.
+        // Original ground and world overlay details live in Map > Survey.
         if (h.design) {
             Rule();
             { Font f(fBlack, kCaps); ImGui::TextUnformatted(g_independent ? "S&D ELEMENT" : "STAKEOUT"); }
@@ -6839,18 +7131,15 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 }
             }
         } else if (h.designErr[0]) { Rule(); SlipNote(h.designErr); }
-        if (h.job || h.writing || h.vol == 1) {
+        if (h.job || h.writing) {
             Rule();
             if (h.job) {
                 snprintf(v, sizeof v, "%.0f %%", h.egProg * 100);
                 Gauge("CAPTURING", h.egProg, v, Col(kRed, 0.75f), 110);
             }
             if (h.writing) Row(dl, "WRITING", "...", kRed);
-            if (h.vol == 1) {
-                snprintf(v, sizeof v, "%.0f %%", h.volProg * 100);
-                Gauge("VOLUMES", h.volProg, v, Col(kRed, 0.75f), 110);
-            }
         }
+        DrawSlipVolumes(dl, h);
 #ifdef SURVEY_DEPTH_PROBE
         if (probe.state) { Rule(); Row(dl, "WORLD", "depth test"); }
 #endif

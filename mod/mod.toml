@@ -293,7 +293,7 @@ help = "Metres between the numbered rings along a curve (1 to 100)."
 [[setting]]
 name = "independent design"
 default = "Ctrl+F6"
-help = "Solo preview. With the map closed, switch between S&D points and the configured design. Save the game to keep your project."
+help = "In solo play, close the map and switch between S&D points and your configured design. The survey slip shows both sources. Each save remembers your choice."
 
 [[setting]]
 name = "zero stake road"

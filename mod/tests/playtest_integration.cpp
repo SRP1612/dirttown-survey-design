@@ -1,6 +1,12 @@
 // Exercise the mod's real edit, snapshot and reset paths with a local array of sticks.
 // No game or loader process. The caller supplies an isolated evidence directory.
+#include <windows.h>
+// The fixture supplies key presses and shiftAtPoll explicitly. A real modifier
+// held while these tests run must not suppress a simulated edit.
+static SHORT FixtureKeyState(int) { return 0; }
+#define GetAsyncKeyState FixtureKeyState
 #include "../src/survey_design.cpp"
+#undef GetAsyncKeyState
 
 static void IgnoreLog(const char*, const char*, ...) {}
 #define REQUIRE(expr) do { if (!(expr)) { printf("FAIL %d: %s\n", __LINE__, #expr); return 1; } } while (0)
@@ -11,6 +17,23 @@ int wmain(int argc, wchar_t** argv) {
     api.Toast = [](const char*) {};
     api.Setting = api.KeyName = [](const char*, const char*, char*, int) { return 0; };
     ml = &api;
+    // A source describes the recipe in ground metadata and shares. It never
+    // exposes the private profile path or changes an existing Workshop site key.
+    {
+        SiteInfo site;
+        site.name = "blue_creek_claims";
+        site.source = RelSource(R"(C:\private\account\Workshop\3853318507\Alaska_Claims4.toml)", site.workshop);
+        REQUIRE(site.workshop && site.source == "workshop-3853318507/alaska_claims4.toml");
+        REQUIRE(SiteKey(site) == "blue_creek_claims");
+        site.source = RelSource("D:/Dirt Town/data/sites/Valley/versions/17/Valley.toml", site.workshop);
+        REQUIRE(!site.workshop && site.source == "valley/versions/17/valley.toml" && SiteKey(site) == "valley");
+        site.source = RelSource("x/sites/workshop-local/map.toml", site.workshop);
+        REQUIRE(!site.workshop && SiteKey(site) == "workshop_local");
+        for (auto bad : {"C:/private/account/file.toml", "x/workshop/not-an-id/file.toml", "x/workshop/1/",
+                         "x/workshop//file.toml", "x/workshop/1"}) {
+            REQUIRE(RelSource(bad, site.workshop).empty() && !site.workshop);
+        }
+    }
     // Startup must work before any site/frame, including a missing custom output tree.
     static std::string fixtureRoot = U8(argv[1]);
     static std::string output = fixtureRoot + "\\fresh install\\survey_design";
@@ -423,6 +446,105 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(!g_live && !g_areas && !g_design.Stakes() && g_undo.Empty() && !ramp::Any(g_map.ramp));
     REQUIRE(g_pickArea == -1 && !contour::active.load());
     REQUIRE(evidence::Flush() && !evidence::Dropped());
+    // Use the real log reader and project editor without touching a game installation.
+    session::record = false;
+    api.Setting = [](const char*, const char* key, char* out, int n) {
+        return !strcmp(key, "output folder") ? snprintf(out, n, "%s", fixtureRoot.c_str()) : 0;
+    };
+    api.version = 5;
+    static bool online = false, shortcut = false;
+    api.Session = [](int*) { return int(online); };
+    api.KeyPressed = [](const char*, const char* key) { return int(shortcut && !strcmp(key, "independent design")); };
+    using Choice = mapview::SourceChoice;
+    int run = 0;
+    auto load = [&](const std::string& name, bool earlyMap = false) {
+        ResetDesign(); ResetRadii();
+        g_logNext = GetTickCount64() + 60000;
+        g_logPath = fixtureRoot + "\\run.fixture." + std::to_string(++run) + ".log";
+        std::string log = name.empty() ? "" : "save: loaded from x/saves/" + name + ".save\n";
+        PutFile(g_logPath, log + "site 'Sample' loaded in 1 ms\n", false);
+        g_mapOpen = earlyMap; // save detection can lag behind the player's first Ctrl+M
+        FollowSave();
+        ProjectKey(0);
+    };
+    load("");
+    REQUIRE(g_atSite == "sample" && !g_independent);
+    g_sourceClick = Choice::Points; ProjectKey(0);
+    REQUIRE(g_independent && !g_sourceDraft.empty());
+    REQUIRE(!strcmp(ProjectStatus(), "Session only"));
+    auto& p = g_editor.project;
+    p.Create(0, false).pts = {{10, 15, 7, 0, p.nextId++}, {12, 24, 8, 0, p.nextId++}};
+    std::string err;
+    REQUIRE(StoreProject(p, err));
+    REQUIRE(!strcmp(ProjectStatus(), "Draft"));
+    const auto bytes = independent::Encode(p);
+    std::ofstream(W(g_logPath), std::ios::app) << "save: wrote x/saves/first.save at tick 30\nmain menu\n";
+    load("first");
+    REQUIRE(g_independent && !g_follow && independent::Encode(p) == bytes);
+    REQUIRE(!strcmp(ProjectStatus(), "Saved project"));
+    REQUIRE(ActiveUndoDepth() == 0);
+    g_editor.undo.push_back(p);
+    REQUIRE(ActiveUndoDepth() == 1 && g_undo.Empty());
+    g_editor.undo.clear();
+    const auto source = W(SaveFile(project_draft::SourceSuffix));
+    REQUIRE(project_draft::WantsPoints(source));
+    load("first", true);
+    REQUIRE(!g_independent && !g_projectLoaded && g_restorePoints);
+    g_mapOpen = false; g_typing = true; ProjectKey(0);
+    REQUIRE(!g_independent && g_restorePoints);
+    g_typing = false; g_importBusy = true; ProjectKey(0);
+    REQUIRE(!g_independent && g_restorePoints);
+    g_importBusy = false; ProjectKey(0);
+    REQUIRE(g_independent && !g_restorePoints && independent::Encode(p) == bytes);
+    load("first", true);
+    g_mapOpen = false; g_sourceClick = Choice::Configured; ProjectKey(0);
+    REQUIRE(!g_independent && !g_restorePoints && !project_draft::WantsPoints(source));
+    g_sourceClick = Choice::Points; ProjectKey(0);
+    REQUIRE(g_independent && project_draft::WantsPoints(source));
+    g_mapOpen = true;
+    g_sourceClick = Choice::Configured; ProjectKey(0);
+    REQUIRE(g_independent && project_draft::WantsPoints(source));
+    g_mapOpen = false;
+    online = true; ProjectKey(0);
+    REQUIRE(!g_independent && project_draft::WantsPoints(source));
+    load("first");
+    REQUIRE(!g_independent && !g_projectLoaded);
+    online = false;
+    load("other");
+    REQUIRE(!g_independent && !g_projectLoaded);
+    g_sourceClick = Choice::Points; ProjectKey(0);
+    REQUIRE(g_independent && !strcmp(ProjectStatus(), "New project") && ActiveUndoDepth() == 0);
+    g_sourceClick = Choice::Configured; ProjectKey(0);
+    REQUIRE(!g_independent && ActiveUndoDepth() == g_undo.Size());
+    const auto legacy = SaveFile("_points.sdpoints");
+    PutFile(legacy, "SDPROJECT 1 3 1\nroad 7 0 2 0 0 \"\"\np 1 0 0 1 0 -1 -1 -1\np 2 1 0 1 0 -1 -1 -1\nend\n", false);
+    const auto original = FileHashRaw(legacy);
+    load("other");
+    REQUIRE(!g_independent && !g_projectLoaded);
+    g_sourceClick = Choice::Points; ProjectKey(0);
+    REQUIRE(g_independent && g_projectVersion == 1 && g_design.Stakes() == 2);
+    load("other");
+    REQUIRE(g_independent && g_projectVersion == 1 && g_design.Stakes() == 2);
+    REQUIRE(!original.empty() && FileHashRaw(legacy) == original);
+    g_sourceClick = Choice::Configured; ProjectKey(0);
+    REQUIRE(!g_independent && FileHashRaw(legacy) == original);
+    load("first");
+    REQUIRE(g_independent && independent::Encode(p) == bytes);
+    shortcut = true; ProjectKey(0); shortcut = false;
+    REQUIRE(!g_independent && !project_draft::WantsPoints(source));
+    load("first");
+    REQUIRE(!g_independent);
+    g_sourceClick = Choice::Points; ProjectKey(0);
+    REQUIRE(g_independent && independent::Encode(p) == bytes);
+    std::ofstream(W(g_logPath), std::ios::app) << "save: wrote x/saves/copy.save at tick 40\n";
+    g_followAt = 0; FollowSave();
+    REQUIRE(g_atSave == "copy" && project_draft::WantsPoints(W(SaveFile(project_draft::SourceSuffix))));
+    load("copy");
+    REQUIRE(g_independent && independent::Encode(p) == bytes);
+    PutFile(SaveFile("_points.sdpoints"), "invalid", false);
+    load("copy");
+    REQUIRE(!g_independent && !g_projectLoaded && !g_follow && !g_restorePoints);
+    puts("design source restore, legacy saves, multiplayer, Save As and invalid project: ok");
     puts("playtest integration: ok");
 }
 
