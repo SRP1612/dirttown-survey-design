@@ -2372,19 +2372,26 @@ static bool StoreProject(const independent::Project& p, std::string& error) {
     } else if (job.path.empty()) return true; // named save conflict: never replace another project
     job.data = independent::Encode(p);
     if (job.data.empty()) { error = "Could not encode S&D points"; return false; }
-    // Keep a loadable copy for the old preview on the first upgrade this session.
+    // Detaching a pad or clearing the last high slot can write an older
+    // format again. Protect the latest compatible edits on each upgrade.
     const unsigned version = independent::ProjectVersion(p);
     if (!pending && g_projectVersion && g_projectVersion < version) {
         const auto source = W(g_projectPath);
-        const auto backup = source + L".pre-v" + std::to_wstring(version) + L"-" + std::to_wstring(GetTickCount64()) + L".bak";
-        if (!CopyFileW(source.c_str(), backup.c_str(), TRUE)) {
+        const auto prefix = source + L".pre-v" + std::to_wstring(version) + L"-";
+        const auto tick = GetTickCount64();
+        for (unsigned i = 0; ; ++i) {
+            // A failed final replace may have left a backup in this same tick.
+            const auto backup = prefix + std::to_wstring(tick + i) + L".bak";
+            if (CopyFileW(source.c_str(), backup.c_str(), TRUE)) break;
+            const DWORD code = GetLastError();
+            if (i < 31 && (code == ERROR_FILE_EXISTS || code == ERROR_ALREADY_EXISTS)) continue;
             error = LastErr("Cannot back up the previous S&D project");
             return false;
         }
     }
     if (!ExecIo(job, &error)) return false;
     if (pending) g_projectDraft = W(job.path);
-    g_projectVersion = std::max(g_projectVersion, version);
+    g_projectVersion = version;
     return true;
 }
 static bool MissingProject(const std::string& path) {

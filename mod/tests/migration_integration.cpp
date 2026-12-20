@@ -5,8 +5,12 @@
 #include <fstream>
 #include <iterator>
 static SHORT FixtureKeyState(int) { return 0; }
+static ULONGLONG frozenTick = 0;
+static ULONGLONG FixtureTick() { return frozenTick ? frozenTick : GetTickCount64(); }
 #define GetAsyncKeyState FixtureKeyState
+#define GetTickCount64 FixtureTick
 #include <survey_design.cpp>
+#undef GetTickCount64
 #undef GetAsyncKeyState
 
 namespace fs = std::filesystem;
@@ -605,6 +609,64 @@ static void PreviewUpgrade() {
     Check(!g_independent && !g_projectLoaded && !g_follow &&
           Read(SaveFile("_points.sdpoints")) == "SDPROJECT 5 incomplete", "malformed project stays untouched");
 }
+static void RepeatUpgrade() {
+    // The two named copies left by PreviewUpgrade are v3 and v4 respectively.
+    Event join; join.kind = Event::JoinPad; join.refs = {{3,12}}; join.elementId = 5;
+    Event detach = join; detach.kind = Event::DetachPad;
+    Event rename; rename.kind = Event::NameColour; rename.area = 4; rename.elementId = 5;
+    rename.name = "After detach";
+    for (unsigned version : {3u, 4u}) {
+        const std::string slot = "again" + std::to_string(version);
+        const auto path = File(slot, "_points.sdpoints");
+        const auto original = Read(File(version == 3 ? "previewcopy" : "preview", "_points.sdpoints"));
+        PutFile(path, original, false);
+        PutFile(File(slot, project_draft::SourceSuffix), "points\n", false);
+        Load(slot);
+        Check(g_independent && g_projectVersion == version && ProjectEdit(join) && HasBackup(path, 5, original),
+              "initial pad join backs up the compatible project");
+        Check(ProjectEdit(detach) && Read(path) == original, "detaching restores the older file format");
+        Check(ProjectEdit(rename), "edit the detached project without closing it");
+        const auto revised = Read(path);
+        Check(revised != original && g_projectVersion == version, "remember the version actually on disk after detach");
+        Check(ProjectEdit(join) && Read(path).starts_with("SDPROJECT 5 ") &&
+              HasBackup(path, 5, revised) && HasBackup(path, 5, original),
+              "rejoining protects the latest compatible edits and keeps the original backup");
+
+        const auto retry = slot + "retry";
+        const auto target = File(retry, "_points.sdpoints");
+        PutFile(target, revised, false);
+        PutFile(File(retry, project_draft::SourceSuffix), "points\n", false);
+        Load(retry);
+        // Deny the final replace, but allow the backup. The next attempt
+        // uses exactly the same clock tick and must keep the first backup.
+        auto lock = CreateFileW(W(target).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        Check(lock != INVALID_HANDLE_VALUE, "deny project replacement only");
+        if (lock == INVALID_HANDLE_VALUE) continue;
+        frozenTick = GetTickCount64();
+        const auto first = target + ".pre-v5-" + std::to_string(frozenTick) + ".bak";
+        const bool failed = !ProjectEdit(join);
+        CloseHandle(lock);
+        Check(failed && g_projectVersion == version && g_editor.undo.empty() && g_editor.redo.empty() &&
+              Read(first) == revised && Read(target) == revised && !Exists(target + ".tmp") &&
+              independent::Encode(g_editor.project) == revised, "failed final write retains backup, version, bytes and history");
+        const auto occupied = target + ".pre-v5-" + std::to_string(frozenTick + 1) + ".bak";
+        PutFile(occupied, "keep older backup", false);
+        const bool saved = ProjectEdit(join);
+        frozenTick = 0;
+        Check(saved && g_projectVersion == 5 && Read(target).starts_with("SDPROJECT 5 ") &&
+              Read(first) == revised && Read(occupied) == "keep older backup" && g_editor.undo.size() == 1,
+              "retry within the same tick succeeds without replacing a backup");
+        if (version == 4) {
+            Event clear; clear.kind = Event::Clear; clear.area = 8;
+            Check(ProjectEdit(detach) && ProjectEdit(clear) && g_projectVersion == 3,
+                  "remove the last high slot after detaching");
+            const auto low = Read(target);
+            Check(ProjectEdit(Add(8, 55, 88)) && g_projectVersion == 4 && HasBackup(target, 4, low),
+                  "reusing a high slot protects the latest v3 file");
+        }
+    }
+}
 static void LegacyLayouts() {
     // The older custom-output layout may coexist with per-save data on disk.
     const auto existing = File("original", "_curve_radii.txt");
@@ -662,6 +724,7 @@ int wmain(int argc, wchar_t** argv) {
     OrderedWrites();
     LeavingCases();
     PreviewUpgrade();
+    RepeatUpgrade();
     LegacyLayouts();
 #endif
     printf("%s migration fixture: %d failure(s)\n", kModVersion, failures);
