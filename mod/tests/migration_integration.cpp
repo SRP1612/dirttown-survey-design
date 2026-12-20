@@ -609,6 +609,66 @@ static void PreviewUpgrade() {
     Check(!g_independent && !g_projectLoaded && !g_follow &&
           Read(SaveFile("_points.sdpoints")) == "SDPROJECT 5 incomplete", "malformed project stays untouched");
 }
+static void ExternalProjectChange() {
+    const auto original = Read(File("previewcopy", "_points.sdpoints"));
+    const auto blank = File("lateblank", "_points.sdpoints");
+    Load("lateblank");
+    Select(Choice::Points);
+    PutFile(blank, original, false);
+    Check(!ProjectEdit(Add(0, 3, 4)) && strstr(g_hud.msg,"Edit cancelled") &&
+          Read(blank) == original && g_editor.undo.empty() &&
+          g_editor.project.features.empty() && !Exists(blank + ".tmp"),
+          "a project appearing after first selection survives the first edit");
+
+    const auto path = File("latechange", "_points.sdpoints");
+    PutFile(path, original, false);
+    PutFile(File("latechange", project_draft::SourceSuffix), "points\n", false);
+    Load("latechange");
+    Event rename; rename.kind = Event::NameColour; rename.area = 4; rename.elementId = 5;
+    rename.name = "Renamed";
+    auto other = original;
+    other.replace(other.find("Shop yard"), 9, "West yard");
+    PutFile(path, other, false);
+    Check(!ProjectEdit(rename) && strstr(g_hud.msg,"changed or unreadable") &&
+          Read(path) == other && g_editor.undo.empty() &&
+          independent::Encode(g_editor.project) == original,
+          "a different project of equal length cannot be overwritten through a stale editor");
+    SaveAs("rescuelate");
+    Check(Read(path) == other && Read(SaveFile("_points.sdpoints")) == original && ProjectEdit(rename),
+          "Save As rescues the open copy and permits further edits");
+    Load("latechange");
+    Check(independent::Encode(g_editor.project) == other && ProjectEdit(rename),
+          "a new load accepts the changed project and permits further edits");
+    const auto edited = Read(path);
+    Event undo; undo.kind = Event::Undo;
+    Check(DeleteFileW(W(path).c_str()) && !ProjectEdit(undo) && !Exists(path) &&
+          g_editor.undo.size() == 1 && g_editor.redo.empty(), "missing project blocks stale Undo and keeps history");
+    PutFile(path, edited, false);
+    Check(ProjectEdit(undo) && Read(path) == other, "restoring the exact file permits Undo");
+
+    Load("");
+    Select(Choice::Points);
+    Check(ProjectEdit(Add(0, 0, 0)), "draft started before external change test");
+    SaveAs("linkedlate");
+    Check(ProjectEdit(Add(0, 5, 0)) && ProjectEdit(Add(0, 10, 0)), "linked draft permits repeated edits");
+    const auto linked = SaveFile("_points.sdpoints");
+    PutFile(linked, other, false);
+    Check(!ProjectEdit(undo) && Read(linked) == other, "a changed linked draft cannot be overwritten by Undo");
+
+    const auto v1path = File("latelegacy", "_points.sdpoints");
+    std::string v1 = "SDPROJECT 1 3 1\r\nroad 7 0 2 0 0 \"\"\r\n"
+                     "p 1 0 0 1 0 -1 -1 -1\r\np 2 1 0 1 0 -1 -1 -1\r\nend\r\n";
+    v1.resize(8192, ' '); // valid older bytes, not the current writer's canonical form
+    PutFile(v1path, v1, false);
+    PutFile(File("latelegacy", project_draft::SourceSuffix), "points\n", false);
+    Load("latelegacy");
+    PutFile(v1path, v1 + "X", false);
+    Check(g_projectVersion == 1 && !ProjectEdit(Add(0, 2, 3)) && Read(v1path) == v1 + "X" &&
+          !HasBackup(v1path, 3, v1 + "X"), "a changed file with an unchanged prefix cannot be upgraded");
+    PutFile(v1path, v1, false);
+    Check(ProjectEdit(Add(0, 2, 3)) && HasBackup(v1path, 3, v1) && g_projectVersion == 3,
+          "an unchanged older project with noncanonical bytes can still be upgraded");
+}
 static void RepeatUpgrade() {
     // The two named copies left by PreviewUpgrade are v3 and v4 respectively.
     Event join; join.kind = Event::JoinPad; join.refs = {{3,12}}; join.elementId = 5;
@@ -725,6 +785,7 @@ int wmain(int argc, wchar_t** argv) {
     LeavingCases();
     PreviewUpgrade();
     RepeatUpgrade();
+    ExternalProjectChange();
     LegacyLayouts();
 #endif
     printf("%s migration fixture: %d failure(s)\n", kModVersion, failures);

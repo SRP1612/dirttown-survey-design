@@ -670,6 +670,7 @@ static mapview::SourceChoice g_sourceClick = mapview::SourceChoice::None;
 static bool g_restorePoints = false; // consumed once, when it is safe to switch after save identification
 static independent::Editor g_editor;
 static std::string g_projectPath;
+static std::string g_projectBytes; // exact bytes last opened or committed, including older project formats
 static unsigned g_projectVersion = 0;
 static std::shared_ptr<const trial::Run> g_trial;  // main thread, retained with tracking off
 static stake::Design g_design; static std::string g_designPath; static FILETIME g_designTime = {};
@@ -2221,7 +2222,13 @@ static bool ExecIo(const saveio::Job& j, std::string* err) {
         }
         if (!ok) *err = LastErr("cannot write the temporary file");
         if (!CloseHandle(h) && ok) { ok = false; *err = LastErr("cannot close the temporary file"); }
-        if (ok && !MoveFileExW(tmp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING)) { ok = false; *err = LastErr("cannot move the temporary file into place"); }
+        if (ok && !MoveFileExW(tmp.c_str(), file.c_str(), j.createOnly ? 0 : MOVEFILE_REPLACE_EXISTING)) {
+            const DWORD code = GetLastError();
+            ok = false;
+            *err = j.createOnly && (code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS)
+                 ? "A project now exists here. Edit cancelled. Back up the folder and reopen the site."
+                 : LastErr("cannot move the temporary file into place");
+        }
         if (!ok) DeleteFileW(tmp.c_str());
         return ok;
     }
@@ -2359,6 +2366,22 @@ static bool RememberSource() {
     if (g_atSave.empty()) g_sourceDraft = W(job.path);
     return true;
 }
+// Check for external changes between edits. Separate profiles still need
+// separate output folders. This does not lock out simultaneous writers.
+static bool ProjectStillMatches(const std::string& path, const std::string& expected) {
+    FILE* f = stake::Open(path, "rb");
+    if (!f) return false;
+    char chunk[8192];
+    size_t off = 0;
+    while (off < expected.size()) {
+        const size_t n = std::min(sizeof chunk, expected.size() - off);
+        if (fread(chunk, 1, n, f) != n || memcmp(chunk, expected.data() + off, n)) break;
+        off += n;
+    }
+    const bool same = off == expected.size() && fgetc(f) == EOF && !ferror(f);
+    fclose(f);
+    return same;
+}
 // Independent projects never share a file or writer queue with native edit state.
 // A new, unnamed game has no stable identity until the first Save.
 static bool StoreProject(const independent::Project& p, std::string& error) {
@@ -2372,6 +2395,11 @@ static bool StoreProject(const independent::Project& p, std::string& error) {
     } else if (job.path.empty()) return true; // named save conflict: never replace another project
     job.data = independent::Encode(p);
     if (job.data.empty()) { error = "Could not encode S&D points"; return false; }
+    job.createOnly = !pending && !g_projectVersion;
+    if (!pending && g_projectVersion && !ProjectStillMatches(job.path, g_projectBytes)) {
+        error = "Project changed or unreadable. Edit cancelled. Check the file before reopening the site.";
+        return false;
+    }
     // Detaching a pad or clearing the last high slot can write an older
     // format again. Protect the latest compatible edits on each upgrade.
     const unsigned version = independent::ProjectVersion(p);
@@ -2391,6 +2419,7 @@ static bool StoreProject(const independent::Project& p, std::string& error) {
     }
     if (!ExecIo(job, &error)) return false;
     if (pending) g_projectDraft = W(job.path);
+    g_projectBytes = std::move(job.data);
     g_projectVersion = version;
     return true;
 }
@@ -2405,10 +2434,11 @@ static bool LoadProject() {
     const auto path = g_atSave.empty() ? std::string{} : SaveFile("_points.sdpoints");
     independent::Project p;
     unsigned loadedVersion = 0;
+    std::string data;
     if (!path.empty() && !MissingProject(path)) {
         FILE* file = stake::Open(path, "rb");
         if (!file) { Say("Cannot open the S&D project"); return false; }
-        std::string data, error;
+        std::string error;
         char chunk[8192];
         while (size_t n = fread(chunk, 1, sizeof chunk, file)) data.append(chunk, n);
         const bool failed = ferror(file) != 0;
@@ -2419,6 +2449,7 @@ static bool LoadProject() {
         }
     }
     g_projectVersion = loadedVersion;
+    g_projectBytes = std::move(data);
     g_editor.project = std::move(p);
     g_projectPath = path;
     g_projectLoaded = true;
@@ -4551,6 +4582,7 @@ static void ResetDesign() {
     g_independent = g_projectLoaded = false;
     g_editor = {};
     g_projectPath.clear();
+    g_projectBytes.clear();
     StopContour();
     g_trial.reset();
     g_machine = 0;
