@@ -358,11 +358,12 @@ def cmd_page(cfg: dict, version: str, key: str, dry: bool, *, uploading=False) -
                              " (the stored text differs slightly from the repo's; run `diff` to see how)"))
 
 
-def cmd_upload(cfg: dict, version: str, key: str, dry: bool) -> None:
+def cmd_upload(cfg: dict, version: str, key: str, dry: bool, *, live_base=None) -> None:
     mod = find_mod(cfg, key)
     changes = changelog_text(version)
-    if mod.get("version") not in (cfg["last_release"], version):
-        raise NexusError(f"Live Nexus version {mod.get('version')} differs from last_release. Reconcile before uploading.")
+    expected = live_base or cfg["last_release"]
+    if mod.get("version") not in (expected, version):
+        raise NexusError(f"Live Nexus version {mod.get('version')} differs from {expected}. Reconcile before uploading.")
     vals = values(version)
     problems = cmd_check(cfg, version)
     if problems:
@@ -370,9 +371,19 @@ def cmd_upload(cfg: dict, version: str, key: str, dry: bool) -> None:
     for filename in policy.archive_names(version).values():
         if not (DIST / filename).is_file():
             raise NexusError(f"{filename} missing. Run release.bat build.")
-    for entry, f in resolve_files(cfg, mod["id"], key, version):
+    targets = resolve_files(cfg, mod["id"], key, version)
+    # Check every destination before the first write, including on a partial retry.
+    histories = {f["id"]: file_versions(f["id"], key) for _, f in targets if f}
+    if live_base:
+        for entry, f in targets:
+            current = histories[f["id"]] if f else []
+            if (not current or current[0]["version"] not in (live_base, version)
+                    or current[0]["category"] != entry["category"]
+                    or not any(v["version"] == live_base for v in current)):
+                raise NexusError(f"{entry['name']}: check live versions and category before updating")
+    for entry, f in targets:
         path = DIST / render(entry["zip"], vals)
-        if f and any(v["version"] == version for v in file_versions(f["id"], key)):
+        if f and any(v["version"] == version for v in histories[f["id"]]):
             print(f"upload: {f['name']!r} already has {version}")
             continue
         name = render(entry.get("name", ""), vals) or path.name
@@ -424,7 +435,8 @@ def main() -> int:
         if a.command == "diff":
             return cmd_diff(cfg, version)
         if a.command in ("upload", "publish"):
-            if version != mod_version() or not policy.load(version).nexus_base:
+            plan = policy.load(version)
+            if version != mod_version() or not plan.nexus_base:
                 raise NexusError("This build does not target Nexus. See dev/RELEASING.md.")
             if not a.dry_run:
                 policy.require_tag(version)
@@ -432,7 +444,7 @@ def main() -> int:
         if a.command == "files":
             return cmd_files(cfg, key)
         if a.command in ("upload", "publish"):
-            cmd_upload(cfg, version, key, a.dry_run)
+            cmd_upload(cfg, version, key, a.dry_run, live_base=plan.nexus_live_base)
         if a.command in ("page", "publish"):
             cmd_page(cfg, version, key, a.dry_run, uploading=a.command == "publish")
         if a.command == "publish" and not a.dry_run:

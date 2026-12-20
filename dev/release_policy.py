@@ -99,6 +99,7 @@ class Plan:
     kind: str
     nexus_base: str | None
     findings: list
+    nexus_live_base: str | None = None
 
     @property
     def broad(self):
@@ -144,7 +145,7 @@ class Plan:
             ("evidence", "Review evidence for each pass and retest. Record blocked checks, waivers and remaining bugs."),
         ]
         if self.nexus_base:
-            rows.append(("nexus-history", f"Confirm Nexus main file {self.nexus_base}, cumulative notes and staging file availability."))
+            rows.append(("nexus-history", f"Confirm Nexus main file {self.nexus_live_base or self.nexus_base}, cumulative notes since {self.nexus_base} and staging file availability."))
         if self.broad:
             rows.extend([
                 ("full-tour", "Run the full solo regression and exploratory tour. Review captures and retake outdated media."),
@@ -172,18 +173,23 @@ def load(version=None):
     hotfix = cfg.get("nexus_hotfix", False)
     if type(hotfix) is not bool or (hotfix and kind != "hotfix"):
         raise ValueError("nexus_hotfix is a boolean exception for hotfixes only")
+    live = cfg.get("nexus_live_base")
+    if live is not None and (not hotfix or live != previous):
+        raise ValueError("A pending Nexus publication must be the previous tagged release of a Nexus hotfix")
     base = None
     if kind in ("major", "minor") or hotfix:
         base = tomllib.loads((ROOT / "dev/nexus.toml").read_text("utf-8"))["last_release"]
         parts(base)
-        if hotfix and parts(base)[:3] != parts(version)[:3]:
+        if live and parts(live) <= parts(base):
+            raise ValueError("Pending Nexus publication must follow the last verified release")
+        if hotfix and parts(live or base)[:3] != parts(version)[:3]:
             raise ValueError("A Nexus hotfix must target the current Nexus patch line")
-    if set(cfg) - {"nexus_hotfix", "finding"}:
+    if set(cfg) - {"nexus_hotfix", "nexus_live_base", "finding"}:
         raise ValueError(f"Unknown release settings in {path}")
     findings = cfg.get("finding", [])
     if not isinstance(findings, list) or any(not isinstance(f, dict) for f in findings):
         raise ValueError(f"Use [[finding]] tables in {path}")
-    return Plan(version, previous, kind, base, findings)
+    return Plan(version, previous, kind, base, findings, live)
 
 
 def finding_errors(findings):

@@ -177,6 +177,42 @@ class Publication(unittest.TestCase):
         with self.assertRaises(ValueError):
             policy.load("0.9.4.0")
 
+    def test_unverified_live_release_is_not_a_verified_download(self):
+        path = self.root / "dev/releases/1.0.0.1.toml"
+        path.write_text('nexus_hotfix=true\nnexus_live_base="1.0.0.0"')
+        with self.assertRaises(ValueError):  # missing prior tag
+            policy.load("1.0.0.1")
+        with patch.object(policy, "tags", return_value=["0.9.3.3", "1.0.0.0"]):
+            plan = policy.load("1.0.0.1")
+            self.assertEqual(plan.nexus_base, "0.9.3.3")
+            self.assertEqual(plan.nexus_live_base, "1.0.0.0")
+            path.write_text('nexus_live_base="1.0.0.0"')
+            with self.assertRaises(ValueError):
+                policy.load("1.0.0.1")
+
+    def test_hotfix_checks_every_existing_file_before_upload(self):
+        cfg = nexus.load_cfg()
+        version = "1.0.0.1"
+        dist = self.root / "dist"
+        dist.mkdir()
+        for name in policy.archive_names(version).values():
+            (dist / name).write_bytes(b"fixture")
+        targets = [(entry, dict(id=str(i))) for i, entry in enumerate(cfg["file"])]
+        histories = {f["id"]: [dict(version="1.0.0.0", category=e["category"])] for e, f in targets}
+        self.enterContext(patch.object(nexus, "DIST", dist))
+        self.enterContext(patch.object(nexus, "find_mod", return_value=dict(id="123", version="1.0.0.0")))
+        self.enterContext(patch.object(nexus, "resolve_files", return_value=targets))
+        self.enterContext(patch.object(nexus, "file_versions", side_effect=lambda fid, key: histories[fid]))
+        self.enterContext(patch.object(nexus, "changelog_text", return_value="notes"))
+        upload = self.enterContext(patch.object(nexus, "upload_zip"))
+        self.enterContext(patch.object(nexus, "call", return_value={"data": []}))
+        last = histories["3"][0]
+        for field, wrong in (("version", "0.9.3.3"), ("category", "main")):
+            with patch.dict(last, {field: wrong}), self.assertRaises(nexus.NexusError):
+                nexus.cmd_upload(cfg, version, "test", False, live_base="1.0.0.0")
+        nexus.cmd_upload(cfg, version, "test", True, live_base="1.0.0.0")
+        upload.assert_not_called()
+
     def test_github_only_packet(self):
         with patch.object(gate, "read", return_value=LOG):
             packet.publishing(PATCH, CFG)

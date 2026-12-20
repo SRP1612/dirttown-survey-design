@@ -1,1 +1,4 @@
 # Hotfix findings. The seven deferred 1.0 retests remain in POST_RELEASE_1.0.md.
+nexus_hotfix = true
+# All four listings have this version. Its main files still await review.
+nexus_live_base = "1.0.0.0"

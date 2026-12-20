@@ -39,6 +39,10 @@ Historical three-part releases count as hotfix zero. Staging and beta suffixes a
 
 A critical fix to the current Nexus patch line can opt into Nexus with top-level
 `nexus_hotfix = true` in `dev/releases/<version>.toml`. Other intermediate builds stay on GitHub.
+If the previous tag is already listed on Nexus but its downloads still await verification,
+record that tag's number as `nexus_live_base` in the hotfix file. Check the live mod version
+and all four existing file histories and categories before uploading. Keep `last_release`
+unchanged until download verification. A new hotfix still goes through normal Nexus scanning.
 Each public release has its own GitHub notes. The Nexus changelog rolls up all dated stable sections
 after `last_release` in [nexus.toml](nexus.toml). Its Discord highlights use that same range.
 Do not advance this baseline for a GitHub-only release. Keep staging support and its actual file
