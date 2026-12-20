@@ -609,6 +609,88 @@ static void PreviewUpgrade() {
     Check(!g_independent && !g_projectLoaded && !g_follow &&
           Read(SaveFile("_points.sdpoints")) == "SDPROJECT 5 incomplete", "malformed project stays untouched");
 }
+static void DormantConflict() {
+    // PreviewUpgrade leaves eight elements in the source and nine in the other project.
+    const auto source = Read(File("previewcopy", "_points.sdpoints"));
+    const auto other = Read(File("preview", "_points.sdpoints"));
+    auto project = [](const std::string& slot) { return File(slot, "_points.sdpoints"); };
+    auto choice = [](const std::string& slot) { return File(slot, project_draft::SourceSuffix); };
+    PutFile(project("dormant"), source, false);
+    PutFile(choice("dormant"), "configured\n", false);
+    Event join; join.kind = Event::JoinPad; join.refs = {{3,12}}; join.elementId = 5;
+    for (const std::string slot : {"bothheld", "projectheld", "choiceheld"}) {
+        const auto saved = slot == "choiceheld" ? std::string{} : other;
+        const std::string pref = slot == "projectheld" ? "" : "configured\n";
+        if (!saved.empty()) PutFile(project(slot), saved, false);
+        if (!pref.empty()) PutFile(choice(slot), pref, false);
+        auto protectedFiles = [&] { return Read(project(slot)) == saved && Read(choice(slot)) == pref; };
+        Load("dormant");
+        SaveAs(slot);
+        Check(!g_projectLoaded && protectedFiles(), "occupied Save As keeps a dormant project unopened");
+        Select(Choice::Points);
+        Check(g_independent && g_projectPath.empty() && independent::Encode(g_editor.project) == source &&
+              protectedFiles(), "first open after conflict uses the original, leaving the occupied choice alone");
+        Check(ProjectEdit(join) && protectedFiles() && !HasBackup(project(slot), 5, saved),
+              "dormant collision cannot write or back up the other project");
+        const auto updated = independent::Encode(g_editor.project);
+        SaveAs(slot + "copy");
+        const auto copy = project(slot + "copy");
+        Check(Read(copy) == updated && Read(project("dormant")) == source && protectedFiles() &&
+              ProjectEdit(Event{Event::Undo}) && Read(copy) == source &&
+              ProjectEdit(Event{Event::Redo}) && Read(copy) == updated && HasBackup(copy, 5, source),
+              "fresh rescue owns the edit, Undo, Redo and backup");
+    }
+    PutFile(project("firstheld"), other, false);
+    PutFile(choice("firstheld"), "configured\n", false);
+    Load("");
+    SaveAs("firstheld");
+    Select(Choice::Points);
+    Check(g_independent && g_projectPath.empty() && g_editor.project.features.empty() &&
+          Read(project("firstheld")) == other && Read(choice("firstheld")) == "configured\n",
+          "a new game with no project cannot adopt an old slot's points on first save");
+    Load("firstheld");
+    Select(Choice::Points);
+    Check(g_projectPath == project("firstheld") && independent::Encode(g_editor.project) == other,
+          "explicitly reloading the occupied slot restores its own project");
+
+    // Delayed solo confirmation can arrive after Save As and an autosave.
+    PutFile(choice("dormant"), "points\n", false);
+    PutFile(choice("waitheld"), "configured\n", false);
+    for (const std::string slot : {"waitheld", "freeafterwait"}) {
+        online = true;
+        Load("dormant");
+        SaveAs(slot); SaveAs(slot);
+        Check(!g_projectLoaded && !g_saveSolo, "startup waits for solo confirmation");
+        online = false;
+        g_followAt = g_nextSoloCheck = 0; FollowSave(); ProjectKey(0);
+        Check(g_independent && independent::Encode(g_editor.project) == source &&
+              (slot == "waitheld" ? g_projectPath.empty() && Read(choice(slot)) == "configured\n" :
+                                    g_projectPath == project(slot) && Read(choice(slot)) == "points\n"),
+              "delayed restore keeps the original choice and distinguishes autosave from collision");
+    }
+}
+static void SameSiteNameReload() {
+    // The log can cross two visits to the same map without a menu frame.
+    auto reload = [](const char* lines) {
+        std::ofstream(W(g_logPath), std::ios::binary | std::ios::app) << lines;
+        g_followAt = 0; FollowSave(); ProjectKey(0);
+    };
+    Load("");
+    Event rename; rename.kind = Event::NameColour; rename.area = 0; rename.name = "First visit";
+    MapEdit(rename);
+    Check(g_names[0] == "First visit", "unnamed game holds a colour name");
+    reload("main menu\r\nsite 'start' loaded in 1 ms\r\nsite 'Sample' loaded in 2 ms\r\n");
+    Check(g_atSite == "sample" && g_atSave.empty() && g_names[0].empty(),
+          "another unnamed load on the same map clears the old game's colour names");
+    SaveAs("secondvisit");
+    Check(Read(File("secondvisit", "_names.txt")).find("First visit") == std::string::npos,
+          "first save of a different game cannot inherit the abandoned name");
+    PutFile(File("secondvisit", "_names.txt"), "names-v1\n0 Restored\n", false);
+    reload("save: loaded from test/saves/secondvisit.save\r\nsite 'Sample' loaded in 3 ms\r\n");
+    SaveAs("reloadedcopy");
+    Check(g_names[0] == "Restored" && Read(File("reloadedcopy", "_names.txt")) == "names-v1\n0 Restored\n",
+          "same-key reload picks up the current labels before another Save As");
+}
 static void ExternalProjectChange() {
     const auto original = Read(File("previewcopy", "_points.sdpoints"));
     const auto blank = File("lateblank", "_points.sdpoints");
@@ -785,6 +867,8 @@ int wmain(int argc, wchar_t** argv) {
     LeavingCases();
     PreviewUpgrade();
     RepeatUpgrade();
+    DormantConflict();
+    SameSiteNameReload();
     ExternalProjectChange();
     LegacyLayouts();
 #endif

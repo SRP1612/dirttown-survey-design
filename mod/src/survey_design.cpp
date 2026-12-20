@@ -2339,6 +2339,7 @@ static ULONGLONG g_nextSoloCheck = 0;
 static ULONGLONG g_nextSourceRestore = 0;
 static project_draft::WriteCursor g_startupSaveWrites;
 static std::string g_dormantSource;
+static bool g_dormantConflict = false; // keep the loaded project's owner until first open or a fresh Save As
 static std::filesystem::path DraftPath() {
     return project_draft::Path(W(SitesDir() + "\\" + g_atSite), g_projectLog, g_projectLoadOffset);
 }
@@ -2349,7 +2350,7 @@ static bool RememberSource() {
     if (g_atSite.empty() || !SoloSession()) return false;
     // A Save As collision leaves the open project unlinked. Changing the
     // current view must not change which project the destination will open.
-    if (!g_atSave.empty() && g_projectLoaded && g_projectPath.empty()) return false;
+    if (g_dormantConflict || (!g_atSave.empty() && g_projectLoaded && g_projectPath.empty())) return false;
     saveio::Job job;
     if (g_atSave.empty()) {
         auto draft = DraftPath();
@@ -2431,7 +2432,10 @@ static bool MissingProject(const std::string& path) {
 static bool LoadProject() {
     if (g_projectLoaded) return true;
     if (g_atSite.empty()) { Say("Waiting for the game to identify the site"); return false; }
-    const auto path = g_atSave.empty() ? std::string{} : SaveFile("_points.sdpoints");
+    // Selecting points after a dormant Save As collision must never attach
+    // the destination's unrelated project, even on a deferred auto-restore.
+    const auto& owner = g_dormantConflict ? g_dormantSource : g_atSave;
+    const auto path = owner.empty() ? std::string{} : persave::File(SitesDir(), g_atSite, owner, "_points.sdpoints");
     independent::Project p;
     unsigned loadedVersion = 0;
     std::string data;
@@ -2448,10 +2452,11 @@ static bool LoadProject() {
             return false;
         }
     }
-    g_projectVersion = loadedVersion;
+    g_projectVersion = g_dormantConflict ? 0 : loadedVersion;
     g_projectBytes = std::move(data);
     g_editor.project = std::move(p);
-    g_projectPath = path;
+    g_projectPath = g_dormantConflict ? std::string{} : path;
+    g_dormantConflict = false;
     g_projectLoaded = true;
     return true;
 }
@@ -2459,20 +2464,24 @@ static bool LoadProject() {
 // An occupied destination keeps both its project and its source choice.
 static bool CopyDormantProject(const std::string& previous, const std::string& destination) {
     if (!SoloSession()) return false;
-    if (previous.empty() || destination.empty() || destination == previous) return true;
-    const auto from = persave::File(SitesDir(), g_atSite, previous, "_points.sdpoints");
-    const auto source = persave::File(SitesDir(), g_atSite, previous, project_draft::SourceSuffix);
-    const bool projectExists = !MissingProject(from), choiceExists = !MissingProject(source);
-    if (!projectExists && !choiceExists) return true;
+    g_dormantConflict = false;
+    if (destination.empty() || destination == previous) return true;
     const auto path = persave::File(SitesDir(), g_atSite, destination, "_points.sdpoints");
     const auto choice = persave::File(SitesDir(), g_atSite, destination, project_draft::SourceSuffix);
     if (!MissingProject(path) || !MissingProject(choice)) {
+        g_dormantConflict = true;
         Say("Save As kept the destination's existing S&D project or source choice.");
         return true;
     }
+    if (previous.empty()) return true;
+    const auto from = persave::File(SitesDir(), g_atSite, previous, "_points.sdpoints");
+    const auto source = persave::File(SitesDir(), g_atSite, previous, project_draft::SourceSuffix);
+    const bool projectExists = !MissingProject(from), choiceExists = !MissingProject(source);
     if ((projectExists && !CopyFileW(W(from).c_str(), W(path).c_str(), TRUE)) ||
-        (choiceExists && !CopyFileW(W(source).c_str(), W(choice).c_str(), TRUE)))
+        (choiceExists && !CopyFileW(W(source).c_str(), W(choice).c_str(), TRUE))) {
+        g_dormantConflict = true;
         Say("Could not copy all S&D files to this save. The originals are unchanged.");
+    }
     return true;
 }
 static void CarryProject(const std::string& previous) {
@@ -2507,7 +2516,7 @@ static void CarryProject(const std::string& previous) {
         Say("S&D points are session only. Save failed (%s)", error.c_str());
     }
 }
-static void SyncNames(bool wrote = false);
+static void SyncNames(bool wrote = false, bool reload = false);
 static void ResetRadii() {
     g_lockedColours = 0; g_stretches.clear(); g_radius.clear(); g_bankE.clear();
     g_gradeM.clear(); g_gradeRadiusM.clear(); g_roadWidths.clear();
@@ -2701,7 +2710,7 @@ static void LoadRadii(const std::string& site, const std::string& save) {
     const unsigned heldLocks = g_atSite.empty() ? g_lockedColours : 0;   // locked on the map before the site was named (W6-2)
     g_radius.clear(); g_bankE.clear(); g_gradeM.clear(); g_gradeRadiusM.clear(); g_loops = loop::Set(); g_roadPaths = roadpath::Set(); g_atSite = site; g_atSave = save;
     g_radiiFile = SaveFile("_curve_radii.txt");
-    SyncNames(); // A Save As may come before the player opens the map.
+    SyncNames(false, true); // Even a second unnamed game on the same site is a new owner.
     LoadStretches();
     if (save.empty()) g_lockedColours = 0; else LoadLocks();
     if (heldLocks) { g_lockedColours |= heldLocks; SaveLocks(); }
@@ -2798,10 +2807,13 @@ static void AttachSoloProject(project_draft::WriteCursor through) {
     g_saveSolo = true;
     g_saveWrites = std::move(through);
     g_startupSaveWrites = {};
-    g_dormantSource = g_atSave;
-    if (project_draft::Recover(W(SitesDir() + "\\" + g_atSite), g_projectLog.parent_path(), g_atSave))
-        ml->Log(MOD, "S&D points: recovered first save for %s/%s", g_atSite.c_str(), g_atSave.c_str());
-    g_restorePoints = !g_atSave.empty() && project_draft::WantsPoints(W(SaveFile(project_draft::SourceSuffix)));
+    if (!g_dormantConflict) {
+        g_dormantSource = g_atSave;
+        if (project_draft::Recover(W(SitesDir() + "\\" + g_atSite), g_projectLog.parent_path(), g_atSave))
+            ml->Log(MOD, "S&D points: recovered first save for %s/%s", g_atSite.c_str(), g_atSave.c_str());
+    }
+    g_restorePoints = !g_dormantSource.empty() && project_draft::WantsPoints(
+        W(persave::File(SitesDir(), g_atSite, g_dormantSource, project_draft::SourceSuffix)));
 }
 
 static void CheckLateSolo(ULONGLONG now) {
@@ -2814,8 +2826,11 @@ static void CheckLateSolo(ULONGLONG now) {
     if (!poll.read || !poll.complete || !startup.next || poll.through.generation != g_saveLogGeneration ||
         g_projectLog != W(info.log) || info.loadOffset != g_projectLoadOffset || SiteKey(info) != g_atSite ||
         persave::SaveSlug(poll.event.path) != g_atSave || !SoloSession()) return;
-    for (const auto& name : poll.writes)
-        if (!CopyDormantProject(g_dormantSource, name)) return;
+    auto previous = g_dormantSource;
+    for (const auto& name : poll.writes) {
+        if (name != previous && !CopyDormantProject(g_dormantSource, name)) return;
+        previous = name;
+    }
     if (!SoloSession()) return;
     AttachSoloProject(std::move(poll.through));
     ml->Log(MOD, "S&D points: confirmed solo after site load, restore=%d", int(g_restorePoints));
@@ -3695,9 +3710,10 @@ static void SaveNames(const std::string& scratch = {}) {
     session::Timer timer{session::costs.io};
     if (design_names::Any(g_names) || Exists(file)) PutFile(file, design_names::Serialize(g_names), false, scratch);
 }
-static void SyncNames(bool wrote) {
-    if (g_namesSite == g_atSite && g_namesSave == g_atSave) return;
-    const design_names::Act act = design_names::Next(g_namesSite, g_namesSave, g_atSite, g_atSave, wrote);
+static void SyncNames(bool wrote, bool reload) {
+    const bool same = g_namesSite == g_atSite && g_namesSave == g_atSave;
+    if (same && !reload) return;
+    const auto act = same ? design_names::kLoad : design_names::Next(g_namesSite, g_namesSave, g_atSite, g_atSave, wrote);
     if ((act == design_names::kLoad || act == design_names::kHeld) && !Guest() && g_saveQ.Busy()) return;   // its file may be queued: next frame
     const bool fresh = g_namesSave.empty();                   // the names were the unsaved file's
     const std::string was = g_namesSite.empty() ? std::string() : persave::File(SitesDir(), g_namesSite, g_namesSave, "_names.txt");
@@ -4558,6 +4574,7 @@ static void ResetDesign() {
     g_saveWrites = {};
     g_startupSaveWrites = {};
     g_dormantSource.clear();
+    g_dormantConflict = false;
     g_saveSolo = false;
     g_saveLogGeneration = 0;
     g_nextSoloCheck = 0;
@@ -4707,7 +4724,9 @@ static void ProjectKey(uintptr_t site) {
     g_map.addColour = mapview::kAddSel;
     g_map.placeStick = false;
     g_impArm = 0; g_impArmedIdx = -1;
-    if (solo && !restoring && !RememberSource()) Say("Source switched. Could not remember it for this save.");
+    if (solo && g_independent && !g_atSave.empty() && g_projectPath.empty())
+        Say("S&D points are unlinked. Save under a fresh name to keep them.");
+    else if (solo && !restoring && !RememberSource()) Say("Source switched. Could not remember it for this save.");
     else if (!g_independent) Say(g_fromSticks ? "Using Game stakes." : "Using the configured design file.");
     else if (restoring) Say("Restored S&D points for this save.");
     else if (g_projectPath.empty()) Say("Using S&D points. Save the game to link your project.");
