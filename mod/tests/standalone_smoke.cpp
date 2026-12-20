@@ -146,6 +146,24 @@ int wmain(int argc, wchar_t** argv) {
     mpown::g_ml = &api; mpown::g_mod = "survey_design";
     mpown::Install();
     CHECK(mpown::g_hookState == 1 && mpown::g_origDispatch[0] && mpown::g_origDispatch[1]);
+    // Relocate the actual stock excavator edge reader in the private image.
+    {
+        auto table=uintptr_t(g_game+0x1F43A20);
+        auto& pose=*reinterpret_cast<uintptr_t*>(table+0x278);
+        pose=pose-nt->OptionalHeader.ImageBase+uintptr_t(g_game);
+        auto machine=uintptr_t(&table);
+        using namespace contour;
+        CHECK(Detect(machine)==Driver::Excavator);
+        CHECK(Install(&api,"survey_design",machine,Mode::Guidance)==Driver::Guidance && !excavatorStep);
+        CHECK(Install(&api,"survey_design",machine,Mode::Limit,false)==Driver::Guidance && !excavatorStep);
+        g_game[0x2F980A]^=1;
+        CHECK(Detect(machine)==Driver::Guidance);
+        g_game[0x2F980A]^=1;
+        CHECK(Install(&api,"survey_design",machine,Mode::Limit,true)==Driver::Excavator);
+        CHECK(reinterpret_cast<uintptr_t>(excavatorStep)==uintptr_t(g_game+0x2EA690));
+        CHECK(Install(&api,"survey_design",machine,Mode::Limit,true)==Driver::Excavator);
+        puts("PASS stock excavator hydraulic binding, input layout guard and guidance fallback");
+    }
     // Apply the two relocations normally done by Windows.
     for (auto v : {0x1F40CD0, 0x1F3F870}) {
         auto table = uintptr_t(g_game + v);

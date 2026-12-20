@@ -100,7 +100,7 @@ inline constexpr SettingMeta kSettings[] = {
     {"curve radius", "Default curve radius", "Roads & Curves", "m", "Starting radius for new road bends (2..1000 m).", false},
     {"curve stick spacing", "Curve stick spacing", "Roads & Curves", "m", "Spacing between numbered curve rings (1..100 m).", false},
     {"blades follow curves", "S&D tracking", "Tracking & Bucket Limiter", "", "Allow independent S&D blade control. Select an S&D road and use Tracking to start. Game Hold Grade stays separate.", true, "follow curves"},
-    {"excavator limiter", "Bucket limiter", "Tracking & Bucket Limiter", "", "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Requires active tracking on a supported fixed bucket.", true},
+    {"excavator limiter", "Bucket limiter", "Tracking & Bucket Limiter", "", "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", true},
     {"off plane tolerance m", "Off-plane tolerance", "Tracking & Bucket Limiter", "m", "Warning threshold for OFF PLANE (0.02..2.0 m, default 0.15). This does not change bucket braking.", false},
     {"bank angle deg", "Default bank (deg)", "Banking", "deg", "Bank angle with design speed off. Enter 0 to 45 degrees.", false},
     {"bank max deg", "Max auto bank (deg)", "Banking", "deg", "Maximum bank from design speed. Enter 0 to 45 degrees.", false},

@@ -1248,7 +1248,7 @@ For a sampled 2.50 m cut with 0.50 m steps, the five targets are 2.00, 1.50, 1.0
 
 **Rescan selected road** starts over from current ground. After an edit, rescan or choose **Clear plan** to return to normal tracking. Switching design sources or leaving the site clears the plan. The saved design and game stakes stay unchanged.
 
-**Excavator passes.** The stock excavator with a detachable bucket shows **GUIDE**. Move the boom manually using the height cue. Changing the limiter or recording calibration cannot enable automatic braking on this machine.
+**Stock excavator.** Mount the standard digging bucket. Choose **Hard** or **Soft** in **Settings > Tracking & Bucket Limiter**, select an S&D road and press **Ctrl+T**. **READY** means the limiter is armed. Dig manually. **LIMIT** means S&D is reducing a cutting command near the active pass or finished surface. Lift and swing stay free. You control every movement, including lifting out of an overcut. A tool change disarms the limiter. With **GUIDE**, all controls are manual.
 
 On a supported fixed-bucket excavator such as the PC900, choose **Hard** or **Soft** in **Settings > Tracking & Bucket Limiter**. Select a point on the target road and arm once with **Ctrl+T**. Lift the boom, swing out to dump and return high. The slip changes from **OUTSIDE** to **READY**. Lower slowly, then release the boom and steady the bucket. Press **Ctrl+T** again to disarm.
 
@@ -1257,7 +1257,7 @@ On a supported fixed-bucket excavator such as the PC900, choose **Hard** or **So
 
 **LIMIT** means S&D reduced a command. Both modes cap boom down and watch the cutting edge for stick or curl motion toward the design on supported axes. Lift, swing and reversing the stick or curl remain available. Momentum can still carry the bucket below grade. **OUTSIDE** leaves all controls free.
 
-Watch **LOW TIP** or **CENTRE** for the smallest clearance. A steady edge can enter **TRACKING** from 15 cm (6 in) above grade to 30 cm (12 in) below. If deeper, raise the boom first. Automatic tracking needs the centre and both tips on the design. On a bank, the opposite tip can still be high.
+Watch **LOW TIP** or **CENTRE** for the smallest clearance. On a supported fixed bucket, a steady edge can enter **TRACKING** from 15 cm (6 in) above grade to 30 cm (12 in) below. If deeper, raise the boom first. Automatic tracking needs the centre and both tips on the design. On a bank, the opposite tip can still be high.
 
 **Dozer blade coverage.** Keep the blade midpoint anywhere on the selected surface. This tells S&D where to read the target height. Each tip can extend past the shoulder by 30% of blade width, with a minimum allowance of 1.25 m. If the blade is wider than the road, add half the difference. The total allowance stops at 2.25 m per tip. For example, the K11 Giant can overhang a 30 ft road by 2.22 m (7.28 ft). S&D continues the local cross slope under an overhanging tip. The allowance ends at road ends and pad boundaries.
 
@@ -1476,7 +1476,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before S&D tracking can show OFF PLANE |
-| `excavator limiter` | `hard` | `hard` / `soft` | Choose Hard or Soft in **Tracking & Bucket Limiter** for supported fixed buckets. The stock excavator is guidance only. |
+| `excavator limiter` | `hard` | `hard` / `soft` | Choose Hard or Soft in **Tracking & Bucket Limiter** for the stock digging bucket or supported fixed buckets. |
 | `blades follow curves` | `on` | `on` / `off` | Enables the experimental **S&D tracking** option in **Tracking & Bucket Limiter**. Tracking itself starts off on vehicle entry. |
 | `bank angle deg` | `default` | 0–45° or `default` | Default bank when design speed is off. `default` uses the older setting or 0°. |
 | `bank max deg` | `default` | 0–45° or `default` | Upper limit for automatic banking. `default` uses the older setting or about 4.57°. |

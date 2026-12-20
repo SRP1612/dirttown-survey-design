@@ -9,7 +9,7 @@
 
 namespace grade_profile {
 enum class Boom { None, Lift, Boom };
-enum class Mode { Guidance, Elevation, Full };
+enum class Mode { Guidance, Elevation, Full, Limit };
 struct Profile {
     Mode mode = Mode::Guidance;
     const char* reason = "no matching loaded vehicle";
@@ -19,6 +19,7 @@ struct Profile {
     const char* curl=nullptr;
 };
 inline const char* Label(Mode mode) {
+    if (mode == Mode::Limit) return "bucket limiter";
     if (mode == Mode::Full) return "lift+tilt";
     if (mode == Mode::Elevation) return "elevation";
     return "guidance";

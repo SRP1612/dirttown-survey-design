@@ -4571,7 +4571,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         }
                         Tip(spec.shortcut ? help.c_str() : spec.help);
                         if (!strcmp(spec.name, "excavator limiter")) {
-                            const auto hint = WrappedText("The stock excavator is guidance only. Hard and Soft apply to supported fixed buckets such as the PC900.",width);
+                            const auto hint = WrappedText("Hard and Soft brake the stock digging bucket and supported fixed buckets near grade. Only fixed buckets can follow grade automatically.",width);
                             ImGui::TextUnformatted(hint.c_str());
                         }
                         ImGui::PopID();

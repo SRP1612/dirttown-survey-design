@@ -13,6 +13,114 @@ static void Original(uintptr_t,float lift,float a,float b,float tilt,float speed
     assert(a==.7f && b==-.3f && speed==.5f && dt==.02f);
     liftOut=lift; tiltOut=tilt; ++forwarded;
 }
+static contour::ExcavatorDemand seen;
+static void ExcavatorOriginal(uintptr_t,const contour::ExcavatorDemand* d,float power,float dt) {
+    assert(power==.8f && dt==.02f);
+    seen=*d;
+    ++forwarded;
+}
+static void StockBucketReplay() {
+    using namespace contour;
+    std::array<uint8_t,0x1080> carrier{}, bucket{};
+    std::array<uintptr_t,90> table{};
+    table[0x268/8]=uintptr_t(&Pose);
+    uintptr_t m=uintptr_t(carrier.data()), tool=uintptr_t(bucket.data()), vt=uintptr_t(table.data()), iface=tool+0x1058;
+    memcpy(carrier.data(),&vt,sizeof vt);
+    memcpy(carrier.data()+0x1060,&iface,sizeof iface);
+    memcpy(bucket.data()+0x1050,&m,sizeof m);
+    carrier[0xCA4]=2;
+    auto before=carrier;
+    edge={100,11.336,200,0,0,0,1,0,1.397f};
+    auto road=trial::Surface(trial::Alignment(trial::Road(edge,90,10)));
+    auto run=std::make_shared<trial::Run>(trial::Run{1,m,road});
+    run->project=true;
+    auto arm=[&] {
+        auto s=std::make_shared<Session>(run,Driver::Excavator,GetTickCount64(),Mode::Limit,
+            1.397f,Boom::Lift,nullptr,nullptr,tool);
+        active.store(s);
+        return s;
+    };
+    excavatorStep=ExcavatorOriginal;
+    auto drive=[&](float lift,float stick=0,float curl=0,uintptr_t who=0) {
+        const ExcavatorDemand d{lift,stick,curl,.83f,-.42f};
+        const auto original=d;
+        int n=forwarded;
+        DriveExcavator(who ? who : m,&d,.8f,.02f);
+        assert(forwarded==n+1 && !memcmp(&original,&d,sizeof d));
+        assert(seen.slew==d.slew && seen.auxiliary==d.auxiliary);
+    };
+    // Flower Hill edge and approach clearance, followed by synthetic passes.
+    limiter=Limiter::Hard;
+    auto s=arm();
+    drive(-1);
+    assert(s->excavator && seen.boom==-1 && s->coverage==Coverage::Full && !s->limitReads);
+    edge.y=10.03;
+    s->Tick(); drive(-1,.9f,-.7f);
+    assert(seen.boom==0 && seen.stick==.9f && seen.curl==-.7f && s->boomLimited==1);
+    s->Tick(); edge.y-=.02; drive(-1,.9f,-.7f);
+    assert(!seen.boom && !seen.stick && !seen.curl && s->limitReads==2 && s->stickLimited==1 && s->curlLimited==1);
+    assert(!strcmp(s->Status(),"LIMIT") && !Following(GetTickCount64()));
+    drive(-1,.9f,-.7f); assert(!seen.stick && !seen.curl && s->limitReads==2);
+    drive(1,-.6f,.7f); assert(seen.boom==1 && seen.stick==-.6f && seen.curl==.7f);
+    s->Tick(); drive(0); assert(!seen.boom && !seen.stick && !seen.curl);
+    drive(-1,0,0,tool); assert(seen.boom==-1);
+    edge.z+=40;
+    for (unsigned i=0;i<kTimeoutTicks+5;++i) { s->Tick(); drive(-1); assert(seen.boom==-1); }
+    assert(s->bucket==Bucket::Outside && s->stopped==Stop::None);
+    edge.z-=40;
+    s->Tick(); drive(-1); assert(!seen.boom && s->bucket==Bucket::Ready);
+    edge.y=10.15;
+    s=arm(); drive(-1); const auto hard=seen.boom;
+    limiter=Limiter::Soft;
+    s=arm(); drive(-1); assert(hard<0 && seen.boom<hard && seen.boom>-1);
+    edge.y=10; s->Tick(); drive(-1); assert(!seen.boom);
+    limiter=Limiter::Hard;
+    run->workingOffset=1.5;
+    edge.y=11.51;
+    s=arm(); drive(-1); assert(!seen.boom && std::abs(s->gapM.load()-.01)<.001);
+    // The same pass near a shoulder, then a bank with one low tooth.
+    edge.z+=3.75;
+    s->Tick(); drive(-1); assert(s->coverage==Coverage::Partial && !seen.boom);
+    limiter=Limiter::Soft;
+    s->Tick(); drive(-1); assert(s->coverage==Coverage::None && seen.boom==-1);
+    edge.z-=3.75;
+    edge.y=11.62; edge.dy=.2f; edge.dz=std::sqrt(.96f);
+    s->Tick(); drive(-1); assert(s->coverage==Coverage::Full && s->gapM<0 && !seen.boom);
+    edge.dy=0; edge.dz=1;
+    // Combined lever sweeps. A limiter can only reduce a command toward
+    // zero. Test both directions and a second call in the same tick.
+    for (auto setting:{Limiter::Soft,Limiter::Hard}) {
+        limiter=setting;
+        for (int i=0;i<1000;++i) {
+            s->Tick();
+            edge.y=11.5+.42*std::sin(i*.04);
+            for (int k=0;k<2;++k) {
+                float lift=std::sin(.05f*i+k), stick=std::cos(.1f*i+k), curl=std::sin(.12f*i-k);
+                drive(lift,stick,curl);
+                auto reduced=[](float value,float raw){return value*raw>=0 && std::abs(value)<=std::abs(raw);};
+                assert(reduced(seen.boom,lift) && reduced(seen.stick,stick) && reduced(seen.curl,curl));
+                if (lift>=0) assert(seen.boom==lift);
+            }
+        }
+    }
+    edge.y=11.51;
+    edge.width=1.5f; s->Tick(); drive(-1); assert(s->stopped==Stop::Pose && seen.boom==-1);
+    edge.width=1.397f;
+    s=arm(); carrier[0x1060]^=1; drive(-1); assert(s->stopped==Stop::Pose && seen.boom==-1);
+    carrier=before;
+    s=arm(); bucket[0x1050]^=1; drive(-1); assert(s->stopped==Stop::Pose && seen.boom==-1);
+    bucket[0x1050]^=1;
+    s=arm(); carrier[0xCA4]=0; drive(-1); assert(s->stopped==Stop::Seat && seen.boom==-1);
+    carrier=before;
+    s=arm(); carrier[0x5BC]=1; drive(-1); assert(s->stopped==Stop::Native && seen.boom==-1);
+    carrier=before;
+    s=arm(); s->Cancel(Stop::Pause); drive(-1); assert(seen.boom==-1);
+    s=arm(); for (unsigned i=0;i<kTimeoutTicks;++i) s->Tick();
+    drive(-1); assert(seen.boom==-1 && s->stopped==Stop::Timeout);
+    Clear();
+    drive(-1); assert(seen.boom==-1 && carrier==before);
+    puts("PASS stock digging bucket limiter, pass offset, controls, mount changes, release and fallback");
+}
 static int flag;
 static double result;
 static void Boolean(void*,int v) { flag=v; }
@@ -64,6 +172,7 @@ static void TimberRoadReplay() {
 
 int main() {
     TimberRoadReplay();
+    StockBucketReplay();
     using namespace contour;
     std::array<uint8_t,0xD00> vehicle{}, other{};
     std::array<uintptr_t,90> table{};

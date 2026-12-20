@@ -323,7 +323,7 @@ help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle
 [[setting]]
 name = "excavator limiter"
 default = "hard"
-help = "Bucket limiter for supported fixed buckets such as the PC900. Hard brakes early for bulk digging. Soft allows feathering. The stock excavator provides manual guidance only."
+help = "Bucket limiter for the stock digging bucket and supported fixed buckets. Hard brakes early for bulk digging. Soft allows feathering. Lift and swing stay free."
 
 [[setting]]
 name = "off plane tolerance m"

@@ -46,6 +46,39 @@ int main() {
     api.Toast = [](const char*) {};
     api.Log = IgnoreLog;
     ml = &api;
+    // Flower Hill #26. Only the stock carrier with its own mounted digging
+    // bucket qualifies. Names alone, loose tools and other carriers do not.
+    {
+        using contour::Driver;
+        using contour::Mode;
+        std::vector<uintptr_t> site(0x11bf0/8+1), carrier(0x1060/8+1), tool(0x1050/8+1);
+        uintptr_t attachment=uintptr_t(tool.data());
+        g_machine=uintptr_t(carrier.data());
+        g_site=uintptr_t(site.data());
+        site[0x11be8/8]=uintptr_t(&attachment);
+        site.back()=1;
+        tool.back()=g_machine;
+        carrier.back()=attachment+0x1058;
+        static const char* name="delivered_excavator_bucket";
+        api.MachineName=[](uintptr_t,char* out,int n) { return snprintf(out,n,"%s",name); };
+        uintptr_t mount=0;
+        auto profile=[&]{return TrackingProfile(Driver::Excavator,"excavator_2",1.397f,&mount);};
+        REQUIRE(profile().mode==Mode::Limit && mount==attachment);
+        REQUIRE(TrackingProfile(Driver::Guidance,"excavator_2",1.397f).mode==Mode::Guidance);
+        REQUIRE(TrackingProfile(Driver::Excavator,"loader_2",1.397f).mode==Mode::Guidance);
+        name="delivered_planing_bucket";
+        REQUIRE(profile().mode==Mode::Guidance);
+        name="excavator_bucket";
+        REQUIRE(profile().mode==Mode::Limit);
+        carrier.back()=0;
+        REQUIRE(profile().mode==Mode::Guidance);
+        carrier.back()=attachment+0x1058;
+        tool.back()=0;
+        REQUIRE(profile().mode==Mode::Guidance);
+        g_machine=g_site=0;
+        api.MachineName=nullptr;
+        puts("PASS Flower Hill stock excavator profile and unmatched attachment fallback");
+    }
     ImGui::CreateContext();
     auto& io = ImGui::GetIO();
     io.IniFilename = nullptr;

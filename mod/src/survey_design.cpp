@@ -1302,8 +1302,20 @@ static std::string TrackingMachine() {
     if (g_machine && ml->MachineName) ml->MachineName(g_machine,name,sizeof name);
     return name;
 }
-static grade_profile::Profile TrackingProfile(contour::Driver family, const std::string& name, float width) {
+static grade_profile::Profile TrackingProfile(contour::Driver family, const std::string& name, float width,
+                                             uintptr_t* mounted=nullptr) {
     using grade_profile::Mode;
+    if (family == contour::Driver::Excavator) {
+        uintptr_t tool=0;
+        char id[224]{};
+        if (calibration::ClassId(name)=="excavator" && grade_vehicle::Mounted(g_site,g_machine,tool) &&
+            contour::SameBucket(g_machine,tool) && ml->MachineName && ml->MachineName(tool,id,sizeof id) &&
+            calibration::Id(id)=="excavator_bucket") {
+            if (mounted) *mounted=tool;
+            return {Mode::Limit,"stock digging bucket",width,grade_profile::Boom::Lift};
+        }
+        return {Mode::Guidance,"unverified excavator attachment"};
+    }
     if (family == contour::Driver::Dozer) return {Mode::Full,"stock hydraulics"};
     if (family != contour::Driver::Script) return {Mode::Guidance,"no automatic driver"};
     std::vector<std::string> dirs;
@@ -1379,7 +1391,10 @@ static void ToggleFollow() {
         ml->Log(MOD,"S&D controls unavailable: machine=%s build=%s reason=no grade edge",name.c_str(),dtg::g_b->id);
         Say("S&D cannot read a grading edge on this machine or attachment"); return;
     }
-    auto profile = TrackingProfile(family,name,edge.width);
+    uintptr_t mounted=0;
+    auto profile = TrackingProfile(family,name,edge.width,&mounted);
+    if (!project && profile.mode==contour::Mode::Limit)
+        profile={grade_profile::Mode::Guidance,"bucket limiter requires an S&D project",edge.width};
     if (vehicle_wizard::ui.machine==g_machine && vehicle_wizard::ui.guidance)
         profile={grade_profile::Mode::Guidance,"guidance chosen for this seat",edge.width};
     ml->Log(MOD,"S&D capability: machine=%s family=%s width=%.3f mode=%s reason=%s",
@@ -1400,13 +1415,14 @@ static void ToggleFollow() {
         Say("S&D could not connect to the grading controls. Check the loader log."); return;
     }
     g_trial = target;
-    contour::active.store(std::make_shared<contour::Session>(target,driver,GetTickCount64(),profile.mode,edge.width,boom,profile.stick,profile.curl));
+    contour::active.store(std::make_shared<contour::Session>(target,driver,GetTickCount64(),profile.mode,edge.width,boom,profile.stick,profile.curl,mounted));
     g_follow = true;
     g_followState = kFollowOn;
     g_followN = 1;
-    Say(swing ? "Excavator armed. Lower over the design and release the boom near grade." :
+    Say(driver==contour::Driver::Excavator ? "Bucket limiter armed. Dig manually. Lift and swing remain free." :
+        swing ? "Excavator armed. Lower over the design and release the boom near grade." :
         profile.mode == contour::Mode::Guidance && calibration::ClassId(name)=="excavator" ?
-            "Stock excavator: manual guidance only. Bucket limiter unavailable." :
+            "Manual guidance only. Bucket limiter inactive." :
         profile.mode == contour::Mode::Guidance ? "S&D guidance only. Move the tool manually." :
         profile.mode == contour::Mode::Elevation ? "S&D elevation armed. Control tilt manually." :
         "S&D lift and tilt armed. Manual override releases tracking.");
@@ -5411,7 +5427,7 @@ static void Update(uintptr_t site) {
             reason == contour::Stop::Timeout ? "S&D off. No machine updates." :
             reason == contour::Stop::Coverage ? "S&D off. Blade tip outside the design." :
             reason == contour::Stop::Centre ? "S&D off. Blade centre outside the design." :
-            reason == contour::Stop::Pose ? "S&D off. Blade position unavailable." : "S&D off. Seat or session changed.");
+            reason == contour::Stop::Pose ? "S&D off. Check tool position and attachment." : "S&D off. Seat or session changed.");
     }
     g_nativeSticks = gfn::GradeSticks(g_live && g_areas ? g_areas - dtg::g_areasOff : site, g_logSticks);
     const bool nativeInput = g_nativeSticks && !g_mapOpen;
@@ -5680,6 +5696,7 @@ static void FollowBox(ImDrawList* dl) {
         if (s && s->excavator) {
             snprintf(head, sizeof head, "BUCKET %s",s->Status());
             snprintf(sub, sizeof sub, "%s",s->bucket==contour::Bucket::Outside ? "Return both tips to the design" :
+                s->driver==contour::Driver::Excavator ? "Automatic braking near grade" :
                 s->bucket==contour::Bucket::Tracking ? "Lowest cutting point follows grade" :
                 "Release boom near grade to follow");
         } else if (s && s->mode == contour::Mode::Guidance) {
@@ -7762,6 +7779,9 @@ static void CapturePlaytest() {
             tracking.Add("bucket_state",s->Status()).Add("limited_steps",s->limitReads.load())
                 .Add("limiter",contour::LimiterName()).Add("stick_limited_steps",s->stickLimited.load())
                 .Add("curl_limited_steps",s->curlLimited.load()).Add("last_down_cap",s->downScale.load());
+            if (s->driver==contour::Driver::Excavator)
+                tracking.Add("boom_input",s->inputLift.load()).Add("boom_output",s->boomOutput.load())
+                    .Add("boom_limited_steps",s->boomLimited.load());
             if (s->coverage!=contour::Coverage::None) tracking.Add("lowest_clearance_m",s->gapM.load());
         }
         if (s->HasSample())
@@ -8445,7 +8465,9 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             if (ImGui::IsItemHovered()) {
                 const auto fk = CurrentKey("follow curves");
                 const auto action = fk.empty() ? std::string("Click") : "Click or press " + fk;
-                if (tracking && tracking->excavator)
+                if (tracking && tracking->driver==contour::Driver::Excavator)
+                    ImGui::SetTooltip("Dig manually. LIMIT reduces downward input near grade. Momentum can still carry the bucket below grade.\nLift and swing stay free. %s to disarm.",action.c_str());
+                else if (tracking && tracking->excavator)
                     ImGui::SetTooltip("Steady the bucket and release the boom from %.2f %s below to %.2f %s above grade.\nHard for bulk digging, Soft for feathering. Choose in Tracking & Bucket Limiter.\nLIMIT reduces input. Momentum can still carry the bucket below grade.\n%s to disarm.",
                         readout::Length(contour::kBreakawayM),readout::Unit(),readout::Length(contour::kCaptureM),
                         readout::Unit(),action.c_str());
@@ -8467,7 +8489,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             if (tracking && tracking->mode == contour::Mode::Guidance &&
                 vehicle_wizard::ui.machine == g_machine && vehicle_wizard::ui.model.id == "excavator" &&
                 vehicle_wizard::ui.model.revision == "stock")
-                Row(dl,"BUCKET LIMITER","Unavailable");
+                Row(dl,"BUCKET LIMITER","Inactive");
             if (tracking && tracking->excavator) {
                 const auto coverage=tracking->coverage.load();
                 const auto state=tracking->bucket.load();
@@ -8481,6 +8503,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 }
                 if (coverage==contour::Coverage::Partial) SlipNote("Tip out. Centre the bucket.");
                 else if (coverage==contour::Coverage::None) SlipNote("Move both tips over the road.");
+                else if (tracking->driver==contour::Driver::Excavator)
+                    SlipNote(gap<-.005 ? "Below grade. Raise boom." : "Dig manually. Braking armed.");
                 else if (state!=contour::Bucket::Tracking) {
                     if (gap < -contour::kBreakawayM) SlipNote("Below range. Raise boom.");
                     else if (gap > contour::kCaptureM) SlipNote("Lower slowly toward grade.");
