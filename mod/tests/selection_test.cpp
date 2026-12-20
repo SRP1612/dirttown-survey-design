@@ -118,6 +118,63 @@ int main() {
         CHECK(Name(project, f) == "3 points (R11, P12)");
         CHECK(Name(project, Resolve(project, {{0, 13}})) == "R11.3");
     }
+    {   // Explicit selection order determines the reference, not Resolve's design order.
+        std::vector<StickRef> selected;
+        CHECK(Toggle(selected, {1, 11}) && Toggle(selected, {0, 12}) && Toggle(selected, {0, 11}));
+        auto found = Resolve(d, selected);
+        CHECK(found.size() == 3 && found.front().ref == StickRef{0, 11});
+        auto first = FirstPicked(found, selected);
+        CHECK(first && first->ref == StickRef{1, 11} && first->y == 5); // same ID in another colour is distinct
+        CHECK(!Toggle(selected, {1, 11})); // removing the first makes the next pick the reference
+        found = Resolve(d, selected);
+        first = FirstPicked(found, selected);
+        CHECK(first && first->ref == StickRef{0, 12} && first->y == 11);
+        CHECK(Toggle(selected, {1, 11})); // re-adding it appends, it does not regain priority
+        found = Resolve(d, selected);
+        first = FirstPicked(found, selected);
+        CHECK(first && first->ref == StickRef{0, 12});
+    }
+    {   // Stale and filtered references cannot supply the height; prune preserves survivor order.
+        std::vector<StickRef> selected = {{7, 123}, {1, 12}, {0, 13}, {0, 11}};
+        auto found = Resolve(d, selected);
+        auto first = FirstPicked(found, selected);
+        CHECK(first && first->ref == StickRef{1, 12} && first->y == 5);
+        found.erase(std::remove_if(found.begin(), found.end(), [](const Found& f) { return f.ref.area == 1; }), found.end());
+        first = FirstPicked(found, selected); // simulated hidden/locked filter
+        CHECK(first && first->ref == StickRef{0, 13} && first->y == 12);
+        CHECK(Prune(selected, d) == 1 && selected.front() == StickRef{1, 12});
+        auto changed = d;
+        std::swap(changed.f[0], changed.f[1]); // design refresh reordered features
+        changed.f[0].pts[1].y = 6;             // re-resolve the selected identity's current height
+        found = Resolve(changed, selected);
+        first = FirstPicked(found, selected);
+        CHECK(first && first->ref == StickRef{1, 12} && first->y == 6);
+        std::swap(changed.f[0], changed.f[1]);
+        changed.f[1].pts.clear(); // deleted after picking
+        CHECK(Prune(selected, changed) == 1 && selected.front() == StickRef{0, 13});
+        found = Resolve(changed, selected);
+        first = FirstPicked(found, selected);
+        CHECK(first && first->ref == StickRef{0, 13} && first->y == 12);
+        CHECK(FirstPicked(found, {{7, 123}}) == nullptr && FirstPicked({}, selected) == nullptr);
+    }
+    {   // Box picking has deterministic design order; mixed picks keep their existing reference.
+        std::vector<StickRef> box;
+        CHECK(Pick(d, -1, -1, 20, 20, &box, 1u << 1) == 4); // hidden/locked blue excluded
+        auto found = Resolve(d, box);
+        auto first = FirstPicked(found, box);
+        CHECK(first && first->ref == StickRef{0, 11} && first->y == 10);
+        std::vector<StickRef> mixed = {{1, 12}};
+        for (const auto& ref : box) Add(mixed, ref);
+        found = Resolve(d, mixed);
+        first = FirstPicked(found, mixed);
+        CHECK(first && first->ref == StickRef{1, 12} && first->y == 5);
+        CHECK(found.front().ref == StickRef{0, 11}); // other callers still get design order
+        auto project = d;
+        project.f[1].area = 32; project.f[1].elementId = 33;
+        found = Resolve(project, {{32, 12}, {0, 11}});
+        first = FirstPicked(found, {{32, 12}, {0, 11}});
+        CHECK(first && first->ref == StickRef{32, 12} && first->y == 5);
+    }
     printf(g_fail ? "selection_test: %d FAILED\n" : "selection_test: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

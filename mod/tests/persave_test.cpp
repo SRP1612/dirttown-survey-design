@@ -7,10 +7,25 @@ int main() {
     using namespace persave;
     {   // names and paths
         CHECK(SaveSlug("C:\\Users\\x\\Dirt Town\\1/saves/flower_hill.7.save") == "flower_hill_7");
-        CHECK(SaveSlug("D:/a/My Valley.SAVE") == "my_valley");
+        CHECK(SaveSlug("D:/a/workshop-3853318507.save") == "workshop_3853318507");
+        CHECK(SaveSlug("D:/a/workshop-3853318507.12.SAVE") == "workshop_3853318507_12");
+        CHECK(SaveSlug("D:/a/workshop_3853318507.12.save") != SaveSlug("D:/a/workshop-3853318507.12.save"));
+        CHECK(SaveSlug("D:/a/Valley_Yard.SAVE") == "valley_yard");
+        CHECK(SaveSlug("D:/a/flower_hill_7.save") != SaveSlug("D:/a/flower_hill.7.save"));
+        CHECK(SaveSlug("D:/a/workshop.123.save") != SaveSlug("D:/a/workshop-123.save"));
+        CHECK(SaveSlug("D:/a/My Valley.SAVE") != SaveSlug("D:/a/My-Valley.save"));
+        CHECK(SaveSlug("D:/a/My-Valley.save") != SaveSlug("D:/a/My_Valley.save"));
+        CHECK(SaveSlug("D:/a/\xC3\x89.save") != SaveSlug("D:/a/\xC3\x96.save"));
+        CHECK(SaveSlug("D:/a/My Valley.SAVE") == SaveSlug("D:/a/my valley.save"));
+        const std::string longStem(220, 'x');
+        const std::string longKey = SaveSlug("D:/a/" + longStem + ".save");
+        CHECK(longKey.size() <= 128 && longKey != SaveSlug("D:/a/" + longStem + "-.save"));
         CHECK(SaveSlug("") == "");
+        CHECK(SaveSlug("D:/a/unsaved.save") == "unsaved");
         CHECK(File("S", "flower_hill", "flower_hill_7", "_curve_radii.txt") == "S\\flower_hill\\flower_hill_7_curve_radii.txt");
-        CHECK(File("S", "flower_hill", "", "_owners.txt") == "S\\flower_hill\\unsaved_owners.txt");
+        CHECK(File("S", "flower_hill", "", "_owners.txt") != File("S", "flower_hill", "unsaved", "_owners.txt"));
+        CHECK(File("S", "flower_hill", "", "_owners.txt") !=
+              File("S", "flower_hill", SaveSlug("D:/a/~unsaved.save"), "_owners.txt"));
         CHECK(Legacy("S", "flower_hill", "_curve_radii.txt") == "S\\flower_hill_curve_radii.txt");
         CHECK(Seed("a", false, true)); CHECK(!Seed("a", true, true)); CHECK(!Seed("a", false, false));
         CHECK(BankSource("save", "legacy", true) == "save"); // save bank wins even when radii seed from legacy
@@ -26,6 +41,9 @@ int main() {
         CHECK(e.path == "C:\\x/saves/flower_hill.7.save" && !e.wrote);
         e = LastSave(std::string(menu) + load + wrote);
         CHECK(e.path == "C:\\x/saves/flower_hill.8.save" && e.wrote);
+        e = LastSave("save: wrote C:\\folder.save/saves/upper.save at tick draft.SAVE at tick 9, 1 machine(s)\r\n");
+        CHECK(e.path == "C:\\folder.save/saves/upper.save at tick draft.SAVE" && e.wrote);
+        CHECK(LastSave("save: wrote C:/folder.save/saves/stem.bin at tick 9\n").path.empty());
         CHECK(LastSave(std::string(load) + wrote + menu).path.empty());
         CHECK(LastSave("site 'Flower Hill' loaded in 9 ms\n").path.empty());
         // read on in pieces (the mod reads only what the game appended): the same as reading it whole

@@ -136,7 +136,19 @@ inline MovePlan PlanMove(const std::vector<Found>& batch, double dx, double dz, 
 
 // ---- batch heights
 enum class Level { ToFirst, ToMean };
-// the height every stick of a batch is levelled to: the first (the one the player picked first), or the mean
+// Resolve() intentionally returns design order for geometry and labels. Keep the
+// order in refs separately when an action needs the first point the player picked.
+// A stale, hidden or locked ref may be absent from found; skip it rather than
+// borrowing an unrelated point's height. The pointer belongs to found.
+inline const Found* FirstPicked(const std::vector<Found>& found, const std::vector<StickRef>& refs) {
+    for (const auto& ref : refs) {
+        const auto it = std::find_if(found.begin(), found.end(), [&](const Found& f) { return f.ref == ref; });
+        if (it != found.end()) return &*it;
+    }
+    return nullptr;
+}
+// The first point in the supplied batch, or the mean. Resolve() supplies design
+// order; use FirstPicked() when the selection's pick order is required.
 inline double LevelHeight(const std::vector<Found>& batch, Level how = Level::ToFirst) {
     if (batch.empty()) return 0;
     if (how == Level::ToFirst) return batch.front().y;

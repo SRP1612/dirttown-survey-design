@@ -93,7 +93,7 @@ help = "3-button preset: clear the selection."
 [[setting]]
 name = "clear selection"
 default = "NumpadMinus"
-help = "Stakeout: select no stake (the slip, the world and the map highlight none). Next / nearest stake picks one again. While typing a height, Num- deletes a digit instead."
+help = "Clear the selection on the slip, in the world and on the map. In S&D points this also clears the placement destination. While typing a height, Num- deletes a digit instead."
 
 [[setting]]
 name = "show in world"
@@ -313,7 +313,7 @@ help = "Allow independent S&D tracking on supported dozers. Defaults to off on v
 [[setting]]
 name = "off plane tolerance m"
 default = "0.15"
-help = "STD Contour Tracking: maximum edge deviation (in metres, 0.02 to 2.0, default 0.15) before the HUD slip indicates OFF PLANE."
+help = "S&D Contour Tracking shows OFF PLANE on the slip when a blade edge stays outside this tolerance (metres, 0.02 to 2.0, default 0.15)."
 
 [[setting]]
 name = "bank percent"

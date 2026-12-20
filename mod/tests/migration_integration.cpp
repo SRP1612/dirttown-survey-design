@@ -231,6 +231,21 @@ static void SaveAsCases() {
     Check(!g_independent && Read(SaveFile("_points.sdpoints")) == project && HasBank(4,84) &&
           g_names[0] == "North haul" && g_lockedColours == 0x42 && g_stretches.size() == 1,
           "background Save As keeps the matching dormant project and road settings");
+
+    Load("");
+    g_names[0] = "New yard";
+    g_lockedColours = 1;
+    g_bankE[Key(4)] = 84;
+    SaveNames(); SaveLocks(); SaveBank();
+    const std::string scratchNames = SaveFile("_names.txt"), scratchLocks = SaveFile("_locks.txt");
+    const std::string scratchBank = BankFile(g_radiiFile);
+    SaveAs("unsaved");
+    Check(!Exists(scratchNames) && !Exists(scratchLocks) && !Exists(scratchBank) &&
+          Exists(SaveFile("_names.txt")) && Exists(SaveFile("_locks.txt")) && Exists(BankFile(g_radiiFile)),
+          "first save named unsaved cleans only scratch companion files");
+    Load("unsaved");
+    Check(g_names[0] == "New yard" && g_lockedColours == 1 && HasBank(4, 84),
+          "the literal unsaved slot reloads its names, locks and bank");
 }
 static void OrderedWrites() {
     auto append = [](const std::string& lines) {

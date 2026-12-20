@@ -25,12 +25,24 @@ int wmain(int argc, wchar_t** argv) {
         site.source = RelSource(R"(C:\private\account\Workshop\3853318507\Alaska_Claims4.toml)", site.workshop);
         REQUIRE(site.workshop && site.source == "workshop-3853318507/alaska_claims4.toml");
         REQUIRE(SiteKey(site) == "blue_creek_claims");
+        site.source = RelSource("C:/Users/Sites/AppData/Roaming/Dirt Town/mock-profile/Workshop/3853318507/Alaska_Claims4.toml", site.workshop);
+        REQUIRE(site.workshop && site.source == "workshop-3853318507/alaska_claims4.toml");
+        stake::Share share; share.source = site.source;
+        REQUIRE(stake::ShareText(share).find("mock-profile") == std::string::npos && SiteKey(site) == "blue_creek_claims");
+        site.source = RelSource("X:/Workshop/3853318507/sites/Alaska_Claims4.toml", site.workshop);
+        REQUIRE(site.workshop && site.source == "workshop-3853318507/sites/alaska_claims4.toml");
+        site.source = RelSource("X:/Workshop/123/mock-profile/Workshop/3853318507/Alaska_Claims4.toml", site.workshop);
+        REQUIRE(site.workshop && site.source == "workshop-3853318507/alaska_claims4.toml");
         site.source = RelSource("D:/Dirt Town/data/sites/Valley/versions/17/Valley.toml", site.workshop);
         REQUIRE(!site.workshop && site.source == "valley/versions/17/valley.toml" && SiteKey(site) == "valley");
         site.source = RelSource("x/sites/workshop-local/map.toml", site.workshop);
         REQUIRE(!site.workshop && SiteKey(site) == "workshop_local");
+        site.source = RelSource("x/sites/workshop/map.toml", site.workshop);
+        REQUIRE(!site.workshop && site.source == "workshop/map.toml");
         for (auto bad : {"C:/private/account/file.toml", "x/workshop/not-an-id/file.toml", "x/workshop/1/",
-                         "x/workshop//file.toml", "x/workshop/1"}) {
+                         "x/workshop//file.toml", "x/workshop/1", "x/workshop/7/../private/map.toml",
+                         "x/workshop/7/./map.toml", "x/workshop/7//map.toml", "x/workshop/7/D:/map.toml",
+                         "x/sites/account/workshop/not-an-id/file.toml", "x/workshop/7/../sites/map.toml"}) {
             REQUIRE(RelSource(bad, site.workshop).empty() && !site.workshop);
         }
     }
@@ -83,6 +95,30 @@ int wmain(int argc, wchar_t** argv) {
         HandleVolumesKey(true, true, true);
         REQUIRE(polls == 1 && g_volDetail);
         g_volOn = g_volDetail = false; api.KeyPressed = nullptr;
+    }
+    {
+        // Num- and radial Clear share one selection. A placement destination
+        // can outlive the primary point, and must still be clearable on its own.
+        static int clearPress = 0;
+        api.KeyPressed = [](const char*, const char* key) { return int(!strcmp(key, "clear selection") && ++clearPress == 1); };
+        const auto prior = g_stake;
+        g_independent = true; g_stake = 3; g_pickArea = 8;
+        g_map.multi = {{8, 1}, {8, 4}}; g_map.addColour = 8; g_map.placeStick = true;
+        HandleClearSelectionKey(false, true);
+        HandleClearSelectionKey(false, false);
+        REQUIRE(clearPress == 2 && g_stake == 3 && g_map.addColour == 8 && g_map.placeStick && g_map.multi.size() == 2);
+        clearPress = 0; HandleClearSelectionKey(true, false);
+        REQUIRE(g_stake == 3 && g_pickArea == 8);
+        clearPress = 0; HandleClearSelectionKey(false, false);
+        REQUIRE(g_stake == kNoStake && g_pickArea == -1 && g_map.multi.empty());
+        REQUIRE(g_map.addColour == mapview::kAddSel && !g_map.placeStick);
+        g_map.addColour = 12; clearPress = 0; HandleClearSelectionKey(false, false);
+        REQUIRE(g_map.addColour == mapview::kAddSel);
+        g_independent = false; g_map.addColour = 2; g_map.placeStick = true; g_stake = 4;
+        clearPress = 0; HandleClearSelectionKey(false, false);
+        REQUIRE(g_stake == kNoStake && g_map.addColour == 2 && g_map.placeStick);
+        g_map.addColour = mapview::kAddSel; g_map.placeStick = false; g_stake = prior;
+        api.KeyPressed = nullptr;
     }
     Area areas[8]{};
     for (auto& a : areas) a.next = 1;
@@ -659,6 +695,224 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(FileHashRaw(SaveFile("_locks.txt")) != forkLocksHash);
     REQUIRE(g_names[0] == "New yard");
     puts("immediate native Save As rename, incomplete log and locks: ok");
+
+    int sessionRegressions = 0;
+    auto sessionCheck = [&](bool ok, const char* description) {
+        printf("%s %s\n", ok ? "PASS" : "FAIL", description);
+        if (!ok) ++sessionRegressions;
+    };
+    load("first", true);
+    REQUIRE(g_saveSolo && g_restorePoints && !g_independent);
+    const auto firstSource = W(SaveFile(project_draft::SourceSuffix));
+    online = true;
+    g_mapOpen = false;
+    ProjectKey(0);
+    REQUIRE(!g_independent && !g_follow && project_draft::WantsPoints(firstSource));
+    online = false;
+    FollowSave(); ProjectKey(0);
+    sessionCheck(g_independent && g_projectLoaded && !g_follow && independent::Encode(p) == bytes,
+                 "pending project restores after a transient online report");
+
+    load("first");
+    REQUIRE(g_saveSolo && g_independent && project_draft::WantsPoints(firstSource));
+    g_follow = true;
+    append("save: wrote x/saves/brief_online.save at tick 45\n");
+    online = true;
+    g_followAt = 0;
+    FollowSave(); ProjectKey(0);
+    REQUIRE(!g_independent && !g_follow && g_atSave == "first");
+    REQUIRE(project_draft::WantsPoints(firstSource));
+    sessionCheck(!PrepareNativeMutation(), "a pending solo Save As also blocks native writes during the online report");
+    online = false;
+    g_followAt = 0;
+    FollowSave(); ProjectKey(0);
+    sessionCheck(g_atSave == "brief_online" && g_independent && !g_follow &&
+                 FileHashRaw(SaveFile("_points.sdpoints")) == firstHash &&
+                 project_draft::WantsPoints(W(SaveFile(project_draft::SourceSuffix))) &&
+                 PrepareProjectMutation() && PrepareNativeMutation(),
+                 "a transient online report cannot drop Save As or lock later edits");
+    REQUIRE(project_draft::WantsPoints(firstSource) && FileHashRaw(firstProject) == firstHash);
+
+    online = true;
+    load("first");
+    REQUIRE(!g_saveSolo);
+    const auto firstGeneration = g_saveLogGeneration;
+    // A same-size log replacement must establish a fresh context while
+    // recovering solo, even when the site and slot names are identical.
+    PutFile(g_logPath, "save: loaded from x/saves/first.save\nsite 'Sample' loaded in 9 ms\n", false);
+    online = false;
+    g_followAt = 0;
+    FollowSave(); ProjectKey(0);
+    sessionCheck(g_saveLogGeneration != firstGeneration && g_saveSolo && g_independent &&
+                 !g_follow && FileHashRaw(firstProject) == firstHash && project_draft::WantsPoints(firstSource),
+                 "replaced startup log attaches the same slot from its new generation");
+    REQUIRE(sessionRegressions == 0);
+
+    // The loader can still report online when the first Save As finishes.
+    // Retain the initial slot and writes observed after that exact load.
+    online = true;
+    load("first");
+    REQUIRE(!g_saveSolo && !g_independent);
+    const auto earlyFile = [&](const char* slot, const char* suffix) {
+        return persave::File(SitesDir(), "sample", slot, suffix);
+    };
+    const auto preSoloProject = earlyFile("before_solo", "_points.sdpoints");
+    const auto preSoloSource = earlyFile("before_solo", project_draft::SourceSuffix);
+    append("save: wrote x/saves/before_solo.save at tick 46");
+    online = false;
+    g_followAt = 0;
+    FollowSave(); ProjectKey(0);
+    REQUIRE(!g_saveSolo && !g_independent && !Exists(preSoloProject) && !Exists(preSoloSource));
+    online = true;
+    append("\n");
+    g_followAt = 0; FollowSave(); ProjectKey(0);
+    REQUIRE(g_atSave == "before_solo" && !g_saveSolo && !g_independent);
+    REQUIRE(!Exists(preSoloProject) && !Exists(preSoloSource));
+    online = false;
+    g_nextSoloCheck = 0; g_followAt = 0; FollowSave(); ProjectKey(0);
+    sessionCheck(g_saveSolo && g_independent && !g_follow && g_atSave == "before_solo" &&
+                 FileHashRaw(preSoloProject) == firstHash && project_draft::WantsPoints(W(preSoloSource)),
+                 "a startup Save As receives the project only after solo confirmation");
+    REQUIRE(FileHashRaw(firstProject) == firstHash && project_draft::WantsPoints(firstSource));
+
+    online = true;
+    load("first");
+    REQUIRE(!g_saveSolo && !g_independent);
+    const auto occupiedProject = earlyFile("existing_project", "_points.sdpoints");
+    const auto occupiedSource = earlyFile("existing_choice", project_draft::SourceSuffix);
+    PutFile(occupiedProject, "existing project bytes", false);
+    PutFile(occupiedSource, "configured\n", false);
+    const auto protectedProjectHash = FileHashRaw(occupiedProject);
+    const auto protectedSourceHash = FileHashRaw(occupiedSource);
+    append("save: wrote x/saves/existing_project.save at tick 47\n"
+           "save: wrote x/saves/existing_choice.save at tick 48\n"
+           "save: wrote x/saves/after_both.save at tick 49\n");
+    g_followAt = 0; FollowSave(); ProjectKey(0);
+    REQUIRE(g_atSave == "after_both" && !g_independent && !Exists(earlyFile("after_both", "_points.sdpoints")));
+    online = false;
+    g_nextSoloCheck = 0; g_followAt = 0; FollowSave(); ProjectKey(0);
+    REQUIRE(FileHashRaw(occupiedProject) == protectedProjectHash &&
+            FileHashRaw(occupiedSource) == protectedSourceHash &&
+            !Exists(earlyFile("existing_project", project_draft::SourceSuffix)) &&
+            !Exists(earlyFile("existing_choice", "_points.sdpoints")));
+    sessionCheck(g_independent && !g_follow && FileHashRaw(firstProject) == firstHash &&
+                 FileHashRaw(earlyFile("after_both", "_points.sdpoints")) == firstHash &&
+                 project_draft::WantsPoints(W(earlyFile("after_both", project_draft::SourceSuffix))),
+                 "startup recovery keeps occupied destinations and copies the next free slot");
+
+    online = true;
+    load("first");
+    append("save: wrote x/saves/before_boundary.save at tick 50\n"
+           "save: loaded from x/saves/after_boundary.save\n"
+           "site 'Sample' loaded in 2 ms\n");
+    online = false;
+    g_nextSoloCheck = 0; g_followAt = 0; FollowSave(); ProjectKey(0);
+    sessionCheck(g_atSave == "after_boundary" && !g_independent &&
+                 !Exists(earlyFile("before_boundary", "_points.sdpoints")) &&
+                 !Exists(earlyFile("after_boundary", "_points.sdpoints")) &&
+                 !Exists(earlyFile("after_boundary", project_draft::SourceSuffix)),
+                 "a later load cannot claim writes from the unconfirmed startup");
+    REQUIRE(sessionRegressions == 0);
+    // A loaded title can slug to the same string as the unknown-site
+    // sentinel. Keep the menu inert and keep those real saves independent.
+    {
+        auto readSiteLog = [&](const std::string& log) {
+            ResetDesign(); ResetRadii();
+            g_logNext = GetTickCount64() + 60000;
+            g_logPath = fixtureRoot + "\\title." + std::to_string(++run) + ".log";
+            PutFile(g_logPath, log, false);
+            g_followAt = 0;
+            return FollowSave();
+        };
+        const std::string slot = "save: loaded from x/saves/test.1.save\n";
+        REQUIRE(readSiteLog(slot) && g_atSite.empty() && g_atSave.empty() && SiteKey(ReadSite()) == "site");
+        REQUIRE(readSiteLog("site 'site' loaded in 1 ms\n") && ReadSite().loadOffset == 0);
+        const auto literal = g_atSite;
+        REQUIRE(literal.size() > 2 && literal.size() <= 15 && literal.starts_with("~s") &&
+                literal.find_first_not_of("0123456789abcdefghijklmnopqrstuvwxyz", 2) == literal.npos);
+        REQUIRE(readSiteLog(slot + "site 'Site' loaded in 2 ms\n") && g_atSite == literal && g_atSave == "test_1");
+        const std::string east = "\xe6\x9d\xb1", west = "\xe8\xa5\xbf";
+        const auto openTitle = [&](const std::string& title) {
+            return readSiteLog(slot + "site '" + title + "' loaded in 3 ms\n") && g_atSave == "test_1";
+        };
+        REQUIRE(openTitle(east) && g_atSite != literal && g_atSite.starts_with("~s") && g_atSite.size() <= 15);
+        const auto eastKey = g_atSite;
+        g_names[0] = "East"; SaveNames();
+        const auto names = SaveFile("_names.txt");
+        REQUIRE(Exists(names) && openTitle(west) && g_atSite != eastKey && g_atSite != literal);
+        REQUIRE(g_names[0].empty() && SaveFile("_names.txt") != names && !Exists(SaveFile("_names.txt")));
+        REQUIRE(openTitle(east) && g_atSite == eastKey && g_names[0] == "East");
+        REQUIRE(openTitle(east + "Main" + west) && g_atSite == "main"); // keep a usable old slug
+        REQUIRE(openTitle(east + "Site") && g_atSite != literal && g_atSite != "site");
+        REQUIRE(readSiteLog("site 'start' loaded in 1 ms\n") && g_atSite.empty() && SiteKey(ReadSite()) == "site");
+        SiteInfo fallback;
+        fallback.name = east; fallback.workshop = true; fallback.source = "workshop-7/map.toml";
+        const auto item = SiteKey(fallback);
+        fallback.source = "workshop-7/renamed.toml";
+        REQUIRE(SiteKey(fallback) == item && item != eastKey);
+        fallback.source = "workshop-8/map.toml";
+        REQUIRE(SiteKey(fallback) != item);
+        fallback.workshop = false; fallback.source = "valley/map.toml";
+        REQUIRE(SiteKey(fallback) == "valley");
+        fallback.source.clear();
+        for (int i = 0; i < 500; ++i) fallback.name += east;
+        const auto longKey = SiteKey(fallback);
+        REQUIRE(longKey.starts_with("~s") && longKey.size() <= 15 && longKey != eastKey);
+        const std::string root = R"(C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\mod_configs\survey_design\site_data)";
+        const auto longest = persave::File(root, longKey, std::string(128, 'a'), project_draft::SourceSuffix);
+        REQUIRE(W(longest + ".tmp").size() < MAX_PATH);
+    }
+    // WORKSHOP-ID-1. The original terrain file belongs to a site title, so
+    // two different Workshop items can present the very same old grid.
+    {
+        ResetDesign(); ResetRadii();
+        REQUIRE(!g_asyncIo.load() && !g_pumpAlive.load() && !g_site);
+        const std::string recipe = fixtureRoot + "\\mock-profile\\Workshop\\3853318507\\Alaska_Claims4.toml";
+        const std::string other = fixtureRoot + "\\mock-profile\\Workshop\\777\\Alaska_Claims4.toml";
+        const std::string source = "workshop-3853318507/alaska_claims4.toml";
+        const std::string dimensions = "1024 1008 0 0 1";
+        PutFile(recipe, "mock terrain", false); PutFile(other, "mock terrain", false);
+        const auto hash = FileHashRaw(recipe);
+        REQUIRE(!hash.empty() && hash == FileHashRaw(other));
+        auto mapLog = [&](const std::string& path) {
+            g_logNext = GetTickCount64() + 60000;
+            g_logPath = fixtureRoot + "\\ground." + std::to_string(++run) + ".log";
+            PutFile(g_logPath, "3 row(s) from " + path + "'s recipe\nsite 'blue_creek_claims' loaded in 1 ms\n", false);
+        };
+        mapLog(recipe);
+        REQUIRE(ReadSite().workshop && ReadSite().source == source);
+        const auto file = EgFile();
+        REQUIRE(eg::Save(eg::Grid{0, 0, 1., 2, 2, {1, 2, 3, 4}}, file));
+        const auto gridHash = FileHashRaw(file);
+        auto unused = [&]() {
+            return g_egStale && g_egAuto && g_eg.Result().Empty() && FileHashRaw(file) == gridHash;
+        };
+        LoadEg();
+        REQUIRE(!gridHash.empty() && unused() && !Exists(EgIdFile()) && strstr(g_hud.msg, "cannot verify"));
+        auto keepUnused = [&](EgId previous) {
+            PutFile(EgIdFile(), EgIdText(previous), true);
+            const auto before = FileHashRaw(EgIdFile());
+            LoadEg();
+            return !before.empty() && unused() && before == FileHashRaw(EgIdFile());
+        };
+        REQUIRE(keepUnused({"", "", dimensions}));
+        REQUIRE(keepUnused({source, "", dimensions}));
+        REQUIRE(keepUnused({"", "different", dimensions}));
+        PutFile(EgIdFile(), EgIdText({"", hash, dimensions}), true);
+        LoadEg();
+        EgId filled;
+        REQUIRE(EgIdRead(&filled) && filled.source == source && filled.hash == hash && filled.map == dimensions);
+        REQUIRE(!g_egStale && g_eg.Result().Valid() && FileHashRaw(file) == gridHash);
+        mapLog(other);
+        REQUIRE(EgFile() == file && keepUnused(filled)); // same bytes, different public item ID
+        mapLog(fixtureRoot + "\\Workshop\\3853318507\\missing.toml");
+        REQUIRE(keepUnused({"", hash, ""}));
+        mapLog(fixtureRoot + "\\sites\\valley\\map.toml");
+        REQUIRE(EgFile() != file && eg::Save(eg::Grid{0, 0, 1., 2, 2, {1, 2, 3, 4}}, EgFile()));
+        LoadEg();
+        EgId local;
+        REQUIRE(!g_egStale && g_eg.Result().Valid() && EgIdRead(&local) && local.source == "valley/map.toml");
+    }
     puts("playtest integration: ok");
 }
 

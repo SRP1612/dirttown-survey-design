@@ -1286,6 +1286,83 @@ static bool PressBottom(Rig& r, const char* label) {
     return false;
 }
 
+
+static bool Intersects(ImVec4 a, ImVec4 b) {
+    return a.z > a.x && a.w > a.y && b.z > b.x && b.w > b.y &&
+           a.x < b.z && a.z > b.x && a.y < b.w && a.w > b.y;
+}
+
+static void TestNoticeAndFooterGeometry() {
+    for (const ImVec2 display : {ImVec2(2560, 1440), ImVec2(1280, 720)}) {
+        Rig r; ImGui::GetIO().DisplaySize = display;
+        r.st.full = true; r.st.edit = true; r.in.independent = true;
+        r.in.notice = "Pad joined - 3.5 m transition, 20.0% slope limit";
+        r.in.typing = true; r.in.typed = "12.5"; r.Frame(3);
+        CHECK(r.Hover("###mmore"));
+        r.Button(0, true); r.Button(0, false); r.Frame(3);
+        ImGuiWindow* popup = Popup();
+        CHECK(popup != nullptr);
+        if (!popup) continue;
+        const ImVec4 pr(popup->Pos.x, popup->Pos.y, popup->Pos.x + popup->Size.x, popup->Pos.y + popup->Size.y);
+        CHECK(r.st.noticeDrawn && r.st.noticeRect.z > r.st.noticeRect.x);
+        CHECK(r.st.typingRect.z > r.st.typingRect.x);
+        CHECK(!Intersects(pr, r.st.noticeRect) && !Intersects(pr, r.st.typingRect));
+        CHECK(!Intersects(r.st.panelRect, r.st.noticeRect) && !Intersects(r.st.panelRect, r.st.typingRect));
+        CHECK(!Intersects(r.st.noticeRect, r.st.typingRect));
+        CHECK(r.st.typingRect.w <= r.st.canvasMax.y);
+        CHECK(PressIn(r, popup, "Clear all##clra")); // menu remains usable
+        CHECK(Popup() != nullptr);
+    }
+}
+
+static void TestFooterTooltips() {
+    Rig r; r.Left(); r.st.full = true; r.in.have = true; r.in.selected = 0; r.Frame(3);
+    CHECK(PressBottom(r, "Manual path##btmp"));
+    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    r.Frame(60);
+    ImVec4 tip = mapview::LastTipRect();
+    CHECK(tip.z > tip.x && tip.w < mouse.y);
+    r.in.independent = true; r.Frame(60); // same disabled item still explains its availability
+    tip = mapview::LastTipRect();
+    CHECK(tip.z > tip.x && tip.w < mouse.y);
+}
+
+static void TestDraftHintGeometry() {
+    for (const ImVec2 display : {ImVec2(2560, 1440), ImVec2(1280, 720)})
+        for (bool independent : {false, true}) for (int kind : {1, 2}) {
+            Rig r; ImGui::GetIO().DisplaySize = display;
+            r.st.full = true; r.in.independent = independent;
+            // A full legend is the tight case on a reduced display.
+            for (int area = 2; area < 8; ++area)
+                r.d.f.push_back({"Road", false, {{double(area * 10), 30, 10, 1, 1}}, area});
+            r.in.selected = 1; mapview::PenStart(r.st, kind); r.Frame(3);
+            r.st.pen.note = "Cannot finish: at least two points are needed.";
+            r.st.pen.noteUntil = ImGui::GetTime() + 100;
+            r.Frame(2);
+            CHECK(r.st.legendBounds.z > r.st.legendBounds.x);
+            CHECK(r.st.scaleRect.z > r.st.scaleRect.x);
+            CHECK(r.st.panelRect.z > r.st.panelRect.x);
+            CHECK(r.st.draftHintRect.z > r.st.draftHintRect.x);
+            CHECK(!Intersects(r.st.draftHintRect, r.st.legendBounds));
+            CHECK(!Intersects(r.st.draftHintRect, r.st.scaleRect));
+            CHECK(!Intersects(r.st.draftHintRect, r.st.panelRect));
+            CHECK(r.st.draftHintRect.x >= r.st.canvasMin.x && r.st.draftHintRect.z <= r.st.canvasMax.x);
+            CHECK(r.st.draftHintRect.y >= r.st.canvasMin.y && r.st.draftHintRect.w <= r.st.canvasMax.y);
+        }
+}
+
+static void TestReversePickLevel() {
+    for (bool independent : {false, true}) {
+        Rig r; r.Left(); r.in.independent = independent; r.st.edit = true; r.Frame(2);
+        r.Click(0, r.Px(40, 0));
+        r.Ctrl(true); r.Click(0, r.Px(0, 0)); r.Ctrl(false); r.Frame(2);
+        CHECK(r.st.multi.size() == 2 && r.st.multi[0] == (StickRef{0, 3}));
+        r.Clear();
+        CHECK(PressIn(r, Named("selpanel"), "Level to first##lv"));
+        CHECK(r.Count(MapEvent::Level) == 1 && Near(r.log.back().y, 12));
+    }
+}
+
 static void TestSelectionPanel() {
     Rig r; r.Left();
     r.in.selected = 1; r.Frame(2);
@@ -3203,7 +3280,7 @@ int main() {
     TestMultiDrag();
     TestRoadTools();
     TestStickMenu(); TestMenuVehicle(); TestLockedStickMenu(); TestRampClickLocked();
-    TestSelectionPanel(); TestPanelLocked();
+    TestSelectionPanel(); TestPanelLocked(); TestReversePickLevel(); TestNoticeAndFooterGeometry(); TestFooterTooltips(); TestDraftHintGeometry();
     TestLegendZoom(); TestLegendLocks();
     TestDmNames(); TestDmRename(); TestDmSelectAll(); TestDmZoom(); TestDmHide(); TestDmWorldLock(); 
     TestUndoRedo();

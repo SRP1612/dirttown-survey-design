@@ -54,6 +54,7 @@
 #include <intrin.h>
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstdarg>
 #include <cmath>
 #include <cstdio>
@@ -186,21 +187,38 @@ struct SiteInfo {
     size_t loadOffset = 0;
     bool workshop = false;
 };
+// A Workshop source is public only from its numeric item ID down. Keep subfolders
+// inside that item, without drive letters, empty components or relative traversal.
+static bool WorkshopRecipe(std::string_view path) {
+    size_t slash = path.find('/');
+    if (!slash || slash == path.npos || path.find_first_not_of("0123456789") != slash) return false;
+    do {
+        path.remove_prefix(slash + 1);
+        slash = path.find('/');
+        const auto part = path.substr(0, slash);
+        if (part.empty() || part == "." || part == ".." || part.find_first_of(":\\\r\n") != part.npos) return false;
+    } while (slash != path.npos);
+    return true;
+}
 static std::string RelSource(std::string p, bool& workshop) {
     workshop = false;
     for (auto& c : p) if (c == '\\') c = '/';
-    std::string lo = stake::Lower(p);
+    const std::string lo = stake::Lower(p);
     const size_t k = lo.rfind("/sites/");
-    if (k != std::string::npos) return lo.substr(k + 7);
-    // The game's Workshop recipe lives under the player's account folder.
-    // Retain just the public item ID and recipe, never the machine or account path.
-    const size_t w = lo.rfind("/workshop/");
-    if (w == std::string::npos) return {};
-    const size_t first = w + 10, slash = lo.find('/', first);
-    if (slash == std::string::npos || slash == first || slash + 1 == lo.size() ||
-        lo.find_first_not_of("0123456789", first) != slash) return {};
-    workshop = true;
-    return "workshop-" + lo.substr(first);
+    // "Sites" may be the Windows account name or a folder inside the recipe.
+    // In either case, a Workshop item takes priority over the local sites root.
+    const size_t last = lo.rfind("/workshop/");
+    for (size_t w = last; w != lo.npos; w = w ? lo.rfind("/workshop/", w - 1) : lo.npos) {
+        const auto tail = std::string_view(lo).substr(w + 10);
+        if (tail.empty() || tail.front() < '0' || tail.front() > '9') continue;
+        if (!WorkshopRecipe(tail)) return {};
+        workshop = true;
+        return "workshop-" + std::string(tail);
+    }
+    // Do not export a profile path if the Workshop marker was malformed.
+    // A local site may itself be named "workshop".
+    if (k == lo.npos || (last != lo.npos && last > k + 6)) return {};
+    return lo.substr(k + 7);
 }
 static std::string NewestLogScan() {
     wchar_t app[MAX_PATH]; if (!GetEnvironmentVariableW(L"APPDATA", app, MAX_PATH)) return "";
@@ -285,7 +303,7 @@ struct SavePoll {
     std::vector<std::string> writes;
     bool read = false, complete = false;
 };
-static SiteInfo ReadSite(SavePoll* save = nullptr, bool fresh = false) {
+static SiteInfo ReadSite(SavePoll* save = nullptr, bool fresh = false, project_draft::WriteCursor* startup = nullptr) {
     struct St { unsigned gen = ~0u; size_t pos = 0; SiteInfo si; int w = 0, hh = 0, cx = 0, cz = 0, nx = 0; double cell = 0;
                 bool rect = false; long long seeds = 0; std::string src; };
     static St st;
@@ -327,7 +345,10 @@ static SiteInfo ReadSite(SavePoll* save = nullptr, bool fresh = false) {
         save->event = ParseSave(text, gen);
         save->through = project_draft::WriteCursor(text, gen, pos);
         save->complete = pos == text.size();
-        if (!fresh || save->complete) save->writes = g_saveWrites.Advance(text, save->through);
+        if (!fresh || save->complete) {
+            auto& cursor = startup ? *startup : g_saveWrites;
+            save->writes = cursor.Advance(text, save->through);
+        }
     }
     }, fresh);
     if (save) save->read = read;
@@ -459,8 +480,22 @@ static std::string Slug(const std::string& s) { return persave::Slug(s); }
 static std::string SiteKey(const SiteInfo& si) {
     // Workshop saves already use the site name. Adding a source to exports
     // must not move their existing original ground, projects or curve files.
-    if (si.source.empty() || si.workshop) return Slug(si.name);
-    return Slug(si.source.substr(0, si.source.find('/')));
+    const auto folder = si.source.substr(0, si.source.find('/'));
+    const auto& name = folder.empty() || si.workshop ? si.name : folder;
+    const auto key = Slug(name);
+    // "site" is the menu/unknown sentinel. A real load records its log even
+    // at offset zero. Preserve every usable old key and never adopt the
+    // ambiguous site_* files for a title that collapsed to the sentinel.
+    if (key != "site" || name.empty() || (si.log.empty() && si.source.empty() && si.name == "site")) return key;
+    // FNV-1a over the original bytes (or Workshop item) in ASCII lowercase.
+    // A '~' cannot occur in an old slug. All 64 bits fit in 13 base-36 digits,
+    // leaving room in a Windows path for the save name and temporary suffix.
+    const auto& identity = si.workshop && !folder.empty() ? folder : name;
+    uint64_t h = 14695981039346656037ull;
+    for (char c : identity) h = (h ^ (unsigned char)persave::LowerAscii(c)) * 1099511628211ull;
+    char out[15] = {'~', 's'};
+    const auto end = std::to_chars(out + 2, out + sizeof out, h, 36);
+    return std::string(out, end.ptr);
 }
 // FNV-1a 64 of a file's bytes as 16 hex digits ("" when it cannot be read). No cache and no shared state: a worker thread may call it.
 static std::string FileHashRaw(const std::string& path) {
@@ -2214,7 +2249,7 @@ static void ReportIoFailures() {
 // Bend radii the player chose, kept per save in <output>\sites\<site>\<save>_curve_radii.txt ("key radius" lines;
 // persave.h), so they survive a restart. Keys hold the colour and the stick's id, unique only within one save.
 // Nothing is read or written until the log names the site (never the menu's); a new game keeps its radii in
-// unsaved_curve_radii.txt until its first save, then they move to that save's file.
+// ~unsaved_curve_radii.txt until its first save, then they move to that save's file.
 static std::string SiteFile(const char* suffix) { return SitesDir() + "\\" + SiteKey(ReadSite()) + suffix; }
 static std::string g_radiiFile, g_atSite, g_atSave;          // the file in use; the site and save it is for ("" = not known)
 static ULONGLONG g_followAt = 0;                              // FollowSave: re-read the log now
@@ -2230,6 +2265,8 @@ static size_t g_projectLoadOffset = 0;
 static bool g_saveSolo = false;
 static unsigned g_saveLogGeneration = 0;
 static ULONGLONG g_nextSoloCheck = 0;
+static ULONGLONG g_nextSourceRestore = 0;
+static project_draft::WriteCursor g_startupSaveWrites;
 static std::string g_dormantSource;
 static std::filesystem::path DraftPath() {
     return project_draft::Path(W(SitesDir() + "\\" + g_atSite), g_projectLog, g_projectLoadOffset);
@@ -2238,7 +2275,7 @@ static std::filesystem::path DraftPath() {
 // Keep the preference outside both design formats. Never rewrite a project just
 // because the player opened it, or change the global "stakeout from" setting.
 static bool RememberSource() {
-    if (g_atSite.empty()) return false;
+    if (g_atSite.empty() || !SoloSession()) return false;
     // A Save As collision leaves the open project unlinked. Changing the
     // current view must not change which project the destination will open.
     if (!g_atSave.empty() && g_projectLoaded && g_projectPath.empty()) return false;
@@ -2249,7 +2286,7 @@ static bool RememberSource() {
         draft.replace_extension(L".source");
         job.path = U8(draft.c_str());
     } else job.path = SaveFile(project_draft::SourceSuffix);
-    job.data = g_independent ? "points\n" : "configured\n";
+    job.data = g_independent || g_restorePoints ? "points\n" : "configured\n";
     std::string error;
     if (!ExecIo(job, &error)) {
         ml->Log(MOD, "Cannot remember design source: %s", error.c_str());
@@ -2316,28 +2353,34 @@ static bool LoadProject() {
     g_projectLoaded = true;
     return true;
 }
+// An unopened project is copied byte for byte, including preview formats.
+// An occupied destination keeps both its project and its source choice.
+static bool CopyDormantProject(const std::string& previous, const std::string& destination) {
+    if (!SoloSession()) return false;
+    if (previous.empty() || destination.empty() || destination == previous) return true;
+    const auto from = persave::File(SitesDir(), g_atSite, previous, "_points.sdpoints");
+    const auto source = persave::File(SitesDir(), g_atSite, previous, project_draft::SourceSuffix);
+    const bool projectExists = !MissingProject(from), choiceExists = !MissingProject(source);
+    if (!projectExists && !choiceExists) return true;
+    const auto path = persave::File(SitesDir(), g_atSite, destination, "_points.sdpoints");
+    const auto choice = persave::File(SitesDir(), g_atSite, destination, project_draft::SourceSuffix);
+    if (!MissingProject(path) || !MissingProject(choice)) {
+        Say("Save As kept the destination's existing S&D project or source choice.");
+        return true;
+    }
+    if ((projectExists && !CopyFileW(W(from).c_str(), W(path).c_str(), TRUE)) ||
+        (choiceExists && !CopyFileW(W(source).c_str(), W(choice).c_str(), TRUE)))
+        Say("Could not copy all S&D files to this save. The originals are unchanged.");
+    return true;
+}
 static void CarryProject(const std::string& previous) {
+    if (!g_projectLoaded) {
+        CopyDormantProject(previous, g_atSave);
+        return;
+    }
     if (!SoloSession()) return;
     const auto path = SaveFile("_points.sdpoints");
     const auto choice = SaveFile(project_draft::SourceSuffix);
-    if (!g_projectLoaded) {
-        // Save As in Game stakes can happen before the editor has ever opened.
-        // Copy the original bytes, including older preview formats, without
-        // activating a project, migrating it, or overwriting either target.
-        if (previous.empty()) return;
-        const auto from = persave::File(SitesDir(), g_atSite, previous, "_points.sdpoints");
-        const auto source = persave::File(SitesDir(), g_atSite, previous, project_draft::SourceSuffix);
-        const bool projectExists = !MissingProject(from), choiceExists = !MissingProject(source);
-        if (!projectExists && !choiceExists) return;
-        if (!MissingProject(path) || !MissingProject(choice)) {
-            Say("Save As kept the destination's existing S&D project or source choice.");
-            return;
-        }
-        if ((projectExists && !CopyFileW(W(from).c_str(), W(path).c_str(), TRUE)) ||
-            (choiceExists && !CopyFileW(W(source).c_str(), W(choice).c_str(), TRUE)))
-            Say("Could not copy all S&D files to this save. The originals are unchanged.");
-        return;
-    }
     if (path == g_projectPath) return;
     g_projectVersion = 0; // Save As leaves the original file in place.
     g_projectPath.clear();
@@ -2613,10 +2656,10 @@ static void CarrySave(const std::string& save, bool leaving) {
     const auto previous = g_saveSolo && !g_projectLoaded ? g_dormantSource : g_atSave;
     g_atSave = save; g_radiiFile = SaveFile("_curve_radii.txt");
     SyncNames(true);
-    CarryProject(previous);
+    if (g_saveSolo) CarryProject(previous);
     // Only carry a choice alongside a successfully linked project. A Save As
     // collision must leave the destination's project and preference alone.
-    if (g_projectLoaded && !g_projectPath.empty() && SoloSession()) {
+    if (g_saveSolo && g_projectLoaded && !g_projectPath.empty() && SoloSession()) {
         if (RememberSource()) {
             if (!g_sourceDraft.empty()) DeleteFileW(g_sourceDraft.c_str());
             g_sourceDraft.clear();
@@ -2633,7 +2676,7 @@ static void CarrySave(const std::string& save, bool leaving) {
     SaveRoadPaths();
     if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
     else if (Exists(ownWas)) CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE);
-    if (fresh) {                                          // a guest wrote none of these (W6-7); ownWas: mpown writes it itself, in place
+    if (fresh && was != g_radiiFile) {                    // clean only the unnamed slot's sidecars after the first save
         if (!Guest()) { RemoveFile(locksWas); RemoveFile(rampsWas); RemoveFile(was); RemoveFile(BankFile(was)); RemoveFile(LoopsFile(was)); RemoveFile(RoadPathsFile(was)); }
         DeleteFileW(W(ownWas).c_str());
     }
@@ -2642,10 +2685,11 @@ static void CarrySave(const std::string& save, bool leaving) {
 }
 // Some loaders report a session during the first frame of Continue, before
 // the solo site is ready. Attach the project once, starting at this exact
-// position. Never replay writes made before solo play was confirmed.
+// position after checking any writes since the initial observed load.
 static void AttachSoloProject(project_draft::WriteCursor through) {
     g_saveSolo = true;
     g_saveWrites = std::move(through);
+    g_startupSaveWrites = {};
     g_dormantSource = g_atSave;
     if (project_draft::Recover(W(SitesDir() + "\\" + g_atSite), g_projectLog.parent_path(), g_atSave))
         ml->Log(MOD, "S&D points: recovered first save for %s/%s", g_atSite.c_str(), g_atSave.c_str());
@@ -2656,11 +2700,15 @@ static void CheckLateSolo(ULONGLONG now) {
     if (g_saveSolo || g_atSite.empty() || g_projectLog.empty() || now < g_nextSoloCheck) return;
     g_nextSoloCheck = now + 250;
     if (!SoloSession()) return;
+    auto startup = g_startupSaveWrites;
     SavePoll poll;
-    const auto info = ReadSite(&poll, true);
-    if (!poll.read || !poll.complete || !poll.through.next || poll.through.generation != g_saveLogGeneration ||
+    const auto info = ReadSite(&poll, true, &startup);
+    if (!poll.read || !poll.complete || !startup.next || poll.through.generation != g_saveLogGeneration ||
         g_projectLog != W(info.log) || info.loadOffset != g_projectLoadOffset || SiteKey(info) != g_atSite ||
         persave::SaveSlug(poll.event.path) != g_atSave || !SoloSession()) return;
+    for (const auto& name : poll.writes)
+        if (!CopyDormantProject(g_dormantSource, name)) return;
+    if (!SoloSession()) return;
     AttachSoloProject(std::move(poll.through));
     ml->Log(MOD, "S&D points: confirmed solo after site load, restore=%d", int(g_restorePoints));
 }
@@ -2688,7 +2736,7 @@ static bool FollowSave(bool beforeProjectMutation = false) {
         if (!g_atSite.empty() && log == s_log && size == s_size && CompareFileTime(&s_t, &mtime) == 0) return true;
         s_log = log; s_size = size; s_t = mtime;
     }
-    const auto previous = beforeProjectMutation ? g_saveWrites : project_draft::WriteCursor{};
+    const auto previous = g_saveSolo ? g_saveWrites : project_draft::WriteCursor{};
     SavePoll poll;
     const auto info = ReadSite(&poll, beforeProjectMutation);
     const auto& ev = poll.event;
@@ -2704,12 +2752,22 @@ static bool FollowSave(bool beforeProjectMutation = false) {
     }
     // Several Save As writes can complete in one two-second poll, including
     // a return to the starting slot. Apply them in order outside g_logLk.
-    if (g_saveSolo && !poll.writes.empty() && SoloSession())
-        for (const auto& name : poll.writes)
-            if (name != g_atSave) CarrySave(name, !g_saveWrites.next);
+    const bool sameLoad = g_projectLog == W(info.log) && g_projectLoadOffset == info.loadOffset &&
+        g_saveLogGeneration == poll.through.generation && site == g_atSite;
+    if (g_saveSolo && !poll.writes.empty()) {
+        if (SoloSession()) {
+            for (const auto& name : poll.writes)
+                if (name != g_atSave) CarrySave(name, !g_saveWrites.next);
+        } else if (sameLoad) {
+            // Leave the writes unread until solo play resumes. A real site
+            // transition can still replace this context below.
+            g_saveWrites = previous;
+            s_log.clear();
+            return false;
+        }
+    }
     if (beforeProjectMutation) return save == g_atSave;
-    const bool newLoad = g_saveSolo && site != "site" &&
-        (g_saveWrites.generation != poll.through.generation || g_projectLoadOffset != info.loadOffset);
+    const bool newLoad = !g_projectLog.empty() && site != "site" && !sameLoad;
     switch (newLoad ? persave::kLoad : persave::Next(g_atSite, g_atSave, site, ev)) {
     case persave::kStay: return true;
     case persave::kLoad:
@@ -2730,6 +2788,8 @@ static bool FollowSave(bool beforeProjectMutation = false) {
         g_projectLoadOffset = info.loadOffset;
         g_saveLogGeneration = poll.through.generation;
         g_nextSoloCheck = 0;
+        g_startupSaveWrites = poll.through;
+        g_dormantSource = save;
         LoadRadii(site, save);
         if (SoloSession()) AttachSoloProject(std::move(poll.through));
         if (mpown::g_online || mpown::g_open) mpown::Load();
@@ -2742,7 +2802,7 @@ static bool FollowSave(bool beforeProjectMutation = false) {
 }
 
 static bool PrepareProjectMutation() {
-    if (g_saveSolo && SoloSession() && FollowSave(true)) return true;
+    if (g_saveSolo && SoloSession() && FollowSave(true) && SoloSession()) return true;
     Say("Waiting for the game to identify this save. Try again when the save is ready.");
     return false;
 }
@@ -2750,7 +2810,10 @@ static bool PrepareProjectMutation() {
 // Guard player actions before they change live marks or companion metadata.
 // Load, Save As and teardown already own their target and call the writers directly.
 static bool PrepareNativeMutation() {
-    return g_projectLog.empty() || !SoloSession() || PrepareProjectMutation();
+    if (g_projectLog.empty() || (!g_saveSolo && !SoloSession())) return true;
+    if (g_saveSolo && FollowSave(true)) return true;
+    Say("Waiting for the game to identify this save. Try again when the save is ready.");
+    return false;
 }
 
 // Every feature of the design shown now (the game's live sticks, or the design file) written for Civil 3D:
@@ -3067,7 +3130,7 @@ static bool EnsureOutputFolders() {
          "          measure against it). Per save, in site_data\\<site>\\: <save>_curve_radii.txt (your road bend radii),\n"
          "          <save>_curve_bank.txt, <save>_ramps.txt, <save>_locks.txt, <save>_names.txt (colour names), <save>_loops.txt\n"
          "          and <save>_owners.txt (multiplayer);\n"
-         "          unsaved_* until a new game is first saved.\n"
+         "          ~unsaved_* until a new game is first saved.\n"
          "          Older <site>_curve_radii.txt and <site>_owners.txt (one per map) are read once for a save that has\n"
          "          none, and otherwise left alone.\n\n"
          "Keep site_data\\; delete anything else whenever you like. This folder is not the mod's own, so updating or\n"
@@ -3436,7 +3499,7 @@ static void SyncNames(bool wrote) {
     case design_names::kClear: g_names = design_names::Names(); return;
     case design_names::kCarry:
         SaveNames();
-        if (fresh && !Guest() && !was.empty()) RemoveFile(was);
+        if (fresh && !Guest() && !was.empty() && was != SaveFile("_names.txt")) RemoveFile(was);
         return;
     case design_names::kLoad: case design_names::kHeld: {
         design_names::Names held; if (act == design_names::kHeld) held = g_names;
@@ -4008,8 +4071,9 @@ static std::string EgMapString() {                            // game memory: th
     char b[96]; snprintf(b, sizeof b, "%u %u %d %d %g", m.w, m.h, m.ox, m.oz, m.cell); return b;
 }
 // hash: the map file's, when a worker has already read it (null: read it here)
-static EgId EgIdNow(const std::string* hash = nullptr) {
+static EgId EgIdNow(const std::string* hash = nullptr, bool* workshop = nullptr) {
     EgId id; const SiteInfo si = ReadSite();
+    if (workshop) *workshop = si.workshop;
     id.source = si.source; id.hash = hash ? *hash : FileHash(si.sourceAbs);
     id.map = EgMapString();
     return id;
@@ -4039,13 +4103,24 @@ static void EgIdWrite(const EgId& id) {
     saveio::Job job; job.path = EgIdFile(); job.data = EgIdText(id); job.carryCrLf = true;
     Submit(g_bigQ, std::move(job));
 }
-static bool g_egStale = false;                                // the snapshot is from another version of this map: unused
+static bool g_egStale = false;                                // changed or unverified snapshot: keep it unused
 // What follows a successful load of the snapshot (the grid is already in g_eg): is it still this map's?
 static void EgLoaded(const eg::Grid& gr, bool haveWas, const EgId& was, const std::string* hash) {
     ml->Log(MOD, "original ground: %d x %d at %g m (%.0f%% captured) from %s", gr.nx, gr.nz, gr.cell, gr.Coverage() * 100, g_egFile.c_str());
     EgDate();
-    const EgId now = EgIdNow(hash);
-    if (!haveWas) { EgIdWrite(now); return; }                 // made before the check: adopt this map as its own
+    bool workshop = false;
+    const EgId now = EgIdNow(hash, &workshop);
+    // Different Workshop items can use the same title and hence the same old
+    // ground filename. Only a matching recipe hash can identify a legacy grid.
+    const bool missingWorkshop = now.source.empty() && was.source.starts_with("workshop-") &&
+                                 WorkshopRecipe(std::string_view(was.source).substr(9));
+    if (missingWorkshop || (workshop && (!haveWas || was.hash.empty() || now.hash.empty()))) {
+        ml->Log(MOD, "original ground: NOT USED, cannot verify the Workshop recipe");
+        g_eg.Clear(); g_egStale = true; g_egAuto = true;
+        Say("Original ground: cannot verify this Workshop map. The snapshot is kept but unused. Check the recipe or press Ctrl+L to capture again");
+        return;
+    }
+    if (!haveWas) { EgIdWrite(now); return; }                 // older local map with no metadata
     std::string why;
     if (!was.source.empty() && !now.source.empty() && was.source != now.source) why = "map file " + was.source + " -> " + now.source;
     else if (!was.hash.empty() && !now.hash.empty() && was.hash != now.hash) why = "map file " + now.source + " changed";
@@ -4055,9 +4130,15 @@ static void EgLoaded(const eg::Grid& gr, bool haveWas, const EgId& was, const st
         g_eg.Clear(); g_egStale = true; g_egAuto = true;      // no automatic capture over it: the player decides
         Say("Original ground: this map has changed since it was captured%s%s, so it is not used. Press Ctrl+L to capture it again (the old one is kept as .bak)",
             g_egDate.empty() ? "" : " on ", g_egDate.c_str());
-    } else if (was.hash.empty() || was.map.empty() ||
-               (was.source.empty() && !now.source.empty() && was.hash == now.hash))
-        EgIdWrite(now);   // backfill missing metadata only after checking the old snapshot
+    } else {
+        // Fill gaps only. A temporarily unreadable recipe or unknown map size
+        // must not erase evidence from the original capture.
+        EgId filled = was;
+        if (filled.hash.empty()) filled.hash = now.hash;
+        if (filled.map.empty()) filled.map = now.map;
+        if (filled.source.empty() && filled.hash == now.hash) filled.source = now.source;
+        if (filled.source != was.source || filled.hash != was.hash || filled.map != was.map) EgIdWrite(filled);
+    }
 }
 // async save io: the snapshot is read on the worker; the next frame that sees it done applies it (EgLoadPoll). Until then
 // there is no snapshot (g_egLoading): nothing captures over it and the HUD says so.
@@ -4234,10 +4315,12 @@ static void ResetDesign() {
             if (save != g_atSave) CarrySave(save, true);
     }
     g_saveWrites = {};
+    g_startupSaveWrites = {};
     g_dormantSource.clear();
     g_saveSolo = false;
     g_saveLogGeneration = 0;
     g_nextSoloCheck = 0;
+    g_nextSourceRestore = 0;
     if (!g_projectDraft.empty() || !g_sourceDraft.empty()) {
         const auto& draft = g_projectDraft.empty() ? g_sourceDraft : g_projectDraft;
         const bool linked = project_draft::Finish(draft, g_projectLog.parent_path());
@@ -4293,6 +4376,24 @@ static void PlaytestSettings() {
         ml->version >= 3 && ml->game_id ? ml->game_id : "", SURVEY_COMMIT);
 }
 
+static void ClearPointSelection() {
+    const bool had = g_stake != kNoStake || !g_map.multi.empty() ||
+                     (g_independent && (g_map.addColour != mapview::kAddSel || g_map.placeStick));
+    g_stake = kNoStake;
+    g_pickArea = -1;
+    g_map.multi.clear();
+    if (g_independent) {
+        g_map.addColour = mapview::kAddSel;
+        g_map.placeStick = false;
+    }
+    if (had) Say(g_independent ? "No S&D point selected" : "No stake selected");
+}
+
+static void HandleClearSelectionKey(bool shift, bool editingBlocked) {
+    // Drain blocked presses as well. Num- deletes a digit while typing.
+    if (ml->KeyPressed(MOD, "clear selection") && !shift && !editingBlocked) ClearPointSelection();
+}
+
 static void HandleVolumesKey(bool shift, bool typingNow, bool hasDesign) {
     // KeyPressed consumes the rising edge, including when Shift is down.
     if (!ml->KeyPressed(MOD, "volumes") || typingNow) return;
@@ -4322,8 +4423,8 @@ static void ProjectKey(uintptr_t site) {
     if (choice == Choice::None && !g_independent) return;
     const bool solo = SoloSession();
     if (!solo) {
-        g_restorePoints = false;
         if (!g_independent) { if (!restoring) Say("S&D points currently require solo play"); return; }
+        g_restorePoints = g_saveSolo;   // release tracking now, retry the saved view only on the same solo load
         choice = Choice::Configured; // never persist a forced multiplayer fallback
     }
     if (choice == Choice::None) return;
@@ -4333,9 +4434,15 @@ static void ProjectKey(uintptr_t site) {
         return;
     }
     if (solo && !restoring && (usePoints != g_independent || g_restorePoints) && !PrepareProjectMutation()) return;
+    if (solo && restoring) {
+        const ULONGLONG now = GetTickCount64();
+        if (now < g_nextSourceRestore) return;
+        if (!g_saveSolo || !FollowSave(true) || !SoloSession()) { g_nextSourceRestore = now + 250; return; }
+        g_nextSourceRestore = 0;
+    }
     // Save detection can finish after the player opens the map. Defer the
     // automatic request while busy, but try an unreadable project only once.
-    const bool pending = std::exchange(g_restorePoints, false);
+    const bool pending = solo && std::exchange(g_restorePoints, false);
     if (usePoints == g_independent) {
         if (pending && !restoring && solo && !RememberSource()) Say("Could not remember the design source for this save.");
         return;
@@ -4715,9 +4822,7 @@ static void Update(uintptr_t site) {
             }
         }
     }
-    if (ml->KeyPressed(MOD, "clear selection") && !shift && !editingBlocked && g_stake != kNoStake) {   // Num- (it deletes only while typing)
-        g_stake = kNoStake; g_pickArea = -1; Say("No stake selected");
-    }
+    HandleClearSelectionKey(shift, editingBlocked);
 
     if (ml->KeyPressed(MOD, "show keys") && !textInput) g_keysCard = !g_keysCard;
     // also with no sticks: undo puts back a Clear All or the last stick deleted
@@ -5969,7 +6074,7 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         if (e.road) {
             SeedRoadPathIfNeeded(e.area, next);
             ChangeRoadPath(e.area, std::move(next), "Enable manual road pathing");
-            Say("%s: manual road pathing ON (branches, T-junctions & auto-snap control; blades follow mod paths)", stake::kStickCol[e.area]);
+            Say("%s: manual path ON for the map and overlay. Game Hold Grade uses the game's route.", stake::kStickCol[e.area]);
         } else {
             next = roadpath::ColourPath{};
             ChangeRoadPath(e.area, std::move(next), "Reset to game auto-pathing");
@@ -6720,17 +6825,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
         }
         return false;
     };
-    if (enabled && clear) {
-        const bool had = g_stake != kNoStake || !g_map.multi.empty();
-        g_stake = kNoStake;
-        g_pickArea = -1;
-        g_map.multi.clear();
-        if (g_independent) {
-            g_map.addColour = mapview::kAddSel;
-            g_map.placeStick = false;
-        }
-        if (had) Say(g_independent ? "No S&D point selected" : "No stake selected");
-    }
+    if (enabled && clear) ClearPointSelection();
     const ImVec2 centre(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
     const radial::Wheel wheel{ImGui::GetForegroundDrawList(), centre, radial::Wheel::Scale(io.DisplaySize, ImGui::GetFontSize())};
     const float dx = io.MousePos.x - centre.x, dy = io.MousePos.y - centre.y;
