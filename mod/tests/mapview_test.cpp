@@ -1229,6 +1229,51 @@ static void TestRoadTools() {
           Near(r.st.pen.draft.front().y,11.5) && !r.Count(MapEvent::PlantMany));
 }
 
+static void TestProjectRampHistory() {
+    using E = mapview::MapEvent;
+    independent::Editor ed;
+    auto& p = ed.project;
+    p.Create(65,false).pts = {{0,0,10,1,1},{20,0,9,2,2},{40,0,12,3,3},
+                              {60,0,11,4,4},{80,0,14,5,5}};
+    p.nextId = 6;
+    independent::Ref picked{65,1};
+    std::string error;
+    auto apply = [&](const E& e) {
+        return ed.Apply(independent::Design(p),e,picked,{},10,[](const auto& q,std::string&){
+            return !independent::Encode(q).empty();
+        },error);
+    };
+    E grade{E::RampApply}; grade.refs = {{65,1},{65,3}};
+    p.locks.insert(1);
+    CHECK(!apply(grade) && p.ramps.empty() && ed.undo.empty());
+    p.locks.clear();
+    CHECK(apply(grade) && p.ramps.size()==1 && Near(p.features[0].pts[1].y,11));
+    CHECK(!apply(grade) && ed.undo.size()==1);
+    Rig r; r.Left();
+    r.d = independent::Design(p);
+    r.in.independent = true; r.in.project = &p; r.in.stretches = &p.ramps;
+    r.in.selected = 0; r.Frame(2);
+    r.Click(1,r.Px(0,0)); r.Frame();
+    CHECK(PressIn(r,Popup(),"Start a ramp from here##cx1"));
+    CHECK(r.st.ramp.area==65 && r.st.ramp.from==1);
+    ramp::Clear(r.st.ramp);
+    r.st.cx = 60; r.Frame(2);
+    r.Click(1,r.Px(80,0)); r.in.selected = 4; r.Frame();
+    CHECK(PressIn(r,Popup(),"End a ramp here##cx2"));
+    CHECK(r.st.ramp.from==3 && r.st.ramp.to==5);
+    grade.refs = {{65,3},{65,5}};
+    CHECK(apply(grade) && p.ramps.size()==2 && stretches::NextFrom(p.ramps,65)==5);
+    E height{E::SetHeight}; height.refs={{65,4}}; height.y=16;
+    CHECK(apply(height) && stretches::NextFrom(p.ramps,65)==3);
+    CHECK(apply(E{E::Undo}) && stretches::NextFrom(p.ramps,65)==5);
+    CHECK(apply(E{E::Redo}) && stretches::NextFrom(p.ramps,65)==3);
+    grade.refs={{65,5},{65,1}};
+    CHECK(apply(grade) && p.ramps.size()==1 && Near(p.ramps.front().gradePct,-5));
+    CHECK(apply(E{E::Undo}) && p.ramps.size()==2);
+    E remove{E::DeleteMany}; remove.refs={{65,3}};
+    CHECK(apply(remove) && p.ramps.empty());
+}
+
 static void TestStickMenu() {
     Rig r; r.Left();
     r.Click(1, r.Px(20, 0));                             // right-click red 2: selects it, opens the menu
@@ -2103,6 +2148,15 @@ static void TestIndependentPages() {
     r.Clear();
     r.Click(0, {row.x + 8, (row.y + row.w)/2});
     CHECK(r.Count(MapEvent::World) == 1 && r.log.back().area == 65);
+    CHECK(OpenColourMenu(r, 65));
+    CHECK(PressIn(r, Popup(), "Lock R09 (stops edits)##dmL"));
+    CHECK(r.Count(MapEvent::LockColour) == 1 && r.log.back().elementId == 9);
+    r.in.projectLocks.Set(65);
+    r.Frame(2);
+    CHECK(r.in.Locked(65) && !r.in.Locked(1));
+    CHECK(OpenColourMenu(r, 65));
+    CHECK(PressIn(r, Popup(), "Unlock R09##dmL"));
+    CHECK(r.Count(MapEvent::LockColour) == 2);
     r.st.mapHide.Toggle(65);
     CHECK(!r.st.mapHide.Has(1) && r.st.mapHide.Has(65));
     r.st.Reset();
@@ -2796,6 +2850,10 @@ static void TestShareSteps() {
     t = all();
     CHECK(has(t, "The folder: E:\\out (") && has(t, "(or F8)") && has(t, "Alt+U") && has(t, "(F9 previews"));
     CHECK(has(t, "Alt+L") && !has(t, "Ctrl+Num7") && !has(t, "Ctrl+Z"));
+    in.independent = true;
+    t = all();
+    CHECK(has(t, ".sdpoints") && has(t, ".dtdesign") && has(t, "(or F8)") && has(t, "append"));
+    in.independent = false;
     in.keyName = [](const char*) { return "none"; };
     t = all();
     CHECK(!has(t, "none") && !has(t, "(or ") && !has(t, "Ctrl+") && has(t, "Use Undo"));
@@ -3242,7 +3300,7 @@ static void TestKeybindsPanel() {
         CHECK(mapview::ResolveKeySpec(*pointsSpec, custom) == "none");
     }
     mapview::MapInput project; project.independent = true;
-    const char* nativeOnly[] = {"place curve sticks", "loop stick later", "export design", "import design", "group owners"};
+    const char* nativeOnly[] = {"group owners"};
     for (const char* name : nativeOnly) {
         const mapview::KeySpec* found = nullptr;
         for (const auto& s : mapview::kKeySpecs) if (s.setting && !strcmp(s.setting,name)) found = &s;
@@ -3251,6 +3309,8 @@ static void TestKeybindsPanel() {
     for (const auto& s : mapview::kKeySpecs) {
         if (!s.setting && !strcmp(s.defaultKey,"Ctrl+Shift+click")) CHECK(mapview::ShowKeySpec(s,in) && mapview::ShowKeySpec(s,project));
         if (s.setting && !strcmp(s.setting,"bake bank to pad")) CHECK(mapview::ShowKeySpec(s,project));
+        if (s.setting && (!strcmp(s.setting,"place curve sticks") || !strcmp(s.setting,"loop stick later")))
+            CHECK(mapview::ShowKeySpec(s,project) && mapview::ShowKeySpec(s,in));
         if (s.setting && !strcmp(s.setting,"next colour")) CHECK(!strcmp(mapview::KeySpecAction(s,project),"next element"));
         if (s.setting && !strcmp(s.setting,"level colour")) CHECK(!strcmp(mapview::KeySpecAction(s,project),"level the element"));
         if (!s.setting && !strcmp(s.defaultKey,"Edit: Place stick / point"))
@@ -3458,6 +3518,7 @@ static void TestKeybindsPanel() {
     CHECK(projectText.find("EDIT POINTS") != std::string::npos && projectText.find("POINTS & PICKING") != std::string::npos);
     CHECK(projectText.find("next element") != std::string::npos && projectText.find("bake bank to a pad") != std::string::npos);
     CHECK(projectText.find("EDIT STICKS") == std::string::npos && projectText.find("snap onto a ring") != std::string::npos);
+    CHECK(projectText.find("export S&D project and CAD") != std::string::npos && projectText.find("add a shared design") != std::string::npos);
     CHECK(projectText.find("SHARE & MP") == std::string::npos && projectText.find("export / share file") == std::string::npos);
     CHECK(projectText.find("3-button select") != std::string::npos && projectText.find("F3") != std::string::npos && projectText.find("F4") != std::string::npos);
     CHECK(projectText.find("5-button select") == std::string::npos && projectText.find("Right mouse") == std::string::npos);
@@ -3588,8 +3649,70 @@ static void TestMapUpdateTrack() {
     }
 }
 
+static void TestProjectRoadCommands() {
+    using E = MapEvent;
+    independent::Editor ed;
+    auto& p = ed.project;
+    p.Create(65,false).pts = {{0,0,1.123456,1,1},{60,0,3,2,2},{60,60,4,3,3},{0,60,2,4,4}};
+    p.nextId = 5;
+    independent::Options opt;
+    independent::Ref selected{65,4};
+    std::string why;
+    auto apply = [&](E::Kind kind) {
+        E e{kind}; e.refs={selected};
+        return ed.Apply(independent::Design(p),e,selected,opt,10,[](const auto& project,auto&){
+            independent::Project decoded;
+            return independent::Decode(independent::Encode(project),&decoded);
+        },why);
+    };
+    CHECK(!apply(E::LoopStickLater) && !apply(E::PlaceCurveSticks));
+    const auto open = independent::RoadAlignment(independent::Design(p).f.front(),0,opt);
+    opt.alignment = &open;
+    CHECK(apply(E::PlaceCurveSticks) && p.features.size()==2 && !p.features.back().closed &&
+          p.features.back().pts.front().y==1.123456 && p.features.back().pts.back().z==60);
+    CHECK(apply(E::Undo));
+    selected = {65,4};
+    CHECK(apply(E::LoopRoad));
+    opt.radius=40;
+    const auto tight = independent::RoadAlignment(independent::Design(p).f.front(),0,opt);
+    opt.alignment = &tight;
+    CHECK(apply(E::PlaceCurveSticks) && p.features.size()==2 && p.features.back().pts.size()+1==tight.rings.size());
+    CHECK(apply(E::Undo));
+    opt.radius=15;
+    selected = {65,4};
+    CHECK(apply(E::LoopStickLater));
+    CHECK(p.features.front().pts.front().id==4 && p.features.front().pts.back().id==1 && selected.id==4);
+    CHECK(apply(E::Undo) && p.features.front().pts.front().id==1);
+    CHECK(apply(E::Redo) && p.features.front().pts.front().id==4);
+    const auto a = independent::RoadAlignment(independent::Design(p).f.front(),0,opt);
+    opt.alignment = &a;
+    CHECK(a.closed && a.rings.size()>4 && apply(E::PlaceCurveSticks));
+    if (p.features.size()!=2) { CHECK(false); return; }
+    const auto& copy = p.features.back();
+    CHECK(copy.closed && copy.area==0 && selected.area==0 && copy.pts.size()==a.rings.size());
+    for (size_t i=0; i<copy.pts.size() && i<a.rings.size(); ++i) {
+        auto& q = copy.pts[i]; auto& ring = a.rings[i].p;
+        CHECK(q.id>=5 && q.x==ring.x && q.z==ring.z && q.y==ring.y);
+    }
+    CHECK(apply(E::Undo) && p.features.size()==1);
+    CHECK(apply(E::Redo) && p.features.size()==2);
+}
+
 static void TestProjectPaths() {
     using E = MapEvent;
+    TestProjectRoadCommands();
+    {
+        Rig r; r.in.independent=true; r.st.edit=true; r.Left();
+        r.Click(1,r.Px(30,0)); r.Frame(2);
+        CHECK(PressIn(r,Popup(),"Start branch here"));
+        CHECK(r.st.pen.kind==1 && r.st.pen.colour==2 && r.st.pen.draft.size()==1 &&
+              Near(r.st.pen.draft.front().y,11.5) && !r.Count(E::PlantMany));
+    }
+    {
+        Rig r; r.in.independent=true; r.d.f.front().closed=true; r.st.edit=true; r.Left();
+        CHECK(r.Button("Curve points##sprc") && r.Count(E::PlaceCurveSticks)==1);
+        CHECK(r.Button("Swap next##sprs") && r.Count(E::LoopStickLater)==1);
+    }
     {
         Rig r; r.in.independent = true;
         r.in.drawPassControls = [](){ ImGui::TextUnformatted("Pass depth"); };
@@ -3714,6 +3837,33 @@ static void TestNearestProjectEnd() {
     CHECK(apply(point) && ids().back()==8);
     draw.pts={{-25,2,17}}; draw.value="insert";
     CHECK(apply(draw) && ids()==std::vector<uint32_t>({6,9,5,4,1,2,3,7,8}));
+}
+
+static void TestTrimmedProjectTransition() {
+    using E = mapview::MapEvent;
+    independent::Editor ed;
+    auto& p = ed.project;
+    p.Create(65,false).pts = {{-60,0,11,1,1},{2,0,11,2,2}};
+    p.Create(9,true).pts = {{0,-10,10,1,3},{20,-10,10,2,4},{20,10,10,3,5},{0,10,10,4,6},{100,0,10,5,7}};
+    p.nextId = 8;
+    independent::Ref selected{65,2};
+    std::string error;
+    auto apply = [&](const E& event) {
+        error.clear();
+        return ed.Apply(independent::Design(p),event,selected,{},10,
+                        [](const auto&,std::string&) { return true; },error);
+    };
+    E join{E::JoinPad}; join.refs = {selected}; join.elementId = 2; join.x = 0;
+    stake::g_padMaxEdge = 30;
+    CHECK(!apply(join) && error.find("Pad max edge") != std::string::npos);
+    stake::g_padMaxEdge = 0;
+    CHECK(apply(join));
+    stake::g_padMaxEdge = 30;
+    E rename{E::NameColour}; rename.area = 65; rename.elementId = 1; rename.name = "Entrance";
+    CHECK(apply(rename) && p.pads.size() == 1);
+    join.kind = E::DetachPad;
+    CHECK(apply(join) && p.pads.empty());
+    stake::g_padMaxEdge = 0;
 }
 
 static void TestPadTransitionEditor() {
@@ -4085,6 +4235,51 @@ static void TestIndependentHistoryRefitHint() {
     CHECK(apply(E{E::Undo}) && ed.project.forks.size() == 1);
 }
 
+static void TestProjectLocksAndHistory() {
+    using E = mapview::MapEvent;
+    independent::Editor ed;
+    auto& p = ed.project;
+    p.Create(65,false).pts = {{0,0,4,1,1},{10,0,5,2,2}};
+    p.Create(1,true).pts = {{0,10,4,1,3}};
+    p.nextId = 4;
+    independent::Ref selected{65,1};
+    std::string error, saved;
+    bool writable = true;
+    auto apply = [&](const E& e) {
+        return ed.Apply(independent::Design(p),e,selected,{},2,
+            [&](const auto& project,std::string&) {
+                if (!writable) return false;
+                saved = independent::Encode(project);
+                return !saved.empty();
+            },error);
+    };
+    E lock{E::LockColour}; lock.area=65; lock.elementId=1;
+    CHECK(apply(lock) && !selected.Ok() && saved.starts_with("SDPROJECT 8 "));
+    independent::Project copy;
+    CHECK(independent::Decode(saved,&copy) && copy.locks.contains(1) && independent::Encode(copy)==saved);
+    copy.locks.insert(99);
+    CHECK(!independent::Validate(copy));
+    const auto original = saved;
+    E move{E::MoveAll}; move.x=1;
+    CHECK(!apply(move) && !apply(E{E::ClearAll}) && saved == original);
+    E batch{E::Heights}; batch.refs={{1,3},{65,1}}; batch.y=1;
+    CHECK(!apply(batch) && independent::Encode(p)==original);
+    CHECK(ed.undo.size()==1 && std::string(ed.undo.back().label)=="Lock element");
+    batch.refs.resize(1);
+    CHECK(apply(batch) && p.features[1].pts[0].y==5);
+    writable=false;
+    CHECK(!apply(E{E::Undo}) && ed.redo.empty() && ed.undo.size()==2);
+    writable=true;
+    CHECK(apply(E{E::Undo}) && saved==original);
+    CHECK(!ed.redo.empty() && std::string(ed.redo.back().label)=="Offset heights");
+    CHECK(apply(E{E::Redo}) && !ed.undo.empty() && std::string(ed.undo.back().label)=="Offset heights");
+    CHECK(apply(lock) && p.locks.empty() && saved.starts_with("SDPROJECT 4 "));
+    CHECK(ed.undo.size()==2 && std::string(ed.undo.back().label)=="Unlock element");
+    CHECK(apply(E{E::Undo}) && p.locks.contains(1));
+    lock.elementId=2;
+    CHECK(!apply(lock) && p.locks.contains(1));
+}
+
 static void TestIndependentEditor() {
     using E = mapview::MapEvent;
     independent::Editor editor;
@@ -4237,6 +4432,7 @@ static void TestRadialLayout() {
 int main() {
     TestRadialLayout();
     TestNearestProjectEnd();
+    TestTrimmedProjectTransition();
     TestPadTransitionEditor();
     TestDirectBake();
     TestTwoPadEntrances();
@@ -4244,6 +4440,7 @@ int main() {
     TestJunctionNetwork();
     TestIndependentNoOpHistory();
     TestIndependentHistoryRefitHint();
+    TestProjectLocksAndHistory();
     TestIndependentEditor();
     TestBranchEdges();
     TestGroundLines();
@@ -4308,6 +4505,7 @@ int main() {
     TestBoxSelect();
     TestMultiDrag();
     TestRoadTools();
+    TestProjectRampHistory();
     TestStickMenu(); TestMenuVehicle(); TestLockedStickMenu(); TestRampClickLocked();
     TestSelectionPanel(); TestPanelLocked(); TestPadCopyPanel(); TestReversePickLevel(); TestNoticeAndFooterGeometry(); TestFooterTooltips(); TestDraftHintGeometry(); TestDraftControlsLayer();
     TestLegendZoom(); TestLegendLocks();

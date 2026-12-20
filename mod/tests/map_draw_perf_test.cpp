@@ -205,6 +205,23 @@ int main() {
     io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
     { Rig warm; for (int i = 0; i < 3; i++) warm.Frame(); }                        // the font atlas, the window: not what we time
 
+    // Compare the extra geometry drawn for interior pad faces, excluding
+    // differences in toolbar text and point labels between design sources.
+    int stakeIndices = 0;
+    for (bool project : {false, true}) {
+        Rig r;
+        r.in.independent = project;
+        r.Layers(false, false, false, 0, false);
+        r.View(6, 166, 196);
+        r.Settle();
+        const int withFaces = r.Frame().idx;
+        for (auto& f : r.sc.d.f) if (f.pad) f.tri.clear();
+        const int extra = withFaces - r.Frame().idx;
+        CHECK(extra > 0);
+        if (!project) stakeIndices = extra;
+        else CHECK(extra == stakeIndices);
+    }
+
     // does the scene have what it should: roads (one curved, one a loop), pads, many sticks
     {
         Rig r;

@@ -74,11 +74,11 @@ inline bool FitFork(const Project& p, const ForkLink& link, const RoadSettings& 
 }
 
 inline bool FitPad(const Project& p, const PadLink& link, const RoadSettings& opt,
-                   junction::PadTransition* out, std::string* error = nullptr) {
+                   junction::PadTransition* out, std::string* error = nullptr, double maxEdge = stake::g_padMaxEdge) {
     PadRef r;
     if (!ResolvePad(p,link,r,error)) return false;
     auto pad = p.features[r.pad];
-    stake::ShapePad(pad);
+    ShapeProjectPad(pad, maxEdge);
     const auto road = RoadAlignment(p.features[r.road],r.road,opt);
     return junction::BuildPad({RoadSurface(road,opt,p.widths),opt.width},std::move(pad),
                               {r.atEnd,link.length,link.gradeLimit},out,error);

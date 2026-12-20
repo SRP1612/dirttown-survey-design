@@ -111,6 +111,57 @@ static Event Add(int area, double x, double z, double y = 7) {
     e.kind = Event::Add; e.area = area; e.road = true; e.x = x; e.z = z; e.y = y;
     return e;
 }
+static void ProjectSharing() {
+    independent::Project source;
+    source.Create(65,false).pts = {{0,0,7,1,1},{20,0,8,2,2},{20,20,9,3,3}};
+    source.nextId = 4;
+    source.locks.insert(1);
+    source.ramps.push_back({65,1,3,5,"",false,{{1,0,0,7},{2,20,0,8},{3,20,20,9}}});
+    source.widths[bank::RoadWidthKey(65,1,2)] = 9;
+    independent::RefreshRamps(source);
+    const auto before = independent::Encode(source);
+    PutFile(File("sharing","_points.sdpoints"),before,false);
+    Load("sharing");
+    Select(Choice::Points);
+    MapEdit(Event{Event::Export});
+    Event scan{Event::ImportScan}; scan.area = 1;
+    MapEdit(scan);
+    const auto item = std::find_if(g_impPaths.begin(),g_impPaths.end(),[](const auto& name){return name.ends_with(".sdpoints");});
+    Check(item != g_impPaths.end() && Read(*item) == before,"S&D export preserves the exact project beyond slot 7");
+    if (item == g_impPaths.end()) return;
+    const auto stem = fs::path(W(*item)).stem().wstring();
+    const auto base = U8((fs::path(W(CadDir())) / stem / stem).c_str());
+    Check(Read(base+".xml").find("R01")!=std::string::npos &&
+          Read(base+".csv").find("R01")!=std::string::npos && !Exists(base+".sticks.csv"),
+          "Civil 3D feature lines and PNEZD retain the S&D element code");
+    Event add{Event::Import}; add.stake = size_t(item-g_impPaths.begin());
+    MapEdit(add);
+    Check(g_design.Stakes()==3 && g_impArm && !g_importBusy,"project import first press only previews");
+    MapEdit(add);
+    Check(g_design.Stakes()==6 && g_editor.project.features.size()==2 && !g_importBusy &&
+          g_design.f[0].area!=g_design.f[1].area && g_design.f[0].elementId!=g_design.f[1].elementId,
+          "project import appends as fresh elements without native writes");
+    auto& p = g_editor.project;
+    Check(p.locks.size()==2 && p.locks.contains(2) && p.ramps.size()==2 &&
+          p.ramps[1].area==0 && p.ramps[1].fromId==4 && p.ramps[1].points.back().id==6 &&
+          p.widths.contains(bank::RoadWidthKey(0,4,5)) && g_projectVersion==8,
+          "import remaps locked elements, saved ramps and road widths to new IDs");
+    MapEdit(Event{Event::Undo});
+    Check(g_design.Stakes()==3 && g_design.f[0].area==65 && p.ramps.size()==1 && p.locks.size()==1,"one undo removes all imported elements");
+    Event toggle{Event::LockColour}; toggle.area=65; toggle.elementId=1;
+    MapEdit(toggle);
+    g_map.ramp = {65,1,3};
+    Event adjust{Event::SetHeight}; adjust.refs={{65,2}}; adjust.y=8.5;
+    Check(ProjectEdit(adjust),"change the middle height on an unlocked ramp");
+    Event grade{Event::RampApply}; grade.refs={{65,1},{65,3}};
+    Check(ProjectEdit(grade) && !ramp::Any(g_map.ramp) && stretches::NextFrom(p.ramps,65)==3,
+          "applying a ramp leaves the new end ready for continuation");
+    const auto path = ImportDir()+"\\legacy.dtdesign";
+    PutFile(path,Read(root+"\\original.dtdesign"),false);
+    ImportKey(); ImportKey();
+    Check(g_design.Stakes()==7 && g_design.f.back().closed && g_design.f.back().pts[1].b==84 &&
+          !g_importBusy && !g_live,"S&D shortcut imports legacy shared loop and bank directly");
+}
 static void SourceIsolation() {
     Load("original");
     Check(!Exists(SaveFile("_points.sdpoints")) && !Exists(SaveFile(project_draft::SourceSuffix)),
@@ -903,6 +954,7 @@ int wmain(int argc, wchar_t** argv) {
     SameSiteNameReload();
     ExternalProjectChange();
     LegacyLayouts();
+    ProjectSharing();
 #endif
     printf("%s migration fixture: %d failure(s)\n", kModVersion, failures);
     return failures ? 1 : 0;

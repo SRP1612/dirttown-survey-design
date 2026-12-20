@@ -27,6 +27,11 @@ public:
     }
     void Toggle(int slot) { Set(slot, !Has(slot)); }
     friend bool operator==(const Mask&, const Mask&) = default;
+    friend Mask operator|(Mask a, const Mask& b) {
+        a.low |= b.low;
+        a.extra.insert(b.extra.begin(), b.extra.end());
+        return a;
+    }
     friend Mask operator|(Mask a, unsigned b) { a.low |= b; return a; }
     friend Mask operator|(unsigned a, Mask b) { return b | a; }
 };

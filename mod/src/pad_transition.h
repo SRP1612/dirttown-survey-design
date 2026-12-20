@@ -115,7 +115,9 @@ inline bool BuildPad(Road road,stake::Feature pad,Options options,PadTransition*
         if (!(at>=0 && at>prev && at<=road.surface.total && w>0 && std::isfinite(w))) return fail("Invalid road width");
         prev=at;
     }
-    if (!pad.pad || !pad.shapedPad || pad.tri.empty() || !pad.cut.empty() || !pad.trimmedTop.Empty())
+    if (stake::Trimmed(pad))
+        return fail("Road transitions need a whole pad. Increase Pad max edge or set it to 0");
+    if (!pad.pad || !pad.shapedPad || pad.tri.empty() || !pad.trimmedTop.Empty())
         return fail("Choose a triangulated pad");
     road.surface.halfWidth=0;
     PadTransition f;

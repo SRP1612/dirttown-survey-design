@@ -3,6 +3,7 @@
 // Only the display copy may renumber or rearrange points to shape a pad.
 #pragma once
 #include "stakeout.h"
+#include "stretches.h"
 #include "bank.h"
 #include "settings_spec.h"
 #include "road_strip.h"
@@ -37,7 +38,9 @@ struct Project {
     std::vector<ForkLink> forks;
     uint32_t nextElementId = 1; // One sequence for roads, pads and baked pads.
     std::vector<PadLink> pads;
+    std::set<uint32_t> locks; // Stable element IDs, never display slots.
     bank::RoadWidths widths; // (slot,0,0) for new legs, otherwise adjacent stable point IDs.
+    std::vector<stretches::Stretch> ramps;
     stake::Feature& Create(int slot, bool pad) {
         auto& f = features.emplace_back();
         f.area = slot;
@@ -145,6 +148,65 @@ template<class Visit> inline void ForLegs(const stake::Feature& f, Visit visit) 
     if (f.closed) visit(f.pts.back().id, f.pts.front().id);
 }
 
+// Point IDs are project-wide. Resolve the current road after a split, merge
+// or slot change instead of letting a new road inherit old ramp history.
+struct RampIndex {
+    std::map<uint32_t,std::pair<const stake::Feature*,size_t>> points;
+    explicit RampIndex(const Project& p) {
+        for (const auto& f : p.features) if (!f.pad)
+            for (size_t i=0; i<f.pts.size(); ++i) points.emplace(f.pts[i].id,std::make_pair(&f,i));
+    }
+    bool Resolve(stretches::Stretch& s) const {
+        if (s.points.size()<3 || !std::isfinite(s.gradePct) ||
+            s.points.front().id!=s.fromId || s.points.back().id!=s.toId) return false;
+        auto a = points.find(s.fromId), b = points.find(s.toId);
+        if (a==points.end() || b==points.end()) return false;
+        const auto [road,first] = a->second;
+        const auto last = b->second.second;
+        std::set<uint32_t> seen;
+        for (size_t i=0; i<s.points.size(); ++i) {
+            const auto& p = s.points[i];
+            const auto it = points.find(p.id);
+            if (it==points.end() || it->second.first!=road || !seen.insert(p.id).second ||
+                !(std::abs(p.x)<=1e5 && std::abs(p.z)<=1e5 && std::abs(p.y)<=1e5)) return false;
+            const size_t at = it->second.second;
+            const auto& q = road->pts[at];
+            if ((first<last ? at!=first+i : at+i!=first) ||
+                std::hypot(p.x-q.x,p.z-q.z)>kTolerance || std::abs(p.y-q.y)>kTolerance)
+                s.edited = true;
+        }
+        s.area = road->area;
+        char label[96];
+        snprintf(label,sizeof label,"Ramp %s %zu-%zu %+.1f%%",road->Code().c_str(),first+1,last+1,s.gradePct);
+        s.label = label;
+        return true;
+    }
+};
+inline void RefreshRamps(Project& p) {
+    if (p.ramps.empty()) return;
+    const RampIndex index(p);
+    for (auto& s : p.ramps) if (!index.Resolve(s)) s.area = -1;
+    std::erase_if(p.ramps,[](const auto& s){ return s.area<0; });
+}
+inline bool ValidRamps(const Project& p) {
+    if (p.ramps.empty()) return true;
+    const RampIndex index(p);
+    for (auto s : p.ramps) {
+        const int area = s.area;
+        const bool edited = s.edited;
+        if (!index.Resolve(s) || s.area!=area || s.edited!=edited) return false;
+    }
+    return true;
+}
+inline void WriteRamps(std::ostream& out,const Project& p) {
+    out << "ramps " << p.ramps.size() << '\n';
+    for (const auto& s : p.ramps) {
+        out << "ramp " << s.gradePct << ' ' << s.edited << ' ' << s.points.size() << '\n';
+        for (const auto& q : s.points)
+            out << "rp " << q.id << ' ' << q.x << ' ' << q.z << ' ' << q.y << '\n';
+    }
+}
+
 inline bool Validate(const Project& project, std::string* error = nullptr) {
     if (error) error->clear();
     auto fail = [&](const std::string& reason) { if (error) *error = reason; return false; };
@@ -195,6 +257,9 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
             if (mesh.tri != f.tri) return fail("Strip faces do not match the neighbouring edge pairs");
         }
     }
+    for (auto id : project.locks)
+        if (!elements.contains(id)) return fail("Unlock the element before removing it");
+    if (!ValidRamps(project)) return fail("Invalid saved ramp");
     if (!project.widths.empty()) {
         std::set<bank::WidthKey> allowed;
         for (const auto& f : project.features) if (!f.pad) {
@@ -235,6 +300,7 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
 // the same layout with extended slots. V5 adds pad transitions and V6 adds widths.
 // Keep writing the oldest compatible format after detaching or clearing.
 inline unsigned ProjectVersion(const Project& p) {
+    if (!p.locks.empty() || !p.ramps.empty()) return 8;
     // V7 allows a road to participate in multiple forks. Earlier readers
     // assume disjoint pairs, even if the number of links happens to fit.
     std::set<size_t> roads;
@@ -282,6 +348,11 @@ inline std::string Encode(const Project& project) {
             out << "width " << slot << ' ' << a << ' ' << b << ' ' << w << '\n';
         }
     }
+    if (version >= 8) {
+        out << "locks " << project.locks.size() << '\n';
+        for (auto id : project.locks) out << "lock " << id << '\n';
+        WriteRamps(out, project);
+    }
     out << "end\n";
     return out.str();
 }
@@ -296,6 +367,33 @@ template<class T> inline bool Number(std::istream& in, T& value) {
     return r.ec == std::errc{} && r.ptr == end;
 }
 
+inline bool ReadRamps(std::istream& in,Project& p) {
+    std::string tag;
+    size_t count;
+    if (!(in>>tag) || tag!="ramps" || !Number(in,count) || count>=p.nextId) return false;
+    if (!count) return true;
+    const RampIndex index(p);
+    for (size_t i=0; i<count; ++i) {
+        stretches::Stretch s{};
+        size_t n;
+        unsigned edited;
+        if (!(in>>tag) || tag!="ramp" || !Number(in,s.gradePct) || !Number(in,edited) ||
+            edited>1 || !Number(in,n) || n<3 || n>index.points.size()) return false;
+        for (size_t j=0; j<n; ++j) {
+            stretches::Point q{};
+            if (!(in>>tag) || tag!="rp" || !Number(in,q.id) || !Number(in,q.x) ||
+                !Number(in,q.z) || !Number(in,q.y)) return false;
+            s.points.push_back(q);
+        }
+        s.fromId=s.points.front().id;
+        s.toId=s.points.back().id;
+        s.edited=edited!=0;
+        if (!index.Resolve(s) || s.edited!=bool(edited)) return false;
+        p.ramps.push_back(std::move(s));
+    }
+    return true;
+}
+
 inline bool Decode(const std::string& text, Project* out, std::string* error = nullptr, unsigned* loadedVersion = nullptr) {
     auto fail = [&](const char* reason) { if (error) *error = reason; return false; };
     if (!out) return fail("Missing project destination");
@@ -305,7 +403,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     std::string tag;
     size_t count = 0;
     unsigned version;
-    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 7 ||
+    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 8 ||
         (version >= 3 && !Number(in, project.nextElementId)) ||
         !Number(in, project.nextId) || !Number(in, count) || (version < 4 && count > 8) ||
         count >= project.nextId || (version >= 3 && count >= project.nextElementId))
@@ -374,12 +472,29 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
                 return fail("Invalid or duplicate width record");
         }
     }
+    if (version >= 8) {
+        size_t n;
+        if (!(in >> tag) || tag != "locks" || !Number(in,n) || n > count) return fail("Invalid lock count");
+        for (size_t i = 0; i < n; ++i) {
+            uint32_t id;
+            if (!(in >> tag) || tag != "lock" || !Number(in,id) || !project.locks.insert(id).second)
+                return fail("Invalid or duplicate element lock");
+        }
+        if (!ReadRamps(in, project)) return fail("Invalid saved ramps");
+    }
     if (!(in >> tag) || tag != "end" || in >> tag) return fail("Missing project end or unexpected additional data");
     if (!Validate(project, error)) return false;
     if (version < 7 && ProjectVersion(project) == 7) return fail("Multiple junctions require project version 7");
     *out = std::move(project);
     if (loadedVersion) *loadedVersion = version;
     return true;
+}
+
+// Apply local trimming only to derived geometry. Validation and saves use
+// the full authored pad, and baked strips retain their explicit faces.
+inline void ShapeProjectPad(stake::Feature& pad, double maxEdge = stake::g_padMaxEdge) {
+    stake::ShapePad(pad);
+    stake::TrimPad(pad, maxEdge);
 }
 
 inline stake::Design Design(const Project& project) {
@@ -395,7 +510,7 @@ inline stake::Design Design(const Project& project) {
             f.pts[i].idx = int(i);
             f.pts[i].n = int(i + 1);
         }
-        if (f.pad && !f.shapedPad) stake::ShapePad(f);
+        if (f.pad && !f.shapedPad) ShapeProjectPad(f);
     }
     return d;
 }

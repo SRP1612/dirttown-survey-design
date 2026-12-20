@@ -3267,8 +3267,8 @@ static void ExportDesign() {
     if (!MakeDir(dir)) { Say("Export: cannot make %s", dir.c_str()); return; }
     FILE* x = stake::Open((dir + "\\" + name + ".xml"), "w");
     FILE* c = stake::Open((dir + "\\" + name + ".csv"), "w");
-    FILE* g = stake::Open((dir + "\\" + name + ".sticks.csv"), "w");
-    if (!x || !c || !g) { if (x) fclose(x); if (c) fclose(c); if (g) fclose(g); Say("Export: cannot write in %s", dir.c_str()); return; }
+    FILE* g = g_independent ? nullptr : stake::Open((dir + "\\" + name + ".sticks.csv"), "w");
+    if (!x || !c || (!g && !g_independent)) { if (x) fclose(x); if (c) fclose(c); if (g) fclose(g); Say("Export: cannot write in %s", dir.c_str()); return; }
     SYSTEMTIME t; GetLocalTime(&t);
     fprintf(x, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                "<LandXML xmlns=\"http://www.landxml.org/schema/LandXML-1.2\" version=\"1.2\" date=\"%04d-%02d-%02d\" time=\"%02d:%02d:%02d\">\n"
@@ -3278,7 +3278,7 @@ static void ExportDesign() {
     stake::Share share; share.site = si.name; share.mod = kModVersion; share.source = si.source; share.sourceHash = FileHash(si.sourceAbs);
     { DtMap m{}; if (g_site && DtMapRect(g_site, &m)) share.map = {m.w, m.h, m.ox, m.oz, double(m.cell)}; }   // the .dtdesign: the same sticks, for another player
     { char b[32]; snprintf(b, sizeof b, "%04d-%02d-%02d %02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute); share.exported = b; }
-    fprintf(g, "colour,mode,x,z,elev,radius,bank\n");    // radius: a bend's, empty for the default; bank: its set bank %, empty when not set
+    if (g) fprintf(g, "colour,mode,x,z,elev,radius,bank\n");    // radius: a bend's, empty for the default; bank: its set bank %, empty when not set
     int pn = 1, single = 0;
     // a design file's features get the game colour their name holds ("Green pad"), else the next unused colour,
     // so the .sticks.csv always imports with dt_sticks.py
@@ -3299,14 +3299,14 @@ static void ExportDesign() {
     for (auto& ft : g_design.f) {
         int ck = ft.area >= 0 ? ft.area : colourIn(ft.name);
         if (ck < 0) for (int k = 0; k < 8 && ck < 0; k++) if (!used[k]) { ck = k; used[k] = true; }
-        const std::string stickCol = ck >= 0 ? stake::Lower(stake::kStickCol[ck & 7]) : "";
+        const std::string stickCol = !g_independent && ck >= 0 ? stake::Lower(stake::kStickCol[ck & 7]) : "";
         if (!stickCol.empty() && !ft.pad && ft.closed && ft.pts.size() >= 3 && !(ft.area >= 0 && g_roadPaths.col[ft.area].manual))
             share.loop[ck & 7] = true;
         const std::string lname = stake::Lower(ft.name);
         const bool named = lname.find("pad") != std::string::npos || lname.find("road") != std::string::npos;
-        std::string col = ft.area >= 0 ? stake::kStickCol[ft.area] : ft.name, nm;
+        std::string col = !g_independent && ft.area >= 0 ? stake::kStickCol[ft.area] : ft.name, nm;
         for (char ch : col) if (ch != ' ') nm += ch;
-        nm += ft.area >= 0 ? (ft.pad ? "Pad" : "Road") : "";
+        if (!g_independent && ft.area >= 0) nm += ft.pad ? "Pad" : "Road";
         nm = xmlEsc(nm);
         if (ft.pts.size() < 2) single++;
         const size_t rn = stake::Ring(ft);
@@ -3319,7 +3319,7 @@ static void ExportDesign() {
                         -q[i].z + g_n0, q[i].x + g_e0, q[i].y, -q[i + 1].z + g_n0, q[i + 1].x + g_e0, q[i + 1].y);
             fprintf(x, "      </CoordGeom>\n    </PlanFeature>\n");
         };
-        line(nm, pts);
+        if (pts.size() > 1) line(nm, pts);
         // the sticks inside a pad (its peaks / dips): "<Colour>PadInner", a point list of the same colour that dt_sticks
         // plants with the ring; the game shapes the pad over all of them
         if (!inner.empty()) {
@@ -3328,8 +3328,8 @@ static void ExportDesign() {
             fprintf(x, "</PntList3D>\n      </CoordGeom>\n    </PlanFeature>\n");
         }
         std::string desc = stake::Lower(col); for (auto& ch : desc) ch = (char)toupper((unsigned char)ch);
-        if (ft.area >= 0 || !named) desc += ft.pad ? " PAD" : " ROAD";
-        for (auto& ch : desc) if (ch == ',') ch = ' ';         // one description per feature: PNEZD readers group by it
+        if ((!g_independent && ft.area >= 0) || !named) desc += ft.pad ? " PAD" : " ROAD";
+        for (auto& ch : desc) if (ch == ',' || ch == '"') ch = ' ';         // one description per feature: PNEZD readers group by it
         pts = every;                                          // the csv files: every stick once (a loop's closing point is not one, #13)
         for (size_t i = 0; i < pts.size(); i++) {
             fprintf(c, "%d,%.4f,%.4f,%.4f,%s\n", pn++, -pts[i].z + g_n0, pts[i].x + g_e0, pts[i].y, desc.c_str());
@@ -3361,7 +3361,7 @@ static void ExportDesign() {
             }
         }
     }
-    for (int a = 0; a < 8; a++) {
+    for (int a = 0; !g_independent && a < 8; a++) {
         if (!g_roadPaths.col[a].manual) continue;
         share.manualPath[a] = true;
         auto idxOf = [&](uint32_t id) -> int {
@@ -3384,26 +3384,41 @@ static void ExportDesign() {
         }
     }
     fprintf(x, "  </PlanFeatures>\n</LandXML>\n");
-    const bool bad = ferror(x) || ferror(c) || ferror(g);
-    if ((fclose(x) | fclose(c) | fclose(g)) != 0 || bad) { Say("Export: writing in %s failed (disk full?)", dir.c_str()); return; }
+    const bool bad = ferror(x) || ferror(c) || (g && ferror(g));
+    if ((fclose(x) | fclose(c) | (g ? fclose(g) : 0)) != 0 || bad) { Say("Export: writing in %s failed (disk full?)", dir.c_str()); return; }
     if (FILE* f = stake::Open((dir + "\\run_info.txt"), "w")) {
-        fprintf(f, "command  in game: export design\nsite     %s\nsource   %s\nwhen     %s\norigin   E0 %g  N0 %g   (easting = x + E0, northing = -z + N0)\n"
+        if (g_independent)
+            fprintf(f, "S&D project on %s\nOrigin E0 %g N0 %g (easting = x + E0, northing = -z + N0)\nLandXML feature lines and PNEZD CSV. Single points appear only in CSV.\n", si.name.c_str(), g_e0, g_n0);
+        else fprintf(f, "command  in game: export design\nsite     %s\nsource   %s\nwhen     %s\norigin   E0 %g  N0 %g   (easting = x + E0, northing = -z + N0)\n"
                    "files    %s.xml (LandXML feature lines), %s.csv (PNEZD), %s.sticks.csv (dt_sticks.py)\n",
                 si.name.c_str(), g_designPath.c_str(), Stamp().c_str(), g_e0, g_n0, name.c_str(), name.c_str(), name.c_str());
         fclose(f);
     }
     // the share file: <output>\share\<site>_<stamp>.dtdesign, the one file to send to another player
     std::string shareName;
-    if (!share.sticks.empty()) {
+    if (g_independent) {
+        saveio::Job job;
+        job.path = ShareDir() + "\\" + name + ".sdpoints";
+        job.createOnly = true;
+        job.data = independent::Encode(g_editor.project);
+        std::string why;
+        if (job.data.empty() || !ExecIo(job,&why)) Say("CAD exported. S&D share failed. %s",why.c_str());
+        else {
+            shareName = name + ".sdpoints";
+            Say("Exported %zu points to share\\%s and CAD files to civil3d.",g_design.Stakes(),shareName.c_str());
+        }
+    } else if (!share.sticks.empty()) {
         const std::string sp = ShareDir() + "\\" + Slug(si.name) + "_" + Stamp() + ".dtdesign", text = stake::ShareText(share);
         FILE* f = stake::Open(sp, "wb");
         const bool ok = f && fwrite(text.data(), 1, text.size(), f) == text.size();
         if ((f ? fclose(f) : -1) == 0 && ok) shareName = sp.substr(sp.rfind('\\') + 1);
         else ml->Log(MOD, "export: could not write the share file %s", sp.c_str());
     }
+    if (!g_independent) {
     if (single) Say("Design exported to %s (%d one-stick feature(s) only in the .csv files: a feature line needs 2)", dir.c_str(), single);
     else if (!shareName.empty()) Say("Exported %zu sticks. To share: send share\\%s (FILES opens the folder). CAD files are in civil3d.", g_design.Stakes(), shareName.c_str());
     else Say("Design exported: %zu feature(s), %zu stick(s) to %s", g_design.f.size(), g_design.Stakes(), dir.c_str());
+    }
     if (!shareName.empty()) {
         ml->Log(MOD, "export: share file %s\\%s (another player puts it in their <output>\\import folder); CAD files %s", ShareDir().c_str(), shareName.c_str(), dir.c_str());
         if (g_mapOpen && g_map.importOpen && g_map.importFromShare) ScanImports(true);
@@ -3623,14 +3638,16 @@ static bool EnsureOutputFolders() {
          "mod_configs\\survey_design.ini and the mod ZIP together. Restore matching copies together.\n"
          "Keep a dedicated output folder per profile if two profiles use the same site and save names.\n\n"
          "With Game stakes selected, File > Export writes .dtdesign files to share\\ and CAD files to civil3d\\.\n"
-         "These exports leave out S&D projects. Read import\\README.txt before planting a shared design.\n"
+         "With S&D points selected, File > Export writes .sdpoints to share\\ and CAD files to civil3d\\.\n"
          "Check the KEYS card for your shortcuts.\n");
     note(ImportDir() + "\\README.txt",
          "Planting a shared design changes wooden game stakes. Back up the save and its site_data first.\n"
          "Put a .dtdesign or .sticks.csv file here. On the same map choose Game stakes and open File > Import.\n"
          "Use Plant once to preview. Check the map and which colours will be replaced. Confirm only if intended.\n"
          "The import design shortcut previews the newest file. Press it again within 10 seconds to plant.\n"
-         "To cancel, let the preview expire. S&D project files (.sdpoints) belong in their original site_data folder.\n");
+         "To cancel, let the preview expire.\n\n"
+         "In S&D points mode, Add accepts .sdpoints, .dtdesign and .sticks.csv files on the same map.\n"
+         "Confirm within 10 seconds to append elements without touching game stakes. Undo removes the import.\n");
     return true;
 }
 static void PrepareFolders() {
@@ -3652,7 +3669,7 @@ static bool NewestShare(std::string* path, FILETIME* when) {
         if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
         const std::string n = U8(f.cFileName), l = stake::Lower(n);
         auto ends = [&](const char* e) { const size_t k = strlen(e); return l.size() > k && l.compare(l.size() - k, k, e) == 0; };
-        if (!ends(".dtdesign") && !ends(".sticks.csv")) continue;
+        if (!ends(".dtdesign") && !ends(".sticks.csv") && !(g_independent && ends(".sdpoints"))) continue;
         if (!got || CompareFileTime(&f.ftLastWriteTime, when) > 0) { *when = f.ftLastWriteTime; *path = ImportDir() + "\\" + n; got = true; }
     } while (FindNextFileW(h, &f));
     FindClose(h);
@@ -3849,13 +3866,22 @@ static void BakeRoad(size_t fi) {
     else if (c.high) Say("Bake %s: planting %zu sticks as %s pad (%s)...", al.name.c_str(), r.pts.size(), stake::kStickCol[t], c.why.c_str());
     else Say("Bake %s: planting %zu sticks as %s pad...", al.name.c_str(), r.pts.size(), stake::kStickCol[t]);
 }
-static bool ReadShareFile(const std::string& path, stake::Share* out, std::string* err) {
+static bool ReadDesignText(const std::string& path, std::string& text, std::string& err, size_t limit) {
     FILE* f = stake::Open(path, "rb");
-    if (!f) { *err = "cannot open it"; return false; }
-    std::string text; char buf[65536]; size_t n;
-    while ((n = fread(buf, 1, sizeof buf, f)) > 0 && text.size() < (8u << 20)) text.append(buf, n);
+    if (!f) { err = "cannot open it"; return false; }
+    char buf[65536];
+    while (size_t n = fread(buf,1,sizeof buf,f)) {
+        if (n > limit - text.size()) { err = "file too large"; fclose(f); return false; }
+        text.append(buf,n);
+    }
+    const bool failed = ferror(f) != 0;
     fclose(f);
-    return stake::ReadShare(text, out, err);
+    if (failed) err = "read failed";
+    return !failed;
+}
+static bool ReadShareFile(const std::string& path, stake::Share* out, std::string* err) {
+    std::string text;
+    return ReadDesignText(path,text,*err,8u << 20) && stake::ReadShare(text, out, err);
 }
 // the map here, and whether a file's terrain is this map's (the original ground where captured, else the ground now)
 static stake::Fit FitHere(const stake::Share& s) {
@@ -3895,7 +3921,7 @@ static void ScanImports(bool fromShare) {
             if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
             const std::string n = U8(f.cFileName), l = stake::Lower(n);
             auto ends = [&](const char* e) { const size_t k = strlen(e); return l.size() > k && l.compare(l.size() - k, k, e) == 0; };
-            if (ends(".dtdesign") || ends(".sticks.csv")) fs.push_back({dir + "\\" + n, n, f.ftLastWriteTime});
+            if (ends(".dtdesign") || ends(".sticks.csv") || (g_independent && ends(".sdpoints"))) fs.push_back({dir + "\\" + n, n, f.ftLastWriteTime});
         } while (FindNextFileW(h, &f));
         FindClose(h);
     }
@@ -3914,7 +3940,12 @@ static void ScanImports(bool fromShare) {
             }
         }
         stake::Share sh; std::string err;
-        if (!ReadShareFile(x.path, &sh, &err)) { it.verdict = -1; it.fit = "can't read it"; it.about = err; }
+        if (g_independent && stake::Lower(x.name).ends_with(".sdpoints")) {
+            // Avoid decoding every large project on the game thread during a folder scan.
+            it.verdict = 0;
+            it.fit = "Check map";
+            it.about = "S&D project. Click Add to preview the element and point counts.";
+        } else if (!ReadShareFile(x.path, &sh, &err)) { it.verdict = -1; it.fit = "can't read it"; it.about = err; }
         else {
             const stake::Fit fit = FitHere(sh);
             it.verdict = fit.verdict == stake::Fit::kSame ? 1 : fit.verdict == stake::Fit::kOther ? 2 : 0;
@@ -3931,6 +3962,7 @@ static void ScanImports(bool fromShare) {
     }
 }
 static bool ImportReady() {
+    if (g_independent) return true;
     if (g_importBusy) { Say("Import: still planting (%zu of %zu)", g_impAt, g_impOps.size()); return false; }
     if (Guest()) { Say("Import: only the host can plant sticks in multiplayer"); return false; }
     if (!g_live || !gfn::g_edit) {
@@ -3940,8 +3972,49 @@ static bool ImportReady() {
     }
     return true;
 }
+static bool ProjectEdit(const mapview::MapEvent& e);
+static void ImportProjectFile(const std::string& path, const FILETIME& when, const char* again, int listIdx) {
+    // Keep exactly the validated preview for confirmation, including IDs,
+    // joins, locks and saved ramp history. Never enter native stake planting.
+    static std::string pending;
+    const bool confirmed = GetTickCount64() < g_impArm && !pending.empty() &&
+        path == g_impFile && CompareFileTime(&when,&g_impTime) == 0;
+    g_impArm = 0; g_impArmedIdx = -1;
+    if (confirmed) {
+        mapview::MapEvent e{mapview::MapEvent::Import};
+        e.value.swap(pending);
+        const auto before = g_editor.project.features.size();
+        if (ProjectEdit(e))
+            Say("Added %zu S&D elements. Undo removes this import.",g_editor.project.features.size()-before);
+        return;
+    }
+    pending.clear();
+    independent::Project source;
+    std::string err, fit = "Check that the map matches";
+    if (stake::Lower(path).ends_with(".sdpoints")) {
+        std::string text;
+        if (!ReadDesignText(path,text,err,(std::numeric_limits<size_t>::max)()) ||
+            !independent::Decode(text,&source,&err)) { Say("Import: %s",err.c_str()); return; }
+    } else {
+        stake::Share sh;
+        if (!ReadShareFile(path,&sh,&err) || !independent::FromStakeShare(sh,source,err)) {
+            Say("Import: %s",err.c_str()); return;
+        }
+        fit = FitText(FitHere(sh), true);
+        if (!sh.chains.empty()) fit += ". Manual ties copy anchor positions";
+    }
+    if (source.features.empty()) { Say("Import: no elements"); return; }
+    size_t count = 0;
+    for (const auto& f : source.features) count += f.pts.size();
+    pending = independent::Encode(source);
+    if (pending.empty()) { Say("Import: invalid S&D project"); return; }
+    g_impFile = path; g_impTime = when;
+    g_impArm = GetTickCount64() + 10000; g_impArmedIdx = listIdx;
+    Say("%s. %s again within 10 s to add %zu elements (%zu points).",fit.c_str(),again,source.features.size(),count);
+}
 // a file: the first press says what it holds and replaces and whether it fits this map; a second within 10 s plants it
 static void ImportFile(const std::string& path, const FILETIME& when, const char* again, int listIdx) {
+    if (g_independent) { ImportProjectFile(path,when,again,listIdx); return; }
     const std::string file = path.substr(path.rfind('\\') + 1);
     if (GetTickCount64() < g_impArm && path == g_impFile && CompareFileTime(&when, &g_impTime) == 0) {
         if (!PrepareNativeMutation()) return;
@@ -3990,7 +4063,7 @@ static void ImportKey() {
     PrepareFolders();
     std::string path; FILETIME when{};
     if (!NewestShare(&path, &when)) {
-        Say("Import: no design file yet. Put a .dtdesign file in %s (opened for you), then press %s", dir.c_str(), key.c_str());
+        Say(g_independent ? "Put a .sdpoints, .dtdesign or .sticks.csv file in %s and press %s" : "Import: no design file yet. Put a .dtdesign file in %s (opened for you), then press %s", dir.c_str(), key.c_str());
         OpenFolder(dir);
         return;
     }
@@ -4000,7 +4073,7 @@ static void ImportPick(size_t i) {                         // PLANT on the map's
     if (i >= g_impPaths.size() || !ImportReady()) return;
     WIN32_FILE_ATTRIBUTE_DATA fa{};
     if (!GetFileAttributesExW(W(g_impPaths[i]).c_str(), GetFileExInfoStandard, &fa)) { Say("Import: the file is gone; press IMPORT to list the folder again"); return; }
-    ImportFile(g_impPaths[i], fa.ftLastWriteTime, "PLANT", int(i));
+    ImportFile(g_impPaths[i], fa.ftLastWriteTime, g_independent ? "ADD" : "PLANT", int(i));
 }
 
 // The design manager's colour names (Wave 7 D; design_names.h), per save in <save>_names.txt beside _locks.txt.
@@ -4106,9 +4179,11 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
         size_t fi, pi;
         if (g_design.At(independent::Index(g_design, e.refs.front()), &fi, &pi)) {
             const auto& q = g_design.f[fi].pts[pi];
-            for (const auto& a : g_align) if (a.feature == fi)
+            for (const auto& a : g_align) if (a.feature == fi) {
+                opt.alignment = &a;
                 for (const auto& b : a.bends) if (b.n == q.n && b.R > 0)
                     opt.selectedBankPct = BendBank(a.area, fi, q, b.R);
+            }
         }
     }
     DtMap m{};
@@ -4123,6 +4198,12 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
         return false;
     }
     g_rampGate = {};
+    if (e.kind == mapview::MapEvent::RampApply) {
+        // Leave the saved overlay in place. The next End action will pick
+        // up this ramp's end, instead of reusing the old start.
+        ramp::Clear(g_map.ramp);
+        Say("Ramp saved. Mark the next end to continue.");
+    }
     // Visibility belongs to the element. A reused slot starts visible and
     // must not silently become the destination of an old placement command.
     for (const auto& old : g_design.f) {
@@ -4145,6 +4226,9 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
     g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volOrigWait = false;
     // Another command (including capture) can arrive in this same frame.
     RefreshGeometry();
+    if (e.kind == mapview::MapEvent::PlaceCurveSticks && feature < g_design.f.size())
+        Say("Created %s with %zu curve points",g_design.f[feature].Code().c_str(),g_design.f[feature].pts.size());
+    if (e.kind == mapview::MapEvent::LoopStickLater) Say("Swapped the selected point with the next point on the loop");
     if (e.kind == mapview::MapEvent::BakeBank) Say("Baked an S&D pad. To copy it, switch to Game stakes and open File > Import.");
     if (e.kind == mapview::MapEvent::DetachPad) Say("Pad detached. Original road elevations restored.");
     if ((e.kind == mapview::MapEvent::JoinPad || e.kind == mapview::MapEvent::PadLength) && !e.refs.empty()) {
@@ -4499,8 +4583,10 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
         auto ref = independent::At(g_design, g_stake);
         if (ref.Ok()) e.refs = {ref};
         if (undoK || redoK) e.kind = undoK ? E::Undo : E::Redo;
+        else if (place) e.kind = E::PlaceCurveSticks;
         else if (bakeK) e.kind = E::BakeBank;
         else if (loopK) e.kind = E::LoopRoad;
+        else if (laterK) e.kind = E::LoopStickLater;
         else if (snap || edgeK || grade) {
             size_t fi, pi;
             if (!g_design.At(g_stake,&fi,&pi)) { Say("Select an S&D point first"); return; }
@@ -4519,12 +4605,9 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
                     Say("Ramp moves a point %.2f %s. Press again within 20 seconds to apply.",readout::Length(preview.maxMove), readout::Unit());
                     return;
                 }
-                e.kind = E::ToGround;
-                e.refs.clear();
-                for (auto [idx,y] : preview.plan.to) {
-                    e.refs.push_back({road.area,road.pts[idx].id});
-                    e.ys.push_back(y);
-                }
+                e.kind = E::RampApply;
+                e.refs = {{road.area, marks.from ? marks.from : road.pts.front().id},
+                          {road.area, marks.to ? marks.to : road.pts.back().id}};
             } else if (snap) {
                 auto hit = mapview::NearestRing(&g_align,fi,q.x,q.z,30,g_map.mapHide);
                 if (!hit.ring) { Say("No curve ring on another visible road within %.4g %s", readout::Length(30), readout::Unit()); return; }
@@ -5200,7 +5283,15 @@ static void Update(uintptr_t site) {
         {
             double pm = SettingNum("pad max edge m", 0);
             pm = pm > 0 ? std::clamp(pm, 2.0, 1000.0) : 0;       // 0 = the game's whole pad
-            if (pm != g_padMaxEdge) { g_padMaxEdge = pm; stake::g_padMaxEdge = pm; g_designTime = {}; }   // a save design: read again (live sticks: their hash)
+            if (pm != g_padMaxEdge) {
+                g_padMaxEdge = stake::g_padMaxEdge = pm;
+                g_designTime = {}; // reload save designs; live sticks include the limit in their hash
+                if (g_independent) {
+                    // Rebuild from authored points so raising the limit restores removed faces.
+                    g_design = independent::Design(g_editor.project);
+                    g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volOrigWait = false;
+                }
+            }
         }
         g_cutSlope = std::clamp(SettingNum("cut slope", 2), 0.0, 20.0);     // run:rise; 0 = no side slope
         g_fillSlope = std::clamp(SettingNum("fill slope", 2), 0.0, 20.0);
@@ -5475,8 +5566,8 @@ static void Update(uintptr_t site) {
     if (ShortcutPressed("show keys") && !textInput) g_keysCard = !g_keysCard;
     // also with no sticks: undo puts back a Clear All or the last stick deleted
     EditKeys(have, p, 0, shift, editingBlocked);   // always drain presses, including while the game owns the tool
-    if (ShortcutPressed("export design", false, shift) && !editingBlocked && !g_independent) ExportDesign();
-    if (ShortcutPressed("import design", false, shift) && !editingBlocked && !g_independent) ImportKey();
+    if (ShortcutPressed("export design", false, shift) && !editingBlocked) ExportDesign();
+    if (ShortcutPressed("import design", false, shift) && !editingBlocked) ImportKey();
     if (g_independent) ns = g_design.Stakes();
     else { StepImport(); StepClearAll(); }
     if (ShortcutPressed("show map", false, shift) && !textInput) { g_mapOpen = !g_mapOpen; if (g_mapOpen) g_map.follow = true; }
@@ -6104,7 +6195,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
         }
         if (stake::Trimmed(ft) && g_detail != kStakes && !other)                  // a trimmed pad's inside edges, faint
             for (auto& e : innerE) Line3(dl, v, ft.pts[e.first], ft.pts[e.first].y + yOff, ft.pts[e.second], ft.pts[e.second].y + yOff, Col(col, 0.45f), 1.5f * k);
-        else if (!g_independent && ft.pad && rn < n && g_detail != kStakes && !other)                 // sticks inside a pad: the game's triangles, faint
+        else if (stake::HasInteriorPadPoints(ft) && g_detail != kStakes && !other)
             for (auto& t : ft.tri) for (int e = 0; e < 3; e++) {
                 const int i = t[e], j = t[(e + 1) % 3];
                 if (i < int(rn) && j < int(rn) && (j == (i + 1) % int(rn) || i == (j + 1) % int(rn))) continue;   // the outline
@@ -6915,9 +7006,11 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         using E = mapview::MapEvent;
         // Only view and selection actions are shared. New edit tools fail closed.
         switch (e.kind) {
+        case E::Export: case E::ImportScan: case E::ImportFolder: case E::Import: break;
         case E::PreviewGameBake: PreviewGameBake(e.elementId); return;
         case E::RampApply: EditKeys(have,pos,7); return;
         case E::SnapToCurve: case E::SnapToEdge: case E::LoopRoad:
+        case E::PlaceCurveSticks: case E::LoopStickLater:
         case E::Select: case E::SelectPrev: case E::SelectNext: case E::SelectNextColour:
         case E::SelectNearest: case E::MoveHere: case E::ToggleFollowCurves: case E::ToggleWorld:
         case E::ToggleWorldDepth: case E::CycleWorldDetail: case E::AreaSurvey: case E::ToggleVolumes:
@@ -7549,9 +7642,11 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             for (const auto& join : g_proj.pads) if (join)
                 in.padLength[join->road.surface.area] = join->finish - join->exit;
             in.locked = in.manualPaths = 0;
-            in.stretches = nullptr;
-            in.undoLabel = g_editor.undo.empty() ? nullptr : "S&D edit";
-            in.redoLabel = g_editor.redo.empty() ? nullptr : "S&D edit";
+            for (const auto& f : g_editor.project.features)
+                if (g_editor.project.locks.contains(f.elementId)) in.projectLocks.Set(f.area);
+            in.stretches = &g_editor.project.ramps;
+            in.undoLabel = g_editor.undo.empty() ? nullptr : g_editor.undo.back().label;
+            in.redoLabel = g_editor.redo.empty() ? nullptr : g_editor.redo.back().label;
 
         }
         if (g_map.checkOpen) in.validation = ValidationReport();   // CHECK panel: recomputed only when the design or settings change

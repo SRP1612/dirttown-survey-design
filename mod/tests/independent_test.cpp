@@ -120,7 +120,56 @@ static void PadConnections() {
     malformed("SDPROJECT 4" + text.substr(11));
     puts("PASS v5 road and pad identities, shared yard, fitting, invalid links and version fallback");
 }
+static void SavedRamps() {
+    Project p;
+    auto& f = p.Create(65,false);
+    f.pts={point(p,0,0,1),point(p,10,0,2),point(p,20,0,3)};
+    p.ramps.push_back({65,3,1,-10,"",false,{{3,20,0,3},{2,10,0,2},{1,0,0,1}}});
+    auto saved = Encode(p);
+    assert(ProjectVersion(p)==8 && saved.find("ramps 1\n")!=std::string::npos);
+    auto copy=roundTrip(p);
+    assert(copy.ramps.size()==1 && copy.ramps[0].label.find("R01")!=std::string::npos);
+    assert(stretches::NextFrom(copy.ramps,65)==1);
+    saved.replace(saved.find("rp 2"),4,"rp 9");
+    malformed(saved);
+    f.area=99;
+    RefreshRamps(p);
+    assert(stretches::NextFrom(p.ramps,99)==1 && !stretches::NextFrom(p.ramps,65));
+    f.pts[1].y=2.001;
+    RefreshRamps(p);
+    assert(roundTrip(p).ramps[0].edited && !stretches::NextFrom(p.ramps,99));
+    f.pts.pop_back();
+    RefreshRamps(p);
+    assert(p.ramps.empty() && ProjectVersion(p)==4);
+    puts("PASS project ramp reload, stale IDs, slot reassignment, edit history and pruning");
+}
+
+static void TrimProjectPads() {
+    Project p;
+    auto& pad = p.Create(17, true);
+    pad.pts = {point(p,0,0,5), point(p,4,0,5), point(p,4,4,5), point(p,0,4,5), point(p,20,2,5)};
+    const auto original = Encode(p);
+    const auto whole = Design(p);
+    double y;
+    assert(stake::PadTop(whole.f[0],10,2,&y));
+    stake::g_padMaxEdge = 6;
+    const auto trimmed = Design(roundTrip(p));
+    const auto& f = trimmed.f[0];
+    assert(stake::Trimmed(f) && f.tri.size() == 2 && f.cut.size() == 1);
+    assert(stake::PadTop(f,2,2,&y) && std::abs(y-5)<1e-6);
+    assert(!stake::PadTop(f,10,2,&y));
+    assert(Encode(p) == original);
+    stake::g_padMaxEdge = 2; // no triangles would survive: same fallback as stakes
+    assert(Design(p).f[0].tri == whole.f[0].tri);
+    stake::g_padMaxEdge = 0;
+    const auto restored = Design(p);
+    assert(restored.f[0].tri == whole.f[0].tri && stake::PadTop(restored.f[0],10,2,&y));
+    puts("PASS project pad trimming, height footprint, fallback and restoration");
+}
+
 int main() {
+    SavedRamps();
+    TrimProjectPads();
     ManyElements();
     PadConnections();
     {
@@ -212,6 +261,7 @@ int main() {
     mesh.pts = {point(strip, 0, 0),point(strip, 5, 0),point(strip, 8, 1),
                 point(strip, 7, 3),point(strip, 5, 2),point(strip, 0, 2)};
     assert(road_strip::Mesh(&mesh, nullptr));
+    stake::g_padMaxEdge = 4;
     for (size_t ring : {mesh.pts.size(), size_t(0)}) {
         mesh.ring = ring;
         const auto shown = Design(roundTrip(strip));
@@ -219,6 +269,7 @@ int main() {
         double y;
         assert(!stake::PadTop(shown.f[0], 3, 2.2, &y));
     }
+    stake::g_padMaxEdge = 0;
     copy = strip;
     copy.Create(0,false).pts = {point(copy,1,1),point(copy,-29,1)};
     copy.pads.push_back({copy.features[1].pts[0].id,copy.features[0].elementId});

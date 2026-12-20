@@ -351,8 +351,8 @@ inline void RoadOrder(Feature& ft) {
     ft.pts.swap(o);
 }
 
-// `pad max edge m` (padtrim.h): 0 = the game's whole pad. Set by the mod from the ini; the live sticks and a save's
-// pads are trimmed with it (design files are not).
+// `pad max edge m` (padtrim.h): 0 = the game's whole pad. Set by the mod from the ini; applies to live sticks, save pads
+// and ordinary S&D pads. Explicit baked strips keep their own mesh.
 inline double g_padMaxEdge = 0;
 inline std::vector<padtrim::V> PadVerts(const Feature& ft) {
     std::vector<padtrim::V> v; v.reserve(ft.pts.size());
@@ -370,6 +370,7 @@ inline void TrimPad(Feature& ft, double maxEdge) {
     ft.tri.swap(keep); ft.cut.swap(cut);
     if (!ft.cut.empty()) ft.trimmedTop = padtrim::Make(PadVerts(ft), ft.tri);
 }
+inline bool HasInteriorPadPoints(const Feature& ft) { return ft.pad && Ring(ft) < ft.pts.size(); }
 inline bool Trimmed(const Feature& ft) { return ft.pad && !ft.cut.empty(); }
 // a pad's outline as (i, j) legs: the hull ring, or a trimmed pad's kept triangles' outline; a road: its chain
 inline std::vector<padtrim::Edge> Legs(const Feature& ft) {

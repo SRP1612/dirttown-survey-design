@@ -244,8 +244,9 @@ int main() {
         auto has = [&](const char* name) { return std::find(reads.begin(),reads.end(),name) != reads.end(); };
         for (const char* name : {"grade road","snap to curve","snap to edge","loop road"})
             REQUIRE(has(name));
-        for (const char* name : {"place curve sticks", "loop stick later", "export design", "import design", "group owners"})
-            REQUIRE(has(name) == !project);
+        for (const char* name : {"place curve sticks", "loop stick later", "export design", "import design"})
+            REQUIRE(has(name));
+        REQUIRE(has("group owners") == !project);
         REQUIRE(has("bake bank to pad") && has("undo edit") && has("redo edit") && has("volumes"));
         REQUIRE(has("radial key"));
         REQUIRE(has("select target") == (preset == "5 button") && has("clear target") == (preset == "5 button"));

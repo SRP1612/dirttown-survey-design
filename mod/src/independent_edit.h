@@ -1,6 +1,7 @@
 // Commands edit authoring order by ID. Never edit the hull-sorted display copy.
 #pragma once
 #include "independent_fork.h"
+#include "independent_share.h"
 #include "mapview.h"
 
 namespace independent {
@@ -45,6 +46,7 @@ inline size_t InsertAt(const stake::Feature& f, const stake::P& q) {
 
 struct Options : RoadSettings {
     const bank::Surface* road = nullptr;
+    const align::Alignment* alignment = nullptr;
     double selectedBankPct = -1;
     bool allowFork = true;
     bool bounds = false;
@@ -134,6 +136,11 @@ inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& o
         return true;
     }
     selected = a;
+    if (e.kind == Event::LoopStickLater) {
+        if (!f->closed || n < 3) return fail("Select a point on a closed road to swap");
+        std::swap(f->pts[i], f->pts[(i+1)%n]);
+        return true;
+    }
     if (e.kind == Event::LoopRoad) {
         if (n < 3) return fail("A loop needs at least three points");
         f->closed = !f->closed;
@@ -220,10 +227,70 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
     auto fail = [&](const char* message) { error = message; return false; };
     const auto target = At(d, e.stake);
     const int area = e.area >= 0 ? e.area : target.area;
+    if (e.kind == Event::LockColour) {
+        const auto* f = Group(p,area);
+        if (!f || (e.elementId && f->elementId != e.elementId)) return fail("Element selection changed");
+        if (!p.locks.erase(f->elementId)) {
+            p.locks.insert(f->elementId);
+            if (selected.area == area) selected = {};
+        }
+        return true;
+    }
     constexpr auto baked = "Clear the baked pad and bake its source road again";
-    if (e.kind == Event::PathConnect || e.kind == Event::PathBreak || e.kind == Event::PathAutoSnap ||
-        e.kind == Event::LoopRoad || e.kind == Event::WholeRoadWidth || e.kind == Event::SegmentWidth) {
+    if (e.kind == Event::Import) {
+        Project source;
+        const size_t first = p.features.size();
+        if (!Decode(e.value,&source,&error) || !AppendProject(p,source,error)) return false;
+        selected = {p.features[first].area,p.features[first].pts.front().id};
+    } else if (e.kind == Event::PathConnect || e.kind == Event::PathBreak || e.kind == Event::PathAutoSnap ||
+        e.kind == Event::LoopRoad || e.kind == Event::LoopStickLater ||
+        e.kind == Event::WholeRoadWidth || e.kind == Event::SegmentWidth) {
         if (!PathEdit(p,e,selected,opt,error)) return false;
+    } else if (e.kind == Event::PlaceCurveSticks) {
+        // Use the displayed alignment, including fork tangents and the loop seam.
+        // A separate road can coincide with the original at full precision.
+        const auto* a = opt.alignment;
+        if (!a || a->rings.size() < 2 || a->feature >= d.f.size() || d.f[a->feature].pad || d.f[a->feature].area != a->area ||
+            e.refs.size() != 1 || e.refs.front().area != a->area || Index(d,e.refs.front()) == SIZE_MAX)
+            return fail("Select a road with rings and enable road curves");
+        // On a tight loop the last curve can end exactly on the first ring.
+        // The closing leg is implicit, so that location needs only one ID.
+        size_t count = a->rings.size();
+        const auto &start = a->rings.front().p, &end = a->rings.back().p;
+        if (a->closed && std::hypot(start.x-end.x,start.z-end.z) <= kTolerance) --count;
+        if (a->closed && count < 3) return fail("A loop needs at least three distinct rings");
+        const int slot = FirstFreeSlot(p);
+        if (slot < 0) return fail("No free S&D slot");
+        auto& road = p.Create(slot,false);
+        road.closed = a->closed;
+        road.pts.reserve(count);
+        for (size_t i = 0; i < count; ++i) {
+            const auto& q = a->rings[i].p;
+            road.pts.push_back({q.x,q.z,q.y,0,p.nextId++});
+        }
+        selected = {slot,road.pts.front().id};
+    } else if (e.kind == Event::RampApply) {
+        if (e.refs.size()!=2 || e.refs[0].area!=e.refs[1].area) return fail("Select two ramp ends on one road");
+        auto* road = Group(p,e.refs[0].area);
+        if (!road || road->pad) return fail("Select a road for the ramp");
+        if (p.locks.contains(road->elementId)) return fail("Unlock this road before applying a ramp");
+        auto& pts = road->pts;
+        const auto from = ramp::Find(pts,e.refs[0].id), to = ramp::Find(pts,e.refs[1].id);
+        const auto plan = ramp::Make2(pts,from,to);
+        if (!plan.ok) return fail("Ramp needs points between the two ends");
+        std::vector<Ref> changed;
+        for (const auto& [i,y] : plan.plan.to) {
+            pts[i].y = y;
+            changed.push_back({road->area,pts[i].id});
+        }
+        if (!SyncForks(p,changed,error)) return false;
+        stretches::Stretch s{road->area,pts[from].id,pts[to].id,plan.markedGrade*100,"",false,{}};
+        for (auto i=from;; i+=from<to ? 1 : -1) {
+            const auto& q=pts[i];
+            s.points.push_back({q.id,q.x,q.z,q.y});
+            if (i==to) break;
+        }
+        stretches::Replace(p.ramps,std::move(s));
     } else if (e.kind == Event::RoadGrade) {
         roadtools::Run run;
         error = roadtools::Plan(d,e.refs,0,e.y,run,true);
@@ -393,6 +460,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         std::erase_if(p.features,[](const auto& f){ return f.pts.empty(); });
     }
     RetainWidths(p);
+    RefreshRamps(p);
     if (opt.bounds) for (auto& f : p.features) for (auto& q : f.pts)
         if (q.x<opt.x0 || q.z<opt.z0 || q.x>opt.x1 || q.z>opt.z1) return fail("Point outside the site");
     return Validate(p,&error);
@@ -412,11 +480,92 @@ inline bool CheckForks(const Project& p,const RoadSettings& opt,std::string& err
     return true;
 }
 
+// Check the committed result, including secondary edits such as moving a
+// connected fork tip. A slot can be recycled, so identify the original IDs.
+inline bool LocksPreserved(const Project& before, const Project& after) {
+    if (before.locks.empty()) return true;
+    std::set<uint32_t> points;
+    std::set<int> areas;
+    auto coords = [](const stake::P& q) { return std::tie(q.id,q.x,q.z,q.y,q.r,q.b,q.grade,q.gradeRadius); };
+    for (const auto& f : before.features) if (before.locks.contains(f.elementId)) {
+        auto it = std::find_if(after.features.begin(),after.features.end(),
+                               [&](const auto& g){ return g.elementId == f.elementId; });
+        if (it == after.features.end() || it->area != f.area || it->closed != f.closed ||
+            it->name != f.name || it->tri != f.tri || it->pad != f.pad ||
+            !std::equal(f.pts.begin(),f.pts.end(),it->pts.begin(),it->pts.end(),
+                        [&](const auto& a,const auto& b){ return coords(a)==coords(b); })) return false;
+        areas.insert(f.area);
+        for (const auto& q : f.pts) points.insert(q.id);
+    }
+    auto links = [&](const Project& p) {
+        std::vector<std::tuple<uint32_t,uint32_t,uint32_t,double,double>> forks;
+        std::vector<std::tuple<uint32_t,uint32_t,double,double>> pads;
+        bank::RoadWidths widths;
+        for (const auto& l : p.forks) if (points.contains(l.main) || points.contains(l.tip))
+            forks.emplace_back(l.main,l.tip,l.approach,l.length,l.gradeLimit);
+        for (const auto& l : p.pads) if (points.contains(l.tip) || before.locks.contains(l.pad))
+            pads.emplace_back(l.tip,l.pad,l.length,l.gradeLimit);
+        for (const auto& [key,w] : p.widths) if (areas.contains(std::get<0>(key))) widths.emplace(key,w);
+        return std::make_tuple(std::move(forks),std::move(pads),std::move(widths));
+    };
+    return links(before)==links(after);
+}
+
+inline const char* EditLabel(const Event& e, const Project& before) {
+    switch (e.kind) {
+    case Event::LockColour:
+        for (const auto& f : before.features) if (f.area == e.area)
+            return before.locks.contains(f.elementId) ? "Unlock element" : "Lock element";
+        return "Element lock";
+    case Event::NameColour: return "Rename element";
+    case Event::Move: return "Move point";
+    case Event::MoveMany: return "Move points";
+    case Event::MoveAll: return "Move all elements";
+    case Event::Clear: return "Clear element";
+    case Event::ClearAll: return "Clear project";
+    case Event::Add: return e.value == "insert" ? "Insert point" : "Add point";
+    case Event::PlantMany: return e.road ? "Draw road" : "Draw pad";
+    case Event::Delete: return "Delete point";
+    case Event::DeleteMany: return "Delete points";
+    case Event::SetHeight: return "Set height";
+    case Event::Heights: return "Offset heights";
+    case Event::Level: return "Level points";
+    case Event::ToGround: return "Set to ground";
+    case Event::RoadGrade: return "Grade road";
+    case Event::RampApply: return "Apply ramp";
+    case Event::Radius: return "Bend radius";
+    case Event::SetBank: case Event::Bank: return "Road bank";
+    case Event::AutoGrade: return "Automatic grade";
+    case Event::SetGrade: return "Grade transition";
+    case Event::SetGradeRadius: return "Vertical radius";
+    case Event::LoopRoad: return "Toggle road loop";
+    case Event::LoopStickLater: return "Swap loop points";
+    case Event::PlaceCurveSticks: return "Curve points";
+    case Event::BakeBank: return "Bake road to pad";
+    case Event::PathBreak: return "Break road link";
+    case Event::PathConnect: return "Connect points";
+    case Event::PathAutoSnap: return "Unlink point";
+    case Event::SegmentWidth: return "Segment width";
+    case Event::WholeRoadWidth: return "Road width";
+    case Event::JoinFork: return "Join roads";
+    case Event::DetachFork: return "Detach fork";
+    case Event::JoinPad: return "Join pad";
+    case Event::DetachPad: return "Detach pad";
+    case Event::PadLength: return "Pad transition length";
+    case Event::Import: return "Import design";
+    default: return "Edit project";
+    }
+}
+
 // Use project snapshots for the preview. An unsuccessful write never changes
 // the active project or consumes a history entry. IDs never rewind on undo.
 struct Editor {
     Project project;
-    std::vector<Project> undo, redo;
+    struct Step : Project {
+        const char* label;
+        Step(Project p = {}, const char* action = "Edit project") : Project(std::move(p)), label(action) {}
+    };
+    std::vector<Step> undo, redo;
     void TrimHistory(size_t cap) {
         for (auto* history : {&undo, &redo})
             if (history->size() > cap) history->erase(history->begin(), history->end() - cap);
@@ -437,6 +586,10 @@ struct Editor {
         } else {
             after = project;
             if (!Change(after,view,e,next,opt,error)) return false;
+            if (!LocksPreserved(project,after)) {
+                error = "Unlock the affected element first";
+                return false;
+            }
             // Compare the complete persisted project, including stable IDs and
             // counters. An unchanged edit must not consume history or redo.
             const auto beforeText = Encode(project);
@@ -451,14 +604,24 @@ struct Editor {
         }
         for (const auto& link : after.pads) {
             junction::PadTransition fit;
-            if (!FitPad(after,link,opt,&fit,&error)) {
+            // A local edge limit can suspend an existing transition. Still validate
+            // its authored geometry without blocking unrelated edits or detaches.
+            double limit = stake::g_padMaxEdge;
+            if (limit > 0 && std::any_of(project.pads.begin(),project.pads.end(),[&](const auto& old) {
+                return old.tip == link.tip && old.pad == link.pad && old.length == link.length && old.gradeLimit == link.gradeLimit;
+            })) {
+                for (const auto& f : view.f)
+                    if (f.elementId == link.pad && stake::Trimmed(f)) { limit = 0; break; }
+            }
+            if (!FitPad(after,link,opt,&fit,&error,limit)) {
                 if (back || forward) error += ". Restore the previous road settings and retry";
                 return false;
             }
         }
         if (!save(after,error)) return false;
+        const char* label = back || forward ? src.back().label : EditLabel(e,project);
         if (back || forward) src.pop_back(); else redo.clear();
-        dst.push_back(std::move(project));
+        dst.emplace_back(std::move(project),label);
         TrimHistory(cap);
         project=std::move(after);
         // A split, merge or history step can move the same point to another slot.
