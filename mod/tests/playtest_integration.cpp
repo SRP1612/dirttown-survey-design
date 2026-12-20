@@ -171,6 +171,81 @@ static bool FixtureSplitEdit(void*, const void* raw) {
     if (op.kind == gfn::kMode) { a.mode = op.road; return true; }
     return false;
 }
+// A keyboard edit can precede radial release in the same frame. Read the
+// selected native stake again for each height step and for Level.
+static int TestNativeRadialLiveHeight(MLApi& api) {
+    alignas(8) unsigned char bytes[0x500]{};
+    auto* areas = reinterpret_cast<Area*>(bytes);
+    const float step = .02f, gap = .5f;
+    memcpy(bytes+0x42c, &step, sizeof step); memcpy(bytes+0x448, &gap, sizeof gap);
+    stake::Stick pool[8][16]{};
+    const auto savedSetting = api.Setting;
+    auto reset = [&] {
+        for (int i=0; i<8; ++i) areas[i] = {1,1,uintptr_t(pool[i]),uintptr_t(pool[i]),uintptr_t(pool[i]+16)};
+        pool[0][0] = {0,0,11,11,0,1}; pool[0][1] = {10,0,10,10,0,2}; pool[0][2] = {20,0,13,13,0,3};
+        areas[0].next = 4; areas[0].e = uintptr_t(pool[0]+3);
+        splitAreas = areas; splitCalls = refusePullAt = splitRefuseSourceAt = splitRefuseDestinationAt = 0;
+        splitRefuseSource = false; plantFault = PlantFault::None; plantFaultAt = 0;
+        g_areas = uintptr_t(areas); gfn::g_edit = FixtureSplitEdit; g_live = true; g_independent = false;
+        g_design = {}; g_undo.Clear(); g_redo.Clear(); g_liveSig = 0; g_roadPaths = {}; g_loops = {};
+        g_stake = kNoStake; g_pickArea = -1; g_lockedColours = 0; g_importBusy = g_clearBusy = false;
+        if (!LiveSticks(&g_design, &g_liveSig)) return false;
+        g_stake = independent::Index(g_design, {0,2});
+        return g_stake != kNoStake;
+    };
+    REQUIRE(reset() && DeleteStick(0,1,2,2));
+    const auto deletedHistory = g_undo.Size();
+    EditKeys(false, nullptr, 6);
+    REQUIRE(pool[0][0].mark == 11 && pool[0][1].mark == 13 && g_undo.Size() == deletedHistory && strstr(g_hud.msg,"gone"));
+    EditKeys(false, nullptr, 1);
+    REQUIRE(pool[0][0].mark == 11 && pool[0][1].mark == 13 && g_undo.Size() == deletedHistory && strstr(g_hud.msg,"gone"));
+    REQUIRE(reset()); pool[0][1].steps = 200; pool[0][1].mark = 14;
+    EditKeys(false, nullptr, 6);
+    REQUIRE(pool[0][0].mark == 14 && pool[0][1].mark == 14 && pool[0][2].mark == 14 && g_undo.Size() == 1);
+    REQUIRE(reset()); EditKeys(false, nullptr, 6);
+    REQUIRE(pool[0][0].mark == 10 && pool[0][1].mark == 10 && pool[0][2].mark == 10 && g_undo.Size() == 1);
+    // A matching level does not create undo history or discard existing redo.
+    Undo(); REQUIRE(g_undo.Empty() && g_redo.Size() == 1);
+    for (int i=0; i<3; ++i) pool[0][i].base = pool[0][i].mark = 10;
+    g_liveSig = 0; REQUIRE(LiveSticks(&g_design, &g_liveSig));
+    EditKeys(false, nullptr, 6);
+    REQUIRE(g_undo.Empty() && g_redo.Size() == 1);
+    // Locked and busy edits keep their refusal notice and produce no history.
+    REQUIRE(reset()); g_lockedColours = 1; EditKeys(false, nullptr, 6);
+    REQUIRE(g_undo.Empty() && strstr(g_hud.msg, "locked"));
+    g_lockedColours = 0; g_importBusy = true; EditKeys(false, nullptr, 1);
+    REQUIRE(g_undo.Empty() && strstr(g_hud.msg, "import")); g_importBusy = false;
+    REQUIRE(reset());
+    // Three wheel notches delivered in one frame and their independent undo.
+    for (int i=0; i<3; ++i) EditKeys(false, nullptr, 1);
+    REQUIRE(std::fabs(pool[0][1].mark - 10.3) < .001 && g_undo.Size() == 3);
+    Undo(); REQUIRE(std::fabs(pool[0][1].mark - 10.2) < .001);
+    Undo(); REQUIRE(std::fabs(pool[0][1].mark - 10.1) < .001);
+    Undo(); REQUIRE(std::fabs(pool[0][1].mark - 10.0) < .001);
+    Redo(); Redo(); Redo(); REQUIRE(std::fabs(pool[0][1].mark - 10.3) < .001 && g_undo.Size() == 3);
+    // The configured 3 cm step rounds to two 2 cm game increments, against a non-round ground base.
+    REQUIRE(reset()); pool[0][1].base = pool[0][1].mark = 10.125f;
+    api.Setting = [](const char*,const char* key,char* out,int n) {
+        if (strcmp(key,"edit step")) return 0;
+        snprintf(out,n,"0.03"); return 1;
+    };
+    for (int i=0; i<3; ++i) EditKeys(false, nullptr, 1);
+    REQUIRE(pool[0][1].steps == 6 && std::fabs(pool[0][1].mark - 10.245) < .001 && g_undo.Size() == 3);
+    for (int i=0; i<3; ++i) EditKeys(false, nullptr, 2);
+    REQUIRE(pool[0][1].steps == 0 && std::fabs(pool[0][1].mark - 10.125) < .001 && g_undo.Size() == 6);
+    EditKeys(false, nullptr, 2); // Native marks can be below the planted base.
+    REQUIRE(pool[0][1].steps == -2 && std::fabs(pool[0][1].mark - 10.085) < .001 && g_undo.Size() == 7);
+    api.Setting = savedSetting;
+    // The existing finite-height bound refuses in either direction without an undo step.
+    REQUIRE(reset()); pool[0][1].base = pool[0][1].mark = 9999.98f;
+    EditKeys(false, nullptr, 1);
+    REQUIRE(pool[0][1].mark == 9999.98f && g_undo.Empty());
+    REQUIRE(reset()); pool[0][1].base = pool[0][1].mark = -9999.98f;
+    EditKeys(false, nullptr, 2);
+    REQUIRE(pool[0][1].mark == -9999.98f && g_undo.Empty());
+    g_undo.Clear(); g_redo.Clear(); g_areas = 0; g_live = false; g_design = {};
+    return 0;
+}
 static int TestPlantReadback() {
     alignas(8) unsigned char bytes[0x500]{};
     auto* areas = reinterpret_cast<Area*>(bytes);
@@ -820,6 +895,7 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(TestRoadGrade(fixtureRoot) == 0);
     REQUIRE(TestSplitSafety(fixtureRoot) == 0);
     REQUIRE(TestImportSafety() == 0);
+    REQUIRE(TestNativeRadialLiveHeight(api) == 0);
     REQUIRE(TestPlantReadback() == 0);
     REQUIRE(TestMissingPendingNativePick() == 0);
     REQUIRE(TestRadialGround(api) == 0);

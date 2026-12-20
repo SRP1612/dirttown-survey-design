@@ -4094,6 +4094,20 @@ static bool ProjectGradeStep(size_t fi, size_t pi, bool up, mapview::MapEvent& e
     return true;
 }
 
+// A keyboard edit and radial release can both run in one frame. Resolve the
+// target again so height actions never use a removed or already-edited stake.
+static bool CurrentEditHeight(int area, const stake::P& q, double* height) {
+    if (!CanEdit()) return false;
+    StickBatch batch;
+    int idx; stake::Stick* ptr; stake::Stick current;
+    if (!batch.Find(area, q.idx, q.id, idx, ptr, current) || !std::isfinite(current.mark)) {
+        Say("Height edit: the selected game stake is gone or unreadable");
+        return false;
+    }
+    *height = current.mark;
+    return true;
+}
+
 static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtPoll = false, bool blocked = false) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
     const bool up = action == 1 || (!action && ml->KeyPressed(MOD, "raise stake") && !ctrlDown);
@@ -4199,16 +4213,20 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
     if (bup || bdn) { EditBendBank(fi, pi, bup ? 1 : -1); return; }    // a bend's bank, in 0.5 steps from 0 to 100
     if (gup || gdn) { EditGradeBreak(fi, pi, gup ? 1 : -1); return; }  // vertical grade break transition, in 0.5 m steps
     if (up || down) {
+        double height;
+        if (!CurrentEditHeight(ft.area, q, &height)) return;
         double step = std::clamp(std::round(SettingNum("edit step", 0.1) / 0.02) * 0.02, 0.02, 5.0);
-        double to = q.y + (up ? step : -step);
+        double to = height + (up ? step : -step);
         if (SetHeights({To(ft.area, q, to)})) Say("%c%d: %.2f (%+.2f)", tag, q.n, to, up ? step : -step);
         return;
     }
-    if (level) {                                              // every stick of this colour to the selected one's height
+    if (level) {                                              // every stick of this colour to the selected one's live height
+        double height;
+        if (!CurrentEditHeight(ft.area, q, &height)) return;
         std::vector<HeightTo> to;
-        for (auto& r : ft.pts) to.push_back(To(ft.area, r, q.y));
+        for (auto& r : ft.pts) to.push_back(To(ft.area, r, height));
         int n = SetHeights(to);
-        Say("%s levelled to %.2f: %d stick(s) changed", ft.name.c_str(), q.y, n);
+        Say("%s levelled to %.2f: %d stick(s) changed", ft.name.c_str(), height, n);
         return;
     }
     if (grade) GradeRoad(ft, tag);                            // a road: an even slope from its first stick to its last
