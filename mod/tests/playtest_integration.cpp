@@ -647,9 +647,38 @@ int wmain(int argc, wchar_t** argv) {
         REQUIRE(IsDir(output + "\\" + dir));
     REQUIRE(Exists(output + "\\README.txt") && Exists(output + "\\import\\README.txt"));
     PutFile(output + "\\README.txt", "keep", false);
+    const auto importNote = output + "\\import\\sentinel.keep";
+    const auto oldSites = output + "\\sites\\sample\\";
+    PutFile(importNote, "inert placeholder", false);
+    PutFile(oldSites + "sample.toml", "unrelated map", false);
+    PutFile(oldSites + "slot_curve_radii.txt", "12 6\n", true);
     REQUIRE(RemoveDirectoryW(W(ShareDir()).c_str()));
     PrepareFolders();
     REQUIRE(IsDir(ShareDir()));
+    REQUIRE(Exists(oldSites + "sample.toml") && Exists(oldSites + "slot_curve_radii.txt"));
+    REQUIRE(!Exists(SitesDir() + "\\sample\\sample.toml") && Exists(SitesDir() + "\\sample\\slot_curve_radii.txt"));
+    REQUIRE(Exists(importNote) && !IsDir(output + "\\sites_old"));
+    const auto mixed = fixtureRoot + "\\mixed";
+    PutFile(mixed + "\\sites\\demo\\slot_curve_bank.txt", "1 0\n", true);
+    REQUIRE(MakeDirsW(W(mixed + "\\sites\\empty")));
+    REQUIRE(!MoveOld({mixed + "\\sites", mixed + "\\site_data"}, true));
+    REQUIRE(IsDir(mixed + "\\sites\\empty") && !IsDir(mixed + "\\site_data\\empty"));
+    REQUIRE(Exists(mixed + "\\sites\\demo\\slot_curve_bank.txt") &&
+            Exists(mixed + "\\site_data\\demo\\slot_curve_bank.txt"));
+    WIN32_FIND_DATAW entry{};
+    entry.dwFileAttributes = FILE_ATTRIBUTE_REPARSE_POINT;
+    entry.dwReserved0 = IO_REPARSE_TAG_MOUNT_POINT; REQUIRE(SiteLink(entry));
+    entry.dwReserved0 = IO_REPARSE_TAG_SYMLINK; REQUIRE(SiteLink(entry));
+    entry.dwReserved0 = IO_REPARSE_TAG_CLOUD; REQUIRE(!SiteLink(entry));
+    const auto prepared = output;
+    output = fixtureRoot + "\\note conflict";
+    REQUIRE(MakeDirsW(W(output + "\\README.txt")));
+    static int setupErrors = 0;
+    api.Log = [](const char*, const char* fmt, ...) { if (strstr(fmt, "folders: cannot create")) ++setupErrors; };
+    REQUIRE(EnsureOutputFolders() && setupErrors == 1 && IsDir(output + "\\README.txt") &&
+            Exists(output + "\\import\\README.txt"));
+    api.Log = IgnoreLog;
+    output = prepared;
     FILE* note = stake::Open(output + "\\README.txt", "rb");
     char text[8]{};
     REQUIRE(note && fread(text, 1, sizeof text, note) == 4 && !strcmp(text, "keep"));

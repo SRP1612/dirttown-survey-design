@@ -5,6 +5,11 @@ static int g_fail = 0;
 #define CHECK(c) do { if (!(c)) { printf("   FAIL line %d: %s\n", __LINE__, #c); g_fail++; } } while (0)
 int main() {
     using namespace datadir;
+    for (const char* name : {"moved_from_documents.txt", "demo_original_ground.dteg", "demo_original_ground.dteg.bak",
+             "demo_original_ground.source.txt", "slot_curve_bank.txt", "slot_CURVE_RADII.TXT", "slot_owners.txt"})
+        CHECK(LegacySiteFile(name));
+    for (const char* name : {"map.toml", "readme.txt", "slot_curve_bank.txt.tmp", "notes.zip", "unknown.dteg"})
+        CHECK(!LegacySiteFile(name));
     {   // the data root: <game>\mod_configs\<mod>
         CHECK(Root("C:\\Games\\Dirt Town\\dirttown.exe", "survey_design") == "C:\\Games\\Dirt Town\\mod_configs\\survey_design");
         CHECK(Root("D:/Steam/Dirt Town/dirttown.exe", "survey_design") == "D:/Steam/Dirt Town\\mod_configs\\survey_design");

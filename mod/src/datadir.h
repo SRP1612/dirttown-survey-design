@@ -37,6 +37,16 @@ inline std::string Lower(std::string s) {
 }
 inline bool Same(const std::string& a, const std::string& b) { return Lower(a) == Lower(b); }
 
+// Files written to sites\ by the pre-0.8.1 mod. Custom output roots can
+// also contain a different application's sites\ or Dirt Town maps.
+inline bool LegacySiteFile(const std::string& name) {
+    const auto file = Lower(name);
+    return file == "moved_from_documents.txt" || file.ends_with("_curve_radii.txt") ||
+           file.ends_with("_curve_bank.txt") || file.ends_with("_owners.txt") ||
+           file.ends_with("_original_ground.dteg") || file.ends_with("_original_ground.dteg.bak") ||
+           file.ends_with("_original_ground.source.txt");
+}
+
 struct Move { std::string from, to; };
 // What to move from where the files used to be (the mod's folder, or an `output folder` of the player's own) to
 // root: the old sites\ becomes site_data\. Nothing when there is no old folder, or it is root itself.

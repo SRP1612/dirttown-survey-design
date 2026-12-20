@@ -3104,33 +3104,70 @@ static void MoveFromDocuments() {
              Say("Survey and Design now keeps its files in %s: copied %d from Documents\\Dirt Town Surveys (the old folder is untouched)", OutputRoot().c_str(), n); }
 }
 static bool IsDir(const std::string& p) { const DWORD a = GetFileAttributesW(W(p).c_str()); return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY); }
-// a folder's files and subfolders copied, never overwriting: files copied; *bad counts the ones that failed
-static int CopyTree(const std::string& from, const std::string& to, int* bad) {
-    if (!MakeDir(to)) { (*bad)++; return 0; }
+// A custom output folder may contain unrelated sites. Copy only the old
+// survey files at the root and one level below it. Leave mixed trees intact.
+struct CustomSites { bool found = false, mixed = false; };
+static bool SiteLink(const WIN32_FIND_DATAW& entry) {
+    // Skip junctions and symbolic links without excluding ordinary cloud files.
+    return (entry.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && IsReparseTagNameSurrogate(entry.dwReserved0);
+}
+static int CopyTree(const std::string& from, const std::string& to, int* bad, CustomSites* custom, bool nested = false) {
+    bool ready = !custom;
+    if (ready && !MakeDir(to)) { (*bad)++; return 0; }
     WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(W(from + "\\*").c_str(), &f);
-    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (h == INVALID_HANDLE_VALUE) {
+        if (GetLastError() != ERROR_FILE_NOT_FOUND) ++*bad;
+        if (custom && nested) custom->mixed = true;
+        return 0;
+    }
     int n = 0;
     do {
         const std::string name = U8(f.cFileName);
         if (name == "." || name == "..") continue;
         const std::string a = from + "\\" + name, b = to + "\\" + name;
-        if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) n += CopyTree(a, b, bad);
-        else if (CopyFileW(W(a).c_str(), W(b).c_str(), TRUE)) n++;
+        const bool dir = (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        if (custom && (SiteLink(f) || (dir ? nested : !datadir::LegacySiteFile(name)))) {
+            custom->mixed = true;
+            continue;
+        }
+        if (dir) { n += CopyTree(a, b, bad, custom, true); continue; }
+        if (custom) custom->found = true;
+        if (!ready) {
+            if (!MakeDir(to)) { ++*bad; continue; }
+            ready = true;
+        }
+        if (CopyFileW(W(a).c_str(), W(b).c_str(), TRUE)) n++;
         else if (GetLastError() != ERROR_FILE_EXISTS) (*bad)++;      // one already there is kept as it is
     } while (FindNextFileW(h, &f));
+    if (GetLastError() != ERROR_NO_MORE_FILES) ++*bad;
     FindClose(h);
+    // An empty sibling is not evidence of a survey site. Preserve its path
+    // even if another sibling contains only recognized companion files.
+    if (custom && nested && !ready) custom->mixed = true;
     return n;
 }
 // One folder of an older install into its new place: moved whole when the new one is not there yet, else copied in
 // (never overwriting) and the old one renamed <name>_old, so the loader no longer installs an old sites\ as maps.
 // A folder that does not copy completely is left where it was.
-static bool MoveOld(const datadir::Move& m) {
+static bool MoveOld(const datadir::Move& m, bool custom) {
     if (!IsDir(m.from)) return false;
+    if (custom) {
+        WIN32_FIND_DATAW entry;
+        HANDLE h = FindFirstFileW(W(m.from).c_str(), &entry);
+        if (h == INVALID_HANDLE_VALUE) return false;
+        FindClose(h);
+        if (SiteLink(entry)) return false;
+    }
     MakeDir(datadir::Parent(m.to));
-    if (!IsDir(m.to) && MoveFileExW(W(m.from).c_str(), W(m.to).c_str(), 0)) { ml->Log(MOD, "folders: moved %s to %s", m.from.c_str(), m.to.c_str()); return true; }
+    if (!custom && !IsDir(m.to) && MoveFileExW(W(m.from).c_str(), W(m.to).c_str(), 0)) { ml->Log(MOD, "folders: moved %s to %s", m.from.c_str(), m.to.c_str()); return true; }
     int bad = 0;
-    const int n = CopyTree(m.from, m.to, &bad);
-    if (bad) { ml->Log(MOD, "folders: %d file(s) of %s did not copy to %s: the old folder is left as it was", bad, m.from.c_str(), m.to.c_str()); return n > 0; }
+    CustomSites scan;
+    const int n = CopyTree(m.from, m.to, &bad, custom ? &scan : nullptr);
+    if (bad) { ml->Log(MOD, "folders: %d file(s) of %s did not copy to %s: the old folder is left as it was", bad, m.from.c_str(), m.to.c_str()); return !custom && n > 0; }
+    if (custom && (!scan.found || scan.mixed)) {
+        if (n) ml->Log(MOD, "folders: copied %d survey file(s) from mixed sites folder, originals kept", n);
+        return false;
+    }
     std::string old = m.from + "_old";
     for (int i = 2; IsDir(old) && i < 100; i++) old = m.from + "_old" + std::to_string(i);
     const bool renamed = MoveFileExW(W(m.from).c_str(), W(old).c_str(), 0) != 0;
@@ -3156,7 +3193,7 @@ static void MoveFromModFolder() {
     }
     int moved = 0;
     for (const auto& old : olds)
-        for (const auto& m : datadir::FromOld(old, root)) moved += MoveOld(m) ? 1 : 0;
+        for (const auto& m : datadir::FromOld(old, root)) moved += MoveOld(m, !own.empty()) ? 1 : 0;
     if (moved && own.empty()) Say("Survey and Design now keeps its files in %s: moved from the mod's folder", root.c_str());
     else if (moved) Say("Survey and Design: sites\\ in your output folder is now site_data\\");
 }
@@ -3195,7 +3232,15 @@ static bool EnsureOutputFolders() {
         }
     }
     auto note = [](const std::string& path, const char* text) {
-        if (FILE* f = stake::Open(path, "wx")) { fputs(text, f); fclose(f); }
+        if (FILE* f = stake::Open(path, "wx")) {
+            const bool written = fputs(text, f) >= 0;
+            if (fclose(f) == 0 && written) return;
+        } else {
+            const DWORD attr = GetFileAttributesW(W(path).c_str());
+            if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) return;
+        }
+        // The folders are usable for data recovery even if a note failed.
+        ml->Log(MOD, "folders: cannot create %s", path.c_str());
     };
     note(root + "\\README.txt",
          "Survey and Design (Dirt Town mod): what is in this folder\n\n"
