@@ -6942,6 +6942,7 @@ static void AddVolumeSnapshot(evidence::Object& snapshot, const Hud& h) {
     }
 }
 
+static void AddRadialSnapshot(evidence::Object& snapshot);
 static void CapturePlaytest() {
     session::Timer timer{session::costs.capture};
     using evidence::Object;
@@ -7017,6 +7018,7 @@ static void CapturePlaytest() {
         if (h.here) snapshot.Add("design_m", h.hereDesign);
     }
     AddVolumeSnapshot(snapshot, h);
+    AddRadialSnapshot(snapshot);
     evidence::Capture(snapshot);
 }
 
@@ -7049,11 +7051,35 @@ static bool g_fpPickColour = false;
 static bool g_fpClearLatch = false;
 static fpselect::Vec g_fpLastForward{0,0,0};
 static RadialMouse g_fpMouse = RadialMouse::Three;
+static radial::MovePlan g_fpPlan;
+static bool g_fpPreviewed = false;
+
+// A gold target can override the turquoise selection. Record both IDs and
+// the last displayed destination so a Move can be checked against its preview.
+static void AddRadialSnapshot(evidence::Object& snapshot) {
+    const auto selected = independent::At(g_design, g_stake);
+    if (selected.Ok()) snapshot.Add("selected_ref", evidence::Object{}.Add("area", selected.area).Add("id", selected.id));
+    evidence::Object wheel;
+    wheel.Add("open", g_fpOpen);
+    if (g_fpOpen) {
+        wheel.Add("chooser", g_fpPickColour).Add("sector", g_fpHold.wheelSector);
+        if (!g_fpPickColour && g_fpTarget.area >= 0) {
+            wheel.Add("area", g_fpTarget.area).Add("id", g_fpTarget.id);
+            if (g_fpPreviewed && g_fpPlan.point < g_fpPlan.after.size()) {
+                const auto& dest = g_fpPlan.after[g_fpPlan.point];
+                if (dest.id == g_fpTarget.id)
+                    wheel.Add("move_x", dest.x).Add("move_z", dest.z).Add("automatic", g_fpPlan.automatic);
+            }
+        }
+    }
+    snapshot.Add("radial", wheel);
+}
 
 static void ResetRadial() {
     g_fpHold = {};
     g_fpHold.dismissed = true; // a press already in progress belongs to the old context
     g_fpTarget = {-1, 0};
+    g_fpPreviewed = false;
     g_fpOpen = g_fpPickColour = g_fpWaitingForCentre = g_fpClearLatch = false;
     MapMouse();
 }
@@ -7193,10 +7219,9 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
         MapMouse();
         CentreRadialCursor();
     };
-    static radial::MovePlan plan;
-    static bool previewed = false;
-    const bool wasPreviewed = previewed;
-    previewed = false;
+    auto& plan = g_fpPlan;
+    const bool wasPreviewed = g_fpPreviewed;
+    g_fpPreviewed = false;
     if (g_fpPickColour) {
         const bool pick = !g_fpWaitingForCentre && ImGui::IsMouseClicked(0);
         const bool cancel = !enabled || g_fpClearLatch || ImGui::IsMouseClicked(1);
@@ -7312,7 +7337,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             const bool automatic = !g_independent && !f.pad && !f.closed && !g_roadPaths.col[f.area & 7].manual;
             plan.Update(f,pi,x,z,automatic);
             plan.Draw(wheel,f);
-            previewed = true;
+            g_fpPreviewed = true;
             if (g_independent ? independent::SamePosition(q,x,z) : (q.x == x && q.z == z))
                 snprintf(hint,sizeof hint,"%s   Already here. No change.",tag);
             else snprintf(hint,sizeof hint,"Move %s   %.2f m   Release to move",tag,std::hypot(x-q.x,z-q.z));

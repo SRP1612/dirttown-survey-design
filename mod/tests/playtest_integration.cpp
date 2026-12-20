@@ -1166,6 +1166,22 @@ int wmain(int argc, wchar_t** argv) {
         road.pts[1].x = 33;
         preview.Update(road,3,44.856,145.387,true);
         REQUIRE(preview.after[1].x == 33 && preview.order == stake::GameRoadOrder(preview.after));
+        // The wheel's gold target may differ from the stake on the slip.
+        g_stake = 0;
+        g_fpTarget = {0,4}; g_fpOpen = g_fpPreviewed = true;
+        g_fpHold.wheelSector = fpselect::moveSector; g_fpPlan = preview;
+        evidence::Object shot;
+        AddRadialSnapshot(shot);
+        const auto json = shot.Json();
+        REQUIRE(json.find("\"selected_ref\":{\"area\":0,\"id\":1}") != std::string::npos);
+        REQUIRE(json.find("\"sector\":5,\"area\":0,\"id\":4") != std::string::npos);
+        REQUIRE(json.find("\"move_x\"") != std::string::npos && json.find("\"automatic\":true") != std::string::npos);
+        g_fpOpen = false;
+        evidence::Object closed;
+        AddRadialSnapshot(closed);
+        REQUIRE(closed.Json().find("\"radial\":{\"open\":false}") != std::string::npos);
+        g_fpPreviewed = false; g_fpHold = {}; g_fpTarget = {-1,0}; g_fpPlan = {};
+        g_stake = originalSelection;
     }
     REQUIRE(MoveStick(0, 1, 1, 0, 5, 2));
     REQUIRE(g_pickArea == 0 && g_pickId == 2);
