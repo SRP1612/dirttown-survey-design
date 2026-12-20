@@ -175,7 +175,14 @@ void VolumeCoverageNotes(const VolumeCoverage& original, const VolumeCoverage& c
     }
 }
 
+enum class KeyMousePreset { Any, Three, Five, Right };
+// Caller passes the normalized radial mouse setting, as the runtime does.
+inline KeyMousePreset KeyMouse(const std::string& value) {
+    return value == "5 button" ? KeyMousePreset::Five : value == "right mouse" ? KeyMousePreset::Right : KeyMousePreset::Three;
+}
+
 struct MapInput {
+    KeyMousePreset keyMouse = KeyMousePreset::Three;
     const std::vector<stretches::Stretch>* stretches = nullptr;
     const profile::Road* profileRoad = nullptr;
     size_t profileFeature = size_t(-1);
@@ -2066,15 +2073,18 @@ struct KeySpec {
     const char* setting;
     const char* defaultKey;
     const char* what;
+    bool unavailableInProject = false;
+    KeyMousePreset mousePreset = KeyMousePreset::Any;
+    bool shift = false;
 };
 inline constexpr KeySpec kKeySpecs[] = {
     {"MAP MOUSE & CONTROLS", nullptr, "Left-click / Ctrl+click", "select / multi-select"},
     {"", nullptr, "Left-drag / Middle-drag", "move stick or pan / always pan"},
-    {"", nullptr, "Shift+drag", "box select from open ground (Ctrl adds)"},
+    {"", nullptr, "Shift+drag", "box select (Ctrl adds)"},
     {"", nullptr, "Wheel", "zoom (Ctrl+wheel: turn vehicle)"},
     {"", nullptr, "Right-click", "cancel active tool, else menu"},
     {"", nullptr, "Middle-click (Draw)", "confirm / finish road or pad"},
-    {"", nullptr, "Ctrl+Shift+click", "mark ramp FROM / TO"},
+    {"", nullptr, "Ctrl+Shift+click", "mark ramp FROM / TO", true},
     {"", nullptr, "Tab / F1 or ?", "focus (hide bars) / keybinds"},
     {"", nullptr, "Edit: Place stick / point", "left-click open ground adds"},
     {"", nullptr, "Edit: Drag / Shift", "move stick / snap to ring"},
@@ -2089,7 +2099,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "independent design", "Ctrl+F6", "switch design source (solo, map closed)"},
     {"", "follow curves", "Ctrl+T", "S&D contour tracking"},
     {"", "show in world", "Ctrl+O", "design in world"},
-    {"", nullptr, "Shift+Ctrl+O", "world depth / see-through"},
+    {"", "show in world", "Ctrl+O", "world depth / see-through", false, KeyMousePreset::Any, true},
     {"", "world detail", "Ctrl+I", "world detail"},
     {"", "volumes", "Ctrl+B", "cut / fill volumes (Shift: detail)"},
     {"", "area survey", "Ctrl+L", "capture original ground"},
@@ -2099,18 +2109,20 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "nearest stake", "Num3", "nearest stake"},
     {"", "clear selection", "Num-", "select no stake"},
     {"", "radial key", "R", "select (hold: radial)"},
-    {"", "select target", "Mouse4", "select (hold: radial)"},
-    {"", "clear target", "Mouse5", "clear selected stake"},
-    {"", "select target alternate", "Mouse3", "select alt (hold: radial)"},
-    {"", "clear target alternate", "Ctrl+Mouse3", "clear selected alt"},
+    {"", "select target", "Mouse4", "5-button select / hold radial", false, KeyMousePreset::Five},
+    {"", "clear target", "Mouse5", "5-button clear selection", false, KeyMousePreset::Five},
+    {"", "select target alternate", "Mouse3", "3-button select / hold radial", false, KeyMousePreset::Three},
+    {"", "clear target alternate", "Ctrl+Mouse3", "3-button clear selection", false, KeyMousePreset::Three},
+    {"", nullptr, "Right mouse", "hold for radial", false, KeyMousePreset::Right},
+    {"", "select target alternate", "Mouse3", "clear selection", false, KeyMousePreset::Right},
     {"EDIT STICKS", "raise stake", "Num8", "raise by edit step"},
     {"", "lower stake", "Num2", "lower by edit step"},
     {"", "type height", "Num5", "type a height"},
     {"", "level colour", "Num*", "level the colour"},
-    {"", "grade road", "Num/", "ramp the road"},
+    {"", "grade road", "Num/", "ramp the road", true},
     {"", "move stake here", "Num4", "move to where I stand"},
-    {"", "snap to curve", "Num6", "snap onto a ring"},
-    {"", "snap to edge", "Ctrl+Num4", "snap onto road edge"},
+    {"", "snap to curve", "Num6", "snap onto a ring", true},
+    {"", "snap to edge", "Ctrl+Num4", "snap onto road edge", true},
     {"", "delete stake", "Ctrl+Num0", "delete the stick"},
     {"", "undo edit", "Ctrl+Z", "undo"},
     {"", "redo edit", "Ctrl+Y", "redo"},
@@ -2121,21 +2133,53 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "curve radius down", "Ctrl+Num2", "bend radius smaller"},
     {"", "curve bank up", "Ctrl+Num9", "bend bank +0.5 (0-100)"},
     {"", "curve bank down", "Ctrl+Num3", "bend bank -0.5 (0-100)"},
-    {"", "place curve sticks", "Ctrl+Num5", "sticks on every ring"},
+    {"", "place curve sticks", "Ctrl+Num5", "sticks on every ring", true},
     {"", "bake bank to pad", "Ctrl+Num6", "bake bank to a pad"},
-    {"", "loop road", "Ctrl+Num7", "loop road on / tidy"},
-    {"", "loop stick later", "Ctrl+Num1", "loop: swap with next"},
-    {"SHARE & MP", "export design", "Ctrl+E", "export / share file"},
-    {"", "import design", "Ctrl+J", "import shared design"},
-    {"", "group owners", "Ctrl+G", "group owners (MP)"},
+    {"", "loop road", "Ctrl+Num7", "loop road on / tidy", true},
+    {"", "loop stick later", "Ctrl+Num1", "loop: swap with next", true},
+    {"SHARE & MP", "export design", "Ctrl+E", "export / share file", true},
+    {"", "import design", "Ctrl+J", "import shared design", true},
+    {"", "group owners", "Ctrl+G", "group owners (MP)", true},
 };
+inline std::string KeyLabel(std::string binding, bool shift) {
+    if (binding.empty() || binding == "none") return "none";
+    if (shift && binding.find("Shift+") == std::string::npos) binding.insert(0, "Shift+");
+    return binding;
+}
 inline std::string ResolveKeySpec(const KeySpec& s, const MapInput& in) {
-    if (!s.setting) return s.defaultKey;
-    if (in.keyName) {
-        const std::string k = in.keyName(s.setting);
-        return k.empty() ? std::string("none") : k;
+    if (!s.setting) {
+        if (!strcmp(s.defaultKey,"Edit: Place stick / point")) return in.independent ? "Edit: Place point" : "Edit: Place stick";
+        return s.defaultKey;
     }
-    return s.defaultKey;
+    return KeyLabel(in.keyName ? in.keyName(s.setting) : std::string(s.defaultKey), s.shift);
+}
+
+// S&D points have their own editor and do not operate the game's stakes.
+inline bool ShowKeySpec(const KeySpec& spec, const MapInput& in) {
+    return (!in.independent || !spec.unavailableInProject) &&
+           (spec.mousePreset == KeyMousePreset::Any || spec.mousePreset == in.keyMouse);
+}
+inline const char* KeySpecAction(const KeySpec& spec, const MapInput& in) {
+    if (!in.independent) return spec.what;
+    if (!spec.setting) {
+        if (!strcmp(spec.defaultKey, "Left-drag / Middle-drag")) return "move point or pan / always pan";
+        if (!strcmp(spec.defaultKey, "Edit: Drag / Shift")) return "move point / snap to point or ring";
+        if (!strcmp(spec.defaultKey, "Edit: Delete / Ctrl+D")) return "delete point / cancel or deselect";
+        return spec.what;
+    }
+    if (!strcmp(spec.setting,"previous stake")) return "previous point";
+    if (!strcmp(spec.setting,"next stake")) return "next point";
+    if (!strcmp(spec.setting,"next colour")) return "next element";
+    if (!strcmp(spec.setting,"nearest stake")) return "nearest point";
+    if (!strcmp(spec.setting,"clear selection")) return "select no point";
+    if (!strcmp(spec.setting,"level colour")) return "level the element";
+    if (!strcmp(spec.setting,"delete stake")) return "delete the point";
+    return spec.what;
+}
+inline const char* KeySpecGroup(const char* group, const MapInput& in) {
+    if (in.independent && !strcmp(group,"EDIT STICKS")) return "EDIT POINTS";
+    if (in.independent && !strcmp(group,"STAKEOUT & PICKING")) return "POINTS & PICKING";
+    return group;
 }
 
 inline void DrawKeyReferenceRow(const KeySpec& spec, const MapInput& in) {
@@ -2158,7 +2202,7 @@ inline void DrawKeyReferenceRow(const KeySpec& spec, const MapInput& in) {
     if (inlineKey) ImGui::SameLine(0, 10 * k);
     {
         Font f(fLabel, kSmall);
-        ImGui::TextUnformatted(spec.what);
+        ImGui::TextUnformatted(KeySpecAction(spec, in));
     }
     ImGui::PopTextWrapPos();
 }
@@ -2167,7 +2211,7 @@ inline void DrawKeyReference(const MapInput& in) {
     using namespace paper;
     const float k = S();
     const float width = std::min(ImGui::GetContentRegionAvail().x, 880 * k);
-    const int columns = width >= 760 * k ? 2 : 1;
+    const int columns = width >= 860 * k ? 2 : 1;
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(14 * k, 0));
     ImGui::PushStyleColor(ImGuiCol_TableBorderLight, kRule);
     if (ImGui::BeginTable("##map_keys_table", columns,
@@ -2176,16 +2220,20 @@ inline void DrawKeyReference(const MapInput& in) {
                           ImVec2(width, 0))) {
         ImGui::TableNextColumn();
         bool firstGroup = true;
+        const char* group = nullptr;
         for (const auto& spec : kKeySpecs) {
-            if (columns == 2 && std::strcmp(spec.group, "EDIT STICKS") == 0) {
+            if (spec.group[0]) group = spec.group;
+            if (!ShowKeySpec(spec, in)) continue;
+            if (columns == 2 && group && std::strcmp(group, "EDIT STICKS") == 0) {
                 ImGui::TableNextColumn();
                 firstGroup = true;
             }
-            if (spec.group[0]) {
+            if (group) {
                 if (!firstGroup) Rule();
                 firstGroup = false;
                 Font f(fBlack, kCaps);
-                ImGui::TextUnformatted(spec.group);
+                ImGui::TextUnformatted(KeySpecGroup(group, in));
+                group = nullptr;
             }
             DrawKeyReferenceRow(spec, in);
         }
@@ -4248,6 +4296,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (paper::Button("Close##keys", ImVec2(cw, 0), false, kCaps, std::floor(24 * k))) st.keysOpen = false;
             ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, top.y + 26 * k) + 2 * k));
             BeginSlip("##keybinds", std::floor(260 * k));
+            if (in.independent) Note("S&D points selected. Game stake tools are hidden.");
             DrawKeyReference(in);
             Rule();
             Note("Numpad keys need Num Lock on. Change bindings in mod_configs\\survey_design.ini (set 'none' to unbind).");

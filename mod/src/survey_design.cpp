@@ -5699,14 +5699,28 @@ static void DrawWorld(uintptr_t site, size_t selected) {
 }
 
 // every key of the mod, as the player's settings have them now
-static constexpr float kKeysCardW = 520;
+static constexpr float kKeysCardW = 900;
+using RadialMouse = mapview::KeyMousePreset;
+static RadialMouse RadialPreset() {
+    return mapview::KeyMouse(stake::Lower(datadir::Trim(SettingStr("radial mouse"))));
+}
+static std::string KeyCardBinding(const char* name, const char* fixed, bool shift) {
+    char key[64] = "";
+    if (fixed) snprintf(key,sizeof key,"%s",fixed);
+    else if (name) ml->KeyName(MOD,name,key,sizeof key);
+    return mapview::KeyLabel(key, shift);
+}
 static void KeysCard(float x, float y) {
     using namespace paper;
     const float k = S();
     const float displayWidth = ImGui::GetIO().DisplaySize.x;
     const float width = std::min(kKeysCardW * k, std::max(1.f, displayWidth - 16 * k));
     x = std::clamp(x, 0.f, std::max(0.f, displayWidth - width));
-    static const struct { const char* group; const char* name; const char* what; bool shift = false; } rows[] = {
+    static const struct {
+        const char* group; const char* name; const char* what;
+        bool shift = false; const char* fixed = nullptr;
+        RadialMouse mousePreset = RadialMouse::Any;
+    } rows[] = {
         {"PANELS & VIEW", "show hud", "survey slip"}, {"", "show map", "map window"}, {"", "show keys", "this card"},
         {"", "show in world", "world overlay"}, {"", "show in world", "overlay depth", true},
         {"", "world detail", "world detail"}, {"", "volumes", "cut / fill"}, {"", "volumes", "cut / fill detail", true},
@@ -5714,8 +5728,12 @@ static void KeysCard(float x, float y) {
         {"STAKEOUT & PICKING", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"}, {"", "clear selection", "select no stake"},
         {"", "radial key", "select / hold for radial"},
-        {"", "select target", "5-button select"}, {"", "clear target", "5-button deselect"},
-        {"", "select target alternate", "3-button select"}, {"", "clear target alternate", "3-button deselect"},
+        {"", "select target", "5-button select", false, nullptr, RadialMouse::Five},
+        {"", "clear target", "5-button deselect", false, nullptr, RadialMouse::Five},
+        {"", "select target alternate", "3-button select", false, nullptr, RadialMouse::Three},
+        {"", "clear target alternate", "3-button deselect", false, nullptr, RadialMouse::Three},
+        {"", nullptr, "hold for radial", false, "Right mouse", RadialMouse::Right},
+        {"", "select target alternate", "clear selection", false, nullptr, RadialMouse::Right},
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
         {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap to a ring"},
@@ -5733,24 +5751,41 @@ static void KeysCard(float x, float y) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
         dl->PushClipRectFullScreen(); Paper(dl, wp, ImVec2(wp.x + ws.x, wp.y + ws.y)); dl->PopClipRect();
-        { Font f(fBlack, kSection); ImGui::TextUnformatted("KEYS"); }
-        ImGui::Columns(2, "##keys_cols", false);                  // two columns, so the card stays short
+        { Font f(fBlack, kSection); ImGui::TextUnformatted(g_independent ? "KEYS - S&D POINTS" : "KEYS"); }
+        mapview::MapInput keyInput; keyInput.independent = g_independent;
+        keyInput.keyMouse = RadialPreset();
+        ImGui::Columns(3, "##keys_cols", false);                  // short enough to fit without capturing input
+        const char* group = nullptr;
         for (const auto& r : rows) {
-            if (std::strcmp(r.group, "S&D (SOLO)") == 0) ImGui::NextColumn();
-            if (r.group[0]) { Rule(); Font f(fBlack, kCaps); ImGui::TextUnformatted(r.group); }
-            char key[64] = ""; ml->KeyName(MOD, r.name, key, sizeof key);
-            std::string binding = key[0] ? key : "none";
-            if (r.shift && key[0]) binding.insert(0, "Shift+");
+            if (r.group[0]) group = r.group;
+            const mapview::KeySpec* spec = nullptr;
+            if (r.name) for (const auto& candidate : mapview::kKeySpecs)
+                if (candidate.setting && !strcmp(candidate.setting,r.name) && candidate.mousePreset == r.mousePreset) { spec = &candidate; break; }
+            if ((r.mousePreset != RadialMouse::Any && r.mousePreset != keyInput.keyMouse) ||
+                (spec && !mapview::ShowKeySpec(*spec, keyInput))) continue;
+            if (group) {
+                if (!strcmp(group,"EDIT STICKS") || !strcmp(group,"S&D (SOLO)")) ImGui::NextColumn();
+                Rule(); Font f(fBlack, kCaps); ImGui::TextUnformatted(mapview::KeySpecGroup(group,keyInput));
+                group = nullptr;
+            }
+            std::string binding = KeyCardBinding(r.name,r.fixed,r.shift);
+            const bool bound = binding != "none";
             {
                 Font f(fMonoBold, kMono * 1.1f);
                 if (ImGui::CalcTextSize(binding.c_str()).x > ImGui::GetContentRegionAvail().x)
                     for (size_t pos = 0; (pos = binding.find('+', pos)) != std::string::npos; pos += 2)
                         binding.insert(pos + 1, " ");
             }
-            Row(dl, r.what, binding.c_str(), key[0] ? kInk : kMuted);
+            const char* action = r.what;
+            if (spec) {
+                const char* sourceAction = mapview::KeySpecAction(*spec,keyInput);
+                if (strcmp(sourceAction,spec->what)) action = sourceAction;
+            }
+            Row(dl, action, binding.c_str(), bound ? kInk : kMuted);
         }
         ImGui::Columns(1);
         Rule();
+        if (g_independent) SlipNote("S&D points selected. Game stake tools are hidden.");
         SlipNote("Map clicks select or place. Right-click cancels or opens a menu. Middle-drag pans, and middle-click finishes drawing. Close the map to switch sources. Hold a select key for the radial menu. Turn on Num Lock. Rebind in mod_configs\\survey_design.ini.");
     }
     ImGui::End();
@@ -6616,12 +6651,14 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         DtMap m{}; const bool rect = DtMapRect(site, &m);
         mapview::MapInput in;
         in.settings = SettingsSnapshot();
+        in.keyMouse = RadialPreset();
         in.originalVolumes = &g_vol.Result(); in.currentVolumes = &g_volCurrent.Result();
         in.volumesReady = g_volOn && g_vol.Done() && g_volCurrent.Done();
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
-        in.left = (h.corner & 1) ? 20.f : 18 + 270 + 12 + kKeysCardW + 20;   // slip + key card on the left: open past them
+        // Keep the usual first-open map position unless the wider reference is visible.
+        in.left = (h.corner & 1) ? 20.f : 18 + 270 + 12 + (g_keysCard ? kKeysCardW : 520) + 20;
         if (rect) { in.rect = true; in.rx0 = m.x0; in.rz0 = m.z0; in.rx1 = m.x1; in.rz1 = m.z1; }   // MOVE ALL stays on the map
         if (!g_independent) {
             SyncNames();
@@ -6961,7 +6998,6 @@ static bool g_fpWaitingForCentre = false;
 static bool g_fpPickColour = false;
 static bool g_fpClearLatch = false;
 static fpselect::Vec g_fpLastForward{0,0,0};
-enum class RadialMouse { Three, Five, Right };
 static RadialMouse g_fpMouse = RadialMouse::Three;
 
 static void ResetRadial() {
@@ -7372,8 +7408,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     if (probe.state) drawOverlay = false; // isolate the segment, with no ImGui copy over the vehicle
 #endif
     if (h.typing) h.on = true;                                   // the entry shows on the slip
-    const std::string radial = stake::Lower(datadir::Trim(SettingStr("radial mouse")));
-    const auto preset = radial == "5 button" ? RadialMouse::Five : radial == "right mouse" ? RadialMouse::Right : RadialMouse::Three;
+    const auto preset = RadialPreset();
     if (preset != g_fpMouse) { g_fpMouse = preset; ResetRadial(); }
     const bool keyboard = ml->KeyHeld(MOD, "radial key") != 0;
     const bool fpHeld = keyboard || RadialHeld();
@@ -7405,7 +7440,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     if (g_keysCard) {                                            // beside the slip, on the side away from its corner
         ImGuiIO& io2 = ImGui::GetIO(); const float k2 = paper::S();
         const float top2 = std::max(ml->NoticeBottom(), 60 * k2) + 12 * k2;
-        KeysCard((h.corner & 1) ? io2.DisplaySize.x - 18 * k2 - 270 * k2 - 12 * k2 - kKeysCardW * k2 : 18 * k2 + 270 * k2 + 12 * k2, top2);
+        KeysCard((h.corner & 1) ? io2.DisplaySize.x - (18 + 270 + 12 + kKeysCardW) * k2 : (18 + 270 + 12) * k2, top2);
     }
     if (!h.on) return;
     using namespace paper;

@@ -2908,9 +2908,11 @@ static void TestKeybindsPanel() {
         if (s.setting && strcmp(s.setting, "independent design") == 0) pointsSpec = &s;
         if (!s.setting && strcmp(s.defaultKey, "Shift+drag") == 0) boxSpec = &s;
     }
-    CHECK(boxSpec && strcmp(boxSpec->what, "box select from open ground (Ctrl adds)") == 0);
+    CHECK(boxSpec && strcmp(boxSpec->what, "box select (Ctrl adds)") == 0);
     CHECK(pointsSpec != nullptr);
     CHECK(radialSpec && mapview::ResolveKeySpec(*radialSpec, in) == "R");
+    CHECK(mapview::KeyLabel("Ctrl+Shift+T", true) == "Ctrl+Shift+T");
+    CHECK(mapview::KeyLabel("", true) == "none" && mapview::KeyLabel("none", true) == "none");
     if (pointsSpec) {
         CHECK(mapview::ResolveKeySpec(*pointsSpec, in) == "Ctrl+F6");
         CHECK(strcmp(pointsSpec->what, "switch design source (solo, map closed)") == 0);
@@ -2920,6 +2922,24 @@ static void TestKeybindsPanel() {
         custom.keyName = [](const char*) -> std::string { return ""; };
         CHECK(mapview::ResolveKeySpec(*pointsSpec, custom) == "none");
     }
+    mapview::MapInput project; project.independent = true;
+    const char* nativeOnly[] = {"grade road","snap to curve","snap to edge","place curve sticks", "loop road", "loop stick later", "export design", "import design", "group owners"};
+    for (const char* name : nativeOnly) {
+        const mapview::KeySpec* found = nullptr;
+        for (const auto& s : mapview::kKeySpecs) if (s.setting && !strcmp(s.setting,name)) found = &s;
+        CHECK(found && mapview::ShowKeySpec(*found,in) && !mapview::ShowKeySpec(*found,project));
+    }
+    for (const auto& s : mapview::kKeySpecs) {
+        if (!s.setting && !strcmp(s.defaultKey,"Ctrl+Shift+click")) CHECK(mapview::ShowKeySpec(s,in) && !mapview::ShowKeySpec(s,project));
+        if (s.setting && !strcmp(s.setting,"bake bank to pad")) CHECK(mapview::ShowKeySpec(s,project));
+        if (s.setting && !strcmp(s.setting,"next colour")) CHECK(!strcmp(mapview::KeySpecAction(s,project),"next element"));
+        if (s.setting && !strcmp(s.setting,"level colour")) CHECK(!strcmp(mapview::KeySpecAction(s,project),"level the element"));
+        if (!s.setting && !strcmp(s.defaultKey,"Edit: Place stick / point"))
+            CHECK(mapview::ResolveKeySpec(s,project)=="Edit: Place point" && mapview::ResolveKeySpec(s,in)=="Edit: Place stick");
+    }
+    CHECK(!strcmp(mapview::KeySpecGroup("EDIT STICKS",project),"EDIT POINTS"));
+    CHECK(!strcmp(mapview::KeySpecGroup("STAKEOUT & PICKING",project),"POINTS & PICKING"));
+    CHECK(!strcmp(mapview::KeySpecGroup("EDIT STICKS",in),"EDIT STICKS"));
     CHECK(typeSpec != nullptr && mapCtrl != nullptr && keysSpec != nullptr && trackSpec != nullptr);
     if (typeSpec && mapCtrl && keysSpec && trackSpec) {
         CHECK(mapview::ResolveKeySpec(*typeSpec, in) == "Num5");
@@ -2965,8 +2985,71 @@ static void TestKeybindsPanel() {
     CHECK(wide && wide->ColumnsCount == 2 && wide->OuterRect.GetWidth() <= 880 * paper::S());
     if (wide && wide->ColumnsCount == 2)
         CHECK(wide->Columns[1].WorkMinX - wide->Columns[0].WorkMaxX >= 24 * paper::S());
+    auto* middle = drawTable(ImVec2(850, 900));
+    CHECK(middle && middle->ColumnsCount == 1);
+    r.in.independent = true;
+    auto* projectWide = drawTable(ImVec2(2560, 1440));
+    CHECK(projectWide && projectWide->ColumnsCount == 2);
+    r.in.independent = false;
     auto* narrow = drawTable(ImVec2(660, 900));
     CHECK(narrow && narrow->ColumnsCount == 1 && narrow->OuterRect.GetWidth() < 660);
+
+    // Capture the table's rendered words, not just the availability helpers.
+    auto capture = [&](bool independent, mapview::KeyMousePreset preset = mapview::KeyMousePreset::Three) {
+        ImGui::GetIO().DisplaySize = ImVec2(1800,4000);
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(0,0)); ImGui::SetNextWindowSize(ImVec2(1200,3600));
+        ImGui::Begin("##keys_capture");
+        ImGui::LogToBuffer();
+        mapview::MapInput input; input.independent = independent; input.keyMouse = preset;
+        input.keyName = [](const char* name) -> std::string {
+            if (!strcmp(name,"select target")) return "F5";
+            if (!strcmp(name,"clear target")) return "F6";
+            if (!strcmp(name,"select target alternate")) return "F3";
+            if (!strcmp(name,"clear target alternate")) return "F4";
+            if (!strcmp(name,"undo edit")) return "F11";
+            if (!strcmp(name,"redo edit")) return "F12";
+            if (!strcmp(name,"volumes")) return "F2";
+            if (!strcmp(name,"show in world")) return "Alt+W";
+            return "X";
+        };
+        mapview::DrawKeyReference(input);
+        const std::string text = ImGui::GetCurrentContext()->LogBuffer.c_str();
+        ImGui::LogFinish(); ImGui::End(); ImGui::Render();
+        return text;
+    };
+    const auto nativeText = capture(false), projectText = capture(true);
+    CHECK(projectText.find("Shift+Alt+W") != std::string::npos && nativeText.find("Shift+Alt+W") != std::string::npos);
+    CHECK(nativeText.find("EDIT STICKS") != std::string::npos && nativeText.find("snap onto a ring") != std::string::npos);
+    CHECK(nativeText.find("SHARE & MP") != std::string::npos && nativeText.find("export / share file") != std::string::npos);
+    CHECK(projectText.find("EDIT POINTS") != std::string::npos && projectText.find("POINTS & PICKING") != std::string::npos);
+    CHECK(projectText.find("next element") != std::string::npos && projectText.find("bake bank to a pad") != std::string::npos);
+    CHECK(projectText.find("EDIT STICKS") == std::string::npos && projectText.find("snap onto a ring") == std::string::npos);
+    CHECK(projectText.find("SHARE & MP") == std::string::npos && projectText.find("export / share file") == std::string::npos);
+    CHECK(projectText.find("3-button select") != std::string::npos && projectText.find("F3") != std::string::npos && projectText.find("F4") != std::string::npos);
+    CHECK(projectText.find("5-button select") == std::string::npos && projectText.find("Right mouse") == std::string::npos);
+    const auto fiveText = capture(true,mapview::KeyMousePreset::Five);
+    CHECK(fiveText.find("5-button select") != std::string::npos && fiveText.find("F5") != std::string::npos && fiveText.find("F6") != std::string::npos);
+    CHECK(fiveText.find("3-button select") == std::string::npos && fiveText.find("Right mouse") == std::string::npos);
+    const auto rightText = capture(true,mapview::KeyMousePreset::Right);
+    CHECK(rightText.find("Right mouse") != std::string::npos && rightText.find("clear selection") != std::string::npos && rightText.find("F3") != std::string::npos);
+    CHECK(rightText.find("3-button select") == std::string::npos && rightText.find("5-button select") == std::string::npos);
+    CHECK(projectText.find("F11") != std::string::npos && projectText.find("F12") != std::string::npos && projectText.find("F2") != std::string::npos);
+
+    // The box action fits on one line in a normal two-column cell, across UI scales.
+    if (boxSpec) for (float scale : {1.f,1.25f,1.5f}) {
+        paper::g_k = scale;
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(10,10));
+        ImGui::SetNextWindowSize(ImVec2(440*scale,180*scale));
+        ImGui::Begin("##keys_box_row");
+        mapview::DrawKeyReferenceRow(*boxSpec, {});
+        float oneLine;
+        { paper::Font font(paper::fLabel,paper::kSmall); oneLine = ImGui::GetTextLineHeight(); }
+        CHECK(ImGui::GetItemRectSize().y <= oneLine + 1);
+        ImGui::End(); ImGui::Render();
+    }
+    paper::g_k = 1;
 
     // The action stays beside a short key and follows a long rebound key within the same row group.
     if (pointsSpec) {

@@ -9,15 +9,28 @@ static void IgnoreLog(const char*, const char*, ...) {}
 int main() {
     static int pressed = 0;
     static int volumeKeyReads = 0;
+    static std::vector<std::string> reads;
+    static std::string preset = "3 button";
     MLApi api{};
+    api.Setting = [](const char*, const char* name, char* out, int n) {
+        if (strcmp(name,"radial mouse")) return 0;
+        snprintf(out,n,"%s",preset.c_str()); return 1;
+    };
     api.KeyPressed = [](const char*, const char* name) {
         return std::strcmp(name, "volumes") == 0 ? std::exchange(pressed, 0) : 0;
     };
     api.KeyName = [](const char*, const char* name, char* out, int size) {
+        reads.push_back(name);
         if (std::strcmp(name, "volumes") == 0) {
             volumeKeyReads++;
-            snprintf(out, size, "Ctrl+B");
-        } else snprintf(out, size, "Ctrl+Num8");
+            snprintf(out, size, "Alt+V");
+        } else if (!strcmp(name,"undo edit")) snprintf(out,size,"F11");
+        else if (!strcmp(name,"redo edit")) snprintf(out,size,"F12");
+        else if (!strcmp(name,"select target alternate")) snprintf(out,size,"F3");
+        else if (!strcmp(name,"clear target alternate")) snprintf(out,size,"F4");
+        else if (!strcmp(name,"select target")) snprintf(out,size,"F5");
+        else if (!strcmp(name,"clear target")) snprintf(out,size,"F6");
+        else snprintf(out, size, "Ctrl+Num8");
         return 1;
     };
     api.Toast = [](const char*) {};
@@ -150,6 +163,48 @@ int main() {
         const auto* card = ImGui::FindWindowByName("##survey_design_keys");
         REQUIRE(card && card->Pos.x >= 0 && card->Pos.x + card->Size.x <= display.x);
     }
+
+    REQUIRE(KeyCardBinding("volumes",nullptr,false)=="Alt+V");
+    REQUIRE(KeyCardBinding("volumes",nullptr,true)=="Shift+Alt+V");
+    REQUIRE(KeyCardBinding("undo edit",nullptr,false)=="F11" && KeyCardBinding("redo edit",nullptr,false)=="F12");
+    REQUIRE(KeyCardBinding("select target alternate",nullptr,false)=="F3");
+    REQUIRE(KeyCardBinding(nullptr,"Right mouse",false)=="Right mouse");
+
+    // Both key references use the same source rules. Capture the names the
+    // actual HUD requests from the loader, including each on-foot preset.
+    for (bool project : {false,true}) for (const char* mouse : {"3 button", "5 button", "right mouse"}) {
+        preset = mouse; g_independent = project; io.DisplaySize = ImVec2(2560,1440);
+        reads.clear(); ImGui::NewFrame(); ImGui::LogToBuffer(); KeysCard(310,55);
+        const std::string labels = ImGui::GetCurrentContext()->LogBuffer.c_str();
+        ImGui::LogFinish(); ImGui::Render();
+        auto has = [&](const char* name) { return std::find(reads.begin(),reads.end(),name) != reads.end(); };
+        for (const char* name : {"grade road","snap to curve","snap to edge","place curve sticks", "loop road", "loop stick later", "export design", "import design", "group owners"})
+            REQUIRE(has(name) == !project);
+        REQUIRE(has("bake bank to pad") && has("undo edit") && has("redo edit") && has("volumes"));
+        REQUIRE(has("radial key"));
+        REQUIRE(has("select target") == (preset == "5 button") && has("clear target") == (preset == "5 button"));
+        REQUIRE(has("select target alternate") == (preset != "5 button"));
+        REQUIRE(has("clear target alternate") == (preset == "3 button"));
+        REQUIRE(labels.find(project ? "EDIT POINTS" : "EDIT STICKS") != std::string::npos);
+        REQUIRE(labels.find(project ? "POINTS & PICKING" : "STAKEOUT & PICKING") != std::string::npos);
+        REQUIRE((labels.find("SHARE & MP") != std::string::npos) == !project);
+    }
+    g_independent = false;
+    // The card is click-through, so all its content must fit without scrolling.
+    // Check both anchor sides, all presets and both sources at common UI scales.
+    for (const auto [display,scale] : {std::pair{ImVec2(1280,720),.667f},std::pair{ImVec2(1280,720),.85f},std::pair{ImVec2(1280,720),1.f},std::pair{ImVec2(2560,1440),1.333f},std::pair{ImVec2(660,900),1.f}}) {
+        paper::g_k=scale; io.DisplaySize=display;
+        for (bool project : {false,true}) for (const char* mouse : {"3 button","5 button","right mouse"}) for (bool right : {false,true}) {
+            preset=mouse; g_independent=project;
+            const float x=right ? display.x-(18+270+12+kKeysCardW)*scale : (18+270+12)*scale;
+            for (int i=0;i<3;++i) { ImGui::NewFrame(); KeysCard(x,72*scale); ImGui::Render(); }
+            const auto* card=ImGui::FindWindowByName("##survey_design_keys");
+            REQUIRE(card && (card->Flags & ImGuiWindowFlags_NoInputs) == ImGuiWindowFlags_NoInputs);
+            REQUIRE(card->Pos.x >= 0 && card->Pos.x+card->Size.x <= display.x+1);
+            REQUIRE(card->Pos.y + card->ContentSize.y + 20*scale <= display.y+1);
+        }
+    }
+    paper::g_k=1; g_independent=false;
 
     ImGui::DestroyContext();
     puts("Survey slip volumes and key card passed");
