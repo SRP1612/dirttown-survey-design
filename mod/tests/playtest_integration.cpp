@@ -242,6 +242,78 @@ static int TestPlantReadback() {
     g_undo.Clear(); g_redo.Clear(); g_live = false; g_liveSig = g_areas = g_stickSearchAt = 0; g_design = {};
     return 0;
 }
+static int TestDrawingRefusal() {
+    using E = mapview::MapEvent;
+    g_map.Reset(); g_design = {}; g_editor = {}; g_independent = true; g_saveSolo = false;
+    auto finish = [&](bool independent, bool start) {
+        g_map.events.clear();
+        if (start) {
+            mapview::PenStart(g_map,1);
+            g_map.pen.draft = {{0,0,10},{10,0,10},{20,0,10}};
+        }
+        mapview::MapInput in; in.design = &g_design; in.independent = independent;
+        mapview::PenIn input; input.enter = true;
+        mapview::PenUpdate(g_map,in,input);
+        return g_map.events.size() == 1 && g_map.events[0].kind == E::PlantMany;
+    };
+    REQUIRE(finish(true,true)); MapEdit(g_map.events[0]); // Project identity is not ready.
+    REQUIRE(g_editor.project.features.empty() && g_editor.undo.empty() && g_map.pen.kind == 1 && g_map.pen.draft.size() == 3);
+    mapview::PenExit(g_map);
+
+    alignas(8) unsigned char bytes[0x500]{};
+    auto* areas = reinterpret_cast<Area*>(bytes);
+    const float step = .02f, gap = .5f;
+    memcpy(bytes+0x42c,&step,sizeof step); memcpy(bytes+0x448,&gap,sizeof gap);
+    stake::Stick pool[8][16]{};
+    auto reset = [&]() {
+        for (int i=0; i<8; ++i) areas[i] = {1,1,uintptr_t(pool[i]),uintptr_t(pool[i]),uintptr_t(pool[i]+16)};
+        splitAreas = areas; g_areas = uintptr_t(areas); g_live = true; gfn::g_edit = FixtureSplitEdit;
+        g_independent = false; g_projectLog.clear(); g_design = {}; g_undo.Clear(); g_redo.Clear();
+        plantAttempts = splitCalls = splitSourcePlants = splitDestinationPlants = 0;
+        splitRefuseSourceAt = splitRefuseDestinationAt = refusePullAt = 0; splitRefuseSource = false;
+        plantFault = PlantFault::None; plantFaultAt = 0;
+        g_map.Reset();
+    };
+    reset();
+    g_live = false; REQUIRE(finish(false,true)); MapEdit(g_map.events[0]);
+    REQUIRE(g_map.pen.kind == 1 && g_map.pen.draft.size() == 3 && g_undo.Empty());
+    reset(); REQUIRE(finish(false,true));
+    const E cancelled = g_map.events[0];
+    mapview::PenExit(g_map); MapEdit(cancelled);
+    REQUIRE(areas[0].e == areas[0].b && g_undo.Empty() && plantAttempts == 0);
+    REQUIRE(finish(false,true));
+    const auto active = g_map.pendingPenId;
+    MapEdit(cancelled); // A late result must not consume or plant the newer drawing.
+    REQUIRE(g_map.pendingPenId == active && g_map.pendingPen && plantAttempts == 0);
+    mapview::PenExit(g_map);
+    reset(); splitRefuseSourceAt = 2;
+    g_redo.Push({Was{0,0,stake::Stick{0,0,10,10,0,1}}});
+    REQUIRE(finish(false,true)); MapEdit(g_map.events[0]);
+    REQUIRE(areas[0].e == areas[0].b && g_undo.Empty() && g_redo.Size() == 1 && g_map.pen.draft.size() == 3);
+    splitRefuseSourceAt = 0; splitCalls = splitSourcePlants = 0;
+    REQUIRE(finish(false,false)); MapEdit(g_map.events[0]);
+    REQUIRE(areas[0].e == uintptr_t(pool[0]+3) && g_undo.Size() == 1 && g_redo.Empty() && g_map.pen.kind == 0 && !g_map.pendingPen);
+
+    reset(); splitRefuseSourceAt = 2; refusePullAt = 4;
+    g_redo.Push({Was{0,0,stake::Stick{0,0,10,10,0,1}}});
+    REQUIRE(finish(false,true)); MapEdit(g_map.events[0]);
+    REQUIRE(areas[0].e == uintptr_t(pool[0]+1) && g_undo.Empty() && g_redo.Empty() && g_map.pen.kind == 0 && !g_map.pendingPen);
+    REQUIRE(strstr(g_hud.msg,"could not be taken back") != nullptr);
+
+    reset(); plantFault = PlantFault::TargetArea; plantFaultAt = 2;
+    g_redo.Push({Was{0,0,stake::Stick{0,0,10,10,0,1}}});
+    REQUIRE(finish(false,true)); MapEdit(g_map.events[0]);
+    REQUIRE(g_undo.Size() == 1 && g_redo.Empty() && g_map.pen.kind == 0 && !g_map.pendingPen);
+    REQUIRE(strstr(g_hud.msg,"unknown ID") != nullptr && plantAttempts == 2);
+    areas[0].mode = 1; Undo();
+    REQUIRE(areas[0].e == uintptr_t(pool[0]+1) && pool[0][0].id == 2);
+
+    mapview::LeaveEdit(g_map); plantFault = PlantFault::None; plantFaultAt = 0;
+    gfn::g_edit = nullptr; splitAreas = nullptr; g_undo.Clear(); g_redo.Clear();
+    g_live = false; g_areas = g_liveSig = 0; g_design = {};
+    return 0;
+}
+
 static int TestImportSafety() {
     alignas(8) unsigned char bytes[0x500]{};
     auto* areas = reinterpret_cast<Area*>(bytes);
@@ -620,6 +692,7 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(TestSplitSafety(fixtureRoot) == 0);
     REQUIRE(TestImportSafety() == 0);
     REQUIRE(TestPlantReadback() == 0);
+    REQUIRE(TestDrawingRefusal() == 0);
     Area areas[8]{};
     for (auto& a : areas) a.next = 1;
     stake::Stick sticks[] = {{0,0,0,0,0,1}, {1,0,3,3,0,2}, {2,0,6,6,0,3}, {3,0,3,3,0,4}};

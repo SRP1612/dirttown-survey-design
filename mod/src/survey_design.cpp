@@ -6030,29 +6030,30 @@ static void ToGround(const std::vector<selection::StickRef>& refs, const std::ve
 }
 // the map's NEW ROAD / NEW PAD: every point of a drawn feature, planted as ONE undo step (one undo pulls them all, redo
 // plants them back). Checked first, as the game would refuse them one by one: the colour not locked and a pad / road as
-// drawn, 256 sticks a colour, the game's 0.5 m gap from every stick and between the new ones. A refusal plants nothing.
-static void PlantMany(const mapview::MapEvent& e) {
-    if (!CanEdit()) return;
-    if (!g_live || !gfn::g_edit) { Say("New %s: needs live sticks and the game's stick edit", e.road ? "road" : "pad"); return; }
+// drawn, 256 sticks a colour, the game's 0.5 m gap from every stick and between the new ones. Roll back refusals where possible.
+enum class PlantManyResult { Applied, Refused, Partial };
+static PlantManyResult PlantMany(const mapview::MapEvent& e) {
+    if (!CanEdit()) return PlantManyResult::Refused;
+    if (!g_live || !gfn::g_edit) { Say("New %s: needs live sticks and the game's stick edit", e.road ? "road" : "pad"); return PlantManyResult::Refused; }
     const int area = e.area;
-    if (area < 0 || area > 7 || e.pts.empty() || e.pts.size() > size_t(dtools::kMaxSticks)) { Say("New %s: nothing to plant (%zu points)", e.road ? "road" : "pad", e.pts.size()); return; }
+    if (area < 0 || area > 7 || e.pts.empty() || e.pts.size() > size_t(dtools::kMaxSticks)) { Say("New %s: nothing to plant (%zu points)", e.road ? "road" : "pad", e.pts.size()); return PlantManyResult::Refused; }
     const char* col = stake::kStickCol[area];
-    if ((g_lockedColours >> area) & 1) { Say("%s is locked: unlock it to draw into it", col); return; }
+    if ((g_lockedColours >> area) & 1) { Say("%s is locked: unlock it to draw into it", col); return PlantManyResult::Refused; }
     const int mode = ModeOf(area);                            // 0 pad, 1 road, -1 empty (or unknown)
     const int have = StickCount(area);
     const bool fresh = have == 0;
-    if (!fresh && mode >= 0 && mode != (e.road ? 1 : 0)) { Say("%s is a %s: a %s cannot go in it", col, mode ? "road" : "pad", e.road ? "road" : "pad"); return; }
-    if (!fresh && !e.road) { Say("%s already has sticks: a new pad needs an empty colour", col); return; }
+    if (!fresh && mode >= 0 && mode != (e.road ? 1 : 0)) { Say("%s is a %s: a %s cannot go in it", col, mode ? "road" : "pad", e.road ? "road" : "pad"); return PlantManyResult::Refused; }
+    if (!fresh && !e.road) { Say("%s already has sticks: a new pad needs an empty colour", col); return PlantManyResult::Refused; }
     const std::string cap = dtools::CapacityWhy(size_t(have), e.pts.size(), 0);
-    if (!cap.empty()) { Say("%s: %s (%zu more would not fit)", col, cap.c_str(), e.pts.size()); return; }
+    if (!cap.empty()) { Say("%s: %s (%zu more would not fit)", col, cap.c_str(), e.pts.size()); return PlantManyResult::Refused; }
     const auto others = OtherSticks(-1, 0);
     const double mg = MinGap();
     std::vector<dtools::PlantPoint> before;
     for (size_t i = 0; i < e.pts.size(); i++) {
         const dtools::PlantPoint& q = e.pts[i];
-        if (!std::isfinite(q.x) || !std::isfinite(q.z) || !std::isfinite(q.y)) { Say("New %s refused: point %zu has no height", col, i + 1); return; }
+        if (!std::isfinite(q.x) || !std::isfinite(q.z) || !std::isfinite(q.y)) { Say("New %s refused: point %zu has no height", col, i + 1); return PlantManyResult::Refused; }
         const std::string why = dtools::SpacingWhy(others, before, mg, q.x, q.z);
-        if (!why.empty()) { Say("New %s refused, point %zu: %s", col, i + 1, why.c_str()); return; }
+        if (!why.empty()) { Say("New %s refused, point %zu: %s", col, i + 1, why.c_str()); return PlantManyResult::Refused; }
         before.push_back(q);
     }
     const std::string label = !e.name.empty() && e.name.size() <= 64 ? e.name : dtools::PlantLabel(area, e.road, e.pts.size(), !fresh);
@@ -6066,7 +6067,7 @@ static void PlantMany(const mapview::MapEvent& e) {
         if (result == PlantResult::Refused) break;
         if (result == PlantResult::Untracked) {
             PushUndo(std::move(added), label);
-            WarnUntracked(e.road ? "New road" : "New pad", area); return;
+            WarnUntracked(e.road ? "New road" : "New pad", area); return PlantManyResult::Partial;
         }
         added.push_back(w);
         if (fresh && planted == 0) {                          // a colour's first stick: pad or road as drawn
@@ -6081,13 +6082,14 @@ static void PlantMany(const mapview::MapEvent& e) {
             gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = added[i].old.id;
             if (!gfn::Edit(g_areas, op)) { stuckN++; if (stuckN <= 3) { if (!stuck.empty()) stuck += ", "; stuck += std::string(col) + " #" + std::to_string(added[i].old.id); } }
         }
-        if (stuckN) Say("New %s refused at point %zu; %zu point(s) could not be taken back: %s%s. Pull them by hand", col, planted + 1, stuckN, stuck.c_str(), stuckN > 3 ? " and more" : "");
+        if (stuckN) { g_redo.Clear(); Say("New %s refused at point %zu; %zu point(s) could not be taken back: %s%s. Pull them by hand", col, planted + 1, stuckN, stuck.c_str(), stuckN > 3 ? " and more" : ""); }
         else Say("New %s refused: the game would not take point %zu (too close to a stick, or off the map)%s", col, planted + 1, planted ? "; the others were taken back" : "");
-        return;
+        return stuckN ? PlantManyResult::Partial : PlantManyResult::Refused;
     }
     g_pickArea = area; g_pickId = added.back().old.id;
     PushUndo(std::move(added), label);                        // one step: one undo pulls the whole feature
     Say("%s: %zu sticks planted%s%s (Ctrl+Z undoes the whole %s)", label.c_str(), planted, e.value.empty() ? "" : ", ", e.value == "insert" ? "inserted" : e.value.c_str(), e.road ? "road" : "pad");
+    return PlantManyResult::Applied;
 }
 // delete a batch: one undo step puts them all back
 static void DeleteMany(const std::vector<selection::StickRef>& refs) {
@@ -6154,6 +6156,13 @@ static void ApplySetting(const std::string& name, const std::string& value) {
 }
 // the map's EDIT mode: drag a stick to move it, right-click to add one (selected stick's colour), DELETE to pull one
 static void MapEdit(const mapview::MapEvent& e, bool have = false, const double* pos = nullptr) {
+    // A cancelled or replaced drawing must not plant an old queued finish.
+    if (e.kind == mapview::MapEvent::PlantMany && e.penFinish &&
+        (!g_map.pendingPen || e.penFinish != g_map.pendingPenId)) return;
+    struct PenCompletion {
+        uint64_t id; bool retry = true;
+        ~PenCompletion() { mapview::PenFinishResult(g_map, id, retry); }
+    } penCompletion{e.kind == mapview::MapEvent::PlantMany ? e.penFinish : 0};
     if (g_independent) {
         using E = mapview::MapEvent;
         // Only view and selection actions are shared. New edit tools fail closed.
@@ -6163,7 +6172,7 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         case E::ToggleWorldDepth: case E::CycleWorldDetail: case E::AreaSurvey: case E::ToggleVolumes:
         case E::ToggleHud: case E::Vehicle: case E::World: case E::Folder: case E::Setting:
             break;
-        default: ProjectEdit(e); return;
+        default: penCompletion.retry = !ProjectEdit(e); return;
         }
     }
     if (e.kind == mapview::MapEvent::Select) { g_stake = e.stake; return; }
@@ -6453,7 +6462,7 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
     case mapview::MapEvent::ToGround: ToGround(e.refs, e.ys); return;
     case mapview::MapEvent::DeleteMany: DeleteMany(e.refs); return;
     case mapview::MapEvent::RampApply: ApplyRamp(); return;
-    case mapview::MapEvent::PlantMany: PlantMany(e); return;
+    case mapview::MapEvent::PlantMany: penCompletion.retry = PlantMany(e) == PlantManyResult::Refused; return;
     case mapview::MapEvent::SetGradeRadius:
     case mapview::MapEvent::SetGrade: case mapview::MapEvent::AutoGrade: {
         if (!CanEdit()) return;

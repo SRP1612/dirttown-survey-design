@@ -5,6 +5,7 @@
 #include "design_names.h"
 #include "independent.h"
 #include <unordered_map>
+#include <optional>
 // mapview.h - the survey_design mod's MAP WINDOW: a plan view on the loader's paper with existing-ground contours,
 // the design (pads, roads, its own contours and cut / fill tint), road alignments, the sticks and the player.
 // Header only: ImGui + paper.h + stakeout.h + align.h + contours.h. It touches nothing of the game itself: ground
@@ -339,6 +340,7 @@ struct MapEvent {
     // thread (locks, 256 sticks, the gap) before anything is planted.
     std::vector<dtools::PlantPoint> pts;
     uint32_t elementId = 0; // Stable rename or pad target even if a slot is reused.
+    uint64_t penFinish = 0; // Matches the drawing awaiting this placement's result.
 };
 
 // a stick held in edit mode; found again each frame by feature name, id and place, as the design may be rebuilt
@@ -643,6 +645,8 @@ struct MapState {
     std::vector<StickRef> multi;                         // the multiple selection (two or more sticks; fewer: the single selection rules)
     BoxDrag box;
     Pen pen;                                             // NEW ROAD / NEW PAD
+    std::optional<Pen> pendingPen;
+    uint64_t penSequence = 0, pendingPenId = 0;
     StickRef ctx; ImVec2 ctxAt{0, 0};                    // the right-click menu's stick, and where it opened
     StickRef connectFrom;                                // Issue #30: two-click manual stick-to-stick connect
     ImVec2 panelOffset{0, 0};                            // movable Properties panel offset from default right dock
@@ -680,7 +684,7 @@ struct MapState {
         previous.clear(); next.clear(); lastZoom = -1; panning = focus = false;
         placed = false; follow = true; cardRect = {}; settleFrames = 0; cacheKeyValid = false;
         drag = StickDrag(); all = AllDrag(); clearAllArm = false; profileDragging = false; bankResize = 0; events.clear();
-        ramp::Clear(ramp); multi.clear(); box = BoxDrag(); ctx = StickRef(); delArm = 0; panelRect = {}; typingRect = {}; pen = Pen();
+        ramp::Clear(ramp); multi.clear(); box = BoxDrag(); ctx = StickRef(); delArm = 0; panelRect = {}; typingRect = {}; pen = Pen(); pendingPen.reset(); pendingPenId = 0;
         legend.clear(); legendBounds = {}; legendPage = 0; elementSearch[0] = 0;
         mapHide = 0; colMenu = -1; colRename = false;        // hidden colours belong to the old site's design
         legendTotal = 0; lastFootH = 0; lastBottomBarH = 0; selHeightInput[0] = 0;
@@ -2194,7 +2198,7 @@ inline void DrawKeyReference(const MapInput& in) {
 // closing the map leaves EDIT mode: nothing held, nothing armed, MOVE ALL off
 inline void LeaveEdit(MapState& st) {
     st.edit = false; st.moveAll = false; st.placeStick = false; st.connectFrom = {}; st.drag = StickDrag(); st.all = AllDrag(); st.box = BoxDrag();
-    st.clearArm = -1; st.clearAllArm = false; st.delArm = 0; st.pen = Pen(); st.focus = false;
+    st.clearArm = -1; st.clearAllArm = false; st.delArm = 0; st.pen = Pen(); st.pendingPen.reset(); st.pendingPenId = 0; st.focus = false;
 }
 
 // full screen on / off: on keeps the window's place to go back to; off puts it back there next frame
@@ -2273,13 +2277,20 @@ inline double NormalizeAngleDeg(double deg) {
 }
 // the tool off; what the player set (snap, grid, pad mode ...) stays for the next feature
 inline void PenEnd(Pen& p) { p.kind = 0; p.target = {}; p.draft.clear(); p.haveSeen = p.atClick = false; p.locks = dtools::Locks(); p.lockSel = -1; p.pick.Reset(); p.reqFinish = p.reqBack = p.reqReverse = p.reqLevel = false; p.reqOffset = 0; }
-inline void PenExit(MapState& st) {
+inline void PenExit(MapState& st, bool keepPending = false) {
+    if (!keepPending) { st.pendingPen.reset(); st.pendingPenId = 0; }
     const bool restore = st.pen.returnToEdit;
     st.pen.returnToEdit = false;
     PenEnd(st.pen);
     if (restore) st.edit = true;
 }
+inline void PenFinishResult(MapState& st, uint64_t id, bool retry) {
+    if (!id || id != st.pendingPenId || !st.pendingPen) return;
+    if (retry) { st.pen = std::move(*st.pendingPen); st.edit = false; }
+    st.pendingPen.reset(); st.pendingPenId = 0;
+}
 inline void PenStart(MapState& st, int kind) {
+    st.pendingPen.reset(); st.pendingPenId = 0;
     if (st.pen.kind == kind) { PenExit(st); return; }                     // the button again: off (land back in the mode it started in)
     const bool wasEdit = st.edit || st.pen.returnToEdit;
     st.edit = false; st.moveAll = false; st.placeStick = false; st.connectFrom = {}; st.drag = StickDrag(); st.all = AllDrag(); st.box = BoxDrag();
@@ -2376,10 +2387,18 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
         e.designAt = [&d, &in](double x, double z, double* y) { std::string on; return stake::Elevation(d, x, z, in.roadHalf, y, &on); };
         return e;
     };
-    auto emit = [&](int a, bool rd, std::vector<PlantPoint> pts, const std::string& label, const std::string& desc) {
+    auto emit = [&](int a, bool rd, std::vector<PlantPoint> pts, const std::string& label, const std::string& desc, bool rectangle = false) {
         MapEvent e{MapEvent::PlantMany}; e.area = a; e.road = rd; e.pts = std::move(pts); e.name = label; e.value = desc;
+        st.pendingPen = pen;
+        if (rectangle && st.pendingPen->draft.size() == 2) {
+            st.pendingPen->draft.pop_back(); // Re-click the opposite corner after a refusal.
+            st.pendingPen->atClick = st.pendingPen->haveSeen = false;
+            st.pendingPen->pick.Reset();
+        }
+        if (!++st.penSequence) ++st.penSequence;
+        e.penFinish = st.pendingPenId = st.penSequence;
         st.events.push_back(std::move(e));
-        PenExit(st);
+        PenExit(st, true);
     };
     auto finish = [&]() {
         if (area < 0) { PenNote(pen, pen.colourWhy, pi.now); return; }
@@ -2408,7 +2427,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
             if (b.ok) { snprintf(t, sizeof t, "%s pad, %.0f m2", PadModeName(PadMode(pen.padMode)), b.area); desc = t; }
         }
         if (!b.ok) { PenNote(pen, b.why, pi.now); return; }
-        emit(area, road, b.pts, PlantLabel(area, road, b.pts.size(), extend, in.independent), desc);
+        emit(area, road, b.pts, PlantLabel(area, road, b.pts.size(), extend, in.independent), desc, !road && !pen.freeform);
     };
 
     // ---- the toolbar's requests

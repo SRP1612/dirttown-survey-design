@@ -1786,6 +1786,18 @@ static void TestPenPad() {
     CHECK(e && Near(e->pts[0].x, 5, 0.3) && Near(e->pts[2].x, 15, 0.3) && Near(e->pts[0].z, 8, 0.3) && Near(e->pts[2].z, 12, 0.3));
     CHECK(e && Near(e->pts[0].y, 5.5, 0.05) && Near(e->pts[1].y, e->pts[0].y) && Near(e->pts[3].y, e->pts[0].y));
     CHECK(r.st.pen.kind == 0 && r.st.pen.draft.empty());
+    if (e) {
+        const auto id = e->penFinish;
+        mapview::PenFinishResult(r.st,id+1,true); // An unrelated result cannot consume the draft.
+        CHECK(r.st.pendingPen && r.st.pen.kind == 0);
+        mapview::PenFinishResult(r.st,id,true);
+        CHECK(r.st.pen.kind == 2 && r.st.pen.draft.size() == 1 && Near(r.st.pen.draft[0].x,5,.3));
+        r.Clear(); r.Move(r.Px(15,12)); r.Frame(40); r.Click(0,r.Px(15,12));
+        const auto* retry = Planted(r);
+        CHECK(retry && retry->pts.size() == 4 && retry->penFinish != id);
+        if (retry) mapview::PenFinishResult(r.st,retry->penFinish,false);
+        CHECK(r.st.pen.kind == 0 && !r.st.pendingPen);
+    }
     // sloped: 10 % rising east
     }
     {
@@ -1815,6 +1827,10 @@ static void TestPenPad() {
     f.Press(ImGuiKey_Enter);
     const MapEvent* e = Planted(f);
     CHECK(e && e->pts.size() == 3 && e->name == "New Yellow pad (3)" && !e->road);
+    if (e) mapview::PenFinishResult(f.st,e->penFinish,true);
+    CHECK(f.st.pen.kind == 2 && f.st.pen.freeform && f.st.pen.draft.size() == 3);
+    mapview::PenExit(f.st);
+    CHECK(!f.st.pendingPen && f.st.pen.kind == 0);
     // a rectangle with two corners on the same spot is refused with a reason, nothing planted
     }
     {
@@ -2010,6 +2026,29 @@ static void TestNativeRoadPreview() {
     CHECK(!mapview::AutoRoad(pen,r.in));
 }
 
+static void TestPenPendingLifecycle() {
+    Rig r; r.d = {}; r.in.independent = true;
+    auto finish = [&] {
+        r.st.events.clear(); mapview::PenStart(r.st,1);
+        r.st.pen.draft = {{0,0,10},{10,0,10},{20,0,10}};
+        mapview::PenIn input; input.enter = true;
+        mapview::PenUpdate(r.st,r.in,input);
+        return r.st.events.empty() ? MapEvent{} : r.st.events.back();
+    };
+    auto event = finish();
+    independent::Editor editor; independent::Options options; independent::Ref selected; std::string error;
+    CHECK(event.penFinish && !editor.Apply(independent::Design(editor.project),event,selected,options,20,
+        [](const independent::Project&, std::string& why) { why = "disk full"; return false; },error));
+    CHECK(error == "disk full" && editor.project.features.empty() && editor.undo.empty());
+    mapview::PenFinishResult(r.st,event.penFinish,true);
+    CHECK(r.st.pen.kind == 1 && r.st.pen.draft.size() == 3);
+    mapview::PenExit(r.st);
+    event = finish(); mapview::LeaveEdit(r.st); mapview::PenFinishResult(r.st,event.penFinish,true);
+    CHECK(r.st.pen.kind == 0 && !r.st.pendingPen);
+    event = finish(); r.st.Reset(); mapview::PenFinishResult(r.st,event.penFinish,true);
+    CHECK(r.st.pen.kind == 0 && !r.st.pendingPen);
+}
+
 static void TestPenRoad() {
     // A parallel snap can be off the mouse by a few centimetres. After accepting
     // it the next preview is Free, so its invalid "next" leg is not length zero.
@@ -2058,6 +2097,10 @@ static void TestPenRoad() {
     CHECK(e && r.Count(MapEvent::PlantMany) == 1 && e->area == 2 && e->road && e->pts.size() == 3 && e->name == "New Yellow road (3)");
     CHECK(e && Near(e->pts[1].x, 15, 0.3) && Near(e->pts[1].z, 11, 0.3) && Near(e->pts[1].y, 5 + 0.1 * e->pts[1].x, 0.05));
     CHECK(r.st.pen.kind == 0);
+    if (e) mapview::PenFinishResult(r.st,e->penFinish,true);
+    CHECK(r.st.pen.kind == 1 && r.st.pen.draft.size() == 3);
+    mapview::LeaveEdit(r.st);
+    CHECK(r.st.pen.kind == 0 && !r.st.pendingPen);
     // double-click on the last point finishes (without a fourth point)
     }
     {
@@ -3398,7 +3441,7 @@ int main() {
     TestDmNames(); TestDmRename(); TestDmSelectAll(); TestDmZoom(); TestDmHide(); TestDmWorldLock(); 
     TestUndoRedo();
     TestRampPreview();
-    TestIndependentPages(); TestIndependentOverlap(); TestIndependentSnaps(); TestPenPad(); TestNativeRoadPreview(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
+    TestIndependentPages(); TestIndependentOverlap(); TestIndependentSnaps(); TestPenPad(); TestNativeRoadPreview(); TestPenPendingLifecycle(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
     TestLoopRoad();
     TestMapWindow(); TestLegendFold(); TestStatusBar();
     TestDashClip(); TestShareSteps(); TestOpacity(); TestBankResizeAndSurveyPanel(); TestEditNoneAndCancel(); TestManualHeightDisplay(); TestKeysCardLayer(); TestSourceSelector(); TestKeybindsPanel();
