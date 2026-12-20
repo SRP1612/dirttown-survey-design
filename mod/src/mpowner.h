@@ -176,8 +176,9 @@ inline bool WriteText(const std::string& path, const std::string& text) {
     FILE* f = _wfopen(t.c_str(), L"wb");
     if (!f) return false;
     const bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
-    fclose(f);
-    return ok && MoveFileExW(t.c_str(), w.c_str(), MOVEFILE_REPLACE_EXISTING);
+    if (fclose(f) == 0 && ok && MoveFileExW(t.c_str(), w.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+    DeleteFileW(t.c_str());
+    return false;
 }
 // the host's own file; a guest: the newest *_owners.txt in its import folder (the host's copy)
 inline void Load() {
@@ -207,7 +208,7 @@ inline void Load() {
     }
     if (g_host || !g_online) Publish();
 }
-inline void Save() {
+inline bool Save() {
     Publish();
     if (g_file.empty() && g_paths.file) g_file = g_paths.file();
     const std::string text = owners::Serialise(g_table);
@@ -216,6 +217,7 @@ inline void Save() {
     const bool b = !sh.empty() && WriteText(sh, text);
     if (!a) g_ml->Log(g_mod, "group owners: could not write %s", g_file.c_str());
     else g_ml->Log(g_mod, "group owners: saved %s%s%s", g_file.c_str(), b ? ", guests' copy " : "", b ? sh.c_str() : "");
+    return a; // the save's own file, independently of the guests' copy
 }
 // legend text for the map: a group's owners when the table is on and the group is not open to everyone
 inline const char* Legend(int i) {

@@ -808,8 +808,8 @@ static align::Tie FindTie(size_t self, const stake::P& at, double hx, double hz,
     }
     return best;
 }
-static void SaveLoops();
-static void SaveRoadPaths();
+static void SaveLoops(const std::string& scratch = {});
+static void SaveRoadPaths(const std::string& scratch = {});
 static bool FindAnchorInDesign(int area, size_t self, uint32_t anchorId, size_t* fiOut, size_t* piOut) {
     if (!anchorId) return false;
     for (size_t j = 0; j < g_design.f.size(); j++) {
@@ -1222,7 +1222,7 @@ static int g_pickArea = -1; static uint32_t g_pickId = 0;   // a stick to keep s
 static double g_e0 = 0, g_n0 = 0; static float g_spacing = 0.5f; static int g_radiusIdx = 2;
 // ------------------------------------------------------------------ cut / fill volumes of the design (volumes.h)
 static std::vector<stretches::Stretch> g_stretches; static bool g_stretchesDirty = true;
-static void SaveStretches();
+static void SaveStretches(const std::string& scratch = {});
 static mapview::MapState g_map; static bool g_mapOpen = false, g_mapFree = false;
 // the map window's place, full screen and the folded legend, kept in <output folder>\map_window.txt (map_window.h);
 // read once, before the map is first drawn; written when they change, never mid-drag. One file per PC, guests too.
@@ -1453,8 +1453,8 @@ static void PushUndo(undo::Step s, const std::string& label) {
 }
 static void PushUndoV(undo::Step s, const char* verb) { const std::string l = undo::Describe(verb, s); PushUndo(std::move(s), l); }
 static int StickCount(int area);
-static void SaveRadii();
-static void SaveBank();
+static void SaveRadii(const std::string& scratch = {});
+static void SaveBank(const std::string& scratch = {});
 static Was Removed(int area, int idx, const stake::Stick& old, int road = -1) {
     Was w{area, idx, old, false, true, road};
     stake::P q{}; q.id = old.id;
@@ -2118,8 +2118,9 @@ static void ClearAllSticks() {
     if (g_clearOps.empty()) { if (!skipped) Say("Clear all: no sticks"); return; }
     g_clearBusy = true;
 }
+static bool NativeSlotReady();
 static void StepClearAll() {
-    if (!g_clearBusy) return;
+    if (!g_clearBusy || !NativeSlotReady()) return;
     if (!g_live || !gfn::g_edit || !g_areas) { EndClearAll(true); return; }
     for (int n = 0; n < 64 && g_clearAt < g_clearOps.size(); n++, g_clearAt++) {
         const ClearOp& o = g_clearOps[g_clearAt];
@@ -2249,14 +2250,35 @@ static void StartIoWorker(saveio::Queue& q) {
     saveio::Work(q, ExecIo);                                 // no thread: write here, the old way
     if (self) FreeLibrary(self);
 }
+static std::string SaveLeaf(const std::string& path) {
+    const size_t k = path.find_last_of("\\/");
+    return k == std::string::npos ? path : path.substr(k + 1);
+}
 static void Submit(saveio::Queue& q, saveio::Job j) {
     if (g_asyncIo.load()) { if (q.Push(std::move(j))) StartIoWorker(q); return; }
     std::string err;
-    if (!ExecIo(j, &err)) { ml->Log(MOD, "write failed: %s: %s", j.path.c_str(), err.c_str()); }
+    if (!ExecIo(j, &err)) {
+        ml->Log(MOD, "write failed: %s: %s", j.path.c_str(), err.c_str());
+        // An edit's success toast can still follow in this frame.
+        if (&q == &g_saveQ) SayLater("Could not save %s: %s", SaveLeaf(j.path).c_str(), err.c_str());
+    }
 }
-static void PutFile(const std::string& file, std::string data, bool crlf) {
+static void PutFile(const std::string& file, std::string data, bool crlf, const std::string& scratch = {}) {
     saveio::Job j; j.kind = saveio::Kind::Write; j.path = file; j.data = std::move(data); j.carryCrLf = crlf;
-    Submit(g_saveQ, std::move(j));
+    if (scratch.empty() || scratch == file) { Submit(g_saveQ, std::move(j)); return; }
+    // A first save retires only its own successfully committed companion.
+    // Task is a queue barrier: a later game writing the same scratch path
+    // cannot run before this cleanup or coalesce away the earlier write.
+    saveio::Job move; move.kind = saveio::Kind::Task; move.path = file;
+    move.run = [write = std::move(j), scratch](std::string* err) {
+        if (!ExecIo(write, err)) return false;
+        saveio::Job cleanup; cleanup.kind = saveio::Kind::Delete; cleanup.path = scratch;
+        std::string why;
+        if (!ExecIo(cleanup, &why))
+            SayLater("Saved %s. Could not remove the unnamed copy: %s", SaveLeaf(write.path).c_str(), why.c_str());
+        return true; // never retry a committed write because cleanup failed
+    };
+    Submit(g_saveQ, std::move(move));
 }
 static void RemoveFile(const std::string& file) {
     if (file.empty()) return;
@@ -2273,10 +2295,8 @@ static void FlushSaves(const char* why) {
 static void ReportIoFailures() {
     for (saveio::Queue* q : {&g_saveQ, &g_bigQ}) {
         for (const saveio::Failure& f : q->TakeFailures()) {
-            const size_t k = f.path.find_last_of("\\/");
-            const std::string leaf = k == std::string::npos ? f.path : f.path.substr(k + 1);
             ml->Log(MOD, "save I/O failed: %s: %s", f.path.c_str(), f.error.c_str());
-            Say("Could not save %s: %s", leaf.c_str(), f.error.c_str());
+            Say("Could not save %s: %s", SaveLeaf(f.path).c_str(), f.error.c_str());
         }
     }
 }
@@ -2448,19 +2468,19 @@ static void ResetRadii() {
     g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0;
     SyncNames();
 }
-static void SaveRadii() {
+static void SaveRadii(const std::string& scratch) {
     session::Timer timer{session::costs.io};
     if (g_radiiFile.empty() || Guest()) return;               // the site is not known yet: held until it is; a guest
                                                               // writes none (the host's design, 6.6A)
     std::string data; char b[64];                             // the folders (a new install has none yet) are made by the writer
     for (auto& kv : g_radius) { snprintf(b, sizeof b, "%llu %.17g\n", (unsigned long long)kv.first, kv.second); data += b; }
-    PutFile(g_radiiFile, std::move(data), true);
+    PutFile(g_radiiFile, std::move(data), true, scratch);
 }
-static void SaveLocks() {
+static void SaveLocks(const std::string& scratch = {}) {
     session::Timer timer{session::costs.io};
     if (Guest()) return;
     const std::string file = SaveFile("_locks.txt"); if (file.empty()) return;
-    PutFile(file, colour_locks::Serialize(g_lockedColours), false);
+    PutFile(file, colour_locks::Serialize(g_lockedColours), false, scratch);
 }
 static void LoadLocks() {
     session::Timer timer{session::costs.io};
@@ -2492,11 +2512,11 @@ static void SaveMapWindow() {
     PutFile(MapWindowFile(), map_window::Serialize(s), false);
     g_mapWinSaved = s;
 }
-static void SaveStretches() {
+static void SaveStretches(const std::string& scratch) {
     session::Timer timer{session::costs.io};
     if (Guest()) return;
     const std::string file = SaveFile("_ramps.txt"); if (file.empty()) return;
-    PutFile(file, stretches::Serialize(g_stretches), false);
+    PutFile(file, stretches::Serialize(g_stretches), false, scratch);
 }
 static void LoadStretches() {
     session::Timer timer{session::costs.io};
@@ -2511,7 +2531,7 @@ static std::string BankFile(const std::string& radiiFile) {
     if (radiiFile.size() < r.size() || radiiFile.compare(radiiFile.size() - r.size(), r.size(), r) != 0) return std::string();
     return radiiFile.substr(0, radiiFile.size() - r.size()) + "_curve_bank.txt";
 }
-static void SaveBank() {
+static void SaveBank(const std::string& scratch) {
     session::Timer timer{session::costs.io};
     if (Guest()) return;                                      // a guest writes none (6.6A), as SaveRadii
     const std::string file = BankFile(g_radiiFile);
@@ -2526,7 +2546,7 @@ static void SaveBank() {
         snprintf(b, sizeof b, "width %d %u %u %.17g\n", area, from, to, width);
         data += b;
     }
-    PutFile(file, std::move(data), true);
+    PutFile(file, std::move(data), true, scratch);
 }
 static void ReadBank(const std::string& radiiFrom) {          // the banks beside the radii file read (if any)
     const std::string file = BankFile(radiiFrom);
@@ -2551,22 +2571,22 @@ static void ReadBank(const std::string& radiiFrom) {          // the banks besid
 }
 // Loop roads (loop.h) go beside the radii too, in <save>_loops.txt ("area id id ..." lines): per save, as the ids are.
 static std::string LoopsFile(const std::string& radiiFile) { return loop::FileBeside(radiiFile); }
-static void SaveLoops() {
+static void SaveLoops(const std::string& scratch) {
     session::Timer timer{session::costs.io};
     if (Guest()) return;                                      // a guest writes none (W6-1), as SaveRadii / SaveLocks
     const std::string file = LoopsFile(g_radiiFile);
     if (file.empty()) return;                                 // the site is not known yet: held until it is
     if (!g_loops.Any() && !Exists(file)) return;
-    PutFile(file, loop::Write(g_loops), true);
+    PutFile(file, loop::Write(g_loops), true, scratch);
 }
 static std::string RoadPathsFile(const std::string& radiiFile) { return roadpath::FileBeside(radiiFile); }
-static void SaveRoadPaths() {
+static void SaveRoadPaths(const std::string& scratch) {
     session::Timer timer{session::costs.io};
     if (Guest()) return;
     const std::string file = RoadPathsFile(g_radiiFile);
     if (file.empty()) return;
     if (!g_roadPaths.Any() && !Exists(file)) return;
-    PutFile(file, roadpath::Write(g_roadPaths), true);
+    PutFile(file, roadpath::Write(g_roadPaths), true, scratch);
 }
 static void ReadRoadPaths(const std::string& radiiFrom) {
     const std::string file = RoadPathsFile(radiiFrom);
@@ -2685,7 +2705,10 @@ static bool HoldLoad(bool busy, ULONGLONG now) {
 // Carry the in-memory settings, without dereferencing old game pointers.
 static void CarrySave(const std::string& save, bool leaving) {
     const bool fresh = g_atSave.empty();                  // a new game's first save: move its files, not copy
-    const std::string was = g_radiiFile, ownWas = SaveFile("_owners.txt"), rampsWas = SaveFile("_ramps.txt"), locksWas = SaveFile("_locks.txt");
+    const auto scratchRadii = fresh ? g_radiiFile : std::string{};
+    const auto scratchRamps = fresh ? SaveFile("_ramps.txt") : std::string{};
+    const auto scratchLocks = fresh ? SaveFile("_locks.txt") : std::string{};
+    const auto ownWas = SaveFile("_owners.txt");
     // An unopened project still belongs to the loaded slot. An intervening
     // Save As collision must never become the source for the next copy.
     const auto previous = g_saveSolo && !g_projectLoaded ? g_dormantSource : g_atSave;
@@ -2702,18 +2725,20 @@ static void CarrySave(const std::string& save, bool leaving) {
     }
     const std::string ownNew = SaveFile("_owners.txt");
     if (!leaving) PruneBends(bendkeys::kAbsent, "the game saved");
-    if (!g_radius.empty() || Exists(g_radiiFile) || Exists(persave::Legacy(SitesDir(), g_atSite, "_curve_radii.txt"))) SaveRadii();   // so it is never seeded
+    if (!g_radius.empty() || Exists(g_radiiFile) || Exists(persave::Legacy(SitesDir(), g_atSite, "_curve_radii.txt")))
+        SaveRadii(scratchRadii);                          // so it is never seeded
     if (!g_bankE.empty() || !g_gradeM.empty() || !g_gradeRadiusM.empty() || !g_roadWidths.empty() ||
-        Exists(BankFile(g_radiiFile))) SaveBank();
-    SaveStretches();
-    SaveLocks();
-    SaveLoops();                                          // and the loop roads (none now: an old file there is emptied)
-    SaveRoadPaths();
-    if (mpown::g_file == ownWas) { mpown::g_file = ownNew; mpown::Save(); }   // the table in use, and the guests' copy
-    else if (Exists(ownWas)) CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE);
-    if (fresh && was != g_radiiFile) {                    // clean only the unnamed slot's sidecars after the first save
-        if (!Guest()) { RemoveFile(locksWas); RemoveFile(rampsWas); RemoveFile(was); RemoveFile(BankFile(was)); RemoveFile(LoopsFile(was)); RemoveFile(RoadPathsFile(was)); }
-        DeleteFileW(W(ownWas).c_str());
+        Exists(BankFile(g_radiiFile))) SaveBank(BankFile(scratchRadii));
+    SaveStretches(scratchRamps);
+    SaveLocks(scratchLocks);
+    SaveLoops(LoopsFile(scratchRadii));                  // and the loop roads (none now: an old file there is emptied)
+    SaveRoadPaths(RoadPathsFile(scratchRadii));
+    if (mpown::g_file == ownWas || Exists(ownWas)) {
+        bool saved;
+        if (mpown::g_file == ownWas) { mpown::g_file = ownNew; saved = mpown::Save(); }
+        else saved = CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE) != FALSE;
+        if (!saved) SayLater("Could not save %s. Check the output folder.", SaveLeaf(ownNew).c_str());
+        else if (fresh && ownWas != ownNew) DeleteFileW(W(ownWas).c_str());
     }
     ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", save.c_str(), g_radius.size(), g_radiiFile.c_str());
     FlushSaves("the game saved");                         // the files of the save are on disk with it
@@ -2844,9 +2869,14 @@ static bool PrepareProjectMutation() {
 
 // Guard player actions before they change live marks or companion metadata.
 // Load, Save As and teardown already own their target and call the writers directly.
-static bool PrepareNativeMutation() {
+// Recheck once per pending batch, too. An incomplete line pauses it until
+// the next frame. A real load lets the ordinary poll reset the old batch.
+static bool NativeSlotReady() {
     if (g_projectLog.empty() || (!g_saveSolo && !SoloSession())) return true;
-    if (g_saveSolo && FollowSave(true)) return true;
+    return g_saveSolo && FollowSave(true);
+}
+static bool PrepareNativeMutation() {
+    if (NativeSlotReady()) return true;
     Say("Waiting for the game to identify this save. Try again when the save is ready.");
     return false;
 }
@@ -3330,7 +3360,7 @@ static void StartImport() {
 }
 // a batch a frame; stops (keeping what is planted, undoable) when the sticks stop being live or the site changes
 static void StepImport() {
-    if (!g_importBusy) return;
+    if (!g_importBusy || !NativeSlotReady()) return;
     if (!g_live || !gfn::g_edit || !g_areas) { EndImport(true); return; }
     for (int n = 0; n < 64 && g_impAt < g_impOps.size(); n++, g_impAt++) {
         const ImpOp& o = g_impOps[g_impAt];
@@ -3551,11 +3581,11 @@ static void ImportPick(size_t i) {                         // PLANT on the map's
 // reads or writes this file (its names last the session).
 static design_names::Names g_names;
 static std::string g_namesSite, g_namesSave;              // the site and save g_names were read for ("" = not known)
-static void SaveNames() {
+static void SaveNames(const std::string& scratch = {}) {
     if (Guest()) return;
     const std::string file = SaveFile("_names.txt"); if (file.empty()) return;   // the site not known yet: held until it is
     session::Timer timer{session::costs.io};
-    if (design_names::Any(g_names) || Exists(file)) PutFile(file, design_names::Serialize(g_names), false);
+    if (design_names::Any(g_names) || Exists(file)) PutFile(file, design_names::Serialize(g_names), false, scratch);
 }
 static void SyncNames(bool wrote) {
     if (g_namesSite == g_atSite && g_namesSave == g_atSave) return;
@@ -3568,8 +3598,7 @@ static void SyncNames(bool wrote) {
     case design_names::kStay: return;
     case design_names::kClear: g_names = design_names::Names(); return;
     case design_names::kCarry:
-        SaveNames();
-        if (fresh && !Guest() && !was.empty() && was != SaveFile("_names.txt")) RemoveFile(was);
+        SaveNames(fresh ? was : std::string{});
         return;
     case design_names::kLoad: case design_names::kHeld: {
         design_names::Names held; if (act == design_names::kHeld) held = g_names;

@@ -247,6 +247,109 @@ static void SaveAsCases() {
     Check(g_names[0] == "New yard" && g_lockedColours == 1 && HasBank(4, 84),
           "the literal unsaved slot reloads its names, locks and bank");
 }
+static void FirstSaveFailures(bool async) {
+    Load("");
+    Check(g_bankE.empty() && !design_names::Any(g_names), "new game ignores retained scratch files");
+    g_radius[Key(2)] = 18.125;
+    g_bankE[Key(4)] = 84;
+    g_roadWidths[bank::RoadWidthKey(0, 1, 2)] = 8;
+    g_lockedColours = 0x42;
+    g_names[0] = "Unsaved lane";
+    g_loops.on[0] = true; g_loops.ids[0] = {1, 2, 3, 4};
+    roadpath::SeedFromOrder(g_roadPaths.col[1], {3, 1, 2});
+    g_stretches = {{0, 1, 2, 0, "Ramp", false, {{1, 0, 0, 8}, {2, 20, 0, 8}}}};
+    SaveRadii(); SaveBank(); SaveLocks(); SaveNames(); SaveLoops(); SaveRoadPaths(); SaveStretches();
+    const std::string slot = async ? "blockedasync" : "blockedsync";
+    const auto bank = File(slot, "_curve_bank.txt"), names = File(slot, "_names.txt");
+    PutFile(bank, "older target", false);
+    // A local owners table can be open in solo or just copied on Save As.
+    const auto ownersFrom = File("", "_owners.txt"), ownersTo = File(slot, "_owners.txt");
+    const auto table = owners::Serialise(mpown::g_table);
+    mpown::g_ml = ml; mpown::g_file = async ? std::string{} : ownersFrom;
+    PutFile(ownersFrom, table, false); PutFile(ownersTo, "older owners", false);
+    // Deny the final replace of an existing file and the creation of another
+    // file's temporary. File existence alone is not evidence of a commit.
+    auto hold = [](const std::string& path, DWORD creation) {
+        HANDLE h = CreateFileW(W(path).c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ,
+                               nullptr, creation, FILE_ATTRIBUTE_NORMAL, nullptr);
+        Check(h != INVALID_HANDLE_VALUE, "acquire simulated write conflict");
+        return h;
+    };
+    const auto blocked = hold(bank, OPEN_EXISTING), busy = hold(names + ".tmp", CREATE_NEW);
+    const auto ownership = hold(ownersTo, OPEN_EXISTING);
+    std::map<std::string, std::string> scratch;
+    for (auto suffix : {"_curve_radii.txt", "_curve_bank.txt", "_locks.txt", "_names.txt",
+                        "_loops.txt", "_road_paths.txt", "_ramps.txt"}) {
+        scratch[suffix] = Read(File("", suffix));
+        Check(!scratch[suffix].empty(), "unnamed companion exists");
+    }
+    g_hud.msg[0] = 0;
+    g_asyncIo = async;
+    SaveAs(slot);
+    Check(g_saveQ.Flush(5000), "first save queue drained");
+    Say("Edit applied"); // immediate edit feedback must not hide a save failure
+    SayPending(); ReportIoFailures();
+    g_asyncIo = false;
+    if (blocked != INVALID_HANDLE_VALUE) CloseHandle(blocked);
+    if (busy != INVALID_HANDLE_VALUE) CloseHandle(busy);
+    if (ownership != INVALID_HANDLE_VALUE) CloseHandle(ownership);
+    Check(strstr(g_hud.msg, "Could not save") != nullptr, "failed first save warns the player");
+    Check(Read(ownersFrom) == table && Read(ownersTo) == "older owners" && !Exists(ownersTo + ".tmp"),
+          "failed owner save leaves local source and destination intact");
+    Check(Read(bank) == "older target" && !Exists(bank + ".tmp") && !Exists(names),
+          "an unsuccessful commit leaves the old or missing destination untouched");
+    for (const auto& [suffix, bytes] : scratch) {
+        const auto from = File("", suffix.c_str()), to = File(slot, suffix.c_str());
+        if (to == bank || to == names)
+            Check(Read(from) == bytes, "failed first save keeps exact unnamed bytes");
+        else
+            Check(!Exists(from) && Read(to) == bytes, "only committed companions retire their scratch files");
+    }
+    SaveAs(slot + "retry");
+    Check(Read(SaveFile("_curve_bank.txt")) == scratch.at("_curve_bank.txt") &&
+          Read(SaveFile("_names.txt")) == scratch.at("_names.txt") && Read(bank) == "older target",
+          "another Save As can rescue the in-memory names and widths without touching the first target");
+    // A normal named failure must also be visible, without an owner warning to mask it.
+    const auto target = SaveFile("_names.txt");
+    const auto editing = hold(target, OPEN_EXISTING);
+    g_asyncIo = async;
+    g_names[0] = "Later edit"; SaveNames();
+    Check(g_saveQ.Flush(5000), "blocked ordinary write queue drained");
+    g_asyncIo = false;
+    Say("Name updated");
+    SayPending(); ReportIoFailures();
+    if (editing != INVALID_HANDLE_VALUE) CloseHandle(editing);
+    Check(strstr(g_hud.msg, "Could not save") && strstr(g_hud.msg, "_names.txt") &&
+          !strstr(g_hud.msg, root.c_str()) && Read(target) == scratch.at("_names.txt"),
+          "ordinary save failure is visible after success feedback and keeps the previous file");
+    Load("");
+    mpown::g_file = async ? std::string{} : ownersFrom;
+    SaveAs(slot + "owners");
+    Check(!Exists(ownersFrom) && Read(SaveFile("_owners.txt")) == table,
+          "confirmed owner save retires its unnamed file");
+    mpown::g_file.clear(); mpown::g_ml = nullptr;
+}
+static void DelayedFirstSave() {
+    Load("");
+    const auto from = SaveFile("_names.txt"), to = File("queued", "_names.txt");
+    // Hold the worker until two unnamed games have used the same path. A
+    // slow folder can outlast both the save flush and the bounded load wait.
+    saveio::Job gate; gate.kind = saveio::Kind::Task; gate.run = [](std::string*) { return true; };
+    Check(g_saveQ.Push(std::move(gate)), "fixture owns the idle writer");
+    g_asyncIo = true;
+    g_names[0] = "First game"; SaveNames();
+    const auto first = design_names::Serialize(g_names);
+    g_atSave = "queued"; SyncNames(true);
+    PutFile(from, "names-v1\n0 Later game\n", false);
+    bool ordered = false;
+    saveio::Work(g_saveQ, [&](const saveio::Job& j, std::string* error) {
+        if (j.path == to) ordered = Read(from) == first;
+        return ExecIo(j, error);
+    });
+    g_asyncIo = false;
+    Check(ordered && g_saveQ.TakeFailures().empty() && Read(to) == first &&
+          Read(from) == "names-v1\n0 Later game\n", "late cleanup cannot retire the next game's unnamed file");
+}
 static void OrderedWrites() {
     auto append = [](const std::string& lines) {
         std::ofstream(W(g_logPath), std::ios::binary | std::ios::app) << lines;
@@ -527,6 +630,9 @@ int wmain(int argc, wchar_t** argv) {
 #else
     SourceIsolation();
     SaveAsCases();
+    FirstSaveFailures(false);
+    FirstSaveFailures(true);
+    DelayedFirstSave();
     OrderedWrites();
     LeavingCases();
     PreviewUpgrade();

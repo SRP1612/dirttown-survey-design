@@ -693,8 +693,12 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(TestImportSafety() == 0);
     REQUIRE(TestPlantReadback() == 0);
     REQUIRE(TestDrawingRefusal() == 0);
-    Area areas[8]{};
-    for (auto& a : areas) a.next = 1;
+    // The live readers also consult the step and gap beyond the eight areas.
+    alignas(8) unsigned char storage[0x500]{};
+    auto* areas = reinterpret_cast<Area*>(storage);
+    const float heightStep = .02f, minGap = .5f;
+    memcpy(storage+0x42c, &heightStep, sizeof heightStep); memcpy(storage+0x448, &minGap, sizeof minGap);
+    for (int a = 0; a < 8; ++a) areas[a].next = 1;
     stake::Stick sticks[] = {{0,0,0,0,0,1}, {1,0,3,3,0,2}, {2,0,6,6,0,3}, {3,0,3,3,0,4}};
     areas[0] = {1, 5, uintptr_t(sticks), uintptr_t(sticks + 4), uintptr_t(sticks + 4)};
     g_areas = uintptr_t(areas);
@@ -1301,6 +1305,53 @@ int wmain(int argc, wchar_t** argv) {
         printf("%s %s\n", ok ? "PASS" : "FAIL", description);
         if (!ok) ++sessionRegressions;
     };
+    // A native batch spans frames. The next save can reuse the same array
+    // address, colours and stick IDs inside the normal two-second poll window.
+    for (bool importing : {false, true}) for (bool reload : {true, false}) {
+        load(importing ? "batchimport" : "batchclear");
+        std::array<stake::Stick, 80> batch{};
+        auto fill = [&](int offset) {
+            for (int i = 0; i < 80; ++i) batch[i] = {float(offset+10*i),0,10,10,0,uint32_t(i+1)};
+            for (int a = 0; a < 8; ++a) areas[a] = {1, 1, 0, 0, 0};
+            const auto end = uintptr_t(batch.data()+batch.size());
+            areas[0] = {1, 81, uintptr_t(batch.data()), end, end};
+            splitAreas = areas; g_areas = uintptr_t(areas); gfn::g_edit = FixtureSplitEdit;
+            g_fromSticks = g_live = true; splitCalls = 0;
+            return LiveSticks(&g_design, &g_liveSig) && g_design.Stakes() == 80;
+        };
+        REQUIRE(fill(0));
+        if (importing) {
+            g_imp = {}; g_imp.sticks = {{0,true,2000,0,8},{0,true,2010,0,8}};
+            REQUIRE(PrepareNativeMutation());
+            StartImport(); StepImport();
+        } else {
+            MapEdit(mapview::MapEvent{mapview::MapEvent::ClearAll}); StepClearAll();
+        }
+        REQUIRE((importing ? g_importBusy : g_clearBusy) && splitCalls == 64 && StickCount(0) == 16);
+        if (reload) {
+            append("save: loaded from x/saves/batchother.save\nsite 'Sample' loaded in 2 ms\n");
+            REQUIRE(fill(4000));
+            const auto before = batch;
+            REQUIRE(FollowSave()); // the ordinary poll is still cached
+            StepImport(); StepClearAll();
+            sessionCheck(!splitCalls && StickCount(0) == 80 && !memcmp(batch.data(), before.data(), sizeof batch),
+                         importing ? "pending import cannot edit another save" : "pending clear cannot edit another save");
+            g_followAt = 0;
+            REQUIRE(FollowSave() && g_atSave == "batchother");
+            REQUIRE(!g_clearBusy && !g_importBusy && g_undo.Empty() && g_redo.Empty());
+        } else {
+            append("save: wrote x/saves/batchcopy.save at tick 45");
+            StepImport(); StepClearAll();
+            sessionCheck((importing ? g_importBusy : g_clearBusy) && splitCalls == 64 && StickCount(0) == 16,
+                         importing ? "partial line pauses import" : "partial line pauses clear");
+            append("\n");
+            StepImport(); StepClearAll();
+            sessionCheck(g_atSave == "batchcopy" && !g_clearBusy && !g_importBusy && g_undo.Size() == 1 &&
+                         StickCount(0) == (importing ? 2 : 0),
+                         importing ? "same-load Save As resumes import" : "same-load Save As resumes clear");
+        }
+        gfn::g_edit = nullptr; splitAreas = nullptr; g_areas = 0; g_live = false; g_imp = {};
+    }
     load("first", true);
     REQUIRE(g_saveSolo && g_restorePoints && !g_independent);
     const auto firstSource = W(SaveFile(project_draft::SourceSuffix));
