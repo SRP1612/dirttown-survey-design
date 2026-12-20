@@ -729,6 +729,16 @@ def build_html(md_text: str) -> str:
   .callout-tip .callout-title {{ color: #047857; }}
   .callout p:last-child, .callout ul:last-child {{ margin-bottom: 0; }}
 
+  @media screen {{
+    .picture-set {{ display: grid; gap: 10px; margin: 18px 0 22px;
+      grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr)); }}
+    .picture-set .cad-figure {{ margin: 0; }}
+    .fig-link {{ display: block; cursor: zoom-in; }}
+    .picture-set .fig-link::after {{ content: "⤢"; position: absolute; right: 4px; bottom: 4px;
+      background: #2a2018; color: white; padding: 1px 7px; border-radius: 3px; }}
+    .picture-set .fig-link {{ position: relative; }}
+  }}
+
   /* Lightbox */
   .lightbox {{
     max-width: none; max-height: none; width: 100%; height: 100%; border: 0;
@@ -739,12 +749,15 @@ def build_html(md_text: str) -> str:
     align-items: center;
     justify-content: center;
     flex-direction: column;
-    padding: 24px;
+    padding: 12px;
     cursor: zoom-out;
   }}
   .lightbox[open] {{ display: flex; }}
+  .picture-tools {{ display: flex; align-items: center; gap: 10px; color: white;
+    flex-wrap: wrap; justify-content: center; cursor: auto; margin-bottom: 10px; }}
+  .picture-tools a {{ color: white; }}
   .lightbox button {{ color: white; background: transparent; border: 1px solid var(--ink-light);
-    border-radius: 4px; font: inherit; padding: 6px 12px; cursor: pointer; margin-bottom: 12px; }}
+    border-radius: 4px; font: inherit; padding: 6px 12px; cursor: pointer; }}
   html:has(.lightbox[open]) {{ overflow: hidden; }}
   .lightbox img {{
     max-width: 94vw;
@@ -753,6 +766,7 @@ def build_html(md_text: str) -> str:
     border-radius: 4px;
   }}
   .lightbox-cap {{
+    overflow: auto; max-width: 90ch;
     color: #e4dccf;
     margin-top: 12px;
     font-size: 13.5px;
@@ -792,7 +806,17 @@ def build_html(md_text: str) -> str:
     @page {{ @bottom-center {{ content: "Survey and Design  ·  {MOD_VERSION}     /     " counter(page); font: 9pt Arial; color: #5b5248; }} }}
     .paper {{ max-width: none; border: none; box-shadow: none; border-radius: 0; }}
     .cover {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; padding: 24px 28px; }}
-    .content {{ padding: 18px 4px; }}
+    .content {{ padding: 10px 4px; }}
+    /* The printed introduction already names both builds. Keep the exercise together. */
+    .cover .spec-strip, .cover-sub {{ display: none; }}
+    .cover h1 {{ margin-bottom: 0; }}
+    #check-the-point-mode, #quick-start-with-the-radial-menu {{ margin-top: 12px; }}
+    #connect-four-pads {{ break-before: page; }}
+    #connect-four-pads + p + .picture-set {{
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+    }}
+    #connect-four-pads + p + .picture-set figure {{ margin: 0; }}
+    #connect-four-pads + p + .picture-set figure:last-child {{ grid-column: 1 / -1; }}
     /* The chapter already starts a page; a preceding rule can orphan itself. */
     hr.section-rule:has(+ h2.chapter-heading) {{ display: none; }}
     /* Image lightbox links have no PDF purpose and otherwise embed local paths. */
@@ -840,10 +864,11 @@ def build_html(md_text: str) -> str:
         <div class="cover-eyebrow">Dirt Town &nbsp; / &nbsp; Player guide</div>
         <h1>Survey and Design — Guide</h1>
         <p class="cover-sub">
-          New in 1.0 — switch between Game stakes and S&amp;D points to plan a haul road without moving a single wooden stake.
+          Plan a road, set a pad height and check the work after each pass.
         </p>
         <nav class="guide-links" aria-label="Start here">
           <a href="#1-installation--first-launch">Install</a>
+          <a href="#check-the-point-mode">Point modes</a>
           <a href="#quick-start-with-the-radial-menu">Radial quick start</a>
           <a href="#2-quick-start-your-first-level-pad-in-5-minutes">Your first pad</a>
           <a href="#choose-a-design-source">Compare layouts</a>
@@ -855,7 +880,7 @@ def build_html(md_text: str) -> str:
         <div class="spec-strip">
           <div class="spec-cell"><span>Mod Version</span><strong>{MOD_VERSION}</strong></div>
           <div class="spec-cell"><span>Game Build</span><strong>Dirt Town 0.2.0 (8bc760ee0dcf)</strong></div>
-          <div class="spec-cell"><span>Mod Loader by veilednet</span><strong>Complete builds on 4.0.6 · Plugin uses yours</strong></div>
+          <div class="spec-cell"><span>Editions</span><strong>Standalone · Complete with Mod Loader</strong></div>
         </div>
       </header>
       <div class="content">
@@ -866,28 +891,49 @@ def build_html(md_text: str) -> str:
 </div>
 
 <dialog class="lightbox" id="lightbox" aria-label="Guide illustration" aria-describedby="lbCap">
-  <button autofocus type="button">Close picture</button>
+  <div class="picture-tools">
+    <button type="button" data-back aria-label="Previous picture">←</button>
+    <span data-position></span>
+    <button type="button" data-forward aria-label="Next picture">→</button>
+    <a id="lbOriginal" target="_blank" rel="noopener">Original</a>
+    <button autofocus type="button" id="lbClose">Close</button>
+  </div>
   <img id="lbImg" alt="">
-  <div class="lightbox-cap" id="lbCap"></div>
+  <div class="lightbox-cap" id="lbCap" aria-live="polite"></div>
 </dialog>
 
+<script src="pictures.js"></script>
 <script>
   const lightbox = document.getElementById('lightbox');
-  lightbox.addEventListener('click', () => lightbox.close());
+  document.getElementById('lbClose').onclick = () => lightbox.close();
+  lightbox.onclick = e => {{
+    if (e.target === lightbox || e.target.id === 'lbImg') lightbox.close();
+  }};
   document.getElementById('tocFilter').addEventListener('input', function (e) {{
     var q = e.target.value.trim().toLowerCase();
     document.querySelectorAll('#tocNav a').forEach(function (a) {{
       a.style.display = (!q || a.textContent.toLowerCase().includes(q)) ? 'block' : 'none';
     }});
   }});
-  document.querySelectorAll('.fig-link').forEach(function (el) {{
-    el.addEventListener('click', function (e) {{
-      if (!lightbox.showModal || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      document.getElementById('lbImg').src = el.getAttribute('href');
-      document.getElementById('lbCap').textContent = 'FIG. ' + el.dataset.fig.padStart(2, '0') + ' — ' + el.dataset.caption;
-      lightbox.showModal();
-    }});
+  // Consecutive stills form a set. Print keeps every figure visible.
+  const isStill = el => el?.matches('figure') && el.querySelector('.fig-link');
+  document.querySelectorAll('.fig-link').forEach(link => {{
+    const first = link.closest('figure');
+    if (first.closest('.picture-set') || !isStill(first.nextElementSibling)) return;
+    const set = document.createElement('div');
+    set.className = 'picture-set';
+    first.before(set);
+    while (isStill(set.nextElementSibling)) {{
+      set.append(set.nextElementSibling);
+    }}
+  }});
+  bindPictures(lightbox, '.fig-link', link => link.closest('.picture-set') || link, link => {{
+    const img = document.getElementById('lbImg');
+    img.src = link.href;
+    img.alt = link.dataset.caption;
+    document.getElementById('lbOriginal').href = link.href;
+    document.getElementById('lbCap').textContent =
+      'FIG. ' + link.dataset.fig.padStart(2, '0') + ' — ' + img.alt;
   }});
 </script>
 </body>

@@ -2,43 +2,41 @@
 
 > **Development preview.** Survey and Design (version `1.0.0.0`) for Dirt Town `0.2.0` public build `8bc760ee0dcf`. Some pictures show older controls. Older builds cannot start this preview.
 
-[Install S&D Complete](#sd-complete) · [Other editions](#install-steps) · [Back up before upgrading](#upgrade-from-0933) · [Recover a project](#recover-a-project)
+[Standalone or Complete?](#what-you-need) · [Install](#install-steps) · [Upgrade](#upgrade-from-0933) · [Recovery](#recover-a-project)
+
+> [!WARNING]
+> **Old save? Test a copy first.** Dirt Town can autosave wooden stake edits. S&D writes its projects separately. Restoring the game save alone can leave a newer road on older terrain. [Back up both](#upgrade-from-0933).
+
+### Check the point mode
+
+Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check the highlighted **Design source** on the map or survey slip (**Ctrl+U**).
+
+- **Game stakes** changes real stakes. Use it for Hold Grade or multiplayer.
+- **S&D points (experimental, solo only)** starts blank and saves separately.
+
+**Ctrl+F6** switches layouts without copying points. Switch back to see your stakes. [Compare modes](#choose-a-design-source)
 
 ### Quick start with the radial menu
 
-Load a solo site, get out of your machine and **stow Grade Sticks**. The equipped game tool always edits wooden stakes. Check the highlighted layout on the **SURVEY** slip (**Ctrl+U** if hidden).
+On a new solo site, select **S&D points**. Get out of the machine and close the map.
 
-- Choose **Game stakes** to edit the wooden stakes in your save. Use this layout for Hold Grade or multiplayer.
-- Choose **S&D points** for a separate solo project. It starts blank. **Ctrl+F6** switches layouts without copying or moving anything.
+1. **Start.** With Num Lock on, press **Numpad −** to clear the destination. Hold **R**, point to **Place** and release. Click **New** on the second wheel.
+2. **Extend.** Walk a few metres and repeat **Place**. Press **Ctrl+O** if the road is hidden.
+3. **Raise a point.** Look back. Tap **R** on the gold ring. Hold **R**, hover over **Height**, check the point ID and scroll up one notch. Release and press **Ctrl+Z** to undo.
 
-**Try a short road.** Select **S&D points** and close the map (**Ctrl+M**) if it’s open.
+Return to the centre and release to cancel **before** scrolling. Scroll edits apply immediately. **Ctrl+K** shows your keys. Press **F1** in the map for map controls.
 
-1. **Stand at the start.** Clear any previous destination with **Numpad −** or a middle-click on the default preset. Hold **R**, point down to **Place** and release **R**. Left-click **New** on the second wheel. The first point lands at your feet.
-2. **Walk a few metres.** Hold **R** and release over **Place** again. The second point continues the same road. Press **Ctrl+O** if the overlay is hidden.
-3. **Look back at the first point.** Aim until you see a gold ring. Tap **R** to select it. Turquoise brackets confirm your selection.
-4. **Try one height change.** Hold **R**, point to **Height** and check the point ID. Scroll up one notch to raise it. Release **R** to close the menu, then press **Ctrl+Z** to undo the change.
-
-**Changed your mind?** Return from a wedge to **Cancel** in the centre and release. Scrolling takes effect immediately, so use **Ctrl+Z** for those edits. By default, holding right-click also opens the wheel.
-
-[All radial controls](#on-foot-radial-menu) · [Compare layouts](#choose-a-design-source) · [How projects save](#independent-sd-elements-solo-preview)
-
-- **Build** · [Level a pad](#2-quick-start-your-first-level-pad-in-5-minutes) · [Change several heights](#selecting-and-editing-several-sticks) · [Draw a road](#draw-a-road-and-control-its-grade)
-- **Join and smooth** · [T-junction](#start-a-branch-at-a-trunk-point) · [Pad entrance](#join-a-road-to-a-pad) · [Choose a transition](#choose-a-transition)
-- **Grade** · [Bake a road](#73-baking-a-banked-road-to-pad-sticks-ctrlnum6) · [Track a design](#74-sd-contour-tracking-ctrlt) · [Measure remaining work](#remaining-work-and-grade-completion)
-
-![Game stakes on Flower Hill. The highlighted source on the slip tells you which layout you are working on.](images/sd_source_stakes.jpg)
-
-Turn on **Num Lock**. Press **Ctrl+K** for your bindings or **F1** inside the map for map controls.
+[Try a level pad with wooden stakes](#2-quick-start-your-first-level-pad-in-5-minutes) · [Connect four pads](#connect-four-pads) · [Check a pass](#check-what-is-left-after-a-pass) · [All radial controls](#on-foot-radial-menu)
 
 ## Contents
 
-- [Quick start with the radial menu](#quick-start-with-the-radial-menu)
+- [Check the point mode](#check-the-point-mode) · [Quick start with the radial menu](#quick-start-with-the-radial-menu)
 
 1. [Installation & First Launch](#1-installation--first-launch)
-   - [S&D Complete](#sd-complete) or [regular plugin](#regular-plugin)
+   - [Standalone](#standalone-preview) · [Complete](#sd-complete) · [Regular plugin](#regular-plugin)
    - [Upgrade from 0.9.3.3](#upgrade-from-0933)
 2. [Quick Start: Your First Level Pad in 5 Minutes](#2-quick-start-your-first-level-pad-in-5-minutes)
-   - [Plan a solo road and yard in S&D points](#plan-a-solo-road-and-yard-in-sd-points)
+   - [Plan a solo road and yard in S&D points](#plan-a-solo-road-and-yard-in-sd-points) · [Connect four pads](#connect-four-pads)
 3. [The Survey Slip (HUD)](#3-the-survey-slip-hud)
    - [Independent S&D elements](#independent-sd-elements-solo-preview)
    - [On-foot radial menu](#on-foot-radial-menu)
@@ -70,34 +68,30 @@ Turn on **Num Lock**. Press **Ctrl+K** for your bindings or **F1** inside the ma
 
 ### What you need
 
-**Choose one download.** Both editions share S&D settings and survey data. Install only one.
+**Install one edition.** Both give you every S&D tool, the same settings and both point modes (Game stakes and experimental S&D points). The choice depends on your other mods.
 
-- **S&D Complete** integrates S&D into a build of [veilednet’s Dirt Town Mod Loader 4.0.6](https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd). One `version.dll` provides S&D and the loader.
-- **Regular plugin** requires a loader that supports native plugins on Steam 27535554. Unmodified Loader 4.0.6 skips them.
+| What other mods do you use? | Which edition should you install? |
+|---|---|
+| None, or just Steam Workshop mods | [**Standalone**](#standalone-preview). Workshop mods still load. Mod Loader plugins won’t run. |
+| A mod that requires Dirt Town Mod Loader | [**Complete**](#sd-complete). A built-in fork of [veilednet’s Mod Loader 4.0.6](https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd) runs compatible plugins. F10 is unavailable. Use the station for deliveries. |
 
-| Dirt Town 0.2.0 | Steam build / game ID | Survey and Design |
-|---|---|---|
-| Public, Dec 20 | `27535554` / `8bc760ee0dcf` | Required for S&D 1.0. Use Complete or standalone. |
+Both require Dirt Town 0.2.0 public build `8bc760ee0dcf` (Steam 27535554). Neither needs a separate loader or S&D plugin.
 
-Only the separate Civil 3D tools need Python 3.8+.
+The [regular plugin](#regular-plugin) needs a loader that supports native plugins on this exact build. Stock 4.0.6 skips them. Only the optional Civil 3D scripts need Python 3.8+.
 
 ### Install steps
 
-**Close the game.** Back up your save and [check the upgrade steps](#upgrade-from-0933) if you already use the mod. In Steam, right-click **Dirt Town** > **Manage** > **Browse local files**. The folder containing `dirttown.exe` is your `<game folder>`. Follow just one set of steps below.
+**Close the game.** Back up your save and [check the upgrade steps](#upgrade-from-0933) if you already use the mod. In Steam, right-click **Dirt Town** > **Manage** > **Browse local files**. The folder containing `dirttown.exe` is your `<game folder>`. Both installers use `version.dll`. Run the previous preview’s own `Disable.cmd` before switching. Keep any old loader and S&D plugin outside the game folder.
 
 #### S&D Complete
 
-1. Keep a backup of any current loader outside the game folder. If you tried the [standalone preview](#standalone-preview) or an earlier integrated build, run its original `Disable.cmd` first. Move any old S&D plugin ZIP or folder out of `mods`. Keep your settings and survey data.
+1. Check that no old `version.dll` or S&D plugin is active. Leave the settings and survey data in place.
 2. Extract the Complete ZIP into `<game folder>`. Open the new `SurveyDesign-Complete-…` folder beside `dirttown.exe` and run `Install.cmd`. It checks the public build and stops if it finds an existing `version.dll` or active S&D plugin.
 3. Keep the new subfolder for updates. Launch the game and check `mods\modloader.log` for `starting built-in survey_design` and `ready: frame 1, ground yes`. Load a site and press **Ctrl+M**. Leave the separate S&D plugin out of `mods`.
-
-**Machine deliveries.** Use the game station. The optional F10 spawner is unavailable on this build.
 
 **Updates and removal.** With the game closed, run `Disable.cmd` in the original Complete subfolder to remove that build of S&D and its loader together. Install the new Complete build or restore your previous loader and the regular plugin. For full loader removal, follow the cleanup steps in `INSTALL.txt` before disabling.
 
 #### Standalone preview
-
-Standalone runs without Mod Loader. Dirt Town still loads Workshop mods. Standalone cannot run loader plugins.
 
 1. Extract the standalone ZIP into `<game folder>`. Keep the extracted subfolder beside `dirttown.exe`, outside `mods`.
 2. Open that subfolder and run `Install.cmd`. It checks the game build and refuses to replace an existing `version.dll`. Keep the subfolder for updates and removal.
@@ -119,14 +113,14 @@ The main ZIP includes `mods\survey_design\docs\GUIDE.pdf` and `KEYS.txt` for off
 
 Before editing, check **Design source** on the map or slip (**Ctrl+U**). In solo play, finish or cancel active tools and remove any temporary test road before switching with **Ctrl+F6**.
 
-| Task | Game stakes | S&D points (solo preview) |
+| Task | Game stakes | S&D points (experimental, solo) |
 |---|---|---|
 | Start a layout | Choose one of eight game colours | Start a named road or pad under **Elements** |
 | Join roads | [Manual path and Connect](#connect-a-branch-in-the-same-colour) change the mod's links | [T fork or Via](#start-a-branch-at-a-trunk-point) fits a branch. **Connect** joins ends and **Unlink** separates a point. [Join pad](#join-a-road-to-a-pad) fits a yard entrance. |
 | Set a width | [Whole road or one leg](#set-road-and-leg-widths) | [Whole road or one leg](#set-road-and-leg-widths) in Properties |
 | Bake a road | Create a pad of wooden stakes in a spare colour | Create a read-only strip in the project |
 | Grade from the cab | Dirt Town's Hold Grade uses the game layout | [Experimental tracking](#74-sd-contour-tracking-ctrlt) follows a selected project road. Available controls depend on the machine. |
-| Keep or share the work | Sticks live in the game save. Export a [share file](#81-folders-export-and-import). | S&D writes edits to a [project file](#82-per-save-files). [Bake one road or pad](#plant-a-project-pad-as-game-stakes) from Properties. |
+| Keep or share the work | Sticks live in the game save. Export a [share file](#81-folders-export-and-import). | S&D saves edits to a [project file](#82-per-save-files). Use **Ctrl+E** to share a copy. [Bake one road or pad](#plant-a-project-pad-as-game-stakes) from Properties. |
 
 **Switching does not copy a layout.** A blank first project is expected. Switch back to see your existing sticks. If you set `stakeout from = design`, the other source is **Design file**, a read-only view. To edit wooden stakes, close the game and set `stakeout from = sticks`.
 
@@ -135,7 +129,7 @@ Before editing, check **Design source** on the map or slip (**Ctrl+U**). In solo
 ### Upgrade from 0.9.3.3
 
 1. Close Dirt Town. Back up your game save, old mod, `mod_configs\survey_design.ini`, the entire `mod_configs\survey_design\` folder and any custom `output folder` together.
-2. [Update the plugin](#regular-plugin). Keep your settings and site data. Try a copy of a familiar site first.
+2. [Install one edition](#install-steps). Open a copy of a familiar site. Choose **Game stakes** and check the old heights before you edit, clear a colour or confirm a replacement import. These actions change real stakes.
 3. Press **Ctrl+M**, then **F1**. Your INI may keep older keys. Select **Change keys** to update them. Avoid **V** for the radial menu if it also triggers Look behind.
 
 | Action | 0.9.3.3 default | 1.0 default | INI entry for the new default |
@@ -147,6 +141,8 @@ Before editing, check **Design source** on the map or slip (**Ctrl+U**). In solo
 **Check the source.** Switching layouts keeps your game stakes. To place one, use **Game stakes > Edit > Add to**, choose a colour and click open ground. **Ctrl+D** stops placement. **Delete** removes a selected stake.
 
 **Check your tracking key.** In 1.0, `follow curves` starts [experimental S&D tracking](#74-sd-contour-tracking-ctrlt). The blade may move immediately. Use game Hold Grade for wooden stakes.
+
+**Using Save As?** Choose a fresh name. Wait for **Saved project** and check the new slot’s `_points.sdpoints` file. Reusing a name can leave an older project in place even if the game overwrites the save. If you see **Unlinked draft**, [keep both files](#recover-a-project).
 
 **Sharing a PC?** Set a different `output folder` for each profile. Identical site and save names in one folder can share project data.
 
@@ -172,7 +168,7 @@ On first launch, S&D moves data from the old mod folder (0.6.0–0.8.0) or copie
 
 ## 2. Quick Start: Your First Level Pad in 5 Minutes
 
-Find a small patch of gently sloping ground. You'll place four grade sticks at one height, then check how much dirt to move. Choose **Game stakes** on a solo site with the default `stakeout from = sticks`.
+Start on a gentle slope on a **new solo site**. Choose **Game stakes**. The second click plants real stakes and Dirt Town can autosave them.
 
 1. **Pick an empty colour.** Press **Ctrl+M** and choose **EDIT > DRAW > NEW PAD**. Check the colour beside **Auto**. Choose **2 corners** and set **Height** to **Level**.
 2. **Choose the finished height.** Click near the middle of the slope where the ground is close to the height you want. That first corner sets the height of all four marks.
@@ -190,7 +186,7 @@ Find a small patch of gently sloping ground. You'll place four grade sticks at o
 
 ### Plan a solo road and yard in S&D points
 
-Stow your Grade Sticks. On a solo site, open **Ctrl+M** and choose **S&D points**.
+Stow Grade Sticks. Press **Ctrl+M** and choose **S&D points**. This experimental mode is solo only. Use a test site.
 
 1. **Draw a yard.** Choose **Edit > Draw > New pad**, a new element, **2 corners** and **Level**. Click the corner that sets the height, then the opposite corner.
 2. **Draw the approach.** Choose **New road** and a new element. Click two or three points in order, ending just inside the pad. Press **Enter**.
@@ -200,9 +196,19 @@ Stow your Grade Sticks. On a solo site, open **Ctrl+M** and choose **S&D points*
 
 [![Here the road came first. With Pad Rot at 15°, the yard lines up with the approach. The first corner fixes the height at 4.71 m. Move the opposite corner to compare cut and fill, then click to place P05.](media/yard.jpg)](media/yard.mp4)
 
+![Game stakes selected. Dirt Town’s Hold Grade follows the wooden stakes on this slope.](images/sd_source_stakes.jpg)
+
 ![Flower Hill with S&D points highlighted, Saved project and R01 point 4 selected on the slip, a coloured approach and wooden stakes in the grass](images/sd_source_points.jpg)
 
-*On Flower Hill the blue and red edges belong to R01. The wooden stakes in the grass belong to the game. Switching sources clears your selection. In the default **Focus** view the road fades to a thin line until you select a point again.*
+### Connect four pads
+
+In **S&D points**, draw each pad as a separate element. Use **Freeform** for clipped corners. Draw a new road for each link. End it inside a pad, turn on **Road curves** and use **Join** in [Properties](#join-a-road-to-a-pad) to fit the entrance.
+
+![1. Place four pads. The two rectangular pads sit between the larger yards.](images/site_pads.jpg)
+
+![2. Link the top three pads directly. Curve the return road through the lower pad.](images/site_roads.jpg)
+
+![3. Extend both ends and turn on Cut/fill. The west pad needs a cut on the left and fill on the right.](images/site_balance.jpg)
 
 ---
 
@@ -315,6 +321,16 @@ Select a road point in Edit and use the bottom toolbar.
 
 **Sharing a position.** Shift+click in **Place point** or Shift+drag onto another point to copy its coordinates. Turn placement off and click the shared spot to cycle through points. **Alt+drag moves the entire project.** Right-click during a drag to cancel.
 
+**Protect an element.** Right-click its legend row or a point and choose **Lock**. The padlock marks protected elements, including those on later legend pages. Unlock before changing the element or moving or clearing the entire project. Hover over **Undo** or **Redo** to see which action comes next.
+
+**Grade a stretch.** Right-click a road point and choose **Start a ramp from here**. Right-click a later point and choose **End a ramp here**. Leave at least one point between them. Apply the ramp, then mark just the next end to continue from the last endpoint. The **Ramp** menu lists saved stretches. Choose one to zoom to it. The map and Profile show where each stretch runs. A changed stretch is marked edited. Deleting its points or splitting them across roads removes the record.
+
+**Work with curves and loops.** Select a road with curves enabled. **Edit > More > Curve points** (**Ctrl+Numpad 5**) creates a separate road with a point at each ring. On a closed loop, **Swap next** (**Ctrl+Numpad 1**) exchanges the selected point with its neighbour, including across the closing link.
+
+**Start between points.** In Edit, right-click a road segment and choose **Start branch here**. Finish drawing the new road. Use Properties to fit a junction if you need a blended connection.
+
+**Project compatibility.** Saving a lock or a ramp record uses project version 8. The mod backs up an existing older project before upgrading it. Older builds cannot open version 8. Keep the backup if you plan to roll back.
+
 #### Start a branch at a trunk point
 
 ![Before fitting a fork, R02 starts at the middle point of R01 and drops 4 m over 45 m. The red ring marks the shared position.](images/sd_t_junction.jpg)
@@ -329,7 +345,7 @@ Select a road point in Edit and use the bottom toolbar.
 
 **Already drew the branch?** In **Edit**, turn **Place point** off. Drag its end onto the through road, or Shift+drag until **SNAP point** appears over an interior point. Check the road codes in Properties. If a choice is unavailable, read the reason below it. A steep or short approach may need a longer branch or a smaller height difference. Baking is a separate operation.
 
-**Multiple junctions.** Several branches can meet a through road. A branch can also carry branches of its own, and both its ends can join other roads if the transitions fit without overlapping. Each branch end can join once. The first save that requires multiple junctions on one road upgrades the project to version 7 and backs up the earlier file. Older builds cannot read version 7.
+**Multiple junctions.** Several branches can meet a through road. A branch can also carry branches of its own, and both its ends can join other roads if the transitions fit without overlapping. Each branch end can join once. Multiple junctions on one road require project version 7 or later. The mod backs up the earlier file on upgrade.
 
 ![The Midpoint prompt names R01 and shows the proposed height of 7.56 m. The ground is 7.78 m, so the cut is 0.22 m.](images/sd_midpoint.jpg)
 
@@ -392,7 +408,13 @@ A new site or load starts with nothing selected.
 
 ## 4. The World Overlay
 
-**Ctrl+O** turns the 3D overlay on or off (on by default). By default (`world depth = on`), the overlay is **depth-tested** so lines and posts hide cleanly behind terrain and machines. Press **Ctrl+Shift+O** to toggle between depth-tested and **see-through** mode whenever you want to inspect buried lines or check a design through hills and vehicles. It works on foot and in machines, in chase view and cab view.
+**Ctrl+O** toggles the overlay on foot and in machines. Read **HERE** for your current spot. Use the colours to plan the next pass.
+
+![Red marks a cut. Follow the centreline as the dozer pushes material along the road.](images/dozer_cut.jpg)
+
+![Blue marks fill. The ground by the excavator needs more material to reach the design.](images/excavator_fill.jpg)
+
+**Ctrl+Shift+O** switches between the default depth view and see-through lines. Use it to inspect a buried road or look through a machine.
 
 ![Depth-tested world overlay (default): the banked curve and cyan vertical transition hide cleanly behind the wheel loader and bulldozer](images/world_depth_on.jpg)
 
@@ -716,6 +738,8 @@ The list keeps at most 40 findings of each type (for example, 40 "Road ends near
 
 Select a road and choose **Profile**. Brown shows original ground, grey current ground and blue the proposed road. Drag a point vertically to change height. Ramp marks flag later edits. Distance follows curves when enabled, otherwise straight links. A loop ends at point 1. Junctions may extend beyond the first or last point.
 
+![Game stakes with Profile and Cut/fill open together. The blue road climbs at 7.2% and drops at 5.9% beyond the crest.](images/stake_profile.jpg)
+
 #### Ease a steep leg
 
 ![Red road stick R4 sits on grade at 40.20 m but the 39.9 m leg to the previous stick reads -42.5% TOO STEEP](images/steep_leg.jpg)
@@ -741,6 +765,8 @@ The mod's own height figure inside a pad is an estimate that matches flat and ev
 
 #### Long triangles (`pad max edge m`)
 
+**S&D points** uses the same edge limit for ordinary pads. An interior point makes the triangle lines visible on the map and world overlay. Baked road strips keep their original faces. If trimming removes faces from a pad with a road transition, increase **Pad max edge** or set it to **0** to restore the whole pad and resume the transition.
+
 The game joins **every** stick of a pad colour. A row of sticks along a road plus a few sticks up a hill gives long,
 thin faces fanning from the far sticks, and a long chord across the inside of a curved row: a "pyramid".
 
@@ -752,8 +778,8 @@ Set `pad max edge m` (for example `20`) to leave out every triangle with an edge
 - Within **1 m** of a shared edge, the trimmed pad blends the slopes of the two triangles. The height on
   the crease stays the same. A removed triangle has no effect on the slope along the new outline.
 - A pad with no triangle that long is left to the game as before. A pad that would lose every triangle stays whole.
-- It needs `stakeout from = sticks`, and it works on **your PC only**: other players
-  and Civil 3D see the game's whole pad. In Civil 3D, set the surface's **maximum triangle length** to the same value.
+- The limit is local to your PC. It applies to **Game stakes** and editable **S&D points** pads.
+  Other players use their own limit. CAD exports retain the original points. In Civil 3D, set the surface's **maximum triangle length** to the same value.
 
 ![A dozer working a sloped pad, with corner heights and edge slopes labelled](images/gallery_pad_slope_cut.jpg)
 
@@ -953,6 +979,8 @@ The survey slip shows **CUT LEFT**, **FILL LEFT** and **COMPLETE** after measuri
 ### Remaining work and grade completion
 
 #### Check what is left after a pass
+
+![HERE reads ON GRADE at the dozer, but the red strip still needs cutting farther along the road.](images/grade_pass.jpg)
 
 1. Select a stick on the road or pad you are working on. Open **QUANTITIES v**. If you see only buttons, choose **Refresh quantities** to turn volumes on and start measuring. Wait for the progress bar to finish.
 2. Read the site totals and the selected colour separately. **Original** tells you what the job called for. **Remaining** tells you how much to cut and fill now.
@@ -1156,6 +1184,8 @@ The ribbon samples live ground in strips about 1 m wide, up to 12 across the roa
 
 Enable **Curves** to see edge shading and the high-side arrow. **Layers > Bank Diagram** plots the left edge in blue and the right in red, looking ahead from the first point. Positive means above the centreline. Yellow spans run from PC to PT. The dashed lines mark the transitions.
 
+![The Bank Diagram traces three bends on R01. Follow the red edge up through each yellow band and back towards level.](images/loop_bank.jpg)
+
 #### What you see on the survey slip
 
 **BEND** gives turn angle and radius. **BANK** gives the selected bend’s target and the rise at the outside edge. **CROSS** gives the actual slope and high side where you stand. Through a transition it can differ from the target.
@@ -1299,15 +1329,21 @@ On a side hill, keep **Tilt lock** (**H**) automatic. Bench the slope down in pa
 
 ### 8.1 Folders, export and import
 
-For normal export and import choose **Game stakes**. You can also [plant an individual S&D pad](#plant-a-project-pad-as-game-stakes) there. The full solo project stays local.
+**S&D points.** Press **Ctrl+E** or choose **File > Export** to save a shareable `.sdpoints` copy in **share** and LandXML and PNEZD files in **civil3d**. Send the project file to preserve point order, heights, names, junctions, road widths, locks and saved ramps. The recipient should use the same map. Project files do not identify the terrain.
+
+Open **S&D points** on the destination map. Put the file in **import** and choose **File > Import > Add**. Confirm within 10 seconds. **Ctrl+J** previews the newest file and a second press confirms. Import appends new elements, assigning free slots as needed. **Ctrl+Z** removes the entire import. Existing elements and wooden stakes stay in place.
+
+You can also add `.dtdesign` and `.sticks.csv` files to an S&D project. Manual stake chains become separate roads. Branches copy the anchor position. Fit the junction in Properties if needed.
+
+**Game stakes.** The instructions below cover sharing and planting wooden stakes. You can also [plant an individual S&D pad](#plant-a-project-pad-as-game-stakes) there.
 
 Everything the mod writes lives under its **output folder**: `<game folder>\mod_configs\survey_design\` unless you set
 `output folder`. Choose **FILE v > Files** on the map toolbar to open it.
 
 | Folder | What is in it |
 |---|---|
-| `share\` | `.dtdesign` files to send to other players, and `<save>_owners.txt` for guests |
-| `import\` | Files you received and want to plant (`.dtdesign`, `.sticks.csv`, `_owners.txt`) |
+| `share\` | `.sdpoints` and `.dtdesign` files to send to other players, and `<save>_owners.txt` for guests |
+| `import\` | Files you received (`.sdpoints`, `.dtdesign`, `.sticks.csv`, `_owners.txt`) |
 | `civil3d\` | CAD exports: LandXML, PNEZD CSV, `.sticks.csv`, original-ground surfaces |
 | `site_data\` | Original-ground snapshots per map, and per-save files in `site_data\<site>\` |
 
@@ -1377,7 +1413,7 @@ Stick ids are only unique within one save, so per-bend settings are kept **per s
 
 | File | Holds |
 |---|---|
-| `<save>_points.sdpoints` | Solo project, including named elements, points, forks and pad joins |
+| `<save>_points.sdpoints` | Solo project, including names, points, forks, pad joins, widths, locks and saved ramps |
 | `<save>_design_source.txt` | The source the solo save opens on |
 | `<save>_points.sdpoints.pre-v…-….bak` | A copy from before an upgrade of the project file format |
 | `pending/` | Draft project files for sessions waiting for a named save |
@@ -1488,7 +1524,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `bank runoff on tangent` | `1` | 0–1 | Share of the runoff on the straight: 1 = all, 0.67 = two thirds |
 | `cut slope` | `2` | 0 = none, up to 20 (run:rise) | Side slope (2 = 2:1) from a road shoulder or pad edge up to the ground where the design is below it; the cut / fill tint, proposed contours and volumes follow it to the daylight line |
 | `fill slope` | `2` | 0 = none, up to 20 (run:rise) | Side slope from a road shoulder or pad edge down to the ground where the design is above it |
-| `pad max edge m` | `0` | 0 = off, 2–1000 m | Leaves long triangles out of the mod's pad surface. Dirt Town's grade grid and Hold Grade use the original game pad. See **Long triangles** in §5. |
+| `pad max edge m` | `0` | 0 = off, 2–1000 m | Leaves long triangles out of the mod's pad surface. Dirt Town's grade grid and Hold Grade use the original game pad. See **Long triangles** in `5. |
 | `slope reach m` | `15` | 0–100 m | How far past the edge a side slope is followed. A slope stops where it meets the ground (daylight) or at this reach, whichever comes first. One that has not met the ground by the reach is left short (volumes say so) |
 | `road width m` | `6` | 0.01–25 m | Default full width for both sources. Set individual road and leg widths in Properties. The map warns below 1 m. |
 | `design vehicle` | `haul truck` | haul truck, dump truck, loader, excavator, pickup, dozer (or 1–6) | The machine the map's **Vehicle** button draws to scale and checks bends against. Sizes from the game's own machine files. The button beside **Vehicle** on the map changes it too |
@@ -1621,7 +1657,7 @@ Under **EDIT POINTS** or **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl
   **Esc** menu > **OPEN DUMPS FOLDER**.
 - **Inside:** `shot.jpg` (the 3D view, no UI), `shot_ui.jpg` (with the UI: slip, overlay, map), `state.txt` (game
   state, including the camera), `sticks.toml` (your grade sticks), the game's logs, and more.
-- **Separate log file.** Complete and the regular plugin use `<game folder>\mods\modloader.log`. The earlier standalone preview uses `<game folder>\survey_design.log`.
+- **Separate log file.** Complete and the regular plugin use `<game folder>\mods\modloader.log`. Standalone uses `<game folder>\survey_design.log`.
 
 **To report a bug**, use the Nexus **Bugs** tab or [open a GitHub issue](https://github.com/SRP1612/dirttown-survey-design/issues).
 
@@ -1683,7 +1719,7 @@ deep U can link across its opening. Put each leg in its own colour and tie them 
 **A junction will not tie.** It is on the other road's bend or inside its curve, or at its very end. Move it onto a
 straight part, as the slip says.
 
-**After a game update.** Check your edition’s log and [the compatibility table](#what-you-need). Standalone stays off on unsupported builds. Mod Loader can skip native plugins entirely. Live stakes, multiplayer permissions and S&D tracking depend on the game build.
+**After a game update.** Check your edition’s log and [the required build](#what-you-need). Standalone stays off on unsupported builds. Mod Loader can skip native plugins entirely. Live stakes, multiplayer permissions and S&D tracking depend on the game build.
 
 **Uninstalling.** For Complete, follow [updates and removal](#sd-complete). For standalone, close the game and run `Disable.cmd` in its original folder. For the regular plugin, close the game and remove the mod ZIP or extracted `mods\survey_design\` folder. Keep your INI and output folder with your saves. Independent layouts and baked project strips live there. Wooden stakes and baked game pads stay in the game save.
 

@@ -105,12 +105,13 @@ figure{margin:0}
 #slip-shot img{max-height:360px;width:auto}
 @media(max-width:580px){#work,#slip-shot{grid-template-columns:1fr;gap:8px}#work .cap,#slip-shot .cap{max-width:none}}
 dialog{padding:0;border:0;border-radius:8px;background:var(--soil);color:white;max-width:96vw;max-height:96dvh}
+.viewer-caption{margin:0;padding:8px 14px;max-width:90ch;font-size:.92rem}
 dialog::backdrop{background:#000d}
-.viewer-tools{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:6px}
+.viewer-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;padding:6px}
 .viewer-tools button{font:inherit;color:inherit;background:transparent;border:1px solid #948571;border-radius:6px;cursor:pointer;padding:8px 14px}
 .viewer-tools a{margin-right:auto;padding:8px}
-.viewport{overflow:auto;max-height:calc(96dvh - 62px)}
-.viewport img{width:auto;max-height:calc(96dvh - 70px);margin:auto;cursor:zoom-in}
+.viewport{overflow:auto;max-height:calc(96dvh - 150px)}
+.viewport img{width:auto;max-height:calc(96dvh - 158px);margin:auto;cursor:zoom-in}
 .viewport.zoomed img{width:var(--zoom-width);max-width:none;max-height:none;cursor:zoom-out}
 html:has(dialog[open]){overflow:hidden}
 code{overflow-wrap:anywhere}
@@ -142,10 +143,10 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     <div>
       <div class="eyebrow">Dirt Town &nbsp; / &nbsp; 1.0 preview</div>
       <h1>Survey and Design</h1>
-      <p class="tag">The big change in 1.0 — two layouts on one solo save.</p>
-      <p class="lede">Keep editing your wooden stakes in <strong>Game stakes</strong>, or switch to <strong>S&amp;D points</strong> to try a new haul road without moving them. Press <strong>Ctrl+F6</strong> to switch back. Your first S&amp;D project starts blank and saves separately.</p>
-      <p><strong>Coming from 0.9.3.3?</strong> Keep your save and stakes. No conversion needed. <a href="#upgrade">Back up your save and mod files together</a> before updating, then try 1.0 on a copy.</p>
-      <p><strong>New install?</strong> <a href="#install">S&amp;D Complete</a> combines S&amp;D and veilednet’s Dirt Town Mod Loader in one DLL. Steam build 27535554 is required.</p>
+      <p class="tag">Draw the haul road before you cut into the hill.</p>
+      <p class="lede">Plan the climb on a contour map. See where to cut from the cab and measure how much dirt is left after each pass.</p>
+      <p><strong>Game stakes</strong> edits the wooden stakes in your save. Use it for Hold Grade and multiplayer. <strong>S&amp;D points is experimental and solo only.</strong> It starts blank and saves separately. Switch with <kbd>Ctrl+F6</kbd> to see your stakes again.</p>
+      <p><strong>Old save?</strong> <a href="#upgrade">Back up both layouts</a> and test a copy. Restoring the save alone can leave a newer project on older ground.</p>
       <div class="btns">
         <a class="btn main" href="#radial">Try the radial menu</a>
         <a class="btn" href="GUIDE.html">Open the 1.0 guide</a>
@@ -175,7 +176,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <section class="facts band" aria-label="At a glance">
   <div class="wrap">
     <div><b>Survey and Design 1.0.0.0</b><span>Development preview · <a href="#upgrade">Upgrading from 0.9.3.3?</a></span></div>
-    <div><b>Two downloads</b><span><a href="#install">Complete or plugin only</a></span></div>
+    <div><b>Choose your install</b><span><a href="#install">Standalone or Complete?</a></span></div>
     <div><b>Dirt Town 0.2.0</b><span>Public build 8bc760ee0dcf</span></div>
     <div><b>In testing</b><span><a href="#testing">Preview limits and build notes</a></span></div>
   </div>
@@ -193,8 +194,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     <div class="txt">
       <div class="num">Quick start · On foot</div>
       <h2>Lay out a road with the radial menu</h2>
-      <p>Choose <strong>Game stakes</strong> to edit wooden stakes or use Dirt Town’s Hold Grade. Choose <strong>S&amp;D points</strong> for a separate solo project that starts blank. <a href="#project">Watch the two layouts switch.</a></p>
-      <p>On a solo site, close the map and stow <strong>Grade Sticks</strong>. They always edit wooden stakes. Check the survey slip (<kbd>Ctrl+U</kbd> if hidden). Use <kbd>Ctrl+F6</kbd> to switch to <strong>S&amp;D points</strong> if needed.</p>
+      <p>Try this on a new solo site. Close the map and stow <strong>Grade Sticks</strong>. They always edit wooden stakes. Check the slip (<kbd>Ctrl+U</kbd>) and switch to experimental <strong>S&amp;D points</strong> with <kbd>Ctrl+F6</kbd>.</p>
       <ol class="pts">
         <li><b>Place the first point</b>Press <kbd>Numpad −</kbd> to clear any previous destination. Hold <kbd>R</kbd>, point down to <strong>Place</strong> and release. Left-click <strong>New</strong> on the second wheel.</li>
         <li><b>Walk a few metres</b>Hold <kbd>R</kbd> and release over <strong>Place</strong> again. Each point lands at your feet. Show the road with <kbd>Ctrl+O</kbd> if hidden.</li>
@@ -214,12 +214,12 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 
 <section class="band" id="start">
   <div class="wrap">
-    <div class="num">First job · Game stakes</div>
+    <div class="num">New solo site · Game stakes</div>
     <h2>Your first level pad in two clicks</h2>
     <div class="steps">
-      <div><h3>Switch to wooden stakes</h3><p>Press <kbd>Ctrl+M</kbd> and select <strong>Game stakes</strong>. Choose Edit → Draw → New pad and check that the colour is empty.</p></div>
+      <div><h3>Choose Game stakes</h3><p>Press <kbd>Ctrl+M</kbd> and select <strong>Game stakes</strong>. Choose Edit → Draw → New pad and check that the colour is empty.</p></div>
       <div><h3>Pick the height</h3><p>Choose 2 corners and Level. Set Pad Rot to line up the yard, then click where the ground is at the height you want.</p></div>
-      <div><h3>Plant the pad</h3><p>Move diagonally and read the cut or fill at the pointer. Click the opposite corner to plant all four sticks.</p></div>
+      <div><h3>Plant the pad</h3><p>Move diagonally and read the cut or fill at the pointer. Click the opposite corner to plant four real stakes. Dirt Town can autosave them.</p></div>
       <div><h3>Check the grade</h3><p>Select a corner to compare Height with Ground. Close the map and dig or fill until the slip reads On grade.</p></div>
     </div>
     <figure class="replay">
@@ -237,7 +237,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <section class="feat alt band" id="project">
   <div class="wrap">
     <div class="txt">
-      <div class="num">New in 1.0 · Solo preview</div>
+      <div class="num">Experimental · Solo only</div>
       <h2>Keep your stakes. Try another route.</h2>
       <p>Already staked the yard? Sketch a second approach on the same hill. See the grade through each bend, ease the road into the pad and check how much dirt the job will take.</p>
       <p>Use the map buttons or <kbd>Ctrl+F6</kbd> to switch between <strong>Game stakes</strong> and <strong>S&amp;D points</strong>. Stow Grade Sticks first. Each design keeps its own points and undo history. An empty first project is normal.</p>
@@ -260,9 +260,9 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <h2>Turn a haul road into a network</h2>
       <p>Give a side road its own grade, then decide where it should meet the main road. Open the <a href="GUIDE.html#independent-sd-elements-solo-preview">S&amp;D points</a> map with <kbd>Ctrl+M</kbd> to try it.</p>
       <ul class="pts">
-        <li><b>Start the side road</b>Draw a road with three points. Start a New road on a new element with Snap on. Hold Shift until the preview names the middle point, then click once. Release Shift, draw the side road and press Enter.</li>
-        <li><b>Fit a T-junction</b>Stop placement and click the shared spot to select the branch end. Under Edit → More, use <a href="GUIDE.html#start-a-branch-at-a-trunk-point">T fork for a straight entry or Via for a curved approach</a>.</li>
-        <li><b>Design the yard entrance</b>On a separate road ending inside a pad, use <a href="GUIDE.html#join-a-road-to-a-pad">Join pad</a> to smooth the approach. Overlap alone leaves the two surfaces independent.</li>
+        <li><b>Start a side road</b>Turn on Road curves and Snap. Draw a through road and press Enter. Start a new road on the first road’s centreline. Click the other end and press Enter.</li>
+        <li><b>Fit the junction</b>Select either road. In Properties choose <a href="GUIDE.html#start-a-branch-at-a-trunk-point">T fork for a straight entry or Via for a curved approach</a>.</li>
+        <li><b>Meet a yard</b>End a road inside a pad. Select either one and use <a href="GUIDE.html#join-a-road-to-a-pad">Join in Properties</a> to fit the approach.</li>
       </ul>
     </div>
     <figure class="replay">
@@ -337,7 +337,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <h2>See your grade while you dig</h2>
       <p>Design lines, posts, vertical transitions and slopes are drawn right in the world (<kbd>Ctrl+O</kbd>). The compact survey slip (<kbd>Ctrl+U</kbd>) tells you if the spot under you needs a CUT, a FILL or is ON GRADE.</p>
       <ul class="pts">
-        <li><b>Choose the grade control</b>Use Hold Grade for wooden stakes. For solo S&amp;D tracking, enable Road curves and S&amp;D tracking. Select a road and stop with the blade midpoint on it. Release Hold Grade before pressing <kbd>Ctrl+T</kbd>. The blade can move immediately.</li>
+        <li><b>Choose the grade control</b>Use Hold Grade for wooden stakes. For experimental solo S&amp;D tracking, enable Road curves and S&amp;D tracking. Select a road and stop with the blade midpoint on it. Release Hold Grade before pressing <kbd>Ctrl+T</kbd>. The blade can move immediately.</li>
         <li><b>Read the slip</b>ON controls lift and tilt. LIFT controls elevation only. GUIDE gives manual corrections. Press <kbd>Ctrl+T</kbd> and check OFF before pausing. <a href="GUIDE.html#74-sd-contour-tracking-ctrlt">Check blade limits</a>.</li>
         <li><b>See behind the machine</b>Press <kbd>Ctrl+Shift+O</kbd> for see-through lines. <kbd>Ctrl+I</kbd> changes how much detail you see.</li>
       </ul>
@@ -391,9 +391,10 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     <div class="txt">
       <div class="num">Sharing</div>
       <h2>Send a road design to a friend</h2>
-      <p>In Game stakes, press <kbd>Ctrl+E</kbd> and send the <code>.dtdesign</code> file from Share. Include any custom widths in your message. <a href="GUIDE.html#81-folders-export-and-import">Export and Import</a> are unavailable in S&amp;D points.</p>
+      <p>Press <kbd>Ctrl+E</kbd> and open the Share folder. Check the active layout before you send or <a href="GUIDE.html#81-folders-export-and-import">import a design</a>.</p>
       <ul class="pts">
-        <li><b>Import the newest file</b>Press <kbd>Ctrl+J</kbd> to preview it, then press again within 10 seconds to plant it. Local pad trim settings stay untouched unless you apply the shared ones.</li>
+        <li><b>Game stakes · .dtdesign</b>Send custom widths separately. Preview before planting. A replacement import changes wooden stakes.</li>
+        <li><b>Experimental S&amp;D points · .sdpoints</b>Use the same map. File → Import → Add appends the new elements to the solo project.</li>
         <li><b>Co-op colour owners</b>The experimental <kbd>Ctrl+G</kbd> panel lets the host set editing permissions by stick colour. Host and guest behavior is still being tested for 1.0.</li>
       </ul>
     </div>
@@ -407,22 +408,21 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <section class="band" aria-labelledby="galt">
   <div class="wrap">
     <div class="galhead">
-      <h2 id="galt" style="margin:0">More from the field</h2>
+      <h2 id="galt" style="margin:0">From four pads to a haul road</h2>
       <div class="arrows"><button type="button" id="prev" aria-label="Previous picture">&#8592;</button><button type="button" id="next" aria-label="Next picture">&#8594;</button></div>
     </div>
-    <p class="cap">Open any picture for a closer look. Some examples come from earlier builds. Use the <a href="GUIDE.html#102-keys">1.0 controls</a> when a button or shortcut differs.</p>
+    <p class="cap">Open a picture and use the arrows to follow the build. The first three show one project. The machines show other jobs. <a href="GUIDE.html#connect-four-pads">Try the layout</a>.</p>
     <div class="gal" id="gal" tabindex="0" aria-label="Screenshot gallery">
-      <figure><img src="images/sd_join_pad.jpg" alt="Road profile above a cut and fill map of R01 curving into pad P02" width="2544" height="1120" loading="lazy"><figcaption class="cap">1.0 preview · Follow the blue profile from left to right as R01 climbs into the yard. The selected endpoint sits on grade at 8.30 m.</figcaption></figure>
-      <figure><img src="images/bank_curve_world.jpg" alt="A CAT D11 on a 45 percent banked road bend with a cut and fill ribbon and a cyan vertical transition" width="1920" height="1080" loading="lazy"><figcaption class="cap">0.9.3.3 · Carving a 45% banked bend with depth-tested cut/fill shading and cyan vertical transitions.</figcaption></figure>
-      <figure><img src="images/map_cutfill_curved.jpg" alt="Full-screen map showing cut and fill tint across curved Red and Blue roads plus Pink and Purple pads" width="1920" height="966" loading="lazy"><figcaption class="cap">Cut/fill tint follows curved roads and pads, with teal vertical transitions at every grade break.</figcaption></figure>
-      <figure><img src="images/gallery_pad_slope_cut.jpg" alt="A dozer cutting a hillside inside a sloped blue pad, with red cut and blue fill contours and a curved road behind" width="1920" height="982" loading="lazy"><figcaption class="cap">Cutting a sloped pad. Red contours mark high ground and blue contours mark low ground.</figcaption></figure>
-      <figure><img src="images/gallery_road_and_pad_above.jpg" alt="A curved road and a sloped pad seen from above" width="1920" height="982" loading="lazy"><figcaption class="cap">A curved road running past a sloped pad, with grades labelled.</figcaption></figure>
-      <figure><img src="images/map_num5_entry.png" alt="Live Num5 height entry banner inside map mode setting Red 3 to 34.5 m" width="1625" height="492" loading="lazy"><figcaption class="cap">Type an exact stick elevation with Num5 directly inside map mode.</figcaption></figure>
-      <figure><img src="images/vehicle_footprint_map.jpg" alt="Excavator footprint at B1 on the inside of a road bend" width="760" height="420" loading="lazy"><figcaption class="cap">Check how much room an excavator needs at the bend.</figcaption></figure>
-      <figure><img src="images/road_curves_world.jpg" alt="A road bend in the world with its curve arc and numbered rings" width="1920" height="982" loading="lazy"><figcaption class="cap">A bend stick selected: the slip shows the bend angle, radius and arc length.</figcaption></figure>
-      <figure><img src="images/world_overlay_machine.jpg" alt="Machines beside a red pad with the overlay showing its outline and heights" width="1920" height="982" loading="lazy"><figcaption class="cap">Grade lines and cut / fill from the cab.</figcaption></figure>
-      <figure><img src="images/quick_start_pad.jpg" alt="Standing inside a new level pad with the slip showing how much to cut" width="1920" height="982" loading="lazy"><figcaption class="cap">Inside a fresh pad: the slip says how much to cut.</figcaption></figure>
-      <figure id="cut-map"><img src="images/map_overview.jpg" alt="A loop road with cut and fill shading, contours and the selected B1 stick" width="1920" height="960" loading="lazy"><figcaption class="cap">Follow the loop to see where to cut (red) and where to fill (blue).</figcaption></figure>
+      <figure><img src="images/site_pads.jpg" alt="Four separate pads on the contour map" width="1600" height="900" loading="lazy"><figcaption class="cap">1 · Start with the yards. Clip the corners of the two outside pads.</figcaption></figure>
+      <figure><img src="images/site_roads.jpg" alt="Roads connect three yards in a line and curve through the fourth below" width="1600" height="900" loading="lazy"><figcaption class="cap">2 · Run a straight road through the middle yard. Bring the return road around the hill.</figcaption></figure>
+      <figure><img src="images/site_balance.jpg" alt="Extended road network with red and blue cut and fill shading" width="2544" height="1216" loading="lazy"><figcaption class="cap">3 · Check Cut/fill. The western pad needs material on the right. The high ground on its left is a possible source.</figcaption></figure>
+      <figure><img src="images/dozer_cut.jpg" alt="Dozer pushing earth along a red road beside a haul truck" width="1920" height="1080" loading="lazy"><figcaption class="cap">Cut · Follow the centreline through the red strip.</figcaption></figure>
+      <figure><img src="images/excavator_fill.jpg" alt="Excavator bucket over a blue section of road beside a trailer" width="1920" height="1080" loading="lazy"><figcaption class="cap">Fill · The blue strip by the excavator is below the road design.</figcaption></figure>
+      <figure><img src="images/blade_edge.jpg" alt="K11 dozer straddling the change from blue to red on a bend" width="1920" height="1080" loading="lazy"><figcaption class="cap">At the bend · The target crosses the blade. Check both edges before the next pass.</figcaption></figure>
+      <figure><img src="images/grade_pass.jpg" alt="Survey slip showing ON GRADE by a dozer on the red roadway" width="2280" height="1140" loading="lazy"><figcaption class="cap">Check the pass · HERE reports the spot under you. Refresh Quantities for the whole road.</figcaption></figure>
+      <figure><img src="images/stake_profile.jpg" alt="Profile above a curved blue road and a red pad in Game stakes" width="2544" height="1216" loading="lazy"><figcaption class="cap">Game stakes · Compare the climb in Profile with the cut and fill around the bend.</figcaption></figure>
+      <figure><img src="images/loop_bank.jpg" alt="Closed loop and a Bank Diagram with three yellow spans" width="2544" height="1216" loading="lazy"><figcaption class="cap">Bank Diagram · Trace the red edge through the three bends. Where the lines meet, the road is level across its width.</figcaption></figure>
+      <figure id="cut-map"><img src="images/map_overview.jpg" alt="A loop road with cut and fill shading, contours and the selected B1 stick" width="1920" height="960" loading="lazy"><figcaption class="cap">Earlier build · Follow the loop to see where to cut (red) and where to fill (blue).</figcaption></figure>
     </div>
   </div>
 </section>
@@ -456,8 +456,8 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       </figure>
     </div>
     <ul class="pts">
-      <li><b>Open a copy of a familiar site</b>Compare your wooden stakes and road heights first. Press <kbd>Ctrl+F6</kbd> to switch layouts without closing the map. The game’s Grade Sticks tool can still change wooden stakes in either view.</li>
-      <li><b>Check the old shortcuts</b>Your INI may still use Numpad . for the key card and Numpad + for <code>follow curves</code>. That second key now controls experimental blade tracking. The new defaults are <kbd>Ctrl+K</kbd> and <kbd>Ctrl+T</kbd>.</li>
+      <li><b>Open a copy of a familiar site</b>Compare your wooden stakes and road heights first. Press <kbd>Ctrl+F6</kbd> to compare layouts. The game’s Grade Sticks tool can still change wooden stakes in either view.</li>
+      <li><b>Check the old shortcuts</b>Your INI may still use Numpad . for the key card and Numpad + for <code>follow curves</code>. That second key now controls experimental tracking and can move the blade immediately. The new defaults are <kbd>Ctrl+K</kbd> and <kbd>Ctrl+T</kbd>.</li>
       <li><b>Check project status</b>Dirt Town controls autosaves. S&amp;D writes edits separately. If the slip reads Unlinked draft, <a href="GUIDE.html#recover-a-project">check the project files</a>.</li>
       <li><b>Rolling back?</b>Keep newer work separately. Restore the old mod, save, settings and output files together. Restoring just the game save leaves the newer project in that slot.</li>
     </ul>
@@ -470,24 +470,23 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     <p>The 1.0 preview is for solo projects on the public game build. The Flower Hill layout switch was recorded in the 1.0 preview. Some screenshots, including the dozer on the banked bend, show earlier builds. Follow the current <a href="GUIDE.html">guide</a> for button names and shortcuts.</p>
     <p>To share a solo layout with players who use the game’s Hold Grade, <a href="GUIDE.html#plant-a-project-pad-as-game-stakes">plant an S&amp;D pad or baked road as wooden stakes</a>.</p>
     <p>For co-op, keep using Game stakes. Host and guest controls still need a multiplayer check. For a released version, follow the PDF included in its ZIP.</p>
-    <p><a href="https://github.com/SRP1612/dirttown-survey-design/issues">Report a problem</a> with your game build, loader, mod version, steps and result. <a href="GUIDE.html#103-f8-debug-dumps-and-bug-reporting">Check your F8 ZIP for private details</a> before you <a href="https://www.dropbox.com/request/gxbbn5achicwwceaolnk">upload it privately to Stickypow via Dropbox</a>. Uploads are optional. Include the dump date and time in your report and keep the full filename private.</p>
+    <p><a href="https://github.com/SRP1612/dirttown-survey-design/issues">Report a problem</a> with your game build, edition, mod version, steps and result. Press <kbd>F8</kbd> when it happens, then choose <strong>Esc &gt; OPEN DUMPS FOLDER</strong>. <a href="GUIDE.html#103-f8-debug-dumps-and-bug-reporting">Check your F8 ZIP for private details</a> before you <a href="https://www.dropbox.com/request/gxbbn5achicwwceaolnk">upload it privately to Stickypow via Dropbox</a>. Uploads are optional. Include the dump date and time in your report and keep the ZIP and full filename private.</p>
   </div>
 </section>
 
 <section class="band" id="install">
   <div class="wrap">
-    <h2>Choose one edition</h2>
-    <p>On <strong>public build 8bc760ee0dcf</strong>, both editions use the same settings and survey data. <a href="GUIDE.html#upgrade-from-0933">Back up your site before upgrading.</a> The 1.0 preview’s independent blade tracking is public-only.</p>
-    <p><strong>S&amp;D Complete · First install.</strong> S&amp;D is built into a fork of <a href="https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd">Dirt Town Mod Loader 4.0.6 by veilednet</a>. One <code>version.dll</code> provides both. Use the station for deliveries. F10 is unavailable. Close Dirt Town, extract into the game folder and run <code>Install.cmd</code> in the new subfolder. <a href="GUIDE.html#sd-complete">Install Complete</a>.</p>
-    <p><strong>Regular plugin.</strong> Unmodified Mod Loader 4.0.6 skips native plugins on this build. Choose Complete or standalone until your loader supports it.</p>
-    <p>Coming from the earlier <a href="GUIDE.html#standalone-preview">standalone preview</a>? Run its original <code>Disable.cmd</code> first. Complete will never replace an existing <code>version.dll</code>.</p>
-    <p>Steam <code>27535554</code> is required. <a href="GUIDE.html#what-you-need">Check your game build.</a></p>
-    <h3>Regular plugin installation</h3>
+    <h2>Standalone or Complete?</h2>
+    <p><strong>Install one edition.</strong> Both include every S&amp;D tool, Game stakes and experimental S&amp;D points. Choose based on your other mods.</p>
+    <p>Choose <a href="GUIDE.html#standalone-preview"><strong>Standalone</strong></a> for S&amp;D alone or with Steam Workshop mods. It can’t run Mod Loader plugins.</p>
+    <p>Choose <a href="GUIDE.html#sd-complete"><strong>Complete</strong></a> if another mod requires Dirt Town Mod Loader. It includes a fork of veilednet’s Mod Loader 4.0.6 for compatible plugins. F10 is unavailable. Use the station for deliveries.</p>
+    <p>Both require Dirt Town 0.2.0 public build <strong>8bc760ee0dcf</strong> (Steam 27535554). Neither needs a separate loader or S&amp;D plugin.</p>
     <div class="steps">
-      <div><h3>Check your loader</h3><p>Confirm that it supports native plugins on 8bc760ee0dcf before installing.</p></div>
-      <div><h3>Drop in the zip</h3><p>With the game closed, put the zip in <code>&lt;game folder&gt;\mods\</code> as it is (or unzip it into <code>&lt;game folder&gt;\</code>). If upgrading from 0.8.0 or earlier, unzip over the old folder. Your files move to <code>mod_configs\survey_design\</code>.</p></div>
-      <div><h3>Play</h3><p>Num Lock on, load a site, press <kbd>Ctrl+M</kbd> for the map, <kbd>F1</kbd> / <kbd>?</kbd> for map controls or <kbd>Ctrl+K</kbd> for your bindings.</p></div>
+      <div><h3>Back up</h3><p>Close the game. <a href="#upgrade">Back up your save and mod files</a>. Run the previous preview’s own <code>Disable.cmd</code>. Move old loaders and S&amp;D plugins outside the game folder.</p></div>
+      <div><h3>Install one edition</h3><p>Extract beside <code>dirttown.exe</code>. Open the new subfolder and run <code>Install.cmd</code>. Keep it for removal. Both editions use <code>version.dll</code>.</p></div>
+      <div><h3>Check the map</h3><p>Load a new solo site. Press <kbd>Ctrl+M</kbd> for the map, <kbd>F1</kbd> for map controls or <kbd>Ctrl+K</kbd> for your keys.</p></div>
     </div>
+    <p><a href="GUIDE.html#regular-plugin">Plugin-only ZIP</a> requires a loader with native plugin support on this build. Stock 4.0.6 skips native plugins. Check the edition and build on each released file.</p>
     <div class="btns">
       <a class="btn main" href="https://www.nexusmods.com/dirttown/mods/397">Released files on Nexus Mods</a>
       <a class="btn" href="GUIDE.html">Read the guide</a>
@@ -503,11 +502,16 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <dialog aria-label="Screenshot viewer">
   <div class="viewer-tools">
     <a href="#">Open original</a>
+    <button type="button" data-back aria-label="Previous picture">←</button>
+    <span data-position></span>
+    <button type="button" data-forward aria-label="Next picture">→</button>
     <button type="button" id="zoom">Zoom in</button>
     <button type="button" id="close" autofocus>Close</button>
   </div>
   <div class="viewport"></div>
+  <p class="viewer-caption" aria-live="polite"></p>
 </dialog>
+<script src="pictures.js"></script>
 <script>
 {
   const links = [...document.querySelectorAll('.nav a[href^="#"]')];
@@ -571,18 +575,15 @@ if ('IntersectionObserver' in window) {
     img.replaceWith(link);
     link.append(img);
   });
-  document.querySelectorAll('a.shot, a[data-still]').forEach(link => {
-    link.addEventListener('click', event => {
-      if (!viewer.showModal || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      const full = new Image();
-      full.alt = link.dataset.still || link.querySelector('img').alt;
-      full.src = link.href;
-      viewport.replaceChildren(full);
-      viewer.querySelector('a').href = link.href;
-      viewer.showModal();
-      setZoom(false);
-    });
+  bindPictures(viewer, 'a.shot, a[data-still]', link => link.closest('section, fieldset'), link => {
+    const full = new Image();
+    full.alt = link.dataset.still || link.querySelector('img').alt;
+    full.src = link.href;
+    viewport.replaceChildren(full);
+    viewer.querySelector('a').href = link.href;
+    viewer.querySelector('.viewer-caption').textContent =
+      link.dataset.still || link.closest('figure')?.querySelector('figcaption')?.textContent || full.alt;
+    setZoom(false);
   });
   zoom.onclick = viewport.onclick = () => setZoom(!viewport.classList.contains('zoomed'));
   document.getElementById('close').onclick = () => viewer.close();

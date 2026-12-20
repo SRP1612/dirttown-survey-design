@@ -6,7 +6,8 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 
 ## 1.0.0.0 (Unreleased)
 
-- **Try a second layout.** In solo play, use the map buttons or press Ctrl+F6 to switch between Game stakes and S&D points. Your wooden stakes stay in place. [Watch the switch on Flower Hill](https://srp1612.github.io/dirttown-survey-design/#project).
+- **Install one edition.** Pick Standalone for S&D alone or with Steam Workshop mods. Pick Complete if another mod needs Dirt Town Mod Loader. Both include every S&D tool. [Install or switch editions](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#install-steps).
+- **Try a second layout.** In solo play, use the map buttons or press Ctrl+F6 to switch between Game stakes and experimental S&D points. Your wooden stakes stay in place. [Watch the switch on Flower Hill](https://srp1612.github.io/dirttown-survey-design/#project).
 - **Fit a haul road to a yard.** Draw a separate S&D road, end it inside a pad and use Join pad. Check the approach in Profile. Shift+click a trunk point with Snap on to start a branch.
 - **Upgrading from 0.9.3.3?** Keep the save, mod, INI and output folder together in your backup. Check Ctrl+K for bindings. Old settings may keep Numpad + for the new tracking action.
 - **Experimental dozer tracking** uses Ctrl+T on a selected S&D road in solo play. Stop with the blade over the road and game Hold Grade off. The blade can move immediately. Switch tracking off before pausing and check OFF on return.
@@ -17,7 +18,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 - **Compatibility.** Requires Dirt Town public build 8bc760ee0dcf (Steam 27535554). Complete includes a port of Mod Loader 4.0.6. Use the station for deliveries. The F10 spawner is unavailable. The separate plugin needs an updated loader.
 
 - **Find your roads and pads.** Name and search more than eight elements in one solo project. Click a shared position with placement off to cycle through its points. Each source has its own undo history.
-- **Connect explicitly.** Use T fork or Via to blend a branch into a trunk, or adjust a pad approach in 5 m steps. Baking a project road creates a read-only strip. Use Game stakes for export and import.
+- **Connect explicitly.** Use T fork or Via to blend a branch into a trunk, or adjust a pad approach in 5 m steps. Baking a project road creates a read-only strip. Share solo projects as `.sdpoints` or Game stakes as `.dtdesign`.
 - **Edit S&D roads.** Connect ends, close loops, unlink points and split a leg. Set whole-road and individual leg widths, snap to curves and edges, and grade a stretch. An unlinked project shows a save reminder on the map.
 - **Use a fresh Save As name.** The project and colour names follow a fresh slot. Existing destination projects and source choices are protected. Check for Saved project before leaving. If the linked file changes outside the game, an edit can be cancelled to protect it. [Upgrade and recovery](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#upgrade-from-0933).
 - **Startup folders** are ready at the main menu. You can put designs in the import folder before loading a site.
@@ -30,7 +31,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 - **Earthwork** shows remaining cut, fill and completion with Ctrl+B. Use Ctrl+Shift+B to compare the original quantities and net balance. Check for gaps in the footprint and side slopes before relying on totals.
 - **Playtest recording** checks queued F8 taps and records the active source, selection, radial target, Move destination and controller state.
 
-Independent projects, blade tracking, banking, smoothing, baking, loop roads and multiplayer permissions are still in testing. The optional 0.9.3.3-staging3 ZIP targets only `6b14b4017d86` (Steam `27489676`) with Loader 4.0.6. Use the guide in that ZIP.
+Independent projects, blade tracking, banking, smoothing, baking, loop roads and multiplayer permissions are still in testing.
 
 ## 0.9.3.3-staging3 (2026-12-18, optional staging3 build)
 

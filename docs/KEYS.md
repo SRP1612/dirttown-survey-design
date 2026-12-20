@@ -8,7 +8,9 @@ To rebind a shortcut, open **Map > Keys F1 > Change keys**. Select an action, pr
 
 ## Radial quick start
 
-Stow **Grade Sticks**. They always edit wooden stakes. Check the survey slip (**Ctrl+U** if hidden). Choose **Game stakes** for wooden stakes and Hold Grade, or **S&D points** for a separate solo project that starts blank. **Ctrl+F6** switches layouts.
+**Test a copy of an old save.** [Back up the save and project together](GUIDE.md#upgrade-from-0933). Restoring the game save alone leaves the latest project in place.
+
+Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes real stakes and supports Hold Grade and multiplayer. **S&D points is experimental and solo only.** It starts blank and saves separately. **Ctrl+F6** switches layouts without copying points. Check the slip with **Ctrl+U**.
 
 1. On foot with the map closed in **S&D points**, press **Numpad −** to clear the destination. Hold **R**, point to **Place** and release. Left-click **New** to start a road at your feet.
 2. Walk a few metres and repeat **Place**. Aim back at the first point and tap **R** on the gold ring to select it.
@@ -48,8 +50,8 @@ Stow **Grade Sticks**. They always edit wooden stakes. Check the survey slip (**
 | Ctrl+F7 | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `8bc760ee0dcf`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
 | Ctrl+M | `show map` | Open or close the map. With the map focused, F1 shows the map controls. |
 | Ctrl+B | `volumes` | Measure cut and fill. Press again to hide or re-measure. With quantities on, **Ctrl+Shift+B** toggles the slip between summary and detail (Shift plus your volumes key). |
-| Ctrl+E | `export design` | Export game sticks or a loaded design (LandXML, PNEZD, sticks CSV) and a `.dtdesign` share file. Unavailable in S&D points. |
-| Ctrl+J | `import design` | In Game stakes, import the newest shared design from `<output folder>\import`: once to see what it holds, again within 10 s to plant it (or FILE v > Import on the map); Ctrl+Z undoes it |
+| Ctrl+E | `export design` | Export LandXML and PNEZD plus an `.sdpoints` project in S&D points, or a `.dtdesign` share and sticks CSV in Game stakes. |
+| Ctrl+J | `import design` | Preview the newest design in the import folder. Press again within 10 seconds to append S&D elements or plant game stakes. Ctrl+Z undoes the import. |
 
 ## Select a point
 
@@ -88,12 +90,12 @@ Stow **Grade Sticks**. They always edit wooden stakes. Check the survey slip (**
 |---|---|---|
 | Ctrl+Numpad 8 | `curve radius up` | Bigger radius for the selected bend |
 | Ctrl+Numpad 2 | `curve radius down` | Smaller radius for the selected bend |
-| Ctrl+Numpad 5 | `place curve sticks` | Plant a stick on every ring of the selected road's curves, in a free colour; undo removes them |
+| Ctrl+Numpad 5 | `place curve sticks` | Create a separate S&D road with a point on each ring, or plant curve sticks in a free game colour. |
 | Ctrl+Numpad 9 | `curve bank up` | Increase bank by 0.5° up to 45° |
 | Ctrl+Numpad 3 | `curve bank down` | Decrease bank by 0.5°. Press again at 0° to restore Auto or the default. |
 | Ctrl+Numpad 6 | `bake bank to pad` | In Game stakes, bake a road into a spare colour. In S&D points, create a read-only strip. For a direct copy, choose [Properties > Bake to game stakes](GUIDE.md#plant-a-project-pad-as-game-stakes). |
 | Ctrl+Numpad 7 | `loop road` | Make the selected stick's road a closed loop, linked in the order its sticks were placed. On a loop: tidy it to the shortest way round; twice within 4 s: an ordinary road again |
-| Ctrl+Numpad 1 | `loop stick later` | Swap the selected stick with the next one round its loop |
+| Ctrl+Numpad 1 | `loop stick later` | Swap the selected point or stick with the next one on its loop. |
 | Ctrl+T | `follow curves` | Experimental solo tracking on an S&D road. Check the slip for ON (lift and tilt), LIFT (height only) or GUIDE (manual). For the stock digging bucket or supported fixed buckets, choose Hard or Soft under **Tracking & Bucket Limiter**. READY means armed. LIMIT means braking. Game Hold Grade takes priority. |
 | Ctrl+F5 | `calibrate vehicle` | Open tool calibration in a solo seat with both grade controls off. Attachment checks are automatic. Optional F8 measurements export game dumps. Ctrl+F5 returns to the panel. F9 records a Dirt Town take. |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
