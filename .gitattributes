@@ -1,2 +1,4 @@
 # git hooks run in sh: keep LF line endings on every checkout
 dev/hooks/* text eol=lf
+# Applies to the LF source snapshot from git archive on Windows.
+mod/complete/loader.patch text eol=lf

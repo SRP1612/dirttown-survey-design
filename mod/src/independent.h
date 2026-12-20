@@ -60,6 +60,17 @@ inline int FirstFreeSlot(const std::vector<stake::Feature>& features) {
 inline int FirstFreeSlot(const Project& p) { return FirstFreeSlot(p.features); }
 inline int FirstFreeSlot(const stake::Design& d) { return FirstFreeSlot(d.f); }
 
+// A segment snap has no persistent point ID until the player chooses a join.
+// Use the same projection when advertising a join and when committing it.
+inline bool SegmentAnchor(const stake::P& a,const stake::P& b,const stake::P& q,stake::P& anchor) {
+    const double dx=b.x-a.x, dz=b.z-a.z, d2=dx*dx+dz*dz;
+    if (d2 <= kTolerance*kTolerance) return false;
+    const double t=((q.x-a.x)*dx+(q.z-a.z)*dz)/d2;
+    if (!(t>0 && t<1) || std::min(t,1-t)*std::sqrt(d2)<=kTolerance) return false;
+    anchor = {a.x+t*dx,a.z+t*dz,a.y+t*(b.y-a.y)};
+    return std::hypot(q.x-anchor.x,q.z-anchor.z) <= .05;
+}
+
 struct ForkRef {
     size_t main = SIZE_MAX, branch = SIZE_MAX;
     bool atEnd = false;
@@ -194,13 +205,15 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
             if (!allowed.count(key) || !(w >= settings_spec::kMinRoadWidthM && w <= settings_spec::kMaxRoadWidthM))
                 return fail("Invalid S&D road width or missing leg");
     }
-    // A road participates in one transition. A yard may serve multiple roads.
+    // Each branch tip has one owner. An interior anchor may serve several branches.
+    std::set<uint32_t> tips;
     std::set<size_t> joined;
     for (const auto& link : project.forks) {
         ForkRef r;
         if (!ResolveFork(project,link,r,error)) return false;
-        if (!joined.insert(r.main).second || !joined.insert(r.branch).second)
-            return fail("Detach the existing fork before joining either road again");
+        if (!tips.insert(link.tip).second) return fail("That road end already has a junction");
+        joined.insert(r.main);
+        joined.insert(r.branch);
     }
     std::map<size_t,stake::Feature> shaped;
     for (const auto& link : project.pads) {
@@ -222,6 +235,13 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
 // the same layout with extended slots. V5 adds pad transitions and V6 adds widths.
 // Keep writing the oldest compatible format after detaching or clearing.
 inline unsigned ProjectVersion(const Project& p) {
+    // V7 allows a road to participate in multiple forks. Earlier readers
+    // assume disjoint pairs, even if the number of links happens to fit.
+    std::set<size_t> roads;
+    for (const auto& link : p.forks) {
+        ForkRef r;
+        if (ResolveFork(p,link,r) && (!roads.insert(r.main).second || !roads.insert(r.branch).second)) return 7;
+    }
     if (!p.widths.empty()) return 6;
     if (!p.pads.empty()) return 5;
     for (const auto& f : p.features) if (f.area >= 8) return 4;
@@ -235,7 +255,8 @@ inline std::string Encode(const Project& project) {
     std::ostringstream out;
     out.imbue(std::locale::classic());
     out << std::setprecision(std::numeric_limits<double>::max_digits10);
-    out << "SDPROJECT " << ProjectVersion(project) << ' ' << project.nextElementId << ' ' << project.nextId << ' ' << project.features.size() << '\n';
+    const unsigned version = ProjectVersion(project);
+    out << "SDPROJECT " << version << ' ' << project.nextElementId << ' ' << project.nextId << ' ' << project.features.size() << '\n';
     for (const auto& f : project.features) {
         out << (f.shapedPad ? "strip" : f.pad ? "pad" : "road") << ' ' << f.elementId << ' ' << f.area << ' ' << f.closed << ' '
             << f.pts.size() << ' ' << f.ring << ' ' << f.tri.size() << ' ' << std::quoted(f.name) << '\n';
@@ -249,12 +270,12 @@ inline std::string Encode(const Project& project) {
         for (const auto& f : project.forks)
             out << "fork " << f.main << ' ' << f.tip << ' ' << f.approach << ' ' << f.length << ' ' << f.gradeLimit << '\n';
     }
-    if (ProjectVersion(project) >= 5) {
+    if (version >= 5) {
         out << "pads " << project.pads.size() << '\n';
         for (const auto& link : project.pads)
             out << "join " << link.tip << ' ' << link.pad << ' ' << link.length << ' ' << link.gradeLimit << '\n';
     }
-    if (!project.widths.empty()) {
+    if (version >= 6) {
         out << "widths " << project.widths.size() << '\n';
         for (const auto& [key,w] : project.widths) {
             auto [slot,a,b] = key;
@@ -284,7 +305,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     std::string tag;
     size_t count = 0;
     unsigned version;
-    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 6 ||
+    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 7 ||
         (version >= 3 && !Number(in, project.nextElementId)) ||
         !Number(in, project.nextId) || !Number(in, count) || (version < 4 && count > 8) ||
         count >= project.nextId || (version >= 3 && count >= project.nextElementId))
@@ -321,7 +342,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     }
     if (version >= 2) {
         size_t n;
-        if (!(in >> tag) || tag != "forks" || !Number(in,n) || (!n && version == 2) || n > count/2)
+        if (!(in >> tag) || tag != "forks" || !Number(in,n) || (!n && version == 2) || n > (version < 7 ? count/2 : 2*count))
             return fail("Invalid fork count");
         for (size_t i=0; i<n; ++i) {
             auto& f = project.forks.emplace_back();
@@ -332,9 +353,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     }
     if (version >= 5) {
         size_t n;
-        // Each fork reserves two roads. Each transition needs its own road
-        // and at least one more element must remain for a shared pad.
-        if (!(in >> tag) || tag != "pads" || !Number(in,n) || (!n && version == 5) || (n && n >= count - 2*project.forks.size()))
+        if (!(in >> tag) || tag != "pads" || !Number(in,n) || (!n && version == 5) || (n && n >= count))
             return fail("Invalid pad transition count");
         for (size_t i = 0; i < n; ++i) {
             auto& link = project.pads.emplace_back();
@@ -345,7 +364,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     }
     if (version >= 6) {
         size_t n;
-        if (!(in >> tag) || tag != "widths" || !Number(in,n) || !n) return fail("Invalid width count");
+        if (!(in >> tag) || tag != "widths" || !Number(in,n) || (!n && version == 6)) return fail("Invalid width count");
         for (size_t i = 0; i < n; ++i) {
             int area;
             uint32_t a,b;
@@ -357,6 +376,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     }
     if (!(in >> tag) || tag != "end" || in >> tag) return fail("Missing project end or unexpected additional data");
     if (!Validate(project, error)) return false;
+    if (version < 7 && ProjectVersion(project) == 7) return fail("Multiple junctions require project version 7");
     *out = std::move(project);
     if (loadedVersion) *loadedVersion = version;
     return true;

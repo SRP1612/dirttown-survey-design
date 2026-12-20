@@ -171,6 +171,9 @@ static void StraightJunctions() {
     assert(!f.SampleBlade(3,40,2.6,0,&blade,.5));
     assert(!f.SampleBlade(5.1,40,.1,0,&blade,.5));
     assert(!f.SampleBlade(0,44.5,0,.7,&blade,.5));
+    assert(f.SampleBlade(.75,40,5.6,0,&blade,.75,5.6));
+    assert(!f.SampleBlade(.76,40,5.6,0,&blade,.75,5.6));
+    assert(!f.SampleBlade(0,44.5,5.5,.7,&blade,.75,5.6));
     assert(!f.Height(0,45.1,&y) && !f.Height(10,10,&y));
     assert(!f.Height(NAN,0,&y) && !f.Height(0,0,nullptr));
 

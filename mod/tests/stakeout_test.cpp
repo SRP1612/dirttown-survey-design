@@ -197,8 +197,10 @@ int main() {
                       rb.sticks[0].b < 0 && rb.sticks[1].b == 4 && rb.sticks[1].r == 30 && rb.sticks[2].b < 0, "bank: .sticks.csv column by its header");
                 Check(stake::ReadShare("colour,mode,x,z,elev,bank,radius\nblack,road,9,2,3,5,30\n", &rb, &eb) && rb.sticks[0].b == 5 && rb.sticks[0].r == 30,
                       "bank: header order decides");
-                Check(stake::ReadShare("black,road,1,2,3,,,-2\nblack,road,5,2,3,,,abc\nblack,road,9,2,3,,,85\nblack,road,10,2,3,,,84\n", &rb, &eb) &&
-                      rb.sticks[0].b < 0 && rb.sticks[1].b < 0 && rb.sticks[2].b < 0 && rb.sticks[3].b == 84, "bank: accept 84 (~40 deg) and ignore invalid values");
+                Check(stake::ReadShare("black,road,1,2,3,,,-2\nblack,road,5,2,3,,,abc\nblack,road,9,2,3,,,101\nblack,road,10,2,3,,,100\n", &rb, &eb) &&
+                      rb.sticks[0].b < 0 && rb.sticks[1].b < 0 && rb.sticks[2].b < 0 && rb.sticks[3].b == 100, "bank: accept 100 (45 deg) and ignore invalid values");
+                b.sticks[0].b = 99.999123456789;
+                Check(stake::ReadShare(stake::ShareText(b), &rb, &eb) && rb.sticks[0].b == b.sticks[0].b, "bank: preserve fractional slopes above 84");
                 Check(stake::ReadShare("colour,mode,x,z,elev,radius\nblack,road,9,2,3,30\n", &rb, &eb) && rb.sticks[0].b < 0, "bank: older .sticks.csv without it");
                 Check(stake::ReadShare("black,road,0,0,1\nblack,road,20,0,1,,15,3.5\nblack,road,10,0,1\n", &rb, &eb), "bank: design text reads");
                 const stake::Design db = stake::ShareDesign(rb);

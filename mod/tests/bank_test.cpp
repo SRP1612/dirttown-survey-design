@@ -278,6 +278,10 @@ int main() {
         Near("manual bank caps at 100 (45 deg)", bank::Make(al, 120, 0).e, 1.0);
         Near("auto bank caps at 100 (45 deg)", bank::AutoPct(80, 10, 120), 100);
         Near("PctToDeg(100) is 45 deg", bank::PctToDeg(100), 45.0, 1e-9);
+        Near("30 degree slope", bank::DegToPct(30), 100 / std::sqrt(3.), 1e-9);
+        Near("bank steps by angle, not slope", bank::PctToDeg(bank::StepBankPct(bank::DegToPct(25.75), 1)), 26.25, 1e-9);
+        Near("bank steps cap at 45 deg", bank::StepBankPct(99.99, 1), 100, 1e-9);
+        Near("bank steps stop at level", bank::StepBankPct(.1, -1), 0, 1e-9);
         Near("NaN bank is 0", s.e, 0);
         Near("negative runoff is 0", s.runoff, 0);
         const bank::Surface t = bank::Make(al, 4, 0);

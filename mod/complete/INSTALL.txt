@@ -1,0 +1,42 @@
+Survey and Design Complete - integrated preview
+Dirt Town public 0.2.0 (25c710534b58) on Windows x64
+
+Survey and Design is built directly into this independent fork of Dirt Town
+Mod Loader 4.0.6. Thank you to veilednet for the loader, SDK and F10 spawner.
+https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd
+See licenses for the original notices. This build needs in-game testing.
+
+Choose one edition
+Complete installs one version.dll. It provides S&D and the loader together.
+Do not add the separate S&D plugin. If you prefer to manage veilednet's
+loader independently, keep it and use the regular plugin download instead.
+
+Install Complete
+1. Close Dirt Town and back up saves and mod_configs together. To switch from
+   the original loader, move version.dll and the old S&D plugin ZIP or folder
+   outside the game folder. Keep them for rollback. For a previous integrated
+   or standalone preview use Disable.cmd from that build's original folder.
+2. Extract the entire Complete ZIP into the game folder. Keep the extracted
+   SurveyDesign-Complete subfolder beside dirttown.exe, outside mods.
+3. Open that subfolder and run Install.cmd. It checks the public build and
+   refuses to replace an existing version.dll. Keep this folder for updates.
+4. Launch Dirt Town. Check mods\modloader.log for "starting built-in
+   survey_design" and "ready: frame 1, ground yes". Load a site and press
+   Ctrl+M for the S&D map. GUIDE.pdf and KEYS.txt are beside this file.
+
+Other mods and F10
+Keep other trusted loader plugins and ZIP mods in mods. Dirt Town handles
+Workshop mods. For the optional F10 spawner, launch once, close the game,
+set spawner = true in mod_configs\mod_loader.ini and restart.
+Leave extended Luau off when playing with untrusted scripts or hosts.
+
+Update, switch or remove
+Close the game. Run Disable.cmd from this build's folder before updating
+Complete. It moves only this exact version.dll into the folder and leaves
+your settings and projects alone. Install the new Complete build, or restore
+the original loader and use the regular S&D plugin.
+
+For full loader removal, first disable your other loader mods by prefixing
+their folder or ZIP names with an underscore. Launch once with Complete so
+the loader can retire managed copies. Check mods\modloader.log, close the
+game and run Disable.cmd. Other loader plugins need a loader to run.

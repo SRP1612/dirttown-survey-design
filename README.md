@@ -1,6 +1,6 @@
 # Survey and Design for Dirt Town
 
-Draw a haul road to your yard on Dirt Town's contour map. Check its grade and bank before digging, then measure the cut and fill left after each pass. Keep your wooden **Game stakes** layout and try a second layout in **S&D points** on the same solo site. Switch between them on the map or with **Ctrl+F6**. Civil 3D is optional.
+Plan roads and pads on Dirt Town’s contour map, then measure cut and fill after each pass. **Game stakes** edits wooden stakes. **S&D points** gives you a second, independent solo layout. Switch with **Ctrl+F6**.
 
 [Download on Nexus Mods](https://www.nexusmods.com/dirttown/mods/397) · [GitHub Releases](https://github.com/SRP1612/dirttown-survey-design/releases) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Discord](https://discord.gg/euJyEn5FG)
 
@@ -10,15 +10,21 @@ Draw a haul road to your yard on Dirt Town's contour map. Check its grade and ba
 
 ## Start on site
 
-1. **Lay out a pad.** In a named solo save, press **Ctrl+M**, select **S&D points** on the map and choose **Edit > Draw > New pad**. Choose **2 corners** and **Level**. The first click sets the height. The opposite corner completes the rectangle. To plant wooden stakes instead, follow the [Game stakes quick start](docs/GUIDE.md#2-quick-start-your-first-level-pad-in-5-minutes).
-2. **Fit an approach in S&D points.** Enable **Road curves**, then end a road on or inside the pad. Select that endpoint and choose **Edit > More > Join pad**. Click **+5 m** or **−5 m** to change the approach length in one step, or **Auto** to refit it. Open **Profile** to see the grades and **Layers > Bank Diagram** to see how a bend banks into the turn. [Plan a solo road and yard](docs/GUIDE.md#plan-a-solo-road-and-yard-in-sd-points).
-3. **Check the job.** **Ctrl+O** toggles the world overlay. Read **HERE** on the survey slip for cut or fill under you. Use **Ctrl+B** to measure remaining cut and fill and **Ctrl+Shift+B** to also see original quantities and the net balance. [Track remaining work after each pass](docs/GUIDE.md#remaining-work-and-grade-completion).
+1. **Draw a yard.** Stow your Grade Sticks. Press **Ctrl+M**, choose **S&D points**, then **Edit > Draw > New pad > 2 corners > Level**. Click the first corner to set the height and the opposite corner to finish.
+2. **Fit the approach.** With **Road curves** on, end a road inside the pad. Select that endpoint and choose **Edit > More > Join pad**. Check **Profile**.
+3. **Check the work.** Use **Ctrl+O** for the overlay. Read **HERE** on the slip. Press **Ctrl+B** for remaining quantities.
 
-In **Game stakes**, use **Manual path** and **Connect** to set links in the mod's map and overlay. Use **Properties** to set a whole-road width and narrow a single leg. Dirt Town's grid and Hold Grade use the game's road order. [Connect a branch](docs/GUIDE.md#connect-a-branch-in-the-same-colour) · [Set road widths](docs/GUIDE.md#set-road-and-leg-widths).
+[Change several heights](docs/GUIDE.md#selecting-and-editing-several-sticks) · [Build a T-junction](docs/GUIDE.md#start-a-branch-at-a-trunk-point) · [Choose a transition](docs/GUIDE.md#choose-a-transition) · [Plant an S&D pad as game stakes](docs/GUIDE.md#plant-a-project-pad-as-game-stakes)
 
 [Player guide](docs/GUIDE.md) · [Shortcut reference](docs/KEYS.md) · [Changelog](CHANGELOG.md)
 
 ## Quick install
+
+**New install on public build `25c710534b58`?** [S&D Complete](docs/GUIDE.md#sd-complete) integrates S&D into [veilednet’s Dirt Town Mod Loader 4.0.6](https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd). One `version.dll` provides both. In-game testing is pending. Back up your site, close Dirt Town, extract the Complete preview ZIP into the game folder and run `Install.cmd` in the new subfolder. To use the optional **F10 spawner**, launch once, close the game, set `spawner = true` in `mod_configs\mod_loader.ini` and restart.
+
+**Already have Mod Loader?** Keep it and use the regular plugin below. This lets you update S&D and veilednet’s loader independently. To switch to Complete, move your original loader and S&D plugin outside the game folder and keep them for rollback. Coming from the earlier [standalone preview](mod/standalone/INSTALL.txt)? Run its original `Disable.cmd` before installing Complete. The installer refuses to replace any existing `version.dll`.
+
+### Regular plugin
 
 | Dirt Town 0.2.0 | Survey and Design | Mod Loader |
 |---|---|---|
@@ -38,18 +44,20 @@ The main ZIP includes `mods\survey_design\docs\GUIDE.pdf`. The [optional Python 
 
 Close Dirt Town. Back up your game save, old mod, `mod_configs\survey_design.ini` and the whole `mod_configs\survey_design\` folder together, plus your custom output folder if you set one. Replace the old ZIP and open a copy of a familiar site first. For 0.8.0 or earlier, extract over the old folder so first launch can move your files. [Upgrade and rollback guide](docs/GUIDE.md#upgrade-from-0933).
 
-- **Check your keys.** Older settings can keep **Numpad .** for the key card and **Numpad +** for the `follow curves` action. The new defaults are **Ctrl+K** and **Ctrl+T**. In 1.0, `follow curves` controls experimental S&D tracking.
-- **Check the highlighted source.** **Game stakes** uses the wooden stakes in your game save. **S&D points** opens a separate project for that solo save. An empty project is normal until your first edit. The save remembers your choice. If you configured a read-only design file, the left-hand source returns to that file. Equipped **Grade Sticks** still edit wooden stakes in either source. Stow them to use the mod's radial and on-foot editing keys. Check the source before clearing stakes or confirming a replacement import.
-- **Use a fresh name for Save As.** The mod copies the existing project and source choice to a fresh slot and keeps the original files. On an occupied slot, S&D protects the destination project and source choice. Dirt Town handles any overwrite of the game save itself. If the slip says **Save before exit** or **Save As new name**, use a fresh name. Give Save As a few seconds and check for **Saved project** and the destination's `_points.sdpoints` file before editing again or closing the game. [How projects save](docs/GUIDE.md#independent-sd-elements-solo-preview).
-- **Sharing a PC?** Choose a different `output folder` for each Dirt Town profile before launching it. Profiles with the same site and save name can otherwise share project and road settings.
-- **Roll back from a matched backup.** Close Dirt Town and restore the old mod, matching game save, INI and output files together. Keep any newer work separately first. Restoring just an older game save to the same slot keeps the current linked S&D project. Editing a bend with 0.9.3.3 can discard banks over 30% and per-leg widths saved by 1.0.
-- **Try tracking from a standstill.** This experimental feature is for the stock dozer and supported D11 in solo play on public build `25c710534b58`. Enable **Road curves** and **S&D tracking** under **Roads & Banking**. The old INI setting `blades follow curves` controls that option. Select an S&D road and stop with the whole blade on it. Release game Hold Grade before pressing **Ctrl+T**. The blade can move immediately. Press **Ctrl+T** to end the test. If you use manual blade input or pause with **Esc**, check that the slip shows **OFF** before rearming. [Experimental tracking controls](docs/GUIDE.md#74-sd-contour-tracking-ctrlt).
+- **Check the source.** Stow Grade Sticks before working in S&D points. The equipped tool always edits wooden stakes.
+- **Check your keys.** Your INI may retain **Numpad .** and **Numpad +** for the key card and experimental tracking. New defaults are **Ctrl+K** and **Ctrl+T**. [Tracking can move the blade immediately](docs/GUIDE.md#74-sd-contour-tracking-ctrlt).
+- **Back up both layouts.** Dirt Town autosaves the wooden stakes. S&D writes [project edits](docs/GUIDE.md#independent-sd-elements-solo-preview) separately. Restoring the game save alone leaves the current project in place. Set a separate `output folder` for each profile on a shared PC.
 
 ## Building
 
-`mod\build.bat` builds the DLL with Visual Studio 2022 and expects the Mod Loader source in
-`..\DirtTownModLoader-4.0.1`, next to this folder (its `sdk\` headers, Dear ImGui and `tools\vsenv.bat`).
-Get the source from the [v4.0.1 release](https://github.com/veilednet/DirtTownModLoader/releases/tag/v4.0.1) and unpack it there.
+Use Visual Studio 2022 or newer with Desktop development with C++ and a Windows SDK containing DXC. The SDK headers, Dear ImGui and build helper are included in `mod\vendor`. No sibling loader checkout is needed.
+
+- `mod\build.bat both` rebuilds the regular plugin and standalone edition from the same checkout without installing either.
+- `mod\build.bat` builds the regular plugin in `mod\build\survey_design.dll`.
+- `mod\build.bat complete` links S&D into the full loader. The first run fetches the pinned upstream source with Git. `mod\complete\loader.patch` applies to a clean staged copy. Run `mod\tests\complete_smoke.bat` for offline loader checks. After building Complete and the regular plugin, run `python -I docs\build_manual.py` then `python -I mod\complete\package.py`. Both ZIPs go to `dist\preview\integrated`. Test installation in isolation with `python -I mod\tests\complete_install.py`.
+- `mod\build.bat standalone` builds `mod\build\standalone\version.dll` for the standalone installer. Python 3.11+ embeds the settings from `mod\mod.toml`. Never copy this DLL over another loader.
+- After both builds, run `mod\tests\standalone_smoke.bat` with the path to the public `dirttown.exe` if outside the default Steam folder. The tests use a private in-memory copy of the executable and a simulated plugin host.
+- `python -I mod\standalone\preview.py` puts separate test ZIPs in `dist\preview`. Rebuild both DLLs first. Run `python -I mod\tests\standalone_install.py` to package and check installation in a temporary folder. The regular release packaging stays plugin-only.
 
 `mod\build.bat install` also copies it into the game (game closed). `package.bat`
 makes the mod and tools ZIPs in `dist\` and builds `docs\GUIDE.pdf` with
@@ -67,8 +75,8 @@ Omit `--html-only` to rebuild the release PDF too.
 
 ## Credits
 
-Built on the [Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader) by veilednet (MIT licence).
-`mod\src\dt_game.h` reuses its ground-height and camera lookups for the game builds it supports.
+Built on the [Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader) by veilednet (MIT licence). Complete is an independent fork of 4.0.6 with S&D built in. The download includes the original licence notices. Thank you to veilednet for the loader, SDK and F10 spawner.
+`mod\src\dt_game.h` reuses its ground-height and camera lookups. The standalone runtime adapts the event, input, settings, player, ImGui and Windows forwarding code from [v4.0.6](https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd). It does not scan for plugins or include the loader's spawner or script extensions. The same source supplies the SDK, Dear ImGui 1.92.9 docking and Visual Studio setup helper.
 
 ## Licence
 

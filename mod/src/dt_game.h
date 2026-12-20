@@ -17,6 +17,7 @@
 // the tick: prefer ML_FRAME. Never call these from ML_PHYSICS_STEP (physics thread).
 #pragma once
 #include <windows.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -53,6 +54,7 @@ inline uint8_t* g_ib = nullptr;          // the game's image base: ml->game (sdk
 inline const Build* g_b = nullptr;
 inline GroundFn g_ground = nullptr;
 inline RotFn g_rot = nullptr;
+inline uintptr_t g_autosaveHz = 0;      // address of the simulation rate used by the verified autosave check
 inline bool g_grid = false;              // DtMapRect verified (5c25, 25c7, 6b14)
 inline uint32_t g_gridOff = 0x3990;      // site + this: terrain grid (5c25/25c7 0x3990, 6b14 0x39F0)
 inline uint32_t g_gridShift = 0;         // grid fields +0x18 on 25c7 (ground routine reads grid+0xC4 for the cell, not +0xAC)
@@ -178,6 +180,7 @@ inline bool GameCam(uintptr_t site, DtCam* c) {
 
 inline bool DtGameInit(const MLApi* ml, const char* mod) {
     using namespace dtg;
+    g_autosaveHz = 0;
     g_ml = ml; g_mod = mod ? mod : "";
     if (!ml) return false;
     if (ml->version < 3) { ml->Log(g_mod, "dt_game: loader API %d has no game_id (needs 3): no ground height", ml->version); return false; }
@@ -211,6 +214,10 @@ inline bool DtGameInit(const MLApi* ml, const char* mod) {
                  Is(g_b->ground + 0xD8, "442b81683a0000") && Is(g_b->ground + 0xE4, "448b91443a0000") &&
                  Is(g_b->ground + 0xF0, "443b81483a0000") && Is(g_b->ground + 0x10F, "4c8d9190390000");
         g_gridOff = 0x3990; g_gridShift = 0x18;
+        // 25c7 main loop: save_minutes, minutes to seconds, site tick, then seconds to ticks.
+        if (Is(0x915985, "c4c17a10a424d42c0000") && Is(0x917888, "c5da590560e63b01418b9c24446d0100") &&
+            Is(0x9178A1, "c5fa5905f71c3201"))
+            g_autosaveHz = uintptr_t(g_ib + 0x1C395A0);
     }
     if (g_ground && !strcmp(g_b->id, "6b14b4017d86")) {
         // 6b14: ground tail-calls 0xD427C0, which reads grid at site+0x39F0 with unshifted field offsets (cell +0xAC, w +0x9C, h +0xA0, ox +0xBC, oz +0xC0)
@@ -226,6 +233,19 @@ inline bool DtGameInit(const MLApi* ml, const char* mod) {
     ml->Log(g_mod, "dt_game: game %s: ground height %s (game+0x%X), machine rotation %s, map rectangle %s, camera %s",
             g_b->id, g_ground ? "on" : "OFF (routine bytes differ)", g_b->ground, g_rot ? "on" : "off", g_grid ? "on" : "off", g_gameCam ? "the game's render camera" : "by search (on foot only)");
     return g_ground != nullptr;
+}
+
+// New sites start at tick zero. Mirror the game's lroundf threshold, but never
+// infer a successful save from it. Zero means unavailable or already due.
+inline int DtFirstAutosaveSeconds(uintptr_t site) {
+    using namespace dtg;
+    float minutes, hz;
+    int tick;
+    if (!site || !g_autosaveHz || !Rd(g_autosaveHz, &hz) || !Rd(site + 0x2CD4, &minutes) ||
+        !Rd(site + 0x16D44, &tick) || tick < 0 || !(hz >= 1 && hz <= 1000) ||
+        !(minutes > 0 && minutes <= 1440)) return 0;
+    const int due = std::max(1L, std::lround(minutes * 60.f * hz));
+    return tick < due ? int(std::ceil((due - tick) / double(hz))) : 0;
 }
 
 // The game's ground height at (x, z): the routine kit_cmd "ground x z" calls (kit_bring.cpp:466), (site, x, z) -> y.

@@ -13,6 +13,7 @@
 //                "vehicle limits not verified in game" (the presets come from spec files, not a driven circle).
 //   connections  kJoinTol / kNearMiss / kHeightTol / kShortRoad below: our own design rules, not game limits.
 #pragma once
+#include "readout.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -158,7 +159,7 @@ inline Report Check(const Input& in) {
                 const S& A = all[ord[i]]; const S& B = all[ord[j]];
                 const double dist = std::hypot(A.p->x - B.p->x, A.p->z - B.p->z);
                 if (dist >= s.minGap) continue;
-                snprintf(b, sizeof b, "%s and %s are %.2f m apart; the game needs at least %.2f m.", Name(*A.f, *A.p).c_str(), Name(*B.f, *B.p).c_str(), dist, s.minGap);
+                snprintf(b, sizeof b, "%s and %s are %.2f %s apart; the game needs at least %.2f %s.", Name(*A.f, *A.p).c_str(), Name(*B.f, *B.p).c_str(), readout::Length(dist), readout::Unit(), readout::Length(s.minGap), readout::Unit());
                 out.Add(Severity::Error, "gap", b, {Ref(*A.f, *A.p), Ref(*B.f, *B.p)});
             }
     }
@@ -194,8 +195,8 @@ inline Report Check(const Input& in) {
             for (size_t i = loop ? 0 : 1; loop ? i < pts.size() : i + 1 < pts.size(); i++) {
                 const double R = in.bendRadius(fi, i);
                 if (!(R > 0) || R >= s.vehicleMinRadius) continue;
-                snprintf(b, sizeof b, "%s: bend radius %.1f m is under the %s's minimum %.1f m (vehicle limits not verified in game).",
-                         Name(f, pts[i]).c_str(), R, s.vehicleName.empty() ? "design vehicle" : s.vehicleName.c_str(), s.vehicleMinRadius);
+                snprintf(b, sizeof b, "%s: bend radius %.1f %s is under the %s's minimum %.1f %s (vehicle limits not verified in game).",
+                         Name(f, pts[i]).c_str(), readout::Length(R), readout::Unit(), s.vehicleName.empty() ? "design vehicle" : s.vehicleName.c_str(), readout::Length(s.vehicleMinRadius), readout::Unit());
                 out.Add(Severity::Advisory, "bend-radius", b, {Ref(f, pts[i])});
             }
         // banks over the advisory limit (a loop: every stick is a bend)
@@ -215,7 +216,7 @@ inline Report Check(const Input& in) {
         } else if (pts.size() >= 2) {
             double len = 0; for (size_t i = 0; i < legs; i++) len += std::hypot(pts[(i + 1) % pts.size()].x - pts[i].x, pts[(i + 1) % pts.size()].z - pts[i].z);
             if (len < kShortRoad) {
-                snprintf(b, sizeof b, "%s (%s road) is only %.1f m long.", f.name.c_str(), (f.elementId ? f.Code().c_str() : Colour(f.area)), len);
+                snprintf(b, sizeof b, "%s (%s road) is only %.1f %s long.", f.name.c_str(), (f.elementId ? f.Code().c_str() : Colour(f.area)), readout::Length(len), readout::Unit());
                 std::vector<selection::StickRef> refs; for (auto& p : pts) refs.push_back(Ref(f, p));
                 out.Add(Severity::Warning, "road-short", b, refs);
             }
@@ -228,10 +229,10 @@ inline Report Check(const Input& in) {
                     double oy = 0; const double dist = detail::NearRoad(o, e.x, e.z, &oy);
                     if (dist > kNearMiss) continue;
                     if (dist > kJoinTol) {
-                        snprintf(b, sizeof b, "%s ends %.1f m from the %s road without joining it.", Name(f, e).c_str(), dist, (o.elementId ? o.Code().c_str() : Colour(o.area)));
+                        snprintf(b, sizeof b, "%s ends %.1f %s from the %s road without joining it.", Name(f, e).c_str(), readout::Length(dist), readout::Unit(), (o.elementId ? o.Code().c_str() : Colour(o.area)));
                         out.Add(Severity::Warning, "join-near-miss", b, {Ref(f, e)});
                     } else if (std::fabs(e.y - oy) > kHeightTol) {
-                        snprintf(b, sizeof b, "%s meets the %s road %.2f m %s it (heights do not match).", Name(f, e).c_str(), (o.elementId ? o.Code().c_str() : Colour(o.area)), std::fabs(e.y - oy), e.y > oy ? "above" : "below");
+                        snprintf(b, sizeof b, "%s meets the %s road %.2f %s %s it (heights do not match).", Name(f, e).c_str(), (o.elementId ? o.Code().c_str() : Colour(o.area)), readout::Length(std::fabs(e.y - oy)), readout::Unit(), e.y > oy ? "above" : "below");
                         out.Add(Severity::Warning, "join-height", b, {Ref(f, e)});
                     }
                 }

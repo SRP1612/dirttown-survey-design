@@ -61,6 +61,13 @@ what = "Review the GitHub draft against CHANGELOG and both ZIP names before publ
 # where it was ticked. Re-capturing it (and committing) or ticking it clears the flag.
 # ---------------------------------------------------------------------------------------------------------------
 [[image]]
+file  = "docs/images/sd_tip_out.jpg"
+shows = ["TIP OUT","ON GRADE","blade","tracking","survey slip"]
+build = "25c710534b58"
+size  = "1420x744"
+used  = "Guide §7.4, simultaneous slip readings before the overhang adjustment"
+
+[[image]]
 file  = "docs/images/sd_key_card.jpg"
 shows = ["key card","Ctrl+K","Ctrl+T","S&D points"]
 build = "25c710534b58"

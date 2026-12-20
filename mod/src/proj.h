@@ -20,7 +20,7 @@ struct Projection {
     stake::Design d;                    // the design, curved roads as dense centrelines
     std::vector<int> bank;              // per feature: index into surf, -1 = none (the design's own surface)
     std::vector<bank::Surface> surf;
-    std::vector<std::shared_ptr<const junction::Fork>> forks; // same fitted pair for both feature indices
+    std::vector<std::shared_ptr<const junction::Network>> forks; // indexed by member road
     // Index by road only. A pad can serve multiple independent approaches.
     std::vector<std::shared_ptr<const junction::PadTransition>> pads;
     // the proposed height of feature f at (x, z) where it has a curved surface; false = use the feature's own
@@ -79,11 +79,18 @@ inline Projection Build(const stake::Design& d, const std::vector<bank::Surface>
 // fitted heights in the polyline too, for interpolated centreline readouts.
 inline void Attach(Projection& p, const std::shared_ptr<const junction::Fork>& fork, double step = 1.) {
     const auto& branch = fork->branch.surface;
-    auto pts = Centreline(branch,step,true,true);
-    for (auto& q : pts) fork->Height(q.x,q.z,&q.y);
-    p.d.f.at(branch.feature).pts = std::move(pts);
     p.forks.resize(p.d.f.size());
-    p.forks.at(branch.feature) = p.forks.at(fork->main.surface.feature) = fork;
+    const auto a = p.forks.at(branch.feature), b = p.forks.at(fork->main.surface.feature);
+    auto network = std::make_shared<junction::Network>();
+    if (a) *network = *a;
+    if (b && b != a) for (const auto& other : b->links) network->Add(other);
+    network->Add(fork);
+    for (const auto* road : network->roads) p.forks.at(road->surface.feature) = network;
+    // Rebuild this branch from the common alignment. Include both ends
+    // if the opposite end was attached earlier.
+    auto pts = Centreline(branch,step,true,true);
+    for (auto& q : pts) network->Height(q.x,q.z,&q.y);
+    p.d.f.at(branch.feature).pts = std::move(pts);
 }
 
 inline void Attach(Projection& p, const std::shared_ptr<const junction::PadTransition>& join) {

@@ -77,45 +77,35 @@ Stow Grade Sticks before using mod shortcuts on foot. Equipped Grade Sticks stil
 | Ctrl+Numpad 8 | `curve radius up` | Bigger radius for the selected bend |
 | Ctrl+Numpad 2 | `curve radius down` | Smaller radius for the selected bend |
 | Ctrl+Numpad 5 | `place curve sticks` | Plant a stick on every ring of the selected road's curves, in a free colour; undo removes them |
-| Ctrl+Numpad 9 | `curve bank up` | 0.5 percentage points more bank (maximum 100% / 45°) on the selected bend (outside of the curve up) *(experimental)* |
-| Ctrl+Numpad 3 | `curve bank down` | 0.5 % less bank on the selected bend; at a set 0 % once more: back to auto (design speed) or the default *(experimental)* |
-| Ctrl+Numpad 6 | `bake bank to pad` | Bake the road into a pad in a free game colour or a read-only strip in S&D points. Undo removes the bake. *(experimental)* |
+| Ctrl+Numpad 9 | `curve bank up` | Increase bank by 0.5° up to 45° |
+| Ctrl+Numpad 3 | `curve bank down` | Decrease bank by 0.5°. Press again at 0° to restore Auto or the default. |
+| Ctrl+Numpad 6 | `bake bank to pad` | In Game stakes, bake a road into a spare colour. In S&D points, create a read-only strip. For a direct copy, choose [Properties > Bake to game stakes](GUIDE.md#plant-a-project-pad-as-game-stakes). |
 | Ctrl+Numpad 7 | `loop road` | Make the selected stick's road a closed loop, linked in the order its sticks were placed. On a loop: tidy it to the shortest way round; twice within 4 s: an ordinary road again |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected stick with the next one round its loop |
-| Ctrl+T | `follow curves` | Experimental solo tracking on the selected S&D road, in a supported dozer on the public build. The blade may move immediately. Game Hold Grade has priority. |
+| Ctrl+T | `follow curves` | Experimental solo tracking on an S&D road. Check the slip for ON (lift and tilt), LIFT (height only) or GUIDE (manual). Game Hold Grade takes priority. |
+| Ctrl+F9 | `calibrate vehicle` | Open tool calibration in a solo seat with both grade controls off. During recording, F8 captures the requested position and Ctrl+F9 returns to the panel. |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
 
 ## On foot
 
-Put away Dirt Town's **Grade Sticks** to use the radial and on-foot editing shortcuts. With Grade Sticks equipped and the map closed, the game operates its wooden stakes in either design source. Tap **R** with the tool stowed to select the gold target. Turquoise brackets mark your selection. A gold target takes priority over that selection when you open the wheel. Check the point named in the preview. Hold **R** to open the menu and release in the centre to select. After visiting a wedge, return to the centre to cancel. Hover **Move** to preview the old and new links, then release to relocate the named point. **Place** creates a new point. If an older preview kept `radial key = V`, holding it can also trigger Dirt Town’s **Look behind**. With the game closed, set `radial key = R` in `survey_design.ini` or choose a free key.
-
-Set `radial mouse` to `right mouse` (default), `3 button`, or `5 button` in `survey_design.ini`. With `right mouse`, hold right-click to open and press Mouse3 to deselect. Use this preset if right-click is free in your Dirt Town controls.
-
-Hover Height, Radius, Bank or Grade break and scroll up or down to adjust one step per notch. After scrolling, releasing only closes the menu. For other actions, release over the wedge to use it once, or over the centre to cancel. **Place** works on open ground and plants at your feet. S&D mode places project points in the active element. Game stakes mode places wooden stakes. Press **Num-** on foot to clear both the S&D selection and placement destination. Use **Place** again to open the picker. Scroll for more elements or choose **New** to start a road.
-
-In the S&D map, use **Connect** to join road ends, **Unlink** to separate a point or detach a junction, and **Properties** to change the whole road width or either neighbouring leg. **Elements** searches IDs, names and types. Scroll over the legend to change pages. With placement off, click a shared position repeatedly to select each visible point.
-
-Select a road endpoint on an editable pad and choose **Edit > More > Join pad**. Use **Auto**, **-5 m**, **+5 m** or **Detach pad** on the joined road. For experimental solo tracking, see [the setup and override controls](GUIDE.md#74-sd-contour-tracking-ctrlt). Stop on the selected S&D road with game Hold Grade off before pressing **Ctrl+T**. The blade can move immediately.
-
-Height and position edits, undo and redo apply to the active source. Use **Game stakes** for ramp marks, Snap edge, Manual path, Connect and per-leg widths. Manual path and Connect set the links in the mod's map and overlay. Use **S&D points** with **Road curves** on for explicit forks and pad joins.
+- Stow **Grade Sticks**. Tap **R** to select the gold target. Hold **R** for the radial menu. Check the point named in the preview.
+- Scroll over **Height**, **Radius**, **Bank** or **Grade break** to adjust one step per notch. Release to close. For other actions, release over the wedge to apply or return to the centre to cancel.
+- **Move** relocates the point. **Place** creates one at your feet. **Num−** clears selection and the S&D placement destination. Use **Place** again to pick an element.
+- `radial mouse` accepts `right mouse`, `3 button` or `5 button`. If an older `V` binding triggers Look behind, close Dirt Town and set `radial key = R`.
 
 ## On the map
 
-- Click a stick to select it; Ctrl+click adds or removes it. Shift+drag on empty map selects a box; Ctrl+Shift+drag adds the box. **Ctrl+D** cancels a tool or clears selection without opening the pause menu.
-- Press **F1** or **?** (or click **KEYS**) with the map focused to open the in-map Keybinds & Map Controls panel.
-- Ctrl+Shift+click a road stick for RAMP FROM, then another for TO. Leave at least one stick between them. A positive grade climbs from FROM to TO. Use EDIT > RAMP > Clear to remove the marks. Right-click a stick for its menu; with VEHICLE on and EDIT off, Alt+right-click opens the menu.
-- In Edit, drag one selected point without a modifier. **Alt+drag moves the whole design.** Right-click during a drag to cancel. Choose **Place stick** in Game stakes or **Place point** in S&D points, then left-click open ground. Press **Ctrl+D** to leave placement. Select a point and press **Delete** to remove it.
-- Ctrl+Z (`undo edit`) undoes and Ctrl+Y (`redo edit`) redoes, map open or not; with the map focused Ctrl+Shift+Z also redoes. The toolbar's Cut/fill button tints the design red (cut) / blue (fill), the same as Layers > CUT/FILL > Cut / fill.
-- With the map focused and no drawing tool active, Tab hides or restores the toolbar, legend and panels. The current tool stays active.
-- While drawing a road or pad, Tab cycles snaps, Alt temporarily disables snapping, Backspace removes the last point, and **Ctrl+D** cancels. A right-click on the map cancels the drawing and lands back in EDIT mode; with MOVE ALL on, it leaves MOVE ALL. Double-click or Enter finishes a road. Choose **Colour** in Game stakes or **Element** in S&D points. On an automatic Game stakes road, Ctrl+click a draft link to insert a point. Before drawing, Shift+click an existing road segment to insert a point. In S&D with Snap on, Shift+click a visible point to start a separate branch at its position and height. NEW ROAD also has Level, Reverse and Offset left / right buttons; NEW PAD has **Pad Rot** (0°/360° = up / North, -/+ steps 5°, click to type, right-click resets to 0°) for a two-corner rectangle.
-- Look along the **bottom toolbar** for **Prev**, **Next**, **Nearest**, **To ground**, **Level**, **Move here**, **Tracking**, **World**, **Depth** or **See-thru**, **Detail** and **HUD**. Some actions depend on your source and selection. Game stakes also offers **Snap curve**, **Snap edge**, **Ramp** and **Manual path**. Enter an exact height in the selection panel. Use **Ctrl+L** for a ground survey and **Ctrl+B** for volumes.
-- Check **Colours** for game groups or **S&D elements** for your project. The legend shows counts. Open **Quantities** for the earthwork breakdown.
-- With VEHICLE on, right-click pins or releases it (in EDIT use Shift+right-click). Ctrl+mouse wheel turns it manually (showing `(manual - Ctrl+R-click: follow road)`), and Ctrl+right-click or **LAYERS > VEHICLE > FOLLOW ROAD** lines it up with the road again. The button beside VEHICLE picks the vehicle (click: next, right-click: previous).
-- Right-click a legend colour name for its menu: rename, select all, zoom to, hide / show on the map or in the world, lock / unlock. A stick's right-click menu also locks its colour. Locks and names are kept per save (a guest's only for the session). Double-click a colour name to zoom to its sticks. Select all is disabled while the colour is locked.
+- **F1** or **?** opens map help. **Tab** hides panels or cycles snaps while drawing. **Ctrl+D** cancels a tool or clears selection.
+- **Ctrl+click** adds or removes points. **Shift+drag** from empty ground selects a box. Hold **Ctrl** too to add a box. In **Properties**, [adjust several heights](GUIDE.md#selecting-and-editing-several-sticks) with **Raise / Lower** or type an elevation and choose **Set all**.
+- Drag a selection to move it. **Alt+drag** moves the whole design. Right-click to cancel. **Delete** removes selected points. Set **Max undo steps** under **Settings > Units & HUD**.
+- While drawing, **Alt** bypasses snapping, **Backspace** removes the last point, **Enter** finishes and right-click cancels. **Shift+click** a point with Snap on to [start an S&D branch](GUIDE.md#start-a-branch-at-a-trunk-point).
+- **Ctrl+Shift+click** two road points to mark a ramp. Leave at least one point between them. Select a bend and type **Bank** in degrees. See [transition controls](GUIDE.md#choose-a-transition).
+- Right-click a legend name to rename, select all, lock or hide. Double-click to zoom. Click the swatch for world visibility.
+- With **Vehicle** on, right-click to pin or release (**Shift+right-click** in Edit). **Ctrl+wheel** turns the preview and **Ctrl+right-click** restores Follow road.
 
 ## In the cab
 
-S&D tracking starts off on entry. To try it, enable **Road curves** and **S&D tracking** under **Roads & Banking**. The INI setting `blades follow curves` controls **S&D tracking**. In solo play on build 25c710534b58, select an S&D road with at least two points. Stop the stock dozer or supported D11 with the full blade over the road and game Hold Grade off. Press **Ctrl+T** or use **Tracking** below the map. The blade can move immediately. Game Hold Grade takes priority. Stop experimental tracking before pausing or leaving the seat and verify **OFF** before resuming.
+For [experimental solo tracking](GUIDE.md#74-sd-contour-tracking-ctrlt), enable **Road curves** and **S&D tracking** in **Roads & Banking**. Select an S&D road. From a [linked pad](GUIDE.md#join-a-road-to-a-pad), choose the approach in Properties, for example **Select R01 (joined)**. Stop with the blade midpoint on the surface. Release game Hold Grade before pressing **Ctrl+T**. The blade can move immediately. Press again and check **OFF** before pausing or leaving the seat.
 
 ## While typing a height
 

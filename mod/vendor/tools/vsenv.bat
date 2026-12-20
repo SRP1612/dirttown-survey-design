@@ -8,6 +8,8 @@ if not exist "%VSWHERE%" goto none
 set "VSDIR="
 for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
 if not defined VSDIR goto none
+rem Some Visual Studio versions invoke vswhere.exe by name during setup.
+for %%v in ("%VSWHERE%") do set "PATH=%%~dpv;%PATH%"
 call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" >nul
 where cl >nul 2>nul && exit /b 0
 :none

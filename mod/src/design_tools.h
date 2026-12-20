@@ -11,6 +11,7 @@
 // here before anything is planted, so the preview can say why a point is refused. The rest (the join angles) are this
 // tool's own conservative rules and are named by constants below.
 #pragma once
+#include "readout.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -269,11 +270,11 @@ inline std::string SpacingWhy(const std::vector<gap::Pt>& others, const std::vec
     double d = 0; char b[160];
     const int i = gap::TooClose(others, minGap, x, z, &d);
     if (i >= 0 && minGap == kPointTolerance) return "This group already has a point here.";
-    if (i >= 0) { snprintf(b, sizeof b, "%.2f m from an existing stick: the game needs %.2f m between sticks.", d, minGap); return b; }
+    if (i >= 0) { snprintf(b, sizeof b, "%.2f %s from an existing stick: the game needs %.2f %s between sticks.", readout::Length(d), readout::Unit(), readout::Length(minGap), readout::Unit()); return b; }
     for (auto& q : draft) {
         const double dd = std::hypot(q.x - x, q.z - z);
         if (dd < minGap && minGap == kPointTolerance) return "You already placed a point here.";
-        if (dd < minGap) { snprintf(b, sizeof b, "%.2f m from a point you already placed: sticks need %.2f m between them.", dd, minGap); return b; }
+        if (dd < minGap) { snprintf(b, sizeof b, "%.2f %s from a point you already placed: sticks need %.2f %s between them.", readout::Length(dd), readout::Unit(), readout::Length(minGap), readout::Unit()); return b; }
     }
     return "";
 }
@@ -664,7 +665,7 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
     }
     if (c.enabled && c.grid > 0) {
         const double gx = std::round(cx / c.grid) * c.grid, gz = std::round(cz / c.grid) * c.grid;
-        char gl[40]; snprintf(gl, sizeof gl, "Grid %g m", c.grid);
+        char gl[40]; snprintf(gl, sizeof gl, "Grid %.4g %s", readout::Length(c.grid), readout::Unit());
         add(SnapKind::Grid, gx, gz, kNaN, kNaN, -1, gl);
     }
     // the plain cursor point, last
@@ -678,7 +679,7 @@ inline std::vector<SnapCandidate> FindSnaps(const SnapCtx& c, double cx, double 
             const double len = std::hypot(s.x - c.from.x, s.z - c.from.z);
             if (std::isfinite(s.y) && len > 1e-9) s.gradePct = (s.y - c.from.y) / len * 100.0;
             if (c.independent && len < minGap) bad("The previous point is already here.");
-            else if (len < minGap) { char b[120]; snprintf(b, sizeof b, "%.2f m from the previous point: sticks need %.2f m between them.", len, minGap); bad(b); }
+            else if (len < minGap) { char b[120]; snprintf(b, sizeof b, "%.2f %s from the previous point: sticks need %.2f %s between them.", readout::Length(len), readout::Unit(), readout::Length(minGap), readout::Unit()); bad(b); }
         }
         const std::string sw = SpacingWhy(others, draft, minGap, s.x, s.z);
         if (!sw.empty()) bad(sw);

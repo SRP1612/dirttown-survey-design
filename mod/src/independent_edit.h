@@ -55,23 +55,49 @@ inline stake::P* Point(Project& p, uint32_t id) {
     return nullptr;
 }
 inline bool SyncForks(Project& p, const std::vector<Ref>& refs, std::string& error) {
-    auto edited = [&](uint32_t id) {
-        return std::any_of(refs.begin(),refs.end(),[&](auto r){ return r.id == id; });
-    };
+    // An interior point can be shared by more than one branch. Propagate
+    // the edited coordinate to the whole group, independent of link order.
+    std::map<uint32_t,uint32_t> parent;
     for (const auto& link : p.forks) {
-        const bool main = edited(link.main), tip = edited(link.tip);
-        if (!main && !tip) continue;
-        auto* a = Point(p,link.main);
-        auto* b = Point(p,link.tip);
-        if (!a || !b) { error = "Detach the fork before deleting a linked point"; return false; }
-        // A multi-selection has already applied its delta to each point once.
-        // Let validation reject conflicting absolute targets.
-        if (main && tip) continue;
-        if (tip) std::swap(a,b);
-        b->x = a->x; b->z = a->z; b->y = a->y;
+        parent[link.main] = link.main;
+        parent[link.tip] = link.main;
+    }
+    std::map<uint32_t,stake::P*> source;
+    for (auto ref : refs) if (parent.count(ref.id)) {
+        auto* q = Point(p,ref.id);
+        if (!q) { error = "Detach the fork before deleting a linked point"; return false; }
+        auto*& first = source[parent[ref.id]];
+        if (first && (first->x!=q->x || first->z!=q->z || first->y!=q->y)) {
+            error = "Linked points need the same position and height";
+            return false;
+        }
+        first = q;
+    }
+    for (auto [id,main] : parent) if (source.count(main)) {
+        auto* q = Point(p,id);
+        if (!q) return false;
+        const auto* a = source[main];
+        q->x=a->x; q->z=a->z; q->y=a->y;
     }
     return true;
 }
+
+// Subdivide one authored leg without losing its explicit width or the
+// direction of a neighbouring Via. IDs outside the leg stay unchanged.
+inline void InsertPoint(Project& p,stake::Feature& f,size_t at,const stake::P& q) {
+    if (at && at < f.pts.size()) {
+        const auto a=f.pts[at-1].id, b=f.pts[at].id;
+        auto it = p.widths.find(bank::RoadWidthKey(f.area,a,b));
+        if (it != p.widths.end()) {
+            p.widths[bank::RoadWidthKey(f.area,a,q.id)] = it->second;
+            p.widths[bank::RoadWidthKey(f.area,q.id,b)] = it->second;
+        }
+        for (auto& l : p.forks)
+            if ((l.main==a && l.approach==b) || (l.main==b && l.approach==a)) l.approach=q.id;
+    }
+    f.pts.insert(f.pts.begin()+at,q);
+}
+
 // A road is one ordered chain. Breaking a link creates separate elements,
 // keeping point IDs, authored geometry and the widths of surviving legs.
 inline void RetainWidths(Project& p) {
@@ -148,6 +174,8 @@ inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& o
     }
     const bool unlink = e.kind == Event::PathAutoSnap;
     if (unlink) {
+        if (std::count_if(p.forks.begin(),p.forks.end(),[&](const auto& l){return l.main==a.id;})>1)
+            return fail("Choose the junction to detach in Properties");
         if (std::erase_if(p.forks,[&](const auto& l){return l.tip==a.id || l.main==a.id;}) ||
             std::erase_if(p.pads,[&](const auto& l){return l.tip==a.id;})) return true;
         if (n < 2) return fail("Point already separate. Use Connect to join it");
@@ -211,12 +239,27 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         if (e.kind == Event::DetachFork) {
             if (e.refs.size() != 1) return fail("Select one linked point");
             const auto id = e.refs[0].id;
+            if (std::count_if(p.forks.begin(),p.forks.end(),[&](const auto& l){return l.main==id;})>1)
+                return fail("Choose the junction to detach in Properties");
             if (!std::erase_if(p.forks,[&](auto& f){ return f.main == id || f.tip == id; }))
                 return fail("This point has no fork");
         } else {
             if (e.refs.size() < 2 || e.refs.size() > 3) return fail("Select the main point and branch endpoint");
             ForkLink link{e.refs[0].id,e.refs[1].id,e.refs.size()==3 ? e.refs[2].id : 0,
                           e.x,e.z == 0 ? ForkLink{}.gradeLimit : e.z};
+            if (!opt.allowFork) return fail("Turn on Road curves in Roads & Banking");
+            if (e.value=="segment") {
+                auto* f = Group(p,e.refs[0].area);
+                auto* q = Point(p,link.tip);
+                const int i = f ? ramp::Find(f->pts,link.main) : -1;
+                stake::P anchor;
+                if (!q || !f || f->pad || f->area==e.refs[1].area || i<0 || size_t(i+1)>=f->pts.size() ||
+                    f->pts[i+1].id!=e.elementId || !SegmentAnchor(f->pts[i],f->pts[i+1],*q,anchor))
+                    return fail("Road segment changed. Snap the branch end again");
+                link.main = anchor.id = p.nextId++;
+                q->x=anchor.x; q->z=anchor.z; q->y=anchor.y;
+                InsertPoint(p,*f,size_t(i+1),anchor);
+            }
             auto it = std::find_if(p.forks.begin(),p.forks.end(),[&](auto& f){
                 return f.main == link.main && f.tip == link.tip;
             });
@@ -264,16 +307,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
             stake::P q{x,z,y,0,p.nextId++};
             selected = {area,q.id};
             if (e.value == "insert" && !f->pad) {
-                const size_t at = InsertAt(*f,q);
-                if (at && at < f->pts.size()) {
-                    const auto a = f->pts[at-1].id, b = f->pts[at].id;
-                    auto it = p.widths.find(bank::RoadWidthKey(area,a,b));
-                    if (it != p.widths.end()) {
-                        p.widths[bank::RoadWidthKey(area,a,q.id)] = it->second;
-                        p.widths[bank::RoadWidthKey(area,q.id,b)] = it->second;
-                    }
-                }
-                f->pts.insert(f->pts.begin()+at,q);
+                InsertPoint(p,*f,InsertAt(*f,q),q);
             }
             else f->pts.push_back(q);
         };
@@ -328,11 +362,11 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
                     break;
                 }
                 const double current = q.b >= 0 ? q.b : (opt.selectedBankPct >= 0 ? opt.selectedBankPct : opt.bankPct);
-                q.b = std::clamp(current + e.x * .5, 0., bank::kMaxBankPct);
+                q.b = bank::StepBankPct(current, e.x > 0 ? 1 : -1);
                 break;
             }
             case Event::SetBank:
-                if (!mapview::ParseZeroToThirty(e.value.c_str(),q.b)) return fail("Invalid bank");
+                if (!mapview::ParseBankAngle(e.value.c_str(),q.b)) return fail("Enter a bank angle from 0 to 45 degrees");
                 break;
             case Event::AutoGrade: q.grade=q.gradeRadius=-1; break;
             case Event::SetGrade: case Event::SetGradeRadius: {
@@ -354,11 +388,29 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
     return Validate(p,&error);
 }
 
+inline bool CheckForks(const Project& p,const RoadSettings& opt,std::string& error) {
+    std::map<size_t,double> runs;
+    for (const auto& link : p.forks) {
+        junction::Fork fit;
+        if (!FitFork(p,link,opt,&fit,&error)) return false;
+        const auto& b = fit.branch;
+        if ((runs[b.surface.feature]+=fit.finish) > b.End()-b.surface.roadStart+1e-6) {
+            error = "Transitions overlap. Shorten a transition or lengthen the road";
+            return false;
+        }
+    }
+    return true;
+}
+
 // Use project snapshots for the preview. An unsuccessful write never changes
 // the active project or consumes a history entry. IDs never rewind on undo.
 struct Editor {
     Project project;
     std::vector<Project> undo, redo;
+    void TrimHistory(size_t cap) {
+        for (auto* history : {&undo, &redo})
+            if (history->size() > cap) history->erase(history->begin(), history->end() - cap);
+    }
     template<class Save>
     bool Apply(const stake::Design& view, const Event& e, Ref& selected, const Options& opt,
                size_t cap, Save save, std::string& error) {
@@ -383,12 +435,9 @@ struct Editor {
                 return false;
             }
         }
-        for (const auto& link : after.forks) {
-            junction::Fork fit;
-            if (!FitFork(after,link,opt,&fit,&error)) {
-                if (back || forward) error += ". Restore the previous road settings and retry";
-                return false;
-            }
+        if (!CheckForks(after,opt,error)) {
+            if (back || forward) error += ". Restore the previous road settings and retry";
+            return false;
         }
         for (const auto& link : after.pads) {
             junction::PadTransition fit;
@@ -400,7 +449,7 @@ struct Editor {
         if (!save(after,error)) return false;
         if (back || forward) src.pop_back(); else redo.clear();
         dst.push_back(std::move(project));
-        if (dst.size()>cap) dst.erase(dst.begin(),dst.end()-cap);
+        TrimHistory(cap);
         project=std::move(after);
         // A split, merge or history step can move the same point to another slot.
         if (next.id) for (const auto& f : project.features)

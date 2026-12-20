@@ -570,7 +570,7 @@ inline std::string ShareText(const Share& s) {
         const bool bk = k.b >= 0;
         if (std::isfinite(k.g) || k.r > 0 || bk) { if (std::isfinite(k.g)) { snprintf(b, sizeof b, ",%.3f", k.g); o += b; } else o += ","; }
         if (k.r > 0 || bk) { if (k.r > 0) { snprintf(b, sizeof b, ",%g", k.r); o += b; } else o += ","; }
-        if (bk) { snprintf(b, sizeof b, ",%g", k.b); o += b; }
+        if (bk) { snprintf(b, sizeof b, ",%.17g", k.b); o += b; }
         // Optional key/value lines keep the v1-v3 CSV rows readable by older mods.
         if (k.road && (k.grade >= 0 || k.gradeRadius >= 0)) {
             snprintf(b, sizeof b, "\n%s %.17g", k.grade >= 0 ? "grade_length_m" : "grade_radius_m",
@@ -694,7 +694,7 @@ inline bool ReadShare(const std::string& text, Share* out, std::string* err) {
         };
         k.g = opt(gi, -1e4, 1e4);                             // the ground under it
         if (const double r = opt(ri, 0, 1e4); std::isfinite(r)) k.r = r;   // a bend's radius
-        if (const double e = opt(bi, -1e-9, 84 + 1e-9); std::isfinite(e)) k.b = std::clamp(e, 0.0, 84.0);   // its bank (%), 0 = set level, max 84% (~40 deg)
+        if (const double e = opt(bi, -1e-9, 100 + 1e-9); std::isfinite(e)) k.b = std::clamp(e, 0.0, 100.0);   // bank (%), 0 = level, 100 = 45 deg
         if (std::fabs(k.x) >= 1e5 || std::fabs(k.z) >= 1e5 || std::fabs(k.y) >= 1e4) return fail(line, "a stick far off the map");
         if (mode[k.colour] >= 0 && mode[k.colour] != int(k.road)) return fail(line, std::string(kStickCol[k.colour]) + " is both a pad and a road");
         mode[k.colour] = int(k.road);

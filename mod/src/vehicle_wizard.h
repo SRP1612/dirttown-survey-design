@@ -1,0 +1,219 @@
+// Included by survey_design.cpp after the seat, input and log helpers.
+// Calibration observes game-generated snapshots. It never sends machine input.
+#pragma once
+namespace vehicle_wizard {
+using namespace calibration;
+struct Wizard {
+    uintptr_t machine=0;
+    Model model;
+    string name,account,notice,lastZip,source,capability;
+    std::vector<string> dirs;
+    bool open=false, guidance=false, review=false, eligible=false, sequence=false;
+    int slot=-1; // -1 editor, 0 rest, 1 first end, 2 second end, 3 identify tool
+    size_t index=0;
+    uint64_t nextPoll=0, promptUntil=0, retryAt=0;
+    char binding[64]{};
+    bool Editing() const { return open && slot<0; }
+    void Close() {open=false;slot=-1;promptUntil=0;}
+};
+static Wizard ui;
+
+static string File(const Model& m) {
+    return OutputRoot()+"\\vehicle_profiles\\"+Digest(m.Key())+".sdcal";
+}
+static string Read(const string& path) {
+    string s;
+    return mpown::ReadText(path,&s) && s.size()<65536?s:string{};
+}
+static string Resolve(const std::vector<string>& dirs,const string& id,string& definition) {
+    string rev;
+    for (const auto& dir:dirs) {
+        const auto manifest=Read(dir+"/mod.toml");
+        auto file=grade_profile::ItemFile(manifest,id);
+        if (!SimpleName(file) || !file.ends_with(".toml")) continue;
+        if (!rev.empty()) {definition.clear();return "ambiguous";}
+        definition=Read(dir+"/"+string(file));
+        if (definition.empty()) return "missing";
+        string_view text=manifest;
+        string version;
+        while (!text.empty()) {
+            auto l=Line(text);
+            if (l.starts_with("[")) break;
+            auto v=Field(l,"version");
+            if (!v.empty() && SimpleName(v)) version=v;
+        }
+        string script;
+        auto step=grade_profile::Definition(definition).step;
+        if (SimpleName(step) && step.ends_with(".luau")) script=Read(dir+"/"+string(step));
+        rev=version+"-"+Digest(manifest+definition+script);
+    }
+    return rev;
+}
+static void Load() {
+    auto& m=ui.model;
+    ui.source.clear();
+    // Reviewed release profiles are compiled in. Never trust a local file
+    // to declare official support or change a tracking driver's capabilities.
+    static constexpr std::array<string_view,0> reviewed{};
+    for (auto profile:reviewed) if (Decode(m,profile)) {ui.source="Reviewed";return;}
+    if (Decode(m,Read(File(m)))) ui.source="Local";
+}
+static void Enter() {
+    ui={};ui.machine=g_machine;
+    if (!g_machine) return;
+    ui.name=TrackingMachine();
+    if (!SimpleName(ui.name)) return;
+    auto& m=ui.model;
+    m.build=dtg::g_b->id;
+    WithLogText([&](const string& log,unsigned) {
+        auto pos=g_logTextFile.rfind("\\log\\");
+        if (pos==string::npos || !g_logTextFile.ends_with("."+std::to_string(GetCurrentProcessId())+".log")) return;
+        ui.account=g_logTextFile.substr(0,pos);
+        ui.dirs=grade_profile::Loaded(log,ui.account);
+    },true);
+    if (ui.account.empty()) {ui.retryAt=GetTickCount64()+2000;return;}
+    std::sort(ui.dirs.begin(),ui.dirs.end());
+    ui.dirs.erase(std::unique(ui.dirs.begin(),ui.dirs.end()),ui.dirs.end());
+    string def;
+    m.id=Id(ui.name);
+    m.revision=Resolve(ui.dirs,m.id,def);
+    if (m.revision.empty() && ui.name.starts_with("delivered_")) {
+        ui.notice="Waiting for the loaded vehicle definition.";
+        ui.retryAt=GetTickCount64()+5000;
+        return;
+    }
+    if (m.revision.empty()) {
+        m.id=ClassId(m.id);
+        m.revision="stock";
+        StockAxes(m);
+    } else if (!def.empty()) Definition(m,def);
+    if (m.revision=="ambiguous" || m.revision=="missing") {
+        ui.notice="Vehicle definition unavailable or ambiguous. Check the installed mods.";return;
+    }
+    trial::Edge e{};
+    auto family=contour::Detect(g_machine);
+    bool readable=family!=contour::Driver::None && trial::Pose(g_machine,&e);
+    if (!readable && m.axes.empty()) return;
+    if (m.axes.empty()) {
+        // A readable edge with no literal declarations can still expose
+        // native joint names in the identification capture.
+        m.pinned=true;
+    }
+    ui.capability=readable?grade_profile::Label(TrackingProfile(family,ui.name,e.width).mode):
+        "No grading edge detected";
+    ui.eligible=true;
+    ml->KeyName(MOD,"calibrate vehicle",ui.binding,sizeof ui.binding);
+    if (!m.pinned) {m.attachment="none";Load();}
+    if (ui.source.empty()) ui.promptUntil=GetTickCount64()+12000;
+}
+static string Latest(bool fresh=false) {
+    string result;
+    WithLogText([&](const string& log,unsigned) {
+        if (!g_logTextFile.ends_with("."+std::to_string(GetCurrentProcessId())+".log")) return;
+        auto pos=log.rfind("\ndebug dump done in ");
+        if (pos==string::npos) return;
+        string_view tail(log.data()+pos+1,log.size()-pos-1);
+        auto line=Line(tail);
+        auto slash=line.find_last_of("/\\");
+        if (slash==line.npos) return;
+        auto name=line.substr(slash+1);
+        if (SimpleName(name) && name.starts_with("mark_") && name.ends_with(".zip")) result=name;
+    },fresh);
+    return result;
+}
+static void Start(int slot,bool sequence=false) {
+    ui.sequence=sequence;
+    ui.lastZip=Latest(true);ui.slot=slot;ui.notice.clear();
+    ui.nextPoll=GetTickCount64()+300;
+}
+static evidence::Object Snapshot() {
+    const auto& m=ui.model;
+    evidence::Object axes,record;
+    for (const auto& a:m.axes) {
+        evidence::Object item;
+        item.Add("unit",a.unit).Add("measured_or_entered",a.seen).Add("manual_mask",a.manual);
+        if (a.low) item.Add("declared_min",*a.low);
+        if (a.high) item.Add("declared_max",*a.high);
+        if (a.seen&1) item.Add("rest",a.value[0]);
+        if (a.seen&2) item.Add("first",a.value[1]).Add("first_action",a.first);
+        if (a.seen&4) item.Add("second",a.value[2]).Add("second_action",a.second);
+        if (a.Valid()) item.Add("min",std::min(a.value[1],a.value[2])).Add("max",std::max(a.value[1],a.value[2]))
+                           .Add("reversed",a.value[1]>a.value[2]);
+        axes.Add(a.key,item);
+    }
+    record.Add("machine",m.id).Add("revision",m.revision).Add("game_build",m.build)
+          .Add("attachment",m.attachment).Add("source",ui.source).Add("axes",axes);
+    return record;
+}
+static void Accept(Pose& p);
+static void Poll() {
+    const auto now=GetTickCount64();
+    if (ui.slot<0 || now<ui.nextPoll) return;
+    ui.nextPoll=now+350;
+    auto file=Latest();
+    if (file.empty() || file==ui.lastZip) return;
+    ui.lastZip=file;
+    auto state=StateFile(fs::path(W(ui.account))/L"dumps"/W(file));
+    if (state.empty()) {ui.notice="Could not read the dump. Retry F8 or return to the panel.";return;}
+    Pose p;
+    if (!ParseSeat(state,ui.name,p)) {ui.notice="Seat mismatch. Stay in this vehicle and retry F8.";return;}
+    Accept(p);
+}
+static void Accept(Pose& p) {
+    auto& m=ui.model;
+    string tool=p.attachment;
+    if (tool!="none") {
+        string definition;
+        auto version=Resolve(ui.dirs,tool,definition);
+        if (version=="ambiguous" || version=="missing") {ui.notice="Cannot identify this attachment.";return;}
+        if (!version.empty()) tool+="@"+version;
+    }
+    if (tool!=m.attachment) {
+        m.attachment=tool;
+        for (auto& a:m.axes) {a.seen=a.manual=0;a.value={};}
+        ui.index=0;ui.review=false;
+        if (m.axes.empty()) for (auto& [key,value]:p.joints) m.axes.push_back({key,key});
+        Load();
+        if (ui.slot!=3) {
+            ui.slot=-1;ui.notice="Attachment changed. Unsaved readings cleared. Check the new tool.";return;
+        }
+    }
+    if (ui.slot==3) {
+        trial::Edge e{};
+        auto family=contour::Detect(g_machine);
+        if (g_machine) ui.capability=family!=contour::Driver::None && trial::Pose(g_machine,&e)?
+            grade_profile::Label(TrackingProfile(family,ui.name,e.width).mode):"No grading edge detected";
+        ui.review=!ui.source.empty() && ui.source!="Draft";
+        ui.slot=-1;
+        ui.notice=m.axes.empty()?"No measurable joints in this dump.":m.attachment=="none"?
+            "No attached tool in this dump. Mount a bucket before calibrating its edge.":"Attachment identified.";
+        return;
+    }
+    Measure(m,p);
+    auto& a=m.axes.at(ui.index);
+    auto it=p.joints.find(a.key);
+    if (it==p.joints.end()) {
+        ui.notice="Angle unavailable. Enter the values manually or skip this axis.";ui.slot=-1;return;
+    }
+    a.Set(ui.slot,it->second,false);
+    ui.source="Draft";
+    ui.notice.clear();
+    if (!ui.sequence || ++ui.slot==3) {
+        ui.slot=-1;
+        ui.notice=a.Valid()?"Check the range and direction before continuing.":"Position recorded. Check the other positions.";
+    }
+    evidence::Event("vehicle_calibration",Snapshot());
+}
+static void Save() {
+    auto& m=ui.model;
+    auto path=File(m);
+    MakeDir(OutputRoot());MakeDir(OutputRoot()+"\\vehicle_profiles");
+    if (!mpown::WriteText(path,Encode(m))) {ui.notice="Could not save. Check the output folder.";return;}
+    ui.source="Local";
+    auto record=Snapshot();
+    evidence::Event("vehicle_calibration",record);
+    bool shared=mpown::WriteText(path+".json",record.Json());
+    ui.Close();
+    Say(shared?"Calibration saved in vehicle_profiles. Tracking controls unchanged.":"Calibration saved. Could not write the JSON report.");
+}
+} // namespace vehicle_wizard

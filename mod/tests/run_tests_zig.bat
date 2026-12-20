@@ -1,8 +1,8 @@
 @echo off
 rem Builds and runs the standalone header tests with zig's clang (no Visual Studio, no game): run_tests_zig.bat
 rem   needs: pip install ziglang   (python -m ziglang c++)
-rem   output in mod\tests\build\zig\ (git-ignored). The map window's test needs Dear ImGui from the loader source:
-rem   set LOADER=<DirtTownModLoader-4.0.1 folder> when it is not next to this repo; skipped when not found.
+rem   output in mod\tests\build\zig\ (git-ignored).
+rem   The default SDK and ImGui sources are included in mod\vendor.
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 if not defined LOADER set LOADER=%~dp0..\vendor

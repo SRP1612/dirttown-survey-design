@@ -116,6 +116,105 @@ The on-foot results do not establish machine or multiplayer behavior.
 
 ### Player compatibility checks
 
+**Vehicle calibration replay, 2026-12-20.** Run `20261220-074229.58392`
+on game `25c710534b58` paired 26 captures with game dumps. Flower Hill
+captures 163–183 show the WA900 carrying no attachment. Its GP bucket
+was a separate machine. Seven poses gave approximately −3.95 to 89.99°
+of lift and −60.02 to 54.99° of bracket curl. The declared lift minimum
+is −1°. Treat the extremes as observations pending a mounted retest.
+Captures 194–218 show the stock excavator carrying its bucket. Its
+1.397 m edge provided guidance. Eight poses covered boom −44.78 to
+64.98°, stick 35.03 to 165° and bucket −40 to 119.89°. The C++ reader
+also replayed seven K11 captures from run `20261220-073401.42144`.
+All captures predate the wizard.
+
+- [ ] CAL-1. On a solo site use Ctrl+F9, record rest and both ends, retake a single endpoint, enter zero, reverse an axis and skip a second axis. Save and reload. Check the local profile and JSON. Test a second vehicle version and tool. No automatic control should start.
+- [ ] CAL-2. Verify the WA900 bucket is mounted before identification. Repeat unmounted and after a tool change. Check that F8 never mixes ranges and that changing seats, multiplayer and game Hold Grade close the panel. Verify guidance-only resets on leaving the seat.
+
+**Integrated Complete preview, 2026-12-20 (live and clean startup).**
+On Dirt Town `25c710534b58`, Flower Hill run `20261220-072146.49688`
+showed the S&D Points map in dump 10 and the survey HUD in dump 22.
+Complete DLL `e16f228d94a6` started S&D once with zero external native
+plugins. Existing settings enabled F10. The site catalog had 91 rows,
+including 57 from mods.
+
+Installed ZIP `f76824ba4b9f` via `Install.cmd` into a separate copy with
+only the stock game files and empty app data. Repeated the test with
+the newer Steam install's Complete package (`1b4826518a12`) in another
+clean copy. For each package, two `dirttown.exe --version` launches
+each initialized S&D once with zero external native plugins.
+The first created both default INIs with the spawner off. Enabling it
+for the second registered F10 and detected 34 stock rows. This startup
+check did not enter a site.
+
+**Flower Hill reload and K11, 2026-12-20.** Run `20261220-073401.42144`
+on Complete `1b4826518a12` recovered the previous six-point draft for
+`flower_hill_15`. The player confirmed F10. Dirt Town recorded the K11
+delivery at tick 11912 and saved 15 machines at tick 21695. Capture 55
+showed 237 lift and tilt reads. The two releases after the bend changed
+from 2 to 10 degrees each followed 12 tip misses. Captures 71, 76 and 79
+show lift near +15 degrees and pitch near -10. These poses alone cannot
+identify the cause of a release. Retest on the revised controller.
+
+Use `python dev/scan_grade_axes.py <vehicle.toml> [dump.zip ...]` with the
+matching local mod definition. Compare declared limits with observed poses.
+Keep unmeasured axes open. Check one lever at a time, both ends and neutral,
+with tracking off. Capture F8 before arming, while following, and on release.
+Verify the attachment and its lever directions before approving support.
+
+**Integrated Complete preview, 2026-12-20 (offline).** Built the pinned
+4.0.6 source with the S&D object linked into `version.dll`. The
+`mod\tests\complete_smoke.bat` host suite covered loader exports, F10 catalog
+updates, mod discovery, settings migration, duplicate S&D suppression,
+dependent mods and rejection of an unsupported executable. The host exercises
+discovery only. It never starts gameplay. `python -I mod\tests\complete_install.py`
+checks a one-DLL install, existing loaders, duplicate plugins, damaged
+downloads, retry, matching-build disable and settings preservation.
+
+For an in-game check on the public build, use a disposable install with
+no separate S&D ZIP. Confirm `starting built-in survey_design` and one
+`ready: frame 1, ground yes` in `mods\modloader.log`. Open the map, then
+restart with `spawner = true` and a second trusted plugin. Check F10,
+the other plugin and Ctrl+M together. Close the game and use `Disable.cmd`
+before switching back to veilednet's loader and the regular plugin.
+
+**Superseded two-component bundle, 2026-12-20 (offline).** ZIP `66a309ca15b8`
+contained the exact plugin ZIP `2b8b2403bed9` (S&D DLL `239f4d910e81`).
+All four files from veilednet’s 4.0.6 player ZIP matched byte for byte.
+`python -I mod\tests\complete_install.py` passed in a temporary folder,
+including a clean installation, an existing loader, duplicate plugins,
+damaged downloads, settings preservation and retry. The simulated host
+passed the standard plugin checks in `mod\tests\standalone_smoke.bat`.
+These are SHA-256 prefixes. No live install or gameplay is implied.
+
+**December 20 playtest follow-up.** At 06:48:20 the slip showed no point.
+At 06:48:44 it showed R04 and a tip outside the design. At 06:49:09 the
+prompt asked for the full 24.28 ft blade. The standalone log recorded
+seven updates, twelve tip misses and one recovery. For the K11 on a
+6 m straight, the old limit left 5 cm of steering room per side. The
+new allowance gives 75 cm on that straight. These captures predate the fix.
+
+- [ ] MAP-HEIGHT-1. Open Keys F1. Select two points, raise both, then set both to one height in feet and metres. Undo once per edit. Lower Max undo steps to 2 and check undo and redo in both sources. Restore the previous limit.
+- [ ] BANK-DEG-1. Enter 12.75 degrees on both sources. Check 0.5 degree nudges, 45 degree limit and manual zero. Reload after autosave. An old 100 percent bank must show 45 degrees.
+- [ ] MAN-PAD-COPY-1. In solo open S&D points and bake a bend. Switch to Game stakes, File > Import. Check the destination before confirming. Compare a yard and a curved strip with the native grid, including the inside bend. Verify Undo, occupied colours, spacing refusal, and that the source survives. Check the baked colour in an unmodded session after autosave.
+- [ ] MAN-K11-1. With the K11 Giant on a 6 m straight select the road and arm Ctrl+T. Check sustained lift and tilt at 0.25, 0.70 and 1.20 m lateral offset on flat and 10 degree banked passes. Verify sustained tip loss past 1.25 m on level ground, manual release, road ends and a linked pad boundary.
+
+
+**Standalone preview, 2026-12-20.** On public `25c710534b58`, session
+`134422430539334584_33900` paired 16 Flower Hill F8 dumps with captures
+#5–391. The installed `version.dll` matched the standalone `SurveyDesign.bin`
+(SHA-256 `4da63942825935c54abe93e5594b93ccbf79721d59b8af76392cd7d743e3f5f3`).
+`survey_design.log` reported `ready: frame 1, ground yes` and `S&D frame active`.
+Capture #380 showed the S&D points map with three roads, one pad and 19 points.
+The game log recorded 14 distinct Workshop mods loaded by Dirt Town. Five
+autosaves targeted the same slot, which already had an older S&D project
+and source choice. The map warned that the project was unlinked. All 19
+points remained in `pending`. Further writes to the same slot did not link
+the draft. This confirms startup and map use only. Save/reload and sustained
+blade tracking remain unverified. The preview ZIP with payload `fa6e45fd`
+differs from this live build. Both sets of setup scripts passed the temporary
+folder checks for preserving an existing loader, installing and disabling.
+
 The local 4.0.6 version.dll matched the [official player ZIP](https://github.com/veilednet/DirtTownModLoader/releases/tag/v4.0.6)
 byte for byte (SHA-256 `a330c0da145836afef6f368674541659d4ef473e0630a3ae9de3e5ee229efadc`).
 The local SDK's modloader.h matched the 4.0.1, 4.0.4, 4.0.5 and 4.0.6 tags after
@@ -168,8 +267,8 @@ startup, editing, persistence and tracking separately. An SDK match alone proves
 - [x] SOURCE-1. In a named solo save with Game stakes and no project, switch with Ctrl+F6. Check New project before drawing and Saved project after the first edit. Record undo depth for each source. Switch back and restart on S&D. Compare the actual native records in the game dumps and the S&D point IDs in the survey snapshots.
 - [x] SLIP-1. On foot, closed map and a design on known original ground, use Ctrl+B. Compare remaining cut, fill and completion on the slip to the recorded values. Press Ctrl+Shift+B for original, balance and remaining. Return to summary. Edit the design and remeasure. Check Ctrl+B hides the section.
 - [x] PEN-1. Start a new two-corner pad. Hold the pointer still after the first click and check the opposite-corner prompt. Finish the rectangle. Repeat with a new road. Look for the next-point prompt, then Finish. A deliberate duplicate or genuinely too-close Game stakes click must still be refused.
-- [x] BANK-LOAD-1. In Game stakes set a bend to a manual bank above 30. Save and reload. Compare the bank and native marks. In a separate S&D project set a bend to 84, switch both ways and reload to verify the same point and bank. Keep the pre-upgrade files.
-- [ ] MAN-COPY-1. Back up two disposable named sites and all companion files. Use Save As on the first before opening the map or S&D. Check the project and colour names followed. Repeat with a destination that already has a project and check the existing project and choice were protected. Save the unlinked project under a fresh name and confirm the copy.
+- [x] BANK-LOAD-1. In Game stakes set a bend to a manual bank above 30. Reload after autosave. Compare the bank and native marks. In a separate S&D project set a bend to 84, switch both ways and reload to verify the same point and bank. Keep the pre-upgrade files.
+- [ ] MAN-COPY-1. Back up two disposable named sites and all companion files. Observe the first autosave before opening the map or S&D. Check the project and colour names followed. If Dirt Town reuses a slot with a project, verify the existing project and choice stay protected and the new draft remains in pending. Use the migration fixture for simulated slot changes.
 - [ ] MAN-CONFLICT-1. On an isolated copy with backups, open a saved S&D project. While it is open, replace only its project file with a different valid test copy. Try one height step. Confirm the edit is cancelled, the replacement is unchanged and the site reloads that copy. Check the original backup separately.
 - [ ] MAN-PARTIAL-1. On a disposable four-stake Game stakes road move one stake with the mod, pull that stake with the game tool and stow it. Undo the move, then undo the road and redo once. Verify the missing stake was skipped, only three returned and Redo identifies a partial operation. Compare F8 records at each step.
 - [ ] LOOP-SEAM-1. On a four-corner Game stakes loop with 15 m automatic radius, move corner 3 so corner 4 nearly doubles back. The Flower Hill example ends at these approximate E/N pairs in order (88.53, -142.25), (99.64, -142.25), (82.54, -152.88), (88.53, -132.79). Inspect the closing edge and bend fits, undo and repeat in reverse order. Check for displaced or crossing edges and invalid fitted radii.
@@ -190,7 +289,10 @@ startup, editing, persistence and tracking separately. An SDK match alone proves
 - [x] SDE-5. With eight S&D elements and curves enabled, bake a curved road. Inspect the new pad on the second legend page, hide the road and check the inside bend for a shortcut line. Undo and redo. Switch out with Ctrl+F6 with the map closed and compare the original game groups.
 - [x] SDE-6. With the radial enabled in S&D on foot, press Num- to clear the destination and selection. Use Place. Page to a later road, place a point and confirm only that road changed. Clear the destination and selection, then repeat with New. Verify no wooden post appears.
 - [ ] MAN-FOLDERS-1. Start with only the candidate ZIP installed for Survey and Design and a fresh output folder. At the main menu, before loading a site, check for site_data, import, share, civil3d and both README.txt files (root and import). Add a test file to import, restart and check it survived. Repeat with a custom output folder.
-- [ ] MAN-5. SDE migration. On a disposable copy of a named v3 project, create a ninth element. Inspect the pre-v4 backup and reload. Check IDs, shared coordinates, forks and baked faces. Try Save As on another copy.
+- [ ] MAN-5. SDE migration. On a disposable copy of a named v3 project, create a ninth element. Inspect the pre-v4 backup and reload. Check IDs, shared coordinates, forks and baked faces. Check the copy again after the next autosave.
+- [ ] SDE-BAKE-1. In solo play use Properties > Bake to game stakes on a road beyond the eighth element. Compare code, destination colour and actual count. Cancel and verify the S&D project and game stakes are unchanged. Repeat and confirm. Check both edges, grade grid and one-step undo in Game stakes. Try an ordinary pad, a baked strip, a joined road, eight occupied or locked colours and a spacing conflict. No existing stakes should be replaced.
+- [ ] SDE-PANELS-1. Open Layers > Bank diagram on a road with Properties open. Check the default layout in windowed and full screen. Drag, fold, reopen and double-click each header to dock again. Resize the diagram, shrink the map and check that both headers remain reachable and no point moves.
+- [ ] SDE-PAD-1. In S&D, put the start of one road and the end of another inside one pad. Select a pad corner and check both road codes, endpoint numbers and Auto lengths. Join one, then select a non-contact point on the second road to join it. From the pad, select each joined road and compare its length with the preview. Adjust one entrance and detach it. Verify the other stays linked. Repeat with Road curves off and with a short, steep approach. Check that Properties explains each refusal before any edit.
 - [x] SDE-7. On foot in S&D, draw a level rectangular pad and a 40 m open road ending just inside it. Set the road 1 m higher. With road curves on, verify overlap alone leaves the heights independent. Select the endpoint, choose Edit > More > Join pad and check the proposed profile, contours and cut/fill across the boundary.
 - [x] SDE-8. On a joined road, try +5 m, Auto and Detach pad. Confirm the original heights survive detach, undo and redo. Try a very short, steep approach. A refused fit must leave the last design intact.
 - [x] SDE-9. Connect another approach to the same pad using the opposite road end. Check both road codes. Hide the pad on the map and check that new joins are unavailable. Show it on the map and hide only its world overlay. The join should remain available. Check that a baked strip cannot receive a join. Switch sources and compare the pre-existing game points.
@@ -202,8 +304,8 @@ startup, editing, persistence and tracking separately. An SDK match alone proves
 - [x] SDE-15. In S&D compare the legacy-only Manual path, Connect, ramp, edge snap and individual width controls with their disabled or hidden states. Switch to Game stakes with the map closed and compare native counts and marks with the initial capture. Re-enter S&D and verify IDs, names and joins without editing native data.
 - [x] SDE-16. Select a point on a freshly baked S&D strip and attempt one height step. Check that the read-only pad refuses the edit, the source and footprint are unchanged and the rejected edit adds no undo entry. Never clear an existing design.
 - [ ] MAN-6. SDE tracking. On a disposable solo site on build 25c710534b58, try the stock dozer and D11 separately. Select an S&D road joined to a pad. Stop with the whole blade inside and game hold off. Start Ctrl+T. Compare empty groups with an overlapping game road at a different height, fixed game colour and nonzero game offset. Capture F8 before, during the blend, on the pad and after Ctrl+T stops. Check enabled=1 following=1 nativeHold=0, driver=stock or script, rising updates, matching target codes and actual blade tilt and elevation settling toward the S&D target.
-- [ ] MAN-7. SDE coexistence. Verify normal game Hold Grade on native stakes. With it active, Ctrl+T must leave it alone. Release game hold, start S&D, then engage game hold. Verify S&D stops, game hold works normally and releasing it never restarts S&D. Repeat S&D with manual lift, tilt, float, Esc site menu and seat change. Capture paused and resumed frames before rearming (MAN-PAUSE-1). Check 0.75 m of lateral tip overhang, TIP OUT recovery within 12 steps, sustained tip loss above a valid native surface and immediate release on centre loss. Try game hold during TIP OUT. Check no automatic fallback or restart, no change to game selector, offset, grid, points or elevations. Save F8 before and after each transition.
-- [ ] MAN-8. SDE v5 migration. On a copy of a v3 or v4 project join a road to a pad, verify the backup, save and reload. Check automatic and manual fits, names, original point heights and pad links. Detach the last connection and verify compatibility with the oldest applicable v3 or v4 format.
+- [ ] MAN-7. SDE coexistence. Verify normal game Hold Grade on native stakes. With it active, Ctrl+T must leave it alone. Release game hold, start S&D, then engage game hold. Verify S&D stops, game hold works normally and releasing it never restarts S&D. Repeat S&D with manual lift, tilt, float, Esc site menu and seat change. Capture paused and resumed frames before rearming (MAN-PAUSE-1). Check 1.25 m of lateral steering allowance, TIP OUT recovery before step 50, sustained tip loss above a valid native surface and immediate release on centre loss. Try game hold during TIP OUT. Check no automatic fallback or restart, no change to game selector, offset, grid, points or elevations. Save F8 before and after each transition.
+- [ ] MAN-8. SDE v5 migration. On a copy of a v3 or v4 project join a road to a pad, verify the backup and reload after autosave. Check automatic and manual fits, names, original point heights and pad links. Detach the last connection and verify compatibility with the oldest applicable v3 or v4 format.
 - [x] KEYS-1. On foot, compare KEYS with configured bindings. On defaults Ctrl+K opens and closes the key card. Check that the old binding does not also toggle it.
 - [ ] MAN-KEYS-1. Retest KEYS-LAYER-1 with a physical keyboard (default Ctrl+K). In full-screen map VIEW toggle the card, middle-drag, refocus the map and toggle twice. Repeat with a window overlapping the card. Record the card staying above the map, pan working and one toggle per press.
 - [x] MAP-1. In the map, start a new road on an unused colour. Cancel with the displayed cancel binding. Verify no draft remains, the game is not paused and no extra stick was planted.
@@ -1353,7 +1455,7 @@ change to the host's game either way (a guest's radii were only ever local), but
 ## Wave 6 async save I/O
 
 - [ ] IO-1. With async save io off, edit a ramp, bank, radius, lock and loop. Save and reload. Repeat with the setting on and compare.
-- [ ] IO-2. Save as another slot, switch slots and return through the menu. Check each slot keeps its own settings and a guest cannot overwrite host ramps.
+- [ ] IO-2. After autosave, switch slots and return through the menu. Check each slot keeps its own settings and a guest cannot overwrite host ramps.
 - [ ] IO-3. Capture original ground, retake it and verify the backup. Reload and start volumes during the read. Check original cut/fill uses the completed snapshot.
 - [ ] IO-4. Toggle async save io off during a write. Change a height and save again. Check the latest edits survive reload and compare hitch logs with the setting on and off.
 
@@ -1416,9 +1518,9 @@ colour's name for its menu. Plan and limits: [DESIGN_MANAGER.md](DESIGN_MANAGER.
 - [ ] DM-2. **Rename.** Rename... shows a box with the current name; type `North haul` and press Enter: the row reads
       `Red "North haul" road  5`, and the slip says `Red is now "North haul"`. Rename again and press CLEAR NAME: back to
       `Red road  5`. A very long name is cut at 32 characters; the game's stick colours do not change.
-- [ ] DM-3. **Names are kept per save.** Name two colours, save the game, quit to the menu and load the save: the names
+- [ ] DM-3. **Names are kept per save.** Name two colours, then reload after autosave: the names
       are back (`site_data\<site>\<save>_names.txt`). Load another save of the same map: its own names (none if it has
-      none). Save As a new name: the names go with it. A new game named before its first save: the names are kept and
+      none). A simulated slot change carries the names with it. A new game named before its first save: the names are kept and
       move to the save's file at the first save (no `unsaved_names.txt` left).
 - [x] DM-4. **Select all (edit).** Pick it: every stick of the colour is selected (the selection panel shows them all)
       and the colour is the active one; Raise, Level or a drag then act on all of them. On a locked colour the item is

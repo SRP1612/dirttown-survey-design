@@ -139,4 +139,69 @@ inline bool Build(const bank::Surface& s, double width, stake::Feature* out, std
     return true;
 }
 
+// The project keeps closely spaced control stations. For a native copy
+// thin both edges together, preserving both ends. Reject any shortcut
+// beyond 5 cm in plan or 1 cm in height before native height rounding.
+inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bake::Pt>& out) {
+    const auto& p = strip.pts;
+    const size_t n = p.size()/2;
+    if (n < 2 || p.size()%2) return false;
+    auto edge = [&](size_t i, bool left) -> const stake::P& { return p[left ? p.size()-1-i : i]; };
+    auto fits = [&](size_t a, size_t b) {
+        for (bool left : {false,true}) {
+            const auto& u = edge(a,left);
+            const auto& v = edge(b,left);
+            const double dx = v.x-u.x, dz = v.z-u.z, len2 = dx*dx+dz*dz;
+            if (len2 < gap*gap) return false;
+            for (size_t i = a+1; i < b; ++i) {
+                const auto& q = edge(i,left);
+                const double t = std::clamp(((q.x-u.x)*dx+(q.z-u.z)*dz)/len2,0.,1.);
+                if (std::hypot(q.x-u.x-t*dx,q.z-u.z-t*dz) > .05 ||
+                    std::abs(q.y-u.y-t*(v.y-u.y)) > .01) return false;
+            }
+        }
+        return true;
+    };
+    // Shortest path through compatible pairs. Limit the lookahead to
+    // bound work on long projects, retaining extra stations if necessary.
+    std::vector<size_t> cost(n,n), prev(n);
+    cost[0] = 0;
+    for (size_t b = 1; b < n; ++b) {
+        for (size_t a = b; a-- > 0 && b-a <= 16;) {
+            if (cost[a]+1 >= cost[b] || !fits(a,b)) continue;
+            // Keep enough sections through bank runoff for the game's
+            // diagonal triangles, even when the edges are nearly straight.
+            const auto rise = [&](size_t i) { return edge(i,true).y-edge(i,false).y; };
+            if (b > a+1 && std::abs(rise(b)-rise(a)) > .09) continue;
+            cost[b] = cost[a]+1;
+            prev[b] = a;
+        }
+    }
+    if (cost.back() >= n || cost.back() >= 128) return false;
+    out.resize(2*(cost.back()+1));
+    for (size_t b = n-1; ; b = prev[b]) {
+        for (bool left : {false,true}) {
+            const auto& q = edge(b,left);
+            out[2*cost[b]+int(left)] = {float(q.x),float(q.z),q.y,int(cost[b]),left};
+        }
+        if (!b) break;
+    }
+    return true;
+}
+
+inline bool NativeStripFits(const stake::Feature& strip, const std::vector<bake::Pt>& points, const bake::Tin& tin) {
+    if (!tin.oneLoop || points.size() < 4) return false;
+    std::vector<bool> covered(points.size()/2-1);
+    for (auto t : tin.tri) {
+        const auto &a = points[t[0]], &b = points[t[1]], &c = points[t[2]];
+        const auto [lo,hi] = std::minmax({a.pair,b.pair,c.pair});
+        if (hi == lo+1) { covered[lo] = true; continue; }
+        // The game fills concave outside edges. Refuse a triangle that
+        // cuts back across the designed roadway, as in bake::Verify.
+        double y;
+        if (stake::PadTop(strip,(a.x+b.x+c.x)/3,(a.z+b.z+c.z)/3,&y)) return false;
+    }
+    return std::all_of(covered.begin(),covered.end(),[](bool x){return x;});
+}
+
 } // namespace road_strip

@@ -68,9 +68,10 @@ struct Wheel {
         dl->AddCircle(c,44*k,active ? gold : muted,48,2*k);
         Text(c,label,active ? gold : IM_COL32_WHITE,72);
     }
-    void Hint(const char* label) const {
-        dl->AddRectFilled(At(-246,188),At(246,224),ink,6*k);
-        Text(At(0,206),label,IM_COL32_WHITE,470,17);
+    void Hint(const char* label, const char* value = nullptr) const {
+        dl->AddRectFilled(At(-246,188),At(246,value ? 250.f : 224.f),ink,6*k);
+        if (value) Text(At(0,206),value,gold,470,22);
+        Text(At(0,value ? 232.f : 206.f),label,IM_COL32_WHITE,470,17);
     }
 };
 

@@ -24,7 +24,8 @@ inline const char* RoadWidthWarning(double width) {
 // Current values of all settings editable from the map UI (read-only snapshot passed via MapInput).
 struct Values {
     // Units & HUD
-    std::string volumeUnits = "m3";
+    std::string readoutUnits = "metric";
+    std::string volumeUnits = "auto";
     std::string hudCorner = "top left";
     double editStep = 0.1;
     int undoSteps = 50;
@@ -37,8 +38,8 @@ struct Values {
     double curveStickSpacing = 5.0;
     bool bladesFollowCurves = true;      // experimental; on by default since loop roads (Wave 5)
     double offPlaneToleranceM = 0.15;    // OFF PLANE indicator tolerance in metres (0.02..2.0, default 0.15)
-    double bankPercent = 0.0;
-    double bankMaxPercent = 8.0;
+    double bankAngleDeg = 0.0;
+    double bankMaxDeg = 4.5739;          // display angle for the original 8% cap
     double designSpeedKmh = 0.0;
     double gradeRadius = 30.0;
     double gradeLength = 6.0;
@@ -75,14 +76,16 @@ struct SettingMeta {
 };
 
 inline constexpr const char* kHudCorners[4] = {"top left", "top right", "bottom left", "bottom right"};
-inline constexpr const char* kVolumeUnits[2] = {"m3", "yd3"};
+inline constexpr const char* kReadoutUnits[] = {"metric", "standard"};
+inline constexpr const char* kVolumeUnits[] = {"auto", "m3", "yd3"};
 inline constexpr const char* kDesignVehicles[6] = {"haul truck", "dump truck", "loader", "excavator", "pickup", "dozer"};
 
 inline constexpr SettingMeta kSettings[] = {
-    {"volume units", "Volume units", "Units & HUD", "", "Units for cut / fill volumes: m3 or yd3.", false},
+    {"readout units", "Readout units", "Units & HUD", "", "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph) across all saves. Files stay metric.", false},
+    {"volume units", "Volume units", "Units & HUD", "", "Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.", false},
     {"hud corner", "HUD corner", "Units & HUD", "", "Corner of the screen for the survey slip.", false},
     {"edit step", "Edit step", "Units & HUD", "m", "Raise / lower step in metres (0.02..5.0, snapped to 0.02 m).", false},
-    {"undo steps", "Undo steps", "Units & HUD", "", "Maximum undo history steps (1..500).", false},
+    {"undo steps", "Max undo steps (1-500)", "Units & HUD", "", "Press Enter to apply. Lowering this limit drops the oldest undo and redo steps for both sources.", false},
 
     {"road half width", "Grading half-width", "Roads & Banking", "m", "Distance either side of road centreline counted as on-road for cut / fill grading (0.5..50 m).", false},
     {"road width m", "Roadway width (m)", "Roads & Banking", "m", "Full width for the drawn road edges, automatic bank runoff and Bake bank. Maximum 25 m.", false},
@@ -91,8 +94,8 @@ inline constexpr SettingMeta kSettings[] = {
     {"curve stick spacing", "Curve stick spacing", "Roads & Banking", "m", "Spacing between numbered curve rings (1..100 m).", false},
     {"blades follow curves", "S&D tracking", "Roads & Banking", "", "Allow independent S&D blade control. Ctrl+T starts it on a selected S&D road. Game Hold Grade stays separate.", true},
     {"off plane tolerance m", "Off-plane tolerance", "Roads & Banking", "m", "Distance an active contour hold edge may deviate from the design plane before showing OFF PLANE (0.02..2.0 m, default 0.15).", false},
-    {"bank percent", "Default bank", "Roads & Banking", "0-100", "Starting cross-slope on road bends (0..100, up to 45 deg).", false},
-    {"bank max percent", "Max auto bank", "Roads & Banking", "0-100", "Maximum cross-slope from design speed (0..100, up to 45 deg).", false},
+    {"bank angle deg", "Default bank (deg)", "Roads & Banking", "deg", "Bank angle with design speed off. Enter 0 to 45 degrees.", false},
+    {"bank max deg", "Max auto bank (deg)", "Roads & Banking", "deg", "Maximum bank from design speed. Enter 0 to 45 degrees.", false},
     {"design speed kmh", "Design speed", "Roads & Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false},
     {"grade radius m", "Grade radius", "Roads & Banking", "m", "Approximate vertical radius for S&D surfaces. Larger values soften crests and dips. 0 to 200 m, 0 disables smoothing.", false},
     {"grade length m", "Max grade length", "Roads & Banking", "m", "Maximum total transition length. Short segments reduce it automatically. 0 to 30 m, 0 disables smoothing.", false},
@@ -120,7 +123,8 @@ struct Choices {
 inline constexpr const char* kOnOff[2] = {"on", "off"};
 
 inline Choices ChoicesFor(const char* name) {
-    if (!strcmp(name, "volume units")) return {kVolumeUnits, 2, false};
+    if (!strcmp(name, "readout units")) return {kReadoutUnits, 2, false};
+    if (!strcmp(name, "volume units")) return {kVolumeUnits, 3, false};
     if (!strcmp(name, "hud corner")) return {kHudCorners, 4, false};
     if (!strcmp(name, "design vehicle")) return {kDesignVehicles, 6, false};
     if (!strcmp(name, "road curves") || !strcmp(name, "blades follow curves") || !strcmp(name, "bank auto transition")) return {kOnOff, 2, true};
@@ -181,6 +185,7 @@ inline std::string ExperimentalBadge(const std::string& featureName) {
 
 inline std::string CurrentValueString(const std::string& name, const Values& cur) {
     const std::string key = TrimLower(name);
+    if (key == "readout units") return cur.readoutUnits;
     if (key == "volume units") return cur.volumeUnits;
     if (key == "hud corner") return cur.hudCorner;
     if (key == "edit step") return FormatNum(cur.editStep, 2);
@@ -192,8 +197,8 @@ inline std::string CurrentValueString(const std::string& name, const Values& cur
     if (key == "curve stick spacing") return FormatNum(cur.curveStickSpacing, 2);
     if (key == "blades follow curves") return cur.bladesFollowCurves ? "on" : "off";
     if (key == "off plane tolerance m") return FormatNum(cur.offPlaneToleranceM, 2);
-    if (key == "bank percent") return FormatNum(cur.bankPercent, 1);
-    if (key == "bank max percent") return FormatNum(cur.bankMaxPercent, 1);
+    if (key == "bank angle deg") return FormatNum(cur.bankAngleDeg);
+    if (key == "bank max deg") return FormatNum(cur.bankMaxDeg);
     if (key == "design speed kmh") return FormatNum(cur.designSpeedKmh, 1);
     if (key == "grade radius m") return FormatNum(cur.gradeRadius, 1);
     if (key == "grade length m") return FormatNum(cur.gradeLength, 1);
@@ -259,11 +264,17 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     };
 
     // Units & HUD
-    if (key == "volume units") {
-        if (val == "m3" || val == "yd3") {
+    if (key == "readout units") {
+        if (val == "metric" || val == "standard") {
             res.ok = true; res.normalizedValue = val; return res;
         }
-        return reject("expected m3 or yd3");
+        return reject("expected metric or standard");
+    }
+    if (key == "volume units") {
+        if (val == "auto" || val == "m3" || val == "yd3") {
+            res.ok = true; res.normalizedValue = val; return res;
+        }
+        return reject("expected auto, m3 or yd3");
     }
     if (key == "hud corner") {
         for (const char* c : kHudCorners)
@@ -300,8 +311,7 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     if (key == "curve radius") return numericRange(2.0, 1000.0, 0.0, 2);
     if (key == "curve stick spacing") return numericRange(1.0, 100.0, 0.0, 2);
     if (key == "off plane tolerance m") return numericRange(0.02, 2.0, 0.01, 2);
-    if (key == "bank percent") return numericRange(0.0, 100.0, 0.0, 2);
-    if (key == "bank max percent") return numericRange(0.0, 100.0, 0.0, 1);
+    if (key == "bank angle deg" || key == "bank max deg") return numericRange(0.0, 45.0, 0.0, 4);
     if (key == "design speed kmh") return numericRange(0.0, 200.0, 0.0, 1);
     if (key == "grade radius m") return numericRange(0.0, 200.0, 0.0, 1);
     if (key == "grade length m") return numericRange(0.0, 30.0, 0.0, 1);

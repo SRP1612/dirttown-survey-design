@@ -3,6 +3,7 @@
 #pragma once
 #include "bank.h"
 #include <limits>
+#include <memory>
 #include <string>
 
 namespace junction {
@@ -14,6 +15,25 @@ struct Road {
     double End() const { return surface.roadEnd > 0 ? surface.roadEnd : surface.total; }
     bool Contains(const bank::Where& w, double x, double z, double extra = 0) const {
         return ContainsAt(surface, width, w, x, z, extra);
+    }
+    // Keep steering room when a wide blade already spans both shoulders.
+    // Use each tip's local width through tapers, capped at 2 m per side.
+    static double TipMargin(double allowance, double halfBlade, double halfRoad) {
+        if (allowance <= 0 || halfBlade <= halfRoad) return allowance;
+        return std::min(2., allowance + halfBlade - halfRoad);
+    }
+    // Use the fitted cross slope at a join, where the authored bank can
+    // differ from the actual surface. Only called for a supported side tip.
+    template<class Height>
+    static bool TipHeight(const bank::Where& w, double half, double gap, Height height, double& y) {
+        const double off = std::copysign(half,w.off);
+        const double step = std::min(.125,half);
+        const double inner = off-std::copysign(step,off);
+        double edge, inside;
+        if (!(step>0) || !height(w.fx-off*w.tz,w.fz+off*w.tx,&edge) ||
+            !height(w.fx-inner*w.tz,w.fz+inner*w.tx,&inside)) return false;
+        y = edge + gap*(edge-inside)/step;
+        return std::isfinite(y);
     }
     static bool ContainsAt(const bank::Surface& surface, double width, const bank::Where& w,
                            double x, double z, double extra) {
@@ -111,29 +131,44 @@ public:
     // Only a tip can borrow the nearest physical edge. Never extend the
     // road past an endpoint, or change the map/volume/centre footprint.
     struct Blade { double centre, plus, minus; };
-    bool SampleBlade(double x, double z, double halfX, double halfZ, Blade* out,
-                     double overhang = 0) const {
+    template<class Roads, class HeightFn>
+    static bool SampleRoads(const Roads& roads, HeightFn height, double x, double z, double halfX,
+                            double halfZ, Blade* out, double overhang, double halfBlade) {
         Blade b;
         if (!out || !(overhang >= 0) || !std::isfinite(overhang) ||
-            !std::isfinite(halfX) || !std::isfinite(halfZ) || !Height(x,z,&b.centre)) return false;
+            !std::isfinite(halfX) || !std::isfinite(halfZ) || !height(x,z,&b.centre)) return false;
         auto tip = [&](double px, double pz, double& y) {
-            if (Height(px,pz,&y)) return true;
+            if (height(px,pz,&y)) return true;
             if (overhang == 0) return false;
-            double best = overhang + 1e-7;
+            double best = std::numeric_limits<double>::infinity();
             bool found = false;
-            for (const auto* road : {&main,&branch}) {
+            for (const auto* road : roads) {
                 bank::Where w;
-                if (!bank::Locate(road->surface,px,pz,&w) || !road->Contains(w,px,pz,overhang)) continue;
-                const double off = std::copysign(road->Half(w.s),w.off);
+                if (!bank::Locate(road->surface,px,pz,&w)) continue;
+                const double half = road->Half(w.s);
+                const double margin = Road::TipMargin(overhang,halfBlade,half);
+                if (!road->Contains(w,px,pz,margin)) continue;
+                const double off = std::copysign(half,w.off);
                 const double ex = w.fx-off*w.tz, ez = w.fz+off*w.tx;
                 const double gap = std::hypot(ex-px,ez-pz);
-                if (gap < best && Height(ex,ez,&y)) { found = true; best = gap; }
+                double candidate;
+                if (gap <= margin+1e-7 && gap < best && Road::TipHeight(w,half,gap,
+                    height,candidate)) {
+                    y=candidate; found=true; best=gap;
+                }
             }
             return found;
         };
         if (!tip(x+halfX,z+halfZ,b.plus) || !tip(x-halfX,z-halfZ,b.minus)) return false;
         *out = b;
         return true;
+    }
+
+    bool SampleBlade(double x, double z, double halfX, double halfZ, Blade* out,
+                     double overhang = 0, double halfBlade = 0) const {
+        const Road* roads[] = {&main,&branch};
+        return SampleRoads(roads,[this](double a,double b,double* h){return Height(a,b,h);},
+                           x,z,halfX,halfZ,out,overhang,halfBlade);
     }
 
     // Differentiate the final surface, including the change in blend. At the
@@ -294,5 +329,49 @@ inline bool Build(Road main, Road branch, Options options, Fork* out, std::strin
     *out = std::move(f);
     return true;
 }
+
+// One immutable sampling surface per connected component. Each fit only
+// modifies its own branch, up to finish. A middle road can be both a
+// branch and the through road for the next junction.
+struct Network {
+    std::vector<std::shared_ptr<const Fork>> links;
+    std::vector<const Road*> roads; // point into the shared immutable fits
+
+    void Add(const std::shared_ptr<const Fork>& f) {
+        links.push_back(f);
+        for (auto* r : {&f->main,&f->branch})
+            if (std::none_of(roads.begin(),roads.end(),[&](auto* a){return a->surface.feature==r->surface.feature;}))
+                roads.push_back(r);
+    }
+    const Fork* At(double x, double z) const {
+        if (links.size()==1) return links.front().get();
+        const Fork* fallback = nullptr;
+        for (const auto& f : links) {
+            bank::Where w;
+            if (bank::Locate(f->branch.surface,x,z,&w) && f->branch.Contains(w,x,z)) {
+                if (f->Distance(w.s) < f->finish) {
+                    // Inside the parent, defer to its own fitted surface.
+                    bank::Where m;
+                    if (!bank::Locate(f->main.surface,x,z,&m) || !f->main.Contains(m,x,z)) return f.get();
+                }
+                fallback = f.get();
+            } else if (!fallback && bank::Locate(f->main.surface,x,z,&w) && f->main.Contains(w,x,z))
+                fallback = f.get();
+        }
+        return fallback;
+    }
+    bool Height(double x,double z,double* h) const {
+        const auto* f = At(x,z);
+        return f && f->Height(x,z,h);
+    }
+    bool HeightGrad(double x,double z,double* h,double* gx,double* gz) const {
+        const auto* f = At(x,z);
+        return f && f->HeightGrad(x,z,h,gx,gz);
+    }
+    bool SampleBlade(double x,double z,double dx,double dz,Fork::Blade* out,double margin,double arm) const {
+        return Fork::SampleRoads(roads,[this](double a,double b,double* h){return Height(a,b,h);},
+                                 x,z,dx,dz,out,margin,arm);
+    }
+};
 
 } // namespace junction

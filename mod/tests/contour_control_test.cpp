@@ -77,7 +77,7 @@ int main() {
     edge.z+=2.65;
     drive(m);
     assert(active.load()->HasSample() && tiltOut!=0);
-    edge.z+=.35;
+    edge.z+=.85;
     for (unsigned i=1;i<kTipWait;++i) {
         drive(m);
         assert(active.load()->tipMisses==i && !liftOut && !tiltOut && !Following(GetTickCount64()));
@@ -85,7 +85,7 @@ int main() {
     edge=banked;
     drive(m);
     assert(active.load()->recovered==1 && tiltOut!=0 && active.load()->HasSample());
-    edge.z+=3;
+    edge.z+=3.5;
     for (unsigned i=0;i<kTipWait;++i) drive(m);
     assert(active.load()->stopped==Stop::Coverage && !liftOut && !tiltOut);
     edge=banked;
@@ -93,7 +93,7 @@ int main() {
     assert(!liftOut && !tiltOut);
     arm();
     drive(m);
-    edge.z+=3;
+    edge.z+=3.5;
     drive(m);
     assert(active.load()->tipMisses==1);
     vehicle[0x5BC]=1;
@@ -157,8 +157,8 @@ int main() {
     assert(!trial::Target(road,89.9,200,&y,kTipAllowance));
     road.widths={{0,6},{road.total,6}};
     assert(trial::Target(road,115,203.7,&y,kTipAllowance));
-    assert(std::abs(y-(10+3*bank::Cross(road,25)))<1e-5);
-    assert(!trial::Target(road,115,203.8,&y,kTipAllowance));
+    assert(std::abs(y-(10+3.7*bank::Cross(road,25)))<1e-5);
+    assert(!trial::Target(road,115,204.3,&y,kTipAllowance));
     // Model the shared scripted step accessor. No script or game state is written.
     uintptr_t lua[4]{},global[210]{},context[4]{},input[2]{};
     uint8_t commands[240]{};
@@ -166,6 +166,55 @@ int main() {
     context[0]=uintptr_t(input); context[1]=uintptr_t(commands); context[3]=2;
     input[0]=uintptr_t(dtg::g_ib)+0x1C5BCF0; input[1]=m;
     engaged=locked=Boolean; error=cross=Number; originalStep=Data;
+    // K11 Giant on a 6 m road, 2026-12-20. The 7.4 m blade used to
+    // leave just 5 cm of steering room before a tip lost coverage.
+    auto narrow=std::make_shared<trial::Run>(*target);
+    narrow->road=road;
+    auto giant=std::make_shared<Session>(narrow,Driver::Script,GetTickCount64(),Mode::Full,7.4f);
+    active.store(giant);
+    edge.width=7.4f;
+    for (unsigned i=0;i<2*kTipWait;++i) {
+        edge.z=banked.z+(i%2 ? 1.25 : -1.25);
+        giant->Tick();
+        Engaged(lua,0); assert(flag && giant->HasSample());
+        Error(lua,5); assert(giant->liftReads==i+1);
+        Cross(lua,5); assert(giant->crossReads==i+1);
+        assert(std::abs(result+7.4*bank::Cross(road,25))<1e-5);
+    }
+    edge.z=banked.z+1.26;
+    for (unsigned i=1;i<kTipWait;++i) {
+        giant->Tick();
+        Engaged(lua,0); assert(!flag && giant->tipMisses==i && giant->stopped==Stop::None);
+        Error(lua,9); assert(result==9);
+        Cross(lua,9); assert(result==9);
+    }
+    edge.z=banked.z+.25;
+    giant->Tick();
+    Engaged(lua,0); assert(flag && giant->recovered==1);
+    // Flower Hill's 10 degree bank. A blade parallel to the design must
+    // demand zero tilt even with one or both tips beyond the road surface.
+    auto steep = *narrow;
+    steep.road.e=steep.road.cv[0].e=std::tan(10*align::kPi/180);
+    for (int sign : {-1,1}) {
+        steep.road.cv[0].turn=sign;
+        const double slope=bank::Cross(steep.road,25);
+        assert(std::abs(std::abs(slope)-std::tan(10*align::kPi/180))<1e-6);
+        for (double off : {-1.2,0.,1.2}) {
+            auto e=edge;
+            e.z=banked.z+off; e.y=10+off*slope;
+            e.dz=float(1/std::hypot(1.,slope)); e.dy=float(e.dz*slope);
+            Demand d; trial::Errors err;
+            assert(Calculate(steep,e,d,err));
+            assert(std::abs(d.tilt)<1e-5 && std::abs(d.lift)<1e-5);
+        }
+    }
+    trial::Errors errors{};
+    assert(!trial::Sample(road,edge,0,&errors)); // no steering allowance in the standalone trial
+    edge.width=10.1f; edge.z=banked.z;
+    assert(!trial::Sample(*narrow,edge,0,&errors)); // overhang exceeds 2 m
+    edge.width=7.4f; edge.x=90.1; edge.dx=.1f; edge.dz=.995f;
+    assert(!trial::Sample(*narrow,edge,0,&errors)); // no extension past the road start
+    edge=banked;
     arm(Driver::Script);
     Locked(lua,0); assert(flag); // first-tick tilt lever can release before engaged()
     assert(Release(lua)==lua && active.load()->stopped==Stop::Manual);
@@ -179,7 +228,7 @@ int main() {
     assert(Following(GetTickCount64()));
     active.load()->Tick();
     Error(lua,5); assert(result==5);
-    edge.z+=3;
+    edge.z+=3.5;
     Engaged(lua,0); assert(!flag);
     for (int i=0; i<30; ++i) Engaged(lua,0);
     assert(active.load()->tipMisses==1 && active.load()->stopped==Stop::None);

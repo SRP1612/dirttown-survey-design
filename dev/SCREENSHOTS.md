@@ -26,6 +26,30 @@ The website's Junctions section uses `sd_t_junction.jpg` from [Pass 3](PASS3_202
 
 The two 1900 × 1068 stills are the website's layout switcher. `sd_source_stakes.jpg` opens the printable guide. `sd_source_points.jpg` illustrates the solo walkthrough and serves as the poster for `docs/media/solo-layouts.mp4` (1440 × 810, silent, 8.83 seconds). The clip is a source switch on foot. Keep the tracking, road construction and earthwork demonstrations separate. Confirm the stills and clip against the final controls before sign-off. Retain the earlier-build labels on the other gallery examples until replacements are reviewed.
 
+### Website and guide clips
+
+Each name below pairs a silent H.264 MP4 with a matching JPG poster in `docs/media/`. The times are seconds into the private recordings identified in the archive review below. Crops give source width × height and top-left coordinates before scaling. Keep the full-size screenshots linked from the captions for close inspection.
+
+| Name | Recording and interval | Crop | Speed | Website placement |
+|---|---|---|---|---|
+| pad | C 49.40–60.40 | 1904 × 1072 at (8, 72) | 1.5× | First pad. The second corner plants the rectangle. The B4 height card is in the linked still. |
+| via | Pass 3, Dec 19 `17-00-31-222` 495.42–500.56 | 1248 × 864 at (652, 116) | 0.67× | Junctions. Compare the Via adjustment with #183 before fitting. |
+| move | E 10.60–13.93 | 1040 × 750 at (760, 446) | 0.8× | Previous On foot take, superseded by cancel. Keep the Move still in §3. |
+| width | B 156.90–189.90 | 1344 × 944 at (1208, 228) | 4× | Road design. Only the leg towards R4 narrows. |
+| overlay | C 254.60–260.20 | 2544 × 1224 at (8, 72) | 1× | Volumes. Cut/fill shading on the road and pad. The quantities below are a separate example. |
+
+### 20 December 2026 player footage
+
+Sampled all 38 Bandicam recordings through `06-48-58-950`, then reviewed the selected actions more closely. Keep the originals and contact sheets private. Times below are elapsed seconds in each 2560 × 1440 recording. Each clip is a continuous crop at 30 fps with a matching printable JPG in `docs/media/`. Guide clips play on request, as do the accelerated pad and width examples on the website.
+
+| Name | Recording and interval | Crop | Speed and poster time | Placement |
+|---|---|---|---|---|
+| yard | `06-28-10-036` 59.04–64.33 | 1100 × 860 at (548, 428) | 0.8× · 63.45 | Guide §2. Set 15° just before the clip. Preview 24.1 × 15.9 m at 4.71 m, then place P05. |
+| approach | `06-28-10-036` 95.04–99.15 | 900 × 640 at (426, 510) | 0.8× · 96.40 | Guide §3. Drag R04.1 to P05. The join itself is a separate step. |
+| cancel | `06-10-31-579` 29.98–33.89 | 840 × 700 at (860, 380) | 0.75× · 32.32 | Guide §3 and website On foot. Hover Place, return to Cancel and release without planting a red stake. |
+
+Guide §7.4 uses `docs/images/sd_tip_out.jpg` from `06-48-27-894` at 13.92, 1420 × 744 at (8, 456). HERE stays ON GRADE as tracking changes from TIP OUT to OFF by 14.20. This [earlier playtest](TESTING.md#release-1000-check) predates the K11 coverage adjustment. Use the still to distinguish the readings only. The old project warning is also out of date and excluded from these crops. Sustained tracking and the wheel-step demonstration still need separate footage.
+
 ### Search existing captures before recording
 
 1. Pick a gap below. Write down the visible proof, such as a selected branch, the road profile or the width of one leg. Search for distinctive labels and values. Toolbar buttons alone can appear even when the feature is off.

@@ -1,9 +1,49 @@
-# Survey and Design roadmap (updated 2026-12-14)
+# Survey and Design roadmap (updated 2026-12-20)
 
 ## Direction
 
 The **whole loop in game**: survey, design, stake, grade, check, with no outside program. Civil 3D stays an option
 (export Ctrl+E, import `dt_sticks.py`) for those who have it, but nothing new depends on it.
+
+## Multiplayer S&D tracking per driver
+
+Planned for a future version. Independent S&D tracking currently requires solo play.
+The first milestone is two people grading different parts of the same project at once.
+For example, one driver follows R10 into P05 while a second follows R11 into the same
+yard. Either can change targets or release tracking without affecting the other.
+
+### Implementation order
+
+1. **Check multiplayer support.** Verify how the game and loader identify the local
+   driver, occupied vehicle and authority over blade controls for hosts and guests.
+   Test with position and height readouts only. Keep automatic control off when
+   authority or session state is uncertain.
+2. **Share a read-only design.** Let the host choose a project revision for the site.
+   Include stable element IDs, widths, banks, joins and the settings needed to fit
+   the same surface. Confirm both players see matching heights at the same stations.
+   A guest joining late must get the current revision without overwriting a solo project.
+3. **Separate each driver's selection.** Let each driver choose a road, a pad or a
+   specific approach from a linked pad. Show their own target code, vehicle and
+   tracking status. Keep browsing and selecting independent of other players.
+   Verify standalone pads as a separate target before enabling them.
+4. **Enable tracking by vehicle.** Require an explicit start from the current driver.
+   Release on manual override, game Hold Grade, seat change, lost authority,
+   disconnect or stale design. Never resume automatically. If the host changes the
+   shared design, require affected drivers to review it and start again.
+5. **Keep mixed groups working.** Players without S&D can use game Hold Grade on
+   previously planted game stakes. Keep shared editing and conflict resolution for
+   a later phase. No driver selection should edit stakes or publish a design.
+
+### Multiplayer playtest checklist
+
+- [ ] Host and guest follow different approaches into P05. Compare blade targets on
+  both sides of each transition. Swap targets, stop one driver and verify the other continues.
+- [ ] Repeat with two drivers on the same road, then a stock dozer and a modded dozer.
+  Switch seats and confirm that tracking stays off for the incoming driver.
+- [ ] Test late join, disconnect, a missing or mismatched project and a host revision
+  change. Verify that no stale target can move a blade.
+- [ ] Include a player without S&D using a baked colour. Verify game Hold Grade,
+  native stakes and both players' local projects remain independent.
 
 ## 0.9.0 priorities
 

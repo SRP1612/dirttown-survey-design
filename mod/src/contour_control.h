@@ -20,9 +20,10 @@ inline const char* DriverName(Driver driver) {
     }
 }
 enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, Pause };
-inline constexpr double kTipAllowance = .75; // metres, lateral shoulders only
-inline constexpr unsigned kTipWait = 12; // 240 ms at 50 Hz, no output while waiting
+inline constexpr double kTipAllowance = 1.25; // metres of steering room, lateral shoulders only
+inline constexpr unsigned kTipWait = 50; // one second at 50 Hz, no output while waiting
 inline constexpr unsigned kTimeoutTicks = 75;
+static_assert(kTipWait < kTimeoutTicks);
 struct Session {
     std::shared_ptr<const trial::Run> run;
     Driver driver;

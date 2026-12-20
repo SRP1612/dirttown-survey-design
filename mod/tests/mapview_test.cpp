@@ -979,7 +979,7 @@ static void TestSelectNone() {
     CHECK(r.Button("Bank diagram##se"));                 // a click on the bank diagram is not the empty map
     CHECK(r.st.bankPanel);
     r.Clear();
-    ImVec2 po, pe; mapview::BankPanelBox(r.st.canvasMin, r.st.canvasMax, 0, &po, &pe);
+    ImVec2 pe{r.st.bankRect.z,r.st.bankRect.w};
     r.Click(0, ImVec2(std::floor(pe.x - 20), std::floor(pe.y - 20)));
     CHECK(r.log.empty());
     r.Click(0, empty);                                   // beside it: none
@@ -1464,6 +1464,61 @@ static void TestDraftControlsLayer() {
     }
 }
 
+static void TestPadCopyPanel() {
+    Rig r; r.Left();
+    r.st.importOpen = true;
+    std::vector<stake::Feature> features(1);
+    auto& pad = features.front();
+    pad.pad = true; pad.elementId = 15; pad.name = "Yard";
+    r.in.projectFeatures = &features; r.in.padDestination = 3;
+    r.Frame(2);
+    CHECK(r.Button("Plant pad##copyPad") && r.Count(MapEvent::PlantProjectPad) == 0);
+    // Click again in place. A fresh scan of the toolbar exceeds the confirmation timer.
+    CHECK(r.st.confirmPadUntil > ImGui::GetTime());
+    r.Button(0,true); r.Button(0,false); r.Frame();
+    CHECK(r.Count(MapEvent::PlantProjectPad) == 1 && r.log.back().elementId == 15 && r.log.back().area == 3);
+    r.st.Reset();
+    CHECK(!r.st.importPad && !r.st.confirmPadUntil);
+}
+
+static void TestDirectBake() {
+    Rig r;
+    independent::Project project;
+    project.Create(68,false).pts = {{0,0,10,1,1},{30,0,10,2,2}};
+    project.Create(72,true).pts = {{30,10,5,1,3},{40,10,6,2,4},{40,16,7,3,5},{30,16,6,4,6}};
+    project.nextId = 7;
+    r.in.independent = r.in.canSwitchSource = true;
+    r.in.project = &project;
+    r.d = independent::Design(project);
+    for (size_t pick : {0,2}) {
+        r.in.selected = pick;
+        r.Frame(2);
+        r.Clear();
+        CHECK(PressIn(r,Named("selpanel"),"Bake to game stakes##gameBake"));
+        CHECK(r.Count(MapEvent::PreviewGameBake)==1 && r.log.back().elementId==(pick ? 2u : 1u));
+        CHECK(!r.Count(MapEvent::ConfirmGameBake));
+    }
+    r.in.independent = false;
+    r.in.project = nullptr;
+    r.d = {};
+    r.st.gameBake.emplace(MapEvent::PlantMany);
+    r.st.gameBake->elementId = 2;
+    r.st.gameBake->name = "P02";
+    r.st.gameBake->pts.resize(4);
+    r.in.padDestination = -1;
+    r.Frame(2); r.Clear();
+    CHECK(!r.Hover("Confirm bake##confirmGameBake7") && r.log.empty());
+    r.in.padDestination = 7;
+    r.Frame(2);
+    CHECK(r.Button("Confirm bake##confirmGameBake7"));
+    CHECK(r.Count(MapEvent::ConfirmGameBake)==1 && r.log.back().area==7 && r.log.back().elementId==2);
+    r.Clear();
+    CHECK(r.Button("Cancel##cancelGameBake") && !r.st.gameBake && r.Count(MapEvent::SwitchSource)==1);
+    r.st.gameBake.emplace(MapEvent::PlantMany);
+    r.st.Reset();
+    CHECK(!r.st.gameBake);
+}
+
 static void TestReversePickLevel() {
     for (bool independent : {false, true}) {
         Rig r; r.Left(); r.in.independent = independent; r.st.edit = true; r.Frame(2);
@@ -1473,6 +1528,14 @@ static void TestReversePickLevel() {
         r.Clear();
         CHECK(PressIn(r, Named("selpanel"), "Level to first##lv"));
         CHECK(r.Count(MapEvent::Level) == 1 && Near(r.log.back().y, 12));
+        r.Clear();
+        CHECK(PressIn(r, Named("selpanel"), "-1##hd1"));
+        const ImVec2 down = ImGui::GetIO().MousePos;
+        r.Clear();
+        r.Click(0, {down.x + 12, down.y + 36});
+        ImGui::GetIO().AddInputCharactersUTF8("14.36"); r.Frame(2);
+        r.Press(ImGuiKey_Enter); r.Frame(2);
+        CHECK(r.Count(MapEvent::Level) == 1 && Near(r.log.back().y,14.36) && r.log.back().refs.size() == 2);
     }
 }
 
@@ -1520,6 +1583,20 @@ static void TestSelectionPanel() {
     r.Clear();
     CHECK(PressIn(r, Named("selpanel"), "Auto##ga"));
     CHECK(r.Count(MapEvent::AutoGrade) == 1 && Same(r.log[0].refs, {{0, 2}}));
+    // Pressing Enter on the rounded radius above Smaller keeps the original metres.
+    readout::standard = true;
+    r.in.bend = [](size_t, size_t, mapview::MapInput::Bend* b) {
+        b->bend = true; b->R = 19; b->requestedR = 19; return true;
+    };
+    r.Frame(2);
+    CHECK(PressIn(r, Named("selpanel"), "Smaller##rd"));
+    const ImVec2 smaller = ImGui::GetIO().MousePos;
+    r.Clear();
+    r.Click(0, {smaller.x + 12, smaller.y - 10});
+    CHECK(!strcmp(GImGui->InputTextState.GetText(), "62.34"));
+    r.Press(ImGuiKey_Enter);
+    CHECK(r.Count(MapEvent::Radius) == 1 && r.log.back().value == "19");
+    readout::standard = false;
     // nothing selected: no panel
     r.in.selected = size_t(-1); r.Frame(2);
     CHECK(!(r.st.panelRect.z > r.st.panelRect.x));
@@ -2397,12 +2474,53 @@ static void TestPenBlocked() {
     }
 }
 
+static void TestReadoutUnits() {
+    using namespace mapview;
+    CHECK(!readout::standard);
+    readout::standard = true;
+    CHECK(Near(readout::Length(0.3048), 1) && Near(readout::Length(-3.048), -10));
+    CHECK(Near(readout::Small(2.54), 1) && Near(readout::Area(0.09290304), 1));
+    CHECK(Near(readout::Speed(80.4672), 50) && MetricInput("50", true) == "80.4672");
+    CHECK(MetricInput("-10") == "-3.048" && MetricInput("invalid").empty());
+    CHECK(LengthField(19) == "62.34" && LengthField(0.2875, "%.1f") == "0.94");
+    CHECK(MetricLengthInput("9.84", 3) == "3" && MetricLengthInput("656.17", 200) == "200");
+    CHECK(MetricLengthInput("10.125", 3) == "3.0861");
+    char text[48];
+    CHECK(!strcmp(CutFill(-0.3048, text, sizeof text), "FILL 1.00"));
+    CHECK(!strcmp(CutFill(0.3048, text, sizeof text), "CUT 1.00"));
+    MapInput in; in.typed = "10";
+    CHECK(HeightEntryValue(in) == "10_ ft");
+    Pen pen;
+    pen.draft.emplace_back();
+    CHECK(PenEnterLock(pen, 0, "10") && Near(pen.locks.lengthM, 3.048));
+    pen.locks.lengthM = 0.5;
+    CHECK(PenEnterLock(pen, 0, "1.64") && pen.locks.lengthM == 0.5);
+    CHECK(PenEnterLock(pen, 2, "-10") && Near(pen.locks.elevM, -3.048));
+    CHECK(PenEnterLock(pen, 1, "5") && Near(pen.locks.gradePct, 5));
+    readout::standard = false;
+    CHECK(LengthField(19.12345) == "19.12345" && LengthField(0.2875, "%.1f") == "0.3");
+    CHECK(!strcmp(CutFill(-0.3048, text, sizeof text), "FILL 0.30"));
+    CHECK(HeightEntryValue(in) == "10_ m" && MetricInput("10") == "10");
+}
+
 static void TestSettingsSnapshot() {
     Rig r; r.st.settingsOpen = true;
     r.in.settings.roadHalfWidth = 8; r.in.settings.roadWidthM = 12;
     r.Frame();
     CHECK(r.in.settings.roadHalfWidth == 8 && r.in.settings.roadWidthM == 12);
     for (const auto& e : r.log) CHECK(e.kind != MapEvent::Setting);
+    r.Frame(2);
+    ImGuiWindow* panel = Named("##settings");
+    CHECK(panel && PressIn(r, panel, "Units & HUD"));
+    if (!panel) return;
+    r.Frame(2);
+    const ImGuiID id = ImHashStr("standard", 0, panel->GetID("readout units"));
+    for (float y = panel->Pos.y + 4; y < panel->Pos.y + panel->Size.y && !r.Count(MapEvent::Setting); y += 8)
+        for (float x = panel->Pos.x + 4; x < panel->Pos.x + 220; x += 10) {
+            r.Move({x, y});
+            if (GImGui->HoveredId == id) { r.Click(0, {x, y}); break; }
+        }
+    CHECK(r.Count(MapEvent::Setting) == 1 && r.log.back().name == "readout units" && r.log.back().value == "standard");
 }
 
 static void TestRoadWidthControls(bool project) {
@@ -2435,6 +2553,18 @@ static void TestRoadWidthControls(bool project) {
     CHECK(clickWidth(3, "+##width"));
     CHECK(r.Count(MapEvent::SegmentWidth) == 1 && r.log.back().value == "8.5" &&
           Same(r.log.back().refs, {{0, 2}, {0, 3}}));
+    readout::standard = true;
+    r.Frame(2); r.Clear();
+    CHECK(clickWidth(1, "##width"));
+    CHECK(!strcmp(GImGui->InputTextState.GetText(), "19.69"));
+    r.Press(ImGuiKey_Enter);
+    CHECK(r.Count(MapEvent::SegmentWidth) == 1 && r.log.back().value == "6");
+    r.Clear();
+    CHECK(clickWidth(0, "##width"));
+    ImGui::GetIO().AddInputCharactersUTF8("10"); r.Frame(2);
+    r.Press(ImGuiKey_Enter);
+    CHECK(r.Count(MapEvent::WholeRoadWidth) == 1 && r.log.back().value == "3.048");
+    readout::standard = false;
 }
 
 // the CHECK panel: findings listed by severity; a click selects the sticks the finding names
@@ -2775,6 +2905,27 @@ static void TestBranchEdges() {
     CHECK(drawn(15) == plain);
 }
 
+static void TestBankDock() {
+    Rig r;
+    r.st.bankPanel = true;
+    for (auto size : {ImVec2(560,520),ImVec2(800,600),ImVec2(1280,720),ImVec2(1920,1080)}) {
+        ImGui::GetIO().DisplaySize = size;
+        r.st.full = true;
+        r.Frame(4);
+        const auto bank = r.st.bankRect, prop = r.st.panelRect;
+        CHECK(bank.z > bank.x && bank.x >= r.st.canvasMin.x && bank.z <= r.st.canvasMax.x);
+        if (prop.z > prop.x) CHECK(bank.z <= prop.x || bank.y >= prop.w);
+    }
+    r.st.edit = r.st.moveAll = true;
+    auto rect = r.st.bankRect;
+    r.Drag(0,{rect.x+45,rect.y+17},{rect.x+90,rect.y-12});
+    CHECK(!r.st.all.on && r.st.bankFloating && r.log.empty());
+    r.st.moveAll = false;
+    r.st.pen.kind = 1;
+    r.Click(0,{r.st.bankRect.z-25,r.st.bankRect.y+16});
+    CHECK(r.st.bankFolded && r.st.pen.draft.empty() && r.log.empty());
+}
+
 static void TestBankResizeAndSurveyPanel() {
     Rig r;
     r.d.f[0].pts = {{0, 0, 10, 1, 1}, {80, 0, 10, 2, 2}, {160, 60, 11, 3, 3}, {240, 60, 12, 4, 4}, {320, 0, 12, 5, 5}, {400, 0, 11, 6, 6}};
@@ -2789,7 +2940,8 @@ static void TestBankResizeAndSurveyPanel() {
     r.Frame(2);
 
     ImVec2 po0, pe0;
-    mapview::BankPanelBox(r.st.canvasMin, r.st.canvasMax, 0, &po0, &pe0, r.st.bankW, r.st.bankH);
+    po0 = {r.st.bankRect.x,r.st.bankRect.y}; pe0 = {r.st.bankRect.z,r.st.bankRect.w};
+    CHECK(pe0.x < r.st.panelRect.x || po0.y > r.st.panelRect.w);
     const float w0 = pe0.x - po0.x, h0 = pe0.y - po0.y;
     const double cx0 = r.st.cx, cz0 = r.st.cz;
     CHECK(mapview::BankPanelEdge(ImVec2(po0.x + 6, po0.y + 6), po0, pe0) == 3);
@@ -2802,6 +2954,14 @@ static void TestBankResizeAndSurveyPanel() {
     CHECK(Near(r.st.cx, cx0, 1e-6) && Near(r.st.cz, cz0, 1e-6));
     CHECK(r.log.empty());
 
+    const auto sized = r.st.bankRect;
+    r.Drag(0,{sized.x+60,sized.y+17},{sized.x+115,sized.y-23});
+    CHECK(r.st.bankFloating && !r.st.bankMoving && Near(r.st.bankRect.x,sized.x+55,2) && Near(r.st.bankRect.y,sized.y-40,2));
+    CHECK(Near(r.st.cx,cx0) && Near(r.st.cz,cz0) && r.log.empty());
+    r.Click(0,{r.st.bankRect.z-25,r.st.bankRect.y+16});
+    CHECK(r.st.bankFolded && r.st.bankRect.w-r.st.bankRect.y < 40);
+    r.Click(0,{r.st.bankRect.z-25,r.st.bankRect.y+16});
+    CHECK(!r.st.bankFolded && r.st.bankRect.w-r.st.bankRect.y > h0 && r.log.empty());
     // Clamping: oversized custom dimensions stay inside the canvas.
     ImVec2 poBig, peBig;
     mapview::BankPanelBox(r.st.canvasMin, r.st.canvasMax, 0, &poBig, &peBig, 50000, 50000);
@@ -2814,7 +2974,7 @@ static void TestBankResizeAndSurveyPanel() {
     r.in.survey.worldMode = "focus";
     r.in.survey.egCover = 0.98f; r.in.survey.egW = 500; r.in.survey.egD = 500; r.in.survey.egDate = "2026-12-17";
     r.in.survey.bend = true; r.in.survey.bendState = align::Ok; r.in.survey.bendA = "R 25 m"; r.in.survey.bendB = "T 14 m / L 28 m";
-    r.in.survey.bendBank = "12.0%"; r.in.survey.bendBankNote = "outside +36 cm at 6 m";
+    r.in.survey.bendBank = "6.8\xC2\xB0"; r.in.survey.bendBankNote = "outside +36 cm at 6 m";
     r.in.survey.vol = 2; r.in.survey.origCut = 1200; r.in.survey.origFill = 950;
     r.in.survey.remCut = 300; r.in.survey.remFill = 220; r.in.survey.completePct = 74.5;
     CHECK(r.Button("Survey##survey"));
@@ -3059,7 +3219,7 @@ static void TestKeybindsPanel() {
     Rig r;
     CHECK(!r.st.keysOpen);
     r.st.focus = true; r.Frame();
-    CHECK(r.Button("Keys##mkeys") && r.st.keysOpen && !r.st.focus);
+    CHECK(r.Button("Keys F1##mkeys") && r.st.keysOpen && !r.st.focus);
     r.Frame(2);
     CHECK(Named("##keybinds") != nullptr);
     CHECK(r.Button("Close##keys") && !r.st.keysOpen);
@@ -3351,6 +3511,33 @@ static void TestPadTransitionEditor() {
     if (rig.d.f.size()!=2) { CHECK(false); return; }
     // ShapePad has triangulated the display copy. This is still an editable pad.
     CHECK(rig.d.f[1].shapedPad && !mapview::BakedPad(rig.in,1));
+    // A point on either feature should reach the same endpoint, including in View.
+    int previews = 0;
+    rig.in.previewPad = [&](uint32_t tip, uint32_t pad) {
+        ++previews;
+        CHECK(tip==2 && pad==2);
+        return mapview::PadFit{15.0,{}};
+    };
+    rig.st.edit = false;
+    rig.st.mapHide.Set(9,true);
+    rig.Frame(2);
+    CHECK(previews==0);
+    rig.st.mapHide.Set(9,false);
+    for (size_t pick : {0,2}) {
+        rig.in.selected = pick;
+        rig.Frame(2);
+        rig.Clear();
+        CHECK(PressIn(rig,Named("selpanel"),"Join R01 #2 to P02##quickpad2_2"));
+        CHECK(rig.Count(E::JoinPad)==1);
+        if (rig.Count(E::JoinPad)) {
+            const auto& quick = rig.log.back();
+            CHECK(quick.refs.size()==1 && quick.refs[0].area==65 && quick.refs[0].id==2 && quick.elementId==2 && quick.x==0);
+        }
+    }
+    CHECK(previews>0);
+    rig.in.selected = 1;
+    rig.st.edit = true;
+    rig.Frame(2);
     rig.Clear();
     CHECK(rig.Button("Join pad P02##joinpad2_2") && rig.Count(E::JoinPad)==1);
     if (!rig.Count(E::JoinPad)) return;
@@ -3375,9 +3562,18 @@ static void TestPadTransitionEditor() {
     const auto linked = saved;
     CHECK(apply(E{E::Undo}) && saved==original && p.pads.empty());
     CHECK(apply(E{E::Redo}) && saved==linked && p.pads.size()==1);
+    rig.in.selected = 2;
+    rig.Frame(2);
+    rig.Clear();
+    CHECK(PressIn(rig,Named("selpanel"),"Select R01 (joined)##padroad2"));
+    CHECK(rig.Count(E::Select)==1 && rig.log.back().stake==1);
     // Adjustments from the other end of the road still address the linked tip.
     rig.in.selected = 0;
     rig.in.padLength[65] = 15;
+    rig.Frame(2);
+    rig.Clear();
+    CHECK(PressIn(rig,Named("selpanel"),"+5 m##padmore"));
+    CHECK(rig.Count(E::PadLength)==1 && rig.log.back().refs==join.refs && rig.log.back().x==20);
     rig.Clear();
     CHECK(rig.Button("+5 m##padmore") && rig.Count(E::PadLength)==1);
     if (!rig.Count(E::PadLength)) return;
@@ -3397,6 +3593,137 @@ static void TestPadTransitionEditor() {
     CHECK(!apply(change) && saved==original);
     CHECK(apply(E{E::Undo}) && saved==linked);
     CHECK(apply(E{E::Redo}) && saved==original);
+}
+
+static void TestTwoPadEntrances() {
+    using E = mapview::MapEvent;
+    independent::Editor ed;
+    auto& p = ed.project;
+    p.Create(9,true).pts = {{0,-10,10,1,1},{20,-10,10,2,2},{20,10,10,3,3},{0,10,10,4,4}};
+    p.Create(1,false).pts = {{2,0,10,1,5},{-60,0,10,2,6}};
+    p.Create(2,false).pts = {{80,0,11,1,7},{50,0,11,2,8},{18,0,11,3,9}};
+    p.nextId = 10;
+    Rig rig;
+    rig.in.independent = true;
+    rig.in.project = &p;
+    rig.d = independent::Design(p);
+    rig.in.selected = 0;
+    independent::Ref selected{9,1};
+    independent::Options opt;
+    std::string error;
+    auto apply = [&](E event) {
+        if (!ed.Apply(rig.d,event,selected,opt,20,[](const auto&,std::string&) { return true; },error)) return false;
+        rig.d = independent::Design(p);
+        rig.Frame(2);
+        return true;
+    };
+    int tips = 0;
+    rig.in.previewPad = [&](uint32_t tip,uint32_t pad) {
+        tips |= tip==5 ? 1 : tip==9 ? 2 : 4;
+        return mapview::PadFit{tip==5 ? 6.0 : 9.5,{}};
+    };
+    rig.in.settings.roadCurves = false;
+    rig.Frame(2);
+    CHECK(tips==0);
+    rig.in.settings.roadCurves = true;
+    rig.st.mapHide.Set(1,true);
+    rig.Frame(2);
+    CHECK(tips==2);
+    rig.st.mapHide.Set(1,false);
+    rig.Frame(2);
+    CHECK(tips==3 && p.pads.empty());
+    for (const char* button : {"Join R03 #3 to P01##quickpad9_1","Join R02 #1 to P01##quickpad5_1"}) {
+        rig.Clear();
+        CHECK(PressIn(rig,Named("selpanel"),button));
+        if (rig.Count(E::JoinPad)!=1) { CHECK(false); return; }
+        CHECK(apply(rig.log.back()));
+    }
+    CHECK(p.pads.size()==2 && selected.id==1);
+    rig.applySelect = true;
+    CHECK(PressIn(rig,Named("selpanel"),"Select R03 (joined)##padroad9"));
+    CHECK(rig.in.selected==8);
+    rig.Clear();
+    CHECK(PressIn(rig,Named("selpanel"),"Detach pad##padoff"));
+    if (rig.Count(E::DetachPad)!=1) { CHECK(false); return; }
+    CHECK(apply(rig.log.back()) && p.pads.size()==1 && p.pads.front().tip==5);
+    CHECK(apply(E{E::Undo}) && p.pads.size()==2);
+}
+
+static void TestJunctionNetwork() {
+    using E=mapview::MapEvent;
+    independent::Editor ed;
+    auto& p=ed.project;
+    p.Create(0,false).pts={{-80,0,10,1,1},{80,0,10,2,2}};
+    p.Create(1,false).pts={{0,0,10,1,3},{0,100,10,2,4}};
+    p.Create(2,false).pts={{50,50,10,1,5},{0,50,10,2,6}};
+    p.Create(3,false).pts={{-80,100,10,1,7},{80,100,10,2,8}};
+    p.nextId=9;
+    p.widths[bank::RoadWidthKey(0,1,2)]=8;
+    Rig r;
+    r.in.independent=true;
+    r.in.project=&p;
+    r.in.settings.roadCurves=true;
+    r.st.edit=true;
+    independent::Ref selected{1,4}; // free end selected after drawing
+    std::string error, saved;
+    auto refresh=[&]{
+        r.d=independent::Design(p);
+        r.in.selected=independent::Index(r.d,selected);
+        r.Frame(3);
+    };
+    auto apply=[&](const E& e){
+        const bool ok=ed.Apply(r.d,e,selected,{},20,[&](const auto& next,auto&){
+            independent::Project copy;
+            saved=independent::Encode(next);
+            return independent::Decode(saved,&copy) && independent::Encode(copy)==saved;
+        },error);
+        if (ok) refresh();
+        return ok;
+    };
+    auto press=[&](const char* label){
+        r.Clear();
+        if (!PressIn(r,Named("selpanel"),label) || r.log.empty()) return false;
+        const E event=r.log.back();
+        return apply(event);
+    };
+    refresh();
+    CHECK(p.forks.empty() && p.nextId==9);
+    if (!press("T fork##t3_1")) { CHECK(false); return; }
+    CHECK(p.forks.size()==1 && p.features[0].pts.size()==3 && p.widths.size()==2);
+    CHECK(p.widths.at(bank::RoadWidthKey(0,1,9))==8 && p.widths.at(bank::RoadWidthKey(0,9,2))==8);
+    CHECK(apply(E{E::Undo}) && p.forks.empty() && p.features[0].pts.size()==2 && p.widths.size()==1);
+    CHECK(apply(E{E::Redo}) && p.forks.size()==1);
+    if (!press("T fork##t6_3")) { CHECK(false); return; }
+    CHECK(saved.starts_with("SDPROJECT 7 ") && p.forks.size()==2);
+    if (!press("T fork##t4_7")) { CHECK(false); return; }
+    CHECK(p.forks.size()==3 && p.features[1].pts.size()==3);
+    auto unchanged=saved;
+    E stale{E::JoinFork};
+    stale.value="segment"; stale.refs={{0,1},{1,3}}; stale.elementId=2;
+    CHECK(!apply(stale) && saved==unchanged);
+    auto projection=proj::Build(r.d,{});
+    for (const auto& link : p.forks) {
+        auto fit=std::make_shared<junction::Fork>();
+        if (!independent::FitFork(p,link,{},fit.get(),&error)) { CHECK(false); return; }
+        proj::Attach(projection,fit);
+    }
+    CHECK(projection.forks[0]==projection.forks[3] && projection.forks[1]==projection.forks[2]);
+    const auto& net=*projection.forks[0];
+    CHECK(net.links.size()==3 && net.roads.size()==4);
+    double y,gx,gz;
+    junction::Fork::Blade blade;
+    for (auto [x,z] : {std::pair{40.,0.},{0.,3.5},{0.,50.},{20.,50.},{0.,96.5},{40.,100.}}) {
+        CHECK(net.HeightGrad(x,z,&y,&gx,&gz) && Near(y,10));
+        CHECK(net.SampleBlade(x,z,1,0,&blade,0,1) && Near(blade.centre,10));
+    }
+    CHECK(!net.Height(40,40,&y));
+    CHECK(press("Via R01 1##via1_3_9") && p.forks.front().approach==1);
+    CHECK(press("Detach fork##forkoff_3") && p.forks.size()==2 && p.forks[0].tip==6 && p.forks[1].tip==4);
+    CHECK(apply(E{E::Undo}) && p.forks.size()==3);
+    CHECK(apply(E{E::Redo}) && p.forks.size()==2);
+    auto same=p;
+    same.forks.push_back(same.forks.front());
+    CHECK(!independent::Validate(same));
 }
 
 static void TestForkEditor() {
@@ -3424,6 +3751,7 @@ static void TestForkEditor() {
     rig.in.project = &ed.project;
     rig.d = independent::Design(ed.project);
     rig.in.selected = 3;
+    rig.in.settings.roadCurves = true;
     rig.st.edit = true;
     rig.Frame(2);
     rig.Clear();
@@ -3432,18 +3760,18 @@ static void TestForkEditor() {
     E join = rig.log.back();
     CHECK(join.refs.size()==2 && join.refs[0].id==2 && join.refs[1].id==4);
     rig.Clear();
-    CHECK(rig.Button("Via R01 1##via1_1") && rig.Count(E::JoinFork)==1);
+    CHECK(rig.Button("Via R01 1##via1_4_2") && rig.Count(E::JoinFork)==1);
     CHECK(!rig.log.empty() && rig.log.back().refs.size()==3 && rig.log.back().refs[2].id==1);
     writable = false;
     CHECK(!apply(join) && error == "disk full" && ed.project.forks.empty() && ed.undo.size()==2);
     writable = true;
     CHECK(apply(join) && saved.starts_with("SDPROJECT 3 ") && ed.project.forks.size() == 1);
     if (ed.project.forks.empty()) { CHECK(false); return; }
-    rig.in.forkLength[1] = 10;
+    rig.in.forkLength[4] = 10;
     rig.Clear();
-    CHECK(rig.Button("+5 m##forkmore") && rig.Count(E::JoinFork)==1 && rig.log.back().x==15);
+    CHECK(rig.Button("+5 m##forkmore_4") && rig.Count(E::JoinFork)==1 && rig.log.back().x==15);
     rig.Clear();
-    CHECK(rig.Button("Detach fork##forkoff") && rig.Count(E::DetachFork)==1);
+    CHECK(rig.Button("Detach fork##forkoff_4") && rig.Count(E::DetachFork)==1);
     const auto original = saved;
     join.x = .1;
     CHECK(!apply(join) && saved == original && ed.undo.size()==3);
@@ -3603,7 +3931,9 @@ static void TestIndependentEditor() {
     CHECK(apply(E{E::Undo}) && editor.project.features[0].pts[1].b == 0);
     CHECK(apply(E{E::Redo}) && editor.project.features[0].pts[1].b == -1);
     bankEdit.value = "6";
-    CHECK(apply(bankEdit) && editor.project.features[0].pts[1].b == 6);
+    CHECK(apply(bankEdit) && Near(editor.project.features[0].pts[1].b, 10.5104235266, 1e-9));
+    bankEdit.value = "45.01";
+    CHECK(!apply(bankEdit) && Near(bank::PctToDeg(editor.project.features[0].pts[1].b), 6, 1e-9));
     const auto d = independent::Design(editor.project);
     const auto al = align::Build(d.f[0], 0, [](auto&){ return 15.; }, 5);
     const auto surface = bank::Make(al, [](const align::Bend& b){ return b.pi.b; }, 10, 1);
@@ -3662,6 +3992,17 @@ static void TestRadialLayout() {
         radial::MovePlan plan;
         plan.Update(r.d.f[0],1,44,145,true);
         plan.Draw(wheel,r.d.f[0]);
+        const int hintStart = dl->VtxBuffer.Size;
+        wheel.Hint("R04 point 12   Scroll up to increase, down to decrease", "Radius  656.17 ft  (fits 126.34 ft)");
+        bool valueDrawn = false;
+        for (int j=hintStart; j<dl->VtxBuffer.Size; ++j) {
+            const auto& v = dl->VtxBuffer[j];
+            if (v.col == radial::gold) {
+                valueDrawn = true;
+                CHECK(v.pos.y > wheel.At(0,188).y && v.pos.y < wheel.At(0,220).y);
+            }
+        }
+        CHECK(valueDrawn);
         CHECK(dl->VtxBuffer.Size > 100);
         bool fits = true;
         for (auto& v : dl->VtxBuffer)
@@ -3674,25 +4015,29 @@ static void TestRadialLayout() {
 int main() {
     TestRadialLayout();
     TestPadTransitionEditor();
+    TestDirectBake();
+    TestTwoPadEntrances();
     TestForkEditor();
+    TestJunctionNetwork();
     TestIndependentNoOpHistory();
     TestIndependentHistoryRefitHint();
     TestIndependentEditor();
     TestBranchEdges();
     TestGroundLines();
     double pct;
-    CHECK(mapview::ParseZeroToThirty("12.75", pct) && pct == 12.75);
+    CHECK(mapview::ParseBankAngle("12.75", pct) && Near(bank::PctToDeg(pct), 12.75, 1e-9));
     CHECK(mapview::ParseRange("17.625", pct, 3, 200) && pct == 17.625);
     CHECK(!mapview::ParseRange("2.99", pct, 3, 200));
     CHECK(mapview::ParseRange("0", pct, 0, 200) && mapview::ParseRange("200", pct, 0, 200));
     for (const char* bad : {"", "-0.1", "200.01", "3m", "nan", "inf"})
         CHECK(!mapview::ParseRange(bad, pct, 0, 200));
-    CHECK(mapview::ParseZeroToThirty("0", pct) && pct == 0);
-    CHECK(mapview::ParseZeroToThirty("30", pct) && pct == 30);
-    CHECK(mapview::ParseZeroToThirty("100", pct) && pct == 100);
-    for (const char* bad : {"", "-1", "100.01", "1.2.3", "nan", "inf"})
-        CHECK(!mapview::ParseZeroToThirty(bad, pct));
+    CHECK(mapview::ParseBankAngle("0", pct) && pct == 0);
+    CHECK(mapview::ParseBankAngle("30", pct) && Near(pct, 100 / std::sqrt(3.), 1e-9));
+    CHECK(mapview::ParseBankAngle("45", pct) && pct == 100);
+    for (const char* bad : {"", "-1", "45.01", "100", "1.2.3", "nan", "inf"})
+        CHECK(!mapview::ParseBankAngle(bad, pct));
     TestProfilePanel();
+    TestReadoutUnits();
     TestSettingsSnapshot();
     TestRoadWidthControls(false);
     TestRoadWidthControls(true);
@@ -3741,7 +4086,7 @@ int main() {
     TestMultiDrag();
     TestRoadTools();
     TestStickMenu(); TestMenuVehicle(); TestLockedStickMenu(); TestRampClickLocked();
-    TestSelectionPanel(); TestPanelLocked(); TestReversePickLevel(); TestNoticeAndFooterGeometry(); TestFooterTooltips(); TestDraftHintGeometry(); TestDraftControlsLayer();
+    TestSelectionPanel(); TestPanelLocked(); TestPadCopyPanel(); TestReversePickLevel(); TestNoticeAndFooterGeometry(); TestFooterTooltips(); TestDraftHintGeometry(); TestDraftControlsLayer();
     TestLegendZoom(); TestLegendLocks();
     TestDmNames(); TestDmRename(); TestDmSelectAll(); TestDmZoom(); TestDmHide(); TestDmWorldLock(); 
     TestUndoRedo();
@@ -3749,7 +4094,7 @@ int main() {
     TestIndependentPages(); TestIndependentOverlap(); TestIndependentSnaps(); TestPenPad(); TestNativeRoadPreview(); TestPenPendingLifecycle(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenMark(); TestPenLocks();
     TestLoopRoad();
     TestMapWindow(); TestLegendFold(); TestStatusBar();
-    TestDashClip(); TestShareSteps(); TestOpacity(); TestBankResizeAndSurveyPanel(); TestEditNoneAndCancel(); TestManualHeightDisplay(); TestKeysCardLayer(); TestSourceSelector(); TestKeybindsPanel();
+    TestDashClip(); TestShareSteps(); TestOpacity(); TestBankDock(); TestBankResizeAndSurveyPanel(); TestEditNoneAndCancel(); TestManualHeightDisplay(); TestKeysCardLayer(); TestSourceSelector(); TestKeybindsPanel();
     TestMapUpdateTrack();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;

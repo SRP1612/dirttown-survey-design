@@ -78,7 +78,7 @@ struct PadTransition {
         return true;
     }
 
-    bool SampleBlade(double x,double z,double halfX,double halfZ,Blade* out,double overhang=0) const {
+    bool SampleBlade(double x,double z,double halfX,double halfZ,Blade* out,double overhang=0,double halfBlade=0) const {
         Blade b;
         if (!out || !std::isfinite(halfX) || !std::isfinite(halfZ) ||
             !(overhang >= 0) || !std::isfinite(overhang) || !Height(x,z,&b.centre)) return false;
@@ -86,10 +86,15 @@ struct PadTransition {
             if (Height(px,pz,&y)) return true;
             // Only a lateral road shoulder can support an overhanging tip.
             bank::Where w;
-            if (!overhang || !bank::Locate(road.surface,px,pz,&w) || !road.Contains(w,px,pz,overhang)) return false;
-            const double off = std::copysign(road.Half(w.s),w.off);
+            if (!overhang || !bank::Locate(road.surface,px,pz,&w)) return false;
+            const double half = road.Half(w.s);
+            const double margin = Road::TipMargin(overhang,halfBlade,half);
+            if (!road.Contains(w,px,pz,margin)) return false;
+            const double off = std::copysign(half,w.off);
             const double ex = w.fx-off*w.tz, ez = w.fz+off*w.tx;
-            return std::hypot(ex-px,ez-pz) <= overhang+1e-7 && Height(ex,ez,&y);
+            const double gap = std::hypot(ex-px,ez-pz);
+            return gap <= margin+1e-7 && Road::TipHeight(w,half,gap,
+                [this](double x,double z,double* h){return Height(x,z,h);},y);
         };
         if (!tip(x+halfX,z+halfZ,b.plus) || !tip(x-halfX,z-halfZ,b.minus)) return false;
         *out=b;

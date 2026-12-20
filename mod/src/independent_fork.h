@@ -56,10 +56,19 @@ inline bool FitFork(const Project& p, const ForkLink& link, const RoadSettings& 
                     junction::Fork* out, std::string* error = nullptr) {
     ForkRef ref;
     if (!ResolveFork(p,link,ref,error)) return false;
-    auto main = RoadAlignment(p.features[ref.main],ref.main,opt);
-    const align::Tie none{};
-    auto branch = RoadAlignment(p.features[ref.branch],ref.branch,opt,
-                                ref.atEnd ? none : ref.tangent,ref.atEnd ? ref.tangent : none);
+    auto aligned = [&](size_t fi) {
+        align::Tie start, end;
+        auto use = [&](const ForkRef& r) {
+            if (r.branch == fi) (r.atEnd ? end : start) = r.tangent;
+        };
+        for (const auto& other : p.forks) {
+            ForkRef r;
+            if (other.tip != link.tip && ResolveFork(p,other,r)) use(r);
+        }
+        use(ref);
+        return RoadAlignment(p.features[fi],fi,opt,start,end);
+    };
+    auto main = aligned(ref.main), branch = aligned(ref.branch);
     return junction::Build({RoadSurface(main,opt,p.widths),opt.width},{RoadSurface(branch,opt,p.widths),opt.width},
                            {ref.atEnd,link.length,link.gradeLimit},out,error);
 }

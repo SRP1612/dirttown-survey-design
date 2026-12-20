@@ -9,6 +9,7 @@
 // circle in game (TESTING.md VM2, deferred). The grade bands are still guesses. The player can override the sizes
 // and the grade bands in the settings.
 #pragma once
+#include "readout.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -208,9 +209,9 @@ inline double ScaleLength(double most) {
 // "haul truck: R min 8.9 m, turns in 22.6 m" - one line about the vehicle, for the map
 inline std::string Describe(const Vehicle& v) {
     char t[160];
-    if (Pivots(v)) snprintf(t, sizeof t, "%s %.1f x %.1f m: turns on the spot (%.1f m circle)", v.name, v.length, v.width, 2 * SweptRadius(v));
-    else snprintf(t, sizeof t, "%s %.1f x %.1f m: tightest bend R %.1f m, turns round in a %.1f m circle", v.name, v.length, v.width,
-                  MinRadius(v), 2 * SweptRadius(v));
+    if (Pivots(v)) snprintf(t, sizeof t, "%s %.1f x %.1f %s: turns on the spot (%.1f %s circle)", v.name, readout::Length(v.length), readout::Length(v.width), readout::Unit(), readout::Length(2 * SweptRadius(v)), readout::Unit());
+    else snprintf(t, sizeof t, "%s %.1f x %.1f %s: tightest bend R %.1f %s, turns round in a %.1f %s circle", v.name, readout::Length(v.length), readout::Length(v.width), readout::Unit(),
+                  readout::Length(MinRadius(v)), readout::Unit(), readout::Length(2 * SweptRadius(v)), readout::Unit());
     return t;
 }
 
@@ -219,9 +220,9 @@ inline std::string Describe(const Vehicle& v) {
 inline std::string BendNote(const Vehicle& v, double R) {
     if (!(R > 0)) return "";
     char t[120];
-    if (TooTight(v, R)) { snprintf(t, sizeof t, "R %.1f under the %s's %.1f: too tight", R, v.name, MinRadius(v)); return t; }
+    if (TooTight(v, R)) { snprintf(t, sizeof t, "R %.1f under the %s's %.1f: too tight", readout::Length(R), v.name, readout::Length(MinRadius(v))); return t; }
     const double w = Offtrack(v, R);
-    if (std::isfinite(w) && w >= 0.1) { snprintf(t, sizeof t, "widen %.1f m for the %s", w, v.name); return t; }
+    if (std::isfinite(w) && w >= 0.1) { snprintf(t, sizeof t, "widen %.1f %s for the %s", readout::Length(w), readout::Unit(), v.name); return t; }
     return "";
 }
 

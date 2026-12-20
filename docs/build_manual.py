@@ -71,6 +71,7 @@ def render_markdown(md_text: str) -> tuple[str, list[tuple[int, str, str]]]:
     toc: list[tuple[int, str, str]] = []
     heading_ids = set()
     fig_num = 0
+    image_pattern = r"!\[([^\]]*)\]\(([^)]+)\)"
     i = 0
     n = len(lines)
 
@@ -124,17 +125,29 @@ def render_markdown(md_text: str) -> tuple[str, list[tuple[int, str, str]]]:
             )
             continue
 
-        # Standalone image ![alt](src)
-        img_m = re.fullmatch(r"!\[([^\]]*)\]\(([^)]+)\)", line.strip())
+        # A linked poster [![caption](still)](clip.mp4) also works on GitHub.
+        clip = re.fullmatch(r"\[" + image_pattern + r"\]\((media/[^)]+\.mp4)\)", line.strip())
+        img_m = clip or re.fullmatch(image_pattern, line.strip())
         if img_m:
-            alt, src = img_m.group(1), img_m.group(2)
+            alt, src = map(html.escape, img_m.group(1, 2))
             fig_num += 1
+            caption = alt
+            if clip:
+                movie = html.escape(clip.group(3))
+                caption = f'<span>{alt} <a class="still-link" href="{src}">Open full-size still</a></span>'
+                media = (
+                    f'<video controls muted playsinline preload="none" poster="{src}" aria-label="{alt}">'
+                    f'<source src="{movie}" type="video/mp4"><a href="{movie}">Watch clip</a></video>'
+                    f'<img class="print-still" src="{src}" alt="{alt}">'
+                )
+            else:
+                media = (
+                    f'<a href="{src}" class="fig-link" data-fig="{fig_num}" data-caption="{alt}">'
+                    f'<img src="{src}" alt="{alt}"></a>'
+                )
             out.append(
-                f'<figure class="cad-figure">'
-                f'<a href="{html.escape(src)}" class="fig-link" data-fig="{fig_num}" data-caption="{html.escape(alt)}">'
-                f'<img src="{html.escape(src)}" alt="{html.escape(alt)}">'
-                f"</a>"
-                f'<figcaption><span class="fig-tag">FIG. {fig_num:02d}</span> {html.escape(alt)}</figcaption>'
+                f'<figure class="cad-figure">{media}'
+                f'<figcaption><span class="fig-tag">FIG. {fig_num:02d}</span> {caption}</figcaption>'
                 f"</figure>"
             )
             i += 1
@@ -649,7 +662,7 @@ def build_html(md_text: str) -> str:
     border: 1px solid #e2d7c8;
     border-radius: 5px;
   }}
-  .cad-figure img {{
+  .cad-figure img, .cad-figure video {{
     display: block;
     max-width: 100%;
     height: auto;
@@ -658,6 +671,8 @@ def build_html(md_text: str) -> str:
     border-radius: 3px;
     background: #2a2018;
   }}
+  .cad-figure video {{ width: 100%; }}
+  @media screen {{ .cad-figure .print-still {{ display: none; }} }}
   .cad-figure figcaption {{
     margin-top: 8px;
     padding-top: 6px;
@@ -782,6 +797,7 @@ def build_html(md_text: str) -> str:
     hr.section-rule:has(+ h2.chapter-heading) {{ display: none; }}
     /* Image lightbox links have no PDF purpose and otherwise embed local paths. */
     .cad-figure a.fig-link {{ display: contents; }}
+    .cad-figure video, .cad-figure .still-link {{ display: none; }}
     /* A PDF cannot scroll horizontally to reveal the ends of long commands. */
     pre {{ white-space: pre-wrap; overflow-wrap: anywhere; }}
     h2.chapter-heading {{
@@ -824,7 +840,7 @@ def build_html(md_text: str) -> str:
         <div class="cover-eyebrow">Dirt Town &nbsp; / &nbsp; Player guide</div>
         <h1>Survey and Design — Guide</h1>
         <p class="cover-sub">
-          Start with a level pad, lay out a haul road and use the survey slip to check your grade as you dig.
+          New in 1.0 — switch between Game stakes and S&amp;D points to plan a haul road without moving a single wooden stake.
         </p>
         <nav class="guide-links" aria-label="Start here">
           <a href="#1-installation--first-launch">Install</a>
@@ -838,7 +854,7 @@ def build_html(md_text: str) -> str:
         <div class="spec-strip">
           <div class="spec-cell"><span>Mod Version</span><strong>{MOD_VERSION}</strong></div>
           <div class="spec-cell"><span>Game Build</span><strong>Dirt Town 0.2.0 (25c710534b58)</strong></div>
-          <div class="spec-cell"><span>Mod Loader target</span><strong>4.0.5 · Preview played on 4.0.6</strong></div>
+          <div class="spec-cell"><span>Mod Loader by veilednet</span><strong>Complete builds on 4.0.6 · Plugin uses yours</strong></div>
         </div>
       </header>
       <div class="content">

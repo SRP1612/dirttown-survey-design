@@ -1,0 +1,127 @@
+--- a/src/mod_dirs.h
++++ b/src/mod_dirs.h
+@@ -41,4 +41,5 @@
+ // Steam build id ("27184849"). Read by Prepare.
+ const std::string& GameId();
++inline bool BuiltinSurvey() { return GameId() == "25c710534b58"; }
+ 
+ const std::string& GameNumber();
+--- a/src/mod_dirs.cpp
++++ b/src/mod_dirs.cpp
+@@ -636,4 +636,8 @@
+     std::map<std::string, std::vector<std::string>> dependencies;
+     for (auto& m : all) {
++        if (BuiltinSurvey() && (m.low == "survey_design" || fs::is_regular_file(m.dir / "survey_design.dll", ec))) {
++            Log("skip %s: Survey and Design is built into Complete", m.name.c_str());
++            continue;
++        }
+         fs::path toml = m.dir / "mod.toml";
+         std::string v, from = m.zip.empty() ? "" : " (from " + m.zip + ")";
+@@ -696,4 +700,5 @@
+     g_dirs.clear();
+     std::set<std::string> ready;
++    if (BuiltinSurvey()) ready.insert("survey_design");
+     while (!pending.empty()) {
+         auto n = pending.size();
+--- a/src/manifest.cpp
++++ b/src/manifest.cpp
+@@ -349,4 +349,11 @@
+     std::error_code ec;
+     fs::path cache = game / "mods" / ".cache";
++    if (mods::BuiltinSurvey()) {
++        ml::Declare("survey_design", {"frame", "tick"});
++        g_codeMods.push_back("Survey and Design");
++        cfg::Declare("survey_design", "Survey and Design", {
++#include "survey_settings.inc"
++        });
++    }
+     const auto& dirs = mods::Dirs();
+     std::vector<Edit> edits;
+--- a/src/loader.cpp
++++ b/src/loader.cpp
+@@ -23,4 +23,5 @@
+ #include <vector>
+ #include "kit.h"
++#include "survey_version.h"
+ #include "mod_config.h"
+ #include "mod_dirs.h"
+@@ -339,6 +340,12 @@
+     }
+ }
++void StartSurvey(const MLApi*);
++static bool g_startSurvey = false;
+ static DWORD WINAPI LoadPlugins(LPVOID) {
+     std::error_code ec;
++    if (g_startSurvey) {
++        Log("Survey and Design Complete: starting built-in survey_design");
++        StartSurvey(ModLoaderApi(ML_API_VERSION));
++    }
+     mods::Report();
+     auto& dlls = g_dlls;
+@@ -485,4 +492,5 @@
+     g_log = _wfopen((g_game / "mods" / "modloader.log").c_str(), L"w");
+     Log("Dirt Town Mod Loader %s | %s", LOADER_VERSION, kVersionMark);
++    Log("Survey and Design Complete " SD_VERSION " | based on Dirt Town Mod Loader by veilednet");
+     cfg::ReadOptions(g_game);
+     mods::Prepare(g_game, LOADER_VERSION, Log);
+@@ -493,5 +501,5 @@
+     if (!g_over.empty()) Install();
+     const auto& opt = cfg::Features();
+-    const bool runtime = !g_dlls.empty() || opt.spawner || opt.luau || opt.developer;
++    const bool runtime = mods::BuiltinSurvey() || !g_dlls.empty() || opt.spawner || opt.luau || opt.developer;
+     Log("Plan: %zu override paths, %zu native plugins, spawner %s, extended Luau %s, developer tools %s",
+         g_over.size(), g_dlls.size(), opt.spawner ? "on" : "off", opt.luau ? "on" : "off", opt.developer ? "on" : "off");
+@@ -502,10 +510,12 @@
+         std::vector<std::string> plugins;
+         for (auto& p : g_dlls) plugins.push_back(kit::ModName(p.parent_path()));
+-        if (!kit::PatchGame(Log, plugins) && !g_dlls.empty()) {
++        const bool supported = kit::PatchGame(Log, plugins);
++        g_startSurvey = supported && mods::BuiltinSurvey() && ModLoaderApi(ML_API_VERSION)->engine;
++        if (!supported && !g_dlls.empty()) {
+             Log("Native plugins skipped on this unsupported game build.");
+             g_dlls.clear();
+         }
+     } else Log("Files and official machines only. Gameplay integration inactive.");
+-    if (!g_dlls.empty() || mods::NeedsReport()) {
++    if (g_startSurvey || !g_dlls.empty() || mods::NeedsReport()) {
+         if (HANDLE t = CreateThread(nullptr, 0, LoadPlugins, nullptr, 0, nullptr)) CloseHandle(t);
+         else Log("Could not start plugin worker");
+--- a/src/version.rc
++++ b/src/version.rc
+@@ -1,7 +1,8 @@
+ // What Windows shows under the file's Properties, Details: the loader's version, so players can tell two copies apart
+ #include <winver.h>
++#include "survey_version.h"
+ VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 4,0,6,0
+-PRODUCTVERSION 4,0,6,0
++PRODUCTVERSION SD_PRODUCT_VERSION
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0
+@@ -14,12 +15,12 @@
+         BLOCK "040904b0"
+         BEGIN
+-            VALUE "CompanyName", "veilednet"
+-            VALUE "FileDescription", "Dirt Town Mod Loader"
++            VALUE "CompanyName", "Survey and Design"
++            VALUE "FileDescription", "Survey and Design Complete with Dirt Town Mod Loader by veilednet"
+             VALUE "FileVersion", "4.0.6"
+-            VALUE "ProductName", "Dirt Town Mod Loader"
+-            VALUE "ProductVersion", "4.0.6"
++            VALUE "ProductName", "Survey and Design Complete"
++            VALUE "ProductVersion", SD_VERSION
+             VALUE "OriginalFilename", "version.dll"
+             VALUE "InternalName", "dtmodloader"
+-            VALUE "LegalCopyright", "Copyright (c) 2026 veilednet, MIT License"
++            VALUE "LegalCopyright", "Copyright (c) 2026 SRP1612 and veilednet, MIT License"
+             VALUE "Comments", "Open source mod loader for Dirt Town. Local mod management and optional runtime tools."
+         END
+--- a/build.bat
++++ b/build.bat
+@@ -15,5 +15,5 @@
+ ml64 /nologo /c /Fobuild\v4\kit_thunks.obj src\kit_thunks.asm || (echo BUILD FAILED & exit /b 1)
+ cl %FLAGS% /W3 /Fobuild\v4\ src\loader.cpp src\manifest.cpp src\kit.cpp src\kit_bring.cpp src\kit_light.cpp src\kit_spawner.cpp src\ml_api.cpp src\mod_config.cpp src\mod_dirs.cpp src\official.cpp src\kit_notice.cpp src\luau_bridge.cpp src\inspector.cpp /LD /Fe:build\v4\version.dll ^
+-  build\v4\kit_thunks.obj build\v4\imgui\imgui.obj build\v4\imgui\imgui_draw.obj build\v4\imgui\imgui_tables.obj build\v4\imgui\imgui_widgets.obj build\v4\version.res /link /DEF:src\version.def user32.lib bcrypt.lib
++  build\v4\kit_thunks.obj build\v4\imgui\imgui.obj build\v4\imgui\imgui_draw.obj build\v4\imgui\imgui_tables.obj build\v4\imgui\imgui_widgets.obj build\v4\version.res build\v4\survey_design.obj /link /DEF:src\version.def user32.lib bcrypt.lib shell32.lib ole32.lib
+ if errorlevel 1 (echo BUILD FAILED & exit /b 1)
+ echo built build\v4\version.dll

@@ -193,6 +193,78 @@ static int TestNativeRadialLiveHeight(MLApi& api) {
         g_stake = independent::Index(g_design, {0,2});
         return g_stake != kNoStake;
     };
+    REQUIRE(reset());
+    {
+        const auto oldSession = api.Session;
+        const auto version = api.version;
+        const bool oldFrom = g_fromSticks;
+        api.version = 5;
+        g_projectLoaded = g_fromSticks = true;
+        auto& pad = g_editor.project.Create(9,true);
+        pad.pts = {{30,10,5},{40,10,6},{40,16,7},{30,16,6}};
+        const auto corners = pad.pts;
+        mapview::MapEvent copy{mapview::MapEvent::PlantProjectPad};
+        copy.elementId = pad.elementId; copy.area = 1;
+        api.Session = [](int*) { return 1; };
+        MapEdit(copy);
+        REQUIRE(splitCalls == 0);
+        api.Session = [](int*) { return 0; };
+        g_lockedColours = 255;
+        MapEdit(copy);
+        REQUIRE(splitCalls == 0);
+        g_lockedColours = 0;
+        pad.pts.resize(257);
+        MapEdit(copy);
+        REQUIRE(splitCalls == 0);
+        pad.pts = corners;
+        pad.pts[0] = {0,0,5};
+        MapEdit(copy);
+        REQUIRE(splitCalls == 0);
+        pad.pts = corners;
+        MapEdit(copy);
+        REQUIRE(StickCount(1) == 4 && areas[1].mode == 0 && pool[1][2].mark == 7 && g_undo.Size() == 1);
+        Undo();
+        REQUIRE(StickCount(1) == 0 && StickCount(0) == 3);
+        pad.shapedPad = true;
+        MapEdit(copy);
+        REQUIRE(StickCount(1) == 4 && g_undo.Size() == 1 && pad.pts.size() == 4);
+        Undo();
+        REQUIRE(StickCount(1) == 0);
+        // A new lock, a changed destination or a guest session invalidates a bake.
+        g_mapOpen = true;
+        mapview::MapEvent direct{mapview::MapEvent::PlantMany};
+        direct.name = pad.Code(); direct.elementId = pad.elementId;
+        REQUIRE(PrepareGamePad(pad,direct) && direct.pts.size()==4);
+        mapview::MapEvent confirm{mapview::MapEvent::ConfirmGameBake};
+        confirm.elementId = pad.elementId; confirm.area = 1;
+        g_map.gameBake = direct; g_lockedColours = 255;
+        MapEdit(confirm);
+        REQUIRE(!g_map.gameBake && StickCount(1)==0 && g_undo.Empty());
+        g_map.gameBake = direct; g_lockedColours = 2;
+        MapEdit(confirm);
+        REQUIRE(!g_map.gameBake && StickCount(1)==0 && StickCount(2)==0);
+        g_map.gameBake = direct; g_lockedColours = 0;
+        api.Session = [](int*) { return 1; };
+        MapEdit(confirm);
+        REQUIRE(StickCount(1)==0 && g_undo.Empty());
+        api.Session = [](int*) { return 0; };
+        g_map.gameBake = direct;
+        MapEdit(confirm);
+        REQUIRE(!g_map.gameBake && StickCount(1)==4 && g_undo.Size()==1);
+        Undo();
+        REQUIRE(!StickCount(1) && StickCount(0)==3);
+        MapEdit(confirm);
+        REQUIRE(!StickCount(1) && g_undo.Empty());
+        g_mapOpen = false;
+        g_editor.undo.resize(5); g_editor.redo.resize(4);
+        g_editor.undo.back().nextId = 77;
+        SetHistoryLimit(2);
+        REQUIRE(g_undo.Cap() == 2 && g_redo.Cap() == 2 && g_editor.undo.size() == 2 &&
+                g_editor.redo.size() == 2 && g_editor.undo.back().nextId == 77);
+        SetHistoryLimit(undo::kDefaultCap);
+        g_editor = {}; g_projectLoaded = false; g_fromSticks = oldFrom;
+        api.version = version; api.Session = oldSession;
+    }
     REQUIRE(reset() && DeleteStick(0,1,2,2));
     const auto deletedHistory = g_undo.Size();
     EditKeys(false, nullptr, 6);
@@ -217,8 +289,16 @@ static int TestNativeRadialLiveHeight(MLApi& api) {
     REQUIRE(g_undo.Empty() && strstr(g_hud.msg, "import")); g_importBusy = false;
     REQUIRE(reset());
     // Three wheel notches delivered in one frame and their independent undo.
+    char value[128];
+    size_t fi = 0, pi = 0;
+    REQUIRE(g_design.At(g_stake, &fi, &pi));
+    REQUIRE(RadialValue(0, fi, pi, value) && !strcmp(value, "Height  10.00 m"));
     for (int i=0; i<3; ++i) EditKeys(false, nullptr, 1);
     REQUIRE(std::fabs(pool[0][1].mark - 10.3) < .001 && g_undo.Size() == 3);
+    REQUIRE(RadialValue(0, fi, pi, value) && !strcmp(value, "Height  10.30 m"));
+    readout::standard = true;
+    REQUIRE(RadialValue(0, fi, pi, value) && !strcmp(value, "Height  33.79 ft"));
+    readout::standard = false;
     Undo(); REQUIRE(std::fabs(pool[0][1].mark - 10.2) < .001);
     Undo(); REQUIRE(std::fabs(pool[0][1].mark - 10.1) < .001);
     Undo(); REQUIRE(std::fabs(pool[0][1].mark - 10.0) < .001);
@@ -843,10 +923,20 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(argc == 2);
     MLApi api{};
     api.Log = IgnoreLog;
+    api.FreeMouse = [](const char*, int) {}; // source changes reset radial capture on an open map
     api.Toast = [](const char*) {};
     api.Setting = api.KeyName = [](const char*, const char*, char*, int) { return 0; };
     ml = &api;
     REQUIRE(TestTrackingNoTickGuard() == 0);
+    // The loader appends new keys to existing configs. Its sentinel preserves old slopes.
+    REQUIRE(BankSettingPct("bank max deg", "bank max percent", 8) == 8);
+    api.Setting = [](const char*, const char* key, char* out, int n) {
+        return snprintf(out, n, "%s", !strcmp(key, "bank angle deg") ? "default" :
+                        !strcmp(key, "bank max deg") ? "30" : "12.75");
+    };
+    REQUIRE(BankSettingPct("bank angle deg", "bank percent", 0) == 12.75);
+    REQUIRE(std::fabs(BankSettingPct("bank max deg", "bank max percent", 8) - 100.0 / std::sqrt(3.0)) < 1e-9);
+    api.Setting = api.KeyName;
     // A source describes the recipe in ground metadata and shares. It never
     // exposes the private profile path or changes an existing Workshop site key.
     {
@@ -941,6 +1031,29 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(note && fread(text, 1, sizeof text, note) == 4 && !strcmp(text, "keep"));
     fclose(note);
     output = fixtureRoot;
+    // Keep calibration in the fixture. Never grant controls from a saved range.
+    {
+        using namespace vehicle_wizard;
+        ui={}; ui.open=true; ui.model.id="excavator";ui.model.build="fixture";ui.model.revision="stock";
+        calibration::StockAxes(ui.model);
+        calibration::Pose pose;
+        pose.attachment="bucket";
+        ui.slot=3;
+        Accept(pose);
+        REQUIRE(ui.Editing() && ui.model.attachment=="bucket");
+        ui.sequence=true;ui.slot=0;
+        for (double angle:{30.,-45.,65.}) {pose.joints["boom"]=angle;Accept(pose);}
+        REQUIRE(ui.Editing() && ui.model.axes[0].Valid());
+        ui.sequence=false;ui.slot=1;pose.joints["boom"]=-44;Accept(pose);
+        REQUIRE(ui.Editing() && ui.model.axes[0].value[1]==-44);
+        Save();
+        REQUIRE(!ui.open && Exists(File(ui.model)) && Exists(File(ui.model)+".json"));
+        ui.model.axes[0].seen=0; Load();
+        REQUIRE(ui.source=="Local" && ui.model.axes[0].Valid() && !contour::active.load());
+        ui.slot=1;pose.attachment="other_bucket";Accept(pose);
+        REQUIRE(ui.slot==-1 && !ui.model.axes[0].seen && ui.source.empty());
+        ui={};
+    }
     // the ImGui context (Gemini round 2 #1): Update reads ImGui before the draw half, so the frame binds it first
     {
         api.ImGui = [](MLImGui*) { return 0; };                  // the loader has no ImGui this frame
@@ -954,6 +1067,24 @@ int wmain(int argc, wchar_t** argv) {
             return 1;
         };
         REQUIRE(BindImGui(&g) && ImGui::GetCurrentContext() == ctx && !ImGuiWantsText());
+        {
+            auto& io=ImGui::GetIO();
+            io.IniFilename=nullptr;
+            io.DisplaySize={1280,720};
+            io.BackendFlags|=ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
+            auto& wizard=vehicle_wizard::ui;
+            wizard.model.id="excavator";
+            calibration::StockAxes(wizard.model);
+            for (int i=0;i<3;++i) {
+                ImGui::NewFrame();
+                ImGui::Begin("Tool calibration");
+                if (i<2) vehicle_wizard::EditAxis(); else vehicle_wizard::Review();
+                ImGui::End();
+                ImGui::Render();
+            }
+            REQUIRE(ImGui::GetDrawData()->TotalVtxCount>0);
+            wizard={};
+        }
         ImGui::GetIO().WantTextInput = true;
         REQUIRE(ImGuiWantsText());                               // a settings text box has the keyboard
         ImGui::GetIO().WantTextInput = false;
@@ -1159,10 +1290,22 @@ int wmain(int argc, wchar_t** argv) {
         api.version = 0; api.Session = nullptr;                // alone: both steps apply and are saved
         BendRadiusStep(0, 1, true);
         REQUIRE(g_radius.size() == 1 && g_radius.begin()->second == 12 && Exists(g_radiiFile));
+        char value[128];
+        REQUIRE(RadialValue(1, 0, 1, value) && !strcmp(value, "Radius  12.00 m"));
+        g_align[0].bends[0].st = align::Reduced;
+        g_align[0].bends[0].want = 12;
+        REQUIRE(RadialValue(1, 0, 1, value) && !strcmp(value, "Radius  12.00 m  (fits 10.00 m)"));
+        g_align[0].bends[0] = bend;
         EditBendBank(0, 1, 1);
         REQUIRE(g_bankE.size() == 1 && Exists(bankFile));
         EditBendBank(0, 1, 1); EditBendBank(0, 1, 1);
-        REQUIRE(strstr(g_hud.msg, "outside edge +4.5 cm, inside -4.5 cm") != nullptr);
+        REQUIRE(strstr(g_hud.msg, "outside edge +7.9 cm, inside -7.9 cm") != nullptr);
+        mapview::MapEvent bankInput{mapview::MapEvent::SetBank};
+        bankInput.refs.push_back({0, bendStick.id});
+        bankInput.value = "30";
+        MapEdit(bankInput);
+        REQUIRE(std::fabs(g_bankE.begin()->second - 100.0 / std::sqrt(3.0)) < 1e-9);
+        REQUIRE(RadialValue(2, 0, 1, value) && !strcmp(value, "Bank  30.0\xC2\xB0"));
         // #42: a short approach caps the radial value even between half-metre steps.
         g_bank.resize(1);
         auto& el = g_bank[0].el;
@@ -1175,6 +1318,8 @@ int wmain(int argc, wchar_t** argv) {
         REQUIRE(GradeSetting(key) == 1.25);
         EditGradeBreak(0, 1, 1);
         REQUIRE(GradeSetting(key) == 1.25 && strstr(g_hud.msg, "maximum"));
+        REQUIRE(RadialValue(3, 0, 1, value) && !strcmp(value, "Grade break  1.25 m"));
+        REQUIRE(!RadialValue(3, 0, 0, value) && strstr(g_hud.msg, "maximum"));
         EditGradeBreak(0, 1, -1);
         REQUIRE(GradeSetting(key) == 1.0);
         // Flower Hill, a short straight. Rounding its length to six decimal
@@ -1197,6 +1342,7 @@ int wmain(int argc, wchar_t** argv) {
             grade = g_align[0].bends[0].pi.grade = saved;
             g_hud.msg[0] = 0;
             REQUIRE(!ProjectGradeStep(0, 1, true, gradeEdit) && strstr(g_hud.msg, "maximum"));
+            REQUIRE(RadialValue(3, 0, 1, value) && !strcmp(value, "Grade break  0.76 m"));
         }
         REQUIRE(ProjectGradeStep(0, 1, false, gradeEdit) && gradeEdit.kind == mapview::MapEvent::SetGrade);
         REQUIRE(mapview::ParseRange(gradeEdit.value.c_str(), length, 0, 30) && length == .5);
@@ -1442,7 +1588,10 @@ int wmain(int argc, wchar_t** argv) {
         PutFile(g_logPath, log + "site 'Sample' loaded in 1 ms\n", false);
         g_mapOpen = earlyMap; // save detection can lag behind the player's first Ctrl+M
         FollowSave();
+        // Only a live gesture delays restoration. An idle map can switch sources.
+        g_map.drag.on = earlyMap;
         ProjectKey(0);
+        g_map.drag.on = false;
     };
     load("");
     REQUIRE(g_atSite == "sample" && !g_independent);
@@ -1454,6 +1603,36 @@ int wmain(int argc, wchar_t** argv) {
     std::string err;
     REQUIRE(StoreProject(p, err));
     REQUIRE(!strcmp(ProjectStatus(), "Draft"));
+    {
+        // Simulate the verified site's timer fields without advancing wall time.
+        std::vector<unsigned char> memory(0x16D44 + sizeof(int));
+        const uintptr_t site = uintptr_t(memory.data());
+        float hz = 60.f;
+        char text[64];
+        auto label = [&](int tick, float minutes, bool map = false) {
+            memcpy(memory.data() + 0x2CD4, &minutes, sizeof minutes);
+            memcpy(memory.data() + 0x16D44, &tick, sizeof tick);
+            return std::string(DraftStatus(site, text, map));
+        };
+        REQUIRE(label(0, 5) == "Awaiting autosave");
+        dtg::g_autosaveHz = uintptr_t(&hz);
+        REQUIRE(label(0, 5) == "Autosave in 5:00");
+        REQUIRE(label(59, 5) == "Autosave in 5:00");
+        REQUIRE(label(60, 5, true) == "Draft - first autosave in 4:59");
+        REQUIRE(label(17999, 5) == "Autosave in 0:01");
+        REQUIRE(label(18000, 5) == "Awaiting autosave");
+        REQUIRE(label(18001, 5, true) == "Draft - awaiting game autosave");
+        REQUIRE(g_atSave.empty() && !strcmp(ProjectStatus(), "Draft"));
+        hz = 30.f;
+        REQUIRE(label(30, 1.5f) == "Autosave in 1:29");
+        REQUIRE(label(30, 0) == "Awaiting autosave");
+        REQUIRE(label(-1, 5) == "Awaiting autosave");
+        g_atSave = "occupied";
+        REQUIRE(label(30, 5) == "Unlinked draft");
+        REQUIRE(label(30, 5, true) == "Unlinked draft - may not reopen");
+        g_atSave.clear();
+        dtg::g_autosaveHz = 0;
+    }
     const auto bytes = independent::Encode(p);
     std::ofstream(W(g_logPath), std::ios::app) << "save: wrote x/saves/first.save at tick 30\nmain menu\n";
     load("first");
@@ -1479,7 +1658,28 @@ int wmain(int argc, wchar_t** argv) {
     g_sourceClick = Choice::Points; ProjectKey(0);
     REQUIRE(g_independent && project_draft::WantsPoints(source));
     g_mapOpen = true;
+    {
+        const bool from = g_fromSticks, curves = g_curves;
+        g_fromSticks = g_curves = true;
+        g_stake = 0; RefreshGeometry();
+        mapview::MapEvent preview{mapview::MapEvent::PreviewGameBake};
+        preview.elementId = p.features[0].elementId;
+        MapEdit(preview);
+        REQUIRE(g_map.gameBake && g_map.gameBake->pts.size()>=4 && g_independent);
+        ProjectKey(0);
+        REQUIRE(!g_independent && g_map.gameBake && g_map.gameBake->elementId==preview.elementId);
+        REQUIRE(independent::Encode(p)==bytes && g_editor.undo.empty());
+        g_sourceClick = Choice::Points; ProjectKey(0);
+        REQUIRE(g_independent && !g_map.gameBake && independent::Encode(p)==bytes);
+        g_fromSticks = from; g_curves = curves;
+    }
+    g_map.drag.on = true;
     g_sourceClick = Choice::Configured; ProjectKey(0);
+    REQUIRE(g_independent && project_draft::WantsPoints(source));
+    g_map.drag.on = false;
+    g_sourceClick = Choice::Configured; ProjectKey(0);
+    REQUIRE(!g_independent && !project_draft::WantsPoints(source));
+    g_sourceClick = Choice::Points; ProjectKey(0);
     REQUIRE(g_independent && project_draft::WantsPoints(source));
     g_mapOpen = false;
     online = true; ProjectKey(0);

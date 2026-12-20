@@ -179,7 +179,9 @@ int main() {
     project.forks.push_back({2,4});
     auto fork = std::make_shared<junction::Fork>();
     assert(independent::Validate(project) && independent::FitFork(project,project.forks[0],{},fork.get()));
-    auto joined = std::make_shared<trial::Run>(trial::Run{site,machine,fork->branch.surface,fork});
+    auto network = std::make_shared<junction::Network>();
+    network->Add(fork);
+    auto joined = std::make_shared<trial::Run>(trial::Run{site,machine,fork->branch.surface,network});
     memcpy(vehicle.data()+0x5DC,&nearest,4);
     trial::active.store(joined);
     trial::lost=false;

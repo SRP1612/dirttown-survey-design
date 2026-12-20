@@ -39,6 +39,13 @@ static void CheckBend(const bank::Surface& road, double width, double xGap, doub
     const auto pad = Strip(road, width);
     double y;
     assert(!stake::PadTop(pad, xGap, zGap, &y));
+    std::vector<bake::Pt> native;
+    assert(road_strip::NativePairs(pad,.5,native));
+    assert(native.size() <= 256 && native.size()%2 == 0);
+    assert(native.front().x == float(pad.pts.front().x) && native.back().y == pad.pts[pad.pts.size()/2].y);
+    assert(road_strip::NativeStripFits(pad,native,bake::PadTin(native)));
+    assert(!road_strip::NativeStripFits(pad,native,{}));
+    assert(!road_strip::NativePairs(pad,1000,native));
     for (const auto& p : pad.pts) {
         bank::Where w;
         assert(bank::Height(road, p.x, p.z, &y, &w));

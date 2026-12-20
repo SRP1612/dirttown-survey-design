@@ -10,11 +10,20 @@ int main() {
     static int pressed = 0;
     static int volumeKeyReads = 0;
     static std::vector<std::string> reads;
-    static std::string preset = "3 button";
+    static std::string preset = "3 button", units, volume;
     MLApi api{};
     api.Setting = [](const char*, const char* name, char* out, int n) {
-        if (strcmp(name,"radial mouse")) return 0;
-        snprintf(out,n,"%s",preset.c_str()); return 1;
+        if (!strcmp(name, "readout units")) snprintf(out, n, "%s", units.c_str());
+        else if (!strcmp(name, "volume units")) snprintf(out, n, "%s", volume.c_str());
+        else if (!strcmp(name, "radial mouse")) snprintf(out, n, "%s", preset.c_str());
+        else return 0;
+        return 1;
+    };
+    api.SetSetting = [](const char*, const char* name, const char* value) {
+        if (!strcmp(name, "readout units")) units = value;
+        else if (!strcmp(name, "volume units")) volume = value;
+        else return 0;
+        return 1;
     };
     api.KeyPressed = [](const char*, const char* name) {
         return std::strcmp(name, "volumes") == 0 ? std::exchange(pressed, 0) : 0;
@@ -93,11 +102,25 @@ int main() {
     REQUIRE(g_volDetail && !g_map.surveyOpen && g_volOn);
     const float detailHeight = draw(hud);
     REQUIRE(detailHeight > summaryHeight && detailHeight < 230);
-    g_yd3 = true;
+    const auto beforeUnits = DesignSig();
+    ReadUnits();
+    REQUIRE(SettingsSnapshot().readoutUnits == "metric" && VolU(40) == 40);
+    mapview::MapEvent change{mapview::MapEvent::Setting};
+    change.name = "readout units"; change.value = "Standard";
+    MapEdit(change);
+    REQUIRE(units == "standard");
+    ReadUnits();
+    REQUIRE(SettingsSnapshot().readoutUnits == "standard" && SettingsSnapshot().volumeUnits == "auto");
+    REQUIRE(DesignSig() == beforeUnits && current.fill == 40);
     REQUIRE(std::strcmp(VolUnit(), "yd\xC2\xB3") == 0);
     REQUIRE(std::fabs(VolU(current.fill) - 52.3180248) < .0001);
     REQUIRE(draw(hud) > summaryHeight);
-    g_yd3 = false;
+    ApplySetting("volume units", "m3"); ReadUnits();
+    REQUIRE(VolU(40) == 40 && readout::standard);
+    ApplySetting("readout units", "metric"); ApplySetting("volume units", "yd3"); ReadUnits();
+    REQUIRE(!readout::standard && VolU(40) > 52);
+    ApplySetting("volume units", "auto"); ReadUnits();
+    REQUIRE(VolU(40) == 40 && DesignSig() == beforeUnits);
     key(true);
     REQUIRE(!g_volDetail && draw(hud) == summaryHeight);
 
@@ -178,7 +201,9 @@ int main() {
         const std::string labels = ImGui::GetCurrentContext()->LogBuffer.c_str();
         ImGui::LogFinish(); ImGui::Render();
         auto has = [&](const char* name) { return std::find(reads.begin(),reads.end(),name) != reads.end(); };
-        for (const char* name : {"grade road","snap to curve","snap to edge","place curve sticks", "loop road", "loop stick later", "export design", "import design", "group owners"})
+        for (const char* name : {"grade road","snap to curve","snap to edge","loop road"})
+            REQUIRE(has(name));
+        for (const char* name : {"place curve sticks", "loop stick later", "export design", "import design", "group owners"})
             REQUIRE(has(name) == !project);
         REQUIRE(has("bake bank to pad") && has("undo edit") && has("redo edit") && has("volumes"));
         REQUIRE(has("radial key"));

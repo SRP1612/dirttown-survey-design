@@ -20,7 +20,7 @@ exit /b %RC%
 
 :exercise
 mkdir fixture || exit /b 1
-set FLAGS=/nologo /Od /MT /EHa /std:c++20 /DNDEBUG /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN /DWORLD_DEPTH_TEST /I"%LOADER%\sdk" /I"%IMGUI%" /DIMGUI_USER_CONFIG="\"imconfig_game.h\""
+set FLAGS=/nologo /bigobj /Od /MT /EHa /std:c++20 /DNDEBUG /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN /DWORLD_DEPTH_TEST /I"%LOADER%\sdk" /I"%IMGUI%" /DIMGUI_USER_CONFIG="\"imconfig_game.h\""
 cl %FLAGS% /W1 /c "%IMGUI%\imgui.cpp" "%IMGUI%\imgui_draw.cpp" "%IMGUI%\imgui_tables.cpp" "%IMGUI%\imgui_widgets.cpp" || exit /b 1
 set SOURCE="%ROOT%\mod\tests\migration_integration.cpp"
 set LIBS=imgui.obj imgui_draw.obj imgui_tables.obj imgui_widgets.obj /link user32.lib shell32.lib ole32.lib

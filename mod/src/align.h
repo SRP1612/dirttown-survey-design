@@ -7,6 +7,7 @@
 // Heights: the game grades straight between sticks, so a PC or PT takes the height of its leg at that point and an
 // arc goes evenly from its PC's height to its PT's.
 #pragma once
+#include "readout.h"
 #include "stakeout.h"
 #include <functional>
 
@@ -160,12 +161,12 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
                 if (i - 1 == 0) na = a.pts[n - 2].n;
                 if (i + 1 == n - 1) nc = a.pts[1].n;
             }
-            char w[112]; snprintf(w, sizeof w, "too tight (R %.1f fits): move %c%d or %c%d further away", R, ta, na, ta, nc);
+            char w[112]; snprintf(w, sizeof w, "too tight (R %.1f fits): move %c%d or %c%d further away", readout::Length(R), ta, na, ta, nc);
             b.note = w; continue;
         }
         b.T = T; b.R = R; b.fitR = R; b.L = R * b.delta;
         b.st = T < want[i] - 1e-6 ? Reduced : Ok;
-        if (b.st == Reduced) { char w[96]; snprintf(w, sizeof w, "R %.0f does not fit: %.1f is the most the legs allow", b.want, R); b.note = w; }
+        if (b.st == Reduced) { char w[96]; snprintf(w, sizeof w, "R %.0f does not fit: %.1f is the most the legs allow", readout::Length(b.want), readout::Length(R)); b.note = w; }
         const auto &A = a.pts[i - 1], &B = a.pts[i], &C = a.pts[i + 1];
         double ux = (B.x - A.x) / leg[i - 1], uz = (B.z - A.z) / leg[i - 1], vx = (C.x - B.x) / leg[i], vz = (C.z - B.z) / leg[i];
         b.pc = {B.x - ux * T, B.z - uz * T, Lerp(A.y, B.y, (leg[i - 1] - T) / leg[i - 1])};

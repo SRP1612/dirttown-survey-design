@@ -80,12 +80,15 @@ inline bank::Surface Surface(const align::Alignment& a) {
     s.halfWidth = 4;
     return s;
 }
-inline bool Target(const bank::Surface& s, double x, double z, double* y, double extra=0) {
+inline bool Target(const bank::Surface& s, double x, double z, double* y, double extra=0, double halfBlade=0) {
     bank::Where w;
-    if (!bank::Locate(s,x,z,&w) || !junction::Road::ContainsAt(s,2*s.halfWidth,w,x,z,extra)) return false;
-    // Borrow the height at the actual shoulder, never a station beyond an end.
+    if (!bank::Locate(s,x,z,&w)) return false;
+    // Only an accepted lateral tip may continue the bank. Clamping its
+    // height at the shoulder flattens the commanded tilt on wide blades.
     const double half=bank::WidthAt(s,w.s,2*s.halfWidth)*.5;
-    *y=w.base + bank::Cross(s,w.s)*std::clamp(w.off,-half,half);
+    const double margin=junction::Road::TipMargin(extra,halfBlade,half);
+    if (!junction::Road::ContainsAt(s,2*s.halfWidth,w,x,z,margin)) return false;
+    *y=w.base + bank::Cross(s,w.s)*w.off;
     return std::isfinite(*y);
 }
 
@@ -96,7 +99,7 @@ inline bool Sample(const bank::Surface& s, const Edge& e, float offset, Errors* 
     if (!Valid(e) || !std::isfinite(offset)) return false;
     auto at = [&](float arm, float* error) {
         double y;
-        if (!Target(s, e.x + arm*e.dx, e.z + arm*e.dz, &y, arm==0 ? 0 : tipAllowance)) return false;
+        if (!Target(s, e.x + arm*e.dx, e.z + arm*e.dz, &y, arm==0 ? 0 : tipAllowance, std::abs(arm))) return false;
         *error = float(e.y + arm*e.dy) - float(y) - offset;
         return std::isfinite(*error);
     };
@@ -109,7 +112,7 @@ inline bool Sample(const bank::Surface& s, const Edge& e, float offset, Errors* 
 struct Run {
     uintptr_t site, machine;
     bank::Surface road;
-    std::shared_ptr<const junction::Fork> fork;
+    std::shared_ptr<const junction::Network> fork;
     double tipAllowance = 0;
     bool project = false; // Ctrl+F7 still requires a completely empty site.
     std::shared_ptr<const junction::PadTransition> pad;
@@ -131,8 +134,8 @@ inline bool Sample(const Run& run, const Edge& e, float offset, Errors* out) {
     junction::Fork::Blade blade;
     const float arm = e.width/2;
     if (run.pad) {
-        if (!run.pad->SampleBlade(e.x,e.z,arm*e.dx,arm*e.dz,&blade,run.tipAllowance)) return false;
-    } else if (!run.fork->SampleBlade(e.x,e.z,arm*e.dx,arm*e.dz,&blade,run.tipAllowance)) return false;
+        if (!run.pad->SampleBlade(e.x,e.z,arm*e.dx,arm*e.dz,&blade,run.tipAllowance,arm)) return false;
+    } else if (!run.fork->SampleBlade(e.x,e.z,arm*e.dx,arm*e.dz,&blade,run.tipAllowance,arm)) return false;
     Errors r{float(e.y+arm*e.dy)-float(blade.plus)-offset,
              float(e.y-arm*e.dy)-float(blade.minus)-offset,
              float(e.y)-float(blade.centre)-offset};

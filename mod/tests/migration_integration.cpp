@@ -149,11 +149,11 @@ static void SourceIsolation() {
     MapEdit(Add(0, 0, 0));
     MapEdit(Add(0, 20, 0));
     MapEdit(Add(0, 20, 20));
-    Event set; set.kind = Event::SetBank; set.refs = {{0,2}}; set.value = "100";
+    Event set; set.kind = Event::SetBank; set.refs = {{0,2}}; set.value = "45";
     MapEdit(set);
     const auto project = independent::Encode(g_editor.project);
     Check(g_design.Stakes() == 3 && g_design.f[0].pts[1].b == 100 && !project.empty() &&
-          Read(SaveFile("_points.sdpoints")) == project, "coincident S&D road and 100 bank saved");
+          Read(SaveFile("_points.sdpoints")) == project, "coincident S&D road and 45 degree bank saved as 100 percent");
     Event clear; clear.kind = Event::ClearAll;
     MapEdit(clear);
     Check(!g_design.Stakes() && !g_clearBusy, "S&D Clear All stays in project");
@@ -581,7 +581,15 @@ static void PreviewUpgrade() {
     SaveAs("previewcopy");
     Check(Read(path) == v4 && Read(SaveFile("_points.sdpoints")) == v4, "v4 Save As is an independent copy");
     Event join; join.kind = Event::JoinPad; join.refs = {{3,12}}; join.elementId = 5;
+    RefreshGeometry();
+    const auto preview = PreviewPad(12,5);
+    Check(preview.error.empty() && preview.length>0 && PreviewPad(12,5).length==preview.length &&
+          Read(SaveFile("_points.sdpoints"))==v4, "preview fits the yard without changing the project");
+    Check(PreviewPad(1,5).error=="Detach the existing fork first.", "preview explains the existing fork");
     Check(ProjectEdit(join), "join approach to yard with automatic length");
+    Check(g_padFits.empty() && g_proj.pads.size()>3 && g_proj.pads[3] &&
+          std::abs((g_proj.pads[3]->finish-g_proj.pads[3]->exit)-preview.length)<1e-6,
+          "fitted entrance matches preview and clears stale fits");
     const auto copy = SaveFile("_points.sdpoints");
     const auto v5 = Read(copy);
     Check(v5.starts_with("SDPROJECT 5 ") && HasBackup(copy, 5, v4), "byte-exact pre-v5 backup");
@@ -603,6 +611,30 @@ static void PreviewUpgrade() {
     Load("previewcopy");
     p.nextElementId++; p.nextId++; // IDs are deliberately never reused.
     Check(independent::Encode(loaded) == independent::Encode(p), "original eight elements retained and counters advanced");
+    // A road can carry another branch while remaining attached at its end.
+    p.Create(8,false).pts = {pt(0,22.5,8),pt(45,22.5,8)};
+    const auto beforeNetwork = independent::Encode(p);
+    const auto chain = File("network","_points.sdpoints");
+    PutFile(chain,beforeNetwork,false);
+    Load("network");
+    Select(Choice::Points);
+    RefreshGeometry();
+    Event fork{Event::JoinFork};
+    fork.refs={{1,4},{8,p.features.back().pts.front().id}};
+    fork.value="segment"; fork.elementId=5;
+    Check(PreviewFork(fork).empty() && Read(chain)==beforeNetwork, "segment junction preview leaves v4 intact");
+    Check(ProjectEdit(fork) && g_projectVersion==7 && HasBackup(chain,7,beforeNetwork),
+          "second junction stores v7 and byte-exact prior project");
+    const auto network = Read(chain);
+    Load("network");
+    RefreshGeometry();
+    Check(g_editor.project.forks.size()==2 && g_forkFits.size()==2 && g_proj.forks.size()==9 &&
+          g_proj.forks.front()==g_proj.forks.back() && g_proj.forks.front() &&
+          g_proj.forks.front()->links.size()==2 && independent::Encode(g_editor.project)==network,
+          "v7 reload restores both junctions and a common tracking surface");
+    Event detach{Event::DetachFork}; detach.refs={fork.refs.back()};
+    Check(ProjectEdit(detach) && g_projectVersion==4 && g_editor.project.forks.size()==1 &&
+          g_editor.project.forks.front().tip==4, "detach leaves first fork and returns to v4");
     PutFile(File("damaged", "_points.sdpoints"), "SDPROJECT 5 incomplete", false);
     PutFile(File("damaged", project_draft::SourceSuffix), "points\n", false);
     Load("damaged");

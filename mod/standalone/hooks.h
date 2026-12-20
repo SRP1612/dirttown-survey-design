@@ -24,7 +24,7 @@ bool InCode(std::uint32_t rva, std::uint32_t len) {
     return false;
 }
 bool Near(const std::uint8_t* a, const std::uint8_t* b) { std::int64_t d = a - b; return d > -0x7FF00000LL && d < 0x7FF00000LL; }
-std::uint8_t* NewStub(void* fn) {
+std::uint8_t* NewStub(void* fn, size_t prefix = 0) {
     if (!g_stubs) {                                       // above the image first, then below it, in 64 KB steps
         std::uintptr_t lo = (std::uintptr_t)g_game, hi = lo + ImageSize();
         for (std::uintptr_t d = 0; d < 0x70000000 && !g_stubs; d += kStubArea) {
@@ -36,13 +36,14 @@ std::uint8_t* NewStub(void* fn) {
         }
         if (!g_stubs) return nullptr;
     }
-    if (g_stubUsed + 16 > kStubArea) return nullptr;
-    std::uint8_t* s = g_stubs + g_stubUsed;
+    const size_t bytes = (prefix + 16 + 15) & ~size_t(15);
+    if (g_stubUsed + bytes > kStubArea) return nullptr;
+    std::uint8_t* s = g_stubs + g_stubUsed + prefix;
     s[0] = 0xFF; s[1] = 0x25; *(std::uint32_t*)(s + 2) = 0; *(void**)(s + 6) = fn;   // jmp [rip+0]; dq fn
     s[14] = s[15] = 0xCC;
     FlushInstructionCache(GetCurrentProcess(), s, 16);
-    g_stubUsed += 16;
-    return s;
+    g_stubUsed += bytes;
+    return s - prefix;
 }
 // the rel32 of the call at `at` -> `rel`, while the game runs: one locked 8- or 16-byte write when the four bytes
 // sit inside one, else with the game's other threads held for the moment of the write

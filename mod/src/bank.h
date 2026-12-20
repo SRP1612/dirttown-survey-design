@@ -145,6 +145,16 @@ inline constexpr double kMaxBankPct = 100.0;
 inline double CleanPct(double pct) { return std::isfinite(pct) ? std::clamp(pct, 0.0, kMaxBankPct) / 100.0 : 0.0; }
 inline double PctToDeg(double pct) { return std::isfinite(pct) ? std::atan(pct / 100.0) * 180.0 / align::kPi : 0.0; }
 
+// Editor values are angles. Saved projects, shares and surface maths use percent rise.
+inline constexpr double kMaxBankDeg = 45.0;
+inline double DegToPct(double deg) {
+    if (!std::isfinite(deg) || deg <= 0) return 0;
+    return deg >= kMaxBankDeg ? kMaxBankPct : 100.0 * std::tan(deg * align::kPi / 180.0);
+}
+inline double StepBankPct(double pct, int step) {
+    return DegToPct(PctToDeg(pct) + step * 0.5);
+}
+
 // ------------------------------------------------------------------ bank from a design speed
 // dev/research/superelevation_2026-12-13.md section 1: the point-mass rule e + f = V^2 / (127 R) (V km/h, R m, e and f as
 // fractions), R_min = V^2 / (127 (e_max + f_max)), and a curve flatter than R_min gets e = e_max (2x - x^2) with
@@ -336,7 +346,7 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
     EaseBankTransitions(s);
     return s;
 }
-// every curve the same bank (the "bank percent" setting alone)
+// every curve the same bank (default angle converted to percent)
 inline Surface Make(const align::Alignment& a, double bankPct, double runoff, double onTan = 1.0) {
     return Make(a, [bankPct](const align::Bend&) { return bankPct; }, runoff, onTan);
 }

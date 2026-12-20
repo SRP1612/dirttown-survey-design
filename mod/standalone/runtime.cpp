@@ -136,7 +136,7 @@ void Draw(uintptr_t site) {
 // changing any of them. The two HUD paths can run in the same ImGui frame.
 bool Matches(size_t size) {
     return size == 33303552 && ImageSize() == 0x21FC000 &&
-        !memcmp(g_game + 0x1D0B759, "25c710534b58\0000.2.0", 19) &&
+        !memcmp(g_game + 0x1D0B759, "25c710534b58\0" "0.2.0", 19) &&
         !memcmp(g_game + 0x1AC8200, "\x56\x53\x48\x83\xEC\x58", 6) &&
         !memcmp(g_game + 0x17CAC10, "\x48\x8b\x05\xd1\x6c\x9e\x00\x48\x8b\x09\x83\x88\x58\x20\x00\x00\x02", 17) &&
         !memcmp(g_game + 0x181CE4E, "\x48\x8b\x15\x0b\x4b\x99\x00\x48\x89\xcb\xb9\x60\x2d\x00\x00\xff\x15\xf5\x86\x41\x00", 21) &&
@@ -170,9 +170,8 @@ bool AttachEvents() {
         if (!e.stub || !Near(e.stub, p+5)) return false;
         if (e.target) *e.original = uintptr_t(g_game + e.target);
         else {
-            auto replay = NewStub(p + 7);
-            if (!replay || !NewStub(p + 7)) return false;
-            memmove(replay + 7, replay, 14);
+            auto replay = NewStub(p + 7, 7);
+            if (!replay) return false;
             memcpy(replay, p, 7);
             FlushInstructionCache(GetCurrentProcess(), replay, 21);
             *e.original = uintptr_t(replay);

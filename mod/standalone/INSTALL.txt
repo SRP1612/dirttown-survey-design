@@ -1,0 +1,34 @@
+Survey and Design standalone preview
+Dirt Town public 0.2.0, build 25c710534b58 (Steam 27366926)
+
+Use Dirt Town Mod Loader, its plugins, file overrides or the F10 spawner?
+Keep your loader and use the regular Survey and Design plugin ZIP instead.
+Only one version.dll can occupy the game folder. Never overwrite one.
+
+Run without Mod Loader
+1. Close the game and back up your save.
+2. Extract the ZIP into the game folder beside dirttown.exe. Keep the
+   standalone subfolder intact, outside mods.
+3. Open that subfolder and double-click Install.cmd. Keep the subfolder.
+   Installation checks the exact game and refuses any existing version.dll.
+4. Start the game. Look for "ready: frame 1, ground yes" and "S&D frame
+   active" in survey_design.log beside dirttown.exe. At a site try Ctrl+M
+   for the map and Ctrl+K for the key card.
+
+This preview shares mod_configs\survey_design.ini and S&D data with the
+plugin. Dirt Town still loads its own Workshop mods. Standalone does not
+provide Mod Loader plugins, ZIP mods, file overrides or the F10 spawner.
+Do not put it in mods.
+The guide's loader installation steps apply only to the plugin edition.
+Unsupported builds leave S&D off. Check the log after a game update.
+
+To update, switch to Mod Loader or uninstall
+Close the game and run Disable.cmd in the original standalone subfolder.
+It moves only a byte-for-byte match for this package into that subfolder.
+You can then remove the subfolder. Your settings and surveys stay in place.
+For Mod Loader, install veilednet's loader and keep one S&D plugin in mods.
+For a standalone update, disable the old build before extracting the new ZIP.
+
+Based in part on Dirt Town Mod Loader by veilednet, MIT license.
+https://github.com/veilednet/DirtTownModLoader
+See LICENSE.txt for all notices. This is an independent test build.

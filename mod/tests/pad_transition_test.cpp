@@ -46,9 +46,13 @@ int main() {
     assert(!t.Height(3,3.1,&h) && !t.Height(61,0,&h) && !t.Height(-21,0,&h));
     junction::Fork::Blade b;
     assert(!t.SampleBlade(2,0,0,3.2,&b));
-    assert(t.SampleBlade(2,0,0,3.2,&b,.25) && b.plus==Height(t,2,3));
+    const double shoulder=Height(t,2,3), slope=(shoulder-Height(t,2,2.875))/.125;
+    assert(t.SampleBlade(2,0,0,3.2,&b,.25) && std::abs(b.plus-shoulder-.2*slope)<1e-7);
     assert(!t.SampleBlade(2,3.1,0,.3,&b,.5));
     assert(!t.SampleBlade(59.9,0,.3,0,&b,.5));
+    assert(t.SampleBlade(2,.75,0,3.7,&b,.75,3.7) && std::abs(b.plus-shoulder-1.45*slope)<1e-7);
+    assert(!t.SampleBlade(2,.76,0,3.7,&b,.75,3.7));
+    assert(!t.SampleBlade(-8,6.5,0,3.7,&b,.75,3.7)); // pad edge stays strict
     assert(t.SampleBlade(.25,0,1,2,&b));
     assert(b.plus==Height(t,1.25,2) && b.minus==Height(t,-.75,-2));
 

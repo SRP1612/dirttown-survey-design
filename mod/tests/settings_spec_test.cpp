@@ -10,6 +10,9 @@ int main() {
     assert(SlipFooter("", "") == "Map: Ctrl+M   Keys: Ctrl+K");
     assert(SlipFooter("Ctrl+M", "Num.") == "Map: Ctrl+M   Keys: Num.");
     for (const auto& spec : kSettings) { auto r = ValidateSetting(spec.name, CurrentValueString(spec.name, v), v); assert(r.ok && !r.clamped); }
+    assert(ValidateSetting("undo steps", "0").normalizedValue == "1");
+    assert(ValidateSetting("undo steps", "501").normalizedValue == "500");
+    assert(ValidateSetting("undo steps", "150").normalizedValue == "150");
     assert(!ValidateSetting("unknown", "1").ok);
     assert(!ValidateSetting("edit step", "nan").ok);
     assert(ValidateSetting("edit step", "100").normalizedValue == "5");
@@ -66,10 +69,16 @@ int main() {
         const Choices ch = ChoicesFor(m.name);
         for (int i = 0; i < ch.count; i++) { auto r = ValidateSetting(m.name, ch.items[i]); assert(r.ok && r.normalizedValue == ch.items[i]); }
     }
-    assert(ChoicesFor("volume units").count == 2 && ChoicesFor("road curves").isBool && ChoicesFor("edit step").count == 0);
-    assert(ValidateSetting("bank percent", "100").ok && !ValidateSetting("bank percent", "100").clamped);
-    assert(ValidateSetting("bank percent", "120").normalizedValue == "100");
-    assert(ValidateSetting("bank max percent", "100").ok && !ValidateSetting("bank max percent", "100").clamped);
+    assert(ChoicesFor("readout units").count == 2 && v.readoutUnits == "metric" && v.volumeUnits == "auto");
+    assert(ValidateSetting("readout units", " Standard ").normalizedValue == "standard");
+    assert(!ValidateSetting("readout units", "unknown").ok);
+    assert(ChoicesFor("volume units").count == 3 && ChoicesFor("road curves").isBool && ChoicesFor("edit step").count == 0);
+    for (auto name : {"bank angle deg", "bank max deg"}) {
+        assert(ValidateSetting(name, "45").ok && !ValidateSetting(name, "45").clamped);
+        assert(ValidateSetting(name, "12.75").normalizedValue == "12.75");
+        assert(ValidateSetting(name, "100").normalizedValue == "45");
+        assert(ValidateSetting(name, "-1").normalizedValue == "0");
+    }
     assert(MouseHintText() == "Esc: unlock mouse");
     puts("settings_spec: all checks passed");
 }

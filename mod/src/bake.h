@@ -21,6 +21,7 @@
 // another leg of the road), lie within the road's width, and agree with bank::Height at its centroid.
 // Pure maths: no game calls. Tested by tests/bake_test.cpp.
 #pragma once
+#include "readout.h"
 #include "bank.h"
 #include "delaunay.h"
 #include <algorithm>
@@ -148,7 +149,7 @@ inline Result Bake(const bank::Surface& s, const Options& o) {
         if (cv.sPT <= lo || cv.sPC >= hi) continue;
         const double width = std::max(bank::WidthAt(s, std::max(lo, cv.sPC), W), bank::WidthAt(s, std::min(hi, cv.sPT), W));
         if (cv.R < width * 0.5 + 1) {
-            char w[128]; snprintf(w, sizeof w, "a curve of R %.1f is too tight for a %g m road (R %g or more)", cv.R, width, width * 0.5 + 1);
+            char w[128]; snprintf(w, sizeof w, "a curve of R %.1f is too tight for a %.4g %s road (R %.4g or more)", readout::Length(cv.R), readout::Length(width), readout::Unit(), readout::Length(width * 0.5 + 1));
             r.why = w; return r;
         }
     }
@@ -230,7 +231,7 @@ inline Check Verify(const bank::Surface& s, const std::vector<Pt>& p, const Tin&
     if (!t.oneLoop) snprintf(w, sizeof w, "the pad's outline would not be one loop (the game would clear it)");
     else if (c.across) snprintf(w, sizeof w, "%d triangle(s) would reach across to another part of the road (legs too close)", c.across);
     else if (c.wide) snprintf(w, sizeof w, "%d triangle(s) wider than the road", c.wide);
-    else if (c.high) snprintf(w, sizeof w, "%d triangle(s) off the design by more than %.0f cm (worst %.1f cm)", c.high, tol * 100, c.worst * 100);
+    else if (c.high) snprintf(w, sizeof w, "%d triangle(s) off the design by more than %.0f %s (worst %.1f %s)", c.high, readout::Small(tol * 100), readout::SmallUnit(), readout::Small(c.worst * 100), readout::SmallUnit());
     else if (!c.onRoad) snprintf(w, sizeof w, "no triangle on the road");
     c.why = w;
     c.ok = !w[0];

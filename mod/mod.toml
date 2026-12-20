@@ -153,12 +153,12 @@ help = "Road curves: a smaller radius for the selected bend."
 [[setting]]
 name = "curve bank up"
 default = "Ctrl+Numpad9"
-help = "Banked curves: 0.5 more bank (superelevation) on the selected bend, on a 0 to 100 scale (up to 45 deg). The outside of the curve goes up, the inside down. In multiplayer only the host can change radii and banks."
+help = "Raise the selected bend by 0.5 degrees, up to 45. The outside rises and the inside drops. Host only in multiplayer."
 
 [[setting]]
 name = "curve bank down"
 default = "Ctrl+Numpad3"
-help = "Banked curves: 0.5 % less bank on the selected bend (0 = level across)."
+help = "Lower the bank by 0.5 degrees. Step down again at zero to restore automatic or default banking."
 
 [[setting]]
 name = "place curve sticks"
@@ -201,9 +201,14 @@ default = "Ctrl+M"
 help = "Opens / closes the map window: ground contours, the design, road curves and sticks from above. Click a stick to select it; drag to pan, wheel to zoom. The mouse is free while it is open."
 
 [[setting]]
+name = "readout units"
+default = "metric"
+help = "Global readouts: metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph). Files and INI values stay metric."
+
+[[setting]]
 name = "volume units"
-default = "m3"
-help = "Units for the cut / fill volumes (Ctrl+B): m3 (cubic metres) or yd3 (cubic yards)."
+default = "auto"
+help = "Cut / fill volumes: auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override."
 
 [[setting]]
 name = "volumes"
@@ -228,7 +233,7 @@ help = "Editing: puts back what undo edit last took back. Any new edit clears it
 [[setting]]
 name = "undo steps"
 default = "50"
-help = "How many stick edits undo edit (Ctrl+Z) can undo (1 to 500). One step can be a whole import, CLEAR ALL or MOVE ALL. History clears when you load another save or change site."
+help = "Max undo steps (1 to 500) for Game stakes and S&D points. Lowering the limit drops older history. Loading another save or site clears history."
 
 [[setting]]
 name = "type height"
@@ -301,6 +306,11 @@ default = "Ctrl+F7"
 help = "Experimental solo test. Create/remove a temporary banked road at your blade with all stake groups empty. Use Ctrl+T to engage independent tracking."
 
 [[setting]]
+name = "calibrate vehicle"
+default = "Ctrl+F9"
+help = "Open solo tool calibration while seated. F8 records positions. Profiles never enable automatic control."
+
+[[setting]]
 name = "follow curves"
 default = "Ctrl+T"
 help = "Start or stop S&D tracking on the selected road. ON controls lift and tilt, LIFT controls elevation, and GUIDE shows manual corrections. Game Hold Grade takes priority."
@@ -316,19 +326,19 @@ default = "0.15"
 help = "S&D Contour Tracking shows OFF PLANE on the slip when a blade edge stays outside this tolerance (metres, 0.02 to 2.0, default 0.15)."
 
 [[setting]]
-name = "bank percent"
-default = "0"
-help = "Banked curves: the starting cross-slope on a 0 to 100 scale (0 = level, 100 = 45 deg), outside of the curve high. Change one bend with curve bank up / down (Ctrl+Num9 / Ctrl+Num3). Displayed as bank angle in degrees; S&D tracking follows the project surface."
+name = "bank angle deg"
+default = "default"
+help = "Starting angle for bends with design speed off. Enter 0 to 45 degrees. Default keeps your previous setting or starts level."
 
 [[setting]]
 name = "design speed kmh"
 default = "0"
-help = "Banked curves: a design speed in km/h (0 = off). Every bend you have not banked yourself gets its bank from the speed and its radius (highway practice: R min = V x V / (127 (e max + f)), flatter curves less), rounded up to 0.5 %. The slip says auto or set, and warns when a radius is below the minimum for the speed. Banks you set with Ctrl+Num9 / Ctrl+Num3 win; bank down again at 0 % puts a bend back to auto."
+help = "Set a design speed in km/h for automatic banking, or 0 to turn it off. Manual bank angles take priority. The slip warns when a radius is too small for this speed."
 
 [[setting]]
-name = "bank max percent"
-default = "8"
-help = "Banked curves: the most bank the design speed gives a curve, on a 0 to 100 scale (0 to 45 deg). 8 is the usual rural value; 10 to 12 for gravel haul roads; up to 100 (45 deg) for steep track-style banking."
+name = "bank max deg"
+default = "default"
+help = "Maximum automatic bank angle in degrees (0 to 45). Default keeps your previous setting or uses 4.57 degrees."
 
 [[setting]]
 name = "grade radius m"
@@ -348,7 +358,7 @@ help = "Banked curves: on (default) smoothly ramps a flat road into banked curve
 [[setting]]
 name = "bank runoff m"
 default = "20"
-help = "Banked curves: minimum metres over which the bank runs in from level before each curve (and out after it), 0 to 500. 0 = auto: each curve's own runoff from its bank and the road width ((width / 2) x bank / the speed's edge gradient, at least 10 m). Where it sits: bank runoff on tangent."
+help = "Minimum distance to ease into and out of a bank (0 to 500 m). Set 0 to calculate it from the road width, bank angle and design speed."
 
 [[setting]]
 name = "bank runoff on tangent"
