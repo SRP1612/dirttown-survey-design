@@ -17,6 +17,12 @@ static int flag;
 static double result;
 static void Boolean(void*,int v) { flag=v; }
 static void Number(void*,double v) { result=v; }
+static const char* axis="lift";
+static const char* ArgumentName(void*,int index,size_t* n) {
+    assert(index==1);
+    *n=strlen(axis);
+    return axis;
+}
 static void* Data(void* L) { return L; }
 
 int main() {
@@ -267,6 +273,91 @@ int main() {
     height->Tick();
     Engaged(lua,0); assert(!flag && height->stopped==Stop::Pose);
     edge=banked;
+    // PC900-style fixed bucket: stay armed across a swing, yield to the
+    // operator, then blend in once per machine step over the new cut.
+    auto project=std::make_shared<trial::Run>(*target);
+    project->project=true; project->tipAllowance=0;
+    auto bucket=std::make_shared<Session>(project,Driver::Script,GetTickCount64(),Mode::Elevation,4.f,Boom::Lift);
+    active.store(bucket);
+    argument=ArgumentName; lever=Number;
+    auto waitFor=[&](Bucket state,unsigned count) {
+        for (unsigned i=0;i<count;++i) {
+            bucket->Tick();
+            Engaged(lua,0); Engaged(lua,0);
+            assert(!flag && bucket->bucket==state && bucket->stopped==Stop::None);
+            Error(lua,9); assert(result==9 && !Following(GetTickCount64()));
+        }
+    };
+    edge.x=100; edge.y=17;
+    waitFor(Bucket::Ready,kTimeoutTicks*2);
+    edge.y=10.05;
+    waitFor(Bucket::Ready,kSettleSteps-1);
+    for (unsigned i=1;i<=kBlendSteps;++i) {
+        bucket->Tick();
+        Engaged(lua,0); assert(flag && bucket->bucket==Bucket::Tracking);
+        Error(lua,9); Error(lua,9);
+        assert(std::abs(result+.05*i/kBlendSteps)<.0001 && Following(GetTickCount64()));
+    }
+    Release(lua); Engaged(lua,0); assert(!flag && !Following(GetTickCount64()));
+    Error(lua,9); assert(result==9 && !bucket->HasSample());
+    commands[0xE0]=1;
+    waitFor(Bucket::Manual,kTimeoutTicks+5);
+    commands[0xE0]=0;
+    edge.z+=2.25; // one tip out
+    waitFor(Bucket::Outside,2);
+    Lever(lua,-1); assert(result==-1);
+    Release(lua); assert(bucket->bucket==Bucket::Outside);
+    edge.z+=20;
+    waitFor(Bucket::Outside,kTimeoutTicks+5);
+    edge.z=200; edge.y=12;
+    waitFor(Bucket::Ready,20);
+    edge.y=10.05;
+    for (unsigned i=0;i<2*kSettleSteps;++i) {
+        edge.x+=.08;
+        waitFor(Bucket::Ready,1);
+    }
+    edge.x=100;
+    edge.y=10.13;
+    bucket->Tick();
+    for (auto name : {"slew","reach","tilt","boom","lift_extra"}) {
+        axis=name; Lever(lua,-1); assert(result==-1);
+    }
+    axis="lift";
+    input[1]=uintptr_t(other.data()); Lever(lua,-1); assert(result==-1);
+    input[1]=m;
+    Lever(lua,1); assert(result==1);
+    Lever(lua,-1); assert(std::abs(result+.5)<.001);
+    Lever(lua,-.2); assert(result==-.2 && bucket->limitReads==1);
+    assert(!strcmp(bucket->Status(),"LIMIT"));
+    edge.y=10.10; // approaching quickly, brake early
+    bucket->Tick(); Lever(lua,-1); assert(result==0);
+    edge.y=10;
+    for (unsigned i=0;i<kTimeoutTicks*2;++i) {
+        bucket->Tick(); Lever(lua,-1); assert(result==0 && bucket->stopped==Stop::None);
+        Release(lua);
+    }
+    Engaged(lua,0); assert(!flag);
+    Lever(lua,1); assert(result==1);
+    edge=banked; // one tip below grade even though the centre is high
+    bucket->Tick(); Lever(lua,-1); assert(result==0);
+    waitFor(Bucket::Ready,kSettleSteps-1);
+    bucket->Tick(); Engaged(lua,0); assert(flag);
+    Error(lua,9); assert(result>0 && result<.01);
+    edge.y+=1;
+    waitFor(Bucket::Ready,2);
+    edge.width=3;
+    bucket->Tick(); Lever(lua,-1);
+    assert(result==-1 && bucket->stopped==Stop::Pose);
+    edge=banked;
+    auto stalled=std::make_shared<Session>(project,Driver::Script,GetTickCount64(),Mode::Elevation,4.f,Boom::Lift);
+    active.store(stalled);
+    for (unsigned i=0;i<=kTimeoutTicks;++i) stalled->Tick();
+    assert(stalled->stopped==Stop::Timeout);
+    auto native=std::make_shared<Session>(project,Driver::Script,GetTickCount64(),Mode::Elevation,4.f,Boom::Lift);
+    active.store(native);
+    vehicle[0x5BC]=1;
+    Lever(lua,-1); assert(result==-1 && native->stopped==Stop::Native);
+    vehicle[0x5BC]=0;
     auto guide = std::make_shared<Session>(target,Driver::Guidance,GetTickCount64(),Mode::Guidance,4.f);
     active.store(guide);
     Demand demand;

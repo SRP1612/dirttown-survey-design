@@ -128,7 +128,8 @@ Captures 194–218 show the stock excavator carrying its bucket. Its
 also replayed seven K11 captures from run `20261220-073401.42144`.
 All captures predate the wizard.
 
-- [ ] CAL-1. On a solo site use Ctrl+F9, record rest and both ends, retake a single endpoint, enter zero, reverse an axis and skip a second axis. Save and reload. Check the local profile and JSON. Test a second vehicle version and tool. No automatic control should start.
+- [ ] EXC-1. In the fixed-bucket PC900, arm Ctrl+T. Lower over a bank, check LIMIT near grade, ease off and check TRACKING. Lift, swing out for five seconds and return high. Expect OUTSIDE then READY with no powered descent. Check lift, curl, stick and swing stay free. Capture F8 in each state. Check Ctrl+T, Hold Grade, seat changes and pause disarm.
+- [ ] CAL-1. On a solo site use Ctrl+F5, confirm no Dirt Town take starts, record rest and both ends, retake a single endpoint, enter zero, reverse an axis and skip a second axis. Save and reload. Check the local profile and JSON. Test a second vehicle version and tool. No automatic control should start.
 - [ ] CAL-2. Verify the WA900 bucket is mounted before identification. Repeat unmounted and after a tool change. Check that F8 never mixes ranges and that changing seats, multiplayer and game Hold Grade close the panel. Verify guidance-only resets on leaving the seat.
 
 **Integrated Complete preview, 2026-12-20 (live and clean startup).**

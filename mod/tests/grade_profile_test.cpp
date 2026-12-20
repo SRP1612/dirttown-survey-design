@@ -66,7 +66,23 @@ int main() {
         if h:engaged() then boom:ask(h:error()) end
         end
     )";
-    assert(resolve().mode==Mode::Elevation);
+    assert(resolve().mode==Mode::Elevation && resolve().excavator==Boom::None);
+    const auto bucket=files[root+"machine.toml"];
+    files[root+"machine.toml"]=R"(
+        [[control]]
+        name="swing"
+        [[control]]
+        name="stick"
+        [[control]]
+        name="boom"
+        kind="axis"
+        ends=["up", "down"]
+    )"+bucket;
+    assert(resolve().excavator==Boom::None);
+    auto& def=files[root+"machine.toml"];
+    def.replace(def.find("ends="),def.find('\n',def.find("ends="))-def.find("ends="),
+                R"(ends=["down", "up"])");
+    assert(resolve().excavator==Boom::Boom);
     files[root+"machine.toml"] += "\nedge = \"pinned\"\n";
     assert(resolve().mode==Mode::Guidance);
     files[root+"mod.toml"] = "[[item]]\nid=\"new_machine\"\nfile=\"../other.toml\"";

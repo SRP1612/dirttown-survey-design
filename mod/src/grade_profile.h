@@ -8,11 +8,13 @@
 #include <vector>
 
 namespace grade_profile {
+enum class Boom { None, Lift, Boom };
 enum class Mode { Guidance, Elevation, Full };
 struct Profile {
     Mode mode = Mode::Guidance;
     const char* reason = "no matching loaded vehicle";
     float width = 0;
+    Boom excavator = Boom::None;
 };
 inline const char* Label(Mode mode) {
     if (mode == Mode::Full) return "lift+tilt";
@@ -83,20 +85,38 @@ inline std::string_view ItemFile(std::string_view manifest, std::string_view id)
 struct Spec {
     std::string_view step, hold, edge, release;
     bool tilt = false, servo = false;
+    bool swing = false, arm = false;
+    Boom boom = Boom::None;
 };
 inline Spec Definition(std::string_view text) {
     Spec spec;
     std::string_view section;
     bool seen = false;
+    std::string_view control;
+    bool downUp=false, axis=false;
     while (!text.empty()) {
         auto line = Line(text);
         line = Trim(line.substr(0,line.find('#')));
         if (line.starts_with("[")) {
             section = line;
+            control={}; downUp=axis=false;
             if (section == "[[grade_hold]]") {
                 if (seen) return {};
                 seen = true;
             }
+        } else if (section == "[[control]]") {
+            if (auto name=Literal(Field(line,"name")); !name.empty()) control=name;
+            if (auto kind=Literal(Field(line,"kind")); !kind.empty()) axis=kind=="axis";
+            if (auto ends=Field(line,"ends"); !ends.empty()) {
+                const auto comma=ends.find(',');
+                downUp=ends.starts_with("[") && ends.ends_with("]") && comma!=ends.npos &&
+                    Trim(ends.substr(1,comma-1))=="\"down\"" &&
+                    Trim(ends.substr(comma+1,ends.size()-comma-2))=="\"up\"";
+            }
+            spec.swing |= control=="slew" || control=="swing";
+            spec.arm |= control=="reach" || control=="stick";
+            if (axis && downUp && (control=="lift" || control=="boom"))
+                spec.boom=control=="lift" ? Boom::Lift : Boom::Boom;
         } else if (section == "[scripts]") {
             if (auto v = Field(line,"step"); !v.empty()) spec.step = Literal(v);
         } else if (section == "[[grade_hold]]") {
@@ -176,7 +196,7 @@ inline Profile Classify(const Spec& spec, std::string_view script) {
         return {Mode::Full,"scripted blade",width};
     if (!spec.tilt && !calls("cross_error") && !calls("locked") &&
         (bucket || (blade && !spec.release.empty())))
-        return {Mode::Elevation,"scripted height",width};
+        return {Mode::Elevation,"scripted height",width,bucket && spec.swing && spec.arm ? spec.boom : Boom::None};
     return {Mode::Guidance,"unknown control axes"};
 }
 

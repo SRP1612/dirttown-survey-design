@@ -2147,7 +2147,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "show keys", "Ctrl+K", "HUD key card"},
     {"", "independent design", "Ctrl+F6", "switch design source (solo)"},
     {"", "follow curves", "Ctrl+T", "S&D contour tracking"},
-    {"", "calibrate vehicle", "Ctrl+F9", "Calibrate vehicle tool"},
+    {"", "calibrate vehicle", "Ctrl+F5", "Calibrate vehicle tool"},
     {"", "show in world", "Ctrl+O", "design in world"},
     {"", "show in world", "Ctrl+O", "world depth / see-through", false, KeyMousePreset::Any, true},
     {"", "world detail", "Ctrl+I", "world detail"},

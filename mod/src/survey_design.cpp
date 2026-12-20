@@ -1308,6 +1308,7 @@ static void ToggleFollow() {
     if (!g_machine) { Say("Enter a machine with a grading edge to use contour tracking"); return; }
     if (contour::Holding(g_machine)) { Say("Release game Hold Grade before starting S&D tracking"); return; }
     auto target = g_trial;
+    std::shared_ptr<trial::Run> project;
     if (g_independent) {
         const auto* road = ProjectRoad();
         if (!g_curves) { Say("Enable Road curves in Roads & Banking to use S&D tracking"); return; }
@@ -1315,7 +1316,8 @@ static void ToggleFollow() {
         if (auto err = g_joinErrors.find(road->feature); err != g_joinErrors.end()) {
             Say("Junction unavailable - %s",err->second.c_str()); return;
         }
-        target = std::make_shared<trial::Run>(ProjectRun(*road));
+        project = std::make_shared<trial::Run>(ProjectRun(*road));
+        target = project;
     }
     if (!target || target->site!=g_site || target->machine!=g_machine) return;
     const auto name = TrackingMachine();
@@ -1331,7 +1333,10 @@ static void ToggleFollow() {
         profile={grade_profile::Mode::Guidance,"guidance chosen for this seat",edge.width};
     ml->Log(MOD,"S&D capability: machine=%s family=%s width=%.3f mode=%s reason=%s",
             name.c_str(),contour::DriverName(family),edge.width,grade_profile::Label(profile.mode),profile.reason);
-    if (!trial::Sample(*target,edge,0,&errors)) {
+    const auto boom = project ? profile.excavator : grade_profile::Boom::None;
+    const bool swing = boom != grade_profile::Boom::None;
+    if (swing) project->tipAllowance=0;
+    if (!swing && !trial::Sample(*target,edge,0,&errors)) {
         double centre;
         if (!trial::Target(*target,edge.x,edge.z,&centre))
             Say("Move the blade midpoint onto the selected road or its linked surface.");
@@ -1339,16 +1344,17 @@ static void ToggleFollow() {
             Say("Blade tip out. Align with the road, move away from the end or use a wider road.");
         return;
     }
-    const auto driver = contour::Install(ml,MOD,g_machine,profile.mode);
+    const auto driver = contour::Install(ml,MOD,g_machine,profile.mode,swing);
     if (driver == contour::Driver::None) {
         Say("S&D could not connect to the grading controls. Check the loader log."); return;
     }
     g_trial = target;
-    contour::active.store(std::make_shared<contour::Session>(target,driver,GetTickCount64(),profile.mode,edge.width));
+    contour::active.store(std::make_shared<contour::Session>(target,driver,GetTickCount64(),profile.mode,edge.width,boom));
     g_follow = true;
     g_followState = kFollowOn;
     g_followN = 1;
-    Say(profile.mode == contour::Mode::Guidance ? "S&D guidance only. Move the tool manually." :
+    Say(swing ? "Excavator armed. Lower over the design and release the boom near grade." :
+        profile.mode == contour::Mode::Guidance ? "S&D guidance only. Move the tool manually." :
         profile.mode == contour::Mode::Elevation ? "S&D elevation armed. Control tilt manually." :
         "S&D lift and tilt armed. Manual override releases tracking.");
 }
@@ -5600,7 +5606,12 @@ static void FollowBox(ImDrawList* dl) {
     switch (g_followState) {
     case kFollowOn: {
         const auto s = contour::active.load();
-        if (s && s->mode == contour::Mode::Guidance) {
+        if (s && s->excavator) {
+            snprintf(head, sizeof head, "BUCKET %s",s->Status());
+            snprintf(sub, sizeof sub, "%s",s->bucket==contour::Bucket::Outside ? "Return both tips to the design" :
+                s->bucket==contour::Bucket::Tracking ? "Lowest cutting point follows grade" :
+                "Release boom near grade to follow");
+        } else if (s && s->mode == contour::Mode::Guidance) {
             snprintf(head, sizeof head, "GUIDANCE ONLY");
             snprintf(sub, sizeof sub, "Move the tool manually");
         } else snprintf(sub, sizeof sub, "%s", !holding ? "Waiting for machine updates" :
@@ -7223,7 +7234,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             sv.followState = g_followState == kFollowOn ? 1 : g_followState == kFollowNoLive ? 2 : g_followState == kFollowNoBuild ? 3 : g_followState == kFollowNoCurve ? 4 : 0;
             sv.followHolding = g_followState == kFollowOn && contour::Following(GetTickCount64());
             if (auto s = contour::active.load()) {
-                if (s->mode == contour::Mode::Guidance) sv.followMode = "GUIDANCE ONLY";
+                if (s->excavator) sv.followMode = s->Status();
+                else if (s->mode == contour::Mode::Guidance) sv.followMode = "GUIDANCE ONLY";
                 else if (s->mode == contour::Mode::Elevation) sv.followMode = "LIFT ONLY";
             }
             sv.followRoads = g_followN;
@@ -7536,6 +7548,8 @@ static void CapturePlaytest() {
             .Add("edge_width_m",s->edgeWidth).Add("lift_reads",s->liftReads.load()).Add("cross_reads",s->crossReads.load())
             .Add("updates", s->updates.load()).Add("tip_misses", s->tipMisses.load())
             .Add("recovered", s->recovered.load());
+        if (s->excavator) tracking.Add("bucket_state",s->Status()).Add("limited_steps",s->limitReads.load())
+            .Add("last_down_cap",s->downScale.load());
         if (s->HasSample())
             tracking.Add("lift_error_m", s->lift.load()).Add("tilt_error_m", s->tilt.load());
         if (g_independent) tracking.Add("road", mapview::SlotName(&g_design, s->run->road.area));
@@ -8190,6 +8204,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                                : offPlane  ? kRed
                                            : IM_COL32(40, 145, 55, 255);
             const char* stateTxt = !g_follow || g_followState != kFollowOn ? "OFF" :
+                                   tracking && tracking->excavator ? tracking->Status() :
                                    tracking && tracking->tipMisses ? "TIP OUT" :
                                    tracking && tracking->mode == contour::Mode::Guidance ? "GUIDE" :
                                    !followOn ? "READY" : offPlane ? "OFF PLANE" :
@@ -8201,7 +8216,10 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             if (ImGui::InvisibleButton("##std_contour_toggle", ImVec2(fullW, rowH))) ToggleFollow();
             if (ImGui::IsItemHovered()) {
                 char fk[24] = ""; ml->KeyName(MOD, "follow curves", fk, sizeof fk);
-                ImGui::SetTooltip("Click or press %s to follow the selected S&D road and any linked pad.\nKeep the blade midpoint on the design. Tips can overhang road sides only.\nGame Hold Grade takes priority. Off-plane tolerance: %.2f %s", fk[0] ? fk : "Ctrl+T", readout::Length(g_offPlaneTol), readout::Unit());
+                if (tracking && tracking->excavator)
+                    ImGui::SetTooltip("Release the boom within %.2f %s of grade to follow.\nLIMIT softens boom down. Curl and stick can still dig below grade.\nOUTSIDE leaves all controls free. Press %s to disarm.",
+                        readout::Length(contour::kCaptureM),readout::Unit(),fk[0] ? fk : "Ctrl+T");
+                else ImGui::SetTooltip("Click or press %s to follow the selected S&D road and any linked pad.\nKeep the blade midpoint on the design. Tips can overhang road sides only.\nGame Hold Grade takes priority. Off-plane tolerance: %.2f %s", fk[0] ? fk : "Ctrl+T", readout::Length(g_offPlaneTol), readout::Unit());
             }
             dl->AddCircleFilled(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, dotCol, 20);
             dl->AddCircle(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, Col(kInk, 0.45f), 20, Px(1.0f));

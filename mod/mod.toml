@@ -307,7 +307,7 @@ help = "Experimental solo test. Create/remove a temporary banked road at your bl
 
 [[setting]]
 name = "calibrate vehicle"
-default = "Ctrl+F9"
+default = "Ctrl+F5"
 help = "Open solo tool calibration while seated. F8 records positions. Profiles never enable automatic control."
 
 [[setting]]
