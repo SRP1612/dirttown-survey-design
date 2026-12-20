@@ -9,13 +9,15 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 - **Install one edition.** Pick Standalone for S&D alone or with Steam Workshop mods. Pick Complete if another mod needs Dirt Town Mod Loader. Both include every S&D tool. [Install or switch editions](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#install-steps).
 - **Try a second layout.** In solo play, use the map buttons or press Ctrl+F6 to switch between Game stakes and experimental S&D points. Your wooden stakes stay in place. [Watch the switch on Flower Hill](https://srp1612.github.io/dirttown-survey-design/#project).
 - **Fit a haul road to a yard.** Draw a separate S&D road, end it inside a pad and use Join pad. Check the approach in Profile. Shift+click a trunk point with Snap on to start a branch.
-- **Upgrading from 0.9.3.3?** Keep the save, mod, INI and output folder together in your backup. Check Ctrl+End for bindings. Old settings may keep Numpad + for the new tracking action.
-- **Excavator controls.** The default slip, key card, world, detail, survey and import shortcuts avoid the boom, bucket and thumb keys. The stock bucket shows BELOW GRADE when you swing back under the target. Raise the boom manually to resume at grade.
+- **Upgrading from 0.9.3.3?** Back up the save, mod, INI and output folder together. Check Map > Keys F1 > Change keys before driving. Numpad . and Numpad + can remain active for the key card and tracking. The new defaults are Ctrl+End and Ctrl+T.
+- **Excavator shortcuts.** On first run, S&D moves the old Ctrl shortcuts for the slip, key card, detail, world overlay, original ground and import when the old key matches and the new binding is free. [Check the six changes](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#upgrade-from-0933).
+- **Dig passes** let you work down to finished grade on an S&D road and its joined surfaces. Plan from current ground or set a starting offset. The cyan grid shows the active pass. Quantities use finished grade.
+- **Experimental bucket limiter.** Choose Hard or Soft for the stock digging bucket or a supported fixed bucket. Swing outside to dig out a rock and you can return below the surface. When the stock bucket shows BELOW GRADE, raise the boom manually. Supported fixed buckets can also follow grade.
 - **Experimental dozer tracking** uses Ctrl+T on a selected S&D road in solo play. Stop with the blade over the road and game Hold Grade off. The blade can move immediately. Switch tracking off before pausing and check OFF on return.
 - **Game stakes** can follow a manual path in the map and overlay. Connect two branches of one colour. Set a whole road to 8 m, then narrow just the last leg to 5 m. Game Hold Grade follows the game's order.
 - **On foot**, stow Grade Sticks. Tap R to select. Hold right mouse or R for the radial menu and scroll over a setting to adjust it. Hover Move to preview the new position.
 - **Road overlay** shows the worked lane separately from its shoulders as dirt moves.
-- **Tool calibration** skips reminders for vehicles with automatic tracking. Record rest before moving the tool. The wizard flags readings from the wrong control.
+- **Tool calibration** opens with Ctrl+F5 in a solo seat. Fixed buckets need no attachment check. For optional F8 measurements, record rest before moving the tool. Each F8 capture exports a game dump.
 - **Compatibility.** Requires Dirt Town public build 8bc760ee0dcf (Steam 27535554). Complete includes a port of Mod Loader 4.0.6. Use the station for deliveries. The F10 spawner is unavailable. The separate plugin needs an updated loader.
 
 - **Find your roads and pads.** Name and search more than eight elements in one solo project. Click a shared position with placement off to cycle through its points. Each source has its own undo history.
@@ -28,7 +30,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 - **Place stick** uses left-click on open ground after choosing a colour under Add to. Right-click or press Ctrl+D to stop. Select a stick and press Delete to remove it.
 - **Map tools** include a bottom toolbar, exact height entry in the movable Properties panel, stake counts by colour and rotation for two-corner pads. The key card shows controls for the active source. Older preview settings may keep V for the radial, which can also trigger Look behind.
 - **Undo and redo** report missing stakes and partial changes. Undoing a deleted branch restores its road connections and widths.
-- **Bank** accepts 0 to 100 (45°). Values above 30 now survive reloading Game stakes. Step down from manual zero to restore automatic or default banking. Radial grade break edits stop at the usable length.
+- **Bank** takes an angle from 0° to 45°. Old files store cross-slope percentages. Values above 30% now survive reloading Game stakes. Step down from manual zero to restore automatic or default banking. Radial grade break edits stop at the usable length.
 - **Earthwork** shows remaining cut, fill and completion with Ctrl+B. Use Ctrl+Shift+B to compare the original quantities and net balance. Check for gaps in the footprint and side slopes before relying on totals.
 - **Playtest recording** checks queued F8 taps and records the active source, selection, radial target, Move destination and controller state.
 

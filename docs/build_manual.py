@@ -35,7 +35,7 @@ def inline_md(text: str) -> str:
         raw = m.group(1)
         # Render keyboard shortcuts as <kbd> when they look like key combos
         if re.fullmatch(
-            r"(?:Ctrl\+|Shift\+|Alt\+)*(?:Numpad\s*[0-9.*\/+-]|Num[0-9.*\/+-]|F[1-9]|F1[0-2]|PageUp|PageDown|Enter|Esc|Delete|Backspace|Shift|[A-Z])",
+            r"(?:Ctrl\+|Shift\+|Alt\+)*(?:Numpad\s*[0-9.*\/+-]|Num[0-9.*\/+-]|F[1-9]|F1[0-2]|PageUp|PageDown|Home|End|Insert|Enter|Esc|Delete|Backspace|Shift|[A-Z])",
             raw,
         ):
             token = f"<kbd>{html.escape(raw)}</kbd>"
@@ -651,6 +651,10 @@ def build_html(md_text: str) -> str:
     border-bottom: 1px solid #e4dccf;
     vertical-align: top;
   }}
+  /* Let a shortcut determine the minimum width of its column. */
+  tbody td:first-child > strong:only-child {{ overflow-wrap: normal; }}
+  :is(#views-and-survey, #picking-a-stake, #editing-sticks, #curves-and-bank, #sharing-and-multiplayer)
+    + .table-wrap td:nth-child(2) {{ white-space: nowrap; }}
   tbody tr:nth-child(even) {{ background: #fbf8f4; }}
   tbody tr:last-child td {{ border-bottom: none; }}
 

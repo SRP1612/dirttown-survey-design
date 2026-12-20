@@ -1,10 +1,10 @@
-Survey and Design Complete - integrated preview
-Dirt Town public 0.2.0 (8bc760ee0dcf) on Windows x64
+Survey and Design Complete
+Dirt Town public 0.2.0 (8bc760ee0dcf, Steam 27535554) on Windows x64
 
 Survey and Design is built directly into this independent fork of Dirt Town
 Mod Loader 4.0.6. Thank you to veilednet for the loader, SDK and F10 spawner.
 https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd
-See licenses for the original notices. This build needs in-game testing.
+See licenses for the original notices.
 
 Choose one edition
 Both include every S&D tool, Game stakes and experimental S&D points.
@@ -19,10 +19,10 @@ loader independently, first confirm support for Steam 27535554. Stock
 Install Complete
 1. Close Dirt Town and back up saves and mod_configs together. To switch from
    the original loader, move version.dll and the old S&D plugin ZIP or folder
-   outside the game folder. Keep them for rollback. For a previous integrated
-   or standalone preview use Disable.cmd from that build's original folder.
+   outside the game folder. Keep them for rollback. For an older Complete or Standalone
+   installation, run Disable.cmd from that build's original folder.
 2. Extract the entire Complete ZIP into the game folder. Keep the extracted
-   SurveyDesign-Complete subfolder beside dirttown.exe, outside mods.
+   SurveyDesign-Complete-... subfolder beside dirttown.exe, outside mods.
 3. Open that subfolder and run Install.cmd. It checks the public build and
    refuses to replace an existing version.dll. Keep this folder for updates.
 4. Launch Dirt Town. Check mods\modloader.log for "starting built-in
@@ -33,6 +33,14 @@ Old saves
 Test a copy first. Back up your save, old mod, mod_configs and any custom
 output folder together. Dirt Town can autosave stake edits. Restoring just
 the game save can leave a newer S&D project on older terrain.
+
+Before driving
+Open the map (Ctrl+M by default), press F1 and choose Change keys.
+On first run S&D moves six old shortcuts off excavator controls when
+the new bindings are free. Check the upgrade table in GUIDE.pdf.
+Older settings may keep Numpad . for the key card and Numpad + for
+tracking. The defaults are Ctrl+End and Ctrl+T. Tracking can move the
+blade immediately. Use game Hold Grade for wooden stakes.
 
 First steps on foot
 Close the map and stow Grade Sticks. They always edit wooden game stakes.
@@ -58,7 +66,8 @@ Update, switch or remove
 Close the game. Run Disable.cmd from this build's folder before updating
 Complete. It moves only this exact version.dll into the folder and leaves
 your settings and projects alone. Install the new Complete build, or restore
-the original loader and use the regular S&D plugin.
+a loader that supports native plugins on this build before using the
+regular S&D plugin.
 
 For full loader removal, first disable your other loader mods by prefixing
 their folder or ZIP names with an underscore. Launch once with Complete so

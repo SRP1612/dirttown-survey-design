@@ -123,9 +123,9 @@ used  = "Guide §7.4, simultaneous slip readings before the overhang adjustment"
 
 [[image]]
 file  = "docs/images/sd_key_card.jpg"
-shows = ["key card","Ctrl+End","Ctrl+T","S&D points"]
-build = "25c710534b58"
-size  = "1126x510"
+shows = ["key card","Ctrl+Home","Ctrl+End","Ctrl+T","Ctrl+F5","S&D points"]
+build = "8bc760ee0dcf"
+size  = "1125x743"
 used  = "Upgrade and guide §10.2"
 
 [[image]]

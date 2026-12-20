@@ -11,7 +11,7 @@ Save all captures in `docs\images\` (big full-screen shots as .jpg, quality 88) 
 
 [Ten Nexus shots in upload order](showcase/1.0-launch.md#nexus-gallery--10-shots-in-upload-order). The website also uses the ON GRADE example. The first three maps below are one build sequence. Other examples show separate jobs. No screenshot demonstrates sustained automatic tracking.
 
-The local review sampled four frames per recording from 44 Bandicam files starting at 07:29 through 11:23 and checked 151 F8 UI stills from 07:00 through 11:23. The selected shots are from public build 8bc760ee0dcf. Keep the originals private. Times are local archive write times for F8 and recording start plus elapsed seconds for video. Coordinates are the top left of the extracted region.
+The local review sampled four frames per recording from 44 Bandicam files starting at 07:29 through 11:23 and checked 151 F8 UI stills from 07:00 through 11:23. The key card comes from a later F8 capture on the same day. The selected shots are from public build 8bc760ee0dcf. Keep the originals private. Times are local archive write times for F8 and recording start plus elapsed seconds for video. Coordinates are the top left of the extracted region.
 
 | Image | Source on 20 Dec | Region |
 |---|---|---|
@@ -24,6 +24,7 @@ The local review sampled four frames per recording from 44 Bandicam files starti
 | excavator_fill | 09-32-07-579 + 14.22 s | 1920 × 1080 at 364,182 |
 | blade_edge | 10-50-16-457 + 15.36 s | 1920 × 1080 at 370,158 |
 | loop_bank | 11-18-49-608 + 149.40 s | 2544 × 1216 at 8,72 |
+| sd_key_card | F8 12:48:53, tick 64748 | 1125 × 743 at 375,90 |
 
 ## 1.0.0.0 website and guide media
 
@@ -35,7 +36,7 @@ These are candidates for [the website](../docs/index.html), the [guide](../docs/
 | Fork fitting GIF and guide still | Pass 3, 08:16–08:19, #215 | Show Via changing from 9.5 m to 14.5 m and back to Auto. Use #215 separately for the T fork. |
 | Guide midpoint placement | [Pass 4](PASS4_2026-12-19.md), 03:25–03:27, #64 and #69, or 05:04–05:05, #101 and #106 | Keep the R01 midpoint preview and the resulting point together. Pass 3 placed this point incorrectly. |
 | Website yard approach, guide Join pad | [Initial solo run](TESTING.md#release-1000-check), 06:16–06:50, #129 and #157 | Use the profile and cut/fill view for the 7 m approach from R03 to P01. Show the pad surface staying fixed. |
-| Website Sharing, guide import preview | Pass 4, #162, #190, #194 and 09:38–09:40 | Show disabled sharing in S&D and the two-stick Game stakes preview. Remove identifying filenames and paths before use. |
+| Website Sharing, guide import preview | Pass 4, #162, #190, #194 and 09:38–09:40 | Retake the S&D project export and Add preview on 1.0. The old disabled sharing view is obsolete. Use the two-stick Game stakes preview only for wooden stakes. Remove identifying filenames and paths before use. |
 | Website Road design, guide banking | Pass 3, #234 and #239 | Pair the 84% and 100% diagrams with their 40° and 45° labels. Retake the obscured world ribbon. |
 
 ### Flower Hill preview media in use
@@ -108,7 +109,6 @@ All crops are from Dirt Town public build `25c710534b58`. Coordinates are width 
 | road_connect.jpg | j8 #52 · 1424 × 602 at (302, 604) | Website Road design and guide §5. B2.1 joins B2 in blue. Separate example from the red menu. |
 | sd_midpoint.jpg | Pass 4 03:25 · 832 × 194 at (1040, 548) | Guide §3. R01 midpoint at 7.56 m. #64 and #69 verify the insertion. |
 | sd_join_pad.jpg | j6 #143 · 2544 × 1120 at (8, 166) | Website gallery and guide §3. Profile above both P02 approaches, with R01 selected. |
-| sd_key_card.jpg | D 01:37 · 1126 × 510 at (374, 90) | Website Upgrade and guide §10.2. Three columns, 3-button preset. Excludes the earlier footer. |
 | map_toolbar.jpg | #167 · 2544 × 164 at (8, 1198) | Guide §5. Unobstructed lower controls. #162 has a tooltip. |
 | radial_menu.jpg | E 00:12 · 880 × 704 at (840, 480) | Website On foot and guide §3. R01 point 2 Move preview, 13.02 m. No claim about committing the move. |
 
@@ -117,7 +117,7 @@ The [Pass 3](PASS3_2026-12-19.md) T junction also appears in guide §3. Keep the
 ### Shots still needed
 
 - **Hero and social preview.** A player should frame the full blade on a clear road, with S&D tracking ON and game hold off. Take a second clean view for the website preview and Nexus header. Check the crops at 1920 × 1080, 1200 × 630 and 1300 × 372.
-- **Controls and upgrade.** Recheck the final mouse preset, key card, source switch and enabled toolbar controls against the shipping build. The illustrated 3-button preset is one configuration.
+- **Controls and upgrade.** Recheck the final mouse preset, key card, source switch and enabled toolbar controls against the shipping build. The [current key card](../docs/images/sd_key_card.jpg) in the website upgrade section and guide §10.2 uses the default right-mouse preset. Retake the F1 panel with **Change keys** and left-click placement visible. The old `map_keys_panel.jpg` shows obsolete right-click placement.
 - **On foot.** With a physical mouse, record a single wheel step on a highlighted wedge, then release. Show the final value holding steady.
 - **Game stakes roads.** The stills cover Connect and mixed widths. For motion, show the same links surviving a drag with [M] visible. Use B 02:37–03:10 for the width change.
 - **Sharing and driving.** Retake the import preview with neutral file names if needed. In [Pass 2](PASS2_2026-12-19.md), 24:50 shows ON and GAME HOLD OFF before the pause regression. D 01:45 shows OFF and #92 shows an unsupported machine. None establishes current tracking behavior.

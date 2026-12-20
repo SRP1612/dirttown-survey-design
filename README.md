@@ -20,14 +20,14 @@ Close Dirt Town. Back up the save, old mod, `mod_configs\survey_design.ini`, all
 
 | What other mods do you use? | Which edition should you install? |
 |---|---|
-| None, or just Steam Workshop mods | [**Standalone**](docs/GUIDE.md#standalone-preview). Workshop mods still load. Mod Loader plugins won’t run. |
+| None, or just Steam Workshop mods | [**Standalone**](docs/GUIDE.md#standalone). Workshop mods still load. Mod Loader plugins won’t run. |
 | A mod that requires Dirt Town Mod Loader | [**Complete**](docs/GUIDE.md#sd-complete). A built-in fork of veilednet’s Mod Loader 4.0.6 runs compatible plugins. F10 is unavailable. Use the station for deliveries. |
 
 Both require Dirt Town 0.2.0 public build `8bc760ee0dcf` (Steam 27535554). Neither needs a separate loader or S&D plugin.
 
 The [regular plugin](docs/GUIDE.md#regular-plugin) needs a loader that supports native plugins on this exact build. Stock 4.0.6 skips them. [Civil 3D tools](tools/README.md) are optional.
 
-Close the game. Disable a previous preview with its own `Disable.cmd` and move any old loader and S&D plugin outside the game folder. Extract the chosen ZIP beside `dirttown.exe` and run `Install.cmd` in the new subfolder. Keep it for removal.
+Close the game. For an existing Standalone or Complete installation, run its own `Disable.cmd` first. For a separate loader, move its `version.dll` and the old S&D plugin ZIP or folder outside the game folder. Extract the chosen ZIP beside `dirttown.exe` and run `Install.cmd` in the new subfolder. Keep the folder for removal. `GUIDE.pdf` and `KEYS.txt` are beside the installer.
 
 ## Quick start on a new solo site
 
@@ -44,7 +44,12 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 
 [See the two clicks](https://srp1612.github.io/dirttown-survey-design/#start) · [Try the radial menu](docs/GUIDE.md#quick-start-with-the-radial-menu) · [Connect four pads](docs/GUIDE.md#connect-four-pads) · [Check progress](docs/GUIDE.md#remaining-work-and-grade-completion)
 
-**Ctrl+End** shows your bindings. Older settings may keep **Numpad +** for [experimental tracking](docs/GUIDE.md#74-sd-contour-tracking-ctrlt). The blade can move immediately.
+## Before driving
+
+Open **Map > Keys F1 > Change keys**. [First-run migration](docs/GUIDE.md#upgrade-from-0933) moves six old shortcuts off excavator controls when the new bindings are free. Older settings may keep **Numpad .** for the key card and **Numpad +** for tracking. The defaults are **Ctrl+End** and **Ctrl+T**.
+
+- Use Dirt Town’s **Hold Grade** for wooden stakes. For [experimental solo tracking](docs/GUIDE.md#74-sd-contour-tracking-ctrlt), select an S&D road and release Hold Grade. The blade can move immediately. A [pass plan](docs/GUIDE.md#deep-cuts-in-steps) sets a temporary target across the road and its joined surfaces.
+- The [stock digging bucket](docs/GUIDE.md#excavator-buckets) brakes cutting inputs near the target. If you swing back **BELOW GRADE**, raise the boom manually. Supported fixed buckets can also follow grade. [Tool calibration](docs/GUIDE.md#calibrate-a-vehicle-or-attachment) is optional.
 
 ## Report a bug
 

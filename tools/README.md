@@ -1,12 +1,17 @@
 # Survey and Design: Civil 3D tools (optional)
 
-Use **Ctrl+E** in Dirt Town to export a design or survey. Export and Import are disabled in S&D points. Close the map and press **Ctrl+F6** to return to Game stakes. The share file excludes your independent project. To share a site with another player, send the `.dtdesign` from `share\`. They can preview it under **File > Import**. For manual junctions, use a version that understands road paths. Send any custom road widths separately so the recipient can set them in **Properties**.
+Press **Ctrl+E** in Dirt Town to export the active layout. Open **File > Files** on the map for the output folder. CAD files go in `civil3d\`. Choose the file in `share\` that matches the layout you want to send.
+
+- **Game stakes** exports a `.dtdesign`. Send custom road widths separately. The recipient can preview the design under **File > Import** before planting wooden stakes.
+- **S&D points** exports a solo `.sdpoints` project including widths and joins. On the same map in S&D points, **File > Import > Add** appends elements to the current project. Use the mod for this format. The Python tools work with the formats listed below.
+
+**Ctrl+F6** switches layouts in solo play without copying points. **Ctrl+Insert** previews the newest compatible file in `import\`. Check the source and any replacements before pressing again within 10 seconds to confirm.
 
 ## Choose a tool
 
 - **Check a design before planting** with `dt_preflight.py`. It reads LandXML, PNEZD, CSV and `.dtdesign` without editing the design or save. Start here if a file came from someone else.
-- **Survey current ground** with `dt_survey.py` while the game is running. It uses the Mod Loader's `mods\kit_cmd.txt` to sample the map, a rectangle, your surroundings or points in a CSV. Outputs include LandXML, Esri ASCII DEM, PNEZD CSV and a preview PNG.
-- **Read or edit a save directly** with `dt_sticks.py`. Close the game and work on a copy. It lists, exports and imports sticks and backs up the save to `backups\` before writing. Direct writes still need retesting on build `8bc760ee0dcf`. For live placement from Civil 3D, see section 11 of the player guide in the main ZIP.
+- **Survey current ground** with `dt_survey.py` while the game is running. It requires a loader with the kit command interface, unavailable in Standalone. It uses the loader's `mods\kit_cmd.txt` to sample the map, a rectangle, your surroundings or points in a CSV. Outputs include LandXML, Esri ASCII DEM, PNEZD CSV and a preview PNG.
+- **Read or edit a save directly** with `dt_sticks.py`. Close the game and work on a copy. It lists, exports and imports sticks and backs up the save to `backups\` before writing. Direct writes still need retesting on build `8bc760ee0dcf`. For live placement from Civil 3D, see section 11 of the player guide in your edition’s ZIP.
 
 ## Get started
 
@@ -23,7 +28,7 @@ same origin used for import. `--extent xmin zmin xmax zmax` checks a known site 
 Python's keep option. The save's map extent is not decoded, so supply `--extent` separately.
 Long spans over 100 m are advisory. Curves are approximated; check the resulting geometry.
 In-game planting may skip sticks under 0.5 m apart or past 256 per colour; Python warns on
-spacing and normally refuses excess capacity. The import folder lists `.dtdesign` and
-`.sticks.csv`; LandXML/PNEZD use the in-game design-file workflow. A headered easting/northing
+spacing and normally refuses excess capacity. Game stakes lists `.dtdesign` and
+`.sticks.csv` in the import folder. LandXML/PNEZD use the in-game design-file workflow. A headered easting/northing
 CSV is interpreted differently in game. The sample designs in `tools/samples` have expected
 exit codes: good 0, too_many 2, too_close 1, curve 1.

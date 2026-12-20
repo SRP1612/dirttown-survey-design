@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Survey and Design for Dirt Town · 1.0 preview</title>
+<title>Survey and Design for Dirt Town · 1.0.0.0</title>
 <meta name="description" content="Plan a haul road in Dirt Town without moving your game stakes. Fit a fork, join a yard and check cut and fill on the contour map.">
 <link rel="canonical" href="https://srp1612.github.io/dirttown-survey-design/">
 <meta property="og:type" content="website">
@@ -141,7 +141,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <header class="hero band">
   <div class="wrap">
     <div>
-      <div class="eyebrow">Dirt Town &nbsp; / &nbsp; 1.0 preview</div>
+      <div class="eyebrow">Dirt Town &nbsp; / &nbsp; 1.0.0.0</div>
       <h1>Survey and Design</h1>
       <p class="tag">Draw the haul road before you cut into the hill.</p>
       <p class="lede">Plan the climb on a contour map. See where to cut from the cab and measure how much dirt is left after each pass.</p>
@@ -175,10 +175,10 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 
 <section class="facts band" aria-label="At a glance">
   <div class="wrap">
-    <div><b>Survey and Design 1.0.0.0</b><span>Development preview · <a href="#upgrade">Upgrading from 0.9.3.3?</a></span></div>
+    <div><b>Survey and Design 1.0.0.0</b><span>In testing · <a href="#upgrade">Upgrading from 0.9.3.3?</a></span></div>
     <div><b>Choose your install</b><span><a href="#install">Standalone or Complete?</a></span></div>
     <div><b>Dirt Town 0.2.0</b><span>Public build 8bc760ee0dcf</span></div>
-    <div><b>In testing</b><span><a href="#testing">Preview limits and build notes</a></span></div>
+    <div><b>In testing</b><span><a href="#testing">Experimental features and build notes</a></span></div>
   </div>
 </section>
 
@@ -258,7 +258,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     <div class="txt">
       <div class="num">S&amp;D points · Junctions</div>
       <h2>Turn a haul road into a network</h2>
-      <p>Give a side road its own grade, then decide where it should meet the main road. Open the <a href="GUIDE.html#independent-sd-elements-solo-preview">S&amp;D points</a> map with <kbd>Ctrl+M</kbd> to try it.</p>
+      <p>Give a side road its own grade, then decide where it should meet the main road. Open the <a href="GUIDE.html#independent-sd-elements-solo-only">S&amp;D points</a> map with <kbd>Ctrl+M</kbd> to try it.</p>
       <ul class="pts">
         <li><b>Start a side road</b>Turn on Road curves and Snap. Draw a through road and press Enter. Start a new road on the first road’s centreline. Click the other end and press Enter.</li>
         <li><b>Fit the junction</b>Select either road. In Properties choose <a href="GUIDE.html#start-a-branch-at-a-trunk-point">T fork for a straight entry or Via for a curved approach</a>.</li>
@@ -337,8 +337,10 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <h2>See your grade while you dig</h2>
       <p>Design lines, posts, vertical transitions and slopes are drawn right in the world (<kbd>Ctrl+F3</kbd>). The compact survey slip (<kbd>Ctrl+Home</kbd>) tells you if the spot under you needs a CUT, a FILL or is ON GRADE.</p>
       <ul class="pts">
-        <li><b>Choose the grade control</b>Use Hold Grade for wooden stakes. For experimental solo S&amp;D tracking, enable Road curves and S&amp;D tracking. Select a road and stop with the blade midpoint on it. Release Hold Grade before pressing <kbd>Ctrl+T</kbd>. The blade can move immediately.</li>
+        <li><b>Choose the grade control</b>Use Hold Grade for wooden stakes. For experimental solo S&amp;D tracking, enable Road curves and S&amp;D tracking. In S&amp;D points, select a road or a joined pad’s approach. Stop with the blade midpoint over that surface. Release Hold Grade before pressing <kbd>Ctrl+T</kbd>. The blade can move immediately.</li>
         <li><b>Read the slip</b>ON controls lift and tilt. LIFT controls elevation only. GUIDE gives manual corrections. Press <kbd>Ctrl+T</kbd> and check OFF before pausing. <a href="GUIDE.html#74-sd-contour-tracking-ctrlt">Check blade limits</a>.</li>
+        <li><b>Cut in <a href="GUIDE.html#deep-cuts-in-steps">passes</a></b>With tracking off, select the road and choose Passes → Plan passes. The cyan grid shows the current target. Map cut/fill and quantities use finished grade.</li>
+        <li><b>Dig with a <a href="GUIDE.html#excavator-buckets">bucket limiter</a></b>The stock digging bucket brakes cutting inputs. You can swing outside to dig out a rock and return below grade. At BELOW GRADE, raise the boom manually. Supported fixed buckets can also follow grade. <a href="GUIDE.html#calibrate-a-vehicle-or-attachment">Calibration</a> is optional.</li>
         <li><b>See behind the machine</b>Press <kbd>Ctrl+Shift+F3</kbd> for see-through lines. <kbd>Ctrl+F2</kbd> changes how much detail you see.</li>
       </ul>
     </div>
@@ -349,7 +351,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       </figure>
       <figure id="slip-shot">
         <img src="images/survey_slip_contour_info.png" alt="Expanded survey slip showing stakeout bearing, bend angle, curve radius and 45 percent bank" width="346" height="774" loading="lazy">
-        <figcaption class="cap">Expand <code>[+] MORE POINT INFO</code> for coordinates, bend angle, curve length and bank readout.</figcaption>
+        <figcaption class="cap">Earlier slip · Expand <code>[+] MORE POINT INFO</code> for bend details. The current slip shows bank in degrees.</figcaption>
       </figure>
     </div>
   </div>
@@ -438,7 +440,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <div class="num">Illustrated guide</div>
       <h2>Plan your first site</h2>
       <p><a href="GUIDE.html#2-quick-start-your-first-level-pad-in-5-minutes">Level a pad</a>, then <a href="GUIDE.html#draw-a-road-and-control-its-grade">draw a road</a> to reach it. Use the <a href="GUIDE.html#road-profile">road profile</a> to spot steep sections before you dig.</p>
-      <p>For offline use, open <b>mods/survey_design/docs/GUIDE.pdf</b> inside the main release zip.</p>
+      <p>For offline help, find <b>GUIDE.pdf</b> and <b>KEYS.txt</b> beside Install.cmd in Standalone or Complete. The regular plugin stores them under <code>mods/survey_design/docs/</code>.</p>
     </div>
   </div>
 </section>
@@ -450,14 +452,16 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <h2>Keep your save and its survey data together</h2>
       <p>Close the game and back up the save, old mod, <code>mod_configs\survey_design.ini</code> and <code>mod_configs\survey_design\</code>. Include your custom output folder if you set one.</p>
       <p><a href="GUIDE.html#upgrade-from-0933">Full upgrade and rollback guide</a></p>
+      <p>Before driving, open the map (<kbd>Ctrl+M</kbd> by default), press <kbd>F1</kbd> and choose <b>Change keys</b>. Use Pick from list to rebind without pressing a machine control.</p>
       <figure>
-        <img src="images/sd_key_card.jpg" alt="S&amp;D points key card with Ctrl+F6 to switch layouts and Ctrl+T for tracking" width="1126" height="510" loading="lazy">
-        <figcaption class="cap">Press Ctrl+End to check your bindings. This S&amp;D points example uses the 3-button mouse preset.</figcaption>
+        <img src="images/sd_key_card.jpg" alt="S&amp;D points key card showing Ctrl+End, Ctrl+T and the right-mouse radial menu" width="1125" height="743" loading="lazy">
+        <figcaption class="cap">Default S&amp;D points controls · Ctrl+Home shows the slip. Ctrl+End shows this card. Ctrl+Ins is short for Ctrl+Insert.</figcaption>
       </figure>
     </div>
     <ul class="pts">
       <li><b>Open a copy of a familiar site</b>Compare your wooden stakes and road heights first. Press <kbd>Ctrl+F6</kbd> to compare layouts. The game’s Grade Sticks tool can still change wooden stakes in either view.</li>
       <li><b>Check the old shortcuts</b>Your INI may still use Numpad . for the key card and Numpad + for <code>follow curves</code>. That second key now controls experimental tracking and can move the blade immediately. The new defaults are <kbd>Ctrl+End</kbd> and <kbd>Ctrl+T</kbd>.</li>
+      <li><b>Check excavator controls</b>On first run, S&amp;D moves six <a href="GUIDE.html#upgrade-from-0933">older shortcuts</a> if they still match and the new bindings are free. Check for conflicts with the game and other mods.</li>
       <li><b>Check project status</b>Dirt Town controls autosaves. S&amp;D writes edits separately. If the slip reads Unlinked draft, <a href="GUIDE.html#recover-a-project">check the project files</a>.</li>
       <li><b>Rolling back?</b>Keep newer work separately. Restore the old mod, save, settings and output files together. Restoring just the game save leaves the newer project in that slot.</li>
     </ul>
@@ -467,7 +471,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <section class="band" id="testing" style="background:var(--soil2)">
   <div class="wrap">
     <h2>What’s still in testing?</h2>
-    <p>The 1.0 preview is for solo projects on the public game build. The Flower Hill layout switch was recorded in the 1.0 preview. Some screenshots, including the dozer on the banked bend, show earlier builds. Follow the current <a href="GUIDE.html">guide</a> for button names and shortcuts.</p>
+    <p>S&amp;D points, tracking and the bucket limiter are experimental solo features. The Flower Hill layout switch was recorded during 1.0 testing. Some screenshots, including the dozer on the banked bend, show earlier builds. Follow the current <a href="GUIDE.html">guide</a> for button names and shortcuts.</p>
     <p>To share a solo layout with players who use the game’s Hold Grade, <a href="GUIDE.html#plant-a-project-pad-as-game-stakes">plant an S&amp;D pad or baked road as wooden stakes</a>.</p>
     <p>For co-op, keep using Game stakes. Host and guest controls still need a multiplayer check. For a released version, follow the PDF included in its ZIP.</p>
     <p><a href="https://github.com/SRP1612/dirttown-survey-design/issues">Report a problem</a> with your game build, edition, mod version, steps and result. Press <kbd>F8</kbd> when it happens, then choose <strong>Esc &gt; OPEN DUMPS FOLDER</strong>. <a href="GUIDE.html#103-f8-debug-dumps-and-bug-reporting">Check your F8 ZIP for private details</a> before you <a href="https://www.dropbox.com/request/gxbbn5achicwwceaolnk">upload it privately to Stickypow via Dropbox</a>. Uploads are optional. Include the dump date and time in your report and keep the ZIP and full filename private.</p>
@@ -478,11 +482,11 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
   <div class="wrap">
     <h2>Standalone or Complete?</h2>
     <p><strong>Install one edition.</strong> Both include every S&amp;D tool, Game stakes and experimental S&amp;D points. Choose based on your other mods.</p>
-    <p>Choose <a href="GUIDE.html#standalone-preview"><strong>Standalone</strong></a> for S&amp;D alone or with Steam Workshop mods. It can’t run Mod Loader plugins.</p>
+    <p>Choose <a href="GUIDE.html#standalone"><strong>Standalone</strong></a> for S&amp;D alone or with Steam Workshop mods. It can’t run Mod Loader plugins.</p>
     <p>Choose <a href="GUIDE.html#sd-complete"><strong>Complete</strong></a> if another mod requires Dirt Town Mod Loader. It includes a fork of veilednet’s Mod Loader 4.0.6 for compatible plugins. F10 is unavailable. Use the station for deliveries.</p>
     <p>Both require Dirt Town 0.2.0 public build <strong>8bc760ee0dcf</strong> (Steam 27535554). Neither needs a separate loader or S&amp;D plugin.</p>
     <div class="steps">
-      <div><h3>Back up</h3><p>Close the game. <a href="#upgrade">Back up your save and mod files</a>. Run the previous preview’s own <code>Disable.cmd</code>. Move old loaders and S&amp;D plugins outside the game folder.</p></div>
+      <div><h3>Back up</h3><p>Close the game. <a href="#upgrade">Back up your save and mod files</a>. Run the old Standalone or Complete edition’s <code>Disable.cmd</code> first. If switching from a separate loader, move its <code>version.dll</code> and S&amp;D plugin outside the game folder.</p></div>
       <div><h3>Install one edition</h3><p>Extract beside <code>dirttown.exe</code>. Open the new subfolder and run <code>Install.cmd</code>. Keep it for removal. Both editions use <code>version.dll</code>.</p></div>
       <div><h3>Check the map</h3><p>Load a new solo site. Press <kbd>Ctrl+M</kbd> for the map, <kbd>F1</kbd> for map controls or <kbd>Ctrl+End</kbd> for your keys.</p></div>
     </div>

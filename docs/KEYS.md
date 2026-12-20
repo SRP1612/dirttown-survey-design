@@ -18,9 +18,11 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 
 ## Older bindings
 
-**Upgrading from 0.9.3.3?** Check `show keys` (formerly Numpad .) and `follow curves` (formerly Numpad +). Your existing `<game folder>\mod_configs\survey_design.ini` may keep those bindings. In 1.0, `follow curves` controls experimental S&D tracking. Use the game's own Hold Grade for game stakes. Set a key to `none` to turn it off. [Upgrade and rollback guide](GUIDE.md#upgrade-from-0933).
+Before driving, open **Map > Keys F1 > Change keys**. A 0.9.3.3 INI may keep **Numpad .** for the key card and **Numpad +** for `follow curves`. The latter now arms experimental tracking and can move a blade immediately. Use Dirt Town’s Hold Grade for wooden stakes.
 
-**Upgrading from 0.9.0?** If undo was still on **Numpad 0**, 0.9.1 switches it to **Ctrl+Z** once. Other bindings stay as you set them. You can switch back to **Numpad 0** in the ini after the first run.
+On first run, S&D moves six old Ctrl shortcuts off excavator controls when the old binding matches exactly and the new shortcut is free in S&D. Other custom bindings stay in place. Check the [old and new keys](GUIDE.md#upgrade-from-0933) if a shortcut still moves the machine. Add **Shift** to the world overlay shortcut to change depth.
+
+Upgrading from 0.9.0 also moves the original **Numpad 0** undo shortcut to **Ctrl+Z** once. Use **Change keys** to reassign it.
 
 ## Before you edit
 
@@ -44,7 +46,7 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 | Ctrl+PageUp | `radius up` | With no design loaded, a bigger original-ground capture round you (10, 25, 50, 100, 200 m half-width) |
 | Ctrl+PageDown | `radius down` | With no design, a smaller capture round you |
 | Ctrl+F3 | `show in world` | Show or hide the design drawn in the world |
-| Ctrl+Shift+F3 | `world depth` | Toggle world overlay between depth-tested (default, hidden behind terrain and machines) and see-through |
+| Ctrl+Shift+F3 | Shift with `show in world` | Toggle between depth-tested (default, hidden behind terrain and machines) and see-through. |
 | Ctrl+F2 | `world detail` | Cycle the overlay's detail: focus on the selected colour, everything, stakes only, lines only |
 | Ctrl+F6 | `independent design` | In solo play with the map open or closed, switch between S&D points and the configured source (usually Game stakes). Switching clears selection and stops S&D tracking. The slip highlights the saved choice. |
 | Ctrl+F7 | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `8bc760ee0dcf`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
@@ -54,6 +56,8 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 | Ctrl+Insert | `import design` | Preview the newest design in the import folder. Press again within 10 seconds to append S&D elements or plant game stakes. Ctrl+Z undoes the import. |
 
 ## Select a point
+
+In **S&D points**, use the same keys to step through points within one element. **Numpad 1** selects the first point of the next element.
 
 | Default key | Setting name | What it does |
 |---|---|---|
@@ -68,7 +72,9 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 | Mouse5 | `clear target` | 5-button preset: deselect |
 | Numpad - | `clear selection` | Clear selection and the S&D placement destination. While entering a height, delete one digit. |
 
-## Edit sticks
+## Edit points and sticks
+
+In **S&D points**, edits affect the selected project point or element. In **Game stakes**, they change wooden stakes in the save.
 
 | Default key | Setting name | What it does |
 |---|---|---|
@@ -80,7 +86,7 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 | Numpad 4 | `move stake here` | Move the selected stick to where you stand, keeping its height |
 | Numpad 6 | `snap to curve` | Snap the selected stick onto a ring of another colour's road curve |
 | Ctrl+Numpad 4 | `snap to edge` | Snap the selected pad stick or road end onto the nearest edge of another colour's road, at its height |
-| Ctrl+Numpad 0 | `delete stake` | Remove the selected stick (through the game's stick tool); undo plants it back |
+| Ctrl+Numpad 0 | `delete stake` | Delete the selected project point or game stake. Ctrl+Z undoes the edit. |
 | Ctrl+Z | `undo edit` | Undo an edit or batch, including bend radius, bank, grade, path and width changes (50 steps by default) |
 | Ctrl+Y | `redo edit` | Redo what undo last took back (a new edit clears it) |
 
@@ -94,10 +100,10 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 | Ctrl+Numpad 9 | `curve bank up` | Increase bank by 0.5° up to 45° |
 | Ctrl+Numpad 3 | `curve bank down` | Decrease bank by 0.5°. Press again at 0° to restore Auto or the default. |
 | Ctrl+Numpad 6 | `bake bank to pad` | In Game stakes, bake a road into a spare colour. In S&D points, create a read-only strip. For a direct copy, choose [Properties > Bake to game stakes](GUIDE.md#plant-a-project-pad-as-game-stakes). |
-| Ctrl+Numpad 7 | `loop road` | Make the selected stick's road a closed loop, linked in the order its sticks were placed. On a loop: tidy it to the shortest way round; twice within 4 s: an ordinary road again |
+| Ctrl+Numpad 7 | `loop road` | Close a road with at least three points. On an S&D loop, press once to reopen. On a Game stakes loop, press once to tidy or twice within 4 seconds to reopen. |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected point or stick with the next one on its loop. |
-| Ctrl+T | `follow curves` | Experimental solo tracking on an S&D road. Check the slip for ON (lift and tilt), LIFT (height only) or GUIDE (manual). For the stock digging bucket or supported fixed buckets, choose Hard or Soft under **Tracking & Bucket Limiter**. READY means armed. LIMIT means braking. Game Hold Grade takes priority. |
-| Ctrl+F5 | `calibrate vehicle` | Open tool calibration in a solo seat with both grade controls off. Attachment checks are automatic. Optional F8 measurements export game dumps. Ctrl+F5 returns to the panel. F9 records a Dirt Town take. |
+| Ctrl+T | `follow curves` | Toggle experimental tracking or bucket limiting on an S&D road in solo play. Check the slip and [cab controls](#in-the-cab). |
+| Ctrl+F5 | `calibrate vehicle` | Open [calibration](GUIDE.md#calibrate-a-vehicle-or-attachment) while seated in solo play with the map closed and both grade controls off. F8 measurements export game dumps. Ctrl+F5 returns to the panel. F9 records a Dirt Town take. |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
 
 ## On foot
@@ -120,7 +126,12 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 
 ## In the cab
 
-For [experimental solo tracking](GUIDE.md#74-sd-contour-tracking-ctrlt), enable **Road curves** in **Roads & Curves** and **S&D tracking** in **Tracking & Bucket Limiter**. Select an S&D road. From a [linked pad](GUIDE.md#join-a-road-to-a-pad), choose the approach in Properties, for example **Select R01 (joined)**. Stop with the blade midpoint on the surface. Release game Hold Grade before pressing **Ctrl+T**. The blade can move immediately. Press again and check **OFF** before pausing or leaving the seat.
+For [experimental solo tracking](GUIDE.md#74-sd-contour-tracking-ctrlt), enable **Road curves** in **Roads & Curves** and **S&D tracking** in **Tracking & Bucket Limiter**. Select an S&D road. From a [linked pad](GUIDE.md#join-a-road-to-a-pad), choose the approach in Properties, for example **Select R01 (joined)**. Release game Hold Grade before pressing **Ctrl+T**. Press again to disarm and check **OFF** before pausing or leaving the seat.
+
+- **Blade.** Stop with the midpoint on the surface before arming. The blade can move immediately. **ON** controls lift and tilt. **LIFT** controls elevation only. **GUIDE** leaves you in manual control.
+- **Passes.** The cyan grid shows the active target for tracking and bucket braking. The map and quantities use finished grade. Disarm before changing passes.
+- **Stock digging bucket.** Choose **Hard** or **Soft** under **Tracking & Bucket Limiter**. **READY** means armed. **LIMIT** means braking. Swing outside to dig out a rock and you can return below the target. At **BELOW GRADE**, raise the boom manually.
+- **Supported fixed buckets** can also follow grade. Centre both tips over the surface, release the boom near grade and hold steady. Look for **TRACKING**. [Bucket coverage and recovery](GUIDE.md#excavator-buckets)
 
 ## While typing a height
 
