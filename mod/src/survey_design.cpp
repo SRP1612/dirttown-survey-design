@@ -2226,7 +2226,7 @@ static bool ExecIo(const saveio::Job& j, std::string* err) {
             const DWORD code = GetLastError();
             ok = false;
             *err = j.createOnly && (code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS)
-                 ? "A project now exists here. Edit cancelled. Back up the folder and reopen the site."
+                 ? "Project exists. Edit cancelled. Back up the folder and reopen the site."
                  : LastErr("cannot move the temporary file into place");
         }
         if (!ok) DeleteFileW(tmp.c_str());
@@ -2398,7 +2398,7 @@ static bool StoreProject(const independent::Project& p, std::string& error) {
     if (job.data.empty()) { error = "Could not encode S&D points"; return false; }
     job.createOnly = !pending && !g_projectVersion;
     if (!pending && g_projectVersion && !ProjectStillMatches(job.path, g_projectBytes)) {
-        error = "Project changed or unreadable. Edit cancelled. Check the file before reopening the site.";
+        error = "Project changed or unreadable. Edit cancelled. Check file and reopen site.";
         return false;
     }
     // Detaching a pad or clearing the last high slot can write an older
