@@ -562,7 +562,11 @@ inline bool NearOnSeg(double ax, double az, double bx, double bz, double x, doub
     *px = ax + vx * *t; *pz = az + vz * *t;
     return L > 0;
 }
-inline std::string StickLabel(const stake::Feature& f, size_t i) { return f.name + (f.elementId ? ", point " : ", stick ") + std::to_string(i + 1); }
+inline std::string StickLabel(const stake::Feature& f, size_t i) {
+    // ShapePad sorts corners around the hull. Keep the number printed on the map.
+    const size_t number = f.pts[i].n > 0 ? size_t(f.pts[i].n) : i + 1;
+    return f.name + (f.elementId ? ", point " : ", stick ") + std::to_string(number);
+}
 }  // namespace detail
 
 // The ranked snap candidates near the cursor (cx, cz); the last one is always the plain cursor point (Free), so Tab can

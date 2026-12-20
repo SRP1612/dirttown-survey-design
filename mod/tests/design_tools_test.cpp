@@ -375,6 +375,29 @@ static void TestSnaps() {
     v = FindSnaps(pc, 100.4, 9.5);
     s = Find(v, SnapKind::Stick); CHECK(s && s->label == "Green pad, stick 4" && Near(s->y, 5));
     CHECK(!Find(v, SnapKind::Endpoint));                                    // a pad has no ends
+    {   // Pad triangulation starts the hull at #2. Map labels stay in placement order.
+        stake::Design yard;
+        yard.f.push_back({"Green pad", true, {{100, 10, 5, 1, 9}, {100, 0, 5, 2, 10},
+            {110, 0, 5, 3, 11}, {110, 10, 5, 4, 12}}, 3});
+        auto& pad = yard.f.front();
+        const auto planted = pad.pts;
+        stake::ShapePad(pad);
+        CHECK(pad.pts[0].n == 2 && pad.pts[1].n == 3);
+        auto snap = Ctx(yard);
+        for (bool project : {false, true}) {
+            snap.independent = project;
+            pad.elementId = project ? 3 : 0;
+            pad.name = project ? "P03 Quarry Yard" : "Green pad";
+            for (const auto& p : planted) {
+                const auto hits = FindSnaps(snap, p.x + 0.1, p.z);
+                const auto* target = Find(hits, SnapKind::Stick);
+                CHECK(target && target->label == pad.name + (project ? ", point " : ", stick ") + std::to_string(p.n));
+                CHECK(target && target->nudged == !project && Near(target->z, p.z) && Near(target->x, p.x + (project ? 0 : 0.52)));
+            }
+        }
+        pad.pts[1].n = 0;
+        CHECK(detail::StickLabel(pad, 1) == "P03 Quarry Yard, point 2");
+    }
     // a midpoint obeys the join angle like the centreline: its angle is measured to the snapped point, not the cursor
     SnapCtx mc = Ctx(d); mc.haveFrom = true; mc.from = {0, 5, 10};
     v = FindSnaps(mc, 10, 2);
