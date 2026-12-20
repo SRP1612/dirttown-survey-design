@@ -187,7 +187,8 @@ def main():
         return 0
     if cmd == "playtest":
         packet.generate(plan, args.mode or "playtest", args.feature, testing_only=True)
-        print(plan.folder / "testing")
+        print(plan.folder / "testing" / "short" / "copy-prompt.html")
+        print(plan.folder / "testing" / "short" / "START.md")
         return 0
     if cmd in ("discord", "preview"):
         message = packet.publishing(plan)

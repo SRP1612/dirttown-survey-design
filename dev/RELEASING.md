@@ -9,12 +9,12 @@ by asking in plain language or naming `$survey-design-release`.
 | --- | --- |
 | “Release status” | Read the current candidate, evidence and last gate report without regenerating files. |
 | “It's time for a release” | Prepare the candidate, review scope and return the plan, prompts and blockers. |
-| “Start release testing” | Generate the Skydive prompt, regular-agent fallback, manual tests and capture list. |
+| “Start release testing” | Generate numbered Skydive messages, an offline copier, regular-agent fallback, manual tests and capture list. |
 | “Feature freeze” | Focus the agreed scope on stabilization, migration, documentation and launch checks. |
 | “Ship it” | Run the final gate and publish only to authorized destinations when ready. Discord posting is separate. |
 
 The prompts can also target one feature, a bug hunt, documentation captures or retests.
-Transfer the prompt to Skydive and bring its evidence back for review.
+Send one message at a time in the same Skydive chat and bring the evidence back for review.
 
 ## Command line
 
@@ -113,8 +113,16 @@ release.bat playtest --retest
 
 A run refreshes the current testing packet. Use `--feature` with a mode to filter case IDs
 or text. Use the unfiltered packet for final scope review. Prepare and check regenerate it.
-Paste `testing/skydive-prompt.md` into Skydive with window access or give
-`testing/agent-prompt.md` to a regular agent with repo access. Run only one operator at a time.
+Open `testing/short/copy-prompt.html` locally. Start with 01 in a new Skydive chat with
+window access. Choose **Copy prompt**, paste once, wait for the result, then choose **Next**.
+Jump to an unfinished task from the menu when resuming. The number of messages follows
+the selected scope. Each stays under 800 characters, including numbering and capture cues.
+For a long case, send all its parts in order before acting. Use `testing/short/START.md`
+or numbered text files when clipboard access is unavailable. Keep `testing/skydive-prompt.md`
+and `testing/capture-list.md` for reference. No additional paste is needed.
+
+Give `testing/agent-prompt.md` to a regular agent with repo access for the fallback.
+Run only one operator at a time.
 See [Skydive](SKYDIVE.md) and [agent-assisted testing](PLAYTEST.md) for setup and evidence.
 Use a disposable solo save. Keep vehicle operation, saving, installation, imports and host/guest
 tests with players. Neither operator grants approval.

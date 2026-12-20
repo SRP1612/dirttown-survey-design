@@ -5,6 +5,7 @@ import re
 import tomllib
 import release_gate as gate
 import release_policy as policy
+import release_skydive as skydive
 
 GITHUB = "https://github.com/SRP1612/dirttown-survey-design"
 GUIDE = "https://srp1612.github.io/dirttown-survey-design/GUIDE.html"
@@ -52,7 +53,7 @@ def tasks(plan, mode, feature):
     rows = [(k, all_items[k][3]) for k in chosen if k in all_items]
     if mode == "retest":
         rows = [(f["id"], f"{f['steps']} Expected: {f['expected']} Previous: {f['actual']} "
-                          f"Evidence: {f['evidence']} Fix: {f.get('fix', 'pending')}")
+                          f"Evidence: {f['evidence']} Fix: {f.get('fix') or 'pending'}")
                 for f in plan.findings if f.get("status") != "verified"]
     if feature:
         rows = [(k, v) for k, v in rows if feature.casefold() in (k + " " + v).casefold()]
@@ -125,12 +126,13 @@ For each defect include severity, frequency, exact reproduction, evidence and a 
 For each usable capture suggest a caption and destination. Keep dumps and player information private.
 Never mark an unobserved result passed, overwrite guide assets or sign off a release.
 """
+    playbook = gate.read("dev/SKYDIVE.md")
     sky = instructions + f"""
 ## Skydive
 Use direct window control. Complete the input check below before editing. {tour}
 The reference route is subordinate to the assigned scope. Skip unsupported actions.
 
-""" + gate.read("dev/SKYDIVE.md").split("## Player setup", 1)[-1]
+""" + playbook.split("## Player setup", 1)[-1]
     agent = instructions + """
 ## Regular agent
 Read dev/PLAYTEST.md and dev/SCREENSHOTS.md. Use only the guarded controller below.
@@ -142,7 +144,13 @@ Investigate likely source locations separately from confirmed observations. Do n
 
 """ + gate.read("dev/PLAYTEST.md").split("## First run", 1)[-1]
     folder = plan.folder / "testing"
-    save(folder, "skydive-prompt.md", sky)
+    target = (f"Survey and Design {plan.version} | {mode} | {build}\n"
+              f"Dirt Town {cfg['game_version']} build {cfg['game_build']}, target loader {cfg['loader']}.")
+    skydive.write(folder / "short", skydive.messages(
+        target, MODES[mode], auto, tour=playbook if full else "", launch=bool(launch)))
+    save(folder, "skydive-prompt.md",
+         "[Copy one message at a time](short/copy-prompt.html) or use [plain text](short/START.md). "
+         "Captures are included. The full reference follows.\n\n" + sky)
     save(folder, "agent-prompt.md", agent)
     save(folder, "manual-tests.md", "# Player only\n\n" + bullets(manual) + ("\n\n## Gaps\n" + bullets(gaps) if gaps else ""))
     save(folder, "regression-checklist.md", f"# {mode} | {feature or 'all'}\n\n" + bullets(auto + manual))

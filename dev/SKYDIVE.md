@@ -2,13 +2,18 @@
 
 Each take should teach one action a player can repeat. **Stay on foot or in the site map.** The player handles all vehicle testing, including map vehicle previews, turning checks, driving, blade tracking and earthmoving.
 
-## Copy into Skydive
+## Start a testing pass
 
-Attach this file or open it where Skydive can read it. Use a session with direct access to the game window.
+Run `release.bat playtest` from the checkout root. The [release handbook](RELEASING.md)
+lists the options for focused passes, documentation, bug hunts and retests. Open the
+printed `short/copy-prompt.html` with a browser or use `short/START.md`. Copy one
+numbered message at a time in the same Skydive chat with game window access. Start
+with 01, wait for each reply and skip completed checks when resuming. Each task
+includes its captures. Keep this playbook for reference.
 
-> Follow the Skydive playbook in Dirt Town. Run the input check, then A and B on the confirmed disposable solo site. Stay on foot and skip every vehicle feature. Capture each tool in use and its visible result. Inspect the screen after each action. Skip blocked takes and continue independent ones. Stop on lost focus, unexpected save, or player takeover. Return a take log with timestamps, missing shots and confusing controls. Leave the map in VIEW.
-
-**Full tour** — Replace “A and B” with “A through E, then three unused variations”. For repeat sessions attach the previous log, reuse verified setups and prioritize missing shots. If the yard or road already exists, confirm which colours are available for edits before reusing them.
+The full tour covers A through E and three unused variations. For repeat sessions
+reuse verified setups and prioritize missing shots. Confirm which existing designs
+are available for edits before reusing them.
 
 ## Player setup
 

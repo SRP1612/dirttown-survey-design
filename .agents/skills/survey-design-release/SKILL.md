@@ -53,7 +53,15 @@ missing, add concrete cases to the candidate's testing section before regenerati
 Each run replaces the current testing files. Preserve distinct copies when asked for
 multiple packets. Link the actual files in `dist/release-V/testing/` in the reply.
 
-- `skydive-prompt.md` is the primary handoff. Provide it for the user to paste into Skydive.
+- For **every Skydive pass**, lead with `short/copy-prompt.html` and link `short/START.md`
+  as the plain-text alternative. Start at 01 in a new chat. Copy one message, wait for
+  the result, then advance in the same chat. Captures are included. Keep the long
+  `skydive-prompt.md` and capture list for reference.
+- For custom routes and follow-ups use `dev/release_skydive.py`'s `write` with a
+  short output folder and ordered (title, body) pairs. Include setup, capture cues in
+  each task, and a final report. Keep every numbered paste under 800 characters.
+  Check the generated messages against the requested scope, controls and build.
+  Preserve the same format when the user changes assignments mid-pass.
 - `agent-prompt.md` is the regular-agent fallback. For an authorized live session follow
   [PLAYTEST.md](../../../dev/PLAYTEST.md) and [SKYDIVE.md](../../../dev/SKYDIVE.md).
 - Include `manual-tests.md` and `capture-list.md`. Use one controller on a disposable solo

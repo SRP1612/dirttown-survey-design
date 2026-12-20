@@ -6,7 +6,8 @@ Read the [skill](.agents/skills/survey-design-release/SKILL.md) directly if it i
 Use the current [release handbook](dev/RELEASING.md) over historical handoff instructions.
 
 - “Release status” is a read-only request. “It's time for a release” starts preparation.
-- “Start release testing” generates both operator prompts and the player checklist.
+- “Start release testing” generates the Skydive copier, numbered prompts under 800
+  characters with captures included, the regular-agent fallback and player checklist.
 - “Feature freeze” starts stabilization. “Ship it” runs the final gate and follows the
   user's authorization for the named release and destinations. Discord delivery is separate.
 
