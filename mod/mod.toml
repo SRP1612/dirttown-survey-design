@@ -63,7 +63,7 @@ help = "Stakeout: the stake nearest to you."
 [[setting]]
 name = "radial mouse"
 default = "right mouse"
-help = "On-foot controls: 3 button (Mouse3 and Ctrl+Mouse3), 5 button (Mouse4 and Mouse5), or right mouse (hold right-click and clear with Mouse3). Use right mouse only if it does not conflict with your Dirt Town controls."
+help = "On-foot controls: 3 button uses the alternate select and clear bindings. 5 button uses select target and clear target. In right mouse mode, hold right-click for the menu and use select target alternate to clear. Use right mouse only if it does not conflict with your Dirt Town controls."
 
 [[setting]]
 name = "radial key"
@@ -98,7 +98,7 @@ help = "Clear the selection on the slip, in the world and on the map. In S&D poi
 [[setting]]
 name = "show in world"
 default = "Ctrl+O"
-help = "Shows or hides the design drawn in the world: every colour's line, posts and labels (length, slope, cut / fill). With Shift (Ctrl+Shift+O): switches world depth between depth-tested (hidden behind machines and ground) and see-through."
+help = "Shows or hides the design drawn in the world: every colour's line, posts and labels (length, slope, cut / fill). Hold Shift with this shortcut to switch world depth between depth-tested (hidden behind machines and ground) and see-through."
 
 [[setting]]
 name = "world depth"
@@ -133,7 +133,7 @@ help = "Editing: moves the selected stick to where you stand (its height kept)."
 [[setting]]
 name = "snap to curve"
 default = "Numpad6"
-help = "Editing: moves the selected stick onto the nearest numbered ring of another colour's road curve (place, height). Not with Ctrl held (Ctrl+Num6 is bake bank to pad)."
+help = "Editing: moves the selected stick onto the nearest numbered ring of another colour's road curve (place, height). Release Ctrl before snapping."
 
 [[setting]]
 name = "snap to edge"
@@ -188,7 +188,7 @@ help = "Writes the sticks (or design) shown now as Civil 3D LandXML feature line
 [[setting]]
 name = "import design"
 default = "Ctrl+J"
-help = "Imports the newest .dtdesign (a design another player exported with Ctrl+E) from the import folder in your output folder. The first press shows what it holds and which colours it replaces; press again within 10 s to plant it. Ctrl+Z undoes the whole import."
+help = "Imports the newest .dtdesign from the import folder in your output folder. The first press shows what it holds and which colours it replaces; press again within 10 s to plant it. Use undo edit to reverse the whole import."
 
 [[setting]]
 name = "world detail"
@@ -263,7 +263,7 @@ help = "How far either side of a road's centreline counts as on the road for cut
 [[setting]]
 name = "cut slope"
 default = "2"
-help = "Proposed cut / fill: the side slope (run:rise, 2 = 2:1) from a road shoulder or pad edge UP to the ground where the design is below it. The map's cut / fill tint, proposed contours and volumes (Ctrl+B) follow it out to the daylight line. 0 = none (the design's top only)."
+help = "Proposed cut / fill: the side slope (run:rise, 2 = 2:1) from a road shoulder or pad edge UP to the ground where the design is below it. The map's cut / fill tint, proposed contours and volumes follow it out to the daylight line. 0 = none (the design's top only)."
 
 [[setting]]
 name = "fill slope"
@@ -303,7 +303,7 @@ help = "In solo play, switch between S&D points and your configured design. The 
 [[setting]]
 name = "zero stake road"
 default = "Ctrl+F7"
-help = "Experimental solo test. Create/remove a temporary banked road at your blade with all stake groups empty. Use Ctrl+T to engage independent tracking."
+help = "Experimental solo test. Create/remove a temporary banked road at your blade with all stake groups empty. Use the follow curves shortcut to engage independent tracking."
 
 [[setting]]
 name = "calibrate vehicle"
@@ -318,7 +318,7 @@ help = "Start or stop S&D tracking on the selected road. ON controls lift and ti
 [[setting]]
 name = "blades follow curves"
 default = "on"
-help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle entry. Press Ctrl+T to start on a selected S&D road."
+help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle entry. Use the follow curves shortcut to start on a selected S&D road."
 
 [[setting]]
 name = "excavator limiter"
@@ -413,7 +413,7 @@ help = "Grades: legs up to this grade show amber (at your own risk); steeper one
 [[setting]]
 name = "survey spacing"
 default = "0.5"
-help = "Metres between original-ground points (0.25 to 10); a site keeps the spacing of its first capture (Ctrl+L twice re-takes it at this spacing)."
+help = "Metres between original-ground points (0.25 to 10); a site keeps the spacing of its first capture (press the area survey shortcut twice to capture again at this spacing)."
 
 [[setting]]
 name = "origin easting"

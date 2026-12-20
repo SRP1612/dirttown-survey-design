@@ -9,8 +9,18 @@ int main() {
     assert(v.excavatorLimiter=="hard" && ChoicesFor("excavator limiter").count==2);
     assert(ValidateSetting("excavator limiter","Soft").normalizedValue=="soft");
     assert(!ValidateSetting("excavator limiter","0.5").ok);
-    assert(KeyBindings{}.keyKeys == "Ctrl+K");
-    assert(SlipFooter("", "") == "Map: Ctrl+M   Keys: Ctrl+K");
+    assert(SlipFooter("", "") == "Map: unbound   Keys: unbound");
+    bool trackingHint = false;
+    for (const auto& spec : kSettings) {
+        if (strcmp(spec.name, "blades follow curves") != 0) continue;
+        trackingHint = spec.shortcut && !strcmp(spec.shortcut, "follow curves") && !strstr(spec.help, "Ctrl+T");
+    }
+    assert(trackingHint);
+    KeyBindings keys;
+    keys.keyMap.clear();
+    keys.keyRamp = "none";
+    const auto tip = OnboardingTip(MapMode::View, keys);
+    assert(tip.find("Apply ramp") != std::string::npos && tip.find("Ctrl+M") == std::string::npos);
     assert(SlipFooter("Ctrl+M", "Num.") == "Map: Ctrl+M   Keys: Num.");
     for (const auto& spec : kSettings) { auto r = ValidateSetting(spec.name, CurrentValueString(spec.name, v), v); assert(r.ok && !r.clamped); }
     assert(ValidateSetting("undo steps", "0").normalizedValue == "1");

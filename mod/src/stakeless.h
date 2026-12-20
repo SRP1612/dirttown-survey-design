@@ -119,19 +119,27 @@ struct Run {
     double tipAllowance = 0;
     bool project = false; // Ctrl+F7 still requires a completely empty site.
     std::shared_ptr<const junction::PadTransition> pad;
+    double workingOffset = 0; // immutable vertical translation for this armed pass
     bool Ready() const { return SiteReady(site,project); }
 };
 inline bool Target(const Run& run, double x, double z, double* y) {
-    if (run.pad) return run.pad->Height(x,z,y);
-    return run.fork ? run.fork->Height(x,z,y) : Target(run.road,x,z,y);
+    if (!y) return false;
+    const bool ok = run.pad ? run.pad->Height(x,z,y) :
+        run.fork ? run.fork->Height(x,z,y) : Target(run.road,x,z,y);
+    if (ok) *y += run.workingOffset;
+    return ok && std::isfinite(*y);
 }
 inline bool Gradient(const Run& run, double x, double z, double* y, double* dx, double* dz) {
-    if (run.pad) return run.pad->HeightGrad(x,z,y,dx,dz);
-    if (run.fork) return run.fork->HeightGrad(x,z,y,dx,dz);
-    return Target(run.road,x,z,y) && bank::HeightGrad(run.road,x,z,y,dx,dz);
+    if (!y) return false;
+    const bool ok = run.pad ? run.pad->HeightGrad(x,z,y,dx,dz) :
+        run.fork ? run.fork->HeightGrad(x,z,y,dx,dz) :
+        Target(run.road,x,z,y) && bank::HeightGrad(run.road,x,z,y,dx,dz);
+    if (ok) *y += run.workingOffset;
+    return ok && std::isfinite(*y);
 }
 inline bool Sample(const Run& run, const Edge& e, float offset, Errors* out) {
     if (!out) return false;
+    offset += float(run.workingOffset);
     if (!run.fork && !run.pad) return Sample(run.road,e,offset,out,run.tipAllowance);
     if (!Valid(e) || !std::isfinite(offset)) return false;
     junction::Fork::Blade blade;

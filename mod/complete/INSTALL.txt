@@ -25,10 +25,24 @@ Install Complete
    survey_design" and "ready: frame 1, ground yes". Load a site and press
    Ctrl+M for the S&D map. GUIDE.pdf and KEYS.txt are beside this file.
 
+First steps on foot
+Close the map and stow Grade Sticks. They always edit wooden game stakes.
+For a separate solo layout, use Ctrl+F6 to select S&D points on the slip.
+Hold R for the radial menu. See the first page of the guide for a short
+road exercise, or open KEYS.txt for the controls.
+
 Other mods and deliveries
 Use the in-game station. The optional F10 spawner is unavailable on this
 build. Check other native plugins for compatibility before enabling them.
 Keep extended Luau off until supported on this game build.
+
+Report a problem
+Press F8 when the problem occurs, then Esc > OPEN DUMPS FOLDER. Review the
+ZIP for account details, screenshots and logs before sharing. You can send
+it privately to Stickypow via Dropbox (optional).
+https://www.dropbox.com/request/gxbbn5achicwwceaolnk
+Include the dump date and time in your bug report. Keep the ZIP and full
+filename out of public posts. See section 10.3 of the guide for details.
 
 Update, switch or remove
 Close the game. Run Disable.cmd from this build's folder before updating

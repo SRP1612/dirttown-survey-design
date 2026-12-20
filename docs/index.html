@@ -87,8 +87,10 @@ kbd{font:600 13px/1 Inter,sans-serif;background:var(--soil2);border:1px solid va
 .feat.alt{background:var(--soil2)}
 .num{color:var(--clay);font-weight:600;font-size:15px;margin-bottom:8px}
 ul.pts{list-style:none;padding:0;margin:16px 0 0}
-ul.pts li{padding:10px 0;border-top:1px solid var(--line)}
-ul.pts li b{display:block}
+ol.pts{padding-left:1.5em}
+ol.pts li::marker{color:var(--clay);font-weight:800}
+.pts li{padding:10px 0;border-top:1px solid var(--line)}
+.pts li b{display:block}
 .cap{font-size:14px;color:var(--mute);margin-top:8px}
 figure{margin:0}
 .shots{display:grid;gap:22px;justify-items:start}
@@ -145,8 +147,8 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <p><strong>Coming from 0.9.3.3?</strong> Keep your save and stakes. No conversion needed. <a href="#upgrade">Back up your save and mod files together</a> before updating, then try 1.0 on a copy.</p>
       <p><strong>New install?</strong> <a href="#install">S&amp;D Complete</a> combines S&amp;D and veilednet’s Dirt Town Mod Loader in one DLL. Steam build 27535554 is required.</p>
       <div class="btns">
-        <a class="btn main" href="GUIDE.html">Open the 1.0 guide</a>
-        <a class="btn" href="#project">Watch the 9-second demo</a>
+        <a class="btn main" href="#radial">Try the radial menu</a>
+        <a class="btn" href="GUIDE.html">Open the 1.0 guide</a>
       </div>
       <div class="secondary">
         <a href="https://www.nexusmods.com/dirttown/mods/397?tab=files">Released files on Nexus Mods</a>
@@ -181,17 +183,41 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 
 <nav class="band nav" aria-label="Sections" style="padding-block:6px">
   <div class="wrap scroll">
-    <a href="#start">First pad</a><a href="#project">S&amp;D points</a><a href="#fork">Junctions</a><a href="#map">Map editor</a><a href="#radial">On foot</a><a href="#curves">Road design</a><a href="#dig">Dig to grade</a><a href="#dirt">Volumes</a><a href="#share">Sharing</a><a href="#galt">Gallery</a><a href="#upgrade">Upgrade</a><a href="#install">Install</a><a href="GUIDE.html">Guide ↗</a>
+    <a href="#radial">Quick start</a><a href="#start">First pad</a><a href="#project">S&amp;D points</a><a href="#fork">Junctions</a><a href="#map">Map editor</a><a href="#curves">Road design</a><a href="#dig">Dig to grade</a><a href="#dirt">Volumes</a><a href="#share">Sharing</a><a href="#galt">Gallery</a><a href="#upgrade">Upgrade</a><a href="#install">Install</a><a href="GUIDE.html">Guide ↗</a>
   </div>
 </nav>
 
 <main>
+<section class="feat band" id="radial">
+  <div class="wrap">
+    <div class="txt">
+      <div class="num">Quick start · On foot</div>
+      <h2>Lay out a road with the radial menu</h2>
+      <p>Choose <strong>Game stakes</strong> to edit wooden stakes or use Dirt Town’s Hold Grade. Choose <strong>S&amp;D points</strong> for a separate solo project that starts blank. <a href="#project">Watch the two layouts switch.</a></p>
+      <p>On a solo site, close the map and stow <strong>Grade Sticks</strong>. They always edit wooden stakes. Check the survey slip (<kbd>Ctrl+U</kbd> if hidden). Use <kbd>Ctrl+F6</kbd> to switch to <strong>S&amp;D points</strong> if needed.</p>
+      <ol class="pts">
+        <li><b>Place the first point</b>Press <kbd>Numpad −</kbd> to clear any previous destination. Hold <kbd>R</kbd>, point down to <strong>Place</strong> and release. Left-click <strong>New</strong> on the second wheel.</li>
+        <li><b>Walk a few metres</b>Hold <kbd>R</kbd> and release over <strong>Place</strong> again. Each point lands at your feet. Show the road with <kbd>Ctrl+O</kbd> if hidden.</li>
+        <li><b>Raise the first point</b>Look back, aim for the gold ring and tap <kbd>R</kbd> to select. Hold <kbd>R</kbd>, hover over <strong>Height</strong>, check the point ID and scroll up one notch. Release to close. Press <kbd>Ctrl+Z</kbd> to undo the change.</li>
+      </ol>
+      <p>Hold right-click to open the wheel with the default mouse preset. <kbd>Ctrl+K</kbd> shows your bindings. <a href="GUIDE.html#quick-start-with-the-radial-menu">Follow along in the guide.</a></p>
+    </div>
+    <figure class="replay">
+      <video controls muted loop playsinline preload="none" poster="media/cancel.jpg" width="840" height="700" aria-label="Hovering over Place and returning to Cancel" aria-describedby="cancel-film">
+        <source src="media/cancel.mp4" type="video/mp4">
+        <a href="media/cancel.mp4">Open the radial menu video</a>
+      </video>
+      <figcaption class="cap" id="cancel-film">0.75× speed · In Game stakes, the centre changes from Select to Cancel as the pointer reaches Place. Return to the centre and release to cancel. Scrolling changes a value immediately, so use Ctrl+Z to undo it. <a href="GUIDE.html#on-foot-radial-menu">See all radial controls</a>.</figcaption>
+    </figure>
+  </div>
+</section>
+
 <section class="band" id="start">
   <div class="wrap">
     <div class="num">First job · Game stakes</div>
     <h2>Your first level pad in two clicks</h2>
     <div class="steps">
-      <div><h3>Open the map</h3><p>Use Game stakes with Num Lock on. Press <kbd>Ctrl+M</kbd>, choose Edit → Draw → New pad and check the empty colour.</p></div>
+      <div><h3>Switch to wooden stakes</h3><p>Press <kbd>Ctrl+M</kbd> and select <strong>Game stakes</strong>. Choose Edit → Draw → New pad and check that the colour is empty.</p></div>
       <div><h3>Pick the height</h3><p>Choose 2 corners and Level. Set Pad Rot to line up the yard, then click where the ground is at the height you want.</p></div>
       <div><h3>Plant the pad</h3><p>Move diagonally and read the cut or fill at the pointer. Click the opposite corner to plant all four sticks.</p></div>
       <div><h3>Check the grade</h3><p>Select a corner to compare Height with Ground. Close the map and dig or fill until the slip reads On grade.</p></div>
@@ -268,27 +294,6 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       </figure>
       <p>Press <kbd>Ctrl+K</kbd> for your current bindings. With the map focused, <kbd>F1</kbd> opens map controls. <a href="GUIDE.html#when-undo-skips-a-stake">What if Undo skips a stake?</a></p>
     </div>
-  </div>
-</section>
-
-<section class="feat band" id="radial">
-  <div class="wrap">
-    <div class="txt">
-      <div class="num">On foot</div>
-      <h2>Adjust a stick without opening the map</h2>
-      <p>Dirt Town’s Grade Sticks still operate on wooden stakes in either source. Stow them to use the mod’s tools. Aim at a point, then tap <kbd>R</kbd> to select it. Hold <kbd>R</kbd> to open the <a href="GUIDE.html#on-foot-radial-menu">radial menu</a>.</p>
-      <ul class="pts">
-        <li><b>Fine-tune a bend</b>Point to Radius or Bank and scroll one notch at a time. Scroll up to increase the value or down to decrease it. Release to close the menu.</li>
-        <li><b>Check the result</b>Read the new value on the slip. Press <kbd>Ctrl+Z</kbd> to undo a change or <kbd>Ctrl+Y</kbd> to put it back.</li>
-      </ul>
-    </div>
-    <figure class="replay">
-      <video controls muted loop playsinline preload="none" poster="media/cancel.jpg" width="840" height="700" aria-label="Hovering over Place and returning to Cancel" aria-describedby="cancel-film">
-        <source src="media/cancel.mp4" type="video/mp4">
-        <a href="media/cancel.mp4">Open the radial menu video</a>
-      </video>
-      <figcaption class="cap" id="cancel-film">0.75× speed · Watch the centre change from Select to Cancel as the pointer reaches Place. Return to the centre and release to leave the stakes alone. <a href="GUIDE.html#on-foot-radial-menu">See all radial controls</a>.</figcaption>
-    </figure>
   </div>
 </section>
 
@@ -464,7 +469,8 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     <h2>What’s still in testing?</h2>
     <p>The 1.0 preview is for solo projects on the public game build. The Flower Hill layout switch was recorded in the 1.0 preview. Some screenshots, including the dozer on the banked bend, show earlier builds. Follow the current <a href="GUIDE.html">guide</a> for button names and shortcuts.</p>
     <p>To share a solo layout with players who use the game’s Hold Grade, <a href="GUIDE.html#plant-a-project-pad-as-game-stakes">plant an S&amp;D pad or baked road as wooden stakes</a>.</p>
-    <p>For co-op, keep using Game stakes. Host and guest controls still need a multiplayer check. For a released version, follow the PDF included in its ZIP. <a href="https://github.com/SRP1612/dirttown-survey-design/issues">Report a problem</a> with your game build, loader, mod version, steps and result. <a href="GUIDE.html#103-f8-debug-dumps-and-bug-reporting">Check F8 dumps for private details before sharing.</a></p>
+    <p>For co-op, keep using Game stakes. Host and guest controls still need a multiplayer check. For a released version, follow the PDF included in its ZIP.</p>
+    <p><a href="https://github.com/SRP1612/dirttown-survey-design/issues">Report a problem</a> with your game build, loader, mod version, steps and result. <a href="GUIDE.html#103-f8-debug-dumps-and-bug-reporting">Check your F8 ZIP for private details</a> before you <a href="https://www.dropbox.com/request/gxbbn5achicwwceaolnk">upload it privately to Stickypow via Dropbox</a>. Uploads are optional. Include the dump date and time in your report and keep the full filename private.</p>
   </div>
 </section>
 

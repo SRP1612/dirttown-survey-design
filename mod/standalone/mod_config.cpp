@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include "mod_config.h"
+#include "../src/key_names.h"
 
 
 namespace fs = std::filesystem;
@@ -64,23 +65,6 @@ const Entry* DefEntry(const char* file, const char* name) {
 }
 
 // ---- keys
-struct KeyName { const char* name; unsigned short vk; const char* chip; };
-const KeyName kNames[] = {
-    { "pageup", VK_PRIOR, "PgUp" }, { "pgup", VK_PRIOR, "PgUp" }, { "pagedown", VK_NEXT, "PgDn" }, { "pgdn", VK_NEXT, "PgDn" },
-    { "pgdown", VK_NEXT, "PgDn" }, { "home", VK_HOME, "Home" }, { "end", VK_END, "End" }, { "insert", VK_INSERT, "Ins" },
-    { "ins", VK_INSERT, "Ins" }, { "delete", VK_DELETE, "Del" }, { "del", VK_DELETE, "Del" }, { "up", VK_UP, "Up" },
-    { "down", VK_DOWN, "Down" }, { "left", VK_LEFT, "Left" }, { "right", VK_RIGHT, "Right" }, { "space", VK_SPACE, "Space" },
-    { "spacebar", VK_SPACE, "Space" }, { "tab", VK_TAB, "Tab" }, { "enter", VK_RETURN, "Enter" }, { "return", VK_RETURN, "Enter" },
-    { "backspace", VK_BACK, "Bksp" }, { "capslock", VK_CAPITAL, "Caps" }, { "pause", VK_PAUSE, "Pause" },
-    { "scrolllock", VK_SCROLL, "ScrLk" }, { "mouse3", VK_MBUTTON, "Mouse3" }, { "middlemouse", VK_MBUTTON, "Mouse3" },
-    { "mouse4", VK_XBUTTON1, "Mouse4" }, { "mouse5", VK_XBUTTON2, "Mouse5" },
-    { "numpadplus", VK_ADD, "Num+" }, { "numpadminus", VK_SUBTRACT, "Num-" }, { "numpadstar", VK_MULTIPLY, "Num*" },
-    { "numpadslash", VK_DIVIDE, "Num/" }, { "numpaddot", VK_DECIMAL, "Num." },
-    { ";", VK_OEM_1, ";" }, { "/", VK_OEM_2, "/" }, { "`", VK_OEM_3, "`" }, { "[", VK_OEM_4, "[" }, { "\\", VK_OEM_5, "\\" },
-    { "]", VK_OEM_6, "]" }, { "'", VK_OEM_7, "'" }, { ",", VK_OEM_COMMA, "," }, { ".", VK_OEM_PERIOD, "." },
-    { "-", VK_OEM_MINUS, "-" }, { "=", VK_OEM_PLUS, "=" },
-};
-
 // one key, spaces already gone: "alt+i", "pageup", "f10"; false when it is no key
 bool ParseOne(const std::string& t, Hotkey::One& out) {
     out = {};
@@ -109,7 +93,7 @@ bool ParseOne(const std::string& t, Hotkey::One& out) {
         size_t n = strlen(pre);
         if (rest.size() == n + 1 && !rest.compare(0, n, pre) && isdigit((unsigned char)rest[n])) { out.vk = (unsigned short)(VK_NUMPAD0 + rest[n] - '0'); return true; }
     }
-    for (auto& k : kNames) if (rest == k.name) { out.vk = k.vk; return true; }
+    for (auto& k : keybind::kNames) if (rest == k.name) { out.vk = k.vk; return true; }
     return false;
 }
 // "Up or O", "Alt+I", "none"; false when some part is no key
@@ -335,12 +319,7 @@ std::string Name(const Hotkey& h, bool all) {
         if (o.mods & CTRL) s += "Ctrl+";
         if (o.mods & ALT) s += "Alt+";
         if (o.mods & SHIFT) s += "Shift+";
-        char b[16] = "";
-        if (o.vk >= VK_F1 && o.vk <= VK_F24) snprintf(b, sizeof b, "F%d", o.vk - VK_F1 + 1);
-        else if (o.vk >= VK_NUMPAD0 && o.vk <= VK_NUMPAD9) snprintf(b, sizeof b, "Num%d", o.vk - VK_NUMPAD0);
-        else if ((o.vk >= 'A' && o.vk <= 'Z') || (o.vk >= '0' && o.vk <= '9')) snprintf(b, sizeof b, "%c", (char)o.vk);
-        else for (auto& k : kNames) if (k.vk == o.vk) { snprintf(b, sizeof b, "%s", k.chip); break; }
-        s += b;
+        s += keybind::Chip(o.vk);
         out += (out.empty() ? "" : " / ") + s;
     }
     return out;

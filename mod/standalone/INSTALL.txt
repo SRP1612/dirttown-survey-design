@@ -15,12 +15,26 @@ Run without Mod Loader
    active" in survey_design.log beside dirttown.exe. At a site try Ctrl+M
    for the map and Ctrl+K for the key card.
 
+First steps on foot
+Close the map and stow Grade Sticks. They always edit wooden game stakes.
+For a separate solo layout, use Ctrl+F6 to select S&D points on the slip.
+Hold R for the radial menu. See the first page of the guide for a short
+road exercise, or open KEYS.txt for the controls.
+
 This preview shares mod_configs\survey_design.ini and S&D data with the
 plugin. Dirt Town still loads its own Workshop mods. Standalone does not
 provide Mod Loader plugins, ZIP mods, file overrides or the F10 spawner.
 Do not put it in mods.
 The guide's loader installation steps apply only to the plugin edition.
 Unsupported builds leave S&D off. Check the log after a game update.
+
+Report a problem
+Press F8 when the problem occurs, then Esc > OPEN DUMPS FOLDER. Review the
+ZIP for account details, screenshots and logs before sharing. You can send
+it privately to Stickypow via Dropbox (optional).
+https://www.dropbox.com/request/gxbbn5achicwwceaolnk
+Include the dump date and time in your bug report. Keep the ZIP and full
+filename out of public posts. See section 10.3 of the guide for details.
 
 To update, switch to Mod Loader or uninstall
 Close the game and run Disable.cmd in the original standalone subfolder.

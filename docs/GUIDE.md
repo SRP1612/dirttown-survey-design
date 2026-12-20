@@ -1,14 +1,27 @@
 # Survey and Design — Guide
 
-**New in 1.0 — two layouts on one solo save.** Keep your existing save and wooden stakes. [Back up your site before upgrading from 0.9.3.3](#upgrade-from-0933). No conversion is needed.
-
-**Ctrl+M** opens the map. Choose **Game stakes** for wooden stakes or **S&D points** for a separate solo layout that starts blank. **Ctrl+F6** switches between them. Stow Dirt Town’s Grade Sticks first.
-
-**One DLL for a first install.** [S&D Complete](#sd-complete) includes a compatible build of veilednet?s Dirt Town Mod Loader.
-
 > **Development preview.** Survey and Design (version `1.0.0.0`) for Dirt Town `0.2.0` public build `8bc760ee0dcf`. Some pictures show older controls. Older builds cannot start this preview.
 
-- **Start here** · [Install](#1-installation--first-launch) · [Back up and upgrade](#upgrade-from-0933) · [Recover a project](#recover-a-project)
+[Install S&D Complete](#sd-complete) · [Other editions](#install-steps) · [Back up before upgrading](#upgrade-from-0933) · [Recover a project](#recover-a-project)
+
+### Quick start with the radial menu
+
+Load a solo site, get out of your machine and **stow Grade Sticks**. The equipped game tool always edits wooden stakes. Check the highlighted layout on the **SURVEY** slip (**Ctrl+U** if hidden).
+
+- Choose **Game stakes** to edit the wooden stakes in your save. Use this layout for Hold Grade or multiplayer.
+- Choose **S&D points** for a separate solo project. It starts blank. **Ctrl+F6** switches layouts without copying or moving anything.
+
+**Try a short road.** Select **S&D points** and close the map (**Ctrl+M**) if it’s open.
+
+1. **Stand at the start.** Clear any previous destination with **Numpad −** or a middle-click on the default preset. Hold **R**, point down to **Place** and release **R**. Left-click **New** on the second wheel. The first point lands at your feet.
+2. **Walk a few metres.** Hold **R** and release over **Place** again. The second point continues the same road. Press **Ctrl+O** if the overlay is hidden.
+3. **Look back at the first point.** Aim until you see a gold ring. Tap **R** to select it. Turquoise brackets confirm your selection.
+4. **Try one height change.** Hold **R**, point to **Height** and check the point ID. Scroll up one notch to raise it. Release **R** to close the menu, then press **Ctrl+Z** to undo the change.
+
+**Changed your mind?** Return from a wedge to **Cancel** in the centre and release. Scrolling takes effect immediately, so use **Ctrl+Z** for those edits. By default, holding right-click also opens the wheel.
+
+[All radial controls](#on-foot-radial-menu) · [Compare layouts](#choose-a-design-source) · [How projects save](#independent-sd-elements-solo-preview)
+
 - **Build** · [Level a pad](#2-quick-start-your-first-level-pad-in-5-minutes) · [Change several heights](#selecting-and-editing-several-sticks) · [Draw a road](#draw-a-road-and-control-its-grade)
 - **Join and smooth** · [T-junction](#start-a-branch-at-a-trunk-point) · [Pad entrance](#join-a-road-to-a-pad) · [Choose a transition](#choose-a-transition)
 - **Grade** · [Bake a road](#73-baking-a-banked-road-to-pad-sticks-ctrlnum6) · [Track a design](#74-sd-contour-tracking-ctrlt) · [Measure remaining work](#remaining-work-and-grade-completion)
@@ -18,6 +31,8 @@
 Turn on **Num Lock**. Press **Ctrl+K** for your bindings or **F1** inside the map for map controls.
 
 ## Contents
+
+- [Quick start with the radial menu](#quick-start-with-the-radial-menu)
 
 1. [Installation & First Launch](#1-installation--first-launch)
    - [S&D Complete](#sd-complete) or [regular plugin](#regular-plugin)
@@ -121,7 +136,7 @@ Before editing, check **Design source** on the map or slip (**Ctrl+U**). In solo
 
 1. Close Dirt Town. Back up your game save, old mod, `mod_configs\survey_design.ini`, the entire `mod_configs\survey_design\` folder and any custom `output folder` together.
 2. [Update the plugin](#regular-plugin). Keep your settings and site data. Try a copy of a familiar site first.
-3. Press **Ctrl+M**, then **F1**. Your INI may keep older keys. Close the game before changing them. Avoid **V** for the radial menu if it also triggers Look behind.
+3. Press **Ctrl+M**, then **F1**. Your INI may keep older keys. Select **Change keys** to update them. Avoid **V** for the radial menu if it also triggers Look behind.
 
 | Action | 0.9.3.3 default | 1.0 default | INI entry for the new default |
 |---|---|---|---|
@@ -336,7 +351,9 @@ A road with a pad connection must be detached from the pad before joining other 
 
 #### On-foot radial menu
 
-Stow **Grade Sticks** to enable on-foot editing. Aim at a gold ring and tap **R** to select the point. Turquoise brackets mark the selection. Hold **R** to open the menu, or use your `radial mouse` preset.
+[Try a two-point road](#quick-start-with-the-radial-menu) or edit an existing point. Close the map, get out of your machine and stow **Grade Sticks**. Tap **R** to select the gold target. Turquoise brackets mark the selection. **A gold target takes priority** over that selection. Aim at open ground to use the selected point.
+
+Hold **R** or the mouse button below to open the wheel. Check the point ID before you act.
 
 | Preset | Open radial | Deselect |
 |---|---|---|
@@ -344,14 +361,13 @@ Stow **Grade Sticks** to enable on-foot editing. Aim at a gold ring and tap **R*
 | `5 button` | Hold Mouse4 | Mouse5 |
 | `right mouse` (default) | Hold right-click | Mouse3 |
 
-- **Select** by releasing in the centre. Once you visit a wedge, return to the centre to cancel.
-- **Scroll** over Height, Radius, Bank or Grade break. Each notch adjusts one step. Release to close. Grade break uses 0.5 m steps. Decrease past zero for Auto.
-- **Level** or **Delete** applies once on release.
-- **Move** keeps the height. The gold target takes priority over the selected point. Aim at open ground to use your selection. Check the ID and preview links, then release over **Move**.
+- **Select or cancel.** Release in the centre to select the target. After you visit a wedge the centre changes to **Cancel**. Return there and release to skip the action.
+- **Adjust as you scroll.** Hover over **Height**, **Radius**, **Bank** or **Grade break**. Scroll up to increase or down to decrease. Each notch takes effect immediately. Release to close and use **Ctrl+Z** to undo an edit. Grade break uses 0.5 m steps. Decrease past zero for Auto.
+- **Release to act.** **Level** sets the whole road or pad to the target’s height. **Delete** removes the target. **Move** keeps the height. Check the preview links before releasing over **Move**.
 
 ![Move previews a 13.02 m change to R01 point 2. Compare the grey and gold links below the wheel before releasing.](images/radial_menu.jpg)
 
-**Place** creates a point at your feet. In S&D points it uses **Add to** or the selected element. With neither set, pick a destination or choose **New** to start a road. Start pads on the map.
+**Place** adds a point at ground height under your feet. In Game stakes it uses the selected stake’s colour. In S&D points it uses **Add to** first, then the selected element. To choose a fresh destination, press **Numpad −** before opening the wheel. Release over **Place**, then left-click a colour, an element or **New** for a new S&D road. Right-click to dismiss the picker. Start [pads on the map](#build-a-rectangular-or-freeform-pad).
 
 [![In Game stakes, hovering over Place changes the centre from Select to Cancel. Move back to the centre and release to leave the red stakes as they are.](media/cancel.jpg)](media/cancel.mp4)
 
@@ -550,6 +566,7 @@ Open **Ctrl+M > Edit** and stop placement. In **Game stakes** or **S&D points**,
 | Goal | Use these controls in Properties |
 |---|---|
 | Lift a road without changing its slope | Under **Raise / Lower**, click **+0.1** to add 10 cm to every selected height at the default step. The middle buttons use `edit step`. The outer pair moves 1 m (3.28 ft). |
+| Shift all selected heights by a specific amount | Type a signed amount in **Offset** and press **Enter** or click **Offset**. In metres, `+2.35` raises each S&D point by 2.35 m. Game stakes use the nearest 0.02 m step for the whole group, so they rise 2.36 m. Use a minus sign to lower the group. |
 | Set one exact elevation | Type the target height in the displayed units and click **Set all**. To match an existing point, select it first and use **Level to first**. A box starts in design order. |
 | Average the heights | Choose **Level to mean**. |
 | Match the ground | Choose **To ground**. Each point takes the height directly beneath it. |
@@ -1216,6 +1233,19 @@ Pairs within 0.5 m of another stick can be skipped. A game pad can extend past i
 
 ![HERE reads ON GRADE under the dozer while S&D Contour Tracking shows TIP OUT. Check both rows before continuing. This earlier preview used a smaller allowance for blade overhang.](images/sd_tip_out.jpg)
 
+#### Deep cuts in steps
+
+Keep the road at its finished elevation. **Passes** gives S&D tracking a temporary target above the design. The same vertical offset applies across the ramp, its banks and any explicitly joined roads or pad. Crossing roads stay separate.
+
+1. With tracking off, select a point on the S&D road. Open **Passes** beside **Tracking** on the bottom map toolbar. Check the road code.
+2. Enter **Pass depth** in the displayed units (default 0.50 m) and choose **Plan passes**. S&D samples current ground across the target. Check **Sampled max cut**, the pass count and **Working offset**. To start at a different height, enter a positive offset above the design and choose **Set starting offset**.
+3. Turn on **World** to see the cyan working surface alongside the finished design. Check the pass number and road code on the slip before engaging tracking. Quantities and the map still refer to finished grade.
+4. Complete the pass, turn tracking off and choose **Next pass** on the slip or in **Passes**. Reposition, check the offset and re-engage. **Previous** goes back one step. **Finished grade** goes straight to zero offset.
+
+For a sampled 2.50 m cut with 0.50 m steps, the five targets are 2.00, 1.50, 1.00, 0.50 and 0 m above grade. The last step can be shorter. Pass depth sets the spacing between targets. High spots between samples, missed material and machine movement can still produce a deeper cut.
+
+**Rescan selected road** starts over from current ground. After an edit, rescan or choose **Clear plan** to return to normal tracking. Switching design sources or leaving the site clears the plan. The saved design and game stakes stay unchanged.
+
 **Excavator passes.** On a supported fixed-bucket excavator such as the PC900, choose **Excavator limiter** in **Roads & Banking**. Select a point on the target road and arm once with **Ctrl+T**. Lift the boom, swing out to dump and return high. The slip changes from **OUTSIDE** to **READY**. Lower slowly, then release the boom and steady the bucket. Press **Ctrl+T** again to disarm.
 
 - **Hard** (default) brakes earlier for bulk digging. If one tip leaves the road but the centre remains inside, **EDGE** means the limiter still protects the covered portion. Move both tips back onto the design to track.
@@ -1242,7 +1272,7 @@ In solo play, **Ctrl+F5** opens tool calibration while seated. Dirt Town uses **
 5. Check the directions and units. Use **Retake** for one position, enter values you know, or skip the axis. **Zero** enters zero. **Ctrl+F5** returns to the panel during recording.
 6. Choose **Review**, then **Save local profile**. Only complete ranges with measurable movement are saved. A reversed range means the second lever direction gives a smaller reading.
 
-S&D stores the profile and a shareable JSON report under `vehicle_profiles` in the output folder. You can send the report with your F8 dumps for review. Nothing is uploaded automatically. The profile belongs to this game build, vehicle version and tool. The panel checks the mount again when you swap tools. Calibration records travel and leaves the machine's tracking capabilities unchanged.
+S&D stores the profile and a shareable JSON report under `vehicle_profiles` in the output folder. For help with calibration, you can include the reviewed report with your [F8 dumps](#103-f8-debug-dumps-and-bug-reporting). Nothing is uploaded automatically. The profile belongs to this game build, vehicle version and tool. The panel checks the mount again when you swap tools. Calibration records travel and leaves the machine's tracking capabilities unchanged.
 
 #### Smooth a crest or dip
 
@@ -1472,14 +1502,19 @@ apply without a restart. Your own values are kept when you update the mod.
 
 The vehicle overrides apply to whichever `design vehicle` preset is picked. A value of `0` keeps the preset's own size.
 
-**INI only.** Edit bindings, `stakeout from`, `design file`, custom vehicle dimensions and steering, `survey spacing`, origins, `output folder`, `playtest mode` and `async save io` in `survey_design.ini`.
+**INI only.** Edit `stakeout from`, `design file`, custom vehicle dimensions and steering, `survey spacing`, origins, `output folder`, `playtest mode` and `async save io` in `survey_design.ini`.
 
 **Hitch log.** Benchmark, record and guided modes log the first 600 frames over 100 ms in `<output folder>\evidence\`. Each record breaks down game and mod time by layer and hook. Later hitches are counted only.
 
 ### 10.2 Keys
 
-Numpad keys need **Num Lock on**. Change any key in the ini; `none` turns a key off. Press **Ctrl+K** in game to see
-the keys you have now.
+Open the map (**Ctrl+M** by default), press **F1** and select **Change keys**. Pick an action or click its shortcut in the reference. Press the new key or mouse button (Mouse3, Mouse4 or Mouse5), holding any modifiers first. Release the shortcut, check **New**, then choose **Save**. The key card and map guide update in game. Both editions save changes in `mod_configs\survey_design.ini`.
+
+**Press a key** starts listening again. **Esc** stops listening and keeps the previous choice. While listening, S&D pauses its shortcuts and keeps normal key presses and Mouse3-5 clicks out of the game until you release them. Switching windows stops listening. Controls that read the keyboard directly may still react. Use **Pick from list** to avoid pressing a key.
+
+**Default** restores the selected action's original binding. **Clear** turns it off. Choose **Save** to apply either change or **Cancel** to discard it. The editor keeps a shortcut assigned to the map so you can reopen it. Map gestures and the controls used while typing a height stay fixed.
+
+The editor checks for conflicts within S&D. Check Dirt Town and other mods separately. Saving sets one shortcut per action and replaces any alternatives for that action. To use several, edit the INI directly, for example `show map = Ctrl+M or Alt+M`. Numpad keys need **Num Lock on**.
 
 ![The S&D points card shows Ctrl+K for the card and Ctrl+T for tracking. This player uses the 3-button mouse preset.](images/sd_key_card.jpg)
 
@@ -1584,12 +1619,16 @@ Under **EDIT POINTS** or **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl
 
 **To report a bug**, use the Nexus **Bugs** tab or [open a GitHub issue](https://github.com/SRP1612/dirttown-survey-design/issues).
 
-1. Include your mod version, game build and edition (standalone or plugin). For the plugin, include the loader version from `modloader.log`. State whether the slip showed Game stakes, S&D points or Design file.
+1. Include your mod version, game build and edition (Complete, standalone or regular plugin). For the plugin, include the loader version from `modloader.log`. State whether the slip showed Game stakes, S&D points or Design file.
 2. List the steps, expected result and what happened. Include the exact message if an edit was refused.
-3. Keep the original F8 ZIP and log locally. Include a reviewed screenshot or relevant log lines with private details removed.
+3. Keep the original F8 ZIP and log locally. In public posts, share only a screenshot or log excerpt with private details removed.
 
 > [!IMPORTANT]
 > The ZIP name can include your Steam account number. Check the contents for account details, folder paths, save names and design coordinates before sharing. Renaming the ZIP changes only its name.
+
+**Optional private upload to Stickypow.** After reviewing the screenshots and logs, you can send the matching F8 ZIP through Dropbox without an account. Include the dump date and time in your bug report. Keep the ZIP and full filename out of public posts.
+
+[https://www.dropbox.com/request/gxbbn5achicwwceaolnk](https://www.dropbox.com/request/gxbbn5achicwwceaolnk)
 
 **For a screenshot** of what you see, press **F8** and use `shot_ui.jpg` from the dump (it includes the mod's
 slip, overlay and map).
@@ -1608,9 +1647,7 @@ zip: delete or rename it once your files have moved. Look for `survey_design` li
 
 **Numpad keys do nothing, or turn the camera.** Turn **Num Lock** on.
 
-**A key does nothing, or does something else.** The game or another mod may use the same key. Change it (or set it to
-`none`) in `survey_design.ini`, and press **Ctrl+K** to see your keys. An ini kept from an older version keeps your old
-values, which can differ from the new defaults.
+**A key does nothing, or does something else.** The game or another mod may use the same key. Open **Map > Keys F1 > Change keys** to pick another shortcut. If you cannot open the map, close the game and restore `show map = Ctrl+M` in `mod_configs\survey_design.ini`. An older INI can keep previous bindings.
 
 **I can't see the world overlay, or a colour is missing.** Press **Ctrl+O**, and check the map legend for a hollow
 `(world off)` swatch. If the slip keeps saying `WORLD: no camera yet`, report it with the `dt_game: camera` lines from

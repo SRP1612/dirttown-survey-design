@@ -84,7 +84,7 @@ static void Frame(bool gui,bool escape) {
         return;
     }
     if (g_machine!=ui.machine || (ui.retryAt && GetTickCount64()>=ui.retryAt)) Enter();
-    bool key=ml->KeyPressed(MOD,"calibrate vehicle") && !ImGuiWantsText();
+    bool key=ShortcutPressed("calibrate vehicle") && !ImGuiWantsText();
     if (escape || g_mapOpen || mpown::PanelOpen() || g_follow || contour::Holding(g_machine)) {
         if (key) Say("Close other panels and turn off both grade controls before calibration.");
         if (ui.open) ui.Close();

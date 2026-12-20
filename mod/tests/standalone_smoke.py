@@ -23,12 +23,14 @@ for kind in ["standalone", "plugin"]:
         if kind == "plugin":
             shutil.copyfile(build / "survey_design.dll", root / "survey_design.dll")
         (root / "mod_configs").mkdir()
-        (root / "mod_configs/survey_design.ini").write_text("show hud = F8\n")
+        (root / "mod_configs/survey_design.ini").write_text("show hud = F8\nshow map = Alt+M\narea survey = none\n")
         run = subprocess.run([host, game, kind], cwd=root, timeout=30)
         log = (root / "survey_design.log").read_text()
         if run.returncode:
             print(log[-1500:])
             sys.exit(f"{kind} failed with {run.returncode}")
+        ini = (root / "mod_configs/survey_design.ini").read_text(encoding="utf-8")
+        assert "show map = Alt+Shift+M" in ini and "area survey = none" in ini and "show hud = F8" in ini
         assert log.count("ready: frame 1, ground yes") == (2 if kind == "plugin" else 1)
         assert "stick edit found" in log and "world depth: hooks installed" in log
 

@@ -927,6 +927,69 @@ int wmain(int argc, wchar_t** argv) {
     api.Toast = [](const char*) {};
     api.Setting = api.KeyName = [](const char*, const char*, char*, int) { return 0; };
     ml = &api;
+    // The key card, map, notifications and guide share the host's current binding.
+    REQUIRE(CurrentKey("show map").empty() && KeyOr("undo edit", "Undo") == "Undo");
+    api.KeyName = [](const char*, const char* name, char* out, int n) {
+        return snprintf(out, n, "%s", !strcmp(name, "show in world") ? "Alt+O" : "none");
+    };
+    REQUIRE(KeyCardBinding("show in world", nullptr, true) == "Shift+Alt+O");
+    REQUIRE(KeyCardBinding("show map", nullptr, false) == "none");
+    REQUIRE(KeyOr("loop road", "Loop road") == "Loop road");
+    REQUIRE(testguide::Action(testguide::kSteps[5], CurrentKey).find("Alt+O") != std::string::npos);
+    api.KeyName = api.Setting;
+    {
+        static std::map<std::string,std::string> values{
+            {"show map","Ctrl+M"}, {"next stake","Numpad9"}, {"show in world","Ctrl+O or Alt+K"}};
+        const auto previous = api;
+        api.Setting = [](const char*, const char* name, char* out, int n) {
+            return snprintf(out,n,"%s",values[name].c_str());
+        };
+        api.KeyName = [](const char*, const char* name, char* out, int n) {
+            const auto key = keybind::Alternatives(values[name]).front();
+            return snprintf(out,n,"%s",key.key.empty() ? "" : key.Text().c_str());
+        };
+        // The game host still consumes the edge while the map owns the shortcut.
+        static int pollsDuringCapture;
+        api.KeyPressed = [](const char*, const char*) { ++pollsDuringCapture; return 1; };
+        g_mapOpen = true;
+        g_map.keyEditor.input = keybind::Editor::Listening;
+        REQUIRE(!ShortcutPressed("show map") && !ShortcutPressed("delete stake") && pollsDuringCapture == 2);
+        g_map.keyEditor.input = keybind::Editor::Releasing;
+        REQUIRE(!ShortcutPressed("follow curves") && pollsDuringCapture == 3);
+        g_map.keyEditor = {};
+        g_mapOpen = false;
+        REQUIRE(ShortcutPressed("show map"));
+        REQUIRE(!SaveBinding("show map","Alt+M").empty()); // no setter
+        api.SetSetting = [](const char*, const char* name, const char* value) {
+            values[name] = value;
+            return 1;
+        };
+        REQUIRE(!SaveBinding("output folder","A").empty());
+        REQUIRE(!SaveBinding("show map","none").empty());
+        REQUIRE(!SaveBinding("show map","Ctrl+D").empty());
+        REQUIRE(!SaveBinding("show map","Alt+K").empty());
+        REQUIRE(!SaveBinding("show map","Ctrl+Shift+O").empty());
+        REQUIRE(!SaveBinding("show map","Numpad9").empty());
+        REQUIRE(!SaveBinding("show map","Alt+M\nshow hud = B").empty());
+        REQUIRE(CurrentKey("show map") == "Ctrl+M");
+        REQUIRE(!ShortcutPressed("next stake",true,false));
+        REQUIRE(SaveBinding("next stake","Ctrl+Alt+Q").empty());
+        REQUIRE(ShortcutPressed("next stake",true,false));
+        REQUIRE(SaveBinding("grade road","NumpadSlash").empty() && CurrentKey("grade road") == "Num/");
+        REQUIRE(SaveBinding("grade road","none").empty() && CurrentKey("grade road").empty());
+        mapview::MapEvent change{mapview::MapEvent::Rebind};
+        change.name = "show map"; change.value = "Alt+Shift+M";
+        g_independent = true;
+        MapEdit(change);
+        REQUIRE(g_map.keyEditor.error.empty() && CurrentKey("show map") == "Alt+Shift+M");
+        REQUIRE(ShortcutPressed("show map",false,true));
+        g_independent = false;
+        change.value = "Ctrl+O";
+        MapEdit(change);
+        REQUIRE(!g_map.keyEditor.error.empty() && CurrentKey("show map") == "Alt+Shift+M");
+        g_map.keyEditor = {};
+        api = previous;
+    }
     REQUIRE(TestTrackingNoTickGuard() == 0);
     {
         // Steam 27535554 uses counts for both native arrays. Two identical
@@ -1729,12 +1792,30 @@ int wmain(int argc, wchar_t** argv) {
         const bool from = g_fromSticks, curves = g_curves;
         g_fromSticks = g_curves = true;
         g_stake = 0; RefreshGeometry();
+        // Planning is temporary and pinned to a specific project surface.
+        const auto* selected = ProjectRoad();
+        REQUIRE(selected && !g_pass.source);
+        g_pass.source = std::make_shared<trial::Run>(ProjectRun(*selected));
+        g_pass.revision = g_geomRev;
+        g_pass.element = g_design.f[selected->feature].elementId;
+        auto& scan = g_pass.scan;
+        while (!scan.done && !scan.failed)
+            scan.Advance(*g_pass.source,[](float,float,float* y){ *y = 50; return true; });
+        REQUIRE(g_pass.Ready() && g_pass.Matches(*selected));
+        auto crossing = *selected;
+        ++crossing.feature;
+        REQUIRE(!g_pass.Matches(crossing));
+        REQUIRE(g_pass.plan.Start(.5,scan.maxCut));
+        g_pass.plan.Step(1);
+        REQUIRE(independent::Encode(p)==bytes && g_editor.undo.empty());
+        ++g_geomRev;
+        REQUIRE(!g_pass.Ready() && !g_pass.Matches(*selected));
         mapview::MapEvent preview{mapview::MapEvent::PreviewGameBake};
         preview.elementId = p.features[0].elementId;
         MapEdit(preview);
         REQUIRE(g_map.gameBake && g_map.gameBake->pts.size()>=4 && g_independent);
         ProjectKey(0);
-        REQUIRE(!g_independent && g_map.gameBake && g_map.gameBake->elementId==preview.elementId);
+        REQUIRE(!g_independent && !g_pass.source && g_map.gameBake && g_map.gameBake->elementId==preview.elementId);
         REQUIRE(independent::Encode(p)==bytes && g_editor.undo.empty());
         g_sourceClick = Choice::Points; ProjectKey(0);
         REQUIRE(g_independent && !g_map.gameBake && independent::Encode(p)==bytes);

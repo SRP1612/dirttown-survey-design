@@ -3,6 +3,7 @@
 #include "../src/bladehook.h"
 #include "../src/independent_fork.h"
 #include "../src/proj.h"
+#include "../src/dig_pass.h"
 #include <cassert>
 #include <cstdio>
 
@@ -271,4 +272,43 @@ int main() {
     read();
     assert(out.valid && out.err.centre==10 && world==populated);
     puts("PASS native coexistence, pad crossing, no native fallback at coverage loss and clean release");
+
+    dig::Plan plan;
+    assert(!plan.Start(0,2.5) && !plan.Start(.5,NAN));
+    assert(plan.FromOffset(.25,1.1) && plan.Last()==5 && plan.Offset()==1.1);
+    assert(!plan.FromOffset(.25,-.1) && !plan.FromOffset(-.5,1));
+    assert(plan.Start(.5,2.500001) && plan.Last()==4 && plan.Offset()==2);
+    plan.Step(-1); assert(plan.index==0);
+    plan.Step(1); assert(plan.Offset()==1.5);
+    plan.Finish(); plan.Step(1); assert(plan.Offset()==0 && plan.index==4);
+    assert(plan.Start(.5,2.2) && plan.Last()==4);
+    plan.Step(3); assert(std::abs(plan.Offset()-.2)<1e-8);
+    plan.Step(1); assert(plan.Offset()==0);
+    assert(plan.Start(.5,.1) && !plan.Last() && !plan.Offset());
+    auto scan = [](const trial::Run& run, float ground) {
+        dig::Scan s;
+        while (!s.done && !s.failed) s.Advance(run,[&](float,float,float* y){*y=ground;return true;},3);
+        assert(s.done && !s.failed && !s.lines.empty());
+        return s.maxCut;
+    };
+    assert(std::abs(scan(*joined,12)-6)<1e-5);
+    mixed->road.halfWidth = pad->road.width/2;
+    assert(std::abs(scan(*mixed,12.5)-2.5)<1e-5);
+    dig::Scan missing;
+    missing.Advance(*mixed,[](float,float,float*){return false;});
+    assert(missing.failed && !missing.done);
+    auto verify = [](trial::Run run,trial::Edge e) {
+        double y,gx,gz,raised,rx,rz;
+        trial::Errors a{},b{};
+        assert(trial::Gradient(run,e.x,e.z,&y,&gx,&gz) && trial::Sample(run,e,0,&a));
+        run.workingOffset = 1.25;
+        assert(trial::Target(run,e.x,e.z,&raised) && std::abs(raised-y-1.25)<1e-6);
+        assert(trial::Gradient(run,e.x,e.z,&raised,&rx,&rz) && gx==rx && gz==rz && std::abs(raised-y-1.25)<1e-6);
+        assert(trial::Sample(run,e,0,&b) && std::abs(a.centre-b.centre-1.25)<1e-5 &&
+            std::abs(a.plus-b.plus-1.25)<1e-5 && std::abs(a.minus-b.minus-1.25)<1e-5);
+    };
+    verify(*joined,{0,10,2,0,1,0,0,0,4});
+    verify(*mixed,{95,10,200,0,0,0,1,0,4});
+    verify(*run,{100,10,200,0,0,0,1,0,4});
+    puts("PASS stepped cuts, incomplete ground, joined target offsets and unchanged slope");
 }

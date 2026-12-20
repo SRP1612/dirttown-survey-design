@@ -8,7 +8,7 @@
 //
 //     // in ML_FRAME, after ml->ImGui(&g) and paper::Begin(g), only while guided mode is on:
 //     testguide::Draw(mapOpen, editOn, fromAndToMarked, rampedThisFrame, undoneThisFrame, bankedBendExists,
-//                     padTrimActive, f8PressedThisFrame);
+//                     padTrimActive, f8PressedThisFrame, CurrentKey);
 //     // on a new load / session, or when guided mode is turned on:
 //     testguide::Reset();
 //
@@ -45,40 +45,48 @@ struct Step {
     bool banked;          // needs a banked bend
     bool trim;            // needs `pad max edge m` trimming a pad
     Needs needs;
+    const char* setting = nullptr;
 };
 
 inline constexpr Step kSteps[] = {
-    {"RR1", "RAMP MENU", "Open the map (Ctrl+M) with a road of 6+ sticks at different heights. Open the Ramp v menu (after Draw v).",
+    {"RR1", "RAMP MENU", "Open the map with a road of 6+ sticks at different heights. Open the Ramp v menu (after Draw v).",
      "Ramp v menu after Draw v: Ramp from, Ramp to, Clear; greyed with a pad stick or nothing selected. "
      "Press F8 when it is on screen.",
-     true, false, false, false, false, false, Needs::Capture},
+     true, false, false, false, false, false, Needs::Capture, "show map"},
     {"RR2", "MARK FROM / TO", "Select G2, press Ramp from. Select G5, press Ramp to.",
      "Buttons read From G2 / To G5, orange squares FROM / TO, an orange band G2-G5, the RAMP line under the map.",
      true, false, false, false, false, false, Needs::Marked},
-    {"RR3", "GRADE THE RANGE", "With FROM and TO marked, press Num/ (grade road).",
+    {"RR3", "GRADE THE RANGE", "With FROM and TO marked, choose Apply ramp.",
      "Only the sticks between change, on an even slope; FROM, TO and the other sticks keep their heights.",
-     false, false, false, true, false, false, Needs::Ramped},
-    {"RR4", "UNDO THE RAMP", "Press Ctrl+Z once.",
+     false, false, false, true, false, false, Needs::Ramped, "grade road"},
+    {"RR4", "UNDO THE RAMP", "Undo the ramp once.",
      "Every stick of that ramp is back (one undo step).",
-     false, false, false, false, false, false, Needs::Undone},
-    {"BC4", "BANKED EDGES: MAP", "Bank a bend (Ctrl+Num9), open the map with Curves on.",
+     false, false, false, false, false, false, Needs::Undone, "undo edit"},
+    {"BC4", "BANKED EDGES: MAP", "Increase the bank on a bend and open the map with Curves on.",
      "Banked road edges in cut / fill colours on an ink rim, matching the world ribbon; grey where the ground is "
      "not read yet. Press F8 with the bend in view.",
-     true, false, false, false, true, false, Needs::Capture},
-    {"BC1", "BANKED RIBBON: WORLD", "Close the map, Ctrl+O, look at the banked bend.",
+     true, false, false, false, true, false, Needs::Capture, "curve bank up"},
+    {"BC1", "BANKED RIBBON: WORLD", "Close the map, enable the world overlay and look at the banked bend.",
      "Ribbon red above / blue below / green within 3 cm, darker with depth, no grey / orange. Press F8 with the "
      "ribbon in view.",
-     false, true, false, false, true, false, Needs::Capture},
+     false, true, false, false, true, false, Needs::Capture, "show in world"},
     {"PM2", "TRIMMED PAD: MAP", "Set pad max edge m = 20 so a pad is trimmed; open the map.",
      "The outline follows the row instead of the long chord; left-out triangles as faint dashes; the left-out "
      "stick's card says so. Press F8 with the pad in view.",
      true, false, false, false, false, true, Needs::Capture},
-    {"PM3", "TRIMMED PAD: WORLD", "Close the map; G grid and Hold grade on the trimmed pad's colour.",
+    {"PM3", "TRIMMED PAD: WORLD", "Close the map. Use the game's grid and Hold Grade on the trimmed pad's colour.",
      "In the old bay the grid / hold read the nearest row edge's level, not the chord's slope. Press F8 standing in "
      "the bay.",
      false, true, false, false, false, true, Needs::Capture},
 };
 inline constexpr size_t kCount = sizeof(kSteps) / sizeof(kSteps[0]);
+
+using KeyLookup = std::string (*)(const char*);
+inline std::string Action(const Step& s, KeyLookup keyName) {
+    if (!s.setting) return s.action;
+    const auto key = keyName(s.setting);
+    return std::string(s.action) + " Shortcut for " + s.setting + ": " + (key.empty() ? "unbound" : key) + ".";
+}
 
 enum class Status { Pending, Observed, Next, Skipped };
 inline const char* Name(Status s) {
@@ -107,7 +115,7 @@ struct Guide {
 inline std::string Missing(const Step& s, const Inputs& in) {
     std::string m;
     auto add = [&](const char* t) { if (!m.empty()) m += "; "; m += t; };
-    if (s.map && !in.mapOpen) add("open the map (Ctrl+M)");
+    if (s.map && !in.mapOpen) add("open the map");
     if (s.mapClosed && in.mapOpen) add("close the map");
     if (s.edit && !in.edit) add("turn EDIT on");
     if (s.marked && !in.marked) add("mark FROM and TO");
@@ -163,7 +171,7 @@ inline void Para(const char* text, ImFont* face, float size, ImU32 col) {
 }  // namespace detail
 
 inline void Draw(bool mapOpen, bool edit, bool marked, bool& ramped, bool& undone, bool banked, bool trim,
-                 bool captured) {
+                 bool captured, KeyLookup keyName) {
     using namespace paper;
     Guide& g = detail::State();
     Inputs in{mapOpen, edit, marked, ramped, undone, banked, trim, captured};
@@ -205,15 +213,15 @@ inline void Draw(bool mapOpen, bool edit, bool marked, bool& ramped, bool& undon
             snprintf(t, sizeof t, "%s  %s", s->id, s->title);
             { Font f(fBold, kLabel); ImGui::TextUnformatted(t); }
             using detail::Para;
-            Para(s->action, fLabel, kSmall, kMuted);
+            Para(Action(*s, keyName).c_str(), fLabel, kSmall, kMuted);
             if (s->look) Para((std::string("Look: ") + s->look).c_str(), fLabel, kSmall, kMuted);
             const std::string miss = Missing(*s, in);
             if (!miss.empty()) Para(("First: " + miss + ".").c_str(), fLabel, kSmall, kRed);
             else switch (s->needs) {
                 case Needs::Capture: Para("Ready: press F8 (the key) to capture; that moves on.", fLabel, kSmall, kInk); break;
                 case Needs::Marked: Para("Waiting for FROM and TO to be marked.", fLabel, kSmall, kInk); break;
-                case Needs::Ramped: Para("Waiting for the ramp (Num/). F8 if anything looks wrong.", fLabel, kSmall, kInk); break;
-                case Needs::Undone: Para("Waiting for the undo (Ctrl+Z). F8 if anything looks wrong.", fLabel, kSmall, kInk); break;
+                case Needs::Ramped: Para("Waiting for the ramp. F8 if anything looks wrong.", fLabel, kSmall, kInk); break;
+                case Needs::Undone: Para("Waiting for the undo. F8 if anything looks wrong.", fLabel, kSmall, kInk); break;
             }
             Rule();
             if (mapOpen) {
@@ -222,7 +230,10 @@ inline void Draw(bool mapOpen, bool edit, bool marked, bool& ramped, bool& undon
                 ImGui::SameLine(0, 6 * k);
                 if (Button("Next##tg", ImVec2(bw, 0), false)) button = 1;
                 detail::Para("Skip: not tried. Next: checked by eye, no evidence.", fLabel, kSmall, kMuted);
-            } else detail::Para("Skip / Next: open the map (Ctrl+M) for the mouse.", fLabel, kSmall, kMuted);
+            } else {
+                const auto key = keyName("show map");
+                detail::Para(("Skip / Next: open the map" + (key.empty() ? "" : " (" + key + ")") + " for the mouse.").c_str(), fLabel, kSmall, kMuted);
+            }
         } else {
             detail::Para("All guided steps done. Nothing here is a pass: say \"review my testing session\" for the results.", fLabel, kSmall, kInk);
         }

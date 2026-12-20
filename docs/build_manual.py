@@ -766,7 +766,6 @@ def build_html(md_text: str) -> str:
   .guide-links {{ display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 18px; font-weight: 600; }}
   @media (max-width: 960px) {{
     .toc-nav {{ flex: none; max-height: 24vh; }}
-    .spec-strip {{ grid-template-columns: 1fr; }}
     .sidebar {{ position: static; width: 100%; height: auto; border-right: none; border-bottom: 3px solid var(--accent); }}
     .layout {{ flex-direction: column; }}
     .main {{ margin-left: 0; padding: 16px; }}
@@ -774,6 +773,7 @@ def build_html(md_text: str) -> str:
 
   }}
 
+  @media screen and (max-width: 960px) {{ .spec-strip {{ grid-template-columns: 1fr; }} }}
   .print-index {{ display: none; }}
   /* Print / PDF */
   @media print {{
@@ -844,6 +844,7 @@ def build_html(md_text: str) -> str:
         </p>
         <nav class="guide-links" aria-label="Start here">
           <a href="#1-installation--first-launch">Install</a>
+          <a href="#quick-start-with-the-radial-menu">Radial quick start</a>
           <a href="#2-quick-start-your-first-level-pad-in-5-minutes">Your first pad</a>
           <a href="#choose-a-design-source">Compare layouts</a>
           <a href="#plan-a-solo-road-and-yard-in-sd-points">Solo road and yard</a>

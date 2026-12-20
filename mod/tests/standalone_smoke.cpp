@@ -1,6 +1,7 @@
 // Offline. Only operate on a private, non-executable data copy of the public game image.
 // Link the real standalone S&D object. The second process uses the ordinary plugin via a mock SDK host.
 #include <fstream>
+#include "../src/keybind.h"
 #include "../src/bladehook.h"
 #include "../src/contour_control.h"
 #include "../src/mpowner.h"
@@ -57,6 +58,18 @@ int wmain(int argc, wchar_t** argv) {
     char setting[48];
     CHECK(api.Setting("survey_design", "show hud", setting, sizeof setting) && !strcmp(setting, "F8"));
     CHECK(api.Setting("survey_design", "show keys", setting, sizeof setting) && !strcmp(setting, "Ctrl+K"));
+    CHECK(api.KeyName("survey_design", "show map", setting, sizeof setting) && !strcmp(setting, "Alt+M"));
+    CHECK(!api.KeyName("survey_design", "area survey", setting, sizeof setting) && !*setting);
+    // Round-trip every picker label through the actual loader parser in this disposable profile.
+    for (const auto& group : keybind::groups) for (const auto& key : group.keys) {
+        const keybind::Choice choice{key,true,true,false};
+        CHECK(api.SetSetting("survey_design", "area survey", choice.Text(true).c_str()) == 1);
+        CHECK(api.KeyName("survey_design", "area survey", setting, sizeof setting) && setting == choice.Text());
+    }
+    CHECK(api.SetSetting("survey_design", "area survey", "none") == 1);
+    CHECK(!api.KeyName("survey_design", "area survey", setting, sizeof setting) && !*setting);
+    CHECK(api.SetSetting("survey_design", "show map", "Alt+Shift+M") == 1);
+    CHECK(api.KeyName("survey_design", "show map", setting, sizeof setting) && !strcmp(setting, "Alt+Shift+M"));
     CHECK(!std::filesystem::exists("mod_configs/mod_loader.ini"));
     std::vector<uint8_t> site(0x18000);
     frame = TestFrame;

@@ -74,6 +74,7 @@ struct SettingMeta {
     const char* unit;
     const char* help;
     bool experimental;
+    const char* shortcut = nullptr;
 };
 
 inline constexpr const char* kHudCorners[4] = {"top left", "top right", "bottom left", "bottom right"};
@@ -93,7 +94,7 @@ inline constexpr SettingMeta kSettings[] = {
     {"road curves", "Road curves", "Roads & Banking", "", "Show circular curve alignments and rings on 3+ stick roads (on / off).", false},
     {"curve radius", "Default curve radius", "Roads & Banking", "m", "Starting radius for new road bends (2..1000 m).", false},
     {"curve stick spacing", "Curve stick spacing", "Roads & Banking", "m", "Spacing between numbered curve rings (1..100 m).", false},
-    {"blades follow curves", "S&D tracking", "Roads & Banking", "", "Allow independent S&D blade control. Ctrl+T starts it on a selected S&D road. Game Hold Grade stays separate.", true},
+    {"blades follow curves", "S&D tracking", "Roads & Banking", "", "Allow independent S&D blade control. Select an S&D road and use Tracking to start. Game Hold Grade stays separate.", true, "follow curves"},
     {"excavator limiter", "Excavator limiter", "Roads & Banking", "", "Hard brakes early for bulk digging. Soft allows light feathering. Applies with S&D tracking armed on supported fixed buckets.", true},
     {"off plane tolerance m", "Off-plane tolerance", "Roads & Banking", "m", "Distance an active contour hold edge may deviate from the design plane before showing OFF PLANE (0.02..2.0 m, default 0.15).", false},
     {"bank angle deg", "Default bank (deg)", "Roads & Banking", "deg", "Bank angle with design speed off. Enter 0 to 45 degrees.", false},
@@ -364,14 +365,7 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
 // ------------------------------------------------------------------ onboarding & binding hints
 
 struct KeyBindings {
-    std::string keyMap = "Ctrl+M";
-    std::string keyKeys = "Ctrl+K";
-    std::string keyWorld = "Ctrl+O";
-    std::string keyVolumes = "Ctrl+B";
-    std::string keyUndo = "Ctrl+Z";
-    std::string keyRamp = "Num/";
-    std::string keyExport = "Ctrl+E";
-    std::string keyImport = "Ctrl+J";
+    std::string keyMap, keyUndo, keyRamp;
 };
 
 // Returns true if a key binding name refers to a Numpad key (e.g. "Numpad9", "Ctrl+Numpad4", "Num0", "Num.").
@@ -408,8 +402,8 @@ inline bool NeedsNumLockWarning(bool numLockOn, const std::vector<std::string>& 
 }
 
 inline std::string SlipFooter(const std::string& keyMap, const std::string& keyKeys) {
-    const std::string m = keyMap.empty() ? "Ctrl+M" : keyMap;
-    const std::string k = keyKeys.empty() ? "Ctrl+K" : keyKeys;
+    const std::string m = keyMap.empty() ? "unbound" : keyMap;
+    const std::string k = keyKeys.empty() ? "unbound" : keyKeys;
     return "Map: " + m + "   Keys: " + k;
 }
 
@@ -424,9 +418,9 @@ inline std::string NumLockWarningText() {
 enum class MapMode { View, Edit, MoveAll, Vehicle };
 
 inline std::string OnboardingTip(MapMode mode, const KeyBindings& keys) {
-    const std::string undo = keys.keyUndo.empty() ? "Ctrl+Z" : keys.keyUndo;
-    const std::string ramp = keys.keyRamp.empty() ? "Num/" : keys.keyRamp;
-    const std::string mapK = keys.keyMap.empty() ? "Ctrl+M" : keys.keyMap;
+    const std::string undo = keys.keyUndo.empty() || TrimLower(keys.keyUndo) == "none" ? "Ctrl+Z" : keys.keyUndo;
+    const std::string ramp = keys.keyRamp.empty() || TrimLower(keys.keyRamp) == "none" ? "Apply ramp" : keys.keyRamp;
+    const std::string mapK = keys.keyMap.empty() || TrimLower(keys.keyMap) == "none" ? "" : ", " + keys.keyMap + " toggles map";
     switch (mode) {
     case MapMode::Edit:
         return "EDIT: drag to move (Shift snaps to curve ring), Alt+drag moves all, right-click adds, middle-click or Delete removes. " + (TrimLower(undo) == "ctrl+z" ? undo : undo + " / Ctrl+Z") + " undoes.";
@@ -436,7 +430,7 @@ inline std::string OnboardingTip(MapMode mode, const KeyBindings& keys) {
         return "VEHICLE: Shift+right-click pins or releases, right-click outside Edit releases or hides, Ctrl+wheel turns, Ctrl+right-click aligns to road.";
     case MapMode::View:
     default:
-        return "Drag to pan, wheel to zoom, click a stick to select (Ctrl+click multi, Shift+drag box, right-click menu). " + ramp + " ramps, " + mapK + " toggles map.";
+        return "Drag to pan, wheel to zoom, click a stick to select (Ctrl+click multi, Shift+drag box, right-click menu). " + ramp + " grades the road" + mapK + ".";
     }
 }
 

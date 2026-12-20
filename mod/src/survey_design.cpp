@@ -17,11 +17,13 @@
 #include "volumes.h"
 #include "proj.h"
 #include "mapview.h"
+#include "binding_capture.h"
 #include "readout.h"
 #include "map_window.h"
 #include "gamefn.h"
 #include "mpowner.h"
 #include "contour_control.h"
+#include "dig_pass.h"
 #include "calibration.h"
 #include "world_mesh.h"
 #ifdef SURVEY_DEPTH_PROBE
@@ -69,6 +71,17 @@
 static const char* const MOD = "survey_design";
 static const char* const kModVersion = "1.0.0.0";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
+
+// KeyName returns the user's display label (including alternative bindings), or empty when off.
+static std::string CurrentKey(const char* setting) {
+    char key[128] = {};
+    if (!setting || !ml || !ml->KeyName || ml->KeyName(MOD, setting, key, sizeof key) <= 0 || mapview::SameKey(key, "none")) return {};
+    return key;
+}
+static std::string KeyOr(const char* setting, const char* fallback) {
+    const auto key = CurrentKey(setting);
+    return key.empty() ? fallback : key;
+}
 
 // ------------------------------------------------------------------ state shared by tick (writes) and frame (reads)
 static SRWLOCK g_lk = SRWLOCK_INIT;
@@ -140,6 +153,17 @@ static std::string SettingStr(const char* name) {
     char v[512] = "";
     ml->Setting(MOD, name, v, sizeof v);
     return v;
+}
+// Some actions ignore extra modifiers to avoid triggering a neighbouring shortcut.
+// Honour a modifier explicitly requested by the player, still consuming blocked edges.
+static bool CapturingBinding();
+static bool ShortcutPressed(const char* name, bool blockCtrl = false, bool blockShift = false) {
+    // Poll even while recording so a captured press cannot fire when the editor finishes.
+    if (!ml->KeyPressed(MOD, name) || CapturingBinding()) return false;
+    if (!blockCtrl && !blockShift) return true;
+    for (const auto& choice : keybind::Alternatives(SettingStr(name)))
+        if (!choice.key.empty() && (!blockCtrl || choice.ctrl) && (!blockShift || choice.shift)) return true;
+    return false;
 }
 // UTF-8 <-> UTF-16 for the Win32 calls: every path in the mod is UTF-8 (settings, the log, Documents)
 static std::wstring W(const std::string& u8) { std::wstring w; eg::detail::Utf8ToWide(u8, &w); return w; }
@@ -1120,6 +1144,30 @@ static void BuildProjection() {
 // everything BuildAlignments / BuildProjection read: the design, the curve and bank settings, the chosen radii and
 // banks. Both rebuild only when it changes (they ran every frame: up to a few ms on a big site).
 static uint64_t g_geomRev = 0;                             // counts rebuilds of g_align / g_bank / g_proj
+struct PassState {
+    dig::Plan plan;
+    dig::Scan scan;
+    std::shared_ptr<const trial::Run> source;
+    uint64_t revision = 0;
+    uint32_t element = 0;
+    std::string name;
+    bool working = true, finished = true;
+    bool Current() const { return source && g_independent && source->site == g_site && revision == g_geomRev; }
+    bool Ready() const { return Current() && scan.done && !scan.failed; }
+    bool Matches(const bank::Surface& road) const {
+        return Current() && road.feature == source->road.feature && road.feature < g_design.f.size()
+            && g_design.f[road.feature].elementId == element;
+    }
+    bool Includes(size_t fi) const {
+        if (!Ready()) return false;
+        if (source->road.feature == fi) return true;
+        if (source->fork) for (const auto* r : source->fork->roads)
+            if (r->surface.feature == fi) return true;
+        return source->pad && source->pad->pad.area == g_design.f[fi].area;
+    }
+};
+static PassState g_pass;
+static char g_passDepth[32]{}, g_startOffset[32]{};
 static uint64_t GeomSig() {
     uint64_t h = 1469598103934665603ull;
     auto mixb = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)p)[i]; h *= 1099511628211ull; } };
@@ -1127,7 +1175,7 @@ static uint64_t GeomSig() {
     auto mixi = [&](uint64_t v) { mixb(&v, sizeof v); };
     mixi(g_design.f.size());
     for (auto& ft : g_design.f) {
-        mixi(ft.name.size()); mixb(ft.name.data(), ft.name.size());
+        mixi(ft.elementId); mixi(ft.name.size()); mixb(ft.name.data(), ft.name.size());
         mixi(ft.pad); mixi(ft.closed); mixi(uint64_t(int64_t(ft.area))); mixi(uint64_t(int64_t(ft.chain)));
         mixi(ft.tieStartId); mixi(ft.tieEndId); mixi(ft.unlinked); mixi(ft.ring); mixi(ft.pts.size()); mixi(ft.tri.size());
         for (auto& q : ft.pts) { mixd(q.x); mixd(q.z); mixd(q.y); mixi(uint64_t(int64_t(q.n))); mixi(q.id); mixd(q.r); mixd(q.b); mixd(q.grade); mixd(q.gradeRadius); }
@@ -1297,9 +1345,8 @@ static void ToggleFollow() {
     if (!g_contourEnabled) { Say("Enable S&D tracking in Roads & Banking first"); return; }
     if (!g_independent && !g_trial) {
         if (!SoloSession()) { Say("S&D points and contour tracking require solo play"); return; }
-        char key[64] = {};
-        ml->KeyName(MOD, "independent design", key, sizeof key);
-        if (*key) Say("Press %s for S&D points. Then select an S&D road.", key);
+        const auto key = CurrentKey("independent design");
+        if (!key.empty()) Say("Press %s for S&D points. Then select an S&D road.", key.c_str());
         else Say("Choose S&D points on the map or slip. Then select an S&D road.");
         return;
     }
@@ -1316,7 +1363,12 @@ static void ToggleFollow() {
         if (auto err = g_joinErrors.find(road->feature); err != g_joinErrors.end()) {
             Say("Junction unavailable - %s",err->second.c_str()); return;
         }
+        if (g_pass.source && (!g_pass.Ready() || !g_pass.Matches(*road))) {
+            Say("Check Passes. Select the planned road and wait for the scan, or clear the plan.");
+            return;
+        }
         project = std::make_shared<trial::Run>(ProjectRun(*road));
+        if (g_pass.Ready()) project->workingOffset = g_pass.plan.Offset();
         target = project;
     }
     if (!target || target->site!=g_site || target->machine!=g_machine) return;
@@ -1376,6 +1428,8 @@ static double g_e0 = 0, g_n0 = 0; static float g_spacing = 0.5f; static int g_ra
 static std::vector<stretches::Stretch> g_stretches; static bool g_stretchesDirty = true;
 static void SaveStretches(const std::string& scratch = {});
 static mapview::MapState g_map; static bool g_mapOpen = false, g_mapFree = false;
+static keybind::BindingCapture g_bindingCapture;
+static bool CapturingBinding() { return g_mapOpen && g_map.keyEditor.Capturing(); }
 // the map window's place, full screen and the folded legend, kept in <output folder>\map_window.txt (map_window.h);
 // read once, before the map is first drawn; written when they change, never mid-drag. One file per PC, guests too.
 static map_window::State g_mapWinSaved; static bool g_mapWinLoaded = false; static uint64_t g_mapWinCheck = 0;
@@ -3512,7 +3566,7 @@ static void MoveUndoKey() {
         fclose(f);
     }
     if (moved) { ml->Log(MOD, "undo edit: Numpad0 (the 0.9.0 default) is now Ctrl+Z");
-                 Say("Undo is now Ctrl+Z (was Numpad 0). Change it in the mod settings if you want Numpad 0 back."); }
+                 Say("Undo changed from Numpad 0 to %s. You can change it in the mod settings.", KeyOr("undo edit", "the new default").c_str()); }
 }
 // ML_FRAME isn't guaranteed at the main menu. Keep this startup path free of
 // shell/COM calls and legacy migrations while the Windows loader lock is held.
@@ -3537,7 +3591,7 @@ static bool EnsureOutputFolders() {
     };
     note(root + "\\README.txt",
          "Survey and Design for Dirt Town\n\n"
-         "Dirt Town keeps wooden Grade Sticks in the game save. In solo play, Ctrl+F6\n"
+         "Dirt Town keeps wooden Grade Sticks in the game save. In solo play, the source selector\n"
          "switches between Game stakes and a separate S&D project. Check the highlighted source before editing.\n"
          "An empty S&D project does not mean your game stakes are gone. Stow the game's Grade Sticks tool\n"
          "before working on your project. The tool can change real wooden stakes in either view.\n\n"
@@ -3551,14 +3605,14 @@ static bool EnsureOutputFolders() {
          "Before upgrading or rolling back, close the game. Back up the game save, this output folder,\n"
          "mod_configs\\survey_design.ini and the mod ZIP together. Restore matching copies together.\n"
          "Keep a dedicated output folder per profile if two profiles use the same site and save names.\n\n"
-         "With Game stakes selected, Ctrl+E exports .dtdesign files to share\\ and CAD files to civil3d\\.\n"
+         "With Game stakes selected, File > Export writes .dtdesign files to share\\ and CAD files to civil3d\\.\n"
          "These exports leave out S&D projects. Read import\\README.txt before planting a shared design.\n"
-         "The keys above are defaults. Check the KEYS card if your shortcuts differ.\n");
+         "Check the KEYS card for your shortcuts.\n");
     note(ImportDir() + "\\README.txt",
          "Planting a shared design changes wooden game stakes. Back up the save and its site_data first.\n"
          "Put a .dtdesign or .sticks.csv file here. On the same map choose Game stakes and open File > Import.\n"
          "Use Plant once to preview. Check the map and which colours will be replaced. Confirm only if intended.\n"
-         "By default Ctrl+J previews the newest import. Press it again within 10 seconds to plant.\n"
+         "The import design shortcut previews the newest file. Press it again within 10 seconds to plant.\n"
          "To cancel, let the preview expire. S&D project files (.sdpoints) belong in their original site_data folder.\n");
     return true;
 }
@@ -3913,17 +3967,17 @@ static void ImportFile(const std::string& path, const FILETIME& when, const char
     else Say("%s again within 10 s to plant %zu sticks%s (%s)", again, g_imp.sticks.size(), rp, ft.c_str());
 }
 static void ImportKey() {
-    char key[32] = ""; ml->KeyName(MOD, "import design", key, sizeof key);
+    const auto key = KeyOr("import design", "Import");
     if (!ImportReady()) return;
     const std::string dir = ImportDir();
     PrepareFolders();
     std::string path; FILETIME when{};
     if (!NewestShare(&path, &when)) {
-        Say("Import: no design file yet. Put a .dtdesign file in %s (opened for you), then press %s", dir.c_str(), key);
+        Say("Import: no design file yet. Put a .dtdesign file in %s (opened for you), then press %s", dir.c_str(), key.c_str());
         OpenFolder(dir);
         return;
     }
-    ImportFile(path, when, key, -1);
+    ImportFile(path, when, key.c_str(), -1);
 }
 static void ImportPick(size_t i) {                         // PLANT on the map's IMPORT panel
     if (i >= g_impPaths.size() || !ImportReady()) return;
@@ -4094,7 +4148,7 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
 static void TypeKeys(bool blocked = false) {
     // a plain numpad key must not also fire with Ctrl held (Ctrl+Num5 is "place curve sticks")
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-    const bool open = ml->KeyPressed(MOD, "type height") && !ctrlDown;
+    const bool open = ShortcutPressed("type height", ctrlDown, false);
     DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
     const bool ours = pid == GetCurrentProcessId();
     static bool was[256] = {};
@@ -4310,7 +4364,7 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
     g_pickArea = a; g_pickId = q.id;                          // the road re-sorts: keep this stick selected
     auto followNote = []() { return ". Game Hold Grade uses game stakes"; };
     if (later) {
-        if (!ft.closed) { Say("Loop: %s is not a loop (Ctrl+Num7 makes it one)", ft.name.c_str()); return; }
+        if (!ft.closed) { Say("Loop: %s is not a loop. Use %s to close it.", ft.name.c_str(), KeyOr("loop road", "Loop road").c_str()); return; }
         std::vector<uint32_t> ids; for (auto& p : ft.pts) ids.push_back(p.id);   // the loop as built: no deleted sticks in it
         size_t at = ids.size(); for (size_t i = 0; i < ids.size(); i++) if (ids[i] == q.id) at = i;
         if (at == ids.size() || !loop::Later(ids, q.id)) return;
@@ -4320,7 +4374,7 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
         std::vector<size_t> o = loop::Order(lp, ids);
         const int x = loop::Crossings(lp, o);
         Say("Loop order: %c%d and %c%d swapped places, so the road now runs to the other one first%s", tag, q.n, tag, otherN,
-            x ? ". It crosses itself now: Ctrl+Num7 tidies it" : "");
+            x ? (". It crosses itself now. Use " + KeyOr("loop road", "Tidy / unloop") + " to tidy it.").c_str() : "");
         LoopEvent("swap", ft, o.size(), x, loop::Length(lp, o));
         return;
     }
@@ -4337,8 +4391,8 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
         const bool same = loop::Ids(lp, o) == was;
         ChangeLoop(a, true, loop::Ids(lp, o), "Tidy loop");
         g_loopOffArea = a; s_offUntil = GetTickCount64() + 4000;
-        Say("%s loop %s: the shortest way round its %zu sticks, %.0f %s. Press Ctrl+Num7 again within 4 s to make it an ordinary road",
-            ft.name.c_str(), same ? "already tidy" : "tidied", o.size(), readout::Length(loop::Length(lp, o)), readout::Unit());
+        Say("%s loop %s: the shortest way round its %zu sticks, %.0f %s. Use %s again within 4 s to reopen the road",
+            ft.name.c_str(), same ? "already tidy" : "tidied", o.size(), readout::Length(loop::Length(lp, o)), readout::Unit(), KeyOr("loop road", "Tidy / unloop").c_str());
         LoopEvent(same ? "tidy (no change)" : "tidy", ft, o.size(), loop::Crossings(lp, o), loop::Length(lp, o));
         return;
     }
@@ -4399,26 +4453,26 @@ static bool CurrentEditHeight(int area, const stake::P& q, double* height) {
 
 static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtPoll = false, bool blocked = false) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
-    const bool up = action == 1 || (!action && ml->KeyPressed(MOD, "raise stake") && !ctrlDown);
-    const bool down = action == 2 || (!action && ml->KeyPressed(MOD, "lower stake") && !ctrlDown);
-    const bool level = action == 6 || (!action && ml->KeyPressed(MOD, "level colour"));
-    const bool grade = action == 7 || (!action && ml->KeyPressed(MOD, "grade road"));
-    const bool undo = !action && ml->KeyPressed(MOD, "undo edit");
-    const bool redoK = !action && ml->KeyPressed(MOD, "redo edit");   // Ctrl+Y: the map's REDO as a key
-    const bool here = action == 5 || (!action && ml->KeyPressed(MOD, "move stake here") && !ctrlDown);
-    const bool snap = action == 21 || (!action && ml->KeyPressed(MOD, "snap to curve") && !ctrlDown);
-    const bool rup = action == 3 || (!action && ml->KeyPressed(MOD, "curve radius up"));
-    const bool rdn = action == 9 || (!action && ml->KeyPressed(MOD, "curve radius down"));
+    const bool up = action == 1 || (!action && ShortcutPressed("raise stake", ctrlDown, false));
+    const bool down = action == 2 || (!action && ShortcutPressed("lower stake", ctrlDown, false));
+    const bool level = action == 6 || (!action && ShortcutPressed("level colour"));
+    const bool grade = action == 7 || (!action && ShortcutPressed("grade road"));
+    const bool undo = !action && ShortcutPressed("undo edit");
+    const bool redoK = !action && ShortcutPressed("redo edit");   // Ctrl+Y: the map's REDO as a key
+    const bool here = action == 5 || (!action && ShortcutPressed("move stake here", ctrlDown, false));
+    const bool snap = action == 21 || (!action && ShortcutPressed("snap to curve", ctrlDown, false));
+    const bool rup = action == 3 || (!action && ShortcutPressed("curve radius up"));
+    const bool rdn = action == 9 || (!action && ShortcutPressed("curve radius down"));
     const bool shiftDown = shiftAtPoll || (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-    const bool bup = action == 4 || (!action && ml->KeyPressed(MOD, "curve bank up") && !shiftDown);
-    const bool bdn = action == 10 || (!action && ml->KeyPressed(MOD, "curve bank down") && !shiftDown);
+    const bool bup = action == 4 || (!action && ShortcutPressed("curve bank up", false, shiftDown));
+    const bool bdn = action == 10 || (!action && ShortcutPressed("curve bank down", false, shiftDown));
     const bool gup = action == 11, gdn = action == 12;        // radial: grade break transition raise / lower
-    const bool place = action == 23 || (!action && ml->KeyPressed(MOD, "place curve sticks"));
-    const bool bakeK = action == 24 || (!action && ml->KeyPressed(MOD, "bake bank to pad") && !shiftDown);
-    const bool del = (action == 8) || (!action && (ml->KeyPressed(MOD, "delete stake")));
-    const bool edgeK = action == 22 || (!action && ml->KeyPressed(MOD, "snap to edge") && !shiftDown);   // Ctrl+Num4 (plain Num4 is move here)
-    const bool loopK = action == 25 || (!action && ml->KeyPressed(MOD, "loop road"));
-    const bool laterK = action == 26 || (!action && ml->KeyPressed(MOD, "loop stick later"));   // Ctrl+Num7 / Ctrl+Num1
+    const bool place = action == 23 || (!action && ShortcutPressed("place curve sticks"));
+    const bool bakeK = action == 24 || (!action && ShortcutPressed("bake bank to pad", false, shiftDown));
+    const bool del = (action == 8) || (!action && (ShortcutPressed("delete stake")));
+    const bool edgeK = action == 22 || (!action && ShortcutPressed("snap to edge", false, shiftDown));   // Ctrl+Num4 (plain Num4 is move here)
+    const bool loopK = action == 25 || (!action && ShortcutPressed("loop road"));
+    const bool laterK = action == 26 || (!action && ShortcutPressed("loop stick later"));   // Ctrl+Num7 / Ctrl+Num1
     const bool undoK = undo && !del;                          // a key bound to both: delete wins (the loader matches Ctrl / Shift / Alt exactly)
     if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || gup || gdn || place || bakeK || del || loopK || laterK) || g_typing || blocked) return;
     if (g_independent) {
@@ -4655,7 +4709,7 @@ static void EgLoaded(const eg::Grid& gr, bool haveWas, const EgId& was, const st
     if (missingWorkshop || (workshop && (!haveWas || was.hash.empty() || now.hash.empty()))) {
         ml->Log(MOD, "original ground: NOT USED, cannot verify the Workshop recipe");
         g_eg.Clear(); g_egStale = true; g_egAuto = true;
-        Say("Original ground: cannot verify this Workshop map. The snapshot is kept but unused. Check the recipe or press Ctrl+L to capture again");
+        Say("Original ground: cannot verify this Workshop map. The snapshot is kept but unused. Check the recipe. Capture shortcut: %s.", KeyOr("area survey", "unbound").c_str());
         return;
     }
     if (!haveWas) { EgIdWrite(now); return; }                 // older local map with no metadata
@@ -4666,8 +4720,8 @@ static void EgLoaded(const eg::Grid& gr, bool haveWas, const EgId& was, const st
     if (!why.empty()) {
         ml->Log(MOD, "original ground: NOT USED, captured on another version of this map (%s)", why.c_str());
         g_eg.Clear(); g_egStale = true; g_egAuto = true;      // no automatic capture over it: the player decides
-        Say("Original ground: this map has changed since it was captured%s%s, so it is not used. Press Ctrl+L to capture it again (the old one is kept as .bak)",
-            g_egDate.empty() ? "" : " on ", g_egDate.c_str());
+        Say("Original ground: map changed since capture%s%s. Snapshot unused. Recapture shortcut: %s (old one kept as .bak)",
+            g_egDate.empty() ? "" : " on ", g_egDate.c_str(), KeyOr("area survey", "unbound").c_str());
     } else {
         // Fill gaps only. A temporarily unreadable recipe or unknown map size
         // must not erase evidence from the original capture.
@@ -4781,9 +4835,9 @@ static void StartEg(uintptr_t site, bool have, double px, double pz, bool retake
             saveio::Job c; c.kind = saveio::Kind::Copy; c.from = g_egFile; c.path = g_egFile + ".bak";
             if (g_asyncIo.load()) Submit(g_bigQ, std::move(c)); else CopyFileW(W(g_egFile).c_str(), W(g_egFile + ".bak").c_str(), FALSE);
         }
-        Say("Original ground: re-taking %.0f x %.0f %s from the ground as it is now. Ctrl+L stops it and keeps the old one (also kept as .bak)", readout::Length(x1 - x0), readout::Length(z1 - z0), readout::Unit());
+        Say("Original ground: re-taking %.0f x %.0f %s from the ground as it is now. Stop and keep the old one (.bak): %s", readout::Length(x1 - x0), readout::Length(z1 - z0), readout::Unit(), KeyOr("area survey", "unbound").c_str());
     } else if (quiet) Say("Original ground: first visit to this site, capturing the whole map (%.0f x %.0f %s)", readout::Length(x1 - x0), readout::Length(z1 - z0), readout::Unit());
-    else Say("Original ground: capturing %.0f x %.0f %s at %.4g %s (cells already captured are kept). Ctrl+L stops it", readout::Length(x1 - x0), readout::Length(z1 - z0), readout::Unit(), readout::Length(cell), readout::Unit());
+    else Say("Original ground: capturing %.0f x %.0f %s at %.4g %s (cells already captured are kept). Stop: %s", readout::Length(x1 - x0), readout::Length(z1 - z0), readout::Unit(), readout::Length(cell), readout::Unit(), KeyOr("area survey", "unbound").c_str());
 }
 // async save io: the finished snapshot is copied (the worker never reads g_eg) and saved, with its map id, on the worker;
 // the player is told, and the date re-read, by the next frame (g_egSaved). A failure comes back through ReportIoFailures.
@@ -4878,6 +4932,8 @@ static void ResetDesign() {
     }
     g_projectHide = 0;
     g_projectVersion = 0;
+    g_pass = {};
+    g_passDepth[0] = g_startOffset[0] = 0;
     g_independent = g_projectLoaded = false;
     g_editor = {};
     g_projectPath.clear();
@@ -4932,12 +4988,12 @@ static void ClearPointSelection() {
 
 static void HandleClearSelectionKey(bool shift, bool editingBlocked) {
     // Drain blocked presses as well. Num- deletes a digit while typing.
-    if (ml->KeyPressed(MOD, "clear selection") && !shift && !editingBlocked) ClearPointSelection();
+    if (ShortcutPressed("clear selection", false, shift) && !editingBlocked) ClearPointSelection();
 }
 
 static void HandleVolumesKey(bool shift, bool typingNow, bool hasDesign) {
     // KeyPressed consumes the rising edge, including when Shift is down.
-    if (!ml->KeyPressed(MOD, "volumes") || typingNow) return;
+    if (!ShortcutPressed("volumes") || typingNow) return;
     if (shift) {
         if (!g_volOn) return;
         g_volDetail = !g_volDetail;
@@ -4966,7 +5022,7 @@ static void ProjectKey(uintptr_t site) {
     std::optional<mapview::MapEvent> bake;
     if (g_independent) bake = std::exchange(g_map.gameBake,std::nullopt);
     g_sourceClick = Choice::None;
-    const bool key = ml->KeyPressed(MOD, "independent design");
+    const bool key = ShortcutPressed("independent design");
     if (key && choice == Choice::None) choice = g_independent ? Choice::Configured : Choice::Points;
     const bool restoring = g_restorePoints && choice == Choice::None;
     if (restoring) choice = Choice::Points;
@@ -5006,6 +5062,8 @@ static void ProjectKey(uintptr_t site) {
     g_trial.reset();
     ResetRadial();
     std::swap(g_worldHide, g_projectHide);
+    g_pass = {};
+    g_passDepth[0] = g_startOffset[0] = 0;
     g_independent = usePoints;
     g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volSig = 0; g_volOrigWait = false;
     g_design = g_independent ? independent::Design(g_editor.project) : stake::Design{};
@@ -5033,7 +5091,7 @@ static void ProjectKey(uintptr_t site) {
 // The experiment uses the file-design rendering path. It never imports,
 // plants, hides or removes stakes. Switching back re-reads the configured source.
 static void TrialKey(uintptr_t site) {
-    const bool pressed = ml->KeyPressed(MOD, "zero stake road") && !g_typing && !ImGuiWantsText();
+    const bool pressed = ShortcutPressed("zero stake road") && !g_typing && !ImGuiWantsText();
     if (g_independent) {
         if (pressed) Say("Switch off S&D points before using the temporary road");
         return;
@@ -5072,7 +5130,8 @@ static void TrialKey(uintptr_t site) {
     g_design = {}; g_design.file = "Zero-stake experiment"; g_design.f.push_back(std::move(f));
     g_trial = std::make_shared<trial::Run>(trial::Run{site, g_machine, std::move(road)});
     ml->Log(MOD, "Zero stakes: blade (%.3f, %.3f) road elevation %.3f, 8 m wide, R20, 6%% bank", e.x, e.z, ground);
-    Say("Zero stakes: temporary 3.4\xC2\xB0 bank at %.2f %s. Ctrl+T engages. Ctrl+F7 removes.", readout::Length(ground), readout::Unit());
+    Say("Zero stakes: temporary 3.4\xC2\xB0 bank at %.2f %s. Engage: %s. Remove: %s.", readout::Length(ground), readout::Unit(),
+        KeyOr("follow curves", "tracking button").c_str(), KeyOr("zero stake road", "unbound").c_str());
 }
 
 // Runs at the start of every frame: the loader reads the ground in that hook too (kit_cmd's `ground`), never in a tick.
@@ -5161,7 +5220,9 @@ static void Update(uintptr_t site) {
             if (wasStandard != readout::standard) {
                 // Discard pending text in the old units, keeping the design and active tracking intact.
                 g_typing = false;
-                g_map.selHeightInput[0] = 0;
+                g_map.relativeInput[0] = g_map.selHeightInput[0] = 0;
+                ++g_map.heightRevision;
+                g_passDepth[0] = g_startOffset[0] = 0;
                 if (g_map.importOpen) ScanImports(g_map.importFromShare);
             }
             {
@@ -5270,9 +5331,9 @@ static void Update(uintptr_t site) {
     if (!hok && lastTravelOk) { hd = lastTravel; hok = true; travel = true; }
 
     AcquireSRWLockShared(&g_lk); bool on = g_hud.on; ReleaseSRWLockShared(&g_lk);
-    if (ml->KeyPressed(MOD, "show hud")) on = !on;
+    if (ShortcutPressed("show hud")) on = !on;
     {
-        const bool up = ml->KeyPressed(MOD, "radius up"), down = ml->KeyPressed(MOD, "radius down");
+        const bool up = ShortcutPressed("radius up"), down = ShortcutPressed("radius down");
         if (up && g_radiusIdx < 4) g_radiusIdx++;
         if (down && g_radiusIdx > 0) g_radiusIdx--;
         if (up || down) {
@@ -5286,7 +5347,7 @@ static void Update(uintptr_t site) {
     // starting or stopping is ignored, so a hurried double or triple tap never re-takes and then stops, or stops
     // and then arms a re-take.
     static ULONGLONG s_egQuiet = 0;
-    if ((g_mapWantAreaSurvey || (ml->KeyPressed(MOD, "area survey") && !shift)) && GetTickCount64() >= s_egQuiet) {
+    if ((g_mapWantAreaSurvey || ShortcutPressed("area survey", false, shift)) && GetTickCount64() >= s_egQuiet) {
         g_mapWantAreaSurvey = false;
         DtMap m{};
         if (g_egOn) {
@@ -5297,8 +5358,8 @@ static void Update(uintptr_t site) {
             if (GetTickCount64() < g_egArm) { g_egArm = 0; s_egQuiet = GetTickCount64() + 800; StartEg(site, have, p[0], p[2], true); }
             else {
                 g_egArm = GetTickCount64() + 4000;
-                Say("Original ground is already captured%s%s. Press Ctrl+L again within 4 s to re-take it from the ground as it is now",
-                    g_egDate.empty() ? "" : " on ", g_egDate.c_str());
+                Say("Original ground is already captured%s%s. Repeat within 4 s to retake from current ground. Shortcut: %s",
+                    g_egDate.empty() ? "" : " on ", g_egDate.c_str(), KeyOr("area survey", "unbound").c_str());
             }
         } else StartEg(site, have, p[0], p[2]);
     }
@@ -5317,6 +5378,14 @@ static void Update(uintptr_t site) {
     // stakeout: pick a stake, then distance / bearing to it and the design under you
     const auto previousGeometry = g_geomRev;
     RefreshGeometry();
+    if (g_pass.Current() && !g_pass.scan.done && !g_pass.scan.failed) {
+        auto& scan = g_pass.scan;
+        scan.Advance(*g_pass.source, [site](float x,float z,float* y) { return DtGround(site,x,z,y); });
+        if (scan.done && !g_pass.plan.Start(g_pass.plan.depth,scan.maxCut)) scan.failed = true;
+        if (scan.failed) Say("Passes: could not measure the whole target. Check the design and rescan.");
+        else if (scan.done) Say("%s: %d passes, start %+.2f %s above grade",g_pass.name.c_str(),
+            g_pass.plan.Last()+1,readout::Length(g_pass.plan.Offset()),readout::Unit());
+    }
     if (g_independent && g_follow && previousGeometry != g_geomRev) {
         StopContour();
         Say("S&D surface settings changed. Re-engage tracking when ready.");
@@ -5346,7 +5415,7 @@ static void Update(uintptr_t site) {
     g_nativeSticks = gfn::GradeSticks(g_live && g_areas ? g_areas - dtg::g_areasOff : site, g_logSticks);
     const bool nativeInput = g_nativeSticks && !g_mapOpen;
     const bool typingBefore = g_typing;
-    TypeKeys(nativeInput);
+    TypeKeys(nativeInput || CapturingBinding());
     // the frame that ends typing types nothing else either; nor while an ImGui text box (the settings) has the keyboard
     const bool textInput = g_typing || typingBefore || ImGuiWantsText();
     const bool editingBlocked = nativeInput || textInput || vehicle_wizard::ui.open;
@@ -5356,8 +5425,8 @@ static void Update(uintptr_t site) {
         // runs along the road, a pad's is the game's placing order;
         // the next colour key moves to another colour
         const bool ctrlNav = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-        const bool nxt = ml->KeyPressed(MOD, "next stake") && !shift && !editingBlocked && !ctrlNav;   // Ctrl+Num9: curve bank up
-        const bool prv = ml->KeyPressed(MOD, "previous stake") && !shift && !editingBlocked && !ctrlNav;   // Ctrl+Num7: loop road
+        const bool nxt = ShortcutPressed("next stake", ctrlNav, shift) && !editingBlocked;   // Ctrl+Num9: curve bank up
+        const bool prv = ShortcutPressed("previous stake", ctrlNav, shift) && !editingBlocked;   // Ctrl+Num7: loop road
         if (nxt || prv) {
             size_t fi, pi, start = 0;
             if (g_design.At(g_stake, &fi, &pi)) {
@@ -5368,14 +5437,14 @@ static void Update(uintptr_t site) {
                 for (size_t i = 0; i < m; i++) if (num(i) == want) { g_stake = start + i; break; }
             } else g_stake = 0;                                // none selected: start at the first stake
         }
-        if (ml->KeyPressed(MOD, "next colour") && !shift && !editingBlocked && !ctrlNav) {   // Ctrl+Num1: loop stick later          // the first stake of the next feature (GreenPad, BlackRoad...)
+        if (ShortcutPressed("next colour", ctrlNav, shift) && !editingBlocked) {   // Ctrl+Num1: loop stick later          // the first stake of the next feature (GreenPad, BlackRoad...)
             size_t fi = 0, pi = 0, start = 0;
             if (g_design.At(g_stake, &fi, &pi)) fi = (fi + 1) % g_design.f.size();
             else fi = 0;                                       // none selected: the first colour
             for (size_t k = 0; k < fi; k++) start += g_design.f[k].pts.size();
             g_stake = start;
         }
-        if (ml->KeyPressed(MOD, "nearest stake") && have && !shift && !editingBlocked && !ctrlNav) {   // Ctrl+Num3: curve bank down
+        if (ShortcutPressed("nearest stake", ctrlNav, shift) && have && !editingBlocked) {   // Ctrl+Num3: curve bank down
             double best = 1e300;
             for (size_t i = 0; i < ns; i++) {
                 size_t fi, pi; g_design.At(i, &fi, &pi); auto& q = g_design.f[fi].pts[pi];
@@ -5386,15 +5455,15 @@ static void Update(uintptr_t site) {
     }
     HandleClearSelectionKey(shift, editingBlocked);
 
-    if (ml->KeyPressed(MOD, "show keys") && !textInput) g_keysCard = !g_keysCard;
+    if (ShortcutPressed("show keys") && !textInput) g_keysCard = !g_keysCard;
     // also with no sticks: undo puts back a Clear All or the last stick deleted
     EditKeys(have, p, 0, shift, editingBlocked);   // always drain presses, including while the game owns the tool
-    if (ml->KeyPressed(MOD, "export design") && !shift && !editingBlocked && !g_independent) ExportDesign();
-    if (ml->KeyPressed(MOD, "import design") && !shift && !editingBlocked && !g_independent) ImportKey();
+    if (ShortcutPressed("export design", false, shift) && !editingBlocked && !g_independent) ExportDesign();
+    if (ShortcutPressed("import design", false, shift) && !editingBlocked && !g_independent) ImportKey();
     if (g_independent) ns = g_design.Stakes();
     else { StepImport(); StepClearAll(); }
-    if (ml->KeyPressed(MOD, "show map") && !shift && !textInput) { g_mapOpen = !g_mapOpen; if (g_mapOpen) g_map.follow = true; }
-    if (ml->KeyPressed(MOD, "follow curves") && !shift && !editingBlocked) ToggleFollow();
+    if (ShortcutPressed("show map", false, shift) && !textInput) { g_mapOpen = !g_mapOpen; if (g_mapOpen) g_map.follow = true; }
+    if (ShortcutPressed("follow curves", false, shift) && !editingBlocked) ToggleFollow();
     HandleVolumesKey(shift, textInput, ns != 0);
     StepVolumes(site);
 
@@ -5977,6 +6046,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
     for (size_t fidx : order) {
         const auto& ft = g_design.f[fidx]; const size_t base = start[fidx];
         if (g_worldHide.Has(ft.area)) continue;   // hidden from the map's legend
+        if (!g_pass.finished && g_pass.plan.Offset() > 0 && g_pass.Includes(fidx)) continue;
         const bool focus = g_detail == kFull || (g_detail == kFocus && fidx == selF);   // this colour gets all its text
         // focus: every other colour (all of them with nothing selected) is a faint line only - no names, rings,
         // curves, banks or pad triangles
@@ -6115,6 +6185,16 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
             }
         }
     }
+    if (g_pass.Ready() && g_pass.working && g_pass.plan.Offset() > 0) {
+        const double offset = g_pass.plan.Offset();
+        for (const auto& line : g_pass.scan.lines) {
+            if (g_worldHide.Has(line.area)) continue;
+            const auto& a = line.a; const auto& b = line.b;
+            if (std::max(std::abs(a.x-v.e[0]),std::abs(a.z-v.e[2])) > 160 &&
+                std::max(std::abs(b.x-v.e[0]),std::abs(b.z-v.e[2])) > 160) continue;
+            Line3(dl,v,{a.x,a.z,a.y},a.y+offset,{b.x,b.z,b.y},b.y+offset,IM_COL32(38,235,255,235),2*k);
+        }
+    }
     dl->ChannelsMerge(); g_lblOn = false;
 }
 static void DrawWorld(uintptr_t site, size_t selected) {
@@ -6151,10 +6231,7 @@ static RadialMouse RadialPreset() {
     return mapview::KeyMouse(stake::Lower(datadir::Trim(SettingStr("radial mouse"))));
 }
 static std::string KeyCardBinding(const char* name, const char* fixed, bool shift) {
-    char key[64] = "";
-    if (fixed) snprintf(key,sizeof key,"%s",fixed);
-    else if (name) ml->KeyName(MOD,name,key,sizeof key);
-    return mapview::KeyLabel(key, shift);
+    return mapview::KeyLabel(fixed ? std::string(fixed) : CurrentKey(name), shift);
 }
 static void KeysCard(float x, float y) {
     using namespace paper;
@@ -6233,7 +6310,7 @@ static void KeysCard(float x, float y) {
         ImGui::Columns(1);
         Rule();
         if (g_independent) SlipNote("S&D points selected. Game stake tools are hidden.");
-        SlipNote("Map clicks select or place. Right-click cancels or opens a menu. Middle-drag pans, and middle-click finishes drawing. Switch sources on the map or slip. Hold a select key for the radial menu. Turn on Num Lock. Rebind in mod_configs\\survey_design.ini.");
+        SlipNote("Map clicks select or place. Right-click cancels or opens a menu. Middle-drag pans, and middle-click finishes drawing. Switch sources on the map or slip. Hold a select key for the radial menu. Numpad shortcuts need Num Lock. Change shortcuts in Map > Keys F1 > Change keys.");
     }
     ImGui::End();
     ImGui::PopStyleVar();
@@ -6493,7 +6570,7 @@ static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& bef
         }
         for (size_t i = cut; i < before.size(); ++i) BendValues().Write(Was{}, HistoryKey(before[i]));
         PushUndo(std::move(step), "Split road");
-        Say("Split after #%zu: %zu sticks moved to %s. Ctrl+Z undoes both sides.", cut, before.size()-cut, stake::kStickCol[dest]);
+        Say("Split after #%zu: %zu sticks moved to %s. Undo both sides: %s.", cut, before.size()-cut, stake::kStickCol[dest], KeyOr("undo edit", "Undo").c_str());
     }
     SaveRadii(); SaveBank();
 }
@@ -6620,7 +6697,7 @@ static PlantManyResult PlantMany(const mapview::MapEvent& e) {
     }
     g_pickArea = area; g_pickId = added.back().old.id;
     PushUndo(std::move(added), label);                        // one step: one undo pulls the whole feature
-    Say("%s: %zu sticks planted%s%s (Ctrl+Z undoes the whole %s)", label.c_str(), planted, e.value.empty() ? "" : ", ", e.value == "insert" ? "inserted" : e.value.c_str(), e.road ? "road" : "pad");
+    Say("%s: %zu sticks planted%s%s (undo the whole %s: %s)", label.c_str(), planted, e.value.empty() ? "" : ", ", e.value == "insert" ? "inserted" : e.value.c_str(), e.road ? "road" : "pad", KeyOr("undo edit", "Undo").c_str());
     return PlantManyResult::Applied;
 }
 // Native pads are triangulated by Dirt Town. Check the rounded coordinates
@@ -6750,6 +6827,30 @@ static settings_spec::Values SettingsSnapshot() {
     return v;
 }
 // a setting the map asks for (INTERFACES.md section 4): written, read back at once, and said
+// Validate again at the write boundary. No fixed gesture or non-key setting can be changed here.
+static std::string SaveBinding(const std::string& name, const std::string& value) {
+    const auto* spec = mapview::BindingSpec(name);
+    if (!spec) return "This control is fixed.";
+    const auto choice = keybind::Parse(value);
+    if (choice.Text(true) != value) return "Choose a key from the list.";
+    if (auto problem = keybind::Check(name, choice); !problem.empty()) return problem;
+    if (!choice.key.empty()) {
+        for (const auto& other : mapview::kKeySpecs) {
+            if (!mapview::EditableKey(other) || name == other.setting) continue;
+            // 3-button and 5-button controls are never active together.
+            if (spec->mousePreset != mapview::KeyMousePreset::Any && other.mousePreset != mapview::KeyMousePreset::Any &&
+                spec->mousePreset != other.mousePreset) continue;
+            for (const auto& assigned : keybind::Alternatives(SettingStr(other.setting))) {
+                if (keybind::Overlap(choice, assigned))
+                    return std::string("Already used by ") + other.setting + ". Change or clear that shortcut first.";
+            }
+        }
+    }
+    if (!ml->SetSetting || ml->SetSetting(MOD, spec->setting, value.c_str()) != 1)
+        return "Could not save. Check that survey_design.ini is writable.";
+    return {};
+}
+
 static void ApplySetting(const std::string& name, const std::string& value) {
     if (name.size() > 64 || value.size() > 64) { Say("Setting refused: name or value too long"); return; }
     const auto result = settings_spec::ValidateSetting(name, value, SettingsSnapshot());
@@ -6771,6 +6872,15 @@ static void ApplySetting(const std::string& name, const std::string& value) {
 }
 // the map's EDIT mode: drag a stick to move it, right-click to add one (selected stick's colour), DELETE to pull one
 static void MapEdit(const mapview::MapEvent& e, bool have = false, const double* pos = nullptr) {
+    if (e.kind == mapview::MapEvent::Rebind) {
+        auto& edit = g_map.keyEditor;
+        edit.error = SaveBinding(e.name, e.value);
+        if (edit.error.empty()) {
+            edit = {};
+            Say("Saved shortcut: %s = %s", e.name.c_str(), keybind::Parse(e.value).Text().c_str());
+        }
+        return;
+    }
     if (e.kind == mapview::MapEvent::SwitchSource) {
         g_sourceClick = g_independent ? mapview::SourceChoice::Configured : mapview::SourceChoice::Points;
         return;
@@ -7200,6 +7310,99 @@ static const char* DraftStatus(uintptr_t site, char (&text)[64], bool map) {
     return text;
 }
 
+static void PassButtons() {
+    auto& plan = g_pass.plan;
+    ImGui::BeginDisabled(g_follow || !plan.index);
+    if (ImGui::Button("Previous##pass")) plan.Step(-1);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(g_follow || plan.index == plan.Last());
+    if (ImGui::Button("Next pass")) plan.Step(1);
+    ImGui::EndDisabled();
+}
+
+static void DrawPassControls() {
+    const auto* road = ProjectRoad();
+    const bool canScan = road && g_curves && !g_joinErrors.contains(road->feature);
+    const auto& plan = g_pass.plan;
+    const float k = paper::S();
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 300*k);
+    ImGui::TextUnformatted("S&D CONTOUR TRACKING");
+    if (g_pass.source) {
+        ImGui::Text("Plan for %s",g_pass.name.c_str());
+        if (g_pass.source->pad) ImGui::Text("Linked pad %s",g_pass.source->pad->pad.Code().c_str());
+        if (g_pass.source->fork) ImGui::Text("Network of %zu roads",g_pass.source->fork->roads.size());
+    }
+    if (canScan) ImGui::Text("Selected %s", g_design.f[road->feature].name.c_str());
+    else ImGui::TextUnformatted("Select a valid S&D road with Road curves enabled.");
+    if (g_follow) ImGui::TextUnformatted("Turn tracking off to change passes.");
+    if (g_pass.source && !g_pass.Current()) ImGui::TextUnformatted("Design changed. Rescan or clear the plan.");
+    else if (g_pass.scan.failed) ImGui::TextUnformatted("Incomplete scan. Check ground coverage and joins.");
+    else if (g_pass.source && !g_pass.scan.done) ImGui::Text("Scanning... %zu samples",g_pass.scan.samples);
+    else if (g_pass.Ready() && (!road || !g_pass.Matches(*road)))
+        ImGui::TextUnformatted("Select the planned road to arm tracking.");
+    ImGui::Separator();
+    ImGui::BeginDisabled(g_follow);
+    const auto depthText = mapview::LengthField(plan.depth);
+    ImGui::SetNextItemWidth(100*k);
+    ImGui::InputTextWithHint("##passDepth",depthText.c_str(),g_passDepth,sizeof g_passDepth,
+        ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll);
+    ImGui::SameLine(); ImGui::Text("Pass depth (%s)",readout::Unit());
+    double depth = plan.depth;
+    const bool valid = !g_passDepth[0] || mapview::ParseRange(
+        mapview::MetricLengthInput(g_passDepth,plan.depth).c_str(),depth,.01,10000);
+    if (!valid) ImGui::Text("Minimum depth %.3g %s",readout::Length(.01),readout::Unit());
+    ImGui::BeginDisabled(!canScan || !valid);
+    if (ImGui::Button(g_pass.source ? "Rescan selected road" : "Plan passes")) {
+        g_pass = {};
+        g_pass.source = std::make_shared<trial::Run>(ProjectRun(*road));
+        g_pass.revision = g_geomRev;
+        const auto& ft = g_design.f[road->feature];
+        g_pass.element = ft.elementId;
+        g_pass.name = ft.Code();
+        g_pass.plan.depth = depth;
+        g_passDepth[0] = g_startOffset[0] = 0;
+    }
+    ImGui::EndDisabled();
+    if (g_pass.source) {
+        ImGui::SameLine();
+        if (ImGui::Button("Clear plan")) {
+            g_pass = {};
+            g_passDepth[0] = g_startOffset[0] = 0;
+        }
+    }
+    ImGui::EndDisabled();
+    if (g_pass.Ready()) {
+        ImGui::Separator();
+        ImGui::Text("Sampled max cut %.2f %s",readout::Length(g_pass.scan.maxCut),readout::Unit());
+        ImGui::Text("Pass %d of %d   Step %.2f %s",plan.index+1,plan.Last()+1,readout::Length(plan.depth),readout::Unit());
+        ImGui::Text("Working offset %+.2f %s",readout::Length(plan.Offset()),readout::Unit());
+        PassButtons();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(g_follow || plan.index == plan.Last());
+        if (ImGui::Button("Finished grade")) g_pass.plan.Finish();
+        ImGui::EndDisabled();
+        ImGui::BeginDisabled(g_follow);
+        ImGui::SetNextItemWidth(100*k);
+        ImGui::InputTextWithHint("##startOffset",readout::standard ? "Start (ft)" : "Start (m)",
+            g_startOffset,sizeof g_startOffset,ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll);
+        ImGui::SameLine();
+        double start = 0;
+        ImGui::BeginDisabled(!valid || !mapview::ParseRange(mapview::MetricInput(g_startOffset).c_str(),start,0,10000));
+        if (ImGui::Button("Set starting offset")) {
+            g_pass.plan.FromOffset(depth,start);
+            g_startOffset[0] = g_passDepth[0] = 0;
+        }
+        ImGui::EndDisabled();
+        ImGui::EndDisabled();
+        ImGui::Checkbox("Show working surface (cyan)",&g_pass.working);
+        ImGui::Checkbox("Show finished surface",&g_pass.finished);
+        if (!g_world) ImGui::TextUnformatted("Turn on World to see surfaces.");
+    }
+    ImGui::TextUnformatted("Includes linked roads and pads. Passes step toward grade. Actual cuts can vary between samples.");
+    ImGui::PopTextWrapPos();
+}
+
 static void MapFrame(uintptr_t site, const Hud& h) {
     if (g_mapOpen) {
         double p[3] = {}; const bool have = ml->PlayerPos(site, p) != 0;
@@ -7279,20 +7482,13 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
         if (h.msg[0] && GetTickCount64() < h.msgUntil) in.notice = h.msg;
         in.now = (long long)std::time(nullptr);
-        static char kExp[32], kImp[32], kUndo[32]; static std::string folder;
-        if (!ml->KeyName(MOD, "undo edit", kUndo, sizeof kUndo)) kUndo[0] = 0;   // every frame: the map skips its own Ctrl+Z when they match
-        in.keyUndo = kUndo;
-        static char kRedo[32] = "";                        // the REDO button's tip names the redo key as set; the map skips its own Ctrl+Y when they match
-        if (!ml->KeyName(MOD, "redo edit", kRedo, sizeof kRedo)) kRedo[0] = 0;
-        in.keyRedo = kRedo;
-        static char kRamp[32] = "";                        // the RAMP buttons' tips name the ramp key as set
-        if (!ml->KeyName(MOD, "grade road", kRamp, sizeof kRamp) || !kRamp[0]) snprintf(kRamp, sizeof kRamp, "Num/");   // as set now
-        in.keyRamp = kRamp;
-        if (g_map.helpOpen) {                              // the HOW TO SHARE slip: the keys as set, and the folder
-            if (!ml->KeyName(MOD, "export design", kExp, sizeof kExp) || !kExp[0]) snprintf(kExp, sizeof kExp, "Ctrl+E");
-            if (!ml->KeyName(MOD, "import design", kImp, sizeof kImp) || !kImp[0]) snprintf(kImp, sizeof kImp, "Ctrl+J");
+        in.keyName = CurrentKey;
+        in.bindingValue = SettingStr;
+        if (g_bindingCapture.Active()) in.bindingStroke = g_bindingCapture.Read();
+        if (g_map.helpOpen) {
+            static std::string folder;
             folder = OutputRoot();
-            in.keyExport = kExp; in.keyImport = kImp; in.folder = folder.c_str();
+            in.folder = folder.c_str();
         }
         static char typingTarget[32] = "";
         if (h.typing) {                                    // Num5 manual height entry: shown inside map mode too
@@ -7305,10 +7501,6 @@ static void MapFrame(uintptr_t site, const Hud& h) {
                 snprintf(typingTarget, sizeof typingTarget, "%s", h.stakeSel ? h.stakeName : "");
             in.typingTarget = typingTarget;
         }
-        in.keyName = [](const char* name) -> std::string {
-            char b[64] = "";
-            return (ml && ml->KeyName && ml->KeyName(MOD, name, b, sizeof b) > 0 && b[0]) ? std::string(b) : std::string("none");
-        };
         in.exact = ProposedHeight;                         // curved roads banked, else the game's own surface
         in.surface = &g_proj.d; in.surfaceSig = g_projSig;
         in.cutSlope = g_cutSlope; in.fillSlope = g_fillSlope; in.slopeReach = g_slopeReach;
@@ -7395,6 +7587,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.worldDepthOn = g_worldDepth;
         in.worldDetailName = kDetailName[g_detail & 3];
         in.followCurvesOn = g_follow;
+        in.drawPassControls = DrawPassControls;
         in.hudOn = h.on;
         in.volumesOn = g_volOn;
         in.areaSurveyOn = g_egOn;
@@ -7412,7 +7605,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         }
         for (const mapview::MapEvent& e : g_map.events) MapEdit(e, have, p);
     } else if (g_map.edit || g_map.moveAll) mapview::LeaveEdit(g_map);   // closed by the key or a new site: EDIT off too
-    if (!g_mapOpen) g_map.gameBake.reset();
+    if (!g_mapOpen) { g_map.gameBake.reset(); g_map.keyEditor = {}; }
     MapMouse();
 }
 
@@ -7494,7 +7687,11 @@ static void CaptureEdge(evidence::Object& tracking) {
     if (g_trial && g_trial->machine==g_machine) compare(*g_trial);
     else if (g_independent && g_curves) {
         const auto* road=ProjectRoad();
-        if (road && !g_joinErrors.contains(road->feature)) compare(ProjectRun(*road));
+        if (road && !g_joinErrors.contains(road->feature)) {
+            auto run = ProjectRun(*road);
+            if (g_pass.Ready() && g_pass.Matches(*road)) run.workingOffset = g_pass.plan.Offset();
+            compare(run);
+        }
     }
     tracking.Add("edge",pose);
 }
@@ -7541,6 +7738,9 @@ static void CapturePlaytest() {
     }
     const auto& h = g_hud;
     Object tracking;
+    if (g_pass.Ready()) tracking.Add("pass",g_pass.plan.index+1).Add("pass_count",g_pass.plan.Last()+1)
+        .Add("working_offset_m",g_pass.plan.Offset()).Add("pass_depth_m",g_pass.plan.depth)
+        .Add("sampled_max_cut_m",g_pass.scan.maxCut).Add("pass_target",g_pass.name);
     tracking.Add("enabled", g_follow).Add("following", contour::Following(GetTickCount64()))
         .Add("native_hold", contour::Holding(g_machine)).Add("machine",TrackingMachine());
     CaptureEdge(tracking);
@@ -7737,7 +7937,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
         fpselect::Enabled(g_mapOpen, mpown::PanelOpen(), io.WantCaptureMouse, g_typing || io.WantTextInput, g_fpOpen);
     const char* clearKey = g_fpMouse == RadialMouse::Five ? "clear target" :
         g_fpMouse == RadialMouse::Right ? "select target alternate" : "clear target alternate";
-    const bool clear = ml->KeyPressed(MOD, clearKey) != 0;
+    const bool clear = ShortcutPressed(clearKey) != 0;
     View v{};
     std::vector<fpselect::Candidate> candidates;
     auto stakeVisY = [&](size_t idx, const stake::P& q) -> double {
@@ -7966,7 +8166,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
 #include "vehicle_wizard_ui.h"
 static void OnFrameBody(uintptr_t site, double* drawStart);
 static void OnFrame(uintptr_t site) {
-    if (!site) worlddepth::Publish();
+    if (!site) { g_bindingCapture.Stop(); worlddepth::Publish(); }
 #ifdef SURVEY_DEPTH_PROBE
     if (!site) depthprobe::Publish();
 #endif
@@ -7989,6 +8189,19 @@ static void OnFrame(uintptr_t site) {
     const double prev = perf::g_last;
     session::ramped = session::undone = false;
     OnFrameBody(site, &t1);
+    // Arm on the click frame, before the next game input pump. Keep routing
+    // through key-up so repeats and the release cannot trigger game actions.
+    if (CapturingBinding()) {
+        HWND window = RadialWindow();
+        const auto game = ImGui::GetMainViewport()->PlatformHandleRaw;
+        if (window && (!game || game == window) && window == GetFocus() && g_bindingCapture.Start(window)) {
+            ImGui::SetNextFrameWantCaptureKeyboard(true);
+        } else {
+            g_map.keyEditor.input = keybind::Editor::Picker;
+            g_map.keyEditor.error = "Could not capture game input. Pick a shortcut below.";
+        }
+    }
+    if (!CapturingBinding() && g_bindingCapture.Active()) g_bindingCapture.Stop();
     const double t2 = perf::Now();
     if (evidence::Enabled()) {
         const double frame = prev ? t2 - prev : 0;
@@ -8003,14 +8216,16 @@ static void OnFrame(uintptr_t site) {
 static void OnFrameBody(uintptr_t site, double* drawStart) {
     MLImGui g;
     const bool gui = BindImGui(&g);                              // before Update: it reads ImGui too
-    const bool escape = (gui && ImGui::IsKeyDown(ImGuiKey_Escape)) ||
-                        ((GetAsyncKeyState(VK_ESCAPE) & 0x8000) && RadialWindow());
+    if (CapturingBinding() && (!gui || !g_bindingCapture.Active() || !RadialWindow()))
+        g_map.keyEditor.input = keybind::Editor::Ready;
+    const bool escape = !CapturingBinding() && ((gui && ImGui::IsKeyDown(ImGuiKey_Escape)) ||
+                        ((GetAsyncKeyState(VK_ESCAPE) & 0x8000) && RadialWindow()));
     g_trackingPause.Frame(GetTickCount64(), escape, g_haveSeatTick);
     Update(site);
     *drawStart = perf::Now();
     {
         session::Timer timer{session::costs.mp};
-        const bool openOwners = ml->KeyPressed(MOD, "group owners") || g_mapWantOwners;
+        const bool openOwners = ShortcutPressed("group owners") || g_mapWantOwners;
         g_mapWantOwners = false;
         mpown::Frame(ml, MOD, site, openOwners);   // multiplayer: who may edit which group
     }
@@ -8020,7 +8235,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     {   // F8 (the game's debug dump): log the camera the overlay uses, to set against the dump's [camera] block
         static session::CaptureKey f8;
         const bool down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
-        if (f8.Pressed(down, gui && ImGui::IsKeyDown(ImGuiKey_F8), GetTickCount64())) {
+        if (f8.Pressed(down, gui && ImGui::IsKeyDown(ImGuiKey_F8), GetTickCount64()) && !CapturingBinding()) {
             if (g_independent) {
                 const auto ref = independent::At(g_design, g_stake);
                 const auto selectedCode = ref.Ok() ? mapview::SlotName(&g_design, ref.area) : "-";
@@ -8048,10 +8263,9 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                             grade_profile::Label(s->mode),(unsigned long long)s->liftReads.load(),(unsigned long long)s->crossReads.load());
                 trial::Edge edge{};
                 trial::Errors errors{};
-                float offset = 0;
                 const auto m = contour::Vehicle(site);
                 if (m == g_trial->machine && trial::Pose(m, &edge) &&
-                    trial::Sample(*g_trial, edge, offset, &errors)) {
+                    trial::Sample(*g_trial, edge, 0, &errors)) {
                     if (g_trial->fork) for (const auto& fork : g_trial->fork->links)
                         ml->Log(MOD,"S&D fork F8: main=%d branch=%d exit=%.3f finish=%.3f grade=%.4f tipAllowance=%.2f",
                             fork->main.surface.area,fork->branch.surface.area,fork->exit,fork->finish,fork->grade,g_trial->tipAllowance);
@@ -8063,7 +8277,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                     const double target = actual - (errors.plus - errors.minus);
                     ml->Log(MOD, "S&D F8: blade=(%.3f,%.3f,%.3f) width=%.3f offset=%.3f m "
                         "tip delta actual=%+.3f target=%+.3f m error centre=%+.3f plus=%+.3f minus=%+.3f m",
-                        edge.x, edge.y, edge.z, edge.width, offset, actual, target, errors.centre, errors.plus, errors.minus);
+                        edge.x, edge.y, edge.z, edge.width, g_trial->workingOffset, actual, target, errors.centre, errors.plus, errors.minus);
                 }
             }
             ml->Log(MOD, "S&D F8: enabled=%d following=%d nativeHold=%d",
@@ -8083,7 +8297,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             } else ml->Log(MOD, "camera at F8: none");
         }
     }
-    if (ml->KeyPressed(MOD, "show in world")) {
+    if (ShortcutPressed("show in world")) {
         if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) {
             g_worldDepth = !g_worldDepth;
             if (!g_world) g_world = true;
@@ -8099,7 +8313,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             Say("Design in the world: %s", g_world ? "on" : "off");
         }
     }
-    if (ml->KeyPressed(MOD, "world detail")) { g_detail = (g_detail + 1) % kDetails; if (!g_world) g_world = true; Say("World: %s", kDetailName[g_detail]); }
+    if (ShortcutPressed("world detail")) { g_detail = (g_detail + 1) % kDetails; if (!g_world) g_world = true; Say("World: %s", kDetailName[g_detail]); }
     Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
     bool drawOverlay = g_world && h.design;
     if (!drawOverlay) worlddepth::Publish();
@@ -8113,8 +8327,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     if (h.typing) h.on = true;                                   // the entry shows on the slip
     const auto preset = RadialPreset();
     if (preset != g_fpMouse) { g_fpMouse = preset; ResetRadial(); }
-    const bool keyboard = ml->KeyHeld(MOD, "radial key") != 0;
-    const bool fpHeld = keyboard || RadialHeld();
+    const bool keyboard = !CapturingBinding() && ml->KeyHeld(MOD, "radial key") != 0;
+    const bool fpHeld = keyboard || (!CapturingBinding() && RadialHeld());
     const bool fpWant = g_fpOpen || g_fpHold.down || g_fpHold.dismissed || fpHeld;
     if (!h.on && !h.design && !g_keysCard && !g_mapOpen && !session::guided && !fpWant) return;
     if (!gui) { if (g_fpOpen || g_fpHold.down) ResetRadial(); return; }
@@ -8138,7 +8352,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         const bool banked = std::any_of(g_bank.begin(), g_bank.end(), [](const auto& b) { return b.Banked(); });
         const bool trimmed = std::any_of(g_design.f.begin(), g_design.f.end(), stake::Trimmed);
         testguide::Draw(g_mapOpen, g_map.edit, ramp::Full(g_map.ramp), session::ramped, session::undone,
-                        banked && (g_mapOpen ? g_map.curves : g_world), trimmed && g_padMaxEdge == 20, captured);
+                        banked && (g_mapOpen ? g_map.curves : g_world), trimmed && g_padMaxEdge == 20, captured, CurrentKey);
     }
     if (g_keysCard) {                                            // beside the slip, on the side away from its corner
         ImGuiIO& io2 = ImGui::GetIO(); const float k2 = paper::S();
@@ -8170,9 +8384,10 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         Rule();
         { static bool mapDiscovered = false;
           if (g_mapOpen) mapDiscovered = true;
-          char mapKey[64] = {}, helpKey[64] = {};
-          ml->KeyName(MOD, "show map", mapKey, sizeof mapKey); ml->KeyName(MOD, "show keys", helpKey, sizeof helpKey);
-          if (!mapDiscovered) { const std::string hint = settings_spec::SlipFooter(mapKey, helpKey); SlipNote(hint.c_str()); }
+          if (!mapDiscovered) {
+              const auto hint = settings_spec::SlipFooter(CurrentKey("show map"), CurrentKey("show keys"));
+              SlipNote(hint.c_str());
+          }
           if (!(GetKeyState(VK_NUMLOCK) & 1)) {
               for (const char* binding : settings_spec::kNumLockBindings) {
                   char key[64] = {}; ml->KeyName(MOD, binding, key, sizeof key);
@@ -8192,10 +8407,9 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         Row(dl, "HEADING", v);
         Compass(dl, h.heading, h.headingOk);
         Rule();
-        char pointsKey[64] = {};
-        ml->KeyName(MOD, "independent design", pointsKey, sizeof pointsKey);
+        const auto pointsKey = KeyOr("independent design", "unbound");
         const bool solo = SoloSession();
-        Row(dl, "DESIGN SOURCE", solo ? pointsKey : "Multiplayer", kMuted);
+        Row(dl, "DESIGN SOURCE", solo ? pointsKey.c_str() : "Multiplayer", kMuted);
         const auto choice = mapview::SourceSelector(g_independent, g_fromSticks, g_mapOpen, solo);
         if (choice != mapview::SourceChoice::None) g_sourceClick = choice;
         if (g_independent) Row(dl, "PROJECT", g_projectPath.empty() ? DraftStatus(site, v, false) : ProjectStatus());
@@ -8221,12 +8435,13 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             const float fullW = ImGui::GetContentRegionAvail().x;
             if (ImGui::InvisibleButton("##std_contour_toggle", ImVec2(fullW, rowH))) ToggleFollow();
             if (ImGui::IsItemHovered()) {
-                char fk[24] = ""; ml->KeyName(MOD, "follow curves", fk, sizeof fk);
+                const auto fk = CurrentKey("follow curves");
+                const auto action = fk.empty() ? std::string("Click") : "Click or press " + fk;
                 if (tracking && tracking->excavator)
-                    ImGui::SetTooltip("Steady the bucket and release the boom from %.2f %s below to %.2f %s above grade.\nHard for bulk digging, Soft for feathering. Choose in Roads & Banking.\nLIMIT reduces input. Momentum can still carry the bucket below grade.\nPress %s to disarm.",
+                    ImGui::SetTooltip("Steady the bucket and release the boom from %.2f %s below to %.2f %s above grade.\nHard for bulk digging, Soft for feathering. Choose in Roads & Banking.\nLIMIT reduces input. Momentum can still carry the bucket below grade.\n%s to disarm.",
                         readout::Length(contour::kBreakawayM),readout::Unit(),readout::Length(contour::kCaptureM),
-                        readout::Unit(),fk[0] ? fk : "Ctrl+T");
-                else ImGui::SetTooltip("Click or press %s to follow the selected S&D road and any linked pad.\nKeep the blade midpoint on the design. Tips can overhang road sides only.\nGame Hold Grade takes priority. Off-plane tolerance: %.2f %s", fk[0] ? fk : "Ctrl+T", readout::Length(g_offPlaneTol), readout::Unit());
+                        readout::Unit(),action.c_str());
+                else ImGui::SetTooltip("%s to follow the selected S&D road and any linked pad.\nKeep the blade midpoint on the design. Tips can overhang road sides only.\nGame Hold Grade takes priority. Off-plane tolerance: %.2f %s", action.c_str(), readout::Length(g_offPlaneTol), readout::Unit());
             }
             dl->AddCircleFilled(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, dotCol, 20);
             dl->AddCircle(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, Col(kInk, 0.45f), 20, Px(1.0f));
@@ -8267,11 +8482,24 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 Row(dl,tracking->mode == contour::Mode::Guidance ? "MANUAL" : "LIFT ERROR",correction);
             }
             if (g_independent) {
-                if (g_trial && g_follow && g_trial->road.feature < g_design.f.size())
+                if (g_pass.Ready()) {
+                    char line[96];
+                    snprintf(line,sizeof line,"%s   %d / %d",g_pass.name.c_str(),g_pass.plan.index+1,g_pass.plan.Last()+1);
+                    Row(dl,"PASS",line);
+                    snprintf(line,sizeof line,"%+.2f %s",readout::Length(g_pass.plan.Offset()),readout::Unit());
+                    Row(dl,"ABOVE GRADE",g_pass.plan.Offset() > 0 ? line : "Finished grade");
+                    if (!g_follow) {
+                        const auto* selectedRoad = ProjectRoad();
+                        if (selectedRoad && g_pass.Matches(*selectedRoad)) PassButtons();
+                        else SlipNote("Select the planned road to track.");
+                    }
+                } else if (g_pass.source) {
+                    SlipNote(g_pass.Current() && !g_pass.scan.failed ? "Scanning for passes..." : "Check Passes on the map.");
+                } else if (g_trial && g_follow && g_trial->road.feature < g_design.f.size())
                     Row(dl, "TARGET", g_design.f[g_trial->road.feature].name.c_str());
             } else if (g_trial) {
                 Row(dl, "TEST ROAD", "0 stakes / 6% bank");
-                SlipNote("Ctrl+F7 removes the temporary road.");
+                SlipNote(("Remove temporary road: " + KeyOr("zero stake road", "unbound")).c_str());
             }
             if (offPlane && !tracking->excavator) {
                 const double ctrM = tracking ? tracking->centreMm.load() / 1000. : 0;

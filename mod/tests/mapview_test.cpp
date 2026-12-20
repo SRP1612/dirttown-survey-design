@@ -13,6 +13,11 @@
 #include "../src/proj.h"
 #include "../src/edgesnap.h"
 #include "../src/datadir.h"
+// Ignore any modifiers the user happens to be holding while tests run.
+static int preheldModifier = 0;
+#define GetKeyState(vk) ((vk) == preheldModifier ? 0x8000 : 0)
+#include "../src/binding_capture.h"
+#undef GetKeyState
 
 #include <cstdio>
 #include <cstring>
@@ -1536,6 +1541,20 @@ static void TestReversePickLevel() {
         ImGui::GetIO().AddInputCharactersUTF8("14.36"); r.Frame(2);
         r.Press(ImGuiKey_Enter); r.Frame(2);
         CHECK(r.Count(MapEvent::Level) == 1 && Near(r.log.back().y,14.36) && r.log.back().refs.size() == 2);
+        // Signed group offset has its own field below absolute height. Snap once on native stakes.
+        r.Clear();
+        r.Click(0, {down.x + 12, down.y + 62});
+        ImGui::GetIO().AddInputCharactersUTF8("-2.35"); r.Frame(2);
+        r.Press(ImGuiKey_Enter); r.Frame(2);
+        CHECK(r.Count(MapEvent::Heights) == 1 && Near(r.log.back().y,independent ? -2.35 : -2.36) && r.log.back().refs.size() == 2);
+        CHECK(!r.st.relativeInput[0] && !r.Count(MapEvent::Level));
+        readout::standard = true;
+        r.Clear(); r.Frame(2);
+        r.Click(0, {down.x + 12, down.y + 62});
+        ImGui::GetIO().AddInputCharactersUTF8("+1"); r.Frame(2);
+        r.Press(ImGuiKey_Enter); r.Frame(2);
+        CHECK(r.Count(MapEvent::Heights)==1 && Near(r.log.back().y,independent ? .3048 : .30));
+        readout::standard = false;
     }
 }
 
@@ -1816,10 +1835,10 @@ static void TestUndoRedo() {
     // the keys, with the map focused: Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z
     r.Clear(); r.Click(0, r.Px(10, 10));                 // focus the map
     // The loader handles configured shortcuts. The focused map must not repeat them.
-    r.in.keyUndo = "Ctrl+Z"; r.in.keyRedo = "ctrl + y";
+    r.in.keyName = [](const char* name) { return !strcmp(name, "undo edit") ? "Ctrl+Z" : "ctrl + y"; };
     r.Clear(); r.Ctrl(true); r.Press(ImGuiKey_Z); r.Press(ImGuiKey_Y); r.Ctrl(false);
     CHECK(r.Count(MapEvent::Undo) == 0 && r.Count(MapEvent::Redo) == 0);
-    r.in.keyUndo = "Numpad0"; r.in.keyRedo = "";
+    r.in.keyName = [](const char* name) { return !strcmp(name, "undo edit") ? "Numpad0" : ""; };
     r.Clear(); r.Ctrl(true); r.Press(ImGuiKey_Z); r.Ctrl(false);
     CHECK(r.Count(MapEvent::Undo) == 1);
     r.Clear(); r.Ctrl(true); r.Press(ImGuiKey_Y); r.Ctrl(false);
@@ -2751,9 +2770,23 @@ static void TestShareSteps() {
     CHECK(has(t, "<site>_<date>.dtdesign"));
     for (const char* d : {"share", "import", "civil3d", datadir::kSites}) CHECK(has(t, d));
     CHECK(datadir::Root("D:\\Games\\Dirt Town\\DirtTown.exe", "survey_design") == "D:\\Games\\Dirt Town\\mod_configs\\survey_design");
-    in.folder = "E:\\out"; in.keyExport = "F8"; in.keyUndo = "Ctrl+Z"; in.keyImport = "F9";
+    in.folder = "E:\\out";
+    in.keyName = [](const char* name) {
+        if (!strcmp(name, "export design")) return "F8";
+        if (!strcmp(name, "import design")) return "F9";
+        if (!strcmp(name, "loop road")) return "Alt+L";
+        if (!strcmp(name, "undo edit")) return "Alt+U";
+        return "";
+    };
     t = all();
-    CHECK(has(t, "The folder: E:\\out (") && has(t, "(or F8)") && has(t, "Ctrl+Z undoes") && has(t, "(F9 plants"));
+    CHECK(has(t, "The folder: E:\\out (") && has(t, "(or F8)") && has(t, "Alt+U") && has(t, "(F9 previews"));
+    CHECK(has(t, "Alt+L") && !has(t, "Ctrl+Num7") && !has(t, "Ctrl+Z"));
+    in.keyName = [](const char*) { return "none"; };
+    t = all();
+    CHECK(!has(t, "none") && !has(t, "(or ") && !has(t, "Ctrl+") && has(t, "Use Undo"));
+    CHECK(mapview::KeyHint(in, "show in world", true) == "unbound");
+    in.keyName = [](const char*) { return "Alt+O / Ctrl+Shift+F4"; };
+    CHECK(mapview::KeyHint(in, "show in world", true) == "Shift+Alt+O / Ctrl+Shift+F4");
 }
 
 // Wave 7 MP2-3: Layers > OPACITY fades every drawing layer by the right control: the design's lines and sticks by Design,
@@ -3153,6 +3186,14 @@ static void TestSourceSelector() {
     click(false, true, Choice::None, true, true, false);
 }
 
+// Stand-in for the game's window procedure. Input that makes it past the
+// recorder is observable here without touching the desktop or a real game.
+static LRESULT CALLBACK TestGameInput(HWND hwnd, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR) {
+    if ((msg >= WM_KEYFIRST && msg <= WM_KEYLAST) || (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST))
+        return 77;
+    return DefSubclassProc(hwnd, msg, w, l);
+}
+
 static void TestKeybindsPanel() {
     mapview::MapInput in;
     const mapview::KeySpec* typeSpec = nullptr;
@@ -3222,6 +3263,120 @@ static void TestKeybindsPanel() {
     CHECK(r.Button("Keys F1##mkeys") && r.st.keysOpen && !r.st.focus);
     r.Frame(2);
     CHECK(Named("##keybinds") != nullptr);
+    CHECK(r.Button("Change keys##changeKeys"));
+    r.Frame(2);
+    CHECK(r.st.keyEditor.setting == "show map" && r.st.keyEditor.draft.Text() == "Ctrl+M");
+    auto editButton = [&](const char* label) {
+        if (!r.HoverIn(Named("##bindingEditor"),label)) return false;
+        r.Button(0,true); r.Button(0,false); r.Frame();
+        return true;
+    };
+    using Editor = keybind::Editor;
+    auto& edit = r.st.keyEditor;
+    CHECK(edit.input == Editor::Listening);
+    r.Clear();
+    HWND window = CreateWindowExW(0,L"STATIC",L"",WS_POPUP,0,0,1,1,nullptr,nullptr,nullptr,nullptr);
+    CHECK(window && SetWindowSubclass(window, TestGameInput, 1, 0));
+    keybind::BindingCapture recorder;
+    auto send = [&](UINT msg, WPARAM w, LPARAM l = 0) { return SendMessageW(window,msg,w,l); };
+    auto frame = [&] {
+        r.in.bindingStroke = recorder.Read();
+        r.Frame();
+        r.in.bindingStroke = {};
+        if (!edit.Capturing()) recorder.Stop();
+    };
+    auto key = [&](unsigned vk, bool down) {
+        CHECK(send(down ? WM_KEYDOWN : WM_KEYUP,vk) == 0);
+        frame();
+    };
+    auto press = [&](unsigned vk) { key(vk,true); key(vk,false); };
+    CHECK(send(WM_KEYDOWN,'A') == 77);
+    CHECK(!recorder.Start(nullptr) && recorder.Start(window));
+    CHECK(send(WM_KEYUP,'A') == 77); // release a pre-existing game key
+    CHECK(send(WM_LBUTTONDOWN,0) == 77); // UI remains clickable
+    key(VK_CONTROL,true); key(VK_MENU,true);
+    CHECK(edit.input == Editor::Listening && edit.draft.Text() == "Ctrl+M");
+    CHECK(send(WM_SYSKEYDOWN,'P') == 0);
+    frame();
+    CHECK(edit.input == Editor::Releasing && edit.draft.Text() == "Ctrl+Alt+P");
+    CHECK(send(WM_SYSKEYDOWN,'P',1L<<30)==0 && send(WM_SYSCHAR,'p')==0);
+    CHECK(send(WM_SYSKEYUP,'P') == 0);
+    key(VK_MENU,false);
+    CHECK(edit.input == Editor::Releasing);
+    key(VK_CONTROL,false);
+    CHECK(!recorder.Active() && send(WM_KEYDOWN,'P') == 77 && send(WM_KEYUP,'P') == 77);
+    CHECK(edit.input == Editor::Ready && !r.Count(MapEvent::Rebind));
+    CHECK(editButton("Save##binding"));
+    CHECK(r.Count(MapEvent::Rebind)==1 && r.log.back().value=="Ctrl+Alt+P");
+    r.Clear();
+    CHECK(editButton("Press a key##record") && recorder.Start(window));
+    press(VK_ESCAPE);
+    CHECK(edit.input == Editor::Ready && edit.draft.Text() == "Ctrl+Alt+P");
+    auto listen = [&] {
+        mapview::EditBinding(edit, r.in, "show map"); r.Frame();
+        CHECK(recorder.Start(window));
+    };
+    listen();
+    CHECK(send(WM_KEYDOWN,'W') == 0 && send(WM_CHAR,'w') == 0 && send(WM_KEYUP,'W') == 0);
+    frame();
+    CHECK(edit.input == Editor::Ready && edit.draft.Text()=="W");
+    preheldModifier = VK_SHIFT;
+    listen(); press('U');
+    CHECK(edit.input == Editor::Releasing && edit.draft.Text()=="Shift+U");
+    preheldModifier = 0;
+    CHECK(send(WM_KEYUP,VK_SHIFT)==77);
+    frame();
+    CHECK(edit.input == Editor::Ready && !recorder.Active());
+    listen(); key(VK_SPACE,true); key(VK_MENU,true);
+    CHECK(send(WM_SYSKEYDOWN,VK_SPACE,(1L<<29)|(1L<<30)) == 0);
+    CHECK(send(WM_SYSKEYUP,VK_SPACE,1L<<29) == 0);
+    key(VK_MENU,false);
+    CHECK(edit.input == Editor::Ready && edit.draft.Text()=="Space" && !recorder.Active());
+    listen(); press(VK_F1);
+    CHECK(r.st.keysOpen && edit.draft.Text()=="F1" && !keybind::Check(edit.setting,edit.draft).empty());
+    listen(); key(VK_CONTROL,true); press('Z'); key(VK_CONTROL,false);
+    CHECK(edit.draft.Text()=="Ctrl+Z" && !r.Count(MapEvent::Undo));
+    listen(); key(VK_CONTROL,true); press('D'); key(VK_CONTROL,false);
+    CHECK(r.st.keysOpen && edit.draft.Text()=="Ctrl+D");
+    listen(); press(VK_TAB);
+    CHECK(!r.st.focus && edit.input == Editor::Listening && !edit.error.empty());
+    press(VK_DIVIDE);
+    CHECK(edit.draft.Text(true)=="NumpadSlash");
+    listen(); key(VK_SHIFT,true); press(VK_F7); key(VK_SHIFT,false);
+    CHECK(edit.draft.Text()=="Shift+F7");
+    for (int b : {2,3,4}) {
+        listen();
+        WPARAM w = MAKEWPARAM(0,b-2);
+        CHECK(send(b==2 ? WM_MBUTTONDOWN : WM_XBUTTONDOWN,w) != 77);
+        frame();
+        CHECK(send(b==2 ? WM_MBUTTONUP : WM_XBUTTONUP,w) != 77);
+        frame();
+        CHECK(edit.draft.Text()=="Mouse"+std::to_string(b+1) && edit.input==Editor::Ready);
+    }
+    listen();
+    CHECK(send(WM_SYSKEYDOWN,VK_F4,1L<<29)==77);
+    send(WM_KILLFOCUS,0);
+    CHECK(!recorder.Active() && send(WM_KEYDOWN,'W')==77);
+    CHECK(!r.Count(MapEvent::Rebind));
+    listen();
+    CHECK(editButton("Pick from list##picker"));
+    frame();
+    CHECK(!recorder.Active() && send(WM_KEYDOWN,'W')==77);
+    CHECK(recorder.Start(window) && DestroyWindow(window) && !recorder.Active());
+    r.Frame(2);
+    CHECK(editButton("Alt##mod"));
+    CHECK(editButton("P") && r.st.keyEditor.draft.Text() == "Ctrl+Alt+P");
+    r.Clear();
+    CHECK(editButton("Save##binding"));
+    CHECK(r.Count(MapEvent::Rebind) == 1 && r.log.back().name == "show map" && r.log.back().value == "Ctrl+Alt+P");
+    r.Clear();
+    CHECK(editButton("Default##binding") && r.st.keyEditor.draft.Text() == "Ctrl+M");
+    mapview::EditBinding(r.st.keyEditor, r.in, "grade road");
+    r.Frame(2);
+    CHECK(editButton("Clear##binding") && r.st.keyEditor.draft.Text() == "none");
+    CHECK(editButton("Cancel##binding") && r.st.keyEditor.setting.empty());
+    CHECK(!r.Count(MapEvent::Rebind));
+    r.Frame(2);
     CHECK(r.Button("Close##keys") && !r.st.keysOpen);
 
     // Hotkeys inside the focused map window: F1 and ? (Shift+/), and Esc closes in View mode.
@@ -3420,6 +3575,14 @@ static void TestMapUpdateTrack() {
 
 static void TestProjectPaths() {
     using E = MapEvent;
+    {
+        Rig r; r.in.independent = true;
+        r.in.drawPassControls = [](){ ImGui::TextUnformatted("Pass depth"); };
+        r.Left(); r.Frame(3);
+        CHECK(PressBottom(r,"Passes##btpasses"));
+        r.Frame(2); CHECK(Popup() && !r.Count(E::ToggleFollowCurves));
+        r.Press(ImGuiKey_Escape); r.Frame(2);
+    }
     {
         Rig r; r.in.independent = true; r.in.canSwitchSource = true; r.in.fromSticks = true;
         r.d.f[1].pts[0].id = 4; r.d.f[1].pts[1].id = 5;

@@ -10,6 +10,17 @@ static bool Is(const Emit& e, const char* id, Status s) { return e.id && std::st
 static bool None(const Emit& e) { return e.id == nullptr; }
 
 int main() {
+    const auto custom = [](const char* name) -> std::string { return std::string(name) + "-custom"; };
+    const auto off = [](const char*) -> std::string { return {}; };
+    for (const Step& step : kSteps) {
+        assert(Action(step, custom).find("Ctrl+") == std::string::npos);
+        if (step.setting) {
+            assert(Action(step, custom).find(custom(step.setting)) != std::string::npos);
+            assert(Action(step, off).find("unbound") != std::string::npos);
+        }
+    }
+    assert(Action(kSteps[2], custom).find("grade road-custom") != std::string::npos);
+    assert(Action(kSteps[3], custom).find("undo edit-custom") != std::string::npos);
     Guide g;
     Inputs in;
     // RR1 (capture, map needed): F8 with the map closed does nothing; Skip / Next ignored with the map closed

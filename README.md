@@ -1,6 +1,6 @@
 # Survey and Design for Dirt Town
 
-Plan roads and pads on Dirt Town’s contour map, then measure cut and fill after each pass. **Game stakes** edits wooden stakes. **S&D points** gives you a second, independent solo layout. Switch with **Ctrl+F6**.
+Plan roads and pads on Dirt Town’s contour map, then measure cut and fill after each pass. Choose **Game stakes** to edit the wooden stakes in your save or use Dirt Town’s Hold Grade. Choose **S&D points** for a separate solo project that starts blank. **Ctrl+F6** switches layouts without copying anything.
 
 [Download on Nexus Mods](https://www.nexusmods.com/dirttown/mods/397) · [GitHub Releases](https://github.com/SRP1612/dirttown-survey-design/releases) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Discord](https://discord.gg/euJyEn5FG)
 
@@ -8,7 +8,17 @@ Plan roads and pads on Dirt Town’s contour map, then measure cut and fill afte
 
 [Choose the right design source](docs/GUIDE.md#choose-a-design-source) · [Upgrade from 0.9.3.3](docs/GUIDE.md#upgrade-from-0933) · [Recover a project](docs/GUIDE.md#recover-a-project) · [Check a partial undo](docs/GUIDE.md#when-undo-skips-a-stake)
 
-## Start on site
+## Quick start with the radial menu
+
+On a solo site, get out of your machine, close the map and **stow Grade Sticks**. They always edit wooden stakes. Check the survey slip (**Ctrl+U** if hidden) and switch to **S&D points** with **Ctrl+F6** if needed.
+
+1. **Start a road.** Press **Numpad −** to clear any previous destination. Hold **R**, point down to **Place** and release. Left-click **New** on the second wheel to place a point at your feet.
+2. **Walk a few metres.** Hold **R** and release over **Place** again. Press **Ctrl+O** if the road is hidden.
+3. **Try a height change.** Look back at the first point. Tap **R** on the gold ring to select it. Hold **R**, hover over **Height**, check the point ID and scroll up one notch. Release to close. **Ctrl+Z** undoes the change.
+
+Return from a wedge to the centre and release to cancel before scrolling. Scroll edits take effect immediately. **Ctrl+K** shows your bindings. [All radial controls](docs/GUIDE.md#on-foot-radial-menu) · [Watch how to cancel](https://srp1612.github.io/dirttown-survey-design/#radial)
+
+## Draw a yard on the map
 
 1. **Draw a yard.** Stow your Grade Sticks. Press **Ctrl+M**, choose **S&D points**, then **Edit > Draw > New pad > 2 corners > Level**. Click the first corner to set the height and the opposite corner to finish.
 2. **Fit the approach.** With **Road curves** on, end a road inside the pad. Select that endpoint and choose **Edit > More > Join pad**. Check **Profile**.
@@ -45,6 +55,12 @@ Close Dirt Town. Back up your game save, old mod, `mod_configs\survey_design.ini
 - **Check the source.** Stow Grade Sticks before working in S&D points. The equipped tool always edits wooden stakes.
 - **Check your keys.** Your INI may retain **Numpad .** and **Numpad +** for the key card and experimental tracking. New defaults are **Ctrl+K** and **Ctrl+T**. [Tracking can move the blade immediately](docs/GUIDE.md#74-sd-contour-tracking-ctrlt).
 - **Back up both layouts.** Dirt Town autosaves the wooden stakes. S&D writes [project edits](docs/GUIDE.md#independent-sd-elements-solo-preview) separately. Restoring the game save alone leaves the current project in place. Set a separate `output folder` for each profile on a shared PC.
+
+## Report a bug
+
+[Open an issue](https://github.com/SRP1612/dirttown-survey-design/issues) with your game build, S&D version, edition and steps to reproduce the problem. If it happens in game, press **F8**, then **Esc > OPEN DUMPS FOLDER**.
+
+The ZIP can contain your account ID, screenshots and logs. [Review it for private details](docs/GUIDE.md#103-f8-debug-dumps-and-bug-reporting) before you [upload it privately to Stickypow via Dropbox](https://www.dropbox.com/request/gxbbn5achicwwceaolnk). Uploads are optional. Include the dump date and time in your report and keep the ZIP and full filename out of public posts.
 
 ## Building
 

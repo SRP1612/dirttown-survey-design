@@ -53,6 +53,15 @@ int main() {
     auto road=trial::Surface(trial::Alignment(trial::Road(edge,90,10)));
     auto target=std::make_shared<trial::Run>(trial::Run{1,m,road});
     target->tipAllowance=kTipAllowance;
+    {
+        auto working = *target;
+        Demand finished{}, raised{};
+        trial::Errors err{};
+        assert(Calculate(working,edge,finished,err));
+        working.workingOffset = 1.5;
+        assert(Calculate(working,edge,raised,err));
+        assert(std::abs(raised.lift-finished.lift-1.5)<1e-5 && raised.tilt==finished.tilt);
+    }
     auto arm=[&](Driver driver=Driver::Dozer) {
         active.store(std::make_shared<Session>(target,driver,GetTickCount64()));
     };
@@ -388,6 +397,17 @@ int main() {
     assert(bucket->stickLimited==2 && bucket->curlLimited==2);
     limiter=Limiter::Hard;
     axis="lift"; edge.z+=2.25;edge.y=10;
+    {
+        auto raised = std::make_shared<trial::Run>(*project);
+        raised->workingOffset = 1.5;
+        auto pass = std::make_shared<Session>(raised,Driver::Script,GetTickCount64(),Mode::Elevation,4.f,Boom::Lift);
+        active.store(pass);
+        edge.y+=1.5;
+        pass->Tick(); Lever(lua,-1);
+        assert(result==0 && pass->coverage==Coverage::Partial && std::abs(pass->gapM.load())<.01);
+        edge.y-=1.5;
+        active.store(bucket);
+    }
     bucket->Tick();Lever(lua,-1);assert(result==0 && bucket->coverage==Coverage::Partial);
     Engaged(lua,0); assert(!flag);
     Lever(lua,1);assert(result==1);

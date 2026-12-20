@@ -4,6 +4,18 @@ Survey and Design 1.0 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 
 
 By default, **Ctrl+K** shows your current bindings and **Ctrl+M** opens the map. With the map focused, **F1**, **?** or **KEYS** opens the map controls. Turn **Num Lock** on for keypad edits.
 
+To rebind a shortcut, open **Map > Keys F1 > Change keys**. Select an action, press and release the shortcut, then choose **Save**. **Esc** stops listening. The editor captures normal game input until you release the shortcut. Use **Pick from list** to avoid pressing a key. Use **Default** or **Clear** and save to reset or disable that action. The map always needs a shortcut. [Changing keys and using multiple shortcuts](GUIDE.md#102-keys)
+
+## Radial quick start
+
+Stow **Grade Sticks**. They always edit wooden stakes. Check the survey slip (**Ctrl+U** if hidden). Choose **Game stakes** for wooden stakes and Hold Grade, or **S&D points** for a separate solo project that starts blank. **Ctrl+F6** switches layouts.
+
+1. On foot with the map closed in **S&D points**, press **Numpad −** to clear the destination. Hold **R**, point to **Place** and release. Left-click **New** to start a road at your feet.
+2. Walk a few metres and repeat **Place**. Aim back at the first point and tap **R** on the gold ring to select it.
+3. Hold **R**, hover over **Height** and scroll one notch. Release to close. **Ctrl+Z** undoes the edit. [All radial controls](GUIDE.md#on-foot-radial-menu)
+
+## Older bindings
+
 **Upgrading from 0.9.3.3?** Check `show keys` (formerly Numpad .) and `follow curves` (formerly Numpad +). Your existing `<game folder>\mod_configs\survey_design.ini` may keep those bindings. In 1.0, `follow curves` controls experimental S&D tracking. Use the game's own Hold Grade for game stakes. Set a key to `none` to turn it off. [Upgrade and rollback guide](GUIDE.md#upgrade-from-0933).
 
 **Upgrading from 0.9.0?** If undo was still on **Numpad 0**, 0.9.1 switches it to **Ctrl+Z** once. Other bindings stay as you set them. You can switch back to **Numpad 0** in the ini after the first run.
@@ -14,11 +26,11 @@ By default, **Ctrl+K** shows your current bindings and **Ctrl+M** opens the map.
 |---|---|
 | Check the active layout | Show the slip with **Ctrl+U** if hidden. In solo play use the map buttons or **Ctrl+F6** to change source. |
 | Find a point behind another | Turn placement off and click the shared position again in S&D points. |
-| Leave a tool | **Ctrl+D** in the map. On foot, bring the radial back to the centre from a wedge and release. |
+| Leave a tool | **Ctrl+D** in the map. On foot, return from a wedge to **Cancel** and release. Use **Ctrl+Z** for changes already made by scrolling. |
 | Clear the next placement | **Num-** clears the selection and S&D destination. During height entry it deletes a digit. |
 | Check an undo | **Ctrl+Z** operates on the active source. [Check skipped or partial changes](GUIDE.md#when-undo-skips-a-stake) before pressing it again. |
 
-Stow Grade Sticks before using mod shortcuts on foot. Equipped Grade Sticks still edit game stakes in either layout. [Compare the two sources](GUIDE.md#choose-a-design-source).
+[Compare the two sources](GUIDE.md#choose-a-design-source).
 
 ## Views, survey and files
 
@@ -88,15 +100,16 @@ Stow Grade Sticks before using mod shortcuts on foot. Equipped Grade Sticks stil
 
 ## On foot
 
-- Stow **Grade Sticks**. Tap **R** to select the gold target. Hold **R** for the radial menu. Check the point named in the preview.
-- Scroll over **Height**, **Radius**, **Bank** or **Grade break** to adjust one step per notch. Release to close. For other actions, release over the wedge to apply or return to the centre to cancel.
+- Stow **Grade Sticks**. Tap **R** to select the gold target. Hold **R** or, by default, right-click and hold for the radial menu. A gold target takes priority over the turquoise selection. Check the point ID.
+- Scroll over **Height**, **Radius**, **Bank** or **Grade break** to adjust immediately, one step per notch. Release to close. For other actions, release over the wedge to apply or return to the centre to cancel.
 - **Move** relocates the point. **Place** creates one at your feet. **Num−** clears selection and the S&D placement destination. Use **Place** again to pick an element.
 - `radial mouse` accepts `right mouse`, `3 button` or `5 button`. If an older `V` binding triggers Look behind, close Dirt Town and set `radial key = R`.
 
 ## On the map
 
 - **F1** or **?** opens map help. **Tab** hides panels or cycles snaps while drawing. **Ctrl+D** cancels a tool or clears selection.
-- **Ctrl+click** adds or removes points. **Shift+drag** from empty ground selects a box. Hold **Ctrl** too to add a box. In **Properties**, [adjust several heights](GUIDE.md#selecting-and-editing-several-sticks) with **Raise / Lower** or type an elevation and choose **Set all**.
+- **Ctrl+click** adds or removes points. **Shift+drag** from empty ground selects a box. Hold **Ctrl** too to add a box. In **Properties**, [adjust several heights](GUIDE.md#selecting-and-editing-several-sticks) with **Raise / Lower**. Enter a signed **Offset** to keep the slope or use **Set all** for a single elevation.
+- In **S&D points**, select the road and open [Passes](GUIDE.md#deep-cuts-in-steps) next to **Tracking**. Turn tracking off before choosing **Next pass**.
 - Drag a selection to move it. **Alt+drag** moves the whole design. Right-click to cancel. **Delete** removes selected points. Set **Max undo steps** under **Settings > Units & HUD**.
 - While drawing, **Alt** bypasses snapping, **Backspace** removes the last point, **Enter** finishes and right-click cancels. **Shift+click** a point with Snap on to [start an S&D branch](GUIDE.md#start-a-branch-at-a-trunk-point).
 - **Ctrl+Shift+click** two road points to mark a ramp. Leave at least one point between them. Select a bend and type **Bank** in degrees. See [transition controls](GUIDE.md#choose-a-transition).
@@ -120,3 +133,7 @@ These are fixed keys, active only after **Numpad 5**.
 | Numpad * | Cancel (also cancels after 30 seconds without typing) |
 
 Do not use **Backspace**: it is the game's respawn key.
+
+## Report a problem
+
+Press **F8** when the problem happens, then **Esc > OPEN DUMPS FOLDER**. Check the ZIP for account details, screenshots and logs before you [upload it privately to Stickypow via Dropbox](https://www.dropbox.com/request/gxbbn5achicwwceaolnk). Uploads are optional. Give the dump date and time in your bug report and keep the full filename private.
