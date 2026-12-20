@@ -1028,11 +1028,34 @@ static void TestCardPlace() {
     }
     const mapview::CardPlace mid = mapview::CardPlaceOf(ft, 2);   // the stick placed 5th, mid-road
     CHECK(ft.pts[2].idx == 4 && mid.num == 3 && mid.prev && mid.next);
+    CHECK(mapview::RoadOrder(ft, mid, false, false) == "auto  (stick 3 of 5)");
+    CHECK(mapview::RoadOrder(ft, mid, true, false) == "3 of 5");
+    CHECK(mapview::RoadOrder(ft, mid, true, true) == "3 of 5");
+    auto special = ft;
+    special.closed = true; special.chain = 1;
+    CHECK(mapview::RoadOrder(special, mid, false, true) == "manual  chain 2 (loop)");
+    special.unlinked = true;
+    CHECK(mapview::RoadOrder(special, mid, false, true) == "unlinked (auto-snap off)");
+    CHECK(mapview::RoadOrder(special, mid, true, true) == "3 of 5");
     const mapview::CardPlace end = mapview::CardPlaceOf(ft, 4);   // the end: 5 of 5, no TO NEXT
     CHECK(ft.pts[4].idx == 2 && end.num == 5 && end.prev && !end.next);
     stake::Design pd; stake::AddArea(pd, 3, true, s, 4);         // a pad: no legs
     const mapview::CardPlace p = mapview::CardPlaceOf(pd.f[0], 1);
     CHECK(!p.prev && !p.next && p.of == 4);
+
+    const ImVec2 a(10, 80), b(1268, 644), size(155, 70);
+    const ImVec4 properties(1090, 125, 1263, 450);
+    auto origin = [&](float x, float y) { return mapview::DraftLabelOrigin({x,y}, size, a, b, properties, 1); };
+    auto middle = origin(500, 200);
+    CHECK(middle.x == 514 && middle.y == 216);
+    // Flower Hill: moving toward the right-hand panel must not hide the
+    // corner height, terrain and cut/fill readout under the selected point.
+    auto nearCard = origin(1072, 126);
+    CHECK(nearCard.x + size.x < 1072 && nearCard.y >= a.y);
+    auto lowerRight = origin(1259, 638);
+    CHECK(lowerRight.x + size.x < b.x && lowerRight.y + size.y < b.y);
+    auto small = mapview::DraftLabelOrigin({15, 85}, size, a, {60, 120}, {}, 1);
+    CHECK(small.x >= a.x && small.y >= a.y);
 }
 
 // ---- wave 1: multiple selection, box select, the stick menu, the selection panel, undo / redo, ramp preview

@@ -8,9 +8,17 @@ static void IgnoreLog(const char*, const char*, ...) {}
 
 int main() {
     static int pressed = 0;
+    static int volumeKeyReads = 0;
     MLApi api{};
     api.KeyPressed = [](const char*, const char* name) {
         return std::strcmp(name, "volumes") == 0 ? std::exchange(pressed, 0) : 0;
+    };
+    api.KeyName = [](const char*, const char* name, char* out, int size) {
+        if (std::strcmp(name, "volumes") == 0) {
+            volumeKeyReads++;
+            snprintf(out, size, "Ctrl+B");
+        } else snprintf(out, size, "Ctrl+Num8");
+        return 1;
     };
     api.Toast = [](const char*) {};
     api.Log = IgnoreLog;
@@ -90,7 +98,60 @@ int main() {
     REQUIRE(!g_volOn && !g_vol.Running() && !g_volCurrent.Running());
     REQUIRE(draw(hud) == 0);
 
+    g_cutSlope = 2;
+    g_slopeReach = 2;
+    key(false);
+    while (g_vol.Running()) g_vol.Step([](float x, float, float* ground) {
+        *ground = 15.f;
+        return x < 6;
+    }, 1000);
+    while (g_volCurrent.Running()) g_volCurrent.Step([](float x, float, float* ground) {
+        *ground = 16.f;
+        return x > -5.5f;
+    }, 1000);
+    const auto origCoverage = mapview::ReadVolumeCoverage(g_vol);
+    const auto nowCoverage = mapview::ReadVolumeCoverage(g_volCurrent);
+    REQUIRE(origCoverage.ready && nowCoverage.ready);
+    REQUIRE(origCoverage.missingFootprint == 0 && nowCoverage.missingFootprint == 0);
+    REQUIRE(origCoverage.missingSlopeBand && nowCoverage.missingSlopeBand > origCoverage.missingSlopeBand);
+    REQUIRE(origCoverage.clippedSlopeBand && nowCoverage.clippedSlopeBand);
+    std::vector<std::string> notes;
+    auto note = [&](const char* text) { notes.emplace_back(text); };
+    mapview::VolumeCoverageNotes(origCoverage, nowCoverage, g_slopeReach, true, note);
+    REQUIRE(notes.size() == 2 && notes[0].starts_with("Side-slope readings missing"));
+    REQUIRE(notes[0].find("orig. " + std::to_string(origCoverage.missingSlopeBand)) != std::string::npos);
+    REQUIRE(notes[0].find("now " + std::to_string(nowCoverage.missingSlopeBand)) != std::string::npos);
+    REQUIRE(notes[1].starts_with("Slope cells clipped at 2 m"));
+    notes.clear();
+    mapview::VolumeCoverageNotes({}, {true, 5, 0, 0}, g_slopeReach, true, note);
+    REQUIRE(notes.size() == 1 && notes[0] == "Footprint readings missing (now 5).");
+    hud.vol = 2;
+    evidence::Object snapshot;
+    AddVolumeSnapshot(snapshot, hud);
+    const std::string json = snapshot.Json();
+    REQUIRE(json.find("\"missing\":0") != std::string::npos);
+    REQUIRE(json.find("\"original\":{\"missing_footprint\":0,\"missing_slope_band\":" +
+        std::to_string(origCoverage.missingSlopeBand) + ",\"clipped_slope_band\":" +
+        std::to_string(origCoverage.clippedSlopeBand)) != std::string::npos);
+    REQUIRE(json.find("\"current\":{\"missing_footprint\":0,\"missing_slope_band\":" +
+        std::to_string(nowCoverage.missingSlopeBand) + ",\"clipped_slope_band\":" +
+        std::to_string(nowCoverage.clippedSlopeBand)) != std::string::npos);
+    REQUIRE(draw(hud) > measuringHeight);
+
+    for (const ImVec2 display : {ImVec2(2560, 1440), ImVec2(660, 900)}) {
+        io.DisplaySize = display;
+        volumeKeyReads = 0;
+        for (int frame = 0; frame < 2; ++frame) {
+            ImGui::NewFrame();
+            KeysCard(310, 55);
+            ImGui::Render();
+        }
+        REQUIRE(volumeKeyReads == 4);
+        const auto* card = ImGui::FindWindowByName("##survey_design_keys");
+        REQUIRE(card && card->Pos.x >= 0 && card->Pos.x + card->Size.x <= display.x);
+    }
+
     ImGui::DestroyContext();
-    puts("Survey slip volumes passed");
+    puts("Survey slip volumes and key card passed");
     return 0;
 }

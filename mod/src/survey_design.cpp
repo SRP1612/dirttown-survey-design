@@ -91,7 +91,7 @@ struct Hud {
     char bendBank[40] = "", bendBankNote[64] = "", bendBankWarn[96] = "";   // warn: "R below min for 40 km/h (R min 50 m)"        // the selected bend's bank: "6.0%", "outside +18 cm at 6 m"
     bool bankHere = false; double bankQ = 0, bankShare = 0, bankUp = 0;   // the design cross-slope where you stand (%, share, compass to the high side)
     // cut / fill: 0 off, 1 measuring, 2 done
-    int vol = 0; float volProg = 0; bool volStale = false; double cut = 0, fill = 0; size_t volMissing = 0, volClipped = 0;
+    int vol = 0; float volProg = 0; bool volStale = false; double cut = 0, fill = 0; size_t volMissing = 0;
     char volFeat[64] = ""; double fcut = 0, ffill = 0; bool volFeatOn = false;
 };
 static Hud g_hud;
@@ -242,22 +242,37 @@ static std::string NewestLog() {
 }
 // The newest log's text, read once and then only what the game appended since. A new log, or a shorter one (rewritten),
 // is read from its start. fn runs on it under the lock with the text and its generation (a new one each time the text
-// starts again); false when the log cannot be opened. With the pump running, nothing is read here.
-template <class Fn> static bool WithLogText(Fn&& fn) {
+// starts again); false when the log cannot be opened. An explicit player edit
+// can request the disk tail before using the save identity, even with the pump running.
+template <class Fn> static bool WithLogText(Fn&& fn, bool fresh = false) {
     const std::string path = NewestLog();
     std::lock_guard<std::mutex> lock(g_logLk);
-    if (PumpUp()) { fn(g_logText, g_logGen); return true; }
+    if (PumpUp() && !fresh) { fn(g_logText, g_logGen); return true; }
     HANDLE h = path.empty() ? INVALID_HANDLE_VALUE
              : CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) { return false; }
-    LARGE_INTEGER size{}; GetFileSizeEx(h, &size);
+    LARGE_INTEGER size{};
+    if (!GetFileSizeEx(h, &size)) { CloseHandle(h); return false; }
     if (path != g_logTextFile || size.QuadPart < (LONGLONG)g_logText.size()) { g_logTextFile = path; g_logText.clear(); g_logGen++; }
+    if (fresh && !g_logText.empty()) {
+        char tail[128]; DWORD got = 0;
+        const DWORD count = DWORD(std::min(g_logText.size(), sizeof tail));
+        LARGE_INTEGER p; p.QuadPart = LONGLONG(g_logText.size() - count);
+        if (!SetFilePointerEx(h, p, nullptr, FILE_BEGIN) || !ReadFile(h, tail, count, &got, nullptr) || got != count) {
+            CloseHandle(h);
+            return false;
+        }
+        if (g_logText.compare(size_t(p.QuadPart), count, tail, count) != 0) { g_logText.clear(); g_logGen++; }
+    }
     if (size.QuadPart > (LONGLONG)g_logText.size()) {
-        LARGE_INTEGER p; p.QuadPart = (LONGLONG)g_logText.size(); SetFilePointerEx(h, p, nullptr, FILE_BEGIN);
+        LARGE_INTEGER p; p.QuadPart = (LONGLONG)g_logText.size();
+        if (!SetFilePointerEx(h, p, nullptr, FILE_BEGIN)) { CloseHandle(h); return false; }
         char buf[65536]; DWORD got = 0;
         while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) g_logText.append(buf, got);
     }
+    const bool complete = !fresh || (GetFileSizeEx(h, &size) && size.QuadPart == (LONGLONG)g_logText.size());
     CloseHandle(h);
+    if (!complete) return false;
     fn(g_logText, g_logGen);
     return true;
 }
@@ -268,13 +283,14 @@ struct SavePoll {
     persave::Event event;
     project_draft::WriteCursor through;
     std::vector<std::string> writes;
+    bool read = false, complete = false;
 };
-static SiteInfo ReadSite(SavePoll* save = nullptr) {
+static SiteInfo ReadSite(SavePoll* save = nullptr, bool fresh = false) {
     struct St { unsigned gen = ~0u; size_t pos = 0; SiteInfo si; int w = 0, hh = 0, cx = 0, cz = 0, nx = 0; double cell = 0;
                 bool rect = false; long long seeds = 0; std::string src; };
     static St st;
     SiteInfo out;
-    WithLogText([&](const std::string& text, unsigned gen) {
+    const bool read = WithLogText([&](const std::string& text, unsigned gen) {
     if (st.gen != gen) st = St{gen};
     SiteInfo& si = st.si; int& w = st.w; int& hh = st.hh; int& cx = st.cx; int& cz = st.cz; int& nx = st.nx; double& cell = st.cell;
     bool& rect = st.rect; long long& seeds = st.seeds; std::string& src = st.src;
@@ -310,9 +326,11 @@ static SiteInfo ReadSite(SavePoll* save = nullptr) {
     if (save) {
         save->event = ParseSave(text, gen);
         save->through = project_draft::WriteCursor(text, gen, pos);
-        save->writes = g_saveWrites.Advance(text, save->through);
+        save->complete = pos == text.size();
+        if (!fresh || save->complete) save->writes = g_saveWrites.Advance(text, save->through);
     }
-    });
+    }, fresh);
+    if (save) save->read = read;
     return out;
 }
 // A count of "site '<name>' loaded" lines written to the game's log since the mod started (the menu is site 'start').
@@ -2620,46 +2638,58 @@ static void CarrySave(const std::string& save, bool leaving) {
     ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", save.c_str(), g_radius.size(), g_radiiFile.c_str());
     FlushSaves("the game saved");                         // the files of the save are on disk with it
 }
-static void FollowSave() {
+static bool FollowSave(bool beforeProjectMutation = false) {
     const ULONGLONG now = GetTickCount64();
-    if (now < g_followAt) return;
-    g_followAt = now + 2000;
+    if (!beforeProjectMutation && now < g_followAt) return true;
     session::Timer timer{session::costs.io};
     static std::string s_log; static ULONGLONG s_size = 0; static FILETIME s_t{};
-    std::string log; ULONGLONG size = 0; FILETIME mtime{};
-    if (PumpUp()) {                                           // async save io: the pump's last look at the log, no disk access here
-        std::lock_guard<std::mutex> lock(g_logLk);
-        const LogStat& st = g_logStat;
-        if (!st.ok) { g_followAt = now + 100; return; }       // the pump has not looked yet: soon again, not in 2 s
-        log = st.path; size = st.size; mtime = st.t;
-    } else {
-        log = NewestLog();
-        WIN32_FILE_ATTRIBUTE_DATA fa{};
-        if (log.empty() || !GetFileAttributesExW(W(log).c_str(), GetFileExInfoStandard, &fa)) return;
-        size = (ULONGLONG(fa.nFileSizeHigh) << 32) | fa.nFileSizeLow; mtime = fa.ftLastWriteTime;
+    if (!beforeProjectMutation) {
+        g_followAt = now + 2000;
+        std::string log; ULONGLONG size = 0; FILETIME mtime{};
+        if (PumpUp()) {                                      // the normal poll uses the pump's last look
+            std::lock_guard<std::mutex> lock(g_logLk);
+            const LogStat& st = g_logStat;
+            if (!st.ok) { g_followAt = now + 100; return false; }
+            log = st.path; size = st.size; mtime = st.t;
+        } else {
+            log = NewestLog();
+            WIN32_FILE_ATTRIBUTE_DATA fa{};
+            if (log.empty() || !GetFileAttributesExW(W(log).c_str(), GetFileExInfoStandard, &fa)) return false;
+            size = (ULONGLONG(fa.nFileSizeHigh) << 32) | fa.nFileSizeLow; mtime = fa.ftLastWriteTime;
+        }
+        if (!g_atSite.empty() && log == s_log && size == s_size && CompareFileTime(&s_t, &mtime) == 0) return true;
+        s_log = log; s_size = size; s_t = mtime;
     }
-    if (!g_atSite.empty() && log == s_log && size == s_size && CompareFileTime(&s_t, &mtime) == 0) return;
-    s_log = log; s_size = size; s_t = mtime;
+    const auto previous = beforeProjectMutation ? g_saveWrites : project_draft::WriteCursor{};
     SavePoll poll;
-    const auto info = ReadSite(&poll);
+    const auto info = ReadSite(&poll, beforeProjectMutation);
     const auto& ev = poll.event;
     const std::string site = SiteKey(info);
     const std::string save = persave::SaveSlug(ev.path);
+    if (beforeProjectMutation &&
+        (!poll.read || !poll.complete || !g_saveWrites.next || site != g_atSite ||
+         g_projectLog != W(info.log) || g_projectLoadOffset != info.loadOffset)) {
+        // A partial write or load boundary cannot identify the edited slot.
+        // The ordinary site poll still owns that transition and its writes.
+        g_saveWrites = previous;
+        return false;
+    }
     // Several Save As writes can complete in one two-second poll, including
     // a return to the starting slot. Apply them in order outside g_logLk.
     if (g_saveSolo && !poll.writes.empty() && SoloSession())
         for (const auto& name : poll.writes)
             if (name != g_atSave) CarrySave(name, !g_saveWrites.next);
+    if (beforeProjectMutation) return save == g_atSave;
     const bool newLoad = g_saveSolo && site != "site" &&
         (g_saveWrites.generation != poll.through.generation || g_projectLoadOffset != info.loadOffset);
     switch (newLoad ? persave::kLoad : persave::Next(g_atSite, g_atSave, site, ev)) {
-    case persave::kStay: return;
+    case persave::kStay: return true;
     case persave::kLoad:
         if (HoldLoad(g_saveQ.Busy(), now)) {
             // Retry the same log event once its files are ready, without blocking a frame.
             s_log.clear();
             g_followAt = now + 100;
-            return;
+            return false;
         }
         // another save opened without a new site load seen: its stick ids are another save's, so the undo steps go
         // (a new load normally clears them already; "" = the log naming the site late, the same sticks: kept)
@@ -2681,11 +2711,24 @@ static void FollowSave() {
         g_restorePoints = !save.empty() && g_saveSolo &&
             project_draft::WantsPoints(W(SaveFile(project_draft::SourceSuffix)));
         if (mpown::g_online || mpown::g_open) mpown::Load();
-        return;
+        return true;
     case persave::kCarry:
         if (!g_saveSolo) CarrySave(save, false); // Solo writes were handled above, up to the first load boundary.
-        return;
+        return true;
     }
+    return false;
+}
+
+static bool PrepareProjectMutation() {
+    if (g_saveSolo && SoloSession() && FollowSave(true)) return true;
+    Say("Waiting for the game to identify this save. Try again when the save is ready.");
+    return false;
+}
+
+// Guard player actions before they change live marks or companion metadata.
+// Load, Save As and teardown already own their target and call the writers directly.
+static bool PrepareNativeMutation() {
+    return !g_saveSolo || !SoloSession() || PrepareProjectMutation();
 }
 
 // Every feature of the design shown now (the game's live sticks, or the design file) written for Civil 3D:
@@ -3288,7 +3331,10 @@ static bool ImportReady() {
 // a file: the first press says what it holds and replaces and whether it fits this map; a second within 10 s plants it
 static void ImportFile(const std::string& path, const FILETIME& when, const char* again, int listIdx) {
     const std::string file = path.substr(path.rfind('\\') + 1);
-    if (GetTickCount64() < g_impArm && path == g_impFile && CompareFileTime(&when, &g_impTime) == 0) { g_impArm = 0; g_impArmedIdx = -1; StartImport(); return; }
+    if (GetTickCount64() < g_impArm && path == g_impFile && CompareFileTime(&when, &g_impTime) == 0) {
+        if (!PrepareNativeMutation()) return;
+        g_impArm = 0; g_impArmedIdx = -1; StartImport(); return;
+    }
     std::string err;
     g_impArm = 0; g_impArmedIdx = -1;
     if (!ReadShareFile(path, &g_imp, &err)) { Say("Import: %s: %s", file.c_str(), err.c_str()); return; }
@@ -3396,7 +3442,7 @@ static int g_typeArea = -1, g_typeN = 0; static uint32_t g_typeId = 0;
 // a typed height goes to the stick selected when typing began, found by its id (sticks may have been added or deleted
 // meanwhile). The success line only when the stick took it (R2 #5: a locked colour's refusal was overwritten by it).
 static bool ApplyTypedHeight(int area, uint32_t id, int shownN, double to) {
-    if (!CanEdit()) return false;
+    if (!CanEdit() || !PrepareNativeMutation()) return false;
     if (RefuseLocked(area, "Height edit")) return false;      // locked since typing began
     stake::Stick* sp; stake::Stick cur; int idx = -1;
     for (int k = 0; StickPtr(area, k, &sp); k++) if (PeekStick(sp, &cur) && cur.id == id) { idx = k; break; }
@@ -3428,6 +3474,7 @@ static const bank::Surface* ProjectRoad() {
 }
 static bool ProjectEdit(const mapview::MapEvent& e) {
     if (g_follow) { Say("Turn off contour tracking before editing S&D points"); return false; }
+    if (!PrepareProjectMutation()) return false;
     independent::Options opt;
     static_cast<independent::RoadSettings&>(opt) = ProjectSettings();
     opt.road = ProjectRoad();
@@ -3822,6 +3869,7 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
         ProjectEdit(e);
         return;
     }
+    if (!PrepareNativeMutation()) return;
     if ((undoK || redoK) && !(rup || rdn || bup || bdn || gup || gdn)) {     // undo / redo need no selected stake
         if (undoK) Undo(); else Redo();
         return;
@@ -4260,6 +4308,7 @@ static void ProjectKey(uintptr_t site) {
         if (!restoring) Say("Close the map, finish pending edits and remove any temporary test road first");
         return;
     }
+    if (solo && !restoring && (usePoints != g_independent || g_restorePoints) && !PrepareProjectMutation()) return;
     // Save detection can finish after the player opens the map. Defer the
     // automatic request while busy, but try an unreadable project only once.
     const bool pending = std::exchange(g_restorePoints, false);
@@ -4753,7 +4802,7 @@ static void Update(uintptr_t site) {
     if (g_volOn) {
         const auto& r = g_vol.Result();
         g_hud.volStale = g_hud.vol == 2 && DesignSig() != g_volSig;
-        g_hud.cut = r.total.cut; g_hud.fill = r.total.fill; g_hud.volMissing = r.total.missing; g_hud.volClipped = r.total.clipped;
+        g_hud.cut = r.total.cut; g_hud.fill = r.total.fill; g_hud.volMissing = r.total.missing;
         size_t fi, pi;
         if (ns && g_design.At(g_stake, &fi, &pi) && fi < r.f.size() && r.f.size() > 1) {
             g_hud.volFeatOn = true; snprintf(g_hud.volFeat, sizeof g_hud.volFeat, "%s", r.f[fi].name.c_str());
@@ -4850,18 +4899,8 @@ static void DrawSlipVolumes(ImDrawList* dl, const Hud& h) {
     if (!remaining.error.empty() && remaining.error != original.error) SlipNote(remaining.error.c_str());
     if (!working && !hasOriginal && !hasRemaining && original.error.empty() && remaining.error.empty())
         SlipNote("No ground readings in the design to measure.");
-    const size_t missingOriginal = g_vol.Done() ? o.missing + o.missingBand : 0;
-    const size_t missingRemaining = g_volCurrent.Done() ? c.missing + c.missingBand : 0;
-    if (missingOriginal || missingRemaining) {
-        if (g_volDetail && g_vol.Done() && g_volCurrent.Done()) {
-            snprintf(value, sizeof value, "Missing ground readings (original %zu, current %zu).", missingOriginal, missingRemaining);
-            SlipNote(value);
-        } else SlipNote("Some ground readings are missing.");
-    }
-    if ((g_vol.Done() && o.clipped) || (g_volCurrent.Done() && c.clipped)) {
-        snprintf(value, sizeof value, "Side slopes extend beyond the %g m measurement reach.", g_volParams.maxReach);
-        SlipNote(value);
-    }
+    mapview::VolumeCoverageNotes(mapview::ReadVolumeCoverage(g_vol), mapview::ReadVolumeCoverage(g_volCurrent),
+                                  g_volParams.maxReach, g_volDetail, SlipNote);
     if (h.volStale) SlipNote("Design changed. Press the volumes key to remeasure.");
 }
 
@@ -5411,43 +5450,55 @@ static constexpr float kKeysCardW = 520;
 static void KeysCard(float x, float y) {
     using namespace paper;
     const float k = S();
-    static const struct { const char* group; const char* name; const char* what; } rows[] = {
+    const float displayWidth = ImGui::GetIO().DisplaySize.x;
+    const float width = std::min(kKeysCardW * k, std::max(1.f, displayWidth - 16 * k));
+    x = std::clamp(x, 0.f, std::max(0.f, displayWidth - width));
+    static const struct { const char* group; const char* name; const char* what; bool shift = false; } rows[] = {
         {"PANELS & VIEW", "show hud", "survey slip"}, {"", "show map", "map window"}, {"", "show keys", "this card"},
-        {"", "show in world", "design in world (Shift: depth)"},
-        {"", "world detail", "world detail"}, {"", "volumes", "cut / fill"}, {"", "area survey", "capture original ground"},
+        {"", "show in world", "world overlay"}, {"", "show in world", "overlay depth", true},
+        {"", "world detail", "world detail"}, {"", "volumes", "cut / fill"}, {"", "volumes", "cut / fill detail", true},
+        {"", "area survey", "capture original ground"},
         {"STAKEOUT & PICKING", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"}, {"", "clear selection", "select no stake"},
-        {"", "radial key", "select (hold for radial)"},
-        {"", "select target", "5 button: select (hold for radial)"}, {"", "clear target", "5 button: deselect"},
-        {"", "select target alternate", "3 button: select (hold for radial)"}, {"", "clear target alternate", "3 button: deselect"},
+        {"", "radial key", "select / hold for radial"},
+        {"", "select target", "5-button select"}, {"", "clear target", "5-button deselect"},
+        {"", "select target alternate", "3-button select"}, {"", "clear target alternate", "3-button deselect"},
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
         {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
-        {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap onto a ring"},
-        {"", "snap to edge", "snap onto a road edge"},
+        {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap to a ring"},
+        {"", "snap to edge", "snap to road edge"},
         {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"}, {"", "redo edit", "redo"},
-        {"S&D (SOLO)", "independent design", "switch source (map closed)"}, {"", "follow curves", "S&D contour tracking"},
+        {"S&D (SOLO)", "independent design", "switch design source"}, {"", "follow curves", "S&D contour tracking"},
         {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
         {"", "curve bank up", "bend bank +0.5 (0-100)"}, {"", "curve bank down", "bend bank -0.5 (0-100)"}, {"", "place curve sticks", "sticks on every ring"},
         {"", "bake bank to pad", "bake bank to a pad"},
-        {"", "loop road", "loop road on / tidy (twice: off)"}, {"", "loop stick later", "loop: swap with next stick"},
+        {"", "loop road", "loop / tidy (twice off)"}, {"", "loop stick later", "swap loop sticks"},
         {"SHARE & MP", "export design", "export / share file"}, {"", "import design", "import a shared design"},
         {"", "group owners", "group owners (multiplayer)"}};
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14 * k, 10 * k));
-    if (mapview::BeginKeysCard(ImVec2(x, y), kKeysCardW * k)) {
+    if (mapview::BeginKeysCard(ImVec2(x, y), width)) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
         dl->PushClipRectFullScreen(); Paper(dl, wp, ImVec2(wp.x + ws.x, wp.y + ws.y)); dl->PopClipRect();
         { Font f(fBlack, kSection); ImGui::TextUnformatted("KEYS"); }
         ImGui::Columns(2, "##keys_cols", false);                  // two columns, so the card stays short
-        for (auto& r : rows) {
-            if (r.group[0] && std::string(r.group) == "S&D (SOLO)") ImGui::NextColumn();
+        for (const auto& r : rows) {
+            if (std::strcmp(r.group, "S&D (SOLO)") == 0) ImGui::NextColumn();
             if (r.group[0]) { Rule(); Font f(fBlack, kCaps); ImGui::TextUnformatted(r.group); }
-            char key[32] = ""; ml->KeyName(MOD, r.name, key, sizeof key);
-            Row(dl, r.what, key[0] ? key : "none", key[0] ? kInk : kMuted);
+            char key[64] = ""; ml->KeyName(MOD, r.name, key, sizeof key);
+            std::string binding = key[0] ? key : "none";
+            if (r.shift && key[0]) binding.insert(0, "Shift+");
+            {
+                Font f(fMonoBold, kMono * 1.1f);
+                if (ImGui::CalcTextSize(binding.c_str()).x > ImGui::GetContentRegionAvail().x)
+                    for (size_t pos = 0; (pos = binding.find('+', pos)) != std::string::npos; pos += 2)
+                        binding.insert(pos + 1, " ");
+            }
+            Row(dl, r.what, binding.c_str(), key[0] ? kInk : kMuted);
         }
         ImGui::Columns(1);
         Rule();
-        SlipNote("Map: Left-click selects/places (in Place stick or Draw), Right-click cancels tool or opens menu, Middle-drag pans, Middle-click finishes Draw. Numpad needs Num Lock on. Change keys in mod_configs\\survey_design.ini.");
+        SlipNote("Map clicks select or place. Right-click cancels or opens a menu. Middle-drag pans, and middle-click finishes drawing. Close the map to switch sources. Hold a select key for the radial menu. Turn on Num Lock. Rebind in mod_configs\\survey_design.ini.");
     }
     ImGui::End();
     ImGui::PopStyleVar();
@@ -5879,6 +5930,15 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         return;
     }
     if (e.kind == mapview::MapEvent::GroupOwners) { g_mapWantOwners = true; return; }
+    using E = mapview::MapEvent;
+    switch (e.kind) {
+    case E::None: case E::Folder: case E::Export: case E::Import: case E::ImportScan:
+    case E::ImportFolder: case E::Vehicle: case E::World: case E::Setting:
+        break; // Import checks the slot when the player confirms planting.
+    default:
+        if (!PrepareNativeMutation()) return;
+        break;
+    }
     if (e.kind == mapview::MapEvent::PathMode) {
         if (e.area < 0 || e.area > 7 || !CanEdit() || RefuseLocked(e.area, "Road pathing")) return;
         roadpath::ColourPath next = g_roadPaths.col[e.area];
@@ -6233,10 +6293,12 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             sv.origCut = h.cut; sv.origFill = h.fill;
             if (h.vol == 2) {
                 const auto& c = g_volCurrent.Result().total;
-                sv.remCut = c.cut; sv.remFill = c.fill; sv.completePct = c.Completion(); sv.missingPct = c.MissingPercent();
+                sv.remCut = c.cut; sv.remFill = c.fill; sv.completePct = c.Completion();
             }
             sv.volFeatOn = h.volFeatOn; sv.volFeat = h.volFeat; sv.fcut = h.fcut; sv.ffill = h.ffill;
-            sv.volMissing = h.volMissing; sv.volClipped = h.volClipped; sv.slopeReach = g_slopeReach;
+            sv.originalCoverage = mapview::ReadVolumeCoverage(g_vol);
+            sv.currentCoverage = mapview::ReadVolumeCoverage(g_volCurrent);
+            sv.slopeReach = g_volParams.maxReach;
         }
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
         if (h.msg[0] && GetTickCount64() < h.msgUntil) in.notice = h.msg;
@@ -6401,6 +6463,30 @@ static const char* ProjectStatus() {
     if (!g_projectPath.empty()) return g_projectVersion ? "Saved project" : "New project";
     return !g_projectDraft.empty() ? "Draft" : "Session only";
 }
+static void AddVolumeSnapshot(evidence::Object& snapshot, const Hud& h) {
+    if (h.vol != 2) return;
+    // Keep "missing" as the original footprint count for existing readers.
+    snapshot.Add("cut_m3", h.cut).Add("fill_m3", h.fill).Add("stale", h.volStale).Add("missing", h.volMissing);
+    evidence::Object coverage;
+    coverage.Add("slope_reach_m", g_volParams.maxReach);
+    auto addCoverage = [&](const char* name, const vol::Job& job) {
+        const auto counts = mapview::ReadVolumeCoverage(job);
+        if (counts.ready) coverage.Add(name, evidence::Object{}
+            .Add("missing_footprint", counts.missingFootprint)
+            .Add("missing_slope_band", counts.missingSlopeBand)
+            .Add("clipped_slope_band", counts.clippedSlopeBand));
+    };
+    addCoverage("original", g_vol);
+    addCoverage("current", g_volCurrent);
+    snapshot.Add("volume_coverage", coverage);
+    if (g_volCurrent.Done()) {
+        const auto& c = g_volCurrent.Result().total;
+        if (c.cells > c.missing || c.slopeArea > 0)
+            snapshot.Add("remaining_cut_m3", c.cut).Add("remaining_fill_m3", c.fill);
+        if (c.cells > c.missing) snapshot.Add("completion_pct", c.Completion());
+    }
+}
+
 static void CapturePlaytest() {
     session::Timer timer{session::costs.capture};
     using evidence::Object;
@@ -6475,15 +6561,7 @@ static void CapturePlaytest() {
         if (h.ground) snapshot.Add("current_m", h.elev);
         if (h.here) snapshot.Add("design_m", h.hereDesign);
     }
-    if (h.vol == 2) {
-        snapshot.Add("cut_m3", h.cut).Add("fill_m3", h.fill).Add("stale", h.volStale).Add("missing", h.volMissing);
-        if (g_volCurrent.Done()) {
-            const auto& c = g_volCurrent.Result().total;
-            if (c.cells > c.missing || c.slopeArea > 0)
-                snapshot.Add("remaining_cut_m3", c.cut).Add("remaining_fill_m3", c.fill);
-            if (c.cells > c.missing) snapshot.Add("completion_pct", c.Completion());
-        }
-    }
+    AddVolumeSnapshot(snapshot, h);
     evidence::Capture(snapshot);
 }
 
@@ -6542,7 +6620,7 @@ static void PlacePointHere(uintptr_t site, int area, bool road) {
         }
         return;
     }
-    if (!AddStick(area, pos[0], pos[2], ground ? double(gy) : pos[1])) return;
+    if (!PrepareNativeMutation() || !AddStick(area, pos[0], pos[2], ground ? double(gy) : pos[1])) return;
     const int k = StickCount(area) - 1;
     stake::Stick* sp = nullptr; stake::Stick last{};
     if (k >= 0 && StickPtr(area, k, &sp) && PeekStick(sp, &last)) { g_pickArea = area; g_pickId = last.id; }

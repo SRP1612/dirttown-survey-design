@@ -545,6 +545,87 @@ int wmain(int argc, wchar_t** argv) {
     load("copy");
     REQUIRE(!g_independent && !g_projectLoaded && !g_follow && !g_restorePoints);
     puts("design source restore, legacy saves, multiplayer, Save As and invalid project: ok");
+
+    load("first");
+    REQUIRE(g_independent && independent::Encode(p) == bytes);
+    const auto firstProject = SaveFile("_points.sdpoints");
+    const auto firstHash = FileHashRaw(firstProject);
+    auto append = [&](const char* line) {
+        std::ofstream(W(g_logPath), std::ios::binary | std::ios::app) << line;
+        g_followAt = GetTickCount64() + 2000;
+    };
+    mapview::MapEvent add{mapview::MapEvent::Add};
+    add.area = 0; add.road = true; add.x = 18; add.z = 27; add.y = 8.5;
+    append("save: wrote x/saves/immediate_edit.save at tick 41\n");
+    REQUIRE(ProjectEdit(add));
+    REQUIRE(FileHashRaw(firstProject) == firstHash);
+    REQUIRE(g_atSave == "immediate_edit" && g_design.Stakes() == 3);
+    const auto editedProject = SaveFile("_points.sdpoints");
+    const auto editedHash = FileHashRaw(editedProject);
+    const auto editedChoice = W(SaveFile(project_draft::SourceSuffix));
+    REQUIRE(!editedHash.empty() && editedHash != firstHash);
+
+    // The reader may have a stale cache or see only the first part of the line.
+    g_asyncIo = true;
+    g_pumpAlive = true;
+    append("save: wrote x/saves/immediate_switch.save at tick 42");
+    add.x = 25;
+    REQUIRE(!ProjectEdit(add));
+    g_sourceClick = Choice::Configured; ProjectKey(0);
+    REQUIRE(g_independent && FileHashRaw(editedProject) == editedHash && project_draft::WantsPoints(editedChoice));
+    append("\n");
+    g_sourceClick = Choice::Configured; ProjectKey(0);
+    g_pumpAlive = false;
+    g_asyncIo = false;
+    REQUIRE(!g_independent && g_atSave == "immediate_switch");
+    REQUIRE(FileHashRaw(SaveFile("_points.sdpoints")) == editedHash && project_draft::WantsPoints(editedChoice));
+    REQUIRE(Exists(SaveFile(project_draft::SourceSuffix)) && !project_draft::WantsPoints(W(SaveFile(project_draft::SourceSuffix))));
+
+    g_sourceClick = Choice::Points; ProjectKey(0);
+    REQUIRE(g_independent);
+    const auto currentProject = SaveFile("_points.sdpoints");
+    append("save: loaded from x/saves/first.save\n");
+    REQUIRE(!ProjectEdit(add));
+    REQUIRE(FileHashRaw(currentProject) == editedHash && FileHashRaw(firstProject) == firstHash);
+    puts("immediate Save As edits, incomplete log and source switch: ok");
+
+    load("native_original");
+    REQUIRE(!g_independent);
+    mapview::MapEvent rename{mapview::MapEvent::NameColour};
+    rename.area = 0; rename.name = "Old yard";
+    MapEdit(rename);
+    REQUIRE(g_names[0] == "Old yard");
+    mapview::MapEvent lock{mapview::MapEvent::LockColour};
+    lock.area = 1;
+    MapEdit(lock);
+    const auto originalNames = SaveFile("_names.txt");
+    const auto originalNamesHash = FileHashRaw(originalNames);
+    REQUIRE(!originalNamesHash.empty() && g_lockedColours == 2);
+    append("save: wrote x/saves/native_fork.save at tick 43\n");
+    rename.name = "New yard";
+    MapEdit(rename);
+    REQUIRE(FileHashRaw(originalNames) == originalNamesHash);
+    REQUIRE(g_atSave == "native_fork" && g_names[0] == "New yard" && g_lockedColours == 2);
+    REQUIRE(FileHashRaw(SaveFile("_names.txt")) != originalNamesHash);
+    const auto forkLocks = SaveFile("_locks.txt");
+    const auto forkLocksHash = FileHashRaw(forkLocks);
+    REQUIRE(!forkLocksHash.empty());
+
+    g_asyncIo = true;
+    g_pumpAlive = true;
+    append("save: wrote x/saves/native_next.save at tick 44");
+    lock.area = 2;
+    MapEdit(lock);
+    REQUIRE(g_atSave == "native_fork" && g_lockedColours == 2 && FileHashRaw(forkLocks) == forkLocksHash);
+    append("\n");
+    MapEdit(lock);
+    REQUIRE(g_saveQ.Flush(5000) && g_saveQ.TakeFailures().empty());
+    g_pumpAlive = false;
+    g_asyncIo = false;
+    REQUIRE(g_atSave == "native_next" && g_lockedColours == 6 && FileHashRaw(forkLocks) == forkLocksHash);
+    REQUIRE(FileHashRaw(SaveFile("_locks.txt")) != forkLocksHash);
+    REQUIRE(g_names[0] == "New yard");
+    puts("immediate native Save As rename, incomplete log and locks: ok");
     puts("playtest integration: ok");
 }
 
