@@ -2793,7 +2793,12 @@ static bool FollowSave(bool beforeProjectMutation = false) {
             if (log.empty() || !GetFileAttributesExW(W(log).c_str(), GetFileExInfoStandard, &fa)) return false;
             size = (ULONGLONG(fa.nFileSizeHigh) << 32) | fa.nFileSizeLow; mtime = fa.ftLastWriteTime;
         }
-        if (!g_atSite.empty() && log == s_log && size == s_size && CompareFileTime(&s_t, &mtime) == 0) return true;
+        if (!g_atSite.empty() && log == s_log && size == s_size && CompareFileTime(&s_t, &mtime) == 0) {
+            // A fresh edit or solo check may already have detected different
+            // bytes even when a replacement kept its size and timestamp.
+            std::lock_guard<std::mutex> lock(g_logLk);
+            if (g_saveLogGeneration == g_logGen) return true;
+        }
         s_log = log; s_size = size; s_t = mtime;
     }
     const auto previous = g_saveSolo ? g_saveWrites : project_draft::WriteCursor{};

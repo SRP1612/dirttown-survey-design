@@ -1388,9 +1388,12 @@ int wmain(int argc, wchar_t** argv) {
     load("first");
     REQUIRE(!g_saveSolo);
     const auto firstGeneration = g_saveLogGeneration;
-    // A same-size log replacement must establish a fresh context while
-    // recovering solo, even when the site and slot names are identical.
+    // Force identical cached attributes. The fresh solo check detects the
+    // replaced bytes even when the site, slot, size and timestamp match.
+    const auto logTime = std::filesystem::last_write_time(W(g_logPath));
     PutFile(g_logPath, "save: loaded from x/saves/first.save\nsite 'Sample' loaded in 9 ms\n", false);
+    std::filesystem::last_write_time(W(g_logPath), logTime);
+    REQUIRE(std::filesystem::last_write_time(W(g_logPath)) == logTime);
     online = false;
     g_followAt = 0;
     FollowSave(); ProjectKey(0);
