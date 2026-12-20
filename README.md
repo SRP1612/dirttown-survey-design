@@ -1,47 +1,39 @@
-# Survey and Design (Dirt Town ↔ Civil 3D)
+# Survey and Design for Dirt Town
 
-**[Illustrated guide](https://srp1612.github.io/dirttown-survey-design/GUIDE.html)** · [Your first level pad](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#2-quick-start-your-first-level-pad-in-5-minutes) · [Markdown guide](docs/GUIDE.md)
+Lay out a yard, run a haul road up to it and check how much dirt you need to move. Draw on the contour map, follow the design from the cab and measure the cut and fill left after each pass. The mod works entirely in game. Civil 3D is optional.
 
-A surveying and grade-control mod for Dirt Town, using the Dirt Town Mod Loader (4.0.5 recommended for public; 4.0.6 required for `staging3`).
-Release build 0.9.3.3 supports Dirt Town 0.2.0 public build `25c710534b58`, and `staging3` build `6b14b4017d86` is supported via the separate optional file on Nexus Mods (branch `compat/staging`). Back up your save before editing.
-For packaged builds, see Nexus Mods or [GitHub Releases](https://github.com/SRP1612/dirttown-survey-design/releases).
-See the [changelog](CHANGELOG.md).
+[Download on Nexus Mods](https://www.nexusmods.com/dirttown/mods/397) · [GitHub Releases](https://github.com/SRP1612/dirttown-survey-design/releases) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Discord](https://discord.gg/euJyEn5FG)
 
-**New in 0.9.3.3**
+**Development preview** · Release build 1.0.0.0 is in testing. These instructions cover the candidate. For a published version, use the PDF inside its ZIP or the [online guide](https://srp1612.github.io/dirttown-survey-design/GUIDE.html).
 
-World overlay depth testing (**Ctrl+Shift+O** toggles depth-tested vs. see-through), compact survey slip with an **S&D Contour Tracking** indicator and expandable `[+] MORE POINT INFO`, in-map **Keybinds** panel (`Keys` / `F1` / `?`), **Ctrl+D** map cancel, **84% (~40°)** max bend banking with **Smooth Bank Entry**, teal/cyan visual vertical transitions, and updated **15% / 25%** grade bands.
+## Start on site
 
-- **Survey:** an on-screen slip with E / N / elevation and compass, the original ground captured before you dig,
-  and whole-map surveys.
-- **Design in game:** draw roads and pads on the contour map, snap to existing features, and move several grade
-  sticks at once. Type a bend bank up to 84% (~40°) and smooth grade changes for the blade and grid.
-- **Check the work:** stake out a point by distance, bearing and cut or fill. Compare original and remaining
-  earthwork volumes and see how much of the design is within grade tolerance.
-- **Civil 3D (optional):** surveys and designs go out as LandXML, and feature lines come back in as grade sticks.
+1. **Lay out a pad.** Press **Ctrl+M** and choose **Edit > Draw > New pad**. Choose **2 corners** and **Level**. The first click sets the height. The opposite corner completes the rectangle. [Check your first pad](docs/GUIDE.md#2-quick-start-your-first-level-pad-in-5-minutes).
+2. **Plan the approach.** [Draw a road](docs/GUIDE.md#draw-a-road-and-control-its-grade) and open **Profile** to find steep legs. In Game stakes, use [Manual path](docs/GUIDE.md#connect-a-branch-in-the-same-colour) to keep a switchback in order or attach a side road in the same colour. [Set a width](docs/GUIDE.md#set-road-and-leg-widths) for the whole route, then narrow just the approach.
+3. **Check the job.** **Ctrl+O** toggles the world overlay. Read **HERE** on the survey slip for cut or fill under you. Press **Ctrl+B** for quantities and [refresh remaining work](docs/GUIDE.md#remaining-work-and-grade-completion) after a pass.
 
-**Download:** [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397) · **Website:** [srp1612.github.io/dirttown-survey-design](https://srp1612.github.io/dirttown-survey-design/) · **Community:** [Discord](https://discord.gg/euJyEn5FG) · [Keys](docs/KEYS.md)
-
-The main release zip includes an offline copy at `mods/survey_design/docs/GUIDE.pdf`.
+[Player guide](docs/GUIDE.md) · [Shortcut reference](docs/KEYS.md) · [Changelog](CHANGELOG.md)
 
 ## Quick install
 
-1. Install Dirt Town Mod Loader 4.0.5 (public) or 4.0.6 (`staging3`) from [Nexus Mods](https://www.nexusmods.com/dirttown/mods/87) or [GitHub](https://github.com/veilednet/DirtTownModLoader) (any 4.0.1 or later works on public build `25c710534b58`).
-2. Put the release zip (`survey_design-<version>.zip`) into `<game folder>\mods\` as it is: no unzipping, no
-   folders to make, no script to run. The loader reads the zip itself. If you prefer a folder, unzip it into
-   `<game folder>\` instead: the zip holds `mods\survey_design\`. Keep one copy only, the zip or the folder.
-3. Turn Num Lock on and load a site. Press **Ctrl+M** to open the site map or **Numpad .** to see your key bindings.
+| Dirt Town 0.2.0 | Download | Mod Loader |
+|---|---|---|
+| Public `25c710534b58` | Main ZIP | 4.0.5 recommended, 4.0.1 minimum |
+| `staging3` `6b14b4017d86` | Separate optional `0.9.3.3-staging3` ZIP on Nexus | 4.0.6 |
 
-**Updating:** swap the old zip for the new one. **From 0.8.0 or older** (a `mods\survey_design` folder): unzip the
-new version into `<game folder>\` and let Windows replace the files; don't delete the old folder first. On its first
-start the new version moves your files out of it. Zips from 0.8.0 and older must be unzipped: the drop-in zip
-starts with 0.8.1.
+1. Back up your save and close the game. Install Dirt Town Mod Loader from [Nexus](https://www.nexusmods.com/dirttown/mods/87) or [GitHub](https://github.com/veilednet/DirtTownModLoader).
+2. Put `survey_design-<version>.zip` intact in `<game folder>\mods\`. For a folder install, extract into `<game folder>\`. Keep only one installed copy.
+3. Load a site. Turn on Num Lock for keypad edits. Press **Ctrl+K** for your bindings or **F1** inside the map for map controls.
 
-Files go to `<game folder>\mod_configs\survey_design\` (`share\`, `import\`, `civil3d\`, `site_data\`), next to
-the settings in `<game folder>\mod_configs\survey_design.ini`. Updating or removing the mod leaves them alone.
+The main ZIP includes `mods\survey_design\docs\GUIDE.pdf`. The [optional Python tools](tools/README.md) are available separately on the [Nexus Files tab](https://www.nexusmods.com/dirttown/mods/397?tab=files).
 
-The optional Civil 3D tools (`dt_survey.py`, `dt_sticks.py`, `dt_preflight.py`, Python 3.8+, no extra packages) are not in the main
-zip: get them from the [`tools` folder](https://github.com/SRP1612/dirttown-survey-design/tree/main/tools) of this
-repo or the optional `survey_design-tools-<version>.zip` on the [Nexus Files tab](https://www.nexusmods.com/dirttown/mods/397?tab=files). See section 11 of the guide.
+## Upgrading to 1.0
+
+[Back up your save and settings first](docs/GUIDE.md#upgrade-from-0933). Keep `mod_configs\survey_design.ini` and `mod_configs\survey_design\` with your save backup. Replace the old ZIP. For 0.8.0 or earlier, extract over the old folder so the first launch can move your files.
+
+- **Check your keys.** Older settings can keep **Numpad .** for the key card and **Numpad +** for contour tracking. The new defaults are **Ctrl+K** and **Ctrl+T**.
+- **Choose a design source.** Existing roads and pads stay in Game stakes. In solo play, close the map and press **Ctrl+F6** to switch to a [separate S&D project](docs/GUIDE.md#independent-sd-elements-solo-preview). Press it again to return.
+- **Check the blade.** Use the game's Hold Grade for game stakes. For [experimental S&D tracking](docs/GUIDE.md#74-sd-contour-tracking-ctrlt), select an S&D road and stop with the whole blade on it. Release game Hold Grade before pressing **Ctrl+T**. The blade can move immediately. Game Hold Grade takes priority.
 
 ## Building
 

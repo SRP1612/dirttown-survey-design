@@ -8,7 +8,9 @@ The `staging3` build `6b14b4017d86` (2026-12-17, Steam `27489676`) is supported 
 
 - **Startup folders** are ready at the main menu. You can put designs in the import folder before loading a site.
 - **Road connections** can now follow a manual path independently of the game's automatic ordering. Connect sticks of the same colour to create a junction. New road previews automatic Game stakes links and warns when they differ from your drawing.
-- **Map tools** include a bottom toolbar, exact height entry in the selection panel, stake counts by colour and rotation for two-corner pads.
+- **Map editing** now uses **Place stick**. Choose a colour under **Add to**, left-click open ground to plant and right-click or press **Ctrl+D** to stop. Select a stick and press **Delete** to remove it.
+- **On foot**, tap V to select a point or hold it for the radial menu. Scroll to adjust values and preview moves before releasing. Equipping the game's Grade Sticks pauses these shortcuts.
+- **Map tools** include a bottom toolbar, exact height entry in the movable Properties panel, stake counts by colour and rotation for two-corner pads.
 - **Road design** now lets you set one width for a road and its future extensions, or adjust individual legs in Properties.
 - **Shortcuts** now default to `Ctrl+K` for the key card and `Ctrl+T` for S&D Contour Tracking. The key card stays visible over the fullscreen map. Check your bindings after upgrading.
 - **S&D project points** let you draw a separate design in solo play. Switch sources with Ctrl+F6 while the map is closed. Shift+click a point in New road with snapping enabled to start a separate branch without inserting a point into the trunk.

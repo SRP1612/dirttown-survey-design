@@ -7,7 +7,7 @@
 - **New to the mod?** [Install it](#1-installation--first-launch) and [level your first pad](#2-quick-start-your-first-level-pad-in-5-minutes).
 - **Upgrading from 0.9.3.3?** [Back up your site and check the new controls](#upgrade-from-0933).
 - **Planning without wooden stakes?** [Start a solo project](#independent-sd-elements-solo-preview), [branch a road](#start-a-branch-at-a-trunk-point) or [join a pad](#join-a-road-to-a-pad).
-- **Building a road?** [Set the grade](#draw-a-road-and-control-its-grade), then [check the profile](#road-profile) for steep sections.
+- **Building a road?** [Set the grade](#draw-a-road-and-control-its-grade), [set road and leg widths](#set-road-and-leg-widths), then [check the profile](#road-profile) for steep sections.
 - **Already digging?** [Read the survey slip](#3-the-survey-slip-hud) and [measure the work left](#remaining-work-and-grade-completion).
 - **Working in Civil 3D?** [Export a survey and bring a design back into Dirt Town](#11-civil-3d-integration).
 
@@ -275,7 +275,7 @@ Leave the game selector and grade offset as you like. S&D ignores both. Game sta
 
 #### On-foot radial menu
 
-Put away Dirt Town?s **Grade Sticks** first. While you have them in hand, the game controls placement and height adjustment. On foot the mod pauses the radial and stake editing shortcuts, including Num4 and Num6. You can still open the map.
+Put away Dirt Town's **Grade Sticks** first. While you have them in hand, the game controls placement and height adjustment. On foot the mod pauses the radial and stake editing shortcuts, including Num4 and Num6. You can still open the map.
 
 Aim at a gold ring and tap **V** to select that point. Turquoise brackets stay on the selected point. Hold **V** to open the menu. Change `radial key` in `survey_design.ini` to rebind it. The keyboard shortcut works alongside any `radial mouse` preset.
 
@@ -289,7 +289,9 @@ Release in the centre to **Select**. Once you move onto a wedge, the centre chan
 
 To adjust **Height**, **Radius**, **Bank** or **Grade break**, hover the wedge and scroll up to increase or down to decrease. Each notch changes the value by one step. After scrolling, releasing the opener closes the menu. Release over **Level** or **Delete** to apply it once.
 
-**Move** relocates the identified point and keeps its height. Check the point ID and distance before releasing. When you aim at open ground, the menu can use your previous selection. The overhead preview shows the old position in grey and the proposed position in gold. Lines show the selected road?s straight links, including its closing leg on a loop. Release over **Move** to commit the preview. A quick flick that skips the preview won?t move anything.
+On an interior road stick, **Grade break** adjusts the length of the transition between slopes in 0.5 m steps. Short legs can limit the length. When the maximum appears, further increases stop. Decrease to zero for a sharp change, then decrease once more to return to **Auto**.
+
+**Move** relocates the identified point and keeps its height. Check the point ID and distance before releasing. When you aim at open ground, the menu can use your previous selection. The overhead preview shows the old position in grey and the proposed position in gold. Lines show the selected road's straight links, including its closing leg on a loop. Release over **Move** to commit the preview. A quick flick that skips the preview won't move anything.
 
 **Ctrl+Z** restores the previous curve radius, bank or grade break. **Ctrl+Y** reapplies the change. This includes switching back to automatic values.
 
@@ -416,6 +418,10 @@ Choose **VIEW** to explore or **EDIT** to work on sticks. Navigation, undo and a
 
 Contour **Step** cycles auto, 0.5, 1, 2 and 5 m. A label such as `Step 0.5 > 2` means the map draws a coarser interval at this zoom. **Detail** cycles Low, Normal and High. Layer controls include the colour and shading options described in section 6.
 
+**Below the map**, use **Prev**, **Next** or **Nearest** to pick a stick. **To ground** changes its height. **World** and **HUD** show or hide the overlay and slip.
+
+Check **COLOURS** for the number of sticks on each pad or road. **[M]** marks a road with manual pathing. Use **QUANTITIES** to compare colour counts with the site total.
+
 #### Read a busy map
 
 ![LAYERS open with separate Ground, Design, Cut/Fill, Vehicle and Opacity controls](images/map_layers.jpg)
@@ -444,7 +450,11 @@ To raise this road without moving the Blue pad, choose **Select all 6 sticks (ed
 
 ![The selected-stick card for road stick B2 showing TO PREV +23.1% TOO STEEP, haul-truck widening note, RADIUS, BANK %, Smooth Bank Entry and GRADE BREAK controls](images/map_stick_card.png)
 
-The card shows the stick's tag, **E** / **N**, **MARK** (its height), and the **GROUND** and **ORIGINAL** heights with cut or fill. For a pad stick it says whether it is on the outline or inside. For a road stick it shows the length and slope **TO PREV** and **TO NEXT**, and any note about the bend.
+Select one stick to open **Properties**. Drag the header to move the panel or double-click it to dock it again. Under **HEIGHT**, type an elevation in metres and press **Enter** or click **Set**. This sets the target height directly. To raise the mark by a small amount instead, use the step buttons. Press **Ctrl+Z** to undo the edit.
+
+Compare **HEIGHT** with **GROUND** to see how far you need to dig or fill at that stick. **ORIG** gives the original elevation if you have a survey. **E / N** locates the stick on site.
+
+On roads, **PATH** shows automatic order, a manual chain or an unlinked stick. **TO PREV** and **TO NEXT** give the length and grade to each neighbour. If a leg reads **RISKY** or **TOO STEEP**, [check its profile](#road-profile) before changing the height. For a tight bend, [check the vehicle footprint](#check-a-turn-before-widening-the-road).
 
 A slope over the grade limits reads amber `RISKY` or red `TOO STEEP`. On a bend, a
 **VEHICLE** row says when the design vehicle cannot drive it (`R 6.0 under the haul truck's 7.0: too tight`, in red)
@@ -491,10 +501,10 @@ Right-click a stick for lock or unlock of its colour, ramp, raise, lower, level,
 
 #### Level just one edge of a pad
 
-1. Click the corner whose height you want to keep. Check **MARK** on its card.
+1. Click the corner whose height you want to keep. Check **HEIGHT** on its card.
 2. **Ctrl+click** the other corner of the edge. Check the selection count before changing heights. If you included a third corner, **Ctrl+click** it again.
 3. Choose **Level to first** to match the first corner. Choose **Level to mean** to split the difference instead. For corners at 20.00 and 20.40 m, the mean puts both at 20.20 m.
-4. Select each corner separately to check **MARK**. If you picked the wrong reference, use **Ctrl+Z**, then pick the reference first. **Level colour** affects the entire colour.
+4. Select each corner separately to check **HEIGHT**. If you picked the wrong reference, use **Ctrl+Z**, then pick the reference first. **Level colour** affects the entire colour.
 
 ### Drawing roads and pads
 
@@ -570,8 +580,8 @@ For a branch in a different colour, use **Start branch here** and see [Forks and
 
 1. Choose **EDIT > DRAW v > NEW PAD** and check the empty colour shown. Choose **2 corners** or **Freeform** before starting. Switching between them clears the unfinished outline.
 2. Click **Height** to choose the surface in the table below. On a level pad, start at the corner whose height you want to keep.
-3. For **2 corners**, set **Turn -** or **Turn +** in 5° steps, click one corner and move diagonally across the site. Check the preview before clicking the opposite corner. That second click plants the rectangle.
-4. For **Freeform**, click around the perimeter. Check the corner count, area and cut/fill estimates by the pointer. Press **Enter** after the last corner to finish. Select a planted corner and check its **MARK**.
+3. For **2 corners**, click **Pad Rot** and enter an angle clockwise from north (0° or 360° for north, 90° for east). Use **−** or **+** for 5° steps or right-click the angle to reset it. Click one corner and move diagonally across the site. Check the preview before clicking the opposite corner. That second click plants the rectangle.
+4. For **Freeform**, click around the perimeter. Check the corner count, area and cut/fill estimates by the pointer. Press **Enter** after the last corner to finish. Select a planted corner and check its **HEIGHT**.
 
 | Height mode | How to set it |
 |---|---|
@@ -589,7 +599,7 @@ In this example **Parallel** aligns the next blue edge with a red road leg. The 
 
 Before planting, compare **Corner H** with **ground** at the pointer. The **CUT** or **FILL** beside the pointer applies to that proposed corner. The range for the whole pad can include deeper cuts or fills elsewhere.
 
-Click the planted corner furthest downhill. Compare **MARK** with **GROUND** to see how much fill it needs. Then check the uphill corner for cut. A level pad can need both. If the earthwork is too deep, undo the pad and start at a different height.
+Click the planted corner furthest downhill. Compare **HEIGHT** with **GROUND** to see how much fill it needs. Then check the uphill corner for cut. A level pad can need both. If the earthwork is too deep, undo the pad and start at a different height.
 
 ![Green corner G4 needs 0.96 m of fill to bring the ground from 7.68 m up to the 8.64 m mark.](images/pad_corner_fill.png)
 
@@ -630,7 +640,7 @@ Select a road stick and open **PROFILE**. Brown shows original ground, grey curr
 
 ![Red road stick R4 sits on grade at 40.20 m but the 39.9 m leg to the previous stick reads -42.5% TOO STEEP](images/steep_leg.jpg)
 
-1. Select the flagged stick. Here **GROUND** matches **MARK** at R4, but **TO PREV** flags the stretch between R3 and R4. Check both ends before deciding which one to move.
+1. Select the flagged stick. Here **GROUND** matches **HEIGHT** at R4, but **TO PREV** flags the stretch between R3 and R4. Check both ends before deciding which one to move.
 2. Open **PROFILE** and find the steep blue segment. If R4 has to meet a yard at 40.20 m, leave it there. Select R3 and drag its marker towards R4's height, or use the height buttons for small changes.
 3. Check the grades on **both** sides of R3. If the next leg is now too steep, undo the edit. With both ends fixed, lengthen the route in plan view or spread the rise over a longer stretch with [RAMP](#ramping-part-of-a-road-ramp).
 4. Run **CHECK DESIGN** again and inspect the cut/fill tint. A gentler grade may require more excavation or fill.
@@ -1373,7 +1383,9 @@ Stick ids are only unique within one save, so per-bend settings are kept **per s
 | File | Holds |
 |---|---|
 | `<save>_curve_radii.txt` | The radius you chose for each bend |
-| `<save>_curve_bank.txt` | The bank you **set** for each bend (auto/default are not stored) |
+| `<save>_curve_bank.txt` | Manual banks, grade break lengths, vertical radii and custom road widths |
+| `<save>_road_paths.txt` | Manual road connections, branches and detached sticks |
+| `<save>_names.txt` | Custom names from the colour legend |
 | `<save>_owners.txt` | Multiplayer group owners (see section 9) |
 | `<save>_loops.txt` | The order of each loop road (see [Loop roads](#loop-roads-ctrlnum7)) |
 | `<save>_ramps.txt` | The ramp stretches you applied (see [Ramping part of a road](#ramping-part-of-a-road-ramp)) |
@@ -1381,8 +1393,8 @@ Stick ids are only unique within one save, so per-bend settings are kept **per s
 
 - `<save>` is the save's file name slugged, e.g. `flower_hill.7.save` → `flower_hill_7`.
 - A **new game** uses `unsaved_curve_radii.txt`, `unsaved_curve_bank.txt`, `unsaved_owners.txt` and the matching
-  `unsaved_` loop, ramp and lock files until its first save, then they move to that save's name.
-- **Save as** copies the radii, banks, owners, loops, ramps and locks to the new save's files.
+  `unsaved_` road path, loop, ramp and lock files until its first save, then they move to that save's name.
+- **Save as** copies the radii, banks, widths, grade overrides, owners, paths, loops, ramps and locks to the new save's files.
 - Loading another save loads that save's files.
 - A save with no files of its own starts once from the old per-map `site_data\<site>_curve_radii.txt` / `_owners.txt`.
 

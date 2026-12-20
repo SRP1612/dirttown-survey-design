@@ -28,6 +28,19 @@ These are candidates for [the website](../docs/index.html), the [guide](../docs/
 - **Game stakes roads.** Capture Manual path and Connect, then the 8 m road with one 5 m leg. Keep Varies, New legs and the taper readable.
 - **Final review.** Check every gallery caption, control name, image description and link. Pair each online clip with a printable still. Record the source, final filename, crop and destination in this list and update [the image records](release_gate.toml). Replace the older-build notice once all illustrations match. Review HTML and packaged PDF before sign-off.
 
+### Capture checklist by case
+
+| Case | Placement | What the finished image or clip should show |
+|---|---|---|
+| KEYS-1 | Guide §1 upgrade and §10 keys | A clean key card with Ctrl+K and Ctrl+T visible. Label any comparison from a customised install. |
+| PAD-1 | Guide §2, §5 New pad and website First pad | Keep both corners and Pad Rot in view. Show preview, second click and four new sticks. Update the example heights and fill calculation to match the chosen still. |
+| MAP-1, MAP-2 and MAP-3 | Guide §5 toolbar and Properties, website Map editor | Show the full bottom toolbar and readable height field. Clip one change and its undo. Use a separate frame for the HUD and World controls. |
+| Individual placement, if recorded | Guide §5 Editing on the map | Show Add to, active Place stick and the cursor on clear ground. Replace any old right-click placement hints. |
+| PATH-1 and PATH-2 | Guide §5 Connect a branch, website Road design and Nexus gallery | Show the [M] indicator and a drag that preserves the links. Use a second clip for Connect from the branch end to the trunk. |
+| ROAD-WIDTH-1 through ROAD-WIDTH-4 | Guide §5 Set road and leg widths, website Road design and Nexus gallery | Frame the 8 m road, one leg changing to 5 m, the taper and Varies. Keep New legs visible. Use stills for the cap and narrow-width warning if legible. |
+| GRADE-1 | Guide §3 radial menu and website On foot | Show Grade break highlighted on a short leg and the maximum reached. |
+| MAN-1, player footage only | Guide §7.4, website From the cab, Nexus hero and header candidates | Check OFF on entry and ON with GAME HOLD OFF during S&D tracking. Keep OFF PLANE separate. Choose a wide view for the hero with the blade and the road visible. |
+
 ## December 18, 2026 — 0.9.3.3 Bandicam recording & F8 dumps
 
 Captured on Dirt Town 0.2.0 (`25c710534b58` / `0.9.3.3`) from `bandicam 2026-12-18 13-28-27-367.mp4` (1920 × 1080, 27:16.12) and afternoon F8 dumps (`mark_74343324-20261218-13*.zip`, 2560 × 1440 `shot_ui.jpg`). Replaces the older Dec 14 orange-ribbon hero/bank shots and pre-0.9.3.3 map/slip shots.
