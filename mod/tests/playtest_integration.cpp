@@ -314,6 +314,37 @@ static int TestDrawingRefusal() {
     return 0;
 }
 
+static int TestMissingPendingNativePick() {
+    // Radial selection records the ID before Delete; a live refresh must not
+    // redirect that pending pick to a different stick at the old index.
+    alignas(8) unsigned char bytes[0x500]{};
+    auto* areas = reinterpret_cast<Area*>(bytes);
+    const float step=.02f, gap=.5f;
+    memcpy(bytes+0x42c,&step,sizeof step); memcpy(bytes+0x448,&gap,sizeof gap);
+    stake::Stick pool[8][16]{};
+    for (int i=0;i<8;++i) areas[i]={1,1,uintptr_t(pool[i]),uintptr_t(pool[i]),uintptr_t(pool[i]+16)};
+    for (int i=0;i<3;++i) pool[0][i]={float(i*10),0,10,10,0,uint32_t(i+1)};
+    areas[0].next=4; areas[0].e=uintptr_t(pool[0]+3);
+    splitAreas=areas; splitCalls=refusePullAt=0;
+    splitRefuseSourceAt=splitRefuseDestinationAt=0; splitRefuseSource=false;
+    plantFault=PlantFault::None; plantFaultAt=0;
+    g_areas=uintptr_t(areas); gfn::g_edit=FixtureSplitEdit; g_live=true; g_independent=false;
+    g_design={}; g_liveSig=0; g_undo.Clear(); g_redo.Clear();
+    REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    g_stake=independent::Index(g_design,{0,2}); REQUIRE(g_stake==1);
+    g_pickArea=0; g_pickId=2;
+    REQUIRE(DeleteStick(0,1,2));
+    REQUIRE(LiveSticks(&g_design,&g_liveSig) && g_design.Stakes()==2);
+    ResolveNativePendingPick();
+    REQUIRE(g_stake==kNoStake && pool[0][0].mark==10 && pool[0][1].mark==10 && g_undo.Size()==1);
+    g_stake=0; g_pickArea=0; g_pickId=3; ResolveNativePendingPick();
+    REQUIRE(g_stake==1 && independent::At(g_design,g_stake).id==3);
+    g_stake=0; ResolveNativePendingPick(); REQUIRE(g_stake==0);
+    gfn::g_edit=nullptr; splitAreas=nullptr; g_undo.Clear(); g_redo.Clear();
+    g_live=false; g_areas=g_liveSig=0; g_design={}; g_stake=kNoStake;
+    return 0;
+}
+
 static int TestImportSafety() {
     alignas(8) unsigned char bytes[0x500]{};
     auto* areas = reinterpret_cast<Area*>(bytes);
@@ -742,6 +773,7 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(TestSplitSafety(fixtureRoot) == 0);
     REQUIRE(TestImportSafety() == 0);
     REQUIRE(TestPlantReadback() == 0);
+    REQUIRE(TestMissingPendingNativePick() == 0);
     REQUIRE(TestDrawingRefusal() == 0);
     // The live readers also consult the step and gap beyond the eight areas.
     alignas(8) unsigned char storage[0x500]{};

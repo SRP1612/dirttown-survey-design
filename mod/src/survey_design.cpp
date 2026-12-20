@@ -1221,6 +1221,13 @@ static void ToggleFollow() {
 static constexpr size_t kNoStake = SIZE_MAX;
 static size_t g_stake = kNoStake;
 static int g_pickArea = -1; static uint32_t g_pickId = 0;   // a stick to keep selected across a rebuild (map edits)
+// Resolve the pending (colour, ID) after the live design refresh.
+static void ResolveNativePendingPick() {
+    if (g_pickArea >= 0) {
+        g_stake = independent::Index(g_design, {g_pickArea, g_pickId});
+        g_pickArea = -1;
+    }
+}
 static double g_e0 = 0, g_n0 = 0; static float g_spacing = 0.5f; static int g_radiusIdx = 2;
 // ------------------------------------------------------------------ cut / fill volumes of the design (volumes.h)
 static std::vector<stretches::Stretch> g_stretches; static bool g_stretchesDirty = true;
@@ -4836,11 +4843,7 @@ static void Update(uintptr_t site) {
         uint64_t sig = g_liveSig;
         if (g_stretchesDirty || sig != stretchSig || stretchCount != g_stretches.size()) { g_stretchesDirty = false; stretchSig = sig; stretchCount = g_stretches.size(); if (stretches::MarkEdited(g_stretches, g_design) && !Guest()) SaveStretches(); }
     }
-    if (g_pickArea >= 0) {                                    // a road re-sorts after a move: keep the moved stick selected
-        size_t i = 0;
-        for (auto& ft : g_design.f) for (auto& q : ft.pts) { if (ft.area == g_pickArea && q.id == g_pickId) g_stake = i; i++; }
-        g_pickArea = -1;
-    }
+    ResolveNativePendingPick();
     {   // gamefn T0 / T1: the game's stick object, logged when found and again 2 s later (its tick must have risen)
         static uintptr_t logged = 0; static ULONGLONG at = 0; static int32_t tick0 = 0;
         if (g_areas && g_areas != logged) {
