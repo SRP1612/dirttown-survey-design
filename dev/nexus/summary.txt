@@ -1,0 +1,1 @@
+Draw roads and level pads on a live contour map. Check grades and banked turns before you dig, follow cut and fill from the cab, then measure how much dirt is left after each pass.

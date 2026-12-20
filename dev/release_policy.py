@@ -15,6 +15,13 @@ VERSION = rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:\.{NUMBER})?"
 KINDS = ("major", "minor", "patch", "hotfix")
 
 
+def archive_names(version):
+    """Preserve existing plugin and tools filenames for updates."""
+    return {edition: f"survey_design{suffix}-{version}.zip"
+            for edition, suffix in (("standalone", "-standalone"), ("complete", "-complete"),
+                                    ("plugin", ""), ("tools", "-tools"))}
+
+
 def parts(version):
     if not re.fullmatch(VERSION, version):
         raise ValueError(f"Expected a three- or four-part release number, got {version!r}")
@@ -103,7 +110,7 @@ class Plan:
 
     @property
     def archives(self):
-        return [ROOT / "dist" / f"survey_design{suffix}-{self.version}.zip" for suffix in ("", "-tools")]
+        return [ROOT / "dist" / name for name in archive_names(self.version).values()]
 
     def launch_reviews(self):
         """Major launches replace the corresponding routine reviews with evidence-backed checks."""
@@ -141,7 +148,7 @@ class Plan:
         if self.broad:
             rows.extend([
                 ("full-tour", "Run the full solo regression and exploratory tour. Review captures and retake outdated media."),
-                ("upgrade", "Test clean installation, upgrade with customized controls, reload and rollback on copied saves."),
+                ("upgrade", "Test Standalone, Complete and the plugin separately. Check clean install, switching editions, upgrade, reload and rollback on copied saves."),
                 ("vehicles", "Player tests vehicle operation, hold and release against native controls."),
                 ("multiplayer", "Compare host and guest permissions and persistence on reconnect."),
                 ("performance", "Compare large-site frame times and memory use with the previous public build."),

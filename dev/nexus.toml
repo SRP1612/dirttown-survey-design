@@ -12,16 +12,36 @@ description = "dev/nexus/description.bbcode"
 # Words that mean the page text is out of date: the gate and `nexus.py check` fail if the text still has one.
 stale_words = ["mods\\survey_design\\sites", "Copy the [b]survey_design[/b] folder", "Documents\\Dirt Town Surveys"]
 
-# One entry per zip in dist/: which Nexus file it becomes a new version of (`python -I dev\nexus.py files` lists
-# them), the version's name and its file description (max 255 characters).
+# New editions may create a Nexus file only for the first release. Match by exact
+# stable name on retries. Pin each file_id after verification and remove create_for.
+[[file]]
+zip                = "survey_design-standalone-{{version}}.zip"
+create_for         = "1.0.0.0"
+name               = "Survey Design Standalone"
+category           = "main"
+archive_previous   = false
+update_mod_version = false
+allow_mod_manager_download = false
+description        = 'Choose this for S&D alone or with Steam Workshop mods. All S&D tools. No Mod Loader plugins. Dirt Town {{game_version}} ({{game_build}}). Extract beside dirttown.exe and run Install.cmd in the new folder. Install one edition only.'
+
+[[file]]
+zip                = "survey_design-complete-{{version}}.zip"
+create_for         = "1.0.0.0"
+name               = "Survey Design Complete"
+category           = "main"
+archive_previous   = false
+update_mod_version = true
+allow_mod_manager_download = false
+description        = 'Choose this if another mod needs Dirt Town Mod Loader. Same S&D tools plus a fork of Mod Loader {{loader}} for compatible plugins. Dirt Town {{game_version}} ({{game_build}}). Extract beside dirttown.exe and run Install.cmd. Install one edition only.'
+
 [[file]]
 zip                = "survey_design-{{version}}.zip"
 file_id            = "8598774"
-name               = "Survey Design {{version}}"
-category           = "main"
+name               = "Survey Design Plugin {{version}}"
+category           = "optional"
 archive_previous   = false                # false: the old version shows under "Old versions", as with 0.7.0
-update_mod_version = true                 # the mod's version on Nexus becomes this one
-description        = 'The mod. Put the zip into <game folder>\mods\ as it is, or unzip it into <game folder>\. Requires Dirt Town Mod Loader {{loader}} and Dirt Town {{game_version}} (build {{game_build}}). See the included guide for shortcuts.'
+update_mod_version = false
+description        = 'Plugin only. Requires a loader with native plugin support for Dirt Town {{game_version}} ({{game_build}}). Stock {{loader}} skips plugins. Put the ZIP in mods. Leave it out if you use Standalone or Complete.'
 
 [[file]]
 zip                = "survey_design-tools-{{version}}.zip"
@@ -30,4 +50,4 @@ name               = "Survey Design Tools {{version}}"
 category           = "optional"
 archive_previous   = false
 update_mod_version = false
-description        = "Optional Python 3.8+ tools. Export surveys as LandXML with dt_survey.py, convert feature lines to grade sticks with dt_sticks.py and check designs before import with dt_preflight.py. See tools\\README.txt."
+description        = "Optional Python 3.8+ tools for Civil 3D surveys, feature lines and design checks. The live survey script needs Mod Loader. Back up saves before editing them."

@@ -7,6 +7,24 @@ Save all captures in `docs\images\` (big full-screen shots as .jpg, quality 88) 
 - Ensure original ground is captured on the site so `ORIGINAL` / `CAPTURED` and `vs now / vs original` appear.
 - Keep `hud corner = top left` (default) so the screenshots match the guide text.
 
+## 20 December gallery sources
+
+[Ten Nexus shots in upload order](showcase/1.0-launch.md#nexus-gallery--10-shots-in-upload-order). The website also uses the ON GRADE example. The first three maps below are one build sequence. Other examples show separate jobs. No screenshot demonstrates sustained automatic tracking.
+
+The local review sampled four frames per recording from 44 Bandicam files starting at 07:29 through 11:23 and checked 151 F8 UI stills from 07:00 through 11:23. The selected shots are from public build 8bc760ee0dcf. Keep the originals private. Times are local archive write times for F8 and recording start plus elapsed seconds for video. Coordinates are the top left of the extracted region.
+
+| Image | Source on 20 Dec | Region |
+|---|---|---|
+| site_pads | F8 10:32:10 | 1600 × 900 at 480,300 |
+| site_roads | F8 10:34:06 | 1600 × 900 at 480,300 |
+| site_balance | F8 10:39:30 | 2544 × 1216 at 8,72 |
+| stake_profile | F8 10:27:54 (approx.) | 2544 × 1216 at 8,72 |
+| grade_pass | 08-46-09-079 + 6.64 s | 2280 × 1140 at 8,74 |
+| dozer_cut | 08-50-07-434 + 10.68 s | 1920 × 1080 at 364,150 |
+| excavator_fill | 09-32-07-579 + 14.22 s | 1920 × 1080 at 364,182 |
+| blade_edge | 10-50-16-457 + 15.36 s | 1920 × 1080 at 370,158 |
+| loop_bank | 11-18-49-608 + 149.40 s | 2544 × 1216 at 8,72 |
+
 ## 1.0.0.0 website and guide media
 
 These are candidates for [the website](../docs/index.html), the [guide](../docs/GUIDE.md) and Nexus. Check each take against the final build before replacing an image. The times are elapsed video positions. Numbers prefixed with # refer to local survey captures. Keep raw sessions private.

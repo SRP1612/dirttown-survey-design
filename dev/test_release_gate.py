@@ -2,6 +2,7 @@
 import sys
 import tempfile
 import unittest
+from zipfile import ZipFile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -19,6 +20,54 @@ class ReleaseVersions(unittest.TestCase):
             for version in ("0.9.3", "0.9.3.1", "0.9.4"):
                 gate.write_signoff(version, "25c710534b58", [])
             self.assertEqual([v for v, *_ in gate.past_signoffs("0.9.4")], ["0.9.3", "0.9.3.1"])
+
+
+class PlayerReference(unittest.TestCase):
+    def test_map_and_wrapped_keys_are_checked_in_both_key_tables(self):
+        docs = {
+            "mod/mod.toml": '[[setting]]\nname="select target"\ndefault="Mouse4"\n'
+                            '[[setting]]\nname="raise stake"\ndefault="Numpad8"\n'
+                            '[[setting]]\nname="bank angle deg"\ndefault="default"\n',
+            "docs/KEYS.md": "| Mouse4 | `select target` | Select |\n| Num8 | `raise stake` | Raise |",
+            "docs/GUIDE.md": "### 10.1 Settings\n| `bank angle deg` | `default` | Angle |\n"
+                             "### 10.2 Keys\n| Mouse4 | `select target` | Select |\n"
+                             "| Num8 | `raise stake` | Raise |\n### 10.3 Dumps\n",
+        }
+        with tempfile.TemporaryDirectory() as tmp, patch.object(gate, "REPO", Path(tmp)), \
+                patch.object(gate, "read", side_effect=docs.__getitem__):
+            src = Path(tmp) / "mod/src"
+            src.mkdir(parents=True)
+            (src / "mapview.h").write_text(
+                'constexpr KeySpec kKeySpecs[] = {\n{"", "select target", "Mouse4", "select"},\n};\n'
+                'ShortcutPressed("raise stake"); BankSettingPct("bank angle deg", "bank percent", 0);')
+            report = gate.Report()
+            gate.check_keys_settings(report)
+            self.assertEqual(report.count("fail") + report.count("warn"), 0, report.sections)
+            docs["docs/KEYS.md"] = docs["docs/KEYS.md"].replace("Mouse4", "Mouse5")
+            docs["docs/GUIDE.md"] = docs["docs/GUIDE.md"].replace("Num8", "Num2")
+            gate.check_keys_settings(report)
+            self.assertEqual(report.count("fail"), 2, report.sections)
+
+
+class InstallerArchives(unittest.TestCase):
+    def test_wrong_payload_or_extra_files_block_release(self):
+        import release_archives as archives
+
+        def installer(out, version, compression):
+            with ZipFile(out, "w", compression=compression) as z:
+                z.writestr("installer/SurveyDesign.bin", version.encode() + b"\0")
+                z.writestr("installer/GUIDE.pdf", b"guide")
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(archives.INSTALLERS, {"standalone": installer}):
+            path = Path(tmp) / "standalone.zip"
+            installer(path, "1.0.0.0", 0)
+            archives.check_installer(path, "standalone", "1.0.0.0")
+            with self.assertRaisesRegex(ValueError, "stale or modified"):
+                archives.check_installer(path, "standalone", "1.0.0.1")
+            with ZipFile(path, "a") as z:
+                z.writestr("version.dll", b"loose")
+            with self.assertRaisesRegex(ValueError, "unexpected installer layout"):
+                archives.check_installer(path, "standalone", "1.0.0.0")
 
 
 class ReviewExceptions(unittest.TestCase):

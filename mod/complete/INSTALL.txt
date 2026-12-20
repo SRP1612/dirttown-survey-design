@@ -7,7 +7,11 @@ https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e
 See licenses for the original notices. This build needs in-game testing.
 
 Choose one edition
-Complete installs one version.dll. It provides S&D and the loader together.
+Both include every S&D tool, Game stakes and experimental S&D points.
+Choose Complete if another mod requires Dirt Town Mod Loader. The built-in
+loader runs compatible plugins. Choose Standalone for S&D alone or with
+Steam Workshop mods. Standalone cannot run Mod Loader plugins.
+Both use version.dll. Never overwrite it.
 Do not add the separate S&D plugin. If you prefer to manage veilednet's
 loader independently, first confirm support for Steam 27535554. Stock
 4.0.6 skips native plugins on this build.
@@ -25,11 +29,17 @@ Install Complete
    survey_design" and "ready: frame 1, ground yes". Load a site and press
    Ctrl+M for the S&D map. GUIDE.pdf and KEYS.txt are beside this file.
 
+Old saves
+Test a copy first. Back up your save, old mod, mod_configs and any custom
+output folder together. Dirt Town can autosave stake edits. Restoring just
+the game save can leave a newer S&D project on older terrain.
+
 First steps on foot
 Close the map and stow Grade Sticks. They always edit wooden game stakes.
-For a separate solo layout, use Ctrl+F6 to select S&D points on the slip.
-Hold R for the radial menu. See the first page of the guide for a short
-road exercise, or open KEYS.txt for the controls.
+Choose Game stakes for Hold Grade and multiplayer. S&D points is experimental
+and solo only. It starts blank and saves separately. Ctrl+F6 switches layouts
+without copying points. Hold R for the radial menu. See the guide's quick
+start for a short road exercise, or open KEYS.txt for the controls.
 
 Other mods and deliveries
 Use the in-game station. The optional F10 spawner is unavailable on this

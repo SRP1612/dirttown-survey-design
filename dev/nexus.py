@@ -4,7 +4,7 @@
     python -I dev\\nexus.py diff               live page text vs dev/nexus/description.bbcode (no key needed)
     python -I dev\\nexus.py files              the mod's files on Nexus and their versions (key)
     python -I dev\\nexus.py page   [--dry-run] push the page text (and summary.txt, if there is one) (key)
-    python -I dev\\nexus.py upload [--dry-run] upload dist zips as new versions of the Nexus files, set the mod
+    python -I dev\\nexus.py upload [--dry-run] upload dist zips to new or existing Nexus files, set the mod
                                               version, add the CHANGELOG section as the Nexus changelog (key)
     python -I dev\\nexus.py publish [--dry-run] upload, then page: what release.bat runs after the GitHub Release
     option: --version X.Y.Z (default: mod/mod.toml)
@@ -41,6 +41,7 @@ sys.path.insert(0, str(REPO / "dev"))
 import release_policy as policy
 
 CFG_PATH = REPO / "dev" / "nexus.toml"
+DIST = REPO / "dist"
 API = os.environ.get("NEXUSMODS_API_BASE", "https://api.nexusmods.com/v3").rstrip("/")
 # the API key goes to API: never let an environment variable point it at another host
 if not re.fullmatch(r"https://api\.nexusmods\.com(/.*)?", API):
@@ -209,22 +210,30 @@ def file_versions(file_id: str, key: str) -> list[dict]:
     return call("GET", f"/mod-files/{file_id}/versions", key)["data"]["versions"]
 
 
-def resolve_files(cfg: dict, mod_id: str, key: str) -> list[tuple[dict, dict]]:
-    """[(the [[file]] entry from nexus.toml, the Nexus mod file)]: by file_id if set, else by name_has."""
+def resolve_files(cfg: dict, mod_id: str, key: str, version: str) -> list[tuple[dict, dict | None]]:
+    """Resolve every destination before uploading. None denotes an authorized first version."""
     files = mod_files(mod_id, key)
     out = []
     for entry in cfg["file"]:
         if entry.get("file_id"):
             hit = [f for f in files if str(f["id"]) == str(entry["file_id"])]
+        elif entry.get("create_for"):
+            # Nexus retains the initial file name across versions. Never reuse staging or
+            # create a replacement for an inactive or ambiguous match.
+            want = entry["name"].casefold()
+            hit = [f for f in files if f["name"].casefold() == want]
+            if not hit and version == entry["create_for"]:
+                out.append((entry, None))
+                continue
         else:
             want = entry["name_has"].lower()
             hit = [f for f in files if want in f["name"].lower() and f.get("is_active", True)]
             if entry.get("name_lacks"):
                 hit = [f for f in hit if entry["name_lacks"].lower() not in f["name"].lower()]
-        if len(hit) != 1:
-            names = ", ".join(f"{f['name']} (id {f['id']})" for f in files) or "none"
-            raise NexusError(f"[[file]] {entry['zip']}: {len(hit)} Nexus files match; set file_id in dev/nexus.toml. "
-                             f"Files on Nexus: {names}")
+        if len(hit) != 1 or not hit[0].get("is_active", True):
+            raise NexusError(f"{entry['zip']}: expected one active Nexus file. Check nexus.py files and pin file_id.")
+        if any(f and f["id"] == hit[0]["id"] for _, f in out):
+            raise NexusError(f"Duplicate Nexus target for {entry['zip']}")
         out.append((entry, hit[0]))
     return out
 
@@ -263,7 +272,30 @@ def cmd_check(cfg: dict, version: str) -> list[str]:
     problems = []
     try:
         desc, summary = page_text(cfg, version)
-    except (NexusError, OSError) as e:
+        vals = values(version)
+        entries = cfg["file"]
+        expected = policy.archive_names(version)
+        zips = [render(f["zip"], vals) for f in entries]
+        if sorted(zips) != sorted(expected.values()):
+            problems.append("Nexus ZIPs must match the full release archive set exactly once")
+        if sum(bool(f.get("update_mod_version")) for f in entries) != 1:
+            problems.append("Exactly one Nexus file must update the mod version")
+        names = set()
+        for f, filename in zip(entries, zips):
+            name = render(f["name"], vals)
+            if name.casefold() in names or not re.fullmatch(r"[a-zA-Z0-9 _'().-]{1,50}", name):
+                problems.append(f"{filename}: invalid or duplicate file name")
+            names.add(name.casefold())
+            if len(render(f["description"], vals)) > 255:
+                problems.append(f"{filename}: file description exceeds 255 characters")
+            if sum(bool(f.get(k)) for k in ("file_id", "name_has", "create_for")) != 1:
+                problems.append(f"{filename}: choose one file target")
+            if f.get("create_for") and name != f["name"]:
+                problems.append(f"{filename}: first upload requires a stable name")
+            if filename in (expected["standalone"], expected["complete"]):
+                if f.get("category") != "main" or f.get("allow_mod_manager_download") is not False:
+                    problems.append(f"{filename}: installer must be a manual main download")
+    except (NexusError, KeyError, OSError) as e:
         return [str(e)]
     if summary is not None and not summary:
         problems.append("dev/nexus/summary.txt is empty")
@@ -303,7 +335,7 @@ def cmd_files(cfg: dict, key: str) -> int:
     print(f"{mod['name']} (mod {cfg['mod']}, id {mod['id']}), mod version {mod.get('version')}")
     for f in mod_files(mod["id"], key):
         vers = file_versions(f["id"], key)
-        latest = ", ".join(f"{v['version']} ({v['category']})" for v in vers[-3:])
+        latest = ", ".join(f"{v['version']} ({v['category']})" for v in vers[:3])
         print(f"  file_id {f['id']}  {f['name']!r}  active={f.get('is_active')}  versions: {latest}")
     return 0
 
@@ -332,31 +364,38 @@ def cmd_upload(cfg: dict, version: str, key: str, dry: bool) -> None:
     if mod.get("version") not in (cfg["last_release"], version):
         raise NexusError(f"Live Nexus version {mod.get('version')} differs from last_release. Reconcile before uploading.")
     vals = values(version)
-    for entry, f in resolve_files(cfg, mod["id"], key):
-        path = REPO / "dist" / render(entry["zip"], vals)
-        if not path.exists():
-            raise NexusError(f"{path.relative_to(REPO)} not found: run package.bat")
-        if any(v["version"] == version for v in file_versions(f["id"], key)):
+    problems = cmd_check(cfg, version)
+    if problems:
+        raise NexusError("; ".join(problems))
+    for filename in policy.archive_names(version).values():
+        if not (DIST / filename).is_file():
+            raise NexusError(f"{filename} missing. Run release.bat build.")
+    for entry, f in resolve_files(cfg, mod["id"], key, version):
+        path = DIST / render(entry["zip"], vals)
+        if f and any(v["version"] == version for v in file_versions(f["id"], key)):
             print(f"upload: {f['name']!r} already has {version}")
             continue
         name = render(entry.get("name", ""), vals) or path.name
         desc = render(entry.get("description", ""), vals) or None
-        if desc and len(desc) > 255:
-            raise NexusError(f"{entry['zip']}: description is {len(desc)} characters (max 255)")
         if dry:
-            print(f"upload: would add {path.name} as {name!r} ({version}, {entry.get('category', 'main')}) "
-                  f"to file_id {f['id']}\n        description: {desc}")
+            action = f"update file_id {f['id']}" if f else "create new file"
+            print(f"upload: would {action} with {path.name} as {name!r} ({version}, {entry['category']})"
+                  f"\n        description: {desc}")
             continue
         print(f"upload: {path.name} -> {name!r} ...")
         upload_id = upload_zip(path, key)
         body = {"upload_id": upload_id, "name": name, "version": version, "description": desc,
                 "file_category": entry.get("category", "main"),
-                "archive_existing_file": bool(entry.get("archive_previous", True)),
                 "update_mod_version": bool(entry.get("update_mod_version", False))}
         for opt in ("allow_mod_manager_download", "primary_mod_manager_download", "show_requirements_pop_up"):
             if opt in entry:
                 body[opt] = bool(entry[opt])
-        call("POST", f"/mod-files/{f['id']}/versions", key, body)
+        if f:
+            body["archive_existing_file"] = bool(entry.get("archive_previous", True))
+            call("POST", f"/mod-files/{f['id']}/versions", key, body)
+        else:
+            body["mod_id"] = str(mod["id"])
+            call("POST", "/mod-files", key, body)
         print(f"upload: {name!r} added (Nexus scans it before it can be downloaded)")
 
     have = call("GET", f"/mods/{mod['id']}/changelogs", key)["data"]
@@ -380,7 +419,7 @@ def main() -> int:
         version = a.version or mod_version()
         if a.command == "check":
             problems = cmd_check(cfg, version)
-            print("\n".join(f"x {p}" for p in problems) or "Nexus page text: ok")
+            print("\n".join(f"x {p}" for p in problems) or "Nexus page and download configuration: ok")
             return 1 if problems else 0
         if a.command == "diff":
             return cmd_diff(cfg, version)

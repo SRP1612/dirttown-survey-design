@@ -53,7 +53,7 @@ def verify_github(plan):
             run("gh", "release", "download", tag, "--pattern", archive.name, "--dir", tmp)
         if policy.checksums([Path(tmp) / p.name for p in plan.archives]) != policy.checksums(plan.archives):
             raise ValueError("GitHub download checksum mismatch")
-    print("Verified GitHub tag and both downloads.")
+    print("Verified GitHub tag and all downloads.")
     return release["url"]
 
 
@@ -61,9 +61,9 @@ def verify(plan):
     url = verify_github(plan)
     lines = [url, *policy.checksums(plan.archives)]
     if plan.nexus_base:
-        print("Check both Nexus downloads after scanning, description, gallery, changelog and staging labels.")
+        print("Check all Nexus downloads after scanning, edition labels, description, gallery and changelog.")
         print(*policy.checksums(plan.archives), sep="\n")
-        if not confirm(f"Did you verify Nexus {plan.version}, including both downloaded checksums?"):
+        if not confirm(f"Did you verify Nexus {plan.version}, including all {len(plan.archives)} downloaded checksums?"):
             raise ValueError("Nexus verification remains open")
         lines.append(f"Nexus mod 397 {plan.version} verified by operator")
     packet.save(plan.folder, "verified.md", "# Verified downloads\n\n" + packet.bullets(lines))
@@ -177,10 +177,13 @@ def main():
     if cmd == "build":
         if policy.git("tag", "--list", "v" + plan.version):
             raise ValueError("Refusing to replace archives for a tagged version")
-        run("cmd", "/d", "/c", r"mod\build.bat")
+        run("cmd", "/d", "/c", r"mod\build.bat", "both")
+        run("cmd", "/d", "/c", r"mod\tests\standalone_smoke.bat")
+        run("cmd", "/d", "/c", r"mod\build.bat", "complete")
+        run("cmd", "/d", "/c", r"mod\tests\complete_smoke.bat")
         run("cmd", "/d", "/c", r".\package.bat")
         packet.generate(plan)
-        print("Built both ZIPs. Test these exact files before sign-off.", plan.folder)
+        print(f"Built {len(plan.archives)} ZIPs. Test these exact files before sign-off.", plan.folder)
         return 0
     if cmd == "verify":
         verify(plan)

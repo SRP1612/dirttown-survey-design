@@ -323,8 +323,15 @@ def check_keys_settings(rep: Report) -> None:
     defaults = {s["name"]: str(s.get("default", "")) for s in settings}
     src = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in (REPO / "mod" / "src").glob("*.*"))
     key_names = set(re.findall(r'Key(?:Pressed|Held)\(MOD,\s*"([^"]+)"', src)) | set(re.findall(r'KeyName\(MOD,\s*"([^"]+)"', src))
+    # Remappable shortcuts now go through wrappers and the map's key card.
+    key_names.update(re.findall(r'(?:ShortcutPressed|CurrentKey)\(\s*"([^"]+)"', src))
+    key_specs = re.search(r'KeySpec\s+kKeySpecs\[\]\s*=\s*\{(.*?)\n\};', src, re.S)
+    if key_specs:
+        key_names.update(re.findall(r'\{\s*"[^"]*",\s*"([^"]+)"', key_specs[1]))
     read_names = set(re.findall(r'Setting(?:Str|Num|Int|Bool|Double)?\(\s*"([^"]+)"', src))
     read_names |= set(re.findall(r'ml->Setting\(MOD,\s*"([^"]+)"', src))
+    # Only the angle is a current setting. The second argument reads pre-1.0 INIs.
+    read_names.update(re.findall(r'BankSettingPct\(\s*"([^"]+)"', src))
     for n in sorted((key_names | read_names) - set(defaults)):
         fail(items, f"the code reads setting '{n}', which mod/mod.toml does not declare")
     for n in sorted(set(defaults) - key_names - read_names):
@@ -576,14 +583,21 @@ def check_testing(rep: Report, version: str) -> list[str]:
 MZ = "mods/survey_design/"  # the mod's folder inside the release zip
 
 
-def check_dist(rep: Report, version: str) -> None:
+def check_dist(rep: Report, version: str, dist: Path | None = None) -> None:
     items = rep.section("Release zips (dist/)")
-    z = REPO / "dist" / f"survey_design-{version}.zip"
-    tz = REPO / "dist" / f"survey_design-tools-{version}.zip"
-    for p in (z, tz):
-        if not p.exists():
-            fail(items, f"{p.relative_to(REPO)} missing: run mod\\build.bat then package.bat")
-    if not z.exists():
+    import release_archives
+    dist = dist or REPO / "dist"
+    paths = {key: dist / name for key, name in policy.archive_names(version).items()}
+    z, tz = paths["plugin"], paths["tools"]
+    for edition, p in paths.items():
+        if not p.is_file():
+            fail(items, f"{p.name} missing: run release.bat build")
+        elif edition in release_archives.INSTALLERS:
+            try:
+                release_archives.check_installer(p, edition, version)
+            except (SystemExit, ValueError, OSError, zipfile.BadZipFile) as e:
+                fail(items, f"{edition}: {e}")
+    if not z.is_file():
         return
     with zipfile.ZipFile(z) as zf:
         names = set(zf.namelist())

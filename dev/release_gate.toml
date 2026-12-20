@@ -49,7 +49,7 @@ what = "Nexus images tab, main image and header (docs/images/hero_main.jpg, head
 
 [[review]]
 id   = "github-release"
-what = "Review the GitHub draft against CHANGELOG and both ZIP names before publication."
+what = "Review the GitHub draft against CHANGELOG and all four ZIP names before publication."
 
 # ---------------------------------------------------------------------------------------------------------------
 # Pictures. Every image in docs/images needs an entry.
@@ -60,6 +60,60 @@ what = "Review the GitHub draft against CHANGELOG and both ZIP names before publ
 # A picture counts as checked from the version in mod.toml when it was last committed, or from the last sign-off
 # where it was ticked. Re-capturing it (and committing) or ticking it clears the flag.
 # ---------------------------------------------------------------------------------------------------------------
+[[image]]
+file  = "docs/images/site_pads.jpg"
+shows = ["S&D points", "pad", "freeform"]
+build = "8bc760ee0dcf"
+size  = "1600x900"
+
+[[image]]
+file  = "docs/images/site_roads.jpg"
+shows = ["S&D points", "road", "join pad"]
+build = "8bc760ee0dcf"
+size  = "1600x900"
+
+[[image]]
+file  = "docs/images/site_balance.jpg"
+shows = ["S&D points", "Cut/fill", "contours"]
+build = "8bc760ee0dcf"
+size  = "2544x1216"
+
+[[image]]
+file  = "docs/images/stake_profile.jpg"
+shows = ["Game stakes", "Profile", "Cut/fill"]
+build = "8bc760ee0dcf"
+size  = "2544x1216"
+
+[[image]]
+file  = "docs/images/dozer_cut.jpg"
+shows = ["dozer", "world overlay", "cut"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+
+[[image]]
+file  = "docs/images/excavator_fill.jpg"
+shows = ["excavator", "world overlay", "fill"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+
+[[image]]
+file  = "docs/images/blade_edge.jpg"
+shows = ["K11", "blade", "world overlay"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+
+[[image]]
+file  = "docs/images/grade_pass.jpg"
+shows = ["survey slip", "ON GRADE", "world overlay"]
+build = "8bc760ee0dcf"
+size  = "2280x1140"
+
+[[image]]
+file  = "docs/images/loop_bank.jpg"
+shows = ["loop", "bank diagram", "banking"]
+build = "8bc760ee0dcf"
+size  = "2544x1216"
+
 [[image]]
 file  = "docs/images/sd_tip_out.jpg"
 shows = ["TIP OUT","ON GRADE","blade","tracking","survey slip"]

@@ -1,12 +1,16 @@
 Survey and Design standalone preview
 Dirt Town public 0.2.0, build 8bc760ee0dcf (Steam 27535554)
 
-Use Dirt Town Mod Loader, its plugins, file overrides or the F10 spawner?
-Check support first. Stock Loader 4.0.6 skips native plugins on this build.
-Only one version.dll can occupy the game folder. Never overwrite one.
+Choose one edition
+Both include every S&D tool, Game stakes and experimental S&D points.
+Choose Standalone for S&D alone or with Steam Workshop mods. It cannot
+run Mod Loader plugins. Choose Complete if another mod requires Dirt Town
+Mod Loader. Complete includes the loader for compatible plugins.
+Both use version.dll. Never overwrite it or add the separate S&D plugin.
+Stock Loader 4.0.6 skips native plugins on this build.
 
 Run without Mod Loader
-1. Close the game and back up your save.
+1. Close the game and back up your save and mod files together.
 2. Extract the ZIP into the game folder beside dirttown.exe. Keep the
    standalone subfolder intact, outside mods.
 3. Open that subfolder and double-click Install.cmd. Keep the subfolder.
@@ -15,11 +19,17 @@ Run without Mod Loader
    active" in survey_design.log beside dirttown.exe. At a site try Ctrl+M
    for the map and Ctrl+K for the key card.
 
+Old saves
+Test a copy first. Back up your save, old mod, mod_configs and any custom
+output folder together. Dirt Town can autosave stake edits. Restoring just
+the game save can leave a newer S&D project on older terrain.
+
 First steps on foot
 Close the map and stow Grade Sticks. They always edit wooden game stakes.
-For a separate solo layout, use Ctrl+F6 to select S&D points on the slip.
-Hold R for the radial menu. See the first page of the guide for a short
-road exercise, or open KEYS.txt for the controls.
+Choose Game stakes for Hold Grade and multiplayer. S&D points is experimental
+and solo only. It starts blank and saves separately. Ctrl+F6 switches layouts
+without copying points. Hold R for the radial menu. See the guide's quick
+start for a short road exercise, or open KEYS.txt for the controls.
 
 This preview shares mod_configs\survey_design.ini and S&D data with the
 plugin. Dirt Town still loads its own Workshop mods. Standalone does not
@@ -40,7 +50,7 @@ To update, switch to Mod Loader or uninstall
 Close the game and run Disable.cmd in the original standalone subfolder.
 It moves only a byte-for-byte match for this package into that subfolder.
 You can then remove the subfolder. Your settings and surveys stay in place.
-For Mod Loader, install veilednet's loader and keep one S&D plugin in mods.
+For the separate S&D plugin, check native plugin support on this build.
 For a standalone update, disable the old build before extracting the new ZIP.
 
 Based in part on Dirt Town Mod Loader by veilednet, MIT license.

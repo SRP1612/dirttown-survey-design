@@ -97,7 +97,7 @@ and the Notes section of `dev/signoff/<version>.md`.
 | `testing/` | Two operator prompts, manual checks, capture list, regression cases and findings summary |
 | `documentation/` | Affected pages and pictures to inspect or replace |
 | `publishing/` | GitHub notes, Discord draft and, when targeted, Nexus files, changelog and page copy |
-| `SHA256SUMS` | Local checksums once both packages exist |
+| `SHA256SUMS` | Local checksums once all four packages exist |
 | `release-report.md` | Last preflight or full gate results |
 | `verified.md`, `discord-receipt.txt` | Local post-release evidence. Keep these across retries. |
 
@@ -145,34 +145,52 @@ verified capture. Keep private data, raw dumps and unreviewed images out of publ
 
 ## Build and approve
 
-1. Commit the candidate sources. Run `release.bat build` to build the DLL, regenerate the HTML
-   and PDF guide and package both ZIPs without installation. It invokes `mod\build.bat` and
-   `package.bat`. Check the generated guide into Git. Test the packaged ZIP on a copy.
+1. Commit the candidate sources. Run `release.bat build` to compile the plugin and Standalone
+   with `mod\build.bat both`, run `standalone_smoke.bat`, then build and smoke-test Complete.
+   `package.bat` regenerates the HTML and PDF guide and stages all four ZIPs without installing.
+   Check the generated HTML into Git. Test the editions separately on disposable copies.
+
+   | Download | File in `dist\` | Nexus |
+   |---|---|---|
+   | Standalone | `survey_design-standalone-<version>.zip` | Main, manual install |
+   | Complete | `survey_design-complete-<version>.zip` | Main, manual install, updates the page version |
+   | Plugin only | `survey_design-<version>.zip` | Optional, requires a compatible loader |
+   | Civil 3D tools | `survey_design-tools-<version>.zip` | Optional |
+
+   The two installers each contain a single versioned folder with a payload, Install.cmd,
+   Disable.cmd and documentation. Never combine the two or include a loose version.dll.
+   Keep preview archives separate. Review the checksums for the whole set.
 2. Run `release.bat preview` to regenerate publication text. Review the exact Discord draft,
-   links, game and loader requirements and both ZIP names. For Nexus, use
+   links, game and loader requirements and all four ZIP names. For Nexus, use
    `python -I dev\nexus.py diff` for a read-only comparison. The API cannot upload images.
 3. Run `release.bat check`. This executes Python and native tests, package checks, documentation
    checks and release-specific sign-off. BLOCKED needs corrections. REVIEW REQUIRED needs
    recorded evidence, review or owner exceptions. A partial run cannot approve publication.
-   A changed ZIP pair gets a fresh archive review. Recheck impacted cases after any change.
-4. Commit the completed sign-off with both archive hashes, reviewed test record and all remaining
+   A changed ZIP set gets a fresh archive review. Recheck impacted cases after any change.
+4. Commit the completed sign-off with all four archive hashes, reviewed test record and all remaining
    release changes on main. Preserve the exact ZIPs privately. Repeat check until READY.
 
 ## Publish, verify and announce
 
 - `release.bat publish` runs the full gate, confirms, enables the pre-push hook, pushes main
-  and the annotated tag together, publishes GitHub and compares both downloads with the reviewed
+  and the annotated tag together, publishes GitHub and compares all four downloads with the reviewed
   files. Use the same command after interruption. Existing tags and releases must match.
   Never replace published bytes. Cut a new version for corrections.
 - For targeted Nexus releases it previews the upload and asks separately. Keep the API key in
   `NEXUSMODS_API_KEY` or `%USERPROFILE%\.nexusmods_api_key`. Use `python -I dev\nexus.py files`
-  to check the file IDs. If the API is unavailable, use `release.bat publish --github-only`
+  to check the file IDs. For 1.0.0.0, `create_for` allows the first upload of each installer
+  under its exact stable name. Expect two new main files and two updates in the initial dry run.
+  On retry, check live files first. Matching edition names reuse their IDs. An inactive or
+  ambiguous match stops the upload. If creation is unavailable, add the missing files manually
+  with those exact names and reviewed bytes before resuming. After verification replace each
+  `create_for` with the actual `file_id` alongside the `last_release` update. Leave staging3 separate.
+  If the API is unavailable, use `release.bat publish --github-only`
   and upload the same ZIPs, cumulative notes, descriptions and reviewed images manually.
   This defers Nexus verification. On intermediate builds Nexus is skipped automatically.
   `--yes` approves the targeted publication writes. Legacy bare `--github-only` and `--yes`
   also invoke publication. Neither sends Discord.
 - Run `release.bat verify` from the clean tag. It checks GitHub again. After Nexus scanning,
-  download both files and compare their SHA-256 values with the displayed values before
+  download all four files and compare their SHA-256 values with the displayed values before
   confirming. Check links, description, gallery and optional files. Verification writes a local record.
 - `release.bat discord` previews the message. Copy it manually into the intended channel or
   set `SURVEY_DESIGN_DISCORD_WEBHOOK` outside the repo and run `release.bat discord --send`.

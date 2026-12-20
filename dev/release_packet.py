@@ -9,6 +9,7 @@ import release_skydive as skydive
 
 GITHUB = "https://github.com/SRP1612/dirttown-survey-design"
 GUIDE = "https://srp1612.github.io/dirttown-survey-design/GUIDE.html"
+DUMP_UPLOAD = "https://www.dropbox.com/request/gxbbn5achicwwceaolnk"
 MODES = {
     "playtest": "Run the listed checks in order. Reuse verified setups and prioritize missing evidence.",
     "bughunt": "Explore boundaries, cancellation halfway through a tool, switching selection, repeated input, "
@@ -88,7 +89,7 @@ and exploratory findings separate. Report session IDs even when no defects are f
 """
     instructions = f"""# Survey and Design {plan.version} | {plan.kind} | {mode}
 
-Target Dirt Town {cfg['game_version']} build {cfg['game_build']}, loader {cfg['loader']}.
+Target Dirt Town {cfg['game_version']} build {cfg['game_build']}, record edition and loader if present.
 Source {build}. Confirm the running build first. A dirty build needs a separate record of changes.
 
 {MODES[mode]}
@@ -145,7 +146,7 @@ Investigate likely source locations separately from confirmed observations. Do n
 """ + gate.read("dev/PLAYTEST.md").split("## First run", 1)[-1]
     folder = plan.folder / "testing"
     target = (f"Survey and Design {plan.version} | {mode} | {build}\n"
-              f"Dirt Town {cfg['game_version']} build {cfg['game_build']}, target loader {cfg['loader']}.")
+              f"Dirt Town {cfg['game_version']} build {cfg['game_build']}, record edition (Standalone, Complete or plugin) and loader if present.")
     skydive.write(folder / "short", skydive.messages(
         target, MODES[mode], auto, tour=playbook if full else "", launch=bool(launch)))
     save(folder, "skydive-prompt.md",
@@ -167,7 +168,8 @@ def discord(plan, cfg, notes):
     title = f"**Survey and Design {plan.version} · {label}**"
     if plan.nexus_base:
         title += f"\nHighlights since Nexus {plan.nexus_base}"
-    footer = f"Dirt Town {cfg['game_version']} ({cfg['game_build']}) · Mod Loader {cfg['loader']}\n"
+    footer = (f"Dirt Town {cfg['game_version']} ({cfg['game_build']}) · "
+              "Neither Standalone nor Complete needs a separate S&D plugin.\n")
     if plan.nexus_base:
         footer += "Nexus <https://www.nexusmods.com/dirttown/mods/397>\n"
     footer += f"Downloads and notes <{GITHUB}/releases/tag/v{plan.version}>"
@@ -175,7 +177,8 @@ def discord(plan, cfg, notes):
         footer += f"\nGuide <{GUIDE}>"
     if plan.kind == "major":
         footer += "\nBack up your saves and settings before upgrading. Review the new controls in the guide."
-    footer += "\nFor bug reports, include your build, steps and what you saw."
+    footer += "\nFor bug reports, include your edition, build, steps and what you saw."
+    footer += f"\nReview and privately share an F8 dump (optional) <{GUIDE}#103-f8-debug-dumps-and-bug-reporting>"
     lines = [line for line in notes.splitlines() if line.startswith(("- ", "* "))]
     selected = []
     for line in lines[:{"major": 7, "minor": 5, "patch": 3, "hotfix": 2}[plan.kind]]:
@@ -191,7 +194,29 @@ def publishing(plan, cfg=None):
     log = gate.read("CHANGELOG.md")
     body = policy.notes(log, plan.version)
     folder = plan.folder / "publishing"
-    save(folder, "github-release.md", body)
+    names = policy.archive_names(plan.version)
+    downloads = f"""## Downloads
+
+Dirt Town {cfg['game_version']} public build `{cfg['game_build']}`. Back up your save and mod data.
+
+**Install one edition.** Both include every S&D tool, Game stakes and experimental S&D points. Neither needs a separate loader or S&D plugin.
+
+- **Standalone** · `{names['standalone']}` for S&D alone or with Steam Workshop mods. It can’t run Mod Loader plugins.
+- **Complete** · `{names['complete']}` if another mod needs Dirt Town Mod Loader. Includes a fork of Mod Loader {cfg['loader']} for compatible plugins.
+
+[Install or switch editions]({GUIDE}#install-steps)
+
+### Optional downloads
+
+- **Plugin only** · `{names['plugin']}` requires a compatible loader. Stock {cfg['loader']} skips native plugins on this build.
+- **Optional Civil 3D tools** · `{names['tools']}`
+
+## Report a problem
+
+Press **F8** when it happens, then **Esc > OPEN DUMPS FOLDER**. [Review the ZIP]({GUIDE}#103-f8-debug-dumps-and-bug-reporting) for account details, screenshots and logs. [Send it privately to Stickypow via Dropbox (optional)]({DUMP_UPLOAD}).
+
+[Open an issue]({GITHUB}/issues) with your edition, steps and dump date and time. Keep the ZIP and full filename out of public posts."""
+    save(folder, "github-release.md", body + "\n\n" + downloads)
     if plan.nexus_base:
         import nexus
         nc = nexus.load_cfg()
@@ -199,8 +224,9 @@ def publishing(plan, cfg=None):
         save(folder, "nexus-changelog.txt", nexus.plain_notes(body))
         description, summary = nexus.page_text(nc, plan.version)
         save(folder, "nexus-description.bbcode", description)
-        details = [f"{f['category']} · {nexus.render(f['zip'], nexus.values(plan.version))}\n"
-                   + nexus.render(f["description"], nexus.values(plan.version)) for f in nc["file"]]
+        vals = nexus.values(plan.version)
+        details = [f"{f['category']} · {nexus.render(f['name'], vals)} · {nexus.render(f['zip'], vals)}\n"
+                   + nexus.render(f["description"], vals) for f in nc["file"]]
         save(folder, "nexus-files.txt", "\n\n".join(([summary] if summary else []) + details))
     else:
         for name in ("nexus-changelog.txt", "nexus-description.bbcode", "nexus-files.txt"):
@@ -231,6 +257,9 @@ def generate(plan, mode="playtest", feature=None, testing_only=False):
 
 Source {build}. Review the diff from v{plan.previous} against dev/TESTING.md before freezing scope.
 {launch_section}
+## Downloads
+{bullets([p.name for p in plan.archives])}
+
 ## Reviews
 {bullets([v for _, v in plan.reviews()])}
 
