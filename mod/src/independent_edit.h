@@ -228,14 +228,27 @@ struct Editor {
         } else {
             after = project;
             if (!Change(after,view,e,next,opt,error)) return false;
+            // Compare the complete persisted project, including stable IDs and
+            // counters. An unchanged edit must not consume history or redo.
+            const auto beforeText = Encode(project);
+            if (!beforeText.empty() && beforeText == Encode(after)) {
+                error = "No change.";
+                return false;
+            }
         }
         for (const auto& link : after.forks) {
             junction::Fork fit;
-            if (!FitFork(after,link,opt,&fit,&error)) return false;
+            if (!FitFork(after,link,opt,&fit,&error)) {
+                if (back || forward) error += ". Restore the previous road settings and retry";
+                return false;
+            }
         }
         for (const auto& link : after.pads) {
             junction::PadTransition fit;
-            if (!FitPad(after,link,opt,&fit,&error)) return false;
+            if (!FitPad(after,link,opt,&fit,&error)) {
+                if (back || forward) error += ". Restore the previous road settings and retry";
+                return false;
+            }
         }
         if (!save(after,error)) return false;
         if (back || forward) src.pop_back(); else redo.clear();

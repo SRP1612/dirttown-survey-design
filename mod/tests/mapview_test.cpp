@@ -2025,6 +2025,11 @@ static void TestPenRoad() {
     CHECK(pen.draft.size() == 2 && Near(pen.draft.back().z, 8));
     pi.click = false; update(); update();
     CHECK(!pen.ok && Near(pen.place.z, 8.11) && AtDraftTip(pen));
+    // With ME active the idle player moves by fractions of a millimetre.
+    // The pointer has not left the accepted snap.
+    pi.cx += 0.00000016; pi.cz -= 0.00000044; update();
+    CHECK(AtDraftTip(pen) && !pen.ok && pen.draft.size() == 2);
+    pi.cx = 15.5; pi.cz = 8.11;
     pi.cz += 0.18; update();
     CHECK(!pen.ok && !AtDraftTip(pen));
     pi.click = true; update();
@@ -3133,6 +3138,69 @@ static void TestForkEditor() {
     CHECK(apply(E{E::ClearAll}) && ed.project.forks.empty());
 }
 
+static void TestIndependentNoOpHistory() {
+    using E = mapview::MapEvent;
+    independent::Editor ed;
+    auto& road = ed.project.Create(0,false);
+    road.pts = {{0,0,10,0,1},{10,0,10,0,2}};
+    ed.project.nextId = 3;
+    independent::Options opt;
+    independent::Ref selected{0,2};
+    std::string error;
+    int saves = 0;
+    auto apply = [&](const E& event) {
+        return ed.Apply(independent::Design(ed.project),event,selected,opt,20,
+                        [&](const independent::Project&, std::string&) { ++saves; return true; },error);
+    };
+    E raise{E::Heights}; raise.refs = {{0,1}}; raise.y = 1;
+    CHECK(apply(raise) && apply(E{E::Undo}));
+    const auto before = independent::Encode(ed.project);
+    const auto oldSelection = selected;
+    const auto undoCount = ed.undo.size(), redoCount = ed.redo.size();
+    const auto oldSaves = saves;
+    E level{E::Level}; level.refs = {{0,1},{0,2}}; level.y = 10;
+    CHECK(!apply(level) && error.find("No change") != std::string::npos);
+    E ground{E::ToGround}; ground.refs = level.refs; ground.ys = {10,10};
+    CHECK(!apply(ground));
+    E move{E::MoveAll}; move.x = move.z = 0;
+    CHECK(!apply(move));
+    E rename{E::NameColour}; rename.area = 0; rename.elementId = 1; rename.name = "";
+    CHECK(!apply(rename));
+    CHECK(independent::Encode(ed.project) == before && selected == oldSelection);
+    CHECK(ed.undo.size() == undoCount && ed.redo.size() == redoCount && saves == oldSaves);
+    CHECK(apply(E{E::Redo}) && ed.project.features[0].pts[0].y == 11);
+    CHECK(ed.project.features[0].pts[0].id == 1 && ed.project.nextId == 3);
+    CHECK(apply(E{E::Undo}));
+    raise.y = 2;
+    CHECK(apply(raise) && ed.redo.empty() && ed.project.features[0].pts[0].y == 12);
+}
+
+static void TestIndependentHistoryRefitHint() {
+    using E = mapview::MapEvent;
+    independent::Editor ed;
+    ed.project.Create(0,false).pts = {{-40,0,10,0,1},{0,0,10,0,2},{40,0,10,0,3}};
+    ed.project.Create(1,false).pts = {{0,0,10,0,4},{0,8,10,0,5}};
+    ed.project.nextId = 6;
+    ed.project.forks.push_back({2,4,0,0,.25});
+    independent::Options opt;
+    independent::Ref selected{1,4};
+    std::string error;
+    int saves = 0;
+    auto apply = [&](const E& event) {
+        return ed.Apply(independent::Design(ed.project),event,selected,opt,20,
+                        [&](const independent::Project&, std::string&) { ++saves; return true; },error);
+    };
+    E detach{E::DetachFork}; detach.refs = {{1,4}};
+    CHECK(apply(detach));
+    const auto before = independent::Encode(ed.project);
+    opt.width = 20;
+    CHECK(!apply(E{E::Undo}) && error.find("road settings") != std::string::npos);
+    CHECK(ed.undo.size() == 1 && ed.redo.empty() && saves == 1 && selected == (independent::Ref{1,4}));
+    CHECK(independent::Encode(ed.project) == before);
+    opt.width = 6;
+    CHECK(apply(E{E::Undo}) && ed.project.forks.size() == 1);
+}
+
 static void TestIndependentEditor() {
     using E = mapview::MapEvent;
     independent::Editor editor;
@@ -3261,6 +3329,8 @@ int main() {
     TestRadialLayout();
     TestPadTransitionEditor();
     TestForkEditor();
+    TestIndependentNoOpHistory();
+    TestIndependentHistoryRefitHint();
     TestIndependentEditor();
     TestBranchEdges();
     TestGroundLines();

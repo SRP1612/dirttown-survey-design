@@ -102,6 +102,21 @@ static int TestRoadGrade(const std::string& scratch) {
     REQUIRE(refresh() && valid(0, false) && !valid(0, true));
     g_loops.on[0] = false; g_loops.ids[0].clear();
     REQUIRE(refresh() && valid(0, false) && valid(0, true));
+    // Keep the live signature between reads. The last ID in a road and the
+    // first unlinked ID can trade places without changing the flat ID list.
+    const auto linked = path;
+    auto unlinked = path;
+    unlinked.chains[0].ids.pop_back();
+    unlinked.unlinked.push_back(6);
+    path = unlinked;
+    REQUIRE(refresh() && g_design.f.size() == 3 && g_design.f[1].unlinked);
+    ChangeRoadPath(0, linked, "Re-enable stick auto-snap");
+    REQUIRE(LiveSticks(&g_design, &g_liveSig) && g_design.f.size() == 2 && g_design.f[0].pts.size() == 6);
+    Undo();
+    REQUIRE(path == unlinked && g_design.f.size() == 3 && g_design.f[0].pts.size() == 5);
+    REQUIRE(g_design.f[1].unlinked && g_design.f[1].pts[0].id == 6 && valid(0, false));
+    Redo();
+    REQUIRE(path == linked && g_design.f.size() == 2 && g_design.f[0].pts.size() == 6 && restored());
     path = {}; REQUIRE(refresh() && valid(0, false) && valid(0, true)); // single automatic road
     REQUIRE(restored());
     g_undo.Clear(); g_redo.Clear(); g_roadPaths = {}; g_live = false; g_liveSig = g_areas = 0; g_design = {};
@@ -111,7 +126,7 @@ static int TestRoadGrade(const std::string& scratch) {
 // Minimal live-stick edit fake: split still goes through the real mutation,
 // preflight, undo and redo paths, but its storage is private to this fixture.
 static Area* splitAreas = nullptr;
-static int splitCalls = 0;
+static int splitCalls = 0, refusePullAt = 0;
 static int splitRefuseDestinationAt = 0, splitDestinationPlants = 0;
 static bool splitRefuseSource = false;
 static int splitRefuseSourceAt = 0, splitSourcePlants = 0;
@@ -122,6 +137,7 @@ static bool FixtureSplitEdit(void*, const void* raw) {
     auto* data = reinterpret_cast<stake::Stick*>(a.b);
     const size_t count = (a.e-a.b)/sizeof(stake::Stick);
     if (op.kind == gfn::kPull) {
+        if (splitCalls == refusePullAt) return false;
         size_t i = 0; while (i < count && data[i].id != op.id) ++i;
         if (i == count) return false;
         memmove(data+i, data+i+1, (count-i-1)*sizeof(stake::Stick)); a.e -= sizeof(stake::Stick); return true;
@@ -130,10 +146,116 @@ static bool FixtureSplitEdit(void*, const void* raw) {
         if (op.area == 1 && ++splitDestinationPlants == splitRefuseDestinationAt) return false;
         if (op.area == 0 && (splitRefuseSource || ++splitSourcePlants == splitRefuseSourceAt)) return false;
         if (a.e + sizeof(stake::Stick) > a.c) return false;
+        // The game checks every colour at plant time, including those whose
+        // sticks will be pulled later in an incorrectly ordered import.
+        const double gap = MinGap();
+        for (int i = 0; i < 8; ++i) {
+            const auto& area = splitAreas[i];
+            const auto* sticks = reinterpret_cast<const stake::Stick*>(area.b);
+            for (size_t j = 0; j < (area.e-area.b)/sizeof(*sticks); ++j)
+                if (std::hypot(sticks[j].x-op.x, sticks[j].z-op.z) < gap) return false;
+        }
         data[count] = {op.x,op.z,op.y,op.y,0,a.next++}; a.e += sizeof(stake::Stick); return true;
     }
     if (op.kind == gfn::kMode) { a.mode = op.road; return true; }
     return false;
+}
+static int TestImportSafety() {
+    alignas(8) unsigned char bytes[0x500]{};
+    auto* areas = reinterpret_cast<Area*>(bytes);
+    const float step = .02f, gap = .5f;
+    memcpy(bytes+0x42c, &step, sizeof step);
+    memcpy(bytes+0x448, &gap, sizeof gap);
+    stake::Stick pool[8][16]{};
+    for (int a=0; a<8; ++a) areas[a] = {1,1,uintptr_t(pool[a]),uintptr_t(pool[a]),uintptr_t(pool[a]+16)};
+    for (int a=0; a<2; ++a) {
+        for (int i=0; i<3; ++i) pool[a][i] = {float(a*30+i*5),float(i==1),10,10,0,uint32_t(i+1)};
+        areas[a].e = uintptr_t(pool[a]+3); areas[a].next = 4;
+    }
+    areas[1].mode = 0;
+    pool[2][0] = {50,0,10,10,0,1}; areas[2].e = uintptr_t(pool[2]+1); areas[2].next = 2;
+    const auto original = std::to_array(pool[2]);
+    const Area untouched = areas[2];
+    auto sameThird = [&]() { return !memcmp(&untouched, &areas[2], sizeof(Area)) && !memcmp(original.data(), pool[2], sizeof(pool[2])); };
+    splitAreas = areas; splitCalls = splitRefuseDestinationAt = splitRefuseSourceAt = 0; splitRefuseSource = false;
+    g_areas = uintptr_t(areas); g_live = true; gfn::g_edit = FixtureSplitEdit;
+    g_undo.Clear(); g_redo.Clear(); g_loops = {}; g_roadPaths = {}; g_roadWidths.clear();
+    g_lockedColours = 1u << 2; // a locked colour outside the file stays in the gap check
+    roadpath::SeedFromOrder(g_roadPaths.col[0], {3,2,1});
+    auto refresh = [&]() { g_liveSig = 0; return LiveSticks(&g_design, &g_liveSig); };
+    REQUIRE(refresh());
+    // Exchange a road and pad. Both colours use the same original IDs and
+    // every requested position is initially occupied by the other colour.
+    stake::Share incoming;
+    for (int i=0; i<3; ++i) for (int a=0; a<2; ++a) {
+        const auto& s = pool[1-a][i];
+        incoming.sticks.push_back({a, a==1, s.x, s.z, 12});
+    }
+    incoming.manualPath[1] = true;
+    incoming.chains.push_back({1,false,-1,-1,false,false,{1,2,0}});
+    std::string error;
+    REQUIRE(stake::ReadShare(stake::ShareText(incoming), &g_imp, &error));
+    auto layout = [&](bool swapped) {
+        if (!refresh() || !sameThird() || StickCount(0)!=3 || StickCount(1)!=3) return false;
+        for (int a=0; a<2; ++a) {
+            const int src = swapped ? 1-a : a;
+            if (areas[a].mode != uint32_t(src==0)) return false;
+            for (int i=0; i<3; ++i) {
+                const auto& s = pool[a][i];
+                if (s.x!=src*30+i*5 || s.z!=float(i==1) || s.mark!=(swapped ? 12 : 10)) return false;
+            }
+        }
+        const int a = swapped ? 1 : 0;
+        const auto& path = g_roadPaths.col[a];
+        return !g_roadPaths.col[1-a].manual && path.manual && path.chains.size()==1 &&
+            path.chains[0].ids == std::vector<uint32_t>{pool[a][swapped?1:2].id, pool[a][swapped?2:1].id, pool[a][0].id};
+    };
+    REQUIRE(layout(false));
+    StartImport(); REQUIRE(g_importBusy); StepImport();
+    REQUIRE(!g_importBusy && g_impPulled==6 && g_impSkipped[0]==0 && g_impSkipped[1]==0 && layout(true));
+    REQUIRE(g_undo.Size()==1); Undo(); REQUIRE(layout(false));
+    Redo(); REQUIRE(layout(true)); Undo(); REQUIRE(layout(false));
+    // Failure before the first removal must preserve both history stacks,
+    // old path, modes and sticks. A live read failure is not an empty site.
+    splitCalls = 0; areas[7].mode = 2; StartImport(); areas[7].mode = 1;
+    REQUIRE(!g_importBusy && !splitCalls && g_impOps.empty() && g_undo.Empty() && g_redo.Size()==1 && layout(false));
+    g_clearBusy = true; StartImport(); g_clearBusy = false;
+    REQUIRE(!g_importBusy && !splitCalls && g_undo.Empty() && g_redo.Size()==1 && layout(false));
+    refusePullAt = 1; StartImport(); REQUIRE(g_importBusy); StepImport(); refusePullAt = 0;
+    REQUIRE(!g_importBusy && splitCalls==1 && g_undo.Empty() && g_redo.Size()==1 && layout(false));
+    // Stop at a refused pull after the first colour was cleared. Do not
+    // start planting or change the second colour. The removals are undoable.
+    const auto second = std::to_array(pool[1]);
+    splitCalls = 0; refusePullAt = 4; StartImport(); REQUIRE(g_importBusy); StepImport(); refusePullAt = 0;
+    REQUIRE(!g_importBusy && splitCalls==4 && !StickCount(0) && g_impPulled==3 && g_undo.Size()==1 && sameThird());
+    REQUIRE(!memcmp(second.data(),pool[1],sizeof(pool[1])) && !g_roadPaths.col[1].manual && refresh());
+    Undo(); REQUIRE(layout(false));
+    // Every candidate is blocked by the untouched colour. Do not discard
+    // a whole road to import nothing. Refuse before touching either colour.
+    splitCalls = 0;
+    g_imp = {}; g_imp.sticks = {{0,true,50.25,0,10},{1,false,30,0,10},{0,true,50,0,10}};
+    StartImport();
+    REQUIRE(!g_importBusy && !splitCalls && g_impOps.empty() && g_undo.Empty() && g_redo.Size()==1 && layout(false));
+    // A partial import is supported. A point exactly at the live gap can
+    // plant, its blocked neighbour is skipped, and undo restores the road.
+    g_imp.sticks = {{0,true,50.25,0,10},{0,true,50.5,0,10}};
+    StartImport(); REQUIRE(g_importBusy); StepImport();
+    REQUIRE(!g_importBusy && refresh() && g_impSkipped[0]==1 && StickCount(0)==1 && pool[0][0].x==50.5f && sameThird());
+    Undo(); REQUIRE(layout(false));
+    // The float distance rounds to the native threshold. Do not impose a
+    // stricter double-precision refusal before the game checks the plant.
+    g_imp.sticks = {{0,true,50.001,0.499999,10}};
+    StartImport(); REQUIRE(g_importBusy); StepImport();
+    REQUIRE(!g_importBusy && refresh() && !g_impSkipped[0] && StickCount(0)==1 && sameThird());
+    Undo(); REQUIRE(layout(false));
+    const float smaller = .25f; memcpy(bytes+0x448, &smaller, sizeof smaller);
+    g_imp.sticks = {{0,true,50.25,0,10}};
+    StartImport(); REQUIRE(g_importBusy); StepImport();
+    REQUIRE(!g_importBusy && refresh() && !g_impSkipped[0] && StickCount(0)==1 && pool[0][0].x==50.25f && sameThird());
+    Undo(); REQUIRE(layout(false));
+    g_lockedColours = 0; g_imp = {}; gfn::g_edit = nullptr; splitAreas = nullptr;
+    g_undo.Clear(); g_redo.Clear(); g_loops = {}; g_roadPaths = {}; g_live = false; g_liveSig = g_areas = 0; g_design = {};
+    return 0;
 }
 static int TestSplitSafety(const std::string& scratch) {
     const std::string oldFile = g_radiiFile; g_radiiFile = scratch + "\\split-safety-fixture.txt";
@@ -414,6 +536,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     REQUIRE(TestRoadGrade(fixtureRoot) == 0);
     REQUIRE(TestSplitSafety(fixtureRoot) == 0);
+    REQUIRE(TestImportSafety() == 0);
     Area areas[8]{};
     for (auto& a : areas) a.next = 1;
     stake::Stick sticks[] = {{0,0,0,0,0,1}, {1,0,3,3,0,2}, {2,0,6,6,0,3}, {3,0,3,3,0,4}};

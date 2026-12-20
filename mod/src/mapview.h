@@ -2354,7 +2354,10 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     Pen& pen = st.pen;
     pen.cands.clear(); pen.picked = -1; pen.place = Placement(); pen.ok = false; pen.why.clear(); pen.preview.clear();
     pen.havePadTarget = false; pen.haveBuilt = false; pen.built = Built(); pen.cursor = pi.cursor;
-    if (!pi.cursor || pi.cx != pen.clickX || pi.cz != pen.clickZ || pi.click || pi.tab || pi.back || pi.esc ||
+    // ME follows tiny changes in the idle player's coordinates. Ignore that
+    // drift only for the hint. Every actual click still runs spacing checks.
+    if (!pi.cursor || std::abs(pi.cx - pen.clickX) > kPointTolerance ||
+        std::abs(pi.cz - pen.clickZ) > kPointTolerance || pi.click || pi.tab || pi.back || pi.esc ||
         pi.enter || pi.mclick || pen.reqBack || pen.reqReverse || pen.reqFinish || pen.reqLevel || pen.reqOffset)
         pen.atClick = false;
     if (pen.kind == 0) { pen.draft.clear(); return; }
@@ -5922,7 +5925,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 break;
                             }
                             widthControl("WHOLE ROAD WIDTH (m)", roadWidth, 0);
-                            if (!std::isfinite(roadWidth)) {
+                            // A split can leave a single overridden leg. Its displayed
+                            // width need not be the width of the next extension.
+                            if (!std::isfinite(roadWidth) || roadWidth != defaultWidth) {
                                 snprintf(v, sizeof v, "New legs: %g m", defaultWidth);
                                 Dim(v);
                             }

@@ -1389,9 +1389,16 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
         if (dropped) SaveLoops();
         if (rpDropped) SaveRoadPaths();
     }
+    // Include list boundaries. Unlinking the last point of a manual chain
+    // can leave the exact same flattened IDs while changing the route.
+    auto mixIds = [&](const std::vector<uint32_t>& ids) {
+        const uint32_t count = uint32_t(ids.size());
+        mix(&count, sizeof count);
+        mix(ids.data(), ids.size() * sizeof(uint32_t));
+    };
     for (int i = 0; i < 8; i++) {                             // loop roads (loop.h) & manual road paths (roadpath.h)
         const uint8_t on = g_loops.on[i]; mix(&on, 1);
-        if (on) mix(g_loops.ids[i].data(), g_loops.ids[i].size() * 4);
+        if (on) mixIds(g_loops.ids[i]);
         const auto& rp = g_roadPaths.col[i];
         const uint8_t man = rp.manual ? 1 : 0; mix(&man, 1);
         if (man) {
@@ -1399,9 +1406,9 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
             for (const auto& c : rp.chains) {
                 const uint8_t fl = (c.closed ? 1 : 0) | (c.capStart ? 2 : 0) | (c.capEnd ? 4 : 0);
                 mix(&fl, 1); mix(&c.tieStartId, 4); mix(&c.tieEndId, 4);
-                mix(c.ids.data(), c.ids.size() * 4);
+                mixIds(c.ids);
             }
-            mix(rp.unlinked.data(), rp.unlinked.size() * 4);
+            mixIds(rp.unlinked);
         }
     }
     if (h == *sig) return true;                               // unchanged: the design built last time stands
@@ -1545,10 +1552,10 @@ static int FindStick(int area, int idx, uint32_t id) {
     return batch.Find(area, idx, id, idx, p, cur) ? idx : -1;
 }
 // the game's minimum gap between sticks (its [sticks] rules at g+0x1A58; gap.h's 0.5 m when not readable)
-static double MinGap() {
+static double MinGap(double fallback = gap::kDefault) {
     float v = 0;
     if (g_areas && dtg::Rd(g_areas - 0x1610 + 0x1A58, &v) && v > 0.05f && v < 5.0f) return v;
-    return gap::kDefault;
+    return fallback;
 }
 // every stick of all 8 colours but one (area, id), where it is now: what the gap is kept from
 static std::vector<gap::Pt> OtherSticks(int area, uint32_t id, std::vector<int>* areas = nullptr) {
@@ -2978,8 +2985,8 @@ static void ExportDesign() {
 
 // ------------------------------------------------------------------ importing a shared design
 // The newest .dtdesign (or .sticks.csv) in <output>\import. First press: what it holds and what it replaces; a
-// second press within 10 s plants it through the game's stick tool, 64 sticks a frame: each colour in the file is
-// cleared first, then planted, its pad / road mode set. One undo step takes it all back.
+// second press within 10 s plants it through the game's stick tool, 64 edits a frame. Clear all colours in the
+// file before planting any of them: a stick can change colour and keep its place. One undo step takes it all back.
 static stake::Share g_imp; static std::string g_impFile; static FILETIME g_impTime = {}; static ULONGLONG g_impArm = 0;
 struct ImpOp { int area; bool pull; stake::Stick old; double x, z, y; bool road; double r = 0; double b = -1, grade = -1, gradeRadius = -1; };   // pull: old; plant: x z y, r its bend radius, b its set bank %
 static std::vector<ImpOp> g_impOps; static size_t g_impAt = 0; static ULONGLONG g_impSaid = 0;
@@ -3173,7 +3180,7 @@ static void EndImport(bool stopped) {
     if (g_impBake.empty()) {
         bool loopsChanged = false, rpChanged = false;
         for (int a = 0; a < 8; a++) {
-            if (!g_impIn[a]) continue;
+            if (!g_impIn[a] || !g_impPlanted[a]) continue;
             const bool wantOn = !g_imp.manualPath[a] && g_impLoopOn[a] && g_impLoopIds[a].size() >= 3;
             const std::vector<uint32_t> wantIds = wantOn ? g_impLoopIds[a] : std::vector<uint32_t>{};
             if (g_loops.on[a] != wantOn || g_loops.ids[a] != wantIds) {
@@ -3205,7 +3212,8 @@ static void EndImport(bool stopped) {
         if (rpChanged) SaveRoadPaths();
     }
     std::vector<Was> step(g_impAdded.begin(), g_impAdded.end());
-    if (g_impBake.empty()) step.insert(step.end(), g_impLoopBefore.begin(), g_impLoopBefore.end());
+    if (g_impBake.empty() && (!step.empty() || !g_impRemoved.empty()))
+        step.insert(step.end(), g_impLoopBefore.begin(), g_impLoopBefore.end());
     step.insert(step.end(), g_impRemoved.begin(), g_impRemoved.end());
     if (!step.empty()) { PushUndo(std::move(step), "Import design"); }
     int planted = 0, skipped = 0; std::string per;
@@ -3225,11 +3233,13 @@ static void EndImport(bool stopped) {
         else Say("Baked %d sticks into %s pad from %s; undo removes them", planted, stake::kStickCol[col], road.c_str());
         return;
     }
-    if (stopped) Say("Import stopped (sticks no longer live): %d stick(s) planted; undo takes them back", planted);
+    if (stopped && !planted && !g_impPulled) Say("Import stopped before any sticks changed. Check the live sticks and try again.");
+    else if (stopped) Say("Import interrupted: %d stick(s) planted, %d removed. Use Undo to restore the previous design.", planted, g_impPulled);
     else if (skipped) Say("Design imported: %d stick(s), %d skipped (within 0.5 m of another, or past 256 a colour); undo takes it back", planted, skipped);
     else Say("Design imported: %d stick(s) planted, %d replaced; undo takes it all back", planted, g_impPulled);
 }
 static void StartImport() {
+    if (!CanEdit()) return;
     g_impBake.clear();                                         // a plain import (BakeRoad sets it after its own start)
     g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impLoopBefore.clear(); g_impAt = 0; g_impPulled = 0;
     for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); g_impPlantedIds[a].clear(); }
@@ -3241,25 +3251,50 @@ static void StartImport() {
         locked += stake::kStickCol[a];
     }
     if (!locked.empty()) { Say("Import refused: locked colours: %s", locked.c_str()); return; }
+    // Take one complete snapshot. A read failure is not an empty colour.
+    Area ar[8]{};
+    if (!g_live || !gfn::g_edit || !g_areas || !AreasAt(g_areas, ar, true)) {
+        Say("Import refused: the live sticks are not readable just now."); return;
+    }
+    std::vector<ImpOp> plan;
+    std::vector<gap::Pt> fixed;
+    for (int a = 0; a < 8; ++a) {
+        for (size_t i = 0, n = (ar[a].e-ar[a].b)/sizeof(stake::Stick); i < n; ++i) {
+            stake::Stick s;
+            if (!PeekStick((const stake::Stick*)ar[a].b+i, &s)) {
+                Say("Import refused: the live sticks changed. Try again."); return;
+            }
+            if (in[a]) plan.push_back({a, true, s, 0, 0, 0, ar[a].mode != 0});
+            else fixed.push_back({s.x, s.z});
+        }
+    }
+    // The game still decides individual skips. Protect an existing colour
+    // if every candidate is blocked by sticks the file leaves in place.
+    // Use the live rule only and the same float coordinates as PlantStick.
+    const double gapM = MinGap(0);
+    for (int a = 0; a < 8; ++a) {
+        if (!in[a]) continue;
+        bool blocked = ar[a].e != ar[a].b && gapM > 0 && !fixed.empty();
+        for (const auto& k : g_imp.sticks) if (k.colour == a) {
+            if (blocked) {
+                double distance = 0;
+                gap::TooClose(fixed, gapM, float(k.x), float(k.z), &distance);
+                blocked = float(distance) < gapM; // leave a rounded boundary to the game
+            }
+            plan.push_back({a, false, {}, k.x, k.z, k.y, road[a], k.r, k.b, k.grade, k.gradeRadius});
+        }
+        if (blocked) {
+            Say("Import refused: every new %s stick is too close to a colour outside the file. No sticks changed.", stake::kStickCol[a]);
+            return;
+        }
+    }
     for (int a = 0; a < 8; a++) {
         g_impIn[a] = in[a];
         g_impLoopOn[a] = in[a] && road[a] && g_imp.loop[a];
         if (in[a] && (g_roadPaths.col[a].manual || g_imp.manualPath[a])) g_impLoopBefore.push_back(RoadPathState(a));
         else if (in[a] && (g_loops.on[a] || g_impLoopOn[a])) g_impLoopBefore.push_back(LoopState(a));
     }
-    for (int a = 0; a < 8; a++) {                              // each colour: its old sticks out, then the file's in
-        if (!in[a]) continue;
-        Area ar[8] = {};
-        if (AreasAt(g_areas, ar, true))
-            for (size_t k = 0, n = (ar[a].e - ar[a].b) / 24; k < n; k++) {
-                stake::Stick cur; if (PeekStick((const stake::Stick*)ar[a].b + k, &cur)) g_impOps.push_back({a, true, cur, 0, 0, 0, false});
-            }
-        for (auto& k : g_imp.sticks) if (k.colour == a) g_impOps.push_back({a, false, {}, k.x, k.z, k.y, road[a], k.r, k.b, k.grade, k.gradeRadius});
-    }
-    // the colour's mode before the pulls, for undo
-    int mode[8]; for (int a = 0; a < 8; a++) mode[a] = -1;
-    for (auto& ft : g_design.f) if (ft.area >= 0 && ft.area < 8) mode[ft.area] = ft.pad ? 0 : 1;
-    for (auto& o : g_impOps) if (o.pull) o.road = mode[o.area] == 1;
+    g_impOps = std::move(plan);
     g_importBusy = true; g_impSaid = GetTickCount64();
     Say("Import: planting %zu stick(s)...", g_imp.sticks.size());
 }
@@ -3271,7 +3306,8 @@ static void StepImport() {
         const ImpOp& o = g_impOps[g_impAt];
         if (o.pull) {
             gfn::StickOp op; op.area = uint8_t(o.area); op.kind = gfn::kPull; op.id = o.old.id;   // gone already: the game refuses
-            if (gfn::Edit(g_areas, op)) { g_impRemoved.push_back(Removed(o.area, 0, o.old, o.road ? 1 : 0)); g_impPulled++; }
+            if (!gfn::Edit(g_areas, op)) { EndImport(true); return; }
+            g_impRemoved.push_back(Removed(o.area, 0, o.old, o.road ? 1 : 0)); g_impPulled++;
             continue;
         }
         if (g_impPlanted[o.area] >= 256) { g_impSkipped[o.area]++; continue; }   // the game's limit (the colour was cleared)
@@ -5911,7 +5947,7 @@ static void RoadEdit(const mapview::MapEvent& e) {
     }
     int n = SetHeights(targets, false, "Grade selection");
     KeepSelected();
-    Say("Grade %+.3f%% from #%zu in road order: %d heights changed (2 cm steps)", e.y, r.first+1, n);
+    Say("Grade %+.3f%% from #%zu in road order: %d height%s changed (2 cm steps)", e.y, r.first+1, n, n == 1 ? "" : "s");
 }
 
 // raise / lower (delta) or level (to) a batch: one undo step
