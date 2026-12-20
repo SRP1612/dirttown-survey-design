@@ -57,14 +57,14 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 
 Open **Map > Keys F1 > Change keys**. [First-run migration](docs/GUIDE.md#upgrade-from-0933) moves six old shortcuts off excavator controls when the new bindings are free. Older settings may keep **Numpad .** for the key card and **Numpad +** for tracking. The defaults are **Ctrl+End** and **Ctrl+T**.
 
-- Use Dirt Town’s **Hold Grade** for wooden stakes. For [experimental solo tracking](docs/GUIDE.md#74-sd-contour-tracking-ctrlt), select an S&D road and release Hold Grade. The blade can move immediately. A [pass plan](docs/GUIDE.md#deep-cuts-in-steps) sets a temporary target across the road and its joined surfaces.
+- Use Dirt Town’s **Hold Grade** for wooden stakes. For [experimental solo tracking](docs/GUIDE.md#sd-contour-tracking-ctrlt), select an S&D road and release Hold Grade. The blade can move immediately. A [pass plan](docs/GUIDE.md#deep-cuts-in-steps) sets a temporary target across the road and its joined surfaces.
 - The [stock digging bucket](docs/GUIDE.md#excavator-buckets) brakes cutting inputs near the target. If you swing back **BELOW GRADE**, raise the boom manually. Supported fixed buckets can also follow grade. [Tool calibration](docs/GUIDE.md#calibrate-a-vehicle-or-attachment) is optional.
 
 ## Report a bug
 
 [Open an issue](https://github.com/SRP1612/dirttown-survey-design/issues) with your game build, S&D version, edition and steps to reproduce the problem. If it happens in game, press **F8**, then **Esc > OPEN DUMPS FOLDER**.
 
-The ZIP can contain your account ID, screenshots and logs. [Review it for private details](docs/GUIDE.md#103-f8-debug-dumps-and-bug-reporting) before you [upload it privately to Stickypow via Dropbox](https://www.dropbox.com/request/gxbbn5achicwwceaolnk). Uploads are optional. Include the dump date and time in your report and keep the ZIP and full filename out of public posts.
+The ZIP can contain your account ID, screenshots and logs. [Review it for private details](docs/GUIDE.md#f8-debug-dumps-and-bug-reporting) before you [upload it privately to Stickypow via Dropbox](https://www.dropbox.com/request/gxbbn5achicwwceaolnk). Uploads are optional. Include the dump date and time in your report and keep the ZIP and full filename out of public posts.
 
 ## Building
 

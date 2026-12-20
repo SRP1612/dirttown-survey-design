@@ -1,6 +1,7 @@
 """Build a CAD-manual-styled HTML (and PDF via Edge headless) from docs/GUIDE.md.
 
-Uses only the Python standard library so it runs anywhere with zero pip dependencies.
+The base build uses only the standard library. For PDF bookmarks and printed
+chapter start pages, run uv run --with pymupdf docs/build_manual.py.
 """
 import html
 import tempfile
@@ -16,6 +17,47 @@ HTML_PATH = REPO / "docs" / "GUIDE.html"
 PDF_PATH = REPO / "docs" / "GUIDE.pdf"
 _ver = re.search(r'^\s*version\s*=\s*"([^"]+)"', (REPO / "mod" / "mod.toml").read_text(encoding="utf-8"), re.M)
 MOD_VERSION = _ver.group(1) if _ver else "?"
+
+
+# Keep bookmarks to the old numbered chapters working on the published site.
+LEGACY_ANCHORS = {
+    "1-installation--first-launch": "setup-and-troubleshooting",
+    "2-quick-start-your-first-level-pad-in-5-minutes": "your-first-level-pad",
+    "3-the-survey-slip-hud": "survey-slip",
+    "4-the-world-overlay": "world-overlay",
+    "5-the-site-map--live-stick-editing": "site-map",
+    "6-original-ground--cutfill-volumes": "ground-survey",
+    "7-roads-curves-banked-turns-superelevation--baking": "road-alignments-and-curves",
+    "71-road-alignments-and-curves": "road-alignments-and-curves",
+    "72-banked-curves-superelevation": "banked-curves-superelevation",
+    "73-baking-a-banked-road-to-pad-sticks-ctrlnum6": "baking-a-banked-road-to-pad-sticks-ctrlnum6",
+    "74-sd-contour-tracking-ctrlt": "sd-contour-tracking-ctrlt",
+    "8-sharing-importing--per-save-files": "projects-and-multiplayer",
+    "81-folders-export-and-import": "folders-export-and-import",
+    "82-per-save-files": "per-save-files",
+    "9-multiplayer-group-owners-ctrlg": "multiplayer-group-owners-ctrlg",
+    "10-settings-reference-key-reference-debug-dumps--troubleshooting": "setup-and-troubleshooting",
+    "101-settings": "settings-reference",
+    "102-keys": "keys",
+    "103-f8-debug-dumps-and-bug-reporting": "f8-debug-dumps-and-bug-reporting",
+    "104-troubleshooting-and-faq": "troubleshooting-and-faq",
+    "11-civil-3d-integration": "civil-3d-integration",
+    "111-overview-and-coordinates": "overview-and-coordinates",
+    "112-exporting-terrain-and-designs": "exporting-terrain-and-designs",
+    "113-importing-dirt-town-files-into-civil-3d": "importing-dirt-town-files-into-civil-3d",
+    "114-drawing-and-naming-feature-lines-in-civil-3d": "drawing-and-naming-feature-lines-in-civil-3d",
+    "115-exporting-from-civil-3d": "exporting-from-civil-3d",
+    "116-bringing-a-civil-3d-design-back-into-dirt-town": "bringing-a-civil-3d-design-back-into-dirt-town",
+    "117-troubleshooting-civil-3d-tools": "troubleshooting-civil-3d-tools",
+    "contents": "table-of-contents",
+    "other-rows": "tracking-and-point-details",
+    "step-by-step": "bake-a-game-stakes-road",
+    "selecting-with-the-numpad": "picking-a-stake",
+    "live-editing-keys-walking-or-driving": "editing-sticks",
+    "picking-a-stick-without-the-map": "picking-a-stake",
+    "typing-a-height-after-num5": "type-a-height",
+    "original-ground": "survey-panel"
+}
 
 
 def slugify(text: str) -> str:
@@ -75,25 +117,11 @@ def render_markdown(md_text: str) -> tuple[str, list[tuple[int, str, str]]]:
     i = 0
     n = len(lines)
 
-    # Skip the top H1 and manual TOC block (we render a dedicated CAD cover + sidebar TOC)
-    in_skip_toc = False
-
     while i < n:
         line = lines[i]
 
         # Skip top H1
         if i == 0 and line.startswith("# "):
-            i += 1
-            continue
-
-        # Skip markdown "## Contents" block up to next ---
-        if line.strip() == "## Contents":
-            in_skip_toc = True
-            i += 1
-            continue
-        if in_skip_toc:
-            if line.strip() == "---":
-                in_skip_toc = False
             i += 1
             continue
 
@@ -167,7 +195,8 @@ def render_markdown(md_text: str) -> tuple[str, list[tuple[int, str, str]]]:
             if level in (2, 3, 4):
                 toc.append((level, raw_title, slug))
             cls = ' class="chapter-heading"' if level == 2 else ""
-            out.append(f'<h{level} id="{slug}"{cls}>{inline_md(raw_title)}</h{level}>')
+            aliases = "".join(f'<span id="{old}"></span>' for old, target in LEGACY_ANCHORS.items() if target == slug)
+            out.append(f'<h{level} id="{slug}"{cls}>{aliases}{inline_md(raw_title)}</h{level}>')
             i += 1
             continue
 
@@ -298,18 +327,25 @@ def render_markdown(md_text: str) -> tuple[str, list[tuple[int, str, str]]]:
 
 def build_sidebar(toc: list[tuple[int, str, str]]) -> str:
     items = []
+    in_group = False
     for level, raw_title, slug in toc:
-        clean = re.sub(r"`([^`]+)`", r"\1", raw_title)
-        cls = f"toc-h{level}"
-        items.append(f'<a class="{cls}" href="#{slug}">{html.escape(clean)}</a>')
+        clean = html.escape(re.sub(r"`([^`]+)`", r"\1", raw_title))
+        link = f'<a class="toc-h{level}" href="#{slug}">{clean}</a>'
+        if level == 2 and slug != "table-of-contents":
+            if in_group:
+                items.append("</details>")
+            items.append(f'<details><summary>{clean}</summary><a class="toc-h3" href="#{slug}">Open {clean}</a>')
+            in_group = True
+        else:
+            items.append(link)
+    if in_group:
+        items.append("</details>")
     return "\n".join(items)
 
 
 def build_html(md_text: str) -> str:
     body_html, toc = render_markdown(md_text)
     sidebar_html = build_sidebar(toc)
-    chapters = "".join(f'<a href="#{slug}">{inline_md(title)}</a>' for level, title, slug in toc if level == 2)
-    body_html = body_html.replace('<h2 ', f'<nav class="print-index"><h2>Chapters</h2>{chapters}</nav><h2 ', 1)
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -425,22 +461,24 @@ def build_html(md_text: str) -> str:
     overflow-y: auto;
     padding: 10px 10px 24px;
   }}
-  .toc-nav a {{
+  .toc-nav a:not([hidden]) {{
     display: block;
     text-decoration: none;
     border-radius: 4px;
     transition: background 0.12s, color 0.12s;
   }}
-  .toc-h2 {{
-    font-size: 12.5px;
+  .toc-nav summary {{ cursor: pointer; border-radius: 4px; }}
+  .toc-nav summary:hover {{ background: var(--bg-sidebar-hover); }}
+  .toc-nav summary, .toc-h2 {{
+    font-size: 14px;
     font-weight: 600;
     color: #f5efe6;
     padding: 6px 10px;
     margin-top: 6px;
   }}
   .toc-h3 {{
-    font-size: 11.5px;
-    color: #c9bbaa;
+    font-size: 13px;
+    color: #f5efe6;
     padding: 3.5px 10px 3.5px 22px;
   }}
   .toc-h4 {{ font-size: 12px; padding: 5px 14px 5px 34px; color: var(--ink-light); }}
@@ -676,6 +714,7 @@ def build_html(md_text: str) -> str:
     background: #2a2018;
   }}
   .cad-figure video {{ width: 100%; }}
+  video[poster="images/controller_binding.jpg"] {{ aspect-ratio: 1100 / 420; }}
   @media screen {{ .cad-figure .print-still {{ display: none; }} }}
   .cad-figure figcaption {{
     margin-top: 8px;
@@ -792,7 +831,14 @@ def build_html(md_text: str) -> str:
   }}
 
   @media screen and (max-width: 960px) {{ .spec-strip {{ grid-template-columns: 1fr; }} }}
-  .print-index {{ display: none; }}
+  #table-of-contents {{ margin-top: 0; }}
+  #table-of-contents + .table-wrap td:first-child {{ font-weight: 600; width: 24%; }}
+  #table-of-contents + .table-wrap td {{ line-height: 1.65; }}
+  @media screen and (max-width: 600px) {{
+    #table-of-contents + .table-wrap :is(table, tbody, tr, td) {{ display: block; width: auto; }}
+    #table-of-contents + .table-wrap thead {{ display: none; }}
+    #table-of-contents + .table-wrap td:first-child {{ padding-bottom: 0; border: none; }}
+  }}
   /* Print / PDF */
   @media print {{
     @page {{ size: letter; margin: 0.6in 0.55in; }}
@@ -800,9 +846,6 @@ def build_html(md_text: str) -> str:
     .sidebar, .lightbox, .guide-links {{ display: none !important; }}
     .main {{ margin: 0; padding: 0; }}
     .layout {{ display: block; }}
-    .print-index {{ display: block; break-before: page; }}
-    .print-index a {{ display: block; border-bottom: 1px solid var(--border); padding: 7px 0; }}
-    .print-index h2 {{ color: var(--accent-dark); }}
     .table-wrap {{ overflow: visible; }}
     thead th {{ white-space: normal; }}
     thead th, tbody td {{ padding: 5px 7px; }}
@@ -811,11 +854,12 @@ def build_html(md_text: str) -> str:
     .paper {{ max-width: none; border: none; box-shadow: none; border-radius: 0; }}
     .cover {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; padding: 24px 28px; }}
     .content {{ padding: 10px 4px; }}
-    /* The printed introduction already names both builds. Keep the exercise together. */
     .cover .spec-strip, .cover-sub {{ display: none; }}
     .cover h1 {{ margin-bottom: 0; }}
-    #check-the-point-mode, #quick-start-with-the-radial-menu {{ margin-top: 12px; }}
-    #connect-four-pads {{ break-before: page; }}
+    #table-of-contents {{ page-break-before: auto; break-before: auto; }}
+    #table-of-contents + .table-wrap td:first-child {{ padding-left: 30pt; width: 29%; }}
+    #table-of-contents + .table-wrap td {{ font-size: 10pt; padding: 7px; line-height: 1.4; }}
+    #connect-four-pads, #joysticks-and-controllers {{ break-before: page; }}
     #connect-four-pads + p + .picture-set {{
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
     }}
@@ -838,7 +882,8 @@ def build_html(md_text: str) -> str:
 
     h2, h3, h4 {{ page-break-after: avoid; break-after: avoid; }}
     .cad-figure, .callout, .code-wrap, tr {{ page-break-inside: avoid; break-inside: avoid; }}
-    .cad-figure img {{ max-height: 4.6in; width: auto; }}
+    .cad-figure img {{ max-height: 4.4in; width: auto; }}
+    .cad-figure {{ margin: 12px 0; }}
     thead th {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
     .fig-tag {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
     a {{ color: inherit; text-decoration: none; }}
@@ -857,7 +902,7 @@ def build_html(md_text: str) -> str:
       <input id="tocFilter" type="search" placeholder="Filter sections..." aria-label="Filter sections">
       <button type="button" onclick="window.print()">Print / PDF</button>
     </div>
-    <nav class="toc-nav" id="tocNav">
+    <nav class="toc-nav" id="tocNav" aria-label="Guide sections">
       {sidebar_html}
     </nav>
   </aside>
@@ -871,15 +916,11 @@ def build_html(md_text: str) -> str:
           Plan a road, set a pad height and check the work after each pass.
         </p>
         <nav class="guide-links" aria-label="Start here">
-          <a href="#1-installation--first-launch">Install</a>
-          <a href="#check-the-point-mode">Point modes</a>
-          <a href="#quick-start-with-the-radial-menu">Radial quick start</a>
-          <a href="#2-quick-start-your-first-level-pad-in-5-minutes">Your first pad</a>
-          <a href="#choose-a-design-source">Compare layouts</a>
-          <a href="#plan-a-solo-road-and-yard-in-sd-points">Solo road and yard</a>
+          <a href="#install-steps">Install</a>
           <a href="#upgrade-from-0933">Upgrade</a>
-          <a href="#recover-a-project">Recovery</a>
-          <a href="#remaining-work-and-grade-completion">Check progress</a>
+          <a href="#your-first-level-pad">Your first pad</a>
+          <a href="#quick-start-with-the-radial-menu">Your first road</a>
+          <a href="#recover-a-project">Recover a project</a>
         </nav>
         <div class="spec-strip">
           <div class="spec-cell"><span>Mod Version</span><strong>{MOD_VERSION}</strong></div>
@@ -913,11 +954,27 @@ def build_html(md_text: str) -> str:
   lightbox.onclick = e => {{
     if (e.target === lightbox || e.target.id === 'lbImg') lightbox.close();
   }};
-  document.getElementById('tocFilter').addEventListener('input', function (e) {{
-    var q = e.target.value.trim().toLowerCase();
-    document.querySelectorAll('#tocNav a').forEach(function (a) {{
-      a.style.display = (!q || a.textContent.toLowerCase().includes(q)) ? 'block' : 'none';
-    }});
+  const filter = document.getElementById('tocFilter');
+  const groups = document.querySelectorAll('#tocNav details');
+  function showChapter() {{
+    const heading = document.getElementById(location.hash.slice(1))?.closest('h2,h3,h4,h5');
+    if (!heading || filter.value.trim()) return;
+    const group = document.querySelector('#tocNav a[href="#' + heading.id + '"]')?.closest('details');
+    if (group) group.open = true;
+  }}
+  window.addEventListener('hashchange', showChapter);
+  showChapter();
+  filter.addEventListener('input', () => {{
+    const q = filter.value.trim().toLowerCase();
+    for (const group of groups) {{
+      const chapterMatches = group.querySelector('summary').textContent.toLowerCase().includes(q);
+      for (const link of group.querySelectorAll('a')) {{
+        link.hidden = !chapterMatches && !link.textContent.toLowerCase().includes(q);
+      }}
+      group.hidden = !group.querySelector('a:not([hidden])');
+      group.open = !!q && !group.hidden;
+    }}
+    if (!q) showChapter();
   }});
   // Consecutive stills form a set. Print keeps every figure visible.
   const isStill = el => el?.matches('figure') && el.querySelector('.fig-link');
@@ -943,6 +1000,44 @@ def build_html(md_text: str) -> str:
 </body>
 </html>
 """
+
+
+def index_pdf(md_text: str) -> None:
+    """Use Edge's actual link destinations so page numbers follow the print layout."""
+    try:
+        import pymupdf
+    except ImportError:
+        print("Using the linked contents only. Install pymupdf for page numbers and bookmarks.")
+        return
+
+    _, headings = render_markdown(md_text)
+    with pymupdf.open(PDF_PATH) as pdf:
+        destinations = pdf.resolve_names()
+        outline = []
+        chapters = set()
+        for level, title, slug in headings:
+            if level == 2:
+                chapters.add(slug)
+            dest = destinations.get(slug)
+            if not dest or dest["page"] < 0 or "to" not in dest:
+                continue
+            page = dest["page"]
+            top = pdf[page].rect.height - dest["to"][1]
+            depth = min(level - 1, outline[-1][0] + 1 if outline else 1)
+            outline.append([depth, title.replace("`", ""), page + 1, max(0, top - 10)])
+        if outline:
+            pdf.set_toc(outline, collapse=1)
+
+        cover = pdf[0]
+        for link in cover.get_links():
+            slug = link.get("nameddest")
+            if slug in chapters and link.get("page", -1) >= 0:
+                # First-column print padding leaves a gutter for the section page.
+                box = link["from"]
+                cover.insert_text((box.x0 - 24, box.y1 - 2.5), f'p. {link["page"] + 1}',
+                                  fontsize=9, fontname="hebo", color=(0.6, 0.25, 0.09))
+                chapters.remove(slug)  # a wrapped link can span two rectangles
+        pdf.saveIncr()
 
 
 def main() -> int:
@@ -978,6 +1073,7 @@ def main() -> int:
                 break
             time.sleep(0.5)
         if res.returncode == 0 and PDF_PATH.exists():
+            index_pdf(md_text)
             print(f"Wrote {PDF_PATH} ({PDF_PATH.stat().st_size:,} bytes)")
         else:
             print("PDF render failed:", res.returncode, res.stderr[:400])

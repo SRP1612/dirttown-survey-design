@@ -6,7 +6,7 @@ Discussion notes from 19 December 2026. A player asked for a Chinese version of 
 
 Ask whether the player reads Simplified or Traditional Chinese and whether they'd be interested in trying a short tutorial. Could they make their first level pad and tell where to add or remove dirt without someone walking them through it?
 
-An illustrated Chinese quick start could help even while the controls are in English. Keep the exact on-screen English labels beside the translated instructions so players can find the buttons. Use the [first pad walkthrough](../../docs/GUIDE.md#2-quick-start-your-first-level-pad-in-5-minutes) as a pilot.
+An illustrated Chinese quick start could help even while the controls are in English. Keep the exact on-screen English labels beside the translated instructions so players can find the buttons. Use the [first pad walkthrough](../../docs/GUIDE.md#your-first-level-pad) as a pilot.
 
 1. Show where to click in **EDIT > DRAW > NEW PAD**, then highlight **2 corners** and **Level**. A close crop would help here.
 2. Show the diagonal preview before the second click. Explain which click sets the height and how to cancel.

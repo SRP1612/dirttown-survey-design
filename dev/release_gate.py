@@ -356,19 +356,24 @@ def check_keys_settings(rep: Report) -> None:
 
     key_table("docs/KEYS.md", read("docs/KEYS.md"))
     g = read("docs/GUIDE.md")
-    m = re.search(r"^### 10\.2 .*?(?=^### 10\.3 )", g, re.S | re.M)
-    key_table("docs/GUIDE.md §10.2", m.group(0) if m else "")
+
+    def guide_section(heading: str) -> str:
+        # Stop at the next heading of the same or higher level.
+        depth = len(heading.split()[0])
+        match = re.search(rf"^{re.escape(heading)}$.*?(?=^#{{1,{depth}}} |\Z)", g, re.S | re.M)
+        return match.group(0) if match else ""
+
+    key_table("docs/GUIDE.md Keys", guide_section("## Keys"))
 
     # non-key settings: any GUIDE table row "| `name` | `default` |"
     guide_set = {}
     for row in md_table_rows(g):
         if len(row) >= 2 and re.fullmatch(r"`[^`]+`", row[0]):
             guide_set.setdefault(row[0].strip("`"), row[1])
-    m = re.search(r"^### 10\.1 .*?(?=^### 10\.2 )", g, re.S | re.M)
-    ref = {r[0].strip("`") for r in md_table_rows(m.group(0) if m else "") if r and r[0].startswith("`")}
+    ref = {r[0].strip("`") for r in md_table_rows(guide_section("### Settings reference")) if r and r[0].startswith("`")}
     for n, d in plain.items():
         if n not in ref:
-            fail(items, f"docs/GUIDE.md §10.1 settings table lacks '{n}' (default {d or 'empty'})")
+            fail(items, f"docs/GUIDE.md settings table lacks '{n}' (default {d or 'empty'})")
         if n in guide_set:
             shown = guide_set[n].strip("`*() ").lower()
             if not (shown == d.lower() or (d == "" and shown in ("empty", "", "none"))):

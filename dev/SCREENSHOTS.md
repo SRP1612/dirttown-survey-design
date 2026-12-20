@@ -7,6 +7,20 @@ Save all captures in `docs\images\` (big full-screen shots as .jpg, quality 88) 
 - Ensure original ground is captured on the site so `ORIGINAL` / `CAPTURED` and `vs now / vs original` appear.
 - Keep `hud corner = top left` (default) so the screenshots match the guide text.
 
+## 20 December guide update
+
+Reviewed 43 F8 UI captures and sampled five frames from each of the 31 Bandicam recordings after the 11:23 gallery pass, through 15:52. The new selections show public build `8bc760ee0dcf`. Coordinates give width × height at (left, top). Keep the sessions, dumps and contact sheets private. Earlier section numbers below refer to the previous guide.
+
+| Guide location | Source | Region |
+|---|---|---|
+| [Change keys](../docs/GUIDE.md#change-keys) · map_keys_panel.jpg | 15-49-49-521 + 46.00 s | 1100 × 394 at (10, 130) |
+| [Controller](../docs/GUIDE.md#joysticks-and-controllers) · controller_binding.jpg | F8 15:50:52, tick 4594 | 855 × 253 at (9, 132) |
+| Controller · media/controller.mp4 | 15-49-49-521 + 47.30–66.20 s, silent 1.75× | 1100 × 420 at (10, 130) |
+| [Fork controls](../docs/GUIDE.md#start-a-branch-at-a-trunk-point) · fork_menu.jpg | 13-00-38-351 + 78.07 s | 414 × 294 at (830, 120) |
+| [Tracking target](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · tracking_target.jpg | F8 15:52:51, tick 11111 | 349 × 240 at (16, 340) |
+
+The clip ends after the Save click. It does not establish that the binding persists after reload. The slip shows ON for R01 with Game Hold off at one instant. The guide also uses the website’s pad and width clips alongside their existing detail shots.
+
 ## 20 December gallery sources
 
 [Ten Nexus shots in upload order](showcase/1.0-launch.md#nexus-gallery--10-shots-in-upload-order). The website also uses the ON GRADE example. The first three maps below are one build sequence. Other examples show separate jobs. No screenshot demonstrates sustained automatic tracking.
@@ -117,7 +131,7 @@ The [Pass 3](PASS3_2026-12-19.md) T junction also appears in guide §3. Keep the
 ### Shots still needed
 
 - **Hero and social preview.** A player should frame the full blade on a clear road, with S&D tracking ON and game hold off. Take a second clean view for the website preview and Nexus header. Check the crops at 1920 × 1080, 1200 × 630 and 1300 × 372.
-- **Controls and upgrade.** Recheck the final mouse preset, key card, source switch and enabled toolbar controls against the shipping build. The [current key card](../docs/images/sd_key_card.jpg) in the website upgrade section and guide §10.2 uses the default right-mouse preset. Retake the F1 panel with **Change keys** and left-click placement visible. The old `map_keys_panel.jpg` shows obsolete right-click placement.
+- **Controls and upgrade.** Recheck the final mouse preset, key card, source switch and enabled toolbar controls against the shipping build. The [current key card](../docs/images/sd_key_card.jpg) in the website upgrade section and [guide key card](../docs/GUIDE.md#key-card) uses the default right-mouse preset. The refreshed `map_keys_panel.jpg` shows **Change keys** and left-click placement.
 - **On foot.** With a physical mouse, record a single wheel step on a highlighted wedge, then release. Show the final value holding steady.
 - **Game stakes roads.** The stills cover Connect and mixed widths. For motion, show the same links surviving a drag with [M] visible. Use B 02:37–03:10 for the width change.
 - **Sharing and driving.** Retake the import preview with neutral file names if needed. In [Pass 2](PASS2_2026-12-19.md), 24:50 shows ON and GAME HOLD OFF before the pause regression. D 01:45 shows OFF and #92 shows an unsupported machine. None establishes current tracking behavior.

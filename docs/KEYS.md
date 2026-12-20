@@ -4,7 +4,7 @@ Survey and Design 1.0 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 
 
 By default, **Ctrl+End** shows your current bindings and **Ctrl+M** opens the map. With the map focused, **F1**, **?** or **KEYS** opens the map controls. Turn **Num Lock** on for keypad edits.
 
-To rebind a shortcut, open **Map > Keys F1 > Change keys**. Select an action, press and release the shortcut, then choose **Save**. **Esc** stops listening. The editor captures normal game input until you release the shortcut. Use **Pick from list** to avoid pressing a key. Use **Default** or **Clear** and save to reset or disable that action. The map always needs a shortcut. [Changing keys and using multiple shortcuts](GUIDE.md#102-keys)
+To rebind a shortcut, open **Map > Keys F1 > Change keys**. Select an action, press and release the shortcut, then choose **Save**. **Esc** stops listening. The editor captures normal game input until you release the shortcut. Use **Pick from list** to avoid pressing a key. Use **Default** or **Clear** and save to reset or disable that action. The map always needs a shortcut. [Changing keys and using multiple shortcuts](GUIDE.md#change-keys)
 
 **Joystick or controller (experimental).** In **Change keys**, select **follow curves** for contour tracking, choose **Joystick / controller**, press and release a spare button, then **Save**. Repeat for **nearest stake** to select a nearby point from the cab. Your keyboard shortcuts still work. Dirt Town can also react to the button, so use one that is free in the game. [Supported inputs and setup](GUIDE.md#joysticks-and-controllers)
 
@@ -128,7 +128,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 
 ## In the cab
 
-For [experimental solo tracking](GUIDE.md#74-sd-contour-tracking-ctrlt), enable **Road curves** in **Roads & Curves** and **S&D tracking** in **Tracking & Bucket Limiter**. Select an S&D road. From a [linked pad](GUIDE.md#join-a-road-to-a-pad), choose the approach in Properties, for example **Select R01 (joined)**. Release game Hold Grade before pressing **Ctrl+T**. Press again to disarm and check **OFF** before pausing or leaving the seat.
+For [experimental solo tracking](GUIDE.md#sd-contour-tracking-ctrlt), enable **Road curves** in **Roads & Curves** and **S&D tracking** in **Tracking & Bucket Limiter**. Select an S&D road. From a [linked pad](GUIDE.md#join-a-road-to-a-pad), choose the approach in Properties, for example **Select R01 (joined)**. Release game Hold Grade before pressing **Ctrl+T**. Press again to disarm and check **OFF** before pausing or leaving the seat.
 
 - **Blade.** Stop with the midpoint on the surface before arming. The blade can move immediately. **ON** controls lift and tilt. **LIFT** controls elevation only. **GUIDE** leaves you in manual control.
 - **Passes.** The cyan grid shows the active target for tracking and bucket braking. The map and quantities use finished grade. Disarm before changing passes.

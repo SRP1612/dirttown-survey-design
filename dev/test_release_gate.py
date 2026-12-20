@@ -29,9 +29,9 @@ class PlayerReference(unittest.TestCase):
                             '[[setting]]\nname="raise stake"\ndefault="Numpad8"\n'
                             '[[setting]]\nname="bank angle deg"\ndefault="default"\n',
             "docs/KEYS.md": "| Mouse4 | `select target` | Select |\n| Num8 | `raise stake` | Raise |",
-            "docs/GUIDE.md": "### 10.1 Settings\n| `bank angle deg` | `default` | Angle |\n"
-                             "### 10.2 Keys\n| Mouse4 | `select target` | Select |\n"
-                             "| Num8 | `raise stake` | Raise |\n### 10.3 Dumps\n",
+            "docs/GUIDE.md": "## Keys\n### Default shortcuts\n| Mouse4 | `select target` | Select |\n"
+                             "| Num8 | `raise stake` | Raise |\n## Menus\n"
+                             "### Settings reference\n| `bank angle deg` | `default` | Angle |\n### FAQ\n",
         }
         with tempfile.TemporaryDirectory() as tmp, patch.object(gate, "REPO", Path(tmp)), \
                 patch.object(gate, "read", side_effect=docs.__getitem__):
