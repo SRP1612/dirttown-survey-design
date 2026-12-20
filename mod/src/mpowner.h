@@ -148,6 +148,7 @@ struct Paths {
 inline Paths g_paths;
 inline owners::Table g_table;
 inline std::string g_file, g_from, g_err;     // the file used; where the table was read; its first bad line
+inline std::string g_unclaimed;               // unnamed path not yet written by this site load
 inline bool g_open = false, g_online = false, g_host = false;
 inline int g_player = 0;
 inline uintptr_t g_site = 0;
@@ -184,8 +185,11 @@ inline bool WriteText(const std::string& path, const std::string& text) {
 inline void Load() {
     g_table = owners::Table(); g_err.clear(); g_from.clear();
     std::string path;
-    if (g_host || !g_online) path = g_file = g_paths.file ? g_paths.file() : "";
-    else if (g_paths.import) {
+    if (g_host || !g_online) {
+        path = g_paths.file ? g_paths.file() : "";
+        if (path == g_unclaimed) path.clear(); // Save resolves the path on an actual edit
+        g_file = path;
+    } else if (g_paths.import) {
         const std::string dir = g_paths.import();
         const std::wstring wd = Wide(dir);
         WIN32_FIND_DATAW fd; HANDLE h = FindFirstFileW((wd + L"\\*_owners.txt").c_str(), &fd);
@@ -213,6 +217,7 @@ inline bool Save() {
     if (g_file.empty() && g_paths.file) g_file = g_paths.file();
     const std::string text = owners::Serialise(g_table);
     const bool a = !g_file.empty() && WriteText(g_file, text);
+    if (a && g_file == g_unclaimed) g_unclaimed.clear();
     const std::string sh = g_paths.share ? g_paths.share() : "";
     const bool b = !sh.empty() && WriteText(sh, text);
     if (!a) g_ml->Log(g_mod, "group owners: could not write %s", g_file.c_str());

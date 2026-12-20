@@ -2733,12 +2733,13 @@ static void CarrySave(const std::string& save, bool leaving) {
     SaveLocks(scratchLocks);
     SaveLoops(LoopsFile(scratchRadii));                  // and the loop roads (none now: an old file there is emptied)
     SaveRoadPaths(RoadPathsFile(scratchRadii));
-    if (mpown::g_file == ownWas || Exists(ownWas)) {
+    const bool ownsFile = ownWas != mpown::g_unclaimed;
+    if (mpown::g_file == ownWas || (ownsFile && Exists(ownWas))) {
         bool saved;
         if (mpown::g_file == ownWas) { mpown::g_file = ownNew; saved = mpown::Save(); }
         else saved = CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE) != FALSE;
         if (!saved) SayLater("Could not save %s. Check the output folder.", SaveLeaf(ownNew).c_str());
-        else if (fresh && ownWas != ownNew) DeleteFileW(W(ownWas).c_str());
+        else if (fresh && ownsFile && ownWas != ownNew) DeleteFileW(W(ownWas).c_str());
     }
     ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", save.c_str(), g_radius.size(), g_radiiFile.c_str());
     FlushSaves("the game saved");                         // the files of the save are on disk with it
@@ -2857,7 +2858,10 @@ static bool FollowSave(bool beforeProjectMutation = false) {
         g_dormantSource = save;
         LoadRadii(site, save);
         if (SoloSession()) AttachSoloProject(std::move(poll.through));
+        // A failed first save can leave another visit's unnamed table here.
+        mpown::g_unclaimed = save.empty() ? SaveFile("_owners.txt") : std::string{};
         if (mpown::g_online || mpown::g_open) mpown::Load();
+        else if (save.empty()) mpown::g_file.clear();
         return true;
     case persave::kCarry:
         if (!g_saveSolo) CarrySave(save, false); // Solo writes were handled above, up to the first load boundary.

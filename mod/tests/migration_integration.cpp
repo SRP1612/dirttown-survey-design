@@ -264,9 +264,20 @@ static void FirstSaveFailures(bool async) {
     PutFile(bank, "older target", false);
     // A local owners table can be open in solo or just copied on Save As.
     const auto ownersFrom = File("", "_owners.txt"), ownersTo = File(slot, "_owners.txt");
-    const auto table = owners::Serialise(mpown::g_table);
-    mpown::g_ml = ml; mpown::g_file = async ? std::string{} : ownersFrom;
-    PutFile(ownersFrom, table, false); PutFile(ownersTo, "older owners", false);
+    mpown::g_ml = ml;
+    mpown::g_paths.file = [] { return SaveFile("_owners.txt"); };
+    owners::Table configured; configured.on = true; configured.mask[1] = 0;
+    const auto table = owners::Serialise(configured);
+    auto editOwners = [&] {
+        mpown::Load();
+        mpown::g_table = configured;
+        Check(mpown::Save(), "write owners in this unnamed game");
+        mpown::Load();
+        Check(mpown::g_table == configured, "reopen the same game's local owners");
+        if (async) mpown::g_file.clear(); // exercise a dormant table as well
+    };
+    editOwners();
+    PutFile(ownersTo, "older owners", false);
     // Deny the final replace of an existing file and the creation of another
     // file's temporary. File existence alone is not evidence of a commit.
     auto hold = [](const std::string& path, DWORD creation) {
@@ -323,11 +334,26 @@ static void FirstSaveFailures(bool async) {
           !strstr(g_hud.msg, root.c_str()) && Read(target) == scratch.at("_names.txt"),
           "ordinary save failure is visible after success feedback and keeps the previous file");
     Load("");
-    mpown::g_file = async ? std::string{} : ownersFrom;
+    mpown::g_file.clear(); // separate solo visit, as on return from the menu
+    if (!async) {
+        mpown::Load();
+        Check(!mpown::g_table.on, "opening owners in a new game ignores another visit's table");
+        PutFile(File(slot + "other", "_owners.txt"), "keep existing", false);
+    }
+    SaveAs(slot + "other");
+    Check(Read(ownersFrom) == table &&
+          (async ? !Exists(SaveFile("_owners.txt")) : Read(SaveFile("_owners.txt")) == "keep existing"),
+          "an unrelated first save neither claims nor deletes a retained owner table");
+    Load("");
+    editOwners();
     SaveAs(slot + "owners");
     Check(!Exists(ownersFrom) && Read(SaveFile("_owners.txt")) == table,
           "confirmed owner save retires its unnamed file");
-    mpown::g_file.clear(); mpown::g_ml = nullptr;
+    mpown::g_file.clear();
+    SaveAs(slot + "namedcopy");
+    Check(Read(SaveFile("_owners.txt")) == table && Read(File(slot + "owners", "_owners.txt")) == table,
+          "named Save As still carries a dormant owner table");
+    mpown::g_paths.file = {}; mpown::g_ml = nullptr;
 }
 static void DelayedFirstSave() {
     Load("");
