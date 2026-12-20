@@ -71,13 +71,13 @@ retest = "134421974194222775_41904, f697e43, Bandicam 17-44-04-733 at 03:25-03:2
 [[finding]]
 id = "PATH-PREVIEW-1"
 severity = "medium"
-status = "fixed"
+status = "verified"
 steps = "On empty disposable Game stakes Red with automatic links, draw SW, SE, NE, NW corners of a level 88 by 42 m rectangle. Capture the solid lines and warning, Reverse twice, Finish and compare the open side. Undo once."
 expected = "The solid preview matches the planted links in both directions. Undo removes four stakes."
 actual = "Pass 5 C1, f697e43. Draft open west, planted open north, one trial. Native chain 3 0 1 2."
 evidence = "134421993062865685_57940, recording 14:14-14:16, F8 182913_t40281, survey 226. TestNativeRoadPreview."
 fix = "69c411a"
-retest = ""
+retest = "134422076766852681_61816, 64ab824. Bandicam 20-36-14-465 at 01:33-02:11. The warning appeared and the solid preview stayed open north through two reversals. F8 #55 shows NW, SW, SE, NE at 10.78 m on the 88 by 42 m rectangle. One undo (#60) left zero stakes in F8 #61."
 
 [[finding]]
 id = "KEYS-LAYER-1"
