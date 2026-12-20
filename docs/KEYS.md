@@ -82,8 +82,8 @@ Stow Grade Sticks before using mod shortcuts on foot. Equipped Grade Sticks stil
 | Ctrl+Numpad 6 | `bake bank to pad` | In Game stakes, bake a road into a spare colour. In S&D points, create a read-only strip. For a direct copy, choose [Properties > Bake to game stakes](GUIDE.md#plant-a-project-pad-as-game-stakes). |
 | Ctrl+Numpad 7 | `loop road` | Make the selected stick's road a closed loop, linked in the order its sticks were placed. On a loop: tidy it to the shortest way round; twice within 4 s: an ordinary road again |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected stick with the next one round its loop |
-| Ctrl+T | `follow curves` | Experimental solo tracking on an S&D road. Check the slip for ON (lift and tilt), LIFT (height only) or GUIDE (manual). Game Hold Grade takes priority. |
-| Ctrl+F9 | `calibrate vehicle` | Open tool calibration in a solo seat with both grade controls off. During recording, F8 captures the requested position and Ctrl+F9 returns to the panel. |
+| Ctrl+T | `follow curves` | Experimental solo tracking on an S&D road. Check the slip for ON (lift and tilt), LIFT (height only) or GUIDE (manual). On a supported excavator, swing out and return near grade. LIMIT caps boom down. Game Hold Grade takes priority. |
+| Ctrl+F5 | `calibrate vehicle` | Open tool calibration in a solo seat with both grade controls off. During recording, F8 captures the requested position and Ctrl+F5 returns to the panel. F9 is Dirt Town?s Record take. |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
 
 ## On foot
