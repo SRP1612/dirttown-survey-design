@@ -139,6 +139,12 @@ int wmain(int argc, wchar_t** argv) {
         pose = pose - nt->OptionalHeader.ImageBase + uintptr_t(g_game);
         auto expected = v == 0x1F40CD0 ? contour::Driver::Dozer : contour::Driver::Script;
         CHECK(contour::Install(&api, "survey_design", uintptr_t(&table), contour::Mode::Full) == expected);
+        if (expected==contour::Driver::Script) {
+            CHECK(!contour::lever);
+            CHECK(contour::Install(&api, "survey_design", uintptr_t(&table), contour::Mode::Elevation, true) == expected);
+            CHECK(contour::lever && contour::argument);
+            puts("PASS excavator boom binding after scripted blade activation");
+        }
     }
     puts("PASS camera, autosave, grade, multiplayer, stock and scripted machine bindings");
 }
