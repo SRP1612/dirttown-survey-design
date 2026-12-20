@@ -4,7 +4,7 @@ Draw a haul road on a contour map. Check the climb, see where the blade needs to
 
 [Illustrated guide](docs/GUIDE.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)
 
-**Release build 1.0.0.0 is in testing.** [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397) and [GitHub Releases](https://github.com/SRP1612/dirttown-survey-design/releases) list published versions. Use the guide in your ZIP.
+**Latest release 1.0.0.0** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.0.0.0) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · Use the guide in your ZIP.
 
 [![Dozer pushing soil along a red cut line beside a haul truck. Open the gallery.](docs/images/dozer_cut.jpg)](https://srp1612.github.io/dirttown-survey-design/#galt)
 

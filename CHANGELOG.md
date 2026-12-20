@@ -4,7 +4,7 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## 1.0.0.0 (Unreleased)
+## 1.0.0.0 (2026-12-20)
 
 - **Install one edition.** Pick Standalone for S&D alone or with Steam Workshop mods. Pick Complete if another mod needs Dirt Town Mod Loader. Both include every S&D tool. [Install or switch editions](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#install-steps).
 - **Try a second layout.** In solo play, use the map buttons or press Ctrl+F6 to switch between Game stakes and experimental S&D points. Your wooden stakes stay in place. [Watch the switch on Flower Hill](https://srp1612.github.io/dirttown-survey-design/#project).
