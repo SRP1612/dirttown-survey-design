@@ -21,7 +21,10 @@ inline const char* DriverName(Driver driver) {
     }
 }
 enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, Pause };
-inline constexpr double kTipAllowance = 1.25; // metres of steering room, lateral shoulders only
+// Wide blades need room to steer even on a road wider than the tool.
+inline double BladeTipAllowance(double width) {
+    return std::clamp(.30 * width, 1.25, junction::Road::kMaxTipMargin);
+}
 inline constexpr unsigned kTipWait = 50; // one second at 50 Hz, no output while waiting
 inline constexpr unsigned kTimeoutTicks = 75;
 static_assert(kTipWait < kTimeoutTicks);

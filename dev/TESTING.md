@@ -192,13 +192,24 @@ These are SHA-256 prefixes. No live install or gameplay is implied.
 At 06:48:44 it showed R04 and a tip outside the design. At 06:49:09 the
 prompt asked for the full 24.28 ft blade. The standalone log recorded
 seven updates, twelve tip misses and one recovery. For the K11 on a
-6 m straight, the old limit left 5 cm of steering room per side. The
-new allowance gives 75 cm on that straight. These captures predate the fix.
+6 m straight, the old limit left 5 cm of steering room per side. An
+intermediate fix gave 75 cm on that straight. These captures predate the fix.
+
+**Valley, 2026-12-20, cf190c9.** Session 134422575177815529_23428, R10 Timber Road.
+The 7.4 m K11 blade reached 2.039 m beyond the 9.14 m road shoulder in #480.
+The centre was still on the design. The previous 1.25 m allowance refused
+that pose. Two later tracking attempts stopped at 50 missed steps each.
+The Bandicam segments starting 10:49:55 (+13 s) and 10:50:16 (+2 s) show
+the releases. Neither stop has a simultaneous pose snapshot. #494 shows
+full coverage with tracking off. Replay both poses in contour_control_test.
+#447 shows the four-axis excavator in guidance and #454 shows the
+11-axis 770 grader in lift and tilt. Both calibration screens show unset
+positions. These frames do not verify a recorded travel range.
 
 - [ ] MAP-HEIGHT-1. Open Keys F1. Select two points, raise both, then set both to one height in feet and metres. Undo once per edit. Lower Max undo steps to 2 and check undo and redo in both sources. Restore the previous limit.
 - [ ] BANK-DEG-1. Enter 12.75 degrees on both sources. Check 0.5 degree nudges, 45 degree limit and manual zero. Reload after autosave. An old 100 percent bank must show 45 degrees.
 - [ ] MAN-PAD-COPY-1. In solo open S&D points and bake a bend. Switch to Game stakes, File > Import. Check the destination before confirming. Compare a yard and a curved strip with the native grid, including the inside bend. Verify Undo, occupied colours, spacing refusal, and that the source survives. Check the baked colour in an unmodded session after autosave.
-- [ ] MAN-K11-1. With the K11 Giant on a 6 m straight select the road and arm Ctrl+T. Check sustained lift and tilt at 0.25, 0.70 and 1.20 m lateral offset on flat and 10 degree banked passes. Verify sustained tip loss past 1.25 m on level ground, manual release, road ends and a linked pad boundary.
+- [ ] MAN-K11-1. With the K11 Giant on a 6 m straight select the road and arm Ctrl+T. Check sustained lift and tilt at 0.25, 0.70, 1.20 and 1.55 m lateral offset on flat and 10 degree banked passes. Verify sustained tip loss past 1.55 m on level ground, manual release, road ends and a linked pad boundary. On Valley R10 at 9.14 m wide, recheck the #480 approach and the turn toward Log Yard. Capture TIP OUT and recovery within 50 steps.
 
 
 **Standalone preview, 2026-12-20.** On public `25c710534b58`, session
@@ -310,7 +321,7 @@ Offline checks and a version-only launch do not establish site compatibility.
 - [x] SDE-15. In S&D compare the legacy-only Manual path, Connect, ramp, edge snap and individual width controls with their disabled or hidden states. Switch to Game stakes with the map closed and compare native counts and marks with the initial capture. Re-enter S&D and verify IDs, names and joins without editing native data.
 - [x] SDE-16. Select a point on a freshly baked S&D strip and attempt one height step. Check that the read-only pad refuses the edit, the source and footprint are unchanged and the rejected edit adds no undo entry. Never clear an existing design.
 - [ ] MAN-6. SDE tracking. On a disposable solo site on build 8bc760ee0dcf, try the stock dozer and D11 separately. Select an S&D road joined to a pad. Stop with the whole blade inside and game hold off. Start Ctrl+T. Compare empty groups with an overlapping game road at a different height, fixed game colour and nonzero game offset. Capture F8 before, during the blend, on the pad and after Ctrl+T stops. Check enabled=1 following=1 nativeHold=0, driver=stock or script, rising updates, matching target codes and actual blade tilt and elevation settling toward the S&D target.
-- [ ] MAN-7. SDE coexistence. Verify normal game Hold Grade on native stakes. With it active, Ctrl+T must leave it alone. Release game hold, start S&D, then engage game hold. Verify S&D stops, game hold works normally and releasing it never restarts S&D. Repeat S&D with manual lift, tilt, float, Esc site menu and seat change. Capture paused and resumed frames before rearming (MAN-PAUSE-1). Check 1.25 m of lateral steering allowance, TIP OUT recovery before step 50, sustained tip loss above a valid native surface and immediate release on centre loss. Try game hold during TIP OUT. Check no automatic fallback or restart, no change to game selector, offset, grid, points or elevations. Save F8 before and after each transition.
+- [ ] MAN-7. SDE coexistence. Verify normal game Hold Grade on native stakes. With it active, Ctrl+T must leave it alone. Release game hold, start S&D, then engage game hold. Verify S&D stops, game hold works normally and releasing it never restarts S&D. Repeat S&D with manual lift, tilt, float, Esc site menu and seat change. Capture paused and resumed frames before rearming (MAN-PAUSE-1). Check lateral tip allowance (1.25 m minimum, 30% of blade width plus the excess-width adjustment, 2.25 m maximum), TIP OUT recovery before step 50, sustained tip loss above a valid native surface and immediate release on centre loss. Try game hold during TIP OUT. Check no automatic fallback or restart, no change to game selector, offset, grid, points or elevations. Save F8 before and after each transition.
 - [ ] MAN-8. SDE v5 migration. On a copy of a v3 or v4 project join a road to a pad, verify the backup and reload after autosave. Check automatic and manual fits, names, original point heights and pad links. Detach the last connection and verify compatibility with the oldest applicable v3 or v4 format.
 - [x] KEYS-1. On foot, compare KEYS with configured bindings. On defaults Ctrl+K opens and closes the key card. Check that the old binding does not also toggle it.
 - [ ] MAN-KEYS-1. Retest KEYS-LAYER-1 with a physical keyboard (default Ctrl+K). In full-screen map VIEW toggle the card, middle-drag, refocus the map and toggle twice. Repeat with a window overlapping the card. Record the card staying above the map, pan working and one toggle per press.

@@ -25,7 +25,45 @@ static const char* ArgumentName(void*,int index,size_t* n) {
 }
 static void* Data(void* L) { return L; }
 
+// Valley R10, K11 Giant on a 9.14 m road. The first pose has one tip
+// 2.039 m beyond the shoulder. The second is fully inside the bend.
+static void TimberRoadReplay() {
+    stake::Feature road,pad;
+    road.pts={{381.235014,200.997770,30.380451},{393.747709,200.997770,30.074059},
+              {400.345312,190.760111,31.416525},{400.345312,166.872239,31.723232},
+              {410.355468,166.872239,31.113984}};
+    pad.pad=true;
+    pad.pts={{357.347142,196.220196,30.504833},{362.807227,189.850097,30.504833},
+             {380.097496,189.850097,30.504833},{384.647567,194.400167,30.504833},
+             {384.647567,203.727813,30.504833},{377.822461,210.552919,30.504833},
+             {357.347142,210.552919,30.504833}};
+    stake::ShapePad(pad);
+    auto al=align::Build(road,9,[](const auto&){return 15.;},5);
+    auto s=bank::Make(al,0,20);
+    bank::SmoothGrades(s,30,6);
+    s.widths={{0,9.14},{s.total,9.14}};
+    auto link=std::make_shared<junction::PadTransition>();
+    assert(junction::BuildPad({s,6},pad,{false,0,.2},link.get()));
+    trial::Run run{1,1,s};
+    run.project=true;
+    run.pad=link;
+    trial::Edge e{397.049864,31.767221,185.876975,0,-.8956261f,-.23974414f,-.3746692f,0,7.4f};
+    trial::Errors err{};
+    contour::Demand d{};
+    run.tipAllowance=contour::BladeTipAllowance(e.width);
+    assert(contour::Calculate(run,e,d,err));
+    assert(std::abs(err.centre-.2893814)<1e-5);
+    e.x-=.25; // midpoint still valid, but the tip is now too far out
+    double y;
+    assert(trial::Target(run,e.x,e.z,&y) && !contour::Calculate(run,e,d,err));
+    e={407.061096,31.924886,168.271857,0,-.45128918f,.013213176f,-.8922801f,0,7.4f};
+    assert(contour::Calculate(run,e,d,err));
+    assert(std::abs(err.centre-.6990719)<1e-5 && std::abs(err.plus-.7389526)<1e-5 &&
+           std::abs(err.minus-.6711330)<1e-5);
+}
+
 int main() {
+    TimberRoadReplay();
     using namespace contour;
     std::array<uint8_t,0xD00> vehicle{}, other{};
     std::array<uintptr_t,90> table{};
@@ -52,7 +90,8 @@ int main() {
     edge={100,10.05,200,0,0,0,1,0,4};
     auto road=trial::Surface(trial::Alignment(trial::Road(edge,90,10)));
     auto target=std::make_shared<trial::Run>(trial::Run{1,m,road});
-    target->tipAllowance=kTipAllowance;
+    target->tipAllowance=BladeTipAllowance(edge.width);
+    assert(target->tipAllowance==1.25 && BladeTipAllowance(3.658)==1.25);
     {
         auto working = *target;
         Demand finished{}, raised{};
@@ -179,11 +218,12 @@ int main() {
     assert(!liftOut && !tiltOut && vehicle==before);
     // A shoulder may support the tip. It must never extend the end of a road.
     double y;
-    assert(!trial::Target(road,89.9,200,&y,kTipAllowance));
+    const double allowance=target->tipAllowance;
+    assert(!trial::Target(road,89.9,200,&y,allowance));
     road.widths={{0,6},{road.total,6}};
-    assert(trial::Target(road,115,203.7,&y,kTipAllowance));
+    assert(trial::Target(road,115,203.7,&y,allowance));
     assert(std::abs(y-(10+3.7*bank::Cross(road,25)))<1e-5);
-    assert(!trial::Target(road,115,204.3,&y,kTipAllowance));
+    assert(!trial::Target(road,115,204.3,&y,allowance));
     // Model the shared scripted step accessor. No script or game state is written.
     uintptr_t lua[4]{},global[210]{},context[9]{},input[2]{};
     uint8_t commands[240]{};
@@ -191,22 +231,24 @@ int main() {
     context[0]=uintptr_t(input); context[1]=uintptr_t(commands); context[8]=2;
     input[0]=uintptr_t(dtg::g_ib)+0x1D4BF98; input[1]=m;
     engaged=locked=Boolean; error=cross=Number; originalStep=Data;
-    // K11 Giant on a 6 m road, 2026-12-20. The 7.4 m blade used to
-    // leave just 5 cm of steering room before a tip lost coverage.
+    // K11 on a 6 m road. Its 0.7 m overhang leaves 1.55 m to steer
+    // before the 2.25 m shoulder cap stops supporting the outer tip.
     auto narrow=std::make_shared<trial::Run>(*target);
     narrow->road=road;
+    narrow->tipAllowance=BladeTipAllowance(7.4f);
+    assert(std::abs(narrow->tipAllowance-2.22)<1e-6);
     auto giant=std::make_shared<Session>(narrow,Driver::Script,GetTickCount64(),Mode::Full,7.4f);
     active.store(giant);
     edge.width=7.4f;
     for (unsigned i=0;i<2*kTipWait;++i) {
-        edge.z=banked.z+(i%2 ? 1.25 : -1.25);
+        edge.z=banked.z+(i%2 ? 1.55 : -1.55);
         giant->Tick();
         Engaged(lua,0); assert(flag && giant->HasSample());
         Error(lua,5); assert(giant->liftReads==i+1);
         Cross(lua,5); assert(giant->crossReads==i+1);
         assert(std::abs(result+7.4*bank::Cross(road,25))<1e-5);
     }
-    edge.z=banked.z+1.26;
+    edge.z=banked.z+1.56;
     for (unsigned i=1;i<kTipWait;++i) {
         giant->Tick();
         Engaged(lua,0); assert(!flag && giant->tipMisses==i && giant->stopped==Stop::None);
@@ -224,7 +266,7 @@ int main() {
         steep.road.cv[0].turn=sign;
         const double slope=bank::Cross(steep.road,25);
         assert(std::abs(std::abs(slope)-std::tan(10*align::kPi/180))<1e-6);
-        for (double off : {-1.2,0.,1.2}) {
+        for (double off : {-1.55,0.,1.55}) {
             auto e=edge;
             e.z=banked.z+off; e.y=10+off*slope;
             e.dz=float(1/std::hypot(1.,slope)); e.dy=float(e.dz*slope);
@@ -235,8 +277,8 @@ int main() {
     }
     trial::Errors errors{};
     assert(!trial::Sample(road,edge,0,&errors)); // no steering allowance in the standalone trial
-    edge.width=10.1f; edge.z=banked.z;
-    assert(!trial::Sample(*narrow,edge,0,&errors)); // overhang exceeds 2 m
+    edge.width=10.6f; edge.z=banked.z;
+    assert(!trial::Sample(*narrow,edge,0,&errors)); // overhang exceeds 2.25 m
     edge.width=7.4f; edge.x=90.1; edge.dx=.1f; edge.dz=.995f;
     assert(!trial::Sample(*narrow,edge,0,&errors)); // no extension past the road start
     edge=banked;

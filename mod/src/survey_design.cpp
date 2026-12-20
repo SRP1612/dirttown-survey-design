@@ -1329,7 +1329,6 @@ static grade_profile::Profile TrackingProfile(contour::Driver family, const std:
 static trial::Run ProjectRun(const bank::Surface& road) {
     trial::Run run{g_site,g_machine,road};
     run.project = true;
-    run.tipAllowance = contour::kTipAllowance;
     run.road.halfWidth = g_roadWidth / 2;
     if (road.feature < g_proj.forks.size()) run.fork = g_proj.forks[road.feature];
     if (road.feature < g_proj.pads.size()) run.pad = g_proj.pads[road.feature];
@@ -1387,7 +1386,7 @@ static void ToggleFollow() {
             name.c_str(),contour::DriverName(family),edge.width,grade_profile::Label(profile.mode),profile.reason);
     const auto boom = project ? profile.excavator : grade_profile::Boom::None;
     const bool swing = boom != grade_profile::Boom::None;
-    if (swing) project->tipAllowance=0;
+    if (project && !swing) project->tipAllowance = contour::BladeTipAllowance(edge.width);
     if (!swing && !trial::Sample(*target,edge,0,&errors)) {
         double centre;
         if (!trial::Target(*target,edge.x,edge.z,&centre))
@@ -7689,6 +7688,7 @@ static void CaptureEdge(evidence::Object& tracking) {
         const auto* road=ProjectRoad();
         if (road && !g_joinErrors.contains(road->feature)) {
             auto run = ProjectRun(*road);
+            run.tipAllowance = contour::BladeTipAllowance(e.width);
             if (g_pass.Ready() && g_pass.Matches(*road)) run.workingOffset = g_pass.plan.Offset();
             compare(run);
         }

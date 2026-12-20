@@ -163,7 +163,7 @@ static void Frame(bool gui,bool escape) {
                 if (ImGui::Button("Read joint list from F8 dump")) Start(3);
             }
             if (verified && !m.axes.empty()) {
-                ImGui::TextWrapped("Optional measurements use F8 and export a game dump. You can enter values instead.");
+                ImGui::TextWrapped("F8 exports a game dump for measurements.\nYou can also enter values manually.");
                 if (ui.review) Review();else EditAxis();
             }
             ImGui::Separator();

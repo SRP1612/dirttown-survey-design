@@ -1255,7 +1255,7 @@ For a sampled 2.50 m cut with 0.50 m steps, the five targets are 2.00, 1.50, 1.0
 
 Watch **LOW TIP** or **CENTRE** for the smallest clearance. A steady edge can enter **TRACKING** from 15 cm (6 in) above grade to 30 cm (12 in) below. If deeper, raise the boom first. Automatic tracking needs the centre and both tips on the design. On a bank, the opposite tip can still be high.
 
-**Dozer blade coverage.** Keep the blade midpoint anywhere on the selected surface. This tells S&D where to read the target height. Blade tips can overhang a road side by 1.25 m plus half the blade’s extra width over the road, up to 2 m per tip. S&D continues the local cross slope under an overhanging tip. The allowance ends at road ends and pad boundaries.
+**Dozer blade coverage.** Keep the blade midpoint anywhere on the selected surface. This tells S&D where to read the target height. Each tip can extend past the shoulder by 30% of blade width, with a minimum allowance of 1.25 m. If the blade is wider than the road, add half the difference. The total allowance stops at 2.25 m per tip. For example, the K11 Giant can overhang a 30 ft road by 2.22 m (7.28 ft). S&D continues the local cross slope under an overhanging tip. The allowance ends at road ends and pad boundaries.
 
 **On a bank**, check the tool position as well as the road width. ON controls lift and tilt. On a dozer you control blade angle and pitch. If the tool reaches its travel limit, turn tracking off, reposition and try a shallower pass.
 
