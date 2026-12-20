@@ -2827,14 +2827,18 @@ static void MoveUndoKey() {
     if (moved) { ml->Log(MOD, "undo edit: Numpad0 (the 0.9.0 default) is now Ctrl+Z");
                  Say("Undo is now Ctrl+Z (was Numpad 0). Change it in the mod settings if you want Numpad 0 back."); }
 }
-// the output folder and its import folder, made when a site loads so a player can find them before exporting anything
-static void PrepareFolders() {
-    MoveFromModFolder();
+// ML_FRAME isn't guaranteed at the main menu. Keep this startup path free of
+// shell/COM calls and legacy migrations while the Windows loader lock is held.
+static bool EnsureOutputFolders() {
     const std::string root = OutputRoot();
-    if (!MakeDir(root) || !MakeDir(SitesDir()) || !MakeDir(ImportDir()) || !MakeDir(ShareDir()) || !MakeDir(CadDir())) { ml->Log(MOD, "folders: cannot make them in %s", root.c_str()); return; }
+    for (const auto& dir : {SitesDir(), ImportDir(), ShareDir(), CadDir()}) {
+        if (!MakeDirsW(W(dir))) {
+            ml->Log(MOD, "folders: cannot create %s", dir.c_str());
+            return false;
+        }
+    }
     auto note = [](const std::string& path, const char* text) {
-        if (GetFileAttributesW(W(path).c_str()) != INVALID_FILE_ATTRIBUTES) return;
-        if (FILE* f = stake::Open(path, "w")) { fputs(text, f); fclose(f); }
+        if (FILE* f = stake::Open(path, "wx")) { fputs(text, f); fclose(f); }
     };
     note(root + "\\README.txt",
          "Survey and Design (Dirt Town mod): what is in this folder\n\n"
@@ -2854,7 +2858,11 @@ static void PrepareFolders() {
          "Put a .dtdesign file here (another player makes one with Ctrl+E; it is in their share folder).\n"
          "In the game, on the same map, press Ctrl+J (or IMPORT on the map): the first press says what the newest file holds\n"
          "and which colours it replaces; press again within 10 s to plant it. Ctrl+Z undoes the whole import.\n");
-    MoveFromDocuments();
+    return true;
+}
+static void PrepareFolders() {
+    MoveFromModFolder();
+    if (EnsureOutputFolders()) MoveFromDocuments();
 }
 static void OpenFolder(const std::string& dir) {
     session::Timer timer{session::costs.io};
@@ -6859,6 +6867,7 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
     DisableThreadLibraryCalls(hi);
     if (!(ml = MLBind())) return TRUE;
     ml->Log(MOD, "survey_design %s on game build %s", kModVersion, ml->version >= 3 && ml->game_id && *ml->game_id ? ml->game_id : "(unknown)");
+    EnsureOutputFolders();  // PrepareFolders retries on site load and file actions.
     bool ground = DtGameInit(ml, MOD);
 #ifdef SURVEY_DEPTH_PROBE
     ml->Log(MOD, "depth probe: %s", depthprobe::Install(ml, MOD) ? "hooks installed" : "unsupported build or hook failure, using ImGui");

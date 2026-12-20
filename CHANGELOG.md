@@ -6,6 +6,7 @@ The `staging3` build `6b14b4017d86` (2026-12-17, Steam `27489676`) is supported 
 
 ## 1.0.0.0 (Unreleased)
 
+- **Startup folders** are ready at the main menu. You can put designs in the import folder before loading a site.
 - **Road connections** can now follow a manual path independently of the game's automatic ordering. Connect sticks of the same colour to create a junction. New road previews automatic Game stakes links and warns when they differ from your drawing.
 - **Map tools** include a bottom toolbar, exact height entry in the selection panel, stake counts by colour and rotation for two-corner pads.
 - **Road design** now lets you set one width for a road and its future extensions, or adjust individual legs in Properties.

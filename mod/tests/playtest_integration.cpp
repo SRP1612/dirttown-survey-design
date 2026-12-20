@@ -11,6 +11,26 @@ int wmain(int argc, wchar_t** argv) {
     api.Toast = [](const char*) {};
     api.Setting = api.KeyName = [](const char*, const char*, char*, int) { return 0; };
     ml = &api;
+    // Startup must work before any site/frame, including a missing custom output tree.
+    static std::string fixtureRoot = U8(argv[1]);
+    static std::string output = fixtureRoot + "\\fresh install\\survey_design";
+    api.Setting = [](const char*, const char* key, char* out, int n) {
+        if (strcmp(key, "output folder") != 0) return 0;
+        snprintf(out, n, "%s", output.c_str()); return 1;
+    };
+    REQUIRE(!IsDir(output) && EnsureOutputFolders());
+    for (const char* dir : {"site_data", "import", "share", "civil3d"})
+        REQUIRE(IsDir(output + "\\" + dir));
+    REQUIRE(Exists(output + "\\README.txt") && Exists(output + "\\import\\README.txt"));
+    PutFile(output + "\\README.txt", "keep", false);
+    REQUIRE(RemoveDirectoryW(W(ShareDir()).c_str()));
+    PrepareFolders();
+    REQUIRE(IsDir(ShareDir()));
+    FILE* note = stake::Open(output + "\\README.txt", "rb");
+    char text[8]{};
+    REQUIRE(note && fread(text, 1, sizeof text, note) == 4 && !strcmp(text, "keep"));
+    fclose(note);
+    output = fixtureRoot;
     // the ImGui context (Gemini round 2 #1): Update reads ImGui before the draw half, so the frame binds it first
     {
         api.ImGui = [](MLImGui*) { return 0; };                  // the loader has no ImGui this frame
@@ -85,11 +105,6 @@ int wmain(int argc, wchar_t** argv) {
     }
     g_lockedColours = 0;
     // R1-4: a guest may mark a stretch edited but must not overwrite the host file.
-    static std::string fixtureRoot = U8(argv[1]);
-    api.Setting = [](const char*, const char* key, char* out, int n) {
-        if (strcmp(key, "output folder") != 0) return 0;
-        snprintf(out, n, "%s", fixtureRoot.c_str()); return 1;
-    };
     g_stretches = {{0, 1, 2, 1, "fixture", false, {{1, 999, 0, 0}, {2, 1, 0, 3}}}};
     SaveStretches();
     const std::string rampFile = SaveFile("_ramps.txt");

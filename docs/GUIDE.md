@@ -111,7 +111,7 @@ The Civil 3D helper scripts are not in the main download. If you want them, see 
 
 ### Where your files live
 
-Everything the mod writes goes into `<game folder>\mod_configs\survey_design\`, next to its settings file, unless you set `output folder`. On the map, **FILE v > Files** opens it in Explorer. The folders below (and a `README.txt` explaining them) are made the first time a site loads.
+At game startup, Survey and Design creates `share\`, `import\`, `civil3d\`, `site_data\` and a `README.txt` in `<game folder>\mod_configs\survey_design\` unless you set a custom `output folder`. You can put designs in `import\` before loading a site. On the map, **FILE v > Files** opens the output folder in Explorer.
 
 | Folder or file | What is in it |
 |---|---|
