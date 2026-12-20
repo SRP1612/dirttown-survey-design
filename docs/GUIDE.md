@@ -1440,6 +1440,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before S&D tracking can show OFF PLANE |
+| `excavator limiter` | `hard` | `hard` / `soft` | Hard brakes early for bulk digging. Soft allows light feathering on supported excavators. |
 | `blades follow curves` | `on` | `on` / `off` | Enables the experimental **S&D tracking** option in Roads & Banking. Tracking itself starts off on vehicle entry. |
 | `bank angle deg` | `default` | 0–45° or `default` | Default bank when design speed is off. `default` uses the older setting or 0°. |
 | `bank max deg` | `default` | 0–45° or `default` | Upper limit for automatic banking. `default` uses the older setting or about 4.57°. |
