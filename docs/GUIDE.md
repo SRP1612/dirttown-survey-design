@@ -998,7 +998,7 @@ Select a point on the map or use **Num7** / **Num9** with Num Lock on.
 
 ### Choose a transition
 
-Enable **Settings > Roads & Banking > Road curves**. Start with **Auto**, then check the road in **Profile**.
+Enable **Settings > Roads & Curves > Road curves**. Start with **Auto**, then check the road in **Profile**.
 
 | Problem | What to change | How to check |
 |---|---|---|
@@ -1135,12 +1135,12 @@ A manual **0°** keeps the bend level. Release **Shift** before using these keys
 
 #### Auto bank from a design speed
 
-Choose a **Design speed** above zero in **Roads & Banking**. Tighter bends get more bank, up to **Max auto bank**. If the slip warns **R below min**, increase the radius or lower the speed. The calculation uses approximate friction values for gameplay.
+Choose a **Design speed** above zero in **Banking**. Tighter bends get more bank, up to **Max auto bank**. If the slip warns **R below min**, increase the radius or lower the speed. The calculation uses approximate friction values for gameplay.
 
 #### Runoff: how the bank comes in and out
 
 1. Select a banked bend and turn **Smooth bank entry** on. With it off, the road tips abruptly at the curve.
-2. In **Roads & Banking**, set **Bank runoff**. Use `0` for the automatic distance based on width, bank and speed. A positive value sets a minimum. Increase it if the vehicle rolls too quickly.
+2. In **Banking**, set **Bank runoff**. Use `0` for the automatic distance based on width, bank and speed. A positive value sets a minimum. Increase it if the vehicle rolls too quickly.
 3. Set **Runoff on tangent**. With 20 m of runoff and a share of `1`, the road starts tilting 20 m before **PC** (curve start). With `0.67`, it starts about 13 m before PC and reaches full bank 7 m into the turn.
 4. Check **Layers > Bank Diagram**. If the curve ends before the road reaches full bank, move more of the transition onto the straight or give the bend more room.
 
@@ -1221,7 +1221,7 @@ Pairs within 0.5 m of another stick can be skipped. A game pad can extend past i
 
 **Experimental, solo only on public build `8bc760ee0dcf`.** Try a disposable site first. The blade can move as soon as tracking starts.
 
-1. Enable **Road curves** and **S&D tracking** under **Settings > Roads & Banking**. Choose **S&D points** and select a point on a road with at least two points. Tracking follows explicit joins. A crossing alone leaves the roads independent.
+1. In **Settings**, enable **Road curves** under **Roads & Curves** and **S&D tracking** under **Tracking & Bucket Limiter**. Choose **S&D points** and select a point on a road with at least two points. Tracking follows explicit joins. A crossing alone leaves the roads independent.
 2. Stop with the blade midpoint over the chosen surface. Release game Hold Grade. Press **Ctrl+T** or click **Tracking**. Check the slip for the mode your machine supports.
 3. Press **Ctrl+T** again and confirm **OFF** before repositioning, pausing or leaving the seat. Manual blade input, float, game Hold Grade or a prolonged stall can end tracking.
 
@@ -1248,7 +1248,9 @@ For a sampled 2.50 m cut with 0.50 m steps, the five targets are 2.00, 1.50, 1.0
 
 **Rescan selected road** starts over from current ground. After an edit, rescan or choose **Clear plan** to return to normal tracking. Switching design sources or leaving the site clears the plan. The saved design and game stakes stay unchanged.
 
-**Excavator passes.** On a supported fixed-bucket excavator such as the PC900, choose **Excavator limiter** in **Roads & Banking**. Select a point on the target road and arm once with **Ctrl+T**. Lift the boom, swing out to dump and return high. The slip changes from **OUTSIDE** to **READY**. Lower slowly, then release the boom and steady the bucket. Press **Ctrl+T** again to disarm.
+**Excavator passes.** The stock excavator with a detachable bucket shows **GUIDE**. Move the boom manually using the height cue. Changing the limiter or recording calibration cannot enable automatic braking on this machine.
+
+On a supported fixed-bucket excavator such as the PC900, choose **Hard** or **Soft** in **Settings > Tracking & Bucket Limiter**. Select a point on the target road and arm once with **Ctrl+T**. Lift the boom, swing out to dump and return high. The slip changes from **OUTSIDE** to **READY**. Lower slowly, then release the boom and steady the bucket. Press **Ctrl+T** again to disarm.
 
 - **Hard** (default) brakes earlier for bulk digging. If one tip leaves the road but the centre remains inside, **EDGE** means the limiter still protects the covered portion. Move both tips back onto the design to track.
 - **Soft** leaves room for light stick and curl movements when feathering. Keep both tips over the road. When a tip leaves, all controls are free.
@@ -1278,12 +1280,12 @@ S&D stores the profile and a shareable JSON report under `vehicle_profiles` in t
 
 #### Smooth a crest or dip
 
-1. Enable **Road curves**. In **Roads & Banking**, start with **Grade radius** 30 m and **Max grade length** 6 m. Zero in either global setting turns smoothing off.
+1. Enable **Road curves**. In **Roads & Curves**, start with **Grade radius** 30 m and **Max grade length** 6 m. Zero in either global setting turns smoothing off.
 2. Select the point where the grade changes. In **Properties > Grade break**, choose **Auto** for those settings. A bend shows **In** and **Out** in travel order.
 3. For more gradual changes, enter a larger **Vertical R** (0–200 m) and press **Enter**. For a fixed distance, enter **Length** (0–30 m) instead. The last entry replaces the previous choice. A fixed length applies to both ends of a bend. Enter `0` for a sharp break.
 4. Check the actual length in the panel. The maximum and the adjoining legs can shorten it. In **Profile**, the smoothed surface passes below a crest or above a dip. The point heights stay put.
 
-![Roads and Banking settings with Grade radius at 30 m and Max grade length at 6 m. Hover over Grade radius for its range.](images/grade_transition.png)
+![Grade transition settings with Grade radius at 30 m and Max grade length at 6 m. Hover over Grade radius for its range.](images/grade_transition.png)
 
 ![Survey slip from 0.9.3.3 with HERE reading ON GRADE and CROSS showing a 45.0% rise to the east](images/curves_indicator_slip.png)
 
@@ -1435,6 +1437,8 @@ When a guest tries to edit a colour they may not, the host's game drops the edit
 
 ### 10.1 Settings
 
+Open **Tracking & Bucket Limiter** for S&D tracking, Hard or Soft bucket braking, and the **OFF PLANE** warning threshold. The threshold only changes when the warning appears. **Roads & Curves** covers road geometry and vertical transitions. **Banking** covers design speed, bank angles and runoff.
+
 #### Choose metric or standard units
 
 Open the map with **Ctrl+M** and go to **Settings > Units & HUD > Readout units**. Choose **metric** for metres, centimetres, square metres and km/h, or **standard** for decimal feet, inches, square feet and mph. This choice applies across saves, including both Game stakes and S&D points.
@@ -1472,8 +1476,8 @@ apply without a restart. Your own values are kept when you update the mod.
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before S&D tracking can show OFF PLANE |
-| `excavator limiter` | `hard` | `hard` / `soft` | Hard brakes early for bulk digging. Soft allows light feathering on supported excavators. |
-| `blades follow curves` | `on` | `on` / `off` | Enables the experimental **S&D tracking** option in Roads & Banking. Tracking itself starts off on vehicle entry. |
+| `excavator limiter` | `hard` | `hard` / `soft` | Choose Hard or Soft in **Tracking & Bucket Limiter** for supported fixed buckets. The stock excavator is guidance only. |
+| `blades follow curves` | `on` | `on` / `off` | Enables the experimental **S&D tracking** option in **Tracking & Bucket Limiter**. Tracking itself starts off on vehicle entry. |
 | `bank angle deg` | `default` | 0–45° or `default` | Default bank when design speed is off. `default` uses the older setting or 0°. |
 | `bank max deg` | `default` | 0–45° or `default` | Upper limit for automatic banking. `default` uses the older setting or about 4.57°. |
 | `design speed kmh` | `0` | 0–200 (0 = off) | Auto bank from speed and radius |

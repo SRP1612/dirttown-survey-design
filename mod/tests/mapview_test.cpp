@@ -2530,16 +2530,31 @@ static void TestSettingsSnapshot() {
     for (const auto& e : r.log) CHECK(e.kind != MapEvent::Setting);
     r.Frame(2);
     ImGuiWindow* panel = Named("##settings");
-    CHECK(panel && PressIn(r, panel, "Units & HUD"));
+    CHECK(panel);
     if (!panel) return;
+    auto choose = [&](const char* setting, const char* value) {
+        r.Clear();
+        const ImGuiID id = ImHashStr(value, 0, panel->GetID(setting));
+        for (float y = panel->Pos.y + 4; y < panel->Pos.y + panel->Size.y; y += 8)
+            for (float x = panel->Pos.x + 4; x < panel->Pos.x + std::min(530.f,panel->Size.x); x += 10) {
+                r.Move({x, y});
+                if (GImGui->HoveredId != id) continue;
+                r.Click(0, {x, y});
+                return r.Count(MapEvent::Setting)==1 && r.log.back().name==setting && r.log.back().value==value;
+            }
+        return false;
+    };
+    CHECK(PressIn(r,panel,"Tracking & Bucket Limiter"));
+    r.Frame(3);
+    CHECK(panel->Scroll.y==0 && choose("excavator limiter","soft"));
+    r.in.settings.excavatorLimiter="soft";
     r.Frame(2);
-    const ImGuiID id = ImHashStr("standard", 0, panel->GetID("readout units"));
-    for (float y = panel->Pos.y + 4; y < panel->Pos.y + panel->Size.y && !r.Count(MapEvent::Setting); y += 8)
-        for (float x = panel->Pos.x + 4; x < panel->Pos.x + 220; x += 10) {
-            r.Move({x, y});
-            if (GImGui->HoveredId == id) { r.Click(0, {x, y}); break; }
-        }
-    CHECK(r.Count(MapEvent::Setting) == 1 && r.log.back().name == "readout units" && r.log.back().value == "standard");
+    CHECK(choose("excavator limiter","hard"));
+    CHECK(PressIn(r,panel,"Tracking & Bucket Limiter"));
+    r.Frame(3);
+    CHECK(PressIn(r,panel,"Units & HUD"));
+    r.Frame(2);
+    CHECK(choose("readout units","standard"));
 }
 
 static void TestRoadWidthControls(bool project) {

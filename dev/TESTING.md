@@ -128,6 +128,14 @@ Captures 194–218 show the stock excavator carrying its bucket. Its
 also replayed seven K11 captures from run `20261220-073401.42144`.
 All captures predate the wizard.
 
+**Flower Hill, 2026-12-20, 39cf71c-dirty.** Session 134422627974430481_51400,
+captures #10, #21, #26 and #30. The stock excavator_2 carried delivered_excavator_bucket.
+At #26 the 1.397 m edge had full coverage on R01 with Hard saved. The driver was
+guidance only, with 761 updates and zero lift reads. The 11:54:26 Bandicam clip
+shows GUIDE and manual corrections. The 11:54:44 clip shows the player scrolling
+past the limiter in Roads & Banking. This session does not exercise PC900 braking.
+
+- [ ] EXC-UI. Open Settings > Tracking & Bucket Limiter. Verify Hard and Soft are visible without scrolling. Change the mode, reopen Settings and check persistence. Arm the stock excavator on R01 and check GUIDE, manual correction and the unavailable limiter message. Switch to PC900 and run EXC-1.
 - [ ] EXC-1. In the fixed-bucket PC900, arm Ctrl+T. Lower over a bank, check LIMIT near grade, ease off and check TRACKING. Lift, swing out for five seconds and return high. Expect OUTSIDE then READY with no powered descent. In Hard and Soft, verify LOW TIP, gentle upward recovery at 22 cm below and no powered descent from high return. Check lift, swing and reversals stay free. Compare stick and curl braking, including Hard with a single tip out. Capture F8 in each state. Check Ctrl+T, Hold Grade, seat changes and pause disarm.
 - [ ] CAL-1. On a solo site use Ctrl+F5, confirm no Dirt Town take starts, record rest and both ends, retake a single endpoint, enter zero, reverse an axis and skip a second axis. Save and reload. Check the local profile and JSON. Test a second vehicle version and tool. No automatic control should start.
 - [ ] CAL-2. Check Ctrl+F5 recognizes the fixed PC900 bucket without asking for F8. Verify the WA900 mount refreshes without creating a dump. Repeat unmounted and after a tool change. Check that F8 never mixes ranges and that changing seats, multiplayer and game Hold Grade close the panel. Verify guidance-only resets on leaving the seat.

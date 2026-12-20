@@ -10,7 +10,7 @@ int main() {
     static int pressed = 0;
     static int volumeKeyReads = 0;
     static std::vector<std::string> reads;
-    static std::string preset = "3 button", units, volume;
+    static std::string preset = "3 button", units, volume, limiterSetting="hard";
     MLApi api{};
     api.Setting = [](const char*, const char* name, char* out, int n) {
         if (!strcmp(name, "readout units")) snprintf(out, n, "%s", units.c_str());
@@ -22,6 +22,7 @@ int main() {
     api.SetSetting = [](const char*, const char* name, const char* value) {
         if (!strcmp(name, "readout units")) units = value;
         else if (!strcmp(name, "volume units")) volume = value;
+        else if (!strcmp(name, "excavator limiter")) limiterSetting = value;
         else return 0;
         return 1;
     };
@@ -106,6 +107,13 @@ int main() {
     ReadUnits();
     REQUIRE(SettingsSnapshot().readoutUnits == "metric" && VolU(40) == 40);
     mapview::MapEvent change{mapview::MapEvent::Setting};
+    change.name = "excavator limiter"; change.value = "Soft";
+    MapEdit(change);
+    REQUIRE(limiterSetting=="soft");
+    change.value = "0.2"; MapEdit(change);
+    REQUIRE(limiterSetting=="soft");
+    change.value = "hard"; MapEdit(change);
+    REQUIRE(limiterSetting=="hard" && DesignSig()==beforeUnits);
     change.name = "readout units"; change.value = "Standard";
     MapEdit(change);
     REQUIRE(units == "standard");

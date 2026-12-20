@@ -6,6 +6,14 @@
 int main() {
     using namespace settings_spec;
     Values v;
+    assert(!strcmp(kGroups[0],"Tracking & Bucket Limiter"));
+    for (const auto& spec : kSettings) {
+        int matches = 0;
+        for (const auto* group : kGroups) if (!strcmp(group,spec.group)) ++matches;
+        assert(matches == 1);
+    }
+    for (auto key : {"excavator limiter","blades follow curves","off plane tolerance m"})
+        assert(FindSpec(key) && !strcmp(FindSpec(key)->group,kGroups[0]));
     assert(v.excavatorLimiter=="hard" && ChoicesFor("excavator limiter").count==2);
     assert(ValidateSetting("excavator limiter","Soft").normalizedValue=="soft");
     assert(!ValidateSetting("excavator limiter","0.5").ok);

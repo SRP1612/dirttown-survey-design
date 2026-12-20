@@ -469,6 +469,13 @@ int main() {
     active.store(guide);
     Demand demand;
     assert(Measure(*guide,demand) && guide->HasSample() && !Following(GetTickCount64()));
+    // Flower Hill #26: GUIDE has a readable edge but no automatic bucket control.
+    for (auto setting : {Limiter::Hard,Limiter::Soft}) {
+        limiter=setting;
+        Lever(lua,-1);
+        assert(result==-1 && !guide->excavator && guide->bucket==Bucket::Disabled && !guide->limitReads);
+    }
+    limiter=Limiter::Hard;
     Engaged(lua,0); assert(!flag);
     Error(lua,7); assert(result==7);
     drive(m,.6f,.3f); assert(liftOut==.6f && tiltOut==.3f);

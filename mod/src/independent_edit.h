@@ -247,7 +247,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
             if (e.refs.size() < 2 || e.refs.size() > 3) return fail("Select the main point and branch endpoint");
             ForkLink link{e.refs[0].id,e.refs[1].id,e.refs.size()==3 ? e.refs[2].id : 0,
                           e.x,e.z == 0 ? ForkLink{}.gradeLimit : e.z};
-            if (!opt.allowFork) return fail("Turn on Road curves in Roads & Banking");
+            if (!opt.allowFork) return fail("Turn on Road curves in Roads & Curves");
             if (e.value=="segment") {
                 auto* f = Group(p,e.refs[0].area);
                 auto* q = Point(p,link.tip);

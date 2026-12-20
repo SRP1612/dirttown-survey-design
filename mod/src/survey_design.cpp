@@ -1341,7 +1341,7 @@ static void ToggleFollow() {
     // Without simulation ticks the pause guard cannot tell whether play has resumed.
     if (!g_haveSeatTick) { Say("S&D tracking requires simulation ticks. Check the mod loader."); return; }
     CheckSeat(g_site);
-    if (!g_contourEnabled) { Say("Enable S&D tracking in Roads & Banking first"); return; }
+    if (!g_contourEnabled) { Say("Enable S&D tracking in Tracking & Bucket Limiter first"); return; }
     if (!g_independent && !g_trial) {
         if (!SoloSession()) { Say("S&D points and contour tracking require solo play"); return; }
         const auto key = CurrentKey("independent design");
@@ -1357,7 +1357,7 @@ static void ToggleFollow() {
     std::shared_ptr<trial::Run> project;
     if (g_independent) {
         const auto* road = ProjectRoad();
-        if (!g_curves) { Say("Enable Road curves in Roads & Banking to use S&D tracking"); return; }
+        if (!g_curves) { Say("Enable Road curves in Roads & Curves to use S&D tracking"); return; }
         if (!road) { Say("Select a point on an S&D road with at least two points. For a pad, select its linked road."); return; }
         if (auto err = g_joinErrors.find(road->feature); err != g_joinErrors.end()) {
             Say("Junction unavailable - %s",err->second.c_str()); return;
@@ -1405,6 +1405,8 @@ static void ToggleFollow() {
     g_followState = kFollowOn;
     g_followN = 1;
     Say(swing ? "Excavator armed. Lower over the design and release the boom near grade." :
+        profile.mode == contour::Mode::Guidance && calibration::ClassId(name)=="excavator" ?
+            "Stock excavator: manual guidance only. Bucket limiter unavailable." :
         profile.mode == contour::Mode::Guidance ? "S&D guidance only. Move the tool manually." :
         profile.mode == contour::Mode::Elevation ? "S&D elevation armed. Control tilt manually." :
         "S&D lift and tilt armed. Manual override releases tracking.");
@@ -8444,7 +8446,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 const auto fk = CurrentKey("follow curves");
                 const auto action = fk.empty() ? std::string("Click") : "Click or press " + fk;
                 if (tracking && tracking->excavator)
-                    ImGui::SetTooltip("Steady the bucket and release the boom from %.2f %s below to %.2f %s above grade.\nHard for bulk digging, Soft for feathering. Choose in Roads & Banking.\nLIMIT reduces input. Momentum can still carry the bucket below grade.\n%s to disarm.",
+                    ImGui::SetTooltip("Steady the bucket and release the boom from %.2f %s below to %.2f %s above grade.\nHard for bulk digging, Soft for feathering. Choose in Tracking & Bucket Limiter.\nLIMIT reduces input. Momentum can still carry the bucket below grade.\n%s to disarm.",
                         readout::Length(contour::kBreakawayM),readout::Unit(),readout::Length(contour::kCaptureM),
                         readout::Unit(),action.c_str());
                 else ImGui::SetTooltip("%s to follow the selected S&D road and any linked pad.\nKeep the blade midpoint on the design. Tips can overhang road sides only.\nGame Hold Grade takes priority. Off-plane tolerance: %.2f %s", action.c_str(), readout::Length(g_offPlaneTol), readout::Unit());
@@ -8462,6 +8464,10 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(dotCol), "%s", stateTxt);
             }
             if (g_machine) Row(dl, "GAME HOLD", contour::Holding(g_machine) ? "ON" : "OFF");
+            if (tracking && tracking->mode == contour::Mode::Guidance &&
+                vehicle_wizard::ui.machine == g_machine && vehicle_wizard::ui.model.id == "excavator" &&
+                vehicle_wizard::ui.model.revision == "stock")
+                Row(dl,"BUCKET LIMITER","Unavailable");
             if (tracking && tracking->excavator) {
                 const auto coverage=tracking->coverage.load();
                 const auto state=tracking->bucket.load();

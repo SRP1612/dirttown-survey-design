@@ -94,7 +94,7 @@ Stow **Grade Sticks**. They always edit wooden stakes. Check the survey slip (**
 | Ctrl+Numpad 6 | `bake bank to pad` | In Game stakes, bake a road into a spare colour. In S&D points, create a read-only strip. For a direct copy, choose [Properties > Bake to game stakes](GUIDE.md#plant-a-project-pad-as-game-stakes). |
 | Ctrl+Numpad 7 | `loop road` | Make the selected stick's road a closed loop, linked in the order its sticks were placed. On a loop: tidy it to the shortest way round; twice within 4 s: an ordinary road again |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected stick with the next one round its loop |
-| Ctrl+T | `follow curves` | Experimental solo tracking on an S&D road. Check the slip for ON (lift and tilt), LIFT (height only) or GUIDE (manual). On a supported excavator, swing out and return near grade. Choose Hard for bulk digging or Soft for feathering in Roads & Banking. Game Hold Grade takes priority. |
+| Ctrl+T | `follow curves` | Experimental solo tracking on an S&D road. Check the slip for ON (lift and tilt), LIFT (height only) or GUIDE (manual). The stock excavator is guidance only. For supported fixed buckets, choose Hard or Soft under **Tracking & Bucket Limiter**. Game Hold Grade takes priority. |
 | Ctrl+F5 | `calibrate vehicle` | Open tool calibration in a solo seat with both grade controls off. Attachment checks are automatic. Optional F8 measurements export game dumps. Ctrl+F5 returns to the panel. F9 records a Dirt Town take. |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
 
@@ -118,7 +118,7 @@ Stow **Grade Sticks**. They always edit wooden stakes. Check the survey slip (**
 
 ## In the cab
 
-For [experimental solo tracking](GUIDE.md#74-sd-contour-tracking-ctrlt), enable **Road curves** and **S&D tracking** in **Roads & Banking**. Select an S&D road. From a [linked pad](GUIDE.md#join-a-road-to-a-pad), choose the approach in Properties, for example **Select R01 (joined)**. Stop with the blade midpoint on the surface. Release game Hold Grade before pressing **Ctrl+T**. The blade can move immediately. Press again and check **OFF** before pausing or leaving the seat.
+For [experimental solo tracking](GUIDE.md#74-sd-contour-tracking-ctrlt), enable **Road curves** in **Roads & Curves** and **S&D tracking** in **Tracking & Bucket Limiter**. Select an S&D road. From a [linked pad](GUIDE.md#join-a-road-to-a-pad), choose the approach in Properties, for example **Select R01 (joined)**. Stop with the blade midpoint on the surface. Release game Hold Grade before pressing **Ctrl+T**. The blade can move immediately. Press again and check **OFF** before pausing or leaving the seat.
 
 ## While typing a height
 

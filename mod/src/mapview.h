@@ -3467,7 +3467,7 @@ inline void PadConnections(MapState& st, const MapInput& in, size_t fi, float fu
     };
     if (!sel.pad) {
         if (auto* link = LinkedPad(project,sel)) {
-            if (!in.settings.roadCurves) note("Turn on Road curves in Roads & Banking.");
+            if (!in.settings.roadCurves) note("Turn on Road curves in Roads & Curves.");
             float used = 0;
             PadTools(st,in,sel,0,link,full,used);
             ImGui::Separator();
@@ -3506,7 +3506,7 @@ inline void PadConnections(MapState& st, const MapInput& in, size_t fi, float fu
             snprintf(pair,sizeof pair,"%s #%d to %s",road.Code().c_str(),q.n ? int(q.n) : int(pi)+1,pad.Code().c_str());
             if (!in.settings.roadCurves || !fit.error.empty()) {
                 snprintf(label,sizeof label,"%s: %s",pair,!in.settings.roadCurves ?
-                         "Turn on Road curves in Roads & Banking." : PadFitHint(fit.error));
+                         "Turn on Road curves in Roads & Curves." : PadFitHint(fit.error));
                 note(label);
                 continue;
             }
@@ -3548,7 +3548,7 @@ inline void ForkTools(MapState& st, const MapInput& in, size_t fi, size_t pi, fl
         return;
     }
     const bool curves=in.settings.roadCurves;
-    if (!curves) note("Junctions need Road curves. Turn them on in Roads & Banking.");
+    if (!curves) note("Junctions need Road curves. Turn them on in Roads & Curves.");
     bool shown=false;
     auto offer = [&](const stake::Feature& main,const stake::Feature& branch,const stake::P& tip,
                      size_t at,bool segment,const independent::ForkLink* link) {
@@ -4511,7 +4511,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (!st.focus && st.settingsOpen) {
             Rule();
             BeginSlip("##settings", std::floor(260 * k));
-            for (const char* group : {"Units & HUD", "Roads & Banking", "Slopes & Pad trimming", "Grades & Vehicle"}) {
+            for (const char* group : settings_spec::kGroups) {
                 if (ImGui::CollapsingHeader(group)) {
                     for (const auto& spec : settings_spec::kSettings) {
                         if (strcmp(spec.group, group) != 0) continue;
@@ -4519,6 +4519,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         ImGui::PushID(spec.name);
                         const bool length = !strcmp(spec.unit, "m"), speed = !strcmp(spec.unit, "km/h");
                         const std::string current = settings_spec::CurrentValueString(spec.name, in.settings);
+                        const float startX = ImGui::GetCursorPosX();
+                        const float width = ImGui::GetContentRegionAvail().x;
+                        ImGui::AlignTextToFramePadding();
                         ImGui::TextUnformatted(spec.label);
                         if (length || speed) {
                             ImGui::SameLine();
@@ -4527,6 +4530,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (spec.experimental) { ImGui::SameLine(); ImGui::TextUnformatted("[Experimental]"); }
                         const auto help = spec.shortcut ? std::string(spec.help) + " Shortcut: " + KeyHint(in, spec.shortcut) : std::string();
                         Tip(spec.shortcut ? help.c_str() : spec.help);
+                        // Keep the control beside its label unless the map is too narrow.
+                        const float column = std::max(startX + 290*k,
+                            ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + 12*k);
+                        if (column + 180*k <= startX + width) ImGui::SameLine(column);
                         auto apply = [&](const char* v) { MapEvent e{MapEvent::Setting}; e.name = spec.name; e.value = v; st.events.push_back(e); };
                         const settings_spec::Choices ch = settings_spec::ChoicesFor(spec.name);
                         if (ch.isBool) {
@@ -4563,6 +4570,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 if (!convert || shown != value) apply(convert ? MetricInput(value, speed).c_str() : value);
                         }
                         Tip(spec.shortcut ? help.c_str() : spec.help);
+                        if (!strcmp(spec.name, "excavator limiter")) {
+                            const auto hint = WrappedText("The stock excavator is guidance only. Hard and Soft apply to supported fixed buckets such as the PC900.",width);
+                            ImGui::TextUnformatted(hint.c_str());
+                        }
                         ImGui::PopID();
                     }
                 }

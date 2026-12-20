@@ -82,6 +82,11 @@ inline constexpr const char* kReadoutUnits[] = {"metric", "standard"};
 inline constexpr const char* kVolumeUnits[] = {"auto", "m3", "yd3"};
 inline constexpr const char* kDesignVehicles[6] = {"haul truck", "dump truck", "loader", "excavator", "pickup", "dozer"};
 
+inline constexpr const char* kGroups[] = {
+    "Tracking & Bucket Limiter", "Units & HUD", "Roads & Curves", "Banking",
+    "Slopes & Pad trimming", "Grades & Vehicle"
+};
+
 inline constexpr SettingMeta kSettings[] = {
     {"readout units", "Readout units", "Units & HUD", "", "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph) across all saves. Files stay metric.", false},
     {"volume units", "Volume units", "Units & HUD", "", "Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.", false},
@@ -89,22 +94,22 @@ inline constexpr SettingMeta kSettings[] = {
     {"edit step", "Edit step", "Units & HUD", "m", "Raise / lower step in metres (0.02..5.0, snapped to 0.02 m).", false},
     {"undo steps", "Max undo steps (1-500)", "Units & HUD", "", "Press Enter to apply. Lowering this limit drops the oldest undo and redo steps for both sources.", false},
 
-    {"road half width", "Grading half-width", "Roads & Banking", "m", "Distance either side of road centreline counted as on-road for cut / fill grading (0.5..50 m).", false},
-    {"road width m", "Roadway width (m)", "Roads & Banking", "m", "Full width for the drawn road edges, automatic bank runoff and Bake bank. Maximum 25 m.", false},
-    {"road curves", "Road curves", "Roads & Banking", "", "Show circular curve alignments and rings on 3+ stick roads (on / off).", false},
-    {"curve radius", "Default curve radius", "Roads & Banking", "m", "Starting radius for new road bends (2..1000 m).", false},
-    {"curve stick spacing", "Curve stick spacing", "Roads & Banking", "m", "Spacing between numbered curve rings (1..100 m).", false},
-    {"blades follow curves", "S&D tracking", "Roads & Banking", "", "Allow independent S&D blade control. Select an S&D road and use Tracking to start. Game Hold Grade stays separate.", true, "follow curves"},
-    {"excavator limiter", "Excavator limiter", "Roads & Banking", "", "Hard brakes early for bulk digging. Soft allows light feathering. Applies with S&D tracking armed on supported fixed buckets.", true},
-    {"off plane tolerance m", "Off-plane tolerance", "Roads & Banking", "m", "Distance an active contour hold edge may deviate from the design plane before showing OFF PLANE (0.02..2.0 m, default 0.15).", false},
-    {"bank angle deg", "Default bank (deg)", "Roads & Banking", "deg", "Bank angle with design speed off. Enter 0 to 45 degrees.", false},
-    {"bank max deg", "Max auto bank (deg)", "Roads & Banking", "deg", "Maximum bank from design speed. Enter 0 to 45 degrees.", false},
-    {"design speed kmh", "Design speed", "Roads & Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false},
-    {"grade radius m", "Grade radius", "Roads & Banking", "m", "Approximate vertical radius for S&D surfaces. Larger values soften crests and dips. 0 to 200 m, 0 disables smoothing.", false},
-    {"grade length m", "Max grade length", "Roads & Banking", "m", "Maximum total transition length. Short segments reduce it automatically. 0 to 30 m, 0 disables smoothing.", false},
-    {"bank auto transition", "Smooth bank entry", "Roads & Banking", "", "Automatically ramp flat road smoothly into banked curves (on) or start bank abruptly at the curve (off).", false},
-    {"bank runoff m", "Bank runoff", "Roads & Banking", "m", "Minimum transition length from level to full bank (0 = auto from bank & width, up to 500 m).", false},
-    {"bank runoff on tangent", "Runoff on tangent", "Roads & Banking", "", "Share of bank runoff placed on the straight before PC / after PT (0..1).", false},
+    {"road half width", "Grading half-width", "Roads & Curves", "m", "Distance either side of road centreline counted as on-road for cut / fill grading (0.5..50 m).", false},
+    {"road width m", "Roadway width (m)", "Roads & Curves", "m", "Full width for the drawn road edges, automatic bank runoff and Bake bank. Maximum 25 m.", false},
+    {"road curves", "Road curves", "Roads & Curves", "", "Show circular curve alignments and rings on 3+ stick roads (on / off).", false},
+    {"curve radius", "Default curve radius", "Roads & Curves", "m", "Starting radius for new road bends (2..1000 m).", false},
+    {"curve stick spacing", "Curve stick spacing", "Roads & Curves", "m", "Spacing between numbered curve rings (1..100 m).", false},
+    {"blades follow curves", "S&D tracking", "Tracking & Bucket Limiter", "", "Allow independent S&D blade control. Select an S&D road and use Tracking to start. Game Hold Grade stays separate.", true, "follow curves"},
+    {"excavator limiter", "Bucket limiter", "Tracking & Bucket Limiter", "", "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Requires active tracking on a supported fixed bucket.", true},
+    {"off plane tolerance m", "Off-plane tolerance", "Tracking & Bucket Limiter", "m", "Warning threshold for OFF PLANE (0.02..2.0 m, default 0.15). This does not change bucket braking.", false},
+    {"bank angle deg", "Default bank (deg)", "Banking", "deg", "Bank angle with design speed off. Enter 0 to 45 degrees.", false},
+    {"bank max deg", "Max auto bank (deg)", "Banking", "deg", "Maximum bank from design speed. Enter 0 to 45 degrees.", false},
+    {"design speed kmh", "Design speed", "Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false},
+    {"grade radius m", "Grade radius", "Roads & Curves", "m", "Approximate vertical radius for S&D surfaces. Larger values soften crests and dips. 0 to 200 m, 0 disables smoothing.", false},
+    {"grade length m", "Max grade length", "Roads & Curves", "m", "Maximum total transition length. Short segments reduce it automatically. 0 to 30 m, 0 disables smoothing.", false},
+    {"bank auto transition", "Smooth bank entry", "Banking", "", "Automatically ramp flat road smoothly into banked curves (on) or start bank abruptly at the curve (off).", false},
+    {"bank runoff m", "Bank runoff", "Banking", "m", "Minimum transition length from level to full bank (0 = auto from bank & width, up to 500 m).", false},
+    {"bank runoff on tangent", "Runoff on tangent", "Banking", "", "Share of bank runoff placed on the straight before PC / after PT (0..1).", false},
 
     {"cut slope", "Cut slope", "Slopes & Pad trimming", "run:rise", "Side slope up to ground in cut (0 = off, 0..20).", false},
     {"fill slope", "Fill slope", "Slopes & Pad trimming", "run:rise", "Side slope down to ground in fill (0 = off, 0..20).", false},
