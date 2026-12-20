@@ -1401,6 +1401,67 @@ static void TestDraftHintGeometry() {
         }
 }
 
+// Inspect renderer order, not vertex creation order: the splitter reorders indices.
+static bool DraftBeforeBackground(const Rig& r, ImVec4 box, ImU32 bg) {
+    const ImU32 pen=mapview::SlotColour(r.in,r.st.pen.target.area);
+    auto* w=ImGui::FindWindowByName("##survey_design_map");
+    if (!w) return false;
+    auto* dl=w->DrawList; int seq=0, lastPen=-1, firstBg=INT_MAX;
+    bool clipped=true;
+    for (const auto& cmd:dl->CmdBuffer) for (unsigned i=0;i+2<cmd.ElemCount;i+=3,++seq) {
+        const ImDrawVert* v[3];
+        for (int j=0;j<3;++j) v[j]=&dl->VtxBuffer[cmd.VtxOffset+dl->IdxBuffer[cmd.IdxOffset+i+j]];
+        const float minx=std::min({v[0]->pos.x,v[1]->pos.x,v[2]->pos.x});
+        const float maxx=std::max({v[0]->pos.x,v[1]->pos.x,v[2]->pos.x});
+        const float miny=std::min({v[0]->pos.y,v[1]->pos.y,v[2]->pos.y});
+        const float maxy=std::max({v[0]->pos.y,v[1]->pos.y,v[2]->pos.y});
+        if (minx>=box.z || maxx<=box.x || miny>=box.w || maxy<=box.y) continue;
+        if (v[0]->col==bg && v[1]->col==bg && v[2]->col==bg) firstBg=std::min(firstBg,seq);
+        if (((v[0]->col|v[1]->col|v[2]->col)&0x00ffffff)==(pen&0x00ffffff) &&
+            (v[0]->col==pen || v[1]->col==pen || v[2]->col==pen)) {
+            lastPen=std::max(lastPen,seq);
+            clipped &= cmd.ClipRect.x>=r.st.canvasMin.x-1 && cmd.ClipRect.y>=r.st.canvasMin.y-1 &&
+                       cmd.ClipRect.z<=r.st.canvasMax.x+1 && cmd.ClipRect.w<=r.st.canvasMax.y+1;
+        }
+    }
+    return lastPen>=0 && firstBg<INT_MAX && lastPen<firstBg && clipped;
+}
+static void TestDraftControlsLayer() {
+    for (const ImVec2 display : {ImVec2(2560,1440), ImVec2(1280,720)}) {
+        Rig r; ImGui::GetIO().DisplaySize=display; r.st.full=true;
+        r.in.independent=true; r.st.panelOpen=false; r.in.selected=1;
+        mapview::PenStart(r.st,1); r.st.pen.colour=7; r.st.pen.snap=false; r.Frame(4);
+        r.Move({0,0});
+        const float k=paper::S();
+        const ImVec4 north{r.st.canvasMax.x-42*k,r.st.canvasMin.y+18*k,
+                           r.st.canvasMax.x-6*k,r.st.canvasMin.y+54*k};
+        const ImVec4 boxes[]={r.st.panelRect,r.st.legendBounds,r.st.scaleRect,north};
+        const ImU32 bg[]={IM_COL32(246,236,196,245),IM_COL32(246,236,196,235),
+                          IM_COL32(246,236,196,235),IM_COL32(246,236,196,235)};
+        for (int test=0;test<4;++test) {
+            const auto box=boxes[test]; CHECK(box.z>box.x && box.w>box.y);
+            const float y=(box.y+box.w)*.5f;
+            const ImVec2 left{r.st.canvasMin.x+2*k,y}, right{r.st.canvasMax.x-2*k,y};
+            r.st.pen.draft={{r.WX(left),r.WZ(left),10},{r.WX(right),r.WZ(right),10}};
+            r.Frame(); CHECK(DraftBeforeBackground(r,box,bg[test]));
+        }
+        // The real two-corner preview intersects the folded Properties panel.
+        for (bool independent : {false,true}) {
+            r.in.independent=independent; mapview::PenStart(r.st,2);
+            r.st.pen.colour=7; r.st.pen.snap=false; r.Frame(3);
+            const auto box=r.st.panelRect;
+            r.Click(0,{box.x+20*k,box.y-10*k});
+            r.Move({box.x+120*k,box.w+20*k}); r.Frame();
+            CHECK(r.st.pen.cursor && r.st.pen.draft.size()==1 && r.st.pen.preview.size()==4);
+            CHECK(DraftBeforeBackground(r,box,IM_COL32(246,236,196,245)));
+            if (!independent) { mapview::PenExit(r.st); r.Frame(25); } // separate the first clicks
+        }
+        CHECK(!r.st.panelOpen);
+        CHECK(PressIn(r,Named("selpanel"),"Show##sph"));
+        CHECK(r.st.panelOpen && r.st.pen.kind==2);
+    }
+}
+
 static void TestReversePickLevel() {
     for (bool independent : {false, true}) {
         Rig r; r.Left(); r.in.independent = independent; r.st.edit = true; r.Frame(2);
@@ -3600,7 +3661,7 @@ int main() {
     TestMultiDrag();
     TestRoadTools();
     TestStickMenu(); TestMenuVehicle(); TestLockedStickMenu(); TestRampClickLocked();
-    TestSelectionPanel(); TestPanelLocked(); TestReversePickLevel(); TestNoticeAndFooterGeometry(); TestFooterTooltips(); TestDraftHintGeometry();
+    TestSelectionPanel(); TestPanelLocked(); TestReversePickLevel(); TestNoticeAndFooterGeometry(); TestFooterTooltips(); TestDraftHintGeometry(); TestDraftControlsLayer();
     TestLegendZoom(); TestLegendLocks();
     TestDmNames(); TestDmRename(); TestDmSelectAll(); TestDmZoom(); TestDmHide(); TestDmWorldLock(); 
     TestUndoRedo();

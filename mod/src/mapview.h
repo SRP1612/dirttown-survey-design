@@ -5550,6 +5550,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (y > a.y + 30 * k && y < b.y - 56 * k) dl->AddText(ImVec2(a.x + 4 * k, y - 14 * k), kMuted, t);
             }
         }
+        // Keep draft geometry under controls whose backgrounds are submitted
+        // to this draw list, including ImGui's child-window decorations.
+        ImDrawListSplitter draftLayers;
+        // A branch can also start from this popup later in the same frame.
+        const bool splitDraft = st.pen.kind != 0 || ImGui::IsPopupOpen("##roadsegment");
+        if (splitDraft) { draftLayers.Split(dl, 2); draftLayers.SetCurrentChannel(dl, 1); }
         {                                                  // north arrow
             const ImVec2 c(b.x - 24 * k, a.y + 36 * k);
             dl->AddCircleFilled(c, 18 * k, IM_COL32(246, 236, 196, 235));
@@ -6262,6 +6268,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Font f(fMonoBold, kSmall); Tag(dl, ImVec2(p0.x + 6 * k, p0.y + 6 * k), kInk, t, taken, true);
         }
         if (st.pen.kind) {                                 // NEW ROAD / NEW PAD: the drawing, the next point, its snap and readout
+            if (splitDraft) draftLayers.SetCurrentChannel(dl, 0);
             const Pen& pen = st.pen;
             const bool road = pen.kind == 1, rect = !road && !pen.freeform;
             const ImU32 col = pen.target.area >= 0 ? SlotColour(in, pen.target.area) : IM_COL32(120, 120, 120, 255);
@@ -6379,6 +6386,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     lines.push_back({tx, kInk});
                 }
             }
+            if (splitDraft) draftLayers.SetCurrentChannel(dl, 1);
             {                                                  // drawing instructions and last refusal
                 Font f(fMonoBold, kSmall);
                 std::vector<std::pair<std::string, ImU32>> lines;
@@ -6466,6 +6474,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
             }
         }
+        if (splitDraft) draftLayers.Merge(dl);
         dl->PopClipRect();
         Frame(dl, a, b, Px(2), kInk);
 
