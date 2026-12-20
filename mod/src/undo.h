@@ -252,8 +252,15 @@ template <class Ops> Result UndoTop(Stack& st, Ops& ops, Stack* other = nullptr)
         const bool have = other && ops.Before(w, &b);
         if (ops.Restore(w)) { r.back++; if (have) rev.push_back(std::move(b)); } else r.gone++;
     }
-    st.Push(std::move(left), r.label);
-    if (other) other->Push(std::move(rev), r.label);
+    // After a missing post or a refused replant, neither the retry nor
+    // the inverse necessarily contains the whole original operation.
+    auto queue = [&](Stack& dest, Step& entries) {
+        if (entries.empty()) return;
+        const bool part = entries.size() < step.size() && !r.label.empty() && !r.label.starts_with("part of ");
+        dest.Push(std::move(entries), part ? "part of " + r.label : r.label);
+    };
+    queue(st, left);
+    if (other) queue(*other, rev);
     return r;
 }
 

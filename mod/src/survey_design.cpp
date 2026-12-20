@@ -1968,8 +1968,8 @@ static void UndoRedo(bool redo) {
         Say("%s: %d back, %d refused (too close to a stick): %s%s. Move that stick away, then %s again",
             redo ? "Redone" : "Undone", r.back, r.kept, first.c_str(), r.kept > 1 ? " and more (see the log)" : "", what);
     }
-    else if (r.gone && !r.back) Say("Cannot %s %s. The original stake is missing.", what, r.label.c_str());
-    else if (r.gone) Say("Partial %s: %d restored, %d missing", what, r.back, r.gone);
+    else if (r.gone && !r.back) Say("Cannot %s. Original stake missing. Skipped %s.", what, r.label.empty() ? "this step" : r.label.c_str());
+    else if (r.gone) Say("Partial %s. Applied %d of %d changes. Skipped missing stakes.", what, r.back, r.back + r.gone);
     // A single placed stick can also restore a path and several width records.
     // The label describes the operation. r.back counts all restored entries.
     else if (!r.label.empty()) Say("%s %s", redo ? "Redone" : "Undone", r.label.c_str());

@@ -244,7 +244,8 @@ int main() {
         CHECK(st.Pop(&s, &lab) && lab.empty());
         CHECK(st.TopLabel() == "Delete 2 sticks (Red)");
         Result r = UndoTop(st, g);
-        CHECK(r.label == "Delete 2 sticks (Red)" && r.kept == 1 && st.TopLabel() == "Delete 2 sticks (Red)");   // the kept step keeps it
+        CHECK(r.label == "Delete 2 sticks (Red)" && r.kept == 1 && st.TopLabel() == "part of Delete 2 sticks (Red)");
+        CHECK(UndoTop(st, g).kept == 1 && st.TopLabel() == "part of Delete 2 sticks (Red)");
         CHECK(Describe("Move", {Moved(0, 1), Moved(0, 2)}) == "Move 2 sticks (Red)");
         CHECK(Describe("Delete", {Moved(3, 1)}) == "Delete 1 stick (Green)");
         CHECK(Describe("Move", {Moved(0, 1), Moved(1, 1)}) == "Move 2 sticks (Red, Blue)");
@@ -306,6 +307,23 @@ int main() {
         st.Push({Moved(0, 1, 1), Removed(0, 8, 2)}, "Batch");
         Result r = UndoTop(st, g, &rd);
         CHECK(r.back == 1 && r.kept == 1 && st.Size() == 1 && rd.Size() == 1 && rd.At(0).size() == 1);
+        CHECK(st.TopLabel() == "part of Batch" && rd.TopLabel() == "part of Batch");
+    }
+    {   // The game already pulled one post. Neither Redo nor its inverse includes it.
+        Stack st, rd; Game g;
+        for (uint32_t id : {1u, 2u, 4u}) g.sticks[{0, id}] = S(id, float(id));
+        st.Push({Added(0, 1), Added(0, 2), Added(0, 3), Added(0, 4)}, "New Red road (4)");
+        const auto r = UndoTop(st, g, &rd);
+        CHECK(r.gone == 1 && r.back == 3 && g.sticks.empty() && st.Empty());
+        CHECK(rd.TopLabel() == "part of New Red road (4)");
+        CHECK(UndoTop(rd, g, &st).back == 3 && g.sticks.size() == 3);
+        CHECK(st.TopLabel() == "part of New Red road (4)");
+        CHECK(UndoTop(st, g, &rd).back == 3 && rd.TopLabel() == "part of New Red road (4)");
+    }
+    {   // A fully blocked step remains complete.
+        Stack st, rd; Game g; g.blocked.insert(2);
+        st.Push({Removed(0, 8, 2)}, "Delete 1 stick (Red)");
+        CHECK(UndoTop(st, g, &rd).kept == 1 && rd.Empty() && st.TopLabel() == "Delete 1 stick (Red)");
     }
     {   // a stick that is gone has no redo entry
         Stack st, rd; Game g;

@@ -1303,7 +1303,17 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(MoveStick(0, 3, 44.856, 145.387, NAN, 4));
     areas[0].e = uintptr_t(sticks + 3);
     Undo();
-    REQUIRE(strstr(g_hud.msg, "Cannot undo") && strstr(g_hud.msg, "missing"));
+    REQUIRE(strstr(g_hud.msg, "Cannot undo") && strstr(g_hud.msg, "missing") && strstr(g_hud.msg, "Skipped"));
+    // A later group operation can partially succeed. Redo may only cover
+    // the surviving post and must not claim to repeat both changes.
+    auto previous = sticks[0]; previous.mark -= 0.02f; --previous.steps;
+    REQUIRE(stake::StickOk(previous, areas[0].next));
+    g_undo.Push({Was{0, 0, previous}, Was{0, 3, sticks[3]}}, "Height 2 sticks (Red)");
+    Undo();
+    REQUIRE(strstr(g_hud.msg, "Partial undo") && strstr(g_hud.msg, "Applied 1 of 2") && sticks[0].mark == previous.mark);
+    REQUIRE(g_redo.TopLabel() == "part of Height 2 sticks (Red)");
+    Redo();
+    REQUIRE(strstr(g_hud.msg, "Redone part of Height 2 sticks (Red)") && sticks[0].mark != previous.mark);
     session::record = true;
     ResetDesign();
     REQUIRE(!g_live && !g_areas && !g_design.Stakes() && g_undo.Empty() && !ramp::Any(g_map.ramp));
