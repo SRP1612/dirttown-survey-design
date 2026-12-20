@@ -1,6 +1,7 @@
 // Read-only vehicle calibration. These records never grant hydraulic control.
 #pragma once
 #include "calibration_dump.h"
+#include <algorithm>
 #include <iomanip>
 #include <set>
 #include <numbers>
@@ -12,11 +13,21 @@ struct Axis {
     // Endpoints follow lever order, even when the joint moves backwards.
     std::array<double,3> value{}; // rest, first end, second end
     unsigned seen=0, manual=0;
-    bool Valid() const {
+    // A stationary joint can jitter a few hundredths of a degree while
+    // another control moves. Compare against the declared span when known.
+    double MinTravel() const {
+        if (low && high && *high>*low) return (*high-*low)*.05;
+        return unit=="deg" ? .1 : .001;
+    }
+    bool TooLittleTravel() const {
+        return seen==7 && std::abs(value[1]-value[2]) < MinTravel();
+    }
+    bool Ordered() const {
         const auto [rest,a,b]=value;
         return seen==7 && std::abs(a-b)>.0001 && std::max(std::abs(a),std::abs(b))<=10000 &&
                rest>=std::min(a,b)-.1 && rest<=std::max(a,b)+.1;
     }
+    bool Valid() const { return Ordered() && !TooLittleTravel(); }
     void Set(int slot,double v,bool edited) {
         value[slot]=v;
         seen|=1u<<slot;
@@ -94,13 +105,14 @@ inline void Definition(Model& model,string_view text) {
     std::map<string,Axis> limits;
     std::map<string,Fields> controls;
     std::vector<Fields> rams;
+    std::vector<string> controlOrder;
     string section;
     Fields f;
     auto flush=[&] {
         string name(Literal(f["name"]));
         if (section=="[[ram]]") rams.push_back(f);
         if (!SimpleName(name)) return;
-        if (section=="[[control]]") controls[name]=f;
+        if (section=="[[control]]") { controls[name]=f; controlOrder.push_back(name+".value"); }
         if (section=="[[body]]") model.bodies.emplace(name,int(model.bodies.size()));
         if (section!="[[joint]]") return;
         auto& j=model.joints[name];
@@ -143,6 +155,16 @@ inline void Definition(Model& model,string_view text) {
         f[key]=value;
     }
     flush();
+    // Match the vehicle's controls card even when hydraulic rams are listed
+    // in a different order. Profiles still use the stable joint keys.
+    auto position=[&](const Fields& ram) {
+        auto it=ram.find("ask");
+        if (it==ram.end()) return controlOrder.end();
+        return std::find(controlOrder.begin(),controlOrder.end(),Literal(it->second));
+    };
+    std::stable_sort(rams.begin(),rams.end(),[&](const Fields& a,const Fields& b) {
+        return position(a)<position(b);
+    });
     for (auto& ram:rams) {
         string key(Literal(ram["joint"])), lever(Literal(ram["ask"]));
         if (!SimpleName(key) || !lever.ends_with(".value") || model.Find(key)) continue;
@@ -223,7 +245,9 @@ inline bool Decode(Model& m,string_view data) {
         auto* axis=copy.Find(key);
         if (!axis) return false;
         axis->value={rest,a,b};axis->seen=7;axis->manual=manual;
-        if (!axis->Valid()) return false;
+        // Older profiles accepted sensor noise. Keep the other ranges
+        // available and show these readings for correction in Review.
+        if (!axis->Ordered()) return false;
     }
     if (keys.empty()) return false;
     m=std::move(copy);

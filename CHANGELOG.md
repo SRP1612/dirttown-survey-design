@@ -12,6 +12,8 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 - **Experimental dozer tracking** uses Ctrl+T on a selected S&D road in solo play. Stop with the blade over the road and game Hold Grade off. The blade can move immediately. Switch tracking off before pausing and check OFF on return.
 - **Game stakes** can follow a manual path in the map and overlay. Connect two branches of one colour. Set a whole road to 8 m, then narrow just the last leg to 5 m. Game Hold Grade follows the game's order.
 - **On foot**, stow Grade Sticks. Tap R to select. Hold right mouse or R for the radial menu and scroll over a setting to adjust it. Hover Move to preview the new position.
+- **Road overlay** shows the worked lane separately from its shoulders as dirt moves.
+- **Tool calibration** skips reminders for vehicles with automatic tracking. Record rest before moving the tool. The wizard flags readings from the wrong control.
 - **Compatibility.** Requires Dirt Town public build 8bc760ee0dcf (Steam 27535554). Complete includes a port of Mod Loader 4.0.6. Use the station for deliveries. The F10 spawner is unavailable. The separate plugin needs an updated loader.
 
 - **Find your roads and pads.** Name and search more than eight elements in one solo project. Click a shared position with placement off to cycle through its points. Each source has its own undo history.

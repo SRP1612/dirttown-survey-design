@@ -20,6 +20,24 @@ int main(int argc,char** argv) {
     loaded.attachment="ripper";assert(!Decode(loaded,data));
     loaded=m; loaded.revision="2";assert(!Decode(loaded,data));
     a.Set(0,100,false);assert(!a.Valid());
+    Model d11;
+    d11.id="dozer"; d11.build="fixture"; d11.revision="2"; d11.attachment="none";
+    Definition(d11,R"(
+[[ram]]
+joint="angle"
+ask="blade_angle.value"
+[[ram]]
+joint="tilt"
+ask="blade_tilt.value"
+[[control]]
+name="blade_tilt"
+[[control]]
+name="blade_angle"
+)");
+    assert(d11.axes.size()==2 && d11.axes.front().key=="tilt");
+    assert(Decode(d11,"SDCAL1 "+d11.Key()+"\nangle -0.00443 -0.00465 -0.00558 0\ntilt -2.18 -8.49 8.50 0\n"));
+    assert(d11.Find("angle")->TooLittleTravel() && d11.Find("tilt")->Valid());
+    assert(Encode(d11).find("angle")==string::npos);
     Pose p;
     string seat="[machine 12 excavator_2]\r\nseated 1\r\ncarries 2 delivered_bucket\r\njoints boom 64.98 stick 100 bucket -40\n";
     assert(ParseSeat(seat,"excavator_2",p) && p.attachment=="bucket" && p.joints.at("boom")==64.98);

@@ -5862,22 +5862,19 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
     auto fit = [&](bank::Edge& e) {
         if (padJoin) padJoin->Height(e.x,e.z,&e.y);
     };
-    auto mid = [&](const bank::Edge& a, const bank::Edge& b) {
-        bank::Edge m;
-        m.x = (a.x + b.x) * 0.5; m.z = (a.z + b.z) * 0.5; m.y = (a.y + b.y) * 0.5;
-        fit(m);
-        return m;
-    };
-    auto across = [&](const bank::Edge& L, const bank::Edge& R, double dL, double dC, double dR, float hw, float w) {   // a bar: each half its colour
-        const bank::Edge C = mid(L, R);
-        const stake::P a{L.x, L.z, L.y + yOff}, m{C.x, C.z, C.y + yOff}, b{R.x, R.z, R.y + yOff};
-        Line3(dl, v, a, a.y, b, b.y, halo, hw);
-        Line3(dl, v, a, a.y, m, m.y, mapview::CutFillCol((dL + dC) * 0.5, 235), w); Line3(dl, v, m, m.y, b, b.y, mapview::CutFillCol((dC + dR) * 0.5, 235), w);
+    using Edge = bank::Edge;
+    auto across = [&](const Edge& L, const Edge& R, float hw, float w) {
+        Line3(dl,v,{L.x,L.z,L.y+yOff},L.y+yOff,{R.x,R.z,R.y+yOff},R.y+yOff,halo,hw);
+        cutfill::Strips(L,R,L,R,[&](Edge a, Edge b, Edge, Edge, Edge sample) {
+            fit(a); fit(b); fit(sample);
+            Line3(dl,v,{a.x,a.z,a.y+yOff},a.y+yOff,{b.x,b.z,b.y+yOff},b.y+yOff,
+                  mapview::CutFillCol(dy(sample),235),w);
+        });
     };
     {   // the edges along the whole road, straights and curves alike, each in its cut / fill
         const double lo = bs.roadStart, hi = bs.roadEnd;
         const int n = hi > lo ? std::clamp(int(std::ceil((hi - lo) / 1.0)), 2, 4000) : -1;   // about every metre
-        bank::Edge pl, pr; double pL = NAN, pC = NAN, pR = NAN; bool havePrev = false, pRead = false; double sinceBar = 1e9;
+        bank::Edge pl, pr; double pL = NAN, pR = NAN; bool havePrev = false, pRead = false; double sinceBar = 1e9;
         for (int i = 0; i <= n; i++) {
             const double st = lo + (hi - lo) * i / n;
             bank::Edge L, R; double q;
@@ -5886,26 +5883,23 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
             ImVec2 sl, sr; double dl0, dr0;
             const bool vis = v.Point(L.x, L.y + yOff, L.z, &sl, &dl0) && v.Point(R.x, R.y + yOff, R.z, &sr, &dr0) && std::min(dl0, dr0) < farLines;
             if (!vis) { pl = L; pr = R; pRead = false; havePrev = true; sinceBar += (hi - lo) / n; continue; }   // the ground is read only where the ribbon shows
-            const bank::Edge C = mid(L, R);
-            const double dL = dy(L), dC = dy(C), dR = dy(R);
-            if (havePrev && !pRead) { pL = dy(pl); pC = dy(mid(pl, pr)); pR = dy(pr); }   // a step in from off screen
+            const double dL = dy(L), dR = dy(R);
+            if (havePrev && !pRead) { pL = dy(pl); pR = dy(pr); }
             if (havePrev) {
-                ImVec2 ql, qr, qc, sc;
-                if (v.Point(pl.x, pl.y + yOff, pl.z, &ql) && v.Point(pr.x, pr.y + yOff, pr.z, &qr)) {
-                    const bank::Edge pm = mid(pl, pr);
-                    if (v.Point(pm.x, pm.y + yOff, pm.z, &qc) && v.Point(C.x, C.y + yOff, C.z, &sc)) {   // the faint fill, each half its colour
-                        const ImU32 cL = mapview::CutFillCol((pL + pC + dL + dC) * 0.25, 55);
-                        const ImU32 cR = mapview::CutFillCol((pC + pR + dC + dR) * 0.25, 55);
-                        if (g_worldDepthBuild) {
-                            struct Pt { double x, y, z; };
-                            g_worldDepthBuild->Quad(Pt{pl.x, pl.y + yOff, pl.z}, Pt{pm.x, pm.y + yOff, pm.z}, Pt{C.x, C.y + yOff, C.z}, Pt{L.x, L.y + yOff, L.z}, ql, qc, sc, sl, cL);
-                            g_worldDepthBuild->Quad(Pt{pm.x, pm.y + yOff, pm.z}, Pt{pr.x, pr.y + yOff, pr.z}, Pt{R.x, R.y + yOff, R.z}, Pt{C.x, C.y + yOff, C.z}, qc, qr, sr, sc, cR);
-                        } else {
-                            dl->AddQuadFilled(ql, qc, sc, sl, cL);
-                            dl->AddQuadFilled(qc, qr, sr, sc, cR);
-                        }
-                    }
-                }
+                const auto flags=dl->Flags;
+                dl->Flags &= ~ImDrawListFlags_AntiAliasedFill; // shared strip edges must meet without fringes
+                cutfill::Strips(pl,pr,L,R,[&](Edge a, Edge b, Edge c, Edge d, Edge sample) {
+                    fit(a); fit(b); fit(c); fit(d); fit(sample);
+                    ImVec2 qa,qb,qc,qd;
+                    if (!v.Point(a.x,a.y+yOff,a.z,&qa) || !v.Point(b.x,b.y+yOff,b.z,&qb) ||
+                        !v.Point(c.x,c.y+yOff,c.z,&qc) || !v.Point(d.x,d.y+yOff,d.z,&qd)) return;
+                    const ImU32 color=mapview::CutFillCol(dy(sample),55);
+                    if (g_worldDepthBuild) {
+                        a.y+=yOff; b.y+=yOff; c.y+=yOff; d.y+=yOff;
+                        g_worldDepthBuild->Quad(a,b,c,d,qa,qb,qc,qd,color);
+                    } else dl->AddQuadFilled(qa,qb,qc,qd,color);
+                });
+                dl->Flags=flags;
                 const stake::P a0{pl.x, pl.z, pl.y + yOff}, a1{L.x, L.z, L.y + yOff}, b0{pr.x, pr.z, pr.y + yOff}, b1{R.x, R.z, R.y + yOff};
                 Line3(dl, v, a0, a0.y, a1, a1.y, halo, 4 * k); Line3(dl, v, a0, a0.y, a1, a1.y, mapview::CutFillCol((pL + dL) * 0.5, 235), 2 * k);
                 Line3(dl, v, b0, b0.y, b1, b1.y, halo, 4 * k); Line3(dl, v, b0, b0.y, b1, b1.y, mapview::CutFillCol((pR + dR) * 0.5, 235), 2 * k);
@@ -5913,9 +5907,9 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
             sinceBar += (hi - lo) / n;
             if (sinceBar >= 3 - 1e-6 || i == 0 || i == n) {                                // a bar across every 3 m
                 sinceBar = 0;
-                across(L, R, dL, dC, dR, 3 * k, 1.5f * k);
+                across(L, R, 3 * k, 1.5f * k);
             }
-            pl = L; pr = R; pL = dL; pC = dC; pR = dR; pRead = true; havePrev = true;
+            pl = L; pr = R; pL = dL; pR = dR; pRead = true; havePrev = true;
         }
     }
     for (auto& c : bs.cv) {
@@ -5929,7 +5923,7 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
             if (!bank::Edges(bs, st, bank::WidthAt(bs, st, half * 2) * 0.5, &L, &R, &q)) return;
             if (padJoin && padJoin->Distance(st) <= padJoin->finish) return; // authored bank is changing here
             const double f = c.e > 0 ? std::min(1.0, std::fabs(q) / c.e) : 0;
-            across(L, R, dy(L), dy(mid(L, R)), dy(R), 5 * k, 3 * k);
+            across(L, R, 5 * k, 3 * k);
             const bank::Edge& hiE = q > 0 ? L : R;                // the label stands on the high (or, level, the outside) edge
             const bank::Edge& outE = c.turn > 0 ? R : L;
             const bank::Edge& at = std::fabs(q) > 1e-6 ? hiE : outE;

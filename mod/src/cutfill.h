@@ -49,9 +49,28 @@ inline Rgb Colour(double dy) {
     return Rgb{mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b)};
 }
 
-// Ground heights kept a short while per 0.1 m spot: the world ribbon wants the ground at about every metre of every
-// banked curve on screen each frame. A spot is read again once it is `every` ms old (the player digs); past `cap`
-// spots the whole cache starts over. read(x, z, &y) -> false when there is no ground; At then gives NaN.
+// Sample the middle of each strip independently. A ridge at the road edge
+// must not keep the graded lane red. Bound the work on wide roads.
+template<class Point, class Emit>
+void Strips(const Point& pl, const Point& pr, const Point& l, const Point& r, Emit emit) {
+    const int count = std::clamp(int(std::ceil(std::hypot(l.x-r.x,l.z-r.z)-1e-6)),2,12);
+    auto at = [](const Point& a, const Point& b, double t) {
+        Point p;
+        p.x = a.x + (b.x-a.x)*t;
+        p.z = a.z + (b.z-a.z)*t;
+        p.y = a.y + (b.y-a.y)*t;
+        return p;
+    };
+    Point a=pl, d=l;
+    for (int j=1; j<=count; ++j) {
+        const double t=double(j)/count;
+        const Point b=at(pl,pr,t), c=at(l,r,t);
+        emit(a,b,c,d,at(at(a,b,.5),at(d,c,.5),.5));
+        a=b; d=c;
+    }
+}
+
+// Cache live ground per 0.1 m spot for at most one refresh interval.
 class GroundCache {
 public:
     uint64_t every = 250;

@@ -1072,6 +1072,24 @@ int wmain(int argc, wchar_t** argv) {
     // Keep calibration in the fixture. Never grant controls from a saved range.
     {
         using namespace vehicle_wizard;
+        ui={}; ui.open=true; ui.model.id="dozer"; ui.model.attachment="none";
+        SetTracking(true,grade_profile::Mode::Full);
+        REQUIRE(!NeedsPrompt());
+        SetTracking(true,grade_profile::Mode::Elevation);
+        REQUIRE(!NeedsPrompt());
+        SetTracking(true,grade_profile::Mode::Guidance);
+        REQUIRE(NeedsPrompt());
+        calibration::StockAxes(ui.model);
+        ui.index=2; ui.sequence=true; ui.slot=0;
+        calibration::Pose d11;
+        d11.attachment="none"; d11.joints={{"angle",-.0044},{"tilt",-2.18}};
+        Accept(d11);
+        d11.joints={{"angle",-.0056},{"tilt",8.50}};
+        Accept(d11);
+        REQUIRE(ui.slot==1 && ui.model.axes[2].seen==1 && ui.notice.find("Blade tilt")!=string::npos);
+        d11.joints["angle"]=-24; Accept(d11);
+        d11.joints["angle"]=24; Accept(d11);
+        REQUIRE(ui.Editing() && ui.model.axes[2].Valid());
         ui={}; ui.open=true; ui.model.id="excavator";ui.model.build="fixture";ui.model.revision="stock";
         calibration::StockAxes(ui.model);
         calibration::Pose pose;
@@ -1113,10 +1131,13 @@ int wmain(int argc, wchar_t** argv) {
             auto& wizard=vehicle_wizard::ui;
             wizard.model.id="excavator";
             calibration::StockAxes(wizard.model);
-            for (int i=0;i<3;++i) {
+            wizard.model.axes[0].first="Lower the front of the attachment to its minimum travel";
+            for (int i=0;i<6;++i) {
                 ImGui::NewFrame();
+                ImGui::SetNextWindowSize({350,510});
                 ImGui::Begin("Tool calibration");
-                if (i<2) vehicle_wizard::EditAxis(); else vehicle_wizard::Review();
+                if (i<3) vehicle_wizard::EditAxis(); else vehicle_wizard::Review();
+                if (i==2 || i==5) REQUIRE(ImGui::GetScrollMaxX()==0);
                 ImGui::End();
                 ImGui::Render();
             }

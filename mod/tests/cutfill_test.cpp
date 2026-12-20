@@ -65,6 +65,24 @@ int main() {
         True("cap: starts over, never past it", gc.Size() <= 8);
         True("NaN position: no read", std::isnan(gc.At(NAN, 0, 0, rd)));
     }
+    {   // 8 m road with untouched shoulders. Only the middle 6 m are graded.
+        struct P {double x,z,y;};
+        GroundCache gc;
+        auto row=[&](uint64_t now,float centre,int red,int green,int blue) {
+            int r=0,g=0,b=0;
+            Strips(P{-4,0,10},P{4,0,10},P{-4,1,10},P{4,1,10},[&](P,P,P,P,P sample) {
+                const auto y=gc.At(sample.x,sample.z,now,[&](float x,float,float* v) {
+                    *v=std::abs(x)>3 ? 10.6f : centre; return true;
+                });
+                auto c=Colour(y-sample.y);
+                r+=Red(c); g+=Green(c); b+=Blue(c);
+            });
+            return r==red && g==green && b==blue;
+        };
+        True("all cut before first pass",row(0,10.6f,8,0,0));
+        True("worked lane turns green without changing design",row(250,10,2,6,0));
+        True("overcut turns blue with shoulders still red",row(500,9.8f,2,0,6));
+    }
     printf(g_fail ? "%d FAILED\n" : "all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

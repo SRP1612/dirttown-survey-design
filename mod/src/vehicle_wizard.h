@@ -9,6 +9,9 @@ struct Wizard {
     string name,account,notice,lastZip,source,capability;
     std::vector<string> dirs;
     bool open=false, guidance=false, review=false, eligible=false, sequence=false;
+    bool automatic=false;
+    std::map<string,double> restJoints;
+    string restAxis;
     int slot=-1; // -1 editor, 0 rest, 1 first end, 2 second end, 3 identify tool
     size_t index=0;
     uint64_t nextPoll=0, promptUntil=0, retryAt=0;
@@ -58,6 +61,11 @@ static void Load() {
     for (auto profile:reviewed) if (Decode(m,profile)) {ui.source="Reviewed";return;}
     if (Decode(m,Read(File(m)))) ui.source="Local";
 }
+static void SetTracking(bool readable,grade_profile::Mode mode) {
+    ui.automatic=readable && mode!=grade_profile::Mode::Guidance;
+    ui.capability=readable?grade_profile::Label(mode):"No grading edge detected";
+}
+static bool NeedsPrompt() { return !ui.automatic && ui.source.empty(); }
 static void Enter() {
     ui={};ui.machine=g_machine;
     if (!g_machine) return;
@@ -99,12 +107,11 @@ static void Enter() {
         // native joint names in the identification capture.
         m.pinned=true;
     }
-    ui.capability=readable?grade_profile::Label(TrackingProfile(family,ui.name,e.width).mode):
-        "No grading edge detected";
+    SetTracking(readable,readable?TrackingProfile(family,ui.name,e.width).mode:grade_profile::Mode::Guidance);
     ui.eligible=true;
     ml->KeyName(MOD,"calibrate vehicle",ui.binding,sizeof ui.binding);
     if (!m.pinned) {m.attachment="none";Load();}
-    if (ui.source.empty()) ui.promptUntil=GetTickCount64()+12000;
+    if (NeedsPrompt()) ui.promptUntil=GetTickCount64()+12000;
 }
 static string Latest(bool fresh=false) {
     string result;
@@ -131,7 +138,7 @@ static evidence::Object Snapshot() {
     evidence::Object axes,record;
     for (const auto& a:m.axes) {
         evidence::Object item;
-        item.Add("unit",a.unit).Add("measured_or_entered",a.seen).Add("manual_mask",a.manual);
+        item.Add("unit",a.unit).Add("measured_or_entered",a.seen).Add("valid_range",a.Valid()).Add("manual_mask",a.manual);
         if (a.low) item.Add("declared_min",*a.low);
         if (a.high) item.Add("declared_max",*a.high);
         if (a.seen&1) item.Add("rest",a.value[0]);
@@ -170,6 +177,7 @@ static void Accept(Pose& p) {
     }
     if (tool!=m.attachment) {
         m.attachment=tool;
+        ui.restJoints.clear(); ui.restAxis.clear();
         for (auto& a:m.axes) {a.seen=a.manual=0;a.value={};}
         ui.index=0;ui.review=false;
         if (m.axes.empty()) for (auto& [key,value]:p.joints) m.axes.push_back({key,key});
@@ -181,8 +189,8 @@ static void Accept(Pose& p) {
     if (ui.slot==3) {
         trial::Edge e{};
         auto family=contour::Detect(g_machine);
-        if (g_machine) ui.capability=family!=contour::Driver::None && trial::Pose(g_machine,&e)?
-            grade_profile::Label(TrackingProfile(family,ui.name,e.width).mode):"No grading edge detected";
+        const bool readable=g_machine && family!=contour::Driver::None && trial::Pose(g_machine,&e);
+        SetTracking(readable,readable?TrackingProfile(family,ui.name,e.width).mode:grade_profile::Mode::Guidance);
         ui.review=!ui.source.empty() && ui.source!="Draft";
         ui.slot=-1;
         ui.notice=m.axes.empty()?"No measurable joints in this dump.":m.attachment=="none"?
@@ -195,12 +203,27 @@ static void Accept(Pose& p) {
     if (it==p.joints.end()) {
         ui.notice="Angle unavailable. Enter the values manually or skip this axis.";ui.slot=-1;return;
     }
+    if (ui.slot==0) {
+        ui.restJoints=p.joints; ui.restAxis=a.key;
+        if (ui.sequence) {a.seen=a.manual=0; a.value={};}
+    } else if (ui.restAxis==a.key && !(a.manual&1) && std::abs(it->second-a.value[0])<a.MinTravel()) {
+        for (const auto& other:m.axes) {
+            if (other.key==a.key) continue;
+            auto before=ui.restJoints.find(other.key), after=p.joints.find(other.key);
+            if (before!=ui.restJoints.end() && after!=p.joints.end() &&
+                std::abs(after->second-before->second)>other.MinTravel()) {
+                ui.notice=other.label+" moved. Check the "+a.label+" keys and retry F8.";
+                return;
+            }
+        }
+    }
     a.Set(ui.slot,it->second,false);
     ui.source="Draft";
     ui.notice.clear();
     if (!ui.sequence || ++ui.slot==3) {
         ui.slot=-1;
-        ui.notice=a.Valid()?"Check the range and direction before continuing.":"Position recorded. Check the other positions.";
+        if (a.TooLittleTravel()) ui.notice="Too little travel. Check the control and retake both ends.";
+        else ui.notice=a.Valid()?"Check the range and direction before continuing.":"Position recorded. Check the other positions.";
     }
     evidence::Event("vehicle_calibration",Snapshot());
 }

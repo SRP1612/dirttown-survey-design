@@ -1131,7 +1131,7 @@ Close bends share a transition. On an S-bend the high side changes, so the diagr
 
 #### What you see in the world (Ctrl+O)
 
-The ribbon follows both edges. Crossbars every 3 m show red for cut, blue for fill, green within 3 cm and grey without a reading. The arrow points to the high side. In **Focus**, select the road to see **level** and **full bank**. If the ribbon is hidden, change detail with **Ctrl+I**.
+The ribbon samples live ground in strips about 1 m wide, up to 12 across the road. After a pass the graded lane can turn green while the shoulders stay red. The tint and crossbars every 3 m show red for cut, blue for fill, green within 3 cm and grey without a reading. The arrow points to the high side. In **Focus**, select the road to see **level** and **full bank**. If the ribbon is hidden, change detail with **Ctrl+I**.
 
 #### What you see on the map (Ctrl+M)
 
@@ -1224,13 +1224,14 @@ Use Dirt Town’s Hold Grade for game stakes. Its colour and grade offset do not
 
 #### Calibrate a vehicle or attachment
 
-In solo play, **Ctrl+F9** opens tool calibration while seated. The reminder for a new vehicle disappears on its own. You can keep driving or choose **Guidance only this seat** to leave the tool under manual control.
+In solo play, **Ctrl+F9** opens tool calibration while seated. Vehicles that already support automatic tracking skip the reminder. Calibration is optional. You can keep driving or choose **Guidance only this seat** to leave the tool under manual control.
 
 1. Park with space to move the tool. Close the map and turn off both S&D tracking and game Hold Grade.
 2. For a detachable tool, select **Identify attachment with F8** and press **F8**. Check the attachment name. If it says **none**, mount the tool and identify it again. A bucket delivered nearby may still be detached.
-3. Select **Record three positions**. Press **F8** at a resting position, then at each requested end of travel. Move one control at a time and wait for the prompt to change. The wizard reads the game's completed debug dumps. It never moves the machine.
-4. Check the two directions and the units. Use **Retake** for one position, enter values you know, or skip the axis. **Zero** records a position of zero. **Ctrl+F9** returns to the panel during recording.
-5. Choose **Review**, then **Save local profile**. Only complete ranges are saved. A reversed range means the second lever direction gives a smaller reading.
+3. Select **Record three positions**. Leave the tool still and press **F8** to record **Rest** before moving it. Wait for the next prompt after every capture.
+4. Move only the named control to the first limit. Hold the tool still and press **F8**. Repeat at the opposite limit. **Blade tilt** raises one corner. **Blade angle** swings one end forward. If another control moved, return it to rest and retry the requested position.
+5. Check the directions and units. Use **Retake** for one position, enter values you know, or skip the axis. **Zero** enters zero. **Ctrl+F9** returns to the panel during recording.
+6. Choose **Review**, then **Save local profile**. Only complete ranges with measurable movement are saved. A reversed range means the second lever direction gives a smaller reading.
 
 S&D stores the profile and a shareable JSON report under `vehicle_profiles` in the output folder. You can send the report with your F8 dumps for review. Nothing is uploaded automatically. The profile belongs to this game build, vehicle version and tool. Repeat identification after swapping attachments. Calibration records travel and leaves the machine's tracking capabilities unchanged.
 
