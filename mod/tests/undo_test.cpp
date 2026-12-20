@@ -91,6 +91,26 @@ static Was PathBefore(int area, const roadpath::ColourPath& path) {
 
 int main() {
     {
+        // The native edit succeeded, but no fresh ID was available. Never
+        // guess the old ID for Redo, retry that plant or install its path.
+        struct Untracked : PathGame {
+            bool Plant(const Was& w, uint32_t* id) {
+                if (w.area) return PathGame::Plant(w, id);
+                uint32_t actual = 0; *id = 0;
+                return Game::Plant(w, &actual);
+            }
+        } g;
+        Stack back, forward;
+        roadpath::ColourPath path; roadpath::SeedFromOrder(path, {3,4});
+        Was width{}; width.kind=Was::SegmentWidthEdit; width.area=0; width.old.id=3; width.segmentEnd=4; width.width=8;
+        back.Push({Removed(0,4,10), Removed(1,4,20), PathBefore(0,path), width}, "Replant");
+        CHECK(UndoTop(back,g,&forward).untrackedArea==0);
+        CHECK(g.plants==1 && g.sticks.count({0,100}) && forward.Empty() && !g.path.manual && g.widths.empty());
+        CHECK(back.Size()==1 && back.At(0).size()==1 && back.At(0)[0].area==1);
+        CHECK(UndoTop(back,g,&forward).back==1 && g.plants==2 && g.sticks.count({1,101}));
+        CHECK(UndoTop(forward,g,&back).back==1 && g.pulls==1 && g.sticks.count({0,100}) && !g.sticks.count({1,101}));
+    }
+    {
         Overrides::Values r, b, length, vertical;
         Overrides maps{r, b, length, vertical};
         Was automatic = Moved(1, 4); automatic.kind = Was::BendEdit;

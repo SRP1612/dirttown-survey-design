@@ -1784,6 +1784,32 @@ static void ChangeLoop(int area, bool on, std::vector<uint32_t> ids, const char*
     g_loops.ids[area] = std::move(ids);
     SaveLoops();
 }
+// The native plant appends one record (id = previous next_id) and may
+// reallocate its vector. Validate the new record in that colour alone:
+// an unrelated unreadable colour must not hide an accepted plant.
+enum class PlantResult { Refused, Tracked, Untracked };
+static PlantResult PlantRecord(const gfn::StickOp& op, Was& added) {
+    Area before[8]{};
+    if (op.area > 7 || !g_areas || !AreasAt(g_areas, before, true)) return PlantResult::Refused;
+    const auto& old = before[op.area];
+    const size_t bytes = old.e - old.b;
+    if (!gfn::Edit(g_areas, op)) return PlantResult::Refused;
+    Area now{};
+    stake::Stick last{};
+    if (!dtg::Rd(g_areas + op.area*sizeof(Area), &now) || !AreaRules(now) ||
+        now.next != old.next+1 || now.e-now.b != bytes+sizeof(last) || !Readable(now.b, now.e-now.b) ||
+        !PeekStick((const stake::Stick*)(now.b+bytes), &last) || !stake::StickOk(last, now.next) ||
+        last.id != old.next || last.x != op.x || last.z != op.z || last.mark != op.y || last.base != op.y || last.steps)
+        return PlantResult::Untracked;
+    added = Was{op.area, int(bytes/sizeof(last)), last, true};
+    return PlantResult::Tracked;
+}
+static void WarnUntracked(const char* action, int area, bool newEdit = true) {
+    if (newEdit) g_redo.Clear();
+    g_pickArea = -1; g_liveSig = 0;
+    Say("%s stopped. The game accepted a %s stick with an unknown ID. Please check that colour before saving. Undo cannot track this stick.",
+        action, stake::kStickCol[area & 7]);
+}
 static void UndoRedo(bool redo) {
     const char* what = redo ? "redo" : "undo";
     undo::Stack& stack = redo ? g_redo : g_undo;
@@ -1817,21 +1843,20 @@ static void UndoRedo(bool redo) {
         bool Plant(const Was& w, uint32_t* id) {              // a stick the mod pulled: plant it back (a new id)
             batch.ready = false;
             gfn::StickOp op; op.area = uint8_t(w.area); op.kind = gfn::kPlant; op.x = w.old.x; op.z = w.old.z; op.y = w.old.mark;
-            if (!gfn::Edit(g_areas, op)) { refused.push_back(w); return false; }   // e.g. a stick within 0.5 m now: kept for another try
-            if (w.road >= 0) { gfn::StickOp m; m.area = uint8_t(w.area); m.kind = gfn::kMode; m.road = uint8_t(w.road); gfn::Edit(g_areas, m); }
-            stake::Stick* sp; stake::Stick last{}; int k = 0;  // its new id (the area's last): older undo steps follow it
-            k = StickCount(w.area) - 1;
+            Was added{};
+            const auto result = PlantRecord(op, added);
+            if (result == PlantResult::Refused) { refused.push_back(w); return false; }
             verified = false; // replants receive new IDs and bases
-            if (StickPtr(w.area, k, &sp) && PeekStick(sp, &last) && last.id) {
-                *id = last.id;
-                RestoreBend(w, *id);
-                loops |= loop::Remap(g_loops, w.area, w.old.id, *id);   // a loop: back in its old slot (#11)
-                roadPaths |= roadpath::Remap(g_roadPaths, w.area, w.old.id, *id);
-                banks |= RemapRoadWidths(w.area, w.old.id, *id);
-                if (session::record) evidence::Event("replant", evidence::Object{}.Add("area", w.area)
-                    .Add("old_id", w.old.id).Add("id", *id).Add("radius", w.radius).Add("bank", w.bank));
-                radii |= w.radius > 0; banks |= w.bank >= 0 || w.grade >= 0 || w.gradeRadius >= 0;
-            }
+            if (result == PlantResult::Untracked) return true; // id remains zero: no retry or guessed inverse
+            if (w.road >= 0) { gfn::StickOp m; m.area = uint8_t(w.area); m.kind = gfn::kMode; m.road = uint8_t(w.road); gfn::Edit(g_areas, m); }
+            *id = added.old.id;
+            RestoreBend(w, *id);
+            loops |= loop::Remap(g_loops, w.area, w.old.id, *id);   // a loop: back in its old slot (#11)
+            roadPaths |= roadpath::Remap(g_roadPaths, w.area, w.old.id, *id);
+            banks |= RemapRoadWidths(w.area, w.old.id, *id);
+            if (session::record) evidence::Event("replant", evidence::Object{}.Add("area", w.area)
+                .Add("old_id", w.old.id).Add("id", *id).Add("radius", w.radius).Add("bank", w.bank));
+            radii |= w.radius > 0; banks |= w.bank >= 0 || w.grade >= 0 || w.gradeRadius >= 0;
             return true;
         }
         bool Before(const Was& w, Was* b) {                   // the entry that redoes w: the stick as it is now
@@ -1904,6 +1929,7 @@ static void UndoRedo(bool redo) {
         if (!redo) session::undone = verified && wasRamp;
     }
     for (int a = 0; a < 8; a++) if (rebuild[a]) gfn::Rebuild(g_areas, a);
+    if (r.untrackedArea >= 0) { WarnUntracked(redo ? "Redo" : "Undo", r.untrackedArea, false); return; }
     // read the sticks again now: later this frame the map prunes ramp marks against g_design (a replant's new id)
     // and follows the selected stick's colour
     if (g_live) {
@@ -1949,24 +1975,21 @@ static int StickCount(int area) {                          // one read of the ar
     if (!g_areas || area < 0 || area > 7 || !AreasAt(g_areas, a, true)) return 0;
     return int((a[area].e - a[area].b) / 24);
 }
-// plants one stick through the game; *w (when the game took it) is its undo entry (added: undo pulls it)
-static bool PlantStick(int area, double x, double z, double y, Was* w, bool* got) {
-    *got = false;
-    if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(y) || std::fabs(x) >= 1e5 || std::fabs(z) >= 1e5 || std::fabs(y) >= 1e4) return false;
+static PlantResult PlantStick(int area, double x, double z, double y, Was& added) {
+    if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(y) || std::fabs(x) >= 1e5 || std::fabs(z) >= 1e5 || std::fabs(y) >= 1e4) return PlantResult::Refused;
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPlant;
     op.x = float(x); op.z = float(z); op.y = float(std::round(y / 0.02) * 0.02);
-    if (!gfn::Edit(g_areas, op)) return false;
-    const int k = StickCount(area) - 1;                       // the new record is the area's last
-    stake::Stick* sp; stake::Stick last{};
-    if (k >= 0 && StickPtr(area, k, &sp) && PeekStick(sp, &last)) { *w = Was{area, k, last, true}; *got = true; }
-    return true;
+    return PlantRecord(op, added);
 }
 static bool AddStick(int area, double x, double z, double y, bool sayIt = true) {
     if (!CanEdit() || RefuseLocked(area, "Add stick")) return false;
     if (!g_live || !gfn::g_edit || area < 0 || area > 7) { if (sayIt) Say("Add stick: needs live sticks and the game's stick edit"); return false; }
-    Was w{}; bool got = false;
-    if (!PlantStick(area, x, z, y, &w, &got)) { if (sayIt) Say("Add stick: the game refused it (too close to another stick, or the colour is full)"); return false; }
-    if (got) { PushUndoV({w}, "Add"); }
+    Was w{};
+    const auto result = PlantStick(area, x, z, y, w);
+    if (result == PlantResult::Refused) { if (sayIt) Say("Add stick: the game refused it (too close to another stick, or the colour is full)"); return false; }
+    if (result == PlantResult::Untracked) { WarnUntracked("Add", area); return false; }
+    PushUndoV({w}, "Add");
+    g_pickArea = area; g_pickId = w.old.id;
     if (sayIt) Say("%s stick added at E %.2f N %.2f, %.2f", stake::kStickCol[area], x + g_e0, -z + g_n0, std::round(y / 0.02) * 0.02);
     return true;
 }
@@ -2135,11 +2158,14 @@ static void PlaceCurveSticks(size_t fi) {
         if (close) { skipped++; continue; }
         gfn::StickOp op; op.area = uint8_t(t); op.kind = gfn::kPlant;
         op.x = float(r.p.x); op.z = float(r.p.z); op.y = float(std::round(r.p.y / 0.02) * 0.02);
-        if (!gfn::Edit(g_areas, op)) { skipped++; continue; }
-        stake::Stick* sp; stake::Stick last{}; int k = 0;      // the new record is the area's last
-        k = StickCount(t) - 1;
-        if (!StickPtr(t, k, &sp) || !PeekStick(sp, &last)) continue;
-        Was w{t, k, last, true}; undo.push_back(w);
+        Was w{};
+        const auto result = PlantRecord(op, w);
+        if (result == PlantResult::Refused) { skipped++; continue; }
+        if (result == PlantResult::Untracked) {
+            PushUndoV(std::move(undo), "Curve sticks");
+            WarnUntracked("Curve sticks", t); return;
+        }
+        undo.push_back(w);
         all.push_back({r.p.x, r.p.z, r.p.y});
         if (undo.size() == 1) { gfn::StickOp m; m.area = uint8_t(t); m.kind = gfn::kMode; m.road = 1; gfn::Edit(g_areas, m); }
     }
@@ -3175,12 +3201,12 @@ static bool NewestShare(std::string* path, FILETIME* when) {
     FindClose(h);
     return got;
 }
-static void EndImport(bool stopped) {
+static void EndImport(bool stopped, int untrackedArea = -1) {
     g_importBusy = false;
     if (g_impBake.empty()) {
         bool loopsChanged = false, rpChanged = false;
         for (int a = 0; a < 8; a++) {
-            if (!g_impIn[a] || !g_impPlanted[a]) continue;
+            if (!g_impIn[a] || !g_impPlanted[a] || a == untrackedArea) continue;
             const bool wantOn = !g_imp.manualPath[a] && g_impLoopOn[a] && g_impLoopIds[a].size() >= 3;
             const std::vector<uint32_t> wantIds = wantOn ? g_impLoopIds[a] : std::vector<uint32_t>{};
             if (g_loops.on[a] != wantOn || g_loops.ids[a] != wantIds) {
@@ -3225,6 +3251,10 @@ static void EndImport(bool stopped) {
     for (int a = 0; a < 8; a++) { g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); g_impPlantedIds[a].clear(); }
     if (g_impRadii) { g_impRadii = false; SaveRadii(); }
     if (g_impBanks) { g_impBanks = false; SaveBank(); }
+    if (untrackedArea >= 0) {
+        WarnUntracked(g_impBake.empty() ? "Import" : "Bake", untrackedArea);
+        g_impBake.clear(); return;
+    }
     if (!g_impBake.empty()) {                                 // a bake: one colour, planted as a pad
         int col = 0; for (int a = 0; a < 8; a++) if (g_impPlanted[a] || g_impSkipped[a]) col = a;
         const std::string road = g_impBake; g_impBake.clear();
@@ -3311,15 +3341,17 @@ static void StepImport() {
             continue;
         }
         if (g_impPlanted[o.area] >= 256) { g_impSkipped[o.area]++; continue; }   // the game's limit (the colour was cleared)
-        Was w{}; bool got = false;
-        if (!PlantStick(o.area, o.x, o.z, o.y, &w, &got)) { g_impSkipped[o.area]++; g_impPlantedIds[o.area].push_back(0); continue; }
+        Was w{};
+        const auto result = PlantStick(o.area, o.x, o.z, o.y, w);
+        if (result == PlantResult::Refused) { g_impSkipped[o.area]++; g_impPlantedIds[o.area].push_back(0); continue; }
+        if (result == PlantResult::Untracked) { EndImport(true, o.area); return; }
         g_impPlanted[o.area]++;
-        g_impPlantedIds[o.area].push_back(got ? w.old.id : 0);
-        if (got) g_impAdded.push_back(w);
-        if (got && g_impLoopOn[o.area]) g_impLoopIds[o.area].push_back(w.old.id);
-        if (got && o.r > 0) { stake::P q{}; q.id = w.old.id; g_radius[BendKey(o.area, 0, q)] = o.r; g_impRadii = true; }   // the game gave it its id
-        if (got && o.b >= 0) { stake::P q{}; q.id = w.old.id; g_bankE[BendKey(o.area, 0, q)] = std::min(o.b, bank::kMaxBankPct); g_impBanks = true; }   // and its bank
-        if (got && o.road && (o.grade >= 0 || o.gradeRadius >= 0)) {
+        g_impPlantedIds[o.area].push_back(w.old.id);
+        g_impAdded.push_back(w);
+        if (g_impLoopOn[o.area]) g_impLoopIds[o.area].push_back(w.old.id);
+        if (o.r > 0) { stake::P q{}; q.id = w.old.id; g_radius[BendKey(o.area, 0, q)] = o.r; g_impRadii = true; }   // the game gave it its id
+        if (o.b >= 0) { stake::P q{}; q.id = w.old.id; g_bankE[BendKey(o.area, 0, q)] = std::min(o.b, bank::kMaxBankPct); g_impBanks = true; }   // and its bank
+        if (o.road && (o.grade >= 0 || o.gradeRadius >= 0)) {
             stake::P q{}; q.id = w.old.id;
             SetGradeChoice(BendKey(o.area, 0, q), {o.grade, o.gradeRadius});
             g_impBanks = true;
@@ -5837,9 +5869,11 @@ static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& bef
         gfn::StickOp op; op.kind = gfn::kPull; op.area = uint8_t(w.area); op.id = w.old.id;
         return gfn::Edit(g_areas, op);
     };
-    auto plant = [](int area, const Was& w, Was& added) {
-        bool got = false;
-        if (!PlantStick(area, w.old.x, w.old.z, w.old.mark, &added, &got) || !got) return false;
+    int untrackedArea = -1;
+    auto plant = [&](int area, const Was& w, Was& added) {
+        const auto result = PlantStick(area, w.old.x, w.old.z, w.old.mark, added);
+        if (result == PlantResult::Untracked) untrackedArea = area;
+        if (result != PlantResult::Tracked) return false;
         stake::Stick* ptr;
         BendValues().Write(w, HistoryKey(added));
         if (!StickPtr(area, added.idx, &ptr) || !PokeStick(ptr, w.old)) return false;
@@ -5868,7 +5902,7 @@ static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& bef
     if (!ok) {
         // Roll back in pairs. Keep any refused recovery on the ordinary undo stack.
         undo::Step retry;
-        while (!step.empty()) {
+        while (!step.empty() && untrackedArea < 0) {
             if (step.back().added) {
                 const Was a = step.back(); step.pop_back();
                 if (!pull(a)) { retry.push_back(a); retry.push_back(step.back()); step.pop_back(); continue; }
@@ -5876,13 +5910,23 @@ static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& bef
             }
             const Was w = step.back(); step.pop_back();
             Was restored{};
-            if (!plant(src, w, restored) && !restored.added) { retry.push_back(w); continue; }
+            if (!plant(src, w, restored) && !restored.added) {
+                if (untrackedArea >= 0) break; // this source replant may already be back
+                retry.push_back(w); continue;
+            }
             g_undo.Remap(src, w.old.id, restored.old.id);
             g_redo.Remap(src, w.old.id, restored.old.id);
             if (restored.old.id) RemapRoadWidths(src, w.old.id, restored.old.id);
             BendValues().Write(Was{}, HistoryKey(w));
         }
-        if (!retry.empty()) { PushUndo(std::move(retry), "Recover split"); Say("Split interrupted: check both colours and use Undo to recover remaining sticks."); }
+        if (untrackedArea >= 0) {
+            // Keep known changes only. Do not replant over an uncertain
+            // destination or repeat an accepted source recovery.
+            retry.insert(retry.end(), step.begin(), step.end());
+            PushUndo(std::move(retry), "Recover split");
+            WarnUntracked("Split", untrackedArea);
+        }
+        else if (!retry.empty()) { PushUndo(std::move(retry), "Recover split"); Say("Split interrupted: check both colours and use Undo to recover remaining sticks."); }
         else Say("Split refused by game. Previous sticks replanted.");
     } else {
         // Record both sides before changing any width. The same undo step
@@ -6016,11 +6060,14 @@ static void PlantMany(const mapview::MapEvent& e) {
     // point is in, so a refusal can take the others back without clearing redo or evicting an older step.
     undo::Step added;
     size_t planted = 0;
-    bool untracked = false;
     for (const dtools::PlantPoint& q : e.pts) {
-        Was w{}; bool got = false;
-        if (!PlantStick(area, q.x, q.z, q.y, &w, &got)) break;
-        if (!got) { untracked = true; break; }                // planted but not found again: cannot be pulled by id
+        Was w{};
+        const auto result = PlantStick(area, q.x, q.z, q.y, w);
+        if (result == PlantResult::Refused) break;
+        if (result == PlantResult::Untracked) {
+            PushUndo(std::move(added), label);
+            WarnUntracked(e.road ? "New road" : "New pad", area); return;
+        }
         added.push_back(w);
         if (fresh && planted == 0) {                          // a colour's first stick: pad or road as drawn
             gfn::StickOp m; m.area = uint8_t(area); m.kind = gfn::kMode; m.road = e.road ? 1 : 0;
@@ -6034,15 +6081,12 @@ static void PlantMany(const mapview::MapEvent& e) {
             gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = added[i].old.id;
             if (!gfn::Edit(g_areas, op)) { stuckN++; if (stuckN <= 3) { if (!stuck.empty()) stuck += ", "; stuck += std::string(col) + " #" + std::to_string(added[i].old.id); } }
         }
-        if (untracked) Say("New %s: a point went in that could not be tracked; check the %s sticks", col, col);
         if (stuckN) Say("New %s refused at point %zu; %zu point(s) could not be taken back: %s%s. Pull them by hand", col, planted + 1, stuckN, stuck.c_str(), stuckN > 3 ? " and more" : "");
         else Say("New %s refused: the game would not take point %zu (too close to a stick, or off the map)%s", col, planted + 1, planted ? "; the others were taken back" : "");
         return;
     }
+    g_pickArea = area; g_pickId = added.back().old.id;
     PushUndo(std::move(added), label);                        // one step: one undo pulls the whole feature
-    stake::Stick* sp; stake::Stick last{};                    // select the last stick planted
-    const int k = StickCount(area) - 1;
-    if (k >= 0 && StickPtr(area, k, &sp) && PeekStick(sp, &last)) { g_pickArea = area; g_pickId = last.id; }
     Say("%s: %zu sticks planted%s%s (Ctrl+Z undoes the whole %s)", label.c_str(), planted, e.value.empty() ? "" : ", ", e.value == "insert" ? "inserted" : e.value.c_str(), e.road ? "road" : "pad");
 }
 // delete a batch: one undo step puts them all back
@@ -6272,8 +6316,10 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         UndoGroup ug("Start same-colour branch");
         roadpath::ColourPath next = g_roadPaths.col[e.area];
         SeedRoadPathIfNeeded(e.area, next);
-        Was added{}; bool got = false;
-        if (!PlantStick(e.area, e.x, e.z, e.y, &added, &got) || !got || !added.old.id) {
+        Was added{};
+        const auto result = PlantStick(e.area, e.x, e.z, e.y, added);
+        if (result == PlantResult::Untracked) { WarnUntracked("Start branch", e.area); return; }
+        if (result == PlantResult::Refused) {
             Say("Start branch refused by game (too close to another stick or colour full)");
             return;
         }
@@ -6389,9 +6435,6 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
             gfn::Edit(g_areas, m);
             Say("New %s %s started: right-click to add its next sticks", stake::kStickCol[area], e.road ? "road" : "pad");
         }
-        stake::Stick* sp; stake::Stick last{}; int k = 0;     // select the new stick (to raise or lower it next)
-        k = StickCount(area) - 1;
-        if (StickPtr(area, k, &sp) && PeekStick(sp, &last)) { g_pickArea = area; g_pickId = last.id; }
         return;
     }
     switch (e.kind) {                                         // wave 1: batch edits name their sticks by (colour, id)
@@ -6886,10 +6929,7 @@ static void PlacePointHere(uintptr_t site, int area, bool road) {
         }
         return;
     }
-    if (!PrepareNativeMutation() || !AddStick(area, pos[0], pos[2], ground ? double(gy) : pos[1])) return;
-    const int k = StickCount(area) - 1;
-    stake::Stick* sp = nullptr; stake::Stick last{};
-    if (k >= 0 && StickPtr(area, k, &sp) && PeekStick(sp, &last)) { g_pickArea = area; g_pickId = last.id; }
+    if (PrepareNativeMutation()) AddStick(area, pos[0], pos[2], ground ? double(gy) : pos[1]);
 }
 static HWND RadialWindow() {
     HWND window = GetForegroundWindow();

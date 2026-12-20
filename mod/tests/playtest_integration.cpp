@@ -130,6 +130,9 @@ static int splitCalls = 0, refusePullAt = 0;
 static int splitRefuseDestinationAt = 0, splitDestinationPlants = 0;
 static bool splitRefuseSource = false;
 static int splitRefuseSourceAt = 0, splitSourcePlants = 0;
+enum class PlantFault { None, OtherArea, TargetArea, NoAppend, WrongId, WrongPosition };
+static PlantFault plantFault = PlantFault::None;
+static int plantFaultAt = 0, plantAttempts = 0;
 static bool FixtureSplitEdit(void*, const void* raw) {
     ++splitCalls;
     const auto& op = *static_cast<const gfn::StickOp*>(raw);
@@ -137,12 +140,14 @@ static bool FixtureSplitEdit(void*, const void* raw) {
     auto* data = reinterpret_cast<stake::Stick*>(a.b);
     const size_t count = (a.e-a.b)/sizeof(stake::Stick);
     if (op.kind == gfn::kPull) {
+        splitAreas[7].mode = 1; // end any transient fault in the unrelated empty area
         if (splitCalls == refusePullAt) return false;
         size_t i = 0; while (i < count && data[i].id != op.id) ++i;
         if (i == count) return false;
         memmove(data+i, data+i+1, (count-i-1)*sizeof(stake::Stick)); a.e -= sizeof(stake::Stick); return true;
     }
     if (op.kind == gfn::kPlant) {
+        const auto fault = ++plantAttempts == plantFaultAt ? plantFault : PlantFault::None;
         if (op.area == 1 && ++splitDestinationPlants == splitRefuseDestinationAt) return false;
         if (op.area == 0 && (splitRefuseSource || ++splitSourcePlants == splitRefuseSourceAt)) return false;
         if (a.e + sizeof(stake::Stick) > a.c) return false;
@@ -155,10 +160,87 @@ static bool FixtureSplitEdit(void*, const void* raw) {
             for (size_t j = 0; j < (area.e-area.b)/sizeof(*sticks); ++j)
                 if (std::hypot(sticks[j].x-op.x, sticks[j].z-op.z) < gap) return false;
         }
-        data[count] = {op.x,op.z,op.y,op.y,0,a.next++}; a.e += sizeof(stake::Stick); return true;
+        if (fault == PlantFault::NoAppend) return true;
+        if (fault == PlantFault::WrongId) ++a.next;
+        data[count] = {op.x,op.z,op.y,op.y,0,a.next++}; a.e += sizeof(stake::Stick);
+        if (fault == PlantFault::WrongPosition) data[count].x += 1;
+        if (fault == PlantFault::OtherArea) splitAreas[7].mode = 2;
+        if (fault == PlantFault::TargetArea) a.mode = 2;
+        return true;
     }
     if (op.kind == gfn::kMode) { a.mode = op.road; return true; }
     return false;
+}
+static int TestPlantReadback() {
+    alignas(8) unsigned char bytes[0x500]{};
+    auto* areas = reinterpret_cast<Area*>(bytes);
+    const float step = .02f; memcpy(bytes+0x42c, &step, sizeof step);
+    stake::Stick pool[8][16]{};
+    splitAreas = areas; gfn::g_edit = FixtureSplitEdit; g_live = true;
+    auto refresh = [&]() {
+        g_areas = uintptr_t(areas); g_liveSig = 0; g_stickSearchAt = GetTickCount64();
+        return LiveSticks(&g_design, &g_liveSig);
+    };
+    auto reset = [&](PlantFault fault, int at = 1) {
+        plantAttempts = splitCalls = splitSourcePlants = splitDestinationPlants = 0;
+        splitRefuseSourceAt = splitRefuseDestinationAt = 0; splitRefuseSource = false;
+        plantFault = fault; plantFaultAt = at;
+        for (int i=0; i<8; ++i) areas[i] = {1,1,uintptr_t(pool[i]),uintptr_t(pool[i]),uintptr_t(pool[i]+16)};
+        for (int i=0; i<4; ++i) pool[0][i] = {float(i*10),0,10,10,0,uint32_t(i+1)};
+        areas[0].next = 5; areas[0].e = uintptr_t(pool[0]+4);
+        g_undo.Clear(); g_redo.Clear(); g_loops = {}; g_roadPaths = {}; g_design = {};
+        return refresh();
+    };
+    auto warning = [] { return strstr(g_hud.msg, "ID") && strstr(g_hud.msg, "check"); };
+    // Another colour failing validation cannot orphan the new stick or
+    // make Redo use the pre-delete ID. Restore its readability after Undo.
+    REQUIRE(reset(PlantFault::OtherArea) && DeleteStick(0,3,4));
+    Undo(); areas[7].mode = 1; REQUIRE(refresh());
+    REQUIRE(plantAttempts==1 && g_redo.Size()==1 && g_redo.At(0)[0].old.id==5 && pool[0][3].id==5);
+    Redo(); REQUIRE(StickCount(0)==3 && g_redo.Empty());
+    mapview::MapEvent split{mapview::MapEvent::SplitRoad}; split.refs={{0,2},{0,3}}; split.area=1;
+    for (int at : {1,2}) {
+        REQUIRE(reset(PlantFault::OtherArea, at)); MapEdit(split);
+        areas[7].mode = 1; REQUIRE(refresh());
+        REQUIRE(StickCount(0)==4 && !StickCount(1) && g_undo.Empty());
+    }
+    // A true return can never justify guessing the previous last stick,
+    // the counter, or an unrelated append. A new edit invalidates redo.
+    for (auto fault : {PlantFault::TargetArea, PlantFault::NoAppend, PlantFault::WrongId, PlantFault::WrongPosition}) {
+        REQUIRE(reset(fault)); g_redo.Push({Was{0,0,pool[0][0]}});
+        REQUIRE(!AddStick(0,40,0,10) && warning() && g_undo.Empty() && g_redo.Empty());
+        REQUIRE(plantAttempts==1 && splitCalls==1 && pool[0][3].id==4);
+    }
+    REQUIRE(reset(PlantFault::TargetArea) && DeleteStick(0,3,4));
+    Undo(); REQUIRE(warning() && g_redo.Empty() && g_undo.Empty() && plantAttempts==1);
+    areas[0].mode = 1; REQUIRE(refresh() && StickCount(0)==4);
+    Undo(); Redo(); REQUIRE(plantAttempts==1 && StickCount(0)==4);
+    // If the destination is unreadable, keep the known source removal
+    // for recovery. Never immediately replant into an uncertain position.
+    REQUIRE(reset(PlantFault::TargetArea)); MapEdit(split);
+    REQUIRE(warning() && plantAttempts==1 && g_undo.Size()==1 && g_undo.At(0).size()==1 && g_undo.At(0)[0].removed);
+    areas[1].mode = 1; REQUIRE(refresh() && StickCount(0)==3 && StickCount(1)==1);
+    // An accepted but unreadable source rollback must not be queued again.
+    REQUIRE(reset(PlantFault::TargetArea,2)); splitRefuseDestinationAt = 1; MapEdit(split);
+    REQUIRE(warning() && plantAttempts==2 && g_undo.Empty());
+    areas[0].mode = 1; REQUIRE(refresh() && StickCount(0)==4 && !StickCount(1));
+    mapview::MapEvent many{mapview::MapEvent::PlantMany}; many.area=1; many.road=true;
+    many.pts={{50,0,11},{60,0,12},{70,0,13}};
+    REQUIRE(reset(PlantFault::TargetArea,2)); MapEdit(many);
+    REQUIRE(warning() && plantAttempts==2 && g_undo.Size()==1 && g_undo.At(0).size()==1);
+    areas[1].mode = 1; REQUIRE(refresh() && StickCount(1)==2);
+    Undo(); REQUIRE(StickCount(1)==1 && pool[1][0].id==2);
+    mapview::MapEvent branch{mapview::MapEvent::PathBranchSame}; branch.area=0; branch.x=40; branch.z=3; branch.y=12;
+    REQUIRE(reset(PlantFault::TargetArea)); MapEdit(branch);
+    REQUIRE(warning() && g_undo.Empty() && !g_roadPaths.col[0].manual && plantAttempts==1);
+    REQUIRE(reset(PlantFault::TargetArea,2)); g_imp={}; g_imp.sticks={{1,true,50,0,11},{1,true,60,0,12},{1,true,70,0,13}};
+    StartImport(); REQUIRE(g_importBusy); StepImport();
+    REQUIRE(warning() && !g_importBusy && plantAttempts==2 && g_undo.Size()==1 && g_undo.At(0).size()==1);
+    areas[1].mode=1; REQUIRE(refresh() && StickCount(1)==2);
+    Undo(); REQUIRE(StickCount(1)==1 && pool[1][0].id==2);
+    plantFault = PlantFault::None; plantFaultAt = 0; g_imp = {}; gfn::g_edit = nullptr; splitAreas = nullptr;
+    g_undo.Clear(); g_redo.Clear(); g_live = false; g_liveSig = g_areas = g_stickSearchAt = 0; g_design = {};
+    return 0;
 }
 static int TestImportSafety() {
     alignas(8) unsigned char bytes[0x500]{};
@@ -537,6 +619,7 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(TestRoadGrade(fixtureRoot) == 0);
     REQUIRE(TestSplitSafety(fixtureRoot) == 0);
     REQUIRE(TestImportSafety() == 0);
+    REQUIRE(TestPlantReadback() == 0);
     Area areas[8]{};
     for (auto& a : areas) a.next = 1;
     stake::Stick sticks[] = {{0,0,0,0,0,1}, {1,0,3,3,0,2}, {2,0,6,6,0,3}, {3,0,3,3,0,4}};

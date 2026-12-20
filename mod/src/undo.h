@@ -198,7 +198,7 @@ private:
 // Refused plants stay on the stack as one smaller step for another try (kept); older steps follow new ids.
 // other: the opposite stack (the redo stack when undoing, the undo stack when redoing). The step that undoes this one
 // is pushed there with the same label; a plant's new id is remapped on both stacks.
-struct Result { int back = 0, gone = 0, kept = 0; bool none = false; std::string label; };
+struct Result { int back = 0, gone = 0, kept = 0; bool none = false; std::string label; int untrackedArea = -1; };
 template <class Ops> Result UndoTop(Stack& st, Ops& ops, Stack* other = nullptr) {
     Result r; Step step, left, rev;
     if (!st.Pop(&step, &r.label)) { r.none = true; return r; }
@@ -221,9 +221,19 @@ template <class Ops> Result UndoTop(Stack& st, Ops& ops, Stack* other = nullptr)
         if (w.removed) {
             uint32_t id = 0;
             if (!ops.Plant(w, &id)) { left.push_back(w); r.kept++; continue; }
+            if (!id) {
+                // Accepted but unverified. Never retry it, pull the old ID
+                // as its inverse, or restore metadata with a guessed target.
+                // Retain the rest of the step for a deliberate later retry.
+                r.untrackedArea = w.area;
+                const Replants unknown{{w.area, w.old.id}};
+                for (size_t j = i+1; j < step.size(); ++j)
+                    if (!NeedsReplant(step[j], unknown)) left.push_back(std::move(step[j]));
+                break;
+            }
             pending.erase({w.area, w.old.id});
             r.back++;
-            if (id) {
+            {
                 const int area = w.area; const uint32_t oldId = w.old.id;
                 st.Remap(area, oldId, id); if (other) other->Remap(area, oldId, id);
                 // The popped step is no longer on either stack. Its remaining
@@ -232,7 +242,7 @@ template <class Ops> Result UndoTop(Stack& st, Ops& ops, Stack* other = nullptr)
                 for (auto& entry : left) RemapWas(entry, area, oldId, id);
                 for (auto& entry : rev) RemapWas(entry, area, oldId, id);
             }
-            if (other) { Was a{w.area, w.idx, w.old, true}; if (id) a.old.id = id; rev.push_back(std::move(a)); }
+            if (other) { Was a{w.area, w.idx, w.old, true}; a.old.id = id; rev.push_back(std::move(a)); }
             continue;
         }
         // Keep dependent snapshots with the refused plant. Count just the
