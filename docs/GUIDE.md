@@ -507,6 +507,8 @@ Open the map (**Ctrl+M**) with `stakeout from = sticks`. Use **EDIT** for indivi
 
 The preview above says **on grade** because the proposed end is at ground height. The leg still drops 10.1%, nearly a metre in 9.51 m. Move the end farther out at the same height to reduce the slope.
 
+**Game stakes with automatic links.** Solid lines show the connections you will get if you finish now. Dashed lines show the links the next click would add. On a tight turn or a road that doubles back, the game can reconnect earlier sticks. Watch for the **Auto links** warning and check the solid lines before finishing. Length, bearing and grade locks still measure from the last point in your drawing.
+
 After **Reverse**, move the pointer back onto the map to preview the next leg from the new end. Check the length, grade and bearing before locking them. If a lock asks you to point at the map, wait for the preview to update and try again.
 
 **Grade several sticks.** Ctrl+click consecutive sticks on one open road in any order. In the selection panel, check the numbered range, enter a signed percentage and choose **Apply grade**. The lowest number stays fixed. A grade of **-2** drops 20 cm every 10 horizontal metres along the links toward higher numbers, including around bends. Heights round to the game's 2 cm steps. Use **0** for level.
@@ -555,7 +557,7 @@ For a branch in a different colour, use **Start branch here** and see [Forks and
 - **Ctrl+click** with two or more points drawn puts a new point on the nearest side of the drawing, so you can add a bend without starting again.
 - **Shift+click** before the first point inserts a stick on a nearby unlocked game road. In S&D, [snapping to a visible point](#start-a-branch-at-a-trunk-point) starts the branch draft there. Use a segment away from points for an insertion.
 - **Level** locks the next point's height to the last point's (or to the end of the road you are continuing).
-- **Reverse** turns the drawing round, so the last point becomes the first. It needs two points. The game links a road in the order its sticks were planted.
+- **Reverse** turns the drawing round, so the last point becomes the first. It needs two points. In **Game stakes**, automatic links depend on position. Reversing the drawing changes which end you draw from and leaves those links unchanged.
 - **Offset left** and **Offset right** plant a parallel copy of the selected road, in the next free colour. The button beside them sets the distance: click to step it from 3 m to 20 m (6 m to start with). They stay grey until a road stick is selected.
 
 #### Build a rectangular or freeform pad

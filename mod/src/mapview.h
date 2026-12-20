@@ -361,6 +361,7 @@ struct Pen {
     bool ok = false; std::string why;                    // may it go in; if not, why
     std::vector<dtools::PlantPoint> preview;             // a pad's corners as they would be planted (heights set), when buildable
     dtools::Built built; bool haveBuilt = false;
+    dtools::RoadPreview finishRoad, nextRoad;            // automatic Game stakes links now and after one more click
     // the preview as last seen on the map: the toolbar's Lock buttons read it, as the cursor is off the map (and
     // `place` empty) when one is clicked. Good while the drawing has as many points as when it was seen.
     dtools::Placement seen; bool haveSeen = false; size_t seenDraft = 0;
@@ -1945,6 +1946,17 @@ inline std::string HeightEntryValue(const MapInput& in) {
     return s;
 }
 
+// Use a named window on the tooltip layer. It stays above a focused map
+// without taking input or replacing the map's own hover tooltip.
+inline bool BeginKeysCard(ImVec2 pos, float width) {
+    ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(width, 0));
+    ImGui::SetNextWindowBgAlpha(0);
+    return ImGui::Begin("##survey_design_keys", nullptr, ImGuiWindowFlags_Tooltip | ImGuiWindowFlags_NoDecoration |
+                        ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoSavedSettings |
+                        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus);
+}
+
 // Keybinds & map controls reference table (setting == nullptr: fixed map or numpad-typing gesture)
 struct KeySpec {
     const char* group;
@@ -2102,7 +2114,7 @@ inline double NormalizeAngleDeg(double deg) {
     return a;
 }
 // the tool off; what the player set (snap, grid, pad mode ...) stays for the next feature
-inline void PenEnd(Pen& p) { p.kind = 0; p.draft.clear(); p.haveSeen = false; p.locks = dtools::Locks(); p.lockSel = -1; p.pick.Reset(); p.reqFinish = p.reqBack = p.reqReverse = p.reqLevel = false; p.reqOffset = 0; }
+inline void PenEnd(Pen& p) { p.kind = 0; p.target = {}; p.draft.clear(); p.haveSeen = false; p.locks = dtools::Locks(); p.lockSel = -1; p.pick.Reset(); p.reqFinish = p.reqBack = p.reqReverse = p.reqLevel = false; p.reqOffset = 0; }
 inline void PenExit(MapState& st) {
     const bool restore = st.pen.returnToEdit;
     st.pen.returnToEdit = false;
@@ -2160,6 +2172,11 @@ inline std::vector<std::string> PadSummary(const Pen& pen, bool rect, const MapI
     return out;
 }
 
+inline bool AutoRoad(const Pen& pen, const MapInput& in) {
+    return pen.kind == 1 && pen.target.area >= 0 && !in.independent && in.design &&
+           !slots::NativeFlag(in.manualPaths, pen.target.area);
+}
+
 inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     using namespace dtools;
     Pen& pen = st.pen;
@@ -2192,8 +2209,15 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
         if (road) {
             b = BuildRoad(pen.draft, existing, minGap, others, in.independent);
             if (b.ok) {
-                double len = 0; for (size_t i = 1; i < b.pts.size(); i++) len += std::hypot(b.pts[i].x - b.pts[i - 1].x, b.pts[i].z - b.pts[i - 1].z);
-                snprintf(t, sizeof t, "%zu points, %.1f m", b.pts.size(), len); desc = t;
+                if (AutoRoad(pen, in)) {
+                    pen.finishRoad.Update(d, pen.target, b.pts);
+                    snprintf(t, sizeof t, "%zu points, %.1f m%s", b.pts.size(), pen.finishRoad.Length(), extend ? " total" : "");
+                } else {
+                    double len = 0;
+                    for (size_t i = 1; i < b.pts.size(); i++) len += std::hypot(b.pts[i].x - b.pts[i-1].x, b.pts[i].z - b.pts[i-1].z);
+                    snprintf(t, sizeof t, "%zu points, %.1f m", b.pts.size(), len);
+                }
+                desc = t;
             }
         } else {
             std::vector<PlantPoint> c = pen.draft;
@@ -2258,6 +2282,34 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     c.enabled = pen.snap && !pi.alt;
     c.hidden = st.mapHide;                                        // colours hidden on the map: nothing to snap onto
     if (in.ground) c.ground = [&in](double x, double z, double* y) { float g = 0; if (!in.ground(float(x), float(z), &g) || !std::isfinite(g)) return false; *y = g; return true; };
+    if (pi.ctrl && !pi.dbl && AutoRoad(pen, in) && pen.draft.size() >= 2) {
+        // Pick the displayed link, even when its ends were not consecutive
+        // clicks. Insert before the later click without reordering the draft.
+        auto& path = pen.finishRoad;
+        path.Update(d, pen.target, pen.draft);
+        std::vector<PlantPoint> line;
+        for (size_t i : path.order) {
+            const auto& q = path.points[i];
+            line.push_back({q.x, q.z, q.y});
+        }
+        const OnLine o = NearestOnLine(line, pi.cx, pi.cz);
+        if (o.seg >= 0 && o.dist <= pi.reach) {
+            const size_t later = std::max(path.order[o.seg], path.order[o.seg+1]);
+            if (later >= existing) {
+                SnapCandidate sc{SnapKind::Centreline, o.x, o.z, o.y};
+                sc.label = "insert on draft";
+                pen.cands.push_back(sc); pen.picked = 0;
+                pen.place = Place(nullptr, o.x, o.z, o.y, {}, c.ground);
+                pen.why = RoadPointWhy(others, pen.draft, existing, minGap, o.x, o.z);
+                pen.ok = pen.why.empty();
+                if (pi.click) {
+                    if (pen.ok) pen.draft.insert(pen.draft.begin() + (later - existing), {o.x, o.z, o.y});
+                    else PenNote(pen, pen.why, pi.now);
+                }
+                return;
+            }
+        }
+    }
     pen.cands = FindSnaps(c, pi.cx, pi.cz);
     bool insertOnRoad = pi.shift && road && pen.draft.empty() && in.design;
     if (insertOnRoad && in.independent) {
@@ -2308,7 +2360,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     // ---- the click
     if (!pi.click) return;
     if (pi.dbl) { finish(); return; }
-    if (pi.ctrl && pen.draft.size() >= 2) {                       // Ctrl+click: a point put on the nearest side of the drawing
+    if (pi.ctrl && pen.draft.size() >= 2 && !AutoRoad(pen, in)) { // Ctrl+click: a point put on the nearest side of the drawing
         const OnLine o = NearestOnLine(pen.draft, pi.cx, pi.cz);
         if (o.seg >= 0 && o.dist <= pi.reach) {
             std::string w;
@@ -3614,7 +3666,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         ImGui::BeginDisabled(pen.draft.size() < 2);
                         if (Tool("Reverse##prv", false, full, &used)) pen.reqReverse = true;
                         ImGui::EndDisabled();
-                        Tip(in.independent ? "Reverse the order of the road points." : "Turn the drawing round: the last point becomes the first (the game links a road in the order its sticks were planted).");
+                        Tip(AutoRoad(pen, in) ? "Reverse the drawing direction. Automatic links depend on stick positions and stay the same." : "Reverse the order of the road points.");
                         const bool selRoad = hasSel && !in.design->f[selFeature].pad && in.design->f[selFeature].area >= 0;
                         ImGui::BeginDisabled(!selRoad);
                         if (Tool("Offset left##pol", false, full, &used)) pen.reqOffset = 1;
@@ -4376,6 +4428,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             pin.back = st.pen.kind && win && ImGui::IsKeyPressed(ImGuiKey_Backspace, false);
             pin.alt = io.KeyAlt; pin.ctrl = io.KeyCtrl; pin.shift = io.KeyShift;
             PenUpdate(st, in, pin);
+            if (AutoRoad(pen, in)) {
+                pen.finishRoad.Update(*in.design, pen.target, pen.draft);
+                if (pen.ok && !pin.click) {
+                    const dtools::PlantPoint next{pen.place.x, pen.place.z, pen.place.y};
+                    pen.nextRoad.Update(*in.design, pen.target, pen.draft, &next);
+                } else pen.nextRoad = {};
+            }
             if (pin.rclick && pin.cursor) rCancelled = true;     // it ended the tool: nothing else takes this right-click
         }
         if (released && hover >= 0 && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0] <= 16 * k * k && !st.box.on) {
@@ -4789,7 +4848,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     }
                     continue;
                 }
+                const bool extending = AutoRoad(pen, in) && pen.target.extend && pen.target.area == ft.area && !pen.draft.empty();
                 for (int pass = 0; pass < 2; pass++) for (size_t i = 0; i < legs; i++) {
+                    if (extending && !pen.finishRoad.Linked(i, i+1)) continue;
                     const ImVec2 p = P(ft.pts[i].x, ft.pts[i].z), q = P(ft.pts[(i + 1) % n].x, ft.pts[(i + 1) % n].z);
                     if (Outside(p, q, a, b)) continue;
                     if (pass) dl->AddLine(p, q, col, Px(2.5f));
@@ -5940,7 +6001,19 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const ImU32 col = pen.target.area >= 0 ? SlotColour(in, pen.target.area) : IM_COL32(120, 120, 120, 255);
             const ImU32 bad = IM_COL32(190, 30, 30, 255);
             const float lw = Px(3.0f);
-            for (size_t i = 0; i + 1 < pen.draft.size(); i++)
+            // Solid links are exactly what Finish would plant. Keep the original
+            // draft for Back, Reverse, locks and the game's placement/undo order.
+            const bool automatic = AutoRoad(pen, in);
+            if (automatic) {
+                const auto& path = pen.finishRoad;
+                const size_t existing = path.points.size() - pen.draft.size();
+                for (size_t i = 1; i < path.order.size(); ++i) {
+                    const size_t u = path.order[i-1], v = path.order[i];
+                    if (u < existing && v < existing && (u+1 == v || v+1 == u)) continue;
+                    const auto &p = path.points[u], &q = path.points[v];
+                    dl->AddLine(P(p.x, p.z), P(q.x, q.z), col, lw);
+                }
+            } else for (size_t i = 0; i + 1 < pen.draft.size(); i++)
                 dl->AddLine(P(pen.draft[i].x, pen.draft[i].z), P(pen.draft[i + 1].x, pen.draft[i + 1].z), col, lw);
             if (!road && !rect && pen.draft.size() >= 3)       // a freeform pad closes on its first point
                 Dashed(dl, P(pen.draft.back().x, pen.draft.back().z), P(pen.draft[0].x, pen.draft[0].z), col, Px(2.0f), 6 * k, 4 * k);
@@ -5962,6 +6035,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         const dtools::PlantPoint &p0 = rc[i], &p1 = rc[(i + 1) % rc.size()];
                         Dashed(dl, P(p0.x, p0.z), P(p1.x, p1.z), pen.ok ? col : bad, Px(2.2f), 7 * k, 4 * k);
                         dl->AddCircleFilled(P(p0.x, p0.z), 3.5f * k, pen.ok ? col : bad);
+                    }
+                } else if (automatic && pen.ok) {
+                    const auto& next = pen.nextRoad;
+                    for (size_t i = 1; i < next.order.size(); ++i) {
+                        const size_t u = next.order[i-1], v = next.order[i];
+                        if (pen.finishRoad.Linked(u, v)) continue;
+                        const auto &p = next.points[u], &q = next.points[v];
+                        Dashed(dl, P(p.x, p.z), P(q.x, q.z), col, Px(2.2f), 7 * k, 4 * k);
                     }
                 } else if (from) Dashed(dl, P(from->x, from->z), t, pen.ok ? col : bad, Px(2.2f), 7 * k, 4 * k);
                 if (!road && !rect && pen.draft.size() >= 2)     // freeform: the closing side from the cursor
@@ -6000,6 +6081,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     for (const auto& summary : PadSummary(pen, rect, in)) lines.push_back({summary, kInk});
                 } else {
                     if (pl.haveFrom) {
+                        if (automatic && pen.nextRoad.relinked) lines.push_back({"Measured from draft end", kInk});
                         snprintf(tx, sizeof tx, "L %.2f m%s  B %03.0f deg%s", pl.length, pen.locks.length ? " (lock)" : "", pl.bearing, pen.locks.bearing ? " (lock)" : "");
                         lines.push_back({tx, kInk});
                         snprintf(tx, sizeof tx, "H %.2f%s  grade %+.1f %%%s", pl.y, pen.locks.elev ? " (lock)" : "", pl.grade, pen.locks.grade ? " (lock)" : "");
@@ -6027,6 +6109,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 head += road ? "  click points, double-click / Enter finishes, Ctrl+D / right-click cancels, Tab snaps, Alt no snap"
                              : (rect ? "  click two opposite corners" : "  click the outline, double-click / Enter finishes") + std::string(", Ctrl+D / right-click cancels");
                 Tag(dl, ImVec2(a.x + 8 * k, a.y + 8 * k), pen.target.area >= 0 ? kInk : bad, head.c_str(), taken, true);
+                if (automatic && (pen.finishRoad.relinked || pen.nextRoad.relinked)) {
+                    const char* note = pen.finishRoad.relinked ? "Auto links differ from the drawing. Solid lines show Finish."
+                                                              : "Next point changes road links. Dashed lines show new links.";
+                    Tag(dl, ImVec2(a.x + 8 * k, a.y + 28 * k), IM_COL32(165, 64, 12, 255), note, taken, true);
+                }
                 if (pen.target.area < 0 && !pen.colourWhy.empty()) Tag(dl, ImVec2(a.x + 8 * k, a.y + 28 * k), bad, pen.colourWhy.c_str(), taken, true);
                 if (!road) {
                     char h[180];

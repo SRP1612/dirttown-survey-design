@@ -6,10 +6,10 @@ The `staging3` build `6b14b4017d86` (2026-12-17, Steam `27489676`) is supported 
 
 ## 1.0.0.0 (Unreleased)
 
-- **Road connections** can now follow a manual path independently of the game's automatic ordering. Connect sticks of the same colour to create a junction.
+- **Road connections** can now follow a manual path independently of the game's automatic ordering. Connect sticks of the same colour to create a junction. New road previews automatic Game stakes links and warns when they differ from your drawing.
 - **Map tools** include a bottom toolbar, exact height entry in the selection panel, stake counts by colour and rotation for two-corner pads.
 - **Road design** now lets you set one width for a road and its future extensions, or adjust individual legs in Properties.
-- **Shortcuts** now default to `Ctrl+K` for the key card and `Ctrl+T` for S&D Contour Tracking. Check your bindings after upgrading.
+- **Shortcuts** now default to `Ctrl+K` for the key card and `Ctrl+T` for S&D Contour Tracking. The key card stays visible over the fullscreen map. Check your bindings after upgrading.
 - **S&D project points** let you draw a separate design in solo play. Switch sources with Ctrl+F6 while the map is closed. Shift+click a point in New road with snapping enabled to start a separate branch without inserting a point into the trunk.
 - **Bank** accepts 0 to 100 (45°). Step down from manual zero to restore automatic or default banking.
 - **S&D Contour Tracking** controls the blade independently on supported dozers. Game Hold Grade takes priority. Opening the Esc menu stops tracking. Press Ctrl+T to start again after resuming.

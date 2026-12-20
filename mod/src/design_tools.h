@@ -130,6 +130,54 @@ inline Target ResolveColour(const stake::Design& d, int wanted, bool road, unsig
     t.area = FirstFreeColour(d, wanted, locked, why);
     return t;
 }
+// Keep the click sequence for editing and planting. The native game links the
+// float positions spatially, including the existing road when extending it.
+struct RoadPreview {
+    std::vector<stake::P> points;
+    std::vector<size_t> order, position;
+    bool relinked = false;
+
+    bool Linked(size_t a, size_t b) const {
+        return a < position.size() && b < position.size() &&
+               (position[a] + 1 == position[b] || position[b] + 1 == position[a]);
+    }
+
+    void Update(const stake::Design& design, Target target, const std::vector<PlantPoint>& draft,
+                const PlantPoint* cursor = nullptr) {
+        const stake::Feature* base = nullptr;
+        if (target.extend) for (const auto& f : design.f)
+            if (f.area == target.area && !f.pad) { base = &f; break; }
+        const size_t count = (base ? base->pts.size() : 0) + draft.size() + (cursor ? 1 : 0);
+        bool changed = points.size() != count;
+        points.resize(count);
+        size_t index = 0;
+        auto add = [&](const auto& q) {
+            auto& p = points[index++];
+            if (p.x != float(q.x) || p.z != float(q.z)) changed = true;
+            p.x = float(q.x); p.z = float(q.z); p.y = q.y;
+        };
+        if (base) for (const auto& p : base->pts) add(p);
+        for (const auto& p : draft) add(p);
+        if (cursor) add(*cursor);
+        if (!changed) return;
+        order = stake::GameRoadOrder(points);
+        position.resize(count);
+        for (size_t i = 0; i < count; ++i) position[order[i]] = i;
+        relinked = false;
+        for (size_t i = 1; i < count; ++i)
+            if (!Linked(i-1, i)) { relinked = true; break; }
+    }
+
+    double Length() const {
+        double length = 0;
+        for (size_t i = 1; i < order.size(); ++i) {
+            const auto &a = points[order[i-1]], &b = points[order[i]];
+            length += std::hypot(a.x - b.x, a.z - b.z);
+        }
+        return length;
+    }
+};
+
 // the last stick of the road in a colour, in the order the mod lists it (where a continued road goes on from)
 inline bool RoadEnd(const stake::Design& d, int area, PlantPoint* p) {
     for (auto& f : d.f) if (f.area == area && !f.pad && !f.pts.empty()) { *p = {f.pts.back().x, f.pts.back().z, f.pts.back().y}; return true; }

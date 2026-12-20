@@ -318,12 +318,17 @@ inline std::vector<size_t> GameRoadOrder(const std::vector<P>& pts) {
     for (size_t i = 0; i < n; i++) for (size_t j = i + 1; j < n; j++) { double v = d(i, j); if (v > best) { best = v; bi = i; bj = j; } }
     std::vector<size_t> path = {bi, bj};
     std::vector<bool> in(n, false); in[bi] = in[bj] = true;
+    // The preview also runs while the pointer moves. Only the newest insertion
+    // can reduce a remaining point's nearest distance. Keep the original tie order.
+    std::vector<double> nearest(n);
+    for (size_t k = 0; k < n; k++) nearest[k] = d(k, bi);
+    size_t newest = bj;
     for (size_t step = 2; step < n; step++) {
         size_t p = n; double farD = -1;
         for (size_t k = 0; k < n; k++) {
             if (in[k]) continue;
-            double nearest = 1e300; for (size_t q : path) nearest = std::min(nearest, d(k, q));
-            if (nearest > farD) { farD = nearest; p = k; }
+            nearest[k] = std::min(nearest[k], d(k, newest));
+            if (nearest[k] > farD) { farD = nearest[k]; p = k; }
         }
         double cost = d(p, path.front()); size_t at = 0;                 // in front
         for (size_t k = 1; k < path.size(); k++) {
@@ -331,7 +336,7 @@ inline std::vector<size_t> GameRoadOrder(const std::vector<P>& pts) {
             if (c < cost) { cost = c; at = k; }
         }
         if (d(p, path.back()) < cost) at = path.size();                  // at the end
-        path.insert(path.begin() + at, p); in[p] = true;
+        path.insert(path.begin() + at, p); in[p] = true; newest = p;
     }
     if (pts[perm[path.front()]].x > pts[perm[path.back()]].x) std::reverse(path.begin(), path.end());
     for (auto& k : path) k = perm[k];

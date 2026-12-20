@@ -1834,6 +1834,65 @@ static void TestIndependentSnaps() {
     CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::Move && r.log[0].stake == 4);
 }
 
+static void TestNativeRoadPreview() {
+    Rig r;
+    StartPen(r, "New road##pen1");
+    auto& pen = r.st.pen;
+    // Flower Hill Pass 5, survey 226. The west side was open in the
+    // drawing, but the native chain 3 0 1 2 leaves the north side open.
+    pen.draft = {{18.01727867126465,156.01287841796875,9.62}, {106.09590911865234,156.01287841796875,9.62},
+                 {106.09590911865234,114.080078125,9.62}, {18.01727867126465,114.080078125,9.62}};
+    r.Frame();
+    CHECK(pen.finishRoad.order == std::vector<size_t>({3,0,1,2}));
+    CHECK(pen.finishRoad.relinked && pen.finishRoad.Linked(3,0) && !pen.finishRoad.Linked(2,3));
+    CHECK(Near(pen.finishRoad.Length(), 171.9442));
+    pen.reqReverse = true; r.Frame();
+    CHECK(pen.finishRoad.order == std::vector<size_t>({0,3,2,1}));
+    CHECK(pen.finishRoad.relinked && Near(pen.finishRoad.Length(), 171.9442));
+    pen.reqReverse = true; r.Frame();
+    r.Press(ImGuiKey_Enter);
+    const auto* event = Planted(r);
+    CHECK(event && event->value == "4 points, 171.9 m" && event->pts.size() == 4);
+    CHECK(event && event->pts.front().z > 156 && event->pts.back().z < 115);
+    CHECK(r.Count(MapEvent::PlantMany) == 1);
+
+    StartPen(r, "New road##pen1");
+    pen.snap = false;
+    pen.draft = {{35,10,7}, {25,10,7}, {15,10,7}};
+    r.Frame();
+    CHECK(!pen.finishRoad.relinked && pen.finishRoad.order == std::vector<size_t>({2,1,0}));
+    // A point between the first two sticks adds two links. A hover must
+    // leave the Finish path alone until the click.
+    r.Move(r.Px(30,10));
+    CHECK(pen.nextRoad.relinked && pen.nextRoad.Linked(3,0) && pen.nextRoad.Linked(3,1));
+    CHECK(pen.finishRoad.Linked(0,1) && pen.draft.size() == 3);
+    r.Click(0, r.Px(30,10));
+    CHECK(pen.finishRoad.relinked && !pen.finishRoad.Linked(0,1));
+    r.Press(ImGuiKey_Backspace);
+    CHECK(pen.draft.size() == 3 && !pen.finishRoad.relinked);
+
+    // Ctrl+click on the new west edge takes the height of that link.
+    pen.draft = {{5,18,10}, {35,18,11}, {35,4,12}, {5,4,14}};
+    r.Ctrl(true); r.Move(r.Px(6,11));
+    CHECK(pen.finishRoad.Linked(3,0) && pen.ok && Near(pen.place.x,5) && Near(pen.place.y,12,0.1));
+    r.Click(0,r.Px(6,11)); r.Ctrl(false);
+    CHECK(pen.draft.size() == 5 && Near(pen.draft[3].x,5) && Near(pen.draft[3].y,12,0.1));
+
+    // Continue Blue, including its existing links. A move at the same
+    // point count must invalidate the preview.
+    pen.colour = 1; pen.draft = {{20,20,9}}; r.Frame();
+    CHECK(pen.target.extend && pen.finishRoad.order == std::vector<size_t>({0,2,1}));
+    CHECK(pen.finishRoad.relinked && Near(pen.finishRoad.Length(), 40));
+    r.d.f[1].pts[1].x = 10; r.Frame();
+    CHECK(!pen.finishRoad.relinked && Near(pen.finishRoad.Length(), 20));
+    r.in.manualPaths = 2;
+    CHECK(!mapview::AutoRoad(pen,r.in));
+    r.in.manualPaths = 0; r.in.independent = true;
+    CHECK(!mapview::AutoRoad(pen,r.in));
+    r.in.independent = false; pen.kind = 2;
+    CHECK(!mapview::AutoRoad(pen,r.in));
+}
+
 static void TestPenRoad() {
     // click points, Enter plants one road of them
     {
@@ -2537,6 +2596,41 @@ static void TestManualHeightDisplay() {
     }
 }
 
+static void TestKeysCardLayer() {
+    Rig r;
+    r.st.full = true;
+    r.Frame(2);
+    auto* map = ImGui::FindWindowByName("##survey_design_map");
+    auto frame = [&](bool show) {
+        ImGui::NewFrame();
+        mapview::Draw(r.st, r.in, &r.open);
+        if (show) {
+            if (mapview::BeginKeysCard(ImVec2(300,72),520)) ImGui::TextUnformatted("KEYS");
+            ImGui::End();
+        }
+        ImGui::Render();
+    };
+    // Open, refocus the map, hide and reopen. Check actual renderer order,
+    // not just the boolean for the shortcut.
+    for (int i = 0; i < 2; ++i) {
+        frame(true); frame(true);
+        ImGui::FocusWindow(map);
+        frame(true);
+        auto* card = ImGui::FindWindowByName("##survey_design_keys");
+        CHECK(card && !card->Hidden && card->Pos.x == 300 && card->Size.x == 520);
+        CHECK(card && (card->Flags & ImGuiWindowFlags_NoMouseInputs) && GImGui->NavWindow == map);
+        int mapIndex = -1, cardIndex = -1, j = 0;
+        for (auto* list : ImGui::GetDrawData()->CmdLists) {
+            if (list == map->DrawList) mapIndex = j;
+            if (card && list == card->DrawList) cardIndex = j;
+            ++j;
+        }
+        CHECK(mapIndex >= 0 && cardIndex > mapIndex);
+        frame(false);
+        CHECK(card && !card->Active);
+    }
+}
+
 static void TestKeybindsPanel() {
     mapview::MapInput in;
     const mapview::KeySpec* typeSpec = nullptr;
@@ -2964,10 +3058,10 @@ int main() {
     TestDmNames(); TestDmRename(); TestDmSelectAll(); TestDmZoom(); TestDmHide(); TestDmWorldLock(); 
     TestUndoRedo();
     TestRampPreview();
-    TestIndependentPages(); TestIndependentOverlap(); TestIndependentSnaps(); TestPenPad(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
+    TestIndependentPages(); TestIndependentOverlap(); TestIndependentSnaps(); TestPenPad(); TestNativeRoadPreview(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
     TestLoopRoad();
     TestMapWindow(); TestLegendFold(); TestStatusBar();
-    TestDashClip(); TestShareSteps(); TestOpacity(); TestBankResizeAndSurveyPanel(); TestEditNoneAndCancel(); TestManualHeightDisplay(); TestKeybindsPanel();
+    TestDashClip(); TestShareSteps(); TestOpacity(); TestBankResizeAndSurveyPanel(); TestEditNoneAndCancel(); TestManualHeightDisplay(); TestKeysCardLayer(); TestKeybindsPanel();
     TestMapUpdateTrack();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
