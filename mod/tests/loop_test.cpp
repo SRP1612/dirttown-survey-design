@@ -56,6 +56,16 @@ static void CheckSeam(std::vector<stake::P> points, align::State lastState) {
         }));
         bank::Edge left, right;
         CHECK(bank::Edges(surface, 0, 3, &left, &right) && std::isfinite(left.x) && std::isfinite(right.z));
+        if (lastState == align::Straight) {
+            // An 11 m leg narrows to 3 m at the straight post (0, 0).
+            // Splitting it for a loop must not crush the taper to 0.1 mm.
+            const auto road = bank::Make(a, nullptr, 0, 1, nullptr, {11, 3, 3, 3, 11});
+            for (double x : {-1., -.01, 0., .01, 1.}) {
+                bank::Where location;
+                CHECK(bank::Locate(road, x, 0, &location) && location.d < 1e-6);
+                CHECK(std::fabs(bank::WidthAt(road, location.s, 6) - (7 + 2 * x)) < 1e-5);
+            }
+        }
     }
 }
 
@@ -64,6 +74,23 @@ int main() {
     CheckSeam({{88.53258,142.25198,8}, {99.64369,142.25198,8.04},
                {82.53503,152.87906,7.98}, {88.53258,132.79166,8.18}}, align::Sharp);
     CheckSeam({{20,0,8}, {12,8,8.04}, {-4,0,7.98}, {0,0,8.18}}, align::Straight);
+
+    // The curve takes all of its approach, so its PC is exactly at the
+    // width change. The two traversal directions must agree at the join.
+    {
+        stake::Feature f;
+        f.pts = {{0,0,1}, {8,0,1}, {12,0,1}, {12,20,1}};
+        std::vector<double> widths = {4, 12, 8};
+        for (int order = 0; order < 2; ++order) {
+            const auto a = align::Build(f, 0, [](const stake::P&) { return 10.; }, 5);
+            const auto road = bank::Make(a, nullptr, 0, 1, nullptr, widths);
+            bank::Where at;
+            CHECK(bank::Locate(road, 8, 0, &at) && at.d < 1e-6);
+            CHECK(std::fabs(bank::WidthAt(road, at.s, 6) - 8) < 1e-6);
+            std::reverse(f.pts.begin(), f.pts.end());
+            std::reverse(widths.begin(), widths.end());
+        }
+    }
 
     // placing order round the ring: kept as it is, no crossings
     auto p = Ring(8, 30);

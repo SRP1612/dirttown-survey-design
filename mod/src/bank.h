@@ -208,29 +208,60 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
         if (!s.widths.empty() && s.widths.back().first == station) s.widths.back().second = width;
         else s.widths.emplace_back(station, width);
     };
+    auto curved = [](const align::Bend& b) {
+        return (b.st == align::Ok || b.st == align::Reduced) && b.R > 0 && b.delta > 0;
+    };
+    auto lineWidths = [&](size_t leg, double L, bool taperStart, bool taperEnd) {
+        // The virtual seam splits a single tangent. Size both tapers on
+        // the whole straight stretch, then sample only this fragment.
+        const double width = legWidths[leg];
+        double before = 0, after = 0;
+        size_t first = leg, last = leg;
+        if (a.closed && !a.bends.empty() && legWidths.size() > 2 && legWidths.front() == legWidths.back()) {
+            if (leg == 0) {
+                first = legWidths.size() - 1;
+                const auto& b = a.bends.back();
+                taperStart = !curved(b);
+                const auto& from = taperStart ? b.pi : b.pt;
+                before = std::hypot(p.back().x - from.x, p.back().z - from.z);
+            } else if (leg + 1 == legWidths.size()) {
+                last = 0;
+                const auto& b = a.bends.front();
+                taperEnd = !curved(b);
+                const auto& to = taperEnd ? b.pi : b.pc;
+                after = std::hypot(to.x - p.front().x, to.z - p.front().z);
+            }
+        }
+        const double startWidth = taperStart ? (legWidths[first - 1] + width) * .5 : width;
+        const double endWidth = taperEnd ? (width + legWidths[last + 1]) * .5 : width;
+        const double length = before + L + after;
+        const double taper = std::min(2., length * .5);
+        auto value = [&](double d) {
+            if (d < taper) return std::lerp(startWidth, width, d / taper);
+            if (d > length - taper) return std::lerp(endWidth, width, (length - d) / taper);
+            return width;
+        };
+        widthPoint(st, value(before));
+        auto interior = [&](double d) {
+            if (d > before && d < before + L) widthPoint(st + (d - before), width);
+        };
+        if (startWidth != width) interior(taper);
+        if (endWidth != width) interior(length - taper);
+        widthPoint(st + L, value(before + L));
+    };
     auto line = [&](const stake::P& A, const stake::P& B, size_t owner, size_t leg, bool taperStart, bool taperEnd) {
         const double L = std::hypot(B.x - A.x, B.z - A.z);
         if (!(L > 1e-6)) return;
         El e; e.endBend = owner; e.s0 = st; e.len = L; e.ax = A.x; e.az = A.z; e.ay = A.y; e.bx = B.x; e.bz = B.z; e.by = B.y;
         e.tx = (B.x - A.x) / L; e.tz = (B.z - A.z) / L;
-        if (variableWidth) {
-            const double width = legWidths[leg], taper = std::min(2.0, L * 0.5);
-            if (taperStart && legWidths[leg - 1] != width) {
-                widthPoint(st, (legWidths[leg - 1] + width) * 0.5);
-                widthPoint(st + taper, width);
-            } else widthPoint(st, width);
-            if (taperEnd && legWidths[leg + 1] != width) {
-                widthPoint(st + L - taper, width);
-                widthPoint(st + L, (width + legWidths[leg + 1]) * 0.5);
-            } else widthPoint(st + L, width);
-        }
+        if (variableWidth) lineWidths(leg, L, taperStart, taperEnd);
         s.el.push_back(e); st += L;
     };
     stake::P cur = p.front();
     bool taperStart = false;
     for (size_t i = 1; i + 1 < p.size() && i - 1 < a.bends.size(); i++) {
         const align::Bend& b = a.bends[i - 1];
-        if ((b.st == align::Ok || b.st == align::Reduced) && b.R > 0 && b.delta > 0) {
+        if (curved(b)) {
             line(cur, b.pc, i - 1, i - 1, taperStart, false);
             El e; e.arc = true; e.s0 = st; e.len = b.R * b.delta; e.cx = b.cx; e.cz = b.cz; e.R = b.R; e.delta = b.delta;
             e.turn = b.turn; e.a0 = std::atan2(b.pc.z - b.cz, b.pc.x - b.cx); e.yPC = b.pc.y; e.yPT = b.pt.y; e.bend = e.endBend = i - 1;
@@ -242,7 +273,9 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
             c.sFullOut = c.sPT - (1 - s.onTan) * c.len; c.sLevelOut = c.sPT + s.onTan * c.len;
             s.e = std::max(s.e, c.e);
             if (variableWidth) {
-                widthPoint(st, legWidths[i - 1]);
+                // When the arc starts on a straight width change, keep
+                // the midpoint width already emitted by the approach.
+                if (s.widths.empty() || s.widths.back().first != st) widthPoint(st, legWidths[i - 1]);
                 widthPoint(st + e.len, legWidths[i]);
             }
             s.cv.push_back(c); st += e.len;
