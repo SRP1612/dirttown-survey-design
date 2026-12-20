@@ -6,6 +6,9 @@
 int main() {
     using namespace settings_spec;
     Values v;
+    assert(KeyBindings{}.keyKeys == "Ctrl+K");
+    assert(SlipFooter("", "") == "Map: Ctrl+M   Keys: Ctrl+K");
+    assert(SlipFooter("Ctrl+M", "Num.") == "Map: Ctrl+M   Keys: Num.");
     for (const auto& spec : kSettings) { auto r = ValidateSetting(spec.name, CurrentValueString(spec.name, v), v); assert(r.ok && !r.clamped); }
     assert(!ValidateSetting("unknown", "1").ok);
     assert(!ValidateSetting("edit step", "nan").ok);

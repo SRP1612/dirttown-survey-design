@@ -1927,8 +1927,10 @@ static void UndoRedo(bool redo) {
     }
     else if (r.gone && !r.back) Say("Cannot %s %s. The original stake is missing.", what, r.label.c_str());
     else if (r.gone) Say("Partial %s: %d restored, %d missing", what, r.back, r.gone);
-    else if (first.kind != Was::StickEdit) Say("%s %s", redo ? "Redone" : "Undone", r.label.c_str());
-    else Say("%s%s%s: %d stick(s) %s", redo ? "Redone" : "Undone", r.label.empty() ? "" : " ", r.label.c_str(), r.back, redo ? "redone" : "back");
+    // A single placed stick can also restore a path and several width records.
+    // The label describes the operation. r.back counts all restored entries.
+    else if (!r.label.empty()) Say("%s %s", redo ? "Redone" : "Undone", r.label.c_str());
+    else Say("%s %d change%s", redo ? "Redone" : "Undone", r.back, r.back == 1 ? "" : "s");
 }
 static void Undo() { UndoRedo(false); }
 static void Redo() { UndoRedo(true); }
@@ -3838,6 +3840,10 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
     if (ft.pad) { Say("Loop: select a stick of a road (%s is a pad)", ft.name.c_str()); return; }
     if (ft.area < 0 || ft.area > 7) return;
     const int a = ft.area;
+    if (g_roadPaths.col[a].manual) {
+        Say("Loop unavailable while Manual path is on. Turn off Manual path first.");
+        return;
+    }
     std::vector<loop::Pt> lp(ft.pts.size());                  // in the game's list order: the order they were placed
     for (auto& p : ft.pts) if (p.idx >= 0 && size_t(p.idx) < lp.size()) lp[size_t(p.idx)] = {p.x, p.z, p.id};
     g_pickArea = a; g_pickId = q.id;                          // the road re-sorts: keep this stick selected
@@ -5705,17 +5711,42 @@ static void MoveMany(const std::vector<selection::StickRef>& refs, double dx, do
     if (moved == int(batch.size())) Say("%s by dE %+.2f dN %+.2f m (%.2f m)", label.c_str(), dx, -dz, std::hypot(dx, dz));
     else Say("%s: %d of %zu moved (the game's sticks changed under it)", label.c_str(), moved, batch.size());
 }
-// Verify the whole road, including the unselected points that determine link order.
-static bool LiveRoad(const stake::Feature& f, undo::Step& snapshot) {
-    StickBatch batch;
-    for (const auto& p : f.pts) {
-        stake::Stick* ptr; stake::Stick cur; int idx;
-        if (!p.id || !batch.Find(f.area, p.idx, p.id, idx, ptr, cur) ||
-            cur.x != p.x || cur.z != p.z || cur.mark != p.y) return false;
-        snapshot.push_back(Removed(f.area, idx, cur, 1));
+// Rebuild just this colour before editing. A manual road can share it with
+// other chains and unlinked sticks. A tie refers to an existing trunk stick,
+// so only the physical points on the selected chain belong in the snapshot.
+static bool LiveRoad(const stake::Feature& f, undo::Step& snapshot, bool split) {
+    if (!g_areas || f.area < 0 || f.area >= 8 || f.pad || f.closed || f.unlinked) return false;
+    // Manual paths define the visible chains even if legacy loop metadata also
+    // exists. Grading can use that verified chain; splitting stays conservative.
+    if (g_loops.on[f.area] && (split || !g_roadPaths.col[f.area].manual)) return false;
+    Area areas[8]{};
+    if (!AreasAt(g_areas, areas, true)) return false;
+    const auto& a = areas[f.area];
+    const size_t count = (a.e - a.b) / sizeof(stake::Stick);
+    if (!a.mode || !count || (split && count != f.pts.size())) return false;
+    std::vector<stake::Stick> sticks(count);
+    if (!CopySticks(a, sticks.data())) return false;
+    stake::Design live;
+    stake::AddArea(live, f.area, false, sticks.data(), count, nullptr, &g_roadPaths.col[f.area]);
+    size_t chain = 0;
+    std::vector<uint32_t> ids;
+    for (const auto& shown : g_design.f) {
+        if (shown.area != f.area) continue;
+        if (chain >= live.f.size()) return false;
+        const auto& now = live.f[chain++];
+        if (shown.pad || shown.closed != now.closed || shown.unlinked != now.unlinked ||
+            shown.tieStartId != now.tieStartId || shown.tieEndId != now.tieEndId || shown.pts.size() != now.pts.size()) return false;
+        for (size_t i = 0; i < shown.pts.size(); ++i) {
+            const auto& p = shown.pts[i];
+            const auto& q = now.pts[i];
+            if (!p.id || p.id != q.id || p.x != q.x || p.z != q.z || p.y != q.y) return false;
+            ids.push_back(p.id);
+            if (&shown == &f) snapshot.push_back(Removed(f.area, q.idx, sticks[q.idx], 1));
+        }
     }
-    const Area& a = batch.areas[f.area];
-    return a.mode && !g_loops.on[f.area] && (a.e-a.b)/sizeof(stake::Stick) == f.pts.size();
+    std::sort(ids.begin(), ids.end());
+    return chain == live.f.size() && snapshot.size() == f.pts.size() && ids.size() == count &&
+           std::adjacent_find(ids.begin(), ids.end()) == ids.end();
 }
 
 static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& before) {
@@ -5726,6 +5757,37 @@ static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& bef
     if (!gfn::g_edit || !AreasAt(g_areas, areas, true) || dest < 0 || dest >= 8 || Locked(dest) ||
         g_loops.on[dest] || areas[dest].b != areas[dest].e || before.size()-cut > dtools::kMaxSticks)
         why = "Need an empty unlocked colour and live stick editing.";
+    // Manual topology cannot be transferred safely by the stick-only split.
+    if (why.empty() && g_roadPaths.col[src].manual)
+        why = "Cannot split a road with Manual path; its links would not be preserved.";
+    if (why.empty() && g_roadPaths.col[dest].manual)
+        why = "Destination has saved Manual path data. Choose another empty colour.";
+    // Destination metadata may describe a previous road. Source keys must
+    // describe the currently visible road, so stale data stays untouched.
+    std::map<uint32_t, size_t> positions;
+    for (size_t i = 0; i < before.size(); ++i) positions[before[i].old.id] = i;
+    bool hasRoadDefault = false;
+    double roadDefault = g_roadWidth;
+    if (why.empty()) for (const auto& [key, width] : g_roadWidths) {
+        const auto [area, a, b] = key;
+        if (area == dest) { why = "Destination has saved road width data. Choose another empty colour."; break; }
+        if (area != src) continue;
+        if (!std::isfinite(width) || width < settings_spec::kMinRoadWidthM || width > settings_spec::kMaxRoadWidthM) {
+            why = "Saved road width is invalid; split would not preserve it."; break;
+        }
+        const auto ia = positions.find(a), ib = positions.find(b);
+        if (ia == positions.end() || ib == positions.end() ||
+            (a != b && (ia->second + 1 != ib->second && ib->second + 1 != ia->second))) {
+            why = "Saved road width history does not match this road; split would not preserve it."; break;
+        }
+        if (a == b) {
+            if (hasRoadDefault && width != roadDefault) {
+                why = "Saved road width defaults disagree; split would not preserve them."; break;
+            }
+            hasRoadDefault = true;
+            roadDefault = width;
+        }
+    }
     for (const auto& s : g_stretches) if (s.area == src || s.area == dest)
         why = "A saved ramp uses this colour. Splitting could lose its marks.";
     for (size_t i = cut; why.empty() && i < before.size(); ++i) {
@@ -5750,6 +5812,7 @@ static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& bef
         return true;
     };
     undo::Step step;
+    std::map<uint32_t, uint32_t> movedIds;
     bool ok = true;
     for (size_t i = cut; i < before.size(); ++i) {
         const Was& w = before[i];
@@ -5759,6 +5822,7 @@ static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& bef
         ok = plant(dest, w, added);
         if (added.added) step.push_back(added);
         if (!ok) break;
+        movedIds[w.old.id] = added.old.id;
         if (i == cut) {
             gfn::StickOp mode; mode.kind = gfn::kMode; mode.area = uint8_t(dest); mode.road = 1;
             gfn::Edit(g_areas, mode);
@@ -5779,11 +5843,42 @@ static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& bef
             if (!plant(src, w, restored) && !restored.added) { retry.push_back(w); continue; }
             g_undo.Remap(src, w.old.id, restored.old.id);
             g_redo.Remap(src, w.old.id, restored.old.id);
+            if (restored.old.id) RemapRoadWidths(src, w.old.id, restored.old.id);
             BendValues().Write(Was{}, HistoryKey(w));
         }
         if (!retry.empty()) { PushUndo(std::move(retry), "Recover split"); Say("Split interrupted: check both colours and use Undo to recover remaining sticks."); }
         else Say("Split refused by game. Previous sticks replanted.");
     } else {
+        // Record both sides before changing any width. The same undo step
+        // restores the cut link and follows each side's replanted IDs.
+        std::map<bank::WidthKey, double> widths;
+        for (const auto& [key, value] : g_roadWidths) {
+            const auto [area, a, b] = key;
+            if (area != src) continue;
+            const auto ma = movedIds.find(a), mb = movedIds.find(b);
+            if (ma == movedIds.end() && mb == movedIds.end()) continue;
+            widths[key] = 0; // moved defaults, moved legs and the severed link
+            if (a != b && ma != movedIds.end() && mb != movedIds.end())
+                widths[bank::RoadWidthKey(dest, ma->second, mb->second)] = value;
+        }
+        if (hasRoadDefault) {
+            // A side may contain only later extensions with no stored default.
+            // Give each new road the same effective default as the original.
+            for (size_t i = 0; i < before.size(); ++i) {
+                const bool moved = i >= cut;
+                const uint32_t id = moved ? movedIds.at(before[i].old.id) : before[i].old.id;
+                widths[bank::RoadWidthKey(moved ? dest : src, id, id)] = roadDefault;
+            }
+        }
+        for (const auto& [key, value] : widths) {
+            const auto [area, a, b] = key;
+            Was state = SegmentWidthState(area, a, b);
+            if (state.width != value) step.push_back(std::move(state));
+        }
+        for (const auto& [key, value] : widths) {
+            if (value > 0) g_roadWidths[key] = value;
+            else g_roadWidths.erase(key);
+        }
         for (size_t i = cut; i < before.size(); ++i) BendValues().Write(Was{}, HistoryKey(before[i]));
         PushUndo(std::move(step), "Split road");
         Say("Split after #%zu: %zu sticks moved to %s. Ctrl+Z undoes both sides.", cut, before.size()-cut, stake::kStickCol[dest]);
@@ -5797,11 +5892,17 @@ static void RoadEdit(const mapview::MapEvent& e) {
     roadtools::Run r;
     const auto why = roadtools::Plan(g_design, e.refs, g_lockedColours, split ? 0 : e.y, r);
     if (!why.empty()) { Say("Road edit refused: %s", why.c_str()); return; }
+    // Report the limitation before the live-count check, including a manual
+    // branch sharing its colour with other chains or legacy loop metadata.
+    if (split && g_roadPaths.col[r.road->area].manual) {
+        Say("Split refused: cannot preserve Manual path links when moving sticks to another colour.");
+        return;
+    }
     if (split && (e.refs.size() != 2 || r.road->pts[r.first].id != e.refs.front().id)) {
         Say("Road order changed. Pick the segment again."); return;
     }
     undo::Step snapshot;
-    if (!g_live || !LiveRoad(*r.road, snapshot)) { Say("Road changed or unavailable. Select the live sticks again."); return; }
+    if (!g_live || !LiveRoad(*r.road, snapshot, split)) { Say("Road changed or unavailable. Select the live sticks again."); return; }
     if (split) { SplitRoad(r, e.area, snapshot); return; }
     std::vector<HeightTo> targets;
     for (size_t i = 1; i < r.heights.size(); ++i) {

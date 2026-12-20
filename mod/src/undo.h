@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <deque>
 #include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -110,6 +111,39 @@ inline Step Normalize(Step in) {
     return out;
 }
 
+// Update every kind of reference in one entry, including the loop snapshot
+// carried with a road-path edit. Returns the number of references changed.
+inline size_t RemapWas(Was& w, int area, uint32_t oldId, uint32_t newId) {
+    if (w.area != area || oldId == newId) return 0;
+    size_t n = 0;
+    if (w.kind == Was::LoopEdit || w.kind == Was::RoadPathEdit)
+        for (auto& id : w.order) if (id == oldId) { id = newId; n++; }
+    if (w.kind == Was::RoadPathEdit) {
+        if (roadpath::Remap(w.roadPath, oldId, newId)) n++;
+    } else if (w.kind != Was::LoopEdit) {
+        if (w.old.id == oldId) { w.old.id = newId; n++; }
+        if (w.segmentEnd == oldId) { w.segmentEnd = newId; n++; }
+    }
+    return n;
+}
+
+// Do not apply a path, loop or width that needs a missing stick. In particular,
+// the next road sync would discard a one-stick branch before its replant retry.
+using Replants = std::set<std::pair<int, uint32_t>>;
+inline bool NeedsReplant(const Was& w, const Replants& pending) {
+    if (w.added || w.removed || w.fileKey || pending.empty()) return false;
+    auto needs = [&](uint32_t id) { return id && pending.count({w.area, id}); };
+    auto any = [&](const auto& ids) { return std::any_of(ids.begin(), ids.end(), needs); };
+    if (w.kind == Was::LoopEdit) return any(w.order);
+    if (w.kind == Was::RoadPathEdit) {
+        if (any(w.order) || any(w.roadPath.unlinked)) return true;
+        for (const auto& c : w.roadPath.chains)
+            if (any(c.ids) || needs(c.tieStartId) || needs(c.tieEndId)) return true;
+        return false;
+    }
+    return needs(w.old.id) || (w.kind == Was::SegmentWidthEdit && needs(w.segmentEnd));
+}
+
 class Stack {
 public:
     // a smaller cap drops the oldest steps at once
@@ -133,16 +167,7 @@ public:
     size_t Remap(int area, uint32_t oldId, uint32_t newId) {
         if (oldId == newId) return 0;
         size_t n = 0;
-        for (auto& e : steps_) for (auto& w : e.step) if (w.area == area) {
-            if (w.kind == Was::LoopEdit) {
-                for (auto& id : w.order) if (id == oldId) { id = newId; n++; }
-            } else if (w.kind == Was::RoadPathEdit) {
-                if (roadpath::Remap(w.roadPath, oldId, newId)) n++;
-            } else {
-                if (w.old.id == oldId) { w.old.id = newId; n++; }
-                if (w.segmentEnd == oldId) { w.segmentEnd = newId; n++; }
-            }
-        }
+        for (auto& e : steps_) for (auto& w : e.step) n += RemapWas(w, area, oldId, newId);
         return n;
     }
     void Clear() { steps_.clear(); }
@@ -179,8 +204,14 @@ template <class Ops> Result UndoTop(Stack& st, Ops& ops, Stack* other = nullptr)
     if (!st.Pop(&step, &r.label)) { r.none = true; return r; }
     // A split or replacement can reuse the exact same spot. Its inverse is built
     // in execution order, so on either stack free those spots before replanting.
-    std::stable_partition(step.begin(), step.end(), [](const Was& w) { return w.added; });
-    for (const Was& w : step) {
+    auto first = std::stable_partition(step.begin(), step.end(), [](const Was& w) { return w.added; });
+    // Imports can list a path before the sticks it restores. Finish those
+    // plants first, preserving the relative order of independent operations.
+    Replants pending;
+    for (const auto& w : step) if (w.removed) pending.emplace(w.area, w.old.id);
+    if (!pending.empty()) std::stable_partition(first, step.end(), [&](const Was& w) { return !NeedsReplant(w, pending); });
+    for (size_t i = 0; i < step.size(); ++i) {
+        const Was& w = step[i];
         if (w.added) {
             Was b;
             const bool have = other && ops.Before(w, &b);
@@ -190,11 +221,23 @@ template <class Ops> Result UndoTop(Stack& st, Ops& ops, Stack* other = nullptr)
         if (w.removed) {
             uint32_t id = 0;
             if (!ops.Plant(w, &id)) { left.push_back(w); r.kept++; continue; }
+            pending.erase({w.area, w.old.id});
             r.back++;
-            if (id) { st.Remap(w.area, w.old.id, id); if (other) other->Remap(w.area, w.old.id, id); }
+            if (id) {
+                const int area = w.area; const uint32_t oldId = w.old.id;
+                st.Remap(area, oldId, id); if (other) other->Remap(area, oldId, id);
+                // The popped step is no longer on either stack. Its remaining
+                // path/loop/width snapshots, and partial inverse, must follow too.
+                for (size_t j = i + 1; j < step.size(); ++j) RemapWas(step[j], area, oldId, id);
+                for (auto& entry : left) RemapWas(entry, area, oldId, id);
+                for (auto& entry : rev) RemapWas(entry, area, oldId, id);
+            }
             if (other) { Was a{w.area, w.idx, w.old, true}; if (id) a.old.id = id; rev.push_back(std::move(a)); }
             continue;
         }
+        // Keep dependent snapshots with the refused plant. Count just the
+        // physical refusals and take the inverse only when restoration runs.
+        if (NeedsReplant(w, pending)) { left.push_back(w); continue; }
         Was b;
         const bool have = other && ops.Before(w, &b);
         if (ops.Restore(w)) { r.back++; if (have) rev.push_back(std::move(b)); } else r.gone++;

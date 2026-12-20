@@ -1328,6 +1328,15 @@ static void TestFooterTooltips() {
 }
 
 static void TestDraftHintGeometry() {
+    for (bool independent : {false, true}) {
+        Rig r; r.st.full = true; r.st.edit = true; r.in.independent = independent; r.in.selected = 1;
+        r.Frame(3);
+        CHECK(r.Button("###mmore"));
+        if (GImGui->OpenPopupStack.Size > 0 && r.HoverIn(GImGui->OpenPopupStack.back().Window, "Bake bank##sprb")) {
+            r.Button(0, true); r.Button(0, false); r.Frame(2);
+        }
+        CHECK(r.Count(MapEvent::BakeBank) == 1 && !GImGui->OpenPopupStack.Size);
+    }
     for (const ImVec2 display : {ImVec2(2560, 1440), ImVec2(1280, 720)})
         for (bool independent : {false, true}) for (int kind : {1, 2}) {
             Rig r; ImGui::GetIO().DisplaySize = display;
@@ -1336,6 +1345,7 @@ static void TestDraftHintGeometry() {
             for (int area = 2; area < 8; ++area)
                 r.d.f.push_back({"Road", false, {{double(area * 10), 30, 10, 1, 1}}, area});
             r.in.selected = 1; mapview::PenStart(r.st, kind); r.Frame(3);
+            CHECK(std::string(mapview::DraftFooter(r.st.pen)).starts_with(kind == 1 ? "NEW ROAD" : "NEW PAD"));
             r.st.pen.note = "Cannot finish: at least two points are needed.";
             r.st.pen.noteUntil = ImGui::GetTime() + 100;
             r.Frame(2);
@@ -1480,7 +1490,7 @@ static void TestLegendLocks() {
     CHECK(r.st.legendLocked == 0 && r.st.legend[5].z <= r.st.legend[5].x);   // nothing locked; Purple (empty) not listed
     mapview::Group g; g.sticks = 3; g.roads = 1;
     CHECK(mapview::LegendLabel(1, g, false, true, nullptr) == "Blue road  3  LOCKED");
-    CHECK(mapview::LegendLabel(1, g, true, true, "Ann") == "Blue road  3  (hidden)  LOCKED  edit: Ann");
+    CHECK(mapview::LegendLabel(1, g, true, true, "Ann") == "Blue road  3  (world off)  LOCKED  edit: Ann");
     CHECK(mapview::LegendLabel(1, g, false, false, nullptr) == "Blue road  3");
     CHECK(!mapview::LegendShows(mapview::Group{}, false) && mapview::LegendShows(mapview::Group{}, true));
     r.in.locked = (1u << 1) | (1u << 5); r.Frame(2);       // Blue (in use) and Purple (empty) locked
@@ -1510,7 +1520,7 @@ static size_t CountKind(Rig& r, MapEvent::Kind k, int area) { size_t n = 0; for 
 static void TestDmNames() {
     mapview::Group g; g.sticks = 3; g.roads = 1;
     CHECK(mapview::LegendLabel(0, g, false, false, nullptr, "North haul") == "Red \"North haul\" road  3");
-    CHECK(mapview::LegendLabel(0, g, true, true, nullptr, "N", true) == "Red \"N\" road  3  (map off)  (hidden)  LOCKED");
+    CHECK(mapview::LegendLabel(0, g, true, true, nullptr, "N", true) == "Red \"N\" road  3  (map off)  (world off)  LOCKED");
     CHECK(mapview::LegendLabel(0, g, false, false, nullptr, "", false) == "Red road  3");
     CHECK(mapview::LegendShows(mapview::Group{}, false, true));
     Rig r; r.Left();
@@ -1757,6 +1767,7 @@ static void TestPenPad() {
     CHECK(r.st.pen.draft.size() == 1 && Planted(r) == nullptr);
     r.Frame(2);
     CHECK(AtDraftTip(r.st.pen) && !r.st.pen.ok);
+    CHECK(std::string(mapview::DraftFooter(r.st.pen)).find("opposite corner") != std::string::npos);
     r.Move(r.Px(5.2, 8.1));
     CHECK(!AtDraftTip(r.st.pen) && !r.st.pen.ok);  // a genuinely too-close next corner
     r.Move(r.Px(15, 12));
@@ -2000,6 +2011,35 @@ static void TestNativeRoadPreview() {
 }
 
 static void TestPenRoad() {
+    // A parallel snap can be off the mouse by a few centimetres. After accepting
+    // it the next preview is Free, so its invalid "next" leg is not length zero.
+    {
+    Rig r;
+    mapview::PenStart(r.st, 1);
+    auto& pen = r.st.pen;
+    mapview::PenIn pi;
+    pi.cursor = pi.click = true; pi.reach = 0.52; pi.cx = 5; pi.cz = 8;
+    const auto update = [&] { mapview::PenUpdate(r.st, r.in, pi); };
+    update();
+    pi.cx = 15.5; pi.cz = 8.11; update();
+    CHECK(pen.draft.size() == 2 && Near(pen.draft.back().z, 8));
+    pi.click = false; update(); update();
+    CHECK(!pen.ok && Near(pen.place.z, 8.11) && AtDraftTip(pen));
+    pi.cz += 0.18; update();
+    CHECK(!pen.ok && !AtDraftTip(pen));
+    pi.click = true; update();
+    CHECK(pen.draft.size() == 2 && pen.note.find("0.29 m") != std::string::npos);
+    pi.cz = 8.11; pi.click = false; update();
+    CHECK(!AtDraftTip(pen)); // returning to the same place after movement
+    pi.cx = 25; pi.click = true; update();
+    CHECK(pen.draft.size() == 3 && pen.note.empty());
+    pi.click = false; update();
+    CHECK(AtDraftTip(pen));
+    pi.click = true; update();
+    CHECK(pen.draft.size() == 3 && !pen.note.empty() && !AtDraftTip(pen));
+    pi.click = false; pi.back = true; update();
+    CHECK(pen.draft.size() == 2 && !AtDraftTip(pen));
+    }
     // click points, Enter plants one road of them
     {
     Rig r; StartPen(r, "New road##pen1");
@@ -2779,6 +2819,7 @@ static void TestKeybindsPanel() {
     const mapview::KeySpec* mapCtrl = nullptr;
     const mapview::KeySpec* keysSpec = nullptr;
     const mapview::KeySpec* trackSpec = nullptr;
+    const mapview::KeySpec* radialSpec = nullptr;
     const mapview::KeySpec* pointsSpec = nullptr;
     const mapview::KeySpec* boxSpec = nullptr;
     for (const auto& s : mapview::kKeySpecs) {
@@ -2786,11 +2827,13 @@ static void TestKeybindsPanel() {
         if (!s.setting && strcmp(s.what, "select / multi-select") == 0) mapCtrl = &s;
         if (s.setting && strcmp(s.setting, "show keys") == 0) keysSpec = &s;
         if (s.setting && strcmp(s.setting, "follow curves") == 0) trackSpec = &s;
+        if (s.setting && strcmp(s.setting, "radial key") == 0) radialSpec = &s;
         if (s.setting && strcmp(s.setting, "independent design") == 0) pointsSpec = &s;
         if (!s.setting && strcmp(s.defaultKey, "Shift+drag") == 0) boxSpec = &s;
     }
     CHECK(boxSpec && strcmp(boxSpec->what, "box select from open ground (Ctrl adds)") == 0);
     CHECK(pointsSpec != nullptr);
+    CHECK(radialSpec && mapview::ResolveKeySpec(*radialSpec, in) == "R");
     if (pointsSpec) {
         CHECK(mapview::ResolveKeySpec(*pointsSpec, in) == "Ctrl+F6");
         CHECK(strcmp(pointsSpec->what, "switch design source (solo, map closed)") == 0);
@@ -2941,7 +2984,7 @@ static void TestMapUpdateTrack() {
         r.Clear(); CHECK(PressBottom(r, "Snap curve##btsc") && r.Count(MapEvent::SnapToCurve) == 1);
         r.Clear(); CHECK(PressBottom(r, "Snap edge##btse") && r.Count(MapEvent::SnapToEdge) == 1);
         r.Clear(); CHECK(PressBottom(r, "Move here##btmv") && r.Count(MapEvent::MoveHere) == 1);
-        r.Clear(); CHECK(PressBottom(r, "Curves##btfc") && r.Count(MapEvent::ToggleFollowCurves) == 1);
+        r.Clear(); CHECK(PressBottom(r, "Tracking##btfc") && r.Count(MapEvent::ToggleFollowCurves) == 1);
         r.Clear(); CHECK(PressBottom(r, "World##btwo") && r.Count(MapEvent::ToggleWorld) == 1);
         r.Clear(); CHECK(PressBottom(r, "Prev##btprv") && r.Count(MapEvent::SelectPrev) == 1);
         r.Clear(); CHECK(PressBottom(r, "Next##btnxt") && r.Count(MapEvent::SelectNext) == 1);

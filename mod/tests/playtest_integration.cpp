@@ -10,6 +10,298 @@ static SHORT FixtureKeyState(int) { return 0; }
 
 static void IgnoreLog(const char*, const char*, ...) {}
 #define REQUIRE(expr) do { if (!(expr)) { printf("FAIL %d: %s\n", __LINE__, #expr); return 1; } } while (0)
+static int TestRoadGrade(const std::string& scratch) {
+    const std::string previousRadiiFile = g_radiiFile;
+    g_radiiFile = scratch + "\\mixed-road-fixture.txt";
+    // One colour with a trunk, a two-stick branch tied to #1 and an unlinked
+    // stick. Physical storage, road order and click order are all different.
+    Area areas[8]{};
+    for (auto& a : areas) a.next = 1;
+    stake::Stick road[] = {{3,4,11.125f,11.125f,0,1}, {9,12,12.125f,12.125f,0,2}, {0,0,10.125f,10.125f,0,3},
+                           {16,8,17.125f,17.125f,0,4}, {13,4,13.125f,13.125f,0,5}, {48,0,21,21,0,6}};
+    stake::Stick other[] = {{0,0,23,23,0,1}, {3,4,27,27,0,2}};
+    areas[0] = {1,7,uintptr_t(road),uintptr_t(road+6),uintptr_t(road+6)};
+    areas[1] = {1,3,uintptr_t(other),uintptr_t(other+2),uintptr_t(other+2)};
+    g_areas = uintptr_t(areas); g_live = true;
+    auto& path = g_roadPaths.col[0];
+    path = {true, {{{3,1,2}}, {{5,4}, false, 1}}, {6}};
+    auto refresh = [&]() { g_liveSig = 0; return LiveSticks(&g_design, &g_liveSig); };
+    REQUIRE(refresh() && g_design.f.size() == 4 && g_design.f[1].tieStartId == 1);
+    const auto original = std::to_array(road);
+    const auto untouched = std::to_array(other);
+    auto restored = [&]() {
+        return !memcmp(road, original.data(), sizeof road) && !memcmp(other, untouched.data(), sizeof other);
+    };
+    mapview::MapEvent grade{mapview::MapEvent::RoadGrade};
+    grade.refs = {{0,2},{0,3},{0,1}}; grade.y = 2;
+    MapEdit(grade);
+    REQUIRE(g_undo.Size() == 1 && g_undo.At(0).size() == 2 && road[0].steps == -45 && road[1].steps == -85);
+    REQUIRE(std::abs(road[0].mark - 10.225) < 1e-5 && std::abs(road[1].mark - 10.425) < 1e-5);
+    REQUIRE(!memcmp(road+2, original.data()+2, sizeof(road[0])*4) && !memcmp(other, untouched.data(), sizeof other));
+    Undo(); REQUIRE(restored());
+    Redo(); REQUIRE(road[0].steps == -45 && road[1].steps == -85);
+    Undo(); REQUIRE(restored());
+    grade.refs = {{0,4},{0,5}}; grade.y = -2;
+    MapEdit(grade);
+    REQUIRE(g_undo.Size() == 1 && g_undo.At(0).size() == 1 && std::abs(road[3].mark - 13.025) < 1e-5);
+    REQUIRE(!memcmp(road, original.data(), sizeof(road[0])*3) && !memcmp(road+4, original.data()+4, sizeof(road[0])*2));
+    Undo(); REQUIRE(restored());
+    auto valid = [&](size_t fi, bool split) {
+        undo::Step snapshot;
+        return LiveRoad(g_design.f[fi], snapshot, split);
+    };
+    auto refused = [&]() {
+        auto before = std::to_array(road);
+        MapEdit(grade);
+        return g_undo.Empty() && !memcmp(road, before.data(), sizeof road) && !memcmp(other, untouched.data(), sizeof other);
+    };
+    REQUIRE(valid(0, false) && valid(1, false) && !valid(2, false));
+    REQUIRE(!valid(0, true) && !valid(1, true)); // Split still requires every stick in the colour
+    mapview::MapEvent branchSplit{mapview::MapEvent::SplitRoad}; branchSplit.refs = {{0,5},{0,4}}; branchSplit.area = 2;
+    MapEdit(branchSplit);
+    REQUIRE(g_undo.Empty() && restored() && strstr(g_hud.msg, "Manual path") != nullptr);
+    grade.refs = {{0,1},{1,2}}; REQUIRE(refused()); // same IDs in another colour
+    grade.refs = {{0,1},{0,5}}; REQUIRE(refused()); // a tie does not make a shared physical point
+    grade.refs = {{0,3},{0,1}};
+    g_lockedColours = 1; REQUIRE(refused()); g_lockedColours = 0;
+    // Loop must not create a competing per-colour order over an active manual path.
+    const auto oldPath = path;
+    const size_t beforeLoopUndo = g_undo.Size();
+    for (size_t fi : {size_t(0), size_t(1), size_t(2)}) { // trunk, tied branch, unlinked
+        LoopKey(g_design.f[fi], g_design.f[fi].pts[0], false);
+        REQUIRE(!g_loops.on[0] && g_undo.Size() == beforeLoopUndo && path == oldPath);
+        REQUIRE(strstr(g_hud.msg, "Manual path") != nullptr);
+    }
+    LoopKey(g_design.f[0], g_design.f[0].pts[0], true);
+    REQUIRE(!g_loops.on[0] && g_undo.Size() == beforeLoopUndo && path == oldPath);
+    // A save may already contain both forms of metadata. Manual path takes
+    // precedence in the visible design: a valid open chain remains gradeable.
+    g_loops.on[0] = true; g_loops.ids[0] = {3,1,2}; REQUIRE(refresh());
+    REQUIRE(valid(0, false) && !valid(0, true));
+    MapEdit(grade);
+    REQUIRE(g_undo.Size() == 1 && road[0].steps == -55);
+    Undo(); REQUIRE(restored());
+    grade.refs = {{0,4},{0,5}}; // the tied branch is still its own editable chain
+    MapEdit(grade);
+    REQUIRE(g_undo.Size() == 1 && std::abs(road[3].mark - 13.025) < 1e-5);
+    REQUIRE(!memcmp(road, original.data(), sizeof(road[0])*3) && !memcmp(road+4, original.data()+4, sizeof(road[0])*2));
+    Undo(); REQUIRE(restored());
+    grade.refs = {{0,3},{0,1}};
+    g_loops.on[0] = false; g_loops.ids[0].clear(); REQUIRE(refresh());
+    areas[0].mode = 0; REQUIRE(refused()); areas[0].mode = 1;
+    road[5].x = std::nextafter(road[5].x, 100.f); REQUIRE(refused()); road[5] = original[5];
+    road[3].steps++; road[3].mark += .02f; REQUIRE(refused()); road[3] = original[3];
+    path.chains[1].tieStartId = 0; REQUIRE(refused()); path.chains[1].tieStartId = 1;
+    g_design.f.erase(g_design.f.begin() + 2); REQUIRE(refused() && refresh()); // omitted unlinked stick
+    g_design.f[1].pts[0].id = 1; REQUIRE(refused() && refresh()); // duplicated trunk ID
+    road[5].id = 1; REQUIRE(refresh() && !valid(0, false)); road[5] = original[5];
+    path.chains[0].closed = true;
+    REQUIRE(refresh() && !valid(0, false) && valid(1, false) && refused()); // only the selected chain must be open
+    path = {true, {{{3,1,2,4,5,6}}}, {}}; // one open manual chain with legacy loop metadata
+    g_loops.on[0] = true; g_loops.ids[0] = {3,1,2};
+    REQUIRE(refresh() && valid(0, false) && !valid(0, true));
+    g_loops.on[0] = false; g_loops.ids[0].clear();
+    REQUIRE(refresh() && valid(0, false) && valid(0, true));
+    path = {}; REQUIRE(refresh() && valid(0, false) && valid(0, true)); // single automatic road
+    REQUIRE(restored());
+    g_undo.Clear(); g_redo.Clear(); g_roadPaths = {}; g_live = false; g_liveSig = g_areas = 0; g_design = {};
+    g_radiiFile = previousRadiiFile;
+    return 0;
+}
+// Minimal live-stick edit fake: split still goes through the real mutation,
+// preflight, undo and redo paths, but its storage is private to this fixture.
+static Area* splitAreas = nullptr;
+static int splitCalls = 0;
+static int splitRefuseDestinationAt = 0, splitDestinationPlants = 0;
+static bool splitRefuseSource = false;
+static int splitRefuseSourceAt = 0, splitSourcePlants = 0;
+static bool FixtureSplitEdit(void*, const void* raw) {
+    ++splitCalls;
+    const auto& op = *static_cast<const gfn::StickOp*>(raw);
+    Area& a = splitAreas[op.area];
+    auto* data = reinterpret_cast<stake::Stick*>(a.b);
+    const size_t count = (a.e-a.b)/sizeof(stake::Stick);
+    if (op.kind == gfn::kPull) {
+        size_t i = 0; while (i < count && data[i].id != op.id) ++i;
+        if (i == count) return false;
+        memmove(data+i, data+i+1, (count-i-1)*sizeof(stake::Stick)); a.e -= sizeof(stake::Stick); return true;
+    }
+    if (op.kind == gfn::kPlant) {
+        if (op.area == 1 && ++splitDestinationPlants == splitRefuseDestinationAt) return false;
+        if (op.area == 0 && (splitRefuseSource || ++splitSourcePlants == splitRefuseSourceAt)) return false;
+        if (a.e + sizeof(stake::Stick) > a.c) return false;
+        data[count] = {op.x,op.z,op.y,op.y,0,a.next++}; a.e += sizeof(stake::Stick); return true;
+    }
+    if (op.kind == gfn::kMode) { a.mode = op.road; return true; }
+    return false;
+}
+static int TestSplitSafety(const std::string& scratch) {
+    const std::string oldFile = g_radiiFile; g_radiiFile = scratch + "\\split-safety-fixture.txt";
+    alignas(8) unsigned char bytes[0x500]{};
+    auto* areas = reinterpret_cast<Area*>(bytes);
+    const float step = .02f; memcpy(bytes+0x42c, &step, sizeof step);
+    stake::Stick pool[8][16]{};
+    for (int i=0; i<8; ++i) areas[i] = {1,1,uintptr_t(pool[i]),uintptr_t(pool[i]),uintptr_t(pool[i]+16)};
+    for (int i=0; i<4; ++i) pool[0][i] = {float(10*i),0,float(10+i),float(10+i),0,uint32_t(i+1)};
+    areas[0].e = uintptr_t(pool[0]+4); areas[0].next = 5;
+    splitAreas = areas; splitCalls = splitRefuseDestinationAt = splitDestinationPlants = 0; splitRefuseSourceAt = splitSourcePlants = 0; splitRefuseSource = false;
+    g_areas = uintptr_t(areas); g_live = true; gfn::g_edit = FixtureSplitEdit;
+    g_undo.Clear(); g_redo.Clear(); g_loops = {}; g_roadPaths = {}; g_roadWidths.clear();
+    g_liveSig = 0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    const auto initial = std::to_array(pool[0]);
+    mapview::MapEvent split{mapview::MapEvent::SplitRoad}; split.refs={{0,2},{0,3}}; split.area=1;
+    g_roadWidths[bank::RoadWidthKey(0,1,1)] = 8; // only first point owns the default; later points are extensions
+    g_roadWidths[bank::RoadWidthKey(0,1,2)] = 9; // kept-side leg
+    g_roadWidths[bank::RoadWidthKey(0,2,3)] = 7; // cut link
+    g_roadWidths[bank::RoadWidthKey(0,3,4)] = 5; // moved-side leg
+    g_roadWidths[bank::RoadWidthKey(2,1,1)] = 11; // another colour stays unchanged
+    MapEdit(split);
+    REQUIRE(splitCalls > 0 && g_undo.Size() == 1 && areas[0].e == uintptr_t(pool[0]+2) && areas[1].e == uintptr_t(pool[1]+2));
+    auto checkSplitWidths = [&]() {
+        g_liveSig=0; if (!LiveSticks(&g_design,&g_liveSig) || g_design.f.size()!=2) return false;
+        const auto& a=g_design.f[0]; const auto& b=g_design.f[1];
+        if (a.area!=0 || b.area!=1 || a.pts.size()!=2 || b.pts.size()!=2) return false;
+        for (const auto& [key, value] : g_roadWidths) {
+            const auto [area, x, y] = key;
+            const auto* road = area == 0 ? &a : area == 1 ? &b : nullptr;
+            if (!road) continue;
+            auto onRoad = [&](uint32_t id) { return id == road->pts[0].id || id == road->pts[1].id; };
+            if (!onRoad(x) || !onRoad(y)) return false; // no cut-link or old-ID residue
+        }
+        auto renderedWidth = [&](const stake::Feature& f) {
+            align::Alignment al; al.area=f.area; al.pts=f.pts;
+            const double fallback = DefaultWidth(f);
+            const std::vector<double> legs{SegmentWidth(f.area,f.pts[0].id,f.pts[1].id,fallback)};
+            const auto surface = bank::Make(al, {}, 20, 1, nullptr, legs);
+            return bank::WidthAt(surface,surface.total*0.5,fallback);
+        };
+        return DefaultWidth(a)==8 && DefaultWidth(b)==8 &&
+            renderedWidth(a)==9 && renderedWidth(b)==5 &&
+            g_roadWidths.size()==7 && g_roadWidths.at(bank::RoadWidthKey(2,1,1))==11;
+    };
+    auto checkWholeWidths = [&]() {
+        g_liveSig=0; if (!LiveSticks(&g_design,&g_liveSig) || g_design.f.size()!=1) return false;
+        const auto& f=g_design.f[0]; if (f.pts.size()!=4 || DefaultWidth(f)!=8) return false;
+        return SegmentWidth(0,f.pts[0].id,f.pts[1].id,8)==9 &&
+            SegmentWidth(0,f.pts[1].id,f.pts[2].id,8)==7 &&
+            SegmentWidth(0,f.pts[2].id,f.pts[3].id,8)==5 &&
+            g_roadWidths.size()==5 && g_roadWidths.at(bank::RoadWidthKey(2,1,1))==11 &&
+            std::none_of(g_roadWidths.begin(),g_roadWidths.end(),[](const auto& kv){return std::get<0>(kv.first)==1;});
+    };
+    REQUIRE(checkSplitWidths());
+    Undo(); REQUIRE(checkWholeWidths());
+    Redo(); REQUIRE(checkSplitWidths());
+    // During Undo the second source replant can fail. Dependent width records
+    // remain queued until the missing stick is restored, then both partial
+    // inverse steps can be redone without losing either side's footprint.
+    splitRefuseSourceAt=2; splitSourcePlants=0;
+    Undo(); REQUIRE(g_undo.Size()==1 && areas[0].e==uintptr_t(pool[0]+3) && areas[1].e==areas[1].b);
+    splitRefuseSourceAt=0; Undo(); REQUIRE(checkWholeWidths());
+    Redo(); Redo(); REQUIRE(checkSplitWidths());
+    Undo(); Undo(); REQUIRE(checkWholeWidths());
+    Redo(); // the first partial inverse
+    splitRefuseDestinationAt=2; splitDestinationPlants=0;
+    Redo(); // second destination replant refuses; dependent widths must wait
+    REQUIRE(g_redo.Size()==1 && areas[1].e==uintptr_t(pool[1]+1));
+    splitRefuseDestinationAt=0; Redo(); REQUIRE(checkSplitWidths());
+    Undo(); Undo(); Undo(); REQUIRE(checkWholeWidths());
+    // Opposite case: the sole default owner moves, and the retained side is all extensions.
+    memcpy(pool[0],initial.data(),sizeof pool[0]); areas[0].e=uintptr_t(pool[0]+4); areas[0].next=5;
+    areas[1].e=areas[1].b; areas[1].next=1; g_undo.Clear(); g_redo.Clear(); splitCalls=0;
+    g_roadWidths.clear();
+    g_roadWidths[bank::RoadWidthKey(0,4,4)]=8;
+    g_roadWidths[bank::RoadWidthKey(0,1,2)]=9;
+    g_roadWidths[bank::RoadWidthKey(0,2,3)]=7;
+    g_roadWidths[bank::RoadWidthKey(0,3,4)]=5;
+    g_roadWidths[bank::RoadWidthKey(2,1,1)]=11;
+    g_liveSig=0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    MapEdit(split); REQUIRE(checkSplitWidths());
+    Undo(); REQUIRE(checkWholeWidths());
+    REQUIRE(g_roadWidths.count(bank::RoadWidthKey(0,g_design.f[0].pts[3].id,g_design.f[0].pts[3].id)) == 1);
+    REQUIRE(!g_roadWidths.count(bank::RoadWidthKey(0,g_design.f[0].pts[0].id,g_design.f[0].pts[0].id)));
+    // Restore the initial fixture for the independent refusal cases below.
+    memcpy(pool[0],initial.data(),sizeof pool[0]); areas[0].e=uintptr_t(pool[0]+4); areas[0].next=5;
+    areas[1].e=areas[1].b; areas[1].next=1; g_undo.Clear(); g_redo.Clear(); splitCalls=0;
+    g_roadWidths.clear(); g_liveSig=0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    roadpath::SeedFromOrder(g_roadPaths.col[0], {1,2,3,4});
+    g_liveSig = 0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    const auto sourcePath = g_roadPaths.col[0];
+    MapEdit(split);
+    REQUIRE(splitCalls == 0 && g_undo.Empty() && g_roadPaths.col[0] == sourcePath);
+    REQUIRE(strstr(g_hud.msg,"manual") != nullptr || strstr(g_hud.msg,"Manual") != nullptr);
+    g_roadPaths = {};
+    roadpath::SeedFromOrder(g_roadPaths.col[1], {7,8});
+    g_liveSig = 0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    const auto destinationPath = g_roadPaths.col[1];
+    MapEdit(split);
+    REQUIRE(splitCalls == 0 && g_undo.Empty() && g_roadPaths.col[1] == destinationPath);
+    REQUIRE(strstr(g_hud.msg,"manual") != nullptr || strstr(g_hud.msg,"Manual") != nullptr);
+    g_roadPaths = {};
+    g_roadWidths[bank::RoadWidthKey(1,7,8)] = 4; // empty destination can retain old width choices
+    g_liveSig = 0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    MapEdit(split);
+    REQUIRE(splitCalls == 0 && g_undo.Empty() && strstr(g_hud.msg,"width") != nullptr);
+    REQUIRE(g_roadWidths.at(bank::RoadWidthKey(1,7,8)) == 4);
+    g_roadWidths.clear();
+    g_roadWidths[bank::RoadWidthKey(0,3,99)] = 4; // orphaned source history is ambiguous
+    MapEdit(split);
+    REQUIRE(splitCalls == 0 && g_undo.Empty() && strstr(g_hud.msg,"history") != nullptr);
+    REQUIRE(g_roadWidths.at(bank::RoadWidthKey(0,3,99)) == 4);
+    g_roadWidths.clear();
+    g_roadWidths[bank::RoadWidthKey(0,98,99)] = 4; // preserve unrelated stale source data too
+    MapEdit(split);
+    REQUIRE(splitCalls == 0 && g_undo.Empty() && strstr(g_hud.msg,"history") != nullptr);
+    REQUIRE(g_roadWidths.at(bank::RoadWidthKey(0,98,99)) == 4);
+    g_roadWidths.clear();
+    g_roadWidths[bank::RoadWidthKey(0,1,1)] = 8;
+    g_roadWidths[bank::RoadWidthKey(0,4,4)] = 9; // conflicting stored defaults must not be normalized away
+    MapEdit(split);
+    REQUIRE(splitCalls == 0 && g_undo.Empty() && strstr(g_hud.msg,"default") != nullptr);
+    REQUIRE(g_roadWidths.at(bank::RoadWidthKey(0,1,1)) == 8 && g_roadWidths.at(bank::RoadWidthKey(0,4,4)) == 9);
+    g_roadWidths.clear();
+    g_roadWidths[bank::RoadWidthKey(0,3,4)] = NAN;
+    MapEdit(split);
+    REQUIRE(splitCalls == 0 && g_undo.Empty() && strstr(g_hud.msg,"invalid") != nullptr);
+    REQUIRE(std::isnan(g_roadWidths.at(bank::RoadWidthKey(0,3,4))));
+    g_roadWidths.clear();
+    g_roadWidths[bank::RoadWidthKey(2,1,1)] = 9; // unrelated colour stays untouched
+    g_liveSig = 0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    MapEdit(split);
+    REQUIRE(splitCalls > 0 && g_undo.Size() == 1 && areas[0].e == uintptr_t(pool[0]+2) && areas[1].e == uintptr_t(pool[1]+2));
+    REQUIRE(g_roadWidths.size() == 1 && g_roadWidths.at(bank::RoadWidthKey(2,1,1)) == 9);
+    Undo(); REQUIRE(areas[0].e == uintptr_t(pool[0]+4) && areas[1].e == areas[1].b);
+    Redo(); REQUIRE(areas[0].e == uintptr_t(pool[0]+2) && areas[1].e == uintptr_t(pool[1]+2));
+    REQUIRE(g_roadWidths.size() == 1 && g_roadWidths.at(bank::RoadWidthKey(2,1,1)) == 9);
+    Undo(); REQUIRE(areas[0].e == uintptr_t(pool[0]+4) && areas[1].e == areas[1].b);
+    g_liveSig = 0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    split.refs = {{0, g_design.f[0].pts[1].id}, {0, g_design.f[0].pts[2].id}};
+    g_undo.Clear(); g_redo.Clear();
+    const auto& beforeFailure = g_design.f[0];
+    g_roadWidths[bank::RoadWidthKey(0,beforeFailure.pts[0].id,beforeFailure.pts[0].id)] = 8;
+    g_roadWidths[bank::RoadWidthKey(0,beforeFailure.pts[1].id,beforeFailure.pts[2].id)] = 7;
+    g_roadWidths[bank::RoadWidthKey(0,beforeFailure.pts[2].id,beforeFailure.pts[3].id)] = 5;
+    auto restoredAfterRefusal = [&]() {
+        g_liveSig=0; if (!LiveSticks(&g_design,&g_liveSig) || g_design.f.size()!=1) return false;
+        const auto& f=g_design.f[0];
+        return f.pts.size()==4 && f.pts[0].x==0 && f.pts[3].x==30 && DefaultWidth(f)==8 &&
+            SegmentWidth(0,f.pts[1].id,f.pts[2].id,8)==7 && SegmentWidth(0,f.pts[2].id,f.pts[3].id,8)==5 &&
+            g_roadWidths.size()==4 && g_roadWidths.at(bank::RoadWidthKey(2,1,1))==9;
+    };
+    splitRefuseDestinationAt = 2; splitDestinationPlants = splitCalls = 0;
+    MapEdit(split); // game refuses the second plant after one pair already moved
+    REQUIRE(splitCalls >= 7 && areas[0].e == uintptr_t(pool[0]+4) && areas[1].e == areas[1].b);
+    REQUIRE(g_undo.Empty() && restoredAfterRefusal());
+    split.refs = {{0, g_design.f[0].pts[1].id}, {0, g_design.f[0].pts[2].id}};
+    splitRefuseDestinationAt = 1; splitDestinationPlants = 0; splitRefuseSource = true;
+    MapEdit(split); // destination and immediate source recovery both refuse
+    REQUIRE(g_undo.Size() == 1 && areas[0].e == uintptr_t(pool[0]+3) && areas[1].e == areas[1].b);
+    splitRefuseSource = false; splitRefuseDestinationAt = 0;
+    Undo(); REQUIRE(g_undo.Empty() && areas[0].e == uintptr_t(pool[0]+4));
+    REQUIRE(restoredAfterRefusal());
+    gfn::g_edit = nullptr; splitAreas = nullptr;
+    g_undo.Clear(); g_redo.Clear(); g_roadWidths.clear(); g_live = false; g_liveSig = g_areas = 0; g_design = {}; g_radiiFile = oldFile;
+    return 0;
+}
 int wmain(int argc, wchar_t** argv) {
     REQUIRE(argc == 2);
     MLApi api{};
@@ -120,6 +412,8 @@ int wmain(int argc, wchar_t** argv) {
         g_map.addColour = mapview::kAddSel; g_map.placeStick = false; g_stake = prior;
         api.KeyPressed = nullptr;
     }
+    REQUIRE(TestRoadGrade(fixtureRoot) == 0);
+    REQUIRE(TestSplitSafety(fixtureRoot) == 0);
     Area areas[8]{};
     for (auto& a : areas) a.next = 1;
     stake::Stick sticks[] = {{0,0,0,0,0,1}, {1,0,3,3,0,2}, {2,0,6,6,0,3}, {3,0,3,3,0,4}};

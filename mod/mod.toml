@@ -67,8 +67,8 @@ help = "On-foot controls: 3 button (Mouse3 and Ctrl+Mouse3), 5 button (Mouse4 an
 
 [[setting]]
 name = "radial key"
-default = "V"
-help = "On foot with Grade Sticks put away, tap to select a target or hold for the radial menu. Works alongside every mouse preset."
+default = "R"
+help = "On foot with Grade Sticks put away, tap to select a target or hold for the radial menu. Works with every mouse preset. Avoid Dirt Town's Look behind key (usually V)."
 
 [[setting]]
 name = "select target"

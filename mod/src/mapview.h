@@ -380,6 +380,7 @@ struct Pen {
     dtools::Locks locks; int lockSel = -1;               // the lock the - / + buttons adjust: 0 length, 1 grade, 2 elevation, 3 bearing
     double offsetM = 6;                                  // OFFSET ROAD distance, m
     std::vector<dtools::PlantPoint> draft;               // the points placed so far
+    bool atClick = false; double clickX = 0, clickZ = 0; // unsnapped cursor at the most recent accepted point
     dtools::SnapPick pick;
     std::string note; double noteUntil = 0;              // the last refusal / message, shown for a few seconds
     // asked by the toolbar, done in the next PenUpdate
@@ -1702,14 +1703,14 @@ inline size_t DesignLegs(const stake::Feature& ft) {
     return (ft.pad || ft.closed) && n > 2 ? n : (n ? n - 1 : 0);
 }
 // a legend row's text: "Red road  5" (named: "Red "North haul" road  5"), then "  (map off)" (hidden on the map),
-// "  (hidden)" (in the world overlay), "  LOCKED", the multiplayer editors. A locked or named colour shows even with
+// "  (world off)" (in the world overlay), "  LOCKED", the multiplayer editors. A locked or named colour shows even with
 // no sticks ("Purple empty  0  LOCKED"): New Road skips a locked one, so the player can see why and unlock it.
 inline bool LegendShows(const Group& g, bool locked, bool named = false) { return g.sticks > 0 || locked || named; }
 inline std::string LegendLabel(int area, const Group& g, bool hidden, bool locked, const char* owner, const char* name = nullptr, bool mapOff = false, bool manualPath = false, const char* code = nullptr) {
     char t[240];
     const std::string title = design_names::Title(code ? code : kColourNames[area & 7], name ? name : "");
     snprintf(t, sizeof t, "%s %s  %d%s%s%s%s%s%s", title.c_str(), KindOf(g), g.sticks, manualPath ? "  [M]" : "",
-             mapOff ? "  (map off)" : "", hidden ? "  (hidden)" : "",
+             mapOff ? "  (map off)" : "", hidden ? "  (world off)" : "",
              locked ? "  LOCKED" : "", owner ? "  edit: " : "", owner ? owner : "");
     return t;
 }
@@ -2093,7 +2094,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "next colour", "Num1", "next colour"},
     {"", "nearest stake", "Num3", "nearest stake"},
     {"", "clear selection", "Num-", "select no stake"},
-    {"", "radial key", "V", "select (hold: radial)"},
+    {"", "radial key", "R", "select (hold: radial)"},
     {"", "select target", "Mouse4", "select (hold: radial)"},
     {"", "clear target", "Mouse5", "clear selected stake"},
     {"", "select target alternate", "Mouse3", "select alt (hold: radial)"},
@@ -2271,7 +2272,7 @@ inline double NormalizeAngleDeg(double deg) {
     return a;
 }
 // the tool off; what the player set (snap, grid, pad mode ...) stays for the next feature
-inline void PenEnd(Pen& p) { p.kind = 0; p.target = {}; p.draft.clear(); p.haveSeen = false; p.locks = dtools::Locks(); p.lockSel = -1; p.pick.Reset(); p.reqFinish = p.reqBack = p.reqReverse = p.reqLevel = false; p.reqOffset = 0; }
+inline void PenEnd(Pen& p) { p.kind = 0; p.target = {}; p.draft.clear(); p.haveSeen = p.atClick = false; p.locks = dtools::Locks(); p.lockSel = -1; p.pick.Reset(); p.reqFinish = p.reqBack = p.reqReverse = p.reqLevel = false; p.reqOffset = 0; }
 inline void PenExit(MapState& st) {
     const bool restore = st.pen.returnToEdit;
     st.pen.returnToEdit = false;
@@ -2334,12 +2335,18 @@ inline bool AutoRoad(const Pen& pen, const MapInput& in) {
            !slots::NativeFlag(in.manualPaths, pen.target.area);
 }
 
-// After a successful click the next frame previews the very same point. Keep
-// duplicate validation for a real click, but don't call the last point a refusal.
+// Snapping can move a point away from the cursor. On the next frame the same
+// mouse position can resolve to a different, invalid snap. Only change the hint.
 inline bool AtDraftTip(const Pen& pen) {
-    if (!pen.cursor || pen.picked < 0 || pen.ok || pen.target.area < 0 || pen.draft.empty()) return false;
-    const auto& last = pen.draft.back();
-    return std::hypot(pen.place.x - last.x, pen.place.z - last.z) < dtools::kPointTolerance;
+    return pen.atClick && pen.cursor && pen.picked >= 0 && !pen.ok && pen.target.area >= 0 && !pen.draft.empty();
+}
+
+inline const char* DraftFooter(const Pen& pen) {
+    if (pen.kind == 2 && !pen.freeform)
+        return pen.draft.empty() ? "NEW PAD  Click the first corner. Right-click exits."
+                                 : "NEW PAD  Click the opposite corner. Ctrl+D clears. Right-click exits.";
+    return pen.kind == 1 ? "NEW ROAD  Click to add. Enter finishes. Right-click cancels."
+                         : "NEW PAD  Click outline points. Enter finishes. Right-click cancels.";
 }
 
 inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
@@ -2347,6 +2354,9 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     Pen& pen = st.pen;
     pen.cands.clear(); pen.picked = -1; pen.place = Placement(); pen.ok = false; pen.why.clear(); pen.preview.clear();
     pen.havePadTarget = false; pen.haveBuilt = false; pen.built = Built(); pen.cursor = pi.cursor;
+    if (!pi.cursor || pi.cx != pen.clickX || pi.cz != pen.clickZ || pi.click || pi.tab || pi.back || pi.esc ||
+        pi.enter || pi.mclick || pen.reqBack || pen.reqReverse || pen.reqFinish || pen.reqLevel || pen.reqOffset)
+        pen.atClick = false;
     if (pen.kind == 0) { pen.draft.clear(); return; }
     static const stake::Design kNone;
     const stake::Design& d = in.design ? *in.design : kNone;
@@ -2562,6 +2572,8 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     }
     if (!pen.ok) { PenNote(pen, pen.why.empty() ? "That point cannot go there." : pen.why, pi.now); return; }
     pen.draft.push_back({pen.place.x, pen.place.z, pen.place.y});
+    pen.atClick = true; pen.clickX = pi.cx; pen.clickZ = pi.cz;
+    pen.note.clear();
     pen.pick.Reset();
     if (rect && pen.draft.size() == 2) finish();                  // two opposite corners: that is the pad
 }
@@ -2782,8 +2794,8 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     ToolSep(&used);
 
     // 4. VIEW / OVERLAY
-    if (BarTool("Curves##btfc", in.followCurvesOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleFollowCurves});
-    snprintf(tt, sizeof tt, "Toggle S&D tracking (%s) on the selected project road. Game Hold Grade takes priority.", KeyHint(in, "follow curves", "Ctrl+T").c_str()); Tip(tt, true);
+    if (BarTool("Tracking##btfc", in.followCurvesOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleFollowCurves});
+    snprintf(tt, sizeof tt, "Start or stop S&D tracking (%s) on the selected project road. The blade can move immediately. Game Hold Grade takes priority.", KeyHint(in, "follow curves", "Ctrl+T").c_str()); Tip(tt, true);
     if (BarTool("World##btwo", in.worldOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleWorld});
     snprintf(tt, sizeof tt, "Show or hide the design in the world (%s).", KeyHint(in, "show in world", "Ctrl+O").c_str()); Tip(tt, true);
     if (BarTool(in.worldDepthOn ? "Depth##btwd" : "See-thru##btwd", in.worldDepthOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleWorldDepth});
@@ -3704,7 +3716,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     const bool selIsRoad = hasSel && !in.design->f[selFeature].pad && in.design->f[selFeature].area >= 0 &&
                                            !(slots::NativeFlag(in.locked, in.design->f[selFeature].area));
                     if (selIsRoad && in.independent) {
-                        if (Tool("Bake bank##sprb", false, full, &used)) st.events.push_back(MapEvent{MapEvent::BakeBank});
+                        if (Tool("Bake bank##sprb", false, full, &used)) {
+                            st.events.push_back(MapEvent{MapEvent::BakeBank});
+                            ImGui::CloseCurrentPopup();
+                        }
                         Tip("Create a separate read-only S&D pad along this road.");
                         ForkTools(st,in,selFeature,selPoint,full,used);
                         ImGui::Separator();
@@ -3712,16 +3727,26 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     } else if (selIsRoad) {
                         const auto& rft = in.design->f[selFeature];
                         char tt[200];
-                        if (Tool("Curve sticks##sprc", false, full, &used)) st.events.push_back(MapEvent{MapEvent::PlaceCurveSticks});
+                        if (Tool("Curve sticks##sprc", false, full, &used)) {
+                            st.events.push_back(MapEvent{MapEvent::PlaceCurveSticks});
+                            ImGui::CloseCurrentPopup();
+                        }
                         snprintf(tt, sizeof tt, "Plant a stick on every ring of this road's curves in a free colour (%s).", KeyHint(in, "place curve sticks", "Ctrl+Num5").c_str()); Tip(tt);
-                        if (Tool("Bake bank##sprb", false, full, &used)) st.events.push_back(MapEvent{MapEvent::BakeBank});
+                        if (Tool("Bake bank##sprb", false, full, &used)) {
+                            st.events.push_back(MapEvent{MapEvent::BakeBank});
+                            ImGui::CloseCurrentPopup();
+                        }
                         snprintf(tt, sizeof tt, "Bake this road's curves and banks into a pad of grade sticks in a free colour (%s).", KeyHint(in, "bake bank to pad", "Ctrl+Num6").c_str()); Tip(tt);
+                        const bool manual = slots::NativeFlag(in.manualPaths, rft.area);
+                        ImGui::BeginDisabled(manual);
                         if (Tool(rft.closed ? "Tidy / unloop##sprl" : "Loop road##sprl", rft.closed, full, &used)) st.events.push_back(MapEvent{MapEvent::LoopRoad});
-                        snprintf(tt, sizeof tt, "Make this road a closed loop, or tidy/unloop an existing loop (%s).", KeyHint(in, "loop road", "Ctrl+Num7").c_str()); Tip(tt);
+                        snprintf(tt, sizeof tt, "Make this road a closed loop, or tidy/unloop an existing loop (%s).", KeyHint(in, "loop road", "Ctrl+Num7").c_str());
+                        Tip(manual ? "Manual path is on. Use Connect to close a manual road." : tt);
                         if (rft.closed) {
                             if (Tool("Swap next##sprs", false, full, &used)) st.events.push_back(MapEvent{MapEvent::LoopStickLater});
                             snprintf(tt, sizeof tt, "Swap this stick with the next one round its loop (%s).", KeyHint(in, "loop stick later", "Ctrl+Num1").c_str()); Tip(tt);
                         }
+                        ImGui::EndDisabled();
                         ImGui::Separator();
                         used = 0;
                     }
@@ -3878,8 +3903,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     Tip("Take the last point back (Backspace does the same).");
                     if (Tool("Finish##pfn", false, full, &used)) pen.reqFinish = true;
                     Tip("Plant what is drawn (double-click or Enter do the same). The whole road or pad is one undo step.");
-                    if (Tool("Cancel##pcn", false, full, &used)) { if (pen.draft.empty()) PenExit(st); else { pen.draft.clear(); pen.locks = dtools::Locks(); pen.lockSel = -1; } }
-                    Tip("Drop the drawing (Ctrl+D); again to return to Edit. A right-click on the map drops it and returns to Edit.");
+                    if (Tool("Cancel##pcn", false, full, &used)) { if (pen.draft.empty()) PenExit(st); else { pen.draft.clear(); pen.haveSeen = pen.atClick = false; pen.note.clear(); pen.locks = dtools::Locks(); pen.lockSel = -1; } }
+                    Tip("Cancel or Ctrl+D clears the draft. Use it again to exit. A right-click on the map clears and exits.");
                 }
             ToolIndent() = 0;
         }
@@ -5522,7 +5547,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 Dashed(dl, from, mouse, kRed, Px(2.0f), Px(7), Px(5));
                 dl->AddCircle(from, 9 * k, kRed, 0, Px(2.0f));
                 Font f(fMonoBold, kSmall);
-                Tag(dl, ImVec2(mouse.x + 12 * k, mouse.y - 18 * k), kRed, "Click same-colour stick to connect (Esc/R-click cancel)", taken, true);
+                Tag(dl, ImVec2(mouse.x + 12 * k, mouse.y - 18 * k), kRed, "Click a same-colour stick to connect. Ctrl+D or right-click cancels.", taken, true);
             } else st.connectFrom = {};
         }
         if (!in.independent && ImGui::BeginPopup("##roadsegment")) {
@@ -5549,7 +5574,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (dest < 0) ImGui::TextUnformatted(fwhy.c_str());
                 else {
                     ImGui::Text("New %s road", SlotLabel(in, dest).c_str());
-                    const auto split = roadtools::SplitWhy(r);
+                    const auto split = roadtools::SplitWhy(r, slots::NativeFlag(in.manualPaths, r.road->area));
                     if (ImGui::MenuItem("Split road (move later sticks)", nullptr, false, split.empty())) {
                         MapEvent e{MapEvent::SplitRoad}; e.refs = st.segment; e.area = dest; st.events.push_back(e);
                     }
@@ -6168,7 +6193,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (contEnd) { const ImVec2 q = P(endPt.x, endPt.z); dl->AddCircle(q, 8 * k, col, 16, Px(2.5f)); }
             if (AtDraftTip(pen)) {
                 Font f(fMonoBold, kSmall);
-                const ImVec2 t = P(pen.place.x, pen.place.z);
+                const ImVec2 t = P(pen.draft.back().x, pen.draft.back().z);
                 const bool ready = road ? pen.target.extend || pen.draft.size() >= 2 : pen.draft.size() >= 3;
                 const char* hint = rect ? "Click the opposite corner." :
                     ready ? "Click the next point or Finish." : "Click the next point.";
@@ -6271,9 +6296,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 } else target = pen.target.area < 0 ? "Game colour: none available" : "Game colour: " + SlotLabel(in, pen.target.area);
                 if (pen.target.extend) target += " (continuing)";
                 lines.push_back({mode + "  |  " + target, pen.target.area >= 0 ? kInk : bad});
-                lines.push_back({road ? "Click points; double-click or Enter finishes. Ctrl+D / right-click cancels. Tab cycles snaps; Alt disables snap."
-                                      : rect ? "Click two opposite corners. Ctrl+D / right-click cancels."
-                                             : "Click the outline; double-click or Enter finishes. Ctrl+D / right-click cancels.", kInk});
+                lines.push_back({road ? "Click points. Double-click or Enter finishes. Tab cycles snaps. Alt disables snap."
+                                      : rect ? "Click two opposite corners."
+                                             : "Click the outline. Double-click or Enter finishes.", kInk});
+                lines.push_back({pen.draft.empty() ? "Ctrl+D or right-click exits." : "Ctrl+D clears the draft. Right-click clears and exits.", kInk});
                 if (automatic && (pen.finishRoad.relinked || pen.nextRoad.relinked))
                     lines.push_back({pen.finishRoad.relinked ? "Auto links differ from the drawing. Solid lines show Finish."
                                                              : "Next point changes road links. Dashed lines show new links.", IM_COL32(165, 64, 12, 255)});
@@ -6393,6 +6419,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (in.typing) {
                 const std::string ht = HeightEntryTitle(in), hv = HeightEntryValue(in);
                 snprintf(line, sizeof line, "%s: %s  -  Numpad 0-9 . to type, Num+ negative, Num- delete, Enter set, Ctrl+D or Num* cancel", ht.c_str(), hv.c_str());
+            } else if (st.pen.kind) {
+                snprintf(line, sizeof line, "%s", DraftFooter(st.pen));
             } else if (allShow) {
                 const Extent ex = SticksExtent(in.design);
                 if (!Inside(mouse, a, b)) snprintf(line, sizeof line, "MOVE ALL: let go out here to leave the design where it is");

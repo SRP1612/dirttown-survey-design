@@ -346,7 +346,7 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
 
 struct KeyBindings {
     std::string keyMap = "Ctrl+M";
-    std::string keyKeys = "Num.";
+    std::string keyKeys = "Ctrl+K";
     std::string keyWorld = "Ctrl+O";
     std::string keyVolumes = "Ctrl+B";
     std::string keyUndo = "Ctrl+Z";
@@ -390,7 +390,7 @@ inline bool NeedsNumLockWarning(bool numLockOn, const std::vector<std::string>& 
 
 inline std::string SlipFooter(const std::string& keyMap, const std::string& keyKeys) {
     const std::string m = keyMap.empty() ? "Ctrl+M" : keyMap;
-    const std::string k = keyKeys.empty() ? "Num." : keyKeys;
+    const std::string k = keyKeys.empty() ? "Ctrl+K" : keyKeys;
     return "Map: " + m + "   Keys: " + k;
 }
 

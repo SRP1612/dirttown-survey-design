@@ -16,6 +16,7 @@ inline std::string Plan(const stake::Design& d, const std::vector<StickRef>& ref
     out = {};
     if (refs.size() < 2 || !refs.front().Ok()) return "Select two or more road sticks.";
     const int a = refs.front().area;
+    if (a >= 8) return "Select a Game stakes road.";
     if ((locked >> a) & 1) return "Unlock the road first.";
     if (!std::isfinite(pct)) return "Enter a finite grade in percent.";
     for (const auto& f : d.f) if (f.area == a && !f.pad && !f.unlinked && !f.closed) {
@@ -53,7 +54,8 @@ inline std::string Branch(const stake::Design& d, const Run& r, double t, double
     return dtools::SpacingWhy(others, {}, gapM > 0 ? gapM : gap::kDefault, point.x, point.z);
 }
 
-inline std::string SplitWhy(const Run& r) {
+inline std::string SplitWhy(const Run& r, bool manual = false) {
+    if (manual) return "Split needs automatic links. Manual path is on.";
     const auto& p = r.road->pts;
     const size_t cut = r.first + 1;
     if (cut < 2 || p.size()-cut < 2) return "Leave at least two sticks on each side.";

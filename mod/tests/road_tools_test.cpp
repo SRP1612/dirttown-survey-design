@@ -32,6 +32,11 @@ int main() {
     assert(roadtools::Plan(d,refs,0,-2,r).empty());
     assert(r.first == 0 && r.heights == std::vector<double>({10,9.9,9.7}));
     assert(!roadtools::Plan(d,refs,4,1,r).empty());
+    for (int area : {8, 32, 255}) {
+        f.area = area;
+        assert(!roadtools::Plan(d,{{area,1},{area,2}},0,1,r).empty());
+    }
+    f.area = 2;
     assert(!roadtools::Plan(d,refs,0,NAN,r).empty());
     assert(!roadtools::Plan(d,{{2,1},{2,3}},0,0,r).empty());
     assert(!roadtools::Plan(d,{{2,1},{3,2}},0,0,r).empty());
@@ -42,6 +47,7 @@ int main() {
     assert(roadtools::Plan(d,{{2,1},{2,2}},0,0,r).empty());
     assert(!roadtools::SplitWhy(r).empty());
     assert(roadtools::Plan(d,{{2,2},{2,3}},0,5,r).empty());
+    assert(roadtools::SplitWhy(r, true).find("Manual path") != std::string::npos);
     assert(r.first == 1 && r.heights.back() == 11.5 && roadtools::SplitWhy(r).empty());
     dtools::PlantPoint start{};
     assert(roadtools::Branch(d,r,.25,.5,start).empty());

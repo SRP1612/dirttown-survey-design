@@ -1,6 +1,7 @@
 // undo_test.cpp - the stick-edit undo stack (undo.h): cap and eviction, multi-stick steps, refused plants kept for
 // another try, new ids followed by older steps, against a fake game holding sticks by colour and id
 #include "../src/undo.h"
+#include "../src/bank.h"
 #include <cstdio>
 #include <map>
 #include <set>
@@ -43,6 +44,50 @@ struct Game {
         return true;
     }
 };
+
+// Models the native branch action: topology is stored separately from game sticks,
+// and Before/Restore snapshot exactly the path state around an undo operation.
+struct PathGame : Game {
+    roadpath::ColourPath path;
+    std::vector<uint32_t> loop;
+    bank::RoadWidths widths;
+    bool Plant(const Was& w, uint32_t* id) {
+        if (!Game::Plant(w, id)) return false;
+        if (w.area == 0) {
+            roadpath::Remap(path, w.old.id, *id);
+            for (auto& v : loop) if (v == w.old.id) v = *id;
+        }
+        auto copy = widths; widths.clear();
+        for (const auto& [oldKey, value] : copy) {
+            auto [area, a, b] = oldKey;
+            if (area == w.area && a == w.old.id) a = *id;
+            if (area == w.area && b == w.old.id) b = *id;
+            widths[bank::RoadWidthKey(area, a, b)] = value;
+        }
+        return true;
+    }
+    bool Before(const Was& w, Was* b) {
+        if (w.kind == Was::RoadPathEdit) { *b = w; b->roadPath = path; b->order = loop; return true; }
+        if (w.kind == Was::LoopEdit) { *b = w; b->order = loop; return true; }
+        if (w.kind == Was::SegmentWidthEdit) {
+            *b = w; b->width = bank::LegWidth(widths, w.area, w.old.id, w.segmentEnd, 0); return true;
+        }
+        return Game::Before(w, b);
+    }
+    bool Restore(const Was& w) {
+        if (w.kind == Was::RoadPathEdit) { path = w.roadPath; loop = w.order; return true; }
+        if (w.kind == Was::LoopEdit) { loop = w.order; return true; }
+        if (w.kind == Was::SegmentWidthEdit) {
+            const auto key = bank::RoadWidthKey(w.area, w.old.id, w.segmentEnd);
+            if (w.width > 0) widths[key] = w.width; else widths.erase(key);
+            return true;
+        }
+        return Game::Restore(w);
+    }
+};
+static Was PathBefore(int area, const roadpath::ColourPath& path) {
+    Was w{}; w.area = area; w.kind = Was::RoadPathEdit; w.roadPath = path; return w;
+}
 
 int main() {
     {
@@ -258,6 +303,151 @@ int main() {
         CHECK(r.back == 3 && r.gone == 0 && g.sticks.size() == 1 && g.sticks.count({0, 1}) == 1);   // only the road's 3 went
         r = UndoTop(st, g);
         CHECK(r.back == 1 && r.gone == 0 && g.sticks.at({0, 1}).x == 5.0f);
+    }
+    {   // A same-colour branch survives undo/redo when the game assigns a new id.
+        Stack undoStack, redoStack; PathGame g;
+        g.sticks[{0,1}] = S(1, 0); g.sticks[{0,2}] = S(2, 10); g.sticks[{0,3}] = S(3, 12);
+        roadpath::SeedFromOrder(g.path, {1,2});
+        const Was before = PathBefore(0, g.path);
+        roadpath::StartBranchChain(g.path, 3, 0);
+        undoStack.Push({before, Added(0,3)}, "Start same-colour branch");
+        CHECK(UndoTop(undoStack, g, &redoStack).back == 2);
+        CHECK(g.path.chains.size() == 1 && !g.sticks.count({0,3}));
+        CHECK(UndoTop(redoStack, g, &undoStack).back == 2);
+        CHECK(g.sticks.count({0,100}) == 1);
+        CHECK(g.path.chains.size() == 2 && g.path.chains[1].ids == std::vector<uint32_t>({100}));
+        const std::vector<roadpath::Pt> pts = {{0,0,1}, {10,0,2}, {12,0,100}};
+        const auto resolved = roadpath::Resolve(pts, g.path);
+        CHECK(resolved.chains.size() == 2 && resolved.chains[1].indices == std::vector<size_t>({2}));
+        for (uint32_t next : {101u, 102u, 103u}) {
+            CHECK(UndoTop(undoStack, g, &redoStack).back == 2);
+            CHECK(g.path.chains.size() == 1 && !g.sticks.count({0, next-1}));
+            CHECK(UndoTop(redoStack, g, &undoStack).back == 2);
+            CHECK(g.sticks.count({0,next}) && g.path.chains.size() == 2 &&
+                  g.path.chains[1].ids == std::vector<uint32_t>({next}));
+            const auto nextResolved = roadpath::Resolve({{0,0,1}, {10,0,2}, {12,0,next}}, g.path);
+            CHECK(nextResolved.chains.size() == 2 && nextResolved.chains[1].indices == std::vector<size_t>({2}));
+        }
+    }
+    {   // A refused branch redo must keep the path with the replant. Otherwise
+        // the normal frame sync drops its missing singleton before the retry.
+        Stack back, forward; PathGame g;
+        g.sticks[{0,1}] = S(1,0); g.sticks[{0,2}] = S(2,10); g.sticks[{0,3}] = S(3,12);
+        roadpath::SeedFromOrder(g.path, {1,2});
+        const Was before = PathBefore(0, g.path);
+        roadpath::StartBranchChain(g.path, 3);
+        back.Push({before, Added(0,3)}, "Start same-colour branch");
+        CHECK(UndoTop(back, g, &forward).back == 2);
+        g.blocked.insert(12);
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            const auto result = UndoTop(forward, g, &back);
+            CHECK(result.back == 0 && result.kept == 1 && !result.gone);
+            CHECK(back.Empty() && forward.Size() == 1 && forward.At(0).size() == 2);
+            CHECK(g.path == before.roadPath);
+            const std::vector<roadpath::Pt> trunk = {{0,0,1}, {10,0,2}};
+            roadpath::Set paths; paths.col[0] = g.path;
+            roadpath::Sync(paths, 0, trunk, roadpath::Resolve(trunk, g.path), false);
+            g.path = paths.col[0];
+        }
+        g.blocked.clear();
+        CHECK(UndoTop(forward, g, &back).back == 2);
+        CHECK(back.Size() == 1 && forward.Empty() && g.sticks.count({0,100}));
+        const auto resolved = roadpath::Resolve({{0,0,1}, {10,0,2}, {12,0,100}}, g.path);
+        CHECK(resolved.chains.size() == 2 && resolved.chains[1].indices == std::vector<size_t>({2}));
+        CHECK(UndoTop(back, g, &forward).back == 2 && g.path == before.roadPath);
+        CHECK(UndoTop(forward, g, &back).back == 2 && g.sticks.count({0,101}));
+        CHECK(g.path.chains.size() == 2 && g.path.chains[1].ids == std::vector<uint32_t>({101}));
+    }
+    {   // Import-style ordering can put topology before plants. Only entries
+        // that need a refused id in this colour should wait for the retry.
+        Stack back, forward; PathGame g;
+        g.sticks[{0,1}] = S(1,0); g.sticks[{0,2}] = S(2,10);
+        g.sticks[{1,3}] = S(3,40); g.sticks[{1,4}] = S(4,50);
+        roadpath::SeedFromOrder(g.path, {1,2});
+        const auto trunk = g.path;
+        Was path = PathBefore(0, trunk);
+        roadpath::StartBranchChain(path.roadPath, 3);
+        path.roadPath.chains.back().ids.push_back(4);
+        Was width{}; width.area = 0; width.kind = Was::SegmentWidthEdit;
+        width.old.id = 3; width.segmentEnd = 4; width.width = 5;
+        Was otherLeg = width; otherLeg.old.id = 1; otherLeg.segmentEnd = 2; otherLeg.width = 8;
+        Was otherColour = width; otherColour.area = 1; otherColour.width = 7;
+        forward.Push({path, Removed(0,3,12), Removed(0,4,14), width, otherLeg, otherColour, Moved(1,3,41)});
+        g.blocked.insert(12);
+        const auto result = UndoTop(forward, g, &back);
+        CHECK(result.kept == 1 && result.back == 4 && !result.gone);
+        CHECK(g.path == trunk && forward.Size() == 1 && forward.At(0).size() == 3);
+        CHECK(g.sticks.count({0,100}) && g.sticks.at({1,3}).x == 41);
+        CHECK(g.widths.size() == 2 && bank::LegWidth(g.widths,0,1,2,0) == 8 && bank::LegWidth(g.widths,1,3,4,0) == 7);
+        g.blocked.clear();
+        CHECK(UndoTop(forward, g, &back).back == 3);
+        CHECK(g.path.chains.size() == 2 && g.path.chains[1].ids == std::vector<uint32_t>({101,100}));
+        CHECK(g.widths.size() == 3 && bank::LegWidth(g.widths,0,100,101,0) == 5 && bank::LegWidth(g.widths,1,3,4,0) == 7);
+        CHECK(UndoTop(back, g, &forward).back == 3 && g.path == trunk && !g.sticks.count({0,101}));
+        CHECK(g.widths.size() == 2 && !g.widths.count({0,100,101}));
+        CHECK(UndoTop(back, g, &forward).back == 4 && !g.sticks.count({0,100}) && g.sticks.at({1,3}).x == 40);
+        CHECK(g.widths.empty());
+        CHECK(UndoTop(forward, g, &back).back == 4 && UndoTop(forward, g, &back).back == 3);
+        CHECK(g.path.chains.size() == 2 && g.path.chains[1].ids == std::vector<uint32_t>({103,102}));
+        CHECK(g.widths.size() == 3 && bank::LegWidth(g.widths,0,102,103,0) == 5 && bank::LegWidth(g.widths,1,3,4,0) == 7);
+    }
+    {   // A refused id can also be referenced only by a tie, an unlinked
+        // stick, a saved loop order or the second endpoint of a width.
+        const Replants pending = {{0,3}};
+        roadpath::ColourPath cp; roadpath::SeedFromOrder(cp, {1,2});
+        Was w = PathBefore(0, cp);
+        CHECK(!NeedsReplant(w, pending));
+        w.roadPath.chains[0].tieEndId = 3; CHECK(NeedsReplant(w, pending));
+        w.roadPath = cp; w.roadPath.unlinked = {3}; CHECK(NeedsReplant(w, pending));
+        w.roadPath = cp; w.order = {1,2,3}; CHECK(NeedsReplant(w, pending));
+        w.kind = Was::LoopEdit; CHECK(NeedsReplant(w, pending));
+        w.kind = Was::SegmentWidthEdit; w.old.id = 1; w.segmentEnd = 3; CHECK(NeedsReplant(w, pending));
+        w.area = 1; CHECK(!NeedsReplant(w, pending));
+    }
+    {   // Multiple replants must update each pending path, loop and width endpoint, in their own colour.
+        Stack undoStack, redoStack; PathGame g;
+        roadpath::SeedFromOrder(g.path, {1,2});
+        Was path = PathBefore(0, g.path);
+        roadpath::StartBranchChain(path.roadPath, 3, 0);
+        path.roadPath.chains.back().ids.push_back(4);
+        path.roadPath.chains.back().tieStartId = 3;
+        path.roadPath.unlinked.push_back(4);
+        path.order = {1,3,4};
+        Was width{}; width.area = 0; width.kind = Was::SegmentWidthEdit;
+        width.old.id = 3; width.segmentEnd = 4; width.width = 8.5;
+        Was otherColour = width; otherColour.area = 1;
+        undoStack.Push({otherColour});
+        redoStack.Push({Removed(0,3,12), Removed(0,4,14), path, width});
+        const auto result = UndoTop(redoStack, g, &undoStack);
+        CHECK(result.back == 4 && result.kept == 0);
+        CHECK(g.sticks.count({0,100}) && g.sticks.count({0,101}));
+        CHECK(g.path.chains.size() == 2 && g.path.chains[1].ids == std::vector<uint32_t>({100,101}));
+        CHECK(g.path.chains[1].tieStartId == 100 && g.path.unlinked == std::vector<uint32_t>({101}));
+        CHECK(g.loop == std::vector<uint32_t>({1,100,101}));
+        CHECK(bank::LegWidth(g.widths,0,100,101,0) == 8.5);
+        CHECK(undoStack.At(0)[0].old.id == 3 && undoStack.At(0)[0].segmentEnd == 4);
+        CHECK(UndoTop(undoStack, g, &redoStack).back == 4);
+        CHECK(!g.sticks.count({0,100}) && !g.sticks.count({0,101}));
+        CHECK(UndoTop(redoStack, g, &undoStack).back == 4);
+        CHECK(g.path.chains.size() == 2 && g.path.chains[1].ids == std::vector<uint32_t>({102,103}));
+        CHECK(g.loop == std::vector<uint32_t>({1,102,103}) && bank::LegWidth(g.widths,0,102,103,0) == 8.5);
+    }
+    {   // RoadPathEdit also carries a loop snapshot; stacked history must follow both.
+        roadpath::ColourPath path; roadpath::SeedFromOrder(path, {1,3});
+        Was w = PathBefore(0, path); w.order = {1,3};
+        Stack stack; stack.Push({w});
+        CHECK(stack.Remap(0,3,100) == 2);
+        CHECK(stack.At(0)[0].roadPath.chains[0].ids == std::vector<uint32_t>({1,100}));
+        CHECK(stack.At(0)[0].order == std::vector<uint32_t>({1,100}));
+    }
+    {   // A path snapshot already collected for the inverse follows a later replant too.
+        Stack undoStack, redoStack; PathGame g;
+        roadpath::SeedFromOrder(g.path, {1,3}); g.loop = {1,3};
+        roadpath::ColourPath before; roadpath::SeedFromOrder(before, {1});
+        undoStack.Push({PathBefore(0,before), Removed(0,3,12)});
+        CHECK(UndoTop(undoStack, g, &redoStack).back == 2);
+        CHECK(redoStack.At(0)[0].roadPath.chains[0].ids == std::vector<uint32_t>({1,100}));
+        CHECK(redoStack.At(0)[0].order == std::vector<uint32_t>({1,100}));
     }
     printf(g_fail ? "undo_test: %d FAILED\n" : "undo_test: all passed\n", g_fail);
     return g_fail ? 1 : 0;
