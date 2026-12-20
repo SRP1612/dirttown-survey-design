@@ -601,7 +601,7 @@ struct MapState {
     bool placeStick = false;                             // Place stick tool in EDIT mode: left-click on open ground adds a stick
     std::map<int,ImVec4> legend;
     ImVec4 legendBounds{};
-    ImVec4 scaleRect{}, draftHintRect{};                  // canvas furniture and drawing instructions (tests)
+    ImVec4 scaleRect{}, draftHintRect{}, draftReadoutRect{};
     static constexpr int legendPageSize = 8;
     int legendPage = 0;
     char elementSearch[80] = {};                               // the legend's rows on screen last frame (x0, y0, x1, y1)
@@ -1150,24 +1150,45 @@ inline bool Tag(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, std::vector<
     return true;
 }
 
-// Place all lines of a drafting readout together. The Properties child window
-// renders in front of the map, so clipping tags to the canvas alone loses text.
-inline ImVec2 DraftLabelOrigin(ImVec2 tip, ImVec2 size, ImVec2 a, ImVec2 b, ImVec4 panel, float k) {
+// The folded Properties card can cross all four positions beside the cursor.
+// Also try sliding the block just past the edge of each piece of map furniture.
+inline ImVec2 DraftLabelOrigin(ImVec2 tip, ImVec2 size, ImVec2 a, ImVec2 b, ImVec4 panel, float k,
+                               ImVec4 instructions = {}, ImVec4 legend = {}, ImVec4 scale = {}) {
     const float pad = 5 * k;
     const float left = tip.x - 14 * k - size.x, right = tip.x + 14 * k;
     const float above = tip.y - 16 * k - size.y, below = tip.y + 16 * k;
     const float minX = a.x + pad, maxX = std::max(minX, b.x - pad - size.x);
     const float minY = a.y + pad, maxY = std::max(minY, b.y - pad - size.y);
+    const ImVec4 cursor(tip.x - 8*k, tip.y - 8*k, tip.x + 8*k, tip.y + 8*k);
+    const ImVec4 north(b.x - 43*k, a.y, b.x, a.y + 55*k);
+    // On a tiny canvas protect the frontmost child and text first.
+    const ImVec4 avoid[] = {panel, instructions, legend, cursor, scale, north};
+    float xs[2 + 2 * std::size(avoid)] = {right, left};
+    float ys[2 + 2 * std::size(avoid)] = {below, above};
+    int count = 2;
+    for (const auto& r : avoid) {
+        if (r.z <= r.x || r.w <= r.y) continue;
+        xs[count] = r.z + pad;          ys[count++] = r.w + pad;
+        xs[count] = r.x - pad - size.x; ys[count++] = r.y - pad - size.y;
+    }
     ImVec2 best;
-    float bestScore = -1;
-    for (float y : {below, above}) for (float x : {right, left}) {
-        const ImVec2 p(std::clamp(x, minX, maxX), std::clamp(y, minY, maxY));
-        const bool behind = panel.z > panel.x && panel.w > panel.y &&
-            p.x < panel.z + pad && p.x + size.x > panel.x - pad &&
-            p.y < panel.w + pad && p.y + size.y > panel.y - pad;
-        const float score = std::fabs(p.x - x) + std::fabs(p.y - y) + (behind ? b.x - a.x + b.y - a.y : 0);
-        if (score == 0) return p;
-        if (bestScore < 0 || score < bestScore) { best = p; bestScore = score; }
+    int bestHits = -1;
+    float bestDistance = 0;
+    for (int j = 0; j < count; ++j) for (int i = 0; i < count; ++i) {
+        const ImVec2 p(std::clamp(xs[i], minX, maxX), std::clamp(ys[j], minY, maxY));
+        int hits = 0;
+        for (const auto& r : avoid) {
+            const bool overlaps = r.z > r.x && r.w > r.y &&
+                p.x < r.z + pad && p.x > r.x - pad - size.x &&
+                p.y < r.w + pad && p.y > r.y - pad - size.y;
+            hits = hits * 2 + int(overlaps);
+        }
+        const float distance = std::min(std::fabs(p.x - left), std::fabs(p.x - right)) +
+                               std::min(std::fabs(p.y - above), std::fabs(p.y - below));
+        if (hits == 0 && distance == 0) return p;
+        if (bestHits < 0 || hits < bestHits || (hits == bestHits && distance < bestDistance)) {
+            best = p; bestHits = hits; bestDistance = distance;
+        }
     }
     return best;
 }
@@ -3259,7 +3280,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     st.noticeRect = ImVec4{};
     st.fileMenuRect = ImVec4{};
     st.typingRect = ImVec4{};
-    st.scaleRect = st.draftHintRect = ImVec4{};
+    st.scaleRect = st.draftHintRect = st.draftReadoutRect = ImVec4{};
     const float k = S();
     ImGuiIO& io = ImGui::GetIO();
     const ImVec2 disp = io.DisplaySize;
@@ -6269,13 +6290,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             dtools::PlantPoint endPt{};
             const bool contEnd = pen.target.extend && pen.draft.empty() && dtools::RoadEnd(*in.design, pen.target.area, &endPt);
             if (contEnd) { const ImVec2 q = P(endPt.x, endPt.z); dl->AddCircle(q, 8 * k, col, 16, Px(2.5f)); }
+            ImVec2 labelTip{};
+            std::vector<std::pair<std::string, ImU32>> readout;
             if (AtDraftTip(pen)) {
-                Font f(fMonoBold, kSmall);
-                const ImVec2 t = P(pen.draft.back().x, pen.draft.back().z);
+                labelTip = P(pen.draft.back().x, pen.draft.back().z);
                 const bool ready = road ? pen.target.extend || pen.draft.size() >= 2 : pen.draft.size() >= 3;
                 const char* hint = rect ? "Click the opposite corner." :
                     ready ? "Click the next point or Finish." : "Click the next point.";
-                Tag(dl, DraftLabelOrigin(t, ImGui::CalcTextSize(hint), a, b, st.panelRect, k), kInk, hint, taken, true);
+                readout.push_back({hint, kInk});
             } else if (pen.cursor && pen.picked >= 0) {
                 const dtools::SnapCandidate& sc = pen.cands[size_t(pen.picked)];
                 const ImU32 mark = pen.ok ? kInk : bad;
@@ -6310,8 +6332,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     dl->AddLine(ImVec2(t.x, t.y - 5 * k), ImVec2(t.x, t.y + 5 * k), mark, Px(1.5f));
                 } else dl->AddCircle(t, 5 * k, mark, 14, Px(1.5f));
                 // the readout beside the cursor
-                Font f(fMonoBold, kSmall);
-                std::vector<std::pair<std::string, ImU32>> lines; char tx[200];
+                labelTip = t;
+                auto& lines = readout;
+                char tx[200];
                 {
                     const char* kind = in.independent && sc.kind == dtools::SnapKind::Stick ? "Point" : dtools::KindName(sc.kind);
                     snprintf(tx, sizeof tx, "%s%s%s", kind, sc.label.empty() || sc.kind == dtools::SnapKind::Free ? "" : ": ", sc.kind == dtools::SnapKind::Free ? "" : sc.label.c_str());
@@ -6349,17 +6372,6 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (std::fabs(delta) < 0.005) snprintf(tx, sizeof tx, "ground %.2f  on grade", pl.ground);
                     else snprintf(tx, sizeof tx, "ground %.2f  %s %.2f m", pl.ground, delta > 0 ? "CUT" : "FILL", std::fabs(delta));
                     lines.push_back({tx, kInk});
-                }
-                ImVec2 block(0, 0);
-                for (const auto& ln : lines) {
-                    const ImVec2 size = ImGui::CalcTextSize(ln.first.c_str());
-                    block.x = std::max(block.x, size.x);
-                    block.y += size.y + 3 * k;
-                }
-                ImVec2 origin = DraftLabelOrigin(t, block, a, b, st.panelRect, k);
-                for (auto& ln : lines) {
-                    Tag(dl, origin, ln.second, ln.first.c_str(), taken, true);
-                    origin.y += ImGui::CalcTextSize(ln.first.c_str()).y + 3 * k;
                 }
             }
             {                                                  // drawing instructions and last refusal
@@ -6412,6 +6424,40 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         else { st.draftHintRect.z = std::max(st.draftHintRect.z, r.z); st.draftHintRect.w = std::max(st.draftHintRect.w, r.w); }
                         y += ImGui::CalcTextSize(part.c_str()).y + 3 * k;
                     }
+                }
+            }
+            if (!readout.empty()) {
+                Font f(fMonoBold, kSmall);
+                const float inset = 6*k, gap = 3*k;
+                float room = b.x - a.x;
+                if (st.panelRect.z > st.panelRect.x && st.panelRect.w - st.panelRect.y > 0.5f * (b.y - a.y))
+                    room = std::max(st.panelRect.x - a.x, b.x - st.panelRect.z);
+                const float width = std::max(40*k, room - 2*inset - 12*k);
+                auto measure = [](const std::string& s) { return ImGui::CalcTextSize(s.c_str()).x; };
+                ImVec2 block(0, 2*inset - gap);
+                for (auto& line : readout) {
+                    if (measure(line.first) > width) {
+                        const auto parts = wordwrap::BreakFit(line.first, width, measure);
+                        line.first.clear();
+                        for (const auto& part : parts) {
+                            if (!line.first.empty()) line.first += '\n';
+                            line.first += part;
+                        }
+                    }
+                    const ImVec2 extent = ImGui::CalcTextSize(line.first.c_str());
+                    block.x = std::max(block.x, extent.x + 2*inset);
+                    block.y += extent.y + gap;
+                }
+                const ImVec2 p = DraftLabelOrigin(labelTip, block, a, b, st.panelRect, k,
+                                                  st.draftHintRect, st.legendBounds, st.scaleRect);
+                const ImVec2 end(p.x + block.x, p.y + block.y);
+                st.draftReadoutRect = ImVec4(p.x, p.y, end.x, end.y);
+                dl->AddRectFilled(p, end, IM_COL32(252, 244, 212, 248), 3*k);
+                dl->AddRect(p, end, kMuted, 3*k);
+                ImVec2 origin(std::floor(p.x + inset), std::floor(p.y + inset));
+                for (const auto& line : readout) {
+                    dl->AddText(origin, line.second, line.first.c_str());
+                    origin.y += ImGui::CalcTextSize(line.first.c_str()).y + gap;
                 }
             }
         }

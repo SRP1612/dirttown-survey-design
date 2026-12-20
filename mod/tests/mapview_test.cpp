@@ -1056,6 +1056,12 @@ static void TestCardPlace() {
     CHECK(lowerRight.x + size.x < b.x && lowerRight.y + size.y < b.y);
     auto small = mapview::DraftLabelOrigin({15, 85}, size, a, {60, 120}, {}, 1);
     CHECK(small.x >= a.x && small.y >= a.y);
+    // Windowed Flower Hill: the folded card crosses every clamped quadrant.
+    // The readout fits below it or farther left of the cursor.
+    const ImVec4 folded(1895, 563, 2239, 609);
+    const ImVec2 corner = mapview::DraftLabelOrigin({2190, 520}, {380, 140}, {1072, 482}, {2253, 1106}, folded, 1.25f);
+    CHECK(corner.x >= 1072 && corner.x + 380 <= 2253 && corner.y >= 482 && corner.y + 140 <= 1106);
+    CHECK(corner.x + 380 < folded.x || corner.y > folded.w);
 }
 
 // ---- wave 1: multiple selection, box select, the stick menu, the selection panel, undo / redo, ramp preview
@@ -1328,6 +1334,33 @@ static void TestFooterTooltips() {
 }
 
 static void TestDraftHintGeometry() {
+    for (bool full : {false, true}) for (bool open : {false, true})
+        for (bool independent : {false, true}) for (int kind : {1, 2}) {
+            Rig r;
+            r.st.full = full; r.st.panelOpen = open;
+            r.in.independent = independent; r.in.selected = 1;
+            mapview::PenStart(r.st, kind); r.st.pen.snap = false; r.Frame(4);
+            const auto a = r.st.canvasMin, b = r.st.canvasMax;
+            const auto checkReadout = [&]() {
+                const auto block = r.st.draftReadoutRect;
+                CHECK(block.z > block.x && block.w > block.y);
+                CHECK(block.x >= a.x && block.z <= b.x && block.y >= a.y && block.w <= b.y);
+                CHECK(!Intersects(block, r.st.panelRect));
+                CHECK(!Intersects(block, r.st.draftHintRect));
+                CHECK(!Intersects(block, r.st.legendBounds));
+                CHECK(!Intersects(block, r.st.scaleRect));
+            };
+            r.Click(0, Add(r.Mid(), -50, 40));
+            CHECK(r.st.pen.draft.size() == 1 && AtDraftTip(r.st.pen));
+            checkReadout();
+            for (const auto& pos : {ImVec2(b.x - 50, a.y + 30), ImVec2(a.x + 20, b.y - 60),
+                                    ImVec2(a.x + 200, a.y + 45), ImVec2(b.x - 300, b.y - 12)}) {
+                r.Move(pos); r.Frame();
+                checkReadout();
+            }
+            r.Move({a.x, a.y - 20}); r.Frame();
+            CHECK(r.st.draftReadoutRect.z == 0);
+        }
     for (bool independent : {false, true}) {
         Rig r; r.st.full = true; r.st.edit = true; r.in.independent = independent; r.in.selected = 1;
         r.Frame(3);
