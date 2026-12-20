@@ -8,8 +8,8 @@
 //     of the curve higher. The bank runs in linearly over `runoff` metres: a share `onTan` of it on the tangent
 //     before the PC, the rest on the curve (1 = all on the tangent; 0.67 = AASHTO's usual two thirds), and runs out
 //     the same way at the PT. The critical stations of a curve: level (runoff starts), full bank, full bank ends,
-//     level again. Where two curves' run-offs meet on a short tangent they add (reverse curves pass through level),
-//     capped at the larger bank. A curve too short for its runoff never reaches full bank.
+//     level again. On a short tangent the bank blends from one curve to the next, passing through level on a
+//     reverse curve. A curve too short for its runoff never reaches full bank.
 // A point takes the nearest part of the centreline (foot F, station s along it, offset o to the left of travel):
 //     h = base(s) + q(s) * o        q = rise per metre toward the left (n = (-tz, tx)) = -turn * e on a curve
 // Pure maths: no game calls. Tested by tests/bank_test.cpp.
@@ -192,6 +192,44 @@ inline double AutoRunoff(double width, double e, double V) {
     return std::clamp(w * 0.5 * ef / DeltaMax(V > 0 ? V : 20), 10.0, 500.0);
 }
 
+// a curve's share of its full bank at station st (0 level .. 1 full)
+inline double Share(const Curve& c, double st) {
+    if (!(c.len > 1e-3)) return st >= c.sPC && st <= c.sPT ? 1.0 : 0.0;
+    return std::clamp(std::min(st - c.sLevelIn, c.sLevelOut - st) / c.len, 0.0, 1.0);
+}
+
+// where a curve holds its most bank: its full-bank stretch, or (a curve too short for its runoff) its middle; and
+// the cross-slope there
+inline void Hold(const Curve& c, double* a, double* b, double* q) {
+    const double mid = (c.sPC + c.sPT) * 0.5;
+    *a = std::min(c.sFullIn, mid); *b = std::max(c.sFullOut, mid);
+    *q = -c.turn * c.e * Share(c, mid);
+}
+
+// If two overlapping runoffs have almost no tangent left, start the
+// transition inside the curves. Use up to a quarter of the shorter
+// runoff, keeping each curve's midpoint. Calculate the full-bank limits
+// once so the map, baked points and live surface use the same stations.
+inline void EaseBankTransitions(Surface& s) {
+    const size_t n = s.cv.size();
+    if (n < 2 || !(s.e > 0)) return;
+    const size_t pairs = s.closed ? n : n - 1;
+    for (size_t i = 0; i < pairs; ++i) {
+        Curve& c = s.cv[i];
+        Curve& next = s.cv[(i + 1) % n];
+        const double lap = i + 1 == n ? s.total : 0;
+        if (c.len <= 1e-3 || next.len <= 1e-3 || c.sLevelOut <= next.sLevelIn + lap) continue;
+        double a, b, q, na, nb, nq;
+        Hold(c, &a, &b, &q);
+        Hold(next, &na, &nb, &nq);
+        const double gap = std::max(0., na + lap - b);
+        const double need = .25 * std::min(c.len, next.len) - gap;
+        if (need <= 0 || std::fabs(q - nq) < 1e-12) continue;
+        c.sFullOut -= std::min(need * .5, b - (c.sPC + c.sPT) * .5);
+        next.sFullIn += std::min(need * .5, (next.sPC + next.sPT) * .5 - na);
+    }
+}
+
 // bankPct(bend): the bank in % the player chose for that bend (or the default); runoff in m; onTan 0..1.
 // runoffFor (may be empty): a curve's own runoff in m from its bank (c.e, fraction) and radius (c.R), instead of
 // the one `runoff` for every curve (the "bank runoff m = 0" auto rule, AutoRunoff)
@@ -295,6 +333,7 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
         if (!s.el.back().arc) s.el.back().openEnd = true;
     }
     s.total = st;
+    EaseBankTransitions(s);
     return s;
 }
 // every curve the same bank (the "bank percent" setting alone)
@@ -347,20 +386,6 @@ inline bool Locate(const Surface& s, double x, double z, Where* out) {
     }
     if (any && out) { best.base += GradeOffset(s, best.s); *out = best; }
     return any;
-}
-
-// a curve's share of its full bank at station st (0 level .. 1 full)
-inline double Share(const Curve& c, double st) {
-    if (!(c.len > 1e-3)) return st >= c.sPC && st <= c.sPT ? 1.0 : 0.0;
-    return std::clamp(std::min(st - c.sLevelIn, c.sLevelOut - st) / c.len, 0.0, 1.0);
-}
-
-// where a curve holds its most bank: its full-bank stretch, or (a curve too short for its runoff) its middle; and
-// the cross-slope there
-inline void Hold(const Curve& c, double* a, double* b, double* q) {
-    const double mid = (c.sPC + c.sPT) * 0.5;
-    *a = std::min(c.sFullIn, mid); *b = std::max(c.sFullOut, mid);
-    *q = -c.turn * c.e * Share(c, mid);
 }
 
 // the cross-slope at station s: rise per metre toward the left of travel (outside of a curve high). full (may be

@@ -19,7 +19,70 @@ static stake::Feature F(std::initializer_list<std::array<double, 3>> v) {
 static align::Alignment A(const stake::Feature& f, double R) { return align::Build(f, 0, [&](const stake::P&) { return R; }, 5); }
 static double H(const bank::Surface& s, double x, double z) { double h = NAN; bank::Height(s, x, z, &h); return h; }
 
+// Two curves can consume their entire shared tangent. With runoff enabled,
+// their bank must bridge continuously even though no straight leg remains.
+static void TouchingBankRegression() {
+    auto check = [](double sign, double firstPct, double secondPct, bool sameTurn) {
+        const auto f=F({{0,0,10},{10,0,10},{15,5*sign,10},
+                        sameTurn ? std::array<double,3>{15,15*sign,10} : std::array<double,3>{25,5*sign,10}});
+        const auto a=A(f,15);
+        auto pct=[&](const align::Bend& b) { return b.n==2 ? firstPct : secondPct; };
+        const auto s=bank::Make(a,pct,20,1);
+        True("touching curves exist",s.cv.size()==2);
+        if (s.cv.size()!=2) return;
+        const double at=(s.cv[0].sPT+s.cv[1].sPC)*.5;
+        True("tangent consumed",std::fabs(s.cv[0].sPT-s.cv[1].sPC)<1e-6);
+        const double l=bank::Cross(s,at-.0001),r=bank::Cross(s,at+.0001);
+        True("bank continuous at touching bends",std::abs(l-r)<1e-4);
+        Near("previous full bank retained",bank::Cross(s,s.cv[0].sPC+.01),-s.cv[0].turn*firstPct/100,1e-6);
+        Near("next full bank retained",bank::Cross(s,s.cv[1].sPT-.01),-s.cv[1].turn*secondPct/100,1e-6);
+        double x,z,y,tx,tz,h[2];
+        for(int k=0;k<2;++k) {
+            bank::At(s,at+(k ? .0001 : -.0001),&x,&z,&y,&tx,&tz);
+            True("surface sample succeeds",bank::Height(s,x-2*tz,z+2*tx,&h[k]));
+        }
+        True("two-metre offset height remains continuous",std::abs(h[1]-h[0])<.001);
+        const auto abrupt=bank::Make(a,pct,0,1);
+        if(firstPct!=0 || secondPct!=0) {
+            const double before=bank::Cross(abrupt,at-.0001),after=bank::Cross(abrupt,at+.0001);
+            if (std::abs(firstPct + (sameTurn ? -secondPct : secondPct))>.01)
+                True("disabled runoff keeps abrupt transition",std::fabs(before-after)>.01);
+        }
+    };
+    for (double sign : {-1.,1.}) {
+        check(sign,6,6,false); check(sign,6,11,false);
+        check(sign,6,0,false); check(sign,0,6,false);
+        check(sign,6,11,true); check(sign,6,6,true);
+    }
+    // Shrinking a tangent through a few centimetres must not turn the bank
+    // change into a step, and the extension vanishes at one-quarter runoff.
+    const auto longS=F({{0,0,10},{50,0,10},{75,25,10},{125,25,10}});
+    auto withGap=[&](double gap) {
+        const double radius=(std::hypot(25.,25.)-gap)/(2*std::tan(align::kPi/8));
+        return bank::Make(A(longS,radius),6.,20.,1.);
+    };
+    for(double gap : {.0001,.02,.04,1.}) {
+        const auto s=withGap(gap); const double mid=(s.cv[0].sPT+s.cv[1].sPC)*.5;
+        Near("specified short tangent",s.cv[1].sPC-s.cv[0].sPT,gap,1e-6);
+        True("small tangent has gradual bank change",std::fabs(bank::Cross(s,mid-.01)-bank::Cross(s,mid+.01))<.002);
+    }
+    const auto below=withGap(4.99), above=withGap(5.01);
+    const double mb=(below.cv[0].sPT+below.cv[1].sPC)*.5;
+    const double ma=(above.cv[0].sPT+above.cv[1].sPC)*.5;
+    True("runoff threshold changes continuously",std::fabs(bank::Cross(below,mb+1)-bank::Cross(above,ma+1))<.0001);
+    auto f=F({{0,0,10},{30,0,10},{30,29,10},{15,29,10},{0,25,10},{-15,0,10},{-15,-15,10}});
+    f.closed=true;
+    const auto a=align::Build(f,0,[](const stake::P& p){return p.n<=2?100.:2.;},5);
+    const auto s=bank::Make(a,6.,20.,1.);
+    True("loop seam touches two opposite curves",s.cv.size()>=2 && std::fabs(s.cv.front().sPC)<1e-6 &&
+         std::fabs(s.cv.back().sPT-s.total)<1e-6 && s.cv.front().turn != s.cv.back().turn);
+    True("bank continuous across loop seam",std::fabs(bank::Cross(s,.0001)-bank::Cross(s,s.total-.0001))<1e-4);
+    const auto abrupt=bank::Make(a,6.,0.,1.);
+    True("disabled runoff stays abrupt across seam",std::fabs(bank::Cross(abrupt,.0001)-bank::Cross(abrupt,abrupt.total-.0001))>.01);
+}
+
 int main() {
+    TouchingBankRegression();
     {
         const auto extended = F({{0,0,0},{20,0,0},{40,0,0},{60,0,0}});
         bank::RoadWidths widths;
