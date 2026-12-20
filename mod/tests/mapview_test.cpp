@@ -1062,6 +1062,13 @@ static void TestCardPlace() {
     const ImVec2 corner = mapview::DraftLabelOrigin({2190, 520}, {380, 140}, {1072, 482}, {2253, 1106}, folded, 1.25f);
     CHECK(corner.x >= 1072 && corner.x + 380 <= 2253 && corner.y >= 482 && corner.y + 140 <= 1106);
     CHECK(corner.x + 380 < folded.x || corner.y > folded.w);
+    // When there is room, also leave the opposite corner and the pad outline visible.
+    const auto clear = mapview::DraftLabelOrigin({2190, 520}, {390, 150}, {1072, 482}, {2253, 1106}, folded, 1.25f,
+        {1082, 574, 1580, 680}, {1082, 492, 1232, 565}, {1080, 1060, 1258, 1098}, {1975, 520, 2190, 738});
+    CHECK(clear.x + 390 < 1975 || clear.y > 738);
+    CHECK(clear.x + 390 < folded.x || clear.y > folded.w);
+    CHECK(clear.x > 1580 || clear.y > 680);
+    CHECK(clear.x >= 1072 && clear.x + 390 <= 2253 && clear.y >= 482 && clear.y + 150 <= 1106);
 }
 
 // ---- wave 1: multiple selection, box select, the stick menu, the selection panel, undo / redo, ramp preview

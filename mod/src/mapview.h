@@ -1153,7 +1153,7 @@ inline bool Tag(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, std::vector<
 // The folded Properties card can cross all four positions beside the cursor.
 // Also try sliding the block just past the edge of each piece of map furniture.
 inline ImVec2 DraftLabelOrigin(ImVec2 tip, ImVec2 size, ImVec2 a, ImVec2 b, ImVec4 panel, float k,
-                               ImVec4 instructions = {}, ImVec4 legend = {}, ImVec4 scale = {}) {
+                               ImVec4 instructions = {}, ImVec4 legend = {}, ImVec4 scale = {}, ImVec4 preview = {}) {
     const float pad = 5 * k;
     const float left = tip.x - 14 * k - size.x, right = tip.x + 14 * k;
     const float above = tip.y - 16 * k - size.y, below = tip.y + 16 * k;
@@ -1162,7 +1162,7 @@ inline ImVec2 DraftLabelOrigin(ImVec2 tip, ImVec2 size, ImVec2 a, ImVec2 b, ImVe
     const ImVec4 cursor(tip.x - 8*k, tip.y - 8*k, tip.x + 8*k, tip.y + 8*k);
     const ImVec4 north(b.x - 43*k, a.y, b.x, a.y + 55*k);
     // On a tiny canvas protect the frontmost child and text first.
-    const ImVec4 avoid[] = {panel, instructions, legend, cursor, scale, north};
+    const ImVec4 avoid[] = {panel, instructions, legend, cursor, scale, north, preview};
     float xs[2 + 2 * std::size(avoid)] = {right, left};
     float ys[2 + 2 * std::size(avoid)] = {below, above};
     int count = 2;
@@ -5906,7 +5906,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         { Font f(fBlack, kLabel); ImGui::GetWindowDrawList()->AddText(ImVec2(h0.x, h0.y + 2 * k), kInk, nm.c_str()); }
                         ImGui::SameLine(0, 8 * k);
                         if (paper::Button(st.panelOpen ? "Hide##sph" : "Show##sph", ImVec2(hw, 0), false, kCaps, std::floor(22 * k))) st.panelOpen = !st.panelOpen;
-                        Tip("Fold the Properties palette away.");
+                        Tip(st.panelOpen ? "Fold the Properties palette away." : "Show the Properties palette.");
                     }
                     if (st.panelOpen) {
                         const float sw = std::floor((inner - 3 * 4 * k) / 4);   // four steppers a row
@@ -6291,6 +6291,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const bool contEnd = pen.target.extend && pen.draft.empty() && dtools::RoadEnd(*in.design, pen.target.area, &endPt);
             if (contEnd) { const ImVec2 q = P(endPt.x, endPt.z); dl->AddCircle(q, 8 * k, col, 16, Px(2.5f)); }
             ImVec2 labelTip{};
+            ImVec4 preview{};
             std::vector<std::pair<std::string, ImU32>> readout;
             if (AtDraftTip(pen)) {
                 labelTip = P(pen.draft.back().x, pen.draft.back().z);
@@ -6307,8 +6308,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     std::vector<dtools::PlantPoint> rc = !pen.preview.empty() ? pen.preview : dtools::PadRect(pen.draft[0], {pen.place.x, pen.place.z, pen.place.y}, pen.padAngle);
                     for (size_t i = 0; i < rc.size(); i++) {
                         const dtools::PlantPoint &p0 = rc[i], &p1 = rc[(i + 1) % rc.size()];
-                        Dashed(dl, P(p0.x, p0.z), P(p1.x, p1.z), pen.ok ? col : bad, Px(2.2f), 7 * k, 4 * k);
-                        dl->AddCircleFilled(P(p0.x, p0.z), 3.5f * k, pen.ok ? col : bad);
+                        const ImVec2 corner = P(p0.x, p0.z);
+                        if (!i) preview = {corner.x, corner.y, corner.x, corner.y};
+                        preview.x = std::min(preview.x, corner.x); preview.z = std::max(preview.z, corner.x);
+                        preview.y = std::min(preview.y, corner.y); preview.w = std::max(preview.w, corner.y);
+                        Dashed(dl, corner, P(p1.x, p1.z), pen.ok ? col : bad, Px(2.2f), 7 * k, 4 * k);
+                        dl->AddCircleFilled(corner, 3.5f * k, pen.ok ? col : bad);
                     }
                 } else if (automatic && pen.ok) {
                     const auto& next = pen.nextRoad;
@@ -6449,7 +6454,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     block.y += extent.y + gap;
                 }
                 const ImVec2 p = DraftLabelOrigin(labelTip, block, a, b, st.panelRect, k,
-                                                  st.draftHintRect, st.legendBounds, st.scaleRect);
+                                                  st.draftHintRect, st.legendBounds, st.scaleRect, preview);
                 const ImVec2 end(p.x + block.x, p.y + block.y);
                 st.draftReadoutRect = ImVec4(p.x, p.y, end.x, end.y);
                 dl->AddRectFilled(p, end, IM_COL32(252, 244, 212, 248), 3*k);
