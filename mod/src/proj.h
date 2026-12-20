@@ -35,7 +35,7 @@ struct Projection {
 
 // the centreline of a surface as points from its first stick (station 0) to its last (total): every `step` m on
 // lines, at most every step / 4 or 0.5 m (whichever is larger) on arcs, and always at each element's ends
-inline std::vector<stake::P> Centreline(const bank::Surface& s, double step, bool trim = false) {
+inline std::vector<stake::P> Centreline(const bank::Surface& s, double step, bool trim = false, bool localWidth = false) {
     std::vector<stake::P> out;
     if (s.el.empty() || !(s.total > 0)) return out;
     if (!(step > 0.05)) step = 1;
@@ -43,7 +43,9 @@ inline std::vector<stake::P> Centreline(const bank::Surface& s, double step, boo
         double x, z, y, tx, tz;
         if (!bank::At(s, st, &x, &z, &y, &tx, &tz)) return;
         if (!out.empty() && std::hypot(x - out.back().x, z - out.back().z) < 1e-3) return;
-        stake::P q{x, z, y}; out.push_back(q);
+        stake::P q{x, z, y};
+        if (localWidth) q.projectedHalf = bank::WidthAt(s,st,0)*.5;
+        out.push_back(q);
     };
     for (const auto& e : s.el) {
         const double a = std::max(e.s0, trim ? s.roadStart : 0.0);
@@ -63,7 +65,7 @@ inline Projection Build(const stake::Design& d, const std::vector<bank::Surface>
     p.bank.assign(d.f.size(), -1);
     for (const auto& s : banks) {
         if (s.feature >= d.f.size() || d.f[s.feature].pad || p.bank[s.feature] >= 0) continue;
-        auto pts = Centreline(s, step);
+        auto pts = Centreline(s, step, false, d.f[s.feature].elementId != 0);
         if (pts.size() < 2) continue;
         p.bank[s.feature] = int(p.surf.size());
         p.surf.push_back(s);
@@ -77,7 +79,7 @@ inline Projection Build(const stake::Design& d, const std::vector<bank::Surface>
 // fitted heights in the polyline too, for interpolated centreline readouts.
 inline void Attach(Projection& p, const std::shared_ptr<const junction::Fork>& fork, double step = 1.) {
     const auto& branch = fork->branch.surface;
-    auto pts = Centreline(branch,step,true);
+    auto pts = Centreline(branch,step,true,true);
     for (auto& q : pts) fork->Height(q.x,q.z,&q.y);
     p.d.f.at(branch.feature).pts = std::move(pts);
     p.forks.resize(p.d.f.size());

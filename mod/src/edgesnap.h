@@ -147,12 +147,57 @@ inline bool OnRoad(const bank::Surface& s, double half, double x, double z, Hit*
     return true;
 }
 
+// Project widths vary linearly between stations. Find the nearest position
+// on the tapered edge and resample its exact bank and smoothed elevation.
+inline bool ProjectEdge(const bank::Surface& s, double half, double x, double z, Hit* out) {
+    Hit best;
+    const double end = s.roadEnd > 0 ? s.roadEnd : s.total;
+    for (size_t i=1; i<s.widths.size(); ++i) {
+        const double lo = std::max(s.roadStart,s.widths[i-1].first);
+        const double hi = std::min(end,s.widths[i].first);
+        if (hi <= lo) continue;
+        const auto it = std::upper_bound(s.el.begin(),s.el.end(),lo,
+            [](double at,const auto& el){ return at < el.s0; });
+        if (it == s.el.begin()) continue;
+        const auto& el = *std::prev(it);
+        const int steps = el.arc ? std::max(1,int(std::ceil((hi-lo)/el.R*32))) : 1;
+        for (int side : {1,-1}) {
+            auto edge = [&](double at, bank::Edge& q) {
+                bank::Edge l,r;
+                if (!bank::Edges(s,at,bank::WidthAt(s,at,half*2)*.5,&l,&r)) return false;
+                q = side > 0 ? l : r;
+                return true;
+            };
+            bank::Edge a,b,q;
+            if (!edge(lo,a)) continue;
+            double start = lo;
+            for (int n=1; n<=steps; ++n) {
+                const double finish = std::lerp(lo,hi,double(n)/steps);
+                if (!edge(finish,b)) break;
+                const double dx=b.x-a.x, dz=b.z-a.z, len2=dx*dx+dz*dz;
+                const double t = len2 > 0 ? std::clamp(((x-a.x)*dx+(z-a.z)*dz)/len2,0.,1.) : 0;
+                const double at = std::lerp(start,finish,t);
+                a=b; start=finish;
+                if (!edge(at,q)) continue;
+                const double d = std::hypot(q.x-x,q.z-z);
+                if (!(d < best.d)) continue;
+                bank::Where w;
+                if (bank::Locate(s,q.x,q.z,&w) && w.d+.0001 < bank::WidthAt(s,w.s,half*2)*.5) continue;
+                best = {true,s.feature,side,q.x,q.z,q.y,at,d,bank::Cross(s,at),at==s.roadStart || at==end};
+            }
+        }
+    }
+    if (best.ok && out) *out=best;
+    return best.ok;
+}
+
 // the nearest edge of any of the roads within maxD of (x, z)
-inline Hit Nearest(const std::vector<bank::Surface>& roads, double half, double x, double z, double maxD) {
+inline Hit Nearest(const std::vector<bank::Surface>& roads, double half, double x, double z, double maxD, bool project = false) {
     Hit best; best.d = maxD;
     for (const auto& s : roads) {
         Hit h;
-        if (OnRoad(s, half, x, z, &h) && h.d < best.d) best = h;
+        const bool ok = project && !s.widths.empty() ? ProjectEdge(s,half,x,z,&h) : OnRoad(s,half,x,z,&h);
+        if (ok && h.d < best.d) best = h;
     }
     return best;
 }

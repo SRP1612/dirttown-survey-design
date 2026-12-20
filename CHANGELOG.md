@@ -1,23 +1,34 @@
 # Changelog
 
-0.6.0 and later need Dirt Town Mod Loader 4.0.1 or later (4.0.5 is current for public) on Dirt Town 0.2.0 build `25c710534b58` (the game update of 2026-12-13).
-The `staging3` build `6b14b4017d86` (2026-12-17, Steam `27489676`) is supported via the separate optional file on Nexus Mods (branch `compat/staging`, requires Dirt Town Mod Loader 4.0.6).
+Public releases from 0.6.0 onward need Dirt Town Mod Loader 4.0.1 or later (4.0.5 recommended) on Dirt Town 0.2.0 build `25c710534b58` (2026-12-13).
+The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
 ## 1.0.0.0 (Unreleased)
 
+- **Try a second layout.** In solo play, use the map buttons or press Ctrl+F6 to switch between Game stakes and S&D points. Your wooden stakes stay in place. [Watch the switch on Flower Hill](https://srp1612.github.io/dirttown-survey-design/#project).
+- **Fit a haul road to a yard.** Draw a separate S&D road, end it inside a pad and use Join pad. Check the approach in Profile. Shift+click a trunk point with Snap on to start a branch.
+- **Upgrading from 0.9.3.3?** Keep the save, mod, INI and output folder together in your backup. Check Ctrl+K for bindings. Old settings may keep Numpad + for the new tracking action.
+- **Experimental dozer tracking** uses Ctrl+T on a selected S&D road in solo play. Stop with the blade over the road and game Hold Grade off. The blade can move immediately. Switch tracking off before pausing and check OFF on return.
+- **Game stakes** can follow a manual path in the map and overlay. Connect two branches of one colour. Set a whole road to 8 m, then narrow just the last leg to 5 m. Game Hold Grade follows the game's order.
+- **On foot**, stow Grade Sticks. Tap R to select. Hold right mouse or R for the radial menu and scroll over a setting to adjust it. Hover Move to preview the new position.
+- **Compatibility** covers public build `25c710534b58`. Loader 4.0.5 is the target. The packaged preview ran on 4.0.6. Staging3 `8bc760ee0dcf` skips native plugins on 4.0.6. Co-op permissions remain experimental.
+
+- **Find your roads and pads.** Name and search more than eight elements in one solo project. Click a shared position with placement off to cycle through its points. Each source has its own undo history.
+- **Connect explicitly.** Use T fork or Via to blend a branch into a trunk, or adjust a pad approach in 5 m steps. Baking a project road creates a read-only strip. Use Game stakes for export and import.
+- **Edit S&D roads.** Connect ends, close loops, unlink points and split a leg. Set whole-road and individual leg widths, snap to curves and edges, and grade a stretch. An unlinked project shows a save reminder on the map.
+- **Use a fresh Save As name.** The project and colour names follow a fresh slot. Existing destination projects and source choices are protected. Check for Saved project before leaving. If the linked file changes outside the game, an edit can be cancelled to protect it. [Upgrade and recovery](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#upgrade-from-0933).
 - **Startup folders** are ready at the main menu. You can put designs in the import folder before loading a site.
-- **Road connections** can now follow a manual path independently of the game's automatic ordering. Connect sticks of the same colour to create a junction. New road previews automatic Game stakes links and warns when they differ from your drawing.
-- **Map editing** now uses **Place stick**. Choose a colour under **Add to**, left-click open ground to plant and right-click or press **Ctrl+D** to stop. Select a stick and press **Delete** to remove it.
-- **On foot**, tap V to select a point or hold it for the radial menu. Scroll to adjust values and preview moves before releasing. Equipping the game's Grade Sticks pauses these shortcuts.
-- **Map tools** include a bottom toolbar, exact height entry in the movable Properties panel, stake counts by colour and rotation for two-corner pads.
-- **Road design** now lets you set one width for a road and its future extensions, or adjust individual legs in Properties.
-- **Shortcuts** now default to `Ctrl+K` for the key card and `Ctrl+T` for S&D Contour Tracking. The key card stays visible over the fullscreen map. Check your bindings after upgrading.
-- **S&D project points** let you draw a separate design in solo play. Switch sources with Ctrl+F6 while the map is closed. Shift+click a point in New road with snapping enabled to start a separate branch without inserting a point into the trunk.
-- **Bank** accepts 0 to 100 (45°). Step down from manual zero to restore automatic or default banking.
-- **S&D Contour Tracking** controls the blade independently on supported dozers. Game Hold Grade takes priority. Opening the Esc menu stops tracking. Press Ctrl+T to start again after resuming.
-- **Playtest recording** also checks queued F8 input for short taps and records the active design source and controller state in survey snapshots.
-- **Grade breaks** limit radial edits to the usable transition length.
+
+- **New road** previews the links Dirt Town will plant and warns when automatic ordering differs from your drawing. Grade previews account for game stake height steps. Widths taper around loops and bank transitions blend even where curves meet.
+- **Place stick** uses left-click on open ground after choosing a colour under Add to. Right-click or press Ctrl+D to stop. Select a stick and press Delete to remove it.
+- **Map tools** include a bottom toolbar, exact height entry in the movable Properties panel, stake counts by colour and rotation for two-corner pads. The key card shows controls for the active source. Older preview settings may keep V for the radial, which can also trigger Look behind.
+- **Undo and redo** report missing stakes and partial changes. Undoing a deleted branch restores its road connections and widths.
+- **Bank** accepts 0 to 100 (45°). Values above 30 now survive reloading Game stakes. Step down from manual zero to restore automatic or default banking. Radial grade break edits stop at the usable length.
+- **Earthwork** shows remaining cut, fill and completion with Ctrl+B. Use Ctrl+Shift+B to compare the original quantities and net balance. Check for gaps in the footprint and side slopes before relying on totals.
+- **Playtest recording** checks queued F8 taps and records the active source, selection, radial target, Move destination and controller state.
+
+Independent projects, blade tracking, banking, smoothing, baking, loop roads and multiplayer permissions are still in testing. The optional 0.9.3.3-staging3 ZIP targets only `6b14b4017d86` (Steam `27489676`) with Loader 4.0.6. Use the guide in that ZIP.
 
 ## 0.9.3.3-staging3 (2026-12-18, optional staging3 build)
 

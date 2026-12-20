@@ -2,13 +2,23 @@
 // The only outputs are lift/tilt requests for the current machine step.
 #pragma once
 #include "grade_vehicle.h"
+#include "grade_profile.h"
 #include "stakeless.h"
 
 namespace contour {
 using grade_vehicle::Vehicle;
 using grade_vehicle::Holding;
 
-enum class Driver { None, Dozer, Script };
+using grade_profile::Mode;
+enum class Driver { None, Dozer, Script, Guidance };
+inline const char* DriverName(Driver driver) {
+    switch (driver) {
+    case Driver::Dozer: return "stock";
+    case Driver::Script: return "script";
+    case Driver::Guidance: return "guidance";
+    default: return "none";
+    }
+}
 enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, Pause };
 inline constexpr double kTipAllowance = .75; // metres, lateral shoulders only
 inline constexpr unsigned kTipWait = 12; // 240 ms at 50 Hz, no output while waiting
@@ -16,6 +26,11 @@ inline constexpr unsigned kTimeoutTicks = 75;
 struct Session {
     std::shared_ptr<const trial::Run> run;
     Driver driver;
+    Mode mode;
+    float edgeWidth;
+    // Scripts can query engagement many times per tick, including before a
+    // manual release. Each tick gets one measurement and one coverage vote.
+    std::atomic<uint64_t> tick{1}, measuredTick{0}, liftReads{0}, crossReads{0};
     uint64_t start;
     std::atomic<Stop> stopped{Stop::None};
     std::atomic<uint64_t> updates{0}, last{0}, offSince{0};
@@ -27,10 +42,12 @@ struct Session {
     uint64_t observed=0;
     std::atomic<int> centreMm{0}, tipMm{0};
     std::atomic<float> lift{0}, tilt{0};
-    Session(std::shared_ptr<const trial::Run> r, Driver d, uint64_t now)
-        : run(std::move(r)), driver(d), start(now) {}
+    Session(std::shared_ptr<const trial::Run> r, Driver d, uint64_t now,
+            Mode axes = Mode::Full, float width = 0)
+        : run(std::move(r)), driver(d), mode(axes), edgeWidth(width), start(now) {}
     void Tick() {
-        const auto count=updates.load();
+        ++tick;
+        const auto count=driver == Driver::Script ? liftReads.load() : updates.load();
         if (observed!=count) { observed=count; idleTicks=0; }
         else if (++idleTicks>=kTimeoutTicks) Cancel(Stop::Timeout);
     }
@@ -72,7 +89,8 @@ inline void Clear() {
 }
 inline bool Following(uint64_t now) {
     auto s = active.load();
-    return s && s->HasSample() && now-s->last.load()<750;
+    return s && s->driver != Driver::Guidance && s->HasSample() &&
+        (s->driver != Driver::Script || s->liftReads) && now-s->last.load()<750;
 }
 inline bool Matches(const Session& s, uintptr_t m, Driver d) {
     return s.driver == d && s.run->machine == m && s.stopped == Stop::None;
@@ -96,13 +114,16 @@ inline bool Calculate(const trial::Run& run, const trial::Edge& e, Demand& cmd, 
 inline bool Measure(Session& s, Demand& cmd) {
     trial::Edge edge{};
     trial::Errors err{};
-    if (!trial::Pose(s.run->machine,&edge)) { s.Cancel(Stop::Pose); return false; }
+    if (!trial::Pose(s.run->machine,&edge) || (s.edgeWidth && std::abs(edge.width-s.edgeWidth) > .01f)) {
+        s.Cancel(Stop::Pose);
+        return false;
+    }
     if (!Calculate(*s.run,edge,cmd,err)) {
         double centre;
         if (!trial::Target(*s.run,edge.x,edge.z,&centre)) s.Cancel(Stop::Centre);
         else if (++s.tipMisses >= kTipWait) s.Cancel(Stop::Coverage);
         s.offSince=0;
-        return false; // no lift, tilt or cached D11 error while either tip lacks support
+        return false; // no lift, tilt or cached script error while either tip lacks support
     }
     if (!Available(s)) return false;
     if (s.tipMisses.exchange(0)) ++s.recovered;
@@ -143,7 +164,7 @@ inline void Drive(uintptr_t m,float lift,float a,float b,float tilt,float speed,
     hydraulics(m,lift,a,b,tilt,speed,dt);
 }
 
-// D11 step scripts drive their own valves. Only the four return sites
+// Vehicle step scripts drive their own valves. Only the four return sites
 // inside those step methods see the S&D demand. Cab, UI, controller state
 // and every other machine keep their original values.
 using PushBool = void (*)(void*,int);
@@ -183,46 +204,66 @@ inline void* Release(void* L) {
 }
 inline void Engaged(void* L,int value) {
     if (auto s=Script(L)) {
-        Demand cmd;
-        if (Measure(*s,cmd)) value=1;
+        const auto tick = s->tick.load();
+        if (s->measuredTick != tick) {
+            Demand cmd;
+            Measure(*s,cmd);
+            s->measuredTick = tick;
+        }
+        if (s->HasSample()) value=1;
     }
     engaged(L,value);
 }
 inline void Locked(void* L,int value) {
-    if (auto s=Script(L); s && s->HasSample()) value=1;
+    // Dozers check locked() before engaged() to decide whether a tilt
+    // lever should release control, including on the first armed step.
+    if (auto s=Script(L); s && s->mode == Mode::Full &&
+        (s->measuredTick != s->tick || !s->tipMisses)) value=1;
     locked(L,value);
 }
 inline void Error(void* L,double value) {
-    if (auto s=Script(L); s && s->HasSample()) value=s->lift.load();
+    if (auto s=Script(L); s && s->measuredTick == s->tick && s->HasSample()) {
+        value=s->lift.load();
+        ++s->liftReads;
+    }
     error(L,value);
 }
 inline void Cross(void* L,double value) {
-    if (auto s=Script(L); s && s->HasSample()) value=s->tilt.load();
+    if (auto s=Script(L); s && s->mode == Mode::Full && s->measuredTick == s->tick && s->HasSample()) {
+        value=s->tilt.load();
+        ++s->crossReads;
+    }
     cross(L,value);
 }
 inline bool Supported() {
     return dtg::g_b && !strcmp(dtg::g_b->id,"25c710534b58") && dtg::g_ib;
 }
-inline Driver Install(const MLApi* api,const char* mod,uintptr_t m) {
+inline Driver Detect(uintptr_t m) {
     uintptr_t table=0, pose=0;
-    if (!Supported() || !api || api->version<5 || !api->HookCall || !m ||
+    if (!Supported() || !m ||
         !dtg::Rd(m,&table) || !table || !dtg::Rd(table+0x268,&pose)) return Driver::None;
     const auto base = uintptr_t(dtg::g_ib);
-    if (pose==base+0x1AC7300 && table==base+0x1E44490) {
+    if (pose==base+0x1AC7300 && table==base+0x1E44490 &&
+        dtg::Is(0x1AC7300,"5756534883ec70488d5c243f4889ce")) return Driver::Dozer;
+    if (pose==base+0x1C07B0 && dtg::Is(0x1C07B0,"4881ecd8000000c5f811b424c00000"))
+        return Driver::Script;
+    // The common grade readout calls this slot on other stock machines.
+    return pose && trial::Supported() ? Driver::Guidance : Driver::None;
+}
+inline Driver Install(const MLApi* api,const char* mod,uintptr_t m,Mode mode) {
+    const auto driver = Detect(m);
+    if (driver == Driver::None) return Driver::None;
+    if (mode == Mode::Guidance || driver == Driver::Guidance) return Driver::Guidance;
+    if (!api || api->version<5 || !api->HookCall) return Driver::None;
+    if (driver==Driver::Dozer) {
         if (hydraulics) return Driver::Dozer;
-        if (!dtg::Is(0x1AC7300,"5756534883ec70488d5c243f4889ce") ||
-            !dtg::Is(0x2740C4,"c5fa117c2430c4c17a1044243c4889d9c57a11542420c5fa11442428") ||
+        if (!dtg::Is(0x2740C4,"c5fa117c2430c4c17a1044243c4889d9c57a11542420c5fa11442428") ||
             !dtg::Is(0x273100,"41574156555756534881ec18010000")) return Driver::None;
         if (api->HookCall(mod,0x2740E0,0x273100,(void*)Drive,(void**)&hydraulics) && hydraulics)
             return Driver::Dozer;
         return Driver::None;
     }
-    if (pose!=base+0x1C07B0 || !api->MachineName) return Driver::None;
-    char name[96]{};
-    api->MachineName(m,name,sizeof name);
-    if (_stricmp(name,"bulldozer_d11") && _stricmp(name,"Bulldozer D11")) return Driver::None;
-    if (!dtg::Is(0x1C07B0,"4881ecd8000000c5f811b424c00000") ||
-        !dtg::Is(0x18A9B90,"488b4118480568060000c3") ||
+    if (!dtg::Is(0x18A9B90,"488b4118480568060000c3") ||
         !dtg::Is(0x3C849E,"400fb6d6") || !dtg::Is(0x3C9900,"0fb65424214889d9") ||
         !dtg::Is(0x3C9886,"4889d9") || !dtg::Is(0x3C97E6,"4889d9")) return Driver::None;
     auto hook=[&](uint32_t at,uint32_t target,void* fn,void** orig) {

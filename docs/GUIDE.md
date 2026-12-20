@@ -1,27 +1,29 @@
 # Survey and Design — Guide
 
-**Survey and Design** (version `1.0.0.0`; Dirt Town `0.2.0` public build `25c710534b58` with Mod Loader `4.0.5`) adds surveying, site-planning, grade-control, and Civil 3D round-trip tools to Dirt Town.
+**Survey and Design** (version `1.0.0.0`) lets you plan an access road and level yard on Dirt Town's contour map, see the target grade in the world and measure the dirt left to move. This guide covers Dirt Town `0.2.0` public build `25c710534b58`.
 
-> **Development preview.** These controls apply to the upcoming 1.0.0.0 build. Some pictures show earlier controls. For a released build, use the guide in its ZIP. The separate staging3 download has its own compatibility requirements.
+> **Development preview.** These controls apply to 1.0.0.0 on the public branch. Some pictures show earlier controls. For a released build, use the guide in its ZIP. On staging3, [check your exact build](#what-you-need) first.
 
 - **New to the mod?** [Install it](#1-installation--first-launch) and [level your first pad](#2-quick-start-your-first-level-pad-in-5-minutes).
 - **Upgrading from 0.9.3.3?** [Back up your site and check the new controls](#upgrade-from-0933).
-- **Planning without wooden stakes?** [Start a solo project](#independent-sd-elements-solo-preview), [branch a road](#start-a-branch-at-a-trunk-point) or [join a pad](#join-a-road-to-a-pad).
+- **Missing a layout?** [Check the active source](#choose-a-design-source) or [recover a project](#recover-a-project).
+- **Planning a solo job?** [Draw an approach and yard](#plan-a-solo-road-and-yard-in-sd-points), [branch a road](#start-a-branch-at-a-trunk-point) or [join a pad](#join-a-road-to-a-pad).
 - **Building a road?** [Set the grade](#draw-a-road-and-control-its-grade), [set road and leg widths](#set-road-and-leg-widths), then [check the profile](#road-profile) for steep sections.
 - **Already digging?** [Read the survey slip](#3-the-survey-slip-hud) and [measure the work left](#remaining-work-and-grade-completion).
 - **Working in Civil 3D?** [Export a survey and bring a design back into Dirt Town](#11-civil-3d-integration).
 
-![Site overview with world overlay and survey slip](images/hero_overview.jpg)
+![Game stakes on Flower Hill. The highlighted source on the slip tells you which layout you are working on.](images/sd_source_stakes.jpg)
 
 > **Quick tips:**
 > - Keep **Num Lock ON** — most shortcuts live on the numpad.
-> - Press **Ctrl+K** at any time in game to show or hide your live key card.
+> - The default **Ctrl+K** opens your live key card. In the map, use **KEYS** or **F1**.
 
 ## Contents
 
 1. [Installation & First Launch](#1-installation--first-launch)
    - [Upgrade from 0.9.3.3](#upgrade-from-0933)
 2. [Quick Start: Your First Level Pad in 5 Minutes](#2-quick-start-your-first-level-pad-in-5-minutes)
+   - [Plan a solo road and yard in S&D points](#plan-a-solo-road-and-yard-in-sd-points)
 3. [The Survey Slip (HUD)](#3-the-survey-slip-hud)
    - [Independent S&D elements](#independent-sd-elements-solo-preview)
    - [On-foot radial menu](#on-foot-radial-menu)
@@ -53,18 +55,24 @@
 
 ### What you need
 
-The 1.0 preview targets the public branch. The separate **0.9.3.3-staging3** file uses its own guide and controls.
+After launch, check the game ID and Steam build at the top of `mods\modloader.log`.
 
-| Item | Version | Notes |
+| Dirt Town 0.2.0 | Steam build / game ID | Survey and Design |
 |---|---|---|
-| Dirt Town | `0.2.0`, public `25c710534b58` or `staging3` `6b14b4017d86` | A later game update can turn parts of the mod off until the mod is updated. |
-| Dirt Town Mod Loader ([Nexus](https://www.nexusmods.com/dirttown/mods/87), [GitHub](https://github.com/veilednet/DirtTownModLoader)) | `4.0.5` for public (`4.0.1+` works); `4.0.6` for `staging3` | Install it first. |
-| Python | `3.8` or newer | **Optional.** Only for the Civil 3D helper scripts, a separate download (Section 11). |
+| Public, Dec 13 | `27366926` / `25c710534b58` | Main ZIP. Loader 4.0.5 is the release target. A packaged preview was playtested with 4.0.6. |
+| staging3, Dec 17 | `27489676` / `6b14b4017d86` | [Optional 0.9.3.3-staging3 ZIP](https://www.nexusmods.com/dirttown/mods/397?tab=files) with Loader 4.0.6. |
+| staging3, Dec 19 | `27535554` / `8bc760ee0dcf` | **Unsupported.** Loader 4.0.6 skips native plugins. |
+
+**Independent S&D blade tracking in 1.0 is public-only.** For December 17 staging3, use the optional ZIP’s guide. The loader author checked startup only. The 4.0.1 loader SDK is used to build the mod. See the [compatibility test record](https://github.com/SRP1612/dirttown-survey-design/blob/main/dev/TESTING.md#player-compatibility-checks) for gameplay results by loader.
+
+On December 19 staging3, wait for a compatible loader and confirmed Survey and Design support.
+
+Get Dirt Town Mod Loader from [Nexus](https://www.nexusmods.com/dirttown/mods/87) or [GitHub](https://github.com/veilednet/DirtTownModLoader). Python 3.8 or newer is optional and only needed for the separate Civil 3D tools (Section 11).
 
 ### Install steps
 
-1. **Install the Mod Loader.** Put its `version.dll` next to `dirttown.exe`. To find that folder in Steam, right-click **Dirt Town** > **Manage** > **Browse local files**. It is called `<game folder>` in this guide.
-2. **Close the game.**
+1. **Close the game.** Back up your save and [check the upgrade steps](#upgrade-from-0933) if you already use the mod.
+2. **Install the Mod Loader.** Put its `version.dll` next to `dirttown.exe`. To find that folder in Steam, right-click **Dirt Town** > **Manage** > **Browse local files**. It is called `<game folder>` in this guide.
 3. **Install the mod.** Put the release zip, `survey_design-<version>.zip`, into `<game folder>\mods\` as it is.
    Leave the zip intact. The Mod Loader reads `<game folder>\mods\survey_design-<version>.zip` directly.
 
@@ -85,29 +93,57 @@ For offline reading, open `mods\survey_design\docs\GUIDE.pdf` inside the main zi
 The Civil 3D helper scripts are not in the main download. If you want them, see Section 11.
 
 > [!TIP]
-> Press **Ctrl+K** at any time to show a key card with your own current key bindings. `docs\KEYS.txt` in the
+> Press your key-card shortcut (default **Ctrl+K**) to see your current bindings. `docs\KEYS.txt` in the
 > download lists every key and its setting name.
 
+### Choose a design source
+
+Show the slip with **Ctrl+U** if it is hidden. Look at **Design source** before placing, clearing or importing anything. In solo play, finish or cancel any drawing or height entry. Click **S&D points** or **Game stakes** on the map or slip, or press **Ctrl+F6**. The map stays open at the same location. If you are testing a temporary road, remove it first.
+
+| Task | Game stakes | S&D points (solo preview) |
+|---|---|---|
+| Start a layout | Choose one of eight game colours | Start a named road or pad under **Elements** |
+| Join roads | [Manual path and Connect](#connect-a-branch-in-the-same-colour) change the mod's links | [T fork or Via](#start-a-branch-at-a-trunk-point) fits a branch. **Connect** joins ends and **Unlink** separates a point. [Join pad](#join-a-road-to-a-pad) fits a yard entrance. |
+| Set a width | [Whole road or one leg](#set-road-and-leg-widths) | [Whole road or one leg](#set-road-and-leg-widths) in Properties |
+| Bake a road | Create a pad of wooden stakes in a spare colour | Create a read-only strip in the project |
+| Grade from the cab | Dirt Town's Hold Grade uses the game layout | [Experimental tracking](#74-sd-contour-tracking-ctrlt) follows a selected project road on supported dozers |
+| Keep or share the work | Sticks live in the game save. Export a [share file](#81-folders-export-and-import). | Edits save to a separate [project file](#82-per-save-files). Import and export are disabled. |
+
+**Switching does not copy a layout.** A blank first project is expected. Switch back to see your existing sticks. If you set `stakeout from = design`, the other source is **Design file**, a read-only view. To edit wooden stakes, close the game and set `stakeout from = sticks`.
+
+**Put away the game's Grade Sticks.** That tool can change wooden stakes even with S&D points highlighted. Use the mod's [on-foot menu](#on-foot-radial-menu) to work on the highlighted design.
+
 ### Upgrade from 0.9.3.3
+
+**You can keep your solo save and wooden stakes.** Switching to S&D points opens a separate project for this solo save. To see your wooden stakes again, press **Ctrl+F6** until **Game stakes** is highlighted. If you use a design file, the left button returns to that configured source.
 
 **Before you open a site**, close Dirt Town. Copy your game save, the old mod ZIP or folder, `mod_configs\survey_design.ini` and the whole `mod_configs\survey_design\` folder somewhere outside the game. If you set `output folder`, copy that location too. The game save holds the sticks. The mod keeps the original ground and road settings separately.
 
 1. Replace the old public ZIP in `mods\` or update the extracted folder. Keep the old version in your backup. Leave your settings and site data in place.
 2. Open a copy of a familiar site. Press **Ctrl+M** and choose **KEYS** or press **F1** with the map focused. Compare the bindings below with yours. An existing INI can keep the old keys.
-3. To adopt the new defaults, close the game and edit just the two entries in `mod_configs\survey_design.ini`. Keep any custom keys you prefer. Check for conflicts with your Dirt Town controls, then reopen the site and check the key card.
+3. Close the game to change bindings in `mod_configs\survey_design.ini`. Keep custom keys you like. Check the key card when you return. If you tried an earlier 1.0 preview, check `radial key` too. **V** can also trigger Dirt Town’s Look behind.
 
 | Action | 0.9.3.3 default | 1.0 default | INI entry for the new default |
 |---|---|---|---|
 | Show the key card | Numpad . | **Ctrl+K** | `show keys = Ctrl+K` |
-| Toggle S&D Contour Tracking | Numpad + | **Ctrl+T** | `follow curves = Ctrl+T` |
+| Select or hold for the radial menu | Mouse4 or Mouse3 | **R** or right mouse | `radial key = R` |
+| Toggle curve following in 0.9.3.3 / S&D tracking in 1.0 | Numpad + | **Ctrl+T** | `follow curves = Ctrl+T` |
 
 **Placing individual sticks has changed.** In **Edit**, choose a colour under **Add to** and look for **Place stick**. Left-click open ground to plant. Right-click or press **Ctrl+D** to leave the tool. To remove a stick, select it and press **Delete**.
 
-**Keep your existing designs.** Open the map in **Game stakes** and check the stick counts, road links and heights against the original site. Your existing roads and pads stay with the game save. In solo play, **Ctrl+F6** with the map closed switches to a [separate S&D project](#independent-sd-elements-solo-preview). An empty project is normal. Switch back to see your game designs.
+**Check your layout.** In a solo copy, note a familiar road's layout, heights and any saved widths. Choose **S&D points** on the map or survey slip. An empty project is normal. Switch back to **Game stakes** and compare your original roads and pads. The save remembers the last source, so check the highlighted button each time you return.
 
-**Check the blade controls.** Use Dirt Town's **Hold Grade** for game stakes. The new **Ctrl+T** default controls [S&D tracking](#74-sd-contour-tracking-ctrlt) on a selected project road. The blade can move as soon as you engage tracking. Try it from a standstill with game hold off.
+**Check before editing.** In Game stakes, editing marks, clearing a group or confirming a replacement import changes the game design. Dirt Town's equipped **Grade Sticks** can change the wooden stakes in either source. Stow them before working with S&D points. If an older version already lost a bank above 30%, restore the corresponding bank file from your backup or set the value again.
 
-**To roll back**, close the game. Restore the old mod, settings, matching game save and output folder together from your backup. Save any newer work separately first. Loading an earlier game save alone leaves the S&D project at its latest edit.
+**If saving fails**, keep the site open. Check free space and write access to the output folder. Try **Save As** with another fresh name and confirm the destination files before leaving. If a first save failed, keep a copy of any `~unsaved_` files before starting another game. A later site can reuse those names.
+
+**Sharing an installation?** The mod uses the site and save name inside the output folder. Two Dirt Town profiles can have the same pair. To keep them separate, close the game and set a different, short `output folder` for each profile before launching it. Keep an existing project with the profile that created it. A new empty folder starts without the old project.
+
+**Check the blade controls.** In 0.9.3.3, `follow curves` changed the surface used by game Hold Grade and the grade grid. In 1.0, that same binding starts and stops [experimental S&D tracking](#74-sd-contour-tracking-ctrlt) on a selected S&D road. Your old Numpad + binding can carry over with this new action. Use Dirt Town's own **Hold Grade**, colour selector and grade offset with game stakes. The game grid still reads the game design. For S&D tracking, try it from a standstill with game hold off. The blade can move as soon as you engage it.
+
+The INI setting `blades follow curves` now controls **S&D tracking** under **Roads & Banking**. If your old INI has it set to `off`, turn it on before trying **Ctrl+T**. Enable **Road curves** in the same menu.
+
+**To roll back**, close the game. Restore the old mod, settings, matching game save and output folder together from your backup. Save any newer work separately first. Loading an earlier game save alone leaves the S&D project at its latest edit. **Avoid editing a 1.0 layout with 0.9.3.3.** Even a change to another bend in the old mod can rewrite the bank file, dropping banks above 30% and custom road widths. The wooden stakes live in the game save.
 
 ### Where your files live
 
@@ -118,7 +154,7 @@ At game startup, Survey and Design creates `share\`, `import\`, `civil3d\`, `sit
 | `share\` | Your exported designs, to send to other players |
 | `import\` | Designs other players sent you |
 | `civil3d\` | CAD / Civil 3D exports |
-| `site_data\` | Original-ground snapshots, plus each save's bend radii, banks, loops, ramps, colour locks and multiplayer group owners (Section 8.2) |
+| `site_data\` | Original-ground snapshots, S&D projects and source choices, plus each save's bend radii, banks, loops, ramps, colour locks and multiplayer group owners (Section 8.2) |
 | `map_window.txt` | Where the map window sits, its size, full screen and the folded legend |
 | `evidence\` | Test records (`playtest mode`) and the hitch log; only when that setting is on |
 | `<game folder>\mod_configs\survey_design.ini` | Settings and key bindings (written on the first run) |
@@ -143,15 +179,30 @@ Find a small patch of gently sloping ground. You'll place four grade sticks at o
 2. **Choose the finished height.** Click near the middle of the slope where the ground is close to the height you want. That first corner sets the height of all four marks.
 3. **Preview the footprint.** Move diagonally across the slope. Read **CUT** or **FILL** by the pointer. If the difference looks too big, right-click to cancel and try a different starting height.
 4. **Plant the pad.** Click the opposite corner. Check the four sticks in **COLOURS**. To start over, press **Ctrl+Z** once to remove the whole pad.
-5. **Check the low corner.** Select it and compare the target height with the ground. A mark at 10.54 m over ground at 10.26 m needs **0.28 m of fill**. At the high corner you may need to cut.
+5. **Check the low corner.** Select it and compare the target height with the ground. In the example, B4 needs **3.85 m of fill** (7.58 m − 3.73 m). At the high corner you may need to cut.
 6. **Walk onto the pad.** Close the map with **Ctrl+M**. Use **Ctrl+O** for the outline and **Ctrl+U** for the slip if either is hidden. Read **HERE** for the ground under you. **CUT** means remove dirt, **FILL** means add it and **ON GRADE** means you're within tolerance.
 
-![In EDIT, R2 is selected on a four-corner pad. Its mark is 10.54 m and the ground is 10.26 m, so this corner needs 0.28 m of fill.](images/first_pad_edit.jpg)
+![The second click planted four blue corners. Select B4 at the upper left to read the ground, fill and pad height on the right.](images/first_pad_edit.jpg)
 
 ![Standing inside a new level pad: the slip shows how much to cut, and the pad is outlined in the world](images/quick_start_pad.jpg)
 
 > [!TIP]
 > Made a mistake? Press **Ctrl+Z** to undo. You can step back through up to 50 edits (the setting `undo steps` changes that).
+
+### Plan a solo road and yard in S&D points
+
+Use a copy of a named solo save on the public build. Keep your Grade Sticks stowed while using the mod's on-foot controls.
+
+1. **Choose S&D points.** Press **Ctrl+F6** if needed. Check **DESIGN SOURCE** on the survey slip. Press **Ctrl+U** if the slip is hidden. If you already have game stakes, note their layout on the Game stakes map before switching.
+2. **Draw a yard.** Open the map with **Ctrl+M** and choose **Edit > Draw > New pad**. Pick a new element, **2 corners** and **Level**. Click the first corner at a useful height, then the diagonally opposite corner. The first click sets the pad's elevation. The second produces four project points.
+3. **Draw the approach.** Choose **Edit > Draw > New road** and a new element. Click two or three points in travel order, ending just inside the pad. Give the approach room to change grade. Read the dashed preview for the next leg's slope and press **Enter** to finish.
+4. **Fit the entrance.** With **Road curves** on, select the road end inside the pad and choose **Edit > More > Join pad**. Check the road and pad codes, then read **Profile** to inspect the join. If the fit is refused, use a longer approach or a smaller difference in height.
+5. **Find the cut and fill.** Turn on **Cut/fill** on the map. Red marks cut and blue marks fill. Close the map, show the world overlay with **Ctrl+O** if needed, and walk across the pad. Read **HERE** for the target grade under you. Press **Ctrl+B** for quantities and use **Quantities > Refresh quantities** to compare later passes.
+6. **Check both layouts.** Press **Ctrl+F6** again and check that **Game stakes** shows the original layout. Switch back to **S&D points** and check the road and pad under **S&D Elements**. Reopen your named save and check the remembered source and the project. See [project saving](#independent-sd-elements-solo-preview) for an unnamed site.
+
+![Flower Hill with S&D points highlighted, Saved project and R01 point 4 selected on the slip, a coloured approach and wooden stakes in the grass](images/sd_source_points.jpg)
+
+*On Flower Hill the blue and red edges belong to R01. The wooden stakes in the grass belong to the game. Switching sources clears your selection. In the default **Focus** view the road fades to a thin line until you select a point again.*
 
 ---
 
@@ -216,7 +267,7 @@ On road bends the block also shows **BEND** and **T / L**, and on banked roads *
 - **ORIGINAL CUT / ORIGINAL FILL / ORIGINAL NET**, and then **REMAINING** and **COMPLETE**: earthwork volumes, after you press **Ctrl+B** (Section 6).
 - **WORLD:** the overlay detail mode (Section 4), plus `World overlay: see-through` when depth testing is toggled off with **Ctrl+Shift+O**. `WORLD: no camera yet` means the mod is still looking for the game's camera; look around and wait a few seconds.
 
-![The compact 0.9.3.3 survey slip with green S&D Contour Tracking ON and the collapsible MORE POINT INFO section expanded](images/survey_slip_contour_info.png)
+![The compact survey slip with MORE POINT INFO expanded to show coordinates and bend details](images/survey_slip_contour_info.png)
 
 Until you first open the map each launch, the slip shows hints for the map and keys. It also warns if Num Lock is off and an active binding needs it.
 
@@ -235,13 +286,29 @@ placed. The game itself shows no stick numbers (its log names sticks by an inter
 
 ### Picking a stick without the map
 
-Aim at a stake or S&D point and tap **V** to select it. With the three- or five-button preset, you can also tap the radial menu button. **Num-** clears the selection in any preset.
+Aim at a stake or S&D point and tap **R** to select it. With the three- or five-button preset, you can also tap the radial menu button. **Num-** clears the selection in any preset.
 
 #### Independent S&D elements (solo preview)
 
-Close the map and press **Ctrl+F6** to switch to project points. Open **Ctrl+M** and draw a road or pad. Your existing game stakes stay in the world. Switch back with **Ctrl+F6** to resume working with them.
+Choose **S&D points** on the map or under **Design source** on the survey slip. Press **Esc** to free the mouse if needed. **Ctrl+F6** also switches sources. Open the map with **Ctrl+M** and draw a road or pad. To work with your game stakes again, choose **Game stakes**. If you configured a read-only design file, the left button says **Design file** instead.
 
-Check the project status before leaving. **Session only** means your edits are still in memory. Save the game under a fresh name to keep them. A named project writes each edit to `site_data/<site>/<save>_points.sdpoints` in the output folder. The first edit to an older project makes a backup alongside it. Back up this folder with your game save.
+Each solo save remembers your choice in `site_data/<site>/<save>_design_source.txt`. Switching clears the active selection and quantities display and stops S&D tracking. Choose the other source to see its own layout. Game stakes stay in the game save and project points stay in the S&D project. Multiplayer uses the configured source. Solo projects and their source choices stay local.
+
+The survey slip shows your project status.
+
+- **New project** means the named save has no S&D project file yet. Your first successful edit creates it.
+- **Saved project** means the linked project file exists. Successful edits write to `site_data/<site>/<save>_points.sdpoints`. When an edit upgrades its file format, S&D saves a backup alongside it.
+- **Save before exit** means the game has no save name yet. S&D writes each successful edit to a local draft. If Dirt Town first saves as you leave, S&D can finish linking the draft when you reopen that save.
+- **Save As new name** means the current project could not link to this slot. If the slot already has S&D data, reopening it will bring back the older project. S&D keeps new edits in a separate file under the pending folder.
+
+For either warning, save under a fresh name and check for **Saved project** before leaving. After **Save As**, allow a few seconds and check for the new `_points.sdpoints` file before making further edits or closing the game. Back up the project folder with your game save.
+
+**S&D roads keep their point order.** Select a road point in Edit and use the bottom toolbar.
+
+- **Connect** joins two road ends. The first road keeps its name and code. Pick opposite ends of the same road to close a loop. Pick a branch end and an interior point on another road to create a T fork with road curves enabled.
+- **Unlink** detaches a fork or pad join first. On an ordinary road it separates the selected point and leaves the remaining stretches as separate roads. To cut just one leg, right-click it and choose **Break link here**. **Ctrl+Z** undoes one operation.
+- **Ramp** grades the road between its ends. Use **Ctrl+Shift+click** twice to mark a shorter range. For a specific slope, select consecutive points on an open road and use **Apply grade**.
+- **Snap curve** and **Snap edge** copy a position and elevation from another visible road. Use **Properties** for [whole-road and leg widths](#set-road-and-leg-widths). S&D stores custom widths in project format 6 and backs up older named projects when upgrading.
 
 The map legend lists **S&D Elements**. Right-click a row and choose **Rename**. Try naming your first road *North haul* and the next pad *Shop yard*. The road keeps the code **R01** and the pad keeps **P02**. **R01.6** is the sixth point along the first road. Point numbers can change when you insert points. The element code stays the same. You can reuse a name, and including a colour in the name has no effect on the swatch.
 
@@ -251,6 +318,8 @@ To copy coordinates without linking, use Shift+click in **Place point** or Shift
 
 #### Start a branch at a trunk point
 
+![Before fitting a fork, R02 starts at the middle point of R01 and drops 4 m over 45 m. The red ring marks the shared position.](images/sd_t_junction.jpg)
+
 1. In **S&D points**, draw a straight road with a point in the middle. Choose **Edit > Draw > New road**, a new element and **Snap** on.
 2. Hold **Shift** over the middle point. Check that the preview names the point. Click once and release Shift. The draft starts at the exact coordinates and height. The trunk count should stay unchanged. Clicking a segment away from a point with Shift inserts a point into that road.
 3. Draw the branch well out from the trunk and press **Enter**. Turn placement off. Click the shared position repeatedly to cycle between the two point IDs. The heights are still independent.
@@ -258,12 +327,16 @@ To copy coordinates without linking, use Shift+click in **Place point** or Shift
 
 **Need a point halfway along a leg?** Start **New road** with **Snap** on. Move away from existing points until **Midpoint** appears on the intended leg. Hold **Shift** and click once. The new point goes halfway between the endpoints in position and height. Check the road code and point count. **Ctrl+Z** undoes the insertion.
 
+![The Midpoint prompt names R01 and shows the proposed height of 7.56 m. The ground is 7.78 m, so the cut is 0.22 m.](images/sd_midpoint.jpg)
+
 #### Join a road to a pad
 
 1. Enable road curves. Place either end of an open road on the boundary or inside a visible, hand-drawn pad. The road and pad can start at different elevations.
 2. Select that road endpoint. In **Edit > More**, choose **Join pad** with the pad's code, such as **P02**. Simply overlapping the pad leaves the road independent.
 3. Check the proposed profile and cut/fill. The pad keeps its own surface. The road eases from the pad edge back to its original grade and bank. Use **+5 m** to make the approach longer, **-5 m** to shorten it, or **Auto** to fit it again.
 4. Choose **Detach pad** to remove the transition and expose the original road heights. Detach before extending the joined end, moving it outside the pad or baking the road.
+
+![The blue profile shows the approach to P02. On the map below, R01 ends inside the pad at 8.30 m. The separate South entrance comes in from the bottom.](images/sd_join_pad.jpg)
 
 A pad can have several approach roads. Each road can have one pad connection or one fork. Read-only baked strips cannot receive a join. If the fit fails, check the approach length, pad slopes and available road width. The previous design remains in place.
 
@@ -277,27 +350,29 @@ Leave the game selector and grade offset as you like. S&D ignores both. Game sta
 
 Put away Dirt Town's **Grade Sticks** first. While you have them in hand, the game controls placement and height adjustment. On foot the mod pauses the radial and stake editing shortcuts, including Num4 and Num6. You can still open the map.
 
-Aim at a gold ring and tap **V** to select that point. Turquoise brackets stay on the selected point. Hold **V** to open the menu. Change `radial key` in `survey_design.ini` to rebind it. The keyboard shortcut works alongside any `radial mouse` preset.
+Aim at a gold ring and tap **R** to select that point. Turquoise brackets stay on the selected point. Hold **R** to open the menu. Change `radial key` in `survey_design.ini` to rebind it. The keyboard shortcut works alongside any `radial mouse` preset. If a preview INI still uses **V**, Dirt Town may turn the camera around when you hold it. Use the mouse button listed on your key card, or close the game and set `radial key = R` in the INI. Check **Controls > Look behind** if you use custom keys.
 
 | Preset | Open radial | Deselect |
 |---|---|---|
-| `3 button` (default) | Hold Mouse3 (middle button) | Ctrl+Mouse3 |
+| `3 button` | Hold Mouse3 (middle button) | Ctrl+Mouse3 |
 | `5 button` | Hold Mouse4 | Mouse5 |
-| `right mouse` | Hold right-click | Mouse3 |
+| `right mouse` (default) | Hold right-click | Mouse3 |
 
-Release in the centre to **Select**. Once you move onto a wedge, the centre changes to **Cancel**. Move back to the centre and release to cancel, or press **Esc**. Choose the right-mouse preset only if right-click is free in your Dirt Town controls.
+Release in the centre to **Select**. Once you move onto a wedge, the centre changes to **Cancel**. Move back to the centre and release to cancel, or press **Esc**. Dirt Town can also open the site menu when you press Esc. Choose the right-mouse preset only if right-click is free in your Dirt Town controls.
 
 To adjust **Height**, **Radius**, **Bank** or **Grade break**, hover the wedge and scroll up to increase or down to decrease. Each notch changes the value by one step. After scrolling, releasing the opener closes the menu. Release over **Level** or **Delete** to apply it once.
 
 On an interior road stick, **Grade break** adjusts the length of the transition between slopes in 0.5 m steps. Short legs can limit the length. When the maximum appears, further increases stop. Decrease to zero for a sharp change, then decrease once more to return to **Auto**.
 
-**Move** relocates the identified point and keeps its height. Check the point ID and distance before releasing. When you aim at open ground, the menu can use your previous selection. The overhead preview shows the old position in grey and the proposed position in gold. Lines show the selected road's straight links, including its closing leg on a loop. Release over **Move** to commit the preview. A quick flick that skips the preview won't move anything.
+**Move** relocates the identified point and keeps its height. Check the point ID and distance before releasing. The gold target takes priority over your previous selection. If they differ, the wheel can name a different point from the one on the slip. Aim at open ground to use your existing selection. The overhead preview shows the old position in grey and the proposed position in gold. Lines show the selected road's straight links, including its closing leg on a loop. Release over **Move** to commit the preview. If it says **Already here**, the same point stays put and Undo keeps the last real change. A quick flick that skips the preview won't move anything.
+
+![Move previews a 13.02 m change to R01 point 2. Compare the grey and gold links below the wheel before releasing.](images/radial_menu.jpg)
 
 **Ctrl+Z** restores the previous curve radius, bank or grade break. **Ctrl+Y** reapplies the change. This includes switching back to automatic values.
 
-**Place** creates a new point on open ground. It places a point at ground height at your feet. In S&D mode it uses the map's active **Add to** element or the selected point's element. With neither set, pick a destination once and keep placing as you walk. Choosing an empty slot in the radial starts an S&D road. Start a pad on the map first.
+**Place** creates a new point on open ground. It places a point at ground height at your feet. In S&D mode it uses the map's active **Add to** element or the selected point's element. With neither set, pick a destination once and keep placing as you walk. Scroll to see more destinations. Choose **New** to start an S&D road. Start a pad on the map first.
 
-The radial targets project points in S&D mode and game stakes in legacy mode. Dirt Town's original stake tool continues to work in S&D mode.
+The radial targets project points in **S&D points** and wooden stakes in **Game stakes**. Equipping Dirt Town's **Grade Sticks** still edits wooden game stakes even while S&D points are displayed. Stow the tool before using the mod's radial or on-foot editing keys again.
 
 #### Selecting with the numpad
 
@@ -358,7 +433,7 @@ In **Focus** mode, press **Num1** to move the focus to the next colour.
 
 ### Hiding a colour
 
-Open the map (**Ctrl+M**) and click a colour's **swatch** in the legend. Click it again to bring the colour back. This hides it in the world overlay only; it stays on the map, and the legend marks it `(hidden)`.
+Open the map (**Ctrl+M**) and click a colour's **swatch** in the legend. Click it again to bring the colour back. This hides it in the world overlay. It stays on the map, and the legend marks it `(world off)`.
 
 ---
 
@@ -420,6 +495,8 @@ Contour **Step** cycles auto, 0.5, 1, 2 and 5 m. A label such as `Step 0.5 > 2` 
 
 **Below the map**, use **Prev**, **Next** or **Nearest** to pick a stick. **To ground** changes its height. **World** and **HUD** show or hide the overlay and slip.
 
+![The bottom toolbar in S&D points. World, Depth and HUD are highlighted. Use Detail to change how much of the design you see.](images/map_toolbar.jpg)
+
 Check **COLOURS** for the number of sticks on each pad or road. **[M]** marks a road with manual pathing. Use **QUANTITIES** to compare colour counts with the site total.
 
 #### Read a busy map
@@ -462,7 +539,7 @@ or how much wider the road should be for its rear wheels (`widen 0.3 m for the h
 
 ### Editing on the map
 
-Click **EDIT**. Editing needs `stakeout from = sticks`. Changes go through the game's own stick tool, so the game's ghost lines update at once.
+Click **EDIT**. The table below covers **Game stakes**. Edits go through Dirt Town's stick tool and update the game's ghost lines. In **S&D points**, use **Place point** and pick an element instead of a colour. See [project controls](#independent-sd-elements-solo-preview) for placement, selection and snapping. **Design file** is view only.
 
 ![The map in EDIT mode: the EDIT row, curved Blue and Red roads with teal vertical transitions, and the B2 bend card with height, RADIUS, BANK %, Smooth Bank Entry, GRADE BREAK and RAMP buttons](images/map_edit.jpg)
 
@@ -529,34 +606,40 @@ After **Reverse**, move the pointer back onto the map to preview the next leg fr
 
 **Split or branch.** In **EDIT**, right-click the line between two sticks on an unlocked open road. Zoom in if the stick menu opens. The menu shows the empty colour the new road will use.
 
-- **Split road** removes that link and moves the higher-numbered side to the new colour with its heights, bend radii, banks and grade settings. Both sides need at least two sticks. The edit stops if the game would change the links, a saved ramp uses either colour or a marked endpoint would move.
+- **Split road** removes that link and moves the higher-numbered side to the new colour with its heights, bend radii, banks and grade settings. Both sides need at least two sticks. On an automatically linked road, the road width and each surviving leg width follow the split. Undo restores the cut link and its width. Split stops if the game would change the links, either colour carries Manual path or conflicting width data, a saved ramp uses either colour, or a marked endpoint would move. Check all branches before turning off Manual path. Resetting it changes the entire colour.
 - **Start branch here** starts a **NEW ROAD** draft at the height interpolated between those sticks. Leave enough room from other sticks. Click the next point and **Finish**, or right-click to cancel. The original road stays intact.
 
 Each completed edit takes one **Ctrl+Z** to undo.
 
 #### Set road and leg widths
 
-In **Game stakes**, you can narrow an 8 m haul road to 5 m at the yard entrance. Enter the **full width** of each stretch. A leg is the stretch between two neighbouring sticks.
+In **S&D points** or **Game stakes**, you can narrow an 8 m haul road to 5 m at the yard entrance. Enter the **full width** of each stretch. A leg is the stretch between two neighbouring points or sticks.
 
 1. Select one stick on the road. In **Properties**, type `8` in **WHOLE ROAD WIDTH (m)** and press **Enter**. This also sets the width for future extensions.
 2. Select the stick just before the yard. Find **WIDTH TO #** with the number of the last stick. Enter `5` and press **Enter**. The edges taper into the narrower stretch. Check the other side of the selected stick still reads 8 m.
 3. **Varies** now means the legs have different widths. **New legs** tells you what the next extension will use. To make every leg 6 m, type `6` over **Varies**. One **Ctrl+Z** restores the mixed widths. **Ctrl+Y** reapplies 6 m.
 
-For [volume estimates](#volumes-ctrlb), check the separate `road half width` setting. It defaults to 4 m on each side of the centreline.
+![At R3, Width to #2 reads 8 m and Width to #4 reads 5 m. The edges taper at the bend. New legs still start at 8 m.](images/road_leg_width.jpg)
+
+S&D [volume estimates](#volumes-ctrlb) follow the road and leg widths. For Game stakes, check the separate `road half width` setting. It defaults to 4 m on each side of the centreline.
 
 The **−** and **+** buttons change a displayed width by 0.5 m. The minimum is 0.01 m. Below 1 m you'll see a warning. Anything over 25 m is limited to 25 m. [Check the turn with your design vehicle](#check-a-turn-before-widening-the-road) before digging.
 
 #### Connect a branch in the same colour
 
-In **Game stakes**, use **Manual path** to keep a switchback in order or join a side road without using another colour. Start in **EDIT** on an unlocked road.
+In **Game stakes**, use **Manual path** to keep a switchback in order or join a side road without using another colour. Manual path and Connect change the links in the S&D map and world overlay. Dirt Town's grade grid and Hold Grade use the native road order. Start in **EDIT** on an unlocked road.
 
 1. **Keep the current links.** Select a road stick and click **Manual path** below the map. Look for **[M]** in **COLOURS**. Drag a stick past a neighbour and check that the same two sticks still connect to it. Undo the move if you were just checking.
 2. **Make a separate branch.** If you already have one, skip this step. Otherwise right-click a straight segment and choose **Start same-colour branch here**. This plants a starting stick. Choose that colour under **Add to**, left-click nearby to extend the branch and press **Ctrl+D** to finish placing sticks. To separate an existing stretch, right-click the unwanted leg and choose **Break link here (same colour)**.
 3. **Join the roads.** Select the branch end, click **Connect** and click an interior stick on the main road. Check that the main road continues through the junction. **Ctrl+D** cancels before the second click. **Ctrl+Z** undoes a completed connection.
 
+![Right-click the straight section between Red 2 and 3. Choose Start same-colour branch here to keep the branch red.](images/road_branch_menu.jpg)
+
+![A completed blue example. The branch runs from B2 towards B2.1 while the main road continues to B3. Click the stick marker at B2 to connect.](images/road_connect.jpg)
+
 **Which stick you click matters.** Two ends of separate paths join into one road. Connecting the two ends of one road with at least three sticks closes a loop. To make a T, use an end on one path and a middle stick on another.
 
-**Unlink** detaches a stick and disables its automatic snapping. **Relink** allows snapping again. Use **Connect** to pick a specific neighbour. Clicking **Manual path** again resets the entire colour to game ordering, so check every branch before grading.
+**Unlink** detaches a stick and disables its automatic snapping. **Relink** allows snapping again. Use **Connect** and click the neighbour’s stick marker. The number beside the marker shows road order. Clicking **Manual path** again resets the entire colour to game ordering, so check every branch before grading.
 
 For a branch in a different colour, use **Start branch here** and see [Forks and junctions](#forks-and-junctions).
 
@@ -576,7 +659,7 @@ For a branch in a different colour, use **Start branch here** and see [Forks and
 
 #### Build a rectangular or freeform pad
 
-![NEW PAD with 2 CORNERS and HEIGHT: LEVEL selected. The first click sets the height and the second sets the opposite corner.](images/pad_two_corners.jpg)
+![Pad Rot is set to 90°. The dotted blue rectangle previews a 30 m by 12 m level pad at 7.58 m. The four corners need up to 3.85 m of fill.](images/pad_two_corners.jpg)
 
 1. Choose **EDIT > DRAW v > NEW PAD** and check the empty colour shown. Choose **2 corners** or **Freeform** before starting. Switching between them clears the unfinished outline.
 2. Click **Height** to choose the surface in the table below. On a level pad, start at the corner whose height you want to keep.
@@ -685,7 +768,7 @@ Set `pad max edge m` (for example `20`) to leave out every triangle with an edge
 
 ### Live editing keys (walking or driving)
 
-You do not need the map open. Select a stick, then (heights always land on the game's `0.02 m` steps):
+In **Game stakes**, stow Grade Sticks on foot and select a wooden stake. These shortcuts work with the map closed. Dirt Town rounds marks to `0.02 m` steps. Check the grade preview before planting a short leg, where a small change in height can make a big difference.
 
 | Key | What it does |
 |---|---|
@@ -699,10 +782,21 @@ You do not need the map open. Select a stick, then (heights always land on the g
 | **Ctrl+Num0** | Delete the stick |
 | **Ctrl+Z** | Undo (up to `undo steps` edits, 50 by default; history clears when you change site or open another save) |
 
-Undo is kept while the game's sticks are briefly not found (the slip says `Undo: needs live sticks (the step is
-kept)`): press **Ctrl+Z** again a moment later.
+#### When Undo skips a stake
 
-**Typing a height:** press **Num5**, and the slip shows **SET HEIGHT**.
+Use **Ctrl+Z** to undo and **Ctrl+Y** to redo in the active source. After changing a stake with the game's own tool, read the message before pressing the shortcut again.
+
+| Message | What to do |
+|---|---|
+| **Undo paused** or **Redo paused** | Check the named colour and whether it is still a road or a pad. Compare the current game stakes before retrying. |
+| **Needs live sticks** | Wait until the game stakes return, then retry. The step is still available. |
+| **Original stake missing** | The original is gone. Check the map. Another Undo can affect an earlier edit. |
+| **Partial Undo** or **Partial Redo** | Only some changes applied. Compare the reported count with the branch, links and widths on the map. The opposite command can reverse only the changes that succeeded. |
+| **Too close to a stick** | The game refused to replant a stake. Check the coordinates and blocking colour in the message. Clear the obstruction and retry the indicated command. A new mod edit clears redo. |
+
+#### Type a height
+
+Press **Num5** and look for **SET HEIGHT** on the slip.
 
 | Key | While typing |
 |---|---|
@@ -853,7 +947,7 @@ The mod remembers which version of a map each snapshot came from. If the map fil
 
 **Ctrl+B** measures the earth your pads and roads move, sampling every `0.5 m`. A progress bar shows while it works.
 
-With quantities on, press **Ctrl+Shift+B** to switch the survey slip between the summary and every volume row. If you changed the `volumes` binding, hold **Shift** with your assigned key.
+The survey slip shows **CUT LEFT**, **FILL LEFT** and **COMPLETE** after measuring the current ground. With quantities on, press **Ctrl+Shift+B** to see the original earthwork and net balance as well. If you changed the `volumes` binding, hold **Shift** with your assigned key.
 
 ![The survey slip with cut, fill and net volumes](images/volumes_slip.png)
 
@@ -863,8 +957,8 @@ With quantities on, press **Ctrl+Shift+B** to switch the survey slip between the
 | **ORIGINAL FILL** | Space below the design, to bring dirt into |
 | **ORIGINAL NET** | Cut minus fill. **spare** = leftover dirt; **short** = you need more. |
 | **REMAINING** | Cut and fill still to do against the ground as it is now. Shown once both measurements are done. |
-| **COMPLETE** | `x % within tolerance (missing y %)`: the share of measured ground within tolerance, followed by the share with no ground reading |
-| Colour row | Cut and fill for the selected colour alone, when there is more than one |
+| **COMPLETE** | The share of measured ground within tolerance. Missing readings are excluded and flagged separately. |
+| Selected colour or element | Original cut and fill for the selection, when there is more than one colour or element |
 
 - The **ORIGINAL** rows are always measured **against the original ground** where it is captured, so the totals hold steady while you dig. Where it is not, they use the ground as it is now. **REMAINING** always uses the ground as it is now.
 - Roads count `road half width` (default `4 m`) each side of the centreline. Ground where pads and roads overlap is counted once, as pad.
@@ -1061,9 +1155,9 @@ colour and any curve-stick colour count towards the game's limit of **256 sticks
 A banked curve tilts the road across: the **outside of the curve is higher** than the inside by the bank
 percentage of the distance from the centreline (4 % = 4 cm per metre). Straights stay level across.
 
-![A D11 carving a 45 % banked bend: depth-tested cut/fill edge ribbon, full bank label, cyan V-trans 3.1 m vertical transition, and the compact slip showing S&D Contour Tracking ON and CROSS 42.7% up SE](images/bank_curve_world.jpg)
+![A D11 on a 45% banked bend with a cut and fill ribbon, a cyan vertical transition and a cross-slope reading of 42.7%](images/bank_curve_world.jpg)
 
-*Flower Hill, red road R1–R3. The ribbon is coloured by cut and fill (red = cut, blue = fill, green = on grade) and depth-tested behind terrain and the machine; the compact slip shows `S&D Contour Tracking ON`, the cut remaining at the machine, and the live cross-slope (`CROSS 42.7% up SE`).*
+*Flower Hill in 0.9.3.3, red road R1–R3. Terrain and the machine can obscure the ribbon. Red marks cut, blue marks fill and green marks ground on grade. The compact slip shows the cut remaining at the machine and the cross-slope rising 42.7% to the southeast.*
 
 #### Where a bend's bank comes from
 
@@ -1138,8 +1232,7 @@ the world label reads e.g. `bank 3.2% of 6% (short)`.
 
 #### Curves close together: reverse vs compound
 
-When one curve's runoff overlaps the next curve's (a short straight between them), the cross-slope blends in a
-straight line from the end of the first curve's full bank to the start of the second's. There is never a jump.
+With smooth bank entry on, two close bends can share a transition. If the curves meet with no straight between them, the bank changes over the adjoining arcs. Check **Layers > Bank Diagram** through the join.
 
 - **Reverse curves** (an S-bend: left then right): the high side swaps, so the road passes **through level** on the
   way.
@@ -1199,7 +1292,7 @@ drag, snap) keeps its bank; deleting and re-planting a stick loses it. See [Per-
 > [!WARNING]
 > Check a bake against the slip and grade grid before you commit machines to it.
 
-In **S&D points**, baking creates a read-only strip in your project. The original road stays editable. No game sticks are planted.
+In **S&D points**, select an unjoined road with curves enabled and press **Ctrl+Num6**. Check **Elements** for the new read-only strip. This snapshots the road surface in the project and leaves the wooden stakes alone. Select the original road to edit it. To change a fresh bake, undo the bake, adjust the road and bake again. If the road ends in a pad, [detach the approach](#join-a-road-to-a-pad) before baking.
 
 The steps below apply to **Game stakes**. Baking writes the mod's curved and
 banked surface into the game's own grade sticks, as a **pad** of stick pairs along both road edges. The game's grade
@@ -1261,13 +1354,15 @@ within 0.5 m of an existing stick (`N pair(s) left out`).
 
 ### 7.4 S&D Contour Tracking (`Ctrl+T`)
 
+**Experimental on the public build.** Test on a disposable site. Stop tracking before pausing, changing seats or repositioning, and confirm **OFF** on the slip. The on-foot checks cannot verify blade movement or what happens during a pause.
+
 **Game Hold Grade** works with game designs and the regular game controls. S&D leaves it alone on vehicle entry and exit. Only one controller can move the blade at a time. Game Hold Grade has priority.
 
 1. In solo play on build `25c710534b58`, use the stock dozer or the supported D11. Enable **Road curves** and **S&D tracking** in Roads & Banking.
-2. With the map closed, use **Ctrl+F6** to enter S&D points. On the map, select a point of the road to follow. An explicit fork or pad join extends that road. Crossing another design does not add it to your route.
-3. Stop with the centre and both tips on the road. Release any game hold. Press **Ctrl+T** or click **S&D Contour Tracking** on the slip. The tool can move immediately.
+2. Check that **S&D points** is highlighted on the slip. If needed, switch with **Ctrl+F6**. On the map, select a point on an S&D road with at least two points. An explicit fork or pad join extends that road. Crossing another design does not add it to your route.
+3. Stop with the centre and both tips on the road. Release any game hold. Press **Ctrl+T**, click **Tracking** below the map, or click **S&D Contour Tracking** on the slip. **Layers > Curves** changes the drawing. The tool can move immediately.
 4. Look for **ON** with **GAME HOLD OFF**. S&D uses the project elevation and cross-slope directly. Changing the game's colour, Nearest or grade offset has no effect on the target.
-5. Press **Ctrl+T** again to stop. Manual blade control, float, leaving the seat, opening the Esc menu or starting game Hold Grade also stop S&D. After resuming, check that tracking is **OFF** before you arm it again. A prolonged stall in simulation updates can also release tracking.
+5. Press **Ctrl+T** again to stop. Manual blade input, float, leaving the seat, the Esc menu and game Hold Grade are designed to release tracking. Check for **OFF** before pausing and again after resuming. A prolonged stall in simulation updates can also release tracking.
 
 On a project road, a blade tip can ride up to 0.75 m past a side edge using the shoulder height. This allowance does not extend the road ends or the pad boundary. **TIP OUT** means S&D has paused its blade commands while a tip is outside coverage. Return within 12 machine steps (about 0.24 seconds) to continue. Tracking stops if the tip stays out or the centre leaves the design. Manual control and game Hold Grade always take priority.
 
@@ -1277,7 +1372,7 @@ This controller is experimental. On other machines or builds you can still use g
 
 #### Smooth a crest or dip
 
-Grade breaks on straight and curved roads get a vertical curve with live sticks and road curves enabled. Under Roads &amp; Banking, Grade radius (0 to 200 m, default 30) sets how gradually the grade changes. Max grade length (0 to 30 m, default 6) caps the full transition. A 10 percentage point change takes 3 m at the default radius. Short segments shorten the curve to prevent overlap. Set either value to zero to disable smoothing. The smoothed surface runs below a crest or above a dip. Stick heights, design profiles and pads stay unchanged.
+Grade breaks on straight and curved roads get a vertical curve with live sticks and road curves enabled. Under Roads & Banking, Grade radius (0 to 200 m, default 30) sets how gradually the grade changes. Max grade length (0 to 30 m, default 6) caps the full transition. A 10 percentage point change takes 3 m at the default radius. Short segments shorten the curve to prevent overlap. Set either value to zero to disable smoothing. The smoothed surface runs below a crest or above a dip. Stick heights, design profiles and pads stay unchanged.
 
 Select one road stick on the map to see GRADE BREAK. Auto shows the calculated transition length. On a bend, In and Out show the two lengths in travel order. Type a full length in metres (0 to 30) and press Enter, or use the 0.5 m buttons. A manual length applies to both ends of a bend. Max grade length and short segments still limit the result. Enter 0 for a sharp break or click Auto to clear the override. Overrides are saved per game save.
 
@@ -1285,9 +1380,9 @@ To let the length vary with the slope, enter 0 to 200 m in **Vertical R (m)** an
 
 ![Roads and Banking settings with Grade radius at 30 m and Max grade length at 6 m. Hover over Grade radius for its range.](images/grade_transition.png)
 
-![S&D Contour Tracking ON confirms the blade is tracking the curve. HERE reads ON GRADE and CROSS shows a 45.0% rise to the east.](images/curves_indicator_slip.png)
+![Survey slip from 0.9.3.3 with HERE reading ON GRADE and CROSS showing a 45.0% rise to the east](images/curves_indicator_slip.png)
 
-![The D11 following the 45% banked bend with S&D Contour Tracking ON, depth-tested green/blue/red cut/fill ribbon and bank 45% R 25 high side label](images/blades_follow_curves.jpg)
+![A D11 on a 45% banked bend in 0.9.3.3 with green, blue and red earthwork shading and a bank label along the high side](images/blades_follow_curves.jpg)
 
 For the bank, keep **Tilt lock** (**H**) on automatic.
 
@@ -1304,7 +1399,7 @@ tracks run on near-grade ground, the blade reaches the bank.
 
 ### 8.1 Folders, export and import
 
-**Check the source first.** Export and Import are disabled in **S&D points**. With the map closed, press **Ctrl+F6** to switch back to **Game stakes**. Check the sticks you want to share before exporting. The share file leaves out the independent project. If you use a design file for stakeout, switching back restores that configured source instead.
+**Check the source first.** Export and Import are disabled in **S&D points**. Press **Ctrl+F6** to switch back to **Game stakes**. Check the sticks you want to share before exporting. The share file leaves out the independent project. If you use a design file for stakeout, switching back restores that configured source instead.
 
 Everything the mod writes lives under its **output folder**: `<game folder>\mod_configs\survey_design\` unless you set
 `output folder`. Choose **FILE v > Files** on the map toolbar to open it.
@@ -1382,6 +1477,10 @@ Stick ids are only unique within one save, so per-bend settings are kept **per s
 
 | File | Holds |
 |---|---|
+| `<save>_points.sdpoints` | Solo project, including named elements, points, forks and pad joins |
+| `<save>_design_source.txt` | The source the solo save opens on |
+| `<save>_points.sdpoints.pre-v…-….bak` | A copy from before an upgrade of the project file format |
+| `pending/` | Draft project files for sessions waiting for a named save |
 | `<save>_curve_radii.txt` | The radius you chose for each bend |
 | `<save>_curve_bank.txt` | Manual banks, grade break lengths, vertical radii and custom road widths |
 | `<save>_road_paths.txt` | Manual road connections, branches and detached sticks |
@@ -1392,11 +1491,16 @@ Stick ids are only unique within one save, so per-bend settings are kept **per s
 | `<save>_locks.txt` | Which colours you locked in the legend. A multiplayer guest's locks are not written to disk. |
 
 - `<save>` is the save's file name slugged, e.g. `flower_hill.7.save` → `flower_hill_7`.
-- A **new game** uses `unsaved_curve_radii.txt`, `unsaved_curve_bank.txt`, `unsaved_owners.txt` and the matching
-  `unsaved_` road path, loop, ramp and lock files until its first save, then they move to that save's name.
-- **Save as** copies the radii, banks, widths, grade overrides, owners, paths, loops, ramps and locks to the new save's files.
-- Loading another save loads that save's files.
-- A save with no files of its own starts once from the old per-map `site_data\<site>_curve_radii.txt` / `_owners.txt`.
+- Before the first save, temporary game stake settings can use the prefix `~unsaved_`. Use a fresh save name and check that the named files appear.
+- **Save As** can carry colour names, road settings and the solo project to a new slot. A destination with an existing project or source choice is protected. Dirt Town still handles the game save itself.
+- Loading another save loads that save's files. A save without its own settings can inherit older per-map radius and owner files.
+
+### Recover a project
+
+1. **Check the site, slot and source.** Show the slip and close the map. Wait for Dirt Town to identify the solo save. Choose **S&D points** for your project or **Game stakes** for wooden stakes. Check the output folder if you recently changed profiles.
+2. **If the slip reads Save before exit or Save As new name**, keep the site open. Use **Save As** with an unused name. Wait a few seconds, then check for **Saved project** and the new slot's `_points.sdpoints` file. Keep the original slot and its files until you have reopened the copy.
+3. **If an edit says Project exists or Project changed or unreadable**, the edit was cancelled. Copy the entire site folder to a safe location before investigating. Check for another copy of the game, a synced file replacement or a permissions problem. Once the file is readable and stable, reopen the site and verify the layout before editing.
+4. **If a file is damaged**, close the game and preserve the current files separately. Restore the matching game save and mod data from your [backup](#upgrade-from-0933). A `.pre-v` backup only captures the project immediately before a format upgrade. It can predate later edits. Keep those copies too.
 
 > [!TIP]
 > Keep `site_data\` when you clean up: it holds your original-ground snapshots and per-save settings. Removing
@@ -1406,7 +1510,9 @@ Stick ids are only unique within one save, so per-bend settings are kept **per s
 
 ## 9. Multiplayer: Group Owners (`Ctrl+G`)
 
-In a session the host's game owns the grade sticks: a guest's stick tool sends each edit to the host. The host can
+**Experimental in 1.0.** Use Game stakes in co-op. Independent S&D projects stay local to solo play. Host and guest permissions still need a reconnect test on the packaged build.
+
+The host's game owns the grade sticks. A guest's stick tool sends each edit to the host. The host can
 choose which players may edit which **group** (stick colour). **Only the host needs the mod** for the check to work.
 
 ### Host setup
@@ -1453,8 +1559,8 @@ apply without a restart. Your own values are kept when you update the mod.
 
 | Setting | Default | Range | What it does |
 |---|---|---|---|
-| `radial key` | `V` | Key binding | Tap to select or hold for the on-foot menu with any mouse preset. |
-| `radial mouse` | `3 button` | `3 button`, `5 button`, `right mouse` | Choose the [on-foot controls](#on-foot-radial-menu). Only the active preset handles clicks. |
+| `radial key` | `R` | Key binding | Tap to select or hold for the on-foot menu with any mouse preset. |
+| `radial mouse` | `right mouse` | `3 button`, `5 button`, `right mouse` | Choose the [on-foot controls](#on-foot-radial-menu). Only the active preset handles clicks. |
 | `select target alternate` | `Mouse3` | Key binding | Select or hold for the radial in 3-button mode. Deselect in right-mouse mode. |
 | `clear target alternate` | `Ctrl+Mouse3` | Key binding | Deselect in 3-button mode |
 | `select target` | `Mouse4` | Key binding | Select or hold for the radial in 5-button mode |
@@ -1466,11 +1572,11 @@ apply without a restart. Your own values are kept when you update the mod.
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |
 | `design file` | *(empty)* | Path | LandXML, PNEZD, `.dtdesign` or `.sticks.csv` used when `stakeout from = design` (a `.dtdesign` or `.sticks.csv` keeps its bend radii and banks) |
 | `road half width` | `4` | 0.5–50 m | Half-width either side of a road centreline for cut/fill, volumes, map tint and the slip's CROSS row |
-| `road curves` | `on` | `on` / `off` | Draw roads of 3+ sticks as alignments with curves and rings. Banking, baking and blades follow curves need it on |
+| `road curves` | `on` | `on` / `off` | Enables curves and rings at bends. Banking, baking, S&D tracking, forks and pad joins require it. A straight S&D road can track with two points. |
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before S&D tracking can show OFF PLANE |
-| `blades follow curves` | `on` | `on` / `off` | Allow S&D tracking on supported dozers (section 7.4). Tracking starts off in each vehicle |
+| `blades follow curves` | `on` | `on` / `off` | Enables the experimental **S&D tracking** option in Roads & Banking. Tracking itself starts off on vehicle entry. |
 | `bank percent` | `0` | 0–100 % (45°) | Default bank for bends you have not set (when design speed is off). A manual bend setting takes precedence |
 | `design speed kmh` | `0` | 0–200 (0 = off) | Auto bank from speed and radius |
 | `bank max percent` | `8` | 0–100 % (45°) | Most bank auto can give (e_max). 8 is usual for roads, 10–12 for gravel haul roads; up to 100 (45°) for steep track-style banking |
@@ -1481,9 +1587,9 @@ apply without a restart. Your own values are kept when you update the mod.
 | `bank runoff on tangent` | `1` | 0–1 | Share of the runoff on the straight: 1 = all, 0.67 = two thirds |
 | `cut slope` | `2` | 0 = none, up to 20 (run:rise) | Side slope (2 = 2:1) from a road shoulder or pad edge up to the ground where the design is below it; the cut / fill tint, proposed contours and volumes follow it to the daylight line |
 | `fill slope` | `2` | 0 = none, up to 20 (run:rise) | Side slope from a road shoulder or pad edge down to the ground where the design is above it |
-| `pad max edge m` | `0` | 0 = off, 2–1000 m | Leaves out pad triangles with an edge longer than this (see **Long triangles** in §5). The machines follow the trimmed pad. Try 15–25 |
+| `pad max edge m` | `0` | 0 = off, 2–1000 m | Leaves long triangles out of the mod's pad surface. Dirt Town's grade grid and Hold Grade use the original game pad. See **Long triangles** in §5. |
 | `slope reach m` | `15` | 0–100 m | How far past the edge a side slope is followed. A slope stops where it meets the ground (daylight) or at this reach, whichever comes first. One that has not met the ground by the reach is left short (volumes say so) |
-| `road width m` | `6` | 0.01–25 m | Default full roadway width in `survey_design.ini`. Set individual segment widths in the map's Properties panel. The map warns below 1 m. |
+| `road width m` | `6` | 0.01–25 m | Default full width for both sources. Set individual road and leg widths in Properties. The map warns below 1 m. |
 | `design vehicle` | `haul truck` | haul truck, dump truck, loader, excavator, pickup, dozer (or 1–6) | The machine the map's **Vehicle** button draws to scale and checks bends against. Sizes from the game's own machine files. The button beside **Vehicle** on the map changes it too |
 | `vehicle wheelbase m` | `0` | 0.5–30 m, 0 = preset | Front axle to rear axle |
 | `vehicle width m` | `0` | 0.5–20 m, 0 = preset | Overall width |
@@ -1510,9 +1616,11 @@ The vehicle overrides apply to whichever `design vehicle` preset is picked. A va
 Numpad keys need **Num Lock on**. Change any key in the ini; `none` turns a key off. Press **Ctrl+K** in game to see
 the keys you have now.
 
-Under **PICKING**, check the bindings for the [on-foot radial menu](#on-foot-radial-menu). The default preset uses **Mouse3**.
+![The S&D points card shows Ctrl+K for the card and Ctrl+T for tracking. This player uses the 3-button mouse preset.](images/sd_key_card.jpg)
 
-Under **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both work with the map open or closed.
+Under **RADIAL ON FOOT**, check the bindings for the [on-foot radial menu](#on-foot-radial-menu). Check your preset before using **Mouse3**. It selects with the 3-button preset and deselects with the right-mouse preset.
+
+Under **EDIT POINTS** or **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both work with the map open or closed.
 
 **Upgrading from 0.9.0?** If undo was still on **Numpad 0**, 0.9.1 switches it to **Ctrl+Z** once. Other bindings stay as you set them. You can switch back to **Numpad 0** in the ini after the first run.
 
@@ -1524,8 +1632,8 @@ Under **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both 
 | **Ctrl+K** | `show keys` | Show / hide the key card |
 | **Ctrl+O** | `show in world` | Show / hide the world overlay |
 | **Ctrl+I** | `world detail` | Cycle overlay detail: focus, everything, stakes only, lines only |
-| **Ctrl+F6** | `independent design` | Close the map first, then switch between the configured source and S&D points in solo play |
-| **Ctrl+F7** | `zero stake road` | Experimental temporary road at the blade. Requires solo play with empty game groups, S&D points off and the map closed. |
+| **Ctrl+F6** | `independent design` | Switch between the configured source and S&D points in solo play |
+| **Ctrl+F7** | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `25c710534b58`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
 | **Ctrl+M** | `show map` | Open / close the map |
 | **Ctrl+L** | `area survey` | Capture original ground; twice within 4 s re-takes it; during a capture, stops it |
 | **Ctrl+PageUp** | `radius up` | Larger fallback capture area |
@@ -1537,7 +1645,7 @@ Under **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both 
 | Key | Setting | What it does |
 |---|---|---|
 | **Num9** | `next stake` | Next stake in this colour |
-| **V** | `radial key` | Tap to select or hold for the on-foot menu |
+| **R** | `radial key` | Tap to select or hold for the on-foot menu |
 | **Mouse3** | `select target alternate` | 3-button preset: tap to select or hold for the radial menu |
 | **Ctrl+Mouse3** | `clear target alternate` | 3-button preset: deselect |
 | **Mouse4** | `select target` | 5-button preset: tap to select or hold for the radial menu |
@@ -1572,7 +1680,7 @@ Under **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both 
 | **Ctrl+Num9** | `curve bank up` | Bend bank +0.5 % (max 100 %, 45°) |
 | **Ctrl+Num3** | `curve bank down` | Bend bank −0.5 %; at 0 % again: back to auto / default |
 | **Ctrl+Num5** | `place curve sticks` | Plant a stick on every ring of the road's curves |
-| **Ctrl+Num6** | `bake bank to pad` | Bake the road into a pad in the first empty colour |
+| **Ctrl+Num6** | `bake bank to pad` | In Game stakes, create a pad in an empty colour. In S&D points, make a read-only strip from the road. |
 | **Ctrl+T** | `follow curves` | Start or stop independent tracking on the selected S&D road |
 | **Ctrl+Num7** | `loop road` | Close a road or tidy a loop. Press twice within 4 seconds on a loop to reopen it |
 | **Ctrl+Num1** | `loop stick later` | Swap the selected stick with the next one on the loop |
@@ -1607,25 +1715,25 @@ Under **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both 
 - **Inside:** `shot.jpg` (the 3D view, no UI), `shot_ui.jpg` (with the UI: slip, overlay, map), `state.txt` (game
   state, including the camera), `sticks.toml` (your grade sticks), the game's logs, and more.
 - **Not inside:** the mod's log. `<game folder>\mods\modloader.log` is separate and holds every mod line (bake stats,
-  blade-hook status, banks and radii loaded, the camera at F8). **Attach it as well for any mod bug.**
+  tracking status, banks and radii loaded, the camera at F8).
 
-**To report a bug**, post on the mod's Nexus **Bugs** tab with:
+**To report a bug**, use the Nexus **Bugs** tab or [open a GitHub issue](https://github.com/SRP1612/dirttown-survey-design/issues).
 
-1. The line `survey_design <version> on game build …` from `modloader.log` (the mod's version, for example the one in its file name).
-2. The newest F8 dump zip **and** `modloader.log`.
-3. What you did, what you expected, what happened.
+1. Include your mod version, game build and loader version from `modloader.log`. State whether the slip showed Game stakes, S&D points or Design file.
+2. List the steps, expected result and what happened. Include the exact message if an edit was refused.
+3. Keep the original F8 ZIP and log locally. Include a reviewed screenshot or relevant log lines with private details removed.
 
 > [!IMPORTANT]
-> **Privacy:** the dump's file name contains your **Steam account number**, and the logs include **local folder
-> paths** (often your Windows user name). Rename the zip or check the files before posting publicly if that matters
-> to you.
+> The ZIP name can include your Steam account number. Check the contents for account details, folder paths, save names and design coordinates before sharing. Renaming the ZIP changes only its name.
 
 **For a screenshot** of what you see, press **F8** and use `shot_ui.jpg` from the dump (it includes the mod's
 slip, overlay and map).
 
 ### 10.4 Troubleshooting and FAQ
 
-**The mod does not appear.** Check that the Mod Loader (4.0.1 or later) starts (its banner on the main menu), and that either
+**My points disappeared.** [Check the source](#choose-a-design-source), then check **Elements** for a hidden road or pad. Switching clears the selection. In Focus view, select a point to see the full overlay again. For save warnings, follow [Recover a project](#recover-a-project).
+
+**The mod does not appear.** If `modloader.log` says `Native plugins skipped`, [check your game build](#what-you-need). Reinstalling the ZIP cannot fix an unsupported build. Otherwise, check for the Mod Loader banner on the main menu and make sure either
 the zip sits directly in `<game folder>\mods\` or `mod.toml` and `survey_design.dll` sit directly in
 `<game folder>\mods\survey_design\`, not both. A leftover `mods\survey_design\` folder without the DLL can hide the
 zip: delete or rename it once your files have moved. Look for `survey_design` lines in
@@ -1638,7 +1746,7 @@ zip: delete or rename it once your files have moved. Look for `survey_design` li
 values, which can differ from the new defaults.
 
 **I can't see the world overlay, or a colour is missing.** Press **Ctrl+O**, and check the map legend for a hollow
-`(hidden)` swatch. If the slip keeps saying `WORLD: no camera yet`, report it with the `dt_game: camera` lines from
+`(world off)` swatch. If the slip keeps saying `WORLD: no camera yet`, report it with the `dt_game: camera` lines from
 `modloader.log`.
 
 **My character respawned while I typed a height.** **Backspace** is the game's respawn key. Use **Num-** to delete.
@@ -1666,13 +1774,9 @@ deep U can link across its opening. Put each leg in its own colour and tie them 
 **A junction will not tie.** It is on the other road's bend or inside its curve, or at its very end. Move it onto a
 straight part, as the slip says.
 
-**After a game update.** Your settings, `site_data\` and `share\` are untouched, but hooked features (blades follow
-curves, group-owner checking, live sticks) may switch off until the mod supports the new build. Check
-`modloader.log`.
+**After a game update.** Check `modloader.log` against [the compatibility table](#what-you-need). On an unknown build, the loader can skip native plugins entirely. Live stakes, multiplayer permissions and S&D tracking depend on the game build.
 
-**Uninstalling.** Delete the zip (or the `<game folder>\mods\survey_design\` folder). Sticks you placed, including
-baked pads, stay in your saves: they are ordinary grade sticks. Your files in `<game folder>\mod_configs\survey_design\`
-stay too; delete that folder as well for a full removal.
+**Uninstalling.** Close the game and remove the mod ZIP or extracted `mods\survey_design\` folder. Wooden stakes and baked game pads stay in the game save. Keep your INI and output folder with your saves. Your independent layouts and baked project strips live there. Removing that folder can erase them.
 
 ---
 

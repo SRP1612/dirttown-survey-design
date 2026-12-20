@@ -73,19 +73,313 @@ class Playtest(unittest.TestCase):
             pt.validate_scene(self.rows + [dict(seq=3, event="save")], "map", 2)
 
     def test_edit_click_requires_edit(self):
+        for action in ("click", "right-click", "hover", "shift-click"):
+            with self.subTest(action=action):
+                for edit in (True, False):
+                    self.rows[-1]["edit"] = edit
+                    pt.validate_scene(self.rows, ("edit-" if edit else "") + action, 2)
+                    with self.assertRaises(ValueError):
+                        pt.validate_scene(self.rows, ("" if edit else "edit-") + action, 2)
+
+    def test_source_comparison_needs_the_same_save_and_opposite_source(self):
+        self.rows[0].update(event="capture", timestamp="2026-12-16T09:59:50",
+                            independent=False, site="hill", save="slot")
+        self.rows[1].update(live=False, independent=True, site="hill", save="slot")
+        self.write_records()
+        with contextlib.redirect_stdout(io.StringIO()):
+            pt.bundle(self.session, 2, "source", 1)
+            for change in (dict(independent=False, live=True), dict(site="other"), dict(save="other")):
+                self.rows[1] = dict(self.rows[1], live=False, independent=True, site="hill", save="slot")
+                self.rows[1].update(**change)
+                self.write_records()
+                with self.subTest(change=change), self.assertRaisesRegex(ValueError, "Inconclusive"):
+                    pt.bundle(self.session, 2, "source", 1)
+
+    def test_on_foot_and_detail_guards(self):
+        row = dict(self.rows[-1], solo=True, machine_detected=False, independent=False, map_open=False,
+                   grade_sticks_equipped=False, tracking=dict(enabled=False, following=False, native_hold=False),
+                   bindings={"volumes":"Ctrl+B", "follow curves":"Ctrl+T"}, volumes_on=True)
+        for action in ("tracking-request", "volume-details"):
+            pt.validate_scene([row], action, 2)
+            for change in (dict(solo=False), dict(machine_detected=True), dict(bindings={})):
+                with self.subTest(action=action, change=change), self.assertRaises(ValueError):
+                    pt.validate_scene([dict(row, **change)], action, 2)
         with self.assertRaises(ValueError):
-            pt.validate_scene(self.rows, "edit-click", 2)
-        pt.validate_scene(self.rows, "right-click", 2)
-        self.rows[-1]["edit"] = True
-        pt.validate_scene(self.rows, "edit-click", 2)
-        with self.assertRaises(ValueError):
-            pt.validate_scene(self.rows, "right-click", 2)
+            pt.validate_scene([dict(row, volumes_on=False)], "volume-details", 2)
+        for key in ("solo", "machine_detected"):
+            with self.assertRaises(ValueError):
+                pt.validate_scene([{k:v for k,v in row.items() if k != key}], "tracking-request", 2)
+
+    def test_independent_design_and_source_guard(self):
+        row = dict(self.rows[-1], live=False, independent=True, site="hill", map_open=False,
+                   grade_sticks_equipped=False, tracking=dict(enabled=False, following=False, native_hold=False),
+                   bindings={"independent design": "Ctrl+F6", "show keys": "Ctrl+K", "show map": "Ctrl+M"})
+        for action in ("source", "map", "keys"):
+            pt.validate_scene([row], action, 2)
+        pt.validate_scene([dict(row, independent=False, live=True)], "source", 2)
+        pt.validate_scene([dict(row, map_open=True)], "click", 2)
+        for change in (dict(site=""), dict(site="site"), dict(live=True), dict(independent=False),
+                       dict(grade_sticks_equipped=True), dict(map_open=True), dict(edit=True),
+                       dict(tracking={}), dict(tracking=dict(row["tracking"], native_hold=True)),
+                       dict(bindings={"independent design": "Ctrl+G"})):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                pt.validate_scene([dict(row, **change)], "source", 2)
+        self.rows[-1] = row
+        self.write_records()
+        with contextlib.redirect_stdout(io.StringIO()):
+            pt.bundle(self.session, 2)
+        self.assertTrue(json.loads((pt.OUT / self.session / "2/snapshot.json").read_text())["independent"])
 
     def test_focus_loss_sends_nothing(self):
         with patch.object(pt, "foreground", side_effect=ValueError), patch.object(pt.ct, "windll") as dll:
             with self.assertRaises(ValueError):
                 pt.tap(456, 77, True)
             dll.user32.keybd_event.assert_not_called()
+
+    def test_equipped_probes_and_stowed_controls_are_disjoint(self):
+        row = dict(self.rows[-1], solo=True, save_solo=True, restore_pending=False, machine_detected=False,
+                   independent=False, map_open=False, site="hill", save="hill_13", draft_points=0, draw_tool=0,
+                   settings={"radial mouse":"3 button"},
+                   selected="Blue road 2/4  ID 2", tracking=dict(enabled=False, following=False, native_hold=False),
+                   bindings={name:key for name, key, _, _ in pt.FOOT_KEYS.values()})
+        for action, (name, label, _, equipped) in pt.FOOT_KEYS.items():
+            current = dict(row, grade_sticks_equipped=equipped)
+            if action in pt.PROJECT_WHEEL:
+                current.update(live=False, independent=True, project_status="Saved project")
+                if action == "radial-place":
+                    current["selected"] = ""
+                for change in (dict(live=True, independent=False), dict(project_status="New project"),
+                               dict(selected=None), dict(selected="Demo" if action == "radial-place" else "")):
+                    with self.subTest(action=action, change=change), self.assertRaises(ValueError):
+                        pt.validate_scene([dict(current, **change)], action, 2)
+            pt.validate_scene([current], action, 2)
+            for change in (dict(solo=None), dict(machine_detected=None), dict(save_solo=False), dict(save=""),
+                           dict(restore_pending=True), dict(map_open=True), dict(edit=True), dict(draw_tool=1),
+                           dict(draft_points=2), dict(tracking={}), dict(grade_sticks_equipped=not equipped),
+                           dict(bindings={}), dict(bindings=dict(row["bindings"], duplicate=label))):
+                with self.subTest(action=action, change=change), self.assertRaises(ValueError):
+                    pt.validate_scene([dict(current, **change)], action, 2)
+            if action == "old-keys":
+                with self.assertRaises(ValueError):
+                    pt.validate_scene([dict(current, bindings=dict(row["bindings"], other="Num."))], action, 2)
+            elif action not in ("select-target", "clear-selection", "radial-centre", "radial-place"):
+                with self.assertRaises(ValueError):
+                    pt.validate_scene([dict(current, selected="")], action, 2)
+            if action == "grade-stow":
+                with self.assertRaises(ValueError):
+                    pt.validate_scene([dict(current, bindings=dict(row["bindings"], other="1"))], action, 2)
+            if action == "grade-middle":
+                with self.assertRaises(ValueError):
+                    pt.validate_scene([dict(current, settings={"radial mouse":"5 button"})], action, 2)
+
+    def test_move_release_needs_a_matching_target_and_destination(self):
+        folder = self.root / self.session / "2"
+        folder.mkdir(parents=True)
+        data = dict(session=self.session, seq=2, action="radial-move-preview", independent=True,
+                    selected="R01 point 2", save="hill_13", site="hill", commit="revision", incomplete=False,
+                    selected_ref=dict(area=0, id=2), radial=dict(open=True, chooser=False, sector=5,
+                    area=0, id=2, move_x=81.5, move_z=11.5, automatic=False))
+        with self.assertRaises(ValueError):
+            pt.confirm_move_preview(self.session, 2, data)
+        path = folder / "radial-move-preview.json"
+        path.write_text(json.dumps(data))
+        with self.assertRaises(ValueError):
+            pt.confirm_move_preview(self.session, 2, data)
+        (folder / "shot_ui.jpg").write_bytes(b"image")
+        pt.confirm_move_preview(self.session, 2, data)
+        for change in (dict(session="stale"), dict(seq=1), dict(selected=""), dict(independent=False),
+                       dict(incomplete=True), dict(action="review"), dict(save=None), dict(commit="old"),
+                       dict(radial=None), dict(selected_ref=None)):
+            path.write_text(json.dumps(dict(data, **change)))
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                pt.confirm_move_preview(self.session, 2, data)
+        for change in (dict(open=False), dict(chooser=True), dict(sector=7), dict(id=3), dict(area=4),
+                       dict(move_x=None), dict(move_z=float("inf")), dict(automatic=None)):
+            bad = dict(data, radial=dict(data["radial"], **change))
+            path.write_text(json.dumps(bad))
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                pt.confirm_move_preview(self.session, 2, bad)
+        native = dict(data, independent=False, radial=dict(data["radial"], automatic=True))
+        path.write_text(json.dumps(native))
+        pt.confirm_move_preview(self.session, 2, native)
+
+    def demo_rows(self):
+        first = dict(self.rows[-1], seq=1, game_build="build", commit="revision", solo=True, save_solo=True,
+                     machine_detected=False, restore_pending=False, site="hill", save="hill_14", independent=False,
+                     map_open=False, grade_sticks_equipped=False, draw_tool=0, draft_points=0,
+                     tracking=dict(enabled=False, following=False, native_hold=False),
+                     bindings={"radial key":"R"}, selected="", undo_depth=0, sticks=[])
+        current = dict(first, seq=2, undo_depth=1, selected="Red road 3/4", selected_ref=dict(area=0, id=3),
+                       sticks=[dict(area=0, id=i, pad=False) for i in range(1,5)])
+        return first, current
+
+    def test_native_move_only_on_new_four_stick_road(self):
+        first, current = self.demo_rows()
+        for action in pt.DEMO_ACTIONS:
+            pt.validate_scene([first, current], action, 2, 1)
+            for token in (None, 0, 2, 3):
+                with self.assertRaises(ValueError):
+                    pt.validate_scene([first, current], action, 2, token)
+            for change in (dict(sticks=current["sticks"]), dict(undo_depth=1), dict(site="other"),
+                           dict(save="other"), dict(live=False), dict(solo=False), dict(independent=True),
+                           dict(session="other"), dict(map_open=True), dict(commit="other"), dict(save_solo=False)):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    pt.validate_scene([dict(first, **change), current], action, 2, 1)
+            s = current["sticks"]
+            for change in (dict(selected_ref=None), dict(selected_ref=dict(area=0, id=7)), dict(sticks=s[:3]),
+                           dict(sticks=s + s[:1]), dict(sticks=s[:3] + s[:1]),
+                           dict(sticks=s[:3] + [dict(s[3], pad=True)]),
+                           dict(sticks=s[:3] + [dict(s[3], area=3)])):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    pt.validate_scene([first, dict(current, **change)], action, 2, 1)
+            for event in (dict(seq=2, event="reset"), dict(current, independent=True, live=False)):
+                with self.assertRaises(ValueError):
+                    pt.validate_scene([first, event, dict(current, seq=3)], action, 3, 1)
+        for action in pt.PROJECT_WHEEL.keys() - pt.DEMO_ACTIONS:
+            with self.assertRaises(ValueError):
+                pt.validate_scene([first, current], action, 2, 1)
+
+    def test_demo_steps_check_context_and_always_release(self):
+        first, row = self.demo_rows()
+        for action, key in pt.DEMO_STEPS.items():
+            for change in (dict(machine_detected=True), dict(grade_sticks_equipped=True),
+                           dict(bindings={"other":key.lower()}), dict(tracking={}), dict(map_open=True)):
+                with self.subTest(action=action, change=change), self.assertRaises(ValueError):
+                    pt.validate_scene([first, dict(row, **change)], action, 2, 1)
+            with patch.object(pt.ct, "windll", create=True) as dll, patch.object(pt.time, "sleep") as timer, \
+                    patch.object(pt, "foreground") as focus:
+                u = dll.user32
+                u.GetAsyncKeyState.return_value = 0x8000
+                with self.assertRaises(ValueError):
+                    pt.foot_probe(456, action)
+                u.keybd_event.assert_not_called()
+                u.GetAsyncKeyState.return_value = 0
+                pt.foot_probe(456, action)
+                self.assertAlmostEqual(sum(c.args[0] for c in timer.call_args_list), .52)
+                u.keybd_event.reset_mock()
+                focus.side_effect = [1, ValueError("lost focus")]
+                with self.assertRaises(ValueError):
+                    pt.foot_probe(456, action)
+                self.assertEqual([(c.args[0], c.args[2]) for c in u.keybd_event.call_args_list],
+                                 [(ord(key), 0), (ord(key), 2)])
+
+    def test_rebound_and_mouse_hubs(self):
+        _, row = self.demo_rows()
+        for preset, (binding, label, vk, down, up, data) in pt.MOUSE_PRESETS.items():
+            current = dict(row, settings={"radial mouse":preset}, bindings={"radial key":"Y"})
+            if binding:
+                current["bindings"][binding] = label
+            for action in pt.EXTRA_HUBS:
+                pt.validate_scene([current], action, 2)
+                for change in (dict(settings={}), dict(grade_sticks_equipped=True), dict(solo=False),
+                               dict(bindings={"radial key":"R", "conflict":label})):
+                    with self.assertRaises(ValueError):
+                        pt.validate_scene([dict(current, **change)], action, 2)
+            with patch.object(pt.ct, "windll", create=True) as dll, patch.object(pt.time, "sleep"), \
+                    patch.object(pt, "foreground") as focus:
+                u = dll.user32
+                u.GetAsyncKeyState.return_value = 0x8000
+                pt.foot_probe(456, "mouse-centre", preset)
+                self.assertEqual([c.args for c in u.mouse_event.call_args_list],
+                                 [(down,0,0,data,0), (up,0,0,data,0)])
+                self.assertEqual([c.args[0] for c in u.keybd_event.call_args_list], [0x77, 0x77])
+                focus.assert_called_with(456, held_mouse=vk)
+                u.reset_mock()
+                focus.side_effect = [1, ValueError("lost focus")]
+                with self.assertRaises(ValueError):
+                    pt.foot_probe(456, "mouse-centre", preset)
+                self.assertEqual([c.args[0] for c in u.mouse_event.call_args_list], [down, up])
+                u.keybd_event.assert_not_called()
+
+    def test_equipped_middle_always_releases(self):
+        with patch.object(pt.ct, "windll", create=True) as dll, patch.object(pt, "foreground"), \
+                patch.object(pt.time, "sleep", side_effect=RuntimeError("interrupted")):
+            u = dll.user32
+            u.GetAsyncKeyState.return_value = 0
+            with self.assertRaises(RuntimeError):
+                pt.foot_probe(456, "grade-middle")
+            self.assertEqual([c.args[0] for c in u.mouse_event.call_args_list], [0x20, 0x40])
+            u.keybd_event.assert_not_called()
+
+    def test_held_probes_release_even_on_lost_focus(self):
+        with patch.object(pt.ct, "windll", create=True) as dll, patch.object(pt.time, "sleep"), patch.object(pt, "foreground") as focus:
+            u = dll.user32
+            u.GetAsyncKeyState.return_value = 0
+            u.GetKeyState.return_value = 1
+            for action, key, nested in (("grade-stow", 0x68, ord("1")), ("radial-centre", ord("R"), 0x77),
+                                        ("grade-wheel", ord("R"), 0x77), ("rebound-centre", ord("Y"), 0x77)):
+                u.keybd_event.reset_mock()
+                focus.side_effect = [1, 1]
+                pt.foot_probe(456, action)
+                self.assertEqual([(c.args[0], c.args[2]) for c in u.keybd_event.call_args_list],
+                                 [(key, 0), (nested, 0), (nested, 2), (key, 2)])
+                u.keybd_event.reset_mock()
+                focus.side_effect = [1, ValueError("lost focus")]
+                with self.assertRaises(ValueError):
+                    pt.foot_probe(456, action)
+                self.assertEqual([(c.args[0], c.args[2]) for c in u.keybd_event.call_args_list], [(key, 0), (key, 2)])
+            u.keybd_event.reset_mock()
+            u.GetKeyState.return_value = 0
+            with self.assertRaises(ValueError):
+                pt.foot_probe(456, "grade-raise")
+            u.keybd_event.assert_not_called()
+
+    def test_solo_radial_wedges_capture_or_scroll_once(self):
+        with patch.object(pt.ct, "windll", create=True) as dll, patch.object(pt.time, "sleep"), \
+                patch.object(pt, "foreground", return_value=pt.win.HWND(12)), patch.object(pt, "click") as move:
+            u = dll.user32
+            u.GetAsyncKeyState.return_value = 0
+            def size(hwnd, rect):
+                rect._obj.right, rect._obj.bottom = 2560, 1440
+                return 1
+            u.GetClientRect.side_effect = size
+            for action, (dx, dy) in pt.PROJECT_WHEEL.items():
+                u.reset_mock()
+                move.reset_mock()
+                def pos(cursor):
+                    cursor._obj.x, cursor._obj.y = move.call_args.args[2:4] if move.called else (1280, 720)
+                    return 1
+                u.GetCursorPos.side_effect = pos
+                pt.foot_probe(456, action)
+                self.assertEqual(move.call_args_list[0].args, (456, "hover", 1280+dx, 720+dy, 2560, 1440))
+                keys = [(c.args[0], c.args[2]) for c in u.keybd_event.call_args_list]
+                self.assertEqual((keys[0], keys[-1]), ((ord("R"), 0), (ord("R"), 2)))
+                if action in pt.HELD_CAPTURE:
+                    self.assertEqual(keys[1:-1], [(0x77, 0), (0x77, 2)])
+                    self.assertEqual(move.call_args.args[2:4], (1280, 720))
+                    u.mouse_event.assert_not_called()
+                elif action in ("radial-place", "radial-move"):
+                    u.mouse_event.assert_not_called()
+                    self.assertEqual(move.call_count, 1)
+                elif action == "radial-escape":
+                    self.assertEqual(keys[1:-1], [(0x1B, 0), (0x1B, 2)])
+                    self.assertEqual(move.call_args.args[2:4], (1280, 720))
+                    u.mouse_event.assert_not_called()
+                else:
+                    u.mouse_event.assert_called_once_with(0x0800, 0, 0, 120, 0)
+            move.reset_mock()
+            u.reset_mock()
+            def offset(cursor):
+                cursor._obj.x, cursor._obj.y = move.call_args.args[2:4] if move.called else (1279, 730)
+                return 1
+            u.GetCursorPos.side_effect = offset
+            pt.foot_probe(456, "radial-move-preview")
+            self.assertEqual([c.args[2:4] for c in move.call_args_list], [(1280,720), (1188,812), (1280,720)])
+            move.reset_mock()
+            def off_centre(cursor):
+                cursor._obj.x, cursor._obj.y = 1280, 740
+                return 1
+            u.GetCursorPos.side_effect = off_centre
+            with self.assertRaises(ValueError):
+                pt.foot_probe(456, "radial-move")
+            move.assert_not_called()
+            u.mouse_event.assert_not_called()
+            u.GetClientRect.side_effect = None
+            with self.assertRaises(ValueError):
+                pt.foot_probe(456, "radial-height")
+            u.mouse_event.assert_not_called()
+            move.assert_not_called()
+            self.assertEqual(u.keybd_event.call_args.args[2], 2)
 
     def test_selection_requires_open_map_and_edit_off(self):
         for action in ("ctrl-click", "box"):

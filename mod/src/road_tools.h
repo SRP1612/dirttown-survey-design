@@ -12,12 +12,12 @@ struct Run {
 
 // Numbered link order is independent of click order and game storage order.
 inline std::string Plan(const stake::Design& d, const std::vector<StickRef>& refs, unsigned locked,
-                        double pct, Run& out) {
+                        double pct, Run& out, bool project = false) {
     out = {};
     if (refs.size() < 2 || !refs.front().Ok()) return "Select two or more road sticks.";
     const int a = refs.front().area;
-    if (a >= 8) return "Select a Game stakes road.";
-    if ((locked >> a) & 1) return "Unlock the road first.";
+    if (!project && a >= 8) return "Select a Game stakes road.";
+    if (!project && ((locked >> a) & 1)) return "Unlock the road first.";
     if (!std::isfinite(pct)) return "Enter a finite grade in percent.";
     for (const auto& f : d.f) if (f.area == a && !f.pad && !f.unlinked && !f.closed) {
         size_t first = 0;

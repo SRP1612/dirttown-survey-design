@@ -4,7 +4,7 @@ rem executables share only this run's private, synthetic site_data tree.
 setlocal
 cd /d "%~dp0..\.." || exit /b 1
 set "ROOT=%CD%"
-set "LOADER=%ROOT%\..\DirtTownModLoader-4.0.1"
+set "LOADER=%ROOT%\mod\vendor"
 set "IMGUI=%LOADER%\third_party\imgui-1.92.9-docking"
 set "WORK=%TEMP%\survey-migration-%RANDOM%-%RANDOM%"
 mkdir "%WORK%" || exit /b 1

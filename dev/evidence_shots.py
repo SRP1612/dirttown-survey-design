@@ -193,7 +193,7 @@ $jobs=[Console]::In.ReadToEnd() | ConvertFrom-Json
 foreach($job in $jobs) {
     $folder=$job.folder
     try {
-        $path=Join-Path $folder $job.view
+        $path=[IO.Path]::GetFullPath((Join-Path $folder $job.view))
         $im=[Drawing.Image]::FromFile($path)
         try {
             $top=if ($job.view -eq 'shot_ui.jpg') {[int][Math]::Ceiling($im.Height*0.045)} else {0}

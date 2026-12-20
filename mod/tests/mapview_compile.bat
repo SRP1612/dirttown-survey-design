@@ -1,7 +1,7 @@
 @echo off
 rem Compile-only check of mapview.h with mod\build.bat's flags (cl /c /W3, nothing linked).
 setlocal
-set LOADER=%~dp0..\..\..\DirtTownModLoader-4.0.1
+set LOADER=%~dp0..\vendor
 call "%LOADER%\tools\vsenv.bat" >nul 2>&1
 cd /d "%~dp0"
 if not exist build mkdir build

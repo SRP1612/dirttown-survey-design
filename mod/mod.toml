@@ -62,7 +62,7 @@ help = "Stakeout: the stake nearest to you."
 
 [[setting]]
 name = "radial mouse"
-default = "3 button"
+default = "right mouse"
 help = "On-foot controls: 3 button (Mouse3 and Ctrl+Mouse3), 5 button (Mouse4 and Mouse5), or right mouse (hold right-click and clear with Mouse3). Use right mouse only if it does not conflict with your Dirt Town controls."
 
 [[setting]]
@@ -293,7 +293,7 @@ help = "Metres between the numbered rings along a curve (1 to 100)."
 [[setting]]
 name = "independent design"
 default = "Ctrl+F6"
-help = "In solo play, close the map and switch between S&D points and your configured design. The survey slip shows both sources. Each save remembers your choice."
+help = "In solo play, switch between S&D points and your configured design. The survey slip shows both sources. Each save remembers your choice."
 
 [[setting]]
 name = "zero stake road"
@@ -303,12 +303,12 @@ help = "Experimental solo test. Create/remove a temporary banked road at your bl
 [[setting]]
 name = "follow curves"
 default = "Ctrl+T"
-help = "Start or stop S&D blade control on the selected project road. Manual lift, tilt, float or game Hold Grade stops S&D tracking."
+help = "Start or stop S&D tracking on the selected road. ON controls lift and tilt, LIFT controls elevation, and GUIDE shows manual corrections. Game Hold Grade takes priority."
 
 [[setting]]
 name = "blades follow curves"
 default = "on"
-help = "Allow independent S&D tracking on supported dozers. Defaults to off on vehicle entry. Press Ctrl+T to start tracking a selected S&D road."
+help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle entry. Press Ctrl+T to start on a selected S&D road."
 
 [[setting]]
 name = "off plane tolerance m"

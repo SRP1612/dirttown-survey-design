@@ -5,7 +5,7 @@ rem   output in mod\tests\build\zig\ (git-ignored). The map window's test needs 
 rem   set LOADER=<DirtTownModLoader-4.0.1 folder> when it is not next to this repo; skipped when not found.
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
-if not defined LOADER set LOADER=%~dp0..\..\..\DirtTownModLoader-4.0.1
+if not defined LOADER set LOADER=%~dp0..\vendor
 set OUT=build\zig
 if not exist %OUT% mkdir %OUT%
 set CXX=python -m ziglang c++ -std=c++20 -O2 -I"%LOADER%\sdk"

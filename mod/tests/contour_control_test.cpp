@@ -159,7 +159,7 @@ int main() {
     assert(trial::Target(road,115,203.7,&y,kTipAllowance));
     assert(std::abs(y-(10+3*bank::Cross(road,25)))<1e-5);
     assert(!trial::Target(road,115,203.8,&y,kTipAllowance));
-    // Model the D11 step accessor. No script or game state is written.
+    // Model the shared scripted step accessor. No script or game state is written.
     uintptr_t lua[4]{},global[210]{},context[4]{},input[2]{};
     uint8_t commands[240]{};
     lua[3]=uintptr_t(global); global[0x668/8]=uintptr_t(context);
@@ -167,15 +167,27 @@ int main() {
     input[0]=uintptr_t(dtg::g_ib)+0x1C5BCF0; input[1]=m;
     engaged=locked=Boolean; error=cross=Number; originalStep=Data;
     arm(Driver::Script);
+    Locked(lua,0); assert(flag); // first-tick tilt lever can release before engaged()
+    assert(Release(lua)==lua && active.load()->stopped==Stop::Manual);
+    Engaged(lua,0); assert(!flag);
+    arm(Driver::Script);
     Engaged(lua,0); assert(flag==1);
+    Engaged(lua,0); assert(flag==1 && active.load()->updates==1);
+    assert(!Following(GetTickCount64()));
     Error(lua,5); assert(std::abs(result+.05)<.001);
     Cross(lua,5); assert(std::abs(std::abs(result)-.24)<.001);
+    assert(Following(GetTickCount64()));
+    active.load()->Tick();
+    Error(lua,5); assert(result==5);
     edge.z+=3;
     Engaged(lua,0); assert(!flag);
+    for (int i=0; i<30; ++i) Engaged(lua,0);
+    assert(active.load()->tipMisses==1 && active.load()->stopped==Stop::None);
     Locked(lua,0); assert(!flag);
     Error(lua,5); assert(result==5);
     Cross(lua,4); assert(result==4);
     edge=banked;
+    active.load()->Tick();
     Engaged(lua,0); assert(flag && active.load()->recovered==1);
     input[1]=uintptr_t(other.data());
     Engaged(lua,0); assert(!flag);
@@ -196,6 +208,30 @@ int main() {
     Error(lua,2.5); assert(result==2.5 && active.load()->stopped==Stop::Native);
     Clear();
     vehicle[0x5BC]=0;
+    auto height = std::make_shared<Session>(target,Driver::Script,GetTickCount64(),Mode::Elevation,4.f);
+    active.store(height);
+    Engaged(lua,0); assert(flag);
+    Locked(lua,0); assert(!flag);
+    Cross(lua,9); assert(result==9 && !height->crossReads);
+    Error(lua,9); assert(std::abs(result+.05)<.001 && height->liftReads==1);
+    edge.width=3;
+    height->Tick();
+    Engaged(lua,0); assert(!flag && height->stopped==Stop::Pose);
+    edge=banked;
+    auto guide = std::make_shared<Session>(target,Driver::Guidance,GetTickCount64(),Mode::Guidance,4.f);
+    active.store(guide);
+    Demand demand;
+    assert(Measure(*guide,demand) && guide->HasSample() && !Following(GetTickCount64()));
+    Engaged(lua,0); assert(!flag);
+    Error(lua,7); assert(result==7);
+    drive(m,.6f,.3f); assert(liftOut==.6f && tiltOut==.3f);
+    arm(Driver::Script);
+    for (unsigned i=0; i<kTimeoutTicks; ++i) {
+        Engaged(lua,0);
+        active.load()->Tick();
+    }
+    assert(active.load()->stopped==Stop::Timeout);
+    Clear();
     assert(vehicle==before);
     puts("PASS stock and script control, shoulder limits, tip recovery, pause release, tick timeout, float, hand release and native priority");
 }

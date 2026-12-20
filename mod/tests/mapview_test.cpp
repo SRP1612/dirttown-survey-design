@@ -10,6 +10,8 @@
 #include "../src/contours.h"
 #include "../src/mapview.h"
 #include "../src/independent_edit.h"
+#include "../src/proj.h"
+#include "../src/edgesnap.h"
 #include "../src/datadir.h"
 
 #include <cstdio>
@@ -1335,7 +1337,7 @@ static void TestFooterTooltips() {
     r.Frame(60);
     ImVec4 tip = mapview::LastTipRect();
     CHECK(tip.z > tip.x && tip.w < mouse.y);
-    r.in.independent = true; r.Frame(60); // same disabled item still explains its availability
+    r.in.independent = true; r.Frame(60); // the loop tool replaces manual mode for projects
     tip = mapview::LastTipRect();
     CHECK(tip.z > tip.x && tip.w < mouse.y);
 }
@@ -2403,8 +2405,8 @@ static void TestSettingsSnapshot() {
     for (const auto& e : r.log) CHECK(e.kind != MapEvent::Setting);
 }
 
-static void TestRoadWidthControls() {
-    Rig r; r.Left();
+static void TestRoadWidthControls(bool project) {
+    Rig r; r.in.independent = project; r.Left();
     r.in.selected = 1;
     r.in.roadDefaultWidth = [](const stake::Feature&) { return 8.0; };
     r.in.segmentWidth = [](int, uint32_t a, uint32_t b, double fallback) { return a == 1 || b == 1 ? 6.0 : fallback; };
@@ -3016,7 +3018,7 @@ static void TestKeybindsPanel() {
     CHECK(mapview::KeyLabel("", true) == "none" && mapview::KeyLabel("none", true) == "none");
     if (pointsSpec) {
         CHECK(mapview::ResolveKeySpec(*pointsSpec, in) == "Ctrl+F6");
-        CHECK(strcmp(pointsSpec->what, "switch design source (solo, map closed)") == 0);
+        CHECK(strcmp(pointsSpec->what, "switch design source (solo)") == 0);
         mapview::MapInput custom;
         custom.keyName = [](const char*) -> std::string { return "Alt+P"; };
         CHECK(mapview::ResolveKeySpec(*pointsSpec, custom) == "Alt+P");
@@ -3024,14 +3026,14 @@ static void TestKeybindsPanel() {
         CHECK(mapview::ResolveKeySpec(*pointsSpec, custom) == "none");
     }
     mapview::MapInput project; project.independent = true;
-    const char* nativeOnly[] = {"grade road","snap to curve","snap to edge","place curve sticks", "loop road", "loop stick later", "export design", "import design", "group owners"};
+    const char* nativeOnly[] = {"place curve sticks", "loop stick later", "export design", "import design", "group owners"};
     for (const char* name : nativeOnly) {
         const mapview::KeySpec* found = nullptr;
         for (const auto& s : mapview::kKeySpecs) if (s.setting && !strcmp(s.setting,name)) found = &s;
         CHECK(found && mapview::ShowKeySpec(*found,in) && !mapview::ShowKeySpec(*found,project));
     }
     for (const auto& s : mapview::kKeySpecs) {
-        if (!s.setting && !strcmp(s.defaultKey,"Ctrl+Shift+click")) CHECK(mapview::ShowKeySpec(s,in) && !mapview::ShowKeySpec(s,project));
+        if (!s.setting && !strcmp(s.defaultKey,"Ctrl+Shift+click")) CHECK(mapview::ShowKeySpec(s,in) && mapview::ShowKeySpec(s,project));
         if (s.setting && !strcmp(s.setting,"bake bank to pad")) CHECK(mapview::ShowKeySpec(s,project));
         if (s.setting && !strcmp(s.setting,"next colour")) CHECK(!strcmp(mapview::KeySpecAction(s,project),"next element"));
         if (s.setting && !strcmp(s.setting,"level colour")) CHECK(!strcmp(mapview::KeySpecAction(s,project),"level the element"));
@@ -3125,7 +3127,7 @@ static void TestKeybindsPanel() {
     CHECK(nativeText.find("SHARE & MP") != std::string::npos && nativeText.find("export / share file") != std::string::npos);
     CHECK(projectText.find("EDIT POINTS") != std::string::npos && projectText.find("POINTS & PICKING") != std::string::npos);
     CHECK(projectText.find("next element") != std::string::npos && projectText.find("bake bank to a pad") != std::string::npos);
-    CHECK(projectText.find("EDIT STICKS") == std::string::npos && projectText.find("snap onto a ring") == std::string::npos);
+    CHECK(projectText.find("EDIT STICKS") == std::string::npos && projectText.find("snap onto a ring") != std::string::npos);
     CHECK(projectText.find("SHARE & MP") == std::string::npos && projectText.find("export / share file") == std::string::npos);
     CHECK(projectText.find("3-button select") != std::string::npos && projectText.find("F3") != std::string::npos && projectText.find("F4") != std::string::npos);
     CHECK(projectText.find("5-button select") == std::string::npos && projectText.find("Right mouse") == std::string::npos);
@@ -3254,6 +3256,82 @@ static void TestMapUpdateTrack() {
         r.Clear(); CHECK(r.Button("Bake bank##sprb") && r.Count(MapEvent::BakeBank) == 1);
         r.Clear(); CHECK(r.Button("Loop road##sprl") && r.Count(MapEvent::LoopRoad) == 1);
     }
+}
+
+static void TestProjectPaths() {
+    using E = MapEvent;
+    {
+        Rig r; r.in.independent = true; r.in.canSwitchSource = true; r.in.fromSticks = true;
+        r.d.f[1].pts[0].id = 4; r.d.f[1].pts[1].id = 5;
+        r.Left(); r.st.edit = true; r.in.selected = 0; r.Frame(3);
+        CHECK(r.Button("Game stakes##source") && r.Count(E::SwitchSource)==1);
+        r.Clear(); CHECK(PressBottom(r,"Unlink##btul") && r.Count(E::PathAutoSnap)==1);
+        r.Clear(); CHECK(PressBottom(r,"Connect##btcn"));
+        r.Frame(2); CHECK(r.st.connectFrom.Ok());
+        r.Click(0,r.Px(0,20));
+        CHECK(r.Count(E::PathConnect)==1 && !r.st.connectFrom.Ok());
+        r.Clear(); CHECK(PressBottom(r,"Ramp##btrmp") && r.Count(E::RampApply)==1);
+    }
+    independent::Editor ed;
+    auto& p = ed.project;
+    p.Create(65,false).pts = {{0,0,0,1,1},{30,0,1,2,2},{60,0,2,3,3},{90,0,3,4,4},{120,0,4,5,5}};
+    p.nextId = 6;
+    independent::Options opt;
+    independent::Ref selected{65,3};
+    std::string saved,why;
+    auto apply = [&](E::Kind kind, std::vector<independent::Ref> refs = {}, std::string value = "") {
+        E e{kind}; e.refs=refs; e.value=value;
+        return ed.Apply(independent::Design(p),e,selected,opt,40,[&](const auto& candidate,auto&){
+            saved=independent::Encode(candidate);
+            independent::Project decoded;
+            return independent::Decode(saved,&decoded) && independent::Encode(decoded)==saved;
+        },why);
+    };
+    CHECK(apply(E::WholeRoadWidth,{{65,3}},"10"));
+    CHECK(apply(E::SegmentWidth,{{65,5},{65,4}},"4"));
+    CHECK(!apply(E::SegmentWidth,{{65,1},{65,3}},"6"));
+    CHECK(!apply(E::WholeRoadWidth,{{65,3}},"nan"));
+    CHECK(independent::ProjectVersion(p)==6);
+    const auto al = independent::RoadAlignment(independent::Design(p).f[0],0,opt);
+    const auto bs = independent::RoadSurface(al,opt,p.widths);
+    CHECK(Near(bank::WidthAt(bs,0,6),10) && Near(bank::WidthAt(bs,bs.total,6),4));
+    auto view = proj::Build(independent::Design(p),{bs});
+    std::string on; double y;
+    auto hitEdge = edgesnap::Nearest({bs},3,10,7,30,true);
+    CHECK(hitEdge.ok && Near(hitEdge.z,5));
+    hitEdge = edgesnap::Nearest({bs},3,110,6,30,true);
+    CHECK(hitEdge.ok && Near(hitEdge.z,2));
+    CHECK(proj::Elevation(view,10,4,3,&y,&on));
+    CHECK(!proj::Elevation(view,110,2.5,3,&y,&on));
+    vol::Surface surface; surface.Set(view.d,{});
+    vol::Hit hit;
+    CHECK(surface.At(10,4,{},&hit) && !hit.slope);
+    CHECK(!surface.At(110,2.5,{},&hit));
+    auto bad = p; bad.widths[{65,1,4}] = 2;
+    CHECK(!independent::Validate(bad));
+    E grade{E::RoadGrade}; grade.y=5; grade.refs={{65,3},{65,2}};
+    auto candidate=p;
+    CHECK(independent::Change(candidate,independent::Design(p),grade,selected,opt,why));
+    CHECK(Near(candidate.features[0].pts[2].y,2.5));
+    CHECK(apply(E::PathAutoSnap,{{65,3}}));
+    CHECK(p.features.size()==3 && selected.area==1 && selected.id==3);
+    CHECK(bank::LegWidth(p.widths,0,4,5,6)==4);
+    CHECK(apply(E::Undo) && selected.area==65 && p.features.size()==1);
+    CHECK(apply(E::Redo) && selected.area==1);
+    CHECK(apply(E::PathConnect,{{65,2},{1,3}}));
+    CHECK(apply(E::PathConnect,{{65,3},{0,4}}));
+    CHECK(p.features.size()==1 && p.features[0].pts.size()==5 && bank::LegWidth(p.widths,65,4,5,6)==4);
+    CHECK(apply(E::PathBreak,{{65,2},{65,3}}) && p.features.size()==2);
+    CHECK(apply(E::PathConnect,{{0,3},{65,2}}) && p.features[0].pts.front().id==1);
+    CHECK(apply(E::PathConnect,{{0,1},{0,5}}) && p.features[0].closed);
+    CHECK(apply(E::PathBreak,{{0,5},{0,1}}) && !p.features[0].closed);
+    CHECK(apply(E::WholeRoadWidth,{{0,2}},"8") && p.widths.size()==1);
+    CHECK(apply(E::ClearAll) && p.widths.empty());
+    CHECK(apply(E::Undo) && p.widths.size()==1);
+    p.Create(3,false).pts = {{60,35,2,0,6},{60,10,2,0,7}};
+    p.nextId=8;
+    CHECK(apply(E::PathConnect,{{3,7},{0,3}}) && p.forks.size()==1);
+    CHECK(apply(E::PathAutoSnap,{{0,3}}) && p.forks.empty());
 }
 
 static void TestPadTransitionEditor() {
@@ -3616,7 +3694,9 @@ int main() {
         CHECK(!mapview::ParseZeroToThirty(bad, pct));
     TestProfilePanel();
     TestSettingsSnapshot();
-    TestRoadWidthControls();
+    TestRoadWidthControls(false);
+    TestRoadWidthControls(true);
+    TestProjectPaths();
     TestCheckPanel();
     {
         mapview::MapState defaults;

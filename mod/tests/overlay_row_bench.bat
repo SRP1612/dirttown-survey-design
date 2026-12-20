@@ -1,7 +1,7 @@
 @echo off
 rem Builds and runs the W6.8 overlay-row benchmark (overlay_row_bench.cpp: headless Dear ImGui, no game) with mod\build.bat's flags.
 setlocal
-set LOADER=%~dp0..\..\..\DirtTownModLoader-4.0.1
+set LOADER=%~dp0..\vendor
 call "%LOADER%\tools\vsenv.bat" >nul 2>&1
 cd /d "%~dp0"
 if not exist build\imgui mkdir build\imgui

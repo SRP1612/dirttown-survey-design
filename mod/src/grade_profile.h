@@ -1,0 +1,204 @@
+// Read the simple, literal declarations used by Dirt Town format-2 vehicles.
+// Discovery runs on explicit engagement, never inside a physics callback.
+#pragma once
+#include <charconv>
+#include <cmath>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace grade_profile {
+enum class Mode { Guidance, Elevation, Full };
+struct Profile {
+    Mode mode = Mode::Guidance;
+    const char* reason = "no matching loaded vehicle";
+    float width = 0;
+};
+inline const char* Label(Mode mode) {
+    if (mode == Mode::Full) return "lift+tilt";
+    if (mode == Mode::Elevation) return "elevation";
+    return "guidance";
+}
+inline std::string_view Trim(std::string_view value) {
+    const auto first = value.find_first_not_of(" \t\r\n");
+    if (first == value.npos) return {};
+    return value.substr(first, value.find_last_not_of(" \t\r\n") - first + 1);
+}
+inline std::string_view Line(std::string_view& text) {
+    auto line = text.substr(0, text.find('\n'));
+    text.remove_prefix(line.size() + (line.size() < text.size()));
+    return Trim(line);
+}
+inline std::string_view Literal(std::string_view value) {
+    if (value.size() < 3 || value.front() != '"' || value.back() != '"') return {};
+    return value.substr(1, value.size()-2);
+}
+inline bool SimpleName(std::string_view name) {
+    return !name.empty() && name.size() < 160 && name.front() != '.' &&
+        name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.") == name.npos;
+}
+// Limit discovery to mod directories immediately below this run's account.
+inline std::vector<std::string> Loaded(std::string_view log, std::string account) {
+    std::vector<std::string> dirs;
+    for (char& c : account) if (c == '\\') c = '/';
+    while (!log.empty()) {
+        const auto line = Line(log);
+        if (!line.starts_with("mod: loaded '")) continue;
+        const auto from = line.find(" from ");
+        if (from == line.npos) continue;
+        std::string dir(line.substr(from+6));
+        for (char& c : dir) if (c == '\\') c = '/';
+        if (!dir.starts_with(account)) continue;
+        const auto suffix = std::string_view(dir).substr(account.size());
+        if ((suffix.starts_with("/mods/") || suffix.starts_with("/workshop-mods/")) &&
+            SimpleName(suffix.substr(suffix.find('/',1)+1))) dirs.push_back(dir);
+    }
+    return dirs;
+}
+inline std::string_view Field(std::string_view line, std::string_view key) {
+    const auto eq = line.find('=');
+    if (eq == line.npos || Trim(line.substr(0, eq)) != key) return {};
+    return Trim(line.substr(eq+1));
+}
+inline std::string_view ItemFile(std::string_view manifest, std::string_view id) {
+    bool item = false;
+    std::string_view name, file;
+    while (!manifest.empty()) {
+        auto line = Line(manifest);
+        line = Trim(line.substr(0,line.find('#')));
+        if (line.starts_with("[")) {
+            if (item && name == id) return file;
+            item = line == "[[item]]";
+            name = file = {};
+        } else if (item) {
+            if (auto v = Field(line,"id"); !v.empty()) name = Literal(v);
+            if (auto v = Field(line,"file"); !v.empty()) file = Literal(v);
+        }
+    }
+    return item && name == id ? file : std::string_view{};
+}
+
+// Only one fixed grade edge can own the step's hold answers. Pinned tools
+// require a stable attachment identity before automatic control is possible.
+struct Spec {
+    std::string_view step, hold, edge, release;
+    bool tilt = false, servo = false;
+};
+inline Spec Definition(std::string_view text) {
+    Spec spec;
+    std::string_view section;
+    bool seen = false;
+    while (!text.empty()) {
+        auto line = Line(text);
+        line = Trim(line.substr(0,line.find('#')));
+        if (line.starts_with("[")) {
+            section = line;
+            if (section == "[[grade_hold]]") {
+                if (seen) return {};
+                seen = true;
+            }
+        } else if (section == "[scripts]") {
+            if (auto v = Field(line,"step"); !v.empty()) spec.step = Literal(v);
+        } else if (section == "[[grade_hold]]") {
+            if (auto v = Field(line,"name"); !v.empty()) spec.hold = Literal(v);
+            if (auto v = Field(line,"edge"); !v.empty()) spec.edge = v;
+            if (auto v = Field(line,"releases"); !v.empty()) spec.release = Literal(v);
+            if (auto v = Field(line,"tilt_lock"); !v.empty()) spec.tilt = v == "true";
+            if (!Field(line,"servo").empty()) spec.servo = true;
+        }
+    }
+    return spec;
+}
+inline Profile Classify(const Spec& spec, std::string_view script) {
+    if (spec.servo) return {Mode::Guidance,"built-in servo"};
+    if (!spec.edge.starts_with("{") || !spec.edge.ends_with("}") || !SimpleName(spec.hold))
+        return {Mode::Guidance,"missing or interchangeable edge"};
+    std::string edge;
+    for (char c : spec.edge) if (c != ' ' && c != '\t') edge += c;
+    const auto pos = edge.find(",width=");
+    if (pos == edge.npos) return {Mode::Guidance,"unknown edge width"};
+    float width = 0;
+    auto parsed = std::from_chars(edge.data()+pos+7, edge.data()+edge.size(), width);
+    if (parsed.ec != std::errc{} || !(width > .1f && width <= 12) ||
+        parsed.ptr == edge.data()+edge.size() || (*parsed.ptr != ',' && *parsed.ptr != '}'))
+        return {Mode::Guidance,"invalid edge width"};
+    const bool blade = edge.starts_with("{body=\"blade\",") || edge.starts_with("{body=\"moldboard\",");
+    const bool bucket = edge.starts_with("{body=\"bucket\",");
+    if (!blade && !bucket) return {Mode::Guidance,"unrecognized grading tool"};
+    if (edge.find("across=[1.0,0.0,0.0]") == edge.npos && edge.find("across=[1,0,0]") == edge.npos)
+        return {Mode::Guidance,"unknown edge orientation"};
+
+    // Match calls on the grade handle itself. Ignore comments and quoted text
+    // so cab strings and disabled examples cannot advertise a controller.
+    std::string code;
+    std::string handle;
+    const std::string bind = "=machine.grade(\"" + std::string(spec.hold) + "\")";
+    while (!script.empty()) {
+        const auto line = Line(script);
+        std::string compact;
+        char quote = 0;
+        for (size_t i = 0; i < line.size(); ++i) {
+            const char c = line[i];
+            if (!quote && c == '-' && line.substr(i).starts_with("--")) {
+                if (line.substr(i).starts_with("--[")) return {Mode::Guidance,"complex script"};
+                break;
+            }
+            if (!quote && (line.substr(i).starts_with("[[") || line.substr(i).starts_with("[=")))
+                return {Mode::Guidance,"complex script"};
+            if (quote) {
+                compact += c;
+                if (c == '\\' && i+1 < line.size()) compact += line[++i];
+                else if (c == quote) quote = 0;
+                continue;
+            }
+            if (c == '"' || c == '\'' || c == 96) quote = c;
+            if (c != ' ' && c != '\t') {
+                compact += c;
+                code += c;
+            }
+        }
+        if (quote) return {Mode::Guidance,"multiline script string"};
+        code += '\n';
+        if (compact.ends_with(bind)) {
+            if (!handle.empty()) return {Mode::Guidance,"multiple grade bindings"};
+            handle = compact.substr(0,compact.size()-bind.size());
+            if (handle.starts_with("local")) handle.erase(0,5);
+        }
+    }
+    auto calls = [&](const char* method) { return code.find(handle + ":" + method + "()") != code.npos; };
+    if (!SimpleName(handle) || !calls("engaged") || !calls("error") || !calls("let_go") ||
+        code.find("machine.grade(") != code.rfind("machine.grade(") ||
+        code.find("machine.lever") == code.npos || code.find("functionstep(") == code.npos ||
+        code.find(":ask(") == code.npos)
+        return {Mode::Guidance,"unrecognized step or override"};
+    if (blade && spec.tilt && spec.release == "float" && calls("locked") && calls("cross_error") &&
+        code.find("tune.hold_release") != code.npos)
+        return {Mode::Full,"scripted blade",width};
+    if (!spec.tilt && !calls("cross_error") && !calls("locked") &&
+        (bucket || (blade && !spec.release.empty())))
+        return {Mode::Elevation,"scripted height",width};
+    return {Mode::Guidance,"unknown control axes"};
+}
+
+template<class Read>
+Profile Resolve(std::string_view machine, const std::vector<std::string>& dirs, Read read) {
+    if (machine.starts_with("delivered_")) machine.remove_prefix(10);
+    if (machine == "Bulldozer D11") machine = "bulldozer_d11";
+    if (!SimpleName(machine)) return {};
+    std::string path, directory;
+    for (const auto& dir : dirs) {
+        const std::string manifest = read(dir + "/mod.toml");
+        const auto file = ItemFile(manifest,machine);
+        if (!SimpleName(file) || !file.ends_with(".toml")) continue;
+        if (!path.empty() && directory != dir) return {Mode::Guidance,"ambiguous vehicle"};
+        directory = dir;
+        path = dir + "/" + std::string(file);
+    }
+    if (path.empty()) return {};
+    const std::string definition = read(path);
+    const auto spec = Definition(definition);
+    if (!SimpleName(spec.step) || !spec.step.ends_with(".luau"))
+        return {Mode::Guidance,"no unique step script"};
+    return Classify(spec,read(directory + "/" + std::string(spec.step)));
+}
+} // namespace grade_profile

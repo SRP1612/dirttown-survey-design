@@ -20,15 +20,29 @@ inline align::Alignment RoadAlignment(const stake::Feature& road, size_t fi, con
                         opt.spacing,2,start,end,kTolerance);
 }
 
-inline bank::Surface RoadSurface(const align::Alignment& a, const RoadSettings& opt) {
+inline bank::Surface RoadSurface(const align::Alignment& a, const RoadSettings& opt,
+                                 const bank::RoadWidths& widths = {}) {
+    std::vector<double> legs;
+    const double base = bank::LegWidth(widths,a.area,0,0,opt.width);
+    const auto& pts = a.pts;
+    for (size_t i = 1; i < pts.size(); ++i)
+        legs.push_back(bank::LegWidth(widths,a.area,pts[i-1].id,pts[i].id,base));
+    if (a.closed && legs.size() > 1)
+        legs.front() = legs.back() = bank::LegWidth(widths,a.area,pts[1].id,pts[pts.size()-2].id,base);
+    else if (legs.size() > 1) {
+        if (!pts.front().id) legs.front() = legs[1];
+        if (!pts.back().id) legs.back() = legs[legs.size()-2];
+    }
+    if (std::all_of(legs.begin(),legs.end(),[&](double w){ return w == opt.width; })) legs.clear();
     auto pct = [&](const align::Bend& b) {
         if (b.pi.b >= 0) return b.pi.b;
         return opt.speed > 0 ? bank::AutoPct(opt.speed,b.R,opt.maxBank) : opt.bankPct;
     };
     auto runoff = [&](const bank::Curve& c) {
-        return opt.autoTransition ? std::max(opt.runoff,bank::AutoRunoff(opt.width,c.e,opt.speed)) : 0.;
+        const double width = c.bend+1 < legs.size() ? std::max(legs[c.bend],legs[c.bend+1]) : opt.width;
+        return opt.autoTransition ? std::max(opt.runoff,bank::AutoRunoff(width,c.e,opt.speed)) : 0.;
     };
-    auto s = bank::Make(a,pct,opt.autoTransition ? opt.runoff : 0.,opt.onTan,runoff);
+    auto s = bank::Make(a,pct,opt.autoTransition ? opt.runoff : 0.,opt.onTan,runoff,legs);
     bank::SmoothGrades(s,opt.gradeRadius,opt.gradeLength,[&](size_t i){
         const auto& p = a.bends[i].pi;
         return bank::GradeChoice{p.grade,p.gradeRadius};
@@ -46,7 +60,7 @@ inline bool FitFork(const Project& p, const ForkLink& link, const RoadSettings& 
     const align::Tie none{};
     auto branch = RoadAlignment(p.features[ref.branch],ref.branch,opt,
                                 ref.atEnd ? none : ref.tangent,ref.atEnd ? ref.tangent : none);
-    return junction::Build({RoadSurface(main,opt),opt.width},{RoadSurface(branch,opt),opt.width},
+    return junction::Build({RoadSurface(main,opt,p.widths),opt.width},{RoadSurface(branch,opt,p.widths),opt.width},
                            {ref.atEnd,link.length,link.gradeLimit},out,error);
 }
 
@@ -57,7 +71,7 @@ inline bool FitPad(const Project& p, const PadLink& link, const RoadSettings& op
     auto pad = p.features[r.pad];
     stake::ShapePad(pad);
     const auto road = RoadAlignment(p.features[r.road],r.road,opt);
-    return junction::BuildPad({RoadSurface(road,opt),opt.width},std::move(pad),
+    return junction::BuildPad({RoadSurface(road,opt,p.widths),opt.width},std::move(pad),
                               {r.atEnd,link.length,link.gradeLimit},out,error);
 }
 

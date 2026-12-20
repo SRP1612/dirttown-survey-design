@@ -46,6 +46,7 @@ inline size_t InsertAt(const stake::Feature& f, const stake::P& q) {
 struct Options : RoadSettings {
     const bank::Surface* road = nullptr;
     double selectedBankPct = -1;
+    bool allowFork = true;
     bool bounds = false;
     double x0 = 0, z0 = 0, x1 = 0, z1 = 0;
 };
@@ -71,13 +72,141 @@ inline bool SyncForks(Project& p, const std::vector<Ref>& refs, std::string& err
     }
     return true;
 }
+// A road is one ordered chain. Breaking a link creates separate elements,
+// keeping point IDs, authored geometry and the widths of surviving legs.
+inline void RetainWidths(Project& p) {
+    if (p.widths.empty()) return;
+    bank::RoadWidths keep;
+    for (const auto& f : p.features) if (!f.pad) {
+        auto copy = [&](uint32_t a, uint32_t b) {
+            auto it = p.widths.find(bank::RoadWidthKey(f.area,a,b));
+            if (it != p.widths.end()) keep.insert(*it);
+        };
+        copy(0,0);
+        ForLegs(f,copy);
+    }
+    p.widths.swap(keep);
+}
+inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& opt, std::string& error) {
+    auto fail = [&](const char* why){ error = why; return false; };
+    const bool pair = e.kind == Event::PathConnect || e.kind == Event::PathBreak || e.kind == Event::SegmentWidth;
+    if (e.refs.size() != (pair ? 2 : 1)) return fail("Select road points first");
+    const Ref a = e.refs.front(), b = e.refs.back();
+    auto *f = Group(p,a.area), *g = Group(p,b.area);
+    if (!f || !g || f->pad || g->pad) return fail("Choose road points");
+    const size_t i = ramp::Find(f->pts,a.id), j = ramp::Find(g->pts,b.id);
+    const size_t n = f->pts.size();
+    if (i >= n || j >= g->pts.size() || (pair && a.id == b.id)) return fail("Road selection changed");
+    const bool adjacent = f == g && (i+1 == j || j+1 == i || (f->closed && std::min(i,j)==0 && std::max(i,j)==n-1));
+    const auto baseKey = bank::RoadWidthKey(a.area,0,0);
+    if (e.kind == Event::WholeRoadWidth || e.kind == Event::SegmentWidth) {
+        if (pair && !adjacent) return fail("Select two adjacent road points");
+        const auto value = settings_spec::ValidateSetting("road width m",e.value,{});
+        if (!value.ok) return fail("Enter a road width of at least 0.01 m");
+        if (!pair) std::erase_if(p.widths,[&](const auto& item){ return std::get<0>(item.first)==a.area; });
+        p.widths[pair ? bank::RoadWidthKey(a.area,a.id,b.id) : baseKey] = std::stod(value.normalizedValue);
+        return true;
+    }
+    selected = a;
+    if (e.kind == Event::LoopRoad) {
+        if (n < 3) return fail("A loop needs at least three points");
+        f->closed = !f->closed;
+        return true;
+    }
+    if (e.kind == Event::PathConnect) {
+        if (f->closed || g->closed) return fail("Open the loop before connecting roads");
+        const bool endA = !i || i+1 == n, endB = !j || j+1 == g->pts.size();
+        if (f == g) {
+            if (!endA || !endB || n < 3) return fail("Choose both ends of an open road to close a loop");
+            f->closed = true;
+        } else if (endA && endB) {
+            // The first road keeps its direction, name and future extension width.
+            if ((i == 0) == (j == 0)) std::reverse(g->pts.begin(),g->pts.end());
+            const double base = bank::LegWidth(p.widths,a.area,0,0,opt.width);
+            const double other = bank::LegWidth(p.widths,b.area,0,0,opt.width);
+            ForLegs(*g,[&](auto u,auto v){
+                const auto w = bank::LegWidth(p.widths,b.area,u,v,other);
+                if (w != base || p.widths.count(bank::RoadWidthKey(b.area,u,v)))
+                    p.widths[bank::RoadWidthKey(a.area,u,v)] = w;
+            });
+            f->pts.insert(i ? f->pts.end() : f->pts.begin(),g->pts.begin(),g->pts.end());
+            std::erase_if(p.features,[&](const auto& road){return road.area == b.area;});
+        } else {
+            if (!opt.allowFork) return fail("Enable road curves before creating a fork");
+            if (!endA && !endB) return fail("Choose a branch end and a through-road point");
+            auto& branch = endA ? f->pts : g->pts;
+            const size_t tip = endA ? i : j;
+            const auto& main = endA ? g->pts[j] : f->pts[i];
+            uint32_t id = branch[tip].id;
+            if (!SamePosition(branch[tip],main.x,main.z)) {
+                id = p.nextId++;
+                branch.insert(tip ? branch.end() : branch.begin(),stake::P{main.x,main.z,main.y,0,id});
+            }
+            p.forks.push_back({main.id,id});
+        }
+        return true;
+    }
+    const bool unlink = e.kind == Event::PathAutoSnap;
+    if (unlink) {
+        if (std::erase_if(p.forks,[&](const auto& l){return l.tip==a.id || l.main==a.id;}) ||
+            std::erase_if(p.pads,[&](const auto& l){return l.tip==a.id;})) return true;
+        if (n < 2) return fail("Point already separate. Use Connect to join it");
+    } else if (!adjacent) return fail("Choose a road leg to split");
+    // Open a loop at the chosen leg. Isolating a point on a loop leaves one chain.
+    size_t cut = std::max(i,j);
+    if (f->closed) {
+        const size_t start = unlink ? i : (std::min(i,j)==0 && cut==n-1 ? 0 : cut);
+        std::rotate(f->pts.begin(),f->pts.begin()+start,f->pts.end());
+        f->closed = false;
+        if (!unlink) return true;
+        cut = 0;
+    }
+    const size_t after = cut + (unlink ? 1 : 0);
+    auto pts = std::move(f->pts);
+    const auto name = f->name;
+    bool first = true;
+    auto part = [&](size_t lo, size_t hi) {
+        if (lo == hi) return;
+        auto& road = first ? *f : p.Create(FirstFreeSlot(p),false);
+        first = false;
+        road.name = name;
+        road.pts.assign(pts.begin()+lo,pts.begin()+hi);
+        if (road.area != a.area) {
+            auto copy = [&](uint32_t u,uint32_t v){
+                auto it = p.widths.find(bank::RoadWidthKey(a.area,u,v));
+                if (it != p.widths.end()) p.widths[bank::RoadWidthKey(road.area,u,v)] = it->second;
+            };
+            copy(0,0);
+            ForLegs(road,copy);
+        }
+        if (ramp::Find(road.pts,a.id)>=0) selected.area = road.area;
+    };
+    part(0,cut);
+    part(after,n);
+    if (unlink) part(cut,after);
+    return true;
+}
+
 inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& selected,
                    const Options& opt, std::string& error) {
     auto fail = [&](const char* message) { error = message; return false; };
     const auto target = At(d, e.stake);
     const int area = e.area >= 0 ? e.area : target.area;
     constexpr auto baked = "Clear the baked pad and bake its source road again";
-    if (e.kind == Event::JoinFork || e.kind == Event::DetachFork) {
+    if (e.kind == Event::PathConnect || e.kind == Event::PathBreak || e.kind == Event::PathAutoSnap ||
+        e.kind == Event::LoopRoad || e.kind == Event::WholeRoadWidth || e.kind == Event::SegmentWidth) {
+        if (!PathEdit(p,e,selected,opt,error)) return false;
+    } else if (e.kind == Event::RoadGrade) {
+        roadtools::Run run;
+        error = roadtools::Plan(d,e.refs,0,e.y,run,true);
+        if (!error.empty()) return false;
+        for (size_t i=1; i<run.heights.size(); ++i) {
+            auto* q = Point(p,run.road->pts[run.first+i].id);
+            if (!q) return fail("Road selection changed");
+            q->y = run.heights[i];
+        }
+        if (!SyncForks(p,e.refs,error)) return false;
+    } else if (e.kind == Event::JoinFork || e.kind == Event::DetachFork) {
         for (auto r : e.refs) if (Index(d,r) == SIZE_MAX) return fail("Fork selection changed");
         if (e.kind == Event::DetachFork) {
             if (e.refs.size() != 1) return fail("Select one linked point");
@@ -134,7 +263,18 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         auto add = [&](double x, double z, double y) {
             stake::P q{x,z,y,0,p.nextId++};
             selected = {area,q.id};
-            if (e.value == "insert" && !f->pad) f->pts.insert(f->pts.begin()+InsertAt(*f,q), q);
+            if (e.value == "insert" && !f->pad) {
+                const size_t at = InsertAt(*f,q);
+                if (at && at < f->pts.size()) {
+                    const auto a = f->pts[at-1].id, b = f->pts[at].id;
+                    auto it = p.widths.find(bank::RoadWidthKey(area,a,b));
+                    if (it != p.widths.end()) {
+                        p.widths[bank::RoadWidthKey(area,a,q.id)] = it->second;
+                        p.widths[bank::RoadWidthKey(area,q.id,b)] = it->second;
+                    }
+                }
+                f->pts.insert(f->pts.begin()+at,q);
+            }
             else f->pts.push_back(q);
         };
         if (e.kind == Event::Add) add(e.x,e.z,e.y);
@@ -208,6 +348,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         if (!SyncForks(p,refs,error)) return false;
         std::erase_if(p.features,[](const auto& f){ return f.pts.empty(); });
     }
+    RetainWidths(p);
     if (opt.bounds) for (auto& f : p.features) for (auto& q : f.pts)
         if (q.x<opt.x0 || q.z<opt.z0 || q.x>opt.x1 || q.z>opt.z1) return fail("Point outside the site");
     return Validate(p,&error);
@@ -261,6 +402,9 @@ struct Editor {
         dst.push_back(std::move(project));
         if (dst.size()>cap) dst.erase(dst.begin(),dst.end()-cap);
         project=std::move(after);
+        // A split, merge or history step can move the same point to another slot.
+        if (next.id) for (const auto& f : project.features)
+            if (ramp::Find(f.pts,next.id) >= 0) { next.area=f.area; break; }
         selected=next;
         return true;
     }

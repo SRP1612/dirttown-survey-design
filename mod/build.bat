@@ -2,9 +2,10 @@
 rem Builds survey_design.dll with MSVC (Visual Studio 2022+, "Desktop development with C++").
 rem   build.bat           build into mod\build\survey_design.dll
 rem   build.bat install   also copy mod.toml + the DLL into the game's mods\survey_design\
+rem   build.bat standalone  build a separate self-contained Windows DLL, never install
 rem   build.bat probe     separate experimental build, never installs
 setlocal enabledelayedexpansion
-set LOADER=%~dp0..\..\DirtTownModLoader-4.0.1
+set LOADER=%~dp0vendor
 set GAME=C:\Program Files (x86)\Steam\steamapps\common\Dirt Town
 call "%LOADER%\tools\vsenv.bat" || exit /b 1
 cd /d "%~dp0"
@@ -34,6 +35,14 @@ if /i "%1"=="probe" (
   set "OUT=build\probe"
   if not exist build\probe mkdir build\probe
   set "PROBE_FLAG=/DSURVEY_DEPTH_PROBE"
+)
+if /i "%1"=="standalone" (
+  if not exist build\standalone mkdir build\standalone
+  python -I standalone\settings.py || exit /b 1
+  ml64 /nologo /c /Fobuild\standalone\events.obj standalone\events.asm || exit /b 1
+  cl %FLAGS% /DSURVEY_STANDALONE /DSURVEY_COMMIT=\"%REV%\" /Ibuild\standalone /W3 /Fobuild\standalone\ src\survey_design.cpp standalone\runtime.cpp standalone\mod_config.cpp standalone\proxy.cpp /LD /Fe:build\standalone\version.dll build\standalone\events.obj build\imgui\imgui.obj build\imgui\imgui_draw.obj build\imgui\imgui_tables.obj build\imgui\imgui_widgets.obj /link /DEF:standalone\version.def user32.lib shell32.lib ole32.lib || exit /b 1
+  echo built build\standalone\version.dll
+  exit /b 0
 )
 cl %FLAGS% %PROBE_FLAG% /DSURVEY_COMMIT=\"%REV%\" /W3 /Fo%OUT%\ src\survey_design.cpp /LD /Fe:%OUT%\survey_design.dll build\imgui\imgui.obj build\imgui\imgui_draw.obj build\imgui\imgui_tables.obj build\imgui\imgui_widgets.obj /link user32.lib shell32.lib ole32.lib
 if errorlevel 1 (echo BUILD FAILED & exit /b 1)

@@ -52,7 +52,7 @@ inline FILE* Open(const std::string& u8, const char* mode) {
 #endif
 }
 
-struct P { double x, z, y; int n = 0; uint32_t id = 0; double r = 0; double b = -1; int idx = -1; double grade = -1, gradeRadius = -1; }; // n: the stick's number as shown (a road: 1..m along the road in link order; a pad: placing order), 0 = none; idx: its index in the game's (or the save's / share file's) area list, -1 = none: the one to edit the game's stick by, never n; r: a share file's bend radius, 0 = the default; b: its bend bank in %, -1 = not set (auto / the default)
+struct P { double x, z, y; int n = 0; uint32_t id = 0; double r = 0; double b = -1; int idx = -1; double grade = -1, gradeRadius = -1, projectedHalf = 0; }; // n: the stick's number as shown (a road: 1..m along the road in link order; a pad: placing order), 0 = none; idx: its index in the game's (or the save's / share file's) area list, -1 = none: the one to edit the game's stick by, never n; r: a share file's bend radius, 0 = the default; b: its bend bank in %, -1 = not set (auto / the default)
 // area: the game's colour 0-7 (live / save sticks). A shaped pad (ShapePad): pts = the hull ring (ring of them) then the
 // sticks inside it, and tri = the triangles over all of them (indices into pts).
 struct Feature {
@@ -801,6 +801,13 @@ template <class G> Fit TerrainFit(const Share& s, const ShareMap& here, G&& grou
     return f;
 }
 
+// Only sampled S&D centrelines carry a local half width. Native marks
+// and the authored project points continue to use the caller's fallback.
+inline double RoadHalf(const P& a, const P& b, double t, double fallback) {
+    return a.projectedHalf > 0 && b.projectedHalf > 0 ?
+        a.projectedHalf + t*(b.projectedHalf-a.projectedHalf) : fallback;
+}
+
 // the design elevation at (x, z): pads first (inside the ring), then the nearest road within roadHalf
 inline bool Elevation(const Design& d, double x, double z, double roadHalf, double* y, std::string* on) {
     for (auto& ft : d.f) {
@@ -816,7 +823,7 @@ inline bool Elevation(const Design& d, double x, double z, double roadHalf, doub
             double vx = b.x - a.x, vz = b.z - a.z, L = vx * vx + vz * vz;
             double t = L > 0 ? std::clamp(((x - a.x) * vx + (z - a.z) * vz) / L, 0.0, 1.0) : 0;
             double dist = std::hypot(x - (a.x + vx * t), z - (a.z + vz * t));
-            if (dist <= best) { best = dist; *y = a.y + (b.y - a.y) * t; *on = ft.name; got = true; }
+            if ((!got || dist <= best) && dist <= RoadHalf(a,b,t,roadHalf)) { best = dist; *y = a.y + (b.y - a.y) * t; *on = ft.name; got = true; }
         }
     }
     return got;

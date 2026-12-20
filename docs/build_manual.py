@@ -151,7 +151,7 @@ def render_markdown(md_text: str) -> tuple[str, list[tuple[int, str, str]]]:
                 suffix += 1
                 slug = f"{base}-{suffix}"
             heading_ids.add(slug)
-            if level in (2, 3):
+            if level in (2, 3, 4):
                 toc.append((level, raw_title, slug))
             cls = ' class="chapter-heading"' if level == 2 else ""
             out.append(f'<h{level} id="{slug}"{cls}>{inline_md(raw_title)}</h{level}>')
@@ -287,7 +287,7 @@ def build_sidebar(toc: list[tuple[int, str, str]]) -> str:
     items = []
     for level, raw_title, slug in toc:
         clean = re.sub(r"`([^`]+)`", r"\1", raw_title)
-        cls = "toc-h2" if level == 2 else "toc-h3"
+        cls = f"toc-h{level}"
         items.append(f'<a class="{cls}" href="#{slug}">{html.escape(clean)}</a>')
     return "\n".join(items)
 
@@ -295,6 +295,8 @@ def build_sidebar(toc: list[tuple[int, str, str]]) -> str:
 def build_html(md_text: str) -> str:
     body_html, toc = render_markdown(md_text)
     sidebar_html = build_sidebar(toc)
+    chapters = "".join(f'<a href="#{slug}">{inline_md(title)}</a>' for level, title, slug in toc if level == 2)
+    body_html = body_html.replace('<h2 ', f'<nav class="print-index"><h2>Chapters</h2>{chapters}</nav><h2 ', 1)
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -324,7 +326,7 @@ def build_html(md_text: str) -> str:
   }}
 
   * {{ box-sizing: border-box; }}
-  html {{ scroll-behavior: smooth; }}
+  html {{ scroll-padding-top: 12px; }}
   body {{
     margin: 0;
     font-family: var(--font-sans);
@@ -428,6 +430,7 @@ def build_html(md_text: str) -> str:
     color: #c9bbaa;
     padding: 3.5px 10px 3.5px 22px;
   }}
+  .toc-h4 {{ font-size: 12px; padding: 5px 14px 5px 34px; color: var(--ink-light); }}
   .toc-nav a:hover {{
     background: var(--bg-sidebar-hover);
     color: #fff;
@@ -713,7 +716,7 @@ def build_html(md_text: str) -> str:
 
   /* Lightbox */
   .lightbox {{
-    display: none;
+    max-width: none; max-height: none; width: 100%; height: 100%; border: 0;
     position: fixed;
     inset: 0;
     background: rgba(15, 23, 42, 0.92);
@@ -724,10 +727,13 @@ def build_html(md_text: str) -> str:
     padding: 24px;
     cursor: zoom-out;
   }}
-  .lightbox.open {{ display: flex; }}
+  .lightbox[open] {{ display: flex; }}
+  .lightbox button {{ color: white; background: transparent; border: 1px solid var(--ink-light);
+    border-radius: 4px; font: inherit; padding: 6px 12px; cursor: pointer; margin-bottom: 12px; }}
+  html:has(.lightbox[open]) {{ overflow: hidden; }}
   .lightbox img {{
     max-width: 94vw;
-    max-height: 84vh;
+    max-height: 72dvh; min-height: 0; object-fit: contain;
     border: 2px solid #5b5248;
     border-radius: 4px;
   }}
@@ -753,15 +759,31 @@ def build_html(md_text: str) -> str:
 
   }}
 
+  .print-index {{ display: none; }}
   /* Print / PDF */
   @media print {{
     @page {{ size: letter; margin: 0.6in 0.55in; }}
     body {{ background: #fff; font-size: 11pt; line-height: 1.48; }}
     .sidebar, .lightbox, .guide-links {{ display: none !important; }}
     .main {{ margin: 0; padding: 0; }}
+    .layout {{ display: block; }}
+    .print-index {{ display: block; break-before: page; }}
+    .print-index a {{ display: block; border-bottom: 1px solid var(--border); padding: 7px 0; }}
+    .print-index h2 {{ color: var(--accent-dark); }}
+    .table-wrap {{ overflow: visible; }}
+    thead th {{ white-space: normal; }}
+    thead th, tbody td {{ padding: 5px 7px; }}
+    table {{ font-size: 12px; }}
+    @page {{ @bottom-center {{ content: "Survey and Design  ·  {MOD_VERSION}     /     " counter(page); font: 9pt Arial; color: #5b5248; }} }}
     .paper {{ max-width: none; border: none; box-shadow: none; border-radius: 0; }}
     .cover {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; padding: 24px 28px; }}
     .content {{ padding: 18px 4px; }}
+    /* The chapter already starts a page; a preceding rule can orphan itself. */
+    hr.section-rule:has(+ h2.chapter-heading) {{ display: none; }}
+    /* Image lightbox links have no PDF purpose and otherwise embed local paths. */
+    .cad-figure a.fig-link {{ display: contents; }}
+    /* A PDF cannot scroll horizontally to reveal the ends of long commands. */
+    pre {{ white-space: pre-wrap; overflow-wrap: anywhere; }}
     h2.chapter-heading {{
       page-break-before: always;
       break-before: page;
@@ -769,10 +791,7 @@ def build_html(md_text: str) -> str:
       print-color-adjust: exact;
       margin-top: 0;
     }}
-    h2.chapter-heading:first-of-type {{
-      page-break-before: auto;
-      break-before: auto;
-    }}
+
     h2, h3, h4 {{ page-break-after: avoid; break-after: avoid; }}
     .cad-figure, .callout, .code-wrap, tr {{ page-break-inside: avoid; break-inside: avoid; }}
     .cad-figure img {{ max-height: 4.6in; width: auto; }}
@@ -802,7 +821,7 @@ def build_html(md_text: str) -> str:
   <main class="main">
     <article class="paper">
       <header class="cover">
-        <div class="cover-eyebrow">Surveying, Grade Control &amp; Civil 3D Round-Trip</div>
+        <div class="cover-eyebrow">Dirt Town &nbsp; / &nbsp; Player guide</div>
         <h1>Survey and Design — Guide</h1>
         <p class="cover-sub">
           Start with a level pad, lay out a haul road and use the survey slip to check your grade as you dig.
@@ -810,13 +829,16 @@ def build_html(md_text: str) -> str:
         <nav class="guide-links" aria-label="Start here">
           <a href="#1-installation--first-launch">Install</a>
           <a href="#2-quick-start-your-first-level-pad-in-5-minutes">Your first pad</a>
-          <a href="#draw-a-road-and-control-its-grade">Draw a road</a>
+          <a href="#choose-a-design-source">Compare layouts</a>
+          <a href="#plan-a-solo-road-and-yard-in-sd-points">Solo road and yard</a>
+          <a href="#upgrade-from-0933">Upgrade</a>
+          <a href="#recover-a-project">Recovery</a>
           <a href="#remaining-work-and-grade-completion">Check progress</a>
         </nav>
         <div class="spec-strip">
           <div class="spec-cell"><span>Mod Version</span><strong>{MOD_VERSION}</strong></div>
           <div class="spec-cell"><span>Game Build</span><strong>Dirt Town 0.2.0 (25c710534b58)</strong></div>
-          <div class="spec-cell"><span>Mod Loader</span><strong>Dirt Town Mod Loader 4.0.5</strong></div>
+          <div class="spec-cell"><span>Mod Loader target</span><strong>4.0.5 · Preview played on 4.0.6</strong></div>
         </div>
       </header>
       <div class="content">
@@ -826,15 +848,15 @@ def build_html(md_text: str) -> str:
   </main>
 </div>
 
-<div class="lightbox" id="lightbox" onclick="this.classList.remove('open')">
-  <img id="lbImg" src="" alt="">
+<dialog class="lightbox" id="lightbox" aria-label="Guide illustration" aria-describedby="lbCap">
+  <button autofocus type="button">Close picture</button>
+  <img id="lbImg" alt="">
   <div class="lightbox-cap" id="lbCap"></div>
-</div>
+</dialog>
 
 <script>
-  document.addEventListener('keydown', function (e) {{
-    if (e.key === 'Escape') document.getElementById('lightbox').classList.remove('open');
-  }});
+  const lightbox = document.getElementById('lightbox');
+  lightbox.addEventListener('click', () => lightbox.close());
   document.getElementById('tocFilter').addEventListener('input', function (e) {{
     var q = e.target.value.trim().toLowerCase();
     document.querySelectorAll('#tocNav a').forEach(function (a) {{
@@ -843,10 +865,11 @@ def build_html(md_text: str) -> str:
   }});
   document.querySelectorAll('.fig-link').forEach(function (el) {{
     el.addEventListener('click', function (e) {{
+      if (!lightbox.showModal || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       document.getElementById('lbImg').src = el.getAttribute('href');
       document.getElementById('lbCap').textContent = 'FIG. ' + el.dataset.fig.padStart(2, '0') + ' — ' + el.dataset.caption;
-      document.getElementById('lightbox').classList.add('open');
+      lightbox.showModal();
     }});
   }});
 </script>

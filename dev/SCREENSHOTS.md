@@ -20,12 +20,65 @@ These are candidates for [the website](../docs/index.html), the [guide](../docs/
 | Website Sharing, guide import preview | Pass 4, #162, #190, #194 and 09:38–09:40 | Show disabled sharing in S&D and the two-stick Game stakes preview. Remove identifying filenames and paths before use. |
 | Website Road design, guide banking | Pass 3, #234 and #239 | Pair the 84% and 100% diagrams with their 40° and 45° labels. Retake the obscured world ribbon. |
 
+### Flower Hill preview media in use
+
+The website's Junctions section uses `sd_t_junction.jpg` from [Pass 3](PASS3_2026-12-19.md), session `134421945805081202_32832`, #183 (build `3ed2d55`). Source `mark_74343324-20261219-170748_t33297/shot_ui.jpg`, crop 1696 × 1072 at (464, 200). R02 is selected before fitting. Use #215 for the fitted T fork.
+
+The two 1900 × 1068 stills are the website's layout switcher. `sd_source_stakes.jpg` opens the printable guide. `sd_source_points.jpg` illustrates the solo walkthrough and serves as the poster for `docs/media/solo-layouts.mp4` (1440 × 810, silent, 8.83 seconds). The clip is a source switch on foot. Keep the tracking, road construction and earthwork demonstrations separate. Confirm the stills and clip against the final controls before sign-off. Retain the earlier-build labels on the other gallery examples until replacements are reviewed.
+
+### Search existing captures before recording
+
+1. Pick a gap below. Write down the visible proof, such as a selected branch, the road profile or the width of one leg. Search for distinctive labels and values. Toolbar buttons alone can appear even when the feature is off.
+2. Run `uv run dev/media_search.py --videos "$env:USERPROFILE/Videos/Bandicam"` from the checkout root. Open `surveys/evidence/media-search/index.html` locally. The page combines cached F8 reports by dump name and reads text from saved video frames using Windows OCR. For new dumps, first run `python -I dev/evidence.py` to refresh the local F8 cache. The index, frames, OCR and recording links stay private.
+3. Try `R02 7.68`, `detach pad`, `new legs` or `midpoint`. Check F8 and Video separately. A Near link estimates playback from the dump time and recording filename, starting two seconds early. Confirm the action visually. If the clocks overlap or there is no matching recording, the F8 result has no video link.
+4. For footage between captures, skim contact sheets and extract a few promising times at full size. In PowerShell, set `$clip` to the recording's full path and use the following commands. Change the sample times for each recording.
+
+   ```powershell
+   $name = [IO.Path]::GetFileNameWithoutExtension($clip)
+   uv run dev/video_frames.py sheets $clip "surveys/evidence/sheets/$name" --every 5
+   uv run dev/video_frames.py frames $clip "surveys/evidence/video-stills/$name" 6:19 6:26 6:45
+   uv run dev/media_search.py --videos (Split-Path $clip)
+   ```
+
+   For older `SESSION/vSECONDS.png` stills, the optional private `surveys/evidence/video-stills/sources.json` maps session IDs to recording names without the extension. Confirm each name against the original extraction notes.
+5. Compare the best two or three originals at the intended display size. Check the build, labels, grade and selection. Exclude debug banners and personal details. Record the source, time or tick, crop and destination here. Request a retake only for missing or outdated views. A search hit never counts as test sign-off.
+
+### 20 December 2026 archive review
+
+The local review covers 61 Bandicam originals (3 h 25 min 43 s), 4,772 keyframes, 38 additional samples in longer gaps and 2,141 distinct F8 captures. Search now includes 204 full-size video stills. Sampling can miss brief menus. The private shortlist and recording sheets are in `surveys/evidence/visual-review/index.html`. They contain desktop footage and must stay local. This review updates illustrations only.
+
+All crops are from Dirt Town public build `25c710534b58`. Coordinates are width × height at (left, top) in the 2560 × 1440 source. The following rows supersede older records for the same filenames. Recording times are elapsed, including the fractional second where given.
+
+| Source | Session and mod commit | Recording or F8 |
+|---|---|---|
+| B / C | `134422076766852681_61816` · `64ab824` | Dec 19, B `20-36-14-465`, C `20-40-28-722`. Game stakes. Check #82 and #117. |
+| Pass 4 | `134421974194222775_41904` · `f697e43` | Dec 19, `17-44-04-733`, [midpoint retest](PASS4_2026-12-19.md). |
+| j6 | `134422224322366331_1128` · `b9f2bd7` | Dec 20, #143 `004506_t203107` after the 8.5 m fit at #133. |
+| j8 | `134422295851255829_42948` · `fc08cb8` | Dec 20, #52 `024123_t534156` confirms Connect. #47 still has the tool armed. |
+| D / E | `134422401748624764_63804` · `a5f1180` | Dec 20, D `05-43-55-175`, E `05-46-08-993`, #167 `054710_t34739`. |
+
+| File in docs/images | Source and crop | Placement and selection |
+|---|---|---|
+| first_pad_edit.jpg | C 00:59 · 2000 × 848 at (548, 168) | Website First pad and guide §2. B4 selected, 7.58 − 3.73 = 3.85 m fill. |
+| pad_two_corners.jpg | C 00:53 · 1712 × 840 at (8, 72) | Guide §5. Pad Rot 90°, 30 × 12 m. Compare 00:26 at 0°. |
+| road_leg_width.jpg | B 03:11 · 1344 × 944 at (1208, 228) | Website Road design and guide §5. R3 towards R2 is 8 m, towards R4 is 5 m. Compare 02:39 and j6 #923. |
+| road_branch_menu.jpg | B 03:53 · 880 × 406 at (760, 800) | Guide §5. Red segment menu with same-colour and new-colour choices. |
+| road_connect.jpg | j8 #52 · 1424 × 602 at (302, 604) | Website Road design and guide §5. B2.1 joins B2 in blue. Separate example from the red menu. |
+| sd_midpoint.jpg | Pass 4 03:25 · 832 × 194 at (1040, 548) | Guide §3. R01 midpoint at 7.56 m. #64 and #69 verify the insertion. |
+| sd_join_pad.jpg | j6 #143 · 2544 × 1120 at (8, 166) | Website gallery and guide §3. Profile above both P02 approaches, with R01 selected. |
+| sd_key_card.jpg | D 01:37 · 1126 × 510 at (374, 90) | Website Upgrade and guide §10.2. Three columns, 3-button preset. Excludes the earlier footer. |
+| map_toolbar.jpg | #167 · 2544 × 164 at (8, 1198) | Guide §5. Unobstructed lower controls. #162 has a tooltip. |
+| radial_menu.jpg | E 00:12 · 880 × 704 at (840, 480) | Website On foot and guide §3. R01 point 2 Move preview, 13.02 m. No claim about committing the move. |
+
+The [Pass 3](PASS3_2026-12-19.md) T junction also appears in guide §3. Keep the existing material for world depth, quantities, pad selection, banking and sharing. The recent alternatives either show a different task, lack complete coverage or include identifying file details. The existing solo layout movie has a printable still. The remaining gallery and cab material still needs its older-build labels.
+
 ### Shots still needed
 
 - **Hero and social preview.** A player should frame the full blade on a clear road, with S&D tracking ON and game hold off. Take a second clean view for the website preview and Nexus header. Check the crops at 1920 × 1080, 1200 × 630 and 1300 × 372.
-- **Controls and upgrade.** Show the current key card, the bottom toolbar and a two-corner Game stakes pad. Match the corner heights and subtraction to the new picture. The earlier P01 setup uses S&D points.
+- **Controls and upgrade.** Recheck the final mouse preset, key card, source switch and enabled toolbar controls against the shipping build. The illustrated 3-button preset is one configuration.
 - **On foot.** With a physical mouse, record a single wheel step on a highlighted wedge, then release. Show the final value holding steady.
-- **Game stakes roads.** Capture Manual path and Connect, then the 8 m road with one 5 m leg. Keep Varies, New legs and the taper readable.
+- **Game stakes roads.** The stills cover Connect and mixed widths. For motion, show the same links surviving a drag with [M] visible. Use B 02:37–03:10 for the width change.
+- **Sharing and driving.** Retake the import preview with neutral file names if needed. In [Pass 2](PASS2_2026-12-19.md), 24:50 shows ON and GAME HOLD OFF before the pause regression. D 01:45 shows OFF and #92 shows an unsupported machine. None establishes current tracking behavior.
 - **Final review.** Check every gallery caption, control name, image description and link. Pair each online clip with a printable still. Record the source, final filename, crop and destination in this list and update [the image records](release_gate.toml). Replace the older-build notice once all illustrations match. Review HTML and packaged PDF before sign-off.
 
 ### Capture checklist by case

@@ -98,6 +98,7 @@ public:
                     const stake::P& nx = pts[(i + 1) % pts.size()];
                     if (!Finite(pts[i]) || !Finite(nx)) continue;
                     Prim pm{false, int(fi), i, pts[i].x, pts[i].z, pts[i].x, pts[i].z};
+                    pm.half = std::max(pts[i].projectedHalf,nx.projectedHalf);
                     pm.Grow(nx);
                     prim_.push_back(pm);
                 }
@@ -128,7 +129,7 @@ public:
         row.ids.clear();
         for (int id : all_) {
             const auto& pm = prim_[id];
-            const double margin = Margin(pm.pad);
+            const double margin = Margin(pm.pad,pm.half);
             if (z >= pm.z0 - margin && z <= pm.z1 + margin) row.ids.push_back(id);
         }
     }
@@ -136,7 +137,7 @@ public:
         row.nearby.clear();
         for (int id : row.ids) {
             const auto& pm = prim_[id];
-            const double margin = Margin(pm.pad);
+            const double margin = Margin(pm.pad,pm.half);
             if (x >= pm.x0 - margin && x <= pm.x1 + margin) row.nearby.push_back(id);
         }
         return Sample(x, row.z, ground, h, row.nearby);
@@ -144,8 +145,8 @@ public:
 
 private:
     // Include PadTop's bounding-box tolerance and round outward at shoulder ties.
-    double Margin(bool pad) const {
-        return (Slopes() ? p_.maxReach : 0) + (pad ? 0.01 : p_.roadHalf) + 1e-8;
+    double Margin(bool pad, double half) const {
+        return (Slopes() ? p_.maxReach : 0) + (pad ? 0.01 : half > 0 ? half : p_.roadHalf) + 1e-8;
     }
     bool Sample(double x, double z, const Ground& ground, Hit* h, const std::vector<int>& ids) const {
         *h = Hit();
@@ -163,6 +164,7 @@ private:
     struct Prim {
         bool pad; int feature; size_t seg;              // seg: a road's segment pts[seg]..pts[seg + 1]
         double x0, z0, x1, z1;                          // bounding box
+        double half = 0;
         void Grow(const stake::P& q) { x0 = std::min(x0, q.x); z0 = std::min(z0, q.z); x1 = std::max(x1, q.x); z1 = std::max(z1, q.z); }
     };
     struct Edge { int feature = -1; double d = 0, y = 0, x = 0, z = 0; };   // the nearest edge point, d metres away
@@ -204,7 +206,7 @@ private:
             if (pm.pad) continue;
             const stake::P &a = f_[pm.feature].pts[pm.seg], &b = f_[pm.feature].pts[(pm.seg + 1) % f_[pm.feature].pts.size()];
             double t, dist = Near(a, b, x, z, &t);
-            if (dist <= best) { best = dist; *feature = pm.feature; *y = a.y + (b.y - a.y) * t; got = true; }
+            if ((!got || dist <= best) && dist <= stake::RoadHalf(a,b,t,p_.roadHalf)) { best = dist; *feature = pm.feature; *y = a.y + (b.y - a.y) * t; got = true; }
         }
         if (got) Refine(*feature, x, z, y);
         return got;
@@ -231,10 +233,10 @@ private:
                 }
             } else {
                 const stake::P &a = pts[pm.seg], &b = pts[(pm.seg + 1) % pts.size()];
-                double t, dist = Near(a, b, x, z, &t), d = dist - p_.roadHalf;
+                double t, dist = Near(a, b, x, z, &t), half = stake::RoadHalf(a,b,t,p_.roadHalf), d = dist - half;
                 if (d >= 0 && (got ? d < best : d <= best)) {
                     best = d; got = true;
-                    double cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t, s = dist > 0 ? p_.roadHalf / dist : 0;
+                    double cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t, s = dist > 0 ? half / dist : 0;
                     *e = {pm.feature, d, a.y + (b.y - a.y) * t, cx + (x - cx) * s, cz + (z - cz) * s};
                 }
             }
@@ -279,7 +281,7 @@ public:
         size_t refs = 0;
         for (size_t k = 0; k < s_.prim_.size(); k++) {
             const auto& pm = s_.prim_[k];
-            const double grow = reach + (pm.pad ? 0 : p.roadHalf);
+            const double grow = reach + (pm.pad ? 0 : pm.half > 0 ? pm.half : p.roadHalf);
             const double x0 = std::floor((pm.x0 - grow) / tm), x1 = std::floor((pm.x1 + grow) / tm);
             const double z0 = std::floor((pm.z0 - grow) / tm), z1 = std::floor((pm.z1 + grow) / tm);
             if (!(std::fabs(x0) < 1e6 && std::fabs(x1) < 1e6 && std::fabs(z0) < 1e6 && std::fabs(z1) < 1e6) ||

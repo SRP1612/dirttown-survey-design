@@ -1,25 +1,30 @@
 [size=5][b]Survey & Design[/b][/size]
-[b]Every building site needs STD.[/b] Survey. Terrain. Design.
+[b]Draw the haul road before you cut into the hill.[/b]
 
-Plan a driveway, a building pad or an entire haul road on Dirt Town's live topographic map. Check how much dirt you'll need to move, then follow your design from the cab with live cut and fill readings.
+Draw a driveway, building pad or haul road on Dirt Town's live contour map. Check the grade and bank through a turn, see where to cut or fill from the cab and measure how much dirt is left after each pass. Keep your wooden Game stakes layout and draw a second layout in S&D points. With the map closed in solo play, Ctrl+F6 switches between them during play.
 
 [url=https://srp1612.github.io/dirttown-survey-design/]Website & Screenshots[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html]Illustrated User Guide[/url]  |  [url=https://github.com/SRP1612/dirttown-survey-design]GitHub[/url]  |  [url=https://discord.gg/euJyEn5FG]Discord[/url]
 
+[url=https://srp1612.github.io/dirttown-survey-design/#project]Watch the 9-second Flower Hill demo[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#choose-a-design-source]Compare Game stakes and S&D points[/url]
+
 [size=4][b]Choose your download[/b][/size]
 [list]
-[*][b]Public[/b] — Dirt Town {{game_version}} build [b]{{game_build}}[/b]. Use the main file [b]survey_design-{{version}}.zip[/b] with Mod Loader {{loader}} recommended (4.0.1 minimum).[/*]
-[*][b]staging3[/b] — build [b]6b14b4017d86[/b]. Choose the separate [b]survey_design-0.9.3.3-staging3.zip[/b] under Optional Files. It requires Mod Loader [b]4.0.6[/b]. Use the guide included in that ZIP for its controls.[/*]
-[*][b]Civil 3D tools[/b] — optional Python 3.8+ scripts for surveys, design checks and save editing. You can draw, grade and share designs with the main file alone.[/*]
+[*][b]Public build {{game_build}}[/b] (Dirt Town {{game_version}}). Use the main file [b]survey_design-{{version}}.zip[/b]. Mod Loader {{loader}} is the release target. Packaged preview gameplay was tested on Loader 4.0.6.[/*]
+[*][b]December 17, 2026 staging3[/b] (Steam [b]27489676[/b], game [b]6b14b4017d86[/b]). Use [b]survey_design-0.9.3.3-staging3.zip[/b] under Optional Files with Mod Loader [b]4.0.6[/b]. Follow its included guide. Independent S&D blade tracking in 1.0 requires the public build.[/*]
+[*][b]December 19, 2026 staging3 is unsupported[/b] (Steam [b]27535554[/b], game [b]8bc760ee0dcf[/b]). Loader 4.0.6 skips native plugins on this build.[/*]
+[*][b]Civil 3D tools[/b] are optional Python 3.8+ scripts for surveys, design checks and save editing. You can draw, grade and share designs with the main file alone.[/*]
 [/list]
+Check the game ID and Steam build near the top of [b]mods\modloader.log[/b] after launch.
 
 [size=4][b]What's new in {{version}}[/b][/size]
 [list]
-[*][b]Plan without planting stakes.[/b] In solo play, close the map and press Ctrl+F6 to switch to S&D points. Draw a road, branch it or join it to a pad. Press Ctrl+F6 again to return to your game stakes.[/*]
-[*][b]Keep a switchback in order.[/b] In Game stakes, select a road stick and turn on Manual path before dragging it. Use Connect to join a branch end to a stick on the main road in the same colour.[/*]
-[*][b]Set the width of the approach.[/b] In Game stakes, open Properties,, set the whole road to 8 m and use WIDTH TO # to narrow one leg to 5 m. The next extension still gets 8 m.[/*]
+[*][b]Keep both layouts.[/b] Game stakes uses the wooden stakes in your game save. S&D points has its own roads, pads, forks and undo history. In solo play, close the map and press [b]Ctrl+F6[/b] or choose a source on the survey slip. The save remembers your choice. If you configured a read-only design file, the left-hand source returns to that file.[/*]
+[*][b]Fit a road to a pad.[/b] With Road curves enabled in S&D points, end an open road on or inside the pad. Select the endpoint and use [b]Edit > More > Join pad[/b]. One click on [b]+5 m[/b] or [b]−5 m[/b] changes the approach length. Use Auto to refit it or Detach pad to restore the original road grades. Check [b]Profile[/b] and the cut/fill layer as the approach changes.[/*]
+[*][b]Keep a switchback in order.[/b] In Game stakes, use Manual path and Connect to set the links in the S&D map and world overlay. Dirt Town's grade grid and Hold Grade use the game's road order.[/*]
+[*][b]Set the width of the approach.[/b] In Game stakes, open Properties, set the whole road to 8 m and use WIDTH TO # to narrow one leg to 5 m. The next extension still gets 8 m.[/*]
 [*][b]Line up a yard.[/b] Rotate a two-corner pad, type an exact height in Properties and use Level below the map. Check the stick count by colour.[/*]
-[*][b]Smooth a crest on foot.[/b] Adjust Grade break from the radial menu. The length stops where the adjoining road runs out of room.[/*]
-[*][b]Check your controls.[/b] Ctrl+K opens the key card. Ctrl+T toggles S&D Contour Tracking. Older settings may retain Numpad . and Numpad +.[/*]
+[*][b]Read the bank and grade.[/b] Select a bend to see its cross-slope and angle in Properties. Bank 84% is about 40°. Open [b]Layers > Bank Diagram[/b] to see how the bank develops through the turn. In the on-foot radial menu, [b]Grade break[/b] adjusts the transition at a crest or dip within the available road length.[/*]
+[*][b]Check your controls.[/b] [b]Ctrl+K[/b] opens the key card. [b]Ctrl+M[/b] opens the map, where [b]F1[/b] or [b]KEYS[/b] lists map controls. Existing INI settings can keep Numpad . for the key card or Numpad + for [b]follow curves[/b]. That action now toggles experimental S&D tracking and defaults to [b]Ctrl+T[/b].[/*]
 [/list]
 
 [size=4][b]Install or upgrade[/b][/size]
@@ -27,13 +32,19 @@ Plan a driveway, a building pad or an entire haul road on Dirt Town's live topog
 [*]Close Dirt Town. Back up your save, old mod, [b]mod_configs\survey_design.ini[/b] and [b]mod_configs\survey_design\[/b], including any custom output folder.[/*]
 [*]Install [url=https://www.nexusmods.com/dirttown/mods/87]Dirt Town Mod Loader[/url] for your branch. Put the matching mod ZIP directly in the game's [b]mods[/b] folder. Replace the old ZIP and keep one installed copy.[/*]
 [*]For a folder install, extract into the main game directory. From 0.8.0 or earlier, extract over the old folder so the first launch can move your files.[/*]
-[*]Load a site and press Ctrl+M. Choose KEYS to check your bindings. If upgrading, try a copy of your site first. [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#upgrade-from-0933]Upgrade and rollback instructions[/url].[/*]
+[*]If upgrading, open a copy of a familiar site first and compare both layouts. Close Dirt Town before rolling back and restore the old mod, INI, matching game save and output folder together. Keep any newer work separately. Restoring only an older game save keeps the current S&D project for that slot. Editing a bend in 0.9.3.3 can drop saved banks above 30% and custom road widths. [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#upgrade-from-0933]Upgrade and rollback instructions[/url][/*]
 [/list]
 
+Use a fresh name for [b]Save As[/b] so the project and source choice can follow the new slot. S&D protects the original files and any existing destination project or source choice. Dirt Town handles any overwrite of the game save itself. If the slip shows [b]Draft[/b] or [b]Session only[/b], use a fresh name. Give Save As a few seconds and check for [b]Saved project[/b] and the destination's [b]_points.sdpoints[/b] file before editing again or leaving. [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#independent-sd-elements-solo-preview]How projects save[/url]
+
+If an edit reports a changed or unreadable project, back up the site folder and check the file before reopening the site. [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#recover-a-project]Recover a project[/url]
+
 [size=4][b]Your first level pad[/b][/size]
-Turn on Num Lock for keypad edits. Open the map with [b]Ctrl+M[/b] and choose [b]Edit > Draw > New pad[/b]. Pick an empty colour, choose [b]2 corners[/b] and set Height to [b]Level[/b]. Click where the ground is at the height you want. Move diagonally and click the opposite corner. All four sticks now have the same target height.
+In [b]Game stakes[/b], turn on Num Lock for keypad edits. Open the map with [b]Ctrl+M[/b] and choose [b]Edit > Draw > New pad[/b]. Pick an empty colour, choose [b]2 corners[/b] and set Height to [b]Level[/b]. Click where the ground is at the height you want. Move diagonally and click the opposite corner. All four sticks now have the same target height.
 
 Close the map and walk onto the pad. [b]Ctrl+O[/b] shows the outline and [b]Ctrl+U[/b] shows the slip. Read HERE to see how much to cut or fill under your feet. Press [b]Ctrl+B[/b] for quantities across the design.
+
+Try the same job in a separate solo project. An empty S&D layout is normal until your first edit. Check the highlighted source before clearing stakes or confirming a replacement import. [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#plan-a-solo-road-and-yard-in-sd-points]Plan a solo road and yard[/url]
 
 [size=4][b]Plan the site[/b][/size]
 Draw roads and pads directly on the map. Snap to endpoints, midpoints, edges, centrelines and existing sticks. With the map focused, Tab toggles FOCUS. While drawing, Tab cycles nearby snap targets instead. Hold Alt to place freely.
@@ -41,23 +52,23 @@ Draw roads and pads directly on the map. Snap to endpoints, midpoints, edges, ce
 Use Ctrl+click to select several sticks or Shift+drag on empty map space to draw a selection box. Move, level or adjust the group together. In Edit, pick a colour under Add to. With Place stick active, left-click open ground to plant a stick. Right-click or press Ctrl+D to stop placing. Lock a colour from the legend to protect finished work.
 
 [size=4][b]Edit sticks on foot[/b][/size]
-Put away the game's Grade Sticks. Tap V to select a gold target or hold V to open the radial menu. By default the middle mouse button also works. Hover Height, Radius, Bank or Grade break and scroll one step at a time. Release to finish. Hover Move to preview the new links before releasing. Return to the centre from a wedge to cancel.
+Equipped Grade Sticks operate the game's wooden stakes in both design sources. Stow the tool to use the mod's radial and on-foot editing keys. Tap R to select a gold target or hold R to open the radial menu. By default the middle mouse button also works. Hover Height, Radius, Bank or Grade break and scroll one step at a time. Release to finish. Hover Move to preview the new links before releasing. Return to the centre from a wedge to cancel.
 
 [size=4][b]Design roads and banked turns[/b][/size]
-Create parallel roads with offsets, adjust individual curve radii and transition smoothly into banked turns. Select a bend and enter 0 to 100 in Bank (up to 45 degrees) to set banking manually or let the mod calculate it from your design speed. Use Ctrl+Shift+click to mark ramp endpoints.
+In Game stakes, create parallel roads with offsets and use Ctrl+Shift+click to mark ramp endpoints. Adjust individual curve radii and transition into banked turns. Select a bend and enter 0 to 100 in Bank (up to 45 degrees) to set banking manually or let the mod calculate it from your design speed.
 
 Compare original ground, current ground and design elevations in PROFILE. Run CHECK DESIGN before digging. Place sticks along curves or convert a banked road into ordinary grade sticks.
 
 [size=4][b]Survey and grade from the cab[/b][/size]
-Use the game's Hold Grade for game stakes. Experimental S&D tracking works in solo play on public build 25c710534b58 with the stock dozer or supported D11. Select an S&D road and stop with the full blade on it. Release game Hold Grade and press [b]Ctrl+T[/b]. The blade can move immediately.
+Use Dirt Town's own Hold Grade, colour selector and grade offset for game stakes. To try experimental S&D tracking, use the stock dozer or supported D11 in solo play on the public build above. Enable [b]Road curves[/b] and [b]S&D tracking[/b] in Roads & Banking. The map’s Tracking button also starts or stops the controller. The old INI setting [b]blades follow curves[/b] controls S&D tracking. Select an S&D road and stop with the full blade on it. Release game Hold Grade and press [b]Ctrl+T[/b]. The blade can move immediately.
 
-Look for ON and GAME HOLD OFF. TIP OUT means a blade tip has lost coverage. OFF PLANE warns that the blade is outside tolerance. Press Ctrl+T again to stop. Manual control, the Esc menu or game Hold Grade stops S&D tracking. Check that tracking is off before rearming.
+Look for [b]ON[/b] and [b]GAME HOLD OFF[/b]. [b]TIP OUT[/b] means a blade tip has lost coverage. [b]OFF PLANE[/b] warns that the blade is outside tolerance. Stop with Ctrl+T before pausing, moving to another road or leaving the seat. Manual blade input, float, the Esc menu and game Hold Grade are designed to release the experimental controller. Check for [b]OFF[/b] before rearming. [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#74-sd-contour-tracking-ctrlt]Tracking controls and limits[/url]
 
 [size=4][b]Track earthworks[/b][/size]
-With quantities on, press Ctrl+Shift+B to switch between the summary and detailed slip. The mod captures the original ground on your first visit. Compare the original quantities with the work remaining, check the net surplus or shortage in cubic metres or cubic yards, and adjust the grade tolerance for your project.
+Press [b]Ctrl+B[/b] to measure cut and fill left. With quantities on, press [b]Ctrl+Shift+B[/b] to see original cut, fill and net balance as well. The mod captures original ground on the first visit. Compare the original quantities with the work remaining in cubic metres or cubic yards, and adjust the grade tolerance for your project.
 
 [size=4][b]Share designs and work together[/b][/size]
-Sharing is disabled in S&D points. In Game stakes, press [b]Ctrl+E[/b] to export roads, manual connections, pads, curves, banking, grade overrides and pad trim settings in a [b].dtdesign[/b] file. Send custom widths separately. Use File > Import to preview the design. Check terrain compatibility before importing. Import keeps your local trim settings unless you choose to apply the shared settings to all pads. Multiplayer hosts can assign editing permissions by stick colour.
+In Game stakes, press [b]Ctrl+E[/b] to export roads, manual connections, pads, curves, banking, grade overrides and pad trim settings in a [b].dtdesign[/b] file. Send custom widths separately. Use File > Import to preview and check terrain compatibility before planting. Import keeps your local trim settings unless you choose to apply the shared settings to all pads. The experimental co-op owners panel lets hosts assign editing permissions by stick colour. Independent S&D projects are solo and stay in their own project files.
 
 [size=4][b]Civil 3D and external tools[/b][/size]
 Export LandXML surfaces and designs, Esri ASCII DEMs and PNEZD survey files. Import Civil 3D feature lines and check designs before placement. Civil 3D and the standalone Python utilities are optional.
@@ -65,10 +76,10 @@ Export LandXML surfaces and designs, Esri ASCII DEMs and PNEZD survey files. Imp
 [size=4][b]Experimental features and known limitations[/b][/size]
 Back up your save before trying experimental features. Closed-loop roads, banked curves, grade smoothing, independent projects and tracking, bank conversion and multiplayer permissions are still being tested. Automatic banking and vehicle speed estimates are approximate. Compatibility with other grading mods is still being evaluated.
 
-[b]Ctrl+Z[/b] undoes stick edits, including bend radius, banking, grade overrides and loop changes. Press [b]Ctrl+Y[/b] to redo.
+[b]Ctrl+Z[/b] undoes stick edits, including bend radius, banking, grade overrides and loop changes. Press [b]Ctrl+Y[/b] to redo. Each source has its own history. If the game removed a stake, [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#when-undo-skips-a-stake]check the result of a partial undo[/url] before pressing the key again.
 
 [size=4][b]Feedback and bug reports[/b][/size]
-Join the [url=https://discord.gg/euJyEn5FG]Survey & Design Discord server[/url] for help, design sharing, and feedback, or open an issue on GitHub. Please include your game build and mod version, what you did, what you expected and what happened. Attach [b]mods\modloader.log[/b] if available. For a diagnostic dump, press [b]F8[/b] when the issue occurs, then choose [b]OPEN DUMPS FOLDER[/b] from the Escape menu and attach the newest ZIP.
+Join the [url=https://discord.gg/euJyEn5FG]Survey & Design Discord server[/url] for help, design sharing and feedback, or [url=https://github.com/SRP1612/dirttown-survey-design/issues]open a GitHub issue[/url]. Include your game build and mod version, what you did, what you expected and what happened. Check [b]mods\modloader.log[/b] for the build. Press [b]F8[/b] when the issue occurs and choose [b]OPEN DUMPS FOLDER[/b] from the Escape menu to find the diagnostic ZIP. Check logs and dumps for private details before sharing them.
 
 [size=4][b]Credits and source code[/b][/size]
 Created by Stickypow. Built with [url=https://github.com/veilednet/DirtTownModLoader]Dirt Town Mod Loader[/url] by veilednet. Survey & Design is [url=https://github.com/SRP1612/dirttown-survey-design]open source[/url] under the MIT licence.

@@ -4,6 +4,7 @@
 #pragma once
 #include "stakeout.h"
 #include "bank.h"
+#include "settings_spec.h"
 #include "road_strip.h"
 #include <algorithm>
 #include <charconv>
@@ -36,6 +37,7 @@ struct Project {
     std::vector<ForkLink> forks;
     uint32_t nextElementId = 1; // One sequence for roads, pads and baked pads.
     std::vector<PadLink> pads;
+    bank::RoadWidths widths; // (slot,0,0) for new legs, otherwise adjacent stable point IDs.
     stake::Feature& Create(int slot, bool pad) {
         auto& f = features.emplace_back();
         f.area = slot;
@@ -126,6 +128,12 @@ inline bool ResolvePad(const Project& p, const PadLink& link, PadRef& result, st
     return true;
 }
 
+template<class Visit> inline void ForLegs(const stake::Feature& f, Visit visit) {
+    if (f.pad || f.pts.size() < 2) return;
+    for (size_t i = 1; i < f.pts.size(); ++i) visit(f.pts[i-1].id, f.pts[i].id);
+    if (f.closed) visit(f.pts.back().id, f.pts.front().id);
+}
+
 inline bool Validate(const Project& project, std::string* error = nullptr) {
     if (error) error->clear();
     auto fail = [&](const std::string& reason) { if (error) *error = reason; return false; };
@@ -176,6 +184,16 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
             if (mesh.tri != f.tri) return fail("Strip faces do not match the neighbouring edge pairs");
         }
     }
+    if (!project.widths.empty()) {
+        std::set<bank::WidthKey> allowed;
+        for (const auto& f : project.features) if (!f.pad) {
+            allowed.emplace(f.area,0,0);
+            ForLegs(f,[&](auto a, auto b){ allowed.insert(bank::RoadWidthKey(f.area,a,b)); });
+        }
+        for (const auto& [key,w] : project.widths)
+            if (!allowed.count(key) || !(w >= settings_spec::kMinRoadWidthM && w <= settings_spec::kMaxRoadWidthM))
+                return fail("Invalid S&D road width or missing leg");
+    }
     // A road participates in one transition. A yard may serve multiple roads.
     std::set<size_t> joined;
     for (const auto& link : project.forks) {
@@ -201,9 +219,10 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
 }
 
 // V3 stores a stable element ID independent of the display slot. V4 has
-// the same layout with extended slots. Only V5 has a pad transition section.
+// the same layout with extended slots. V5 adds pad transitions and V6 adds widths.
 // Keep writing the oldest compatible format after detaching or clearing.
 inline unsigned ProjectVersion(const Project& p) {
+    if (!p.widths.empty()) return 6;
     if (!p.pads.empty()) return 5;
     for (const auto& f : p.features) if (f.area >= 8) return 4;
     return 3;
@@ -230,10 +249,17 @@ inline std::string Encode(const Project& project) {
         for (const auto& f : project.forks)
             out << "fork " << f.main << ' ' << f.tip << ' ' << f.approach << ' ' << f.length << ' ' << f.gradeLimit << '\n';
     }
-    if (!project.pads.empty()) {
+    if (ProjectVersion(project) >= 5) {
         out << "pads " << project.pads.size() << '\n';
         for (const auto& link : project.pads)
             out << "join " << link.tip << ' ' << link.pad << ' ' << link.length << ' ' << link.gradeLimit << '\n';
+    }
+    if (!project.widths.empty()) {
+        out << "widths " << project.widths.size() << '\n';
+        for (const auto& [key,w] : project.widths) {
+            auto [slot,a,b] = key;
+            out << "width " << slot << ' ' << a << ' ' << b << ' ' << w << '\n';
+        }
     }
     out << "end\n";
     return out.str();
@@ -258,7 +284,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     std::string tag;
     size_t count = 0;
     unsigned version;
-    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 5 ||
+    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 6 ||
         (version >= 3 && !Number(in, project.nextElementId)) ||
         !Number(in, project.nextId) || !Number(in, count) || (version < 4 && count > 8) ||
         count >= project.nextId || (version >= 3 && count >= project.nextElementId))
@@ -308,13 +334,25 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
         size_t n;
         // Each fork reserves two roads. Each transition needs its own road
         // and at least one more element must remain for a shared pad.
-        if (!(in >> tag) || tag != "pads" || !Number(in,n) || !n || n >= count - 2*project.forks.size())
+        if (!(in >> tag) || tag != "pads" || !Number(in,n) || (!n && version == 5) || (n && n >= count - 2*project.forks.size()))
             return fail("Invalid pad transition count");
         for (size_t i = 0; i < n; ++i) {
             auto& link = project.pads.emplace_back();
             if (!(in >> tag) || tag != "join" || !Number(in,link.tip) || !Number(in,link.pad) ||
                 !Number(in,link.length) || !Number(in,link.gradeLimit))
                 return fail("Invalid pad transition record");
+        }
+    }
+    if (version >= 6) {
+        size_t n;
+        if (!(in >> tag) || tag != "widths" || !Number(in,n) || !n) return fail("Invalid width count");
+        for (size_t i = 0; i < n; ++i) {
+            int area;
+            uint32_t a,b;
+            double w;
+            if (!(in >> tag) || tag != "width" || !Number(in,area) || !Number(in,a) || !Number(in,b) ||
+                !Number(in,w) || !project.widths.emplace(bank::RoadWidthKey(area,a,b),w).second)
+                return fail("Invalid or duplicate width record");
         }
     }
     if (!(in >> tag) || tag != "end" || in >> tag) return fail("Missing project end or unexpected additional data");

@@ -61,6 +61,76 @@ what = "Review the GitHub draft against CHANGELOG and both ZIP names before publ
 # where it was ticked. Re-capturing it (and committing) or ticking it clears the flag.
 # ---------------------------------------------------------------------------------------------------------------
 [[image]]
+file  = "docs/images/sd_key_card.jpg"
+shows = ["key card","Ctrl+K","Ctrl+T","S&D points"]
+build = "25c710534b58"
+size  = "1126x510"
+used  = "Upgrade and guide §10.2"
+
+[[image]]
+file  = "docs/images/map_toolbar.jpg"
+shows = ["toolbar","tracking","manual path","HUD"]
+build = "25c710534b58"
+size  = "2544x164"
+used  = "Guide §5 toolbar"
+
+[[image]]
+file  = "docs/images/road_leg_width.jpg"
+shows = ["width","road","properties","taper"]
+build = "25c710534b58"
+size  = "1344x944"
+used  = "Road design and guide §5"
+
+[[image]]
+file  = "docs/images/road_connect.jpg"
+shows = ["connect","manual path","branch"]
+build = "25c710534b58"
+size  = "1424x602"
+used  = "Road design and guide §5"
+
+[[image]]
+file  = "docs/images/road_branch_menu.jpg"
+shows = ["branch","menu","split"]
+build = "25c710534b58"
+size  = "880x406"
+used  = "Guide §5 same-colour branch"
+
+[[image]]
+file  = "docs/images/sd_join_pad.jpg"
+shows = ["profile","join pad","cut/fill"]
+build = "25c710534b58"
+size  = "2544x1120"
+used  = "Gallery and guide §3"
+
+[[image]]
+file  = "docs/images/sd_midpoint.jpg"
+shows = ["snap","midpoint","road"]
+build = "25c710534b58"
+size  = "832x194"
+used  = "Guide §3 midpoint"
+
+[[image]]
+file  = "docs/images/sd_t_junction.jpg"
+shows = ["S&D points", "branch", "junction", "map", "road edges"]
+build = "25c710534b58"
+size  = "1696x1072"
+used  = "1.0 website Junctions and guide §3, before fitting the fork"
+
+[[image]]
+file  = "docs/images/sd_source_points.jpg"
+shows = ["S&D points", "slip", "project", "world overlay"]
+build = "25c710534b58"
+size  = "1900x1068"
+used  = "1.0 website layout comparison, video poster and guide solo road and yard"
+
+[[image]]
+file  = "docs/images/sd_source_stakes.jpg"
+shows = ["Game stakes", "slip", "source"]
+build = "25c710534b58"
+size  = "1900x1068"
+used  = "1.0 website layout comparison and guide opening illustration"
+
+[[image]]
 file  = "docs/images/hero_overview.jpg"
 shows = ["slip", "overlay", "in the world", "legend"]
 build = "25c710534b58"
@@ -196,6 +266,7 @@ build = "25c710534b58"
 file  = "docs/images/first_pad_edit.jpg"
 shows = ["pad", "edit"]
 build = "25c710534b58"
+size  = "2000x848"
 
 [[image]]
 file  = "docs/images/map_cutfill_curved.jpg"
@@ -219,8 +290,9 @@ build = "25c710534b58"
 
 [[image]]
 file  = "docs/images/pad_two_corners.jpg"
-shows = ["pad", "corner", "preview"]
+shows = ["pad", "corner", "preview", "pad rot"]
 build = "25c710534b58"
+size  = "1712x840"
 
 [[image]]
 file  = "docs/images/quantities_menu.jpg"
@@ -309,8 +381,9 @@ build = "25c710534b58"
 
 [[image]]
 file  = "docs/images/radial_menu.jpg"
-shows = ["radial", "height", "radius", "bank"]
+shows = ["radial", "height", "radius", "bank", "move", "grade break"]
 build = "25c710534b58"
+size  = "880x704"
 
 [[image]]
 file  = "docs/images/radial_delete.jpg"

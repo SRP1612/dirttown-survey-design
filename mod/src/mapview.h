@@ -257,6 +257,7 @@ struct MapInput {
         bool valid = false;
         int followState = 0;                             // 0 off, 1 on, 2 no live, 3 no build, 4 no bends
         bool followHolding = false;
+        const char* followMode = nullptr;
         int followRoads = 0;
         std::string worldMode;                           // "focus", "everything", "stakes", "lines", "no camera yet", "off"
         bool worldNoCam = false;
@@ -296,6 +297,8 @@ struct MapInput {
     bool volumesOn = false;
     bool areaSurveyOn = false;
     bool isMultiplayer = false;
+    bool canSwitchSource = false, fromSticks = true;
+    const char* projectWarning = nullptr;
     unsigned manualPaths = 0;                            // bitmask of road colours using roadpath.h manual topology
     bool independent = false;                            // S&D project points, no game stake spacing or capacity
     const independent::Project* project = nullptr;
@@ -324,7 +327,7 @@ struct MapEvent {
                 // DetachFork: refs = either linked point.
                 JoinFork, DetachFork,
                 // Pad transitions use the road tip in refs[0], the pad elementId and x for length (0 auto).
-                JoinPad, DetachPad, PadLength };
+                JoinPad, DetachPad, PadLength, SwitchSource };
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -690,6 +693,7 @@ struct MapState {
         egDirty = fgDirty = cfDirty = cfWasOrig = changed = false; refreshAt = 0; sincePartial = 0;
         previous.clear(); next.clear(); lastZoom = -1; panning = focus = false;
         placed = false; follow = true; cardRect = {}; settleFrames = 0; cacheKeyValid = false;
+        connectFrom = {}; segment.clear(); moveAll = placeStick = false; clearArm = -1;
         drag = StickDrag(); all = AllDrag(); clearAllArm = false; profileDragging = false; bankResize = 0; events.clear();
         ramp::Clear(ramp); multi.clear(); box = BoxDrag(); ctx = StickRef(); delArm = 0; panelRect = {}; typingRect = {}; pen = Pen(); pendingPen.reset(); pendingPenId = 0;
         legend.clear(); legendBounds = {}; legendPage = 0; elementSearch[0] = 0;
@@ -857,7 +861,8 @@ inline Box Bounds(const stake::Design* d, double roadHalf, double padM = 0) {
     Box b;
     if (!d) return b;
     for (auto& ft : d->f) {
-        const double m = ft.pad ? padM : roadHalf;
+        double m = ft.pad ? padM : roadHalf;
+        if (!ft.pad) for (const auto& q : ft.pts) m = std::max(m,q.projectedHalf+padM);
         for (auto& q : ft.pts) { b.x0 = std::min(b.x0, q.x - m); b.z0 = std::min(b.z0, q.z - m); b.x1 = std::max(b.x1, q.x + m); b.z1 = std::max(b.z1, q.z + m); }
     }
     return b;
@@ -2064,7 +2069,7 @@ inline SourceChoice SourceSelector(bool points, bool fromSticks, bool mapOpen, b
         const bool click = paper::Button(label, ImVec2(width, 0), selected, paper::kSmall, std::floor(23 * k));
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
             const char* note = !available ? "S&D points require solo play." :
-                mapOpen ? "Close the map to switch sources." : "This save remembers your choice.";
+                mapOpen ? "Finish or cancel any drawing before switching." : "This save remembers your choice.";
             ImGui::SetTooltip("%s\n%s", hint, note);
         }
         ImGui::EndDisabled();
@@ -2105,7 +2110,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", nullptr, "Wheel", "zoom (Ctrl+wheel: turn vehicle)"},
     {"", nullptr, "Right-click", "cancel active tool, else menu"},
     {"", nullptr, "Middle-click (Draw)", "confirm / finish road or pad"},
-    {"", nullptr, "Ctrl+Shift+click", "mark ramp FROM / TO", true},
+    {"", nullptr, "Ctrl+Shift+click", "mark ramp FROM / TO"},
     {"", nullptr, "Tab / F1 or ?", "focus (hide bars) / keybinds"},
     {"", nullptr, "Edit: Place stick / point", "left-click open ground adds"},
     {"", nullptr, "Edit: Drag / Shift", "move stick / snap to ring"},
@@ -2117,7 +2122,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"PANELS & VIEW", "show hud", "Ctrl+U", "survey slip"},
     {"", "show map", "Ctrl+M", "map window"},
     {"", "show keys", "Ctrl+K", "HUD key card"},
-    {"", "independent design", "Ctrl+F6", "switch design source (solo, map closed)"},
+    {"", "independent design", "Ctrl+F6", "switch design source (solo)"},
     {"", "follow curves", "Ctrl+T", "S&D contour tracking"},
     {"", "show in world", "Ctrl+O", "design in world"},
     {"", "show in world", "Ctrl+O", "world depth / see-through", false, KeyMousePreset::Any, true},
@@ -2140,10 +2145,10 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "lower stake", "Num2", "lower by edit step"},
     {"", "type height", "Num5", "type a height"},
     {"", "level colour", "Num*", "level the colour"},
-    {"", "grade road", "Num/", "ramp the road", true},
+    {"", "grade road", "Num/", "ramp the road"},
     {"", "move stake here", "Num4", "move to where I stand"},
-    {"", "snap to curve", "Num6", "snap onto a ring", true},
-    {"", "snap to edge", "Ctrl+Num4", "snap onto road edge", true},
+    {"", "snap to curve", "Num6", "snap onto a ring"},
+    {"", "snap to edge", "Ctrl+Num4", "snap onto road edge"},
     {"", "delete stake", "Ctrl+Num0", "delete the stick"},
     {"", "undo edit", "Ctrl+Z", "undo"},
     {"", "redo edit", "Ctrl+Y", "redo"},
@@ -2156,7 +2161,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "curve bank down", "Ctrl+Num3", "bend bank -0.5 (0-100)"},
     {"", "place curve sticks", "Ctrl+Num5", "sticks on every ring", true},
     {"", "bake bank to pad", "Ctrl+Num6", "bake bank to a pad"},
-    {"", "loop road", "Ctrl+Num7", "loop road on / tidy", true},
+    {"", "loop road", "Ctrl+Num7", "loop road on / tidy"},
     {"", "loop stick later", "Ctrl+Num1", "loop: swap with next", true},
     {"SHARE & MP", "export design", "Ctrl+E", "export / share file", true},
     {"", "import design", "Ctrl+J", "import shared design", true},
@@ -2188,6 +2193,7 @@ inline const char* KeySpecAction(const KeySpec& spec, const MapInput& in) {
         if (!strcmp(spec.defaultKey, "Edit: Delete / Ctrl+D")) return "delete point / cancel or deselect";
         return spec.what;
     }
+    if (!strcmp(spec.setting,"loop road")) return "close / open road loop";
     if (!strcmp(spec.setting,"previous stake")) return "previous point";
     if (!strcmp(spec.setting,"next stake")) return "next point";
     if (!strcmp(spec.setting,"next colour")) return "next element";
@@ -2752,7 +2758,7 @@ inline void DrawSelExtraTools(MapState& st, const MapInput& in, const std::vecto
     ImGui::Dummy(ImVec2(1, 2 * k));
     if (paper::Button(st.panelToolsOpen ? "Hide tools##spxt" : "More tools...##spxt", ImVec2(inner, 0), st.panelToolsOpen, kCaps, std::floor(22 * k)))
         st.panelToolsOpen = !st.panelToolsOpen;
-    Tip(in.independent ? "Show height entry, Move to me and Bake bank for roads." : "Show or hide exact height entry, Move to me, Snap to curve/edge, and Road Tools (Curve sticks, Bake bank, Loop road).");
+    Tip(in.independent ? "Show height, move, snapping and road baking tools." : "Show or hide exact height entry, Move to me, Snap to curve/edge, and Road Tools (Curve sticks, Bake bank, Loop road).");
     if (!st.panelToolsOpen) return;
 
     DrawSelHeightInput(st, in, chosen, pf.pts[selPoint], inner);
@@ -2762,12 +2768,12 @@ inline void DrawSelExtraTools(MapState& st, const MapInput& in, const std::vecto
     if (btn("Move to me##spm", hw3, &first, !in.have)) st.events.push_back(MapEvent{MapEvent::MoveHere});
     snprintf(tt, sizeof tt, in.independent ? "Move this point to where you stand, keeping its height (%s)." : "Move this stick to where you stand, keeping its height (%s).", KeyHint(in, "move stake here", "Num4").c_str());
     Tip(tt);
-    if (btn("Snap curve##spc", hw3, &first, in.independent)) st.events.push_back(MapEvent{MapEvent::SnapToCurve});
-    snprintf(tt, sizeof tt, in.independent ? "Snap curve is available for game stakes only. %s" : "Snap this stick onto the nearest curve ring of another colour's road (%s).", (in.independent ? "" : KeyHint(in, "snap to curve", "Num6").c_str()));
+    if (btn("Snap curve##spc", hw3, &first, false)) st.events.push_back(MapEvent{MapEvent::SnapToCurve});
+    snprintf(tt, sizeof tt, in.independent ? "Snap to a curve ring on another road (%s)." : "Snap this stick onto the nearest curve ring of another colour's road (%s).", (KeyHint(in, "snap to curve", "Num6").c_str()));
     Tip(tt);
     first = true;
-    if (btn("Snap edge##spe", inner, &first, !canEdge || in.independent)) st.events.push_back(MapEvent{MapEvent::SnapToEdge});
-    snprintf(tt, sizeof tt, in.independent ? "Snap edge is available for game stakes only. %s" : "Snap this pad stick or road end onto the nearest edge of another colour's road (%s).", (in.independent ? "" : KeyHint(in, "snap to edge", "Ctrl+Num4").c_str()));
+    if (btn("Snap edge##spe", inner, &first, !canEdge)) st.events.push_back(MapEvent{MapEvent::SnapToEdge});
+    snprintf(tt, sizeof tt, in.independent ? "Snap a pad point or road end to another road edge (%s)." : "Snap this pad stick or road end onto the nearest edge of another colour's road (%s).", (KeyHint(in, "snap to edge", "Ctrl+Num4").c_str()));
     Tip(tt);
 
     if (!pf.pad && pf.area >= 0) {
@@ -2836,14 +2842,14 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     }
     ImGui::EndDisabled();
     Tip(in.independent ? "Snap selected points to the ground height under them." : "Snap selected stick(s) to the current ground height under them.", true);
-    ImGui::BeginDisabled(!single || in.independent);
+    ImGui::BeginDisabled(!single);
     if (BarTool("Snap curve##btsc", false, full, &used)) st.events.push_back(MapEvent{MapEvent::SnapToCurve});
     ImGui::EndDisabled();
-    snprintf(tt, sizeof tt, in.independent ? "Snap curve is available for game stakes only. %s" : "Snap selected stick onto another road's curve ring (%s).", (in.independent ? "" : KeyHint(in, "snap to curve", "Num6").c_str())); Tip(tt, true);
-    ImGui::BeginDisabled(!canSnapEdge || in.independent);
+    snprintf(tt, sizeof tt, in.independent ? "Snap to a curve ring on another road (%s)." : "Snap selected stick onto another road's curve ring (%s).", (KeyHint(in, "snap to curve", "Num6").c_str())); Tip(tt, true);
+    ImGui::BeginDisabled(!canSnapEdge);
     if (BarTool("Snap edge##btse", false, full, &used)) st.events.push_back(MapEvent{MapEvent::SnapToEdge});
     ImGui::EndDisabled();
-    snprintf(tt, sizeof tt, in.independent ? "Snap edge is available for game stakes only. %s" : "Snap selected pad stick or road end onto another road's edge (%s).", (in.independent ? "" : KeyHint(in, "snap to edge", "Ctrl+Num4").c_str())); Tip(tt, true);
+    snprintf(tt, sizeof tt, in.independent ? "Snap a pad point or road end to another road edge (%s)." : "Snap selected pad stick or road end onto another road's edge (%s).", (KeyHint(in, "snap to edge", "Ctrl+Num4").c_str())); Tip(tt, true);
     if (BarTool("Level##btlv", false, full, &used) && pf) {
         MapEvent e{MapEvent::Level};
         if (single) {
@@ -2861,30 +2867,39 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     ImGui::EndDisabled();
     snprintf(tt, sizeof tt, in.independent ? "Move the selected point to where you stand (%s)." : "Move selected stick to where you stand (%s).", KeyHint(in, "move stake here", "Num4").c_str()); Tip(tt, true);
     ImGui::EndDisabled();
-    ImGui::BeginDisabled(!canRamp || in.independent);
+    ImGui::BeginDisabled(!canRamp);
     if (BarTool("Ramp##btrmp", false, full, &used)) st.events.push_back(MapEvent{MapEvent::RampApply});
     ImGui::EndDisabled();
-    snprintf(tt, sizeof tt, in.independent ? "Ramp is available for game stakes only. %s" : "Grade road (or marked ramp stretch) to an even slope (%s).", (in.independent ? "" : KeyHint(in, "grade road", "Num/").c_str())); Tip(tt, true);
+    snprintf(tt, sizeof tt, in.independent ? "Grade the road or marked stretch to an even slope (%s)." : "Grade road (or marked ramp stretch) to an even slope (%s).", (KeyHint(in, "grade road", "Num/").c_str())); Tip(tt, true);
 
     ToolSep(&used);
 
     // 3. ROAD PATHING (Issue #30: lock order so dragging never scrambles the road, connect/T-junction, unlink)
-    ImGui::BeginDisabled(!isRoad || in.independent);
-    if (BarTool("Manual path##btmp", isManual, full, &used) && pf) {
-        MapEvent e{MapEvent::PathMode}; e.area = pf->area; e.road = !isManual; st.events.push_back(e);
+    ImGui::BeginDisabled(!isRoad);
+    if (in.independent) {
+        if (BarTool(pf && pf->closed ? "Open loop##btloop" : "Loop road##btloop", pf && pf->closed, full, &used))
+            st.events.push_back(MapEvent{MapEvent::LoopRoad});
+        Tip("S&D keeps point order. Close the road between its ends or open the loop.",true);
+    } else {
+        if (BarTool("Manual path##btmp", isManual, full, &used) && pf) {
+            MapEvent e{MapEvent::PathMode}; e.area = pf->area; e.road = !isManual; st.events.push_back(e);
+        }
+        Tip(isManual ? "Manual road pathing is ON: stick order stays locked while dragging, and branches/T-junctions work in one colour. Click to reset to game auto-pathing."
+                     : "Turn ON manual road pathing for this colour: locks stick order so dragging never scrambles the road, and enables branches & T-junctions.", true);
     }
-    Tip(in.independent ? "Manual path is available for game stakes only. S&D roads keep their point order." : isManual ? "Manual road pathing is ON: stick order stays locked while dragging, and branches/T-junctions work in one colour. Click to reset to game auto-pathing."
-                 : "Turn ON manual road pathing for this colour: locks stick order so dragging never scrambles the road, and enables branches & T-junctions.", true);
     if (BarTool("Connect##btcn", st.connectFrom.Ok(), full, &used) && pf) {
         if (st.connectFrom.Ok()) st.connectFrom = {};
-        else st.connectFrom = {pf->area, pf->pts[selPoint].id};
+        else {
+            st.connectFrom = {pf->area, pf->pts[selPoint].id};
+            st.placeStick = st.moveAll = false;
+        }
     }
-    Tip(in.independent ? "Connect is available for game stakes only. Use Fork or Join pad for S&D roads." : "Connect the selected stick to another stick in the same colour (merge chains, close a loop, or attach a T-junction to a trunk stick).", true);
+    Tip(in.independent ? "Click another end to join roads or close a loop. Connect an end to an interior point for a T fork." : "Connect the selected stick to another stick in the same colour (merge chains, close a loop, or attach a T-junction to a trunk stick).", true);
     if (BarTool(pf && pf->unlinked ? "Relink##btul" : "Unlink##btul", pf && pf->unlinked, full, &used) && pf) {
         MapEvent e{MapEvent::PathAutoSnap}; e.area = pf->area; e.refs = {{pf->area, pf->pts[selPoint].id}}; e.road = pf->unlinked;
         st.events.push_back(e);
     }
-    Tip(in.independent ? "Unlink is available for game stakes only." : pf && pf->unlinked ? "Re-enable auto-snap for this stick." : "Disable auto-snap (unlink) this stick so it stays detached from road legs.", true);
+    Tip(in.independent ? "Detach a junction, or separate this point from its neighbours. Connect joins the ends again." : pf && pf->unlinked ? "Re-enable auto-snap for this stick." : "Disable auto-snap (unlink) this stick so it stays detached from road legs.", true);
     ImGui::EndDisabled();
 
     ToolSep(&used);
@@ -3206,11 +3221,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     std::vector<StickRef> chosen;                        // what the panel and the batch buttons act on
     if (many) chosen = st.multi; else if (selRef.Ok()) chosen.push_back(selRef);
     // the ramp range: dropped when the selection goes to another colour, an end when its stick is gone
-    if (in.independent) {
-        st.importOpen = st.helpOpen = false;
-        st.connectFrom = {};
-        ramp::Clear(st.ramp);
-    }
+    if (in.independent) st.importOpen = st.helpOpen = false;
     if (hasSel) ramp::Follow(st.ramp, in.design->f[selFeature].area);
     if (ramp::Any(st.ramp)) {
         const stake::Feature* rf = RampRoad(in, st.ramp);
@@ -3223,9 +3234,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         rvRoad = RampRoad(in, st.ramp);
         const long i0 = rvRoad ? ramp::Find(rvRoad->pts, st.ramp.from) : -1, i1 = rvRoad ? ramp::Find(rvRoad->pts, st.ramp.to) : -1;
         if (i0 >= 0 && i1 >= 0) rv = ramp::Make2(rvRoad->pts, size_t(i0), size_t(i1));
-    } else if (!in.independent && !ramp::Any(st.ramp) && in.rampArmed && hasSel && !in.design->f[selFeature].pad) {
+    } else if (!ramp::Any(st.ramp) && in.rampArmed && hasSel && !in.design->f[selFeature].pad) {
         rvRoad = &in.design->f[selFeature]; rv = ramp::MakeWhole(rvRoad->pts); rvWhole = true;   // armed with no marks: the whole road
     }
+    if (in.independent && rv.ok) rv.applied = rv.maxErr < 1e-8;
     const bool rampBig = rv.ok && rv.maxMove > ramp::kConfirmMove;
     auto mapOff = [&](int area) { return st.mapHide.Has(area); };   // hidden on the map (design manager)
     // A display slot may be sparse, even after all other elements are deleted.
@@ -3430,6 +3442,21 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Tip(in.independent ? "Edit points or draw a road or pad. Finish or cancel an unfinished drawing first."
                                : "Edit sticks, draw a road or pad, or mark a ramp. Finish or cancel an unfinished drawing first.");
             ToolSep(&used);
+            if (in.canSwitchSource) {
+                ImGui::BeginDisabled(!pen.draft.empty() || st.pendingPen.has_value());
+                if (BarTool(in.fromSticks ? "Game stakes##source" : "Design file##source", !in.independent, full, &used) && in.independent)
+                    st.events.push_back(MapEvent{MapEvent::SwitchSource});
+                Tip("Switch back to the configured layout. Finish or cancel any drawing first.",true);
+                if (BarTool("S&D points##source", in.independent, full, &used) && !in.independent)
+                    st.events.push_back(MapEvent{MapEvent::SwitchSource});
+                Tip("Edit the S&D project for this save. Game stakes stay in place.",true);
+                ImGui::EndDisabled();
+                ToolSep(&used);
+            }
+            if (in.independent && in.projectWarning) {
+                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kRed),"%s",in.projectWarning);
+                used = 0;
+            }
             if (in.independent && in.design && BeginToolMenu("Elements  v###elements", "##elements_list", false, full, &used, menuW)) {
                 const float width = std::max(menuW, 320 * k);
                 if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
@@ -3714,7 +3741,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     }
                 }
             }
-            if (!in.independent && (st.edit || (!pen.kind && (ramp::Any(st.ramp) || in.rampArmed)))) {
+            if (st.edit || (!pen.kind && (ramp::Any(st.ramp) || in.rampArmed))) {
                 if (!st.edit) used = 0;
                 const bool can = hasSel && !in.design->f[selFeature].pad && in.design->f[selFeature].area >= 0 &&
                                  in.design->f[selFeature].pts[selPoint].id != 0;
@@ -4200,7 +4227,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (sv.followState != 0) {
                     const bool on = sv.followState == 1;
                     const ImU32 fc = on && sv.followHolding ? IM_COL32(40, 120, 50, 255) : IM_COL32(190, 90, 20, 255);
-                    if (on) snprintf(buf, sizeof buf, "%s (%d road%s)", sv.followHolding ? "FOLLOWING CURVES" : "SURFACE READY", sv.followRoads, sv.followRoads == 1 ? "" : "s");
+                    if (on) snprintf(buf, sizeof buf, "%s (%d road%s)", sv.followMode ? sv.followMode :
+                        sv.followHolding ? "FOLLOWING CURVES" : "SURFACE READY", sv.followRoads, sv.followRoads == 1 ? "" : "s");
                     else if (sv.followState == 2) snprintf(buf, sizeof buf, "NOT IN EFFECT (needs stakeout from = sticks)");
                     else if (sv.followState == 3) snprintf(buf, sizeof buf, "NOT IN EFFECT (not on this game build; see log)");
                     else snprintf(buf, sizeof buf, "NOT IN EFFECT (no road has a bend yet)");
@@ -4725,7 +4753,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             StickRef hr; selection::RefAt(*in.design, size_t(hover), &hr);
             const bool lockedHit = hr.Ok() && (slots::NativeFlag(in.locked, hr.area));
             size_t fi = 0, pi = 0;
-            if (!in.independent && io.KeyCtrl && io.KeyShift) { // Ctrl+Shift+click on a road stick: RAMP FROM, then TO
+            if (io.KeyCtrl && io.KeyShift) { // Ctrl+Shift+click on a road stick: RAMP FROM, then TO
                 if (lockedHit) { /* a locked colour: not selected, not marked (R2 #6) */ }
                 else {
                 stickEvent(MapEvent::Select, size_t(hover));
@@ -4845,12 +4873,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
 
         // ---- Issue #30: two-click manual stick-to-stick connect
-        if (st.connectFrom.Ok()) {
+        const bool connecting = st.connectFrom.Ok();
+        if (connecting) {
             if (CancelKeyPressed(io)) { st.connectFrom = {}; escUsed = true; }
             else if (hov && hover >= 0 && ImGui::IsMouseClicked(0)) {
                 StickRef to;
                 if (in.design && selection::RefAt(*in.design, size_t(hover), &to) && to.Ok() &&
-                    to.area == st.connectFrom.area && to.id != st.connectFrom.id) {
+                    (in.independent || to.area == st.connectFrom.area) && to.id != st.connectFrom.id) {
                     MapEvent e{MapEvent::PathConnect}; e.area = to.area; e.refs = {st.connectFrom, to};
                     st.events.push_back(std::move(e));
                     st.connectFrom = {};
@@ -4858,7 +4887,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
         // ---- editing: a stick dragged, a stick added, the selected one deleted
-        if (st.edit && !st.connectFrom.Ok() && !st.drag.on && !st.all.on && !st.box.on && hover >= 0 && ImGui::IsItemActivated() && ImGui::IsMouseClicked(0)) {
+        if (st.edit && !connecting && !st.drag.on && !st.all.on && !st.box.on && hover >= 0 && ImGui::IsItemActivated() && ImGui::IsMouseClicked(0)) {
             size_t fi = 0, pi = 0;
             if (in.design->At(size_t(hover), &fi, &pi)) {
                 const auto& ft = in.design->f[fi]; const stake::P& q = ft.pts[pi];
@@ -4937,7 +4966,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (st.vPinned) st.vPinned = false;            // a pin keeps the heading it has: along the road unless turned
             else { st.vPinned = true; st.vx = P.X(mouse.x); st.vz = P.Z(mouse.y); }
         }
-        if (!in.independent && rclick && hover < 0 && !vehKey && !(st.vehicle && !st.edit)) {
+        if (rclick && hover < 0 && !vehKey && !(st.vehicle && !st.edit)) {
             const double x = P.X(mouse.x), z = P.Z(mouse.y);
             st.segment.clear();
             bool nearRoadOrStick = false;
@@ -5650,8 +5679,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 Dashed(dl, from, mouse, kRed, Px(2.0f), Px(7), Px(5));
                 dl->AddCircle(from, 9 * k, kRed, 0, Px(2.0f));
                 Font f(fMonoBold, kSmall);
-                Tag(dl, ImVec2(mouse.x + 12 * k, mouse.y - 18 * k), kRed, "Click a same-colour stick to connect. Ctrl+D or right-click cancels.", taken, true);
+                Tag(dl, ImVec2(mouse.x + 12 * k, mouse.y - 18 * k), kRed, in.independent ? "Click a road point to connect. Right-click cancels." : "Click a same-colour stick to connect. Ctrl+D or right-click cancels.", taken, true);
             } else st.connectFrom = {};
+        }
+        if (in.independent && ImGui::BeginPopup("##roadsegment")) {
+            if (ImGui::MenuItem("Break link here")) {
+                MapEvent e{MapEvent::PathBreak}; e.refs = st.segment; st.events.push_back(e);
+            }
+            ImGui::EndPopup();
         }
         if (!in.independent && ImGui::BeginPopup("##roadsegment")) {
             roadtools::Run r;
@@ -5726,6 +5761,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (!in.independent && item(lab)) { MapEvent e{MapEvent::LockColour}; e.area = cft.area; st.events.push_back(e); }
                         if (!locked) {   // locked: nothing else (no edit, no ramp, no select)
                         const bool road = !cft.pad && cq.id != 0;
+                        if (in.independent && !inSel && road) {
+                            if (item("Connect to point...##cxPC")) {
+                                st.connectFrom = st.ctx;
+                                st.moveAll = st.placeStick = false;
+                            }
+                            if (item("Unlink point##cxPA")) {
+                                MapEvent e{MapEvent::PathAutoSnap}; e.refs = {st.ctx}; st.events.push_back(e);
+                            }
+                        }
                         if (!in.independent && !inSel) {
                             if (item("Start a ramp from here##cx1", road && !cft.unlinked)) ramp::Put(st.ramp, cft.area, cq.id, false);
                             if (item("End a ramp here##cx2", road && !cft.unlinked)) { if (!st.ramp.from && in.stretches) { uint32_t id=stretches::NextFrom(*in.stretches,cft.area); if(ramp::Find(cft.pts,id)>=0) ramp::Put(st.ramp,cft.area,id,false); } ramp::Put(st.ramp, cft.area, cq.id, true); }
@@ -5977,7 +6021,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (Step("+1##hu1", sw, &first)) bump(1);
                         Tip("Change the height by this many metres (the first and last buttons: 1 m; the middle two: the edit step setting). One step to undo.");
                         if (single) DrawSelHeightInput(st, in, chosen, pq, inner);
-                        if (!in.independent && single && in.segmentWidth && pq.id && pf.area >= 0 && !pf.pad && !pf.unlinked && pf.pts.size() > 1) {
+                        if (single && in.segmentWidth && pq.id && pf.area >= 0 && !pf.pad && !pf.unlinked && pf.pts.size() > 1) {
                             const size_t at = found[0].point, count = pf.pts.size();
                             const double defaultWidth = in.roadDefaultWidth ? in.roadDefaultWidth(pf) : in.roadWidth;
                             ImGui::PushID(pf.area);
@@ -6165,9 +6209,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             Tip("Match the first point you picked that is still selected. A box or Select all starts in design order.");
                             if (Step("Level to mean##lm", hw3, &first)) { MapEvent e{MapEvent::Level}; e.y = selection::LevelHeight(found, selection::Level::ToMean); e.refs = chosen; st.events.push_back(e); }
                             Tip("Level the selection to its average height.");
-                            if (!in.independent && !pf.pad) {
+                            if (!pf.pad) {
                                 roadtools::Run run;
-                                const auto why = roadtools::Plan(*in.design, chosen, in.locked, 0, run);
+                                const auto why = roadtools::Plan(*in.design, chosen, in.locked, 0, run, in.independent);
                                 if (why.empty()) {
                                     ImGui::Text("Grade %% from #%zu to #%zu", run.first+1, run.first+chosen.size());
                                     ImGui::SetNextItemWidth(hw3);
@@ -6176,7 +6220,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                     if (ImGui::Button("Apply grade", ImVec2(hw3,0))) {
                                         MapEvent e{MapEvent::RoadGrade}; e.y = st.roadGradePct; e.refs = chosen; st.events.push_back(e);
                                     }
-                                    Tip("Keep the lowest numbered stick fixed. Positive rises in road order, negative falls.");
+                                    Tip("Keep the lowest numbered point fixed. Positive rises in road order, negative falls.");
                                 } else ImGui::TextWrapped("%s", why.c_str());
                             }
                             first = true;
@@ -6195,7 +6239,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             const char* st1 = rv.applied ? "applied  (check)" : rampBig ? "marked: big change" : "marked, not applied";
                             label("RAMP", rvWhole ? "whole road" : st1);
                             char t[200];
-                            if (rv.applied) snprintf(t, sizeof t, "%+.1f%% over %.1f m; every stick between within %.1f cm of the line (read back from the game).", rv.markedGrade * 100, rv.plan.len, rv.maxErr * 100);
+                            if (rv.applied) snprintf(t, sizeof t, "%+.1f%% over %.1f m; all intermediate points within %.1f cm of the line.", rv.markedGrade * 100, rv.plan.len, rv.maxErr * 100);
                             else snprintf(t, sizeof t, "%+.1f%% over %.1f m: %zu stick%s would move, the most by %.2f m.%s", rv.markedGrade * 100, rv.plan.len, rv.moves.size(), rv.moves.size() == 1 ? "" : "s", rv.maxMove,
                                           rampBig ? (in.rampArmed ? " Press APPLY (or the ramp key) again to apply." : " Over 3 m: the first press only shows the plan.") : "");
                             {
@@ -6602,7 +6646,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 if (ramp::Any(st.ramp)) {                  // the ramp range says what the ramp key will do
                     const stake::Feature* rf = RampRoad(in, st.ramp);
-                    if (ramp::Full(st.ramp) && rv.ok && rv.applied) snprintf(state, sizeof state, "RAMP %s to %s: applied, %+.1f%% (heights read back from the game)", RampName(rf, st.ramp.from).c_str(), RampName(rf, st.ramp.to).c_str(), rv.markedGrade * 100);
+                    if (ramp::Full(st.ramp) && rv.ok && rv.applied) snprintf(state, sizeof state, "RAMP %s to %s: applied, %+.1f%%", RampName(rf, st.ramp.from).c_str(), RampName(rf, st.ramp.to).c_str(), rv.markedGrade * 100);
                     else if (ramp::Full(st.ramp) && rv.ok && rampBig) snprintf(state, sizeof state, "RAMP %s to %s: would move a stick %.2f m - %s", RampName(rf, st.ramp.from).c_str(), RampName(rf, st.ramp.to).c_str(), rv.maxMove,
                                                                            in.rampArmed ? "press the ramp key or APPLY again to apply" : "the first press shows the plan");
                     else if (ramp::Full(st.ramp)) snprintf(state, sizeof state, "RAMP %s to %s: marked, not applied - %s or APPLY grades the sticks between", RampName(rf, st.ramp.from).c_str(), RampName(rf, st.ramp.to).c_str(), in.keyRamp);
