@@ -345,6 +345,38 @@ static int TestMissingPendingNativePick() {
     return 0;
 }
 
+static int TestRadialGround(MLApi& api) {
+    auto oldPos=api.PlayerPos; auto oldGround=dtg::g_ground;
+    const auto oldLog=g_projectLog;
+    api.PlayerPos=[](uintptr_t,double* p) { p[0]=50; p[1]=99; p[2]=50; return 1; };
+    alignas(8) unsigned char bytes[0x500]{}; auto* areas=reinterpret_cast<Area*>(bytes);
+    const float step=.02f,gap=.5f;
+    memcpy(bytes+0x42c,&step,sizeof step); memcpy(bytes+0x448,&gap,sizeof gap);
+    stake::Stick pool[8][16]{};
+    for(int i=0;i<8;++i) areas[i]={1,1,uintptr_t(pool[i]),uintptr_t(pool[i]),uintptr_t(pool[i]+16)};
+    splitAreas=areas; splitCalls=refusePullAt=0; splitRefuseSourceAt=splitRefuseDestinationAt=0;
+    splitRefuseSource=false; plantFault=PlantFault::None; plantFaultAt=0;
+    g_areas=uintptr_t(areas); gfn::g_edit=FixtureSplitEdit; g_live=true;
+    g_projectLog.clear(); g_independent=false; g_undo.Clear(); g_redo.Clear(); dtg::g_ground=nullptr;
+    PlacePointHere(uintptr_t(bytes),0,true);
+    REQUIRE(areas[0].e==areas[0].b && g_undo.Empty() && strstr(g_hud.msg,"no ground elevation"));
+    g_independent=true; g_editor={};
+    PlacePointHere(uintptr_t(bytes),0,true);
+    REQUIRE(g_editor.project.features.empty() && strstr(g_hud.msg,"no ground elevation"));
+    g_independent=false; dtg::g_ground=[](uintptr_t,float,float){return 12.34f;};
+    const auto validPos = api.PlayerPos;
+    api.PlayerPos=[](uintptr_t,double* p) { p[0]=NAN; return 1; };
+    PlacePointHere(uintptr_t(bytes),0,true);
+    REQUIRE(areas[0].e==areas[0].b && g_undo.Empty() && strstr(g_hud.msg,"position unavailable"));
+    api.PlayerPos=validPos;
+    PlacePointHere(uintptr_t(bytes),0,true);
+    REQUIRE(areas[0].e==uintptr_t(pool[0]+1) && std::fabs(pool[0][0].mark-12.34f)<.011 && g_undo.Size()==1);
+    api.PlayerPos=oldPos; dtg::g_ground=oldGround; g_projectLog=oldLog;
+    gfn::g_edit=nullptr; splitAreas=nullptr; g_undo.Clear(); g_redo.Clear();
+    g_live=false; g_areas=g_liveSig=0; g_design={}; g_pickArea=-1;
+    return 0;
+}
+
 static int TestImportSafety() {
     alignas(8) unsigned char bytes[0x500]{};
     auto* areas = reinterpret_cast<Area*>(bytes);
@@ -774,6 +806,7 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(TestImportSafety() == 0);
     REQUIRE(TestPlantReadback() == 0);
     REQUIRE(TestMissingPendingNativePick() == 0);
+    REQUIRE(TestRadialGround(api) == 0);
     REQUIRE(TestDrawingRefusal() == 0);
     // The live readers also consult the step and gap beyond the eight areas.
     alignas(8) unsigned char storage[0x500]{};

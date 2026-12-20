@@ -7059,11 +7059,15 @@ static void ResetRadial() {
 }
 static void PlacePointHere(uintptr_t site, int area, bool road) {
     double pos[3]{};
-    if (area < 0 || (!g_independent && area > 7) || !ml->PlayerPos(site, pos)) return;
+    if (area < 0 || (!g_independent && area > 7)) return;
+    if (!ml->PlayerPos(site, pos) || !std::isfinite(pos[0]) || !std::isfinite(pos[2])) {
+        Say("Place %s: position unavailable", g_independent ? "point" : "stick");
+        return;
+    }
     float gy = NAN;
     const bool ground = DtGround(site, float(pos[0]), float(pos[2]), &gy) && std::isfinite(gy);
+    if (!ground) { Say("Place %s: no ground elevation at your feet", g_independent ? "point" : "stick"); return; }
     if (g_independent) {
-        if (!ground) { Say("Place point: no ground elevation at your feet"); return; }
         mapview::MapEvent e;
         e.kind = mapview::MapEvent::Add;
         e.area = area; e.road = road;
@@ -7074,7 +7078,7 @@ static void PlacePointHere(uintptr_t site, int area, bool road) {
         }
         return;
     }
-    if (PrepareNativeMutation()) AddStick(area, pos[0], pos[2], ground ? double(gy) : pos[1]);
+    if (PrepareNativeMutation()) AddStick(area, pos[0], pos[2], double(gy));
 }
 static HWND RadialWindow() {
     HWND window = GetForegroundWindow();
