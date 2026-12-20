@@ -9,9 +9,11 @@ set GAME=C:\Program Files (x86)\Steam\steamapps\common\Dirt Town
 call "%LOADER%\tools\vsenv.bat" || exit /b 1
 cd /d "%~dp0"
 if not exist build\imgui mkdir build\imgui
-if not exist build\world_vs.h (
+set "SDK_BIN=%ProgramFiles(x86)%\Windows Kits\10\bin"
+rem Recompile both shaders on every build. cmd's dir cannot expand a wildcard in a parent directory.
+(
   set "DXC="
-  for /f "delims=" %%d in ('dir /b /s /o-n "C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\dxc.exe" 2^>nul') do if not defined DXC set "DXC=%%d"
+  for /f "delims=" %%d in ('dir /b /ad /o-n "%SDK_BIN%\10.*" 2^>nul') do if not defined DXC if exist "%SDK_BIN%\%%d\x64\dxc.exe" set "DXC=%SDK_BIN%\%%d\x64\dxc.exe"
   if not defined DXC (echo BUILD FAILED: dxc.exe not found in Windows SDK & exit /b 1)
   "!DXC!" -T vs_6_0 -E world_vs -Vn world_vs -Fh build\world_vs.h src\world_depth.hlsl >nul || (echo BUILD FAILED: world_vs shader & exit /b 1)
   "!DXC!" -T ps_6_0 -E world_fs -Vn world_fs -Fh build\world_fs.h src\world_depth.hlsl >nul || (echo BUILD FAILED: world_fs shader & exit /b 1)

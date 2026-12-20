@@ -2,6 +2,8 @@
 
 Use a disposable single-player save, Num Lock on, default Steam install and output folder, and **playtest mode = record**. Load the site and leave Dirt Town in front. Ask the agent to run a specific checklist item, then return focus to the game. Let the agent control the mouse and keyboard during the run. Switch away to stop subsequent input. This Windows tool checks focus before input but cannot prevent a focus change during a keypress. It never activates a window, launches the game or installs a build.
 
+For on-foot demonstrations, screenshots and GIF footage, use the [Skydive playbook](SKYDIVE.md). The Python workflow below is separate.
+
 ## First run
 
 From the repository root, run `python -I dev/evidence.py --list`. Match the session suffix to the running dirttown process ID. In PowerShell set `$session` to that numeric journal ID as a string. Wait for a recent journal entry.

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skydive prompts | Survey and Design</title>
+<style>
+  * { box-sizing: border-box }
+  body { max-width: 820px; margin: auto; padding: 24px; color: #192d30; background: #f6f3ec;
+         font: 16px/1.5 system-ui }
+  small { color: #486864; font-weight: 700; letter-spacing: .1em }
+  h1 { margin: .2em 0; font-size: 30px }
+  button, select, textarea { border: 1px solid #b8c8bf; border-radius: 8px; padding: 10px;
+                             background: white; color: inherit; font: inherit }
+  select, textarea { width: 100% }
+  textarea { margin: 12px 0; padding: 18px; resize: vertical; min-height: 10em }
+  nav { display: flex; gap: 8px; flex-wrap: wrap }
+  button { cursor: pointer }
+  button:disabled { opacity: .45 }
+  #copy { background: #135b51; color: white; font-weight: 700; flex: 1 }
+  output { display: block; margin-top: 12px }
+  a { color: #135b51 }
+</style>
+<small>SURVEY AND DESIGN</small>
+<h1>Skydive prompts</h1>
+<p>Start with 01. Paste one message into the same chat and wait for the result before
+advancing. Capture instructions are included. <a href="START.md">Plain text</a></p>
+<select id="pick" aria-label="Choose a message"><!-- choices --></select>
+<!-- messages -->
+<nav>
+  <button id="prev">Previous</button>
+  <button id="copy">Copy prompt</button>
+  <button id="next">Next</button>
+</nav>
+<output id="status" aria-live="polite"></output>
+<script>
+const pick = document.getElementById('pick');
+const prompts = document.querySelectorAll('textarea');
+const statusLine = document.getElementById('status');
+const prev = document.getElementById('prev');
+const next = document.getElementById('next');
+
+function show(i) {
+  pick.selectedIndex = i;
+  prompts.forEach((p, n) => p.hidden = n !== i);
+  const current = prompts[i];
+  current.setAttribute('aria-label', pick.options[i].text);
+  current.style.height = 'auto';
+  current.style.height = (current.scrollHeight + 4) + 'px';
+  prev.disabled = i === 0;
+  next.disabled = i === prompts.length - 1;
+  statusLine.textContent = current.value.length + ' characters';
+}
+pick.onchange = () => show(pick.selectedIndex);
+prev.onclick = () => show(pick.selectedIndex - 1);
+next.onclick = () => show(pick.selectedIndex + 1);
+document.getElementById('copy').onclick = async () => {
+  const current = prompts[pick.selectedIndex];
+  current.focus();
+  current.select();
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(current.value);
+    copied = true;
+  } catch {
+    if (current.hidden) return;
+    try { copied = document.execCommand('copy'); } catch {}
+  }
+  if (!current.hidden) statusLine.textContent = copied
+    ? 'Copied. Paste into Skydive and wait for the result.'
+    : 'Text selected. Press Ctrl+C to copy.';
+};
+show(0);
+</script>
+</html>

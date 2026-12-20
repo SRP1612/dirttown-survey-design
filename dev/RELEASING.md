@@ -1,59 +1,185 @@
-# Releasing: GitHub `main` vs. Nexus
+# Survey and Design release gate
 
-Nexus (mod 397) is updated only after a decent batch of changes has built up. In between, GitHub `main` is the
-work in progress. Each new Nexus mod build gets a numbered release, and GitHub ships that same zip at the same time.
+## Start in chat
 
-## Documentation and screenshot updates
+Use the [Survey and Design release skill](../.agents/skills/survey-design-release/SKILL.md)
+by asking in plain language or naming `$survey-design-release`.
 
-When only documentation, screenshots or both change, keep the current version. No new changelog section,
-build, packaging, playtest, full release gate, sign-off or release tag is required.
+| Say | What happens |
+| --- | --- |
+| “Release status” | Read the current candidate, evidence and last gate report without regenerating files. |
+| “It's time for a release” | Prepare the candidate, review scope and return the plan, prompts and blockers. |
+| “Start release testing” | Generate numbered Skydive messages, an offline copier, regular-agent fallback, manual tests and capture list. |
+| “Feature freeze” | Focus the agreed scope on stabilization, migration, documentation and launch checks. |
+| “Ship it” | Run the final gate and publish only to authorized destinations when ready. Discord posting is separate. |
 
-Review the changed content for accuracy, check affected links and preview changed pages or images with
-their captions. Keep the image entries in `dev/release_gate.toml` current for `docs/images`.
+The prompts can also target one feature, a bug hunt, documentation captures or retests.
+Send one message at a time in the same Skydive chat and bring the evidence back for review.
 
-If the update also changes the mod or tools, follow the normal rules below for those changes.
+## Command line
 
-## Between Nexus updates
+Use `release.bat` from the repository root on Windows with Python 3.11+, Git, the existing
+MSVC/Windows SDK and loader checkout, Edge or Chrome for the PDF and authenticated GitHub CLI
+for publication. With no arguments the command prints an offline plan. Nothing in planning,
+testing, building or previewing installs a mod, sends game input or publishes content.
 
-- Push to `main` freely. Players download from Nexus and from GitHub **Releases**, never from `main`.
-- **Patch numbers for development builds.** The first player-visible mod change after a push bumps the patch number
-  (0.7.0 -> 0.7.1 -> 0.7.2), in both `mod/mod.toml` and `kModVersion` in `mod/src/survey_design.cpp`. Every pushed build
-  then has its own number for bug reports and exported files. Don't tag these builds: tags mean releases.
-- `CHANGELOG.md` gets a section per patch, headed `## 0.7.1 (GitHub main only, not on Nexus yet)`. Add a line for
-  each player-visible change as it lands.
-- The README download link points to Nexus / GitHub Releases, and says `main` may hold untested changes.
-- Optional, for testers: a GitHub **pre-release** of a patch build (tag e.g. `v0.7.3-beta`). GitHub doesn't mark it
-  "Latest", so most visitors still get the stable version. Don't upload it to Nexus.
+## Decide the channel
 
-## Cutting a release (when Nexus gets a new build)
+Fetch tags before planning. Compare the candidate with the highest local numeric release tag.
+The four numbers are major, minor, patch and hotfix. Reset all lower fields on a bump.
+Historical three-part releases count as hotfix zero. Staging and beta suffixes are separate builds.
 
-1. A small follow-up can use a fourth numeric component, e.g. 0.9.3.1 after 0.9.3. Use the full number in the tag, sign-off and test heading. Pick the release number: the next minor (0.8.0) when the batch adds features, or keep the current patch
-   number when it is only fixes. Set it in `mod.toml` and `kModVersion` (and the README / GUIDE version lines). In
-   `CHANGELOG.md`, put the patch sections since the last Nexus release under one `## X.Y.Z (date)` heading, which
-   is also the Nexus changelog text.
-2. Run `python -I dev\release_gate.py --no-dist --no-tests` early: it lists docs, keys, settings and pictures that
-   are out of step, and writes `dev/signoff/X.Y.Z.md`, the read-through checklist (docs, Nexus page, pictures that
-   may show an old UI). Fix what it finds; re-take pictures or tick them as still right.
-3. Build and package (`mod\build.bat`, `package.bat`). Add `## Release X.Y.Z check` to `dev/TESTING.md` and run it
-   in game on the packaged zip. **You choose what gates:** only the items in that section, plus any ids on a
-   `Gate:` line in it (e.g. `Gate: G2, G7, CI1`), must pass. Each is ticked `[x]`, or waived by you as
-   `- [-] R3. ... waived: <why>`; waivers are copied into the sign-off. Everything else in TESTING.md never blocks.
-4. **Release only with `release.bat`.** It runs the full gate (unit tests, zips, docs, pictures, sign-off, your
-   test items) and stops unless it says READY; then it tags `vX.Y.Z`, pushes main and the tag, and makes the GitHub
-   Release with both zips and the CHANGELOG section (`gh` CLI; without it, it prints the website steps). Commit
-   `dev/signoff/X.Y.Z.md` before running it. It turns on the repo's hooks (`dev/hooks`): any push of a `v*` tag,
-   even one made by hand, runs the gate again and is refused if it fails (`git push --no-verify` overrides; don't).
-   Pictures and their features: `dev/release_gate.toml` (every image in `docs/images` needs an entry).
-   For a GitHub-only release, use `release.bat --github-only` to skip all Nexus requests.
-   When the owner defers a review, change its sign-off box to `[-]` and append `waived: <reason>` on the same line.
-   This applies only to that release. Deferred pictures remain eligible for review next time.
-5. **Nexus:** at the end, `release.bat` shows what will change on Nexus (dry run) and asks; on yes it uploads the
-   **same** zips as new versions of the two Nexus files (the old ones go to Archived), sets the mod version, adds
-   the CHANGELOG section as the Nexus changelog, and replaces the page text with `dev/nexus/description.bbcode`.
-   That is `python -I dev\nexus.py publish` (run it again if it stops: finished steps are skipped). Edit the page
-   text in the repo, not on the website; `nexus.py diff` shows how the live page differs. Main image, header and
-   gallery stay manual (the API can't set pictures). Settings: `dev/nexus.toml`.
-   **API key, once per PC:** nexusmods.com > Settings > API keys; put it in `%USERPROFILE%\.nexusmods_api_key`
-   (or the `NEXUSMODS_API_KEY` variable), never in the repo. Then `python -I dev\nexus.py files` should list the
-   two files.
-6. Update `dev/HANDOFF.md`. The next player-visible change bumps the patch number again (X.Y.Z+1).
+| Change | Example after 0.9.3.3 | Distribution | Additional checks and communications |
+| --- | --- | --- | --- |
+| Development or docs only | Keep the candidate | Branch or main | Review changed docs, links, image entries and captions. No tag or public announcement. |
+| Hotfix | 0.9.3.4 | GitHub | Reproduce the defect and retest adjacent behavior. Brief fix notice. |
+| Patch | 0.9.4.0 | GitHub | Exercise changed workflows, update affected docs and captures. Short development update. |
+| Minor | 0.10.0.0 | GitHub and Nexus | Full regression, upgrade, vehicle, multiplayer and performance review. Featured announcement with media. |
+| Major | 1.0.0.0 | GitHub and Nexus | All minor checks plus full workflow, legacy data, key migration, recovery and launch media review. |
+
+A critical fix to the current Nexus patch line can opt into Nexus with top-level
+`nexus_hotfix = true` in `dev/releases/<version>.toml`. Other intermediate builds stay on GitHub.
+Each public release has its own GitHub notes. The Nexus changelog rolls up all dated stable sections
+after `last_release` in [nexus.toml](nexus.toml). Its Discord highlights use that same range.
+Do not advance this baseline for a GitHub-only release. Keep staging support and its actual file
+version separate in the [Nexus page](nexus/description.bbcode).
+
+## Major launch sign-off
+
+For 1.0.0.0 and future major releases, `release.bat prepare` lists eight launch checks in
+the release plan and [version sign-off](signoff/1.0.0.0.md). These replace overlapping
+routine checks. Minor releases, patches and hotfixes keep their usual requirements.
+
+| Check | Evidence to record |
+| --- | --- |
+| Illustrated guide | Refreshed screenshots, quick-start walkthrough and review of the HTML and packaged PDF |
+| Nexus page | Rendered page and live comparison covering features, compatibility, installation and optional files |
+| Showcase gallery | Current website and Nexus captures, captions, hero and header |
+| Feature GIFs | Filenames and placements of short, readable demonstrations checked at display size |
+| Migration guide | Player-facing upgrade instructions from the last Nexus version, including old bindings, native controls, backups, design compatibility and rollback |
+| Discord launch | Approved draft, selected media, upgrade advice, compatibility, known issues, links and reporting instructions |
+| Regression | Packaged build ID and test record covering existing workflows, save data and new controls |
+| Exploratory playtest | Separate bug-hunt session ID, findings and retest evidence, or an explicit record of no findings |
+
+Append `evidence:` and a reference to the **same line** as each checked launch item.
+For example, a GIF review could end with `evidence: junction.gif and road-width.gif in the Nexus gallery set`.
+The gate reopens a row if the reference is missing. The reviewer inspects the referenced material.
+Keep raw captures private. An owner-approved exception still needs `[-]` and `waived: <reason>`.
+Use `release.bat playtest --documentation` to plan media and `release.bat playtest --bughunt`
+for the exploratory pass. Approve the Discord draft before tagging and send only after verification.
+
+## Prepare a candidate
+
+1. Run `release.bat plan major` or `release.bat plan` to see options. These commands never edit versions.
+   Set the candidate in `mod/mod.toml` and `kModVersion` in `mod/src/survey_design.cpp`.
+   Start one `## X.Y.Z.W (Unreleased)` section in [CHANGELOG.md](../CHANGELOG.md).
+   Put short, important player-facing bullets first. Include compatibility, migration and known issues.
+2. Maintain a `## Release X.Y.Z.W check` section in [TESTING.md](TESTING.md).
+   Add one item such as `- [ ] ROAD-WIDTH-1. Set 8 m and verify all legs.` per acceptance check.
+   Add `Gate: G2, G7` for existing IDs. Reserve `MAN-` for player-only work. Reference prior checks
+   only after confirming their results apply to this build. Other historical checks do not block.
+3. Run `release.bat prepare`. It generates the files below and runs the gate without builds,
+   archive validation or tests. A nonzero result is normal during development. Inspect the report.
+   Reconcile the commit and file list with the cases, including uncommitted edits. The generator
+   extracts declared tests and setting changes. It cannot infer complete acceptance criteria from code.
+4. At scope freeze, change the heading to `## X.Y.Z.W (YYYY-MM-DD)`. Update README, guide,
+   keys, tools docs, showcase and affected media. Remove the guide preview notice. Track each image in [release_gate.toml](release_gate.toml).
+   Review the Nexus page, gallery, header and main image for Nexus releases.
+   Check every game build and loader claim. Mark untested behavior experimental.
+
+Generated materials live in `dist/release-<version>/` and can be regenerated. Keep source edits in
+the repo. Archive evidence outside this folder. The gate preserves checked items, waiver reasons
+and the Notes section of `dev/signoff/<version>.md`.
+
+| Output | Use |
+| --- | --- |
+| `release-plan.md` | Compare scope, settings, source changes and review obligations |
+| `testing/` | Two operator prompts, manual checks, capture list, regression cases and findings summary |
+| `documentation/` | Affected pages and pictures to inspect or replace |
+| `publishing/` | GitHub notes, Discord draft and, when targeted, Nexus files, changelog and page copy |
+| `SHA256SUMS` | Local checksums once both packages exist |
+| `release-report.md` | Last preflight or full gate results |
+| `verified.md`, `discord-receipt.txt` | Local post-release evidence. Keep these across retries. |
+
+## Test and document
+
+```bat
+release.bat playtest
+release.bat playtest --feature road-width
+release.bat playtest --bughunt
+release.bat playtest --documentation
+release.bat playtest --retest
+```
+
+A run refreshes the current testing packet. Use `--feature` with a mode to filter case IDs
+or text. Use the unfiltered packet for final scope review. Prepare and check regenerate it.
+Open `testing/short/copy-prompt.html` locally. Start with 01 in a new Skydive chat with
+window access. Choose **Copy prompt**, paste once, wait for the result, then choose **Next**.
+Jump to an unfinished task from the menu when resuming. The number of messages follows
+the selected scope. Each stays under 800 characters, including numbering and capture cues.
+For a long case, send all its parts in order before acting. Use `testing/short/START.md`
+or numbered text files when clipboard access is unavailable. Keep `testing/skydive-prompt.md`
+and `testing/capture-list.md` for reference. No additional paste is needed.
+
+Give `testing/agent-prompt.md` to a regular agent with repo access for the fallback.
+Run only one operator at a time.
+See [Skydive](SKYDIVE.md) and [agent-assisted testing](PLAYTEST.md) for setup and evidence.
+Use a disposable solo save. Keep vehicle operation, saving, installation, imports and host/guest
+tests with players. Neither operator grants approval.
+
+For every failure keep the original session, build, steps and frame or clip ID. Add a
+`[[finding]]` entry following the [example](releases/1.0.0.0.toml) for the candidate.
+Add a regression test, fix, record the commit, rebuild and run `--retest`. Include the
+original evidence and new proof before setting `status = "verified"`. Retests include all
+unverified findings. Open findings block the gate until disposition.
+
+| Severity | Resolution |
+| --- | --- |
+| critical | Verified fix with retest evidence, no waiver |
+| high | Verified fix or `status = "deferred"` with `reason` and `approved_by` |
+| medium, low, cosmetic | Verified fix or documented deferral with `reason` and follow-up |
+
+Only tick verified cases. An owner exception uses `- [-] ID. ... waived: reason`.
+Use the same convention for review rows. Never substitute a waived picture for a previous
+verified capture. Keep private data, raw dumps and unreviewed images out of published assets.
+
+## Build and approve
+
+1. Commit the candidate sources. Run `release.bat build` to build the DLL, regenerate the HTML
+   and PDF guide and package both ZIPs without installation. It invokes `mod\build.bat` and
+   `package.bat`. Check the generated guide into Git. Test the packaged ZIP on a copy.
+2. Run `release.bat preview` to regenerate publication text. Review the exact Discord draft,
+   links, game and loader requirements and both ZIP names. For Nexus, use
+   `python -I dev\nexus.py diff` for a read-only comparison. The API cannot upload images.
+3. Run `release.bat check`. This executes Python and native tests, package checks, documentation
+   checks and release-specific sign-off. BLOCKED needs corrections. REVIEW REQUIRED needs
+   recorded evidence, review or owner exceptions. A partial run cannot approve publication.
+   A changed ZIP pair gets a fresh archive review. Recheck impacted cases after any change.
+4. Commit the completed sign-off with both archive hashes, reviewed test record and all remaining
+   release changes on main. Preserve the exact ZIPs privately. Repeat check until READY.
+
+## Publish, verify and announce
+
+- `release.bat publish` runs the full gate, confirms, enables the pre-push hook, pushes main
+  and the annotated tag together, publishes GitHub and compares both downloads with the reviewed
+  files. Use the same command after interruption. Existing tags and releases must match.
+  Never replace published bytes. Cut a new version for corrections.
+- For targeted Nexus releases it previews the upload and asks separately. Keep the API key in
+  `NEXUSMODS_API_KEY` or `%USERPROFILE%\.nexusmods_api_key`. Use `python -I dev\nexus.py files`
+  to check the file IDs. If the API is unavailable, use `release.bat publish --github-only`
+  and upload the same ZIPs, cumulative notes, descriptions and reviewed images manually.
+  This defers Nexus verification. On intermediate builds Nexus is skipped automatically.
+  `--yes` approves the targeted publication writes. Legacy bare `--github-only` and `--yes`
+  also invoke publication. Neither sends Discord.
+- Run `release.bat verify` from the clean tag. It checks GitHub again. After Nexus scanning,
+  download both files and compare their SHA-256 values with the displayed values before
+  confirming. Check links, description, gallery and optional files. Verification writes a local record.
+- `release.bat discord` previews the message. Copy it manually into the intended channel or
+  set `SURVEY_DESIGN_DISCORD_WEBHOOK` outside the repo and run `release.bat discord --send`.
+  The [Discord webhook](https://docs.discord.com/developers/resources/webhook) path requires
+  verification and interactive confirmation. It disables mentions and records a receipt.
+  If delivery is uncertain, inspect the channel before clearing an unconfirmed receipt.
+  A receipt is local to one checkout. Check for manual posts and other operators first.
+- After announcement, record URLs, hashes, evidence and deferred work in [HANDOFF.md](HANDOFF.md)
+  and update [FEATURES.md](FEATURES.md). Advance `last_release` only after verified Nexus
+  publication, in a follow-up commit. Keep the released tag unchanged.

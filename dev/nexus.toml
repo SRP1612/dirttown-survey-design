@@ -1,5 +1,7 @@
 # Nexus Mods settings, read by dev/nexus.py (see dev/RELEASING.md). No secrets here: the API key lives outside
 # the repo (NEXUSMODS_API_KEY or ~/.nexusmods_api_key).
+# Last public main file, independent of GitHub. Confirm before publication and advance after verification.
+last_release = "0.9.3.3"
 game = "dirttown"
 mod  = 397                                # nexusmods.com/dirttown/mods/397
 
@@ -19,7 +21,7 @@ name               = "Survey Design {{version}}"
 category           = "main"
 archive_previous   = false                # false: the old version shows under "Old versions", as with 0.7.0
 update_mod_version = true                 # the mod's version on Nexus becomes this one
-description        = 'The mod. Put the zip into <game folder>\mods\ as it is, or unzip it into <game folder>\. Requires Dirt Town Mod Loader {{loader}} and Dirt Town {{game_version}} (build {{game_build}}). Detailed guide and videos in progress. Press Num. for shortcuts.'
+description        = 'The mod. Put the zip into <game folder>\mods\ as it is, or unzip it into <game folder>\. Requires Dirt Town Mod Loader {{loader}} and Dirt Town {{game_version}} (build {{game_build}}). See the included guide for shortcuts.'
 
 [[file]]
 zip                = "survey_design-tools-{{version}}.zip"

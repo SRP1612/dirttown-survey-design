@@ -2,13 +2,13 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "0.9.4.0"
+version = "1.0.0.0"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.0"
 enabled = true
 needs = ["survey_design.dll"]
-events = ["frame"]
+events = ["frame", "tick"]
 
 [[setting]]
 name = "show hud"
@@ -283,12 +283,12 @@ help = "Metres between the numbered rings along a curve (1 to 100)."
 [[setting]]
 name = "follow curves"
 default = "Ctrl+T"
-help = "Toggles STD Contour Tracking vs pure in-game stick tracking while playing: machine grade hold, grade grid and contours follow this mod's road curves (and bank), or the straight lines between sticks again."
+help = "Toggle STD Contour Tracking. In a vehicle, enable to engage Hold grade on an STD road. Disable to release a hold started by STD. Entering a vehicle resets tracking to off."
 
 [[setting]]
 name = "blades follow curves"
 default = "on"
-help = "on (default): STD Contour Tracking drives machine grade hold (and grade grid) along this mod's road curves, banked shoulders and vertical transitions. Needs road curves enabled and stakeout from = sticks. off: pure in-game stick tracking everywhere (Ctrl+T toggles while playing)."
+help = "On-foot STD road surface for the grid and contours. Needs road curves and stakeout from = sticks. Vehicle tracking starts off on entry. Use Ctrl+T to engage it."
 
 [[setting]]
 name = "off plane tolerance m"

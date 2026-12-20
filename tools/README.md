@@ -1,22 +1,16 @@
 # Survey and Design: Civil 3D tools (optional)
 
-Three command-line helpers for the Civil 3D workflow. Most players do not need them: the mod itself exports surveys and
-designs (Ctrl+E) and plants a Civil 3D design in game (`stakeout from = design`, Ctrl+E, then Ctrl+J). See section 11
-of the guide (`docs/GUIDE.md`).
+Use **Ctrl+E** in Dirt Town to export a design or survey. To share a site with another player, send the `.dtdesign` from `share\`. They can preview it under **File > Import**. For manual junctions, use a version that understands road paths. Send any custom road widths separately so the recipient can set them in **Properties**.
 
-- `dt_survey.py`: surveys the current ground of a running game (whole map, an area, around you, or spot shots from a
-  CSV) through the Mod Loader's `mods\kit_cmd.txt`, and writes LandXML, Esri ASCII DEM, PNEZD CSV and a preview PNG.
-- `dt_sticks.py`: lists, exports and imports grade sticks in a `.save` file (LandXML feature lines, PNEZD or CSV).
-  It backs up the save to `backups\` first. Writing saves has not been re-tested on game build `25c710534b58` yet:
-  keep your own copy of the save too.
-- `dt_preflight.py`: checks a design (LandXML, PNEZD, CSV or `.dtdesign`) before you import it, without changing it or
-  the save. See "Preflight a design" below.
+## Choose a tool
 
-Needs Python 3.8 or newer (standard library only, no `pip install`). Keep this folder anywhere, not in the game
-folder, and run the commands from the folder that holds `tools\`, for example `python tools\dt_survey.py -h`.
+- **Check a design before planting** with `dt_preflight.py`. It reads LandXML, PNEZD, CSV and `.dtdesign` without editing the design or save. Start here if a file came from someone else.
+- **Survey current ground** with `dt_survey.py` while the game is running. It uses the Mod Loader's `mods\kit_cmd.txt` to sample the map, a rectangle, your surroundings or points in a CSV. Outputs include LandXML, Esri ASCII DEM, PNEZD CSV and a preview PNG.
+- **Read or edit a save directly** with `dt_sticks.py`. Close the game and work on a copy. It lists, exports and imports sticks and backs up the save to `backups\` before writing. Direct writes still need retesting on build `25c710534b58`. For live placement from Civil 3D, see section 11 of the player guide in the main ZIP.
 
-Where to get them: the `tools` folder of https://github.com/SRP1612/dirttown-survey-design, or the optional
-`survey_design-tools-<version>.zip` on the mod's Nexus Files tab.
+## Get started
+
+Download the optional `survey_design-tools-<version>.zip` from the Nexus Files tab or use the `tools` folder from https://github.com/SRP1612/dirttown-survey-design. Extract it anywhere convenient. Use Python 3.8 or newer with the standard library. Run commands from the folder containing `tools\`. For help, try `python tools\dt_survey.py -h`.
 
 ## Preflight a design
 
