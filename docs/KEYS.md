@@ -19,8 +19,8 @@ setting name below; `none` turns a key off. In game, **Ctrl+K** shows a card wit
 | Ctrl+F7 | `zero stake road` | Experimental temporary road at the blade. Requires solo play with empty game groups, S&D points off and the map closed. |
 | Ctrl+M | `show map` | Open or close the map. With the map focused, F1 shows the map controls. |
 | Ctrl+B | `volumes` | Measure cut and fill. Press again to hide or re-measure. With quantities on, **Ctrl+Shift+B** toggles the slip between summary and detail (Shift plus your volumes key). |
-| Ctrl+E | `export design` | Export the shown sticks or design (LandXML, PNEZD, sticks CSV) and a `.dtdesign` share file |
-| Ctrl+J | `import design` | Import the newest shared design from `<output folder>\import`: once to see what it holds, again within 10 s to plant it (or FILE v > Import on the map); Ctrl+Z undoes it |
+| Ctrl+E | `export design` | Export game sticks or a loaded design (LandXML, PNEZD, sticks CSV) and a `.dtdesign` share file. Unavailable in S&D points. |
+| Ctrl+J | `import design` | In Game stakes, import the newest shared design from `<output folder>\import`: once to see what it holds, again within 10 s to plant it (or FILE v > Import on the map); Ctrl+Z undoes it |
 | Numpad 9 | `next stake` | Next stake of the selected colour |
 | Numpad 7 | `previous stake` | Previous stake of the selected colour |
 | Numpad 1 | `next colour` | First stake of the next colour |
@@ -39,14 +39,14 @@ setting name below; `none` turns a key off. In game, **Ctrl+K** shows a card wit
 | Numpad 6 | `snap to curve` | Snap the selected stick onto a ring of another colour's road curve |
 | Ctrl+Numpad 4 | `snap to edge` | Snap the selected pad stick or road end onto the nearest edge of another colour's road, at its height |
 | Ctrl+Numpad 0 | `delete stake` | Remove the selected stick (through the game's stick tool); undo plants it back |
-| Ctrl+Z | `undo edit` | Undo one edit, including a whole drawing or batch (default 50 steps). Radius and bank changes have no undo. |
+| Ctrl+Z | `undo edit` | Undo one edit, including a whole drawing or batch (default 50 steps). You can undo radius, bank and grade break adjustments. |
 | Ctrl+Y | `redo edit` | Redo what undo last took back (a new edit clears it) |
 | Ctrl+Numpad 8 | `curve radius up` | Bigger radius for the selected bend |
 | Ctrl+Numpad 2 | `curve radius down` | Smaller radius for the selected bend |
 | Ctrl+Numpad 5 | `place curve sticks` | Plant a stick on every ring of the selected road's curves, in a free colour; undo removes them |
 | Ctrl+Numpad 9 | `curve bank up` | 0.5 percentage points more bank (maximum 100% / 45°) on the selected bend (outside of the curve up) *(experimental)* |
 | Ctrl+Numpad 3 | `curve bank down` | 0.5 % less bank on the selected bend; at a set 0 % once more: back to auto (design speed) or the default *(experimental)* |
-| Ctrl+Numpad 6 | `bake bank to pad` | Bake the selected road (curves, banks, run-offs) into a pad of grade sticks along both edges, in a free colour, so the game itself has the banked road; undo removes them *(experimental)* |
+| Ctrl+Numpad 6 | `bake bank to pad` | Bake the road into a pad in a free game colour or a read-only strip in S&D points. Undo removes the bake. *(experimental)* |
 | Ctrl+Numpad 7 | `loop road` | Make the selected stick's road a closed loop, linked in the order its sticks were placed. On a loop: tidy it to the shortest way round; twice within 4 s: an ordinary road again |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected stick with the next one round its loop |
 | Ctrl+T | `follow curves` | Start or stop S&D tracking on the selected project road. The blade may move immediately. Game Hold Grade has priority. |

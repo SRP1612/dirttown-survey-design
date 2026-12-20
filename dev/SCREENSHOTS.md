@@ -7,6 +7,27 @@ Save all captures in `docs\images\` (big full-screen shots as .jpg, quality 88) 
 - Ensure original ground is captured on the site so `ORIGINAL` / `CAPTURED` and `vs now / vs original` appear.
 - Keep `hud corner = top left` (default) so the screenshots match the guide text.
 
+## 1.0.0.0 website and guide media
+
+These are candidates for [the website](../docs/index.html), the [guide](../docs/GUIDE.md) and Nexus. Check each take against the final build before replacing an image. The times are elapsed video positions. Numbers prefixed with # refer to local survey captures. Keep raw sessions private.
+
+| Placement | Where to look | What to keep |
+|---|---|---|
+| Website S&D points, guide branch tutorial | [Pass 3](PASS3_2026-12-19.md), 06:12–06:15 and #156, #161, #172 | Show the R01 point snap and the separate R02 branch. Skip the zero-length refusal at 06:13 or retake the click. Keep all three original points visible. |
+| Fork fitting GIF and guide still | Pass 3, 08:16–08:19, #215 | Show Via changing from 9.5 m to 14.5 m and back to Auto. Use #215 separately for the T fork. |
+| Guide midpoint placement | [Pass 4](PASS4_2026-12-19.md), 03:25–03:27, #64 and #69, or 05:04–05:05, #101 and #106 | Keep the R01 midpoint preview and the resulting point together. Pass 3 placed this point incorrectly. |
+| Website yard approach, guide Join pad | [Initial solo run](TESTING.md#release-1000-check), 06:16–06:50, #129 and #157 | Use the profile and cut/fill view for the 7 m approach from R03 to P01. Show the pad surface staying fixed. |
+| Website Sharing, guide import preview | Pass 4, #162, #190, #194 and 09:38–09:40 | Show disabled sharing in S&D and the two-stick Game stakes preview. Remove identifying filenames and paths before use. |
+| Website Road design, guide banking | Pass 3, #234 and #239 | Pair the 84% and 100% diagrams with their 40° and 45° labels. Retake the obscured world ribbon. |
+
+### Shots still needed
+
+- **Hero and social preview.** A player should frame the full blade on a clear road, with S&D tracking ON and game hold off. Take a second clean view for the website preview and Nexus header. Check the crops at 1920 × 1080, 1200 × 630 and 1300 × 372.
+- **Controls and upgrade.** Show the current key card, the bottom toolbar and a two-corner Game stakes pad. Match the corner heights and subtraction to the new picture. The earlier P01 setup uses S&D points.
+- **On foot.** With a physical mouse, record a single wheel step on a highlighted wedge, then release. Show the final value holding steady.
+- **Game stakes roads.** Capture Manual path and Connect, then the 8 m road with one 5 m leg. Keep Varies, New legs and the taper readable.
+- **Final review.** Check every gallery caption, control name, image description and link. Pair each online clip with a printable still. Record the source, final filename, crop and destination in this list and update [the image records](release_gate.toml). Replace the older-build notice once all illustrations match. Review HTML and packaged PDF before sign-off.
+
 ## December 18, 2026 — 0.9.3.3 Bandicam recording & F8 dumps
 
 Captured on Dirt Town 0.2.0 (`25c710534b58` / `0.9.3.3`) from `bandicam 2026-12-18 13-28-27-367.mp4` (1920 × 1080, 27:16.12) and afternoon F8 dumps (`mark_74343324-20261218-13*.zip`, 2560 × 1440 `shot_ui.jpg`). Replaces the older Dec 14 orange-ribbon hero/bank shots and pre-0.9.3.3 map/slip shots.
