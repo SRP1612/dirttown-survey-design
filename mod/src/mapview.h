@@ -2672,7 +2672,8 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     const double minGap = in.independent ? kPointTolerance : in.minGap > 0 ? in.minGap : gap::kDefault;
     const auto others = SpacingPoints(d, area, in.independent);
     const size_t existing = extend ? size_t(SticksIn(d, area)) : 0;
-    PlantPoint endPt{}; const bool haveEnd = extend && pen.draft.empty() && RoadEnd(d, area, &endPt);
+    PlantPoint endPt{}, cursorPoint{pi.cx,pi.cz};
+    const bool haveEnd = extend && pen.draft.empty() && RoadEnd(d,area,&endPt,in.independent ? &cursorPoint : nullptr);
     auto elev = [&](const PlantPoint& first) {
         PadElev e; e.mode = PadMode(std::clamp(pen.padMode, 0, 2)); e.y0 = first.y; e.ox = first.x; e.oz = first.z;
         e.gradePct = pen.padGrade; e.dirDeg = pen.padDir; e.offset = pen.padOffset;
@@ -2816,6 +2817,10 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     if (!sc) return;
     pen.picked = int(sc - pen.cands.data());
     const Locks lk = rect ? Locks() : pen.locks;
+    if (haveEnd && in.independent) {
+        const PlantPoint snapped{sc->x,sc->z};
+        RoadEnd(d,area,&endPt,&snapped);
+    }
     pen.place = Place(from, sc->x, sc->z, sc->y, lk, c.ground);
     // Pad mode determines the corner elevation before the game rounds each stick.
     if (!road) {
@@ -2832,6 +2837,14 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
         const bool noGround = !fv.empty() && !fv.back().valid && fv.back().why.find("No ground height") == 0 && std::isfinite(pen.place.y);   // the lock gave it a height
         pen.ok = !fv.empty() && (fv.back().valid || noGround); pen.why = pen.ok || fv.empty() ? std::string() : fv.back().why;
         pen.picked = int(pen.cands.size()) - 1;                    // the free cursor candidate (always last)
+    }
+    if (haveEnd && in.independent && pen.place.moved) {
+        const PlantPoint placed{pen.place.x,pen.place.z};
+        PlantPoint actual;
+        if (RoadEnd(d,area,&actual,&placed) && (actual.x != endPt.x || actual.z != endPt.z)) {
+            pen.ok = false;
+            pen.why = "Locks move the point nearer the other end. Adjust the locks or cursor.";
+        }
     }
     if (area < 0) { pen.ok = false; pen.why = pen.colourWhy; }
     if (pen.ok && (pen.place.moved || lk.elev || lk.grade)) {
@@ -4128,7 +4141,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (st.addColour == kAddNone) st.addColour = kAddSel;
                     }
                 }
-                Tip(in.independent ? "Click to place a point. Shift+click another group's point to copy its position and height." : "Left-click on open ground to place a stick of the chosen colour. Right-click or Ctrl+D exits Place stick back to Edit.");
+                Tip(in.independent ? "Open roads extend from the nearer end. Shift+click another group's point to copy its position and height." : "Left-click on open ground to place a stick of the chosen colour. Right-click or Ctrl+D exits Place stick back to Edit.");
                 char lab[64];
                 if (st.addColour == kAddNone) snprintf(lab, sizeof lab, "Add to: none  v##add");
                 else if (st.addColour < 0) snprintf(lab, sizeof lab, "Add to: as selected  v##add");
@@ -6921,7 +6934,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 dl->AddCircleFilled(q, 4.5f * k, col); dl->AddCircle(q, 4.5f * k, kInk, 12, Px(1.3f));
             }
             dtools::PlantPoint endPt{};
-            const bool contEnd = pen.target.extend && pen.draft.empty() && dtools::RoadEnd(*in.design, pen.target.area, &endPt);
+            const dtools::PlantPoint first = pen.draft.empty() ? dtools::PlantPoint{pen.place.x,pen.place.z} : pen.draft.front();
+            const bool contEnd = pen.target.extend && (pen.draft.empty() || in.independent) &&
+                dtools::RoadEnd(*in.design,pen.target.area,&endPt,in.independent ? &first : nullptr);
+            if (contEnd && !pen.draft.empty())
+                dl->AddLine(P(endPt.x,endPt.z),P(first.x,first.z),col,lw);
             if (contEnd) { const ImVec2 q = P(endPt.x, endPt.z); dl->AddCircle(q, 8 * k, col, 16, Px(2.5f)); }
             ImVec2 labelTip{};
             ImVec4 preview{};

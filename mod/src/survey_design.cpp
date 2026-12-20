@@ -6045,7 +6045,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
     for (size_t fidx : order) {
         const auto& ft = g_design.f[fidx]; const size_t base = start[fidx];
         if (g_worldHide.Has(ft.area)) continue;   // hidden from the map's legend
-        if (!g_pass.finished && g_pass.plan.Offset() > 0 && g_pass.Includes(fidx)) continue;
+        if (!g_pass.finished && g_pass.Includes(fidx)) continue;
         const bool focus = g_detail == kFull || (g_detail == kFocus && fidx == selF);   // this colour gets all its text
         // focus: every other colour (all of them with nothing selected) is a faint line only - no names, rings,
         // curves, banks or pad triangles
@@ -6184,7 +6184,8 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
             }
         }
     }
-    if (g_pass.Ready() && g_pass.working && g_pass.plan.Offset() > 0) {
+    // The final pass is still a working surface. Its grid coincides with the design.
+    if (g_pass.Ready() && g_pass.working) {
         const double offset = g_pass.plan.Offset();
         for (const auto& line : g_pass.scan.lines) {
             if (g_worldHide.Has(line.area)) continue;
@@ -7325,21 +7326,23 @@ static void DrawPassControls() {
     const bool canScan = road && g_curves && !g_joinErrors.contains(road->feature);
     const auto& plan = g_pass.plan;
     const float k = paper::S();
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 300*k);
-    ImGui::TextUnformatted("S&D CONTOUR TRACKING");
+    auto note = [k](const std::string& message) {
+        ImGui::TextUnformatted(mapview::WrappedText(message.c_str(),300*k).c_str());
+    };
+    ImGui::TextUnformatted("S&D DIG PASSES");
     if (g_pass.source) {
         ImGui::Text("Plan for %s",g_pass.name.c_str());
         if (g_pass.source->pad) ImGui::Text("Linked pad %s",g_pass.source->pad->pad.Code().c_str());
         if (g_pass.source->fork) ImGui::Text("Network of %zu roads",g_pass.source->fork->roads.size());
     }
-    if (canScan) ImGui::Text("Selected %s", g_design.f[road->feature].name.c_str());
-    else ImGui::TextUnformatted("Select a valid S&D road with Road curves enabled.");
-    if (g_follow) ImGui::TextUnformatted("Turn tracking off to change passes.");
-    if (g_pass.source && !g_pass.Current()) ImGui::TextUnformatted("Design changed. Rescan or clear the plan.");
-    else if (g_pass.scan.failed) ImGui::TextUnformatted("Incomplete scan. Check ground coverage and joins.");
+    if (canScan) note("Selected " + g_design.f[road->feature].name);
+    else note("Select an S&D road with Road curves enabled.");
+    if (g_follow) note("Turn tracking off to change passes.");
+    if (g_pass.source && !g_pass.Current()) note("Design changed. Rescan or clear the plan.");
+    else if (g_pass.scan.failed) note("Incomplete scan. Check ground coverage and joins.");
     else if (g_pass.source && !g_pass.scan.done) ImGui::Text("Scanning... %zu samples",g_pass.scan.samples);
     else if (g_pass.Ready() && (!road || !g_pass.Matches(*road)))
-        ImGui::TextUnformatted("Select the planned road to arm tracking.");
+        note("Select the planned road to arm tracking.");
     ImGui::Separator();
     ImGui::BeginDisabled(g_follow);
     const auto depthText = mapview::LengthField(plan.depth);
@@ -7375,7 +7378,8 @@ static void DrawPassControls() {
         ImGui::Separator();
         ImGui::Text("Sampled max cut %.2f %s",readout::Length(g_pass.scan.maxCut),readout::Unit());
         ImGui::Text("Pass %d of %d   Step %.2f %s",plan.index+1,plan.Last()+1,readout::Length(plan.depth),readout::Unit());
-        ImGui::Text("Working offset %+.2f %s",readout::Length(plan.Offset()),readout::Unit());
+        if (plan.Offset() > 0) ImGui::Text("Target %.2f %s above grade",readout::Length(plan.Offset()),readout::Unit());
+        else ImGui::TextUnformatted("Target at finished grade");
         PassButtons();
         ImGui::SameLine();
         ImGui::BeginDisabled(g_follow || plan.index == plan.Last());
@@ -7394,12 +7398,14 @@ static void DrawPassControls() {
         }
         ImGui::EndDisabled();
         ImGui::EndDisabled();
-        ImGui::Checkbox("Show working surface (cyan)",&g_pass.working);
-        ImGui::Checkbox("Show finished surface",&g_pass.finished);
-        if (!g_world) ImGui::TextUnformatted("Turn on World to see surfaces.");
+        ImGui::Checkbox("Current pass in World (cyan)",&g_pass.working);
+        ImGui::Checkbox("Finished design in World",&g_pass.finished);
+        if (!g_world) note("Turn on World to see the surfaces.");
+        else if (g_pass.working) note("Close the map to see this pass. The map shows finished grade.");
+        if (plan.index && plan.index == plan.Last()) note("Use Previous to return to a higher cut.");
+    } else {
+        note("The scan includes linked roads and pads. Cut depths can vary between samples.");
     }
-    ImGui::TextUnformatted("Includes linked roads and pads. Passes step toward grade. Actual cuts can vary between samples.");
-    ImGui::PopTextWrapPos();
 }
 
 static void MapFrame(uintptr_t site, const Hud& h) {

@@ -206,6 +206,16 @@ full coverage with tracking off. Replay both poses in contour_control_test.
 11-axis 770 grader in lift and tilt. Both calibration screens show unset
 positions. These frames do not verify a recorded travel range.
 
+**Flower Hill, 2026-12-20, b5d109e-dirty.** Session 134422607415407504_51812,
+eight F8 dumps, #9 through #86. In the Bandicam segment starting 11:18:49,
+R01 extends from the far end around +77 s. The pass dialog splits words.
+At +167 s the 20.48 ft cut has 13 passes and the first target is +18.84 ft.
+By +187 s Next pass has reached finished grade. All six captures from #48
+onward show zero offset. The old renderer suppressed the cyan grid there.
+Stock dozer #82 has 1,153 updates and zero tip misses. #86 shows manual
+blade control and a tip outside after release. This run does not cover K11.
+
+- [ ] MAN-PASS-R01. Repeat in S&D points. Check the dialog wraps at spaces. Close the map with World on at passes 1, 13 and 12. Verify cyan at +18.84 ft, finished grade and +0.79 ft for the same sampled cut. Toggle each surface separately. Extend an open road near both ends using Place point and Draw, then undo and redo.
 - [ ] MAP-HEIGHT-1. Open Keys F1. Select two points, raise both, then set both to one height in feet and metres. Undo once per edit. Lower Max undo steps to 2 and check undo and redo in both sources. Restore the previous limit.
 - [ ] BANK-DEG-1. Enter 12.75 degrees on both sources. Check 0.5 degree nudges, 45 degree limit and manual zero. Reload after autosave. An old 100 percent bank must show 45 degrees.
 - [ ] MAN-PAD-COPY-1. In solo open S&D points and bake a bend. Switch to Game stakes, File > Import. Check the destination before confirming. Compare a yard and a curved strip with the native grid, including the inside bend. Verify Undo, occupied colours, spacing refusal, and that the source survives. Check the baked colour in an unmodded session after autosave.

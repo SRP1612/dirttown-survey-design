@@ -274,6 +274,11 @@ int main() {
     puts("PASS native coexistence, pad crossing, no native fallback at coverage loss and clean release");
 
     dig::Plan plan;
+    // Flower Hill R01, F8 #48. Next moves the current target, ending at grade.
+    assert(plan.Start(.5,6.2420998176114075) && plan.Last()==12);
+    assert(std::abs(plan.Offset()-5.742)<1e-8);
+    plan.Step(12); assert(plan.Offset()==0);
+    plan.Step(-1); assert(std::abs(plan.Offset()-.242)<1e-8);
     assert(!plan.Start(0,2.5) && !plan.Start(.5,NAN));
     assert(plan.FromOffset(.25,1.1) && plan.Last()==5 && plan.Offset()==1.1);
     assert(!plan.FromOffset(.25,-.1) && !plan.FromOffset(-.5,1));

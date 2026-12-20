@@ -234,6 +234,39 @@ int main() {
     }
     paper::g_k=1; g_independent=false;
 
+    // Flower Hill R01. The final pass still has a visible grid, even at zero offset.
+    g_independent = g_world = true;
+    g_design = {};
+    g_pass = {};
+    g_pass.source = std::make_shared<trial::Run>(trial::Run{g_site,0,{}});
+    g_pass.name = "R01";
+    g_pass.revision = g_geomRev;
+    g_pass.scan.done = true;
+    g_pass.scan.lines.push_back({{-3,20,0},{3,20,0},0});
+    g_pass.scan.maxCut = 6.2420998176114075;
+    REQUIRE(g_pass.plan.Start(.5,g_pass.scan.maxCut));
+    const View view{{0,0,0},{0,0,1},{1,0,0},{0,1,0},1,1,600,600};
+    for (int step : {0,12,11}) {
+        g_pass.plan.Step(step-g_pass.plan.index);
+        for (bool visible : {true,false}) {
+            g_pass.working = visible;
+            ImGui::NewFrame();
+            auto* dl = ImGui::GetBackgroundDrawList();
+            const int before = dl->VtxBuffer.Size;
+            DrawWorldScene(dl,view,g_site,SIZE_MAX,0);
+            REQUIRE((dl->VtxBuffer.Size > before) == visible);
+            ImGui::Begin("##pass_fixture");
+            ImGui::LogToBuffer();
+            DrawPassControls();
+            const std::string labels = ImGui::GetCurrentContext()->LogBuffer.c_str();
+            ImGui::LogFinish();
+            REQUIRE(labels.find("Pass "+std::to_string(step+1)+" of 13") != std::string::npos);
+            REQUIRE((labels.find("Target at finished grade") != std::string::npos) == (step==12));
+            ImGui::End();
+            ImGui::Render();
+        }
+    }
+    puts("PASS current pass grid and dialog at first, finished and previous grades");
     ImGui::DestroyContext();
     puts("Survey slip volumes and key card passed");
     return 0;

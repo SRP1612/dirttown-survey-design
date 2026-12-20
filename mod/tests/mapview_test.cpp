@@ -3657,6 +3657,50 @@ static void TestProjectPaths() {
     CHECK(apply(E::PathAutoSnap,{{0,3}}) && p.forks.empty());
 }
 
+static void TestNearestProjectEnd() {
+    using E = mapview::MapEvent;
+    independent::Editor ed;
+    auto& p = ed.project;
+    p.Create(65,false).pts = {{0,0,10,1,1},{20,0,10,2,2},{40,0,10,3,3}};
+    p.nextId = 4;
+    p.widths[bank::RoadWidthKey(65,1,2)] = 8;
+    independent::Ref selected{65,3};
+    std::string error;
+    auto apply = [&](const E& e) {
+        return ed.Apply(independent::Design(p),e,selected,{},10,
+            [](const auto& q,auto&) { return !independent::Encode(q).empty(); },error);
+    };
+    auto ids = [&]() {
+        std::vector<uint32_t> result;
+        for (auto& q : p.features.front().pts) result.push_back(q.id);
+        return result;
+    };
+    {
+        Rig r; r.d=independent::Design(p); r.in.independent=true;
+        auto& pen=r.st.pen; pen.kind=1; pen.colour=65; pen.snap=false;
+        mapview::PenIn mouse{true,-10,0};
+        mapview::PenUpdate(r.st,r.in,mouse);
+        CHECK(pen.target.extend && pen.ok && pen.place.haveFrom && Near(pen.place.length,10));
+        mouse.cx=52;
+        mapview::PenUpdate(r.st,r.in,mouse);
+        CHECK(pen.ok && Near(pen.place.length,12));
+    }
+    E point{E::Add}; point.stake=2; point.area=-1; point.x=-10; point.z=2; point.y=18;
+    CHECK(apply(point) && ids()==std::vector<uint32_t>({4,1,2,3}) && selected.id==4);
+    CHECK(p.widths.at(bank::RoadWidthKey(65,1,2))==8);
+    CHECK(apply(E{E::Undo}) && ids()==std::vector<uint32_t>({1,2,3}));
+    CHECK(apply(E{E::Redo}) && ids()==std::vector<uint32_t>({4,1,2,3}));
+    E draw{E::PlantMany}; draw.area=65; draw.road=true;
+    draw.pts={{-20,2,18},{-30,2,17}};
+    CHECK(apply(draw) && ids()==std::vector<uint32_t>({6,5,4,1,2,3}) && selected.id==6);
+    point.area=65; point.x=50;
+    CHECK(apply(point) && ids().back()==7);
+    point.x=10; point.z=12; // equal distance, retain the original append behaviour
+    CHECK(apply(point) && ids().back()==8);
+    draw.pts={{-25,2,17}}; draw.value="insert";
+    CHECK(apply(draw) && ids()==std::vector<uint32_t>({6,9,5,4,1,2,3,7,8}));
+}
+
 static void TestPadTransitionEditor() {
     using E = mapview::MapEvent;
     independent::Editor ed;
@@ -4177,6 +4221,7 @@ static void TestRadialLayout() {
 
 int main() {
     TestRadialLayout();
+    TestNearestProjectEnd();
     TestPadTransitionEditor();
     TestDirectBake();
     TestTwoPadEntrances();

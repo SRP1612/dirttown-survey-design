@@ -303,6 +303,10 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
             f = &p.Create(area, !e.road);
         } else if (f->shapedPad) return fail(baked);
         else if (e.kind == Event::PlantMany && f->pad == e.road) return fail("Element already in use");
+        const size_t existing = f->pts.size();
+        const bool prepend = e.value != "insert" && (e.kind == Event::Add
+            ? dtools::NearerStart(*f,e.x,e.z)
+            : !e.pts.empty() && dtools::NearerStart(*f,e.pts.front().x,e.pts.front().z));
         auto add = [&](double x, double z, double y) {
             stake::P q{x,z,y,0,p.nextId++};
             selected = {area,q.id};
@@ -313,6 +317,12 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         };
         if (e.kind == Event::Add) add(e.x,e.z,e.y);
         else for (const auto& q : e.pts) add(q.x,q.z,q.y);
+        if (prepend) {
+            // Keep IDs in click order. Only the new span runs backwards in the chain.
+            auto& pts = f->pts;
+            std::reverse(pts.begin()+existing,pts.end());
+            std::rotate(pts.begin(),pts.begin()+existing,pts.end());
+        }
     } else if (e.kind == Event::ClearAll || e.kind == Event::Clear) {
         if (e.kind == Event::Clear && !Group(p,area)) return fail("Choose a feature first");
         std::erase_if(p.features,[&](const auto& f) { return e.kind == Event::ClearAll || f.area == area; });

@@ -182,9 +182,17 @@ struct RoadPreview {
     }
 };
 
-// the last stick of the road in a colour, in the order the mod lists it (where a continued road goes on from)
-inline bool RoadEnd(const stake::Design& d, int area, PlantPoint* p) {
-    for (auto& f : d.f) if (f.area == area && !f.pad && !f.pts.empty()) { *p = {f.pts.back().x, f.pts.back().z, f.pts.back().y}; return true; }
+// S&D extends an open chain by plan distance. Preserve its direction and append on ties.
+inline bool NearerStart(const stake::Feature& f, double x, double z) {
+    auto distance = [&](const auto& q) { return std::hypot(x-q.x,z-q.z); };
+    return !f.pad && !f.closed && f.pts.size() >= 2 && distance(f.pts.front()) < distance(f.pts.back());
+}
+inline bool RoadEnd(const stake::Design& d, int area, PlantPoint* p, const PlantPoint* nearPoint = nullptr) {
+    for (const auto& f : d.f) if (f.area == area && !f.pad && !f.pts.empty()) {
+        const auto& q = nearPoint && NearerStart(f,nearPoint->x,nearPoint->z) ? f.pts.front() : f.pts.back();
+        *p = {q.x,q.z,q.y};
+        return true;
+    }
     return false;
 }
 

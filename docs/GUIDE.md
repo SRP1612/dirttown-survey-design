@@ -300,7 +300,9 @@ Dirt Town controls when the game saves. S&D writes successful edits separately.
 - **Awaiting autosave** appears when the timer is unavailable or the save is due but unconfirmed. S&D can finish linking the draft when you reopen the site.
 - **Unlinked draft** means S&D could not link the project to this slot. For example, Dirt Town can reuse a slot that already has an S&D project or source choice. S&D protects those files and keeps the new draft in `pending/`. Further autosaves to that slot won’t resolve the conflict. [Check the files before editing further](#recover-a-project).
 
-**S&D roads keep their point order.** Select a road point in Edit and use the bottom toolbar.
+**Extending an open road.** Choose the road in **Place point** or continue it in **Draw**. The first new point connects to the nearer end on the map. If both ends are equally close, it connects to the last end. A drawn extension stays together, and the existing points keep their order.
+
+Select a road point in Edit and use the bottom toolbar.
 
 - **Connect** joins two road ends. The first road keeps its name and code. Pick opposite ends of the same road to close a loop. Pick a branch end and an interior point on another road to create a T fork with road curves enabled.
 - **Unlink** detaches a fork or pad join first. On an ordinary road it separates the selected point and leaves the remaining stretches as separate roads. To cut just one leg, right-click it and choose **Break link here**. **Ctrl+Z** undoes one operation.
@@ -1238,8 +1240,8 @@ Pairs within 0.5 m of another stick can be skipped. A game pad can extend past i
 Keep the road at its finished elevation. **Passes** gives S&D tracking a temporary target above the design. The same vertical offset applies across the ramp, its banks and any explicitly joined roads or pad. Crossing roads stay separate.
 
 1. With tracking off, select a point on the S&D road. Open **Passes** beside **Tracking** on the bottom map toolbar. Check the road code.
-2. Enter **Pass depth** in the displayed units (default 0.50 m) and choose **Plan passes**. S&D samples current ground across the target. Check **Sampled max cut**, the pass count and **Working offset**. To start at a different height, enter a positive offset above the design and choose **Set starting offset**.
-3. Turn on **World** to see the cyan working surface alongside the finished design. Check the pass number and road code on the slip before engaging tracking. Quantities and the map still refer to finished grade.
+2. Enter **Pass depth** in the displayed units (default 0.50 m) and choose **Plan passes**. S&D samples current ground across the target. Check **Sampled max cut**, the pass count and the target height above grade. To start at a different height, enter a positive offset above the design and choose **Set starting offset**.
+3. Turn on **World** and close the map. The cyan grid shows one pass at a time. On the last pass it lies on the finished design. Check the pass number and road code on the slip before engaging tracking. Quantities and the map still refer to finished grade.
 4. Complete the pass, turn tracking off and choose **Next pass** on the slip or in **Passes**. Reposition, check the offset and re-engage. **Previous** goes back one step. **Finished grade** goes straight to zero offset.
 
 For a sampled 2.50 m cut with 0.50 m steps, the five targets are 2.00, 1.50, 1.00, 0.50 and 0 m above grade. The last step can be shorter. Pass depth sets the spacing between targets. High spots between samples, missed material and machine movement can still produce a deeper cut.
