@@ -7,8 +7,8 @@ import sys
 import tempfile
 
 game = Path(sys.argv[1] if len(sys.argv) > 1 else r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\dirttown.exe").resolve()
-if hashlib.sha256(game.read_bytes()).hexdigest() != "c8569b9d05f75550d7adc4ef868e2826fe792bcf194290c20979ca76e01acf35":
-    sys.exit("Requires an unmodified public 25c710534b58 executable")
+if hashlib.sha256(game.read_bytes()).hexdigest() != "9f02cd8c62056b51927afb3ed1f094f2ffa8d0e5589c74083d604a2231cc906c":
+    sys.exit("Requires an unmodified public 8bc760ee0dcf executable")
 build = Path(__file__).resolve().parents[1] / "build"
 out = build / "standalone"
 for kind in ["standalone", "plugin"]:

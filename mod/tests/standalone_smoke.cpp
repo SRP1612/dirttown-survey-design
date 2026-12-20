@@ -1,8 +1,11 @@
 // Offline. Only operate on a private, non-executable data copy of the public game image.
 // Link the real standalone S&D object. The second process uses the ordinary plugin via a mock SDK host.
-#include "../standalone/runtime.cpp"
 #include <fstream>
+#include "../src/bladehook.h"
+#include "../src/contour_control.h"
+#include "../src/mpowner.h"
 
+#include "../standalone/runtime.cpp"
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "Failed at %d: %s\n", __LINE__, #x); return 1; } } while (0)
 static int frames, ticks;
 static bool guiOk;
@@ -16,43 +19,60 @@ static void TestTick(uintptr_t) { ++ticks; }
 int wmain(int argc, wchar_t** argv) {
     CHECK(argc == 3);
     std::ifstream input(argv[1], std::ios::binary);
-    std::vector<char> raw(33303552);
+    std::vector<char> raw(34397464);
     CHECK(input.read(raw.data(), raw.size()));
     auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(raw.data() + reinterpret_cast<const IMAGE_DOS_HEADER*>(raw.data())->e_lfanew);
-    CHECK(nt->OptionalHeader.SizeOfImage == 0x21FC000);
-    g_game = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x21FC000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    CHECK(nt->OptionalHeader.SizeOfImage == 0x2305000);
+    g_game = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2305000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
     CHECK(g_game);
     memcpy(g_game, raw.data(), nt->OptionalHeader.SizeOfHeaders);
     auto section = IMAGE_FIRST_SECTION(nt);
     for (unsigned i=0; i<nt->FileHeader.NumberOfSections; ++i, ++section) {
         CHECK(size_t(section->PointerToRawData) + section->SizeOfRawData <= raw.size());
-        CHECK(size_t(section->VirtualAddress) + section->SizeOfRawData <= 0x21FC000);
+        CHECK(size_t(section->VirtualAddress) + section->SizeOfRawData <= 0x2305000);
         memcpy(g_game + section->VirtualAddress, raw.data() + section->PointerToRawData, section->SizeOfRawData);
     }
-    CHECK(!Matches(33303553));
+    CHECK(!Matches(33303552)); // former public
+    CHECK(!Matches(34386712)); // former staging
+    CHECK(!Matches(34397465));
+    MLApi old{};
+    old.version = ML_API_VERSION;
+    old.game_id = "25c710534b58";
+    old.game = g_game;
+    old.Log = ApiLog;
+    CHECK(!DtGameInit(&old, "survey_design") && !dtg::g_b);
     CHECK(Matches(raw.size()));
-    g_game[0x1D0B759] ^= 1;
+    g_game[0x1E075B9] ^= 1;
     CHECK(!Matches(raw.size()));
-    g_game[0x1D0B759] ^= 1;
-    g_game[0x90EAE0] ^= 1;
+    g_game[0x1E075B9] ^= 1;
+    g_game[0x971330] ^= 1;
     CHECK(!AttachEvents() && g_loaderWrites.empty() && g_stubUsed == 0);
-    g_game[0x90EAE0] ^= 1;
+    g_game[0x971330] ^= 1;
     wchar_t host[MAX_PATH];
     CHECK(GetModuleFileNameW(nullptr, host, MAX_PATH));
     Start(host);
     CHECK(ready && frame && tick && g_loaderWrites.size() == 5 && g_hooked.size() == 5);
-    CHECK(!api.HookCall("test", 0xF51919, 0xCDD0B0, (void*)TestTick, (void**)&tick));
-    CHECK(!memcmp((void*)g_kitMouseNext, "\x3a\x9c\x24\x90\x02\x00\x00\xff\x25", 9));
+    CHECK(!api.HookCall("test", 0xFAC204, 0xD3DD70, (void*)TestTick, (void**)&tick));
+    CHECK(!memcmp((void*)g_kitMouseNext, "\x3a\x9c\x24\x50\x02\x00\x00\xff\x25", 9));
     char setting[48];
     CHECK(api.Setting("survey_design", "show hud", setting, sizeof setting) && !strcmp(setting, "F8"));
     CHECK(api.Setting("survey_design", "show keys", setting, sizeof setting) && !strcmp(setting, "Ctrl+K"));
     CHECK(!std::filesystem::exists("mod_configs/mod_loader.ini"));
-    std::vector<uint8_t> site(0x16000);
+    std::vector<uint8_t> site(0x18000);
     frame = TestFrame;
     tick = TestTick;
     KitLightTick(uintptr_t(site.data()));
     int player = -1;
     CHECK(ticks == 1 && !Session(&player) && player == 0);
+    uintptr_t machines[] = {111, 222};
+    *reinterpret_cast<uintptr_t**>(site.data()+g_site.machines) = machines;
+    *reinterpret_cast<size_t*>(site.data()+g_site.machines+8) = 2;
+    auto& seat = *reinterpret_cast<int*>(site.data()+g_site.seat);
+    CHECK(ApiControlled(uintptr_t(site.data())) == 111);
+    seat = 1;
+    CHECK(ApiControlled(uintptr_t(site.data())) == 222);
+    seat = 2;
+    CHECK(!ApiControlled(uintptr_t(site.data())));
     site[g_site.online] = 1;
     site[g_site.player] = 2;
     CHECK(Session(&player) && player == 2);
@@ -102,4 +122,23 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(reinterpret_cast<DWORD (WINAPI*)(LPCWSTR, LPDWORD)>(size)((std::filesystem::path(sys)/"kernel32.dll").c_str(), &dummy));
         puts("PASS standalone startup, settings, session, events, ImGui and version exports");
     }
+    // Exercise lazy game bindings on the same non-executable image.
+    CHECK(dtg::g_b == &dtg::kPublic && dtg::g_gameCam && dtg::g_autosaveHz);
+    CHECK(trial::Supported());
+    blade::InitGradeControl(&api, "survey_design");
+    CHECK(blade::toggleGrade && blade::Install(&api, "survey_design") && blade::readHooked);
+    for (bool hooked : blade::g_hooked) CHECK(hooked);
+    for (bool hooked : blade::g_nearHooked) CHECK(hooked);
+    mpown::g_ml = &api; mpown::g_mod = "survey_design";
+    mpown::Install();
+    CHECK(mpown::g_hookState == 1 && mpown::g_origDispatch[0] && mpown::g_origDispatch[1]);
+    // Apply the two relocations normally done by Windows.
+    for (auto v : {0x1F40CD0, 0x1F3F870}) {
+        auto table = uintptr_t(g_game + v);
+        auto& pose = *reinterpret_cast<uintptr_t*>(table + 0x278);
+        pose = pose - nt->OptionalHeader.ImageBase + uintptr_t(g_game);
+        auto expected = v == 0x1F40CD0 ? contour::Driver::Dozer : contour::Driver::Script;
+        CHECK(contour::Install(&api, "survey_design", uintptr_t(&table), contour::Mode::Full) == expected);
+    }
+    puts("PASS camera, autosave, grade, multiplayer, stock and scripted machine bindings");
 }

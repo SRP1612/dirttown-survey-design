@@ -35,16 +35,8 @@ struct Build {
     uint32_t ground; const char* hGround; uint32_t rot; uint32_t heading;
     uint32_t mach, seat, player, walkers;
 };
-inline const Build kBuilds[] = {
-    { "d688fe6ae923", 32177152, 0xBDC6B0, "c5d857e4448b81982b0000", 0x19D4380, 0xEF0,  0x15290, 0x1567C, 0x15734, 0x151C0 }, // kit_bring.cpp:84-97, kit.cpp:598-606
-    { "6567e33bb70c", 32364032, 0xBF87D0, "c5d857e4448b81582c0000", 0x1A00C00, 0xEF0,  0x158A0, 0x15C8C, 0x15D54, 0x157D0 }, // kit_bring.cpp:100-113, kit.cpp:608-616
-    { "48a77946f76f", 32450048, 0xC1B690, "c5d857e4448b81382c0000", 0x1A0EFE0, 0x10F0, 0x15750, 0x15B3C, 0x15BF4, 0x15680 }, // kit_bring.cpp:116-129, kit.cpp:618-626
-    { "5c25db8fe242", 32745472, 0xC55750, "c5d857e4448b81582c0000", 0x1A4E620, 0x10F0, 0x15770, 0x15B5C, 0x15C14, 0x156A0 }, // kit_bring.cpp:132-145, kit.cpp:629-637
-    { "4b79ec0bbdee", 32819200, 0xC619F0, "c5d857e4448b81582c0000", 0x1A5F160, 0x1110, 0x15790, 0x15B7C, 0x15C34, 0x156C0 }, // kit_bring.cpp:146-159, kit.cpp:639-647
-    { "3c3449b46d64", 33298944, 0xCBD8F0, "c5d857e4448b81582c0000", 0x1AC7760, 0x1110, 0x15110, 0x154EC, 0x155B4, 0x15040 }, // loader 4.0.0 k3c34
-    { "25c710534b58", 33303552, 0xCBD930, "c5d857e4448b81582c0000", 0x1AC8320, 0x1110, 0x15110, 0x154EC, 0x155B4, 0x15040 }, // local loader port (research/port_tools)
-    { "6b14b4017d86", 34386712, 0xD42890, "c5e057db448b81a82c0000", 0x1BB0AE0, 0x1170, 0x154A0, 0x1589C, 0x15954, 0x153D0 }, // loader 4.0.6 kB6b1 (staging3 27489676)
-};
+inline constexpr Build kPublic{"8bc760ee0dcf", 34397464, 0xD19D00, "c5e057db448b81202c0000", 0x1BE02F0, 0x1170,
+                               0x15760, 0x15B5C, 0x15C14, 0x15690};
 using GroundFn = float (*)(uintptr_t site, float x, float z);   // kit_bring.cpp:367
 using RotFn = float* (*)(float* out, uintptr_t m);              // kit_bring.cpp:57: out = quaternion (x, y, z, w)
 inline const MLApi* g_ml = nullptr;
@@ -80,7 +72,9 @@ template <class T> inline bool Rd(uintptr_t a, T* v) {
 inline uintptr_t MachineAt(uintptr_t s, int64_t n) {
     uintptr_t b = 0, e = 0, m = 0;
     if (!Rd(s + g_b->mach, &b) || !Rd(s + g_b->mach + 8, &e)) return 0;
-    if (n < 0 || !b || e < b || (e - b) / 8 > 4096 || (uint64_t)n >= (e - b) / 8) return 0;
+    if (!b || n < 0) return 0;
+    const auto count = g_b == &kPublic ? e : (e >= b ? (e-b)/8 : 0);
+    if (count > 4096 || uint64_t(n) >= count) return 0;
     return Rd(b + (uint64_t)n * 8, &m) ? m : 0;
 }
 // compass bearing of a horizontal direction (fx, fz): north = -Z, east = +X
@@ -181,6 +175,7 @@ inline bool GameCam(uintptr_t site, DtCam* c) {
 inline bool DtGameInit(const MLApi* ml, const char* mod) {
     using namespace dtg;
     g_autosaveHz = 0;
+    g_b = nullptr; g_ground = nullptr; g_rot = nullptr; g_grid = g_gameCam = false;
     g_ml = ml; g_mod = mod ? mod : "";
     if (!ml) return false;
     if (ml->version < 3) { ml->Log(g_mod, "dt_game: loader API %d has no game_id (needs 3): no ground height", ml->version); return false; }
@@ -190,46 +185,25 @@ inline bool DtGameInit(const MLApi* ml, const char* mod) {
     wchar_t exe[MAX_PATH] = L""; GetModuleFileNameW(nullptr, exe, MAX_PATH);
     WIN32_FILE_ATTRIBUTE_DATA fa{}; uint64_t size = 0;
     if (GetFileAttributesExW(exe, GetFileExInfoStandard, &fa)) size = ((uint64_t)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
-    for (const Build& b : kBuilds) if (!strcmp(id, b.id) && size == b.size) g_b = &b;
+    if (g_ib && !strcmp(id, kPublic.id) && size == kPublic.size &&
+        Is(0x1E075B9, "38626337363065653064636600302e322e3000")) g_b = &kPublic;
     if (!g_b || !g_ib) {
-        ml->Log(g_mod, "dt_game: game %s (%llu bytes) is not a build the loader's tables have: no ground height", *id ? id : "(no id)", (unsigned long long)size);
+        ml->Log(g_mod, "dt_game: game %s (%llu bytes) is unsupported. Update Dirt Town to Steam 27535554 (8bc760ee0dcf). S&D inactive", *id ? id : "(no id)", (unsigned long long)size);
         return false;
     }
     // the same checks the loader makes before using these routines (kit_bring.cpp:989-990, 998)
     g_ground = Is(g_b->ground, g_b->hGround) ? (GroundFn)(g_ib + g_b->ground) : nullptr;
     g_rot = Is(g_b->rot, "4883ec78") ? (RotFn)(g_ib + g_b->rot) : nullptr;
-    // Map grid (5c25 only). The loader's grid layout (luau_bridge.cpp:940-947, g_gridShift 0 up to 5c25 per
-    // luau_bridge.cpp:897): width u32 +0x9C, height u32 +0xA0, cell float +0xAC, origin cells i32 +0xBC/+0xC0. The
-    // loader finds the grid by "lea r10, [rcx + disp32]" in the height code (luau_bridge.cpp:930); in 5c25's ground
-    // routine that is lea r10, [rcx+0x3990] at +0x10F, and the same routine reads every field above at grid+offset
-    // (cell +0x0B, ox +0xC4, oz +0xD8, width +0xE4, height +0xF0), all from rcx = site. Those bytes are checked here.
-    // 25c7 (research/port_tools/dtgame_25c7.py): same routine, every grid field read +0x18 further (the loader's
-    // g_gridShift); the render camera moved to site+0x34EC0 (lea rax, [r12+0x34EC0] at 0x9097F6).
-    if (g_ground && !strcmp(g_b->id, "5c25db8fe242"))
-        g_grid = Is(g_b->ground + 0x0B, "c5fa10993c3a0000") && Is(g_b->ground + 0xC4, "442b894c3a0000") &&
-                 Is(g_b->ground + 0xD8, "442b81503a0000") && Is(g_b->ground + 0xE4, "448b912c3a0000") &&
-                 Is(g_b->ground + 0xF0, "443b81303a0000") && Is(g_b->ground + 0x10F, "4c8d9190390000");
-    if (g_ground && !strcmp(g_b->id, "25c710534b58")) {
-        g_grid = Is(g_b->ground + 0x0B, "c5fa1099543a0000") && Is(g_b->ground + 0xC4, "442b89643a0000") &&
-                 Is(g_b->ground + 0xD8, "442b81683a0000") && Is(g_b->ground + 0xE4, "448b91443a0000") &&
-                 Is(g_b->ground + 0xF0, "443b81483a0000") && Is(g_b->ground + 0x10F, "4c8d9190390000");
-        g_gridOff = 0x3990; g_gridShift = 0x18;
-        // 25c7 main loop: save_minutes, minutes to seconds, site tick, then seconds to ticks.
-        if (Is(0x915985, "c4c17a10a424d42c0000") && Is(0x917888, "c5da590560e63b01418b9c24446d0100") &&
-            Is(0x9178A1, "c5fa5905f71c3201"))
-            g_autosaveHz = uintptr_t(g_ib + 0x1C395A0);
-    }
-    if (g_ground && !strcmp(g_b->id, "6b14b4017d86")) {
-        // 6b14: ground tail-calls 0xD427C0, which reads grid at site+0x39F0 with unshifted field offsets (cell +0xAC, w +0x9C, h +0xA0, ox +0xBC, oz +0xC0)
-        g_grid = Is(0xD427C0 + 0x00, "c5fa10819c3a0000") && Is(0xD427C0 + 0x1A, "442b81b03a0000") &&
-                 Is(0xD427C0 + 0x2E, "442b89ac3a0000") && Is(0xD427C0 + 0x3A, "448b918c3a0000") &&
-                 Is(0xD427C0 + 0x46, "443981903a0000") && Is(0xD427C0 + 0x65, "4c8d91f0390000");
-        g_gridOff = 0x39F0; g_gridShift = 0;
-        g_areasOff = 0x1650; g_machShift = 0x30;
-    }
-    if (!strcmp(g_b->id, "5c25db8fe242")) g_gameCam = Is(0x89A6A7, "498d8424a05b0300");
-    if (!strcmp(g_b->id, "25c710534b58")) { g_gameCam = Is(0x9097F6, "498d8424c04e0300"); g_renderCam = 0x34EC0; }
-    if (!strcmp(g_b->id, "6b14b4017d86")) { g_gameCam = Is(0x985AA3, "498d87a0560300"); g_renderCam = 0x356A0; }
+    // Steam 27535554. The ground lookup delegates to the grid routine at D19C30.
+    g_grid = g_ground && Is(0xD19C30, "c5fa1081243a0000") && Is(0xD19C4A, "442b81383a0000") &&
+             Is(0xD19C5E, "442b89343a0000") && Is(0xD19C6A, "448b91143a0000") &&
+             Is(0xD19C76, "443981183a0000") && Is(0xD19C95, "4c8d9178390000");
+    g_gridOff = 0x3978; g_gridShift = 0;
+    g_areasOff = 0x1650; g_machShift = 0x30;
+    g_gameCam = Is(0x96BB13, "498d86c05c0300"); g_renderCam = 0x35CC0;
+    if (Is(0x977E09, "c4c17a10a6942c0000") && Is(0x979F08, "c5da5905c88d4501418b9ebc740100") &&
+        Is(0x979F20, "c5fa5905f8f73a01"))
+        g_autosaveHz = uintptr_t(g_ib + 0x1D29720);
     ml->Log(g_mod, "dt_game: game %s: ground height %s (game+0x%X), machine rotation %s, map rectangle %s, camera %s",
             g_b->id, g_ground ? "on" : "OFF (routine bytes differ)", g_b->ground, g_rot ? "on" : "off", g_grid ? "on" : "off", g_gameCam ? "the game's render camera" : "by search (on foot only)");
     return g_ground != nullptr;
@@ -241,8 +215,8 @@ inline int DtFirstAutosaveSeconds(uintptr_t site) {
     using namespace dtg;
     float minutes, hz;
     int tick;
-    if (!site || !g_autosaveHz || !Rd(g_autosaveHz, &hz) || !Rd(site + 0x2CD4, &minutes) ||
-        !Rd(site + 0x16D44, &tick) || tick < 0 || !(hz >= 1 && hz <= 1000) ||
+    if (!site || !g_autosaveHz || !Rd(g_autosaveHz, &hz) || !Rd(site + 0x2C94, &minutes) ||
+        !Rd(site + 0x174BC, &tick) || tick < 0 || !(hz >= 1 && hz <= 1000) ||
         !(minutes > 0 && minutes <= 1440)) return 0;
     const int due = std::max(1L, std::lround(minutes * 60.f * hz));
     return tick < due ? int(std::ceil((due - tick) / double(hz))) : 0;

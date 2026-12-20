@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     root = Path(folder)
     # A matching id exercises discovery, but the fixture size must reject gameplay.
     # Separate the leading digit from the fixture's preceding C++ NUL escape.
-    host = (stage / "tests/host.cpp").read_text().replace("abc123def456", '" "25c710534b58')
+    host = (stage / "tests/host.cpp").read_text().replace("abc123def456", '" "8bc760ee0dcf')
     (root / "host.cpp").write_text(host.replace("../sdk/modloader.h", "modloader.h"))
     subprocess.run(["cl", "/nologo", "/MT", "/EHsc", "/std:c++20", "/I" + str(stage / "sdk"),
                     "host.cpp"], cwd=root, check=True)
@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     mods = root / "mods"
     mods.mkdir()
     size = (root / "host.exe").stat().st_size
-    (mods / "modloader_notices.txt").write_text(f"build:{size}:25c710534b58|Survey and Design\n")
+    (mods / "modloader_notices.txt").write_text(f"build:{size}:8bc760ee0dcf|Survey and Design\n")
     configs = root / "mod_configs"
     configs.mkdir()
     (configs / "survey_design.ini").write_text("show hud = F8\n")
@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
                        check=True, timeout=15, stdout=subprocess.PIPE)
         log = (mods / "modloader.log").read_text(encoding="utf-8")
         assert "Survey and Design Complete" in log and "veilednet" in log, log
-        assert "game: Dirt Town 0.2.0 25c710534b58" in log and "survey_design.ini" in log, log
+        assert "game: Dirt Town 0.2.0 8bc760ee0dcf" in log and "survey_design.ini" in log, log
         assert "spawner on" in log and "0 native plugins" in log, log
         assert "Unsupported build" in log and "starting built-in" not in log, log
         settings = (configs / "survey_design.ini").read_text(encoding="utf-8")

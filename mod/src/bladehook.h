@@ -64,10 +64,10 @@ enum class Reply { Native, Answered, Reject };
 inline Reply Refresh(const void* sticks, const void* cache, const void* ctx, float x, float z,
                     float* h, float* gx, float* gz) {
     const auto m = heldMachine.load();
-    if (!m || uintptr_t(h) != m + 0x5C0 || uintptr_t(gx) != m + 0x5D0 || uintptr_t(gz) != m + 0x5D4)
+    if (!m || uintptr_t(h) != m + 0x5C0 + dtg::g_machShift || uintptr_t(gx) != m + 0x5D0 + dtg::g_machShift || uintptr_t(gz) != m + 0x5D4 + dtg::g_machShift)
         return Reply::Native;
     auto run = active.load();
-    if (!run || run->machine != m || uintptr_t(ctx) != run->site + 0x1A3C) return Reply::Native;
+    if (!run || run->machine != m || uintptr_t(ctx) != run->site + dtg::g_areasOff + 0x42C) return Reply::Native;
     // From here the game is updating our captured machine's three fields.
     // An invalid target must release hold, never fall through to a nearby native design.
     auto reject = [&] {
@@ -77,13 +77,13 @@ inline Reply Refresh(const void* sticks, const void* cache, const void* ctx, flo
         }
         return Reply::Reject;
     };
-    if (uintptr_t(sticks) != run->site + 0x1618 || uintptr_t(cache) != run->site + 0x1710)
+    if (uintptr_t(sticks) != run->site + dtg::g_areasOff + 8 || uintptr_t(cache) != run->site + dtg::g_areasOff + 0x100)
         return reject();
     uint8_t holding = 0, level = 0;
     int pick = -2;
     double y, dx, dz;
-    if (lost || !run->Ready() || !dtg::Rd(m + 0x5BC, &holding) || holding != 1 ||
-        !dtg::Rd(m + 0x5C4, &level) || level || !dtg::Rd(m + 0x5DC, &pick) || pick != -1 ||
+    if (lost || !run->Ready() || !dtg::Rd(m + 0x5BC + dtg::g_machShift, &holding) || holding != 1 ||
+        !dtg::Rd(m + 0x5C4 + dtg::g_machShift, &level) || level || !dtg::Rd(m + 0x5DC + dtg::g_machShift, &pick) || pick != -1 ||
         !Gradient(*run, x, z, &y, &dx, &dz) ||
         !std::isfinite(float(y)) || !std::isfinite(float(dx)) || !std::isfinite(float(dz)) ||
         heldMachine.load() != m || active.load() != run) return reject();
@@ -100,9 +100,9 @@ inline bool Read(const Run& run, uintptr_t machine, void* out) {
     uint8_t holding, level;
     int pick;
     Errors v;
-    if (machine != run.machine || !run.Ready() || !dtg::Rd(machine + 0x5DC, &pick) || pick != -1 ||
-        !dtg::Rd(machine + 0x5BC, &holding) || !dtg::Rd(machine + 0x5C4, &level) || (holding && level) ||
-        !dtg::Rd(machine + 0x5D8, &offset) || !Pose(machine, &e) ||
+    if (machine != run.machine || !run.Ready() || !dtg::Rd(machine + 0x5DC + dtg::g_machShift, &pick) || pick != -1 ||
+        !dtg::Rd(machine + 0x5BC + dtg::g_machShift, &holding) || !dtg::Rd(machine + 0x5C4 + dtg::g_machShift, &level) || (holding && level) ||
+        !dtg::Rd(machine + 0x5D8 + dtg::g_machShift, &offset) || !Pose(machine, &e) ||
         !Sample(run, e, offset, &v) || active.load().get() != &run) return false;
     if (*static_cast<uint8_t*>(out)) ++nativeReadouts;
     memcpy(static_cast<uint8_t*>(out) + 4, &v, sizeof v);
@@ -117,16 +117,12 @@ namespace blade {
 struct HookBuild { const char* id; uint32_t grad; uint32_t site[6]; };
 inline const HookBuild kHookBuilds[] = {
     // 5c25: the 6 sites as dev/research/stick_functions.md section 4 lists them (and CAEG Smooth Grading hooks them)
-    { "5c25db8fe242", 0x4CA250, {0xC687F1, 0xC689C9, 0xC68E47, 0xC68F0C, 0xC68FB6, 0xC691DE} },
-    // 25c7 (0.2.0, 2026-12-13 18:32): found by the same patterns; every site sits at the same offset in its function
-    { "25c710534b58", 0x513E50, {0xCD0971, 0xCD0B49, 0xCD0FC7, 0xCD108C, 0xCD1136, 0xCD135E} },
-    // 6b14 (0.2.0 staging3 27489676, 2026-12-17): same patterns and function offsets; machine fields +0x30, areas +0x40
-    { "6b14b4017d86", 0x562F50, {0xD54CE1, 0xD54EB9, 0xD55337, 0xD553FC, 0xD554A6, 0xD556CE} },
+    { "8bc760ee0dcf", 0x58B540, {0xD2B521, 0xD2B6D9, 0xD2BB47, 0xD2BC0C, 0xD2BCB6, 0xD2BEE4} },
 };
 inline const char* const kSiteName[6] = {"colour height (grid)", "edge target (cab line)", "readout centre", "readout end 1",
                                          "readout end 2", "hold capture"};
 // each site's function starts kFnOff bytes before it with these bytes (the same in both builds)
-inline const uint32_t kFnOff[6] = {0x61, 0x79, 0x3D7, 0x49C, 0x546, 0x12E};
+inline const uint32_t kFnOff[6] = {0x61, 0x79, 0x3D7, 0x49C, 0x546, 0x134};
 inline const char* const kFnPat[6] = {
     "4883ec4831c083fa0777",                 // DesignHeightForArea(g, area, x, z, &h, &gx, &gz)
     "4883ec4880babc05000000",               // EdgeTarget(g, machine, area, x, z, &h): level hold or the design
@@ -182,14 +178,12 @@ inline ToggleFn toggleGrade = nullptr;
 inline bool readHooked = false;
 inline void InitGradeControl(const MLApi* ml, const char* mod) {
     if (!dtg::g_b || !ml->game || !ml->Controlled) return;
-    const bool staging = !strcmp(dtg::g_b->id, "6b14b4017d86");
-    if (!staging && strcmp(dtg::g_b->id, "25c710534b58")) return;
-    const uint32_t capture = staging ? 0xD555A0 : 0xCD1230;
-    const uint32_t action = capture + 0x420;
-    if (dtg::Is(capture, kFnPat[5]) &&
-        dtg::Is(action, staging ? "4883ec384989c883b9a0580100020f8584000000" : "4883ec384989c883b9f0540100020f8584000000") &&
-        dtg::Is(action + 0x80, staging ? "80baec05000000751f4c89c14883c438e94bfbffff" : "80babc05000000751f4c89c14883c438e94bfbffff") &&
-        dtg::Is(action + 0xA8, staging ? "31c0c682ec05000000" : "31c0c682bc05000000"))
+    if (dtg::g_b != &dtg::kPublic) return;
+    constexpr uint32_t action = 0xD2C1C0;
+    if (dtg::Is(0xD2BDB0, kFnPat[5]) &&
+        dtg::Is(action, "4883ec384989c883b9605b0100020f857c000000") &&
+        dtg::Is(0xD2C236, "80baec0500000075214c89c14883c438e965fbffff") &&
+        dtg::Is(0xD2C260, "31c0c682ec05000000"))
         toggleGrade = (ToggleFn)(ml->game + action);
     ml->Log(mod, "STD Hold grade action: %s", toggleGrade ? "verified" : "unavailable, use in-game control");
 }
@@ -274,7 +268,7 @@ inline bool ReadArea(uintptr_t g, int area, uint8_t* mode, uint32_t* gen, size_t
         *mode = *(const uint8_t*)blk;
         const uintptr_t b = *(const uintptr_t*)(blk + 8), e = *(const uintptr_t*)(blk + 16);
         *gen = *(const uint32_t*)(areas + 0x400);
-        *count = e >= b ? (e - b) / 24 : 0;
+        *count = dtg::g_b == &dtg::kPublic ? e : (e >= b ? (e - b) / 24 : 0);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
@@ -538,9 +532,9 @@ template <int I> bool Hook(const void* sticks, const void* cache, const void* ct
     }
     if constexpr (I == 5) {
         auto* c = trial::capture;
-        if (c && c->run && uintptr_t(ctx) == c->run->site + 0x1A3C) {
+        if (c && c->run && uintptr_t(ctx) == c->run->site + dtg::g_areasOff + 0x42C) {
             if (!c->selected || c->answered || !h || gx || gz || trial::lost ||
-                uintptr_t(sticks) != c->run->site + 0x1618 || uintptr_t(cache) != c->run->site + 0x1710)
+                uintptr_t(sticks) != c->run->site + dtg::g_areasOff + 8 || uintptr_t(cache) != c->run->site + dtg::g_areasOff + 0x100)
                 return false;
             *h = c->height;
             c->answered = true;
@@ -657,8 +651,7 @@ template <int I> int NearHook(void* g, float x, float z) {
 inline void* const kNearHooks[kNearSites] = {(void*)&NearHook<0>, (void*)&NearHook<1>, (void*)&NearHook<2>};
 struct NearBuild { const char* id; uint32_t fn; uint32_t site[kNearSites]; };
 inline const NearBuild kNearBuilds[] = {
-    { "25c710534b58", 0x1172010, {0xCD0A49, 0xCD143C, 0x112B58F} },   // 5c25: not looked for
-    { "6b14b4017d86", 0x122C3D0, {0xD54DB9, 0xD557AC, 0x11E437F} },
+    { "8bc760ee0dcf", 0x11C6CA0, {0xD2B5E9, 0xD2BFBC, 0x1181962} },
 };
 inline const char* const kNearName[kNearSites] = {"hold colour", "hold capture colour", "display colour"};
 inline const char* const kNearFnPat = "4883ec28c5fa101d";            // NearestColour: sub rsp,28; vmovss xmm3,[rip+..] (FLT_MAX)
@@ -680,21 +673,11 @@ inline void InstallNearest(const MLApi* ml, const char* mod, const char* id) {
         if (g_nearHooked[i]) n++;
         ml->Log(mod, "blades follow curves: Nearest %s call at +0x%X %s", kNearName[i], b->site[i], g_nearHooked[i] ? "hooked" : "NOT hooked");
     }
-    // 25c7 per-machine update: GradeReadout(&out, g, machine), then store out at +5E0.
-    if (!strcmp(id, "25c710534b58") && dtg::Is(0x11639E8, "4d89e84c89f2") &&
-        dtg::Is(0x11639F3, "c5fe6f842400030000c4c17e7f85e0050000")) {
-        originalRead = (ReadFn)(ml->game + 0xCD0BF0);
-        const bool ok = ml->HookCall(mod, 0x11639EE, 0xCD0BF0, (void*)&ReadHook, (void**)&originalRead) != 0;
-        readHooked = ok && originalRead;
-        ml->Log(mod, "blades follow curves: Nearest height handoff %s", ok ? "on" : "off");
-    }
-    // 6b14 per-machine update: GradeReadout(&out, g, machine), then store out at +610.
-    if (!strcmp(id, "6b14b4017d86") && dtg::Is(0x121D2A8, "4d89e84c89e2") &&
-        dtg::Is(0x121D2B3, "c5fe6f842400030000c4c17e7f8510060000")) {
-        originalRead = (ReadFn)(ml->game + 0xD54F60);
-        const bool ok = ml->HookCall(mod, 0x121D2AE, 0xD54F60, (void*)&ReadHook, (void**)&originalRead) != 0;
-        readHooked = ok && originalRead;
-        ml->Log(mod, "blades follow curves: Nearest height handoff %s", ok ? "on" : "off");
+    if (dtg::Is(0x11BB36B, "4d89e84c89f2488d8c2470030000") &&
+        dtg::Is(0x11BB37E, "c5fe6f842470030000c4c17e7f8510060000")) {
+        originalRead = (ReadFn)(ml->game + 0xD2B770);
+        readHooked = ml->HookCall(mod, 0x11BB379, 0xD2B770, (void*)&ReadHook, (void**)&originalRead) && originalRead;
+        ml->Log(mod, "blades follow curves: Nearest height handoff %s", readHooked ? "on" : "off");
     }
     ml->Log(mod, "blades follow curves: Nearest hold colour: %d of %d calls hooked; %s", n, kNearSites,
             g_nearHooked[0] ? "on a curved road the hold keeps that road" : "the game's nearest stick decides");

@@ -20,23 +20,21 @@ Plan roads and pads on Dirt Town’s contour map, then measure cut and fill afte
 
 ## Quick install
 
-**New install on public build `25c710534b58`?** [S&D Complete](docs/GUIDE.md#sd-complete) integrates S&D into [veilednet’s Dirt Town Mod Loader 4.0.6](https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd). One `version.dll` provides both. In-game testing is pending. Back up your site, close Dirt Town, extract the Complete preview ZIP into the game folder and run `Install.cmd` in the new subfolder. To use the optional **F10 spawner**, launch once, close the game, set `spawner = true` in `mod_configs\mod_loader.ini` and restart.
+**New install on public build `8bc760ee0dcf`?** [S&D Complete](docs/GUIDE.md#sd-complete) integrates S&D into [veilednet’s Dirt Town Mod Loader 4.0.6](https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd). One `version.dll` provides both. In-game testing is pending. Back up your site, close Dirt Town, extract the Complete preview ZIP into the game folder and run `Install.cmd` in the new subfolder. Use the game station for deliveries. F10 is unavailable on this build.
 
-**Already have Mod Loader?** Keep it and use the regular plugin below. This lets you update S&D and veilednet’s loader independently. To switch to Complete, move your original loader and S&D plugin outside the game folder and keep them for rollback. Coming from the earlier [standalone preview](mod/standalone/INSTALL.txt)? Run its original `Disable.cmd` before installing Complete. The installer refuses to replace any existing `version.dll`.
+**Already have Mod Loader?** Unmodified 4.0.6 skips native plugins on this build. Use Complete or standalone until your loader supports Steam 27535554. Keep your previous loader and S&D plugin outside the game folder for rollback. Disable a previous preview with its own `Disable.cmd`.
 
 ### Regular plugin
 
 | Dirt Town 0.2.0 | Survey and Design | Mod Loader |
 |---|---|---|
-| Public `25c710534b58` | Main ZIP | 4.0.5 release target. Packaged preview gameplay was tested on 4.0.6. |
-| staging3, Dec 17, 2026 · Steam `27489676` · `6b14b4017d86` | [Optional `survey_design-0.9.3.3-staging3.zip` on Nexus](https://www.nexusmods.com/dirttown/mods/397?tab=files) | 4.0.6 |
-| staging3, Dec 19, 2026 · Steam `27535554` · `8bc760ee0dcf` | **Unsupported** | 4.0.6 skips native plugins on this build. |
+| Public 8bc760ee0dcf (Steam 27535554) | S&D 1.0 preview | Requires a loader with support for this exact build. |
 
-Check the `game:` line near the top of `<game folder>\mods\modloader.log` after launch. Use the December 17 ZIP's included guide for its controls. **Independent S&D blade tracking in 1.0 is public-only.** [Loader compatibility test record](dev/TESTING.md#player-compatibility-checks).
+Older builds cannot run this preview. Check the game ID in `mods\modloader.log`. [Compatibility checks](dev/TESTING.md#player-compatibility-checks).
 
-1. Back up your save and close the game. Install Dirt Town Mod Loader from [Nexus](https://www.nexusmods.com/dirttown/mods/87) or [GitHub](https://github.com/veilednet/DirtTownModLoader).
+1. Back up your save and close the game. Check that your loader supports native plugins on this build.
 2. Put `survey_design-<version>.zip` intact in `<game folder>\mods\`. For a folder install, extract into `<game folder>\`. Keep only one installed copy.
-3. Load a site. Turn on Num Lock for keypad edits. The key card defaults to **Ctrl+K** in 1.0 and **Numpad .** in the optional staging ZIP. Press **F1** inside the map for map controls.
+3. Load a site. Turn on Num Lock for keypad edits. The key card defaults to **Ctrl+K** in 1.0. Press **F1** inside the map for map controls.
 
 The main ZIP includes `mods\survey_design\docs\GUIDE.pdf`. The [optional Python tools](tools/README.md) are available separately on the [Nexus Files tab](https://www.nexusmods.com/dirttown/mods/397?tab=files).
 

@@ -1,4 +1,4 @@
-// Standalone, disposable banked road for the zero-stake experiment on 25c7.
+// Standalone, disposable banked road for the zero-stake experiment on the supported public build.
 // None of these functions creates a Stick, edits an area or rebuilds a game cache.
 #pragma once
 #include "bank.h"
@@ -29,25 +29,28 @@ inline bool Pose(uintptr_t machine, Edge* edge) {
     uintptr_t table = 0;
     Accessor get = nullptr;
     if (!machine || !dtg::Rd(machine, &table) || !table ||
-        !dtg::Rd(table + 0x268, &get) || !get) return false;
+        !dtg::Rd(table + (dtg::g_b == &dtg::kPublic ? 0x278 : 0x268), &get) || !get) return false;
     __try { return get(machine, edge) && Valid(*edge); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 inline bool Supported() {
-    return dtg::g_b && !strcmp(dtg::g_b->id, "25c710534b58") &&
-        dtg::Is(0xCD0D2A, "41ff9068020000") && dtg::Is(0xCD1259, "ff9068020000") &&
-        dtg::Is(0xCD0DA6, "48394808") && dtg::Is(0xCD101A, "c5fa115e0c") &&
-        // Per-tick hold refresh passes &height, &gx and &gz to DesignHeightForArea.
-        dtg::Is(0x116240A, "488d83d4050000") && dtg::Is(0x1162428, "488d83d0050000") &&
-        dtg::Is(0x1162434, "488d83c0050000") && dtg::Is(0x1162447, "e8c4e4b6ff");
+    return dtg::g_b == &dtg::kPublic &&
+        dtg::Is(0xD2B8AA, "41ff9078020000") && dtg::Is(0xD2BDD9, "ff9078020000") &&
+        dtg::Is(0x11BE86F, "488d8704060000") && dtg::Is(0x11BE88D, "488d8700060000") &&
+        dtg::Is(0x11BE899, "488d87f0050000") && dtg::Is(0x11BE8AC, "e80fccb6ff");
 }
 inline bool SiteReady(uintptr_t site, bool allowStakes) {
     float step = 0;
-    if (!site || !dtg::Rd(site + 0x1A3C, &step) || !(std::abs(step - .02f) < 1e-5f)) return false;
+    if (!site || !dtg::Rd(site + dtg::g_areasOff + 0x42C, &step) || !(std::abs(step - .02f) < 1e-5f)) return false;
     for (int i = 0; i < 8; ++i) {
-        const uintptr_t v = site + 0x1618 + i * 32;
+        const uintptr_t v = site + dtg::g_areasOff + 8 + i * 32;
         uintptr_t first = 0, last = 0;
-        if (!dtg::Rd(v, &first) || !dtg::Rd(v + 8, &last) || last < first) return false;
+        if (!dtg::Rd(v, &first) || !dtg::Rd(v + 8, &last)) return false;
+        if (dtg::g_b == &dtg::kPublic) {
+            if (last && (!allowStakes || !first || last > 256)) return false;
+            continue;
+        }
+        if (last < first) return false;
         // Native groups may be populated, but the same 25c7 layout must still be present.
         if (first != last && (!allowStakes || !first || (last-first)%24 || (last-first)/24 > 256)) return false;
     }

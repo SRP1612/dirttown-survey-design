@@ -11,7 +11,7 @@ from zipfile import ZipFile
 preview = runpy.run_path(str(Path(__file__).resolve().parents[1] / "standalone/preview.py"))
 game = Path(sys.argv[1] if len(sys.argv) > 1 else r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\dirttown.exe")
 if hashlib.sha256(game.read_bytes()).hexdigest() != preview["PUBLIC"]:
-    sys.exit("Requires the public 25c710534b58 executable")
+    sys.exit("Requires the public 8bc760ee0dcf executable")
 plugin, standalone = preview["package"]()
 with ZipFile(plugin) as z:
     assert [p for p in z.namelist() if p.endswith(".dll")] == ["mods/survey_design/survey_design.dll"]

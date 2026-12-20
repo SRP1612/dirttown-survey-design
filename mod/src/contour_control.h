@@ -99,8 +99,8 @@ inline bool Matches(const Session& s, uintptr_t m, Driver d) {
 inline bool Available(Session& s) {
     const auto m = s.run->machine;
     uint8_t native = 0, driver = 0;
-    if (!dtg::Rd(m+0x5BC,&native) || native) { s.Cancel(Stop::Native); return false; }
-    if (!dtg::Rd(m+0xCA4,&driver) || driver != 2) { s.Cancel(Stop::Seat); return false; }
+    if (!dtg::Rd(m+0x5BC+dtg::g_machShift,&native) || native) { s.Cancel(Stop::Native); return false; }
+    if (!dtg::Rd(m+0xCA4+dtg::g_machShift,&driver) || driver != 2) { s.Cancel(Stop::Seat); return false; }
     return s.stopped == Stop::None;
 }
 
@@ -140,7 +140,7 @@ inline bool Measure(Session& s, Demand& cmd) {
     return true;
 }
 
-// 25c7 stock dozer. Inputs at the hydraulic step are machine, lift,
+// 8bc7 stock dozer. Inputs at the hydraulic step are machine, lift,
 // two auxiliary controls, tilt, hydraulic speed and elapsed seconds.
 using Hydraulics = void (*)(uintptr_t,float,float,float,float,float,float);
 inline Hydraulics hydraulics = nullptr;
@@ -149,7 +149,7 @@ inline void Drive(uintptr_t m,float lift,float a,float b,float tilt,float speed,
         auto s = active.load();
         if (s && Matches(*s,m,Driver::Dozer) && Available(*s)) {
             uint8_t floating = 0;
-            const bool known=dtg::Rd(m+0xCCC,&floating);
+            const bool known=dtg::Rd(m+0xCCC+dtg::g_machShift,&floating);
             if (!known || floating || !(std::abs(lift)<=.1f && std::abs(tilt)<=.1f)) {
                 s->inputLift=lift; s->inputTilt=tilt; s->floatState=known ? int(floating) : -1;
                 s->Cancel(Stop::Manual);
@@ -180,9 +180,9 @@ inline bool Context(void* L, Step& step) {
     uint8_t phase=0;
     return L && dtg::Rd(uintptr_t(L)+0x18,&global) && global &&
         dtg::Rd(global+0x668,&context) && context &&
-        dtg::Rd(context+0x18,&phase) && phase==2 &&
+        dtg::Rd(context+0x40,&phase) && phase==2 &&
         dtg::Rd(context,&input) && input && dtg::Rd(input,&table) &&
-        table==uintptr_t(dtg::g_ib)+0x1C5BCF0 && dtg::Rd(input+8,&step.machine) &&
+        table==uintptr_t(dtg::g_ib)+0x1D4BF98 && dtg::Rd(input+8,&step.machine) &&
         dtg::Rd(context+8,&step.commands) && step.commands;
 }
 inline std::shared_ptr<Session> Script(void* L) {
@@ -237,16 +237,16 @@ inline void Cross(void* L,double value) {
     cross(L,value);
 }
 inline bool Supported() {
-    return dtg::g_b && !strcmp(dtg::g_b->id,"25c710534b58") && dtg::g_ib;
+    return trial::Supported();
 }
 inline Driver Detect(uintptr_t m) {
     uintptr_t table=0, pose=0;
     if (!Supported() || !m ||
-        !dtg::Rd(m,&table) || !table || !dtg::Rd(table+0x268,&pose)) return Driver::None;
+        !dtg::Rd(m,&table) || !table || !dtg::Rd(table+0x278,&pose)) return Driver::None;
     const auto base = uintptr_t(dtg::g_ib);
-    if (pose==base+0x1AC7300 && table==base+0x1E44490 &&
-        dtg::Is(0x1AC7300,"5756534883ec70488d5c243f4889ce")) return Driver::Dozer;
-    if (pose==base+0x1C07B0 && dtg::Is(0x1C07B0,"4881ecd8000000c5f811b424c00000"))
+    if (pose==base+0x1BDF310 && table==base+0x1F40CD0 &&
+        dtg::Is(0x1BDF310,"5756534883ec70488d5c243f4889ce")) return Driver::Dozer;
+    if (table==base+0x1F3F870 && pose==base+0x1E1F40 && dtg::Is(0x1E1F40,"534881ece0000000c5f811b424d0000000"))
         return Driver::Script;
     // The common grade readout calls this slot on other stock machines.
     return pose && trial::Supported() ? Driver::Guidance : Driver::None;
@@ -258,24 +258,24 @@ inline Driver Install(const MLApi* api,const char* mod,uintptr_t m,Mode mode) {
     if (!api || api->version<5 || !api->HookCall) return Driver::None;
     if (driver==Driver::Dozer) {
         if (hydraulics) return Driver::Dozer;
-        if (!dtg::Is(0x2740C4,"c5fa117c2430c4c17a1044243c4889d9c57a11542420c5fa11442428") ||
-            !dtg::Is(0x273100,"41574156555756534881ec18010000")) return Driver::None;
-        if (api->HookCall(mod,0x2740E0,0x273100,(void*)Drive,(void**)&hydraulics) && hydraulics)
+        if (!dtg::Is(0x2D15C4,"c57a11442430c4c17a1044243c4889e9c57a11542420c5fa11442428") ||
+            !dtg::Is(0x2D06E0,"41574156555756534881ec18010000")) return Driver::None;
+        if (api->HookCall(mod,0x2D15E0,0x2D06E0,(void*)Drive,(void**)&hydraulics) && hydraulics)
             return Driver::Dozer;
         return Driver::None;
     }
-    if (!dtg::Is(0x18A9B90,"488b4118480568060000c3") ||
-        !dtg::Is(0x3C849E,"400fb6d6") || !dtg::Is(0x3C9900,"0fb65424214889d9") ||
-        !dtg::Is(0x3C9886,"4889d9") || !dtg::Is(0x3C97E6,"4889d9")) return Driver::None;
+    if (!dtg::Is(0x1922E10,"488b4118480568060000c3") ||
+        !dtg::Is(0x42AA5A,"400fb6d6") || !dtg::Is(0x42EEFC,"0fb65424214889d9") ||
+        !dtg::Is(0x42EE92,"4889d9") || !dtg::Is(0x42EE02,"4889d9")) return Driver::None;
     auto hook=[&](uint32_t at,uint32_t target,void* fn,void** orig) {
         return *orig || (api->HookCall(mod,at,target,fn,orig) && *orig);
     };
     // Install the engagement answer last. A partial install stays passive.
-    return hook(0x3C835F,0x18A9B90,(void*)Release,(void**)&originalStep) &&
-           hook(0x3C9889,0x18A6080,(void*)Error,(void**)&error) &&
-           hook(0x3C97E9,0x18A6080,(void*)Cross,(void**)&cross) &&
-           hook(0x3C9908,0x18A65F0,(void*)Locked,(void**)&locked) &&
-           hook(0x3C84A2,0x18A65F0,(void*)Engaged,(void**)&engaged)
+    return hook(0x43255F,0x1922E10,(void*)Release,(void**)&originalStep) &&
+           hook(0x42EE95,0x191F300,(void*)Error,(void**)&error) &&
+           hook(0x42EE05,0x191F300,(void*)Cross,(void**)&cross) &&
+           hook(0x42EF04,0x191F870,(void*)Locked,(void**)&locked) &&
+           hook(0x42AA5E,0x191F870,(void*)Engaged,(void**)&engaged)
         ? Driver::Script : Driver::None;
 }
 } // namespace contour

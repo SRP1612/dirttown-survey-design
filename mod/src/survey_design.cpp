@@ -1456,7 +1456,14 @@ static void StepVolumes(uintptr_t site) {
 // thread's stack (not inside the site); each array holds the save's 24-byte records. An empty area: {1, 1, 0, 0, 0}.
 // Found by a rule search of this thread's stack (the frame hook runs on the game thread), re-checked on every read.
 struct Area { uint32_t mode, next; uintptr_t b, e, c; };
-static bool AreaRules(const Area& a) {
+// The signed public build stores element counts, not end pointers. Convert
+// only our copy, keeping the rest of the editing code in byte ranges.
+static bool AreaRules(Area& a) {
+    if (dtg::g_b == &dtg::kPublic) {
+        if (a.e > a.c || a.c > 1000000 || (!a.b && a.c) || a.b > UINTPTR_MAX - a.c*24) return false;
+        a.e = a.b + a.e*24;
+        a.c = a.b + a.c*24;
+    }
     if (a.mode > 1 || a.next < 1 || a.next > 1000000) return false;
     if (!a.b) return !a.e && !a.c;
     return (a.b & 3) == 0 && a.b <= a.e && a.e <= a.c && (a.e - a.b) % 24 == 0 && (a.c - a.b) % 24 == 0 && (a.e - a.b) / 24 <= 4096;
@@ -1507,13 +1514,13 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
         for (uintptr_t p = (lo + 7) & ~uintptr_t(7); p + 8 * 32 <= hi; p += 8)
             if (AreasAt(p, a)) { g_areas = p; ml->Log(MOD, "sticks: the game's 8 areas at stack+0x%llX", (unsigned long long)(hi - p)); break; }
         // no sticks on the site yet: 8 empty areas {mode 0/1, next >= 1, no array} only count when the stick object
-        // around them is the game's (height step 0.02 at g+0x1A3C and min gap 0.5 at g+0x1A58, g = areas - 0x1610),
+        // around them is the game's (height step 0.02 at areas+0x42C and min gap 0.5 at areas+0x448),
         // so a fresh site can import or edit without planting a stick by hand first
         if (!g_areas)
             for (uintptr_t p = (lo + 7) & ~uintptr_t(7); p + 8 * 32 <= hi; p += 8) {
                 if (p < lo + dtg::g_areasOff || !AreasAt(p, a, true)) continue;
                 float gap = 0;
-                if (!gfn::Sane(p) || !dtg::Rd(p - 0x1610 + 0x1A58, &gap) || std::fabs(gap - 0.5f) > 1e-4f) continue;
+                if (!gfn::Sane(p) || !dtg::Rd(p + 0x448, &gap) || std::fabs(gap - 0.5f) > 1e-4f) continue;
                 g_areas = p; ml->Log(MOD, "sticks: the game's 8 areas at stack+0x%llX (none planted yet)", (unsigned long long)(hi - p)); break;
             }
         if (!g_areas) return false;
@@ -1705,10 +1712,10 @@ static int FindStick(int area, int idx, uint32_t id) {
     stake::Stick* p; stake::Stick cur;
     return batch.Find(area, idx, id, idx, p, cur) ? idx : -1;
 }
-// the game's minimum gap between sticks (its [sticks] rules at g+0x1A58; gap.h's 0.5 m when not readable)
+// the game's minimum gap between sticks (its [sticks] rules at areas+0x448; gap.h's 0.5 m when not readable)
 static double MinGap(double fallback = gap::kDefault) {
     float v = 0;
-    if (g_areas && dtg::Rd(g_areas - 0x1610 + 0x1A58, &v) && v > 0.05f && v < 5.0f) return v;
+    if (g_areas && dtg::Rd(g_areas + 0x448, &v) && v > 0.05f && v < 5.0f) return v;
     return fallback;
 }
 // every stick of all 8 colours but one (area, id), where it is now: what the gap is kept from
@@ -5038,7 +5045,7 @@ static void TrialKey(uintptr_t site) {
         Say("Zero-stake test ended. Restoring the configured design.");
         return;
     }
-    if (!solo || !contour::Supported()) { Say("Zero stakes: solo play on public build 25c710534b58 only"); return; }
+    if (!solo || !contour::Supported()) { Say("Zero stakes: solo play on public build 8bc760ee0dcf only"); return; }
     if (!trial::Empty(site)) { Say("Zero stakes: use a test save with all eight groups empty"); return; }
     if (!g_machine || contour::Holding(g_machine) || g_importBusy || g_clearBusy || g_mapOpen) {
         Say("Zero stakes: sit in a dozer, release Hold grade and close the map"); return;
@@ -5230,7 +5237,7 @@ static void Update(uintptr_t site) {
                 for (int a = 0; a < 8; a++)
                     ml->Log(MOD, "gamefn T1: area %d tris %zu nbrs %zu loop %zu road order %zu", a, pr.tris[a], pr.nbrs[a], pr.loop[a], pr.order[a]);
                 tick0 = pr.tick; at = GetTickCount64();
-            } else ml->Log(MOD, "gamefn T0: reads failed at areas-0x1610");
+            } else ml->Log(MOD, "gamefn T0: reads failed at the stick object");
             logged = g_areas;
         }
         if (at && GetTickCount64() - at > 2000) {
@@ -8323,14 +8330,21 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
     if (!(ml = MLBind())) return TRUE;
 #endif
     ml->Log(MOD, "survey_design %s on game build %s", kModVersion, ml->version >= 3 && ml->game_id && *ml->game_id ? ml->game_id : "(unknown)");
-    EnsureOutputFolders();  // PrepareFolders retries on site load and file actions.
-    bool ground = DtGameInit(ml, MOD);
+    const bool ground = DtGameInit(ml, MOD);
+    if (!ground || !dtg::g_grid || !dtg::g_rot || !gfn::Init(ml, MOD) || !gfn::g_edit) {
+        ml->Log(MOD, "S&D inactive. Requires Dirt Town Steam 27535554 (8bc760ee0dcf) and verified game functions.");
+#ifdef SURVEY_STANDALONE
+        return;
+#else
+        return TRUE;
+#endif
+    }
+    EnsureOutputFolders();
 #ifdef SURVEY_DEPTH_PROBE
     ml->Log(MOD, "depth probe: %s", depthprobe::Install(ml, MOD) ? "hooks installed" : "unsupported build or hook failure, using ImGui");
 #else
     ml->Log(MOD, "world depth: %s", worlddepth::Install(ml, MOD) ? "hooks installed" : "unsupported build or hook failure, using see-through");
 #endif
-    gfn::Init(ml, MOD);
     mpown::g_paths.file = [] {                               // per save, as the bend radii ("" until the log names the site)
         const std::string p = SaveFile("_owners.txt"), old = persave::Legacy(SitesDir(), g_atSite, "_owners.txt");
         if (p.empty()) return p;

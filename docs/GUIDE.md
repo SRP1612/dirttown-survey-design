@@ -4,9 +4,9 @@
 
 **Ctrl+M** opens the map. Choose **Game stakes** for wooden stakes or **S&D points** for a separate solo layout that starts blank. **Ctrl+F6** switches between them. Stow Dirt Town’s Grade Sticks first.
 
-**One DLL for a first install.** [S&D Complete](#sd-complete) builds Survey and Design into **veilednet’s Dirt Town Mod Loader** with its optional F10 spawner. To keep using the original loader, choose the [regular plugin](#regular-plugin).
+**One DLL for a first install.** [S&D Complete](#sd-complete) includes a compatible build of veilednet?s Dirt Town Mod Loader.
 
-> **Development preview.** Survey and Design (version `1.0.0.0`) for Dirt Town `0.2.0` public build `25c710534b58`. Some pictures show older controls. On staging3, [check the build](#what-you-need). For released versions, use the guide in your ZIP.
+> **Development preview.** Survey and Design (version `1.0.0.0`) for Dirt Town `0.2.0` public build `8bc760ee0dcf`. Some pictures show older controls. Older builds cannot start this preview.
 
 - **Start here** · [Install](#1-installation--first-launch) · [Back up and upgrade](#upgrade-from-0933) · [Recover a project](#recover-a-project)
 - **Build** · [Level a pad](#2-quick-start-your-first-level-pad-in-5-minutes) · [Change several heights](#selecting-and-editing-several-sticks) · [Draw a road](#draw-a-road-and-control-its-grade)
@@ -57,16 +57,14 @@ Turn on **Num Lock**. Press **Ctrl+K** for your bindings or **F1** inside the ma
 
 **Choose one download.** Both editions share S&D settings and survey data. Install only one.
 
-- **S&D Complete** integrates S&D into a build of [veilednet’s Dirt Town Mod Loader 4.0.6](https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd). One `version.dll` provides S&D and the loader, including support for other plugins, ZIP mods, file overrides and the optional **F10 spawner**. This independent preview still needs in-game compatibility testing.
-- **Regular plugin** leaves your existing loader in place. Choose this edition if you want to update S&D and Mod Loader separately.
+- **S&D Complete** integrates S&D into a build of [veilednet’s Dirt Town Mod Loader 4.0.6](https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd). One `version.dll` provides S&D and the loader.
+- **Regular plugin** requires a loader that supports native plugins on Steam 27535554. Unmodified Loader 4.0.6 skips them.
 
 | Dirt Town 0.2.0 | Steam build / game ID | Survey and Design |
 |---|---|---|
-| Public, Dec 13 | `27366926` / `25c710534b58` | Complete is built on Loader 4.0.6. Regular plugin targets 4.0.5 and has been playtested on 4.0.6. |
-| staging3, Dec 17 | `27489676` / `6b14b4017d86` | [Optional 0.9.3.3-staging3 ZIP](https://www.nexusmods.com/dirttown/mods/397?tab=files) with Loader 4.0.6. |
-| staging3, Dec 19 | `27535554` / `8bc760ee0dcf` | **Unsupported.** Loader 4.0.6 skips native plugins. |
+| Public, Dec 20 | `27535554` / `8bc760ee0dcf` | Required for S&D 1.0. Use Complete or standalone. |
 
-**S&D tracking requires the public build.** For Dec 17 staging3, use the optional ZIP’s guide. See [loader test results](https://github.com/SRP1612/dirttown-survey-design/blob/main/dev/TESTING.md#player-compatibility-checks). Only the separate Civil 3D tools need Python 3.8+.
+Only the separate Civil 3D tools need Python 3.8+.
 
 ### Install steps
 
@@ -78,13 +76,13 @@ Turn on **Num Lock**. Press **Ctrl+K** for your bindings or **F1** inside the ma
 2. Extract the Complete ZIP into `<game folder>`. Open the new `SurveyDesign-Complete-…` folder beside `dirttown.exe` and run `Install.cmd`. It checks the public build and stops if it finds an existing `version.dll` or active S&D plugin.
 3. Keep the new subfolder for updates. Launch the game and check `mods\modloader.log` for `starting built-in survey_design` and `ready: frame 1, ground yes`. Load a site and press **Ctrl+M**. Leave the separate S&D plugin out of `mods`.
 
-**Want the F10 spawner?** On a fresh install it starts off. Launch once, close the game, set `spawner = true` in `mod_configs\mod_loader.ini` and restart. Press **F10** in game. Keep existing settings you like. Only install mods you trust.
+**Machine deliveries.** Use the game station. The optional F10 spawner is unavailable on this build.
 
 **Updates and removal.** With the game closed, run `Disable.cmd` in the original Complete subfolder to remove that build of S&D and its loader together. Install the new Complete build or restore your previous loader and the regular plugin. For full loader removal, follow the cleanup steps in `INSTALL.txt` before disabling.
 
 #### Standalone preview
 
-This earlier test build runs without Mod Loader. Dirt Town still loads Workshop mods. Loader plugins and the F10 spawner require Complete or the regular plugin with Mod Loader.
+Standalone runs without Mod Loader. Dirt Town still loads Workshop mods. Standalone cannot run loader plugins.
 
 1. Extract the standalone ZIP into `<game folder>`. Keep the extracted subfolder beside `dirttown.exe`, outside `mods`.
 2. Open that subfolder and run `Install.cmd`. It checks the game build and refuses to replace an existing `version.dll`. Keep the subfolder for updates and removal.
@@ -94,7 +92,7 @@ This earlier test build runs without Mod Loader. Dirt Town still loads Workshop 
 
 #### Regular plugin
 
-1. **Keep or install Dirt Town Mod Loader.** If needed, get it from [Nexus](https://www.nexusmods.com/dirttown/mods/87) or [GitHub](https://github.com/veilednet/DirtTownModLoader) and put its `version.dll` next to `dirttown.exe`.
+1. Confirm your loader supports native plugins on game build 8bc760ee0dcf. Keep only one loader installed.
 2. Put `survey_design-<version>.zip` intact in `<game folder>\mods\`. For a folder install, extract it into `<game folder>\` instead. Keep only one copy.
 3. Load a site and look for **SURVEY** in the top left. Check the game ID and Steam build in `mods\modloader.log`.
 
@@ -1202,7 +1200,7 @@ Pairs within 0.5 m of another stick can be skipped. A game pad can extend past i
 
 ### 7.4 S&D Contour Tracking (`Ctrl+T`)
 
-**Experimental, solo only on public build `25c710534b58`.** Try a disposable site first. The blade can move as soon as tracking starts.
+**Experimental, solo only on public build `8bc760ee0dcf`.** Try a disposable site first. The blade can move as soon as tracking starts.
 
 1. Enable **Road curves** and **S&D tracking** under **Settings > Roads & Banking**. Choose **S&D points** and select a point on a road with at least two points. Tracking follows explicit joins. A crossing alone leaves the roads independent.
 2. Stop with the blade midpoint over the chosen surface. Release game Hold Grade. Press **Ctrl+T** or click **Tracking**. Check the slip for the mode your machine supports.
@@ -1387,8 +1385,7 @@ When a guest tries to edit a colour they may not, the host's game drops the edit
 - **Rules are not synced:** guests only see them by copying the file.
 - **Session player numbers:** rules follow the session's player numbers, not accounts. A player who rejoins may get
   a different number.
-- **Build-specific hooks:** checking needs a known game build (**5c25db8fe242**, **25c710534b58**, or **6b14b4017d86**). On any other
-  build it stays off (shown in red in the panel) and nothing is blocked.
+- **Build-specific hooks.** This preview requires Steam 27535554. Verify permissions with another player on a disposable site before relying on them.
 
 ---
 
@@ -1490,7 +1487,7 @@ Under **EDIT POINTS** or **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl
 | **Ctrl+O** | `show in world` | Show / hide the world overlay |
 | **Ctrl+I** | `world detail` | Cycle overlay detail: focus, everything, stakes only, lines only |
 | **Ctrl+F6** | `independent design` | Switch between the configured source and S&D points in solo play |
-| **Ctrl+F7** | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `25c710534b58`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
+| **Ctrl+F7** | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `8bc760ee0dcf`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
 | **Ctrl+M** | `show map` | Open / close the map |
 | **Ctrl+L** | `area survey` | Capture original ground; twice within 4 s re-takes it; during a capture, stops it |
 | **Ctrl+PageUp** | `radius up` | Larger fallback capture area |

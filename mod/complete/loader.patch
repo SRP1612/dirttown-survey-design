@@ -3,7 +3,7 @@
 @@ -41,4 +41,5 @@
  // Steam build id ("27184849"). Read by Prepare.
  const std::string& GameId();
-+inline bool BuiltinSurvey() { return GameId() == "25c710534b58"; }
++inline bool BuiltinSurvey() { return GameId() == "8bc760ee0dcf"; }
  
  const std::string& GameNumber();
 --- a/src/mod_dirs.cpp
@@ -125,3 +125,123 @@
 +  build\v4\kit_thunks.obj build\v4\imgui\imgui.obj build\v4\imgui\imgui_draw.obj build\v4\imgui\imgui_tables.obj build\v4\imgui\imgui_widgets.obj build\v4\version.res build\v4\survey_design.obj /link /DEF:src\version.def user32.lib bcrypt.lib shell32.lib ole32.lib
  if errorlevel 1 (echo BUILD FAILED & exit /b 1)
  echo built build\v4\version.dll
+--- a/src/kit.cpp
++++ b/src/kit.cpp
+@@ -103,4 +103,12 @@
+ };
+ static const LightBuild kLight[] = {
++    // Public 27535554. R14 holds the current site. No unverified delivery, cab or footer calls.
++    { "8bc760ee0dcf", 34397464,
++      0xD3DD70, {0xFAC204, 0xFAED43}, 0x3F02E0,
++      0x97AAA4, 0x947150, 0x974646, 0xD486E0, "4c89f24c89e9", 3,
++      0x971330, "3a9c2450020000", 7,
++      0,0,0,0,0,0, 0,0,0,
++      {0x22BA728, 0x1D25678, 0x1D25670, 0x22BA7A0, 0x1843E90, 0x18960CE},
++      0x15760, 0x15B5C, 0x15C14, 0x15690, 30 },
+     { "d688fe6ae923", 32177152,
+       0xBFBA10, { 0xE394D2, 0xE3BA27 },
+@@ -211,4 +219,6 @@
+ extern "C" void KitHudThunkRdi();
+ extern "C" void KitHudLateThunkRdi();
++extern "C" void KitHudThunkR14();
++extern "C" void KitHudLateThunkR14();
+ extern "C" void KitHudThunkR12();
+ extern "C" void KitHudLateThunkR12();
+@@ -256,4 +266,5 @@
+     bool imgui = kit::spawner::InitLight(g_ib, L.imgui, Log);
+     if (imgui && (opt.spawner || opt.luau || opt.developer)) {
++        if (L.siteReg == 3) Log("F10 unavailable on 27535554. Use the game station for deliveries.");
+         bool delivery = kit::bring::InitLight(g_ib, L.id, Log);
+         kit::spawner::LightSheet(opt.spawner && delivery);
+@@ -262,8 +273,8 @@
+         BytesAre(L.mouseSite, L.mouseBytes)) {
+         g_kitHudNext = (uint64_t)(g_ib + L.hudFn);
+-        absJmp(stubs + 0x40, L.siteReg == 2 ? (void*)&KitHudThunkR12 : L.siteReg == 1 ? (void*)&KitHudThunkRdi : (void*)&KitHudThunkR15);
++        absJmp(stubs + 0x40, L.siteReg == 3 ? (void*)&KitHudThunkR14 : L.siteReg == 2 ? (void*)&KitHudThunkR12 : L.siteReg == 1 ? (void*)&KitHudThunkRdi : (void*)&KitHudThunkR15);
+         w.Call(L.hudSite, stubs + 0x40);
+         g_kitLateNext = (uint64_t)(g_ib + L.lateFn);
+-        absJmp(stubs + 0x60, L.siteReg == 2 ? (void*)&KitHudLateThunkR12 : L.siteReg == 1 ? (void*)&KitHudLateThunkRdi : (void*)&KitHudLateThunkR15);
++        absJmp(stubs + 0x60, L.siteReg == 3 ? (void*)&KitHudLateThunkR14 : L.siteReg == 2 ? (void*)&KitHudLateThunkR12 : L.siteReg == 1 ? (void*)&KitHudLateThunkRdi : (void*)&KitHudLateThunkR15);
+         w.Call(L.lateSite, stubs + 0x60);
+         // the mouse: the replaced compare runs again on the stub page, then back
+@@ -278,5 +289,5 @@
+         if (kit::spawner::LightSheetOn()) got += " spawner";
+         if (ml::Wants(ML_CAB_SCREEN) || ml::Wants(ML_CAMERA)) {
+-            if (Call5Is(L.cabCall, L.cabDraw) && Call5Is(L.camCall, L.camFn) && BytesAre(L.cabChk1, "48894310") && BytesAre(L.cabChk2, "48894308")) {
++            if (L.cabCall && Call5Is(L.cabCall, L.cabDraw) && Call5Is(L.camCall, L.camFn) && BytesAre(L.cabChk1, "48894310") && BytesAre(L.cabChk2, "48894308")) {
+                 kit::light::SetCab(g_ib + L.cabDraw, g_ib + L.camFn);
+                 absJmp(stubs + 0xC0, (void*)&KitCabScreenCall);
+@@ -289,5 +300,5 @@
+             } else Log("kit: the game's cab screen code is not what was expected: no cab_screen / camera events");
+         }
+-        if (opt.developer && Call5Is(L.footCall, L.addText) && BytesAre(L.footLea, "488d0d")) {
++        if (opt.developer && L.footCall && Call5Is(L.footCall, L.addText) && BytesAre(L.footLea, "488d0d")) {
+             kit::notice::SetBuild(L.imgui.gimgui, L.addText);
+             if (kit::notice::Init(g_ib, Log)) {
+--- a/src/kit_thunks.asm
++++ b/src/kit_thunks.asm
+@@ -135,2 +135,27 @@
++PUBLIC KitHudThunkR14, KitHudLateThunkR14
++KitHudThunkR14 PROC
++    sub     rsp, 48h
++    mov     rax, qword ptr [rsp+48h+28h]
++    mov     qword ptr [rsp+20h], rax
++    call    qword ptr [g_kitHudNext]
++    mov     qword ptr [rsp+38h], rax
++    mov     rcx, r14
++    call    KitSpawnerFrame
++    mov     rax, qword ptr [rsp+38h]
++    add     rsp, 48h
++    ret
++KitHudThunkR14 ENDP
++
++KitHudLateThunkR14 PROC
++    sub     rsp, 38h
++    call    qword ptr [g_kitLateNext]
++    mov     qword ptr [rsp+28h], rax
++    mov     rcx, r14
++    call    KitHudLate
++    mov     rax, qword ptr [rsp+28h]
++    add     rsp, 38h
++    ret
++KitHudLateThunkR14 ENDP
++
+ ; staging (light) hook: bl = 0 frees the mouse for the UI while a code mod's window or the spawner sheet is out
+ KitMouseThunkBl PROC
+--- a/src/kit_bring.cpp
++++ b/src/kit_bring.cpp
+@@ -1156,4 +1156,9 @@
+ bool kit::bring::InitPosition(std::uint8_t* ib, const char* id) {
+     kbr::g_ib = ib;
++    if (!strcmp(id, "8bc760ee0dcf")) {
++        if (!kbr::Is(0x1BE01D0, "56534883ec58c5f811742440488b0248")) return false;
++        kbr::Centre = (kbr::CentreFn)(ib + 0x1BE01D0);
++        return true;
++    }
+     for (auto* b : kbr::kLightBuilds) {
+         if (strcmp(id, b->id)) continue;
+--- a/src/ml_api.cpp
++++ b/src/ml_api.cpp
+@@ -191,4 +191,5 @@
+ std::uintptr_t MachineAt(std::uintptr_t s, std::int64_t n) {
+     std::uintptr_t b = At<std::uintptr_t>(s + g_site.machines), e = At<std::uintptr_t>(s + g_site.machines + 8);
++    if (g_site.machines == 0x15760) return b && e <= 4096 && (uint64_t)n < e ? At<std::uintptr_t>(b + n*8) : 0;
+     if (n < 0 || !b || e < b || (e - b) / 8 > 4096 || (std::uint64_t)n >= (e - b) / 8) return 0;
+     return At<std::uintptr_t>(b + (std::uint64_t)n * 8);
+@@ -243,4 +244,5 @@
+     __try {
+         std::uintptr_t b = At<std::uintptr_t>(s + g_site.machines), e = At<std::uintptr_t>(s + g_site.machines + 8);
++        if (g_site.machines == 0x15760) return b && e <= 4096 ? (int)e : 0;
+         if (!b || e < b || (e - b) / 8 > 4096) return 0;
+         return (int)((e - b) / 8);
+--- a/src/luau_bridge.cpp
++++ b/src/luau_bridge.cpp
+@@ -229,4 +229,8 @@
+ struct SessionFields { std::uint32_t online = 0, player = 0, owners = 0, spawnBeside = 0; } g_ss;
+ void FindSession() {
++    if (g_api && g_api->game_id && !strcmp(g_api->game_id, "8bc760ee0dcf")) {
++        g_ss = {0x163B8, 0x15C14, 0x15C18, 0};
++        return;
++    }
+     if (std::uint32_t l = LeaOfPrefix("not in this session")) {
+         for (std::uint32_t i = l > 0x40 ? l - 0x40 : 0; i < l; i++)

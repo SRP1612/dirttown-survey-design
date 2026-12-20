@@ -1,8 +1,8 @@
 Survey and Design standalone preview
-Dirt Town public 0.2.0, build 25c710534b58 (Steam 27366926)
+Dirt Town public 0.2.0, build 8bc760ee0dcf (Steam 27535554)
 
 Use Dirt Town Mod Loader, its plugins, file overrides or the F10 spawner?
-Keep your loader and use the regular Survey and Design plugin ZIP instead.
+Check support first. Stock Loader 4.0.6 skips native plugins on this build.
 Only one version.dll can occupy the game folder. Never overwrite one.
 
 Run without Mod Loader

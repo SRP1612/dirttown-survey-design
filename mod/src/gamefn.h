@@ -17,19 +17,17 @@ inline HeightFn g_height = nullptr;
 
 // DesignHeightForArea(g, area, x, z, &h, &gx, &gz); RebuildAreaCache(g, area): after the mod moves a stick's x / z;
 // RequestStickEdit(g, &op): what the stick tool calls per click. Patterns: height fn+0 (up to a rel8) and fn+11,
-// rebuild fn+0, edit fn+0 and fn+0x18 (which holds the take flag's offset, g+0x1630A in 5c25, g+0x15CAA in 25c7).
+// rebuild fn+0, edit fn+0 and fn+0x21 (which holds the take flag's offset, g+0x1630A in 5c25, g+0x15CAA in 25c7).
 struct FnBuild { const char* id; uint32_t height, rebuild, edit; const char* heightPat2; const char* editPat2; };
 inline const FnBuild kFnBuilds[] = {
-    { "5c25db8fe242", 0xC68790, 0x1105410, 0x1105C20, "89d2c5fa115c24204c8d813c1a0000", "0fb63a4889cb4889d680b90a63010000" },
-    { "25c710534b58", 0xCD0910, 0x1170210, 0x1170A20, "89d2c5fa115c24204c8d813c1a0000", "0fb63a4889cb4889d680b9aa5c010000" },
-    { "6b14b4017d86", 0xD54C80, 0x122A5D0, 0x122ADE0, "89d2c5fa115c24204c8d817c1a0000", "0fb63a4889cb4889d680b9fa60010000" },
+    { "8bc760ee0dcf", 0xD2B4C0, 0x11C4D90, 0x11C54D0, "89d2c5fa115c24204c8d817c1a0000", "0fb63a4889cb4889d680b9ba63010000" },
 };
 inline uint32_t kHeight = 0, kRebuild = 0, kEdit = 0;
 constexpr const char* kHeightPat = "4883ec4831c083fa0777";   // up to the rel8 wildcard
 inline const char* kHeightPat2 = "";                                        // after it (fn+11), per build
-constexpr const char* kRebuildPat = "56534881ec880000004863f24889cb488d4c2420";
-constexpr const char* kEditPat = "415741564154555756534881ec500100";        // fn+0
-inline const char* kEditPat2 = "";                                          // fn+0x18, per build
+constexpr const char* kRebuildPat = "5756534881ec90000000c5f811b424800000004863f24889cb";
+constexpr const char* kEditPat = "415741564154555756534881ec600100";        // fn+0
+inline const char* kEditPat2 = "";                                          // fn+0x21, per build
 using RebuildFn = void (*)(void* g, int area);
 using EditFn = bool (*)(void* g, const void* op);
 inline RebuildFn g_rebuild = nullptr;
@@ -61,7 +59,7 @@ inline bool Init(const MLApi* ml, const char* mod) {
     kHeight = fb->height; kRebuild = fb->rebuild; kEdit = fb->edit; kHeightPat2 = fb->heightPat2; kEditPat2 = fb->editPat2;
     const bool h = Is(kHeight, kHeightPat) && Is(kHeight + 11, kHeightPat2);
     const bool r = Is(kRebuild, kRebuildPat);
-    const bool e = Is(kEdit, kEditPat) && Is(kEdit + 0x18, kEditPat2);
+    const bool e = Is(kEdit, kEditPat) && Is(kEdit + 0x21, kEditPat2);
     if (h) g_height = (HeightFn)(g_ib + kHeight);
     if (r) g_rebuild = (RebuildFn)(g_ib + kRebuild);
     if (e) g_edit = (EditFn)(g_ib + kEdit);
@@ -71,13 +69,13 @@ inline bool Init(const MLApi* ml, const char* mod) {
     return g_ok;
 }
 
-// The 25c7 stick interaction checks the belt tool (1 = sticks) before
+// The public stick interaction checks the belt tool (1 = sticks) before
 // accessing the area list. Verify both instructions before reading this field.
 inline bool GradeSticks(uintptr_t site, bool fallback) {
-    static const bool known = dtg::g_b && !strcmp(dtg::g_b->id, "25c710534b58") &&
-        dtg::Is(0x1171425, "83bb580a00000174") && dtg::Is(0x1171462, "4a8d8c0310160000");
+    static const bool known = dtg::g_b && dtg::g_b == &dtg::kPublic &&
+        dtg::Is(0x11C60F5, "83bb880a00000174") && dtg::Is(0x11C6132, "4a8d8c0350160000");
     int tool = -1;
-    return known && site && dtg::Rd(site + 0xA58, &tool) && tool >= 0 && tool <= 9 ? tool == 1 : fallback;
+    return known && site && dtg::Rd(site + 0xA88, &tool) && tool >= 0 && tool <= 9 ? tool == 1 : fallback;
 }
 
 struct Probe {
@@ -92,18 +90,18 @@ struct Probe {
 inline bool Read(uintptr_t areas, Probe* p) {
     using dtg::Rd;
     if (!areas) return false;
-    const uintptr_t g = areas - 0x1610;
+    const uintptr_t g = areas - dtg::g_areasOff;
     Probe q;
-    bool ok = Rd(g + 0x173A4, &q.tick) && Rd(g + 0x1A10, &q.gen) && Rd(g + 0x1A14, &q.genTick) && Rd(g + 0x1A18, &q.selArea) &&
-              Rd(g + 0x1AE4, &q.heightArea) && Rd(g + 0x1AE8, &q.heightId) && Rd(g + 0x1630A, &q.take) && Rd(g + 0x16308, &q.net);
-    for (int i = 0; i < 9 && ok; i++) ok = Rd(g + 0x1A3C + 4 * i, &q.ctx[i]);
+    bool ok = Rd(g + 0x174BC, &q.tick) && Rd(areas + 0x400, &q.gen) && Rd(areas + 0x404, &q.genTick) && Rd(areas + 0x408, &q.selArea) &&
+              Rd(areas + 0x4D4, &q.heightArea) && Rd(areas + 0x4D8, &q.heightId) && Rd(g + 0x163BA, &q.take) && Rd(g + 0x163B8, &q.net);
+    for (int i = 0; i < 9 && ok; i++) ok = Rd(areas + 0x42C + 4 * i, &q.ctx[i]);
     for (int i = 0; i < 3 && ok; i++) ok = Rd(g + 0x11A08 + 4 * i, &q.grid[i]);
     for (int a = 0; a < 8 && ok; a++) {
-        const uintptr_t c = g + 0x1710 + a * 0x60;
+        const uintptr_t c = areas + 0x100 + a * 0x60;
         uintptr_t v[8];
         for (int k = 0; k < 4 && ok; k++) ok = Rd(c + k * 0x18, &v[2 * k]) && Rd(c + k * 0x18 + 8, &v[2 * k + 1]);
         if (!ok) break;
-        auto n = [&](int k, size_t sz) { return v[2 * k + 1] >= v[2 * k] ? (v[2 * k + 1] - v[2 * k]) / sz : SIZE_MAX; };
+        auto n = [&](int k, size_t sz) { if (dtg::g_b == &dtg::kPublic) return v[2*k+1]; return v[2 * k + 1] >= v[2 * k] ? (v[2 * k + 1] - v[2 * k]) / sz : SIZE_MAX; };
         q.tris[a] = n(0, 12); q.nbrs[a] = n(1, 12); q.loop[a] = n(2, 8); q.order[a] = n(3, 4);
     }
     q.valid = ok;

@@ -1,6 +1,6 @@
 # Survey and Design 1.0.0.0: keys
 
-These 1.0 shortcuts and independent blade tracking apply to the public build. On staging3 `6b14b4017d86` (Steam `27489676`), use the optional 0.9.3.3-staging3 ZIP with Loader 4.0.6. By default, **Numpad .** opens its key card and **Numpad +** toggles curve following. On staging3 `8bc760ee0dcf` (Steam `27535554`), Loader 4.0.6 skips the mod entirely.
+Survey and Design 1.0 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Use the in-game station for deliveries.
 
 By default, **Ctrl+K** shows your current bindings and **Ctrl+M** opens the map. With the map focused, **F1**, **?** or **KEYS** opens the map controls. Turn **Num Lock** on for keypad edits.
 
@@ -33,7 +33,7 @@ Stow Grade Sticks before using mod shortcuts on foot. Equipped Grade Sticks stil
 | Ctrl+Shift+O | `world depth` | Toggle world overlay between depth-tested (default, hidden behind terrain and machines) and see-through |
 | Ctrl+I | `world detail` | Cycle the overlay's detail: focus on the selected colour, everything, stakes only, lines only |
 | Ctrl+F6 | `independent design` | In solo play with the map open or closed, switch between S&D points and the configured source (usually Game stakes). Switching clears selection and stops S&D tracking. The slip highlights the saved choice. |
-| Ctrl+F7 | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `25c710534b58`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
+| Ctrl+F7 | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `8bc760ee0dcf`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
 | Ctrl+M | `show map` | Open or close the map. With the map focused, F1 shows the map controls. |
 | Ctrl+B | `volumes` | Measure cut and fill. Press again to hide or re-measure. With quantities on, **Ctrl+Shift+B** toggles the slip between summary and detail (Shift plus your volumes key). |
 | Ctrl+E | `export design` | Export game sticks or a loaded design (LandXML, PNEZD, sticks CSV) and a `.dtdesign` share file. Unavailable in S&D points. |

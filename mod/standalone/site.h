@@ -3,13 +3,13 @@
 // ---- the site
 template <class T> T At(std::uintptr_t a) { return *(const T*)a; }
 struct SiteOffsets {
-    uint32_t machines = 0x15110, seat = 0x154EC, player = 0x155B4, walkers = 0x15040, online = 0x15CA8;
+    uint32_t machines = 0x15760, seat = 0x15B5C, player = 0x15C14, walkers = 0x15690, online = 0x163B8;
 };
 constexpr SiteOffsets g_site;
-constexpr int g_posSlot = 28;
+constexpr int g_posSlot = 30;
 std::uintptr_t MachineAt(std::uintptr_t s, std::int64_t n) {
     std::uintptr_t b = At<std::uintptr_t>(s + g_site.machines), e = At<std::uintptr_t>(s + g_site.machines + 8);
-    if (n < 0 || !b || e < b || (e - b) / 8 > 4096 || (std::uint64_t)n >= (e - b) / 8) return 0;
+    if (n < 0 || !b || e > 4096 || (std::uint64_t)n >= e) return 0;
     return At<std::uintptr_t>(b + (std::uint64_t)n * 8);
 }
 std::uintptr_t ControlledImpl(std::uintptr_t s) { return MachineAt(s, At<int>(s + g_site.seat)); }
@@ -38,7 +38,7 @@ int ApiPlayerPos(std::uintptr_t s, double xyz[3]) {
     if (!w) return 0;
     alignas(32) double c[4] = {};
     using Centre = double* (*)(double*, uintptr_t);
-    __try { reinterpret_cast<Centre>(g_game + 0x1AC8200)(c, w); }
+    __try { reinterpret_cast<Centre>(g_game + 0x1BE01D0)(c, w); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
     if (!std::isfinite(c[0]) || !std::isfinite(c[1]) || !std::isfinite(c[2])) return 0;
     std::copy_n(c, 3, xyz);

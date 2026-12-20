@@ -6,7 +6,7 @@ Use **Ctrl+E** in Dirt Town to export a design or survey. Export and Import are 
 
 - **Check a design before planting** with `dt_preflight.py`. It reads LandXML, PNEZD, CSV and `.dtdesign` without editing the design or save. Start here if a file came from someone else.
 - **Survey current ground** with `dt_survey.py` while the game is running. It uses the Mod Loader's `mods\kit_cmd.txt` to sample the map, a rectangle, your surroundings or points in a CSV. Outputs include LandXML, Esri ASCII DEM, PNEZD CSV and a preview PNG.
-- **Read or edit a save directly** with `dt_sticks.py`. Close the game and work on a copy. It lists, exports and imports sticks and backs up the save to `backups\` before writing. Direct writes still need retesting on build `25c710534b58`. For live placement from Civil 3D, see section 11 of the player guide in the main ZIP.
+- **Read or edit a save directly** with `dt_sticks.py`. Close the game and work on a copy. It lists, exports and imports sticks and backs up the save to `backups\` before writing. Direct writes still need retesting on build `8bc760ee0dcf`. For live placement from Civil 3D, see section 11 of the player guide in the main ZIP.
 
 ## Get started
 

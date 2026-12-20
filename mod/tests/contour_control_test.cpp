@@ -160,11 +160,11 @@ int main() {
     assert(std::abs(y-(10+3.7*bank::Cross(road,25)))<1e-5);
     assert(!trial::Target(road,115,204.3,&y,kTipAllowance));
     // Model the shared scripted step accessor. No script or game state is written.
-    uintptr_t lua[4]{},global[210]{},context[4]{},input[2]{};
+    uintptr_t lua[4]{},global[210]{},context[9]{},input[2]{};
     uint8_t commands[240]{};
     lua[3]=uintptr_t(global); global[0x668/8]=uintptr_t(context);
-    context[0]=uintptr_t(input); context[1]=uintptr_t(commands); context[3]=2;
-    input[0]=uintptr_t(dtg::g_ib)+0x1C5BCF0; input[1]=m;
+    context[0]=uintptr_t(input); context[1]=uintptr_t(commands); context[8]=2;
+    input[0]=uintptr_t(dtg::g_ib)+0x1D4BF98; input[1]=m;
     engaged=locked=Boolean; error=cross=Number; originalStep=Data;
     // K11 Giant on a 6 m road, 2026-12-20. The 7.4 m blade used to
     // leave just 5 cm of steering room before a tip lost coverage.

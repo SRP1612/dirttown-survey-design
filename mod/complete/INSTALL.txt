@@ -1,5 +1,5 @@
 Survey and Design Complete - integrated preview
-Dirt Town public 0.2.0 (25c710534b58) on Windows x64
+Dirt Town public 0.2.0 (8bc760ee0dcf) on Windows x64
 
 Survey and Design is built directly into this independent fork of Dirt Town
 Mod Loader 4.0.6. Thank you to veilednet for the loader, SDK and F10 spawner.
@@ -9,7 +9,8 @@ See licenses for the original notices. This build needs in-game testing.
 Choose one edition
 Complete installs one version.dll. It provides S&D and the loader together.
 Do not add the separate S&D plugin. If you prefer to manage veilednet's
-loader independently, keep it and use the regular plugin download instead.
+loader independently, first confirm support for Steam 27535554. Stock
+4.0.6 skips native plugins on this build.
 
 Install Complete
 1. Close Dirt Town and back up saves and mod_configs together. To switch from
@@ -24,11 +25,10 @@ Install Complete
    survey_design" and "ready: frame 1, ground yes". Load a site and press
    Ctrl+M for the S&D map. GUIDE.pdf and KEYS.txt are beside this file.
 
-Other mods and F10
-Keep other trusted loader plugins and ZIP mods in mods. Dirt Town handles
-Workshop mods. For the optional F10 spawner, launch once, close the game,
-set spawner = true in mod_configs\mod_loader.ini and restart.
-Leave extended Luau off when playing with untrusted scripts or hosts.
+Other mods and deliveries
+Use the in-game station. The optional F10 spawner is unavailable on this
+build. Check other native plugins for compatibility before enabling them.
+Keep extended Luau off until supported on this game build.
 
 Update, switch or remove
 Close the game. Run Disable.cmd from this build's folder before updating

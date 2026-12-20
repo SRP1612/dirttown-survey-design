@@ -4,7 +4,7 @@ import hashlib
 import tomllib
 from zipfile import ZipFile, ZIP_DEFLATED
 
-PUBLIC = "c8569b9d05f75550d7adc4ef868e2826fe792bcf194290c20979ca76e01acf35"
+PUBLIC = "9f02cd8c62056b51927afb3ed1f094f2ffa8d0e5589c74083d604a2231cc906c"
 HERE = Path(__file__).resolve().parent
 MOD = HERE.parent
 ROOT = MOD.parent

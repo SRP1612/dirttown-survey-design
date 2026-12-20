@@ -163,36 +163,36 @@ int main() {
     ReleaseHook(&dev, &nativePipe);
     assert(!ready && released == 5 && forwards == 13);
 
-    // Issue #25: Grade offset visual shift check (+0x5D8 on controlled machine, 0 on walker / NaN / out-of-range)
-    alignas(16) unsigned char fakeMachine[0x600]{};
-    alignas(16) unsigned char fakeWalker[0x600]{};
+    // Issue #25: Grade offset visual shift check (+0x608 on controlled machine, 0 on walker / NaN / out-of-range)
+    alignas(16) unsigned char fakeMachine[0x640]{};
+    alignas(16) unsigned char fakeWalker[0x640]{};
     float offsetVal = 3.0f;
-    memcpy(fakeMachine + 0x5D8, &offsetVal, sizeof(float));
+    memcpy(fakeMachine + 0x608, &offsetVal, sizeof(float));
     float walkerVal = 2.5f;
-    memcpy(fakeWalker + 0x5D8, &walkerVal, sizeof(float));
+    memcpy(fakeWalker + 0x608, &walkerVal, sizeof(float));
 
-    const dtg::Build* b25c7 = &dtg::kBuilds[6]; // 25c710534b58
-    dtg::g_b = b25c7;
-    assert(std::fabs(MachineGradeOffset(uintptr_t(fakeMachine), b25c7) - 3.0) < 1e-6);
+    const dtg::Build* currentBuild = &dtg::kPublic;
+    dtg::g_b = currentBuild;
+    assert(std::fabs(MachineGradeOffset(uintptr_t(fakeMachine), currentBuild) - 3.0) < 1e-6);
 
     float negOffset = -1.25f;
-    memcpy(fakeMachine + 0x5D8, &negOffset, sizeof(float));
-    assert(std::fabs(MachineGradeOffset(uintptr_t(fakeMachine), b25c7) - (-1.25)) < 1e-6);
+    memcpy(fakeMachine + 0x608, &negOffset, sizeof(float));
+    assert(std::fabs(MachineGradeOffset(uintptr_t(fakeMachine), currentBuild) - (-1.25)) < 1e-6);
 
     float badOffset = NAN;
-    memcpy(fakeMachine + 0x5D8, &badOffset, sizeof(float));
-    assert(MachineGradeOffset(uintptr_t(fakeMachine), b25c7) == 0.0);
+    memcpy(fakeMachine + 0x608, &badOffset, sizeof(float));
+    assert(MachineGradeOffset(uintptr_t(fakeMachine), currentBuild) == 0.0);
 
-    memcpy(fakeMachine + 0x5D8, &offsetVal, sizeof(float));
+    memcpy(fakeMachine + 0x608, &offsetVal, sizeof(float));
     // Site with machines vector [fakeMachine, fakeWalker], player=0, walkers=1 -> walker is index 1
     uintptr_t machines[2] = {uintptr_t(fakeMachine), uintptr_t(fakeWalker)};
     std::vector<unsigned char> fakeSite(0x16000, 0);
-    uintptr_t vecBegin = uintptr_t(machines), vecEnd = uintptr_t(machines + 2);
+    uintptr_t vecBegin = uintptr_t(machines), countMachines = 2;
     int32_t playerIdx = 0; int64_t walkerBase = 1;
-    memcpy(fakeSite.data() + b25c7->mach, &vecBegin, 8);
-    memcpy(fakeSite.data() + b25c7->mach + 8, &vecEnd, 8);
-    memcpy(fakeSite.data() + b25c7->player, &playerIdx, 4);
-    memcpy(fakeSite.data() + b25c7->walkers, &walkerBase, 8);
+    memcpy(fakeSite.data() + currentBuild->mach, &vecBegin, 8);
+    memcpy(fakeSite.data() + currentBuild->mach + 8, &countMachines, 8);
+    memcpy(fakeSite.data() + currentBuild->player, &playerIdx, 4);
+    memcpy(fakeSite.data() + currentBuild->walkers, &walkerBase, 8);
 
     // Seated in machine -> +3.0 m grade offset
     g_controlledMock = uintptr_t(fakeMachine);
@@ -202,12 +202,9 @@ int main() {
     g_controlledMock = uintptr_t(fakeWalker);
     assert(ActiveGradeOffset(&loader, uintptr_t(fakeSite.data())) == 0.0);
 
-    // staging3 (6b14b4017d86): grade offset shifted +0x30 to +0x608
-    alignas(16) unsigned char fakeMachine6b14[0x640]{};
-    float offset6b14 = 1.75f;
-    memcpy(fakeMachine6b14 + 0x608, &offset6b14, sizeof(float));
-    const dtg::Build* b6b14 = &dtg::kBuilds[7]; // 6b14b4017d86
-    assert(std::fabs(MachineGradeOffset(uintptr_t(fakeMachine6b14), b6b14) - 1.75) < 1e-6);
+    dtg::Build unknown{};
+    assert(MachineGradeOffset(uintptr_t(fakeMachine), &unknown) == 0.0);
+    assert(!dtg::MachineAt(uintptr_t(fakeSite.data()), 2));
 
     puts("PASS world depth pipeline, bias, atlas caching, fallback, release and grade offset");
     return 0;

@@ -18,7 +18,7 @@ echo Survey and Design Complete - based on Dirt Town Mod Loader by veilednet
   "};" ^
   "if ($env:SD_ACTION -ne 'Install') { throw 'Use Install.cmd or Disable.cmd.' };" ^
   "if (Test-Path -LiteralPath $dll) { throw 'Existing version.dll left untouched. Already using Mod Loader? Use the plugin ZIP. For standalone, run its original Disable.cmd first.' };" ^
-  "if ((Get-FileHash -LiteralPath $exe).Hash -ne '@GAME_SHA@') { throw 'Complete preview requires public build 25c710534b58.' };" ^
+  "if ((Get-FileHash -LiteralPath $exe).Hash -ne '@GAME_SHA@') { throw 'Complete preview requires public build 8bc760ee0dcf.' };" ^
   "if ((Get-FileHash -LiteralPath $payload).Hash -ne '@DLL_SHA@') { throw 'Package mismatch. Extract a fresh copy.' };" ^
   "if (Test-Path -LiteralPath $mods) {" ^
   "  Add-Type -AssemblyName System.IO.Compression.FileSystem;" ^
@@ -34,7 +34,7 @@ echo Survey and Design Complete - based on Dirt Town Mod Loader by veilednet
   "  };" ^
   "};" ^
   "[IO.File]::Copy($payload, $dll, $false);" ^
-  "Write-Host 'Installed Survey and Design Complete. Keep this folder for Disable.cmd. See INSTALL.txt for F10.'"
+  "Write-Host 'Installed Survey and Design Complete. Keep this folder for Disable.cmd. Use the game station for deliveries.'"
 set "STATUS=%ERRORLEVEL%"
 pause
 exit /b %STATUS%

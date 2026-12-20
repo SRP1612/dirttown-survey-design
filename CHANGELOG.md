@@ -1,6 +1,6 @@
 # Changelog
 
-Public releases from 0.6.0 onward need Dirt Town Mod Loader 4.0.1 or later (4.0.5 recommended) on Dirt Town 0.2.0 build `25c710534b58` (2026-12-13).
+Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or later (4.0.5 recommended) on Dirt Town 0.2.0 build `25c710534b58` (2026-12-13).
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
@@ -12,7 +12,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 - **Experimental dozer tracking** uses Ctrl+T on a selected S&D road in solo play. Stop with the blade over the road and game Hold Grade off. The blade can move immediately. Switch tracking off before pausing and check OFF on return.
 - **Game stakes** can follow a manual path in the map and overlay. Connect two branches of one colour. Set a whole road to 8 m, then narrow just the last leg to 5 m. Game Hold Grade follows the game's order.
 - **On foot**, stow Grade Sticks. Tap R to select. Hold right mouse or R for the radial menu and scroll over a setting to adjust it. Hover Move to preview the new position.
-- **Compatibility** covers public build `25c710534b58`. Loader 4.0.5 is the target. The packaged preview ran on 4.0.6. Staging3 `8bc760ee0dcf` skips native plugins on 4.0.6. Co-op permissions remain experimental.
+- **Compatibility.** Requires Dirt Town public build 8bc760ee0dcf (Steam 27535554). Complete includes a port of Mod Loader 4.0.6. Use the station for deliveries. The F10 spawner is unavailable. The separate plugin needs an updated loader.
 
 - **Find your roads and pads.** Name and search more than eight elements in one solo project. Click a shared position with placement off to cycle through its points. Each source has its own undo history.
 - **Connect explicitly.** Use T fork or Via to blend a branch into a trunk, or adjust a pad approach in 5 m steps. Baking a project road creates a read-only strip. Use Game stakes for export and import.

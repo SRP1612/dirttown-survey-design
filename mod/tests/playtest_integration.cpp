@@ -928,6 +928,44 @@ int wmain(int argc, wchar_t** argv) {
     api.Setting = api.KeyName = [](const char*, const char*, char*, int) { return 0; };
     ml = &api;
     REQUIRE(TestTrackingNoTickGuard() == 0);
+    {
+        // Steam 27535554 uses counts for both native arrays. Two identical
+        // machines must still be distinguished by instance when switching seats.
+        dtg::g_b = &dtg::kPublic;
+        dtg::g_ml = &api;
+        stake::Stick sticks[] = {{3,4,11,11,0,1},{9,12,12,12,0,2}};
+        Area raw[8]{}, view[8]{};
+        for (auto& a : raw) a.next = 1;
+        raw[0] = {1,3,uintptr_t(sticks),2,4};
+        REQUIRE(AreasAt(uintptr_t(raw),view) && view[0].e == uintptr_t(sticks+2));
+        REQUIRE(raw[0].e == 2 && raw[0].c == 4);
+        raw[0].e = 5;
+        REQUIRE(!AreasAt(uintptr_t(raw),view));
+        std::vector<unsigned char> site(0x18000);
+        unsigned char machines[2][0x700]{};
+        uintptr_t rows[] = {uintptr_t(machines[0]),uintptr_t(machines[1])};
+        uintptr_t base = uintptr_t(site.data());
+        *reinterpret_cast<uintptr_t**>(base+0x15760) = rows;
+        *reinterpret_cast<size_t*>(base+0x15768) = 2;
+        *reinterpret_cast<int64_t*>(base+0x15690) = 2;
+        *reinterpret_cast<int*>(base+0x15B60) = 2;
+        auto saved = api;
+        api.Controlled = [](uintptr_t s) { return dtg::MachineAt(s, *reinterpret_cast<int*>(s+0x15B5C)); };
+        api.Session = [](int*) { return 0; };
+        auto run = std::make_shared<trial::Run>();
+        run->site = base; run->machine = rows[0];
+        auto session = std::make_shared<contour::Session>(run,contour::Driver::Dozer,GetTickCount64());
+        contour::active.store(session);
+        ValidateSeat(base,false);
+        REQUIRE(session->stopped == contour::Stop::None);
+        *reinterpret_cast<int*>(base+0x15B5C) = 1;
+        ValidateSeat(base,false);
+        REQUIRE(session->stopped == contour::Stop::Seat);
+        contour::Clear();
+        api = saved;
+        dtg::g_b = nullptr; dtg::g_ml = nullptr;
+        puts("PASS public stake counts and same-model seat change");
+    }
     // The loader appends new keys to existing configs. Its sentinel preserves old slopes.
     REQUIRE(BankSettingPct("bank max deg", "bank max percent", 8) == 8);
     api.Setting = [](const char*, const char* key, char* out, int n) {
@@ -1605,13 +1643,13 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(!strcmp(ProjectStatus(), "Draft"));
     {
         // Simulate the verified site's timer fields without advancing wall time.
-        std::vector<unsigned char> memory(0x16D44 + sizeof(int));
+        std::vector<unsigned char> memory(0x174BC + sizeof(int));
         const uintptr_t site = uintptr_t(memory.data());
         float hz = 60.f;
         char text[64];
         auto label = [&](int tick, float minutes, bool map = false) {
-            memcpy(memory.data() + 0x2CD4, &minutes, sizeof minutes);
-            memcpy(memory.data() + 0x16D44, &tick, sizeof tick);
+            memcpy(memory.data() + 0x2C94, &minutes, sizeof minutes);
+            memcpy(memory.data() + 0x174BC, &tick, sizeof tick);
             return std::string(DraftStatus(site, text, map));
         };
         REQUIRE(label(0, 5) == "Awaiting autosave");

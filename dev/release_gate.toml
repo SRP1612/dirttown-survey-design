@@ -2,8 +2,8 @@
 #
 # What the mod is built for. The README, GUIDE and showcase page must name these.
 game_version = "0.2.0"
-game_build   = "25c710534b58"
-loader       = "4.0.5"
+game_build   = "8bc760ee0dcf"
+loader       = "4.0.6"  # Complete fork base only. Stock 4.0.6 skips native plugins.
 
 # Player-facing docs: links, images and wording are checked in all of these.
 player_docs = ["README.md", "docs/GUIDE.md", "docs/KEYS.md", "tools/README.md", "CHANGELOG.md", "docs/index.html"]

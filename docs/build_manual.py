@@ -823,7 +823,7 @@ def build_html(md_text: str) -> str:
     <div class="sidebar-brand">
       <div class="eyebrow">Dirt Town mod guide</div>
       <div class="title"><a href="index.html">&larr; Survey and Design</a></div>
-      <div class="meta">v{MOD_VERSION} &middot; Build 25c710534b58</div>
+      <div class="meta">v{MOD_VERSION} &middot; Build 8bc760ee0dcf</div>
     </div>
     <div class="sidebar-tools">
       <input id="tocFilter" type="search" placeholder="Filter sections..." aria-label="Filter sections">
@@ -853,7 +853,7 @@ def build_html(md_text: str) -> str:
         </nav>
         <div class="spec-strip">
           <div class="spec-cell"><span>Mod Version</span><strong>{MOD_VERSION}</strong></div>
-          <div class="spec-cell"><span>Game Build</span><strong>Dirt Town 0.2.0 (25c710534b58)</strong></div>
+          <div class="spec-cell"><span>Game Build</span><strong>Dirt Town 0.2.0 (8bc760ee0dcf)</strong></div>
           <div class="spec-cell"><span>Mod Loader by veilednet</span><strong>Complete builds on 4.0.6 · Plugin uses yours</strong></div>
         </div>
       </header>

@@ -15,14 +15,11 @@ namespace worlddepth {
 constexpr unsigned char world_vs[]={0}, world_fs[]={1};
 #endif
 
-// Shift geometry vertically by the controlled machine's active grade offset (+0x5D8 on 5c25/25c7, +0x608 on 6b14)
+// Shift geometry vertically by the controlled machine's active grade offset (+0x608 on Steam 27535554)
 // without altering design heights, auto-level servo targets, or cut/fill differences.
 inline double MachineGradeOffset(uintptr_t machine, const dtg::Build* build) {
-    if (!machine || !build) return 0.0;
-    uint32_t offField = 0;
-    if (!strcmp(build->id, "25c710534b58") || !strcmp(build->id, "5c25db8fe242")) offField = 0x5D8;
-    else if (!strcmp(build->id, "6b14b4017d86")) offField = 0x608;
-    else return 0.0;
+    if (!machine || build != &dtg::kPublic) return 0.0;
+    constexpr uint32_t offField = 0x608;
     float off = 0.f;
     if (!dtg::Rd(machine + offField, &off) || !std::isfinite(off) || std::fabs(off) > 100.f) return 0.0;
     return std::fabs(off) < 1e-5f ? 0.0 : double(off);
@@ -74,23 +71,15 @@ inline void Fail(const char* why) {
 
 // SDL GPU entry points per executable build. Verify all of them before installing any hook.
 struct Entry { unsigned rva; const char* bytes; };
-constexpr Entry entries25c7[] = {
-    {0x13bd790,"48ff2561c98600"}, {0x13bd750,"48ff2581c98600"}, {0x13bd7d0,"48ff2541c98600"},
-    {0x13bf990,"450fb6c048ff2525b88600"}, {0x13c0de0,"48ff25a1ad8600"}, {0x13bd350,"48ff2581cb8600"},
-    {0x13c0ea0,"450fb6c948ff253dad8600"}, {0x13bdbf0,"48ff2531c78600"}, {0x13bd400,"48ff2529cb8600"},
-    {0x13bd440,"48ff2509cb8600"}, {0x13bfd00,"48ff2549b68600"}, {0x13bdb50,"48ff2581c78600"},
-    {0x13bfec0,"48ff2569b58600"}, {0x13bff30,"48ff2531b58600"}, {0x13bfef0,"48ff2551b58600"},
-    {0x13bd7b0,"48ff2551c98600"}, {0x13bff10,"48ff2541b58600"}, {0x13bd3e0,"48ff2539cb8600"}
+constexpr Entry entriesPublic[] = {
+    {0x1436190,"48ff2581408e00"}, {0x1436150,"48ff25a1408e00"}, {0x14361d0,"48ff2561408e00"},
+    {0x1438390,"450fb6c048ff25452f8e00"}, {0x14397e0,"48ff25c1248e00"}, {0x1435d50,"48ff25a1428e00"},
+    {0x14398a0,"450fb6c948ff255d248e00"}, {0x14365f0,"48ff25513e8e00"}, {0x1435e00,"48ff2549428e00"},
+    {0x1435e40,"48ff2529428e00"}, {0x1438700,"48ff25692d8e00"}, {0x1436550,"48ff25a13e8e00"},
+    {0x14388c0,"48ff25892c8e00"}, {0x1438930,"48ff25512c8e00"}, {0x14388f0,"48ff25712c8e00"},
+    {0x14361b0,"48ff2571408e00"}, {0x1438910,"48ff25612c8e00"}, {0x1435de0,"48ff2559428e00"}
 };
-constexpr Entry entries6b14[] = {
-    {0x1496010,"48ff25e1318800"}, {0x1495fd0,"48ff2501328800"}, {0x1496050,"48ff25c1318800"},
-    {0x1498210,"450fb6c048ff25a5208800"}, {0x1499660,"48ff2521168800"}, {0x1495bd0,"48ff2501348800"},
-    {0x1499720,"450fb6c948ff25bd158800"}, {0x1496470,"48ff25b12f8800"}, {0x1495c80,"48ff25a9338800"},
-    {0x1495cc0,"48ff2589338800"}, {0x1498580,"48ff25c91e8800"}, {0x14963d0,"48ff2501308800"},
-    {0x1498740,"48ff25e91d8800"}, {0x14987b0,"48ff25b11d8800"}, {0x1498770,"48ff25d11d8800"},
-    {0x1496030,"48ff25d1318800"}, {0x1498790,"48ff25c11d8800"}, {0x1495c60,"48ff25b9338800"}
-};
-inline const Entry* activeEntries = entries25c7;
+inline const Entry* activeEntries = entriesPublic;
 inline unsigned nativePipelineOff = 0xcf0;
 enum Fn { CreatePipeline, CreateBuffer, CreateTransfer, Map, Unmap, BeginCopy, Copy, EndCopy,
           BindPipeline, BindStorage, PushVertex, DrawPrimitives, FreeBuffer, FreeTransfer, FreePipeline, CreateShader, FreeShader, BindFragment };
@@ -259,23 +248,17 @@ inline bool Install(const MLApi* loader,const char* name) {
         unsigned relSite, relFn, prepSite, prepFn, upSite, upFn, drawSite, drawFn, makeSite, makeFn;
     };
     static constexpr WdBuild kWdBuilds[] = {
-        { "25c710534b58", entries25c7, 0xcf0,
-          0xc51cc2, 0xc51bc9, 0xc5c054, 0xc5c07b, 0xc62d1c,
-          "c5fe6f00488dbb34170000c5fe7f842430020000c5f877",
-          "488b9424982000004d89f84889d9",
-          "48c7442428000000004c8b4c24504d89e04889d9c744242000000000488b942498200000",
-          0xc1db4a, 0x13bfef0, 0xc5c06b, 0xc452c0, 0xc5c089, 0xc5a680, 0xc62d40, 0xc34cd0, 0xc51ce2, 0x1a8f540 },
-        { "6b14b4017d86", entries6b14, 0xcf8,
-          0xcd4097, 0xcd3f9e, 0xcde3a1, 0xcde3c8, 0xce511c,
-          "c5fe6f00488dbb34170000c5fe7f842420020000c5f877",
-          "488b9424882000004d89f84889d9",
-          "48c7442428000000004c8b4c24504d89e04889d9c744242000000000488b942488200000",
-          0xc9fe0a, 0x1498770, 0xcde3b8, 0xcc7740, 0xcde3d6, 0xcdca80, 0xce5140, 0xcb6f90, 0xcd40b7, 0x1b71e70 },
+        { "8bc760ee0dcf", entriesPublic, 0xcf8,
+          0xc7e1a6, 0xc7e0ad, 0xcb4658, 0xcb467b, 0xcbc54a,
+          "c5fe7f842450020000488dbb34170000c5f877",
+          "488b9424382000004989e84889d9",
+          "48c7442428000000004c8b4c24704d89e84889d9c744242000000000488b942438200000",
+          0xc7a88a, 0x14388f0, 0xcb466b, 0xca2410, 0xcb4689, 0xcb2f90, 0xcbc56e, 0xc92950, 0xc7e1c6, 0x1ba3840 },
     };
     const WdBuild* wb = nullptr;
     for (const auto& b : kWdBuilds) if (!strcmp(dtg::g_b->id, b.id)) wb = &b;
     if (!wb) return false;
-    if (!dtg::Is(wb->chkFlag1,"c684247206000000") || !dtg::Is(wb->chkFlag2,"c684247306000000") ||
+    if (!dtg::Is(wb->chkFlag1,"c68424e205000000") || !dtg::Is(wb->chkFlag2,"c68424e305000000") ||
         !dtg::Is(wb->chkPrep,wb->patPrep) || !dtg::Is(wb->chkUpload,wb->patUpload) ||
         !dtg::Is(wb->chkDraw,wb->patDraw)) return false;
     for (int i = 0; i <= BindFragment; ++i) if (!dtg::Is(wb->entries[i].rva,wb->entries[i].bytes)) return false;

@@ -12,7 +12,7 @@
 extern "C" {
     uint8_t g_modMouse = 0;
     extern uintptr_t g_kitHudNext, g_kitLateNext, g_kitLightSprings, g_kitMouseNext;
-    void KitHudThunkR12(), KitHudLateThunkR12(), KitLightSprings(), KitMouseThunkBl();
+    void KitHudThunkR14(), KitHudLateThunkR14(), KitLightSprings(), KitMouseThunkBl();
 }
 void StartSurvey(const MLApi* api);
 
@@ -33,8 +33,8 @@ void Log(const char* fmt, ...) {
 #include "keys.h"
 #include "site.h"
 
-constexpr char buildId[] = "25c710534b58";
-constexpr uint32_t imguiContext = 0x21B18E8, allocFn = 0x1C35558, freeFn = 0x1C35550, allocUser = 0x21B1960;
+constexpr char buildId[] = "8bc760ee0dcf";
+constexpr uint32_t imguiContext = 0x22BA728, allocFn = 0x1D25678, freeFn = 0x1D25670, allocUser = 0x22BA7A0;
 
 using Callback = void (*)(uintptr_t);
 Callback tick, frame;
@@ -132,15 +132,15 @@ void Draw(uintptr_t site) {
     gui.context = nullptr;
 }
 
-// Public Steam 27366926. Check the mapped image and all five event sites before
+// Public Steam 27535554. Check the mapped image and all five event sites before
 // changing any of them. The two HUD paths can run in the same ImGui frame.
 bool Matches(size_t size) {
-    return size == 33303552 && ImageSize() == 0x21FC000 &&
-        !memcmp(g_game + 0x1D0B759, "25c710534b58\0" "0.2.0", 19) &&
-        !memcmp(g_game + 0x1AC8200, "\x56\x53\x48\x83\xEC\x58", 6) &&
-        !memcmp(g_game + 0x17CAC10, "\x48\x8b\x05\xd1\x6c\x9e\x00\x48\x8b\x09\x83\x88\x58\x20\x00\x00\x02", 17) &&
-        !memcmp(g_game + 0x181CE4E, "\x48\x8b\x15\x0b\x4b\x99\x00\x48\x89\xcb\xb9\x60\x2d\x00\x00\xff\x15\xf5\x86\x41\x00", 21) &&
-        !memcmp(g_game + 0x9121F0, "\x4c\x89\xe2\x4c\x89\xf1", 6);
+    return size == 34397464 && ImageSize() == 0x2305000 &&
+        !memcmp(g_game + 0x1E075B9, "8bc760ee0dcf\0" "0.2.0", 19) &&
+        !memcmp(g_game + 0x1BE01D0, "\x56\x53\x48\x83\xEC\x58", 6) &&
+        !memcmp(g_game + 0x1843E90, "\x48\x8b\x05\x91\x68\xa7\x00\x48\x8b\x09\x83\x88\x58\x20\x00\x00\x02", 17) &&
+        !memcmp(g_game + 0x18960CE, "\x48\x8b\x15\xcb\x46\xa2\x00\x48\x89\xcb\xb9\x60\x2d\x00\x00\xff\x15\x95\xf5\x48\x00", 21) &&
+        !memcmp(g_game + 0x974640, "\x4c\x89\xf2\x4c\x89\xe9", 6);
 }
 bool AttachEvents() {
     struct Event {
@@ -151,17 +151,17 @@ bool AttachEvents() {
         DWORD protection = 0;
     };
     Event events[] = {
-        {0xF51919, 0xCDD0B0, (void*)KitLightSprings, &g_kitLightSprings},
-        {0xF53BE0, 0xCDD0B0, (void*)KitLightSprings, &g_kitLightSprings},
-        {0x918397, 0x8F2F20, (void*)KitHudThunkR12, &g_kitHudNext},
-        {0x9121F6, 0xCE8D00, (void*)KitHudLateThunkR12, &g_kitLateNext},
-        {0x90EAE0, 0, (void*)KitMouseThunkBl, &g_kitMouseNext},
+        {0xFAC204, 0xD3DD70, (void*)KitLightSprings, &g_kitLightSprings},
+        {0xFAED43, 0xD3DD70, (void*)KitLightSprings, &g_kitLightSprings},
+        {0x97AAA4, 0x947150, (void*)KitHudThunkR14, &g_kitHudNext},
+        {0x974646, 0xD486E0, (void*)KitHudLateThunkR14, &g_kitLateNext},
+        {0x971330, 0, (void*)KitMouseThunkBl, &g_kitMouseNext},
     };
     for (auto& e : events) {
         auto p = g_game + e.at;
         if (e.target) {
             if (*p != 0xE8 || e.at + 5 + At<int32_t>(uintptr_t(p+1)) != e.target) return false;
-        } else if (memcmp(p, "\x3a\x9c\x24\x90\x02\x00\x00", 7)) return false;
+        } else if (memcmp(p, "\x3a\x9c\x24\x50\x02\x00\x00", 7)) return false;
     }
     g_loaderWrites.reserve(std::size(events));
     for (auto& e : events) {
