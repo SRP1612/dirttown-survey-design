@@ -21,7 +21,50 @@ static std::vector<loop::Pt> Ring(int n, double r, const std::vector<int>& placi
     return p;
 }
 
+// The longest leg can end at a sharp reversal or a straight stick. If the
+// opposite bend wants that entire leg, the virtual seam must still be interior.
+static void CheckSeam(std::vector<stake::P> points, align::State lastState) {
+    for (size_t i = 0; i < points.size(); ++i) {
+        points[i].n = int(i + 1);
+        points[i].id = uint32_t(i + 1);
+    }
+    for (int order = 0; order < 2; ++order) {
+        std::reverse(points.begin(), points.end());
+        stake::Feature f;
+        f.closed = true; f.area = 0; f.name = "Red road"; f.pts = points;
+        const auto a = align::Build(f, 0, [](const stake::P&) { return 15.; }, 5);
+        CHECK(a.closed && a.pts.size() == 6 && a.bends.size() == 4);
+        bool sharpOrStraight = false;
+        for (size_t i = 1; i < a.pts.size(); ++i)
+            CHECK(std::hypot(a.pts[i].x - a.pts[i-1].x, a.pts[i].z - a.pts[i-1].z) > 1e-6);
+        for (const auto& b : a.bends) {
+            CHECK(std::isfinite(b.R) && std::isfinite(b.delta) && std::isfinite(b.fitR));
+            if (b.id == 4) sharpOrStraight = b.st == lastState;
+        }
+        CHECK(sharpOrStraight);
+        auto valid = [](const stake::P& p) {
+            return std::isfinite(p.x) && std::isfinite(p.z) && std::isfinite(p.y);
+        };
+        CHECK(std::all_of(a.path.begin(), a.path.end(), valid));
+        CHECK(std::all_of(a.rings.begin(), a.rings.end(), [&](const align::Ring& r) { return valid(r.p); }));
+        const auto surface = bank::Make(a, 4., 20.);
+        CHECK(surface.closed && surface.total > 0 && std::isfinite(surface.total));
+        const auto chart = profile::Build(f, nullptr, nullptr, 1, &surface);
+        CHECK(chart.sticks.size() == 5 && chart.samples.size() > 1);
+        CHECK(std::all_of(chart.samples.begin(), chart.samples.end(), [](const profile::Sample& q) {
+            return std::isfinite(q.x) && std::isfinite(q.z) && std::isfinite(q.proposed) && std::isfinite(q.chain);
+        }));
+        bank::Edge left, right;
+        CHECK(bank::Edges(surface, 0, 3, &left, &right) && std::isfinite(left.x) && std::isfinite(right.z));
+    }
+}
+
 int main() {
+    // A four-stick Flower Hill loop after moving the far corner to the player.
+    CheckSeam({{88.53258,142.25198,8}, {99.64369,142.25198,8.04},
+               {82.53503,152.87906,7.98}, {88.53258,132.79166,8.18}}, align::Sharp);
+    CheckSeam({{20,0,8}, {12,8,8.04}, {-4,0,7.98}, {0,0,8.18}}, align::Straight);
+
     // placing order round the ring: kept as it is, no crossings
     auto p = Ring(8, 30);
     auto o = loop::Order(p, {});

@@ -83,7 +83,15 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
         };
         const double Ls = L(s), ta = wantT(s), tb = wantT((s + 1) % m);
         double f = 0.5;
-        if (Ls > 1e-6) f = ta + tb <= Ls ? (ta + (Ls - ta - tb) / 2) / Ls : (ta + tb > 0 ? ta / (ta + tb) : 0.5);
+        if (Ls > 1e-6) {
+            f = ta + tb <= Ls ? (Ls + ta - tb) / (2 * Ls) : ta / (ta + tb);
+            // A straight or sharp end wants no tangent. If the other end
+            // uses the whole leg, a seam on the stick leaves zero length
+            // to normalise below. Keep both parts at least 0.1 mm long
+            // (a quarter leg for very short independent roads).
+            const double margin = std::min(0.25, 1e-4 / Ls);
+            f = std::clamp(f, margin, 1 - margin);
+        }
         const auto &A = a.pts[s], &B = a.pts[(s + 1) % m];
         stake::P seam{Lerp(A.x, B.x, f), Lerp(A.z, B.z, f), Lerp(A.y, B.y, f)}; seam.n = 0; seam.id = 0; seam.idx = -1;
         std::vector<stake::P> r; r.reserve(m + 2);
