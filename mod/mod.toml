@@ -193,7 +193,7 @@ help = "Imports the newest .dtdesign from the import folder in your output folde
 [[setting]]
 name = "world detail"
 default = "Ctrl+F2"
-help = "Cycles how much the design in the world says: focus on the selected colour (the other colours, or all of them with nothing selected, show as faint lines only), everything, stakes only, lines only."
+help = "Cycle world detail. Focus highlights the selected S&D element or game stake colour and dims the rest. The other modes show everything, points or stakes only, and lines only."
 
 [[setting]]
 name = "show map"

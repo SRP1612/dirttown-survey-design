@@ -5974,7 +5974,21 @@ static bool LabelAt(ImDrawList* dl, ImVec2 p, double wx, double wy, double wz, I
 //   lines  lines and posts; only the selected stick is labelled; no curves
 enum Detail { kFocus, kFull, kStakes, kLines, kDetails };
 static int g_detail = kFocus;
-static const char* const kDetailName[kDetails] = {"focus on the selected colour", "everything", "stakes only", "lines only"};
+static const char* WorldDetailName(bool compact = false) {
+    switch (g_detail) {
+    case kFocus: return compact ? "focus" : g_independent ? "focus on the selected element" : "focus on the selected colour";
+    case kStakes:
+        if (g_independent) return compact ? "points" : "points only";
+        return compact ? "stakes" : "stakes only";
+    case kLines: return compact ? "lines" : "lines only";
+    default: return "everything";
+    }
+}
+static void CycleWorldDetail() {
+    g_detail = (g_detail + 1) % kDetails;
+    g_world = true;
+    Say("World: %s", WorldDetailName());
+}
 // the posts of one feature: ground to mark, with the stick's number, its mark and cut / fill there
 static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, size_t base, size_t n, size_t selected,
                       bool stickText, bool stickFull, double farLabel, double yOff) {
@@ -6336,6 +6350,14 @@ static void DrawWorld(uintptr_t site, size_t selected) {
 
 // every key of the mod, as the player's settings have them now
 static constexpr float kKeysCardW = 900;
+static float KeysCardTop(float noticeBottom) {
+    // NoticeBottom covers startup notices only. The loader draws its toast
+    // after the mod frame at y=90 with 26 units of padding around one line.
+    // Leave the band free even between messages so the key rows stay put.
+    const float k = paper::S();
+    const float toastBottom = (90 + 26 + paper::kCaps) * k;
+    return std::ceil(std::max(noticeBottom, toastBottom) + 12 * k);
+}
 using RadialMouse = mapview::KeyMousePreset;
 static RadialMouse RadialPreset() {
     return mapview::KeyMouse(stake::Lower(datadir::Trim(SettingStr("radial mouse"))));
@@ -6381,6 +6403,11 @@ static void KeysCard(float x, float y) {
         {"", "snap to edge", "snap to road edge"},
         {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"}, {"", "redo edit", "redo"}};
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14 * k, 10 * k));
+    // On short screens or where bindings wrap, trim row gaps to keep fonts and
+    // all shortcuts visible on this non-scrolling card.
+    const auto spacing = ImGui::GetStyle().ItemSpacing;
+    const bool tight = width < kKeysCardW * k || ImGui::GetIO().DisplaySize.y - y < 660 * k;
+    if (tight) ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(spacing.x, std::min(spacing.y, k)));
     if (mapview::BeginKeysCard(ImVec2(x, y), width)) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
@@ -6423,7 +6450,7 @@ static void KeysCard(float x, float y) {
         SlipNote("Map clicks select or place. Right-click cancels or opens a menu. Middle-drag pans, and middle-click finishes drawing. Switch sources on the map or slip. Hold a select key for the radial menu. Numpad shortcuts need Num Lock. Change shortcuts in Map > Keys F1 > Change keys.");
     }
     ImGui::End();
-    ImGui::PopStyleVar();
+    ImGui::PopStyleVar(tight ? 2 : 1);
 }
 
 // ------------------------------------------------------------------ the map window (mapview.h): plan view, contours,
@@ -7118,9 +7145,7 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         return;
     }
     if (e.kind == mapview::MapEvent::CycleWorldDetail) {
-        g_detail = (g_detail + 1) % kDetails;
-        if (!g_world) g_world = true;
-        Say("World: %s", kDetailName[g_detail]);
+        CycleWorldDetail();
         return;
     }
     if (e.kind == mapview::MapEvent::AreaSurvey) { g_mapWantAreaSurvey = true; return; }
@@ -7600,9 +7625,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             sv.followRoads = g_followN;
             if (g_world && h.design && g_worldNoCam) { sv.worldMode = "no camera yet"; sv.worldNoCam = true; }
             else if (g_world && h.design) {
-                static const char* const wm[] = {"focus", "everything", "stakes", "lines"};
                 static char worldModeBuf[48];
-                snprintf(worldModeBuf, sizeof worldModeBuf, "%s (%s)", wm[g_detail & 3], (g_worldDepth && worlddepth::ready.load()) ? "depth" : "see-through");
+                snprintf(worldModeBuf, sizeof worldModeBuf, "%s (%s)", WorldDetailName(true), (g_worldDepth && worlddepth::ready.load()) ? "depth" : "see-through");
                 sv.worldMode = worldModeBuf;
             }
             else if (!g_world) sv.worldMode = "off";
@@ -7741,7 +7765,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         }
         in.worldOn = g_world;
         in.worldDepthOn = g_worldDepth;
-        in.worldDetailName = kDetailName[g_detail & 3];
+        in.worldDetailName = WorldDetailName();
         in.followCurvesOn = g_follow;
         in.drawPassControls = DrawPassControls;
         in.hudOn = h.on;
@@ -8475,7 +8499,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             Say("Design in the world: %s", g_world ? "on" : "off");
         }
     }
-    if (ShortcutPressed("world detail")) { g_detail = (g_detail + 1) % kDetails; if (!g_world) g_world = true; Say("World: %s", kDetailName[g_detail]); }
+    if (ShortcutPressed("world detail")) CycleWorldDetail();
     Hud h; AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
     bool drawOverlay = g_world && h.design;
     if (!drawOverlay) worlddepth::Publish();
@@ -8518,7 +8542,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     }
     if (g_keysCard) {                                            // beside the slip, on the side away from its corner
         ImGuiIO& io2 = ImGui::GetIO(); const float k2 = paper::S();
-        const float top2 = std::max(ml->NoticeBottom(), 60 * k2) + 12 * k2;
+        const float top2 = KeysCardTop(ml->NoticeBottom());
         KeysCard((h.corner & 1) ? io2.DisplaySize.x - (18 + 270 + 12 + kKeysCardW) * k2 : (18 + 270 + 12) * k2, top2);
     }
     if (!h.on) return;

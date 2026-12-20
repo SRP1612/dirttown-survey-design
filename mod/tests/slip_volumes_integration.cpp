@@ -234,6 +234,20 @@ int main() {
     REQUIRE(KeyCardBinding("select target alternate",nullptr,false)=="F3");
     REQUIRE(KeyCardBinding(nullptr,"Right mouse",false)=="Right mouse");
 
+    // Cycling from either input path announces the active source's terms.
+    for (bool project : {false, true}) {
+        g_independent = project;
+        g_detail = kFull;
+        g_world = false;
+        MapEdit(mapview::MapEvent{mapview::MapEvent::CycleWorldDetail});
+        REQUIRE(g_world && !strcmp(g_hud.msg, project ? "World: points only" : "World: stakes only"));
+        REQUIRE(!strcmp(WorldDetailName(true), project ? "points" : "stakes"));
+        CycleWorldDetail();
+        REQUIRE(!strcmp(WorldDetailName(), "lines only"));
+        CycleWorldDetail();
+        REQUIRE(!strcmp(g_hud.msg, project ? "World: focus on the selected element" : "World: focus on the selected colour"));
+        REQUIRE(!strcmp(WorldDetailName(true), "focus"));
+    }
     // Both key references use the same source rules. Capture the names the
     // actual HUD requests from the loader, including each on-foot preset.
     for (bool project : {false,true}) for (const char* mouse : {"3 button", "5 button", "right mouse"}) {
@@ -262,18 +276,32 @@ int main() {
     g_independent = false;
     // The card is click-through, so all its content must fit without scrolling.
     // Check both anchor sides, all presets and both sources at common UI scales.
-    for (const auto [display,scale] : {std::pair{ImVec2(1280,720),.667f},std::pair{ImVec2(1280,720),.85f},std::pair{ImVec2(1280,720),1.f},std::pair{ImVec2(2560,1440),1.333f},std::pair{ImVec2(660,900),1.f}}) {
+    const auto originalSpacing = ImGui::GetStyle().ItemSpacing;
+    for (const auto [display,scale] : {
+            std::pair{ImVec2(1280,720),.667f}, std::pair{ImVec2(1280,720),.8f},
+            std::pair{ImVec2(1280,720),.85f}, std::pair{ImVec2(1280,720),1.f},
+            std::pair{ImVec2(1280,800),1.f}, std::pair{ImVec2(1920,1080),1.f},
+            std::pair{ImVec2(2560,1440),1.25f}, std::pair{ImVec2(2560,1440),1.333f},
+            std::pair{ImVec2(660,900),1.f}}) {
+        ImGui::GetStyle().ItemSpacing = ImVec2(std::round(8*scale),std::round(6*scale));
         paper::g_k=scale; io.DisplaySize=display;
         for (bool project : {false,true}) for (const char* mouse : {"3 button","5 button","right mouse"}) for (bool right : {false,true}) {
             preset=mouse; g_independent=project;
             const float x=right ? display.x-(18+270+12+kKeysCardW)*scale : (18+270+12)*scale;
-            for (int i=0;i<3;++i) { ImGui::NewFrame(); KeysCard(x,72*scale); ImGui::Render(); }
+            REQUIRE(KeysCardTop(180*scale) >= 192*scale);
+            for (int i=0;i<3;++i) { ImGui::NewFrame(); KeysCard(x,KeysCardTop(0)); ImGui::Render(); }
             const auto* card=ImGui::FindWindowByName("##survey_design_keys");
             REQUIRE(card && (card->Flags & ImGuiWindowFlags_NoInputs) == ImGuiWindowFlags_NoInputs);
+            // Loader 4.0.6 Toast() draws its top-centred paper at 90 units.
+            REQUIRE(card->Pos.y >= std::floor(90*scale) + std::ceil(paper::kCaps*scale) + 26*scale + 6*scale);
             REQUIRE(card->Pos.x >= 0 && card->Pos.x+card->Size.x <= display.x+1);
+            if (card->Pos.y + card->ContentSize.y + 20*scale > display.y+1)
+                printf("Key card bottom %.1f at %.0fx%.0f, scale %.3f, project %d, %s\n",
+                    card->Pos.y + card->ContentSize.y + 20*scale,display.x,display.y,scale,project,mouse);
             REQUIRE(card->Pos.y + card->ContentSize.y + 20*scale <= display.y+1);
         }
     }
+    ImGui::GetStyle().ItemSpacing = originalSpacing;
     paper::g_k=1; g_independent=false;
 
     // Flower Hill R01. The final pass still has a visible grid, even at zero offset.

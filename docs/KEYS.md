@@ -47,7 +47,7 @@ Upgrading from 0.9.0 also moves the original **Numpad 0** undo shortcut to **Ctr
 | Ctrl+PageDown | `radius down` | With no design, a smaller capture round you |
 | Ctrl+F3 | `show in world` | Show or hide the design drawn in the world |
 | Ctrl+Shift+F3 | Shift with `show in world` | Toggle between depth-tested (default, hidden behind terrain and machines) and see-through. |
-| Ctrl+F2 | `world detail` | Cycle the overlay's detail: focus on the selected colour, everything, stakes only, lines only |
+| Ctrl+F2 | `world detail` | Cycle through focus, everything, points only (stakes only for game stakes) and lines only |
 | Ctrl+F6 | `independent design` | In solo play with the map open or closed, switch between S&D points and the configured source (usually Game stakes). Switching clears selection and stops S&D tracking. The slip highlights the saved choice. |
 | Ctrl+F7 | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `8bc760ee0dcf`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
 | Ctrl+M | `show map` | Open or close the map. With the map focused, F1 shows the map controls. |

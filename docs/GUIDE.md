@@ -445,16 +445,16 @@ Most labels appear only when you are reasonably close.
 
 ### Detail modes (Ctrl+F2)
 
-**Ctrl+F2** cycles through four modes. The slip's **WORLD** row shows the current one.
+Press **Ctrl+F2** or click **Detail** on the map to cycle through four modes. The map's **WORLD OVERLAY** row shows the current mode.
 
-| Mode | Slip shows | What you get |
+| Mode | S&D points | Game stakes |
 |---|---|---|
-| **Focus** (default) | `focus` | Full labels for the selected stick's colour. The other colours show only as faint lines: no names, rings, curves or banks. With nothing selected (Num-), every colour is a faint line. |
-| **Everything** | `everything` | All labels for every colour, out to longer distances |
-| **Stakes only** | `stakes` | Stick labels and lines. No curves or rings. |
-| **Lines only** | `lines` | Lines and posts. Only the selected stick is labelled. |
+| **Focus** (default) | Full labels on the selected element | Full labels on the selected colour |
+| **Everything** | Labels on all elements, visible from farther away | Labels on all colours, visible from farther away |
+| **Points only** / **Stakes only** | Point labels and lines without curves or rings | Stick labels and lines without curves or rings |
+| **Lines only** | Lines without point posts or labels | Lines and posts with only the selected stick labelled |
 
-In **Focus** mode, press **Num1** to move the focus to the next colour.
+In **Focus**, the rest of the design appears as faint lines. Press **Num1** to move to the next element or colour. Clear the selection with **Num-** to dim the entire design.
 
 ![Machines beside a red pad, with the overlay in everything mode and a tall peak stick in the middle of the pad](images/world_overlay_machine.jpg)
 
@@ -1592,7 +1592,7 @@ Under **EDIT POINTS** or **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl
 | **Ctrl+Home** | `show hud` | Show / hide the survey slip |
 | **Ctrl+End** | `show keys` | Show / hide the key card |
 | **Ctrl+F3** | `show in world` | Show or hide the world overlay. Add Shift (**Ctrl+Shift+F3**) to toggle see-through lines. |
-| **Ctrl+F2** | `world detail` | Cycle overlay detail: focus, everything, stakes only, lines only |
+| **Ctrl+F2** | `world detail` | Cycle through focus, everything, points only (stakes only for game stakes) and lines only |
 | **Ctrl+F6** | `independent design` | Switch between the configured source and S&D points in solo play |
 | **Ctrl+F7** | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `8bc760ee0dcf`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
 | **Ctrl+M** | `show map` | Open / close the map |
