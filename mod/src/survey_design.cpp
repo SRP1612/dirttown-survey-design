@@ -1163,6 +1163,8 @@ static bool SoloSession() {
 static void ToggleFollow() {
     if (g_follow) { StopContour(); Say("S&D contour tracking off"); return; }
     if (g_trackingPause.blocked) { Say("Resume play before starting S&D tracking"); return; }
+    // Without simulation ticks the pause guard cannot tell whether play has resumed.
+    if (!g_haveSeatTick) { Say("S&D tracking requires simulation ticks. Check the mod loader."); return; }
     CheckSeat(g_site);
     if (!g_contourEnabled) { Say("Enable S&D tracking in Roads & Banking first"); return; }
     if (!g_independent && !g_trial) {
@@ -7649,7 +7651,7 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
     mpown::g_paths.import = [] { return ImportDir(); };
     g_haveSeatTick = ml->Subscribe(MOD, ML_TICK, (void*)&CheckSeatTick);
     if (!g_haveSeatTick)
-        ml->Log(MOD, "S&D seat check: tick unavailable, checking each frame");
+        ml->Log(MOD, "ML_TICK unavailable. S&D tracking disabled.");
     bool f = ml->Subscribe(MOD, ML_FRAME, (void*)&OnFrame);
     char k1[24] = "", k2[24] = "", k3[24] = "";
     ml->KeyName(MOD, "show hud", k1, sizeof k1); ml->KeyName(MOD, "show map", k2, sizeof k2); ml->KeyName(MOD, "area survey", k3, sizeof k3);

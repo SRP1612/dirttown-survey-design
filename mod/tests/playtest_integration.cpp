@@ -578,6 +578,26 @@ static int TestSplitSafety(const std::string& scratch) {
     g_undo.Clear(); g_redo.Clear(); g_roadWidths.clear(); g_live = false; g_liveSig = g_areas = 0; g_design = {}; g_radiiFile = oldFile;
     return 0;
 }
+static int TestTrackingNoTickGuard() {
+    // Without an ML_TICK subscription, a released Escape key does not prove
+    // simulation resumed. Never allow a new session to arm in that state.
+    g_haveSeatTick = false;
+    g_trackingPause.Frame(100,true,false);
+    REQUIRE(g_trackingPause.blocked);
+    g_trackingPause.Frame(116,false,false);
+    REQUIRE(!g_trackingPause.blocked); // This fallback has no resume signal.
+    g_independent = false; g_follow = false; g_trial.reset();
+    ToggleFollow();
+    REQUIRE(!g_follow && strstr(g_hud.msg,"requires simulation ticks"));
+    // A previously armed session can always be switched off.
+    g_follow = true;
+    ToggleFollow();
+    REQUIRE(!g_follow && strstr(g_hud.msg,"tracking off"));
+    g_trackingPause.previousFrame = 0; g_trackingPause.idleMs = 0;
+    g_trackingPause.blocked = false; g_trackingPause.stepped.store(false);
+    return 0;
+}
+
 int wmain(int argc, wchar_t** argv) {
     REQUIRE(argc == 2);
     MLApi api{};
@@ -585,6 +605,7 @@ int wmain(int argc, wchar_t** argv) {
     api.Toast = [](const char*) {};
     api.Setting = api.KeyName = [](const char*, const char*, char*, int) { return 0; };
     ml = &api;
+    REQUIRE(TestTrackingNoTickGuard() == 0);
     // A source describes the recipe in ground metadata and shares. It never
     // exposes the private profile path or changes an existing Workshop site key.
     {
