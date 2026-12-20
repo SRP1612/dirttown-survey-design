@@ -60,10 +60,10 @@ retest = "134421945805081202_32832, 3ed2d55. F8 170409/170415/170422/170428 pair
 [[finding]]
 id = "MIDPOINT-1"
 severity = "medium"
-status = "fixed"
+status = "verified"
 steps = "In S&D draw an isolated sloping straight road. New road, Snap on. Hold Shift slightly off centre until Midpoint is shown. Capture the preview, click once and capture the new ID. Undo and check the count. Repeat near a second road."
 expected = "One point on the previewed road at the exact mean of both endpoints in plan and height. Check unrounded survey coordinates. Undo restores both endpoints."
 actual = "Pass 3, one attempt. R03 ID 8 was 0.039497 m west and 0.003466 m high. The click projected the cursor onto the nearest line. Reproduced in TestIndependentSnaps."
 evidence = "134421945805081202_32832, 3ed2d55, 17-00-31-222 at 09:01-09:06, #223/227"
 fix = "f697e43"
-retest = ""
+retest = "134421974194222775_41904, f697e43, Bandicam 17-44-04-733 at 03:25-03:27 and 05:04-05:05. #64/69/73 and #101/106/110. Both R01 insertions matched the unrounded endpoint means in all three coordinates. R02 stayed unchanged and both undos restored the original records. See PASS4_2026-12-19.md."

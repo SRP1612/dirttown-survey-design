@@ -51,7 +51,15 @@ branch fix passed. A separate issue affected the exact position of a deliberate 
 Retest MIDPOINT-1 on `f697e43` and leave MAN-PAUSE-1 to the player. SDE-3 still needs
 the Place point and nearby distinct point checks. SDE-14 needs a clear world view.
 
-- [ ] MIDPOINT-1. On a sloping S&D road, use New road with Snap on. Shift+click slightly off centre while Midpoint is previewed. Verify one insertion on the previewed road at the exact mean of both endpoint coordinates and heights in the survey JSON. Undo to the original IDs and count. Repeat near a second road and confirm it stays unchanged.
+### Pass 4 on 2026-12-19
+
+[Evidence review](PASS4_2026-12-19.md) for session `134421974194222775_41904`, `f697e43`,
+loader 4.0.6. Both midpoint trials and the Game stakes export and import passed. SDE-3
+still needs distinct nearby points. The clear ribbon comparison and player pause retest
+remain open. The earlier ticks above and below retain their original build references.
+
+- [x] MIDPOINT-1. On a sloping S&D road, use New road with Snap on. Shift+click slightly off centre while Midpoint is previewed. Verify one insertion on the previewed road at the exact mean of both endpoint coordinates and heights in the survey JSON. Undo to the original IDs and count. Repeat near a second road and confirm it stays unchanged.
+- [x] SHARE-1. On an empty disposable solo site, record the S&D project and check Export and Import are disabled there. In Game stakes export a two-stick road, compare the CAD files and copy the new .dtdesign from share to import. Check both lists. Raise one endpoint, let the first Plant preview expire, then confirm a new preview. Verify replacement, undo, cleanup to zero stakes and the unchanged S&D project. See Pass 4 E2–E7.
 - [x] SDE-1. On foot with the map closed, press Ctrl+F6 and verify S&D points. Open Ctrl+M. Draw roads and pads until there are at least nine elements. Record codes and names for the first and ninth. Verify the ninth is independent even when swatches repeat.
 - [x] CAPTURE-1. In record mode compare three short F8 taps and a held press with the corresponding ZIP times, survey snapshots and journal. Space each capture at least six seconds apart. Verify one snapshot each, source, selected point and tracking state.
 - [ ] SDE-2. With nine or more S&D elements, scroll on the legend to change pages without changing zoom. Right-click a later row to rename it. Search Elements by ID, partial name, road and pad. Choose a result and check the first point, active row and map position.
