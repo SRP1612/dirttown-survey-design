@@ -265,3 +265,25 @@ actual = "On f850f94 the label said Redone New Red road (4) but only three stake
 evidence = "134422370408553695_39320, f850f94, #397, #417, #424, #440 and #452. Private review-16."
 fix = "0e7d8ed"
 retest = ""
+
+[[finding]]
+id = "CAL-FIXED-1"
+severity = "medium"
+status = "fixed"
+steps = "CAL-1. Seat the fixed-bucket PC900LC-11, open Ctrl+F5 and follow the attachment identification prompt."
+expected = "Recognize the built-in bucket from its grade edge. Do not request an attachment or require a game debug export to verify it."
+actual = "The wizard reports elevation support but asks for F8. F8 exports the game dump and the wizard reports Attachment none and No measurable joints. Scripted rams lack literal ask mappings. The empty axis list triggers the pinned-tool fallback."
+evidence = "Complete cd3c505c, game 8bc760ee0dcf, session 134422542783173807_43664, #4 and #9. Bandicam 09-31-12-786 at 00:12-00:25. The dump identifies the seated PC900 and carries -."
+fix = "1e97889"
+retest = ""
+
+[[finding]]
+id = "EXC-RETURN-1"
+severity = "medium"
+status = "fixed"
+steps = "EXC-1. Select R01 on Flower Hill, arm the PC900 with Ctrl+T, swing beyond the road and return. Lower while curling, release controls and watch the slip."
+expected = "Show the limiting tip and distance to grade if the bucket settles beyond capture range. Verify tracking after a near-grade, stationary release."
+actual = "The controller remained armed and limited boom down on 253 steps. No powered tracking updates occurred. The last release displayed READY with one tip on grade and the other 22.2 cm below, beyond the 15 cm capture threshold. The slip gave no reason. This does not establish a failure to engage inside the capture range."
+evidence = "Complete cd3c505c, game 8bc760ee0dcf, session 134422542783173807_43664, #28, #33, #37, #41 and #46. Bandicam 09-33-09-163 at 00:00-00:04. Pause stopped the session with zero updates."
+fix = "1e97889"
+retest = ""

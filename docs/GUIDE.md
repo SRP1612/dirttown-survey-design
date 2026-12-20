@@ -1216,13 +1216,18 @@ Pairs within 0.5 m of another stick can be skipped. A game pad can extend past i
 
 ![HERE reads ON GRADE under the dozer while S&D Contour Tracking shows TIP OUT. Check both rows before continuing. This earlier preview used a smaller allowance for blade overhang.](images/sd_tip_out.jpg)
 
-**Excavator passes.** On a supported fixed-bucket excavator such as the PC900, arm once with **Ctrl+T**. **MANUAL** lets you raise the bucket. Swing out to dump. **OUTSIDE** means the centre or either tip is off the design and all controls are free. Return high and check **READY**. Lower slowly, then release the boom and steady the bucket within 15 cm (6 in) of grade. **TRACKING** follows the point closest to cutting below grade. Press **Ctrl+T** again to disarm.
+**Excavator passes.** On a supported fixed-bucket excavator such as the PC900, choose **Excavator limiter** in **Roads & Banking**. Select a point on the target road and arm once with **Ctrl+T**. Lift the boom, swing out to dump and return high. The slip changes from **OUTSIDE** to **READY**. Lower slowly, then release the boom and steady the bucket. Press **Ctrl+T** again to disarm.
 
-**LIMIT** caps downward boom input. The cap tightens over the last 25 cm (10 in) and reaches zero at 1 cm (0.4 in). A fast descent can trigger it earlier. A light touch still works until the cap reaches your input. Lift, swing, stick and curl remain free. Momentum, stick and curl can still push the teeth below grade. Keep both tips and the centre over the design for the limiter to work.
+- **Hard** (default) brakes earlier for bulk digging. If one tip leaves the road but the centre remains inside, **EDGE** means the limiter still protects the covered portion. Move both tips back onto the design to track.
+- **Soft** leaves room for light stick and curl movements when feathering. Keep both tips over the road. When a tip leaves, all controls are free.
 
-**How close to centre?** Keep the blade midpoint anywhere on the selected surface. This tells S&D where to read the target height. Blade tips can overhang a road side by 1.25 m plus half the blade’s extra width over the road, up to 2 m per tip. S&D continues the local cross slope under an overhanging tip. The allowance ends at road ends and pad boundaries.
+**LIMIT** means S&D reduced a command. Both modes cap boom down and watch the cutting edge for stick or curl motion toward the design on supported axes. Lift, swing and reversing the stick or curl remain available. Momentum can still carry the bucket below grade. **OUTSIDE** leaves all controls free.
 
-**On a bank**, check the tool position as well as the road width. ON controls lift and tilt. Blade angle, pitch and bucket curl remain under manual control. If the tool reaches its travel limit, turn tracking off, reposition and try a shallower pass.
+Watch **LOW TIP** or **CENTRE** for the smallest clearance. A steady edge can enter **TRACKING** from 15 cm (6 in) above grade to 30 cm (12 in) below. If deeper, raise the boom first. Automatic tracking needs the centre and both tips on the design. On a bank, the opposite tip can still be high.
+
+**Dozer blade coverage.** Keep the blade midpoint anywhere on the selected surface. This tells S&D where to read the target height. Blade tips can overhang a road side by 1.25 m plus half the blade’s extra width over the road, up to 2 m per tip. S&D continues the local cross slope under an overhanging tip. The allowance ends at road ends and pad boundaries.
+
+**On a bank**, check the tool position as well as the road width. ON controls lift and tilt. On a dozer you control blade angle and pitch. If the tool reaches its travel limit, turn tracking off, reposition and try a shallower pass.
 
 Use Dirt Town’s Hold Grade for game stakes. Its colour and grade offset do not change S&D’s target.
 
@@ -1231,13 +1236,13 @@ Use Dirt Town’s Hold Grade for game stakes. Its colour and grade offset do not
 In solo play, **Ctrl+F5** opens tool calibration while seated. Dirt Town uses **F9** for Record take. If an older configuration shares that key, change `calibrate vehicle` to `Ctrl+F5`. Vehicles that already support automatic tracking skip the reminder. Calibration is optional. You can keep driving or choose **Guidance only this seat** to leave the tool under manual control.
 
 1. Park with space to move the tool. Close the map and turn off both S&D tracking and game Hold Grade.
-2. For a detachable tool, select **Identify attachment with F8** and press **F8**. Check the attachment name. If it says **none**, mount the tool and identify it again. A bucket delivered nearby may still be detached.
-3. Select **Record three positions**. Leave the tool still and press **F8** to record **Rest** before moving it. Wait for the next prompt after every capture.
+2. A fixed bucket needs no attachment check. For a detachable tool, check the name in the panel. **Check mount** reads the current attachment without exporting a dump. If it says **none**, mount the tool first.
+3. For optional joint measurements, enter the values directly or use **Record three positions**. Each **F8** press exports a game debug dump. Leave the tool still and press **F8** for **Rest** before moving it. Wait for the next prompt after every capture.
 4. Move only the named control to the first limit. Hold the tool still and press **F8**. Repeat at the opposite limit. **Blade tilt** raises one corner. **Blade angle** swings one end forward. If another control moved, return it to rest and retry the requested position.
 5. Check the directions and units. Use **Retake** for one position, enter values you know, or skip the axis. **Zero** enters zero. **Ctrl+F5** returns to the panel during recording.
 6. Choose **Review**, then **Save local profile**. Only complete ranges with measurable movement are saved. A reversed range means the second lever direction gives a smaller reading.
 
-S&D stores the profile and a shareable JSON report under `vehicle_profiles` in the output folder. You can send the report with your F8 dumps for review. Nothing is uploaded automatically. The profile belongs to this game build, vehicle version and tool. Repeat identification after swapping attachments. Calibration records travel and leaves the machine's tracking capabilities unchanged.
+S&D stores the profile and a shareable JSON report under `vehicle_profiles` in the output folder. You can send the report with your F8 dumps for review. Nothing is uploaded automatically. The profile belongs to this game build, vehicle version and tool. The panel checks the mount again when you swap tools. Calibration records travel and leaves the machine's tracking capabilities unchanged.
 
 #### Smooth a crest or dip
 
