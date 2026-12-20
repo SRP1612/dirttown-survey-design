@@ -2228,6 +2228,8 @@ static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std:
 static std::filesystem::path g_projectDraft, g_projectLog, g_sourceDraft;
 static size_t g_projectLoadOffset = 0;
 static bool g_saveSolo = false;
+static unsigned g_saveLogGeneration = 0;
+static ULONGLONG g_nextSoloCheck = 0;
 static std::string g_dormantSource;
 static std::filesystem::path DraftPath() {
     return project_draft::Path(W(SitesDir() + "\\" + g_atSite), g_projectLog, g_projectLoadOffset);
@@ -2638,8 +2640,34 @@ static void CarrySave(const std::string& save, bool leaving) {
     ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", save.c_str(), g_radius.size(), g_radiiFile.c_str());
     FlushSaves("the game saved");                         // the files of the save are on disk with it
 }
+// Some loaders report a session during the first frame of Continue, before
+// the solo site is ready. Attach the project once, starting at this exact
+// position. Never replay writes made before solo play was confirmed.
+static void AttachSoloProject(project_draft::WriteCursor through) {
+    g_saveSolo = true;
+    g_saveWrites = std::move(through);
+    g_dormantSource = g_atSave;
+    if (project_draft::Recover(W(SitesDir() + "\\" + g_atSite), g_projectLog.parent_path(), g_atSave))
+        ml->Log(MOD, "S&D points: recovered first save for %s/%s", g_atSite.c_str(), g_atSave.c_str());
+    g_restorePoints = !g_atSave.empty() && project_draft::WantsPoints(W(SaveFile(project_draft::SourceSuffix)));
+}
+
+static void CheckLateSolo(ULONGLONG now) {
+    if (g_saveSolo || g_atSite.empty() || g_projectLog.empty() || now < g_nextSoloCheck) return;
+    g_nextSoloCheck = now + 250;
+    if (!SoloSession()) return;
+    SavePoll poll;
+    const auto info = ReadSite(&poll, true);
+    if (!poll.read || !poll.complete || !poll.through.next || poll.through.generation != g_saveLogGeneration ||
+        g_projectLog != W(info.log) || info.loadOffset != g_projectLoadOffset || SiteKey(info) != g_atSite ||
+        persave::SaveSlug(poll.event.path) != g_atSave || !SoloSession()) return;
+    AttachSoloProject(std::move(poll.through));
+    ml->Log(MOD, "S&D points: confirmed solo after site load, restore=%d", int(g_restorePoints));
+}
+
 static bool FollowSave(bool beforeProjectMutation = false) {
     const ULONGLONG now = GetTickCount64();
+    if (!beforeProjectMutation) CheckLateSolo(now);
     if (!beforeProjectMutation && now < g_followAt) return true;
     session::Timer timer{session::costs.io};
     static std::string s_log; static ULONGLONG s_size = 0; static FILETIME s_t{};
@@ -2700,16 +2728,10 @@ static bool FollowSave(bool beforeProjectMutation = false) {
         }
         g_projectLog = W(info.log);
         g_projectLoadOffset = info.loadOffset;
-        g_saveSolo = SoloSession();
-        if (g_saveSolo) {
-            g_saveWrites = std::move(poll.through);
-            g_dormantSource = save;
-        }
-        if (g_saveSolo && project_draft::Recover(W(SitesDir() + "\\" + site), g_projectLog.parent_path(), save))
-            ml->Log(MOD, "S&D points: recovered first save for %s/%s", site.c_str(), save.c_str());
+        g_saveLogGeneration = poll.through.generation;
+        g_nextSoloCheck = 0;
         LoadRadii(site, save);
-        g_restorePoints = !save.empty() && g_saveSolo &&
-            project_draft::WantsPoints(W(SaveFile(project_draft::SourceSuffix)));
+        if (SoloSession()) AttachSoloProject(std::move(poll.through));
         if (mpown::g_online || mpown::g_open) mpown::Load();
         return true;
     case persave::kCarry:
@@ -2728,7 +2750,7 @@ static bool PrepareProjectMutation() {
 // Guard player actions before they change live marks or companion metadata.
 // Load, Save As and teardown already own their target and call the writers directly.
 static bool PrepareNativeMutation() {
-    return !g_saveSolo || !SoloSession() || PrepareProjectMutation();
+    return g_projectLog.empty() || !SoloSession() || PrepareProjectMutation();
 }
 
 // Every feature of the design shown now (the game's live sticks, or the design file) written for Civil 3D:
@@ -4214,6 +4236,8 @@ static void ResetDesign() {
     g_saveWrites = {};
     g_dormantSource.clear();
     g_saveSolo = false;
+    g_saveLogGeneration = 0;
+    g_nextSoloCheck = 0;
     if (!g_projectDraft.empty() || !g_sourceDraft.empty()) {
         const auto& draft = g_projectDraft.empty() ? g_sourceDraft : g_projectDraft;
         const bool linked = project_draft::Finish(draft, g_projectLog.parent_path());
@@ -6541,7 +6565,7 @@ static void CapturePlaytest() {
         if (g_independent) tracking.Add("road", mapview::SlotName(&g_design, s->run->road.area));
     }
     if (g_independent) snapshot.Add("project_status", ProjectStatus());
-    snapshot.Add("solo", SoloSession()).Add("machine_detected", g_machine != 0).Add("restore_pending", g_restorePoints)
+    snapshot.Add("solo", SoloSession()).Add("save_solo", g_saveSolo).Add("machine_detected", g_machine != 0).Add("restore_pending", g_restorePoints)
         .Add("independent", g_independent).Add("tracking", tracking).Add("grade_sticks_equipped", g_nativeSticks)
         .Add("draw_tool", g_mapOpen ? g_map.pen.kind : 0).Add("draft_points", g_mapOpen ? g_map.pen.draft.size() : 0)
         .Add("volumes_on", g_volOn).Add("volumes_detail", g_volOn && g_volDetail)

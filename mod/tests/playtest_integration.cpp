@@ -509,7 +509,40 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(!g_independent && project_draft::WantsPoints(source));
     load("first");
     REQUIRE(!g_independent && !g_projectLoaded);
+    // Continuing a real Flower Hill save can identify the slot before the
+    // loader reports solo. The log doesn't need to change a second time.
+    REQUIRE(!g_saveSolo && !g_restorePoints);
+    const auto earlyChoice = FileHashRaw(SaveFile(project_draft::SourceSuffix));
+    const auto earlyProject = FileHashRaw(SaveFile("_points.sdpoints"));
+    g_sourceClick = Choice::Points; ProjectKey(0);
+    REQUIRE(!g_independent && !g_projectLoaded);
     online = false;
+    FollowSave(); ProjectKey(0);
+    REQUIRE(g_saveSolo && g_independent && g_projectLoaded && independent::Encode(p) == bytes);
+    REQUIRE(g_saveWrites.next && !g_restorePoints && !g_follow);
+    REQUIRE(FileHashRaw(SaveFile(project_draft::SourceSuffix)) == earlyChoice);
+    REQUIRE(FileHashRaw(SaveFile("_points.sdpoints")) == earlyProject);
+    g_sourceClick = Choice::Configured; ProjectKey(0);
+    REQUIRE(!g_independent && !project_draft::WantsPoints(source));
+    g_sourceClick = Choice::Points; ProjectKey(0);
+    REQUIRE(g_independent && project_draft::WantsPoints(source));
+    // A partial line and a different slot cannot attach the old project.
+    online = true; load("first"); online = false;
+    std::ofstream(W(g_logPath), std::ios::app) << "save: loaded from x/saves/other.save";
+    FollowSave(); ProjectKey(0);
+    REQUIRE(!g_saveSolo && !g_independent && !g_projectLoaded);
+    REQUIRE(!PrepareNativeMutation());
+    std::ofstream(W(g_logPath), std::ios::app) << "\n";
+    g_nextSoloCheck = 0;
+    FollowSave(); ProjectKey(0);
+    REQUIRE(!g_saveSolo && !g_independent && !g_projectLoaded);
+    REQUIRE(FileHashRaw(SaveFile("_points.sdpoints")) == earlyProject);
+    // Another load of the same name is also a different project context.
+    online = true; load("first"); online = false;
+    std::ofstream(W(g_logPath), std::ios::app) << "site 'Sample' loaded in 2 ms\n";
+    FollowSave(); ProjectKey(0);
+    REQUIRE(!g_saveSolo && !g_independent && !g_projectLoaded);
+    puts("delayed solo confirmation, partial log, different save and load boundary: ok");
     load("other");
     REQUIRE(!g_independent && !g_projectLoaded);
     g_sourceClick = Choice::Points; ProjectKey(0);
