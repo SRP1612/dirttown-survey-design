@@ -9,7 +9,7 @@
 
 ### Check the point mode
 
-Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check the highlighted **Design source** on the map or survey slip (**Ctrl+U**).
+Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check the highlighted **Design source** on the map or survey slip (**Ctrl+Home**).
 
 - **Game stakes** changes real stakes. Use it for Hold Grade or multiplayer.
 - **S&D points (experimental, solo only)** starts blank and saves separately.
@@ -21,10 +21,10 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 On a new solo site, select **S&D points**. Get out of the machine and close the map.
 
 1. **Start.** With Num Lock on, press **Numpad −** to clear the destination. Hold **R**, point to **Place** and release. Click **New** on the second wheel.
-2. **Extend.** Walk a few metres and repeat **Place**. Press **Ctrl+O** if the road is hidden.
+2. **Extend.** Walk a few metres and repeat **Place**. Press **Ctrl+F3** if the road is hidden.
 3. **Raise a point.** Look back. Tap **R** on the gold ring. Hold **R**, hover over **Height**, check the point ID and scroll up one notch. Release and press **Ctrl+Z** to undo.
 
-Return to the centre and release to cancel **before** scrolling. Scroll edits apply immediately. **Ctrl+K** shows your keys. Press **F1** in the map for map controls.
+Return to the centre and release to cancel **before** scrolling. Scroll edits apply immediately. **Ctrl+End** shows your keys. Press **F1** in the map for map controls.
 
 [Try a level pad with wooden stakes](#2-quick-start-your-first-level-pad-in-5-minutes) · [Connect four pads](#connect-four-pads) · [Check a pass](#check-what-is-left-after-a-pass) · [All radial controls](#on-foot-radial-menu)
 
@@ -95,7 +95,7 @@ The [regular plugin](#regular-plugin) needs a loader that supports native plugin
 
 1. Extract the standalone ZIP into `<game folder>`. Keep the extracted subfolder beside `dirttown.exe`, outside `mods`.
 2. Open that subfolder and run `Install.cmd`. It checks the game build and refuses to replace an existing `version.dll`. Keep the subfolder for updates and removal.
-3. Launch the game and look for `S&D frame active` in `survey_design.log` beside `dirttown.exe`. Load a site and try **Ctrl+M** for the map and **Ctrl+K** for your keys.
+3. Launch the game and look for `S&D frame active` in `survey_design.log` beside `dirttown.exe`. Load a site and try **Ctrl+M** for the map and **Ctrl+End** for your keys.
 
 **Before updating standalone or switching to Mod Loader**, close the game and run `Disable.cmd` in the original standalone subfolder. Your settings and survey data stay in place.
 
@@ -111,7 +111,7 @@ The main ZIP includes `mods\survey_design\docs\GUIDE.pdf` and `KEYS.txt` for off
 
 ### Choose a design source
 
-Before editing, check **Design source** on the map or slip (**Ctrl+U**). In solo play, finish or cancel active tools and remove any temporary test road before switching with **Ctrl+F6**.
+Before editing, check **Design source** on the map or slip (**Ctrl+Home**). In solo play, finish or cancel active tools and remove any temporary test road before switching with **Ctrl+F6**.
 
 | Task | Game stakes | S&D points (experimental, solo) |
 |---|---|---|
@@ -134,9 +134,11 @@ Before editing, check **Design source** on the map or slip (**Ctrl+U**). In solo
 
 | Action | 0.9.3.3 default | 1.0 default | INI entry for the new default |
 |---|---|---|---|
-| Show the key card | Numpad . | **Ctrl+K** | `show keys = Ctrl+K` |
+| Show the key card | Numpad . | **Ctrl+End** | `show keys = Ctrl+End` |
 | Select or hold for the radial menu | Mouse4 or Mouse3 | **R** or right mouse | `radial key = R` |
 | Toggle curve following in 0.9.3.3 / S&D tracking in 1.0 | Numpad + | **Ctrl+T** | `follow curves = Ctrl+T` |
+
+**Excavator shortcuts.** On first launch, S&D moves the old Ctrl shortcuts on I/K, J/L and O/U off the boom, bucket and thumb keys. It leaves custom bindings and occupied shortcuts alone. Check **Map > Keys F1 > Change keys** if a shortcut still moves your machine. The new defaults are **Ctrl+Home** for the slip, **Ctrl+End** for the key card, **Ctrl+F2** for detail, **Ctrl+F3** for the overlay, **Ctrl+Shift+F3** for depth, **Ctrl+F4** for original ground and **Ctrl+Insert** for import.
 
 **Check the source.** Switching layouts keeps your game stakes. To place one, use **Game stakes > Edit > Add to**, choose a colour and click open ground. **Ctrl+D** stops placement. **Delete** removes a selected stake.
 
@@ -175,7 +177,7 @@ Start on a gentle slope on a **new solo site**. Choose **Game stakes**. The seco
 3. **Preview the footprint.** Move diagonally across the slope. Read **CUT** or **FILL** by the pointer. If the difference looks too big, right-click to cancel and try a different starting height.
 4. **Plant the pad.** Click the opposite corner. Check the four sticks in **COLOURS**. To start over, press **Ctrl+Z** once to remove the whole pad.
 5. **Check the low corner.** Select it and compare the target height with the ground. In the example, B4 needs **3.85 m of fill** (7.58 m − 3.73 m). At the high corner you may need to cut.
-6. **Walk onto the pad.** Close the map with **Ctrl+M**. Use **Ctrl+O** for the outline and **Ctrl+U** for the slip if either is hidden. Read **HERE** for the ground under you. **CUT** means remove dirt, **FILL** means add it and **ON GRADE** means you're within tolerance.
+6. **Walk onto the pad.** Close the map with **Ctrl+M**. Use **Ctrl+F3** for the outline and **Ctrl+Home** for the slip if either is hidden. Read **HERE** for the ground under you. **CUT** means remove dirt, **FILL** means add it and **ON GRADE** means you're within tolerance.
 
 ![The second click planted four blue corners. Select B4 at the upper left to read the ground, fill and pad height on the right.](images/first_pad_edit.jpg)
 
@@ -214,7 +216,7 @@ In **S&D points**, draw each pad as a separate element. Use **Freeform** for cli
 
 ## 3. The Survey Slip (HUD)
 
-**Ctrl+U** shows or hides the **SURVEY** slip. It works on foot and in machines. Set `hud corner` to move it.
+**Ctrl+Home** shows or hides the **SURVEY** slip. It works on foot and in machines. Set `hud corner` to move it.
 
 ![The survey slip with position, compass, stakeout and original-ground rows](images/survey_slip.png)
 
@@ -261,7 +263,7 @@ On road bends the block also shows **BEND** and **T / L**, and on banked roads *
 
 #### Find a stake and check the ground between stakes
 
-1. Show the slip with **Ctrl+U** and the world overlay with **Ctrl+O**. Press **Num3** for the nearest stick. Check the colour and number on **STAKE** before moving.
+1. Show the slip with **Ctrl+Home** and the world overlay with **Ctrl+F3**. Press **Num3** for the nearest stick. Check the colour and number on **STAKE** before moving.
 2. Turn towards the arrow and walk until the distance falls towards zero. If the wrong post is ringed, use **Num9** or **Num7** to step along that colour.
 3. Walk back towards the next post and watch **HERE**. Halfway up a sloping road, **DESIGN** still gives the selected post's height. Use **HERE** to decide how much material to move at your feet.
 4. Press **Num-** to clear the ring and keep checking the surface. If **HERE** says **off design**, step inside the pad outline or towards the road centreline.
@@ -271,7 +273,7 @@ On road bends the block also shows **BEND** and **T / L**, and on banked roads *
 - **S&D Contour Tracking** starts **OFF**. **READY** means it is armed and waiting for machine updates. Green **ON** means it is tracking. **OFF PLANE** warns that the blade has stayed outside tolerance. **GAME HOLD** shows the separate Dirt Town control.
 - **`[+] MORE POINT INFO` / `[-] LESS POINT INFO`:** click to expand or collapse extra details for the selected stick (coordinates `PT E` / `PT N`, bend angle and radius, curve `T` / `L`, and bank/edge rise) while keeping the default slip compact.
 - **ORIGINAL CUT / ORIGINAL FILL / ORIGINAL NET**, and then **REMAINING** and **COMPLETE**: earthwork volumes, after you press **Ctrl+B** (Section 6).
-- **WORLD:** the overlay detail mode (Section 4), plus `World overlay: see-through` when depth testing is toggled off with **Ctrl+Shift+O**. `WORLD: no camera yet` means the mod is still looking for the game's camera; look around and wait a few seconds.
+- **WORLD:** the overlay detail mode (Section 4), plus `World overlay: see-through` when depth testing is toggled off with **Ctrl+Shift+F3**. `WORLD: no camera yet` means the mod is still looking for the game's camera; look around and wait a few seconds.
 
 ![The compact survey slip with MORE POINT INFO expanded to show coordinates and bend details](images/survey_slip_contour_info.png)
 
@@ -408,17 +410,17 @@ A new site or load starts with nothing selected.
 
 ## 4. The World Overlay
 
-**Ctrl+O** toggles the overlay on foot and in machines. Read **HERE** for your current spot. Use the colours to plan the next pass.
+**Ctrl+F3** toggles the overlay on foot and in machines. Read **HERE** for your current spot. Use the colours to plan the next pass.
 
 ![Red marks a cut. Follow the centreline as the dozer pushes material along the road.](images/dozer_cut.jpg)
 
 ![Blue marks fill. The ground by the excavator needs more material to reach the design.](images/excavator_fill.jpg)
 
-**Ctrl+Shift+O** switches between the default depth view and see-through lines. Use it to inspect a buried road or look through a machine.
+**Ctrl+Shift+F3** switches between the default depth view and see-through lines. Use it to inspect a buried road or look through a machine.
 
 ![Depth-tested world overlay (default): the banked curve and cyan vertical transition hide cleanly behind the wheel loader and bulldozer](images/world_depth_on.jpg)
 
-![See-through world overlay (Ctrl+Shift+O): the same lines draw through the machines with a WORLD OVERLAY: SEE-THROUGH banner](images/world_depth_seethrough.jpg)
+![See-through world overlay (Ctrl+Shift+F3): the same lines draw through the machines with a WORLD OVERLAY: SEE-THROUGH banner](images/world_depth_seethrough.jpg)
 
 ![The world overlay on foot: design lines, posts, road curves and labels](images/world_overlay.jpg)
 
@@ -435,9 +437,9 @@ A new site or load starts with nothing selected.
 
 Most labels appear only when you are reasonably close.
 
-### Detail modes (Ctrl+I)
+### Detail modes (Ctrl+F2)
 
-**Ctrl+I** cycles through four modes. The slip's **WORLD** row shows the current one.
+**Ctrl+F2** cycles through four modes. The slip's **WORLD** row shows the current one.
 
 | Mode | Slip shows | What you get |
 |---|---|---|
@@ -937,9 +939,9 @@ A few seconds after a site loads for the first time with the mod, it captures th
 - If you had already dug the site before installing the mod, "original" means the ground as it was when the mod first saw it.
 - To change the spacing, set `survey spacing` (`0.25` to `10 m`). A site keeps the spacing of its first capture until you re-take it.
 
-### Manual capture with Ctrl+L
+### Manual capture with Ctrl+F4
 
-| Situation | What Ctrl+L does |
+| Situation | What Ctrl+F4 does |
 |---|---|
 | No snapshot, or only part of the map | Captures, keeping any readings already taken |
 | Already captured | Press **twice within 4 seconds** to re-take from the current ground (after a map reset, say). The old file is kept as `.dteg.bak`. |
@@ -947,11 +949,11 @@ A few seconds after a site loads for the first time with the mod, it captures th
 
 A press within 0.8 seconds of starting a re-take or stopping a capture is ignored, so a hurried double-tap does no harm.
 
-If the game reports no map size, **Ctrl+L** captures your design plus 20 m around it. With no design, it captures a square around you, and **Ctrl+PageUp** / **Ctrl+PageDown** set its half-width from 10 to 200 m.
+If the game reports no map size, **Ctrl+F4** captures your design plus 20 m around it. With no design, it captures a square around you, and **Ctrl+PageUp** / **Ctrl+PageDown** set its half-width from 10 to 200 m.
 
 ### Custom maps that change
 
-The mod remembers which version of a map each snapshot came from. If the map file has changed, the old snapshot is **not used** and is not overwritten on its own. Press **Ctrl+L** when prompted to capture again; the old file is kept as `.dteg.bak`.
+The mod remembers which version of a map each snapshot came from. If the map file has changed, the old snapshot is **not used** and is not overwritten on its own. Press **Ctrl+F4** when prompted to capture again; the old file is kept as `.dteg.bak`.
 
 ### Volumes (Ctrl+B)
 
@@ -1176,9 +1178,9 @@ Choose a **Design speed** above zero in **Banking**. Tighter bends get more bank
 
 Close bends share a transition. On an S-bend the high side changes, so the diagram crosses level. On two turns in the same direction the road can stay banked between curves.
 
-#### What you see in the world (Ctrl+O)
+#### What you see in the world (Ctrl+F3)
 
-The ribbon samples live ground in strips about 1 m wide, up to 12 across the road. After a pass the graded lane can turn green while the shoulders stay red. The tint and crossbars every 3 m show red for cut, blue for fill, green within 3 cm and grey without a reading. The arrow points to the high side. In **Focus**, select the road to see **level** and **full bank**. If the ribbon is hidden, change detail with **Ctrl+I**.
+The ribbon samples live ground in strips about 1 m wide, up to 12 across the road. After a pass the graded lane can turn green while the shoulders stay red. The tint and crossbars every 3 m show red for cut, blue for fill, green within 3 cm and grey without a reading. The arrow points to the high side. In **Focus**, select the road to see **level** and **full bank**. If the ribbon is hidden, change detail with **Ctrl+F2**.
 
 #### What you see on the map (Ctrl+M)
 
@@ -1280,6 +1282,8 @@ For a sampled 2.50 m cut with 0.50 m steps, the five targets are 2.00, 1.50, 1.0
 
 **Stock excavator.** Mount the standard digging bucket. Choose **Hard** or **Soft** in **Settings > Tracking & Bucket Limiter**, select an S&D road and press **Ctrl+T**. **READY** means the limiter is armed. Dig manually. **LIMIT** means S&D is reducing a cutting command near the active pass or finished surface. Lift and swing stay free. You control every movement, including lifting out of an overcut. A tool change disarms the limiter. With **GUIDE**, all controls are manual.
 
+**Swinging back below grade with the stock bucket.** When the centre leaves the road or linked pad, the slip shows **OUTSIDE**. The limiter stays armed and you can dig freely there, for example to loosen a rock. You can swing back below the active pass or finished surface. S&D resumes braking cutting inputs when coverage returns, but it never lifts the boom or blocks the swing. With both tips covered and no braking active, **BELOW GRADE** shows that the bucket is under the target. The distance measures the bucket position, not how much dirt you removed. Raise the boom yourself to return to grade.
+
 On a supported fixed-bucket excavator such as the PC900, choose **Hard** or **Soft** in **Settings > Tracking & Bucket Limiter**. Select a point on the target road and arm once with **Ctrl+T**. Lift the boom, swing out to dump and return high. The slip changes from **OUTSIDE** to **READY**. Lower slowly, then release the boom and steady the bucket. Press **Ctrl+T** again to disarm.
 
 - **Hard** (default) brakes earlier for bulk digging. If one tip leaves the road but the centre remains inside, **EDGE** means the limiter still protects the covered portion. Move both tips back onto the design to track.
@@ -1331,7 +1335,7 @@ On a side hill, keep **Tilt lock** (**H**) automatic. Bench the slope down in pa
 
 **S&D points.** Press **Ctrl+E** or choose **File > Export** to save a shareable `.sdpoints` copy in **share** and LandXML and PNEZD files in **civil3d**. Send the project file to preserve point order, heights, names, junctions, road widths, locks and saved ramps. The recipient should use the same map. Project files do not identify the terrain.
 
-Open **S&D points** on the destination map. Put the file in **import** and choose **File > Import > Add**. Confirm within 10 seconds. **Ctrl+J** previews the newest file and a second press confirms. Import appends new elements, assigning free slots as needed. **Ctrl+Z** removes the entire import. Existing elements and wooden stakes stay in place.
+Open **S&D points** on the destination map. Put the file in **import** and choose **File > Import > Add**. Confirm within 10 seconds. **Ctrl+Insert** previews the newest file and a second press confirms. Import appends new elements, assigning free slots as needed. **Ctrl+Z** removes the entire import. Existing elements and wooden stakes stay in place.
 
 You can also add `.dtdesign` and `.sticks.csv` files to an S&D project. Manual stake chains become separate roads. Branches copy the anchor position. Fit the junction in Properties if needed.
 
@@ -1365,7 +1369,7 @@ colour,mode,x,z,y,ground,radius,bank
   version and asks to be updated.
 - The `.sticks.csv` header is `colour,mode,x,z,elev,radius,bank`.
 
-#### Import (`Ctrl+J` or map **FILE v > Import**)
+#### Import (`Ctrl+Insert` or map **FILE v > Import**)
 
 1. Put the file in `import\` (or switch to your `share\` folder directly with **IMPORT FOLDER** / **SHARE FOLDER**) and load the map it was made for (`stakeout from = sticks`).
 2. Open the map (**Ctrl+M**) and choose **FILE v > Import**. Use **REFRESH**, **OPEN FOLDER** and **CLOSE** to manage the list. The list shows files from the **last 7 days**, newest first; **ALL FILES** shows older ones too.
@@ -1382,15 +1386,15 @@ colour,mode,x,z,y,ground,radius,bank
 4. Press **PLANT**: a note says what it plants and which of your colours it replaces, and the button reads
    **SURE? PLANT**. Press again **within 10 s** to plant.
 
-**Ctrl+J** skips the list: the first press previews the **newest** file in `import\`, a second press within 10 s
+**Ctrl+Insert** skips the list: the first press previews the **newest** file in `import\`, a second press within 10 s
 plants it.
 
-- If pad trim differs, **File > Import** shows both values. **Plant** and **Ctrl+J** keep your setting. Choose **Apply to all pads** separately to save the file's maximum edge length for every pad, including existing ones. Zero turns trimming off. Undoing an import leaves this setting in place.
+- If pad trim differs, **File > Import** shows both values. **Plant** and **Ctrl+Insert** keep your setting. Choose **Apply to all pads** separately to save the file's maximum edge length for every pad, including existing ones. Zero turns trimming off. Undoing an import leaves this setting in place.
 - Every colour in the file is cleared and replanted, with its pad/road mode, radii, banks and manual grade breaks. Colours not in the
   file are left alone.
 - Sticks within `0.5 m` of another, or past `256` in a colour, are skipped, and the message says how many. Other
   stick edits wait until planting finishes.
-- **Ctrl+J** with nothing in `import\` opens the folder in Explorer.
+- **Ctrl+Insert** with nothing in `import\` opens the folder in Explorer.
 - To try it on your own, copy a `.dtdesign` from `share\` into `import\`.
 - **Ctrl+Z** undoes the whole import in one step.
 - Only the host can import in multiplayer.
@@ -1501,7 +1505,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `select target` | `Mouse4` | Key binding | Select or hold for the radial in 5-button mode |
 | `clear target` | `Mouse5` | Key binding | Deselect in 5-button mode |
 | `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
-| `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+O` toggles depth-tested vs. see-through while playing) |
+| `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
 | `volume units` | `auto` | `auto`, `m3`, `yd3` | Follow readout units or choose fixed units for cut and fill |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
@@ -1558,7 +1562,7 @@ Open the map (**Ctrl+M** by default), press **F1** and select **Change keys**. P
 
 The editor checks for conflicts within S&D. Check Dirt Town and other mods separately. Saving sets one shortcut per action and replaces any alternatives for that action. To use several, edit the INI directly, for example `show map = Ctrl+M or Alt+M`. Numpad keys need **Num Lock on**.
 
-![The S&D points card shows Ctrl+K for the card and Ctrl+T for tracking. This player uses the 3-button mouse preset.](images/sd_key_card.jpg)
+![The S&D points card shows Ctrl+End for the card and Ctrl+T for tracking. This player uses the 3-button mouse preset.](images/sd_key_card.jpg)
 
 Under **RADIAL ON FOOT**, check the bindings for the [on-foot radial menu](#on-foot-radial-menu). Check your preset before using **Mouse3**. It selects with the 3-button preset and deselects with the right-mouse preset.
 
@@ -1570,14 +1574,14 @@ Under **EDIT POINTS** or **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl
 
 | Key | Setting | What it does |
 |---|---|---|
-| **Ctrl+U** | `show hud` | Show / hide the survey slip |
-| **Ctrl+K** | `show keys` | Show / hide the key card |
-| **Ctrl+O** | `show in world` | Show / hide the world overlay |
-| **Ctrl+I** | `world detail` | Cycle overlay detail: focus, everything, stakes only, lines only |
+| **Ctrl+Home** | `show hud` | Show / hide the survey slip |
+| **Ctrl+End** | `show keys` | Show / hide the key card |
+| **Ctrl+F3** | `show in world` | Show / hide the world overlay |
+| **Ctrl+F2** | `world detail` | Cycle overlay detail: focus, everything, stakes only, lines only |
 | **Ctrl+F6** | `independent design` | Switch between the configured source and S&D points in solo play |
 | **Ctrl+F7** | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `8bc760ee0dcf`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
 | **Ctrl+M** | `show map` | Open / close the map |
-| **Ctrl+L** | `area survey` | Capture original ground; twice within 4 s re-takes it; during a capture, stops it |
+| **Ctrl+F4** | `area survey` | Capture original ground; twice within 4 s re-takes it; during a capture, stops it |
 | **Ctrl+PageUp** | `radius up` | Larger fallback capture area |
 | **Ctrl+PageDown** | `radius down` | Smaller fallback capture area |
 | **Ctrl+B** | `volumes` | Measure cut/fill volumes. Press again to hide or re-measure. With quantities on, **Ctrl+Shift+B** switches between the summary and detailed slip. |
@@ -1633,7 +1637,7 @@ Under **EDIT POINTS** or **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl
 | Key | Setting | What it does |
 |---|---|---|
 | **Ctrl+E** | `export design` | Export to `share\` and `civil3d\` |
-| **Ctrl+J** | `import design` | Preview the newest import; again within 10 s to plant |
+| **Ctrl+Insert** | `import design` | Preview the newest import; again within 10 s to plant |
 | **Ctrl+G** | `group owners` | Open / close the Group Owners panel |
 
 #### Typing a height (after **Num5**)
@@ -1691,7 +1695,7 @@ zip: delete or rename it once your files have moved. Look for `survey_design` li
 
 **A key does nothing, or does something else.** The game or another mod may use the same key. Open **Map > Keys F1 > Change keys** to pick another shortcut. If you cannot open the map, close the game and restore `show map = Ctrl+M` in `mod_configs\survey_design.ini`. An older INI can keep previous bindings.
 
-**I can't see the world overlay, or a colour is missing.** Press **Ctrl+O**, and check the map legend for a hollow
+**I can't see the world overlay, or a colour is missing.** Press **Ctrl+F3**, and check the map legend for a hollow
 `(world off)` swatch. If the slip keeps saying `WORLD: no camera yet`, report it with the `dt_game: camera` lines from
 `survey_design.log` (standalone) or `modloader.log` (plugin).
 
@@ -1736,12 +1740,12 @@ Survey and Design moves surveys and grading designs between Dirt Town and Autode
 1. **Out of Dirt Town:** export the site's original-ground snapshot and your grade sticks in game with **Ctrl+E** (LandXML surfaces, Esri ASCII `.asc` DEM grids, LandXML feature lines, and PNEZD point CSVs), or survey the live ground with `tools\dt_survey.py`.
 2. **In Civil 3D:** lay out pads and road centrelines against the site surface using site feature lines.
 3. **Back into Dirt Town:**
-   - **In game (recommended, no Python needed):** preview and stake out the file with `stakeout from = design`, or convert it with **Ctrl+E** and plant it live with **Ctrl+J**.
+   - **In game (recommended, no Python needed):** preview and stake out the file with `stakeout from = design`, or convert it with **Ctrl+E** and plant it live with **Ctrl+Insert**.
    - **Direct save write (alternative):** write feature lines or CSVs into a `.save` file with `tools\dt_sticks.py` while the game is closed or at the main menu.
 
 #### In-game tools vs optional Python scripts
 
-- **In-game export and live planting need no Python.** **Ctrl+E**, `stakeout from = design`, and **Ctrl+J** are built into `survey_design.dll`. This is the recommended way to export a site and bring a Civil 3D design back in.
+- **In-game export and live planting need no Python.** **Ctrl+E**, `stakeout from = design`, and **Ctrl+Insert** are built into `survey_design.dll`. This is the recommended way to export a site and bring a Civil 3D design back in.
 - Download the optional Python scripts from the [GitHub tools folder](https://github.com/SRP1612/dirttown-survey-design/tree/main/tools) or the **Civil 3D tools** ZIP on Nexus.
 - **Python requirements:** needs Python 3.8 or newer on Windows, standard library only (no `pip install`). Keep the `tools` folder anywhere you like, not in the game folder (for example `C:\DirtTownTools\tools\`). Run commands from the folder that holds `tools\`; the scripts create `surveys\` and `backups\` next to `tools\`.
 
@@ -1938,7 +1942,7 @@ Colour and mode words are matched case-insensitively anywhere in the feature lin
 - **8 colours, one pad or road per colour, 256 sticks per colour:** each colour holds either one pad (plus optional `<PadName>Inner`) or one road, up to 256 sticks. Both LandXML readers split circular `<Curve>` arcs into straight chords of about `5 m` (interpolating height evenly from arc start to arc end), so long curved roads add vertices quickly.
 - **Pads use a convex hull:** once planted as grade sticks, the game wraps each pad's outer edge round the 2D convex hull of its sticks and triangulates interior sticks as peaks or dips. An L-shaped or U-shaped pad fills across its inside corner; split concave shapes into two convex pads of different colours.
 - **Roads link by position (`GameRoadOrder`):** `stakeout from = design` draws a LandXML road in vertex order, but live game sticks link spatially (Section 7.1). Tight switchbacks or U-turns in one colour can cross-link across their legs; split them into two road colours joined at the turn.
-- **`0.02 m` height steps and `0.5 m` stick spacing:** grade stick heights snap to `0.02 m` steps, and consecutive vertices within `0.01 m` are merged. The game's stick tool requires `0.5 m` horizontally between sticks: in-game planting (**Ctrl+J** / map **IMPORT**) skips sticks closer than `0.5 m`, whereas `dt_sticks.py` warns and writes them into the save.
+- **`0.02 m` height steps and `0.5 m` stick spacing:** grade stick heights snap to `0.02 m` steps, and consecutive vertices within `0.01 m` are merged. The game's stick tool requires `0.5 m` horizontally between sticks: in-game planting (**Ctrl+Insert** / map **IMPORT**) skips sticks closer than `0.5 m`, whereas `dt_sticks.py` warns and writes them into the save.
 
 ---
 
@@ -1985,7 +1989,7 @@ checking existing sticks and for differences between in-game planting and Python
 
 ##### 1. View-only stakeout (`stakeout from = design`)
 
-To check a Civil 3D design in the world overlay (**Ctrl+O**) and site map (**Ctrl+M**), measure **Ctrl+B** volumes, or stake it out without changing your sticks (and without the 8-colour or 256-stick game limits on LandXML and PNEZD files), edit `<game folder>\mod_configs\survey_design.ini` while playing:
+To check a Civil 3D design in the world overlay (**Ctrl+F3**) and site map (**Ctrl+M**), measure **Ctrl+B** volumes, or stake it out without changing your sticks (and without the 8-colour or 256-stick game limits on LandXML and PNEZD files), edit `<game folder>\mod_configs\survey_design.ini` while playing:
 
 ```ini
 stakeout from = design
@@ -1998,16 +2002,16 @@ origin northing = 0
 - Reloads within a second whenever you save `survey_design.ini` or overwrite `design.xml` from Civil 3D.
 - View-only: it does not plant grade sticks, so the file is unavailable to game Hold Grade. Switch back to `stakeout from = sticks` for stick editing.
 
-##### 2. Convert and plant as live grade sticks (`Ctrl+E` then `Ctrl+J`)
+##### 2. Convert and plant as live grade sticks (`Ctrl+E` then `Ctrl+Insert`)
 
-**Ctrl+J** and map **FILE v > Import** plant `.dtdesign` and `.sticks.csv` files from `import\`. To convert and plant a Civil 3D `.xml` (or PNEZD `.csv`) without leaving the game:
+**Ctrl+Insert** and map **FILE v > Import** plant `.dtdesign` and `.sticks.csv` files from `import\`. To convert and plant a Civil 3D `.xml` (or PNEZD `.csv`) without leaving the game:
 
 1. Give each feature line in your file its own colour name (up to 8 colours, one pad or road per colour, at most 256 vertices per colour after `5 m` arc splitting).
 2. Set `stakeout from = design` and `design file = C:\path\to\design.xml` in `survey_design.ini` (with matching `origin easting` and `origin northing`) and check it on the map.
 3. Press **Ctrl+E** (or **FILE v > Export** on the map). The mod converts the loaded design to game coordinates and writes `share\<site>_<YYYYMMDD-HHMMSS>.dtdesign`.
 4. Choose **FILE v > Files** on the map (**Ctrl+M**) and copy that newest `.dtdesign` from `share\` into `import\`.
 5. Set `stakeout from = sticks` in `survey_design.ini` and save.
-6. Press **Ctrl+J** twice within 10 seconds (or choose **FILE v > Import** on the map, check that it says **same terrain**, and click **PLANT** > **SURE? PLANT**). The sticks plant through the game's stick tool; **Ctrl+Z** undoes the whole import in one step.
+6. Press **Ctrl+Insert** twice within 10 seconds (or choose **FILE v > Import** on the map, check that it says **same terrain**, and click **PLANT** > **SURE? PLANT**). The sticks plant through the game's stick tool; **Ctrl+Z** undoes the whole import in one step.
 
 #### Alternative: write directly into a `.save` file (`tools\dt_sticks.py`)
 
@@ -2055,5 +2059,5 @@ To use the mod's road alignments (**Ctrl+Num8** / **Ctrl+Num2**), or banked turn
 
 - **`dt_survey.py` says the game did not take the commands:** load a site and unpause the game, then run it again.
 - **Imported sticks vanished after loading the save:** the game was still inside the site when `dt_sticks.py` ran and saved over the file on exit. Exit to the main menu (or close the game), restore from `backups\` if needed, and run the import again.
-- **`dt_sticks.py` says `stick section not found exactly once`:** the save format may have changed in a new game build. Use the in-game route (`stakeout from = design`, **Ctrl+E**, then **Ctrl+J**) instead.
+- **`dt_sticks.py` says `stick section not found exactly once`:** the save format may have changed in a new game build. Use the in-game route (`stakeout from = design`, **Ctrl+E**, then **Ctrl+Insert**) instead.
 - **Sticks are refused for being `100000 m or more out`, or land in the wrong place:** check that `origin easting` and `origin northing` in `survey_design.ini` match `--origin E0 N0` on `dt_survey.py` and `dt_sticks.py`, and that you did not pass an `easting,northing` headered CSV directly to the in-game loader.

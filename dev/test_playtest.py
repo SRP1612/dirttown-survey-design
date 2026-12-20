@@ -113,8 +113,10 @@ class Playtest(unittest.TestCase):
     def test_independent_design_and_source_guard(self):
         row = dict(self.rows[-1], live=False, independent=True, site="hill", map_open=False,
                    grade_sticks_equipped=False, tracking=dict(enabled=False, following=False, native_hold=False),
-                   bindings={"independent design": "Ctrl+F6", "show keys": "Ctrl+K", "show map": "Ctrl+M"})
-        for action in ("source", "map", "keys"):
+                   bindings={"independent design": "Ctrl+F6", "show keys": "Ctrl+End", "show map": "Ctrl+M",
+                             "show in world": "Ctrl+F3", "show hud": "Ctrl+Home"})
+        for action, vk in (("source", 0x75), ("map", ord("M")), ("keys", 0x23), ("world", 0x72), ("slip", 0x24)):
+            self.assertEqual(pt.shortcut_vk(action), vk)
             pt.validate_scene([row], action, 2)
         pt.validate_scene([dict(row, independent=False, live=True)], "source", 2)
         pt.validate_scene([dict(row, map_open=True)], "click", 2)

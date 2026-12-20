@@ -2,7 +2,7 @@
 
 Survey and Design 1.0 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Use the in-game station for deliveries.
 
-By default, **Ctrl+K** shows your current bindings and **Ctrl+M** opens the map. With the map focused, **F1**, **?** or **KEYS** opens the map controls. Turn **Num Lock** on for keypad edits.
+By default, **Ctrl+End** shows your current bindings and **Ctrl+M** opens the map. With the map focused, **F1**, **?** or **KEYS** opens the map controls. Turn **Num Lock** on for keypad edits.
 
 To rebind a shortcut, open **Map > Keys F1 > Change keys**. Select an action, press and release the shortcut, then choose **Save**. **Esc** stops listening. The editor captures normal game input until you release the shortcut. Use **Pick from list** to avoid pressing a key. Use **Default** or **Clear** and save to reset or disable that action. The map always needs a shortcut. [Changing keys and using multiple shortcuts](GUIDE.md#102-keys)
 
@@ -10,7 +10,7 @@ To rebind a shortcut, open **Map > Keys F1 > Change keys**. Select an action, pr
 
 **Test a copy of an old save.** [Back up the save and project together](GUIDE.md#upgrade-from-0933). Restoring the game save alone leaves the latest project in place.
 
-Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes real stakes and supports Hold Grade and multiplayer. **S&D points is experimental and solo only.** It starts blank and saves separately. **Ctrl+F6** switches layouts without copying points. Check the slip with **Ctrl+U**.
+Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes real stakes and supports Hold Grade and multiplayer. **S&D points is experimental and solo only.** It starts blank and saves separately. **Ctrl+F6** switches layouts without copying points. Check the slip with **Ctrl+Home**.
 
 1. On foot with the map closed in **S&D points**, press **Numpad −** to clear the destination. Hold **R**, point to **Place** and release. Left-click **New** to start a road at your feet.
 2. Walk a few metres and repeat **Place**. Aim back at the first point and tap **R** on the gold ring to select it.
@@ -26,7 +26,7 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 
 | If you want to | Use |
 |---|---|
-| Check the active layout | Show the slip with **Ctrl+U** if hidden. In solo play use the map buttons or **Ctrl+F6** to change source. |
+| Check the active layout | Show the slip with **Ctrl+Home** if hidden. In solo play use the map buttons or **Ctrl+F6** to change source. |
 | Find a point behind another | Turn placement off and click the shared position again in S&D points. |
 | Leave a tool | **Ctrl+D** in the map. On foot, return from a wedge to **Cancel** and release. Use **Ctrl+Z** for changes already made by scrolling. |
 | Clear the next placement | **Num-** clears the selection and S&D destination. During height entry it deletes a digit. |
@@ -38,20 +38,20 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 
 | Default key | Setting name | What it does |
 |---|---|---|
-| Ctrl+U | `show hud` | Show or hide the survey slip |
-| Ctrl+K | `show keys` | Show or hide the key card |
-| Ctrl+L | `area survey` | Capture the original ground (automatic on a site's first load); twice to re-take it; while capturing, stop |
+| Ctrl+Home | `show hud` | Show or hide the survey slip |
+| Ctrl+End | `show keys` | Show or hide the key card |
+| Ctrl+F4 | `area survey` | Capture the original ground (automatic on a site's first load); twice to re-take it; while capturing, stop |
 | Ctrl+PageUp | `radius up` | With no design loaded, a bigger original-ground capture round you (10, 25, 50, 100, 200 m half-width) |
 | Ctrl+PageDown | `radius down` | With no design, a smaller capture round you |
-| Ctrl+O | `show in world` | Show or hide the design drawn in the world |
-| Ctrl+Shift+O | `world depth` | Toggle world overlay between depth-tested (default, hidden behind terrain and machines) and see-through |
-| Ctrl+I | `world detail` | Cycle the overlay's detail: focus on the selected colour, everything, stakes only, lines only |
+| Ctrl+F3 | `show in world` | Show or hide the design drawn in the world |
+| Ctrl+Shift+F3 | `world depth` | Toggle world overlay between depth-tested (default, hidden behind terrain and machines) and see-through |
+| Ctrl+F2 | `world detail` | Cycle the overlay's detail: focus on the selected colour, everything, stakes only, lines only |
 | Ctrl+F6 | `independent design` | In solo play with the map open or closed, switch between S&D points and the configured source (usually Game stakes). Switching clears selection and stops S&D tracking. The slip highlights the saved choice. |
 | Ctrl+F7 | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `8bc760ee0dcf`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
 | Ctrl+M | `show map` | Open or close the map. With the map focused, F1 shows the map controls. |
 | Ctrl+B | `volumes` | Measure cut and fill. Press again to hide or re-measure. With quantities on, **Ctrl+Shift+B** toggles the slip between summary and detail (Shift plus your volumes key). |
 | Ctrl+E | `export design` | Export LandXML and PNEZD plus an `.sdpoints` project in S&D points, or a `.dtdesign` share and sticks CSV in Game stakes. |
-| Ctrl+J | `import design` | Preview the newest design in the import folder. Press again within 10 seconds to append S&D elements or plant game stakes. Ctrl+Z undoes the import. |
+| Ctrl+Insert | `import design` | Preview the newest design in the import folder. Press again within 10 seconds to append S&D elements or plant game stakes. Ctrl+Z undoes the import. |
 
 ## Select a point
 

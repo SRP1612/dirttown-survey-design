@@ -17,8 +17,8 @@ import evidence as ev
 
 OUT = ev.REPO / "surveys/playtest"
 DUMPS = Path(os.environ["APPDATA"]) / "Dirt Town"
-KEYS = {"map": "M", "world": "O", "slip": "U", "volumes": "B", "volume-details": "B",
-        "keys": "K", "source": "F6", "tracking-request": "T"}
+KEYS = {"map": "M", "world": "F3", "slip": "Home", "volumes": "B", "volume-details": "B",
+        "keys": "End", "source": "F6", "tracking-request": "T"}
 BINDINGS = {"map": "show map", "world": "show in world", "slip": "show hud", "volumes": "volumes",
             "volume-details": "volumes", "keys": "show keys", "source": "independent design",
             "tracking-request": "follow curves"}
@@ -59,7 +59,7 @@ FOOT_KEYS = {
     "radial-centre": ("radial key", "R", ord("R"), False),
     **{name: ("radial key", "R", ord("R"), False) for name in PROJECT_WHEEL},
     "clear-selection": ("clear selection", "Num-", 0x6D, False),
-    "old-keys": ("show keys", "Ctrl+K", 0x6E, False),  # Unbound Num. in 1.0
+    "old-keys": ("show keys", "Ctrl+End", 0x6E, False),  # Unbound Num. in 1.0
 }
 
 
@@ -177,6 +177,11 @@ def check_process(pid, session):
         k.CloseHandle(handle)
 
 
+def shortcut_vk(action):
+    key = KEYS[action]
+    return ord(key) if len(key) == 1 else {"Home": 0x24, "End": 0x23, "F3": 0x72, "F6": 0x75}[key]
+
+
 def tap(pid, key, ctrl=False, shift=False, *, while_held=None, held_mouse=None):
     u = ct.windll.user32
     if held_mouse is None:
@@ -188,13 +193,13 @@ def tap(pid, key, ctrl=False, shift=False, *, while_held=None, held_mouse=None):
     keys = ([17] if ctrl else []) + ([16] if shift else []) + [key]
     try:
         for code in keys:
-            u.keybd_event(code, u.MapVirtualKeyW(code, 0), 0, 0)
+            u.keybd_event(code, u.MapVirtualKeyW(code, 0), 1 if code in (0x23, 0x24) else 0, 0)  # extended End/Home
         time.sleep(.55 if key == 0x77 else .12)  # F8 can stall the game before the mod polls it.
         if while_held:
             while_held()
     finally:
         for code in reversed(keys):
-            u.keybd_event(code, u.MapVirtualKeyW(code, 0), 2, 0)
+            u.keybd_event(code, u.MapVirtualKeyW(code, 0), 3 if code in (0x23, 0x24) else 2, 0)
 
 
 POINTER = {"click":4, "edit-click":4, "right-click":4, "edit-right-click":4, "ctrl-click":4,
@@ -491,7 +496,7 @@ def live(session, action, point, source, demo_start=None):
         elif action in FOOT_KEYS or action in EXTRA_HUBS or action in DEMO_STEPS:
             foot_probe(pid, action, prior.get("settings", {}).get("radial mouse"))
         else:
-            tap(pid, 0x75 if action == "source" else ord(KEYS[action]), True, action == "volume-details")  # VK_F6
+            tap(pid, shortcut_vk(action), True, action == "volume-details")
         time.sleep(.8)
     if action not in HELD_CAPTURE:
         tap(pid, 0x77)

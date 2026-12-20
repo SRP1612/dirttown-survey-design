@@ -127,7 +127,7 @@ The [Pass 3](PASS3_2026-12-19.md) T junction also appears in guide §3. Keep the
 
 | Case | Placement | What the finished image or clip should show |
 |---|---|---|
-| KEYS-1 | Guide §1 upgrade and §10 keys | A clean key card with Ctrl+K and Ctrl+T visible. Label any comparison from a customised install. |
+| KEYS-1 | Guide §1 upgrade and §10 keys | A clean key card with Ctrl+End and Ctrl+T visible. Label any comparison from a customised install. |
 | PAD-1 | Guide §2, §5 New pad and website First pad | Keep both corners and Pad Rot in view. Show preview, second click and four new sticks. Update the example heights and fill calculation to match the chosen still. |
 | MAP-1, MAP-2 and MAP-3 | Guide §5 toolbar and Properties, website Map editor | Show the full bottom toolbar and readable height field. Clip one change and its undo. Use a separate frame for the HUD and World controls. |
 | Individual placement, if recorded | Guide §5 Editing on the map | Show Add to, active Place stick and the cursor on clear ground. Replace any old right-click placement hints. |
@@ -321,19 +321,19 @@ last section of this file (take them on the game PC after the 0.8.2 steps in dev
 
 ## 1. `images/hero_overview.jpg`
 - **Guide section:** Intro (*What it does*)
-- **What must be on screen:** Survey slip open (`Ctrl+U`, top left), world overlay on (`Ctrl+O`) in **Focus** or **Everything** mode (`Ctrl+I`), map closed (`Ctrl+M` off), key card closed.
+- **What must be on screen:** Survey slip open (`Ctrl+Home`, top left), world overlay on (`Ctrl+F3`) in **Focus** or **Everything** mode (`Ctrl+F2`), map closed (`Ctrl+M` off), key card closed.
 - **Suggested in-game situation:** Stand on high ground (or slightly elevated slope) overlooking a site with a green pad and a curved road (guide road + planted real road), with a nearby machine parked in the background for Dirt Town flavour.
 - **Crop guidance:** Full `16:9` frame (no crop, or a light trim to keep the slip cleanly in the top-left corner and the full pad/road in the middle).
 
 ## 2. `images/quick_start_pad.jpg`
 - **Guide section:** *Quick start: your first pad in 5 minutes*
-- **What must be on screen:** Survey slip open showing `STAKEOUT` with `DESIGN` and `HERE` (`CUT`, `FILL`, or `ON GRADE`), world overlay on (`Ctrl+O`). One corner stick of a 4-stick flat pad selected.
+- **What must be on screen:** Survey slip open showing `STAKEOUT` with `DESIGN` and `HERE` (`CUT`, `FILL`, or `ON GRADE`), world overlay on (`Ctrl+F3`). One corner stick of a 4-stick flat pad selected.
 - **Suggested in-game situation:** Stand just inside or beside a simple 4-corner flat pad on gently sloping ground so one side shows `CUT` and the other shows `FILL`, clearly showing how a flat pad cuts into a hill.
 - **Crop guidance:** Full `16:9` frame, or slightly cropped to `~1400x800` keeping the survey slip on the left and all 4 pad posts visible.
 
 ## 3. `images/survey_slip.png`
 - **Guide section:** *The survey slip*
-- **What must be on screen:** Survey slip open (`Ctrl+U`) with `E`, `N`, `ELEV`, `HEADING` + compass, `ORIGINAL` + `CAPTURED` date, and the `STAKEOUT` block (`arrow`, distance, `DESIGN`, and `HERE: CUT/FILL`). Volumes (`Ctrl+B`) turned **off** so the slip stays focused on basic readout.
+- **What must be on screen:** Survey slip open (`Ctrl+Home`) with `E`, `N`, `ELEV`, `HEADING` + compass, `ORIGINAL` + `CAPTURED` date, and the `STAKEOUT` block (`arrow`, distance, `DESIGN`, and `HERE: CUT/FILL`). Volumes (`Ctrl+B`) turned **off** so the slip stays focused on basic readout.
 - **Suggested in-game situation:** Stand on a pad or road facing roughly 45° away from the selected stick so the directional arrow is clearly angled and `HERE` shows a clean `CUT` or `FILL` number (not `off design`).
 - **Crop guidance:** Tight crop around the **SURVEY** slip with ~20–30 px of uncluttered terrain/sky behind it so it sits neatly as a small inline image.
 
@@ -357,19 +357,19 @@ last section of this file (take them on the game PC after the 0.8.2 steps in dev
 
 ## 7. `images/world_overlay.jpg`
 - **Guide section:** *The world overlay*
-- **What must be on screen:** World overlay on (`Ctrl+O`), detail mode set to **Everything** or **Focus** (`Ctrl+I`), map closed. Visible elements: design-height lines, vertical posts from ground to sticks, stick names and heights, `CUT`/`FILL`/`ON GRADE` labels, leg length and slope (`+` / `-`), and the circled selected stick.
+- **What must be on screen:** World overlay on (`Ctrl+F3`), detail mode set to **Everything** or **Focus** (`Ctrl+F2`), map closed. Visible elements: design-height lines, vertical posts from ground to sticks, stick names and heights, `CUT`/`FILL`/`ON GRADE` labels, leg length and slope (`+` / `-`), and the circled selected stick.
 - **Suggested in-game situation:** On foot, standing ~10–15 m from a pad corner or road segment so nearby labels are readable and non-overlapping against clean terrain.
 - **Crop guidance:** Full `16:9` frame, or gently cropped to centre on the 3–4 nearest sticks and their labels.
 
 ## 8. `images/world_overlay_machine.jpg`
 - **Guide section:** *The world overlay > Reducing clutter*
-- **What must be on screen:** World overlay on (`Ctrl+O`) in **Focus** mode (`Ctrl+I`), survey slip open in top left. Player seated in a machine (excavator, dozer, or grader — cab view or chase view) parked on or near a pad/road so the posts align cleanly with the 3D sticks.
+- **What must be on screen:** World overlay on (`Ctrl+F3`) in **Focus** mode (`Ctrl+F2`), survey slip open in top left. Player seated in a machine (excavator, dozer, or grader — cab view or chase view) parked on or near a pad/road so the posts align cleanly with the 3D sticks.
 - **Suggested in-game situation:** Working in cab view (or close chase view) on a mild slope with two colours visible: the focused colour showing full labels and the background colour showing cleaner lines/names.
 - **Crop guidance:** Full `16:9` frame to give the sense of driving with the overlay active.
 
 ## 9. `images/volumes_slip.png`
 - **Guide section:** *Original ground and cut/fill volumes*
-- **What must be on screen:** Survey slip open (`Ctrl+U`) after pressing `Ctrl+B` (finished measuring, not mid-progress). Must show `ORIGINAL` + `CAPTURED`, total `CUT`, `FILL`, `NET` (`spare` or `short`), and the selected colour's own volume row.
+- **What must be on screen:** Survey slip open (`Ctrl+Home`) after pressing `Ctrl+B` (finished measuring, not mid-progress). Must show `ORIGINAL` + `CAPTURED`, total `CUT`, `FILL`, `NET` (`spare` or `short`), and the selected colour's own volume row.
 - **Suggested in-game situation:** Any site with original ground captured and at least one pad or road that has both cut and fill (so neither number is `0`).
 - **Crop guidance:** Tight crop around the **SURVEY** slip (same style and ~20–30 px margin as `images/survey_slip.png`).
 
@@ -381,7 +381,7 @@ last section of this file (take them on the game PC after the 0.8.2 steps in dev
 
 ## 11. `images/road_curves_world.jpg`
 - **Guide section:** *Roads and curves*
-- **What must be on screen:** World overlay on (`Ctrl+O`), survey slip open (`Ctrl+U`) with a **bend (corner) stick** of a 3+ stick guide road selected so the slip shows **BEND** (angle and radius) and **T / L** (tangent and arc length). Yellow curve arc (or white on yellow road) and numbered rings with heights clearly visible in the world.
+- **What must be on screen:** World overlay on (`Ctrl+F3`), survey slip open (`Ctrl+Home`) with a **bend (corner) stick** of a 3+ stick guide road selected so the slip shows **BEND** (angle and radius) and **T / L** (tangent and arc length). Yellow curve arc (or white on yellow road) and numbered rings with heights clearly visible in the world.
 - **Suggested in-game situation:** Stand slightly uphill looking down at a 90°–120° green bend on a guide road with 5–8 numbered rings spaced cleanly along the arc.
 - **Crop guidance:** Full `16:9` frame keeping both the survey slip (`BEND` / `T / L`) on the left and the curved arc + rings in the centre/right.
 
@@ -492,7 +492,7 @@ These shots and F8 debug dumps cover the features added after the initial `v0.6.
 
 | Done | # | Target File | Status | Guide Section | What to Capture + F8 Dump Note |
 |:----:|---|---|---|---|---|
-| [x] | 15 | `images/bank_curve_world.jpg` | **done** (dump 070112) | §7.2 Banked curves (world) | Daylight view of a banked road bend (`Ctrl+Num9` to 4–8 %) in **Focus** mode (`Ctrl+I`). Must show the two elevated/depressed road edges, grey-to-orange cross-bars, `level` / `full bank` station labels, and `bank X% R Y high side ->` mid-curve. Save the F8 dump + `modloader.log`. Out of date with features-0.9 (#11 cut / fill colours): retake, see row 25. |
+| [x] | 15 | `images/bank_curve_world.jpg` | **done** (dump 070112) | §7.2 Banked curves (world) | Daylight view of a banked road bend (`Ctrl+Num9` to 4–8 %) in **Focus** mode (`Ctrl+F2`). Must show the two elevated/depressed road edges, grey-to-orange cross-bars, `level` / `full bank` station labels, and `bank X% R Y high side ->` mid-curve. Save the F8 dump + `modloader.log`. Out of date with features-0.9 (#11 cut / fill colours): retake, see row 25. |
 | [ ] | 16 | `images/bank_diagram_map.png` | **todo** | §7.2 Banked curves (map) | Site map (`Ctrl+M`) zoomed to a banked curve (or S-curve) with the **Bank diagram** toolbar button active so the **SUPERELEVATION** panel is visible alongside the banked road edges in plan (showing left/right edge lines, PC/PT yellow band, `lvl`/`full` markers, and `you X%` line). |
 | [x] | 17 | `images/bank_world_30.jpg` | **done** | §7.2 Banked curves (slip) | The guide uses the wider world view in place of a separate crop. Red 5 shows BEND 18.3°, BANK 30.0% set, outside +90.0 cm at 6 m and CROSS 30.0% up N. |
 | [ ] | 18 | `images/bank_bake_pad.png` | **todo** | §7.3 Baking to pad sticks | After pressing `Ctrl+Num6` on a banked road: world or map view showing the newly baked pad colour's triangulated stick surface (and the toast/message showing stick count), ready for native grading. Save the F8 dump + `modloader.log` (`bake ...` line). |
@@ -575,7 +575,7 @@ coloured: take it on the 0.8.2 build) and #20 `key_card.png` (Ctrl+Num4 row).
 
 #### 37. `images/ramp_after_world.jpg` (optional)
 - **Guide section:** §5 *Ramping part of a road (RAMP)*
-- **Setup in game:** Same road after pressing `Num/` (the message `Green road G2 to G5 ramped ... : n stick(s) changed` still on screen). World overlay on (`Ctrl+O`), Focus mode, standing side-on to the road 15-20 m away.
+- **Setup in game:** Same road after pressing `Num/` (the message `Green road G2 to G5 ramped ... : n stick(s) changed` still on screen). World overlay on (`Ctrl+F3`), Focus mode, standing side-on to the road 15-20 m away.
 - **What must be on screen:** Leg labels between G2 and G5 all showing the same grade, the legs before G2 and after G5 with their old grades, the posts / marks of the sticks, the message.
 - **Crop guidance:** Full `16:9`, or a landscape crop on the road and the message.
 
@@ -605,7 +605,7 @@ coloured: take it on the 0.8.2 build) and #20 `key_card.png` (Ctrl+Num4 row).
 
 #### 43. `images/grades_world.jpg` (optional)
 - **Guide section:** §5 *Design vehicle and grades* (or §4 *The world overlay*)
-- **Setup in game:** The same road as #42, world overlay on (`Ctrl+O`), Focus on that colour, standing side-on so three leg labels are readable.
+- **Setup in game:** The same road as #42, world overlay on (`Ctrl+F3`), Focus on that colour, standing side-on so three leg labels are readable.
 - **What must be on screen:** A white leg label (`20.0 m +6.0%`), an amber one with `RISKY`, a red one with `TOO STEEP`.
 - **Crop guidance:** Full `16:9` or a landscape crop on the three labels.
 

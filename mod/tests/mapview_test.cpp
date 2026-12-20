@@ -3323,7 +3323,7 @@ static void TestKeybindsPanel() {
     if (typeSpec && mapCtrl && keysSpec && trackSpec) {
         CHECK(mapview::ResolveKeySpec(*typeSpec, in) == "Num5");
         CHECK(mapview::ResolveKeySpec(*mapCtrl, in) == "Left-click / Ctrl+click");
-        CHECK(mapview::ResolveKeySpec(*keysSpec, in) == "Ctrl+K");
+        CHECK(mapview::ResolveKeySpec(*keysSpec, in) == "Ctrl+End");
         CHECK(mapview::ResolveKeySpec(*trackSpec, in) == "Ctrl+T");
         in.keyName = [](const char* n) -> std::string { return strcmp(n, "type height") == 0 ? "F7" : ""; };
         CHECK(mapview::ResolveKeySpec(*typeSpec, in) == "F7");

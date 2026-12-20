@@ -57,7 +57,7 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(!memcmp((void*)g_kitMouseNext, "\x3a\x9c\x24\x50\x02\x00\x00\xff\x25", 9));
     char setting[48];
     CHECK(api.Setting("survey_design", "show hud", setting, sizeof setting) && !strcmp(setting, "F8"));
-    CHECK(api.Setting("survey_design", "show keys", setting, sizeof setting) && !strcmp(setting, "Ctrl+K"));
+    CHECK(api.Setting("survey_design", "show keys", setting, sizeof setting) && !strcmp(setting, "Ctrl+End"));
     CHECK(api.KeyName("survey_design", "show map", setting, sizeof setting) && !strcmp(setting, "Alt+M"));
     CHECK(!api.KeyName("survey_design", "area survey", setting, sizeof setting) && !*setting);
     // Round-trip every picker label through the actual loader parser in this disposable profile.

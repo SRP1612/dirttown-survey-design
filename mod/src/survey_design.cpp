@@ -3438,7 +3438,7 @@ static std::vector<Was> g_impAdded, g_impRemoved;           // the undo step: ad
 static int g_impPlanted[8], g_impSkipped[8], g_impPulled = 0; static bool g_impMode[8], g_impRadii = false, g_impBanks = false;
 static bool g_impIn[8], g_impLoopOn[8]; static std::vector<uint32_t> g_impLoopIds[8], g_impPlantedIds[8]; static std::vector<Was> g_impLoopBefore;
 static std::string g_impBake;                                // a bake (BakeRoad) using the import's planting: the road's name   // radii: some set (save them at the end)
-static std::string ImportDir() { return OutputRoot() + "\\import"; }   // designs other players sent: Ctrl+J reads them
+static std::string ImportDir() { return OutputRoot() + "\\import"; }   // designs other players sent: Ctrl+Insert reads them
 static std::string ShareDir() { return OutputRoot() + "\\share"; }     // your designs, to send: Ctrl+E writes them
 static std::string CadDir() { return OutputRoot() + "\\civil3d"; }     // Ctrl+E's LandXML / csv / original-ground files
 // Up to 0.5.0 the files went to Documents\Dirt Town Surveys (inside OneDrive on many PCs). Once, when the output
@@ -4737,13 +4737,13 @@ static void WriteAsync(Grid g) {
 }
 
 // ------------------------------------------------------------------ the original ground (eg.h)
-// Digging changes the ground, so the design is measured against a snapshot taken before: "area survey" (Ctrl+L)
+// Digging changes the ground, so the design is measured against a snapshot taken before: "area survey" (Ctrl+F4)
 // captures the ground under the design (and 20 m round it) or, with no design, round you, and adds it to the site's
 // snapshot <output>\<site>_original_ground.dteg. Cells already captured keep their first reading.
 static std::string EgFile() { return SiteFile("_original_ground.dteg"); }
 static std::string g_egDate;                                  // when the snapshot file was last written ("Dec 13")
 static bool g_egAuto = false;                                 // this site's first-load check is done
-static ULONGLONG g_egArm = 0;                                 // Ctrl+L pressed once on a full snapshot: re-take until then
+static ULONGLONG g_egArm = 0;                                 // Ctrl+F4 pressed once on a full snapshot: re-take until then
 static void EgDate() {
     g_egDate.clear();
     WIN32_FILE_ATTRIBUTE_DATA fa = {}; SYSTEMTIME u, t;
@@ -4888,7 +4888,7 @@ static bool EgFileThere() {
     if (q != saveio::Last::None) return q == saveio::Last::Exists;
     return GetFileAttributesW(W(g_egFile).c_str()) != INVALID_FILE_ATTRIBUTES;
 }
-// What Ctrl+L says when it stops a capture (after LoadEg): async, "being read back" only if there is a file (W6-3)
+// What Ctrl+F4 says when it stops a capture (after LoadEg): async, "being read back" only if there is a file (W6-3)
 static const char* EgStopNote() {
     if (g_egLoading && EgFileThere()) return "Original ground: stopped. Nothing changed, your earlier snapshot is being read back";
     if (!g_egLoading && g_eg.Result().Valid() && !g_eg.Result().Empty()) return "Original ground: stopped. Nothing changed, your earlier snapshot is still the one in use";
@@ -5451,7 +5451,7 @@ static void Update(uintptr_t site) {
     // the loader lets a Ctrl+ key fire with Shift held too: Ctrl+Shift+ belongs to the editing keys
     const bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
     if (!g_egLoaded) LoadEg();
-    // Ctrl+L does three things: capture, re-take (pressed twice) and stop (while one runs). A press within 0.8 s of
+    // Ctrl+F4 does three things: capture, re-take (pressed twice) and stop (while one runs). A press within 0.8 s of
     // starting or stopping is ignored, so a hurried double or triple tap never re-takes and then stops, or stops
     // and then arms a re-take.
     static ULONGLONG s_egQuiet = 0;
@@ -6938,7 +6938,7 @@ static settings_spec::Values SettingsSnapshot() {
 }
 // a setting the map asks for (INTERFACES.md section 4): written, read back at once, and said
 // Validate again at the write boundary. No fixed gesture or non-key setting can be changed here.
-static std::string SaveBinding(const std::string& name, const std::string& value) {
+static std::string BindingError(const std::string& name, const std::string& value) {
     const auto* spec = mapview::BindingSpec(name);
     if (!spec) return "This control is fixed.";
     const auto choice = keybind::Parse(value);
@@ -6956,9 +6956,46 @@ static std::string SaveBinding(const std::string& name, const std::string& value
             }
         }
     }
-    if (!ml->SetSetting || ml->SetSetting(MOD, spec->setting, value.c_str()) != 1)
+    return {};
+}
+
+static std::string SaveBinding(const std::string& name, const std::string& value) {
+    if (auto problem = BindingError(name, value); !problem.empty()) return problem;
+    if (!ml->SetSetting || ml->SetSetting(MOD, name.c_str(), value.c_str()) != 1)
         return "Could not save. Check that survey_design.ini is writable.";
     return {};
+}
+
+// Dirt Town still reads excavator hydraulics when Ctrl is held. The hosts
+// retain old defaults in the INI, so upgrade exact matches once per install.
+static void MoveExcavatorKeys(const std::string& root) {
+    if (root.empty() || !ml->SetSetting) return;
+    const auto mark = root + "\\excavator_keys_moved.txt";
+    if (GetFileAttributesW(W(mark).c_str()) != INVALID_FILE_ATTRIBUTES || !MakeDir(root)) return;
+    static constexpr struct { const char *name, *oldKey; } changes[] = {
+        {"show hud","Ctrl+U"}, {"show keys","Ctrl+K"}, {"world detail","Ctrl+I"},
+        {"show in world","Ctrl+O"}, {"area survey","Ctrl+L"}, {"import design","Ctrl+J"}
+    };
+    for (const auto& change : changes) {
+        const auto name = change.name;
+        if (keybind::Compact(SettingStr(name)) != keybind::Compact(change.oldKey)) continue;
+        const auto spec = mapview::BindingSpec(name);
+        if (!spec) continue;
+        const auto next = keybind::Parse(spec->defaultKey).Text(true);
+        if (auto problem = BindingError(name, next); !problem.empty()) {
+            ml->Log(MOD, "%s: kept %s. %s", name, change.oldKey, problem.c_str());
+            continue;
+        }
+        if (ml->SetSetting(MOD, name, next.c_str()) != 1) {
+            ml->Log(MOD, "%s: could not save %s. Retrying next launch.", name, next.c_str());
+            return;
+        }
+        ml->Log(MOD, "%s: moved %s to %s to avoid excavator controls", name, change.oldKey, next.c_str());
+    }
+    if (FILE* f = stake::Open(mark, "w")) {
+        fputs("Checked old excavator shortcuts. Use Map > Keys F1 > Change keys to rebind.\n", f);
+        fclose(f);
+    }
 }
 
 static void ApplySetting(const std::string& name, const std::string& value) {
@@ -8295,6 +8332,8 @@ static void OnFrame(uintptr_t site) {
 #endif
     MoveFromModFolder();                                         // once: an older install's files, before any is read
     MoveUndoKey();                                               // once: 0.9.0's Numpad0 undo key becomes Ctrl+Z
+    static bool keysChecked = false;
+    if (!keysChecked) { keysChecked = true; MoveExcavatorKeys(DataRoot()); }
     if (!site) {
         if (g_site) {
             // Drain while the workers can still run. Process detach can strand locks.

@@ -31,7 +31,7 @@ Close the game. Disable a previous preview with its own `Disable.cmd` and move a
 
 ## Quick start on a new solo site
 
-Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check the highlighted **Design source** on the map or survey slip (**Ctrl+U**).
+Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check the highlighted **Design source** on the map or survey slip (**Ctrl+Home**).
 
 - **Game stakes** edits the wooden stakes in your save. Use it for Dirt Town’s Hold Grade or multiplayer.
 - **S&D points is experimental and solo only.** Try another route in a separate project. It starts blank and saves separately.
@@ -44,7 +44,7 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 
 [See the two clicks](https://srp1612.github.io/dirttown-survey-design/#start) · [Try the radial menu](docs/GUIDE.md#quick-start-with-the-radial-menu) · [Connect four pads](docs/GUIDE.md#connect-four-pads) · [Check progress](docs/GUIDE.md#remaining-work-and-grade-completion)
 
-**Ctrl+K** shows your bindings. Older settings may keep **Numpad +** for [experimental tracking](docs/GUIDE.md#74-sd-contour-tracking-ctrlt). The blade can move immediately.
+**Ctrl+End** shows your bindings. Older settings may keep **Numpad +** for [experimental tracking](docs/GUIDE.md#74-sd-contour-tracking-ctrlt). The blade can move immediately.
 
 ## Report a bug
 

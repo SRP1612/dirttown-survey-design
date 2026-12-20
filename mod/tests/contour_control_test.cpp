@@ -67,8 +67,16 @@ static void StockBucketReplay() {
     edge.z+=40;
     for (unsigned i=0;i<kTimeoutTicks+5;++i) { s->Tick(); drive(-1); assert(seen.boom==-1); }
     assert(s->bucket==Bucket::Outside && s->stopped==Stop::None);
+    assert(!strcmp(s->Status(),"OUTSIDE"));
     edge.z-=40;
+    edge.y=8.83;
+    s->Tick(); drive(0);
+    assert(!seen.boom && !strcmp(s->Status(),"BELOW GRADE"));
     s->Tick(); drive(-1); assert(!seen.boom && s->bucket==Bucket::Ready);
+    assert(!strcmp(s->Status(),"LIMIT"));
+    s->Tick(); drive(1); assert(seen.boom==1);
+    edge.y=10.01;
+    s->Tick(); drive(0); assert(!seen.boom && !strcmp(s->Status(),"READY"));
     edge.y=10.15;
     s=arm(); drive(-1); const auto hard=seen.boom;
     limiter=Limiter::Soft;

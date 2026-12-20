@@ -988,6 +988,22 @@ int wmain(int argc, wchar_t** argv) {
         MapEdit(change);
         REQUIRE(!g_map.keyEditor.error.empty() && CurrentKey("show map") == "Alt+Shift+M");
         g_map.keyEditor = {};
+        values = {{"show hud","Ctrl+U"}, {"show keys","Ctrl+K"}, {"show in world","Ctrl+O"},
+                  {"world detail","Ctrl+I"}, {"area survey","Ctrl+L"}, {"import design","Ctrl+J"}};
+        const auto root = U8(argv[1]);
+        MoveExcavatorKeys(root);
+        REQUIRE(values["show hud"]=="Ctrl+Home" && values["show keys"]=="Ctrl+End");
+        REQUIRE(values["world detail"]=="Ctrl+F2" && values["show in world"]=="Ctrl+F3");
+        REQUIRE(values["area survey"]=="Ctrl+F4" && values["import design"]=="Ctrl+Insert");
+        values["show hud"]="Ctrl+U";
+        MoveExcavatorKeys(root);
+        REQUIRE(values["show hud"]=="Ctrl+U"); // intentionally restored after upgrade
+        values = {{"show hud","Ctrl+U"}, {"show keys","none"}, {"show in world","Ctrl+O or Alt+K"},
+                  {"show map","Ctrl+Shift+Home"}, {"world detail","Alt+A"}, {"area survey","ctrl + l"}};
+        MoveExcavatorKeys(root+"\\custom");
+        REQUIRE(values["show hud"]=="Ctrl+U" && values["show map"]=="Ctrl+Shift+Home");
+        REQUIRE(values["show keys"]=="none" && values["world detail"]=="Alt+A");
+        REQUIRE(values["show in world"]=="Ctrl+O or Alt+K" && values["area survey"]=="Ctrl+F4");
         api = previous;
     }
     REQUIRE(TestTrackingNoTickGuard() == 0);

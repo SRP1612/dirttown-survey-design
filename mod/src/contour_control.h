@@ -119,7 +119,10 @@ struct Session {
     const char* Status() const {
         if (coverage!=Coverage::None && limitedTick && limitedTick+1>=tick) return "LIMIT";
         if (coverage==Coverage::Partial) return "EDGE";
-        return BucketLabel(bucket.load());
+        const auto state = bucket.load();
+        if (driver==Driver::Excavator && state==Bucket::Ready && coverage==Coverage::Full && gapM<-.005f)
+            return "BELOW GRADE";
+        return BucketLabel(state);
     }
     void Wait(Bucket phase) {
         bucket=phase;

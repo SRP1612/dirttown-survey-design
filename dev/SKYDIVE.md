@@ -38,7 +38,7 @@ are available for edits before reusing them.
 
 - [ ] **A1 Preview** — Near the player choose **EDIT → DRAW → NEW PAD**, an empty colour, **2 corners**, **Level**. Click the first corner midslope. Move diagonally across contours. Pause on the outline and estimates. The second click plants the rectangle.
 - [ ] **A2 Result** — Click the opposite corner. Select two corners separately to show matching **MARK** heights. Enable **CUT/FILL**. Frame red cut uphill and blue fill downhill if both appear.
-- [ ] **A3 Map to ground** — Return to VIEW. Close the map with **Ctrl+M**. Show the slip with **Ctrl+U** if hidden. Frame the yard on foot and toggle **Ctrl+O** to capture overlay off and on. Reopen the map.
+- [ ] **A3 Map to ground** — Return to VIEW. Close the map with **Ctrl+M**. Show the slip with **Ctrl+Home** if hidden. Frame the yard on foot and toggle **Ctrl+F3** to capture overlay off and on. Reopen the map.
 
 ### B • Show what an edit changes
 
@@ -60,7 +60,7 @@ are available for edits before reusing them.
 
 - [ ] **E1 Quantities** — With the map closed and slip visible, press **Ctrl+B** if totals are absent or stale. Wait for measurement. Capture CUT and FILL, then **Ctrl+Shift+B** for detail. Ctrl+B again with unchanged data hides the numbers.
 - [ ] **E2 Layers** — Show map **CUT/FILL** off and on, then **LAYERS → vs now / vs original** if available. These change the tint comparison. Undisturbed terrain may look identical. Never infer progress from switching layers.
-- [ ] **E3 Overview** — In VIEW use **FIT** to frame road and yard with labels, then **FOCUS** for a clean view. Restore panels. On foot select the road and cycle **Ctrl+I** through all four WORLD modes. Pause at each and restore the initial mode.
+- [ ] **E3 Overview** — In VIEW use **FIT** to frame road and yard with labels, then **FOCUS** for a clean view. Restore panels. On foot select the road and cycle **Ctrl+F2** through all four WORLD modes. Pause at each and restore the initial mode.
 
 ## Rotate three variations per session
 
@@ -77,7 +77,7 @@ Use fresh colours for new shapes. If space runs out, switch to viewing existing 
 | V7 | In VIEW click a legend swatch, inspect the world, then restore it. | Hidden tag with map still populated and matching world change |
 | V8 | On foot tap Mouse3 aimed at a stick. Select the next with Num9 if available. | STAKE ID and world highlight moving together |
 | V9 | Shift-drag from empty map around points in VIEW. Ctrl+click one to remove it. | Box, rings and count dropping by one |
-| V10 | On foot frame a line partly buried by a hill. Toggle Ctrl+Shift+O and restore it. | Same line occluded and visible |
+| V10 | On foot frame a line partly buried by a hill. Toggle Ctrl+Shift+F3 and restore it. | Same line occluded and visible |
 | V11 | On a sloped pad select one corner then Ctrl+click its neighbour. Choose Level to first. | Matching MARK values on just that edge |
 
 ## Wrap and review

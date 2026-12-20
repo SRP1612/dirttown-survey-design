@@ -41,6 +41,9 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
                 if "=" in line and not line.startswith("#")]
         assert all(keys.count(item["name"]) == 1 for item in manifest["setting"]), settings
         assert "show hud = F8" in settings
+        for binding in ("show keys = Ctrl+End", "world detail = Ctrl+F2", "show in world = Ctrl+F3",
+                        "area survey = Ctrl+F4", "import design = Ctrl+Insert"):
+            assert binding in settings.splitlines(), binding
         return log
 
     check()

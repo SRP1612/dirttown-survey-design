@@ -17,7 +17,7 @@ Run without Mod Loader
    Installation checks the exact game and refuses any existing version.dll.
 4. Start the game. Look for "ready: frame 1, ground yes" and "S&D frame
    active" in survey_design.log beside dirttown.exe. At a site try Ctrl+M
-   for the map and Ctrl+K for the key card.
+   for the map and Ctrl+End for the key card.
 
 Old saves
 Test a copy first. Back up your save, old mod, mod_configs and any custom
