@@ -35,6 +35,9 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 struct PlantPoint { double x = 0, z = 0, y = 0; };       // one stick to plant (game metres)
+// Dirt Town accepts new Grade Sticks on its 2 cm grid, as a float. Existing
+// sticks can have a different base. S&D points retain their full precision.
+inline float NativeMark(double y) { return float(std::round(y / 0.02) * 0.02); }
 using GroundFn = std::function<bool(double x, double z, double* y)>;
 
 inline double Deg(double rad) { return rad * 180.0 / kPi; }
@@ -234,6 +237,18 @@ inline Placement Place(const PlantPoint* from, double tx, double tz, double ty, 
     if (!std::isfinite(p.y) && ground) { double g; if (ground(p.x, p.z, &g)) p.y = g; }
     double g = 0;
     if (ground && ground(p.x, p.z, &g) && std::isfinite(g)) { p.haveGround = true; p.ground = g; p.cutFill = g - p.y; }
+    return p;
+}
+
+// Keep the unrounded draft for snapping, lock geometry and pad construction.
+// Both ends of a new leg will be rounded, unless it extends a live stick.
+inline Placement NativeReadout(Placement p, const PlantPoint* from, bool fromDraft) {
+    p.y = NativeMark(p.y);
+    if (p.haveGround) p.cutFill = p.ground - p.y;
+    if (from && p.length > 1e-9) {
+        const double start = fromDraft ? NativeMark(from->y) : from->y;
+        p.grade = (p.y - start) / p.length * 100.0;
+    }
     return p;
 }
 

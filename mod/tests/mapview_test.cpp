@@ -1688,6 +1688,35 @@ static void StartPen(Rig& r, const char* button) {
 }
 // Gemini R2 #3: NEW ROAD's Lock buttons take what the preview showed, though the cursor is on the toolbar (off the
 // map, where no preview is computed) when one is clicked; with no preview seen yet they refuse instead of locking 0
+static void TestPenMark() {
+    for (bool project : {false, true}) for (int kind : {1, 2}) {
+        Rig r;
+        r.in.independent = project;
+        r.in.ground = [](float x, float, float* y) { *y = x < 10 ? 6.853f : 6.949f; return true; };
+        mapview::PenStart(r.st, kind);
+        auto& pen = r.st.pen;
+        pen.snap = false;
+        mapview::PenIn pi;
+        pi.cursor = pi.click = true; pi.cx = 5; pi.cz = 8;
+        mapview::PenUpdate(r.st, r.in, pi);
+        CHECK(pen.draft.size() == 1 && Near(pen.draft.front().y, 6.853));
+        pi.click = false; pi.cx = 15; pi.cz = kind == 1 ? 8 : 12;
+        mapview::PenUpdate(r.st, r.in, pi);
+        CHECK(pen.ok && Near(pen.place.y, 6.949));
+        if (kind == 1) {
+            CHECK(pen.haveSeen && Near(pen.seen.y, project ? 6.949 : 6.94));
+            CHECK(Near(pen.seen.grade, project ? .96 : .8, 1e-5));
+            CHECK(Near(pen.seen.cutFill, project ? 0 : .009));
+            CHECK(mapview::PenToggleLock(pen, 2, 1) && Near(pen.locks.elevM, project ? 6.95 : 6.94));
+        } else {
+            CHECK(pen.havePadTarget && Near(pen.padTarget, project ? 6.853 : 6.86));
+            const auto lines = mapview::PadSummary(pen, true, r.in);
+            CHECK(lines.size() == 3 && lines[1] == (project ? "H 6.85" : "H 6.86"));
+            CHECK(lines.size() == 3 && lines[2].find(project ? "0.10 m, fill up to 0.00" : "0.09 m, fill up to 0.01") != std::string::npos);
+            CHECK(pen.haveBuilt && pen.built.ok && Near(pen.built.pts[2].y, 6.853));
+        }
+    }
+}
 static void TestPenLocks() {
     {
     Rig r; StartPen(r, "New road##pen1");
@@ -3441,7 +3470,7 @@ int main() {
     TestDmNames(); TestDmRename(); TestDmSelectAll(); TestDmZoom(); TestDmHide(); TestDmWorldLock(); 
     TestUndoRedo();
     TestRampPreview();
-    TestIndependentPages(); TestIndependentOverlap(); TestIndependentSnaps(); TestPenPad(); TestNativeRoadPreview(); TestPenPendingLifecycle(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenLocks();
+    TestIndependentPages(); TestIndependentOverlap(); TestIndependentSnaps(); TestPenPad(); TestNativeRoadPreview(); TestPenPendingLifecycle(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenMark(); TestPenLocks();
     TestLoopRoad();
     TestMapWindow(); TestLegendFold(); TestStatusBar();
     TestDashClip(); TestShareSteps(); TestOpacity(); TestBankResizeAndSurveyPanel(); TestEditNoneAndCancel(); TestManualHeightDisplay(); TestKeysCardLayer(); TestSourceSelector(); TestKeybindsPanel();

@@ -2324,9 +2324,10 @@ inline std::vector<std::string> PadSummary(const Pen& pen, bool rect, const MapI
     if (pen.draft.empty() || !pen.haveBuilt || !pen.built.ok || pen.built.pts.size() < 3) return out;
     double mn = 1e300, mx = -1e300, cutMax = -1e300, fillMax = 1e300; bool anyG = false;
     for (auto& q : pen.built.pts) {
-        mn = std::min(mn, q.y); mx = std::max(mx, q.y);
+        const double y = in.independent ? q.y : dtools::NativeMark(q.y);
+        mn = std::min(mn, y); mx = std::max(mx, y);
         float g = 0;
-        if (in.ground && in.ground(float(q.x), float(q.z), &g)) { anyG = true; cutMax = std::max(cutMax, double(g) - q.y); fillMax = std::min(fillMax, double(g) - q.y); }
+        if (in.ground && in.ground(float(q.x), float(q.z), &g)) { anyG = true; cutMax = std::max(cutMax, double(g) - y); fillMax = std::min(fillMax, double(g) - y); }
     }
     char tx[200];
     const char* mode = dtools::PadModeName(dtools::PadMode(pen.padMode));
@@ -2497,6 +2498,8 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
                 sc.label = "insert on draft";
                 pen.cands.push_back(sc); pen.picked = 0;
                 pen.place = Place(nullptr, o.x, o.z, o.y, {}, c.ground);
+                pen.seen = NativeReadout(pen.place, nullptr, false);
+                pen.haveSeen = true; pen.seenDraft = pen.draft.size();
                 pen.why = RoadPointWhy(others, pen.draft, existing, minGap, o.x, o.z);
                 pen.ok = pen.why.empty();
                 if (pi.click) {
@@ -2523,12 +2526,14 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     pen.picked = int(sc - pen.cands.data());
     const Locks lk = rect ? Locks() : pen.locks;
     pen.place = Place(from, sc->x, sc->z, sc->y, lk, c.ground);
-    // Keep the raw point for locks and planting. The pad mode determines the actual corner elevation.
+    // Pad mode determines the corner elevation before the game rounds each stick.
     if (!road) {
         const PlantPoint cursor{pen.place.x, pen.place.z, pen.place.y};
         pen.padTarget = PadHeightAt(elev(pen.draft.empty() ? cursor : pen.draft.front()), cursor.x, cursor.z, &pen.havePadTarget);
+        if (!in.independent && pen.havePadTarget) pen.padTarget = NativeMark(pen.padTarget);
     }
-    pen.seen = pen.place; pen.haveSeen = true; pen.seenDraft = pen.draft.size();
+    pen.seen = road && !in.independent ? NativeReadout(pen.place, from, !pen.draft.empty()) : pen.place;
+    pen.haveSeen = true; pen.seenDraft = pen.draft.size();
     pen.ok = sc->valid; pen.why = sc->why;
     if (!SnapHolds(*sc, pen.place)) {                              // the locks pulled the point off its snap: no join is claimed, judge it as a free point
         SnapCtx fc = c; fc.enabled = false; fc.grid = 0;
@@ -6268,7 +6273,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 if (std::isfinite(sc.angleDeg)) { snprintf(tx, sizeof tx, "meets at %.0f deg", sc.angleDeg); lines.push_back({tx, kInk}); }
                 if (!pen.ok) lines.push_back({"REFUSED: " + (pen.why.empty() ? std::string("cannot go there") : pen.why), bad});
-                const dtools::Placement& pl = pen.place;
+                const dtools::Placement& pl = road ? pen.seen : pen.place;
                 if (!road) {
                     if (!rect && pl.haveFrom) {
                         snprintf(tx, sizeof tx, "L %.2f m  B %03.0f deg", pl.length, pl.bearing);

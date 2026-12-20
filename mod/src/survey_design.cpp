@@ -1978,7 +1978,7 @@ static int StickCount(int area) {                          // one read of the ar
 static PlantResult PlantStick(int area, double x, double z, double y, Was& added) {
     if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(y) || std::fabs(x) >= 1e5 || std::fabs(z) >= 1e5 || std::fabs(y) >= 1e4) return PlantResult::Refused;
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPlant;
-    op.x = float(x); op.z = float(z); op.y = float(std::round(y / 0.02) * 0.02);
+    op.x = float(x); op.z = float(z); op.y = dtools::NativeMark(y);
     return PlantRecord(op, added);
 }
 static bool AddStick(int area, double x, double z, double y, bool sayIt = true) {
@@ -1990,7 +1990,7 @@ static bool AddStick(int area, double x, double z, double y, bool sayIt = true) 
     if (result == PlantResult::Untracked) { WarnUntracked("Add", area); return false; }
     PushUndoV({w}, "Add");
     g_pickArea = area; g_pickId = w.old.id;
-    if (sayIt) Say("%s stick added at E %.2f N %.2f, %.2f", stake::kStickCol[area], x + g_e0, -z + g_n0, std::round(y / 0.02) * 0.02);
+    if (sayIt) Say("%s stick added at E %.2f N %.2f, %.2f", stake::kStickCol[area], x + g_e0, -z + g_n0, dtools::NativeMark(y));
     return true;
 }
 // Removes a stick (area, index in the game's list: P::idx, not n) through the game; undo plants it back at its place and height
@@ -2158,7 +2158,7 @@ static void PlaceCurveSticks(size_t fi) {
         for (auto& q : all) if (std::hypot(q.x - r.p.x, q.z - r.p.z) < 0.55) close = true;
         if (close) { skipped++; continue; }
         gfn::StickOp op; op.area = uint8_t(t); op.kind = gfn::kPlant;
-        op.x = float(r.p.x); op.z = float(r.p.z); op.y = float(std::round(r.p.y / 0.02) * 0.02);
+        op.x = float(r.p.x); op.z = float(r.p.z); op.y = dtools::NativeMark(r.p.y);
         Was w{};
         const auto result = PlantRecord(op, w);
         if (result == PlantResult::Refused) { skipped++; continue; }

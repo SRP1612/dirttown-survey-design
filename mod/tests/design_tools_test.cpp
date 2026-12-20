@@ -79,6 +79,15 @@ static void TestColour() {
 }
 
 static void TestPlacement() {
+    {
+        PlantPoint prev{0, 0, 6.853};
+        const auto raw = Place(&prev, 10, 0, 6.949, Locks(), Ground);
+        const auto draft = NativeReadout(raw, &prev, true), extending = NativeReadout(raw, &prev, false);
+        CHECK(Near(raw.y, 6.949) && Near(draft.y, 6.94) && Near(draft.cutFill, raw.ground - 6.94));
+        CHECK(Near(draft.grade, .8, 1e-5) && Near(extending.grade, .87, 1e-5));
+        CHECK(Near(NativeMark(-6.853), -6.86) && Near(NativeMark(-6.949), -6.94));
+        CHECK(!NativeReadout(Place(nullptr, 1, 1, 4.017, {}), nullptr, false).haveFrom);
+    }
     PlantPoint from{0, 0, 10};
     Placement p = Place(&from, 30, -40, 12, Locks(), Ground);            // 3-4-5: 50 m north-east
     CHECK(Near(p.length, 50) && Near(p.grade, 4) && Near(p.bearing, Deg(std::atan2(30, 40))));
