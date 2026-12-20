@@ -49,25 +49,34 @@ class PlayerReference(unittest.TestCase):
             self.assertEqual(report.count("fail"), 2, report.sections)
 
 
-class InstallerArchives(unittest.TestCase):
+class EditionArchives(unittest.TestCase):
+    def test_release_rejects_scripts_and_nested_archives(self):
+        import release_archives as archives
+
+        for edition in ("standalone", "complete", "plugin", "tools"):
+            for name in ("Install.CMD", "Disable.bat", "Setup.ps1", "more.zip"):
+                with self.subTest(edition=edition, name=name), self.assertRaisesRegex(ValueError, "file type"):
+                    archives.check_contents(["folder/" + name], edition)
+
     def test_wrong_payload_or_extra_files_block_release(self):
         import release_archives as archives
 
-        def installer(out, version, compression):
+        def writer(out, version, compression):
             with ZipFile(out, "w", compression=compression) as z:
-                z.writestr("installer/SurveyDesign.bin", version.encode() + b"\0")
-                z.writestr("installer/GUIDE.pdf", b"guide")
+                z.writestr("SurveyDesign-Standalone-test/version.dll", version.encode() + b"\0")
+                z.writestr("SurveyDesign-Standalone-test/GUIDE.pdf", b"guide")
+                z.writestr("SurveyDesign-Standalone-test/README.txt", b"readme")
 
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(archives.INSTALLERS, {"standalone": installer}):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(archives.EDITIONS, {"standalone": writer}):
             path = Path(tmp) / "standalone.zip"
-            installer(path, "1.0.0.0", 0)
-            archives.check_installer(path, "standalone", "1.0.0.0")
+            writer(path, "1.0.0.0", 0)
+            archives.check_edition(path, "standalone", "1.0.0.0")
             with self.assertRaisesRegex(ValueError, "stale or modified"):
-                archives.check_installer(path, "standalone", "1.0.0.1")
+                archives.check_edition(path, "standalone", "1.0.0.1")
             with ZipFile(path, "a") as z:
                 z.writestr("version.dll", b"loose")
-            with self.assertRaisesRegex(ValueError, "unexpected installer layout"):
-                archives.check_installer(path, "standalone", "1.0.0.0")
+            with self.assertRaisesRegex(ValueError, "single versioned folder"):
+                archives.check_edition(path, "standalone", "1.0.0.0")
 
 
 class ReviewExceptions(unittest.TestCase):

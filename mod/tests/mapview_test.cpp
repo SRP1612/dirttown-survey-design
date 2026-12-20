@@ -3192,14 +3192,15 @@ static void TestManualHeightDisplay() {
 
 static void TestKeysCardLayer() {
     Rig r;
-    r.st.full = true;
+    r.st.winSet = map_window::Rect{120,120,1200,780};
     r.Frame(2);
     auto* map = ImGui::FindWindowByName("##survey_design_map");
+    auto& io = ImGui::GetIO();
     auto frame = [&](bool show) {
         ImGui::NewFrame();
         mapview::Draw(r.st, r.in, &r.open);
         if (show) {
-            if (mapview::BeginKeysCard(ImVec2(300,72),520)) ImGui::TextUnformatted("KEYS");
+            if (mapview::BeginKeysCard(ImVec2(300,400),520)) ImGui::TextUnformatted("KEYS");
             ImGui::End();
         }
         ImGui::Render();
@@ -3207,12 +3208,28 @@ static void TestKeysCardLayer() {
     // Open, refocus the map, hide and reopen. Check actual renderer order,
     // not just the boolean for the shortcut.
     for (int i = 0; i < 2; ++i) {
+        mapview::ToggleFull(r.st);
+        frame(false); frame(false);
+        CHECK((map->Size.x == io.DisplaySize.x) == (i == 0));
         frame(true); frame(true);
         ImGui::FocusWindow(map);
         frame(true);
         auto* card = ImGui::FindWindowByName("##survey_design_keys");
         CHECK(card && !card->Hidden && card->Pos.x == 300 && card->Size.x == 520);
         CHECK(card && (card->Flags & ImGuiWindowFlags_NoMouseInputs) && GImGui->NavWindow == map);
+        // Start the pan inside both windows. The card must let the map
+        // receive the entire gesture, even when the map regains focus.
+        if (card) {
+            const auto x = card->Pos.x + card->Size.x * .75f;
+            const auto y = card->Pos.y + card->Size.y * .5f;
+            const auto before = r.st.cx;
+            io.AddMousePosEvent(x,y); frame(true);
+            CHECK(GImGui->HoveredWindow == map);
+            io.AddMouseButtonEvent(2,true); frame(true);
+            io.AddMousePosEvent(x+40,y); frame(true);
+            io.AddMouseButtonEvent(2,false); frame(true);
+            CHECK(r.st.cx < before && card->Active && GImGui->NavWindow == map);
+        }
         int mapIndex = -1, cardIndex = -1, j = 0;
         for (auto* list : ImGui::GetDrawData()->CmdLists) {
             if (list == map->DrawList) mapIndex = j;
@@ -3451,6 +3468,35 @@ static void TestKeybindsPanel() {
     CHECK(editButton("Clear##binding") && r.st.keyEditor.draft.Text() == "none");
     CHECK(editButton("Cancel##binding") && r.st.keyEditor.setting.empty());
     CHECK(!r.Count(MapEvent::Rebind));
+    controller::Bindings controllers;
+    r.in.controllers = &controllers;
+    r.in.deviceCount = 2;
+    mapview::EditBinding(edit,r.in,"follow curves");
+    r.Frame(2);
+    CHECK(editButton("Joystick / controller##device") && edit.gamepad && edit.Capturing());
+    const controller::Button joy{"00112233445566778899AABBCCDDEEFF",4};
+    r.in.buttonPress = joy;
+    r.Frame();
+    r.in.buttonPress = {};
+    r.in.buttonHeld = true;
+    r.Frame();
+    CHECK(edit.input == Editor::Releasing && edit.button == joy && edit.draft.Text()=="Ctrl+T");
+    r.in.buttonHeld = false;
+    r.Frame(2);
+    CHECK(!edit.Capturing() && editButton("Save##controller"));
+    CHECK(r.Count(MapEvent::BindController)==1 && r.log.back().name=="follow curves" && r.log.back().value==joy.Encode());
+    CHECK(!r.Count(MapEvent::Rebind));
+    r.Clear();
+    CHECK(controllers.Assign("follow curves",joy.Encode()).empty());
+    mapview::EditBinding(edit,r.in,"follow curves",true);
+    r.in.bindingStroke.cancel = true;
+    r.Frame();
+    r.in.bindingStroke = {};
+    CHECK(!edit.Capturing() && edit.button == joy);
+    CHECK(editButton("Clear##controller") && edit.button.device.empty());
+    CHECK(editButton("Save##controller") && r.Count(MapEvent::BindController)==1 && r.log.back().value.empty());
+    CHECK(editButton("Cancel##controller") && edit.setting.empty());
+    r.in.controllers = nullptr;
     r.Frame(2);
     CHECK(r.Button("Close##keys") && !r.st.keysOpen);
 

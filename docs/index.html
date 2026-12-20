@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Survey and Design for Dirt Town · 1.0.0.0</title>
+<title>Survey and Design for Dirt Town · 1.0.0.1</title>
 <meta name="description" content="Plan a haul road in Dirt Town without moving your game stakes. Fit a fork, join a yard and check cut and fill on the contour map.">
 <link rel="canonical" href="https://srp1612.github.io/dirttown-survey-design/">
 <meta property="og:type" content="website">
@@ -141,7 +141,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <header class="hero band">
   <div class="wrap">
     <div>
-      <div class="eyebrow">Dirt Town &nbsp; / &nbsp; 1.0.0.0</div>
+      <div class="eyebrow">Dirt Town &nbsp; / &nbsp; 1.0.0.1</div>
       <h1>Survey and Design</h1>
       <p class="tag">Draw the haul road before you cut into the hill.</p>
       <p class="lede">Plan the climb on a contour map. See where to cut from the cab and measure how much dirt is left after each pass.</p>
@@ -175,7 +175,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 
 <section class="facts band" aria-label="At a glance">
   <div class="wrap">
-    <div><b>Survey and Design 1.0.0.0</b><span><a href="https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.0.0.0">Download on GitHub</a> · <a href="#upgrade">Upgrading from 0.9.3.3?</a></span></div>
+    <div><b>Survey and Design 1.0.0.1</b><span><a href="https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.0.0.1">Download on GitHub</a> · <a href="#upgrade">Upgrading from 0.9.3.3?</a></span></div>
     <div><b>Choose your install</b><span><a href="#install">Standalone or Complete?</a></span></div>
     <div><b>Dirt Town 0.2.0</b><span>Public build 8bc760ee0dcf</span></div>
     <div><b>Experimental tools</b><span><a href="#testing">Experimental features and build notes</a></span></div>
@@ -440,7 +440,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <div class="num">Illustrated guide</div>
       <h2>Plan your first site</h2>
       <p><a href="GUIDE.html#2-quick-start-your-first-level-pad-in-5-minutes">Level a pad</a>, then <a href="GUIDE.html#draw-a-road-and-control-its-grade">draw a road</a> to reach it. Use the <a href="GUIDE.html#road-profile">road profile</a> to spot steep sections before you dig.</p>
-      <p>For offline help, find <b>GUIDE.pdf</b> and <b>KEYS.txt</b> beside Install.cmd in Standalone or Complete. The regular plugin stores them under <code>mods/survey_design/docs/</code>.</p>
+      <p>For offline help, find <b>GUIDE.pdf</b> and <b>KEYS.txt</b> beside README.txt in Standalone or Complete. The regular plugin stores them under <code>mods/survey_design/docs/</code>.</p>
     </div>
   </div>
 </section>
@@ -486,10 +486,12 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     <p>Choose <a href="GUIDE.html#sd-complete"><strong>Complete</strong></a> if another mod requires Dirt Town Mod Loader. It includes a fork of veilednet’s Mod Loader 4.0.6 for compatible plugins. F10 is unavailable. Use the station for deliveries.</p>
     <p>Both require Dirt Town 0.2.0 public build <strong>8bc760ee0dcf</strong> (Steam 27535554). Neither needs a separate loader or S&amp;D plugin.</p>
     <div class="steps">
-      <div><h3>Back up</h3><p>Close the game. <a href="#upgrade">Back up your save and mod files</a>. Run the old Standalone or Complete edition’s <code>Disable.cmd</code> first. If switching from a separate loader, move its <code>version.dll</code> and S&amp;D plugin outside the game folder.</p></div>
-      <div><h3>Install one edition</h3><p>Extract beside <code>dirttown.exe</code>. Open the new subfolder and run <code>Install.cmd</code>. Keep it for removal. Both editions use <code>version.dll</code>.</p></div>
+      <div><h3>Back up</h3><p>Close the game. <a href="#upgrade">Back up your save and mod files</a>. If <code>version.dll</code> already exists, follow the update steps in the ZIP's README.txt. Never overwrite it.</p></div>
+      <div><h3>Install one edition</h3><p>Extract to Downloads. In Steam, right-click Dirt Town &gt; Manage &gt; Browse local files. Copy only <code>version.dll</code> beside <code>dirttown.exe</code>. S&amp;D creates its folders automatically.</p></div>
       <div><h3>Check the map</h3><p>Load a new solo site. Press <kbd>Ctrl+M</kbd> for the map, <kbd>F1</kbd> for map controls or <kbd>Ctrl+End</kbd> for your keys.</p></div>
     </div>
+    <p><strong>New in 1.0.0.1.</strong> Open <kbd>Ctrl+M</kbd> &gt; Keys F1 &gt; Change keys to add an experimental <a href="GUIDE.html#joysticks-and-controllers">joystick or controller button</a> alongside your keyboard shortcut. Use a spare button because Dirt Town can respond too.</p>
+    <p>Older ZIP with a scripted installer? Follow the instructions included with that build.</p>
     <p><a href="GUIDE.html#regular-plugin">Plugin-only ZIP</a> requires a loader with native plugin support on this build. Stock 4.0.6 skips native plugins. Check the edition and build on each released file.</p>
     <div class="btns">
       <a class="btn main" href="https://www.nexusmods.com/dirttown/mods/397">Released files on Nexus Mods</a>

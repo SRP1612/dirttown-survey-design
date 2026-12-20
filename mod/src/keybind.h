@@ -1,4 +1,5 @@
 #pragma once
+#include "controller.h"
 #include <algorithm>
 #include <cctype>
 #include <string>
@@ -133,6 +134,8 @@ struct Editor {
     Input input = Ready;
     bool Capturing() const { return input == Listening || input == Releasing; }
     std::string setting, original, error;
+    bool gamepad = false;
+    controller::Button button;
     Choice draft;
     const Group* group = groups;
     void Select(const Choice& choice) {

@@ -5,7 +5,6 @@ import re
 import tomllib
 from zipfile import ZipFile, ZIP_DEFLATED
 
-PUBLIC = "9f02cd8c62056b51927afb3ed1f094f2ffa8d0e5589c74083d604a2231cc906c"
 HERE = Path(__file__).resolve().parent
 MOD = HERE.parent
 ROOT = MOD.parent
@@ -19,7 +18,7 @@ def text_copy(path):
 
 
 def write_plugin(archive):
-    """One S&D payload for plugin-only and Complete downloads."""
+    """Build the separate Mod Loader plugin."""
     plugin = MOD / "build/survey_design.dll"
     inputs = [MOD / "mod.toml", MOD / "build.bat", *MOD.joinpath("src").glob("*.*")]
     if not plugin.is_file() or any(p.stat().st_mtime > plugin.stat().st_mtime for p in inputs):
@@ -46,20 +45,24 @@ def write_docs(z, docs):
 def write_standalone(archive, version, compression=ZIP_DEFLATED):
     standalone = MOD / "build/standalone/version.dll"
     inputs = [MOD / "mod.toml", MOD / "build.bat", *MOD.joinpath("src").glob("*.*"), *HERE.glob("*.cpp"),
-              *HERE.glob("*.h"), HERE / "events.asm", HERE / "settings.py", HERE / "version.def"]
+              *HERE.glob("*.h"), HERE / "events.asm", HERE / "settings.py", HERE / "version.def", HERE / "version.rc"]
     if not standalone.is_file() or any(p.stat().st_mtime > standalone.stat().st_mtime for p in inputs):
         raise SystemExit("Missing or stale version.dll. Rebuild standalone before packaging.")
-    install = HERE.joinpath("Setup.cmd").read_text(encoding="ascii")
-    digest = hashlib.sha256(standalone.read_bytes()).hexdigest()
-    install = install.replace("@DLL_SHA256@", digest)
-    install = install.replace("@EXE_SHA256@", PUBLIC).replace("\n", "\r\n")
-    folder = f"SurveyDesign-Standalone-{version}-{digest[:8]}/"
     with ZipFile(archive, "w", compression=compression) as z:
-        z.write(standalone, folder + "SurveyDesign.bin")
-        z.write(HERE / "INSTALL.txt", folder + "INSTALL.txt")
-        for script in ("Install.cmd", "Disable.cmd"):
-            z.writestr(folder + script, install)
-        write_docs(z, folder)
+        write_edition(z, standalone, "Standalone", version)
+
+
+def write_edition(z, dll, edition, version):
+    """Keep extraction separate from the player's active version.dll."""
+    data = dll.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    folder = f"SurveyDesign-{edition}-{version}-{digest[:8]}/"
+    z.writestr(folder + "version.dll", data)
+    readme = (MOD / edition.lower() / "README.txt").read_text("utf-8")
+    readme = readme.rstrip() + f"\n\nS&D {version} | version.dll SHA-256\n{digest}\n"
+    z.writestr(folder + "README.txt", readme.replace("\n", "\r\n"))
+    write_docs(z, folder)
+    return folder
 
 
 def package():

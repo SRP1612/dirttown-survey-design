@@ -52,7 +52,10 @@ def tasks(plan, mode, feature):
     errors = []
     all_items, chosen = gate.selected_tests(plan.version, errors)
     rows = [(k, all_items[k][3]) for k in chosen if k in all_items]
+    player_retests = set()
     if mode == "retest":
+        player_retests = {f["id"] for f in plan.findings
+                          if re.search(r"\bretest MAN-", f.get("reason", ""), re.I)}
         rows = [(f["id"], f"{f['steps']} Expected: {f['expected']} Previous: {f['actual']} "
                           f"Evidence: {f['evidence']} Fix: {f.get('fix') or 'pending'}")
                 for f in plan.findings if f.get("status") != "verified"]
@@ -62,8 +65,10 @@ def tasks(plan, mode, feature):
         raise ValueError("No matching checks or outstanding findings. Add release tests or log the finding first.")
     auto, manual = [], []
     for key, task in rows:
-        player = key.startswith("MAN-") or re.search(
-            r"\b(vehicle|drive|driving|blade|dozer|machine|host|guest|multiplayer|save|reload|import|install)\b", task, re.I)
+        # Calibration and excavator findings often name only the model.
+        # A retest can also point back to a player-only acceptance case.
+        player = key in player_retests or key.startswith(("MAN-", "CAL-", "EXC-")) or re.search(
+            r"\b(vehicle|drive|driving|blade|dozer|excavator|machine|host|guest|multiplayer|save|reload|import|install)\b", task, re.I)
         (manual if player else auto).append(f"{key} — {task}")
     return auto, manual, [msg for _, msg in errors]
 

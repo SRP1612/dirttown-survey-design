@@ -1,6 +1,6 @@
 # Survey and Design — Guide
 
-> **Survey and Design** (version `1.0.0.0`) requires Dirt Town `0.2.0` public build `8bc760ee0dcf` (Steam 27535554). Some pictures show older controls. Check **Map > Keys F1 > Change keys** for your bindings.
+> **Survey and Design** (version `1.0.0.1`) requires Dirt Town `0.2.0` public build `8bc760ee0dcf` (Steam 27535554). Some pictures show older controls. Check **Map > Keys F1 > Change keys** for your bindings.
 
 [Standalone or Complete?](#what-you-need) · [Install](#install-steps) · [Upgrade](#upgrade-from-0933) · [Recovery](#recover-a-project)
 
@@ -82,23 +82,25 @@ The [regular plugin](#regular-plugin) needs a loader that supports native plugin
 
 ### Install steps
 
-**Close the game.** Back up your save and [check the upgrade steps](#upgrade-from-0933) if you already use the mod. In Steam, right-click **Dirt Town** > **Manage** > **Browse local files**. The folder containing `dirttown.exe` is your `<game folder>`. Both installers use `version.dll`. For Standalone or Complete, run the old edition’s `Disable.cmd` before updating or switching. If you used a separate loader, move its `version.dll` and the old S&D plugin ZIP or folder outside the game folder first. Keep them for rollback.
+**Updating from 1.0.0.0?** Standalone and Complete now use a manual DLL copy. Keep your settings and survey folders. You can skip the older installer scripts. The plugin ZIP still goes in `mods` with a compatible loader.
+
+**Close the game.** Back up your save and [check the upgrade steps](#upgrade-from-0933) if you already use the mod. In Steam, right-click **Dirt Town** > **Manage** > **Browse local files**. The folder containing `dirttown.exe` is your `<game folder>`.
+
+**Standalone and Complete use the same filename.** If `version.dll` already exists, stop. Check **Properties > Details > Product name**. Move a known previous S&D DLL outside the game folder for rollback. If you cannot identify it, leave it in place and check the original download. Follow the previous loader's removal steps before switching, and move any old S&D plugin ZIP or folder out of `mods`. Keep your settings and surveys.
 
 #### S&D Complete
 
-1. Check that no old `version.dll` or S&D plugin is active. Leave the settings and survey data in place.
-2. Extract the Complete ZIP into `<game folder>`. Open the new `SurveyDesign-Complete-…` folder beside `dirttown.exe` and run `Install.cmd`. It checks the public build and stops if it finds an existing `version.dll` or active S&D plugin.
-3. Keep the new subfolder for updates. Launch the game and check `mods\modloader.log` for `starting built-in survey_design` and `ready: frame 1, ground yes`. Load a site and press **Ctrl+M**. Leave the separate S&D plugin out of `mods`.
+1. Extract the Complete ZIP to Downloads. Copy only `version.dll` from the extracted folder beside `dirttown.exe`. Never overwrite an existing file.
+2. Load a site and press **Ctrl+M**. Complete creates the folders it needs. Check `mods\modloader.log` for `starting built-in survey_design` and `ready: frame 1, ground yes`.
 
-**Updates and removal.** With the game closed, run `Disable.cmd` in the original Complete subfolder to remove that build of S&D and its loader together. Install the new Complete build or restore your previous loader and the regular plugin. For full loader removal, follow the cleanup steps in `INSTALL.txt` before disabling.
+**Updates and removal.** For full loader removal, first follow the cleanup steps in `README.txt`. Close the game and move Complete's `version.dll` out of the game folder. This removes S&D and its loader together. Other plugins need a compatible loader.
 
 #### Standalone
 
-1. Extract the standalone ZIP into `<game folder>`. Keep the extracted subfolder beside `dirttown.exe`, outside `mods`.
-2. Open that subfolder and run `Install.cmd`. It checks the game build and refuses to replace an existing `version.dll`. Keep the subfolder for updates and removal.
-3. Launch the game and look for `S&D frame active` in `survey_design.log` beside `dirttown.exe`. Load a site and try **Ctrl+M** for the map and **Ctrl+End** for your keys.
+1. Extract the Standalone ZIP to Downloads. Copy only `version.dll` from the extracted folder beside `dirttown.exe`. Never overwrite an existing file.
+2. Load a site and press **Ctrl+M**. S&D creates its folders automatically. Check `survey_design.log` beside `dirttown.exe` for `S&D frame active`.
 
-**Before updating standalone or switching to Mod Loader**, close the game and run `Disable.cmd` in the original standalone subfolder. Your settings and survey data stay in place.
+**Updates and removal.** Close the game and move Standalone's `version.dll` out of the game folder. Your settings and survey data stay in place.
 
 #### Regular plugin
 
@@ -108,7 +110,7 @@ The [regular plugin](#regular-plugin) needs a loader that supports native plugin
 
 **Updating from 0.8.0 or earlier?** Extract over the existing folder so first launch can move your files. For later versions, replace the old ZIP or update the extracted folder.
 
-**Offline help.** Standalone and Complete put `GUIDE.pdf` and `KEYS.txt` beside `Install.cmd`. The regular plugin keeps both in `mods\survey_design\docs\` inside its ZIP.
+**Offline help.** Standalone and Complete put `GUIDE.pdf` and `KEYS.txt` beside `README.txt`. The regular plugin keeps both in `mods\survey_design\docs\` inside its ZIP.
 
 ### Choose a design source
 
@@ -1265,6 +1267,8 @@ Pairs within 0.5 m of another stick can be skipped. A game pad can extend past i
 2. Stop and confirm **GAME HOLD OFF** on the slip. For a dozer, put the blade midpoint over the chosen surface. For an excavator, [check the bucket type](#excavator-buckets). Press **Ctrl+T** or click **Tracking** once. Check the slip for the mode your machine supports.
 3. While armed, press **Ctrl+T** again to disarm. Confirm **OFF** before repositioning, pausing or leaving the seat. Manual blade input, float, game Hold Grade or a prolonged stall can end tracking. After a pause, check the slip before rearming.
 
+To select a nearby point and toggle tracking from the cab, [bind two joystick or controller buttons](#joysticks-and-controllers). Check which road you selected on the slip before arming.
+
 | Slip reading | What to check |
 |---|---|
 | **READY** | Armed and waiting for machine updates. On an excavator, check the limiter and clearance rows below. |
@@ -1571,9 +1575,9 @@ Open the map (**Ctrl+M** by default), press **F1** and select **Change keys**. P
 
 **Press a key** starts listening again. **Esc** stops listening and keeps the previous choice. While listening, S&D pauses its shortcuts and keeps normal key presses and Mouse3-5 clicks out of the game until you release them. Switching windows stops listening. Controls that read the keyboard directly may still react. Use **Pick from list** to avoid pressing a key.
 
-**Default** restores the selected action's original binding. **Clear** turns it off. Choose **Save** to apply either change or **Cancel** to discard it. The editor keeps a shortcut assigned to the map so you can reopen it. Map gestures and the controls used while typing a height stay fixed.
+For keyboard and mouse shortcuts, **Default** restores the original shortcut and **Clear** removes it. Choose **Save** to apply either change or **Cancel** to discard it. The editor keeps a shortcut assigned to the map so you can reopen it. Map gestures and the controls used while typing a height stay fixed.
 
-The editor checks for conflicts within S&D. Check Dirt Town and other mods separately. Saving sets one shortcut per action and replaces any alternatives for that action. To use several, edit the INI directly, for example `show map = Ctrl+M or Alt+M`. Numpad keys need **Num Lock on**.
+The editor checks for conflicts within S&D. Check Dirt Town and other mods separately. Saving a keyboard or mouse shortcut replaces the keyboard and mouse alternatives for that action. To use several, edit the INI directly, for example `show map = Ctrl+M or Alt+M`. Numpad keys need **Num Lock on**.
 
 **Ctrl+End** shows the card for the active source by default. On an older setup, check [which shortcuts moved](#upgrade-from-0933) before using the card or starting tracking.
 
@@ -1584,6 +1588,16 @@ Under **RADIAL ON FOOT**, check the bindings for the [on-foot radial menu](#on-f
 Under **EDIT POINTS** or **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both work with the map open or closed.
 
 **Upgrading from 0.9.0?** The one-time undo migration changes **Numpad 0** to **Ctrl+Z**. You can reassign undo after the first run.
+
+#### Joysticks and controllers
+
+**Experimental in 1.0.0.1.** Each action in **Change keys** can have one extra button. Your keyboard and mouse shortcuts keep working. Set this up while parked and use spare buttons. Dirt Town and other mods can still respond while you record or use a button.
+
+1. Open **Ctrl+M > Keys F1 > Change keys**. Pick **follow curves** for S&D contour tracking.
+2. Choose **Joystick / controller**, then press and release the button. Check the device and button under **New** and choose **Save**. To remove it later, choose **Clear** and **Save** in the controller view.
+3. Repeat for **nearest stake** if you want to select the closest point from the cab. Stow Grade Sticks, choose **S&D points** in solo play and check the selected road on the slip. With game Hold Grade off and the blade over the design, tap the tracking button once to arm and again to disarm. The blade can move immediately.
+
+S&D reads Windows DirectInput buttons and the four main directions of a D-pad or hat. Analogue axes, including triggers exposed only as axes, cannot be assigned. Two sticks can use the same button number for different actions. If Windows identifies a reconnected device as a new one, record its buttons again. A button already assigned to another S&D action must be cleared there first. If you reconnect a device or return to the game with a button held, release it before pressing again. All editions save assignments in `mod_configs\survey_design\controllers.ini`.
 
 #### Views and survey
 
@@ -1740,7 +1754,7 @@ straight part, as the slip says.
 
 **After a game update.** Check your edition’s log and [the required build](#what-you-need). Standalone stays off on unsupported builds. Mod Loader can skip native plugins entirely. Live stakes, multiplayer permissions and S&D tracking depend on the game build.
 
-**Uninstalling.** For Complete, follow [updates and removal](#sd-complete). For standalone, close the game and run `Disable.cmd` in its original folder. For the regular plugin, close the game and remove the mod ZIP or extracted `mods\survey_design\` folder. Keep your INI and output folder with your saves. Independent layouts and baked project strips live there. Wooden stakes and baked game pads stay in the game save.
+**Uninstalling.** For Complete, follow [updates and removal](#sd-complete). For standalone, close the game and move Standalone's `version.dll` out of the game folder. For the regular plugin, close the game and remove the mod ZIP or extracted `mods\survey_design\` folder. Keep your INI and output folder with your saves. Independent layouts and baked project strips live there. Wooden stakes and baked game pads stay in the game save.
 
 ---
 

@@ -317,6 +317,19 @@ int main() {
     assert(!pause.blocked && !Following(GetTickCount64()));
     drive(m);
     assert(!liftOut && !tiltOut && active.load()->updates==1);
+    // MAN-PAUSE-1. A quick menu visit can resume simulation before the
+    // next rendered frame. Neither the tick nor the frame may rearm it.
+    arm();
+    drive(m);
+    pause.Tick();
+    pause.Frame(1040,true,true);
+    assert(pause.blocked && active.load()->stopped==Stop::Pause);
+    pause.Tick();
+    drive(m);
+    assert(!liftOut && !tiltOut);
+    pause.Frame(1056,false,true);
+    drive(m);
+    assert(!pause.blocked && !liftOut && !tiltOut && active.load()->updates==1);
     // A fresh manual arm works. One long F8 stall cannot consume the pause
     // interval, but continuously rendering with zero steps must release.
     arm();
@@ -530,14 +543,21 @@ int main() {
     edge=banked;
     // Reproduce the last Flower Hill release: one tip on grade and
     // the other 22.2 cm below, with all three samples over the road.
-    limiter=Limiter::Hard;
-    bucket=std::make_shared<Session>(project,Driver::Script,GetTickCount64(),Mode::Elevation,4.f,Boom::Lift,"reach","tilt");
-    active.store(bucket);
-    edge.x=100;edge.y=9.889;edge.dy=-.0555f;edge.dz=float(std::sqrt(1-edge.dy*edge.dy));
-    waitFor(Bucket::Ready,kSettleSteps-1);
-    bucket->Tick(); Engaged(lua,0); assert(flag);
-    Error(lua,9);assert(result>0 && result<.025 && std::abs(bucket->gapM+.222)<.001);
-    edge.y=9.5;waitFor(Bucket::Ready,kSettleSteps+1); // deep re-entry remains manual
+    for (auto mode:{Limiter::Soft,Limiter::Hard}) {
+        limiter=mode;
+        bucket=std::make_shared<Session>(project,Driver::Script,GetTickCount64(),Mode::Elevation,4.f,Boom::Lift,"reach","tilt");
+        active.store(bucket);
+        edge=banked;edge.x=100;edge.z=220;
+        waitFor(Bucket::Outside,kSettleSteps);
+        edge.z=200;edge.y=12;
+        waitFor(Bucket::Ready,2*kSettleSteps); // no powered descent on high return
+        edge.y=9.889;edge.dy=-.0555f;edge.dz=float(std::sqrt(1-edge.dy*edge.dy));
+        waitFor(Bucket::Ready,kSettleSteps-1);
+        bucket->Tick(); Engaged(lua,0); assert(flag);
+        Error(lua,9);assert(result>0 && result<.025 && std::abs(bucket->gapM+.222)<.001);
+        assert(!bucket->lowCentre && !strcmp(bucket->Status(),"TRACKING") && Following(GetTickCount64()));
+        edge.y=9.5;waitFor(Bucket::Ready,kSettleSteps+1); // deep re-entry remains manual
+    }
     edge.dy=0;edge.dz=1;edge.y=10.13;
     bucket->Tick(); Lever(lua,-1);assert(result>-.21 && result<-.18);
     for(auto mode:{Limiter::Hard,Limiter::Soft}) {

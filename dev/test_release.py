@@ -141,6 +141,20 @@ class Policy(unittest.TestCase):
             self.assertIn("Fix: a1", auto[0])
             self.assertEqual(len(auto + manual), 1)
 
+    def test_player_retests_by_model_family_and_manual_reference(self):
+        plan = policy.Plan("1.0.0.0", "0.9.3.3", "major", "0.9.3.3", [
+            dict(id=key, status="deferred", steps="Seat the PC900", expected="Fixed bucket",
+                 actual="Ready", evidence="E1", fix="abc123")
+            for key in ("CAL-FIXED-1", "EXC-RETURN-1")])
+        plan.findings.append(dict(id="KEYS-LAYER-1", status="deferred", steps="Check card",
+                                  reason="Retest MAN-KEYS-1 per checklist.", expected="Visible",
+                                  actual="Hidden", evidence="E2", fix="abc124"))
+        with patch.object(gate, "selected_tests", return_value=({}, [])):
+            auto, manual, _ = packet.tasks(plan, "retest", None)
+            self.assertEqual(auto, [])
+            self.assertEqual([line.split()[0] for line in manual],
+                             ["CAL-FIXED-1", "EXC-RETURN-1", "KEYS-LAYER-1"])
+
 
 class Publication(unittest.TestCase):
     def setUp(self):

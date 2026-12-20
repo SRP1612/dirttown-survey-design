@@ -54,8 +54,9 @@ if /i "%1"=="complete" (
 if /i "%1"=="standalone" (
   if not exist build\standalone mkdir build\standalone
   python -I standalone\settings.py || exit /b 1
+  rc /nologo /I build\standalone /fo build\standalone\version.res standalone\version.rc || exit /b 1
   ml64 /nologo /c /Fobuild\standalone\events.obj standalone\events.asm || exit /b 1
-  cl %FLAGS% /DSURVEY_STANDALONE /DSURVEY_COMMIT=\"%REV%\" /Ibuild\standalone /W3 /Fobuild\standalone\ src\survey_design.cpp standalone\runtime.cpp standalone\mod_config.cpp standalone\proxy.cpp /LD /Fe:build\standalone\version.dll build\standalone\events.obj build\imgui\imgui.obj build\imgui\imgui_draw.obj build\imgui\imgui_tables.obj build\imgui\imgui_widgets.obj /link /DEF:standalone\version.def user32.lib shell32.lib ole32.lib || exit /b 1
+  cl %FLAGS% /DSURVEY_STANDALONE /DSURVEY_COMMIT=\"%REV%\" /Ibuild\standalone /W3 /Fobuild\standalone\ src\survey_design.cpp standalone\runtime.cpp standalone\mod_config.cpp standalone\proxy.cpp /LD /Fe:build\standalone\version.dll build\standalone\version.res build\standalone\events.obj build\imgui\imgui.obj build\imgui\imgui_draw.obj build\imgui\imgui_tables.obj build\imgui\imgui_widgets.obj /link /DEF:standalone\version.def user32.lib shell32.lib ole32.lib || exit /b 1
   echo built build\standalone\version.dll
   exit /b 0
 )

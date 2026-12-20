@@ -592,11 +592,17 @@ def check_dist(rep: Report, version: str, dist: Path | None = None) -> None:
     for edition, p in paths.items():
         if not p.is_file():
             fail(items, f"{p.name} missing: run release.bat build")
-        elif edition in release_archives.INSTALLERS:
-            try:
-                release_archives.check_installer(p, edition, version)
-            except (SystemExit, ValueError, OSError, zipfile.BadZipFile) as e:
-                fail(items, f"{edition}: {e}")
+            continue
+        try:
+            if edition in release_archives.EDITIONS:
+                release_archives.check_edition(p, edition, version)
+            else:
+                with zipfile.ZipFile(p) as archive:
+                    release_archives.check_contents(archive.namelist(), edition)
+        except (SystemExit, ValueError, OSError, zipfile.BadZipFile) as e:
+            fail(items, f"{edition}: {e}")
+            if edition in ("plugin", "tools"):
+                return
     if not z.is_file():
         return
     with zipfile.ZipFile(z) as zf:

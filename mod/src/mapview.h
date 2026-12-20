@@ -292,6 +292,11 @@ struct MapInput {
     // optional live binding lookup (setting name -> current key string, e.g. "Ctrl+M" or "none"); null uses defaults
     std::function<std::string(const char* name)> keyName;
     keybind::Stroke bindingStroke;
+    const controller::Bindings* controllers = nullptr;
+    controller::Button buttonPress;
+    bool buttonHeld = false;
+    size_t deviceCount = 0;
+    std::function<std::string(const controller::Button&)> deviceName;
     std::function<std::string(const char*)> bindingValue; // INI text includes alternatives omitted by KeyName
     // Live global/tool states for the dedicated bottom toolbar (#36)
     bool worldOn = false;
@@ -336,7 +341,8 @@ struct MapEvent {
                 // DetachFork: refs = either linked point.
                 JoinFork, DetachFork,
                 // Pad transitions use the road tip in refs[0], the pad elementId and x for length (0 auto).
-                JoinPad, DetachPad, PadLength, SwitchSource, PlantProjectPad, PreviewGameBake, ConfirmGameBake };
+                JoinPad, DetachPad, PadLength, SwitchSource, PlantProjectPad, PreviewGameBake, ConfirmGameBake,
+                BindController };
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -2287,12 +2293,24 @@ inline const KeySpec* BindingSpec(const std::string& setting) {
         if (EditableKey(spec) && setting == spec.setting) return &spec;
     return nullptr;
 }
-inline void EditBinding(keybind::Editor& edit, const MapInput& in, const char* setting) {
+inline void EditBinding(keybind::Editor& edit, const MapInput& in, const char* setting, bool gamepad = false) {
     edit = {};
     edit.setting = setting;
     edit.original = in.bindingValue ? in.bindingValue(setting) : BoundKey(in, setting);
     edit.Select(keybind::Alternatives(edit.original).front());
+    edit.gamepad = gamepad;
+    if (in.controllers) edit.button = in.controllers->Get(setting);
     edit.input = in.typing ? keybind::Editor::Picker : keybind::Editor::Listening;
+}
+
+inline void RecordButton(keybind::Editor& edit, const MapInput& in) {
+    using Editor = keybind::Editor;
+    if (in.bindingStroke.cancel || ImGui::GetIO().AppFocusLost) edit.input = Editor::Ready;
+    else if (edit.input == Editor::Listening && !in.buttonPress.device.empty()) {
+        edit.button = in.buttonPress;
+        edit.input = Editor::Releasing;
+        edit.error.clear();
+    } else if (edit.input == Editor::Releasing && !in.buttonHeld) edit.input = Editor::Ready;
 }
 
 inline void RecordBinding(keybind::Editor& edit, const keybind::Stroke& stroke) {
@@ -2328,7 +2346,7 @@ inline void DrawBindingEditor(MapState& st, const MapInput& in) {
         for (const auto& spec : kKeySpecs) {
             if (!EditableKey(spec)) continue;
             const bool selected = edit.setting == spec.setting;
-            if (ImGui::Selectable(actionLabel(spec).c_str(), selected)) EditBinding(edit, in, spec.setting);
+            if (ImGui::Selectable(actionLabel(spec).c_str(), selected)) EditBinding(edit, in, spec.setting, edit.gamepad);
             if (selected) ImGui::SetItemDefaultFocus();
         }
         ImGui::EndCombo();
@@ -2339,6 +2357,55 @@ inline void DrawBindingEditor(MapState& st, const MapInput& in) {
     auto& c = edit.draft;
     const auto before = c.Text();
     float used = 0;
+    if (in.controllers) {
+        ImGui::BeginDisabled(in.typing || edit.input == Editor::Releasing);
+        if (Tool("Joystick / controller##device",edit.gamepad,width,&used)) {
+            edit.gamepad = true;
+            edit.input = Editor::Listening;
+            edit.error.clear();
+        }
+        ImGui::EndDisabled();
+    }
+    if (edit.gamepad && in.controllers) {
+        ImGui::BeginDisabled(edit.input == Editor::Releasing);
+        if (Tool("Keyboard / mouse##device",false,width,&used)) {
+            edit.gamepad = false;
+            edit.input = Editor::Ready;
+            edit.error.clear();
+        }
+        ImGui::EndDisabled();
+        if (edit.input == Editor::Listening)
+            Note(in.deviceCount ? "Press a button or a D-pad direction. Esc stops listening." :
+                                  "No controller detected. Connect one or press Esc to stop listening.");
+        else if (edit.input == Editor::Releasing) Note("Release the button to continue.");
+        else Note("Click Joystick / controller to listen again.");
+        Note("Choose a spare button. Dirt Town can still use it. Keyboard and mouse shortcuts stay active after saving.");
+        const auto current = in.controllers->Get(edit.setting);
+        auto describe = [&](const controller::Button& b) {
+            if (b.device.empty() || !in.deviceName) return b.Label();
+            return in.deviceName(b) + "  /  " + b.Label();
+        };
+        ImGui::TextWrapped("Current: %s     New: %s",describe(current).c_str(),describe(edit.button).c_str());
+        if (!edit.error.empty()) ImGui::TextWrapped("%s",edit.error.c_str());
+        used = 0;
+        ImGui::BeginDisabled(edit.input == Editor::Releasing);
+        ImGui::BeginDisabled(edit.Capturing() || current == edit.button);
+        if (Tool("Save##controller",true,width,&used)) {
+            MapEvent e{MapEvent::BindController};
+            e.name = edit.setting;
+            e.value = edit.button.Encode();
+            st.events.push_back(std::move(e));
+        }
+        ImGui::EndDisabled();
+        if (Tool("Clear##controller",false,width,&used)) {
+            edit.button = {};
+            edit.input = Editor::Ready;
+            edit.error.clear();
+        }
+        if (Tool("Cancel##controller",false,width,&used)) edit = {};
+        ImGui::EndDisabled();
+        return;
+    }
     ImGui::BeginDisabled(edit.input == Editor::Releasing);
     ImGui::BeginDisabled(in.typing);
     if (Tool(edit.input == Editor::Listening ? "Stop listening##record" : "Press a key##record",
@@ -3833,6 +3900,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (!st.keysOpen || st.focus || in.typing || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup) ||
                 !ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows))
                 st.keyEditor.input = keybind::Editor::Ready;
+            else if (st.keyEditor.gamepad) RecordButton(st.keyEditor,in);
             else RecordBinding(st.keyEditor, in.bindingStroke);
         }
         const bool cancelPressed = !recording && CancelKeyPressed(io);

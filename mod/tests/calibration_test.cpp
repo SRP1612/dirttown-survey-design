@@ -6,8 +6,17 @@ using namespace calibration;
 
 int main(int argc,char** argv) {
     Model fixed,detachable;
-    Definition(fixed,"[[grade_hold]]\nedge = { body = \"bucket\", across = [1, 0, 0], width = 2.15 }\n");
+    // CAL-FIXED-1. Scripted rams may have no literal lever mapping.
+    Definition(fixed,R"(
+[[ram]]
+joint = "curl"
+[[grade_hold]]
+edge = { body = "bucket", across = [1, 0, 0], width = 2.15 }
+)");
     assert(fixed.fixedBucket && !fixed.pinned && fixed.axes.empty());
+    Pose seated;
+    assert(ParseSeat("[machine 14 delivered_pc900lc11_default_dig]\nseated 1\ncarries -\n",
+                     "pc900lc11_default_dig",seated) && seated.attachment=="none");
     Definition(detachable,"[[grade_hold]]\nedge = \"pinned\"\n");
     assert(detachable.pinned && !detachable.fixedBucket);
     Model m;
@@ -74,17 +83,23 @@ ends=["dump","curl"]
     Measure(test,p);assert(std::abs(p.joints.at("curl")-60)<.0001);
     std::cout<<"PASS axis discovery, reversed limits, seat, attachment and version checks\n";
     // Optional local replay. Never depends on a particular Steam account.
-    if (argc<4) return 0;
+    // [--fixed] machine definition.toml dump.zip [dump.zip ...]
+    if (argc==1) return 0;
+    const bool expectFixed=string_view(argv[1])=="--fixed";
+    const int machine=expectFixed ? 2 : 1;
+    assert(argc>=machine+3);
     Model vehicle;
-    std::ifstream in(argv[2]);std::ostringstream def;def<<in.rdbuf();
+    std::ifstream in(argv[machine+1]);assert(in);std::ostringstream def;def<<in.rdbuf();
     Definition(vehicle,def.str());
-    for (int i=3;i<argc;++i) {
+    if (expectFixed) assert(vehicle.fixedBucket && !vehicle.pinned);
+    for (int i=machine+2;i<argc;++i) {
         Pose actual;
-        assert(ParseSeat(StateFile(argv[i]),argv[1],actual));
+        assert(ParseSeat(StateFile(argv[i]),argv[machine],actual));
         Measure(vehicle,actual);
         std::cout<<actual.attachment<<" ";
         for (auto& [key,value]:actual.joints) std::cout<<key<<"="<<value<<" ";
         std::cout<<"\n";
-        assert(!actual.joints.empty());
+        if (expectFixed) assert(actual.attachment=="none");
+        else assert(!actual.joints.empty());
     }
 }

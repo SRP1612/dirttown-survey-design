@@ -1,10 +1,12 @@
-# Survey and Design 1.0.0.0: keys
+# Survey and Design 1.0.0.1: keys
 
 Survey and Design 1.0 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Use the in-game station for deliveries.
 
 By default, **Ctrl+End** shows your current bindings and **Ctrl+M** opens the map. With the map focused, **F1**, **?** or **KEYS** opens the map controls. Turn **Num Lock** on for keypad edits.
 
 To rebind a shortcut, open **Map > Keys F1 > Change keys**. Select an action, press and release the shortcut, then choose **Save**. **Esc** stops listening. The editor captures normal game input until you release the shortcut. Use **Pick from list** to avoid pressing a key. Use **Default** or **Clear** and save to reset or disable that action. The map always needs a shortcut. [Changing keys and using multiple shortcuts](GUIDE.md#102-keys)
+
+**Joystick or controller (experimental).** In **Change keys**, select **follow curves** for contour tracking, choose **Joystick / controller**, press and release a spare button, then **Save**. Repeat for **nearest stake** to select a nearby point from the cab. Your keyboard shortcuts still work. Dirt Town can also react to the button, so use one that is free in the game. [Supported inputs and setup](GUIDE.md#joysticks-and-controllers)
 
 ## Radial quick start
 

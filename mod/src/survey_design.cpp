@@ -18,6 +18,7 @@
 #include "proj.h"
 #include "mapview.h"
 #include "binding_capture.h"
+#include "controller_input.h"
 #include "readout.h"
 #include "map_window.h"
 #include "gamefn.h"
@@ -69,14 +70,22 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
-static const char* const kModVersion = "1.0.0.0";             // as mod.toml; written into exports
+static const char* const kModVersion = "1.0.0.1";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
+static controller::Input g_controllers;
 
 // KeyName returns the user's display label (including alternative bindings), or empty when off.
 static std::string CurrentKey(const char* setting) {
     char key[128] = {};
-    if (!setting || !ml || !ml->KeyName || ml->KeyName(MOD, setting, key, sizeof key) <= 0 || mapview::SameKey(key, "none")) return {};
-    return key;
+    if (!setting || !ml || !ml->KeyName) return {};
+    std::string label;
+    if (ml->KeyName(MOD, setting, key, sizeof key) > 0 && !mapview::SameKey(key, "none")) label = key;
+    const auto& bindings = g_controllers.bindings.byAction;
+    if (auto it = bindings.find(setting); it != bindings.end()) {
+        if (!label.empty()) label += " / ";
+        label += it->second.Label();
+    }
+    return label;
 }
 static std::string KeyOr(const char* setting, const char* fallback) {
     const auto key = CurrentKey(setting);
@@ -159,11 +168,17 @@ static std::string SettingStr(const char* name) {
 static bool CapturingBinding();
 static bool ShortcutPressed(const char* name, bool blockCtrl = false, bool blockShift = false) {
     // Poll even while recording so a captured press cannot fire when the editor finishes.
-    if (!ml->KeyPressed(MOD, name) || CapturingBinding()) return false;
+    const bool key = ml->KeyPressed(MOD, name) != 0;
+    if (CapturingBinding()) return false;
+    if (g_controllers.Active(name)) return true;
+    if (!key) return false;
     if (!blockCtrl && !blockShift) return true;
     for (const auto& choice : keybind::Alternatives(SettingStr(name)))
         if (!choice.key.empty() && (!blockCtrl || choice.ctrl) && (!blockShift || choice.shift)) return true;
     return false;
+}
+static bool ShortcutHeld(const char* name) {
+    return ml->KeyHeld(MOD,name) || g_controllers.Active(name,true);
 }
 // UTF-8 <-> UTF-16 for the Win32 calls: every path in the mod is UTF-8 (settings, the log, Documents)
 static std::wstring W(const std::string& u8) { std::wstring w; eg::detail::Utf8ToWide(u8, &w); return w; }
@@ -6986,6 +7001,20 @@ static std::string BindingError(const std::string& name, const std::string& valu
     return {};
 }
 
+static std::string SaveController(const std::string& name, const std::string& token) {
+    if (!mapview::BindingSpec(name)) return "This control is fixed.";
+    auto next = g_controllers.bindings;
+    if (auto problem = next.Assign(name,token); !problem.empty()) return problem;
+    saveio::Job job;
+    if (DataRoot().empty()) return "Could not locate the controller settings folder.";
+    job.path = DataRoot() + "\\controllers.ini";
+    job.data = next.Encode();
+    std::string error;
+    if (!ExecIo(job,&error)) return "Could not save controller buttons. " + error;
+    g_controllers.bindings = std::move(next);
+    return {};
+}
+
 static std::string SaveBinding(const std::string& name, const std::string& value) {
     if (auto problem = BindingError(name, value); !problem.empty()) return problem;
     if (!ml->SetSetting || ml->SetSetting(MOD, name.c_str(), value.c_str()) != 1)
@@ -7046,6 +7075,15 @@ static void ApplySetting(const std::string& name, const std::string& value) {
 }
 // the map's EDIT mode: drag a stick to move it, right-click to add one (selected stick's colour), DELETE to pull one
 static void MapEdit(const mapview::MapEvent& e, bool have = false, const double* pos = nullptr) {
+    if (e.kind == mapview::MapEvent::BindController) {
+        auto& edit = g_map.keyEditor;
+        edit.error = SaveController(e.name,e.value);
+        if (edit.error.empty()) {
+            edit = {};
+            Say("Controller: %s = %s",e.name.c_str(),g_controllers.bindings.Get(e.name).Label().c_str());
+        }
+        return;
+    }
     if (e.kind == mapview::MapEvent::Rebind) {
         auto& edit = g_map.keyEditor;
         edit.error = SaveBinding(e.name, e.value);
@@ -7662,6 +7700,13 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.now = (long long)std::time(nullptr);
         in.keyName = CurrentKey;
         in.bindingValue = SettingStr;
+        in.controllers = &g_controllers.bindings;
+        if (g_map.keyEditor.gamepad) {
+            in.deviceCount = g_controllers.Count();
+            in.buttonPress = g_controllers.Capture();
+            in.buttonHeld = g_controllers.Down(g_map.keyEditor.button);
+            in.deviceName = [](const controller::Button& b) { return U8(g_controllers.Name(b).c_str()); };
+        }
         if (g_bindingCapture.Active()) in.bindingStroke = g_bindingCapture.Read();
         if (g_map.helpOpen) {
             static std::string folder;
@@ -8070,7 +8115,7 @@ static bool CentreRadialCursor() {
 }
 static bool RadialHeld() {
     if (g_fpMouse == RadialMouse::Right) return RadialWindow() && (GetAsyncKeyState(VK_RBUTTON) & 0x8000);
-    return ml->KeyHeld(MOD, g_fpMouse == RadialMouse::Five ? "select target" : "select target alternate") != 0;
+    return ShortcutHeld(g_fpMouse == RadialMouse::Five ? "select target" : "select target alternate");
 }
 // Called after all wheel steps, including while hovering before the first step.
 // Native marks and radius choices can change before the next geometry refresh.
@@ -8151,7 +8196,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     if (!g_fpOpen && !candidates.empty() && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
     if (clear) g_fpClearLatch = true;
     // Releasing Ctrl before Mouse3 must not start a fresh select gesture.
-    if (g_fpClearLatch && !held && !clear && !ml->KeyHeld(MOD, clearKey)) g_fpClearLatch = false;
+    if (g_fpClearLatch && !held && !clear && !ShortcutHeld(clearKey)) g_fpClearLatch = false;
     // select the target by (colour, id) as the design is now; false when there is none or it no longer exists
     auto choose = [&]() -> bool {
         if (g_fpTarget.area < 0) return false;                // none (a file design's sticks have area -1)
@@ -8350,14 +8395,22 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
 #include "vehicle_wizard_ui.h"
 static void OnFrameBody(uintptr_t site, double* drawStart);
 static void OnFrame(uintptr_t site) {
-    if (!site) { g_bindingCapture.Stop(); worlddepth::Publish(); }
+    if (!site) { g_bindingCapture.Stop(); g_controllers.Close(); worlddepth::Publish(); }
 #ifdef SURVEY_DEPTH_PROBE
     if (!site) depthprobe::Publish();
 #endif
     MoveFromModFolder();                                         // once: an older install's files, before any is read
     MoveUndoKey();                                               // once: 0.9.0's Numpad0 undo key becomes Ctrl+Z
     static bool keysChecked = false;
-    if (!keysChecked) { keysChecked = true; MoveExcavatorKeys(DataRoot()); }
+    if (!keysChecked) {
+        keysChecked = true;
+        MoveExcavatorKeys(DataRoot());
+        std::string buttons;
+        if (!DataRoot().empty() && mpown::ReadText(DataRoot() + "\\controllers.ini",&buttons)) {
+            g_controllers.bindings.Load(buttons,mapview::BindingSpec);
+            ml->Log(MOD,"Loaded %zu controller shortcuts",g_controllers.bindings.byAction.size());
+        }
+    }
     if (!site) {
         if (g_site) {
             // Drain while the workers can still run. Process detach can strand locks.
@@ -8383,8 +8436,8 @@ static void OnFrame(uintptr_t site) {
         if (window && (!game || game == window) && window == GetFocus() && g_bindingCapture.Start(window)) {
             ImGui::SetNextFrameWantCaptureKeyboard(true);
         } else {
-            g_map.keyEditor.input = keybind::Editor::Picker;
-            g_map.keyEditor.error = "Could not capture game input. Pick a shortcut below.";
+            g_map.keyEditor.input = g_map.keyEditor.gamepad ? keybind::Editor::Ready : keybind::Editor::Picker;
+            g_map.keyEditor.error = "Could not capture game input. Focus the game and try again.";
         }
     }
     if (!CapturingBinding() && g_bindingCapture.Active()) g_bindingCapture.Stop();
@@ -8407,6 +8460,13 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     const bool escape = !CapturingBinding() && ((gui && ImGui::IsKeyDown(ImGuiKey_Escape)) ||
                         ((GetAsyncKeyState(VK_ESCAPE) & 0x8000) && RadialWindow()));
     g_trackingPause.Frame(GetTickCount64(), escape, g_haveSeatTick);
+    const bool editing = g_mapOpen && !g_map.keyEditor.setting.empty();
+    const bool listening = editing && g_map.keyEditor.gamepad;
+    if (listening || !g_controllers.bindings.byAction.empty() || g_controllers.Open()) {
+        g_controllers.Frame(site == g_site ? RadialWindow() : nullptr,editing,listening);
+        // A disconnected stick must never confirm a radial edit on release.
+        if (g_controllers.LostHold() && g_fpHold.down) ResetRadial();
+    }
     Update(site);
     *drawStart = perf::Now();
     {
@@ -8513,7 +8573,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     if (h.typing) h.on = true;                                   // the entry shows on the slip
     const auto preset = RadialPreset();
     if (preset != g_fpMouse) { g_fpMouse = preset; ResetRadial(); }
-    const bool keyboard = !CapturingBinding() && ml->KeyHeld(MOD, "radial key") != 0;
+    const bool keyboard = !CapturingBinding() && ShortcutHeld("radial key");
     const bool fpHeld = keyboard || (!CapturingBinding() && RadialHeld());
     const bool fpWant = g_fpOpen || g_fpHold.down || g_fpHold.dismissed || fpHeld;
     if (!h.on && !h.design && !g_keysCard && !g_mapOpen && !session::guided && !fpWant) return;

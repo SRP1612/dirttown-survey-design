@@ -2,6 +2,7 @@
 // Link the real standalone S&D object. The second process uses the ordinary plugin via a mock SDK host.
 #include <fstream>
 #include "../src/keybind.h"
+#include "../src/controller_input.h"
 #include "../src/bladehook.h"
 #include "../src/contour_control.h"
 #include "../src/mpowner.h"
@@ -55,6 +56,17 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(ready && frame && tick && g_loaderWrites.size() == 5 && g_hooked.size() == 5);
     CHECK(!api.HookCall("test", 0xFAC204, 0xD3DD70, (void*)TestTick, (void**)&tick));
     CHECK(!memcmp((void*)g_kitMouseNext, "\x3a\x9c\x24\x50\x02\x00\x00\xff\x25", 9));
+    if (!wcscmp(argv[2], L"fresh")) {
+        CHECK(std::filesystem::is_regular_file("mod_configs/survey_design.ini"));
+        frame(0);
+        const std::filesystem::path output = "mod_configs/survey_design";
+        for (auto folder : {"site_data", "import", "share", "civil3d"})
+            CHECK(std::filesystem::is_directory(output / folder));
+        CHECK(std::filesystem::is_regular_file(output / "README.txt"));
+        CHECK(std::filesystem::is_regular_file(output / "import/README.txt"));
+        puts("PASS first launch creates Standalone settings, survey folders and instructions");
+        return 0;
+    }
     char setting[48];
     CHECK(api.Setting("survey_design", "show hud", setting, sizeof setting) && !strcmp(setting, "F8"));
     CHECK(api.Setting("survey_design", "show keys", setting, sizeof setting) && !strcmp(setting, "Ctrl+End"));
@@ -71,6 +83,16 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(api.SetSetting("survey_design", "show map", "Alt+Shift+M") == 1);
     CHECK(api.KeyName("survey_design", "show map", setting, sizeof setting) && !strcmp(setting, "Alt+Shift+M"));
     CHECK(!std::filesystem::exists("mod_configs/mod_loader.ini"));
+    DIJOYSTATE2 joystick{};
+    for (auto& hat : joystick.rgdwPOV) hat = 0xffffffff;
+    joystick.lX = 32767;
+    joystick.lZ = -32767;
+    CHECK(controller::ReadButtons(joystick).none());
+    joystick.rgbButtons[127] = 0x80;
+    joystick.rgdwPOV[0] = 9000;
+    const auto buttons = controller::ReadButtons(joystick);
+    CHECK(buttons.count()==2 && buttons[127] && buttons[129]);
+    if (!wcscmp(argv[2], L"standalone")) frame(0); // read the disposable controller bindings
     std::vector<uint8_t> site(0x18000);
     frame = TestFrame;
     tick = TestTick;
@@ -123,6 +145,7 @@ int wmain(int argc, wchar_t** argv) {
         // API to register without installing another set of event hooks.
         CHECK(LoadLibraryW(std::filesystem::absolute("survey_design.dll").c_str()));
         CHECK(tick && frame && g_loaderWrites.size() == 5);
+        frame(0); // exercise the same settings path through the plugin
         for (const auto& hook : g_hooked) CHECK(hook.mods == 2);
         puts("PASS standard plugin binds to the existing API and chains hooks");
     } else {

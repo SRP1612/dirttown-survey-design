@@ -14,6 +14,17 @@ Per-save files: bend radii, banks, loops, ramps, colour locks and group owners l
 `mod_configs\survey_design\site_data\<site>\<save>_*.txt` (`~unsaved_*` for a new game before its first save;
 up to 0.8.0 they were in `mods\survey_design\sites\`).
 
+## Release 1.0.0.1 check
+
+Hotfix for 8bc760ee0dcf. The owner deferred live checks on 20 December 2026.
+Keep the [seven outstanding 1.0 retests](POST_RELEASE_1.0_RETEST.md) open separately.
+Record edition, game and mod build, device, session and capture IDs when resuming.
+
+- [-] MAN-HF-INSTALL. On clean disposable copies, test Standalone and Complete separately. Follow README.txt, copy only version.dll, launch, check automatic folders, Ctrl+M, Ctrl+End, edit and undo. Remove and relaunch. Check existing DLL guidance and Complete plugin cleanup. waived: Owner deferred live installation and removal checks for 1.0.0.1.
+- [-] MAN-HF-UPGRADE. Upgrade a backed-up 1.0.0.0 site with custom shortcuts. Check designs, original ground and keyboard bindings after reload. Switch editions and restore the backup. Check the plugin separately with a compatible loader. waived: Owner deferred live upgrade and rollback checks for 1.0.0.1.
+- [-] MAN-HF-BUTTONS. In each edition use Ctrl+M > Keys F1 > Change keys. Record a spare button and a hat direction, retry a duplicate and cancel. Save, reload, clear and recheck the keyboard binding. Confirm separate devices can use the same button number. waived: Owner deferred physical controller checks for 1.0.0.1.
+- [-] MAN-HF-FOCUS. In a disposable solo site check nearest stake and follow curves while parked. Check Ctrl+T and one toggle per press. Hold through focus loss and reconnect, then release. Verify no unintended tracking or radial edit. Check native input, Grade Sticks priority and Hold Grade. waived: Owner deferred in-game device and vehicle checks for 1.0.0.1.
+
 ## Release 1.0.0.0 check
 
 Candidate scope. Add one numbered case per new behaviour. MAN items are player-only.
@@ -179,14 +190,15 @@ Verify the attachment and its lever directions before approving support.
 updates, mod discovery, settings migration, duplicate S&D suppression,
 dependent mods and rejection of an unsupported executable. The host exercises
 discovery only. It never starts gameplay. `python -I mod\tests\complete_install.py`
-checks a one-DLL install, existing loaders, duplicate plugins, damaged
-downloads, retry, matching-build disable and settings preservation.
+now checks the manual one-DLL install, safe extraction, checksum, removal
+and settings preservation. Run `python -I mod\tests\standalone_install.py`
+for the same checks on Standalone.
 
 For an in-game check on the public build, use a disposable install with
 no separate S&D ZIP. Confirm `starting built-in survey_design` and one
 `ready: frame 1, ground yes` in `mods\modloader.log`. Open the map, then
 restart with `spawner = true` and a second trusted plugin. Check F10,
-the other plugin and Ctrl+M together. Close the game and use `Disable.cmd`
+the other plugin and Ctrl+M together. Follow README.txt for loader cleanup and move the Complete DLL out
 before switching back to veilednet's loader and the regular plugin.
 
 **Superseded two-component bundle, 2026-12-20 (offline).** ZIP `66a309ca15b8`

@@ -4,7 +4,7 @@ Draw a haul road on a contour map. Check the climb, see where the blade needs to
 
 [Illustrated guide](docs/GUIDE.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)
 
-**Latest release 1.0.0.0** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.0.0.0) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · Use the guide in your ZIP.
+**Latest release 1.0.0.1** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.0.0.1) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · Use the guide in your ZIP.
 
 [![Dozer pushing soil along a red cut line beside a haul truck. Open the gallery.](docs/images/dozer_cut.jpg)](https://srp1612.github.io/dirttown-survey-design/#galt)
 
@@ -27,7 +27,14 @@ Both require Dirt Town 0.2.0 public build `8bc760ee0dcf` (Steam 27535554). Neith
 
 The [regular plugin](docs/GUIDE.md#regular-plugin) needs a loader that supports native plugins on this exact build. Stock 4.0.6 skips them. [Civil 3D tools](tools/README.md) are optional.
 
-Close the game. For an existing Standalone or Complete installation, run its own `Disable.cmd` first. For a separate loader, move its `version.dll` and the old S&D plugin ZIP or folder outside the game folder. Extract the chosen ZIP beside `dirttown.exe` and run `Install.cmd` in the new subfolder. Keep the folder for removal. `GUIDE.pdf` and `KEYS.txt` are beside the installer.
+### Install Standalone or Complete
+
+1. Close Dirt Town and extract one ZIP to Downloads.
+2. In Steam, right-click **Dirt Town > Manage > Browse local files**.
+3. Copy only `version.dll` from the extracted folder beside `dirttown.exe`. **Never overwrite an existing DLL.** If one is already there, follow the update steps in the ZIP's `README.txt` first.
+4. Load a site and press **Ctrl+M** for the map. S&D creates its folders automatically.
+
+For older downloads with a scripted installer, follow the instructions included with that build.
 
 ## Quick start on a new solo site
 
@@ -45,6 +52,8 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 [See the two clicks](https://srp1612.github.io/dirttown-survey-design/#start) · [Try the radial menu](docs/GUIDE.md#quick-start-with-the-radial-menu) · [Connect four pads](docs/GUIDE.md#connect-four-pads) · [Check progress](docs/GUIDE.md#remaining-work-and-grade-completion)
 
 ## Before driving
+
+**New in 1.0.0.1.** Add an optional [joystick or controller shortcut](docs/GUIDE.md#joysticks-and-controllers) to an action in **Change keys**. Pick a spare button while parked. Hardware support is experimental, and the game can respond to the same button.
 
 Open **Map > Keys F1 > Change keys**. [First-run migration](docs/GUIDE.md#upgrade-from-0933) moves six old shortcuts off excavator controls when the new bindings are free. Older settings may keep **Numpad .** for the key card and **Numpad +** for tracking. The defaults are **Ctrl+End** and **Ctrl+T**.
 
@@ -64,7 +73,7 @@ Use Visual Studio 2022 or newer with Desktop development with C++ and a Windows 
 - `mod\build.bat both` rebuilds the regular plugin and standalone edition from the same checkout without installing either.
 - `mod\build.bat` builds the regular plugin in `mod\build\survey_design.dll`.
 - `mod\build.bat complete` links S&D into the full loader. The first run fetches the pinned upstream source with Git. `mod\complete\loader.patch` applies to a clean staged copy. Run `mod\tests\complete_smoke.bat` for offline loader checks. After building Complete and the regular plugin, run `python -I docs\build_manual.py` then `python -I mod\complete\package.py`. Both ZIPs go to `dist\preview\integrated`. Test installation in isolation with `python -I mod\tests\complete_install.py`.
-- `mod\build.bat standalone` builds `mod\build\standalone\version.dll` for the standalone installer. Python 3.11+ embeds the settings from `mod\mod.toml`. Never copy this DLL over another loader.
+- `mod\build.bat standalone` builds `mod\build\standalone\version.dll` for the Standalone edition. Python 3.11+ embeds the settings from `mod\mod.toml`. Never copy this DLL over another loader.
 - After both builds, run `mod\tests\standalone_smoke.bat` with the path to the public `dirttown.exe` if outside the default Steam folder. The tests use a private in-memory copy of the executable and a simulated plugin host.
 - `python -I mod\standalone\preview.py` puts separate test ZIPs in `dist\preview`. Rebuild both DLLs first. Run `python -I mod\tests\standalone_install.py` to package and check installation in a temporary folder.
 

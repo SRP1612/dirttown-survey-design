@@ -484,6 +484,34 @@ static int TestPlantReadback() {
     areas[0].mode = 1; REQUIRE(refresh() && StickCount(0)==4 && !StickCount(1));
     mapview::MapEvent many{mapview::MapEvent::PlantMany}; many.area=1; many.road=true;
     many.pts={{50,0,11},{60,0,12},{70,0,13}};
+    // MAN-PARTIAL-1. A native pull bypasses the mod's history. Remove an
+    // interior stake so the next stake also changes its slot in the array.
+    {
+        REQUIRE(reset(PlantFault::None));
+        auto road = many;
+        road.pts.push_back({80,0,14});
+        MapEdit(road);
+        REQUIRE(StickCount(1)==4 && g_undo.Size()==1);
+        const auto label = g_undo.TopLabel();
+        REQUIRE(MoveStick(1,1,60,8,NAN,2) && g_undo.Size()==2);
+        gfn::StickOp pull{};
+        pull.kind=gfn::kPull; pull.area=1; pull.id=2;
+        REQUIRE(FixtureSplitEdit(nullptr,&pull) && refresh());
+        Undo();
+        REQUIRE(strstr(g_hud.msg,"Cannot undo") && strstr(g_hud.msg,"missing"));
+        REQUIRE(StickCount(1)==3 && g_undo.Size()==1 && g_redo.Empty());
+        Undo();
+        REQUIRE(!StickCount(1) && strstr(g_hud.msg,"Partial undo") && strstr(g_hud.msg,"Applied 3 of 4"));
+        REQUIRE(g_redo.TopLabel()=="part of "+label);
+        Redo();
+        REQUIRE(StickCount(1)==3 && StickCount(0)==4 && g_redo.Empty());
+        REQUIRE(strstr(g_hud.msg,("Redone part of "+label).c_str()));
+        for (int i=0;i<3;++i) {
+            const auto& original = road.pts[i==0 ? 0 : i+1];
+            const auto& restored = pool[1][i];
+            REQUIRE(restored.x==original.x && restored.z==original.z && restored.mark==original.y);
+        }
+    }
     REQUIRE(reset(PlantFault::TargetArea,2)); MapEdit(many);
     REQUIRE(warning() && plantAttempts==2 && g_undo.Size()==1 && g_undo.At(0).size()==1);
     areas[1].mode = 1; REQUIRE(refresh() && StickCount(1)==2);

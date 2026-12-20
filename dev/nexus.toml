@@ -22,7 +22,7 @@ category           = "main"
 archive_previous   = false
 update_mod_version = false
 allow_mod_manager_download = false
-description        = 'Choose this for S&D alone or with Steam Workshop mods. All S&D tools. No Mod Loader plugins. Dirt Town {{game_version}} ({{game_build}}). Extract beside dirttown.exe and run Install.cmd in the new folder. Install one edition only.'
+description        = 'S&D alone or with Steam Workshop mods. No Mod Loader plugins. Dirt Town {{game_version}} ({{game_build}}). Extract to Downloads. Copy only version.dll beside dirttown.exe. Never overwrite it. See README.txt.'
 
 [[file]]
 zip                = "survey_design-complete-{{version}}.zip"
@@ -32,7 +32,7 @@ category           = "main"
 archive_previous   = false
 update_mod_version = true
 allow_mod_manager_download = false
-description        = 'Choose this if another mod needs Dirt Town Mod Loader. Same S&D tools plus a fork of Mod Loader {{loader}} for compatible plugins. Dirt Town {{game_version}} ({{game_build}}). Extract beside dirttown.exe and run Install.cmd. Install one edition only.'
+description        = 'S&D with a fork of Dirt Town Mod Loader {{loader}} for compatible plugins. Dirt Town {{game_version}} ({{game_build}}). Extract to Downloads. Copy only version.dll beside dirttown.exe. Never overwrite it. See README.txt.'
 
 [[file]]
 zip                = "survey_design-{{version}}.zip"

@@ -157,8 +157,10 @@ verified capture. Keep private data, raw dumps and unreviewed images out of publ
    | Plugin only | `survey_design-<version>.zip` | Optional, requires a compatible loader |
    | Civil 3D tools | `survey_design-tools-<version>.zip` | Optional |
 
-   The two installers each contain a single versioned folder with a payload, Install.cmd,
-   Disable.cmd and documentation. Never combine the two or include a loose version.dll.
+   Standalone and Complete each contain a single versioned folder with version.dll,
+   README.txt (including the DLL checksum) and documentation. Never put version.dll at
+   the ZIP root or include installer scripts. Test each manual install and removal with
+   `python -I mod\tests\standalone_install.py` and `python -I mod\tests\complete_install.py`.
    Keep preview archives separate. Review the checksums for the whole set.
 2. Run `release.bat preview` to regenerate publication text. Review the exact Discord draft,
    links, game and loader requirements and all four ZIP names. For Nexus, use
@@ -178,7 +180,7 @@ verified capture. Keep private data, raw dumps and unreviewed images out of publ
   Never replace published bytes. Cut a new version for corrections.
 - For targeted Nexus releases it previews the upload and asks separately. Keep the API key in
   `NEXUSMODS_API_KEY` or `%USERPROFILE%\.nexusmods_api_key`. Use `python -I dev\nexus.py files`
-  to check the file IDs. For 1.0.0.0, `create_for` allows the first upload of each installer
+  to check the file IDs. For 1.0.0.0, `create_for` allows the first upload of each edition
   under its exact stable name. Expect two new main files and two updates in the initial dry run.
   On retry, check live files first. Matching edition names reuse their IDs. An inactive or
   ambiguous match stops the upload. If creation is unavailable, add the missing files manually

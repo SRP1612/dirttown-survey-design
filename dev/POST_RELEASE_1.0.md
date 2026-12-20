@@ -11,11 +11,11 @@ On 20 December 2026 the owner deferred outstanding verification for 1.0.0.0 to r
 
 ## Fixes awaiting live verification
 
-See the [evidence and reproduction steps](releases/1.0.0.0.toml). These seven retests overlap the checklist below.
+See the [offline results and live test route](POST_RELEASE_1.0_RETEST.md) and the [original findings](releases/1.0.0.0.toml). These seven retests overlap the checklist below. Check a box only after reviewing in-game evidence.
 
 - [ ] MAN-PAUSE-1 (high, 4e9c5a5) via MAN-7. Pause cancels tracking. No blade commands or automatic restart after resume. A fresh Ctrl+T is required. An isolated long frame should not release tracking.
 - [ ] CAL-FIXED-1 (medium, 1e97889) via CAL-2. Recognize the built-in bucket from its grade edge. Do not request an attachment or require a game debug export to verify it.
-- [ ] EXC-RETURN-1 (medium, 1e97889) via EXC-1. Show the limiting tip and distance to grade if the bucket settles beyond capture range. Verify tracking after a near-grade, stationary release.
+- [ ] EXC-RETURN-1 (medium, 1e97889) via EXC-1. Show the limiting tip and distance to grade. Check gentle upward recovery at 22 cm below grade, manual recovery beyond 30 cm below and tracking after a near-grade, stationary release.
 - [ ] WORKSHOP-ID-1 (medium, a1093e4) via MAN-WORKSHOP-1. Keep the site key stable and store a portable public recipe identifier when a matching hash is available.
 - [ ] LOOP-SEAM-1 (medium, 58b4cc5) via LOOP-SEAM-1. The seam stays inside the leg. A sharp bend may be flagged but the road keeps finite geometry.
 - [ ] MAN-PARTIAL-1 (low, 0e7d8ed) via MAN-PARTIAL-1. The missing stake is skipped. Redo describes a partial operation and restores only the three survivors.

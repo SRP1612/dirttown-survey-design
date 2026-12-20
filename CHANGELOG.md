@@ -4,6 +4,13 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## 1.0.0.1 (2026-12-20)
+
+- **Joystick and controller shortcuts.** Open Ctrl+M > Keys F1 > Change keys to add a spare button or D-pad direction alongside a keyboard shortcut. Try **nearest stake** and **follow curves**. Hardware support is experimental. Dirt Town can still use the same button.
+- **Simpler installation.** Standalone and Complete now ship without installer scripts. Close Dirt Town, extract the ZIP and copy only `version.dll` beside `dirttown.exe`. S&D creates its folders. If the DLL already exists, stop and follow `README.txt` before updating.
+
+Requires Dirt Town 0.2.0 public build `8bc760ee0dcf`. Back up saves and mod data before updating. Existing keyboard shortcuts still work. [Controller setup](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#joysticks-and-controllers).
+
 ## 1.0.0.0 (2026-12-20)
 
 - **Install one edition.** Pick Standalone for S&D alone or with Steam Workshop mods. Pick Complete if another mod needs Dirt Town Mod Loader. Both include every S&D tool. [Install or switch editions](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#install-steps).

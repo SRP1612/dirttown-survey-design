@@ -24,14 +24,19 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     size = (root / "host.exe").stat().st_size
     (mods / "modloader_notices.txt").write_text(f"build:{size}:8bc760ee0dcf|Survey and Design\n")
     configs = root / "mod_configs"
-    configs.mkdir()
+
+    def launch():
+        subprocess.run([root / "host.exe"], cwd=root, env={**os.environ, "APPDATA": str(root / "app")},
+                       check=True, timeout=15, stdout=subprocess.PIPE)
+        return (mods / "modloader.log").read_text(encoding="utf-8")
+
+    launch()
+    assert (configs / "survey_design.ini").is_file()
     (configs / "survey_design.ini").write_text("show hud = F8\n")
     (configs / "mod_loader.ini").write_text("spawner = true\n")
 
     def check():
-        subprocess.run([root / "host.exe"], cwd=root, env={**os.environ, "APPDATA": str(root / "app")},
-                       check=True, timeout=15, stdout=subprocess.PIPE)
-        log = (mods / "modloader.log").read_text(encoding="utf-8")
+        log = launch()
         assert "Survey and Design Complete" in log and "veilednet" in log, log
         assert "game: Dirt Town 0.2.0 8bc760ee0dcf" in log and "survey_design.ini" in log, log
         assert "spawner on" in log and "0 native plugins" in log, log
@@ -55,4 +60,10 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     (dependent / "mod.toml").write_text('name="Dependent"\nrequires=["survey_design"]\n')
     log = check()
     assert "Survey and Design is built into Complete" in log and "ready dependent" in log, log
-    print("PASS embedded settings, duplicate suppression, dependencies, spawner option and game build guard")
+    (mods / "extra.zip").unlink()
+    renamed = mods / "renamed"
+    renamed.mkdir()
+    (renamed / "survey_design.dll").write_bytes(b"dummy")
+    (renamed / "mod.toml").write_text('name="Duplicate"')
+    assert "Survey and Design is built into Complete" in check()
+    print("PASS first launch, embedded settings, duplicate suppression, dependencies, spawner option and game build guard")

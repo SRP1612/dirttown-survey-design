@@ -1,5 +1,4 @@
 """Build the Complete and plugin-only previews without changing the Steam install."""
-from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 import runpy
@@ -24,19 +23,10 @@ def write_complete(archive, version, compression=ZIP_DEFLATED):
               HERE / "prepare.py", HERE / "loader.patch"]
     if not DLL.is_file() or any(p.stat().st_mtime > DLL.stat().st_mtime for p in inputs):
         raise SystemExit("Missing or stale Complete DLL. Run mod\\build.bat complete.")
-    digest = sha256(DLL.read_bytes()).hexdigest()
-    installer = (HERE / "Install.cmd").read_text("ascii")
-    installer = installer.replace("@DLL_SHA@", digest).replace("@GAME_SHA@", PREVIEW["PUBLIC"])
-    folder = f"SurveyDesign-Complete-{version}-{digest[:8]}/"
     with ZipFile(archive, "w", compression=compression) as z:
-        # No loose version.dll on extraction and no separate plugin to load.
-        z.write(DLL, folder + "Complete.bin")
-        for script in ("Install.cmd", "Disable.cmd"):
-            z.writestr(folder + script, installer.replace("\n", "\r\n"))
-        z.write(HERE / "INSTALL.txt", folder + "INSTALL.txt")
+        folder = PREVIEW["write_edition"](z, DLL, "Complete", version)
         z.write(STAGE / "LICENSE", folder + "licenses/Dirt Town Mod Loader.txt")
         z.write(STAGE / "third_party/imgui-1.92.9-docking/LICENSE.txt", folder + "licenses/Dear ImGui.txt")
-        PREVIEW["write_docs"](z, folder)
 
 
 def package(out=OUT):

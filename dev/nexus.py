@@ -294,7 +294,7 @@ def cmd_check(cfg: dict, version: str) -> list[str]:
                 problems.append(f"{filename}: first upload requires a stable name")
             if filename in (expected["standalone"], expected["complete"]):
                 if f.get("category") != "main" or f.get("allow_mod_manager_download") is not False:
-                    problems.append(f"{filename}: installer must be a manual main download")
+                    problems.append(f"{filename}: edition must be a manual main download")
     except (NexusError, KeyError, OSError) as e:
         return [str(e)]
     if summary is not None and not summary:
