@@ -3294,6 +3294,18 @@ static void TestIndependentEditor() {
     CHECK(apply(road));
     CHECK(editor.undo.size() == 1 && selection.id == 3);
     CHECK(!apply(E{E::Move,2,40,40,NAN}) && editor.undo.size() == 1 && selection.id == 3);
+    // Releasing Move twice at the same resting player position must not
+    // create an invisible history entry, change the file or discard Redo.
+    CHECK(apply(E{E::Move,2,83.516707428691049,147.76785168254648,NAN}));
+    CHECK(apply(E{E::Move,2,83.516707428691049,147.76785168254648,12.25}));
+    CHECK(apply(E{E::Undo}) && editor.redo.size() == 1);
+    const auto atFeet = saved;
+    CHECK(!apply(E{E::Move,2,83.516707447875362,147.76785173738062,NAN}));
+    CHECK(error.find("Already there") != std::string::npos && saved == atFeet);
+    CHECK(editor.undo.size() == 2 && editor.redo.size() == 1 && selection.id == 3);
+    CHECK(apply(E{E::Move,2,83.517707428691049,147.76785168254648,NAN}));
+    CHECK(apply(E{E::Undo}) && saved == atFeet);
+    CHECK(apply(E{E::Undo}) && editor.undo.size() == 1);
     E insert{E::PlantMany};
     insert.area = 0; insert.road = true; insert.value = "insert";
     insert.pts = {{15,0,12.125}};

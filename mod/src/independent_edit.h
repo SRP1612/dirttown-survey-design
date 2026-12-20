@@ -7,6 +7,12 @@ namespace independent {
 using Event = mapview::MapEvent;
 using Ref = selection::StickRef;
 
+// PlayerPos drifts by fractions of a micrometre even while standing still.
+// Match the editor's existing tolerance for coincident project points.
+inline bool SamePosition(const stake::P& p, double x, double z) {
+    return std::hypot(p.x - x, p.z - z) < dtools::kPointTolerance;
+}
+
 inline Ref At(const stake::Design& d, size_t index) {
     size_t i, j;
     if (!d.At(index, &i, &j)) return {};
@@ -157,7 +163,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
             auto& q = *it;
             switch (e.kind) {
             case Event::Move:
-                if (q.x == e.x && q.z == e.z && (!std::isfinite(y) || y == q.y))
+                if (SamePosition(q, e.x, e.z) && (!std::isfinite(y) || y == q.y))
                     return fail("Already there. No change.");
                 q.x=e.x; q.z=e.z; if (std::isfinite(y)) q.y=y; selected = target; break;
             case Event::MoveMany: q.x+=e.x; q.z+=e.z; break;

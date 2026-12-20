@@ -7223,7 +7223,9 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             plan.Update(f,pi,x,z,automatic);
             plan.Draw(wheel,f);
             previewed = true;
-            snprintf(hint,sizeof hint,"Move %s   %.2f m   Release to move",tag,std::hypot(x-q.x,z-q.z));
+            if (g_independent ? independent::SamePosition(q,x,z) : (q.x == x && q.z == z))
+                snprintf(hint,sizeof hint,"%s   Already here. No change.",tag);
+            else snprintf(hint,sizeof hint,"Move %s   %.2f m   Release to move",tag,std::hypot(x-q.x,z-q.z));
         } else if (fpselect::Adjustable(sector)) {
             snprintf(hint,sizeof hint,"%s   Scroll up to increase, down to decrease",tag);
         } else if (sector == 6) {
