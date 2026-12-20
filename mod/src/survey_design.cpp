@@ -5772,9 +5772,16 @@ static void KeysCard(float x, float y) {
         {"", "show in world", "world overlay"}, {"", "show in world", "overlay depth", true},
         {"", "world detail", "world detail"}, {"", "volumes", "cut / fill"}, {"", "volumes", "cut / fill detail", true},
         {"", "area survey", "capture original ground"},
+        {"S&D (SOLO)", "independent design", "switch design source"}, {"", "follow curves", "S&D contour tracking"},
+        {"SHARE & MP", "export design", "export / share file"}, {"", "import design", "import a shared design"},
+        {"", "group owners", "group owners (multiplayer)"},
         {"STAKEOUT & PICKING", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"}, {"", "clear selection", "select no stake"},
-        {"", "radial key", "select / hold for radial"},
+        {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
+        {"", "curve bank up", "bend bank +0.5 (0-100)"}, {"", "curve bank down", "bend bank -0.5 (0-100)"}, {"", "place curve sticks", "sticks on every ring"},
+        {"", "bake bank to pad", "bake bank to a pad"},
+        {"", "loop road", "loop / tidy (twice off)"}, {"", "loop stick later", "swap loop sticks"},
+        {"RADIAL ON FOOT", "radial key", "select / hold for radial"},
         {"", "select target", "5-button select", false, nullptr, RadialMouse::Five},
         {"", "clear target", "5-button deselect", false, nullptr, RadialMouse::Five},
         {"", "select target alternate", "3-button select", false, nullptr, RadialMouse::Three},
@@ -5785,14 +5792,7 @@ static void KeysCard(float x, float y) {
         {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
         {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap to a ring"},
         {"", "snap to edge", "snap to road edge"},
-        {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"}, {"", "redo edit", "redo"},
-        {"S&D (SOLO)", "independent design", "switch design source"}, {"", "follow curves", "S&D contour tracking"},
-        {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
-        {"", "curve bank up", "bend bank +0.5 (0-100)"}, {"", "curve bank down", "bend bank -0.5 (0-100)"}, {"", "place curve sticks", "sticks on every ring"},
-        {"", "bake bank to pad", "bake bank to a pad"},
-        {"", "loop road", "loop / tidy (twice off)"}, {"", "loop stick later", "swap loop sticks"},
-        {"SHARE & MP", "export design", "export / share file"}, {"", "import design", "import a shared design"},
-        {"", "group owners", "group owners (multiplayer)"}};
+        {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"}, {"", "redo edit", "redo"}};
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14 * k, 10 * k));
     if (mapview::BeginKeysCard(ImVec2(x, y), width)) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -5811,7 +5811,7 @@ static void KeysCard(float x, float y) {
             if ((r.mousePreset != RadialMouse::Any && r.mousePreset != keyInput.keyMouse) ||
                 (spec && !mapview::ShowKeySpec(*spec, keyInput))) continue;
             if (group) {
-                if (!strcmp(group,"EDIT STICKS") || !strcmp(group,"S&D (SOLO)")) ImGui::NextColumn();
+                if (!strcmp(group,"STAKEOUT & PICKING") || !strcmp(group,"RADIAL ON FOOT")) ImGui::NextColumn();
                 Rule(); Font f(fBlack, kCaps); ImGui::TextUnformatted(mapview::KeySpecGroup(group,keyInput));
                 group = nullptr;
             }

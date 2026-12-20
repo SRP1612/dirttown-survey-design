@@ -187,6 +187,9 @@ int main() {
         REQUIRE(has("clear target alternate") == (preset == "3 button"));
         REQUIRE(labels.find(project ? "EDIT POINTS" : "EDIT STICKS") != std::string::npos);
         REQUIRE(labels.find(project ? "POINTS & PICKING" : "STAKEOUT & PICKING") != std::string::npos);
+        REQUIRE(labels.find("RADIAL ON FOOT") != std::string::npos);
+        REQUIRE(labels.find("S&D (SOLO)") < labels.find("ROAD CURVES"));
+        REQUIRE(labels.find("ROAD CURVES") < labels.find("RADIAL ON FOOT"));
         REQUIRE((labels.find("SHARE & MP") != std::string::npos) == !project);
     }
     g_independent = false;
