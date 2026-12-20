@@ -40,7 +40,7 @@ struct Joint {
 };
 struct Model {
     string id, build, revision, attachment;
-    bool pinned=false;
+    bool pinned=false, fixedBucket=false;
     std::vector<Axis> axes;
     std::map<string,int> bodies;
     std::map<string,Joint> joints;
@@ -101,7 +101,12 @@ inline Fields InlineFields(string_view text) {
     return out;
 }
 inline void Definition(Model& model,string_view text) {
-    model.pinned=grade_profile::Definition(text).edge=="\"pinned\"";
+    auto edge=grade_profile::Definition(text).edge;
+    model.pinned=edge=="\"pinned\"";
+    if (edge.starts_with("{") && edge.ends_with("}")) {
+        auto fields=InlineFields(edge.substr(1,edge.size()-2));
+        model.fixedBucket=Literal(fields["body"])=="bucket";
+    }
     std::map<string,Axis> limits;
     std::map<string,Fields> controls;
     std::vector<Fields> rams;

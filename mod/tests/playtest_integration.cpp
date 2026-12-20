@@ -1072,7 +1072,7 @@ int wmain(int argc, wchar_t** argv) {
     // Keep calibration in the fixture. Never grant controls from a saved range.
     {
         using namespace vehicle_wizard;
-        ui={}; ui.open=true; ui.model.id="dozer"; ui.model.attachment="none";
+        ui={}; ui.open=true; ui.model.id="dozer"; ui.toolName=ui.model.attachment="none";
         SetTracking(true,grade_profile::Mode::Full);
         REQUIRE(!NeedsPrompt());
         SetTracking(true,grade_profile::Mode::Elevation);
@@ -1094,8 +1094,8 @@ int wmain(int argc, wchar_t** argv) {
         calibration::StockAxes(ui.model);
         calibration::Pose pose;
         pose.attachment="bucket";
-        ui.slot=3;
-        Accept(pose);
+        ui.toolName=ui.model.attachment=pose.attachment;
+        ui.model.pinned=false; // exercise file persistence without a live game site
         REQUIRE(ui.Editing() && ui.model.attachment=="bucket");
         ui.sequence=true;ui.slot=0;
         for (double angle:{30.,-45.,65.}) {pose.joints["boom"]=angle;Accept(pose);}
@@ -1108,6 +1108,14 @@ int wmain(int argc, wchar_t** argv) {
         REQUIRE(ui.source=="Local" && ui.model.axes[0].Valid() && !contour::active.load());
         ui.slot=1;pose.attachment="other_bucket";Accept(pose);
         REQUIRE(ui.slot==-1 && !ui.model.axes[0].seen && ui.source.empty());
+        ui={};ui.model.pinned=true;ui.toolName=ui.model.attachment="bucket";
+        ui.slot=3;Accept(pose); // stale dump cannot identify a replacement
+        REQUIRE(ui.slot==-1 && ui.toolName.empty() && ui.model.axes.empty());
+        ui.toolName=ui.model.attachment="other_bucket";ui.slot=3;
+        Accept(pose);
+        REQUIRE(ui.discovered && ui.model.axes.size()==1);
+        ClearTool();
+        REQUIRE(ui.model.axes.empty() && ui.toolName.empty());
         ui={};
     }
     // the ImGui context (Gemini round 2 #1): Update reads ImGui before the draw half, so the frame binds it first

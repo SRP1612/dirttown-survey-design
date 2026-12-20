@@ -14,6 +14,28 @@ inline uintptr_t Vehicle(uintptr_t site) {
         walkers == int64_t(seat) - player) return 0;
     return dtg::g_ml->Controlled(site);
 }
+// Steam 27535554. Read the same attachment list and carrier pointer
+// used for "carries" in state.txt, without requesting a debug export.
+inline bool MountLayout() {
+    return dtg::g_b==&dtg::kPublic &&
+        dtg::Is(0x116E631,"498b97f01b0100") && dtg::Is(0x116E648,"498b87e81b0100") &&
+        dtg::Is(0x116E68A,"4d8b064939985010000075e7");
+}
+inline bool Mounted(uintptr_t site,uintptr_t carrier,uintptr_t& matched) {
+    uintptr_t list=0, tool=0;
+    uint64_t count=0;
+    if (!site || !carrier || !dtg::Rd(site+0x11BE8,&list) ||
+        !dtg::Rd(site+0x11BF0,&count) || count>4096 || (count && !list)) return false;
+    for (uint64_t i=0;i<count;++i) {
+        uintptr_t item=0, owner=0;
+        if (!dtg::Rd(list+i*sizeof(item),&item) || !item || !dtg::Rd(item+0x1050,&owner)) return false;
+        if (owner!=carrier) continue;
+        if (tool || item==carrier) return false; // ambiguous, never guess the tool
+        tool=item;
+    }
+    matched=tool;
+    return true;
+}
 inline bool Holding(uintptr_t m) {
     uint8_t on = 0;
     return m && dtg::Rd(m + 0x5BC + dtg::g_machShift, &on) && on == 1;

@@ -125,6 +125,7 @@ int wmain(int argc, wchar_t** argv) {
     // Exercise lazy game bindings on the same non-executable image.
     CHECK(dtg::g_b == &dtg::kPublic && dtg::g_gameCam && dtg::g_autosaveHz);
     CHECK(trial::Supported());
+    CHECK(grade_vehicle::MountLayout());
     blade::InitGradeControl(&api, "survey_design");
     CHECK(blade::toggleGrade && blade::Install(&api, "survey_design") && blade::readHooked);
     for (bool hooked : blade::g_hooked) CHECK(hooked);

@@ -98,7 +98,14 @@ static void Frame(bool gui,bool escape) {
     }
     bool prompt=!ui.open && ui.eligible && GetTickCount64()<ui.promptUntil;
     if (!prompt && !ui.open) return;
-    if (ui.open) Poll();
+    if (ui.open) {
+        const auto now=GetTickCount64();
+        if (key || now>=ui.nextMountCheck) {
+            CheckMount();
+            ui.nextMountCheck=now+250;
+        }
+        Poll();
+    }
     const bool compact=prompt || ui.slot>=0;
     const auto& io=ImGui::GetIO();
     const float k=paper::S();
@@ -125,7 +132,7 @@ static void Frame(bool gui,bool escape) {
         if (prompt) {
             ImGui::TextWrapped("Optional tool measurements    %s",ui.binding);
         } else if (ui.slot>=0) {
-            if (ui.slot==3) ImGui::TextWrapped("Press F8 to identify the attached tool.");
+            if (ui.slot==3) ImGui::TextWrapped("Press F8 to export a dump for joint readings.");
             else {
                 const auto& a=m.axes[ui.index];
                 ImGui::TextWrapped("%s    %d / 3",a.label.c_str(),ui.slot+1);
@@ -146,11 +153,17 @@ static void Frame(bool gui,bool escape) {
             if (ui.automatic && !ui.guidance)
                 ImGui::TextWrapped("Tracking supported. Calibration is optional.");
             else ImGui::TextWrapped("Recording travel cannot enable automatic tracking.");
+            if (m.fixedBucket) ImGui::TextWrapped("Fixed bucket    No attachment check needed.");
             if (m.pinned) {
                 ImGui::TextWrapped("Attachment    %s",m.attachment.empty()?"Unconfirmed":m.attachment.c_str());
-                if (ImGui::Button("Identify attachment with F8")) Start(3);
+                if (ImGui::Button("Check mount")) CheckMount();
             }
-            if (!m.attachment.empty() && !m.axes.empty()) {
+            const bool verified=!m.attachment.empty() && (!m.pinned || ui.tool);
+            if (verified && m.axes.empty() && !m.fixedBucket && !ui.automatic) {
+                if (ImGui::Button("Read joint list from F8 dump")) Start(3);
+            }
+            if (verified && !m.axes.empty()) {
+                ImGui::TextWrapped("Optional measurements use F8 and export a game dump. You can enter values instead.");
                 if (ui.review) Review();else EditAxis();
             }
             ImGui::Separator();

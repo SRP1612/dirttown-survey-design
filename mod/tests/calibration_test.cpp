@@ -5,6 +5,11 @@
 using namespace calibration;
 
 int main(int argc,char** argv) {
+    Model fixed,detachable;
+    Definition(fixed,"[[grade_hold]]\nedge = { body = \"bucket\", across = [1, 0, 0], width = 2.15 }\n");
+    assert(fixed.fixedBucket && !fixed.pinned && fixed.axes.empty());
+    Definition(detachable,"[[grade_hold]]\nedge = \"pinned\"\n");
+    assert(detachable.pinned && !detachable.fixedBucket);
     Model m;
     m.id="excavator"; m.build="test"; m.revision="1"; m.attachment="bucket";
     m.axes.push_back({"boom","Boom"});

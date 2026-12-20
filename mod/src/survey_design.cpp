@@ -1349,7 +1349,7 @@ static void ToggleFollow() {
         Say("S&D could not connect to the grading controls. Check the loader log."); return;
     }
     g_trial = target;
-    contour::active.store(std::make_shared<contour::Session>(target,driver,GetTickCount64(),profile.mode,edge.width,boom));
+    contour::active.store(std::make_shared<contour::Session>(target,driver,GetTickCount64(),profile.mode,edge.width,boom,profile.stick,profile.curl));
     g_follow = true;
     g_followState = kFollowOn;
     g_followN = 1;
@@ -5139,6 +5139,7 @@ static void Update(uintptr_t site) {
                 g_followSetting = bf; g_contourEnabled = bf.empty() ? settings_spec::Values{}.bladesFollowCurves : (bf == "on" || bf == "yes" || bf == "true" || bf == "1");
                 if (!g_contourEnabled && g_follow) StopContour();
             }
+            contour::limiter=settings_spec::TrimLower(SettingStr("excavator limiter"))=="soft" ? contour::Limiter::Soft : contour::Limiter::Hard;
             g_offPlaneTol = std::clamp(SettingNum("off plane tolerance m", settings_spec::Values{}.offPlaneToleranceM), 0.02, 2.0);
             contour::tolerance.store(float(g_offPlaneTol), std::memory_order_relaxed);
             g_bankPct = BankSettingPct("bank angle deg", "bank percent", 0);
@@ -6739,6 +6740,7 @@ static settings_spec::Values SettingsSnapshot() {
     v.editStep = std::clamp(std::round(SettingNum("edit step", .1) / .02) * .02, .02, 5.0);
     v.undoSteps = int(g_undo.Cap()); v.roadHalfWidth = g_roadHalf; v.roadWidthM = g_roadWidth;
     v.roadCurves = g_curves; v.curveRadius = g_curveR; v.curveStickSpacing = g_curveSpacing;
+    v.excavatorLimiter=contour::LimiterName();
     v.bladesFollowCurves = g_contourEnabled; v.offPlaneToleranceM = g_offPlaneTol; v.bankAngleDeg = bank::PctToDeg(g_bankPct); v.bankMaxDeg = bank::PctToDeg(g_eMax);
     v.gradeRadius = g_gradeRadius; v.gradeLength = g_gradeLength;
     v.designSpeedKmh = g_speed; v.bankRunoffM = g_bankRunoff; v.bankRunoffOnTangent = g_bankTan; v.bankAutoTransition = g_bankAutoTrans;
@@ -7501,7 +7503,7 @@ static void CapturePlaytest() {
     using evidence::Object;
     Object settings, bindings, snapshot;
     settings.Add("pad max edge m", g_padMaxEdge).Add("blades follow curves", g_contourEnabled)
-        .Add("off plane tolerance m", g_offPlaneTol)
+        .Add("excavator limiter",contour::LimiterName()).Add("off plane tolerance m", g_offPlaneTol)
         .Add("bank percent", g_bankPct).Add("bank max percent", g_eMax).Add("design speed kmh", g_speed)
         .Add("grade radius m", g_gradeRadius).Add("grade length m", g_gradeLength)
         .Add("bank runoff m", g_bankRunoff).Add("bank runoff on tangent", g_bankTan)
@@ -7548,8 +7550,12 @@ static void CapturePlaytest() {
             .Add("edge_width_m",s->edgeWidth).Add("lift_reads",s->liftReads.load()).Add("cross_reads",s->crossReads.load())
             .Add("updates", s->updates.load()).Add("tip_misses", s->tipMisses.load())
             .Add("recovered", s->recovered.load());
-        if (s->excavator) tracking.Add("bucket_state",s->Status()).Add("limited_steps",s->limitReads.load())
-            .Add("last_down_cap",s->downScale.load());
+        if (s->excavator) {
+            tracking.Add("bucket_state",s->Status()).Add("limited_steps",s->limitReads.load())
+                .Add("limiter",contour::LimiterName()).Add("stick_limited_steps",s->stickLimited.load())
+                .Add("curl_limited_steps",s->curlLimited.load()).Add("last_down_cap",s->downScale.load());
+            if (s->coverage!=contour::Coverage::None) tracking.Add("lowest_clearance_m",s->gapM.load());
+        }
         if (s->HasSample())
             tracking.Add("lift_error_m", s->lift.load()).Add("tilt_error_m", s->tilt.load());
         if (g_independent) tracking.Add("road", mapview::SlotName(&g_design, s->run->road.area));
@@ -8217,8 +8223,9 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             if (ImGui::IsItemHovered()) {
                 char fk[24] = ""; ml->KeyName(MOD, "follow curves", fk, sizeof fk);
                 if (tracking && tracking->excavator)
-                    ImGui::SetTooltip("Release the boom within %.2f %s of grade to follow.\nLIMIT softens boom down. Curl and stick can still dig below grade.\nOUTSIDE leaves all controls free. Press %s to disarm.",
-                        readout::Length(contour::kCaptureM),readout::Unit(),fk[0] ? fk : "Ctrl+T");
+                    ImGui::SetTooltip("Steady the bucket and release the boom from %.2f %s below to %.2f %s above grade.\nHard for bulk digging, Soft for feathering. Choose in Roads & Banking.\nLIMIT reduces input. Momentum can still carry the bucket below grade.\nPress %s to disarm.",
+                        readout::Length(contour::kBreakawayM),readout::Unit(),readout::Length(contour::kCaptureM),
+                        readout::Unit(),fk[0] ? fk : "Ctrl+T");
                 else ImGui::SetTooltip("Click or press %s to follow the selected S&D road and any linked pad.\nKeep the blade midpoint on the design. Tips can overhang road sides only.\nGame Hold Grade takes priority. Off-plane tolerance: %.2f %s", fk[0] ? fk : "Ctrl+T", readout::Length(g_offPlaneTol), readout::Unit());
             }
             dl->AddCircleFilled(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, dotCol, 20);
@@ -8234,7 +8241,26 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(dotCol), "%s", stateTxt);
             }
             if (g_machine) Row(dl, "GAME HOLD", contour::Holding(g_machine) ? "ON" : "OFF");
-            if (tracking && tracking->mode != contour::Mode::Full && tracking->HasSample()) {
+            if (tracking && tracking->excavator) {
+                const auto coverage=tracking->coverage.load();
+                const auto state=tracking->bucket.load();
+                const double gap=tracking->gapM.load();
+                Row(dl,"LIMITER",contour::limiter==contour::Limiter::Hard ? "HARD" : "SOFT");
+                if (coverage!=contour::Coverage::None) {
+                    char distance[48];
+                    snprintf(distance,sizeof distance,"%.2f %s %s",readout::Length(std::abs(gap)),
+                        readout::Unit(),gap<0 ? "below" : "above");
+                    Row(dl,tracking->lowCentre ? "CENTRE" : "LOW TIP",std::abs(gap)<.005 ? "On grade" : distance);
+                }
+                if (coverage==contour::Coverage::Partial) SlipNote("Tip out. Centre the bucket.");
+                else if (coverage==contour::Coverage::None) SlipNote("Move both tips over the road.");
+                else if (state!=contour::Bucket::Tracking) {
+                    if (gap < -contour::kBreakawayM) SlipNote("Below range. Raise boom.");
+                    else if (gap > contour::kCaptureM) SlipNote("Lower slowly toward grade.");
+                    else if (state==contour::Bucket::Manual) SlipNote("Release boom to track.");
+                    else SlipNote("Hold still to track.");
+                }
+            } else if (tracking && tracking->mode != contour::Mode::Full && tracking->HasSample()) {
                 const float lift = tracking->lift.load();
                 char correction[64];
                 snprintf(correction,sizeof correction,"%s %.2f %s",lift >= 0 ? "Raise" : "Lower",readout::Length(std::abs(lift)), readout::Unit());
@@ -8247,7 +8273,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 Row(dl, "TEST ROAD", "0 stakes / 6% bank");
                 SlipNote("Ctrl+F7 removes the temporary road.");
             }
-            if (offPlane) {
+            if (offPlane && !tracking->excavator) {
                 const double ctrM = tracking ? tracking->centreMm.load() / 1000. : 0;
                 const double tipM = tracking ? tracking->tipMm.load() / 1000. : 0;
                 const double errM = std::max(ctrM,tipM);

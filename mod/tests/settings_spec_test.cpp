@@ -6,6 +6,9 @@
 int main() {
     using namespace settings_spec;
     Values v;
+    assert(v.excavatorLimiter=="hard" && ChoicesFor("excavator limiter").count==2);
+    assert(ValidateSetting("excavator limiter","Soft").normalizedValue=="soft");
+    assert(!ValidateSetting("excavator limiter","0.5").ok);
     assert(KeyBindings{}.keyKeys == "Ctrl+K");
     assert(SlipFooter("", "") == "Map: Ctrl+M   Keys: Ctrl+K");
     assert(SlipFooter("Ctrl+M", "Num.") == "Map: Ctrl+M   Keys: Num.");

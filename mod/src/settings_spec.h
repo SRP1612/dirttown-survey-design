@@ -37,6 +37,7 @@ struct Values {
     double curveRadius = 15.0;
     double curveStickSpacing = 5.0;
     bool bladesFollowCurves = true;      // experimental; on by default since loop roads (Wave 5)
+    std::string excavatorLimiter = "hard";
     double offPlaneToleranceM = 0.15;    // OFF PLANE indicator tolerance in metres (0.02..2.0, default 0.15)
     double bankAngleDeg = 0.0;
     double bankMaxDeg = 4.5739;          // display angle for the original 8% cap
@@ -93,6 +94,7 @@ inline constexpr SettingMeta kSettings[] = {
     {"curve radius", "Default curve radius", "Roads & Banking", "m", "Starting radius for new road bends (2..1000 m).", false},
     {"curve stick spacing", "Curve stick spacing", "Roads & Banking", "m", "Spacing between numbered curve rings (1..100 m).", false},
     {"blades follow curves", "S&D tracking", "Roads & Banking", "", "Allow independent S&D blade control. Ctrl+T starts it on a selected S&D road. Game Hold Grade stays separate.", true},
+    {"excavator limiter", "Excavator limiter", "Roads & Banking", "", "Hard brakes early for bulk digging. Soft allows light feathering. Applies with S&D tracking armed on supported fixed buckets.", true},
     {"off plane tolerance m", "Off-plane tolerance", "Roads & Banking", "m", "Distance an active contour hold edge may deviate from the design plane before showing OFF PLANE (0.02..2.0 m, default 0.15).", false},
     {"bank angle deg", "Default bank (deg)", "Roads & Banking", "deg", "Bank angle with design speed off. Enter 0 to 45 degrees.", false},
     {"bank max deg", "Max auto bank (deg)", "Roads & Banking", "deg", "Maximum bank from design speed. Enter 0 to 45 degrees.", false},
@@ -120,9 +122,11 @@ struct Choices {
     int count = 0;
     bool isBool = false;
 };
+inline constexpr const char* kExcavatorLimiters[] = {"hard","soft"};
 inline constexpr const char* kOnOff[2] = {"on", "off"};
 
 inline Choices ChoicesFor(const char* name) {
+    if (!strcmp(name, "excavator limiter")) return {kExcavatorLimiters,2,false};
     if (!strcmp(name, "readout units")) return {kReadoutUnits, 2, false};
     if (!strcmp(name, "volume units")) return {kVolumeUnits, 3, false};
     if (!strcmp(name, "hud corner")) return {kHudCorners, 4, false};
@@ -196,6 +200,7 @@ inline std::string CurrentValueString(const std::string& name, const Values& cur
     if (key == "curve radius") return FormatNum(cur.curveRadius, 2);
     if (key == "curve stick spacing") return FormatNum(cur.curveStickSpacing, 2);
     if (key == "blades follow curves") return cur.bladesFollowCurves ? "on" : "off";
+    if (key == "excavator limiter") return cur.excavatorLimiter;
     if (key == "off plane tolerance m") return FormatNum(cur.offPlaneToleranceM, 2);
     if (key == "bank angle deg") return FormatNum(cur.bankAngleDeg);
     if (key == "bank max deg") return FormatNum(cur.bankMaxDeg);
@@ -310,6 +315,10 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     }
     if (key == "curve radius") return numericRange(2.0, 1000.0, 0.0, 2);
     if (key == "curve stick spacing") return numericRange(1.0, 100.0, 0.0, 2);
+    if (key == "excavator limiter") {
+        if (val!="hard" && val!="soft") return reject("expected hard or soft");
+        res.ok=true; res.normalizedValue=val; return res;
+    }
     if (key == "off plane tolerance m") return numericRange(0.02, 2.0, 0.01, 2);
     if (key == "bank angle deg" || key == "bank max deg") return numericRange(0.0, 45.0, 0.0, 4);
     if (key == "design speed kmh") return numericRange(0.0, 200.0, 0.0, 1);

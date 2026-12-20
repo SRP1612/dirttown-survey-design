@@ -308,7 +308,7 @@ help = "Experimental solo test. Create/remove a temporary banked road at your bl
 [[setting]]
 name = "calibrate vehicle"
 default = "Ctrl+F5"
-help = "Open solo tool calibration while seated. F8 records positions. Profiles never enable automatic control."
+help = "Open solo tool calibration while seated. Attachment checks are automatic. Optional F8 measurements export game dumps. Profiles never enable automatic control."
 
 [[setting]]
 name = "follow curves"
@@ -319,6 +319,11 @@ help = "Start or stop S&D tracking on the selected road. ON controls lift and ti
 name = "blades follow curves"
 default = "on"
 help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle entry. Press Ctrl+T to start on a selected S&D road."
+
+[[setting]]
+name = "excavator limiter"
+default = "hard"
+help = "Excavator limiter on supported fixed buckets. Hard brakes early for bulk digging. Soft leaves more travel for feathering."
 
 [[setting]]
 name = "off plane tolerance m"

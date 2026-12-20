@@ -1,5 +1,5 @@
 // Solo S&D controller. Never toggles, captures or refreshes Dirt Town Hold Grade.
-// Outputs affect only the current machine step, including manual boom-down limits.
+// Outputs affect only the current machine step, including manual bucket limits.
 #pragma once
 #include "grade_vehicle.h"
 #include "grade_profile.h"
@@ -39,7 +39,29 @@ inline const char* BucketLabel(Bucket state) {
 }
 inline constexpr double kCaptureM=.15, kBreakawayM=.30;
 inline constexpr unsigned kSettleSteps=8, kBlendSteps=12;
-inline constexpr double kFeatherM=.25, kStopM=.01;
+enum class Limiter { Hard, Soft };
+inline std::atomic<Limiter> limiter{Limiter::Hard};
+inline const char* LimiterName() { return limiter==Limiter::Soft ? "soft" : "hard"; }
+enum class Coverage { None, Partial, Full };
+struct Motion {
+    uint64_t tick=0;
+    int direction=0;
+    bool braking=false;
+    double output=0;
+    // The same lever may be read repeatedly in a single vehicle step.
+    // Infer closing motion from actual edge travel, never from a fixed
+    // stick/curl sign: the same lever can raise the teeth at another angle.
+    double Limit(uint64_t now,double value,double closing,double cap,bool hard) {
+        if (tick==now) return output;
+        const int sign=value>.065 ? 1 : value<-.065 ? -1 : 0;
+        if (!sign || !tick || tick+1!=now || sign!=direction || closing<-.0005 || cap>=1) braking=false;
+        else if (closing>.0005) braking=true;
+        tick=now;direction=sign;
+        const double travel=hard ? cap : .12+.88*cap;
+        output=braking ? std::clamp(value,-travel,travel) : value;
+        return output;
+    }
+};
 inline double Clearance(const trial::Errors& err) {
     return std::min({err.centre,err.plus,err.minus});
 }
@@ -52,8 +74,16 @@ struct Session {
     const bool excavator;
     std::atomic<uint64_t> limitedTick{0}, limitReads{0};
     std::atomic<float> downScale{1};
+    const char *stickKey, *curlKey;
+    Motion stick, curl;
+    std::atomic<uint64_t> stickLimited{0}, curlLimited{0};
+    std::atomic<float> gapM{0};
+    std::atomic<bool> lowCentre{false};
+    std::atomic<Coverage> coverage{Coverage::None};
     uint64_t checkedTick=0, outsideTick=0;
-    double clearance=0, downCap=1;
+    double clearance=0, downCap=1, closing=0;
+    trial::Edge sampledEdge{};
+    trial::Errors sampledErrors{};
     std::atomic<Bucket> bucket;
     // Owned by the machine step. Count distinct ticks, not calls to engaged().
     unsigned settled=0, blend=0;
@@ -74,12 +104,14 @@ struct Session {
     std::atomic<int> centreMm{0}, tipMm{0};
     std::atomic<float> lift{0}, tilt{0};
     Session(std::shared_ptr<const trial::Run> r, Driver d, uint64_t now,
-            Mode axes = Mode::Full, float width = 0, Boom axis = Boom::None)
+            Mode axes = Mode::Full, float width = 0, Boom axis = Boom::None,
+            const char* arm=nullptr, const char* tool=nullptr)
         : run(std::move(r)), driver(d), mode(axes), edgeWidth(width),
           boom(axis), excavator(axis!=Boom::None && d==Driver::Script && axes==Mode::Elevation && run->project),
-          bucket(excavator ? Bucket::Ready : Bucket::Disabled), start(now) {}
+          stickKey(arm),curlKey(tool),bucket(excavator ? Bucket::Ready : Bucket::Disabled), start(now) {}
     const char* Status() const {
-        if (limitedTick && limitedTick+1>=tick && bucket==Bucket::Manual) return "LIMIT";
+        if (coverage!=Coverage::None && limitedTick && limitedTick+1>=tick) return "LIMIT";
+        if (coverage==Coverage::Partial) return "EDGE";
         return BucketLabel(bucket.load());
     }
     void Wait(Bucket phase) {
@@ -93,7 +125,8 @@ struct Session {
         Wait(outsideTick==tick ? Bucket::Outside : Bucket::Manual);
         measuredTick=tick.load(); // a second engaged() this step cannot take over
     }
-    bool Capture(const trial::Edge& edge, double distance) {
+    bool Capture(const trial::Edge& edge, double gap) {
+        const double distance=std::abs(gap);
         if (bucket==Bucket::Tracking && measuredTick+1==tick && distance<=kBreakawayM) return true;
         // A high return, a rapid swing through the area or an unsettled
         // bucket must never start a powered descent.
@@ -101,7 +134,9 @@ struct Session {
             std::abs(edge.y-previous.y)<.015 &&
             std::hypot(edge.dx-previous.dx,edge.dz-previous.dz)<.01;
         previous=edge;
-        settled=distance>kCaptureM ? 0 : stable ? settled+1 : 1;
+        // A shallow overcut may recover upward, but never power down
+        // from above the original capture height on a high return.
+        settled=(gap>kCaptureM || gap < -kBreakawayM) ? 0 : stable ? settled+1 : 1;
         if (settled<kSettleSteps) { Wait(Bucket::Ready); return false; }
         settled=0;
         bucket=Bucket::Tracking;
@@ -173,26 +208,78 @@ inline bool Calculate(const trial::Run& run, const trial::Edge& e, Demand& cmd, 
     cmd = {-double(err.centre),double(err.plus)-err.minus};
     return std::isfinite(cmd.lift) && std::isfinite(cmd.tilt);
 }
+// One grade sample per step, shared by the lever, release and hold
+// callbacks. Never extend a road beyond its shoulders for a bucket.
+inline Coverage ReadBucket(Session& s) {
+    const auto tick=s.tick.load();
+    if (s.checkedTick==tick) return s.coverage.load();
+    auto& edge=s.sampledEdge;
+    auto& err=s.sampledErrors;
+    if (!trial::Pose(s.run->machine,&edge) || std::abs(edge.width-s.edgeWidth)>.01f) {
+        s.Cancel(Stop::Pose);
+        s.coverage=Coverage::None;
+        return Coverage::None;
+    }
+    Coverage coverage=Coverage::Full;
+    if (!trial::Sample(*s.run,edge,0,&err)) {
+        double y=0;
+        // Hard still protects the portion on the design. Never command
+        // automatic tracking on incomplete coverage or invent tip heights.
+        if (limiter==Limiter::Hard && trial::Target(*s.run,edge.x,edge.z,&y)) {
+            coverage=Coverage::Partial;
+            err.centre=float(edge.y-y);
+            auto tip=[&](double arm) {
+                double target;
+                return trial::Target(*s.run,edge.x+arm*edge.dx,edge.z+arm*edge.dz,&target)
+                    ? float(edge.y+arm*edge.dy-target) : err.centre;
+            };
+            err.plus=tip(edge.width*.5);err.minus=tip(-edge.width*.5);
+        } else coverage=Coverage::None;
+    }
+    if (coverage!=Coverage::Full) {
+        s.outsideTick=tick;
+        s.Wait(Bucket::Outside);
+    }
+    if (coverage==Coverage::None) {
+        s.stick={}; s.curl={}; s.limitedTick=0;
+        s.coverage=coverage; s.checkedTick=tick;
+        return coverage;
+    }
+    const auto gap=Clearance(err);
+    const bool consecutive=s.checkedTick && s.checkedTick+1==tick && s.coverage==coverage;
+    s.closing=consecutive ? s.clearance-gap : 0;
+    const bool hard=limiter==Limiter::Hard;
+    const double stop=hard ? .04 : .01;
+    const double start=hard ? .50 : .25;
+    const double lead=std::clamp((hard ? 8 : 4)*s.closing,0.,hard ? .45 : .20);
+    s.downCap=std::clamp((gap-lead-stop)/(start-stop),0.,1.);
+    s.downScale=float(s.downCap);
+    s.checkedTick=tick; s.clearance=gap;
+    s.gapM=float(gap); s.lowCentre=err.centre<std::min(err.plus,err.minus);
+    s.coverage=coverage;
+    return coverage;
+}
 inline bool Measure(Session& s, Demand& cmd) {
     trial::Edge edge{};
     trial::Errors err{};
-    if (!trial::Pose(s.run->machine,&edge) || (s.edgeWidth && std::abs(edge.width-s.edgeWidth) > .01f)) {
-        s.Cancel(Stop::Pose);
-        return false;
-    }
-    if (!Calculate(*s.run,edge,cmd,err)) {
-        if (s.excavator) { s.outsideTick=s.tick.load(); s.Wait(Bucket::Outside); return false; }
-        double centre;
-        if (!trial::Target(*s.run,edge.x,edge.z,&centre)) s.Cancel(Stop::Centre);
-        else if (++s.tipMisses >= kTipWait) s.Cancel(Stop::Coverage);
-        s.offSince=0;
-        return false; // no lift, tilt or cached script error while either tip lacks support
-    }
-    if (!Available(s)) return false;
     if (s.excavator) {
-        // With no roll authority, following the midpoint could bury the low corner.
-        cmd.lift=-Clearance(err);
-        if (!s.Capture(edge,std::abs(cmd.lift))) return false;
+        if (ReadBucket(s)!=Coverage::Full || !Available(s)) return false;
+        err=s.sampledErrors;
+        cmd={-s.clearance,0};
+        if (!s.Capture(s.sampledEdge,s.clearance)) return false;
+    } else {
+        if (!trial::Pose(s.run->machine,&edge) || (s.edgeWidth && std::abs(edge.width-s.edgeWidth) > .01f)) {
+            s.Cancel(Stop::Pose);
+            return false;
+        }
+        if (!Calculate(*s.run,edge,cmd,err)) {
+            double centre;
+            if (!trial::Target(*s.run,edge.x,edge.z,&centre)) s.Cancel(Stop::Centre);
+            else if (++s.tipMisses >= kTipWait) s.Cancel(Stop::Coverage);
+            s.offSince=0;
+            return false;
+        }
+        if (!Available(s)) return false;
     }
     if (s.tipMisses.exchange(0)) ++s.recovered;
     const auto now = GetTickCount64();
@@ -257,48 +344,35 @@ inline bool Context(void* L, Step& step) {
 using Argument = const char* (*)(void*,int,size_t*);
 inline Argument argument=nullptr;
 inline PushNumber lever=nullptr;
-inline double LimitDown(Session& s,double value) {
+inline double BucketInput(Session& s,std::string_view key,double value) {
+    const bool boom=key==(s.boom==Boom::Lift ? "lift" : "boom");
+    const bool stick=s.stickKey && key==s.stickKey;
+    const bool curl=s.curlKey && key==s.curlKey;
+    if (!boom && !stick && !curl) return value;
+    if (!Available(s) || ReadBucket(s)==Coverage::None) return value;
     const auto tick=s.tick.load();
-    if (s.outsideTick==tick) return value;
-    if (s.checkedTick!=tick) {
-        trial::Edge edge{};
-        trial::Errors err{};
-        if (!trial::Pose(s.run->machine,&edge) || std::abs(edge.width-s.edgeWidth)>.01f) {
-            s.Cancel(Stop::Pose);
-            return value;
-        }
-        if (value<-.065) s.Manual(); // ignore minor centred-stick drift
-        if (!trial::Sample(*s.run,edge,0,&err)) {
-            s.outsideTick=tick;
-            s.Wait(Bucket::Outside);
-            return value;
-        }
-        // Account for a fast approach during the last few machine steps.
-        // Only a fresh, consecutive measurement may predict closing speed.
-        const double gap=Clearance(err);
-        const double lead=s.checkedTick && s.checkedTick+1==tick ?
-            std::clamp(4*(s.clearance-gap),0.,.20) : 0.;
-        s.checkedTick=tick;
-        s.clearance=gap;
-        s.downCap=std::clamp((gap-lead-kStopM)/(kFeatherM-kStopM),0.,1.);
-        s.downScale=float(s.downCap);
-        if (s.downCap < -value) { s.limitedTick=tick; ++s.limitReads; }
-        else s.limitedTick=0;
+    double result=value;
+    if (boom) {
+        if (value<-.065) s.Manual();
+        result=std::max(value,-s.downCap); // raising the boom is always unrestricted
+    } else {
+        auto& motion=stick ? s.stick : s.curl;
+        const bool first=motion.tick!=tick;
+        result=motion.Limit(tick,value,s.closing,s.downCap,limiter==Limiter::Hard);
+        if (first && result!=value) ++(stick ? s.stickLimited : s.curlLimited);
     }
-    // Cap large requests first, preserving a light feathering input.
-    return s.stopped==Stop::None ? std::max(value,-s.downCap) : value;
+    if (s.stopped!=Stop::None) return value;
+    if (result!=value && s.limitedTick.exchange(tick)!=tick) ++s.limitReads;
+    return result;
 }
 inline void Lever(void* L,double value) {
-    if (value<0 && value>=-1) {
-        auto s=active.load();
-        Step step;
-        if (s && s->excavator && Context(L,step) && Matches(*s,step.machine,Driver::Script)) {
-            size_t length=0;
-            const auto key=argument(L,1,&length);
-            const auto name=s->boom==Boom::Lift ? "lift" : "boom";
-            if (key && length==4 && !memcmp(key,name,4) && Available(*s))
-                value=LimitDown(*s,value);
-        }
+    auto s=active.load();
+    Step step;
+    if (s && s->excavator && std::abs(value)<=1 && Context(L,step) &&
+        Matches(*s,step.machine,Driver::Script)) {
+        size_t length=0;
+        const auto key=argument(L,1,&length);
+        if (key && length<=5) value=BucketInput(*s,{key,length},value);
     }
     lever(L,value);
 }

@@ -73,6 +73,12 @@ int main() {
         name="swing"
         [[control]]
         name="stick"
+        kind="axis"
+        ends=["out","in"]
+        [[control]]
+        name="tilt"
+        kind="axis"
+        ends=["dump","curl"]
         [[control]]
         name="boom"
         kind="axis"
@@ -80,9 +86,10 @@ int main() {
     )"+bucket;
     assert(resolve().excavator==Boom::None);
     auto& def=files[root+"machine.toml"];
-    def.replace(def.find("ends="),def.find('\n',def.find("ends="))-def.find("ends="),
+    def.replace(def.rfind("ends="),def.find('\n',def.rfind("ends="))-def.rfind("ends="),
                 R"(ends=["down", "up"])");
     assert(resolve().excavator==Boom::Boom);
+    assert(std::string_view(resolve().stick)=="stick" && std::string_view(resolve().curl)=="tilt");
     files[root+"machine.toml"] += "\nedge = \"pinned\"\n";
     assert(resolve().mode==Mode::Guidance);
     files[root+"mod.toml"] = "[[item]]\nid=\"new_machine\"\nfile=\"../other.toml\"";

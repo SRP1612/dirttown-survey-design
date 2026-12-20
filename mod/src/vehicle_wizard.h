@@ -9,10 +9,13 @@ struct Wizard {
     string name,account,notice,lastZip,source,capability;
     std::vector<string> dirs;
     bool open=false, guidance=false, review=false, eligible=false, sequence=false;
-    bool automatic=false;
+    bool automatic=false, discovered=false;
     std::map<string,double> restJoints;
     string restAxis;
-    int slot=-1; // -1 editor, 0 rest, 1 first end, 2 second end, 3 identify tool
+    int slot=-1; // -1 editor, 0 rest, 1 first end, 2 second end, 3 optional joint list
+    uintptr_t tool=0;
+    string toolName;
+    uint64_t nextMountCheck=0;
     size_t index=0;
     uint64_t nextPoll=0, promptUntil=0, retryAt=0;
     char binding[64]{};
@@ -101,16 +104,11 @@ static void Enter() {
     trial::Edge e{};
     auto family=contour::Detect(g_machine);
     bool readable=family!=contour::Driver::None && trial::Pose(g_machine,&e);
-    if (!readable && m.axes.empty()) return;
-    if (m.axes.empty()) {
-        // A readable edge with no literal declarations can still expose
-        // native joint names in the identification capture.
-        m.pinned=true;
-    }
+    if (!readable && m.axes.empty() && !m.pinned) return;
     SetTracking(readable,readable?TrackingProfile(family,ui.name,e.width).mode:grade_profile::Mode::Guidance);
     ui.eligible=true;
     ml->KeyName(MOD,"calibrate vehicle",ui.binding,sizeof ui.binding);
-    if (!m.pinned) {m.attachment="none";Load();}
+    if (!m.pinned) {ui.toolName=m.attachment="none";Load();}
     if (NeedsPrompt()) ui.promptUntil=GetTickCount64()+12000;
 }
 static string Latest(bool fresh=false) {
@@ -152,6 +150,49 @@ static evidence::Object Snapshot() {
           .Add("attachment",m.attachment).Add("source",ui.source).Add("axes",axes);
     return record;
 }
+// A fixed edge never needs identification. A genuinely interchangeable
+// tool must be matched to this carrier, even with duplicate machines on site.
+static void ClearTool() {
+    auto& m=ui.model;
+    ui.restJoints.clear(); ui.restAxis.clear();
+    if (ui.discovered) {m.axes.clear();ui.discovered=false;}
+    for (auto& a:m.axes) {a.seen=a.manual=0;a.value={};}
+    ui.index=0;ui.review=false;ui.slot=-1;ui.sequence=false;
+    ui.tool=0;ui.toolName.clear();m.attachment.clear();ui.source.clear();
+}
+static bool CheckMount() {
+    if (!ui.model.pinned) return true;
+    uintptr_t tool=0;
+    char name[224]{};
+    if (ui.machine!=g_machine || !grade_vehicle::MountLayout() ||
+        !grade_vehicle::Mounted(g_site,g_machine,tool) ||
+        (tool && (!ml->MachineName || !ml->MachineName(tool,name,sizeof name) || !SimpleName(name)))) {
+        ClearTool();
+        ui.notice="Cannot verify one attached tool. Check the mount and try again.";
+        return false;
+    }
+    const string id=tool?Id(name):"none";
+    if (tool==ui.tool && ui.toolName==id) return true;
+    const bool changed=!ui.toolName.empty();
+    ClearTool();
+    string key=id;
+    if (tool) {
+        string definition;
+        auto version=Resolve(ui.dirs,id,definition);
+        if (version=="ambiguous" || version=="missing") {ui.notice="Cannot identify this attachment.";return false;}
+        if (!version.empty()) key+="@"+version;
+    }
+    ui.tool=tool;ui.toolName=id;ui.model.attachment=key;
+    Load();
+    ui.review=!ui.source.empty();
+    trial::Edge edge{};
+    const auto family=contour::Detect(g_machine);
+    const bool readable=family!=contour::Driver::None && trial::Pose(g_machine,&edge);
+    SetTracking(readable,readable?TrackingProfile(family,ui.name,edge.width).mode:grade_profile::Mode::Guidance);
+    ui.notice=!tool?"No tool mounted. Attach a tool to calibrate it.":
+        changed?"Attachment changed. Check the new tool.":"";
+    return false; // cancel any action requested for the previous mount
+}
 static void Accept(Pose& p);
 static void Poll() {
     const auto now=GetTickCount64();
@@ -168,35 +209,23 @@ static void Poll() {
 }
 static void Accept(Pose& p) {
     auto& m=ui.model;
-    string tool=p.attachment;
-    if (tool!="none") {
-        string definition;
-        auto version=Resolve(ui.dirs,tool,definition);
-        if (version=="ambiguous" || version=="missing") {ui.notice="Cannot identify this attachment.";return;}
-        if (!version.empty()) tool+="@"+version;
-    }
-    if (tool!=m.attachment) {
-        m.attachment=tool;
-        ui.restJoints.clear(); ui.restAxis.clear();
-        for (auto& a:m.axes) {a.seen=a.manual=0;a.value={};}
-        ui.index=0;ui.review=false;
-        if (m.axes.empty()) for (auto& [key,value]:p.joints) m.axes.push_back({key,key});
-        Load();
-        if (ui.slot!=3) {
-            ui.slot=-1;ui.notice="Attachment changed. Unsaved readings cleared. Check the new tool.";return;
-        }
-    }
-    if (ui.slot==3) {
-        trial::Edge e{};
-        auto family=contour::Detect(g_machine);
-        const bool readable=g_machine && family!=contour::Driver::None && trial::Pose(g_machine,&e);
-        SetTracking(readable,readable?TrackingProfile(family,ui.name,e.width).mode:grade_profile::Mode::Guidance);
-        ui.review=!ui.source.empty() && ui.source!="Draft";
-        ui.slot=-1;
-        ui.notice=m.axes.empty()?"No measurable joints in this dump.":m.attachment=="none"?
-            "No attached tool in this dump. Mount a bucket before calibrating its edge.":"Attachment identified.";
+    if (p.attachment!=ui.toolName) {
+        ClearTool();
+        if (!m.pinned) ui.toolName=m.attachment="none";
+        ui.notice="Attachment mismatch. Check the tool before recording again.";
         return;
     }
+    if (ui.slot==3 && m.axes.empty()) {
+        // Optional joint discovery for mods without declared lever mappings.
+        // The mount was already identified independently of this dump.
+        for (const auto& [key,value]:p.joints) m.axes.push_back({key,key});
+        ui.discovered=!m.axes.empty();
+        ui.slot=-1;
+        if (ui.discovered) Load();
+        ui.notice=ui.discovered?"Check the axes before recording.":"No joint readings in this dump.";
+        return;
+    }
+    if (ui.slot<0 || ui.slot>2 || ui.index>=m.axes.size()) return;
     Measure(m,p);
     auto& a=m.axes.at(ui.index);
     auto it=p.joints.find(a.key);
@@ -228,6 +257,7 @@ static void Accept(Pose& p) {
     evidence::Event("vehicle_calibration",Snapshot());
 }
 static void Save() {
+    if (!CheckMount()) return;
     auto& m=ui.model;
     auto path=File(m);
     MakeDir(OutputRoot());MakeDir(OutputRoot()+"\\vehicle_profiles");

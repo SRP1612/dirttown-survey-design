@@ -34,6 +34,16 @@ int main() {
     memcpy(vehicle.data(),&p,sizeof p);
     vehicle[0xCA4]=2;
     const auto m=uintptr_t(vehicle.data());
+    // The mounted tool belongs to the exact carrier, even on duplicate machines.
+    std::vector<uintptr_t> site(0x11bf0/8+1),tool(0x1050/8+1),second(tool);
+    uintptr_t list[]{uintptr_t(tool.data()),uintptr_t(second.data())}, matched=42;
+    site[0x11be8/8]=uintptr_t(list);site[0x11bf0/8]=2;
+    auto lookup=[&]{return grade_vehicle::Mounted(uintptr_t(site.data()),m,matched);};
+    second.back()=uintptr_t(other.data());
+    assert(lookup() && !matched);
+    tool.back()=m;assert(lookup() && matched==list[0]);
+    second.back()=m;assert(!lookup());
+    site.back()=4097;assert(!lookup());
     // A fixed native colour and a 2 m native offset must not affect S&D.
     vehicle[0x5DC]=6;
     float offset=2;
@@ -277,6 +287,7 @@ int main() {
     // operator, then blend in once per machine step over the new cut.
     auto project=std::make_shared<trial::Run>(*target);
     project->project=true; project->tipAllowance=0;
+    limiter=Limiter::Soft;
     auto bucket=std::make_shared<Session>(project,Driver::Script,GetTickCount64(),Mode::Elevation,4.f,Boom::Lift);
     active.store(bucket);
     argument=ArgumentName; lever=Number;
@@ -348,6 +359,40 @@ int main() {
     edge.width=3;
     bucket->Tick(); Lever(lua,-1);
     assert(result==-1 && bucket->stopped==Stop::Pose);
+    edge=banked;
+    // Reproduce the last Flower Hill release: one tip on grade and
+    // the other 22.2 cm below, with all three samples over the road.
+    limiter=Limiter::Hard;
+    bucket=std::make_shared<Session>(project,Driver::Script,GetTickCount64(),Mode::Elevation,4.f,Boom::Lift,"reach","tilt");
+    active.store(bucket);
+    edge.x=100;edge.y=9.889;edge.dy=-.0555f;edge.dz=float(std::sqrt(1-edge.dy*edge.dy));
+    waitFor(Bucket::Ready,kSettleSteps-1);
+    bucket->Tick(); Engaged(lua,0); assert(flag);
+    Error(lua,9);assert(result>0 && result<.025 && std::abs(bucket->gapM+.222)<.001);
+    edge.y=9.5;waitFor(Bucket::Ready,kSettleSteps+1); // deep re-entry remains manual
+    edge.dy=0;edge.dz=1;edge.y=10.13;
+    bucket->Tick(); Lever(lua,-1);assert(result>-.21 && result<-.18);
+    for(auto mode:{Limiter::Hard,Limiter::Soft}) {
+        limiter=mode;
+        for(auto key:{"reach","tilt"}) {
+            axis=key;
+            edge.y=10.08;bucket->Tick();Lever(lua,.9);assert(result==.9);
+            edge.y=10.02;bucket->Tick();Lever(lua,.9);Lever(lua,.9);
+            assert(result==(mode==Limiter::Hard?0:.12));
+            bucket->Tick();Lever(lua,-.8);assert(result==-.8); // reversal always free
+            edge.y=10.09;bucket->Tick();Lever(lua,-.8);assert(result==-.8);
+            edge.z+=20;bucket->Tick();Lever(lua,.9);assert(result==.9);
+            edge.z-=20;
+        }
+    }
+    assert(bucket->stickLimited==2 && bucket->curlLimited==2);
+    limiter=Limiter::Hard;
+    axis="lift"; edge.z+=2.25;edge.y=10;
+    bucket->Tick();Lever(lua,-1);assert(result==0 && bucket->coverage==Coverage::Partial);
+    Engaged(lua,0); assert(!flag);
+    Lever(lua,1);assert(result==1);
+    edge.z+=20;
+    bucket->Tick();Lever(lua,-1);assert(result==-1 && bucket->coverage==Coverage::None);
     edge=banked;
     auto stalled=std::make_shared<Session>(project,Driver::Script,GetTickCount64(),Mode::Elevation,4.f,Boom::Lift);
     active.store(stalled);
