@@ -67,3 +67,25 @@ actual = "Pass 3, one attempt. R03 ID 8 was 0.039497 m west and 0.003466 m high.
 evidence = "134421945805081202_32832, 3ed2d55, 17-00-31-222 at 09:01-09:06, #223/227"
 fix = "f697e43"
 retest = "134421974194222775_41904, f697e43, Bandicam 17-44-04-733 at 03:25-03:27 and 05:04-05:05. #64/69/73 and #101/106/110. Both R01 insertions matched the unrounded endpoint means in all three coordinates. R02 stayed unchanged and both undos restored the original records. See PASS4_2026-12-19.md."
+
+[[finding]]
+id = "PATH-PREVIEW-1"
+severity = "medium"
+status = "fixed"
+steps = "On empty disposable Game stakes Red with automatic links, draw SW, SE, NE, NW corners of a level 88 by 42 m rectangle. Capture the solid lines and warning, Reverse twice, Finish and compare the open side. Undo once."
+expected = "The solid preview matches the planted links in both directions. Undo removes four stakes."
+actual = "Pass 5 C1, f697e43. Draft open west, planted open north, one trial. Native chain 3 0 1 2."
+evidence = "134421993062865685_57940, recording 14:14-14:16, F8 182913_t40281, survey 226. TestNativeRoadPreview."
+fix = "69c411a"
+retest = ""
+
+[[finding]]
+id = "KEYS-LAYER-1"
+severity = "low"
+status = "fixed"
+steps = "In full-screen map VIEW, toggle the configured key card (default Ctrl+K). Pan with middle drag, refocus the map, then hide and reopen the card. Repeat in a window overlapping the card."
+expected = "The card remains visible above the map, the map keeps input, and each press toggles the card once."
+actual = "Pass 1 KEYS-1, 702dc5f. The card appeared behind the map and closed on the second press."
+evidence = "134421870026441088_54696, 20:50-21:02 UTC, KEYS-1 operator observation without a matched still. TestKeysCardLayer."
+fix = "69c411a"
+retest = ""
