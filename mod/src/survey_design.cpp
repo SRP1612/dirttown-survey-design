@@ -3250,23 +3250,30 @@ static bool EnsureOutputFolders() {
         ml->Log(MOD, "folders: cannot create %s", path.c_str());
     };
     note(root + "\\README.txt",
-         "Survey and Design (Dirt Town mod): what is in this folder\n\n"
-         "share\\    Your designs, to send to other players. Ctrl+E (or EXPORT on the map) writes <site>_<date>.dtdesign here.\n"
-         "import\\   Designs other players sent you. Put their .dtdesign file here, then Ctrl+J (or IMPORT on the map) twice.\n"
-         "civil3d\\  For CAD: Ctrl+E also writes LandXML feature lines, csv points and the original ground surface here.\n"
-         "site_data\\ Per map: <site>_original_ground.dteg (the ground as it was when the map first loaded; cut / fill\n"
-         "          measure against it). Per save, in site_data\\<site>\\: <save>_curve_radii.txt (your road bend radii),\n"
-         "          <save>_curve_bank.txt, <save>_ramps.txt, <save>_locks.txt, <save>_names.txt (colour names), <save>_loops.txt\n"
-         "          and <save>_owners.txt (multiplayer);\n"
-         "          ~unsaved_* until a new game is first saved.\n"
-         "          Older <site>_curve_radii.txt and <site>_owners.txt (one per map) are read once for a save that has\n"
-         "          none, and otherwise left alone.\n\n"
-         "Keep site_data\\; delete anything else whenever you like. This folder is not the mod's own, so updating or\n"
-         "removing the mod leaves it alone.\n");
+         "Survey and Design for Dirt Town\n\n"
+         "Dirt Town keeps wooden Grade Sticks in the game save. In solo play, Ctrl+F6 with the map closed\n"
+         "switches between Game stakes and a separate S&D project. Check the highlighted source before editing.\n"
+         "An empty S&D project does not mean your game stakes are gone. Stow the game's Grade Sticks tool\n"
+         "before working on your project. The tool can change real wooden stakes in either view.\n\n"
+         "Keep site_data\\ with the matching save. It includes <site>_original_ground.dteg for cut and fill.\n"
+         "Look in site_data\\<site>\\ for the files created as you work on a named save.\n"
+         "  <save>_points.sdpoints     S&D roads, pads and joins. Edits save separately from the game.\n"
+         "  <save>_design_source.txt   The last source you chose.\n"
+         "  <save>_curve_bank.txt      Bank, grade and road width settings for game stakes.\n"
+         "  <save>_road_paths.txt      Manual paths and branches for game stakes.\n"
+         "Other files include bend radii, loops, ramps, locks, names, owners, backups and pending work.\n\n"
+         "Before upgrading or rolling back, close the game. Back up the game save, this output folder,\n"
+         "mod_configs\\survey_design.ini and the mod ZIP together. Restore matching copies together.\n"
+         "Keep a dedicated output folder per profile if two profiles use the same site and save names.\n\n"
+         "With Game stakes selected, Ctrl+E exports .dtdesign files to share\\ and CAD files to civil3d\\.\n"
+         "These exports leave out S&D projects. Read import\\README.txt before planting a shared design.\n"
+         "The keys above are defaults. Check the KEYS card if your shortcuts differ.\n");
     note(ImportDir() + "\\README.txt",
-         "Put a .dtdesign file here (another player makes one with Ctrl+E; it is in their share folder).\n"
-         "In the game, on the same map, press Ctrl+J (or IMPORT on the map): the first press says what the newest file holds\n"
-         "and which colours it replaces; press again within 10 s to plant it. Ctrl+Z undoes the whole import.\n");
+         "Planting a shared design changes wooden game stakes. Back up the save and its site_data first.\n"
+         "Put a .dtdesign or .sticks.csv file here. On the same map choose Game stakes and open File > Import.\n"
+         "Use Plant once to preview. Check the map and which colours will be replaced. Confirm only if intended.\n"
+         "By default Ctrl+J previews the newest import. Press it again within 10 seconds to plant.\n"
+         "To cancel, let the preview expire. S&D project files (.sdpoints) belong in their original site_data folder.\n");
     return true;
 }
 static void PrepareFolders() {

@@ -709,6 +709,21 @@ int wmain(int argc, wchar_t** argv) {
     for (const char* dir : {"site_data", "import", "share", "civil3d"})
         REQUIRE(IsDir(output + "\\" + dir));
     REQUIRE(Exists(output + "\\README.txt") && Exists(output + "\\import\\README.txt"));
+    auto readNote = [](const std::string& path) {
+        std::string text;
+        if (FILE* file = stake::Open(path, "rb")) {
+            char b[512]; size_t n;
+            while ((n = fread(b, 1, sizeof b, file))) text.append(b, n);
+            fclose(file);
+        }
+        return text;
+    };
+    const auto intro = readNote(output + "\\README.txt");
+    const auto planting = readNote(output + "\\import\\README.txt");
+    for (const char* label : {"_points.sdpoints", "_design_source.txt", "_road_paths.txt", "game save", "Back up"})
+        REQUIRE(intro.find(label) != std::string::npos);
+    REQUIRE(planting.find("colours will be replaced") != std::string::npos);
+    REQUIRE(planting.find("10 seconds") != std::string::npos);
     PutFile(output + "\\README.txt", "keep", false);
     const auto importNote = output + "\\import\\sentinel.keep";
     const auto oldSites = output + "\\sites\\sample\\";
@@ -721,6 +736,7 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(Exists(oldSites + "sample.toml") && Exists(oldSites + "slot_curve_radii.txt"));
     REQUIRE(!Exists(SitesDir() + "\\sample\\sample.toml") && Exists(SitesDir() + "\\sample\\slot_curve_radii.txt"));
     REQUIRE(Exists(importNote) && !IsDir(output + "\\sites_old"));
+    REQUIRE(readNote(output + "\\import\\README.txt") == planting);
     const auto mixed = fixtureRoot + "\\mixed";
     PutFile(mixed + "\\sites\\demo\\slot_curve_bank.txt", "1 0\n", true);
     REQUIRE(MakeDirsW(W(mixed + "\\sites\\empty")));
