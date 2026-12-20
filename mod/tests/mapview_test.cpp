@@ -5,6 +5,7 @@
 #include "paper.h"
 #include "imgui_internal.h"
 #include "../src/stakeout.h"
+#include "../src/radial.h"
 #include "../src/align.h"
 #include "../src/contours.h"
 #include "../src/mapview.h"
@@ -2918,6 +2919,7 @@ static void TestIndependentEditor() {
     road.pts = {{0,0,12.125}, {40,0,12.125}, {40,40,12.125}};
     CHECK(apply(road));
     CHECK(editor.undo.size() == 1 && selection.id == 3);
+    CHECK(!apply(E{E::Move,2,40,40,NAN}) && editor.undo.size() == 1 && selection.id == 3);
     E insert{E::PlantMany};
     insert.area = 0; insert.road = true; insert.value = "insert";
     insert.pts = {{15,0,12.125}};
@@ -2988,7 +2990,41 @@ static void TestIndependentEditor() {
     CHECK(!apply(rename) && editor.project.features.front().name.empty());
 }
 
+static void TestRadialLayout() {
+    Rig r;
+    for (ImVec2 screen : {ImVec2(800,600), ImVec2(1280,720), ImVec2(2560,1440)}) {
+        ImGui::GetIO().DisplaySize = screen;
+        ImGui::NewFrame();
+        const float scale = radial::Wheel::Scale(screen,screen.y / 55.f);
+        auto dl = ImGui::GetForegroundDrawList();
+        radial::Wheel wheel{dl,{screen.x/2,screen.y/2},scale};
+        for (int i=0; i<8; ++i) {
+            const int start = dl->VtxBuffer.Size;
+            wheel.Wedge(i,radial::labels[i],i==5,true);
+            // Textured glyph vertices must stay in their own wedge.
+            for (int j=start; j<dl->VtxBuffer.Size; ++j) {
+                const auto& v = dl->VtxBuffer[j];
+                const auto white = ImGui::GetFontTexUvWhitePixel();
+                if (v.uv.x == white.x && v.uv.y == white.y) continue;
+                CHECK(fpselect::Sector(v.pos.x-wheel.c.x,v.pos.y-wheel.c.y,8,44*scale)==i);
+            }
+        }
+        wheel.Hub("Cancel",false);
+        wheel.Hint("Move R4   41.24 m   Release to move");
+        radial::MovePlan plan;
+        plan.Update(r.d.f[0],1,44,145,true);
+        plan.Draw(wheel,r.d.f[0]);
+        CHECK(dl->VtxBuffer.Size > 100);
+        bool fits = true;
+        for (auto& v : dl->VtxBuffer)
+            fits &= v.pos.x>=0 && v.pos.x<=screen.x && v.pos.y>=0 && v.pos.y<=screen.y;
+        CHECK(fits);
+        ImGui::Render();
+    }
+}
+
 int main() {
+    TestRadialLayout();
     TestPadTransitionEditor();
     TestForkEditor();
     TestIndependentEditor();

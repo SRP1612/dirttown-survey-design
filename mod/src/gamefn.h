@@ -71,6 +71,15 @@ inline bool Init(const MLApi* ml, const char* mod) {
     return g_ok;
 }
 
+// The 25c7 stick interaction checks the belt tool (1 = sticks) before
+// accessing the area list. Verify both instructions before reading this field.
+inline bool GradeSticks(uintptr_t site, bool fallback) {
+    static const bool known = dtg::g_b && !strcmp(dtg::g_b->id, "25c710534b58") &&
+        dtg::Is(0x1171425, "83bb580a00000174") && dtg::Is(0x1171462, "4a8d8c0310160000");
+    int tool = -1;
+    return known && site && dtg::Rd(site + 0xA58, &tool) && tool >= 0 && tool <= 9 ? tool == 1 : fallback;
+}
+
 struct Probe {
     bool valid = false;
     int32_t tick = 0; uint32_t gen = 0, genTick = 0, selArea = 0; float ctx[9] = {};

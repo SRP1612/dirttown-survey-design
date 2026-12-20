@@ -32,7 +32,7 @@ These checks cover this build only. Loader 4.0.5 and the patched build still nee
 | SDE-8 | 06:30-07:17, 12 m then 7 m Auto, detach and history, steep R04 refused before a milder join. R03 heights unchanged in #129 and #157. |
 | SDE-16 | 10:03-10:23, P09 height refused, first undo removes the bake, redo restores it. All 97 point records match between #222 and #235. |
 
-Use checklist IDs below over provisional operator IDs. Place here is SDE-6, baked refusal is SDE-16.
+Use checklist IDs below over provisional operator IDs. Place is SDE-6, baked refusal is SDE-16.
 The later radial segment changed R03 #2 and added R06 #4 (ID 100). The final capture #478
 has 98 points. Do not reuse that project as the 97-point baseline. The fork choices were visible but the short branch did not fit.
 
@@ -63,10 +63,14 @@ remain open. The earlier ticks above and below retain their original build refer
 - [x] SDE-1. On foot with the map closed, press Ctrl+F6 and verify S&D points. Open Ctrl+M. Draw roads and pads until there are at least nine elements. Record codes and names for the first and ninth. Verify the ninth is independent even when swatches repeat.
 - [x] CAPTURE-1. In record mode compare three short F8 taps and a held press with the corresponding ZIP times, survey snapshots and journal. Space each capture at least six seconds apart. Verify one snapshot each, source, selected point and tracking state.
 - [ ] SDE-2. With nine or more S&D elements, scroll on the legend to change pages without changing zoom. Right-click a later row to rename it. Search Elements by ID, partial name, road and pad. Choose a result and check the first point, active row and map position.
+- [ ] RAD-1. On foot, tap V to select a gold target and check the turquoise brackets. Hold V or the preset mouse button. Check the eight labels and centre at the current UI scale. Release in Select, return from Delete to Cancel, press Esc during Move and release after scrolling. Check the rebound keyboard shortcut with each preset.
+- [ ] RAD-2. On a disposable four-corner loop, target the far corner and walk away. Hover Move. Check the ID, distance, grey old links and gold proposed links. Cancel, then repeat and release. Confirm only the named point moved. Repeat at the same position and check F8 undo depth. Undo once to restore the original. Repeat on an auto-linked road and an S&D road.
+- [ ] RAD-3. Equip game Grade Sticks with a target selected. Try V, Mouse3 and Num4/6/8/2/5. Check F8 for grade_sticks_equipped, unchanged coordinates and undo depth. Check Road/Pad while adjusting a native stick. Stow the tool with a key held and check for delayed edits. Pull a moved stake in game and verify a missing-stake undo reports failure.
+
 - [ ] SDE-3. Put two S&D points on the same plan position using Shift+click in Place point. Turn placement off. Vary one height and click repeatedly. Verify both IDs cycle, the selected point alone drags and undo restores it. Hide one on the map and confirm it is skipped. Check two very close but separate points too.
 - [ ] SDE-4. Hide a later S&D element in the world and on the map independently. Verify an earlier element with the same swatch stays visible. Reveal the later one via Elements. Verify its world visibility stays off. Clear it, create a replacement and check for a fresh ID and visible state.
 - [ ] SDE-5. With eight S&D elements and curves enabled, bake a curved road. Inspect the new pad on the second legend page, hide the road and check the inside bend for a shortcut line. Undo and redo. Switch out with Ctrl+F6 with the map closed and compare the original game groups.
-- [ ] SDE-6. With the radial enabled in S&D on foot, press Num- to clear the destination and selection. Use Place here. Page to a later road, place a point and confirm only that road changed. Clear the destination and selection, then repeat with New. Verify no wooden post appears.
+- [ ] SDE-6. With the radial enabled in S&D on foot, press Num- to clear the destination and selection. Use Place. Page to a later road, place a point and confirm only that road changed. Clear the destination and selection, then repeat with New. Verify no wooden post appears.
 - [ ] MAN-5. SDE migration. On a disposable copy of a named v3 project, create a ninth element. Inspect the pre-v4 backup and reload. Check IDs, shared coordinates, forks and baked faces. Try Save As on another copy.
 - [x] SDE-7. On foot in S&D, draw a level rectangular pad and a 40 m open road ending just inside it. Set the road 1 m higher. With road curves on, verify overlap alone leaves the heights independent. Select the endpoint, choose Edit > More > Join pad and check the proposed profile, contours and cut/fill across the boundary.
 - [x] SDE-8. On a joined road, try +5 m, Auto and Detach pad. Confirm the original heights survive detach, undo and redo. Try a very short, steep approach. A refused fit must leave the last design intact.

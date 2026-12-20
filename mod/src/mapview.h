@@ -1994,6 +1994,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "next colour", "Num1", "next colour"},
     {"", "nearest stake", "Num3", "nearest stake"},
     {"", "clear selection", "Num-", "select no stake"},
+    {"", "radial key", "V", "select (hold: radial)"},
     {"", "select target", "Mouse4", "select (hold: radial)"},
     {"", "clear target", "Mouse5", "clear selected stake"},
     {"", "select target alternate", "Mouse3", "select alt (hold: radial)"},

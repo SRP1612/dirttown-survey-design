@@ -344,6 +344,36 @@ int wmain(int argc, wchar_t** argv) {
     if (!session::ramped) REQUIRE(RampRange(g_design.f[0], 'R'));
     REQUIRE(session::ramped);
     Undo();
+    {
+        const size_t before = g_undo.Size(), redo = g_redo.Size();
+        static int movePolls = 0;
+        api.KeyPressed = [](const char*, const char* name) { return int(!strcmp(name,"move stake here") && ++movePolls == 1); };
+        double position[] = {44.856,9.62,145.387};
+        g_nativeSticks = true;
+        const auto originalSelection = g_stake;
+        g_stake = 3;
+        EditKeys(true,position,0,false,g_nativeSticks && !g_mapOpen);
+        g_nativeSticks = false;
+        EditKeys(true,position);
+        REQUIRE(movePolls == 2 && sticks[3].x == 3 && sticks[3].z == 0);
+        g_stake = originalSelection;
+        api.KeyPressed = nullptr;
+        REQUIRE(!MoveStick(0, 1, 1.000000001, 0, NAN, 2));
+        REQUIRE(g_undo.Size() == before && g_redo.Size() == redo);
+        REQUIRE(strstr(g_hud.msg, "Already there"));
+        radial::MovePlan preview;
+        stake::Feature road;
+        road.pts = {{18,156,9.62,1,1},{106,156,9.62,2,2},{106,114,9.62,3,3},{18,114,9.62,4,4}};
+        road.closed = true;
+        preview.Update(road,3,44.856,145.387,false);
+        REQUIRE(road.pts[3].x == 18 && preview.after[3].x == 44.856 && preview.order.empty());
+        road.closed = false;
+        preview.Update(road,3,44.856,145.387,true);
+        REQUIRE(preview.order == stake::GameRoadOrder(preview.after));
+        road.pts[1].x = 33;
+        preview.Update(road,3,44.856,145.387,true);
+        REQUIRE(preview.after[1].x == 33 && preview.order == stake::GameRoadOrder(preview.after));
+    }
     REQUIRE(MoveStick(0, 1, 1, 0, 5, 2));
     REQUIRE(g_pickArea == 0 && g_pickId == 2);
     // R2 #28: a deleted stick's undo entry carries its colour's mode (road here; a pad colour: 0)
@@ -367,6 +397,13 @@ int wmain(int argc, wchar_t** argv) {
     Undo();
     for (int i = 0; i < 400; ++i) MeasureSession(16, .01, .02);
     CapturePlaytest();
+    // A native pull between Move and Undo must not be described as restored.
+    session::record = false;
+    REQUIRE(MoveStick(0, 3, 44.856, 145.387, NAN, 4));
+    areas[0].e = uintptr_t(sticks + 3);
+    Undo();
+    REQUIRE(strstr(g_hud.msg, "Cannot undo") && strstr(g_hud.msg, "missing"));
+    session::record = true;
     ResetDesign();
     REQUIRE(!g_live && !g_areas && !g_design.Stakes() && g_undo.Empty() && !ramp::Any(g_map.ramp));
     REQUIRE(g_pickArea == -1 && !contour::active.load());

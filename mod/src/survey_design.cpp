@@ -12,6 +12,7 @@
 #include "paper.h"
 #include "dt_game.h"
 #include "stakeout.h"
+#include "radial.h"
 #include "align.h"
 #include "volumes.h"
 #include "proj.h"
@@ -290,6 +291,7 @@ static SiteInfo ReadSite(persave::Event* save = nullptr) {
 // The game can reuse the site's memory for the next map, so a new pointer alone misses "back to the menu, new game".
 // One cursor across mode changes, including a line split across two reads.
 // WithLogText holds g_logLk and supplies the same bytes used by ReadSite and ParseSave.
+static bool g_logSticks = false, g_nativeSticks = false;
 static unsigned SiteLoads() {
     static unsigned loads = 0, generation = 0;
     static size_t pos = 0;
@@ -301,15 +303,21 @@ static unsigned SiteLoads() {
     session::Timer timer{session::costs.io};
     WithLogText([&](const std::string& text, unsigned gen) {
         if (g_logTextFile.empty()) return;
-        if (file.empty() || generation != gen) {
-            pos = !file.empty() && file != g_logTextFile ? 0 : text.size();
+        const bool restarting = file.empty() || generation != gen;
+        const bool replay = restarting && (file.empty() || file == g_logTextFile);
+        if (restarting) {
+            pos = 0;
+            g_logSticks = false;
             file = g_logTextFile;
             generation = gen;
         }
         size_t end;
         while ((end = text.find('\n', pos)) != std::string::npos) {
             const std::string_view line(text.data() + pos, end - pos);
-            if (line.find("site '") != std::string_view::npos && line.find("' loaded in") != std::string_view::npos) ++loads;
+            if (line.find("site '") != std::string_view::npos && line.find("' loaded in") != std::string_view::npos) {
+                if (!replay) ++loads;
+                g_logSticks = false;
+            } else g_logSticks = fpselect::BeltLine(line, g_logSticks);
             pos = end + 1;
         }
     });
@@ -1498,6 +1506,11 @@ static bool MoveStick(int area, int idx, double x, double z, double height, uint
     if (outZ) *outZ = z;
     stake::Stick v = cur; v.x = float(x); v.z = float(z);
     if (std::isfinite(height)) { v.steps = (int32_t)std::lround((height - cur.base) / 0.02); v.mark = cur.base + v.steps * 0.02f; }
+    if (v.x == cur.x && v.z == cur.z && v.steps == cur.steps && v.mark == cur.mark) {
+        if (!skipGap) Say("Already there. No change.");
+        g_moveSaid = true;
+        return false;
+    }
     if (!PokeStick(p, v)) return false;
     // the game keeps road order / pad triangles / grade grid from before the move until something rebuilds them
     if (v.x != cur.x || v.z != cur.z) gfn::Rebuild(g_areas, area);
@@ -1817,7 +1830,8 @@ static void UndoRedo(bool redo) {
         Say("%s: %d back, %d refused (too close to a stick): %s%s. Move that stick away, then %s again",
             redo ? "Redone" : "Undone", r.back, r.kept, first.c_str(), r.kept > 1 ? " and more (see the log)" : "", what);
     }
-    else if (r.gone) Say("%s%s%s: %d stick(s) %s, %d no longer there", redo ? "Redone" : "Undone", r.label.empty() ? "" : " ", r.label.c_str(), r.back, redo ? "redone" : "back", r.gone);
+    else if (r.gone && !r.back) Say("Cannot %s %s. The original stake is missing.", what, r.label.c_str());
+    else if (r.gone) Say("Partial %s: %d restored, %d missing", what, r.back, r.gone);
     else if (first.kind != Was::StickEdit) Say("%s %s", redo ? "Redone" : "Undone", r.label.c_str());
     else Say("%s%s%s: %d stick(s) %s", redo ? "Redone" : "Undone", r.label.empty() ? "" : " ", r.label.c_str(), r.back, redo ? "redone" : "back");
 }
@@ -3329,7 +3343,7 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
     }
     return true;
 }
-static void TypeKeys() {
+static void TypeKeys(bool blocked = false) {
     // a plain numpad key must not also fire with Ctrl held (Ctrl+Num5 is "place curve sticks")
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
     const bool open = ml->KeyPressed(MOD, "type height") && !ctrlDown;
@@ -3339,9 +3353,10 @@ static void TypeKeys() {
     auto edge = [&](int vk) { bool d = ours && (GetAsyncKeyState(vk) & 0x8000); bool e = d && !was[vk]; was[vk] = d; return e; };
     static const int keys[] = {VK_NUMPAD0, VK_NUMPAD1, VK_NUMPAD2, VK_NUMPAD3, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6, VK_NUMPAD7,
                                VK_NUMPAD8, VK_NUMPAD9, VK_DECIMAL, VK_SUBTRACT, VK_MULTIPLY, VK_RETURN, VK_ADD, 'D'};
+    if (blocked) g_typing = false;
     if (!g_typing) {
         for (int vk : keys) edge(vk);                         // keep the edges current, so the opening press types nothing
-        if (!open || !g_design.Stakes() || ImGuiWantsText()) return;   // a text box (a setting) has the numpad
+        if (blocked || !open || !g_design.Stakes() || ImGuiWantsText()) return;   // a text box (a setting) has the numpad
         if (!g_independent && !g_live) { Say("Typing a height works on the game's sticks: set stakeout from = sticks"); return; }
         size_t fi, pi;
         if (!g_design.At(g_stake, &fi, &pi)) { Say("Select a stake first (next / nearest stake, or click one on the map)"); return; }
@@ -3589,7 +3604,7 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
 static bool g_mapWantOwners = false;
 static bool g_mapWantAreaSurvey = false;
 
-static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtPoll = false) {
+static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtPoll = false, bool blocked = false) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
     const bool up = action == 1 || (!action && ml->KeyPressed(MOD, "raise stake") && !ctrlDown);
     const bool down = action == 2 || (!action && ml->KeyPressed(MOD, "lower stake") && !ctrlDown);
@@ -3612,7 +3627,7 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
     const bool loopK = action == 25 || (!action && ml->KeyPressed(MOD, "loop road"));
     const bool laterK = action == 26 || (!action && ml->KeyPressed(MOD, "loop stick later"));   // Ctrl+Num7 / Ctrl+Num1
     const bool undoK = undo && !del;                          // a key bound to both: delete wins (the loader matches Ctrl / Shift / Alt exactly)
-    if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || gup || gdn || place || bakeK || del || loopK || laterK) || g_typing) return;
+    if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || gup || gdn || place || bakeK || del || loopK || laterK) || g_typing || blocked) return;
     if (g_independent) {
         using E = mapview::MapEvent;
         E e;
@@ -4251,7 +4266,12 @@ static void Update(uintptr_t site) {
     }
     if (g_fromSticks && !g_trial && !g_independent) {                           // live sticks: what you see, as you change it
         bool was = g_live;
+        const auto picked = independent::At(g_design, g_stake);
+        const auto before = g_liveSig;
         g_live = LiveSticks(&g_design, &g_liveSig);
+        // A native pull or re-link can put an unrelated stake at the old index.
+        if (was && g_live && before != g_liveSig && picked.Ok() && g_pickArea < 0)
+            g_stake = independent::Index(g_design, picked);
         if (g_live && !was) { g_designPath = "the game (live)"; Say("Sticks: read live from the game, %zu stake(s)", g_design.Stakes()); }
         if (!g_live && was) { g_typing = false; g_designPath.clear(); g_liveSig = 0; g_nextSettings = 0; }   // back to the save file
         if (g_stake >= g_design.Stakes()) g_stake = kNoStake;   // stale: none (none stays none)
@@ -4378,18 +4398,21 @@ static void Update(uintptr_t site) {
             reason == contour::Stop::Centre ? "S&D off. Blade centre outside the design." :
             reason == contour::Stop::Pose ? "S&D off. Blade position unavailable." : "S&D off. Seat or session changed.");
     }
+    g_nativeSticks = gfn::GradeSticks(g_live && g_areas ? g_areas - dtg::g_areasOff : site, g_logSticks);
+    const bool nativeInput = g_nativeSticks && !g_mapOpen;
     const bool typingBefore = g_typing;
-    TypeKeys();
+    TypeKeys(nativeInput);
     // the frame that ends typing types nothing else either; nor while an ImGui text box (the settings) has the keyboard
-    const bool typingNow = g_typing || typingBefore || ImGuiWantsText();
+    const bool textInput = g_typing || typingBefore || ImGuiWantsText();
+    const bool editingBlocked = nativeInput || textInput;
     size_t ns = g_design.Stakes();
     if (ns) {
         // next / previous stay in the selected colour, by the shown number (1 of 4 ... 4 of 4, then 1 of 4): a road's
         // runs along the road, a pad's is the game's placing order;
         // the next colour key moves to another colour
         const bool ctrlNav = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-        const bool nxt = ml->KeyPressed(MOD, "next stake") && !shift && !typingNow && !ctrlNav;   // Ctrl+Num9: curve bank up
-        const bool prv = ml->KeyPressed(MOD, "previous stake") && !shift && !typingNow && !ctrlNav;   // Ctrl+Num7: loop road
+        const bool nxt = ml->KeyPressed(MOD, "next stake") && !shift && !editingBlocked && !ctrlNav;   // Ctrl+Num9: curve bank up
+        const bool prv = ml->KeyPressed(MOD, "previous stake") && !shift && !editingBlocked && !ctrlNav;   // Ctrl+Num7: loop road
         if (nxt || prv) {
             size_t fi, pi, start = 0;
             if (g_design.At(g_stake, &fi, &pi)) {
@@ -4400,14 +4423,14 @@ static void Update(uintptr_t site) {
                 for (size_t i = 0; i < m; i++) if (num(i) == want) { g_stake = start + i; break; }
             } else g_stake = 0;                                // none selected: start at the first stake
         }
-        if (ml->KeyPressed(MOD, "next colour") && !shift && !typingNow && !ctrlNav) {   // Ctrl+Num1: loop stick later          // the first stake of the next feature (GreenPad, BlackRoad...)
+        if (ml->KeyPressed(MOD, "next colour") && !shift && !editingBlocked && !ctrlNav) {   // Ctrl+Num1: loop stick later          // the first stake of the next feature (GreenPad, BlackRoad...)
             size_t fi = 0, pi = 0, start = 0;
             if (g_design.At(g_stake, &fi, &pi)) fi = (fi + 1) % g_design.f.size();
             else fi = 0;                                       // none selected: the first colour
             for (size_t k = 0; k < fi; k++) start += g_design.f[k].pts.size();
             g_stake = start;
         }
-        if (ml->KeyPressed(MOD, "nearest stake") && have && !shift && !typingNow && !ctrlNav) {   // Ctrl+Num3: curve bank down
+        if (ml->KeyPressed(MOD, "nearest stake") && have && !shift && !editingBlocked && !ctrlNav) {   // Ctrl+Num3: curve bank down
             double best = 1e300;
             for (size_t i = 0; i < ns; i++) {
                 size_t fi, pi; g_design.At(i, &fi, &pi); auto& q = g_design.f[fi].pts[pi];
@@ -4416,20 +4439,20 @@ static void Update(uintptr_t site) {
             }
         }
     }
-    if (ml->KeyPressed(MOD, "clear selection") && !shift && !typingNow && g_stake != kNoStake) {   // Num- (it deletes only while typing)
+    if (ml->KeyPressed(MOD, "clear selection") && !shift && !editingBlocked && g_stake != kNoStake) {   // Num- (it deletes only while typing)
         g_stake = kNoStake; g_pickArea = -1; Say("No stake selected");
     }
 
-    if (ml->KeyPressed(MOD, "show keys") && !typingNow) g_keysCard = !g_keysCard;
+    if (ml->KeyPressed(MOD, "show keys") && !textInput) g_keysCard = !g_keysCard;
     // also with no sticks: undo puts back a Clear All or the last stick deleted
-    if (!typingNow) EditKeys(have, p, 0, shift); else { bool t = g_typing; g_typing = true; EditKeys(have, p, 0, shift); g_typing = t; }   // drain the presses
-    if (ml->KeyPressed(MOD, "export design") && !shift && !typingNow && !g_independent) ExportDesign();
-    if (ml->KeyPressed(MOD, "import design") && !shift && !typingNow && !g_independent) ImportKey();
+    EditKeys(have, p, 0, shift, editingBlocked);   // always drain presses, including while the game owns the tool
+    if (ml->KeyPressed(MOD, "export design") && !shift && !editingBlocked && !g_independent) ExportDesign();
+    if (ml->KeyPressed(MOD, "import design") && !shift && !editingBlocked && !g_independent) ImportKey();
     if (g_independent) ns = g_design.Stakes();
     else { StepImport(); StepClearAll(); }
-    if (ml->KeyPressed(MOD, "show map") && !shift && !typingNow) { g_mapOpen = !g_mapOpen; if (g_mapOpen) g_map.follow = true; }
-    if (ml->KeyPressed(MOD, "follow curves") && !shift && !typingNow) ToggleFollow();
-    HandleVolumesKey(shift, typingNow, ns != 0);
+    if (ml->KeyPressed(MOD, "show map") && !shift && !textInput) { g_mapOpen = !g_mapOpen; if (g_mapOpen) g_map.follow = true; }
+    if (ml->KeyPressed(MOD, "follow curves") && !shift && !editingBlocked) ToggleFollow();
+    HandleVolumesKey(shift, textInput, ns != 0);
     StepVolumes(site);
 
     struct ExLock { ExLock() { AcquireSRWLockExclusive(&g_lk); } ~ExLock() { ReleaseSRWLockExclusive(&g_lk); } } lock;   // released on any unwind (/EHa)
@@ -5117,6 +5140,7 @@ static void KeysCard(float x, float y) {
         {"", "world detail", "world detail"}, {"", "volumes", "cut / fill"}, {"", "area survey", "capture original ground"},
         {"STAKEOUT & PICKING", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"}, {"", "clear selection", "select no stake"},
+        {"", "radial key", "select (hold for radial)"},
         {"", "select target", "5 button: select (hold for radial)"}, {"", "clear target", "5 button: deselect"},
         {"", "select target alternate", "3 button: select (hold for radial)"}, {"", "clear target alternate", "3 button: deselect"},
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
@@ -6109,9 +6133,10 @@ static void CapturePlaytest() {
         .Add("origin easting", g_e0).Add("origin northing", g_n0).Add("survey spacing", g_spacing);
     for (const char* key : {"hud corner", "stakeout from", "design vehicle", "vehicle wheelbase m", "vehicle length m",
          "vehicle width m", "vehicle steer deg", "grade ok percent", "grade max percent", "volume units",
-         "undo steps", "edit step", "playtest mode"}) settings.Add(key, SettingStr(key));
+         "undo steps", "edit step", "playtest mode", "radial mouse"}) settings.Add(key, SettingStr(key));
     for (const char* key : {"show hud", "show map", "show keys", "area survey", "radius up", "radius down",
          "next stake", "previous stake", "next colour", "nearest stake", "clear selection", "show in world",
+         "radial key", "select target", "clear target", "select target alternate", "clear target alternate",
          "raise stake", "lower stake", "level colour", "grade road", "move stake here", "snap to curve",
          "snap to edge", "curve radius up", "curve radius down", "curve bank up", "curve bank down",
          "place curve sticks", "bake bank to pad", "loop road", "loop stick later", "export design", "import design", "world detail", "volumes",
@@ -6146,7 +6171,7 @@ static void CapturePlaytest() {
             tracking.Add("lift_error_m", s->lift.load()).Add("tilt_error_m", s->tilt.load());
         if (g_independent) tracking.Add("road", mapview::SlotName(&g_design, s->run->road.area));
     }
-    snapshot.Add("independent", g_independent).Add("tracking", tracking)
+    snapshot.Add("independent", g_independent).Add("tracking", tracking).Add("grade_sticks_equipped", g_nativeSticks)
         .Add("site", g_atSite).Add("save", g_atSave).Add("live", g_live).Add("map_open", g_mapOpen)
         .Add("edit", g_mapOpen && g_map.edit).Add("world", g_world).Add("selected", h.stakeSel ? h.stakeName : "")
         .Add("settings", settings).Add("bindings", bindings).Add("undo_depth", g_undo.Size()).Add("undo_cap", g_undo.Cap()).Raw("sticks", sticks + "]")
@@ -6245,14 +6270,16 @@ static bool RadialHeld() {
     if (g_fpMouse == RadialMouse::Right) return RadialWindow() && (GetAsyncKeyState(VK_RBUTTON) & 0x8000);
     return ml->KeyHeld(MOD, g_fpMouse == RadialMouse::Five ? "select target" : "select target alternate") != 0;
 }
-static void FirstPerson(uintptr_t site, bool held) {
+static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
+    static bool tapSelect = false;
+    if (held && !g_fpHold.down) tapSelect = keyboard || g_fpMouse != RadialMouse::Right;
     ImGuiIO& io = ImGui::GetIO();
-    const bool enabled = RadialWindow() && !g_machine &&
+    const bool enabled = RadialWindow() && !g_machine && !g_nativeSticks && !ImGui::IsKeyDown(ImGuiKey_Escape) &&
         fpselect::Enabled(g_mapOpen, mpown::PanelOpen(), io.WantCaptureMouse, g_typing || io.WantTextInput, g_fpOpen);
     const char* clearKey = g_fpMouse == RadialMouse::Five ? "clear target" :
         g_fpMouse == RadialMouse::Right ? "select target alternate" : "clear target alternate";
     const bool clear = ml->KeyPressed(MOD, clearKey) != 0;
-    View v;
+    View v{};
     std::vector<fpselect::Candidate> candidates;
     auto stakeVisY = [&](size_t idx, const stake::P& q) -> double {
         double y = q.y;
@@ -6261,7 +6288,8 @@ static void FirstPerson(uintptr_t site, bool held) {
         if (std::isfinite(g)) y = std::max(y, double(g) + 0.35);
         return y;
     };
-    if (enabled && MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v)) {
+    const bool visible = enabled && MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v);
+    if (visible && !g_fpOpen) {
         std::vector<fpselect::Point> points;
         size_t idx = 0;
         for (const auto& ft : g_design.f) {
@@ -6307,11 +6335,12 @@ static void FirstPerson(uintptr_t site, bool held) {
         if (had) Say(g_independent ? "No S&D point selected" : "No stake selected");
     }
     const ImVec2 centre(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
+    const radial::Wheel wheel{ImGui::GetForegroundDrawList(), centre, radial::Wheel::Scale(io.DisplaySize, ImGui::GetFontSize())};
     const float dx = io.MousePos.x - centre.x, dy = io.MousePos.y - centre.y;
     // FreeMouse takes effect on the next game input pass. Ignore stale coordinates
-    // until ImGui sees the cursor in Cancel, so a quick release cannot edit a point.
+    // until ImGui sees the cursor in the hub, so a quick release cannot edit a point.
     if (enabled && g_fpOpen && g_fpWaitingForCentre) {
-        if (dx*dx + dy*dy <= 28*28) g_fpWaitingForCentre = false;
+        if (dx*dx + dy*dy <= 28*28*wheel.k*wheel.k) g_fpWaitingForCentre = false;
         else CentreRadialCursor();
     }
     static int pickPage = 0;
@@ -6332,7 +6361,8 @@ static void FirstPerson(uintptr_t site, bool held) {
         const size_t index = size_t(pickPage) * 8 + wedge;
         return index < choices.size() ? choices[index] : -1;
     };
-    const int sector = g_fpOpen && !g_fpWaitingForCentre ? fpselect::Sector(dx, dy, g_fpPickColour ? 8 : fpselect::sectorCount) : -1;
+    int sector = g_fpOpen && !g_fpWaitingForCentre ? g_fpHold.Hit(dx, dy, wheel.k, g_fpPickColour) : -1;
+    if (sector == fpselect::selectSector && g_fpTarget.area < 0) sector = -1;
     const auto selected = independent::At(g_design, g_stake);
     const bool mapDestination = g_independent && g_map.addColour >= 0;
     int placeArea = mapDestination ? g_map.addColour : selected.area;
@@ -6345,6 +6375,10 @@ static void FirstPerson(uintptr_t site, bool held) {
         MapMouse();
         CentreRadialCursor();
     };
+    static radial::MovePlan plan;
+    static bool previewed = false;
+    const bool wasPreviewed = previewed;
+    previewed = false;
     if (g_fpPickColour) {
         const bool pick = !g_fpWaitingForCentre && ImGui::IsMouseClicked(0);
         const bool cancel = !enabled || g_fpClearLatch || ImGui::IsMouseClicked(1);
@@ -6357,7 +6391,7 @@ static void FirstPerson(uintptr_t site, bool held) {
     } else {
         const auto gesture = g_fpHold.Update(held, GetTickCount64()/1000.0, 0.30, enabled && !g_fpClearLatch,
             sector, g_fpOpen ? io.MouseWheel : 0.0);
-        if (gesture == fpselect::Gesture::Tap && g_fpMouse != RadialMouse::Right) choose();
+        if (gesture == fpselect::Gesture::Tap && tapSelect) choose();
         if (gesture == fpselect::Gesture::Open) {
             if (g_fpTarget.area < 0 && selected.Ok()) g_fpTarget = {selected.area, selected.id};
             openMenu();
@@ -6368,12 +6402,19 @@ static void FirstPerson(uintptr_t site, bool held) {
             if (sector == fpselect::placeSector) {
                 if (placeArea >= 0) PlacePointHere(site, placeArea, mapDestination ? g_map.addRoad : true);
                 else { g_fpPickColour = true; openMenu(); }
+            } else if (sector == fpselect::moveSector && !wasPreviewed) {
+                Say("Hover Move to preview the destination first");
             } else if (!choose()) {
                 Say(g_independent ? "Aim at an S&D point first" : "Aim at a game stake first");
                 ResetRadial();
             } else if (sector != fpselect::selectSector) {
                 double pos[3]{};
-                const bool have = action == 5 && ml->PlayerPos(site, pos);
+                const bool have = action == 5;
+                if (have) {
+                    // Use the last displayed destination, even if still walking.
+                    pos[0] = plan.after[plan.point].x;
+                    pos[2] = plan.after[plan.point].z;
+                }
                 for (int i = 0; i < std::abs(steps); ++i) EditKeys(have, pos, action);
             }
         }
@@ -6382,67 +6423,87 @@ static void FirstPerson(uintptr_t site, bool held) {
             MapMouse();
         }
     }
-    if (enabled && g_fpTarget.area >= 0 && !g_fpOpen) {
+    if (visible && !g_fpOpen && (g_fpTarget.area >= 0 || g_stake != kNoStake)) {
         size_t idx = 0;
         for (const auto& ft : g_design.f) for (const auto& q : ft.pts) {
-            if (ft.area == g_fpTarget.area && q.id == g_fpTarget.id) {
-                ImVec2 pt; if (v.Point(q.x, stakeVisY(idx, q), q.z, &pt)) { auto* dl = ImGui::GetForegroundDrawList(); dl->AddCircle(pt, 12, IM_COL32(255,230,60,255), 24, 3); }
-            }
+            const bool aimed = ft.area == g_fpTarget.area && q.id == g_fpTarget.id;
+            const bool picked = idx == g_stake && (!g_independent || !g_worldHide.Has(ft.area));
+            ImVec2 pt;
+            if ((aimed || picked) && v.Point(q.x, stakeVisY(idx, q), q.z, &pt)) wheel.Target(pt, aimed, picked);
             ++idx;
         }
     }
-    if (g_fpOpen) {
-        auto* dl = ImGui::GetForegroundDrawList();
-        dl->AddCircleFilled(centre, 155, IM_COL32(20,20,20,215));
-        dl->AddCircle(centre, 28, IM_COL32(220,220,220,255));
-        const char* hint = g_independent ? "S&D points" : "Game stakes";
-        char placeHint[100];
-        if (g_fpPickColour) {
-            static const ImU32 kDot[8] = {
-                IM_COL32(220,60,50,255), IM_COL32(60,130,235,255), IM_COL32(235,205,50,255), IM_COL32(65,185,80,255),
-                IM_COL32(90,90,95,255), IM_COL32(165,85,220,255), IM_COL32(235,115,175,255), IM_COL32(60,210,220,255)};
-            const double ang = 4 * fpselect::quarterTurn / 8;
-            for (int i = 0; i < 8; i++) {
-                const double a = i * ang - fpselect::quarterTurn;
-                ImVec2 p(float(centre.x + 105 * std::cos(a)), float(centre.y + 105 * std::sin(a)));
-                const int slot = slotFor(i);
-                if (slot < 0) continue;
-                const auto label = g_independent ? (slot == newSlot ? "New" : mapview::SlotName(&g_design, slot)) : std::string(stake::kStickCol[i]);
-                ImVec2 sz = ImGui::CalcTextSize(label.c_str());
-                dl->AddCircleFilled(ImVec2(p.x - sz.x * 0.5f - 8, p.y), 5, g_independent ? mapview::ProjectColour(slot) : kDot[i], 16);
-                dl->AddText(ImVec2(p.x - sz.x * 0.5f + 2, p.y - sz.y * 0.5f), i == sector ? IM_COL32(255,220,60,255) : IM_COL32_WHITE, label.c_str());
-            }
-            hint = g_independent ? "Choose an element or New for a road" : "Click a game stake colour";
-            if (pickPages > 1) {
-                snprintf(placeHint, sizeof placeHint, "Choose an element   %d/%d   Wheel for more", pickPage + 1, pickPages);
-                hint = placeHint;
-            }
-        } else {
-            const char* names[fpselect::sectorCount] = {"Height", "Radius", "Bank", "Grade break", "Place here", "Move here", "Level", "Delete", "Select"};
-            for (int i=0;i<fpselect::sectorCount;i++) {
-                double a = i*fpselect::sectorAngle-fpselect::quarterTurn;
-                ImVec2 p(float(centre.x+108*std::cos(a)), float(centre.y+108*std::sin(a)));
-                ImVec2 sz=ImGui::CalcTextSize(names[i]);
-                const ImU32 ink = (i != fpselect::placeSector && g_fpTarget.area < 0) ? IM_COL32(160,160,160,255) :
-                    i == sector ? IM_COL32(255,220,60,255) : IM_COL32_WHITE;
-                dl->AddText(ImVec2(p.x-sz.x/2,p.y-sz.y/2), ink, names[i]);
-            }
-            if (fpselect::Adjustable(sector) && g_fpTarget.area >= 0) {
-                hint = "Wheel up to increase, down to decrease";
-            } else if (sector == fpselect::placeSector) {
-                if (placeArea >= 0 && (g_independent || placeArea < 8)) {
-                    snprintf(placeHint, sizeof placeHint, "Release to place a %s %s at your feet", g_independent ? mapview::SlotName(&g_design, placeArea).c_str() : stake::kStickCol[placeArea],
-                             g_independent ? "S&D point" : "stake");
-                    hint = placeHint;
-                } else hint = g_independent ? "Release to choose an element" : "Release to choose a colour";
-            }
+    if (!g_fpOpen) return;
+    char hint[192]{};
+    if (g_fpPickColour) {
+        static const ImU32 dots[] = {
+            IM_COL32(220,60,50,255), IM_COL32(60,130,235,255), IM_COL32(235,205,50,255), IM_COL32(65,185,80,255),
+            IM_COL32(90,90,95,255), IM_COL32(165,85,220,255), IM_COL32(235,115,175,255), IM_COL32(60,210,220,255)};
+        for (int i=0; i<8; ++i) {
+            const int slot = slotFor(i);
+            if (slot < 0) continue;
+            const std::string label = g_independent ? (slot == newSlot ? "New" : mapview::SlotName(&g_design,slot)) : stake::kStickCol[i];
+            wheel.Wedge(i,label.c_str(),sector==i,true,g_independent ? mapview::ProjectColour(slot) : dots[i]);
         }
-        if (g_fpHold.scrolled && !g_fpPickColour && !fpselect::Adjustable(sector)) hint = "Release to close";
-        ImVec2 sz = ImGui::CalcTextSize(hint);
-        ImVec2 at(centre.x - sz.x / 2, centre.y + 160);
-        dl->AddRectFilled(ImVec2(at.x - 6, at.y - 3), ImVec2(at.x + sz.x + 6, at.y + sz.y + 3), IM_COL32(20,20,20,215), 4);
-        dl->AddText(at, IM_COL32_WHITE, hint);
-        dl->AddText(ImVec2(centre.x-25,centre.y-7), IM_COL32_WHITE, "Cancel");
+        wheel.Hub("Cancel",sector<0);
+        if (pickPages > 1) snprintf(hint,sizeof hint,"Choose element   %d/%d   Scroll for more",pickPage+1,pickPages);
+        else snprintf(hint,sizeof hint,"%s",g_independent ? "Choose an element or New for a road" : "Click a game stake colour");
+        wheel.Hint(hint);
+        return;
+    }
+
+    const auto index = independent::Index(g_design,{g_fpTarget.area,g_fpTarget.id});
+    size_t fi = 0, pi = 0;
+    const bool target = g_fpTarget.area >= 0 && g_design.At(index,&fi,&pi);
+    for (int i=0; i<fpselect::sectorCount; ++i)
+        wheel.Wedge(i,radial::labels[i],i==sector,target || i==fpselect::placeSector);
+    const bool select = !g_fpHold.leftCentre && target && !g_fpHold.scrolled;
+    wheel.Hub(select ? "Select" : "Cancel", sector < 0 || sector == fpselect::selectSector);
+    if (g_fpHold.scrolled && !fpselect::Adjustable(sector)) {
+        wheel.Hint("Release to close");
+    } else if (sector == fpselect::placeSector) {
+        if (placeArea < 0) wheel.Hint(g_independent ? "Release to choose an element" : "Release to choose a colour");
+        else {
+            const std::string name = g_independent ? mapview::SlotName(&g_design,placeArea) : stake::kStickCol[placeArea & 7];
+            snprintf(hint,sizeof hint,"Place a new %s %s at your feet",name.c_str(),g_independent ? "point" : "stake");
+            wheel.Hint(hint);
+        }
+    } else if (!target) {
+        wheel.Hint(g_independent ? "Aim at an S&D point or use Place" : "Aim at a game stake or use Place");
+    } else if (sector < 0 && !select) {
+        wheel.Hint("Release to cancel");
+    } else {
+        const auto& f = g_design.f[fi];
+        const auto& q = f.pts[pi];
+        char tag[48];
+        if (g_independent) snprintf(tag,sizeof tag,"%s point %d",f.Code().c_str(),q.n);
+        else snprintf(tag,sizeof tag,"%s %c%d",stake::kStickCol[f.area & 7],stake::kStickCol[f.area & 7][0],q.n);
+        if (sector == fpselect::moveSector) {
+            double pos[3]{};
+            if (!ml->PlayerPos(site,pos) || !std::isfinite(pos[0]) || !std::isfinite(pos[2])) {
+                wheel.Hint("Move unavailable here"); return;
+            }
+            double x = pos[0], z = pos[2];
+            if (!g_independent) {
+                const auto others = OtherSticks(f.area,q.id,nullptr);
+                if (gap::Keep(others,MinGap(),true,&x,&z) == gap::Refused) {
+                    wheel.Hint("No room for this stake here"); return;
+                }
+                x = float(x); z = float(z);
+            }
+            const bool automatic = !g_independent && !f.pad && !f.closed && !g_roadPaths.col[f.area & 7].manual;
+            plan.Update(f,pi,x,z,automatic);
+            plan.Draw(wheel,f);
+            previewed = true;
+            snprintf(hint,sizeof hint,"Move %s   %.2f m   Release to move",tag,std::hypot(x-q.x,z-q.z));
+        } else if (fpselect::Adjustable(sector)) {
+            snprintf(hint,sizeof hint,"%s   Scroll up to increase, down to decrease",tag);
+        } else if (sector == 6) {
+            snprintf(hint,sizeof hint,"Level the %s to %s at %.2f m",f.pad ? "pad" : "road",tag,q.y);
+        } else if (sector == 7) {
+            snprintf(hint,sizeof hint,"Release to delete %s",tag);
+        } else snprintf(hint,sizeof hint,"Release to select %s   Esc to cancel",tag);
+        wheel.Hint(hint);
     }
 }
 
@@ -6584,12 +6645,13 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     const std::string radial = stake::Lower(datadir::Trim(SettingStr("radial mouse")));
     const auto preset = radial == "5 button" ? RadialMouse::Five : radial == "right mouse" ? RadialMouse::Right : RadialMouse::Three;
     if (preset != g_fpMouse) { g_fpMouse = preset; ResetRadial(); }
-    const bool fpHeld = RadialHeld();
+    const bool keyboard = ml->KeyHeld(MOD, "radial key") != 0;
+    const bool fpHeld = keyboard || RadialHeld();
     const bool fpWant = g_fpOpen || g_fpHold.down || g_fpHold.dismissed || fpHeld;
     if (!h.on && !h.design && !g_keysCard && !g_mapOpen && !session::guided && !fpWant) return;
     if (!gui) { if (g_fpOpen || g_fpHold.down) ResetRadial(); return; }
     paper::Begin(g);                                             // again: mpown::Frame may have bound it meanwhile
-    { session::Timer timer{session::costs.fp}; FirstPerson(site, fpHeld); }
+    { session::Timer timer{session::costs.fp}; FirstPerson(site, fpHeld, keyboard); }
     if (drawOverlay) {                                             // a click-through window, so fonts have one to push on
         ImGui::SetNextWindowPos(ImVec2(0, 0)); ImGui::SetNextWindowSize(ImVec2(1, 1)); ImGui::SetNextWindowBgAlpha(0);
         if (ImGui::Begin("##survey_design_world", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |

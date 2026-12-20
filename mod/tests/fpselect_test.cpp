@@ -42,12 +42,21 @@ int main() {
     check(!Adjustable(6) && EditAction(6,false)==6 && EditAction(6,true)==6, "level one-shot");
     check(!Adjustable(7) && EditAction(7,false)==8 && EditAction(7,true)==8, "delete one-shot");
     check(EditAction(selectSector,false)==0 && EditAction(-1,true)==0, "selection and cancel never edit");
+    check(BeltLine("tick 99264 belt sticks\r",false) && BeltLine("tick 99301 sticks in hand: area 1",true)
+        && !BeltLine("tick 99650 belt none",true) && !BeltLine("tick 99873 belt dynamite",true), "native tool ownership follows belt, not group");
+    check(sectorCount == 8, "eight equal action wedges");
     Hold h;
     check(h.Update(true,0,0.25)==Gesture::None && h.Update(false,0.2,0.25)==Gesture::Tap, "tap");
     check(h.Update(true,1,0.25)==Gesture::None && h.Update(true,1.25,0.25)==Gesture::Open && h.Update(false,1.3,0.25,true,4)==Gesture::Pick, "hold and place");
     check(h.Update(true,2,0.25)==Gesture::None && h.Update(false,2.3,0.25)==Gesture::Cancel, "late release without menu does not tap");
     check(h.Update(true,3,0.25)==Gesture::None && h.Update(true,3.1,0.25,false)==Gesture::Cancel && h.Update(false,3.2,0.25)==Gesture::None, "input conflict cancels gesture");
     auto openMenu = [&]() { h.Update(true,4,0.25); return h.Update(true,4.3,0.25)==Gesture::Open; };
+    check(openMenu() && h.Hit(0,0,1,false)==selectSector &&
+          h.Update(false,4.4,.25,true,selectSector)==Gesture::Pick, "release in hub selects");
+    check(openMenu() && h.Hit(-100,-100,1,false)==7 && h.Hit(0,0,1,false)==-1 &&
+          h.Update(false,4.4,.25,true,-1)==Gesture::Cancel, "return from delete cancels");
+    check(openMenu() && h.Hit(0,0,1,true)==-1 && h.Hit(55,0,1.5,false)==selectSector &&
+          h.Hit(70,0,1.5,false)==2 && h.Update(false,4.4,.25,true,2)==Gesture::Cancel, "picker and scaled hub");
     check(openMenu(), "open for repeated edits");
     for (int sector : {0,1,2,3}) {
         check(h.Update(true,4.4,0.25,true,sector,2)==Gesture::Step && h.TakeSteps()==2, "each upward notch increases");

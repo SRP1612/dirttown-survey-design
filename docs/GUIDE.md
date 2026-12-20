@@ -235,7 +235,7 @@ placed. The game itself shows no stick numbers (its log names sticks by an inter
 
 ### Picking a stick without the map
 
-With the three- or five-button preset, aim at a stake or S&D point and tap the radial menu button to select it. **Num-** clears the selection in any preset.
+Aim at a stake or S&D point and tap **V** to select it. With the three- or five-button preset, you can also tap the radial menu button. **Num-** clears the selection in any preset.
 
 #### Independent S&D elements (solo preview)
 
@@ -275,7 +275,9 @@ Leave the game selector and grade offset as you like. S&D ignores both. Game sta
 
 #### On-foot radial menu
 
-Set `radial mouse` in `survey_design.ini` to choose the on-foot controls.
+Put away Dirt Town?s **Grade Sticks** first. While you have them in hand, the game controls placement and height adjustment. On foot the mod pauses the radial and stake editing shortcuts, including Num4 and Num6. You can still open the map.
+
+Aim at a gold ring and tap **V** to select that point. Turquoise brackets stay on the selected point. Hold **V** to open the menu. Change `radial key` in `survey_design.ini` to rebind it. The keyboard shortcut works alongside any `radial mouse` preset.
 
 | Preset | Open radial | Deselect |
 |---|---|---|
@@ -283,13 +285,15 @@ Set `radial mouse` in `survey_design.ini` to choose the on-foot controls.
 | `5 button` | Hold Mouse4 | Mouse5 |
 | `right mouse` | Hold right-click | Mouse3 |
 
-With the right-mouse preset, use the **Select** wedge to select a target. Use this preset if right-click is free in your Dirt Town controls.
+Release in the centre to **Select**. Once you move onto a wedge, the centre changes to **Cancel**. Move back to the centre and release to cancel, or press **Esc**. Choose the right-mouse preset only if right-click is free in your Dirt Town controls.
 
-To adjust **Height**, **Radius**, **Bank** or **Grade break**, hover the wedge and scroll up to increase or down to decrease. Each notch changes the value by one step. After scrolling, releasing the opener closes the menu. For **Select**, **Move here**, **Level** and **Delete**, release over the wedge to use it once or release over **Cancel** in the centre.
+To adjust **Height**, **Radius**, **Bank** or **Grade break**, hover the wedge and scroll up to increase or down to decrease. Each notch changes the value by one step. After scrolling, releasing the opener closes the menu. Release over **Level** or **Delete** to apply it once.
+
+**Move** relocates the identified point and keeps its height. Check the point ID and distance before releasing. When you aim at open ground, the menu can use your previous selection. The overhead preview shows the old position in grey and the proposed position in gold. Lines show the selected road?s straight links, including its closing leg on a loop. Release over **Move** to commit the preview. A quick flick that skips the preview won?t move anything.
 
 **Ctrl+Z** restores the previous curve radius, bank or grade break. **Ctrl+Y** reapplies the change. This includes switching back to automatic values.
 
-**Place here** works on open ground. It places a point at ground height at your feet. In S&D mode it uses the map's active **Add to** element or the selected point's element. With neither set, pick a destination once and keep placing as you walk. Choosing an empty slot in the radial starts an S&D road. Start a pad on the map first.
+**Place** creates a new point on open ground. It places a point at ground height at your feet. In S&D mode it uses the map's active **Add to** element or the selected point's element. With neither set, pick a destination once and keep placing as you walk. Choosing an empty slot in the radial starts an S&D road. Start a pad on the map first.
 
 The radial targets project points in S&D mode and game stakes in legacy mode. Dirt Town's original stake tool continues to work in S&D mode.
 
@@ -1437,6 +1441,7 @@ apply without a restart. Your own values are kept when you update the mod.
 
 | Setting | Default | Range | What it does |
 |---|---|---|---|
+| `radial key` | `V` | Key binding | Tap to select or hold for the on-foot menu with any mouse preset. |
 | `radial mouse` | `3 button` | `3 button`, `5 button`, `right mouse` | Choose the [on-foot controls](#on-foot-radial-menu). Only the active preset handles clicks. |
 | `select target alternate` | `Mouse3` | Key binding | Select or hold for the radial in 3-button mode. Deselect in right-mouse mode. |
 | `clear target alternate` | `Ctrl+Mouse3` | Key binding | Deselect in 3-button mode |
@@ -1520,6 +1525,7 @@ Under **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl+Y** to redo. Both 
 | Key | Setting | What it does |
 |---|---|---|
 | **Num9** | `next stake` | Next stake in this colour |
+| **V** | `radial key` | Tap to select or hold for the on-foot menu |
 | **Mouse3** | `select target alternate` | 3-button preset: tap to select or hold for the radial menu |
 | **Ctrl+Mouse3** | `clear target alternate` | 3-button preset: deselect |
 | **Mouse4** | `select target` | 5-button preset: tap to select or hold for the radial menu |

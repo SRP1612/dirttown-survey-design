@@ -157,6 +157,8 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
             auto& q = *it;
             switch (e.kind) {
             case Event::Move:
+                if (q.x == e.x && q.z == e.z && (!std::isfinite(y) || y == q.y))
+                    return fail("Already there. No change.");
                 q.x=e.x; q.z=e.z; if (std::isfinite(y)) q.y=y; selected = target; break;
             case Event::MoveMany: q.x+=e.x; q.z+=e.z; break;
             case Event::Delete: case Event::DeleteMany:

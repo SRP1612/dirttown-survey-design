@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <vector>
+#include <string_view>
 
 // Pure first-person targeting and gesture logic. Identity is always (area, id).
 namespace fpselect {
@@ -52,11 +53,20 @@ inline Ref Target(const std::vector<Candidate>& c, Ref current, bool moved, bool
 }
 constexpr int placeSector = 4;
 constexpr int selectSector = 8;
-constexpr int sectorCount = selectSector + 1;
+constexpr int sectorCount = 8;
+constexpr int moveSector = 5;
+constexpr double centreRadius = 44;
+inline bool BeltLine(std::string_view line, bool sticks) {
+    if (!line.starts_with("tick ")) return sticks;
+    const size_t k = line.find(' ', 5);
+    if (k == line.npos || !line.substr(k).starts_with(" belt ")) return sticks;
+    line.remove_prefix(k + 6);
+    return line == "sticks" || line == "sticks\r";
+}
 constexpr double quarterTurn = 1.5707963267948966;
 constexpr double sectorAngle = 4 * quarterTurn / sectorCount;
-inline int Sector(double dx, double dy, int count = sectorCount) {
-    if (count <= 0 || !std::isfinite(dx) || !std::isfinite(dy) || dx*dx + dy*dy <= 28*28) return -1;
+inline int Sector(double dx, double dy, int count = sectorCount, double radius = centreRadius) {
+    if (count <= 0 || !std::isfinite(dx) || !std::isfinite(dy) || dx*dx + dy*dy <= radius*radius) return -1;
     const double ang = 4 * quarterTurn / count;
     double a = std::atan2(dy, dx) + quarterTurn + ang / 2;
     if (a < 0) a += 4 * quarterTurn;
@@ -73,7 +83,13 @@ inline int EditAction(int sector, bool decrease) {
 }
 enum class Gesture { None, Tap, Open, Step, Pick, Cancel };
 struct Hold {
-    bool down = false, open = false, scrolled = false, dismissed = false;
+    bool down = false, open = false, scrolled = false, dismissed = false, leftCentre = false;
+    int Hit(double x, double y, double scale, bool picker) {
+        const int wedge = Sector(x,y,sectorCount,centreRadius*scale);
+        if (wedge >= 0) leftCentre = true;
+        if (wedge < 0 && !picker && !leftCentre && std::isfinite(x) && std::isfinite(y)) return selectSector;
+        return wedge;
+    }
     double started = 0;
     int wheelSector = -1;
     double wheelRemainder = 0;
@@ -86,7 +102,7 @@ struct Hold {
         }
         threshold = std::isfinite(threshold) ? std::max(0.0, threshold) : 0.25;
         if (held && !down) {
-            down = true; open = scrolled = false; started = now;
+            down = true; open = scrolled = leftCentre = false; started = now;
             wheelSector = -1; wheelRemainder = 0;
         }
         if (down && held && !open && now - started >= threshold) { open = true; return Gesture::Open; }

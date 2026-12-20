@@ -66,6 +66,11 @@ default = "3 button"
 help = "On-foot controls: 3 button (Mouse3 and Ctrl+Mouse3), 5 button (Mouse4 and Mouse5), or right mouse (hold right-click and clear with Mouse3). Use right mouse only if it does not conflict with your Dirt Town controls."
 
 [[setting]]
+name = "radial key"
+default = "V"
+help = "On foot with Grade Sticks put away, tap to select a target or hold for the radial menu. Works alongside every mouse preset."
+
+[[setting]]
 name = "select target"
 default = "Mouse4"
 help = "5-button preset: tap to select the crosshair target or hold for the radial menu."
