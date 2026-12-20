@@ -1820,6 +1820,57 @@ static void WarnUntracked(const char* action, int area, bool newEdit = true) {
     Say("%s stopped. The game accepted a %s stick with an unknown ID. Please check that colour before saving. Undo cannot track this stick.",
         action, stake::kStickCol[area & 7]);
 }
+// Native Grade Sticks can change the layout between a mod edit and Undo.
+// Validate the final positions as a group, before popping either stack.
+static bool NativeUndoReady(const undo::Step& step, const char* action) {
+    if (std::all_of(step.begin(), step.end(), [](const Was& w) { return w.fileKey != 0; })) return true;
+    auto unavailable = [&] { Say("%s: needs live sticks (the step is kept)", action); return false; };
+    Area areas[8]{};
+    if (!g_live || !g_areas || !AreasAt(g_areas, areas, true)) return unavailable();
+    std::map<std::pair<int, uint32_t>, const Was*> edits;
+    unsigned changeMode = 0;
+    bool restoring = false;
+    for (const auto& w : step) {
+        if (w.kind != Was::StickEdit) continue;
+        if (w.area < 0 || w.area >= 8 || !w.old.id) return unavailable();
+        if (w.removed) {
+            if (w.road >= 0 && w.road != int(areas[w.area].mode)) changeMode |= 1u << w.area;
+        } else {
+            edits[{w.area, w.old.id}] = &w;
+            restoring |= !w.added;
+        }
+    }
+    if (!restoring && !changeMode) return true;
+    std::vector<gap::Pt> stationary, moving;
+    for (int area = 0; area < 8; ++area) {
+        const auto& a = areas[area];
+        for (size_t i = 0; i < (a.e - a.b) / sizeof(stake::Stick); ++i) {
+            stake::Stick s{};
+            if (!PeekStick(reinterpret_cast<const stake::Stick*>(a.b) + i, &s)) return unavailable();
+            const auto it = edits.find({area, s.id});
+            const auto* w = it == edits.end() ? nullptr : it->second;
+            if (w && w->added) continue; // pulled first, including complete import replacements
+            if (changeMode & (1u << area)) {
+                Say("%s kept. %s has changed type. Restore its previous Road/Pad type before retrying.", action, stake::kStickCol[area]);
+                return false;
+            }
+            if (w && (s.x != w->old.x || s.z != w->old.z)) moving.push_back({w->old.x, w->old.z});
+            else stationary.push_back({s.x, s.z});
+        }
+    }
+    const double gap = MinGap();
+    for (const auto& target : moving) {
+        for (const auto& p : stationary) {
+            const double dx = p.x - target.x, dz = p.z - target.z;
+            if (dx*dx + dz*dz < gap*gap) {
+                Say("%s kept. A stick is within %.2f m of the target. Free the spot and try again.", action, gap);
+                return false;
+            }
+        }
+        stationary.push_back(target);
+    }
+    return true;
+}
 static void UndoRedo(bool redo) {
     const char* what = redo ? "redo" : "undo";
     undo::Stack& stack = redo ? g_redo : g_undo;
@@ -1830,13 +1881,14 @@ static void UndoRedo(bool redo) {
         Say(redo ? "Nothing to redo" : "Nothing to undo"); return;
     }
     for (const auto& w : stack.At(stack.Size() - 1)) if (RefuseLocked(w.area, redo ? "Redo" : "Undo")) return;
-    if ((!g_live || !g_areas) && !stack.At(stack.Size() - 1).front().fileKey) { Say("%s: needs live sticks (the step is kept)", redo ? "Redo" : "Undo"); return; }   // else every stick reads as gone and the step is lost
+    if (!NativeUndoReady(stack.At(stack.Size() - 1), redo ? "Redo" : "Undo")) return;
     bool rebuild[8] = {};
     struct Ops {                                              // undo.h's UndoTop: the order, refused plants kept, the id remap
         bool* rebuild;
         bool verified = true, radii = false, banks = false, loops = false, roadPaths = false;
         std::vector<Was> refused;                             // plants the game refused (named in the message)
         StickBatch batch;
+        int blockedArea = -1;
         bool Pull(const Was& w) {                             // a stick the mod planted: pull it through the game
             batch.ready = false;
             gfn::StickOp op; op.area = uint8_t(w.area); op.kind = gfn::kPull; op.id = w.old.id;
@@ -1852,6 +1904,13 @@ static void UndoRedo(bool redo) {
         }
         bool Plant(const Was& w, uint32_t* id) {              // a stick the mod pulled: plant it back (a new id)
             batch.ready = false;
+            // A pull in this replacement may have been refused after preflight.
+            Area area{};
+            if (w.road >= 0 && (!dtg::Rd(g_areas + size_t(w.area)*sizeof(Area), &area) || !AreaRules(area) ||
+                (area.b != area.e && int(area.mode) != w.road))) {
+                blockedArea = w.area;
+                return false;
+            }
             gfn::StickOp op; op.area = uint8_t(w.area); op.kind = gfn::kPlant; op.x = w.old.x; op.z = w.old.z; op.y = w.old.mark;
             Was added{};
             const auto result = PlantRecord(op, added);
@@ -1876,7 +1935,7 @@ static void UndoRedo(bool redo) {
             if (w.kind == Was::BendEdit) { *b = w; BendValues().Read(*b, HistoryKey(w)); return true; }
             stake::Stick* p; stake::Stick cur; int idx;
             if (!batch.Find(w.area, w.idx, w.old.id, idx, p, cur)) return false;
-            if (w.added) *b = Removed(w.area, idx, cur, ModeOf(w.area));
+            if (w.added) *b = Removed(w.area, idx, cur, int(batch.areas[w.area].mode));
             else { *b = w; b->idx = idx; b->old = cur; }
             return true;
         }
@@ -1951,6 +2010,10 @@ static void UndoRedo(bool redo) {
         } else if (g_stake >= g_design.Stakes()) g_stake = kNoStake;
         g_pickArea = -1;
     }
+    if (ops.blockedArea >= 0) {
+        Say("%s paused. Check the %s stakes and colour type before retrying.", redo ? "Redo" : "Undo", stake::kStickCol[ops.blockedArea]);
+        return;
+    }
     if (r.kept) {                                             // name them: where each was, and what is in the way
         const double mg = MinGap();
         std::vector<int> ar; const auto others = OtherSticks(-1, 0, &ar);
@@ -2016,7 +2079,14 @@ static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0, bool 
     if (!StickPtr(area, idx, &sp) || !PeekStick(sp, &cur)) { Say("Delete stick: it is gone"); return false; }
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = cur.id;
     if (!gfn::Edit(g_areas, op)) { Say("Delete stick: the game refused it"); return false; }
-    Was w = Deleted(area, idx, cur); PushUndoV({w}, "Delete");
+    Was w = Deleted(area, idx, cur);
+    undo::Step step{w};
+    const auto label = undo::Describe("Delete", step);
+    // A redraw can drop an entire deleted chain. Keep the topology with
+    // its replant, including across Save As and a refused first attempt.
+    if (g_roadPaths.col[area].manual) step.push_back(RoadPathState(area));
+    else if (g_loops.on[area]) step.push_back(LoopState(area));
+    PushUndo(std::move(step), label);
     if (session::record) evidence::Event("delete", evidence::Object{}.Add("area", area).Add("id", cur.id)
         .Add("radius", w.radius).Add("bank", w.bank).Add("from", w.from).Add("to", w.to));
     if (sayIt) Say("%s stick %d deleted (undo puts it back)", stake::kStickCol[area & 7], shown > 0 ? shown : idx + 1);

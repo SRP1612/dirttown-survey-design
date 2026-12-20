@@ -246,6 +246,109 @@ static int TestNativeRadialLiveHeight(MLApi& api) {
     g_undo.Clear(); g_redo.Clear(); g_areas = 0; g_live = false; g_design = {};
     return 0;
 }
+static int TestNativeUndoSafety() {
+    alignas(8) unsigned char bytes[0x500]{};
+    auto* areas = reinterpret_cast<Area*>(bytes);
+    const float step = .02f, gap = .5f;
+    memcpy(bytes+0x42c, &step, sizeof step); memcpy(bytes+0x448, &gap, sizeof gap);
+    stake::Stick pool[8][16]{};
+    splitAreas = areas; gfn::g_edit = FixtureSplitEdit;
+    auto refresh = [&] {
+        g_areas = uintptr_t(areas); g_live = true; g_liveSig = 0;
+        return LiveSticks(&g_design, &g_liveSig);
+    };
+    auto reset = [&] {
+        for (int i=0; i<8; ++i) areas[i] = {1,1,uintptr_t(pool[i]),uintptr_t(pool[i]),uintptr_t(pool[i]+16)};
+        for (int i=0; i<3; ++i) pool[0][i] = {float(i*10),0,10,10,0,uint32_t(i+1)};
+        areas[0].next = 4; areas[0].e = uintptr_t(pool[0]+3);
+        splitCalls = refusePullAt = splitRefuseSourceAt = splitRefuseDestinationAt = 0;
+        splitRefuseSource = false; plantFault = PlantFault::None; plantFaultAt = 0;
+        g_undo.Clear(); g_redo.Clear(); g_design = {}; g_loops = {}; g_roadPaths = {};
+        return refresh();
+    };
+    // Grade Sticks change the native records without adding to the mod's history.
+    auto game = [&](int area, int kind, unsigned id, float x = 0, float z = 0) {
+        gfn::StickOp op{}; op.area = uint8_t(area); op.kind = uint8_t(kind); op.id = id;
+        op.x = x; op.z = z; op.y = 8; op.road = uint8_t(id);
+        return gfn::Edit(g_areas, op) && refresh();
+    };
+    auto move = [&] { return MoveStick(0,1,10,10,NAN,2) && refresh(); };
+    REQUIRE(reset() && move() && game(1,gfn::kPlant,0,10,0));
+    Undo(); REQUIRE(pool[0][1].z==10 && pool[1][0].z==0 && g_undo.Size()==1 && g_redo.Empty());
+    REQUIRE(game(1,gfn::kPull,1));
+    Undo(); REQUIRE(pool[0][1].z==0 && g_undo.Empty() && g_redo.Size()==1);
+    REQUIRE(game(0,gfn::kPlant,0,10,10));
+    Redo(); REQUIRE(pool[0][1].z==0 && g_undo.Empty() && g_redo.Size()==1);
+    REQUIRE(game(0,gfn::kPull,4) && game(0,gfn::kPlant,0,10.5f,10));
+    Redo(); REQUIRE(pool[0][1].z==10 && g_redo.Empty()); // exactly at the gap
+    REQUIRE(reset() && move() && game(0,gfn::kPull,2) && game(0,gfn::kPlant,0,10,0));
+    auto replaced = std::to_array(pool[0]);
+    Undo(); REQUIRE(!memcmp(replaced.data(),pool[0],sizeof pool[0]) && g_undo.Empty() && g_redo.Empty());
+    REQUIRE(reset() && move());
+    areas[7].mode=2; Undo(); areas[7].mode=1;
+    REQUIRE(g_undo.Size()==1 && g_redo.Empty() && pool[0][1].z==10);
+    Undo(); REQUIRE(pool[0][1].z==0);
+
+    REQUIRE(reset() && MoveAllSticks(10,0)==3 && game(1,gfn::kPlant,0,0,0));
+    Undo(); REQUIRE(pool[0][0].x==10 && pool[0][1].x==20 && pool[0][2].x==30 && g_undo.Size()==1);
+    REQUIRE(game(1,gfn::kPull,1));
+    Undo(); REQUIRE(pool[0][0].x==0 && pool[0][1].x==10 && pool[0][2].x==20);
+    {
+        UndoGroup swap("Swap");
+        REQUIRE(MoveStick(0,0,10,0,NAN,1,false,nullptr,nullptr,true));
+        REQUIRE(MoveStick(0,1,0,0,NAN,2,false,nullptr,nullptr,true));
+    }
+    Undo(); REQUIRE(pool[0][0].x==0 && pool[0][1].x==10);
+    Redo(); REQUIRE(pool[0][0].x==10 && pool[0][1].x==0);
+
+    REQUIRE(reset() && DeleteStick(0,1,2) && game(0,gfn::kMode,0));
+    Undo(); REQUIRE(!areas[0].mode && StickCount(0)==2 && g_undo.Size()==1);
+    REQUIRE(game(0,gfn::kMode,1));
+    Undo(); REQUIRE(areas[0].mode && StickCount(0)==3 && pool[0][2].id==4);
+    REQUIRE(reset() && ClearColour(0)==3 && game(0,gfn::kMode,0) && game(0,gfn::kPlant,0,25,20));
+    Undo(); REQUIRE(!areas[0].mode && StickCount(0)==1 && pool[0][0].id==4 && g_undo.Size()==1);
+    REQUIRE(game(0,gfn::kPull,4));
+    Undo(); REQUIRE(areas[0].mode && StickCount(0)==3 && g_undo.Empty());
+    Redo(); REQUIRE(StickCount(0)==0 && g_redo.Empty());
+
+    // Redrawing after the last point of a branch is deleted removes that
+    // chain from the current path. Undo must not auto-append it to the trunk.
+    using E = mapview::MapEvent;
+    auto edit = [&](E event) {
+        MapEdit(event);
+        if (!refresh()) return false;
+        BuildAlignments();
+        return true;
+    };
+    REQUIRE(reset());
+    auto& path = g_roadPaths.col[0];
+    auto starter = [&](uint32_t id) {
+        return path.manual && path.chains.size()==2 && path.chains[0].ids.size()==3 &&
+               path.chains[1].ids==std::vector<uint32_t>{id};
+    };
+    E branch{E::PathBranchSame}; branch.area=0; branch.x=10; branch.z=10; branch.y=10;
+    REQUIRE(edit(branch) && starter(4));
+    E remove{E::Delete}; remove.stake=independent::Index(g_design,{0,4});
+    REQUIRE(edit(remove) && StickCount(0)==3 && path.chains.size()==1);
+    REQUIRE(game(1,gfn::kPlant,0,10,10) && edit(E{E::Undo}) && g_undo.Size()==2 && g_redo.Empty());
+    REQUIRE(game(1,gfn::kPull,1) && edit(E{E::Undo}) && starter(5));
+    REQUIRE(edit(E{E::Undo}) && !path.manual && StickCount(0)==3);
+    REQUIRE(edit(E{E::Redo}) && starter(6));
+    REQUIRE(edit(E{E::Redo}) && StickCount(0)==3 && path.chains.size()==1);
+    REQUIRE(edit(E{E::Undo}) && starter(7));
+    REQUIRE(reset() && game(0,gfn::kPlant,0,10,10) && game(0,gfn::kPlant,0,15,15));
+    path = {true, {{{1,2,3}}, {{4,5},false,2}}, {}};
+    REQUIRE(refresh());
+    E batch{E::DeleteMany}; batch.refs={{0,4},{0,5}};
+    REQUIRE(edit(batch) && path.chains.size()==1 && g_undo.Size()==1);
+    REQUIRE(edit(E{E::Undo}) && path.chains.size()==2 && path.chains[1].tieStartId==2 &&
+            path.chains[1].ids==std::vector<uint32_t>({6,7}));
+    REQUIRE(edit(E{E::Redo}) && StickCount(0)==3 && path.chains.size()==1);
+    g_roadPaths = {};
+    gfn::g_edit = nullptr; splitAreas = nullptr; g_areas = 0; g_live = false; g_design = {};
+    g_undo.Clear(); g_redo.Clear(); g_stake = kNoStake; g_pickArea = -1;
+    return 0;
+}
 static int TestPlantReadback() {
     alignas(8) unsigned char bytes[0x500]{};
     auto* areas = reinterpret_cast<Area*>(bytes);
@@ -896,6 +999,7 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(TestSplitSafety(fixtureRoot) == 0);
     REQUIRE(TestImportSafety() == 0);
     REQUIRE(TestNativeRadialLiveHeight(api) == 0);
+    REQUIRE(TestNativeUndoSafety() == 0);
     REQUIRE(TestPlantReadback() == 0);
     REQUIRE(TestMissingPendingNativePick() == 0);
     REQUIRE(TestRadialGround(api) == 0);
