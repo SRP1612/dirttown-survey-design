@@ -862,6 +862,33 @@ int wmain(int argc, wchar_t** argv) {
         REQUIRE(GradeSetting(key) == 1.25 && strstr(g_hud.msg, "maximum"));
         EditGradeBreak(0, 1, -1);
         REQUIRE(GradeSetting(key) == 1.0);
+        // Flower Hill, a short straight. Rounding its length to six decimal
+        // places used to create another S&D edit for every notch at the cap.
+        const double shortLeg = .76190483491269;
+        el[0].len = shortLeg;
+        SetGradeChoice(key, {1.0});
+        g_hud.msg[0] = 0;
+        EditGradeBreak(0, 1, 1);
+        REQUIRE(GradeSetting(key) == 1.0 && strstr(g_hud.msg, "maximum"));
+        g_independent = true;
+        auto& grade = g_design.f[0].pts[1].grade;
+        const double priorGrade = grade;
+        grade = g_align[0].bends[0].pi.grade = .261905;
+        mapview::MapEvent gradeEdit;
+        REQUIRE(ProjectGradeStep(0, 1, true, gradeEdit) && gradeEdit.kind == mapview::MapEvent::SetGrade);
+        double length = -1;
+        REQUIRE(mapview::ParseRange(gradeEdit.value.c_str(), length, 0, 30) && length == shortLeg);
+        for (double saved : {shortLeg, .761905, 3.0}) {
+            grade = g_align[0].bends[0].pi.grade = saved;
+            g_hud.msg[0] = 0;
+            REQUIRE(!ProjectGradeStep(0, 1, true, gradeEdit) && strstr(g_hud.msg, "maximum"));
+        }
+        REQUIRE(ProjectGradeStep(0, 1, false, gradeEdit) && gradeEdit.kind == mapview::MapEvent::SetGrade);
+        REQUIRE(mapview::ParseRange(gradeEdit.value.c_str(), length, 0, 30) && length == .5);
+        grade = g_align[0].bends[0].pi.grade = 0;
+        REQUIRE(ProjectGradeStep(0, 1, false, gradeEdit) && gradeEdit.kind == mapview::MapEvent::AutoGrade);
+        grade = g_align[0].bends[0].pi.grade = priorGrade;
+        g_independent = false;
         SetGradeChoice(key, {}); g_bank.clear();
         g_importBusy = true;                                   // mid import: refused like every other edit
         BendRadiusStep(0, 1, true);

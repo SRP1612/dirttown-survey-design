@@ -3882,7 +3882,7 @@ static void EditGradeBreak(size_t fi, size_t pi, int step) {
         return;
     }
     const double to = bank::StepGrade(effective, limit, step);
-    if (step > 0 && to == effective && manual <= effective) {
+    if (step > 0 && to == effective) {
         Say("%c%d grade break maximum %.2f m", tag, q.n, effective);
         return;
     }
@@ -3965,6 +3965,29 @@ static void LoopKey(const stake::Feature& ft, const stake::P& q, bool later) {
 static bool g_mapWantOwners = false;
 static bool g_mapWantAreaSurvey = false;
 
+// A radial edit passes through the same text field as a typed length. A short
+// approach can cap it between steps. Preserve that exact value on the way in,
+// and don't rewrite an existing fixed length when no more can fit.
+static bool ProjectGradeStep(size_t fi, size_t pi, bool up, mapview::MapEvent& e) {
+    double effective = 0, limit = 0;
+    if (!GradeBreakLength(fi, pi, effective, limit)) return false;
+    const double manual = g_design.f[fi].pts[pi].grade;
+    if (!up && manual >= 0 && manual <= 1e-9) {
+        e.kind = mapview::MapEvent::AutoGrade;
+        return true;
+    }
+    const double length = bank::StepGrade(effective, limit, up ? 1 : -1);
+    if (up && length == effective) {
+        Say("Grade break maximum %.2f m", effective);
+        return false;
+    }
+    char value[32];
+    snprintf(value, sizeof value, "%.17g", length);
+    e.kind = mapview::MapEvent::SetGrade;
+    e.value = value;
+    return true;
+}
+
 static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtPoll = false, bool blocked = false) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
     const bool up = action == 1 || (!action && ml->KeyPressed(MOD, "raise stake") && !ctrlDown);
@@ -4002,18 +4025,7 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
         else if (gup || gdn) {
             size_t fi, pi;
             if (!g_design.At(g_stake, &fi, &pi)) { Say("Grade break: select a road point"); return; }
-            double effective = 0, limit = 0;
-            if (!GradeBreakLength(fi, pi, effective, limit)) return;
-            const double manual = g_design.f[fi].pts[pi].grade;
-            if (gdn && manual >= 0 && manual <= 1e-9) e.kind = E::AutoGrade;
-            else {
-                const double length = bank::StepGrade(effective, limit, gup ? 1 : -1);
-                if (gup && length == effective && manual <= effective) {
-                    Say("Grade break maximum %.2f m", effective); return;
-                }
-                e.kind = E::SetGrade;
-                e.value = std::to_string(length);
-            }
+            if (!ProjectGradeStep(fi, pi, gup, e)) return;
         } else if (rup || rdn || bup || bdn) {
             e.kind = rup || rdn ? E::Radius : E::Bank;
             e.x = rup || bup ? 1 : -1;
