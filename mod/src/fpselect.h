@@ -74,9 +74,9 @@ inline int Sector(double dx, double dy, int count = sectorCount, double radius =
 }
 inline bool Adjustable(int sector) { return sector >= 0 && sector < 4; }
 // EditKeys action numbers: Height (1/2), Radius (3/9), Bank (4/10), Grade break (11/12),
-// Place point (13), Move here (5), Level (6), Delete (8).
+// Place point (13), Move here (5), To ground (27), Delete (8).
 inline int EditAction(int sector, bool decrease) {
-    constexpr int up[] = {1,3,4,11,13,5,6,8};
+    constexpr int up[] = {1,3,4,11,13,5,27,8};
     constexpr int down[] = {2,9,10,12};
     if (sector < 0 || sector >= selectSector) return 0;
     return decrease && Adjustable(sector) ? down[sector] : up[sector];

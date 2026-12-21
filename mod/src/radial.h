@@ -8,7 +8,7 @@ constexpr ImU32 gold = IM_COL32(255, 212, 74, 255), ink = IM_COL32(17, 22, 28, 2
 constexpr ImU32 muted = IM_COL32(151, 163, 174, 255), aqua = IM_COL32(91, 236, 227, 255);
 
 inline constexpr const char* labels[fpselect::sectorCount] = {
-    "Height","Radius","Bank","Grade\nbreak","Place","Move","Level","Delete"
+    "Height","Radius","Bank","Grade\nbreak","Place","Move","To\nground","Delete"
 };
 struct Wheel {
     ImDrawList* dl;
