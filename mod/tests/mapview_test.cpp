@@ -1380,6 +1380,35 @@ static void TestNoticeAndFooterGeometry() {
     }
 }
 
+// #43: Connect needs EDIT; in View it is greyed out and says so instead of arming and silently dropping
+static void TestConnectNeedsEdit() {
+    {
+        Rig r; r.Left(); r.st.full = true; r.in.selected = 0; r.Frame(3);
+        CHECK(PressBottom(r, "Connect##btcn") && GImGui->HoveredIdIsDisabled);   // greyed out in View
+        CHECK(!r.st.connectFrom.Ok());
+        CHECK(mapview::EditOnlyTip(r.st, "x").rfind(mapview::kEditOnlyHint, 0) == 0);
+        r.st.edit = true; r.Frame(2);
+        CHECK(mapview::EditOnlyTip(r.st, "x") == "x");
+        CHECK(PressBottom(r, "Connect##btcn") && !GImGui->HoveredIdIsDisabled);
+        r.Frame(2);
+        CHECK(r.st.connectFrom.Ok());
+    }
+    {
+        Rig r; r.Left();
+        r.Click(1, r.Px(20, 0)); r.in.selected = 1; r.Frame();
+        CHECK(Popup());
+        CHECK(PressIn(r, Popup(), "Connect to stick (Edit only)##cxPC") && GImGui->HoveredIdIsDisabled);
+        r.Frame(2);
+        CHECK(!r.st.connectFrom.Ok());
+    }
+    {
+        Rig r; r.Left(); r.st.edit = true; r.Frame(2);
+        r.Click(1, r.Px(20, 0)); r.in.selected = 1; r.Frame();
+        CHECK(PressIn(r, Popup(), "Connect to stick...##cxPC"));
+        CHECK(r.st.connectFrom.Ok());
+    }
+}
+
 static void TestFooterTooltips() {
     Rig r; r.Left(); r.st.full = true; r.in.have = true; r.in.selected = 0; r.Frame(3);
     CHECK(PressBottom(r, "Manual path##btmp"));
@@ -4596,7 +4625,7 @@ int main() {
     TestRoadTools();
     TestProjectRampHistory();
     TestStickMenu(); TestMenuVehicle(); TestLockedStickMenu(); TestRampClickLocked();
-    TestSelectionPanel(); TestPanelLocked(); TestStakeConvertPanel(); TestReversePickLevel(); TestNoticeAndFooterGeometry(); TestFooterTooltips(); TestDraftHintGeometry(); TestDraftControlsLayer();
+    TestSelectionPanel(); TestPanelLocked(); TestStakeConvertPanel(); TestReversePickLevel(); TestNoticeAndFooterGeometry(); TestFooterTooltips(); TestConnectNeedsEdit(); TestDraftHintGeometry(); TestDraftControlsLayer();
     TestLegendZoom(); TestLegendLocks();
     TestDmNames(); TestDmRename(); TestDmSelectAll(); TestDmZoom(); TestDmHide(); TestDmWorldLock(); 
     TestUndoRedo();
