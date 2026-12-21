@@ -8271,7 +8271,7 @@ static void AddRadialSnapshot(evidence::Object& snapshot) {
     evidence::Object wheel;
     wheel.Add("open", g_fpOpen);
     if (g_fpOpen) {
-        wheel.Add("chooser", g_fpPickColour).Add("sector", g_fpHold.wheelSector);
+        wheel.Add("chooser", g_fpPickColour).Add("sector", g_fpHold.wheelSector).Add("page", g_fpHold.page);
         if (!g_fpPickColour && g_fpTarget.area >= 0) {
             wheel.Add("area", g_fpTarget.area).Add("id", g_fpTarget.id);
             if (g_fpPreviewed && g_fpPlan.point < g_fpPlan.after.size()) {
@@ -8376,6 +8376,108 @@ static bool RadialValue(int sector, size_t fi, size_t pi, char (&value)[128]) {
                 how == kBankSet ? "" : how == kBankAuto ? "  (auto)" : "  (default)");
         }
     }
+    return true;
+}
+// #56: the radial's road tools. The whole road's width (as the map's WHOLE ROAD WIDTH: it replaces leg widths), and
+// what Road centre / Road edge would do, for the hint.
+static bool RoadWidthNow(size_t fi, double* width, bool* uniform) {
+    if (fi >= g_design.f.size()) return false;
+    const auto& road = g_design.f[fi];
+    if (road.pad || road.unlinked || road.area < 0 || road.pts.size() < 2) return false;
+    const double base = DefaultWidth(road);
+    const size_t n = road.pts.size(), legs = road.closed && n > 2 ? n : n - 1;
+    *width = SegmentWidth(road.area, road.pts[0].id, road.pts[1].id, base); *uniform = true;
+    for (size_t i = 1; i < legs; ++i)
+        if (SegmentWidth(road.area, road.pts[i].id, road.pts[(i + 1) % n].id, base) != *width) { *uniform = false; *width = base; break; }
+    return true;
+}
+static void RoadWidthStep(size_t fi, size_t pi, int steps) {
+    double width; bool uniform;
+    if (!RoadWidthNow(fi, &width, &uniform)) { Say("Road width: aim at a road point"); return; }
+    const double to = std::clamp(width + 0.5 * steps, settings_spec::kMinRoadWidthM, settings_spec::kMaxRoadWidthM);
+    if (uniform && std::fabs(to - width) < 1e-9) { Say("Road width: already %.4g %s", readout::Length(width), readout::Unit()); return; }
+    mapview::MapEvent e{mapview::MapEvent::WholeRoadWidth};
+    e.refs = {{g_design.f[fi].area, g_design.f[fi].pts[pi].id}};
+    e.value = settings_spec::FormatNum(to, 2);
+    MapEdit(e);
+}
+// the leg a radial Leg width step changes: the one ahead of the point, else (an open road's last point) the one behind
+static bool LegOf(size_t fi, size_t pi, size_t* other) {
+    if (fi >= g_design.f.size()) return false;
+    const auto& road = g_design.f[fi];
+    const size_t n = road.pts.size();
+    if (road.pad || road.unlinked || road.area < 0 || n < 2 || pi >= n) return false;
+    if (pi + 1 < n) *other = pi + 1;
+    else if (road.closed && n > 2) *other = 0;
+    else *other = pi - 1;
+    return road.pts[pi].id && road.pts[*other].id;
+}
+static void LegWidthStep(size_t fi, size_t pi, int steps) {
+    size_t o;
+    if (!LegOf(fi, pi, &o)) { Say("Leg width: aim at a road point"); return; }
+    const auto& road = g_design.f[fi];
+    const double width = SegmentWidth(road.area, road.pts[pi].id, road.pts[o].id, DefaultWidth(road));
+    const double to = std::clamp(width + 0.5 * steps, settings_spec::kMinRoadWidthM, settings_spec::kMaxRoadWidthM);
+    if (std::fabs(to - width) < 1e-9) { Say("Leg width: already %.4g %s", readout::Length(width), readout::Unit()); return; }
+    mapview::MapEvent e{mapview::MapEvent::SegmentWidth};
+    e.refs = {{road.area, road.pts[pi].id}, {road.area, road.pts[o].id}};
+    e.value = settings_spec::FormatNum(to, 2);
+    MapEdit(e);
+}
+static mapview::SnapTo RadialRing(size_t fi, size_t pi) {
+    const auto& q = g_design.f[fi].pts[pi];
+    return mapview::NearestRing(&g_align, fi, q.x, q.z, 30, g_independent ? g_map.mapHide : slots::Mask{});
+}
+static bool RadialRoadValue(int sector, size_t fi, size_t pi, char (&value)[128], const char** why) {
+    const auto& f = g_design.f[fi];
+    if (sector == fpselect::legWidthSector) {
+        size_t o;
+        if (!LegOf(fi, pi, &o)) { *why = "Leg width needs a road point"; return false; }
+        const double width = SegmentWidth(f.area, f.pts[pi].id, f.pts[o].id, DefaultWidth(f));
+        snprintf(value, sizeof value, "Leg to %s %d  width %.2f %s", g_independent ? "point" : "stick",
+                 f.pts[o].n ? f.pts[o].n : int(o + 1), readout::Length(width), readout::Unit());
+        return true;
+    }
+    if (sector == fpselect::roadSurfaceSector) {
+        const auto preview = RoadSnapPreview(fi, pi, false);
+        if (!preview.ok) { *why = "No other visible road under this point"; return false; }
+        snprintf(value, sizeof value, "%s", preview.text.c_str());
+        return true;
+    }
+    if (sector == fpselect::curveRingSector) {
+        const auto hit = RadialRing(fi, pi);
+        if (!hit.ring) { *why = "No curve ring on another visible road within 30 m"; return false; }
+        const auto& q = f.pts[pi];
+        snprintf(value, sizeof value, "Ring %d%s%s: %.2f %s away, height %.2f %s", hit.ring->num, hit.ring->tag.empty() ? "" : " ",
+                 hit.ring->tag.c_str(), readout::Length(std::hypot(hit.ring->p.x - q.x, hit.ring->p.z - q.z)), readout::Unit(),
+                 readout::Length(hit.ring->p.y), readout::Unit());
+        return true;
+    }
+    if (sector == fpselect::levelSector) {
+        snprintf(value, sizeof value, "Level %s (%zu points) to %.2f %s", f.name.c_str(), f.pts.size(),
+                 readout::Length(f.pts[pi].y), readout::Unit());
+        return true;
+    }
+    if (sector == fpselect::roadWidthSector) {
+        double width; bool uniform;
+        if (!RoadWidthNow(fi, &width, &uniform)) { *why = "Road width needs a road point"; return false; }
+        snprintf(value, sizeof value, uniform ? "Whole road width  %.2f %s" : "Whole road width  varies (from %.2f %s)",
+                 readout::Length(width), readout::Unit());
+        return true;
+    }
+    if (sector == fpselect::roadCentreSector) {
+        const auto preview = RoadSnapPreview(fi, pi, true);
+        snprintf(value, sizeof value, "%s", preview.text.c_str());
+        return preview.ok;
+    }
+    if (!edgesnap::CanSnapStick(f, pi)) { *why = "Road edge needs a pad point or an open road end"; return false; }
+    auto roads = edgesnap::Roads(g_proj, fi);
+    std::erase_if(roads, [](const auto& s) { return g_map.mapHide.Has(s.area); });
+    const auto& q = f.pts[pi];
+    const auto hit = edgesnap::Nearest(roads, g_independent ? TargetHalf() : g_roadHalf, q.x, q.z, 30, g_independent);
+    if (!hit.ok) { *why = "No other visible road edge within 30 m"; return false; }
+    snprintf(value, sizeof value, "%s %s edge: %.2f %s away, height %.2f %s", g_design.f[hit.feature].name.c_str(),
+             hit.side > 0 ? "left" : "right", readout::Length(hit.d), readout::Unit(), readout::Length(hit.y), readout::Unit());
     return true;
 }
 static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
@@ -8494,7 +8596,20 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             if (g_fpTarget.area < 0 && selected.Ok()) g_fpTarget = {selected.area, selected.id};
             openMenu();
         }
-        if (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Step) {
+        if (gesture == fpselect::Gesture::Page) g_fpPreviewed = false;
+        const bool roadPage = g_fpHold.page == fpselect::roadPage;
+        if (roadPage && (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Step) && sector != fpselect::selectSector) {
+            const int steps = gesture == fpselect::Gesture::Step ? g_fpHold.TakeSteps() : 1;
+            const int action = fpselect::EditAction(sector, steps < 0, fpselect::roadPage);
+            size_t rf = 0, rp = 0;
+            if (!action) {}
+            else if (!choose() || !g_design.At(g_stake, &rf, &rp)) {
+                Say(g_independent ? "Aim at an S&D point first" : "Aim at a game stake first");
+                ResetRadial();
+            } else if (sector == fpselect::roadWidthSector) RoadWidthStep(rf, rp, steps);
+            else if (sector == fpselect::legWidthSector) LegWidthStep(rf, rp, steps);
+            else EditKeys(false, nullptr, action);
+        } else if (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Step) {
             const int steps = gesture == fpselect::Gesture::Step ? g_fpHold.TakeSteps() : 1;
             const int action = fpselect::EditAction(sector, steps < 0);
             if (sector == fpselect::placeSector) {
@@ -8553,10 +8668,52 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     const auto index = independent::Index(g_design,{g_fpTarget.area,g_fpTarget.id});
     size_t fi = 0, pi = 0;
     const bool target = g_fpTarget.area >= 0 && g_design.At(index,&fi,&pi);
-    for (int i=0; i<fpselect::sectorCount; ++i)
-        wheel.Wedge(i,radial::labels[i],i==sector,target || i==fpselect::placeSector);
+    const bool roadPage = g_fpHold.page == fpselect::roadPage;
+    for (int i=0; i<fpselect::sectorCount; ++i) {
+        if (roadPage) wheel.Wedge(i,radial::roadLabels[i],i==sector && i<fpselect::roadTools,target && i<fpselect::roadTools);
+        else wheel.Wedge(i,radial::labels[i],i==sector,target || i==fpselect::placeSector);
+    }
     const bool select = !g_fpHold.leftCentre && target && !g_fpHold.scrolled;
     wheel.Hub(select ? "Select" : "Cancel", sector < 0 || sector == fpselect::selectSector);
+    if (roadPage) {                                         // #56: the road tools page
+        if (!target) { wheel.Hint("Road tools 2/2   Aim at a point   Scroll in the centre for the main page"); return; }
+        if (sector < 0 || sector == fpselect::selectSector || sector >= fpselect::roadTools) {
+            wheel.Hint(sector < 0 || sector == fpselect::selectSector ? "Road tools 2/2   Scroll in the centre for the main page" : "Release to cancel");
+            return;
+        }
+        const auto& q = g_design.f[fi].pts[pi];
+        char value[128]{}; const char* why = "Unavailable here";
+        if (!RadialRoadValue(sector, fi, pi, value, &why)) {
+            if (sector == fpselect::roadCentreSector && value[0]) why = value;
+            wheel.Hint("Road tools 2/2   Release to cancel", why);
+            return;
+        }
+        const bool scroll = fpselect::Adjustable(sector, fpselect::roadPage);
+        if (!scroll && sector != fpselect::levelSector) {      // the destination, as for Move
+            roadtarget::Hit h; std::string none;
+            double tx = 0, tz = 0, ty = 0; bool have = false;
+            if ((sector == fpselect::roadCentreSector || sector == fpselect::roadSurfaceSector) &&
+                RoadTarget(fi, pi, sector == fpselect::roadCentreSector, &h, &none)) { tx = h.x; tz = h.z; ty = h.y; have = true; }
+            else if (sector == fpselect::curveRingSector) {
+                const auto hit = RadialRing(fi, pi);
+                if (hit.ring) { tx = hit.ring->p.x; tz = hit.ring->p.z; ty = hit.ring->p.y; have = true; }
+            }
+            else if (sector == fpselect::roadEdgeSector) {
+                auto roads = edgesnap::Roads(g_proj, fi);
+                std::erase_if(roads, [](const auto& s) { return g_map.mapHide.Has(s.area); });
+                const auto e = edgesnap::Nearest(roads, g_independent ? TargetHalf() : g_roadHalf, q.x, q.z, 30, g_independent);
+                if (e.ok) { tx = e.x; tz = e.z; ty = e.y; have = true; }
+            }
+            ImVec2 pt;
+            if (have && v.Point(tx, ty, tz, &pt)) {
+                wheel.dl->AddCircle(pt, 12*wheel.k, radial::ink, 24, 6*wheel.k);
+                wheel.dl->AddCircle(pt, 12*wheel.k, radial::gold, 24, 2.5f*wheel.k);
+            }
+        }
+        wheel.Hint(scroll ? "Road tools 2/2   Scroll up to widen, down to narrow" :
+                   sector == fpselect::levelSector ? "Road tools 2/2   Release to level" : "Road tools 2/2   Release to snap", value);
+        return;
+    }
     if (g_fpHold.scrolled && !fpselect::Adjustable(sector)) {
         wheel.Hint("Release to close");
     } else if (sector == fpselect::placeSector) {
@@ -8569,7 +8726,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     } else if (!target) {
         wheel.Hint(g_independent ? "Aim at an S&D point or use Place" : "Aim at a game stake or use Place");
     } else if (sector < 0 && !select) {
-        wheel.Hint("Release to cancel");
+        wheel.Hint("Release to cancel   Scroll here for Road tools");
     } else {
         const auto& f = g_design.f[fi];
         const auto& q = f.pts[pi];
@@ -8611,7 +8768,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             else snprintf(hint,sizeof hint,"%s   No ground under this point",tag);
         } else if (sector == 7) {
             snprintf(hint,sizeof hint,"Release to delete %s",tag);
-        } else snprintf(hint,sizeof hint,"Release to select %s   Esc to cancel",tag);
+        } else snprintf(hint,sizeof hint,"Release to select %s   Esc cancels   Scroll here for Road tools",tag);
         wheel.Hint(hint);
     }
 }
