@@ -245,7 +245,7 @@ struct MapInput {
     // the bend at road point (feature, point): its radius and bank as they are now (the selection panel edits them)
     struct Bend { bool bend = false; double R = 0, bank = 0; bool radiusSet = false, bankSet = false;
         int breaks = 0;
-        double length[2]{}, manual = -1, vertical = -1, requestedR = 0;
+        double length[2]{}, manual = -1, vertical = -1, requestedR = 0, capR = 0;   // capR: the most its legs allow (0: unknown)
         bool smoothingOff = false;
     };
     std::function<bool(size_t feature, size_t point, Bend* out)> bend;
@@ -6933,21 +6933,27 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 MapEvent e;
                                 ImGui::PushID(chosen.front().area);
                                 ImGui::PushID(int(chosen.front().id));
-                                const double radius = bi.requestedR > 0 ? bi.requestedR : bi.R;
+                                // The drawn curve's radius, never a saved request it cannot fit
+                                const double radius = bi.R > 0 ? bi.R : bi.requestedR;
+                                const bool atCap = bi.capR > 0 && std::max(radius, bi.requestedR) >= bi.capR - 1e-6;
                                 snprintf(v, sizeof v, "%s", LengthField(radius).c_str());
                                 ImGui::SetNextItemWidth(hw2);
                                 if (ImGui::InputText("##bendRadius", v, sizeof v, ImGuiInputTextFlags_CharsDecimal |
                                         ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_EnterReturnsTrue)) {
                                     e = MapEvent{MapEvent::Radius}; e.value = MetricLengthInput(v, radius); e.refs = chosen; st.events.push_back(e);
                                 }
-                                Tip("Type a horizontal radius from 3 to 200 m (9.843 to 656.16 ft) and press Enter. Short legs may reduce it.");
+                                Tip("Type a horizontal radius from 3 to 200 m (9.843 to 656.16 ft) and press Enter. A value over the limit stops at the limit.");
                                 ImGui::SameLine(0, 4 * k);
                                 Dim(readout::standard ? (bi.radiusSet ? "RADIUS ft" : "RADIUS ft (auto)") : (bi.radiusSet ? "RADIUS m" : "RADIUS m (auto)"));
-                                if (bi.requestedR > bi.R + 1e-6) { snprintf(v, sizeof v, "Fits %.1f %s", readout::Length(bi.R), readout::Unit()); Dim(v); }
+                                if (bi.requestedR > bi.R + 1e-6) {
+                                    snprintf(v, sizeof v, "Limit %.1f %s (saved %.1f)", readout::Length(bi.R), readout::Unit(), readout::Length(bi.requestedR)); Dim(v);
+                                } else if (bi.capR > 0) { snprintf(v, sizeof v, "Limit %.1f %s", readout::Length(bi.capR), readout::Unit()); Dim(v); }
+                                Tip("The most radius this bend's legs allow with the curves beside it as they are. Bigger and typed values stop there.");
                                 ImGui::PopID(); ImGui::PopID();
-                                if (Step("Smaller##rd", hw2, &first)) { e = MapEvent{MapEvent::Radius}; e.x = -1; e.refs = chosen; st.events.push_back(e); }
-                                if (Step("Bigger##ru", hw2, &first)) { e = MapEvent{MapEvent::Radius}; e.x = 1; e.refs = chosen; st.events.push_back(e); }
-                                Tip("The bend's radius, to the next round number down / up (as the curve radius keys).");
+                                if (Step("Smaller##rd", hw2, &first, radius <= 3 + 1e-6)) { e = MapEvent{MapEvent::Radius}; e.x = -1; e.refs = chosen; st.events.push_back(e); }
+                                if (Step("Bigger##ru", hw2, &first, atCap)) { e = MapEvent{MapEvent::Radius}; e.x = 1; e.refs = chosen; st.events.push_back(e); }
+                                Tip(atCap ? "At the most this bend's legs allow. Move a neighbouring stick further away for a bigger curve."
+                                          : "The bend's radius, to the next step down / up (as the curve radius keys), up to its limit.");
                                 ImGui::PushID(chosen.front().area);
                                 ImGui::PushID(int(chosen.front().id));
                                 snprintf(v, sizeof v, "%s", settings_spec::FormatNum(bank::PctToDeg(bi.bank)).c_str());

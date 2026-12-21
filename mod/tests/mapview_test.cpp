@@ -1707,6 +1707,19 @@ static void TestSelectionPanel() {
     r.Press(ImGuiKey_Enter);
     CHECK(r.Count(MapEvent::Radius) == 1 && r.log.back().value == "19");
     readout::standard = false;
+    // #54: a saved request past the legs' limit shows the drawn radius, and Bigger stops there
+    r.in.bend = [](size_t, size_t, mapview::MapInput::Bend* b) {
+        b->bend = true; b->R = 6.37; b->requestedR = 7; b->capR = 6.37; b->radiusSet = true; return true;
+    };
+    r.Frame(2); r.Clear();
+    PressIn(r, Named("selpanel"), "Bigger##ru");
+    CHECK(r.Count(MapEvent::Radius) == 0);
+    CHECK(PressIn(r, Named("selpanel"), "Smaller##rd") && r.Count(MapEvent::Radius) == 1 && Near(r.log.back().x, -1));
+    const ImVec2 smallerAtCap = ImGui::GetIO().MousePos;
+    r.Clear();
+    r.Click(0, {smallerAtCap.x + 12, smallerAtCap.y - 30});   // above the limit line
+    CHECK(!strcmp(GImGui->InputTextState.GetText(), "6.37"));
+    r.Press(ImGuiKey_Escape); r.Frame(2);
     // nothing selected: no panel
     r.in.selected = size_t(-1); r.Frame(2);
     CHECK(!(r.st.panelRect.z > r.st.panelRect.x));
@@ -3790,9 +3803,38 @@ static void TestProjectRoadCommands() {
     CHECK(apply(E::Redo) && p.features.size()==2);
 }
 
+// #54: S&D Points radius edits step from the fitted curve and stop at the legs' limit, with no history at the limit
+static void TestProjectRadiusLimit() {
+    using E = MapEvent;
+    independent::Editor ed;
+    auto& p = ed.project;
+    p.Create(65,false).pts = {{0,0,1,1,1},{20,0,1,2,2},{20,20,1,3,3}};   // 90 degrees, 20 m legs: the limit is R 20
+    p.nextId = 4;
+    independent::Options opt;
+    independent::Ref selected{65,2};
+    std::string why;
+    align::Alignment a;
+    auto radius = [&](int dir, const char* typed = nullptr) {
+        a = independent::RoadAlignment(independent::Design(p).f.front(),0,opt);
+        opt.alignment = &a;
+        E e{E::Radius}; e.refs={selected}; e.x = dir; if (typed) e.value = typed;
+        return ed.Apply(independent::Design(p),e,selected,opt,20,[](const auto&,std::string&){ return true; },why);
+    };
+    auto r = [&]{ return p.features.front().pts[1].r; };
+    CHECK(radius(0,"50") && Near(r(),20) && ed.undo.size()==1);          // typed over the limit: stops at it
+    CHECK(!radius(1) && ed.undo.size()==1 && why.find("most") != std::string::npos);   // Bigger at the limit: nothing, no step
+    CHECK(!radius(0,"60") && ed.undo.size()==1);                          // typed over again: no change, no step
+    CHECK(radius(-1) && Near(r(),19) && ed.undo.size()==2);              // Smaller answers on the first press
+    p.features.front().pts[1].r = 30;                                     // an old save asking past the limit
+    CHECK(!radius(1) && Near(r(),30) && ed.undo.size()==2);               // not repaired by a step up
+    CHECK(radius(-1) && Near(r(),19));                                    // down from the drawn 20, not from 30
+    CHECK(radius(0,"12") && Near(r(),12));                                // inside the limit: as typed
+}
+
 static void TestProjectPaths() {
     using E = MapEvent;
     TestProjectRoadCommands();
+    TestProjectRadiusLimit();
     {
         Rig r; r.in.independent=true; r.st.edit=true; r.Left();
         r.Click(1,r.Px(30,0)); r.Frame(2);
