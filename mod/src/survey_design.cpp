@@ -39,6 +39,7 @@
 #include "independent_edit.h"
 #include "stake_convert.h"
 #include "edgesnap.h"
+#include "road_target.h"
 #include "datadir.h"
 #include "undo.h"
 #include "gap.h"
@@ -4572,6 +4573,45 @@ static bool CurrentEditHeight(int area, const stake::P& q, double* height) {
 }
 
 static void ToGround(const std::vector<selection::StickRef>& refs, const std::vector<double>& ys);
+// #55 / #56: the proposed road under a design point (To road), or the nearest road centre. Other visible roads only,
+// as the map draws them (road_target.h); heights through the projection, so forks and pad transitions agree.
+static double TargetHalf() { return g_independent ? ProjectSettings().width / 2 : g_roadHalf; }
+static bool RoadTarget(size_t fi, size_t pi, bool centre, roadtarget::Hit* hit, std::string* why) {
+    if (fi >= g_design.f.size() || pi >= g_design.f[fi].pts.size()) { *why = "select a point first"; return false; }
+    const auto& q = g_design.f[fi].pts[pi];
+    auto all = edgesnap::Roads(g_proj, fi);
+    auto roads = all;
+    std::erase_if(roads, [](const auto& s) { return g_map.mapHide.Has(s.area); });
+    const roadtarget::HeightFn own = [](size_t f, double x, double z, double* y) { return g_proj.Height(f, x, z, y); };
+    const double half = TargetHalf();
+    if (centre) {
+        *hit = roadtarget::Centre(roads, half, q.x, q.z, 30, own);
+        if (!hit->ok) *why = roadtarget::Centre(all, half, q.x, q.z, 30, own).ok ? "the nearest road is hidden on the map" :
+                             "no other road centre within " + settings_spec::FormatNum(readout::Length(30), 4) + " " + readout::Unit();
+        return hit->ok;
+    }
+    size_t owner = SIZE_MAX; double oy; std::string on;
+    proj::Elevation(g_proj, q.x, q.z, half, &oy, &on, &owner);
+    *hit = roadtarget::Surface(roads, half, q.x, q.z, owner, own);
+    if (!hit->ok) *why = roadtarget::Surface(all, half, q.x, q.z, owner, own).ok ? "the road under this point is hidden on the map" :
+                         "no other road under this point (inside its width, not its side slopes)";
+    return hit->ok;
+}
+// the map's preview line for To road / Road centre
+static mapview::MapInput::RoadSnap RoadSnapPreview(size_t fi, size_t pi, bool centre) {
+    mapview::MapInput::RoadSnap out;
+    roadtarget::Hit h; std::string why;
+    if (!RoadTarget(fi, pi, centre, &h, &why)) { out.text = "Unavailable: " + why; return out; }
+    const auto& q = g_design.f[fi].pts[pi];
+    char t[192];
+    if (centre) snprintf(t, sizeof t, "%s centre: %.2f %s away, height %.2f %s", g_design.f[h.feature].name.c_str(),
+                         readout::Length(h.d), readout::Unit(), readout::Length(h.y), readout::Unit());
+    else snprintf(t, sizeof t, "%s surface: %.2f %s (%+.2f)%s", g_design.f[h.feature].name.c_str(),
+                  readout::Length(h.y), readout::Unit(), readout::Length(h.y - q.y),
+                  h.roads > 1 ? "  - roads overlap here: this one owns the spot" : "");
+    out.ok = true; out.text = t;
+    return out;
+}
 static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtPoll = false, bool blocked = false) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
     const bool up = action == 1 || (!action && ShortcutPressed("raise stake", ctrlDown, false));
@@ -4595,8 +4635,9 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
     const bool loopK = action == 25 || (!action && ShortcutPressed("loop road"));
     const bool laterK = action == 26 || (!action && ShortcutPressed("loop stick later"));   // Ctrl+Num7 / Ctrl+Num1
     const bool groundK = action == 27;                        // radial: the target to the current ground beneath it
+    const bool roadK = action == 28, centreK = action == 29;  // #55 / #56: to the road surface under it, onto a road centre
     const bool undoK = undo && !del;                          // a key bound to both: delete wins (the loader matches Ctrl / Shift / Alt exactly)
-    if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || gup || gdn || place || bakeK || del || loopK || laterK || groundK) || g_typing || blocked) return;
+    if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || gup || gdn || place || bakeK || del || loopK || laterK || groundK || roadK || centreK) || g_typing || blocked) return;
     if (g_independent) {
         using E = mapview::MapEvent;
         E e;
@@ -4651,6 +4692,18 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
             if (!g_site || !DtGround(g_site, float(q.x), float(q.z), &gy) || !std::isfinite(gy)) { Say("Snap to ground: no ground under this point"); return; }
             e.kind = E::ToGround; e.ys = {double(gy)};
         }
+        else if (roadK || centreK) {
+            size_t fi, pi;
+            if (!ref.Ok() || !g_design.At(g_stake, &fi, &pi)) { Say("Select an S&D point first"); return; }
+            roadtarget::Hit h; std::string why;
+            if (!RoadTarget(fi, pi, centreK, &h, &why)) { Say("%s: %s", centreK ? "Road centre" : "To road", why.c_str()); return; }
+            if (roadK) { e.kind = E::SetHeight; e.y = h.y; e.value = "road"; }
+            else { e.kind = E::Move; e.x = h.x; e.z = h.z; e.y = h.y; }
+            if (ProjectEdit(e))
+                Say("%s point %d %s %s: %.2f %s", g_design.f[fi].Code().c_str(), int(pi + 1), centreK ? "onto the centre of" : "to the surface of",
+                    g_design.f[h.feature].name.c_str(), readout::Length(h.y), readout::Unit());
+            return;
+        }
         else if (here && have) { e.kind = E::Move; e.x = pos[0]; e.z = pos[2]; }
         else if (gup || gdn) {
             size_t fi, pi;
@@ -4688,6 +4741,17 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
         if (bakeK) { if (ft.pad) Say("Bake: select a stick of a road (this is a pad)"); else BakeRoad(fi); return; }
         if (del && ft.area >= 0 && q.idx >= 0) { DeleteStick(ft.area, q.idx, q.id, q.n); return; }
         if (ft.area < 0 || q.idx < 0) return;                 // edits go by the game's index (idx) and id, never the shown n
+    }
+    if (roadK || centreK) {                                   // #55: onto another road's proposed surface / centre, one undo step
+        roadtarget::Hit h; std::string why;
+        if (!RoadTarget(fi, pi, centreK, &h, &why)) { Say("%s: %s", centreK ? "Road centre" : "To road", why.c_str()); return; }
+        const std::string to = g_design.f[h.feature].name;
+        if (roadK) {
+            { UndoGroup group("To road surface"); SetHeights({{ft.area, q.idx, q.id, h.y}}); }
+            Say("%c%d to the surface of %s: %.2f %s", tag, q.n, to.c_str(), readout::Length(h.y), readout::Unit());
+        } else if (MoveStick(ft.area, q.idx, h.x, h.z, h.y, q.id, false))
+            Say("%c%d onto the centre of %s, %.2f %s away, height %.2f", tag, q.n, to.c_str(), readout::Length(h.d), readout::Unit(), readout::Length(h.y));
+        return;
     }
     if (groundK) {                                            // the stick to the current ground beneath it, one undo step
         float gy = 0;
@@ -7242,7 +7306,7 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         case E::Export: case E::ImportScan: case E::ImportFolder: case E::Import: break;
         case E::PreviewGameBake: PreviewGameBake(e.elementId); return;
         case E::RampApply: EditKeys(have,pos,7); return;
-        case E::SnapToCurve: case E::SnapToEdge: case E::LoopRoad:
+        case E::SnapToCurve: case E::SnapToEdge: case E::SnapToRoad: case E::SnapToCentre: case E::LoopRoad:
         case E::PlaceCurveSticks: case E::LoopStickLater:
         case E::Select: case E::SelectPrev: case E::SelectNext: case E::SelectNextColour:
         case E::SelectNearest: case E::MoveHere: case E::ToggleFollowCurves: case E::ToggleWorld:
@@ -7291,6 +7355,8 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
     if (e.kind == mapview::MapEvent::MoveHere) { EditKeys(have, pos, 5); return; }
     if (e.kind == mapview::MapEvent::SnapToCurve) { EditKeys(have, pos, 21); return; }
     if (e.kind == mapview::MapEvent::SnapToEdge) { EditKeys(have, pos, 22); return; }
+    if (e.kind == mapview::MapEvent::SnapToRoad) { EditKeys(have, pos, 28); return; }
+    if (e.kind == mapview::MapEvent::SnapToCentre) { EditKeys(have, pos, 29); return; }
     if (e.kind == mapview::MapEvent::PlaceCurveSticks) { EditKeys(have, pos, 23); return; }
     if (e.kind == mapview::MapEvent::BakeBank) { EditKeys(have, pos, 24); return; }
     if (e.kind == mapview::MapEvent::LoopRoad) { EditKeys(have, pos, 25); return; }
@@ -7921,6 +7987,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         };
         if (!g_egOn && g_eg.Result().Valid() && !g_eg.Result().Empty())
             in.original = [](float x, float z, float* y) { return g_eg.Result().Height(x, z, y); };
+        in.roadSnap = RoadSnapPreview;
         in.ground = [site, rect, m](float x, float z, float* y) {
             if (rect && (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1)) return false;
             return DtGround(site, x, z, y);

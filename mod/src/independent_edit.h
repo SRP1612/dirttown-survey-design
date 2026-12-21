@@ -542,7 +542,7 @@ inline const char* EditLabel(const Event& e, const Project& before) {
     case Event::PlantMany: return e.road ? "Draw road" : "Draw pad";
     case Event::Delete: return "Delete point";
     case Event::DeleteMany: return "Delete points";
-    case Event::SetHeight: return "Set height";
+    case Event::SetHeight: return e.value == "road" ? "To road surface" : "Set height";
     case Event::Heights: return "Offset heights";
     case Event::Level: return "Level points";
     case Event::ToGround: return "Set to ground";

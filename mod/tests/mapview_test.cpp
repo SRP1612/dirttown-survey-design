@@ -1667,6 +1667,14 @@ static void TestSelectionPanel() {
     CHECK(PressBottom(r, "To ground##bttg"));   // snap to ground: the ground under the stick, read by the map
     CHECK(r.Count(MapEvent::ToGround) == 1 && Same(r.log[0].refs, {StickRef{0, 2}}) && r.log[0].ys.size() == 1 && GroundOk(r, r.log[0]));
     r.Clear();
+    // #55: To road / Road centre are offered when the main thread finds a road, greyed out (no event) when not
+    r.in.roadSnap = [](size_t, size_t, bool centre) { return mapview::MapInput::RoadSnap{!centre, centre ? "Unavailable: no road" : "R01 surface"}; };
+    r.Frame(2);
+    CHECK(PressBottom(r, "To road##btrs") && r.Count(MapEvent::SnapToRoad) == 1);
+    r.Clear();
+    PressBottom(r, "Road centre##btrc");
+    CHECK(r.Count(MapEvent::SnapToCentre) == 0);
+    r.in.roadSnap = nullptr; r.Frame(2); r.Clear();
     r.Click(1, r.Px(20, 0)); r.Frame();
     CHECK(PressIn(r, Popup(), "Delete stick##cx7"));  // one stick: no second press
     CHECK(r.Count(MapEvent::DeleteMany) == 1 && Same(r.log.back().refs, {StickRef{0, 2}}));
