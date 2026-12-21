@@ -10,98 +10,13 @@ One list of what comes next. Updated 2026-12-21 from the old `PLAN.md` and far-o
 The **whole loop in game**: survey, design, stake, grade, check, with no outside program. Civil 3D stays an option
 (export Ctrl+E, import `dt_sticks.py`) for those who have it, but nothing new depends on it.
 
-## S&D points in multiplayer, host first
+## Next release: S&D points in multiplayer
 
-Added 2026-12-21. S&D points should become the main way to design, in solo and multiplayer. Every player
-should be able to see the design and grade their own road or pad. S&D elements stay separate from the
-game's 8 stake colours, so a project can hold more than 8 roads and pads. Baking to game stakes stays an
-as-needed export, not the place a design lives.
-
-**Why S&D is solo only today.** `SoloSession()` (`survey_design.cpp`) refuses any multiplayer session,
-including the host. This was a scoping decision from the first S&D commit (`c18d9ac`), not a known
-technical limit. Three things were never built or tested:
-
-- **Sharing.** The project is a local file on one PC. Nothing sends it to other players.
-- **Save identity.** The mod links a project to its save slot by reading Dirt Town's log for save writes,
-  with drafts in `pending/` until a save is confirmed. This is tested in solo play only. A guest has no
-  local save.
-- **Blade authority.** It is unknown who simulates a guest's machine, so it is unknown where S&D
-  tracking commands would land.
-
-### Implementation order
-
-1. **Host can design.** Split `SoloSession()` into "can design" (solo or host) and "solo only"
-   (tracking, until per-driver tracking below is done). Check save linking on a host: first save,
-   autosave, Save As and a reload. Guests see no change. A guest still uses game stakes and Hold Grade.
-2. **Bake picker for more than 8 elements.** Replace the two current paths (Properties > Bake to game
-   stakes, which takes the first empty unlocked colour, and File > Import > S&D points to game stakes,
-   which picks up to 8) with one dialog:
-   - List every S&D element, with search and a road/pad filter. The player ticks the ones to bake.
-   - Show the 8 game colours and what each holds now: empty, N stakes, locked, or a bake of element X.
-   - The player assigns each ticked element a colour before **Confirm**. The dialog refuses more than 8,
-     and asks before replacing a colour that has stakes, naming the colour and count.
-   - Name every spacing conflict (0.5 m) and every element over 256 stakes before planting anything.
-   - Remember which element went to which colour. Re-baking that element offers the same colour, and the
-     map marks a bake whose element has changed since.
-   - One Ctrl+Z in Game stakes undoes the whole bake. Works for the host in multiplayer, so guests can
-     grade the baked colours with Hold Grade.
-3. **Everyone sees the design.** Share a read-only revision of the host's project (see step 2 of
-   per-driver tracking below). Each player browses and selects on their own, and all of them see the same
-   elements beyond the 8 game colours. Support the game's official 4 players, and test up to 8 for
-   groups using player-count mods. The group owner rules already handle player numbers 0 to 7.
-4. **Everyone grades their own road or pad.** The per-driver tracking plan below.
-5. **Decide on Game stakes editing.** Only after steps 1 to 3 have been played. Options are to keep both
-   modes, or to hide mod editing of game stakes behind a legacy setting, add an automatic one-time copy of
-   old saves' stake layouts into S&D, and later remove the stake editing code. Game stakes stay visible
-   and readable either way, since Dirt Town's own Grade Sticks tool keeps planting them.
-
-### Host-first playtest checklist
-
-- [ ] Host designs in S&D points with more than 8 elements, saves, quits and reloads. The project
-  links to the right save and the guest's files are untouched.
-- [ ] Host bakes 3 elements into a mix of empty and occupied colours. Check the dialog's warnings, the
-  guest's view of the stakes, guest Hold Grade and one-step undo.
-- [ ] Edit a baked element and confirm the map marks the bake as out of date. Re-bake into the same colour.
-
-## Multiplayer S&D tracking per driver
-
-Planned for a future version. Independent S&D tracking currently requires solo play.
-The first milestone is two people grading different parts of the same project at once.
-For example, one driver follows R10 into P05 while a second follows R11 into the same
-yard. Either can change targets or release tracking without affecting the other.
-
-### Implementation order
-
-1. **Check multiplayer support.** Verify how the game and loader identify the local
-   driver, occupied vehicle and authority over blade controls for hosts and guests.
-   Test with position and height readouts only. Keep automatic control off when
-   authority or session state is uncertain.
-2. **Share a read-only design.** Let the host choose a project revision for the site.
-   Include stable element IDs, widths, banks, joins and the settings needed to fit
-   the same surface. Confirm both players see matching heights at the same stations.
-   A guest joining late must get the current revision without overwriting a solo project.
-3. **Separate each driver's selection.** Let each driver choose a road, a pad or a
-   specific approach from a linked pad. Show their own target code, vehicle and
-   tracking status. Keep browsing and selecting independent of other players.
-   Verify standalone pads as a separate target before enabling them.
-4. **Enable tracking by vehicle.** Require an explicit start from the current driver.
-   Release on manual override, game Hold Grade, seat change, lost authority,
-   disconnect or stale design. Never resume automatically. If the host changes the
-   shared design, require affected drivers to review it and start again.
-5. **Keep mixed groups working.** Players without S&D can use game Hold Grade on
-   previously planted game stakes. Keep shared editing and conflict resolution for
-   a later phase. No driver selection should edit stakes or publish a design.
-
-### Multiplayer playtest checklist
-
-- [ ] Host and guest follow different approaches into P05. Compare blade targets on
-  both sides of each transition. Swap targets, stop one driver and verify the other continues.
-- [ ] Repeat with two drivers on the same road, then a stock dozer and a modded dozer.
-  Switch seats and confirm that tracking stays off for the incoming driver.
-- [ ] Test late join, disconnect, a missing or mismatched project and a host revision
-  change. Verify that no stale target can move a blade.
-- [ ] Include a player without S&D using a baked colour. Verify game Hold Grade,
-  native stakes and both players' local projects remain independent.
+Planned on 2026-12-21. See [the release plan](MULTIPLAYER_PLAN.md) for stages, decisions and checks.
+Everyone sees the host's design, grades their own road or pad and counts the same quantities. S&D stays
+separate from the game's 8 colours, with baking to game stakes as an as-needed export, a bake picker and
+a work ledger of what has been baked and completed. A research spike on the game's network code runs
+alongside.
 
 ## Parked features
 
@@ -122,7 +37,7 @@ Wait until the bend radii and banked turns are verified in game, then do these i
 
 ### More than 8 colours, added 2026-12-14
 Mostly superseded: S&D points has no fixed element limit, and the plan is to keep it separate from the game's
-colours and bake as needed (see [S&D points in multiplayer](#sd-points-in-multiplayer-host-first)). The notes
+colours and bake as needed (see [the multiplayer release plan](MULTIPLAYER_PLAN.md)). The notes
 below cover making the game itself hold more. The game's 8 colours are hard-coded in the exe: the stick lists (`g+0x1610`, 8 × 0x20)
 run directly into the built surfaces (`g+0x1710`, 8 × 0x60), which run into the counter at `g+0x1A10`.
 `DesignHeightForArea` refuses area > 7, the multiplayer changed-colour flags are one byte (`g+0x1A38/39`), and
