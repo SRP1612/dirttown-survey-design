@@ -4,7 +4,7 @@ Read this first if you are a new agent picking the project up. Also read `PLAN.m
 
 ## 2026-12-21 | Local main merge, Complete installed (`ff62e8d`)
 
-Local `main` = origin/main (#59-#62) + wider dozer shoulder allowance (one third of road width, `6aa59ba`) + Nexus copy and Dec 20 issue handoff (`2b29a64`). Pushed to origin/main via PR #64 (2026-12-21). Rule now: push to origin freely to back up work (main via branch + PR); Nexus only through the full release cycle; next version 1.0.0.2, no bump until then; never mention GitHub as a way to get updates. Checks: `build.bat both`, standalone_smoke, `build.bat complete`, run_tests (mapview 12531/0) and complete_smoke all pass. **Installed Complete `version.dll` built from `ff62e8d`** (backup `backups\complete-version-20261221-053312.dll`). Nothing tried in game yet. Open: #58.
+Local `main` = origin/main (#59-#62) + wider dozer shoulder allowance (one third of road width, `6aa59ba`) + Nexus copy and Dec 20 issue handoff (`2b29a64`). Pushed to origin/main via PR #64 (2026-12-21). Rule now: push straight to origin main to back up work (no PRs for our own work); website served from the `site` branch (at v1.0.0.1), moved only by release.bat publish; Nexus only through the full release cycle; next version 1.0.0.2, no bump until then; never mention GitHub as a way to get updates. Checks: `build.bat both`, standalone_smoke, `build.bat complete`, run_tests (mapview 12531/0) and complete_smoke all pass. **Installed Complete `version.dll` built from `ff62e8d`** (backup `backups\complete-version-20261221-053312.dll`). Nothing tried in game yet. Open: #58.
 
 ## 2026-12-20 | 1.0.0.0 release handoff
 
