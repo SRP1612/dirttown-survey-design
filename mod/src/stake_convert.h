@@ -7,6 +7,7 @@
 #include "independent.h"
 #include "road_strip.h"
 #include "bake.h"
+#include "design_tools.h"
 #include "gap.h"
 #include <cstdio>
 #include <set>
@@ -16,7 +17,7 @@
 namespace stake_convert {
 
 constexpr size_t kColours = 8;      // the game's stake colours: one S&D element each
-constexpr size_t kMaxSticks = 256;  // sticks a game colour holds (an area over it is dropped on load)
+constexpr size_t kMaxSticks = dtools::kMaxSticks;
 constexpr double kShared = 1e-3;    // a snapped or forked point shared by two elements: planted once
 
 struct Pick { uint32_t element = 0; int colour = -1; };
@@ -122,7 +123,15 @@ inline bool ToNative(const independent::Project& project, const std::vector<Pick
         }
         std::vector<bool> keep(pts.size(), true);
         for (size_t j = 0; j < pts.size(); ++j) {
-            const auto& q = pts[j];
+            auto& q = pts[j];
+            // PlantStick sends horizontal coordinates as floats. Check the
+            // same positions before replacing any of the destination stakes.
+            q.x = float(q.x);
+            q.z = float(q.z);
+            if (!dtools::NativePointInRange(q.x, q.z, q.y)) {
+                error = name + " point " + std::to_string(j + 1) + " is outside the game stake coordinate range.";
+                return false;
+            }
             double d = 0;
             if (gap::TooClose(fixed, minGap, q.x, q.z, &d) >= 0) {
                 snprintf(b, sizeof b, "%s point %zu is %.2f m from a game stake that stays. The game needs %.2f m. Replace that colour too or move the point.",

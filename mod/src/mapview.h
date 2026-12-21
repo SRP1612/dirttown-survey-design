@@ -3079,11 +3079,15 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
     }
 
     const auto* features = in.projectFeatures;
-    if (!features || features->empty()) return;
+    if (!features || features->empty()) {
+        st.convertPicks.clear();
+        st.convertConfirmUntil = 0;
+        return;
+    }
     // Drop picks whose element is gone, for example after an S&D undo.
-    std::erase_if(st.convertPicks, [&](const StickRef& r) {
+    if (std::erase_if(st.convertPicks, [&](const StickRef& r) {
         return std::none_of(features->begin(), features->end(), [&](const auto& f) { return f.elementId == r.id; });
-    });
+    })) st.convertConfirmUntil = 0;
     ImGui::Dummy(ImVec2(0, 4 * k));
     {
         Font f(fBold, kCaps);

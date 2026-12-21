@@ -2293,7 +2293,7 @@ static int StickCount(int area) {                          // one read of the ar
     return int((a[area].e - a[area].b) / 24);
 }
 static PlantResult PlantStick(int area, double x, double z, double y, Was& added) {
-    if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(y) || std::fabs(x) >= 1e5 || std::fabs(z) >= 1e5 || std::fabs(y) >= 1e4) return PlantResult::Refused;
+    if (!dtools::NativePointInRange(x, z, y)) return PlantResult::Refused;
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPlant;
     op.x = float(x); op.z = float(z); op.y = dtools::NativeMark(y);
     return PlantRecord(op, added);
@@ -6893,9 +6893,7 @@ static stake::Share LiveShare(unsigned mask) {
         const int a = ft.area;
         if (a < 0 || a > 7 || !((mask >> a) & 1)) continue;
         if (!ft.pad && ft.closed && ft.pts.size() >= 3 && !g_roadPaths.col[a].manual) share.loop[a] = true;
-        std::vector<stake::P> outline, every;
-        stake::ExportPoints(ft, &outline, &every);
-        for (const auto& q : every) {
+        for (const auto& q : ft.pts) {
             stake::ShareStick k;
             k.colour = a; k.road = !ft.pad; k.x = q.x; k.z = q.z; k.y = q.y;
             if (!ft.pad) {
@@ -6944,9 +6942,13 @@ static void CopyStakesToProject(const std::vector<selection::StickRef>& colours)
     independent::Project source;
     std::string error;
     if (!independent::FromStakeShare(share, source, error)) { Say("Copy to S&D: %s", error.c_str()); return; }
-    for (auto& f : source.features)
-        for (int a = 0; a < 8; a++)
-            if (f.name == stake::kStickCol[a] && !g_names[a].empty()) f.name = g_names[a];
+    for (auto& f : source.features) {
+        for (int a = 0; a < 8; a++) {
+            if (f.name != stake::kStickCol[a]) continue;
+            if (!g_names[a].empty()) f.name = g_names[a];
+            break;
+        }
+    }
     mapview::MapEvent e{mapview::MapEvent::Import};
     e.value = independent::Encode(source);
     if (e.value.empty()) { Say("Copy to S&D: the copy is not a valid S&D project."); return; }

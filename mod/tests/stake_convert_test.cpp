@@ -73,6 +73,13 @@ static void Refusals() {
     // A stake that stays is too close.
     assert(!stake_convert::ToNative(p, {{r, 2}}, 0, {{10.2, 0}}, .5, plan, error) && error.find("stays") != std::string::npos);
     assert(stake_convert::ToNative(p, {{r, 2}}, 0, {{10.6, 0}}, .5, plan, error));
+    // The planner must check the float position sent to the game.
+    road.pts[0].x = 65536.0039;
+    assert(!stake_convert::ToNative(p, {{r, 2}}, 0, {{65535.50390625, .01}}, .5, plan, error) && error.find("stays") != std::string::npos);
+    road.pts[0].x = 0;
+    road.pts[0].y = 10000;
+    assert(!stake_convert::ToNative(p, {{r, 2}}, 0, {}, .5, plan, error) && error.find("coordinate range") != std::string::npos);
+    road.pts[0].y = 10;
     // Points of one element closer than the game's gap.
     auto& tight = p.Create(2, false);
     tight.pts = {point(p, 0, 100), point(p, 0.3, 100)};
