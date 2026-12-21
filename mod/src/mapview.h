@@ -222,6 +222,10 @@ struct MapInput {
     uint64_t site = 0;                                   // any value that changes with the site: drops the caches
     bool rect = false; double rx0 = 0, rz0 = 0, rx1 = 0, rz1 = 0;   // the map's rectangle (game x, z) when known: MOVE ALL stays inside
     std::function<bool(float x, float z, float* y)> ground;
+    // #55: what To road / Road centre would do to point (feature, point): ok and the target ("R01 Road  30.98 m
+    // (+1.48)"), else why not. Null: the tools are not offered.
+    struct RoadSnap { bool ok = false; std::string text; };
+    std::function<RoadSnap(size_t feature, size_t point, bool centre)> roadSnap;
     // optional: the exact design height of feature (index in design) at (x, z), e.g. the game's own surface
     std::function<bool(size_t feature, double x, double z, double* y)> exact;
     // optional: the original ground (before digging) where captured; the cut / fill tint can measure against it
@@ -348,7 +352,9 @@ struct MapEvent {
                 // the S&D project. PlantProjectElements: refs[i] = {game colour, S&D element ID}, at most 8.
                 CopyStakesToProject, PlantProjectElements,
                 // #57: area / elementId = an S&D pad: switch between its drawn outline and the convex hull
-                PadOutline };
+                PadOutline,
+                // #55: the selected point to the proposed road under it (height only), or onto the nearest road centre
+                SnapToRoad, SnapToCentre };
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -3346,6 +3352,22 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     if (BarTool("Snap edge##btse", false, full, &used)) st.events.push_back(MapEvent{MapEvent::SnapToEdge});
     ImGui::EndDisabled();
     snprintf(tt, sizeof tt, in.independent ? "Snap a pad point or road end to another road edge (%s)." : "Snap selected pad stick or road end onto another road's edge (%s).", (KeyHint(in, "snap to edge").c_str())); Tip(tt, true);
+    if (in.roadSnap) {                                       // #55: another road's proposed surface / centreline
+        MapInput::RoadSnap surface, centre;
+        if (single && pf) { surface = in.roadSnap(selFeature, selPoint, false); centre = in.roadSnap(selFeature, selPoint, true); }
+        ImGui::BeginDisabled(!surface.ok);
+        if (BarTool("To road##btrs", false, full, &used)) st.events.push_back(MapEvent{MapEvent::SnapToRoad});
+        ImGui::EndDisabled();
+        snprintf(tt, sizeof tt, "Keep the selected point's position and take the height of the visible road under it, banks and curves included.%s%s",
+                 surface.text.empty() ? "" : "\n", surface.text.c_str());
+        Tip(tt, true);
+        ImGui::BeginDisabled(!centre.ok);
+        if (BarTool("Road centre##btrc", false, full, &used)) st.events.push_back(MapEvent{MapEvent::SnapToCentre});
+        ImGui::EndDisabled();
+        snprintf(tt, sizeof tt, "Move the selected point onto the nearest visible road's centreline, at its height there.%s%s",
+                 centre.text.empty() ? "" : "\n", centre.text.c_str());
+        Tip(tt, true);
+    }
     if (BarTool("Level##btlv", false, full, &used) && pf) {
         MapEvent e{MapEvent::Level};
         if (single) {
