@@ -37,6 +37,7 @@
 #include "design_names.h"
 #include "bake.h"
 #include "independent_edit.h"
+#include "stake_convert.h"
 #include "edgesnap.h"
 #include "datadir.h"
 #include "undo.h"
@@ -2292,7 +2293,7 @@ static int StickCount(int area) {                          // one read of the ar
     return int((a[area].e - a[area].b) / 24);
 }
 static PlantResult PlantStick(int area, double x, double z, double y, Was& added) {
-    if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(y) || std::fabs(x) >= 1e5 || std::fabs(z) >= 1e5 || std::fabs(y) >= 1e4) return PlantResult::Refused;
+    if (!dtools::NativePointInRange(x, z, y)) return PlantResult::Refused;
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPlant;
     op.x = float(x); op.z = float(z); op.y = dtools::NativeMark(y);
     return PlantRecord(op, added);
@@ -6855,26 +6856,9 @@ static PlantManyResult PlantMany(const mapview::MapEvent& e) {
 // Native pads are triangulated by Dirt Town. Check the rounded coordinates
 // first, then use the same gap checks, rollback and single undo as New pad.
 static bool PrepareGamePad(const stake::Feature& pad, mapview::MapEvent& copy) {
-    const size_t count = pad.pts.size();
-    if (count < 3 || (!pad.shapedPad && count > dtools::kMaxSticks)) {
-        Say("Game pads need 3 to 256 points. This pad has %zu.", count);
-        return false;
-    }
     std::vector<bake::Pt> points;
-    if (pad.shapedPad) {
-        if (!road_strip::NativePairs(pad, MinGap(), points)) {
-            Say("Road needs more room between stakes or more than 256 sticks. Bake shorter sections.");
-            return false;
-        }
-    } else {
-        for (const auto& p : pad.pts) points.push_back({float(p.x), float(p.z), p.y});
-    }
-    const auto tin = bake::PadTin(points);
-    if (!tin.oneLoop || tin.tri.empty()) { Say("Game stakes cannot form a single pad from these points."); return false; }
-    if (pad.shapedPad && !road_strip::NativeStripFits(pad,points,tin)) {
-        Say("Game stakes would bridge or miss road sections. Bake shorter sections separately.");
-        return false;
-    }
+    std::string why;
+    if (!stake_convert::NativePadPoints(pad, MinGap(), points, why)) { Say("%s", why.c_str()); return false; }
     for (const auto& p : points) copy.pts.push_back({p.x, p.z, p.y});
     return true;
 }
@@ -6896,6 +6880,129 @@ static void PlantProjectPad(uint32_t id, int expectedColour) {
     mapview::MapEvent copy{mapview::MapEvent::PlantMany};
     copy.name = it->Code();
     if (PrepareGamePad(*it,copy)) PlantGameCopy(std::move(copy),expectedColour);
+}
+
+// Issue #45: game stakes -> S&D points. The chosen live colours as a native share (the same
+// records File > Export writes), with each stake's bend radius, bank and grade settings.
+static stake::Share LiveShare(unsigned mask) {
+    stake::Share share;
+    std::map<std::pair<int, uint32_t>, int> index;
+    int count[8] = {};
+    for (size_t fi = 0; fi < g_design.f.size(); ++fi) {
+        const auto& ft = g_design.f[fi];
+        const int a = ft.area;
+        if (a < 0 || a > 7 || !((mask >> a) & 1)) continue;
+        if (!ft.pad && ft.closed && ft.pts.size() >= 3 && !g_roadPaths.col[a].manual) share.loop[a] = true;
+        for (const auto& q : ft.pts) {
+            stake::ShareStick k;
+            k.colour = a; k.road = !ft.pad; k.x = q.x; k.z = q.z; k.y = q.y;
+            if (!ft.pad) {
+                k.r = ChosenR(a, fi, q);
+                k.b = ChosenBank(a, fi, q);
+                const auto key = BendKey(a, fi, q);
+                k.grade = GradeSetting(key);
+                k.gradeRadius = GradeRadiusSetting(key);
+            }
+            if (q.id) index[{a, q.id}] = count[a];
+            count[a]++;
+            share.sticks.push_back(k);
+        }
+    }
+    for (int a = 0; a < 8; a++) {
+        if (!((mask >> a) & 1) || !g_roadPaths.col[a].manual) continue;
+        share.manualPath[a] = true;
+        auto at = [&](uint32_t id) { auto it = index.find({a, id}); return it != index.end() ? it->second : -1; };
+        for (const auto& ft : g_design.f) {
+            if (ft.area != a || ft.pad) continue;
+            if (ft.unlinked) { for (const auto& q : ft.pts) if (int i = at(q.id); i >= 0) share.unlinked[a].push_back(i); continue; }
+            stake::ShareChain chain;
+            chain.colour = a; chain.closed = ft.closed;
+            chain.tieStart = ft.tieStartId ? at(ft.tieStartId) : -1;
+            chain.tieEnd = ft.tieEndId ? at(ft.tieEndId) : -1;
+            chain.capStart = ft.capStart; chain.capEnd = ft.capEnd;
+            for (const auto& q : ft.pts) if (int i = at(q.id); i >= 0) chain.idx.push_back(i);
+            if (!chain.idx.empty()) share.chains.push_back(std::move(chain));
+        }
+    }
+    return share;
+}
+
+static bool g_convertLoadTried = false;                     // the import panel tried LoadProject since it opened
+// Appends new S&D elements as one S&D history step. Game stakes are not touched.
+static void CopyStakesToProject(const std::vector<selection::StickRef>& colours) {
+    if (g_independent || !g_fromSticks || !SoloSession()) { Say("Copy to S&D: choose Game stakes in solo play."); return; }
+    if (g_importBusy) { Say("Copy to S&D: wait, a design is being planted."); return; }
+    if (!g_live) { Say("Copy to S&D: waiting for live game stakes."); return; }
+    unsigned mask = 0;
+    for (const auto& r : colours) if (r.area >= 0 && r.area < 8) mask |= 1u << r.area;
+    if (!mask) { Say("Copy to S&D: choose at least one colour."); return; }
+    if (!LoadProject() || !PrepareProjectMutation()) return;
+    const stake::Share share = LiveShare(mask);
+    if (share.sticks.empty()) { Say("Copy to S&D: the chosen colours have no stakes."); return; }
+    independent::Project source;
+    std::string error;
+    if (!independent::FromStakeShare(share, source, error)) { Say("Copy to S&D: %s", error.c_str()); return; }
+    for (auto& f : source.features) {
+        for (int a = 0; a < 8; a++) {
+            if (f.name != stake::kStickCol[a]) continue;
+            if (!g_names[a].empty()) f.name = g_names[a];
+            break;
+        }
+    }
+    mapview::MapEvent e{mapview::MapEvent::Import};
+    e.value = independent::Encode(source);
+    if (e.value.empty()) { Say("Copy to S&D: the copy is not a valid S&D project."); return; }
+    independent::Options opt;
+    static_cast<independent::RoadSettings&>(opt) = ProjectSettings();
+    opt.allowFork = g_curves;
+    const auto view = independent::Design(g_editor.project);
+    independent::Ref selected{};
+    const size_t before = g_editor.project.features.size();
+    if (!g_editor.Apply(view, e, selected, opt, g_undo.Cap(), StoreProject, error)) { Say("Copy to S&D: %s", error.c_str()); return; }
+    // A reused display slot starts visible in S&D points.
+    for (size_t i = before; i < g_editor.project.features.size(); ++i) g_projectHide.Set(g_editor.project.features[i].area, false);
+    ml->Log(MOD, "convert: copied %zu game stakes (colour mask 0x%02x) into %zu S&D elements", share.sticks.size(), mask,
+            g_editor.project.features.size() - before);
+    Say("Copied %zu game stakes into %zu new S&D elements. Game stakes are unchanged. In S&D points, Undo removes the copy.",
+        share.sticks.size(), g_editor.project.features.size() - before);
+}
+
+// Issue #45: S&D points -> game stakes. Up to eight chosen elements, one game colour each,
+// planted by the native import: chosen colours are replaced, the rest stay, one undo step.
+static void PlantProjectElements(const std::vector<selection::StickRef>& refs) {
+    if (g_independent || !g_fromSticks || !SoloSession() || !g_projectLoaded) {
+        Say("Plant in game: choose Game stakes in solo play with an S&D project."); return;
+    }
+    if (!CanEdit() || !ImportReady() || !PrepareNativeMutation()) return;
+    std::vector<stake_convert::Pick> picks;
+    unsigned replace = 0;
+    for (const auto& r : refs) {
+        picks.push_back({r.id, r.area});
+        if (r.area >= 0 && r.area < 8) replace |= 1u << r.area;
+    }
+    Area ar[8]{};
+    if (!g_areas || !AreasAt(g_areas, ar, true)) { Say("Plant in game: the live stakes are not readable just now."); return; }
+    std::vector<gap::Pt> fixed;
+    for (int a = 0; a < 8; ++a) {
+        if ((replace >> a) & 1) continue;
+        for (size_t i = 0, n = (ar[a].e - ar[a].b) / sizeof(stake::Stick); i < n; ++i) {
+            stake::Stick s;
+            if (!PeekStick((const stake::Stick*)ar[a].b + i, &s)) { Say("Plant in game: the live stakes changed. Try again."); return; }
+            fixed.push_back({s.x, s.z});
+        }
+    }
+    stake_convert::Plan plan;
+    std::string error;
+    if (!stake_convert::ToNative(g_editor.project, picks, g_lockedColours, fixed, MinGap(), plan, error)) {
+        Say("Plant in game: %s", error.c_str()); return;
+    }
+    for (const auto& note : plan.notes) ml->Log(MOD, "convert: %s", note.c_str());
+    g_impArm = 0; g_impArmedIdx = -1; g_impFile.clear();
+    g_imp = std::move(plan.share);
+    StartImport();
+    if (g_importBusy && !plan.notes.empty())
+        Say("Planting %zu stakes from %zu S&D elements. %s%s", plan.points, picks.size(), plan.notes.front().c_str(),
+            plan.notes.size() > 1 ? " More notes are in the log." : "");
 }
 
 // Build the temporary strip from the selected surface before leaving S&D.
@@ -7414,6 +7521,8 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         }
         return;
     case mapview::MapEvent::PlantProjectPad: PlantProjectPad(e.elementId, e.area); return;
+    case mapview::MapEvent::CopyStakesToProject: CopyStakesToProject(e.refs); return;
+    case mapview::MapEvent::PlantProjectElements: PlantProjectElements(e.refs); return;
     case mapview::MapEvent::PlantMany: penCompletion.retry = PlantMany(e) == PlantManyResult::Refused; return;
     case mapview::MapEvent::SetGradeRadius:
     case mapview::MapEvent::SetGrade: case mapview::MapEvent::AutoGrade: {
@@ -7691,10 +7800,13 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         }
         if (!in.canSwitchSource || !g_fromSticks || !g_projectLoaded) g_map.gameBake.reset();
         if (g_map.gameBake && !g_independent) in.padDestination = g_live ? FreeColour() : -2;
-        if (g_map.importOpen && g_projectLoaded && !g_independent && g_fromSticks && SoloSession()) {
-            in.projectFeatures = &g_editor.project.features;
-            in.padDestination = g_live ? FreeColour() : -2;
+        if (g_map.importOpen && !g_independent && g_fromSticks && g_live && SoloSession()) {
+            in.canConvert = true;
+            // Offer S&D elements without a visit to S&D points first. Try once each time the panel opens.
+            if (!g_projectLoaded && !g_convertLoadTried) { g_convertLoadTried = true; LoadProject(); }
+            if (g_projectLoaded) in.projectFeatures = &g_editor.project.features;
         }
+        if (!g_map.importOpen) g_convertLoadTried = false;
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
         if (h.msg[0] && GetTickCount64() < h.msgUntil) in.notice = h.msg;
         in.now = (long long)std::time(nullptr);

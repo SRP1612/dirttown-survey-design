@@ -1514,21 +1514,38 @@ static void TestDraftControlsLayer() {
     }
 }
 
-static void TestPadCopyPanel() {
+// Issue #45: the import panel's copies between game stakes and S&D points (Game stakes view).
+static void TestStakeConvertPanel() {
     Rig r; r.Left();
     r.st.importOpen = true;
-    std::vector<stake::Feature> features(1);
-    auto& pad = features.front();
-    pad.pad = true; pad.elementId = 15; pad.name = "Yard";
-    r.in.projectFeatures = &features; r.in.padDestination = 3;
+    r.in.canConvert = true;
     r.Frame(2);
-    CHECK(r.Button("Plant pad##copyPad") && r.Count(MapEvent::PlantProjectPad) == 0);
-    // Click again in place. A fresh scan of the toolbar exceeds the confirmation timer.
-    CHECK(r.st.confirmPadUntil > ImGui::GetTime());
+    // Game stakes -> S&D: both colours with stakes start chosen. Leave Blue out, then confirm.
+    CHECK(r.Button("Blue 2##copyCol1") && !((r.st.copyColours >> 1) & 1));
+    CHECK(r.Button("Copy to S&D##copyStakes") && r.Count(MapEvent::CopyStakesToProject) == 0);
+    CHECK(r.st.copyConfirmUntil > ImGui::GetTime());
     r.Button(0,true); r.Button(0,false); r.Frame();
-    CHECK(r.Count(MapEvent::PlantProjectPad) == 1 && r.log.back().elementId == 15 && r.log.back().area == 3);
+    CHECK(r.Count(MapEvent::CopyStakesToProject) == 1);
+    CHECK(r.log.back().refs.size() == 1 && r.log.back().refs[0].area == 0);
+
+    // S&D -> game: nothing offered without a project, and nothing to plant without picks.
+    std::vector<stake::Feature> features(3);
+    features[0].elementId = 4; features[0].name = "Haul"; features[0].pts = {{0,0,1}};
+    features[1].elementId = 7; features[1].pad = true; features[1].pts = {{0,0,1},{5,0,1},{0,5,1}};
+    features[2].elementId = 9; features[2].pts = {{0,0,1}};
+    r.in.projectFeatures = &features;
+    r.st.convertPicks = {{3, 7}, {0, 4}, {5, 99}};       // 99: an element that is gone
+    r.Frame(2);
+    CHECK(r.st.convertPicks.size() == 2);
+    r.Clear();
+    CHECK(r.Button("Plant 2 in game##plantElements") && r.Count(MapEvent::PlantProjectElements) == 0);
+    CHECK(r.st.convertConfirmUntil > ImGui::GetTime());
+    r.Button(0,true); r.Button(0,false); r.Frame();
+    CHECK(r.Count(MapEvent::PlantProjectElements) == 1);
+    const auto& e = r.log.back();
+    CHECK(e.refs.size() == 2 && e.refs[0].area == 3 && e.refs[0].id == 7 && e.refs[1].area == 0 && e.refs[1].id == 4);
     r.st.Reset();
-    CHECK(!r.st.importPad && !r.st.confirmPadUntil);
+    CHECK(r.st.convertPicks.empty() && !r.st.convertConfirmUntil && r.st.copyColours == 0xFF);
 }
 
 static void TestDirectBake() {
@@ -4553,7 +4570,7 @@ int main() {
     TestRoadTools();
     TestProjectRampHistory();
     TestStickMenu(); TestMenuVehicle(); TestLockedStickMenu(); TestRampClickLocked();
-    TestSelectionPanel(); TestPanelLocked(); TestPadCopyPanel(); TestReversePickLevel(); TestNoticeAndFooterGeometry(); TestFooterTooltips(); TestDraftHintGeometry(); TestDraftControlsLayer();
+    TestSelectionPanel(); TestPanelLocked(); TestStakeConvertPanel(); TestReversePickLevel(); TestNoticeAndFooterGeometry(); TestFooterTooltips(); TestDraftHintGeometry(); TestDraftControlsLayer();
     TestLegendZoom(); TestLegendLocks();
     TestDmNames(); TestDmRename(); TestDmSelectAll(); TestDmZoom(); TestDmHide(); TestDmWorldLock(); 
     TestUndoRedo();

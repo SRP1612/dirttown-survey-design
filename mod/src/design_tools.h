@@ -36,6 +36,9 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 struct PlantPoint { double x = 0, z = 0, y = 0; };       // one stick to plant (game metres)
+inline bool NativePointInRange(double x, double z, double y) {
+    return std::abs(x) < 1e5 && std::abs(z) < 1e5 && std::abs(y) < 1e4;
+}
 // Dirt Town accepts new Grade Sticks on its 2 cm grid, as a float. Existing
 // sticks can have a different base. S&D points retain their full precision.
 inline float NativeMark(double y) { return float(std::round(y / 0.02) * 0.02); }

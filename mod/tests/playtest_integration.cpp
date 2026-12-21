@@ -255,6 +255,37 @@ static int TestNativeRadialLiveHeight(MLApi& api) {
         REQUIRE(!StickCount(1) && StickCount(0)==3);
         MapEdit(confirm);
         REQUIRE(!StickCount(1) && g_undo.Empty());
+        // Issue #45: chosen S&D elements to chosen game colours through the native import.
+        {
+            const uint32_t padId = pad.elementId;
+            auto& road = g_editor.project.Create(10,false);
+            road.pts = {{0,40,8},{15,40,9},{30,45,10}};
+            for (auto& q : road.pts) q.id = g_editor.project.nextId++;
+            road.pts[1].r = 30;
+            const uint32_t roadId = road.elementId;
+            mapview::MapEvent plant{mapview::MapEvent::PlantProjectElements};
+            plant.refs = {{2,roadId},{0,padId}};
+            MapEdit(plant);
+            REQUIRE(g_importBusy); StepImport();
+            REQUIRE(!g_importBusy && StickCount(0)==4 && StickCount(2)==3 && areas[0].mode==0 && areas[2].mode==1 && g_undo.Size()==1);
+            Undo();
+            REQUIRE(StickCount(0)==3 && StickCount(2)==0);
+            g_undo.Clear(); g_redo.Clear();
+            // A stake left in place (Red) blocks a point closer than the game's gap. Nothing is planted.
+            g_editor.project.features.back().pts[0] = {0.2,0,8,0,g_editor.project.features.back().pts[0].id};
+            plant.refs = {{2,roadId}};
+            MapEdit(plant);
+            REQUIRE(!g_importBusy && StickCount(2)==0 && g_undo.Empty() && strstr(g_hud.msg,"stays"));
+            g_editor.project.features.back().pts[0] = {0,40,8,0,g_editor.project.features.back().pts[0].id};
+            g_lockedColours = 4;
+            MapEdit(plant);
+            REQUIRE(!g_importBusy && StickCount(2)==0 && strstr(g_hud.msg,"locked"));
+            g_lockedColours = 0;
+            plant.refs = {{2,roadId},{3,roadId}};
+            MapEdit(plant);
+            REQUIRE(!g_importBusy && StickCount(2)==0 && StickCount(3)==0);
+            g_editor.project.features.pop_back();
+        }
         g_mapOpen = false;
         g_editor.undo.resize(5); g_editor.redo.resize(4);
         g_editor.undo.back().nextId = 77;

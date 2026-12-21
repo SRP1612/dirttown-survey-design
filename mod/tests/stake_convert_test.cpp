@@ -1,0 +1,162 @@
+// Issue #45: S&D points <-> game stake colours (stake_convert.h, independent::FromStakeShare).
+#include "../src/stake_convert.h"
+#include "../src/independent_share.h"
+#include <cassert>
+#include <cstdio>
+
+using independent::Project;
+using stake_convert::Pick;
+using stake_convert::Plan;
+
+static stake::P point(Project& p, double x, double z, double y = 10) {
+    return {x, z, y, 0, p.nextId++};
+}
+static size_t Count(const stake::Share& s, int colour) {
+    size_t n = 0;
+    for (const auto& k : s.sticks) n += k.colour == colour;
+    return n;
+}
+
+static void RoadAndPad() {
+    Project p;
+    p.features.reserve(16);   // keep element references valid
+    auto& road = p.Create(0, false);
+    road.name = "Haul";
+    road.pts = {point(p, 0, 0, 10), point(p, 20, 0, 11), point(p, 40, 5, 12)};
+    road.pts[1].r = 25; road.pts[1].b = 4; road.pts[2].grade = 3;
+    auto& pad = p.Create(1, true);
+    pad.pts = {point(p, 100, 0, 5), point(p, 110, 0, 5), point(p, 110, 10, 6), point(p, 100, 10, 6)};
+    const uint32_t r = road.elementId, q = pad.elementId;
+    Plan plan;
+    std::string error;
+    assert(stake_convert::ToNative(p, {{r, 3}, {q, 1}}, 0, {}, .5, plan, error));
+    assert(error.empty() && plan.points == 7 && plan.notes.empty());
+    // Sticks are grouped by colour; roads keep their bend settings.
+    assert(plan.share.sticks.front().colour == 1 && Count(plan.share, 1) == 4 && Count(plan.share, 3) == 3);
+    for (const auto& k : plan.share.sticks) assert(k.road == (k.colour == 3));
+    const auto& bend = plan.share.sticks[5];
+    assert(bend.x == 20 && bend.r == 25 && bend.b == 4 && plan.share.sticks[6].grade == 3);
+    assert(!plan.share.manualPath[3] && !plan.share.loop[3]);
+
+    // Back again: the share becomes two elements with the same points.
+    Project back;
+    assert(independent::FromStakeShare(plan.share, back, error));
+    assert(back.features.size() == 2);
+    for (const auto& f : back.features) {
+        if (f.pad) assert(f.pts.size() == 4 && f.name == "Blue");
+        else {
+            assert(f.name == "Green" && f.pts.size() == 3);
+            assert(f.pts[1].r == 25 && f.pts[1].b == 4 && f.pts[2].grade == 3);
+        }
+    }
+}
+
+static void Refusals() {
+    Project p;
+    p.features.reserve(16);   // keep element references valid
+    auto& road = p.Create(0, false);
+    road.pts = {point(p, 0, 0), point(p, 10, 0)};
+    const uint32_t r = road.elementId;
+    Plan plan;
+    std::string error;
+    // No picks, nine picks, a shared colour, a locked colour, an unknown element.
+    assert(!stake_convert::ToNative(p, {}, 0, {}, .5, plan, error) && !error.empty());
+    std::vector<Pick> nine;
+    for (int i = 0; i < 9; ++i) nine.push_back({r, i % 8});
+    assert(!stake_convert::ToNative(p, nine, 0, {}, .5, plan, error) && error.find("eight") != std::string::npos);
+    auto& other = p.Create(1, false);
+    other.pts = {point(p, 0, 50), point(p, 10, 50)};
+    assert(!stake_convert::ToNative(p, {{r, 2}, {other.elementId, 2}}, 0, {}, .5, plan, error));
+    assert(!stake_convert::ToNative(p, {{r, 2}}, 1u << 2, {}, .5, plan, error) && error.find("locked") != std::string::npos);
+    assert(!stake_convert::ToNative(p, {{999, 2}}, 0, {}, .5, plan, error));
+    assert(!stake_convert::ToNative(p, {{r, 2}, {r, 3}}, 0, {}, .5, plan, error));
+    // A stake that stays is too close.
+    assert(!stake_convert::ToNative(p, {{r, 2}}, 0, {{10.2, 0}}, .5, plan, error) && error.find("stays") != std::string::npos);
+    assert(stake_convert::ToNative(p, {{r, 2}}, 0, {{10.6, 0}}, .5, plan, error));
+    // The planner must check the float position sent to the game.
+    road.pts[0].x = 65536.0039;
+    assert(!stake_convert::ToNative(p, {{r, 2}}, 0, {{65535.50390625, .01}}, .5, plan, error) && error.find("stays") != std::string::npos);
+    road.pts[0].x = 0;
+    road.pts[0].y = 10000;
+    assert(!stake_convert::ToNative(p, {{r, 2}}, 0, {}, .5, plan, error) && error.find("coordinate range") != std::string::npos);
+    road.pts[0].y = 10;
+    // Points of one element closer than the game's gap.
+    auto& tight = p.Create(2, false);
+    tight.pts = {point(p, 0, 100), point(p, 0.3, 100)};
+    assert(!stake_convert::ToNative(p, {{tight.elementId, 4}}, 0, {}, .5, plan, error));
+    // Over 256 points in one colour.
+    auto& longRoad = p.Create(3, false);
+    for (int i = 0; i < 257; ++i) longRoad.pts.push_back(point(p, i, 200));
+    assert(!stake_convert::ToNative(p, {{longRoad.elementId, 5}}, 0, {}, .5, plan, error) && error.find("256") != std::string::npos);
+    // A pad needs three points.
+    auto& thin = p.Create(4, true);
+    thin.pts = {point(p, 0, 300), point(p, 5, 300)};
+    assert(!stake_convert::ToNative(p, {{thin.elementId, 6}}, 0, {}, .5, plan, error));
+}
+
+static void SharedPointsAndOrder() {
+    Project p;
+    p.features.reserve(16);   // keep element references valid
+    auto& main = p.Create(0, false);
+    main.pts = {point(p, 0, 0), point(p, 20, 0), point(p, 40, 0)};
+    auto& branch = p.Create(1, false);
+    branch.pts = {point(p, 20, 30), point(p, 20, 15), point(p, 20, 0)};   // its tip snapped onto main's middle point
+    p.forks.push_back({main.pts[1].id, branch.pts[2].id, 0, 0, .2});
+    Plan plan;
+    std::string error;
+    assert(stake_convert::ToNative(p, {{main.elementId, 0}, {branch.elementId, 1}}, 0, {}, .5, plan, error));
+    assert(Count(plan.share, 0) == 3 && Count(plan.share, 1) == 2);   // the shared tip is planted once
+    assert(plan.points == 5 && plan.notes.size() >= 2);
+
+    // A road the game's own links would visit in another order keeps a manual path.
+    Project q;
+    q.features.reserve(16);   // keep element references valid
+    auto& zig = q.Create(0, false);
+    zig.pts = {point(q, 0, 0), point(q, 30, 0), point(q, 10, 1), point(q, 40, 1)};
+    assert(!stake_convert::GameKeepsOrder(zig.pts));
+    assert(stake_convert::ToNative(q, {{zig.elementId, 7}}, 0, {}, .5, plan, error));
+    assert(plan.share.manualPath[7] && plan.share.chains.size() == 1 && plan.share.chains[0].idx == std::vector<int>({0, 1, 2, 3}));
+    Project back;
+    assert(independent::FromStakeShare(plan.share, back, error) && back.features.size() == 1);
+    assert(back.features[0].pts[1].x == 30 && back.features[0].pts[2].x == 10);
+
+    // A closed road becomes a game loop.
+    Project l;
+    l.features.reserve(16);   // keep element references valid
+    auto& loop = l.Create(0, false);
+    loop.closed = true;
+    loop.pts = {point(l, 0, 0), point(l, 20, 0), point(l, 20, 20), point(l, 0, 20)};
+    assert(stake_convert::ToNative(l, {{loop.elementId, 2}}, 0, {}, .5, plan, error));
+    assert(plan.share.loop[2] && !plan.share.manualPath[2]);
+    assert(independent::FromStakeShare(plan.share, back, error) && back.features[0].closed);
+
+    // A reversed road is still in the game's order.
+    std::vector<stake::P> rev = {{40, 0, 0}, {20, 0, 0}, {0, 0, 0}};
+    assert(stake_convert::GameKeepsOrder(rev));
+}
+
+static void BakedStrip() {
+    // A two-pair strip already in native spacing plants unchanged.
+    Project p;
+    p.features.reserve(16);   // keep element references valid
+    auto& strip = p.Create(0, true);
+    strip.shapedPad = true;
+    strip.pts = {point(p, 0, -3), point(p, 30, -3), point(p, 30, 3), point(p, 0, 3)};
+    strip.ring = strip.pts.size();
+    std::string why;
+    assert(road_strip::Mesh(&strip, &why));
+    std::vector<bake::Pt> pts;
+    assert(stake_convert::NativePadPoints(strip, .5, pts, why) && pts.size() == 4);
+    Plan plan;
+    assert(stake_convert::ToNative(p, {{strip.elementId, 0}}, 0, {}, .5, plan, why) && plan.points == 4);
+    assert(!plan.notes.empty());
+}
+
+int main() {
+    RoadAndPad();
+    Refusals();
+    SharedPointsAndOrder();
+    BakedStrip();
+    printf("stake_convert_test: all passed\n");
+    return 0;
+}
