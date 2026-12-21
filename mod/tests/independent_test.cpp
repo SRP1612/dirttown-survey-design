@@ -164,6 +164,23 @@ static void DrawnOutlinePads() {
     road.pts = {point(p, 50, 0), point(p, 60, 0)};
     road.drawnOutline = true;
     rejected(p);
+    p.features.pop_back();
+    // #57: inside points: the outline count is saved in ring as format 10, and refused on hull pads and older formats
+    p.features[0].pts.push_back(point(p, 5, 5, 7));
+    p.features[0].ring = 6;
+    const auto inside = Encode(p);
+    assert(inside.starts_with("SDPROJECT 10 ") && inside.find("pad 1 0 1 7 6 ") != std::string::npos);
+    auto r = roundTrip(p);
+    assert(r.features[0].ring == 6 && r.features[0].drawnOutline);
+    const auto d = independent::Design(r);
+    double y;
+    assert(d.f[0].ring == 6 && d.f[0].tri.size() == 6 && stake::PadTop(d.f[0], 5, 5, &y) && std::fabs(y - 7) < 1e-9);
+    Project v9;
+    assert(!Decode("SDPROJECT 9" + inside.substr(12), &v9));
+    p.features[0].ring = 7;                              // an outline count that is every point
+    rejected(p);
+    p.features[0].ring = 6; p.features[0].drawnOutline = false;   // a hull pad remembers its drawn outline
+    assert(roundTrip(p).features[0].ring == 6);
 }
 static void TrimProjectPads() {
     Project p;

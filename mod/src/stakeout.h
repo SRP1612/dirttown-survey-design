@@ -63,13 +63,15 @@ struct Feature {
     uint32_t tieStartId = 0, tieEndId = 0;                // optional anchor stick id on another chain in the same colour
     bool capStart = false, capEnd = false;                // capped endpoint: auto-append skips it
     bool unlinked = false;                                // auto-snap disabled sticks (no legs drawn or graded)
-    size_t ring = 0;                                      // 0: every point is on the outline
+    size_t ring = 0;                                      // 0: every point is on the outline. An S&D drawn pad (#57)
+                                                          // keeps its outline count here: pts[ring..] are inside points
     std::vector<std::array<int, 3>> tri;
     std::vector<std::array<int, 3>> cut;                  // a pad's triangles `pad max edge m` left out (tri = the rest)
     double padEdgeLimit = 0;
     bool shapedPad = false; // ShapePad owns the surface, including an empty or fully trimmed mesh.
     bool drawnOutline = false;   // an S&D pad (#57): its points in order are the outline, concave allowed (outline.h)
     bool outlineCrossed = false; // ShapePad: the drawn outline crosses itself, so the hull was used instead
+    bool strayInside = false;    // ShapePad: a drawn pad's inside point is outside or on its outline, so the hull was used
     padtrim::Surface trimmedTop;
     uint32_t elementId = 0; // Project identity. Zero on native stakes and legacy file designs.
     std::string Code() const {
@@ -109,18 +111,24 @@ inline bool PadTop(const Feature& ft, double x, double z, double* y) {
 // the sticks inside after it, and the Delaunay triangulation of all of them (tin::Delaunay, delaunay.h, the one path
 // bake::PadTin uses too; a pad holds <= 256 sticks).
 inline void ShapePad(Feature& ft) {
+    const size_t drawnRing = ft.ring;                     // a drawn pad's outline count (0 = every point)
     ft.shapedPad = true;
     ft.ring = 0; ft.tri.clear(); ft.cut.clear();
     ft.trimmedTop = {};
-    ft.outlineCrossed = false;
+    ft.outlineCrossed = ft.strayInside = false;
     const size_t n = ft.pts.size();
     if (n < 3) return;
-    if (ft.drawnOutline) {                                // #57: the points as drawn are the outline, every one on it
+    if (ft.drawnOutline) {                                // #57: the points as drawn are the outline, then the ones inside
+        const size_t m = drawnRing >= 3 && drawnRing < n ? drawnRing : n;
         std::vector<double> X(n), Z(n);
         for (size_t i = 0; i < n; i++) { X[i] = ft.pts[i].x; Z[i] = ft.pts[i].z; }
-        auto tri = outline::Triangulate(X, Z);
-        if (!tri.empty()) { ft.ring = n; ft.tri = std::move(tri); return; }
-        ft.outlineCrossed = true;                          // a crossing outline: the game's hull, said on the map
+        auto tri = outline::TriangulateInside(X, Z, m);
+        if (!tri.empty()) { ft.ring = m; ft.tri = std::move(tri); return; }
+        // the game's hull, said on the map: a crossing outline, or an inside point that left it
+        if (m < n && !outline::Triangulate(std::vector<double>(X.begin(), X.begin() + std::ptrdiff_t(m)),
+                                           std::vector<double>(Z.begin(), Z.begin() + std::ptrdiff_t(m))).empty())
+            ft.strayInside = true;
+        else ft.outlineCrossed = true;
     }
     std::vector<size_t> o(n);
     for (size_t i = 0; i < n; i++) o[i] = i;
@@ -371,11 +379,14 @@ inline std::vector<padtrim::V> PadVerts(const Feature& ft) {
     return v;
 }
 // leave out a pad's triangles with an edge longer than maxEdge (kept in ft.cut); none kept: all stay
+// A pad that follows its drawn outline (#57) is never trimmed: the outline is already the shape, and its triangles
+// are as long as its legs.
+inline bool FollowsOutline(const Feature& ft) { return ft.pad && ft.drawnOutline && !ft.outlineCrossed && !ft.strayInside; }
 inline void TrimPad(Feature& ft, double maxEdge) {
-    ft.padEdgeLimit = maxEdge;
+    ft.padEdgeLimit = FollowsOutline(ft) ? 0 : maxEdge;
     ft.trimmedTop = {};
     ft.cut.clear();
-    if (!ft.pad || maxEdge <= 0 || ft.tri.empty()) return;
+    if (!ft.pad || ft.padEdgeLimit <= 0 || ft.tri.empty()) return;
     std::vector<std::array<int, 3>> keep, cut;
     padtrim::Split(PadVerts(ft), ft.tri, maxEdge, &keep, &cut);
     ft.tri.swap(keep); ft.cut.swap(cut);

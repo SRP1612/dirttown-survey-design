@@ -53,6 +53,50 @@ inline std::optional<size_t> InsertAt(const stake::Feature& f, double px, double
     return at;
 }
 
+// #57: a click on a pad that follows its drawn outline goes onto the outline (its nearest leg) when it is outside the
+// outline or within kOnOutlineM of it. Further inside it is an inside point that lifts or drops the middle, as in the
+// game's pad, and the outline stays as drawn.
+constexpr double kOnOutlineM = 1.0;
+inline bool InsideOutline(const stake::Feature& f, double x, double z) {
+    const size_t m = stake::Ring(f);
+    if (!f.pad || m < 3) return false;
+    bool in = false;
+    double best = std::numeric_limits<double>::infinity();
+    for (size_t i = 0, j = m - 1; i < m; j = i++) {
+        const auto &a = f.pts[j], &b = f.pts[i];
+        if ((a.z > z) != (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) in = !in;
+        const double vx = b.x - a.x, vz = b.z - a.z, l2 = vx * vx + vz * vz;
+        const double t = l2 > 0 ? std::clamp(((x - a.x) * vx + (z - a.z) * vz) / l2, 0., 1.) : 0;
+        best = std::min(best, std::hypot(x - a.x - t * vx, z - a.z - t * vz));
+    }
+    return in && best > kOnOutlineM;
+}
+inline bool InsideDrawnPad(const stake::Feature& f, double x, double z) { return f.drawnOutline && InsideOutline(f, x, z); }
+// the first k points are a simple outline with every later point inside it and triangulated in it
+inline bool OutlineFits(const stake::Feature& f, size_t k) {
+    const size_t n = f.pts.size();
+    if (k < 3 || k >= n) return false;
+    std::vector<double> X(n), Z(n);
+    for (size_t i = 0; i < n; ++i) { X[i] = f.pts[i].x; Z[i] = f.pts[i].z; }
+    if (!outline::Simple(std::vector<double>(X.begin(), X.begin() + std::ptrdiff_t(k)), std::vector<double>(Z.begin(), Z.begin() + std::ptrdiff_t(k))))
+        return false;
+    stake::Feature ring = f; ring.ring = k;
+    for (size_t i = k; i < n; ++i) if (!InsideOutline(ring, X[i], Z[i])) return false;
+    return !outline::TriangulateInside(X, Z, k).empty();
+}
+// #57: switching a pad to its drawn outline. Every point in order when that is a simple outline; otherwise the longest
+// first run of points that is one, with all the later points inside it (a pad drawn, then given inside points, then
+// switched to the hull and back). 0: every point (a crossing outline falls back to the hull, and the map says so).
+inline size_t DrawnRing(const stake::Feature& f) {
+    const size_t n = f.pts.size();
+    std::vector<double> X(n), Z(n);
+    for (size_t i = 0; i < n; ++i) { X[i] = f.pts[i].x; Z[i] = f.pts[i].z; }
+    if (n < 4 || outline::Simple(X, Z)) return 0;
+    if (OutlineFits(f, f.ring)) return f.ring;          // the outline it had before it was switched to the hull
+    for (size_t k = n - 1; k >= 3; --k) if (OutlineFits(f, k)) return k;
+    return 0;
+}
+
 struct Options : RoadSettings {
     const bank::Surface* road = nullptr;
     const align::Alignment* alignment = nullptr;
@@ -367,6 +411,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         if (!f->pad || f->shapedPad) return fail("Select an ordinary pad");
         if (p.locks.contains(f->elementId)) return fail("Unlock this pad first");
         f->drawnOutline = !f->drawnOutline;
+        if (f->drawnOutline) f->ring = DrawnRing(*f);   // the hull keeps ring, so switching back restores the outline
     } else if (e.kind == Event::BakeBank) {
         if (!opt.road) return fail("Select a road to bake");
         const int a = FirstFreeSlot(p);
@@ -394,10 +439,17 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         auto add = [&](double x, double z, double y) {
             stake::P q{x,z,y,0,p.nextId++};
             selected = {area,q.id};
-            if (f->pad && f->drawnOutline && f->pts.size() >= 3) {    // #57: onto the nearest leg of the drawn outline
-                stake::Feature ring = *f; ring.closed = true;
+            // #57: a new drawn pad keeps its points in the order drawn. Adding to one: inside, or onto the nearest leg
+            if (f->pad && f->drawnOutline && existing && stake::Ring(*f) >= 3) {
+                if (InsideDrawnPad(*f, x, z)) {
+                    if (!f->ring) f->ring = f->pts.size();
+                    f->pts.push_back(q);
+                    return true;
+                }
+                stake::Feature ring = *f; ring.closed = true; ring.pts.resize(stake::Ring(*f)); ring.ring = 0;
                 if (const auto at = InsertAt(ring, x, z, true)) {
-                    f->pts.insert(f->pts.begin() + std::ptrdiff_t(*at), q);    // at = n: between the last and the first
+                    f->pts.insert(f->pts.begin() + std::ptrdiff_t(*at), q);    // at = ring: between the last and the first
+                    if (f->ring) f->ring++;
                     return true;
                 }
             }
@@ -407,6 +459,8 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
                     return true;
                 }
             }
+            // a hull pad remembering a drawn outline (#57) forgets it when a point lands outside it
+            if (f->pad && !f->drawnOutline && f->ring && !InsideOutline(*f, x, z)) f->ring = 0;
             f->pts.push_back(q);
             return false;
         };
@@ -447,10 +501,16 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
                     return fail("Already there. No change.");
                 q.x=e.x; q.z=e.z; if (std::isfinite(y)) q.y=y; selected = target; break;
             case Event::MoveMany: q.x+=e.x; q.z+=e.z; break;
-            case Event::Delete: case Event::DeleteMany:
+            case Event::Delete: case Event::DeleteMany: {
+                const size_t at = size_t(it - f->pts.begin());
                 f->pts.erase(it);
                 if (f->pts.size()<3) f->closed=false;
+                if (f->ring) {                           // #57: a drawn pad's outline count; under three: all outline
+                    if (at < f->ring) --f->ring;
+                    if (f->ring < 3 || f->ring >= f->pts.size()) f->ring = 0;
+                }
                 break;
+            }
             case Event::Heights: q.y+=y; break;
             case Event::Level: if (!std::isfinite(y)) y=q.y; q.y=y; break;
             case Event::SetHeight: q.y=y; break;
@@ -537,7 +597,7 @@ inline bool LocksPreserved(const Project& before, const Project& after) {
         auto it = std::find_if(after.features.begin(),after.features.end(),
                                [&](const auto& g){ return g.elementId == f.elementId; });
         if (it == after.features.end() || it->area != f.area || it->closed != f.closed ||
-            it->name != f.name || it->tri != f.tri || it->pad != f.pad || it->drawnOutline != f.drawnOutline ||
+            it->name != f.name || it->tri != f.tri || it->pad != f.pad || it->drawnOutline != f.drawnOutline || it->ring != f.ring ||
             !std::equal(f.pts.begin(),f.pts.end(),it->pts.begin(),it->pts.end(),
                         [&](const auto& a,const auto& b){ return coords(a)==coords(b); })) return false;
         areas.insert(f.area);

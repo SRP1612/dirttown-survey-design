@@ -225,7 +225,10 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
         if (f.drawnOutline && (!f.pad || f.shapedPad)) return fail("Only an ordinary pad can follow its drawn outline");
         if (f.chain || f.unlinked || f.tieStartId || f.tieEndId || f.capStart || f.capEnd)
             return fail("This project version supports one chain per element");
-        if (!f.cut.empty() || (!f.shapedPad && (!f.tri.empty() || f.ring))) return fail("Unexpected pad geometry");
+        // #57: a drawn pad may keep points inside its outline: ring = the outline count, 3 .. n - 1. A pad switched to
+        // the hull keeps it, so switching back restores the same outline
+        const bool insidePoints = f.pad && !f.shapedPad && f.ring >= 3 && f.ring < f.pts.size();
+        if (!f.cut.empty() || (!f.shapedPad && (!f.tri.empty() || (f.ring && !insidePoints)))) return fail("Unexpected pad geometry");
 
         // Only coincident points WITHIN one feature are ambiguous. A fresh
         // spatial index for each feature permits exact snaps across elements.
@@ -301,6 +304,8 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
 // the same layout with extended slots. V5 adds pad transitions and V6 adds widths.
 // Keep writing the oldest compatible format after detaching or clearing.
 inline unsigned ProjectVersion(const Project& p) {
+    // V10: a pad with points inside its drawn outline keeps its outline count in ring (#57)
+    for (const auto& f : p.features) if (f.pad && !f.shapedPad && f.ring) return 10;
     // V9: a pad's loop flag is its drawn outline (#57); older readers would take it as a road loop and refuse it
     for (const auto& f : p.features) if (f.pad && f.drawnOutline) return 9;
     if (!p.locks.empty() || !p.ramps.empty()) return 8;
@@ -407,7 +412,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     std::string tag;
     size_t count = 0;
     unsigned version;
-    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 9 ||
+    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 10 ||
         (version >= 3 && !Number(in, project.nextElementId)) ||
         !Number(in, project.nextId) || !Number(in, count) || (version < 4 && count > 8) ||
         count >= project.nextId || (version >= 3 && count >= project.nextElementId))
@@ -428,6 +433,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
         // V9 pads: the flag is the drawn outline. Earlier files never set it on a pad (Validate refused a pad loop).
         if (f.pad && version >= 9) f.drawnOutline = closed != 0;
         else f.closed = closed != 0;
+        if (version < 10 && !f.shapedPad && f.ring) return fail("Invalid feature header");
         // Never allocate from an untrusted count. Consume each record first.
         for (size_t j = 0; j < n; ++j) {
             stake::P p{};

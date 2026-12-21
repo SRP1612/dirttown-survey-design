@@ -3838,6 +3838,22 @@ static void TestProjectPadOutline() {
     p.locks.insert(element);
     CHECK(!apply(outline) && !p.features[0].drawnOutline);
     p.locks.clear();
+    // 06:01 playtest: Place Point inside a drawn pad cut a slot in it. Further than 1 m inside is now an inside point
+    CHECK(apply(outline) && p.features[0].drawnOutline && p.features[0].ring == 0);
+    E inner{E::Add}; inner.area = 3; inner.x = 5; inner.z = 5; inner.y = 4;
+    CHECK(apply(inner) && p.features[0].pts.size() == 7 && p.features[0].ring == 6 && p.features[0].pts[6].x == 5);
+    auto shaped = independent::Design(p).f[0];
+    CHECK(shaped.ring == 6 && !shaped.strayInside && stake::PadTop(shaped,5,5,&y) && Near(y,4) && !stake::PadTop(shaped,15,15,&y));
+    E second = inner; second.x = 4; second.z = 14; second.y = 3;                   // a second one: still inside, outline unchanged
+    CHECK(apply(second) && p.features[0].ring == 6 && p.features[0].pts.size() == 8);
+    E edge{E::Add}; edge.area = 3; edge.x = 0.5; edge.z = 10; edge.y = 1;        // within 1 m of the closing west leg: outline
+    CHECK(apply(edge) && p.features[0].ring == 7 && p.features[0].pts[6].x == 0.5 && p.features[0].pts[7].x == 5);
+    CHECK(apply(outline) && !p.features[0].drawnOutline && p.features[0].ring == 7);   // the hull keeps the outline count
+    CHECK(apply(outline) && p.features[0].drawnOutline && p.features[0].ring == 7);    // and back: the drawn outline again
+    E del{E::Delete}; del.stake = 7;                                              // delete an inside point
+    CHECK(apply(del) && p.features[0].ring == 7 && p.features[0].pts.size() == 8);
+    del.stake = 7;
+    CHECK(apply(del) && p.features[0].ring == 0 && p.features[0].pts.size() == 7);     // the last one: every point outline
     E draw{E::PlantMany}; draw.area = 4; draw.road = false;
     draw.pts = {{40,0,1},{60,0,1},{60,20,1},{40,20,1}};
     CHECK(apply(draw) && independent::Group(p,4) && independent::Group(p,4)->drawnOutline);

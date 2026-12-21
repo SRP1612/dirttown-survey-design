@@ -7,6 +7,8 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 ## Unreleased
 
 - **Copy between game stakes and S&D points** (#45). In Game stakes, open File > Import. Copy chosen colours into your S&D project as new elements, or plant up to 8 S&D roads and pads, each in its own game colour. Game stakes stay until you confirm a plant, and one Undo reverses it. [How the copies work](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#copy-between-game-stakes-and-sd-points).
+- **Points inside a drawn pad.** In S&D points, Place Point further than 1 m inside a pad that follows its drawn outline now adds a point that lifts or drops the middle. It no longer cuts a notch into the outline. Clicks outside or near the edge still extend the outline. Pad max edge no longer trims drawn-outline pads or warns about them, and Properties says **KEPT** for the triangles a trimmed pad keeps.
+- **World labels stop flickering** (#66). Overlapping labels no longer take turns frame by frame. A label that is showing now keeps its place until a more important one needs the space. The selected point wins, then points, bends, curve points, banks and grade transitions. A point's name and its ON GRADE / CUT / FILL line now show or hide together. A crowded label moves one line up or down before it hides.
 - **Radial To ground.** The on-foot radial menu's **Level** wedge is now **To ground**. Release over it to set the target to the current ground beneath it, with one undo step. To level a whole colour, use Numpad * or the map.
 
 ## 1.0.0.1 (2026-12-20)

@@ -51,6 +51,7 @@
 #include "session_stats.h"
 #include "save_io.h"
 #include "test_guide.h"
+#include "label_place.h"
 #ifndef SURVEY_COMMIT
 #define SURVEY_COMMIT "unknown"
 #endif
@@ -6060,28 +6061,56 @@ static void Line3(ImDrawList* dl, const View& v, const stake::P& a, double ay, c
     if (g_worldDepthBuild && dl->VtxBuffer.Size > before)
         g_worldDepthBuild->Line({ax, aay, az, sa}, {bx, bby, bz, sb});
 }
-// World labels never overlap: each frame's labels are kept, and one that would cover an earlier one is not drawn
-// (the selected colour draws first, so it wins). Labels go on channel 1, above every line on channel 0.
-static std::vector<ImVec4> g_lbl; static bool g_lblOn = false;
-static bool Label(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, bool centre = true) {
-    ImVec2 ts = ImGui::CalcTextSize(s);
-    if (centre) p.x -= ts.x * 0.5f;
-    p.x = std::floor(p.x); p.y = std::floor(p.y);
-    if (g_lblOn) {
-        const ImVec4 r(p.x - 4, p.y - 2, p.x + ts.x + 4, p.y + ts.y + 2);
-        for (auto& o : g_lbl) if (r.x < o.z && o.x < r.z && r.y < o.w && o.y < r.w) return false;
-        g_lbl.push_back(r);
-        dl->ChannelsSetCurrent(1);
-    }
-    dl->AddRectFilled(ImVec2(p.x - 3, p.y - 1), ImVec2(p.x + ts.x + 3, p.y + ts.y + 1), IM_COL32(0, 0, 0, 150), 3);
-    dl->AddText(p, col, s);
-    if (g_lblOn) dl->ChannelsSetCurrent(0);
-    return true;
+// World labels never overlap (#66). While the scene draws, labels are only gathered; at its end label_place.h
+// places them by priority (the selected colour, then sticks, bends, curve rings, banks ...), keeping last frame's
+// winners in place so neighbours stop trading places as the camera bobs, and a stick's lines together. Placed labels go
+// on channel 1, above every line on channel 0.
+namespace wlbl {                                 // a label's kind: its priority, and part of its key
+enum Kind { SelStick = 0, Stick = 10, Bend = 20, Ring = 30, BankMid = 40, VTrans = 45, BankStation = 50, Leg = 70 };
+inline constexpr int kOtherColour = 100;         // added to every label of a colour other than the selected one
 }
-static bool LabelAt(ImDrawList* dl, ImVec2 p, double wx, double wy, double wz, ImVec2 anchorPx, ImU32 col, const char* s, bool centre = true) {
-    const bool ok = Label(dl, p, col, s, centre);
-    if (ok) TagWorld(wx, wy, wz, anchorPx);
-    return ok;
+struct WorldLabel {
+    lblplace::Item item; ImVec2 p; ImU32 col; ImFont* font; float size; std::string text;
+    double wx, wy, wz; ImVec2 anchor;
+};
+static std::vector<WorldLabel> g_lblQ; static bool g_lblOn = false; static int g_lblBase = 0, g_lblGroups = 0;
+static lblplace::Placer g_lblPlacer;
+static int NewLabelGroup() { return g_lblGroups++; }
+static void DrawLabelBox(ImDrawList* dl, ImFont* font, float size, ImVec2 p, ImU32 col, const char* s, ImVec2 ts) {
+    dl->AddRectFilled(ImVec2(p.x - 3, p.y - 1), ImVec2(p.x + ts.x + 3, p.y + ts.y + 1), IM_COL32(0, 0, 0, 150), 3);
+    dl->AddText(font, size, p, col, s);
+}
+// kind / line: what the label says about the world spot (wx, wz), for its priority and to know it next frame
+static void LabelAt(ImDrawList* dl, ImVec2 p, double wx, double wy, double wz, ImVec2 anchorPx, ImU32 col, const char* s,
+                    int kind, int line = 0, int group = -1) {
+    const ImVec2 ts = ImGui::CalcTextSize(s);
+    p.x = std::floor(p.x - ts.x * 0.5f); p.y = std::floor(p.y);
+    if (!g_lblOn) { DrawLabelBox(dl, ImGui::GetFont(), ImGui::GetFontSize(), p, col, s, ts); TagWorld(wx, wy, wz, anchorPx); return; }
+    WorldLabel l;
+    l.item.box = {p.x - 4, p.y - 2, p.x + ts.x + 4, p.y + ts.y + 2};
+    l.item.pri = kind + g_lblBase;
+    l.item.key = lblplace::Key(kind, wx, wz, line);
+    l.item.group = group;
+    l.p = p; l.col = col; l.font = ImGui::GetFont(); l.size = ImGui::GetFontSize(); l.text = s;
+    l.wx = wx; l.wy = wy; l.wz = wz; l.anchor = anchorPx;
+    g_lblQ.push_back(std::move(l));
+}
+static void PlaceWorldLabels(ImDrawList* dl) {
+    std::vector<lblplace::Item> items;
+    items.reserve(g_lblQ.size());
+    for (auto& l : g_lblQ) items.push_back(l.item);
+    const auto shift = g_lblPlacer.Place(items);
+    dl->ChannelsSetCurrent(1);
+    for (size_t i = 0; i < g_lblQ.size(); i++) {
+        if (!lblplace::Placer::Shown(shift[i])) continue;
+        const auto& l = g_lblQ[i];
+        ImFont* font = l.font;
+        const ImVec2 ts(l.item.box.x1 - l.item.box.x0 - 8, l.item.box.y1 - l.item.box.y0 - 4);
+        DrawLabelBox(dl, font, l.size, ImVec2(l.p.x, l.p.y + shift[i]), l.col, l.text.c_str(), ts);
+        TagWorld(l.wx, l.wy, l.wz, l.anchor);
+    }
+    dl->ChannelsSetCurrent(0);
+    g_lblQ.clear();
 }
 
 // How much the world overlay says (the "world detail" key cycles it):
@@ -6149,13 +6178,14 @@ static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, s
             } else if (full) snprintf(t, sizeof t, "%c%zu  %.2f", tag, q.n ? size_t(q.n) : i + 1, readout::Length(q.y));
             else snprintf(t, sizeof t, "%c%zu", tag, q.n ? size_t(q.n) : i + 1);
             float y = top.y - 34 * k;
-            { Font f(fMonoBold, kMono); LabelAt(dl, ImVec2(top.x, y), q.x, topY, q.z, top, dark ? IM_COL32(235, 235, 235, 255) : col, t); }
+            const int kind = sel ? wlbl::SelStick : wlbl::Stick, group = NewLabelGroup();   // name and cut / fill together
+            { Font f(fMonoBold, kMono); LabelAt(dl, ImVec2(top.x, y), q.x, topY, q.z, top, dark ? IM_COL32(235, 235, 235, 255) : col, t, kind, 0, group); }
             if (full && std::isfinite(g)) {
                 double cut = g - qy;
                 if (std::fabs(cut) < 0.03) snprintf(t, sizeof t, "ON GRADE");
                 else snprintf(t, sizeof t, "%s %.2f", cut > 0 ? "CUT" : "FILL", readout::Length(std::fabs(cut)));
                 Font f(fMonoBold, kSmall);
-                LabelAt(dl, ImVec2(top.x, y + 17 * k), q.x, topY, q.z, top, std::fabs(cut) < 0.03 ? IM_COL32(90, 220, 100, 255) : cut > 0 ? IM_COL32(255, 90, 80, 255) : IM_COL32(90, 150, 255, 255), t);
+                LabelAt(dl, ImVec2(top.x, y + 17 * k), q.x, topY, q.z, top, std::fabs(cut) < 0.03 ? IM_COL32(90, 220, 100, 255) : cut > 0 ? IM_COL32(255, 90, 80, 255) : IM_COL32(90, 150, 255, 255), t, kind, 1, group);
             }
         }
 }
@@ -6250,7 +6280,7 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
             const bank::Edge& at = std::fabs(q) > 1e-6 ? hiE : outE;
             ImVec2 sp; double dd;
             if (!v.Point(at.x, at.y + yOff + 0.3, at.z, &sp, &dd) || dd > 60) return;
-            Font fo(fMono, kSmall); LabelAt(dl, sp, at.x, at.y + yOff + 0.3, at.z, sp, BankCol(f, 255), word);
+            Font fo(fMono, kSmall); LabelAt(dl, sp, at.x, at.y + yOff + 0.3, at.z, sp, BankCol(f, 255), word, wlbl::BankStation);
         };
         mark(c.sLevelIn, "level");
         mark(c.sLevelOut, "level");
@@ -6269,7 +6299,7 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
             snprintf(t, sizeof t, right ? "bank %.1f\xC2\xB0  R %.0f  high side ->" : "<- high side  bank %.1f\xC2\xB0  R %.0f", bank::PctToDeg(c.e * 100), readout::Length(b ? b->R : c.R));
         else snprintf(t, sizeof t, right ? "bank %.1f\xC2\xB0 of %.1f\xC2\xB0 (short)  R %.0f  high side ->" : "<- high side  bank %.1f\xC2\xB0 of %.1f\xC2\xB0 (short)  R %.0f",
                       bank::PctToDeg(peak), bank::PctToDeg(c.e * 100), readout::Length(b ? b->R : c.R));
-        Font fo(fMonoBold, kSmall); LabelAt(dl, sc, x, y + yOff + 0.6, z, sc, BankCol(1, 255), t);
+        Font fo(fMonoBold, kSmall); LabelAt(dl, sc, x, y + yOff + 0.6, z, sc, BankCol(1, 255), t, wlbl::BankMid);
     }
 }
 static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t selected, double yOff) {
@@ -6282,11 +6312,12 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
     for (size_t i = 1; i < start.size(); i++) start[i] = start[i - 1] + g_design.f[i - 1].pts.size();
     if (selF < g_design.f.size()) order.push_back(selF);
     for (size_t i = 0; i < g_design.f.size(); i++) if (i != selF) order.push_back(i);
-    dl->ChannelsSplit(2); dl->ChannelsSetCurrent(0); g_lbl.clear(); g_lblOn = true;
+    dl->ChannelsSplit(2); dl->ChannelsSetCurrent(0); g_lblQ.clear(); g_lblGroups = 0; g_lblOn = true;
     for (size_t fidx : order) {
         const auto& ft = g_design.f[fidx]; const size_t base = start[fidx];
         if (g_worldHide.Has(ft.area)) continue;   // hidden from the map's legend
         if (!g_pass.finished && g_pass.Includes(fidx)) continue;
+        g_lblBase = fidx == selF ? 0 : wlbl::kOtherColour;      // the selected colour's labels place first
         const bool focus = g_detail == kFull || (g_detail == kFocus && fidx == selF);   // this colour gets all its text
         // focus: every other colour (all of them with nothing selected) is a faint line only - no names, rings,
         // curves, banks or pad triangles
@@ -6342,7 +6373,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
             double run = std::hypot(b.x - a.x, b.z - a.z), slope = run > 0.01 ? (b.y - a.y) / run * 100 : 0;
             const turn::Band band = turn::Classify(slope, g_grades);   // works / at your own risk / too steep
             char t[64]; snprintf(t, sizeof t, "%.1f %s  %+.1f%%%s%s", readout::Length(run), readout::Unit(), slope, band == turn::Works ? "" : "  ", turn::BandShort(band));
-            Font f(fMono, kSmall); LabelAt(dl, ImVec2(s.x, s.y + 4 * k), mx, my, mz, s, band == turn::Works ? IM_COL32(235, 235, 235, 255) : mapview::BandColWorld(band), t);
+            Font f(fMono, kSmall); LabelAt(dl, ImVec2(s.x, s.y + 4 * k), mx, my, mz, s, band == turn::Works ? IM_COL32(235, 235, 235, 255) : mapview::BandColWorld(band), t, wlbl::Leg);
         }
         // the road's alignment: tangents and PC-PT arcs in yellow, numbered rings where the real road's sticks go
         // (filled once another colour's stick stands on one), and each bend's radius and state at its PI
@@ -6370,7 +6401,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
                 char t[48];
                 if (curveText) snprintf(t, sizeof t, "%d%s%s  %.2f", r.num, r.tag.empty() ? "" : " ", r.tag.c_str(), readout::Length(r.p.y));
                 else snprintf(t, sizeof t, "%d  %.2f", r.num, readout::Length(r.p.y));   // another colour's ring: number and height to set
-                Font f(fMono, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y + 8 * k), r.p.x, ry, r.p.z, sp, cc, t);
+                Font f(fMono, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y + 8 * k), r.p.x, ry, r.p.z, sp, cc, t, wlbl::Ring);
             }
             const size_t ai = size_t(al - g_align.data());
             if (ai < g_bank.size()) {
@@ -6404,7 +6435,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
                         if (bank::At(bs, gb.station, &mx, &mz, &my, &mtx, &mtz) &&
                             v.Point(mx, my + yOff + 0.45, mz, &sp, &dd) && dd <= 90) {
                             char t[40]; snprintf(t, sizeof t, "V-trans %.1f %s", readout::Length(2 * gb.half), readout::Unit());
-                            Font f(fMonoBold, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y - 12 * k), mx, my + yOff + 0.45, mz, sp, vcol, t);
+                            Font f(fMonoBold, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y - 12 * k), mx, my + yOff + 0.45, mz, sp, vcol, t, wlbl::VTrans);
                         }
                     }
                 }
@@ -6420,8 +6451,9 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
                 if (b.st == align::Ok || b.st == align::Reduced) snprintf(t, sizeof t, "%.0f\xC2\xB0  R %.1f  L %.1f", b.delta * 180 / align::kPi, readout::Length(b.R), readout::Length(b.L));
                 else snprintf(t, sizeof t, "%.0f\xC2\xB0  no curve", b.delta * 180 / align::kPi);
                 if (tight) snprintf(t + strlen(t), sizeof t - strlen(t), "  < R min %.1f", readout::Length(turn::MinRadius(g_vehicle)));
-                { Font f(fMonoBold, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y + 10 * k), b.pi.x, py, b.pi.z, sp, sc, t); }
-                if (!b.note.empty() && dd < (g_detail == kFull ? 60 : 30)) { Font f(fMono, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y + 27 * k), b.pi.x, py, b.pi.z, sp, sc, b.note.c_str()); }
+                const int group = NewLabelGroup();                          // the bend and its note together
+                { Font f(fMonoBold, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y + 10 * k), b.pi.x, py, b.pi.z, sp, sc, t, wlbl::Bend, 0, group); }
+                if (!b.note.empty() && dd < (g_detail == kFull ? 60 : 30)) { Font f(fMono, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y + 27 * k), b.pi.x, py, b.pi.z, sp, sc, b.note.c_str(), wlbl::Bend, 1, group); }
             }
         }
     }
@@ -6436,6 +6468,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
             Line3(dl,v,{a.x,a.z,a.y},a.y+offset,{b.x,b.z,b.y},b.y+offset,IM_COL32(38,235,255,235),2*k);
         }
     }
+    PlaceWorldLabels(dl);
     dl->ChannelsMerge(); g_lblOn = false;
 }
 static void DrawWorld(uintptr_t site, size_t selected) {

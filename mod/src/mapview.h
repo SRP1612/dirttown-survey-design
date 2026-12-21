@@ -6851,19 +6851,27 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                     e.area = pf.area; e.elementId = pf.elementId;
                                     st.events.push_back(e);
                                 }
-                                Tip(drawn ? "The pad follows its points in the order drawn: notches stay open and every point is on the edge. Click for the convex hull, where points inside lift or drop the middle."
+                                Tip(drawn ? "The pad follows its outline in the order drawn: notches stay open. Place Point near an edge or outside adds to the outline; further inside it adds a point that lifts or drops the middle. Click for the convex hull."
                                           : "The pad wraps the convex hull of its points (as game stakes do): notches fill in and points inside lift or drop the middle. Click to follow the points in the order drawn.");
                                 if (pf.outlineCrossed) {
                                     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kRed));
                                     ImGui::TextWrapped("The drawn outline crosses itself: using the convex hull. Move or reorder the points.");
                                     ImGui::PopStyleColor();
                                 }
+                                if (pf.strayInside) {
+                                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kRed));
+                                    ImGui::TextWrapped("A point inside the pad is outside or on its drawn outline: using the convex hull. Move it back inside.");
+                                    ImGui::PopStyleColor();
+                                }
                             }
                             if (pf.pad && pf.padEdgeLimit > 0) {      // pad max edge m: what it does to this pad (#57)
                                 if (stake::Trimmed(pf)) {
-                                    snprintf(v, sizeof v, "%zu of %zu triangles", pf.tri.size(), pf.tri.size() + pf.cut.size());
-                                    kvRow("TRIMMED", v, kInk);
+                                    const size_t kept = pf.tri.size(), all = kept + pf.cut.size();
+                                    snprintf(v, sizeof v, "%zu of %zu triangles", kept, all);
+                                    kvRow("KEPT", v, kInk);
                                     Tip("Pad max edge (Settings > Slopes & Pad trimming) leaves out triangles with a longer edge. The dashed ones are out of the surface, contours and quantities.");
+                                    if (2 * kept < all && in.independent && !pf.drawnOutline && !BakedPad(in, found[0].feature))
+                                        ImGui::TextWrapped("Most of this pad is trimmed. Outline: as drawn follows the points without long triangles.");
                                 } else if (const double least = stake::TrimKeepsAll(pf)) {
                                     char why[160];
                                     snprintf(why, sizeof why, "Pad max edge %.4g %s is under every triangle: whole pad kept. Trims from %.1f %s.",

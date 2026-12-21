@@ -114,7 +114,7 @@ inline constexpr SettingMeta kSettings[] = {
     {"cut slope", "Cut slope", "Slopes & Pad trimming", "run:rise", "Side slope up to ground in cut (0 = off, 0..20).", false},
     {"fill slope", "Fill slope", "Slopes & Pad trimming", "run:rise", "Side slope down to ground in fill (0 = off, 0..20).", false},
     {"slope reach m", "Slope reach", "Slopes & Pad trimming", "m", "Maximum horizontal distance side slopes extend past edges (0..100 m).", false},
-    {"pad max edge m", "Pad max edge", "Slopes & Pad trimming", "m", "Drop pad triangles with any plan edge longer than this (0 = off, or 2..1000 m).", false},
+    {"pad max edge m", "Pad max edge", "Slopes & Pad trimming", "m", "Drop pad triangles with any plan edge longer than this (0 = off, or 2..1000 m). A pad that follows its drawn outline is not trimmed.", false},
 
     {"grade ok percent", "Grade OK limit", "Grades & Vehicle", "%", "Grades up to this % show green (0.5..100 %).", false},
     {"grade max percent", "Grade max limit", "Grades & Vehicle", "%", "Grades up to this % show amber; steeper show red (0.5..100 %, >= Grade OK).", false},

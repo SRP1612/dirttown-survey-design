@@ -116,7 +116,7 @@ inline bool ToNative(const independent::Project& project, const std::vector<Pick
             if (f.shapedPad) out.notes.push_back(name + " is sampled to " + std::to_string(pts.size()) + " stakes. Check inside bends.");
             if (f.drawnOutline && f.pts.size() >= 3) {      // #57: the game wraps a pad round its convex hull
                 std::vector<double> X, Z;
-                for (const auto& q : f.pts) { X.push_back(q.x); Z.push_back(q.z); }
+                for (size_t j = 0; j < stake::Ring(f); ++j) { X.push_back(f.pts[j].x); Z.push_back(f.pts[j].z); }   // the outline, not inside points
                 const double turn = outline::Area2(X, Z) > 0 ? 1 : -1;
                 bool concave = false;
                 for (size_t j = 0, n = X.size(); j < n && !concave; ++j) {
