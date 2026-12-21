@@ -10,6 +10,10 @@ constexpr ImU32 muted = IM_COL32(151, 163, 174, 255), aqua = IM_COL32(91, 236, 2
 inline constexpr const char* labels[fpselect::sectorCount] = {
     "Height","Radius","Bank","Grade\nbreak","Place","Move","To\nground","Delete"
 };
+// #56: the road tools page (fpselect::roadPage); empty wedges are drawn unavailable
+inline constexpr const char* roadLabels[fpselect::sectorCount] = {
+    "Road\nwidth","Road\ncentre","Road\nedge","","","","",""
+};
 struct Wheel {
     ImDrawList* dl;
     ImVec2 c;
