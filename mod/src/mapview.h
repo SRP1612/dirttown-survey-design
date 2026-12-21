@@ -3290,6 +3290,13 @@ inline void DrawSelExtraTools(MapState& st, const MapInput& in, const std::vecto
     }
 }
 
+// #43: a tool that needs EDIT mode says so in its tooltip while greyed out in View
+inline constexpr const char* kEditOnlyHint = "Enter edit mode to use";
+inline std::string EditOnlyTip(const MapState& st, const char* tip) {
+    if (st.edit) return tip;
+    return std::string(kEditOnlyHint) + " (Edit button, top toolbar). " + tip;
+}
+
 // Consolidated CAD bottom toolbar: SELECT | SNAP & GRADE | ROAD PATH | VIEW
 inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, size_t selFeature, size_t selPoint,
                               const std::vector<StickRef>& chosen, bool lockedSel, float full) {
@@ -3374,14 +3381,17 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
         Tip(isManual ? "Manual road pathing is ON: stick order stays locked while dragging, and branches/T-junctions work in one colour. Click to reset to game auto-pathing."
                      : "Turn ON manual road pathing for this colour: locks stick order so dragging never scrambles the road, and enables branches & T-junctions.", true);
     }
-    if (BarTool("Connect##btcn", st.connectFrom.Ok(), full, &used) && pf) {
+    // #43: Connect works only in EDIT (View drops an armed connect each frame), so it greys out there
+    ImGui::BeginDisabled(!st.edit);
+    if (BarTool("Connect##btcn", st.connectFrom.Ok(), full, &used) && pf && st.edit) {
         if (st.connectFrom.Ok()) st.connectFrom = {};
         else {
             st.connectFrom = {pf->area, pf->pts[selPoint].id};
             st.placeStick = st.moveAll = false;
         }
     }
-    Tip(in.independent ? "Click another end to join roads or close a loop. Connect an end to an interior point for a T fork." : "Connect the selected stick to another stick in the same colour (merge chains, close a loop, or attach a T-junction to a trunk stick).", true);
+    ImGui::EndDisabled();
+    Tip(EditOnlyTip(st, in.independent ? "Click another end to join roads or close a loop. Connect an end to an interior point for a T fork." : "Connect the selected stick to another stick in the same colour (merge chains, close a loop, or attach a T-junction to a trunk stick).").c_str(), true);
     if (BarTool(pf && pf->unlinked ? "Relink##btul" : "Unlink##btul", pf && pf->unlinked, full, &used) && pf) {
         MapEvent e{MapEvent::PathAutoSnap}; e.area = pf->area; e.refs = {{pf->area, pf->pts[selPoint].id}}; e.road = pf->unlinked;
         st.events.push_back(e);
@@ -6565,10 +6575,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (!locked) {   // locked: nothing else (no edit, no ramp, no select)
                         const bool road = !cft.pad && cq.id != 0;
                         if (in.independent && !inSel && road) {
-                            if (item("Connect to point...##cxPC")) {
+                            if (item(st.edit ? "Connect to point...##cxPC" : "Connect to point (Edit only)##cxPC", st.edit)) {
                                 st.connectFrom = st.ctx;
                                 st.moveAll = st.placeStick = false;
                             }
+                            if (!st.edit) Tip(kEditOnlyHint);
                             if (item("Unlink point##cxPA")) {
                                 MapEvent e{MapEvent::PathAutoSnap}; e.refs = {st.ctx}; st.events.push_back(e);
                             }
@@ -6577,7 +6588,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             if (item("Start a ramp from here##cx1", road && !cft.unlinked)) ramp::Put(st.ramp, cft.area, cq.id, false);
                             if (item("End a ramp here##cx2", road && !cft.unlinked)) { if (!st.ramp.from && in.stretches) { uint32_t id=stretches::NextFrom(*in.stretches,cft.area); if(ramp::Find(cft.pts,id)>=0) ramp::Put(st.ramp,cft.area,id,false); } ramp::Put(st.ramp, cft.area, cq.id, true); }
                             if (!in.independent && road) {
-                                if (item("Connect to stick...##cxPC")) st.connectFrom = st.ctx;
+                                if (item(st.edit ? "Connect to stick...##cxPC" : "Connect to stick (Edit only)##cxPC", st.edit)) st.connectFrom = st.ctx;
+                                if (!st.edit) Tip(kEditOnlyHint);
                                 if (item(cft.unlinked ? "Re-enable auto-snap##cxPA" : "Disable auto-snap (unlink)##cxPA")) {
                                     MapEvent e{MapEvent::PathAutoSnap}; e.area = cft.area; e.refs = {st.ctx}; e.road = cft.unlinked;
                                     st.events.push_back(e);
