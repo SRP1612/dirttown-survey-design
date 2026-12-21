@@ -19,6 +19,7 @@ struct Bend {
     State st = Straight;
     double delta = 0, R = 0, want = 0, T = 0, L = 0;   // deflection (rad), radius, wanted radius, tangent, arc length
     double fitR = 0;                            // Tight / Sharp: the radius that bend would have (R stays 0: no curve is built); else = R
+    double capR = 0;                            // the most radius its legs allow with the neighbouring curves as they are (0: straight / sharp)
     int turn = 0;                               // +1 / -1
     stake::P pi{}, pc{}, pt{}; double cx = 0, cz = 0;
     std::string note;
@@ -45,6 +46,22 @@ constexpr double kSharp = 150 * kPi / 180;      // over this the bend is nearly 
 constexpr double kStraight = 0.5 * kPi / 180;
 
 inline double Lerp(double a, double b, double f) { return a + (b - a) * f; }
+
+// Radius edits (the map's field and steps, the curve keys, the radial, both design sources) work on the radius a
+// bend really has and stop at its legs' limit (capR), so the shown radius always matches the drawn curve.
+constexpr double kMinEditR = 3, kMaxEditR = 200;
+inline bool Curved(const Bend& b) { return b.st == Ok || b.st == Reduced; }
+inline double CurrentRadius(const Bend& b) { return Curved(b) ? b.R : b.want; }
+enum class RadiusEdit { Change, Limit, NoFit };
+// `to`: the asked radius, clamped here to the limit. Limit: a step up at the limit (nothing to do); NoFit: the
+// bend cannot hold even the smallest edit radius (too sharp, or legs too short): move its sticks instead.
+inline RadiusEdit LimitRadius(const Bend& b, int dir, double& to) {
+    if (b.st == Straight) return RadiusEdit::Change;          // no curve yet: the request is kept for later
+    if (b.st == Sharp || b.capR < kMinEditR - 1e-9) return RadiusEdit::NoFit;
+    if (dir > 0 && (CurrentRadius(b) >= b.capR - 1e-6 || b.want >= b.capR - 1e-6)) return RadiusEdit::Limit;
+    to = std::clamp(to, kMinEditR, b.capR);
+    return RadiusEdit::Change;
+}
 
 // radius(stick): the radius the player chose for that PI (or the default); spacing: metres between rings on arcs
 inline Alignment Build(const stake::Feature& ft, size_t feature, const std::function<double(const stake::P&)>& radius,
@@ -137,6 +154,21 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
         }
         b.st = Ok;                                   // a curve, sized below
         want[i] = b.want * std::tan(b.delta / 2);
+    }
+    // The edit limit: the most radius this bend gets in full with its neighbours as they are. On each leg it keeps
+    // whatever the far end's curve leaves, and at least half the leg (the sharing rule below). A loop's seam leg
+    // (split above in proportion to the asked tangents) is one leg here, shared with the bend across the seam.
+    {
+        auto side = [](double L, double y) { return std::max(L - y, L / 2); };
+        const double seam = a.closed ? leg[0] + leg[n - 2] : 0;
+        for (size_t i = 1; i + 1 < n; i++) {
+            Bend& b = a.bends[i - 1];
+            if (b.st != Ok) continue;
+            const double l = a.closed && i == 1 ? side(seam, want[n - 2]) : side(leg[i - 1], want[i - 1]);
+            const double r = a.closed && i + 2 == n ? side(seam, want[1]) : side(leg[i], want[i + 1]);
+            const double cap = std::min(l, r) / std::tan(b.delta / 2);
+            b.capR = std::isfinite(cap) && cap > 0 ? std::floor(cap * 1000) / 1000 : 0;   // whole mm, at or under the fit
+        }
     }
     // share each leg between the curves at its two ends: neither may run past the other
     std::vector<double> lim(n, 1e300);

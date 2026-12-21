@@ -78,6 +78,37 @@ int main() {
     check(openMenu() && h.Update(true,4.4,0.25,false)==Gesture::Cancel &&
           h.Update(true,5,0.25,true,7)==Gesture::None && h.Update(false,5.1,0.25,true,7)==Gesture::None,
           "interrupted hold waits for release");
+    // #56: the road tools page, turned by scrolling in the hub within the same hold
+    check(EditAction(roadWidthSector,false,roadPage)==30 && EditAction(roadWidthSector,true,roadPage)==31 &&
+          Adjustable(roadWidthSector,roadPage), "road width scrolls up and down");
+    check(EditAction(roadCentreSector,false,roadPage)==29 && !Adjustable(roadCentreSector,roadPage), "road centre one-shot");
+    check(EditAction(roadEdgeSector,false,roadPage)==22 && !Adjustable(roadEdgeSector,roadPage), "road edge one-shot");
+    check(EditAction(legWidthSector,false,roadPage)==32 && EditAction(legWidthSector,true,roadPage)==33 &&
+          Adjustable(legWidthSector,roadPage), "leg width scrolls up and down");
+    check(EditAction(roadSurfaceSector,true,roadPage)==28 && EditAction(curveRingSector,true,roadPage)==21 &&
+          EditAction(levelSector,true,roadPage)==6, "to road, curve ring and level are one-shot");
+    for (int sector : {roadSurfaceSector,curveRingSector,levelSector})
+        check(!Adjustable(sector,roadPage), "release tools do not scroll");
+    for (int sector=roadTools; sector<sectorCount; ++sector)
+        check(EditAction(sector,false,roadPage)==0 && !Adjustable(sector,roadPage), "empty road wedges do nothing");
+    check(openMenu() && h.page==0 && h.Update(true,4.4,0.25,true,selectSector,1)==Gesture::Page && h.page==roadPage,
+          "hub scroll turns to road tools");
+    check(h.Update(true,4.5,0.25,true,roadCentreSector)==Gesture::None &&
+          h.Update(false,4.6,0.25,true,roadCentreSector)==Gesture::Pick && h.page==roadPage, "release on road centre applies once");
+    check(openMenu() && h.page==0, "every hold opens on the first page");
+    check(h.Update(true,4.4,0.25,true,-1,-1)==Gesture::Page && h.page==roadPage &&
+          h.Update(true,4.45,0.25,true,-1,0.5)==Gesture::None && h.page==roadPage, "half a notch does not turn");
+    check(h.Update(true,4.5,0.25,true,roadWidthSector,1)==Gesture::Step && h.TakeSteps()==1, "width step on its page");
+    check(h.Update(false,4.6,0.25,true,roadWidthSector)==Gesture::Cancel, "release after a width step does not apply again");
+    check(openMenu() && h.Update(true,4.4,0.25,true,selectSector,1)==Gesture::Page &&
+          h.Hit(0,0,1,false)==-1 && h.Update(false,4.5,0.25,true,-1)==Gesture::Cancel, "release in the hub after a page turn cancels");
+    check(openMenu() && h.Update(true,4.4,0.25,true,selectSector,1)==Gesture::Page &&
+          h.Update(false,4.5,0.25,true,roadTools)==Gesture::Cancel, "an empty road wedge cancels");
+    check(openMenu() && h.Update(true,4.4,0.25,true,selectSector,1)==Gesture::Page &&
+          h.Update(true,4.5,0.25,true,legWidthSector,-2)==Gesture::Step && h.TakeSteps()==-2 &&
+          h.Update(false,4.6,0.25,true,levelSector)==Gesture::Cancel, "scrolling leg width then releasing over Level cannot level");
+    check(openMenu() && h.Update(true,4.4,0.25,true,-1,1)==Gesture::Page && h.Update(true,4.45,0.25,true,-1,1)==Gesture::Page &&
+          h.page==0 && h.Update(false,4.5,0.25,true,7)==Gesture::Pick, "turning back restores the first page");
     std::printf("fpselect: %d checks, %d failed\n", count, failures);
     return failures ? 1 : 0;
 }

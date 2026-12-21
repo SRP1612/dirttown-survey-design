@@ -1667,6 +1667,14 @@ static void TestSelectionPanel() {
     CHECK(PressBottom(r, "To ground##bttg"));   // snap to ground: the ground under the stick, read by the map
     CHECK(r.Count(MapEvent::ToGround) == 1 && Same(r.log[0].refs, {StickRef{0, 2}}) && r.log[0].ys.size() == 1 && GroundOk(r, r.log[0]));
     r.Clear();
+    // #55: To road / Road centre are offered when the main thread finds a road, greyed out (no event) when not
+    r.in.roadSnap = [](size_t, size_t, bool centre) { return mapview::MapInput::RoadSnap{!centre, centre ? "Unavailable: no road" : "R01 surface"}; };
+    r.Frame(2);
+    CHECK(PressBottom(r, "To road##btrs") && r.Count(MapEvent::SnapToRoad) == 1);
+    r.Clear();
+    PressBottom(r, "Road centre##btrc");
+    CHECK(r.Count(MapEvent::SnapToCentre) == 0);
+    r.in.roadSnap = nullptr; r.Frame(2); r.Clear();
     r.Click(1, r.Px(20, 0)); r.Frame();
     CHECK(PressIn(r, Popup(), "Delete stick##cx7"));  // one stick: no second press
     CHECK(r.Count(MapEvent::DeleteMany) == 1 && Same(r.log.back().refs, {StickRef{0, 2}}));
@@ -1707,6 +1715,19 @@ static void TestSelectionPanel() {
     r.Press(ImGuiKey_Enter);
     CHECK(r.Count(MapEvent::Radius) == 1 && r.log.back().value == "19");
     readout::standard = false;
+    // #54: a saved request past the legs' limit shows the drawn radius, and Bigger stops there
+    r.in.bend = [](size_t, size_t, mapview::MapInput::Bend* b) {
+        b->bend = true; b->R = 6.37; b->requestedR = 7; b->capR = 6.37; b->radiusSet = true; return true;
+    };
+    r.Frame(2); r.Clear();
+    PressIn(r, Named("selpanel"), "Bigger##ru");
+    CHECK(r.Count(MapEvent::Radius) == 0);
+    CHECK(PressIn(r, Named("selpanel"), "Smaller##rd") && r.Count(MapEvent::Radius) == 1 && Near(r.log.back().x, -1));
+    const ImVec2 smallerAtCap = ImGui::GetIO().MousePos;
+    r.Clear();
+    r.Click(0, {smallerAtCap.x + 12, smallerAtCap.y - 30});   // above the limit line
+    CHECK(!strcmp(GImGui->InputTextState.GetText(), "6.37"));
+    r.Press(ImGuiKey_Escape); r.Frame(2);
     // nothing selected: no panel
     r.in.selected = size_t(-1); r.Frame(2);
     CHECK(!(r.st.panelRect.z > r.st.panelRect.x));
@@ -3790,9 +3811,71 @@ static void TestProjectRoadCommands() {
     CHECK(apply(E::Redo) && p.features.size()==2);
 }
 
+// #57: an S&D pad's outline switches between drawn and hull (one undo step, refused when locked); a new point on a
+// drawn outline goes onto its nearest leg; a pad drawn with the pen keeps its outline
+static void TestProjectPadOutline() {
+    using E = MapEvent;
+    independent::Editor ed;
+    auto& p = ed.project;
+    auto& pad = p.Create(3,true);
+    pad.pts = {{0,0,1,0,1},{20,0,1,0,2},{20,10,1,0,3},{10,10,1,0,4},{10,20,1,0,5},{0,20,1,0,6}};
+    p.nextId = 7;
+    const uint32_t element = pad.elementId;
+    independent::Options opt;
+    independent::Ref selected{3,1};
+    std::string why;
+    auto apply = [&](E e) {
+        return ed.Apply(independent::Design(p),e,selected,opt,20,[](const auto&,std::string&){ return true; },why);
+    };
+    E outline{E::PadOutline}; outline.area = 3; outline.elementId = element;
+    double y;
+    CHECK(stake::PadTop(independent::Design(p).f[0],15,15,&y));                 // the hull fills the notch
+    CHECK(apply(outline) && p.features[0].drawnOutline && !stake::PadTop(independent::Design(p).f[0],15,15,&y));
+    CHECK(ed.undo.back().label && std::string(ed.undo.back().label) == "Pad outline");
+    E add{E::Add}; add.area = 3; add.x = 15; add.z = 10.5; add.y = 2;            // beside the notch's inner leg
+    CHECK(apply(add) && p.features[0].pts.size() == 7 && p.features[0].pts[3].x == 15 && p.features[0].pts[4].x == 10);
+    CHECK(apply(E{E::Undo}) && apply(E{E::Undo}) && !p.features[0].drawnOutline);
+    p.locks.insert(element);
+    CHECK(!apply(outline) && !p.features[0].drawnOutline);
+    p.locks.clear();
+    E draw{E::PlantMany}; draw.area = 4; draw.road = false;
+    draw.pts = {{40,0,1},{60,0,1},{60,20,1},{40,20,1}};
+    CHECK(apply(draw) && independent::Group(p,4) && independent::Group(p,4)->drawnOutline);
+}
+
+// #54: S&D Points radius edits step from the fitted curve and stop at the legs' limit, with no history at the limit
+static void TestProjectRadiusLimit() {
+    using E = MapEvent;
+    independent::Editor ed;
+    auto& p = ed.project;
+    p.Create(65,false).pts = {{0,0,1,1,1},{20,0,1,2,2},{20,20,1,3,3}};   // 90 degrees, 20 m legs: the limit is R 20
+    p.nextId = 4;
+    independent::Options opt;
+    independent::Ref selected{65,2};
+    std::string why;
+    align::Alignment a;
+    auto radius = [&](int dir, const char* typed = nullptr) {
+        a = independent::RoadAlignment(independent::Design(p).f.front(),0,opt);
+        opt.alignment = &a;
+        E e{E::Radius}; e.refs={selected}; e.x = dir; if (typed) e.value = typed;
+        return ed.Apply(independent::Design(p),e,selected,opt,20,[](const auto&,std::string&){ return true; },why);
+    };
+    auto r = [&]{ return p.features.front().pts[1].r; };
+    CHECK(radius(0,"50") && Near(r(),20) && ed.undo.size()==1);          // typed over the limit: stops at it
+    CHECK(!radius(1) && ed.undo.size()==1 && why.find("most") != std::string::npos);   // Bigger at the limit: nothing, no step
+    CHECK(!radius(0,"60") && ed.undo.size()==1);                          // typed over again: no change, no step
+    CHECK(radius(-1) && Near(r(),19) && ed.undo.size()==2);              // Smaller answers on the first press
+    p.features.front().pts[1].r = 30;                                     // an old save asking past the limit
+    CHECK(!radius(1) && Near(r(),30) && ed.undo.size()==2);               // not repaired by a step up
+    CHECK(radius(-1) && Near(r(),19));                                    // down from the drawn 20, not from 30
+    CHECK(radius(0,"12") && Near(r(),12));                                // inside the limit: as typed
+}
+
 static void TestProjectPaths() {
     using E = MapEvent;
     TestProjectRoadCommands();
+    TestProjectRadiusLimit();
+    TestProjectPadOutline();
     {
         Rig r; r.in.independent=true; r.st.edit=true; r.Left();
         r.Click(1,r.Px(30,0)); r.Frame(2);

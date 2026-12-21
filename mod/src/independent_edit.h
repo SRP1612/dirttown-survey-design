@@ -361,6 +361,12 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         auto* f = Group(p, area);
         if (!f || f->elementId != e.elementId) return fail("Element selection changed");
         f->name = design_names::Clean(e.name);
+    } else if (e.kind == Event::PadOutline) {                  // #57: drawn outline <-> the game's convex hull
+        auto* f = Group(p, area);
+        if (!f || f->elementId != e.elementId) return fail("Element selection changed");
+        if (!f->pad || f->shapedPad) return fail("Select an ordinary pad");
+        if (p.locks.contains(f->elementId)) return fail("Unlock this pad first");
+        f->drawnOutline = !f->drawnOutline;
     } else if (e.kind == Event::BakeBank) {
         if (!opt.road) return fail("Select a road to bake");
         const int a = FirstFreeSlot(p);
@@ -377,6 +383,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         auto f = Group(p, area);
         if (!f) {
             f = &p.Create(area, !e.road);
+            f->drawnOutline = !e.road && e.kind == Event::PlantMany;   // #57: a pad drawn on the map keeps its outline
         } else if (f->shapedPad) return fail(baked);
         else if (e.kind == Event::PlantMany && f->pad == e.road) return fail("Element already in use");
         const size_t existing = f->pts.size();
@@ -387,6 +394,13 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         auto add = [&](double x, double z, double y) {
             stake::P q{x,z,y,0,p.nextId++};
             selected = {area,q.id};
+            if (f->pad && f->drawnOutline && f->pts.size() >= 3) {    // #57: onto the nearest leg of the drawn outline
+                stake::Feature ring = *f; ring.closed = true;
+                if (const auto at = InsertAt(ring, x, z, true)) {
+                    f->pts.insert(f->pts.begin() + std::ptrdiff_t(*at), q);    // at = n: between the last and the first
+                    return true;
+                }
+            }
             if (!f->pad && (explicitInsert || e.kind == Event::Add)) {
                 if (const auto at = InsertAt(*f, x, z, explicitInsert)) {
                     InsertPoint(p,*f,*at,q);
@@ -443,10 +457,27 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
             case Event::ToGround:
                 if (i>=e.ys.size() || !std::isfinite(e.ys[i])) return fail("Missing ground elevation");
                 q.y=e.ys[i]; break;
-            case Event::Radius:
-                if (e.x) q.r=std::clamp((q.r>0?q.r:opt.radius)+e.x,3.,200.);
-                else if (!mapview::ParseRange(e.value.c_str(),q.r,3,200)) return fail("Invalid radius");
+            case Event::Radius: {
+                // Step from the fitted curve and stop at the legs' limit (align::LimitRadius)
+                const align::Bend* b = nullptr;
+                if (opt.alignment && opt.alignment->area == f->area)
+                    for (const auto& c : opt.alignment->bends) if (c.id == q.id) { b = &c; break; }
+                const double now = b ? align::CurrentRadius(*b) : (q.r>0?q.r:opt.radius);
+                double to;
+                if (e.x) to=std::clamp(now+e.x,align::kMinEditR,align::kMaxEditR);
+                else if (!mapview::ParseRange(e.value.c_str(),to,align::kMinEditR,align::kMaxEditR)) return fail("Invalid radius");
+                if (b) switch (align::LimitRadius(*b,e.x>0?1:e.x<0?-1:0,to)) {
+                case align::RadiusEdit::NoFit: return fail(b->note.empty() ? "No room for a curve here" : b->note.c_str());
+                case align::RadiusEdit::Limit: {
+                    char w[80]; snprintf(w,sizeof w,"%.1f %s is the most its legs allow",readout::Length(b->capR),readout::Unit());
+                    return fail(w);
+                }
+                case align::RadiusEdit::Change: break;
+                }
+                if (q.r>0 && std::fabs(q.r-to)<1e-6) return fail("No change.");
+                q.r=to;
                 break;
+            }
             case Event::Bank: {
                 // Zero is a manual override. A further step down clears it.
                 if (e.x < 0 && q.b >= 0 && q.b <= 1e-9) {
@@ -506,7 +537,7 @@ inline bool LocksPreserved(const Project& before, const Project& after) {
         auto it = std::find_if(after.features.begin(),after.features.end(),
                                [&](const auto& g){ return g.elementId == f.elementId; });
         if (it == after.features.end() || it->area != f.area || it->closed != f.closed ||
-            it->name != f.name || it->tri != f.tri || it->pad != f.pad ||
+            it->name != f.name || it->tri != f.tri || it->pad != f.pad || it->drawnOutline != f.drawnOutline ||
             !std::equal(f.pts.begin(),f.pts.end(),it->pts.begin(),it->pts.end(),
                         [&](const auto& a,const auto& b){ return coords(a)==coords(b); })) return false;
         areas.insert(f.area);
@@ -533,6 +564,7 @@ inline const char* EditLabel(const Event& e, const Project& before) {
             return before.locks.contains(f.elementId) ? "Unlock element" : "Lock element";
         return "Element lock";
     case Event::NameColour: return "Rename element";
+    case Event::PadOutline: return "Pad outline";
     case Event::Move: return "Move point";
     case Event::MoveMany: return "Move points";
     case Event::MoveAll: return "Move all elements";
@@ -542,7 +574,7 @@ inline const char* EditLabel(const Event& e, const Project& before) {
     case Event::PlantMany: return e.road ? "Draw road" : "Draw pad";
     case Event::Delete: return "Delete point";
     case Event::DeleteMany: return "Delete points";
-    case Event::SetHeight: return "Set height";
+    case Event::SetHeight: return e.value == "road" ? "To road surface" : "Set height";
     case Event::Heights: return "Offset heights";
     case Event::Level: return "Level points";
     case Event::ToGround: return "Set to ground";

@@ -288,6 +288,7 @@ Hold **R** or the mouse button below to open the wheel. Check the point ID befor
 
 - **Select or cancel.** Release in the centre to select the target. After you visit a wedge the centre changes to **Cancel**. Return there and release to skip the action.
 - **Adjust as you scroll.** Hover over **Height**, **Radius**, **Bank** or **Grade break**. Scroll up to increase or down to decrease. Each notch takes effect immediately. Release to close and use **Ctrl+Z** to undo an edit. Grade break uses 0.5 m steps. Decrease past zero for Auto.
+- **Road tools.** With the cursor in the centre, scroll to turn to the **Road tools** page and scroll again to return. Turning the page never edits. Hover over **Road width** and scroll to change the whole road's width in 0.5 m steps. This replaces any leg widths, as **Whole road width** does on the map. **Leg width** scrolls the width of the leg ahead of the target (behind it at a road's last point). Release over **Road centre**, **Road edge**, **To road** or **Curve ring** to snap the target. A gold ring and the hint show the destination first. **Road edge** takes a pad point or an open road end. **To road** keeps the position and takes the height of the road under it. **Level** sets every point of the target's element to its height.
 - **Release to act.** **To ground** sets the target to the current ground beneath it. The hint shows the ground height and the change. **Delete** removes the target. **Move** keeps the height. Check the preview links before releasing over **Move**.
 
 ![Move previews a 13.02 m change to R01 point 2. Compare the grey and gold links below the wheel before releasing.](images/radial_menu.jpg)
@@ -538,6 +539,7 @@ Select a road point in Edit and use the bottom toolbar.
 - **Connect** joins two road ends. The first road keeps its name and code. Pick opposite ends of the same road to close a loop. Pick a branch end and an interior point on another road to create a T fork with road curves enabled.
 - **Unlink** detaches a fork or pad join first. On an ordinary road it separates the selected point and leaves the remaining stretches as separate roads. To cut just one leg, right-click it and choose **Break link here**. **Ctrl+Z** undoes one operation.
 - **Ramp** grades the road between its ends. Use **Ctrl+Shift+click** twice to mark a shorter range. For a specific slope, select consecutive points on an open road and use **Apply grade**.
+- **To road** keeps the selected point's position and takes the height of the visible road under it, including its grade and bank at that offset. It works only inside the road's width, not on its side slopes. Where roads overlap, the tooltip names the road that owns the spot. **Road centre** moves the point onto the nearest visible road's centreline at its height there.
 - **Snap curve** and **Snap edge** copy a position and elevation from another visible road. Use **Properties** for [whole-road and leg widths](#set-road-and-leg-widths). S&D stores custom widths in project format 6 and backs up older named projects when upgrading.
 
 **How many roads and pads?** S&D has no fixed gameplay limit on the number of elements. The list shows eight at a time and reuses swatches. The game's eight-colour and 256-stake limits apply when you [bake to game stakes](#plant-a-project-pad-as-game-stakes). Large projects can slow the map and use more memory for Undo.
@@ -585,12 +587,13 @@ Open **Edit > Draw**. Choose **New road** for a line of connected points or **Ne
 - A pad's edge is the **convex hull** of its sticks: the outermost ones make the outline, and a notch is filled in.
 - A stick **inside** the outline lifts or drops the middle, so you can build a **peak** or a **dip**.
 - Give the corners different heights to make a **sloped pad**. Then cut it down a layer at a time, watching **HERE** as you go.
+- In **S&D points**, a pad can follow its **drawn outline** instead. Its points, in the order drawn, make the edge, so a notch beside a road stays open. Pads drawn on the map start this way. Older pads keep the hull until you click **Outline** in Properties. A drawn outline has no points inside. Switch back to the hull for a peak or a dip. If the outline crosses itself, the pad uses the hull and Properties says why. **Game stakes** always use the hull: baking a notched pad fills the notch, and the bake preview warns you.
 
 The mod's own height figure inside a pad is an estimate that matches flat and evenly sloped pads. On an irregular pad, the game's surface may differ (see **GAME / MOD** above).
 
 #### Long triangles (`pad max edge m`)
 
-**S&D points** uses the same edge limit for ordinary pads. An interior point makes the triangle lines visible on the map and world overlay. Baked road strips keep their original faces. If trimming removes faces from a pad with a road transition, increase **Pad max edge** or set it to **0** to restore the whole pad and resume the transition.
+**S&D points** uses the same edge limit for ordinary pads. When the limit is shorter than every triangle, nothing is trimmed and Properties shows the smallest limit that would trim. An interior point makes the triangle lines visible on the map and world overlay. Baked road strips keep their original faces. If trimming removes faces from a pad with a road transition, increase **Pad max edge** or set it to **0** to restore the whole pad and resume the transition.
 
 The game joins **every** stick of a pad colour. A row of sticks along a road plus a few sticks up a hill gives long,
 thin faces fanning from the far sticks, and a long chord across the inside of a curved row: a "pyramid".

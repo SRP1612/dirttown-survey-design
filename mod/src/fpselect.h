@@ -72,16 +72,33 @@ inline int Sector(double dx, double dy, int count = sectorCount, double radius =
     if (a < 0) a += 4 * quarterTurn;
     return int(a / ang) % count;
 }
-inline bool Adjustable(int sector) { return sector >= 0 && sector < 4; }
+// #56: a second page of road tools in the same hold. Scrolling with the cursor in the hub turns the page; it never
+// edits. Page 1: Road width and Leg width (scroll); Road centre, Road edge, To road, Curve ring and Level (release);
+// the last wedge is empty.
+constexpr int pageCount = 2, roadPage = 1;
+constexpr int roadWidthSector = 0, roadCentreSector = 1, roadEdgeSector = 2, legWidthSector = 3,
+              roadSurfaceSector = 4, curveRingSector = 5, levelSector = 6, roadTools = 7;
+inline bool Adjustable(int sector, int page = 0) {
+    return page == roadPage ? sector == roadWidthSector || sector == legWidthSector : sector >= 0 && sector < 4;
+}
 // EditKeys action numbers: Height (1/2), Radius (3/9), Bank (4/10), Grade break (11/12),
-// Place point (13), Move here (5), To ground (27), Delete (8).
-inline int EditAction(int sector, bool decrease) {
+// Place point (13), Move here (5), To ground (27), Delete (8). Road tools: road width (30/31),
+// road centre (29), road edge (22), leg width (32/33), to road surface (28), curve ring (21),
+// level the element (6). 0: no action (an empty wedge).
+inline int EditAction(int sector, bool decrease, int page = 0) {
+    if (sector < 0 || sector >= selectSector) return 0;
+    if (page == roadPage) {
+        constexpr int road[] = {30,29,22,32,28,21,6};
+        if (sector >= roadTools) return 0;
+        if (decrease && sector == roadWidthSector) return 31;
+        if (decrease && sector == legWidthSector) return 33;
+        return road[sector];
+    }
     constexpr int up[] = {1,3,4,11,13,5,27,8};
     constexpr int down[] = {2,9,10,12};
-    if (sector < 0 || sector >= selectSector) return 0;
     return decrease && Adjustable(sector) ? down[sector] : up[sector];
 }
-enum class Gesture { None, Tap, Open, Step, Pick, Cancel };
+enum class Gesture { None, Tap, Open, Step, Pick, Cancel, Page };
 struct Hold {
     bool down = false, open = false, scrolled = false, dismissed = false, leftCentre = false;
     int Hit(double x, double y, double scale, bool picker) {
@@ -93,6 +110,8 @@ struct Hold {
     double started = 0;
     int wheelSector = -1;
     double wheelRemainder = 0;
+    int page = 0;                                   // every hold opens on the first page
+    double pageRemainder = 0;
     Gesture Update(bool held, double now, double threshold, bool enabled = true, int sector = -1, double wheel = 0) {
         if (dismissed) { dismissed = held; return Gesture::None; }
         if (!enabled || !std::isfinite(now)) {
@@ -103,14 +122,23 @@ struct Hold {
         threshold = std::isfinite(threshold) ? std::max(0.0, threshold) : 0.25;
         if (held && !down) {
             down = true; open = scrolled = leftCentre = false; started = now;
-            wheelSector = -1; wheelRemainder = 0;
+            wheelSector = -1; wheelRemainder = 0; page = 0; pageRemainder = 0;
         }
         if (down && held && !open && now - started >= threshold) { open = true; return Gesture::Open; }
         if (open) {
-            if (sector != wheelSector) { wheelSector = sector; wheelRemainder = 0; }
-            if (std::isfinite(wheel) && wheel != 0) {
+            if (sector != wheelSector) { wheelSector = sector; wheelRemainder = 0; pageRemainder = 0; }
+            const bool hub = sector < 0 || sector == selectSector;
+            if (held && hub && std::isfinite(wheel) && wheel != 0) {   // a page turn: not an edit, release still free
+                pageRemainder += wheel;
+                if (std::abs(pageRemainder) >= 1) {
+                    pageRemainder = 0;
+                    page = (page + 1) % pageCount;
+                    leftCentre = true;                       // the hub then cancels, as after any other look round
+                    return Gesture::Page;
+                }
+            } else if (std::isfinite(wheel) && wheel != 0) {
                 scrolled = true;
-                if (held && Adjustable(sector)) {
+                if (held && Adjustable(sector, page)) {
                     wheelRemainder += wheel;
                     if (std::abs(wheelRemainder) >= 1) return Gesture::Step;
                 }
@@ -118,7 +146,8 @@ struct Hold {
         }
         if (down && !held) {
             const bool wasOpen = open; down = open = false;
-            if (wasOpen) return !scrolled && sector >= 0 && !Adjustable(sector) ? Gesture::Pick : Gesture::Cancel;
+            if (wasOpen) return !scrolled && sector >= 0 && !Adjustable(sector, page) &&
+                                (sector == selectSector || EditAction(sector, false, page)) ? Gesture::Pick : Gesture::Cancel;
             return now - started < threshold ? Gesture::Tap : Gesture::Cancel;
         }
         return Gesture::None;
