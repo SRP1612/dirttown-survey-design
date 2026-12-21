@@ -1,164 +1,220 @@
-# S&D points in multiplayer: release plan
+# S&D points in multiplayer release plan
 
-Agreed in outline on 2026-12-21. This is the plan for the next large release. The
-[roadmap](ROADMAP.md) keeps a one-paragraph summary and points here. Record decisions and stage
-results in this file as they happen.
+Agreed in outline on 2026-12-21. Record decisions, supported configurations and stage results
+here. The [roadmap](ROADMAP.md) summarizes the release scope.
 
-## Goal
+## Goal and release scope
 
-S&D points becomes the main way to design, in solo and multiplayer.
+In 1.1, S&D points is the primary design workflow for multiplayer. The host edits the
+project, guests browse a read-only copy and pick their own focus, and the crew compares
+quantities from the same design and original ground. The project can hold more than eight
+elements. Baking exports selected elements to Dirt Town's eight stake colours for Hold Grade.
 
-- **Everyone sees the plan.** Each player browses the host's design and picks their own focus.
-- **Everyone grades their own area.** Each driver tracks their own road or pad with S&D contour
-  tracking, without affecting anyone else.
-- **Everyone counts the same work.** Every player's quantities come from the same original ground,
-  design revision and volume settings, and players can confirm that they match.
-- **More than 8 elements.** S&D stays separate from the game's 8 stake colours. Baking to game stakes
-  is an export, used as needed, never the place the design lives.
-- **Mixed groups keep working.** A player without S&D grades baked colours with Dirt Town's Hold Grade.
+| Decision | Plan |
+|---|---|
+| 1.1.0.0 | Host editing, bake picker, work ledger and read-only guest review with comparable ORIGINAL quantities. Minor release on GitHub and Nexus. S&D contour tracking remains solo in 1.1. |
+| Guest review fallback | If the bundle misses its gate, explicitly re-scope 1.1 to host design and baked stakes. Update the release notes and test the crew workflow for that scope. |
+| Multiplayer tracking | Separate release decision, with 1.2 as the earliest target. Host and guest control share the same gate. |
+| Sharing | Use files for 1.1. Evaluate automatic sharing separately. |
+| Players | Support up to four players in verified configurations. Treat up to eight with player-count mods as exploratory. |
+| Default design source | Reserve changing the product default and deciding the future of Game stakes editing for 2.0. |
 
 ## Starting point
 
-- `SoloSession()` (`mod/src/survey_design.cpp`) refuses any session, host included. This was a scoping
-  choice in `c18d9ac`, not a known technical limit.
-- **No way for the mod to send data to other players.** The loader reports only whether a session
-  exists and the local player number (`mod/vendor/sdk/modloader.h`, `Session`). The game sends stake
-  edits itself. Group owners (`mpowner.h`) hooks the host's frame dispatcher for stake edits (kind 0x22)
-  and has no message of its own, so its rules travel as a copied file.
-- **Original ground is per PC.** Each PC captures `<site>_original_ground.dteg` the first time the mod
-  sees a site. A guest who joins after digging has started captures a different "original", so their
-  ORIGINAL quantities differ from the host's.
-- **Save linking is solo tested only.** The project follows Dirt Town's log for save writes, with drafts
-  in `pending/`. A guest has no local save.
-- **Blade authority is unknown.** It isn't known which PC simulates a guest's machine.
+- [Survey and Design](../mod/src/survey_design.cpp) uses solo checks for project editing,
+  save attachment, source changes and tracking. Save linking follows the game log and uses
+  drafts in `pending/`. The host owns the save.
+- The [loader SDK](../mod/vendor/sdk/modloader.h) documents `Session` and `Simulator`.
+  A seated driver's PC is documented as the machine simulator. The
+  [standalone runtime](../mod/standalone/runtime.cpp) implements `Session` and leaves
+  `Simulator` unset. Verify behavior in game for each supported edition.
+- The SDK also documents file matching for official-format mods. Mixed installs are a
+  compatibility question to test, including whether a guest without S&D can use baked stakes.
+  The game distributes its own stake edits. S&D has no project transport today.
+- Original ground is captured per PC. A late guest can capture ground after digging starts,
+  and the existing ORIGINAL calculation can fall back to live ground in gaps.
 
-## Decisions
+## Stage 0 · Baseline release and first multiplayer session
 
-| Decision | Proposal | Status |
-|---|---|---|
-| Version | 1.1.0.0 (minor: GitHub and Nexus, full regression, multiplayer and upgrade review). Keep 2.0.0.0 for making S&D the default and Game stakes editing legacy. | Open |
-| Ship pending work first | Release 1.0.0.2 before stage 1 | Proposed |
-| Sharing method | Share file first. Network message only if the research spike succeeds. | Agreed |
-| Guest tracking | In 1.1 if stage 3 passes with testers in time, otherwise 1.2 with tracking still solo in 1.1 | Open |
-| Players | Support Dirt Town's official 4. Test up to 8 for player-count mods. | Agreed |
+Main carries the stakes and S&D copy (#45), radial To ground and the #54–57 fixes. Review
+the actual candidate changes against the [release handbook](RELEASING.md) before confirming
+the proposed 1.0.0.2 hotfix number. Use the patch channel if the scope calls for changed-workflow
+testing.
 
-## Stage 0: ship what is waiting (1.0.0.2)
+- [ ] Publish the interim candidate through the normal release process.
+- [ ] Record MAN-COPY-1, MAN-CONFLICT-1, MAN-PAUSE-1 and MAN-3 from
+  [post-release checks](POST_RELEASE_1.0.md), and MAN-PAD-COPY-1 from [testing](TESTING.md).
+  Resolve failures that affect the next stage before using those workflows as a baseline.
+- [ ] Run an early two-player check on a disposable site. Record the game build, editions,
+  loader version and install combination. Check session role with a host alone and with a
+  guest joined. Try the mixed-install configurations we intend to support. Confirm whether
+  a guest receives a baked colour and can grade it with native Hold Grade. An existing
+  solo bake can supply the test colour before the host bake picker exists.
+- [ ] In the same session, use readouts to record local player and simulator before and
+  after a seat handoff. Record unsupported or unavailable APIs and their editions.
+  Use these results to identify supported install combinations and guide Stage 4.
 
-Main carries the stakes and S&D copy (#45), radial To ground and the #54-57 fixes, untested in game.
+The interim release and baseline checks are complete when their results are recorded.
+Use the two-player findings before committing to the bake picker and tracking scope.
 
-- [ ] Release 1.0.0.2 through the normal [release process](RELEASING.md).
-- [ ] Finish the 1.0 checks this plan depends on ([POST_RELEASE_1.0.md](POST_RELEASE_1.0.md)):
-  MAN-COPY-1 and MAN-CONFLICT-1 (save linking), MAN-PAUSE-1 (tracking stops on pause), MAN-3
-  (host and guest permissions).
+## Stage 1 · Host design, baking and the work ledger
 
-**Done when** 1.0.0.2 is published and those four checks have recorded results.
+### Permissions and save linking
 
-## Stage 1: the host designs (testable alone)
+Audit every solo check, including source restoration and tracking cancellation. Apply
+permissions at the operation entry points and recheck them before queued writes or edits.
 
-1. **Split the session check.** Replace `SoloSession()` with "can design" (solo or host) and "solo only"
-   (guest tracking, until stage 3). Audit each caller.
-2. **Host save linking.** Test first save, autosave, Save As and reload while hosting. Confirm first that
-   hosting with nobody joined counts as a session, so this can be tested alone.
-3. **Guest safety.** A guest never writes, moves or overwrites a project, source choice or draft.
-4. **Bake picker.** One dialog replaces Properties > Bake to game stakes and File > Import > S&D points
-   to game stakes:
-   - Every S&D element, with search and a road/pad filter. Tick the ones to bake.
-   - The 8 game colours and what each holds: empty, N stakes, locked, or a bake of element X at revision N.
-   - Assign each ticked element a colour before **Confirm**. Refuse more than 8. Ask before replacing a
-     colour with stakes, naming the colour and count.
-   - Name spacing conflicts (0.5 m) and elements over 256 stakes before planting anything.
-   - One Ctrl+Z undoes the whole bake. Works for the host during a session.
-5. **Work ledger.** A list the host keeps of what has gone out to stakes and what is finished, so a crew
-   can work through more than 8 elements with game stakes alone:
-   - Each element shows **Not baked**, **Baked** (colour, design revision, date), **Out of date** (edited
-     since baking), **Complete** (COMPLETE % at the tolerance used, date) or **Cleared** (colour freed,
-     record kept).
-   - Workflow: bake up to 8, crews grade with Hold Grade, the host measures and marks complete, clears the
-     colour, then bakes the next element into it.
-   - Warn before clearing a colour whose element is not marked complete.
-   - Saved with the project and written to `share\` with a readable copy (for example Markdown or CSV)
-     to post for the group.
-   - This is also the fallback if stage 2 or 3 fails. It needs no sharing beyond the game's own stakes.
-6. **Host tracking (optional).** Check readouts on the host's own machine during a session. Allow blade
-   control only if it behaves exactly as in solo.
+| Operation | Solo | Host | Guest | Unknown session state |
+|---|---|---|---|---|
+| Edit or write an S&D project or draft | Confirmed save or draft identity | Confirmed save or draft identity | Read-only | Block |
+| Change design source | Local choice | Local choice | Session-local view only | Block source changes |
+| Edit native stakes through S&D | Existing edit and lock checks | Existing edit and lock checks | Block | Block |
+| Open a Host design bundle | Read-only for preview or testing | Read-only for preview | Read-only | Inspection only, with live session match unverified |
+| Control a blade with S&D in 1.1 | Existing solo checks | Off | Off | Off |
 
-**Done when** the host can design, bake, keep the ledger and reload in a session, with all solo tests
-passing and guests unchanged.
+Test first save, autosave, Save As into an occupied slot and reload while hosting. Enter
+and leave a session with a draft open, then disconnect or change sites during a queued
+write. The old write must stay tied to its original save or draft. Verify the guest's own
+project, saved source choice and drafts are untouched after joining, importing and leaving.
 
-## Stage 2: everyone sees the plan and counts the same work (mostly testable alone)
+### Bake picker
 
-1. **Share bundle.** The host writes one bundle to `share\` whenever the project is saved:
-   - The design revision, with stable element IDs, widths, banks, joins and fitting settings.
-   - The host's original ground (`.dteg`) or a hash and a way to fetch it.
-   - The volume settings that change quantities: road half width, slope reach, cut and fill slopes,
-     survey spacing and tolerance.
-   - The site key and terrain hash, so a bundle for another site or map version is refused.
-   - The work ledger.
-2. **Guest view.** A guest copies the bundle into `import\` and gets a read-only **Host design** source:
-   map, overlay, slip, volumes and profile, with their own selection. Missing, mismatched or old bundles
-   say so plainly. A guest's own solo projects are never touched.
-3. **Common reference for quantities.**
-   - Guests measure ORIGINAL quantities against the host's original ground from the bundle, never their own.
-   - The slip and Ctrl+B show a short **check code** built from the design revision, original ground and
-     volume settings. If two players' codes match, their ORIGINAL quantities match.
-   - REMAINING and COMPLETE use current ground, which the game shares. Measure how closely host and guest
-     agree on the same ground and set the tolerance for "matching" from that result.
-   - With a network message (spike below), compare codes automatically and warn on a mismatch.
-4. **Test alone first.** Load a copied bundle in solo play with the guest view forced on. Confirm matching
-   check codes and identical ORIGINAL quantities between the two views. Then confirm once with a real guest.
+Use the same picker from Properties and File > Import. Start with one eligible element
+and one explicit colour assignment. List roads and pads with a search and filter. Show
+why an unavailable element cannot be baked, including linked transitions the native
+format cannot represent. Compare the exported surface with native Hold Grade as part of
+the first bake test.
 
-**Done when** a real guest sees the host's design, both show the same check code and ORIGINAL
-quantities, and REMAINING agrees within the measured tolerance.
+Once the single-element path passes, allow up to eight elements in a batch, with a unique
+colour for each. Show locked colours, stake counts and known element and revision assignments.
+Confirm replacements by colour and count. Validate the full proposed layout for 0.5 m
+spacing conflicts and the 256-stake limit per colour before editing. Recheck the current
+layout, locks and edit permissions on confirmation.
 
-## Stage 3: everyone grades their own area (needs testers)
+Native edits run across frames and can partially succeed. Stop and report the actual
+changes if permissions, site identity or the native layout change during the bake, or if
+the game refuses an edit. Keep one Ctrl+Z step for the changes actually applied. Undo
+must preserve intervening native edits and report anything it cannot safely restore.
+Test a stale preview, a partial batch and a native edit before Undo.
 
-1. **Blade authority.** With readouts only, find which PC simulates a guest's machine and where its
-   controls can be set. Keep automatic control off while authority or session state is uncertain.
-2. **Per-driver selection.** Each driver picks a road, pad or approach from a joined pad and sees their
-   own target code, vehicle and tracking status.
-3. **Per-driver tracking.** Requires an explicit start from the current driver. Releases on manual input,
-   game Hold Grade, seat change, lost authority, disconnect or an out-of-date design. Never resumes on its
-   own. If the host's design changes, affected drivers review it and start again.
-4. **Playtests**, with 2 players, then 4:
-   - [ ] Host and guest follow different approaches into one pad. Compare targets on both sides of each
-     transition. Swap targets, stop one driver and confirm the other continues.
-   - [ ] Two drivers on the same road, then a stock dozer and a modded dozer. Switch seats and confirm
-     tracking stays off for the incoming driver.
-   - [ ] Late join, disconnect, a missing or mismatched bundle and a host revision change. No old target
-     can move a blade.
-   - [ ] A player without S&D grades a baked colour with Hold Grade while others track S&D elements.
+### Work ledger
 
-**Done when** every playtest above passes with recorded evidence, or the owner moves guest tracking to 1.2.
+Record colour assignment, bake freshness and completion separately. Record the element
+ID, baked revision, colour, date and outcome, including partial bakes. Reflect Undo and
+changes made through the native tool so a reused colour does not appear to hold the old
+export. A completion record includes the measured revision, COMPLETE percentage,
+tolerance, coverage and date. Keep the history when the colour is freed or the design is
+revised, and flag completion recorded against an older revision.
 
-## Research spike: the game's network code
+The crew workflow is to bake, grade with Hold Grade, measure, mark complete and free the
+colour for the next element. Warn when clearing a colour whose baked revision has no
+completion record. Keep the ledger with the project and write a readable copy to
+`share/` for the crew.
 
-Runs alongside stages 1 and 2. Static analysis first, as in
-[the ownership research](research/multiplayer_ownership_2026-12-13.md). Record results in
-`dev/research/network_<date>.md`.
+**Stage gate.** The host can design, bake, recover from an interrupted bake, keep the ledger
+and reload while hosting. Guest data isolation and solo regression cases pass.
 
-- Map the frame dispatcher on build `8bc760ee0dcf`: frame kinds, sizes, ordering and reliability, and
-  what happens to an unknown kind on a peer without S&D.
-- Find whether the mod can send its own frame (a new kind, or a field inside an existing one) and
-  receive it on every peer, with a handshake so nothing is sent to a player without S&D.
-- Find which PC simulates a guest's machine (feeds stage 3, step 1).
-- Find how terrain changes reach guests and how exactly guest heights match the host's (feeds stage 2,
-  step 3).
-- Every address is checked against the build's bytes first, as `mpowner.h` does. Any mismatch turns the
-  feature off and leaves the share file working.
+## Stage 2 · Guest review and quantities
 
-**Outcome:** a go or no-go for a network message. Go means sharing, check code comparison and late join
-can become automatic after 1.1. No-go keeps the share file and the work ledger.
+### Share bundle
 
-## Stage 4: release
+Publish a versioned snapshot to `share/` after a successful project save and after all
+bundle inputs are ready. Publish the complete snapshot in one step so readers see a
+complete old or new bundle. Include:
 
-- [ ] Guide: rewrite design source, multiplayer and quantities sections. README quick start.
-- [ ] Changelog, upgrade notes, known issues and experimental labels for untested behaviour.
-- [ ] Nexus page, gallery and Discord draft per [RELEASING.md](RELEASING.md) for the chosen version.
-- [ ] Full regression, upgrade from the last Nexus version, multiplayer and large-site performance review.
+- A project or job ID, site key, stable map or recipe identity and version fingerprint.
+  Two jobs on the same terrain must remain distinguishable.
+- A design revision and its content, including stable element IDs, widths, banks, joins
+  and fitting settings.
+- The host's original-ground `.dteg` and its identity and coverage information.
+- The calculation version and effective settings, including grid spacing, road half
+  width, slope reach, cut and fill slopes, tolerance and density where tonnes are shown.
+- The work ledger captured with the same snapshot.
 
-## Later: Game stakes editing
+A guest copies the snapshot into `import/` and opens **Host design** in read-only mode
+for map, overlay, slip, volumes and profile. Each guest picks their own focus. Show the
+job and loaded revision. Validate a new copy before replacing the current view. Report
+missing, damaged, incompatible and wrong-site bundles. Flag an older revision when a
+newer one is known, and show when the host's latest revision is unverified.
 
-After stages 1 to 3 have been played, decide whether to keep both modes or to move mod editing of game
-stakes behind a legacy setting, copy old saves' stake layouts into S&D once automatically, and later remove
-the stake editing code. Game stakes stay visible and readable either way, because Dirt Town's Grade Sticks
-tool keeps planting them.
+### Quantity comparisons
+
+- Shared ORIGINAL uses only the bundled baseline. Show baseline gaps as missing coverage.
+  Do not fill gaps with local original ground or current ground.
+- Show a short input check code on the slip and Ctrl+B. Derive it from the design
+  content, baseline, effective calculation settings and calculation version. Use it to
+  compare inputs, then compare the reported totals and coverage separately.
+- REMAINING and COMPLETE use current ground. Compare host and guest cut, fill,
+  completion percentage and coverage on the same revision after grading stops and both
+  clients have settled. Record differences during active grading separately. Set the
+  settled-ground comparison thresholds from the evidence and report coverage differences.
+
+First test a copied bundle in a forced guest view in solo. Include wrong jobs on the
+same terrain, a changed map recipe, incomplete baseline, interrupted copy and stale
+revision. Then repeat the quantity comparison with a real guest, including a late join
+after grading starts.
+
+**Stage gate.** Host and guest see the same design and input code, report matching
+ORIGINAL totals and coverage, and agree on settled REMAINING and COMPLETE within the
+recorded thresholds.
+
+## Stage 3 · Release 1.1
+
+- [ ] Run one end-to-end session on a disposable site. The host saves and publishes the
+  design. A real guest opens it and compares ORIGINAL. The crew grades a baked colour
+  with Hold Grade. The host measures, marks complete, frees the colour and reloads.
+  For a host-and-stakes release, run the same workflow through native stakes and the
+  readable ledger, and record the revised scope.
+- [ ] Verify the supported packaged editions and install combinations, including the
+  four-player configuration. Record game and loader builds, edition, role and evidence.
+  List mixed-install support only where the join and Hold Grade checks pass.
+- [ ] Complete the minor-release regression, vehicle checks, upgrade from the last Nexus
+  version and large-site performance review, including large bundle saves and loads.
+- [ ] Update the design-source, multiplayer and quantities guide, README quick start,
+  changelog, upgrade notes and known issues. Prepare Nexus media and the Discord draft
+  through [the release process](RELEASING.md).
+
+## Stage 4 · Multiplayer tracking release gate
+
+1. **Authority and guidance.** Start with readouts only. Verify the SDK's simulator
+   contract for each edition and vehicle path, including handoff, and require a confirmed
+   current driver and matching simulator at the point of applying control. Missing
+   authority, site or session information keeps control off. Each driver picks their
+   own road, pad or approach and sees the target code, loaded revision, vehicle and
+   tracking status.
+2. **Revision freshness.** A copied file gives a driver a snapshot. With live edits,
+   establish the active revision for each armed driver and disarm on a revision change
+   or loss of revision confirmation. A frozen crew revision is a separate option that
+   needs explicit acceptance criteria for locking, changing revisions and disarming
+   drivers before a change. Resolve this before enabling multiplayer control.
+3. **Start and release.** The current driver starts explicitly. Manual input, native
+   Hold Grade, pause, seat or site change, lost authority, disconnect, and stale or
+   unverified revision release control. Resuming, reconnecting or loading a new bundle
+   requires a fresh start.
+4. **Playtests, two players then four.**
+   - [ ] Follow different approaches into one pad, compare targets across transitions,
+     swap targets and confirm stopping one driver leaves the other tracking.
+   - [ ] Follow the same road, then repeat with a stock and a supported modded dozer.
+     Exercise manual release, pause, native Hold Grade and seat handoffs. Capture blade
+     command evidence before, during and after release.
+   - [ ] Late join, disconnect, lose authority, replace or remove a bundle and change
+     the active revision. Confirm neither host nor guest can drive a blade with an old
+     target and tracking never resumes automatically.
+   - [ ] In a verified mixed-install configuration, a player without S&D grades a baked
+     colour with Hold Grade alongside S&D drivers.
+
+**Release gate.** Approve multiplayer blade control once the authority, freshness and
+release cases pass with evidence on each supported edition and vehicle path. Record the
+supported configurations with the release.
+
+## Later · Automatic sharing and Game stakes editing
+
+Keep automatic sharing outside the 1.1 gate. Evaluate a supported loader or game
+transport for bundle updates, late joins and revision confirmation. Record findings in
+`dev/research/network_<date>.md`, including compatibility with peers that lack S&D.
+Retain the file workflow for groups that use manual sharing.
+
+After crews have used both workflows, decide whether to keep Game stakes editing in the
+default UI or move it behind a legacy setting in 2.0. Test migration and recovery of
+existing layouts before changing defaults. Game stakes stay visible and readable for
+Dirt Town's Grade Sticks and Hold Grade tools.

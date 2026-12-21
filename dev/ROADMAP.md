@@ -12,11 +12,11 @@ The **whole loop in game**: survey, design, stake, grade, check, with no outside
 
 ## Next release: S&D points in multiplayer
 
-Planned on 2026-12-21. See [the release plan](MULTIPLAYER_PLAN.md) for stages, decisions and checks.
-Everyone sees the host's design, grades their own road or pad and counts the same quantities. S&D stays
-separate from the game's 8 colours, with baking to game stakes as an as-needed export, a bake picker and
-a work ledger of what has been baked and completed. A research spike on the game's network code runs
-alongside.
+Planned on 2026-12-21. In 1.1 the host edits in S&D points, guests review a read-only snapshot and
+compare ORIGINAL quantities, and crews grade baked colours with native Hold Grade. The bake picker
+and work ledger let crews rotate more than eight elements through the game's stake colours. Multiplayer
+contour tracking for hosts and guests has a separate release gate, and automatic sharing is follow-up
+work. See [the release plan](MULTIPLAYER_PLAN.md) for the acceptance checks and host-and-stakes fallback.
 
 ## Parked features
 
