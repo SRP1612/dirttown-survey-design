@@ -37,6 +37,52 @@ int main() {
     auto ti = R(F({{0,0,10},{1,0,10},{1,1,10}}), 10); if (ti.bends[0].st != align::Tight || !(ti.bends[0].fitR > 0 && ti.bends[0].fitR < 2)) { printf("FAIL tight fitR %g\n", ti.bends[0].fitR); bad++; }
     auto sh = R(F({{0,0,10},{20,0,10},{0,1,10}}), 10); if (sh.bends[0].st != align::Sharp || !(sh.bends[0].fitR > 0 && sh.bends[0].fitR < 2)) { printf("FAIL sharp fitR %g\n", sh.bends[0].fitR); bad++; }
     auto st = R(F({{0,0,10},{10,0,10},{20,0,10}}), 10); if (st.bends[0].fitR != 0) { printf("FAIL straight fitR\n"); bad++; }
+    // #54: the edit limit (capR) is what the fitter gives a bend asking for more, neighbours unchanged
+    auto Rs = [](const stake::Feature& f, std::function<double(const stake::P&)> r) { return align::Build(f, 0, r, 5, 2, {}, {}); };
+    auto near = [](double a, double b) { return std::fabs(a - b) < 1e-3; };
+    {
+        auto a = R(F({{0,0,10},{20,0,10},{20,20,12}}), 10);                     // 90 deg, 20 m legs: R 20 fits in full
+        if (!near(a.bends[0].capR, 20)) { printf("FAIL cap 90 %g\n", a.bends[0].capR); bad++; }
+        auto big = R(F({{0,0,10},{20,0,10},{20,20,12}}), 50);
+        if (big.bends[0].st != align::Reduced || !near(big.bends[0].R, big.bends[0].capR)) { printf("FAIL cap reduced %g %g\n", big.bends[0].R, big.bends[0].capR); bad++; }
+        double to = 50;                                                           // typed over the limit: stops at it
+        if (align::LimitRadius(a.bends[0], 0, to) != align::RadiusEdit::Change || !near(to, 20)) { printf("FAIL typed clamp %g\n", to); bad++; }
+        to = 25;                                                                  // a step up at the limit: nothing to do
+        if (align::LimitRadius(big.bends[0], 1, to) != align::RadiusEdit::Limit) { printf("FAIL limit no-op\n"); bad++; }
+        to = 15;                                                                  // a step down from a saved request over the limit
+        if (align::LimitRadius(big.bends[0], -1, to) != align::RadiusEdit::Change || !near(to, 15) || !near(align::CurrentRadius(big.bends[0]), 20)) { printf("FAIL step down\n"); bad++; }
+        to = 2;                                                                   // never under the smallest edit radius
+        if (align::LimitRadius(a.bends[0], -1, to) != align::RadiusEdit::Change || !near(to, align::kMinEditR)) { printf("FAIL floor %g\n", to); bad++; }
+    }
+    {   // a shared 10 m leg: the neighbour keeps its 4 m tangent, so this bend may take the other 6
+        const auto f = F({{0,0,10},{20,0,10},{20,10,10},{40,10,10}});
+        auto a = Rs(f, [](const stake::P& q) { return q.n == 2 ? 4.0 : 4.0; });
+        if (!near(a.bends[0].capR, 6)) { printf("FAIL shared cap %g\n", a.bends[0].capR); bad++; }
+        auto at = Rs(f, [](const stake::P& q) { return q.n == 2 ? 6.0 : 4.0; });   // asking the limit: both in full
+        if (at.bends[0].st != align::Ok || !near(at.bends[0].R, 6) || !near(at.bends[1].R, 4)) { printf("FAIL shared at cap %d %g %g\n", at.bends[0].st, at.bends[0].R, at.bends[1].R); bad++; }
+        auto both = Rs(f, [](const stake::P&) { return 20.0; });                  // both over half the leg: half each
+        if (!near(both.bends[0].capR, 5) || !near(both.bends[0].R, 5)) { printf("FAIL half cap %g\n", both.bends[0].capR); bad++; }
+    }
+    {   // too tight for the smallest edit radius: refused, the sticks must move
+        auto t = R(F({{0,0,10},{1,0,10},{1,1,10}}), 10);
+        double to = 5;
+        if (align::LimitRadius(t.bends[0], 1, to) != align::RadiusEdit::NoFit) { printf("FAIL tight nofit\n"); bad++; }
+        auto s = R(F({{0,0,10},{20,0,10},{0,1,10}}), 10);
+        if (align::LimitRadius(s.bends[0], -1, to) != align::RadiusEdit::NoFit) { printf("FAIL sharp nofit\n"); bad++; }
+        auto st2 = R(F({{0,0,10},{10,0,10},{20,0,10}}), 10);
+        to = 80;                                                                  // straight: the request is kept for later
+        if (align::LimitRadius(st2.bends[0], 1, to) != align::RadiusEdit::Change || to != 80) { printf("FAIL straight keep\n"); bad++; }
+    }
+    {   // a loop: every bend's limit is attained in full when asked for, the seam-side ones too
+        stake::Feature f = F({{0,0,10},{60,0,10},{60,40,10},{0,40,10}}); f.closed = true;
+        auto a = Rs(f, [](const stake::P&) { return 10.0; });
+        for (size_t k = 0; k < a.bends.size(); k++) {
+            const int n = a.bends[k].n; if (!n) continue;
+            const double cap = a.bends[k].capR;
+            auto at = Rs(f, [&](const stake::P& q) { return q.n == n ? cap : 10.0; });
+            for (auto& b : at.bends) if (b.n == n && (b.st != align::Ok || !near(b.R, cap))) { printf("FAIL loop cap n%d st %d R %g cap %g\n", n, b.st, b.R, cap); bad++; }
+        }
+    }
     printf("align: %d failed\n", bad);
     return bad ? 1 : 0;
 }

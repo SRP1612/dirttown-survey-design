@@ -249,7 +249,7 @@ struct MapInput {
     // the bend at road point (feature, point): its radius and bank as they are now (the selection panel edits them)
     struct Bend { bool bend = false; double R = 0, bank = 0; bool radiusSet = false, bankSet = false;
         int breaks = 0;
-        double length[2]{}, manual = -1, vertical = -1, requestedR = 0;
+        double length[2]{}, manual = -1, vertical = -1, requestedR = 0, capR = 0;   // capR: the most its legs allow (0: unknown)
         bool smoothingOff = false;
     };
     std::function<bool(size_t feature, size_t point, Bend* out)> bend;
@@ -351,6 +351,8 @@ struct MapEvent {
                 // Issue #45, Game stakes view. CopyStakesToProject: refs[i].area = a game colour to copy into
                 // the S&D project. PlantProjectElements: refs[i] = {game colour, S&D element ID}, at most 8.
                 CopyStakesToProject, PlantProjectElements,
+                // #57: area / elementId = an S&D pad: switch between its drawn outline and the convex hull
+                PadOutline,
                 // #55: the selected point to the proposed road under it (height only), or onto the nearest road centre
                 SnapToRoad, SnapToCentre };
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
@@ -6841,6 +6843,37 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             const size_t np = pf.pts.size();
                             if (place.prev) legRow("TO PREV", pf.pts[(found[0].point + np - 1) % np]);
                             if (place.next) legRow("TO NEXT", pf.pts[(found[0].point + 1) % np]);
+                            if (pf.pad && in.independent && !BakedPad(in, found[0].feature)) {   // #57: drawn outline or hull
+                                const bool drawn = pf.drawnOutline;
+                                if (MapButton(drawn ? "Outline: as drawn##padOutline" : "Outline: convex hull##padOutline",
+                                              ImVec2(inner, 0), drawn, kCaps, std::floor(22 * k))) {
+                                    MapEvent e{MapEvent::PadOutline};
+                                    e.area = pf.area; e.elementId = pf.elementId;
+                                    st.events.push_back(e);
+                                }
+                                Tip(drawn ? "The pad follows its points in the order drawn: notches stay open and every point is on the edge. Click for the convex hull, where points inside lift or drop the middle."
+                                          : "The pad wraps the convex hull of its points (as game stakes do): notches fill in and points inside lift or drop the middle. Click to follow the points in the order drawn.");
+                                if (pf.outlineCrossed) {
+                                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kRed));
+                                    ImGui::TextWrapped("The drawn outline crosses itself: using the convex hull. Move or reorder the points.");
+                                    ImGui::PopStyleColor();
+                                }
+                            }
+                            if (pf.pad && pf.padEdgeLimit > 0) {      // pad max edge m: what it does to this pad (#57)
+                                if (stake::Trimmed(pf)) {
+                                    snprintf(v, sizeof v, "%zu of %zu triangles", pf.tri.size(), pf.tri.size() + pf.cut.size());
+                                    kvRow("TRIMMED", v, kInk);
+                                    Tip("Pad max edge (Settings > Slopes & Pad trimming) leaves out triangles with a longer edge. The dashed ones are out of the surface, contours and quantities.");
+                                } else if (const double least = stake::TrimKeepsAll(pf)) {
+                                    char why[160];
+                                    snprintf(why, sizeof why, "Pad max edge %.4g %s is under every triangle: whole pad kept. Trims from %.1f %s.",
+                                             readout::Length(pf.padEdgeLimit), readout::Unit(), readout::Length(least), readout::Unit());
+                                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kRed));
+                                    ImGui::TextWrapped("%s", why);
+                                    ImGui::PopStyleColor();
+                                    Tip("A trim that would leave no triangle keeps them all. Raise Pad max edge to at least this pad's shortest triangle edge, or set 0 for off.");
+                                }
+                            }
                             if (!pf.pad && pf.area >= 0) {
                                 const auto order = RoadOrder(pf, place, in.independent, slots::NativeFlag(in.manualPaths, pf.area));
                                 kvRow(in.independent ? "POINT" : "PATH", order.c_str());
@@ -6955,21 +6988,27 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 MapEvent e;
                                 ImGui::PushID(chosen.front().area);
                                 ImGui::PushID(int(chosen.front().id));
-                                const double radius = bi.requestedR > 0 ? bi.requestedR : bi.R;
+                                // The drawn curve's radius, never a saved request it cannot fit
+                                const double radius = bi.R > 0 ? bi.R : bi.requestedR;
+                                const bool atCap = bi.capR > 0 && std::max(radius, bi.requestedR) >= bi.capR - 1e-6;
                                 snprintf(v, sizeof v, "%s", LengthField(radius).c_str());
                                 ImGui::SetNextItemWidth(hw2);
                                 if (ImGui::InputText("##bendRadius", v, sizeof v, ImGuiInputTextFlags_CharsDecimal |
                                         ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_EnterReturnsTrue)) {
                                     e = MapEvent{MapEvent::Radius}; e.value = MetricLengthInput(v, radius); e.refs = chosen; st.events.push_back(e);
                                 }
-                                Tip("Type a horizontal radius from 3 to 200 m (9.843 to 656.16 ft) and press Enter. Short legs may reduce it.");
+                                Tip("Type a horizontal radius from 3 to 200 m (9.843 to 656.16 ft) and press Enter. A value over the limit stops at the limit.");
                                 ImGui::SameLine(0, 4 * k);
                                 Dim(readout::standard ? (bi.radiusSet ? "RADIUS ft" : "RADIUS ft (auto)") : (bi.radiusSet ? "RADIUS m" : "RADIUS m (auto)"));
-                                if (bi.requestedR > bi.R + 1e-6) { snprintf(v, sizeof v, "Fits %.1f %s", readout::Length(bi.R), readout::Unit()); Dim(v); }
+                                if (bi.requestedR > bi.R + 1e-6) {
+                                    snprintf(v, sizeof v, "Limit %.1f %s (saved %.1f)", readout::Length(bi.R), readout::Unit(), readout::Length(bi.requestedR)); Dim(v);
+                                } else if (bi.capR > 0) { snprintf(v, sizeof v, "Limit %.1f %s", readout::Length(bi.capR), readout::Unit()); Dim(v); }
+                                Tip("The most radius this bend's legs allow with the curves beside it as they are. Bigger and typed values stop there.");
                                 ImGui::PopID(); ImGui::PopID();
-                                if (Step("Smaller##rd", hw2, &first)) { e = MapEvent{MapEvent::Radius}; e.x = -1; e.refs = chosen; st.events.push_back(e); }
-                                if (Step("Bigger##ru", hw2, &first)) { e = MapEvent{MapEvent::Radius}; e.x = 1; e.refs = chosen; st.events.push_back(e); }
-                                Tip("The bend's radius, to the next round number down / up (as the curve radius keys).");
+                                if (Step("Smaller##rd", hw2, &first, radius <= 3 + 1e-6)) { e = MapEvent{MapEvent::Radius}; e.x = -1; e.refs = chosen; st.events.push_back(e); }
+                                if (Step("Bigger##ru", hw2, &first, atCap)) { e = MapEvent{MapEvent::Radius}; e.x = 1; e.refs = chosen; st.events.push_back(e); }
+                                Tip(atCap ? "At the most this bend's legs allow. Move a neighbouring stick further away for a bigger curve."
+                                          : "The bend's radius, to the next step down / up (as the curve radius keys), up to its limit.");
                                 ImGui::PushID(chosen.front().area);
                                 ImGui::PushID(int(chosen.front().id));
                                 snprintf(v, sizeof v, "%s", settings_spec::FormatNum(bank::PctToDeg(bi.bank)).c_str());

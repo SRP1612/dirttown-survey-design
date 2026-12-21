@@ -114,6 +114,17 @@ inline bool ToNative(const independent::Project& project, const std::vector<Pick
             if (!NativePadPoints(f, minGap, native, why)) { error = name + ": " + why; return false; }
             for (const auto& q : native) pts.push_back({double(q.x), double(q.z), q.y});
             if (f.shapedPad) out.notes.push_back(name + " is sampled to " + std::to_string(pts.size()) + " stakes. Check inside bends.");
+            if (f.drawnOutline && f.pts.size() >= 3) {      // #57: the game wraps a pad round its convex hull
+                std::vector<double> X, Z;
+                for (const auto& q : f.pts) { X.push_back(q.x); Z.push_back(q.z); }
+                const double turn = outline::Area2(X, Z) > 0 ? 1 : -1;
+                bool concave = false;
+                for (size_t j = 0, n = X.size(); j < n && !concave; ++j) {
+                    const size_t a = (j + n - 1) % n, c = (j + 1) % n;
+                    concave = turn * outline::Cross(X[a], Z[a], X[j], Z[j], X[c], Z[c]) < -1e-9;
+                }
+                if (concave) out.notes.push_back(name + " follows a drawn outline with a notch. Game stakes wrap the convex hull, so the notch fills in.");
+            }
         } else {
             if (f.pts.size() > kMaxSticks) {
                 snprintf(b, sizeof b, "%s has %zu points. A game colour holds 256.", name.c_str(), f.pts.size());
