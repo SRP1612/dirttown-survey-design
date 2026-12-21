@@ -4372,13 +4372,26 @@ static void BendRadiusStep(size_t fi, size_t pi, bool up, double typed = -1) {
         const auto* b = PointBend(fi, q.n);
         if (!b) { Say("Curve radius: select a road stick with a stick either side (a bend)"); return; }
         static const double R[] = {3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200};
-        double cur = b->want, to = cur;
+        // Step from the radius the curve has (a saved request over the limit is not the drawn curve)
+        const double cur = align::CurrentRadius(*b);
+        double to = cur;
         if (typed >= 0) to = typed;
         else if (up) { for (double r : R) if (r > cur + 1e-6) { to = r; break; } }
         else for (int i = int(sizeof R / sizeof *R) - 1; i >= 0; i--) if (R[i] < cur - 1e-6) { to = R[i]; break; }
+        const double asked = to;
+        switch (align::LimitRadius(*b, typed >= 0 ? 0 : up ? 1 : -1, to)) {
+        case align::RadiusEdit::NoFit: Say("%c%d curve radius: %s", tag, q.n, b->note.empty() ? "no room for a curve here" : b->note.c_str()); return;
+        case align::RadiusEdit::Limit: Say("%c%d curve radius %.1f %s is the most its legs allow", tag, q.n, readout::Length(b->capR), readout::Unit()); return;
+        case align::RadiusEdit::Change: break;
+        }
+        const auto key = BendKey(ft.area, fi, q);
+        if (const auto it = g_radius.find(key); it != g_radius.end() && std::fabs(it->second - to) < 1e-6) {
+            Say("%c%d curve radius is already %.4g %s", tag, q.n, readout::Length(to), readout::Unit()); return;   // no history step
+        }
         BendHistory history(ft.area, fi, q, "Curve radius");
-        g_radius[BendKey(ft.area, fi, q)] = to; SaveRadii();
-        Say("%c%d curve radius %.4g %s", tag, q.n, readout::Length(to), readout::Unit());
+        g_radius[key] = to; SaveRadii();
+        if (to < asked - 1e-6) Say("%c%d curve radius %.1f %s: the most its legs allow", tag, q.n, readout::Length(to), readout::Unit());
+        else Say("%c%d curve radius %.4g %s", tag, q.n, readout::Length(to), readout::Unit());
         return;
     }
 }
@@ -7913,7 +7926,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             for (auto& a : g_align) if (a.feature == f) for (auto& b : a.bends) {
                 if (b.n != q.n || (b.st != align::Ok && b.st != align::Reduced)) continue;
                 int how = kBankDefault;
-                out->bend = true; out->R = b.R; out->requestedR = b.want; out->bank = BendBank(ft.area, f, q, b.R, &how);
+                out->bend = true; out->R = b.R; out->requestedR = b.want; out->capR = b.capR; out->bank = BendBank(ft.area, f, q, b.R, &how);
                 out->radiusSet = g_independent ? q.r > 0 : g_radius.count(BendKey(ft.area, f, q)) > 0; out->bankSet = how == kBankSet;
                 return true;
             }
@@ -8277,10 +8290,13 @@ static bool RadialValue(int sector, size_t fi, size_t pi, char (&value)[128]) {
         if (sector == 1) {
             if (!b && !g_independent) return false;
             const double chosen = ChosenR(f.area, fi, q);
-            const double r = chosen > 0 ? chosen : b ? b->want : g_curveR;
-            if (curve && b->st == align::Reduced && b->want == r)
-                snprintf(value, sizeof value, "Radius  %.2f %s  (fits %.2f %s)",
-                    readout::Length(r), readout::Unit(), readout::Length(b->R), readout::Unit());
+            // the drawn curve's radius, and the most its legs allow (align::LimitRadius stops the scroll there)
+            const double r = b ? align::CurrentRadius(*b) : chosen > 0 ? chosen : g_curveR;
+            if (curve && b->capR > 0 && r >= b->capR - 1e-6)
+                snprintf(value, sizeof value, "Radius  %.2f %s  (limit)", readout::Length(r), readout::Unit());
+            else if (curve && b->capR > 0)
+                snprintf(value, sizeof value, "Radius  %.2f %s  (limit %.2f %s)",
+                    readout::Length(r), readout::Unit(), readout::Length(b->capR), readout::Unit());
             else snprintf(value, sizeof value, "Radius  %.2f %s", readout::Length(r), readout::Unit());
         } else {
             if (!curve && !g_independent) return false;

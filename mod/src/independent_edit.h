@@ -457,10 +457,27 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
             case Event::ToGround:
                 if (i>=e.ys.size() || !std::isfinite(e.ys[i])) return fail("Missing ground elevation");
                 q.y=e.ys[i]; break;
-            case Event::Radius:
-                if (e.x) q.r=std::clamp((q.r>0?q.r:opt.radius)+e.x,3.,200.);
-                else if (!mapview::ParseRange(e.value.c_str(),q.r,3,200)) return fail("Invalid radius");
+            case Event::Radius: {
+                // Step from the fitted curve and stop at the legs' limit (align::LimitRadius)
+                const align::Bend* b = nullptr;
+                if (opt.alignment && opt.alignment->area == f->area)
+                    for (const auto& c : opt.alignment->bends) if (c.id == q.id) { b = &c; break; }
+                const double now = b ? align::CurrentRadius(*b) : (q.r>0?q.r:opt.radius);
+                double to;
+                if (e.x) to=std::clamp(now+e.x,align::kMinEditR,align::kMaxEditR);
+                else if (!mapview::ParseRange(e.value.c_str(),to,align::kMinEditR,align::kMaxEditR)) return fail("Invalid radius");
+                if (b) switch (align::LimitRadius(*b,e.x>0?1:e.x<0?-1:0,to)) {
+                case align::RadiusEdit::NoFit: return fail(b->note.empty() ? "No room for a curve here" : b->note.c_str());
+                case align::RadiusEdit::Limit: {
+                    char w[80]; snprintf(w,sizeof w,"%.1f %s is the most its legs allow",readout::Length(b->capR),readout::Unit());
+                    return fail(w);
+                }
+                case align::RadiusEdit::Change: break;
+                }
+                if (q.r>0 && std::fabs(q.r-to)<1e-6) return fail("No change.");
+                q.r=to;
                 break;
+            }
             case Event::Bank: {
                 // Zero is a manual override. A further step down clears it.
                 if (e.x < 0 && q.b >= 0 && q.b <= 1e-9) {
