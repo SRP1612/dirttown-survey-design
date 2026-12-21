@@ -12,7 +12,7 @@ inline constexpr const char* labels[fpselect::sectorCount] = {
 };
 // #56: the road tools page (fpselect::roadPage); empty wedges are drawn unavailable
 inline constexpr const char* roadLabels[fpselect::sectorCount] = {
-    "Road\nwidth","Road\ncentre","Road\nedge","","","","",""
+    "Road\nwidth","Road\ncentre","Road\nedge","Leg\nwidth","To\nroad","Curve\nring","Level",""
 };
 struct Wheel {
     ImDrawList* dl;
