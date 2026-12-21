@@ -31,15 +31,24 @@ inline stake::Feature* Group(Project& p, int area) {
     for (auto& f : p.features) if (f.area == area) return &f;
     return nullptr;
 }
-inline size_t InsertAt(const stake::Feature& f, const stake::P& q) {
-    size_t at = f.pts.size();
-    double best = 1e100;
-    for (size_t i = 1; i < f.pts.size(); ++i) {
-        const auto &a = f.pts[i-1], &b = f.pts[i];
+// In single-point placement, split the nearest leg if the point projects
+// between its ends. Keep the actual coordinates and height of the new point.
+inline std::optional<size_t> InsertAt(const stake::Feature& f, double px, double pz, bool explicitInsert) {
+    const size_t n = f.pts.size();
+    std::optional<size_t> at;
+    double best = std::numeric_limits<double>::infinity();
+    for (size_t i = 1; i < n + size_t(f.closed); ++i) {
+        const auto &a = f.pts[i-1], &b = f.pts[i%n];
         const double x = b.x-a.x, z = b.z-a.z;
-        const double t = std::clamp(((q.x-a.x)*x+(q.z-a.z)*z)/(x*x+z*z), 0., 1.);
-        const double d = std::hypot(q.x-a.x-t*x, q.z-a.z-t*z);
-        if (d < best) { best = d; at = i; }
+        const double length2 = x*x+z*z;
+        if (length2 == 0) continue;
+        const double t = std::clamp(((px-a.x)*x+(pz-a.z)*z)/length2, 0., 1.);
+        const double d = std::hypot(px-a.x-t*x, pz-a.z-t*z);
+        if (d < best) {
+            best = d;
+            if (explicitInsert || f.closed || (t > 0 && t < 1)) at = i;
+            else at.reset();
+        }
     }
     return at;
 }
@@ -87,8 +96,8 @@ inline bool SyncForks(Project& p, const std::vector<Ref>& refs, std::string& err
 // Subdivide one authored leg without losing its explicit width or the
 // direction of a neighbouring Via. IDs outside the leg stay unchanged.
 inline void InsertPoint(Project& p,stake::Feature& f,size_t at,const stake::P& q) {
-    if (at && at < f.pts.size()) {
-        const auto a=f.pts[at-1].id, b=f.pts[at].id;
+    if (at && (at < f.pts.size() || (at == f.pts.size() && f.closed))) {
+        const auto a=f.pts[at-1].id, b=f.pts[at%f.pts.size()].id;
         auto it = p.widths.find(bank::RoadWidthKey(f.area,a,b));
         if (it != p.widths.end()) {
             p.widths[bank::RoadWidthKey(f.area,a,q.id)] = it->second;
@@ -371,20 +380,26 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         } else if (f->shapedPad) return fail(baked);
         else if (e.kind == Event::PlantMany && f->pad == e.road) return fail("Element already in use");
         const size_t existing = f->pts.size();
-        const bool prepend = e.value != "insert" && (e.kind == Event::Add
+        const bool explicitInsert = e.value == "insert";
+        const bool prepend = !explicitInsert && (e.kind == Event::Add
             ? dtools::NearerStart(*f,e.x,e.z)
             : !e.pts.empty() && dtools::NearerStart(*f,e.pts.front().x,e.pts.front().z));
         auto add = [&](double x, double z, double y) {
             stake::P q{x,z,y,0,p.nextId++};
             selected = {area,q.id};
-            if (e.value == "insert" && !f->pad) {
-                InsertPoint(p,*f,InsertAt(*f,q),q);
+            if (!f->pad && (explicitInsert || e.kind == Event::Add)) {
+                if (const auto at = InsertAt(*f, x, z, explicitInsert)) {
+                    InsertPoint(p,*f,*at,q);
+                    return true;
+                }
             }
-            else f->pts.push_back(q);
+            f->pts.push_back(q);
+            return false;
         };
-        if (e.kind == Event::Add) add(e.x,e.z,e.y);
+        bool inserted = false;
+        if (e.kind == Event::Add) inserted = add(e.x,e.z,e.y);
         else for (const auto& q : e.pts) add(q.x,q.z,q.y);
-        if (prepend) {
+        if (prepend && !inserted) {
             // Keep IDs in click order. Only the new span runs backwards in the chain.
             auto& pts = f->pts;
             std::reverse(pts.begin()+existing,pts.end());

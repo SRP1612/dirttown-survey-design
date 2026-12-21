@@ -292,7 +292,9 @@ Hold **R** or the mouse button below to open the wheel. Check the point ID befor
 
 ![Move previews a 13.02 m change to R01 point 2. Compare the grey and gold links below the wheel before releasing.](images/radial_menu.jpg)
 
-**Place** adds a point at ground height under your feet. In Game stakes it uses the selected stake’s colour. In S&D points it uses **Add to** first, then the selected element. To choose a fresh destination, press **Numpad −** before opening the wheel. Release over **Place**, then left-click a colour, an element or **New** for a new S&D road. Right-click to dismiss the picker. Start [pads on the map](#build-a-rectangular-or-freeform-pad).
+**Place** adds a point at ground height under your feet. In **S&D points**, release over **Place** to open the element picker every time. Click a road, a pad or **New** to start a road. Scroll if there are more elements and right-click to cancel. In **Game stakes**, **Place** uses the selected stake’s colour or opens the colour picker when no stake is selected. Start [pads on the map](#build-a-rectangular-or-freeform-pad).
+
+When you place a single S&D road point on foot or with **Place point** on the map, the nearest road leg splits if your placement falls between its ends. The new point keeps the position and elevation where you placed it. Placing beyond the end of an open road extends the road.
 
 [![In Game stakes, hovering over Place changes the centre from Select to Cancel. Move back to the centre and release to leave the red stakes as they are.](media/cancel.jpg)](media/cancel.mp4)
 
@@ -1162,8 +1164,8 @@ Start on a gentle slope on a **new solo site**. Stow **Grade Sticks**, open the 
 
 On a new solo site, stow **Grade Sticks** and select **S&D points** on the map. Get out of the machine and close the map.
 
-1. **Start.** With Num Lock on, press **Numpad −** to clear the destination. Hold **R**, point to **Place** and release. Click **New** on the second wheel.
-2. **Extend.** Walk a few metres and repeat **Place**. Press **Ctrl+F3** if the road is hidden.
+1. **Start.** Hold **R**, point to **Place** and release. Click **New** on the second wheel.
+2. **Extend.** Walk a few metres, repeat **Place** and click the road you just created. Press **Ctrl+F3** if the road is hidden.
 3. **Raise a point.** Look back. Tap **R** on the gold ring. Hold **R**, hover over **Height**, check the point ID and scroll up one notch. Release and press **Ctrl+Z** to undo.
 
 Return to the centre and release to cancel **before** scrolling. Scroll edits apply immediately. **Ctrl+End** shows your keys. Press **F1** in the map for map controls.

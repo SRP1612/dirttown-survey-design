@@ -4224,7 +4224,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (st.addColour == kAddNone) st.addColour = kAddSel;
                     }
                 }
-                Tip(in.independent ? "Open roads extend from the nearer end. Shift+click another group's point to copy its position and height." : "Left-click on open ground to place a stick of the chosen colour. Right-click or Ctrl+D exits Place stick back to Edit.");
+                Tip(in.independent ? "Place between points to split a road leg. Place beyond an end to extend an open road. Shift+click another group's point to copy its position and height." : "Left-click on open ground to place a stick of the chosen colour. Right-click or Ctrl+D exits Place stick back to Edit.");
                 char lab[64];
                 if (st.addColour == kAddNone) snprintf(lab, sizeof lab, "Add to: none  v##add");
                 else if (st.addColour < 0) snprintf(lab, sizeof lab, "Add to: as selected  v##add");

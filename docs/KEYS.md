@@ -14,8 +14,8 @@ To rebind a shortcut, open **Map > Keys F1 > Change keys**. Select an action, pr
 
 Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes real stakes and supports Hold Grade and multiplayer. **S&D points is experimental and solo only.** It starts blank and saves separately. **Ctrl+F6** switches layouts without copying points. Check the slip with **Ctrl+Home**.
 
-1. On foot with the map closed in **S&D points**, press **Numpad −** to clear the destination. Hold **R**, point to **Place** and release. Left-click **New** to start a road at your feet.
-2. Walk a few metres and repeat **Place**. Aim back at the first point and tap **R** on the gold ring to select it.
+1. On foot with the map closed in **S&D points**, hold **R**, point to **Place** and release. Left-click **New** to start a road at your feet.
+2. Walk a few metres, repeat **Place** and click your road. Aim back at the first point and tap **R** on the gold ring to select it.
 3. Hold **R**, hover over **Height** and scroll one notch. Release to close. **Ctrl+Z** undoes the edit. [All radial controls](GUIDE.md#on-foot-radial-menu)
 
 ## Older bindings
@@ -112,7 +112,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 
 - Stow **Grade Sticks**. Tap **R** to select the gold target. Hold **R** or, by default, right-click and hold for the radial menu. A gold target takes priority over the turquoise selection. Check the point ID.
 - Scroll over **Height**, **Radius**, **Bank** or **Grade break** to adjust immediately, one step per notch. Release to close. For other actions, release over the wedge to apply or return to the centre to cancel.
-- **Move** relocates the point. **Place** creates one at your feet. **Num−** clears selection and the S&D placement destination. Use **Place** again to pick an element.
+- **Move** relocates the point. **Place** creates one at your feet. In **S&D points**, choose the destination on the second wheel. **Num−** clears selection and the S&D placement destination.
 - `radial mouse` accepts `right mouse`, `3 button` or `5 button`. If an older `V` binding triggers Look behind, close Dirt Town and set `radial key = R`.
 
 ## On the map

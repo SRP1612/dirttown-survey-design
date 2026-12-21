@@ -8093,6 +8093,7 @@ static void PlacePointHere(uintptr_t site, int area, bool road) {
         e.x = pos[0]; e.z = pos[2]; e.y = gy;
         if (ProjectEdit(e)) {
             g_map.addColour = area;
+            g_map.addRoad = road;
             Say("%s point placed at your feet", mapview::SlotName(&g_design, area).c_str());
         }
         return;
@@ -8223,10 +8224,14 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     }
     static int pickPage = 0;
     if (!g_fpPickColour) pickPage = 0;
+    const auto selected = independent::At(g_design, g_stake);
     std::vector<int> choices;
     int newSlot = -1, pickPages = 1;
     if (g_independent && g_fpOpen) {
         for (const auto& f : g_editor.project.features) if (!f.shapedPad) choices.push_back(f.area);
+        const int preferred = g_map.addColour >= 0 ? g_map.addColour : selected.area;
+        const auto destination = std::find(choices.begin(), choices.end(), preferred);
+        if (destination != choices.end()) std::rotate(choices.begin(), destination, destination + 1);
         newSlot = independent::FirstFreeSlot(g_design);
         if (newSlot >= 0) choices.push_back(newSlot);
         pickPages = std::max(1, (int(choices.size()) + 7) / 8);
@@ -8241,13 +8246,6 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     };
     int sector = g_fpOpen && !g_fpWaitingForCentre ? g_fpHold.Hit(dx, dy, wheel.k, g_fpPickColour) : -1;
     if (sector == fpselect::selectSector && g_fpTarget.area < 0) sector = -1;
-    const auto selected = independent::At(g_design, g_stake);
-    const bool mapDestination = g_independent && g_map.addColour >= 0;
-    int placeArea = mapDestination ? g_map.addColour : selected.area;
-    if (g_independent && placeArea >= 0) {
-        const auto* f = independent::Group(g_editor.project, placeArea);
-        if (f && f->shapedPad) placeArea = -1;
-    }
     auto openMenu = [] {
         g_fpOpen = g_fpWaitingForCentre = true;
         MapMouse();
@@ -8260,7 +8258,11 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
         const bool pick = !g_fpWaitingForCentre && ImGui::IsMouseClicked(0);
         const bool cancel = !enabled || g_fpClearLatch || ImGui::IsMouseClicked(1);
         if (cancel || pick) {
-            if (!cancel && slotFor(sector) >= 0) PlacePointHere(site, slotFor(sector), true);
+            const int area = slotFor(sector);
+            if (!cancel && area >= 0) {
+                const auto* f = g_independent ? independent::Group(g_editor.project, area) : nullptr;
+                PlacePointHere(site, area, !f || !f->pad);
+            }
             g_fpOpen = g_fpPickColour = false;
             g_fpHold.dismissed = held;
             MapMouse();
@@ -8277,7 +8279,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             const int steps = gesture == fpselect::Gesture::Step ? g_fpHold.TakeSteps() : 1;
             const int action = fpselect::EditAction(sector, steps < 0);
             if (sector == fpselect::placeSector) {
-                if (placeArea >= 0) PlacePointHere(site, placeArea, mapDestination ? g_map.addRoad : true);
+                if (!g_independent && selected.area >= 0) PlacePointHere(site, selected.area, true);
                 else { g_fpPickColour = true; openMenu(); }
             } else if (sector == fpselect::moveSector && !wasPreviewed) {
                 Say("Hover Move to preview the destination first");
@@ -8339,10 +8341,10 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     if (g_fpHold.scrolled && !fpselect::Adjustable(sector)) {
         wheel.Hint("Release to close");
     } else if (sector == fpselect::placeSector) {
-        if (placeArea < 0) wheel.Hint(g_independent ? "Release to choose an element" : "Release to choose a colour");
+        if (g_independent || selected.area < 0)
+            wheel.Hint(g_independent ? "Release to choose an element" : "Release to choose a colour");
         else {
-            const std::string name = g_independent ? mapview::SlotName(&g_design,placeArea) : stake::kStickCol[placeArea & 7];
-            snprintf(hint,sizeof hint,"Place a new %s %s at your feet",name.c_str(),g_independent ? "point" : "stake");
+            snprintf(hint,sizeof hint,"Place a new %s stake at your feet",stake::kStickCol[selected.area & 7]);
             wheel.Hint(hint);
         }
     } else if (!target) {
