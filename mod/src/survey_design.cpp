@@ -6155,7 +6155,12 @@ static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, s
             }
             ImVec2 s, top; double d;
             if (v.Point(q.x, qy, q.z, &s, &d)) {
-                dl->AddCircleFilled(s, (sel ? 6 : 4) * k, edge); dl->AddCircleFilled(s, (sel ? 4.5f : 3) * k, col);
+                if (stake::InteriorPoint(ft, i))
+                    mapview::PadDiamond(dl, s, (sel ? 5.5f : 3.8f) * k, col, edge, 1.5f * k);
+                else {
+                    dl->AddCircleFilled(s, (sel ? 6 : 4) * k, edge);
+                    dl->AddCircleFilled(s, (sel ? 4.5f : 3) * k, col);
+                }
                 TagWorld(q.x, qy, q.z, s);
             }
             if (sel) {
@@ -7103,11 +7108,10 @@ static void CopyStakesToProject(const std::vector<selection::StickRef>& colours)
 
 // Issue #45: S&D points -> game stakes. Up to eight chosen elements, one game colour each,
 // planted by the native import: chosen colours are replaced, the rest stay, one undo step.
-static void PlantProjectElements(const std::vector<selection::StickRef>& refs) {
+static bool PlanProjectElements(const std::vector<selection::StickRef>& refs, stake_convert::Plan& plan, std::string& preview) {
     if (g_independent || !g_fromSticks || !SoloSession() || !g_projectLoaded) {
-        Say("Plant in game: choose Game stakes in solo play with an S&D project."); return;
+        preview = "Choose Game stakes in solo play with an S&D project."; return false;
     }
-    if (!CanEdit() || !ImportReady() || !PrepareNativeMutation()) return;
     std::vector<stake_convert::Pick> picks;
     unsigned replace = 0;
     for (const auto& r : refs) {
@@ -7115,27 +7119,35 @@ static void PlantProjectElements(const std::vector<selection::StickRef>& refs) {
         if (r.area >= 0 && r.area < 8) replace |= 1u << r.area;
     }
     Area ar[8]{};
-    if (!g_areas || !AreasAt(g_areas, ar, true)) { Say("Plant in game: the live stakes are not readable just now."); return; }
+    if (!g_areas || !AreasAt(g_areas, ar, true)) { preview = "The live stakes are not readable just now."; return false; }
     std::vector<gap::Pt> fixed;
     for (int a = 0; a < 8; ++a) {
         if ((replace >> a) & 1) continue;
         for (size_t i = 0, n = (ar[a].e - ar[a].b) / sizeof(stake::Stick); i < n; ++i) {
             stake::Stick s;
-            if (!PeekStick((const stake::Stick*)ar[a].b + i, &s)) { Say("Plant in game: the live stakes changed. Try again."); return; }
+            if (!PeekStick((const stake::Stick*)ar[a].b + i, &s)) { preview = "The live stakes changed. Try again."; return false; }
             fixed.push_back({s.x, s.z});
         }
     }
+    if (!stake_convert::ToNative(g_editor.project, picks, g_lockedColours, fixed, MinGap(), plan, preview)) return false;
+    preview = std::to_string(plan.points) + " stakes. Widths, ramps and locks stay in S&D.";
+    for (const auto& note : plan.notes) preview += "\n- " + note;
+    return true;
+}
+
+static void PlantProjectElements(const std::vector<selection::StickRef>& refs, const std::string& reviewed) {
+    if (!CanEdit() || !ImportReady()) return;
     stake_convert::Plan plan;
-    std::string error;
-    if (!stake_convert::ToNative(g_editor.project, picks, g_lockedColours, fixed, MinGap(), plan, error)) {
-        Say("Plant in game: %s", error.c_str()); return;
-    }
+    std::string preview;
+    if (!PlanProjectElements(refs, plan, preview)) { Say("Plant in game: %s", preview.c_str()); return; }
+    if (preview != reviewed) { Say("Plant in game: the plan changed. Review it again."); return; }
+    if (!PrepareNativeMutation()) return;
     for (const auto& note : plan.notes) ml->Log(MOD, "convert: %s", note.c_str());
     g_impArm = 0; g_impArmedIdx = -1; g_impFile.clear();
     g_imp = std::move(plan.share);
     StartImport();
     if (g_importBusy && !plan.notes.empty())
-        Say("Planting %zu stakes from %zu S&D elements. %s%s", plan.points, picks.size(), plan.notes.front().c_str(),
+        Say("Planting %zu stakes from %zu S&D elements. %s%s", plan.points, refs.size(), plan.notes.front().c_str(),
             plan.notes.size() > 1 ? " More notes are in the log." : "");
 }
 
@@ -7658,7 +7670,7 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         return;
     case mapview::MapEvent::PlantProjectPad: PlantProjectPad(e.elementId, e.area); return;
     case mapview::MapEvent::CopyStakesToProject: CopyStakesToProject(e.refs); return;
-    case mapview::MapEvent::PlantProjectElements: PlantProjectElements(e.refs); return;
+    case mapview::MapEvent::PlantProjectElements: PlantProjectElements(e.refs, e.value); return;
     case mapview::MapEvent::PlantMany: penCompletion.retry = PlantMany(e) == PlantManyResult::Refused; return;
     case mapview::MapEvent::SetGradeRadius:
     case mapview::MapEvent::SetGrade: case mapview::MapEvent::AutoGrade: {
@@ -7940,7 +7952,13 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             in.canConvert = true;
             // Offer S&D elements without a visit to S&D points first. Try once each time the panel opens.
             if (!g_projectLoaded && !g_convertLoadTried) { g_convertLoadTried = true; LoadProject(); }
-            if (g_projectLoaded) in.projectFeatures = &g_editor.project.features;
+            if (g_projectLoaded) {
+                in.projectFeatures = &g_editor.project.features;
+                in.previewPlant = [](const auto& refs, std::string& preview) {
+                    stake_convert::Plan plan;
+                    return PlanProjectElements(refs, plan, preview);
+                };
+            }
         }
         if (!g_map.importOpen) g_convertLoadTried = false;
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;

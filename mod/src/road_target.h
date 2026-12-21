@@ -32,10 +32,13 @@ using HeightFn = std::function<bool(size_t feature, double x, double z, double* 
 inline bool Place(const bank::Surface& s, double fallbackHalf, double x, double z, bank::Where* w, double* half, bool* inside) {
     if (!bank::Locate(s, x, z, w)) return false;
     *half = std::max(s.halfWidth, bank::WidthAt(s, w->s, 2 * fallbackHalf) * 0.5);
-    // A foot clamped to a road end leaves the point beyond it along the road: not on the road
+    // Outside an internal corner the nearest foot is the vertex. Use radial distance
+    // there, including the seam of a loop. Only physical ends cut the road square.
     const double along = (x - w->fx) * w->tx + (z - w->fz) * w->tz;
     const double lo = s.roadStart, hi = s.roadEnd > 0 ? s.roadEnd : s.total;
-    *inside = std::fabs(along) < 1e-3 && std::fabs(w->off) <= *half + 1e-6 && w->s >= lo - 1e-6 && w->s <= hi + 1e-6;
+    const bool beyond = !s.closed && ((w->s <= lo + 1e-6 && along <= -1e-3) ||
+                                      (w->s >= hi - 1e-6 && along >= 1e-3));
+    *inside = !beyond && w->d <= *half + 1e-6 && w->s >= lo - 1e-6 && w->s <= hi + 1e-6;
     return true;
 }
 

@@ -204,6 +204,8 @@ struct MapInput {
     const std::vector<ImportItem>* imports = nullptr;    // the IMPORT panel's files, newest first
     int padDestination = -1;
     const std::vector<stake::Feature>* projectFeatures = nullptr; // opened solo project, while viewing Game stakes
+    // First click checks the live stakes. Confirmation rechecks the plan before planting.
+    std::function<bool(const std::vector<StickRef>&, std::string&)> previewPlant;
     bool canConvert = false;                              // Game stakes, solo, live: the import panel offers #45 copies
     int importArmed = -1;                                // the file PLANT was pressed for once (the next press plants it)
     long long now = 0;                                   // unix seconds, for the panel's last-7-days filter (0: show all)
@@ -668,6 +670,8 @@ struct MapState {
     double copyConfirmUntil = 0;
     std::vector<StickRef> convertPicks;
     double convertConfirmUntil = 0;
+    std::string convertPreview;
+    void CancelPlantPreview() { convertConfirmUntil = 0; convertPreview.clear(); }
     bool importOpen = false;                             // the IMPORT panel
     bool importAll = false;                              // ... lists every file, not only the last 7 days'
     bool importFromShare = false;                        // ... list exported files in share/ instead of import/
@@ -741,7 +745,7 @@ struct MapState {
         ramp::Clear(ramp); multi.clear(); box = BoxDrag(); ctx = StickRef(); delArm = 0; panelRect = {}; typingRect = {}; pen = Pen(); pendingPen.reset(); pendingPenId = 0;
         legend.clear(); legendBounds = {}; legendPage = 0; elementSearch[0] = 0;
         mapHide = 0; colMenu = -1; colRename = false;        // hidden colours belong to the old site's design
-        copyColours = 0xFF; copyConfirmUntil = 0; convertPicks.clear(); convertConfirmUntil = 0; gameBake.reset();
+        copyColours = 0xFF; copyConfirmUntil = 0; convertPicks.clear(); CancelPlantPreview(); gameBake.reset();
         legendTotal = 0; lastFootH = 0; lastBottomBarH = 0; relativeInput[0] = selHeightInput[0] = 0;
         vPinned = false; vAngle = std::numeric_limits<double>::quiet_NaN();   // a pinned vehicle belongs to the old map
     }
@@ -3041,6 +3045,14 @@ inline std::vector<std::string> ShareSteps(const MapInput& in) {
     return v;
 }
 
+// Keep pad interiors distinct at small sizes and with any element colour.
+inline void PadDiamond(ImDrawList* dl, ImVec2 p, float radius, ImU32 fill, ImU32 edge, float stroke) {
+    const float r = radius * 1.35f;
+    const ImVec2 a(p.x, p.y-r), b(p.x+r, p.y), c(p.x, p.y+r), d(p.x-r, p.y);
+    dl->AddQuadFilled(a, b, c, d, fill);
+    dl->AddQuad(a, b, c, d, edge, stroke);
+}
+
 // Issue #45, on the import panel while viewing Game stakes in solo play. Both copies are explicit
 // and confirmed. Game -> S&D appends elements and leaves the stakes. S&D -> game gives each chosen
 // element (up to the game's 8 colours) its own colour, replacing that colour's stakes.
@@ -3089,13 +3101,13 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
     const auto* features = in.projectFeatures;
     if (!features || features->empty()) {
         st.convertPicks.clear();
-        st.convertConfirmUntil = 0;
+        st.CancelPlantPreview();
         return;
     }
     // Drop picks whose element is gone, for example after an S&D undo.
     if (std::erase_if(st.convertPicks, [&](const StickRef& r) {
         return std::none_of(features->begin(), features->end(), [&](const auto& f) { return f.elementId == r.id; });
-    })) st.convertConfirmUntil = 0;
+    })) st.CancelPlantPreview();
     ImGui::Dummy(ImVec2(0, 4 * k));
     {
         Font f(fBold, kCaps);
@@ -3128,7 +3140,7 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
             const float nameW = std::max(60 * k, ImGui::GetContentRegionAvail().x - comboW - gapX);
             ImGui::BeginDisabled(!on && st.convertPicks.size() >= 8);
             if (Button(name.c_str(), ImVec2(nameW, 0), on, kCaps, h)) {
-                st.convertConfirmUntil = 0;
+                st.CancelPlantPreview();
                 if (on) st.convertPicks.erase(it);
                 else {
                     int colour = -1;
@@ -3150,7 +3162,7 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
                             // Two elements never share a colour: swap with the element using it.
                             for (auto& other : st.convertPicks) if (other.area == a) other.area = it->area;
                             it->area = a;
-                            st.convertConfirmUntil = 0;
+                            st.CancelPlantPreview();
                         }
                         ImGui::EndDisabled();
                     }
@@ -3161,26 +3173,38 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
         }
     }
     ImGui::EndChild();
-    const bool armed = now < st.convertConfirmUntil;
+    if (st.convertConfirmUntil && now >= st.convertConfirmUntil) st.CancelPlantPreview();
+    const bool armed = st.convertConfirmUntil > 0;
     char label[64];
     snprintf(label, sizeof label, armed ? "Confirm plant##plantElements" : "Plant %zu in game##plantElements", st.convertPicks.size());
-    ImGui::BeginDisabled(st.convertPicks.empty());
+    ImGui::BeginDisabled(st.convertPicks.empty() || !in.previewPlant);
     if (Button(label, ImVec2(0, 0), armed, kCaps, h)) {
         if (armed) {
             MapEvent e{MapEvent::PlantProjectElements};
             e.refs = st.convertPicks;
-            st.events.push_back(e);
-            st.convertConfirmUntil = 0;
-        } else st.convertConfirmUntil = now + 10;
+            e.value = st.convertPreview;
+            st.events.push_back(std::move(e));
+            st.CancelPlantPreview();
+        } else if (in.previewPlant(st.convertPicks, st.convertPreview)) {
+            st.convertConfirmUntil = now + 30;
+        }
     }
     Tip("Plant the chosen S&D elements as game stakes. Chosen colours are replaced and other colours stay. One Undo takes it back. Joins, widths and ramps stay in S&D.");
     ImGui::EndDisabled();
-    if (armed) {
+    if (st.convertConfirmUntil) {
         std::string replaced;
         for (const auto& r : st.convertPicks)
             if (r.area >= 0 && r.area < 8 && count[r.area]) replaced += (replaced.empty() ? "" : ", ") + std::string(kColourNames[r.area]);
-        ImGui::TextWrapped(replaced.empty() ? "Click again within 10 s to plant into empty colours."
-                                            : "Click again within 10 s. This replaces the stakes in %s.", replaced.c_str());
+        ImGui::TextWrapped(replaced.empty() ? "Confirm within 30 s to plant into empty colours."
+                                            : "Confirm within 30 s. This replaces the stakes in %s.", replaced.c_str());
+    }
+    if (!st.convertPreview.empty()) {
+        // Shared roads can produce a warning for every point. Keep the controls in view.
+        BeginSlip("##plantPreview", 110 * k);
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(st.convertConfirmUntil ? kInk : kRed));
+        ImGui::TextWrapped("%s", st.convertPreview.c_str());
+        ImGui::PopStyleColor();
+        EndSlip();
     }
 }
 
@@ -3902,7 +3926,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     std::vector<StickRef> chosen;                        // what the panel and the batch buttons act on
     if (many) chosen = st.multi; else if (selRef.Ok()) chosen.push_back(selRef);
     // the ramp range: dropped when the selection goes to another colour, an end when its stick is gone
-    if (!st.importOpen || !in.canConvert) st.copyConfirmUntil = st.convertConfirmUntil = 0;
+    if (!st.importOpen || !in.canConvert) { st.copyConfirmUntil = 0; st.CancelPlantPreview(); }
     if (hasSel) ramp::Follow(st.ramp, in.design->f[selFeature].area);
     if (ramp::Any(st.ramp)) {
         const stake::Feature* rf = RampRoad(in, st.ramp);
@@ -6223,7 +6247,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (!Inside(s, a, b)) continue;
                         if (pass == 0) {
                             const float r = (sel || hot || inMany ? 6 : 4.2f) * k;
-                            if (ft.unlinked) {
+                            if (stake::InteriorPoint(ft, i)) {
+                                PadDiamond(dl, s, r, locked ? Col(col, 0.4f) : col,
+                                           col == IM_COL32(40, 40, 40, 255) ? IM_COL32_WHITE : kInk, Px(1.3f));
+                            } else if (ft.unlinked) {
                                 dl->AddCircleFilled(s, r, kPaper);
                                 dl->AddCircle(s, r, locked ? Col(col, 0.4f) : col, 0, Px(2.0f));
                                 dl->AddCircle(s, r + 2.5f * k, Col(kInk, 0.55f), 0, Px(1.0f));
@@ -6840,6 +6867,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 snprintf(v, sizeof v, "%.1f %s  %+.1f%%%s%s", readout::Length(h), readout::Unit(), pct, band == turn::Works ? "" : " ", turn::BandShort(band));
                                 kvRow(l, v, band == turn::Works ? kInk : BandCol(band));
                             };
+                            if (stake::HasInteriorPadPoints(pf))
+                                kvRow("POINT", stake::InteriorPoint(pf, found[0].point) ? "Interior (diamond)" : "Boundary (circle)");
                             const size_t np = pf.pts.size();
                             if (place.prev) legRow("TO PREV", pf.pts[(found[0].point + np - 1) % np]);
                             if (place.next) legRow("TO NEXT", pf.pts[(found[0].point + 1) % np]);

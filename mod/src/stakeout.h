@@ -401,6 +401,7 @@ inline double TrimKeepsAll(const Feature& ft) {
     for (auto& t : ft.tri) least = std::min(least, padtrim::MaxEdge(v, t));
     return least > ft.padEdgeLimit + 1e-9 ? least : 0;
 }
+inline bool InteriorPoint(const Feature& ft, size_t i) { return ft.pad && i >= Ring(ft) && i < ft.pts.size(); }
 inline bool HasInteriorPadPoints(const Feature& ft) { return ft.pad && Ring(ft) < ft.pts.size(); }
 inline bool Trimmed(const Feature& ft) { return ft.pad && !ft.cut.empty(); }
 // a pad's outline as (i, j) legs: the hull ring, or a trimmed pad's kept triangles' outline; a road: its chain

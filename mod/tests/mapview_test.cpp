@@ -1563,15 +1563,25 @@ static void TestStakeConvertPanel() {
     features[1].elementId = 7; features[1].pad = true; features[1].pts = {{0,0,1},{5,0,1},{0,5,1}};
     features[2].elementId = 9; features[2].pts = {{0,0,1}};
     r.in.projectFeatures = &features;
+    int previews = 0;
+    r.in.previewPlant = [&](const auto& picks, std::string& preview) {
+        ++previews;
+        CHECK(picks.size() == 2);
+        preview = previews == 1 ? "Different heights" : "A notch fills in.";
+        return previews > 1;
+    };
     r.st.convertPicks = {{3, 7}, {0, 4}, {5, 99}};       // 99: an element that is gone
     r.Frame(2);
     CHECK(r.st.convertPicks.size() == 2);
     r.Clear();
     CHECK(r.Button("Plant 2 in game##plantElements") && r.Count(MapEvent::PlantProjectElements) == 0);
-    CHECK(r.st.convertConfirmUntil > ImGui::GetTime());
+    CHECK(!r.st.convertConfirmUntil && r.st.convertPreview == "Different heights");
+    CHECK(r.Button("Plant 2 in game##plantElements") && r.Count(MapEvent::PlantProjectElements) == 0);
+    CHECK(r.st.convertConfirmUntil > ImGui::GetTime() && r.st.convertPreview == "A notch fills in.");
     r.Button(0,true); r.Button(0,false); r.Frame();
     CHECK(r.Count(MapEvent::PlantProjectElements) == 1);
     const auto& e = r.log.back();
+    CHECK(previews == 2 && e.value == "A notch fills in." && r.st.convertPreview.empty());
     CHECK(e.refs.size() == 2 && e.refs[0].area == 3 && e.refs[0].id == 7 && e.refs[1].area == 0 && e.refs[1].id == 4);
     r.st.Reset();
     CHECK(r.st.convertPicks.empty() && !r.st.convertConfirmUntil && r.st.copyColours == 0xFF);
@@ -3813,6 +3823,35 @@ static void TestProjectRoadCommands() {
 
 // #57: an S&D pad's outline switches between drawn and hull (one undo step, refused when locked); a new point on a
 // drawn outline goes onto its nearest leg; a pad drawn with the pen keeps its outline
+static void TestPadBoundaryRoundTrip() {
+    using E = MapEvent;
+    independent::Editor ed;
+    auto& p = ed.project;
+    auto& pad = p.Create(3, true);
+    pad.pts = {{0,0,1,0,1},{20,0,1,0,2},{20,20,1,0,3},{0,20,1,0,4}};
+    pad.drawnOutline = true;
+    p.nextId = 5;
+    E toggle{E::PadOutline}; toggle.area = 3; toggle.elementId = pad.elementId;
+    independent::Ref selected{3,1};
+    std::string error;
+    auto apply = [&](E e) {
+        return ed.Apply(independent::Design(p), e, selected, {}, 20, [](const auto&,std::string&){return true;}, error);
+    };
+    E add{E::Add}; add.area = 3; add.x = add.z = 10; add.y = 4;
+    CHECK(apply(add) && apply(toggle));
+    CHECK(independent::Decode(independent::Encode(p), &p));
+    CHECK(apply(toggle) && p.features.front().ring == 4);
+    auto surface = independent::Design(p).f.front();
+    double y;
+    CHECK(stake::PadTop(surface, 2, 10, &y) && stake::PadTop(surface, 10, 10, &y) && Near(y,4));
+    CHECK(!stake::InteriorPoint(surface,3) && stake::InteriorPoint(surface,4));
+    CHECK(apply(E{E::Undo}) && !p.features.front().drawnOutline);
+    CHECK(apply(E{E::Redo}) && p.features.front().ring == 4);
+    // Moving an existing interior point near the edge doesn't reclassify it on toggle.
+    E move{E::Move}; move.stake = 4; move.x = .5; move.z = 10;
+    CHECK(apply(move) && apply(toggle) && apply(toggle) && p.features.front().ring == 4);
+}
+
 static void TestProjectPadOutline() {
     using E = MapEvent;
     independent::Editor ed;
@@ -3891,6 +3930,7 @@ static void TestProjectPaths() {
     using E = MapEvent;
     TestProjectRoadCommands();
     TestProjectRadiusLimit();
+    TestPadBoundaryRoundTrip();
     TestProjectPadOutline();
     {
         Rig r; r.in.independent=true; r.st.edit=true; r.Left();

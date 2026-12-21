@@ -52,7 +52,7 @@ public:
     // the vertical shift each item got (0, up or down), or NaN: not shown
     std::vector<float> Place(const std::vector<Item>& items) {
         ++call_;
-        struct Unit { std::vector<size_t> idx; Box box; int pri; uint64_t key; bool shown; int slot; };
+        struct Unit { std::vector<size_t> idx; Box box; int pri; uint64_t key; bool shown; int slot; size_t rank = 0; };
         std::vector<Unit> units;
         std::unordered_map<int, size_t> byGroup;
         for (size_t i = 0; i < items.size(); i++) {
@@ -72,7 +72,7 @@ public:
         }
         for (auto& u : units) {
             const auto m = memo_.find(u.key);
-            if (m != memo_.end() && call_ - m->second.call <= uint64_t(kGrace)) { u.shown = true; u.slot = m->second.slot; }
+            if (m != memo_.end() && call_ - m->second.call <= uint64_t(kGrace)) { u.shown = true; u.slot = m->second.slot; u.rank = m->second.rank; }
         }
         std::vector<size_t> order(units.size());
         for (size_t i = 0; i < order.size(); i++) order[i] = i;
@@ -80,6 +80,8 @@ public:
             const Unit& A = units[a]; const Unit& B = units[b];
             if (A.pri != B.pri) return A.pri < B.pri;
             if (A.shown != B.shown) return A.shown;
+            // Keep last frame's winners in order even once a newcomer has a shifted slot.
+            if (A.rank != B.rank) return A.rank < B.rank;
             return A.key < B.key;
         });
         std::vector<float> out(items.size(), kHidden);
@@ -100,7 +102,7 @@ public:
                 if (!clear) continue;
                 taken.push_back(b);
                 for (size_t i : u.idx) out[i] = shift[s];
-                memo_[u.key] = {call_, s};
+                memo_[u.key] = {call_, s, taken.size()};
                 break;
             }
         }
@@ -114,7 +116,7 @@ public:
 
 private:
     static constexpr float kHidden = std::numeric_limits<float>::quiet_NaN();
-    struct Memo { uint64_t call; int slot; };
+    struct Memo { uint64_t call; int slot; size_t rank; };
     std::unordered_map<uint64_t, Memo> memo_;
     uint64_t call_ = 0;
 };

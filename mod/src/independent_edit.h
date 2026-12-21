@@ -84,15 +84,15 @@ inline bool OutlineFits(const stake::Feature& f, size_t k) {
     for (size_t i = k; i < n; ++i) if (!InsideOutline(ring, X[i], Z[i])) return false;
     return !outline::TriangulateInside(X, Z, k).empty();
 }
-// #57: switching a pad to its drawn outline. Every point in order when that is a simple outline; otherwise the longest
-// first run of points that is one, with all the later points inside it (a pad drawn, then given inside points, then
-// switched to the hull and back). 0: every point (a crossing outline falls back to the hull, and the map says so).
+// Keep an authored boundary even when all points would also make a simple polygon.
+// The 1 m placement threshold doesn't apply to points moved after placement.
+// Only infer the boundary for pads that have no saved outline count.
 inline size_t DrawnRing(const stake::Feature& f) {
     const size_t n = f.pts.size();
+    if (f.ring >= 3 && f.ring < n) return f.ring;
     std::vector<double> X(n), Z(n);
     for (size_t i = 0; i < n; ++i) { X[i] = f.pts[i].x; Z[i] = f.pts[i].z; }
     if (n < 4 || outline::Simple(X, Z)) return 0;
-    if (OutlineFits(f, f.ring)) return f.ring;          // the outline it had before it was switched to the hull
     for (size_t k = n - 1; k >= 3; --k) if (OutlineFits(f, k)) return k;
     return 0;
 }

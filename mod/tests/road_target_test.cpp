@@ -34,6 +34,18 @@ int main() {
         Near("centre: the foot x", c.x, 10); Near("centre: the foot z", c.z, 0); Near("centre: its height", c.y, 10.5);
         True("centre: out of reach", !roadtarget::Centre({flat}, 4, 10, -40, 30).ok);
     }
+    {   // The outside of a sharp internal corner belongs to the rounded footprint.
+        auto f = Road(0, {{0,0,1}, {20,0,2}, {20,20,3}});
+        auto s = edgesnap::Straight(f, 0);
+        const auto corner = roadtarget::Surface({s}, 4, 21, -1);
+        True("internal vertex is on the road", corner.ok);
+        Near("corner uses vertex elevation", corner.y, 2);
+        True("corner excludes beyond radial width", !roadtarget::Surface({s}, 4, 23, -3).ok);
+        True("before open start excluded", !roadtarget::Surface({s}, 4, -1, -1).ok);
+        True("after open end excluded", !roadtarget::Surface({s}, 4, 21, 21).ok);
+        f.closed = true;
+        True("loop seam is internal", roadtarget::Surface({edgesnap::Straight(f, 0)}, 4, -1, -1).ok);
+    }
     // a banked 90 degree curve: the outside edge higher, a point off centre takes the bank at its own offset
     {
         auto f = Road(1, {{0, 0, 10}, {40, 0, 10}, {40, 40, 10}});

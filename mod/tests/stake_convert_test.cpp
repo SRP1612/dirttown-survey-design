@@ -108,6 +108,18 @@ static void SharedPointsAndOrder() {
     assert(Count(plan.share, 0) == 3 && Count(plan.share, 1) == 2);   // the shared tip is planted once
     assert(plan.points == 5 && plan.notes.size() >= 2);
 
+    // Coincident in plan, separated in height: neither selection order can drop a road end.
+    p.forks.clear();
+    branch.pts.back().y += 25;
+    for (bool reverse : {false,true}) {
+        std::vector<Pick> picks{{main.elementId, 0}, {branch.elementId, 1}};
+        if (reverse) std::reverse(picks.begin(), picks.end());
+        assert(!stake_convert::ToNative(p, picks, 0, {}, .5, plan, error));
+        assert(error.find("different heights") != std::string::npos && plan.share.sticks.empty());
+    }
+    branch.pts.back().y = main.pts[1].y + 0.0005;
+    assert(stake_convert::ToNative(p, {{main.elementId, 0}, {branch.elementId, 1}}, 0, {}, .5, plan, error));
+
     // A road the game's own links would visit in another order keeps a manual path.
     Project q;
     q.features.reserve(16);   // keep element references valid

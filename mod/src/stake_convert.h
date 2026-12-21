@@ -100,7 +100,7 @@ inline bool ToNative(const independent::Project& project, const std::vector<Pick
     // Pads keep every vertex. A road point shared with an element already
     // placed (a snap or fork) is planted once, so do roads after pads.
     std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.f->pad && !b.f->pad; });
-    struct Placed { double x, z; size_t item; };
+    struct Placed { double x, z, y; size_t item; };
     std::vector<Placed> placed;
     char b[256];
     for (size_t i = 0; i < items.size(); ++i) {
@@ -153,6 +153,11 @@ inline bool ToNative(const independent::Project& project, const std::vector<Pick
                 const double dd = std::hypot(q.x-o.x, q.z-o.z);
                 if (dd >= minGap) continue;
                 if (o.item != i && dd <= kShared && !f.pad) {
+                    if (std::fabs(q.y - o.y) > kShared) {
+                        snprintf(b, sizeof b, "%s point %zu and %s have different heights at the same position (%.3f m apart). Move one or match their heights.",
+                                 name.c_str(), j+1, Label(*items[o.item].f).c_str(), std::fabs(q.y - o.y));
+                        error = b; return false;
+                    }
                     keep[j] = false;
                     out.notes.push_back(name + " point " + std::to_string(j+1) + " is shared with " + Label(*items[o.item].f) + " and is planted once.");
                     break;
@@ -161,7 +166,7 @@ inline bool ToNative(const independent::Project& project, const std::vector<Pick
                          name.c_str(), j+1, dd, o.item == i ? "another of its points" : Label(*items[o.item].f).c_str(), minGap);
                 error = b; return false;
             }
-            if (keep[j]) placed.push_back({q.x, q.z, i});
+            if (keep[j]) placed.push_back({q.x, q.z, q.y, i});
         }
         std::vector<stake::P> kept;
         for (size_t j = 0; j < pts.size(); ++j) if (keep[j]) kept.push_back(pts[j]);

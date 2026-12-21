@@ -83,6 +83,22 @@ int main() {
             for (auto& b : at.bends) if (b.n == n && (b.st != align::Ok || !near(b.R, cap))) { printf("FAIL loop cap n%d st %d R %g cap %g\n", n, b.st, b.R, cap); bad++; }
         }
     }
+    {   // Unequal requests on the longest leg used to split it 15/5 despite a 10/10 edit limit.
+        auto f = F({{0,0,1},{20,0,1},{20,20,1},{0,20,1}}); f.closed = true;
+        for (int first : {1, 2}) {
+            auto build = [&](double r) { return Rs(f, [&](const stake::P& q) {
+                return q.n == first ? r : q.n <= 2 ? 10. : 4.;
+            }); };
+            auto a = build(30);
+            for (const auto& b : a.bends) if (b.n <= 2) {
+                if (!near(b.R, 10) || !near(b.capR, 10)) { printf("FAIL loop seam split\n"); ++bad; }
+                if (b.n != first) continue;
+                double to = align::CurrentRadius(b) - 1;
+                if (align::LimitRadius(b, -1, to) != align::RadiusEdit::Change || !near(to, 9)) ++bad;
+                for (const auto& next : build(to).bends) if (next.n == first && !near(next.R, 9)) ++bad;
+            }
+        }
+    }
     printf("align: %d failed\n", bad);
     return bad ? 1 : 0;
 }

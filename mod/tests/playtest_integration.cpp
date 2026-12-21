@@ -265,6 +265,15 @@ static int TestNativeRadialLiveHeight(MLApi& api) {
             const uint32_t roadId = road.elementId;
             mapview::MapEvent plant{mapview::MapEvent::PlantProjectElements};
             plant.refs = {{2,roadId},{0,padId}};
+            // The first click is read-only. A stale preview cannot replace existing colours.
+            stake_convert::Plan preview;
+            REQUIRE(PlanProjectElements(plant.refs, preview, plant.value));
+            REQUIRE(!g_importBusy && StickCount(0)==3 && StickCount(2)==0 && g_undo.Empty());
+            REQUIRE(plant.value.find("sampled") != std::string::npos);
+            auto stale = plant;
+            stale.value.clear();
+            MapEdit(stale);
+            REQUIRE(!g_importBusy && StickCount(0)==3 && StickCount(2)==0 && g_undo.Empty());
             MapEdit(plant);
             REQUIRE(g_importBusy); StepImport();
             REQUIRE(!g_importBusy && StickCount(0)==4 && StickCount(2)==3 && areas[0].mode==0 && areas[2].mode==1 && g_undo.Size()==1);
@@ -1454,7 +1463,7 @@ int wmain(int argc, wchar_t** argv) {
         RemoveFile(g_radiiFile); RemoveFile(bankFile);
         const auto& bendStick = g_design.f[0].pts[1];
         align::Alignment al; al.area = 0; al.feature = 0;
-        align::Bend bend; bend.n = bendStick.n; bend.id = bendStick.id; bend.st = align::Ok; bend.R = bend.want = 10;
+        align::Bend bend; bend.n = bendStick.n; bend.id = bendStick.id; bend.st = align::Ok; bend.R = bend.want = 10; bend.capR = 20;
         bend.pi = bendStick; al.bends.push_back(bend);
         g_align = {al};
         g_radius.clear(); g_bankE.clear();
@@ -1496,10 +1505,13 @@ int wmain(int argc, wchar_t** argv) {
         BendRadiusStep(0, 1, true);
         REQUIRE(g_radius.size() == 1 && g_radius.begin()->second == 12 && Exists(g_radiiFile));
         char value[128];
-        REQUIRE(RadialValue(1, 0, 1, value) && !strcmp(value, "Radius  12.00 m"));
-        g_align[0].bends[0].st = align::Reduced;
-        g_align[0].bends[0].want = 12;
-        REQUIRE(RadialValue(1, 0, 1, value) && !strcmp(value, "Radius  12.00 m  (fits 10.00 m)"));
+        // Simulate the alignment rebuild after the step and then a shorter neighbouring leg.
+        auto& fitted = g_align[0].bends[0];
+        fitted.R = fitted.want = g_radius.begin()->second;
+        REQUIRE(RadialValue(1, 0, 1, value) && !strcmp(value, "Radius  12.00 m  (limit 20.00 m)"));
+        fitted.st = align::Reduced;
+        fitted.R = fitted.capR = 10;
+        REQUIRE(RadialValue(1, 0, 1, value) && !strcmp(value, "Radius  10.00 m  (limit)"));
         g_align[0].bends[0] = bend;
         EditBendBank(0, 1, 1);
         REQUIRE(g_bankE.size() == 1 && Exists(bankFile));
@@ -1721,7 +1733,7 @@ int wmain(int argc, wchar_t** argv) {
         AddRadialSnapshot(shot);
         const auto json = shot.Json();
         REQUIRE(json.find("\"selected_ref\":{\"area\":0,\"id\":1}") != std::string::npos);
-        REQUIRE(json.find("\"sector\":5,\"area\":0,\"id\":4") != std::string::npos);
+        REQUIRE(json.find("\"sector\":5,\"page\":0,\"area\":0,\"id\":4") != std::string::npos);
         REQUIRE(json.find("\"move_x\"") != std::string::npos && json.find("\"automatic\":true") != std::string::npos);
         g_fpOpen = false;
         evidence::Object closed;

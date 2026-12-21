@@ -63,6 +63,12 @@ inline RadiusEdit LimitRadius(const Bend& b, int dir, double& to) {
     return RadiusEdit::Change;
 }
 
+// A bend can use the space left by its neighbour, with half the leg guaranteed.
+// Use the same allocation for the virtual loop seam, the fit and radius edits.
+inline double TangentLimit(double length, double other) {
+    return std::max(length - other, length / 2);
+}
+
 // radius(stick): the radius the player chose for that PI (or the default); spacing: metres between rings on arcs
 inline Alignment Build(const stake::Feature& ft, size_t feature, const std::function<double(const stake::P&)>& radius,
                        double spacing, double minR = 2, const Tie& tieS = Tie(), const Tie& tieE = Tie(),
@@ -80,7 +86,7 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
         a.pts.push_back(q);
     }
     // a loop: open it at a seam on its longest leg, so every stick is a bend. The seam sits where the two curves at
-    // that leg's ends leave the leg between them (their tangents as wanted, else shared in proportion).
+    // that leg's ends leave the leg between them (their requested tangents, else the usual leg sharing rule).
     if (ft.closed && a.pts.size() >= 3 && std::hypot(a.pts.back().x - a.pts.front().x, a.pts.back().z - a.pts.front().z) < pointTolerance) {
         char w[96]; snprintf(w, sizeof w, "%c%d and %c%d are on the same spot: move one", tag, a.pts.back().n, tag, a.pts.front().n);
         a.warn.push_back(w); a.pts.pop_back();
@@ -102,7 +108,7 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
         const double Ls = L(s), ta = wantT(s), tb = wantT((s + 1) % m);
         double f = 0.5;
         if (Ls > 1e-6) {
-            f = ta + tb <= Ls ? (Ls + ta - tb) / (2 * Ls) : ta / (ta + tb);
+            f = ta + tb <= Ls ? (Ls + ta - tb) / (2 * Ls) : std::min(ta, TangentLimit(Ls, tb)) / Ls;
             // A straight or sharp end wants no tangent. If the other end
             // uses the whole leg, a seam on the stick leaves zero length
             // to normalise below. Keep both parts at least 0.1 mm long
@@ -157,15 +163,14 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
     }
     // The edit limit: the most radius this bend gets in full with its neighbours as they are. On each leg it keeps
     // whatever the far end's curve leaves, and at least half the leg (the sharing rule below). A loop's seam leg
-    // (split above in proportion to the asked tangents) is one leg here, shared with the bend across the seam.
+    // is one leg here, shared with the bend across the seam.
     {
-        auto side = [](double L, double y) { return std::max(L - y, L / 2); };
         const double seam = a.closed ? leg[0] + leg[n - 2] : 0;
         for (size_t i = 1; i + 1 < n; i++) {
             Bend& b = a.bends[i - 1];
             if (b.st != Ok) continue;
-            const double l = a.closed && i == 1 ? side(seam, want[n - 2]) : side(leg[i - 1], want[i - 1]);
-            const double r = a.closed && i + 2 == n ? side(seam, want[1]) : side(leg[i], want[i + 1]);
+            const double l = a.closed && i == 1 ? TangentLimit(seam, want[n - 2]) : TangentLimit(leg[i - 1], want[i - 1]);
+            const double r = a.closed && i + 2 == n ? TangentLimit(seam, want[1]) : TangentLimit(leg[i], want[i + 1]);
             const double cap = std::min(l, r) / std::tan(b.delta / 2);
             b.capR = std::isfinite(cap) && cap > 0 ? std::floor(cap * 1000) / 1000 : 0;   // whole mm, at or under the fit
         }
@@ -173,13 +178,8 @@ inline Alignment Build(const stake::Feature& ft, size_t feature, const std::func
     // share each leg between the curves at its two ends: neither may run past the other
     std::vector<double> lim(n, 1e300);
     for (size_t j = 0; j + 1 < n; j++) {
-        double x = want[j], y = want[j + 1], L = leg[j];
-        if (x + y > L) {
-            if (x <= L / 2) y = L - x;
-            else if (y <= L / 2) x = L - y;
-            else x = y = L / 2;
-        }
-        lim[j] = std::min(lim[j], x); lim[j + 1] = std::min(lim[j + 1], y);
+        lim[j] = std::min(lim[j], TangentLimit(leg[j], want[j + 1]));
+        lim[j + 1] = std::min(lim[j + 1], TangentLimit(leg[j], want[j]));
     }
     for (size_t i = 1; i + 1 < n; i++) {
         Bend& b = a.bends[i - 1];

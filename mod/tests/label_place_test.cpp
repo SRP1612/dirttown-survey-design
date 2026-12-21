@@ -42,6 +42,20 @@ int main() {
         }
         True("equal labels touching by a pixel: steady", changes == 0);
     }
+    {   // The newcomer has the lower key. It must not take the incumbent's home next frame.
+        Placer p;
+        Item a{At(0,50), 10, 22}, b{At(1,50), 10, 11};
+        p.Place({a});
+        const auto first = p.Place({a,b});
+        bool steady = first[0] == 0 && Placer::Shown(first[1]) && first[1] != 0;
+        for (int i = 0; i < 60; ++i) {
+            const auto next = p.Place({b,a});
+            steady = steady && next[1] == 0 && next[0] == first[1];
+        }
+        True("late equal-priority label stays shifted even if draw order changes", steady);
+        b.pri = 0;
+        True("selection still overrides placement history", p.Place({a,b})[1] == 0);
+    }
     {   // priority wins over draw order: the selected stick, given last, keeps its spot
         Placer p;
         std::vector<Item> it = {{At(0, 0), 70, 1}, {At(0, 0), 40, 2}, {At(0, 0), 0, 3}};
