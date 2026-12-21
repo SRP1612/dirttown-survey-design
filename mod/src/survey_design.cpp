@@ -1196,7 +1196,7 @@ static uint64_t GeomSig() {
         mixi(ft.tieStartId); mixi(ft.tieEndId); mixi(ft.unlinked); mixi(ft.ring); mixi(ft.pts.size()); mixi(ft.tri.size());
         for (auto& q : ft.pts) { mixd(q.x); mixd(q.z); mixd(q.y); mixi(uint64_t(int64_t(q.n))); mixi(q.id); mixd(q.r); mixd(q.b); mixd(q.grade); mixd(q.gradeRadius); }
         for (auto& t : ft.tri) mixb(t.data(), sizeof t);
-        mixi(ft.cut.size());
+        mixi(ft.cut.size()); mixi(ft.drawnOutline);
     }
     mixi(g_curves); mixd(g_curveSpacing); mixd(g_curveR);
     mixi(g_independent);

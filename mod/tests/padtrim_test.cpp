@@ -139,6 +139,35 @@ int main() {
         True("sliver: a sane height there", h > 4.9 && h < 7.1);
     }
 
+    // ---- #57: Valley S&D pad P10 (points 105-117, as saved): a road-facing row inside the hull. Full, partial,
+    // then a limit under every triangle, which keeps the whole pad and says so (stake::TrimKeepsAll)
+    {
+        const auto p10 = {std::array<double, 3>{84.054, 37.982, 9.444}, {81.977, 27.613, 9.444}, {76.663, 22.667, 9.444},
+                          {68.254, 14.839, 9.444}, {64.508, 11.351, 8.963}, {78.259, -6.003, 9.444}, {93.454, -15.822, 9.444},
+                          {110.186, -14.177, 9.444}, {119.018, -3.315, 9.444}, {118.024, 12.160, 9.444}, {96.076, 44.938, 9.444},
+                          {85.245, 57.728, 7.675}, {84.469, 46.834, 9.444}};
+        auto full = Pad(p10, 0);
+        True("P10 off: 16 triangles", full.tri.size() == 16 && !stake::TrimKeepsAll(full));
+        size_t before = full.tri.size() + 1;
+        for (double m : {30.5, 22.9, 15.2}) {
+            auto f = Pad(p10, m);
+            const size_t kept = f.tri.size();
+            True("P10 partial: trimmed, fewer each step", stake::Trimmed(f) && kept < before && kept + f.cut.size() == 16 && !stake::TrimKeepsAll(f));
+            before = kept;
+            double top;   // a trimmed-out spot reads the kept outline (level outward), a kept one its plane
+            True("P10 partial: a kept triangle's centre is on the pad", [&] {
+                const auto& t = f.tri.front();
+                const double x = (f.pts[t[0]].x + f.pts[t[1]].x + f.pts[t[2]].x) / 3, z = (f.pts[t[0]].z + f.pts[t[1]].z + f.pts[t[2]].z) / 3;
+                return stake::PadTop(f, x, z, &top);
+            }());
+        }
+        auto all = Pad(p10, 3);
+        const double least = stake::TrimKeepsAll(all);
+        True("P10 3 m: whole pad kept, and reported", !stake::Trimmed(all) && all.tri.size() == 16 && least > 3);
+        auto at = Pad(p10, least);
+        True("P10 at the reported limit: trimming starts", stake::Trimmed(at) && !stake::TrimKeepsAll(at));
+    }
+
     printf(g_fail ? "\n%d FAILED\n" : "\nall passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

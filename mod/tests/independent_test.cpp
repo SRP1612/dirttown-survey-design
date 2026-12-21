@@ -144,6 +144,27 @@ static void SavedRamps() {
     puts("PASS project ramp reload, stale IDs, slot reassignment, edit history and pruning");
 }
 
+// #57: a pad's drawn outline is saved as format 9 (the pad's loop flag), read back, and refused on roads and strips
+static void DrawnOutlinePads() {
+    Project p;
+    auto& pad = p.Create(0, true);
+    for (auto [x, z] : {std::pair{0., 0.}, {20., 0.}, {20., 10.}, {10., 10.}, {10., 20.}, {0., 20.}}) pad.pts.push_back(point(p, x, z, 5));
+    const auto hull = Encode(p);
+    assert(hull.starts_with("SDPROJECT 3 "));
+    p.features[0].drawnOutline = true;
+    const auto drawn = Encode(p);
+    assert(drawn.starts_with("SDPROJECT 9 ") && drawn.find("pad 1 0 1 6 ") != std::string::npos);
+    auto q = roundTrip(p);
+    assert(q.features[0].drawnOutline && !q.features[0].closed);
+    const auto design = independent::Design(q);
+    assert(design.f[0].ring == 6 && design.f[0].tri.size() == 4 && !design.f[0].outlineCrossed);
+    Project old;
+    assert(Decode(hull, &old) && !old.features[0].drawnOutline && !old.features[0].closed);
+    auto& road = p.Create(1, false);
+    road.pts = {point(p, 50, 0), point(p, 60, 0)};
+    road.drawnOutline = true;
+    rejected(p);
+}
 static void TrimProjectPads() {
     Project p;
     auto& pad = p.Create(17, true);
@@ -170,6 +191,8 @@ static void TrimProjectPads() {
 int main() {
     SavedRamps();
     TrimProjectPads();
+    DrawnOutlinePads();
+    puts("PASS drawn outline pads: format 9, round trip, roads refused");
     ManyElements();
     PadConnections();
     {
