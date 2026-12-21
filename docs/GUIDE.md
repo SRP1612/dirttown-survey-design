@@ -531,7 +531,7 @@ Dirt Town controls when the game saves. S&D writes successful edits separately.
 - **Awaiting autosave** appears when the timer is unavailable or the save is due but unconfirmed. S&D can finish linking the draft when you reopen the site.
 - **Unlinked draft** means S&D could not link the project to this slot. For example, Dirt Town can reuse a slot that already has an S&D project or source choice. S&D protects those files and keeps the new draft in `pending/`. Further autosaves to that slot won’t resolve the conflict. [Check the files before editing further](#recover-a-project).
 
-**Extending an open road.** Choose the road in **Place point** or continue it in **Draw**. The first new point connects to the nearer end on the map. If both ends are equally close, it connects to the last end. A drawn extension stays together, and the existing points keep their order.
+**Adding to a road.** Choose the road in **Place point**. Place between two points to split their leg, including the closing leg of a loop. Beyond an open road, the point connects to the nearer end. Use **Draw** to extend an open road with several points at once. The drawn extension stays together and connects to the end nearest its first point.
 
 Select a road point in Edit and use the bottom toolbar.
 
