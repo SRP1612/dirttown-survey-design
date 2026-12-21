@@ -370,6 +370,15 @@ inline void TrimPad(Feature& ft, double maxEdge) {
     ft.tri.swap(keep); ft.cut.swap(cut);
     if (!ft.cut.empty()) ft.trimmedTop = padtrim::Make(PadVerts(ft), ft.tri);
 }
+// pad max edge m is on but shorter than every triangle, so padtrim keeps the whole pad (#57): the smallest limit that
+// would trim anything (the shortest triangle's longest edge). 0 otherwise.
+inline double TrimKeepsAll(const Feature& ft) {
+    if (!ft.pad || ft.padEdgeLimit <= 0 || ft.tri.empty() || !ft.cut.empty()) return 0;
+    const auto v = PadVerts(ft);
+    double least = 1e300;
+    for (auto& t : ft.tri) least = std::min(least, padtrim::MaxEdge(v, t));
+    return least > ft.padEdgeLimit + 1e-9 ? least : 0;
+}
 inline bool HasInteriorPadPoints(const Feature& ft) { return ft.pad && Ring(ft) < ft.pts.size(); }
 inline bool Trimmed(const Feature& ft) { return ft.pad && !ft.cut.empty(); }
 // a pad's outline as (i, j) legs: the hull ring, or a trimmed pad's kept triangles' outline; a road: its chain

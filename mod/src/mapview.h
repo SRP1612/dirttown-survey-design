@@ -6819,6 +6819,21 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             const size_t np = pf.pts.size();
                             if (place.prev) legRow("TO PREV", pf.pts[(found[0].point + np - 1) % np]);
                             if (place.next) legRow("TO NEXT", pf.pts[(found[0].point + 1) % np]);
+                            if (pf.pad && pf.padEdgeLimit > 0) {      // pad max edge m: what it does to this pad (#57)
+                                if (stake::Trimmed(pf)) {
+                                    snprintf(v, sizeof v, "%zu of %zu triangles", pf.tri.size(), pf.tri.size() + pf.cut.size());
+                                    kvRow("TRIMMED", v, kInk);
+                                    Tip("Pad max edge (Settings > Slopes & Pad trimming) leaves out triangles with a longer edge. The dashed ones are out of the surface, contours and quantities.");
+                                } else if (const double least = stake::TrimKeepsAll(pf)) {
+                                    char why[160];
+                                    snprintf(why, sizeof why, "Pad max edge %.4g %s is under every triangle: whole pad kept. Trims from %.1f %s.",
+                                             readout::Length(pf.padEdgeLimit), readout::Unit(), readout::Length(least), readout::Unit());
+                                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kRed));
+                                    ImGui::TextWrapped("%s", why);
+                                    ImGui::PopStyleColor();
+                                    Tip("A trim that would leave no triangle keeps them all. Raise Pad max edge to at least this pad's shortest triangle edge, or set 0 for off.");
+                                }
+                            }
                             if (!pf.pad && pf.area >= 0) {
                                 const auto order = RoadOrder(pf, place, in.independent, slots::NativeFlag(in.manualPaths, pf.area));
                                 kvRow(in.independent ? "POINT" : "PATH", order.c_str());
