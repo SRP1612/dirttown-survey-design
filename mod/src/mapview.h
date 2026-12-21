@@ -204,6 +204,7 @@ struct MapInput {
     const std::vector<ImportItem>* imports = nullptr;    // the IMPORT panel's files, newest first
     int padDestination = -1;
     const std::vector<stake::Feature>* projectFeatures = nullptr; // opened solo project, while viewing Game stakes
+    bool canConvert = false;                              // Game stakes, solo, live: the import panel offers #45 copies
     int importArmed = -1;                                // the file PLANT was pressed for once (the next press plants it)
     long long now = 0;                                   // unix seconds, for the panel's last-7-days filter (0: show all)
     const char* folder = nullptr;                        // null: "<game folder>\mod_configs\survey_design" (datadir::Root)
@@ -342,7 +343,10 @@ struct MapEvent {
                 JoinFork, DetachFork,
                 // Pad transitions use the road tip in refs[0], the pad elementId and x for length (0 auto).
                 JoinPad, DetachPad, PadLength, SwitchSource, PlantProjectPad, PreviewGameBake, ConfirmGameBake,
-                BindController };
+                BindController,
+                // Issue #45, Game stakes view. CopyStakesToProject: refs[i].area = a game colour to copy into
+                // the S&D project. PlantProjectElements: refs[i] = {game colour, S&D element ID}, at most 8.
+                CopyStakesToProject, PlantProjectElements };
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -651,9 +655,11 @@ struct MapState {
     const char* statusMode = "VIEW"; std::string statusSnap; double statusGrade = 0;
     // A snapshot crosses the source switch once. Only explicit confirmation plants it.
     std::optional<MapEvent> gameBake;
-    uint32_t importPad = 0;
-    int confirmPadColour = -1;
-    double confirmPadUntil = 0;
+    // Issue #45 copies on the import panel (Game stakes view). convertPicks: {game colour, S&D element ID}.
+    unsigned copyColours = 0xFF;
+    double copyConfirmUntil = 0;
+    std::vector<StickRef> convertPicks;
+    double convertConfirmUntil = 0;
     bool importOpen = false;                             // the IMPORT panel
     bool importAll = false;                              // ... lists every file, not only the last 7 days'
     bool importFromShare = false;                        // ... list exported files in share/ instead of import/
@@ -727,7 +733,7 @@ struct MapState {
         ramp::Clear(ramp); multi.clear(); box = BoxDrag(); ctx = StickRef(); delArm = 0; panelRect = {}; typingRect = {}; pen = Pen(); pendingPen.reset(); pendingPenId = 0;
         legend.clear(); legendBounds = {}; legendPage = 0; elementSearch[0] = 0;
         mapHide = 0; colMenu = -1; colRename = false;        // hidden colours belong to the old site's design
-        importPad = 0; confirmPadUntil = 0; gameBake.reset();
+        copyColours = 0xFF; copyConfirmUntil = 0; convertPicks.clear(); convertConfirmUntil = 0; gameBake.reset();
         legendTotal = 0; lastFootH = 0; lastBottomBarH = 0; relativeInput[0] = selHeightInput[0] = 0;
         vPinned = false; vAngle = std::numeric_limits<double>::quiet_NaN();   // a pinned vehicle belongs to the old map
     }
@@ -3027,52 +3033,143 @@ inline std::vector<std::string> ShareSteps(const MapInput& in) {
     return v;
 }
 
-// Copy only from the currently opened project. A slot or user label can be reused.
-inline void DrawProjectPadImport(MapState& st, const std::vector<stake::Feature>& features, int colour, float full) {
+// Issue #45, on the import panel while viewing Game stakes in solo play. Both copies are explicit
+// and confirmed. Game -> S&D appends elements and leaves the stakes. S&D -> game gives each chosen
+// element (up to the game's 8 colours) its own colour, replacing that colour's stakes.
+inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
     using namespace paper;
-    const stake::Feature* pad = nullptr;
-    for (const auto& f : features)
-        if (f.pad && (!pad || f.elementId == st.importPad)) pad = &f;
-    if (!pad) { st.confirmPadUntil = 0; return; }
-    if (st.importPad != pad->elementId) { st.importPad = pad->elementId; st.confirmPadUntil = 0; }
-    auto label = [](const stake::Feature& f) {
-        return f.Code() + " " + (f.name.empty() ? (f.shapedPad ? "Baked pad" : "Pad") : f.name)
-             + " (" + std::to_string(f.pts.size()) + ")";
+    const float k = S(), h = std::floor(24 * k), gapX = 5 * k;
+    int count[8] = {};
+    if (in.design) for (const auto& f : in.design->f) if (f.area >= 0 && f.area < 8) count[f.area] += int(f.pts.size());
+    const double now = ImGui::GetTime();
+    {
+        Font f(fBold, kCaps);
+        ImGui::TextUnformatted("GAME STAKES TO S&D POINTS");
+    }
+    bool any = false;
+    unsigned chosen = 0;
+    float x = 0;
+    for (int a = 0; a < 8; a++) {
+        if (!count[a]) continue;
+        any = true;
+        char label[48];
+        snprintf(label, sizeof label, "%s %d##copyCol%d", kColourNames[a], count[a], a);
+        const float w = ButtonW(label);
+        if (x > 0 && x + gapX + w <= full) ImGui::SameLine(0, gapX); else x = 0;
+        const bool on = (st.copyColours >> a) & 1;
+        if (Button(label, ImVec2(w, 0), on, kCaps, h)) { st.copyColours ^= 1u << a; st.copyConfirmUntil = 0; }
+        x += (x > 0 ? gapX : 0) + w;
+        if (on) chosen |= 1u << a;
+    }
+    if (!any) Dim("No game stakes to copy.");
+    else {
+        const bool armed = now < st.copyConfirmUntil;
+        ImGui::BeginDisabled(!chosen);
+        if (Button(armed ? "Confirm copy##copyStakes" : "Copy to S&D##copyStakes", ImVec2(0, 0), armed, kCaps, h)) {
+            if (armed) {
+                MapEvent e{MapEvent::CopyStakesToProject};
+                for (int a = 0; a < 8; a++) if ((chosen >> a) & 1) e.refs.push_back({a, 0});
+                st.events.push_back(e);
+                st.copyConfirmUntil = 0;
+            } else st.copyConfirmUntil = now + 10;
+        }
+        Tip("Add the chosen colours to your S&D project as new elements. Game stakes stay. Undo in S&D points removes the copy.");
+        ImGui::EndDisabled();
+        if (armed) { ImGui::SameLine(0, gapX); Dim("Click again within 10 s to copy."); }
+    }
+
+    const auto* features = in.projectFeatures;
+    if (!features || features->empty()) return;
+    // Drop picks whose element is gone, for example after an S&D undo.
+    std::erase_if(st.convertPicks, [&](const StickRef& r) {
+        return std::none_of(features->begin(), features->end(), [&](const auto& f) { return f.elementId == r.id; });
+    });
+    ImGui::Dummy(ImVec2(0, 4 * k));
+    {
+        Font f(fBold, kCaps);
+        ImGui::TextUnformatted("S&D POINTS TO GAME STAKES");
+    }
+    Note("Choose up to 8 elements. Each one gets its own game colour. A colour that has stakes is replaced.");
+    auto pickOf = [&](uint32_t id) {
+        return std::find_if(st.convertPicks.begin(), st.convertPicks.end(), [&](const StickRef& r) { return r.id == id; });
     };
-    const float k = S();
-    ImGui::TextUnformatted("S&D pad");
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(std::clamp(full - 205*k, 90*k, 310*k));
-    if (ImGui::BeginCombo("##projectPad", label(*pad).c_str())) {
-        for (const auto& f : features) if (f.pad && ImGui::Selectable(label(f).c_str(), &f == pad)) {
-            pad = &f;
-            st.importPad = f.elementId;
-            st.confirmPadUntil = 0;
+    auto colourFree = [&](int a) {
+        return !in.Locked(a) && std::none_of(st.convertPicks.begin(), st.convertPicks.end(), [&](const StickRef& r) { return r.area == a; });
+    };
+    auto colourText = [&](int a) {
+        char t[64];
+        if (in.Locked(a)) snprintf(t, sizeof t, "%s (locked)", kColourNames[a]);
+        else if (count[a]) snprintf(t, sizeof t, "%s (replaces %d)", kColourNames[a], count[a]);
+        else snprintf(t, sizeof t, "%s (empty)", kColourNames[a]);
+        return std::string(t);
+    };
+    const float rowH = h + ImGui::GetStyle().ItemSpacing.y;
+    const float listH = std::min(float(features->size()), 6.f) * rowH + 4 * k;
+    const float comboW = std::clamp(full * .4f, 120 * k, 190 * k);
+    if (ImGui::BeginChild("##convertList", ImVec2(full, listH))) {
+        for (const auto& f : *features) {
+            ImGui::PushID(int(f.elementId));
+            auto it = pickOf(f.elementId);
+            const bool on = it != st.convertPicks.end();
+            const std::string name = f.Code() + " " + (f.name.empty() ? (f.shapedPad ? "Baked pad" : f.pad ? "Pad" : "Road") : f.name)
+                                   + " (" + std::to_string(f.pts.size()) + ")";
+            const float nameW = std::max(60 * k, ImGui::GetContentRegionAvail().x - comboW - gapX);
+            ImGui::BeginDisabled(!on && st.convertPicks.size() >= 8);
+            if (Button(name.c_str(), ImVec2(nameW, 0), on, kCaps, h)) {
+                st.convertConfirmUntil = 0;
+                if (on) st.convertPicks.erase(it);
+                else {
+                    int colour = -1;
+                    for (int a = 0; a < 8 && colour < 0; a++) if (colourFree(a) && !count[a]) colour = a;
+                    for (int a = 0; a < 8 && colour < 0; a++) if (colourFree(a)) colour = a;
+                    if (colour >= 0) st.convertPicks.push_back({colour, f.elementId});
+                }
+            }
+            ImGui::EndDisabled();
+            if (!on && st.convertPicks.size() >= 8) Tip("The game has 8 stake colours. Clear another element first.");
+            it = pickOf(f.elementId);
+            if (it != st.convertPicks.end()) {
+                ImGui::SameLine(0, gapX);
+                ImGui::SetNextItemWidth(comboW);
+                if (ImGui::BeginCombo("##colour", colourText(it->area).c_str())) {
+                    for (int a = 0; a < 8; a++) {
+                        ImGui::BeginDisabled(in.Locked(a));
+                        if (ImGui::Selectable(colourText(a).c_str(), it->area == a) && it->area != a) {
+                            // Two elements never share a colour: swap with the element using it.
+                            for (auto& other : st.convertPicks) if (other.area == a) other.area = it->area;
+                            it->area = a;
+                            st.convertConfirmUntil = 0;
+                        }
+                        ImGui::EndDisabled();
+                    }
+                    ImGui::EndCombo();
+                }
+            }
+            ImGui::PopID();
         }
-        ImGui::EndCombo();
     }
-    ImGui::SameLine();
-    if (colour != st.confirmPadColour) st.confirmPadUntil = 0;
-    const bool ready = colour >= 0 && colour < 8;
-    const bool armed = ImGui::GetTime() < st.confirmPadUntil;
-    ImGui::BeginDisabled(!ready);
-    if (paper::Button(armed ? "Confirm##copyPad" : "Plant pad##copyPad", ImVec2(108*k,0), armed, kCaps, std::floor(24*k))) {
+    ImGui::EndChild();
+    const bool armed = now < st.convertConfirmUntil;
+    char label[64];
+    snprintf(label, sizeof label, armed ? "Confirm plant##plantElements" : "Plant %zu in game##plantElements", st.convertPicks.size());
+    ImGui::BeginDisabled(st.convertPicks.empty());
+    if (Button(label, ImVec2(0, 0), armed, kCaps, h)) {
         if (armed) {
-            MapEvent e{MapEvent::PlantProjectPad};
-            e.elementId = st.importPad; e.area = colour;
+            MapEvent e{MapEvent::PlantProjectElements};
+            e.refs = st.convertPicks;
             st.events.push_back(e);
-            st.confirmPadUntil = 0;
-        } else {
-            st.confirmPadColour = colour;
-            st.confirmPadUntil = ImGui::GetTime() + 10;
-        }
+            st.convertConfirmUntil = 0;
+        } else st.convertConfirmUntil = now + 10;
     }
-    Tip("Copy up to 256 points to an empty game colour. The game rebuilds the surface. No linked roads or transitions.");
+    Tip("Plant the chosen S&D elements as game stakes. Chosen colours are replaced and other colours stay. One Undo takes it back. Joins, widths and ramps stay in S&D.");
     ImGui::EndDisabled();
-    if (!ready) Dim(colour == -1 ? "All eight colours are occupied or locked." : "Waiting for live game stakes.");
-    else if (armed) ImGui::TextWrapped(pad->shapedPad
-        ? "Sample this road as a %s pad? Game stakes may fill inside bends."
-        : "Plant a separate %s pad? The game may join the points differently.", stake::kStickCol[colour]);
+    if (armed) {
+        std::string replaced;
+        for (const auto& r : st.convertPicks)
+            if (r.area >= 0 && r.area < 8 && count[r.area]) replaced += (replaced.empty() ? "" : ", ") + std::string(kColourNames[r.area]);
+        ImGui::TextWrapped(replaced.empty() ? "Click again within 10 s to plant into empty colours."
+                                            : "Click again within 10 s. This replaces the stakes in %s.", replaced.c_str());
+    }
 }
 
 // #36: Right-hand panel exact height entry (equivalent to Num5 without needing a numpad)
@@ -3767,7 +3864,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     std::vector<StickRef> chosen;                        // what the panel and the batch buttons act on
     if (many) chosen = st.multi; else if (selRef.Ok()) chosen.push_back(selRef);
     // the ramp range: dropped when the selection goes to another colour, an end when its stick is gone
-    if (!st.importOpen || !in.projectFeatures) st.confirmPadUntil = 0;
+    if (!st.importOpen || !in.canConvert) st.copyConfirmUntil = st.convertConfirmUntil = 0;
     if (hasSel) ramp::Follow(st.ramp, in.design->f[selFeature].area);
     if (ramp::Any(st.ramp)) {
         const stake::Feature* rf = RampRoad(in, st.ramp);
@@ -5050,7 +5147,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (paper::Button("Close##impcls", ImVec2(wCls, 0), false, kCaps, h)) st.importOpen = false;
             const ImVec2 afterCtrl = ImGui::GetCursorScreenPos();
             ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, afterCtrl.y) + 2 * k));
-            if (in.projectFeatures) DrawProjectPadImport(st, *in.projectFeatures, in.padDestination, full);
+            if (in.canConvert) DrawStakeConvert(st, in, full);
             const bool showAll = st.importAll || recent == total;
             if (total == 0)
                 Dim(st.importFromShare

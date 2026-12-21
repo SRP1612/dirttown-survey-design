@@ -909,6 +909,20 @@ Expand **More point info**. **BEND** gives turn angle and radius. **BANK** gives
 
 Moving a stick keeps its bank. Replacing it loses the override. Game stakes use [per-save files](#per-save-files). Project and share files keep cross-slope percentages for compatibility. No conversion is needed when entering an angle on the map.
 
+### Copy between game stakes and S&D points
+
+Both copies are on **File > Import** while you view **Game stakes** in solo play. Each asks you to click again within 10 seconds before it changes anything.
+
+**Game stakes to S&D points.** Under **Game stakes to S&D points**, every colour with stakes starts chosen. Click a colour to leave it out, then choose **Copy to S&D** and **Confirm copy**. Each colour becomes a new S&D element, or one element per manual road path. Bend radius, bank and grade settings come along. Colour names from the legend menu become element names. The wooden stakes stay as they were. Switch to **S&D points** with **Ctrl+F6** to see the copy. Undo there removes it in one step.
+
+**S&D points to game stakes.** Under **S&D points to game stakes**, click up to 8 roads or pads. The game has 8 stake colours, so each chosen element gets its own colour. S&D picks an empty unlocked colour first. Use the colour list beside an element to change it. A colour that already has stakes says **replaces** and loses those stakes. Choose **Plant in game**, check the colours named, then **Confirm plant**. One **Ctrl+Z** in Game stakes restores the previous stakes.
+
+- Each colour holds up to 256 stakes, at least 0.5 m apart. S&D refuses the whole copy and names the point when a stake would be too close to another, including a stake in a colour you keep.
+- A point shared by two chosen roads, such as a fork, is planted once.
+- Baked strips are sampled to edge pairs, as in [Bake to game stakes](#plant-a-project-pad-as-game-stakes). Pads need 3 to 256 points.
+- Closed roads become loop roads. If Dirt Town would link a road's stakes in a different order, the copy keeps the S&D order as a manual road path. Game Hold Grade still follows the game's own order.
+- Fitted forks, pad transitions, per-leg widths, ramps and locks stay in S&D. The game stakes are a snapshot. Later S&D edits do not move them.
+
 ### Baking a banked road to pad sticks (`Ctrl+Num6`)
 
 #### Plant a project pad as game stakes
@@ -923,7 +937,7 @@ To let someone grade your road without S&D, make a copy in a game colour. Dirt T
 
 **After an edit**, the wooden stakes still show the old design. The bake is a snapshot. Return to **S&D points** with **Ctrl+F6** to continue designing.
 
-**Keep a strip in S&D.** Use **Edit > More > Bake bank** or **Ctrl+Num6** to create a read-only pad in **Elements**. To plant it later, use **Bake to game stakes** on the strip, or switch to **Game stakes** and use **File > Import > S&D pad > Plant pad > Confirm**. No external file is needed.
+**Keep a strip in S&D.** Use **Edit > More > Bake bank** or **Ctrl+Num6** to create a read-only pad in **Elements**. To plant it later, use **Bake to game stakes** on the strip, or switch to **Game stakes** and plant it with [Copy between game stakes and S&D points](#copy-between-game-stakes-and-sd-points). No external file is needed.
 
 For a road already drawn in **Game stakes**, use **Ctrl+Num6** to plant the edges in a spare colour.
 

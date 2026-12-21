@@ -4,6 +4,10 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## Unreleased
+
+- **Copy between game stakes and S&D points** (#45). In Game stakes, open File > Import. Copy chosen colours into your S&D project as new elements, or plant up to 8 S&D roads and pads, each in its own game colour. Game stakes stay until you confirm a plant, and one Undo reverses it. [How the copies work](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#copy-between-game-stakes-and-sd-points).
+
 ## 1.0.0.1 (2026-12-20)
 
 - **Joystick and controller shortcuts.** Open Ctrl+M > Keys F1 > Change keys to add a spare button or D-pad direction alongside a keyboard shortcut. Try **nearest stake** and **follow curves**. Hardware support is experimental. Dirt Town can still use the same button.

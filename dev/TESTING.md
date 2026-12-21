@@ -474,6 +474,18 @@ from the checkout. The final ten sticks matched #582. No reload was performed. U
 - LP-1/2/3/5/7/8/10/15/22, PA-4. The closing leg warned at 29.2%, PROFILE returned to Y1 at 75.6 m, unmarked grading and both endpoint snaps refused (#1224-1249). Export had eight unique rows per file and closed LandXML (#1255). Swap, tidy, reopen and delete/undo worked (#1266-1297). Still check world joins, key conflicts, insertion, marked seam grading and shading, snap controls and re-import.
 - HL-3 through HL-6. Journal #1364 recorded 1,613.63 ms of file I/O in a 1,639.15 ms frame with async off and standalone tests running. The operation is unknown. Trace file activity with async off/on without concurrent builds or repeated captures.
 
+## Stake conversion checks (#45, not yet tried in game)
+
+Use a solo copy of a save. View **Game stakes** and open **File > Import**.
+
+- [ ] SC-1. Copy two colours, one road with a set bend radius and bank and one pad, to S&D. Confirm the wooden stakes are unchanged. In S&D points check two new elements, their names, radius and bank. One Undo removes both.
+- [ ] SC-2. Copy a colour with a manual road path and a branch. Check one S&D element per chain.
+- [ ] SC-3. Plant an S&D road and pad into an empty colour and an occupied colour. Check the replaced colour, road/pad mode, bend settings and the grade grid. One Ctrl+Z restores the previous stakes.
+- [ ] SC-4. Try a ninth element, a locked colour, a point 0.3 m from a stake in a colour you keep, and a 257-point road. Each is refused with nothing planted.
+- [ ] SC-5. Plant a forked pair of roads and a baked strip. The shared fork point is planted once and the strip is sampled. Check the notes in the log.
+- [ ] SC-6. Plant a zig-zag road whose game order differs. Check its manual path on the map and how game Hold Grade links it.
+- [ ] SC-7. Repeat SC-1 and SC-3 with the standalone edition.
+
 ## Remaining test runs
 
 - **Automation.** Run standalone mod and tools tests on the candidate. Use recorded solo input and fresh dumps for repeatable map, history and preview checks. Standalone results cannot establish live passes.
