@@ -8,6 +8,8 @@
 #include <atomic>
 #include <memory>
 #include <cstddef>
+#include <cstdio>
+#include <string>
 
 namespace trial {
 
@@ -153,5 +155,44 @@ inline bool Sample(const Run& run, const Edge& e, float offset, Errors* out) {
     if (!std::isfinite(r.plus) || !std::isfinite(r.minus) || !std::isfinite(r.centre)) return false;
     *out = r;
     return true;
+}
+
+// One loader-log line on why a blade does or doesn't sample: the edge as the game
+// reports it, then the centre and each tip against the run's road (station, distance
+// from the centreline, half width, allowed margin, end planes). For a fork or pad the
+// geometry is against the linked road and the verdict is the whole-blade Sample.
+inline std::string Explain(const Run& run, const Edge& e) {
+    std::string out;
+    auto add = [&](const char* fmt, auto... v) {
+        char buf[256];
+        const int n = std::snprintf(buf, sizeof buf, fmt, v...);
+        if (n > 0) out.append(buf, size_t(std::min(n, int(sizeof buf) - 1)));
+    };
+    add("edge=(%.3f,%.3f,%.3f) dir=(%.3f,%.3f,%.3f) width=%.3f allowance=%.2f surface=%s",
+        e.x, e.y, e.z, e.dx, e.dy, e.dz, e.width, run.tipAllowance,
+        run.pad ? "pad" : run.fork ? "fork" : "road");
+    const bool simple = !run.fork && !run.pad;
+    const double end = run.road.roadEnd > 0 ? run.road.roadEnd : run.road.total;
+    add(" road=%.2f..%.2f closed=%d", run.road.roadStart, end, int(run.road.closed));
+    const char* names[] = {"centre", "plus", "minus"};
+    const double arms[] = {0, e.width / 2., -e.width / 2.};
+    for (int i = 0; i < 3; ++i) {
+        const double x = e.x + arms[i] * e.dx, z = e.z + arms[i] * e.dz;
+        bank::Where w;
+        if (!bank::Locate(run.road, x, z, &w)) { add(" %s=(%.2f,%.2f) unlocated", names[i], x, z); continue; }
+        const double half = bank::WidthAt(run.road, w.s, 2 * run.road.halfWidth) * .5;
+        const double margin = i ? junction::Road::TipMargin(run.tipAllowance, std::abs(arms[i]), half) : 0;
+        const double along = (x - w.fx) * w.tx + (z - w.fz) * w.tz;
+        double y = 0;
+        const bool ok = i ? Target(run.road, x, z, &y, run.tipAllowance, std::abs(arms[i]))
+                          : Target(run, x, z, &y);
+        add(" %s=(%.2f,%.2f) s=%.2f d=%.2f half=%.2f margin=%.2f along=%.3f %s", names[i], x, z, w.s, w.d,
+            half, margin, along, i && !simple ? "geometry" : ok ? "in" : "OUT");
+    }
+    if (!simple) {
+        Errors r;
+        add(" blade=%s", Sample(run, e, 0, &r) ? "in" : "OUT");
+    }
+    return out;
 }
 } // namespace trial
