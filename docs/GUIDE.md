@@ -288,7 +288,7 @@ Hold **R** or the mouse button below to open the wheel. Check the point ID befor
 
 - **Select or cancel.** Release in the centre to select the target. After you visit a wedge the centre changes to **Cancel**. Return there and release to skip the action.
 - **Adjust as you scroll.** Hover over **Height**, **Radius**, **Bank** or **Grade break**. Scroll up to increase or down to decrease. Each notch takes effect immediately. Release to close and use **Ctrl+Z** to undo an edit. Grade break uses 0.5 m steps. Decrease past zero for Auto.
-- **Release to act.** **Level** sets the whole road or pad to the target’s height. **Delete** removes the target. **Move** keeps the height. Check the preview links before releasing over **Move**.
+- **Release to act.** **To ground** sets the target to the current ground beneath it. The hint shows the ground height and the change. **Delete** removes the target. **Move** keeps the height. Check the preview links before releasing over **Move**.
 
 ![Move previews a 13.02 m change to R01 point 2. Compare the grey and gold links below the wheel before releasing.](images/radial_menu.jpg)
 

@@ -4571,6 +4571,7 @@ static bool CurrentEditHeight(int area, const stake::P& q, double* height) {
     return false;
 }
 
+static void ToGround(const std::vector<selection::StickRef>& refs, const std::vector<double>& ys);
 static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtPoll = false, bool blocked = false) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
     const bool up = action == 1 || (!action && ShortcutPressed("raise stake", ctrlDown, false));
@@ -4593,8 +4594,9 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
     const bool edgeK = action == 22 || (!action && ShortcutPressed("snap to edge", false, shiftDown));   // Ctrl+Num4 (plain Num4 is move here)
     const bool loopK = action == 25 || (!action && ShortcutPressed("loop road"));
     const bool laterK = action == 26 || (!action && ShortcutPressed("loop stick later"));   // Ctrl+Num7 / Ctrl+Num1
+    const bool groundK = action == 27;                        // radial: the target to the current ground beneath it
     const bool undoK = undo && !del;                          // a key bound to both: delete wins (the loader matches Ctrl / Shift / Alt exactly)
-    if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || gup || gdn || place || bakeK || del || loopK || laterK) || g_typing || blocked) return;
+    if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || gup || gdn || place || bakeK || del || loopK || laterK || groundK) || g_typing || blocked) return;
     if (g_independent) {
         using E = mapview::MapEvent;
         E e;
@@ -4641,6 +4643,14 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
             }
         }
         else if (del) e.kind = E::Delete;
+        else if (groundK) {
+            size_t fi, pi;
+            if (!ref.Ok() || !g_design.At(g_stake, &fi, &pi)) { Say("Select an S&D point first"); return; }
+            const auto& q = g_design.f[fi].pts[pi];
+            float gy = 0;
+            if (!g_site || !DtGround(g_site, float(q.x), float(q.z), &gy) || !std::isfinite(gy)) { Say("Snap to ground: no ground under this point"); return; }
+            e.kind = E::ToGround; e.ys = {double(gy)};
+        }
         else if (here && have) { e.kind = E::Move; e.x = pos[0]; e.z = pos[2]; }
         else if (gup || gdn) {
             size_t fi, pi;
@@ -4678,6 +4688,12 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
         if (bakeK) { if (ft.pad) Say("Bake: select a stick of a road (this is a pad)"); else BakeRoad(fi); return; }
         if (del && ft.area >= 0 && q.idx >= 0) { DeleteStick(ft.area, q.idx, q.id, q.n); return; }
         if (ft.area < 0 || q.idx < 0) return;                 // edits go by the game's index (idx) and id, never the shown n
+    }
+    if (groundK) {                                            // the stick to the current ground beneath it, one undo step
+        float gy = 0;
+        if (!g_site || !DtGround(g_site, float(q.x), float(q.z), &gy) || !std::isfinite(gy)) { Say("Snap to ground: no ground under %c%d", tag, q.n); return; }
+        ToGround({{ft.area, q.id}}, {double(gy)});
+        return;
     }
     if (here) {                                               // the stick to where you stand, its height kept
         if (!have) return;
@@ -8506,7 +8522,10 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             }
             snprintf(hint,sizeof hint,"%s   %s unavailable here",tag,sector == 3 ? "Grade break" : radial::labels[sector]);
         } else if (sector == 6) {
-            snprintf(hint,sizeof hint,"Level the %s to %s at %.2f %s",f.pad ? "pad" : "road",tag,readout::Length(q.y), readout::Unit());
+            float gy = 0;
+            if (g_site && DtGround(g_site, float(q.x), float(q.z), &gy) && std::isfinite(gy))
+                snprintf(hint,sizeof hint,"Snap %s to the ground   %.2f %s (%+.2f)",tag,readout::Length(gy),readout::Unit(),readout::Length(gy-q.y));
+            else snprintf(hint,sizeof hint,"%s   No ground under this point",tag);
         } else if (sector == 7) {
             snprintf(hint,sizeof hint,"Release to delete %s",tag);
         } else snprintf(hint,sizeof hint,"Release to select %s   Esc to cancel",tag);

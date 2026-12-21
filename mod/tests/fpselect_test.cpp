@@ -39,7 +39,7 @@ int main() {
     check(EditAction(3,false)==11 && EditAction(3,true)==12, "grade break up and down");
     check(!Adjustable(4) && EditAction(4,false)==13 && EditAction(4,true)==13, "place point one-shot");
     check(!Adjustable(5) && EditAction(5,false)==5 && EditAction(5,true)==5, "move here one-shot");
-    check(!Adjustable(6) && EditAction(6,false)==6 && EditAction(6,true)==6, "level one-shot");
+    check(!Adjustable(6) && EditAction(6,false)==27 && EditAction(6,true)==27, "to ground one-shot");
     check(!Adjustable(7) && EditAction(7,false)==8 && EditAction(7,true)==8, "delete one-shot");
     check(EditAction(selectSector,false)==0 && EditAction(-1,true)==0, "selection and cancel never edit");
     check(BeltLine("tick 99264 belt sticks\r",false) && BeltLine("tick 99301 sticks in hand: area 1",true)
