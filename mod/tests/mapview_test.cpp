@@ -3896,10 +3896,35 @@ static void TestNearestProjectEnd() {
     CHECK(apply(draw) && ids()==std::vector<uint32_t>({6,5,4,1,2,3}) && selected.id==6);
     point.area=65; point.x=50;
     CHECK(apply(point) && ids().back()==7);
-    point.x=10; point.z=12; // equal distance, retain the original append behaviour
-    CHECK(apply(point) && ids().back()==8);
+    point.x=7; point.z=3; point.y=19;
+    CHECK(apply(point) && ids()==std::vector<uint32_t>({6,5,4,1,8,2,3,7}) && selected.id==8);
+    const auto& inserted = p.features.front().pts[4];
+    CHECK(inserted.x==7 && inserted.z==3 && inserted.y==19);
+    CHECK(!p.widths.contains(bank::RoadWidthKey(65,1,2)));
+    CHECK(p.widths.at(bank::RoadWidthKey(65,1,8))==8 && p.widths.at(bank::RoadWidthKey(65,8,2))==8);
+    CHECK(apply(E{E::Undo}) && ids()==std::vector<uint32_t>({6,5,4,1,2,3,7}));
+    CHECK(apply(E{E::Redo}) && ids()==std::vector<uint32_t>({6,5,4,1,8,2,3,7}));
     draw.pts={{-25,2,17}}; draw.value="insert";
-    CHECK(apply(draw) && ids()==std::vector<uint32_t>({6,9,5,4,1,2,3,7,8}));
+    CHECK(apply(draw) && ids()==std::vector<uint32_t>({6,9,5,4,1,8,2,3,7}));
+}
+
+static void TestInsertOnClosingLeg() {
+    using E = mapview::MapEvent;
+    independent::Editor ed;
+    auto& p = ed.project;
+    auto& loop = p.Create(65,false);
+    loop.closed = true;
+    loop.pts = {{0,0,10,1,1},{40,0,10,2,2},{40,40,10,3,3},{0,40,10,4,4}};
+    p.nextId = 5;
+    p.widths[bank::RoadWidthKey(65,4,1)] = 8;
+    independent::Ref selected;
+    std::string error;
+    E point{E::Add}; point.area=65; point.x=-3; point.z=15; point.y=11;
+    CHECK(ed.Apply(independent::Design(p),point,selected,{},10,
+        [](const auto&, auto&) { return true; },error));
+    CHECK(p.features.front().closed && p.features.front().pts.back().id==5);
+    CHECK(p.widths.size()==2);
+    CHECK(p.widths.at(bank::RoadWidthKey(65,4,5))==8 && p.widths.at(bank::RoadWidthKey(65,5,1))==8);
 }
 
 static void TestTrimmedProjectTransition() {
@@ -4495,6 +4520,7 @@ static void TestRadialLayout() {
 int main() {
     TestRadialLayout();
     TestNearestProjectEnd();
+    TestInsertOnClosingLeg();
     TestTrimmedProjectTransition();
     TestPadTransitionEditor();
     TestDirectBake();
