@@ -87,7 +87,7 @@ Omit `--html-only` to rebuild the release PDF too.
 
 ## Development notes
 
-`dev\` holds the status notes (`HANDOFF.md`), roadmap (`PLAN.md`), in-game test checklist (`TESTING.md`) and research on the game's internals (`research\`).
+`dev\` holds the current state (`HANDOFF.md`), roadmap (`ROADMAP.md`), in-game test checklist (`TESTING.md`), release process (`RELEASING.md`) and research on the game's internals (`research\`). Finished plans and reviews are in `dev\archive\`.
 
 ## Credits
 

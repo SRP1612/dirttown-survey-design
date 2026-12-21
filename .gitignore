@@ -26,5 +26,3 @@ docs/NEXUS_DESCRIPTION_v2.txt
 *api_key*
 .env
 *.env
-# Gemini app packet bundles (rebuild with dev/gemini_app/pack.py)
-dev/gemini_app/*.bundle*.txt

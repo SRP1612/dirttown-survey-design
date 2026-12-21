@@ -23,7 +23,7 @@ Focused automated checks passed, including 801 headless map checks. All nine fea
 ## Historical merge ledger through Wave 7
 
 One row per merge to `main` since the game was last available. Work down it in order at the next play-test. A feature
-that fails and can't be fixed quickly: `git revert -m 1 <merge>`. Workflow: `WAVE5.md`, "Offline workflow".
+that fails and can't be fixed quickly: `git revert -m 1 <merge>`. Workflow: `archive/WAVE5.md`, "Offline workflow".
 
 Game status: `untested` / `passed` / `failed` / `reverted`. Risk: what could hurt a player's save or game if it's wrong.
 

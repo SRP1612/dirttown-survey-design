@@ -46,16 +46,16 @@ These are candidates for [the website](../docs/index.html), the [guide](../docs/
 
 | Placement | Where to look | What to keep |
 |---|---|---|
-| Website S&D points, guide branch tutorial | [Pass 3](PASS3_2026-12-19.md), 06:12–06:15 and #156, #161, #172 | Show the R01 point snap and the separate R02 branch. Skip the zero-length refusal at 06:13 or retake the click. Keep all three original points visible. |
+| Website S&D points, guide branch tutorial | [Pass 3](archive/PASS3_2026-12-19.md), 06:12–06:15 and #156, #161, #172 | Show the R01 point snap and the separate R02 branch. Skip the zero-length refusal at 06:13 or retake the click. Keep all three original points visible. |
 | Fork fitting GIF and guide still | Pass 3, 08:16–08:19, #215 | Show Via changing from 9.5 m to 14.5 m and back to Auto. Use #215 separately for the T fork. |
-| Guide midpoint placement | [Pass 4](PASS4_2026-12-19.md), 03:25–03:27, #64 and #69, or 05:04–05:05, #101 and #106 | Keep the R01 midpoint preview and the resulting point together. Pass 3 placed this point incorrectly. |
+| Guide midpoint placement | [Pass 4](archive/PASS4_2026-12-19.md), 03:25–03:27, #64 and #69, or 05:04–05:05, #101 and #106 | Keep the R01 midpoint preview and the resulting point together. Pass 3 placed this point incorrectly. |
 | Website yard approach, guide Join pad | [Initial solo run](TESTING.md#release-1000-check), 06:16–06:50, #129 and #157 | Use the profile and cut/fill view for the 7 m approach from R03 to P01. Show the pad surface staying fixed. |
 | Website Sharing, guide import preview | Pass 4, #162, #190, #194 and 09:38–09:40 | Retake the S&D project export and Add preview on 1.0. The old disabled sharing view is obsolete. Use the two-stick Game stakes preview only for wooden stakes. Remove identifying filenames and paths before use. |
 | Website Road design, guide banking | Pass 3, #234 and #239 | Pair the 84% and 100% diagrams with their 40° and 45° labels. Retake the obscured world ribbon. |
 
 ### Flower Hill preview media in use
 
-The website's Junctions section uses `sd_t_junction.jpg` from [Pass 3](PASS3_2026-12-19.md), session `134421945805081202_32832`, #183 (build `3ed2d55`). Source `mark_74343324-20261219-170748_t33297/shot_ui.jpg`, crop 1696 × 1072 at (464, 200). R02 is selected before fitting. Use #215 for the fitted T fork.
+The website's Junctions section uses `sd_t_junction.jpg` from [Pass 3](archive/PASS3_2026-12-19.md), session `134421945805081202_32832`, #183 (build `3ed2d55`). Source `mark_74343324-20261219-170748_t33297/shot_ui.jpg`, crop 1696 × 1072 at (464, 200). R02 is selected before fitting. Use #215 for the fitted T fork.
 
 The two 1900 × 1068 stills are the website's layout switcher. `sd_source_stakes.jpg` opens the printable guide. `sd_source_points.jpg` illustrates the solo walkthrough and serves as the poster for `docs/media/solo-layouts.mp4` (1440 × 810, silent, 8.83 seconds). The clip is a source switch on foot. Keep the tracking, road construction and earthwork demonstrations separate. Confirm the stills and clip against the final controls before sign-off. Retain the earlier-build labels on the other gallery examples until replacements are reviewed.
 
@@ -109,7 +109,7 @@ All crops are from Dirt Town public build `25c710534b58`. Coordinates are width 
 | Source | Session and mod commit | Recording or F8 |
 |---|---|---|
 | B / C | `134422076766852681_61816` · `64ab824` | Dec 19, B `20-36-14-465`, C `20-40-28-722`. Game stakes. Check #82 and #117. |
-| Pass 4 | `134421974194222775_41904` · `f697e43` | Dec 19, `17-44-04-733`, [midpoint retest](PASS4_2026-12-19.md). |
+| Pass 4 | `134421974194222775_41904` · `f697e43` | Dec 19, `17-44-04-733`, [midpoint retest](archive/PASS4_2026-12-19.md). |
 | j6 | `134422224322366331_1128` · `b9f2bd7` | Dec 20, #143 `004506_t203107` after the 8.5 m fit at #133. |
 | j8 | `134422295851255829_42948` · `fc08cb8` | Dec 20, #52 `024123_t534156` confirms Connect. #47 still has the tool armed. |
 | D / E | `134422401748624764_63804` · `a5f1180` | Dec 20, D `05-43-55-175`, E `05-46-08-993`, #167 `054710_t34739`. |
@@ -126,7 +126,7 @@ All crops are from Dirt Town public build `25c710534b58`. Coordinates are width 
 | map_toolbar.jpg | #167 · 2544 × 164 at (8, 1198) | Guide §5. Unobstructed lower controls. #162 has a tooltip. |
 | radial_menu.jpg | E 00:12 · 880 × 704 at (840, 480) | Website On foot and guide §3. R01 point 2 Move preview, 13.02 m. No claim about committing the move. |
 
-The [Pass 3](PASS3_2026-12-19.md) T junction also appears in guide §3. Keep the existing material for world depth, quantities, pad selection, banking and sharing. The recent alternatives either show a different task, lack complete coverage or include identifying file details. The existing solo layout movie has a printable still. The remaining gallery and cab material still needs its older-build labels.
+The [Pass 3](archive/PASS3_2026-12-19.md) T junction also appears in guide §3. Keep the existing material for world depth, quantities, pad selection, banking and sharing. The recent alternatives either show a different task, lack complete coverage or include identifying file details. The existing solo layout movie has a printable still. The remaining gallery and cab material still needs its older-build labels.
 
 ### Shots still needed
 
@@ -134,7 +134,7 @@ The [Pass 3](PASS3_2026-12-19.md) T junction also appears in guide §3. Keep the
 - **Controls and upgrade.** Recheck the final mouse preset, key card, source switch and enabled toolbar controls against the shipping build. The [current key card](../docs/images/sd_key_card.jpg) in the website upgrade section and [guide key card](../docs/GUIDE.md#key-card) uses the default right-mouse preset. The refreshed `map_keys_panel.jpg` shows **Change keys** and left-click placement.
 - **On foot.** With a physical mouse, record a single wheel step on a highlighted wedge, then release. Show the final value holding steady.
 - **Game stakes roads.** The stills cover Connect and mixed widths. For motion, show the same links surviving a drag with [M] visible. Use B 02:37–03:10 for the width change.
-- **Sharing and driving.** Retake the import preview with neutral file names if needed. In [Pass 2](PASS2_2026-12-19.md), 24:50 shows ON and GAME HOLD OFF before the pause regression. D 01:45 shows OFF and #92 shows an unsupported machine. None establishes current tracking behavior.
+- **Sharing and driving.** Retake the import preview with neutral file names if needed. In [Pass 2](archive/PASS2_2026-12-19.md), 24:50 shows ON and GAME HOLD OFF before the pause regression. D 01:45 shows OFF and #92 shows an unsupported machine. None establishes current tracking behavior.
 - **Final review.** Check every gallery caption, control name, image description and link. Pair each online clip with a printable still. Record the source, final filename, crop and destination in this list and update [the image records](release_gate.toml). Replace the older-build notice once all illustrations match. Review HTML and packaged PDF before sign-off.
 
 ### Capture checklist by case
@@ -201,7 +201,7 @@ Reviewed four F8 dumps. The two at 05:27 show a road draft and partially loaded 
 
 ## Earlier capture notes from the December 15 recording
 
-The video sources are from the 1920x1080 Bandicam recording of 2026-12-15; times are seconds. See `dev/video_frames.py` and `dev/VIDEO_REVIEW_2026-12-15.md` for the extraction tool and review notes. The F8 source is dump `231027_t5061`.
+The video sources are from the 1920x1080 Bandicam recording of 2026-12-15; times are seconds. See `dev/video_frames.py` and `dev/archive/VIDEO_REVIEW_2026-12-15.md` for the extraction tool and review notes. The F8 source is dump `231027_t5061`.
 
 - Walkthrough `road_profile.jpg`: taken 2026-12-16 (video t312), not signed off. Profile panel crop; grey current line is hidden under brown because nothing was dug, and the end leg is -59.3 %.
 - #41 interim `vehicle_footprint_map.jpg`: taken 2026-12-16 (video t537), not signed off. Excavator footprint is 4.7 x 3.5 m; its label overlaps rings, it is not pinned, and there is no tight-bend red ring. #41 remains todo.

@@ -1,4 +1,4 @@
-// turn.h - design vehicles and road guidance ("AutoTURN lite", PLAN.md; issue #12 "sense of scale"): a few machine
+// turn.h - design vehicles and road guidance ("AutoTURN lite", dev/ROADMAP.md; issue #12 "sense of scale"): a few machine
 // presets (wheelbase, width, length, steer angle), the tightest bend each can drive, how far its rear wheels cut
 // inside a bend (offtracking), the circle it needs to turn round in, grade bands (works / at your own risk / too
 // steep), and a round scale-bar length for a zoom. Plain maths, no game and no ImGui: tests/turn_test.cpp.
@@ -119,7 +119,7 @@ inline double FrontOverhang(const Vehicle& v) {
     return v.frontOver >= 0 ? std::min(v.frontOver, spare) : spare / 2;
 }
 
-// the tightest centreline radius the vehicle can drive: R_min = L / tan(steer) + T / 2 (PLAN.md step 1), the outer
+// the tightest centreline radius the vehicle can drive: R_min = L / tan(steer) + T / 2 (dev/ROADMAP.md, step 1), the outer
 // rear wheel's path at full lock. Articulated: the outer wheel of whichever axle runs the wider circle (both the same
 // with the hinge in the middle). 0 for a machine that turns on the spot: any bend works.
 inline double MinRadius(const Vehicle& v) {
@@ -139,7 +139,7 @@ inline double SweptRadius(const Vehicle& v) {
     return std::hypot(AxleRadius(v) + v.width / 2, v.wheelbase + over);
 }
 
-// offtracking on a bend of centreline radius R: the rear axle runs R - sqrt(R^2 - L^2) inside the front (PLAN.md
+// offtracking on a bend of centreline radius R: the rear axle runs R - sqrt(R^2 - L^2) inside the front (ROADMAP.md
 // step 2): the extra road width the bend needs. Articulated: the hinge's circle is shared, so the rear axle runs on
 // sqrt(R^2 + a^2 - b^2): R minus that (0 with the hinge in the middle). Pivoting machines: 0.
 // R not above L (a bend the machine cannot drive): NaN.

@@ -8,7 +8,7 @@
 // A feature is a pad when its name says "pad" (or it closes on itself), else a road (a centreline chain).
 // Game coordinates inside: x = easting - E0, z = -(northing - N0).
 //
-// Design surface (how the game builds it is not confirmed yet, see dev/PLAN.md):
+// Design surface (how the game builds it is not confirmed yet, see dev/ROADMAP.md):
 //   pad:  the game's sticks: the convex hull of the sticks is the outline, and a Delaunay triangulation of all of
 //         them (a stick inside lifts or drops the middle: a pyramid) is the top (ShapePad, dev/research/stick_functions.md).
 //         A design file's ring: a fan of triangles from its first corner; outside, no pad.

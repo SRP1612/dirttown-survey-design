@@ -49,14 +49,14 @@ has 98 points. Do not reuse that project as the 97-point baseline. The fork choi
 
 ### Pass 2 on 2026-12-19
 
-[Evidence review and remaining checks](PASS2_2026-12-19.md) for session `134421897433020853_10468`,
+[Evidence review and remaining checks](archive/PASS2_2026-12-19.md) for session `134421897433020853_10468`,
 `702dc5f-dirty`, loader 4.0.6. The bank reset passed on the archived patch. Leave SDE-14 open
 for the ribbon comparison. Retest SNAP-1, MAN-PAUSE-1 and CAPTURE-1 on the new build.
 The other ticks above belong to the earlier session only.
 
 ### Pass 3 on 2026-12-19
 
-[Evidence review and midpoint discrepancy](PASS3_2026-12-19.md) for session `134421945805081202_32832`,
+[Evidence review and midpoint discrepancy](archive/PASS3_2026-12-19.md) for session `134421945805081202_32832`,
 `3ed2d55`, loader 4.0.6. CAPTURE-1, SDE-11 and SDE-12 passed on this build. The SNAP-1
 branch fix passed. A separate issue affected the exact position of a deliberate insertion.
 Retest MIDPOINT-1 on `f697e43` and leave MAN-PAUSE-1 to the player. SDE-3 still needs
@@ -64,7 +64,7 @@ the Place point and nearby distinct point checks. SDE-14 needs a clear world vie
 
 ### Pass 4 on 2026-12-19
 
-[Evidence review](PASS4_2026-12-19.md) for session `134421974194222775_41904`, `f697e43`,
+[Evidence review](archive/PASS4_2026-12-19.md) for session `134421974194222775_41904`, `f697e43`,
 loader 4.0.6. Both midpoint trials and the Game stakes export and import passed. SDE-3
 still needs distinct nearby points. The clear ribbon comparison and player pause retest
 remain open. The earlier ticks above and below retain their original build references.
@@ -1552,7 +1552,7 @@ change to the host's game either way (a guest's radii were only ever local), but
 
 ## Wave 6: review fixes (branch `w6/review-fixes`; built + rig-tested, not yet tried in game)
 
-From [REVIEW_W6.md](REVIEW_W6.md) and [RELEASE_VERIFY_6.6D.md](RELEASE_VERIFY_6.6D.md).
+From [REVIEW_W6.md](archive/REVIEW_W6.md) and [RELEASE_VERIFY_6.6D.md](archive/RELEASE_VERIFY_6.6D.md).
 
 - [ ] RF-1. **An early lock is kept.** Load a save and open the map at once (within the first seconds, before the log
       names the site); lock a colour in the legend ("kept per save"). Wait 5 s: the colour is still locked and the map
@@ -1572,7 +1572,7 @@ From [REVIEW_W6.md](REVIEW_W6.md) and [RELEASE_VERIFY_6.6D.md](RELEASE_VERIFY_6.
 ## Wave 7: design manager (branch `w7/design-manager`; built + rig-tested)
 
 The map's legend is the list of the design's colours (name, road / pad, stick count, locked, hidden). Right-click a
-colour's name for its menu. Plan and limits: [DESIGN_MANAGER.md](DESIGN_MANAGER.md).
+colour's name for its menu. Plan and limits: [DESIGN_MANAGER.md](archive/DESIGN_MANAGER.md).
 
 - [x] DM-1. **The list.** Open the map with two or three colours in use: each row shows the colour, road / pad and its
       stick count as before. Right-click a name: a menu opens (it no longer locks at once) headed by the colour, its kind
