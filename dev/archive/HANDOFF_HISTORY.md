@@ -1,4 +1,14 @@
-# Handoff history (through 2026-12-15)
+# Handoff history
+
+## 2026-12-21 | Drawn-pad interior points and steady labels, Complete installed (`4259d66`)
+
+Pushed `4259d66` to origin/main: Place Point more than 1 m inside a drawn-outline pad adds an interior point (pad max edge leaves those pads alone), and world labels no longer flicker (#66, new `label_place.h`). Checks: run_tests (mapview 12540/0), `build.bat both`, standalone_smoke, `build.bat complete` and complete_smoke all pass. **Installed Complete `version.dll` built from `4259d66`** (SHA-256 `a1081657eba1`, backup `backups\complete-version-20261221-065949.dll`). Not yet tried in game.
+
+## 2026-12-21 | Local main merge, Complete installed (`ff62e8d`)
+
+Local `main` = origin/main (#59-#62) + wider dozer shoulder allowance (one third of road width, `6aa59ba`) + Nexus copy and Dec 20 issue handoff (`2b29a64`). Pushed to origin/main via PR #64 (2026-12-21). Rule now: push straight to origin main to back up work (no PRs for our own work); website served from the `site` branch (at v1.0.0.1), moved only by release.bat publish; Nexus only through the full release cycle; next version 1.0.0.2, no bump until then; never mention GitHub as a way to get updates. Checks: `build.bat both`, standalone_smoke, `build.bat complete`, run_tests (mapview 12531/0) and complete_smoke all pass. **Installed Complete `version.dll` built from `ff62e8d`** (backup `backups\complete-version-20261221-053312.dll`). Nothing tried in game yet. Open: #58.
+
+## Entries through 2026-12-15
 
 Archived from `dev/HANDOFF.md` on 2026-12-21. Links and file names are as they were at the time.
 

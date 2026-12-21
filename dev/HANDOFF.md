@@ -2,13 +2,25 @@
 
 Read this first if you are a new agent picking the project up. Also read [ROADMAP.md](ROADMAP.md) and the top-level `README.md` (tool usage). Follow [the release process](RELEASING.md) for candidate tests, distribution and Discord. Keep this file to the current state: move superseded entries to [the handoff history](archive/HANDOFF_HISTORY.md).
 
-## 2026-12-21 | Drawn-pad interior points and steady labels, Complete installed (`4259d66`)
+## 2026-12-21 | Complete installed from `309dccd`
 
-Pushed `4259d66` to origin/main: Place Point more than 1 m inside a drawn-outline pad adds an interior point (pad max edge leaves those pads alone), and world labels no longer flicker (#66, new `label_place.h`). Checks: run_tests (mapview 12540/0), `build.bat both`, standalone_smoke, `build.bat complete` and complete_smoke all pass. **Installed Complete `version.dll` built from `4259d66`** (SHA-256 `a1081657eba1`, backup `backups\complete-version-20261221-065949.dll`). Not yet tried in game.
+**Next step is an in-game check on a copy of a save.** The five review fixes are on `origin/main`. The installed Complete `version.dll` matches the tested build (SHA-256 `d11e7cfe71053f7b4b5e384af7ab38d205ac0a8eb229ef336b654e1ce67e371c`). No public release or version bump.
 
-## 2026-12-21 | Local main merge, Complete installed (`ff62e8d`)
+- The previous DLL (`4259d66`) is in `backups\complete-version-20261221-092159.dll`. The verified backup of 32 save and configuration files is in `%LOCALAPPDATA%\SurveyDesignBackups\before-complete-20261221-092159\`.
+- Passed `run_tests.bat` (12,553 map checks and 23 map performance checks), `playtest_integration.bat`, plugin and standalone builds with `standalone_smoke.bat`, and the Complete build with `complete_smoke.bat`.
+- F8 dumps are in `%APPDATA%\Dirt Town\<account>\dumps\`. Bandicam recordings are in `E:\S&D\VideoDumps\`. The Dec 21 clips at 06:01 (pad) and 06:35-06:36 (labels) predate these fixes.
 
-Local `main` = origin/main (#59-#62) + wider dozer shoulder allowance (one third of road width, `6aa59ba`) + Nexus copy and Dec 20 issue handoff (`2b29a64`). Pushed to origin/main via PR #64 (2026-12-21). Rule now: push straight to origin main to back up work (no PRs for our own work); website served from the `site` branch (at v1.0.0.1), moved only by release.bat publish; Nexus only through the full release cycle; next version 1.0.0.2, no bump until then; never mention GitHub as a way to get updates. Checks: `build.bat both`, standalone_smoke, `build.bat complete`, run_tests (mapview 12531/0) and complete_smoke all pass. **Installed Complete `version.dll` built from `ff62e8d`** (backup `backups\complete-version-20261221-053312.dll`). Nothing tried in game yet. Open: #58.
+### In-game checks still pending
+
+1. Draw a 20 m square pad and place a point in the centre. Switch to the convex hull, save, reload and switch back. The pad should still cover 400 m². Look for a diamond at the centre and circles on the boundary in both the map and world views.
+2. In Game stakes > File > Import, preview two roads with coincident points at different heights. A height difference over 1 mm should block planting without replacing stakes. Check that a valid conversion shows warnings before confirmation and that Undo restores the original stakes.
+3. Try unequal bend radii on the longest leg of a loop. Check that the fitted radii agree with the edit limits and that stepping down moves one step.
+4. Try **To road** just outside a sharp internal corner, within the road width. It should snap to the corner height and still reject points past open road ends.
+5. In a crowded road view, bring another label into range, then hold still. Equal-priority labels should keep their positions. Selecting a point should still give it priority.
+
+### Project workflow
+
+Push backups directly to `origin/main` without a PR. Only `release.bat publish` moves the website's `site` branch. Keep Nexus publication in the full release cycle and leave the next version (`1.0.0.2`) for that cycle. Do not direct players to GitHub for updates. Carry forward issue #58.
 
 ## 2026-12-20 | 1.0.0.0 release handoff
 
