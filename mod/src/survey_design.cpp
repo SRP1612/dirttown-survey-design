@@ -1420,7 +1420,10 @@ static void ToggleFollow() {
     if (project && !swing) project->tipAllowance = contour::BladeTipAllowance(edge.width);
     if (!swing && !trial::Sample(*target,edge,0,&errors)) {
         double centre;
-        if (!trial::Target(*target,edge.x,edge.z,&centre))
+        const bool centreIn = trial::Target(*target,edge.x,edge.z,&centre);
+        ml->Log(MOD,"S&D refused: machine=%s reason=%s %s",name.c_str(),centreIn ? "tip out" : "centre out",
+                trial::Explain(*target,edge).c_str());
+        if (!centreIn)
             Say("Move the blade midpoint onto the selected road or its linked surface.");
         else
             Say("Blade tip out. Align with the road, move away from the end or use a wider road.");
@@ -5527,6 +5530,11 @@ static void Update(uintptr_t site) {
         if (reason==contour::Stop::Manual && s->driver==contour::Driver::Dozer)
             ml->Log(MOD,"S&D manual override: lift=%.4f tilt=%.4f float=%d",
                     s->inputLift.load(),s->inputTilt.load(),s->floatState.load());
+        if ((reason==contour::Stop::Coverage || reason==contour::Stop::Centre) && s->run && g_machine) {
+            trial::Edge edge{};
+            if (trial::Pose(g_machine,&edge))
+                ml->Log(MOD,"S&D stopped at: %s",trial::Explain(*s->run,edge).c_str());
+        }
         StopContour();
         Say(reason == contour::Stop::Native ? "S&D off. Game Hold Grade has control." :
             reason == contour::Stop::Pause ? "S&D off. Tracking released on pause." :

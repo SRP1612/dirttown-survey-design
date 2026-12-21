@@ -167,12 +167,15 @@ static void StraightJunctions() {
     junction::Fork::Blade blade{91,92,93};
     assert(!f.SampleBlade(3,40,2.4,0,&blade));
     assert(blade.centre==91 && blade.plus==92 && blade.minus==93);
+    // Half width 5 here: the shoulder allowance (a quarter of the 10 m width)
+    // lets a tip reach 7.5 m from the centreline, more than either blade margin.
     assert(f.SampleBlade(3,40,2.4,0,&blade,.5));
-    assert(!f.SampleBlade(3,40,2.6,0,&blade,.5));
+    assert(f.SampleBlade(3,40,4.5,0,&blade,.5));
+    assert(!f.SampleBlade(3,40,4.6,0,&blade,.5));
     assert(!f.SampleBlade(5.1,40,.1,0,&blade,.5));
     assert(!f.SampleBlade(0,44.5,0,.7,&blade,.5));
-    assert(f.SampleBlade(.75,40,5.6,0,&blade,.75,5.6));
-    assert(!f.SampleBlade(.76,40,5.6,0,&blade,.75,5.6));
+    assert(f.SampleBlade(1.9,40,5.6,0,&blade,.75,5.6));
+    assert(!f.SampleBlade(1.91,40,5.6,0,&blade,.75,5.6));
     assert(!f.SampleBlade(0,44.5,5.5,.7,&blade,.75,5.6));
     assert(!f.Height(0,45.1,&y) && !f.Height(10,10,&y));
     assert(!f.Height(NAN,0,&y) && !f.Height(0,0,nullptr));

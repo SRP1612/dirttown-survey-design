@@ -19,9 +19,17 @@ struct Road {
     // Keep steering room when a wide blade already spans both shoulders.
     // Use each tip's local width through tapers.
     static constexpr double kMaxTipMargin = 2.25; // lateral metres per tip
+    // Shoulder allowance: a tip may always reach 1.5x the road width overall,
+    // a quarter of the width past each edge, whatever the blade's own allowance.
+    static constexpr double kShoulderShare = .25;
+    static double ShoulderAllowance(double halfRoad) {
+        return halfRoad > 0 && std::isfinite(halfRoad) ? 2*halfRoad*kShoulderShare : 0;
+    }
     static double TipMargin(double allowance, double halfBlade, double halfRoad) {
-        if (allowance <= 0 || halfBlade <= halfRoad) return allowance;
-        return std::min(kMaxTipMargin, allowance + halfBlade - halfRoad);
+        if (allowance <= 0) return allowance; // no steering allowance (standalone trial)
+        const double blade = halfBlade <= halfRoad ? allowance
+                                                   : std::min(kMaxTipMargin, allowance + halfBlade - halfRoad);
+        return std::max(blade, ShoulderAllowance(halfRoad));
     }
     // Use the fitted cross slope at a join, where the authored bank can
     // differ from the actual surface. Only called for a supported side tip.
