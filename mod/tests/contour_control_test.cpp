@@ -169,9 +169,9 @@ static void TimberRoadReplay() {
     run.tipAllowance=contour::BladeTipAllowance(e.width);
     assert(contour::Calculate(run,e,d,err));
     assert(std::abs(err.centre-.2893814)<1e-5);
-    e.x-=.25; // midpoint still valid, but the tip is now too far out
+    e.x-=.25; // the wider shoulder still covers the tip
     double y;
-    assert(trial::Target(run,e.x,e.z,&y) && !contour::Calculate(run,e,d,err));
+    assert(trial::Target(run,e.x,e.z,&y) && contour::Calculate(run,e,d,err));
     e={407.061096,31.924886,168.271857,0,-.45128918f,.013213176f,-.8922801f,0,7.4f};
     assert(contour::Calculate(run,e,d,err));
     assert(std::abs(err.centre-.6990719)<1e-5 && std::abs(err.plus-.7389526)<1e-5 &&
@@ -258,9 +258,9 @@ int main() {
     edge.z+=2.65;
     drive(m);
     assert(active.load()->HasSample() && tiltOut!=0);
-    // The 8 m trial road's 2 m shoulder allowance keeps a 4 m blade's tips in
+    // The 8 m road's 2.67 m shoulder allowance keeps a 4 m blade's tips in
     // whenever its centre is on the road. Use a 6 m blade to put one tip out.
-    edge.z+=.85; edge.width=6;
+    edge.z+=1.10; edge.width=6;
     for (unsigned i=1;i<kTipWait;++i) {
         drive(m);
         assert(active.load()->tipMisses==i && !liftOut && !tiltOut && !Following(GetTickCount64()));
@@ -268,7 +268,7 @@ int main() {
     edge=banked;
     drive(m);
     assert(active.load()->recovered==1 && tiltOut!=0 && active.load()->HasSample());
-    edge.z+=3.5; edge.width=6;
+    edge.z+=3.75; edge.width=6;
     for (unsigned i=0;i<kTipWait;++i) drive(m);
     assert(active.load()->stopped==Stop::Coverage && !liftOut && !tiltOut);
     edge=banked;
@@ -276,7 +276,7 @@ int main() {
     assert(!liftOut && !tiltOut);
     arm();
     drive(m);
-    edge.z+=3.5; edge.width=6;
+    edge.z+=3.75; edge.width=6;
     drive(m);
     assert(active.load()->tipMisses==1);
     vehicle[0x5BC]=1;
@@ -355,8 +355,8 @@ int main() {
     road.widths={{0,6},{road.total,6}};
     assert(trial::Target(road,115,203.7,&y,allowance));
     assert(std::abs(y-(10+3.7*bank::Cross(road,25)))<1e-5);
-    assert(trial::Target(road,115,204.4,&y,allowance));  // 1.5 m shoulder allowance on 6 m
-    assert(!trial::Target(road,115,204.6,&y,allowance));
+    assert(trial::Target(road,115,204.9,&y,allowance));  // 2 m shoulder allowance on 6 m
+    assert(!trial::Target(road,115,205.1,&y,allowance));
     // Model the shared scripted step accessor. No script or game state is written.
     uintptr_t lua[4]{},global[210]{},context[9]{},input[2]{};
     uint8_t commands[240]{};
@@ -414,14 +414,24 @@ int main() {
     assert(!trial::Sample(*narrow,edge,0,&errors)); // overhang exceeds 2.25 m
     edge.width=7.4f; edge.x=90.1; edge.dx=.1f; edge.dz=.995f;
     assert(!trial::Sample(*narrow,edge,0,&errors)); // no extension past the road start
-    {   // Shoulder allowance: a tip may reach 1.5x the road width overall.
+    {   // Shoulder allowance: one third of the road width past each edge.
         using junction::Road;
         auto same=[](double a,double b){ return std::abs(a-b)<1e-9; };
-        assert(same(Road::ShoulderAllowance(3.66),1.83));
+        assert(same(Road::ShoulderAllowance(3.66),2.44));
         assert(Road::TipMargin(0,2.75,3.66)==0);                  // standalone trial: none
-        assert(same(Road::TipMargin(1.65,2.75,3.66),1.83));       // K8 on 7.32 m: shoulder wins
+        assert(same(Road::TipMargin(1.65,2.75,3.66),2.44));       // K8 on 7.32 m: shoulder wins
         assert(same(Road::TipMargin(2.22,3.7,3.0),2.25));         // K11 on 6 m: blade cap wins
-        assert(same(Road::TipMargin(1.65,2.75,6.0),3.0));         // 12 m road: past the 2.25 m cap
+        assert(same(Road::TipMargin(1.65,2.75,6.0),4.0));         // 12 m road: past the 2.25 m cap
+        // The Valley K8 refusals put the outside tip up to 5.99 m from the centreline.
+        auto valley=*narrow;
+        valley.road.widths={{0,7.32},{valley.road.total,7.32}};
+        valley.tipAllowance=BladeTipAllowance(5.5);
+        auto k8=banked;
+        k8.width=5.5f;
+        k8.z+=3.25;
+        assert(trial::Sample(valley,k8,0,&errors));
+        k8.z+=.25;
+        assert(!trial::Sample(valley,k8,0,&errors)); // tip still has a finite boundary
         const std::string why=trial::Explain(*narrow,edge);
         assert(why.find("edge=(")!=std::string::npos && why.find("plus=(")!=std::string::npos &&
                why.find("minus=(")!=std::string::npos && why.find("OUT")!=std::string::npos);
@@ -440,7 +450,7 @@ int main() {
     assert(Following(GetTickCount64()));
     active.load()->Tick();
     Error(lua,5); assert(result==5);
-    edge.z+=3.5; edge.width=6;
+    edge.z+=3.75; edge.width=6;
     Engaged(lua,0); assert(!flag);
     for (int i=0; i<30; ++i) Engaged(lua,0);
     assert(active.load()->tipMisses==1 && active.load()->stopped==Stop::None);

@@ -51,9 +51,9 @@ int main() {
     assert(!t.SampleBlade(2,3.1,0,.3,&b,.5));
     assert(!t.SampleBlade(59.9,0,.3,0,&b,.5));
     assert(t.SampleBlade(2,.75,0,3.7,&b,.75,3.7) && std::abs(b.plus-shoulder-1.45*slope)<1e-7);
-    // 6 m road: the 1.5 m shoulder allowance beats the blade's 1.45 m margin.
-    assert(t.SampleBlade(2,.8,0,3.7,&b,.75,3.7));
-    assert(!t.SampleBlade(2,.81,0,3.7,&b,.75,3.7));
+    // 6 m road: the 2 m shoulder allowance beats the blade's 1.45 m margin.
+    assert(t.SampleBlade(2,1.3,0,3.7,&b,.75,3.7));
+    assert(!t.SampleBlade(2,1.31,0,3.7,&b,.75,3.7));
     assert(!t.SampleBlade(-8,6.5,0,3.7,&b,.75,3.7)); // pad edge stays strict
     assert(t.SampleBlade(.25,0,1,2,&b));
     assert(b.plus==Height(t,1.25,2) && b.minus==Height(t,-.75,-2));

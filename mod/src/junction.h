@@ -19,9 +19,9 @@ struct Road {
     // Keep steering room when a wide blade already spans both shoulders.
     // Use each tip's local width through tapers.
     static constexpr double kMaxTipMargin = 2.25; // lateral metres per tip
-    // Shoulder allowance: a tip may always reach 1.5x the road width overall,
-    // a quarter of the width past each edge, whatever the blade's own allowance.
-    static constexpr double kShoulderShare = .25;
+    // Shoulder allowance: a tip may reach one third of the road width past
+    // each edge, whatever the blade's own allowance.
+    static constexpr double kShoulderShare = 1.0 / 3.0;
     static double ShoulderAllowance(double halfRoad) {
         return halfRoad > 0 && std::isfinite(halfRoad) ? 2*halfRoad*kShoulderShare : 0;
     }
