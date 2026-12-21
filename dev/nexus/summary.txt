@@ -1,1 +1,1 @@
-Draw roads and level pads on a live contour map. Check grades and banked turns before you dig, follow cut and fill from the cab, then measure how much dirt is left after each pass.
+Stake a level yard in two clicks. Plan a haul road around your truck’s turning circle. See where to cut or fill from the cab and measure how much dirt is left to move after each pass.

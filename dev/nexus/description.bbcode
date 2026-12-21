@@ -1,50 +1,41 @@
 [size=5][b]Survey and Design {{version}}[/b][/size]
-[b]How much of that hillside do you really need to move?[/b]
+[url=https://srp1612.github.io/dirttown-survey-design/]Website[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html]Illustrated guide[/url]  |  [url=https://discord.gg/euJyEn5FG]Discord[/url]  |  [url=https://www.dropbox.com/request/gxbbn5achicwwceaolnk]Dropbox (private F8 uploads)[/url]
 
-Dirt Town’s Grade Sticks mark the job on the ground. Survey and Design lets you draw the whole haul road on a contour map, bank the bends and check the climb before you dig.
+Plan a haul road on the contour map before you dig. Check the climb, bank the bends and use your truck’s turning circle to see where you might need a wider road.
 
-Follow the road edges from the cab. Red means cut. Blue means fill. After a pass, refresh [b]Quantities[/b] to see how many cubic metres or yards you still need to move.
+From the cab, follow the road edges and [b]cut where it’s red and fill where it’s blue[/b]. After each pass, refresh [b]Quantities[/b] to see how much dirt is left to move. Switch on [b]Unfinished[/b] to spot missed patches.
 
-[url=https://srp1612.github.io/dirttown-survey-design/#galt]Screenshot gallery[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html]Illustrated guide[/url]  |  [url=https://discord.gg/euJyEn5FG]Discord[/url]
-
-[size=4][b]Before opening an old save[/b][/size]
-[b]Test a copy first.[/b] Close Dirt Town. Back up and restore your save, old mod, mod_configs and any custom output folder together. Restoring only the save can leave a newer project on older terrain. [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#upgrade-from-0933]Upgrade and rollback[/url]
-
-[size=4][b]Standalone or Complete?[/b][/size]
-[b]Install one edition.[/b] Both include every S&D tool and both point modes. Choose based on your other mods.
+[size=4][b]Which file do I need?[/b][/size]
+[b]Dirt Town {{game_version}}[/b] · Public build {{game_build}} (Steam 27535554)
+Choose one main file. Both include every S&D tool.
 [list]
-[*][b]Standalone[/b] for S&D alone or with Steam Workshop mods. It can’t run Mod Loader plugins.[/*]
-[*][b]Complete[/b] if another mod requires Dirt Town Mod Loader. Includes a fork of veilednet’s Mod Loader {{loader}} for compatible plugins. F10 is unavailable. Use the station for deliveries.[/*]
+[*][b]Standalone[/b] for S&D alone or with Steam Workshop mods.[/*]
+[*][b]Complete[/b] if you use Mod Loader plugins. Includes a fork of Mod Loader {{loader}}. Use the station for deliveries (no F10).[/*]
 [/list]
-Both require Dirt Town {{game_version}} public build [b]{{game_build}}[/b] (Steam 27535554). Neither needs a separate loader or S&D plugin.
-Close Dirt Town. Extract one ZIP to Downloads. In Steam, right-click Dirt Town > Manage > Browse local files. Copy only [b]version.dll[/b] beside dirttown.exe. S&D creates its folders automatically.
+You can skip the optional files unless you need Civil 3D tools or [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#regular-plugin]the plugin on its own[/url]. Stock Mod Loader {{loader}} skips native plugins.
 
-[b]Already have version.dll?[/b] Stop and follow the update steps in README.txt. Never overwrite it. Move any old S&D plugin ZIP or folder out of mods.
+[size=4][b]Install[/b][/size]
+[b]Updating?[/b] Close Dirt Town. Back up your save, old mod, mod_configs and any custom output folder together. Move any old S&D plugin out of mods. [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#upgrade-from-0933]Test on a copy first.[/url]
 
-[b]Plugin-only ZIP?[/b] Requires a compatible loader. Stock {{loader}} skips native plugins. Civil 3D scripts are optional. [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#install-steps]Installation by edition[/url]
-
-[size=4][b]Check your point mode[/b][/size]
-[b]Game stakes[/b] edits real wooden stakes. Dirt Town can autosave them. Use this mode for Hold Grade or multiplayer.
-[b]S&D points (experimental, solo only)[/b] starts blank and saves separately. Ctrl+F6 switches layouts without copying points. Stow Grade Sticks first. The equipped game tool always edits wooden stakes.
-
-[size=4][b]Quick start · A level yard[/b][/size]
 [list=1]
-[*]On a new solo site press [b]Ctrl+M[/b]. Choose Game stakes, then Edit > Draw > New pad. Pick an empty colour, 2 corners and Level.[/*]
-[*]Click to set the height. Move diagonally and click again to plant all four corners.[/*]
-[*]Close the map. Walk inside the outline and read HERE. Press [b]Ctrl+B[/b] for quantities.[/*]
+[*]With Dirt Town closed, extract the ZIP to Downloads.[/*]
+[*]In Steam, right-click [b]Dirt Town > Manage > Browse local files[/b].[/*]
+[*]Copy only [b]version.dll[/b] beside [b]dirttown.exe[/b]. [b]Never overwrite version.dll.[/b] If it’s already there, follow the update steps in README.txt.[/*]
 [/list]
-[url=https://srp1612.github.io/dirttown-survey-design/#start]Watch the two clicks[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#connect-four-pads]Connect four pads[/url]
 
-[b]Before driving[/b]
-Open Map > Keys F1 > Change keys. Choose Joystick / controller to add a spare button alongside a keyboard shortcut. Controller support is experimental. Dirt Town can also respond to that button. The first run moves six old excavator shortcuts when the new bindings are free. Older settings can keep Numpad . for the key card and Numpad + for tracking. The defaults are Ctrl+End and Ctrl+T.
+[size=4][b]Stake a level yard in two clicks[/b][/size]
+On a new solo site, find a gentle slope and put away your Grade Sticks.
+[list=1]
+[*]Press [b]Ctrl+M[/b] and choose [b]Game stakes[/b]. Open [b]Edit > Draw > New pad[/b]. Pick an empty colour, [b]2 corners[/b] and [b]Level[/b].[/*]
+[*]Click once to set the height. Move diagonally and click again to plant all four corners. [b]Ctrl+Z[/b] undoes the pad.[/*]
+[*]Press [b]Ctrl+M[/b] again and walk onto the pad. Read [b]HERE[/b] to see how much to cut or fill underfoot.[/*]
+[/list]
+[url=https://srp1612.github.io/dirttown-survey-design/#start]Watch the two clicks[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#draw-a-road-and-control-its-grade]Draw your first road[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#check-a-turn-before-widening-the-road]Check a tight turn[/url]
 
-For [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#74-sd-contour-tracking-ctrlt]experimental solo tracking[/url], select an S&D road and release game Hold Grade. The blade can move immediately. Use Passes to work down to finished grade in steps.
+[b]Game stakes[/b] work with Hold Grade and multiplayer. Dirt Town can autosave them.
+[b]Playing solo?[/b] [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#plan-a-solo-road-and-yard-in-sd-points]Try a separate layout with S&D points[/url] or [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#74-sd-contour-tracking-ctrlt]follow a road with blade tracking[/url]. Both are experimental and solo only. Turn off Hold Grade before tracking. The blade can move immediately.
 
-The [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#excavator-buckets]stock digging bucket limiter[/url] brakes cutting inputs near the target. You can swing out to dig out a rock and return below grade. At BELOW GRADE, lift the boom manually. Supported fixed buckets can also follow grade.
+[size=4][b]Found a bug?[/b][/size]
+On the [b]Bugs[/b] tab, include your edition and what you did. For a private upload, press [b]F8[/b], then [b]Esc > OPEN DUMPS FOLDER[/b]. Check the ZIP for account details, screenshots and logs before sending it via Dropbox. Post the dump time and date, never the ZIP or full filename.
 
-[size=4][b]Report a problem[/b][/size]
-Press [b]F8[/b] when it happens, then Esc > OPEN DUMPS FOLDER. Check the ZIP for account details, screenshots and logs. [url=https://www.dropbox.com/request/gxbbn5achicwwceaolnk]Send it privately to Stickypow via Dropbox (optional)[/url].
-
-On the [b]Bugs[/b] tab, include your edition, steps and dump date and time. Keep the ZIP and full filename out of public posts.
-
-By Stickypow · [url=https://github.com/SRP1612/dirttown-survey-design]Source and issues[/url] · [url=https://github.com/veilednet/DirtTownModLoader]Dirt Town Mod Loader by veilednet[/url] · MIT
+By Stickypow · [url=https://github.com/SRP1612/dirttown-survey-design]Source[/url] · [url=https://github.com/veilednet/DirtTownModLoader]Dirt Town Mod Loader by veilednet[/url] · MIT
