@@ -222,6 +222,7 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
         if (f.pts.empty() || f.pts.size() > size_t((std::numeric_limits<int>::max)()) ||
             (f.closed && f.pts.size() < 3)) return fail("Invalid feature point count");
         if (f.closed && f.pad) return fail("Only a road can be marked as a loop");
+        if (f.drawnOutline && (!f.pad || f.shapedPad)) return fail("Only an ordinary pad can follow its drawn outline");
         if (f.chain || f.unlinked || f.tieStartId || f.tieEndId || f.capStart || f.capEnd)
             return fail("This project version supports one chain per element");
         if (!f.cut.empty() || (!f.shapedPad && (!f.tri.empty() || f.ring))) return fail("Unexpected pad geometry");
@@ -300,6 +301,8 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
 // the same layout with extended slots. V5 adds pad transitions and V6 adds widths.
 // Keep writing the oldest compatible format after detaching or clearing.
 inline unsigned ProjectVersion(const Project& p) {
+    // V9: a pad's loop flag is its drawn outline (#57); older readers would take it as a road loop and refuse it
+    for (const auto& f : p.features) if (f.pad && f.drawnOutline) return 9;
     if (!p.locks.empty() || !p.ramps.empty()) return 8;
     // V7 allows a road to participate in multiple forks. Earlier readers
     // assume disjoint pairs, even if the number of links happens to fit.
@@ -324,7 +327,8 @@ inline std::string Encode(const Project& project) {
     const unsigned version = ProjectVersion(project);
     out << "SDPROJECT " << version << ' ' << project.nextElementId << ' ' << project.nextId << ' ' << project.features.size() << '\n';
     for (const auto& f : project.features) {
-        out << (f.shapedPad ? "strip" : f.pad ? "pad" : "road") << ' ' << f.elementId << ' ' << f.area << ' ' << f.closed << ' '
+        out << (f.shapedPad ? "strip" : f.pad ? "pad" : "road") << ' ' << f.elementId << ' ' << f.area << ' '
+            << (f.pad ? f.drawnOutline : f.closed) << ' '
             << f.pts.size() << ' ' << f.ring << ' ' << f.tri.size() << ' ' << std::quoted(f.name) << '\n';
         for (const auto& p : f.pts)
             out << "p " << p.id << ' ' << p.x << ' ' << p.z << ' ' << p.y << ' ' << p.r << ' ' << p.b
@@ -403,7 +407,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     std::string tag;
     size_t count = 0;
     unsigned version;
-    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 8 ||
+    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 9 ||
         (version >= 3 && !Number(in, project.nextElementId)) ||
         !Number(in, project.nextId) || !Number(in, count) || (version < 4 && count > 8) ||
         count >= project.nextId || (version >= 3 && count >= project.nextElementId))
@@ -421,7 +425,9 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
             !std::isspace(char(in.peek()), std::locale::classic())) return fail("Invalid feature header");
         f.pad = tag != "road";
         f.shapedPad = tag == "strip";
-        f.closed = closed != 0;
+        // V9 pads: the flag is the drawn outline. Earlier files never set it on a pad (Validate refused a pad loop).
+        if (f.pad && version >= 9) f.drawnOutline = closed != 0;
+        else f.closed = closed != 0;
         // Never allocate from an untrusted count. Consume each record first.
         for (size_t j = 0; j < n; ++j) {
             stake::P p{};

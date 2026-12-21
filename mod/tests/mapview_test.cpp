@@ -3790,9 +3790,42 @@ static void TestProjectRoadCommands() {
     CHECK(apply(E::Redo) && p.features.size()==2);
 }
 
+// #57: an S&D pad's outline switches between drawn and hull (one undo step, refused when locked); a new point on a
+// drawn outline goes onto its nearest leg; a pad drawn with the pen keeps its outline
+static void TestProjectPadOutline() {
+    using E = MapEvent;
+    independent::Editor ed;
+    auto& p = ed.project;
+    auto& pad = p.Create(3,true);
+    pad.pts = {{0,0,1,0,1},{20,0,1,0,2},{20,10,1,0,3},{10,10,1,0,4},{10,20,1,0,5},{0,20,1,0,6}};
+    p.nextId = 7;
+    const uint32_t element = pad.elementId;
+    independent::Options opt;
+    independent::Ref selected{3,1};
+    std::string why;
+    auto apply = [&](E e) {
+        return ed.Apply(independent::Design(p),e,selected,opt,20,[](const auto&,std::string&){ return true; },why);
+    };
+    E outline{E::PadOutline}; outline.area = 3; outline.elementId = element;
+    double y;
+    CHECK(stake::PadTop(independent::Design(p).f[0],15,15,&y));                 // the hull fills the notch
+    CHECK(apply(outline) && p.features[0].drawnOutline && !stake::PadTop(independent::Design(p).f[0],15,15,&y));
+    CHECK(ed.undo.back().label && std::string(ed.undo.back().label) == "Pad outline");
+    E add{E::Add}; add.area = 3; add.x = 15; add.z = 10.5; add.y = 2;            // beside the notch's inner leg
+    CHECK(apply(add) && p.features[0].pts.size() == 7 && p.features[0].pts[3].x == 15 && p.features[0].pts[4].x == 10);
+    CHECK(apply(E{E::Undo}) && apply(E{E::Undo}) && !p.features[0].drawnOutline);
+    p.locks.insert(element);
+    CHECK(!apply(outline) && !p.features[0].drawnOutline);
+    p.locks.clear();
+    E draw{E::PlantMany}; draw.area = 4; draw.road = false;
+    draw.pts = {{40,0,1},{60,0,1},{60,20,1},{40,20,1}};
+    CHECK(apply(draw) && independent::Group(p,4) && independent::Group(p,4)->drawnOutline);
+}
+
 static void TestProjectPaths() {
     using E = MapEvent;
     TestProjectRoadCommands();
+    TestProjectPadOutline();
     {
         Rig r; r.in.independent=true; r.st.edit=true; r.Left();
         r.Click(1,r.Px(30,0)); r.Frame(2);

@@ -346,7 +346,9 @@ struct MapEvent {
                 BindController,
                 // Issue #45, Game stakes view. CopyStakesToProject: refs[i].area = a game colour to copy into
                 // the S&D project. PlantProjectElements: refs[i] = {game colour, S&D element ID}, at most 8.
-                CopyStakesToProject, PlantProjectElements };
+                CopyStakesToProject, PlantProjectElements,
+                // #57: area / elementId = an S&D pad: switch between its drawn outline and the convex hull
+                PadOutline };
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -6819,6 +6821,22 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             const size_t np = pf.pts.size();
                             if (place.prev) legRow("TO PREV", pf.pts[(found[0].point + np - 1) % np]);
                             if (place.next) legRow("TO NEXT", pf.pts[(found[0].point + 1) % np]);
+                            if (pf.pad && in.independent && !BakedPad(in, found[0].feature)) {   // #57: drawn outline or hull
+                                const bool drawn = pf.drawnOutline;
+                                if (MapButton(drawn ? "Outline: as drawn##padOutline" : "Outline: convex hull##padOutline",
+                                              ImVec2(inner, 0), drawn, kCaps, std::floor(22 * k))) {
+                                    MapEvent e{MapEvent::PadOutline};
+                                    e.area = pf.area; e.elementId = pf.elementId;
+                                    st.events.push_back(e);
+                                }
+                                Tip(drawn ? "The pad follows its points in the order drawn: notches stay open and every point is on the edge. Click for the convex hull, where points inside lift or drop the middle."
+                                          : "The pad wraps the convex hull of its points (as game stakes do): notches fill in and points inside lift or drop the middle. Click to follow the points in the order drawn.");
+                                if (pf.outlineCrossed) {
+                                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kRed));
+                                    ImGui::TextWrapped("The drawn outline crosses itself: using the convex hull. Move or reorder the points.");
+                                    ImGui::PopStyleColor();
+                                }
+                            }
                             if (pf.pad && pf.padEdgeLimit > 0) {      // pad max edge m: what it does to this pad (#57)
                                 if (stake::Trimmed(pf)) {
                                     snprintf(v, sizeof v, "%zu of %zu triangles", pf.tri.size(), pf.tri.size() + pf.cut.size());

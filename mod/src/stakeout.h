@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 #include "delaunay.h"
+#include "outline.h"
 #include "padtrim.h"
 #include "loop.h"
 #include "roadpath.h"
@@ -67,6 +68,8 @@ struct Feature {
     std::vector<std::array<int, 3>> cut;                  // a pad's triangles `pad max edge m` left out (tri = the rest)
     double padEdgeLimit = 0;
     bool shapedPad = false; // ShapePad owns the surface, including an empty or fully trimmed mesh.
+    bool drawnOutline = false;   // an S&D pad (#57): its points in order are the outline, concave allowed (outline.h)
+    bool outlineCrossed = false; // ShapePad: the drawn outline crosses itself, so the hull was used instead
     padtrim::Surface trimmedTop;
     uint32_t elementId = 0; // Project identity. Zero on native stakes and legacy file designs.
     std::string Code() const {
@@ -109,8 +112,16 @@ inline void ShapePad(Feature& ft) {
     ft.shapedPad = true;
     ft.ring = 0; ft.tri.clear(); ft.cut.clear();
     ft.trimmedTop = {};
+    ft.outlineCrossed = false;
     const size_t n = ft.pts.size();
     if (n < 3) return;
+    if (ft.drawnOutline) {                                // #57: the points as drawn are the outline, every one on it
+        std::vector<double> X(n), Z(n);
+        for (size_t i = 0; i < n; i++) { X[i] = ft.pts[i].x; Z[i] = ft.pts[i].z; }
+        auto tri = outline::Triangulate(X, Z);
+        if (!tri.empty()) { ft.ring = n; ft.tri = std::move(tri); return; }
+        ft.outlineCrossed = true;                          // a crossing outline: the game's hull, said on the map
+    }
     std::vector<size_t> o(n);
     for (size_t i = 0; i < n; i++) o[i] = i;
     std::sort(o.begin(), o.end(), [&](size_t a, size_t b) { return ft.pts[a].x != ft.pts[b].x ? ft.pts[a].x < ft.pts[b].x : ft.pts[a].z < ft.pts[b].z; });

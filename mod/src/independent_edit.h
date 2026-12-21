@@ -361,6 +361,12 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         auto* f = Group(p, area);
         if (!f || f->elementId != e.elementId) return fail("Element selection changed");
         f->name = design_names::Clean(e.name);
+    } else if (e.kind == Event::PadOutline) {                  // #57: drawn outline <-> the game's convex hull
+        auto* f = Group(p, area);
+        if (!f || f->elementId != e.elementId) return fail("Element selection changed");
+        if (!f->pad || f->shapedPad) return fail("Select an ordinary pad");
+        if (p.locks.contains(f->elementId)) return fail("Unlock this pad first");
+        f->drawnOutline = !f->drawnOutline;
     } else if (e.kind == Event::BakeBank) {
         if (!opt.road) return fail("Select a road to bake");
         const int a = FirstFreeSlot(p);
@@ -377,6 +383,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         auto f = Group(p, area);
         if (!f) {
             f = &p.Create(area, !e.road);
+            f->drawnOutline = !e.road && e.kind == Event::PlantMany;   // #57: a pad drawn on the map keeps its outline
         } else if (f->shapedPad) return fail(baked);
         else if (e.kind == Event::PlantMany && f->pad == e.road) return fail("Element already in use");
         const size_t existing = f->pts.size();
@@ -387,6 +394,13 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         auto add = [&](double x, double z, double y) {
             stake::P q{x,z,y,0,p.nextId++};
             selected = {area,q.id};
+            if (f->pad && f->drawnOutline && f->pts.size() >= 3) {    // #57: onto the nearest leg of the drawn outline
+                stake::Feature ring = *f; ring.closed = true;
+                if (const auto at = InsertAt(ring, x, z, true)) {
+                    f->pts.insert(f->pts.begin() + std::ptrdiff_t(*at), q);    // at = n: between the last and the first
+                    return true;
+                }
+            }
             if (!f->pad && (explicitInsert || e.kind == Event::Add)) {
                 if (const auto at = InsertAt(*f, x, z, explicitInsert)) {
                     InsertPoint(p,*f,*at,q);
@@ -506,7 +520,7 @@ inline bool LocksPreserved(const Project& before, const Project& after) {
         auto it = std::find_if(after.features.begin(),after.features.end(),
                                [&](const auto& g){ return g.elementId == f.elementId; });
         if (it == after.features.end() || it->area != f.area || it->closed != f.closed ||
-            it->name != f.name || it->tri != f.tri || it->pad != f.pad ||
+            it->name != f.name || it->tri != f.tri || it->pad != f.pad || it->drawnOutline != f.drawnOutline ||
             !std::equal(f.pts.begin(),f.pts.end(),it->pts.begin(),it->pts.end(),
                         [&](const auto& a,const auto& b){ return coords(a)==coords(b); })) return false;
         areas.insert(f.area);
@@ -533,6 +547,7 @@ inline const char* EditLabel(const Event& e, const Project& before) {
             return before.locks.contains(f.elementId) ? "Unlock element" : "Lock element";
         return "Element lock";
     case Event::NameColour: return "Rename element";
+    case Event::PadOutline: return "Pad outline";
     case Event::Move: return "Move point";
     case Event::MoveMany: return "Move points";
     case Event::MoveAll: return "Move all elements";
