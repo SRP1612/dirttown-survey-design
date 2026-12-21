@@ -89,7 +89,8 @@ def publish(plan, args):
     if not policy.git("tag", "--list", tag):
         run("git", "tag", "-a", tag, "-m", f"Survey and Design {plan.version}")
     policy.require_tag(plan.version)
-    run("git", "push", "--atomic", "origin", "HEAD:main", f"refs/tags/{tag}")
+    # GitHub Pages serves docs/ from the site branch, so the public guide moves only with a release.
+    run("git", "push", "--atomic", "origin", "HEAD:main", "HEAD:site", f"refs/tags/{tag}")
     # A push can succeed before gh fails. Never replace an existing release or re-upload changed assets.
     if subprocess.run(["gh", "release", "view", tag], cwd=REPO, stdout=subprocess.DEVNULL).returncode:
         run("gh", "release", "create", tag, "--verify-tag", *map(str, plan.archives),

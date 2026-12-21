@@ -16,6 +16,15 @@ by asking in plain language or naming `$survey-design-release`.
 The prompts can also target one feature, a bug hunt, documentation captures or retests.
 Send one message at a time in the same Skydive chat and bring the evidence back for review.
 
+## Branches between releases
+
+Work, docs included, goes straight to `main` and is pushed to origin as a backup. GitHub Pages
+serves `docs/` from the `site` branch, which stays on the last release, so main's guide changes
+stay unpublished until `release.bat publish` moves `site` to the release commit. Don't push
+`site` by hand except to fix the live site. Don't point players at main or GitHub for builds
+between releases. The next version bump is decided at release time, and every pending change
+ships together.
+
 ## Command line
 
 Use `release.bat` from the repository root on Windows with Python 3.11+, Git, the existing
@@ -178,8 +187,8 @@ verified capture. Keep private data, raw dumps and unreviewed images out of publ
 
 ## Publish, verify and announce
 
-- `release.bat publish` runs the full gate, confirms, enables the pre-push hook, pushes main
-  and the annotated tag together, publishes GitHub and compares all four downloads with the reviewed
+- `release.bat publish` runs the full gate, confirms, enables the pre-push hook, pushes main,
+  `site` and the annotated tag together, publishes GitHub and compares all four downloads with the reviewed
   files. Use the same command after interruption. Existing tags and releases must match.
   Never replace published bytes. Cut a new version for corrections.
 - For targeted Nexus releases it previews the upload and asks separately. Keep the API key in

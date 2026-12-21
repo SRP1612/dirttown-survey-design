@@ -77,7 +77,8 @@ Major launch approvals require an evidence reference on the checked line.
 For “ship it”, check the intended candidate and destinations. Review the drafts with
 `.\release.bat preview` and run `.\release.bat check`. Report blockers and stop
 publication unless the full gate is READY. Publish only within explicit authorization
-using `.\release.bat publish`. Bare `--github-only` and `--yes` also invoke publication.
+using `.\release.bat publish`. It also moves the `site` branch, which GitHub Pages serves,
+to the release commit. Between releases `site` stays put while main carries docs. Bare `--github-only` and `--yes` also invoke publication.
 Never use them for a preview or bypass owner decisions.
 
 Use `.\release.bat verify` on the clean tag. Confirm actual downloaded hashes before
