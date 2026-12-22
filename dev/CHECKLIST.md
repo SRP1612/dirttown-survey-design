@@ -37,7 +37,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Use an open road with enough bends or grade changes to need over 256 stakes. Leave two empty colours. Select one point and choose Pads > Auto subdivide road. Cancel, lock the second colour and retry. Unlock it, select the two end points in reverse order and use Auto subdivide section. Confirm and check both game grids at the join. Undo. Repeat from S&D points.
 - **Expect** The preview lists colours and counts in road order, with no more than 256 stakes per pad. Cancel and insufficient colours leave all stakes untouched. The two grids overlap at the join without duplicate stakes, a gap or a step in grade. Hold Grade works on each colour. One Undo removes the batch and preserves the source road.
-- **UI and guide capture** Capture the ordered colour counts and join markers, the refusal with one spare colour and both grade grids at the same join. In zh-CN and en, compare the same view. Show the proposed colour order and confirm button, then a refusal with no free colours.
+- **UI and guide capture** Capture the ordered colour counts and join markers, the refusal with one spare colour and both grade grids at the same join. In zh-CN and en, compare the same view. Show the proposed colour order and confirm button, then a refusal with no free colours. Compare spacing and nearest-point advice, the selected point list and multiline planting notes. Check that a language switch leaves the reviewed plan unchanged.
 - **Actions and defaults** `BakeBank`, `PreviewGameBake`, `ConfirmGameBake`
 
 ### Verify a plant and Undo against existing stakes
@@ -391,7 +391,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On a scratch layout set Max undo steps to two. Make three distinct moves, try three undos, redo once and make a new move. Restore the limit.
 - **Expect** The first move survives because it aged out. A new move clears the outstanding redo. Repeat in the other source.
-- **UI and guide capture** Capture the toolbar's next action and unavailable history controls at the limit. In zh-CN check the original action name, rebound Undo and Redo keys and map shortcuts.
+- **UI and guide capture** Capture the toolbar's next action and unavailable history controls at the limit. In zh-CN compare the translated Move step with its original count and colour names. Check a custom label, rebound Undo and Redo keys and map shortcuts.
 - **Actions and defaults** `Undo`, `Redo`, `undo edit = Ctrl+Z`, `redo edit = Ctrl+Y`, `undo steps = 50`
 
 ### Rename and recolour an element
@@ -927,7 +927,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Hold the radial key over a road bend. Inspect each wedge without scrolling. Return to the centre and release on Cancel. On an open S&D road try scrolling Radius and Bank at both ends and then at an interior bend.
 - **Expect** Available actions match the target. Cancelling preserves the point, its height and the history. At an end without a bend, Radius and Bank are disabled and scrolling adds no undo steps. An interior bend still responds.
-- **UI and guide capture** Capture the disabled Radius and Bank wedges with the bend hint, then the interior value and Cancel hub without covering the target readout. In zh-CN and en, compare the same view. Compare release to cancel, release to move and the second road page.
+- **UI and guide capture** Capture the disabled Radius and Bank wedges with the bend hint, then the interior value and Cancel hub without covering the target readout. In zh-CN and en, compare the same view. Compare release to cancel, release to move and the second road page. Check radius limits, the signed snap height and a hidden target in both unit systems.
 - **Actions and defaults** `Height`, `Radius`, `Bank`, `Grade break`, `Place`, `Move`, `To ground`, `Delete`
 
 ### Edit and undo from both wheels

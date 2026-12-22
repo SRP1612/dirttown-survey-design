@@ -4,7 +4,7 @@ The next public release includes an opt-in Simplified Chinese preview. Continue 
 
 ## In-game translation progress
 
-All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 1,781 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
+All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 2,033 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
 
 | Area | Groups covered | What to compare in English and zh-CN |
 |---|---|---|
@@ -14,15 +14,19 @@ All 14 planned groups have a source pass on `feature/localization-51`. The catal
 | Field work | Survey, overlay and bottom toolbar · Tracking, passes and limiter · Machine Inspector and switching | Compare the survey date and depth mode, rebound toolbar hints, pass offset, braking and manual release, sample counts and the solo restriction. |
 | Controls | On-foot radial menus · Keys, rebinding and in-game help | Try both pages, cancel a move, release to select, switch to the controller picker and reject a reserved shortcut. Compare F1 with the HUD key card. |
 
-The source audit found remaining English in some generated summaries and detailed refusals, including bake fit details, file errors, individual undo step names and parts of the radial numeric readout. Preserve diagnostics, native loader toasts, player data, commands, colour identifiers, units and bindings. Record the exact screen, language and triggering action for each untranslated player instruction seen during live review.
+Remaining English includes custom history labels, some generated edit summaries, compound bake failures and file reader details that have no matching template. Preserve diagnostics, native loader toasts, player data, commands, colour identifiers, units and bindings. Record the exact screen, language and triggering action for each untranslated player instruction seen during live review.
 
 ### Follow-up audit
 
 World labels now share cut/fill and bend explanations with the map and slip. Compare a reduced bend joined on a tangent, a short bank with each high side, signed grade bands, the height keypad and the footer during a drag, snap, ramp confirmation and clear-all timeout. Check that a narrow map drops the grade before the snap and that owner data and key names survive the language switch.
 
+Both radial pages now use translated measurements and road-snap previews. Check the radius cap, automatic grade break, overlap and missing road hints. Compare bake spacing, bank limits, selected stakes, extra coverage, clipped triangles and a multiline planting plan before confirmation. Switch languages without changing the underlying plan. Repeat imports with locked colours and skipped stakes. Verify a generated Undo step keeps colour names and the rebound shortcut.
+
+The source audit matched all 166 distinct single-literal Say calls in survey_design.cpp to map and HUD captions or explicit notices. This excludes formatted calls and messages assembled elsewhere. The native regression cases added for these changes still need the playtest thread.
+
 ## Builder handoff
 
-Use the clean tip of `feature/localization-51` in `survey_design_l10n`. The implementation sequence since `a37d98e` is `324badc`, `d701135`, then `6f20850`. Include the following documentation commit. Preserve the active playtest checkout. The owner assigned compilation and packaging to the playtest thread or designated builder.
+Use the clean tip of `feature/localization-51` in `survey_design_l10n`. Include the follow-up work after `b94a0f3`, starting with `fa4f00a` and continuing through the radial, bake and notice changes. Preserve the active playtest checkout. The owner assigned compilation and packaging to the playtest thread or designated builder.
 
 From this checkout run the following in order, recording exit codes and the source revision. Stop on a failure. Earlier work-in-progress binaries and native results do not verify this tip.
 

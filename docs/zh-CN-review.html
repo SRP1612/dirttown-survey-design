@@ -46,6 +46,9 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <a href="#group-Layer">图层与可见性 · Layers and visibility</a>
 <a href="#group-Qty">工程量与挖填方 · Quantities and cut/fill</a>
 <a href="#group-Setting">设置 · Settings</a>
+<a href="#group-Bake">放样检查 · Bake checks</a>
+<a href="#group-UiBake">放样提示 · Bake prompts</a>
+<a href="#group-Wheel">轮盘读数 · Radial measurements</a>
 <a href="#group-Foot">地图操作提示 · Map prompts</a>
 <a href="#group-World">世界标签与弯道 · World labels and bends</a>
 <a href="#group-UiImport">导入 · Import</a>
@@ -57,6 +60,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <a href="#group-UiTrack">跟踪与限制器 · Tracking and limiter</a>
 <a href="#group-UiPass">分层开挖 · Dig passes</a>
 <a href="#group-UiInspector">机器检查器 · Machine Inspector</a>
+<a href="#group-UiNotice">操作反馈 · Action notices</a>
 <a href="#group-UiWheel">轮盘提示 · Radial prompts</a>
 <a href="#group-UiRadial">轮盘 · Radial menus</a>
 <a href="#group-UiKeys">快捷键 · Keys</a>
@@ -335,6 +339,129 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SettingShortcut"><td><a href="#SettingShortcut">SettingShortcut</a></td><td>{0}快捷键：{1}</td><td lang="en">{0} Shortcut: {1}</td></tr>
 <tr id="SettingFeet"><td><a href="#SettingFeet">SettingFeet</a></td><td>请用英尺输入。下列范围以米为单位。{0}</td><td lang="en">Enter values in feet. The limits below are in metres. {0}</td></tr>
 <tr id="SettingMph"><td><a href="#SettingMph">SettingMph</a></td><td>请用 mph 输入速度。下述上限以 km/h 为单位。{0}</td><td lang="en">Enter speed in mph. The limit below is in km/h. {0}</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Bake">放样检查 · Bake checks</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="BakePadCount"><td><a href="#BakePadCount">BakePadCount</a></td><td>游戏场坪需要 3 至 256 个点。此场坪有 {0} 个点。</td><td lang="en">Game pads need 3 to 256 points. This pad has {0}.</td></tr>
+<tr id="BakeFitCount"><td><a href="#BakeFitCount">BakeFitCount</a></td><td>此方案需要 {0} 个标桩，每种颜色最多容纳 256 个。</td><td lang="en">This fit needs {0} stakes. One colour holds 256.</td></tr>
+<tr id="BakeColours"><td><a href="#BakeColours">BakeColours</a></td><td>至少需要 {0} 种未锁定的空闲颜色。当前可用 {1} 种。</td><td lang="en">Need at least {0} empty, unlocked colours. Available: {1}.</td></tr>
+<tr id="BakeOut"><td><a href="#BakeOut">BakeOut</a></td><td>第 {0} 对边缘点超出游戏限制。</td><td lang="en">Edge pair #{0} is outside game limits.</td></tr>
+<tr id="BakeTooFew"><td><a href="#BakeTooFew">BakeTooFew</a></td><td>无法用 {0} 种颜色完整覆盖。{1}请选择较短的路段。</td><td lang="en">No complete fit using {0} colour(s). {1} Try a shorter section.</td></tr>
+<tr id="BakeLeft"><td><a href="#BakeLeft">BakeLeft</a></td><td>左边缘采样点 #{0} 和 #{1}</td><td lang="en">Left edge samples #{0} and #{1}</td></tr>
+<tr id="BakeRight"><td><a href="#BakeRight">BakeRight</a></td><td>右边缘采样点 #{0} 和 #{1}</td><td lang="en">Right edge samples #{0} and #{1}</td></tr>
+<tr id="BakeGenerated"><td><a href="#BakeGenerated">BakeGenerated</a></td><td>生成的标桩 #{0} 和 #{1}</td><td lang="en">Generated stakes #{0} and #{1}</td></tr>
+<tr id="BakePadPair"><td><a href="#BakePadPair">BakePadPair</a></td><td>场坪点 #{0} 和 #{1}</td><td lang="en">Pad points #{0} and #{1}</td></tr>
+<tr id="BakeSelection"><td><a href="#BakeSelection">BakeSelection</a></td><td>所选点 #{0} 和 #{1}</td><td lang="en">Selected points #{0} and #{1}</td></tr>
+<tr id="BakeOther"><td><a href="#BakeOther">BakeOther</a></td><td>烘焙点 #{0} 和标记的 {1} 游戏标桩</td><td lang="en">Bake point #{0} and the marked {1} game stake</td></tr>
+<tr id="BakeSpacing"><td><a href="#BakeSpacing">BakeSpacing</a></td><td>{0} 相距 {1}。游戏标桩间距至少为 {2}。</td><td lang="en">{0} are {1} apart. Game stakes need at least {2}.</td></tr>
+<tr id="BakeBankRate"><td><a href="#BakeBankRate">BakeBankRate</a></td><td>道路点 #{0} 和 #{1} 之间的超高变化过快，无法满足 {2} 的标桩间距。请降低点 #{3} 的超高。</td><td lang="en">The bank changes too fast between road points #{0} and #{1} for stakes {2} apart. Lower Bank at point #{3}.</td></tr>
+<tr id="BakeNear"><td><a href="#BakeNear">BakeNear</a></td><td> 最近的道路点为 #{0}。</td><td lang="en"> Nearest road point #{0}.</td></tr>
+<tr id="BakeTry"><td><a href="#BakeTry">BakeTry</a></td><td> 请尝试在“场坪 &gt; 烘焙路段”中选择 #{0} 至 #{1}（{2} 个标桩）。</td><td lang="en"> Try Pads &gt; Bake roadway section from #{0} to #{1} ({2} stakes).</td></tr>
+<tr id="BakeKept"><td><a href="#BakeKept">BakeKept</a></td><td>场坪最大边长（{0}）使 S&amp;D 保留 {2} 个三角形中的 {1} 个。设为 0 可查看完整游戏场坪。Hold Grade 使用完整场坪。</td><td lang="en">Pad max edge ({0}) leaves {1} of {2} triangles in S&amp;D. Set it to 0 to see the full game pad. Hold Grade uses the full pad.</td></tr>
+<tr id="BakeOrange"><td><a href="#BakeOrange">BakeOrange</a></td><td>橙色表示游戏可能在弯道内侧额外整平的区域（共 {1}，其中 {0} 为额外区域）。仍可确认。缩短路段可减少该区域。</td><td lang="en">Orange shows extra ground the game may grade inside bends ({0} of {1}). You can still confirm. A shorter section can reduce it.</td></tr>
+<tr id="BakeExtra"><td><a href="#BakeExtra">BakeExtra</a></td><td>橙色表示游戏可能额外整平的区域。</td><td lang="en">Orange shows extra ground the game may grade.</td></tr>
+<tr id="BakeTrim"><td><a href="#BakeTrim">BakeTrim</a></td><td>场坪最大边长只在 S&amp;D 中隐藏部分三角形。</td><td lang="en">Pad max edge hides some triangles in S&amp;D only.</td></tr>
+<tr id="BakeSelected"><td><a href="#BakeSelected">BakeSelected</a></td><td>所选点{0}。游戏按 2 cm 步长调整标高。</td><td lang="en">Selected points{0}. The game uses 2 cm height steps.</td></tr>
+<tr id="BakeStraight"><td><a href="#BakeStraight">BakeStraight</a></td><td>按显示顺序以直线连接。曲线、超高和交叉口过渡仅保留在 S&amp;D 中。</td><td lang="en">Straight links in the shown order. Curves, banking and junction transitions stay in S&amp;D.</td></tr>
+<tr id="BakeInterior"><td><a href="#BakeInterior">BakeInterior</a></td><td>忽略未选中的内部点。游戏会自行拟合场坪曲面。</td><td lang="en">Unselected interior points are omitted. The game fits its own pad surface.</td></tr>
+<tr id="BakePlan"><td><a href="#BakePlan">BakePlan</a></td><td>{0} 个标桩。宽度、坡道和锁定状态仅保留在 S&amp;D 中。</td><td lang="en">{0} stakes. Widths, ramps and locks stay in S&amp;D.</td></tr>
+<tr id="BakeLocked"><td><a href="#BakeLocked">BakeLocked</a></td><td>{0} 已锁定。请解锁或选择其他颜色。</td><td lang="en">{0} is locked. Unlock it or choose another colour.</td></tr>
+<tr id="BakeSampled"><td><a href="#BakeSampled">BakeSampled</a></td><td>将 {0} 采样为 {1} 个标桩。</td><td lang="en">{0} is sampled to {1} stakes.</td></tr>
+<tr id="BakeCapacity"><td><a href="#BakeCapacity">BakeCapacity</a></td><td>{0} 有 {1} 个点。每种游戏颜色最多容纳 256 个。</td><td lang="en">{0} has {1} points. A game colour holds 256.</td></tr>
+<tr id="BakeOutside"><td><a href="#BakeOutside">BakeOutside</a></td><td>{0} 的点 {1} 超出游戏标桩坐标范围。</td><td lang="en">{0} point {1} is outside the game stake coordinate range.</td></tr>
+<tr id="BakeShared"><td><a href="#BakeShared">BakeShared</a></td><td>{0} 的点 {1} 与 {2} 共用，只放置一次。</td><td lang="en">{0} point {1} is shared with {2} and is planted once.</td></tr>
+<tr id="BakeNoPoints"><td><a href="#BakeNoPoints">BakeNoPoints</a></td><td>{0} 没有可单独放置的点。</td><td lang="en">{0} has no points of its own to plant.</td></tr>
+<tr id="BakePath"><td><a href="#BakePath">BakePath</a></td><td>{0} 将按 S&amp;D 点序生成手动道路路径。游戏 Hold Grade 的标桩连接顺序可能不同。</td><td lang="en">{0} keeps its S&amp;D point order as a manual road path. The game&#x27;s own Hold Grade may link the stakes differently.</td></tr>
+<tr id="BakeJoins"><td><a href="#BakeJoins">BakeJoins</a></td><td>{0}：拟合交叉口和场坪过渡仅保留在 S&amp;D 中。游戏标桩只复制点。</td><td lang="en">{0}: fitted junctions and pad transitions stay in S&amp;D. Game stakes copy the points only.</td></tr>
+<tr id="BakeTransitions"><td><a href="#BakeTransitions">BakeTransitions</a></td><td>{0}：道路过渡仅保留在 S&amp;D 中。</td><td lang="en">{0}: road transitions stay in S&amp;D.</td></tr>
+<tr id="BakeBlocked"><td><a href="#BakeBlocked">BakeBlocked</a></td><td>{0} 的点 {1} 与将保留的游戏标桩相距 {2}，游戏要求间距为 {3}。请同时替换该颜色或移动此点。</td><td lang="en">{0} point {1} is {2} from a game stake that stays. The game needs {3}. Replace that colour too or move the point.</td></tr>
+<tr id="BakeHeight"><td><a href="#BakeHeight">BakeHeight</a></td><td>{0} 的点 {1} 和 {2} 位置相同但标高相差 {3}。请移动其中一个或统一标高。</td><td lang="en">{0} point {1} and {2} have different heights at the same position ({3} apart). Move one or match their heights.</td></tr>
+<tr id="BakeGap"><td><a href="#BakeGap">BakeGap</a></td><td>{0} 的点 {1} 与{3}相距 {2}。游戏要求标桩间距为 {4}。</td><td lang="en">{0} point {1} is {2} from {3}. The game needs {4} between stakes.</td></tr>
+<tr id="BakeOwn"><td><a href="#BakeOwn">BakeOwn</a></td><td>同一要素的另一个点</td><td lang="en">another of its points</td></tr>
+<tr id="BakeAcross"><td><a href="#BakeAcross">BakeAcross</a></td><td>有 {0} 个三角形会跨到其他路段（路段过近）</td><td lang="en">{0} triangle(s) would reach across to another part of the road (legs too close)</td></tr>
+<tr id="BakeWide"><td><a href="#BakeWide">BakeWide</a></td><td>有 {0} 个三角形比道路宽</td><td lang="en">{0} triangle(s) wider than the road</td></tr>
+<tr id="BakeHigh"><td><a href="#BakeHigh">BakeHigh</a></td><td>有 {0} 个三角形偏离设计面超过 {1}（最大 {2}）</td><td lang="en">{0} triangle(s) off the design by more than {1} (worst {2})</td></tr>
+<tr id="BakeNeed"><td><a href="#BakeNeed">BakeNeed</a></td><td>需要 {0} 个标桩，每种颜色仅容纳 {1} 个</td><td lang="en">needs {0} sticks, a colour holds {1}</td></tr>
+<tr id="BakePlantFailure"><td><a href="#BakePlantFailure">BakePlantFailure</a></td><td>在游戏中放置桩点：{0}</td><td lang="en">Plant in game: {0}</td></tr>
+<tr id="BakeNearby"><td><a href="#BakeNearby">BakeNearby</a></td><td> 已因附近的桩点移除 {0} 对边缘点。</td><td lang="en"> Nearby stakes removed {0} edge pair(s).</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-UiBake">放样提示 · Bake prompts</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiBakeParts"><td><a href="#UiBakeParts">UiBakeParts</a></td><td>{0}   /   按道路顺序放置 {1} 个游戏标桩</td><td lang="en">{0}   /   {1} game stakes in road order</td></tr>
+<tr id="UiBakeOne"><td><a href="#UiBakeOne">UiBakeOne</a></td><td>将 {0} 烘焙到 {1}   /   用 {2} 个游戏标桩组成{3}。</td><td lang="en">Bake {0} to {1}   /   {2} game stakes as a {3}.</td></tr>
+<tr id="UiBakeTheStripNeedsTwoCompleteEdge"><td><a href="#UiBakeTheStripNeedsTwoCompleteEdge">UiBakeTheStripNeedsTwoCompleteEdge</a></td><td>带状场坪至少需要两对完整的边缘点。</td><td lang="en">The strip needs two complete edge pairs.</td></tr>
+<tr id="UiBakeGameStakesCannotFormASingle"><td><a href="#UiBakeGameStakesCannotFormASingle">UiBakeGameStakesCannotFormASingle</a></td><td>游戏无法用这些标桩生成单个场坪。</td><td lang="en">Game stakes cannot form a single pad from these points.</td></tr>
+<tr id="UiBakeGameStakesWouldBridgeOrMiss"><td><a href="#UiBakeGameStakesWouldBridgeOrMiss">UiBakeGameStakesWouldBridgeOrMiss</a></td><td>游戏标桩会跨越或漏掉部分路段。请缩短路段并分别烘焙。</td><td lang="en">Game stakes would bridge or miss road sections. Bake shorter sections separately.</td></tr>
+<tr id="UiBakeTheGameMayGradeAcrossGaps"><td><a href="#UiBakeTheGameMayGradeAcrossGaps">UiBakeTheGameMayGradeAcrossGaps</a></td><td>游戏可能会将道路弯道内侧的空隙一起整平。</td><td lang="en">The game may grade across gaps inside road bends.</td></tr>
+<tr id="UiBakeTheGameMayGradeAcrossThe"><td><a href="#UiBakeTheGameMayGradeAcrossThe">UiBakeTheGameMayGradeAcrossThe</a></td><td>游戏可能会将此场坪的凹口一起整平。</td><td lang="en">The game may grade across the notch in this pad.</td></tr>
+<tr id="UiBakeChoosePointsFromOneSD"><td><a href="#UiBakeChoosePointsFromOneSD">UiBakeChoosePointsFromOneSD</a></td><td>请选择同一个 S&amp;D 要素上的点。</td><td lang="en">Choose points from one S&amp;D element.</td></tr>
+<tr id="UiBakeUnlockTheElementBeforeBakingIts"><td><a href="#UiBakeUnlockTheElementBeforeBakingIts">UiBakeUnlockTheElementBeforeBakingIts</a></td><td>烘焙点之前请先解锁要素。</td><td lang="en">Unlock the element before baking its points.</td></tr>
+<tr id="UiBakeUseBakeEntirePadForA"><td><a href="#UiBakeUseBakeEntirePadForA">UiBakeUseBakeEntirePadForA</a></td><td>已烘焙的带状场坪请使用“将整个场坪烘焙为游戏标桩”。</td><td lang="en">Use Bake entire pad for a baked strip.</td></tr>
+<tr id="UiBakeBakeNeedsPointsFromOneElement"><td><a href="#UiBakeBakeNeedsPointsFromOneElement">UiBakeBakeNeedsPointsFromOneElement</a></td><td>烘焙所选点时只可选择一个要素。</td><td lang="en">Bake needs points from one element.</td></tr>
+<tr id="UiBakeASelectedPointIsOutsideThe"><td><a href="#UiBakeASelectedPointIsOutsideThe">UiBakeASelectedPointIsOutsideThe</a></td><td>选中点超出游戏坐标范围。</td><td lang="en">A selected point is outside the native coordinate range.</td></tr>
+<tr id="UiBakeTheSelectionChangedChooseThePoints"><td><a href="#UiBakeTheSelectionChangedChooseThePoints">UiBakeTheSelectionChangedChooseThePoints</a></td><td>选择已更改。请重新选择点。</td><td lang="en">The selection changed. Choose the points again.</td></tr>
+<tr id="UiBakeAGameColourHoldsUpTo"><td><a href="#UiBakeAGameColourHoldsUpTo">UiBakeAGameColourHoldsUpTo</a></td><td>每种游戏颜色最多可放置 256 个标桩。</td><td lang="en">A game colour holds up to 256 stakes.</td></tr>
+<tr id="UiBakeGameStakesWouldFillThisPad"><td><a href="#UiBakeGameStakesWouldFillThisPad">UiBakeGameStakesWouldFillThisPad</a></td><td>游戏标桩会填满此场坪的凹口。请预览整个场坪以检查变化。</td><td lang="en">Game stakes would fill this pad&#x27;s notch. Use the whole-pad preview to review that change.</td></tr>
+<tr id="UiBakeSelectEveryPadBoundaryPointInterior"><td><a href="#UiBakeSelectEveryPadBoundaryPointInterior">UiBakeSelectEveryPadBoundaryPointInterior</a></td><td>请选择所有场坪边界点。内部点可选。</td><td lang="en">Select every pad boundary point. Interior points are optional.</td></tr>
+<tr id="UiBakeSelectAtLeastTwoConsecutiveRoad"><td><a href="#UiBakeSelectAtLeastTwoConsecutiveRoad">UiBakeSelectAtLeastTwoConsecutiveRoad</a></td><td>请至少选择两个连续的道路点。</td><td lang="en">Select at least two consecutive road points.</td></tr>
+<tr id="UiBakeTheSelectionHasAGapBake"><td><a href="#UiBakeTheSelectionHasAGapBake">UiBakeTheSelectionHasAGapBake</a></td><td>选区不连续。每次请烘焙一段连续的道路。</td><td lang="en">The selection has a gap. Bake one consecutive road span at a time.</td></tr>
+<tr id="UiBakeGameStakesWouldOpenThisLoop"><td><a href="#UiBakeGameStakesWouldOpenThisLoop">UiBakeGameStakesWouldOpenThisLoop</a></td><td>游戏标桩会断开此环路。请选择开放路段。</td><td lang="en">Game stakes would open this loop. Choose an open span.</td></tr>
+<tr id="UiBakeTheGameWouldReorderTheseRoad"><td><a href="#UiBakeTheGameWouldReorderTheseRoad">UiBakeTheGameWouldReorderTheseRoad</a></td><td>游戏会重新排列这些道路点。请选择较短的路段。</td><td lang="en">The game would reorder these road points. Choose a shorter span.</td></tr>
+<tr id="UiBakeChooseAtLeastOneSD"><td><a href="#UiBakeChooseAtLeastOneSD">UiBakeChooseAtLeastOneSD</a></td><td>请至少选择一个 S&amp;D 要素。</td><td lang="en">Choose at least one S&amp;D element.</td></tr>
+<tr id="UiBakeTheGameHasEightStakeColours"><td><a href="#UiBakeTheGameHasEightStakeColours">UiBakeTheGameHasEightStakeColours</a></td><td>游戏有八种标桩颜色。最多选择八个要素。</td><td lang="en">The game has eight stake colours. Choose up to eight elements.</td></tr>
+<tr id="UiBakeEachElementNeedsItsOwnGame"><td><a href="#UiBakeEachElementNeedsItsOwnGame">UiBakeEachElementNeedsItsOwnGame</a></td><td>每个要素需要单独的游戏颜色。</td><td lang="en">Each element needs its own game colour.</td></tr>
+<tr id="UiBakeAnElementWasChosenTwice"><td><a href="#UiBakeAnElementWasChosenTwice">UiBakeAnElementWasChosenTwice</a></td><td>同一要素被选择了两次。</td><td lang="en">An element was chosen twice.</td></tr>
+<tr id="UiBakeTheSDSelectionChangedChoose"><td><a href="#UiBakeTheSDSelectionChangedChoose">UiBakeTheSDSelectionChangedChoose</a></td><td>S&amp;D 选区已更改。请重新选择要素。</td><td lang="en">The S&amp;D selection changed. Choose the elements again.</td></tr>
+<tr id="UiBakeARoadStripNeedsAtLeast"><td><a href="#UiBakeARoadStripNeedsAtLeast">UiBakeARoadStripNeedsAtLeast</a></td><td>道路带至少需要两对完整的点</td><td lang="en">A road strip needs at least two complete pairs of points</td></tr>
+<tr id="UiBakeInvalidRoadEdgeCoordinate"><td><a href="#UiBakeInvalidRoadEdgeCoordinate">UiBakeInvalidRoadEdgeCoordinate</a></td><td>道路边缘坐标无效</td><td lang="en">Invalid road edge coordinate</td></tr>
+<tr id="UiBakeRoadEdgesFoldOrCollapseNarrow"><td><a href="#UiBakeRoadEdgesFoldOrCollapseNarrow">UiBakeRoadEdgesFoldOrCollapseNarrow</a></td><td>道路边缘折返或重合。请收窄道路、放缓弯道或烘焙较短的路段。</td><td lang="en">Road edges fold or collapse. Narrow the road, ease the bend or bake a shorter section.</td></tr>
+<tr id="UiBakeRoadStripIntersectsItself"><td><a href="#UiBakeRoadStripIntersectsItself">UiBakeRoadStripIntersectsItself</a></td><td>道路带自相交</td><td lang="en">Road strip intersects itself</td></tr>
+<tr id="UiBakeOpenTheLoopBeforeBakingThis"><td><a href="#UiBakeOpenTheLoopBeforeBakingThis">UiBakeOpenTheLoopBeforeBakingThis</a></td><td>烘焙此道路前请断开环路。</td><td lang="en">Open the loop before baking this road.</td></tr>
+<tr id="UiBakeSelectAnOpenRoadForThe"><td><a href="#UiBakeSelectAnOpenRoadForThe">UiBakeSelectAnOpenRoadForThe</a></td><td>请选择开放道路生成带状场坪</td><td lang="en">Select an open road for the strip</td></tr>
+<tr id="UiBakeInvalidRoadExtent"><td><a href="#UiBakeInvalidRoadExtent">UiBakeInvalidRoadExtent</a></td><td>道路范围无效</td><td lang="en">Invalid road extent</td></tr>
+<tr id="UiBakeInvalidRoadWidth"><td><a href="#UiBakeInvalidRoadWidth">UiBakeInvalidRoadWidth</a></td><td>道路宽度无效</td><td lang="en">Invalid road width</td></tr>
+<tr id="UiBakeInvalidRoadWidthTransition"><td><a href="#UiBakeInvalidRoadWidthTransition">UiBakeInvalidRoadWidthTransition</a></td><td>道路宽度过渡无效</td><td lang="en">Invalid road width transition</td></tr>
+<tr id="UiBakeInvalidVerticalCurve"><td><a href="#UiBakeInvalidVerticalCurve">UiBakeInvalidVerticalCurve</a></td><td>竖曲线无效</td><td lang="en">Invalid vertical curve</td></tr>
+<tr id="UiBakeCannotSampleRoadEdges"><td><a href="#UiBakeCannotSampleRoadEdges">UiBakeCannotSampleRoadEdges</a></td><td>无法采样道路边缘</td><td lang="en">Cannot sample road edges</td></tr>
+<tr id="UiBakeOpenTheLoopBeforeSubdividing"><td><a href="#UiBakeOpenTheLoopBeforeSubdividing">UiBakeOpenTheLoopBeforeSubdividing</a></td><td>细分前请断开环路。</td><td lang="en">Open the loop before subdividing.</td></tr>
+<tr id="UiBakeCannotReadGameStakes"><td><a href="#UiBakeCannotReadGameStakes">UiBakeCannotReadGameStakes</a></td><td>无法读取游戏标桩。</td><td lang="en">Cannot read game stakes.</td></tr>
+<tr id="UiBakeNoEmptyUnlockedGameColours"><td><a href="#UiBakeNoEmptyUnlockedGameColours">UiBakeNoEmptyUnlockedGameColours</a></td><td>没有未锁定的空闲游戏颜色。</td><td lang="en">No empty, unlocked game colours.</td></tr>
+<tr id="UiBakeMoreThanEightColoursNeededSelect"><td><a href="#UiBakeMoreThanEightColoursNeededSelect">UiBakeMoreThanEightColoursNeededSelect</a></td><td>需要超过八种颜色。请选择较短的路段。</td><td lang="en">More than eight colours needed. Select a shorter section.</td></tr>
+<tr id="UiBakeEdgePairsCannotFitTheStake"><td><a href="#UiBakeEdgePairsCannotFitTheStake">UiBakeEdgePairsCannotFitTheStake</a></td><td>边缘点对无法满足标桩间距要求。请检查标记边缘附近的超高和间距。</td><td lang="en">Edge pairs cannot fit the stake gap. Check bank and spacing near the marked edge.</td></tr>
+<tr id="UiBakePadsOverlapAtJoinsSelectEach"><td><a href="#UiBakePadsOverlapAtJoinsSelectEach">UiBakePadsOverlapAtJoinsSelectEach</a></td><td>场坪在连接处重叠。使用 Hold Grade 时请分别选择各颜色。</td><td lang="en">Pads overlap at joins. Select each colour separately for Hold Grade.</td></tr>
+<tr id="UiBakeChooseGameStakesInSoloPlay"><td><a href="#UiBakeChooseGameStakesInSoloPlay">UiBakeChooseGameStakesInSoloPlay</a></td><td>请在单人模式打开 S&amp;D 项目并选择游戏标桩。</td><td lang="en">Choose Game stakes in solo play with an S&amp;D project.</td></tr>
+<tr id="UiBakeTheLiveStakesAreNotReadable"><td><a href="#UiBakeTheLiveStakesAreNotReadable">UiBakeTheLiveStakesAreNotReadable</a></td><td>暂时无法读取实时标桩。</td><td lang="en">The live stakes are not readable just now.</td></tr>
+<tr id="UiBakeTheLiveStakesChangedTryAgain"><td><a href="#UiBakeTheLiveStakesChangedTryAgain">UiBakeTheLiveStakesChangedTryAgain</a></td><td>实时标桩已更改，请重试。</td><td lang="en">The live stakes changed. Try again.</td></tr>
+<tr id="UiBakeDetachTheJunctionBeforeBakingThis"><td><a href="#UiBakeDetachTheJunctionBeforeBakingThis">UiBakeDetachTheJunctionBeforeBakingThis</a></td><td>烘焙此道路前请断开交叉口。</td><td lang="en">Detach the junction before baking this road.</td></tr>
+<tr id="UiBakeRoadWidthTooSmallForThe"><td><a href="#UiBakeRoadWidthTooSmallForThe">UiBakeRoadWidthTooSmallForThe</a></td><td>道路过窄，无法满足游戏的 0.5 m 标桩间距要求</td><td lang="en">road width too small for the game&#x27;s 0.5 m stick gap</td></tr>
+<tr id="UiBakeTooShortToBake"><td><a href="#UiBakeTooShortToBake">UiBakeTooShortToBake</a></td><td>路段过短，无法烘焙</td><td lang="en">too short to bake</td></tr>
+<tr id="UiBakeThePadSOutlineWouldNot"><td><a href="#UiBakeThePadSOutlineWouldNot">UiBakeThePadSOutlineWouldNot</a></td><td>场坪轮廓无法形成单个环路（游戏会将其清空）</td><td lang="en">the pad&#x27;s outline would not be one loop (the game would clear it)</td></tr>
+<tr id="UiBakeNoTriangleOnTheRoad"><td><a href="#UiBakeNoTriangleOnTheRoad">UiBakeNoTriangleOnTheRoad</a></td><td>道路上没有三角形</td><td lang="en">no triangle on the road</td></tr>
+<tr id="UiBakeCheckForExtraCoverageInsideBends"><td><a href="#UiBakeCheckForExtraCoverageInsideBends">UiBakeCheckForExtraCoverageInsideBends</a></td><td>请检查弯道内侧是否有额外覆盖区域。</td><td lang="en">Check for extra coverage inside bends.</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Wheel">轮盘读数 · Radial measurements</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="WheelHeight"><td><a href="#WheelHeight">WheelHeight</a></td><td>标高  {0} {1}</td><td lang="en">Height  {0} {1}</td></tr>
+<tr id="WheelBreak"><td><a href="#WheelBreak">WheelBreak</a></td><td>变坡点  {0} {1}{2}</td><td lang="en">Grade break  {0} {1}{2}</td></tr>
+<tr id="WheelByRadius"><td><a href="#WheelByRadius">WheelByRadius</a></td><td>  （按半径）</td><td lang="en">  (by radius)</td></tr>
+<tr id="WheelAuto"><td><a href="#WheelAuto">WheelAuto</a></td><td>  （自动）</td><td lang="en">  (auto)</td></tr>
+<tr id="WheelDefault"><td><a href="#WheelDefault">WheelDefault</a></td><td>  （默认）</td><td lang="en">  (default)</td></tr>
+<tr id="WheelLimit"><td><a href="#WheelLimit">WheelLimit</a></td><td>半径  {0} {1}  （已达上限）</td><td lang="en">Radius  {0} {1}  (limit)</td></tr>
+<tr id="WheelCap"><td><a href="#WheelCap">WheelCap</a></td><td>半径  {0} {1}  （上限 {2} {3}）</td><td lang="en">Radius  {0} {1}  (limit {2} {3})</td></tr>
+<tr id="WheelRadius"><td><a href="#WheelRadius">WheelRadius</a></td><td>半径  {0} {1}</td><td lang="en">Radius  {0} {1}</td></tr>
+<tr id="WheelBank"><td><a href="#WheelBank">WheelBank</a></td><td>超高  {0}°{1}</td><td lang="en">Bank  {0}°{1}</td></tr>
+<tr id="WheelLegPoint"><td><a href="#WheelLegPoint">WheelLegPoint</a></td><td>至点 {0} 的路段  宽 {1} {2}</td><td lang="en">Leg to point {0}  width {1} {2}</td></tr>
+<tr id="WheelLegStake"><td><a href="#WheelLegStake">WheelLegStake</a></td><td>至标桩 {0} 的路段  宽 {1} {2}</td><td lang="en">Leg to stick {0}  width {1} {2}</td></tr>
+<tr id="WheelRing"><td><a href="#WheelRing">WheelRing</a></td><td>圆环 {0}{1}：距离 {2} {3}，标高 {4} {5}</td><td lang="en">Ring {0}{1}: {2} {3} away, height {4} {5}</td></tr>
+<tr id="WheelLevel"><td><a href="#WheelLevel">WheelLevel</a></td><td>将 {0}（{1} 个点）调至标高 {2} {3}</td><td lang="en">Level {0} ({1} points) to {2} {3}</td></tr>
+<tr id="WheelWidth"><td><a href="#WheelWidth">WheelWidth</a></td><td>整条道路宽度  {0} {1}</td><td lang="en">Whole road width  {0} {1}</td></tr>
+<tr id="WheelVaries"><td><a href="#WheelVaries">WheelVaries</a></td><td>整条道路宽度不一（从 {0} {1} 开始）</td><td lang="en">Whole road width  varies (from {0} {1})</td></tr>
+<tr id="WheelLeft"><td><a href="#WheelLeft">WheelLeft</a></td><td>{0} 左边缘：距离 {1} {2}，标高 {3} {4}</td><td lang="en">{0} left edge: {1} {2} away, height {3} {4}</td></tr>
+<tr id="WheelRight"><td><a href="#WheelRight">WheelRight</a></td><td>{0} 右边缘：距离 {1} {2}，标高 {3} {4}</td><td lang="en">{0} right edge: {1} {2} away, height {3} {4}</td></tr>
+<tr id="WheelCentre"><td><a href="#WheelCentre">WheelCentre</a></td><td>{0} 中心线：距离 {1} {2}，标高 {3} {4}</td><td lang="en">{0} centre: {1} {2} away, height {3} {4}</td></tr>
+<tr id="WheelSurface"><td><a href="#WheelSurface">WheelSurface</a></td><td>{0} 路面：标高 {1} {2}（{3}）{4}</td><td lang="en">{0} surface: {1} {2} ({3}){4}</td></tr>
+<tr id="WheelOverlap"><td><a href="#WheelOverlap">WheelOverlap</a></td><td>  - 此处道路重叠，以这条道路为准</td><td lang="en">  - roads overlap here: this one owns the spot</td></tr>
+<tr id="WheelUnavailable"><td><a href="#WheelUnavailable">WheelUnavailable</a></td><td>不可用：{0}</td><td lang="en">Unavailable: {0}</td></tr>
+<tr id="WheelNoCentre"><td><a href="#WheelNoCentre">WheelNoCentre</a></td><td>{0} 内没有其他道路中心线</td><td lang="en">no other road centre within {0}</td></tr>
+<tr id="WheelSurfaceTip"><td><a href="#WheelSurfaceTip">WheelSurfaceTip</a></td><td>保持所选点的位置，采用下方可见道路的标高，计入超高和曲线。</td><td lang="en">Keep the selected point&#x27;s position and take the height of the visible road under it, banks and curves included.</td></tr>
+<tr id="WheelCentreTip"><td><a href="#WheelCentreTip">WheelCentreTip</a></td><td>将所选点移到最近的可见道路中心线上，并采用该处的标高。</td><td lang="en">Move the selected point onto the nearest visible road&#x27;s centreline, at its height there.</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Foot">地图操作提示 · Map prompts</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="FootType"><td><a href="#FootType">FootType</a></td><td>{0}：{1}  -  用小键盘 0-9 和 . 输入，Num+ 负号，Num- 删除，Enter 设置，Ctrl+D 或 Num* 取消</td><td lang="en">{0}: {1}  -  Numpad 0-9 . to type, Num+ negative, Num- delete, Enter set, Ctrl+D or Num* cancel</td></tr>
@@ -683,6 +810,109 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiInspectorControls"><td><a href="#UiInspectorControls">UiInspectorControls</a></td><td>控制项</td><td lang="en">Controls</td></tr>
 <tr id="UiInspectorInputs"><td><a href="#UiInspectorInputs">UiInspectorInputs</a></td><td>输入项</td><td lang="en">Inputs</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-UiNotice">操作反馈 · Action notices</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiNoticeAddStickNeedsLiveSticksAnd"><td><a href="#UiNoticeAddStickNeedsLiveSticksAnd">UiNoticeAddStickNeedsLiveSticksAnd</a></td><td>添加桩点需要读取当前桩点，并使用游戏的桩点编辑功能</td><td lang="en">Add stick: needs live sticks and the game&#x27;s stick edit</td></tr>
+<tr id="UiNoticeAddStickTheGameRefusedIt"><td><a href="#UiNoticeAddStickTheGameRefusedIt">UiNoticeAddStickTheGameRefusedIt</a></td><td>游戏拒绝添加桩点，可能离其他桩点太近，或该颜色已满</td><td lang="en">Add stick: the game refused it (too close to another stick, or the colour is full)</td></tr>
+<tr id="UiNoticeAlreadyThereNoChange"><td><a href="#UiNoticeAlreadyThereNoChange">UiNoticeAlreadyThereNoChange</a></td><td>已在目标位置。没有改动。</td><td lang="en">Already there. No change.</td></tr>
+<tr id="UiNoticeAttachmentChangedOrUnavailableCheckThe"><td><a href="#UiNoticeAttachmentChangedOrUnavailableCheckThe">UiNoticeAttachmentChangedOrUnavailableCheckThe</a></td><td>属具已更换或不可用。启动跟踪前请检查安装情况。</td><td lang="en">Attachment changed or unavailable. Check the mount before starting tracking.</td></tr>
+<tr id="UiNoticeBakeStoppedNoSticksPlanted"><td><a href="#UiNoticeBakeStoppedNoSticksPlanted">UiNoticeBakeStoppedNoSticksPlanted</a></td><td>烘焙已停止。未放置桩点。</td><td lang="en">Bake stopped. No sticks planted.</td></tr>
+<tr id="UiNoticeBakeSelectAStickOfA"><td><a href="#UiNoticeBakeSelectAStickOfA">UiNoticeBakeSelectAStickOfA</a></td><td>请选择道路桩点进行烘焙。当前选中的是场坪。</td><td lang="en">Bake: select a stick of a road (this is a pad)</td></tr>
+<tr id="UiNoticeBakedAnSDPadTo"><td><a href="#UiNoticeBakedAnSDPadTo">UiNoticeBakedAnSDPadTo</a></td><td>已烘焙 S&amp;D 场坪。要复制它，请切换到游戏桩点，然后打开文件 &gt; 导入。</td><td lang="en">Baked an S&amp;D pad. To copy it, switch to Game stakes and open File &gt; Import.</td></tr>
+<tr id="UiNoticeBankSelectARoadStickWith"><td><a href="#UiNoticeBankSelectARoadStickWith">UiNoticeBankSelectARoadStickWith</a></td><td>设置横坡时，请选择前后都有桩点的道路弯点</td><td lang="en">Bank: select a road stick with a stick either side (a bend)</td></tr>
+<tr id="UiNoticeBoomTestNoLongerMatchesThis"><td><a href="#UiNoticeBoomTestNoLongerMatchesThis">UiNoticeBoomTestNoLongerMatchesThis</a></td><td>动臂测试与当前设置不符。请检查车辆和所选道路。</td><td lang="en">Boom test no longer matches this setup. Check the vehicle and selected road.</td></tr>
+<tr id="UiNoticeCannotVerifyTheCuttingEdgeCentre"><td><a href="#UiNoticeCannotVerifyTheCuttingEdgeCentre">UiNoticeCannotVerifyTheCuttingEdgeCentre</a></td><td>无法确认切削刃中心。请将机具调平后重试。</td><td lang="en">Cannot verify the cutting edge centre. Level the tool and try again.</td></tr>
+<tr id="UiNoticeCapEndpointSelectAnOpenRoad"><td><a href="#UiNoticeCapEndpointSelectAnOpenRoad">UiNoticeCapEndpointSelectAnOpenRoad</a></td><td>封端时请选择非闭合道路的端点</td><td lang="en">Cap endpoint: select an open road endpoint</td></tr>
+<tr id="UiNoticeCheckPassesSelectThePlannedRoad"><td><a href="#UiNoticeCheckPassesSelectThePlannedRoad">UiNoticeCheckPassesSelectThePlannedRoad</a></td><td>请检查作业趟次。选择计划中的道路并等待扫描完成，或清除计划。</td><td lang="en">Check Passes. Select the planned road and wait for the scan, or clear the plan.</td></tr>
+<tr id="UiNoticeChooseSDPointsOnThe"><td><a href="#UiNoticeChooseSDPointsOnThe">UiNoticeChooseSDPointsOnThe</a></td><td>在地图或信息卡上选择 S&amp;D 点，然后选择一条 S&amp;D 道路。</td><td lang="en">Choose S&amp;D points on the map or slip. Then select an S&amp;D road.</td></tr>
+<tr id="UiNoticeClearAllNeedsLiveSticksAnd"><td><a href="#UiNoticeClearAllNeedsLiveSticksAnd">UiNoticeClearAllNeedsLiveSticksAnd</a></td><td>全部清除需要读取当前桩点，并使用游戏的桩点编辑功能</td><td lang="en">Clear all: needs live sticks and the game&#x27;s stick edit</td></tr>
+<tr id="UiNoticeClearAllNoSticks"><td><a href="#UiNoticeClearAllNoSticks">UiNoticeClearAllNoSticks</a></td><td>没有可清除的桩点</td><td lang="en">Clear all: no sticks</td></tr>
+<tr id="UiNoticeClearAllTheSticksAreNot"><td><a href="#UiNoticeClearAllTheSticksAreNot">UiNoticeClearAllTheSticksAreNot</a></td><td>暂时无法读取桩点，无法全部清除</td><td lang="en">Clear all: the sticks are not readable just now</td></tr>
+<tr id="UiNoticeClearNeedsLiveSticksAndThe"><td><a href="#UiNoticeClearNeedsLiveSticksAndThe">UiNoticeClearNeedsLiveSticksAndThe</a></td><td>清除需要读取当前桩点，并使用游戏的桩点编辑功能</td><td lang="en">Clear: needs live sticks and the game&#x27;s stick edit</td></tr>
+<tr id="UiNoticeCloseToolCalibrationBeforeStartingTracking"><td><a href="#UiNoticeCloseToolCalibrationBeforeStartingTracking">UiNoticeCloseToolCalibrationBeforeStartingTracking</a></td><td>启动跟踪前请关闭机具校准。</td><td lang="en">Close tool calibration before starting tracking.</td></tr>
+<tr id="UiNoticeCurveRadiusSelectARoadStick"><td><a href="#UiNoticeCurveRadiusSelectARoadStick">UiNoticeCurveRadiusSelectARoadStick</a></td><td>设置曲线半径时，请选择前后都有桩点的道路弯点</td><td lang="en">Curve radius: select a road stick with a stick either side (a bend)</td></tr>
+<tr id="UiNoticeCurveSticksNeedsLiveSticksAnd"><td><a href="#UiNoticeCurveSticksNeedsLiveSticksAnd">UiNoticeCurveSticksNeedsLiveSticksAnd</a></td><td>生成曲线桩点需要读取当前桩点，并使用游戏的桩点编辑功能（版本 5c25）</td><td lang="en">Curve sticks: needs live sticks and the game&#x27;s stick edit (build 5c25)</td></tr>
+<tr id="UiNoticeCurveSticksNoUnlockedEmptyColour"><td><a href="#UiNoticeCurveSticksNoUnlockedEmptyColour">UiNoticeCurveSticksNoUnlockedEmptyColour</a></td><td>没有已解锁的空闲颜色。请先清空或解锁一种颜色。</td><td lang="en">Curve sticks: no unlocked empty colour; clear or unlock one first</td></tr>
+<tr id="UiNoticeCurveSticksSelectARoadStick"><td><a href="#UiNoticeCurveSticksSelectARoadStick">UiNoticeCurveSticksSelectARoadStick</a></td><td>请选择有曲线标记（圆环）的道路桩点</td><td lang="en">Curve sticks: select a road stick that has a curve (rings)</td></tr>
+<tr id="UiNoticeDeleteStickItIsGone"><td><a href="#UiNoticeDeleteStickItIsGone">UiNoticeDeleteStickItIsGone</a></td><td>要删除的桩点已不存在</td><td lang="en">Delete stick: it is gone</td></tr>
+<tr id="UiNoticeDeleteStickTheGameRefusedIt"><td><a href="#UiNoticeDeleteStickTheGameRefusedIt">UiNoticeDeleteStickTheGameRefusedIt</a></td><td>游戏拒绝删除桩点</td><td lang="en">Delete stick: the game refused it</td></tr>
+<tr id="UiNoticeDetachTheJunctionBeforeBakingThis"><td><a href="#UiNoticeDetachTheJunctionBeforeBakingThis">UiNoticeDetachTheJunctionBeforeBakingThis</a></td><td>烘焙这条道路前请先断开交叉口</td><td lang="en">Detach the junction before baking this road</td></tr>
+<tr id="UiNoticeEnableRoadCurvesInRoadsCurves"><td><a href="#UiNoticeEnableRoadCurvesInRoadsCurves">UiNoticeEnableRoadCurvesInRoadsCurves</a></td><td>要使用 S&amp;D 跟踪，请在道路与曲线中启用道路曲线</td><td lang="en">Enable Road curves in Roads &amp; Curves to use S&amp;D tracking</td></tr>
+<tr id="UiNoticeEnableSDTrackingInTracking"><td><a href="#UiNoticeEnableSDTrackingInTracking">UiNoticeEnableSDTrackingInTracking</a></td><td>请先在跟踪与铲斗限位器中启用 S&amp;D 跟踪</td><td lang="en">Enable S&amp;D tracking in Tracking &amp; Bucket Limiter first</td></tr>
+<tr id="UiNoticeEnableRoadCurvesBeforeJoiningRoads"><td><a href="#UiNoticeEnableRoadCurvesBeforeJoiningRoads">UiNoticeEnableRoadCurvesBeforeJoiningRoads</a></td><td>连接道路前请先启用道路曲线</td><td lang="en">Enable road curves before joining roads</td></tr>
+<tr id="UiNoticeEnableRoadCurvesToFitA"><td><a href="#UiNoticeEnableRoadCurvesToFitA">UiNoticeEnableRoadCurvesToFitA</a></td><td>拟合场坪过渡前请先启用道路曲线</td><td lang="en">Enable road curves to fit a pad transition</td></tr>
+<tr id="UiNoticeEnterAMachineWithAGrading"><td><a href="#UiNoticeEnterAMachineWithAGrading">UiNoticeEnterAMachineWithAGrading</a></td><td>要使用等高线跟踪，请进入配有整平刃的机械</td><td lang="en">Enter a machine with a grading edge to use contour tracking</td></tr>
+<tr id="UiNoticeExportNoDesignOrSticksTo"><td><a href="#UiNoticeExportNoDesignOrSticksTo">UiNoticeExportNoDesignOrSticksTo</a></td><td>没有可导出的设计或桩点</td><td lang="en">Export: no design or sticks to write</td></tr>
+<tr id="UiNoticeFinishOrCancelPendingEditsAnd"><td><a href="#UiNoticeFinishOrCancelPendingEditsAnd">UiNoticeFinishOrCancelPendingEditsAnd</a></td><td>请先完成或取消待处理的编辑，并移除临时测试道路</td><td lang="en">Finish or cancel pending edits and remove any temporary test road first</td></tr>
+<tr id="UiNoticeForkDetachedThePointsCanMove"><td><a href="#UiNoticeForkDetachedThePointsCanMove">UiNoticeForkDetachedThePointsCanMove</a></td><td>分叉已断开。现在可以分别移动这些点。</td><td lang="en">Fork detached. The points can move independently.</td></tr>
+<tr id="UiNoticeGameStakeEditingIsDisabledIn"><td><a href="#UiNoticeGameStakeEditingIsDisabledIn">UiNoticeGameStakeEditingIsDisabledIn</a></td><td>S&amp;D 项目中无法编辑游戏桩点</td><td lang="en">Game stake editing is disabled in S&amp;D projects</td></tr>
+<tr id="UiNoticeGradeBreakSelectARoadPoint"><td><a href="#UiNoticeGradeBreakSelectARoadPoint">UiNoticeGradeBreakSelectARoadPoint</a></td><td>设置变坡点时请选择道路点</td><td lang="en">Grade break: select a road point</td></tr>
+<tr id="UiNoticeGradeBreakSelectARoadPointMore"><td><a href="#UiNoticeGradeBreakSelectARoadPointMore">UiNoticeGradeBreakSelectARoadPointMore</a></td><td>请选择前后都有点的道路点作为变坡点</td><td lang="en">Grade break: select a road point with a point on each side</td></tr>
+<tr id="UiNoticeGradeRoadNeedsARoadOf"><td><a href="#UiNoticeGradeRoadNeedsARoadOf">UiNoticeGradeRoadNeedsARoadOf</a></td><td>道路调坡至少需要 3 个桩点。场坪请使用调平功能。</td><td lang="en">Grade road: needs a road of 3 or more sticks (pads: use level)</td></tr>
+<tr id="UiNoticeHeightEditTheSelectedGameStake"><td><a href="#UiNoticeHeightEditTheSelectedGameStake">UiNoticeHeightEditTheSelectedGameStake</a></td><td>无法编辑标高。所选游戏桩点已不存在或无法读取。</td><td lang="en">Height edit: the selected game stake is gone or unreadable</td></tr>
+<tr id="UiNoticeHeightCancelled"><td><a href="#UiNoticeHeightCancelled">UiNoticeHeightCancelled</a></td><td>已取消标高编辑</td><td lang="en">Height: cancelled</td></tr>
+<tr id="UiNoticeHeightTheStickIsGone"><td><a href="#UiNoticeHeightTheStickIsGone">UiNoticeHeightTheStickIsGone</a></td><td>无法设置标高。桩点已不存在。</td><td lang="en">Height: the stick is gone</td></tr>
+<tr id="UiNoticeImportRefusedTheLiveSticksAre"><td><a href="#UiNoticeImportRefusedTheLiveSticksAre">UiNoticeImportRefusedTheLiveSticksAre</a></td><td>无法导入。暂时无法读取当前桩点。</td><td lang="en">Import refused: the live sticks are not readable just now.</td></tr>
+<tr id="UiNoticeImportRefusedTheLiveSticksChanged"><td><a href="#UiNoticeImportRefusedTheLiveSticksChanged">UiNoticeImportRefusedTheLiveSticksChanged</a></td><td>无法导入。当前桩点已变化，请重试。</td><td lang="en">Import refused: the live sticks changed. Try again.</td></tr>
+<tr id="UiNoticeImportStoppedBeforeAnySticksChanged"><td><a href="#UiNoticeImportStoppedBeforeAnySticksChanged">UiNoticeImportStoppedBeforeAnySticksChanged</a></td><td>导入已停止，所有桩点均未改动。请检查当前桩点后重试。</td><td lang="en">Import stopped before any sticks changed. Check the live sticks and try again.</td></tr>
+<tr id="UiNoticeLoopRoadsWorkOnTheGame"><td><a href="#UiNoticeLoopRoadsWorkOnTheGame">UiNoticeLoopRoadsWorkOnTheGame</a></td><td>闭合道路需要游戏桩点。请设置 stakeout from = sticks</td><td lang="en">Loop roads work on the game&#x27;s sticks: set stakeout from = sticks</td></tr>
+<tr id="UiNoticeLoopUnavailableWhileManualPathIs"><td><a href="#UiNoticeLoopUnavailableWhileManualPathIs">UiNoticeLoopUnavailableWhileManualPathIs</a></td><td>手动路径开启时无法闭合道路。请先关闭手动路径。</td><td lang="en">Loop unavailable while Manual path is on. Turn off Manual path first.</td></tr>
+<tr id="UiNoticeMarkBothRampEndsFirst"><td><a href="#UiNoticeMarkBothRampEndsFirst">UiNoticeMarkBothRampEndsFirst</a></td><td>请先标记坡道两端</td><td lang="en">Mark both ramp ends first</td></tr>
+<tr id="UiNoticeMoveAllNeedsLiveSticks"><td><a href="#UiNoticeMoveAllNeedsLiveSticks">UiNoticeMoveAllNeedsLiveSticks</a></td><td>整体移动需要读取当前桩点</td><td lang="en">Move all: needs live sticks</td></tr>
+<tr id="UiNoticeMoveAllNoSticks"><td><a href="#UiNoticeMoveAllNoSticks">UiNoticeMoveAllNoSticks</a></td><td>没有可移动的桩点</td><td lang="en">Move all: no sticks</td></tr>
+<tr id="UiNoticeMoveAllTheGameSSticks"><td><a href="#UiNoticeMoveAllTheGameSSticks">UiNoticeMoveAllTheGameSSticks</a></td><td>游戏桩点已变化，未移动任何桩点</td><td lang="en">Move all: the game&#x27;s sticks changed under it; nothing moved</td></tr>
+<tr id="UiNoticeMoveAllTheSticksAreNot"><td><a href="#UiNoticeMoveAllTheSticksAreNot">UiNoticeMoveAllTheSticksAreNot</a></td><td>暂时无法读取桩点，无法整体移动</td><td lang="en">Move all: the sticks are not readable just now</td></tr>
+<tr id="UiNoticeMoveTheBladeMidpointOntoThe"><td><a href="#UiNoticeMoveTheBladeMidpointOntoThe">UiNoticeMoveTheBladeMidpointOntoThe</a></td><td>将铲刀中点移到所选道路或与其相连的曲面上。</td><td lang="en">Move the blade midpoint onto the selected road or its linked surface.</td></tr>
+<tr id="UiNoticeOriginalGroundNoDesignAndNo"><td><a href="#UiNoticeOriginalGroundNoDesignAndNo">UiNoticeOriginalGroundNoDesignAndNo</a></td><td>没有设计或位置信息，无法记录原始地面</td><td lang="en">Original ground: no design and no position</td></tr>
+<tr id="UiNoticeOriginalGroundStillReadingTheSaved"><td><a href="#UiNoticeOriginalGroundStillReadingTheSaved">UiNoticeOriginalGroundStillReadingTheSaved</a></td><td>仍在读取已保存的原始地面快照，请稍后再按一次</td><td lang="en">Original ground: still reading the saved snapshot; press again in a moment</td></tr>
+<tr id="UiNoticeOriginalGroundTheAreaIsOff"><td><a href="#UiNoticeOriginalGroundTheAreaIsOff">UiNoticeOriginalGroundTheAreaIsOff</a></td><td>原始地面区域超出地图范围</td><td lang="en">Original ground: the area is off the map</td></tr>
+<tr id="UiNoticePadDetachedOriginalRoadElevationsRestored"><td><a href="#UiNoticePadDetachedOriginalRoadElevationsRestored">UiNoticePadDetachedOriginalRoadElevationsRestored</a></td><td>已断开场坪。道路已恢复原标高。</td><td lang="en">Pad detached. Original road elevations restored.</td></tr>
+<tr id="UiNoticePassesCouldNotMeasureTheWhole"><td><a href="#UiNoticePassesCouldNotMeasureTheWhole">UiNoticePassesCouldNotMeasureTheWhole</a></td><td>无法测完整个作业目标。请检查设计后重新扫描。</td><td lang="en">Passes: could not measure the whole target. Check the design and rescan.</td></tr>
+<tr id="UiNoticePositionTheWholeBucketNearGrade"><td><a href="#UiNoticePositionTheWholeBucketNearGrade">UiNoticePositionTheWholeBucketNearGrade</a></td><td>启动动臂控制前，请将整个铲斗移到所选道路的设计标高附近。</td><td lang="en">Position the whole bucket near grade on the selected road before starting boom control.</td></tr>
+<tr id="UiNoticeRampNeedsARoadWithAt"><td><a href="#UiNoticeRampNeedsARoadWithAt">UiNoticeRampNeedsARoadWithAt</a></td><td>坡道需要至少有三个点的道路</td><td lang="en">Ramp needs a road with at least three points</td></tr>
+<tr id="UiNoticeRampNeedsPointsBetweenTheTwo"><td><a href="#UiNoticeRampNeedsPointsBetweenTheTwo">UiNoticeRampNeedsPointsBetweenTheTwo</a></td><td>坡道两端之间需要有中间点</td><td lang="en">Ramp needs points between the two ends</td></tr>
+<tr id="UiNoticeRampSavedMarkTheNextEnd"><td><a href="#UiNoticeRampSavedMarkTheNextEnd">UiNoticeRampSavedMarkTheNextEnd</a></td><td>坡道已保存。标记下一端即可继续。</td><td lang="en">Ramp saved. Mark the next end to continue.</td></tr>
+<tr id="UiNoticeRampAMarkedStickIsGone"><td><a href="#UiNoticeRampAMarkedStickIsGone">UiNoticeRampAMarkedStickIsGone</a></td><td>已标记的坡道桩点已不存在，请重新标记起点和终点</td><td lang="en">Ramp: a marked stick is gone; mark FROM and TO again</td></tr>
+<tr id="UiNoticeReleaseGameHoldGradeBeforeStarting"><td><a href="#UiNoticeReleaseGameHoldGradeBeforeStarting">UiNoticeReleaseGameHoldGradeBeforeStarting</a></td><td>启动 S&amp;D 跟踪前请先解除游戏的 Hold Grade</td><td lang="en">Release game Hold Grade before starting S&amp;D tracking</td></tr>
+<tr id="UiNoticeResumePlayBeforeStartingSD"><td><a href="#UiNoticeResumePlayBeforeStartingSD">UiNoticeResumePlayBeforeStartingSD</a></td><td>请先恢复游戏，再启动 S&amp;D 跟踪</td><td lang="en">Resume play before starting S&amp;D tracking</td></tr>
+<tr id="UiNoticeRoadChangedOrUnavailableSelectThe"><td><a href="#UiNoticeRoadChangedOrUnavailableSelectThe">UiNoticeRoadChangedOrUnavailableSelectThe</a></td><td>道路已变化或不可用。请重新选择当前桩点。</td><td lang="en">Road changed or unavailable. Select the live sticks again.</td></tr>
+<tr id="UiNoticeSDCannotReadAGrading"><td><a href="#UiNoticeSDCannotReadAGrading">UiNoticeSDCannotReadAGrading</a></td><td>S&amp;D 无法读取此机械或属具的整平刃</td><td lang="en">S&amp;D cannot read a grading edge on this machine or attachment</td></tr>
+<tr id="UiNoticeSDContourTrackingIsUnavailable"><td><a href="#UiNoticeSDContourTrackingIsUnavailable">UiNoticeSDContourTrackingIsUnavailable</a></td><td>此游戏版本无法使用 S&amp;D 等高线跟踪</td><td lang="en">S&amp;D contour tracking is unavailable on this game build</td></tr>
+<tr id="UiNoticeSDContourTrackingOff"><td><a href="#UiNoticeSDContourTrackingOff">UiNoticeSDContourTrackingOff</a></td><td>已关闭 S&amp;D 等高线跟踪</td><td lang="en">S&amp;D contour tracking off</td></tr>
+<tr id="UiNoticeSDCouldNotConnectTo"><td><a href="#UiNoticeSDCouldNotConnectTo">UiNoticeSDCouldNotConnectTo</a></td><td>S&amp;D 无法连接整平控制。请检查加载器日志。</td><td lang="en">S&amp;D could not connect to the grading controls. Check the loader log.</td></tr>
+<tr id="UiNoticeSDPointsCurrentlyRequireSolo"><td><a href="#UiNoticeSDPointsCurrentlyRequireSolo">UiNoticeSDPointsCurrentlyRequireSolo</a></td><td>S&amp;D 点目前仅限单人游戏</td><td lang="en">S&amp;D points currently require solo play</td></tr>
+<tr id="UiNoticeSDSurfaceSettingsChangedRe"><td><a href="#UiNoticeSDSurfaceSettingsChangedRe">UiNoticeSDSurfaceSettingsChangedRe</a></td><td>S&amp;D 曲面设置已变化。准备好后请重新启动跟踪。</td><td lang="en">S&amp;D surface settings changed. Re-engage tracking when ready.</td></tr>
+<tr id="UiNoticeSDTrackingRequiresSimulationTicks"><td><a href="#UiNoticeSDTrackingRequiresSimulationTicks">UiNoticeSDTrackingRequiresSimulationTicks</a></td><td>S&amp;D 跟踪需要模拟更新。请检查模组加载器。</td><td lang="en">S&amp;D tracking requires simulation ticks. Check the mod loader.</td></tr>
+<tr id="UiNoticeSelectAPadPointOrOpen"><td><a href="#UiNoticeSelectAPadPointOrOpen">UiNoticeSelectAPadPointOrOpen</a></td><td>请选择场坪点或非闭合道路的端点</td><td lang="en">Select a pad point or open road end</td></tr>
+<tr id="UiNoticeSelectAPointOnAnS"><td><a href="#UiNoticeSelectAPointOnAnS">UiNoticeSelectAPointOnAnS</a></td><td>请选择至少有两个点的 S&amp;D 道路上的一个点。</td><td lang="en">Select a point on an S&amp;D road with at least two points.</td></tr>
+<tr id="UiNoticeSelectAStakeFirstNextNearest"><td><a href="#UiNoticeSelectAStakeFirstNextNearest">UiNoticeSelectAStakeFirstNextNearest</a></td><td>请先选择桩点（下一个桩点、最近桩点，或在地图上单击）</td><td lang="en">Select a stake first (next / nearest stake, or click one on the map)</td></tr>
+<tr id="UiNoticeSelectAnSDPointFirst"><td><a href="#UiNoticeSelectAnSDPointFirst">UiNoticeSelectAnSDPointFirst</a></td><td>请先选择一个 S&amp;D 点</td><td lang="en">Select an S&amp;D point first</td></tr>
+<tr id="UiNoticeSelectTwoEndsOnTheSame"><td><a href="#UiNoticeSelectTwoEndsOnTheSame">UiNoticeSelectTwoEndsOnTheSame</a></td><td>请选择同一条非闭合道路的两个端点。</td><td lang="en">Select two ends on the same open road.</td></tr>
+<tr id="UiNoticeSnapToEdgeALoopRoad"><td><a href="#UiNoticeSnapToEdgeALoopRoad">UiNoticeSnapToEdgeALoopRoad</a></td><td>无法吸附到边缘。闭合道路没有端点。</td><td lang="en">Snap to edge: a loop road has no ends</td></tr>
+<tr id="UiNoticeSnapToEdgeSelectAPad"><td><a href="#UiNoticeSnapToEdgeSelectAPad">UiNoticeSnapToEdgeSelectAPad</a></td><td>要吸附到边缘，请选择场坪桩点或道路的首尾桩点</td><td lang="en">Snap to edge: select a pad stick or a road&#x27;s first or last stick</td></tr>
+<tr id="UiNoticeSnapToGroundNoGroundUnder"><td><a href="#UiNoticeSnapToGroundNoGroundUnder">UiNoticeSnapToGroundNoGroundUnder</a></td><td>无法吸附到地面。所选区域下方没有地面。</td><td lang="en">Snap to ground: no ground under the selection</td></tr>
+<tr id="UiNoticeSnapToGroundNoGroundUnderMore"><td><a href="#UiNoticeSnapToGroundNoGroundUnderMore">UiNoticeSnapToGroundNoGroundUnderMore</a></td><td>无法吸附到地面。此点下方没有地面。</td><td lang="en">Snap to ground: no ground under this point</td></tr>
+<tr id="UiNoticeSplitInterruptedCheckBothColoursAnd"><td><a href="#UiNoticeSplitInterruptedCheckBothColoursAnd">UiNoticeSplitInterruptedCheckBothColoursAnd</a></td><td>拆分中断。请检查两种颜色，并用撤销恢复剩余桩点。</td><td lang="en">Split interrupted: check both colours and use Undo to recover remaining sticks.</td></tr>
+<tr id="UiNoticeSplitRefusedByGamePreviousSticks"><td><a href="#UiNoticeSplitRefusedByGamePreviousSticks">UiNoticeSplitRefusedByGamePreviousSticks</a></td><td>游戏拒绝拆分。已重新放置原有桩点。</td><td lang="en">Split refused by game. Previous sticks replanted.</td></tr>
+<tr id="UiNoticeSplitRefusedCannotPreserveManualPath"><td><a href="#UiNoticeSplitRefusedCannotPreserveManualPath">UiNoticeSplitRefusedCannotPreserveManualPath</a></td><td>无法拆分。将桩点移到另一种颜色时，无法保留手动路径连接。</td><td lang="en">Split refused: cannot preserve Manual path links when moving sticks to another colour.</td></tr>
+<tr id="UiNoticeStickEditingOnlyTheHostCan"><td><a href="#UiNoticeStickEditingOnlyTheHostCan">UiNoticeStickEditingOnlyTheHostCan</a></td><td>多人游戏中只有主机可以编辑桩点</td><td lang="en">Stick editing: only the host can edit sticks in multiplayer</td></tr>
+<tr id="UiNoticeStickEditingWaitADesignIs"><td><a href="#UiNoticeStickEditingWaitADesignIs">UiNoticeStickEditingWaitADesignIs</a></td><td>正在导入设计，请稍后再编辑桩点</td><td lang="en">Stick editing: wait, a design is being imported</td></tr>
+<tr id="UiNoticeStickEditingWaitTheSticksAre"><td><a href="#UiNoticeStickEditingWaitTheSticksAre">UiNoticeStickEditingWaitTheSticksAre</a></td><td>正在清除桩点，请稍后再编辑</td><td lang="en">Stick editing: wait, the sticks are being cleared</td></tr>
+<tr id="UiNoticeStillSavingTheLastSaveS"><td><a href="#UiNoticeStillSavingTheLastSaveS">UiNoticeStillSavingTheLastSaveS</a></td><td>仍在写入上一个存档的文件，文件夹可能响应较慢。将继续打开新存档。</td><td lang="en">Still saving the last save&#x27;s files (slow folder?): opening the new save anyway</td></tr>
+<tr id="UiNoticeSurveyStillWritingTheLastOne"><td><a href="#UiNoticeSurveyStillWritingTheLastOne">UiNoticeSurveyStillWritingTheLastOne</a></td><td>上次测量结果仍在写入，请稍后重试</td><td lang="en">Survey: still writing the last one; try again in a moment</td></tr>
+<tr id="UiNoticeSwappedTheSelectedPointWithThe"><td><a href="#UiNoticeSwappedTheSelectedPointWithThe">UiNoticeSwappedTheSelectedPointWithThe</a></td><td>已将所选点与闭合道路上的下一个点互换</td><td lang="en">Swapped the selected point with the next point on the loop</td></tr>
+<tr id="UiNoticeSwitchOffSDPointsBefore"><td><a href="#UiNoticeSwitchOffSDPointsBefore">UiNoticeSwitchOffSDPointsBefore</a></td><td>使用临时道路前请先关闭 S&amp;D 点</td><td lang="en">Switch off S&amp;D points before using the temporary road</td></tr>
+<tr id="UiNoticeTheBladeNeedsOneContinuousRoad"><td><a href="#UiNoticeTheBladeNeedsOneContinuousRoad">UiNoticeTheBladeNeedsOneContinuousRoad</a></td><td>铲刀需要连续的路面。请将两端移到同一路段上。</td><td lang="en">The blade needs one continuous road surface. Move both tips onto the same local stretch.</td></tr>
+<tr id="UiNoticeTurnOffContourTrackingBeforeEditing"><td><a href="#UiNoticeTurnOffContourTrackingBeforeEditing">UiNoticeTurnOffContourTrackingBeforeEditing</a></td><td>编辑 S&amp;D 点前请关闭等高线跟踪</td><td lang="en">Turn off contour tracking before editing S&amp;D points</td></tr>
+<tr id="UiNoticeTypingAHeightWorksOnThe"><td><a href="#UiNoticeTypingAHeightWorksOnThe">UiNoticeTypingAHeightWorksOnThe</a></td><td>输入标高需要使用游戏桩点。请设置 stakeout from = sticks</td><td lang="en">Typing a height works on the game&#x27;s sticks: set stakeout from = sticks</td></tr>
+<tr id="UiNoticeUseTheSDMapEditor"><td><a href="#UiNoticeUseTheSDMapEditor">UiNoticeUseTheSDMapEditor</a></td><td>请在 S&amp;D 地图编辑器中使用此工具</td><td lang="en">Use the S&amp;D map editor for this tool</td></tr>
+<tr id="UiNoticeZeroStakesNeedALevelBlade"><td><a href="#UiNoticeZeroStakesNeedALevelBlade">UiNoticeZeroStakesNeedALevelBlade</a></td><td>零桩点测试需要水平的铲刀、地面和前向视角</td><td lang="en">Zero stakes: need a level blade, ground and a forward view</td></tr>
+<tr id="UiNoticeZeroStakesSitInADozer"><td><a href="#UiNoticeZeroStakesSitInADozer">UiNoticeZeroStakesSitInADozer</a></td><td>零桩点测试需要坐进推土机，解除 Hold Grade 并关闭地图</td><td lang="en">Zero stakes: sit in a dozer, release Hold grade and close the map</td></tr>
+<tr id="UiNoticeZeroStakesSoloPlayOnPublic"><td><a href="#UiNoticeZeroStakesSoloPlayOnPublic">UiNoticeZeroStakesSoloPlayOnPublic</a></td><td>零桩点测试仅支持公开版 8bc760ee0dcf 的单人游戏</td><td lang="en">Zero stakes: solo play on public build 8bc760ee0dcf only</td></tr>
+<tr id="UiNoticeZeroStakesTheTemporaryRoadIs"><td><a href="#UiNoticeZeroStakesTheTemporaryRoadIs">UiNoticeZeroStakesTheTemporaryRoadIs</a></td><td>零桩点测试的临时道路为只读</td><td lang="en">Zero stakes: the temporary road is read-only</td></tr>
+<tr id="UiNoticeZeroStakesUseATestSave"><td><a href="#UiNoticeZeroStakesUseATestSave">UiNoticeZeroStakesUseATestSave</a></td><td>零桩点测试请使用八组均为空的测试存档</td><td lang="en">Zero stakes: use a test save with all eight groups empty</td></tr>
+<tr id="UiNoticeZeroStakeTestEndedRestoringThe"><td><a href="#UiNoticeZeroStakeTestEndedRestoringThe">UiNoticeZeroStakeTestEndedRestoringThe</a></td><td>零桩点测试已结束。正在恢复配置的设计。</td><td lang="en">Zero-stake test ended. Restoring the configured design.</td></tr>
+<tr id="UiNoticeSurveyAndDesignSitesInYour"><td><a href="#UiNoticeSurveyAndDesignSitesInYour">UiNoticeSurveyAndDesignSitesInYour</a></td><td>Survey and Design：输出文件夹中的 sites\ 已改为 site_data\</td><td lang="en">Survey and Design: sites\ in your output folder is now site_data\</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-UiWheel">轮盘提示 · Radial prompts</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="UiWheelAimAtAnSDPoint"><td><a href="#UiWheelAimAtAnSDPoint">UiWheelAimAtAnSDPoint</a></td><td>请先对准 S&amp;D 点</td><td lang="en">Aim at an S&amp;D point first</td></tr>
 <tr id="UiWheelAimAtAGameStakeFirst"><td><a href="#UiWheelAimAtAGameStakeFirst">UiWheelAimAtAGameStakeFirst</a></td><td>请先对准游戏标桩</td><td lang="en">Aim at a game stake first</td></tr>
@@ -702,6 +932,16 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiWheelMissing"><td><a href="#UiWheelMissing">UiWheelMissing</a></td><td>{0}   此点下方没有地面</td><td lang="en">{0}   No ground under this point</td></tr>
 <tr id="UiWheelDelete"><td><a href="#UiWheelDelete">UiWheelDelete</a></td><td>松开删除 {0}</td><td lang="en">Release to delete {0}</td></tr>
 <tr id="UiWheelSelect"><td><a href="#UiWheelSelect">UiWheelSelect</a></td><td>松开选择 {0}   Esc 取消   在此滚动打开道路工具</td><td lang="en">Release to select {0}   Esc cancels   Scroll here for Road tools</td></tr>
+<tr id="UiWheelLegWidthNeedsARoadPoint"><td><a href="#UiWheelLegWidthNeedsARoadPoint">UiWheelLegWidthNeedsARoadPoint</a></td><td>路段宽度需要道路点</td><td lang="en">Leg width needs a road point</td></tr>
+<tr id="UiWheelNoOtherVisibleRoadUnderThis"><td><a href="#UiWheelNoOtherVisibleRoadUnderThis">UiWheelNoOtherVisibleRoadUnderThis</a></td><td>此点下方没有其他可见道路</td><td lang="en">No other visible road under this point</td></tr>
+<tr id="UiWheelNoCurveRingOnAnotherVisible"><td><a href="#UiWheelNoCurveRingOnAnotherVisible">UiWheelNoCurveRingOnAnotherVisible</a></td><td>30 m 内其他可见道路上没有曲线环</td><td lang="en">No curve ring on another visible road within 30 m</td></tr>
+<tr id="UiWheelRoadWidthNeedsARoadPoint"><td><a href="#UiWheelRoadWidthNeedsARoadPoint">UiWheelRoadWidthNeedsARoadPoint</a></td><td>道路宽度需要道路点</td><td lang="en">Road width needs a road point</td></tr>
+<tr id="UiWheelRoadEdgeNeedsAPadPoint"><td><a href="#UiWheelRoadEdgeNeedsAPadPoint">UiWheelRoadEdgeNeedsAPadPoint</a></td><td>捕捉道路边缘需要场坪点或开放道路端点</td><td lang="en">Road edge needs a pad point or an open road end</td></tr>
+<tr id="UiWheelNoOtherVisibleRoadEdgeWithin"><td><a href="#UiWheelNoOtherVisibleRoadEdgeWithin">UiWheelNoOtherVisibleRoadEdgeWithin</a></td><td>30 m 内没有其他可见道路边缘</td><td lang="en">No other visible road edge within 30 m</td></tr>
+<tr id="UiWheelSelectAPointFirst"><td><a href="#UiWheelSelectAPointFirst">UiWheelSelectAPointFirst</a></td><td>请先选择一个点</td><td lang="en">select a point first</td></tr>
+<tr id="UiWheelTheNearestRoadIsHiddenOn"><td><a href="#UiWheelTheNearestRoadIsHiddenOn">UiWheelTheNearestRoadIsHiddenOn</a></td><td>最近的道路已在地图上隐藏</td><td lang="en">the nearest road is hidden on the map</td></tr>
+<tr id="UiWheelTheRoadUnderThisPointIs"><td><a href="#UiWheelTheRoadUnderThisPointIs">UiWheelTheRoadUnderThisPointIs</a></td><td>此点下方的道路已在地图上隐藏</td><td lang="en">the road under this point is hidden on the map</td></tr>
+<tr id="UiWheelNoOtherRoadUnderThisPoint"><td><a href="#UiWheelNoOtherRoadUnderThisPoint">UiWheelNoOtherRoadUnderThisPoint</a></td><td>此点下方没有其他道路（仅计路宽范围，不含边坡）</td><td lang="en">no other road under this point (inside its width, not its side slopes)</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-UiRadial">轮盘 · Radial menus</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="UiRadialHeight"><td><a href="#UiRadialHeight">UiRadialHeight</a></td><td>标高</td><td lang="en">Height</td></tr>
@@ -1372,8 +1612,6 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiRejectPoint"><td><a href="#UiRejectPoint">UiRejectPoint</a></td><td>点</td><td lang="en">POINT</td></tr>
 <tr id="UiRejectBank"><td><a href="#UiRejectBank">UiRejectBank</a></td><td>超高 °</td><td lang="en">BANK °</td></tr>
 <tr id="UiRejectBankAuto"><td><a href="#UiRejectBankAuto">UiRejectBankAuto</a></td><td>超高 °（自动）</td><td lang="en">BANK ° (auto)</td></tr>
-<tr id="UiBakeParts"><td><a href="#UiBakeParts">UiBakeParts</a></td><td>{0}   /   按道路顺序放置 {1} 个游戏标桩</td><td lang="en">{0}   /   {1} game stakes in road order</td></tr>
-<tr id="UiBakeOne"><td><a href="#UiBakeOne">UiBakeOne</a></td><td>将 {0} 烘焙到 {1}   /   用 {2} 个游戏标桩组成{3}。</td><td lang="en">Bake {0} to {1}   /   {2} game stakes as a {3}.</td></tr>
 <tr id="UiElementHeader"><td><a href="#UiElementHeader">UiElementHeader</a></td><td>{0}  {1}  {2} 个点{3}</td><td lang="en">{0}  {1}  {2} point{3}</td></tr>
 <tr id="UiStickHeader"><td><a href="#UiStickHeader">UiStickHeader</a></td><td>{0}  {1}  {2} 个标桩{3}</td><td lang="en">{0}  {1}  {2} stick{3}</td></tr>
 <tr id="UiOwnerList"><td><a href="#UiOwnerList">UiOwnerList</a></td><td>主机及 {0}</td><td lang="en">host + {0}</td></tr>
@@ -1544,6 +1782,18 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="FileCloseFirst"><td><a href="#FileCloseFirst">FileCloseFirst</a></td><td>请先关闭快照，再修改本地道路、边坡或场坪设置。</td><td lang="en">Close snapshot to change your local road, slope or pad settings.</td></tr>
 <tr id="FileWriteFailed"><td><a href="#FileWriteFailed">FileWriteFailed</a></td><td>S&amp;D 写入失败（{0}）。当前设计点可能无法重新打开。</td><td lang="en">S&amp;D write failed ({0}). Current points may not reopen.</td></tr>
 <tr id="FileEditFailed"><td><a href="#FileEditFailed">FileEditFailed</a></td><td>S&amp;D 设计点：{0}</td><td lang="en">S&amp;D points - {0}</td></tr>
+<tr id="FileCreateDir"><td><a href="#FileCreateDir">FileCreateDir</a></td><td>无法导出。无法创建 {0}</td><td lang="en">Export: cannot make {0}</td></tr>
+<tr id="FileWriteDir"><td><a href="#FileWriteDir">FileWriteDir</a></td><td>无法导出。无法写入 {0}</td><td lang="en">Export: cannot write in {0}</td></tr>
+<tr id="FileDisk"><td><a href="#FileDisk">FileDisk</a></td><td>导出时写入 {0} 失败。请检查磁盘空间。</td><td lang="en">Export: writing in {0} failed (disk full?)</td></tr>
+<tr id="FileSharedPoints"><td><a href="#FileSharedPoints">FileSharedPoints</a></td><td>已将 {0} 个点导出到 share\{1}，CAD 文件已导出到 civil3d。</td><td lang="en">Exported {0} points to share\{1} and CAD files to civil3d.</td></tr>
+<tr id="FileSharedStakes"><td><a href="#FileSharedStakes">FileSharedStakes</a></td><td>已导出 {0} 个桩点。要分享，请发送 share\{1}（点“文件”打开文件夹）。CAD 文件位于 civil3d。</td><td lang="en">Exported {0} sticks. To share: send share\{1} (FILES opens the folder). CAD files are in civil3d.</td></tr>
+<tr id="FileHalted"><td><a href="#FileHalted">FileHalted</a></td><td>导入中断。已放置 {0} 个桩点，移除 {1} 个。可撤销以恢复原设计。</td><td lang="en">Import interrupted: {0} stick(s) planted, {1} removed. Use Undo to restore the previous design.</td></tr>
+<tr id="FileImportedAll"><td><a href="#FileImportedAll">FileImportedAll</a></td><td>设计已导入。已放置 {0} 个桩点，替换 {1} 个。可一次撤销全部改动。</td><td lang="en">Design imported: {0} stick(s) planted, {1} replaced; undo takes it all back</td></tr>
+<tr id="FileLockedList"><td><a href="#FileLockedList">FileLockedList</a></td><td>无法导入。以下颜色已锁定：{0}</td><td lang="en">Import refused: locked colours: {0}</td></tr>
+<tr id="FileStickConflict"><td><a href="#FileStickConflict">FileStickConflict</a></td><td>无法导入。所有新增的 {0} 桩点都离文件以外的其他颜色桩点过近。未更改任何桩点。</td><td lang="en">Import refused: every new {0} stick is too close to a colour outside the file. No sticks changed.</td></tr>
+<tr id="FilePlantingNow"><td><a href="#FilePlantingNow">FilePlantingNow</a></td><td>正在导入并放置 {0} 个桩点…</td><td lang="en">Import: planting {0} stick(s)...</td></tr>
+<tr id="FilePlantProgress"><td><a href="#FilePlantProgress">FilePlantProgress</a></td><td>仍在导入并放置桩点（{0}/{1}）</td><td lang="en">Import: still planting ({0} of {1})</td></tr>
+<tr id="FileImportedSome"><td><a href="#FileImportedSome">FileImportedSome</a></td><td>已导入 {0} 个桩点，跳过 {1} 个（离其他桩点太近，或超出每种颜色 256 个的上限）。可撤销此操作。</td><td lang="en">Design imported: {0} stick(s), {1} skipped (too close to another stick, or past 256 a colour); undo takes it back</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Check">设计检查 · Design checks</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="CheckButton"><td><a href="#CheckButton">CheckButton</a></td><td>检查设计</td><td lang="en">Check design</td></tr>
@@ -1697,6 +1947,20 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="HistoryUndoTip"><td><a href="#HistoryUndoTip">HistoryUndoTip</a></td><td>{0}。撤销整个步骤（地图处于焦点时按 {1}）。</td><td lang="en">{0}. Takes back the whole step ({1} with the map focused).</td></tr>
 <tr id="HistoryRedoTip"><td><a href="#HistoryRedoTip">HistoryRedoTip</a></td><td>{0}。恢复刚撤销的内容（地图处于焦点时按 {1}）。进行新的编辑后将无法重做。</td><td lang="en">{0}. Puts back what undo took ({1} with the map focused). Any new edit clears it.</td></tr>
 <tr id="HistoryRedoKeys"><td><a href="#HistoryRedoKeys">HistoryRedoKeys</a></td><td>Ctrl+Y 或 Ctrl+Shift+Z</td><td lang="en">Ctrl+Y or Ctrl+Shift+Z</td></tr>
+<tr id="HistoryMoved"><td><a href="#HistoryMoved">HistoryMoved</a></td><td>移动</td><td lang="en">Move</td></tr>
+<tr id="HistoryAdded"><td><a href="#HistoryAdded">HistoryAdded</a></td><td>添加</td><td lang="en">Add</td></tr>
+<tr id="HistoryRemoved"><td><a href="#HistoryRemoved">HistoryRemoved</a></td><td>删除</td><td lang="en">Delete</td></tr>
+<tr id="HistoryCurve"><td><a href="#HistoryCurve">HistoryCurve</a></td><td>曲线桩点</td><td lang="en">Curve sticks</td></tr>
+<tr id="HistoryRamp"><td><a href="#HistoryRamp">HistoryRamp</a></td><td>坡道</td><td lang="en">Ramp</td></tr>
+<tr id="HistoryHeight"><td><a href="#HistoryHeight">HistoryHeight</a></td><td>标高</td><td lang="en">Height</td></tr>
+<tr id="HistoryEdited"><td><a href="#HistoryEdited">HistoryEdited</a></td><td>编辑</td><td lang="en">Edit</td></tr>
+<tr id="HistoryStakes"><td><a href="#HistoryStakes">HistoryStakes</a></td><td>{0} {1} 个桩点{2}</td><td lang="en">{0} {1} sticks{2}</td></tr>
+<tr id="HistoryColours"><td><a href="#HistoryColours">HistoryColours</a></td><td>（{0} 种颜色）</td><td lang="en"> ({0} colours)</td></tr>
+<tr id="HistoryDone"><td><a href="#HistoryDone">HistoryDone</a></td><td>已撤销{0}</td><td lang="en">Undone {0}</td></tr>
+<tr id="HistoryAgain"><td><a href="#HistoryAgain">HistoryAgain</a></td><td>已重做{0}</td><td lang="en">Redone {0}</td></tr>
+<tr id="HistoryReverse"><td><a href="#HistoryReverse">HistoryReverse</a></td><td>{0} 按 {1} 撤销此操作。</td><td lang="en">{0} {1} undoes this.</td></tr>
+<tr id="HistoryDrag"><td><a href="#HistoryDrag">HistoryDrag</a></td><td>在地图任意位置拖动可整体移动当前设计，并保留所有标高。也可按住 Alt 拖动一个点。按 Ctrl+D 取消拖动，右键退出整体移动。</td><td lang="en">Drag anywhere on the map to move the whole active design and keep all heights. Alt+drag a point for the same result. Ctrl+D cancels a drag. Right-click to leave Move all.</td></tr>
+<tr id="HistoryClear"><td><a href="#HistoryClear">HistoryClear</a></td><td>删除所有颜色的全部桩点。请在 3 秒内单击两次。按 {0} 恢复桩点及场坪或道路类型。</td><td lang="en">Remove every stick of every colour. Click twice within 3 s. {0} restores the sticks and pad / road types.</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Draw">绘制工具 · Drawing</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="DrawMenu"><td><a href="#DrawMenu">DrawMenu</a></td><td>绘制  v</td><td lang="en">Draw  v</td></tr>

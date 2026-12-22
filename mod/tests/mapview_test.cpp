@@ -2723,6 +2723,21 @@ static void TestLocalization() {
         CHECK(fallback.text == "Zoom to \xef\xbf\xbf");
         CHECK(mapview::PlayerNotice("Import: no elements", nullptr).text == UiSayImportNoElements.text[zh]);
         Sentence world{zh};
+        CHECK(mapview::PlayerNotice("Exported 4 points to share\\A {0} 50% and CAD files to civil3d.",font).text ==
+              world(FileSharedPoints,{"4","A {0} 50%"}));
+        CHECK(mapview::PlayerNotice("Import: still planting (4 of 6)",font).text == world(FilePlantProgress,{"4","6"}));
+        CHECK(Format(WheelCap,font,{"10.00","ft","20.00","ft"}).text == world(WheelCap,{"10.00","ft","20.00","ft"}));
+        const auto moved = world(HistoryStakes,{world(HistoryMoved),"2"," (Blue)"});
+        CHECK(mapview::HistoryLabel(world,"Move 2 sticks (Blue)") == moved);
+        CHECK(mapview::PlayerNotice("Undone Move 2 sticks (Blue)",font).text == world(HistoryDone,{moved}));
+        CHECK(mapview::HistoryLabel(world,"Move A {0} 50%") == "Move A {0} 50%");
+        const auto pair = world(BakeSelection,{"1","4"});
+        CHECK(bake_text::Preview("A##  Selected points #1 and #4 are 0.125 m apart. Game stakes need at least 0.50 m.",font,5).text ==
+              "A##  " + world(BakeSpacing,{pair,"0.125 m","0.50 m"}));
+        CHECK(bake_text::Preview("3 stakes. Widths, ramps and locks stay in S&D.\n- A {0} 50% is sampled to 3 stakes.",font).text ==
+              world(BakePlan,{"3"}) + "\n- " + world(BakeSampled,{"A {0} 50%","3"}));
+        const char* unexpected = "3 stakes. Widths, ramps and locks stay in S&D.\n- unknown";
+        CHECK(bake_text::Preview(unexpected,font).text == unexpected);
         CHECK(mapview::BendExplanation("too tight (R 3.2 fits): move G1 or G3 further away", font).text ==
               world(WorldTight, {"3.2", "G1", "G3"}));
         const auto reduced = world(WorldReduced, {"20", "8.5"});

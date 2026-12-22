@@ -106,6 +106,7 @@
 #include "paper.h"
 #include "caption_controls.h"
 #include "drawing_reason.h"
+#include "bake_text.h"
 #include "word_wrap.h"
 #include "stakeout.h"
 #include "align.h"
@@ -204,11 +205,55 @@ inline l10n::Line QuantityStatusLine(std::string_view status) {
     return {std::string(status), paper::fLabel};
 }
 
+// Recognize only undo::Describe output. Custom history labels are opaque.
+inline std::string HistoryLabel(l10n::Sentence& tr, std::string_view step) {
+    using namespace l10n;
+    if (tr.index) for (auto verb : {HistoryMoved, HistoryAdded, HistoryRemoved, HistoryCurve,
+                                    HistoryRamp, HistoryHeight, HistoryEdited}) {
+        const std::string prefix = std::string(verb.text[0]) + " ";
+        if (!step.starts_with(prefix)) continue;
+        auto rest = step.substr(prefix.size());
+        auto end = rest.find(' ');
+        if (!end || end == std::string_view::npos || rest.find_first_not_of("0123456789") != end) continue;
+        auto count = rest.substr(0,end);
+        rest.remove_prefix(end);
+        const std::string_view noun = count == "1" ? " stick" : " sticks";
+        if (!rest.starts_with(noun)) continue;
+        rest.remove_prefix(noun.size());
+        if (!rest.empty() && !(rest.starts_with(" (") && rest.ends_with(")"))) continue;
+        std::string colours(rest);
+        if (rest.size() == 12 && rest.ends_with(" colours)") && rest[2] >= '4' && rest[2] <= '8')
+            colours = tr(HistoryColours,{rest.substr(2,1)});
+        return tr(HistoryStakes,{tr(verb),count,colours});
+    }
+    return std::string(step);
+}
+
 // Native toasts and logs retain the original message. Resolve the HUD and map copies at draw time.
 inline l10n::Line PlayerNotice(const char* text, ImFont* face) {
     using namespace l10n;
     if (language) {
         const std::string_view raw(text);
+        if (raw.starts_with("Export") || raw.starts_with("Import") || raw.starts_with("Design imported:")) {
+            static constexpr notice_fields::Rule files[] = {
+                {FileCreateDir,"s"}, {FileWriteDir,"s"}, {FileDisk,"s"}, {FileSharedPoints,"ds"},
+                {FileSharedStakes,"ds"}, {FileHalted,"dd"}, {FileImportedAll,"dd"}, {FileImportedSome,"dd"}, {FileLockedList,"s"},
+                {FileStickConflict,"s"}, {FilePlantingNow,"d"}, {FilePlantProgress,"dd"}
+            };
+            for (auto rule : files) {
+                std::string_view args[5]{};
+                if (notice_fields::Fields(raw,rule,args)) return Format(rule.msg,face,{args[0],args[1]});
+            }
+        }
+        for (auto msg : {HistoryDone, HistoryAgain, BakePlantFailure}) {
+            const std::string_view pattern(msg.text[0]);
+            const auto prefix = pattern.substr(0,pattern.find('{'));
+            if (raw.starts_with(prefix)) return Compose(face,[&](Sentence& tr) {
+                const auto detail = raw.substr(prefix.size());
+                return tr(msg,{msg.text[0] == BakePlantFailure.text[0] ?
+                    bake_text::Detail(tr,detail) : HistoryLabel(tr,detail)});
+            });
+        }
         static constexpr Message messages[] = {
             QtyOff, QtyEmpty, QtyWaiting, QtyMeasuringGround, QtyDetailed, QtySummary, QtyNoDesign, QtyBusy, QtyTooLarge,
             FileIdentify, FileNoProject, FileReadFailed, FileExisting, FileCopyFailed, FileSeparate, FileLinkFailed,
@@ -295,7 +340,16 @@ struct MapInput {
     std::function<bool(float x, float z, float* y)> ground;
     // #55: what To road / Road centre would do to point (feature, point): ok and the target ("R01 Road  30.98 m
     // (+1.48)"), else why not. Null: the tools are not offered.
-    struct RoadSnap { bool ok = false; std::string text; };
+    struct RoadSnap {
+        bool ok = false;
+        std::string text;
+        std::function<std::string(l10n::Sentence&)> describe;
+        std::string Read(l10n::Sentence& tr) const {
+            if (describe) return describe(tr);
+            if (!text.empty()) tr.complete = false;
+            return text;
+        }
+    };
     std::function<RoadSnap(size_t feature, size_t point, bool centre)> roadSnap;
     // optional: the exact design height of feature (index in design) at (x, z), e.g. the game's own surface
     std::function<bool(size_t feature, double x, double z, double* y)> exact;
@@ -785,7 +839,8 @@ struct MapState {
     double bakeArmAt = 0;                                // Confirm bake waits this long after Switch to Edit
     std::vector<stake::P> bakeFault;
     std::string bakeError;
-    void ClearBakeFault() { bakeFault.clear(); bakeError.clear(); }
+    size_t bakeNameBytes = 0;
+    void ClearBakeFault() { bakeFault.clear(); bakeError.clear(); bakeNameBytes = 0; }
     void PreviewBake(MapEvent copy) {
         ClearBakeFault();
         fitBake = true;
@@ -2213,7 +2268,7 @@ inline l10n::Line HistoryHelp(bool redo, const char* step, std::string_view extr
     using namespace l10n;
     return Compose(paper::fLabel, [&](Sentence& t) {
         auto action = step ? t(redo ? HistoryRedo : HistoryUndo) : t(redo ? HistoryEmptyRedo : HistoryEmptyUndo);
-        if (step && *step) action = t(HistoryAction, {action, step});
+        if (step && *step) action = t(HistoryAction, {action, HistoryLabel(t,step)});
         auto keys = redo ? t(HistoryRedoKeys) : std::string("Ctrl+Z");
         if (!extraKey.empty()) keys = t(HistoryOr, {extraKey, keys});
         return t(redo ? HistoryRedoTip : HistoryUndoTip, {action, keys});
@@ -3883,7 +3938,10 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
         // Shared roads can produce a warning for every point. Keep the controls in view.
         BeginSlip("##plantPreview", 110 * k);
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(st.convertConfirmUntil ? kInk : kRed));
-        ImGui::TextWrapped("%s", st.convertPreview.c_str());
+        const auto preview = l10n::bake_text::Preview(st.convertPreview, ImGui::GetFont());
+        ImGui::PushFont(preview.font, 0);
+        ImGui::TextWrapped("%s", preview.text.c_str());
+        ImGui::PopFont();
         ImGui::PopStyleColor();
         EndSlip();
     }
@@ -4058,7 +4116,6 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     const bool isManual = isRoad && (slots::NativeFlag(in.manualPaths, pf->area));
     const bool canSnapEdge = single && pf && (pf->pad || (!pf->unlinked && !pf->closed && (selPoint == 0 || selPoint + 1 == pf->pts.size())));
     const bool canRamp = hasSel && pf && !pf->pad && !pf->unlinked && !lockedSel;
-    char tt[240];
 
     auto shortcutTip = [](l10n::Message message, std::initializer_list<std::string_view> values) {
         if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) return;
@@ -4101,15 +4158,19 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
         ImGui::BeginDisabled(!surface.ok);
         if (BarTool("To road##btrs", false, full, &used)) st.events.push_back(MapEvent{MapEvent::SnapToRoad});
         ImGui::EndDisabled();
-        snprintf(tt, sizeof tt, "Keep the selected point's position and take the height of the visible road under it, banks and curves included.%s%s",
-                 surface.text.empty() ? "" : "\n", surface.text.c_str());
-        Tip(tt, true);
+        auto roadTip = [&](l10n::Message help, const MapInput::RoadSnap& snap) {
+            if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) return;
+            const auto line = l10n::Compose(fLabel, [&](l10n::Sentence& tr) {
+                const auto detail = snap.Read(tr);
+                return tr(help) + (detail.empty() ? "" : "\n" + detail);
+            });
+            TipNow(line.text.c_str(), true, line.font);
+        };
+        roadTip(l10n::WheelSurfaceTip, surface);
         ImGui::BeginDisabled(!centre.ok);
         if (BarTool("Road centre##btrc", false, full, &used)) st.events.push_back(MapEvent{MapEvent::SnapToCentre});
         ImGui::EndDisabled();
-        snprintf(tt, sizeof tt, "Move the selected point onto the nearest visible road's centreline, at its height there.%s%s",
-                 centre.text.empty() ? "" : "\n", centre.text.c_str());
-        Tip(tt, true);
+        roadTip(l10n::WheelCentreTip, centre);
     }
     if (BarTool("Level##btlv", false, full, &used) && pf) {
         MapEvent e{MapEvent::Level};
@@ -4985,7 +5046,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     const auto undoKey = BoundKey(in, "undo edit"), redoKey = BoundKey(in, "redo edit");
     const auto rampKey = BoundKey(in, "grade road");
     const char* undo = undoKey.empty() ? "Ctrl+Z (map focused)" : undoKey.c_str();
-    auto undoTip = [undo](const char* text) { return std::string(text) + " " + undo + " undoes this."; };
+    auto undoTip = [&](l10n::Message text, bool clearStakes = false) {
+        if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) return;
+        const auto line = l10n::Compose(paper::fLabel, [&](l10n::Sentence& tr) {
+            const auto key = undoKey.empty() ? tr(l10n::FootDefaultUndo) : undoKey;
+            return clearStakes ? tr(text,{key}) : tr(l10n::HistoryReverse, {tr(text), key});
+        });
+        TipNow(line.text.c_str(), false, line.font);
+    };
     const bool extraUndo = !undoKey.empty() && !SameKey(undoKey.c_str(), "Ctrl+Z");
     const bool extraRedo = !redoKey.empty() && !SameKey(redoKey.c_str(), "Ctrl+Y");
     const char* rampAction = rampKey.empty() ? "Apply ramp" : rampKey.c_str();
@@ -5869,8 +5937,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     st.moveAll = !st.moveAll; st.all = AllDrag();
                     if (st.moveAll) { st.placeStick = false; st.connectFrom = {}; }
                 }
-                Tip(undoTip("Drag anywhere on the map to move the whole active design and keep all heights. "
-                    "Alt+drag a point for the same result. Ctrl+D cancels a drag. Right-click to leave Move all.").c_str());
+                undoTip(l10n::HistoryDrag);
                 ToolSep(&used);
                 ImGui::BeginDisabled(!hasSel);
                 if (BarTool("Delete", false, full, &used)) wantDelete = true;
@@ -5948,8 +6015,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             : std::string(can ? lab[selArea] : "Clear colour##clr");
                         const bool hit = Tool(armed ? "Sure? click again##clr" : clearLabel.c_str(), armed, full, &used, "Sure? click again");
                         ImGui::EndDisabled();
-                        Tip(undoTip(in.independent ? "Remove the active S&D element. Click twice within 3 s." :
-                            "Remove every stick of the active colour (ADD TO, or the selected stick's). Click twice within 3 s.").c_str());
+                        undoTip(in.independent ? l10n::UiMapRemoveTheActiveSDElement : l10n::UiActionsRemoveEveryStickOfTheActive);
                         if (can && hit) {
                             if (armed) {
                                 MapEvent e{MapEvent::Clear, in.selected}; e.area = selArea;
@@ -5964,8 +6030,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         ImGui::BeginDisabled(!ex.sticks);
                         const bool hit = Tool(st.clearAllArm ? "Sure? clear all##clra" : "Clear all##clra", st.clearAllArm, full, &used, "Sure? clear all");
                         ImGui::EndDisabled();
-                        Tip(in.independent ? undoTip("Remove all S&D elements. Game stakes stay in place. Click twice within 3 s.").c_str() :
-                            (std::string("Remove every stick of every colour. Click twice within 3 s. ") + undo + " restores the sticks and pad / road types.").c_str());
+                        undoTip(in.independent ? l10n::UiMapRemoveAllSDElementsGame : l10n::HistoryClear, !in.independent);
                         if (ex.sticks && hit) {
                             if (st.clearAllArm) { st.events.push_back(MapEvent{MapEvent::ClearAll}); st.clearAllArm = false; }
                             else { st.clearAllArm = true; st.clearAllUntil = ImGui::GetTime() + 3; }
@@ -6533,7 +6598,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (!st.keysOpen) st.keyEditor = {};
 
         if (!st.bakeError.empty() && !st.focus) {
-            PanelNote(st.bakeError.c_str(),ImGui::GetContentRegionAvail().x,kRed);
+            const auto error = l10n::bake_text::Preview(st.bakeError, fLabel, st.bakeNameBytes);
+            PanelNote(error.text.c_str(),ImGui::GetContentRegionAvail().x,kRed,error.font,true);
             if (!st.bakeFault.empty()) {
                 if (CaptionButton("Show on map##bakeFault",ImVec2(0,0),false)) {
                     st.RememberView();
@@ -6566,7 +6632,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     return tr(l10n::UiBakeOne, {copy.name, stake::kStickCol[colour], std::to_string(copy.pts.size()),
                                                tr(copy.road ? l10n::LegendRoad : l10n::LegendPad)});
                 }));
-                if (!copy.warning.empty()) PanelNote(copy.warning.c_str(),ImGui::GetContentRegionAvail().x,kInk);   // advice: red means refused
+                if (!copy.warning.empty()) {
+                    const auto advice = l10n::bake_text::Preview(copy.warning, fLabel);
+                    PanelNote(advice.text.c_str(),ImGui::GetContentRegionAvail().x,kInk,advice.font,true);
+                }
                 if (!copy.road) PanelNote("Shading estimates game coverage. Check the grade grid after planting before using Hold Grade.",ImGui::GetContentRegionAvail().x);
                 if (!st.edit) PanelNote("You are in View. Switch to Edit, then confirm the bake.",ImGui::GetContentRegionAvail().x);
                 else if (in.independent) PanelNote("Confirm to switch to Game stakes and plant.",ImGui::GetContentRegionAvail().x);

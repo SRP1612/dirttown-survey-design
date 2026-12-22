@@ -5209,15 +5209,27 @@ static bool RoadTarget(size_t fi, size_t pi, bool centre, roadtarget::Hit* hit, 
 static mapview::MapInput::RoadSnap RoadSnapPreview(size_t fi, size_t pi, bool centre) {
     mapview::MapInput::RoadSnap out;
     roadtarget::Hit h; std::string why;
-    if (!RoadTarget(fi, pi, centre, &h, &why)) { out.text = "Unavailable: " + why; return out; }
-    const auto& q = g_design.f[fi].pts[pi];
-    char t[192];
-    if (centre) snprintf(t, sizeof t, "%s centre: %.2f %s away, height %.2f %s", g_design.f[h.feature].name.c_str(),
-                         readout::Length(h.d), readout::Unit(), readout::Length(h.y), readout::Unit());
-    else snprintf(t, sizeof t, "%s surface: %.2f %s (%+.2f)%s", g_design.f[h.feature].name.c_str(),
-                  readout::Length(h.y), readout::Unit(), readout::Length(h.y - q.y),
-                  h.roads > 1 ? "  - roads overlap here: this one owns the spot" : "");
-    out.ok = true; out.text = t;
+    if (!RoadTarget(fi, pi, centre, &h, &why)) {
+        out.describe = [why](l10n::Sentence& tr) {
+            constexpr std::string_view prefix = "no other road centre within ";
+            auto reason = why;
+            if (auto msg = l10n::FindCaption(why.c_str())) reason = tr(*msg);
+            else if (why.starts_with(prefix)) reason = tr(l10n::WheelNoCentre, {why.substr(prefix.size())});
+            else tr.complete = false;
+            return tr(l10n::WheelUnavailable, {reason});
+        };
+    } else {
+        out.ok = true;
+        out.describe = [centre, h, name = g_design.f[h.feature].name, y = g_design.f[fi].pts[pi].y](l10n::Sentence& tr) {
+            const auto height = mapview::PreviewNumber(readout::Length(h.y));
+            const auto unit = readout::Unit();
+            if (centre) return tr(l10n::WheelCentre, {name, mapview::PreviewNumber(readout::Length(h.d)), unit, height, unit});
+            return tr(l10n::WheelSurface, {name, height, unit, mapview::PreviewNumber(readout::Length(h.y - y), "%+.2f"),
+                                           h.roads > 1 ? tr(l10n::WheelOverlap) : ""});
+        };
+    }
+    l10n::Sentence english{0};
+    out.text = out.describe(english);
     return out;
 }
 static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtPoll = false, bool blocked = false) {
@@ -7818,6 +7830,7 @@ static PlantManyResult PlantMany(const mapview::MapEvent& e) {
 }
 static bool BakeError(const std::string& name, const std::string& why, const std::string& hint) {
     g_map.bakeError=name+"  "+why+hint;
+    g_map.bakeNameBytes=name.size()+2;
     const std::string detail = "Bake " + name + ": " + why + hint;
     // Loader 4.1.1 renders API toasts through its 96-byte HUD buffer.
     ml->Toast(mapview::BakeNotice(name,detail,hint,96).c_str());
@@ -9475,22 +9488,25 @@ static bool RadialBendTarget(size_t fi, size_t pi) {
     const auto& f=g_design.f[fi];
     return independent::BendControl(f,pi,PointBend(fi,f.pts[pi].n)!=nullptr);
 }
-static bool RadialValue(int sector, size_t fi, size_t pi, char (&value)[128]) {
+static bool RadialValue(int sector, size_t fi, size_t pi, l10n::Line& value, ImFont* face = nullptr) {
+    using mapview::PreviewNumber;
     if ((sector==1 || sector==2) && !RadialBendTarget(fi,pi)) return false;
     const auto& f = g_design.f[fi];
     const auto& q = f.pts[pi];
     if (sector == 0) {
         double y = q.y;
         if (!g_independent && !LiveStakeHeight(f.area, q, &y)) return false;
-        snprintf(value, sizeof value, "Height  %.2f %s", readout::Length(y), readout::Unit());
+        value = l10n::Format(l10n::WheelHeight, face, {PreviewNumber(readout::Length(y)), readout::Unit()});
     } else if (sector == 3) {
         double length = 0, limit = 0;
         if (!GradeBreakLength(fi, pi, length, limit, false)) return false;
         const auto key = BendKey(f.area, fi, q);
         const double manual = g_independent ? q.grade : GradeSetting(key);
         const double radius = g_independent ? q.gradeRadius : GradeRadiusSetting(key);
-        snprintf(value, sizeof value, "Grade break  %.2f %s%s", readout::Length(length), readout::Unit(),
-            manual >= 0 ? "" : radius >= 0 ? "  (by radius)" : "  (auto)");
+        value = l10n::Compose(face, [&](l10n::Sentence& tr) {
+            return tr(l10n::WheelBreak, {PreviewNumber(readout::Length(length)), readout::Unit(),
+                                         manual >= 0 ? "" : tr(radius >= 0 ? l10n::WheelByRadius : l10n::WheelAuto)});
+        });
     } else {
         const auto* b = PointBend(fi, q.n);
         const bool curve = b && (b->st == align::Ok || b->st == align::Reduced);
@@ -9499,12 +9515,13 @@ static bool RadialValue(int sector, size_t fi, size_t pi, char (&value)[128]) {
             const double chosen = ChosenR(f.area, fi, q);
             // the drawn curve's radius, and the most its legs allow (align::LimitRadius stops the scroll there)
             const double r = b ? align::CurrentRadius(*b) : chosen > 0 ? chosen : g_curveR;
+            auto radius = PreviewNumber(readout::Length(r));
+            const auto unit = readout::Unit();
             if (curve && b->capR > 0 && r >= b->capR - 1e-6)
-                snprintf(value, sizeof value, "Radius  %.2f %s  (limit)", readout::Length(r), readout::Unit());
+                value = l10n::Format(l10n::WheelLimit, face, {radius, unit});
             else if (curve && b->capR > 0)
-                snprintf(value, sizeof value, "Radius  %.2f %s  (limit %.2f %s)",
-                    readout::Length(r), readout::Unit(), readout::Length(b->capR), readout::Unit());
-            else snprintf(value, sizeof value, "Radius  %.2f %s", readout::Length(r), readout::Unit());
+                value = l10n::Format(l10n::WheelCap, face, {radius, unit, PreviewNumber(readout::Length(b->capR)), unit});
+            else value = l10n::Format(l10n::WheelRadius, face, {radius, unit});
         } else {
             if (!curve && !g_independent) return false;
             int how = kBankDefault;
@@ -9512,8 +9529,10 @@ static bool RadialValue(int sector, size_t fi, size_t pi, char (&value)[128]) {
             if (curve) pct = BendBank(f.area, fi, q, b->R, &how);
             else if (pct >= 0) how = kBankSet;
             else pct = g_bankPct;
-            snprintf(value, sizeof value, "Bank  %.1f\xC2\xB0%s", bank::PctToDeg(pct),
-                how == kBankSet ? "" : how == kBankAuto ? "  (auto)" : "  (default)");
+            value = l10n::Compose(face, [&](l10n::Sentence& tr) {
+                return tr(l10n::WheelBank, {PreviewNumber(bank::PctToDeg(pct), "%.1f"),
+                                            how == kBankSet ? "" : tr(how == kBankAuto ? l10n::WheelAuto : l10n::WheelDefault)});
+            });
         }
     }
     return true;
@@ -9568,46 +9587,47 @@ static mapview::SnapTo RadialRing(size_t fi, size_t pi) {
     const auto& q = g_design.f[fi].pts[pi];
     return mapview::NearestRing(&g_align, fi, q.x, q.z, 30, g_independent ? g_map.mapHide : slots::Mask{});
 }
-static bool RadialRoadValue(int sector, size_t fi, size_t pi, char (&value)[128], const char** why) {
+static bool RadialRoadValue(int sector, size_t fi, size_t pi, l10n::Line& value, const char** why) {
+    auto face = ImGui::GetFont();
+    auto length = [](double metres) { return mapview::PreviewNumber(readout::Length(metres)); };
+    const auto unit = readout::Unit();
     const auto& f = g_design.f[fi];
     if (sector == fpselect::legWidthSector) {
         size_t o;
         if (!LegOf(fi, pi, &o)) { *why = "Leg width needs a road point"; return false; }
         const double width = SegmentWidth(f.area, f.pts[pi].id, f.pts[o].id, DefaultWidth(f));
-        snprintf(value, sizeof value, "Leg to %s %d  width %.2f %s", g_independent ? "point" : "stick",
-                 f.pts[o].n ? f.pts[o].n : int(o + 1), readout::Length(width), readout::Unit());
+        value = l10n::Format(g_independent ? l10n::WheelLegPoint : l10n::WheelLegStake, face,
+            {std::to_string(f.pts[o].n ? f.pts[o].n : int(o + 1)), length(width), unit});
         return true;
     }
     if (sector == fpselect::roadSurfaceSector) {
         const auto preview = RoadSnapPreview(fi, pi, false);
         if (!preview.ok) { *why = "No other visible road under this point"; return false; }
-        snprintf(value, sizeof value, "%s", preview.text.c_str());
+        value = l10n::Compose(face, [&](l10n::Sentence& tr) { return preview.Read(tr); });
         return true;
     }
     if (sector == fpselect::curveRingSector) {
         const auto hit = RadialRing(fi, pi);
         if (!hit.ring) { *why = "No curve ring on another visible road within 30 m"; return false; }
         const auto& q = f.pts[pi];
-        snprintf(value, sizeof value, "Ring %d%s%s: %.2f %s away, height %.2f %s", hit.ring->num, hit.ring->tag.empty() ? "" : " ",
-                 hit.ring->tag.c_str(), readout::Length(std::hypot(hit.ring->p.x - q.x, hit.ring->p.z - q.z)), readout::Unit(),
-                 readout::Length(hit.ring->p.y), readout::Unit());
+        value = l10n::Format(l10n::WheelRing, face, {std::to_string(hit.ring->num),
+            hit.ring->tag.empty() ? "" : " " + hit.ring->tag,
+            length(std::hypot(hit.ring->p.x - q.x, hit.ring->p.z - q.z)), unit, length(hit.ring->p.y), unit});
         return true;
     }
     if (sector == fpselect::levelSector) {
-        snprintf(value, sizeof value, "Level %s (%zu points) to %.2f %s", f.name.c_str(), f.pts.size(),
-                 readout::Length(f.pts[pi].y), readout::Unit());
+        value = l10n::Format(l10n::WheelLevel, face, {f.name, std::to_string(f.pts.size()), length(f.pts[pi].y), unit});
         return true;
     }
     if (sector == fpselect::roadWidthSector) {
         double width; bool uniform;
         if (!RoadWidthNow(fi, &width, &uniform)) { *why = "Road width needs a road point"; return false; }
-        snprintf(value, sizeof value, uniform ? "Whole road width  %.2f %s" : "Whole road width  varies (from %.2f %s)",
-                 readout::Length(width), readout::Unit());
+        value = l10n::Format(uniform ? l10n::WheelWidth : l10n::WheelVaries, face, {length(width), unit});
         return true;
     }
     if (sector == fpselect::roadCentreSector) {
         const auto preview = RoadSnapPreview(fi, pi, true);
-        snprintf(value, sizeof value, "%s", preview.text.c_str());
+        value = l10n::Compose(face, [&](l10n::Sentence& tr) { return preview.Read(tr); });
         return preview.ok;
     }
     if (!edgesnap::CanSnapStick(f, pi)) { *why = "Road edge needs a pad point or an open road end"; return false; }
@@ -9616,8 +9636,8 @@ static bool RadialRoadValue(int sector, size_t fi, size_t pi, char (&value)[128]
     const auto& q = f.pts[pi];
     const auto hit = edgesnap::Nearest(roads, g_independent ? TargetHalf() : g_roadHalf, q.x, q.z, 30, g_independent);
     if (!hit.ok) { *why = "No other visible road edge within 30 m"; return false; }
-    snprintf(value, sizeof value, "%s %s edge: %.2f %s away, height %.2f %s", g_design.f[hit.feature].name.c_str(),
-             hit.side > 0 ? "left" : "right", readout::Length(hit.d), readout::Unit(), readout::Length(hit.y), readout::Unit());
+    value = l10n::Format(hit.side > 0 ? l10n::WheelLeft : l10n::WheelRight, face,
+        {g_design.f[hit.feature].name, length(hit.d), unit, length(hit.y), unit});
     return true;
 }
 static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
@@ -9834,10 +9854,10 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             return;
         }
         const auto& q = g_design.f[fi].pts[pi];
-        char value[128]{}; const char* why = "Unavailable here";
+        l10n::Line value{}; const char* why = "Unavailable here";
         if (!RadialRoadValue(sector, fi, pi, value, &why)) {
-            if (sector == fpselect::roadCentreSector && value[0]) why = value;
-            wheel.Hint("Road tools 2/2   Release to cancel", why);
+            if (value.text.empty()) wheel.Hint("Road tools 2/2   Release to cancel", why);
+            else wheel.Hint("Road tools 2/2   Release to cancel", value);
             return;
         }
         const bool scroll = fpselect::Adjustable(sector, fpselect::roadPage);
@@ -9921,8 +9941,8 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
                 wheel.Hint("Choose a road bend to change radius or bank.");
                 return;
             }
-            char value[128];
-            if (RadialValue(sector, fi, pi, value)) {
+            l10n::Line value{};
+            if (RadialValue(sector, fi, pi, value, ImGui::GetFont())) {
                 hint = prompt(l10n::UiWheelScroll);
                 wheel.Hint(hint, value);
                 return;

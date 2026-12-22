@@ -80,6 +80,15 @@ struct Wheel {
         dl->AddCircle(c,44*k,active ? gold : muted,48,2*k);
         Text(c,label,active ? gold : IM_COL32_WHITE,72);
     }
+    void Hint(const l10n::Line& line, const l10n::Line& value) const {
+        dl->AddRectFilled(At(-246,188),At(246,250),ink,6*k);
+        Text(At(0,206),value.text.c_str(),gold,470,22,value.font);
+        Text(At(0,232),line.text.c_str(),IM_COL32_WHITE,470,17,line.font);
+    }
+    void Hint(const char* label, const l10n::Line& value) const {
+        auto caption = l10n::Caption(label, ImGui::GetFont());
+        Hint(l10n::Line{caption.text, caption.font}, value);
+    }
     void Hint(const l10n::Line& line, const char* value = nullptr) const {
         dl->AddRectFilled(At(-246,188),At(246,value ? 250.f : 224.f),ink,6*k);
         if (value) Text(At(0,206),value,gold,470,22);
