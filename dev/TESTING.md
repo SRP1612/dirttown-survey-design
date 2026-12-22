@@ -59,6 +59,14 @@ Run `.\mod\tests\run_tests.bat machine_inspector_test` and `.\mod\tests\run_test
 - [ ] In a loader, export with a bucket mounted. Confirm that the two samples have separate body transforms, the bucket is listed under `tool.` and saved binding overrides stay distinct from file defaults. Detach the bucket and confirm the old session closes.
 - [ ] Check **Esc**, seat exit, focus loss and map opening. Confirm the mouse returns and the next session starts empty. Verify the panel stays unavailable in multiplayer.
 
+## Next release • Simplified Chinese preview
+
+Include [#51](https://github.com/SRP1612/dirttown-survey-design/issues/51) in the next public release. Keep adding reviewed groups until feature freeze. Before packaging, confirm the latest translation work from `feature/localization-51` is in the candidate and carry the following open checks into its versioned section. English stays the default. Invite corrections from the first preview and describe coverage as partial.
+
+- [ ] ZH-UI. On the packaged plugin, Standalone and Complete, open Settings > Units & HUD > Language (pilot). Switch to zh-CN, reopen the map and compare Full and Lite. Check a narrow map, both unit systems, visible Chinese glyphs and English fallback. Return to en with the same design, shortcuts and units. Record edition, game language and build.
+- [ ] ZH-FIELD. On a sloped pad compare HERE above and below design in both languages. Cancel a one-corner draft, compare original and remaining quantities and switch map layers. Check cut and fill direction, signs, colours and guest editing restrictions.
+- [ ] ZH-REVIEW. Run `python -I mod/locales.py --strict` and `python -I dev/translation_review.py --check`. Open the bilingual sheet from the candidate homepage, follow a phrase link and check the copyable correction instructions. Confirm the published link after the normal site update.
+
 ## Release 1.1.0.0 check
 
 Scope frozen 2026-12-21 for public build 8bc760ee0dcf. Use disposable copies.
