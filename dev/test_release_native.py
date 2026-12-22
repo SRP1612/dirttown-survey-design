@@ -13,6 +13,7 @@ MOD = Path(__file__).resolve().parents[1] / "mod"
 sys.path.insert(0, str(MOD))
 sys.path.insert(0, str(MOD / "tests"))
 import native_build as native
+import memory_tests
 import native_tests
 
 
@@ -133,6 +134,32 @@ class NativeBuildTests(unittest.TestCase):
     def test_asserts_stay_on_in_tests_that_use_them(self):
         self.assertNotIn("/DNDEBUG", native_tests.ui_flags("#include <cassert>\n"))
         self.assertEqual(native_tests.ui_flags("#include <cstdio>\n"), native.FLAGS)
+
+    def test_memory_check_reports_every_failure(self):
+        Path("tests").mkdir()
+        for name in ("a_test", "b_test", "c_test"):
+            Path(f"tests/{name}.cpp").touch()
+        report = b"noise\n==1==ERROR: AddressSanitizer: heap-use-after-free\n#0 main"
+
+        def execute(args, **kwargs):
+            if args[0] == "cl":
+                return int("tests/b_test.cpp" in args), b"b.cpp(1): error C2065"
+            self.assertNotEqual(Path(args[0]).stem, "b_test", "ran a test that did not compile")
+            return int(Path(args[0]).stem == "a_test"), report
+
+        for name, ok in ((None, False), ("a_test", False), ("c_test", True)):
+            with self.subTest(name=name), patch.object(memory_tests, "WHOLE_MOD", ()), \
+                    patch.object(memory_tests, "execute", side_effect=execute), \
+                    redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(memory_tests.main(name), not ok)
+            if name is None:
+                self.assertIn("FAILED: a_test\n==1==ERROR: AddressSanitizer", out.getvalue())
+                self.assertIn("FAILED: b_test\nb.cpp(1): error C2065", out.getvalue())
+
+    def test_memory_check_keeps_asserts_and_instruments_everything(self):
+        for flags in (memory_tests.SMALL, memory_tests.FULL):
+            self.assertIn("/fsanitize=address", flags)
+            self.assertNotIn("/DNDEBUG", flags)
 
     def test_unlisted_map_case_is_refused(self):
         source = "static void TestOne() {\n}\nstatic void TestTwo(bool on) {\n}\nCASE(TestOne),\n"

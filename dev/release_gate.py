@@ -23,8 +23,8 @@ It fails (exit 1) when anything a player sees is out of step with the release:
   sign-off      dev/signoff/<version>.md (written by this script) records reviews or explicit waivers for the docs,
                 the Nexus page and the flagged pictures
   dist          the zips exist, hold this version and are newer than the docs (skip with --no-dist)
-  tests         every Python suite in tools/tests and dev, and mod/tests/run_tests.bat, playtest_integration.bat and
-                migration_integration.bat pass (skip with --no-tests)
+  tests         every Python suite in tools/tests and dev, and mod/tests/run_tests.bat, playtest_integration.bat,
+                migration_integration.bat and memory_tests.bat pass (skip with --no-tests)
   git           clean working tree, on main; a tag vX.Y.Z, if it exists, is HEAD
 
 Warnings (stale "(new)" notes, TODOs, unused pictures, planned shots) are printed but only fail with --strict.
@@ -681,6 +681,8 @@ def check_tests(rep: Report) -> None:
                       for name in ("playtest_integration.bat", "migration_integration.bat")}
         for name, task in others.items():
             report(f"mod/tests/{name}", task.result())
+        # About 4 minutes with up to 12 processes, so it overlaps nothing.
+        report("mod/tests/memory_tests.bat", batch("memory_tests.bat"))
         if report("mod/tests/run_tests.bat compile", native.result()):
             report("mod/tests/run_tests.bat run", batch("run_tests.bat", "run"))
     else:

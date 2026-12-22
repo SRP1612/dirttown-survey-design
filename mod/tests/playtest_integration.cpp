@@ -18,12 +18,15 @@ static HWND FixtureWindow() { return fixtureFocus; }
 
 static void IgnoreLog(const char*, const char*, ...) {}
 #define REQUIRE(expr) do { if (!(expr)) { printf("FAIL %d: %s\n", __LINE__, #expr); return 1; } } while (0)
+// The game keeps its stick rules after the eight colours and the mod reads the minimum gap there (MinGap).
+// Fake colours need room for it, or that read returns whatever sits next on the stack.
+constexpr size_t kGameAreas = (0x448 + sizeof(float) + sizeof(Area) - 1) / sizeof(Area);
 static int TestRoadGrade(const std::string& scratch) {
     const std::string previousRadiiFile = g_radiiFile;
     g_radiiFile = scratch + "\\mixed-road-fixture.txt";
     // One colour with a trunk, a two-stick branch tied to #1 and an unlinked
     // stick. Physical storage, road order and click order are all different.
-    Area areas[8]{};
+    Area areas[kGameAreas]{};
     for (auto& a : areas) a.next = 1;
     stake::Stick road[] = {{3,4,11.125f,11.125f,0,1}, {9,12,12.125f,12.125f,0,2}, {0,0,10.125f,10.125f,0,3},
                            {16,8,17.125f,17.125f,0,4}, {13,4,13.125f,13.125f,0,5}, {48,0,21,21,0,6}};

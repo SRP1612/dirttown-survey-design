@@ -15,7 +15,8 @@ with ZipFile(dump, "x", compression=ZIP_DEFLATED) as z:
     for name, data in members.items():
         z.writestr(name, data)
 shutil.copyfile(dump, root / "machine.zip")
-subprocess.run([Path(__file__).parent / "build/playtest_integration.exe", root], check=True)
+program = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).parent / "build/playtest_integration.exe"
+subprocess.run([program, root], check=True)
 with ZipFile(root / "machine.zip") as z:
     assert z.testzip() is None and all(z.read(n) == v for n,v in members.items())
     report = json.loads(z.read("survey_design.machine.json"))

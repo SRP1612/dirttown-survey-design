@@ -164,13 +164,13 @@ class TestSuites(unittest.TestCase):
             return calls, report.count("fail")
 
         calls, failures = names("nothing")
-        self.assertEqual((len(calls), failures), (6, 0))
+        self.assertEqual((len(calls), failures), (7, 0))
         self.assertTrue(calls[-1].endswith("run_tests.bat run"))
-        for bad in ("-s tools/tests", "-s dev", "playtest_integration.bat", "migration_integration.bat", "run"):
+        for bad in ("-s tools/tests", "-s dev", "playtest_integration.bat", "migration_integration.bat", "memory_tests.bat", "run"):
             with self.subTest(bad=bad):
                 self.assertEqual(names(bad)[1], 1)
         calls, failures = names("compile")
-        self.assertEqual((len(calls), failures), (5, 1), "ran tests that did not compile")
+        self.assertEqual((len(calls), failures), (6, 1), "ran tests that did not compile")
 
 
 class ReviewExceptions(unittest.TestCase):

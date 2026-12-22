@@ -86,7 +86,7 @@ Use Python 3.11+, Visual Studio 2022 or newer with Desktop development with C++ 
 
 `release.bat build` builds and smoke-tests the plugin, Standalone and Complete. It runs `package.bat` to rebuild the guide and stage four ZIPs in `dist\`, including the optional tools. It does not install or publish them. See the [release handbook](dev/RELEASING.md). Only `mod\build.bat install` copies the plugin into the game.
 
-Run `mod\tests\run_tests.bat` for native regression checks. Up to six compilers, then up to six tests, run at once by default. The map window's cases run in separate processes. Set `SD_TEST_JOBS=2` for a lighter load. Timing checks run alone at the end. Keep other builds out of the same checkout until it finishes.
+Run `mod\tests\run_tests.bat` for native regression checks. Up to six compilers, then up to six tests, run at once by default. The map window's cases run in separate processes. Set `SD_TEST_JOBS=2` for a lighter load. After changing how the mod stores or edits points, also run `mod\tests\memory_tests.bat`. It repeats the tests with a memory checker and takes a few minutes. Timing checks run alone at the end. Keep other builds out of the same checkout until it finishes.
 
 Builds reuse Dear ImGui objects from `%LOCALAPPDATA%\SurveyDesign\BuildCache`. The cache separates compiler, SDK, flags, configuration and source inputs. Set `SD_BUILD_CACHE` to a different absolute directory for a cold run or use `SD_BUILD_CACHE=off` to disable reuse. Removing this cache between runs is safe.
 
