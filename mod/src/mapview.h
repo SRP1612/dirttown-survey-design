@@ -2321,7 +2321,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"PANELS & VIEW", "show hud", "Ctrl+Home", "survey slip"},
     {"", "show map", "Ctrl+M", "map window"},
     {"", "show keys", "Ctrl+End", "HUD key card"},
-    {"", "cycle slip", "Ctrl+Shift+End", "Full / Lite / Minimap only"},
+    {"", "cycle slip", "Ctrl+Shift+Home", "Full / Lite / Minimap only"},
     {"", "independent design", "Ctrl+F6", "switch design source (solo)"},
     {"", "follow curves", "Ctrl+T", "S&D contour tracking"},
     {"", "choose machine", "Alt+V", "choose a machine (solo)"},

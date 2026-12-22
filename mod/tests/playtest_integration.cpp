@@ -1638,12 +1638,24 @@ int wmain(int argc, wchar_t** argv) {
         REQUIRE(values["show hud"]=="Ctrl+Home" && values["show keys"]=="Ctrl+End");
         REQUIRE(values["world detail"]=="Ctrl+F2" && values["show in world"]=="Ctrl+F3");
         REQUIRE(values["area survey"]=="Ctrl+F4" && values["import design"]=="Ctrl+Insert");
+        values["cycle slip"]="Ctrl+Shift+End";
+        MoveSlipKey(root); // already migrated excavator controls
+        REQUIRE(values["cycle slip"]=="Ctrl+Shift+Home" && values["show hud"]=="Ctrl+Home");
+        REQUIRE(SaveBinding("cycle slip","Ctrl+Shift+End").empty());
+        MoveSlipKey(root);
+        REQUIRE(values["cycle slip"]=="Ctrl+Shift+End"); // deliberately restored
+        values["cycle slip"]="Alt+H";
+        MoveSlipKey(root+"\\custom");
+        REQUIRE(values["cycle slip"]=="Alt+H");
         values["show hud"]="Ctrl+U";
         MoveExcavatorKeys(root);
         REQUIRE(values["show hud"]=="Ctrl+U"); // intentionally restored after upgrade
         values = {{"show hud","Ctrl+U"}, {"show keys","none"}, {"show in world","Ctrl+O or Alt+K"},
                   {"show map","Ctrl+Shift+Home"}, {"world detail","Alt+A"}, {"area survey","ctrl + l"}};
         MoveExcavatorKeys(root+"\\custom");
+        values["cycle slip"]="Ctrl+Shift+End";
+        MoveSlipKey(root+"\\conflict");
+        REQUIRE(values["cycle slip"]=="Ctrl+Shift+End");
         REQUIRE(values["show hud"]=="Ctrl+U" && values["show map"]=="Ctrl+Shift+Home");
         REQUIRE(values["show keys"]=="none" && values["world detail"]=="Alt+A");
         REQUIRE(values["show in world"]=="Ctrl+O or Alt+K" && values["area survey"]=="Ctrl+F4");

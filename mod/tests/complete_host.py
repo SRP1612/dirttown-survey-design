@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
         assert all(keys.count(item["name"]) == 1 for item in manifest["setting"]), settings
         assert "show hud = F8" in settings
         for binding in ("debug bookmark = Alt+End", "playtest mode = off", "debug sample hz = 5", "debug limit mb = 64",
-                        "show keys = Ctrl+End", "world detail = Ctrl+F2", "show in world = Ctrl+F3",
+                        "show keys = Ctrl+End", "cycle slip = Ctrl+Shift+Home", "world detail = Ctrl+F2", "show in world = Ctrl+F3",
                         "area survey = Ctrl+F4", "machine inspector = Alt+I", "choose machine = Alt+V", "return to machine = Alt+Home",
                         "cycle machine forward = Alt+PageDown", "cycle machine backward = Alt+PageUp", "import design = Ctrl+Insert"):
             assert binding in settings.splitlines(), binding

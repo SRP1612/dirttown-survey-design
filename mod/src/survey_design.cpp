@@ -87,6 +87,7 @@
 #include <cstdio>
 #include <ctime>
 #include <string>
+#include <initializer_list>
 #include <string_view>
 #include <thread>
 #include <vector>
@@ -5799,8 +5800,9 @@ static void HandleClearSelectionKey(bool shift, bool editingBlocked) {
     if (ShortcutPressed("clear selection", false, shift) && !editingBlocked) ClearPointSelection();
 }
 
-// Both edges can arrive for Ctrl+Shift+End on a host that allows extra Shift.
+// Hosts can report both the plain and shifted action. Drain both before dispatch.
 static void HandleSlipKeys(bool shift, bool textInput, bool& on, SlipMode& mode) {
+    const bool toggle = ShortcutPressed("show hud", false, shift);
     const bool cycle = ShortcutPressed("cycle slip", false, shift);
     const bool card = ShortcutPressed("show keys", false, shift);
     if (textInput) return;
@@ -5808,7 +5810,8 @@ static void HandleSlipKeys(bool shift, bool textInput, bool& on, SlipMode& mode)
         mode = mode == SlipMode::Full ? SlipMode::Lite :
                mode == SlipMode::Lite ? SlipMode::Minimap : SlipMode::Full;
         on = true;
-    } else if (card) g_keysCard = !g_keysCard;
+    } else if (toggle) on = !on;
+    else if (card) g_keysCard = !g_keysCard;
 }
 
 static void HandleVolumesKey(bool shift, bool typingNow, bool hasDesign) {
@@ -6182,7 +6185,6 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
     bool on = g_hud.on;
     SlipMode mode = g_hud.mode;
     ReleaseSRWLockShared(&g_lk);
-    if (ShortcutPressed("show hud")) on = !on;
     {
         const bool up = ShortcutPressed("radius up"), down = ShortcutPressed("radius down");
         if (up && g_radiusIdx < 4) g_radiusIdx++;
@@ -8086,10 +8088,11 @@ static std::string BindingError(const std::string& name, const std::string& valu
             if (spec->mousePreset != mapview::KeyMousePreset::Any && other.mousePreset != mapview::KeyMousePreset::Any &&
                 spec->mousePreset != other.mousePreset) continue;
             for (const auto& assigned : keybind::Alternatives(SettingStr(other.setting))) {
-                // HandleSlipKeys explicitly separates these two Shift variants.
+                // HandleSlipKeys separates both the current Home pair and the older End pair.
+                auto panel = [](std::string_view key) { return key == "show hud" || key == "show keys"; };
                 if (choice.shift != assigned.shift &&
-                    ((name == "show keys" && !strcmp(other.setting, "cycle slip")) ||
-                     (name == "cycle slip" && !strcmp(other.setting, "show keys")))) continue;
+                    ((panel(name) && !strcmp(other.setting, "cycle slip")) ||
+                     (name == "cycle slip" && panel(other.setting)))) continue;
                 if (keybind::Overlap(choice, assigned))
                     return std::string("Already used by ") + other.setting + ". Change or clear that shortcut first.";
             }
@@ -8119,16 +8122,12 @@ static std::string SaveBinding(const std::string& name, const std::string& value
     return {};
 }
 
-// Dirt Town still reads excavator hydraulics when Ctrl is held. The hosts
-// retain old defaults in the INI, so upgrade exact matches once per install.
-static void MoveExcavatorKeys(const std::string& root) {
+// Hosts retain old defaults in the INI. Check each upgrade once so players can rebind afterwards.
+struct OldShortcut { const char *name, *oldKey; };
+static void MoveDefaultKeys(const std::string& root, const char* marker, std::initializer_list<OldShortcut> changes) {
     if (root.empty() || !ml->SetSetting) return;
-    const auto mark = root + "\\excavator_keys_moved.txt";
+    const auto mark = root + "\\" + marker;
     if (GetFileAttributesW(W(mark).c_str()) != INVALID_FILE_ATTRIBUTES || !MakeDir(root)) return;
-    static constexpr struct { const char *name, *oldKey; } changes[] = {
-        {"show hud","Ctrl+U"}, {"show keys","Ctrl+K"}, {"world detail","Ctrl+I"},
-        {"show in world","Ctrl+O"}, {"area survey","Ctrl+L"}, {"import design","Ctrl+J"}
-    };
     for (const auto& change : changes) {
         const auto name = change.name;
         if (keybind::Compact(SettingStr(name)) != keybind::Compact(change.oldKey)) continue;
@@ -8143,12 +8142,24 @@ static void MoveExcavatorKeys(const std::string& root) {
             ml->Log(MOD, "%s: could not save %s. Retrying next launch.", name, next.c_str());
             return;
         }
-        ml->Log(MOD, "%s: moved %s to %s to avoid excavator controls", name, change.oldKey, next.c_str());
+        ml->Log(MOD, "%s: moved %s to %s", name, change.oldKey, next.c_str());
     }
     if (FILE* f = stake::Open(mark, "w")) {
-        fputs("Checked old excavator shortcuts. Use Map > Keys F1 > Change keys to rebind.\n", f);
+        fputs("Checked old shortcuts. Use Map > Keys F1 > Change keys to rebind.\n", f);
         fclose(f);
     }
+}
+
+// Dirt Town still reads excavator hydraulics when Ctrl is held.
+static void MoveExcavatorKeys(const std::string& root) {
+    MoveDefaultKeys(root, "excavator_keys_moved.txt", {
+        {"show hud","Ctrl+U"}, {"show keys","Ctrl+K"}, {"world detail","Ctrl+I"},
+        {"show in world","Ctrl+O"}, {"area survey","Ctrl+L"}, {"import design","Ctrl+J"}
+    });
+}
+
+static void MoveSlipKey(const std::string& root) {
+    MoveDefaultKeys(root, "slip_key_moved.txt", {{"cycle slip","Ctrl+Shift+End"}});
 }
 
 static void ApplySetting(const std::string& name, const std::string& value) {
@@ -9926,6 +9937,7 @@ static void OnFrame(uintptr_t site) {
     if (!keysChecked) {
         keysChecked = true;
         MoveExcavatorKeys(DataRoot());
+        MoveSlipKey(DataRoot());
         std::string buttons;
         if (!DataRoot().empty() && mpown::ReadText(DataRoot() + "\\controllers.ini",&buttons)) {
             g_controllers.bindings.Load(buttons,mapview::BindingSpec);

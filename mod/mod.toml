@@ -22,7 +22,7 @@ help = "Shows or hides a card of every key this mod uses."
 
 [[setting]]
 name = "cycle slip"
-default = "Ctrl+Shift+End"
+default = "Ctrl+Shift+Home"
 help = "Show the next survey slip view: Full, Lite or Minimap only."
 
 [[setting]]

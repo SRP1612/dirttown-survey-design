@@ -36,7 +36,7 @@ int main() {
         if (std::strcmp(name, "volumes") == 0) {
             volumeKeyReads++;
             snprintf(out, size, "Alt+V");
-        } else if (!strcmp(name,"cycle slip")) snprintf(out,size,"Ctrl+Shift+End");
+        } else if (!strcmp(name,"cycle slip")) snprintf(out,size,"Ctrl+Shift+Home");
         else if (!strcmp(name,"undo edit")) snprintf(out,size,"F11");
         else if (!strcmp(name,"redo edit")) snprintf(out,size,"F12");
         else if (!strcmp(name,"select target alternate")) snprintf(out,size,"F3");
@@ -52,29 +52,35 @@ int main() {
     ml = &api;
     {
         const auto previous = api;
-        static bool cycle = true, card = true;
+        static bool cycle = true, toggle = true, card = false;
         api.KeyPressed = [](const char*, const char* name) {
+            if (!strcmp(name, "show hud")) return int(std::exchange(toggle, false));
             if (!strcmp(name, "cycle slip")) return int(std::exchange(cycle, false));
             if (!strcmp(name, "show keys")) return int(std::exchange(card, false));
             return 0;
         };
         api.Setting = [](const char*, const char* name, char* out, int n) {
-            if (!strcmp(name,"cycle slip")) return snprintf(out,n,"Ctrl+Shift+End");
+            if (!strcmp(name,"cycle slip")) return snprintf(out,n,"Ctrl+Shift+Home");
+            if (!strcmp(name,"show hud")) return snprintf(out,n,"Ctrl+Home");
             if (!strcmp(name,"show keys")) return snprintf(out,n,"Ctrl+End");
             return 0;
         };
         REQUIRE(BindingError("show keys","Ctrl+End").empty());
-        REQUIRE(BindingError("cycle slip","Ctrl+Shift+End").empty());
+        REQUIRE(BindingError("show hud","Ctrl+Home").empty());
+        REQUIRE(BindingError("cycle slip","Ctrl+Shift+End").empty()); // still available as a custom binding
+        REQUIRE(!BindingError("cycle slip","Ctrl+Home").empty());
+        REQUIRE(!BindingError("show hud","Ctrl+Shift+Home").empty());
+        REQUIRE(BindingError("cycle slip","Ctrl+Shift+Home").empty());
         REQUIRE(!BindingError("cycle slip","Ctrl+End").empty());
-        REQUIRE(!BindingError("show map","Ctrl+Shift+End").empty());
+        REQUIRE(!BindingError("show map","Ctrl+Shift+Home").empty());
         Hud slip;
         slip.on = false;
         HandleSlipKeys(true,true,slip.on,slip.mode);
-        REQUIRE(!slip.on && !cycle && !card && !g_keysCard && slip.mode == SlipMode::Full);
+        REQUIRE(!slip.on && !cycle && !toggle && !card && !g_keysCard && slip.mode == SlipMode::Full);
         for (auto next : {SlipMode::Lite, SlipMode::Minimap, SlipMode::Full}) {
-            cycle = card = true;  // loader may report both edges with Shift down
+            cycle = toggle = true;  // loader may report both edges with Shift down
             HandleSlipKeys(true,false,slip.on,slip.mode);
-            REQUIRE(slip.on && slip.mode == next && !g_keysCard && !cycle && !card);
+            REQUIRE(slip.on && slip.mode == next && !g_keysCard && !cycle && !toggle && !card);
             slip.typing = true;
             REQUIRE(VisibleSlipMode(slip) == SlipMode::Full);
             slip.typing = false;
@@ -83,6 +89,12 @@ int main() {
             g_follow = false;
             REQUIRE(VisibleSlipMode(slip) == next);
         }
+        toggle = true;
+        HandleSlipKeys(false,false,slip.on,slip.mode);
+        REQUIRE(!slip.on && !g_keysCard && slip.mode == SlipMode::Full);
+        toggle = true;
+        HandleSlipKeys(false,false,slip.on,slip.mode);
+        REQUIRE(slip.on && !g_keysCard && slip.mode == SlipMode::Full);
         card = true;
         HandleSlipKeys(false,false,slip.on,slip.mode);
         REQUIRE(g_keysCard && slip.mode == SlipMode::Full);

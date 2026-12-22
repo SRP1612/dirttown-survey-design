@@ -72,7 +72,7 @@ S&D reads Windows DirectInput buttons and the four main directions of a D-pad or
 | Key | Setting | What it does |
 |---|---|---|
 | **Ctrl+Home** | `show hud` | Show / hide the survey slip |
-| **Ctrl+Shift+End** | `cycle slip` | Cycle [survey slip views](#survey-slip) (development builds only) |
+| **Ctrl+Shift+Home** | `cycle slip` | Cycle [survey slip views](#survey-slip) (development builds only) |
 | **Ctrl+End** | `show keys` | Show / hide the key card |
 | **Ctrl+F3** | `show in world` | Show or hide the world overlay. Add Shift (**Ctrl+Shift+F3**) to toggle see-through lines. |
 | **Ctrl+F2** | `world detail` | Cycle through focus, everything, points only (stakes only for game stakes) and lines only |
@@ -337,7 +337,7 @@ When you place a single S&D road point on foot or with **Place point** on the ma
 
 **Ctrl+Home** shows or hides the **SURVEY** slip. It works on foot and in machines. Set `hud corner` to move it.
 
-**Minimap (development builds only).** Press **Ctrl+Shift+End** to cycle through these views. If the slip is hidden, the shortcut shows the next view. **Ctrl+End** still opens the key card.
+**Minimap (development builds only).** Press **Ctrl+Shift+Home** to cycle through these views. If the slip is hidden, the shortcut shows the next view. **Ctrl+End** opens the key card. Check **cycle slip view** there if you use custom shortcuts or the new combination was already taken.
 
 - **Full** is the default when you launch Dirt Town. It shows the minimap and all the readings below.
 - **Lite** keeps the minimap, elevation and heading. With a design loaded, it also shows **HERE**.

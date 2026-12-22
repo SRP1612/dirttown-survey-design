@@ -269,10 +269,10 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`display.slip`](checklist/controls.toml) · [Survey slip](../docs/GUIDE.md#survey-slip) · [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [minimap_test](../mod/tests/minimap_test.cpp), [settings_spec_test](../mod/tests/settings_spec_test.cpp)
 
-- **Try** Select a point near a curved road and pad. Walk and turn, switch HUD corners, then cycle Full, Lite, Minimap only and Full with Ctrl+Shift+End. Check the key card with Ctrl+End. Hide and restore the slip with Ctrl+Home. Toggle Minimap lines off and on under Settings > Units & HUD. In Lite, start a height entry and cancel.
-- **Expect** North stays up as the marker turns. Moving or hiding the slip preserves coordinates and selection. The lines match the visible map design and toggle together without changing World. Lite keeps elevation, heading and HERE. Height entry temporarily restores Full. Cancel returns to Lite with the height unchanged. Ctrl+End opens the key card without cycling.
+- **Try** Select a point near a curved road and pad. Walk and turn, switch HUD corners, then cycle Full, Lite, Minimap only and Full with Ctrl+Shift+Home. Check the key card with Ctrl+End. Hide and restore the slip with Ctrl+Home. Hide it again and press Ctrl+Shift+Home. Toggle Minimap lines off and on under Settings > Units & HUD. In Lite, start a height entry and cancel.
+- **Expect** North stays up as the marker turns. Moving or hiding the slip preserves coordinates and selection. The lines match the visible map design and toggle together without changing World. Lite keeps elevation, heading and HERE. Height entry temporarily restores Full. Cancel returns to Lite with the height unchanged. Each cycle press advances one view and shows the slip. Ctrl+Home only toggles visibility. Ctrl+End opens the key card without cycling.
 - **UI and guide capture** Compare all three views from one position. Keep the scale, heading, road and pad clear of the game HUD. Show Full coordinates, target and height difference, then the same position with lines off.
-- **Actions and defaults** `ToggleHud`, `Setting`, `show hud = Ctrl+Home`, `hud corner = top left`, `cycle slip = Ctrl+Shift+End`, `minimap lines = on`
+- **Actions and defaults** `ToggleHud`, `Setting`, `show hud = Ctrl+Home`, `hud corner = top left`, `cycle slip = Ctrl+Shift+Home`, `minimap lines = on`
 
 ### Readout and volume units
 
