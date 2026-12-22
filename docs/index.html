@@ -486,6 +486,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <div class="num">Illustrated guide</div>
       <h2>Plan your first site</h2>
       <p><a href="GUIDE.html#your-first-level-pad">Level a pad</a>, then <a href="GUIDE.html#draw-a-road-and-control-its-grade">draw a road</a> to reach it. Use the <a href="GUIDE.html#road-profile">road profile</a> to spot steep sections before you dig.</p>
+      <p>Open <kbd>Ctrl+M</kbd> &gt; Keys F1 &gt; Change keys to add an experimental <a href="GUIDE.html#joysticks-and-controllers">joystick or controller button</a> alongside your keyboard shortcut. Use a spare button because Dirt Town can respond too.</p>
       <p>For offline help, find <b>GUIDE.pdf</b> and <b>KEYS.txt</b> beside README.txt in Standalone or Complete. The regular plugin stores them under <code>mods/survey_design/docs/</code>.</p>
     </div>
   </div>
@@ -524,19 +525,15 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <section class="band" id="install">
   <div class="wrap">
     <h2>Standalone or Complete?</h2>
-    <p><strong>Install one edition.</strong> Both include every S&amp;D tool, Game stakes and experimental S&amp;D points. Both work with Steam Workshop mods.</p>
-    <p>Choose <a href="GUIDE.html#sd-complete"><strong>Complete</strong></a> if another mod requires Dirt Town Mod Loader. Check the loader version in your ZIP. With Dirt Town Mod Loader 4.1.1, the F10 machine menu is on by default for new installs.</p>
-    <p>Choose <a href="GUIDE.html#standalone"><strong>Standalone</strong></a> for S&amp;D alone, Steam Workshop mods or Nexus mods that Dirt Town loads directly. If a Nexus mod offers two ways to install, follow the instructions for playing without Mod Loader.</p>
-    <p>Both require Dirt Town 0.2.0 public build <strong>8bc760ee0dcf</strong> (Steam 27535554). Neither needs a separate loader or S&amp;D plugin.</p>
+    <p>Choose <strong>Standalone</strong> for S&amp;D alone or mods Dirt Town loads directly. Choose <strong>Complete</strong> if another mod needs Dirt Town Mod Loader. Both support Steam Workshop mods.</p>
+    <p><strong>Playing multiplayer?</strong> Each player who wants S&amp;D installs their own copy. Never share <code>version.dll</code>. It cannot sync designs. Share a <a href="GUIDE.html#send-or-open-a-multiplayer-snapshot"><code>.sdsync</code> snapshot</a> instead.</p>
     <div class="steps">
-      <div><h3>Back up</h3><p>Close the game. <a href="#upgrade">Back up your save and mod files</a>. If <code>version.dll</code> already exists, follow the update steps in the ZIP's README.txt. Never overwrite it.</p></div>
-      <div><h3>Install one edition</h3><p>Extract to Downloads. In Steam, right-click Dirt Town &gt; Manage &gt; Browse local files. Copy only <code>version.dll</code> beside <code>dirttown.exe</code>. S&amp;D creates its folders automatically.</p></div>
-      <div><h3>Check the map</h3><p>Load a new solo site. Press <kbd>Ctrl+M</kbd> for the map, <kbd>F1</kbd> for map controls or <kbd>Ctrl+End</kbd> for your keys.</p></div>
+      <div><h3>Extract the ZIP</h3><p>Close Dirt Town. In Downloads, right-click the Standalone or Complete ZIP and choose <strong>Extract All</strong>.</p></div>
+      <div><h3>Open the game folder</h3><p>In Steam, right-click Dirt Town &gt; Manage &gt; Browse local files. Updating or already see <code>version.dll</code>? Stop and <a href="#upgrade">back up first</a>. Follow README.txt. Never overwrite it.</p></div>
+      <div><h3>Copy one file</h3><p>Copy only <code>version.dll</code> from the extracted folder next to <code>dirttown.exe</code>. Leave the ZIP and folder in Downloads. Load a site and press <kbd>Ctrl+M</kbd>.</p></div>
     </div>
-    <p><strong>New in 1.1.0.0.</strong> Shape a pad around a road, adjust the centre and bake a road section to Game stakes. Try <a href="GUIDE.html#send-or-open-a-multiplayer-snapshot">experimental design sharing</a> for a read-only view of the host’s curves and banking. Send a new snapshot after edits. Use Edit to make changes on the map.</p>
-    <p>Open <kbd>Ctrl+M</kbd> &gt; Keys F1 &gt; Change keys to add an experimental <a href="GUIDE.html#joysticks-and-controllers">joystick or controller button</a> alongside your keyboard shortcut. Use a spare button because Dirt Town can respond too.</p>
-    <p>Older ZIP with a scripted installer? Follow the instructions included with that build.</p>
-    <p><a href="GUIDE.html#regular-plugin">Plugin-only ZIP</a> requires a loader with native plugin support on this build. Dirt Town Mod Loader 4.1.1 supports this build. Check the edition and build on each released file.</p>
+    <p><strong>Downloaded the <a href="GUIDE.html#regular-plugin">plugin only</a>?</strong> With a compatible loader, put the unopened plugin ZIP in the game's <code>mods</code> folder. Skip this for Standalone and Complete.</p>
+    <p>Requires Dirt Town 0.2.0 public build <strong>8bc760ee0dcf</strong> (Steam 27535554). For older downloads, follow the instructions in your ZIP.</p>
     <div class="btns">
       <a class="btn main" href="https://www.nexusmods.com/dirttown/mods/397">Released files on Nexus Mods</a>
       <a class="btn" href="GUIDE.html">Read the guide</a>
