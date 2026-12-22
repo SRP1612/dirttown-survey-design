@@ -8,9 +8,9 @@ To rebind a shortcut, open **Map > Keys F1 > Change keys**. Select an action, pr
 
 **Joystick or controller (experimental).** In **Change keys**, select **follow curves** for contour tracking, choose **Joystick / controller**, press and release a spare button, then **Save**. Repeat for **nearest stake** to select a nearby point from the cab. Your keyboard shortcuts still work. Dirt Town can also react to the button, so use one that is free in the game. [Supported inputs and setup](GUIDE.md#joysticks-and-controllers)
 
-**[Machine Inspector](GUIDE.md#machine-inspector).** In solo play, press **Alt+I** while seated. Choose **Observe**, sample with **F8**, then press **Alt+I** to review and export before closing.
+**[Machine Inspector](GUIDE.md#machine-inspector) (experimental, solo only).** Press **Alt+I** while seated. Choose **Observe**, sample with **F8**, then press **Alt+I** to review and export before closing.
 
-**[Switch machines in solo play](GUIDE.md#switch-machines-in-solo-play).** Park, stow Grade Sticks and close panels. **Alt+V** opens the list. Switching ends S&D tracking. Distant switches can snap the chase camera to the new machine.
+**[Switch machines in solo play](GUIDE.md#switch-machines-in-solo-play) (experimental).** Park, stow Grade Sticks and close panels. **Alt+V** opens the list. Switching ends S&D tracking. Distant switches can snap the chase camera to the new machine.
 
 ## Radial quick start
 

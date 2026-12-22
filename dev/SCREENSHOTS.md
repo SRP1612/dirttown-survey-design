@@ -40,6 +40,14 @@ Keep one row per useful view or matched comparison, in capture priority order wi
 | bake-bend | Done | Field | bake.restore | Same bend before and after | Match the truck and camera for the 90-stake bake. `bake_before.jpg` and `bake_after.jpg` | [Walk the bend](../docs/GUIDE.md#plant-a-project-pad-as-game-stakes) |
 | bank-wheel | Done | Field | bank.angle | Manual angle | Point 2 at 11.5°. `bank_wheel.jpg` | [Bank](../docs/GUIDE.md#banked-curves-superelevation) |
 | bake-action | Done | Field | bake.restore | Work-site result | Player, stakes and grid together. `bake_field.jpg` | [Nexus highlights](nexus/description.bbcode) |
+| cut-map | Done | Map | survey.shading | Current toolbar adds Pads | Keep both cut and fill visible on the approach and the four-yard site. `map_cutfill_curved.jpg` and `site_balance.jpg` | [Volumes](../docs/GUIDE.md#volumes-ctrlb) |
+| stake-crest | Done | Map | road.profile | Earlier profile toolbar | Keep both grades, crest and corresponding blue road visible. `stake_profile.jpg` | [Profile](../docs/GUIDE.md#road-profile) |
+| bank-plot | Done | Map | bank.runoff | Earlier Elements toolbar | Show the bank diagram and three bends together. `loop_bank.jpg` | [Banking](../docs/GUIDE.md#banked-curves-superelevation) |
+| rotated-pad | Done | Map | draw.rectangle | Earlier drawing toolbar | Keep Pad Rot, two corners and dotted preview together. `pad_two_corners.jpg` | [Pads](../docs/GUIDE.md#pads-and-roads-with-game-stakes) |
+| grade-warnings | Done | Map | road.check | Old bank advisories used percent | Keep the steep legs and mismatched join. `check_design.png` | [Check design](../docs/GUIDE.md#check-design) |
+| selection-rings | Done | Map | edit.multiselect | Earlier panel omitted Offset and Set all | Isolate the rings around four selected corners. `selected_sticks.jpg` | [Group selection](../docs/GUIDE.md#selecting-and-editing-several-sticks) |
+| target-arrow | Done | Field | display.slip | Bend details moved into More point info | Keep the bearing, distance and HERE reading. `stakeout_target.png` | [Survey slip](../docs/GUIDE.md#survey-slip) |
+| colour-visibility | Done | Map | map.legend | Additional road pathing command | Show the visibility commands in the upper part of the menu. `colour_menu.png` | [Site map](../docs/GUIDE.md#site-map) |
 
 ### Plan a Terra capture pass
 
@@ -94,10 +102,10 @@ The local review sampled four frames per recording from 44 Bandicam files starti
 |---|---|---|
 | site_pads | F8 10:32:10 | 1600 × 900 at 480,300 |
 | site_roads | F8 10:34:06 | 1600 × 900 at 480,300 |
-| site_balance | F8 10:39:30 | 2544 × 1216 at 8,72 |
-| stake_profile | F8 10:27:54 (approx.) | 2544 × 1216 at 8,72 |
+| site_balance | F8 10:39:30 | 2544 × 1168 at 8,120 |
+| stake_profile | F8 10:27:54 (approx.) | 2544 × 1120 at 8,168 |
 | grade_pass | 08-46-09-079 + 6.64 s | 2280 × 1140 at 8,74 |
 | dozer_cut | 08-50-07-434 + 10.68 s | 1920 × 1080 at 364,150 |
 | excavator_fill | 09-32-07-579 + 14.22 s | 1920 × 1080 at 364,182 |
 | blade_edge | 10-50-16-457 + 15.36 s | 1920 × 1080 at 370,158 |
-| loop_bank | 11-18-49-608 + 149.40 s | 2544 × 1216 at 8,72 |
+| loop_bank | 11-18-49-608 + 149.40 s | 2544 × 1088 at 8,200 |

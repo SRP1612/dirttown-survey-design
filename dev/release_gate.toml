@@ -76,13 +76,13 @@ size  = "1600x900"
 file  = "docs/images/site_balance.jpg"
 shows = ["S&D points", "Cut/fill", "contours"]
 build = "8bc760ee0dcf"
-size  = "2544x1216"
+size  = "2544x1168"
 
 [[image]]
 file  = "docs/images/stake_profile.jpg"
 shows = ["Game stakes", "Profile", "Cut/fill"]
 build = "8bc760ee0dcf"
-size  = "2544x1216"
+size  = "2544x1120"
 
 [[image]]
 file  = "docs/images/dozer_cut.jpg"
@@ -112,7 +112,7 @@ size  = "2280x1140"
 file  = "docs/images/loop_bank.jpg"
 shows = ["loop", "bank diagram", "banking"]
 build = "8bc760ee0dcf"
-size  = "2544x1216"
+size  = "2544x1088"
 
 [[image]]
 file  = "docs/images/road_leg_width.jpg"
@@ -177,7 +177,7 @@ build = "unknown"
 
 [[image]]
 file  = "docs/images/check_design.png"
-shows = ["check design", "warning", "bank"]
+shows = ["check design", "warning", "grade", "join"]
 build = "25c710534b58"
 
 [[image]]
@@ -200,7 +200,7 @@ build = "25c710534b58"
 file  = "docs/images/pad_two_corners.jpg"
 shows = ["pad", "corner", "preview", "pad rot"]
 build = "25c710534b58"
-size  = "1712x840"
+size  = "1712x792"
 
 [[image]]
 file  = "docs/images/quantities_menu.jpg"
@@ -224,7 +224,7 @@ build = "25c710534b58"
 
 [[image]]
 file  = "docs/images/selected_sticks.jpg"
-shows = ["selection", "stick", "to ground"]
+shows = ["selection", "stick", "corner"]
 build = "25c710534b58"
 
 [[image]]

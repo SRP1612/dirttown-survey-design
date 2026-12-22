@@ -344,7 +344,7 @@ With wooden stakes or a design file, look for **STAKEOUT**. In **S&D points**, t
 | **HERE** | How the ground under you compares with the design surface **where you stand** |
 | **GAME / MOD** | Expand **More point info**. This row appears when the game's design height under you and the mod's own estimate differ by 1 cm or more. **HERE** uses the game's figure. |
 
-![The selected yellow stake is 4.81 m away at a bearing of 219°. HERE shows that the ground under you needs 0.64 m of fill.](images/stakeout_target.png)
+![The selected stake is 4.81 m away at a bearing of 219°. HERE shows that the ground under you needs 0.64 m of fill.](images/stakeout_target.png)
 
 **HERE** reads one of four things:
 
@@ -515,7 +515,7 @@ Open **Ctrl+M > Edit** and stop placement. In **Game stakes** or **S&D points**,
 
 ![Hold Shift and drag from empty ground. Check the count in the dashed box before releasing the mouse.](images/multi_select.jpg)
 
-![After release, all four corners have rings and the panel reads 4 sticks (Red).](images/selected_sticks.jpg)
+![After you release the mouse, rings mark all four selected corners of the red pad.](images/selected_sticks.jpg)
 
 | Goal | Use these controls in Properties |
 |---|---|
@@ -707,7 +707,7 @@ If the blue line climbs too sharply, [ease the steep leg](#ease-a-steep-leg). Fo
 | Grades | A leg over `grade ok percent` (advisory) or `grade max percent` (warning) |
 | High bank | Advisory above about 5.71° (10% cross-slope). The limit is 45°. |
 
-![CHECK DESIGN flags steep grades on Red and Blue roads, a 0.78 m join height mismatch where Blue stick 4 meets the Red road, and separate bank advisories for Red sticks 3 and 4.](images/check_design.png)
+![Check design flags two steep legs. Blue stick 4 meets the Red road 0.78 m above it.](images/check_design.png)
 
 Click a **warning** to jump to a steep leg or a mismatched road join. Click an **advisory** to inspect a steep OK-band leg or a high bank. Changing a bend's bank leaves the grade warnings on other legs unchanged.
 
@@ -1112,7 +1112,7 @@ Follow the [after-pass checklist](#check-what-is-left-after-a-pass) to find patc
 
 ### Machine Inspector
 
-In solo play, sit in the machine, close the map and press **Alt+I**. You can inspect a truck or test an implement without selecting a road or pad. The inspector reads the machine and leaves the controls and calibration profile alone.
+**Experimental, solo only.** Sit in the machine, close the map and press **Alt+I**. You can inspect a truck or test an implement without selecting a road or pad. The inspector reads the machine and leaves the controls and calibration profile alone.
 
 1. Check the machine and attachment. **Joints** shows known axes and declared limits. **Controls** separates defaults found in vehicle files from saved binding overrides. A dash means unknown. Check active bindings in Dirt Town.
 2. Choose **Observe** to return to driving. Park with room for the implement. Press **F8** at rest, move one control by hand, then press **F8** again. Wait for the sample count to advance each time. Each press creates a [game debug dump](#f8-debug-dumps-and-bug-reporting).
@@ -1123,7 +1123,7 @@ Use **Ctrl+F5** for [tool calibration](#calibrate-a-vehicle-or-attachment). Insp
 
 ### Switch machines in solo play
 
-Park first. Stow Grade Sticks, close the map and calibration panel, then press **Alt+V** on foot or in a cab. Select a machine to enter it using the game's camera transition. The list skips your current seat and unavailable machines. Press **Alt+V** again to close it.
+**Experimental, solo only.** Park first. Stow Grade Sticks, close the map and calibration panel, then press **Alt+V** on foot or in a cab. Select a machine to enter it using the game's camera transition. The list skips your current seat and unavailable machines. Press **Alt+V** again to close it.
 
 Use **Alt+PageDown** and **Alt+PageUp** to cycle, or **Alt+Home** to alternate between two machines. The last machine appears in gold. S&D forgets it when the site reloads. Switching releases S&D tracking. Check your tool and target before rearming. You can assign spare controller buttons under **Map > Keys F1 > Change keys**.
 
