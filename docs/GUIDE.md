@@ -1595,6 +1595,8 @@ Use `--help` for options, including `--origin` and `--keep`. `--save` reads exis
 
 ### Multiplayer group owners (`Ctrl+G`)
 
+**Does the server share S&D?** No. Each player who wants S&D [installs it on their own PC](#install-steps). Never exchange `version.dll`. It cannot sync designs.
+
 **Experimental co-op.** Use **Game stakes**. Assign a different colour to each crew and select that colour in Dirt Town for grading. **Group owners** controls who can edit the stakes. S&D projects and independent blade tracking are solo only. Host and guest reconnect testing remains open.
 
 #### Send or open a multiplayer snapshot
@@ -1603,7 +1605,7 @@ Open **Pads > Share design** or use the same controls in **File**. For a mixed c
 
 **Experimental.** A snapshot lets guests see the host’s banks, curves, grades, road widths, paths, loops, slopes and pad trim on the game’s existing stakes. Each player keeps their own settings. No setup or folder permissions are needed.
 
-1. **Host** — Open **Ctrl+M > File > Export design**. When **Exported** appears, click **Open share folder**. Send the listed `.sdsync` file by email or chat. The folder is on your PC. Only send the file.
+1. **Host** — Open **Ctrl+M > File > Export design**. When **Exported** appears, click **Open share folder**. Send guests only the listed `.sdsync` file. Never send `version.dll`.
 2. **Guest** — Save the attachment anywhere, such as Downloads. On the same multiplayer site, choose **Ctrl+M > File > Open snapshot** and select the file. Look for **Design view MATCH**. The view is read-only. Use **Close snapshot** to return to your own design.
 3. **After a change** — The host exports and sends a new copy. Guests open the new file and compare the revision with the host. A bank change can leave the stakes identical, so **MATCH** alone cannot tell you whether you have the latest copy. If the stakes differ, wait for the game to catch up and check you have the right snapshot. Never use **Plant** to refresh the view.
 
@@ -1647,33 +1649,27 @@ When a guest tries to edit a colour they may not, the host's game drops the edit
 
 ### What you need
 
-**Install one edition.** Both give you every S&D tool, the same settings and both point modes (Game stakes and experimental S&D points). Both work with Steam Workshop mods. Check whether any of your other mods require Dirt Town Mod Loader.
+Choose **Standalone** for S&D alone or mods that Dirt Town loads directly. Choose **Complete** if any mod needs Dirt Town Mod Loader. Both include every S&D tool and work with Steam Workshop mods.
 
-| What other mods do you use? | Which edition should you install? |
-|---|---|
-| A mod that requires Dirt Town Mod Loader | [**Complete**](#sd-complete). Includes [Dirt Town Mod Loader 4.1.1](https://github.com/veilednet/DirtTownModLoader/tree/dbbd011960a63fce36ac0310672165aa3a3b04f2) for compatible plugins and the F10 machine menu. |
-| No other mods, or only mods that Dirt Town loads directly | [**Standalone**](#standalone). For Nexus mods, follow the author’s instructions for installing without Mod Loader. |
-
-**Unsure about a Nexus mod?** Check its requirements and install instructions. If it uses the folder shown in Dirt Town’s **MODS** menu, you can use Standalone. Standalone won’t load plugins from the `mods` folder beside `dirttown.exe`.
-
-Both require Dirt Town 0.2.0 public build `8bc760ee0dcf` (Steam 27535554). Neither needs a separate loader or S&D plugin.
-
-The [regular plugin](#regular-plugin) needs a loader that supports native plugins on this exact build. Dirt Town Mod Loader 4.1.1 supports this build. Only the optional Civil 3D scripts need Python 3.8+.
+Use Dirt Town 0.2.0 public build `8bc760ee0dcf` (Steam 27535554). Only the optional Civil 3D scripts need Python 3.8+.
 
 ### Install steps
 
-**Updating from 1.0.0.0?** Standalone and Complete now use a manual DLL copy. Keep your settings and survey folders. You can skip the older installer scripts. The plugin ZIP still goes in `mods` with a compatible loader.
+**Playing multiplayer?** Each player who wants S&D downloads and installs one edition on their own PC. Never exchange `version.dll`. It cannot sync designs. [Share a `.sdsync` snapshot](#send-or-open-a-multiplayer-snapshot).
 
-**Close the game.** Back up your save and [check the upgrade steps](#upgrade-from-0933) if you already use the mod. In Steam, right-click **Dirt Town** > **Manage** > **Browse local files**. The folder containing `dirttown.exe` is your `<game folder>`.
+**Installing Standalone or Complete?** Follow these steps for either edition. For the [plugin only](#regular-plugin), skip to the plugin instructions.
 
-**Standalone and Complete use the same filename.** If `version.dll` already exists, stop. Check **Properties > Details > Product name**. Move a known previous S&D DLL outside the game folder for rollback. If you cannot identify it, leave it in place and check the original download. Follow the previous loader's removal steps before switching, and move any old S&D plugin ZIP or folder out of `mods`. Keep your settings and surveys.
+1. Close Dirt Town. In Downloads, right-click the ZIP and choose **Extract All**.
+2. In Steam, right-click **Dirt Town > Manage > Browse local files**.
+3. **Already see `version.dll` or have an older S&D install?** Stop. Follow the update steps below. Never overwrite the DLL.
+4. Copy **only `version.dll`** from the extracted folder next to `dirttown.exe`. Leave the ZIP and folder in Downloads. Nothing goes in `mods`.
+5. Load a site and press **Ctrl+M** to open the map.
+
+**Updating or switching editions?** [Back up first](#upgrade-from-0933). Check `version.dll` under **Properties > Details > Product name**. Move a known old S&D DLL outside the game folder. Leave an unknown DLL in place until you identify it. Follow the old loader's removal steps before switching. Move any old S&D plugin ZIP or folder out of `mods`. Keep your settings and surveys. Skip the old installer scripts.
 
 #### S&D Complete
 
-This edition includes its own loader. Installing another loader over it removes S&D.
-
-1. Extract the Complete ZIP to Downloads. Copy only `version.dll` from the extracted folder beside `dirttown.exe`. Never overwrite an existing file.
-2. Load a site and press **Ctrl+M**. Complete creates the folders it needs. Check `mods\modloader.log` for `starting built-in survey_design` and `ready: frame 1, ground yes`.
+[Install Complete](#install-steps) with its built-in [Dirt Town Mod Loader 4.1.1](https://github.com/veilednet/DirtTownModLoader/tree/dbbd011960a63fce36ac0310672165aa3a3b04f2). To check startup, look in `mods\modloader.log` for `starting built-in survey_design` and `ready: frame 1, ground yes`.
 
 **F10 machine menu.** Mod Loader 4.1.1 turns it on for new installs. If the main menu says **F10 menu off**, close Dirt Town, set `spawner = true` in `mod_configs\mod_loader.ini` and restart. Set it to `false` to keep the menu off. If you changed `spawner menu`, use that key instead of F10.
 
@@ -1681,18 +1677,20 @@ This edition includes its own loader. Installing another loader over it removes 
 
 #### Standalone
 
-1. Extract the Standalone ZIP to Downloads. Copy only `version.dll` from the extracted folder beside `dirttown.exe`. Never overwrite an existing file.
-2. Load a site and press **Ctrl+M**. S&D creates its folders automatically. Check `survey_design.log` beside `dirttown.exe` for `S&D frame active`.
+[Install Standalone](#install-steps). For Nexus mods, follow the author's instructions for playing without Mod Loader. Standalone cannot load plugins from `mods`.
 
 **Updates and removal.** Close the game and move Standalone's `version.dll` out of the game folder. Your settings and survey data stay in place.
 
 #### Regular plugin
 
-1. Confirm your loader supports native plugins on game build 8bc760ee0dcf. Keep only one loader installed.
-2. Put `survey_design-<version>.zip` intact in `<game folder>\mods\`. For a folder install, extract it into `<game folder>\` instead. Keep only one copy.
-3. Load a site and look for **SURVEY** in the top left. Check the game ID and Steam build in `mods\modloader.log`.
+**Plugin only.** Skip this section if you use Standalone or Complete.
 
-**Updating from 0.8.0 or earlier?** Extract over the existing folder so first launch can move your files. For later versions, replace the old ZIP or update the extracted folder.
+1. Close Dirt Town. Check that your loader supports native plugins on build `8bc760ee0dcf`. Dirt Town Mod Loader 4.1.1 does.
+2. In Steam, right-click **Dirt Town > Manage > Browse local files**.
+3. Copy the **unopened** `survey_design-<version>.zip` into `mods` in that folder. Keep just one copy.
+4. Load a site and look for **SURVEY** in the top left. Check the game ID and Steam build in `mods\modloader.log`.
+
+**Updating from 0.8.0 or earlier?** Extract over the existing folder so first launch can move your files. For later versions, replace the old ZIP. If you previously extracted the plugin, extract the update into the game folder.
 
 **Offline help.** Standalone and Complete put `GUIDE.pdf` and `KEYS.txt` beside `README.txt`. The regular plugin keeps both in `mods\survey_design\docs\` inside its ZIP.
 
