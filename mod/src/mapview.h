@@ -474,6 +474,7 @@ struct Pen {
     bool atClick = false; double clickX = 0, clickZ = 0; // unsnapped cursor at the most recent accepted point
     dtools::SnapPick pick;
     std::string note; double noteUntil = 0;              // the last refusal / message, shown for a few seconds
+    l10n::Message noteMessage{};                        // resolve localized notes at draw time, keep English for evidence
     // asked by the toolbar, done in the next PenUpdate
     bool reqFinish = false, reqBack = false, reqReverse = false, reqLevel = false; int reqOffset = 0;
     // computed each frame (read by the overlay and the tests)
@@ -2008,6 +2009,22 @@ inline bool LocalTool(const char* id, l10n::Message msg, bool on, float full, fl
         return Tool(id, on, full, used, minW);
     return Tool(id, on, full, used, minW, false, false, caption);
 }
+inline void LocalPopupText(l10n::Message msg) {
+    const auto label = l10n::Resolve(msg, ImGui::GetFont());
+    ImGui::PushFont(label.font, 0);
+    ImGui::TextUnformatted(label.text);
+    ImGui::PopFont();
+}
+inline bool LocalPopupButton(l10n::Message msg) {
+    const auto label = l10n::Resolve(msg, ImGui::GetFont());
+    if (label.text == msg.text[0]) return ImGui::Button(msg.text[0]);
+    ImGui::PushFont(label.font, 0);
+    // In ImGui 1.92.6+ the suffix after ### hashes exactly like the original English ID.
+    const std::string caption = std::string(label.text) + "###" + msg.text[0];
+    const bool hit = ImGui::Button(caption.c_str());
+    ImGui::PopFont();
+    return hit;
+}
 // The displayed value is also part of the original button ID. Format it
 // once, and translate only the prefix on the visible copy.
 inline bool LocalValueTool(l10n::Message msg, const char* value, const char* tag, bool on,
@@ -2776,7 +2793,13 @@ struct PenIn {
     bool tab = false, enter = false, esc = false, back = false;
     bool alt = false, ctrl = false, shift = false;
 };
-inline void PenNote(Pen& p, const std::string& s, double now) { p.note = s; p.noteUntil = now + 4; }
+inline void PenNote(Pen& p, const std::string& s, double now) {
+    p.note = s; p.noteMessage = {}; p.noteUntil = now + 4;
+}
+inline void PenNote(Pen& p, l10n::Message msg, double now) {
+    PenNote(p, msg.text[0], now);
+    p.noteMessage = msg;
+}
 // a Lock button (0 length, 1 grade, 2 height, 3 bearing): on, at the value the preview showed (the cursor's last
 // point on the map), or off. Refused, with a note, when no preview of the next point has been seen since the drawing
 // last changed (it would lock 0 m / 0 % / H 0 / 0 deg).
@@ -2786,8 +2809,7 @@ inline bool PenToggleLock(Pen& pen, int i, double now) {
     const dtools::Placement& pl = pen.seen;
     const bool fresh = pen.haveSeen && pen.seenDraft == pen.draft.size();
     if (!fresh || (i != 2 && !pl.haveFrom) || (i == 2 && !std::isfinite(pl.y))) {
-        PenNote(pen, i == 2 || !pen.draft.empty() ? "Lock: point at the map first; the lock takes the value the preview shows there."
-                                                   : "Lock: place the first point first (length, grade and bearing are from the last point).", now);
+        PenNote(pen, i == 2 || !pen.draft.empty() ? l10n::RoadPreviewFirst : l10n::RoadStartFirst, now);
         return false;
     }
     *flag = true; pen.lockSel = i;
@@ -3035,7 +3057,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     if (pen.reqOffset != 0) {                                     // a parallel copy of the selected road, in the next free colour
         const int sign = pen.reqOffset; pen.reqOffset = 0;
         size_t fi = 0, pt = 0; std::string w;
-        if (!in.design || !in.design->At(in.selected, &fi, &pt) || d.f[fi].pad || d.f[fi].area < 0) { PenNote(pen, "Select a road stick first: the offset copies that road.", pi.now); }
+        if (!in.design || !in.design->At(in.selected, &fi, &pt) || d.f[fi].pad || d.f[fi].area < 0) { PenNote(pen, l10n::RoadSelectFirst, pi.now); }
         else {
             const int a2 = FirstFreeColour(d, (pen.colour >= 0 && !extend) ? pen.colour : -1, in.locked, &w, in.independent);
             if (a2 < 0) PenNote(pen, w, pi.now);
@@ -5344,19 +5366,23 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     DrawPenColourDropdown(in, pen, grp, destinations, full, &used);
                     if (road) {
                         DrawSnapControls(pen, full, &used);
-                        static const char* const lockName[4] = {"Length", "Grade", "Height", "Bearing"};
+                        static constexpr l10n::Message lockName[] = {
+                            l10n::RoadLockLength, l10n::RoadLockGrade, l10n::RoadLockHeight, l10n::RoadLockBearing
+                        };
                         for (int i = 0; i < 4; i++) {
                             const bool on = i == 0 ? pen.locks.length : i == 1 ? pen.locks.grade : i == 2 ? pen.locks.elev : pen.locks.bearing;
                             char v[40];
-                            if (!on) snprintf(v, sizeof v, "Lock %s##pl%d", lockName[i], i);
+                            if (!on) snprintf(v, sizeof v, "%s##pl%d", lockName[i].text[0], i);
                             else if (i == 0) snprintf(v, sizeof v, "%.2f %s##pl%d", readout::Length(pen.locks.lengthM), readout::Unit(), i);
                             else if (i == 1) snprintf(v, sizeof v, "%+.8g %%##pl%d", pen.locks.gradePct, i);
                             else if (i == 2) snprintf(v, sizeof v, "H %.2f##pl%d", readout::Length(pen.locks.elevM), i);
                             else snprintf(v, sizeof v, "%.6g deg##pl%d", pen.locks.bearingDeg, i);
-                            if (Tool(v, on, full, &used, i == 3 ? "Lock Bearing" : "Lock Length")) PenToggleLock(pen, i, ImGui::GetTime());
+                            const char* minW = i == 3 ? "Lock Bearing" : "Lock Length";
+                            const bool toggle = on ? Tool(v, true, full, &used, minW)
+                                                   : LocalTool(v, lockName[i], false, full, &used, minW);
+                            if (toggle) PenToggleLock(pen, i, ImGui::GetTime());
                             const bool typeValue = ToolBack();
-                            Tip(i == 3 ? "Click to lock/unlock bearing. Right-click to type 0-360 degrees. Adjust with - and +."
-                                       : "Click to lock or release. Right-click to type a value. Adjust with - and +.");
+                            Tip(i == 3 ? l10n::RoadBearingTip : l10n::RoadLockTip);
                             ImGui::PushID(i);
                             if (typeValue) {
                                 pen.lockInput[0] = 0;
@@ -5366,15 +5392,18 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 ImGui::OpenPopup("Enter lock");
                             }
                             if (ImGui::BeginPopup("Enter lock")) {
-                                ImGui::TextUnformatted(i == 0 ? (readout::standard ? "Length (ft, minimum 1.641)" : "Length (m, minimum 0.5)") : i == 1 ? "Grade (-100 to +100 %, releases height)" : i == 2 ? (readout::standard ? "Height (ft)" : "Height (m)") : "Bearing (0-360 degrees)");
+                                LocalPopupText(i == 0 ? (readout::standard ? l10n::RoadLengthFt : l10n::RoadLengthM)
+                                             : i == 1 ? l10n::RoadGradeInput
+                                             : i == 2 ? (readout::standard ? l10n::RoadHeightFt : l10n::RoadHeightM)
+                                                      : l10n::RoadBearingInput);
                                 if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
                                 ImGui::SetNextItemWidth(180 * paper::S());
                                 const bool enter = ImGui::InputText("##number", pen.lockInput, sizeof pen.lockInput,
                                     ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_EnterReturnsTrue);
-                                if (i != 2 && pen.draft.empty()) ImGui::TextUnformatted("Place the first point first.");
-                                else if (ImGui::Button("Lock") || enter) {
+                                if (i != 2 && pen.draft.empty()) LocalPopupText(l10n::RoadFirstPoint);
+                                else if (LocalPopupButton(l10n::RoadLock) || enter) {
                                     if (PenEnterLock(pen, i, pen.lockInput)) ImGui::CloseCurrentPopup();
-                                    else PenNote(pen, "Enter a valid number within the indicated range.", ImGui::GetTime());
+                                    else PenNote(pen, l10n::RoadInvalidLock, ImGui::GetTime());
                                 }
                                 ImGui::EndPopup();
                             }
@@ -5399,23 +5428,23 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             else if (pen.lockSel == 3) pen.locks.bearingDeg = std::fmod(pen.locks.bearingDeg + 5, 360);
                         }
                         ImGui::EndDisabled();
-                        Tip("Adjust the last lock. Length changes by 1 m (3.28 ft), grade by 0.5%, height by one edit step and bearing by 5 degrees.");
-                        if (Tool("Level##plv", false, full, &used)) pen.reqLevel = true;
-                        Tip("Lock the next point's height to the last point's (match its elevation).");
+                        Tip(l10n::RoadAdjustTip);
+                        if (LocalTool("Level##plv", l10n::RoadLevel, false, full, &used)) pen.reqLevel = true;
+                        Tip(l10n::RoadLevelTip);
                         ImGui::BeginDisabled(pen.draft.size() < 2);
-                        if (Tool("Reverse##prv", false, full, &used)) pen.reqReverse = true;
+                        if (LocalTool("Reverse##prv", l10n::RoadReverse, false, full, &used)) pen.reqReverse = true;
                         ImGui::EndDisabled();
-                        Tip(AutoRoad(pen, in) ? "Reverse the drawing direction. Automatic links depend on stick positions and stay the same." : "Reverse the order of the road points.");
+                        Tip(AutoRoad(pen, in) ? l10n::RoadReverseAutoTip : l10n::RoadReverseTip);
                         const bool selRoad = hasSel && !in.design->f[selFeature].pad && in.design->f[selFeature].area >= 0;
                         ImGui::BeginDisabled(!selRoad);
-                        if (Tool("Offset left##pol", false, full, &used)) pen.reqOffset = 1;
-                        if (Tool("Offset right##por", false, full, &used)) pen.reqOffset = -1;
+                        if (LocalTool("Offset left##pol", l10n::RoadOffsetLeft, false, full, &used)) pen.reqOffset = 1;
+                        if (LocalTool("Offset right##por", l10n::RoadOffsetRight, false, full, &used)) pen.reqOffset = -1;
                         ImGui::EndDisabled();
-                        Tip("Plant a parallel copy of the selected road, this far to its left or right, in the next free colour.");
+                        Tip(l10n::RoadOffsetTip);
                         snprintf(lab, sizeof lab, "%.4g %s##pod", readout::Length(pen.offsetM), readout::Unit());
                         if (Tool(lab, false, full, &used, readout::standard ? "65.62 ft" : "20 m")) pen.offsetM = pen.offsetM >= 20 ? 3 : pen.offsetM + 1;
                         else if (ToolBack()) pen.offsetM = pen.offsetM <= 3 ? 20 : pen.offsetM - 1;
-                        Tip("Click to increase the offset distance. Right-click steps back.");
+                        Tip(l10n::RoadDistanceTip);
                     } else {
                         if (LocalTool(pen.freeform ? "Freeform##pk" : "2 corners##pk",
                                       pen.freeform ? l10n::PadFreeform : l10n::PadCorners, pen.freeform, full, &used, "2 corners")) { pen.freeform = !pen.freeform; pen.draft.clear(); }
@@ -8206,9 +8235,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             {                                                  // drawing instructions and last refusal
                 struct HintLine { std::string text; ImU32 ink; ImFont* face = paper::fMonoBold; };
                 std::vector<HintLine> lines;
-                auto instruction = [&](l10n::Message msg) {
+                auto instruction = [&](l10n::Message msg, ImU32 ink = kInk) {
                     const auto label = l10n::Resolve(msg, fMonoBold);
-                    lines.push_back({label.text, kInk, label.font});
+                    lines.push_back({label.text, ink, label.font});
                 };
                 const std::string mode = road ? "NEW ROAD" : "NEW PAD";
                 std::string target;
@@ -8238,7 +8267,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     }
                     lines.push_back({h, kInk});
                 }
-                if (!pen.note.empty() && ImGui::GetTime() < pen.noteUntil) lines.push_back({pen.note, bad});
+                if (!pen.note.empty() && ImGui::GetTime() < pen.noteUntil) {
+                    if (pen.noteMessage.text[0]) instruction(pen.noteMessage, bad);
+                    else lines.push_back({pen.note, bad});
+                }
 
                 // Start below the legend and keep text left of the movable Properties panel.
                 // Wrap each line so neither the panel nor the canvas clips the instructions.

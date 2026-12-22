@@ -73,3 +73,33 @@ PadNewTip = { source = "Draw a new pad: left-click two opposite corners for a re
 DrawUndoSuffix = { source = "undoes this.", text = "可撤销此次放置。" }
 RoadNewProjectTip = { source = "Click points, Enter finishes, right-click or Ctrl+D cancels. With Snap on, Shift+click a point to start a separate road at its height. Away from points, Shift+click a segment to insert into that road.", text = "点击添加点，按 Enter 键完成，右键或 Ctrl+D 取消。开启捕捉后，按住 Shift 点击已有点，可按该点标高另建道路。避开已有点，按住 Shift 点击路段可在该道路上插入点。" }
 RoadNewStakesTip = { source = "Draw a new road: left-click points (next free colour is picked), double-click / middle-click / Enter finishes, right-click or Ctrl+D cancels. Snaps to ends, sticks, centrelines, road edges and curve rings; Tab cycles snaps, hold Alt for free placement.", text = "左键点击添加道路点，自动选用下一个空闲颜色。双击、点击中键或按 Enter 键完成，右键或 Ctrl+D 取消。可捕捉端点、标桩、中心线、路缘和弯道圆环。按 Tab 切换捕捉目标，按住 Alt 自由放置。" }
+
+# Road locks, direction and parallel offsets. Locked values and units on the buttons stay in code.
+RoadLockLength = { source = "Lock Length", text = "锁定长度" }
+RoadLockGrade = { source = "Lock Grade", text = "锁定坡度" }
+RoadLockHeight = { source = "Lock Height", text = "锁定标高" }
+RoadLockBearing = { source = "Lock Bearing", text = "锁定方位角" }
+RoadLockTip = { source = "Click to lock or release. Right-click to type a value. Adjust with - and +.", text = "点击锁定或解锁。右键输入数值。用 - 和 + 调整。" }
+RoadBearingTip = { source = "Click to lock/unlock bearing. Right-click to type 0-360 degrees. Adjust with - and +.", text = "点击锁定或解锁方位角。右键输入 0° 至 360° 的角度。用 - 和 + 调整。" }
+RoadLengthFt = { source = "Length (ft, minimum 1.641)", text = "长度（ft，最小 1.641）" }
+RoadLengthM = { source = "Length (m, minimum 0.5)", text = "长度（m，最小 0.5）" }
+RoadGradeInput = { source = "Grade (-100 to +100 %, releases height)", text = "坡度（-100 至 +100 %，会解除标高锁定）" }
+RoadHeightFt = { source = "Height (ft)", text = "标高（ft）" }
+RoadHeightM = { source = "Height (m)", text = "标高（m）" }
+RoadBearingInput = { source = "Bearing (0-360 degrees)", text = "方位角（0° 至 360°）" }
+RoadFirstPoint = { source = "Place the first point first.", text = "请先放置第一个点。" }
+RoadLock = { source = "Lock", text = "锁定" }
+RoadInvalidLock = { source = "Enter a valid number within the indicated range.", text = "请输入所示范围内的有效数值。" }
+RoadAdjustTip = { source = "Adjust the last lock. Length changes by 1 m (3.28 ft), grade by 0.5%, height by one edit step and bearing by 5 degrees.", text = "调整最近一次锁定的数值。长度每次调整 1 m（3.28 ft），坡度 0.5%，标高一个编辑步长，方位角 5°。" }
+RoadLevel = { source = "Level", text = "等高" }
+RoadLevelTip = { source = "Lock the next point's height to the last point's (match its elevation).", text = "将下一个点的标高锁定为与上一个点相同。" }
+RoadReverse = { source = "Reverse", text = "反向" }
+RoadReverseAutoTip = { source = "Reverse the drawing direction. Automatic links depend on stick positions and stay the same.", text = "反转绘制方向。自动连接取决于标桩位置，不会改变。" }
+RoadReverseTip = { source = "Reverse the order of the road points.", text = "反转道路点的顺序。" }
+RoadOffsetLeft = { source = "Offset left", text = "向左偏移" }
+RoadOffsetRight = { source = "Offset right", text = "向右偏移" }
+RoadOffsetTip = { source = "Plant a parallel copy of the selected road, this far to its left or right, in the next free colour.", text = "按设定距离在所选道路的左侧或右侧放置一条平行副本，使用下一个空闲颜色。" }
+RoadDistanceTip = { source = "Click to increase the offset distance. Right-click steps back.", text = "点击增大偏移距离。右键返回上一档。" }
+RoadPreviewFirst = { source = "Lock: point at the map first; the lock takes the value the preview shows there.", text = "锁定：请先将光标移到地图上，锁定时会采用该处预览显示的数值。" }
+RoadStartFirst = { source = "Lock: place the first point first (length, grade and bearing are from the last point).", text = "锁定：请先放置第一个点。长度、坡度和方位角均从上一个点算起。" }
+RoadSelectFirst = { source = "Select a road stick first: the offset copies that road.", text = "请先选择道路上的一个点，偏移时会复制这条道路。" }

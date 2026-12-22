@@ -455,7 +455,7 @@ Open **Tracking & Bucket Limiter** for S&D tracking, Hard or Soft bucket braking
 
 See the [settings reference](#settings-reference) for defaults, ranges and the INI file.
 
-**Language pilot (development builds only).** Open **Settings > Units & HUD > Language (pilot)**. Choose **zh-CN** for Simplified Chinese in the [Draw menu](#drawing-roads-and-pads), pad controls, shared drawing tools and draft instructions. The [survey slip](#survey-slip) also translates position, heading, selected point or stake, bearing, design height and **HERE**. Expand **More point info** for the selected point’s coordinates. Other text, including road locks and preview measurements, stays in English. Missing translations and unsupported characters also fall back to English. Select **en** to switch back. Your units, shortcuts and designs stay the same.
+**Language pilot (development builds only).** Open **Settings > Units & HUD > Language (pilot)**. Choose **zh-CN** for Simplified Chinese in the [Draw menu](#drawing-roads-and-pads), pad controls, road locks, parallel offsets and shared drawing instructions. The [survey slip](#survey-slip) also translates position, heading, selected point or stake, bearing, design height and **HERE**. Expand **More point info** for the selected point’s coordinates. Other text, including destination names and preview measurements, stays in English. Missing translations and unsupported characters also fall back to English. Select **en** to switch back. Your units, shortcuts and designs stay the same.
 
 #### Choose metric or standard units
 
@@ -627,7 +627,14 @@ In the [Simplified Chinese pilot](#map-settings), open **Edit > 绘制** and cho
 
 - **Pick a snap.** Move near a stick, end, midpoint, centreline, road edge or curve ring. Read the snap name by the pointer. Release **Shift** before pressing **Tab** to cycle competing candidates, including parallel and perpendicular alignments. Hold **Alt** for one free click.
 - **Space points on a grid.** Enable **Snap**, then click **Grid off** to cycle through 1, 2, 5 and 10 m. Right-click to go back a step. Check the preview for the grid snap before clicking.
-- **Lock length**, **Lock bearing** or **Lock height** captures the preview. Right-click to type a value. Minimum length is 0.5 m (1.64 ft). Use **Set deg** for 0–360°. **−** and **+** change the last lock by 1 m, one height step or 5°. Click to release the lock and check the snap again.
+- **Lock a value.** Place the first road point and move the pointer to preview the next leg. Click **Lock Length**, **Lock Grade**, **Lock Height** or **Lock Bearing** to keep the preview value. Click the value to release it.
+- **Type a value.** Right-click a lock, type the number and press **Enter** or click **Lock**. For length enter at least 0.5 m or 1.641 ft. Bearing accepts 0–360°. Entering a grade releases the height lock. **−** and **+** adjust the last lock by 1 m, 0.5 percentage points, one height step or 5°.
+
+In zh-CN, right-click **锁定坡度** (Lock Grade), enter `-2` and click **锁定** (Lock). A 20 m leg drops 0.40 m.
+
+- **等高** (Level) keeps the next point at the previous point’s height.
+- **反向** (Reverse) swaps the drawing direction.
+- **向左偏移** and **向右偏移** place a parallel copy to the left or right of the selected road.
 
 #### More road tools
 

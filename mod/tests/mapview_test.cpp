@@ -2584,6 +2584,14 @@ static void TestLocalization() {
     if (zh < 1) return;
     language = zh;
     CHECK(!strcmp(Resolve(PadNew, nullptr).text, "New pad")); // default atlas has no Han glyphs
+    const Message roadMessages[] = {RoadLockLength, RoadLockGrade, RoadLockHeight, RoadLockBearing,
+                                    RoadLevel, RoadReverse, RoadOffsetLeft, RoadOffsetRight,
+                                    RoadLengthM, RoadLengthFt, RoadLock, RoadFirstPoint, RoadStartFirst, RoadInvalidLock,
+                                    RoadLockTip, RoadBearingTip, RoadGradeInput, RoadHeightFt, RoadHeightM,
+                                    RoadBearingInput, RoadAdjustTip, RoadLevelTip, RoadReverseAutoTip, RoadReverseTip,
+                                    RoadOffsetTip, RoadDistanceTip, RoadPreviewFirst, RoadSelectFirst};
+    for (const auto& msg : roadMessages)
+        CHECK(!strcmp(Resolve(msg, nullptr).text, msg.text[0]));
     CHECK(!strcmp(Resolve({"missing", nullptr}, nullptr).text, "missing"));
     ImFont* helpFont = nullptr;
     CHECK(mapview::DrawHelp(PadNewTip, "F11", helpFont) == std::string(PadNewTip.text[0]) + " F11 undoes this.");
@@ -2594,6 +2602,10 @@ static void TestLocalization() {
         auto* font = ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 16);
         r.Frame();
         CHECK(font && Resolve(PadNew, nullptr).font == font);
+        for (const auto& msg : roadMessages) {
+            const auto caption = Resolve(msg, nullptr);
+            CHECK(caption.font == font && !strcmp(caption.text, msg.text[zh]));
+        }
         CHECK(!strcmp(Resolve(PadNew, nullptr).text, PadNew.text[zh]));
         CHECK(Supports(font, PadShapeTip.text[zh]));
         CHECK(mapview::DrawHelp(PadNewTip, "F11", helpFont) ==
@@ -2645,7 +2657,8 @@ static void TestLocalizedDrawing() {
     const char* file = "C:/Windows/Fonts/msyh.ttc";
     if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES)
         ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 16);
-    language = settings_spec::LanguageIndex("zh-CN");
+    const int zh = settings_spec::LanguageIndex("zh-CN");
+    language = zh;
     StartPen(r, "New pad##pen2");
     auto& pen = r.st.pen;
     CHECK(r.Button("+##padrotp") && pen.padAngle == 5);
@@ -2676,10 +2689,45 @@ static void TestLocalizedDrawing() {
     CHECK(r.Button("Cancel##pcn") && pen.kind == 2 && pen.draft.empty());
     CHECK(r.Button("Cancel##pcn") && pen.kind == 0 && !Planted(r));
     CHECK(r.Button("New road##pen1") && pen.kind == 1);
+    CHECK(r.Button("Lock Length##pl0") && !pen.locks.length && pen.note == RoadStartFirst.text[0]);
+    CHECK(pen.noteMessage.text[zh] == RoadStartFirst.text[zh]);
+    mapview::PenNote(pen, "Untranslated note", ImGui::GetTime());
+    CHECK(!pen.noteMessage.text[0] && pen.note == "Untranslated note");
     r.Click(0, r.Px(5, 8));
+    CHECK(r.Button("Level##plv") && pen.locks.elev && pen.draft.size() == 1 && Near(pen.locks.elevM, pen.draft[0].y));
+    CHECK(r.Hover("Lock Length##pl0"));
+    r.Button(1, true); r.Button(1, false);
+    r.Frame(2, &visible);
+    CHECK(Popup() && visible.find(Resolve(RoadLengthM, nullptr).text) != std::string::npos);
+    // Changing the language or units must leave the same lock editor open.
+    language = 0;
+    readout::standard = true;
+    r.Frame(1, &visible);
+    CHECK(Popup() && visible.find(RoadLengthFt.text[0]) != std::string::npos);
+    language = zh;
+    r.Frame(1, &visible);
+    CHECK(Popup() && visible.find(Resolve(RoadLengthFt, nullptr).text) != std::string::npos);
+    ImGui::GetIO().AddInputCharactersUTF8("1"); r.Frame();
+    r.Press(ImGuiKey_Enter);
+    CHECK(Popup() && !pen.locks.length && pen.noteMessage.text[zh] == RoadInvalidLock.text[zh]);
+    CHECK(PressIn(r, Popup(), "##number"));
+    r.Ctrl(true); r.Press(ImGuiKey_A); r.Ctrl(false);
+    ImGui::GetIO().AddInputCharactersUTF8("10"); r.Frame();
+    CHECK(PressIn(r, Popup(), "Lock"));
+    CHECK(!Popup() && pen.locks.length && Near(pen.locks.lengthM, 3.048));
+    CHECK(r.Button("10.00 ft##pl0") && !pen.locks.length);
+    readout::standard = false;
     r.Click(0, r.Px(15, 8));
+    CHECK(r.Button("Reverse##prv") && pen.draft.size() == 2 && pen.draft[0].x > pen.draft[1].x);
     CHECK(r.Button("Finish##pfn") && r.Count(MapEvent::PlantMany) == 1);
     CHECK(Planted(r) && Planted(r)->road && Planted(r)->pts.size() == 2);
+    if (Planted(r)) mapview::PenFinishResult(r.st, Planted(r)->penFinish, false);
+    r.Clear();
+    r.in.selected = 0; r.Frame(2);
+    CHECK(r.Button("New road##pen1") && pen.kind == 1);
+    CHECK(r.Button("Offset right##por"));
+    const auto* copy = Planted(r);
+    CHECK(copy && copy->road && copy->pts.size() == 3 && Near(copy->pts[0].z, 6));
     language = 0;
 }
 static void TestPenPad() {

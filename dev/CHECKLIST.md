@@ -300,7 +300,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Select a straight Game stakes road with a spare colour. Use Draw > Offset left at 6 m. Undo and try Offset right.
 - **Expect** Each copy is parallel, 6 m from the original on the chosen side. Clearing selection disables the offset tools.
-- **UI and guide capture** Show the selected road, offset distance and both colour labels.
+- **UI and guide capture** Compare Offset left and Offset right in en and zh-CN. Show the selected road, offset distance, both colour labels and the disabled controls after deselection.
 - **Actions and defaults** `PlantMany`
 
 ### Rotate a level pad
@@ -318,7 +318,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** In Game stakes choose Edit > Draw > New road. Use an empty colour, lock grade at -2% for a 20 m leg and add a level leg.
 - **Expect** The first leg drops 0.40 m and the second stays level. Undo removes both. Right-click cancels a new draft without planting.
-- **UI and guide capture** Compare the dashed leg and signed grade with both finished legs in Profile. In zh-CN capture the New road tooltip and Finish action. Check the Undo hint against the current binding.
+- **UI and guide capture** Compare the dashed leg and signed grade with both finished legs in Profile. In zh-CN capture the New road tooltip, grade entry, Level and Finish. Compare Reverse before and after two points. Check the Undo hint against the current binding.
 - **Actions and defaults** `PlantMany`
 
 ### Choose a snap and lock dimensions
@@ -327,7 +327,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Near a leg midpoint, cycle competing drawing snaps with Tab. Try a 2 m grid, lock length and bearing, then release the locks and hold Alt for a free point.
 - **Expect** Each preview follows the active constraint. Alt bypasses snapping for that click. Backspace removes only the last draft point.
-- **UI and guide capture** Frame the snap name, pointer and locks together. Check that the label clears on free placement. Compare Snap and Grid in en and zh-CN on a road and a pad, including the same spacing in feet.
+- **UI and guide capture** Frame the snap name, pointer and locks together. Check that the label clears on free placement. Compare Snap and Grid in en and zh-CN on a road and a pad, including the same spacing in feet. Capture the first-point warning, a 10 ft length entry and the bearing popup at narrow width. Reject 361°, accept 360° as north and check that en restores the same values.
 
 ## Edit
 
