@@ -1,5 +1,12 @@
 # Handoff history
 
+## 2026-12-21 | Complete installed from `309dccd`
+
+The five review fixes were on `origin/main`. The installed Complete `version.dll` matched the tested build (SHA-256 `d11e7cfe71053f7b4b5e384af7ab38d205ac0a8eb229ef336b654e1ce67e371c`). No public release or version bump.
+
+- The previous DLL (`4259d66`) is in `backups\complete-version-20261221-092159.dll`. The verified backup of 32 save and configuration files is in `%LOCALAPPDATA%\SurveyDesignBackups\before-complete-20261221-092159\`.
+- Passed `run_tests.bat` (12,553 map checks and 23 map performance checks), `playtest_integration.bat`, plugin and standalone builds with `standalone_smoke.bat`, and the Complete build with `complete_smoke.bat`.
+
 ## 2026-12-21 | Drawn-pad interior points and steady labels, Complete installed (`4259d66`)
 
 Pushed `4259d66` to origin/main: Place Point more than 1 m inside a drawn-outline pad adds an interior point (pad max edge leaves those pads alone), and world labels no longer flicker (#66, new `label_place.h`). Checks: run_tests (mapview 12540/0), `build.bat both`, standalone_smoke, `build.bat complete` and complete_smoke all pass. **Installed Complete `version.dll` built from `4259d66`** (SHA-256 `a1081657eba1`, backup `backups\complete-version-20261221-065949.dll`). Not yet tried in game.

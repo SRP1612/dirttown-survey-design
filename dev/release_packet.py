@@ -77,6 +77,9 @@ def prompts(plan, cfg, build, settings, mode, feature, commits=()):
     auto, manual, gaps = tasks(plan, mode, feature)
     if not feature and mode != "retest" and auto:
         for i, line in enumerate(settings, 1):
+            if line.partition(":")[0] in {"debug sample hz", "debug limit mb"}:
+                manual.append(f"DEFAULT-{i} — Check the INI-only default for {line} on a clean copy. Preserve custom values.")
+                continue
             auto.append(f"DEFAULT-{i} — Read the displayed setting or key for {line}. Compare with a clean "
                         "default, distinguish customized values and report conflicts. Do not change bindings.")
     full = plan.broad and not feature and mode != "retest"

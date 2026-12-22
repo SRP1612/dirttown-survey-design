@@ -2,12 +2,25 @@
 
 Read this first if you are a new agent picking the project up. Also read [ROADMAP.md](ROADMAP.md) and the top-level `README.md` (tool usage). Follow [the release process](RELEASING.md) for candidate tests, distribution and Discord. Keep this file to the current state: move superseded entries to [the handoff history](archive/HANDOFF_HISTORY.md).
 
-## 2026-12-21 | Complete installed from `309dccd`
+## 2026-12-21 | 1.1.0.0 feature freeze
 
-**Next step is an in-game check on a copy of a save.** The five review fixes are on `origin/main`. The installed Complete `version.dll` matches the tested build (SHA-256 `d11e7cfe71053f7b4b5e384af7ab38d205ac0a8eb229ef336b654e1ce67e371c`). No public release or version bump.
+The owner chose a minor release for GitHub and Nexus. Stabilization, documentation,
+media and testing only. Follow the [release checklist](RELEASE_1.1.md) and
+[acceptance cases](TESTING.md#release-1100-check). Publication and volunteer access remain pending.
+The dated changelog marks scope freeze. Confirm the publication date before tagging.
 
-- The previous DLL (`4259d66`) is in `backups\complete-version-20261221-092159.dll`. The verified backup of 32 save and configuration files is in `%LOCALAPPDATA%\SurveyDesignBackups\before-complete-20261221-092159\`.
-- Passed `run_tests.bat` (12,553 map checks and 23 map performance checks), `playtest_integration.bat`, plugin and standalone builds with `standalone_smoke.bat`, and the Complete build with `complete_smoke.bat`.
+**Owner test pending on B005 Complete.** Verified B005-a5d7fa59-e07b37aeacb9 locally.
+The runtime matches c1e5fec. The public-format ZIPs have newer documentation.
+No install, volunteer distribution or publication in this preparation. Use the archived B005
+package if requested and test a copy. The older B001 setup below is historical.
+
+## 2026-12-21 | B001 Complete installed for owner testing (historical)
+
+At installation, Ctrl+End was expected to show `BETA B001`. Debug recording is enabled with Alt+End for bookmarks. The game was left for the owner to launch. Keep B001 local pending [owner approval for volunteers](RELEASING.md#private-volunteer-betas). No public release or version bump.
+
+- Installed the archived Complete `version.dll` for `B001-a5d7fa59-2d8bf42235e1`. The installed SHA-256 matches the manifest (`cbab78256dad03071de421f841f95ec0f673db4f42ec46b1cff14b23f543cf38`). This snapshot includes uncommitted work. Use the numbered archive to reproduce it.
+- The previous DLL (`9888e9efc96f`), saves, settings and survey data are backed up under `%LOCALAPPDATA%\SurveyDesignBackups\before-B001-Complete-20261221-172219-336\`. See `INSTALL.txt` for rollback and `restore.csv` for the 189 verified files.
+- B001 passed the offline checks including 12,660 map checks, 23 performance checks, three edition smoke tests and `release.bat beta --verify B001`. In-game verification of the F8 support excerpt and a two-PC Design Sync session remain open.
 - F8 dumps are in `%APPDATA%\Dirt Town\<account>\dumps\`. Bandicam recordings are in `E:\S&D\VideoDumps\`. The Dec 21 clips at 06:01 (pad) and 06:35-06:36 (labels) predate these fixes.
 
 ### In-game checks still pending
@@ -20,7 +33,7 @@ Read this first if you are a new agent picking the project up. Also read [ROADMA
 
 ### Project workflow
 
-Push backups directly to `origin/main` without a PR. Only `release.bat publish` moves the website's `site` branch. Keep Nexus publication in the full release cycle and leave the next version (`1.0.0.2`) for that cycle. Do not direct players to GitHub for updates. Carry forward issue #58.
+Push backups directly to `origin/main` without a PR. Only `release.bat publish` moves the website's `site` branch. Keep Nexus publication in the full release cycle and keep the approved candidate at `1.1.0.0`. Do not direct players to GitHub for updates. Carry forward issue #58.
 
 ## 2026-12-20 | 1.0.0.0 release handoff
 

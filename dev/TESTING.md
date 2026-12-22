@@ -35,10 +35,10 @@ Capture the starting state, the named action and its result for each case.
 ### Solo map and on-foot checks
 
 - [ ] VIEW-11. In both point modes select a point in View. Inspect Properties, Profile and a bake preview. Confirm edits, undo and redo are blocked. Enter Edit, change height, undo and redo. Return to View and verify no further mutation.
-- [ ] SELECT-11. Select several points. Right-drag to pan without clearing. Right-click empty ground to cancel placement, then again to clear. Check point menus still win and Elements stays open on a row menu. Verify the properties text fits.
+- [ ] SELECT-11. Select several points. Right-drag to pan without clearing. Right-click empty ground to cancel placement, then again to clear. Check point menus still win and Elements stays open on a row menu. Verify the properties text fits. Reuse a Display colour on two elements and distinguish them by code.
 - [ ] PAD-11. In S&D points draw a 20 m square. Place a centre point and change its height. Confirm a diamond, four boundary circles and 400 m² in map and world. Switch to hull and back. Draw a notch, check the outline survives Max edge and confirm the bake preview warns about filling the notch. Cancel.
 - [ ] ROAD-11. Draw a loop with unequal bend radii on the closing leg. Compare fitted limits with the displayed limits, step down once and check the seam. On an open road try To road just outside a sharp corner and beyond the end. Only the corner should snap.
-- [ ] RADIAL-11. On foot hold R, choose a destination and split a leg. Open Road tools, change width and bend, try To ground and undo. Check cancellation leaves the road unchanged.
+- [ ] RADIAL-11. On foot hold R, choose a destination and split a leg. Open Road tools, change width and bend, use To ground on one point and undo. Compare Level on Road tools, then undo the whole-element change. Check cancellation leaves the road unchanged.
 - [ ] LABEL-11. Crowd labels by a bend, then approach and stand still. Equal priorities should stay steady. Select a hidden point and check its yellow crosshair and ID through scenery. Check name and cut or fill text stay together.
 - [ ] BAKE-11. Preview an entire road then select two ends on an open road and preview only the section. Check limits, free colours and cancel without planting. Check a full colour list cannot overwrite stakes silently.
 - [ ] SITE-11. On a disposable solo layout check a level yard, a banked road and a junction. Compare Profile and overlay grades. Change a height, refresh Quantities and Unfinished, undo and refresh again. Check the original cut and fill return.
@@ -51,7 +51,7 @@ Capture the starting state, the named action and its result for each case.
 - [ ] MAN-GRADE-11. Bake a selected road section to a free colour. Check game Hold Grade follows the copy and source edits warn in the same session. Compare a whole road and a notched pad. Check undo and save persistence.
 - [ ] MAN-SYNC-11. On two PCs share a banked curve on existing Game stakes. Check the guest sees MATCH, revision and read-only geometry. Edit bank only and compare the old and new revisions. Reopen the new file, try a wrong site and differing stakes, close the snapshot and compare private settings. Capture paired F8 reports.
 - [ ] MAN-COOP-11. Set colour owners, check allowed and refused edits on both PCs, reconnect and check ownership and stakes. Confirm a guest without S&D can grade the baked road. Verify machine switching and Inspector stay unavailable to host and guest.
-- [ ] MAN-TRACK-11. In a solo dozer check both shoulders just inside and outside one third of road width. Test a brief coverage gap, manual override and pause. Verify no commands on pause or automatic rearm on resume. Check Ctrl+T, game Hold Grade, dismount and focus loss.
+- [ ] MAN-TRACK-11. In a solo dozer test both shoulders just inside and outside the larger of the blade allowance and one third of local road width. Compare a narrow road with a wide one. Test a brief coverage gap, manual override and pause. Verify no commands on pause or automatic rearm on resume. Check Ctrl+T, game Hold Grade, dismount and focus loss.
 - [ ] MAN-SWITCH-11. Follow dev/LOADER_UPDATES.md on two parked machines. Check Alt+V, both cycle keys, Alt+Home, camera and native controls. Switching must disarm tracking. Test blocked contexts, a held controller button and history reset on reload.
 - [ ] MAN-INSPECT-11. Use the Machine Inspector cases in dev/TESTING.md. Check Alt+I, two distinct F8 poses, manual controls, export, attachment changes and exit. Verify observation leaves calibration untouched.
 - [ ] MAN-BUCKET-11. Check a fixed bucket and stock excavator against CAL-FIXED-1 and EXC-RETURN-1 in dev/POST_RELEASE_1.0.md. Test low tip, recovery at 22 cm, manual recovery beyond 30 cm and no unintended boom input. Compare Hard and Soft.
@@ -436,7 +436,7 @@ Use a copy of a save with a road bend and the packaged 0.9.3.1 build.
 
 ### Screenshot evidence reviewed December 16
 
-- PK93-1 and S8. [Bank entry](../docs/images/bank_entry.png) shows Red 5 at 12.75% with a 12.8% map label. [The map](../docs/images/bank_limit.png) and [the slip](../docs/images/bank_world_30.jpg) agree at 30%, with CROSS up N and a 90 cm rise at 6 m width. Still verify the Yellow half-step, limit enforcement, runoff and persistence after restart.
+- PK93-1 and S8. [Bank entry](https://github.com/SRP1612/dirttown-survey-design/blob/v1.0.0.1/docs/images/bank_entry.png) shows Red 5 at 12.75% with a 12.8% map label. [The map](https://github.com/SRP1612/dirttown-survey-design/blob/v1.0.0.1/docs/images/bank_limit.png) and [the slip](https://github.com/SRP1612/dirttown-survey-design/blob/v1.0.0.1/docs/images/bank_world_30.jpg) agree at 30%, with CROSS up N and a 90 cm rise at 6 m width. Still verify the Yellow half-step, limit enforcement, runoff and persistence after restart.
 - PK93-2. [Grade settings](../docs/images/grade_transition.png) shows 30 m and 6 m with the radius tooltip. Hold and grid comparisons on the straight and bend remain unverified.
 
 ## Release 0.9.2 check
@@ -1613,7 +1613,7 @@ From [REVIEW_W6.md](archive/REVIEW_W6.md) and [RELEASE_VERIFY_6.6D.md](archive/R
       (its `_locks.txt` is written) and make a loop road. Then join the host on that map as a guest: no colour shows
       LOCKED on the guest's map until the guest locks one, and after 10 s and a host save the guest's own
       `<save>_locks.txt` and `<save>_loops.txt` are unchanged (time and size).
-- [x] RF-4a. [Default key card](../docs/images/key_card.png) (e133de1). PICKING lists Mouse4 for select and radial, Shift+Mouse4 for cycle and Mouse5 for clear. OTHER lists Ctrl+G for group owners.
+- [x] RF-4a. [Default key card](https://github.com/SRP1612/dirttown-survey-design/blob/v1.0.0.1/docs/images/key_card.png) (e133de1). PICKING lists Mouse4 for select and radial, Shift+Mouse4 for cycle and Mouse5 for clear. OTHER lists Ctrl+G for group owners.
 - [ ] RF-4. Rebind one of those actions in `survey_design.ini`, press Num. and verify the changed key and full card fit on screen at 1080p.
 
 ## Wave 7: design manager (branch `w7/design-manager`; built + rig-tested)

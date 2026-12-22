@@ -218,6 +218,18 @@ class Publication(unittest.TestCase):
         nexus.cmd_upload(cfg, version, "test", True, live_base="1.0.0.0")
         upload.assert_not_called()
 
+    def test_ini_only_defaults_stay_with_player(self):
+        settings = ["debug limit mb: (new) → 64", "debug sample hz: (new) → 5", "debug bookmark: (new) → Alt+End"]
+        with patch.object(packet, "tasks", return_value=(["MAP-1 — Inspect map"], [], [])):
+            packet.prompts(PATCH, CFG, "fixture", settings, "playtest", None)
+        folder = PATCH.folder / "testing"
+        manual = (folder / "manual-tests.md").read_text("utf-8")
+        short = (folder / "short/START.md").read_text("utf-8")
+        for setting in settings[:2]:
+            self.assertIn(setting, manual)
+            self.assertNotIn(setting, short)
+        self.assertIn(settings[2], short)
+
     def test_github_only_packet(self):
         with patch.object(gate, "read", return_value=LOG):
             packet.publishing(PATCH, CFG)
