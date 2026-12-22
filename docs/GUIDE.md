@@ -481,7 +481,13 @@ See the [settings reference](#settings-reference) for defaults, ranges and the I
 - Open [工程量](#volumes-ctrlb) (Quantities) and choose **刷新工程量** to measure cut and fill. **未达标区域** highlights ground outside the **允许偏差** (tolerance).
 - Check the [survey slip](#survey-slip) for position, heading, design height and local cut or fill. **展开点位信息** shows more detail about the selected point or bend.
 
-在地图中打开 **Settings > Units & HUD > Language (pilot)**，选择 **zh-CN**。按 **Ctrl+Shift+Home** 在完整、精简和仅显示小地图之间切换。部分界面仍显示英语。欢迎[校对简体中文](https://srp1612.github.io/dirttown-survey-design/zh-CN-review.html)，也可以直接在看到邀请的地方回复。
+在地图中打开 **Settings > Units & HUD > Language (pilot)**，选择 **zh-CN**。
+
+- 在 **设置 > 道路与曲线** 中，**默认平曲线半径** 控制新弯道的转弯半径，**竖曲线半径** 控制坡顶和坡底的平缓程度。选择道路上的点，打开[纵断面](#road-profile)即可查看坡度变化。
+- 在 **跟踪与铲斗限位** 中，**强制动** 会更早介入，**柔和制动** 适合精细修整。**偏离设计面警告阈值** 只影响警告出现的时机。
+- 输入数值时，请以输入框旁的单位为准。使用英制时，长度用 ft，速度用 mph。提示中的范围仍以 m 或 km/h 表示。
+
+按 **Ctrl+Shift+Home** 在完整、精简和仅显示小地图之间切换。部分界面仍显示英语。欢迎[校对简体中文](https://srp1612.github.io/dirttown-survey-design/zh-CN-review.html)，也可以直接在看到邀请的地方回复。
 
 The pilot covers part of the interface. Other menus and world labels still use English. Missing translations and unsupported characters fall back to English.
 
@@ -750,6 +756,8 @@ against the side of a road, or to end a branch road on another road's edge.
 - Plain **Num4** (move here) does nothing while Ctrl is held.
 
 ### Road profile
+
+In zh-CN, choose **纵断面**. **标高** shows elevation and **里程** measures distance along the road. **已锁定** means the selected point is locked. **仅主机可修改** means only the host can edit it.
 
 Select a road and choose **Profile**. Switch to **Edit** before dragging a marker. Brown shows original ground, grey current ground and blue the proposed road. Drag a point vertically to change height. Ramp marks flag later edits. Distance follows curves when enabled, otherwise straight links. A loop ends at point 1. Junctions may extend beyond the first or last point.
 

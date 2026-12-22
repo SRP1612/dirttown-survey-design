@@ -17,7 +17,7 @@ tr:target{background:#ffe49a}td[lang=en]{color:#485954}tr:hover{background:#fff4
 <p>这是简体中文初稿。无需安装游戏或模组，改一个词也有帮助。点击下方表格中的编号即可获取该条译文的链接。</p>
 <p lang="en">One suggestion is enough. No game or mod required. These are draft translations.
 Select a row ID to link directly to a phrase.</p>
-<h2>从这四个例子开始 · Four examples</h2>
+<h2>从这五个例子开始 · Five examples</h2>
 <ul>
 <li><a href="#SlipCut">需挖</a> / <a href="#SlipFill">需填</a> · 地面比设计标高高 1 m 时，显示“需挖 1.00 m”。低 1 m 时，显示“需填 1.00 m”。能一眼看懂要挖还是要填吗？<br>
 Ground above design needs cutting. Ground below design needs filling. Is the direction obvious?</li>
@@ -27,6 +27,8 @@ Cut 12 m³ and fill 8 m³ leaves 4 m³ spare. Reverse the amounts and you are 4 
 What would you call a level or sloped pad for a loading area?</li>
 <li><a href="#DestExtend">续接</a> · 选择已有道路，从端点继续画。这个词是否清楚？<br>
 Does this tell you that drawing continues from the end of an existing road?</li>
+<li><a href="#SettingRadius">默认平曲线半径</a>影响道路转弯的急缓，<a href="#SettingGradeRadius">竖曲线半径</a>影响坡顶和坡底的平缓程度。这两个名称容易区分吗？<br>
+One radius controls how sharply the road turns. The other smooths crests and dips. Can you tell which setting does which?</li>
 </ul>
 <h2>复制后回复 · Copy and reply</h2>
 <p>本页不会保存或提交内容。请先复制建议，再到看到邀请的地方回复，或登录 GitHub 在
@@ -43,6 +45,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <a href="#group-Slip">测量读数 · Survey slip</a>
 <a href="#group-Layer">图层与可见性 · Layers and visibility</a>
 <a href="#group-Qty">工程量与挖填方 · Quantities and cut/fill</a>
+<a href="#group-Setting">设置 · Settings</a>
+<a href="#group-Profile">道路纵断面 · Road profile</a>
 <a href="#group-Map">地图 · Map</a>
 <a href="#group-Source">设计来源 · Design source</a>
 <a href="#group-History">撤销与重做 · Undo and redo</a>
@@ -252,6 +256,81 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="QtyMoved"><td><a href="#QtyMoved">QtyMoved</a></td><td>移动距离</td><td lang="en">MOVED</td></tr>
 <tr id="QtySlope"><td><a href="#QtySlope">QtySlope</a></td><td>边坡</td><td lang="en">SLOPE</td></tr>
 <tr id="QtyDesign"><td><a href="#QtyDesign">QtyDesign</a></td><td>设计面</td><td lang="en">DESIGN</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Setting">设置 · Settings</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="SettingHalfWidth"><td><a href="#SettingHalfWidth">SettingHalfWidth</a></td><td>整平半宽</td><td lang="en">Grading half-width</td></tr>
+<tr id="SettingHalfWidthTip"><td><a href="#SettingHalfWidthTip">SettingHalfWidthTip</a></td><td>计算挖填方时，道路中心线两侧各有多宽的范围计入路面（0.5 至 50 m）。</td><td lang="en">Distance either side of road centreline counted as on-road for cut / fill grading (0.5..50 m).</td></tr>
+<tr id="SettingRoadCurves"><td><a href="#SettingRoadCurves">SettingRoadCurves</a></td><td>道路曲线</td><td lang="en">Road curves</td></tr>
+<tr id="SettingRoadCurvesTip"><td><a href="#SettingRoadCurvesTip">SettingRoadCurvesTip</a></td><td>为有 3 根及以上标桩的道路显示圆曲线和曲线上的圆环。</td><td lang="en">Show circular curve alignments and rings on 3+ stick roads (on / off).</td></tr>
+<tr id="SettingRadius"><td><a href="#SettingRadius">SettingRadius</a></td><td>默认平曲线半径</td><td lang="en">Default curve radius</td></tr>
+<tr id="SettingRadiusTip"><td><a href="#SettingRadiusTip">SettingRadiusTip</a></td><td>新建道路弯道的初始半径（2 至 1000 m）。</td><td lang="en">Starting radius for new road bends (2..1000 m).</td></tr>
+<tr id="SettingSpacing"><td><a href="#SettingSpacing">SettingSpacing</a></td><td>曲线桩间距</td><td lang="en">Curve stick spacing</td></tr>
+<tr id="SettingSpacingTip"><td><a href="#SettingSpacingTip">SettingSpacingTip</a></td><td>曲线上相邻编号圆环之间的距离（1 至 100 m）。</td><td lang="en">Spacing between numbered curve rings (1..100 m).</td></tr>
+<tr id="SettingTracking"><td><a href="#SettingTracking">SettingTracking</a></td><td>S&amp;D 跟踪</td><td lang="en">S&amp;D tracking</td></tr>
+<tr id="SettingTrackingTip"><td><a href="#SettingTrackingTip">SettingTrackingTip</a></td><td>允许 S&amp;D 独立控制铲刀。选择一条 S&amp;D 道路，再使用 Tracking 启动跟踪。游戏自带的 Hold Grade 功能与此相互独立。</td><td lang="en">Allow independent S&amp;D blade control. Select an S&amp;D road and use Tracking to start. Game Hold Grade stays separate.</td></tr>
+<tr id="SettingLimiter"><td><a href="#SettingLimiter">SettingLimiter</a></td><td>铲斗限位</td><td lang="en">Bucket limiter</td></tr>
+<tr id="SettingLimiterTip"><td><a href="#SettingLimiterTip">SettingLimiterTip</a></td><td>强制动较早介入，适合大量开挖。柔和制动允许铲斗多移动一段距离，便于精细修整。请使用原版挖掘铲斗或受支持的固定式铲斗启用 S&amp;D 跟踪。</td><td lang="en">Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Arm S&amp;D tracking with the stock digging bucket or a supported fixed bucket.</td></tr>
+<tr id="SettingOffPlane"><td><a href="#SettingOffPlane">SettingOffPlane</a></td><td>偏离设计面警告阈值</td><td lang="en">Off-plane tolerance</td></tr>
+<tr id="SettingOffPlaneTip"><td><a href="#SettingOffPlaneTip">SettingOffPlaneTip</a></td><td>设置触发 OFF PLANE 警告的偏差值（0.02 至 2.0 m，默认 0.15 m）。此设置不会改变铲斗制动行为。</td><td lang="en">Warning threshold for OFF PLANE (0.02..2.0 m, default 0.15). This does not change bucket braking.</td></tr>
+<tr id="SettingBank"><td><a href="#SettingBank">SettingBank</a></td><td>默认超高角（度）</td><td lang="en">Default bank (deg)</td></tr>
+<tr id="SettingBankTip"><td><a href="#SettingBankTip">SettingBankTip</a></td><td>停用设计速度时采用的弯道超高角。请输入 0 至 45 度。</td><td lang="en">Bank angle with design speed off. Enter 0 to 45 degrees.</td></tr>
+<tr id="SettingMaxBank"><td><a href="#SettingMaxBank">SettingMaxBank</a></td><td>自动超高角上限（度）</td><td lang="en">Max auto bank (deg)</td></tr>
+<tr id="SettingMaxBankTip"><td><a href="#SettingMaxBankTip">SettingMaxBankTip</a></td><td>根据设计速度自动计算超高角时采用的上限。请输入 0 至 45 度。</td><td lang="en">Maximum bank from design speed. Enter 0 to 45 degrees.</td></tr>
+<tr id="SettingSpeed"><td><a href="#SettingSpeed">SettingSpeed</a></td><td>设计速度</td><td lang="en">Design speed</td></tr>
+<tr id="SettingSpeedTip"><td><a href="#SettingSpeedTip">SettingSpeedTip</a></td><td>用于自动计算弯道超高的目标速度。设为 0 可关闭自动计算，最高为 200 km/h。</td><td lang="en">Target speed for automatic bend banking (0 = off, up to 200 km/h).</td></tr>
+<tr id="SettingGradeRadius"><td><a href="#SettingGradeRadius">SettingGradeRadius</a></td><td>竖曲线半径</td><td lang="en">Grade radius</td></tr>
+<tr id="SettingGradeRadiusTip"><td><a href="#SettingGradeRadiusTip">SettingGradeRadiusTip</a></td><td>S&amp;D 设计面的近似竖曲线半径。数值越大，坡顶和坡底的过渡越平缓。范围为 0 至 200 m，设为 0 可关闭平滑处理。</td><td lang="en">Approximate vertical radius for S&amp;D surfaces. Larger values soften crests and dips. 0 to 200 m, 0 disables smoothing.</td></tr>
+<tr id="SettingGradeLength"><td><a href="#SettingGradeLength">SettingGradeLength</a></td><td>竖曲线长度上限</td><td lang="en">Max grade length</td></tr>
+<tr id="SettingGradeLengthTip"><td><a href="#SettingGradeLengthTip">SettingGradeLengthTip</a></td><td>竖向过渡段的最大总长度。相邻路段较短时会自动缩短。范围为 0 至 30 m，设为 0 可关闭平滑处理。</td><td lang="en">Maximum total transition length. Short segments reduce it automatically. 0 to 30 m, 0 disables smoothing.</td></tr>
+<tr id="SettingSmoothBank"><td><a href="#SettingSmoothBank">SettingSmoothBank</a></td><td>平滑过渡至超高</td><td lang="en">Smooth bank entry</td></tr>
+<tr id="SettingSmoothBankTip"><td><a href="#SettingSmoothBankTip">SettingSmoothBankTip</a></td><td>开启后，路面从横向水平逐渐过渡到弯道超高。关闭后，一进入弯道就直接采用超高角。</td><td lang="en">Automatically ramp flat road smoothly into banked curves (on) or start bank abruptly at the curve (off).</td></tr>
+<tr id="SettingRunoff"><td><a href="#SettingRunoff">SettingRunoff</a></td><td>超高过渡段长度</td><td lang="en">Bank runoff</td></tr>
+<tr id="SettingRunoffTip"><td><a href="#SettingRunoffTip">SettingRunoffTip</a></td><td>从横向水平过渡到完整超高所需的最短距离。设为 0 时根据超高角和路宽自动计算，最大为 500 m。</td><td lang="en">Minimum transition length from level to full bank (0 = auto from bank &amp; width, up to 500 m).</td></tr>
+<tr id="SettingTangent"><td><a href="#SettingTangent">SettingTangent</a></td><td>直线段过渡占比</td><td lang="en">Runoff on tangent</td></tr>
+<tr id="SettingTangentTip"><td><a href="#SettingTangentTip">SettingTangentTip</a></td><td>超高过渡段中位于弯道起点（PC）之前或终点（PT）之后直线路段上的比例（0 至 1）。</td><td lang="en">Share of bank runoff placed on the straight before PC / after PT (0..1).</td></tr>
+<tr id="SettingCut"><td><a href="#SettingCut">SettingCut</a></td><td>挖方边坡坡比</td><td lang="en">Cut slope</td></tr>
+<tr id="SettingCutTip"><td><a href="#SettingCutTip">SettingCutTip</a></td><td>挖方边坡从设计边缘向上延伸至地面。输入水平距离与高差之比（0 至 20），设为 0 可关闭。</td><td lang="en">Side slope up to ground in cut (0 = off, 0..20).</td></tr>
+<tr id="SettingFill"><td><a href="#SettingFill">SettingFill</a></td><td>填方边坡坡比</td><td lang="en">Fill slope</td></tr>
+<tr id="SettingFillTip"><td><a href="#SettingFillTip">SettingFillTip</a></td><td>填方边坡从设计边缘向下延伸至地面。输入水平距离与高差之比（0 至 20），设为 0 可关闭。</td><td lang="en">Side slope down to ground in fill (0 = off, 0..20).</td></tr>
+<tr id="SettingReach"><td><a href="#SettingReach">SettingReach</a></td><td>边坡延伸距离</td><td lang="en">Slope reach</td></tr>
+<tr id="SettingReachTip"><td><a href="#SettingReachTip">SettingReachTip</a></td><td>边坡从设计边缘向外延伸的最大水平距离（0 至 100 m）。</td><td lang="en">Maximum horizontal distance side slopes extend past edges (0..100 m).</td></tr>
+<tr id="SettingPadEdge"><td><a href="#SettingPadEdge">SettingPadEdge</a></td><td>场坪最大边长</td><td lang="en">Pad max edge</td></tr>
+<tr id="SettingPadEdgeTip"><td><a href="#SettingPadEdgeTip">SettingPadEdgeTip</a></td><td>如果场坪三角形任一边的水平投影长度超过此值，就会剔除该三角形。可设为 2 至 1000 m，设为 0 可关闭。按绘制轮廓生成的场坪不受此项裁剪。</td><td lang="en">Drop pad triangles with any plan edge longer than this (0 = off, or 2..1000 m). A pad that follows its drawn outline is not trimmed.</td></tr>
+<tr id="SettingGradeOk"><td><a href="#SettingGradeOk">SettingGradeOk</a></td><td>绿色坡度上限</td><td lang="en">Grade OK limit</td></tr>
+<tr id="SettingGradeOkTip"><td><a href="#SettingGradeOkTip">SettingGradeOkTip</a></td><td>坡度不超过此值时显示绿色（0.5 至 100 %）。</td><td lang="en">Grades up to this % show green (0.5..100 %).</td></tr>
+<tr id="SettingGradeMax"><td><a href="#SettingGradeMax">SettingGradeMax</a></td><td>黄色坡度上限</td><td lang="en">Grade max limit</td></tr>
+<tr id="SettingGradeMaxTip"><td><a href="#SettingGradeMaxTip">SettingGradeMaxTip</a></td><td>超过绿色上限但不超过此值的坡度显示黄色，更陡时显示红色。范围为 0.5 至 100 %，不得低于绿色坡度上限。</td><td lang="en">Grades up to this % show amber; steeper show red (0.5..100 %, &gt;= Grade OK).</td></tr>
+<tr id="SettingVehicle"><td><a href="#SettingVehicle">SettingVehicle</a></td><td>设计车辆</td><td lang="en">Design vehicle</td></tr>
+<tr id="SettingVehicleTip"><td><a href="#SettingVehicleTip">SettingVehicleTip</a></td><td>选择用于检查车辆占地范围和最小转弯半径的预设车型。</td><td lang="en">Preset machine for footprint and minimum turning radius checks.</td></tr>
+<tr id="SettingTrackGroup"><td><a href="#SettingTrackGroup">SettingTrackGroup</a></td><td>跟踪与铲斗限位</td><td lang="en">Tracking &amp; Bucket Limiter</td></tr>
+<tr id="SettingRoadGroup"><td><a href="#SettingRoadGroup">SettingRoadGroup</a></td><td>道路与曲线</td><td lang="en">Roads &amp; Curves</td></tr>
+<tr id="SettingBankGroup"><td><a href="#SettingBankGroup">SettingBankGroup</a></td><td>弯道超高</td><td lang="en">Banking</td></tr>
+<tr id="SettingSlopeGroup"><td><a href="#SettingSlopeGroup">SettingSlopeGroup</a></td><td>边坡与场坪裁剪</td><td lang="en">Slopes &amp; Pad trimming</td></tr>
+<tr id="SettingGradeGroup"><td><a href="#SettingGradeGroup">SettingGradeGroup</a></td><td>坡度与车辆</td><td lang="en">Grades &amp; Vehicle</td></tr>
+<tr id="SettingExperimental"><td><a href="#SettingExperimental">SettingExperimental</a></td><td>[试验性功能]</td><td lang="en">[Experimental]</td></tr>
+<tr id="SettingHard"><td><a href="#SettingHard">SettingHard</a></td><td>强制动</td><td lang="en">hard</td></tr>
+<tr id="SettingSoft"><td><a href="#SettingSoft">SettingSoft</a></td><td>柔和制动</td><td lang="en">soft</td></tr>
+<tr id="SettingLimiterHint"><td><a href="#SettingLimiterHint">SettingLimiterHint</a></td><td>强制动和柔和制动都会在接近设计标高时对原版挖掘铲斗和受支持的固定式铲斗施加制动。只有固定式铲斗能自动跟随设计面。</td><td lang="en">Hard and Soft brake the stock digging bucket and supported fixed buckets near grade. Only fixed buckets can follow grade automatically.</td></tr>
+<tr id="SettingAutoHost"><td><a href="#SettingAutoHost">SettingAutoHost</a></td><td>当前正在跟随主机。请在 File 菜单中关闭 Auto sync，再修改自己的设置。</td><td lang="en">Following the host. Turn off File &gt; Auto sync to edit your own settings.</td></tr>
+<tr id="SettingHost"><td><a href="#SettingHost">SettingHost</a></td><td>当前正在查看主机快照。请选择 File &gt; Close snapshot 关闭快照，再修改自己的设置。</td><td lang="en">Host snapshot. Choose File &gt; Close snapshot to edit your own.</td></tr>
+<tr id="SettingShortcut"><td><a href="#SettingShortcut">SettingShortcut</a></td><td>{0}快捷键：{1}</td><td lang="en">{0} Shortcut: {1}</td></tr>
+<tr id="SettingFeet"><td><a href="#SettingFeet">SettingFeet</a></td><td>请用英尺输入。下列范围以米为单位。{0}</td><td lang="en">Enter values in feet. The limits below are in metres. {0}</td></tr>
+<tr id="SettingMph"><td><a href="#SettingMph">SettingMph</a></td><td>请用 mph 输入速度。下述上限以 km/h 为单位。{0}</td><td lang="en">Enter speed in mph. The limit below is in km/h. {0}</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Profile">道路纵断面 · Road profile</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="ProfileButton"><td><a href="#ProfileButton">ProfileButton</a></td><td>纵断面</td><td lang="en">Profile</td></tr>
+<tr id="ProfilePointsTip"><td><a href="#ProfilePointsTip">ProfilePointsTip</a></td><td>查看所选道路的纵断面并编辑设计点标高。</td><td lang="en">Show the selected road profile and edit point heights.</td></tr>
+<tr id="ProfileStakesTip"><td><a href="#ProfileStakesTip">ProfileStakesTip</a></td><td>查看所选道路的纵断面并编辑标桩标高。</td><td lang="en">Show the selected road profile and edit stick heights.</td></tr>
+<tr id="ProfileLegend"><td><a href="#ProfileLegend">ProfileLegend</a></td><td>道路纵断面   棕色：原始地面   灰色：当前地面   蓝色：设计面</td><td lang="en">ROAD PROFILE   brown: original   grey: current   blue: proposed</td></tr>
+<tr id="ProfileSelectPoint"><td><a href="#ProfileSelectPoint">ProfileSelectPoint</a></td><td>选择一个道路设计点即可查看道路纵断面。</td><td lang="en">Select a road point to see its profile.</td></tr>
+<tr id="ProfileSelectStake"><td><a href="#ProfileSelectStake">ProfileSelectStake</a></td><td>选择一根道路标桩即可查看道路纵断面。</td><td lang="en">Select a road stick to see its profile.</td></tr>
+<tr id="ProfileEdited"><td><a href="#ProfileEdited">ProfileEdited</a></td><td>{0}（历史记录，之后已修改）</td><td lang="en">{0} (history: edited since)</td></tr>
+<tr id="ProfileAxis"><td><a href="#ProfileAxis">ProfileAxis</a></td><td>标高 {0} 至 {1}   |   里程 0 至 {2}</td><td lang="en">{0} to {1} elevation   |   0 to {2} chainage</td></tr>
+<tr id="ProfileSelected"><td><a href="#ProfileSelected">ProfileSelected</a></td><td>所选点标高：{0}（{1}）</td><td lang="en">Selected: {0} ({1})</td></tr>
+<tr id="ProfileDrag"><td><a href="#ProfileDrag">ProfileDrag</a></td><td>上下拖动标记</td><td lang="en">drag marker vertically</td></tr>
+<tr id="ProfileHost"><td><a href="#ProfileHost">ProfileHost</a></td><td>仅主机可修改</td><td lang="en">host only</td></tr>
+<tr id="ProfileEdit"><td><a href="#ProfileEdit">ProfileEdit</a></td><td>切换到编辑模式可修改标高</td><td lang="en">Edit to change height</td></tr>
+<tr id="ProfileLocked"><td><a href="#ProfileLocked">ProfileLocked</a></td><td>已锁定</td><td lang="en">locked</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Map">地图 · Map</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="MapSettings"><td><a href="#MapSettings">MapSettings</a></td><td>设置</td><td lang="en">Settings</td></tr>

@@ -3580,6 +3580,25 @@ static void TestSettingsSnapshot() {
     r.Frame(3, &text);
     CHECK(text.find(l10n::Resolve(l10n::MapLanguage, nullptr).text) != std::string::npos);
     CHECK(choose("readout units","metric"));
+    CHECK(PressIn(r,panel,"Units & HUD"));
+    CHECK(PressIn(r,panel,"Tracking & Bucket Limiter"));
+    r.in.settings.excavatorLimiter="hard";
+    r.Frame(3);
+    CHECK(choose("excavator limiter","soft"));
+    CHECK(PressIn(r,panel,"Tracking & Bucket Limiter"));
+    CHECK(PressIn(r,panel,"Units & HUD"));
+    r.Frame(3);
+    CHECK(PressIn(r,panel,"Units & HUD"));
+    r.in.isMultiplayer = true; r.in.syncPlayer = 1; r.in.followingHost = true;
+    CHECK(PressIn(r,panel,"Roads & Curves"));
+    text.clear(); r.Frame(2, &text);
+    CHECK(text.find("Close snapshot") != text.npos);
+    r.in.autoSync = true;
+    text.clear(); r.Frame(2, &text);
+    CHECK(text.find("Auto sync") != text.npos && text.find("Close snapshot") == text.npos);
+    CHECK(PressIn(r,panel,"Roads & Curves"));
+    CHECK(PressIn(r,panel,"Units & HUD"));
+    r.Frame(3);
     CHECK(choose("language","en"));
     l10n::language = 0;
 }
@@ -3682,7 +3701,20 @@ static void TestRampClickLocked() {
 }
 
 static void TestProfilePanel() {
+    using namespace l10n;
     Rig r; r.applySelect=true; r.st.profileOpen=true;
+    language = settings_spec::LanguageIndex("zh-CN");
+    std::string text;
+    r.Frame(2, &text);
+    CHECK(text.find(ProfileSelectStake.text[0]) != std::string::npos);
+    const char* path = "C:/Windows/Fonts/msyh.ttc";
+    if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES) {
+        ImGui::GetIO().Fonts->AddFontFromFileTTF(path, 16);
+        r.in.independent = true;
+        text.clear(); r.Frame(2, &text);
+        CHECK(text.find(ProfileSelectPoint.text[language]) != std::string::npos);
+        r.in.independent = false;
+    }
     auto road=profile::Build(r.d.f[0], {}, {}); r.in.profileRoad=&road; r.in.profileArea=0; r.in.profileFeature=0;
     r.Frame(3); r.Clear();
     ImVec2 a=r.st.profileChartMin, b=r.st.profileChartMax;
@@ -3702,6 +3734,17 @@ static void TestProfilePanel() {
     CHECK(r.Count(MapEvent::SetHeight)==1);
     for (auto& e:r.log) if (e.kind==MapEvent::SetHeight) { CHECK(e.refs.size()==1 && (e.refs[0]==mapview::StickRef{0,2})); CHECK(Near(e.y,11.1)); }
     r.in.locked=1; r.Frame(2); r.Clear(); r.Drag(0,marker(1),ImVec2(marker(1).x,marker(1).y-20)); CHECK(r.Count(MapEvent::SetHeight)==0);
+    text.clear(); r.Frame(1, &text);
+    CHECK(text.find(Resolve(ProfileLocked, nullptr).text) != std::string::npos);
+    r.in.locked=0; r.in.isMultiplayer=true; r.in.syncPlayer=2;
+    readout::standard=true;
+    text.clear(); r.Frame(2, &text);
+    CHECK(text.find(Resolve(ProfileHost, nullptr).text) != std::string::npos);
+    CHECK(text.find("36.09 ft") != std::string::npos);
+    readout::standard=false;
+    language=0;
+    text.clear(); r.Frame(2, &text);
+    CHECK(text.find("Selected: 11.00 m (host only)") != std::string::npos);
 }
 
 // ---- Wave 5: a loop road (loop.h) on the map: the card goes round past its ends, New Road refuses to continue it,
@@ -4252,8 +4295,8 @@ static void TestLocalizedLayers() {
             CHECK(Format(LayerVehicleTip, nullptr, {t(presets[i])}).font == face);
         }
         CHECK(Format(LayerGradesTip, nullptr, {"4.5", "11"}).text == t(LayerGradesTip, {"4.5", "11"}));
-        const auto* mini = mapview::UnitsCaption(*settings_spec::FindSpec("minimap lines"));
-        CHECK(mini && t(mini->label) == t(MapMinimap));
+        const auto mini = mapview::SettingCaption(*settings_spec::FindSpec("minimap lines"));
+        CHECK(t(mini.label) == t(MapMinimap));
     }
     CHECK(OpenColourMenu(r, 0) && PressIn(r, Popup(), "Hide on the map##dmM"));
     CHECK(r.st.mapHide.Has(0) && !r.in.worldHide.Has(0));
@@ -4300,15 +4343,41 @@ static void TestLocalizedMapControls() {
         CHECK(mapview::ProjectWarning("Other status").text == "Other status");
         CHECK(mapview::SettingChoice("volume units", "auto", true).text == t(MapAuto, {"yd3"}));
         CHECK(mapview::SettingChoice("volume units", "auto").text == t(MapAutomatic));
-        const auto* step = mapview::UnitsCaption(*settings_spec::FindSpec("edit step"));
-        CHECK(step && t(mapview::UnitsHelp(*step)) == t(MapStepFeetTip));
+        const auto& step = *settings_spec::FindSpec("edit step");
+        CHECK(mapview::SettingHelp(step, mapview::SettingCaption(step), "").text == t(MapStepFeetTip));
         language = 0;
         CHECK(mapview::SettingChoice("volume units", "auto").text == "auto");
         language = settings_spec::LanguageIndex("zh-CN");
         CHECK(mapview::SettingChoice("hud corner", "bottom right").text == t(MapBottomRight));
-        int captions = 0;
-        for (const auto& spec : settings_spec::kSettings) if (mapview::UnitsCaption(spec)) ++captions;
-        CHECK(captions == 7);
+        for (const auto* group : settings_spec::kGroups)
+            CHECK(Resolve(mapview::SettingGroup(group), nullptr).font == face);
+        for (const auto& spec : settings_spec::kSettings) {
+            if (!strcmp(spec.name, "road width m")) continue;  // separate width editor
+            const auto caption = mapview::SettingCaption(spec);
+            CHECK(Resolve(caption.label, nullptr).font == face);
+            CHECK(Resolve(caption.tip, nullptr).font == face);
+            CHECK(!strcmp(caption.label.text[0], spec.label) && !strcmp(caption.tip.text[0], spec.help));
+        }
+        auto help = [](const char* name, const char* key = "") {
+            const auto& spec = *settings_spec::FindSpec(name);
+            return mapview::SettingHelp(spec, mapview::SettingCaption(spec), key).text;
+        };
+        CHECK(help("curve radius") == t(SettingFeet, {t(SettingRadiusTip)}));
+        CHECK(help("design speed kmh") == t(SettingMph, {t(SettingSpeedTip)}));
+        CHECK(help("bank angle deg") == t(SettingBankTip));
+        CHECK(help("blades follow curves", "F11") == t(SettingShortcut, {t(SettingTrackingTip), "F11"}));
+        CHECK(help("blades follow curves") == t(SettingShortcut, {t(SettingTrackingTip), t(SlipUnbound)}));
+        CHECK(help("blades follow curves", "\xef\xbf\xbf").starts_with(SettingTrackingTip.text[0]));
+        CHECK(mapview::SettingChoice("design vehicle", "haul truck").text == t(LayerHaul));
+        CHECK(mapview::SettingChoice("design vehicle", "prototype").text == "prototype");
+        readout::standard = false;
+        CHECK(help("curve radius") == t(SettingRadiusTip));
+        CHECK(help("design speed kmh") == t(SettingSpeedTip));
+        auto changed = *settings_spec::FindSpec("cut slope");
+        changed.help = "Updated slope help";
+        CHECK(mapview::SettingHelp(changed, mapview::SettingCaption(changed), "").text == changed.help);
+        CHECK(mapview::ProfileStretchLabel("Leg {1} 5%", true).text == t(ProfileEdited, {"Leg {1} 5%"}));
+        CHECK(mapview::ProfileStretchLabel("Leg {1} 5%", false).text == "Leg {1} 5%");
         { paper::Font f(face, paper::kSmall);
           for (auto msg : {SourceStakes, SourceFile, SourcePoints}) CHECK(ImGui::CalcTextSize(msg.text[language]).x <= 115); }
         ImGui::Render();

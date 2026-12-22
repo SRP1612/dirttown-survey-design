@@ -513,3 +513,76 @@ LayerHideWorld = { source = "Hide in the world", text = "在场景中隐藏" }
 # Settings switches
 MapOn = { source = "On", text = "开启" }
 MapOff = { source = "Off", text = "关闭" }
+
+# Map settings and road profile
+SettingHalfWidth = { source = "Grading half-width", text = "整平半宽" }
+SettingHalfWidthTip = { source = "Distance either side of road centreline counted as on-road for cut / fill grading (0.5..50 m).", text = "计算挖填方时，道路中心线两侧各有多宽的范围计入路面（0.5 至 50 m）。" }
+SettingRoadCurves = { source = "Road curves", text = "道路曲线" }
+SettingRoadCurvesTip = { source = "Show circular curve alignments and rings on 3+ stick roads (on / off).", text = "为有 3 根及以上标桩的道路显示圆曲线和曲线上的圆环。" }
+SettingRadius = { source = "Default curve radius", text = "默认平曲线半径" }
+SettingRadiusTip = { source = "Starting radius for new road bends (2..1000 m).", text = "新建道路弯道的初始半径（2 至 1000 m）。" }
+SettingSpacing = { source = "Curve stick spacing", text = "曲线桩间距" }
+SettingSpacingTip = { source = "Spacing between numbered curve rings (1..100 m).", text = "曲线上相邻编号圆环之间的距离（1 至 100 m）。" }
+SettingTracking = { source = "S&D tracking", text = "S&D 跟踪" }
+SettingTrackingTip = { source = "Allow independent S&D blade control. Select an S&D road and use Tracking to start. Game Hold Grade stays separate.", text = "允许 S&D 独立控制铲刀。选择一条 S&D 道路，再使用 Tracking 启动跟踪。游戏自带的 Hold Grade 功能与此相互独立。" }
+SettingLimiter = { source = "Bucket limiter", text = "铲斗限位" }
+SettingLimiterTip = { source = "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", text = "强制动较早介入，适合大量开挖。柔和制动允许铲斗多移动一段距离，便于精细修整。请使用原版挖掘铲斗或受支持的固定式铲斗启用 S&D 跟踪。" }
+SettingOffPlane = { source = "Off-plane tolerance", text = "偏离设计面警告阈值" }
+SettingOffPlaneTip = { source = "Warning threshold for OFF PLANE (0.02..2.0 m, default 0.15). This does not change bucket braking.", text = "设置触发 OFF PLANE 警告的偏差值（0.02 至 2.0 m，默认 0.15 m）。此设置不会改变铲斗制动行为。" }
+SettingBank = { source = "Default bank (deg)", text = "默认超高角（度）" }
+SettingBankTip = { source = "Bank angle with design speed off. Enter 0 to 45 degrees.", text = "停用设计速度时采用的弯道超高角。请输入 0 至 45 度。" }
+SettingMaxBank = { source = "Max auto bank (deg)", text = "自动超高角上限（度）" }
+SettingMaxBankTip = { source = "Maximum bank from design speed. Enter 0 to 45 degrees.", text = "根据设计速度自动计算超高角时采用的上限。请输入 0 至 45 度。" }
+SettingSpeed = { source = "Design speed", text = "设计速度" }
+SettingSpeedTip = { source = "Target speed for automatic bend banking (0 = off, up to 200 km/h).", text = "用于自动计算弯道超高的目标速度。设为 0 可关闭自动计算，最高为 200 km/h。" }
+SettingGradeRadius = { source = "Grade radius", text = "竖曲线半径" }
+SettingGradeRadiusTip = { source = "Approximate vertical radius for S&D surfaces. Larger values soften crests and dips. 0 to 200 m, 0 disables smoothing.", text = "S&D 设计面的近似竖曲线半径。数值越大，坡顶和坡底的过渡越平缓。范围为 0 至 200 m，设为 0 可关闭平滑处理。" }
+SettingGradeLength = { source = "Max grade length", text = "竖曲线长度上限" }
+SettingGradeLengthTip = { source = "Maximum total transition length. Short segments reduce it automatically. 0 to 30 m, 0 disables smoothing.", text = "竖向过渡段的最大总长度。相邻路段较短时会自动缩短。范围为 0 至 30 m，设为 0 可关闭平滑处理。" }
+SettingSmoothBank = { source = "Smooth bank entry", text = "平滑过渡至超高" }
+SettingSmoothBankTip = { source = "Automatically ramp flat road smoothly into banked curves (on) or start bank abruptly at the curve (off).", text = "开启后，路面从横向水平逐渐过渡到弯道超高。关闭后，一进入弯道就直接采用超高角。" }
+SettingRunoff = { source = "Bank runoff", text = "超高过渡段长度" }
+SettingRunoffTip = { source = "Minimum transition length from level to full bank (0 = auto from bank & width, up to 500 m).", text = "从横向水平过渡到完整超高所需的最短距离。设为 0 时根据超高角和路宽自动计算，最大为 500 m。" }
+SettingTangent = { source = "Runoff on tangent", text = "直线段过渡占比" }
+SettingTangentTip = { source = "Share of bank runoff placed on the straight before PC / after PT (0..1).", text = "超高过渡段中位于弯道起点（PC）之前或终点（PT）之后直线路段上的比例（0 至 1）。" }
+SettingCut = { source = "Cut slope", text = "挖方边坡坡比" }
+SettingCutTip = { source = "Side slope up to ground in cut (0 = off, 0..20).", text = "挖方边坡从设计边缘向上延伸至地面。输入水平距离与高差之比（0 至 20），设为 0 可关闭。" }
+SettingFill = { source = "Fill slope", text = "填方边坡坡比" }
+SettingFillTip = { source = "Side slope down to ground in fill (0 = off, 0..20).", text = "填方边坡从设计边缘向下延伸至地面。输入水平距离与高差之比（0 至 20），设为 0 可关闭。" }
+SettingReach = { source = "Slope reach", text = "边坡延伸距离" }
+SettingReachTip = { source = "Maximum horizontal distance side slopes extend past edges (0..100 m).", text = "边坡从设计边缘向外延伸的最大水平距离（0 至 100 m）。" }
+SettingPadEdge = { source = "Pad max edge", text = "场坪最大边长" }
+SettingPadEdgeTip = { source = "Drop pad triangles with any plan edge longer than this (0 = off, or 2..1000 m). A pad that follows its drawn outline is not trimmed.", text = "如果场坪三角形任一边的水平投影长度超过此值，就会剔除该三角形。可设为 2 至 1000 m，设为 0 可关闭。按绘制轮廓生成的场坪不受此项裁剪。" }
+SettingGradeOk = { source = "Grade OK limit", text = "绿色坡度上限" }
+SettingGradeOkTip = { source = "Grades up to this % show green (0.5..100 %).", text = "坡度不超过此值时显示绿色（0.5 至 100 %）。" }
+SettingGradeMax = { source = "Grade max limit", text = "黄色坡度上限" }
+SettingGradeMaxTip = { source = "Grades up to this % show amber; steeper show red (0.5..100 %, >= Grade OK).", text = "超过绿色上限但不超过此值的坡度显示黄色，更陡时显示红色。范围为 0.5 至 100 %，不得低于绿色坡度上限。" }
+SettingVehicle = { source = "Design vehicle", text = "设计车辆" }
+SettingVehicleTip = { source = "Preset machine for footprint and minimum turning radius checks.", text = "选择用于检查车辆占地范围和最小转弯半径的预设车型。" }
+SettingTrackGroup = { source = "Tracking & Bucket Limiter", text = "跟踪与铲斗限位" }
+SettingRoadGroup = { source = "Roads & Curves", text = "道路与曲线" }
+SettingBankGroup = { source = "Banking", text = "弯道超高" }
+SettingSlopeGroup = { source = "Slopes & Pad trimming", text = "边坡与场坪裁剪" }
+SettingGradeGroup = { source = "Grades & Vehicle", text = "坡度与车辆" }
+SettingExperimental = { source = "[Experimental]", text = "[试验性功能]" }
+SettingHard = { source = "hard", text = "强制动" }
+SettingSoft = { source = "soft", text = "柔和制动" }
+SettingLimiterHint = { source = "Hard and Soft brake the stock digging bucket and supported fixed buckets near grade. Only fixed buckets can follow grade automatically.", text = "强制动和柔和制动都会在接近设计标高时对原版挖掘铲斗和受支持的固定式铲斗施加制动。只有固定式铲斗能自动跟随设计面。" }
+SettingAutoHost = { source = "Following the host. Turn off File > Auto sync to edit your own settings.", text = "当前正在跟随主机。请在 File 菜单中关闭 Auto sync，再修改自己的设置。" }
+SettingHost = { source = "Host snapshot. Choose File > Close snapshot to edit your own.", text = "当前正在查看主机快照。请选择 File > Close snapshot 关闭快照，再修改自己的设置。" }
+SettingShortcut = { source = "{0} Shortcut: {1}", text = "{0}快捷键：{1}" }
+SettingFeet = { source = "Enter values in feet. The limits below are in metres. {0}", text = "请用英尺输入。下列范围以米为单位。{0}" }
+SettingMph = { source = "Enter speed in mph. The limit below is in km/h. {0}", text = "请用 mph 输入速度。下述上限以 km/h 为单位。{0}" }
+ProfileButton = { source = "Profile", text = "纵断面" }
+ProfilePointsTip = { source = "Show the selected road profile and edit point heights.", text = "查看所选道路的纵断面并编辑设计点标高。" }
+ProfileStakesTip = { source = "Show the selected road profile and edit stick heights.", text = "查看所选道路的纵断面并编辑标桩标高。" }
+ProfileLegend = { source = "ROAD PROFILE   brown: original   grey: current   blue: proposed", text = "道路纵断面   棕色：原始地面   灰色：当前地面   蓝色：设计面" }
+ProfileSelectPoint = { source = "Select a road point to see its profile.", text = "选择一个道路设计点即可查看道路纵断面。" }
+ProfileSelectStake = { source = "Select a road stick to see its profile.", text = "选择一根道路标桩即可查看道路纵断面。" }
+ProfileEdited = { source = "{0} (history: edited since)", text = "{0}（历史记录，之后已修改）" }
+ProfileAxis = { source = "{0} to {1} elevation   |   0 to {2} chainage", text = "标高 {0} 至 {1}   |   里程 0 至 {2}" }
+ProfileSelected = { source = "Selected: {0} ({1})", text = "所选点标高：{0}（{1}）" }
+ProfileDrag = { source = "drag marker vertically", text = "上下拖动标记" }
+ProfileHost = { source = "host only", text = "仅主机可修改" }
+ProfileEdit = { source = "Edit to change height", text = "切换到编辑模式可修改标高" }
+ProfileLocked = { source = "locked", text = "已锁定" }

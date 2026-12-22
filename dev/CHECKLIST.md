@@ -262,7 +262,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Select a corner of a sloped pad and stand away from it. Compare the slip and More point info in en and zh-CN via Settings > Units & HUD. In 编辑 > 绘制 > 新建场坪 hover both shapes and cycle Height. Begin a rectangle, right-click to cancel and walk across cut and fill. Restore en via 设置 > 单位与 HUD > 语言（试行）.
 - **Expect** ELEV follows the ground while DESIGN stays at the selected point height. Coordinates, bearing, units and IDs match. HERE keeps the correct direction, colour and depth. The shape toggle and cancel work without planting. Missing glyphs use English. Restoring en preserves the design.
-- **UI and guide capture** Record game language and capture the setting, paired slip readings, drawing toolbar, draft footer and both shape tooltips at normal and narrow widths. Check for clipping, missing glyphs, punctuation starting a line and split angle or Enter instructions.
+- **UI and guide capture** Record game language and capture the setting, paired slip readings, drawing toolbar, draft footer and both shape tooltips at normal and narrow widths. Check all six settings headings, the tracking shortcut, bucket limiter choices and vehicle list. Check for clipping, missing glyphs, punctuation starting a line and split angle or Enter instructions.
 - **Actions and defaults** `Setting`, `language = en`
 
 ### Survey slip
@@ -280,7 +280,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Compare a known road length and cut total in metric and standard units. Set a fixed volume unit, switch readouts back, then restore.
 - **Expect** Auto converts quantities with the readout. A fixed volume unit stays fixed and geometry does not change.
-- **UI and guide capture** Capture the settings and matching length and volume suffixes on the map and slip. In zh-CN check the Edit step hint in feet and the HUD corner choices.
+- **UI and guide capture** Capture the settings and matching length and volume suffixes on the map and slip. In zh-CN check the Edit step hint in feet and the HUD corner choices. Compare both radius settings in 道路与曲线 and Design speed in 弯道超高. Check ft and mph entry hints against the metric limits.
 - **Actions and defaults** `Setting`, `readout units = metric`, `volume units = auto`
 
 ### World overlay and depth
@@ -1009,7 +1009,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On a surveyed site open Profile for a road with a crest. Lower the middle marker and inspect both neighbouring grades.
 - **Expect** The two grades and proposed line update. Original and current ground stay fixed. Undo restores the crest.
-- **UI and guide capture** Capture the marker and both grades with the blue design, brown original and grey current lines identifiable.
+- **UI and guide capture** Capture the marker and both grades with the blue design, brown original and grey current lines identifiable. In zh-CN compare 纵断面 in View and Edit with a locked point. Check the selected elevation, chainage, units and edited stretch label against en.
 - **Actions and defaults** `SetHeight`
 
 ### Ramp a marked stretch

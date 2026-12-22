@@ -12,6 +12,8 @@ GROUPS = {
     "Slip": "测量读数 · Survey slip",
     "Layer": "图层与可见性 · Layers and visibility",
     "Qty": "工程量与挖填方 · Quantities and cut/fill",
+    "Setting": "设置 · Settings",
+    "Profile": "道路纵断面 · Road profile",
     "Map": "地图 · Map",
     "Source": "设计来源 · Design source",
     "History": "撤销与重做 · Undo and redo",
@@ -70,7 +72,7 @@ tr:target{background:#ffe49a}td[lang=en]{color:#485954}tr:hover{background:#fff4
 <p>这是简体中文初稿。无需安装游戏或模组，改一个词也有帮助。点击下方表格中的编号即可获取该条译文的链接。</p>
 <p lang="en">One suggestion is enough. No game or mod required. These are draft translations.
 Select a row ID to link directly to a phrase.</p>
-<h2>从这四个例子开始 · Four examples</h2>
+<h2>从这五个例子开始 · Five examples</h2>
 <ul>
 <li><a href="#SlipCut">需挖</a> / <a href="#SlipFill">需填</a> · 地面比设计标高高 1 m 时，显示“需挖 1.00 m”。低 1 m 时，显示“需填 1.00 m”。能一眼看懂要挖还是要填吗？<br>
 Ground above design needs cutting. Ground below design needs filling. Is the direction obvious?</li>
@@ -80,6 +82,8 @@ Cut 12 m³ and fill 8 m³ leaves 4 m³ spare. Reverse the amounts and you are 4 
 What would you call a level or sloped pad for a loading area?</li>
 <li><a href="#DestExtend">续接</a> · 选择已有道路，从端点继续画。这个词是否清楚？<br>
 Does this tell you that drawing continues from the end of an existing road?</li>
+<li><a href="#SettingRadius">默认平曲线半径</a>影响道路转弯的急缓，<a href="#SettingGradeRadius">竖曲线半径</a>影响坡顶和坡底的平缓程度。这两个名称容易区分吗？<br>
+One radius controls how sharply the road turns. The other smooths crests and dips. Can you tell which setting does which?</li>
 </ul>
 <h2>复制后回复 · Copy and reply</h2>
 <p>本页不会保存或提交内容。请先复制建议，再到看到邀请的地方回复，或登录 GitHub 在
