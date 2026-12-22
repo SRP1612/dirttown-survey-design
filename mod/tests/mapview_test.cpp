@@ -1931,6 +1931,60 @@ static int PanelRed(Rig& r) {
     return n;
 }
 
+static void TestBakeRefusalNotice() {
+    struct Case { const char* name; const char* why; const char* hint; };
+    const Case captured[] = {
+        {"R02", "The bank changes too fast between road points #6 and #7 for stakes 1.64 ft apart. Lower Bank at point #7.",
+         " Try Pads > Bake roadway section from #1 to #5 (34 stakes)."},
+        {"R04", "Right edge samples #1 and #2 are 1.312 ft apart. Game stakes need at least 1.64 ft. Nearest road point #1.",
+         " Try Pads > Bake roadway section from #2 to #3 (4 stakes)."},
+        {"R03", "Right edge samples #22 and #23 are 1.287 ft apart. Game stakes need at least 1.64 ft. Nearest road point #6.",
+         " Try Pads > Bake roadway section from #1 to #4 (6 stakes)."},
+        {"R01", "This fit needs 262 stakes. One colour holds 256.",
+         " Try Pads > Bake roadway section from #1 to #64 (130 stakes)."},
+    };
+    for (const ImVec2 display : {ImVec2(2560,1440),ImVec2(800,600),ImVec2(480,360)}) {
+        Rig r;
+        ImGui::GetIO().DisplaySize = display;
+        r.st.full = true;
+        for (const auto& c : captured) {
+            const std::string detail = std::string("Bake ") + c.name + ": " + c.why + c.hint;
+            const std::string notice = mapview::BakeNotice(c.name,detail,c.hint,160);
+            CHECK(notice.size() < 160 && notice.find(c.hint) != std::string::npos);
+            CHECK(detail.size() < 160 ? notice == detail : notice.ends_with("See map banner."));
+            const std::string hostNotice = mapview::BakeNotice(c.name,detail,c.hint,96);
+            CHECK(hostNotice.size() < 96 && hostNotice.ends_with("See map banner."));
+            CHECK(hostNotice.find(c.hint) != std::string::npos);
+            r.st.bakeError = std::string(c.name) + "  " + c.why + c.hint;
+            r.in.notice = notice.c_str();
+            r.Frame(2);
+            const auto rect = r.st.noticeRect;
+            CHECK(r.st.noticeDrawn && rect.x >= r.st.canvasMin.x && rect.z <= r.st.canvasMax.x);
+            CHECK(rect.y >= r.st.canvasMin.y && rect.w <= r.st.canvasMax.y);
+            ImGui::NewFrame();
+            {
+                paper::Font font(paper::fBold,paper::kSmall);
+                for (float width : {80.f, 160.f, 400.f, 652.f}) {
+                    std::string wrapped = mapview::NoticeText(detail.c_str(),width);
+                    CHECK(wrapped.find('\n') != std::string::npos || ImGui::CalcTextSize(detail.c_str()).x <= width);
+                    std::replace(wrapped.begin(),wrapped.end(),'\n',' ');
+                    CHECK(wrapped == detail);
+                }
+            }
+            ImGui::EndFrame();
+        }
+        r.in.notice = "Export completed.";
+        r.Frame(2);
+        const float oneLineHeight = r.st.noticeRect.w - r.st.noticeRect.y;
+        const std::string exportName(150,'W');
+        r.in.notice = exportName.c_str();
+        r.Frame(2);
+        CHECK(r.st.noticeRect.w - r.st.noticeRect.y > oneLineHeight);
+    }
+    CHECK(mapview::BakeNotice(std::string(200,'X'),std::string(200,'X'),{},160) ==
+          "Bake refused. See the map banner.");
+}
+
 static void TestDirectBake() {
     Rig r; r.st.edit = true;
     independent::Project project;
@@ -5280,6 +5334,7 @@ static const Case kCases[] = {
     CASE(TestMultiplayerPads),
     CASE(TestAutoDivide),
     CASE(TestDirectBake),
+    CASE(TestBakeRefusalNotice),
     CASE(TestQuantitiesCoverage),
     CASE(TestTwoPadEntrances),
     CASE(TestForkEditor),

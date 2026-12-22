@@ -1808,6 +1808,21 @@ inline std::string WrappedText(const char* text, float width) {
     }
     return result;
 }
+inline std::string NoticeText(const char* text, float width) {
+    std::string result;
+    for (const auto& line : wordwrap::BreakLines(text, width, [](const std::string& s) { return ImGui::CalcTextSize(s.c_str()).x; })) {
+        if (!result.empty()) result += '\n';
+        result += line;
+    }
+    return result;
+}
+inline std::string BakeNotice(const std::string& name, const std::string& detail,
+                              const std::string& hint, size_t capacity) {
+    if (detail.size() < capacity) return detail;
+    const std::string brief = "Bake " + name + " refused." + hint + " See map banner.";
+    if (brief.size() < capacity) return brief;
+    return "Bake refused. See the map banner.";
+}
 inline void PanelNote(const char* text, float width, ImU32 colour = paper::kMuted) {
     paper::Font font(paper::fLabel,paper::kSmall);
     ImGui::PushStyleColor(ImGuiCol_Text,colour);
@@ -8380,7 +8395,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const float padX = std::floor(14 * k), padY = std::floor(8 * k);
             const float maxBoxW = std::max(160 * k, std::min(size.x - 32 * k, 680 * k));
             const float maxTextW = std::max(80 * k, maxBoxW - 2 * padX);
-            const ImVec2 ts = ImGui::CalcTextSize(in.notice, nullptr, false, maxTextW);
+            const std::string notice = NoticeText(in.notice, maxTextW);
+            // Fall back to ImGui wrapping for a token wider than the entire card.
+            ImVec2 ts = ImGui::CalcTextSize(notice.c_str());
+            const float wrap = ts.x > std::ceil(maxTextW) ? maxTextW : 0;
+            if (wrap) ts = ImGui::CalcTextSize(notice.c_str(), nullptr, false, wrap);
             const float boxW = std::min(maxBoxW, ts.x + 2 * padX);
             const float boxH = ts.y + 2 * padY;
             const float bx = std::floor(a.x + (size.x - boxW) * 0.5f);
@@ -8390,7 +8409,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             wdl->AddRectFilled(ImVec2(bx + 3 * k, by + 3 * k), ImVec2(bx + boxW + 3 * k, by + boxH + 3 * k), IM_COL32(0, 0, 0, 48));
             wdl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + boxW, by + boxH), IM_COL32(252, 244, 212, 248));
             wdl->AddRect(ImVec2(bx, by), ImVec2(bx + boxW, by + boxH), kInk, 0, 0, Px(2));
-            wdl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(bx + padX, by + padY), kInk, in.notice, nullptr, maxTextW);
+            wdl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(bx + padX, by + padY),
+                         kInk, notice.c_str(), nullptr, wrap);
             st.noticeDrawn = true;
             noticeBottom = by + boxH + 8 * k;
         }

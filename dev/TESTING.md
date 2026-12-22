@@ -16,6 +16,40 @@ Per-save files: bend radii, banks, loops, ramps, colour locks and group owners l
 `mod_configs\survey_design\site_data\<site>\<save>_*.txt` (`~unsaved_*` for a new game before its first save;
 up to 0.8.0 they were in `mods\survey_design\sites\`).
 
+## Offline Workshop vehicle suite
+
+Run from the checkout root with Python 3.11+ and Visual Studio C++ installed.
+Each command builds the probe against the current shared S&D headers. No game
+launch, mod installation, subscription or DLL rebuild is involved.
+
+| Command | Purpose |
+|---|---|
+| `python -I dev/vehicle_suite.py` | Scan the local Workshop and compare it with the accepted baseline. |
+| `python -I dev/vehicle_suite.py --accept` | After review, rescan and save the current files and expected results as the baseline. |
+| `python -I dev/vehicle_suite.py --replay` | Exercise the accepted files without reading the live Workshop. Append a full baseline ID for an older run. |
+| `python -I dev/test_vehicle_suite.py` | Run regression tests using disposable definitions, independent of Steam. |
+
+With multiple accounts, select one using `--workshop "path\to\workshop-mods"`
+and keep a separate `--store` directory per collection. The default is
+`%LOCALAPPDATA%\DirtTown-Testing\vehicle-suite`. Keep this folder private.
+It holds copies of the referenced mod manifests, definitions and step scripts
+as text, plus approved results and reports. Scripts are never executed.
+
+Open `report.md` for the latest scan or `replay.md` for a frozen run. Each has
+a JSON companion. The first scan inventories the collection. Once accepted,
+the suite compares the new reader on frozen files with the original results,
+then compares frozen and current files using the same reader. It flags both
+lost and newly detected capabilities, including reviewed attachment matches.
+A version or file change alone is informational. Changed results, unresolved
+IDs and failed scans return nonzero. Check the exit status because a failed
+collection can leave the last successful report in place.
+
+The suite treats installed format-2 Workshop item packs as loaded together.
+It cannot confirm the actual loaded set, working edge, tool mount or lever
+response. Guidance is also the fallback for non-grading items. Use the
+[field cases](CHECKLIST.md#add-a-modded-vehicle-to-contour-tracking) for
+in-game verification. The suite never writes a calibration profile.
+
 ## Machine Inspector
 
 Run `.\mod\tests\run_tests.bat machine_inspector_test` and `.\mod\tests\run_tests.bat calibration_test`. The inspector test also accepts a local replay with `.\mod\tests\build\machine_inspector_test.exe <machine-name> <dump.zip>`. Use the exact name from the seated section. Optionally append a vehicle definition path (or `-` to skip it) and a player bindings path to exercise control discovery. Keep real dumps and reports out of Git.
@@ -1351,19 +1385,19 @@ text cut off, pad settings only in the ini.
 
 ## Wave 5: hitch log (branch `w5/hitch-log`; built + unit-tested)
 
-Frames slower than 100 ms write a `hitch` entry to the evidence journal: the frame time, the mod's own time in it
-(update and draw halves; map window, world drawing, first person, multiplayer panel, file work, F8 capture; map
-layers ground, design, contours, tint). Only with `playtest mode` = benchmark, record or guided. The review
-(`python -I dev/evidence.py`) lists them under Performance > "Spike frames" as mod / shared / game.
+In benchmark, record, guided and debug modes, a frame over 100 ms writes a `hitch` event.
+It records the scene, frame interval and measured S&D work. At most 600 hitches are
+recorded per session. A `hitch_limit` event marks the first omitted spike.
 
-- [ ] HL-1. With `playtest mode = benchmark`, play 5+ minutes with the map open part of the time, then close the
-      game. The newest `mod_configs\survey_design\evidence\*.jsonl` holds `"event":"hitch"` lines if any frame took
-      over 100 ms (none is fine if the game never hitched).
-- [ ] HL-2. Smoothness is unchanged with the log on (benchmark) vs off (`playtest mode` empty): no new stutter.
-- [ ] HL-3. `python -I dev/evidence.py --no-shots` prints "N spike frames (a mod, b shared, c game)"; the report's
-      "Spike frames" table names the largest part for each (e.g. `tint_ms`, `map_other_ms`).
-- [ ] HL-4. Blame the 0.2-0.8 s hitches: if they show as "game" (mod under a tenth of the frame), the mod is cleared;
-      if "mod", note the largest part and file it as the next perf fix.
+- [ ] HL-1. With `playtest mode = benchmark`, play for at least five minutes. Open and close the map.
+      In the latest `mod_configs\survey_design\evidence\*.jsonl`, check that each hitch has a scene,
+      including the first frame after a five-second window. A smooth run may have no hitches.
+- [ ] HL-2. Compare smoothness with logging on and off at the same location and settings.
+- [ ] HL-3. Run `python -I dev/evidence.py --no-shots`. Compare the S&D share counts with Performance >
+      Spike frames. Check the largest measured part and any warning about omitted spikes.
+- [ ] HL-4. Compare the same stationary view with recording on and off. Exclude startup, exit and F8
+      intervals. Report measured S&D time separately. The remaining time can include game work,
+      recording and other system activity. A low S&D share alone cannot identify the cause.
 - [ ] HL-5. Opening a save / F8 capture during a hitch: `io_ms` / `capture_ms` show the file work in that frame.
 - [ ] HL-6. A hitch during export or import scan shows the time under `hooks.io_ms`, and `spike_mod_ms` does not count it twice.
 

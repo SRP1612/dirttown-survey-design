@@ -242,10 +242,10 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`display.labels`](checklist/controls.toml) · [Detail modes (Ctrl+F2)](../docs/GUIDE.md#detail-modes-ctrlf2) · [label_place_test](../mod/tests/label_place_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
 
-- **Try** Set world detail to Everything. Walk toward a crowded bend until another point label appears beside an existing one. Stop well inside their visible range, then select the newcomer. Restore detail.
-- **Expect** Equal-priority labels settle without trading places or flickering. The selected point takes priority and keeps its crosshair and ID.
-- **UI and guide capture** Record the approach, several stationary seconds and the selection. Include both IDs and distinguish range changes from flicker at rest.
-- **Actions and defaults** `CycleWorldDetail`, `Select`, `world detail = Ctrl+F2`, `show in world = Ctrl+F3`
+- **Try** Set world detail to Everything. Walk toward a crowded bend until a second point label appears. Stop well inside range. At a road and pad with points snapped together, hide the pad in the world overlay, then reveal it. Move the camera slightly and select the pad point. Restore visibility, selection and detail.
+- **Expect** Equal-priority labels settle without swapping or flickering. Where both fit, the road ID keeps its place when the pad returns. Each cut or fill line stays with its ID. Selecting the pad gives its point priority and shows its crosshair and ID.
+- **UI and guide capture** Record the approach and several stationary seconds. Keep both IDs in view through the reveal, small camera movements and selection. Capture the road alone, both labels and the selected pad. Distinguish range changes from flicker.
+- **Actions and defaults** `CycleWorldDetail`, `World`, `Select`, `world detail = Ctrl+F2`, `show in world = Ctrl+F3`
 
 ### Survey slip
 

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <utility>
 #include <vector>
 #include "evidence.h"
 
@@ -31,11 +32,9 @@ struct Counters {
     // Layers (ground..tint) are inside `map`; `map`, `world`, `fp`, `mp` and `capture` are inside the draw half;
     // `io` (save/design file work) can fall in either half.
     double ground = 0, design = 0, contours = 0, tint = 0, world = 0, io = 0, capture = 0, map = 0, fp = 0, mp = 0;
-    Counters operator-(const Counters& b) const {
-        return {ground - b.ground, design - b.design, contours - b.contours, tint - b.tint, world - b.world,
-                io - b.io, capture - b.capture, map - b.map, fp - b.fp, mp - b.mp};
-    }
+    unsigned rebuilds = 0;
 };
+// Timers write to the current frame only. Its scene is known after the frame finishes.
 inline Counters costs;
 struct Timer {
     double& cost;
@@ -51,17 +50,20 @@ struct Timer {
 struct Window {
     std::vector<double> intervals;
     double elapsed = 0, update = 0, draw = 0, peak = 0;
-    unsigned spikes = 0, rebuilds = 0;
-    double spikeUpdate = 0, spikeDraw = 0, spikeIo = 0, spikeMod = 0, lastIo = 0;
+    unsigned spikes = 0;
+    Counters totals;
+    double spikeUpdate = 0, spikeDraw = 0, spikeIo = 0, spikeMod = 0;
     std::string scene;
-    void Add(double frame, double u, double d) {
+    void Add(double frame, double u, double d, const Counters& c) {
         intervals.push_back(frame);
         elapsed += frame;
         update += u; draw += d;
         peak = std::max(peak, frame);
-        const double frameIo = std::max(0.0, costs.io - lastIo);
-        lastIo = costs.io;
-        if (frame > 32) { ++spikes; spikeUpdate += u; spikeDraw += d; spikeIo += frameIo; spikeMod += u + d; }
+        totals.rebuilds += c.rebuilds;
+        totals.world += c.world; totals.ground += c.ground; totals.design += c.design;
+        totals.contours += c.contours; totals.tint += c.tint;
+        totals.io += c.io; totals.capture += c.capture;
+        if (frame > 32) { ++spikes; spikeUpdate += u; spikeDraw += d; spikeIo += c.io; spikeMod += u + d; }
     }
     evidence::Object Summary(const std::string& site, const std::string& save) const {
         auto t = intervals;
@@ -72,11 +74,11 @@ struct Window {
         const double n = double(std::max<size_t>(1, t.size()));
         evidence::Object o;
         o.Add("scene", scene).Add("site", site).Add("save", save).Add("recording", record)
-         .Add("frames", t.size()).Add("rebuilds", rebuilds).Add("spikes_32ms", spikes)
+         .Add("frames", t.size()).Add("rebuilds", totals.rebuilds).Add("spikes_32ms", spikes)
          .Add("frame_max_ms", peak).Add("update_ms", update/n).Add("draw_ms", draw/n)
-         .Add("world_ms", costs.world/n).Add("ground_ms", costs.ground/n).Add("design_ms", costs.design/n)
-         .Add("contours_ms", costs.contours/n).Add("tint_ms", costs.tint/n)
-         .Add("io_ms", costs.io/n).Add("capture_ms", costs.capture)
+         .Add("world_ms", totals.world/n).Add("ground_ms", totals.ground/n).Add("design_ms", totals.design/n)
+         .Add("contours_ms", totals.contours/n).Add("tint_ms", totals.tint/n)
+         .Add("io_ms", totals.io/n).Add("capture_ms", totals.capture)
          .Add("spike_update_ms", spikeUpdate).Add("spike_draw_ms", spikeDraw)
          .Add("spike_io_ms", spikeIo).Add("spike_mod_ms", spikeMod);
         if (elapsed > 0) o.Add("fps", 1000.0*n/elapsed);
@@ -86,28 +88,20 @@ struct Window {
 };
 inline Window window;
 
-// Spike attribution. Every frame costs one Counters subtraction and a compare; a record (and its one
-// string) is built only for a frame slower than kHitchMs. Event() queues it for the background writer,
+// Build a record only for a frame slower than kHitchMs. Event() queues it for the background writer,
 // so the frame thread never touches the disk. At most kHitchCap records per session; later ones are counted.
 inline constexpr double kHitchMs = 100;
 inline constexpr unsigned kHitchCap = 600;
 struct Hitches {
-    Counters last;                  // costs at the end of the previous frame
-    Counters frame;                 // this frame's share, valid after Check
     unsigned logged = 0, suppressed = 0;
     // frameMs = interval since the previous frame ended. True when this frame is a spike to write with Record().
     bool Check(double frameMs) {
-        frame = costs - last;
-        last = costs;
         if (!(frameMs > kHitchMs)) return false;
         if (logged >= kHitchCap) { ++suppressed; return false; }
         ++logged;
         return true;
     }
-    // Call after anything that may reset `costs` (a perf window closing), so the next delta starts clean.
-    void Sync() { last = costs; }
-    evidence::Object Record(double frameMs, double update, double draw, const std::string& scene) const {
-        const auto& c = frame;
+    evidence::Object Record(double frameMs, double update, double draw, const std::string& scene, const Counters& c) const {
         const double mod = update + draw;
         evidence::Object layers, hooks;
         layers.Add("ground_ms", c.ground).Add("design_ms", c.design).Add("contours_ms", c.contours).Add("tint_ms", c.tint);
@@ -121,5 +115,30 @@ struct Hitches {
     }
 };
 inline Hitches hitches;
+
+// Finish the old scene before attributing any part of the current frame. Snapshots and
+// perf records summarize completed intervals only, including at a five-second boundary.
+template<class Emit>
+inline void FinishFrame(const char* scene, double frame, double update, double draw,
+                        const std::string& site, const std::string& save, Emit emit) {
+    const auto sample = std::exchange(costs, Counters{});
+    if (frame <= 0) return;
+    if (window.scene != scene) {
+        if (window.intervals.size() >= 100) emit("perf", window.Summary(site, save));
+        window = {};
+        window.scene = scene;
+    }
+    if (hitches.Check(frame)) {
+        emit("hitch", hitches.Record(frame, update, draw, window.scene, sample));
+    } else if (frame > kHitchMs && hitches.suppressed == 1) {
+        // No further hitch records are written, so the last one cannot report the overflow.
+        emit("hitch_limit", evidence::Object{}.Add("limit", kHitchCap));
+    }
+    window.Add(frame, update, draw, sample);
+    if (window.elapsed >= 5000 || window.intervals.size() >= 8192) {
+        emit("perf", window.Summary(site, save));
+        window = {};
+    }
+}
 inline void Reset() { costs = {}; window = {}; hitches = {}; ramped = undone = false; }
 }

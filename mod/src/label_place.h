@@ -35,11 +35,19 @@ struct Item {
     int group = -1;     // items with the same group >= 0 are placed together
 };
 
-// a stable key from what a label marks: a kind, a world spot (to 1 cm in plan) and a line number
-inline uint64_t Key(int kind, double x, double z, int line = 0) {
+// Different features can snap to the same spot. Project IDs survive reordering.
+// Native chains belong to a colour, while legacy files only have a feature index.
+inline uint64_t FeatureKey(uint32_t elementId, int area, int chain, size_t index) {
+    if (elementId) return elementId;
+    if (area >= 0) return ((uint64_t(area) + 1) << 32) | uint32_t(chain);
+    return (1ull << 63) | index;
+}
+
+// Identify the label by its feature, kind, world spot (to 1 cm in plan) and line.
+inline uint64_t Key(int kind, double x, double z, int line = 0, uint64_t feature = 0) {
     auto q = [](double v) { return uint64_t(int64_t(v * 100 + (v >= 0 ? 0.5 : -0.5))); };
     uint64_t h = 1469598103934665603ull;
-    for (uint64_t v : {uint64_t(kind), q(x), q(z), uint64_t(line)}) { h ^= v; h *= 1099511628211ull; }
+    for (uint64_t v : {uint64_t(kind), q(x), q(z), uint64_t(line), feature}) { h ^= v; h *= 1099511628211ull; }
     return h;
 }
 

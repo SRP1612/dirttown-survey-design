@@ -56,6 +56,21 @@ int main() {
         b.pri = 0;
         True("selection still overrides placement history", p.Place({a,b})[1] == 0);
     }
+    {   // #66: two elements snapped together, with a selected neighbour
+        // moving one pixel either side of the margin for entering a slot.
+        Placer p;
+        Item road{At(0,0,100,34), 110, lblplace::Key(10,0,5,0,lblplace::FeatureKey(1,0,0,0))};
+        Item pad{road.box, 110, lblplace::Key(10,0,5,0,lblplace::FeatureKey(2,1,0,1))};
+        p.Place({road});
+        int changes = 0;
+        for (int frame = 0; frame < 60; ++frame) {
+            const float x = 100 + Placer::kEnter + (frame % 2 ? -1 : 1);
+            Item selected{At(x,0,100,34), 0, lblplace::Key(0,2,5)};
+            const auto s = p.Place({selected,road,pad});
+            if (s[0] != 0 || s[1] != 0 || !(s[2] < 0)) ++changes;
+        }
+        True("snapped road and pad keep separate slots through 60 frames of camera jitter", changes == 0);
+    }
     {   // priority wins over draw order: the selected stick, given last, keeps its spot
         Placer p;
         std::vector<Item> it = {{At(0, 0), 70, 1}, {At(0, 0), 40, 2}, {At(0, 0), 0, 3}};
@@ -101,6 +116,11 @@ int main() {
     }
     True("keys: the same spot, the same key", lblplace::Key(1, 3.001, 4) == lblplace::Key(1, 3.0, 4));
     True("keys: another line, another key", lblplace::Key(1, 3, 4, 0) != lblplace::Key(1, 3, 4, 1));
+    using lblplace::FeatureKey;
+    True("project identity survives a slot or order change", FeatureKey(1,0,0,0) == FeatureKey(1,3,0,2));
+    True("native chains in one colour are distinct", FeatureKey(0,0,0,0) != FeatureKey(0,0,1,1));
+    True("native colours are distinct", FeatureKey(0,0,0,0) != FeatureKey(0,1,0,0));
+    True("legacy file features are distinct", FeatureKey(0,-1,0,0) != FeatureKey(0,-1,0,1));
     printf(g_fail ? "%d FAILED\n" : "all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

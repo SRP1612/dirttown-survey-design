@@ -240,7 +240,7 @@ class ReviewTests(unittest.TestCase):
                 record(5, "hitch", frame_ms="bad"), self.undo]
         rows[-1] = dict(self.undo, seq=6)
         spikes = ev.hitches(rows)
-        self.assertEqual([h["blame"] for h in spikes], ["mod", "game", "shared"])
+        self.assertEqual([h["share"] for h in spikes], [250 / 300, 10 / 400, 60 / 200])
         self.assertEqual((spikes[0]["top"], spikes[0]["top_ms"]), ("tint_ms", 200))
         self.assertEqual(spikes[1]["top"], "map_other_ms")
         self.assertEqual(spikes[2]["parts"]["map_other_ms"], 39)
@@ -250,10 +250,25 @@ class ReviewTests(unittest.TestCase):
             for r in rows:
                 f.write(json.dumps(r) + "\n")
         out = self.run_cli()
-        self.assertIn("3 spike frames (1 mod, 1 shared, 1 game)", out)
+        self.assertIn("3 spike frames logged (S&D share >=50% on 1, 10% to <50% on 1, <10% on 1)", out)
         page = (self.out / "index.html").read_text("utf-8")
         self.assertIn("Spike frames (over 100 ms)", page)
         self.assertIn("tint_ms 200.0", page)
+        self.assertIn("83.3%", page)
+        self.assertIn("<th>S&amp;D share</th>", page)
+        self.assertNotIn("<th>Blame</th>", page)
+        self.assertNotIn("Recording limit reached", page)
+
+    def test_hitch_limit_and_legacy_scene(self):
+        rows = [record(1, "hitch", scene="", frame_ms=200, mod_ms=20),
+                record(2, "hitch", scene="world", frame_ms=200, mod_ms=100),
+                record(3, "hitch_limit", limit=2)]
+        spikes = ev.hitches(rows)
+        self.assertEqual(spikes[0]["scene"], "unknown")
+        self.assertIn(">=50% on 1, 10% to <50% on 1, <10% on 0", ev.spike_summary(rows, spikes))
+        self.journal.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        self.assertIn("Recording limit reached", self.run_cli())
+        self.assertIn("Later spikes omitted", (self.out / "index.html").read_text("utf-8"))
 
 
 if __name__ == "__main__":

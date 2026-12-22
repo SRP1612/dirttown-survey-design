@@ -316,12 +316,11 @@ METRICS = ("fps", "low_1_fps", "frame_max_ms", "spikes_32ms", "update_ms", "draw
 RATES = ("spikes_32ms", "rebuilds")
 
 
-HITCH_MOD, HITCH_GAME = .5, .1  # mod share of a spike frame: at least half = mod, under a tenth = game
 HITCH_PARTS = ("update_ms", "world_ms", "first_person_ms", "multiplayer_ms", "io_ms", "capture_ms")
 
 
 def hitches(rows):
-    """Spike frames (over 100 ms) the mod logged, with who to blame and the mod's largest part.
+    """Spike frames (over 100 ms) the mod logged, with its measured share and largest timed part.
 
     Parts: the layers, the map window's own work besides them (map_other_ms) and the hooks outside the map.
     update_ms and io_ms can overlap (file work in the update half)."""
@@ -337,12 +336,20 @@ def hitches(rows):
         if number(hooks.get("map_ms")):
             parts["map_other_ms"] = max(0.0, hooks["map_ms"] - sum(v for v in layers.values() if number(v)))
         share = mod / frame
-        blame = "mod" if share >= HITCH_MOD else "game" if share < HITCH_GAME else "shared"
         top = max(parts.items(), key=lambda kv: kv[1], default=("", 0))
-        out.append(dict(seq=r["seq"], time=r.get("timestamp", "?"), scene=r.get("scene", "?"), frame_ms=frame,
-                        mod_ms=mod, share=share, blame=blame, top=top[0] if top[1] > 0 else "",
+        out.append(dict(seq=r["seq"], time=r.get("timestamp", "?"), scene=r.get("scene") or "unknown", frame_ms=frame,
+                        mod_ms=mod, share=share, top=top[0] if top[1] > 0 else "",
                         top_ms=top[1], parts=parts, suppressed=r.get("suppressed", 0)))
     return out
+
+
+def spike_summary(rows, spikes):
+    high = sum(h["share"] >= .5 for h in spikes)
+    low = sum(h["share"] < .1 for h in spikes)
+    limited = any(r["event"] == "hitch_limit" for r in rows) or any(h["suppressed"] for h in spikes)
+    return (f"{len(spikes)} spike frames logged (S&D share >=50% on {high}, "
+            f"10% to <50% on {len(spikes) - high - low}, <10% on {low})"
+            + (". Recording limit reached. Later spikes omitted." if limited else ""))
 
 
 def summarize(data):
@@ -554,21 +561,17 @@ def render(out, session, dumps, groups, warnings, gallery, videos=None, video_sh
         page.append(html_table(("Window", "Scene", "Build", "Recording", "Timings"), windows))
     spikes = hitches(rows)
     page.append('<h3 id="spikes">Spike frames (over 100 ms)</h3>')
+    page.append(f"<p>{esc(spike_summary(rows, spikes))}</p>")
     if spikes:
-        blamed = Counter(h["blame"] for h in spikes)
-        page.append(f"<p>{len(spikes)} spike frames: {blamed['mod']} mod (the mod took at least half the frame), "
-                    f"{blamed['shared']} shared, {blamed['game']} game (the mod under a tenth). "
-                    "Parts are the mod's own cost within that frame.</p>")
-        if spikes[-1]["suppressed"]:
-            page.append(f'<p class="blocked">{spikes[-1]["suppressed"]} later spikes not logged (cap per session).</p>')
-        page.append(html_table(("Entry", "Time", "Scene", "Frame ms", "Mod ms", "Blame", "Largest part", "Parts"), [
+        page.append("<p>Share measures time in S&amp;D update and drawing. Other frame time can include "
+                    "the game, recording and system load. These timings alone cannot identify the cause.</p>")
+        page.append(html_table(("Entry", "Time", "Scene", "Frame ms", "Mod ms", "S&D share", "Largest part", "Parts"), [
             (f'<a href="#event-{h["seq"]}">#{h["seq"]}</a>', esc(h["time"]), esc(h["scene"]), f"{h['frame_ms']:.1f}",
-             f"{h['mod_ms']:.1f}", f'<b class="{"fail" if h["blame"] == "mod" else "pass" if h["blame"] == "game" else "blocked"}">'
-             f'{h["blame"]}</b>', esc(f"{h['top']} {h['top_ms']:.1f}" if h["top"] else "—"),
+             f"{h['mod_ms']:.1f}", f"{h['share']:.1%}", esc(f"{h['top']} {h['top_ms']:.1f}" if h["top"] else "—"),
              metrics({k: v for k, v in h["parts"].items() if v >= .05}))
             for h in spikes]))
     else:
-        page.append("<p>No spike frames logged. The log needs playtest mode benchmark, record or guided.</p>")
+        page.append("<p>Spike logging requires benchmark, record, guided or debug mode.</p>")
     if dumps:
         page.append("<p>F8 samples use game frame wall times. The 1% low uses the mean time of the slowest 1%. "
                     "Short samples can overlap and do not isolate the mod.</p>")
@@ -678,10 +681,9 @@ def main(argv=None):
         videos = videos or Path("E:/S&D/VideoDumps")
     counts = render(out, sid, selected, groups, warnings, gallery, videos, args.video_shift)
     spikes = hitches(groups.get(sid, []))
-    blamed = Counter(h["blame"] for h in spikes)
     print(f"{sid} | {len(selected)} dumps | {len(warnings)} warnings | " +
           " | ".join(f"{n} {status}" for status, n in counts.items()) +
-          f" | {len(spikes)} spike frames ({blamed['mod']} mod, {blamed['shared']} shared, {blamed['game']} game)")
+          f" | {spike_summary(groups.get(sid, []), spikes)}")
     print(out / "index.html")
 
 

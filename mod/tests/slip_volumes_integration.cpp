@@ -356,6 +356,37 @@ int main() {
         }
     }
     puts("PASS current pass grid and dialog at first, finished and previous grades");
+
+    // #66: reveal a pad whose point is snapped to a road point. The pad is
+    // drawn first, but the road's already visible ID should stay in place.
+    g_pass = {};
+    g_detail = kFull;
+    g_design.f = {{"Pad", true, {{0,20,0}}, 0}, {"Road", false, {{0,20,0}}, 1}};
+    g_design.f[0].elementId = 2;
+    g_design.f[1].elementId = 1;
+    g_postGround.assign(2, 0);
+    g_lblPlacer.Reset();
+    auto labelTop = [&](bool hidePad, size_t selected) {
+        g_worldHide.Set(0, hidePad);
+        ImGui::NewFrame();
+        auto* dl = ImGui::GetBackgroundDrawList();
+        DrawWorldScene(dl,view,g_site,selected,0);
+        // The name is above its point. Read the top of each colour's ink.
+        std::array<float,2> top{300,300};
+        for (const auto& v : dl->VtxBuffer)
+            for (int i = 0; i < 2; ++i)
+                if (v.col == mapview::ProjectColour(i)) top[i] = std::min(top[i], v.pos.y);
+        ImGui::Render();
+        return top;
+    };
+    const auto road = labelTop(true, SIZE_MAX);
+    REQUIRE(road[1] < 280);
+    const auto both = labelTop(false, SIZE_MAX);
+    REQUIRE(both[1] == road[1] && both[0] < both[1]);
+    REQUIRE(labelTop(false, SIZE_MAX) == both);
+    const auto pad = labelTop(false, 0);
+    REQUIRE(pad[0] == road[1] && pad[1] < pad[0]);
+    puts("PASS snapped world labels keep their slots on reveal and yield to selection");
     ImGui::DestroyContext();
     puts("Survey slip volumes and key card passed");
     return 0;

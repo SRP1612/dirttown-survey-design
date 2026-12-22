@@ -171,12 +171,15 @@ static void SayPending() {                                // the game thread: ea
     AcquireSRWLockExclusive(&g_lk); notes.swap(g_pending); ReleaseSRWLockExclusive(&g_lk);
     for (const std::string& n : notes) Say("%s", n.c_str());
 }
-static void Say(const char* fmt, ...) {
-    char t[160]; va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
-    ml->Toast(t);
-    ml->Log(MOD, "%s", t);
+static void KeepNotice(const char* t) {
     AcquireSRWLockExclusive(&g_lk); snprintf(g_hud.msg, sizeof g_hud.msg, "%s", t); g_hud.msgUntil = GetTickCount64() + 6000;
     ReleaseSRWLockExclusive(&g_lk);
+}
+static void Say(const char* fmt, ...) {
+    char t[sizeof g_hud.msg]; va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
+    ml->Toast(t);
+    ml->Log(MOD, "%s", t);
+    KeepNotice(t);
 }
 
 // `async save io` (default off, read once a second): the save-related file writes run on worker threads (save_io.h). The
@@ -1301,7 +1304,7 @@ static void RefreshGeometry() {
     BuildProjection();
     signature = current;
     ++g_geomRev;
-    if (evidence::Enabled()) session::window.rebuilds++;
+    if (evidence::Enabled()) session::costs.rebuilds++;
 }
 // the proposed height of feature f at (x, z): a curved road's banked surface, else the game's own (live sticks)
 static bool ProposedHeight(size_t f, double x, double z, double* y);
@@ -4251,7 +4254,7 @@ static bool SameBake(const mapview::MapEvent& a, const mapview::MapEvent& b) {
             return p.x==q.x && p.z==q.z && p.y==q.y;
         });
 }
-static bool BakeError(const std::string& name, const std::string& why);
+static bool BakeError(const std::string& name, const std::string& why, const std::string& hint = {});
 static bool DivideRoad(const bank::Surface& surface, double width, mapview::MapEvent& preview) {
     auto fail=[&](const std::string& why){return BakeError(preview.name,why);};
     if (surface.closed) return fail("Open the loop before subdividing.");
@@ -6684,6 +6687,7 @@ struct WorldLabel {
     double wx, wy, wz; ImVec2 anchor;
 };
 static std::vector<WorldLabel> g_lblQ; static bool g_lblOn = false; static int g_lblBase = 0, g_lblGroups = 0;
+static uint64_t g_lblFeature = 0;
 static lblplace::Placer g_lblPlacer;
 static int NewLabelGroup() { return g_lblGroups++; }
 static void DrawLabelBox(ImDrawList* dl, ImFont* font, float size, ImVec2 p, ImU32 col, const char* s, ImVec2 ts) {
@@ -6699,7 +6703,7 @@ static void LabelAt(ImDrawList* dl, ImVec2 p, double wx, double wy, double wz, I
     WorldLabel l;
     l.item.box = {p.x - 4, p.y - 2, p.x + ts.x + 4, p.y + ts.y + 2};
     l.item.pri = kind + g_lblBase;
-    l.item.key = lblplace::Key(kind, wx, wz, line);
+    l.item.key = lblplace::Key(kind, wx, wz, line, g_lblFeature);
     l.item.group = group;
     l.p = p; l.col = col; l.font = ImGui::GetFont(); l.size = ImGui::GetFontSize(); l.text = s;
     l.wx = wx; l.wy = wy; l.wz = wz; l.anchor = anchorPx;
@@ -6924,6 +6928,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
         if (g_worldHide.Has(ft.area)) continue;   // hidden from the map's legend
         if (!g_pass.finished && g_pass.Includes(fidx)) continue;
         g_lblBase = fidx == selF ? 0 : wlbl::kOtherColour;      // the selected colour's labels place first
+        g_lblFeature = lblplace::FeatureKey(ft.elementId, ft.area, ft.chain, fidx);
         const bool focus = g_detail == kFull || (g_detail == kFocus && fidx == selF);   // this colour gets all its text
         // focus: every other colour (all of them with nothing selected) is a faint line only - no names, rings,
         // curves, banks or pad triangles
@@ -7629,9 +7634,13 @@ static PlantManyResult PlantMany(const mapview::MapEvent& e) {
     Say("%s: %zu sticks planted%s%s (undo the whole %s: %s)", label.c_str(), planted, e.value.empty() ? "" : ", ", e.value == "insert" ? "inserted" : e.value.c_str(), e.road ? "road" : "pad", KeyOr("undo edit", "Undo").c_str());
     return PlantManyResult::Applied;
 }
-static bool BakeError(const std::string& name, const std::string& why) {
-    g_map.bakeError=name+"  "+why;
-    Say("Bake %s: %s",name.c_str(),why.c_str());
+static bool BakeError(const std::string& name, const std::string& why, const std::string& hint) {
+    g_map.bakeError=name+"  "+why+hint;
+    const std::string detail = "Bake " + name + ": " + why + hint;
+    // Loader 4.1.1 renders API toasts through its 96-byte HUD buffer.
+    ml->Toast(mapview::BakeNotice(name,detail,hint,96).c_str());
+    KeepNotice(mapview::BakeNotice(name,detail,hint,sizeof g_hud.msg).c_str());
+    ml->Log(MOD,"%s",detail.c_str());
     return false;
 }
 
@@ -7876,8 +7885,8 @@ static bool PrepareRoadPad(const stake::Feature& feature, size_t fi, const mapvi
         for (size_t i=span.first+1; i<=span.second; ++i) if (distance(i)<distance(nearPoint)) nearPoint=i;
         why+=" Nearest road point #"+std::to_string(nearPoint+1)+".";
     }
-    why+=stake_convert::SectionHint(feature,alignment,surface,settings.width,gap,span.first,span.second,existing);
-    return BakeError(copy.name,why);
+    const auto hint=stake_convert::SectionHint(feature,alignment,surface,settings.width,gap,span.first,span.second,existing);
+    return BakeError(copy.name,why,hint);
 }
 
 static bool PrepareProjectBake(const mapview::MapEvent& e, mapview::MapEvent& copy) {
@@ -9161,25 +9170,12 @@ static void CapturePlaytest() {
 }
 
 static void MeasureSession(double frame, double update, double draw) {
-    auto& w = session::window;
     char name[192];
     snprintf(name, sizeof name, "%s/%zu/%.2f/%d%d%d%d%d%d%d%d/%d/%d", g_mapOpen ? "map" : "world",
         g_hud.stakes, g_mapOpen ? g_map.ppm : 0., g_world, g_mapOpen && g_map.contours, g_mapOpen && g_map.proposed,
         g_mapOpen && g_map.tint, g_mapOpen && g_map.curves, g_mapOpen && g_map.grades, g_mapOpen && g_map.vehicle,
         g_mapOpen && g_map.cfContours, g_detail, g_mapOpen ? int(g_map.shade) : 0);
-    if (w.scene != name) {
-        if (!w.scene.empty()) {
-            if (w.intervals.size() >= 100) evidence::Event("perf", w.Summary(g_atSite, g_atSave));
-            w = {}; session::costs = {};
-        }
-        w.scene = name;
-    }
-    if (frame <= 0) return;
-    w.Add(frame, update, draw);
-    if (w.elapsed >= 5000 || w.intervals.size() >= 8192) {
-        evidence::Event("perf", w.Summary(g_atSite, g_atSave));
-        w = {}; session::costs = {};
-    }
+    session::FinishFrame(name, frame, update, draw, g_atSite, g_atSave, evidence::Event);
 }
 
 static fpselect::Hold g_fpHold;
@@ -9894,11 +9890,7 @@ static void OnFrame(uintptr_t site) {
     const double t2 = perf::Now();
     if (evidence::Enabled()) {
         const double frame = prev ? t2 - prev : 0;
-        // Spike frames: the mod's per-layer and per-hook share, queued (no disk I/O on this thread).
-        if (session::hitches.Check(frame))
-            evidence::Event("hitch", session::hitches.Record(frame, t1 - t0, t2 - t1, session::window.scene));
         MeasureSession(frame, t1 - t0, t2 - t1);
-        session::hitches.Sync();                                 // MeasureSession may have reset the cost counters
     }
     perf::Frame(t1 - t0, t2 - t1);
 }
