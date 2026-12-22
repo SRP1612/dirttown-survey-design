@@ -1,6 +1,6 @@
 ---
 name: survey-design-release
-description: "Plan, test, prepare and publish releases of the Survey and Design mod for Dirt Town. Use for release status, feature freeze, Skydive or fallback test prompts, bug hunts, retests, launch materials, GitHub and Nexus releases, or Discord updates for this mod."
+description: "Plan, test, prepare and publish releases of the Survey and Design mod for Dirt Town. Use for owner playtests, numbered private betas, volunteer distribution, release status, feature freeze, Skydive or fallback test prompts, bug hunts, retests, launch materials, GitHub and Nexus releases, or Discord updates for this mod."
 ---
 
 # Survey and Design releases
@@ -13,6 +13,17 @@ Keep an existing candidate through repeated preparations. Check for a published 
 before starting a new candidate or resuming an interrupted release.
 
 ## Choose the requested phase
+
+**Owner playtests and private betas.** Follow [Private volunteer betas](../../../dev/RELEASING.md#private-volunteer-betas).
+For a new snapshot, reconcile the intended threads and working files, then run
+`release.bat beta` with current notes. For a named beta, use `release.bat beta --verify B001`
+with the actual number and keep the archives unchanged. Use the test-build skill
+for authorized installs of the archived edition, normally Complete.
+The owner tests first. Keep the build local until the owner approves distributing
+that number. Use `beta --dropbox B001` only for that approved set. A changed
+package gets a new number and another owner test. Volunteers play freely.
+Use `beta --inbox` for private upload hints. Keep Discord posts, membership
+and public publication separate.
 
 **Release status.** Keep this read-only. Compare the working version and latest local
 tag with `dev/nexus.toml`, the release section in `dev/TESTING.md`, `dev/releases/V.toml`

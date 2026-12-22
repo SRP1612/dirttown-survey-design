@@ -1,0 +1,4 @@
+interface:
+  display_name: "Survey and Design Guide Evidence"
+  short_description: "Turn playtest evidence into illustrated guide drafts"
+  default_prompt: "Use $survey-design-guide-evidence to prepare guide notes from the captured checklist cases."

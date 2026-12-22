@@ -14,6 +14,44 @@ Prefer shared code in `mod/src` and setting definitions in `mod/mod.toml`. When 
 change touches host integration, check both runtime paths and test the affected
 behavior in each. Document any unavoidable host-specific differences.
 
+## Owner testing before volunteer access
+
+Use the [numbered beta workflow](dev/RELEASING.md#private-volunteer-betas) for
+the owner's playtests. Check work from current threads against the actual
+checkout before cutting a beta. When asked to install a named build, verify
+and install its archived Complete package by default. Preserve the previous
+installation and data. Never rebuild under an existing beta number.
+
+The owner tests first. Keep downloads local until the owner approves that
+number for volunteers. Share the same verified packages. A fix starts a new
+number and another owner test. Volunteers play freely. Discord posts, tester
+membership and public releases each require their own authorization.
+
+## Player documentation
+
+For a full documentation refresh, use the [documentation skill](.agents/skills/survey-design-documentation/SKILL.md).
+For each Nexus release, refresh the illustrated highlights from the changelog.
+When an update changes what players see, add or reopen affected views in the
+[running shot list](dev/SCREENSHOTS.md#running-shot-list). Leave steps with outdated images text-only.
+For a Terra map screenshot request, use the [capture loop](.agents/skills/survey-design-terra-capture/SKILL.md).
+
+## Tool checklist and guide captures
+
+For player-facing changes, check the [tool inventory](dev/CHECKLIST.md).
+Add or revise the affected [cases](dev/checklist/README.md) with an example,
+expected behavior, UI capture and guide destination. Review gestures and
+shared actions manually. Run `python -I dev/checklist.py --write` after
+catalog changes and `python -I dev/checklist.py` to check for drift.
+
+For an approved playtest, choose one [batch](dev/checklist/RUNS.md) per run
+unless the brief specifies cases. Use the [tracked sheet](dev/checklist/README.md#choose-cases-for-a-recording)
+for the verified edition and build. Pass its case IDs and UI targets in the
+brief. After evidence review or later guide edits, record the decisions and
+refresh private progress with `--progress` before handoff. Leave unobserved
+checks open. For guide notes from captures use `$survey-design-guide-evidence`
+([local skill](.agents/skills/survey-design-guide-evidence/SKILL.md)).
+Keep evidence and run results private and specific to the tested build.
+
 ## Release work
 
 Use **`$survey-design-release`** for this mod's release planning, status, feature freeze,
