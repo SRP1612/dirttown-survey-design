@@ -1,0 +1,274 @@
+[[case]]
+id = "survey.original"
+title = "Capture original ground"
+example = "Load a fresh test site with known bounds. Open Survey during capture and after it finishes. Reload with different spacing."
+expect = "The completed baseline survives reload with its original spacing. A settings change alone does not replace it."
+ui = "Pair progress with the finished coverage and date. Verify the bar leaves the readouts visible."
+guide = "Ground survey"
+events = ["AreaSurvey"]
+settings = ["area survey","survey spacing"]
+tests = ["mod/tests/eg_test.cpp"]
+
+[[case]]
+id = "survey.retake"
+title = "Stop a recapture"
+example = "With a completed disposable baseline, request a retake twice within four seconds. Stop during capture after the input guard expires."
+expect = "The first request alone leaves the original intact. Stopping the retake preserves the previous snapshot."
+ui = "Show the confirmation prompt, progress and restored baseline details."
+guide = "Ground survey"
+events = ["AreaSurvey"]
+settings = ["area survey"]
+tests = ["mod/tests/eg_test.cpp"]
+
+[[case]]
+id = "survey.radius"
+title = "Fallback survey area"
+example = "Use a fixture without map bounds or design. Decrease then increase the survey half-width to its limits."
+expect = "The fallback square stays within the 10 to 200 m half-width range. Restore the previous size."
+ui = "Show the radius feedback at both limits with units."
+guide = "Ground survey"
+events = []
+settings = ["radius up","radius down"]
+tests = []
+
+[[case]]
+id = "survey.quantities"
+title = "Refresh earthwork totals"
+example = "Measure a road on a hillside, change a slope and open Quantities. Refresh with a short reach, then restore and refresh."
+expect = "Stale totals are marked until refreshed. A slope cut short before contact is flagged separately from missing footprint readings."
+ui = "Show the stale indicator, refresh control and distinct coverage warnings without truncation."
+guide = "Volumes (Ctrl+B)"
+events = ["ToggleVolumes"]
+settings = ["volumes","cut slope","fill slope","slope reach m"]
+tests = ["mod/tests/volumes_test.cpp","mod/tests/slip_volumes_integration.cpp"]
+
+[[case]]
+id = "survey.remaining"
+title = "Check a grading pass"
+example = "On an unchanged design with original and current readings, expand volume details and increase tolerance. Restore it."
+expect = "Wider tolerance cannot reduce completion on identical samples. Missing readings do not count as finished area."
+ui = "Pair original and remaining quantities with completion, tolerance and missing readings."
+guide = "Remaining work and grade completion"
+events = ["ToggleVolumes"]
+settings = ["volumes"]
+tests = ["mod/tests/volumes_test.cpp","mod/tests/slip_volumes_integration.cpp"]
+
+[[case]]
+id = "survey.shading"
+title = "Cut and fill layers"
+example = "Cycle classic, smooth and bands. Change comparison ground, enable C/F lines and move the cursor from design across the slope to bare ground."
+expect = "The comparison changes the tint without changing measured totals. The footer stops showing design values outside the footprint and slopes."
+ui = "Capture the key, bold zero line and DESIGN versus SLOPE readouts."
+guide = "Volumes (Ctrl+B)"
+events = []
+settings = []
+tests = ["mod/tests/cutfill_test.cpp","mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "machine.choose"
+title = "Switch seats"
+example = "Player only, parked in solo play with Grade Sticks stowed. Open Alt+V and cancel. Select another machine, cycle both ways through wraparound and return with Alt+Home. Reload and try Alt+Home again."
+expect = "Cancel keeps the current seat. The list skips the current and unavailable machines. Each press switches once, releases tracking and records the last seat until reload."
+ui = "Show the last seat in gold, the available rows and the new seat with tracking off."
+guide = "Switch machines in solo play"
+events = []
+settings = ["cycle machine forward","cycle machine backward","return to machine","choose machine"]
+tests = ["mod/tests/contour_control_test.cpp"]
+
+[[case]]
+id = "machine.inspect"
+title = "Inspect and sample a tool"
+example = "Player only, solo with tracking off. Open Alt+I in a parked dozer. Choose Observe, press F8 at rest, wait for the count, move one control by hand and take a second F8 more than five seconds later. Review with Alt+I and export before changing seats."
+expect = "The count advances once per new dump. The two exported poses stay distinct from the live cutting edge. Calibration stays unchanged. A fresh inspection in the next seat starts empty."
+ui = "Show Observe, both counts and reviewed travel beside the live edge. Compare declared limits separately."
+guide = "Machine Inspector"
+events = []
+settings = ["machine inspector"]
+tests = ["mod/tests/machine_inspector_test.cpp","mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "machine.calibrate"
+title = "Review a detachable tool"
+example = "Park in solo play with tracking and Hold Grade off. Open calibration, check the mount and retake one supported axis position. Stop at Review without saving."
+expect = "Only the requested sample is replaced. A missing attachment prompts a mount check. No new profile is saved."
+ui = "Pair the axis prompt with the review range and direction. Keep the active attachment visible."
+guide = "Calibrate a vehicle or attachment"
+events = []
+settings = ["calibrate vehicle"]
+tests = ["mod/tests/calibration_test.cpp"]
+
+[[case]]
+id = "machine.tracking"
+title = "Arm and release tracking"
+example = "In a solo dozer on a selected S&D road with curves and tracking enabled, verify Game Hold off. Arm while stopped, then override manually."
+expect = "The slip identifies the correct target and mode. Manual blade input releases control and it stays off until rearmed."
+ui = "Show road ID, ON and GAME HOLD OFF together, then OFF after override."
+guide = "S&D Contour Tracking (`Ctrl+T`)"
+events = ["ToggleFollowCurves"]
+settings = ["follow curves","blades follow curves"]
+tests = ["mod/tests/contour_control_test.cpp"]
+
+[[case]]
+id = "machine.coverage"
+title = "Blade coverage and tolerance"
+example = "On a solo test road leave coverage without touching the blade. Return once before the countdown expires, then stay out for the full wait on a second attempt. Separately check a bank beyond the blade tilt range."
+expect = "Automatic output stops during WAIT. Stable coverage under the centre and both tips on the same stretch resumes tracking within five seconds. After expiry it stays off until rearmed. Sustained mismatch beyond tolerance reports OFF PLANE."
+ui = "Record the WAIT and OFF transitions with elapsed video time and the tool readings. Capture OFF PLANE separately."
+guide = "S&D Contour Tracking (`Ctrl+T`)"
+events = []
+settings = ["off plane tolerance m"]
+tests = ["mod/tests/contour_control_test.cpp","mod/tests/bladenear_test.cpp"]
+
+[[case]]
+id = "machine.bucket"
+title = "Bucket limiter"
+example = "On a solo test cut compare Hard and Soft with a supported bucket, centre over design and one tip outside. Disarm between trials."
+expect = "Hard can retain partial braking at the edge. Soft frees the controls outside. Neither mode blocks lifting or swinging away."
+ui = "Capture the mode and EDGE or OUTSIDE at matched positions without cutting input."
+guide = "Excavator buckets"
+events = []
+settings = ["excavator limiter"]
+tests = ["mod/tests/contour_control_test.cpp"]
+
+[[case]]
+id = "machine.temporary"
+title = "Experimental temporary road"
+example = "In a disposable supported solo dozer fixture with empty groups, map closed, S&D points and Game Hold off, toggle the temporary road on and off."
+expect = "The temporary banked road disappears on the second toggle. No game stakes are planted."
+ui = "Show the temporary target and empty group counts before and after."
+guide = "Default shortcuts"
+events = []
+settings = ["zero stake road"]
+tests = ["mod/tests/stakeless_test.cpp"]
+
+[[case]]
+id = "data.coordinates"
+title = "Export for Civil 3D"
+example = "Export a known layout with a nonzero false origin to a test folder. Compare one off-axis point in the CAD and game-coordinate files."
+expect = "Easting equals x plus origin easting. Northing equals origin northing minus z. Height stays metric."
+ui = "Pair the export confirmation with a redacted coordinate example showing column order."
+guide = "Exporting terrain and designs"
+events = ["Export"]
+settings = ["origin easting","origin northing","output folder"]
+tests = ["mod/tests/stakeout_test.cpp","tools/tests/test_dt_sticks.py"]
+
+[[case]]
+id = "data.terrain"
+title = "Survey terrain with the optional tool"
+example = "With a compatible loader and an unpaused site, use the terrain survey dry run on a bounded map before sampling a small rectangle. Compare the planned spacing with the output grid."
+expect = "Dry run reports the estimated count without doing the full survey. The sample respects the chosen spacing."
+ui = "Show the estimate and a short redacted grid excerpt with units."
+guide = "Exporting terrain and designs"
+events = []
+settings = []
+tests = ["tools/tests/test_dt_survey.py"]
+
+[[case]]
+id = "data.return"
+title = "Import a single colour offline"
+example = "With the game closed, use dt_sticks.py on a disposable save copy. Import a two-colour CAD fixture to a separate output with --only green and a known false origin. List the result."
+expect = "Only green changes. Its first and last points match the game coordinates after reversing the false origin. The input stays untouched."
+ui = "Show the filtered colour count and coordinates in a redacted listing without save or account paths."
+guide = "Bringing a Civil 3D design back into Dirt Town"
+events = []
+settings = []
+tests = ["tools/tests/test_dt_sticks.py"]
+
+[[case]]
+id = "evidence.bookmark"
+title = "Mark a debug event"
+example = "After 30 seconds on site in debug mode select a point, tap Alt+End, release both keys and continue five seconds. Repeat with a rebound shortcut. Restore Alt+End and try holding Alt for over two seconds. Restore original settings."
+expect = "Each quick tap leaves the seat unchanged and produces one bookmark, one matching F8 ZIP and one S&D snapshot. Holding Alt keeps the bookmark but cancels F8. Automatic alerts only mark the journal. Check for the ZIP before any manual F8."
+ui = "Capture the selected point and bookmark toast, the matching shot_ui.jpg and a sanitized timeline. Check the skipped F8 message on timeout."
+guide = "Debug recorder"
+events = []
+settings = ["playtest mode","debug bookmark","debug sample hz","debug limit mb"]
+tests = ["mod/tests/debug_recorder_test.cpp","mod/tests/playtest_integration.cpp","dev/test_evidence.py"]
+
+[[case]]
+id = "evidence.dump"
+title = "Capture an F8 report"
+example = "With recording enabled select a point. Take F8 with the map closed and again with it open more than five seconds later. Dismiss search or rename focus first. Pair each game ZIP with its S&D snapshot and journal entry."
+expect = "The site, selection, time and map state agree. A snapshot without a matching game ZIP leaves that pair unverified. Check the support log separately."
+ui = "Pair the world target with the map selection card and toolbar in shot_ui.jpg. Keep identifiers private."
+guide = "F8 debug dumps and bug reporting"
+events = []
+settings = ["playtest mode"]
+tests = ["mod/tests/evidence_test.cpp","dev/test_evidence.py"]
+
+[[case]]
+id = "survey.daylight"
+title = "Stop side slopes at first ground contact"
+example = "Use a pad beside rolling ground where the projected slope would cross the terrain twice. Trace the cursor across both crossings. Compare refreshed totals with reach just past the first crossing and beyond both. Keep the other edges unchanged."
+expect = "The slope ends at first contact. Tint and slope readings stay off beyond it. Extra reach adds no second band. A missing intervening reading leaves coverage incomplete."
+ui = "Pair the last SLOPE reading and clear ground beyond it with the reach, coverage and refreshed totals."
+guide = "Volumes (Ctrl+B)"
+events = ["ToggleVolumes"]
+settings = ["cut slope","fill slope","slope reach m","volumes"]
+tests = ["mod/tests/volumes_test.cpp","mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "machine.interrupt"
+title = "Check for unexpected tracking restarts"
+example = "Player only, on a clear disposable solo site. Review separate trials of Esc and resume while armed and during WAIT, a parked seat change, manual input and Game Hold Grade takeover. Start each freshly armed with Game Hold off. Stop on unexpected motion."
+expect = "Each interruption releases S&D control. Resuming, returning to the seat or regaining coverage cannot rearm it. Distinguish native Hold Grade movement from S&D output."
+ui = "Keep the blade, target, ON or WAIT, Game Hold state and subsequent OFF visible through each transition."
+guide = "S&D Contour Tracking (`Ctrl+T`)"
+events = ["ToggleFollowCurves"]
+settings = ["follow curves","blades follow curves"]
+tests = ["mod/tests/contour_control_test.cpp","mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "machine.switchback"
+title = "Keep the blade on the correct leg"
+example = "Player only, on a disposable solo switchback with different grades on adjacent legs. Compare a pass with a tip over the neighbouring leg against one fully over the intended leg. Stop on unexpected motion."
+expect = "A tip on the wrong leg cannot drive a correction from that leg. WAIT gives no automatic output. Recovery needs stable local coverage before expiry, with no sudden height or tilt reversal."
+ui = "Pair the map location with continuous video of the blade and WAIT countdown. Compare centre and tip readings where available."
+guide = "S&D Contour Tracking (`Ctrl+T`)"
+events = []
+settings = ["follow curves","blades follow curves"]
+tests = ["mod/tests/contour_control_test.cpp","mod/tests/bladenear_test.cpp"]
+
+[[case]]
+id = "machine.camera"
+title = "Compare nearby and distant seat changes"
+example = "Player only, in solo chase view with parked machines. Switch with Alt+V to a nearby machine and then one over 45 m away. Use Alt+Home twice in quick succession."
+expect = "Nearby transitions remain smooth. On supported builds a chase camera left at least 45 m away should catch up to the destination. A rapid return must not snap back to the previous target."
+ui = "Record continuous transitions with destination names and compare machine_switch times with the final seat and camera."
+guide = "Switch machines in solo play"
+events = []
+settings = ["choose machine","return to machine","playtest mode"]
+tests = ["mod/tests/contour_control_test.cpp"]
+
+[[case]]
+id = "evidence.attachment"
+title = "Verify the support log inside the game ZIP"
+example = "On a normal profile inspect completed F8 ZIPs after the background write finishes on a loaded site. Check both map states and repeat with playtest mode off in a separate session."
+expect = "Each ZIP opens with its screenshots and exactly one readable survey_design.log. Compare edition, build, bindings and available map details. If missing, retain the ZIP and check the same launch log before restart."
+ui = "Capture the map state and a redacted archive listing. Record attachment failures independently of screenshot pairing."
+guide = "F8 debug dumps and bug reporting"
+events = []
+settings = ["playtest mode"]
+tests = ["mod/tests/dump_log_test.cpp","mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "evidence.timeline"
+title = "Match a bookmark to the recorded action"
+example = "Review a debug session with video using python -I dev/evidence.py --journal-only --session ID. Find a bookmark, seek to the clip and compare a visible action with its request and outcome. Check a recording gap if available."
+expect = "History covers up to 30 seconds before and five seconds after the bookmark. Verify timing visually. Gaps stay unlinked and overlaps list all candidates. A request alone cannot prove an edit succeeded."
+ui = "Record session, sequence, clip offset and any time correction privately. Pair a clean action frame with the visible result for the guide."
+guide = "Debug recorder"
+events = []
+settings = ["playtest mode","debug sample hz","debug bookmark"]
+tests = ["mod/tests/debug_recorder_test.cpp","dev/test_evidence.py"]
+
+[[case]]
+id = "evidence.coop"
+title = "Compare host and guest support reports"
+example = "On two authorized PCs wait for planting to finish. Take paired F8s on the same site with a matching snapshot. Compare again after a host bank edit before the guest opens the new revision."
+expect = "Check roles, revision, per-colour counts and position, height and ID checksums. An unchanged stake layout can accompany different geometry. Compare Design checks and survey source before attributing differences to failed planting."
+ui = "Pair both revision panels and the same bend. Record differing log fields privately and omit player identifiers."
+guide = "F8 debug dumps and bug reporting"
+events = ["DesignSync"]
+settings = []
+tests = ["mod/tests/design_sync_test.cpp","mod/tests/dump_log_test.cpp","mod/tests/playtest_integration.cpp"]

@@ -1,6 +1,6 @@
-Survey and Design 1.1.0.0 for Dirt Town 0.2.0, Steam 27535554. Play on a copy of a save.
+Survey and Design 1.1.0.0 for Dirt Town 0.2.0 (8bc760ee0dcf, Steam 27535554). Play on a copy of a save.
 
-• Complete now includes Dirt Town Mod Loader 4.1.1. F10 opens the machine menu on fresh installs. Existing settings still apply.
-• Use View to inspect and Edit to make changes. Right-click empty ground to clear a selection. Try Road tools on foot, shape a pad with interior points, or preview a road section before baking it to Game stakes.
-• In solo play, park and stow Grade Sticks before switching machines with Alt+V. Switching ends tracking. Alt+I opens Machine Inspector.
-• For experimental co-op sharing, send a fresh .sdsync snapshot after edits. Guests should check MATCH and the revision. The snapshot is read-only.
+• Road bake previews show the road in teal and extra ground the game may grade in orange. Check the area before confirming. Shorter sections can reduce the extra coverage.
+• If Pad max edge trims the pad, the preview tells you how many triangles S&D keeps. HERE shows “pad trimmed” over removed game pad faces. Set Pad max edge to 0 for the full pad in S&D. The game grid and Hold Grade still use the full game pad.
+• The Elements list closes when you choose a bake so the warning and confirmation controls are visible.
+• On the point wheel, Radius and Bank are disabled at road ends without a bend. Scrolling there leaves your undo history intact.

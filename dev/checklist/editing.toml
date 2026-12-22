@@ -1,0 +1,417 @@
+[[case]]
+id = "source.switch"
+title = "Switch between layouts"
+example = "On a solo save with distinct layouts, stow Grade Sticks, finish any drafts and switch from Game stakes to S&D points. Reload, then switch back."
+expect = "The save remembers the source. Selection and quantities clear on switch. Neither layout receives a copy of the other."
+ui = "Compare the highlighted source on the map and survey slip before and after switching."
+guide = "Choose a design source"
+events = ["SwitchSource"]
+settings = ["independent design"]
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/persave_test.cpp"]
+
+[[case]]
+id = "source.file"
+title = "Stake out a read-only design"
+example = "In a test profile, set stakeout from to design with a known LandXML design file. Open Design file and select a point. Restore the profile afterwards."
+expect = "Stakeout matches the known coordinates. Stick editing is unavailable and no wooden stakes appear."
+ui = "Capture Design file highlighted beside the selection readout and the read-only state."
+guide = "Bringing a Civil 3D design back into Dirt Town"
+events = ["Select"]
+settings = ["stakeout from", "design file"]
+tests = ["mod/tests/stakeout_test.cpp"]
+
+[[case]]
+id = "project.draft"
+title = "Link the first project to a save"
+example = "On a new disposable solo site, place an S&D point before the first autosave. Wait for save confirmation and reopen the site."
+expect = "The draft becomes a saved project and the point reappears once. A different save on the site does not inherit it."
+ui = "Capture the project status before and after linking, keeping site and profile identifiers private."
+guide = "Independent S&D elements (solo only)"
+events = ["Add"]
+settings = []
+tests = ["mod/tests/project_draft_test.cpp", "mod/tests/independent_test.cpp"]
+
+[[case]]
+id = "project.conflict"
+title = "Protect an unlinked draft"
+example = "Use a prepared test slot with both an existing saved project and a conflicting first-save draft. Inspect its status and both files before any further edit."
+expect = "S&D keeps the draft separate and preserves the existing project. Another autosave cannot silently replace it."
+ui = "Capture the Unlinked draft warning with the active source visible and local paths excluded."
+guide = "Recover a project"
+events = []
+settings = []
+tests = ["mod/tests/project_draft_test.cpp"]
+
+[[case]]
+id = "project.persistence"
+title = "Save per-site settings in both I/O modes"
+example = "On separate test copies with async save io off and on, lock a colour, wait for a save, return to the menu and reload."
+expect = "The same lock survives either save path and remains local to its save. Restore the initial setting and lock."
+ui = "Show the same padlock on the matching colour row before and after reopening."
+guide = "Per-save files"
+events = ["LockColour"]
+settings = ["async save io"]
+tests = ["mod/tests/save_io_test.cpp", "mod/tests/colour_locks_test.cpp"]
+
+[[case]]
+id = "edit.navigate"
+title = "Find and clear a stake"
+example = "On foot beside a known stake in a two-colour layout, select nearest, cycle next and previous across the end of a colour, advance a colour and clear selection."
+expect = "Cycling wraps within the colour. Next colour picks its first stake. Clearing removes the target and leaves the player position visible."
+ui = "Compare map rings and slip point numbers, then capture the empty STAKE readout."
+guide = "Default shortcuts"
+events = ["SelectNearest", "SelectNext", "SelectPrev", "SelectNextColour"]
+settings = ["nearest stake", "next stake", "previous stake", "next colour", "clear selection"]
+tests = ["mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "edit.overlap"
+title = "Choose between overlapping points"
+example = "Shift-place an S&D point on a point of another element. Stop placement, click the shared location and hover each choice before selecting one."
+expect = "Both points retain distinct identities. Moving the chosen point in Edit leaves the other in place."
+ui = "Show the chooser with both element codes, point numbers, elevations and the hovered marker."
+guide = "Independent S&D elements (solo only)"
+events = ["Add", "Select", "Move"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "edit.place"
+title = "Add and remove a game stake"
+example = "In Game stakes Edit, choose an empty colour under Add to, start a road, place a stick and stop placing. Select the stick and delete it."
+expect = "Only the chosen colour gains a road stick. Stopping placement prevents an extra stick. Undo restores the deletion."
+ui = "Capture the change from Starts to Is with the destination colour and count readable."
+guide = "Editing on the map"
+events = ["Add", "Select", "Delete"]
+settings = ["delete stake"]
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/undo_test.cpp"]
+
+[[case]]
+id = "edit.drag"
+title = "Move a single stake"
+example = "In Game stakes Edit, drag a stick to open ground, cancel with right-click, then repeat and release inside the map."
+expect = "Cancellation leaves the original position intact. The second drag moves just that stick, preserving its height."
+ui = "Capture the drag preview and the refreshed road links after release."
+guide = "Editing on the map"
+events = ["Move"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "edit.movehere"
+title = "Move a stick to the player"
+example = "On foot with Grade Sticks stowed, stand clear of other sticks and move a selected wooden stake here. Clear selection and repeat the command."
+expect = "The stake takes the player's horizontal position and keeps its height. The second attempt moves nothing."
+ui = "Show the player marker at the moved stick and the selection warning on retry."
+guide = "Default shortcuts"
+events = ["MoveHere"]
+settings = ["move stake here"]
+tests = ["mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "edit.view"
+title = "Inspect a road without editing it"
+example = "Select a road point in View. Try Break link here on a segment, a height change in Properties, dragging a Profile marker, the raise shortcut and Undo. Repeat for Game stakes and S&D points."
+expect = "Selection and navigation work. The road, heights and history stay unchanged. In Edit, break the link and undo it. Return to View and verify Redo is disabled."
+ui = "Capture View highlighted with the disabled road menu and selected point visible. Compare the same menu in Edit."
+guide = "The toolbar"
+events = ["Select", "PathBreak", "Heights", "SetHeight", "Undo", "Redo"]
+settings = ["raise stake", "undo edit", "redo edit"]
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "edit.multiselect"
+title = "Box-select and move a group"
+example = "Stop placement in Edit. Shift-drag a box around three corners, Ctrl-click one out, then move the remaining pair one compass step. Undo, right-drag to pan and right-click empty ground. Repeat with one point in View."
+expect = "Only the pair moves by 0.5 m. Spacing and heights hold. One Undo restores both. Panning preserves selection. A plain right-click on empty ground clears it. Cancelling placement takes the first right-click."
+ui = "Capture the box, the two selection rings with the Properties count and the cleared map after right-click."
+guide = "Editing on the map"
+events = ["Select", "MoveMany"]
+settings = []
+tests = ["mod/tests/selection_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "edit.moveall"
+title = "Offset an entire layout"
+example = "With two unlocked game colours, start Move all, drag and cancel. Repeat with a known offset and commit."
+expect = "Cancel leaves every stick in place. Both colours then shift together without changing heights or bend settings. Undo restores the layout."
+ui = "Show the offset beside the ghost layout, then verify the preview disappears on cancellation."
+guide = "Editing on the map"
+events = ["MoveAll"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "edit.deletegroup"
+title = "Confirm a batch deletion"
+example = "Select two unlocked sticks in Edit. Click Delete once and wait beyond three seconds. Start again and confirm within the window."
+expect = "The expired request removes nothing. Only the selected pair is deleted on confirmation and one Undo returns both."
+ui = "Capture the count on the confirmation button and its return to the idle label."
+guide = "Editing on the map"
+events = ["DeleteMany"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/undo_test.cpp"]
+
+[[case]]
+id = "edit.clear"
+title = "Clear one colour or all stakes"
+example = "On a disposable two-colour layout, use More to clear the active colour with two clicks, then undo. Let Clear all expire once before confirming it and undoing."
+expect = "The first operation spares the other colour. Expiry preserves both. One Undo restores both groups after the full clear."
+ui = "Compare the named colour prompt with the full-site warning and its total counts."
+guide = "Editing on the map"
+events = ["Clear", "ClearAll"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/undo_test.cpp"]
+
+[[case]]
+id = "edit.height"
+title = "Enter a precise stake height"
+example = "In metric Game stakes, type 20.40 m for a selected stick, cancel and then repeat with Enter."
+expect = "Cancellation leaves the prior mark. Enter sets only the chosen stick to 20.40 m."
+ui = "Capture matching digits in the Set height banner and selection panel, then the final elevation."
+guide = "Editing on the map"
+events = ["SetHeight"]
+settings = ["type height"]
+tests = ["mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "edit.offset"
+title = "Raise, lower and offset points"
+example = "At a 0.10 m edit step, raise and lower a stick. In Properties, apply a +2.35 m offset to two points in each source."
+expect = "The opposite steps cancel. Both S&D points rise 2.35 m and both game stakes rise 2.36 m, preserving each pair's height difference."
+ui = "Capture the signed Offset field, units, affected count and resulting marks."
+guide = "Editing on the map"
+events = ["Heights"]
+settings = ["raise stake", "lower stake", "edit step"]
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/selection_test.cpp"]
+
+[[case]]
+id = "edit.level"
+title = "Level a selection or colour"
+example = "Select two game pad corners at 20.00 and 20.40 m. Try Level to mean, undo, then Level to first. Compare with Level colour from the first corner."
+expect = "Mean sets both to 20.20 m and first uses 20.00 m. Only Level colour changes the remaining corners of that colour."
+ui = "Show the two selection actions alongside the selected count and the whole-colour control."
+guide = "Pads and roads with Game stakes"
+events = ["Level"]
+settings = ["level colour"]
+tests = ["mod/tests/selection_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "edit.ground"
+title = "Match points to terrain"
+example = "Select two unlocked S&D points above different known ground elevations and choose To ground."
+expect = "Each point takes the ground height directly below it without moving sideways. Undo restores both original marks."
+ui = "Capture the two selected markers and compare each new elevation with the ground readout."
+guide = "Editing on the map"
+events = ["ToGround"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "edit.identity"
+title = "Rename and recolour an element"
+example = "In Edit, select one road. Search Elements for a different S&D road, right-click its row, rename it and commit. Find it by the new name, choose a swatch shared with a third road and reload after saving."
+expect = "Right-click keeps the filtered list and scroll position beside the actions. Only the targeted row changes. The new name survives reload and identical swatches keep distinct codes."
+ui = "Show the search match and distinct codes for the two same-colour roads."
+guide = "Independent S&D elements (solo only)"
+events = ["NameColour", "RecolourElement"]
+settings = []
+tests = ["mod/tests/design_names_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "edit.lock"
+title = "Protect an element"
+example = "Lock an S&D element on the second page of Elements. Try to move one of its points, then unlock and repeat."
+expect = "The locked point stays fixed. Unlock permits the move and leaves neighbouring elements unchanged."
+ui = "Capture the padlock after paging away and back and the locked edit feedback."
+guide = "Independent S&D elements (solo only)"
+events = ["LockColour"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/independent_test.cpp"]
+
+[[case]]
+id = "edit.history"
+title = "Limit, undo and redo edits"
+example = "On a scratch layout set Max undo steps to two. Make three distinct moves, try three undos, redo once and make a new move. Restore the limit."
+expect = "The first move survives because it aged out. A new move clears the outstanding redo. Repeat in the other source."
+ui = "Capture the toolbar's next action and unavailable history controls at the limit."
+guide = "Editing on the map"
+events = ["Undo", "Redo"]
+settings = ["undo edit", "redo edit", "undo steps"]
+tests = ["mod/tests/undo_test.cpp", "mod/tests/settings_spec_test.cpp"]
+
+[[case]]
+id = "share.files"
+title = "Browse designs and refresh the list"
+example = "Open File > Files, then File > Import. Switch between Import folder and Share folder, use Open folder and Refresh, then reveal an older fixture with All files."
+expect = "The folder and rows agree after each switch. Older files appear with All files. Browsing never changes the design."
+ui = "Show the selected folder, date filter and terrain status without exposing private file names."
+guide = "Folders, export and import"
+events = ["Folder", "ImportScan", "ImportFolder"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "share.export"
+title = "Export a layout from each source"
+example = "Use File > Export in a full-screen map with a Game stakes road, then with a named S&D road."
+expect = "Share receives a .dtdesign and an .sdpoints file respectively. The CAD exports match their source geometry. Both layouts remain unchanged."
+ui = "Capture the export confirmation above the map with the source still visible."
+guide = "Folders, export and import"
+events = ["Export"]
+settings = ["export design"]
+tests = ["mod/tests/stakeout_test.cpp", "mod/tests/independent_test.cpp"]
+
+[[case]]
+id = "share.preflight"
+title = "Check a design before planting"
+example = "Run the optional dt_preflight.py on a sample .dtdesign with a known out-of-bounds point. Compare runs with and without a map extent."
+expect = "The explicit extent reports one out-of-bounds stake. Without one, bounds remain unverified. Input files stay unchanged."
+ui = "Capture the bounds warning and count in the report with local paths hidden."
+guide = "Folders, export and import"
+events = []
+settings = []
+tests = ["tools/tests/test_dt_preflight.py"]
+
+[[case]]
+id = "share.project"
+title = "Append a project to an existing layout"
+example = "In S&D points on the same map, use File > Import > Add for an .sdpoints file containing a named road with a custom width. Confirm and undo."
+expect = "The imported road keeps its name and width. One Undo removes the addition without changing existing elements or game stakes."
+ui = "Show the Add confirmation and the new Elements row beside the original layout."
+guide = "Folders, export and import"
+events = ["Import"]
+settings = ["import design"]
+tests = ["mod/tests/independent_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "share.stakes"
+title = "Import game stakes from a file"
+example = "On a disposable Game stakes site with two colours, preview a matching .dtdesign replacing one colour. Let the ten-second prompt expire, then preview again, confirm and undo."
+expect = "Expiry changes nothing. Only the listed colour is replaced, preserving its imported grade overrides. One Undo returns the original stakes."
+ui = "Capture the terrain check, replacement notice and Sure? plant state before confirmation."
+guide = "Folders, export and import"
+events = ["Import"]
+settings = ["import design"]
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/stakeout_test.cpp"]
+
+[[case]]
+id = "share.copy"
+title = "Copy a game road into S&D"
+example = "In solo Game stakes > File > Import, include a named road and exclude a pad. Choose Copy to S&D, confirm, then switch to S&D points and undo."
+expect = "Only the road is added, including its name and bank. Undo removes that copy. The wooden stakes never change."
+ui = "Show the chosen colour, excluded pad and Confirm copy button together."
+guide = "Copy between game stakes and S&D points"
+events = ["CopyStakesToProject"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/stake_convert_test.cpp"]
+
+[[case]]
+id = "share.plant"
+title = "Plant several project elements"
+example = "In solo Game stakes > Edit > File > Import on a test copy, preview two separated S&D elements in distinct empty colours. Let Confirm plant expire after 30 seconds. Preview again, confirm and undo. Retry with a point too close to a retained stake."
+expect = "Expiry makes no change. A valid preview matches both planted groups and Undo removes both. The blocked attempt plants neither group."
+ui = "Capture the two destination rows and total count, then the conflict identifying the blocked point."
+guide = "Copy between game stakes and S&D points"
+events = ["PlantProjectElements"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp", "mod/tests/stake_convert_test.cpp"]
+
+[[case]]
+id = "bake.whole"
+title = "Preview and plant a whole element"
+example = "On a solo copy with a spare unlocked colour, right-click a notched pad in Elements and choose Bake entire pad to game stakes in View. Cancel. In Edit compare Pads > Bake design pad to game pad, confirm and undo in Game stakes."
+expect = "Both previews warn that the game fills the notch. View allows preview only. Cancel keeps S&D points active. Confirmation plants the previewed pad. One Undo removes it and the source notch survives."
+ui = "Capture the source outline, warning and destination with Confirm bake disabled in View. Compare the game grid across the notch and the restored source."
+guide = "Plant a project pad as game stakes"
+events = ["PreviewGameBake", "ConfirmGameBake"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp","mod/tests/playtest_integration.cpp","mod/tests/stake_convert_test.cpp"]
+
+[[case]]
+id = "bake.selected"
+title = "Bake selected points only"
+example = "Select four corners of a rectangular S&D pad with a raised centre. Preview Pads > Copy selected points to game stakes and cancel. Include the centre, preview again and cancel. Repeat without one corner."
+expect = "The first preview lists four pad stakes, the second five. Cancelling preserves the source and native layout. A missing corner blocks the copy even with the centre selected."
+ui = "Record the map from opening the preview through cancellation to check responsiveness. Capture the numbered points, pad mode and count, then the refusal."
+guide = "Bake selected points"
+events = ["PreviewSelectedBake"]
+settings = []
+tests = ["mod/tests/playtest_integration.cpp","mod/tests/mapview_test.cpp","mod/tests/stake_convert_test.cpp"]
+
+[[case]]
+id = "owners.permissions"
+title = "Check guest access by colour"
+example = "On an authorized disposable co-op site, enable Group owners checking. Allow the guest on one colour and reserve another for the host. Try both with the guest's game tool and recheck the player number on reconnect."
+expect = "Only the allowed guest edit appears. The host sees a refusal for the protected colour and can still edit it. Rules follow session numbers."
+ui = "Capture the host permission grid and refusal, plus the guest's current number without player identities."
+guide = "Multiplayer group owners (`Ctrl+G`)"
+events = ["GroupOwners"]
+settings = ["group owners"]
+tests = ["mod/tests/owners_test.cpp"]
+
+[[case]]
+id = "bake.section"
+title = "Preview a fitted roadway section"
+example = "On an open banked S&D road pick a bend, then Ctrl+click an earlier point with intervening points. Choose Pads > Bake roadway section. Cancel, then try a tight return where the edges fold. Check a closed loop and a fork in Elements and Pads. On an open road try a steep grade change and a dense banked bend."
+expect = "Coverage follows both edges in road order, includes intervening points and ends halfway around the selected bend. Cancel leaves game stakes untouched. A fold highlights the bad edge in red without planting. Loop and junction actions explain why they are disabled. If no accurate fit clears the game gap, Show on map locates the red pair. A capacity failure shows the fitted count. Preview any suggested section to check the count."
+ui = "Capture Pads, the shaded section with colour and count, the disabled command, the red pair with measured spacing and the suggested section preview."
+guide = "Plant a project pad as game stakes"
+events = ["PreviewGameBake"]
+settings = []
+tests = ["mod/tests/road_strip_test.cpp", "mod/tests/stake_convert_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "bake.toolbox"
+title = "Find grading and sharing controls in Pads"
+example = "Select one road, a pad and a mixed group at two UI scales. Create an S&D pad. In co-op open Pads as host and guest after a host bake."
+expect = "Properties has no bake button and notes wrap between words. A project strip stays local. Only the host plants. A guest can open the snapshot and check MATCH and revision."
+ui = "Capture Properties, the Pads actions and both snapshot panels with revision visible."
+guide = "Check a banked road with a guest"
+events = ["BakeBank", "DesignSync"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "edit.rows"
+title = "Target an element from either list"
+example = "In S&D points Edit select a pad. Right-click a different unlocked road in Elements, choose Move entire element and drag the group by a visible offset. Undo. From the compact S&D Elements slip open Delete element... on that road and choose Keep element."
+expect = "The move selects and shifts only the road. Undo restores its points. Both menus target the chosen row. Keep element cancels without deleting anything or placing a point underneath."
+ui = "Show both codes, the move selection count, before and after positions and the confirmation with Keep element."
+guide = "Independent S&D elements (solo only)"
+events = ["Select","MoveMany","Undo","Clear"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp","mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "share.conflict"
+title = "Check coincident road points before planting"
+example = "In Game stakes Edit open File > Import on a disposable copy. Preview two S&D roads sharing an endpoint, first 2 cm apart in height and then with matching heights. Include an occupied destination. Stop before Confirm plant."
+expect = "A difference over 1 mm blocks the entire copy. Matching heights count the shared point once. Neither preview replaces stakes."
+ui = "Capture the conflicting point IDs and height difference, then the valid count, conversion notes and replacement colour."
+guide = "Copy between game stakes and S&D points"
+events = ["PlantProjectElements"]
+settings = []
+tests = ["mod/tests/stake_convert_test.cpp","mod/tests/mapview_test.cpp","mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "bake.span"
+title = "Copy consecutive road points as straight links"
+example = "In S&D points select #3 then #2 on a banked open road. Preview Pads > Copy selected points to game stakes and cancel. Try #1 and #3, then two roads with identical display colours and finally a whole closed loop. Try two consecutive points 25 cm apart."
+expect = "Only the consecutive pair previews as a road. A gap, mixed elements and an entire loop cannot plant. A valid copy uses straight links and 2 cm height steps. Native numbering may reverse without changing the path. A spacing refusal identifies both selected point numbers and the minimum gap."
+ui = "Show the selected numbers, road mode, height and banking note, then each disabled action or refusal. Flag any text promising identical numbering."
+guide = "Bake selected points"
+events = ["PreviewSelectedBake"]
+settings = []
+tests = ["mod/tests/stake_convert_test.cpp","mod/tests/mapview_test.cpp","mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "bake.restore"
+title = "Verify a plant and Undo against existing stakes"
+example = "Use a disposable named solo save with an unrelated native stake group and an empty unlocked colour. Take F8 before planting. In S&D points Edit use a 6 m road with a banked turn and Pad max edge at 3 m. Preview the whole road from Elements, cancel and repeat via Pads > Bake roadway to game pad. Verify the spare colour, confirm, capture F8, undo once in Game stakes and capture again."
+expect = "Elements closes for the preview. Orange marks extra game coverage across the bend. The warning reports its area and how many triangles S&D keeps when trimmed. HERE distinguishes trimmed faces from ground outside the pad. Both edges and the count match the plan. The unrelated group survives. Compare native records before and after Undo with dev/compare_stakes.py. Missing sticks.toml leaves restoration unverified. Check the source road again in S&D points."
+ui = "Show the uncovered controls, orange and teal coverage, trim warning, game grid, HERE on a removed face, colour counts and post-Undo view. Keep dumps private."
+guide = "Plant a project pad as game stakes"
+events = ["PreviewGameBake","ConfirmGameBake","Undo"]
+settings = ["road curves","pad max edge m"]
+tests = ["mod/tests/bake_test.cpp","mod/tests/mapview_test.cpp","mod/tests/road_strip_test.cpp","mod/tests/playtest_integration.cpp","dev/test_compare_stakes.py"]

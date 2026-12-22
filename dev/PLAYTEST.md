@@ -1,5 +1,23 @@
 ﻿# Agent-assisted solo playtests
 
+Choose one [batch](checklist/RUNS.md) per approved run, normally 5–10 cases around the same controls. Use [a numbered sheet](checklist/README.md#choose-cases-for-a-recording) for the verified build and edition. Start with `--next` for solo discovery or select the requested cases for a retest. The queue never starts a run.
+
+## Debug recording during normal play
+
+Set `playtest mode = debug` in `mod_configs\survey_design.ini` and load the site. Bandicam is optional. Tap **Alt+End** to bookmark an issue, release both keys to request an F8 dump and keep playing for five seconds. Rebind `debug bookmark` in **Map > Keys F1 > Change keys**. Switch back to `off` when finished.
+
+The bookmark toast confirms local queuing. Check **Esc > Open Dumps Folder** for the ZIP and match it with the S&D snapshot. If the game does not confirm a dump, check for the ZIP before pressing **F8** manually. Stay focused on the game and release modifiers within two seconds. Typing and key capture block the shortcut. Automatic alerts never request dumps.
+
+From the checkout root, run `python -I dev/evidence.py --journal-only` and open the printed HTML path in a local browser. This reviews the latest journal without scanning dump ZIPs. Use `--journal-only --list` and `--session ID` for another run, `--evidence FOLDER` for custom output, or `--out FOLDER` to keep reports separate. Search a tool, action or value, filter for bookmarks and alerts, or click a sequence number for raw details. A request records intent. Check the subsequent commit, save result, state and footage for the outcome.
+
+The report matches local journal timestamps to `dirttown` and `bandicam` MP4 filenames and movie durations in `E:\S&D\VideoDumps`. Select an offset to seek in the local player. Use `--videos FOLDER` for another location. A positive `--video-shift 0.5` moves all clip starts half a second later. Check alignment visually, especially after recording pauses or clock changes. Overlaps show all candidates and gaps stay unlinked. The recorder never starts Bandicam or uploads files.
+
+- Default history is 5 Hz (`debug sample hz`, 1 to 10). A one-second overview, map actions, state changes and timing events persist without a bookmark. Bookmarks and alerts retain up to 30 seconds of past samples plus five seconds at the selected rate. Changing save or site clears pending history.
+- A failed project write, background save failure, tracking timeout, loss of coverage or pose, or sampled off-plane warning can trigger a review. These signals alone cannot establish a defect. Machine readings depend on solo support, active tracking and available inputs. The recorder does not replace F8 measurements, native stake comparisons or screenshots.
+- `debug limit mb` defaults to 64 MiB per journal (1 to 512). The budget reserves space for event metadata. On `debug_limit` the extra stream stops. Regular events, timing data and F8 captures continue. Older files are never deleted. Check dropped records and keep journals, video and reports private.
+
+## Automated checks with F8
+
 Use a disposable single-player save, Num Lock on, default Steam install and output folder, and **playtest mode = record**. Load the site and leave Dirt Town in front. Ask the agent to run a specific checklist item, then return focus to the game. Let the agent control the mouse and keyboard during the run. Switch away to stop subsequent input. This Windows tool checks focus before input but cannot prevent a focus change during a keypress. It never activates a window, launches the game or installs a build.
 
 For on-foot demonstrations, screenshots and GIF footage, use the [Skydive playbook](SKYDIVE.md). The Python workflow below is separate.
@@ -26,6 +44,8 @@ Use `volume-details` for Ctrl+Shift+B once the capture shows volumes on. For SDE
 For multi-selection, use `ctrl-click X Y WIDTH HEIGHT` to toggle one stick or `box X1 Y1 X2 Y2 WIDTH HEIGHT` to Shift-drag from empty terrain. Both require VIEW with EDIT off. Check the screenshot for any active drawing tool first. Inspect the rings and the selected count after release. The snapshot names only the primary stick.
 
 ## Evidence, fixes and documentation
+
+At handoff, review each observed case against its [checklist](CHECKLIST.md) expectation and capture target. Fill its Result line, retain the evidence reference and run `python -I dev/checklist.py --progress --edition EDITION --build ID` with the tested values. Include the private progress link, outstanding bugs and missing guide shots in the handoff. Repeat after verified guide edits. Keep proposed changes open until applied and checked.
 
 Each action writes an illustrated Markdown note, action JSON, snapshot and original UI JPEG under `surveys/playtest/SESSION/SEQ/`. Complete the note with the checklist ID, expectation, journal observations, visible result and verdict. Reopening a capture preserves written notes. To practice offline, run `python -I dev/playtest.py 134418937385898591_38504 review 99` on the original recording machine. This Flower Hill frame shows B4 and a same-colour warning. It supports only the toolbar layout portion of DD-1.
 

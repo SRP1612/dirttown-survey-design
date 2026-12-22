@@ -1,0 +1,461 @@
+[[case]]
+id = "draw.road"
+title = "Draw a road at a set grade"
+example = "In Game stakes choose Edit > Draw > New road. Use an empty colour, lock grade at -2% for a 20 m leg and add a level leg."
+expect = "The first leg drops 0.40 m and the second stays level. Undo removes both. Right-click cancels a new draft without planting."
+ui = "Compare the dashed leg and signed grade with both finished legs in Profile."
+guide = "Pads and roads with Game stakes"
+events = ["PlantMany"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "draw.snap"
+title = "Choose a snap and lock dimensions"
+example = "Near a leg midpoint, cycle competing drawing snaps with Tab. Try a 2 m grid, lock length and bearing, then release the locks and hold Alt for a free point."
+expect = "Each preview follows the active constraint. Alt bypasses snapping for that click. Backspace removes only the last draft point."
+ui = "Frame the snap name, pointer and locks together. Check that the label clears on free placement."
+guide = "Drawing roads and pads"
+events = []
+settings = []
+tests = ["mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "draw.offset"
+title = "Offset a road"
+example = "Select a straight Game stakes road with a spare colour. Use Draw > Offset left at 6 m. Undo and try Offset right."
+expect = "Each copy is parallel, 6 m from the original on the chosen side. Clearing selection disables the offset tools."
+ui = "Show the selected road, offset distance and both colour labels."
+guide = "Drawing roads and pads"
+events = ["PlantMany"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "draw.rectangle"
+title = "Rotate a level pad"
+example = "In Game stakes choose New pad > 2 corners > Level. Set Pad Rot to 90 degrees. Click one corner and then its opposite."
+expect = "The second click plants four corners at the first height. Undo removes all four. Switching to Freeform after one click clears the draft."
+ui = "Capture the rotated preview with dimensions, cut and fill estimates and active colour."
+guide = "Pads and roads with Game stakes"
+events = ["PlantMany"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "draw.freeform"
+title = "Draw a sloped freeform pad"
+example = "Choose Freeform and Sloped in New pad. Set +2% east, include a corner 10 m east of the first and finish with Enter."
+expect = "The east corner is 0.20 m higher. Undo and repeat with Offset over uneven ground. Each corner follows the underlying design plus the offset."
+ui = "Show slope, uphill direction, corner count and area beside the preview. Check the planted height in Properties."
+guide = "Pads and roads with Game stakes"
+events = ["PlantMany"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/shapepad_test.cpp"]
+
+[[case]]
+id = "pad.outline"
+title = "Keep a notch in a yard"
+example = "Draw a notched S&D pad. Place an interior point over 1 m from the boundary and raise it. Switch Outline to hull and back."
+expect = "The interior edit leaves the boundary intact. The hull fills the notch and switching back restores it. Crossing the outline explains the fallback to hull."
+ui = "Compare the notch in both modes with Properties visible. Check the interior diamond and boundary circles."
+guide = "How pads take their shape"
+events = ["PadOutline"]
+settings = []
+tests = ["mod/tests/outline_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "pad.trim"
+title = "Trim long triangles"
+example = "On a hull pad with a distant point, lower Pad max edge to exclude long faces. Inspect a shared crease and then lower the limit below every face."
+expect = "Distant faces leave the proposed surface. Height stays continuous across a kept crease. If no face would survive the pad remains whole. Restore the original limit."
+ui = "Capture the dashed omitted edges, KEPT count and the explanation when the limit is too small."
+guide = "How pads take their shape"
+events = []
+settings = ["pad max edge m"]
+tests = ["mod/tests/padtrim_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "road.grade"
+title = "Apply a signed grade to several points"
+example = "Select points 4, 2 and 3 on a straight open road with 10 m legs. Apply -2% in Properties. Undo and try only points 2 and 4."
+expect = "Point 2 stays fixed. Points 3 and 4 sit 0.20 m and 0.40 m below it. A gap prevents grading."
+ui = "Show the point rings, Grade % field and signed grades on both legs."
+guide = "Editing on the map"
+events = ["RoadGrade"]
+settings = []
+tests = ["mod/tests/road_tools_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "road.ramp"
+title = "Ramp a marked stretch"
+example = "On a five-stick Game stakes road mark 2 and 4 as ramp ends. Give them different heights, apply the ramp and undo."
+expect = "Only stick 3 moves onto the slope by distance. Undo restores its height. With only a start marked the shortcut requests the end."
+ui = "Compare the dashed FROM and TO preview with the solid stretch and its grade in Profile."
+guide = "Ramping part of a road (RAMP)"
+events = ["RampApply"]
+settings = ["grade road"]
+tests = ["mod/tests/ramp_test.cpp", "mod/tests/stretches_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "road.profile"
+title = "Edit a crest in Profile"
+example = "On a surveyed site open Profile for a road with a crest. Lower the middle marker and inspect both neighbouring grades."
+expect = "The two grades and proposed line update. Original and current ground stay fixed. Undo restores the crest."
+ui = "Capture the marker and both grades with the blue design, brown original and grey current lines identifiable."
+guide = "Road profile"
+events = ["SetHeight"]
+settings = []
+tests = ["mod/tests/profile_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "road.check"
+title = "Locate a steep leg"
+example = "Set grade thresholds to 15% and 25%. On a test road with 10%, 20% and 30% legs, open Check design and click the steep finding. Ease the leg and recheck."
+expect = "The finding selects the offending location. After correction below 15% its steep warning clears. Check adjacent legs and restore the thresholds."
+ui = "Show green, amber and red grades and the finding beside its selected stick."
+guide = "Check design"
+events = ["Select"]
+settings = ["grade ok percent", "grade max percent"]
+tests = ["mod/tests/validate_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "road.vertical"
+title = "Smooth a grade break"
+example = "With Road curves on compare Auto, Vertical R and Length on a crest. Use global radius 30 m and max length 6 m, then enter fixed length zero."
+expect = "Each setting replaces the previous override. Smoothing rounds the crest below the peak without moving points. Zero gives a sharp break. Restore Auto and global settings."
+ui = "Frame requested and fitted length with the blue crest in Profile. At a bend check In and Out in travel order."
+guide = "Fix design problems"
+events = ["SetGrade", "SetGradeRadius", "AutoGrade"]
+settings = ["grade radius m", "grade length m"]
+tests = ["mod/tests/bank_test.cpp", "mod/tests/grade_profile_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "road.width"
+title = "Taper the entrance to a yard"
+example = "Give a three-leg road an 8 m whole width, then set its last leg to 5 m. Replace Varies with 6 m and undo."
+expect = "Only the entrance narrows at first. After undo the other legs and new legs retain 8 m while the entrance returns to 5 m."
+ui = "Show the taper and both Width to fields at the transition, including Varies and New legs."
+guide = "Pads and roads with Game stakes"
+events = ["SegmentWidth", "WholeRoadWidth"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/road_strip_test.cpp"]
+
+[[case]]
+id = "road.vehicle"
+title = "Check clearance for a design vehicle"
+example = "Outside Edit, enable Layers > Vehicle. Cycle presets, pin on a tight bend, rotate one notch, realign and unpin. Compare with custom dimensions and steering, then restore settings."
+expect = "The footprint stays pinned through the 15 degree turn and realigns to the road. A bend below the vehicle minimum shows a warning. Unpinning returns control to the pointer."
+ui = "Show the front arrow, footprint, turning circle and R min warning with the preset."
+guide = "Design vehicle and grades"
+events = ["Vehicle"]
+settings = ["design vehicle", "vehicle wheelbase m", "vehicle width m", "vehicle length m", "vehicle steer deg"]
+tests = ["mod/tests/turn_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "road.split"
+title = "Split a road or start a branch"
+example = "On an unlocked four-stick Game stakes road with a spare colour, right-click the middle leg and split. Undo, then start a branch there and cancel."
+expect = "The last two sticks move to a free colour with their heights. Undo restores the original. The cancelled branch adds no stick and its preview starts at the interpolated height."
+ui = "Show the segment menu and destination colour, then the branch height and unchanged through road."
+guide = "Pads and roads with Game stakes"
+events = ["SplitRoad", "PlantMany"]
+settings = []
+tests = ["mod/tests/road_tools_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "road.continue"
+title = "Extend a road or branch from a segment"
+example = "In S&D points Edit use Continue from here on an open end and place the next point. Undo and repeat on an interior segment, first cancelling and then accepting. Add a second branch well away from the first, then undo each in turn."
+expect = "The endpoint extends its road. Cancelling leaves no branch. The fitted branches preserve the through points and grade. Undo removes only the latest branch and its join each time."
+ui = "Capture the fitted start, height and link to the cursor, both branch codes and the surviving join after the first Undo."
+guide = "Branches and junctions"
+events = ["ContinueRoad"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/independent_test.cpp"]
+
+[[case]]
+id = "road.loop"
+title = "Close and reorder a project loop"
+example = "Select a four-point S&D road and close it with Loop road. Use Swap next on the last point, undo the swap and reopen the loop."
+expect = "The swap crosses the closing link. Undo recovers point order. Reopening removes the seam without duplicating the first point."
+ui = "Capture the closing leg and point numbers with Profile returning to point 1."
+guide = "Road alignments and curves"
+events = ["LoopRoad", "LoopStickLater"]
+settings = ["loop road", "loop stick later"]
+tests = ["mod/tests/loop_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "path.manual"
+title = "Control the links in a switchback"
+example = "On a Game stakes switchback enable Manual path. Drag a stick past its neighbour, undo the move, break a leg and reconnect the ends."
+expect = "Manual links survive the drag. Cancelling Connect keeps the break. Completing it rejoins the stretches in S&D while the game retains native ordering."
+ui = "Capture the [M] indicator and numbered links before and after the break."
+guide = "Branches and junctions"
+events = ["PathMode", "PathBreak", "PathConnect"]
+settings = []
+tests = ["mod/tests/roadpath_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "path.branch"
+title = "Tie a same-colour branch"
+example = "On a manual Game stakes road start a same-colour branch on a straight segment. Extend it and Connect the branch end to an interior main stick. Detach the T-junction."
+expect = "The main route stays continuous. Detaching removes the tie and preserves the sticks. Undo restores the junction."
+ui = "Frame the branch label and main-road numbering with Detach T-junction on the tied end."
+guide = "Branches and junctions"
+events = ["PathBranchSame", "PathConnect", "PathDetachTie"]
+settings = []
+tests = ["mod/tests/roadpath_test.cpp"]
+
+[[case]]
+id = "path.cap"
+title = "Protect an endpoint and relink a stick"
+example = "Cap an open Game stakes endpoint and add a stick nearby. Undo the addition and uncap. Disable auto-snap on a stick and then re-enable it."
+expect = "A capped end rejects automatic extension. The unlinked stick remains present. Re-enabling auto-snap allows it to participate again."
+ui = "Check the context menu changes from Cap to Uncap and from Disable to Re-enable auto-snap. Include the endpoint."
+guide = "Branches and junctions"
+events = ["PathCap", "PathAutoSnap"]
+settings = []
+tests = ["mod/tests/roadpath_test.cpp"]
+
+[[case]]
+id = "junction.fork"
+title = "Fit a T fork and a curved approach"
+example = "With Road curves on, snap an S&D branch end to a through segment. In Properties choose T fork then Via and finally Detach fork."
+expect = "Snapping alone leaves separate roads. The join inserts a point at through grade. Detaching keeps the points. Undo of a fresh segment join reverses insertion too."
+ui = "Show the approach buttons with road codes, fitted transition and point numbers before and after insertion."
+guide = "Branches and junctions"
+events = ["JoinFork", "DetachFork"]
+settings = []
+tests = ["mod/tests/junction_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "junction.pad"
+title = "Fit an approach to a yard"
+example = "End an open S&D road just inside a yard with Road curves on. Join in Properties, compare +5 m with Auto, then Detach pad."
+expect = "The entrance follows the pad elevation. Detachment restores the original profile. Game stakes remain unchanged."
+ui = "Show the selected entrance, fitted length from the edge and its profile together."
+guide = "Plan a solo road and yard in S&D points"
+events = ["JoinPad", "PadLength", "DetachPad"]
+settings = []
+tests = ["mod/tests/pad_transition_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "junction.tangent"
+title = "Fit a branch in another colour"
+example = "With curves on, place the end of a two-stick Game stakes branch within 1 m of a straight main leg of another colour, away from bends and ends."
+expect = "The tangent fit takes the main road height and grade. Moving the end well away clears the tie."
+ui = "Capture the PC tie or PT tie annotation and the direction of the turn."
+guide = "Road alignments and curves"
+events = []
+settings = []
+tests = ["mod/tests/junction_test.cpp", "mod/tests/align_test.cpp"]
+
+[[case]]
+id = "curve.radius"
+title = "Fit a horizontal bend"
+example = "Enable Road curves on a road with a short bend. Compare the default radius with a typed decimal radius. Step it up and down, then request a larger radius than fits."
+expect = "The displayed fitted radius respects the available legs. An invalid text entry preserves the last valid radius."
+ui = "Show the requested radius, Fits value and matching bend colour without obscuring the arc."
+guide = "Road alignments and curves"
+events = ["Radius"]
+settings = ["curve radius up", "curve radius down", "road curves", "curve radius"]
+tests = ["mod/tests/align_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "curve.rings"
+title = "Plant stakes along a curve"
+example = "Select a curved Game stakes road with a free colour. Compare two ring spacings, restore the setting and use Place curve sticks."
+expect = "New sticks use the first empty eligible colour at ring heights. Rings too close to existing sticks are skipped. One undo removes the new group."
+ui = "Show rings and the resulting coloured sticks with a skipped location visible."
+guide = "Road alignments and curves"
+events = ["PlaceCurveSticks"]
+settings = ["place curve sticks", "curve stick spacing"]
+tests = ["mod/tests/align_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "snap.ring"
+title = "Snap to a curve ring"
+example = "Select a Game stakes pad stick near another colour's bend and use Snap curve. Repeat farther than 30 m from any ring."
+expect = "The nearby stick takes the nearest eligible ring position and elevation. The distant stick stays put."
+ui = "Capture the filled ring and the selected stick's height after the snap."
+guide = "Road alignments and curves"
+events = ["SnapToCurve"]
+settings = ["snap to curve"]
+tests = ["mod/tests/align_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "snap.edge"
+title = "Snap to a banked road edge"
+example = "Select a Game stakes pad stick within 30 m of another colour's banked bend. Use Snap edge and compare the outside and inside on separate attempts."
+expect = "The new position follows the configured half width and its height includes bank. The outside is higher. Undo restores the original stick."
+ui = "Show the selected edge, colour and resulting elevation in the slip."
+guide = "Snap to a road edge (`Ctrl+Num4`)"
+events = ["SnapToEdge"]
+settings = ["snap to edge", "road half width"]
+tests = ["mod/tests/edgesnap_test.cpp"]
+
+[[case]]
+id = "snap.surface"
+title = "Compare To road and Road centre"
+example = "Select an S&D point off centre inside a banked road. Use To road, undo and try Road centre. Repeat To road on the side slope."
+expect = "To road changes only elevation at the offset. Road centre moves the point to the centreline and takes its height. The side slope has no road height snap."
+ui = "Show the owning road tooltip and compare the selected marker against the centreline in both results."
+guide = "Independent S&D elements (solo only)"
+events = ["SnapToRoad", "SnapToCentre"]
+settings = []
+tests = ["mod/tests/road_target_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "bank.angle"
+title = "Set a bend bank"
+example = "On a fitted bend enter a manual bank, step it up and down and lower it to zero. Step down once more to return to Auto."
+expect = "Each step changes bank by half a degree. Manual zero is flat. Auto restores the configured bank at zero design speed."
+ui = "Show the manual value, outer-edge rise and the return to Auto on the same bend."
+guide = "Banked curves (superelevation)"
+events = ["Bank", "SetBank"]
+settings = ["curve bank up", "curve bank down", "bank angle deg"]
+tests = ["mod/tests/bank_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "bank.runoff"
+title = "Compare automatic bank and runoff"
+example = "On two long bends set a positive design speed and a maximum auto bank. Enable Smooth bank entry, set 20 m runoff and compare tangent shares of 1 and 0.67."
+expect = "The tighter bend gets at least as much bank within the cap. On an unconstrained approach the tilt starts about 20 m then 13 m before the curve. Restore settings."
+ui = "Capture the Bank Diagram with curve start and both transition lengths readable."
+guide = "Banked curves (superelevation)"
+events = []
+settings = ["design speed kmh", "bank max deg", "bank auto transition", "bank runoff m", "bank runoff on tangent"]
+tests = ["mod/tests/bank_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "bank.bake"
+title = "Bake a banked road to game stakes"
+example = "On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Pads > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat the preview with no spare colour."
+expect = "Paired edge heights follow local width and bank. One undo clears the baked pad. With no spare colour the bake refuses without planting."
+ui = "Show the new pad colour, reported count and edge pairs at the bend. Capture the refusal separately."
+guide = "Bake a Game stakes road"
+events = ["BakeBank","ConfirmGameBake"]
+settings = ["bake bank to pad", "road width m"]
+tests = ["mod/tests/bake_test.cpp","mod/tests/mapview_test.cpp","mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "bank.rebake"
+title = "Warn when a baked road changes"
+example = "As host, bake a flat Blue bend into Green. Edit another road, then raise Blue's bank to 11.5 degrees in several clicks. Restore the original bank, change it again, then remove the old pad. Repeat solo with a section."
+expect = "Only Blue triggers the warning. One toast per change from current to outdated, with a reminder on the slip. Green stays unchanged. Restoring the road or removing the pad clears the reminder. No warning for a cancelled preview or failed bake."
+ui = "Capture both colour names on the slip and full-screen map, then the cleared reminder after restoring the bank."
+guide = "Bake a Game stakes road"
+events = ["BakeBank","ConfirmGameBake"]
+settings = ["bake bank to pad"]
+tests = ["mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "design.sync"
+title = "Send a Game stakes snapshot"
+example = "On an authorized two-PC Game stakes site, host exports via File > Export design and locates the .sdsync with Open share folder. Guest uses Open snapshot on a local copy. Change only the host bank from 12.5 to 24 degrees. Compare revisions before and after opening a fresh export. Change a stake height, then close the snapshot."
+expect = "The guest can still see MATCH on an older revision. Only opening the newer file updates the bank. Different stakes suspend the design view. Close snapshot restores local inputs. No setting writes or automatic transfers."
+ui = "Capture both File menus, Design view MATCH with both revisions, the two bank values, mismatch warning and Close snapshot. Exclude picker paths."
+guide = "Send or open a multiplayer snapshot"
+events = ["DesignSync"]
+settings = []
+tests = ["mod/tests/design_sync_test.cpp","mod/tests/mapview_test.cpp","mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "design.sync.quantities"
+title = "Compare quantities with different local settings"
+example = "Use a 7 m road with a 3.5 cut slope and 9 cm tolerance. Guest uses 10 m, no slopes and 2 cm. Open the small snapshot, then a new Export with survey attachment while measuring. Try a damaged attachment, close the view and disconnect."
+expect = "The small file shows local quantities. A single file with survey gives matching original totals and missing areas. Measurement restarts when the reference changes. A damaged copy is refused. Local settings, controls and survey survive closing."
+ui = "Pair Quantities LOCAL with Original HOST and its short code. Compare both PCs in the same units while grading is paused. Show File checks, Close snapshot at small map size and restored guest tolerance."
+guide = "Send or open a multiplayer snapshot"
+events = ["DesignSync","ToggleVolumes"]
+settings = ["road width m","cut slope","fill slope","slope reach m","volumes"]
+tests = ["mod/tests/design_sync_test.cpp","mod/tests/mapview_test.cpp","mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "bank.coop"
+title = "Compare a baked bank with a guest"
+example = "On a disposable co-op site, have the host bake a banked three-stick road into an empty colour. Compare that colour on both PCs before using Hold Grade. Try S&D tracking as a guest."
+expect = "Check whether both grade grids show the same high edge. Stop on any mismatch or incomplete bake and collect paired F8 reports. Guests cannot bake and S&D tracking stays off."
+ui = "Capture the host's new pad colour and count, both game grids at the same bend and the solo-only tracking notice."
+guide = "Check a banked road with a guest"
+events = ["BakeBank","ToggleFollowCurves"]
+settings = ["bake bank to pad","follow curves"]
+tests = ["mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "bank.strip"
+title = "Keep a baked road in the project"
+example = "In S&D points, select a banked road with curves enabled. In Edit choose Pads > Create S&D pad. Find the new strip in Elements and try to edit one point."
+expect = "The strip is a separate read-only pad. Its source road remains editable and no game stakes are planted."
+ui = "Capture the strip and source road codes with the read-only state visible."
+guide = "Plant a project pad as game stakes"
+events = ["BakeBank"]
+settings = ["road curves","bake bank to pad"]
+tests = ["mod/tests/road_strip_test.cpp", "mod/tests/independent_test.cpp"]
+
+[[case]]
+id = "pad.legacy"
+title = "Legacy pad copy dispatch (offline)"
+example = "In the integration fixture send PlantProjectPad for a four-corner project pad. Compare locked destinations and an oversized pad with the valid solo copy."
+expect = "Rejected attempts plant nothing. The valid fixture copies four stakes and records one undo step."
+ui = "The fixture has no UI. For the player guide use the current whole-pad preview and its destination colour. Do not describe a separate legacy button."
+guide = "Plant a project pad as game stakes"
+events = ["PlantProjectPad"]
+settings = []
+tests = ["mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "road.tracking"
+title = "Check the Tracking button on foot"
+example = "On foot in solo S&D points with tracking off, select a road and click Tracking. Compare the bound shortcut with the map closed."
+expect = "Both paths keep tracking off and explain the unmet prerequisite. No machine moves."
+ui = "Capture the Tracking button and the refusal text with the selected road visible."
+guide = "S&D Contour Tracking (`Ctrl+T`)"
+events = ["ToggleFollowCurves"]
+settings = ["follow curves"]
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/contour_control_test.cpp"]
+
+[[case]]
+id = "pad.reload"
+title = "Keep the centre point inside a saved outline"
+example = "In S&D points draw a 20 m square. Use Place Point at the centre and raise it. Switch to hull, wait for Saved project, reload the same copy and switch back to Outline."
+expect = "The four corners still bound 400 m². The centre retains its raised height and stays off the boundary through both switches and reload."
+ui = "Pair the pre-save and reloaded Properties views. Show the centre diamond and four boundary circles on the map and in the world."
+guide = "How pads take their shape"
+events = ["PadOutline"]
+settings = ["show in world"]
+tests = ["mod/tests/outline_test.cpp","mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "pad.trim_equal"
+title = "Check the trim warning when all faces tie"
+example = "Use a 20 m square hull pad with one centre point. Compare Pad max edge at 21 m and 19 m, then restore it. Each of the four triangles has a 20 m longest edge."
+expect = "All four faces qualify at 21 m. At 19 m none qualify so the fallback keeps all four. Flag any hint promising partial trimming separately from the geometry."
+ui = "Show the limit, KEPT count, outline and full warning together at both values."
+guide = "Long triangles (`pad max edge m`)"
+events = []
+settings = ["pad max edge m"]
+tests = ["mod/tests/padtrim_test.cpp","mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "curve.loop"
+title = "Step down from a fitted loop radius"
+example = "Load a 20 m square loop with curves on and saved radius requests of 30 m and 10 m on adjacent bends and 4 m on the other two. Step down once on the 30 m bend. Repeat with the two requests swapped."
+expect = "Both adjacent bends initially fit 10 m. One step down from the capped bend selects the next preset, 8 m."
+ui = "Show RADIUS m, Fits and both arcs before and after the step, including the closing leg."
+guide = "Road alignments and curves"
+events = ["Radius"]
+settings = ["road curves","curve radius down"]
+tests = ["mod/tests/align_test.cpp","mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "snap.corner"
+title = "Check To road at a sharp corner and open ends"
+example = "Use an unbanked 8 m wide L-shaped road with straight legs and a 2 m high corner. Try To road on a separate S&D point 1 m beyond both legs on the outside of the corner. Undo and repeat 3 m beyond both, then just past each open end."
+expect = "The first point takes the 2 m corner height without moving sideways. The diagonal 3 m offsets are outside the 4 m radius. Neither they nor the points past open ends snap."
+ui = "Capture the selected height and owning road at the corner, then a rejected location with the road end visible."
+guide = "Independent S&D elements (solo only)"
+events = ["SnapToRoad"]
+settings = ["road curves","road half width","road width m"]
+tests = ["mod/tests/road_target_test.cpp","mod/tests/mapview_test.cpp"]

@@ -1,0 +1,34 @@
+# Playtest runs
+
+Start with **map**. Each row groups cases for one recording by screen or setup. The first 13 rows form the solo queue. Choose the other rows explicitly when the right player, equipment or files are available. Loader and offline checks are shorter because they use separate tools. Split a row across sessions if the fixture, build or permissions change.
+
+| Batch | Setup | Focus | Case IDs in run order |
+|---|---|---|---|
+| `map` | Solo | Map, layers and display | `map.navigate map.focus map.layers map.legend display.units display.slip display.world display.labels` |
+| `keys` | Solo | Keys and the on-foot wheel | `keys.rebind keys.radial keys.controller radial.target radial.actions radial.road` |
+| `select` | Solo | Select and inspect points | `edit.navigate edit.view edit.overlap edit.multiselect edit.identity edit.lock edit.rows` |
+| `move` | Solo | Placement, movement and Undo | `edit.place edit.drag edit.movehere edit.moveall edit.deletegroup edit.clear edit.history` |
+| `height` | Solo | Elevations and snapping to roads | `edit.height edit.offset edit.level edit.ground snap.surface snap.corner` |
+| `draw` | Solo | Draw roads and pads | `draw.road draw.snap draw.offset draw.rectangle draw.freeform` |
+| `pads` | Solo | Pad boundary, trim and copy | `pad.outline pad.trim pad.trim_equal bake.selected bake.whole pad.reload` |
+| `profile` | Solo | Road profile and clearance | `road.grade road.ramp road.profile road.check road.vertical road.width road.vehicle` |
+| `links` | Solo | Links, loops and junctions | `path.manual path.branch path.cap road.split road.continue road.loop junction.fork junction.pad junction.tangent` |
+| `curves` | Solo | Bends, rings and banking | `curve.radius curve.loop curve.rings snap.ring snap.edge bank.angle bank.runoff` |
+| `bake` | Solo | Pads menu and road baking | `bank.strip bake.span bake.section bank.bake bake.restore` |
+| `survey` | Solo | Survey and quantities | `survey.radius survey.original survey.retake survey.quantities survey.remaining survey.shading survey.daylight` |
+| `files` | Solo | File picker and conversion | `share.files share.export share.project share.stakes share.copy share.conflict share.plant` |
+| `projects` | Fixture | Save copies, reloads and source profiles | `source.switch project.draft project.conflict project.persistence source.file` |
+| `record` | Debug | Bookmark, dumps and timeline | `keys.card evidence.bookmark evidence.dump evidence.attachment evidence.timeline` |
+| `cab` | Player | Machine list, camera and attachments | `machine.choose machine.camera machine.inspect machine.calibrate machine.bucket` |
+| `tracking` | Player | Tracking and recovery | `road.tracking machine.tracking machine.coverage machine.interrupt machine.switchback machine.temporary` |
+| `coop` | Two PCs | Permissions, baking and snapshots | `owners.permissions bake.toolbox bank.coop bank.rebake design.sync design.sync.quantities evidence.coop` |
+| `loader` | Loader | Complete menu and live survey | `complete.spawner data.coordinates data.terrain` |
+| `offline` | Offline | CAD files and native fixtures | `share.preflight data.return pad.legacy` |
+
+Use [the run sheet workflow](README.md#choose-cases-for-a-recording) to record results and update the private checklist. Read each [case](../CHECKLIST.md) before assigning it. A row sets the scope of a run, never authorizes an action.
+
+- **Solo** uses disposable fixtures. Start with viewing and inspection. Restrict edits, settings changes, planting and Undo to the approved cases. Leave missing equipment or fixtures blocked.
+- **Fixture** needs separate save copies and restarts. **Debug** combines a recording with its offline review. Reuse the map and world captures for the ZIP checks. The recording-off comparison needs its own session.
+- **Player** covers seats, machines and driving. Keep the temporary road on a separate empty fixture. Stop on unexpected movement.
+- **Two PCs** needs a host and guest. Keep the solo parts of the toolbox and rebake cases open until checked separately. Compare both perspectives before closing a case.
+- **Loader** needs Complete for the spawner and a compatible loader for terrain sampling. **Offline** uses disposable inputs with the game closed. Record command output or fixture results in place of gameplay footage.

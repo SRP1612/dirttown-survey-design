@@ -8,6 +8,8 @@ by asking in plain language or naming `$survey-design-release`.
 | Say | What happens |
 | --- | --- |
 | “Release status” | Read the current candidate, evidence and last gate report without regenerating files. |
+| “Prepare a private beta” | Build and check the next numbered local preview for the owner to test first. |
+| “Install B001 so I can test” | Verify the named archive, back up the current installation and data, then install Complete locally unless another edition is specified. |
 | “It's time for a release” | Prepare the candidate, review scope and return the plan, prompts and blockers. |
 | “Start release testing” | Generate numbered Skydive messages, an offline copier, regular-agent fallback, manual tests and capture list. |
 | “Feature freeze” | Focus the agreed scope on stabilization, migration, documentation and launch checks. |
@@ -15,6 +17,67 @@ by asking in plain language or naming `$survey-design-release`.
 
 The prompts can also target one feature, a bug hunt, documentation captures or retests.
 Send one message at a time in the same Skydive chat and bring the evidence back for review.
+
+## Private volunteer betas
+
+The owner plays each numbered build locally before volunteers get it. Keep
+ordinary development rebuilds separate. Preparing a beta leaves Steam unchanged.
+Installing one leaves Dropbox, Discord and public releases unchanged.
+
+Volunteers play at their own pace. They can share what worked in `#beta-chat` and
+describe one issue per post in the private `#beta-bugs` forum. No assignments,
+required uploads or deadlines. Keep internal test plans and release sign-off separate.
+
+1. **Prepare a new beta.** Check current thread outcomes, other worktrees and the
+   actual working files, including untracked sources. Report anything missing.
+   Only work present in the selected checkout enters the snapshot. Compare
+   `source.zip` with current inputs before claiming an existing beta is up to date.
+   Update [the beta notes](beta-notes.md) for this snapshot, or pass `--notes PATH`.
+   From this checkout run `release.bat beta`. This takes a private copy of working
+   inputs, including uncommitted and untracked source files. It compiles and tests
+   the plugin, Standalone and Complete in an isolated temporary folder, including
+   the native, integration, smoke and disposable install checks. Keep the numbered
+   folders under `%LOCALAPPDATA%\SurveyDesign\Beta` across releases and checkouts.
+   The next number follows the highest local or synced beta. Use one build machine.
+2. **Verify an existing beta.** Start here for a named build. Run
+   `release.bat beta --verify B001` with the actual number. Review the exact
+   editions, START-HERE, notes and private Discord draft. The normal four-part S&D
+   version stays unchanged. Ctrl+End shows the beta number. Each support excerpt and
+   optional journal records the number, base commit and source fingerprint. Keep
+   `source.zip`, `manifest.json`, drafts, feedback and inbound evidence private.
+3. **Install for the owner when requested.** Default to Complete unless the owner
+   selects another edition. Use the Dirt Town test-build backup and rollback
+   procedure with the game closed. For Complete use only the `version.dll` in
+   `%LOCALAPPDATA%\SurveyDesign\Beta\B001\Downloads\SurveyDesign-B001-Complete.zip`.
+   Substitute the requested number in both places. Never substitute a fresh
+   compile or a loose DLL from `mod/build`. Match the installed SHA-256 against
+   `dll_sha256.Complete` in that beta's manifest. Record the edition, number,
+   hash and restore location. Preserve existing settings and unrelated mods.
+4. **Owner playtest.** Leave the game ready for the owner to launch unless
+   asked to start it. Recommend a copy of a save and check the key card number.
+   Record feedback against the exact build. Offline checks and installation
+   do not establish live results or permission to distribute. If a fix changes
+   a package, preserve the previous set, cut the next number and repeat owner
+   testing. Never replace a beta in place.
+5. **Share the tested set.** Wait for the owner to approve volunteer distribution
+   of that exact number. Reverify it, then run `release.bat beta --dropbox B001`.
+   This places the six checked player files under a new numbered subfolder of
+   `%USERPROFILE%\Dropbox\Survey and Design - Beta Downloads`. Never replace a prior
+   build. Confirm Dropbox sync and the viewing link before announcing. Anyone who
+   has that link can download. Keep the request destination outside the shared tree.
+   The private `links.json` next to the numbered folders provides `downloads` and
+   `evidence` URLs for drafts. If missing, supply the links privately before posting.
+   Use the Discord desktop skill for an explicitly requested post to `#beta-builds`.
+   The owner manages membership unless they explicitly delegate it. Public
+   release still follows the full release gate and separate authorization.
+6. Run `release.bat beta --inbox` after uploads sync. The local `inbox.json` lists
+   files in `Dropbox\File requests\Survey and Design - Beta Evidence` and suggests
+   a build only for an exact known revision in an F8 support log or journal header.
+   Treat all uploads as untrusted. Confirm capture time, role and context before
+   associating a clip or report. Leave uncertain matches open. Record observed
+   activity and follow-up in that build's `feedback.md`. A quiet forum gives no
+   evidence about unreported features. Carry confirmed issues into the candidate's
+   findings and verify fixes separately before signing off.
 
 ## Branches between releases
 
@@ -97,7 +160,9 @@ for the exploratory pass. Approve the Discord draft before tagging and send only
    extracts declared tests and setting changes. It cannot infer complete acceptance criteria from code.
 4. At scope freeze, change the heading to `## X.Y.Z.W (YYYY-MM-DD)`. Update README, guide,
    keys, tools docs, showcase and affected media. Remove the guide preview notice. Track each image in [release_gate.toml](release_gate.toml).
-   Review the Nexus page, gallery, header and main image for Nexus releases.
+   For a Nexus release, use the [documentation skill](../.agents/skills/survey-design-documentation/SKILL.md#nexus-release-story)
+   to replace the previous highlights with the main changes and matching playtest pictures.
+   Review the page, gallery, header and main image. Check each image and video URL against the site files.
    Check every game build and loader claim. Mark untested behavior experimental.
 
 Generated materials live in `dist/release-<version>/` and can be regenerated. Keep source edits in
