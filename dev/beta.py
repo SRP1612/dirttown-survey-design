@@ -91,15 +91,17 @@ def compile_and_test(work):
     batch(r"mod\build.bat", "all")
     # Separate output trees. Wait for every worker before packaging or timing frames.
     with ThreadPoolExecutor(3) as pool:
+        native = pool.submit(batch, r"mod\tests\run_tests.bat", "compile")
         playtest = pool.submit(batch, r"mod\tests\playtest_integration.bat")
         manual = pool.submit(run, sys.executable, "-I", "docs/build_manual.py")
         batch(r"mod\tests\standalone_smoke.bat")
         batch(r"mod\tests\complete_smoke.bat")
         manual.result()
         playtest.result()
+        native.result()
     for edition in ("standalone", "complete"):
         run(sys.executable, "-I", f"mod/tests/{edition}_install.py")
-    batch(r"mod\tests\run_tests.bat")
+    batch(r"mod\tests\run_tests.bat", "run")
 
 
 def welcome(number):

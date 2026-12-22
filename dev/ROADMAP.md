@@ -53,6 +53,24 @@ If it ever matters:
    features are needed into the game's colours, automatically by job area (import by stages, `--only`, already
    does this by hand).
 
+### Split `mapview::Draw` for faster builds, added 2026-12-22
+Parked by choice. `Draw` in `mod/src/mapview.h` is one function of about 4,000 lines with 46 lambdas, and MSVC
+optimizes each function on a single thread. Measured on the owner's PC (`/d2cgsummary`):
+
+- `Draw` takes about 17 of the 25 seconds of code generation for `survey_design.cpp`. The next largest function takes 1.5.
+- A beta compiles it six times: the plugin, the shared Standalone / Complete object, `mapview_test`,
+  `map_draw_perf_test`, `playtest_integration` and `slip_volumes_integration`.
+- With optimization off for `Draw` alone, compiling that file fell from about 32 s to 19 s. That is the most a split
+  could save per compile. Estimated effect: 20 to 35 s off a beta and `build.bat both` from about 40 s to 27 s.
+
+When it is picked up, wait until no other work is open in `mapview.h`. Move one block at a time into its own function
+(toolbar, layers, panels, input), passing shared locals through a small per-frame struct, with no behavior change in
+the same commit. Run `mapview_test.bat` and `map_draw_perf_test.bat` after each move and compare the frame times. Keep the
+new functions from being inlined back into `Draw` (`__declspec(noinline)`) and confirm the gain with `/d2cgsummary`.
+
+Tried and not worth repeating: `/cgthreads8` (about 2 s, nothing once `Draw` is out of the way) and `/Od` for
+`mapview_test` (compiles about 20 s faster, runs about 22 s slower even in six processes).
+
 ## Far-off wish list
 
 These ideas can wait while we playtest and refine the current tools with other players. Nothing here is scheduled or required for a release.

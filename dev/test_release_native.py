@@ -1,4 +1,5 @@
 """Build orchestration regressions without requiring MSVC or a game installation."""
+from contextlib import redirect_stdout
 import io
 import os
 from pathlib import Path
@@ -102,6 +103,8 @@ class NativeBuildTests(unittest.TestCase):
         for stage in ("compile", "execute"):
             def fail(args, **kwargs):
                 compiling = args[0] == "cl"
+                if compiling:
+                    native_tests.exe("a_test").touch()
                 if stage == "compile":
                     self.assertTrue(compiling, "ran a stale test executable")
                 return subprocess.CompletedProcess(args, int((stage == "compile") == compiling), b"")
@@ -110,6 +113,59 @@ class NativeBuildTests(unittest.TestCase):
                     patch.object(subprocess, "run", side_effect=fail), patch("sys.stdout", buffer=io.BytesIO()), \
                     self.assertRaisesRegex(SystemExit, "FAILED: a_test.cpp"):
                 native_tests.main("a_test")
+
+    def test_failed_compile_leaves_nothing_to_run(self):
+        Path("tests/build").mkdir(parents=True)
+        Path("tests/a_test.cpp").touch()
+        Path("tests/mapview_test.cpp").touch()
+        native_tests.exe("a_test").write_bytes(b"stale")
+        broken = subprocess.CompletedProcess([], 1, b"")
+        with patch.object(native_tests, "UI", ()), patch.object(native_tests, "imgui", return_value=[]), \
+                patch.object(subprocess, "run", return_value=broken) as run, \
+                patch("sys.stdout", buffer=io.BytesIO()):
+            with self.assertRaisesRegex(SystemExit, "BUILD FAILED"):
+                native_tests.main("compile")
+            run.reset_mock()
+            with self.assertRaisesRegex(SystemExit, "Not compiled: a_test"):
+                native_tests.main("run")
+            run.assert_not_called()
+
+    def test_unlisted_map_case_is_refused(self):
+        source = "static void TestOne() {\n}\nstatic void TestTwo(bool on) {\n}\nCASE(TestOne),\n"
+        with self.assertRaisesRegex(SystemExit, "kCases.*: TestTwo$"):
+            native_tests.check_map_cases(source)
+        native_tests.check_map_cases(source + "TestTwo(true);")
+
+    def test_every_map_case_runs_and_must_report(self):
+        Path("tests/build").mkdir(parents=True)
+        Path("tests/a_test.cpp").touch()
+        for name in ("a_test", *native_tests.UI):
+            native_tests.exe(name).touch()
+        cases = ["TestOne", "TestTwo(false)", "TestPenRoad"]
+        for bad, code, text in ((None, 0, b""), ("TestTwo(false)", 1, b"FAIL line 1"), ("TestTwo(false)", 0, b"")):
+            ran = []
+
+            def run(args, **kwargs):
+                name, case = Path(args[0]).stem, args[1] if len(args) > 1 else None
+                if case == "--list":
+                    return subprocess.CompletedProcess(args, 0, "\n".join(cases))
+                ran.append((name, case))
+                if case and case == bad:
+                    return subprocess.CompletedProcess(args, code, text)
+                return subprocess.CompletedProcess(args, 0, b"mapview: 2 checks, 0 failed\n")
+
+            with self.subTest(bad=bad, code=code), patch.object(subprocess, "run", side_effect=run), \
+                    redirect_stdout(io.TextIOWrapper(io.BytesIO(), write_through=True)) as out:
+                if bad:
+                    with self.assertRaisesRegex(SystemExit, r"FAILED: mapview_test.cpp TestTwo\(false\)"):
+                        native_tests.main("run")
+                    self.assertNotIn(("map_draw_perf_test", None), ran)
+                else:
+                    native_tests.main("run")
+                    self.assertEqual({c for n, c in ran if n == "mapview_test"}, set(cases))
+                    self.assertEqual(ran[-1], ("map_draw_perf_test", None))
+                    self.assertEqual(len(ran), 6)
+                    self.assertIn(b"mapview: 6 checks, 0 failed (3 cases)", out.buffer.getvalue())
 
 
 if __name__ == "__main__":

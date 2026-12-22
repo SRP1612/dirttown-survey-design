@@ -5067,24 +5067,7 @@ static void TestRadialLayout() {
     }
 }
 
-int main() {
-    TestRadialLayout();
-    TestNearestProjectEnd();
-    TestInsertOnClosingLeg();
-    TestTrimmedProjectTransition();
-    TestPadTransitionEditor();
-    TestMultiplayerPads();
-    TestDirectBake();
-    TestQuantitiesCoverage();
-    TestTwoPadEntrances();
-    TestForkEditor();
-    TestJunctionNetwork();
-    TestIndependentNoOpHistory();
-    TestIndependentHistoryRefitHint();
-    TestProjectLocksAndHistory();
-    TestIndependentEditor();
-    TestBranchEdges();
-    TestGroundLines();
+static void TestValueParsing() {
     double pct;
     CHECK(mapview::ParseBankAngle("12.75", pct) && Near(bank::PctToDeg(pct), 12.75, 1e-9));
     CHECK(mapview::ParseRange("17.625", pct, 3, 200) && pct == 17.625);
@@ -5097,68 +5080,152 @@ int main() {
     CHECK(mapview::ParseBankAngle("45", pct) && pct == 100);
     for (const char* bad : {"", "-1", "45.01", "100", "1.2.3", "nan", "inf"})
         CHECK(!mapview::ParseBankAngle(bad, pct));
-    TestProfilePanel();
-    TestReadoutUnits();
-    TestSettingsSnapshot();
-    TestRoadWidthControls(false);
-    TestRoadWidthControls(true);
-    TestProjectPaths();
-    TestCheckPanel();
-    {
-        mapview::MapState defaults;
-        CHECK(!defaults.unfinished && Near(defaults.tolerance, 0.03));
-        CHECK(Near(mapview::NextTolerance(defaults.tolerance), 0.04) && Near(mapview::NextTolerance(0.50), 0.01));
-        vol::Totals coverage; CHECK(!mapview::MissingCoverage(coverage)); coverage.missing = 1; CHECK(mapview::MissingCoverage(coverage));
-        CHECK(defaults.contours && defaults.curves && !defaults.proposed && !defaults.tint && !defaults.cfContours);
-        CHECK(defaults.detail == map_perf::Detail::Normal);
-        CHECK(defaults.terrainOpacity == 1 && defaults.designOpacity == 1 && defaults.annotationOpacity == 1);
-        CHECK(!map_perf::NeedsDesign(defaults.proposed, defaults.tint, defaults.cfContours));
-        CHECK(map_perf::Opacity(defaults.terrainOpacity, true) == 0.5f);
+}
+
+static void TestDefaults() {
+    mapview::MapState defaults;
+    CHECK(!defaults.unfinished && Near(defaults.tolerance, 0.03));
+    CHECK(Near(mapview::NextTolerance(defaults.tolerance), 0.04) && Near(mapview::NextTolerance(0.50), 0.01));
+    vol::Totals coverage; CHECK(!mapview::MissingCoverage(coverage)); coverage.missing = 1; CHECK(mapview::MissingCoverage(coverage));
+    CHECK(defaults.contours && defaults.curves && !defaults.proposed && !defaults.tint && !defaults.cfContours);
+    CHECK(defaults.detail == map_perf::Detail::Normal);
+    CHECK(defaults.terrainOpacity == 1 && defaults.designOpacity == 1 && defaults.annotationOpacity == 1);
+    CHECK(!map_perf::NeedsDesign(defaults.proposed, defaults.tint, defaults.cfContours));
+    CHECK(map_perf::Opacity(defaults.terrainOpacity, true) == 0.5f);
+}
+
+static void TestClipEdge() {
+    ImVec2 p(-20000, 5), q(20000, 5);
+    CHECK(mapview::ClipEdge(p, q, {0, 0}, {10, 10}));
+    CHECK(Near(p.x, 0, .01) && Near(q.x, 10, .01));
+    p = {-10, -5}; q = {30, -5};
+    CHECK(!mapview::ClipEdge(p, q, {0, 0}, {10, 10}));
+}
+
+struct Case { const char* name; void (*run)(); };
+#define CASE(f) {#f, f}
+// Every case builds its own Rig, so native_tests.py can run them in separate processes.
+static const Case kCases[] = {
+    CASE(TestRadialLayout),
+    CASE(TestNearestProjectEnd),
+    CASE(TestInsertOnClosingLeg),
+    CASE(TestTrimmedProjectTransition),
+    CASE(TestPadTransitionEditor),
+    CASE(TestMultiplayerPads),
+    CASE(TestDirectBake),
+    CASE(TestQuantitiesCoverage),
+    CASE(TestTwoPadEntrances),
+    CASE(TestForkEditor),
+    CASE(TestJunctionNetwork),
+    CASE(TestIndependentNoOpHistory),
+    CASE(TestIndependentHistoryRefitHint),
+    CASE(TestProjectLocksAndHistory),
+    CASE(TestIndependentEditor),
+    CASE(TestBranchEdges),
+    CASE(TestGroundLines),
+    CASE(TestValueParsing),
+    CASE(TestProfilePanel),
+    CASE(TestReadoutUnits),
+    CASE(TestSettingsSnapshot),
+    {"TestRoadWidthControls(false)", [] { TestRoadWidthControls(false); }},
+    {"TestRoadWidthControls(true)", [] { TestRoadWidthControls(true); }},
+    CASE(TestProjectPaths),
+    CASE(TestCheckPanel),
+    CASE(TestDefaults),
+    CASE(TestClipEdge),
+    CASE(TestCardPlace),
+    CASE(TestSelectNone),
+    CASE(TestTraceCappedKeepsInterval),
+    CASE(TestGridZoom),
+    CASE(TestRampAndBands),
+    CASE(TestShadeAndCfContours),
+    CASE(TestOff),
+    CASE(TestViewAndRightClick),
+    CASE(TestToolbar),
+    CASE(TestDrag),
+    CASE(TestSnap),
+    CASE(TestAdd),
+    CASE(TestDelete),
+    CASE(TestCancel),
+    CASE(TestDesignChanges),
+    CASE(TestImportPanel),
+    CASE(TestExtent),
+    CASE(TestMoveAll),
+    CASE(TestClearAll),
+    CASE(TestRampRange),
+    CASE(TestVehicle),
+    CASE(TestMultiSelect),
+    CASE(TestMultiLocked),
+    CASE(TestBoxSelect),
+    CASE(TestMultiDrag),
+    CASE(TestRoadTools),
+    CASE(TestProjectRampHistory),
+    CASE(TestStickMenu),
+    CASE(TestMenuVehicle),
+    CASE(TestLockedStickMenu),
+    CASE(TestRampClickLocked),
+    CASE(TestSelectionPanel),
+    CASE(TestPanelLocked),
+    CASE(TestStakeConvertPanel),
+    CASE(TestReversePickLevel),
+    CASE(TestNoticeAndFooterGeometry),
+    CASE(TestFooterTooltips),
+    CASE(TestConnectNeedsEdit),
+    CASE(TestDraftHintGeometry),
+    CASE(TestDraftControlsLayer),
+    CASE(TestLegendZoom),
+    CASE(TestLegendLocks),
+    CASE(TestDmNames),
+    CASE(TestDmRename),
+    CASE(TestDmSelectAll),
+    CASE(TestDmZoom),
+    CASE(TestDmHide),
+    CASE(TestDmWorldLock),
+    CASE(TestUndoRedo),
+    CASE(TestRampPreview),
+    CASE(TestIndependentPages),
+    CASE(TestIndependentOverlap),
+    CASE(TestContinueAndRowActions),
+    CASE(TestIndependentSnaps),
+    CASE(TestPenPad),
+    CASE(TestNativeRoadPreview),
+    CASE(TestPenPendingLifecycle),
+    CASE(TestPenRoad),
+    CASE(TestPenSnaps),
+    CASE(TestPenBlocked),
+    CASE(TestPenMark),
+    CASE(TestPenLocks),
+    CASE(TestLoopRoad),
+    CASE(TestMapWindow),
+    CASE(TestLegendFold),
+    CASE(TestStatusBar),
+    CASE(TestDashClip),
+    CASE(TestShareSteps),
+    CASE(TestOpacity),
+    CASE(TestBankDock),
+    CASE(TestBankResizeAndSurveyPanel),
+    CASE(TestEditNoneAndCancel),
+    CASE(TestManualHeightDisplay),
+    CASE(TestKeysCardLayer),
+    CASE(TestSourceSelector),
+    CASE(TestKeybindsPanel),
+    CASE(TestMapUpdateTrack),
+};
+#undef CASE
+
+// No arguments: every case in order. --list: the case names. Otherwise the named cases.
+int main(int argc, char** argv) {
+    if (argc == 2 && !strcmp(argv[1], "--list")) {
+        for (const Case& c : kCases) puts(c.name);
+        return 0;
     }
-    {
-        ImVec2 p(-20000, 5), q(20000, 5);
-        CHECK(mapview::ClipEdge(p, q, {0, 0}, {10, 10}));
-        CHECK(Near(p.x, 0, .01) && Near(q.x, 10, .01));
-        p = {-10, -5}; q = {30, -5};
-        CHECK(!mapview::ClipEdge(p, q, {0, 0}, {10, 10}));
+    if (argc < 2) for (const Case& c : kCases) c.run();
+    for (int i = 1; i < argc; i++) {
+        const Case* found = nullptr;
+        for (const Case& c : kCases) if (!strcmp(c.name, argv[i])) found = &c;
+        if (!found) { printf("Unknown case %s\n", argv[i]); return 2; }
+        found->run();
     }
-    TestCardPlace();
-    TestSelectNone();
-    TestTraceCappedKeepsInterval();
-    TestGridZoom();
-    TestRampAndBands();
-    TestShadeAndCfContours();
-    TestOff();
-    TestViewAndRightClick();
-    TestToolbar();
-    TestDrag();
-    TestSnap();
-    TestAdd();
-    TestDelete();
-    TestCancel();
-    TestDesignChanges();
-    TestImportPanel();
-    TestExtent();
-    TestMoveAll();
-    TestClearAll();
-    TestRampRange();
-    TestVehicle();
-    TestMultiSelect(); TestMultiLocked();
-    TestBoxSelect();
-    TestMultiDrag();
-    TestRoadTools();
-    TestProjectRampHistory();
-    TestStickMenu(); TestMenuVehicle(); TestLockedStickMenu(); TestRampClickLocked();
-    TestSelectionPanel(); TestPanelLocked(); TestStakeConvertPanel(); TestReversePickLevel(); TestNoticeAndFooterGeometry(); TestFooterTooltips(); TestConnectNeedsEdit(); TestDraftHintGeometry(); TestDraftControlsLayer();
-    TestLegendZoom(); TestLegendLocks();
-    TestDmNames(); TestDmRename(); TestDmSelectAll(); TestDmZoom(); TestDmHide(); TestDmWorldLock(); 
-    TestUndoRedo();
-    TestRampPreview();
-    TestIndependentPages(); TestIndependentOverlap(); TestContinueAndRowActions(); TestIndependentSnaps(); TestPenPad(); TestNativeRoadPreview(); TestPenPendingLifecycle(); TestPenRoad(); TestPenSnaps(); TestPenBlocked(); TestPenMark(); TestPenLocks();
-    TestLoopRoad();
-    TestMapWindow(); TestLegendFold(); TestStatusBar();
-    TestDashClip(); TestShareSteps(); TestOpacity(); TestBankDock(); TestBankResizeAndSurveyPanel(); TestEditNoneAndCancel(); TestManualHeightDisplay(); TestKeysCardLayer(); TestSourceSelector(); TestKeybindsPanel();
-    TestMapUpdateTrack();
     printf("mapview: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

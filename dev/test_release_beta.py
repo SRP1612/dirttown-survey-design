@@ -52,7 +52,7 @@ class BetaTests(unittest.TestCase):
         (self.root / "mod/complete").mkdir(parents=True)
         (self.root / "mod/complete/prepare.py").write_text(
             "from pathlib import Path\nSOURCE = Path(__file__).resolve().parent / 'upstream'\n")
-        for failure in ("playtest_integration.bat", "build_manual.py", "standalone_smoke.bat", "run_tests.bat"):
+        for failure in ("playtest_integration.bat", "build_manual.py", "standalone_smoke.bat", "compile", "run"):
             calls = []
 
             def run(args, *, cwd, check, env):
@@ -67,8 +67,8 @@ class BetaTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, failure):
                     beta.compile_and_test(self.root)
                 self.assertEqual(calls[0][-2:], (r"mod\build.bat", "all"))
-                if failure != "run_tests.bat":
-                    self.assertFalse(any(c[-1].endswith("run_tests.bat") for c in calls))
+                # Tests and frame timing only start after every overlapping check has passed.
+                self.assertEqual(any(c[-1] == "run" for c in calls), failure == "run")
 
     def test_sequence_includes_shared_and_ignores_temporary_directories(self):
         (self.private / ".build-temp").mkdir()
