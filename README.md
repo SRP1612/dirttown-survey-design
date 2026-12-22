@@ -72,8 +72,9 @@ The ZIP can contain your account ID, screenshots and logs. [Review it for privat
 
 ## Building
 
-Use Visual Studio 2022 or newer with Desktop development with C++ and a Windows SDK containing DXC. The SDK headers, Dear ImGui and build helper are included in `mod\vendor`. No sibling loader checkout is needed.
+Use Python 3.11+, Visual Studio 2022 or newer with Desktop development with C++ and a Windows SDK containing DXC. The SDK headers, Dear ImGui and build helper are included in `mod\vendor`. No sibling loader checkout is needed.
 
+- `mod\build.bat all` builds all three editions. Standalone and Complete share one fresh S&D object in this invocation. Run both smoke checks afterwards.
 - `mod\build.bat both` rebuilds the regular plugin and standalone edition from the same checkout without installing either.
 - `mod\build.bat` builds the regular plugin in `mod\build\survey_design.dll`.
 - `mod\build.bat complete` links S&D into the full loader. The first run fetches the pinned upstream source with Git. `mod\complete\loader.patch` applies to a clean staged copy. Run `mod\tests\complete_smoke.bat` for offline loader checks. After building Complete and the regular plugin, run `python -I docs\build_manual.py` then `python -I mod\complete\package.py`. Both ZIPs go to `dist\preview\integrated`. Test installation in isolation with `python -I mod\tests\complete_install.py`.
@@ -82,6 +83,10 @@ Use Visual Studio 2022 or newer with Desktop development with C++ and a Windows 
 - `python -I mod\standalone\preview.py` puts separate test ZIPs in `dist\preview`. Rebuild both DLLs first. Run `python -I mod\tests\standalone_install.py` to package and check installation in a temporary folder.
 
 `release.bat build` builds and smoke-tests the plugin, Standalone and Complete. It runs `package.bat` to rebuild the guide and stage four ZIPs in `dist\`, including the optional tools. It does not install or publish them. See the [release handbook](dev/RELEASING.md). Only `mod\build.bat install` copies the plugin into the game.
+
+Run `mod\tests\run_tests.bat` for native regression checks. Up to six compilers run at once by default. Set `SD_TEST_JOBS=2` for a lighter load. Tests run one at a time after compilation, with the frame timing check last. Keep other builds out of the same checkout until it finishes.
+
+Builds reuse Dear ImGui objects from `%LOCALAPPDATA%\SurveyDesign\BuildCache`. The cache separates compiler, SDK, flags, configuration and source inputs. Set `SD_BUILD_CACHE` to a different absolute directory for a cold run or use `SD_BUILD_CACHE=off` to disable reuse. Removing this cache between runs is safe.
 
 ## Updating the guide
 

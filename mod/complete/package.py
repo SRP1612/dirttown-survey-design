@@ -19,7 +19,7 @@ def write_complete(archive, version, compression=ZIP_DEFLATED):
     if not guide.exists() or any((ROOT / "docs" / n).stat().st_mtime > guide.stat().st_mtime
                                  for n in ("GUIDE.md", "build_manual.py")):
         raise SystemExit("Run python docs/build_manual.py before packaging.")
-    inputs = [MOD / "mod.toml", MOD / "build.bat", *MOD.joinpath("src").glob("*.*"),
+    inputs = [MOD / "mod.toml", MOD / "build.bat", MOD / "native_build.py", *MOD.joinpath("src").glob("*.*"),
               HERE / "prepare.py", HERE / "loader.patch"]
     if not DLL.is_file() or any(p.stat().st_mtime > DLL.stat().st_mtime for p in inputs):
         raise SystemExit("Missing or stale Complete DLL. Run mod\\build.bat complete.")

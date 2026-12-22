@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -82,18 +83,20 @@ def compile_and_test(work):
     def batch(script, *args):
         run("cmd", "/d", "/c", script, *args, beta=script == r"mod\build.bat")
 
-    # build.bat generates the shader headers used by the integration fixture.
-    batch(r"mod\build.bat", "both")
-    batch(r"mod\tests\standalone_smoke.bat")
-    batch(r"mod\tests\playtest_integration.bat")
     # Reuse the pinned upstream Git objects without modifying the regular build.
     source = runpy.run_path(str(work / "mod/complete/prepare.py"))["SOURCE"]
     cache = REPO / source.relative_to(work)
     if cache.is_dir():
         run("git", "clone", "--no-hardlinks", "--no-checkout", str(cache), str(source))
-    batch(r"mod\build.bat", "complete")
-    batch(r"mod\tests\complete_smoke.bat")
-    run(sys.executable, "-I", "docs/build_manual.py")
+    batch(r"mod\build.bat", "all")
+    # Separate output trees. Wait for every worker before packaging or timing frames.
+    with ThreadPoolExecutor(3) as pool:
+        playtest = pool.submit(batch, r"mod\tests\playtest_integration.bat")
+        manual = pool.submit(run, sys.executable, "-I", "docs/build_manual.py")
+        batch(r"mod\tests\standalone_smoke.bat")
+        batch(r"mod\tests\complete_smoke.bat")
+        manual.result()
+        playtest.result()
     for edition in ("standalone", "complete"):
         run(sys.executable, "-I", f"mod/tests/{edition}_install.py")
     batch(r"mod\tests\run_tests.bat")

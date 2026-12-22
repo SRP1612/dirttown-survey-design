@@ -48,6 +48,28 @@ class BetaTests(unittest.TestCase):
             beta="B001", revision=REV, source_sha256=beta.digest(b"private"),
             sums_sha256=beta.digest(sums), dll_sha256=dlls)))
 
+    def test_beta_waits_for_background_checks_and_stops_on_failure(self):
+        (self.root / "mod/complete").mkdir(parents=True)
+        (self.root / "mod/complete/prepare.py").write_text(
+            "from pathlib import Path\nSOURCE = Path(__file__).resolve().parent / 'upstream'\n")
+        for failure in ("playtest_integration.bat", "build_manual.py", "standalone_smoke.bat", "run_tests.bat"):
+            calls = []
+
+            def run(args, *, cwd, check, env):
+                self.assertTrue(check)
+                self.assertEqual(cwd, self.root)
+                calls.append(args)
+                if args[-1].endswith(failure):
+                    raise RuntimeError(failure)
+
+            with self.subTest(failure=failure), patch.object(beta, "REPO", self.root), \
+                    patch.object(beta.subprocess, "run", side_effect=run), redirect_stdout(StringIO()):
+                with self.assertRaisesRegex(RuntimeError, failure):
+                    beta.compile_and_test(self.root)
+                self.assertEqual(calls[0][-2:], (r"mod\build.bat", "all"))
+                if failure != "run_tests.bat":
+                    self.assertFalse(any(c[-1].endswith("run_tests.bat") for c in calls))
+
     def test_sequence_includes_shared_and_ignores_temporary_directories(self):
         (self.private / ".build-temp").mkdir()
         (self.shared / "B099").mkdir()

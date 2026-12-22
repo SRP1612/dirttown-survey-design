@@ -20,7 +20,7 @@ def text_copy(path):
 def write_plugin(archive):
     """Build the separate Mod Loader plugin."""
     plugin = MOD / "build/survey_design.dll"
-    inputs = [MOD / "mod.toml", MOD / "build.bat", *MOD.joinpath("src").glob("*.*")]
+    inputs = [MOD / "mod.toml", MOD / "build.bat", MOD / "native_build.py", *MOD.joinpath("src").glob("*.*")]
     if not plugin.is_file() or any(p.stat().st_mtime > plugin.stat().st_mtime for p in inputs):
         raise SystemExit("Missing or stale survey_design.dll. Run mod\\build.bat first.")
     folder = "mods/survey_design/"
@@ -44,7 +44,7 @@ def write_docs(z, docs):
 
 def write_standalone(archive, version, compression=ZIP_DEFLATED):
     standalone = MOD / "build/standalone/version.dll"
-    inputs = [MOD / "mod.toml", MOD / "build.bat", *MOD.joinpath("src").glob("*.*"), *HERE.glob("*.cpp"),
+    inputs = [MOD / "mod.toml", MOD / "build.bat", MOD / "native_build.py", *MOD.joinpath("src").glob("*.*"), *HERE.glob("*.cpp"),
               *HERE.glob("*.h"), HERE / "events.asm", HERE / "settings.py", HERE / "version.def", HERE / "version.rc"]
     if not standalone.is_file() or any(p.stat().st_mtime > standalone.stat().st_mtime for p in inputs):
         raise SystemExit("Missing or stale version.dll. Rebuild standalone before packaging.")

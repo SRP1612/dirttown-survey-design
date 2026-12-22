@@ -184,9 +184,8 @@ def main():
     if cmd == "build":
         if policy.git("tag", "--list", "v" + plan.version):
             raise ValueError("Refusing to replace archives for a tagged version")
-        run("cmd", "/d", "/c", r"mod\build.bat", "both")
+        run("cmd", "/d", "/c", r"mod\build.bat", "all")
         run("cmd", "/d", "/c", r"mod\tests\standalone_smoke.bat")
-        run("cmd", "/d", "/c", r"mod\build.bat", "complete")
         run("cmd", "/d", "/c", r"mod\tests\complete_smoke.bat")
         run("cmd", "/d", "/c", r".\package.bat")
         packet.generate(plan)
