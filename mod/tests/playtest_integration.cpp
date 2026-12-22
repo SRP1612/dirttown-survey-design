@@ -872,15 +872,15 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
     REQUIRE(g_undo.Empty() && strstr(g_hud.msg, "import")); g_importBusy = false;
     REQUIRE(reset());
     // Three wheel notches delivered in one frame and their independent undo.
-    char value[128];
+    l10n::Line value{};
     size_t fi = 0, pi = 0;
     REQUIRE(g_design.At(g_stake, &fi, &pi));
-    REQUIRE(RadialValue(0, fi, pi, value) && !strcmp(value, "Height  10.00 m"));
+    REQUIRE(RadialValue(0, fi, pi, value) && value.text == "Height  10.00 m");
     for (int i=0; i<3; ++i) EditKeys(false, nullptr, 1);
     REQUIRE(std::fabs(pool[0][1].mark - 10.3) < .001 && g_undo.Size() == 3);
-    REQUIRE(RadialValue(0, fi, pi, value) && !strcmp(value, "Height  10.30 m"));
+    REQUIRE(RadialValue(0, fi, pi, value) && value.text == "Height  10.30 m");
     readout::standard = true;
-    REQUIRE(RadialValue(0, fi, pi, value) && !strcmp(value, "Height  33.79 ft"));
+    REQUIRE(RadialValue(0, fi, pi, value) && value.text == "Height  33.79 ft");
     readout::standard = false;
     Undo(); REQUIRE(std::fabs(pool[0][1].mark - 10.2) < .001);
     Undo(); REQUIRE(std::fabs(pool[0][1].mark - 10.1) < .001);
@@ -2237,14 +2237,14 @@ key="I / K"
         api.version = 0; api.Session = nullptr;                // alone: both steps apply and are saved
         BendRadiusStep(0, 1, true);
         REQUIRE(g_radius.size() == 1 && g_radius.begin()->second == 12 && Exists(g_radiiFile));
-        char value[128];
+        l10n::Line value{};
         // Simulate the alignment rebuild after the step and then a shorter neighbouring leg.
         auto& fitted = g_align[0].bends[0];
         fitted.R = fitted.want = g_radius.begin()->second;
-        REQUIRE(RadialValue(1, 0, 1, value) && !strcmp(value, "Radius  12.00 m  (limit 20.00 m)"));
+        REQUIRE(RadialValue(1, 0, 1, value) && value.text == "Radius  12.00 m  (limit 20.00 m)");
         fitted.st = align::Reduced;
         fitted.R = fitted.capR = 10;
-        REQUIRE(RadialValue(1, 0, 1, value) && !strcmp(value, "Radius  10.00 m  (limit)"));
+        REQUIRE(RadialValue(1, 0, 1, value) && value.text == "Radius  10.00 m  (limit)");
         g_align[0].bends[0] = bend;
         EditBendBank(0, 1, 1);
         REQUIRE(g_bankE.size() == 1 && Exists(bankFile));
@@ -2255,7 +2255,7 @@ key="I / K"
         bankInput.value = "30";
         MapEdit(bankInput);
         REQUIRE(std::fabs(g_bankE.begin()->second - 100.0 / std::sqrt(3.0)) < 1e-9);
-        REQUIRE(RadialValue(2, 0, 1, value) && !strcmp(value, "Bank  30.0\xC2\xB0"));
+        REQUIRE(RadialValue(2, 0, 1, value) && value.text == "Bank  30.0\xC2\xB0");
         // #42: a short approach caps the radial value even between half-metre steps.
         g_bank.resize(1);
         auto& el = g_bank[0].el;
@@ -2268,7 +2268,7 @@ key="I / K"
         REQUIRE(GradeSetting(key) == 1.25);
         EditGradeBreak(0, 1, 1);
         REQUIRE(GradeSetting(key) == 1.25 && strstr(g_hud.msg, "maximum"));
-        REQUIRE(RadialValue(3, 0, 1, value) && !strcmp(value, "Grade break  1.25 m"));
+        REQUIRE(RadialValue(3, 0, 1, value) && value.text == "Grade break  1.25 m");
         REQUIRE(!RadialValue(3, 0, 0, value) && strstr(g_hud.msg, "maximum"));
         EditGradeBreak(0, 1, -1);
         REQUIRE(GradeSetting(key) == 1.0);
@@ -2292,7 +2292,7 @@ key="I / K"
             grade = g_align[0].bends[0].pi.grade = saved;
             g_hud.msg[0] = 0;
             REQUIRE(!ProjectGradeStep(0, 1, true, gradeEdit) && strstr(g_hud.msg, "maximum"));
-            REQUIRE(RadialValue(3, 0, 1, value) && !strcmp(value, "Grade break  0.76 m"));
+            REQUIRE(RadialValue(3, 0, 1, value) && value.text == "Grade break  0.76 m");
         }
         REQUIRE(ProjectGradeStep(0, 1, false, gradeEdit) && gradeEdit.kind == mapview::MapEvent::SetGrade);
         REQUIRE(mapview::ParseRange(gradeEdit.value.c_str(), length, 0, 30) && length == .5);
@@ -2660,7 +2660,7 @@ key="I / K"
         const bool from = g_fromSticks, curves = g_curves;
         g_fromSticks = g_curves = true;
         g_stake = 0; RefreshGeometry();
-        char radialValue[128];
+        l10n::Line radialValue{};
         REQUIRE(!RadialValue(1,0,0,radialValue) && !RadialValue(2,0,0,radialValue));
         REQUIRE(!RadialBendTarget(0,p.features[0].pts.size()-1));
         REQUIRE(MapInView());

@@ -37,7 +37,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Use an open road with enough bends or grade changes to need over 256 stakes. Leave two empty colours. Select one point and choose Pads > Auto subdivide road. Cancel, lock the second colour and retry. Unlock it, select the two end points in reverse order and use Auto subdivide section. Confirm and check both game grids at the join. Undo. Repeat from S&D points.
 - **Expect** The preview lists colours and counts in road order, with no more than 256 stakes per pad. Cancel and insufficient colours leave all stakes untouched. The two grids overlap at the join without duplicate stakes, a gap or a step in grade. Hold Grade works on each colour. One Undo removes the batch and preserves the source road.
-- **UI and guide capture** Capture the ordered colour counts and join markers, the refusal with one spare colour and both grade grids at the same join. In zh-CN and en, compare the same view. Show the proposed colour order and confirm button, then a refusal with no free colours.
+- **UI and guide capture** Capture the ordered colour counts and join markers, the refusal with one spare colour and both grade grids at the same join. In zh-CN and en, compare the same view. Show the proposed colour order and confirm button, then a refusal with no free colours. Compare spacing and nearest-point advice, the selected point list and multiline planting notes. Check that a language switch leaves the reviewed plan unchanged.
 - **Actions and defaults** `BakeBank`, `PreviewGameBake`, `ConfirmGameBake`
 
 ### Verify a plant and Undo against existing stakes
@@ -102,7 +102,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On a fitted bend enter a manual bank, step it up and down and lower it to zero. Step down once more to return to Auto.
 - **Expect** Each step changes bank by half a degree. Manual zero is flat. Auto restores the configured bank at zero design speed.
-- **UI and guide capture** Show the manual value, outer-edge rise and the return to Auto on the same bend. In zh-CN and en, compare the same view. Show radius, bank angle and the smooth entry toggle on a fitted bend.
+- **UI and guide capture** Show the manual value, outer-edge rise and the return to Auto on the same bend. In zh-CN and en, compare the same view. Show radius, bank angle and the smooth entry toggle on a fitted bend. Compare the graph legend and the entry and exit lengths with the vertical curve tooltip.
 - **Actions and defaults** `Bank`, `SetBank`, `curve bank up = Ctrl+Numpad9`, `curve bank down = Ctrl+Numpad3`, `bank angle deg = default`
 
 ### Bake a banked road to game stakes
@@ -391,7 +391,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On a scratch layout set Max undo steps to two. Make three distinct moves, try three undos, redo once and make a new move. Restore the limit.
 - **Expect** The first move survives because it aged out. A new move clears the outstanding redo. Repeat in the other source.
-- **UI and guide capture** Capture the toolbar's next action and unavailable history controls at the limit. In zh-CN check the original action name, rebound Undo and Redo keys and map shortcuts.
+- **UI and guide capture** Capture the toolbar's next action and unavailable history controls at the limit. In zh-CN compare the translated Move step with its original count and colour names. Switch languages with a named ramp and a multi-colour height edit in history. Check the same labels on Redo, a partial Undo with blocked coordinates, rebound keys and map shortcuts.
 - **Actions and defaults** `Undo`, `Redo`, `undo edit = Ctrl+Z`, `redo edit = Ctrl+Y`, `undo steps = 50`
 
 ### Rename and recolour an element
@@ -445,7 +445,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Stop placement in Edit. Shift-drag right around two corners, then left around a third. Use Ctrl+Shift+drag to add another group. Scroll Selected points, hover a row and use minus or Ctrl+click until two remain. Move the pair one compass step. Undo, pan with right-drag and right-click empty ground.
 - **Expect** Right replaces and left adds. Ctrl adds in either direction. A cancelled box keeps the selection. Minus only deselects. Only the remaining pair moves by 0.5 m. Undo restores both. Panning preserves selection and a right-click clears it.
-- **UI and guide capture** Capture ADD and REPLACE boxes, the scrolling list with the hovered point highlighted, the two remaining rings and the cleared selection. In zh-CN and en, compare the same view. Contrast Set all with Offset. Capture the count on the first delete click, then let it expire.
+- **UI and guide capture** Capture ADD and REPLACE boxes, the scrolling list with the hovered point highlighted, the two remaining rings and the cleared selection. In zh-CN and en, compare the same view. Contrast Set all with Offset. Check drag distance, point count and a rebound snap shortcut. Capture the count on the first delete click, then let it expire.
 - **Actions and defaults** `Select`, `MoveMany`
 
 ### Find and clear a stake
@@ -927,7 +927,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Hold the radial key over a road bend. Inspect each wedge without scrolling. Return to the centre and release on Cancel. On an open S&D road try scrolling Radius and Bank at both ends and then at an interior bend.
 - **Expect** Available actions match the target. Cancelling preserves the point, its height and the history. At an end without a bend, Radius and Bank are disabled and scrolling adds no undo steps. An interior bend still responds.
-- **UI and guide capture** Capture the disabled Radius and Bank wedges with the bend hint, then the interior value and Cancel hub without covering the target readout. In zh-CN and en, compare the same view. Compare release to cancel, release to move and the second road page.
+- **UI and guide capture** Capture the disabled Radius and Bank wedges with the bend hint, then the interior value and Cancel hub without covering the target readout. In zh-CN and en, compare the same view. Compare release to cancel, release to move and the second road page. Check radius limits, the signed snap height and a hidden target in both unit systems.
 - **Actions and defaults** `Height`, `Radius`, `Bank`, `Grade break`, `Place`, `Move`, `To ground`, `Delete`
 
 ### Edit and undo from both wheels
@@ -1119,7 +1119,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Run the optional dt_preflight.py on a sample .dtdesign with a known out-of-bounds point. Compare runs with and without a map extent.
 - **Expect** The explicit extent reports one out-of-bounds stake. Without one, bounds remain unverified. Input files stay unchanged.
-- **UI and guide capture** Capture the bounds warning and count in the report with local paths hidden. In zh-CN and en, compare the same view. Check terrain and quantity text, then contrast 添加 with 放置标桩 and their 10-second prompts.
+- **UI and guide capture** Capture the bounds warning and count in the report with local paths hidden. In zh-CN and en, compare the same view. Check terrain and quantity text, then contrast 添加 with 放置标桩 and their 10-second prompts. Include a single replacement with a trim difference and an invalid file with a known line number.
 
 ### Append a project to an existing layout
 

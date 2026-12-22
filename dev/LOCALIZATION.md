@@ -4,7 +4,7 @@ The next public release includes an opt-in Simplified Chinese preview. Continue 
 
 ## In-game translation progress
 
-All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 1,781 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
+All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 2,651 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
 
 | Area | Groups covered | What to compare in English and zh-CN |
 |---|---|---|
@@ -14,15 +14,23 @@ All 14 planned groups have a source pass on `feature/localization-51`. The catal
 | Field work | Survey, overlay and bottom toolbar · Tracking, passes and limiter · Machine Inspector and switching | Compare the survey date and depth mode, rebound toolbar hints, pass offset, braking and manual release, sample counts and the solo restriction. |
 | Controls | On-foot radial menus · Keys, rebinding and in-game help | Try both pages, cancel a move, release to select, switch to the controller picker and reject a reserved shortcut. Compare F1 with the HUD key card. |
 
-The source audit found remaining English in some generated summaries and detailed refusals, including bake fit details, file errors, individual undo step names and parts of the radial numeric readout. Preserve diagnostics, native loader toasts, player data, commands, colour identifiers, units and bindings. Record the exact screen, language and triggering action for each untranslated player instruction seen during live review.
+Unknown or truncated compound messages can still fall back to English. Keep unrecognized history labels and player-entered names intact. Check the remaining file-reader and save diagnostics in context before treating them as instructions. Preserve diagnostics, native loader toasts, player data, commands, colour identifiers, units and bindings. Record the exact screen, language and triggering action for each untranslated player instruction seen during live review.
 
 ### Follow-up audit
 
 World labels now share cut/fill and bend explanations with the map and slip. Compare a reduced bend joined on a tangent, a short bank with each high side, signed grade bands, the height keypad and the footer during a drag, snap, ramp confirmation and clear-all timeout. Check that a narrow map drops the grade before the snap and that owner data and key names survive the language switch.
 
+Both radial pages now use translated measurements and road-snap previews. Check the radius cap, automatic grade break, overlap and missing road hints. Compare bake spacing, bank limits, selected stakes, extra coverage, clipped triangles and a multiline planting plan before confirmation. Switch languages without changing the underlying plan. Repeat imports with locked colours and skipped stakes. Verify a generated Undo step keeps colour names and the rebound shortcut.
+
+The source audit matched all 166 distinct single-literal Say calls in survey_design.cpp to map and HUD captions or explicit notices. This excludes formatted calls and messages assembled elsewhere. The follow-up after `d41e10a` adds 178 result templates plus file-reader and import confirmation handling. Check signed offsets, failed and partial operations, loop order, locked colours, grade and bank limits, survey dates and replacement counts. Exercise a malformed colour on a known line, a terrain mismatch and a single replacement with differing pad trim. Compare the launch key with the ADD and PLANT buttons. Verify the filename, raw colour and invalid value survive unchanged. The native regression cases added for these changes still need the playtest thread.
+
+The follow-up after `7261228` covers all 46 project action labels and 26 fixed game-stake actions, plus generated history for named ramps, selections, colours and new or extended roads and pads. Confirm Undo and Redo show the same action before and after a language switch. Include a partial Undo with blocked coordinates, creation with a size or offset, a split refusal, a missing original stake and a bake refusal with a suggested section. Compare the HUD with the map banner. Check the original label and numeric fields in logs. Test a rebound shortcut, a rejected edit step and a cut-off message.
+
+The map follow-up after `b31e8f2` covers generated Properties readings and key hints, grade and ramp confirmation, named ramps, pad and fork joins, planting destinations, legend hints, drag and selection feedback, the vehicle footprint and superelevation graph. Compare English with zh-CN on the same road. Check a manual loop and unlinked stick, two different vertical transition lengths, the ground placeholder, and a saved ramp after editing. Switch languages before swapping occupied planting colours. Verify that the original names, counts, units, bindings and selection survive. Inspect clipping in the graph legend, long hints and narrow Properties panel. These are source changes only.
+
 ## Builder handoff
 
-Use the clean tip of `feature/localization-51` in `survey_design_l10n`. The implementation sequence since `a37d98e` is `324badc`, `d701135`, then `6f20850`. Include the following documentation commit. Preserve the active playtest checkout. The owner assigned compilation and packaging to the playtest thread or designated builder.
+Use the clean tip of `feature/localization-51` in `survey_design_l10n`. Include the follow-up work after `b94a0f3`, starting with `fa4f00a` and continuing through the map readings and Properties changes. Preserve the active playtest checkout. The owner assigned compilation and packaging to the playtest thread or designated builder.
 
 From this checkout run the following in order, recording exit codes and the source revision. Stop on a failure. Earlier work-in-progress binaries and native results do not verify this tip.
 

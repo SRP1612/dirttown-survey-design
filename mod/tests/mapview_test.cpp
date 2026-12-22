@@ -1114,6 +1114,11 @@ static void TestCardPlace() {
     CHECK(mapview::RoadOrder(ft, mid, true, true) == "3 of 5");
     auto special = ft;
     special.closed = true; special.chain = 1;
+    l10n::Sentence chineseOrder{settings_spec::LanguageIndex("zh-CN")};
+    CHECK(mapview::RoadOrderText(chineseOrder,special,mid,false,true) ==
+          chineseOrder(l10n::PropChain,{"2",chineseOrder(l10n::PropLoop)}));
+    CHECK(mapview::RoadOrderText(chineseOrder,special,mid,true,true) ==
+          chineseOrder(l10n::PropOrder,{"3","5"}));
     CHECK(mapview::RoadOrder(special, mid, false, true) == "manual  chain 2 (loop)");
     special.unlinked = true;
     CHECK(mapview::RoadOrder(special, mid, false, true) == "unlinked (auto-snap off)");
@@ -2723,6 +2728,73 @@ static void TestLocalization() {
         CHECK(fallback.text == "Zoom to \xef\xbf\xbf");
         CHECK(mapview::PlayerNotice("Import: no elements", nullptr).text == UiSayImportNoElements.text[zh]);
         Sentence world{zh};
+        CHECK(Format(PlotBank,font,{"  North {0} 50%"}).text == world(PlotBank,{"  North {0} 50%"}));
+        CHECK(Format(PlotBank,font,{"  \xef\xbf\xbf"}).text == "SUPERELEVATION  \xef\xbf\xbf");
+        CHECK(Format(PropExact,font,{"ft","Ctrl+F8"}).text == world(PropExact,{"ft","Ctrl+F8"}));
+        CHECK(mapview::PlayerNotice("Saved shortcut: undo edit = Ctrl+F10",font).text ==
+              world(ResultShortcut,{world(UiKeysUndo),"Ctrl+F10"}));
+        CHECK(mapview::PlayerNotice("Setting refused: edit step: expected a number (kept 0.10)",font).text ==
+              world(ResultKeptValue,{world(MapStep),world(UiRejectExpectedANumber),"0.10"}));
+        CHECK(mapview::PlayerNotice("Edit step limited to 3.28 ft",font).text ==
+              world(ResultLimitedValue,{world(MapStep),"3.28 ft"}));
+        CHECK(mapview::PlayerNotice("S&D points - No more history",font).text ==
+              world(FileEditFailed,{world(UiRejectNoMoreHistory)}));
+        CHECK(mapview::HistoryLabel(world,"Rename element") == world(HistoryStepRenameElement));
+        CHECK(mapview::HistoryLabel(world,"Start same-colour branch") == world(HistoryStepStartSameColourBranch));
+        CHECK(mapview::HistoryLabel(world,"Ramp West {0} 50%") == world(HistoryRampName,{"West {0} 50%"}));
+        CHECK(mapview::HistoryLabel(world,"Custom {0} 50%") == "Custom {0} 50%");
+        const auto selectedGroup = world(HistorySelected,{"8",world(HistoryGroupTotal,{"4"})});
+        CHECK(mapview::HistoryLabel(world,"Raise 8 sticks (4 colours)") == world(HistoryRaise,{selectedGroup}));
+        CHECK(mapview::PlayerNotice("8 sticks (4 colours) by +1.00 m: 8 stick(s) changed",font).text ==
+              world(ResultOffset,{selectedGroup,"+1.00 m","8"}));
+        CHECK(mapview::PlayerNotice("Redone New Blue road (5)",font).text ==
+              world(HistoryAgain,{world(HistoryNewRoad,{"Blue","5"})}));
+        CHECK(mapview::PlayerNotice("Cannot undo. Original stake missing. Skipped Clear Blue.",font).text ==
+              world(HistoryMissing,{world(HistoryUndo),world(HistoryClearGroup,{"Blue"})}));
+        CHECK(mapview::PlayerNotice("New Blue road (5): 5 sticks planted, 5 points, 31.0 m (undo the whole road: F10)",font).text ==
+              world(HistoryPlant,{world(HistoryNewRoad,{"Blue","5"}),"5",", "+world(HistoryRoadSize,{"5","31.0 m"}),world(LegendRoad),"F10"}));
+        CHECK(mapview::PlayerNotice("Bake R01: refused, a curve of R 3.0 is too tight for a 6 m road (R 4 or more)",font).text ==
+              world(BakeRefusal,{"R01",world(BakeTight,{"3.0","6 m","4"})}));
+        const char* unknownBake = "Bake R01: refused, unknown detail";
+        CHECK(mapview::PlayerNotice(unknownBake,font).text == unknownBake);
+        const char* unknownHistory = "Undone Ramp \xef\xbf\xbf";
+        CHECK(mapview::PlayerNotice(unknownHistory,font).text == unknownHistory);
+        CHECK(mapview::PlayerNotice("same terrain. Manual ties copy anchor positions. ADD again within 10 s to add 3 elements (10 points).",font).text ==
+              world(FileAgainAdd,{world(UiImportSameTerrain)+world(FileAgainTies),world(FileAgainButton),"3","10"}));
+        CHECK(mapview::PlayerNotice("F10 again within 10 s to plant 7 sticks, replacing 1 colour. Pad trim 2 m here, 3 m in file. Use Import panel to apply (same terrain)",font).text ==
+              world(FileAgainPlant,{"F10","7",world(UiImportSameTerrain)}) + world(FileAgainReplace,{"1"}) + world(FileAgainTrim,{"2 m","3 m"}));
+        CHECK(mapview::PlayerNotice("MADE ON OTHER TERRAIN (ground 1.5 ft off). PLANT again within 10 s to plant 6 sticks anyway",font).text ==
+              world(FileAnyway,{world(FileAgainDiff,{"1.5 ft"}),world(FileAgainStake),"6"}));
+        const auto reason = world(FileParseLine,{"17",world(FileParseColour,{"Blue## {0}"})});
+        CHECK(mapview::PlayerNotice("Import: A 50%.txt: line 17: unknown colour \"Blue## {0}\"",font).text ==
+              world(FileParseImport,{world(FileParseNamed,{"A 50%.txt",reason})}));
+        CHECK(mapview::PlayerNotice("North {0} by -0.25 ft: 2 stick(s) changed",font).text ==
+              world(ResultOffset,{"North {0}","-0.25 ft","2"}));
+        CHECK(mapview::PlayerNotice("R2 bank 3.0\xC2\xB0: outside edge +10.0 cm, inside -10.0 cm at 4 m wide (R 32.0)",font).text ==
+              world(ResultBank,{"R2","3.0","10.0 cm","10.0 cm","4 m","32.0"}));
+        CHECK(mapview::PlayerNotice("New Blue: nothing to plant (0 points)",font).text == "New Blue: nothing to plant (0 points)");
+        CHECK(mapview::PlayerNotice("New pad: nothing to plant (0 points)",font).text ==
+              world(ResultNothing,{world(LegendPad),"0"}));
+        const char* badUnit = "North by -0.25 yd: 2 stick(s) changed";
+        CHECK(mapview::PlayerNotice(badUnit,font).text == badUnit);
+        const char* badFile = "Import: project.txt: line 5: unrecognized data";
+        CHECK(mapview::PlayerNotice(badFile,font).text == badFile);
+        CHECK(mapview::PlayerNotice("Design vehicle: \xef\xbf\xbf",font).text == "Design vehicle: \xef\xbf\xbf");
+        CHECK(mapview::PlayerNotice("Exported 4 points to share\\A {0} 50% and CAD files to civil3d.",font).text ==
+              world(FileSharedPoints,{"4","A {0} 50%"}));
+        CHECK(mapview::PlayerNotice("Import: still planting (4 of 6)",font).text == world(FilePlantProgress,{"4","6"}));
+        CHECK(Format(WheelCap,font,{"10.00","ft","20.00","ft"}).text == world(WheelCap,{"10.00","ft","20.00","ft"}));
+        const auto moved = world(HistoryStakes,{world(HistoryMoved),"2"," (Blue)"});
+        CHECK(mapview::HistoryLabel(world,"Move 2 sticks (Blue)") == moved);
+        CHECK(mapview::PlayerNotice("Undone Move 2 sticks (Blue)",font).text == world(HistoryDone,{moved}));
+        CHECK(mapview::HistoryLabel(world,"Move A {0} 50%") == "Move A {0} 50%");
+        const auto pair = world(BakeSelection,{"1","4"});
+        CHECK(bake_text::Preview("A##  Selected points #1 and #4 are 0.125 m apart. Game stakes need at least 0.50 m.",font,5).text ==
+              "A##  " + world(BakeSpacing,{pair,"0.125 m","0.50 m"}));
+        CHECK(bake_text::Preview("3 stakes. Widths, ramps and locks stay in S&D.\n- A {0} 50% is sampled to 3 stakes.",font).text ==
+              world(BakePlan,{"3"}) + "\n- " + world(BakeSampled,{"A {0} 50%","3"}));
+        const char* unexpected = "3 stakes. Widths, ramps and locks stay in S&D.\n- unknown";
+        CHECK(bake_text::Preview(unexpected,font).text == unexpected);
         CHECK(mapview::BendExplanation("too tight (R 3.2 fits): move G1 or G3 further away", font).text ==
               world(WorldTight, {"3.2", "G1", "G3"}));
         const auto reduced = world(WorldReduced, {"20", "8.5"});
@@ -2748,6 +2820,11 @@ static void TestLocalization() {
         ImGui::NewFrame();
         {
             paper::Font scope(font, paper::kSmall);
+            const char* destination = "Blue (replaces 7)";
+            const auto destinationId = ImGui::GetID(destination);
+            mapview::ReadingSelectable(destination,Format(PropReplace,font,{"Blue","7"}),false);
+            CHECK(ImGui::GetItemID() == destinationId);
+            CHECK(ImGui::GetFont() == font);
             const char* original = "Delete point##cx7";
             const auto hash = ImGui::GetID(original);
             CHECK(ImGui::GetID(l10n::Display(original, true).get()) == hash);
