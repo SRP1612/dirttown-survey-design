@@ -10,6 +10,7 @@ OUTPUT = ROOT / "mod/build/zh-CN-review.html"
 SITE = ROOT / "docs" / OUTPUT.name
 GROUPS = {
     "Slip": "测量读数 · Survey slip",
+    "Qty": "工程量与挖填方 · Quantities and cut/fill",
     "Map": "地图 · Map",
     "Source": "设计来源 · Design source",
     "History": "撤销与重做 · Undo and redo",
@@ -68,10 +69,12 @@ tr:target{background:#ffe49a}td[lang=en]{color:#485954}tr:hover{background:#fff4
 <p>这是简体中文初稿。无需安装游戏或模组，改一个词也有帮助。点击下方表格中的编号即可获取该条译文的链接。</p>
 <p lang="en">One suggestion is enough. No game or mod required. These are draft translations.
 Select a row ID to link directly to a phrase.</p>
-<h2>从这三个例子开始 · Three examples</h2>
+<h2>从这四个例子开始 · Four examples</h2>
 <ul>
 <li><a href="#SlipCut">需挖</a> / <a href="#SlipFill">需填</a> · 地面比设计标高高 1 m 时，显示“需挖 1.00 m”。低 1 m 时，显示“需填 1.00 m”。能一眼看懂要挖还是要填吗？<br>
 Ground above design needs cutting. Ground below design needs filling. Is the direction obvious?</li>
+<li>挖方 12 m³，填方 8 m³，显示“<a href="#QtySpare">富余</a> 4 m³”。反过来则显示“<a href="#QtyShort">不足</a> 4 m³”。能看出需要运走土还是运来土吗？<br>
+Cut 12 m³ and fill 8 m³ leaves 4 m³ spare. Reverse the amounts and you are 4 m³ short. Is it clear when to haul dirt away or bring more in?</li>
 <li><a href="#PadNew">新建场坪</a> · 给装卸区画一块有设计标高的地面，可以是水平的，也可以有坡度。你会怎么称呼它？<br>
 What would you call a level or sloped pad for a loading area?</li>
 <li><a href="#DestExtend">续接</a> · 选择已有道路，从端点继续画。这个词是否清楚？<br>

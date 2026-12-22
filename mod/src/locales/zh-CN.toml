@@ -358,3 +358,101 @@ SlipBankDefault = { source = "default", text = "默认" }
 SlipOutsideRise = { source = "outside +{0} at {1}", text = "外侧抬高 +{0}，路宽 {1}" }
 SlipRadiusWarn = { source = "R below min for {0} (R min {1})", text = "半径低于 {0} 所需最小值（最小半径 {1}）" }
 SlipGameMod = { source = "GAME / MOD", text = "游戏 / S&D 标高" }
+
+# Earthwork quantities and cut/fill
+QtyEarthwork = { source = "EARTHWORK", text = "土方工程" }
+QtyMeasureLabel = { source = "MEASURING", text = "测量中" }
+QtyWaitOriginal = { source = "Waiting for the original ground survey.", text = "正在等待原始地面测量完成。" }
+QtyCutLeft = { source = "CUT LEFT", text = "剩余挖方" }
+QtyFillLeft = { source = "FILL LEFT", text = "剩余填方" }
+QtySlipPair = { source = "cut {0} / fill {1} {2}", text = "挖方 {0} / 填方 {1} {2}" }
+QtyNoReadings = { source = "No ground readings in the design to measure.", text = "设计范围内没有可用的地面读数。" }
+QtySlipStale = { source = "Design changed. Press the volumes key to remeasure.", text = "设计已更改。请按土方量快捷键重新测量。" }
+QtyGridTooLarge = { source = "the design is too large for this grid size", text = "设计范围过大，无法使用当前网格尺寸" }
+QtyOriginalCut = { source = "ORIGINAL CUT", text = "初始挖方" }
+QtyOriginalFill = { source = "ORIGINAL FILL", text = "初始填方" }
+QtyOriginalNet = { source = "ORIGINAL NET", text = "初始净方量" }
+QtyRemaining = { source = "REMAINING", text = "剩余工程量" }
+QtyComplete = { source = "COMPLETE", text = "完成度" }
+QtySpare = { source = "spare", text = "富余" }
+QtyShort = { source = "short", text = "不足" }
+QtyNetValue = { source = "{0} {1} {2}", text = "{2} {0} {1}" }
+QtyMenu = { source = "Quantities  v", text = "工程量  v" }
+QtyUnfinished = { source = "UNFINISHED", text = "未达标区域" }
+QtyUnfinishedTip = { source = "Shade where the ground is not yet within the tolerance of the design.", text = "用阴影标出地面标高与设计标高之差超出允许偏差的区域。" }
+QtyTolerance = { source = "Tolerance: ", text = "允许偏差：" }
+QtyHostTolerance = { source = "Host tolerance {0} {1}", text = "主机允许偏差 {0} {1}" }
+QtyInchesTip = { source = "Click to increase tolerance by 0.394 in, right-click to decrease.", text = "左键点击将允许偏差增大 0.394 in，右键点击则减小相同数值。" }
+QtyMetricTip = { source = "The tolerance UNFINISHED and the quantities use: click for 1 cm more, right-click for 1 cm less.", text = "未达标区域和工程量计算共用此允许偏差。左键点击增大 1 cm，右键点击减小 1 cm。" }
+QtyRefresh = { source = "Refresh quantities", text = "刷新工程量" }
+QtyPointCounts = { source = "POINT QUANTITIES", text = "设计点数量" }
+QtyStakeCounts = { source = "STAKE QUANTITIES", text = "标桩数量" }
+QtyNoPoints = { source = "No S&D points placed.", text = "尚未放置 S&D 设计点。" }
+QtyNoStakes = { source = "No stakes placed.", text = "尚未放置标桩。" }
+QtyGroupCount = { source = "{0} ({1}): {2}", text = "{0}（{1}）：{2}" }
+QtyTotalPoint = { source = "Total: {0} point", text = "共 {0} 个设计点" }
+QtyTotalPoints = { source = "Total: {0} points", text = "共 {0} 个设计点" }
+QtyTotalStake = { source = "Total: {0} stake", text = "共 {0} 根标桩" }
+QtyTotalStakes = { source = "Total: {0} stakes", text = "共 {0} 根标桩" }
+QtyRecomputing = { source = "Recomputing quantities...", text = "正在重新计算工程量…" }
+QtyStale = { source = "Quantities are stale. Use Refresh quantities to remeasure.", text = "工程量已过期。请选择“刷新工程量”重新测量。" }
+QtyOriginal = { source = "Site original cut {0} fill {1} {2}", text = "全场初始挖方 {0}，填方 {1} {2}" }
+QtyBalance = { source = "Remaining cut {0} fill {1} net {2} {3}", text = "剩余挖方 {0}，填方 {1}，净方量 {2} {3}" }
+QtyOriginalMissing = { source = "Original footprint missing {0}%", text = "原始地面在设计范围内缺测 {0}%" }
+QtyProgress = { source = "Footprint complete {0}% | missing {1}%", text = "设计范围内已达标 {0}% | 缺测 {1}%" }
+QtyFeatureOriginal = { source = "{0} original {1} / {2} {3}", text = "{0} 初始挖方 {1} / 填方 {2} {3}" }
+QtyFeatureRemaining = { source = "Remaining {0} / {1} {2} | footprint {3}% complete", text = "剩余挖方 {0} / 填方 {1} {2} | 设计范围内已达标 {3}%" }
+QtyFeatureMissing = { source = "Footprint missing {0}%", text = "设计范围内缺测 {0}%" }
+QtyFootprintGap = { source = "Footprint readings missing", text = "设计范围内有缺测点" }
+QtySlopeGap = { source = "Slope search-band readings missing", text = "边坡搜索带内有缺测点" }
+QtyClipped = { source = "Slope cells clipped at {0} {1}", text = "部分边坡网格在搜索距离上限 {0} {1} 处截断" }
+QtyBrief = { source = "{0}.", text = "{0}。" }
+QtyBothCounts = { source = "{0} (orig. {1}, now {2}).", text = "{0}（原始地面 {1}，当前地面 {2}）。" }
+QtyOriginalCount = { source = "{0} (orig. {1}).", text = "{0}（原始地面 {1}）。" }
+QtyCurrentCount = { source = "{0} (now {1}).", text = "{0}（当前地面 {1}）。" }
+QtyLocal = { source = "Quantities LOCAL", text = "工程量采用本地测量数据" }
+QtyHost = { source = "Original HOST {0} | Remaining LIVE", text = "初始工程量采用主机数据 {0} | 剩余工程量采用实时数据" }
+QtyVolumes = { source = "VOLUMES", text = "土方量" }
+QtyMeasuring = { source = "measuring {0} %", text = "测量中 {0} %" }
+QtyPair = { source = "cut {0}  fill {1} {2}", text = "挖方 {0}  填方 {1} {2}" }
+QtyWithin = { source = "{0} % within tolerance", text = "{0} % 在允许偏差内" }
+QtySurveyStale = { source = "Sticks changed since: press volumes or Quantities > Refresh quantities to re-measure.", text = "标桩已更改。请按土方量快捷键或选择“工程量 > 刷新工程量”重新测量。" }
+QtyTint = { source = "Cut/fill", text = "挖填方" }
+QtyTintTip = { source = "Tint the design by cut / fill: red = cut (ground above design), blue = fill. Layers > CUT/FILL has the shading, vs original and C/F lines.", text = "按挖填方给设计着色。红色表示需挖（地面高于设计标高），蓝色表示需填。在“图层 > 挖填方”中可选择着色方式、切换到原始地面或显示挖填等值线。" }
+QtyGroup = { source = "CUT/FILL", text = "挖填方" }
+QtyLayer = { source = "Cut / fill", text = "挖填方" }
+QtyLayerTip = { source = "Tint the design: red = cut (ground above design), blue = fill.", text = "给设计着色。红色表示需挖（地面高于设计标高），蓝色表示需填。" }
+QtyVsOriginal = { source = "vs original", text = "对比原始地面" }
+QtyVsNow = { source = "vs now", text = "对比当前地面" }
+QtyCompareTip = { source = "Cut / fill against the ground as it is now, or against the original ground captured when the site first loaded.", text = "选择以当前地面或首次加载场地时记录的原始地面为基准计算挖填方。" }
+QtyClassic = { source = "Shade: classic", text = "着色：经典" }
+QtySmooth = { source = "Shade: smooth", text = "着色：渐变" }
+QtyBands = { source = "Shade: bands", text = "着色：分带" }
+QtyShadeTip = { source = "Cut / fill shading style. Classic: 3-step flat tint (default). Smooth: finer grid with continuous red / blue shading. Bands: stepped depth bands.", text = "挖填方着色方式。经典（默认）分三级着色。渐变使用更细的网格，红蓝色连续变化。分带按挖填深度分级着色。" }
+QtyBand = { source = "Band ", text = "分带间隔 " }
+QtyBandTip = { source = "Depth step for banded cut / fill shading and cut / fill contour lines.", text = "挖填方分带着色和挖填等值线的深度间隔。" }
+QtyLines = { source = "C/F lines", text = "挖填等值线" }
+QtyLinesTip = { source = "Cut / fill contour lines (red = cut, blue = fill) with the zero (daylight) line bolded.", text = "挖填等值线以红色表示挖方，蓝色表示填方。加粗的零线表示设计面与地面相交的位置。" }
+QtyOff = { source = "Volumes off", text = "已关闭土方量显示" }
+QtyEmpty = { source = "Volumes: nothing to measure", text = "土方量：没有可测量的内容" }
+QtyWaiting = { source = "Volumes: waiting for the original ground before calculating original cut and fill", text = "土方量：正在等待原始地面测量完成，随后将计算初始挖填方量。" }
+QtyMeasuringGround = { source = "Volumes: measuring cut and fill against the ground...", text = "土方量：正在根据地面标高测量挖填方量…" }
+QtyDetailed = { source = "Volumes: detailed survey slip", text = "测量单显示土方量明细" }
+QtySummary = { source = "Volumes: summary on the survey slip", text = "测量单显示土方量摘要" }
+QtyNoDesign = { source = "Volumes: no design or sticks to measure", text = "土方量：没有可测量的设计或标桩" }
+QtyBusy = { source = "Volumes: not refreshed (still measuring the original, or the design changed meanwhile)", text = "土方量未刷新。原始地面仍在测量中，或设计在测量期间发生了变化。" }
+QtyTooLarge = { source = "Volumes: the design is too large for this grid size", text = "土方量：设计范围过大，无法使用当前网格尺寸" }
+QtyLegendBands = { source = "{0} {1} bands", text = "{0} {1} 分带" }
+QtyLegendSmooth = { source = "smooth", text = "渐变" }
+QtyLayers = { source = "Layers  v", text = "图层  v" }
+QtySurvey = { source = "Survey", text = "测量概况" }
+QtySurveyTitle = { source = "SURVEY & SITE STATUS", text = "测量与场地概况" }
+QtySurveyTip = { source = "Site & survey details moved off the HUD slip: curve following, original ground, earthwork volumes, world overlay, and selected bend info.", text = "这里汇总了从 HUD 测量单移出的场地和测量详情，包括曲线跟随、原始地面、土方量、场景叠加显示和所选弯道信息。" }
+QtyMoveEast = { source = "MOVE  E", text = "移动  E" }
+QtyCursorEast = { source = "CURSOR  E", text = "光标  E" }
+QtyYouEast = { source = "YOU  E", text = "当前位置  E" }
+QtyGround = { source = "GROUND", text = "地面" }
+QtyOrig = { source = "ORIG", text = "原始地面" }
+QtyMoved = { source = "MOVED", text = "移动距离" }
+QtySlope = { source = "SLOPE", text = "边坡" }
+QtyDesign = { source = "DESIGN", text = "设计面" }

@@ -6507,11 +6507,32 @@ static void Row(ImDrawList* dl, l10n::Message msg, const l10n::Line& value, ImU3
     Row(dl, msg, value.text.c_str(), col, value.font);
 }
 
+static l10n::Line SlipVolumePair(double cut, double fill) {
+    return l10n::Format(l10n::QtySlipPair, paper::fMonoBold,
+        {mapview::PreviewNumber(VolU(cut), "%.1f"), mapview::PreviewNumber(VolU(fill), "%.1f"), VolUnit()});
+}
+
+static l10n::Line SlipVolumeNet(double m3) {
+    using namespace l10n;
+    const double net = VolU(m3);
+    const auto amount = mapview::PreviewNumber(std::fabs(net), "%.1f");
+    if (std::fabs(net) < 0.05) return {amount + " " + VolUnit(), paper::fMonoBold};
+    return Compose(paper::fMonoBold, [&](Sentence& t) {
+        return t(QtyNetValue, {amount, VolUnit(), t(net > 0 ? QtySpare : QtyShort)});
+    });
+}
+
+static void SlipVolumeError(const std::string& error) {
+    if (error == l10n::QtyGridTooLarge.text[0]) SlipNote(l10n::QtyGridTooLarge);
+    else if (!error.empty()) SlipNote(error.c_str());
+}
+
 static void DrawSlipVolumes(ImDrawList* dl, const Hud& h) {
     if (!g_volOn) return;
     using namespace paper;
     Rule();
-    { Font f(fBlack, kCaps); ImGui::TextUnformatted("EARTHWORK"); }
+    { const auto title = l10n::Resolve(l10n::QtyEarthwork, fBlack);
+      Font f(title.font, kCaps); ImGui::TextUnformatted(title.text); }
 
     const auto& original = g_vol.Result();
     const auto& remaining = g_volCurrent.Result();
@@ -6521,53 +6542,55 @@ static void DrawSlipVolumes(ImDrawList* dl, const Hud& h) {
     const bool hasRemaining = g_volCurrent.Done() && (c.cells > c.missing || c.slopeArea > 0);
     const ImU32 fillColour = IM_COL32(40, 80, 160, 255);
     char value[96];
-    auto amount = [&](const char* label, double m3, ImU32 colour) {
+    auto amount = [&](l10n::Message label, double m3, ImU32 colour) {
         snprintf(value, sizeof value, "%.1f %s", VolU(m3), VolUnit());
         Row(dl, label, value, colour);
     };
-    auto pair = [&](const char* label, double cut, double fill) {
-        snprintf(value, sizeof value, "cut %.1f / fill %.1f %s", VolU(cut), VolU(fill), VolUnit());
-        Row(dl, label, value);
-    };
     const bool working = g_volOrigWait || g_vol.Running() || g_volCurrent.Running();
-    if (g_volOrigWait) SlipNote("Waiting for the original ground survey.");
+    if (g_volOrigWait) SlipNote(l10n::QtyWaitOriginal);
     else if (working) {
         const float progress = std::min(g_vol.Running() ? g_vol.Progress() : 1.f,
                                         g_volCurrent.Running() ? g_volCurrent.Progress() : 1.f);
         snprintf(value, sizeof value, "%.0f %%", progress * 100);
-        Gauge("MEASURING", progress, value, Col(kRed, 0.75f), 110);
+        // Gauge uses a fixed label font. Draw its caption separately so fallback faces work.
+        Gauge("", progress, value, Col(kRed, 0.75f), 110);
+        const auto label = l10n::Resolve(l10n::QtyMeasureLabel, fLabel);
+        Font f(label.font, kLabel * 0.95f);
+        ImVec2 p = ImGui::GetItemRectMin();
+        p.y += std::floor((ImGui::GetItemRectSize().y - ImGui::CalcTextSize(label.text).y) * 0.5f);
+        dl->AddText(p, kInk, label.text);
     }
 
     if (hasOriginal && (g_volDetail || !hasRemaining)) {
-        amount("ORIGINAL CUT", o.cut, kRed);
-        amount("ORIGINAL FILL", o.fill, fillColour);
+        amount(l10n::QtyOriginalCut, o.cut, kRed);
+        amount(l10n::QtyOriginalFill, o.fill, fillColour);
         if (g_volDetail) {
-            const double net = VolU(o.Net());
-            snprintf(value, sizeof value, "%.1f %s%s", std::fabs(net), VolUnit(),
-                     net >= 0.05 ? " spare" : net <= -0.05 ? " short" : "");
-            Row(dl, "ORIGINAL NET", value);
-            if (h.volFeatOn && !h.volStale) pair(h.volFeat, h.fcut, h.ffill);
+            Row(dl, l10n::QtyOriginalNet, SlipVolumeNet(o.Net()));
+            if (h.volFeatOn && !h.volStale) {
+                const auto pair = SlipVolumePair(h.fcut, h.ffill);
+                Row(dl, h.volFeat, pair.text.c_str(), kInk, fBold, pair.font);
+            }
         }
     }
     if (hasRemaining) {
-        if (g_volDetail) pair("REMAINING", c.cut, c.fill);
+        if (g_volDetail) Row(dl, l10n::QtyRemaining, SlipVolumePair(c.cut, c.fill));
         else {
-            amount("CUT LEFT", c.cut, kRed);
-            amount("FILL LEFT", c.fill, fillColour);
+            amount(l10n::QtyCutLeft, c.cut, kRed);
+            amount(l10n::QtyFillLeft, c.fill, fillColour);
         }
         if (c.cells > c.missing) {
             snprintf(value, sizeof value, "%.1f %%", c.Completion());
-            Row(dl, "COMPLETE", value);
+            Row(dl, l10n::QtyComplete, value);
         }
     }
 
-    if (!original.error.empty()) SlipNote(original.error.c_str());
-    if (!remaining.error.empty() && remaining.error != original.error) SlipNote(remaining.error.c_str());
+    SlipVolumeError(original.error);
+    if (remaining.error != original.error) SlipVolumeError(remaining.error);
     if (!working && !hasOriginal && !hasRemaining && original.error.empty() && remaining.error.empty())
-        SlipNote("No ground readings in the design to measure.");
+        SlipNote(l10n::QtyNoReadings);
     mapview::VolumeCoverageNotes(mapview::ReadVolumeCoverage(g_vol), mapview::ReadVolumeCoverage(g_volCurrent),
-                                  g_volParams.maxReach, g_volDetail, [](const char* text) { SlipNote(text); });
-    if (h.volStale) SlipNote("Design changed. Press the volumes key to remeasure.");
+                                  g_volParams.maxReach, g_volDetail, [](const l10n::Line& line) { SlipNote(line); });
+    if (h.volStale) SlipNote(l10n::QtySlipStale);
 }
 
 // Green only while the selected S&D surface is actively driving the blade.
@@ -10402,7 +10425,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         if (choice != mapview::SourceChoice::None) g_sourceClick = choice;
         if (coop::Active()) {
             SlipNote(coop::Status(false).c_str());
-            if (g_volOn) SlipNote(coop::QuantityStatus().c_str());
+            if (g_volOn) SlipNote(mapview::QuantityStatusLine(coop::QuantityStatus()));
         }
         if (g_independent) Row(dl, l10n::SlipProject, SlipProjectText(g_projectPath.empty() ? DraftStatus(site, v, false) : ProjectStatus()));
         // A published surface alone does not mean the machine is following it.
@@ -10606,7 +10629,11 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         if (probe.state) { Rule(); Row(dl, "WORLD", "depth test"); }
 #endif
         if (h.bakeWarning[0]) { Rule(); SlipNote(h.bakeWarning); }
-        if (h.msg[0] && GetTickCount64() < h.msgUntil) { Rule(); SlipNote(h.msg); }
+        if (h.msg[0] && GetTickCount64() < h.msgUntil) {
+            Rule();
+            const auto caption = mapview::VolumeNotice(h.msg, paper::fLabel);
+            SlipNote(caption.text, caption.font);
+        }
         Rule();
         SlipNote(l10n::SlipMouse);
     }

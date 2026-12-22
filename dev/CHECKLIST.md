@@ -1201,11 +1201,11 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Refresh earthwork totals
 
-[`survey.quantities`](checklist/field.toml) · [Volumes (Ctrl+B)](../docs/GUIDE.md#volumes-ctrlb) · [volumes_test](../mod/tests/volumes_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
+[`survey.quantities`](checklist/field.toml) · [Volumes (Ctrl+B)](../docs/GUIDE.md#volumes-ctrlb) · [volumes_test](../mod/tests/volumes_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
 
 - **Try** Measure a road on a hillside, change a slope and open Quantities. Refresh with a short reach, then restore and refresh.
 - **Expect** Stale totals are marked until refreshed. A slope cut short before contact is flagged separately from missing footprint readings.
-- **UI and guide capture** Show the stale indicator, refresh control and distinct coverage warnings without truncation.
+- **UI and guide capture** Show the stale indicator, refresh control and distinct coverage warnings without truncation. Repeat in zh-CN using 工程量 > 刷新工程量 and compare the counts and slope reach.
 - **Actions and defaults** `ToggleVolumes`, `volumes = Ctrl+B`, `cut slope = 2`, `fill slope = 2`, `slope reach m = 15`
 
 ### Fallback survey area
@@ -1219,11 +1219,11 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Check a grading pass
 
-[`survey.remaining`](checklist/field.toml) · [Remaining work and grade completion](../docs/GUIDE.md#remaining-work-and-grade-completion) · [volumes_test](../mod/tests/volumes_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
+[`survey.remaining`](checklist/field.toml) · [Remaining work and grade completion](../docs/GUIDE.md#remaining-work-and-grade-completion) · [volumes_test](../mod/tests/volumes_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
 
 - **Try** On an unchanged design with original and current readings, expand volume details and increase tolerance. Restore it.
 - **Expect** Wider tolerance cannot reduce completion on identical samples. Missing readings do not count as finished area.
-- **UI and guide capture** Pair original and remaining quantities with completion, tolerance and missing readings.
+- **UI and guide capture** Pair original and remaining quantities with completion, tolerance and missing readings. Compare en and zh-CN on the same samples. Check 富余 for surplus cut and 不足 for a shortage, including m³ and yd³.
 - **Actions and defaults** `ToggleVolumes`, `volumes = Ctrl+B`
 
 ### Stop a recapture
@@ -1241,4 +1241,4 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Cycle classic, smooth and bands. Change comparison ground, enable C/F lines and move the cursor from design across the slope to bare ground.
 - **Expect** The comparison changes the tint without changing measured totals. The footer stops showing design values outside the footprint and slopes.
-- **UI and guide capture** Capture the key, bold zero line and DESIGN versus SLOPE readouts.
+- **UI and guide capture** Capture the key, bold zero line and DESIGN versus SLOPE readouts. In zh-CN compare 对比原始地面 and 对比当前地面 with 挖填等值线 enabled.

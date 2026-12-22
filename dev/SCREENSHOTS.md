@@ -55,6 +55,9 @@ Keep one row per useful view or matched comparison, in capture priority order wi
 | bake-bend | Done | Field | bake.restore | Same bend before and after | Match the truck and camera for the 90-stake bake. `bake_before.jpg` and `bake_after.jpg` | [Walk the bend](../docs/GUIDE.md#plant-a-project-pad-as-game-stakes) |
 | bank-wheel | Done | Field | bank.angle | Manual angle | Point 2 at 11.5°. `bank_wheel.jpg` | [Bank](../docs/GUIDE.md#banked-curves-superelevation) |
 | bake-action | Done | Field | bake.restore | Work-site result | Player, stakes and grid together. `bake_field.jpg` | [Nexus highlights](nexus/description.bbcode) |
+| quantities-language | Capture | Map | survey.quantities | Chinese quantities | Compare 工程量 and Quantities at the same tolerance. Include 刷新工程量, a stale result and missing or clipped readings. | [Volumes](../docs/GUIDE.md#volumes-ctrlb) |
+| earthwork-language | Capture | Slip | survey.remaining | Chinese earthwork | Pair summary and detailed readings. Include signed balance on the map, 富余 or 不足 on the slip and matching units. | [Volumes](../docs/GUIDE.md#volumes-ctrlb) |
+| tint-language | Capture | Map | survey.shading | Chinese cut and fill | Show 图层 > 挖填方 with the ground comparison, depth bands and bold zero line visible. | [Volumes](../docs/GUIDE.md#volumes-ctrlb) |
 | cut-map | Done | Map | survey.shading | Current toolbar adds Pads | Keep both cut and fill visible on the approach and the four-yard site. `map_cutfill_curved.jpg` and `site_balance.jpg` | [Volumes](../docs/GUIDE.md#volumes-ctrlb) |
 | stake-crest | Done | Map | road.profile | Earlier profile toolbar | Keep both grades, crest and corresponding blue road visible. `stake_profile.jpg` | [Profile](../docs/GUIDE.md#road-profile) |
 | bank-plot | Done | Map | bank.runoff | Earlier Elements toolbar | Show the bank diagram and three bends together. `loop_bank.jpg` | [Banking](../docs/GUIDE.md#banked-curves-superelevation) |

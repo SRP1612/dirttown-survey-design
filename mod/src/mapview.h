@@ -165,23 +165,44 @@ inline VolumeCoverage ReadVolumeCoverage(const vol::Job& job) {
 template<class Note>
 void VolumeCoverageNotes(const VolumeCoverage& original, const VolumeCoverage& current,
                          double slopeReach, bool details, Note note) {
-    auto show = [&](const char* label, size_t orig, size_t now) {
+    using namespace l10n;
+    auto show = [&](Message label, size_t orig, size_t now, std::initializer_list<std::string_view> args = {}) {
         if (!orig && !now) return;
-        char text[100];
-        if (!details) snprintf(text, sizeof text, "%s.", label);
-        else if (original.ready && current.ready)
-            snprintf(text, sizeof text, "%s (orig. %zu, now %zu).", label, orig, now);
-        else
-            snprintf(text, sizeof text, "%s (%s %zu).", label, original.ready ? "orig." : "now", original.ready ? orig : now);
-        note(text);
+        note(Compose(paper::fLabel, [&](Sentence& t) {
+            const auto reason = t(label, args);
+            if (!details) return t(QtyBrief, {reason});
+            if (original.ready && current.ready)
+                return t(QtyBothCounts, {reason, std::to_string(orig), std::to_string(now)});
+            return t(original.ready ? QtyOriginalCount : QtyCurrentCount, {reason, std::to_string(original.ready ? orig : now)});
+        }));
     };
-    show("Footprint readings missing", original.missingFootprint, current.missingFootprint);
-    show("Slope search-band readings missing", original.missingSlopeBand, current.missingSlopeBand);
+    show(QtyFootprintGap, original.missingFootprint, current.missingFootprint);
+    show(QtySlopeGap, original.missingSlopeBand, current.missingSlopeBand);
     if (original.clippedSlopeBand || current.clippedSlopeBand) {
-        char label[56];
-        snprintf(label, sizeof label, "Slope cells clipped at %.4g %s", readout::Length(slopeReach), readout::Unit());
-        show(label, original.clippedSlopeBand, current.clippedSlopeBand);
+        char reach[32];
+        snprintf(reach, sizeof reach, "%.4g", readout::Length(slopeReach));
+        show(QtyClipped, original.clippedSlopeBand, current.clippedSlopeBand, {reach, readout::Unit()});
     }
+}
+
+// Keep sync diagnostics and the shared survey code intact outside presentation.
+inline l10n::Line QuantityStatusLine(std::string_view status) {
+    using namespace l10n;
+    if (status == QtyLocal.text[0]) return Format(QtyLocal, paper::fLabel);
+    constexpr std::string_view prefix = "Original HOST ", suffix = " | Remaining LIVE";
+    if (status.starts_with(prefix) && status.ends_with(suffix) && status.size() > prefix.size() + suffix.size())
+        return Format(QtyHost, paper::fLabel, {status.substr(prefix.size(), status.size() - prefix.size() - suffix.size())});
+    return {std::string(status), paper::fLabel};
+}
+
+// Native toasts and logs retain the original message. Resolve the HUD and map copies at draw time.
+inline l10n::Label VolumeNotice(const char* text, ImFont* face) {
+    using namespace l10n;
+    if (language) {
+        for (auto msg : {QtyOff, QtyEmpty, QtyWaiting, QtyMeasuringGround, QtyDetailed, QtySummary, QtyNoDesign, QtyBusy, QtyTooLarge})
+            if (std::string_view(text) == msg.text[0]) return Resolve(msg, face);
+    }
+    return {text, face};
 }
 
 inline constexpr const char* kCoopTracking =
@@ -1714,17 +1735,20 @@ inline void DrawRampLegend(ImDrawList* dl, const MapState& st, const ImVec2& b) 
 
     const float bx = o.x + pad, by = o.y + std::floor(17 * k);
     {
-        Font f(fBold, kCaps);
-        const char* leftLab = "FILL";
-        const char* rightLab = "CUT";
-        dl->AddText(ImVec2(bx, o.y + 3 * k), IM_COL32(24, 62, 165, 255), leftLab);
-        const float rw = ImGui::CalcTextSize(rightLab).x;
-        dl->AddText(ImVec2(bx + barW - rw, o.y + 3 * k), IM_COL32(150, 28, 20, 255), rightLab);
-        char midLab[32];
-        if (st.shade == ShadeBands) snprintf(midLab, sizeof midLab, "%.4g %s bands", readout::Length(kBandSteps[std::clamp(st.bandStep, 0, 2)]), readout::Unit());
-        else snprintf(midLab, sizeof midLab, "smooth");
-        const float mw = ImGui::CalcTextSize(midLab).x;
-        dl->AddText(ImVec2(std::floor(bx + (barW - mw) * 0.5f), o.y + 3 * k), kMuted, midLab);
+        const auto left = l10n::Resolve(l10n::SlipFill, fBold);
+        const auto right = l10n::Resolve(l10n::SlipCut, fBold);
+        { Font f(left.font, kCaps);
+          dl->AddText(ImVec2(bx, o.y + 3 * k), IM_COL32(24, 62, 165, 255), left.text); }
+        { Font f(right.font, kCaps);
+          const float rw = ImGui::CalcTextSize(right.text).x;
+          dl->AddText(ImVec2(bx + barW - rw, o.y + 3 * k), IM_COL32(150, 28, 20, 255), right.text); }
+        char step[32];
+        snprintf(step, sizeof step, "%.4g", readout::Length(kBandSteps[std::clamp(st.bandStep, 0, 2)]));
+        const auto mid = st.shade == ShadeBands ? l10n::Format(l10n::QtyLegendBands, fBold, {step, readout::Unit()})
+                                                : l10n::Format(l10n::QtyLegendSmooth, fBold);
+        Font f(mid.font, kCaps);
+        const float mw = ImGui::CalcTextSize(mid.text.c_str()).x;
+        dl->AddText(ImVec2(std::floor(bx + (barW - mw) * 0.5f), o.y + 3 * k), kMuted, mid.text.c_str());
     }
 
     dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + barW, by + barH), IM_COL32(246, 236, 196, 255));
@@ -3032,6 +3056,13 @@ inline std::string PreviewNumber(double value, const char* fmt = "%.2f") {
     char text[64];
     snprintf(text, sizeof text, fmt, value);
     return text;
+}
+inline l10n::Line CutFillLine(double delta) {
+    using namespace l10n;
+    if (std::fabs(delta) < 0.03) return Format(SlipOnGrade, paper::fMonoBold);
+    return Compose(paper::fMonoBold, [&](Sentence& t) {
+        return t(delta > 0 ? SlipCut : SlipFill) + " " + PreviewNumber(readout::Length(std::fabs(delta)));
+    });
 }
 inline std::string PreviewDistance(double metres, const char* fmt = "%.2f") {
     return PreviewNumber(readout::Length(metres), fmt) + " " + readout::Unit();
@@ -4449,7 +4480,8 @@ inline void SnapshotTools(MapState& st, const MapInput& in, float full) {
                 }
                 ImGui::EndTable();
             }
-            Note(in.syncQuantities.c_str());
+            const auto status = QuantityStatusLine(in.syncQuantities);
+            PanelNote(status.text.c_str(), ImGui::GetContentRegionAvail().x, kMuted, status.font);
         }
         ImGui::EndDisabled();
         if (!e.name.empty()) st.events.push_back(std::move(e));
@@ -5136,28 +5168,46 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (!st.profileOpen) Tip(in.independent ? "Show the selected road profile and edit point heights." : "Show the selected road profile and edit stick heights.");
             if (BarTool("Check design##chk", st.checkOpen, full, &used)) st.checkOpen = !st.checkOpen;
             if (!st.checkOpen) Tip(in.independent ? "List design problems such as steep grades and tight bends. Click one to select its points." : "List problems in the design: stick spacing, full colours, steep grades, tight bends, roads that miss each other. Click one to select its sticks.");
-            if (BarTool("Survey##survey", st.surveyOpen, full, &used)) st.surveyOpen = !st.surveyOpen;
-            if (!st.surveyOpen) Tip("Site & survey details moved off the HUD slip: curve following, original ground, earthwork volumes, world overlay, and selected bend info.");
-            if (BeginToolMenu("Quantities  v###mqty", "##m_qty", st.unfinished, full, &used, menuW)) {
+            if (LocalBar("Survey##survey", l10n::QtySurvey, st.surveyOpen, full, &used)) st.surveyOpen = !st.surveyOpen;
+            if (!st.surveyOpen) Tip(l10n::QtySurveyTip);
+            if (BeginToolMenu("Quantities  v###mqty", "##m_qty", st.unfinished, full, &used, menuW, false, BarCaption(l10n::QtyMenu))) {
+                using namespace l10n;
                 const float full = menuW; float used = 0;
-                if (Tool("UNFINISHED", st.unfinished, full, &used)) st.unfinished = !st.unfinished; Tip("Shade where the ground is not yet within the tolerance of the design.");
-                char tolLabel[40]; snprintf(tolLabel, sizeof tolLabel, "Tolerance: %.3g %s##tol", readout::Small(st.tolerance * 100), readout::SmallUnit());
+                auto print = [](const l10n::Line& line) {
+                    ImGui::PushFont(line.font, 0);
+                    ImGui::TextUnformatted(WrappedText(line.text.c_str(), ImGui::GetContentRegionAvail().x).c_str());
+                    ImGui::PopFont();
+                };
+                auto text = [&](Message message, std::initializer_list<std::string_view> args = {}) {
+                    print(Format(message, ImGui::GetFont(), args));
+                };
+                if (LocalTool("UNFINISHED", QtyUnfinished, st.unfinished, full, &used)) st.unfinished = !st.unfinished;
+                Tip(QtyUnfinishedTip);
+                const auto tol = PreviewNumber(readout::Small(st.tolerance * 100), "%.3g");
                 if (in.followingHost) {
-                    ImGui::TextDisabled("Host tolerance %.3g %s", readout::Small(st.tolerance * 100), readout::SmallUnit());
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+                    text(QtyHostTolerance, {tol, readout::SmallUnit()});
+                    ImGui::PopStyleColor();
                     used = 0;
                 } else {
-                    if (Tool(tolLabel, false, full, &used, readout::standard ? "Tolerance: 19.7 in" : "Tolerance: 50 cm")) { st.tolerance = NextTolerance(st.tolerance); st.refreshVolumes = true; }
+                    const auto value = tol + " " + readout::SmallUnit();
+                    if (LocalValueTool(QtyTolerance, value.c_str(), "##tol", false, full, &used, readout::standard ? "Tolerance: 19.7 in" : "Tolerance: 50 cm")) { st.tolerance = NextTolerance(st.tolerance); st.refreshVolumes = true; }
                     else if (ToolBack()) { st.tolerance = PrevTolerance(st.tolerance); st.refreshVolumes = true; }
-                    Tip(readout::standard ? "Click to increase tolerance by 0.394 in, right-click to decrease." : "The tolerance UNFINISHED and the quantities use: click for 1 cm more, right-click for 1 cm less.");
+                    Tip(readout::standard ? QtyInchesTip : QtyMetricTip);
                 }
-                if (Tool("Refresh quantities", false, full, &used)) st.refreshVolumes = st.refreshExplicit = true;
-                if (!in.syncQuantities.empty()) Note(in.syncQuantities.c_str());
+                if (LocalTool("Refresh quantities", QtyRefresh, false, full, &used)) st.refreshVolumes = st.refreshExplicit = true;
+                if (!in.syncQuantities.empty()) {
+                    const auto status = QuantityStatusLine(in.syncQuantities);
+                    PanelNote(status.text.c_str(), full, kMuted, status.font);
+                }
                 // #31: Stake quantities per colour and total
                 {
                     ImGui::Dummy(ImVec2(1, 2 * k));
-                    { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), in.independent ? "POINT QUANTITIES" : "STAKE QUANTITIES"); }
+                    const auto heading = Resolve(in.independent ? QtyPointCounts : QtyStakeCounts, fBold);
+                    { Font f(heading.font, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "%s", heading.text); }
                     if (totalSticks == 0) {
-                        Dim(in.independent ? "No S&D points placed." : "No stakes placed.");
+                        const auto empty = Resolve(in.independent ? QtyNoPoints : QtyNoStakes, fLabel);
+                        PanelNote(empty.text, full, kMuted, empty.font);
                     } else {
                         Font f(fMonoBold, kSmall);
                         const float sw = 10 * k;
@@ -5170,37 +5220,41 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             ImGui::GetWindowDrawList()->AddRect(ImVec2(p.x, cy - 4.5f * k), ImVec2(p.x + sw, cy + 4.5f * k), kInk);
                             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
                             const std::string title = design_names::Title(SlotLabel(in, i).c_str(), nameFor(i));
-                            ImGui::Text("%s (%s): %d", title.c_str(), KindOf(grp[i]), grp[i].sticks);
+                            const auto kind = grp[i].pads ? (grp[i].roads ? DestMixed : DestPad) : DestRoad;
+                            print(Compose(fMonoBold, [&](Sentence& t) {
+                                return t(QtyGroupCount, {title, t(kind), std::to_string(grp[i].sticks)});
+                            }));
                         }
-                        ImGui::Text(in.independent ? "Total: %d point%s" : "Total: %d stake%s", totalSticks, totalSticks == 1 ? "" : "s");
+                        text(in.independent ? (totalSticks == 1 ? QtyTotalPoint : QtyTotalPoints)
+                                            : (totalSticks == 1 ? QtyTotalStake : QtyTotalStakes), {std::to_string(totalSticks)});
                     }
                 }
-                if (in.volumesRunning) ImGui::TextUnformatted("Recomputing quantities...");
-                if (in.volumesStale) ImGui::TextWrapped("Quantities are stale. Use Refresh quantities to remeasure.");
+                if (in.volumesRunning) text(QtyRecomputing);
+                if (in.volumesStale) text(QtyStale);
                 if (in.volumesReady && in.currentVolumes && in.originalVolumes) {
                     const auto& c = in.currentVolumes->total; const auto& o = in.originalVolumes->total;
-                    const double scale = in.survey.volScale;
-                    const char* unit = in.survey.volUnit.c_str();
-                    ImGui::Text("Site original cut %.0f fill %.0f %s", o.cut * scale, o.fill * scale, unit);
-                    ImGui::TextWrapped("Remaining cut %.0f fill %.0f net %+.0f %s", c.cut * scale, c.fill * scale, c.Net() * scale, unit);
-                    if (MissingCoverage(o)) ImGui::Text("Original footprint missing %.1f%%", o.MissingPercent());
-                    ImGui::Text("Footprint complete %.1f%% | missing %.1f%%", c.Completion(), c.MissingPercent());
-                    VolumeCoverageNotes(in.survey.originalCoverage, in.survey.currentCoverage,
-                                        in.survey.slopeReach, true, [](const char* note) { ImGui::TextWrapped("%s", note); });
+                    const auto& unit = in.survey.volUnit;
+                    auto amount = [&](double n, const char* fmt = "%.0f") { return PreviewNumber(n * in.survey.volScale, fmt); };
+                    auto pct = [](double n) { return PreviewNumber(n, "%.1f"); };
+                    text(QtyOriginal, {amount(o.cut), amount(o.fill), unit});
+                    text(QtyBalance, {amount(c.cut), amount(c.fill), amount(c.Net(), "%+.0f"), unit});
+                    if (MissingCoverage(o)) text(QtyOriginalMissing, {pct(o.MissingPercent())});
+                    text(QtyProgress, {pct(c.Completion()), pct(c.MissingPercent())});
+                    VolumeCoverageNotes(in.survey.originalCoverage, in.survey.currentCoverage, in.survey.slopeReach, true, print);
                     size_t fi, pi;
                     if (!in.volumesStale && in.design && in.design->At(in.selected, &fi, &pi) && fi < in.currentVolumes->f.size() && fi < in.originalVolumes->f.size()) {
                         const auto& fc = in.currentVolumes->f[fi]; const auto& fo = in.originalVolumes->f[fi];
-                        ImGui::Text("%s original %.0f / %.0f %s", fc.name.c_str(), fo.cut * scale, fo.fill * scale, unit);
-                        ImGui::Text("Remaining %.0f / %.0f %s | footprint %.1f%% complete", fc.cut * scale, fc.fill * scale, unit, fc.Completion());
-                        if (MissingCoverage(fc)) ImGui::Text("Footprint missing %.1f%%", fc.MissingPercent());
+                        text(QtyFeatureOriginal, {fc.name, amount(fo.cut), amount(fo.fill), unit});
+                        text(QtyFeatureRemaining, {amount(fc.cut), amount(fc.fill), unit, pct(fc.Completion())});
+                        if (MissingCoverage(fc)) text(QtyFeatureMissing, {pct(fc.MissingPercent())});
                     }
                 }
                 EndToolMenu();
             }
             ToolSep(&used);
-            if (BarTool("Cut/fill##cftb", st.tint, full, &used)) st.tint = !st.tint;
-            Tip("Tint the design by cut / fill: red = cut (ground above design), blue = fill. Layers > CUT/FILL has the shading, vs original and C/F lines.");
-            if (BeginToolMenu("Layers  v###mlay", "##m_layers", false, full, &used, menuW)) {
+            if (LocalBar("Cut/fill##cftb", l10n::QtyTint, st.tint, full, &used)) st.tint = !st.tint;
+            Tip(l10n::QtyTintTip);
+            if (BeginToolMenu("Layers  v###mlay", "##m_layers", false, full, &used, menuW, false, BarCaption(l10n::QtyLayers))) {
                 const float full = menuW; float used = 0;
                 ToolGroup("GROUND", full, &used, true);
                 if (Tool("Contours", st.contours, full, &used)) st.contours = !st.contours; Tip("Ground contours (brown). The step button sets the interval.");
@@ -5229,32 +5283,34 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                              "red too steep. Set the limits in the settings (grade ok percent, grade max percent).", in.grades.okPct, in.grades.maxPct);
                     Tip(tt);
                 }
-                ToolGroup("CUT/FILL", full, &used, true);
-                if (Tool("Cut / fill", st.tint, full, &used)) st.tint = !st.tint; Tip("Tint the design: red = cut (ground above design), blue = fill.");
+                const auto cutGroup = l10n::Resolve(l10n::QtyGroup, fBold);
+                ToolGroup(cutGroup.text, full, &used, true, 0, cutGroup.font);
+                if (LocalTool("Cut / fill", l10n::QtyLayer, st.tint, full, &used)) st.tint = !st.tint; Tip(l10n::QtyLayerTip);
                 if (in.original) {                                 // always there with a capture, so nothing after it moves
                     ImGui::BeginDisabled(!st.tint && !st.cfContours);
-                    if (Tool(st.tintOrig ? "vs original##tv" : "vs now##tv", false, full, &used, "vs original")) st.tintOrig = !st.tintOrig;
-                    Tip("Cut / fill against the ground as it is now, or against the original ground captured when the site first loaded.");
+                    if (LocalTool(st.tintOrig ? "vs original##tv" : "vs now##tv", st.tintOrig ? l10n::QtyVsOriginal : l10n::QtyVsNow, false, full, &used, "vs original")) st.tintOrig = !st.tintOrig;
+                    Tip(l10n::QtyCompareTip);
                     ImGui::EndDisabled();
                 }
                 {
                     static const char* const shades[3] = {"Shade: classic##shade", "Shade: smooth##shade", "Shade: bands##shade"};
+                    static constexpr l10n::Message captions[] = {l10n::QtyClassic, l10n::QtySmooth, l10n::QtyBands};
                     st.shade = std::clamp(st.shade, 0, 2);
                     ImGui::BeginDisabled(!st.tint);
-                    if (Tool(shades[st.shade], false, full, &used, "Shade: classic")) st.shade = (st.shade + 1) % 3;
+                    if (LocalTool(shades[st.shade], captions[st.shade], false, full, &used, "Shade: classic")) st.shade = (st.shade + 1) % 3;
                     else if (ToolBack()) st.shade = (st.shade + 2) % 3;
                     ImGui::EndDisabled();
-                    Tip("Cut / fill shading style. Classic: 3-step flat tint (default). Smooth: finer grid with continuous red / blue shading. Bands: stepped depth bands.");
+                    Tip(l10n::QtyShadeTip);
                     char bandLabel[40];
                     st.bandStep = std::clamp(st.bandStep, 0, 2);
                     ImGui::BeginDisabled(!((st.tint && st.shade == ShadeBands) || st.cfContours));
-                    snprintf(bandLabel, sizeof bandLabel, "Band %.3g##band", readout::Length(kBandSteps[st.bandStep]));
-                    if (Tool(bandLabel, false, full, &used, readout::standard ? "Band 0.825" : "Band 0.25")) st.bandStep = (st.bandStep + 1) % 3;
+                    snprintf(bandLabel, sizeof bandLabel, "%.3g", readout::Length(kBandSteps[st.bandStep]));
+                    if (LocalValueTool(l10n::QtyBand, bandLabel, "##band", false, full, &used, readout::standard ? "Band 0.825" : "Band 0.25")) st.bandStep = (st.bandStep + 1) % 3;
                     else if (ToolBack()) st.bandStep = (st.bandStep + 2) % 3;
                     ImGui::EndDisabled();
-                    Tip("Depth step for banded cut / fill shading and cut / fill contour lines.");
-                    if (Tool("C/F lines##cf", st.cfContours, full, &used)) { st.cfContours = !st.cfContours; st.cfDirty = true; }
-                    Tip("Cut / fill contour lines (red = cut, blue = fill) with the zero (daylight) line bolded.");
+                    Tip(l10n::QtyBandTip);
+                    if (LocalTool("C/F lines##cf", l10n::QtyLines, st.cfContours, full, &used)) { st.cfContours = !st.cfContours; st.cfDirty = true; }
+                    Tip(l10n::QtyLinesTip);
                 }
                 ToolGroup("VEHICLE", full, &used, true);
                 if (Tool("Vehicle##veh", st.vehicle, full, &used)) { st.vehicle = !st.vehicle; st.vPinned = false; st.vAngle = std::numeric_limits<double>::quiet_NaN(); }
@@ -5912,17 +5968,18 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Rule();
             const float full = ImGui::GetContentRegionAvail().x, cw = ButtonW("Close");
             const ImVec2 top = ImGui::GetCursorScreenPos();
-            { Font f(fBold, kCaps); ImGui::TextUnformatted("SURVEY & SITE STATUS"); }
+            { const auto title = l10n::Resolve(l10n::QtySurveyTitle, fBold);
+              Font f(title.font, kCaps); ImGui::TextUnformatted(title.text); }
             const ImVec2 after = ImGui::GetCursorScreenPos();
             ImGui::SetCursorScreenPos(ImVec2(top.x + full - cw, top.y));
             if (paper::Button("Close##survey", ImVec2(cw, 0), false, kCaps, std::floor(24 * k))) st.surveyOpen = false;
             ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, top.y + 26 * k) + 2 * k));
             BeginSlip("##surveySlip", std::floor(260 * k));
             const auto& sv = in.survey;
-            auto kv = [&](const char* label, const char* val, ImU32 col = kInk) {
-                { Font f(fBold, kCaps); ImGui::PushStyleColor(ImGuiCol_Text, kMuted); ImGui::TextUnformatted(label); ImGui::PopStyleColor(); }
+            auto kv = [&](const char* label, const char* val, ImU32 col = kInk, ImFont* title = fBold, ImFont* value = fMonoBold) {
+                { Font f(title, kCaps); ImGui::PushStyleColor(ImGuiCol_Text, kMuted); ImGui::TextUnformatted(label); ImGui::PopStyleColor(); }
                 ImGui::SameLine(std::floor(140 * k));
-                { Font f(fMonoBold, kSmall); ImGui::PushStyleColor(ImGuiCol_Text, col); ImGui::TextUnformatted(val); ImGui::PopStyleColor(); }
+                { Font f(value, kSmall); ImGui::PushStyleColor(ImGuiCol_Text, col); ImGui::TextUnformatted(val); ImGui::PopStyleColor(); }
             };
             auto note = [&](const char* s, ImU32 col = kMuted) {
                 Font f(fLabel, kSmall);
@@ -5986,31 +6043,40 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
 
                 if (sv.vol) {
+                    using namespace l10n;
                     Rule();
-                    if (!in.syncQuantities.empty()) note(in.syncQuantities.c_str());
-                    const char* u = sv.volUnit.c_str();
+                    auto volumeNote = [&](const l10n::Line& line) {
+                        PanelNote(line.text.c_str(), ImGui::GetContentRegionAvail().x - 4 * k, kMuted, line.font);
+                    };
+                    auto row = [&](Message msg, const l10n::Line& line, ImU32 col = kInk) {
+                        const auto title = Resolve(msg, fBold);
+                        kv(title.text, line.text.c_str(), col, title.font, line.font);
+                    };
+                    if (!in.syncQuantities.empty()) volumeNote(QuantityStatusLine(in.syncQuantities));
+                    const auto& unit = sv.volUnit;
                     const double sc = sv.volScale > 0 ? sv.volScale : 1.0;
-                    if (sv.vol == 1) {
-                        snprintf(buf, sizeof buf, "measuring %.0f %%", sv.volProg * 100);
-                        kv("VOLUMES", buf, kRed);
-                    }
-                    snprintf(buf, sizeof buf, "%.0f %s", sv.origCut * sc, u); kv("ORIGINAL CUT", buf, kRed);
-                    snprintf(buf, sizeof buf, "%.0f %s", sv.origFill * sc, u); kv("ORIGINAL FILL", buf, IM_COL32(40, 80, 160, 255));
+                    auto amount = [&](double n) { return PreviewNumber(n * sc, "%.0f"); };
+                    auto pair = [&](double cut, double fill) { return Format(QtyPair, fMonoBold, {amount(cut), amount(fill), unit}); };
+                    if (sv.vol == 1)
+                        row(QtyVolumes, Format(QtyMeasuring, fMonoBold, {PreviewNumber(sv.volProg * 100, "%.0f")}), kRed);
+                    row(QtyOriginalCut, {amount(sv.origCut) + " " + unit, fMonoBold}, kRed);
+                    row(QtyOriginalFill, {amount(sv.origFill) + " " + unit, fMonoBold}, IM_COL32(40, 80, 160, 255));
                     const double net = sv.origCut - sv.origFill;
-                    snprintf(buf, sizeof buf, "%+.0f %s %s", net * sc, u, net > 0.5 ? "spare" : net < -0.5 ? "short" : "");
-                    kv("ORIGINAL NET", buf);
+                    row(QtyOriginalNet, Compose(fMonoBold, [&](Sentence& t) {
+                        const auto value = PreviewNumber(net * sc, "%+.0f");
+                        if (std::fabs(net) <= 0.5) return value + " " + unit;
+                        return t(QtyNetValue, {value, unit, t(net > 0 ? QtySpare : QtyShort)});
+                    }));
                     if (sv.vol == 2) {
-                        snprintf(buf, sizeof buf, "cut %.0f  fill %.0f %s", sv.remCut * sc, sv.remFill * sc, u);
-                        kv("REMAINING", buf);
-                        snprintf(buf, sizeof buf, "%.1f %% within tolerance", sv.completePct);
-                        kv("COMPLETE", buf);
+                        row(QtyRemaining, pair(sv.remCut, sv.remFill));
+                        row(QtyComplete, Format(QtyWithin, fMonoBold, {PreviewNumber(sv.completePct, "%.1f")}));
                     }
                     if (sv.volFeatOn && !sv.volFeat.empty()) {
-                        snprintf(buf, sizeof buf, "cut %.0f  fill %.0f %s", sv.fcut * sc, sv.ffill * sc, u);
-                        kv(sv.volFeat.c_str(), buf);
+                        const auto line = pair(sv.fcut, sv.ffill);
+                        kv(sv.volFeat.c_str(), line.text.c_str(), kInk, fBold, line.font);
                     }
-                    VolumeCoverageNotes(sv.originalCoverage, sv.currentCoverage, sv.slopeReach, true, note);
-                    if (sv.volStale) note("Sticks changed since: press volumes or Quantities > Refresh quantities to re-measure.");
+                    VolumeCoverageNotes(sv.originalCoverage, sv.currentCoverage, sv.slopeReach, true, volumeNote);
+                    if (sv.volStale) volumeNote(Format(QtySurveyStale, fLabel));
                 }
             }
             EndSlip();
@@ -8554,24 +8620,34 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
             const ImVec2 p = ImGui::GetCursorScreenPos();
             float tx = p.x;
-            auto put = [&](const char* label, const char* value, ImU32 col) {
-                if (*label) { Font f(fBold, kCaps); dl->AddText(ImVec2(tx, p.y + 2 * k), kMuted, label); tx += ImGui::CalcTextSize(label).x + 5 * k; }
-                { Font f(fMonoBold, kMono); dl->AddText(ImVec2(tx, p.y), col, value); tx += ImGui::CalcTextSize(value).x + 14 * k; }
+            auto put = [&](const char* label, const char* value, ImU32 col, ImFont* title = fBold, ImFont* face = fMonoBold) {
+                if (*label) { Font f(title, kCaps); dl->AddText(ImVec2(tx, p.y + 2 * k), kMuted, label); tx += ImGui::CalcTextSize(label).x + 5 * k; }
+                { Font f(face, kMono); dl->AddText(ImVec2(tx, p.y), col, value); tx += ImGui::CalcTextSize(value).x + 14 * k; }
             };
-            char v[48];
             if (at) {
-                put(moving ? "MOVE  E" : hov ? "CURSOR  E" : "YOU  E", (snprintf(v, sizeof v, "%.2f", readout::Length(x + in.e0)), v), kInk);
-                put("N", (snprintf(v, sizeof v, "%.2f", readout::Length(-z + in.n0)), v), kInk);
-                put("GROUND", g ? (snprintf(v, sizeof v, "%.2f", readout::Length(gy)), v) : "--", kInk);
+                using namespace l10n;
+                auto reading = [&](Message msg, double metres, ImU32 colour = kInk, bool valid = true, bool units = false) {
+                    const auto label = Resolve(msg, fBold);
+                    char v[48];
+                    snprintf(v, sizeof v, "%.2f%s%s", readout::Length(metres), units ? " " : "", units ? readout::Unit() : "");
+                    put(label.text, valid ? v : "--", colour, label.font);
+                };
+                reading(moving ? QtyMoveEast : hov ? QtyCursorEast : QtyYouEast, x + in.e0);
+                put("N", PreviewNumber(readout::Length(-z + in.n0)).c_str(), kInk);  // compact E/N pair
+                reading(QtyGround, gy, kInk, g);
                 float oy = 0;
                 if (in.original && in.original(float(x), float(z), &oy) && std::isfinite(oy) && std::fabs(oy - (g ? gy : oy)) >= 0.01f)
-                    put("ORIG", (snprintf(v, sizeof v, "%.2f", readout::Length(oy)), v), kMuted);
-                if (moving) put("MOVED", (snprintf(v, sizeof v, "%.2f %s", readout::Length(std::hypot(toX - st.drag.x, toZ - st.drag.z)), readout::Unit()), v), kRed);
+                    reading(QtyOrig, oy, kMuted);
+                if (moving) reading(QtyMoved, std::hypot(toX - st.drag.x, toZ - st.drag.z), kRed, true, true);
                 else if (d) {
-                    put(dSlope ? "SLOPE" : "DESIGN", (snprintf(v, sizeof v, "%.2f", readout::Length(dy)), v), kInk);
+                    reading(dSlope ? QtySlope : QtyDesign, dy);
                     float ref = gy; bool r = g;                   // cut / fill as the tint: vs now, or vs the original
                     if (st.tint && st.tintOrig && in.original) { float o = 0; r = in.original(float(x), float(z), &o) && std::isfinite(o); ref = o; }
-                    if (r) put("", CutFill(ref - dy, v, sizeof v), std::fabs(ref - dy) < 0.03 ? IM_COL32(40, 120, 50, 255) : ref > dy ? kRed : IM_COL32(40, 80, 160, 255));
+                    if (r) {
+                        const double delta = ref - dy;
+                        const auto line = CutFillLine(delta);
+                        put("", line.text.c_str(), std::fabs(delta) < 0.03 ? IM_COL32(40, 120, 50, 255) : delta > 0 ? kRed : IM_COL32(40, 80, 160, 255), fBold, line.font);
+                    }
                 }
             }
             {                                              // the status bar's right side: grade at the cursor, snapping, the tool
@@ -8713,11 +8789,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         };
         float noticeBottom = a.y + 12 * k;
         if (st.full && in.notice && *in.notice) {
-            Font f(fBold, kSmall);
+            const auto caption = VolumeNotice(in.notice, fBold);
+            Font f(caption.font, kSmall);
             const float padX = std::floor(14 * k), padY = std::floor(8 * k);
             const float maxBoxW = std::max(160 * k, std::min(size.x - 32 * k, 680 * k));
             const float maxTextW = std::max(80 * k, maxBoxW - 2 * padX);
-            const std::string notice = NoticeText(in.notice, maxTextW);
+            const std::string notice = caption.text == in.notice ? NoticeText(in.notice, maxTextW) : WrappedText(caption.text, maxTextW);
             // Fall back to ImGui wrapping for a token wider than the entire card.
             ImVec2 ts = ImGui::CalcTextSize(notice.c_str());
             const float wrap = ts.x > std::ceil(maxTextW) ? maxTextW : 0;

@@ -178,8 +178,16 @@ int main() {
             SlipMapKeys, SlipUnbound, SlipNumLock, SlipMouse, SlipSource, SlipMultiplayer, SlipProject, SlipSaved,
             SlipNewProject, SlipUnlinked, SlipAwaiting, SlipCountdown, SlipSetHeight, SlipTypeHint, SlipCross, SlipLevel,
             SlipUphill, SlipMore, SlipLess, SlipOn, SlipBend, SlipCurve, SlipNoCurve, SlipBank, SlipBankSet, SlipBankAuto,
-            SlipBankDefault, SlipOutsideRise, SlipRadiusWarn, SlipGameMod};
+            SlipBankDefault, SlipOutsideRise, SlipRadiusWarn, SlipGameMod,
+            QtyEarthwork, QtyMeasureLabel, QtyWaitOriginal, QtyCutLeft, QtyFillLeft, QtySlipPair, QtyNoReadings,
+            QtySlipStale, QtyOriginalCut, QtyOriginalFill, QtyOriginalNet, QtyRemaining, QtyComplete, QtyGridTooLarge,
+            QtySpare, QtyShort};
         for (auto msg : labels) REQUIRE(Resolve(msg, nullptr).text == msg.text[0]); // Latin-only atlas
+        REQUIRE(SlipVolumePair(12.5, 4).text == "cut 12.5 / fill 4.0 m\xC2\xB3");
+        REQUIRE(SlipVolumeNet(-2).text == "2.0 m\xC2\xB3 short");
+        REQUIRE(SlipVolumeNet(2).text == "2.0 m\xC2\xB3 spare");
+        REQUIRE(SlipVolumeNet(-0.04).text == "0.0 m\xC2\xB3");
+        REQUIRE(draw(hud) == detailHeight);
         REQUIRE(SlipKeyHint("F11", "").text == settings_spec::SlipFooter("F11", ""));
         REQUIRE(SlipMouse.text[0] == settings_spec::MouseHintText());
         REQUIRE(SlipProjectText("Autosave in 1:09").text == "Autosave in 1:09");
@@ -198,6 +206,12 @@ int main() {
                 REQUIRE(resolved.font == face && resolved.text == msg.text[language]);
             }
             Sentence t{language};
+            const auto pair = SlipVolumePair(12.5, 4);
+            REQUIRE(pair.font == face && pair.text == t(QtySlipPair, {"12.5", "4.0", "m\xC2\xB3"}));
+            REQUIRE(SlipVolumeNet(2).text == t(QtyNetValue, {"2.0", VolUnit(), t(QtySpare)}));
+            REQUIRE(SlipVolumeNet(-2).text == t(QtyNetValue, {"2.0", VolUnit(), t(QtyShort)}));
+            REQUIRE(SlipVolumeNet(0).text == "0.0 m\xC2\xB3");
+            { paper::Font f(face, paper::kLabel * 0.95f); REQUIRE(ImGui::CalcTextSize(t(QtyMeasureLabel).c_str()).x <= 92); }
             REQUIRE(SlipKeyHint("F11 / Pad X", "").text == t(SlipMapKeys, {"F11 / Pad X", t(SlipUnbound)}));
             REQUIRE(SlipKeyHint("\xef\xbf\xbf", "").text == settings_spec::SlipFooter("\xef\xbf\xbf", ""));
             REQUIRE(SlipProjectText("Autosave in 1:09").text == t(SlipCountdown, {"1:09"}));
@@ -234,6 +248,20 @@ int main() {
             ImGui::End();
             ImGui::PopStyleVar();
             ImGui::Render();
+            const float chineseDetail = draw(hud);
+            REQUIRE(chineseDetail > 0 && chineseDetail < 230);
+            hud.volFeatOn = true;
+            strcpy_s(hud.volFeat, "Yard {0} 50%");
+            REQUIRE(draw(hud) > chineseDetail);
+            hud.volFeatOn = false;
+            key(true);
+            REQUIRE(!g_volDetail && draw(hud) < chineseDetail);
+            key(true);
+            REQUIRE(g_volDetail && draw(hud) == chineseDetail);
+            g_yd3 = true;
+            REQUIRE(SlipVolumePair(0, 40).text == t(QtySlipPair, {"0.0", "52.3", "yd\xC2\xB3"}));
+            g_yd3 = false;
+            REQUIRE(DesignSig() == beforeUnits && current.fill == 40);
             puts("PASS Chinese slip labels, fallback and row fit with Microsoft YaHei");
         }
     }
@@ -288,7 +316,7 @@ int main() {
     REQUIRE(origCoverage.missingSlopeBand && nowCoverage.missingSlopeBand > origCoverage.missingSlopeBand);
     REQUIRE(origCoverage.clippedSlopeBand && nowCoverage.clippedSlopeBand);
     std::vector<std::string> notes;
-    auto note = [&](const char* text) { notes.emplace_back(text); };
+    auto note = [&](const l10n::Line& line) { notes.push_back(line.text); };
     mapview::VolumeCoverageNotes(origCoverage, nowCoverage, g_slopeReach, true, note);
     REQUIRE(notes.size() == 2 && notes[0].starts_with("Slope search-band readings missing"));
     REQUIRE(notes[0].find("orig. " + std::to_string(origCoverage.missingSlopeBand)) != std::string::npos);

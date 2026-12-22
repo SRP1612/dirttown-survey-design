@@ -17,10 +17,12 @@ tr:target{background:#ffe49a}td[lang=en]{color:#485954}tr:hover{background:#fff4
 <p>这是简体中文初稿。无需安装游戏或模组，改一个词也有帮助。点击下方表格中的编号即可获取该条译文的链接。</p>
 <p lang="en">One suggestion is enough. No game or mod required. These are draft translations.
 Select a row ID to link directly to a phrase.</p>
-<h2>从这三个例子开始 · Three examples</h2>
+<h2>从这四个例子开始 · Four examples</h2>
 <ul>
 <li><a href="#SlipCut">需挖</a> / <a href="#SlipFill">需填</a> · 地面比设计标高高 1 m 时，显示“需挖 1.00 m”。低 1 m 时，显示“需填 1.00 m”。能一眼看懂要挖还是要填吗？<br>
 Ground above design needs cutting. Ground below design needs filling. Is the direction obvious?</li>
+<li>挖方 12 m³，填方 8 m³，显示“<a href="#QtySpare">富余</a> 4 m³”。反过来则显示“<a href="#QtyShort">不足</a> 4 m³”。能看出需要运走土还是运来土吗？<br>
+Cut 12 m³ and fill 8 m³ leaves 4 m³ spare. Reverse the amounts and you are 4 m³ short. Is it clear when to haul dirt away or bring more in?</li>
 <li><a href="#PadNew">新建场坪</a> · 给装卸区画一块有设计标高的地面，可以是水平的，也可以有坡度。你会怎么称呼它？<br>
 What would you call a level or sloped pad for a loading area?</li>
 <li><a href="#DestExtend">续接</a> · 选择已有道路，从端点继续画。这个词是否清楚？<br>
@@ -39,6 +41,7 @@ Screenshots are optional. Hide personal details.</p>
 Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names or other text.</p>
 <nav>
 <a href="#group-Slip">测量读数 · Survey slip</a>
+<a href="#group-Qty">工程量与挖填方 · Quantities and cut/fill</a>
 <a href="#group-Map">地图 · Map</a>
 <a href="#group-Source">设计来源 · Design source</a>
 <a href="#group-History">撤销与重做 · Undo and redo</a>
@@ -103,6 +106,104 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SlipOutsideRise"><td><a href="#SlipOutsideRise">SlipOutsideRise</a></td><td>外侧抬高 +{0}，路宽 {1}</td><td lang="en">outside +{0} at {1}</td></tr>
 <tr id="SlipRadiusWarn"><td><a href="#SlipRadiusWarn">SlipRadiusWarn</a></td><td>半径低于 {0} 所需最小值（最小半径 {1}）</td><td lang="en">R below min for {0} (R min {1})</td></tr>
 <tr id="SlipGameMod"><td><a href="#SlipGameMod">SlipGameMod</a></td><td>游戏 / S&amp;D 标高</td><td lang="en">GAME / MOD</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Qty">工程量与挖填方 · Quantities and cut/fill</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="QtyEarthwork"><td><a href="#QtyEarthwork">QtyEarthwork</a></td><td>土方工程</td><td lang="en">EARTHWORK</td></tr>
+<tr id="QtyMeasureLabel"><td><a href="#QtyMeasureLabel">QtyMeasureLabel</a></td><td>测量中</td><td lang="en">MEASURING</td></tr>
+<tr id="QtyWaitOriginal"><td><a href="#QtyWaitOriginal">QtyWaitOriginal</a></td><td>正在等待原始地面测量完成。</td><td lang="en">Waiting for the original ground survey.</td></tr>
+<tr id="QtyCutLeft"><td><a href="#QtyCutLeft">QtyCutLeft</a></td><td>剩余挖方</td><td lang="en">CUT LEFT</td></tr>
+<tr id="QtyFillLeft"><td><a href="#QtyFillLeft">QtyFillLeft</a></td><td>剩余填方</td><td lang="en">FILL LEFT</td></tr>
+<tr id="QtySlipPair"><td><a href="#QtySlipPair">QtySlipPair</a></td><td>挖方 {0} / 填方 {1} {2}</td><td lang="en">cut {0} / fill {1} {2}</td></tr>
+<tr id="QtyNoReadings"><td><a href="#QtyNoReadings">QtyNoReadings</a></td><td>设计范围内没有可用的地面读数。</td><td lang="en">No ground readings in the design to measure.</td></tr>
+<tr id="QtySlipStale"><td><a href="#QtySlipStale">QtySlipStale</a></td><td>设计已更改。请按土方量快捷键重新测量。</td><td lang="en">Design changed. Press the volumes key to remeasure.</td></tr>
+<tr id="QtyGridTooLarge"><td><a href="#QtyGridTooLarge">QtyGridTooLarge</a></td><td>设计范围过大，无法使用当前网格尺寸</td><td lang="en">the design is too large for this grid size</td></tr>
+<tr id="QtyOriginalCut"><td><a href="#QtyOriginalCut">QtyOriginalCut</a></td><td>初始挖方</td><td lang="en">ORIGINAL CUT</td></tr>
+<tr id="QtyOriginalFill"><td><a href="#QtyOriginalFill">QtyOriginalFill</a></td><td>初始填方</td><td lang="en">ORIGINAL FILL</td></tr>
+<tr id="QtyOriginalNet"><td><a href="#QtyOriginalNet">QtyOriginalNet</a></td><td>初始净方量</td><td lang="en">ORIGINAL NET</td></tr>
+<tr id="QtyRemaining"><td><a href="#QtyRemaining">QtyRemaining</a></td><td>剩余工程量</td><td lang="en">REMAINING</td></tr>
+<tr id="QtyComplete"><td><a href="#QtyComplete">QtyComplete</a></td><td>完成度</td><td lang="en">COMPLETE</td></tr>
+<tr id="QtySpare"><td><a href="#QtySpare">QtySpare</a></td><td>富余</td><td lang="en">spare</td></tr>
+<tr id="QtyShort"><td><a href="#QtyShort">QtyShort</a></td><td>不足</td><td lang="en">short</td></tr>
+<tr id="QtyNetValue"><td><a href="#QtyNetValue">QtyNetValue</a></td><td>{2} {0} {1}</td><td lang="en">{0} {1} {2}</td></tr>
+<tr id="QtyMenu"><td><a href="#QtyMenu">QtyMenu</a></td><td>工程量  v</td><td lang="en">Quantities  v</td></tr>
+<tr id="QtyUnfinished"><td><a href="#QtyUnfinished">QtyUnfinished</a></td><td>未达标区域</td><td lang="en">UNFINISHED</td></tr>
+<tr id="QtyUnfinishedTip"><td><a href="#QtyUnfinishedTip">QtyUnfinishedTip</a></td><td>用阴影标出地面标高与设计标高之差超出允许偏差的区域。</td><td lang="en">Shade where the ground is not yet within the tolerance of the design.</td></tr>
+<tr id="QtyTolerance"><td><a href="#QtyTolerance">QtyTolerance</a></td><td>允许偏差：</td><td lang="en">Tolerance: </td></tr>
+<tr id="QtyHostTolerance"><td><a href="#QtyHostTolerance">QtyHostTolerance</a></td><td>主机允许偏差 {0} {1}</td><td lang="en">Host tolerance {0} {1}</td></tr>
+<tr id="QtyInchesTip"><td><a href="#QtyInchesTip">QtyInchesTip</a></td><td>左键点击将允许偏差增大 0.394 in，右键点击则减小相同数值。</td><td lang="en">Click to increase tolerance by 0.394 in, right-click to decrease.</td></tr>
+<tr id="QtyMetricTip"><td><a href="#QtyMetricTip">QtyMetricTip</a></td><td>未达标区域和工程量计算共用此允许偏差。左键点击增大 1 cm，右键点击减小 1 cm。</td><td lang="en">The tolerance UNFINISHED and the quantities use: click for 1 cm more, right-click for 1 cm less.</td></tr>
+<tr id="QtyRefresh"><td><a href="#QtyRefresh">QtyRefresh</a></td><td>刷新工程量</td><td lang="en">Refresh quantities</td></tr>
+<tr id="QtyPointCounts"><td><a href="#QtyPointCounts">QtyPointCounts</a></td><td>设计点数量</td><td lang="en">POINT QUANTITIES</td></tr>
+<tr id="QtyStakeCounts"><td><a href="#QtyStakeCounts">QtyStakeCounts</a></td><td>标桩数量</td><td lang="en">STAKE QUANTITIES</td></tr>
+<tr id="QtyNoPoints"><td><a href="#QtyNoPoints">QtyNoPoints</a></td><td>尚未放置 S&amp;D 设计点。</td><td lang="en">No S&amp;D points placed.</td></tr>
+<tr id="QtyNoStakes"><td><a href="#QtyNoStakes">QtyNoStakes</a></td><td>尚未放置标桩。</td><td lang="en">No stakes placed.</td></tr>
+<tr id="QtyGroupCount"><td><a href="#QtyGroupCount">QtyGroupCount</a></td><td>{0}（{1}）：{2}</td><td lang="en">{0} ({1}): {2}</td></tr>
+<tr id="QtyTotalPoint"><td><a href="#QtyTotalPoint">QtyTotalPoint</a></td><td>共 {0} 个设计点</td><td lang="en">Total: {0} point</td></tr>
+<tr id="QtyTotalPoints"><td><a href="#QtyTotalPoints">QtyTotalPoints</a></td><td>共 {0} 个设计点</td><td lang="en">Total: {0} points</td></tr>
+<tr id="QtyTotalStake"><td><a href="#QtyTotalStake">QtyTotalStake</a></td><td>共 {0} 根标桩</td><td lang="en">Total: {0} stake</td></tr>
+<tr id="QtyTotalStakes"><td><a href="#QtyTotalStakes">QtyTotalStakes</a></td><td>共 {0} 根标桩</td><td lang="en">Total: {0} stakes</td></tr>
+<tr id="QtyRecomputing"><td><a href="#QtyRecomputing">QtyRecomputing</a></td><td>正在重新计算工程量…</td><td lang="en">Recomputing quantities...</td></tr>
+<tr id="QtyStale"><td><a href="#QtyStale">QtyStale</a></td><td>工程量已过期。请选择“刷新工程量”重新测量。</td><td lang="en">Quantities are stale. Use Refresh quantities to remeasure.</td></tr>
+<tr id="QtyOriginal"><td><a href="#QtyOriginal">QtyOriginal</a></td><td>全场初始挖方 {0}，填方 {1} {2}</td><td lang="en">Site original cut {0} fill {1} {2}</td></tr>
+<tr id="QtyBalance"><td><a href="#QtyBalance">QtyBalance</a></td><td>剩余挖方 {0}，填方 {1}，净方量 {2} {3}</td><td lang="en">Remaining cut {0} fill {1} net {2} {3}</td></tr>
+<tr id="QtyOriginalMissing"><td><a href="#QtyOriginalMissing">QtyOriginalMissing</a></td><td>原始地面在设计范围内缺测 {0}%</td><td lang="en">Original footprint missing {0}%</td></tr>
+<tr id="QtyProgress"><td><a href="#QtyProgress">QtyProgress</a></td><td>设计范围内已达标 {0}% | 缺测 {1}%</td><td lang="en">Footprint complete {0}% | missing {1}%</td></tr>
+<tr id="QtyFeatureOriginal"><td><a href="#QtyFeatureOriginal">QtyFeatureOriginal</a></td><td>{0} 初始挖方 {1} / 填方 {2} {3}</td><td lang="en">{0} original {1} / {2} {3}</td></tr>
+<tr id="QtyFeatureRemaining"><td><a href="#QtyFeatureRemaining">QtyFeatureRemaining</a></td><td>剩余挖方 {0} / 填方 {1} {2} | 设计范围内已达标 {3}%</td><td lang="en">Remaining {0} / {1} {2} | footprint {3}% complete</td></tr>
+<tr id="QtyFeatureMissing"><td><a href="#QtyFeatureMissing">QtyFeatureMissing</a></td><td>设计范围内缺测 {0}%</td><td lang="en">Footprint missing {0}%</td></tr>
+<tr id="QtyFootprintGap"><td><a href="#QtyFootprintGap">QtyFootprintGap</a></td><td>设计范围内有缺测点</td><td lang="en">Footprint readings missing</td></tr>
+<tr id="QtySlopeGap"><td><a href="#QtySlopeGap">QtySlopeGap</a></td><td>边坡搜索带内有缺测点</td><td lang="en">Slope search-band readings missing</td></tr>
+<tr id="QtyClipped"><td><a href="#QtyClipped">QtyClipped</a></td><td>部分边坡网格在搜索距离上限 {0} {1} 处截断</td><td lang="en">Slope cells clipped at {0} {1}</td></tr>
+<tr id="QtyBrief"><td><a href="#QtyBrief">QtyBrief</a></td><td>{0}。</td><td lang="en">{0}.</td></tr>
+<tr id="QtyBothCounts"><td><a href="#QtyBothCounts">QtyBothCounts</a></td><td>{0}（原始地面 {1}，当前地面 {2}）。</td><td lang="en">{0} (orig. {1}, now {2}).</td></tr>
+<tr id="QtyOriginalCount"><td><a href="#QtyOriginalCount">QtyOriginalCount</a></td><td>{0}（原始地面 {1}）。</td><td lang="en">{0} (orig. {1}).</td></tr>
+<tr id="QtyCurrentCount"><td><a href="#QtyCurrentCount">QtyCurrentCount</a></td><td>{0}（当前地面 {1}）。</td><td lang="en">{0} (now {1}).</td></tr>
+<tr id="QtyLocal"><td><a href="#QtyLocal">QtyLocal</a></td><td>工程量采用本地测量数据</td><td lang="en">Quantities LOCAL</td></tr>
+<tr id="QtyHost"><td><a href="#QtyHost">QtyHost</a></td><td>初始工程量采用主机数据 {0} | 剩余工程量采用实时数据</td><td lang="en">Original HOST {0} | Remaining LIVE</td></tr>
+<tr id="QtyVolumes"><td><a href="#QtyVolumes">QtyVolumes</a></td><td>土方量</td><td lang="en">VOLUMES</td></tr>
+<tr id="QtyMeasuring"><td><a href="#QtyMeasuring">QtyMeasuring</a></td><td>测量中 {0} %</td><td lang="en">measuring {0} %</td></tr>
+<tr id="QtyPair"><td><a href="#QtyPair">QtyPair</a></td><td>挖方 {0}  填方 {1} {2}</td><td lang="en">cut {0}  fill {1} {2}</td></tr>
+<tr id="QtyWithin"><td><a href="#QtyWithin">QtyWithin</a></td><td>{0} % 在允许偏差内</td><td lang="en">{0} % within tolerance</td></tr>
+<tr id="QtySurveyStale"><td><a href="#QtySurveyStale">QtySurveyStale</a></td><td>标桩已更改。请按土方量快捷键或选择“工程量 &gt; 刷新工程量”重新测量。</td><td lang="en">Sticks changed since: press volumes or Quantities &gt; Refresh quantities to re-measure.</td></tr>
+<tr id="QtyTint"><td><a href="#QtyTint">QtyTint</a></td><td>挖填方</td><td lang="en">Cut/fill</td></tr>
+<tr id="QtyTintTip"><td><a href="#QtyTintTip">QtyTintTip</a></td><td>按挖填方给设计着色。红色表示需挖（地面高于设计标高），蓝色表示需填。在“图层 &gt; 挖填方”中可选择着色方式、切换到原始地面或显示挖填等值线。</td><td lang="en">Tint the design by cut / fill: red = cut (ground above design), blue = fill. Layers &gt; CUT/FILL has the shading, vs original and C/F lines.</td></tr>
+<tr id="QtyGroup"><td><a href="#QtyGroup">QtyGroup</a></td><td>挖填方</td><td lang="en">CUT/FILL</td></tr>
+<tr id="QtyLayer"><td><a href="#QtyLayer">QtyLayer</a></td><td>挖填方</td><td lang="en">Cut / fill</td></tr>
+<tr id="QtyLayerTip"><td><a href="#QtyLayerTip">QtyLayerTip</a></td><td>给设计着色。红色表示需挖（地面高于设计标高），蓝色表示需填。</td><td lang="en">Tint the design: red = cut (ground above design), blue = fill.</td></tr>
+<tr id="QtyVsOriginal"><td><a href="#QtyVsOriginal">QtyVsOriginal</a></td><td>对比原始地面</td><td lang="en">vs original</td></tr>
+<tr id="QtyVsNow"><td><a href="#QtyVsNow">QtyVsNow</a></td><td>对比当前地面</td><td lang="en">vs now</td></tr>
+<tr id="QtyCompareTip"><td><a href="#QtyCompareTip">QtyCompareTip</a></td><td>选择以当前地面或首次加载场地时记录的原始地面为基准计算挖填方。</td><td lang="en">Cut / fill against the ground as it is now, or against the original ground captured when the site first loaded.</td></tr>
+<tr id="QtyClassic"><td><a href="#QtyClassic">QtyClassic</a></td><td>着色：经典</td><td lang="en">Shade: classic</td></tr>
+<tr id="QtySmooth"><td><a href="#QtySmooth">QtySmooth</a></td><td>着色：渐变</td><td lang="en">Shade: smooth</td></tr>
+<tr id="QtyBands"><td><a href="#QtyBands">QtyBands</a></td><td>着色：分带</td><td lang="en">Shade: bands</td></tr>
+<tr id="QtyShadeTip"><td><a href="#QtyShadeTip">QtyShadeTip</a></td><td>挖填方着色方式。经典（默认）分三级着色。渐变使用更细的网格，红蓝色连续变化。分带按挖填深度分级着色。</td><td lang="en">Cut / fill shading style. Classic: 3-step flat tint (default). Smooth: finer grid with continuous red / blue shading. Bands: stepped depth bands.</td></tr>
+<tr id="QtyBand"><td><a href="#QtyBand">QtyBand</a></td><td>分带间隔 </td><td lang="en">Band </td></tr>
+<tr id="QtyBandTip"><td><a href="#QtyBandTip">QtyBandTip</a></td><td>挖填方分带着色和挖填等值线的深度间隔。</td><td lang="en">Depth step for banded cut / fill shading and cut / fill contour lines.</td></tr>
+<tr id="QtyLines"><td><a href="#QtyLines">QtyLines</a></td><td>挖填等值线</td><td lang="en">C/F lines</td></tr>
+<tr id="QtyLinesTip"><td><a href="#QtyLinesTip">QtyLinesTip</a></td><td>挖填等值线以红色表示挖方，蓝色表示填方。加粗的零线表示设计面与地面相交的位置。</td><td lang="en">Cut / fill contour lines (red = cut, blue = fill) with the zero (daylight) line bolded.</td></tr>
+<tr id="QtyOff"><td><a href="#QtyOff">QtyOff</a></td><td>已关闭土方量显示</td><td lang="en">Volumes off</td></tr>
+<tr id="QtyEmpty"><td><a href="#QtyEmpty">QtyEmpty</a></td><td>土方量：没有可测量的内容</td><td lang="en">Volumes: nothing to measure</td></tr>
+<tr id="QtyWaiting"><td><a href="#QtyWaiting">QtyWaiting</a></td><td>土方量：正在等待原始地面测量完成，随后将计算初始挖填方量。</td><td lang="en">Volumes: waiting for the original ground before calculating original cut and fill</td></tr>
+<tr id="QtyMeasuringGround"><td><a href="#QtyMeasuringGround">QtyMeasuringGround</a></td><td>土方量：正在根据地面标高测量挖填方量…</td><td lang="en">Volumes: measuring cut and fill against the ground...</td></tr>
+<tr id="QtyDetailed"><td><a href="#QtyDetailed">QtyDetailed</a></td><td>测量单显示土方量明细</td><td lang="en">Volumes: detailed survey slip</td></tr>
+<tr id="QtySummary"><td><a href="#QtySummary">QtySummary</a></td><td>测量单显示土方量摘要</td><td lang="en">Volumes: summary on the survey slip</td></tr>
+<tr id="QtyNoDesign"><td><a href="#QtyNoDesign">QtyNoDesign</a></td><td>土方量：没有可测量的设计或标桩</td><td lang="en">Volumes: no design or sticks to measure</td></tr>
+<tr id="QtyBusy"><td><a href="#QtyBusy">QtyBusy</a></td><td>土方量未刷新。原始地面仍在测量中，或设计在测量期间发生了变化。</td><td lang="en">Volumes: not refreshed (still measuring the original, or the design changed meanwhile)</td></tr>
+<tr id="QtyTooLarge"><td><a href="#QtyTooLarge">QtyTooLarge</a></td><td>土方量：设计范围过大，无法使用当前网格尺寸</td><td lang="en">Volumes: the design is too large for this grid size</td></tr>
+<tr id="QtyLegendBands"><td><a href="#QtyLegendBands">QtyLegendBands</a></td><td>{0} {1} 分带</td><td lang="en">{0} {1} bands</td></tr>
+<tr id="QtyLegendSmooth"><td><a href="#QtyLegendSmooth">QtyLegendSmooth</a></td><td>渐变</td><td lang="en">smooth</td></tr>
+<tr id="QtyLayers"><td><a href="#QtyLayers">QtyLayers</a></td><td>图层  v</td><td lang="en">Layers  v</td></tr>
+<tr id="QtySurvey"><td><a href="#QtySurvey">QtySurvey</a></td><td>测量概况</td><td lang="en">Survey</td></tr>
+<tr id="QtySurveyTitle"><td><a href="#QtySurveyTitle">QtySurveyTitle</a></td><td>测量与场地概况</td><td lang="en">SURVEY &amp; SITE STATUS</td></tr>
+<tr id="QtySurveyTip"><td><a href="#QtySurveyTip">QtySurveyTip</a></td><td>这里汇总了从 HUD 测量单移出的场地和测量详情，包括曲线跟随、原始地面、土方量、场景叠加显示和所选弯道信息。</td><td lang="en">Site &amp; survey details moved off the HUD slip: curve following, original ground, earthwork volumes, world overlay, and selected bend info.</td></tr>
+<tr id="QtyMoveEast"><td><a href="#QtyMoveEast">QtyMoveEast</a></td><td>移动  E</td><td lang="en">MOVE  E</td></tr>
+<tr id="QtyCursorEast"><td><a href="#QtyCursorEast">QtyCursorEast</a></td><td>光标  E</td><td lang="en">CURSOR  E</td></tr>
+<tr id="QtyYouEast"><td><a href="#QtyYouEast">QtyYouEast</a></td><td>当前位置  E</td><td lang="en">YOU  E</td></tr>
+<tr id="QtyGround"><td><a href="#QtyGround">QtyGround</a></td><td>地面</td><td lang="en">GROUND</td></tr>
+<tr id="QtyOrig"><td><a href="#QtyOrig">QtyOrig</a></td><td>原始地面</td><td lang="en">ORIG</td></tr>
+<tr id="QtyMoved"><td><a href="#QtyMoved">QtyMoved</a></td><td>移动距离</td><td lang="en">MOVED</td></tr>
+<tr id="QtySlope"><td><a href="#QtySlope">QtySlope</a></td><td>边坡</td><td lang="en">SLOPE</td></tr>
+<tr id="QtyDesign"><td><a href="#QtyDesign">QtyDesign</a></td><td>设计面</td><td lang="en">DESIGN</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Map">地图 · Map</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="MapSettings"><td><a href="#MapSettings">MapSettings</a></td><td>设置</td><td lang="en">Settings</td></tr>

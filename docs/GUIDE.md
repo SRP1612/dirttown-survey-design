@@ -461,6 +461,7 @@ See the [settings reference](#settings-reference) for defaults, ranges and the I
 
 - Use **查看** (View) to inspect the map or **编辑** (Edit) to change the design. **撤销** and **重做** undo and redo a whole edit. The action name in the tooltip may still appear in English.
 - Try [Measure](#measure-a-distance-or-a-road), the [Draw menu](#drawing-roads-and-pads), road locks, pad controls and placement previews. Colour names and element codes match the map legend.
+- Open [工程量](#volumes-ctrlb) (Quantities) and choose **刷新工程量** to measure cut and fill. **未达标区域** highlights ground outside the **允许偏差** (tolerance).
 - Check the [survey slip](#survey-slip) for position, heading, design height and local cut or fill. **展开点位信息** shows more detail about the selected point or bend.
 
 The pilot covers part of the interface. Other menus and world labels still use English. Missing translations and unsupported characters fall back to English.
@@ -1107,6 +1108,8 @@ The mod remembers which version of a map each snapshot came from. If the map fil
 
 **Ctrl+B** measures the earth your pads and roads move, sampling every `0.5 m`. A progress bar shows while it works.
 
+In zh-CN, **剩余挖方** is what you still need to dig and **剩余填方** is what you still need to fill. For example, 12 m³ of original cut and 8 m³ of original fill gives **富余 4 m³** (spare). Reverse the amounts and you’ll see **不足 4 m³** (short).
+
 The survey slip shows **CUT LEFT**, **FILL LEFT** and **COMPLETE** after measuring the current ground. With quantities on, press **Ctrl+Shift+B** to see the original earthwork and net balance as well. If you changed the `volumes` binding, hold **Shift** with your assigned key.
 
 | Row | Meaning |
@@ -1126,6 +1129,8 @@ The survey slip shows **CUT LEFT**, **FILL LEFT** and **COMPLETE** after measuri
 - If **Quantities** says the measurements are stale after a design or slope change, choose **Refresh quantities** before relying on the totals. **Ctrl+B** also remeasures stale quantities. With nothing changed, it hides the numbers.
 
 #### Seeing cut and fill on the map
+
+In zh-CN, open **图层 > 挖填方**. Choose **对比当前地面** to check the current ground or **对比原始地面** to see the starting conditions. **挖填等值线** shows cut in red and fill in blue.
 
 Click **CUT/FILL** on the map toolbar to toggle the tint. Open **LAYERS v** for shading and comparison options. The **vs now / vs original** button changes what the map compares against. It does not change the **Ctrl+B** totals.
 
@@ -1810,7 +1815,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
-| `language` | `en` | `en`, `zh-CN` | Development pilot for map controls, drawing, measurements and survey slip readings |
+| `language` | `en` | `en`, `zh-CN` | Development pilot for map controls, drawing, measurements, earthwork and survey slip readings |
 | `volume units` | `auto` | `auto`, `m3`, `yd3` | Follow readout units or choose fixed units for cut and fill |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |

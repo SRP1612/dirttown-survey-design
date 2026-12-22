@@ -36,29 +36,29 @@ id = "survey.quantities"
 title = "Refresh earthwork totals"
 example = "Measure a road on a hillside, change a slope and open Quantities. Refresh with a short reach, then restore and refresh."
 expect = "Stale totals are marked until refreshed. A slope cut short before contact is flagged separately from missing footprint readings."
-ui = "Show the stale indicator, refresh control and distinct coverage warnings without truncation."
+ui = "Show the stale indicator, refresh control and distinct coverage warnings without truncation. Repeat in zh-CN using 工程量 > 刷新工程量 and compare the counts and slope reach."
 guide = "Volumes (Ctrl+B)"
 events = ["ToggleVolumes"]
 settings = ["volumes","cut slope","fill slope","slope reach m"]
-tests = ["mod/tests/volumes_test.cpp","mod/tests/slip_volumes_integration.cpp"]
+tests = ["mod/tests/volumes_test.cpp","mod/tests/mapview_test.cpp","mod/tests/slip_volumes_integration.cpp"]
 
 [[case]]
 id = "survey.remaining"
 title = "Check a grading pass"
 example = "On an unchanged design with original and current readings, expand volume details and increase tolerance. Restore it."
 expect = "Wider tolerance cannot reduce completion on identical samples. Missing readings do not count as finished area."
-ui = "Pair original and remaining quantities with completion, tolerance and missing readings."
+ui = "Pair original and remaining quantities with completion, tolerance and missing readings. Compare en and zh-CN on the same samples. Check 富余 for surplus cut and 不足 for a shortage, including m³ and yd³."
 guide = "Remaining work and grade completion"
 events = ["ToggleVolumes"]
 settings = ["volumes"]
-tests = ["mod/tests/volumes_test.cpp","mod/tests/slip_volumes_integration.cpp"]
+tests = ["mod/tests/volumes_test.cpp","mod/tests/mapview_test.cpp","mod/tests/slip_volumes_integration.cpp"]
 
 [[case]]
 id = "survey.shading"
 title = "Cut and fill layers"
 example = "Cycle classic, smooth and bands. Change comparison ground, enable C/F lines and move the cursor from design across the slope to bare ground."
 expect = "The comparison changes the tint without changing measured totals. The footer stops showing design values outside the footprint and slopes."
-ui = "Capture the key, bold zero line and DESIGN versus SLOPE readouts."
+ui = "Capture the key, bold zero line and DESIGN versus SLOPE readouts. In zh-CN compare 对比原始地面 and 对比当前地面 with 挖填等值线 enabled."
 guide = "Volumes (Ctrl+B)"
 events = []
 settings = []

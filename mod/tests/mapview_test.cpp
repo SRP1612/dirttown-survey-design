@@ -1872,6 +1872,51 @@ static void TestQuantitiesCoverage() {
     r.in.volumesRunning = true;
     text = capture();
     CHECK(text.find("Recomputing quantities") != std::string::npos && text.find("Footprint complete") == std::string::npos);
+    using namespace l10n;
+    const int zh = settings_spec::LanguageIndex("zh-CN");
+    language = zh;
+    CHECK(capture().find("Recomputing quantities") != std::string::npos);
+    CHECK(!strcmp(mapview::VolumeNotice("Volumes off", nullptr).text, "Volumes off"));
+    const char* file = "C:/Windows/Fonts/msyh.ttc";
+    if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
+        auto* face = ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 16);
+        r.Frame();
+        Sentence t{zh};
+        CHECK(mapview::CutFillLine(.03).text == t(SlipCut) + " 0.03");
+        CHECK(mapview::CutFillLine(-.03).text == t(SlipFill) + " 0.03");
+        CHECK(mapview::CutFillLine(-.029).text == t(SlipOnGrade));
+        CHECK(capture().find(t(QtyRecomputing)) != std::string::npos);
+        CHECK(mapview::VolumeNotice("Volumes off", nullptr).font == face);
+        CHECK(mapview::VolumeNotice("Volumes off", nullptr).text == t(QtyOff));
+        CHECK(!strcmp(mapview::VolumeNotice("Volumes: unknown", nullptr).text, "Volumes: unknown"));
+        CHECK(mapview::QuantityStatusLine("Quantities LOCAL").text == t(QtyLocal));
+        CHECK(mapview::QuantityStatusLine("Unknown {0}%").text == "Unknown {0}%");
+        r.in.syncQuantities = "Original HOST abcd1234 | Remaining LIVE";
+        r.in.followingHost = true;
+        r.in.volumesRunning = false;
+        r.in.volumesReady = true;
+        r.in.survey.volUnit = "yd3";
+        r.in.survey.volScale = 1.30795062;
+        current.total.cut = 10; current.total.fill = 20; current.total.onGrade = 49;
+        text = capture();
+        CHECK(text.find(t(QtyHost, {"abcd1234"})) != text.npos);
+        CHECK(text.find(t(QtyHostTolerance, {"3", "cm"})) != text.npos);
+        CHECK(text.find(t(QtyBalance, {"13", "26", "-13", "yd3"})) != text.npos);
+        CHECK(text.find(t(QtyProgress, {"50.0", "2.0"})) != text.npos);
+        CHECK(text.find(t(QtyBothCounts, {t(QtyFootprintGap), "2", "2"})) != text.npos);
+        CHECK(text.find(t(QtyClipped, {"8", "m"})) != text.npos);
+        current.total.cut = 30;
+        r.in.volumesStale = true;
+        text = capture();
+        CHECK(text.find(t(QtyBalance, {"39", "26", "+13", "yd3"})) != text.npos);
+        CHECK(text.find(t(QtyStale)) != text.npos);
+        CHECK(PressIn(r, Popup(), "Refresh quantities") && r.st.refreshExplicit);
+        r.in.followingHost = false;
+        r.Frame(2);
+        CHECK(PressIn(r, Popup(), "Tolerance: 3 cm##tol") && Near(r.st.tolerance, .04));
+        CHECK(PressIn(r, Popup(), "UNFINISHED") && r.st.unfinished);
+    }
+    language = 0;
 }
 
 static void TestAutoDivide() {
