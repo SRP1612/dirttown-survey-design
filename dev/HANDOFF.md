@@ -11,10 +11,10 @@ The dated changelog marks scope freeze. Confirm the publication date before tagg
 
 **B007 Complete installed and tested.** B005 and B006 are superseded. The owner chose to defer the three [bake findings](releases/1.1.0.0.toml) to 1.1.0.1. Complete B007-9062d728-ffc8fd074f48 stays installed with local debug recording. Use the verified B006 rollback and 273 backed-up files under `%LOCALAPPDATA%\SurveyDesign\Backups\before-B007-Complete-20261222-002835-023`. The folder contains install.json and backup-hashes.csv.
 
-The public candidate is separate. Runtime sources match B007. The DLLs identify e97593d. Use the [current checksums](../dist/release-1.1.0.0/SHA256SUMS) and [gate report](../dist/release-1.1.0.0/release-report.md). The Nexus 1.0.0.1 download requests returned HTTP 403 again on 22 December. The dry run still stops at the difference from 0.9.3.3. Resolve it before tagging.
+The public candidate is separate. Runtime sources match B007. The DLLs identify e97593d. Use the [current checksums](../dist/release-1.1.0.0/SHA256SUMS) and [gate report](../dist/release-1.1.0.0/release-report.md). On 22 December all four [Nexus 1.0.0.1 downloads](../dist/release-1.1.0.0/nexus-baseline.md) matched the recorded hashes. The verified baseline is now 1.0.0.1. The [dry run](../dist/release-1.1.0.0/nexus-dry-run.txt) targets all four existing files and leaves staging3 separate.
 
 The owner waived live multiplayer verification for 1.1.0.0. Record player feedback separately.
-Keep co-op experimental. No other checks were waived. No volunteer access or publication was authorized.
+Keep co-op experimental. On 22 December the owner also waived the remaining 20 gameplay cases and corresponding live reviews for 1.1.0.0 after B007. Keep the other release reviews open until verified. No volunteer access or publication was authorized.
 
 ## 2026-12-21 | B001 Complete installed for owner testing (historical)
 
