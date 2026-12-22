@@ -1,7 +1,7 @@
-Survey and Design 1.1.0.0 for Dirt Town 0.2.0 (8bc760ee0dcf, Steam 27535554). Use a copy of a solo save.
+﻿Survey and Design 1.1.0.0 for Dirt Town 0.2.0 (8bc760ee0dcf). Use a copy of a solo save.
 
-• Measure distance, rise, grade or road length. Try box selection in both directions. In Properties > Selected points, trim the selection without deleting points. Point menus fit near the map edge.
-• Pads > Auto subdivide splits long roads across free colours. Check the joins. One Undo removes the batch.
-• More tight banks now fit. Orange shows extra ground the game may grade. Switch to Edit keeps the preview open for separate confirmation.
-• Blade tracking checks the midpoint and shows where the blade is high or low.
-• Ctrl+F5 can calibrate supported machines. Sweeps and boom tests move the tool. Park with clear space, keep others away and press Ctrl+F5 to stop a sweep. F8 can include calibration data.
+• Try Simplified Chinese in Settings > Units & HUD > Language (pilot). Choose zh-CN for New pad, its shape options and the HERE row. Other text and labels without a matching font stay in English. Choose en to switch back.
+• When a road will not fit, check the suggested endpoints and stake count. Use Show on map to locate a spacing problem. Preview long roads with Pads > Auto subdivide.
+• Check for flicker where a road and pad share a point. Select the pad and watch its label.
+• Debug recordings now separate map and world frame costs. Please note any remaining stutter.
+• Calibration sweeps and boom tests move the tool. Park with clear space, keep others away and press Ctrl+F5 to stop a sweep.
