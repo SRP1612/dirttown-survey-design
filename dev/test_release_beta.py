@@ -69,6 +69,12 @@ class BetaTests(unittest.TestCase):
                 self.assertEqual(calls[0][-2:], (r"mod\build.bat", "all"))
                 # Tests and frame timing only start after every overlapping check has passed.
                 self.assertEqual(any(c[-1] == "run" for c in calls), failure == "run")
+                # Beta DLLs carry a private identity that the public package check rejects.
+                for call in calls:
+                    if call[-1] == "--beta" or call[-1].endswith("_install.py"):
+                        self.assertEqual(call[-1], "--beta")
+                if failure == "run":
+                    self.assertEqual(sum(c[-1] == "--beta" for c in calls), 2)
 
     def test_sequence_includes_shared_and_ignores_temporary_directories(self):
         (self.private / ".build-temp").mkdir()

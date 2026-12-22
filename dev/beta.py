@@ -100,7 +100,7 @@ def compile_and_test(work):
         playtest.result()
         native.result()
     for edition in ("standalone", "complete"):
-        run(sys.executable, "-I", f"mod/tests/{edition}_install.py")
+        run(sys.executable, "-I", f"mod/tests/{edition}_install.py", "--beta")
     batch(r"mod\tests\run_tests.bat", "run")
 
 

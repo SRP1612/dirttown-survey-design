@@ -66,12 +66,15 @@ def check_public_set(folder, version):
             check_public_archive(archive, edition)
 
 
-def check_edition(path, edition, version):
+def check_edition(path, edition, version, *, beta=False):
     """Compare individual files, independent of ZIP timestamps and compression."""
     expected = BytesIO()
     EDITIONS[edition](expected, version, ZIP_STORED)
     with ZipFile(expected) as ref, ZipFile(path) as actual:
-        check_public_archive(actual, edition)
+        if beta:  # Only dev/beta.py asks for this. Public paths always check the identity.
+            check_contents(actual.namelist(), edition)
+        else:
+            check_public_archive(actual, edition)
         if sorted(actual.namelist()) != sorted(ref.namelist()):
             raise ValueError(f"{path.name}: unexpected edition layout or wrong build")
         for name in ref.namelist():

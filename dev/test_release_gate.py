@@ -109,6 +109,25 @@ class EditionArchives(unittest.TestCase):
                 with self.subTest(edition=edition, name=name), self.assertRaisesRegex(ValueError, "file type"):
                     archives.check_contents(["folder/" + name], edition)
 
+    def test_beta_install_check_accepts_only_its_own_build(self):
+        import release_archives as archives
+
+        def writer(out, version, compression):
+            with ZipFile(out, "w", compression=compression) as z:
+                z.writestr("SurveyDesign-Standalone-test/version.dll",
+                           version.encode() + b"\0" + self.headings + b"BETA B008\0")
+                z.writestr("SurveyDesign-Standalone-test/GUIDE.pdf", b"guide")
+                z.writestr("SurveyDesign-Standalone-test/README.txt", b"readme")
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(archives.EDITIONS, {"standalone": writer}):
+            path = Path(tmp) / "standalone.zip"
+            writer(path, "1.0.0.0", 0)
+            with self.assertRaisesRegex(ValueError, "private beta identity"):
+                archives.check_edition(path, "standalone", "1.0.0.0")
+            archives.check_edition(path, "standalone", "1.0.0.0", beta=True)
+            with self.assertRaisesRegex(ValueError, "stale or modified"):
+                archives.check_edition(path, "standalone", "1.0.0.1", beta=True)
+
     def test_wrong_payload_or_extra_files_block_release(self):
         import release_archives as archives
 

@@ -11,7 +11,7 @@ MOD = Path(__file__).resolve().parents[1]
 archives = runpy.run_path(str(MOD.parent / "dev/release_archives.py"))
 
 
-def check(edition):
+def check(edition, beta=False):
     version = tomllib.loads((MOD / "mod.toml").read_text("utf-8"))["version"]
     with tempfile.TemporaryDirectory(prefix="S&D [manual install] ") as tmp:
         root = Path(tmp)
@@ -26,7 +26,7 @@ def check(edition):
 
         archive = root / f"{edition}.zip"
         archives["EDITIONS"][edition](archive, version)
-        archives["check_edition"](archive, edition, version)
+        archives["check_edition"](archive, edition, version, beta=beta)
         game = root / "Dirt Town"
         game.mkdir()
         (game / "dirttown.exe").touch()
