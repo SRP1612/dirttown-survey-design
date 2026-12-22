@@ -2722,6 +2722,16 @@ static void TestLocalization() {
         auto fallback = Format(UiMenuZoom, nullptr, {"\xef\xbf\xbf"});
         CHECK(fallback.text == "Zoom to \xef\xbf\xbf");
         CHECK(mapview::PlayerNotice("Import: no elements", nullptr).text == UiSayImportNoElements.text[zh]);
+        Sentence world{zh};
+        CHECK(mapview::BendExplanation("too tight (R 3.2 fits): move G1 or G3 further away", font).text ==
+              world(WorldTight, {"3.2", "G1", "G3"}));
+        const auto reduced = world(WorldReduced, {"20", "8.5"});
+        const auto tangent = world(WorldTangent, {"R02"});
+        CHECK(mapview::BendExplanation("R 20 does not fit: 8.5 is the most the legs allow; joins R02 on a tangent", font).text ==
+              world(WorldJoinNotes, {reduced, tangent}));
+        const char* unknownNote = "joins R02 on a tangent; unknown detail";
+        CHECK(mapview::BendExplanation(unknownNote, font).text == unknownNote);
+        CHECK(mapview::LegReading(8, -12.0, turn::Risky, font, "  ").text.ends_with(WorldRisk.text[zh]));
         for (const auto& msg : roadMessages) {
             const auto caption = Resolve(msg, nullptr);
             CHECK(caption.font == font && !strcmp(caption.text, msg.text[zh]));

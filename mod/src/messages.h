@@ -1701,6 +1701,90 @@ inline constexpr Message UiImportSummary{{"{0}{1}, {2} sticks: {3}", "{0}{1}\357
 inline constexpr Message UiImportGroup{{"{0} {1} {2}", "{0} {1} {2}"}};
 inline constexpr Message UiSurveyRoads{{"{0} ({1} road{2})", "{0}\357\274\210{1} \346\235\241\351\201\223\350\267\257{2}\357\274\211"}};
 inline constexpr Message UiSurveyCaptured{{"{0}  captured {1}", "{0}  \350\256\260\345\275\225\344\272\216 {1}"}};
+inline constexpr Message WorldLevel{{"level", "\345\271\263\345\235\241"}};
+inline constexpr Message WorldFull{{"full bank", "\345\205\250\350\266\205\351\253\230"}};
+inline constexpr Message WorldBank{{"bank {0}\302\260  R {1}", "\350\266\205\351\253\230 {0}\302\260  R {1}"}};
+inline constexpr Message WorldShort{{"bank {0}\302\260 of {1}\302\260 (short)  R {2}", "\350\266\205\351\253\230 {0}\302\260\357\274\214\347\233\256\346\240\207 {1}\302\260\357\274\210\350\277\207\346\270\241\346\256\265\344\270\215\350\266\263\357\274\211  R {2}"}};
+inline constexpr Message WorldHighLeft{{"<- high side  {0}", "<- \351\253\230\344\276\247  {0}"}};
+inline constexpr Message WorldHighRight{{"{0}  high side ->", "{0}  \351\253\230\344\276\247 ->"}};
+inline constexpr Message WorldVertical{{"V-trans {0} {1}", "\347\253\226\345\220\221\350\277\207\346\270\241 {0} {1}"}};
+inline constexpr Message WorldRisk{{"RISKY", "\346\234\211\351\243\216\351\231\251"}};
+inline constexpr Message WorldSteep{{"TOO STEEP", "\350\277\207\351\231\241"}};
+inline constexpr Message WorldNoCurve{{"{0}\302\260  no curve", "{0}\302\260  \346\227\240\346\233\262\347\272\277"}};
+inline constexpr Message WorldRadius{{"{0}\302\260  R {1}  L {2}", "{0}\302\260  R {1}  L {2}"}};
+inline constexpr Message WorldBelow{{"{0}  < R min {1}", "{0}  < \346\234\200\345\260\217\345\215\212\345\276\204 {1}"}};
+inline constexpr Message WorldSharp{{"too sharp ({0}\302\260): add a stick to split the turn", "\350\275\254\345\274\257\350\277\207\346\200\245\357\274\210{0}\302\260\357\274\211\357\274\214\350\257\267\345\242\236\345\212\240\344\270\200\344\270\252\346\240\207\346\241\251\345\210\206\346\256\265\350\275\254\345\274\257"}};
+inline constexpr Message WorldTight{{"too tight (R {0} fits): move {1} or {2} further away", "\345\274\257\351\201\223\350\277\207\347\264\247\357\274\210\345\217\257\347\224\250\345\215\212\345\276\204 {0}\357\274\211\357\274\214\350\257\267\345\260\206 {1} \346\210\226 {2} \347\247\273\350\277\234"}};
+inline constexpr Message WorldReduced{{"R {0} does not fit: {1} is the most the legs allow", "\345\215\212\345\276\204 {0} \350\277\207\345\244\247\357\274\214\350\267\257\346\256\265\345\205\201\350\256\270\347\232\204\346\234\200\345\244\247\345\215\212\345\276\204\344\270\272 {1}"}};
+inline constexpr Message WorldSame{{"{0} and {1} are on the same spot: move one", "{0} \345\222\214 {1} \351\207\215\345\220\210\357\274\214\350\257\267\347\247\273\345\212\250\345\205\266\344\270\255\344\270\200\344\270\252"}};
+inline constexpr Message WorldTangent{{"joins {0} on a tangent", "\344\270\216 {0} \347\233\270\345\210\207\350\241\224\346\216\245"}};
+inline constexpr Message WorldJoinNotes{{"{0}; {1}", "{0}\357\274\233{1}"}};
+inline constexpr Message FootType{{"{0}: {1}  -  Numpad 0-9 . to type, Num+ negative, Num- delete, Enter set, Ctrl+D or Num* cancel", "{0}\357\274\232{1}  -  \347\224\250\345\260\217\351\224\256\347\233\230 0-9 \345\222\214 . \350\276\223\345\205\245\357\274\214Num+ \350\264\237\345\217\267\357\274\214Num- \345\210\240\351\231\244\357\274\214Enter \350\256\276\347\275\256\357\274\214Ctrl+D \346\210\226 Num* \345\217\226\346\266\210"}};
+inline constexpr Message FootKeys{{"Numpad: 0-9 . type  |  Num+ +/-  |  Num- delete  |  Enter set  |  Ctrl+D or Num* cancel", "\345\260\217\351\224\256\347\233\230\357\274\2320-9 . \350\276\223\345\205\245  /  Num+ \346\255\243\350\264\237\345\217\267  /  Num- \345\210\240\351\231\244  /  Enter \350\256\276\347\275\256  /  Ctrl+D \346\210\226 Num* \345\217\226\346\266\210"}};
+inline constexpr Message FootOutside{{"MOVE ALL: let go out here to leave the design where it is", "\345\205\250\351\203\250\347\247\273\345\212\250\357\274\232\345\234\250\346\255\244\345\244\204\346\235\276\345\274\200\345\217\257\344\277\235\347\225\231\350\256\276\350\256\241\345\216\237\344\275\215"}};
+inline constexpr Message FootPoints{{"{0} point{1} in {2} element{3}", "{2} \344\270\252\350\246\201\347\264\240\344\270\255\347\232\204 {0} \344\270\252\347\202\271{1}{3}"}};
+inline constexpr Message FootStakes{{"{0} stick{1} in {2} colour{3}", "{2} \347\247\215\351\242\234\350\211\262\344\270\255\347\232\204 {0} \344\270\252\346\240\207\346\241\251{1}{3}"}};
+inline constexpr Message FootMove{{"MOVE ALL: {0} by dE {1} dN {2} {3}, heights kept{4}  -  let go to move, right-click or Ctrl+D cancels", "\345\205\250\351\203\250\347\247\273\345\212\250\357\274\232{0}\357\274\214\344\270\234\347\247\273 {1} \345\214\227\347\247\273 {2} {3}\357\274\214\344\277\235\346\214\201\346\240\207\351\253\230{4}  -  \346\235\276\345\274\200\347\247\273\345\212\250\357\274\214\345\217\263\351\224\256\346\210\226 Ctrl+D \345\217\226\346\266\210"}};
+inline constexpr Message FootEdge{{"  -  stopped at the map edge", "  -  \345\267\262\345\201\234\345\234\250\345\234\260\345\233\276\350\276\271\347\274\230"}};
+inline constexpr Message FootClearProject{{"Press again within 3 s to clear {0} S&D point{1} in {2} element{3}. {4} restores them.", "3 \347\247\222\345\206\205\345\206\215\346\254\241\347\202\271\345\207\273\357\274\214\346\270\205\351\231\244 {2} \344\270\252\350\246\201\347\264\240\344\270\255\347\232\204 {0} \344\270\252 S&D \347\202\271{1}{3}\343\200\202\346\214\211 {4} \346\201\242\345\244\215\343\200\202"}};
+inline constexpr Message FootClearStakes{{"CLEAR ALL: press again within 3 s to remove all sticks ({0}). {1} puts them back", "\345\205\250\351\203\250\346\270\205\347\251\272\357\274\2323 \347\247\222\345\206\205\345\206\215\346\254\241\347\202\271\345\207\273\357\274\214\347\247\273\351\231\244\345\205\250\351\203\250\346\240\207\346\241\251\357\274\210{0}\357\274\211\343\200\202\346\214\211 {1} \346\201\242\345\244\215"}};
+inline constexpr Message FootLeave{{"{0} {1}: let go out here to leave it where it was", "{0} {1}\357\274\232\345\234\250\346\255\244\345\244\204\346\235\276\345\274\200\345\217\257\344\277\235\347\225\231\345\216\237\344\275\215"}};
+inline constexpr Message FootPoint{{"{0} {1}: snapped to point, height {2}  -  let go to move", "{0} {1}\357\274\232\345\267\262\346\215\225\346\215\211\345\210\260\347\202\271\357\274\214\346\240\207\351\253\230 {2}  -  \346\235\276\345\274\200\347\247\273\345\212\250"}};
+inline constexpr Message FootRing{{"{0} {1}: snapped onto {2} ring {3}, height {4}  -  let go to move", "{0} {1}\357\274\232\345\267\262\346\215\225\346\215\211\345\210\260 {2} \347\232\204\347\254\254 {3} \344\270\252\345\234\206\347\216\257\357\274\214\346\240\207\351\253\230 {4}  -  \346\235\276\345\274\200\347\247\273\345\212\250"}};
+inline constexpr Message FootMovePoint{{"{0} {1}: Shift snaps to another group's point or ring  -  right-click cancels", "{0} {1}\357\274\232\346\214\211\344\275\217 Shift \346\215\225\346\215\211\345\205\266\344\273\226\347\273\204\347\232\204\347\202\271\346\210\226\345\234\206\347\216\257  -  \345\217\263\351\224\256\345\217\226\346\266\210"}};
+inline constexpr Message FootMoveStake{{"{0} {1}: let go to move  -  Shift snaps to a ring  -  right-click cancels", "{0} {1}\357\274\232\346\235\276\345\274\200\347\247\273\345\212\250  -  \346\214\211\344\275\217 Shift \346\215\225\346\215\211\345\234\206\347\216\257  -  \345\217\263\351\224\256\345\217\226\346\266\210"}};
+inline constexpr Message FootHover{{"{0} {1}: mark {2}  {3}{4}{5}", "{0} {1}\357\274\232\350\256\276\350\256\241\346\240\207\351\253\230 {2}  {3}{4}{5}"}};
+inline constexpr Message FootDrag{{"  -  drag to move, right-click for menu, Del deletes", "  -  \346\213\226\345\212\250\347\247\273\345\212\250\357\274\214\345\217\263\351\224\256\346\211\223\345\274\200\350\217\234\345\215\225\357\274\214Del \345\210\240\351\231\244"}};
+inline constexpr Message FootPick{{"  -  click to select", "  -  \347\202\271\345\207\273\351\200\211\346\213\251"}};
+inline constexpr Message FootMissing{{"no ground height", "\346\227\240\345\234\260\351\235\242\346\240\207\351\253\230"}};
+inline constexpr Message FootScan{{"reading the ground {0}%", "\346\255\243\345\234\250\350\257\273\345\217\226\345\234\260\351\235\242 {0}%"}};
+inline constexpr Message FootContour{{"contours every {0} {1}", "\347\255\211\351\253\230\350\267\235 {0} {1}"}};
+inline constexpr Message FootIntervals{{"contours every {0} {1}, C/F lines every {2} {3} ({4} too many at this zoom)", "\347\255\211\351\253\230\350\267\235 {0} {1}\357\274\214\346\214\226\345\241\253\347\255\211\345\200\274\347\272\277\351\227\264\350\267\235 {2} {3}\357\274\210\345\275\223\345\211\215\347\274\251\346\224\276\344\270\213 {4} \350\277\207\345\257\206\357\274\211"}};
+inline constexpr Message FootApplied{{"RAMP {0} to {1}: applied, {2}%", "\345\235\241\351\201\223 {0} \350\207\263 {1}\357\274\232\345\267\262\345\272\224\347\224\250\357\274\214{2}%"}};
+inline constexpr Message FootBig{{"RAMP {0} to {1}: would move a stick {2} {3} - {4}", "\345\235\241\351\201\223 {0} \350\207\263 {1}\357\274\232\346\234\211\346\240\207\346\241\251\345\260\206\347\247\273\345\212\250 {2} {3} - {4}"}};
+inline constexpr Message FootConfirm{{"press the ramp key or APPLY again to apply", "\345\206\215\346\254\241\346\214\211\345\235\241\351\201\223\345\277\253\346\215\267\351\224\256\346\210\226\347\202\271\345\207\273\345\272\224\347\224\250\347\241\256\350\256\244"}};
+inline constexpr Message FootPlan{{"the first press shows the plan", "\351\246\226\346\254\241\347\202\271\345\207\273\346\230\276\347\244\272\350\256\241\345\210\222"}};
+inline constexpr Message FootMarked{{"RAMP {0} to {1}: marked, not applied - Apply ramp{2} grades the sticks between", "\345\235\241\351\201\223 {0} \350\207\263 {1}\357\274\232\345\267\262\346\240\207\350\256\260\357\274\214\346\234\252\345\272\224\347\224\250 - \344\275\277\347\224\250\342\200\234\345\272\224\347\224\250\345\235\241\351\201\223\342\200\235{2} \350\260\203\346\225\264\345\205\266\351\227\264\347\232\204\346\240\207\346\241\251"}};
+inline constexpr Message FootStart{{"RAMP from {0}: mark the end too (Ctrl+Shift+click a stick)", "\345\235\241\351\201\223\350\265\267\347\202\271 {0}\357\274\232\350\257\267\345\206\215\346\240\207\350\256\260\347\273\210\347\202\271\357\274\210Ctrl+Shift+\347\202\271\345\207\273\346\240\207\346\241\251\357\274\211"}};
+inline constexpr Message FootEnd{{"RAMP to {0}: mark the start too (Ctrl+Shift+click a stick)", "\345\235\241\351\201\223\347\273\210\347\202\271 {0}\357\274\232\350\257\267\345\206\215\346\240\207\350\256\260\350\265\267\347\202\271\357\274\210Ctrl+Shift+\347\202\271\345\207\273\346\240\207\346\241\251\357\274\211"}};
+inline constexpr Message FootPivot{{"{0} {1} x {2} {3}: turns on the spot ({4} {5} circle)", "{0} {1} x {2} {3}\357\274\232\345\217\257\345\216\237\345\234\260\350\275\254\345\220\221\357\274\210\350\275\254\345\220\221\345\234\206\347\233\264\345\276\204 {4} {5}\357\274\211"}};
+inline constexpr Message FootTurn{{"{0} {1} x {2} {3}: tightest bend R {4} {5}, turns round in a {6} {7} circle", "{0} {1} x {2} {3}\357\274\232\346\234\200\345\260\217\350\275\254\345\274\257\345\215\212\345\276\204 {4} {5}\357\274\214\346\216\211\345\244\264\345\234\206\347\233\264\345\276\204 {6} {7}"}};
+inline constexpr Message FootFollow{{", Ctrl+right-click follows the road again", "\357\274\214Ctrl+\345\217\263\351\224\256\346\201\242\345\244\215\346\262\277\351\201\223\350\267\257\350\241\214\351\251\266"}};
+inline constexpr Message FootRelease{{"  -  right-click lets it go, Ctrl+wheel turns it", "  -  \345\217\263\351\224\256\350\247\243\351\231\244\345\233\272\345\256\232\357\274\214Ctrl+\346\273\232\350\275\256\346\227\213\350\275\254"}};
+inline constexpr Message FootPin{{"  -  Shift+right-click pins it, right-click hides it, Ctrl+wheel turns it", "  -  Shift+\345\217\263\351\224\256\345\233\272\345\256\232\357\274\214\345\217\263\351\224\256\351\232\220\350\227\217\357\274\214Ctrl+\346\273\232\350\275\256\346\227\213\350\275\254"}};
+inline constexpr Message FootEditPoint{{"EDIT: drag moves, R-click point/road for menu, Del deletes  -  VEHICLE: Shift+R-click {0}, Ctrl+wheel turns it", "\347\274\226\350\276\221\357\274\232\346\213\226\345\212\250\347\247\273\345\212\250\357\274\214\345\217\263\351\224\256\347\202\271\345\207\273\347\202\271\346\210\226\351\201\223\350\267\257\346\211\223\345\274\200\350\217\234\345\215\225\357\274\214Del \345\210\240\351\231\244  -  \350\275\246\350\276\206\357\274\232Shift+\345\217\263\351\224\256{0}\357\274\214Ctrl+\346\273\232\350\275\256\346\227\213\350\275\254"}};
+inline constexpr Message FootEditStake{{"EDIT: drag moves, R-click stick/road for menu, Del deletes  -  VEHICLE: Shift+R-click {0}, Ctrl+wheel turns it", "\347\274\226\350\276\221\357\274\232\346\213\226\345\212\250\347\247\273\345\212\250\357\274\214\345\217\263\351\224\256\347\202\271\345\207\273\346\240\207\346\241\251\346\210\226\351\201\223\350\267\257\346\211\223\345\274\200\350\217\234\345\215\225\357\274\214Del \345\210\240\351\231\244  -  \350\275\246\350\276\206\357\274\232Shift+\345\217\263\351\224\256{0}\357\274\214Ctrl+\346\273\232\350\275\256\346\227\213\350\275\254"}};
+inline constexpr Message FootUnpin{{"lets it go", "\350\247\243\351\231\244\345\233\272\345\256\232"}};
+inline constexpr Message FootFix{{"pins it", "\345\233\272\345\256\232"}};
+inline constexpr Message FootAll{{"MOVE ALL: drag to move design, R-click exits", "\345\205\250\351\203\250\347\247\273\345\212\250\357\274\232\346\213\226\345\212\250\347\247\273\345\212\250\350\256\276\350\256\241\357\274\214\345\217\263\351\224\256\351\200\200\345\207\272"}};
+inline constexpr Message FootPlacePoint{{"PLACE POINT: click to add, Shift+click to copy another group's point, R-click exits", "\346\224\276\347\275\256\347\202\271\357\274\232\347\202\271\345\207\273\346\267\273\345\212\240\357\274\214Shift+\347\202\271\345\207\273\345\244\215\345\210\266\345\205\266\344\273\226\347\273\204\347\232\204\347\202\271\357\274\214\345\217\263\351\224\256\351\200\200\345\207\272"}};
+inline constexpr Message FootPlaceStake{{"PLACE STICK: left-click open ground to add, middle-drag pans, R-click or Ctrl+D exits", "\346\224\276\347\275\256\346\240\207\346\241\251\357\274\232\345\267\246\351\224\256\347\202\271\345\207\273\347\251\272\345\234\260\346\267\273\345\212\240\357\274\214\344\270\255\351\224\256\346\213\226\345\212\250\345\271\263\347\247\273\357\274\214\345\217\263\351\224\256\346\210\226 Ctrl+D \351\200\200\345\207\272"}};
+inline constexpr Message FootEdit{{"EDIT: click selects, drag moves, R-click menu or clear on empty map, Del deletes", "\347\274\226\350\276\221\357\274\232\347\202\271\345\207\273\351\200\211\346\213\251\357\274\214\346\213\226\345\212\250\347\247\273\345\212\250\357\274\214\345\217\263\351\224\256\346\211\223\345\274\200\350\217\234\345\215\225\346\210\226\345\234\250\347\251\272\347\231\275\345\244\204\346\270\205\351\231\244\351\200\211\346\213\251\357\274\214Del \345\210\240\351\231\244"}};
+inline constexpr Message FootView{{"VIEW: drag pans, wheel zooms, click selects, R-click empty map clears selection", "\346\237\245\347\234\213\357\274\232\346\213\226\345\212\250\345\271\263\347\247\273\357\274\214\346\273\232\350\275\256\347\274\251\346\224\276\357\274\214\347\202\271\345\207\273\351\200\211\346\213\251\357\274\214\345\217\263\351\224\256\347\202\271\345\207\273\347\251\272\347\231\275\345\244\204\346\270\205\351\231\244\351\200\211\346\213\251"}};
+inline constexpr Message FootUndo{{", {0} undoes", "\357\274\214\346\214\211 {0} \346\222\244\351\224\200"}};
+inline constexpr Message FootDefaultUndo{{"Ctrl+Z (map focused)", "Ctrl+Z\357\274\210\345\234\260\345\233\276\346\234\211\347\204\246\347\202\271\346\227\266\357\274\211"}};
+inline constexpr Message UiStatusGrade{{"GRADE", "\345\235\241\345\272\246"}};
+inline constexpr Message UiStatusGroundGrade{{"GROUND GRADE", "\345\234\260\351\235\242\345\235\241\345\272\246"}};
+inline constexpr Message UiStatusSnap{{"SNAP", "\346\215\225\346\215\211"}};
+inline constexpr Message UiStatusMeasure{{"MEASURE", "\346\265\213\351\207\217"}};
+inline constexpr Message UiStatusNewRoad{{"NEW ROAD", "\346\226\260\345\273\272\351\201\223\350\267\257"}};
+inline constexpr Message UiStatusNewPad{{"NEW PAD", "\346\226\260\345\273\272\345\234\272\345\235\252"}};
+inline constexpr Message UiStatusMoveAll{{"MOVE ALL", "\345\205\250\351\203\250\347\247\273\345\212\250"}};
+inline constexpr Message UiStatusPlacePoint{{"PLACE POINT", "\346\224\276\347\275\256\347\202\271"}};
+inline constexpr Message UiStatusPlaceStick{{"PLACE STICK", "\346\224\276\347\275\256\346\240\207\346\241\251"}};
+inline constexpr Message UiStatusEdit{{"EDIT", "\347\274\226\350\276\221"}};
+inline constexpr Message UiStatusView{{"VIEW", "\346\237\245\347\234\213"}};
+inline constexpr Message UiStatusOffAltHeld{{"off (Alt held)", "\345\205\263\351\227\255\357\274\210\346\214\211\344\275\217 Alt\357\274\211"}};
+inline constexpr Message UiStatusOn{{"on", "\345\274\200\345\220\257"}};
+inline constexpr Message UiStatusRing{{"ring", "\345\234\206\347\216\257"}};
+inline constexpr Message UiStatusRingsShift{{"rings (Shift)", "\345\234\206\347\216\257\357\274\210Shift\357\274\211"}};
+inline constexpr Message UiStatusShiftRings{{"Shift: rings", "Shift\357\274\232\345\234\206\347\216\257"}};
+inline constexpr Message UiStatusShiftPoints{{"Shift: points", "Shift\357\274\232\347\202\271"}};
+inline constexpr Message UiStatusShiftPointsRings{{"Shift: points / rings", "Shift\357\274\232\347\202\271 / \345\234\206\347\216\257"}};
+inline constexpr Message UiStatusPoint{{"point", "\347\202\271"}};
+inline constexpr Message UiStatusRoad{{"road", "\351\201\223\350\267\257"}};
+inline constexpr Message FootMode{{"S&D points / {0}", "S&D \350\256\276\350\256\241\347\202\271 / {0}"}};
+inline constexpr Message FootGrid{{"on, grid {0} {1}", "\345\274\200\345\220\257\357\274\214\347\275\221\346\240\274 {0} {1}"}};
 inline constexpr Message captions[] = {
     UiHelpAuto,
     UiHelpFixedLength,
@@ -1911,6 +1995,7 @@ inline constexpr Message captions[] = {
     UiMapDragAnywhereOnTheMapTo,
     UiMapDrawARoadOrPadTo,
     UiSurveyEdge,
+    UiStatusEdit,
     UiKeysEditPoints,
     UiKeysEditSticks,
     UiImportExportedDesignsShareFolder,
@@ -1945,8 +2030,10 @@ inline constexpr Message captions[] = {
     UiSurveyGameMod,
     UiTrackGameHold,
     UiMapGameStakesToSDPoints,
+    UiStatusGrade,
     UiHelpGradeBreak,
     UiRejectGround,
+    UiStatusGroundGrade,
     UiOwnersGroupOwners,
     UiSurveyGuidanceOnly,
     UiTrackGuide,
@@ -2038,7 +2125,9 @@ inline constexpr Message captions[] = {
     UiTrackLowerSlowlyTowardGrade,
     UiTrackManual,
     UiHelpMapMouseControls,
+    UiStatusMeasure,
     UiHelpMove,
+    UiStatusMoveAll,
     UiTrackMachineSwitchingDisabledAfterAGame,
     UiTrackMachineSwitchingRequiresSoloPlay,
     UiTrackMachineSwitchingUnavailableOnThisBuild,
@@ -2068,6 +2157,8 @@ inline constexpr Message captions[] = {
     UiMapMoveHere,
     UiHelpMoveToMe,
     UiRadialMoveUnavailableHere,
+    UiStatusNewPad,
+    UiStatusNewRoad,
     UiSurveyNotInEffectNeedsStakeoutFrom,
     UiSurveyNotInEffectNoRoadHas,
     UiSurveyNotInEffectNotOnThis,
@@ -2128,6 +2219,8 @@ inline constexpr Message captions[] = {
     UiHelpPanelsView,
     UiTrackPass,
     UiExtraPath,
+    UiStatusPlacePoint,
+    UiStatusPlaceStick,
     UiRejectPoint,
     UiRejectPointsPicking,
     UiOtherPositionSnap,
@@ -2250,6 +2343,7 @@ inline constexpr Message captions[] = {
     UiKeysShare,
     UiKeysShareMp,
     UiMapShow,
+    UiStatusSnap,
     UiTrackSoft,
     UiTrackSoloOnly,
     UiHelpStakeoutPicking,
@@ -2288,6 +2382,9 @@ inline constexpr Message captions[] = {
     UiImportShareFolder,
     UiRejectShiftChangesNumpadNumbersToNavigation,
     UiRejectShiftIsReservedForThisAction,
+    UiStatusShiftPoints,
+    UiStatusShiftPointsRings,
+    UiStatusShiftRings,
     UiMapShowMore,
     UiMapShowHeightMoveSnappingCurvePoints,
     UiMapShowOnMap,
@@ -2378,6 +2475,7 @@ inline constexpr Message captions[] = {
     UiCoopUseFileOpenSnapshotToSee,
     UiPassUsePreviousToReturnToA,
     UiOtherUseAnUntrimmedPadWithAt,
+    UiStatusView,
     UiPropsVaries,
     UiMapVerticalRFt,
     UiMapVerticalRM,
@@ -2483,7 +2581,10 @@ inline constexpr Message captions[] = {
     UiSurveyNoCameraYet,
     UiSurveyNotCaptured,
     UiExtraOff,
+    UiStatusOffAltHeld,
+    UiStatusOn,
     UiCardOverlayDepth,
+    UiStatusPoint,
     UiExtraPoints,
     UiSurveyPointsDepth,
     UiSurveyPointsSeeThrough,
@@ -2500,6 +2601,9 @@ inline constexpr Message captions[] = {
     UiKeysRedo,
     UiKeysReturnToLastMachineSolo,
     UiMapRightEdge,
+    UiStatusRing,
+    UiStatusRingsShift,
+    UiStatusRoad,
     UiImportSameTerrain,
     UiPropsSegment,
     UiKeysSelectHoldRadial,

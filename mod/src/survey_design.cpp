@@ -6519,36 +6519,8 @@ static l10n::Line SlipProjectText(std::string_view status) {
     return {std::string(status), paper::fMonoBold};
 }
 
-static l10n::Line SlipBankText(std::string_view value) {
-    using namespace l10n;
-    const auto gap = value.find(' ');
-    if (gap != value.npos) {
-        const auto angle = value.substr(0, gap);
-        for (auto mode : {SlipBankSet, SlipBankAuto, SlipBankDefault}) {
-            if (value.substr(gap + 1) != mode.text[0]) continue;
-            return Compose(paper::fMonoBold, [&](Sentence& t) {
-                return (angle == SlipLevel.text[0] ? t(SlipLevel) : std::string(angle)) + " " + t(mode);
-            });
-        }
-    }
-    return {std::string(value), paper::fMonoBold};
-}
-
-static l10n::Line SlipBankDetail(std::string_view text) {
-    using namespace l10n;
-    constexpr std::string_view outside = "outside +", speed = "R below min for ", radius = " (R min ";
-    if (text.starts_with(outside)) {
-        const auto at = text.find(" at ", outside.size());
-        if (at != text.npos) return Format(SlipOutsideRise, paper::fLabel,
-            {text.substr(outside.size(), at - outside.size()), text.substr(at + 4)});
-    }
-    if (text.starts_with(speed) && text.ends_with(')')) {
-        const auto at = text.find(radius, speed.size());
-        if (at != text.npos) return Format(SlipRadiusWarn, paper::fLabel,
-            {text.substr(speed.size(), at - speed.size()), text.substr(at + radius.size(), text.size() - at - radius.size() - 1)});
-    }
-    return {std::string(text), paper::fLabel};
-}
+using mapview::SlipBankText;
+using mapview::SlipBankDetail;
 // ------------------------------------------------------------------ frame: the slip
 static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col = paper::kInk,
                 ImFont* labelFace = paper::fBold, ImFont* valueFace = paper::fMonoBold, float rowHeight = 22) {
@@ -6986,10 +6958,9 @@ static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, s
             { Font f(fMonoBold, kMono); LabelAt(dl, ImVec2(top.x, y), q.x, topY, q.z, top, dark ? IM_COL32(235, 235, 235, 255) : col, t, kind, 0, group); }
             if (full && std::isfinite(g)) {
                 double cut = g - qy;
-                if (std::fabs(cut) < 0.03) snprintf(t, sizeof t, "ON GRADE");
-                else snprintf(t, sizeof t, "%s %.2f", cut > 0 ? "CUT" : "FILL", readout::Length(std::fabs(cut)));
-                Font f(fMonoBold, kSmall);
-                LabelAt(dl, ImVec2(top.x, y + 17 * k), q.x, topY, q.z, top, std::fabs(cut) < 0.03 ? IM_COL32(90, 220, 100, 255) : cut > 0 ? IM_COL32(255, 90, 80, 255) : IM_COL32(90, 150, 255, 255), t, kind, 1, group);
+                auto line = mapview::CutFillLine(cut);
+                Font f(line.font, kSmall);
+                LabelAt(dl, ImVec2(top.x, y + 17 * k), q.x, topY, q.z, top, std::fabs(cut) < 0.03 ? IM_COL32(90, 220, 100, 255) : cut > 0 ? IM_COL32(255, 90, 80, 255) : IM_COL32(90, 150, 255, 255), line.text.c_str(), kind, 1, group);
             }
         }
 }
@@ -7072,7 +7043,7 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         if (!bank::Span(bs, c, &lo, &hi)) continue;
         if (!text) continue;
         // the critical stations: a stronger bar and a word on the high side
-        auto mark = [&](double st, const char* word) {
+        auto mark = [&](double st, l10n::Message word) {
             if (st < lo - 1e-6 || st > hi + 1e-6) return;
             bank::Edge L, R; double q;
             if (!bank::Edges(bs, st, bank::WidthAt(bs, st, half * 2) * 0.5, &L, &R, &q)) return;
@@ -7084,11 +7055,12 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
             const bank::Edge& at = std::fabs(q) > 1e-6 ? hiE : outE;
             ImVec2 sp; double dd;
             if (!v.Point(at.x, at.y + yOff + 0.3, at.z, &sp, &dd) || dd > 60) return;
-            Font fo(fMono, kSmall); LabelAt(dl, sp, at.x, at.y + yOff + 0.3, at.z, sp, BankCol(f, 255), word, wlbl::BankStation);
+            auto label = l10n::Resolve(word, fMono);
+            Font fo(label.font, kSmall); LabelAt(dl, sp, at.x, at.y + yOff + 0.3, at.z, sp, BankCol(f, 255), label.text, wlbl::BankStation);
         };
-        mark(c.sLevelIn, "level");
-        mark(c.sLevelOut, "level");
-        if (c.sFullIn <= c.sFullOut + 1e-9) { mark(c.sFullIn, "full bank"); mark(c.sFullOut, "full bank"); }
+        mark(c.sLevelIn, l10n::WorldLevel);
+        mark(c.sLevelOut, l10n::WorldLevel);
+        if (c.sFullIn <= c.sFullOut + 1e-9) { mark(c.sFullIn, l10n::WorldFull); mark(c.sFullOut, l10n::WorldFull); }
         double x, z, y, tx, tz;
         const double mid = (c.sPC + c.sPT) * 0.5;
         if (!bank::At(bs, mid, &x, &z, &y, &tx, &tz)) continue;
@@ -7098,12 +7070,15 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         if (!v.Point(x, y + yOff + 0.6, z, &sc, &dd) || dd > 90 || !v.Point(x + ox * half, y + yOff + 0.6 + peak / 100 * half, z + oz * half, &sh)) continue;
         const bool right = sh.x >= sc.x;                       // which way the high side lies on screen
         const align::Bend* b = c.bend < al.bends.size() ? &al.bends[c.bend] : nullptr;
-        char t[80];
-        if (c.sFullIn <= c.sFullOut + 1e-9)
-            snprintf(t, sizeof t, right ? "bank %.1f\xC2\xB0  R %.0f  high side ->" : "<- high side  bank %.1f\xC2\xB0  R %.0f", bank::PctToDeg(c.e * 100), readout::Length(b ? b->R : c.R));
-        else snprintf(t, sizeof t, right ? "bank %.1f\xC2\xB0 of %.1f\xC2\xB0 (short)  R %.0f  high side ->" : "<- high side  bank %.1f\xC2\xB0 of %.1f\xC2\xB0 (short)  R %.0f",
-                      bank::PctToDeg(peak), bank::PctToDeg(c.e * 100), readout::Length(b ? b->R : c.R));
-        Font fo(fMonoBold, kSmall); LabelAt(dl, sc, x, y + yOff + 0.6, z, sc, BankCol(1, 255), t, wlbl::BankMid);
+        const auto line = l10n::Compose(fMonoBold, [&](l10n::Sentence& tr) {
+            const auto target = mapview::PreviewNumber(bank::PctToDeg(c.e * 100), "%.1f");
+            const auto radius = mapview::PreviewNumber(readout::Length(b ? b->R : c.R), "%.0f");
+            const auto bankText = c.sFullIn <= c.sFullOut + 1e-9 ? tr(l10n::WorldBank, {target, radius})
+                : tr(l10n::WorldShort, {mapview::PreviewNumber(bank::PctToDeg(peak), "%.1f"), target, radius});
+            return tr(right ? l10n::WorldHighRight : l10n::WorldHighLeft, {bankText});
+        });
+        Font fo(line.font, kSmall);
+        LabelAt(dl, sc, x, y + yOff + 0.6, z, sc, BankCol(1, 255), line.text.c_str(), wlbl::BankMid);
     }
 }
 static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t selected, double yOff) {
@@ -7177,8 +7152,9 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
             if (!v.Point(mx, my, mz, &s, &d) || d > (g_detail == kFull ? 90 : 40)) continue;
             double run = std::hypot(b.x - a.x, b.z - a.z), slope = run > 0.01 ? (b.y - a.y) / run * 100 : 0;
             const turn::Band band = turn::Classify(slope, g_grades);   // works / at your own risk / too steep
-            char t[64]; snprintf(t, sizeof t, "%.1f %s  %+.1f%%%s%s", readout::Length(run), readout::Unit(), slope, band == turn::Works ? "" : "  ", turn::BandShort(band));
-            Font f(fMono, kSmall); LabelAt(dl, ImVec2(s.x, s.y + 4 * k), mx, my, mz, s, band == turn::Works ? IM_COL32(235, 235, 235, 255) : mapview::BandColWorld(band), t, wlbl::Leg);
+            auto line = mapview::LegReading(run, slope, band, fMono, "  ");
+            Font f(line.font, kSmall);
+            LabelAt(dl, ImVec2(s.x, s.y + 4 * k), mx, my, mz, s, band == turn::Works ? IM_COL32(235, 235, 235, 255) : mapview::BandColWorld(band), line.text.c_str(), wlbl::Leg);
         }
         // the road's alignment: tangents and PC-PT arcs in yellow, numbered rings where the real road's sticks go
         // (filled once another colour's stick stands on one), and each bend's radius and state at its PI
@@ -7239,8 +7215,9 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
                         double mx, mz, my, mtx, mtz; ImVec2 sp; double dd;
                         if (bank::At(bs, gb.station, &mx, &mz, &my, &mtx, &mtz) &&
                             v.Point(mx, my + yOff + 0.45, mz, &sp, &dd) && dd <= 90) {
-                            char t[40]; snprintf(t, sizeof t, "V-trans %.1f %s", readout::Length(2 * gb.half), readout::Unit());
-                            Font f(fMonoBold, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y - 12 * k), mx, my + yOff + 0.45, mz, sp, vcol, t, wlbl::VTrans);
+                            auto line = l10n::Format(l10n::WorldVertical, fMonoBold,
+                                {mapview::PreviewNumber(readout::Length(2 * gb.half), "%.1f"), readout::Unit()});
+                            Font f(line.font, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y - 12 * k), mx, my + yOff + 0.45, mz, sp, vcol, line.text.c_str(), wlbl::VTrans);
                         }
                     }
                 }
@@ -7252,13 +7229,20 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
                 if (!v.Point(b.pi.x, py, b.pi.z, &sp, &dd) || dd > 120) continue;
                 const bool tight = (b.st == align::Ok || b.st == align::Reduced) && turn::TooTight(g_vehicle, b.R);   // the design vehicle can't drive it
                 const ImU32 sc = b.st == align::Ok && !tight ? IM_COL32(90, 220, 100, 255) : b.st == align::Reduced && !tight ? IM_COL32(255, 165, 40, 255) : IM_COL32(255, 90, 80, 255);
-                char t[64];
-                if (b.st == align::Ok || b.st == align::Reduced) snprintf(t, sizeof t, "%.0f\xC2\xB0  R %.1f  L %.1f", b.delta * 180 / align::kPi, readout::Length(b.R), readout::Length(b.L));
-                else snprintf(t, sizeof t, "%.0f\xC2\xB0  no curve", b.delta * 180 / align::kPi);
-                if (tight) snprintf(t + strlen(t), sizeof t - strlen(t), "  < R min %.1f", readout::Length(turn::MinRadius(g_vehicle)));
+                const auto line = l10n::Compose(fMonoBold, [&](l10n::Sentence& tr) {
+                    auto angle = mapview::PreviewNumber(b.delta * 180 / align::kPi, "%.0f");
+                    if (b.st != align::Ok && b.st != align::Reduced) return tr(l10n::WorldNoCurve, {angle});
+                    auto curve = tr(l10n::WorldRadius, {angle, mapview::PreviewNumber(readout::Length(b.R), "%.1f"),
+                                                        mapview::PreviewNumber(readout::Length(b.L), "%.1f")});
+                    return tight ? tr(l10n::WorldBelow, {curve, mapview::PreviewNumber(readout::Length(turn::MinRadius(g_vehicle)), "%.1f")}) : curve;
+                });
                 const int group = NewLabelGroup();                          // the bend and its note together
-                { Font f(fMonoBold, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y + 10 * k), b.pi.x, py, b.pi.z, sp, sc, t, wlbl::Bend, 0, group); }
-                if (!b.note.empty() && dd < (g_detail == kFull ? 60 : 30)) { Font f(fMono, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y + 27 * k), b.pi.x, py, b.pi.z, sp, sc, b.note.c_str(), wlbl::Bend, 1, group); }
+                { Font f(line.font, kSmall); LabelAt(dl, ImVec2(sp.x, sp.y + 10 * k), b.pi.x, py, b.pi.z, sp, sc, line.text.c_str(), wlbl::Bend, 0, group); }
+                if (!b.note.empty() && dd < (g_detail == kFull ? 60 : 30)) {
+                    auto note = mapview::BendExplanation(b.note, fMono);
+                    Font f(note.font, kSmall);
+                    LabelAt(dl, ImVec2(sp.x, sp.y + 27 * k), b.pi.x, py, b.pi.z, sp, sc, note.text.c_str(), wlbl::Bend, 1, group);
+                }
             }
         }
     }
@@ -10813,7 +10797,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                         if (h.bendBank[0]) Row(dl, l10n::SlipBank, SlipBankText(h.bendBank), IM_COL32(190, 90, 20, 255));
                         if (h.bendBankNote[0]) SlipNote(SlipBankDetail(h.bendBankNote));
                         if (h.bendBankWarn[0]) SlipNote(SlipBankDetail(h.bendBankWarn));
-                        if (h.bendNote[0]) SlipNote(h.bendNote);
+                        if (h.bendNote[0]) SlipNote(mapview::BendExplanation(h.bendNote, fLabel));
                     }
                     if (h.gameH && h.here && std::fabs(h.gameHv - h.hereDesign) >= 0.01) {
                         snprintf(v, sizeof v, "%.3f / %.3f", readout::Length(h.gameHv), readout::Length(h.hereDesign));

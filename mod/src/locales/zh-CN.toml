@@ -1726,3 +1726,87 @@ UiImportSummary = { source = "{0}{1}, {2} sticks: {3}", text = "{0}{1}，{2} 个
 UiImportGroup = { source = "{0} {1} {2}", text = "{0} {1} {2}" }
 UiSurveyRoads = { source = "{0} ({1} road{2})", text = "{0}（{1} 条道路{2}）" }
 UiSurveyCaptured = { source = "{0}  captured {1}", text = "{0}  记录于 {1}" }
+WorldLevel = { source = "level", text = "平坡" }
+WorldFull = { source = "full bank", text = "全超高" }
+WorldBank = { source = "bank {0}°  R {1}", text = "超高 {0}°  R {1}" }
+WorldShort = { source = "bank {0}° of {1}° (short)  R {2}", text = "超高 {0}°，目标 {1}°（过渡段不足）  R {2}" }
+WorldHighLeft = { source = "<- high side  {0}", text = "<- 高侧  {0}" }
+WorldHighRight = { source = "{0}  high side ->", text = "{0}  高侧 ->" }
+WorldVertical = { source = "V-trans {0} {1}", text = "竖向过渡 {0} {1}" }
+WorldRisk = { source = "RISKY", text = "有风险" }
+WorldSteep = { source = "TOO STEEP", text = "过陡" }
+WorldNoCurve = { source = "{0}°  no curve", text = "{0}°  无曲线" }
+WorldRadius = { source = "{0}°  R {1}  L {2}", text = "{0}°  R {1}  L {2}" }
+WorldBelow = { source = "{0}  < R min {1}", text = "{0}  < 最小半径 {1}" }
+WorldSharp = { source = "too sharp ({0}°): add a stick to split the turn", text = "转弯过急（{0}°），请增加一个标桩分段转弯" }
+WorldTight = { source = "too tight (R {0} fits): move {1} or {2} further away", text = "弯道过紧（可用半径 {0}），请将 {1} 或 {2} 移远" }
+WorldReduced = { source = "R {0} does not fit: {1} is the most the legs allow", text = "半径 {0} 过大，路段允许的最大半径为 {1}" }
+WorldSame = { source = "{0} and {1} are on the same spot: move one", text = "{0} 和 {1} 重合，请移动其中一个" }
+WorldTangent = { source = "joins {0} on a tangent", text = "与 {0} 相切衔接" }
+WorldJoinNotes = { source = "{0}; {1}", text = "{0}；{1}" }
+FootType = { source = "{0}: {1}  -  Numpad 0-9 . to type, Num+ negative, Num- delete, Enter set, Ctrl+D or Num* cancel", text = "{0}：{1}  -  用小键盘 0-9 和 . 输入，Num+ 负号，Num- 删除，Enter 设置，Ctrl+D 或 Num* 取消" }
+FootKeys = { source = "Numpad: 0-9 . type  |  Num+ +/-  |  Num- delete  |  Enter set  |  Ctrl+D or Num* cancel", text = "小键盘：0-9 . 输入  /  Num+ 正负号  /  Num- 删除  /  Enter 设置  /  Ctrl+D 或 Num* 取消" }
+FootOutside = { source = "MOVE ALL: let go out here to leave the design where it is", text = "全部移动：在此处松开可保留设计原位" }
+FootPoints = { source = "{0} point{1} in {2} element{3}", text = "{2} 个要素中的 {0} 个点{1}{3}" }
+FootStakes = { source = "{0} stick{1} in {2} colour{3}", text = "{2} 种颜色中的 {0} 个标桩{1}{3}" }
+FootMove = { source = "MOVE ALL: {0} by dE {1} dN {2} {3}, heights kept{4}  -  let go to move, right-click or Ctrl+D cancels", text = "全部移动：{0}，东移 {1} 北移 {2} {3}，保持标高{4}  -  松开移动，右键或 Ctrl+D 取消" }
+FootEdge = { source = "  -  stopped at the map edge", text = "  -  已停在地图边缘" }
+FootClearProject = { source = "Press again within 3 s to clear {0} S&D point{1} in {2} element{3}. {4} restores them.", text = "3 秒内再次点击，清除 {2} 个要素中的 {0} 个 S&D 点{1}{3}。按 {4} 恢复。" }
+FootClearStakes = { source = "CLEAR ALL: press again within 3 s to remove all sticks ({0}). {1} puts them back", text = "全部清空：3 秒内再次点击，移除全部标桩（{0}）。按 {1} 恢复" }
+FootLeave = { source = "{0} {1}: let go out here to leave it where it was", text = "{0} {1}：在此处松开可保留原位" }
+FootPoint = { source = "{0} {1}: snapped to point, height {2}  -  let go to move", text = "{0} {1}：已捕捉到点，标高 {2}  -  松开移动" }
+FootRing = { source = "{0} {1}: snapped onto {2} ring {3}, height {4}  -  let go to move", text = "{0} {1}：已捕捉到 {2} 的第 {3} 个圆环，标高 {4}  -  松开移动" }
+FootMovePoint = { source = "{0} {1}: Shift snaps to another group's point or ring  -  right-click cancels", text = "{0} {1}：按住 Shift 捕捉其他组的点或圆环  -  右键取消" }
+FootMoveStake = { source = "{0} {1}: let go to move  -  Shift snaps to a ring  -  right-click cancels", text = "{0} {1}：松开移动  -  按住 Shift 捕捉圆环  -  右键取消" }
+FootHover = { source = "{0} {1}: mark {2}  {3}{4}{5}", text = "{0} {1}：设计标高 {2}  {3}{4}{5}" }
+FootDrag = { source = "  -  drag to move, right-click for menu, Del deletes", text = "  -  拖动移动，右键打开菜单，Del 删除" }
+FootPick = { source = "  -  click to select", text = "  -  点击选择" }
+FootMissing = { source = "no ground height", text = "无地面标高" }
+FootScan = { source = "reading the ground {0}%", text = "正在读取地面 {0}%" }
+FootContour = { source = "contours every {0} {1}", text = "等高距 {0} {1}" }
+FootIntervals = { source = "contours every {0} {1}, C/F lines every {2} {3} ({4} too many at this zoom)", text = "等高距 {0} {1}，挖填等值线间距 {2} {3}（当前缩放下 {4} 过密）" }
+FootApplied = { source = "RAMP {0} to {1}: applied, {2}%", text = "坡道 {0} 至 {1}：已应用，{2}%" }
+FootBig = { source = "RAMP {0} to {1}: would move a stick {2} {3} - {4}", text = "坡道 {0} 至 {1}：有标桩将移动 {2} {3} - {4}" }
+FootConfirm = { source = "press the ramp key or APPLY again to apply", text = "再次按坡道快捷键或点击应用确认" }
+FootPlan = { source = "the first press shows the plan", text = "首次点击显示计划" }
+FootMarked = { source = "RAMP {0} to {1}: marked, not applied - Apply ramp{2} grades the sticks between", text = "坡道 {0} 至 {1}：已标记，未应用 - 使用“应用坡道”{2} 调整其间的标桩" }
+FootStart = { source = "RAMP from {0}: mark the end too (Ctrl+Shift+click a stick)", text = "坡道起点 {0}：请再标记终点（Ctrl+Shift+点击标桩）" }
+FootEnd = { source = "RAMP to {0}: mark the start too (Ctrl+Shift+click a stick)", text = "坡道终点 {0}：请再标记起点（Ctrl+Shift+点击标桩）" }
+FootPivot = { source = "{0} {1} x {2} {3}: turns on the spot ({4} {5} circle)", text = "{0} {1} x {2} {3}：可原地转向（转向圆直径 {4} {5}）" }
+FootTurn = { source = "{0} {1} x {2} {3}: tightest bend R {4} {5}, turns round in a {6} {7} circle", text = "{0} {1} x {2} {3}：最小转弯半径 {4} {5}，掉头圆直径 {6} {7}" }
+FootFollow = { source = ", Ctrl+right-click follows the road again", text = "，Ctrl+右键恢复沿道路行驶" }
+FootRelease = { source = "  -  right-click lets it go, Ctrl+wheel turns it", text = "  -  右键解除固定，Ctrl+滚轮旋转" }
+FootPin = { source = "  -  Shift+right-click pins it, right-click hides it, Ctrl+wheel turns it", text = "  -  Shift+右键固定，右键隐藏，Ctrl+滚轮旋转" }
+FootEditPoint = { source = "EDIT: drag moves, R-click point/road for menu, Del deletes  -  VEHICLE: Shift+R-click {0}, Ctrl+wheel turns it", text = "编辑：拖动移动，右键点击点或道路打开菜单，Del 删除  -  车辆：Shift+右键{0}，Ctrl+滚轮旋转" }
+FootEditStake = { source = "EDIT: drag moves, R-click stick/road for menu, Del deletes  -  VEHICLE: Shift+R-click {0}, Ctrl+wheel turns it", text = "编辑：拖动移动，右键点击标桩或道路打开菜单，Del 删除  -  车辆：Shift+右键{0}，Ctrl+滚轮旋转" }
+FootUnpin = { source = "lets it go", text = "解除固定" }
+FootFix = { source = "pins it", text = "固定" }
+FootAll = { source = "MOVE ALL: drag to move design, R-click exits", text = "全部移动：拖动移动设计，右键退出" }
+FootPlacePoint = { source = "PLACE POINT: click to add, Shift+click to copy another group's point, R-click exits", text = "放置点：点击添加，Shift+点击复制其他组的点，右键退出" }
+FootPlaceStake = { source = "PLACE STICK: left-click open ground to add, middle-drag pans, R-click or Ctrl+D exits", text = "放置标桩：左键点击空地添加，中键拖动平移，右键或 Ctrl+D 退出" }
+FootEdit = { source = "EDIT: click selects, drag moves, R-click menu or clear on empty map, Del deletes", text = "编辑：点击选择，拖动移动，右键打开菜单或在空白处清除选择，Del 删除" }
+FootView = { source = "VIEW: drag pans, wheel zooms, click selects, R-click empty map clears selection", text = "查看：拖动平移，滚轮缩放，点击选择，右键点击空白处清除选择" }
+FootUndo = { source = ", {0} undoes", text = "，按 {0} 撤销" }
+FootDefaultUndo = { source = "Ctrl+Z (map focused)", text = "Ctrl+Z（地图有焦点时）" }
+UiStatusGrade = { source = "GRADE", text = "坡度" }
+UiStatusGroundGrade = { source = "GROUND GRADE", text = "地面坡度" }
+UiStatusSnap = { source = "SNAP", text = "捕捉" }
+UiStatusMeasure = { source = "MEASURE", text = "测量" }
+UiStatusNewRoad = { source = "NEW ROAD", text = "新建道路" }
+UiStatusNewPad = { source = "NEW PAD", text = "新建场坪" }
+UiStatusMoveAll = { source = "MOVE ALL", text = "全部移动" }
+UiStatusPlacePoint = { source = "PLACE POINT", text = "放置点" }
+UiStatusPlaceStick = { source = "PLACE STICK", text = "放置标桩" }
+UiStatusEdit = { source = "EDIT", text = "编辑" }
+UiStatusView = { source = "VIEW", text = "查看" }
+UiStatusOffAltHeld = { source = "off (Alt held)", text = "关闭（按住 Alt）" }
+UiStatusOn = { source = "on", text = "开启" }
+UiStatusRing = { source = "ring", text = "圆环" }
+UiStatusRingsShift = { source = "rings (Shift)", text = "圆环（Shift）" }
+UiStatusShiftRings = { source = "Shift: rings", text = "Shift：圆环" }
+UiStatusShiftPoints = { source = "Shift: points", text = "Shift：点" }
+UiStatusShiftPointsRings = { source = "Shift: points / rings", text = "Shift：点 / 圆环" }
+UiStatusPoint = { source = "point", text = "点" }
+UiStatusRoad = { source = "road", text = "道路" }
+FootMode = { source = "S&D points / {0}", text = "S&D 设计点 / {0}" }
+FootGrid = { source = "on, grid {0} {1}", text = "开启，网格 {0} {1}" }

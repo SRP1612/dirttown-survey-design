@@ -2483,6 +2483,11 @@ inline std::string HeightEntryTitle(const MapInput& in) {
     if (in.typingTarget && *in.typingTarget) { s += "  ("; s += in.typingTarget; s += ")"; }
     return s;
 }
+inline std::string HeightTitle(l10n::Sentence& tr, const MapInput& in) {
+    auto title = tr(l10n::UiExtraSetHeight);
+    if (in.typingTarget && *in.typingTarget) title += std::string("  (") + in.typingTarget + ")";
+    return title;
+}
 inline std::string HeightEntryValue(const MapInput& in) {
     std::string s = in.typed ? in.typed : "";
     s += in.typingCursor ? "_" : " ";
@@ -3189,12 +3194,88 @@ inline l10n::Line ImportSummary(const ImportItem& file, ImFont* face) {
     });
 }
 
-inline l10n::Line CutFillLine(double delta) {
+inline l10n::Line SlipBankText(std::string_view value) {
     using namespace l10n;
-    if (std::fabs(delta) < 0.03) return Format(SlipOnGrade, paper::fMonoBold);
-    return Compose(paper::fMonoBold, [&](Sentence& t) {
-        return t(delta > 0 ? SlipCut : SlipFill) + " " + PreviewNumber(readout::Length(std::fabs(delta)));
+    const auto gap = value.find(' ');
+    if (gap != value.npos) {
+        const auto angle = value.substr(0, gap);
+        for (auto mode : {SlipBankSet, SlipBankAuto, SlipBankDefault}) {
+            if (value.substr(gap + 1) != mode.text[0]) continue;
+            return Compose(paper::fMonoBold, [&](Sentence& t) {
+                return (angle == SlipLevel.text[0] ? t(SlipLevel) : std::string(angle)) + " " + t(mode);
+            });
+        }
+    }
+    return {std::string(value), paper::fMonoBold};
+}
+
+inline l10n::Line SlipBankDetail(std::string_view text) {
+    using namespace l10n;
+    constexpr std::string_view outside = "outside +", speed = "R below min for ", radius = " (R min ";
+    if (text.starts_with(outside)) {
+        const auto at = text.find(" at ", outside.size());
+        if (at != text.npos) return Format(SlipOutsideRise, paper::fLabel,
+            {text.substr(outside.size(), at - outside.size()), text.substr(at + 4)});
+    }
+    if (text.starts_with(speed) && text.ends_with(')')) {
+        const auto at = text.find(radius, speed.size());
+        if (at != text.npos) return Format(SlipRadiusWarn, paper::fLabel,
+            {text.substr(speed.size(), at - speed.size()), text.substr(at + radius.size(), text.size() - at - radius.size() - 1)});
+    }
+    return {std::string(text), paper::fLabel};
+}
+inline l10n::Line LegReading(double run, double slope, turn::Band band, ImFont* face, const char* gap) {
+    char text[64];
+    snprintf(text, sizeof text, "%.1f %s  %+.1f%%", readout::Length(run), readout::Unit(), slope);
+    if (band == turn::Works) return {text, face};
+    return l10n::Compose(face, [&](l10n::Sentence& tr) {
+        return std::string(text) + gap + tr(band == turn::Risky ? l10n::WorldRisk : l10n::WorldSteep);
     });
+}
+
+// Alignment notes also go to logs and exports. Only decode complete known
+// forms here, leaving the original number formatting and point tags alone.
+inline std::string BendText(l10n::Sentence& tr, std::string_view raw) {
+    using namespace l10n;
+    using namespace l10n::drawing_reason;
+    if (!tr.index) return std::string(raw);
+    std::string_view rest = raw, args[3];
+    std::string result;
+    constexpr std::string_view join = "joins ", tangent = " on a tangent";
+    while (!rest.empty()) {
+        const auto sep = rest.find("; ");
+        std::string_view part = rest.substr(0, sep);
+        std::string note;
+        if (Match(part, WorldSharp.text[0], Field::Number, args) == 1)
+            note = tr(WorldSharp, {args[0]});
+        else if (Match(part, WorldReduced.text[0], Field::Number, args) == 2)
+            note = tr(WorldReduced, {args[0], args[1]});
+        else if (Match(part, WorldSame.text[0], Field::PointTag, args) == 2)
+            note = tr(WorldSame, {args[0], args[1]});
+        else if (MatchFields(part, WorldTight.text[0], {Field::Number, Field::PointTag, Field::PointTag}, args) == 3)
+            note = tr(WorldTight, {args[0], args[1], args[2]});
+        else if (part.starts_with(join) && part.ends_with(tangent) && part.size() > join.size() + tangent.size())
+            note = tr(WorldTangent, {part.substr(join.size(), part.size() - join.size() - tangent.size())});
+        if (note.empty()) { tr.complete = false; return {}; }
+        result = result.empty() ? note : tr(WorldJoinNotes, {result, note});
+        if (sep == std::string_view::npos) break;
+        rest.remove_prefix(sep + 2);
+        if (rest.empty()) tr.complete = false;
+    }
+    return result;
+}
+
+inline l10n::Line BendExplanation(std::string_view raw, ImFont* face) {
+    return l10n::Compose(face, [&](l10n::Sentence& tr) { return BendText(tr, raw); });
+}
+
+inline std::string CutFillText(l10n::Sentence& tr, double delta) {
+    if (std::fabs(delta) < 0.03) return tr(l10n::SlipOnGrade);
+    return tr(delta > 0 ? l10n::SlipCut : l10n::SlipFill) + " " + PreviewNumber(readout::Length(std::fabs(delta)));
+}
+
+inline l10n::Line CutFillLine(double delta) {
+    return l10n::Compose(paper::fMonoBold, [&](l10n::Sentence& tr) { return CutFillText(tr, delta); });
 }
 inline std::string PreviewDistance(double metres, const char* fmt = "%.2f") {
     return PreviewNumber(readout::Length(metres), fmt) + " " + readout::Unit();
@@ -6320,19 +6401,27 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 } else if (sv.egLoading) kv("ORIGINAL GROUND", "reading...", kMuted);
                 else kv("ORIGINAL GROUND", "not captured", kMuted);
 
+                auto bendNote = [&](const l10n::Line& line, ImU32 ink = kMuted) {
+                    PanelNote(line.text.c_str(), full, ink, line.font, true);
+                };
                 if (sv.bend || !sv.bendNote.empty()) {
                     Rule();
                     if (sv.bend) {
                         const ImU32 sc = sv.bendState == align::Ok ? IM_COL32(40, 120, 50, 255) : sv.bendState == align::Reduced ? IM_COL32(190, 110, 20, 255) : kRed;
                         kv("SELECTED BEND", sv.bendA.c_str(), sc);
-                        if (!sv.bendB.empty()) kv("T / L", sv.bendB.c_str(), sc);
+                        if (!sv.bendB.empty()) {
+                            auto curve = sv.bendB == l10n::SlipNoCurve.text[0] ? l10n::Format(l10n::SlipNoCurve, fMonoBold)
+                                : l10n::Line{sv.bendB, fMonoBold};
+                            kv("T / L", curve.text.c_str(), sc, fBold, curve.font);
+                        }
                         if (!sv.bendBank.empty()) {
-                            kv("BANK", sv.bendBank.c_str(), IM_COL32(190, 90, 20, 255));
-                            if (!sv.bendBankNote.empty()) note(sv.bendBankNote.c_str());
-                            if (!sv.bendBankWarn.empty()) note(sv.bendBankWarn.c_str(), IM_COL32(190, 90, 20, 255));
+                            auto bankValue = SlipBankText(sv.bendBank);
+                            kv("BANK", bankValue.text.c_str(), IM_COL32(190, 90, 20, 255), fBold, bankValue.font);
+                            if (!sv.bendBankNote.empty()) bendNote(SlipBankDetail(sv.bendBankNote));
+                            if (!sv.bendBankWarn.empty()) bendNote(SlipBankDetail(sv.bendBankWarn), IM_COL32(190, 90, 20, 255));
                         }
                     }
-                    if (!sv.bendNote.empty()) note(sv.bendNote.c_str());
+                    if (!sv.bendNote.empty()) bendNote(BendExplanation(sv.bendNote, fLabel));
                 }
 
                 if ((!in.independent && (sv.hasGameDiff || sv.features > 8 || sv.mostInFeature > 256)) || !sv.designErr.empty()) {
@@ -8335,7 +8424,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         const float sw = std::floor((inner - 3 * 4 * k) / 4);   // four steppers a row
                         bool first;
                         auto propertyRow = [&](const char* name, const char* value, ImU32 colour,
-                                               float fontSize, bool rightAlign) {
+                                               float fontSize, bool rightAlign, ImFont* valueFace = nullptr) {
                             const float left = ImGui::GetCursorPosX();
                             float nameWidth = 0;
                             {
@@ -8345,7 +8434,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 nameWidth = ImGui::CalcTextSize(name).x;
                                 ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "%s", name);
                             }
-                            Font f(fMonoBold, fontSize);
+                            auto reading = valueFace ? l10n::Label{value, valueFace} : l10n::Caption(value, fMonoBold);
+                            value = reading.text;
+                            Font f(reading.font, fontSize);
                             const float valueWidth = ImGui::CalcTextSize(value).x;
                             const float gap = 8 * k;
                             if (nameWidth + gap + valueWidth <= inner) {
@@ -8367,18 +8458,24 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             snprintf(v, sizeof v, "%.2f,  %.2f", readout::Length(pq.x + in.e0), readout::Length(-pq.z + in.n0)); kvRow("E / N", v);
                             float gy = 0, oy = 0;
                             if (in.ground && in.ground(float(pq.x), float(pq.z), &gy) && std::isfinite(gy)) {
-                                char cf[32]; snprintf(v, sizeof v, "%.2f  %s", readout::Length(gy), CutFill(gy - pq.y, cf, sizeof cf)); kvRow("GROUND", v);
+                                auto reading = l10n::Compose(fMonoBold, [&](l10n::Sentence& tr) {
+                                    return PreviewNumber(readout::Length(gy)) + "  " + CutFillText(tr, gy - pq.y);
+                                });
+                                propertyRow("GROUND", reading.text.c_str(), kInk, kSmall, true, reading.font);
                             }
                             if (in.original && in.original(float(pq.x), float(pq.z), &oy) && std::isfinite(oy)) {
-                                char cf[32]; snprintf(v, sizeof v, "%.2f  %s", readout::Length(oy), CutFill(oy - pq.y, cf, sizeof cf)); kvRow("ORIG", v);
+                                auto reading = l10n::Compose(fMonoBold, [&](l10n::Sentence& tr) {
+                                    return PreviewNumber(readout::Length(oy)) + "  " + CutFillText(tr, oy - pq.y);
+                                });
+                                propertyRow("ORIG", reading.text.c_str(), kInk, kSmall, true, reading.font);
                             }
                             auto legRow = [&](const char* l, const stake::P& o) {
                                 const double h = std::hypot(o.x - pq.x, o.z - pq.z);
                                 if (h < 1e-3) return;
                                 const double pct = 100 * (o.y - pq.y) / h;
                                 const turn::Band band = turn::Classify(pct, in.grades);
-                                snprintf(v, sizeof v, "%.1f %s  %+.1f%%%s%s", readout::Length(h), readout::Unit(), pct, band == turn::Works ? "" : " ", turn::BandShort(band));
-                                kvRow(l, v, band == turn::Works ? kInk : BandCol(band));
+                                auto reading = LegReading(h, pct, band, fMonoBold, " ");
+                                propertyRow(l, reading.text.c_str(), band == turn::Works ? kInk : BandCol(band), kSmall, true, reading.font);
                             };
                             if (stake::HasInteriorPadPoints(pf))
                                 kvRow("POINT", stake::InteriorPoint(pf, found[0].point) ? "Interior (diamond)" : "Boundary (circle)");
@@ -8452,7 +8549,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         label(single ? "HEIGHT" : "RAISE / LOWER", v);
                         if (in.typing) {
                             const std::string hv = HeightEntryValue(in);
-                            { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kRed), "SET HEIGHT"); }
+                            { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kRed), "%s", l10n::Display("SET HEIGHT").get()); }
                             ImGui::SameLine(0, 8 * k);
                             { Font g(fMonoBold, kMono); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kRed), "%s", hv.c_str()); }
                             PanelNote("Numpad: Enter sets, Num- del, Num* cancels",inner);
@@ -9015,18 +9112,28 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 std::string sn = StatusSnap(st, io.KeyAlt, io.KeyShift, moving && snap.ring);
                 if (in.independent && st.edit && !st.pen.kind && !st.moveAll)
                     sn = snap.point || addSnap ? "point" : snap.ring ? "ring" : st.placeStick ? "Shift: points" : "Shift: points / rings";
-                const std::string modeText = std::string(in.independent ? "S&D points / " : "") +
-                                             (in.independent && st.placeStick ? "PLACE POINT" : StatusMode(st));
-                const char* mode = modeText.c_str();
-                struct Part { const char* label; const char* value; ImU32 col; } parts[3]; int np = 0;
-                if (*gv) parts[np++] = {gl, gv, gc};
-                if (!sn.empty()) parts[np++] = {"SNAP", sn.c_str(), kInk};
-                parts[np++] = {"", mode, kInk};
+                auto status = [&](const char* source, bool mode) {
+                    return l10n::Compose(fMonoBold, [&](l10n::Sentence& tr) {
+                        std::string value = source;
+                        if (!mode && value.starts_with("on, grid ")) {
+                            const int grid = std::clamp(st.pen.gridIdx, 0, 4);
+                            value = tr(l10n::FootGrid, {PreviewNumber(readout::Length(kGridSteps[grid]), "%.4g"), readout::Unit()});
+                        } else if (auto msg = l10n::FindCaption(source)) value = tr(*msg);
+                        else tr.complete = false;
+                        return mode && in.independent ? tr(l10n::FootMode, {value}) : value;
+                    });
+                };
+                const auto mode = status(in.independent && st.placeStick ? "PLACE POINT" : StatusMode(st), true);
+                const auto snapText = status(sn.c_str(), false);
+                struct Part { l10n::Label label, value; ImU32 col; } parts[3]; int np = 0;
+                if (*gv) parts[np++] = {l10n::Caption(gl, fBold), {gv, fMonoBold}, gc};
+                if (!sn.empty()) parts[np++] = {l10n::Caption("SNAP", fBold), {snapText.text.c_str(), snapText.font}, kInk};
+                parts[np++] = {{"", fBold}, {mode.text.c_str(), mode.font}, kInk};
                 auto width = [&](int from) {
                     float wt = 0;
                     for (int i = from; i < np; i++) {
-                        { Font f(fBold, kCaps); if (*parts[i].label) wt += ImGui::CalcTextSize(parts[i].label).x + 5 * k; }
-                        { Font f(fMonoBold, kMono); wt += ImGui::CalcTextSize(parts[i].value).x; }
+                        { Font f(parts[i].label.font, kCaps); if (*parts[i].label.text) wt += ImGui::CalcTextSize(parts[i].label.text).x + 5 * k; }
+                        { Font f(parts[i].value.font, kMono); wt += ImGui::CalcTextSize(parts[i].value.text).x; }
                         if (i + 1 < np) wt += 14 * k;
                     }
                     return wt;
@@ -9034,99 +9141,87 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 int from = 0;                              // a narrow map: the grade goes first, then the snap, then the tool
                 while (from < np && tx + width(from) > p.x + size.x) from++;
                 if (from < np) tx = p.x + size.x - width(from);   // right-aligned
-                for (int i = from; i < np; i++) put(parts[i].label, parts[i].value, parts[i].col);
+                for (int i = from; i < np; i++) put(parts[i].label.text, parts[i].value.text, parts[i].col, parts[i].label.font, parts[i].value.font);
                 st.statusMode = StatusMode(st); st.statusSnap = sn; st.statusGrade = *gv ? pct : std::numeric_limits<double>::quiet_NaN();
             }
             ImGui::Dummy(ImVec2(size.x, std::floor(19 * k)));
 
-            char line[400] = "";
-            l10n::Label draftHint{};
-            if (in.typing) {
-                const std::string ht = HeightEntryTitle(in), hv = HeightEntryValue(in);
-                snprintf(line, sizeof line, "%s: %s  -  Numpad 0-9 . to type, Num+ negative, Num- delete, Enter set, Ctrl+D or Num* cancel", ht.c_str(), hv.c_str());
-            } else if (st.ruler.Active() || st.pen.kind) {
-                const auto msg = !st.ruler.Active() ? DraftFooter(st.pen) :
-                    st.ruler.mode == Ruler::Road ? l10n::MapRulerRoad :
-                    st.ruler.to ? l10n::MapRulerAgain : st.ruler.from ? l10n::MapRulerSecond : l10n::MapRulerFirst;
-                draftHint = l10n::Resolve(msg, fLabel);
-                if (draftHint.text == msg.text[0]) draftHint = {};
-                snprintf(line, sizeof line, "%s", msg.text[0]);
-            } else if (allShow) {
-                const Extent ex = SticksExtent(in.design);
-                if (!Inside(mouse, a, b)) snprintf(line, sizeof line, "MOVE ALL: let go out here to leave the design where it is");
-                else snprintf(line, sizeof line, in.independent ? "MOVE ALL: %d point%s in %d element%s by dE %+.2f dN %+.2f %s, heights kept%s  -  let go to move, right-click or Ctrl+D cancels" : "MOVE ALL: %d stick%s in %d colour%s by dE %+.2f dN %+.2f %s, heights kept%s  -  let go to move, right-click or Ctrl+D cancels",
-                              ex.sticks, ex.sticks == 1 ? "" : "s", ex.colours, ex.colours == 1 ? "" : "s", readout::Length(allDx), readout::Length(-allDz), readout::Unit(),
-                              allCut ? "  -  stopped at the map edge" : "");
-            } else if (st.edit && st.clearAllArm) {
-                const Extent ex = SticksExtent(in.design);
-                snprintf(line, sizeof line, in.independent ? "Press again within 3 s to clear %d S&D point%s in %d element%s. %s restores them." : "CLEAR ALL: press again within 3 s to remove all sticks (%d stick%s in %d colour%s). %s puts them back",
-                         ex.sticks, ex.sticks == 1 ? "" : "s", ex.colours, ex.colours == 1 ? "" : "s", undo);
-            } else if (moving) {
-                const auto& ft = in.design->f[heldFeature]; const auto& q = ft.pts[heldPoint];
-                const size_t num = q.n ? size_t(q.n) : heldPoint + 1;
-                if (!Inside(mouse, a, b)) snprintf(line, sizeof line, "%s %zu: let go out here to leave it where it was", ft.name.c_str(), num);
-                else if (snap.point) snprintf(line, sizeof line, "%s %zu: snapped to point, height %.2f  -  let go to move",
-                                              ft.name.c_str(), num, readout::Length(snap.point->y));
-                else if (snap.ring) snprintf(line, sizeof line, "%s %zu: snapped onto %s ring %d, height %.2f  -  let go to move",
-                                             ft.name.c_str(), num, snap.on->name.c_str(), snap.ring->num, readout::Length(snap.ring->p.y));
-                else if (in.independent) snprintf(line, sizeof line, "%s %zu: Shift snaps to another group's point or ring  -  right-click cancels", ft.name.c_str(), num);
-                else snprintf(line, sizeof line, "%s %zu: let go to move  -  Shift snaps to a ring  -  right-click cancels", ft.name.c_str(), num);
-            } else if (hover >= 0) {
-                size_t fi = 0, pi = 0;
-                if (in.design->At(size_t(hover), &fi, &pi)) {
-                    const auto& ft = in.design->f[fi]; const auto& q = ft.pts[pi];
-                    float sg = 0; char cf[32] = "";
-                    if (in.ground && in.ground(float(q.x), float(q.z), &sg)) CutFill(sg - q.y, cf, sizeof cf);
-                    const char* note = "";
-                    if (in.aligns) for (auto& al : *in.aligns)
-                        if (al.feature == fi) for (auto& bd : al.bends) if (bd.id == q.id && bd.n == q.n) note = bd.note.c_str();
-                    snprintf(line, sizeof line, "%s %zu: mark %.2f  %s%s%s%s", ft.name.c_str(), q.n ? size_t(q.n) : pi + 1, readout::Length(q.y), cf, *note ? "  -  " : "", note,
-                             st.edit ? "  -  drag to move, right-click for menu, Del deletes" : "  -  click to select");
+            const auto footer = l10n::Compose(fLabel, [&](l10n::Sentence& tr) -> std::string {
+                using namespace l10n;
+                auto undoLabel = [&] { return undoKey.empty() ? tr(FootDefaultUndo) : undoKey; };
+                auto length = [](double value, const char* fmt = "%.2f") { return PreviewNumber(readout::Length(value), fmt); };
+                const char* unit = readout::Unit();
+                if (in.typing) return tr(FootType, {HeightTitle(tr, in), HeightEntryValue(in)});
+                if (st.ruler.Active() || st.pen.kind)
+                    return tr(!st.ruler.Active() ? DraftFooter(st.pen) : st.ruler.mode == Ruler::Road ? MapRulerRoad :
+                              st.ruler.to ? MapRulerAgain : st.ruler.from ? MapRulerSecond : MapRulerFirst);
+                if (allShow || (st.edit && st.clearAllArm)) {
+                    if (allShow && !Inside(mouse, a, b)) return tr(FootOutside);
+                    const Extent ex = SticksExtent(in.design);
+                    const auto n = std::to_string(ex.sticks), groups = std::to_string(ex.colours);
+                    const auto pl = tr.index || ex.sticks == 1 ? "" : "s";
+                    const auto gp = tr.index || ex.colours == 1 ? "" : "s";
+                    if (!allShow && in.independent) return tr(FootClearProject, {n, pl, groups, gp, undoLabel()});
+                    auto count = tr(in.independent ? FootPoints : FootStakes, {n, pl, groups, gp});
+                    if (!allShow) return tr(FootClearStakes, {count, undoLabel()});
+                    return tr(FootMove, {count, length(allDx, "%+.2f"), length(-allDz, "%+.2f"), unit, allCut ? tr(FootEdge) : ""});
                 }
-            } else {
-                char state[128] = "";
-                if (!in.ground) snprintf(state, sizeof state, "no ground height");
-                else if (st.groundNext.w) snprintf(state, sizeof state, "reading the ground %d%%", int(100 - 100 * st.groundNext.left / std::max<size_t>(st.groundNext.Size(), 1)));
+                if (moving) {
+                    const auto& ft = in.design->f[heldFeature];
+                    const auto& q = ft.pts[heldPoint];
+                    auto num = std::to_string(q.n ? size_t(q.n) : heldPoint + 1);
+                    if (!Inside(mouse, a, b)) return tr(FootLeave, {ft.name, num});
+                    if (snap.point) return tr(FootPoint, {ft.name, num, length(snap.point->y)});
+                    if (snap.ring) return tr(FootRing, {ft.name, num, snap.on->name, std::to_string(snap.ring->num), length(snap.ring->p.y)});
+                    return tr(in.independent ? FootMovePoint : FootMoveStake, {ft.name, num});
+                }
+                if (hover >= 0) {
+                    size_t fi = 0, pi = 0;
+                    if (!in.design->At(size_t(hover), &fi, &pi)) return {};
+                    const auto& ft = in.design->f[fi]; const auto& q = ft.pts[pi];
+                    float sg = 0;
+                    auto cf = in.ground && in.ground(float(q.x), float(q.z), &sg) ? CutFillText(tr, sg - q.y) : "";
+                    std::string note;
+                    if (in.aligns) for (auto& al : *in.aligns)
+                        if (al.feature == fi) for (auto& bd : al.bends)
+                            if (bd.id == q.id && bd.n == q.n && !bd.note.empty()) note = "  -  " + BendText(tr, bd.note);
+                    return tr(FootHover, {ft.name, std::to_string(q.n ? size_t(q.n) : pi + 1), length(q.y), cf, note,
+                                          tr(st.edit ? FootDrag : FootPick)});
+                }
+                std::string state;
+                if (ramp::Any(st.ramp)) {
+                    auto rf = RampRoad(in, st.ramp);
+                    auto from = RampName(rf, st.ramp.from), to = RampName(rf, st.ramp.to);
+                    if (!ramp::Full(st.ramp)) state = st.ramp.from ? tr(FootStart, {from}) : tr(FootEnd, {to});
+                    else if (rv.ok && rv.applied) state = tr(FootApplied, {from, to, PreviewNumber(rv.markedGrade * 100, "%+.1f")});
+                    else if (rv.ok && rampBig) state = tr(FootBig, {from, to, length(rv.maxMove), unit, tr(in.rampArmed ? FootConfirm : FootPlan)});
+                    else state = tr(FootMarked, {from, to, ShortcutSuffix(in, "grade road")});
+                } else if (!in.ground) state = tr(FootMissing);
+                else if (st.groundNext.w) state = tr(FootScan, {std::to_string(int(100 - 100 * st.groundNext.left / std::max<size_t>(st.groundNext.Size(), 1)))});
                 else if (st.egStep > 0) {
                     if (st.cfContours && st.cfStep > st.cfWant + 1e-9 && st.cfWant > 0)
-                        snprintf(state, sizeof state, "contours every %.4g %s, C/F lines every %.4g %s (%.4g too many at this zoom)", readout::Length(st.egStep), readout::Unit(), readout::Length(st.cfStep), readout::Unit(), readout::Length(st.cfWant));
-                    else snprintf(state, sizeof state, "contours every %.4g %s", readout::Length(st.egStep), readout::Unit());
+                        state = tr(FootIntervals, {length(st.egStep, "%.4g"), unit, length(st.cfStep, "%.4g"), unit, length(st.cfWant, "%.4g")});
+                    else state = tr(FootContour, {length(st.egStep, "%.4g"), unit});
                 }
-                if (ramp::Any(st.ramp)) {                  // the ramp range says what the ramp key will do
-                    const stake::Feature* rf = RampRoad(in, st.ramp);
-                    if (ramp::Full(st.ramp) && rv.ok && rv.applied) snprintf(state, sizeof state, "RAMP %s to %s: applied, %+.1f%%", RampName(rf, st.ramp.from).c_str(), RampName(rf, st.ramp.to).c_str(), rv.markedGrade * 100);
-                    else if (ramp::Full(st.ramp) && rv.ok && rampBig) snprintf(state, sizeof state, "RAMP %s to %s: would move a stick %.2f %s - %s", RampName(rf, st.ramp.from).c_str(), RampName(rf, st.ramp.to).c_str(), readout::Length(rv.maxMove), readout::Unit(),
-                                                                           in.rampArmed ? "press the ramp key or APPLY again to apply" : "the first press shows the plan");
-                    else if (ramp::Full(st.ramp)) snprintf(state, sizeof state, "RAMP %s to %s: marked, not applied - Apply ramp%s grades the sticks between", RampName(rf, st.ramp.from).c_str(), RampName(rf, st.ramp.to).c_str(), ShortcutSuffix(in, "grade road").c_str());
-                    else snprintf(state, sizeof state, "RAMP %s %s: mark the %s too (Ctrl+Shift+click a stick)", st.ramp.from ? "from" : "to",
-                                  RampName(rf, st.ramp.from ? st.ramp.from : st.ramp.to).c_str(), st.ramp.from ? "end" : "start");
+                if (!state.empty()) state += "  -  ";
+                if (st.vehicle && (!st.edit || !st.moveAll)) {
+                    auto back = std::isfinite(st.vAngle) ? tr(FootFollow) : "";
+                    if (st.edit) return state + tr(in.independent ? FootEditPoint : FootEditStake, {tr(st.vPinned ? FootUnpin : FootFix)}) + back;
+                    const auto& vehicle = VehicleOf(in);
+                    static constexpr Message names[] = {LayerHaul, LayerDump, LayerLoader, LayerExcavator, LayerPickup, LayerDozer};
+                    const int index = turn::Find(vehicle.name);
+                    auto name = index >= 0 && tr.index && !strcmp(vehicle.name, turn::kPreset[index].name)
+                        ? tr(names[index]) : std::string(vehicle.name);
+                    auto l = length(vehicle.length, "%.1f"), w = length(vehicle.width, "%.1f"), circle = length(2 * turn::SweptRadius(vehicle), "%.1f");
+                    auto description = turn::Pivots(vehicle) ? tr(FootPivot, {name, l, w, unit, circle, unit})
+                        : tr(FootTurn, {name, l, w, unit, length(turn::MinRadius(vehicle), "%.1f"), unit, circle, unit});
+                    return state + description + tr(st.vPinned ? FootRelease : FootPin) + back;
                 }
-                std::string veh;                           // VEHICLE on: what the drawing means, and its mouse keys
-                const char* back = std::isfinite(st.vAngle) ? ", Ctrl+right-click follows the road again" : "";
-                if (st.vehicle && !st.edit)
-                    veh = turn::Describe(VehicleOf(in)) + (st.vPinned ? "  -  right-click lets it go, Ctrl+wheel turns it" : "  -  Shift+right-click pins it, right-click hides it, Ctrl+wheel turns it") + back;
-                else if (st.vehicle && !st.moveAll)
-                    veh = std::string(in.independent ? "EDIT: drag moves, R-click point/road for menu, Del deletes  -  VEHICLE: Shift+R-click "
-                                                    : "EDIT: drag moves, R-click stick/road for menu, Del deletes  -  VEHICLE: Shift+R-click ") +
-                          (st.vPinned ? "lets it go" : "pins it") + ", Ctrl+wheel turns it" + back;
-                const std::string undoHint = veh.empty() && st.edit && (st.moveAll || !st.placeStick)
-                    ? std::string(", ") + undo + " undoes" : "";
-                snprintf(line, sizeof line, "%s%s%s%s", state, *state ? "  -  " : "",
-                         !veh.empty() ? veh.c_str() : st.edit ? (st.moveAll ? "MOVE ALL: drag to move design, R-click exits"
-                                               : st.placeStick && in.independent ? "PLACE POINT: click to add, Shift+click to copy another group's point, R-click exits"
-                                               : st.placeStick ? "PLACE STICK: left-click open ground to add, middle-drag pans, R-click or Ctrl+D exits"
-                                               : "EDIT: click selects, drag moves, R-click menu or clear on empty map, Del deletes")
-                                 : "VIEW: drag pans, wheel zooms, click selects, R-click empty map clears selection",
-                         undoHint.c_str());
-            }
-            if (draftHint.text) {
-                Font f(draftHint.font, kSmall);
-                ImGui::PushStyleColor(ImGuiCol_Text, kMuted);
-                ImGui::TextUnformatted(WrappedText(draftHint.text, ImGui::GetContentRegionAvail().x).c_str());
-                ImGui::PopStyleColor();
-            } else {
-                ImGui::PushTextWrapPos(0); CaptionDim(line); ImGui::PopTextWrapPos();
-            }
+                if (!st.edit) return state + tr(FootView);
+                if (st.placeStick && !st.moveAll) return state + tr(in.independent ? FootPlacePoint : FootPlaceStake);
+                return state + tr(st.moveAll ? FootAll : FootEdit) + tr(FootUndo, {undoLabel()});
+            });
+            PanelNote(footer.text.c_str(), ImGui::GetContentRegionAvail().x, kMuted, footer.font, true);
             // #39: Measure exact footer height (bottom toolbar + cursor row + wrapped hint) so next frame never clips it
             const float footEndY = ImGui::GetCursorScreenPos().y;
             st.lastFootH = std::max(0.0f, footEndY - footStartY + std::floor((st.full ? 12.0f : 6.0f) * k));
@@ -9171,16 +9266,17 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
         // Num5 manual height entry: visible inside map mode (windowed, focus, or full-screen) as well as on the survey slip.
         if (in.typing) {
-            const std::string title = HeightEntryTitle(in);
+            const auto title = l10n::Compose(fBlack, [&](l10n::Sentence& tr) { return HeightTitle(tr, in); });
             const std::string val = HeightEntryValue(in);
-            const char* hint = "Numpad: 0-9 . type  |  Num+ +/-  |  Num- delete  |  Enter set  |  Ctrl+D or Num* cancel";
+            const auto instruction = l10n::Resolve(l10n::FootKeys, fLabel);
+            const char* hint = instruction.text;
             const float padX = std::floor(14 * k), padY = std::floor(8 * k);
             const float maxBoxW = std::max(180 * k, std::min(size.x - 32 * k, 620 * k));
             const float maxTextW = std::max(80 * k, maxBoxW - 2 * padX);
             ImVec2 tsTitle{}, tsVal{}, tsHint{};
-            { Font f(fBlack, kLabel); tsTitle = ImGui::CalcTextSize(title.c_str()); }
+            { Font f(title.font, kLabel); tsTitle = ImGui::CalcTextSize(title.text.c_str()); }
             { Font f(fMonoBold, kLabel); tsVal = ImGui::CalcTextSize(val.c_str()); }
-            { Font f(fLabel, kSmall); tsHint = ImGui::CalcTextSize(hint, nullptr, false, maxTextW); }
+            { Font f(instruction.font, kSmall); tsHint = ImGui::CalcTextSize(hint, nullptr, false, maxTextW); }
             const float topW = tsTitle.x + 18 * k + tsVal.x;
             const float row1H = std::max(tsTitle.y, tsVal.y);
             const float boxW = std::min(maxBoxW, std::max(topW, tsHint.x) + 2 * padX);
@@ -9191,9 +9287,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             wdl->AddRectFilled(ImVec2(bx + 3 * k, by + 3 * k), ImVec2(bx + boxW + 3 * k, by + boxH + 3 * k), IM_COL32(0, 0, 0, 52));
             wdl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + boxW, by + boxH), IM_COL32(252, 244, 212, 248));
             wdl->AddRect(ImVec2(bx, by), ImVec2(bx + boxW, by + boxH), kRed, 0, 0, Px(2));
-            { Font f(fBlack, kLabel); wdl->AddText(ImVec2(bx + padX, by + padY), kInk, title.c_str()); }
+            { Font f(title.font, kLabel); wdl->AddText(ImVec2(bx + padX, by + padY), kInk, title.text.c_str()); }
             { Font f(fMonoBold, kLabel); wdl->AddText(ImVec2(bx + boxW - padX - tsVal.x, by + padY), kRed, val.c_str()); }
-            { Font f(fLabel, kSmall); wdl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(bx + padX, by + padY + row1H + 4 * k), kMuted, hint, nullptr, maxTextW); }
+            { Font f(instruction.font, kSmall); wdl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(bx + padX, by + padY + row1H + 4 * k), kMuted, hint, nullptr, maxTextW); }
             st.typingRect = ImVec4(bx, by, bx + boxW, by + boxH);
         }
     }

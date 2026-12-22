@@ -46,6 +46,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <a href="#group-Layer">图层与可见性 · Layers and visibility</a>
 <a href="#group-Qty">工程量与挖填方 · Quantities and cut/fill</a>
 <a href="#group-Setting">设置 · Settings</a>
+<a href="#group-Foot">地图操作提示 · Map prompts</a>
+<a href="#group-World">世界标签与弯道 · World labels and bends</a>
 <a href="#group-UiImport">导入 · Import</a>
 <a href="#group-UiOwners">组所有者 · Group owners</a>
 <a href="#group-Legend">图例 · Legend</a>
@@ -333,6 +335,74 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SettingShortcut"><td><a href="#SettingShortcut">SettingShortcut</a></td><td>{0}快捷键：{1}</td><td lang="en">{0} Shortcut: {1}</td></tr>
 <tr id="SettingFeet"><td><a href="#SettingFeet">SettingFeet</a></td><td>请用英尺输入。下列范围以米为单位。{0}</td><td lang="en">Enter values in feet. The limits below are in metres. {0}</td></tr>
 <tr id="SettingMph"><td><a href="#SettingMph">SettingMph</a></td><td>请用 mph 输入速度。下述上限以 km/h 为单位。{0}</td><td lang="en">Enter speed in mph. The limit below is in km/h. {0}</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Foot">地图操作提示 · Map prompts</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="FootType"><td><a href="#FootType">FootType</a></td><td>{0}：{1}  -  用小键盘 0-9 和 . 输入，Num+ 负号，Num- 删除，Enter 设置，Ctrl+D 或 Num* 取消</td><td lang="en">{0}: {1}  -  Numpad 0-9 . to type, Num+ negative, Num- delete, Enter set, Ctrl+D or Num* cancel</td></tr>
+<tr id="FootKeys"><td><a href="#FootKeys">FootKeys</a></td><td>小键盘：0-9 . 输入  /  Num+ 正负号  /  Num- 删除  /  Enter 设置  /  Ctrl+D 或 Num* 取消</td><td lang="en">Numpad: 0-9 . type  |  Num+ +/-  |  Num- delete  |  Enter set  |  Ctrl+D or Num* cancel</td></tr>
+<tr id="FootOutside"><td><a href="#FootOutside">FootOutside</a></td><td>全部移动：在此处松开可保留设计原位</td><td lang="en">MOVE ALL: let go out here to leave the design where it is</td></tr>
+<tr id="FootPoints"><td><a href="#FootPoints">FootPoints</a></td><td>{2} 个要素中的 {0} 个点{1}{3}</td><td lang="en">{0} point{1} in {2} element{3}</td></tr>
+<tr id="FootStakes"><td><a href="#FootStakes">FootStakes</a></td><td>{2} 种颜色中的 {0} 个标桩{1}{3}</td><td lang="en">{0} stick{1} in {2} colour{3}</td></tr>
+<tr id="FootMove"><td><a href="#FootMove">FootMove</a></td><td>全部移动：{0}，东移 {1} 北移 {2} {3}，保持标高{4}  -  松开移动，右键或 Ctrl+D 取消</td><td lang="en">MOVE ALL: {0} by dE {1} dN {2} {3}, heights kept{4}  -  let go to move, right-click or Ctrl+D cancels</td></tr>
+<tr id="FootEdge"><td><a href="#FootEdge">FootEdge</a></td><td>  -  已停在地图边缘</td><td lang="en">  -  stopped at the map edge</td></tr>
+<tr id="FootClearProject"><td><a href="#FootClearProject">FootClearProject</a></td><td>3 秒内再次点击，清除 {2} 个要素中的 {0} 个 S&amp;D 点{1}{3}。按 {4} 恢复。</td><td lang="en">Press again within 3 s to clear {0} S&amp;D point{1} in {2} element{3}. {4} restores them.</td></tr>
+<tr id="FootClearStakes"><td><a href="#FootClearStakes">FootClearStakes</a></td><td>全部清空：3 秒内再次点击，移除全部标桩（{0}）。按 {1} 恢复</td><td lang="en">CLEAR ALL: press again within 3 s to remove all sticks ({0}). {1} puts them back</td></tr>
+<tr id="FootLeave"><td><a href="#FootLeave">FootLeave</a></td><td>{0} {1}：在此处松开可保留原位</td><td lang="en">{0} {1}: let go out here to leave it where it was</td></tr>
+<tr id="FootPoint"><td><a href="#FootPoint">FootPoint</a></td><td>{0} {1}：已捕捉到点，标高 {2}  -  松开移动</td><td lang="en">{0} {1}: snapped to point, height {2}  -  let go to move</td></tr>
+<tr id="FootRing"><td><a href="#FootRing">FootRing</a></td><td>{0} {1}：已捕捉到 {2} 的第 {3} 个圆环，标高 {4}  -  松开移动</td><td lang="en">{0} {1}: snapped onto {2} ring {3}, height {4}  -  let go to move</td></tr>
+<tr id="FootMovePoint"><td><a href="#FootMovePoint">FootMovePoint</a></td><td>{0} {1}：按住 Shift 捕捉其他组的点或圆环  -  右键取消</td><td lang="en">{0} {1}: Shift snaps to another group&#x27;s point or ring  -  right-click cancels</td></tr>
+<tr id="FootMoveStake"><td><a href="#FootMoveStake">FootMoveStake</a></td><td>{0} {1}：松开移动  -  按住 Shift 捕捉圆环  -  右键取消</td><td lang="en">{0} {1}: let go to move  -  Shift snaps to a ring  -  right-click cancels</td></tr>
+<tr id="FootHover"><td><a href="#FootHover">FootHover</a></td><td>{0} {1}：设计标高 {2}  {3}{4}{5}</td><td lang="en">{0} {1}: mark {2}  {3}{4}{5}</td></tr>
+<tr id="FootDrag"><td><a href="#FootDrag">FootDrag</a></td><td>  -  拖动移动，右键打开菜单，Del 删除</td><td lang="en">  -  drag to move, right-click for menu, Del deletes</td></tr>
+<tr id="FootPick"><td><a href="#FootPick">FootPick</a></td><td>  -  点击选择</td><td lang="en">  -  click to select</td></tr>
+<tr id="FootMissing"><td><a href="#FootMissing">FootMissing</a></td><td>无地面标高</td><td lang="en">no ground height</td></tr>
+<tr id="FootScan"><td><a href="#FootScan">FootScan</a></td><td>正在读取地面 {0}%</td><td lang="en">reading the ground {0}%</td></tr>
+<tr id="FootContour"><td><a href="#FootContour">FootContour</a></td><td>等高距 {0} {1}</td><td lang="en">contours every {0} {1}</td></tr>
+<tr id="FootIntervals"><td><a href="#FootIntervals">FootIntervals</a></td><td>等高距 {0} {1}，挖填等值线间距 {2} {3}（当前缩放下 {4} 过密）</td><td lang="en">contours every {0} {1}, C/F lines every {2} {3} ({4} too many at this zoom)</td></tr>
+<tr id="FootApplied"><td><a href="#FootApplied">FootApplied</a></td><td>坡道 {0} 至 {1}：已应用，{2}%</td><td lang="en">RAMP {0} to {1}: applied, {2}%</td></tr>
+<tr id="FootBig"><td><a href="#FootBig">FootBig</a></td><td>坡道 {0} 至 {1}：有标桩将移动 {2} {3} - {4}</td><td lang="en">RAMP {0} to {1}: would move a stick {2} {3} - {4}</td></tr>
+<tr id="FootConfirm"><td><a href="#FootConfirm">FootConfirm</a></td><td>再次按坡道快捷键或点击应用确认</td><td lang="en">press the ramp key or APPLY again to apply</td></tr>
+<tr id="FootPlan"><td><a href="#FootPlan">FootPlan</a></td><td>首次点击显示计划</td><td lang="en">the first press shows the plan</td></tr>
+<tr id="FootMarked"><td><a href="#FootMarked">FootMarked</a></td><td>坡道 {0} 至 {1}：已标记，未应用 - 使用“应用坡道”{2} 调整其间的标桩</td><td lang="en">RAMP {0} to {1}: marked, not applied - Apply ramp{2} grades the sticks between</td></tr>
+<tr id="FootStart"><td><a href="#FootStart">FootStart</a></td><td>坡道起点 {0}：请再标记终点（Ctrl+Shift+点击标桩）</td><td lang="en">RAMP from {0}: mark the end too (Ctrl+Shift+click a stick)</td></tr>
+<tr id="FootEnd"><td><a href="#FootEnd">FootEnd</a></td><td>坡道终点 {0}：请再标记起点（Ctrl+Shift+点击标桩）</td><td lang="en">RAMP to {0}: mark the start too (Ctrl+Shift+click a stick)</td></tr>
+<tr id="FootPivot"><td><a href="#FootPivot">FootPivot</a></td><td>{0} {1} x {2} {3}：可原地转向（转向圆直径 {4} {5}）</td><td lang="en">{0} {1} x {2} {3}: turns on the spot ({4} {5} circle)</td></tr>
+<tr id="FootTurn"><td><a href="#FootTurn">FootTurn</a></td><td>{0} {1} x {2} {3}：最小转弯半径 {4} {5}，掉头圆直径 {6} {7}</td><td lang="en">{0} {1} x {2} {3}: tightest bend R {4} {5}, turns round in a {6} {7} circle</td></tr>
+<tr id="FootFollow"><td><a href="#FootFollow">FootFollow</a></td><td>，Ctrl+右键恢复沿道路行驶</td><td lang="en">, Ctrl+right-click follows the road again</td></tr>
+<tr id="FootRelease"><td><a href="#FootRelease">FootRelease</a></td><td>  -  右键解除固定，Ctrl+滚轮旋转</td><td lang="en">  -  right-click lets it go, Ctrl+wheel turns it</td></tr>
+<tr id="FootPin"><td><a href="#FootPin">FootPin</a></td><td>  -  Shift+右键固定，右键隐藏，Ctrl+滚轮旋转</td><td lang="en">  -  Shift+right-click pins it, right-click hides it, Ctrl+wheel turns it</td></tr>
+<tr id="FootEditPoint"><td><a href="#FootEditPoint">FootEditPoint</a></td><td>编辑：拖动移动，右键点击点或道路打开菜单，Del 删除  -  车辆：Shift+右键{0}，Ctrl+滚轮旋转</td><td lang="en">EDIT: drag moves, R-click point/road for menu, Del deletes  -  VEHICLE: Shift+R-click {0}, Ctrl+wheel turns it</td></tr>
+<tr id="FootEditStake"><td><a href="#FootEditStake">FootEditStake</a></td><td>编辑：拖动移动，右键点击标桩或道路打开菜单，Del 删除  -  车辆：Shift+右键{0}，Ctrl+滚轮旋转</td><td lang="en">EDIT: drag moves, R-click stick/road for menu, Del deletes  -  VEHICLE: Shift+R-click {0}, Ctrl+wheel turns it</td></tr>
+<tr id="FootUnpin"><td><a href="#FootUnpin">FootUnpin</a></td><td>解除固定</td><td lang="en">lets it go</td></tr>
+<tr id="FootFix"><td><a href="#FootFix">FootFix</a></td><td>固定</td><td lang="en">pins it</td></tr>
+<tr id="FootAll"><td><a href="#FootAll">FootAll</a></td><td>全部移动：拖动移动设计，右键退出</td><td lang="en">MOVE ALL: drag to move design, R-click exits</td></tr>
+<tr id="FootPlacePoint"><td><a href="#FootPlacePoint">FootPlacePoint</a></td><td>放置点：点击添加，Shift+点击复制其他组的点，右键退出</td><td lang="en">PLACE POINT: click to add, Shift+click to copy another group&#x27;s point, R-click exits</td></tr>
+<tr id="FootPlaceStake"><td><a href="#FootPlaceStake">FootPlaceStake</a></td><td>放置标桩：左键点击空地添加，中键拖动平移，右键或 Ctrl+D 退出</td><td lang="en">PLACE STICK: left-click open ground to add, middle-drag pans, R-click or Ctrl+D exits</td></tr>
+<tr id="FootEdit"><td><a href="#FootEdit">FootEdit</a></td><td>编辑：点击选择，拖动移动，右键打开菜单或在空白处清除选择，Del 删除</td><td lang="en">EDIT: click selects, drag moves, R-click menu or clear on empty map, Del deletes</td></tr>
+<tr id="FootView"><td><a href="#FootView">FootView</a></td><td>查看：拖动平移，滚轮缩放，点击选择，右键点击空白处清除选择</td><td lang="en">VIEW: drag pans, wheel zooms, click selects, R-click empty map clears selection</td></tr>
+<tr id="FootUndo"><td><a href="#FootUndo">FootUndo</a></td><td>，按 {0} 撤销</td><td lang="en">, {0} undoes</td></tr>
+<tr id="FootDefaultUndo"><td><a href="#FootDefaultUndo">FootDefaultUndo</a></td><td>Ctrl+Z（地图有焦点时）</td><td lang="en">Ctrl+Z (map focused)</td></tr>
+<tr id="FootMode"><td><a href="#FootMode">FootMode</a></td><td>S&amp;D 设计点 / {0}</td><td lang="en">S&amp;D points / {0}</td></tr>
+<tr id="FootGrid"><td><a href="#FootGrid">FootGrid</a></td><td>开启，网格 {0} {1}</td><td lang="en">on, grid {0} {1}</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-World">世界标签与弯道 · World labels and bends</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="WorldLevel"><td><a href="#WorldLevel">WorldLevel</a></td><td>平坡</td><td lang="en">level</td></tr>
+<tr id="WorldFull"><td><a href="#WorldFull">WorldFull</a></td><td>全超高</td><td lang="en">full bank</td></tr>
+<tr id="WorldBank"><td><a href="#WorldBank">WorldBank</a></td><td>超高 {0}°  R {1}</td><td lang="en">bank {0}°  R {1}</td></tr>
+<tr id="WorldShort"><td><a href="#WorldShort">WorldShort</a></td><td>超高 {0}°，目标 {1}°（过渡段不足）  R {2}</td><td lang="en">bank {0}° of {1}° (short)  R {2}</td></tr>
+<tr id="WorldHighLeft"><td><a href="#WorldHighLeft">WorldHighLeft</a></td><td>&lt;- 高侧  {0}</td><td lang="en">&lt;- high side  {0}</td></tr>
+<tr id="WorldHighRight"><td><a href="#WorldHighRight">WorldHighRight</a></td><td>{0}  高侧 -&gt;</td><td lang="en">{0}  high side -&gt;</td></tr>
+<tr id="WorldVertical"><td><a href="#WorldVertical">WorldVertical</a></td><td>竖向过渡 {0} {1}</td><td lang="en">V-trans {0} {1}</td></tr>
+<tr id="WorldRisk"><td><a href="#WorldRisk">WorldRisk</a></td><td>有风险</td><td lang="en">RISKY</td></tr>
+<tr id="WorldSteep"><td><a href="#WorldSteep">WorldSteep</a></td><td>过陡</td><td lang="en">TOO STEEP</td></tr>
+<tr id="WorldNoCurve"><td><a href="#WorldNoCurve">WorldNoCurve</a></td><td>{0}°  无曲线</td><td lang="en">{0}°  no curve</td></tr>
+<tr id="WorldRadius"><td><a href="#WorldRadius">WorldRadius</a></td><td>{0}°  R {1}  L {2}</td><td lang="en">{0}°  R {1}  L {2}</td></tr>
+<tr id="WorldBelow"><td><a href="#WorldBelow">WorldBelow</a></td><td>{0}  &lt; 最小半径 {1}</td><td lang="en">{0}  &lt; R min {1}</td></tr>
+<tr id="WorldSharp"><td><a href="#WorldSharp">WorldSharp</a></td><td>转弯过急（{0}°），请增加一个标桩分段转弯</td><td lang="en">too sharp ({0}°): add a stick to split the turn</td></tr>
+<tr id="WorldTight"><td><a href="#WorldTight">WorldTight</a></td><td>弯道过紧（可用半径 {0}），请将 {1} 或 {2} 移远</td><td lang="en">too tight (R {0} fits): move {1} or {2} further away</td></tr>
+<tr id="WorldReduced"><td><a href="#WorldReduced">WorldReduced</a></td><td>半径 {0} 过大，路段允许的最大半径为 {1}</td><td lang="en">R {0} does not fit: {1} is the most the legs allow</td></tr>
+<tr id="WorldSame"><td><a href="#WorldSame">WorldSame</a></td><td>{0} 和 {1} 重合，请移动其中一个</td><td lang="en">{0} and {1} are on the same spot: move one</td></tr>
+<tr id="WorldTangent"><td><a href="#WorldTangent">WorldTangent</a></td><td>与 {0} 相切衔接</td><td lang="en">joins {0} on a tangent</td></tr>
+<tr id="WorldJoinNotes"><td><a href="#WorldJoinNotes">WorldJoinNotes</a></td><td>{0}；{1}</td><td lang="en">{0}; {1}</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-UiImport">导入 · Import</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="UiImportExportedDesignsShareFolder"><td><a href="#UiImportExportedDesignsShareFolder">UiImportExportedDesignsShareFolder</a></td><td>已导出的设计（分享文件夹）</td><td lang="en">EXPORTED DESIGNS (SHARE FOLDER)</td></tr>
@@ -1309,6 +1379,26 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiOwnerList"><td><a href="#UiOwnerList">UiOwnerList</a></td><td>主机及 {0}</td><td lang="en">host + {0}</td></tr>
 <tr id="UiFieldHeightFt"><td><a href="#UiFieldHeightFt">UiFieldHeightFt</a></td><td>标高 (ft)</td><td lang="en">Height (ft)</td></tr>
 <tr id="UiFieldHeightM"><td><a href="#UiFieldHeightM">UiFieldHeightM</a></td><td>标高 (m)</td><td lang="en">Height (m)</td></tr>
+<tr id="UiStatusGrade"><td><a href="#UiStatusGrade">UiStatusGrade</a></td><td>坡度</td><td lang="en">GRADE</td></tr>
+<tr id="UiStatusGroundGrade"><td><a href="#UiStatusGroundGrade">UiStatusGroundGrade</a></td><td>地面坡度</td><td lang="en">GROUND GRADE</td></tr>
+<tr id="UiStatusSnap"><td><a href="#UiStatusSnap">UiStatusSnap</a></td><td>捕捉</td><td lang="en">SNAP</td></tr>
+<tr id="UiStatusMeasure"><td><a href="#UiStatusMeasure">UiStatusMeasure</a></td><td>测量</td><td lang="en">MEASURE</td></tr>
+<tr id="UiStatusNewRoad"><td><a href="#UiStatusNewRoad">UiStatusNewRoad</a></td><td>新建道路</td><td lang="en">NEW ROAD</td></tr>
+<tr id="UiStatusNewPad"><td><a href="#UiStatusNewPad">UiStatusNewPad</a></td><td>新建场坪</td><td lang="en">NEW PAD</td></tr>
+<tr id="UiStatusMoveAll"><td><a href="#UiStatusMoveAll">UiStatusMoveAll</a></td><td>全部移动</td><td lang="en">MOVE ALL</td></tr>
+<tr id="UiStatusPlacePoint"><td><a href="#UiStatusPlacePoint">UiStatusPlacePoint</a></td><td>放置点</td><td lang="en">PLACE POINT</td></tr>
+<tr id="UiStatusPlaceStick"><td><a href="#UiStatusPlaceStick">UiStatusPlaceStick</a></td><td>放置标桩</td><td lang="en">PLACE STICK</td></tr>
+<tr id="UiStatusEdit"><td><a href="#UiStatusEdit">UiStatusEdit</a></td><td>编辑</td><td lang="en">EDIT</td></tr>
+<tr id="UiStatusView"><td><a href="#UiStatusView">UiStatusView</a></td><td>查看</td><td lang="en">VIEW</td></tr>
+<tr id="UiStatusOffAltHeld"><td><a href="#UiStatusOffAltHeld">UiStatusOffAltHeld</a></td><td>关闭（按住 Alt）</td><td lang="en">off (Alt held)</td></tr>
+<tr id="UiStatusOn"><td><a href="#UiStatusOn">UiStatusOn</a></td><td>开启</td><td lang="en">on</td></tr>
+<tr id="UiStatusRing"><td><a href="#UiStatusRing">UiStatusRing</a></td><td>圆环</td><td lang="en">ring</td></tr>
+<tr id="UiStatusRingsShift"><td><a href="#UiStatusRingsShift">UiStatusRingsShift</a></td><td>圆环（Shift）</td><td lang="en">rings (Shift)</td></tr>
+<tr id="UiStatusShiftRings"><td><a href="#UiStatusShiftRings">UiStatusShiftRings</a></td><td>Shift：圆环</td><td lang="en">Shift: rings</td></tr>
+<tr id="UiStatusShiftPoints"><td><a href="#UiStatusShiftPoints">UiStatusShiftPoints</a></td><td>Shift：点</td><td lang="en">Shift: points</td></tr>
+<tr id="UiStatusShiftPointsRings"><td><a href="#UiStatusShiftPointsRings">UiStatusShiftPointsRings</a></td><td>Shift：点 / 圆环</td><td lang="en">Shift: points / rings</td></tr>
+<tr id="UiStatusPoint"><td><a href="#UiStatusPoint">UiStatusPoint</a></td><td>点</td><td lang="en">point</td></tr>
+<tr id="UiStatusRoad"><td><a href="#UiStatusRoad">UiStatusRoad</a></td><td>道路</td><td lang="en">road</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-File">文件与快照 · Files and snapshots</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="FileMenu"><td><a href="#FileMenu">FileMenu</a></td><td>文件  v</td><td lang="en">File  v</td></tr>

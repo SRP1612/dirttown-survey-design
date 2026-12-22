@@ -10,7 +10,7 @@ namespace l10n::drawing_reason {
 // Only recognize complete known messages at the UI boundary. Keep the original
 // spelling of every measurement, unit, colour and element ID.
 using View = std::string_view;
-enum class Field { Count, Code, Colour, Colours, Distance, Number };
+enum class Field { Count, Code, Colour, Colours, Distance, Number, PointTag };
 
 inline bool Digits(View value) {
     return !value.empty() && value.find_first_not_of("0123456789") == View::npos;
@@ -19,6 +19,7 @@ inline bool Digits(View value) {
 inline bool Valid(Field field, View value) {
     switch (field) {
     case Field::Count: return Digits(value);
+    case Field::PointTag: return value.size() >= 2 && Digits(value.substr(1));
     case Field::Code:
         return value.size() >= 3 && (value.front() == 'P' || value.front() == 'R') && Digits(value.substr(1));
     case Field::Colour:
@@ -54,7 +55,7 @@ inline bool Valid(Field field, View value) {
 
 // English reason templates use consecutive {0} ... {2} fields separated by
 // literal text. Match the final suffix from the right (a value can contain '.').
-inline int Match(View why, View pattern, Field field, View (&args)[3]) {
+inline int MatchFields(View why, View pattern, const Field (&fields)[3], View (&args)[3]) {
     const auto first = pattern.find('{');
     if (first == View::npos || !why.starts_with(pattern.substr(0, first))) return 0;
     pattern.remove_prefix(first);
@@ -67,13 +68,17 @@ inline int Match(View why, View pattern, Field field, View (&args)[3]) {
         const bool last = next == View::npos;
         if (last && !why.ends_with(sep)) return 0;
         const auto end = last ? why.size() - sep.size() : why.find(sep);
-        if (end == View::npos || !Valid(field, why.substr(0, end))) return 0;
+        if (end == View::npos || !Valid(fields[i], why.substr(0, end))) return 0;
         args[i] = why.substr(0, end);
         if (last) return i + 1;
         why.remove_prefix(end + sep.size());
         pattern.remove_prefix(next);
     }
     return 0;
+}
+
+inline int Match(View why, View pattern, Field field, View (&args)[3]) {
+    return MatchFields(why, pattern, {field, field, field}, args);
 }
 
 inline std::string Detail(Sentence& t, View why, bool spacingOnly = false) {

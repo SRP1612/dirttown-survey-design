@@ -13,6 +13,8 @@ GROUPS = {
     "Layer": "图层与可见性 · Layers and visibility",
     "Qty": "工程量与挖填方 · Quantities and cut/fill",
     "Setting": "设置 · Settings",
+    "Foot": "地图操作提示 · Map prompts",
+    "World": "世界标签与弯道 · World labels and bends",
     "UiImport": "导入 · Import",
     "UiOwners": "组所有者 · Group owners",
     "Legend": "图例 · Legend",

@@ -4,7 +4,7 @@ The next public release includes an opt-in Simplified Chinese preview. Continue 
 
 ## In-game translation progress
 
-All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 1,697 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
+All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 1,781 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
 
 | Area | Groups covered | What to compare in English and zh-CN |
 |---|---|---|
@@ -14,7 +14,11 @@ All 14 planned groups have a source pass on `feature/localization-51`. The catal
 | Field work | Survey, overlay and bottom toolbar · Tracking, passes and limiter · Machine Inspector and switching | Compare the survey date and depth mode, rebound toolbar hints, pass offset, braking and manual release, sample counts and the solo restriction. |
 | Controls | On-foot radial menus · Keys, rebinding and in-game help | Try both pages, cancel a move, release to select, switch to the controller picker and reject a reserved shortcut. Compare F1 with the HUD key card. |
 
-The source audit found remaining English in some generated summaries and detailed refusals, including bend analysis, bake fit details, file errors, individual undo step names, world geometry labels and parts of the radial numeric readout. Preserve diagnostics, native loader toasts, player data, commands, colour identifiers, units and bindings. Record the exact screen, language and triggering action for each untranslated player instruction seen during live review.
+The source audit found remaining English in some generated summaries and detailed refusals, including bake fit details, file errors, individual undo step names and parts of the radial numeric readout. Preserve diagnostics, native loader toasts, player data, commands, colour identifiers, units and bindings. Record the exact screen, language and triggering action for each untranslated player instruction seen during live review.
+
+### Follow-up audit
+
+World labels now share cut/fill and bend explanations with the map and slip. Compare a reduced bend joined on a tangent, a short bank with each high side, signed grade bands, the height keypad and the footer during a drag, snap, ramp confirmation and clear-all timeout. Check that a narrow map drops the grade before the snap and that owner data and key names survive the language switch.
 
 ## Builder handoff
 
