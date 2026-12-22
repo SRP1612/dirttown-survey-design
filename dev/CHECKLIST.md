@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-131 scenarios cover 83 map event names, 96 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+132 scenarios cover 83 map event names, 96 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -966,6 +966,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** The endpoint extends its road. Cancelling leaves no branch. The fitted branches preserve the through points and grade. Undo removes only the latest branch and its join each time.
 - **UI and guide capture** Capture the fitted start, height and link to the cursor, both branch codes and the surviving join after the first Undo.
 - **Actions and defaults** `ContinueRoad`
+
+### Edit a hosted road after autosaves
+
+[`road.coop`](checklist/design.toml) · [The selected-stick card (top right)](../docs/GUIDE.md#the-selected-stick-card-top-right) · [playtest_integration](../mod/tests/playtest_integration.cpp)
+
+- **Try** Host a disposable named save with an unlocked Blue Game stakes road and a guest. After an autosave, change Whole road width from 6 m to 4 m. After another autosave, Unlink one endpoint. Undo each edit. Have the guest try a width edit in S&D.
+- **Expect** The host sees 4 m and a narrower road. Unlink leaves the stake in place. Each Undo restores one change. No save warning persists after a completed autosave. The guest cannot edit the road through S&D.
+- **UI and guide capture** Capture the host width field and the same endpoint before and after Unlink. Take paired F8s immediately on any refusal and check the host's Game stake save check privately.
+- **Actions and defaults** `WholeRoadWidth`, `PathAutoSnap`, `Undo`
 
 ### Apply a signed grade to several points
 

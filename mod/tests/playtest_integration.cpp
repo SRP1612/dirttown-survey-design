@@ -2411,7 +2411,8 @@ key="I / K"
     };
     api.version = 5;
     static bool online = false, shortcut = false;
-    api.Session = [](int*) { return int(online); };
+    static int sessionPlayer = 0;
+    api.Session = [](int* player) { if (player) *player = sessionPlayer; return int(online); };
     api.KeyPressed = [](const char*, const char* key) { return int(shortcut && !strcmp(key, "independent design")); };
     using Choice = mapview::SourceChoice;
     int run = 0;
@@ -2781,6 +2782,63 @@ key="I / K"
                          importing ? "same-load Save As resumes import" : "same-load Save As resumes clear");
         }
         gfn::g_edit = nullptr; splitAreas = nullptr; g_areas = 0; g_live = false; g_imp = {};
+    }
+    // The site can first look solo, then report host for the rest of the load.
+    // Repeated autosaves must not pin the edit cursor behind the first write.
+    {
+        load("hostroad");
+        REQUIRE(g_saveSolo && !g_independent);
+        std::array<stake::Stick, 3> road{};
+        for (int i = 0; i < 3; ++i) road[i] = {float(10*i),0,10,10,0,uint32_t(i+1)};
+        for (int a = 0; a < 8; ++a) areas[a] = {1, 1, 0, 0, 0};
+        const auto end = uintptr_t(road.data()+road.size());
+        areas[1] = {1, 4, uintptr_t(road.data()), end, end};
+        g_areas = uintptr_t(areas);
+        g_fromSticks = g_live = true;
+        REQUIRE(LiveSticks(&g_design, &g_liveSig) && g_design.Stakes() == 3);
+        online = true;
+        append("save: wrote x/saves/hostroad.save at tick 10\n");
+        g_followAt = 0;
+        FollowSave();
+        mapview::MapEvent width{mapview::MapEvent::WholeRoadWidth};
+        width.refs = {{1,1}};
+        width.value = "4";
+        MapEdit(width);
+        sessionCheck(g_roadWidths.size() == 3 && DefaultWidth(g_design.f.front()) == 4 && g_undo.Size() == 1,
+                     "host can set whole road width after an autosave");
+        append("save: wrote x/saves/hostroad.save at tick 20\nsave: wrote x/saves/hostroad.save at tick 30\n");
+        mapview::MapEvent unlink{mapview::MapEvent::PathAutoSnap};
+        unlink.area = 1; unlink.refs = {{1,1}}; unlink.road = false;
+        MapEdit(unlink);
+        sessionCheck(roadpath::HasId(g_roadPaths.col[1].unlinked, 1) && g_undo.Size() == 2 &&
+                     g_saveWrites.next == g_logText.size(), "host can unlink across consecutive autosaves");
+        sessionPlayer = 2;
+        width.value = "5";
+        MapEdit(width);
+        sessionCheck(g_undo.Size() == 2 && strstr(g_hud.msg, "only the host"), "guest edits remain refused");
+        sessionPlayer = 0;
+        MapEdit(mapview::MapEvent{mapview::MapEvent::Undo});
+        REQUIRE(g_roadPaths.col[1].unlinked.empty() && g_roadWidths.size() == 3);
+        MapEdit(mapview::MapEvent{mapview::MapEvent::Undo});
+        REQUIRE(g_roadWidths.empty() && g_undo.Empty());
+        MapEdit(mapview::MapEvent{mapview::MapEvent::Redo});
+        MapEdit(mapview::MapEvent{mapview::MapEvent::Redo});
+        REQUIRE(g_saveQ.Flush(5000) && g_saveQ.TakeFailures().empty());
+        append("save: wrote x/saves/hostroad.save at tick 40");
+        REQUIRE(!PrepareNativeMutation());
+        std::string report;
+        LogCoopStakes(report);
+        REQUIRE(report.find("last=partial-log save_solo=1 named=1") != report.npos && report.find("hostroad") == report.npos);
+        append("\nsave: wrote x/saves/otherroad.save at tick 50\nsave: wrote x/saves/hostroad.save at tick 60\n");
+        REQUIRE(!PrepareNativeMutation());
+        report.clear();
+        LogCoopStakes(report);
+        REQUIRE(report.find("last=pending-save-as") != report.npos);
+        load("hostroad");
+        sessionCheck(g_roadWidths.size() == 3 && g_roadWidths.at(bank::RoadWidthKey(1,1,1)) == 4 &&
+                     roadpath::HasId(g_roadPaths.col[1].unlinked, 1), "host edits survive undo, redo and reload");
+        online = false;
+        g_areas = 0; g_live = false;
     }
     load("first", true);
     REQUIRE(g_saveSolo && g_restorePoints && !g_independent);

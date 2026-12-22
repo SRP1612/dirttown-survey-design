@@ -3373,7 +3373,9 @@ static void CheckLateSolo(ULONGLONG now) {
     ml->Log(MOD, "S&D points: confirmed solo after site load, restore=%d", int(g_restorePoints));
 }
 
-static bool FollowSave(bool beforeProjectMutation = false) {
+// F8 records the last native edit check without reading the log again or exposing save names.
+static const char* g_lastNativeSlotCheck = "none";
+static bool FollowSave(bool beforeProjectMutation = false, const char** refusal = nullptr) {
     const ULONGLONG now = GetTickCount64();
     if (!beforeProjectMutation) CheckLateSolo(now);
     if (!beforeProjectMutation && now < g_followAt) return true;
@@ -3412,6 +3414,7 @@ static bool FollowSave(bool beforeProjectMutation = false) {
          g_projectLog != W(info.log) || g_projectLoadOffset != info.loadOffset)) {
         // A partial write or load boundary cannot identify the edited slot.
         // The ordinary site poll still owns that transition and its writes.
+        if (refusal) *refusal = !poll.read ? "log-unavailable" : !poll.complete ? "partial-log" : "load-boundary";
         g_saveWrites = previous;
         return false;
     }
@@ -3423,15 +3426,22 @@ static bool FollowSave(bool beforeProjectMutation = false) {
         if (SoloSession()) {
             for (const auto& name : poll.writes)
                 if (name != g_atSave) CarrySave(name, !g_saveWrites.next);
-        } else if (sameLoad) {
-            // Leave the writes unread until solo play resumes. A real site
-            // transition can still replace this context below.
+        } else if (sameLoad && (!g_saveWrites.next ||
+                   std::any_of(poll.writes.begin(), poll.writes.end(),
+                               [](const auto& name) { return name != g_atSave; }))) {
+            // A host can have attached as solo during startup. Consume ordinary
+            // autosaves, but defer the entire batch if ANY write changed slots,
+            // even if the last write returned to this one.
+            if (refusal) *refusal = g_saveWrites.next ? "pending-save-as" : "load-boundary";
             g_saveWrites = previous;
             s_log.clear();
             return false;
         }
     }
-    if (beforeProjectMutation) return save == g_atSave;
+    if (beforeProjectMutation) {
+        if (refusal && save != g_atSave) *refusal = "slot-mismatch";
+        return save == g_atSave;
+    }
     const bool newLoad = !g_projectLog.empty() && site != "site" && !sameLoad;
     switch (newLoad ? persave::kLoad : persave::Next(g_atSite, g_atSave, site, ev)) {
     case persave::kStay: return true;
@@ -3480,8 +3490,12 @@ static bool PrepareProjectMutation() {
 // Recheck once per pending batch, too. An incomplete line pauses it until
 // the next frame. A real load lets the ordinary poll reset the old batch.
 static bool NativeSlotReady() {
-    if (g_projectLog.empty() || (!g_saveSolo && !SoloSession())) return true;
-    return g_saveSolo && FollowSave(true);
+    if (g_projectLog.empty() || (!g_saveSolo && !SoloSession())) {
+        g_lastNativeSlotCheck = g_projectLog.empty() ? "no-log" : "multiplayer";
+        return true;
+    }
+    g_lastNativeSlotCheck = g_saveSolo ? "ready" : "awaiting-solo";
+    return g_saveSolo && FollowSave(true, &g_lastNativeSlotCheck);
 }
 static bool PrepareNativeMutation() {
     if (NativeSlotReady()) return true;
@@ -5677,6 +5691,7 @@ static void ResetDesign() {
     g_dormantSource.clear();
     g_dormantConflict = false;
     g_saveSolo = false;
+    g_lastNativeSlotCheck = "none";
     g_saveLogGeneration = 0;
     g_nextSoloCheck = 0;
     g_nextSourceRestore = 0;
@@ -10023,6 +10038,8 @@ static void LogCoopStakes(std::string& log) {
     if (!ml->Session(&player)) { SupportLog(log,"Session: solo"); return; }
     SupportLog(log,"Session: %s player=%d planting=%d", player == 0 ? "host" : player > 0 ? "guest" : "unknown",
                player, int(g_importBusy));
+    SupportLog(log,"Game stake save check: last=%s save_solo=%d named=%d", g_lastNativeSlotCheck,
+               int(g_saveSolo), int(!g_atSave.empty()));
     SupportLog(log,"Design sync: %s overlay=%d", coop::Active() ? coop::Status(false).c_str() : "off", int(coop::viewing));
     Area areas[8]{};
     if (!g_live || !g_areas || !AreasAt(g_areas, areas, true)) {

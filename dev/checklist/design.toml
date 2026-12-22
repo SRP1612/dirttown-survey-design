@@ -351,6 +351,17 @@ settings = ["bake bank to pad"]
 tests = ["mod/tests/playtest_integration.cpp"]
 
 [[case]]
+id = "road.coop"
+title = "Edit a hosted road after autosaves"
+example = "Host a disposable named save with an unlocked Blue Game stakes road and a guest. After an autosave, change Whole road width from 6 m to 4 m. After another autosave, Unlink one endpoint. Undo each edit. Have the guest try a width edit in S&D."
+expect = "The host sees 4 m and a narrower road. Unlink leaves the stake in place. Each Undo restores one change. No save warning persists after a completed autosave. The guest cannot edit the road through S&D."
+ui = "Capture the host width field and the same endpoint before and after Unlink. Take paired F8s immediately on any refusal and check the host's Game stake save check privately."
+guide = "The selected-stick card (top right)"
+events = ["WholeRoadWidth", "PathAutoSnap", "Undo"]
+settings = []
+tests = ["mod/tests/playtest_integration.cpp"]
+
+[[case]]
 id = "design.sync"
 title = "Send a Game stakes snapshot"
 example = "On an authorized two-PC Game stakes site, host exports via File > Export design and locates the .sdsync with Open share folder. Guest uses Open snapshot on a local copy. Change only the host bank from 12.5 to 24 degrees. Compare revisions before and after opening a fresh export. Change a stake height, then close the snapshot."
