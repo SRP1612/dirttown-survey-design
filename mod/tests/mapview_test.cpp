@@ -2723,6 +2723,34 @@ static void TestLocalization() {
         CHECK(fallback.text == "Zoom to \xef\xbf\xbf");
         CHECK(mapview::PlayerNotice("Import: no elements", nullptr).text == UiSayImportNoElements.text[zh]);
         Sentence world{zh};
+        CHECK(mapview::PlayerNotice("Saved shortcut: undo edit = Ctrl+F10",font).text ==
+              world(ResultShortcut,{world(UiKeysUndo),"Ctrl+F10"}));
+        CHECK(mapview::PlayerNotice("Setting refused: edit step: expected a number (kept 0.10)",font).text ==
+              world(ResultKeptValue,{world(MapStep),world(UiRejectExpectedANumber),"0.10"}));
+        CHECK(mapview::PlayerNotice("Edit step limited to 3.28 ft",font).text ==
+              world(ResultLimitedValue,{world(MapStep),"3.28 ft"}));
+        CHECK(mapview::PlayerNotice("S&D points - No more history",font).text ==
+              world(FileEditFailed,{world(UiRejectNoMoreHistory)}));
+        CHECK(mapview::HistoryLabel(world,"Rename element") == world(HistoryStepRenameElement));
+        CHECK(mapview::HistoryLabel(world,"Start same-colour branch") == world(HistoryStepStartSameColourBranch));
+        CHECK(mapview::HistoryLabel(world,"Ramp West {0} 50%") == world(HistoryRampName,{"West {0} 50%"}));
+        CHECK(mapview::HistoryLabel(world,"Custom {0} 50%") == "Custom {0} 50%");
+        const auto selectedGroup = world(HistorySelected,{"8",world(HistoryGroupTotal,{"4"})});
+        CHECK(mapview::HistoryLabel(world,"Raise 8 sticks (4 colours)") == world(HistoryRaise,{selectedGroup}));
+        CHECK(mapview::PlayerNotice("8 sticks (4 colours) by +1.00 m: 8 stick(s) changed",font).text ==
+              world(ResultOffset,{selectedGroup,"+1.00 m","8"}));
+        CHECK(mapview::PlayerNotice("Redone New Blue road (5)",font).text ==
+              world(HistoryAgain,{world(HistoryNewRoad,{"Blue","5"})}));
+        CHECK(mapview::PlayerNotice("Cannot undo. Original stake missing. Skipped Clear Blue.",font).text ==
+              world(HistoryMissing,{world(HistoryUndo),world(HistoryClearGroup,{"Blue"})}));
+        CHECK(mapview::PlayerNotice("New Blue road (5): 5 sticks planted, 5 points, 31.0 m (undo the whole road: F10)",font).text ==
+              world(HistoryPlant,{world(HistoryNewRoad,{"Blue","5"}),"5",", "+world(HistoryRoadSize,{"5","31.0 m"}),world(LegendRoad),"F10"}));
+        CHECK(mapview::PlayerNotice("Bake R01: refused, a curve of R 3.0 is too tight for a 6 m road (R 4 or more)",font).text ==
+              world(BakeRefusal,{"R01",world(BakeTight,{"3.0","6 m","4"})}));
+        const char* unknownBake = "Bake R01: refused, unknown detail";
+        CHECK(mapview::PlayerNotice(unknownBake,font).text == unknownBake);
+        const char* unknownHistory = "Undone Ramp \xef\xbf\xbf";
+        CHECK(mapview::PlayerNotice(unknownHistory,font).text == unknownHistory);
         CHECK(mapview::PlayerNotice("same terrain. Manual ties copy anchor positions. ADD again within 10 s to add 3 elements (10 points).",font).text ==
               world(FileAgainAdd,{world(UiImportSameTerrain)+world(FileAgainTies),world(FileAgainButton),"3","10"}));
         CHECK(mapview::PlayerNotice("F10 again within 10 s to plant 7 sticks, replacing 1 colour. Pad trim 2 m here, 3 m in file. Use Import panel to apply (same terrain)",font).text ==

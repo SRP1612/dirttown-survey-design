@@ -2300,3 +2300,266 @@ ResultRenamed = { source = "{0} is now \"{1}\"", text = "{0} 已改名为“{1}�
 ResultGuestName = { source = "{0} is now \"{1}\" (this session: a guest's names are not saved)", text = "{0} 已改名为“{1}”（仅本次有效，客机名称不会保存）" }
 ResultLaterName = { source = "{0} is now \"{1}\" (saved once the site is known)", text = "{0} 已改名为“{1}”（识别工地后保存）" }
 ResultMoveGap = { source = "{0} moved {1} to E {2}  N {3} (kept {4} from a {5} stick: the game's minimum gap)", text = "{0} 已移动 {1}，新位置 E {2}  N {3}（与 {5} 桩点保持游戏要求的最小间距 {4}）" }
+HistoryStepUnlockElement = { source = "Unlock element", text = "解锁元素" }
+HistoryStepLockElement = { source = "Lock element", text = "锁定元素" }
+HistoryStepElementLock = { source = "Element lock", text = "元素锁定" }
+HistoryStepRenameElement = { source = "Rename element", text = "重命名元素" }
+HistoryStepChangeElementColour = { source = "Change element colour", text = "更改元素颜色" }
+HistoryStepContinueRoad = { source = "Continue road", text = "续接道路" }
+HistoryStepPadOutline = { source = "Pad outline", text = "场坪边界" }
+HistoryStepMovePoint = { source = "Move point", text = "移动点" }
+HistoryStepMovePoints = { source = "Move points", text = "移动多个点" }
+HistoryStepMoveAllElements = { source = "Move all elements", text = "移动全部元素" }
+HistoryStepClearElement = { source = "Clear element", text = "清除元素" }
+HistoryStepClearProject = { source = "Clear project", text = "清空项目" }
+HistoryStepInsertPoint = { source = "Insert point", text = "插入点" }
+HistoryStepAddPoint = { source = "Add point", text = "添加点" }
+HistoryStepDrawRoad = { source = "Draw road", text = "绘制道路" }
+HistoryStepDrawPad = { source = "Draw pad", text = "绘制场坪" }
+HistoryStepDeletePoint = { source = "Delete point", text = "删除点" }
+HistoryStepDeletePoints = { source = "Delete points", text = "删除多个点" }
+HistoryStepToRoadSurface = { source = "To road surface", text = "吸附到路面" }
+HistoryStepSetHeight = { source = "Set height", text = "设置标高" }
+HistoryStepOffsetHeights = { source = "Offset heights", text = "偏移标高" }
+HistoryStepLevelPoints = { source = "Level points", text = "调平各点" }
+HistoryStepSetToGround = { source = "Set to ground", text = "设置为地面标高" }
+HistoryStepGradeRoad = { source = "Grade road", text = "道路调坡" }
+HistoryStepApplyRamp = { source = "Apply ramp", text = "应用坡道" }
+HistoryStepBendRadius = { source = "Bend radius", text = "弯道半径" }
+HistoryStepRoadBank = { source = "Road bank", text = "弯道超高" }
+HistoryStepAutomaticGrade = { source = "Automatic grade", text = "自动调坡" }
+HistoryStepGradeTransition = { source = "Grade transition", text = "变坡过渡" }
+HistoryStepVerticalRadius = { source = "Vertical radius", text = "竖曲线半径" }
+HistoryStepToggleRoadLoop = { source = "Toggle road loop", text = "切换道路闭合状态" }
+HistoryStepSwapLoopPoints = { source = "Swap loop points", text = "互换闭合道路上的点" }
+HistoryStepCurvePoints = { source = "Curve points", text = "曲线点" }
+HistoryStepBakeRoadToPad = { source = "Bake road to pad", text = "将道路烘焙为场坪" }
+HistoryStepBreakRoadLink = { source = "Break road link", text = "断开道路连接" }
+HistoryStepConnectPoints = { source = "Connect points", text = "连接点" }
+HistoryStepUnlinkPoint = { source = "Unlink point", text = "断开点的连接" }
+HistoryStepSegmentWidth = { source = "Segment width", text = "路段宽度" }
+HistoryStepRoadWidth = { source = "Road width", text = "道路宽度" }
+HistoryStepJoinRoads = { source = "Join roads", text = "连接道路" }
+HistoryStepDetachFork = { source = "Detach fork", text = "断开分叉" }
+HistoryStepJoinPad = { source = "Join pad", text = "连接场坪" }
+HistoryStepDetachPad = { source = "Detach pad", text = "断开场坪" }
+HistoryStepPadTransitionLength = { source = "Pad transition length", text = "场坪过渡长度" }
+HistoryStepImportDesign = { source = "Import design", text = "导入设计" }
+HistoryStepEditProject = { source = "Edit project", text = "编辑项目" }
+HistoryStepMoveAll = { source = "Move All", text = "整体移动" }
+HistoryStepClearAll = { source = "Clear All", text = "全部清除" }
+HistoryStepBakeBank = { source = "Bake bank", text = "烘焙弯道超高" }
+HistoryStepRecoverSplit = { source = "Recover split", text = "恢复拆分" }
+HistoryStepSplitRoad = { source = "Split road", text = "拆分道路" }
+HistoryStepStartSameColourBranch = { source = "Start same-colour branch", text = "新建同色分支" }
+HistoryStepWholeRoadWidth = { source = "Whole road width", text = "整条道路宽度" }
+HistoryStepRoadwayWidth = { source = "Roadway width", text = "路面宽度" }
+HistoryStepGradeSelection = { source = "Grade selection", text = "所选点调坡" }
+HistoryStepSwapLoopSticks = { source = "Swap loop sticks", text = "互换闭合道路桩点" }
+HistoryStepOpenLoop = { source = "Open loop", text = "打开闭合道路" }
+HistoryStepTidyLoop = { source = "Tidy loop", text = "整理闭合道路" }
+HistoryStepCloseLoop = { source = "Close loop", text = "闭合道路" }
+HistoryStepEnableManualRoadPathing = { source = "Enable manual road pathing", text = "启用手动道路路径" }
+HistoryStepResetToGameAutoPathing = { source = "Reset to game auto-pathing", text = "恢复游戏自动连线" }
+HistoryStepConnectRoadSticks = { source = "Connect road sticks", text = "连接道路桩点" }
+HistoryStepReEnableStickAutoSnap = { source = "Re-enable stick auto-snap", text = "重新启用桩点自动吸附" }
+HistoryStepDisableStickAutoSnap = { source = "Disable stick auto-snap", text = "禁用桩点自动吸附" }
+HistoryStepCapRoadEndpoint = { source = "Cap road endpoint", text = "封闭道路端点" }
+HistoryStepUncapRoadEndpoint = { source = "Uncap road endpoint", text = "解除道路端点封闭" }
+HistoryStepDetachTJunction = { source = "Detach T-junction", text = "断开 T 形交叉口" }
+HistoryStepCurveRadius = { source = "Curve radius", text = "曲线半径" }
+HistoryStepAutomaticBank = { source = "Automatic bank", text = "自动超高" }
+HistoryStepBank = { source = "Bank", text = "弯道超高" }
+HistoryStepAutomaticGradeBreak = { source = "Automatic grade break", text = "自动变坡点" }
+HistoryStepGradeBreak = { source = "Grade break", text = "变坡点" }
+HistoryNewRoad = { source = "New {0} road ({1})", text = "新建 {0} 道路（{1}）" }
+HistoryNewPad = { source = "New {0} pad ({1})", text = "新建 {0} 场坪（{1}）" }
+HistoryExtendRoad = { source = "Extend {0} road ({1})", text = "延伸 {0} 道路（{1}）" }
+HistoryExtendPad = { source = "Extend {0} pad ({1})", text = "扩展 {0} 场坪（{1}）" }
+HistoryLevel = { source = "Level {0}", text = "调平 {0}" }
+HistoryRaise = { source = "Raise {0}", text = "抬高 {0}" }
+HistoryLower = { source = "Lower {0}", text = "降低 {0}" }
+HistoryGround = { source = "To ground {0}", text = "将 {0} 吸附到地面" }
+HistoryDelete = { source = "Delete {0}", text = "删除 {0}" }
+HistoryElevation = { source = "Height {0}", text = "设置 {0} 的标高" }
+HistoryClearGroup = { source = "Clear {0}", text = "清除 {0}" }
+HistoryRampName = { source = "Ramp {0}", text = "坡道 {0}" }
+HistorySelected = { source = "{0} sticks ({1})", text = "{0} 个桩点（{1}）" }
+HistorySelectedPoints = { source = "{0} points ({1})", text = "{0} 个点（{1}）" }
+HistoryGroupTotal = { source = "{0} colours", text = "{0} 种颜色" }
+HistoryMoveDelta = { source = "{0} by dE {1} dN {2} ({3})", text = "{0}，偏移 dE {1}，dN {2}（{3}）" }
+HistoryMissing = { source = "Cannot {0}. Original stake missing. Skipped {1}.", text = "无法{0}。原桩点已丢失，已跳过{1}。" }
+HistoryThis = { source = "this step", text = "此步骤" }
+HistoryPartial = { source = "{0}: {1} back, {2} refused (too close to a stick): {3}. Move that stick away, then {4} again", text = "{0}：已恢复 {1} 个，另有 {2} 个因距桩点太近而失败：{3}。请移开该桩点，再次{4}。" }
+HistoryMore = { source = " and more (see the log)", text = "等（见日志）" }
+HistoryRefused = { source = "{0} refused: {1} is locked (right-click its name in the map's legend to unlock)", text = "无法{0}。{1} 已锁定（在地图图例中右键单击其名称即可解锁）" }
+UiRejectDetachTheForkBeforeDeletingA = { source = "Detach the fork before deleting a linked point", text = "删除关联点前请先断开分叉" }
+UiRejectLinkedPointsNeedTheSamePosition = { source = "Linked points need the same position and height", text = "关联点必须具有相同的位置和标高" }
+UiRejectSelectRoadPointsFirst = { source = "Select road points first", text = "请先选择道路点" }
+UiRejectChooseRoadPoints = { source = "Choose road points", text = "请选择道路点" }
+UiRejectRoadSelectionChanged = { source = "Road selection changed", text = "所选道路已变化" }
+UiRejectSelectTwoAdjacentRoadPoints = { source = "Select two adjacent road points", text = "请选择两个相邻道路点" }
+UiRejectEnterARoadWidthOfAt = { source = "Enter a road width of at least 0.01 m", text = "道路宽度至少为 0.01 m" }
+UiRejectSelectAPointOnAClosed = { source = "Select a point on a closed road to swap", text = "请选择闭合道路上的一个点进行互换" }
+UiRejectALoopNeedsAtLeastThree = { source = "A loop needs at least three points", text = "闭合道路至少需要三个点" }
+UiRejectOpenTheLoopBeforeConnectingRoads = { source = "Open the loop before connecting roads", text = "连接道路前请先打开闭合道路" }
+UiRejectChooseBothEndsOfAnOpen = { source = "Choose both ends of an open road to close a loop", text = "请选择同一条非闭合道路的两个端点进行闭合" }
+UiRejectEnableRoadCurvesBeforeCreatingA = { source = "Enable road curves before creating a fork", text = "创建分叉前请先启用道路曲线" }
+UiRejectChooseABranchEndAndA = { source = "Choose a branch end and a through-road point", text = "请选择支路端点和主路上的一个点" }
+UiRejectChooseTheJunctionToDetachIn = { source = "Choose the junction to detach in Properties", text = "请在属性中选择要断开的交叉口" }
+UiRejectPointAlreadySeparateUseConnectTo = { source = "Point already separate. Use Connect to join it", text = "该点已分离。请使用连接功能重新连接" }
+UiRejectChooseARoadLegToSplit = { source = "Choose a road leg to split", text = "请选择要拆分的路段" }
+UiRejectElementSelectionChanged = { source = "Element selection changed", text = "所选元素已变化" }
+UiRejectSelectARoadWithRingsAnd = { source = "Select a road with rings and enable road curves", text = "请选择带圆环的道路并启用道路曲线" }
+UiRejectALoopNeedsAtLeastThreeMore = { source = "A loop needs at least three distinct rings", text = "闭合道路至少需要三个不同的圆环" }
+UiRejectNoFreeSDSlot = { source = "No free S&D slot", text = "没有空闲的 S&D 槽位" }
+UiRejectSelectTwoRampEndsOnOne = { source = "Select two ramp ends on one road", text = "请选择同一条道路上的两个坡道端点" }
+UiRejectSelectARoadForTheRamp = { source = "Select a road for the ramp", text = "请选择用于坡道的道路" }
+UiRejectUnlockThisRoadBeforeApplyingA = { source = "Unlock this road before applying a ramp", text = "应用坡道前请先解锁这条道路" }
+UiRejectForkSelectionChanged = { source = "Fork selection changed", text = "所选分叉已变化" }
+UiRejectSelectOneLinkedPoint = { source = "Select one linked point", text = "请选择一个关联点" }
+UiRejectThisPointHasNoFork = { source = "This point has no fork", text = "该点没有分叉" }
+UiRejectSelectTheMainPointAndBranch = { source = "Select the main point and branch endpoint", text = "请选择主路点和支路端点" }
+UiRejectTurnOnRoadCurvesInRoads = { source = "Turn on Road curves in Roads & Curves", text = "请在道路与曲线中启用道路曲线" }
+UiRejectRoadSegmentChangedSnapTheBranch = { source = "Road segment changed. Snap the branch end again", text = "路段已变化。请重新吸附支路端点" }
+UiRejectPadTransitionSelectionChanged = { source = "Pad transition selection changed", text = "所选场坪过渡已变化" }
+UiRejectThisRoadAlreadyJoinsThePad = { source = "This road already joins the pad", text = "这条道路已与场坪连接" }
+UiRejectThisPadTransitionHasChanged = { source = "This pad transition has changed", text = "此场坪过渡已变化" }
+UiRejectChooseADisplayColourForThis = { source = "Choose a display colour for this element", text = "请为此元素选择显示颜色" }
+UiRejectPreviewTheRoadContinuationAgain = { source = "Preview the road continuation again", text = "请重新预览道路续接" }
+UiRejectRoadGeometryChangedPreviewTheJoin = { source = "Road geometry changed. Preview the join again", text = "道路几何形状已变化。请重新预览连接" }
+UiRejectPlaceTheNextPointAtLeast = { source = "Place the next point at least 0.5 m from the start", text = "下一点距起点至少 0.5 m" }
+UiRejectChooseTheRoadAgain = { source = "Choose the road again", text = "请重新选择道路" }
+UiRejectSelectAnOrdinaryPad = { source = "Select an ordinary pad", text = "请选择普通场坪" }
+UiRejectUnlockThisPadFirst = { source = "Unlock this pad first", text = "请先解锁此场坪" }
+UiRejectSelectARoadToBake = { source = "Select a road to bake", text = "请选择要烘焙的道路" }
+UiRejectChooseAnSDElementFirst = { source = "Choose an S&D element first", text = "请先选择 S&D 元素" }
+UiRejectElementAlreadyInUse = { source = "Element already in use", text = "该元素已在使用中" }
+UiRejectChooseAFeatureFirst = { source = "Choose a feature first", text = "请先选择元素" }
+UiRejectThisToolIsUnavailableInThe = { source = "This tool is unavailable in the S&D preview", text = "S&D 预览中无法使用此工具" }
+UiRejectSelectionChanged = { source = "Selection changed", text = "选择已变化" }
+UiRejectMissingGroundElevation = { source = "Missing ground elevation", text = "缺少地面标高" }
+UiRejectInvalidRadius = { source = "Invalid radius", text = "半径无效" }
+UiRejectNoChange = { source = "No change.", text = "没有改动。" }
+UiRejectEnterABankAngleFrom0 = { source = "Enter a bank angle from 0 to 45 degrees", text = "请输入 0 到 45 度之间的超高角度" }
+UiRejectInvalidGradeTransition = { source = "Invalid grade transition", text = "变坡过渡无效" }
+UiRejectPointOutsideTheSite = { source = "Point outside the site", text = "点超出工地范围" }
+UiRejectTransitionsOverlapShortenATransitionOr = { source = "Transitions overlap. Shorten a transition or lengthen the road", text = "过渡段重叠。请缩短过渡段或延长道路" }
+UiRejectNoMoreHistory = { source = "No more history", text = "没有更多历史记录" }
+UiRejectUnlockTheAffectedElementFirst = { source = "Unlock the affected element first", text = "请先解锁相关元素" }
+UiRejectAddStick = { source = "Add stick", text = "添加桩点" }
+UiRejectConnectSticks = { source = "Connect sticks", text = "连接桩点" }
+UiRejectHeightEdit = { source = "Height edit", text = "编辑标高" }
+UiRejectRoadPathing = { source = "Road pathing", text = "道路路径" }
+UiRejectStartBranch = { source = "Start branch", text = "新建分支" }
+UiRejectStickEdit = { source = "Stick edit", text = "编辑桩点" }
+UiRejectToggleAutoSnap = { source = "Toggle auto-snap", text = "切换自动吸附" }
+UiRejectTypeHeight = { source = "Type height", text = "输入标高" }
+UiRejectSplit = { source = "Split", text = "拆分" }
+UiRejectNewRoad = { source = "New road", text = "新建道路" }
+UiRejectNewPad = { source = "New pad", text = "新建场坪" }
+UiRejectBakeRefusedSeeTheMapBanner = { source = "Bake refused. See the map banner.", text = "烘焙被拒绝。请查看地图横幅。" }
+HistoryAt = { source = "{0} at E {1} N {2}", text = "{0} 位于 E {1} N {2}" }
+HistoryNear = { source = "{0} at E {1} N {2}, {3} from a {4} stick", text = "{0} 位于 E {1} N {2}，距 {4} 桩点 {3}" }
+HistoryUnknownId = { source = "{0} stopped. The game accepted a {1} stick with an unknown ID. Please check that colour. Undo cannot track this stick.", text = "{0}已停止。游戏接受了一个 ID 未知的 {1} 桩点。请检查该颜色。撤销无法跟踪此桩点。" }
+HistoryPlant = { source = "{0}: {1} sticks planted{2} (undo the whole {3}: {4})", text = "{0}：已放置 {1} 个桩点{2}（按 {4} 撤销整片{3}）" }
+HistoryInserted = { source = "inserted", text = "已插入" }
+HistoryLeft = { source = "{0} left of {1}", text = "在 {1} 左侧 {0}" }
+HistoryRight = { source = "{0} right of {1}", text = "在 {1} 右侧 {0}" }
+HistoryPadArea = { source = "{0} pad, {1}", text = "{0}场坪，面积 {1}" }
+BakeTight = { source = "a curve of R {0} is too tight for a {1} road (R {2} or more)", text = "半径 {0} 对宽 {1} 的道路过小（半径至少为 {2}）" }
+BakeHud = { source = "Bake {0}: {1}", text = "烘焙 {0}：{1}" }
+BakeShort = { source = "Bake {0} refused. See map banner.", text = "无法烘焙 {0}。请查看地图横幅。" }
+BakeHinted = { source = "Bake {0} refused.{1} See map banner.", text = "无法烘焙 {0}。{1} 请查看地图横幅。" }
+BakeRefusal = { source = "Bake {0}: refused, {1}", text = "无法烘焙 {0}：{1}" }
+BakeAdvice = { source = ". Bake the curves one by one, or give the legs more room", text = "。请逐个烘焙弯道，或加长相邻路段" }
+BakePlanting = { source = "Planting {0} stakes from {1} S&D elements. {2}", text = "正在用 {1} 个 S&D 元素放置 {0} 个桩点。{2}" }
+BakeLog = { source = " More notes are in the log.", text = " 更多说明见日志。" }
+HistoryRoadSize = { source = "{0} points, {1}", text = "{0} 个点，长 {1}" }
+HistoryRoadTotal = { source = "{0} points, {1} total", text = "{0} 个点，总长 {1}" }
+HistoryFlat = { source = "level", text = "水平" }
+HistorySlope = { source = "sloped", text = "倾斜" }
+HistoryOffset = { source = "offset", text = "偏移" }
+HistoryPlantPlain = { source = "{0}: {1} sticks planted (undo the whole {2}: {3})", text = "{0}：已放置 {1} 个桩点（按 {3} 撤销整个{2}）" }
+UiRejectNeedAnEmptyUnlockedColourAnd = { source = "Need an empty unlocked colour and live stick editing.", text = "需要一种已解锁的空闲颜色，并且能编辑当前桩点。" }
+UiRejectCannotSplitARoadWithManual = { source = "Cannot split a road with Manual path; its links would not be preserved.", text = "无法拆分使用手动路径的道路，否则会丢失连接。" }
+UiRejectDestinationHasSavedManualPathData = { source = "Destination has saved Manual path data. Choose another empty colour.", text = "目标颜色已有手动路径数据。请选择其他空闲颜色。" }
+UiRejectDestinationHasSavedRoadWidthData = { source = "Destination has saved road width data. Choose another empty colour.", text = "目标颜色已有道路宽度数据。请选择其他空闲颜色。" }
+UiRejectSavedRoadWidthIsInvalidSplit = { source = "Saved road width is invalid; split would not preserve it.", text = "已保存的道路宽度无效，拆分后无法保留。" }
+UiRejectSavedRoadWidthHistoryDoesNot = { source = "Saved road width history does not match this road; split would not preserve it.", text = "已保存的宽度记录与这条道路不符，拆分后无法保留。" }
+UiRejectSavedRoadWidthDefaultsDisagreeSplit = { source = "Saved road width defaults disagree; split would not preserve them.", text = "已保存的默认道路宽度不一致，拆分后无法保留。" }
+UiRejectASavedRampUsesThisColour = { source = "A saved ramp uses this colour. Splitting could lose its marks.", text = "已保存的坡道使用此颜色。拆分可能导致标记丢失。" }
+UiRejectClearTheRampEndpointsFirst = { source = "Clear the ramp endpoints first.", text = "请先清除坡道端点。" }
+UiRejectSticksAreNotOnTheSame = { source = "Sticks are not on the same chain.", text = "桩点不在同一条路径上。" }
+UiRejectChainHasNoLegsToBreak = { source = "Chain has no legs to break.", text = "路径没有可断开的路段。" }
+UiRejectOpenedLoopAtClosingLeg = { source = "Opened loop at closing leg.", text = "已在闭合路段打开道路。" }
+UiRejectSticksAreNotAdjacentOnThis = { source = "Sticks are not adjacent on this chain.", text = "这两个桩点在路径上不相邻。" }
+UiRejectOpenedLoopIntoAnOpenChain = { source = "Opened loop into an open chain.", text = "已将闭合道路打开为非闭合路径。" }
+UiRejectSplitIntoTwoChainsInThe = { source = "Split into two chains in the same colour.", text = "已在同一颜色内拆分成两条路径。" }
+UiRejectPickTwoDifferentSticksInThe = { source = "Pick two different sticks in the same colour.", text = "请选择同一颜色的两个不同桩点。" }
+UiRejectBothSticksMustBelongToThis = { source = "Both sticks must belong to this colour.", text = "两个桩点都必须属于此颜色。" }
+UiRejectChainIsAlreadyAClosedLoop = { source = "Chain is already a closed loop.", text = "这条路径已闭合。" }
+UiRejectClosedChainIntoALoop = { source = "Closed chain into a loop.", text = "已将路径闭合。" }
+UiRejectSticksAreAlreadyOnTheSame = { source = "Sticks are already on the same chain.", text = "这两个桩点已在同一条路径上。" }
+UiRejectConnectedChains = { source = "Connected chains.", text = "已连接两条路径。" }
+UiRejectAttachedTJunctionToTrunkStick = { source = "Attached T-junction to trunk stick.", text = "已将 T 形交叉口连接到主路桩点。" }
+UiRejectPickAnEndpointStickOrBreak = { source = "Pick an endpoint stick (or break a leg first) to connect.", text = "请选择端点桩进行连接，或先断开一个路段。" }
+UiRejectAMarkedStickIsNotOn = { source = "a marked stick is not on this road", text = "标记的桩点不在这条道路上" }
+UiRejectFromAndToAreTheSame = { source = "from and to are the same stick", text = "起点和终点是同一个桩点" }
+UiRejectNoSticksBetweenFromAndTo = { source = "no sticks between from and to", text = "起点与终点之间没有桩点" }
+UiRejectTheSticksAreOnTopOf = { source = "the sticks are on top of each other", text = "桩点重合" }
+UiRejectNoRoad = { source = "no road", text = "没有道路" }
+UiRejectStraight = { source = "straight", text = "直线段" }
+UiRejectNoRoomForACurveHere = { source = "no room for a curve here", text = "此处没有空间布置曲线" }
+UiRejectSourceGridIsInvalid = { source = "source grid is invalid", text = "源网格无效" }
+UiRejectDestinationGridIsInvalid = { source = "destination grid is invalid", text = "目标网格无效" }
+UiRejectCellSizeMismatch = { source = "cell size mismatch", text = "网格间距不符" }
+UiRejectGridOffsetOutOfRange = { source = "grid offset out of range", text = "网格偏移超出范围" }
+UiRejectGridOriginsAreNotAlignedTo = { source = "grid origins are not aligned to the same lattice", text = "网格原点未按相同间距对齐" }
+UiRejectMergedGridExceedsMaximumSize = { source = "merged grid exceeds maximum size", text = "合并后的网格超出最大尺寸" }
+UiRejectOutOfMemory = { source = "out of memory", text = "内存不足" }
+UiRejectInvalidInitialGrid = { source = "invalid initial grid", text = "初始网格无效" }
+UiRejectNonFiniteCaptureBounds = { source = "non-finite capture bounds", text = "采集范围无效" }
+UiRejectInvalidCellSize = { source = "invalid cell size", text = "网格间距无效" }
+UiRejectGridExceedsMaximumSize = { source = "grid exceeds maximum size", text = "网格超出最大尺寸" }
+UiRejectCoordinatesOutOfRangeForCell = { source = "coordinates out of range for cell size", text = "坐标超出此网格间距允许的范围" }
+UiRejectExistingGridIsInvalid = { source = "existing grid is invalid", text = "现有网格无效" }
+UiRejectCellSizeDoesNotMatchExisting = { source = "cell size does not match existing grid", text = "网格间距与现有网格不符" }
+UiRejectCoordinatesOutOfRangeForExisting = { source = "coordinates out of range for existing grid", text = "坐标超出现有网格范围" }
+HistoryLink = { source = "{0}: {1}", text = "{0}：{1}" }
+HistoryRampError = { source = "Ramp: {0}", text = "坡道：{0}" }
+HistoryBreakError = { source = "Break link: {0}", text = "断开连接：{0}" }
+HistoryConnectError = { source = "Connect sticks: {0}", text = "连接桩点：{0}" }
+HistorySplitError = { source = "Split refused: {0}", text = "无法拆分：{0}" }
+HistoryRoadError = { source = "Road edit refused: {0}", text = "无法编辑道路：{0}" }
+HistoryCentreError = { source = "Road centre: {0}", text = "道路中心线：{0}" }
+HistorySurfaceError = { source = "To road: {0}", text = "吸附到道路：{0}" }
+HistoryOriginal = { source = "Original ground: {0}", text = "原始地面：{0}" }
+HistoryWorld = { source = "World: {0}", text = "世界显示：{0}" }
+HistoryCopyError = { source = "Copy to S&D: {0}", text = "复制到 S&D：{0}" }
+HistoryJunction = { source = "Junction unavailable - {0}", text = "交叉口不可用：{0}" }
+HistoryRadiusError = { source = "{0} curve radius: {1}", text = "{0} 曲线半径：{1}" }
+HistoryBankError = { source = "Bank: {0} has no curve to bank ({1})", text = "超高：{0} 没有可设置超高的曲线（{1}）" }
+HistoryRampApplied = { source = "{0} to {1} ramped {2} to {3} ({4}%): {5} stick(s) changed", text = "{0} 到 {1} 的坡道标高从 {2} 变为 {3}（{4}%），更改了 {5} 个桩点" }
+HistoryEditMove = { source = "{0}: {1} of {2} moved (the game's sticks changed under it)", text = "{0}：已移动 {1}/{2} 个，游戏桩点在此期间发生变化" }
+ResultLinkedPad = { source = "{0} is a linked pad. Select its linked road to track.", text = "{0} 是已连接的场坪。请选择与其连接的道路进行跟踪。" }
+ResultUnlinkedPad = { source = "{0} is an unlinked pad. Select an S&D road to track.", text = "{0} 是未连接的场坪。请选择 S&D 道路进行跟踪。" }
+ResultRolledNone = { source = "New {0} refused at point {1}; {2} point(s) could not be taken back: {3}. Pull them by hand", text = "新建 {0} 时游戏拒绝点 {1}。有 {2} 个点无法撤回：{3}。请手动拔除。" }
+ResultRolledMore = { source = "New {0} refused at point {1}; {2} point(s) could not be taken back: {3} and more. Pull them by hand", text = "新建 {0} 时游戏拒绝点 {1}。有 {2} 个点无法撤回，包括 {3} 等。请手动拔除。" }
+UiRejectExpectedANumber = { source = "expected a number", text = "请输入数字" }
+UiRejectExpectedMetricOrStandard = { source = "expected metric or standard", text = "请输入 metric 或 standard" }
+UiRejectUnsupportedLanguage = { source = "unsupported language", text = "不支持此语言" }
+UiRejectExpectedAutoM3OrYd3 = { source = "expected auto, m3 or yd3", text = "请输入 auto、m3 或 yd3" }
+UiRejectExpectedTopLeftTopRightBottom = { source = "expected top left, top right, bottom left or bottom right", text = "请输入 top left、top right、bottom left 或 bottom right" }
+UiRejectEnterAWidthOfAtLeast = { source = "enter a width of at least 0.01 m", text = "请输入至少 0.01 m 的宽度" }
+UiRejectExpectedOnOrOff = { source = "expected on or off", text = "请输入 on 或 off" }
+UiRejectExpectedHardOrSoft = { source = "expected hard or soft", text = "请输入 hard 或 soft" }
+UiRejectExpected0Or21000 = { source = "expected 0 or 2..1000", text = "请输入 0 或 2 至 1000 之间的数值" }
+UiRejectExpectedHaulTruckDumpTruckLoader = { source = "expected haul truck, dump truck, loader, excavator, pickup or dozer", text = "请输入 haul truck、dump truck、loader、excavator、pickup 或 dozer" }
+UiRejectUnsupportedSetting = { source = "unsupported setting", text = "不支持此设置" }
+ResultSavedValue = { source = "{0} = {1}", text = "{0} = {1}" }
+ResultLimitedValue = { source = "{0} limited to {1}", text = "{0} 已限制为 {1}" }
+ResultClampedValue = { source = "{0} clamped to {1} (allowed {2})", text = "{0} 已限制为 {1}（允许范围 {2}）" }
+ResultKeptValue = { source = "Setting refused: {0}: {1} (kept {2})", text = "无法更改{0}：{1}（保留 {2}）" }
+ResultWidthLimit = { source = "Roadway width limited to {0}.", text = "路面宽度已限制为 {0}。" }
+ResultWidthBelow = { source = "Roadway width set to {0}. Below the recommended minimum of 1 m.", text = "路面宽度已设为 {0}，低于建议的最小值 1 m。" }

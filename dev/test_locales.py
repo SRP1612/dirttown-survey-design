@@ -22,6 +22,7 @@ class CatalogTests(unittest.TestCase):
         src = Path(__file__).resolve().parents[1] / "mod" / "src"
         catalog = tomllib.loads((src / "locales/en.toml").read_text("utf-8"))
         rules = (src / "result_text.h").read_text("utf-8")
+        rules += (src / "mapview.h").read_text("utf-8")
         matches = re.findall(r'\{(Result\w+),"([^"]+)"\}', rules)
         expected = {k for k, v in catalog.items() if k.startswith("Result") and "{" in v}
         self.assertEqual(expected, {key for key, _ in matches})
@@ -32,6 +33,44 @@ class CatalogTests(unittest.TestCase):
                 slots = re.findall(r"\{(\d)\}", catalog[key])
                 self.assertEqual(slots, [str(i) for i in range(len(fields))])
                 self.assertNotIn("}{", catalog[key])
+
+    def test_history_labels_cover_project_and_native_actions(self):
+        src = Path(__file__).resolve().parents[1] / "mod" / "src"
+        catalog = tomllib.loads((src / "locales/en.toml").read_text("utf-8"))
+        history = (src / "history_text.h").read_text("utf-8")
+        keys = re.findall(r"\bHistoryStep\w+", history)
+        self.assertEqual(set(keys), {k for k in catalog if k.startswith("HistoryStep")})
+        translated = {catalog[k] for k in keys}
+        self.assertEqual(len(keys), len(translated))
+        editor = (src / "independent_edit.h").read_text("utf-8")
+        labels = editor.split("inline const char* EditLabel(")[1].split("struct Editor")[0]
+        actions = set(re.findall(r'"([^"]+)"', labels)) - {"road", "insert"}
+        self.assertTrue(actions)
+        self.assertFalse(actions - translated)
+        native = (src / "survey_design.cpp").read_text("utf-8")
+        for line in native.splitlines():
+            call = re.search(r'\b(?:ChangeRoadPath|ChangeLoop|PushUndo)\(|BendHistory history\(', line)
+            if call:
+                for name in re.findall(r'"([^"]+)"', line[call.end():].split(");")[0]):
+                    if name != "Clear ":
+                        self.assertIn(name, translated)
+        for key, fields in re.findall(r'\{(History\w+),"([a-z]+)"\}', history):
+            self.assertEqual(re.findall(r"\{(\d)\}", catalog[key]), [str(i) for i in range(len(fields))])
+
+    def test_compound_notices_have_translated_reasons(self):
+        src = Path(__file__).resolve().parents[1] / "mod" / "src"
+        catalog = tomllib.loads((src / "locales/en.toml").read_text("utf-8"))
+        captions = {text for key, text in catalog.items() if key.startswith("Ui") and "{" not in text}
+        for filename, expression in (
+            ("independent_edit.h", r'(?:fail\(|error = )"([^"]+)"'),
+            ("roadpath.h", r'\*msg = "([^"]+)"'),
+            ("road_tools.h", r'return "([^"]+)"'),
+            ("ramp.h", r'\.why = "([^"]+)"'),
+        ):
+            with self.subTest(filename=filename):
+                reasons = set(re.findall(expression, (src / filename).read_text("utf-8")))
+                self.assertTrue(reasons)
+                self.assertFalse(reasons - captions)
 
     def test_preserve_utf8_without_compiler_codepage(self):
         literal = locales.literal('填1"\\')

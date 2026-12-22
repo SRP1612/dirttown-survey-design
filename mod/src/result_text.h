@@ -123,6 +123,18 @@ inline const Message* Action(View value) {
     return nullptr;
 }
 
+inline std::string Selection(Sentence& tr, View name) {
+    View args[2]{};
+    for (auto msg : {HistorySelected,HistorySelectedPoints}) {
+        if (!Fields(name,{msg,"ds"},args)) continue;
+        View count[1]{};
+        if (Fields(args[1],{HistoryGroupTotal,"d"},count))
+            return tr(msg,{args[0],tr(HistoryGroupTotal,{count[0]})});
+        return tr(msg,{args[0],args[1]});
+    }
+    return std::string(name);
+}
+
 inline bool Translate(View raw, ImFont* face, Line& out) {
     static constexpr Rule rules[] = {
         {ResultRemove,"sd"},
@@ -173,6 +185,9 @@ inline bool Translate(View raw, ImFont* face, Line& out) {
         {ResultSegmentSetNarrow,"u"},
         {ResultGuestName,"ss"}, {ResultLaterName,"ss"}, {ResultRenamed,"ss"},
         {ResultMoveGap,"puffus"},
+        {ResultLinkedPad,"s"}, {ResultUnlinkedPad,"s"},
+        {ResultRolledMore,"sdds"}, {ResultRolledNone,"sdds"},
+        {ResultWidthLimit,"u"}, {ResultWidthBelow,"u"},
         {ResultOne,"a"}, {ResultMany,"ad"},
         {ResultPoints,"s"},
         {ResultCollision,"usu"},
@@ -273,9 +288,6 @@ inline bool Translate(View raw, ImFont* face, Line& out) {
         {ResultDelete,"sd"},
         {ResultPreset,"s"},
         {ResultSetting,"s"},
-        {ResultGame,"s"},
-        {ResultController,"ss"},
-        {ResultShortcut,"ss"},
         {ResultManual,"s"},
         {ResultReset,"s"},
         {ResultDetached,"s"},
@@ -309,6 +321,13 @@ inline bool Translate(View raw, ImFont* face, Line& out) {
         out = Compose(face,[&](Sentence& tr) {
             if (!tr.index) return std::string(raw);
             std::string labels[6];
+            const View pattern(rule.msg.text[0]);
+            if (pattern == ResultSet.text[0] || pattern == ResultOffset.text[0] ||
+                pattern == ResultToGround.text[0] || pattern == ResultNoGround.text[0] ||
+                pattern == ResultDelete.text[0]) {
+                labels[0] = Selection(tr,args[0]);
+                args[0] = labels[0];
+            }
             for (size_t i = 0; i < rule.fields.size(); ++i) {
                 if (rule.fields[i] != 'a') continue;
                 const auto* label = Action(args[i]);

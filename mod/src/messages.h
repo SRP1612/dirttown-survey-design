@@ -2275,6 +2275,269 @@ inline constexpr Message ResultRenamed{{"{0} is now \042{1}\042", "{0} \345\267\
 inline constexpr Message ResultGuestName{{"{0} is now \042{1}\042 (this session: a guest's names are not saved)", "{0} \345\267\262\346\224\271\345\220\215\344\270\272\342\200\234{1}\342\200\235\357\274\210\344\273\205\346\234\254\346\254\241\346\234\211\346\225\210\357\274\214\345\256\242\346\234\272\345\220\215\347\247\260\344\270\215\344\274\232\344\277\235\345\255\230\357\274\211"}};
 inline constexpr Message ResultLaterName{{"{0} is now \042{1}\042 (saved once the site is known)", "{0} \345\267\262\346\224\271\345\220\215\344\270\272\342\200\234{1}\342\200\235\357\274\210\350\257\206\345\210\253\345\267\245\345\234\260\345\220\216\344\277\235\345\255\230\357\274\211"}};
 inline constexpr Message ResultMoveGap{{"{0} moved {1} to E {2}  N {3} (kept {4} from a {5} stick: the game's minimum gap)", "{0} \345\267\262\347\247\273\345\212\250 {1}\357\274\214\346\226\260\344\275\215\347\275\256 E {2}  N {3}\357\274\210\344\270\216 {5} \346\241\251\347\202\271\344\277\235\346\214\201\346\270\270\346\210\217\350\246\201\346\261\202\347\232\204\346\234\200\345\260\217\351\227\264\350\267\235 {4}\357\274\211"}};
+inline constexpr Message HistoryStepUnlockElement{{"Unlock element", "\350\247\243\351\224\201\345\205\203\347\264\240"}};
+inline constexpr Message HistoryStepLockElement{{"Lock element", "\351\224\201\345\256\232\345\205\203\347\264\240"}};
+inline constexpr Message HistoryStepElementLock{{"Element lock", "\345\205\203\347\264\240\351\224\201\345\256\232"}};
+inline constexpr Message HistoryStepRenameElement{{"Rename element", "\351\207\215\345\221\275\345\220\215\345\205\203\347\264\240"}};
+inline constexpr Message HistoryStepChangeElementColour{{"Change element colour", "\346\233\264\346\224\271\345\205\203\347\264\240\351\242\234\350\211\262"}};
+inline constexpr Message HistoryStepContinueRoad{{"Continue road", "\347\273\255\346\216\245\351\201\223\350\267\257"}};
+inline constexpr Message HistoryStepPadOutline{{"Pad outline", "\345\234\272\345\235\252\350\276\271\347\225\214"}};
+inline constexpr Message HistoryStepMovePoint{{"Move point", "\347\247\273\345\212\250\347\202\271"}};
+inline constexpr Message HistoryStepMovePoints{{"Move points", "\347\247\273\345\212\250\345\244\232\344\270\252\347\202\271"}};
+inline constexpr Message HistoryStepMoveAllElements{{"Move all elements", "\347\247\273\345\212\250\345\205\250\351\203\250\345\205\203\347\264\240"}};
+inline constexpr Message HistoryStepClearElement{{"Clear element", "\346\270\205\351\231\244\345\205\203\347\264\240"}};
+inline constexpr Message HistoryStepClearProject{{"Clear project", "\346\270\205\347\251\272\351\241\271\347\233\256"}};
+inline constexpr Message HistoryStepInsertPoint{{"Insert point", "\346\217\222\345\205\245\347\202\271"}};
+inline constexpr Message HistoryStepAddPoint{{"Add point", "\346\267\273\345\212\240\347\202\271"}};
+inline constexpr Message HistoryStepDrawRoad{{"Draw road", "\347\273\230\345\210\266\351\201\223\350\267\257"}};
+inline constexpr Message HistoryStepDrawPad{{"Draw pad", "\347\273\230\345\210\266\345\234\272\345\235\252"}};
+inline constexpr Message HistoryStepDeletePoint{{"Delete point", "\345\210\240\351\231\244\347\202\271"}};
+inline constexpr Message HistoryStepDeletePoints{{"Delete points", "\345\210\240\351\231\244\345\244\232\344\270\252\347\202\271"}};
+inline constexpr Message HistoryStepToRoadSurface{{"To road surface", "\345\220\270\351\231\204\345\210\260\350\267\257\351\235\242"}};
+inline constexpr Message HistoryStepSetHeight{{"Set height", "\350\256\276\347\275\256\346\240\207\351\253\230"}};
+inline constexpr Message HistoryStepOffsetHeights{{"Offset heights", "\345\201\217\347\247\273\346\240\207\351\253\230"}};
+inline constexpr Message HistoryStepLevelPoints{{"Level points", "\350\260\203\345\271\263\345\220\204\347\202\271"}};
+inline constexpr Message HistoryStepSetToGround{{"Set to ground", "\350\256\276\347\275\256\344\270\272\345\234\260\351\235\242\346\240\207\351\253\230"}};
+inline constexpr Message HistoryStepGradeRoad{{"Grade road", "\351\201\223\350\267\257\350\260\203\345\235\241"}};
+inline constexpr Message HistoryStepApplyRamp{{"Apply ramp", "\345\272\224\347\224\250\345\235\241\351\201\223"}};
+inline constexpr Message HistoryStepBendRadius{{"Bend radius", "\345\274\257\351\201\223\345\215\212\345\276\204"}};
+inline constexpr Message HistoryStepRoadBank{{"Road bank", "\345\274\257\351\201\223\350\266\205\351\253\230"}};
+inline constexpr Message HistoryStepAutomaticGrade{{"Automatic grade", "\350\207\252\345\212\250\350\260\203\345\235\241"}};
+inline constexpr Message HistoryStepGradeTransition{{"Grade transition", "\345\217\230\345\235\241\350\277\207\346\270\241"}};
+inline constexpr Message HistoryStepVerticalRadius{{"Vertical radius", "\347\253\226\346\233\262\347\272\277\345\215\212\345\276\204"}};
+inline constexpr Message HistoryStepToggleRoadLoop{{"Toggle road loop", "\345\210\207\346\215\242\351\201\223\350\267\257\351\227\255\345\220\210\347\212\266\346\200\201"}};
+inline constexpr Message HistoryStepSwapLoopPoints{{"Swap loop points", "\344\272\222\346\215\242\351\227\255\345\220\210\351\201\223\350\267\257\344\270\212\347\232\204\347\202\271"}};
+inline constexpr Message HistoryStepCurvePoints{{"Curve points", "\346\233\262\347\272\277\347\202\271"}};
+inline constexpr Message HistoryStepBakeRoadToPad{{"Bake road to pad", "\345\260\206\351\201\223\350\267\257\347\203\230\347\204\231\344\270\272\345\234\272\345\235\252"}};
+inline constexpr Message HistoryStepBreakRoadLink{{"Break road link", "\346\226\255\345\274\200\351\201\223\350\267\257\350\277\236\346\216\245"}};
+inline constexpr Message HistoryStepConnectPoints{{"Connect points", "\350\277\236\346\216\245\347\202\271"}};
+inline constexpr Message HistoryStepUnlinkPoint{{"Unlink point", "\346\226\255\345\274\200\347\202\271\347\232\204\350\277\236\346\216\245"}};
+inline constexpr Message HistoryStepSegmentWidth{{"Segment width", "\350\267\257\346\256\265\345\256\275\345\272\246"}};
+inline constexpr Message HistoryStepRoadWidth{{"Road width", "\351\201\223\350\267\257\345\256\275\345\272\246"}};
+inline constexpr Message HistoryStepJoinRoads{{"Join roads", "\350\277\236\346\216\245\351\201\223\350\267\257"}};
+inline constexpr Message HistoryStepDetachFork{{"Detach fork", "\346\226\255\345\274\200\345\210\206\345\217\211"}};
+inline constexpr Message HistoryStepJoinPad{{"Join pad", "\350\277\236\346\216\245\345\234\272\345\235\252"}};
+inline constexpr Message HistoryStepDetachPad{{"Detach pad", "\346\226\255\345\274\200\345\234\272\345\235\252"}};
+inline constexpr Message HistoryStepPadTransitionLength{{"Pad transition length", "\345\234\272\345\235\252\350\277\207\346\270\241\351\225\277\345\272\246"}};
+inline constexpr Message HistoryStepImportDesign{{"Import design", "\345\257\274\345\205\245\350\256\276\350\256\241"}};
+inline constexpr Message HistoryStepEditProject{{"Edit project", "\347\274\226\350\276\221\351\241\271\347\233\256"}};
+inline constexpr Message HistoryStepMoveAll{{"Move All", "\346\225\264\344\275\223\347\247\273\345\212\250"}};
+inline constexpr Message HistoryStepClearAll{{"Clear All", "\345\205\250\351\203\250\346\270\205\351\231\244"}};
+inline constexpr Message HistoryStepBakeBank{{"Bake bank", "\347\203\230\347\204\231\345\274\257\351\201\223\350\266\205\351\253\230"}};
+inline constexpr Message HistoryStepRecoverSplit{{"Recover split", "\346\201\242\345\244\215\346\213\206\345\210\206"}};
+inline constexpr Message HistoryStepSplitRoad{{"Split road", "\346\213\206\345\210\206\351\201\223\350\267\257"}};
+inline constexpr Message HistoryStepStartSameColourBranch{{"Start same-colour branch", "\346\226\260\345\273\272\345\220\214\350\211\262\345\210\206\346\224\257"}};
+inline constexpr Message HistoryStepWholeRoadWidth{{"Whole road width", "\346\225\264\346\235\241\351\201\223\350\267\257\345\256\275\345\272\246"}};
+inline constexpr Message HistoryStepRoadwayWidth{{"Roadway width", "\350\267\257\351\235\242\345\256\275\345\272\246"}};
+inline constexpr Message HistoryStepGradeSelection{{"Grade selection", "\346\211\200\351\200\211\347\202\271\350\260\203\345\235\241"}};
+inline constexpr Message HistoryStepSwapLoopSticks{{"Swap loop sticks", "\344\272\222\346\215\242\351\227\255\345\220\210\351\201\223\350\267\257\346\241\251\347\202\271"}};
+inline constexpr Message HistoryStepOpenLoop{{"Open loop", "\346\211\223\345\274\200\351\227\255\345\220\210\351\201\223\350\267\257"}};
+inline constexpr Message HistoryStepTidyLoop{{"Tidy loop", "\346\225\264\347\220\206\351\227\255\345\220\210\351\201\223\350\267\257"}};
+inline constexpr Message HistoryStepCloseLoop{{"Close loop", "\351\227\255\345\220\210\351\201\223\350\267\257"}};
+inline constexpr Message HistoryStepEnableManualRoadPathing{{"Enable manual road pathing", "\345\220\257\347\224\250\346\211\213\345\212\250\351\201\223\350\267\257\350\267\257\345\276\204"}};
+inline constexpr Message HistoryStepResetToGameAutoPathing{{"Reset to game auto-pathing", "\346\201\242\345\244\215\346\270\270\346\210\217\350\207\252\345\212\250\350\277\236\347\272\277"}};
+inline constexpr Message HistoryStepConnectRoadSticks{{"Connect road sticks", "\350\277\236\346\216\245\351\201\223\350\267\257\346\241\251\347\202\271"}};
+inline constexpr Message HistoryStepReEnableStickAutoSnap{{"Re-enable stick auto-snap", "\351\207\215\346\226\260\345\220\257\347\224\250\346\241\251\347\202\271\350\207\252\345\212\250\345\220\270\351\231\204"}};
+inline constexpr Message HistoryStepDisableStickAutoSnap{{"Disable stick auto-snap", "\347\246\201\347\224\250\346\241\251\347\202\271\350\207\252\345\212\250\345\220\270\351\231\204"}};
+inline constexpr Message HistoryStepCapRoadEndpoint{{"Cap road endpoint", "\345\260\201\351\227\255\351\201\223\350\267\257\347\253\257\347\202\271"}};
+inline constexpr Message HistoryStepUncapRoadEndpoint{{"Uncap road endpoint", "\350\247\243\351\231\244\351\201\223\350\267\257\347\253\257\347\202\271\345\260\201\351\227\255"}};
+inline constexpr Message HistoryStepDetachTJunction{{"Detach T-junction", "\346\226\255\345\274\200 T \345\275\242\344\272\244\345\217\211\345\217\243"}};
+inline constexpr Message HistoryStepCurveRadius{{"Curve radius", "\346\233\262\347\272\277\345\215\212\345\276\204"}};
+inline constexpr Message HistoryStepAutomaticBank{{"Automatic bank", "\350\207\252\345\212\250\350\266\205\351\253\230"}};
+inline constexpr Message HistoryStepBank{{"Bank", "\345\274\257\351\201\223\350\266\205\351\253\230"}};
+inline constexpr Message HistoryStepAutomaticGradeBreak{{"Automatic grade break", "\350\207\252\345\212\250\345\217\230\345\235\241\347\202\271"}};
+inline constexpr Message HistoryStepGradeBreak{{"Grade break", "\345\217\230\345\235\241\347\202\271"}};
+inline constexpr Message HistoryNewRoad{{"New {0} road ({1})", "\346\226\260\345\273\272 {0} \351\201\223\350\267\257\357\274\210{1}\357\274\211"}};
+inline constexpr Message HistoryNewPad{{"New {0} pad ({1})", "\346\226\260\345\273\272 {0} \345\234\272\345\235\252\357\274\210{1}\357\274\211"}};
+inline constexpr Message HistoryExtendRoad{{"Extend {0} road ({1})", "\345\273\266\344\274\270 {0} \351\201\223\350\267\257\357\274\210{1}\357\274\211"}};
+inline constexpr Message HistoryExtendPad{{"Extend {0} pad ({1})", "\346\211\251\345\261\225 {0} \345\234\272\345\235\252\357\274\210{1}\357\274\211"}};
+inline constexpr Message HistoryLevel{{"Level {0}", "\350\260\203\345\271\263 {0}"}};
+inline constexpr Message HistoryRaise{{"Raise {0}", "\346\212\254\351\253\230 {0}"}};
+inline constexpr Message HistoryLower{{"Lower {0}", "\351\231\215\344\275\216 {0}"}};
+inline constexpr Message HistoryGround{{"To ground {0}", "\345\260\206 {0} \345\220\270\351\231\204\345\210\260\345\234\260\351\235\242"}};
+inline constexpr Message HistoryDelete{{"Delete {0}", "\345\210\240\351\231\244 {0}"}};
+inline constexpr Message HistoryElevation{{"Height {0}", "\350\256\276\347\275\256 {0} \347\232\204\346\240\207\351\253\230"}};
+inline constexpr Message HistoryClearGroup{{"Clear {0}", "\346\270\205\351\231\244 {0}"}};
+inline constexpr Message HistoryRampName{{"Ramp {0}", "\345\235\241\351\201\223 {0}"}};
+inline constexpr Message HistorySelected{{"{0} sticks ({1})", "{0} \344\270\252\346\241\251\347\202\271\357\274\210{1}\357\274\211"}};
+inline constexpr Message HistorySelectedPoints{{"{0} points ({1})", "{0} \344\270\252\347\202\271\357\274\210{1}\357\274\211"}};
+inline constexpr Message HistoryGroupTotal{{"{0} colours", "{0} \347\247\215\351\242\234\350\211\262"}};
+inline constexpr Message HistoryMoveDelta{{"{0} by dE {1} dN {2} ({3})", "{0}\357\274\214\345\201\217\347\247\273 dE {1}\357\274\214dN {2}\357\274\210{3}\357\274\211"}};
+inline constexpr Message HistoryMissing{{"Cannot {0}. Original stake missing. Skipped {1}.", "\346\227\240\346\263\225{0}\343\200\202\345\216\237\346\241\251\347\202\271\345\267\262\344\270\242\345\244\261\357\274\214\345\267\262\350\267\263\350\277\207{1}\343\200\202"}};
+inline constexpr Message HistoryThis{{"this step", "\346\255\244\346\255\245\351\252\244"}};
+inline constexpr Message HistoryPartial{{"{0}: {1} back, {2} refused (too close to a stick): {3}. Move that stick away, then {4} again", "{0}\357\274\232\345\267\262\346\201\242\345\244\215 {1} \344\270\252\357\274\214\345\217\246\346\234\211 {2} \344\270\252\345\233\240\350\267\235\346\241\251\347\202\271\345\244\252\350\277\221\350\200\214\345\244\261\350\264\245\357\274\232{3}\343\200\202\350\257\267\347\247\273\345\274\200\350\257\245\346\241\251\347\202\271\357\274\214\345\206\215\346\254\241{4}\343\200\202"}};
+inline constexpr Message HistoryMore{{" and more (see the log)", "\347\255\211\357\274\210\350\247\201\346\227\245\345\277\227\357\274\211"}};
+inline constexpr Message HistoryRefused{{"{0} refused: {1} is locked (right-click its name in the map's legend to unlock)", "\346\227\240\346\263\225{0}\343\200\202{1} \345\267\262\351\224\201\345\256\232\357\274\210\345\234\250\345\234\260\345\233\276\345\233\276\344\276\213\344\270\255\345\217\263\351\224\256\345\215\225\345\207\273\345\205\266\345\220\215\347\247\260\345\215\263\345\217\257\350\247\243\351\224\201\357\274\211"}};
+inline constexpr Message UiRejectDetachTheForkBeforeDeletingA{{"Detach the fork before deleting a linked point", "\345\210\240\351\231\244\345\205\263\350\201\224\347\202\271\345\211\215\350\257\267\345\205\210\346\226\255\345\274\200\345\210\206\345\217\211"}};
+inline constexpr Message UiRejectLinkedPointsNeedTheSamePosition{{"Linked points need the same position and height", "\345\205\263\350\201\224\347\202\271\345\277\205\351\241\273\345\205\267\346\234\211\347\233\270\345\220\214\347\232\204\344\275\215\347\275\256\345\222\214\346\240\207\351\253\230"}};
+inline constexpr Message UiRejectSelectRoadPointsFirst{{"Select road points first", "\350\257\267\345\205\210\351\200\211\346\213\251\351\201\223\350\267\257\347\202\271"}};
+inline constexpr Message UiRejectChooseRoadPoints{{"Choose road points", "\350\257\267\351\200\211\346\213\251\351\201\223\350\267\257\347\202\271"}};
+inline constexpr Message UiRejectRoadSelectionChanged{{"Road selection changed", "\346\211\200\351\200\211\351\201\223\350\267\257\345\267\262\345\217\230\345\214\226"}};
+inline constexpr Message UiRejectSelectTwoAdjacentRoadPoints{{"Select two adjacent road points", "\350\257\267\351\200\211\346\213\251\344\270\244\344\270\252\347\233\270\351\202\273\351\201\223\350\267\257\347\202\271"}};
+inline constexpr Message UiRejectEnterARoadWidthOfAt{{"Enter a road width of at least 0.01 m", "\351\201\223\350\267\257\345\256\275\345\272\246\350\207\263\345\260\221\344\270\272 0.01 m"}};
+inline constexpr Message UiRejectSelectAPointOnAClosed{{"Select a point on a closed road to swap", "\350\257\267\351\200\211\346\213\251\351\227\255\345\220\210\351\201\223\350\267\257\344\270\212\347\232\204\344\270\200\344\270\252\347\202\271\350\277\233\350\241\214\344\272\222\346\215\242"}};
+inline constexpr Message UiRejectALoopNeedsAtLeastThree{{"A loop needs at least three points", "\351\227\255\345\220\210\351\201\223\350\267\257\350\207\263\345\260\221\351\234\200\350\246\201\344\270\211\344\270\252\347\202\271"}};
+inline constexpr Message UiRejectOpenTheLoopBeforeConnectingRoads{{"Open the loop before connecting roads", "\350\277\236\346\216\245\351\201\223\350\267\257\345\211\215\350\257\267\345\205\210\346\211\223\345\274\200\351\227\255\345\220\210\351\201\223\350\267\257"}};
+inline constexpr Message UiRejectChooseBothEndsOfAnOpen{{"Choose both ends of an open road to close a loop", "\350\257\267\351\200\211\346\213\251\345\220\214\344\270\200\346\235\241\351\235\236\351\227\255\345\220\210\351\201\223\350\267\257\347\232\204\344\270\244\344\270\252\347\253\257\347\202\271\350\277\233\350\241\214\351\227\255\345\220\210"}};
+inline constexpr Message UiRejectEnableRoadCurvesBeforeCreatingA{{"Enable road curves before creating a fork", "\345\210\233\345\273\272\345\210\206\345\217\211\345\211\215\350\257\267\345\205\210\345\220\257\347\224\250\351\201\223\350\267\257\346\233\262\347\272\277"}};
+inline constexpr Message UiRejectChooseABranchEndAndA{{"Choose a branch end and a through-road point", "\350\257\267\351\200\211\346\213\251\346\224\257\350\267\257\347\253\257\347\202\271\345\222\214\344\270\273\350\267\257\344\270\212\347\232\204\344\270\200\344\270\252\347\202\271"}};
+inline constexpr Message UiRejectChooseTheJunctionToDetachIn{{"Choose the junction to detach in Properties", "\350\257\267\345\234\250\345\261\236\346\200\247\344\270\255\351\200\211\346\213\251\350\246\201\346\226\255\345\274\200\347\232\204\344\272\244\345\217\211\345\217\243"}};
+inline constexpr Message UiRejectPointAlreadySeparateUseConnectTo{{"Point already separate. Use Connect to join it", "\350\257\245\347\202\271\345\267\262\345\210\206\347\246\273\343\200\202\350\257\267\344\275\277\347\224\250\350\277\236\346\216\245\345\212\237\350\203\275\351\207\215\346\226\260\350\277\236\346\216\245"}};
+inline constexpr Message UiRejectChooseARoadLegToSplit{{"Choose a road leg to split", "\350\257\267\351\200\211\346\213\251\350\246\201\346\213\206\345\210\206\347\232\204\350\267\257\346\256\265"}};
+inline constexpr Message UiRejectElementSelectionChanged{{"Element selection changed", "\346\211\200\351\200\211\345\205\203\347\264\240\345\267\262\345\217\230\345\214\226"}};
+inline constexpr Message UiRejectSelectARoadWithRingsAnd{{"Select a road with rings and enable road curves", "\350\257\267\351\200\211\346\213\251\345\270\246\345\234\206\347\216\257\347\232\204\351\201\223\350\267\257\345\271\266\345\220\257\347\224\250\351\201\223\350\267\257\346\233\262\347\272\277"}};
+inline constexpr Message UiRejectALoopNeedsAtLeastThreeMore{{"A loop needs at least three distinct rings", "\351\227\255\345\220\210\351\201\223\350\267\257\350\207\263\345\260\221\351\234\200\350\246\201\344\270\211\344\270\252\344\270\215\345\220\214\347\232\204\345\234\206\347\216\257"}};
+inline constexpr Message UiRejectNoFreeSDSlot{{"No free S&D slot", "\346\262\241\346\234\211\347\251\272\351\227\262\347\232\204 S&D \346\247\275\344\275\215"}};
+inline constexpr Message UiRejectSelectTwoRampEndsOnOne{{"Select two ramp ends on one road", "\350\257\267\351\200\211\346\213\251\345\220\214\344\270\200\346\235\241\351\201\223\350\267\257\344\270\212\347\232\204\344\270\244\344\270\252\345\235\241\351\201\223\347\253\257\347\202\271"}};
+inline constexpr Message UiRejectSelectARoadForTheRamp{{"Select a road for the ramp", "\350\257\267\351\200\211\346\213\251\347\224\250\344\272\216\345\235\241\351\201\223\347\232\204\351\201\223\350\267\257"}};
+inline constexpr Message UiRejectUnlockThisRoadBeforeApplyingA{{"Unlock this road before applying a ramp", "\345\272\224\347\224\250\345\235\241\351\201\223\345\211\215\350\257\267\345\205\210\350\247\243\351\224\201\350\277\231\346\235\241\351\201\223\350\267\257"}};
+inline constexpr Message UiRejectForkSelectionChanged{{"Fork selection changed", "\346\211\200\351\200\211\345\210\206\345\217\211\345\267\262\345\217\230\345\214\226"}};
+inline constexpr Message UiRejectSelectOneLinkedPoint{{"Select one linked point", "\350\257\267\351\200\211\346\213\251\344\270\200\344\270\252\345\205\263\350\201\224\347\202\271"}};
+inline constexpr Message UiRejectThisPointHasNoFork{{"This point has no fork", "\350\257\245\347\202\271\346\262\241\346\234\211\345\210\206\345\217\211"}};
+inline constexpr Message UiRejectSelectTheMainPointAndBranch{{"Select the main point and branch endpoint", "\350\257\267\351\200\211\346\213\251\344\270\273\350\267\257\347\202\271\345\222\214\346\224\257\350\267\257\347\253\257\347\202\271"}};
+inline constexpr Message UiRejectTurnOnRoadCurvesInRoads{{"Turn on Road curves in Roads & Curves", "\350\257\267\345\234\250\351\201\223\350\267\257\344\270\216\346\233\262\347\272\277\344\270\255\345\220\257\347\224\250\351\201\223\350\267\257\346\233\262\347\272\277"}};
+inline constexpr Message UiRejectRoadSegmentChangedSnapTheBranch{{"Road segment changed. Snap the branch end again", "\350\267\257\346\256\265\345\267\262\345\217\230\345\214\226\343\200\202\350\257\267\351\207\215\346\226\260\345\220\270\351\231\204\346\224\257\350\267\257\347\253\257\347\202\271"}};
+inline constexpr Message UiRejectPadTransitionSelectionChanged{{"Pad transition selection changed", "\346\211\200\351\200\211\345\234\272\345\235\252\350\277\207\346\270\241\345\267\262\345\217\230\345\214\226"}};
+inline constexpr Message UiRejectThisRoadAlreadyJoinsThePad{{"This road already joins the pad", "\350\277\231\346\235\241\351\201\223\350\267\257\345\267\262\344\270\216\345\234\272\345\235\252\350\277\236\346\216\245"}};
+inline constexpr Message UiRejectThisPadTransitionHasChanged{{"This pad transition has changed", "\346\255\244\345\234\272\345\235\252\350\277\207\346\270\241\345\267\262\345\217\230\345\214\226"}};
+inline constexpr Message UiRejectChooseADisplayColourForThis{{"Choose a display colour for this element", "\350\257\267\344\270\272\346\255\244\345\205\203\347\264\240\351\200\211\346\213\251\346\230\276\347\244\272\351\242\234\350\211\262"}};
+inline constexpr Message UiRejectPreviewTheRoadContinuationAgain{{"Preview the road continuation again", "\350\257\267\351\207\215\346\226\260\351\242\204\350\247\210\351\201\223\350\267\257\347\273\255\346\216\245"}};
+inline constexpr Message UiRejectRoadGeometryChangedPreviewTheJoin{{"Road geometry changed. Preview the join again", "\351\201\223\350\267\257\345\207\240\344\275\225\345\275\242\347\212\266\345\267\262\345\217\230\345\214\226\343\200\202\350\257\267\351\207\215\346\226\260\351\242\204\350\247\210\350\277\236\346\216\245"}};
+inline constexpr Message UiRejectPlaceTheNextPointAtLeast{{"Place the next point at least 0.5 m from the start", "\344\270\213\344\270\200\347\202\271\350\267\235\350\265\267\347\202\271\350\207\263\345\260\221 0.5 m"}};
+inline constexpr Message UiRejectChooseTheRoadAgain{{"Choose the road again", "\350\257\267\351\207\215\346\226\260\351\200\211\346\213\251\351\201\223\350\267\257"}};
+inline constexpr Message UiRejectSelectAnOrdinaryPad{{"Select an ordinary pad", "\350\257\267\351\200\211\346\213\251\346\231\256\351\200\232\345\234\272\345\235\252"}};
+inline constexpr Message UiRejectUnlockThisPadFirst{{"Unlock this pad first", "\350\257\267\345\205\210\350\247\243\351\224\201\346\255\244\345\234\272\345\235\252"}};
+inline constexpr Message UiRejectSelectARoadToBake{{"Select a road to bake", "\350\257\267\351\200\211\346\213\251\350\246\201\347\203\230\347\204\231\347\232\204\351\201\223\350\267\257"}};
+inline constexpr Message UiRejectChooseAnSDElementFirst{{"Choose an S&D element first", "\350\257\267\345\205\210\351\200\211\346\213\251 S&D \345\205\203\347\264\240"}};
+inline constexpr Message UiRejectElementAlreadyInUse{{"Element already in use", "\350\257\245\345\205\203\347\264\240\345\267\262\345\234\250\344\275\277\347\224\250\344\270\255"}};
+inline constexpr Message UiRejectChooseAFeatureFirst{{"Choose a feature first", "\350\257\267\345\205\210\351\200\211\346\213\251\345\205\203\347\264\240"}};
+inline constexpr Message UiRejectThisToolIsUnavailableInThe{{"This tool is unavailable in the S&D preview", "S&D \351\242\204\350\247\210\344\270\255\346\227\240\346\263\225\344\275\277\347\224\250\346\255\244\345\267\245\345\205\267"}};
+inline constexpr Message UiRejectSelectionChanged{{"Selection changed", "\351\200\211\346\213\251\345\267\262\345\217\230\345\214\226"}};
+inline constexpr Message UiRejectMissingGroundElevation{{"Missing ground elevation", "\347\274\272\345\260\221\345\234\260\351\235\242\346\240\207\351\253\230"}};
+inline constexpr Message UiRejectInvalidRadius{{"Invalid radius", "\345\215\212\345\276\204\346\227\240\346\225\210"}};
+inline constexpr Message UiRejectNoChange{{"No change.", "\346\262\241\346\234\211\346\224\271\345\212\250\343\200\202"}};
+inline constexpr Message UiRejectEnterABankAngleFrom0{{"Enter a bank angle from 0 to 45 degrees", "\350\257\267\350\276\223\345\205\245 0 \345\210\260 45 \345\272\246\344\271\213\351\227\264\347\232\204\350\266\205\351\253\230\350\247\222\345\272\246"}};
+inline constexpr Message UiRejectInvalidGradeTransition{{"Invalid grade transition", "\345\217\230\345\235\241\350\277\207\346\270\241\346\227\240\346\225\210"}};
+inline constexpr Message UiRejectPointOutsideTheSite{{"Point outside the site", "\347\202\271\350\266\205\345\207\272\345\267\245\345\234\260\350\214\203\345\233\264"}};
+inline constexpr Message UiRejectTransitionsOverlapShortenATransitionOr{{"Transitions overlap. Shorten a transition or lengthen the road", "\350\277\207\346\270\241\346\256\265\351\207\215\345\217\240\343\200\202\350\257\267\347\274\251\347\237\255\350\277\207\346\270\241\346\256\265\346\210\226\345\273\266\351\225\277\351\201\223\350\267\257"}};
+inline constexpr Message UiRejectNoMoreHistory{{"No more history", "\346\262\241\346\234\211\346\233\264\345\244\232\345\216\206\345\217\262\350\256\260\345\275\225"}};
+inline constexpr Message UiRejectUnlockTheAffectedElementFirst{{"Unlock the affected element first", "\350\257\267\345\205\210\350\247\243\351\224\201\347\233\270\345\205\263\345\205\203\347\264\240"}};
+inline constexpr Message UiRejectAddStick{{"Add stick", "\346\267\273\345\212\240\346\241\251\347\202\271"}};
+inline constexpr Message UiRejectConnectSticks{{"Connect sticks", "\350\277\236\346\216\245\346\241\251\347\202\271"}};
+inline constexpr Message UiRejectHeightEdit{{"Height edit", "\347\274\226\350\276\221\346\240\207\351\253\230"}};
+inline constexpr Message UiRejectRoadPathing{{"Road pathing", "\351\201\223\350\267\257\350\267\257\345\276\204"}};
+inline constexpr Message UiRejectStartBranch{{"Start branch", "\346\226\260\345\273\272\345\210\206\346\224\257"}};
+inline constexpr Message UiRejectStickEdit{{"Stick edit", "\347\274\226\350\276\221\346\241\251\347\202\271"}};
+inline constexpr Message UiRejectToggleAutoSnap{{"Toggle auto-snap", "\345\210\207\346\215\242\350\207\252\345\212\250\345\220\270\351\231\204"}};
+inline constexpr Message UiRejectTypeHeight{{"Type height", "\350\276\223\345\205\245\346\240\207\351\253\230"}};
+inline constexpr Message UiRejectSplit{{"Split", "\346\213\206\345\210\206"}};
+inline constexpr Message UiRejectNewRoad{{"New road", "\346\226\260\345\273\272\351\201\223\350\267\257"}};
+inline constexpr Message UiRejectNewPad{{"New pad", "\346\226\260\345\273\272\345\234\272\345\235\252"}};
+inline constexpr Message UiRejectBakeRefusedSeeTheMapBanner{{"Bake refused. See the map banner.", "\347\203\230\347\204\231\350\242\253\346\213\222\347\273\235\343\200\202\350\257\267\346\237\245\347\234\213\345\234\260\345\233\276\346\250\252\345\271\205\343\200\202"}};
+inline constexpr Message HistoryAt{{"{0} at E {1} N {2}", "{0} \344\275\215\344\272\216 E {1} N {2}"}};
+inline constexpr Message HistoryNear{{"{0} at E {1} N {2}, {3} from a {4} stick", "{0} \344\275\215\344\272\216 E {1} N {2}\357\274\214\350\267\235 {4} \346\241\251\347\202\271 {3}"}};
+inline constexpr Message HistoryUnknownId{{"{0} stopped. The game accepted a {1} stick with an unknown ID. Please check that colour. Undo cannot track this stick.", "{0}\345\267\262\345\201\234\346\255\242\343\200\202\346\270\270\346\210\217\346\216\245\345\217\227\344\272\206\344\270\200\344\270\252 ID \346\234\252\347\237\245\347\232\204 {1} \346\241\251\347\202\271\343\200\202\350\257\267\346\243\200\346\237\245\350\257\245\351\242\234\350\211\262\343\200\202\346\222\244\351\224\200\346\227\240\346\263\225\350\267\237\350\270\252\346\255\244\346\241\251\347\202\271\343\200\202"}};
+inline constexpr Message HistoryPlant{{"{0}: {1} sticks planted{2} (undo the whole {3}: {4})", "{0}\357\274\232\345\267\262\346\224\276\347\275\256 {1} \344\270\252\346\241\251\347\202\271{2}\357\274\210\346\214\211 {4} \346\222\244\351\224\200\346\225\264\347\211\207{3}\357\274\211"}};
+inline constexpr Message HistoryInserted{{"inserted", "\345\267\262\346\217\222\345\205\245"}};
+inline constexpr Message HistoryLeft{{"{0} left of {1}", "\345\234\250 {1} \345\267\246\344\276\247 {0}"}};
+inline constexpr Message HistoryRight{{"{0} right of {1}", "\345\234\250 {1} \345\217\263\344\276\247 {0}"}};
+inline constexpr Message HistoryPadArea{{"{0} pad, {1}", "{0}\345\234\272\345\235\252\357\274\214\351\235\242\347\247\257 {1}"}};
+inline constexpr Message BakeTight{{"a curve of R {0} is too tight for a {1} road (R {2} or more)", "\345\215\212\345\276\204 {0} \345\257\271\345\256\275 {1} \347\232\204\351\201\223\350\267\257\350\277\207\345\260\217\357\274\210\345\215\212\345\276\204\350\207\263\345\260\221\344\270\272 {2}\357\274\211"}};
+inline constexpr Message BakeHud{{"Bake {0}: {1}", "\347\203\230\347\204\231 {0}\357\274\232{1}"}};
+inline constexpr Message BakeShort{{"Bake {0} refused. See map banner.", "\346\227\240\346\263\225\347\203\230\347\204\231 {0}\343\200\202\350\257\267\346\237\245\347\234\213\345\234\260\345\233\276\346\250\252\345\271\205\343\200\202"}};
+inline constexpr Message BakeHinted{{"Bake {0} refused.{1} See map banner.", "\346\227\240\346\263\225\347\203\230\347\204\231 {0}\343\200\202{1} \350\257\267\346\237\245\347\234\213\345\234\260\345\233\276\346\250\252\345\271\205\343\200\202"}};
+inline constexpr Message BakeRefusal{{"Bake {0}: refused, {1}", "\346\227\240\346\263\225\347\203\230\347\204\231 {0}\357\274\232{1}"}};
+inline constexpr Message BakeAdvice{{". Bake the curves one by one, or give the legs more room", "\343\200\202\350\257\267\351\200\220\344\270\252\347\203\230\347\204\231\345\274\257\351\201\223\357\274\214\346\210\226\345\212\240\351\225\277\347\233\270\351\202\273\350\267\257\346\256\265"}};
+inline constexpr Message BakePlanting{{"Planting {0} stakes from {1} S&D elements. {2}", "\346\255\243\345\234\250\347\224\250 {1} \344\270\252 S&D \345\205\203\347\264\240\346\224\276\347\275\256 {0} \344\270\252\346\241\251\347\202\271\343\200\202{2}"}};
+inline constexpr Message BakeLog{{" More notes are in the log.", " \346\233\264\345\244\232\350\257\264\346\230\216\350\247\201\346\227\245\345\277\227\343\200\202"}};
+inline constexpr Message HistoryRoadSize{{"{0} points, {1}", "{0} \344\270\252\347\202\271\357\274\214\351\225\277 {1}"}};
+inline constexpr Message HistoryRoadTotal{{"{0} points, {1} total", "{0} \344\270\252\347\202\271\357\274\214\346\200\273\351\225\277 {1}"}};
+inline constexpr Message HistoryFlat{{"level", "\346\260\264\345\271\263"}};
+inline constexpr Message HistorySlope{{"sloped", "\345\200\276\346\226\234"}};
+inline constexpr Message HistoryOffset{{"offset", "\345\201\217\347\247\273"}};
+inline constexpr Message HistoryPlantPlain{{"{0}: {1} sticks planted (undo the whole {2}: {3})", "{0}\357\274\232\345\267\262\346\224\276\347\275\256 {1} \344\270\252\346\241\251\347\202\271\357\274\210\346\214\211 {3} \346\222\244\351\224\200\346\225\264\344\270\252{2}\357\274\211"}};
+inline constexpr Message UiRejectNeedAnEmptyUnlockedColourAnd{{"Need an empty unlocked colour and live stick editing.", "\351\234\200\350\246\201\344\270\200\347\247\215\345\267\262\350\247\243\351\224\201\347\232\204\347\251\272\351\227\262\351\242\234\350\211\262\357\274\214\345\271\266\344\270\224\350\203\275\347\274\226\350\276\221\345\275\223\345\211\215\346\241\251\347\202\271\343\200\202"}};
+inline constexpr Message UiRejectCannotSplitARoadWithManual{{"Cannot split a road with Manual path; its links would not be preserved.", "\346\227\240\346\263\225\346\213\206\345\210\206\344\275\277\347\224\250\346\211\213\345\212\250\350\267\257\345\276\204\347\232\204\351\201\223\350\267\257\357\274\214\345\220\246\345\210\231\344\274\232\344\270\242\345\244\261\350\277\236\346\216\245\343\200\202"}};
+inline constexpr Message UiRejectDestinationHasSavedManualPathData{{"Destination has saved Manual path data. Choose another empty colour.", "\347\233\256\346\240\207\351\242\234\350\211\262\345\267\262\346\234\211\346\211\213\345\212\250\350\267\257\345\276\204\346\225\260\346\215\256\343\200\202\350\257\267\351\200\211\346\213\251\345\205\266\344\273\226\347\251\272\351\227\262\351\242\234\350\211\262\343\200\202"}};
+inline constexpr Message UiRejectDestinationHasSavedRoadWidthData{{"Destination has saved road width data. Choose another empty colour.", "\347\233\256\346\240\207\351\242\234\350\211\262\345\267\262\346\234\211\351\201\223\350\267\257\345\256\275\345\272\246\346\225\260\346\215\256\343\200\202\350\257\267\351\200\211\346\213\251\345\205\266\344\273\226\347\251\272\351\227\262\351\242\234\350\211\262\343\200\202"}};
+inline constexpr Message UiRejectSavedRoadWidthIsInvalidSplit{{"Saved road width is invalid; split would not preserve it.", "\345\267\262\344\277\235\345\255\230\347\232\204\351\201\223\350\267\257\345\256\275\345\272\246\346\227\240\346\225\210\357\274\214\346\213\206\345\210\206\345\220\216\346\227\240\346\263\225\344\277\235\347\225\231\343\200\202"}};
+inline constexpr Message UiRejectSavedRoadWidthHistoryDoesNot{{"Saved road width history does not match this road; split would not preserve it.", "\345\267\262\344\277\235\345\255\230\347\232\204\345\256\275\345\272\246\350\256\260\345\275\225\344\270\216\350\277\231\346\235\241\351\201\223\350\267\257\344\270\215\347\254\246\357\274\214\346\213\206\345\210\206\345\220\216\346\227\240\346\263\225\344\277\235\347\225\231\343\200\202"}};
+inline constexpr Message UiRejectSavedRoadWidthDefaultsDisagreeSplit{{"Saved road width defaults disagree; split would not preserve them.", "\345\267\262\344\277\235\345\255\230\347\232\204\351\273\230\350\256\244\351\201\223\350\267\257\345\256\275\345\272\246\344\270\215\344\270\200\350\207\264\357\274\214\346\213\206\345\210\206\345\220\216\346\227\240\346\263\225\344\277\235\347\225\231\343\200\202"}};
+inline constexpr Message UiRejectASavedRampUsesThisColour{{"A saved ramp uses this colour. Splitting could lose its marks.", "\345\267\262\344\277\235\345\255\230\347\232\204\345\235\241\351\201\223\344\275\277\347\224\250\346\255\244\351\242\234\350\211\262\343\200\202\346\213\206\345\210\206\345\217\257\350\203\275\345\257\274\350\207\264\346\240\207\350\256\260\344\270\242\345\244\261\343\200\202"}};
+inline constexpr Message UiRejectClearTheRampEndpointsFirst{{"Clear the ramp endpoints first.", "\350\257\267\345\205\210\346\270\205\351\231\244\345\235\241\351\201\223\347\253\257\347\202\271\343\200\202"}};
+inline constexpr Message UiRejectSticksAreNotOnTheSame{{"Sticks are not on the same chain.", "\346\241\251\347\202\271\344\270\215\345\234\250\345\220\214\344\270\200\346\235\241\350\267\257\345\276\204\344\270\212\343\200\202"}};
+inline constexpr Message UiRejectChainHasNoLegsToBreak{{"Chain has no legs to break.", "\350\267\257\345\276\204\346\262\241\346\234\211\345\217\257\346\226\255\345\274\200\347\232\204\350\267\257\346\256\265\343\200\202"}};
+inline constexpr Message UiRejectOpenedLoopAtClosingLeg{{"Opened loop at closing leg.", "\345\267\262\345\234\250\351\227\255\345\220\210\350\267\257\346\256\265\346\211\223\345\274\200\351\201\223\350\267\257\343\200\202"}};
+inline constexpr Message UiRejectSticksAreNotAdjacentOnThis{{"Sticks are not adjacent on this chain.", "\350\277\231\344\270\244\344\270\252\346\241\251\347\202\271\345\234\250\350\267\257\345\276\204\344\270\212\344\270\215\347\233\270\351\202\273\343\200\202"}};
+inline constexpr Message UiRejectOpenedLoopIntoAnOpenChain{{"Opened loop into an open chain.", "\345\267\262\345\260\206\351\227\255\345\220\210\351\201\223\350\267\257\346\211\223\345\274\200\344\270\272\351\235\236\351\227\255\345\220\210\350\267\257\345\276\204\343\200\202"}};
+inline constexpr Message UiRejectSplitIntoTwoChainsInThe{{"Split into two chains in the same colour.", "\345\267\262\345\234\250\345\220\214\344\270\200\351\242\234\350\211\262\345\206\205\346\213\206\345\210\206\346\210\220\344\270\244\346\235\241\350\267\257\345\276\204\343\200\202"}};
+inline constexpr Message UiRejectPickTwoDifferentSticksInThe{{"Pick two different sticks in the same colour.", "\350\257\267\351\200\211\346\213\251\345\220\214\344\270\200\351\242\234\350\211\262\347\232\204\344\270\244\344\270\252\344\270\215\345\220\214\346\241\251\347\202\271\343\200\202"}};
+inline constexpr Message UiRejectBothSticksMustBelongToThis{{"Both sticks must belong to this colour.", "\344\270\244\344\270\252\346\241\251\347\202\271\351\203\275\345\277\205\351\241\273\345\261\236\344\272\216\346\255\244\351\242\234\350\211\262\343\200\202"}};
+inline constexpr Message UiRejectChainIsAlreadyAClosedLoop{{"Chain is already a closed loop.", "\350\277\231\346\235\241\350\267\257\345\276\204\345\267\262\351\227\255\345\220\210\343\200\202"}};
+inline constexpr Message UiRejectClosedChainIntoALoop{{"Closed chain into a loop.", "\345\267\262\345\260\206\350\267\257\345\276\204\351\227\255\345\220\210\343\200\202"}};
+inline constexpr Message UiRejectSticksAreAlreadyOnTheSame{{"Sticks are already on the same chain.", "\350\277\231\344\270\244\344\270\252\346\241\251\347\202\271\345\267\262\345\234\250\345\220\214\344\270\200\346\235\241\350\267\257\345\276\204\344\270\212\343\200\202"}};
+inline constexpr Message UiRejectConnectedChains{{"Connected chains.", "\345\267\262\350\277\236\346\216\245\344\270\244\346\235\241\350\267\257\345\276\204\343\200\202"}};
+inline constexpr Message UiRejectAttachedTJunctionToTrunkStick{{"Attached T-junction to trunk stick.", "\345\267\262\345\260\206 T \345\275\242\344\272\244\345\217\211\345\217\243\350\277\236\346\216\245\345\210\260\344\270\273\350\267\257\346\241\251\347\202\271\343\200\202"}};
+inline constexpr Message UiRejectPickAnEndpointStickOrBreak{{"Pick an endpoint stick (or break a leg first) to connect.", "\350\257\267\351\200\211\346\213\251\347\253\257\347\202\271\346\241\251\350\277\233\350\241\214\350\277\236\346\216\245\357\274\214\346\210\226\345\205\210\346\226\255\345\274\200\344\270\200\344\270\252\350\267\257\346\256\265\343\200\202"}};
+inline constexpr Message UiRejectAMarkedStickIsNotOn{{"a marked stick is not on this road", "\346\240\207\350\256\260\347\232\204\346\241\251\347\202\271\344\270\215\345\234\250\350\277\231\346\235\241\351\201\223\350\267\257\344\270\212"}};
+inline constexpr Message UiRejectFromAndToAreTheSame{{"from and to are the same stick", "\350\265\267\347\202\271\345\222\214\347\273\210\347\202\271\346\230\257\345\220\214\344\270\200\344\270\252\346\241\251\347\202\271"}};
+inline constexpr Message UiRejectNoSticksBetweenFromAndTo{{"no sticks between from and to", "\350\265\267\347\202\271\344\270\216\347\273\210\347\202\271\344\271\213\351\227\264\346\262\241\346\234\211\346\241\251\347\202\271"}};
+inline constexpr Message UiRejectTheSticksAreOnTopOf{{"the sticks are on top of each other", "\346\241\251\347\202\271\351\207\215\345\220\210"}};
+inline constexpr Message UiRejectNoRoad{{"no road", "\346\262\241\346\234\211\351\201\223\350\267\257"}};
+inline constexpr Message UiRejectStraight{{"straight", "\347\233\264\347\272\277\346\256\265"}};
+inline constexpr Message UiRejectNoRoomForACurveHere{{"no room for a curve here", "\346\255\244\345\244\204\346\262\241\346\234\211\347\251\272\351\227\264\345\270\203\347\275\256\346\233\262\347\272\277"}};
+inline constexpr Message UiRejectSourceGridIsInvalid{{"source grid is invalid", "\346\272\220\347\275\221\346\240\274\346\227\240\346\225\210"}};
+inline constexpr Message UiRejectDestinationGridIsInvalid{{"destination grid is invalid", "\347\233\256\346\240\207\347\275\221\346\240\274\346\227\240\346\225\210"}};
+inline constexpr Message UiRejectCellSizeMismatch{{"cell size mismatch", "\347\275\221\346\240\274\351\227\264\350\267\235\344\270\215\347\254\246"}};
+inline constexpr Message UiRejectGridOffsetOutOfRange{{"grid offset out of range", "\347\275\221\346\240\274\345\201\217\347\247\273\350\266\205\345\207\272\350\214\203\345\233\264"}};
+inline constexpr Message UiRejectGridOriginsAreNotAlignedTo{{"grid origins are not aligned to the same lattice", "\347\275\221\346\240\274\345\216\237\347\202\271\346\234\252\346\214\211\347\233\270\345\220\214\351\227\264\350\267\235\345\257\271\351\275\220"}};
+inline constexpr Message UiRejectMergedGridExceedsMaximumSize{{"merged grid exceeds maximum size", "\345\220\210\345\271\266\345\220\216\347\232\204\347\275\221\346\240\274\350\266\205\345\207\272\346\234\200\345\244\247\345\260\272\345\257\270"}};
+inline constexpr Message UiRejectOutOfMemory{{"out of memory", "\345\206\205\345\255\230\344\270\215\350\266\263"}};
+inline constexpr Message UiRejectInvalidInitialGrid{{"invalid initial grid", "\345\210\235\345\247\213\347\275\221\346\240\274\346\227\240\346\225\210"}};
+inline constexpr Message UiRejectNonFiniteCaptureBounds{{"non-finite capture bounds", "\351\207\207\351\233\206\350\214\203\345\233\264\346\227\240\346\225\210"}};
+inline constexpr Message UiRejectInvalidCellSize{{"invalid cell size", "\347\275\221\346\240\274\351\227\264\350\267\235\346\227\240\346\225\210"}};
+inline constexpr Message UiRejectGridExceedsMaximumSize{{"grid exceeds maximum size", "\347\275\221\346\240\274\350\266\205\345\207\272\346\234\200\345\244\247\345\260\272\345\257\270"}};
+inline constexpr Message UiRejectCoordinatesOutOfRangeForCell{{"coordinates out of range for cell size", "\345\235\220\346\240\207\350\266\205\345\207\272\346\255\244\347\275\221\346\240\274\351\227\264\350\267\235\345\205\201\350\256\270\347\232\204\350\214\203\345\233\264"}};
+inline constexpr Message UiRejectExistingGridIsInvalid{{"existing grid is invalid", "\347\216\260\346\234\211\347\275\221\346\240\274\346\227\240\346\225\210"}};
+inline constexpr Message UiRejectCellSizeDoesNotMatchExisting{{"cell size does not match existing grid", "\347\275\221\346\240\274\351\227\264\350\267\235\344\270\216\347\216\260\346\234\211\347\275\221\346\240\274\344\270\215\347\254\246"}};
+inline constexpr Message UiRejectCoordinatesOutOfRangeForExisting{{"coordinates out of range for existing grid", "\345\235\220\346\240\207\350\266\205\345\207\272\347\216\260\346\234\211\347\275\221\346\240\274\350\214\203\345\233\264"}};
+inline constexpr Message HistoryLink{{"{0}: {1}", "{0}\357\274\232{1}"}};
+inline constexpr Message HistoryRampError{{"Ramp: {0}", "\345\235\241\351\201\223\357\274\232{0}"}};
+inline constexpr Message HistoryBreakError{{"Break link: {0}", "\346\226\255\345\274\200\350\277\236\346\216\245\357\274\232{0}"}};
+inline constexpr Message HistoryConnectError{{"Connect sticks: {0}", "\350\277\236\346\216\245\346\241\251\347\202\271\357\274\232{0}"}};
+inline constexpr Message HistorySplitError{{"Split refused: {0}", "\346\227\240\346\263\225\346\213\206\345\210\206\357\274\232{0}"}};
+inline constexpr Message HistoryRoadError{{"Road edit refused: {0}", "\346\227\240\346\263\225\347\274\226\350\276\221\351\201\223\350\267\257\357\274\232{0}"}};
+inline constexpr Message HistoryCentreError{{"Road centre: {0}", "\351\201\223\350\267\257\344\270\255\345\277\203\347\272\277\357\274\232{0}"}};
+inline constexpr Message HistorySurfaceError{{"To road: {0}", "\345\220\270\351\231\204\345\210\260\351\201\223\350\267\257\357\274\232{0}"}};
+inline constexpr Message HistoryOriginal{{"Original ground: {0}", "\345\216\237\345\247\213\345\234\260\351\235\242\357\274\232{0}"}};
+inline constexpr Message HistoryWorld{{"World: {0}", "\344\270\226\347\225\214\346\230\276\347\244\272\357\274\232{0}"}};
+inline constexpr Message HistoryCopyError{{"Copy to S&D: {0}", "\345\244\215\345\210\266\345\210\260 S&D\357\274\232{0}"}};
+inline constexpr Message HistoryJunction{{"Junction unavailable - {0}", "\344\272\244\345\217\211\345\217\243\344\270\215\345\217\257\347\224\250\357\274\232{0}"}};
+inline constexpr Message HistoryRadiusError{{"{0} curve radius: {1}", "{0} \346\233\262\347\272\277\345\215\212\345\276\204\357\274\232{1}"}};
+inline constexpr Message HistoryBankError{{"Bank: {0} has no curve to bank ({1})", "\350\266\205\351\253\230\357\274\232{0} \346\262\241\346\234\211\345\217\257\350\256\276\347\275\256\350\266\205\351\253\230\347\232\204\346\233\262\347\272\277\357\274\210{1}\357\274\211"}};
+inline constexpr Message HistoryRampApplied{{"{0} to {1} ramped {2} to {3} ({4}%): {5} stick(s) changed", "{0} \345\210\260 {1} \347\232\204\345\235\241\351\201\223\346\240\207\351\253\230\344\273\216 {2} \345\217\230\344\270\272 {3}\357\274\210{4}%\357\274\211\357\274\214\346\233\264\346\224\271\344\272\206 {5} \344\270\252\346\241\251\347\202\271"}};
+inline constexpr Message HistoryEditMove{{"{0}: {1} of {2} moved (the game's sticks changed under it)", "{0}\357\274\232\345\267\262\347\247\273\345\212\250 {1}/{2} \344\270\252\357\274\214\346\270\270\346\210\217\346\241\251\347\202\271\345\234\250\346\255\244\346\234\237\351\227\264\345\217\221\347\224\237\345\217\230\345\214\226"}};
+inline constexpr Message ResultLinkedPad{{"{0} is a linked pad. Select its linked road to track.", "{0} \346\230\257\345\267\262\350\277\236\346\216\245\347\232\204\345\234\272\345\235\252\343\200\202\350\257\267\351\200\211\346\213\251\344\270\216\345\205\266\350\277\236\346\216\245\347\232\204\351\201\223\350\267\257\350\277\233\350\241\214\350\267\237\350\270\252\343\200\202"}};
+inline constexpr Message ResultUnlinkedPad{{"{0} is an unlinked pad. Select an S&D road to track.", "{0} \346\230\257\346\234\252\350\277\236\346\216\245\347\232\204\345\234\272\345\235\252\343\200\202\350\257\267\351\200\211\346\213\251 S&D \351\201\223\350\267\257\350\277\233\350\241\214\350\267\237\350\270\252\343\200\202"}};
+inline constexpr Message ResultRolledNone{{"New {0} refused at point {1}; {2} point(s) could not be taken back: {3}. Pull them by hand", "\346\226\260\345\273\272 {0} \346\227\266\346\270\270\346\210\217\346\213\222\347\273\235\347\202\271 {1}\343\200\202\346\234\211 {2} \344\270\252\347\202\271\346\227\240\346\263\225\346\222\244\345\233\236\357\274\232{3}\343\200\202\350\257\267\346\211\213\345\212\250\346\213\224\351\231\244\343\200\202"}};
+inline constexpr Message ResultRolledMore{{"New {0} refused at point {1}; {2} point(s) could not be taken back: {3} and more. Pull them by hand", "\346\226\260\345\273\272 {0} \346\227\266\346\270\270\346\210\217\346\213\222\347\273\235\347\202\271 {1}\343\200\202\346\234\211 {2} \344\270\252\347\202\271\346\227\240\346\263\225\346\222\244\345\233\236\357\274\214\345\214\205\346\213\254 {3} \347\255\211\343\200\202\350\257\267\346\211\213\345\212\250\346\213\224\351\231\244\343\200\202"}};
+inline constexpr Message UiRejectExpectedANumber{{"expected a number", "\350\257\267\350\276\223\345\205\245\346\225\260\345\255\227"}};
+inline constexpr Message UiRejectExpectedMetricOrStandard{{"expected metric or standard", "\350\257\267\350\276\223\345\205\245 metric \346\210\226 standard"}};
+inline constexpr Message UiRejectUnsupportedLanguage{{"unsupported language", "\344\270\215\346\224\257\346\214\201\346\255\244\350\257\255\350\250\200"}};
+inline constexpr Message UiRejectExpectedAutoM3OrYd3{{"expected auto, m3 or yd3", "\350\257\267\350\276\223\345\205\245 auto\343\200\201m3 \346\210\226 yd3"}};
+inline constexpr Message UiRejectExpectedTopLeftTopRightBottom{{"expected top left, top right, bottom left or bottom right", "\350\257\267\350\276\223\345\205\245 top left\343\200\201top right\343\200\201bottom left \346\210\226 bottom right"}};
+inline constexpr Message UiRejectEnterAWidthOfAtLeast{{"enter a width of at least 0.01 m", "\350\257\267\350\276\223\345\205\245\350\207\263\345\260\221 0.01 m \347\232\204\345\256\275\345\272\246"}};
+inline constexpr Message UiRejectExpectedOnOrOff{{"expected on or off", "\350\257\267\350\276\223\345\205\245 on \346\210\226 off"}};
+inline constexpr Message UiRejectExpectedHardOrSoft{{"expected hard or soft", "\350\257\267\350\276\223\345\205\245 hard \346\210\226 soft"}};
+inline constexpr Message UiRejectExpected0Or21000{{"expected 0 or 2..1000", "\350\257\267\350\276\223\345\205\245 0 \346\210\226 2 \350\207\263 1000 \344\271\213\351\227\264\347\232\204\346\225\260\345\200\274"}};
+inline constexpr Message UiRejectExpectedHaulTruckDumpTruckLoader{{"expected haul truck, dump truck, loader, excavator, pickup or dozer", "\350\257\267\350\276\223\345\205\245 haul truck\343\200\201dump truck\343\200\201loader\343\200\201excavator\343\200\201pickup \346\210\226 dozer"}};
+inline constexpr Message UiRejectUnsupportedSetting{{"unsupported setting", "\344\270\215\346\224\257\346\214\201\346\255\244\350\256\276\347\275\256"}};
+inline constexpr Message ResultSavedValue{{"{0} = {1}", "{0} = {1}"}};
+inline constexpr Message ResultLimitedValue{{"{0} limited to {1}", "{0} \345\267\262\351\231\220\345\210\266\344\270\272 {1}"}};
+inline constexpr Message ResultClampedValue{{"{0} clamped to {1} (allowed {2})", "{0} \345\267\262\351\231\220\345\210\266\344\270\272 {1}\357\274\210\345\205\201\350\256\270\350\214\203\345\233\264 {2}\357\274\211"}};
+inline constexpr Message ResultKeptValue{{"Setting refused: {0}: {1} (kept {2})", "\346\227\240\346\263\225\346\233\264\346\224\271{0}\357\274\232{1}\357\274\210\344\277\235\347\225\231 {2}\357\274\211"}};
+inline constexpr Message ResultWidthLimit{{"Roadway width limited to {0}.", "\350\267\257\351\235\242\345\256\275\345\272\246\345\267\262\351\231\220\345\210\266\344\270\272 {0}\343\200\202"}};
+inline constexpr Message ResultWidthBelow{{"Roadway width set to {0}. Below the recommended minimum of 1 m.", "\350\267\257\351\235\242\345\256\275\345\272\246\345\267\262\350\256\276\344\270\272 {0}\357\274\214\344\275\216\344\272\216\345\273\272\350\256\256\347\232\204\346\234\200\345\260\217\345\200\274 1 m\343\200\202"}};
 inline constexpr Message captions[] = {
     UiHelpAuto,
     UiHelpFixedLength,
@@ -2291,8 +2554,11 @@ inline constexpr Message captions[] = {
     UiKeys5ButtonSelectHoldRadial,
     UiBakeAGameColourHoldsUpTo,
     UiPropsAJunctionNeedsAtLeastTwo,
+    UiRejectALoopNeedsAtLeastThreeMore,
+    UiRejectALoopNeedsAtLeastThree,
     UiMapAPointInsideThePadIs,
     UiBakeARoadStripNeedsAtLeast,
+    UiRejectASavedRampUsesThisColour,
     UiBakeASelectedPointIsOutsideThe,
     UiMapATrimThatWouldLeaveNo,
     UiTrackAboveGrade,
@@ -2300,6 +2566,7 @@ inline constexpr Message captions[] = {
     UiOtherAddASignedOffsetToEvery,
     UiMapAddASignedOffsetToEvery,
     UiOtherAddAnotherRoadPointBeforeBaking,
+    UiRejectAddStick,
     UiNoticeAddStickNeedsLiveSticksAnd,
     UiNoticeAddStickTheGameRefusedIt,
     UiMapAddTheChosenColoursToYour,
@@ -2322,6 +2589,7 @@ inline constexpr Message captions[] = {
     UiMapApplyRamp,
     UiImportApplyToAllPads,
     UiMapAtTheMostThisBendS,
+    UiRejectAttachedTJunctionToTrunkStick,
     UiNoticeAttachmentChangedOrUnavailableCheckThe,
     UiMapAuto,
     UiMapAutoSubdivideRoad,
@@ -2343,6 +2611,7 @@ inline constexpr Message captions[] = {
     UiMapBakeDesignPadToGamePad,
     UiActionsBakeEntirePadToGameStakes,
     UiBakeBakeNeedsPointsFromOneElement,
+    UiRejectBakeRefusedSeeTheMapBanner,
     UiMapBakeRoadwaySection,
     UiMapBakeRoadwayToGamePad,
     UiNoticeBakeStoppedNoSticksPlanted,
@@ -2364,6 +2633,7 @@ inline constexpr Message captions[] = {
     UiPropsBigger,
     UiActionsBlue,
     UiNoticeBoomTestNoLongerMatchesThis,
+    UiRejectBothSticksMustBelongToThis,
     UiExtraBoundaryCircle,
     UiMapBreakLinkHere,
     UiMapBreakLinkHereSameColour,
@@ -2375,9 +2645,12 @@ inline constexpr Message captions[] = {
     UiMapCancelTheActiveEditToolOr,
     UiBakeCannotReadGameStakes,
     UiBakeCannotSampleRoadEdges,
+    UiRejectCannotSplitARoadWithManual,
     UiNoticeCannotVerifyTheCuttingEdgeCentre,
     UiExtraCapEndpointStopAutoAppend,
     UiNoticeCapEndpointSelectAnOpenRoad,
+    UiRejectChainHasNoLegsToBreak,
+    UiRejectChainIsAlreadyAClosedLoop,
     UiMapChangeKeys,
     UiMapChangeThisShortcut,
     UiTrackCheckPassesOnTheMap,
@@ -2393,19 +2666,28 @@ inline constexpr Message captions[] = {
     UiBakeChooseGameStakesInSoloPlay,
     UiOtherChooseOpenLoopBeforeBakingThis,
     UiNoticeChooseSDPointsOnThe,
+    UiRejectChooseABranchEndAndA,
+    UiRejectChooseADisplayColourForThis,
+    UiRejectChooseAFeatureFirst,
     UiMapChooseAPoint,
     UiRadialChooseARoadBendToChange,
+    UiRejectChooseARoadLegToSplit,
     UiExtraChooseASpareButtonDirtTown,
     UiRejectChooseASpotBetweenTwoSticks,
     UiRejectChooseASupportedKey,
     UiOtherChooseATriangulatedPad,
+    UiRejectChooseAnSDElementFirst,
     UiWheelChooseAnElementOrNewFor,
     UiRejectChooseAnOpenRoadWithTwo,
     UiSayChooseAnUnlockedSDElement,
     UiBakeChooseAtLeastOneSD,
+    UiRejectChooseBothEndsOfAnOpen,
     UiBakeChoosePointsFromOneSD,
     UiMapChoosePointsFromOneElement,
+    UiRejectChooseRoadPoints,
     UiMapChooseTheElementToAddPoints,
+    UiRejectChooseTheJunctionToDetachIn,
+    UiRejectChooseTheRoadAgain,
     UiActionsChooseUpTo8ElementsEach,
     UiMapClear,
     UiMapClearAll,
@@ -2423,6 +2705,7 @@ inline constexpr Message captions[] = {
     UiPassClearPlan,
     UiActionsClearPurple,
     UiActionsClearRed,
+    UiRejectClearTheRampEndpointsFirst,
     UiMapClearThisStickSVerticalR,
     UiActionsClearYellow,
     UiNoticeClearNeedsLiveSticksAndThe,
@@ -2441,6 +2724,7 @@ inline constexpr Message captions[] = {
     UiImportClose,
     UiPassCloseTheMapToSeeThis,
     UiNoticeCloseToolCalibrationBeforeStartingTracking,
+    UiRejectClosedChainIntoALoop,
     UiOtherConfirmBake,
     UiMapConfirmCopy,
     UiActionsConfirmDeleteThisElement,
@@ -2449,11 +2733,13 @@ inline constexpr Message captions[] = {
     UiMapConfirmToSwitchToGameStakes,
     UiMapConfirmWithin30SToPlant,
     UiMapConnect,
+    UiRejectConnectSticks,
     UiMapConnectTheSelectedStickToAnother,
     UiExtraConnectToPointEditOnly,
     UiExtraConnectToPoint,
     UiExtraConnectToStickEditOnly,
     UiExtraConnectToStick,
+    UiRejectConnectedChains,
     UiMapContinueFromHere,
     UiInspectorControl,
     UiOtherControlPointIsOffTheRoad,
@@ -2501,12 +2787,15 @@ inline constexpr Message captions[] = {
     UiPassDesignChangedRescanOrClearThe,
     UiNoticeDesignInTheWorldOff,
     UiNoticeDesignInTheWorldOn,
+    UiRejectDestinationHasSavedManualPathData,
+    UiRejectDestinationHasSavedRoadWidthData,
     UiExtraDetachTJunction,
     UiMapDetachAJunctionOrSeparateThis,
     UiMapDetachFittedJoin,
     UiPropsDetachFork,
     UiMapDetachPad,
     UiOtherDetachTheForkBeforeBakingThis,
+    UiRejectDetachTheForkBeforeDeletingA,
     UiNoticeDetachTheJunctionBeforeBakingThis,
     UiBakeDetachTheJunctionBeforeBakingThis,
     UiMapDetachThePadBeforeJoiningThese,
@@ -2531,17 +2820,22 @@ inline constexpr Message captions[] = {
     UiBakeEachElementNeedsItsOwnGame,
     UiBakeEdgePairsCannotFitTheStake,
     UiSayEditingWorksOnTheGameS,
+    UiRejectElementAlreadyInUse,
+    UiRejectElementSelectionChanged,
     UiMapElementsV,
     UiMapEmptyColoursChangedCancelAndPreview,
     UiSayEmptyColoursChangedCheckThePad,
     UiNoticeEnableRoadCurvesInRoadsCurves,
     UiNoticeEnableSDTrackingInTracking,
+    UiRejectEnableRoadCurvesBeforeCreatingA,
     UiNoticeEnableRoadCurvesBeforeJoiningRoads,
     UiNoticeEnableRoadCurvesToFitA,
     UiExtraEndARampHere,
+    UiRejectEnterABankAngleFrom0,
     UiMapEnterABankAngleFrom0,
     UiRejectEnterAFiniteGradeInPercent,
     UiNoticeEnterAMachineWithAGrading,
+    UiRejectEnterARoadWidthOfAt,
     UiOtherEnterEditModeToUse,
     UiMapEnterTheThroughRoadDirectly,
     UiPropsEnteringAVerticalRReplacesAny,
@@ -2564,6 +2858,7 @@ inline constexpr Message captions[] = {
     UiMapFitTheTransitionLengthFromThe,
     UiMapFoldThePropertiesPaletteAway,
     UiNoticeForkDetachedThePointsCanMove,
+    UiRejectForkSelectionChanged,
     UiKeysFullLiteMinimapOnly,
     UiKeysFunction,
     UiSurveyGameMod,
@@ -2595,6 +2890,7 @@ inline constexpr Message captions[] = {
     UiRadialHeight,
     UiFieldHeightFt,
     UiFieldHeightM,
+    UiRejectHeightEdit,
     UiSayHeightEditRefusedColourIsLocked,
     UiNoticeHeightEditTheSelectedGameStake,
     UiNoticeHeightCancelled,
@@ -2631,6 +2927,7 @@ inline constexpr Message captions[] = {
     UiReaderInvalidForkAttachment,
     UiReaderInvalidForkCount,
     UiReaderInvalidForkRecord,
+    UiRejectInvalidGradeTransition,
     UiReaderInvalidLockCount,
     UiReaderInvalidOrDuplicateElementLock,
     UiReaderInvalidOrDuplicateWidthRecord,
@@ -2639,6 +2936,7 @@ inline constexpr Message captions[] = {
     UiReaderInvalidPadTransitionCount,
     UiReaderInvalidPadTransitionRecord,
     UiReaderInvalidProjectHeaderOrVersion,
+    UiRejectInvalidRadius,
     UiBakeInvalidRoadEdgeCoordinate,
     UiBakeInvalidRoadExtent,
     UiRejectInvalidRoadSegment,
@@ -2687,6 +2985,7 @@ inline constexpr Message captions[] = {
     UiPropsLevelToFirst,
     UiPropsLevelToMean,
     UiOtherLinkedBranchFrom,
+    UiRejectLinkedPointsNeedTheSamePosition,
     UiImportListDtdesignAndSticksCsvFiles,
     UiImportListSdpointsDtdesignAndSticksCsv,
     UiImportListEveryFileInThisFolder,
@@ -2721,6 +3020,7 @@ inline constexpr Message captions[] = {
     UiNoticeMarkBothRampEndsFirst,
     UiActionsMarkTheSelectedRoadStickAs,
     UiMapMatchTheFirstPointYouPicked,
+    UiRejectMissingGroundElevation,
     UiReaderMissingProjectDestination,
     UiReaderMissingProjectEndOrUnexpectedAdditional,
     UiMapMoreV,
@@ -2749,19 +3049,25 @@ inline constexpr Message captions[] = {
     UiSurveyNotInEffectNoRoadHas,
     UiSurveyNotInEffectNotOnThis,
     UiMapNearest,
+    UiRejectNeedAnEmptyUnlockedColourAnd,
     UiWheelNew,
+    UiRejectNewPad,
+    UiRejectNewRoad,
     UiMapNext,
     UiPassNextPass,
+    UiRejectNoChange,
     UiExtraNoControllerDetectedConnectOneOr,
     UiWheelNoCurveRingOnAnotherVisible,
     UiMapNoEmptyUnlockedGameColourAll,
     UiBakeNoEmptyUnlockedGameColours,
+    UiRejectNoFreeSDSlot,
     UiMapNoGameStakesToCopy,
     UiOtherNoGroundHeight,
     UiInspectorNoJointReadingsYet,
     UiInspectorNoLiveCuttingEdge,
     UiInspectorNoMatchingControlDeclarationsOrOverrides,
     UiMapNoMatchingElements,
+    UiRejectNoMoreHistory,
     UiTrackNoOtherMachinesAvailable,
     UiWheelNoOtherVisibleRoadEdgeWithin,
     UiWheelNoOtherVisibleRoadUnderThis,
@@ -2799,9 +3105,12 @@ inline constexpr Message captions[] = {
     UiSayOpenTheSDPadAgain,
     UiImportOpenTheImportFolderInExplorer,
     UiBakeOpenTheLoopBeforeBakingThis,
+    UiRejectOpenTheLoopBeforeConnectingRoads,
     UiBakeOpenTheLoopBeforeSubdividing,
     UiMapOpenTheLoopToJoinRoads,
     UiImportOpenTheShareFolderInExplorer,
+    UiRejectOpenedLoopAtClosingLeg,
+    UiRejectOpenedLoopIntoAnOpenChain,
     UiActionsOrange,
     UiNoticeOriginalGroundNoDesignAndNo,
     UiNoticeOriginalGroundStillReadingTheSaved,
@@ -2823,11 +3132,14 @@ inline constexpr Message captions[] = {
     UiNoticePadDetachedOriginalRoadElevationsRestored,
     UiOtherPadFaceExceedsTransitionGrade,
     UiMapPadMaxEdgeSettingsSlopesPad,
+    UiRejectPadTransitionSelectionChanged,
     UiMapPadsV,
     UiBakePadsOverlapAtJoinsSelectEach,
     UiMapPasses,
     UiNoticePassesCouldNotMeasureTheWhole,
+    UiRejectPickAnEndpointStickOrBreak,
     UiMapPickFromList,
+    UiRejectPickTwoDifferentSticksInThe,
     UiRadialPlace,
     UiHelpPlaceARoadEndOnA,
     UiMapPlaceAnOpenRoadEndInside,
@@ -2835,17 +3147,21 @@ inline constexpr Message captions[] = {
     UiMapPlaceEitherRoadEndOnA,
     UiMapPlacePoint,
     UiMapPlaceStick,
+    UiRejectPlaceTheNextPointAtLeast,
     UiPassPlanPasses,
     UiMapPlanSteppedCutsOnTheSelected,
     UiImportPlant,
     UiSayPlantInGameThePlanChanged,
     UiMapPlantTheChosenSDElements,
+    UiRejectPointAlreadySeparateUseConnectTo,
+    UiRejectPointOutsideTheSite,
     UiNoticePositionTheWholeBucketNearGrade,
     UiExtraPressAButtonOrAD,
     UiMapPressAKey,
     UiMapPressAKeyOrMouse35,
     UiMapPrev,
     UiRejectPreviewSearchLimitReached,
+    UiRejectPreviewTheRoadContinuationAgain,
     UiPassPrevious,
     UiOtherProjectOnly,
     UiActionsPurple,
@@ -2917,12 +3233,16 @@ inline constexpr Message captions[] = {
     UiRadialRoadEdge,
     UiWheelRoadEdgeNeedsAPadPoint,
     UiBakeRoadEdgesFoldOrCollapseNarrow,
+    UiRejectRoadGeometryChangedPreviewTheJoin,
     UiOtherRoadNeverLeavesThePad,
     UiSayRoadOrDestinationChangedPreviewAgain,
     UiSayRoadOrDestinationsChangedPreviewAgain,
     UiOtherRoadOrderChangedPickTheSegment,
+    UiRejectRoadPathing,
     UiOtherRoadReturnsToThisPad,
     UiSayRoadSectionChangedPreviewAgainIn,
+    UiRejectRoadSegmentChangedSnapTheBranch,
+    UiRejectRoadSelectionChanged,
     UiBakeRoadStripIntersectsItself,
     UiRadialRoadTools22AimAt,
     UiRadialRoadTools22ReleaseTo,
@@ -2971,6 +3291,9 @@ inline constexpr Message captions[] = {
     UiMapSave,
     UiMapSaveName,
     UiImportSaveTheFileSPadMax,
+    UiRejectSavedRoadWidthDefaultsDisagreeSplit,
+    UiRejectSavedRoadWidthHistoryDoesNot,
+    UiRejectSavedRoadWidthIsInvalidSplit,
     UiExtraSavingReplacesAllShortcutsForThis,
     UiTrackScanningForPasses,
     UiOtherSearchByIdNameRoadOr,
@@ -2978,22 +3301,33 @@ inline constexpr Message captions[] = {
     UiWheelSelectHub,
     UiRejectSelectAGameStakesRoad,
     UiNoticeSelectAPadPointOrOpen,
+    UiRejectSelectAPointOnAClosed,
     UiNoticeSelectAPointOnAnS,
+    UiRejectSelectARoadForTheRamp,
     UiMapSelectARoadOrPadOn,
+    UiRejectSelectARoadToBake,
+    UiRejectSelectARoadWithRingsAnd,
     UiNoticeSelectAStakeFirstNextNearest,
     UiNoticeSelectAnSDPointFirst,
     UiPassSelectAnSDRoadWith,
     UiBakeSelectAnOpenRoadForThe,
+    UiRejectSelectAnOrdinaryPad,
     UiBakeSelectAtLeastTwoConsecutiveRoad,
     UiRejectSelectConsecutiveSticksOnOneOpen,
     UiBakeSelectEveryPadBoundaryPointInterior,
     UiExtraSelectNone,
+    UiRejectSelectOneLinkedPoint,
+    UiRejectSelectRoadPointsFirst,
+    UiRejectSelectTheMainPointAndBranch,
     UiPassSelectThePlannedRoadToArm,
     UiTrackSelectThePlannedRoadToTrack,
     UiMapSelectThisRoadToAdjustThe,
+    UiRejectSelectTwoAdjacentRoadPoints,
     UiNoticeSelectTwoEndsOnTheSame,
     UiRejectSelectTwoOrMoreRoadSticks,
+    UiRejectSelectTwoRampEndsOnOne,
     UiActionsSelectedPoints,
+    UiRejectSelectionChanged,
     UiSaySelectionChangedPreviewTheCurrentSelection,
     UiMapSet,
     UiMapSetAll,
@@ -3032,7 +3366,9 @@ inline constexpr Message captions[] = {
     UiNoticeSnapToGroundNoGroundUnder,
     UiNoticeSnapToGroundNoGroundUnderMore,
     UiExtraSnapToTheGround,
+    UiRejectSplit,
     UiNoticeSplitInterruptedCheckBothColoursAnd,
+    UiRejectSplitIntoTwoChainsInThe,
     UiRejectSplitNeedsAutomaticLinksManualPath,
     UiNoticeSplitRefusedByGamePreviousSticks,
     UiNoticeSplitRefusedCannotPreserveManualPath,
@@ -3040,6 +3376,7 @@ inline constexpr Message captions[] = {
     UiPassStartFt,
     UiPassStartM,
     UiExtraStartARampFromHere,
+    UiRejectStartBranch,
     UiMapStartBranchHere,
     UiSayStartBranchRefusedByGameToo,
     UiSayStartBranchNeedsLiveStickEditing,
@@ -3047,9 +3384,13 @@ inline constexpr Message captions[] = {
     UiMapStartsPad,
     UiMapStartsRoad,
     UiKeysStick,
+    UiRejectStickEdit,
     UiNoticeStickEditingOnlyTheHostCan,
     UiNoticeStickEditingWaitADesignIs,
     UiNoticeStickEditingWaitTheSticksAre,
+    UiRejectSticksAreAlreadyOnTheSame,
+    UiRejectSticksAreNotAdjacentOnThis,
+    UiRejectSticksAreNotOnTheSame,
     UiNoticeStillSavingTheLastSaveS,
     UiMapStopSDTracking,
     UiMapStopListening,
@@ -3105,28 +3446,39 @@ inline constexpr Message captions[] = {
     UiMapThisColourHasNoSticksThe,
     UiImportThisFileWasMadeOnOther,
     UiMapThisIsAlreadyAGamePad,
+    UiRejectThisPadTransitionHasChanged,
+    UiRejectThisPointHasNoFork,
+    UiRejectThisRoadAlreadyJoinsThePad,
+    UiRejectThisToolIsUnavailableInThe,
     UiMapTidyUnloop,
     UiTrackTipOutCentreTheBucket,
     UiMapToGround,
     UiMapToRoad,
+    UiRejectToggleAutoSnap,
     UiMapTracking,
+    UiRejectTransitionsOverlapShortenATransitionOr,
     UiPropsTurnOnManualRoadPathingFor,
     UiNoticeTurnOffContourTrackingBeforeEditing,
     UiOtherTurnOnRoadCurvesBeforeBaking,
+    UiRejectTurnOnRoadCurvesInRoads,
     UiMapTurnOnRoadCurvesInRoads,
     UiPassTurnOnWorldToSeeThe,
     UiPassTurnTrackingOffToChangePasses,
     UiMapTypeAHorizontalRadiusFrom3,
+    UiRejectTypeHeight,
     UiNoticeTypingAHeightWorksOnThe,
     UiWheelUnavailableHere,
     UiExtraUncapEndpointAllowAutoAppend,
     UiSayUnknownRadialMousePreset,
     UiMapUnlink,
     UiExtraUnlinkPoint,
+    UiRejectUnlockTheAffectedElementFirst,
     UiBakeUnlockTheElementBeforeBakingIts,
     UiMapUnlockTheElementBeforeBaking,
     UiRejectUnlockTheRoadFirst,
     UiMapUnlockTheSelectionFirst,
+    UiRejectUnlockThisPadFirst,
+    UiRejectUnlockThisRoadBeforeApplyingA,
     UiExtraUnsupportedKeyTryAnotherShortcutOr,
     UiBakeUseBakeEntirePadForA,
     UiCoopUseFileOpenSnapshotToSee,
@@ -3156,6 +3508,7 @@ inline constexpr Message captions[] = {
     UiNoticeZeroStakesUseATestSave,
     UiNoticeZeroStakeTestEndedRestoringThe,
     UiExtraZoomToSelection,
+    UiRejectAMarkedStickIsNotOn,
     UiReaderAStickFarOffTheMap,
     UiTrackAbove,
     UiKeysAddASharedDesign,
@@ -3173,11 +3526,15 @@ inline constexpr Message captions[] = {
     UiHelpCancelToolMenuOrClearOn,
     UiReaderCannotOpenIt,
     UiKeysCaptureOriginalGround,
+    UiRejectCellSizeDoesNotMatchExisting,
+    UiRejectCellSizeMismatch,
     UiKeysChooseAMachineSolo,
     UiKeysClearSelection,
     UiHelpClearSelectionRightMouseMode,
     UiKeysCloseOpenRoadLoop,
     UiHelpConfirmFinishRoadOrPad,
+    UiRejectCoordinatesOutOfRangeForCell,
+    UiRejectCoordinatesOutOfRangeForExisting,
     UiCardCutFill,
     UiCardCutFillDetail,
     UiKeysCutFillVolumesShiftDetail,
@@ -3189,12 +3546,23 @@ inline constexpr Message captions[] = {
     UiKeysDeleteThePoint,
     UiKeysDeleteTheStick,
     UiKeysDesignInWorld,
+    UiRejectDestinationGridIsInvalid,
     UiReaderDuplicateGradeOverride,
+    UiRejectEnterAWidthOfAtLeast,
     UiKeysEveryone,
     UiSurveyEverything,
     UiSurveyEverythingDepth,
     UiSurveyEverythingSeeThrough,
+    UiRejectExistingGridIsInvalid,
+    UiRejectExpected0Or21000,
+    UiRejectExpectedANumber,
+    UiRejectExpectedAutoM3OrYd3,
     UiReaderExpectedColourModeXZY,
+    UiRejectExpectedHardOrSoft,
+    UiRejectExpectedHaulTruckDumpTruckLoader,
+    UiRejectExpectedMetricOrStandard,
+    UiRejectExpectedOnOrOff,
+    UiRejectExpectedTopLeftTopRightBottom,
     UiKeysExportShareFile,
     UiKeysExportSDProjectAndCad,
     UiReaderFileTooLarge,
@@ -3205,6 +3573,10 @@ inline constexpr Message captions[] = {
     UiSurveyFocusSeeThrough,
     UiSurveyFocusOnTheSelectedColour,
     UiSurveyFocusOnTheSelectedElement,
+    UiRejectFromAndToAreTheSame,
+    UiRejectGridExceedsMaximumSize,
+    UiRejectGridOffsetOutOfRange,
+    UiRejectGridOriginsAreNotAlignedTo,
     UiKeysGroupOwnersMp,
     UiCardGroupOwnersMultiplayer,
     UiCardHoldForRadial,
@@ -3212,6 +3584,8 @@ inline constexpr Message captions[] = {
     UiCardImportASharedDesign,
     UiKeysImportSharedDesign,
     UiKeysIncreaseSurveyRadius,
+    UiRejectInvalidCellSize,
+    UiRejectInvalidInitialGrid,
     UiReaderInvalidOrDuplicatePadTrim,
     UiReaderInvalidRoadGradeOverride,
     UiHelpLeftAddsRightReplaces,
@@ -3236,6 +3610,7 @@ inline constexpr Message captions[] = {
     UiHelpMarkRampFromTo,
     UiPropsMarkedNotApplied,
     UiPropsMarkedBigChange,
+    UiRejectMergedGridExceedsMaximumSize,
     UiReaderModeMustBePadOrRoad,
     UiKeysMovePointSnapToPointOr,
     UiKeysMovePointOrPanAlwaysPan,
@@ -3254,12 +3629,17 @@ inline constexpr Message captions[] = {
     UiMapNoBendNeedsAStickOn,
     UiSurveyNoCameraYet,
     UiWheelNoOtherRoadUnderThisPoint,
+    UiRejectNoRoad,
+    UiRejectNoRoomForACurveHere,
+    UiRejectNoSticksBetweenFromAndTo,
     UiReaderNoSticksInTheFile,
     UiBakeNoTriangleOnTheRoad,
+    UiRejectNonFiniteCaptureBounds,
     UiSurveyNotCaptured,
     UiExtraOff,
     UiStatusOffAltHeld,
     UiStatusOn,
+    UiRejectOutOfMemory,
     UiCardOverlayDepth,
     UiStatusPoint,
     UiExtraPoints,
@@ -3293,12 +3673,14 @@ inline constexpr Message captions[] = {
     UiKeysSelectNoStake,
     UiKeysSnapOntoARing,
     UiKeysSnapOntoRoadEdge,
+    UiRejectSourceGridIsInvalid,
     UiSurveyStakes,
     UiSurveyStakesDepth,
     UiSurveyStakesSeeThrough,
     UiSurveyStakesOnly,
     UiExtraSticks,
     UiKeysSticksOnEveryRing,
+    UiRejectStraight,
     UiKeysSurveySlip,
     UiKeysSwapLoopPoints,
     UiCardSwapLoopSticks,
@@ -3308,11 +3690,14 @@ inline constexpr Message captions[] = {
     UiWheelTheNearestRoadIsHiddenOn,
     UiBakeThePadSOutlineWouldNot,
     UiWheelTheRoadUnderThisPointIs,
+    UiRejectTheSticksAreOnTopOf,
     UiCardThisCard,
     UiReaderTooManySticks,
     UiBakeTooShortToBake,
     UiKeysTypeAHeight,
     UiKeysUndo,
+    UiRejectUnsupportedLanguage,
+    UiRejectUnsupportedSetting,
     UiHelpVehiclePinOrReleaseFollowRoad,
     UiHelpWholeRoad,
     UiKeysWorldDepthSeeThrough,

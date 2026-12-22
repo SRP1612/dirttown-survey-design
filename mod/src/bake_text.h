@@ -14,6 +14,11 @@ inline std::string Detail(Sentence& tr, View raw, int depth = 0) {
     if (depth > 5) { tr.complete = false; return std::string(raw); }
     const std::string key(raw);
     if (auto msg = FindCaption(key.c_str()); msg && raw == msg->text[0]) return tr(*msg);
+    for (auto msg : {BakeAdvice,BakeLog}) {
+        View suffix(msg.text[0]);
+        if (raw.size() > suffix.size() && raw.ends_with(suffix))
+            return Detail(tr,raw.substr(0,raw.size()-suffix.size()),depth+1) + tr(msg);
+    }
     for (auto msg : {BakeExtra, BakeTrim, BakeStraight, BakeInterior, BakeOwn}) {
         View tail(msg.text[0]);
         if (raw == tail) return tr(msg);
@@ -30,7 +35,7 @@ inline std::string Detail(Sentence& tr, View raw, int depth = 0) {
     }
     // d = count, u = measurement, f = decimal, l = point list, s = literal data.
     static constexpr Rule rules[] = {
-        {BakePadCount,"d"}, {BakeFitCount,"d"}, {BakeColours,"dd"}, {BakeOut,"d"},
+        {BakeTight,"fuf"}, {BakePadCount,"d"}, {BakeFitCount,"d"}, {BakeColours,"dd"}, {BakeOut,"d"},
         {BakeTooFew,"ds"}, {BakeLeft,"dd"}, {BakeRight,"dd"}, {BakeGenerated,"dd"},
         {BakePadPair,"dd"}, {BakeSelection,"dd"}, {BakeOther,"ds"}, {BakeSpacing,"suu"},
         {BakeBankRate,"ddud"}, {BakeNearby,"d"}, {BakeNear,"d"}, {BakeTry,"ddd"}, {BakeKept,"udd"},
@@ -54,6 +59,20 @@ inline std::string Detail(Sentence& tr, View raw, int depth = 0) {
     }
     tr.complete = false;
     return key;
+}
+
+inline Line Notice(View raw, ImFont* face) {
+    return Compose(face,[&](Sentence& tr) {
+        if (!tr.index) return std::string(raw);
+        View a[3]{};
+        if (Fields(raw,{BakeShort,"s"},a)) return tr(BakeShort,{a[0]});
+        if (Fields(raw,{BakeHinted,"ss"},a)) return tr(BakeHinted,{a[0],Detail(tr,a[1])});
+        if (Fields(raw,{BakePlanting,"dds"},a)) return tr(BakePlanting,{a[0],a[1],Detail(tr,a[2])});
+        for (auto msg : {BakeRefusal,BakeHud})
+            if (Fields(raw,{msg,"ss"},a)) return tr(msg,{a[0],Detail(tr,a[1])});
+        tr.complete = false;
+        return std::string(raw);
+    });
 }
 
 inline Line Preview(View raw, ImFont* face, size_t prefix = 0) {

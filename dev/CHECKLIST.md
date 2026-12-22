@@ -391,7 +391,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On a scratch layout set Max undo steps to two. Make three distinct moves, try three undos, redo once and make a new move. Restore the limit.
 - **Expect** The first move survives because it aged out. A new move clears the outstanding redo. Repeat in the other source.
-- **UI and guide capture** Capture the toolbar's next action and unavailable history controls at the limit. In zh-CN compare the translated Move step with its original count and colour names. Check a custom label, rebound Undo and Redo keys and map shortcuts.
+- **UI and guide capture** Capture the toolbar's next action and unavailable history controls at the limit. In zh-CN compare the translated Move step with its original count and colour names. Switch languages with a named ramp and a multi-colour height edit in history. Check the same labels on Redo, a partial Undo with blocked coordinates, rebound keys and map shortcuts.
 - **Actions and defaults** `Undo`, `Redo`, `undo edit = Ctrl+Z`, `redo edit = Ctrl+Y`, `undo steps = 50`
 
 ### Rename and recolour an element
