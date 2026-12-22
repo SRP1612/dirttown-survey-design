@@ -354,6 +354,8 @@ With wooden stakes or a design file, look for **STAKEOUT**. In **S&D points**, t
 | **HERE** | How the ground under you compares with the design surface **where you stand** |
 | **GAME / MOD** | Expand **More point info**. This row appears when the game's design height under you and the mod's own estimate differ by 1 cm or more. **HERE** uses the game's figure. |
 
+In the [Simplified Chinese pilot](#map-settings), **地面标高** (ELEV) is the ground height at your position. **所选点设计标高** (DESIGN) belongs to the selected point. Walk away from that point on a slope and watch **当前位置** (HERE) for the cut or fill where you stand.
+
 ![The selected stake is 4.81 m away at a bearing of 219°. HERE shows that the ground under you needs 0.64 m of fill.](images/stakeout_target.png)
 
 **HERE** reads one of four things:
@@ -453,7 +455,7 @@ Open **Tracking & Bucket Limiter** for S&D tracking, Hard or Soft bucket braking
 
 See the [settings reference](#settings-reference) for defaults, ranges and the INI file.
 
-**Language pilot (development builds only).** Open **Settings > Units & HUD > Language (pilot)**. Choose **zh-CN** to try Simplified Chinese on **New pad**, the **2 corners / Freeform** toggle, its tooltip and the **HERE** row on the slip. Text stays in English where the game has no matching font or the translation is missing. Select **en** to return to English. Your units and designs stay the same.
+**Language pilot (development builds only).** Open **Settings > Units & HUD > Language (pilot)**. Choose **zh-CN** for Simplified Chinese on **New pad**, the **2 corners / Freeform** toggle and its tooltip. The [survey slip](#survey-slip) also translates position, heading, selected point or stake, bearing, design height and **HERE**. Expand **More point info** for the selected point’s coordinates. Most other text stays in English. A missing translation or font also gives you English. Select **en** to switch back. Your units, shortcuts and designs stay the same.
 
 #### Choose metric or standard units
 
@@ -1783,7 +1785,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
-| `language` | `en` | `en`, `zh-CN` | Development pilot for pad controls and the HERE row |
+| `language` | `en` | `en`, `zh-CN` | Development pilot for pad controls and survey slip readings |
 | `volume units` | `auto` | `auto`, `m3`, `yd3` | Follow readout units or choose fixed units for cut and fill |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |

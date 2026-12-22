@@ -85,6 +85,15 @@ int main() {
         const std::string han = "\xe5\xa1\xab"; // U+586B
         const auto mixed = BreakFit(han + han + "-0.25m" + han, 6, chars);
         assert(mixed.size() == 3 && mixed[0] == han + han && mixed[1] == "-0.25m" && mixed[2] == han);
+        // A full first line must leave room for the comma on the next, with its preceding character.
+        const std::string comma = "\xef\xbc\x8c", stop = "\xe3\x80\x82";
+        const auto punct = BreakFit(han + han + comma + han + stop, 6, chars);
+        assert(punct.size() == 3 && punct[0] == han && punct[1] == han + comma && punct[2] == han + stop);
+        const std::string key = "\xe6\x8c\x89 Enter \xe9\x94\xae"; // press the Enter key
+        const auto tip = BreakFit(han + han + comma + han + key + han + stop, 20, chars);
+        assert(tip.size() == 2 && tip[0] == han + han + comma + han && tip[1] == key + han + stop);
+        const auto narrow = BreakFit(han + " Ctrl+D " + han + stop, 1, chars);
+        assert(narrow.size() == 3 && narrow[0] == han && narrow[1] == "Ctrl+D" && narrow[2] == han + stop);
         const auto words = BreakFit("game's straight lines", 12, chars);
         assert(words.size() == 3 && words[0] == "game's" && words[1] == "straight" && words[2] == "lines");
     }

@@ -1,6 +1,6 @@
 # Localization pilot for [issue 51](https://github.com/SRP1612/dirttown-survey-design/issues/51)
 
-This branch starts with Simplified Chinese. Confirm the requested script with the player before expanding coverage. English is the default. Choose **Settings > Units & HUD > Language (pilot)** or set `language = zh-CN` in the existing INI. Both hosts load the same compiled messages. No external language pack or game language detection is required.
+This pilot uses Simplified Chinese. The original requester's script preference and fluent review are still open. English is the default. Choose **Settings > Units & HUD > Language (pilot)** or set `language = zh-CN` in the existing INI. Both hosts load the same compiled messages. No external language pack or game language detection is required.
 
 ## Working together
 
@@ -18,11 +18,17 @@ This branch starts with Simplified Chinese. Confirm the requested script with th
 python -I mod/locales.py --write
 python -I mod/locales.py --strict
 python -I dev/test_locales.py
+.\mod\tests\run_tests.bat test_guide_test
 .\mod\tests\run_tests.bat mapview_test
+.\mod\tests\playtest_integration.bat
 ~~~
 
 ## What to verify in game
 
 Follow [display.language](CHECKLIST.md#simplified-chinese-language-pilot) on both hosts. Test with English and Chinese game settings, and record the available glyphs and any clipped text. The mod checks the preferred face and other faces in the current game atlas. If no single face covers a label, it displays English. The Microsoft YaHei test loads a font into a disposable ImGui context only. It cannot establish what fonts Dirt Town provides.
 
-The ten pilot messages cover New pad, the shape toggle and its tooltip, and the HERE row. Most text remains in English. Check the live fonts and review the wording before widening the pilot to other map readings, warnings, radial menus and world labels. See the [original research](research/localization_2026-12-19.md) for the proposed walkthrough and scope.
+The 26 messages cover New pad, both shapes and their shared tooltip, plus the slip's position, heading, selected target, bearing, design height, expanded point coordinates and HERE readings. Check both shapes at normal and narrow widths. Keep punctuation with the preceding character and 按 Enter 键 together when it fits. Verify right-click cancellation after one corner.
+
+For fluent review, select a point on a slope and stand away from it. Compare 地面标高 (ground under you), 所选点设计标高 (selected point height) and 当前位置 (local cut or fill). Check 朝向 for camera or travel heading versus 方位角 for the bearing to the point. Compare 设计点 in S&D with 标桩 in game stake mode. Confirm 施工放样 works for the stakeout heading. Keep compass abbreviations, units, point names and IDs unchanged.
+
+Most other text remains English, including More point info itself, source controls, bank and volume details, pad draft instructions, warnings, radial menus and world labels. Check live fonts and review wording before expanding further. See the [original research](research/localization_2026-12-19.md) for the proposed walkthrough and scope.

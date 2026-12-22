@@ -2593,13 +2593,26 @@ static void TestLocalization() {
         CHECK(font && Resolve(PadNew, nullptr).font == font);
         CHECK(!strcmp(Resolve(PadNew, nullptr).text, PadNew.text[zh]));
         CHECK(Supports(font, PadShapeTip.text[zh]));
+        CHECK(Resolve(SlipSurvey, font, " (ft)").font == font);
+        CHECK(!strcmp(Resolve(SlipSurvey, font, "\xef\xbf\xbf").text, "SURVEY")); // missing suffix glyph
         CHECK(Supports(font, SlipHere.text[zh]) && Supports(font, SlipCut.text[zh]) && Supports(font, SlipFill.text[zh]));
         ImGui::NewFrame();
         {
             paper::Font scope(font, paper::kSmall);
-            const auto tip = mapview::WrappedText(PadShapeTip.text[zh], 100);
-            CHECK(tip.find('\n') != std::string::npos);
-            CHECK(tip.find("Enter") != std::string::npos);
+            const std::string source = PadShapeTip.text[zh];
+            const auto comma = source.rfind("\xef\xbc\x8c");
+            CHECK(comma != std::string::npos);
+            // Recreate the exact break before the second comma, plus TipNow's width and narrower layouts.
+            for (float width : {ImGui::CalcTextSize(source.substr(0, comma).c_str()).x,
+                                ImGui::GetFontSize() * 28, 160.f, 100.f}) {
+                auto tip = mapview::WrappedText(source.c_str(), width);
+                CHECK(tip.find('\n') != std::string::npos);
+                CHECK(tip.find("\n\xef\xbc\x8c") == std::string::npos && tip.find("\n\xe3\x80\x82") == std::string::npos);
+                CHECK(tip.find("\xe6\x8c\x89 Enter \xe9\x94\xae") != std::string::npos);
+                CHECK(ImGui::CalcTextSize(tip.c_str()).x <= width);
+                std::erase(tip, '\n');
+                CHECK(tip == source);
+            }
         }
         ImGui::Render();
         puts("Chinese pilot exercised with Microsoft YaHei");
@@ -2609,9 +2622,12 @@ static void TestLocalization() {
     language = 0;
     CHECK(r.Button("Freeform##pk") && !r.st.pen.freeform);
     CHECK(!strcmp(Resolve(SlipHere, nullptr).text, "HERE"));
+    language = zh;
     r.Click(0, r.Px(5, 8));
+    CHECK(r.st.pen.draft.size() == 1);
     r.Click(1, r.Px(15, 12));
     CHECK(r.st.pen.draft.empty() && !Planted(r));
+    language = 0;
 }
 static void TestPenPad() {
     // two opposite corners: one PlantMany of 4 sticks, level from the first corner, in the first free colour

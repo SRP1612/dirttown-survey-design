@@ -171,10 +171,49 @@ int main() {
     change.name = "language"; change.value = "zh-cn";
     MapEdit(change); ReadLanguage();
     REQUIRE(languageCode == "zh-CN" && SettingsSnapshot().language == "zh-CN");
+    {
+        using namespace l10n;
+        const Message labels[] = {SlipSurvey, SlipEast, SlipNorth, SlipGround, SlipPosition, SlipHeading, SlipMove,
+            SlipElement, SlipStakeout, SlipPoint, SlipStake, SlipNone, SlipBearing, SlipDesign, SlipPointEast, SlipPointNorth};
+        for (auto msg : labels) REQUIRE(Resolve(msg, nullptr).text == msg.text[0]); // Latin-only atlas
+        const char* file = "C:/Windows/Fonts/msyh.ttc";
+        if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
+            auto* face = io.Fonts->AddFontFromFileTTF(file, 16);
+            REQUIRE(face);
+            ImGui::NewFrame();
+            ImGui::SetNextWindowSize(ImVec2(270, 400));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14, 10));
+            ImGui::Begin("##localized_slip");
+            for (auto msg : labels) {
+                const auto resolved = Resolve(msg, nullptr);
+                REQUIRE(resolved.font == face && resolved.text == msg.text[language]);
+            }
+            auto* dl = ImGui::GetWindowDrawList();
+            Hud at{};
+            const float stride = 22 + ImGui::GetStyle().ItemSpacing.y;
+            float top = ImGui::GetCursorPosY();
+            DrawSlipPosition(dl, at);
+            REQUIRE(ImGui::GetCursorPosY() - top == 2 * stride);
+            at.have = at.ground = at.headingOk = at.headingTravel = true;
+            at.x = 123.456; at.z = 654.321; at.elev = 10.25f; at.heading = 315;
+            top = ImGui::GetCursorPosY();
+            DrawSlipPosition(dl, at);
+            Row(dl, SlipDesign, "12.345");
+            Row(dl, SlipPointEast, "-12345.67");
+            Row(dl, SlipPointNorth, "12345.67");
+            REQUIRE(ImGui::GetCursorPosY() - top == 7 * stride);
+            ToStake(dl, at);
+            ImGui::End();
+            ImGui::PopStyleVar();
+            ImGui::Render();
+            puts("PASS Chinese slip labels, fallback and row fit with Microsoft YaHei");
+        }
+    }
     change.value = "unknown"; MapEdit(change);
     REQUIRE(languageCode == "zh-CN" && DesignSig() == beforeUnits);
     languageCode = "unsupported"; ReadLanguage();
     REQUIRE(SettingsSnapshot().language == "en" && !readout::standard);
+    REQUIRE(!strcmp(l10n::Resolve(l10n::SlipDesign, nullptr).text, "DESIGN") && DesignSig() == beforeUnits);
     change.name = "readout units"; change.value = "Standard";
     MapEdit(change);
     REQUIRE(units == "standard");

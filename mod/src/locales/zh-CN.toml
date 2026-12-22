@@ -1,4 +1,20 @@
 # Simplified Chinese pilot. Source records the English wording used for the draft.
+SlipSurvey = { source = "SURVEY", text = "测量" }
+SlipEast = { source = "E", text = "东坐标" }
+SlipNorth = { source = "N", text = "北坐标" }
+SlipGround = { source = "ELEV", text = "地面标高" }
+SlipPosition = { source = "POSITION", text = "位置" }
+SlipHeading = { source = "HEADING", text = "朝向" }
+SlipMove = { source = "move to read", text = "移动后显示" }
+SlipElement = { source = "S&D ELEMENT", text = "S&D 设计要素" }
+SlipStakeout = { source = "STAKEOUT", text = "施工放样" }
+SlipPoint = { source = "POINT", text = "设计点" }
+SlipStake = { source = "STAKE", text = "标桩" }
+SlipNone = { source = "none", text = "未选择" }
+SlipBearing = { source = "BRG", text = "方位角" }
+SlipDesign = { source = "DESIGN", text = "所选点设计标高" }
+SlipPointEast = { source = "PT E", text = "所选点东坐标" }
+SlipPointNorth = { source = "PT N", text = "所选点北坐标" }
 SlipHere = { source = "HERE", text = "当前位置" }
 SlipOnGrade = { source = "ON GRADE", text = "已达标高" }
 SlipCut = { source = "CUT", text = "需挖" }

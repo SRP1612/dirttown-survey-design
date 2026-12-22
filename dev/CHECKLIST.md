@@ -249,11 +249,11 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Simplified Chinese language pilot
 
-[`display.language`](checklist/controls.toml) · [Map settings](../docs/GUIDE.md#map-settings) · [settings_spec_test](../mod/tests/settings_spec_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp)
+[`display.language`](checklist/controls.toml) · [Map settings](../docs/GUIDE.md#map-settings) · [settings_spec_test](../mod/tests/settings_spec_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [test_guide_test](../mod/tests/test_guide_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp)
 
-- **Try** On a disposable site with a pad, choose zh-CN in Settings > Units & HUD. Open Edit > Draw > New pad and hover the shape toggle. Begin a rectangle, right-click to cancel and walk across cut and fill. Restore en.
-- **Expect** The controls still toggle and cancel without planting. HERE keeps the correct direction, colour and depth. Missing glyphs fall back to English. Restoring en leaves the design and units unchanged.
-- **UI and guide capture** Capture the selected language, pad controls, wrapped tooltip and slip at cut and fill. Check for missing glyphs or clipping and record the game language.
+- **Try** Select a corner of a sloped pad and stand away from it. Compare the slip and More point info in en and zh-CN via Settings > Units & HUD. In Edit > Draw > New pad hover both shapes. Begin a rectangle, right-click to cancel and walk across cut and fill. Restore en.
+- **Expect** ELEV follows the ground while DESIGN stays at the selected point height. Coordinates, bearing, units and IDs match. HERE keeps the correct direction, colour and depth. The shape toggle and cancel work without planting. Missing glyphs use English. Restoring en preserves the design.
+- **UI and guide capture** Record game language and capture the setting, paired slip readings, both shapes and their tooltip at normal and narrow widths. Check for clipping, missing glyphs, punctuation starting a line or a split press Enter instruction.
 - **Actions and defaults** `Setting`, `language = en`
 
 ### Survey slip

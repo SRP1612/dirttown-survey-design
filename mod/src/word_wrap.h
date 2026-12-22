@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace wordwrap {
@@ -25,8 +26,47 @@ template <class Measure> std::vector<std::string> BreakLines(const std::string& 
     return out;
 }
 
+// Chinese can break between characters. Include spaces and Latin words in
+// the same fit pass so a long unspaced prefix doesn't force an extra line.
+template <class Measure> std::vector<std::string> BreakChinese(std::string_view text, float width, Measure measure) {
+    std::vector<std::string> out;
+    std::string line;
+    while (!text.empty()) {
+        bool space = text.front() == ' ';
+        while (!text.empty() && text.front() == ' ') text.remove_prefix(1);
+        if (text.empty()) break;
+        size_t n = 1;
+        if (static_cast<unsigned char>(text.front()) < 0x80) {
+            // ASCII keys, signed numbers and units are indivisible.
+            while (n < text.size() && text[n] != ' ' && static_cast<unsigned char>(text[n]) < 0x80) ++n;
+        } else {
+            while (n < text.size() && (text[n] & 0xc0) == 0x80) ++n;
+            // Keep "press <key>" together when it can fit on a fresh line.
+            if (text.starts_with("\xe6\x8c\x89 ")) { // U+6309
+                size_t end = n + 1;
+                while (end < text.size() && text[end] != ' ' && static_cast<unsigned char>(text[end]) < 0x80) ++end;
+                if (text.substr(end).starts_with(" \xe9\x94\xae") && measure(std::string(text.substr(0, end + 4))) <= width)
+                    n = end + 4; // space and U+952E
+            }
+        }
+        // Full-width comma, full stop, list comma, question and exclamation marks.
+        constexpr std::string_view closing = "\xef\xbc\x8c\xe3\x80\x82\xe3\x80\x81\xef\xbc\x9f\xef\xbc\x81";
+        while (n + 3 <= text.size() && closing.find(text.substr(n, 3)) != std::string_view::npos) n += 3;
+        const std::string token(text.substr(0, n));
+        const std::string next = line + (space && !line.empty() ? " " : "") + token;
+        if (!line.empty() && measure(next) > width) { out.push_back(line); line = token; }
+        else line = next;
+        text.remove_prefix(n);
+    }
+    if (!line.empty()) out.push_back(line);
+    return out;
+}
+
 // Slip variant: split an oversized word only when necessary, keeping numbers intact.
 template <class Measure> std::vector<std::string> BreakFit(const std::string& text, float width, Measure measure) {
+    // UTF-8 lead bytes for common Han characters (U+4E00..U+9FFF).
+    if (text.find_first_of("\xe4\xe5\xe6\xe7\xe8\xe9") != std::string::npos)
+        return BreakChinese(text, width, measure);
     std::vector<std::string> out;
     for (const auto& line : BreakLines(text, width, measure)) {
         if (measure(line) <= width) { out.push_back(line); continue; }

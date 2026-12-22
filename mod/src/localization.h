@@ -24,12 +24,14 @@ inline bool Supports(ImFont* font, const char* text) {
 }
 
 // Use one face for measurement and drawing. Read the host's atlas without changing its sources.
-inline Label Resolve(Message msg, ImFont* preferred) {
+inline Label Resolve(Message msg, ImFont* preferred, const char* suffix = "") {
     const char* text = msg.text[language];
     if (language && text && ImGui::GetCurrentContext()) {
-        if (Supports(preferred, text)) return {text, preferred};
+        // A translated prefix can share a line with units or a compass bearing.
+        auto covers = [&](ImFont* face) { return Supports(face, text) && Supports(face, suffix); };
+        if (covers(preferred)) return {text, preferred};
         for (ImFont* face : ImGui::GetIO().Fonts->Fonts)
-            if (face != preferred && Supports(face, text)) return {text, face};
+            if (face != preferred && covers(face)) return {text, face};
     }
     return {msg.text[0], preferred};
 }

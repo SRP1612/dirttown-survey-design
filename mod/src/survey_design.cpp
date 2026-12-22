@@ -6440,6 +6440,13 @@ static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col 
     ImGui::Dummy(ImVec2(full, rh));
 }
 
+// Only the caption is translated. Numeric readouts and point names retain their original face.
+static void Row(ImDrawList* dl, l10n::Message msg, const char* value, ImU32 col = paper::kInk,
+                ImFont* valueFace = paper::fMonoBold) {
+    const auto label = l10n::Resolve(msg, paper::fBold);
+    Row(dl, label.text, value, col, label.font, valueFace);
+}
+
 static void DrawSlipVolumes(ImDrawList* dl, const Hud& h) {
     if (!g_volOn) return;
     using namespace paper;
@@ -6561,6 +6568,24 @@ static const char* Point(float d) {
     float a = std::fmod(d + 22.5f, 360.0f); if (a < 0) a += 360.0f;
     return n[int(a / 45.0f) & 7];
 }
+static void DrawSlipPosition(ImDrawList* dl, const Hud& h) {
+    using namespace paper;
+    char v[64];
+    if (h.have) {
+        snprintf(v, sizeof v, "%.3f", readout::Length(h.x + h.e0)); Row(dl, l10n::SlipEast, v);
+        snprintf(v, sizeof v, "%.3f", readout::Length(-h.z + h.n0)); Row(dl, l10n::SlipNorth, v);
+        if (h.ground) snprintf(v, sizeof v, "%.3f", readout::Length(h.elev)); else snprintf(v, sizeof v, "--");
+        Row(dl, l10n::SlipGround, v);
+    } else Row(dl, l10n::SlipPosition, "--");
+    if (h.headingOk) {
+        snprintf(v, sizeof v, "%03.0f\xC2\xB0 %s%s", std::fmod(h.heading + 360.0f, 360.0f), Point(h.heading), h.headingTravel ? " ~" : "");
+        Row(dl, l10n::SlipHeading, v);
+    } else {
+        const auto move = l10n::Resolve(l10n::SlipMove, fMonoBold);
+        Row(dl, l10n::SlipHeading, move.text, kInk, move.font);
+    }
+}
+
 static void Compass(ImDrawList* dl, float heading, bool ok) {
     using namespace paper;
     const float k = S();
@@ -6610,10 +6635,11 @@ static void ToStake(ImDrawList* dl, const Hud& h) {
     }
     char a[48], b[48];
     if (h.dist < 1000) snprintf(a, sizeof a, "%.2f %s", readout::Length(h.dist), readout::Unit()); else snprintf(a, sizeof a, "%.0f %s", readout::Length(h.dist), readout::Unit());
-    snprintf(b, sizeof b, "BRG %03.0f\xC2\xB0 %s", h.bearing, Point(float(h.bearing)));
+    const auto bearing = l10n::Resolve(l10n::SlipBearing, fBold, " 0123456789\xC2\xB0 NESW");
+    snprintf(b, sizeof b, "%s %03.0f\xC2\xB0 %s", bearing.text, h.bearing, Point(float(h.bearing)));
     float tx = c.x + r + 12 * k;
     { Font f(fMonoBold, kMono * 1.5f); dl->AddText(ImVec2(tx, p.y + 6 * k), h.dist < 0.25 ? kRed : kInk, a); }
-    { Font f(fBold, kCaps); dl->AddText(ImVec2(tx, p.y + 34 * k), kMuted, b); }
+    { Font f(bearing.font, kCaps); dl->AddText(ImVec2(tx, p.y + 34 * k), kMuted, b); }
     ImGui::Dummy(ImVec2(w, hh));
 }
 
@@ -10289,7 +10315,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
         dl->PushClipRectFullScreen(); Paper(dl, wp, ImVec2(wp.x + ws.x, wp.y + ws.y)); dl->PopClipRect();
-        { Font f(fBlack, kSection); ImGui::TextUnformatted(readout::standard ? "SURVEY (ft)" : "SURVEY (m)"); }
+        { const auto title = l10n::Resolve(l10n::SlipSurvey, fBlack, readout::standard ? " (ft)" : " (m)");
+          Font f(title.font, kSection); ImGui::Text("%s (%s)", title.text, readout::Unit()); }
         Rule();
         { static bool mapDiscovered = false;
           if (g_mapOpen) mapDiscovered = true;
@@ -10305,15 +10332,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
           }
         }
         char v[64];
-        if (h.have) {
-            snprintf(v, sizeof v, "%.3f", readout::Length(h.x + h.e0)); Row(dl, "E", v);
-            snprintf(v, sizeof v, "%.3f", readout::Length(-h.z + h.n0)); Row(dl, "N", v);
-            if (h.ground) snprintf(v, sizeof v, "%.3f", readout::Length(h.elev)); else snprintf(v, sizeof v, "--");
-            Row(dl, "ELEV", v);
-        } else Row(dl, "POSITION", "--");
-        if (h.headingOk) snprintf(v, sizeof v, "%03.0f\xC2\xB0 %s%s", std::fmod(h.heading + 360.0f, 360.0f), Point(h.heading), h.headingTravel ? " ~" : "");
-        else snprintf(v, sizeof v, "move to read");
-        Row(dl, "HEADING", v);
+        DrawSlipPosition(dl, h);
         Compass(dl, h.heading, h.headingOk);
         Rule();
         const auto pointsKey = KeyOr("independent design", "unbound");
@@ -10443,8 +10462,14 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         // Original ground and world overlay details live in Map > Survey.
         if (h.design) {
             Rule();
-            { Font f(fBlack, kCaps); ImGui::TextUnformatted(g_independent ? "S&D ELEMENT" : "STAKEOUT"); }
-            if (h.stakeSel) Row(dl, g_independent ? "POINT" : "STAKE", h.stakeName); else Row(dl, g_independent ? "POINT" : "STAKE", "none", kMuted);
+            { const auto title = l10n::Resolve(g_independent ? l10n::SlipElement : l10n::SlipStakeout, fBlack);
+              Font f(title.font, kCaps); ImGui::TextUnformatted(title.text); }
+            const auto target = g_independent ? l10n::SlipPoint : l10n::SlipStake;
+            if (h.stakeSel) Row(dl, target, h.stakeName);
+            else {
+                const auto none = l10n::Resolve(l10n::SlipNone, fMonoBold);
+                Row(dl, target, none.text, kMuted, none.font);
+            }
             if (h.typing) {
                 char t[40]; snprintf(t, sizeof t, "%s%s", h.typed, (GetTickCount64() / 500) % 2 ? "_" : " ");
                 Row(dl, readout::standard ? "SET HEIGHT (ft)" : "SET HEIGHT (m)", t, kRed);
@@ -10452,7 +10477,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             }
             if (h.stakeSel) {                                    // the way to the selected stake and its height
                 ToStake(dl, h);
-                snprintf(v, sizeof v, "%.3f", readout::Length(h.sy)); Row(dl, "DESIGN", v);
+                snprintf(v, sizeof v, "%.3f", readout::Length(h.sy)); Row(dl, l10n::SlipDesign, v);
             }
             const auto here = l10n::Resolve(l10n::SlipHere, fBold);
             auto hereRow = [&](l10n::Message msg, ImU32 colour, double depth = 0) {
@@ -10481,8 +10506,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                     s_slipExtra = !s_slipExtra;
                 if (s_slipExtra) {
                     if (h.stakeSel) {
-                        snprintf(v, sizeof v, "%.2f", readout::Length(h.sx + h.e0)); Row(dl, "PT E", v);
-                        snprintf(v, sizeof v, "%.2f", readout::Length(-h.sz + h.n0)); Row(dl, "PT N", v);
+                        snprintf(v, sizeof v, "%.2f", readout::Length(h.sx + h.e0)); Row(dl, l10n::SlipPointEast, v);
+                        snprintf(v, sizeof v, "%.2f", readout::Length(-h.sz + h.n0)); Row(dl, l10n::SlipPointNorth, v);
                     }
                     if (h.here && h.hereOn[0]) Row(dl, "ON", h.hereOn);
                     if (h.bend) {
