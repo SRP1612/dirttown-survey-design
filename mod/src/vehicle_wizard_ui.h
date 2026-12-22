@@ -1,5 +1,76 @@
 #pragma once
+#include "vehicle_sweep.h"
 namespace vehicle_wizard {
+static void EdgePreview() {
+    trial::Edge e{};
+    if (!trial::Pose(g_machine,&e) || std::abs(e.width-ui.width)>.01f) {
+        ImGui::TextWrapped("Edge changed or unreadable. Recheck the tool.");
+        return;
+    }
+    const auto line=vehicle_geometry::Points(e);
+    ImGui::TextWrapped("Edge height (m)    Tip %.3f    Centre %.3f    Tip %.3f",
+        line.minus.y,line.centre.y,line.plus.y);
+    const auto& m=ui.model;
+    if (contour::Detect(g_machine)!=contour::Driver::Script) return;
+    const int body=vehicle_presets::CuttingBody(m);
+    if (body>=0 && !vehicle_geometry::Check(g_machine,body,e)) {
+        ImGui::TextWrapped("Cannot confirm the tool midpoint. Level the tool and check again.");
+        return;
+    }
+    if (!ui.leverOnly || ui.guidance || !vehicle_presets::BoomAxis(m,ui.width)) return;
+    ImGui::TextWrapped("Experimental boom test moves up and down. Park clear with the bucket in mid-air. Esc stops motion.");
+    if (ImGui::Button("Test boom response")) StartSweep(0,true);
+    if (!ui.response.Valid()) return;
+    auto show=[](const char* label,const vehicle_response::Leg& leg) {
+        ImGui::TextWrapped("%s    %.2f m/s    Delay %.0f ms    Coast %.0f mm",label,leg.speed,leg.delay*1000,leg.coast*1000);
+    };
+    show("Raise",ui.response.up);show("Lower",ui.response.down);
+    if (!g_independent || !g_curves || !g_contourEnabled || !ProjectRoad() || ui.source=="Draft") {
+        ImGui::TextWrapped("Finish any edits and select an S&D road before starting.");
+    } else {
+        ImGui::TextWrapped("Position both tips over the road near grade. This start controls only the boom. Manual input releases it.");
+        if (!ImGui::Button("Start tested boom height control")) return;
+        if (!CurrentSetup()) {ui.notice="Check the vehicle and attachment again.";return;}
+        ui.Close();ui.limiter=false;ui.height=true;
+        ToggleFollow();
+        ui.height=false;
+    }
+}
+static void SweepOptions() {
+    const auto& m=ui.model;
+    const auto d=contour::Detect(g_machine);
+    unsigned count=0;
+    for (const auto& a:m.axes) if (Offered(m,a,d)) ++count;
+    if (!count) {
+        ImGui::TextWrapped("No automatic sweep for this tool. Use manual recording.");
+        return;
+    }
+    if (!ui.configure) {
+        if (ImGui::Button("Automatic calibration...")) ui.configure=true;
+        return;
+    }
+    ImGui::TextWrapped("Park clear on a test site. The tool can dig or hit objects. It does not return to rest. Esc or %s stops the sweep.",ui.binding);
+    ImGui::TextWrapped("Up to %u local F8 dumps. Defaults and saved overrides may differ from active bindings.",1+2*count);
+    for (const auto& a:m.axes) {
+        const auto key=LeverName(m,a);
+        if (!Offered(m,a,d)) {ImGui::TextDisabled("%s   manual only",key.c_str());continue;}
+        ImGui::TextWrapped("%s   %s / %s",key.c_str(),a.first.c_str(),a.second.c_str());
+        auto show=[](const Control& c,const char* source) {
+            for (auto& [device,value]:c.bindings)
+                ImGui::TextWrapped("  %s %s   %s",source,device.c_str(),inspector::Binding(value).c_str());
+        };
+        for (const auto& c:m.controls) if (c.name==key) show(c,"Default");
+        if (ui.bindings.contains(key)) show(ui.bindings.at(key),"Override");
+    }
+    if (ImGui::Button("Move to all extents + record")) StartSweep();
+    ImGui::SameLine();
+    if (ImGui::Button("Back")) ui.configure=false;
+    if (const auto target=SweepTarget(); target && ui.configure && !ui.sweep.Running()) {
+        ImGui::TextWrapped("After a full sweep, save the profile and start %s on %s immediately. This updates any saved ranges.",
+            ui.automatic?grade_profile::Label(ui.mode):"bucket braking",g_design.f[ProjectRoad()->feature].Code().c_str());
+        if (ImGui::Button("Sweep, save and track")) StartSweep(target);
+    }
+}
 static void AxisHint(const Axis& a) {
     if (a.label=="Blade angle") ImGui::TextWrapped("Angle swings one end forward.");
     else if (a.label=="Blade tilt") ImGui::TextWrapped("Tilt raises one corner.");
@@ -60,7 +131,7 @@ static void EditAxis() {
 static void Review() {
     auto& m=ui.model;
     int valid=0;
-    ImGui::TextWrapped("Only complete ranges are saved. Tracking stays unchanged.");
+    ImGui::TextWrapped("Only complete ranges are saved. Check direction before applying.");
     for (size_t i=0;i<m.axes.size();++i) {
         auto& a=m.axes[i];
         ImGui::PushID(int(i));
@@ -68,18 +139,26 @@ static void Review() {
         ImGui::SameLine();
         if (a.Valid()) {
             ++valid;
-            ImGui::TextWrapped("%s   %.2f to %.2f %s",a.label.c_str(),std::min(a.value[1],a.value[2]),
-                        std::max(a.value[1],a.value[2]),a.unit.c_str());
+            ImGui::TextWrapped("%s   %s %.2f / %s %.2f %s%s",a.label.c_str(),a.first.c_str(),a.value[1],
+                        a.second.c_str(),a.value[2],a.unit.c_str(),a.value[1]>a.value[2]?" (reversed)":"");
         } else ImGui::TextWrapped("%s   %s",a.label.c_str(),a.TooLittleTravel()?"Retake both ends - no clear movement":"skipped");
+        if (ui.results.contains(a.key)) ImGui::TextDisabled("Last sweep: %s",ui.results.at(a.key).c_str());
         ImGui::PopID();
     }
     ImGui::Separator();
+    const bool option=ui.width && !ui.automatic && !ui.guidance && Limiter(m).mode==grade_profile::Mode::Limit;
+    if (option) ImGui::TextWrapped("Apply for this seat: bucket braking only. Dig manually.");
     ImGui::BeginDisabled(!valid);
     if (ImGui::Button("Save local profile")) Save();
+    if (ui.open && (ui.automatic || option) && !ui.guidance) {
+        ImGui::SameLine();
+        if (ImGui::Button("Apply and start tracking")) ApplyTracking(option);
+    }
     ImGui::EndDisabled();
 }
 static void Frame(bool gui,bool escape) {
     if (!gui || !g_machine || !contour::Supported() || !SoloSession()) {
+        contour::StopProbe();
         if (ui.machine) ui={};
         return;
     }
@@ -92,9 +171,10 @@ static void Frame(bool gui,bool escape) {
     }
     if (key) {
         if (!ui.eligible) {Say("%s",ui.notice.empty()?"No supported tool or measurable grading axes in this seat.":ui.notice.c_str());return;}
+        if (ui.sweep.Running()) return AbortSweep("Stopped. Existing ranges unchanged.");
         if (ui.slot>=0) {ui.slot=-1;ui.notice="Recording paused.";return;}
         if (ui.open) {ui.Close();return;}
-        ui.open=true;ui.review=!ui.source.empty() && ui.source!="Draft";ui.promptUntil=0;
+        ui.open=true;ui.review=vehicle_registration::Measured(ui.model);ui.promptUntil=0;
     }
     bool prompt=!inspector::panel.machine && !ui.open && ui.eligible && GetTickCount64()<ui.promptUntil;
     if (!prompt && !ui.open) return;
@@ -104,9 +184,10 @@ static void Frame(bool gui,bool escape) {
             CheckMount();
             ui.nextMountCheck=now+250;
         }
-        Poll();
+        if (ui.sweep.Running()) SweepFrame(now); else Poll();
+        if (!ui.open) return;
     }
-    const bool compact=prompt || ui.slot>=0;
+    const bool compact=prompt || ui.slot>=0 || ui.sweep.Running();
     const auto& io=ImGui::GetIO();
     const float k=paper::S();
     ImGui::SetNextWindowPos(compact?ImVec2(io.DisplaySize.x-18*k,io.DisplaySize.y*.46f):ImVec2(io.DisplaySize.x*.5f,io.DisplaySize.y*.45f),
@@ -130,7 +211,19 @@ static void Frame(bool gui,bool escape) {
         ImGui::TextColored(ImVec4(1,.81f,.38f,1),"S&D   /   TOOL CALIBRATION");
         ImGui::TextWrapped("%s    %s",m.id.c_str(),ui.source.c_str());
         if (prompt) {
-            ImGui::TextWrapped("Optional tool measurements    %s",ui.binding);
+            ImGui::TextWrapped("%s    %s",ui.binding,m.revision=="stock" || !ui.width?"Optional tool measurements":"Add vehicle to contour tracking");
+        } else if (ui.sweep.phase==Sweep::Response) {
+            const int sign=ui.sweep.test.Direction();
+            ImGui::TextWrapped("Testing boom    %s",sign>0?"Raising":sign<0?"Lowering":"Checking stop");
+            ImGui::TextWrapped("Esc or %s to stop.",ui.binding);
+        } else if (ui.sweep.Running()) {
+            const auto& b=ui.sweep;
+            const auto& a=b.draft[b.axes[b.current]];
+            if (!b.position) ImGui::TextWrapped("Recording rest for all axes.");
+            else ImGui::TextWrapped("%u / %u   %s   %s",unsigned(b.current+1),unsigned(b.axes.size()),
+                a.label.c_str(),(b.position==1?a.first:a.second).c_str());
+            ImGui::TextWrapped("%s   /   %u samples",b.phase==Sweep::Move?"Moving":b.phase==Sweep::Settle?"Settling":"Waiting for F8",ui.samples.count);
+            ImGui::TextWrapped("Esc or %s to stop.",ui.binding);
         } else if (ui.slot>=0) {
             if (ui.slot==3) ImGui::TextWrapped("Press F8 to export a dump for joint readings.");
             else {
@@ -149,22 +242,34 @@ static void Frame(bool gui,bool escape) {
             ImGui::TextWrapped("%s to return to the panel.",ui.binding);
         } else {
             ImGui::Separator();
-            ImGui::TextWrapped("Tracking    %s",ui.guidance?"Guidance only":ui.capability.c_str());
-            if (ui.automatic && !ui.guidance)
-                ImGui::TextWrapped("Tracking supported. Calibration is optional.");
-            else ImGui::TextWrapped("Recording travel cannot enable automatic tracking.");
+            ImGui::TextWrapped("Standard tracking    %s",vehicle_registration::Support(ui.width>0,ui.mode,ui.guidance,ui.limiter));
+            if (ui.width && !ui.automatic && !ui.guidance && !ui.limiter)
+                ImGui::TextWrapped("Standard grade control unavailable (%s).",ui.reason.c_str());
             if (m.fixedBucket) ImGui::TextWrapped("Fixed bucket    No attachment check needed.");
             if (m.pinned) {
                 ImGui::TextWrapped("Attachment    %s",m.attachment.empty()?"Unconfirmed":m.attachment.c_str());
                 if (ImGui::Button("Check mount")) CheckMount();
             }
             const bool verified=!m.attachment.empty() && (!m.pinned || ui.tool);
-            if (verified && m.axes.empty() && !m.fixedBucket && !ui.automatic) {
+            if (verified && m.revision!="stock" && ui.width && !ui.configure) {
+                ImGui::TextWrapped("Edge %.2f m    Revision %s",ui.width,m.revision.c_str());
+                const auto keyName=CurrentKey("follow curves");
+                if (!keyName.empty()) ImGui::TextWrapped("Select an S&D road and press %s with this panel closed.",keyName.c_str());
+                if (ui.source.empty() && vehicle_registration::Matches(m,ui.width)) {
+                    ImGui::TextWrapped("Save this setup locally without moving the tool. Tracking stays off.");
+                    if (ImGui::Button("Add vehicle")) Save();
+                }
+            }
+            if (ui.open && verified && ui.width && !ui.configure) EdgePreview();
+            if (ui.open && verified && m.axes.empty()) {
                 if (ImGui::Button("Read joint list from F8 dump")) Start(3);
             }
-            if (verified && !m.axes.empty()) {
-                ImGui::TextWrapped("F8 exports a game dump for measurements.\nYou can also enter values manually.");
-                if (ui.review) Review();else EditAxis();
+            if (ui.open && verified && !m.axes.empty() && !ui.sweep.Running()) {
+                SweepOptions();
+                if (!ui.configure) {
+                    ImGui::TextWrapped("F8 exports a game dump. You can also enter values manually.");
+                    if (ui.review) Review();else EditAxis();
+                }
             }
             ImGui::Separator();
             if (ImGui::Button(ui.guidance?"Restore standard controls":"Guidance only this seat")) {

@@ -17,6 +17,7 @@ struct Profile {
     Boom excavator = Boom::None;
     const char* stick=nullptr;
     const char* curl=nullptr;
+    bool leverOnly=false;
 };
 inline const char* Label(Mode mode) {
     if (mode == Mode::Limit) return "bucket limiter";
@@ -198,6 +199,12 @@ inline Profile Classify(const Spec& spec, std::string_view script) {
             if (handle.starts_with("local")) handle.erase(0,5);
         }
     }
+    // A lever-driven bucket may be eligible for a separate measured test.
+    // Keep ordinary tracking in guidance and exclude partial grade scripts.
+    if (bucket && !spec.tilt && code.find("machine.grade")==code.npos &&
+        code.find("machine.lever(")!=code.npos && code.find("functionstep(")!=code.npos &&
+        code.find(":ask(")!=code.npos)
+        return {Mode::Guidance,"lever-driven bucket",width,Boom::None,nullptr,nullptr,true};
     auto calls = [&](const char* method) { return code.find(handle + ":" + method + "()") != code.npos; };
     if (!SimpleName(handle) || !calls("engaged") || !calls("error") || !calls("let_go") ||
         code.find("machine.grade(") != code.rfind("machine.grade(") ||

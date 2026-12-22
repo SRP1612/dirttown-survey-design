@@ -14,6 +14,36 @@ joint = "curl"
 edge = { body = "bucket", across = [1, 0, 0], width = 2.15 }
 )");
     assert(fixed.fixedBucket && !fixed.pinned && fixed.axes.empty());
+    Model mod;
+    Definition(mod,R"(
+[scripts]
+step="work.luau"
+[[grade_hold]]
+name="grade"
+edge={body="bucket",across=[1,0,0],width=3.5}
+[[joint]]
+name="raise"
+kind="hinge"
+child="boom"
+min_deg=-40
+max_deg=50
+[[ram]]
+joint="raise"
+ask="boom.value"
+[[control]]
+name="boom"
+kind="axis"
+ends=["Lower","Raise"]
+)");
+    auto& joint=mod.axes.at(0);
+    assert(Implement(mod,joint)==Role::Boom);
+    joint.Set(0,0,false);joint.Set(1,48,false);joint.Set(2,-39,false);
+    assert(FullTravel(joint));
+    joint.Set(2,-20,false);assert(joint.Valid() && !FullTravel(joint));
+    mod.leverForJoint["second"]="boom";assert(Implement(mod,joint)==Role::None);
+    mod.leverForJoint.erase("second");
+    mod.controls[0].name=mod.leverForJoint["raise"]="steer";
+    assert(Implement(mod,joint)==Role::None);
     Pose seated;
     assert(ParseSeat("[machine 14 delivered_pc900lc11_default_dig]\nseated 1\ncarries -\n",
                      "pc900lc11_default_dig",seated) && seated.attachment=="none");
@@ -85,6 +115,17 @@ ends=["dump","curl"]
     // Optional local replay. Never depends on a particular Steam account.
     // [--fixed] machine definition.toml dump.zip [dump.zip ...]
     if (argc==1) return 0;
+    if (string_view(argv[1])=="--discover") {
+        for (int i=2;i<argc;++i) {
+            Model v;
+            std::ifstream file(argv[i]);assert(file);std::ostringstream raw;raw<<file.rdbuf();
+            Definition(v,raw.str());
+            std::cout<<fs::path(argv[i]).filename()<<" ";
+            for (auto& axis:v.axes) if (Implement(v,axis)!=Role::None) std::cout<<axis.key<<" ";
+            std::cout<<"\n";
+        }
+        return 0;
+    }
     const bool expectFixed=string_view(argv[1])=="--fixed";
     const int machine=expectFixed ? 2 : 1;
     assert(argc>=machine+3);

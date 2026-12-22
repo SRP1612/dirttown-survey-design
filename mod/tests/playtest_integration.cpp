@@ -559,6 +559,83 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             REQUIRE(g_bakeWarning.empty());
             areas[1].mode = 1;
         }
+        // A 129-pair road exceeds one game colour. Exercise the real queue,
+        // including the frame where a second destination becomes locked.
+        {
+            const auto originalSecond=areas[2];
+            stake::Stick second[256]{};
+            areas[2]={1,1,uintptr_t(second),uintptr_t(second),uintptr_t(second+256)};
+            road.pts.clear();
+            for (int i=0;i<129;++i) road.pts.push_back({20.+4*i,80,10+.1*(i%2),i+1,uint32_t(i+1)});
+            g_design.f={road};
+            g_align={align::Build(road,0,[](const stake::P&){return 10.;},5)};
+            g_bank={bank::Make(g_align.front(),0,20)};
+            auto multi=hostBake;
+            multi.autoDivide=true;
+            multi.roadSection=true;
+            multi.refs={{0,129},{0,3}};
+            BakeRoad(0,&multi);
+            REQUIRE(g_map.gameBake && g_map.gameBake->parts.size()==1 && g_map.gameBake->pts.size()==254);
+            REQUIRE(g_map.gameBake->pts.front().x==28 && g_map.gameBake->pts.back().x==532);
+            g_map.gameBake.reset();
+            multi.roadSection=false;
+            multi.refs.clear();
+            g_lockedColours=0xfc;
+            BakeRoad(0,&multi);
+            REQUIRE(!g_map.gameBake && !g_importBusy);
+            g_lockedColours=0;
+            BakeRoad(0,&multi);
+            REQUIRE(g_map.gameBake && g_map.gameBake->parts.size()==2 && !g_importBusy);
+            auto plan=std::move(*g_map.gameBake);
+            g_map.gameBake.reset();
+            REQUIRE(plan.parts[0].colour==1 && plan.parts[1].colour==2 && plan.pts.size()==262);
+            g_lockedColours=4;
+            BakeRoad(0,&plan,1);
+            REQUIRE(!g_importBusy && !StickCount(1) && !StickCount(2));
+            g_lockedColours=0;
+            refusePadMode=true;
+            BakeRoad(0,&plan,1);
+            StepImport();
+            REQUIRE(!g_importBusy && StickCount(1)==1 && g_undo.Size()==1 && strstr(g_hud.msg,"Do not grade"));
+            refusePadMode=false;
+            Undo();
+            REQUIRE(!StickCount(1) && !StickCount(2));
+            BakeRoad(0,&plan,1);
+            StepImport();
+            REQUIRE(g_importBusy && StickCount(1)==64);
+            g_lockedColours=4;
+            StepImport();
+            REQUIRE(!g_importBusy && g_undo.Size()==1 && strstr(g_hud.msg,"Do not grade"));
+            g_lockedColours=0;
+            Undo();
+            REQUIRE(!StickCount(1) && !StickCount(2));
+            BakeRoad(0,&plan,1);
+            for (int i=0;i<6 && g_importBusy;++i) StepImport();
+            REQUIRE(!g_importBusy && StickCount(1)==256 && StickCount(2)==6 && g_undo.Size()==1);
+            REQUIRE(!areas[1].mode && !areas[2].mode);
+            REQUIRE(g_roadBakes[1].pad.size()==256 && g_roadBakes[2].pad.size()==6);
+            Undo();
+            REQUIRE(!StickCount(1) && !StickCount(2) && StickCount(0)==3 && g_undo.Empty());
+            g_roadBakes[1]={}; g_roadBakes[2]={};
+            api.Session = [](int*) { return 0; };
+            const auto savedPad=pad;
+            pad=road; pad.elementId=savedPad.elementId; pad.area=savedPad.area;
+            g_independent=true; g_mapOpen=true;
+            mapview::MapEvent project{mapview::MapEvent::PreviewGameBake};
+            project.autoDivide=true; project.elementId=pad.elementId;
+            PreviewGameBake(project);
+            REQUIRE(g_map.gameBake && !g_map.gameBake->parts.empty() && !g_importBusy);
+            g_independent=false;
+            ConfirmNativeBake(project.elementId,1);
+            REQUIRE(g_importBusy);
+            for (int i=0;i<6 && g_importBusy;++i) StepImport();
+            REQUIRE(!g_importBusy && StickCount(1)>0 && g_undo.Size()==1);
+            Undo();
+            REQUIRE(!StickCount(1) && !StickCount(2) && g_undo.Empty());
+            pad=savedPad;
+            areas[2]=originalSecond;
+            puts("PASS multi-colour road preview, lock change, interruption, host and project planting, grouped undo");
+        }
         api.Session = [](int*) { return 0; };
         areas[1] = originalBlue;
         g_align = savedAlign; g_bank = savedBank; g_design = savedDesign; g_roadWidth = savedWidth;
@@ -1711,6 +1788,75 @@ int wmain(int argc, wchar_t** argv) {
         ClearTool();
         REQUIRE(ui.model.axes.empty() && ui.toolName.empty());
         ui={};
+    }
+    // A whole automatic sweep has a single rest pose. Reject interrupted and
+    // obstructed runs, and keep measured values separate from control authority.
+    {
+        using namespace vehicle_wizard;
+        ui={}; ui.open=true;
+        auto& m=ui.model;
+        m.id="fixture_digger";m.revision="rev1";m.attachment="none";m.build="fixture";
+        calibration::Definition(m,R"(
+[scripts]
+step="step.luau"
+[[grade_hold]]
+name="grade"
+edge={body="bucket",across=[1,0,0],width=2}
+[[joint]]
+name="arm"
+kind="hinge"
+child="boom"
+min_deg=-40
+max_deg=60
+[[ram]]
+joint="arm"
+ask="boom.value"
+[[control]]
+name="boom"
+kind="axis"
+ends=["lower","raise"]
+key="I / K"
+)");
+        ui.bindings=inspector::Overrides("[mod.fixture_digger.boom]\nkey='J / K'\n",m.id,true);
+        auto begin=[&] {
+            ui.samples={};
+            auto& b=ui.sweep;
+            b.driver=contour::Driver::Script;b.phase=Sweep::Capture;
+            b.axes={0};b.seat=2;b.draft=m.axes;
+        };
+        calibration::Pose sample;
+        sample.seat=2;sample.attachment="none";sample.speed=.005;
+        auto take=[&](double angle){
+            sample.joints["arm"]=angle;
+            SweepSample(sample,"",1000,{});
+        };
+        begin();take(5);
+        REQUIRE(contour::probe.load() && !contour::probe.load()->direction && !m.axes[0].seen);
+        sample.seat=3;take(-40);
+        REQUIRE(!ui.sweep.Running() && !contour::probe.load() && !m.axes[0].seen);
+        sample.seat=2;
+        begin();ui.sweep.target=42;
+        SweepFrame(1100);
+        REQUIRE(!ui.sweep.Running() && ui.notice.find("Road or pass changed")!=string::npos);
+        begin();ui.sweep.target=42;take(5);take(-20);take(60);
+        REQUIRE(ui.open && !ui.limiter && !g_follow && ui.notice.find("Tracking stayed off")!=string::npos);
+        REQUIRE(!m.axes[0].seen && Limiter(m).mode==grade_profile::Mode::Guidance);
+        begin();take(5);take(-40);take(60);
+        REQUIRE(ui.review && !ui.sweep.Running() && !contour::probe.load() && !ui.limiter);
+        REQUIRE(ui.samples.count==3 && FullTravel(m.axes[0]) && Limiter(m).mode==grade_profile::Mode::Limit);
+        REQUIRE(ui.results.at("arm")=="Matched declared limits");
+        const string json=MachineReport().Json();
+        REQUIRE(json.find("J / K")!=string::npos && json.find("sd.machine.v1")!=string::npos);
+        PutFile(fixtureRoot+"\\machine.json",json,false);
+        REQUIRE(dump_log::Attach(W(fixtureRoot+"\\machine.zip"),"test",json));
+        m.axes[0].Set(1,-40,true);
+        REQUIRE(Limiter(m).mode==grade_profile::Mode::Guidance);
+        // An F8 export with an unreadable mount is skipped without losing the readings.
+        ui.machine=g_machine+1;
+        REQUIRE(m.revision!="stock" && !MountMatches() && ui.samples.count==3 && ui.results.contains("arm"));
+        REQUIRE(!CheckMount() && !ui.samples.count && ui.results.empty());
+        ui={};
+        puts("PASS vehicle sweep, interrupted capture, obstruction, limiter choice and machine ZIP");
     }
     // the ImGui context (Gemini round 2 #1): Update reads ImGui before the draw half, so the frame binds it first
     {

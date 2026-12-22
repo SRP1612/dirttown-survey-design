@@ -46,8 +46,9 @@ inline std::string Spacing(const std::string& labels, double distance, double ga
 // The game triangulates its own pads. Check that the stakes form a single pad
 // first, sampling a baked strip down to edge pairs the game can join.
 inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vector<bake::Pt>& points, std::string& why, std::string* warning = nullptr,
-                            std::vector<stake::P>* fault = nullptr) {
+                            std::vector<stake::P>* fault = nullptr, bool* bank = nullptr) {
     if (fault) fault->clear();
+    if (bank) *bank = false;   // true: the road's bank blocked the fit, see BankLimit
     why.clear();
     points.clear();
     if (warning) warning->clear();
@@ -67,6 +68,7 @@ inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vecto
                     std::to_string(fit.first+1)+" and #"+std::to_string(fit.first+2),
                     std::hypot(double(float(a.x))-float(b.x),double(float(a.z))-float(b.z)),minGap);
                 if (fault) *fault=fit.close;
+                if (bank) *bank=fit.bank;
             } else why="The strip needs two complete edge pairs.";
             return false;
         }
@@ -96,6 +98,33 @@ inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vecto
         else if (HasNotch(pad)) *warning = "The game may grade across the notch in this pad.";
     }
     return true;
+}
+
+// The generated samples can sit near a level point while the next bend's bank
+// causes the problem. Name the leg and the bend whose Bank control helps.
+// `surface` is the whole road, before a section is clipped.
+inline std::string BankLimit(const align::Alignment& alignment, const bank::Surface& surface,
+                             const std::vector<stake::P>& fault, double gap) {
+    if (fault.size()!=2) return {};
+    bank::Where at;
+    if (!bank::Locate(surface,(fault[0].x+fault[1].x)*.5,(fault[0].z+fault[1].z)*.5,&at)) return {};
+    size_t leg=0;
+    for (size_t i=1; i+1<alignment.pts.size(); ++i) {
+        const double station=road_strip::ControlStation(alignment,surface,i);
+        if (station>=0 && station<=at.s) leg=i;
+    }
+    const bank::Curve* bend=nullptr;
+    double nearest=0;
+    for (const auto& c : surface.cv) {
+        if (!(c.e>0)) continue;
+        const double away=std::max({0.,c.sPC-at.s,at.s-c.sPT});
+        if (!bend || away<nearest) { bend=&c; nearest=away; }
+    }
+    if (!bend) return {};
+    char message[192];
+    snprintf(message,sizeof message,"The bank changes too fast between road points #%zu and #%zu for stakes %.2f %s apart. Lower Bank at point #%zu.",
+        leg+1,leg+2,readout::Length(gap),readout::Unit(),size_t(bend->bend)+2);
+    return message;
 }
 
 // Try a bounded number of shorter spans at either end, using the

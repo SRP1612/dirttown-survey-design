@@ -53,9 +53,10 @@ struct Watch {
 // Dirt Town uses single-disk ZIP32, no archive comment. Preserve all original
 // offsets, including data descriptors, by inserting one stored entry immediately
 // before the central directory. Reject other layouts and repeat attachments.
-inline bool Insert(string& zip, string_view log) {
-    constexpr string_view name = "survey_design.log";
-    if (zip.size() < 22 || zip.size() > 128*1024*1024 || log.empty() || log.size() > 65536) return false;
+inline bool Insert(string& zip, string_view log,bool machine=false) {
+    const string_view name = machine?"survey_design.machine.json":"survey_design.log";
+    if (zip.size() < 22 || zip.size() > 128*1024*1024 || log.empty() ||
+        log.size() > (machine?1024*1024:65536)) return false;
     auto get = [&](size_t pos, int bytes=2) {
         uint32_t value = 0;
         for (int i=0; i<bytes; ++i) value |= uint32_t(uint8_t(zip[pos+i])) << (8*i);
@@ -110,7 +111,7 @@ struct Handle {
     HANDLE value;
     ~Handle() { if (value!=INVALID_HANDLE_VALUE) CloseHandle(value); }
 };
-inline bool Attach(const path& file, string_view log) {
+inline bool Attach(const path& file, string_view log,string_view machine={}) {
     Handle in{CreateFileW(file.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_DELETE,nullptr,
                           OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr)};
     BY_HANDLE_FILE_INFORMATION info{};
@@ -121,6 +122,7 @@ inline bool Attach(const path& file, string_view log) {
     DWORD n=0;
     if (!ReadFile(in.value,bytes.data(),DWORD(bytes.size()),&n,nullptr) || n!=bytes.size() ||
         !Insert(bytes,log)) return false;
+    if (!machine.empty() && !Insert(bytes,machine,true)) return false;
     path temp=file;
     temp+=L".sd.tmp";
     HANDLE out=CreateFileW(temp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
@@ -135,16 +137,16 @@ inline bool Attach(const path& file, string_view log) {
     return false;
 }
 
-struct Job { path file; string log; HMODULE self=nullptr; };
+struct Job { path file; string log,machine; HMODULE self=nullptr; };
 inline std::atomic<int> result{0};
 inline void CALLBACK Write(PTP_CALLBACK_INSTANCE instance, void* context) {
     std::unique_ptr<Job> job(static_cast<Job*>(context));
     FreeLibraryWhenCallbackReturns(instance,job->self);
-    try { result=Attach(job->file,job->log) ? 1 : -1; }
+    try { result=Attach(job->file,job->log,job->machine) ? 1 : -1; }
     catch (...) { result=-1; }
 }
-inline void Submit(path file, string log) {
-    auto job=std::make_unique<Job>(Job{std::move(file),std::move(log)});
+inline void Submit(path file, string log,string machine={}) {
+    auto job=std::make_unique<Job>(Job{std::move(file),std::move(log),std::move(machine)});
     if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,reinterpret_cast<LPCWSTR>(&Write),&job->self)
         && TrySubmitThreadpoolCallback(Write,job.get(),nullptr)) {
         job.release();

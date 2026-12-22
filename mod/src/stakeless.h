@@ -26,13 +26,100 @@ inline bool Valid(const Edge& e) {
     return std::isfinite(e.x) && std::isfinite(e.y) && std::isfinite(e.z) &&
         norm > 0.98 && norm < 1.02 && e.width > 0.1f && e.width <= 12;
 }
-inline bool Pose(uintptr_t machine, Edge* edge) {
+namespace blade_midpoint {
+struct Vec {
+    double x,y,z;
+    double Dot(Vec v) const { return x*v.x+y*v.y+z*v.z; }
+    Vec Cross(Vec v) const { return {y*v.z-z*v.y,z*v.x-x*v.z,x*v.y-y*v.x}; }
+    bool Unit() const { return std::abs(Dot(*this)-1)<.001; }
+};
+struct Frame {
+    Vec origin,across,up,forward;
+    bool Orthonormal() const {
+        return across.Unit() && up.Unit() && forward.Unit() &&
+            std::abs(across.Dot(up))<.001 && std::abs(up.Dot(forward))<.001 &&
+            std::abs(forward.Dot(across))<.001 && across.Cross(up).Dot(forward)>.999;
+    }
+};
+
+// The K11 grade accessor returns the lowest shape contact, including either
+// side plate. Sampling another half-width from that point invents a third tip.
+// Match the plate in blade-local coordinates before using the cutting line
+// measured on the main profile. Do not shift a centred contact or guess from
+// the road, the cab heading, or the sign of the roll.
+inline bool Resolve(const Frame& f, Edge& edge) {
+    const auto& [p,x,y,z]=f;
+    if (!f.Orthonormal() || !(x.Dot({edge.dx,edge.dy,edge.dz})>.999 &&
+          std::abs(edge.width-7.4)<.001)) return false;
+    const Vec delta{edge.x-p.x,edge.y-p.y,edge.z-p.z};
+    const double side=std::abs(delta.Dot(x));
+    if (side<.005) return true;
+    // Plate centre at +/-3.615, bottom at -.703, half-depth .555 about .920 m.
+    if (!(std::abs(side-3.615)<.005 && std::abs(delta.Dot(y)+.703)<.005 &&
+          std::abs(std::abs(delta.Dot(z)-.920)-.555)<.005)) return false;
+    edge.x=p.x-1.0135*y.x+.930*z.x;
+    edge.y=p.y-1.0135*y.y+.930*z.y;
+    edge.z=p.z-1.0135*y.z+.930*z.z;
+    return Valid(edge);
+}
+
+// Steam 27535554, fixed scripted edge. Check the definition, body index,
+// transform stride and columns used by the game's own grade reader.
+inline bool Layout() {
+    return dtg::g_b==&dtg::kPublic &&
+        dtg::Is(0x1E1F51,"4c8b89701d0000450fb691d0100000") &&
+        dtg::Is(0x1E1F90,"4180b968100000007466") &&
+        dtg::Is(0x1E2000,"4d638164100000") && dtg::Is(0x1E2026,"e8d5faffff") &&
+        dtg::Is(0x1E1B72,"49c1e2084c0392801d0000") &&
+        dtg::Is(0x1E1C1D,"c4c17d106260c4410057ffc4c17c5a6a20c4c17c5a5a30c4c17c5a5240");
+}
+inline bool FixedBladeBodies(uintptr_t machine, uintptr_t& bodies) {
+    if (!machine) return false;
+    uintptr_t def=0;
+    int index=-1;
+    uint8_t attached=0;
+    if (!dtg::Rd(machine+0x1D70,&def) || !def || !dtg::Rd(def+0x1068,&attached) || attached ||
+        !dtg::Rd(def+0x1064,&index) || index!=2 ||
+        !dtg::Rd(machine+0x1D80,&bodies) || !bodies) return false;
+    return true;
+}
+inline bool ReadBody(uintptr_t bodies, unsigned index, Frame& frame) {
+    if (!bodies || index>2) return false;
+    const uintptr_t body=bodies+index*0x100;
+    struct Column { float x,y,z; };
+    Column x,y,z;
+    if (!dtg::Rd(body+0x20,&x) || !dtg::Rd(body+0x30,&y) || !dtg::Rd(body+0x40,&z) ||
+        !dtg::Rd(body+0x60,&frame.origin)) return false;
+    frame.across={x.x,x.y,x.z};
+    frame.up={y.x,y.y,y.z};
+    frame.forward={z.x,z.y,z.z};
+    return true;
+}
+inline bool Correct(uintptr_t machine, uintptr_t table, uintptr_t accessor, Edge& edge) {
+    const auto base=uintptr_t(dtg::g_ib);
+    if (!base || dtg::g_b!=&dtg::kPublic || table!=base+0x1F3F870 || accessor!=base+0x1E1F40 ||
+        std::abs(edge.width-7.4)>.001 || !dtg::g_ml || !dtg::g_ml->MachineName) return true;
+    char name[64]{};
+    if (!dtg::g_ml->MachineName(machine,name,sizeof name) ||
+        (strcmp(name,"delivered_jk_k11_giant") && strcmp(name,"jk_k11_giant"))) return true;
+    static const bool verified=Layout();
+    Frame frame{};
+    uintptr_t bodies=0;
+    return verified && FixedBladeBodies(machine,bodies) && ReadBody(bodies,2,frame) && Resolve(frame,edge);
+}
+} // namespace blade_midpoint
+
+inline bool Pose(uintptr_t machine, Edge* edge, Edge* raw=nullptr) {
     using Accessor = bool (*)(uintptr_t, Edge*);
     uintptr_t table = 0;
     Accessor get = nullptr;
     if (!machine || !dtg::Rd(machine, &table) || !table ||
         !dtg::Rd(table + (dtg::g_b == &dtg::kPublic ? 0x278 : 0x268), &get) || !get) return false;
-    __try { return get(machine, edge) && Valid(*edge); }
+    __try {
+        if (!get(machine, edge) || !Valid(*edge)) return false;
+        if (raw) *raw=*edge;
+        return blade_midpoint::Correct(machine,table,uintptr_t(get),*edge);
+    }
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 inline bool Supported() {

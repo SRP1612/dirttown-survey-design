@@ -80,19 +80,23 @@ inline bool Mesh(stake::Feature* pad, std::string* error, std::vector<stake::P>*
     return true;
 }
 
+// The station of control point i. On a circular bend it is the middle of that arc.
+inline double ControlStation(const align::Alignment& a, const bank::Surface& s, size_t i) {
+    if (i>=a.pts.size()) return -1;
+    if (!i) return s.roadStart;
+    if (i+1==a.pts.size()) return s.roadEnd>0 ? s.roadEnd : s.total;
+    for (const auto& c : s.cv) if (c.bend==i-1) return (c.sPC+c.sPT)*.5;
+    for (const auto& e : s.el) if (e.endBend==i-1) return e.s0+e.len;
+    return -1;
+}
+
 // Clip the original fit, including its bank runoff, width and vertical curves.
-// A control point on a circular bend represents the middle of that arc.
 inline bool Section(const align::Alignment& a, bank::Surface& s, uint32_t from, uint32_t to) {
     if (!from || !to || from == to || a.closed || s.closed || a.pts.size()<2) return false;
     auto station = [&](uint32_t id) -> double {
         size_t i = 0;
         while (i<a.pts.size() && a.pts[i].id!=id) ++i;
-        if (i==a.pts.size()) return -1;
-        if (!i) return s.roadStart;
-        if (i+1==a.pts.size()) return s.roadEnd>0 ? s.roadEnd : s.total;
-        for (const auto& c : s.cv) if (c.bend==i-1) return (c.sPC+c.sPT)*.5;
-        for (const auto& e : s.el) if (e.endBend==i-1) return e.s0+e.len;
-        return -1;
+        return ControlStation(a,s,i);
     };
     double lo=station(from), hi=station(to);
     if (lo>hi) std::swap(lo,hi);
@@ -155,14 +159,22 @@ struct FitFailure {
     size_t required = 0; // only known when an entire chain fits
     size_t first = 0;
     bool left = false;
+    bool bank = false;   // the bank changes too fast here for the stake spacing
     std::vector<stake::P> close;
 };
 
+// The game splits each quad along a diagonal. When the cross-slope rise differs
+// by D between two pairs, a triangle's centroid is D/9 off the design.
+constexpr double kTwist = .09;      // 1 cm: the normal limit
+constexpr double kMaxTwist = .18;   // 2 cm: bake::Verify's tolerance
+
 // First try the exact project stations. If spacing blocks the fit, try
-// intermediate pairs along the existing edges too. Only the game copy
-// changes. Every original control still has to pass both error tests.
+// intermediate pairs along the existing edges too. A short bank transition can
+// still turn past kTwist within the game's minimum gap. Only then allow more
+// twist, in small steps and in as few quads as possible. Only the game copy
+// changes. Every original control still has to pass both edge error tests.
 inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bake::Pt>& out,
-                        FitFailure* failure = nullptr) {
+                        FitFailure* failure = nullptr, size_t maxPairs = 128) {
     if (failure) *failure = {};
     out.clear();
     const auto& p = strip.pts;
@@ -178,11 +190,13 @@ inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bak
     auto distance = [](const auto& a, const auto& b) {
         return std::hypot(double(float(a.x))-float(b.x), double(float(a.z))-float(b.z));
     };
-    auto fits = [&](const Pair& a, const Pair& b) {
+    auto twist = [](const Pair& a, const Pair& b) {
+        return std::abs((b.side[1].y-b.side[0].y)-(a.side[1].y-a.side[0].y));
+    };
+    auto fits = [&](const Pair& a, const Pair& b, double limit) {
         const size_t end = b.index + b.inserted;
-        auto rise = [](const Pair& q) { return q.side[1].y-q.side[0].y; };
         // Preserve bank runoff for the game's diagonal triangles.
-        if (end>a.index+1 && std::abs(rise(b)-rise(a)) > .09) return false;
+        if (end>a.index+1 && twist(a,b) > limit) return false;
         for (bool left : {false,true}) {
             const auto &u=a.side[left], &v=b.side[left];
             if (distance(u,v) < gap) return false;
@@ -197,7 +211,10 @@ inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bak
         }
         return true;
     };
-    for (bool retry : {false,true}) {
+    struct Pass { bool retry; double limit; };
+    const Pass passes[] = {{false,kTwist},{true,kTwist},{true,.12},{true,.15},{true,kMaxTwist},{true,1e9}};
+    for (const auto& [retry,limit] : passes) {
+        const bool probe = limit>kMaxTwist;   // never planted: asks whether the bank alone blocked the fit
         pairs.clear();
         for (size_t i=0; i<n; ++i) {
             const auto &r=edge(i,false), &l=edge(i,true);
@@ -217,23 +234,31 @@ inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bak
             add(1-step*.5);
         }
         const size_t m=pairs.size();
-        std::vector<size_t> cost(m,m), prev(m);
+        const size_t extra=m, none=m*m+m;   // one quad past kTwist outweighs any number of stakes
+        std::vector<size_t> cost(m,none), prev(m);
         cost[0]=0;
         size_t last=0, reachable=0;
         for (size_t b=1; b<m; ++b) {
             if (pairs[b].index-reachable>16) break;
             // Bound work in original stations, regardless of retry density.
             for (size_t a=b; a-- > 0 && pairs[b].index-pairs[a].index <= 16;) {
-                if (cost[a]+1 >= cost[b] || !fits(pairs[a],pairs[b])) continue;
-                cost[b]=cost[a]+1;
+                if (cost[a]+1 >= cost[b] || !fits(pairs[a],pairs[b],limit)) continue;
+                const bool twisted=pairs[b].index+pairs[b].inserted>pairs[a].index+1 && twist(pairs[a],pairs[b])>kTwist;
+                const size_t next=cost[a]+1+(twisted ? extra : 0);
+                if (next>=cost[b]) continue;
+                cost[b]=next;
                 prev[b]=a;
             }
-            if (cost[b]<m) {
+            if (cost[b]<none) {
                 reachable=pairs[b].index;
                 if (!pairs[b].inserted) last=reachable;
             }
         }
-        if (cost.back() >= m) {
+        if (probe) {
+            if (failure) failure->bank=cost.back()<none || last>failure->first;
+            return false;
+        }
+        if (cost.back() >= none) {
             // The next original pair cannot be reached even from its
             // immediate predecessor. Mark the limiting edge, not the centreline.
             if (failure && retry) {
@@ -245,15 +270,17 @@ inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bak
             continue;
         }
         if (failure) *failure={};
-        if (cost.back() >= 128) {
-            if (failure) failure->required=2*(cost.back()+1);
+        const size_t steps=cost.back()%extra;
+        if (steps >= maxPairs) {
+            if (failure) failure->required=2*(steps+1);
             return false;
         }
-        out.resize(2*(cost.back()+1));
+        out.resize(2*(steps+1));
         for (size_t b=m-1; ; b=prev[b]) {
+            const size_t pair=cost[b]%extra;
             for (bool left : {false,true}) {
                 const auto& q=pairs[b].side[left];
-                out[2*cost[b]+int(left)]={float(q.x),float(q.z),q.y,int(cost[b]),left};
+                out[2*pair+int(left)]={float(q.x),float(q.z),q.y,int(pair),left};
             }
             if (!b) break;
         }

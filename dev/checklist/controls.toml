@@ -21,6 +21,17 @@ settings = ["show map"]
 tests = ["mod/tests/mapview_test.cpp","mod/tests/map_window_test.cpp"]
 
 [[case]]
+id = "map.measure"
+title = "Measure two locations and a road"
+example = "Select two points. In View choose Measure > Point to point. Click a point, preview a second point and click it. Repeat on open ground. Use Entire road on a curved loop and toggle Curves. Try feet and metres. Repeat in Edit and exit with right-click."
+expect = "Snapped heights come from the design. Horizontal distance, bearing, slope length, rise and grade agree with known endpoints. The whole road counts its closing leg once and follows fitted bends with Curves on. A pan or cancellation leaves selection and geometry unchanged."
+ui = "Show the dashed line and readout beside the second point, then the highlighted loop and its full length."
+guide = "Measure a distance or a road"
+events = []
+settings = []
+tests = ["mod/tests/measure_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
 id = "map.focus"
 title = "Focus and floating panels"
 example = "Select a bend. Drag Properties and Bank diagram apart, fold and reopen each, then dock them. Toggle Focus while idle."
@@ -56,8 +67,8 @@ tests = ["mod/tests/mapview_test.cpp"]
 [[case]]
 id = "keys.card"
 title = "Source key card"
-example = "Open the key card with Game stakes active and compare it with the card in a solo S&D points fixture. On a private beta compare the number to the download. Toggle it off."
-expect = "Edit labels reflect the active source. Private builds show the matching beta number, ordinary builds omit it, and closing the card preserves the selection."
+example = "Open the key card with Game stakes active and compare it with the card in a solo S&D points fixture. On a private beta compare the number to the download. After a release repeat with the exact public ZIP installed over the beta. Toggle it off."
+expect = "Edit labels reflect the active source. Private builds show the matching beta number, ordinary builds and public downloads omit it, and closing the card preserves the selection."
 ui = "Show the full heading, including any beta number, and the radial mouse hint without overlap."
 guide = "Key card"
 events = []
@@ -131,6 +142,17 @@ events = []
 settings = []
 tests = ["mod/tests/fpselect_test.cpp"]
 radial = ["Road width","Road centre","Road edge","Leg width","To road","Curve ring","Level"]
+
+[[case]]
+id = "radial.edit"
+title = "Edit and undo from both wheels"
+example = "On a disposable three-point S&D road stand on foot with sticks stowed. Note the point heights. Release over To ground on the middle point and undo. Scroll the centre to Road tools, release over Level and undo. Stand beside the middle of a leg, release over Place, pick the road and undo. Repeat To ground and Level on a Game stakes road."
+expect = "To ground changes only the target height. Level gives every point the target height. Place splits the nearest leg at ground height under your feet and preserves the other points. One Undo reverses each action."
+ui = "Capture the gold target and hint before each release, then the changed heights and the new point number in the slip or map."
+guide = "On-foot radial menu"
+events = []
+settings = []
+tests = ["mod/tests/fpselect_test.cpp", "mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "display.slip"

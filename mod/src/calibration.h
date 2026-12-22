@@ -1,4 +1,4 @@
-// Read-only vehicle calibration. These records never grant hydraulic control.
+// Vehicle measurements. These records never grant hydraulic control.
 #pragma once
 #include "calibration_dump.h"
 #include <algorithm>
@@ -45,6 +45,9 @@ struct Control {
 struct Model {
     string id, build, revision, attachment;
     bool pinned=false, fixedBucket=false;
+    float fixedWidth=0;
+    bool fixedBlade=false, verifiedMount=false;
+    std::set<string> ambiguous;
     std::vector<Axis> axes;
     std::map<string,int> bodies;
     std::map<string,Joint> joints;
@@ -108,11 +111,17 @@ inline Fields InlineFields(string_view text) {
     return out;
 }
 inline void Definition(Model& model,string_view text) {
-    auto edge=grade_profile::Definition(text).edge;
+    auto spec=grade_profile::Definition(text);
+    auto edge=spec.edge;
     model.pinned=edge=="\"pinned\"";
     if (edge.starts_with("{") && edge.ends_with("}")) {
         auto fields=InlineFields(edge.substr(1,edge.size()-2));
         model.fixedBucket=Literal(fields["body"])=="bucket";
+        model.fixedBlade=Literal(fields["body"])=="blade" || Literal(fields["body"])=="moldboard";
+        auto width=Number(fields["width"]);
+        if (!spec.servo && SimpleName(spec.step) && spec.step.ends_with(".luau") &&
+            SimpleName(spec.hold) && Vector(fields["across"])=="+00" && width && *width>.1 && *width<=12)
+            model.fixedWidth=float(*width);
     }
     auto& limits=model.declared;
     std::map<string,Fields> controls;
@@ -125,13 +134,16 @@ inline void Definition(Model& model,string_view text) {
         if (section=="[[ram]]") rams.push_back(f);
         if (!SimpleName(name)) return;
         if (section=="[[control]]") {
+            if (controls.contains(name)) model.ambiguous.insert(name);
             controls[name]=f; controlOrder.push_back(name+".value");
             Control c{name,string(Literal(f["label"])),string(Literal(f["kind"]))};
             for (auto k:{"key","pad","stick"}) if (f.contains(k)) c.bindings[k]=f[k];
             model.controls.push_back(std::move(c));
         }
-        if (section=="[[body]]") model.bodies.emplace(name,int(model.bodies.size()));
+        if (section=="[[body]]" && !model.bodies.emplace(name,int(model.bodies.size())).second)
+            model.ambiguous.insert(name);
         if (section!="[[joint]]") return;
+        if (model.joints.contains(name)) model.ambiguous.insert(name);
         auto& j=model.joints[name];
         j.parent=Literal(f["parent"]); j.child=Literal(f["child"]);
         j.kind=Literal(f["kind"]); j.axis=Vector(f["axis"]);
@@ -184,7 +196,8 @@ inline void Definition(Model& model,string_view text) {
     });
     for (auto& ram:rams) {
         string key(Literal(ram["joint"])), lever(Literal(ram["ask"]));
-        if (!SimpleName(key) || !lever.ends_with(".value") || model.Find(key)) continue;
+        if (!SimpleName(key) || !lever.ends_with(".value")) continue;
+        if (model.Find(key)) {model.ambiguous.insert(key);continue;}
         lever.resize(lever.size()-6);
         if (!SimpleName(lever)) continue;
         model.leverForJoint[key]=lever;
@@ -200,6 +213,62 @@ inline void Definition(Model& model,string_view text) {
         }
         model.axes.push_back(a);
     }
+}
+// Only finite implement axes with an unambiguous, literal control and ram.
+// Do not infer motion from key names, other machines or raw input channels.
+enum class Role { None, Boom, Stick, Curl, Lift, Tilt, Angle, Pitch };
+inline string Lower(string s) {
+    for (char& c:s) if (c>='A' && c<='Z') c=char(c-'A'+'a');
+    return s;
+}
+// Lever order and joint angle order are independent. Keep the game's labels
+// in their original order for both the sweep and manual recordings.
+inline bool ReversedLever(const Axis& a) {
+    const auto pair=Lower(a.first)+"/"+Lower(a.second);
+    return pair=="up/down" || pair=="raise/lower" || pair=="in/out" || pair=="curl/dump" ||
+        pair=="left down/right down" || pair=="angle left/angle right" || pair=="top back/top forward";
+}
+inline Role Implement(const Model& m,const Axis& a) {
+    if ((m.pinned && !m.verifiedMount) || !m.fixedWidth || !a.low || !a.high || *a.low>=*a.high ||
+        *a.low < -180 || *a.high>180 || a.unit!="deg") return Role::None;
+    auto it=m.leverForJoint.find(a.key);
+    if (it==m.leverForJoint.end()) return Role::None;
+    const auto& key=it->second;
+    const auto joint=a.key.substr(0,a.key.find('.'));
+    if (m.ambiguous.contains(key) || m.ambiguous.contains(joint) || m.ambiguous.contains(a.key) ||
+        !m.joints.contains(joint) ||
+        std::count_if(m.leverForJoint.begin(),m.leverForJoint.end(),[&](auto& pair){return pair.second==key;})!=1 ||
+        std::none_of(m.controls.begin(),m.controls.end(),[&](auto& c){return c.name==key && c.kind=="axis";}))
+        return Role::None;
+    const auto& j=m.joints.at(joint);
+    if (j.kind!="hinge" && j.kind!="gimbal") return Role::None;
+    const auto pair=ReversedLever(a)?Lower(a.second)+"/"+Lower(a.first):Lower(a.first)+"/"+Lower(a.second);
+    const bool up=pair=="down/up" || pair=="lower/raise";
+    if ((m.fixedBucket || m.verifiedMount) && j.kind=="hinge") {
+        if (up && (key=="boom" || key=="lift" || key=="boom_lift" || key=="raise_boom" || key=="hoist") && j.child=="boom") return Role::Boom;
+        if (pair=="out/in" && (key=="stick" || key=="reach" || key=="crowd" || key=="dipper") && j.child=="stick") return Role::Stick;
+        if (pair=="dump/curl" && (key=="curl" || key=="bucket" || key=="tilt" || key=="bucket_curl") && j.child=="bucket") return Role::Curl;
+    }
+    if (m.fixedBlade && (j.child=="blade" || j.child=="moldboard" || j.child=="pushframe")) {
+        if (up && (key=="blade_height" || key=="blade_lift" || key=="lift" || key=="raise_blade")) return Role::Lift;
+        if (pair=="right down/left down" && (key=="blade_tilt" || key=="slope" || key=="roll")) return Role::Tilt;
+        if (pair=="angle right/angle left" && (key=="blade_angle" || key=="yaw")) return Role::Angle;
+        if (pair=="top forward/top back" && (key=="blade_pitch" || key=="pitch")) return Role::Pitch;
+    }
+    return Role::None;
+}
+inline Role UniqueRole(const Model& m,const Axis& a) {
+    auto role=Implement(m,a);
+    if (role==Role::None) return role;
+    for (const auto& other:m.axes)
+        if (other.key!=a.key && Implement(m,other)==role) return Role::None;
+    return role;
+}
+inline bool FullTravel(const Axis& a) {
+    if (!a.Valid() || !a.low || !a.high || *a.high<=*a.low) return false;
+    auto [lo,hi]=std::minmax(a.value[1],a.value[2]);
+    const double tolerance=std::max(.25,(*a.high-*a.low)*.03);
+    return std::abs(lo-*a.low)<=tolerance && std::abs(hi-*a.high)<=tolerance;
 }
 inline void Measure(const Model& model,Pose& p) {
     if (model.bodies.size()!=p.bodies.size()) return;

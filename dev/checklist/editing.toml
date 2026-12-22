@@ -122,13 +122,24 @@ tests = ["mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp"]
 [[case]]
 id = "edit.multiselect"
 title = "Box-select and move a group"
-example = "Stop placement in Edit. Shift-drag a box around three corners, Ctrl-click one out, then move the remaining pair one compass step. Undo, right-drag to pan and right-click empty ground. Repeat with one point in View."
-expect = "Only the pair moves by 0.5 m. Spacing and heights hold. One Undo restores both. Panning preserves selection. A plain right-click on empty ground clears it. Cancelling placement takes the first right-click."
-ui = "Capture the box, the two selection rings with the Properties count and the cleared map after right-click."
+example = "Stop placement in Edit. Shift-drag right around two corners, then left around a third. Use Ctrl+Shift+drag to add another group. Scroll Selected points, hover a row and use minus or Ctrl+click until two remain. Move the pair one compass step. Undo, pan with right-drag and right-click empty ground."
+expect = "Right replaces and left adds. Ctrl adds in either direction. A cancelled box keeps the selection. Minus only deselects. Only the remaining pair moves by 0.5 m. Undo restores both. Panning preserves selection and a right-click clears it."
+ui = "Capture ADD and REPLACE boxes, the scrolling list with the hovered point highlighted, the two remaining rings and the cleared selection."
 guide = "Editing on the map"
 events = ["Select", "MoveMany"]
 settings = []
 tests = ["mod/tests/selection_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "edit.pointmenu"
+title = "Reach point actions near the screen edge"
+example = "Right-click points at both lower map corners in View and Edit. Repeat in full screen and at a larger UI scale. Scroll to Select none, then reopen and dismiss the menu outside."
+expect = "The menu opens above low points, clear of the game tool bank. All actions are reachable. Dismissing the menu makes no edit."
+ui = "Capture a bottom-right point with the last menu row and the game tool bank both visible."
+guide = "The toolbar"
+events = ["Select"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp"]
 
 [[case]]
 id = "edit.moveall"
@@ -320,9 +331,9 @@ tests = ["mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp", "mo
 [[case]]
 id = "bake.whole"
 title = "Preview and plant a whole element"
-example = "On a solo copy with a spare unlocked colour, right-click a notched pad in Elements and choose Bake entire pad to game stakes in View. Cancel. In Edit compare Pads > Bake design pad to game pad, confirm and undo in Game stakes."
-expect = "Both previews warn that the game fills the notch. View allows preview only. Cancel keeps S&D points active. Confirmation plants the previewed pad. One Undo removes it and the source notch survives."
-ui = "Capture the source outline, warning and destination with Confirm bake disabled in View. Compare the game grid across the notch and the restored source."
+example = "On a solo copy with a spare unlocked colour, right-click a notched pad in Elements and choose Bake entire pad to game stakes in View. Double-click Switch to Edit, check nothing was planted, then cancel. In Edit compare Pads > Bake design pad to game pad, confirm and undo in Game stakes."
+expect = "Both previews warn that the game fills the notch. View offers Switch to Edit in place of Confirm bake. Switching keeps the preview and plants nothing until Confirm bake is clicked separately. Cancel keeps S&D points active. Confirmation plants the previewed pad. One Undo removes it and the source notch survives."
+ui = "Capture the source outline, warning and destination with Switch to Edit in View, then Confirm bake in Edit. Compare the game grid across the notch and the restored source."
 guide = "Plant a project pad as game stakes"
 events = ["PreviewGameBake", "ConfirmGameBake"]
 settings = []
@@ -353,13 +364,24 @@ tests = ["mod/tests/owners_test.cpp"]
 [[case]]
 id = "bake.section"
 title = "Preview a fitted roadway section"
-example = "On an open banked S&D road pick a bend, then Ctrl+click an earlier point with intervening points. Choose Pads > Bake roadway section. Cancel, then try a tight return where the edges fold. Check a closed loop and a fork in Elements and Pads. On an open road try a steep grade change and a dense banked bend."
-expect = "Coverage follows both edges in road order, includes intervening points and ends halfway around the selected bend. Cancel leaves game stakes untouched. A fold highlights the bad edge in red without planting. Loop and junction actions explain why they are disabled. If no accurate fit clears the game gap, Show on map locates the red pair. A capacity failure shows the fitted count. Preview any suggested section to check the count."
+example = "On an open banked S&D road pick a bend, then Ctrl+click an earlier point with intervening points. Choose Pads > Bake roadway section. Cancel, then try a tight return where the edges fold. Check a closed loop and a fork in Elements and Pads. On an open road try a steep grade change and a dense banked bend. Preview a road whose bank rolls in over about 5 m to 10 degrees, then raise that bank to 20 degrees."
+expect = "Coverage follows both edges in road order, includes intervening points and ends halfway around the selected bend. Cancel leaves game stakes untouched. A fold highlights the bad edge in red without planting. Loop and junction actions explain why they are disabled. If no accurate fit clears the game gap, Show on map locates the red pair. The 10 degree road fits with stakes at least 0.5 m apart and the project bank unchanged. At 20 degrees the refusal names the leg and the point whose Bank to lower. A capacity failure shows the fitted count. Preview any suggested section to check the count."
 ui = "Capture Pads, the shaded section with colour and count, the disabled command, the red pair with measured spacing and the suggested section preview."
 guide = "Plant a project pad as game stakes"
 events = ["PreviewGameBake"]
 settings = []
 tests = ["mod/tests/road_strip_test.cpp", "mod/tests/stake_convert_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "bake.divide"
+title = "Bake a long road across colours"
+example = "Use an open road with enough bends or grade changes to need over 256 stakes. Leave two empty colours. Select one point and choose Pads > Auto subdivide road. Cancel, lock the second colour and retry. Unlock it, select the two end points in reverse order and use Auto subdivide section. Confirm and check both game grids at the join. Undo. Repeat from S&D points."
+expect = "The preview lists colours and counts in road order, with no more than 256 stakes per pad. Cancel and insufficient colours leave all stakes untouched. The two grids overlap at the join without duplicate stakes, a gap or a step in grade. Hold Grade works on each colour. One Undo removes the batch and preserves the source road."
+ui = "Capture the ordered colour counts and join markers, the refusal with one spare colour and both grade grids at the same join."
+guide = "Plant a project pad as game stakes"
+events = ["BakeBank", "PreviewGameBake", "ConfirmGameBake"]
+settings = []
+tests = ["mod/tests/bake_sections_test.cpp", "mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "bake.toolbox"
@@ -409,7 +431,7 @@ tests = ["mod/tests/stake_convert_test.cpp","mod/tests/mapview_test.cpp","mod/te
 id = "bake.restore"
 title = "Verify a plant and Undo against existing stakes"
 example = "Use a disposable named solo save with an unrelated native stake group and an empty unlocked colour. Take F8 before planting. In S&D points Edit use a 6 m road with a banked turn and Pad max edge at 3 m. Preview the whole road from Elements, cancel and repeat via Pads > Bake roadway to game pad. Verify the spare colour, confirm, capture F8, undo once in Game stakes and capture again."
-expect = "Elements closes for the preview. Orange marks extra game coverage across the bend. The warning reports its area and how many triangles S&D keeps when trimmed. HERE distinguishes trimmed faces from ground outside the pad. Both edges and the count match the plan. The unrelated group survives. Compare native records before and after Undo with dev/compare_stakes.py. Missing sticks.toml leaves restoration unverified. Check the source road again in S&D points."
+expect = "Elements closes for the preview. Orange marks extra game coverage across the bend. The message reads as advice, is not red and says you can still confirm. It reports the area and how many triangles S&D keeps when trimmed. HERE distinguishes trimmed faces from ground outside the pad. Both edges and the count match the plan. The unrelated group survives. Compare native records before and after Undo with dev/compare_stakes.py. Missing sticks.toml leaves restoration unverified. Check the source road again in S&D points."
 ui = "Show the uncovered controls, orange and teal coverage, trim warning, game grid, HERE on a removed face, colour counts and post-Undo view. Keep dumps private."
 guide = "Plant a project pad as game stakes"
 events = ["PreviewGameBake","ConfirmGameBake","Undo"]

@@ -4,6 +4,14 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## Unreleased
+
+- **Bake long roads across colours.** Select one road point or the ends of a section and choose **Auto subdivide** under **Pads**. Review the colours and stake counts before planting. Adjacent pads overlap slightly at the joins. One Undo removes the batch.
+
+- **Bake through tight bank changes.** A road that rolls into its bank over a few metres can now fit where 1.1.0.0 refused it. Stakes stay at least 0.5 m apart and your road is unchanged. If the bank is still too steep to fit, the message names the leg and the point where Bank needs lowering.
+- **Switch to Edit from a bake preview.** In View, the preview offers **Switch to Edit** instead of a disabled Confirm bake. The preview stays open. Choose Confirm bake separately to plant.
+- **Clearer orange shading.** The preview explains that orange is extra ground the game may grade inside bends and that you can still confirm. Red text is kept for bakes that were refused.
+
 ## 1.1.0.0 (2026-12-21)
 
 - **Shape a pad around a road.** Draw a notched outline in S&D points. Add a point more than 1 m inside to raise or lower the middle without changing the edge. Diamonds mark interior points. Switching to the hull and back preserves the outline. Older pads keep their hull until you choose Outline. Game stakes fill notches, so check the bake preview.

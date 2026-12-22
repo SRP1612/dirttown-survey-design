@@ -88,14 +88,58 @@ tests = ["mod/tests/machine_inspector_test.cpp","mod/tests/playtest_integration.
 
 [[case]]
 id = "machine.calibrate"
-title = "Review a detachable tool"
-example = "Park in solo play with tracking and Hold Grade off. Open calibration, check the mount and retake one supported axis position. Stop at Review without saving."
-expect = "Only the requested sample is replaced. A missing attachment prompts a mount check. No new profile is saved."
-ui = "Pair the axis prompt with the review range and direction. Keep the active attachment visible."
+title = "Record, cancel and save tool ranges"
+example = "Park in solo play with tracking and Hold Grade off. Open calibration on a detachable tool, check the mount and retake one supported axis position. Close at Review without saving and reopen. Retake it, save the local profile and re-enter the seat. If available include an axis whose second direction gives the smaller reading."
+expect = "Only the requested sample is replaced. A missing attachment prompts a mount check. Closing restores the previous ranges. Saving keeps complete ranges only, leaves tracking off and shows Local after re-entry. A reversed axis is labelled."
+ui = "Pair the axis prompt with the review range, direction and any reversed label, then Local after re-entry. Keep the active attachment visible."
 guide = "Calibrate a vehicle or attachment"
 events = []
 settings = ["calibrate vehicle"]
 tests = ["mod/tests/calibration_test.cpp"]
+
+[[case]]
+id = "machine.register"
+title = "Add a modded vehicle to contour tracking"
+example = "Park an unlisted mod with a readable edge in solo play. With both grade controls off, open calibration, choose Add vehicle and re-enter the seat. Edit one range, close without saving and reopen. Compare with a reviewed K11 or K8 and watch both tips and centre while tilting."
+expect = "Adding leaves tracking off. Local returns only for the same setup. Cancel restores the saved profile. A guidance-only vehicle still requires manual movement. Compare with a supported automatic blade."
+ui = "Pair the Add vehicle view with Local after re-entry. Include the vehicle, edge width, attachment if present and control status."
+guide = "Calibrate a vehicle or attachment"
+events = []
+settings = ["calibrate vehicle", "follow curves"]
+tests = ["mod/tests/vehicle_registration_test.cpp", "mod/tests/grade_profile_test.cpp"]
+
+[[case]]
+id = "machine.response"
+title = "Test a lever-driven boom before tracking"
+example = "On a disposable solo site park the R9800 clear of obstacles, with the bucket in mid-air and both grade controls off. Cancel a response test, repeat it, check both readings and capture F8. Try starting high, then near grade on a wide S&D road. Override by hand and re-enter the seat."
+expect = "Cancel releases the lever. A complete test shows speed, delay and coast in both directions. A high start is refused. Only a settled bucket with full coverage follows grade. Manual input releases control. Ctrl+T and re-entry cannot restart tested height control."
+ui = "Show the two readings, tip and centre heights, the explicit start action and Tested height on the slip."
+guide = "Calibrate a vehicle or attachment"
+events = []
+settings = ["calibrate vehicle", "follow curves"]
+tests = ["mod/tests/vehicle_hydraulics_test.cpp", "mod/tests/standalone_smoke.cpp"]
+
+[[case]]
+id = "machine.coupler"
+title = "Change a PC900 quick-coupler bucket"
+example = "In solo play compare the dig, rock and grade tools with their fixed versions. Inspect the attachment and width, save a range, then change buckets. Check release after detaching during tracking on a disposable site. Try an unmatched attachment."
+expect = "Only the matched carrier and bucket revision offer preset height control. A swap disarms tracking and drops the old readings. The new mount needs its own check. Returning to the original setup restores its profile."
+ui = "Pair the Reviewed attachment and width with the new tool and control status after the swap."
+guide = "Calibrate a vehicle or attachment"
+events = []
+settings = ["calibrate vehicle", "follow curves"]
+tests = ["mod/tests/vehicle_hydraulics_test.cpp", "mod/tests/vehicle_registration_test.cpp"]
+
+[[case]]
+id = "machine.sweep"
+title = "Measure implement travel automatically"
+example = "On a disposable solo site park a fixed bucket with clearance and one remapped lever. Open calibration with both grade controls off. Check the override, start the sweep, cancel during motion and retry. In separate runs touch a lever, switch window focus and press Esc. Select an S&D road and try Sweep, save and track, then repeat and change the road mid-sweep. Inspect the last ZIP."
+expect = "Only the listed implement axes move, one at a time. Every interruption stops motion, leaves the tool where it is and keeps saved ranges. Missing readings and short travel stay out of the draft. The report identifies the vehicle, controls and poses. A complete single run saves and tries to arm tracking. A partial run stops at Review with tracking off. Changing the road cancels the run."
+ui = "Show the binding list, one moving axis, the stop shortcut, review and tracking mode."
+guide = "Calibrate a vehicle or attachment"
+events = []
+settings = ["calibrate vehicle", "follow curves"]
+tests = ["mod/tests/calibration_test.cpp","mod/tests/contour_control_test.cpp","mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "machine.tracking"
@@ -111,13 +155,24 @@ tests = ["mod/tests/contour_control_test.cpp"]
 [[case]]
 id = "machine.coverage"
 title = "Blade coverage and tolerance"
-example = "On a solo test road leave coverage without touching the blade. Return once before the countdown expires, then stay out for the full wait on a second attempt. Separately check a bank beyond the blade tilt range."
-expect = "Automatic output stops during WAIT. Stable coverage under the centre and both tips on the same stretch resumes tracking within five seconds. After expiry it stays off until rearmed. Sustained mismatch beyond tolerance reports OFF PLANE."
-ui = "Record the WAIT and OFF transitions with elapsed video time and the tool readings. Capture OFF PLANE separately."
+example = "On a 7.32 m solo road, centre a K11 Giant with Game Hold off. Release tracking manually, raise and tilt the blade each way and rearm while stopped. Drive out of coverage without touching the blade. Return once before the countdown expires, then stay out for the full wait. Separately check a bank beyond the tilt range."
+expect = "With both tips in range, rearming follows the cutting edge even when a side plate is lowest. SETTLING lasts at most one second during initial descent. Automatic output stops during WAIT. Stable coverage under the centre and both tips on the same stretch resumes tracking within five seconds. After expiry it stays off until rearmed. Sustained mismatch reports OFF PLANE with BLADE HIGH or BLADE LOW at the worst point. LIFT LIMIT and TILT LIMIT require a measured stop in the correction direction."
+ui = "Show the tilted blade, selected road and slip while rearming. Record WAIT and OFF with elapsed time. Compare an unreachable cut, an overcut and a steep bank at 0.15 m tolerance. Take F8 at each warning and compare blade_warning angles to the declared stops. On a machine without joint readings check that a high tip alone shows no limit."
 guide = "S&D Contour Tracking (`Ctrl+T`)"
 events = []
 settings = ["off plane tolerance m"]
-tests = ["mod/tests/contour_control_test.cpp","mod/tests/bladenear_test.cpp"]
+tests = ["mod/tests/contour_control_test.cpp","mod/tests/bladenear_test.cpp","mod/tests/blade_midpoint_test.cpp","mod/tests/blade_warning_test.cpp"]
+
+[[case]]
+id = "machine.limiter"
+title = "Apply bucket braking to a calibrated mod"
+example = "Player only, on a disposable solo site. In a modded fixed-bucket excavator without automatic tracking, measure the full boom travel, select an S&D road and choose Apply and start tracking. Dig by hand toward grade, raise the boom and disarm. Leave the seat, return and try Ctrl+T. Compare Review with a partial boom range."
+expect = "Only downward input is reduced near grade. Lift and swing stay free and the bucket never moves by itself. The choice ends on leaving the seat, so Ctrl+T then gives guidance only. A partial or reversed boom range offers no braking."
+ui = "Capture Bucket braking only in Review, LIMIT on the slip near grade and guidance after re-entry."
+guide = "Calibrate a vehicle or attachment"
+events = []
+settings = ["calibrate vehicle", "follow curves", "excavator limiter"]
+tests = ["mod/tests/calibration_test.cpp", "mod/tests/contour_control_test.cpp"]
 
 [[case]]
 id = "machine.bucket"
@@ -243,8 +298,8 @@ tests = ["mod/tests/contour_control_test.cpp"]
 [[case]]
 id = "evidence.attachment"
 title = "Verify the support log inside the game ZIP"
-example = "On a normal profile inspect completed F8 ZIPs after the background write finishes on a loaded site. Check both map states and repeat with playtest mode off in a separate session."
-expect = "Each ZIP opens with its screenshots and exactly one readable survey_design.log. Compare edition, build, bindings and available map details. If missing, retain the ZIP and check the same launch log before restart."
+example = "On a normal profile inspect completed F8 ZIPs after the background write finishes on a loaded site. Check both map states and repeat with playtest mode off in a separate session. Save a tool calibration and take a fresh F8 in the same seat, then one on foot."
+expect = "Each ZIP opens with its screenshots and exactly one readable survey_design.log. The seated dump after calibration also holds one valid survey_design.machine.json for that vehicle and tool. The on-foot dump has none. Compare edition, build, bindings and available map details. If missing, retain the ZIP and check the same launch log before restart."
 ui = "Capture the map state and a redacted archive listing. Record attachment failures independently of screenshot pairing."
 guide = "F8 debug dumps and bug reporting"
 events = []

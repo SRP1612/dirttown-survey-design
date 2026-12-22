@@ -116,7 +116,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 | **Alt+PageDown** | `cycle machine forward` | Enter the next available machine. |
 | **Alt+PageUp** | `cycle machine backward` | Enter the previous available machine. |
 | **Alt+Home** | `return to machine` | Go back to the machine you last switched away from on this site. |
-| Ctrl+F5 | `calibrate vehicle` | Open [calibration](GUIDE.md#calibrate-a-vehicle-or-attachment) while seated in solo play with the map closed and both grade controls off. F8 measurements export game dumps. Ctrl+F5 returns to the panel. F9 records a Dirt Town take. |
+| Ctrl+F5 | `calibrate vehicle` | [Add a modded vehicle or calibrate a tool](GUIDE.md#calibrate-a-vehicle-or-attachment) while seated in solo play with the map closed and both grade controls off. F8 measurements export game dumps. Ctrl+F5 returns to the panel. F9 records a Dirt Town take. |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
 
 ## On foot
@@ -131,7 +131,8 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 - **View** lets you select and inspect points. Choose **Edit** for design changes, imports, **Undo** and **Redo**. Editing shortcuts also work with the map closed.
 - **Right-click empty ground** to clear a single point or a group. Right-drag pans. A tool cancellation, vehicle action or context menu takes priority.
 - **F1** or **?** opens map help. **Tab** hides panels or cycles snaps while drawing. **Ctrl+D** cancels a tool or clears selection.
-- **Ctrl+click** adds or removes points. **Shift+drag** from empty ground selects a box. Hold **Ctrl** too to add a box. In **Properties**, [adjust several heights](GUIDE.md#selecting-and-editing-several-sticks) with **Raise / Lower**. Enter a signed **Offset** to keep the slope or use **Set all** for a single elevation.
+- **Ctrl+click** toggles a point. **Shift+left-drag** from empty ground to the left adds a box and to the right replaces the selection. Start with **Ctrl+Shift** to add in either direction. Check **Properties > Selected points** before you [adjust several heights](GUIDE.md#selecting-and-editing-several-sticks) with **Raise / Lower**. Enter a signed **Offset** to keep the slope or use **Set all** for a single elevation.
+- **[Measure](GUIDE.md#measure-a-distance-or-a-road)** lets you click two locations or an entire road. Right-click the map or press **Ctrl+D** to stop.
 - In **S&D points**, select the road and open [Passes](GUIDE.md#deep-cuts-in-steps) next to **Tracking**. Turn tracking off before choosing **Next pass**.
 - Drag a selection to move it. **Alt+drag** moves the whole design. Right-click to cancel. **Delete** removes selected points. Set **Max undo steps** under **Settings > Units & HUD**.
 - While drawing, **Alt** bypasses snapping, **Backspace** removes the last point, **Enter** finishes and right-click cancels. **Shift+click** a point with Snap on to [start an S&D branch](GUIDE.md#start-a-branch-at-a-trunk-point).
@@ -147,6 +148,7 @@ For [experimental solo tracking](GUIDE.md#sd-contour-tracking-ctrlt), enable **R
 - **Passes.** The cyan grid shows the active target for tracking and bucket braking. The map and quantities use finished grade. Disarm before changing passes.
 - **Stock digging bucket.** Choose **Hard** or **Soft** under **Tracking & Bucket Limiter**. **READY** means armed. **LIMIT** means braking. Swing outside to dig out a rock and you can return below the target. At **BELOW GRADE**, raise the boom manually.
 - **Supported fixed buckets** can also follow grade. Centre both tips over the surface, release the boom near grade and hold steady. Look for **TRACKING**. [Bucket coverage and recovery](GUIDE.md#excavator-buckets)
+- **Modded buckets.** Use **Ctrl+F5** to check a PC900 quick-coupler attachment or run a [boom response test](GUIDE.md#calibrate-a-vehicle-or-attachment) when offered. Start tested boom control from that panel. **Esc** stops a test. **Ctrl+T** disarms tracking.
 
 ## While typing a height
 

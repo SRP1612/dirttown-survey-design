@@ -438,7 +438,7 @@ inline std::string OnboardingTip(MapMode mode, const KeyBindings& keys) {
         return "VEHICLE: Shift+right-click pins or releases, right-click outside Edit releases or hides, Ctrl+wheel turns, Ctrl+right-click aligns to road.";
     case MapMode::View:
     default:
-        return "Drag to pan, wheel to zoom, click a stick to select (Ctrl+click multi, Shift+drag box, right-click menu). " + ramp + " grades the road" + mapK + ".";
+        return "Drag to pan, wheel to zoom, click to select, Ctrl+click to toggle, right-click for menu. Shift+drag a box left to add or right to replace. " + ramp + " grades the road" + mapK + ".";
     }
 }
 

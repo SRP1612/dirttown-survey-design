@@ -1,6 +1,7 @@
 // Issue #45: S&D points <-> game stake colours (stake_convert.h, independent::FromStakeShare).
 #include "../src/stake_convert.h"
 #include "../src/independent_share.h"
+#include "../src/independent_fork.h"
 #include <cassert>
 #include <cstdio>
 
@@ -209,6 +210,74 @@ static void BakeLimits() {
     assert(hint({{20,-3}}).empty());
 }
 
+// B007 owner road R02 (BAKE-FIT-11). Point 7's bank rolls in over about 5 m, so the normal twist
+// limit needs stakes closer than the game allows.
+static void TightBank() {
+    stake::Feature road;
+    road.pts={{91.710,144.884,7.772,0,1},{68.723,145.911,7.134,0,2},{44.156,144.015,7.766,0,3},{24.881,137.932,8.035,0,4},
+        {17.772,125.925,9.307,0,5},{17.219,112.496,7.907,0,6},{11.926,102.148,2.922,0,7},{18.483,80.267,3.869,0,8},
+        {43.366,65.811,3.219,0,9},{63.510,63.757,1.467,0,10}};
+    road.pts[7].r=18; road.pts[7].b=18.533904; road.pts[7].grade=4;
+    const independent::RoadSettings settings;
+    std::vector<bake::Pt> pts;
+    std::vector<stake::P> fault;
+    std::string why;
+    bool bank=false;
+    align::Alignment alignment;
+    bank::Surface whole;
+    auto fit=[&](double degrees, size_t from, size_t to) {
+        road.pts[6].b=bank::DegToPct(degrees);
+        alignment=independent::RoadAlignment(road,0,settings);
+        whole=independent::RoadSurface(alignment,settings);
+        auto part=whole;
+        stake::Feature strip;
+        assert(road_strip::Section(alignment,part,road.pts[from].id,road.pts[to].id));
+        assert(road_strip::Build(part,settings.width,&strip,&why));
+        return stake_convert::NativePadPoints(strip,.5,pts,why,nullptr,&fault,&bank);
+    };
+    // Largest twist between neighbouring pairs, and the game's own height error across the roll-in.
+    auto twist=[&]() {
+        double worst=0;
+        for (size_t i=0;i+3<pts.size();i+=2)
+            worst=std::max(worst,std::abs((pts[i+3].y-pts[i+2].y)-(pts[i+1].y-pts[i].y)));
+        return worst;
+    };
+    auto error=[&]() {
+        double worst=0;
+        for (const auto& t : bake::PadTin(pts).tri) {
+            const auto &a=pts[t[0]], &b=pts[t[1]], &c=pts[t[2]];
+            const auto [lo,hi]=std::minmax({a.pair,b.pair,c.pair});
+            double y;
+            bank::Where at;
+            if (hi==lo+1 && bank::Height(whole,(a.x+b.x+c.x)/3,(a.z+b.z+c.z)/3,&y,&at))
+                worst=std::max(worst,std::abs(y-(a.y+b.y+c.y)/3));
+        }
+        return worst;
+    };
+    assert(fit(6.5,0,9) && twist()<=road_strip::kTwist+1e-6);
+    const double usual=error();
+    for (size_t i=0;i<road.pts.size();++i) for (size_t j=i+1;j<road.pts.size();++j) {
+        assert(fit(10,i,j) && pts.size()<=256 && fault.empty() && !bank && why.empty());
+        assert(twist()<=road_strip::kMaxTwist+1e-6);
+        for (size_t a=0;a<pts.size();++a) for (size_t b=0;b<a;++b)
+            assert(std::hypot(pts[a].x-pts[b].x,pts[a].z-pts[b].z)>=.5);
+    }
+    assert(fit(10,0,9) && twist()>road_strip::kTwist);
+    printf("Tight bank: %zu stakes, twist %.1f cm, centroid error %.1f mm (%.1f mm at 6.5 degrees)\n",
+        pts.size(),twist()*100,error()*1000,usual*1000);
+    assert(error()<usual+.005);
+    // Steeper than any legal spacing can follow: name the bend that owns the bank, not the level point beside it.
+    assert(!fit(20,0,9) && bank && fault.size()==2 && pts.empty());
+    const auto message=stake_convert::BankLimit(alignment,whole,fault,.5);
+    assert(message.find("#6 and #7")!=std::string::npos && message.find("Lower Bank at point #7")!=std::string::npos);
+    assert(stake_convert::BankLimit(alignment,whole,{},.5).empty());
+    // A steep grade break with no bank is still reported as spacing.
+    stake::Feature strip;
+    strip.pad=strip.shapedPad=true;
+    strip.pts={{0,-2,0},{.4,-2,1},{1.2,-2,1},{1.2,2,1},{.4,2,1},{0,2,0}};
+    assert(!stake_convert::NativePadPoints(strip,.5,pts,why,nullptr,&fault,&bank) && !bank && fault.size()==2);
+}
+
 static void NotchedPad() {
     Project p;
     auto& pad = p.Create(0, true);
@@ -284,6 +353,7 @@ int main() {
     SharedPointsAndOrder();
     BakedStrip();
     BakeLimits();
+    TightBank();
     NotchedPad();
     SelectedBake();
     printf("stake_convert_test: all passed\n");

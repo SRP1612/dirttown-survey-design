@@ -7,7 +7,7 @@
 | Shipped | Live evidence still needed |
 |---|---|
 | Pad outlines and interior points, Road tools, View and Edit, point selection and labels | Check the packaged controls and edits across a save and reload. |
-| Stake conversion, road section baking and preview | Follow up on switching to Edit, the inside-bend legend and tight stake spacing in [1.1.0.1](releases/1.1.0.0.toml). |
+| Stake conversion, road section baking and preview | The [three deferred bake findings](releases/1.1.0.0.toml) are fixed for 1.1.0.1 and pass offline. In game, check Switch to Edit, the orange legend and a bake of the B007 road R02 with point 7 at 10 degrees. Compare the grid through the bank change. |
 | Experimental read-only co-op snapshots | Compare host and guest revisions, permissions and reconnects. Multiplayer remains unverified. |
 | Solo switching, Inspector, tracking and debug recording | Check machine changes, tracking release and rearm, and large-site performance. |
 

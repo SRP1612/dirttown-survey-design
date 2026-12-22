@@ -1170,6 +1170,88 @@ static bool Same(const std::vector<mapview::StickRef>& v, std::initializer_list<
 }
 using mapview::StickRef;
 
+static void TestMeasure() {
+    using namespace mapview;
+    Rig r; r.Left();
+    r.st.multi = {{0,1},{0,2}};
+    r.Frame(2);
+    auto& m = r.st.ruler;
+    CHECK(r.Button("###measure") && PressIn(r, Popup(), "Point to point"));
+    CHECK(m.mode == Ruler::Points);
+    r.Click(0, Add(r.Px(0,0),2,1));
+    CHECK(m.from && m.from->x == 0 && m.from->y == 10 && !m.to);
+    r.Click(0, r.Px(20,0));
+    CHECK(m.to && m.to->x == 20 && m.to->y == 11);
+    const auto text = RulerReadout({0,0,10},{20,0,11});
+    CHECK(text.find("20.00 m") != std::string::npos && text.find("090.0 deg") != std::string::npos &&
+          text.find("+5.00%") != std::string::npos && text.find("20.02 m") != std::string::npos);
+    readout::standard = true;
+    CHECK(RulerReadout({0,0,0},{0,-3.048,0}).find("10.00 ft") != std::string::npos);
+    readout::standard = false;
+    CHECK(RulerReadout({0,0,0},{0,0,0}).find("Grade") == std::string::npos);
+    r.Click(0, r.Px(8,-8));
+    CHECK(m.from && Near(m.from->y,5+0.1*m.from->x) && !m.to);
+    r.in.ground = nullptr;
+    r.Click(0, r.Px(18,-8));
+    CHECK(m.to && !std::isfinite(m.to->y) && m.from &&
+          RulerReadout(*m.from,*m.to).find("unavailable") != std::string::npos);
+    r.Click(1,r.Px(20,0));
+    CHECK(!m.Active() && !Popup() && r.log.empty() && Same(r.st.multi,{{0,1},{0,2}}));
+    r.st.edit = true; r.in.independent = true; r.st.placeStick = true;
+    r.Frame(3);
+    CHECK(r.Button("###measure") && PressIn(r, Popup(), "Entire road"));
+    CHECK(m.mode == Ruler::Road && !r.st.placeStick);
+    r.Click(0, r.Px(10,0));
+    CHECK(m.road == 0);
+    r.Click(0, r.Px(0,20));
+    CHECK(m.road == 1);
+    r.st.mapHide.Set(1,true);
+    r.Click(0, r.Px(0,20));
+    CHECK(m.road == size_t(-1));
+    r.Shift(true); r.Drag(0,r.Px(0,0),r.Px(10,10)); r.Shift(false);
+    CHECK(!r.st.box.on && !r.st.drag.on && Same(r.st.multi,{{0,1},{0,2}}));
+    r.Cancel();
+    CHECK(!m.Active() && r.st.edit && r.log.empty() && r.in.selected == 0);
+    m.mode = Ruler::Points;
+    r.Click(0,r.Px(0,0));
+    r.st.Reset();
+    CHECK(!m.Active() && !m.from);
+}
+
+static void TestSelectedPointRows() {
+    Rig r; r.Left();
+    r.st.multi = {{0, 3}, {1, 1}, {0, 1}};
+    r.in.selected = 0; r.Frame(4);
+    std::string text;
+    r.Frame(1, &text);
+    CHECK(text.find("Red 3") != std::string::npos && text.find("12.00 m") != std::string::npos);
+    CHECK(text.find("Blue 1") != std::string::npos);
+    // The primary leaves in View. Blue 1 and Red 1 share an ID but remain distinct.
+    CHECK(PressIn(r, Named("##selectedPoints"), "-##deselect0_1"));
+    CHECK((r.st.multi == std::vector<StickRef>{{0, 3}, {1, 1}}));
+    CHECK(r.in.selected == 3 && r.log.size() == 1 && r.Count(MapEvent::Select) == 1);
+    r.st.edit = true; r.Clear(); r.Frame(2);
+    CHECK(PressIn(r, Named("##selectedPoints"), "-##deselect1_1"));
+    CHECK(r.st.multi.empty() && r.in.selected == 2 && r.log.size() == 1 && r.Count(MapEvent::Select) == 1);
+    // More project points than fit. The last row remains usable without scrolling the map.
+    r.in.independent = true;
+    r.d.f[0].elementId = 12;
+    r.st.multi = {{0, 1}, {0, 2}, {0, 3}};
+    for (uint32_t id = 4; id <= 18; ++id) {
+        r.d.f[0].pts.push_back({20.0 * (id - 1), 0, 12, int(id), id});
+        r.st.multi.push_back({0, id});
+    }
+    r.Clear(); r.Frame(4);
+    ImGuiWindow* list = Named("##selectedPoints");
+    CHECK(list && list->ScrollMax.y > 0 && list->Size.y < 130);
+    if (!list) return;
+    list->Scroll.y = list->ScrollMax.y; r.Frame(2);
+    r.Frame(1, &text);
+    CHECK(text.find("R12.18") != std::string::npos);
+    CHECK(PressIn(r, list, "-##deselect0_18"));
+    CHECK(r.st.multi.size() == 17 && !selection::Has(r.st.multi, {0, 18}) && r.log.empty());
+}
+
 static void TestMultiSelect() {
     Rig r; r.Left();
     r.in.selected = 0; r.Frame();                        // red 1 selected
@@ -1231,6 +1313,19 @@ static void TestBoxSelect() {
     r.in.selected = 3; r.Frame();                        // blue 1
     const double cx = r.st.cx, cz = r.st.cz;
     r.Shift(true);
+    // A leftward box adds to Blue 1. Empty additions leave even the primary alone.
+    r.Drag(0, r.Px(25, 5), r.Px(-5, -5));
+    CHECK((r.st.multi == std::vector<StickRef>{{1, 1}, {0, 1}, {0, 2}}));
+    r.Clear();
+    r.Drag(0, r.Px(8, 12), r.Px(5, 8));
+    CHECK(r.log.empty() && r.in.selected == 0 && r.st.multi.size() == 3);
+    // Changing direction while dragging affects the final mode. Cancellation never commits it.
+    r.Move(r.Px(25, 5)); r.Button(0, true); r.Move(r.Px(45, -5));
+    CHECK(!r.st.box.Adds(ImGui::GetIO().MousePos));
+    r.Move(r.Px(-5, -5));
+    CHECK(r.st.box.Adds(ImGui::GetIO().MousePos));
+    r.Cancel(); r.Button(0, false);
+    CHECK(r.log.empty() && r.st.multi.size() == 3);
     r.Drag(0, r.Px(-5, -5), r.Px(25, 5));                // a box round red 1 and 2
     r.Shift(false);
     CHECK(Same(r.st.multi, {StickRef{0, 1}, StickRef{0, 2}}) && r.Count(MapEvent::Select) == 1 && r.log[0].stake == 0);
@@ -1342,6 +1437,33 @@ static void TestProjectRampHistory() {
 }
 
 static void TestStickMenu() {
+    // #70: open the long endpoint menu at the bottom-right, including a short viewport
+    // where the final rows must scroll above the game's tool bank.
+    for (const ImVec2 display : {ImVec2(1280, 720), ImVec2(960, 360)}) {
+        Rig edge; ImGui::GetIO().DisplaySize = display;
+        edge.st.full = edge.st.focus = edge.st.edit = true;
+        edge.Frame(4);
+        const ImVec2 corner = Add(edge.st.canvasMax, -16, -16);
+        edge.st.cx = 40 + (edge.Mid().x - corner.x) / edge.st.ppm;
+        edge.st.cz = (edge.Mid().y - corner.y) / edge.st.ppm;
+        const ImVec2 point = edge.Px(40, 0);
+        edge.Click(1, point); edge.Frame(3);
+        ImGuiWindow* menu = Popup();
+        CHECK(menu != nullptr);
+        if (!menu) continue;
+        CHECK(menu->Pos.x >= 0 && menu->Pos.x + menu->Size.x <= point.x);
+        CHECK(menu->Pos.y >= 0 && menu->Pos.y + menu->Size.y <= std::min(point.y, display.y - 128));
+        if (display.y == 360) {
+            CHECK(menu->ScrollMax.y > 0);
+            edge.Move(Add(menu->Pos, 30, 30));
+            ImGui::GetIO().AddMouseWheelEvent(0, -10); edge.Frame(3);
+            CHECK(menu->Scroll.y > 0);
+        }
+        edge.Move(ImVec2(menu->Pos.x + 30, menu->InnerRect.Max.y - 16));
+        CHECK(GImGui->HoveredId == menu->GetID("Select none##cx9"));
+        edge.Button(0, true); edge.Button(0, false); edge.Frame();
+        CHECK(!Popup() && !edge.log.empty() && edge.log.back().kind == MapEvent::Select && edge.log.back().stake == size_t(-1));
+    }
     Rig r; r.st.edit = true; r.Left();
     r.Click(1, r.Px(20, 0));                             // right-click red 2: selects it, opens the menu
     CHECK(r.Count(MapEvent::Select) == 1 && r.log[0].stake == 1 && Popup());
@@ -1744,6 +1866,28 @@ static void TestQuantitiesCoverage() {
     CHECK(text.find("Recomputing quantities") != std::string::npos && text.find("Footprint complete") == std::string::npos);
 }
 
+static void TestAutoDivide() {
+    Rig r; r.Left();
+    r.in.padDestination=1;
+    CHECK(r.Button("###pads") && PressIn(r,Popup(),"Auto subdivide road"));
+    CHECK(r.Count(MapEvent::BakeBank)==1 && r.log.back().autoDivide && !r.log.back().roadSection);
+    r.Clear();
+    r.in.independent=r.in.canSwitchSource=true;
+    r.st.multi={{0,1},{0,3}}; r.Frame(3);
+    CHECK(r.Button("###pads") && PressIn(r,Popup(),"Auto subdivide section"));
+    CHECK(r.Count(MapEvent::PreviewGameBake)==1 && r.log.back().autoDivide && r.log.back().refs.size()==2);
+    MapEvent preview{MapEvent::PreviewGameBake};
+    preview.autoDivide=true;
+    preview.pts={{0,0,0},{0,6,0},{6,0,0},{6,6,0},{5,0,0},{5,6,0},{10,0,0},{10,6,0}};
+    preview.parts={{1,4},{3,8}};
+    r.st.PreviewBake(preview);
+    std::string text;
+    r.Frame(3,&text);
+    CHECK(text.find("Blue (4)")!=text.npos && text.find("Green (4)")!=text.npos);
+    CHECK(!r.st.edit && !r.Count(MapEvent::ConfirmGameBake));
+    CHECK(r.Button("Cancel##cancelGameBake") && !r.st.gameBake && !r.Count(MapEvent::ConfirmGameBake));
+}
+
 static void TestMultiplayerPads() {
     Rig r;
     r.in.isMultiplayer=true; r.in.syncPlayer=0;
@@ -1761,8 +1905,13 @@ static void TestMultiplayerPads() {
     r.st.PreviewBake(preview);
     r.in.padDestination=3;
     r.Frame(2);
-    CHECK(r.Button("Confirm bake##confirmGameBake3") && !r.Count(MapEvent::ConfirmGameBake));
-    r.st.edit = true; r.Frame(2);
+    // View offers the switch itself. It keeps the preview, and a double-click must not plant (BAKE-VIEW-11).
+    CHECK(!r.Hover("Confirm bake##confirmGameBake3"));
+    CHECK(r.Button("Switch to Edit##editGameBake") && r.st.edit && r.st.gameBake && r.st.gameBake->pts.size()==3);
+    r.Button(0,true); r.Button(0,false); r.Frame();
+    CHECK(!r.Count(MapEvent::ConfirmGameBake) && r.st.gameBake);
+    r.Frame(40);
+    CHECK(!r.Hover("Switch to Edit##editGameBake"));
     CHECK(r.Button("Confirm bake##confirmGameBake3") && r.Count(MapEvent::ConfirmGameBake)==1);
     CHECK(r.Button("Cancel##cancelGameBake") && !r.st.gameBake && !r.Count(MapEvent::SwitchSource));
     r.in.syncPlayer=2; r.Frame(2);
@@ -1772,6 +1921,14 @@ static void TestMultiplayerPads() {
     CHECK(text.find("Only the host")!=text.npos);
     CHECK(PressIn(r,Popup(),"Open snapshot"));
     CHECK(r.Count(MapEvent::DesignSync)==1 && r.log.back().name=="open");
+}
+
+// Red vertices above the map canvas, where the bake messages are drawn.
+static int PanelRed(Rig& r) {
+    int n=0;
+    for (auto& v : ImGui::FindWindowByName("##survey_design_map")->DrawList->VtxBuffer)
+        n += v.col==paper::kRed && v.pos.y<r.st.canvasMin.y;
+    return n;
 }
 
 static void TestDirectBake() {
@@ -1862,6 +2019,15 @@ static void TestDirectBake() {
     std::string shown;
     r.Frame(2, &shown);
     CHECK(shown.find("grade across the notch") != std::string::npos);
+    // Advice is not a refusal: ink, never the red used for errors (BAKE-COVERAGE-11).
+    const int advised=PanelRed(r);
+    auto advice=std::exchange(r.st.gameBake->warning,{});
+    r.Frame(2);
+    const int plain=PanelRed(r);
+    CHECK(advised==plain);
+    r.st.bakeError="Edge samples too close"; r.Frame(2);
+    CHECK(PanelRed(r)>plain);
+    r.st.ClearBakeFault(); r.st.gameBake->warning=std::move(advice); r.Frame(2);
     CHECK(r.log.empty());
     CHECK(r.Button("Confirm bake##confirmGameBake7"));
     CHECK(r.Count(MapEvent::ConfirmGameBake)==1 && r.log.back().area==7 && r.log.back().elementId==2);
@@ -3727,7 +3893,7 @@ static void TestKeybindsPanel() {
         if (s.setting && strcmp(s.setting, "independent design") == 0) pointsSpec = &s;
         if (!s.setting && strcmp(s.defaultKey, "Shift+drag") == 0) boxSpec = &s;
     }
-    CHECK(boxSpec && strcmp(boxSpec->what, "box select (Ctrl adds)") == 0);
+    CHECK(boxSpec && strcmp(boxSpec->what, "left adds, right replaces") == 0);
     CHECK(pointsSpec != nullptr);
     CHECK(radialSpec && mapview::ResolveKeySpec(*radialSpec, in) == "R");
     CHECK(mapview::KeyLabel("Ctrl+Shift+T", true) == "Ctrl+Shift+T");
@@ -5112,6 +5278,7 @@ static const Case kCases[] = {
     CASE(TestTrimmedProjectTransition),
     CASE(TestPadTransitionEditor),
     CASE(TestMultiplayerPads),
+    CASE(TestAutoDivide),
     CASE(TestDirectBake),
     CASE(TestQuantitiesCoverage),
     CASE(TestTwoPadEntrances),
@@ -5140,6 +5307,7 @@ static const Case kCases[] = {
     CASE(TestRampAndBands),
     CASE(TestShadeAndCfContours),
     CASE(TestOff),
+    CASE(TestMeasure),
     CASE(TestViewAndRightClick),
     CASE(TestToolbar),
     CASE(TestDrag),
@@ -5154,6 +5322,7 @@ static const Case kCases[] = {
     CASE(TestClearAll),
     CASE(TestRampRange),
     CASE(TestVehicle),
+    CASE(TestSelectedPointRows),
     CASE(TestMultiSelect),
     CASE(TestMultiLocked),
     CASE(TestBoxSelect),

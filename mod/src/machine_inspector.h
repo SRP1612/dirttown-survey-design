@@ -99,12 +99,14 @@ struct Observations {
     unsigned count=0;
     std::map<string,Reading> joints, inputs;
     std::optional<double> speed,yaw;
-    bool Accept(const Model& m,int seat,const string& attachment,Pose pose,string_view state={}) {
+    bool Accept(const Model& m,int seat,const string& attachment,Pose pose,string_view state={},
+                string_view axis={},int position=-1) {
         if (count>=MaxSamples || seat<0 || pose.seat!=seat || attachment.empty() || pose.attachment!=attachment) return false;
         Measure(m,pose);
         ++count;
         speed=pose.speed; yaw=pose.yaw;
         Object snapshot, values, channels;
+        if (position>=0) snapshot.Add("sweep_axis",axis).Add("sweep_position",position);
         for (const auto& [k,v]:pose.joints) if (std::isfinite(v)) {
             joints[k].Add(v,count); values.Add(k,v);
         }

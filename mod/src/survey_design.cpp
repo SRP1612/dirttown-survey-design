@@ -1371,6 +1371,11 @@ static bool g_haveSeatTick = false;
 static contour::PauseGuard g_trackingPause;
 static void ValidateSeat(uintptr_t site, bool tick) {
     CheckTrackingTarget();
+    if (auto p=contour::probe.load()) {
+        int player=-1;
+        if (p->site!=site || contour::Vehicle(site)!=p->machine || !ml->Session || ml->Session(&player) ||
+            contour::Holding(p->machine) || contour::active.load()) contour::StopProbe();
+    }
     if (auto s = contour::active.load()) {
         const auto machine = contour::Vehicle(site);
         int player = -1;
@@ -1506,11 +1511,31 @@ static void ToggleFollow() {
         Say("S&D cannot read a grading edge on this machine or attachment"); return;
     }
     uintptr_t mounted=0;
+    const auto& wizard=vehicle_wizard::ui;
+    const bool testedHeight=wizard.height;
+    if (project && wizard.machine==g_machine && wizard.eligible && wizard.model.pinned &&
+        !vehicle_wizard::CheckMount()) {
+        Say("Attachment changed or unavailable. Check the mount before starting tracking.");return;
+    }
     auto profile = TrackingProfile(family,name,edge.width,&mounted);
+    const calibration::Axis* direct=nullptr;
+    if (project) profile=vehicle_wizard::SelectedProfile(family,name,edge.width,profile,mounted,direct);
     if (!project && profile.mode==contour::Mode::Limit)
         profile={grade_profile::Mode::Guidance,"bucket limiter requires an S&D project",edge.width};
     if (vehicle_wizard::ui.machine==g_machine && vehicle_wizard::ui.guidance)
         profile={grade_profile::Mode::Guidance,"guidance chosen for this seat",edge.width};
+    const int edgeBody=family==contour::Driver::Script && wizard.machine==g_machine && wizard.name==name &&
+        profile.mode!=contour::Mode::Guidance?vehicle_presets::CuttingBody(wizard.model):-1;
+    if (testedHeight && (!direct || edgeBody<0)) {
+        Say("Boom test no longer matches this setup. Check the vehicle and selected road.");return;
+    }
+    if (edgeBody>=0 && !vehicle_geometry::Check(g_machine,edgeBody,edge)) {
+        Say("Cannot verify the cutting edge centre. Level the tool and try again.");return;
+    }
+    if (direct && (!trial::Sample(*target,edge,0,&errors) ||
+        contour::Clearance(errors)>contour::kCaptureM || contour::Clearance(errors)<-contour::kBreakawayM)) {
+        Say("Position the whole bucket near grade on the selected road before starting boom control.");return;
+    }
     ml->Log(MOD,"S&D capability: machine=%s family=%s width=%.3f mode=%s reason=%s",
             name.c_str(),contour::DriverName(family),edge.width,grade_profile::Label(profile.mode),profile.reason);
     const auto boom = project ? profile.excavator : grade_profile::Boom::None;
@@ -1533,6 +1558,16 @@ static void ToggleFollow() {
     }
     g_trial = target;
     auto session=std::make_shared<contour::Session>(target,driver,GetTickCount64(),profile.mode,edge.width,boom,profile.stick,profile.curl,mounted);
+    session->edgeBody=edgeBody;
+    if (driver==contour::Driver::Script && !swing && profile.mode==contour::Mode::Full &&
+        wizard.eligible && edgeBody==2 && std::abs(wizard.model.fixedWidth-edge.width)<=.01f &&
+        wizard.model.id==calibration::Id(name) && trial::blade_midpoint::Layout())
+        session->bladeRig=blade_warning::DeclaredRig(wizard.model);
+    if (direct && swing) {
+        session->directKey=wizard.model.leverForJoint.at(direct->key);
+        session->directSign=calibration::ReversedLever(*direct)?-1:1;
+        session->direct.response=wizard.response;
+    }
     if (!swing) {
         session->returning.anchor=trial::CentreLocation(*target,edge);
         session->returning.haveAnchor=true;
@@ -1542,7 +1577,8 @@ static void ToggleFollow() {
     g_follow = true;
     g_followState = kFollowOn;
     g_followN = 1;
-    Say(driver==contour::Driver::Excavator ? "Bucket limiter armed. Dig manually. Lift and swing remain free." :
+    Say(direct ? "Tested boom control armed. Hold still near grade. Manual input releases control." :
+        profile.mode==contour::Mode::Limit ? "Bucket limiter armed. Dig manually. Lift and swing remain free." :
         swing ? "Excavator armed. Lower over the design and release the boom near grade." :
         profile.mode == contour::Mode::Guidance && calibration::ClassId(name)=="excavator" ?
             "Manual guidance only. Bucket limiter inactive." :
@@ -3648,6 +3684,7 @@ struct RoadBake {
     }
 };
 static RoadBake g_pendingBake;
+static std::vector<bake_sections::Part> g_dividedParts;
 static std::array<RoadBake,8> g_roadBakes;
 static std::string g_bakeWarning;
 static uint64_t g_bakesChecked = 0;
@@ -3938,10 +3975,37 @@ static bool NewestShare(std::string* path, FILETIME* when) {
     FindClose(h);
     return got;
 }
+// A divided bake owns whole, previously empty colours. Re-read them at each
+// frame boundary so a concurrent edit cannot quietly join the next batch.
+static bool DividedPadsCurrent() {
+    Area areas[8]{};
+    if (!g_areas || !AreasAt(g_areas,areas,true)) return false;
+    for (const auto& part : g_dividedParts) {
+        const int c=part.colour;
+        if (Locked(c) || areas[c].e-areas[c].b != sizeof(stake::Stick)*g_impPlanted[c] ||
+            (g_impPlanted[c] && areas[c].mode!=0)) return false;
+    }
+    for (const auto& w : g_impAdded) {
+        stake::Stick now{};
+        if (!PeekStick(reinterpret_cast<const stake::Stick*>(areas[w.area].b)+w.idx,&now) ||
+            w.old.id!=now.id || w.old.x!=now.x || w.old.z!=now.z || w.old.mark!=now.mark) return false;
+    }
+    return true;
+}
 static void EndImport(bool stopped, int untrackedArea = -1) {
     g_importBusy = false;
     RoadBake baked = std::exchange(g_pendingBake, RoadBake{});
-    if (!g_impBake.empty()) {
+    if (!g_dividedParts.empty()) {
+        const bool verified=!stopped && g_impAdded.size()==g_dividedParts.back().end && DividedPadsCurrent();
+        if (verified && baked.road.area>=0) for (const auto& part : g_dividedParts) {
+            auto& dest=g_roadBakes[part.colour];
+            dest=baked;
+            for (const auto& w : g_impAdded) if (w.area==part.colour)
+                dest.pad.push_back({w.old.x,w.old.z,w.old.mark});
+            std::sort(dest.pad.begin(),dest.pad.end());
+        }
+        stopped=!verified;
+    } else if (!g_impBake.empty()) {
         for (const auto& w : g_impAdded) baked.pad.push_back({w.old.x,w.old.z,w.old.mark});
         std::sort(baked.pad.begin(),baked.pad.end());
     }
@@ -3993,6 +4057,15 @@ static void EndImport(bool stopped, int untrackedArea = -1) {
     for (int a = 0; a < 8; a++) { g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); g_impPlantedIds[a].clear(); }
     if (g_impRadii) { g_impRadii = false; SaveRadii(); }
     if (g_impBanks) { g_impBanks = false; SaveBank(); }
+    if (!g_dividedParts.empty()) {
+        const auto parts=std::exchange(g_dividedParts,{});
+        g_impBake.clear();
+        if (untrackedArea>=0) WarnUntracked("Bake",untrackedArea);
+        else if (!planted) Say("Bake stopped. No sticks planted.");
+        else if (stopped || skipped) Say("Incomplete bake: %d stakes planted. Do not grade. Use Undo to remove the batch.",planted);
+        else Say("Baked %d stakes into %zu pad(s). Check each grade grid. One Undo removes the batch.",planted,parts.size());
+        return;
+    }
     if (untrackedArea >= 0) {
         WarnUntracked(g_impBake.empty() ? "Import" : "Bake", untrackedArea);
         g_impBake.clear(); return;
@@ -4021,11 +4094,15 @@ static void EndImport(bool stopped, int untrackedArea = -1) {
     else if (skipped) Say("Design imported: %d stick(s), %d skipped (too close to another stick, or past 256 a colour); undo takes it back", planted, skipped);
     else Say("Design imported: %d stick(s) planted, %d replaced; undo takes it all back", planted, g_impPulled);
 }
-static void StartImport() {
-    if (!CanEdit()) return;
-    g_impBake.clear();                                         // a plain import (BakeRoad sets it after its own start)
+static void ResetPlantQueue() {
+    g_impBake.clear();
+    g_dividedParts.clear();
     g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impLoopBefore.clear(); g_impAt = 0; g_impPulled = 0;
     for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); g_impPlantedIds[a].clear(); }
+}
+static void StartImport() {
+    if (!CanEdit()) return;
+    ResetPlantQueue();
     bool in[8] = {}; bool road[8] = {};
     for (auto& k : g_imp.sticks) { in[k.colour] = true; road[k.colour] = k.road; }
     std::string locked;
@@ -4085,6 +4162,8 @@ static void StartImport() {
 static void StepImport() {
     if (!g_importBusy || !NativeSlotReady()) return;
     if (!g_live || !gfn::g_edit || !g_areas || Guest()) { EndImport(true); return; }
+    const bool divided=!g_dividedParts.empty();
+    if (divided && (!DividedPadsCurrent() || (g_pendingBake.road.area<0 && !SoloSession()))) { EndImport(true); return; }
     for (int n = 0; n < 64 && g_impAt < g_impOps.size(); n++, g_impAt++) {
         const ImpOp& o = g_impOps[g_impAt];
         if (o.pull) {
@@ -4093,10 +4172,14 @@ static void StepImport() {
             g_impRemoved.push_back(Removed(o.area, 0, o.old, o.road ? 1 : 0)); g_impPulled++;
             continue;
         }
-        if (g_impPlanted[o.area] >= 256) { g_impSkipped[o.area]++; continue; }   // the game's limit (the colour was cleared)
+        if (g_impPlanted[o.area] >= 256) { if (divided) { EndImport(true); return; } g_impSkipped[o.area]++; continue; }
         Was w{};
         const auto result = PlantStick(o.area, o.x, o.z, o.y, w);
-        if (result == PlantResult::Refused) { g_impSkipped[o.area]++; g_impPlantedIds[o.area].push_back(0); continue; }
+        if (result == PlantResult::Refused) {
+            g_impSkipped[o.area]++;
+            if (divided) { EndImport(true); return; }
+            g_impPlantedIds[o.area].push_back(0); continue;
+        }
         if (result == PlantResult::Untracked) { EndImport(true, o.area); return; }
         g_impPlanted[o.area]++;
         g_impPlantedIds[o.area].push_back(w.old.id);
@@ -4109,7 +4192,11 @@ static void StepImport() {
             SetGradeChoice(BendKey(o.area, 0, q), {o.grade, o.gradeRadius});
             g_impBanks = true;
         }
-        if (!g_impMode[o.area]) { g_impMode[o.area] = true; gfn::StickOp m; m.area = uint8_t(o.area); m.kind = gfn::kMode; m.road = o.road ? 1 : 0; gfn::Edit(g_areas, m); }
+        if (!g_impMode[o.area]) {
+            g_impMode[o.area] = true;
+            gfn::StickOp m; m.area = uint8_t(o.area); m.kind = gfn::kMode; m.road = o.road ? 1 : 0;
+            if (!gfn::Edit(g_areas,m) && divided) { EndImport(true); return; }
+        }
     }
     if (g_impAt >= g_impOps.size()) { EndImport(false); return; }
     if (GetTickCount64() - g_impSaid > 1000) { g_impSaid = GetTickCount64(); Say("%s: %zu of %zu steps...", g_impBake.empty() ? "Import" : "Bake", g_impAt, g_impOps.size()); }
@@ -4144,9 +4231,9 @@ static void SetBakeCoverage(mapview::MapEvent& copy, const std::vector<bake::Pt>
     auto coverage=bake::InspectCoverage(points,tin,paired,g_padMaxEdge);
     copy.coverage=tin.tri;
     copy.extraCoverage=std::move(coverage.extra);
-    char note[240];
+    char note[280];
     if (coverage.extraArea>0) {
-        snprintf(note,sizeof note,"Orange shows extra grading inside bends (%.1f of %.1f %s). Bake a shorter section to reduce it.",
+        snprintf(note,sizeof note,"Orange shows extra ground the game may grade inside bends (%.1f of %.1f %s). You can still confirm. A shorter section can reduce it.",
             readout::Area(coverage.extraArea),readout::Area(coverage.totalArea),readout::AreaUnit());
         copy.warning=note;
     }
@@ -4158,11 +4245,97 @@ static void SetBakeCoverage(mapview::MapEvent& copy, const std::vector<bake::Pt>
     }
 }
 static bool SameBake(const mapview::MapEvent& a, const mapview::MapEvent& b) {
-    return a.road==b.road && a.warning==b.warning && std::equal(a.pts.begin(),a.pts.end(),
+    return a.autoDivide==b.autoDivide && a.parts==b.parts &&
+        a.road==b.road && a.warning==b.warning && std::equal(a.pts.begin(),a.pts.end(),
         b.pts.begin(),b.pts.end(),[](const auto& p,const auto& q) {
             return p.x==q.x && p.z==q.z && p.y==q.y;
         });
 }
+static bool BakeError(const std::string& name, const std::string& why);
+static bool DivideRoad(const bank::Surface& surface, double width, mapview::MapEvent& preview) {
+    auto fail=[&](const std::string& why){return BakeError(preview.name,why);};
+    if (surface.closed) return fail("Open the loop before subdividing.");
+    Area areas[8]{};
+    if (!g_areas || !AreasAt(g_areas,areas,true)) return fail("Waiting for live game stakes.");
+    std::vector<int> free;
+    std::vector<gap::Pt> existing;
+    for (int c=0;c<8;++c) {
+        const auto& a=areas[c];
+        if (a.b==a.e && !Locked(c)) free.push_back(c);
+        for (size_t i=0;i<(a.e-a.b)/sizeof(stake::Stick);++i) {
+            stake::Stick p{};
+            if (!PeekStick(reinterpret_cast<const stake::Stick*>(a.b)+i,&p)) return fail("Cannot read game stakes.");
+            existing.push_back({p.x,p.z});
+        }
+    }
+    if (free.empty()) return fail("No empty, unlocked game colours.");
+    const double spacing=MinGap();
+    std::vector<bake::Pt> points;
+    if (preview.nativeBake) {
+        bake::Options opt;
+        opt.width=width; opt.gap=spacing; opt.lo=surface.roadStart; opt.hi=surface.roadEnd;
+        opt.cap=8*dtools::kMaxSticks;
+        auto result=bake::Bake(surface,opt);
+        if (!result.ok) return fail(result.needed>opt.cap ? "More than eight colours needed. Select a shorter section." : result.why);
+        points=std::move(result.pts);
+    } else {
+        stake::Feature strip;
+        std::string why;
+        if (!road_strip::Build(surface,width,&strip,&why,&g_map.bakeFault)) return fail(why);
+        road_strip::FitFailure fit;
+        if (!road_strip::NativePairs(strip,spacing,points,&fit,8*dtools::kMaxSticks/2)) {
+            g_map.bakeFault=std::move(fit.close);
+            if (fit.required) return fail("More than eight colours needed. Select a shorter section.");
+            return fail("Edge pairs cannot fit the stake gap. Check bank and spacing near the marked edge.");
+        }
+    }
+    auto plan=bake_sections::Divide(surface,width,std::move(points),spacing,std::move(existing),free.size());
+    if (plan.pads.empty()) {
+        if (plan.conflict.size()==2) {
+            const auto &a=plan.conflict[0], &b=plan.conflict[1];
+            g_map.bakeFault={{a.x,a.z,0},{b.x,b.z,0}};
+            return fail(stake_convert::Spacing(plan.error,std::hypot(a.x-b.x,a.z-b.z),spacing));
+        }
+        return fail(plan.error);
+    }
+    preview.autoDivide=true;
+    bool extra=false, trimmed=false;
+    for (const auto& pad : plan.pads) {
+        const auto coverage=bake::InspectCoverage(pad.points,pad.tin,true,g_padMaxEdge);
+        extra |= coverage.extraArea>0;
+        trimmed |= coverage.kept<pad.tin.tri.size();
+        const int offset=int(preview.pts.size());
+        for (auto tri : pad.tin.tri) {
+            for (int& index : tri) index+=offset;
+            preview.coverage.push_back(tri);
+        }
+        preview.extraCoverage.insert(preview.extraCoverage.end(),coverage.extra.begin(),coverage.extra.end());
+        for (const auto& p : pad.points) preview.pts.push_back({p.x,p.z,p.y});
+        preview.parts.push_back({free[preview.parts.size()],preview.pts.size()});
+    }
+    if (preview.parts.size()>1) preview.warning="Pads overlap at joins. Select each colour separately for Hold Grade.";
+    if (extra) preview.warning+=" Orange shows extra ground the game may grade.";
+    if (trimmed) preview.warning+=" Pad max edge hides some triangles in S&D only.";
+    return true;
+}
+
+// The complete plan was rebuilt against live stakes and compared with the
+// preview. Use one import queue and one Undo step across all its colours.
+static void QueueDividedRoad(const mapview::MapEvent& plan, RoadBake source) {
+    ResetPlantQueue();
+    for (const auto& part : plan.parts) {
+        while (g_impOps.size()<part.end) {
+            const auto& p=plan.pts[g_impOps.size()];
+            g_impOps.push_back({part.colour,false,{},p.x,p.z,p.y,false});
+        }
+    }
+    g_pendingBake=std::move(source);
+    g_dividedParts=plan.parts;
+    g_impBake=plan.name.empty() ? "Road" : plan.name;
+    g_importBusy=true; g_impSaid=GetTickCount64();
+    Say("Planting %zu stakes in %zu pad(s). Wait for verification before grading.",plan.pts.size(),plan.parts.size());
+}
+
 static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int confirm=-1) {
     if (!CanEdit()) return;
     if (!g_live || !gfn::g_edit || !g_areas) { Say("Bake: needs live sticks and the game's stick edit"); return; }
@@ -4178,6 +4351,16 @@ static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int co
         preview.nativeBake=true; preview.stake=fi; preview.area=request->area;
         preview.name=al.name; preview.roadSection=request->roadSection; preview.refs=request->refs;
         if (!ClipBakeRoad(g_design.f[fi],al,bs,preview)) return;
+        if (request->autoDivide) {
+            g_map.ClearBakeFault();
+            if (!DivideRoad(bs,g_roadWidth,preview)) return;
+            if (confirm<0) { g_map.PreviewBake(std::move(preview)); return; }
+            if (preview.parts.front().colour!=confirm || !SameBake(*request,preview)) {
+                Say("Road or destinations changed. Preview again in Pads."); return;
+            }
+            QueueDividedRoad(preview,{g_bank[ai],g_design.f[fi].chain,g_roadWidth});
+            return;
+        }
     }
     int t = FreeColour();
     if (t < 0) { Say("Bake: no unlocked empty colour; clear or unlock one first (the bake needs an empty colour for its pad)"); return; }
@@ -4201,8 +4384,7 @@ static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int co
             Say("Road or destination changed. Preview again in Pads."); return;
         }
     }
-    g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impLoopBefore.clear(); g_impAt = 0; g_impPulled = 0;
-    for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); g_impPlantedIds[a].clear(); }
+    ResetPlantQueue();
     for (auto& p : r.pts) g_impOps.push_back({t, false, {}, p.x, p.z, p.y, false});
     g_pendingBake = {g_bank[ai], g_design.f[fi].chain, g_roadWidth};
     g_impBake = al.name; g_importBusy = true; g_impSaid = GetTickCount64();
@@ -5470,9 +5652,11 @@ static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* ou
 
 static void ResetDesign() {
     g_pendingBake = {};
+    g_dividedParts.clear();
     g_roadBakes = {};
     g_bakeWarning.clear();
     coop::Stop();
+    contour::StopProbe();
     vehicle_wizard::ui={};
     inspector::panel={};
     // Dirt Town can save as it leaves, after the final in-world poll. Use
@@ -6331,7 +6515,7 @@ static void FollowBox(ImDrawList* dl) {
         } else if (s && s->excavator) {
             snprintf(head, sizeof head, "BUCKET %s",s->Status());
             snprintf(sub, sizeof sub, "%s",s->bucket==contour::Bucket::Outside ? "Return both tips to the design" :
-                s->driver==contour::Driver::Excavator ? "Automatic braking near grade" :
+                s->mode==contour::Mode::Limit ? "Automatic braking near grade" :
                 s->bucket==contour::Bucket::Tracking ? "Lowest cutting point follows grade" :
                 "Release boom near grade to follow");
         } else if (s && s->mode == contour::Mode::Guidance) {
@@ -7468,9 +7652,9 @@ static bool BakeSpacing(const mapview::MapEvent& copy, const std::vector<gap::Pt
     return true;
 }
 
-static bool GamePadPoints(const stake::Feature& pad, mapview::MapEvent& copy, double minGap, std::string& why) {
+static bool GamePadPoints(const stake::Feature& pad, mapview::MapEvent& copy, double minGap, std::string& why, bool* bank=nullptr) {
     std::vector<bake::Pt> points;
-    if (!stake_convert::NativePadPoints(pad,minGap,points,why,&copy.warning,&g_map.bakeFault)) return false;
+    if (!stake_convert::NativePadPoints(pad,minGap,points,why,&copy.warning,&g_map.bakeFault,bank)) return false;
     SetBakeCoverage(copy,points,bake::PadTin(points),pad.shapedPad);
     for (const auto& p : points) copy.pts.push_back({p.x, p.z, p.y});
     return true;
@@ -7668,16 +7852,21 @@ static bool PrepareRoadPad(const stake::Feature& feature, size_t fi, const mapvi
     auto surface=independent::RoadSurface(alignment,settings,g_editor.project.widths);
     copy.elementId=feature.elementId; copy.name=feature.Code();
     copy.roadSection=request.roadSection; copy.refs=request.refs;
+    const auto whole=surface;
     std::pair<size_t,size_t> span;
     if (!ClipBakeRoad(feature,alignment,surface,copy,&span)) return false;
+    if (request.autoDivide) return DivideRoad(surface,settings.width,copy);
     stake::Feature strip;
     std::string why;
     std::vector<int> colours;
     const auto existing=OtherSticks(-1,0,&colours);
     const double gap=MinGap();
+    bool bankLimit=false;
     if (road_strip::Build(surface,settings.width,&strip,&why,&g_map.bakeFault) &&
-        GamePadPoints(strip,copy,gap,why) && BakeSpacing(copy,existing,colours,gap,why)) return true;
-    if (g_map.bakeFault.size()==2) {
+        GamePadPoints(strip,copy,gap,why,&bankLimit) && BakeSpacing(copy,existing,colours,gap,why)) return true;
+    if (auto limit=bankLimit ? stake_convert::BankLimit(alignment,whole,g_map.bakeFault,gap) : std::string{}; !limit.empty()) {
+        why=std::move(limit);
+    } else if (g_map.bakeFault.size()==2) {
         const auto &a=g_map.bakeFault[0], &b=g_map.bakeFault[1];
         auto distance=[&](size_t i) {
             const auto& p=feature.pts[i];
@@ -7721,6 +7910,9 @@ static void PreviewGameBake(const mapview::MapEvent& e) {
     g_map.ClearBakeFault();
     g_map.gameBake.reset();
     g_map.fitBake = false;
+    // On a project-first load Update discovers native colours in short slices
+    // while a preview is pending. A request without parts cannot be confirmed.
+    if (e.autoDivide && ProjectBakeDestination()==-2) { g_map.PreviewBake(e); return; }
     mapview::MapEvent copy{mapview::MapEvent::PlantMany};
     if (PrepareProjectBake(e, copy)) g_map.PreviewBake(std::move(copy));
 }
@@ -7731,6 +7923,16 @@ static void ConfirmNativeBake(uint32_t element, int colour) {
     g_map.fitBake = false;
     if (copy->nativeBake) {
         if (colour >= 0 && colour < 8 && g_fromSticks) BakeRoad(copy->stake, &*copy, colour);
+        return;
+    }
+    if (copy->autoDivide) {
+        mapview::MapEvent checked{mapview::MapEvent::PlantMany};
+        if (!SoloSession() || !g_projectLoaded || !g_fromSticks || !CanEdit() || !ImportReady() ||
+            !PrepareProjectBake(*copy,checked) || checked.parts.empty() ||
+            checked.parts.front().colour!=colour || !SameBake(*copy,checked)) {
+            Say("Road or destinations changed. Preview again in Pads."); return;
+        }
+        QueueDividedRoad(checked,{});
         return;
     }
     if (copy->roadSection) {
@@ -8574,7 +8776,13 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         }
         if (g_map.gameBake && (!g_fromSticks || (g_map.gameBake->nativeBake ?
                 (g_independent || Guest()) : (!in.canSwitchSource || !g_projectLoaded)))) g_map.gameBake.reset();
-        if (g_map.gameBake) in.padDestination = g_independent ? ProjectBakeDestination() : g_live ? FreeColour() : -2;
+        if (g_map.gameBake) {
+            in.padDestination = g_independent ? ProjectBakeDestination() : g_live ? FreeColour() : -2;
+            if (g_independent && g_map.gameBake->autoDivide && g_map.gameBake->parts.empty() && in.padDestination!=-2) {
+                const auto pending=*g_map.gameBake;
+                PreviewGameBake(pending);
+            }
+        }
         if (g_map.importOpen && !g_independent && g_fromSticks && g_live && SoloSession()) {
             in.canConvert = true;
             // Offer S&D elements without a visit to S&D points first. Try once each time the panel opens.
@@ -8803,9 +9011,11 @@ static void AddRadialSnapshot(evidence::Object& snapshot);
 static void CaptureEdge(evidence::Object& tracking, bool activeOnly = false) {
     if (!g_machine || !SoloSession() || !contour::Supported() ||
         contour::Detect(g_machine)==contour::Driver::None) return;
-    trial::Edge e{};
-    if (!trial::Pose(g_machine,&e)) return;
+    trial::Edge e{},raw{};
+    if (!trial::Pose(g_machine,&e,&raw)) return;
     evidence::Object pose;
+    if (raw.x!=e.x || raw.y!=e.y || raw.z!=e.z)
+        pose.Add("contact_x",raw.x).Add("contact_y",raw.y).Add("contact_z",raw.z);
     pose.Add("x",e.x).Add("y",e.y).Add("z",e.z).Add("width_m",e.width)
         .Add("dx",e.dx).Add("dy",e.dy).Add("dz",e.dz)
         .Add("tip_delta_m",e.width*e.dy);
@@ -8834,6 +9044,24 @@ static void CaptureEdge(evidence::Object& tracking, bool activeOnly = false) {
     }
     tracking.Add("edge",pose);
 }
+static void CaptureBladeWarning(evidence::Object& out,const contour::Session& s,
+                                const blade_warning::Reading& r,uint64_t now) {
+    if (s.excavator || s.driver==contour::Driver::Guidance) return;
+    evidence::Object blade;
+    blade.Add("state",r.Settling(now) ? "SETTLING" : r.Alert(now) ? "OFF PLANE" : r.since ? "PENDING" : "ON GRADE")
+        .Add("error_m",r.error).Add("at",r.tip ? "tip" : "centre").Add("tolerance_m",r.tolerance)
+        .Add("centre_error_m",r.errors.centre).Add("plus_error_m",r.errors.plus).Add("minus_error_m",r.errors.minus)
+        .Add("measured",r.travel.measured);
+    if (r.since) blade.Add("direction",r.Direction()).Add("limit",r.Stop());
+    if (r.travel.measured) {
+        const auto& rig=s.bladeRig;
+        blade.Add("lift_deg",r.travel.lift).Add("tilt_deg",r.travel.tilt)
+            .Add("lift_min_deg",rig.lift.low).Add("lift_max_deg",rig.lift.high)
+            .Add("tilt_min_deg",rig.tilt.low).Add("tilt_max_deg",rig.tilt.high);
+    }
+    out.Add("blade_warning",blade);
+}
+
 static void CapturePlaytest() {
     session::Timer timer{session::costs.capture};
     using evidence::Object;
@@ -8898,8 +9126,10 @@ static void CapturePlaytest() {
                     .Add("boom_limited_steps",s->boomLimited.load());
             if (s->coverage!=contour::Coverage::None) tracking.Add("lowest_clearance_m",s->gapM.load());
         }
-        if (s->HasSample())
+        if (s->HasSample()) {
             tracking.Add("lift_error_m", s->lift.load()).Add("tilt_error_m", s->tilt.load());
+            CaptureBladeWarning(tracking,*s,s->bladeWarning.latest.load(),GetTickCount64());
+        }
         if (g_independent) tracking.Add("road", mapview::SlotName(&g_design, s->run->road.area));
     }
     if (g_independent) snapshot.Add("project_status", ProjectStatus());
@@ -9487,6 +9717,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     }
 }
 
+static bool PostGameF8(HWND window);
 #include "vehicle_wizard_ui.h"
 // The loader has no dump API. Queue a complete tap for the game's next
 // input pump, scoped to its window. Never send desktop-wide input or hold
@@ -9588,6 +9819,7 @@ static void DebugFrame() {
             CaptureEdge(sample,true);
         }
         const auto t = contour::active.load();
+        const auto blade=t ? t->bladeWarning.latest.load() : blade_warning::Reading{};
         if (t) {
             sample.Add("driver",contour::DriverName(t->driver)).Add("updates",t->updates.load())
                 .Add("mode",grade_profile::Label(t->mode)).Add("tip_misses",t->tipMisses.load())
@@ -9596,12 +9828,14 @@ static void DebugFrame() {
                 sample.Add("lift_input",t->inputLift.load()).Add("tilt_input",t->inputTilt.load());
             if (t->driver == contour::Driver::Excavator)
                 sample.Add("boom_input",t->inputLift.load()).Add("boom_output",t->boomOutput.load());
-            if (t->HasSample()) sample.Add("lift_error_m",t->lift.load()).Add("tilt_error_m",t->tilt.load());
+            if (t->HasSample()) {
+                sample.Add("lift_error_m",t->lift.load()).Add("tilt_error_m",t->tilt.load());
+                CaptureBladeWarning(sample,*t,blade,now);
+            }
             if (t->excavator) sample.Add("bucket",t->Status());
         }
         trace.Record(now,std::move(sample));
-        const auto since = t ? t->offSince.load() : 0;
-        trace.Deviation(now,following && g_followState == kFollowOn && since && now >= since && now-since >= 250);
+        trace.Deviation(now,following && g_followState == kFollowOn && t && t->OffPlane(now,blade));
     }
     if (mark) ml->Toast(trace.Mark(now,"debug_bookmark","player") ?
         "S&D bookmark queued. Release keys for F8." : "S&D bookmark unavailable. Check recorder limit and output.");
@@ -9861,7 +10095,17 @@ static void FinishDump() {
     else
         excerpt+="S&D frame active. F8 key sample unavailable.\n";
     g_f8Time=0;
-    dump_log::Submit(W(g_dump.completed),std::move(excerpt));
+    std::string machine;
+    const auto& wizard=vehicle_wizard::ui;
+    if (wizard.eligible && wizard.machine==g_machine && SoloSession() &&
+        (wizard.samples.count || wizard.response.Valid() || !wizard.source.empty()) && vehicle_wizard::MountMatches()) {
+        machine=vehicle_wizard::MachineReport().Json();
+        if (machine.size()>1024*1024) {
+            machine.clear();
+            excerpt+="Calibration report too large. Use the local vehicle_profiles JSON.\n";
+        }
+    }
+    dump_log::Submit(W(g_dump.completed),std::move(excerpt),std::move(machine));
     g_dump.completed.clear();
 }
 static void OnFrameBody(uintptr_t site, double* drawStart) {
@@ -10089,9 +10333,10 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             const uint64_t nowMs = GetTickCount64();
             const bool followOn = g_followState == kFollowOn && contour::Following(nowMs);
             const auto tracking = contour::active.load();
-            const auto offSince = tracking ? tracking->offSince.load() : 0;
-            const bool offPlane = followOn && offSince && nowMs >= offSince && nowMs - offSince >= 250;
-            const ImU32 dotCol = !followOn ? IM_COL32(215, 125, 25, 255)
+            const auto blade=tracking ? tracking->bladeWarning.latest.load() : blade_warning::Reading{};
+            const bool offPlane = followOn && tracking && tracking->OffPlane(nowMs,blade);
+            const bool settling = followOn && blade.Settling(nowMs);
+            const ImU32 dotCol = !followOn || settling ? IM_COL32(215, 125, 25, 255)
                                : offPlane  ? kRed
                                            : IM_COL32(40, 145, 55, 255);
             char waitText[40];
@@ -10101,7 +10346,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                                    tracking && tracking->excavator ? tracking->Status() :
                                    remaining>0 ? waitText :
                                    tracking && tracking->mode == contour::Mode::Guidance ? "GUIDE" :
-                                   !followOn ? "READY" : offPlane ? "OFF PLANE" :
+                                   !followOn ? "READY" : settling ? "SETTLING" : offPlane ? "OFF PLANE" :
                                    tracking && tracking->mode == contour::Mode::Elevation ? "LIFT" : "ON";
             const ImVec2 p = ImGui::GetCursorScreenPos();
             const float r = 5.0f * k;
@@ -10112,8 +10357,10 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 const auto fk = CurrentKey("follow curves");
                 const auto action = fk.empty() ? std::string("Click") : "Click or press " + fk;
                 if (!solo) ImGui::SetTooltip("%s", mapview::kCoopTracking);
-                else if (tracking && tracking->driver==contour::Driver::Excavator)
+                else if (tracking && tracking->mode==contour::Mode::Limit)
                     ImGui::SetTooltip("Dig manually. LIMIT reduces downward input near grade. Momentum can still carry the bucket below grade.\nLift and swing stay free. %s to disarm.",action.c_str());
+                else if (tracking && !tracking->directKey.empty())
+                    ImGui::SetTooltip("Tested boom height control needs both tips over the design. Manual lever input releases control.\n%s to disarm.",action.c_str());
                 else if (tracking && tracking->excavator)
                     ImGui::SetTooltip("Steady the bucket and release the boom from %.2f %s below to %.2f %s above grade.\nHard for bulk digging, Soft for feathering. Choose in Tracking & Bucket Limiter.\nLIMIT reduces input. Momentum can still carry the bucket below grade.\n%s to disarm.",
                         readout::Length(contour::kBreakawayM),readout::Unit(),readout::Length(contour::kCaptureM),
@@ -10142,7 +10389,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 const auto coverage=tracking->coverage.load();
                 const auto state=tracking->bucket.load();
                 const double gap=tracking->gapM.load();
-                Row(dl,"LIMITER",contour::limiter==contour::Limiter::Hard ? "HARD" : "SOFT");
+                if (!tracking->directKey.empty()) Row(dl,"BOOM","Tested height");
+                else Row(dl,"LIMITER",contour::limiter==contour::Limiter::Hard ? "HARD" : "SOFT");
                 if (coverage!=contour::Coverage::None) {
                     char distance[48];
                     snprintf(distance,sizeof distance,"%.2f %s %s",readout::Length(std::abs(gap)),
@@ -10151,7 +10399,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 }
                 if (coverage==contour::Coverage::Partial) SlipNote("Tip out. Centre the bucket.");
                 else if (coverage==contour::Coverage::None) SlipNote("Move both tips over the road.");
-                else if (tracking->driver==contour::Driver::Excavator)
+                else if (tracking->mode==contour::Mode::Limit)
                     SlipNote(gap<-.005 ? "Below grade. Raise boom." : "Dig manually. Braking armed.");
                 else if (state!=contour::Bucket::Tracking) {
                     if (gap < -contour::kBreakawayM) SlipNote("Below range. Raise boom.");
@@ -10186,13 +10434,11 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 SlipNote(("Remove temporary road: " + KeyOr("zero stake road", "unbound")).c_str());
             }
             if (offPlane && !tracking->excavator) {
-                const double ctrM = tracking ? tracking->centreMm.load() / 1000. : 0;
-                const double tipM = tracking ? tracking->tipMm.load() / 1000. : 0;
-                const double errM = std::max(ctrM,tipM);
-                const bool tiltOnly = ctrM <= g_offPlaneTol && tipM > g_offPlaneTol;
-                char warn[80];
-                snprintf(warn, sizeof warn, tiltOnly ? "Edge %.2f %s off plane (tilt limit)" : "Edge %.2f %s off contour plane", readout::Length(errM), readout::Unit());
-                SlipNote(warn);
+                char warn[64];
+                snprintf(warn,sizeof warn,"%s %+.2f %s",blade.tip ? "Tip" : "Centre",
+                         readout::Length(blade.error),readout::Unit());
+                Row(dl,blade.Direction(),warn,kRed);
+                if (blade.limit!=blade_warning::Limit::None) SlipNote(blade.Stop());
             }
         }
         // Keep the HUD slip compact: main top position/heading plus brief point info, expandable extra point info, and active transient feedback.

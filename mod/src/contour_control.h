@@ -4,6 +4,9 @@
 #include "grade_vehicle.h"
 #include "grade_profile.h"
 #include "stakeless.h"
+#include "blade_warning.h"
+#include "vehicle_geometry.h"
+#include "vehicle_response.h"
 
 namespace contour {
 using grade_vehicle::Vehicle;
@@ -96,6 +99,10 @@ struct Session {
     const Boom boom;
     const bool excavator;
     const uintptr_t mountedTool;
+    vehicle_response::Controller direct;
+    std::string directKey;
+    int directSign=1;
+    int edgeBody=-1;
     std::atomic<uint64_t> limitedTick{0}, limitReads{0};
     std::atomic<float> downScale{1}, boomOutput{0};
     std::atomic<uint64_t> boomLimited{0};
@@ -128,20 +135,26 @@ struct Session {
     // Only the main-thread simulation tick advances the watchdog.
     unsigned idleTicks=0;
     uint64_t observed=0;
-    std::atomic<int> centreMm{0}, tipMm{0};
+    blade_warning::Rig bladeRig;
+    blade_warning::Monitor bladeWarning;
+    bool OffPlane(uint64_t now,const blade_warning::Reading& reading) const {
+        if (!excavator) return reading.Alert(now);
+        const auto since=offSince.load();
+        return since && now>=since && now-since>=250;
+    }
     std::atomic<float> lift{0}, tilt{0};
     Session(std::shared_ptr<const trial::Run> r, Driver d, uint64_t now,
             Mode axes = Mode::Full, float width = 0, Boom axis = Boom::None,
             const char* arm=nullptr, const char* tool=nullptr, uintptr_t mount=0)
         : run(std::move(r)), driver(d), mode(axes), edgeWidth(width),
-          boom(axis), excavator(run->project && ((axis!=Boom::None && d==Driver::Script && axes==Mode::Elevation) ||
+          boom(axis), excavator(run->project && ((axis!=Boom::None && d==Driver::Script && (axes==Mode::Elevation || axes==Mode::Limit)) ||
               (d==Driver::Excavator && axes==Mode::Limit && mount))), mountedTool(mount),
           stickKey(arm),curlKey(tool),bucket(excavator ? Bucket::Ready : Bucket::Disabled), start(now) {}
     const char* Status() const {
         if (coverage!=Coverage::None && limitedTick && limitedTick+1>=tick) return "LIMIT";
         if (coverage==Coverage::Partial) return "EDGE";
         const auto state = bucket.load();
-        if (driver==Driver::Excavator && state==Bucket::Ready && coverage==Coverage::Full && gapM<-.005f)
+        if (mode==Mode::Limit && state==Bucket::Ready && coverage==Coverage::Full && gapM<-.005f)
             return "BELOW GRADE";
         return BucketLabel(state);
     }
@@ -177,7 +190,7 @@ struct Session {
         const auto completed=tick++;
         if (const auto deadline = coverageDeadlineMs.load(); deadline && GetTickCount64() >= deadline)
             Cancel(Stop::GraceExpired);
-        const auto count=driver == Driver::Script ? liftReads.load() : updates.load();
+        const auto count=driver == Driver::Script && mode!=Mode::Limit ? liftReads.load() : updates.load();
         if ((excavator && waitingTick==completed) || (coverageDeadlineMs && observedBladeTick==completed) || observed!=count) {
             observed=count; idleTicks=0;
         }
@@ -194,6 +207,47 @@ struct Session {
     }
 };
 inline std::atomic<std::shared_ptr<Session>> active;
+// A calibration command expires independently of the UI. Only one named
+// actuator can receive it. No drive keys or latched input state are written.
+struct Probe {
+    const uintptr_t site,machine;
+    const Driver driver;
+    const std::string key;
+    // Full blade scripts often read hand levers solely to release grade.
+    // Their grade callbacks (1 lift, 2 tilt) actually command the rams.
+    int blade=0;
+    double strength=.55;
+    uintptr_t mount=0;
+    bool fixedTool=false;
+    std::atomic<uint64_t> refreshed,read{0};
+    std::atomic<int> direction{0};
+    std::atomic<bool> cancelled{false};
+    Probe(uintptr_t where,uintptr_t who,Driver d,std::string name,uint64_t now)
+        :site(where),machine(who),driver(d),key(std::move(name)),refreshed(now) {}
+    double Input(std::string_view name,double value) {
+        uint8_t hold=0,seat=0;
+        const auto now=GetTickCount64();
+        if (cancelled) return value;
+        uintptr_t actual=0;
+        if ((mount || fixedTool) && (!grade_vehicle::Mounted(site,machine,actual) || actual!=mount)) {
+            cancelled=true;return value;
+        }
+        if (!(std::abs(value)<=.06) || now>refreshed.load()+250 ||
+            !dtg::Rd(machine+0x5BC+dtg::g_machShift,&hold) || hold ||
+            !dtg::Rd(machine+0xCA4+dtg::g_machShift,&seat) || seat!=2) {
+            cancelled=true;
+            return value;
+        }
+        if (name!=key) return value;
+        read=now;
+        const int sign=direction.load();
+        return sign && !blade && !cancelled ? sign*strength : value;
+    }
+};
+inline std::atomic<std::shared_ptr<Probe>> probe;
+inline void StopProbe() {
+    if (auto p=probe.exchange(nullptr)) p->cancelled=true;
+}
 // ML_TICK stops in the solo site menu but ML_FRAME continues. Release on
 // Escape immediately. Also cover pauses where no key was seen by counting
 // rendered time without simulation progress. Bound each frame's contribution
@@ -215,12 +269,14 @@ struct PauseGuard {
         previousFrame = now;
         if (escape) blocked = true;
         if (blocked) {
+            StopProbe();
             if (auto s = active.load()) s->Cancel(Stop::Pause);
         }
     }
 };
-inline std::atomic<float> tolerance{.2f};
+inline std::atomic<float> tolerance{.15f}; // settings_spec::Values::offPlaneToleranceM before settings load
 inline void Clear() {
+    StopProbe();
     if (auto s = active.exchange(nullptr)) s->Cancel(Stop::Seat);
 }
 inline bool Following(uint64_t now) {
@@ -233,6 +289,12 @@ inline bool Matches(const Session& s, uintptr_t m, Driver d) {
 }
 inline bool Available(Session& s) {
     const auto m = s.run->machine;
+    if (s.driver==Driver::Script && (s.mountedTool || !s.directKey.empty())) {
+        uintptr_t actual=0;
+        if (!grade_vehicle::Mounted(s.run->site,m,actual) || actual!=s.mountedTool) {
+            s.Cancel(Stop::Pose);return false;
+        }
+    }
     uint8_t native = 0, driver = 0;
     if (!dtg::Rd(m+0x5BC+dtg::g_machShift,&native) || native) { s.Cancel(Stop::Native); return false; }
     if (!dtg::Rd(m+0xCA4+dtg::g_machShift,&driver) || driver != 2) { s.Cancel(Stop::Seat); return false; }
@@ -254,7 +316,8 @@ inline Coverage ReadBucket(Session& s) {
     if (s.checkedTick==tick) return s.coverage.load();
     auto& edge=s.sampledEdge;
     auto& err=s.sampledErrors;
-    if (!trial::Pose(s.run->machine,&edge) || std::abs(edge.width-s.edgeWidth)>.01f) {
+    if (!trial::Pose(s.run->machine,&edge) || std::abs(edge.width-s.edgeWidth)>.01f ||
+        (s.edgeBody>=0 && !vehicle_geometry::Check(s.run->machine,s.edgeBody,edge))) {
         s.Cancel(Stop::Pose);
         s.coverage=Coverage::None;
         return Coverage::None;
@@ -264,7 +327,7 @@ inline Coverage ReadBucket(Session& s) {
         double y=0;
         // Hard still protects the portion on the design. Never command
         // automatic tracking on incomplete coverage or invent tip heights.
-        if (limiter==Limiter::Hard && trial::Target(*s.run,edge.x,edge.z,&y)) {
+        if (s.directKey.empty() && limiter==Limiter::Hard && trial::Target(*s.run,edge.x,edge.z,&y)) {
             coverage=Coverage::Partial;
             err.centre=float(edge.y-y);
             auto tip=[&](double arm) {
@@ -308,7 +371,8 @@ inline bool Measure(Session& s, Demand& cmd) {
         cmd={-s.clearance,0};
         if (!s.Capture(s.sampledEdge,s.clearance)) return false;
     } else {
-        if (!trial::Pose(s.run->machine,&edge) || (s.edgeWidth && std::abs(edge.width-s.edgeWidth) > .01f)) {
+        if (!trial::Pose(s.run->machine,&edge) || (s.edgeWidth && std::abs(edge.width-s.edgeWidth) > .01f) ||
+            (s.edgeBody>=0 && !vehicle_geometry::Check(s.run->machine,s.edgeBody,edge))) {
             s.Cancel(Stop::Pose);
             return false;
         }
@@ -326,6 +390,7 @@ inline bool Measure(Session& s, Demand& cmd) {
             }
             s.coverageDeadlineMs = now + kCoverageWaitMs;
             s.returning.stable=0;
+            s.bladeWarning.Lost();
             s.offSince=0; s.lift=0; s.tilt=0;
             ++s.tipMisses;
         }
@@ -338,12 +403,12 @@ inline bool Measure(Session& s, Demand& cmd) {
         s.returning.haveAnchor=true;
     }
     if (s.tipMisses.exchange(0)) ++s.recovered;
-    const float tip = std::max(std::abs(err.plus),std::abs(err.minus));
-    const float centre = std::abs(err.centre);
-    s.centreMm = int(std::min(100000.f,centre)*1000+.5f);
-    s.tipMm = int(std::min(100000.f,tip)*1000+.5f);
-    if ((s.excavator ? std::abs(cmd.lift) : std::max(tip,centre)) <= tolerance.load()) s.offSince=0;
-    else if (!s.offSince) s.offSince=now;
+    if (s.excavator) {
+        if (std::abs(cmd.lift)<=tolerance.load()) s.offSince=0;
+        else if (!s.offSince) s.offSince=now;
+    } else {
+        s.bladeWarning.Update(s.start,now,err,tolerance.load(),s.bladeRig,s.bladeRig.Read(s.run->machine,edge));
+    }
     s.lift = float(cmd.lift); s.tilt = float(cmd.tilt);
     s.last = now; ++s.updates;
     return true;
@@ -356,7 +421,13 @@ inline Hydraulics hydraulics = nullptr;
 inline void Drive(uintptr_t m,float lift,float a,float b,float tilt,float speed,float dt) {
     {
         auto s = active.load();
-        if (s && Matches(*s,m,Driver::Dozer) && Available(*s)) {
+        if (auto p=probe.load(); !s && p && p->machine==m && p->driver==Driver::Dozer) {
+            uint8_t floating=0;
+            if (!dtg::Rd(m+0xCCC+dtg::g_machShift,&floating) || floating ||
+                !(std::max({std::abs(lift),std::abs(a),std::abs(b),std::abs(tilt)})<=.06f)) p->cancelled=true;
+            if (p->key=="lift") lift=float(p->Input("lift",lift));
+            if (p->key=="tilt") tilt=float(p->Input("tilt",tilt));
+        } else if (s && Matches(*s,m,Driver::Dozer) && Available(*s)) {
             uint8_t floating = 0;
             const bool known=dtg::Rd(m+0xCCC+dtg::g_machShift,&floating);
             // Keep the requested inputs separate from S&D's hydraulic outputs.
@@ -407,11 +478,16 @@ inline double BucketInput(Session& s,std::string_view key,double value) {
     const bool stick=s.stickKey && key==s.stickKey;
     const bool curl=s.curlKey && key==s.curlKey;
     if (!boom && !stick && !curl) return value;
-    if (!Available(s) || ReadBucket(s)==Coverage::None) return value;
+    if (!Available(s)) return value;
+    if (s.mode==Mode::Limit && boom) {
+        ++s.updates;s.last=GetTickCount64();s.inputLift=float(value);
+    }
+    if (ReadBucket(s)==Coverage::None) return value;
+    if (s.mode==Mode::Limit) s.bucket=Bucket::Ready;
     const auto tick=s.tick.load();
     double result=value;
     if (boom) {
-        if (value<-.065) s.Manual();
+        if (s.mode!=Mode::Limit && value<-.065) s.Manual();
         result=std::max(value,-s.downCap); // raising the boom is always unrestricted
     } else {
         auto& motion=stick ? s.stick : s.curl;
@@ -423,34 +499,57 @@ inline double BucketInput(Session& s,std::string_view key,double value) {
     if (result!=value && s.limitedTick.exchange(tick)!=tick) ++s.limitReads;
     return result;
 }
+#include "vehicle_lever.h"
 inline void Lever(void* L,double value) {
     auto s=active.load();
     Step step;
-    if (s && s->excavator && std::abs(value)<=1 && Context(L,step) &&
+    if (auto p=probe.load(); !s && p && p->driver==Driver::Script && Context(L,step) && p->machine==step.machine) {
+        size_t length=0;
+        const auto key=argument(L,1,&length);
+        if (!key || length>159) p->cancelled=true;
+        else value=p->Input({key,length},value);
+    } else if (s && s->excavator && (std::abs(value)<=1 || !s->directKey.empty()) && Context(L,step) &&
         Matches(*s,step.machine,Driver::Script)) {
         size_t length=0;
         const auto key=argument(L,1,&length);
-        if (key && length<=5) value=BucketInput(*s,{key,length},value);
+        if (!s->directKey.empty()) {
+            uint8_t release=0;
+            if (!key || length>159 || !dtg::Rd(step.commands+0xE0,&release) || release) s->Cancel(Stop::Manual);
+            else value=DirectLever(*s,{key,length},value);
+        } else if (key && length<=159) value=BucketInput(*s,{key,length},value);
     }
     lever(L,value);
 }
 inline std::shared_ptr<Session> Script(void* L) {
     auto s=active.load();
     Step step;
-    if (!s || s->driver!=Driver::Script || !Context(L,step) ||
+    if (!s || s->mode==Mode::Limit || !s->directKey.empty() || s->driver!=Driver::Script || !Context(L,step) ||
         !Matches(*s,step.machine,Driver::Script) || !Available(*s)) return {};
     uint8_t release=0;
     if (!dtg::Rd(step.commands+0xE0,&release)) { s->Cancel(Stop::Manual); return {}; }
     if (release) { s->Manual(); return {}; }
     return s;
 }
+inline std::shared_ptr<Probe> BladeProbe(void* L) {
+    auto p=probe.load();
+    Step step;
+    if (!p || !p->blade || !p->direction || p->cancelled || !Context(L,step) ||
+        p->machine!=step.machine || active.load()) return {};
+    uint8_t release=0;
+    if (!dtg::Rd(step.commands+0xE0,&release) || release || GetTickCount64()>p->read.load()+250)
+        p->cancelled=true;
+    p->Input({},0); // recheck the seat, native hold and command expiry
+    return p->cancelled?nullptr:p;
+}
 // The step script may skip engaged() entirely on float. Observe its
 // let_go() immediately, even for a one-tick hand override.
 inline void* Release(void* L) {
+    if (auto p=BladeProbe(L)) p->cancelled=true;
     if (auto s=Script(L)) s->Manual();
     return originalStep(L);
 }
 inline void Engaged(void* L,int value) {
+    if (BladeProbe(L)) value=1;
     if (auto s=Script(L)) {
         const auto tick = s->tick.load();
         if (s->measuredTick != tick) {
@@ -463,6 +562,7 @@ inline void Engaged(void* L,int value) {
     engaged(L,value);
 }
 inline void Locked(void* L,int value) {
+    if (auto p=BladeProbe(L)) value=p->blade==2;
     // Dozers check locked() before engaged() to decide whether a tilt
     // lever should release control. Keep that manual release available
     // during the coverage wait. Engaged, Error and Cross require fresh coverage.
@@ -470,6 +570,7 @@ inline void Locked(void* L,int value) {
     locked(L,value);
 }
 inline void Error(void* L,double value) {
+    if (auto p=BladeProbe(L)) value=p->blade==1 ? .05*p->direction.load() : 0;
     if (auto s=Script(L); s && s->measuredTick == s->tick && s->HasSample()) {
         value=s->lift.load();
         if (s->excavator) {
@@ -482,6 +583,7 @@ inline void Error(void* L,double value) {
     error(L,value);
 }
 inline void Cross(void* L,double value) {
+    if (auto p=BladeProbe(L)) value=p->blade==2 ? .05*p->direction.load() : 0;
     if (auto s=Script(L); s && s->mode == Mode::Full && s->measuredTick == s->tick && s->HasSample()) {
         value=s->tilt.load();
         ++s->crossReads;

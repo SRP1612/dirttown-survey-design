@@ -196,7 +196,7 @@ The right end of that line is a status bar:
 
 - **GRADE**: the steepest grade of the design at the cursor, or **GROUND GRADE** off the design. Green, amber and red follow the `grade ok percent` and `grade max percent` settings.
 - **SNAP**: what snapping will do now. In New Road and New Pad it shows `on`, `on, grid 5 m`, `off`, or `off (Alt held)`. In EDIT it shows `Shift: rings`; while you drag a stick with Shift it shows `rings (Shift)`, then `ring` once the stick snaps onto one.
-- The tool in use: **VIEW**, **EDIT**, **MOVE ALL**, **NEW ROAD** or **NEW PAD**.
+- The tool in use: **VIEW**, **EDIT**, **MEASURE**, **MOVE ALL**, **NEW ROAD** or **NEW PAD**.
 
 The map remembers its size, its place, full screen and the folded legend between sessions, in `map_window.txt` in the output folder. A place saved on a bigger screen is fitted onto this one.
 
@@ -216,6 +216,7 @@ Choose [Change keys](#change-keys) to edit a shortcut. With **Place stick** or *
 |---|---|
 | Previous / Next (arrows) | Return to an earlier map view or go forward again without changing sticks |
 | ME / FIT | Follow your position or fit all sticks on the map |
+| MEASURE | [Check a distance or a whole road](#measure-a-distance-or-a-road) in View or Edit |
 | Undo / Redo | Hover for the name of the edit each button will undo or redo |
 | FILE | [Export, Import, Files and How to share](#folders-export-and-import) |
 | SETTINGS | [Change units and display settings](#map-settings). Press Enter to apply a typed value. |
@@ -240,6 +241,15 @@ Contour **Step** cycles auto, 0.5, 1, 2 and 5 m. A label such as `Step 0.5 > 2` 
 **Passes** opens the stepped cut plan in S&D points. Use **Depth** or **See-thru** to change how the overlay appears behind scenery. **Detail** changes how much of the design you see.
 
 Check **COLOURS** for the number of sticks on each pad or road. **[M]** marks a road with manual pathing. Use **QUANTITIES** to compare colour counts with the site total.
+
+#### Measure a distance or a road
+
+Open **Measure** beside **Fit** in either **View** or **Edit**. Finish or cancel a drawing first. The ruler works with Game stakes and S&D points and leaves your selection in place.
+
+- **Point to point**. Click the start, move the cursor to preview the distance and click again to keep the reading. A nearby point supplies its design height. Open ground uses terrain height. The ruler shows horizontal distance and compass bearing. With both heights it also shows straight slope length, rise and grade. Click again to start a new measurement.
+- **Entire road**. Click a road line or one of its points. The highlighted centreline shows the horizontal length, including the closing leg of a loop. Turn on **Layers > Curves** to include fitted bends. Turn it off to measure the straight links.
+
+Distances use the units in Settings. Drag to pan, or right-click the map or press **Ctrl+D** to stop measuring.
 
 #### The legend (top left)
 
@@ -511,7 +521,11 @@ Closing the map leaves **EDIT** mode and turns off **MOVE ALL**.
 
 #### Selecting and editing several sticks
 
-Open **Ctrl+M > Edit** and stop placement. In **Game stakes** or **S&D points**, click the first point, then **Ctrl+click** to add or remove others. Or **Shift+drag** from empty ground to select a box. Hold **Ctrl** too to add a box. Check the count in **Properties**.
+Open **Ctrl+M > Edit** and stop placement. In **Game stakes** or **S&D points**, click the first point, then **Ctrl+click** to add or remove others.
+
+For a box, hold **Shift** and drag with the left button from empty ground. Drag **left to add** or **right to replace**. Check **ADD** or **REPLACE** before you release. Hold **Ctrl** as you start to add in either direction. Right-drag still pans.
+
+Open **Properties > Selected points** to check the group. Scroll through the point numbers and heights, hover a row to locate the point, or click its minus button to leave it out of the selection. The point stays in the design. Right-click a point near the bottom of the map to open its menu above the cursor. Scroll if the menu is too tall.
 
 ![Hold Shift and drag from empty ground. Check the count in the dashed box before releasing the mouse.](images/multi_select.jpg)
 
@@ -961,11 +975,11 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 ![From Elements, right-click R01 Road. The menu shows that the road has six design points.](images/bake_elements.jpg)
 
-**Read the preview.** Check the road or pad name, destination colour and stake count. The shaded triangles estimate where Dirt Town will grade. Orange marks extra ground inside a bend. Compare the extra area with the total in the message. If the pad cuts across ground you want to leave alone, choose **Cancel** and try a shorter section. Cancelling keeps the current source and plants nothing.
+**Read the preview.** Check the road or pad name, destination colour and stake count. The shaded triangles estimate where Dirt Town will grade. Orange marks extra ground the game may also grade inside a bend. This is advice, so you can still confirm. Compare the extra area with the total in the message. If the pad cuts across ground you want to leave alone, choose **Cancel** and try a shorter section. Cancelling keeps the current source and plants nothing.
 
 **Check the full pad.** If **Pad max edge** hides triangles in S&D, set it to **0** to see the whole pad. Hold Grade uses the full game pad even when S&D hides part of it. Baking a notched pad can also fill the notch.
 
-**Plant and check.** In **Edit**, choose **Confirm bake**. S&D stops tracking, switches to **Game stakes** and plants the pad. Compare the count with the preview. **Ctrl+Z** in Game stakes undoes the whole planting in one step.
+**Plant and check.** In **View**, choose **Switch to Edit** under the preview. The preview stays open and nothing is planted yet. Then choose **Confirm bake**. S&D stops tracking, switches to **Game stakes** and plants the pad. Compare the count with the preview. **Ctrl+Z** in Game stakes undoes the whole planting in one step.
 
 ![The Red pad now contains 90 stakes. The message above the numbered stakes confirms the count and gives the Undo shortcut.](images/bake_result.jpg)
 
@@ -977,9 +991,11 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 **Bake a section.** Select the first point and Ctrl+click the last on the same open road. Choose **Pads > Bake roadway section**. The outermost selected points define the range in road order. It includes the intervening points and keeps the fitted widths, banking and grade. A selected bend ends the section halfway around its curve. If the edges fold, look for the red marks on the S&D map. Ease the bend, narrow the roadway or choose a shorter section.
 
-**Check adjoining sections.** Look for gaps in the game grid and stakes that sit too close together where the sections meet.
+**Split a long road across colours.** In **Game stakes** or **S&D points**, select one point on an open road and choose **Pads > Auto subdivide road**. To split just part of the road, select its two ends and choose **Pads > Auto subdivide section**. The preview lists each empty, unlocked colour in road order with its stake count. A short road can fit in one colour. If the whole selection cannot fit safely, nothing is planted. Try a shorter section or free another colour.
 
-**If the preview cannot fit**, check the eight game colours. Each section needs its own empty, unlocked colour. Each colour holds up to 256 stakes. The usual minimum spacing is 0.5 m. For a spacing error, compare the reported gap with the minimum and choose **Show on map** when available to find the pair. If S&D suggests a shorter section, use the end points it lists.
+**Check adjoining sections.** Automatic sections overlap slightly so the game can use separate stakes at each join. Check the grid on both colours there, then select each colour in turn for **Hold Grade**. If planting stops partway through, avoid grading and use **Ctrl+Z** in Game stakes to remove the batch. One Undo also removes a completed batch.
+
+**If the preview cannot fit**, check the eight game colours. Each section needs its own empty, unlocked colour. Each colour holds up to 256 stakes. The usual minimum spacing is 0.5 m. For a spacing error, compare the reported gap with the minimum and choose **Show on map** when available to find the pair. If S&D suggests a shorter section, use the end points it lists. If the message says the bank changes too fast, lower **Bank** at the point it names. S&D fits short bank transitions within the 0.5 m spacing where it can and never changes your road.
 
 **After an edit**, the wooden stakes still show the old design. The bake is a snapshot. Return to **S&D points** with **Ctrl+F6** to continue designing.
 
@@ -1002,7 +1018,7 @@ Select points from one S&D element and choose **Pads > Copy selected points to g
 
 #### Bake a Game stakes road
 
-1. Select a road with at least three sticks. Choose **Pads > Bake roadway to game pad** or select the ends and use **Bake roadway section**. Review the coverage, switch to **Edit** and choose **Confirm bake**. **Cancel** leaves the stakes unchanged. **Ctrl+Num6** still plants the whole road directly.
+1. Select a road with at least three sticks. Choose **Pads > Bake roadway to game pad** or select the ends and use **Bake roadway section**. Review the coverage. In **View**, choose **Switch to Edit** first, then **Confirm bake**. **Cancel** leaves the stakes unchanged. **Ctrl+Num6** still plants the whole road directly.
 2. Select that colour for Hold Grade. Compare the grid, contours and slip heights, especially at crests, dips and any skipped pairs.
 3. To redo a fresh bake, press **Ctrl+Z** once, adjust the road and bake again.
 
@@ -1148,7 +1164,9 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 | **LIFT** | S&D holds elevation. You control tilt. |
 | **GUIDE** | Move the tool yourself. **Manual** gives the height correction. Use this reading when a vehicle mod or attachment lacks automatic control. |
 | **WAIT 5.0 s** | Automatic blade control is idle. Steer back over the same local stretch. The centre and both tips must regain stable coverage before the countdown ends. At a tight switchback, a tip over the neighbouring leg can trigger this wait. |
-| **OFF PLANE** | The blade cannot match the target within tolerance. Turn tracking off and take shallower passes. Uneven tracks can limit tilt. |
+| **SETTLING** | The blade is coming down toward grade just after you engage tracking. This lasts up to one second. Automatic control stays active. |
+| **OFF PLANE** | The centre or a tip has stayed outside tolerance (15 cm by default). **BLADE HIGH** (+) or **BLADE LOW** (−) identifies the largest error and where it occurs. |
+| **LIFT LIMIT** or **TILT LIMIT** | S&D can verify the joint is at the end of travel in the direction needed. Disengage tracking and try a shallower pass for lift, or reposition the tracks for tilt. Machines without joint readings show the blade error alone. |
 
 **Dozer blade coverage.** Keep the blade midpoint on the selected surface. Each tip can extend past the shoulder by 30% of blade width, with a minimum allowance of 1.25 m. If the blade is wider than the road, add half the difference. That blade allowance stops at 2.25 m per tip. Each tip also gets a shoulder allowance of one third of the local road width. S&D uses the larger allowance. On a 24 ft (7.32 m) road, the shoulder allowance gives each tip 8 ft (2.44 m) past the edge. S&D continues the local cross slope under an overhanging tip. The allowance ends at road ends and pad boundaries.
 
@@ -1193,7 +1211,29 @@ Use Dirt Town’s Hold Grade for game stakes. Its colour and grade offset do not
 
 #### Calibrate a vehicle or attachment
 
-In solo play, **Ctrl+F5** opens tool calibration while seated. Dirt Town uses **F9** for Record take. If an older configuration shares that key, change `calibrate vehicle` to `Ctrl+F5`. Vehicles that already support automatic tracking skip the reminder. Calibration is optional. You can keep driving or choose **Guidance only this seat** to leave the tool under manual control.
+In solo play, **Ctrl+F5** opens tool calibration while seated. Dirt Town uses **F9** for Record take. If an older configuration shares that key, change `calibrate vehicle` to `Ctrl+F5`. Calibration is optional. You can keep driving or choose **Guidance only this seat** to leave the tool under manual control.
+
+**Add a modded vehicle.** Park, close the map and turn off both grade controls. Press **Ctrl+F5** and check the tool, edge width and tracking mode. Choose **Add vehicle** to save this setup without moving the tool or measuring any joints. Tracking stays off. Select an S&D road and press **Ctrl+T** to start. With **Guidance only**, move the tool yourself. Adding a vehicle cannot give it automatic lift or tilt.
+
+Reopen the panel to check for **Local**. S&D checks the game build, vehicle revision, attachment and edge width before reusing the registration. **Close** or **Esc** discards unsaved ranges. If the edge is unavailable, check the mounted tool before trying again.
+
+**Reviewed** means the loaded definition matches a built-in preset. Check **Standard tracking** to see what **Ctrl+T** can do. Presets cover specific revisions of the K11, K8, R9800 and PC900. They carry no measured travel or response data. Watch the two tip heights and centre height as you position the tool. If S&D cannot confirm the midpoint, level the tool and check again.
+
+**PC900 quick coupler.** The dig, rock and grade buckets each have a separate preset, as do the fixed versions. With the quick coupler, check the attachment and width under **Ctrl+F5** before starting automatic height control on an S&D road. A swap releases control. Check the new mount and start again. Other attachments may offer only guidance.
+
+**Test boom response (experimental).** Some fixed buckets, including the reviewed R9800, use a boom lever without a grade controller. On a disposable solo site, park with the bucket in mid-air and clear space above and below. With both grade controls off, choose **Ctrl+F5 > Test boom response**. The boom moves briefly in each direction. **Esc** stops the test. Check the speed, delay and distance travelled after release for both directions. If the test stops early, check clearance and the control directions before retrying.
+
+Select an S&D road. Position the whole cutting edge over it with the lowest point between 15 cm above and 30 cm below the target. Choose **Start tested boom height control** and hold still. Look for **BOOM** and **Tested height** on the slip. Only the boom follows grade. Losing road coverage suspends movement. Manual lever input or **Ctrl+T** disarms it. Use the panel to start it again. Leaving the seat clears the test. A local profile or **Ctrl+T** alone cannot start tested boom control.
+
+**Automatic calibration (experimental).** Use a disposable solo site. The tool can dig, hit objects or lift the vehicle. Allow clearance in both directions. The tool stays where it stops.
+
+1. With tracking and game Hold Grade off, park and open **Ctrl+F5 > Automatic calibration**. Compare the implement list with Dirt Town's bindings. S&D shows the mod defaults and saved overrides. It uses the machine's controls directly, so a keyboard remap does not require changing your keys.
+2. Choose **Move to all extents + record** to review before saving. For a single run, select an S&D road first and choose **Sweep, save and track** when offered. Check the road shown. A complete sweep updates the profile and tries to arm tracking immediately. A partial sweep stops at Review. Changing the road or pass cancels the single run.
+   Leave the controls alone. S&D requests an F8 dump at rest, then tries each listed axis in both directions, one at a time. It waits for the cutting edge to settle before each capture. **Ctrl+F5** stops the sweep. **Esc** stops and closes the panel.
+3. Check the ranges in Review. Automatic movement covers supported fixed blades and buckets, matched PC900 quick-coupler buckets and stock dozer lift and tilt. Check the listed direction for each lever, especially if its ends are reversed. Steering, driving, swing and other controls marked manual stay with you. Some scripts read a lever without moving a joint. Missing readings and short travel on a declared axis leave its previous range unchanged. Use manual recording below if needed.
+4. Choose **Save local profile** to leave tracking off. To start now, check clearance and the [selected S&D road](#sd-contour-tracking-ctrlt), then choose **Apply and start tracking** when available. The tool can move immediately. Check the slip before driving. **Bucket braking only** on a compatible fixed bucket reduces downward input near grade for this seat. Dig and raise the boom yourself. Press **Ctrl+T** to disarm.
+
+**Manual recording**
 
 1. Park with space to move the tool. Close the map and turn off both S&D tracking and game Hold Grade.
 2. Press **Ctrl+F5**. If the panel says **Fixed bucket**, no attachment check or F8 dump is needed. For a detachable tool, check the name. **Check mount** reads the attachment without exporting a dump. If it says **none**, mount the tool first.
@@ -1202,7 +1242,7 @@ In solo play, **Ctrl+F5** opens tool calibration while seated. Dirt Town uses **
 5. Check the directions and units. Use **Retake** for one position, enter values you know, or skip the axis. **Zero** enters zero. **Ctrl+F5** returns to the panel during recording.
 6. Choose **Review**, then **Save local profile**. Only complete ranges with measurable movement are saved. A reversed range means the second lever direction gives a smaller reading.
 
-S&D stores the profile and a shareable JSON report under `vehicle_profiles` in the output folder. For help with calibration, you can include the reviewed report with your [F8 dumps](#f8-debug-dumps-and-bug-reporting). Nothing is uploaded automatically. The profile belongs to this game build, vehicle version and tool. The panel checks the mount again when you swap tools. Calibration records travel and leaves the machine's tracking capabilities unchanged.
+S&D stores the profile and JSON report under `vehicle_profiles` in the output folder. To share the finished measurements, take a fresh **F8** after saving, in the same seat. Wait a few seconds and check for `survey_design.machine.json` in the [dump](#f8-debug-dumps-and-bug-reporting). It can include key assignments, joint readings and world positions from the sweep. Review the ZIP before sharing. Nothing is uploaded automatically.
 
 ## How-to examples
 

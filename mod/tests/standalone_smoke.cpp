@@ -10,6 +10,7 @@
 
 #include "../standalone/runtime.cpp"
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "Failed at %d: %s\n", __LINE__, #x); return 1; } } while (0)
+#include "vehicle_height_smoke.h"
 static int frames, ticks;
 static bool guiOk;
 static void TestFrame(uintptr_t) {
@@ -240,6 +241,34 @@ int wmain(int argc, wchar_t** argv) {
         puts("PASS distant switch uses both verified native chase position filters");
     }
     CHECK(trial::Supported());
+    CHECK(trial::blade_midpoint::Layout());
+    CHECK(vehicle_height_smoke::Run()==0);
+    g_game[0x1E1C1D]^=1;
+    CHECK(!trial::blade_midpoint::Layout());
+    g_game[0x1E1C1D]^=1;
+    {
+        // A fixed blade with an identity transform, using the real host's name reader.
+        std::vector<uint8_t> machine(0x2100),def(0x1100),bodies(0x300);
+        auto put=[](auto& buf,size_t offset,auto value){ memcpy(buf.data()+offset,&value,sizeof value); };
+        const char* name="delivered_jk_k11_giant";
+        put(machine,8,name); put(machine,16,strlen(name));
+        put(machine,0x1D70,def.data()); put(machine,0x1D80,bodies.data());
+        put(def,0x1064,2);
+        put(bodies,0x220,1.f); put(bodies,0x234,1.f); put(bodies,0x248,1.f);
+        put(bodies,0x260,20.); put(bodies,0x268,8.); put(bodies,0x270,10.);
+        trial::Edge contact{16.385,7.297,10.365,0,1,0,0,0,7.4f};
+        const auto base=uintptr_t(g_game);
+        auto correct=[&] { return trial::blade_midpoint::Correct(uintptr_t(machine.data()),
+                              base+0x1F3F870,base+0x1E1F40,contact); };
+        put(machine,16,size_t(9));
+        CHECK(correct() && contact.x==16.385); // unrelated machine with identical width
+        put(machine,16,strlen(name));
+        def[0x1068]=1;
+        CHECK(!correct()); // interchangeable tool
+        def[0x1068]=0;
+        CHECK(correct() && contact.x==20 && fabs(contact.y-6.9865)<.001 && fabs(contact.z-10.93)<.001);
+        puts("PASS K11 fixed blade transform, name and attachment guards");
+    }
     CHECK(grade_vehicle::MountLayout());
     blade::InitGradeControl(&api, "survey_design");
     CHECK(blade::toggleGrade && blade::Install(&api, "survey_design") && blade::readHooked);

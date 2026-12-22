@@ -405,6 +405,26 @@ int main() {
     context[0]=uintptr_t(input); context[1]=uintptr_t(commands); context[8]=2;
     input[0]=uintptr_t(dtg::g_ib)+0x1D4BF98; input[1]=m;
     engaged=locked=Boolean; error=cross=Number; originalStep=Data;
+    // Automatic calibration owns one control only, with no latched output.
+    Clear();argument=ArgumentName;lever=Number;
+    auto testProbe=std::make_shared<Probe>(1,m,Driver::Script,"bucket",fixtureClock);
+    probe.store(testProbe);
+    axis="bucket";Lever(lua,0);assert(result==0 && testProbe->read==fixtureClock);
+    testProbe->direction=-1;
+    input[1]=uintptr_t(other.data());Lever(lua,0);assert(result==0);
+    input[1]=m;Lever(lua,0);assert(result==-.55);
+    axis="stick";Lever(lua,0);assert(result==0);
+    Lever(lua,.3);assert(result==.3 && testProbe->cancelled);
+    axis="bucket";Lever(lua,0);assert(result==0);
+    testProbe=std::make_shared<Probe>(1,m,Driver::Script,"blade_tilt",fixtureClock);
+    testProbe->blade=2;testProbe->direction=1;probe.store(testProbe);
+    axis="blade_tilt";Lever(lua,0);assert(result==0);
+    Engaged(lua,0);assert(flag);Locked(lua,0);assert(flag);
+    Error(lua,99);assert(result==0);Cross(lua,99);assert(result==.05);
+    fixtureClock+=251;
+    Engaged(lua,0);assert(!flag && testProbe->cancelled);
+    Cross(lua,99);assert(result==99);
+    Clear();axis="lift";
     // K11 on a 6 m road. Its 0.7 m overhang leaves 1.55 m to steer
     // before the 2.25 m shoulder cap stops supporting the outer tip.
     auto narrow=std::make_shared<trial::Run>(*target);
@@ -540,6 +560,20 @@ int main() {
     // operator, then blend in once per machine step over the new cut.
     auto project=std::make_shared<trial::Run>(*target);
     project->project=true; project->tipAllowance=0;
+    {
+        auto brake=std::make_shared<Session>(project,Driver::Script,fixtureClock,Mode::Limit,4.f,Boom::Boom,"stick","bucket");
+        active.store(brake);
+        const auto saved=edge;
+        edge.dy=0;edge.dz=1;edge.y=10;
+        axis="boom";Lever(lua,-1);assert(result==0 && brake->updates==1);
+        Lever(lua,1);assert(result==1);
+        Engaged(lua,0);assert(!flag);
+        Error(lua,99);assert(result==99);
+        axis="bucket";Lever(lua,1);assert(result==1);
+        edge.y-=.02;brake->Tick();Lever(lua,1);assert(result==0);
+        axis="swing";Lever(lua,.8);assert(result==.8);
+        axis="lift";edge=saved;Clear();
+    }
     limiter=Limiter::Soft;
     auto bucket=std::make_shared<Session>(project,Driver::Script,GetTickCount64(),Mode::Elevation,4.f,Boom::Lift);
     active.store(bucket);
