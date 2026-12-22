@@ -10,7 +10,8 @@ set "WORK=%TEMP%\survey-migration-%RANDOM%-%RANDOM%"
 mkdir "%WORK%" || exit /b 1
 echo Migration fixture: %WORK%
 git archive --format=tar -o "%WORK%\baseline.tar" v0.9.3.3 mod/src || exit /b 1
-tar -xf "%WORK%\baseline.tar" -C "%WORK%" || exit /b 1
+rem Git Bash puts its own tar first, which reads C: as a host name.
+"%SystemRoot%\System32\tar.exe" -xf "%WORK%\baseline.tar" -C "%WORK%" || exit /b 1
 call "%LOADER%\tools\vsenv.bat" >nul 2>&1 || (echo MSVC not found & exit /b 1)
 pushd "%WORK%" || exit /b 1
 call :exercise

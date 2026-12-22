@@ -186,16 +186,22 @@ static void SourceIsolation() {
     const auto beforePad = pad;
     areas[0] = {1, 5, uintptr_t(road.data()), uintptr_t(road.data()+4), uintptr_t(road.data()+4)};
     areas[1] = {0, 4, uintptr_t(pad.data()), uintptr_t(pad.data()+3), uintptr_t(pad.data()+3)};
+    std::array<Area, 8> beforeAreas;
+    std::copy(std::begin(areas), std::end(areas), beforeAreas.begin());
+    auto untouched = [&] {
+        return !memcmp(beforeAreas.data(), areas, sizeof areas) && !memcmp(beforeRoad.data(), road.data(), sizeof road) &&
+               !memcmp(beforePad.data(), pad.data(), sizeof pad);
+    };
     auto native = [&] {
         g_areas = uintptr_t(areas);
         g_live = LiveSticks(&g_design, &g_liveSig);
-        return g_live && g_design.Stakes() == 7 && g_design.f[0].closed &&
-               !memcmp(beforeRoad.data(), road.data(), sizeof road) && !memcmp(beforePad.data(), pad.data(), sizeof pad);
+        return g_live && g_design.Stakes() == 7 && g_design.f[0].closed && untouched();
     };
     g_fromSticks = true;
     Check(native(), "seven live fixture sticks before switching");
     Select(Choice::Points);
-    Check(g_independent && !g_live && !g_areas && !g_design.Stakes() && !CanEdit(),
+    // The verified address may stay cached across a source switch. Nothing may edit through it.
+    Check(g_independent && !g_live && !g_design.Stakes() && !CanEdit(),
           "empty project disconnects native editing");
     MapEdit(Add(0, 0, 0));
     MapEdit(Add(0, 20, 0));
@@ -211,12 +217,14 @@ static void SourceIsolation() {
     Event undo; undo.kind = Event::Undo;
     MapEdit(undo);
     Check(independent::Encode(g_editor.project) == project && g_undo.Empty(), "S&D undo keeps native history separate");
+    Check(!g_live && untouched(), "game stakes stay byte-identical during S&D edits, Clear All and undo");
     Select(Choice::Configured);
     Check(!g_independent && native(), "all seven native records byte-identical after S&D edits and undo");
     Select(Choice::Points);
     Load("original");
     Check(g_independent && !g_follow && independent::Encode(g_editor.project) == project,
           "reopened project and source without automatic tracking");
+    Check(!g_areas, "loading a save forgets the previous game stake address");
     Select(Choice::Configured);
     Check(!g_independent && native(), "all seven native records byte-identical on return after reload");
     for (const auto& [suffix, bytes] : original) Check(Read(SaveFile(suffix.c_str())) == bytes, suffix.c_str());

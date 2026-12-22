@@ -291,5 +291,6 @@ verified capture. Keep private data, raw dumps and unreviewed images out of publ
   The next release then trusts that baseline and never downloads the previous version again.
 - Last, run `release.bat tidy` and review the list, then `release.bat tidy --delete`. It removes day-old
   guide PDF and test folders from Temp, plus copies of the release ZIPs in Downloads and
-  `%LOCALAPPDATA%\SurveyDesign\Release` that match the signed-off, verified set in `dist/`. Backups, saves,
-  evidence, betas, `mod/build` and `dist/` are never touched. Clear those only when the owner asks.
+  `%LOCALAPPDATA%\SurveyDesign\Release` that match the signed-off, verified set in `dist/`. It keeps the
+  newest five `before-*` install backups, plus any older one with the only copy of a save, project, design,
+  ground capture or journal. Other backups, evidence, betas, `mod/build` and `dist/` are never touched.

@@ -23,7 +23,7 @@ It fails (exit 1) when anything a player sees is out of step with the release:
   sign-off      dev/signoff/<version>.md (written by this script) records reviews or explicit waivers for the docs,
                 the Nexus page and the flagged pictures
   dist          the zips exist, hold this version and are newer than the docs (skip with --no-dist)
-  tests         Python tools, release tests and mod/tests/run_tests.bat pass (skip with --no-tests)
+  tests         Python tools, release tests and mod/tests/run_tests.bat and migration_integration.bat pass (skip with --no-tests)
   git           clean working tree, on main; a tag vX.Y.Z, if it exists, is HEAD
 
 Warnings (stale "(new)" notes, TODOs, unused pictures, planned shots) are printed but only fail with --strict.
@@ -663,12 +663,15 @@ def check_tests(rep: Report) -> None:
     if dev.returncode:
         fail(items, "Release tests failed: " + dev.stderr[-1000:])
     if sys.platform == "win32":
-        r = subprocess.run(["cmd", "/c", str(REPO / "mod" / "tests" / "run_tests.bat")], cwd=REPO,
-                           capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if r.returncode:
-            fail(items, "mod/tests/run_tests.bat failed:\n         " + "\n         ".join((r.stdout + r.stderr).strip().splitlines()[-8:]))
+        for name in ("run_tests.bat", "migration_integration.bat"):
+            r = subprocess.run(["cmd", "/c", str(REPO / "mod" / "tests" / name)], cwd=REPO,
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if r.returncode:
+                lines = (r.stdout + r.stderr).strip().splitlines()
+                shown = [x for x in lines if x.startswith("FAIL")][:8] or lines[-8:]
+                fail(items, f"mod/tests/{name} failed:\n         " + "\n         ".join(shown))
     else:
-        fail(items, "mod/tests/run_tests.bat needs Windows: not run")
+        fail(items, "mod/tests/run_tests.bat and migration_integration.bat need Windows: not run")
     ok(items)
 
 

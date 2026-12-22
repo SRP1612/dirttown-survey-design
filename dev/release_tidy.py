@@ -1,14 +1,17 @@
 """List or delete what release checks leave behind. Default: list only.
 
-Deletes only two kinds of leftovers, each recognised by name AND content or age:
+Deletes only these leftovers, each recognised by name AND content or age:
   temporary folders   guide PDF browser profiles and test fixtures in %TEMP%, a day or older
   duplicate ZIPs      verified Nexus downloads and private release copies identical to the reviewed ZIP in dist/
-Backups, saves, playtest evidence, betas, mod/build and dist/ are never touched.
+  old install backups before-* folders past the newest five. An older one stays if it holds the only copy of
+                      a save, project, design, ground capture or journal among the backups being kept
+Other backups, playtest evidence, betas, mod/build and dist/ are never touched.
 """
 from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -24,6 +27,8 @@ DAY = 24 * 60 * 60
 TEMPORARY = re.compile(r"guide_pdf_[a-z0-9_]{8}|survey-(?:playtest|migration)-[0-9]+-[0-9]+")
 # Nexus renames downloads: "Survey Design Complete 397 1.1.0.0 2026-12-22T07-33Z abc.zip"
 DOWNLOAD = re.compile(rf"Survey Design .*\b397 ({policy.VERSION}) .*\.zip")
+KEEP_BACKUPS = 5
+PLAYER_DATA = {".save", ".sdpoints", ".dtdesign", ".dteg", ".jsonl"}
 
 
 def is_link(path):
@@ -72,6 +77,39 @@ def duplicates(downloads, private):
     return result
 
 
+def taken(folder):
+    """Backup time from its name. Copying or moving a folder changes its modified time."""
+    match = re.search(r"-(20[0-9]{6})(?:-([0-9]{6}))?(?![0-9a-f])", folder.name)
+    if match:
+        return match[1] + (match[2] or "000000")
+    return time.strftime("%Y%m%d%H%M%S", time.localtime(folder.stat().st_mtime))
+
+
+def player_data(folder):
+    def unreadable(error):
+        raise error
+    return {hashlib.sha256((Path(root) / name).read_bytes()).digest()
+            for root, _, files in os.walk(folder, onerror=unreadable) for name in files
+            if Path(name).suffix.lower() in PLAYER_DATA}
+
+
+def old_backups(roots, pool):
+    """Returns (removable, kept for their data). Newest first, so the latest folder with each file is the keeper."""
+    folders = sorted((p for root in roots if root.is_dir() for p in root.iterdir()
+                      if p.name.lower().startswith("before-") and p.is_dir() and not is_link(p)), key=taken, reverse=True)
+    if len(folders) <= KEEP_BACKUPS:
+        return [], []
+    seen, removable, kept = set(), [], []
+    for i, (folder, data) in enumerate(zip(folders, pool.map(player_data, folders))):
+        if i < KEEP_BACKUPS or data - seen:
+            seen |= data
+            if i >= KEEP_BACKUPS:
+                kept.append(folder)
+        else:
+            removable.append(folder)
+    return removable, kept
+
+
 def size(path):
     if path.is_file():
         return path.stat().st_size
@@ -96,19 +134,23 @@ def remove(path):
     return not path.exists()
 
 
-def main(argv, *, temp=None, downloads=None, private=None):
+def main(argv, *, temp=None, downloads=None, private=None, backups=None):
     ap = argparse.ArgumentParser(prog="release.bat tidy", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--delete", action="store_true", help="delete the listed items")
     args = ap.parse_args(argv)
     temp = temp or Path(tempfile.gettempdir())
     downloads = downloads or Path.home() / "Downloads"
-    private = private or Path(os.environ["LOCALAPPDATA"]) / "SurveyDesign/Release"
-    groups = [("Temporary build and test folders", temporary(temp, time.time())),
-              ("ZIPs identical to the verified release in dist", duplicates(downloads, private))]
+    local = Path(os.environ["LOCALAPPDATA"])
+    private = private or local / "SurveyDesign/Release"
+    backups = backups or [local / "SurveyDesign/Backups", local / "SurveyDesignBackups", policy.ROOT / "backups"]
     failed = []
     total = 0
     with ThreadPoolExecutor(8) as pool:
+        removable, kept = old_backups(backups, pool)
+        groups = [("Temporary build and test folders", temporary(temp, time.time())),
+                  ("ZIPs identical to the verified release in dist", duplicates(downloads, private)),
+                  (f"Install backups past the newest {KEEP_BACKUPS}", removable)]
         for title, paths in groups:
             sizes = list(pool.map(size, paths))
             total += sum(sizes)
@@ -117,6 +159,8 @@ def main(argv, *, temp=None, downloads=None, private=None):
                 print(f"  {n / 1e6:8,.1f} MB  {path}")
             if args.delete:
                 failed += [p for p, gone in zip(paths, pool.map(remove, paths)) if not gone]
+    if kept:
+        print("Older backups kept for data found in no newer kept backup:\n  " + "\n  ".join(map(str, kept)))
     if not any(paths for _, paths in groups):
         print("Nothing to tidy.")
     elif not args.delete:

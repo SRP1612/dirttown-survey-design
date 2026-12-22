@@ -33,7 +33,8 @@ class Tidy(unittest.TestCase):
         (self.root / "dev/nexus.toml").write_text(f'last_release = "{version}"')
 
     def run_tidy(self, *args):
-        return tidy.main(list(args), temp=self.temp, downloads=self.downloads, private=self.private)
+        return tidy.main(list(args), temp=self.temp, downloads=self.downloads, private=self.private,
+                         backups=[self.root / "backups", self.root / "more"])
 
     def folder(self, name, age=2 * tidy.DAY):
         path = self.temp / name
@@ -89,6 +90,36 @@ class Tidy(unittest.TestCase):
         self.signoff.write_text(text)
         self.run_tidy("--delete")
         self.assertFalse(any(p.exists() for p in same))
+
+    def backup(self, name, root="backups", **files):
+        folder = self.root / root / name
+        (folder / "saves").mkdir(parents=True)
+        (folder / "version.dll").write_bytes(name.encode())
+        for stem, data in files.items():
+            (folder / "saves" / f"{stem}.save").write_bytes(data)
+        return folder
+
+    def test_newest_backups_and_only_copies_stay(self):
+        newest = [self.backup(f"before-B00{i}-Complete-2026122{i}-101010-123", "more" if i % 2 else "backups", a=b"shared")
+                  for i in range(1, 6)]
+        only = self.backup("before-complete-20261216-101010", a=b"shared", b=b"only copy")
+        older_copy = self.backup("before-toolbar-20261215-101010", b=b"only copy")
+        redundant = self.backup("Before-old-20261214", a=b"shared")
+        other = self.backup("flower_hill_saves_20261213", a=b"shared")
+        os.utime(redundant)  # a recent modified time does not make an old backup new
+        self.run_tidy()
+        self.assertTrue(redundant.exists() and older_copy.exists())
+        self.assertEqual(self.run_tidy("--delete"), 0)
+        self.assertFalse(redundant.exists() or older_copy.exists())
+        self.assertTrue(all(p.exists() for p in [*newest, only, other]))
+
+    def test_unreadable_backup_stops_before_deleting(self):
+        for i in range(1, 8):
+            self.backup(f"before-x-2026122{i}", a=b"shared")
+        with patch.object(tidy, "player_data", side_effect=PermissionError):
+            with self.assertRaises(OSError):
+                self.run_tidy("--delete")
+        self.assertEqual(len(list((self.root / "backups").iterdir())), 7)
 
 
 if __name__ == "__main__":
