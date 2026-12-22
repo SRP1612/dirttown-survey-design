@@ -54,3 +54,6 @@ and the current candidate's approved destinations. Run commands from the checkou
   Match by edition and verified content. Metadata or a scan link alone cannot
   establish what downloaded. On mismatch, stop verification and announcement.
   Keep the download evidence private and run `release.bat verify` on the clean tag.
+- After `release.bat verify` succeeds, record the four hashes. The reviewed ZIPs in `dist/`
+  are the copy to keep, so do not archive a second Nexus set. `release.bat tidy --delete`
+  removes the matching browser downloads. It keeps any file whose hash differs.

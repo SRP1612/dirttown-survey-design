@@ -321,11 +321,41 @@ class Publication(unittest.TestCase):
             self.assertEqual(release.main(), 1)
             publish.assert_not_called()
 
-    def assert_download_rejected(self, download, reason):
+    def test_gate_pass_is_reused_only_for_the_same_commit_tree_and_archives(self):
+        PATCH.folder.mkdir(parents=True)
+        for p in PATCH.archives:
+            p.write_bytes(b"reviewed")
+        state = {"rev-parse": "abc", "status": ""}
+        code = Mock(returncode=0, stdout="READY", stderr="")
+        with patch.object(policy, "git", side_effect=lambda *a: state[a[0]]), \
+             patch.object(release.subprocess, "run", return_value=code):
+            self.assertFalse(release.gate_passed(PATCH))
+            release.check(PATCH, partial=True)
+            self.assertFalse(release.gate_passed(PATCH))
+            release.check(PATCH)
+            self.assertTrue(release.gate_passed(PATCH))
+            with patch.object(sys, "argv", ["release.py", "publish", "--yes"]), patch.object(policy, "load", return_value=PATCH), \
+                 patch.object(packet, "generate"), patch.object(release, "check") as check, \
+                 patch.object(release, "publish", return_value=0) as publish:
+                self.assertEqual(release.main(), 0)
+                check.assert_not_called()
+                publish.assert_called_once()
+            for key, value in (("rev-parse", "def"), ("status", " M README.md")):
+                with patch.dict(state, {key: value}):
+                    self.assertFalse(release.gate_passed(PATCH))
+            PATCH.archives[0].write_bytes(b"changed")
+            self.assertFalse(release.gate_passed(PATCH))
+            PATCH.archives[0].write_bytes(b"reviewed")
+            self.assertTrue(release.gate_passed(PATCH))
+            code.returncode = 1
+            release.check(PATCH)
+            self.assertFalse(release.gate_passed(PATCH))
+
+    def assert_download_rejected(self, digest, reason):
+        assets = [dict(name=p.name, digest=digest(p)) for p in PATCH.archives]
         with patch.object(policy, "require_tag"), patch.object(policy, "git", side_effect=["abc refs/tags/v0.9.4.0", "abc"]), \
              patch.object(release.subprocess, "check_output", return_value=json.dumps(
-                 dict(isDraft=False, isPrerelease=False, url=packet.GITHUB + "/releases/tag/v0.9.4.0"))), \
-             patch.object(release, "run", side_effect=download):
+                 dict(isDraft=False, isPrerelease=False, url=packet.GITHUB + "/releases/tag/v0.9.4.0", assets=assets))):
             with self.assertRaisesRegex(ValueError, reason):
                 release.verify(PATCH)
         self.assertFalse((PATCH.folder / "verified.md").exists())
@@ -334,9 +364,8 @@ class Publication(unittest.TestCase):
         PATCH.folder.mkdir(parents=True)
         for p in PATCH.archives:
             p.write_bytes(b"reviewed")
-        def download(*args):
-            (Path(args[-1]) / args[-3]).write_bytes(b"changed")
-        self.assert_download_rejected(download, "checksum mismatch")
+        self.assert_download_rejected(lambda p: "sha256:" + "0" * 64, "checksum mismatch")
+        self.assert_download_rejected(lambda p: None, "no SHA-256")
 
     def test_matching_download_hashes_cannot_certify_a_private_build(self):
         PATCH.folder.mkdir(parents=True)
@@ -351,11 +380,7 @@ class Publication(unittest.TestCase):
                     z.writestr(folder + "version.dll", b"0.9.4.0\0KEYS\0KEYS - S&D POINTS\0")
                     z.writestr(folder + "README.txt", b"readme")
 
-        def download(*args):
-            name = args[-3]
-            (Path(args[-1]) / name).write_bytes((self.root / "dist" / name).read_bytes())
-
-        self.assert_download_rejected(download, "private beta identity")
+        self.assert_download_rejected(lambda p: "sha256:" + policy.checksums([p])[0].split()[0], "private beta identity")
 
     def test_discord_requires_proof_confirmation_and_single_delivery(self):
         PATCH.folder.mkdir(parents=True)

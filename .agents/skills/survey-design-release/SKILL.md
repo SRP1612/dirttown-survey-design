@@ -110,3 +110,8 @@ Check the receipt and actual channels before sending or resuming a partial deliv
 Preserve the packet evidence privately. Follow the handbook's closeout steps on
 main after verification and announcement. Advance `last_release` only for a
 download-verified Nexus release. Leave the tag and `site` at the release commit.
+Never download the previous Nexus version again once `last_release` records it.
+
+**“Tidy up” and the last closeout step.** Run `.\release.bat tidy`, which only lists. Show the
+list and run `tidy --delete` when the owner asked for cleanup or a release closeout. Report old
+backups, evidence and build folders without deleting them.

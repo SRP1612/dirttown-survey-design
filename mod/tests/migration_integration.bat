@@ -16,6 +16,8 @@ pushd "%WORK%" || exit /b 1
 call :exercise
 set "RC=%ERRORLEVEL%"
 popd
+rem Keep the fixture only when a check failed.
+if "%RC%"=="0" rd /s /q "%WORK%"
 exit /b %RC%
 
 :exercise

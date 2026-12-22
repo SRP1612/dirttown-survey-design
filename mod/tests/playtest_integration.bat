@@ -15,5 +15,7 @@ mkdir "%FIXTURE%" || exit /b 1
 python -I "%~dp0dump_log_fixture.py" "%FIXTURE%" || exit /b 1
 python -I ..\..\dev\evidence.py --dumps "%FIXTURE%" --evidence "%FIXTURE%" --out "%FIXTURE%\report" --no-shots || exit /b 1
 python -I "%~dp0playtest_evidence_check.py" "%FIXTURE%" || exit /b 1
+rem A failure above exits early and leaves the fixture to inspect.
+rd /s /q "%FIXTURE%"
 cl /nologo /Fe:build\slip_volumes_integration.exe build\slip_volumes_integration.obj build\imgui\imgui.obj build\imgui\imgui_draw.obj build\imgui\imgui_tables.obj build\imgui\imgui_widgets.obj /link user32.lib shell32.lib ole32.lib || (echo BUILD FAILED: slip_volumes_integration.cpp & exit /b 1)
 build\slip_volumes_integration.exe || exit /b 1

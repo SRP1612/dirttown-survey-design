@@ -10,7 +10,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "dev"))
@@ -35,7 +34,26 @@ def check(plan, partial=False):
     report = result.stdout + result.stderr
     print(report)
     packet.save(plan.folder, "release-report.md", "# " + ("Preflight" if partial else "Full gate") + "\n\n~~~\n" + report + "\n~~~")
+    if not partial:
+        record = plan.folder / "gate-pass.json"
+        record.unlink(missing_ok=True)
+        if result.returncode == 0:
+            packet.save(plan.folder, record.name, json.dumps(gate_state(plan), indent=2))
     return result.returncode
+
+
+def gate_state(plan):
+    return {"commit": policy.git("rev-parse", "HEAD"), "archives": policy.checksums(plan.archives)}
+
+
+def gate_passed(plan):
+    """A full pass counts until the commit, working tree or any ZIP changes. The tag push still runs the gate."""
+    record = plan.folder / "gate-pass.json"
+    try:
+        return (json.loads(record.read_text("utf-8")) == gate_state(plan)
+                and not policy.git("status", "--porcelain", "--untracked-files=all"))
+    except (OSError, ValueError):
+        return False
 
 
 def verify_github(plan):
@@ -46,17 +64,20 @@ def verify_github(plan):
     refs = policy.git("ls-remote", "--tags", "origin", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}")
     if policy.git("rev-parse", "HEAD") not in [row.split()[0] for row in refs.splitlines()]:
         raise ValueError("Remote tag does not point to this commit")
-    raw = subprocess.check_output(["gh", "release", "view", tag, "--json", "isDraft,isPrerelease,url"], cwd=REPO)
+    raw = subprocess.check_output(["gh", "release", "view", tag, "--json", "isDraft,isPrerelease,url,assets"], cwd=REPO)
     release = json.loads(raw)
     if release["isDraft"] or release["isPrerelease"] or release["url"].lower() != f"{packet.GITHUB}/releases/tag/{tag}".lower():
         raise ValueError("Expected a published GitHub release in this repository")
-    with tempfile.TemporaryDirectory() as tmp:
-        for archive in plan.archives:
-            run("gh", "release", "download", tag, "--pattern", archive.name, "--dir", tmp)
-        if policy.checksums([Path(tmp) / p.name for p in plan.archives]) != policy.checksums(plan.archives):
-            raise ValueError("GitHub download checksum mismatch")
-        release_archives.check_public_set(Path(tmp), plan.version)
-    print("Verified GitHub tag and all downloads.")
+    # GitHub hashes each stored asset itself, so comparing its digests needs no download.
+    digests = {asset["name"]: asset.get("digest") for asset in release["assets"]}
+    for line in policy.checksums(plan.archives):
+        sha, name = line.split("  ", 1)
+        if not digests.get(name):
+            raise ValueError(f"GitHub lists no SHA-256 for {name}. Check the release assets and update gh.")
+        if digests[name] != "sha256:" + sha:
+            raise ValueError(f"GitHub checksum mismatch for {name}")
+    release_archives.check_public_set(plan.archives[0].parent, plan.version)
+    print("Verified GitHub tag and the SHA-256 of all downloads.")
     return release["url"]
 
 
@@ -152,9 +173,12 @@ def main():
     if sys.argv[1:2] == ["beta"]:
         import beta
         return beta.main(sys.argv[2:])
+    if sys.argv[1:2] == ["tidy"]:
+        import release_tidy
+        return release_tidy.main(sys.argv[2:])
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("command", nargs="?", default="plan",
-                    choices=["plan", "playtest", "beta", "prepare", "build", "preview", "check", "publish", "verify", "discord"])
+                    choices=["plan", "playtest", "beta", "prepare", "build", "preview", "check", "publish", "verify", "discord", "tidy"])
     ap.add_argument("kind", nargs="?", choices=policy.KINDS, help="plan only: suggest a version without editing files")
     ap.add_argument("--feature", help="playtest only: match a case ID or text")
     modes = ap.add_mutually_exclusive_group()
@@ -166,8 +190,8 @@ def main():
     ap.add_argument("--send", action="store_true", help="discord only: request a separate interactive confirmation")
     args = ap.parse_args()
     cmd = args.command
-    if cmd == "beta":
-        ap.error("Use release.bat beta --help for private builds.")
+    if cmd in ("beta", "tidy"):
+        ap.error(f"Put {cmd} first. See release.bat {cmd} --help.")
     # Preserve the previous release.bat --github-only / --yes entry points.
     if (args.yes or args.github_only) and cmd == "plan" and "plan" not in sys.argv[1:]:
         cmd = "publish"
@@ -208,6 +232,9 @@ def main():
         return send_discord(plan, message) if args.send else 0
     packet.generate(plan)
     print(plan.folder, flush=True)
+    if cmd == "publish" and gate_passed(plan):
+        print("Full gate already passed for this commit and these ZIPs. The tag push runs it once more.", flush=True)
+        return publish(plan, args)
     result = check(plan, partial=cmd == "prepare")
     if result or cmd != "publish":
         return result

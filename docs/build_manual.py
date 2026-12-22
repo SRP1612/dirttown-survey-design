@@ -4,6 +4,7 @@ The base build uses only the standard library. For PDF bookmarks and printed
 chapter start pages, run uv run --with pymupdf docs/build_manual.py.
 """
 import html
+import shutil
 import tempfile
 import time
 import pathlib
@@ -1068,6 +1069,16 @@ def index_pdf(md_text: str) -> None:
         pdf.saveIncr()
 
 
+def remove_profile(folder):
+    """Each browser profile is about 50 MB. Edge's child processes can hold it briefly after the PDF is done."""
+    for _ in range(20):
+        shutil.rmtree(folder, ignore_errors=True)
+        if not pathlib.Path(folder).exists():
+            return
+        time.sleep(0.5)
+    print("Could not remove the temporary browser profile:", folder)
+
+
 def main() -> int:
     md_text = MD_PATH.read_text(encoding="utf-8")
     html_out = build_html(md_text)
@@ -1084,22 +1095,26 @@ def main() -> int:
         edge = pathlib.Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
     if edge.exists():
         url = HTML_PATH.resolve().as_uri()
+        profile = tempfile.mkdtemp(prefix="guide_pdf_")
         cmd = [
             str(edge),
             "--headless=new",
             "--disable-gpu",
             "--no-pdf-header-footer",
             # own profile: with the user's Edge open, headless on the default profile exits 0 and writes nothing
-            f"--user-data-dir={tempfile.mkdtemp(prefix='guide_pdf_')}",
+            f"--user-data-dir={profile}",
             f"--print-to-pdf={PDF_PATH}",
             url,
         ]
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
-        # msedge.exe can hand off to a child and exit before the PDF is written: wait for it
-        for _ in range(120):
-            if PDF_PATH.exists() and PDF_PATH.stat().st_size > 0:
-                break
-            time.sleep(0.5)
+        try:
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+            # msedge.exe can hand off to a child and exit before the PDF is written: wait for it
+            for _ in range(120):
+                if PDF_PATH.exists() and PDF_PATH.stat().st_size > 0:
+                    break
+                time.sleep(0.5)
+        finally:
+            remove_profile(profile)
         if res.returncode == 0 and PDF_PATH.exists():
             index_pdf(md_text)
             print(f"Wrote {PDF_PATH} ({PDF_PATH.stat().st_size:,} bytes)")

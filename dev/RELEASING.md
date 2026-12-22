@@ -257,9 +257,11 @@ verified capture. Keep private data, raw dumps and unreviewed images out of publ
 
 ## Publish, verify and announce
 
-- `release.bat publish` runs the full gate, confirms, enables the pre-push hook, pushes main,
-  `site` and the annotated tag together, publishes GitHub and compares all four downloads with the reviewed
-  files. Use the same command after interruption. Existing tags and releases must match.
+- `release.bat publish` reuses a READY `check` if the commit, clean working tree and ZIPs are unchanged.
+  Otherwise it runs the full gate. The tag push always runs it once more. It confirms, enables the
+  pre-push hook, pushes main, `site` and the annotated tag together, publishes GitHub and compares the
+  SHA-256 GitHub lists for all four assets with the reviewed files, without downloading them.
+  Use the same command after interruption. Existing tags and releases must match.
   Never replace published bytes. Cut a new version for corrections.
 - For targeted Nexus releases it previews the upload and asks separately. Keep the API key in
   `NEXUSMODS_API_KEY` or `%USERPROFILE%\.nexusmods_api_key`. Use `python -I dev\nexus.py files`
@@ -274,8 +276,8 @@ verified capture. Keep private data, raw dumps and unreviewed images out of publ
   This defers Nexus verification. On intermediate builds Nexus is skipped automatically.
   `--yes` approves the targeted publication writes. Legacy bare `--github-only` and `--yes`
   also invoke publication. Neither sends Discord.
-- Run `release.bat verify` from the clean tag. It checks GitHub again. After Nexus scanning,
-  download all four files and compare their SHA-256 values with the displayed values before
+- Run `release.bat verify` from the clean tag. It compares the GitHub hashes again. After Nexus scanning,
+  download all four files once and compare their SHA-256 values with the displayed values before
   confirming. Check links, description, gallery and optional files. Verification writes a local record.
 - `release.bat discord` previews the message. Copy it manually into the intended channel or
   set `SURVEY_DESIGN_DISCORD_WEBHOOK` outside the repo and run `release.bat discord --send`.
@@ -285,4 +287,9 @@ verified capture. Keep private data, raw dumps and unreviewed images out of publ
   A receipt is local to one checkout. Check for manual posts and other operators first.
 - After announcement, record URLs, hashes, evidence and deferred work in [HANDOFF.md](HANDOFF.md)
   and update [FEATURES.md](FEATURES.md). Advance `last_release` only after verified Nexus
-  publication, in a follow-up commit. Keep the released tag unchanged.
+  publication, in a follow-up commit. Keep the released tag unchanged. Do this for every Nexus release.
+  The next release then trusts that baseline and never downloads the previous version again.
+- Last, run `release.bat tidy` and review the list, then `release.bat tidy --delete`. It removes day-old
+  guide PDF and test folders from Temp, plus copies of the release ZIPs in Downloads and
+  `%LOCALAPPDATA%\SurveyDesign\Release` that match the signed-off, verified set in `dist/`. Backups, saves,
+  evidence, betas, `mod/build` and `dist/` are never touched. Clear those only when the owner asks.
