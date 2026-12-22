@@ -130,6 +130,10 @@ class NativeBuildTests(unittest.TestCase):
                 native_tests.main("run")
             run.assert_not_called()
 
+    def test_asserts_stay_on_in_tests_that_use_them(self):
+        self.assertNotIn("/DNDEBUG", native_tests.ui_flags("#include <cassert>\n"))
+        self.assertEqual(native_tests.ui_flags("#include <cstdio>\n"), native.FLAGS)
+
     def test_unlisted_map_case_is_refused(self):
         source = "static void TestOne() {\n}\nstatic void TestTwo(bool on) {\n}\nCASE(TestOne),\n"
         with self.assertRaisesRegex(SystemExit, "kCases.*: TestTwo$"):

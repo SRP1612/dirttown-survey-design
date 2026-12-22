@@ -18,7 +18,7 @@ up to 0.8.0 they were in `mods\survey_design\sites\`).
 
 ## Machine Inspector
 
-Run `.\mod\tests\one_test.bat machine_inspector` and `.\mod\tests\one_test.bat calibration`. The inspector test also accepts a local replay with `.\mod\tests\build\machine_inspector_test.exe <machine-name> <dump.zip>`. Use the exact name from the seated section. Optionally append a vehicle definition path (or `-` to skip it) and a player bindings path to exercise control discovery. Keep real dumps and reports out of Git.
+Run `.\mod\tests\run_tests.bat machine_inspector_test` and `.\mod\tests\run_tests.bat calibration_test`. The inspector test also accepts a local replay with `.\mod\tests\build\machine_inspector_test.exe <machine-name> <dump.zip>`. Use the exact name from the seated section. Optionally append a vehicle definition path (or `-` to skip it) and a player bindings path to exercise control discovery. Keep real dumps and reports out of Git.
 
 - [ ] In solo play, open **Alt+I** in a truck without a selected design. Check that the inspector opens even when calibration has no tool to offer. An existing dump should leave the count at zero.
 - [ ] In a dozer, choose **Observe**. Check that the mouse returns to the cab. Take a rest sample with **F8**, move the blade manually, then take a second sample. Wait for the count after each press. Review with **Alt+I**. Compare the live edge to the last F8 readings and confirm no profile changed.

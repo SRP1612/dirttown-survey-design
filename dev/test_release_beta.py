@@ -52,17 +52,20 @@ class BetaTests(unittest.TestCase):
         (self.root / "mod/complete").mkdir(parents=True)
         (self.root / "mod/complete/prepare.py").write_text(
             "from pathlib import Path\nSOURCE = Path(__file__).resolve().parent / 'upstream'\n")
-        for failure in ("playtest_integration.bat", "build_manual.py", "standalone_smoke.bat", "compile", "run"):
+        for failure in ("playtest_integration.bat", "migration_integration.bat", "build_manual.py", "standalone_smoke.bat", "compile", "run"):
             calls = []
 
             def run(args, *, cwd, check, env):
                 self.assertTrue(check)
                 self.assertEqual(cwd, self.root)
                 calls.append(args)
+                # The snapshot has no Git history. Only the save upgrade check needs it.
+                self.assertEqual("GIT_DIR" in env, args[-1].endswith("migration_integration.bat"))
                 if args[-1].endswith(failure):
                     raise RuntimeError(failure)
 
             with self.subTest(failure=failure), patch.object(beta, "REPO", self.root), \
+                    patch.object(beta.policy, "git", return_value="history"), \
                     patch.object(beta.subprocess, "run", side_effect=run), redirect_stdout(StringIO()):
                 with self.assertRaisesRegex(RuntimeError, failure):
                     beta.compile_and_test(self.root)
@@ -75,6 +78,14 @@ class BetaTests(unittest.TestCase):
                         self.assertEqual(call[-1], "--beta")
                 if failure == "run":
                     self.assertEqual(sum(c[-1] == "--beta" for c in calls), 2)
+
+    def test_failing_python_suite_stops_before_a_number_is_used(self):
+        failed = beta.subprocess.CalledProcessError(1, "unittest")
+        with patch.object(beta, "BETA", self.private), patch.object(beta.subprocess, "run", side_effect=failed), \
+                patch.object(beta, "snapshot") as snapshot, redirect_stdout(StringIO()):
+            with self.assertRaises(beta.subprocess.CalledProcessError):
+                beta.main(["--notes", str(self.downloads / "WHATS-NEW.txt")])
+            snapshot.assert_not_called()
 
     def test_sequence_includes_shared_and_ignores_temporary_directories(self):
         (self.private / ".build-temp").mkdir()

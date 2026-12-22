@@ -149,6 +149,30 @@ class EditionArchives(unittest.TestCase):
                 archives.check_edition(path, "standalone", "1.0.0.0")
 
 
+class TestSuites(unittest.TestCase):
+    def test_every_suite_runs_and_any_failure_blocks(self):
+        def names(bad):
+            calls = []
+
+            def run(args, **kwargs):
+                calls.append(" ".join(args[-2:]))
+                return gate.subprocess.CompletedProcess(args, int(calls[-1].endswith(bad)), "FAILED: x", "")
+
+            report = gate.Report()
+            with patch.object(gate.subprocess, "run", side_effect=run), patch.object(gate.sys, "platform", "win32"):
+                gate.check_tests(report)
+            return calls, report.count("fail")
+
+        calls, failures = names("nothing")
+        self.assertEqual((len(calls), failures), (6, 0))
+        self.assertTrue(calls[-1].endswith("run_tests.bat run"))
+        for bad in ("-s tools/tests", "-s dev", "playtest_integration.bat", "migration_integration.bat", "run"):
+            with self.subTest(bad=bad):
+                self.assertEqual(names(bad)[1], 1)
+        calls, failures = names("compile")
+        self.assertEqual((len(calls), failures), (5, 1), "ran tests that did not compile")
+
+
 class ReviewExceptions(unittest.TestCase):
     def test_waivers_are_local_and_need_reasons(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(gate, "SIGNOFF_DIR", Path(tmp)):

@@ -107,7 +107,7 @@ int main() {
         Near("road bay: level (gx)", gx, 0); Near("road bay: level (gz)", gz, 0);
         True("road bay: between the road row's heights", h > 6.0 && h < 7.7);
         // far outside: the nearest edge's height, continuous with the inside at the edge
-        const auto& lg = stake::Legs(f).front();
+        const auto lg = stake::Legs(f).front();  // a copy: Legs returns a temporary
         const double mx = (f.pts[lg.first].x + f.pts[lg.second].x) / 2, mz = (f.pts[lg.first].z + f.pts[lg.second].z) / 2;
         double hin = 0; padtrim::HeightGrad(s, mx, mz, &hin, nullptr, nullptr);
         Near("edge: the midpoint is the mean of its sticks", hin, (f.pts[lg.first].y + f.pts[lg.second].y) / 2, 1e-6);

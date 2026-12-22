@@ -23,7 +23,8 @@ It fails (exit 1) when anything a player sees is out of step with the release:
   sign-off      dev/signoff/<version>.md (written by this script) records reviews or explicit waivers for the docs,
                 the Nexus page and the flagged pictures
   dist          the zips exist, hold this version and are newer than the docs (skip with --no-dist)
-  tests         Python tools, release tests and mod/tests/run_tests.bat and migration_integration.bat pass (skip with --no-tests)
+  tests         every Python suite in tools/tests and dev, and mod/tests/run_tests.bat, playtest_integration.bat and
+                migration_integration.bat pass (skip with --no-tests)
   git           clean working tree, on main; a tag vX.Y.Z, if it exists, is HEAD
 
 Warnings (stale "(new)" notes, TODOs, unused pictures, planned shots) are printed but only fail with --strict.
@@ -38,6 +39,7 @@ import subprocess
 import sys
 import tomllib
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -654,24 +656,35 @@ def check_dist(rep: Report, version: str, dist: Path | None = None) -> None:
 
 def check_tests(rep: Report) -> None:
     items = rep.section("Unit tests")
-    r = subprocess.run([sys.executable, "-I", "-m", "unittest", "discover", "-s", "tools/tests"],
-                       cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if r.returncode:
-        fail(items, "tools/tests failed:\n         " + "\n         ".join((r.stdout + r.stderr).strip().splitlines()[-8:]))
-    dev = subprocess.run([sys.executable, "-I", "-m", "unittest", "discover", "-s", "dev", "-p", "test_release*.py"],
-                         cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if dev.returncode:
-        fail(items, "Release tests failed: " + dev.stderr[-1000:])
+
+    def run(*args: str) -> tuple[bool, list[str]]:
+        r = subprocess.run(args, cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        return r.returncode == 0, (r.stdout + r.stderr).strip().splitlines()
+
+    def batch(name: str, *args: str) -> tuple[bool, list[str]]:
+        return run("cmd", "/c", str(REPO / "mod" / "tests" / name), *args)
+
+    def report(name: str, result: tuple[bool, list[str]]) -> bool:
+        passed, lines = result
+        if not passed:
+            shown = [x for x in lines if x.startswith(("FAIL", "ERROR"))][:8] or lines[-8:]
+            fail(items, f"{name} failed:\n         " + "\n         ".join(shown))
+        return passed
+
+    for folder in policy.PYTHON_TESTS:
+        report(folder, run(sys.executable, "-I", "-m", "unittest", "discover", "-s", folder))
     if sys.platform == "win32":
-        for name in ("run_tests.bat", "migration_integration.bat"):
-            r = subprocess.run(["cmd", "/c", str(REPO / "mod" / "tests" / name)], cwd=REPO,
-                               capture_output=True, text=True, encoding="utf-8", errors="replace")
-            if r.returncode:
-                lines = (r.stdout + r.stderr).strip().splitlines()
-                shown = [x for x in lines if x.startswith("FAIL")][:8] or lines[-8:]
-                fail(items, f"mod/tests/{name} failed:\n         " + "\n         ".join(shown))
+        # Separate outputs, so these can overlap. The native run holds frame timings and goes last, alone.
+        with ThreadPoolExecutor(3) as pool:
+            native = pool.submit(batch, "run_tests.bat", "compile")
+            others = {name: pool.submit(batch, name)
+                      for name in ("playtest_integration.bat", "migration_integration.bat")}
+        for name, task in others.items():
+            report(f"mod/tests/{name}", task.result())
+        if report("mod/tests/run_tests.bat compile", native.result()):
+            report("mod/tests/run_tests.bat run", batch("run_tests.bat", "run"))
     else:
-        fail(items, "mod/tests/run_tests.bat and migration_integration.bat need Windows: not run")
+        fail(items, "the native tests in mod/tests need Windows: not run")
     ok(items)
 
 

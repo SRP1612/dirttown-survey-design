@@ -90,5 +90,5 @@ frame origin at `0xC5C06B`, uploads one private 64-byte instance at
 `0xC5C089`, and draws immediately before `0xC62D40` in the scene pass.
 That call is reachable with zero native strings. Cleanup follows the native
 pipeline teardown at `0xC1DB4A`. Unknown builds and failed initialization
-keep the normal overlay. Run `mod\tests\one_test.bat depth_probe` to check
+keep the normal overlay. Run `mod\tests\run_tests.bat depth_probe_test` to check
 selection and the simulated GPU lifecycle without starting the game.

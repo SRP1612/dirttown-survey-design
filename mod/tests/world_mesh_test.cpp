@@ -64,10 +64,21 @@ int main() {
     assert(mesh->atlas != nullptr && mesh->atlas->w == unsigned(tex->Width) && mesh->atlas->h == unsigned(tex->Height));
     assert(!mesh->vertices.empty() && (mesh->vertices.size() % 3) == 0);
 
-    // Check first line vertex anchor relative to eye (105 - 100 = 5, 23 - 20 = 3, -60 - (-50) = -10)
-    assert(std::fabs(mesh->vertices[0].xyz[0] - 5.f) < 1e-4f);
-    assert(std::fabs(mesh->vertices[0].xyz[1] - 3.f) < 1e-4f);
-    assert(std::fabs(mesh->vertices[0].xyz[2] - (-10.f)) < 1e-4f);
+    // The line comes first: three quads across its width. Dear ImGui picks the vertex order, so check that each one
+    // is anchored to the end it was drawn at. Relative to the eye the ends are (5, 3, -10) and (15, 3, -15).
+    // The wrong end would put the pixel offset hundreds of pixels away.
+    int ends[2] = {};
+    assert(mesh->vertices.size() > 18);
+    for (int i = 0; i < 18; i++) {
+        const auto& v = mesh->vertices[i];
+        const bool atEnd = v.xyz[0] > 10.f;
+        assert(std::fabs(v.xyz[0] - (atEnd ? 15.f : 5.f)) < 1e-4f);
+        assert(std::fabs(v.xyz[1] - 3.f) < 1e-4f);
+        assert(std::fabs(v.xyz[2] - (atEnd ? -15.f : -10.f)) < 1e-4f);
+        assert(std::fabs(v.offset[0]) * 1920 / 2 < 10.f && std::fabs(v.offset[1]) * 1080 / 2 < 10.f);
+        ends[atEnd]++;
+    }
+    assert(ends[0] == 9 && ends[1] == 9);
 
     // Check last vertices belong to channel 1 label (y = 23.4 - 20 = 3.4)
     const auto& lastVtx = mesh->vertices.back();

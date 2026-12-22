@@ -9,6 +9,7 @@ import re
 import subprocess
 import tomllib
 
+PYTHON_TESTS = ("tools/tests", "dev")  # every test*.py in these runs in betas and the release gate
 ROOT = Path(__file__).resolve().parents[1]
 NUMBER = r"(?:0|[1-9][0-9]*)"
 VERSION = rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:\.{NUMBER})?"

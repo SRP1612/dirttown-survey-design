@@ -37,6 +37,11 @@ def check_map_cases(source):
         sys.exit("Add to kCases in mapview_test.cpp: " + ", ".join(unused))
 
 
+def ui_flags(source):
+    """The mod's own flags. NDEBUG would silently compile out every assert in a test that relies on them."""
+    return [f for f in FLAGS if f != "/DNDEBUG" or "<cassert>" not in source]
+
+
 def compile_all(order, jobs):
     start = time.perf_counter()
     if "mapview_test" in order:
@@ -51,7 +56,7 @@ def compile_all(order, jobs):
     def compile_test(name):
         args = ["cl", "/nologo", "/std:c++20", "/EHsc", "/O2", "/Ivendor/sdk"]
         if name in UI:
-            args = ["cl", *FLAGS, "/W3"]
+            args = ["cl", *ui_flags(Path(f"tests/{name}.cpp").read_text("utf-8")), "/W3"]
         args.extend([f"/Fe:{OUT}/{name}.exe", f"/Fo{OUT}/{name}.obj", f"tests/{name}.cpp"])
         if name in UI:
             args.extend([*objects, "/link", "user32.lib", "shell32.lib"])

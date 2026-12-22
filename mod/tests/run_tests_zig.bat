@@ -27,7 +27,7 @@ if exist "%IMGUI%\imgui.cpp" (
     %OUT%\mapview_test.exe || (echo FAILED: mapview_test.cpp & set FAILED=!FAILED! mapview_test)
   )
   if exist %OUT%\world_mesh_test.exe del /q %OUT%\world_mesh_test.exe
-  %CXX% -fms-extensions -DNDEBUG -DNOMINMAX -D_CRT_SECURE_NO_WARNINGS -DWIN32_LEAN_AND_MEAN -I"%LOADER%\sdk" -I"%IMGUI%" -DIMGUI_USER_CONFIG="\"imconfig_game.h\"" -o %OUT%\world_mesh_test.exe world_mesh_test.cpp "%IMGUI%\imgui.cpp" "%IMGUI%\imgui_draw.cpp" "%IMGUI%\imgui_tables.cpp" "%IMGUI%\imgui_widgets.cpp" -luser32 -lshell32 || (echo BUILD FAILED: world_mesh_test.cpp & set FAILED=!FAILED! world_mesh_test)
+  %CXX% -fms-extensions -DNOMINMAX -D_CRT_SECURE_NO_WARNINGS -DWIN32_LEAN_AND_MEAN -I"%LOADER%\sdk" -I"%IMGUI%" -DIMGUI_USER_CONFIG="\"imconfig_game.h\"" -o %OUT%\world_mesh_test.exe world_mesh_test.cpp "%IMGUI%\imgui.cpp" "%IMGUI%\imgui_draw.cpp" "%IMGUI%\imgui_tables.cpp" "%IMGUI%\imgui_widgets.cpp" -luser32 -lshell32 || (echo BUILD FAILED: world_mesh_test.cpp & set FAILED=!FAILED! world_mesh_test)
   if exist %OUT%\world_mesh_test.exe (
     echo == world_mesh_test
     %OUT%\world_mesh_test.exe || (echo FAILED: world_mesh_test.cpp & set FAILED=!FAILED! world_mesh_test)

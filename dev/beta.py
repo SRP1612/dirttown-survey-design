@@ -72,10 +72,21 @@ def snapshot(work, out, number):
                 created=datetime.now(timezone.utc).isoformat())
 
 
+def check_tools():
+    """The Python suites need the whole checkout, so they run here before the snapshot."""
+    for folder in policy.PYTHON_TESTS:
+        print("Running", folder, "tests", flush=True)
+        subprocess.run([sys.executable, "-I", "-m", "unittest", "discover", "-s", folder], cwd=REPO, check=True)
+
+
 def compile_and_test(work):
+    git_dir = policy.git("rev-parse", "--absolute-git-dir")
+
     def run(*args, beta=False):
         print("Running", *args, flush=True)
         env = os.environ.copy()
+        if args[-1].endswith("migration_integration.bat"):
+            env["GIT_DIR"] = git_dir  # the snapshot has no history to read the old version from
         if beta:
             env["CL"] = env.get("CL", "") + " /DSURVEY_BETA_BUILD"
         subprocess.run(args, cwd=work, check=True, env=env)
@@ -90,14 +101,16 @@ def compile_and_test(work):
         run("git", "clone", "--no-hardlinks", "--no-checkout", str(cache), str(source))
     batch(r"mod\build.bat", "all")
     # Separate output trees. Wait for every worker before packaging or timing frames.
-    with ThreadPoolExecutor(3) as pool:
+    with ThreadPoolExecutor(4) as pool:
         native = pool.submit(batch, r"mod\tests\run_tests.bat", "compile")
         playtest = pool.submit(batch, r"mod\tests\playtest_integration.bat")
+        migration = pool.submit(batch, r"mod\tests\migration_integration.bat")
         manual = pool.submit(run, sys.executable, "-I", "docs/build_manual.py")
         batch(r"mod\tests\standalone_smoke.bat")
         batch(r"mod\tests\complete_smoke.bat")
         manual.result()
         playtest.result()
+        migration.result()
         native.result()
     for edition in ("standalone", "complete"):
         run(sys.executable, "-I", f"mod/tests/{edition}_install.py", "--beta")
@@ -294,6 +307,7 @@ def main(argv):
     notes = (args.notes or REPO / "dev/beta-notes.md").read_text("utf-8-sig").strip()
     if not notes or len(notes) > 900:
         raise ValueError("Supply 1 to 900 characters of beta notes.")
+    check_tools()
     BETA.mkdir(parents=True, exist_ok=True)
     number = next_id(BETA)
     print("Preparing private", number, flush=True)
