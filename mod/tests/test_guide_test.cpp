@@ -87,6 +87,9 @@ int main() {
         assert(mixed.size() == 3 && mixed[0] == han + han && mixed[1] == "-0.25m" && mixed[2] == han);
         // A full first line must leave room for the comma on the next, with its preceding character.
         const std::string comma = "\xef\xbc\x8c", stop = "\xe3\x80\x82";
+        const std::string angle = "360\xc2\xb0";
+        const auto rotation = BreakFit(han + angle + comma + han, 8, chars);
+        assert(rotation.size() == 3 && rotation[1] == angle + comma);
         const auto punct = BreakFit(han + han + comma + han + stop, 6, chars);
         assert(punct.size() == 3 && punct[0] == han && punct[1] == han + comma && punct[2] == han + stop);
         const std::string key = "\xe6\x8c\x89 Enter \xe9\x94\xae"; // press the Enter key

@@ -190,9 +190,9 @@ tests = ["mod/tests/settings_spec_test.cpp","mod/tests/mapview_test.cpp"]
 [[case]]
 id = "display.language"
 title = "Simplified Chinese language pilot"
-example = "Select a corner of a sloped pad and stand away from it. Compare the slip and More point info in en and zh-CN via Settings > Units & HUD. In Edit > Draw > New pad hover both shapes. Begin a rectangle, right-click to cancel and walk across cut and fill. Restore en."
+example = "Select a corner of a sloped pad and stand away from it. Compare the slip and More point info in en and zh-CN via Settings > Units & HUD. In Edit > 绘制 > 新建场坪 hover both shapes and cycle Height. Begin a rectangle, right-click to cancel and walk across cut and fill. Restore en."
 expect = "ELEV follows the ground while DESIGN stays at the selected point height. Coordinates, bearing, units and IDs match. HERE keeps the correct direction, colour and depth. The shape toggle and cancel work without planting. Missing glyphs use English. Restoring en preserves the design."
-ui = "Record game language and capture the setting, paired slip readings, both shapes and their tooltip at normal and narrow widths. Check for clipping, missing glyphs, punctuation starting a line or a split press Enter instruction."
+ui = "Record game language and capture the setting, paired slip readings, drawing toolbar, draft footer and both shape tooltips at normal and narrow widths. Check for clipping, missing glyphs, punctuation starting a line and split angle or Enter instructions."
 guide = "Map settings"
 events = ["Setting"]
 settings = ["language"]

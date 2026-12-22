@@ -39,6 +39,7 @@ template <class Measure> std::vector<std::string> BreakChinese(std::string_view 
         if (static_cast<unsigned char>(text.front()) < 0x80) {
             // ASCII keys, signed numbers and units are indivisible.
             while (n < text.size() && text[n] != ' ' && static_cast<unsigned char>(text[n]) < 0x80) ++n;
+            if (text.substr(n).starts_with("\xc2\xb0")) n += 2; // keep the degree sign with the angle
         } else {
             while (n < text.size() && (text[n] & 0xc0) == 0x80) ++n;
             // Keep "press <key>" together when it can fit on a fresh line.

@@ -208,7 +208,7 @@ help = "Global readouts: metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph)
 [[setting]]
 name = "language"
 default = "en"
-help = "Language pilot. en = English, zh-CN = Simplified Chinese for pad controls and selected survey slip readings. Missing text or glyphs use English."
+help = "Language pilot. en = English, zh-CN = Simplified Chinese for drawing controls and selected survey slip readings. Missing text or glyphs use English."
 
 [[setting]]
 name = "volume units"

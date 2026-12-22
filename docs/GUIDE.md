@@ -455,7 +455,7 @@ Open **Tracking & Bucket Limiter** for S&D tracking, Hard or Soft bucket braking
 
 See the [settings reference](#settings-reference) for defaults, ranges and the INI file.
 
-**Language pilot (development builds only).** Open **Settings > Units & HUD > Language (pilot)**. Choose **zh-CN** for Simplified Chinese on **New pad**, the **2 corners / Freeform** toggle and its tooltip. The [survey slip](#survey-slip) also translates position, heading, selected point or stake, bearing, design height and **HERE**. Expand **More point info** for the selected point’s coordinates. Most other text stays in English. A missing translation or font also gives you English. Select **en** to switch back. Your units, shortcuts and designs stay the same.
+**Language pilot (development builds only).** Open **Settings > Units & HUD > Language (pilot)**. Choose **zh-CN** for Simplified Chinese in the [Draw menu](#drawing-roads-and-pads), pad controls, shared drawing tools and draft instructions. The [survey slip](#survey-slip) also translates position, heading, selected point or stake, bearing, design height and **HERE**. Expand **More point info** for the selected point’s coordinates. Other text, including road locks and preview measurements, stays in English. Missing translations and unsupported characters also fall back to English. Select **en** to switch back. Your units, shortcuts and designs stay the same.
 
 #### Choose metric or standard units
 
@@ -610,6 +610,12 @@ When points overlap, click to open the point chooser. It shows the element code,
 ### Drawing roads and pads
 
 Open **Edit > Draw**. Choose **New road** for a line of connected points or **New pad** for a surface. Check the active colour or element before placing the first point.
+
+In the [Simplified Chinese pilot](#map-settings), open **Edit > 绘制** and choose **新建道路** (New road) or **新建场坪** (New pad).
+
+- **撤回上一点** removes only the last draft point.
+- **取消绘制** clears the draft, then exits on a second click. Right-click the map to do both at once.
+- **完成绘制** finishes a road or freeform pad. A rectangle finishes as soon as you click the opposite corner.
 
 | What you want to build | Example |
 |---|---|
@@ -1785,7 +1791,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
-| `language` | `en` | `en`, `zh-CN` | Development pilot for pad controls and survey slip readings |
+| `language` | `en` | `en`, `zh-CN` | Development pilot for drawing controls and survey slip readings |
 | `volume units` | `auto` | `auto`, `m3`, `yd3` | Follow readout units or choose fixed units for cut and fill |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |

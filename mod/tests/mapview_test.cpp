@@ -1687,7 +1687,7 @@ static void TestDraftHintGeometry() {
             for (int area = 2; area < 8; ++area)
                 r.d.f.push_back({"Road", false, {{double(area * 10), 30, 10, 1, 1}}, area});
             r.in.selected = 1; mapview::PenStart(r.st, kind); r.Frame(3);
-            CHECK(std::string(mapview::DraftFooter(r.st.pen)).starts_with(kind == 1 ? "NEW ROAD" : "NEW PAD"));
+            CHECK(std::string(mapview::DraftFooter(r.st.pen).text[0]).starts_with(kind == 1 ? "NEW ROAD" : "NEW PAD"));
             r.st.pen.note = "Cannot finish: at least two points are needed.";
             r.st.pen.noteUntil = ImGui::GetTime() + 100;
             r.Frame(2);
@@ -2585,6 +2585,9 @@ static void TestLocalization() {
     language = zh;
     CHECK(!strcmp(Resolve(PadNew, nullptr).text, "New pad")); // default atlas has no Han glyphs
     CHECK(!strcmp(Resolve({"missing", nullptr}, nullptr).text, "missing"));
+    ImFont* helpFont = nullptr;
+    CHECK(mapview::DrawHelp(PadNewTip, "F11", helpFont) == std::string(PadNewTip.text[0]) + " F11 undoes this.");
+    CHECK(!strcmp(Resolve(PadRotation, nullptr, ": 5").text, "Pad Rot"));
     // A system font is optional for this fixture. Never add a font to the actual game's atlas.
     const char* file = "C:/Windows/Fonts/msyh.ttc";
     if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
@@ -2593,6 +2596,10 @@ static void TestLocalization() {
         CHECK(font && Resolve(PadNew, nullptr).font == font);
         CHECK(!strcmp(Resolve(PadNew, nullptr).text, PadNew.text[zh]));
         CHECK(Supports(font, PadShapeTip.text[zh]));
+        CHECK(mapview::DrawHelp(PadNewTip, "F11", helpFont) ==
+              std::string(PadNewTip.text[zh]) + " F11 " + DrawUndoSuffix.text[zh] && helpFont == font);
+        CHECK(Resolve(PadRotation, nullptr, ": 5\xc2\xb0").font == font);
+        CHECK(Resolve(DrawGrid, nullptr, " 3.281 ft").font == font);
         CHECK(Resolve(SlipSurvey, font, " (ft)").font == font);
         CHECK(!strcmp(Resolve(SlipSurvey, font, "\xef\xbf\xbf").text, "SURVEY")); // missing suffix glyph
         CHECK(Supports(font, SlipHere.text[zh]) && Supports(font, SlipCut.text[zh]) && Supports(font, SlipFill.text[zh]));
@@ -2625,8 +2632,54 @@ static void TestLocalization() {
     language = zh;
     r.Click(0, r.Px(5, 8));
     CHECK(r.st.pen.draft.size() == 1);
+    std::string visible;
+    r.Frame(1, &visible);
+    CHECK(visible.find(Resolve(PadOppositeFooter, paper::fLabel).text) != std::string::npos);
     r.Click(1, r.Px(15, 12));
     CHECK(r.st.pen.draft.empty() && !Planted(r));
+    language = 0;
+}
+static void TestLocalizedDrawing() {
+    using namespace l10n;
+    Rig r;
+    const char* file = "C:/Windows/Fonts/msyh.ttc";
+    if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES)
+        ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 16);
+    language = settings_spec::LanguageIndex("zh-CN");
+    StartPen(r, "New pad##pen2");
+    auto& pen = r.st.pen;
+    CHECK(r.Button("+##padrotp") && pen.padAngle == 5);
+    CHECK(r.Hover("Pad Rot: 5\xc2\xb0##padrot"));
+    r.Button(1, true); r.Button(1, false);
+    CHECK(pen.padAngle == 0);
+    CHECK(r.Button("Height: Level##pm") && pen.padMode == 1);
+    CHECK(r.Button("+##pgrp") && pen.padGrade == 0.5);
+    CHECK(r.Button("+##psdp") && pen.padDir == 15);
+    CHECK(r.Button("Grade: 0.5%##pgrv"));
+    std::string visible;
+    r.Frame(2, &visible);
+    CHECK(visible.find(Resolve(PadGrade, nullptr).text) != std::string::npos);
+    r.Press(ImGuiKey_Enter);
+    CHECK(pen.padGrade == 0.5);
+    CHECK(r.Button("Height: Sloped##pm") && pen.padMode == 2);
+    CHECK(r.Button("+##pabp") && Near(pen.padOffset, r.in.editStep));
+    CHECK(r.Button("Height: Offset##pm") && pen.padMode == 0);
+    CHECK(r.Button("Grid off##pgr") && pen.gridIdx == 1);
+    readout::standard = true;
+    CHECK(r.Button("Grid 3.281 ft##pgr") && pen.gridIdx == 2);
+    readout::standard = false;
+    CHECK(r.Button("Snap##psn") && !pen.snap);
+    CHECK(r.Button("2 corners##pk") && pen.freeform);
+    r.Click(0, r.Px(5, 8));
+    r.Click(0, r.Px(15, 8));
+    CHECK(r.Button("Undo point##pbk") && pen.draft.size() == 1);
+    CHECK(r.Button("Cancel##pcn") && pen.kind == 2 && pen.draft.empty());
+    CHECK(r.Button("Cancel##pcn") && pen.kind == 0 && !Planted(r));
+    CHECK(r.Button("New road##pen1") && pen.kind == 1);
+    r.Click(0, r.Px(5, 8));
+    r.Click(0, r.Px(15, 8));
+    CHECK(r.Button("Finish##pfn") && r.Count(MapEvent::PlantMany) == 1);
+    CHECK(Planted(r) && Planted(r)->road && Planted(r)->pts.size() == 2);
     language = 0;
 }
 static void TestPenPad() {
@@ -2638,7 +2691,7 @@ static void TestPenPad() {
     CHECK(r.st.pen.draft.size() == 1 && Planted(r) == nullptr);
     r.Frame(2);
     CHECK(AtDraftTip(r.st.pen) && !r.st.pen.ok);
-    CHECK(std::string(mapview::DraftFooter(r.st.pen)).find("opposite corner") != std::string::npos);
+    CHECK(std::string(mapview::DraftFooter(r.st.pen).text[0]).find("opposite corner") != std::string::npos);
     r.Move(r.Px(5.2, 8.1));
     CHECK(!AtDraftTip(r.st.pen) && !r.st.pen.ok);  // a genuinely too-close next corner
     r.Move(r.Px(15, 12));
@@ -5467,6 +5520,7 @@ static const Case kCases[] = {
     CASE(TestContinueAndRowActions),
     CASE(TestIndependentSnaps),
     CASE(TestLocalization),
+    CASE(TestLocalizedDrawing),
     CASE(TestPenPad),
     CASE(TestNativeRoadPreview),
     CASE(TestPenPendingLifecycle),

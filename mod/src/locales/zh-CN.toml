@@ -25,3 +25,51 @@ PadNew = { source = "New pad", text = "新建场坪" }
 PadCorners = { source = "2 corners", text = "对角两点" }
 PadFreeform = { source = "Freeform", text = "自由轮廓" }
 PadShapeTip = { source = "Two clicks on opposite corners make a rectangle; freeform lets you click the outline (double-click or Enter to finish).", text = "依次点击两个对角点即可画出矩形。选择自由轮廓后，逐点点击绘制边界，双击或按 Enter 键完成。" }
+
+# Drawing toolbar, help and draft instructions. Values and rebindable shortcuts stay in code.
+PadRotationHeading = { source = "Rotation Angle (0-360°, 0/360 = up / North)", text = "旋转角度（0° 至 360°，0° 和 360° 均为正北）" }
+DrawMenu = { source = "Draw  v", text = "绘制  v" }
+DrawRoadNew = { source = "New road", text = "新建道路" }
+DrawRoadGroup = { source = "ROAD", text = "道路" }
+DrawPadGroup = { source = "PAD", text = "场坪" }
+DrawSnap = { source = "Snap", text = "捕捉" }
+DrawSnapTip = { source = "Automatic snapping on or off. Holding Alt turns it off for one click.", text = "开启或关闭自动捕捉。按住 Alt 点击可暂时跳过捕捉。" }
+DrawGridOff = { source = "Grid off", text = "网格关闭" }
+DrawGrid = { source = "Grid", text = "网格" }
+DrawGridTip = { source = "Click to cycle through snap grid sizes or turn snapping off. Right-click goes back.", text = "点击切换捕捉网格间距或关闭网格捕捉。右键返回上一档。" }
+PadLevel = { source = "Height: Level", text = "标高：水平" }
+PadSloped = { source = "Height: Sloped", text = "标高：倾斜" }
+PadOffset = { source = "Height: Offset", text = "标高：相对设计" }
+PadHeightTip = { source = "Level: every corner at the first corner's height. Sloped: a grade and a direction from the first corner. Offset: a height above (or below) the existing design under each corner.", text = "水平时，所有角点与第一个角点等高。倾斜时，从第一个角点按指定坡度和方向放坡。相对设计时，各角点在该处设计标高的基础上升高或降低相同的数值。" }
+PadGrade = { source = "Grade", text = "坡度" }
+PadGradeTip = { source = "Pad slope in percent (click to type, -/+ steps 0.5%, right-click resets to 0%).", text = "以百分比表示场坪坡度。点击输入，用 -/+ 每次调整 0.5%，右键重置为 0%。" }
+PadDirection = { source = "Slope Dir", text = "上坡方向" }
+PadDirectionTip = { source = "Compass direction the pad rises towards (0° North, 90° East; click to type, -/+ steps 15°, right-click resets).", text = "场坪升高的方向，0° 为北，90° 为东。点击输入，用 -/+ 每次调整 15°，右键重置。" }
+PadAbove = { source = "Above", text = "标高偏移" }
+PadAboveTip = { source = "Height above the design under each corner (negative: below; click to type, right-click resets).", text = "各角点相对该处设计标高的偏移量。负值表示低于设计标高。点击输入，右键重置。" }
+PadRotation = { source = "Pad Rot", text = "场坪旋转" }
+PadRotationTip = { source = "Pad box rotation (0°/360° = North, 90° = East). Click to type an angle, -/+ steps 5°, right-click resets to 0°.", text = "矩形场坪的旋转角度，0° 或 360° 为北，90° 为东。点击输入角度，用 -/+ 每次调整 5°，右键重置为 0°。" }
+PadRotateLeft = { source = "Decrease Pad Rotation by 5° (counter-clockwise). 0°/360° points up (North).", text = "逆时针旋转场坪 5°。0° 或 360° 均指向正北。" }
+PadRotateRight = { source = "Increase Rotation Angle by 5° (clockwise). 0°/360° points up (North).", text = "顺时针旋转场坪 5°。0° 或 360° 均指向正北。" }
+DrawUndoPoint = { source = "Undo point", text = "撤回上一点" }
+DrawUndoPointTip = { source = "Take the last point back (Backspace does the same).", text = "撤回草图中的最后一个点。也可按 Backspace 键。" }
+DrawFinish = { source = "Finish", text = "完成绘制" }
+DrawFinishTip = { source = "Plant what is drawn (double-click or Enter do the same). The whole road or pad is one undo step.", text = "确认放置所绘的道路或场坪。也可双击或按 Enter 键完成。放置后可一次撤销整条道路或整个场坪。" }
+DrawCancel = { source = "Cancel", text = "取消绘制" }
+DrawCancelTip = { source = "Cancel or Ctrl+D clears the draft. Use it again to exit. A right-click on the map clears and exits.", text = "点击取消绘制或按 Ctrl+D 清除草图，再操作一次即可退出。在地图上点击右键可清除草图并退出。" }
+PadFirstFooter = { source = "NEW PAD  Click the first corner. Right-click exits.", text = "新建场坪 点击第一个角点。右键退出。" }
+PadOppositeFooter = { source = "NEW PAD  Click the opposite corner. Ctrl+D clears. Right-click exits.", text = "新建场坪 点击对角点。按 Ctrl+D 清除草图，右键退出。" }
+PadOutlineFooter = { source = "NEW PAD  Click outline points. Enter finishes. Right-click cancels.", text = "新建场坪 逐点点击绘制边界。按 Enter 键完成，右键取消。" }
+RoadFooter = { source = "NEW ROAD  Click to add. Enter finishes. Right-click cancels.", text = "新建道路 点击添加点。按 Enter 键完成，右键取消。" }
+DrawRoadHint = { source = "Click points. Double-click or Enter finishes. Tab cycles snaps. Alt disables snap.", text = "点击添加点。双击或按 Enter 键完成。按 Tab 切换捕捉目标，按住 Alt 暂停捕捉。" }
+PadRectHint = { source = "Click two opposite corners.", text = "依次点击两个对角点。" }
+PadOutlineHint = { source = "Click the outline. Double-click or Enter finishes.", text = "逐点点击绘制边界。双击或按 Enter 键完成。" }
+DrawExitHint = { source = "Ctrl+D or right-click exits.", text = "按 Ctrl+D 或点击右键退出。" }
+DrawClearHint = { source = "Ctrl+D clears the draft. Right-click clears and exits.", text = "按 Ctrl+D 清除草图。点击右键可清除草图并退出。" }
+DrawNextHint = { source = "Click the next point.", text = "点击下一个点。" }
+DrawReadyHint = { source = "Click the next point or Finish.", text = "点击下一个点或选择完成绘制。" }
+PadOppositeHint = { source = "Click the opposite corner.", text = "点击对角点。" }
+PadNewTip = { source = "Draw a new pad: left-click two opposite corners for a rectangle (or freeform: left-click outline, double-click / middle-click / Enter finishes, right-click cancels). The height is level from the first corner, sloped, or offset from the design under it.", text = "左键依次点击两个对角点绘制矩形场坪。自由轮廓模式下，左键逐点绘制边界，双击、点击中键或按 Enter 键完成，右键取消。场坪可与第一个角点等高，也可设置坡度或相对设计标高的偏移量。" }
+DrawUndoSuffix = { source = "undoes this.", text = "可撤销此次放置。" }
+RoadNewProjectTip = { source = "Click points, Enter finishes, right-click or Ctrl+D cancels. With Snap on, Shift+click a point to start a separate road at its height. Away from points, Shift+click a segment to insert into that road.", text = "点击添加点，按 Enter 键完成，右键或 Ctrl+D 取消。开启捕捉后，按住 Shift 点击已有点，可按该点标高另建道路。避开已有点，按住 Shift 点击路段可在该道路上插入点。" }
+RoadNewStakesTip = { source = "Draw a new road: left-click points (next free colour is picked), double-click / middle-click / Enter finishes, right-click or Ctrl+D cancels. Snaps to ends, sticks, centrelines, road edges and curve rings; Tab cycles snaps, hold Alt for free placement.", text = "左键点击添加道路点，自动选用下一个空闲颜色。双击、点击中键或按 Enter 键完成，右键或 Ctrl+D 取消。可捕捉端点、标桩、中心线、路缘和弯道圆环。按 Tab 切换捕捉目标，按住 Alt 自由放置。" }

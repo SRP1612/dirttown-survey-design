@@ -1876,6 +1876,28 @@ inline void Tip(l10n::Message message) {
     }
 }
 
+// The configured Undo key belongs to the player. Fall back for the whole
+// tooltip if a single font cannot draw both sentences and the binding.
+inline std::string DrawHelp(l10n::Message msg, const char* undo, ImFont*& face) {
+    using namespace l10n;
+    if (language && DrawUndoSuffix.text[language]) {
+        const std::string tail = std::string(" ") + undo + " " + DrawUndoSuffix.text[language];
+        const auto tip = Resolve(msg, paper::fLabel, tail.c_str());
+        if (tip.text == msg.text[language]) {
+            face = tip.font;
+            return tip.text + tail;
+        }
+    }
+    face = paper::fLabel;
+    return std::string(msg.text[0]) + " " + undo + " " + DrawUndoSuffix.text[0];
+}
+inline void DrawTip(l10n::Message msg, const char* undo) {
+    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) return;
+    ImFont* face;
+    const auto text = DrawHelp(msg, undo, face);
+    TipNow(text.c_str(), false, face);
+}
+
 // what each of the game's 8 stick colours holds: sticks, and whether it is a pad or a road
 struct Group { int sticks = 0, pads = 0, roads = 0; };
 inline const char* KindOf(const Group& g) {
@@ -1986,6 +2008,16 @@ inline bool LocalTool(const char* id, l10n::Message msg, bool on, float full, fl
         return Tool(id, on, full, used, minW);
     return Tool(id, on, full, used, minW, false, false, caption);
 }
+// The displayed value is also part of the original button ID. Format it
+// once, and translate only the prefix on the visible copy.
+inline bool LocalValueTool(l10n::Message msg, const char* value, const char* tag, bool on,
+                           float full, float* used, const char* minW = nullptr) {
+    const std::string id = std::string(msg.text[0]) + value + tag;
+    const auto label = l10n::Resolve(msg, paper::fBold, value);
+    if (label.text == msg.text[0]) return Tool(id.c_str(), on, full, used, minW);
+    const std::string caption = std::string(label.text) + value;
+    return Tool(id.c_str(), on, full, used, minW, false, false, {caption.c_str(), label.font});
+}
 inline bool BarTool(const char* label, bool on, float full, float* used) {
     return Tool(label, on, full, used, nullptr, false, true);
 }
@@ -2007,7 +2039,8 @@ inline void ToolSep(float* used) {
 // the popup stays open while its buttons are clicked (so toggles can be tried), a click outside or the button closes it
 inline ImVec4& ToolMenuRect() { static ImVec4 r{}; return r; }
 inline double& ToolMenuSeen() { static double t = -1; return t; }   // when a menu was last open (a click that closes one is not a map click)
-inline bool BeginToolMenu(const char* label, const char* id, bool on, float full, float* used, float menuW, bool rightAlign = false) {
+inline bool BeginToolMenu(const char* label, const char* id, bool on, float full, float* used, float menuW,
+                          bool rightAlign = false, l10n::Label caption = {}) {
     using namespace paper;
     const float k = S();
     static std::unordered_map<ImGuiID, double> seen;       // the button closes its own menu (the press outside already did)
@@ -2015,7 +2048,7 @@ inline bool BeginToolMenu(const char* label, const char* id, bool on, float full
     const double now = ImGui::GetTime();
     const double ago = now - (seen.count(pid) ? seen[pid] : -1.0);
     const bool wasOpen = ago >= 0 && ago < 0.35;           // (a clock that went back: a new ImGui context, never)
-    if (BarTool(label, on || ImGui::IsPopupOpen(id), full, used) && !wasOpen) ImGui::OpenPopup(id);
+    if (Tool(label, on || ImGui::IsPopupOpen(id), full, used, nullptr, false, true, caption) && !wasOpen) ImGui::OpenPopup(id);
     const ImVec2 r0 = ImGui::GetItemRectMin(), r1 = ImGui::GetItemRectMax();
     const ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
     const float dw = ImGui::GetIO().DisplaySize.x;
@@ -2043,7 +2076,7 @@ inline void EndToolMenu() {
 
 // starts a group: on a new row, or after the last group on this row (with a divider) when the label and its
 // first button (fitW wide) still fit
-inline void ToolGroup(const char* label, float full, float* used, bool newRow, float fitW = 0) {
+inline void ToolGroup(const char* label, float full, float* used, bool newRow, float fitW = 0, ImFont* face = paper::fBold) {
     using namespace paper;
     const float k = S(), h = std::floor(26 * k), lw = ToolLabelW(), sep = 18 * k;
     ToolIndent() = 0;
@@ -2059,7 +2092,7 @@ inline void ToolGroup(const char* label, float full, float* used, bool newRow, f
     }
     const ImVec2 p = ImGui::GetCursorScreenPos();
     {
-        Font f(fBold, kCaps);
+        Font f(face, kCaps);
         const ImVec2 ts = ImGui::CalcTextSize(label);
         ImGui::GetWindowDrawList()->AddText(ImVec2(p.x, p.y + std::floor((h - ts.y) * 0.5f)), kMuted, label);
     }
@@ -2910,12 +2943,10 @@ inline bool AtDraftTip(const Pen& pen) {
     return pen.atClick && pen.cursor && pen.picked >= 0 && !pen.ok && pen.target.area >= 0 && !pen.draft.empty();
 }
 
-inline const char* DraftFooter(const Pen& pen) {
+inline l10n::Message DraftFooter(const Pen& pen) {
     if (pen.kind == 2 && !pen.freeform)
-        return pen.draft.empty() ? "NEW PAD  Click the first corner. Right-click exits."
-                                 : "NEW PAD  Click the opposite corner. Ctrl+D clears. Right-click exits.";
-    return pen.kind == 1 ? "NEW ROAD  Click to add. Enter finishes. Right-click cancels."
-                         : "NEW PAD  Click outline points. Enter finishes. Right-click cancels.";
+        return pen.draft.empty() ? l10n::PadFirstFooter : l10n::PadOppositeFooter;
+    return pen.kind == 1 ? l10n::RoadFooter : l10n::PadOutlineFooter;
 }
 
 inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
@@ -3744,10 +3775,25 @@ inline void DrawPenColourDropdown(const MapInput& in, Pen& pen, std::map<int,Gro
     ImGui::PopStyleColor(5);
 }
 
+inline void DrawSnapControls(Pen& pen, float full, float* used) {
+    if (LocalTool("Snap##psn", l10n::DrawSnap, pen.snap, full, used)) pen.snap = !pen.snap;
+    Tip(l10n::DrawSnapTip);
+    const char* minW = readout::standard ? "Grid 32.81 ft" : "Grid 10 m";
+    char spacing[48];
+    snprintf(spacing, sizeof spacing, " %.4g %s", readout::Length(kGridSteps[std::clamp(pen.gridIdx, 0, 4)]), readout::Unit());
+    const bool next = pen.gridIdx ? LocalValueTool(l10n::DrawGrid, spacing, "##pgr", true, full, used, minW)
+                                  : LocalTool("Grid off##pgr", l10n::DrawGridOff, false, full, used, minW);
+    if (next) pen.gridIdx = (pen.gridIdx + 1) % 5;
+    else if (ToolBack()) pen.gridIdx = (pen.gridIdx + 4) % 5;
+    Tip(l10n::DrawGridTip);
+}
+
 // Enterable numeric control with -/+ steppers (click value to type, right-click resets to 0)
-inline void DrawPadNumControl(Pen& pen, const char* label, const char* unit, const char* idTag, double* val,
-                              double step, double lo, double hi, bool wrap360, const char* tip, float full, float* used) {
-    char bm[48], bp[48], bv[64], pop[64], inp[48];
+inline void DrawPadNumControl(Pen& pen, l10n::Message name, const char* unit, const char* idTag, double* val,
+                              double step, double lo, double hi, bool wrap360, l10n::Message tip, float full, float* used) {
+    const char* label = name.text[0];
+    char bm[48], bp[48], bv[64], pop[64], inp[48], tag[48];
+    snprintf(tag, sizeof tag, "##p%sv", idTag);
     snprintf(bm, sizeof bm, "-##p%sm", idTag);
     snprintf(bp, sizeof bp, "+##p%sp", idTag);
     snprintf(pop, sizeof pop, "Enter %s##p%s", label, idTag);
@@ -3759,9 +3805,9 @@ inline void DrawPadNumControl(Pen& pen, const char* label, const char* unit, con
     const double shown = length ? readout::Length(*val) : *val;
     const double low = length ? readout::Length(lo) : lo, high = length ? readout::Length(hi) : hi;
     if (length && readout::standard)
-        snprintf(bv, sizeof bv, "%s: %s%s##p%sv", label, LengthField(*val).c_str(), unit, idTag);
-    else snprintf(bv, sizeof bv, "%s: %.4g%s##p%sv", label, shown, unit, idTag);
-    const bool open = Tool(bv, *val != 0.0, full, used);
+        snprintf(bv, sizeof bv, ": %s%s", LengthField(*val).c_str(), unit);
+    else snprintf(bv, sizeof bv, ": %.4g%s", shown, unit);
+    const bool open = LocalValueTool(name, bv, tag, *val != 0.0, full, used);
     if (ToolBack()) *val = 0.0;
     Tip(tip);
     if (open) {
@@ -3770,7 +3816,15 @@ inline void DrawPadNumControl(Pen& pen, const char* label, const char* unit, con
         ImGui::OpenPopup(pop);
     }
     if (ImGui::BeginPopup(pop)) {
-        ImGui::Text("%s (%g to %g%s)", label, low, high, unit);
+        char range[64];
+        snprintf(range, sizeof range, " (%g ~ %g%s)", low, high, unit);
+        const auto heading = l10n::Resolve(name, ImGui::GetFont(), range);
+        if (heading.text == label) ImGui::Text("%s (%g to %g%s)", label, low, high, unit);
+        else {
+            ImGui::PushFont(heading.font, 0);
+            ImGui::Text("%s%s", heading.text, range);
+            ImGui::PopFont();
+        }
         if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
         ImGui::SetNextItemWidth(180 * paper::S());
         const bool enter = ImGui::InputText(inp, pen.padRotInput, sizeof pen.padRotInput,
@@ -3795,18 +3849,21 @@ inline void DrawPadNumControl(Pen& pen, const char* label, const char* unit, con
 inline void DrawPadRotationControl(Pen& pen, float full, float* used) {
     pen.padAngle = NormalizeAngleDeg(pen.padAngle);
     if (Tool("-##padrotm", false, full, used)) pen.padAngle = NormalizeAngleDeg(pen.padAngle - 5.0);
-    Tip("Decrease Pad Rotation by 5\xC2\xB0 (counter-clockwise). 0\xC2\xB0/360\xC2\xB0 points up (North).");
+    Tip(l10n::PadRotateLeft);
     char rotLab[64];
-    snprintf(rotLab, sizeof rotLab, "Pad Rot: %.4g\xC2\xB0##padrot", pen.padAngle);
-    const bool openRot = Tool(rotLab, pen.padAngle != 0.0, full, used, "Pad Rot: 355\xC2\xB0");
+    snprintf(rotLab, sizeof rotLab, ": %.4g\xC2\xB0", pen.padAngle);
+    const bool openRot = LocalValueTool(l10n::PadRotation, rotLab, "##padrot", pen.padAngle != 0.0, full, used, "Pad Rot: 355\xC2\xB0");
     if (ToolBack()) pen.padAngle = 0.0;
-    Tip("Pad box rotation (0\xC2\xB0/360\xC2\xB0 = North, 90\xC2\xB0 = East). Click to type an angle, -/+ steps 5\xC2\xB0, right-click resets to 0\xC2\xB0.");
+    Tip(l10n::PadRotationTip);
     if (openRot) {
         snprintf(pen.padRotInput, sizeof pen.padRotInput, "%.6g", pen.padAngle);
         ImGui::OpenPopup("Enter rotation angle");
     }
     if (ImGui::BeginPopup("Enter rotation angle")) {
-        ImGui::TextUnformatted("Rotation Angle (0-360\xC2\xB0, 0/360 = up / North)");
+        const auto heading = l10n::Resolve(l10n::PadRotationHeading, ImGui::GetFont());
+        ImGui::PushFont(heading.font, 0);
+        ImGui::TextUnformatted(heading.text);
+        ImGui::PopFont();
         if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
         ImGui::SetNextItemWidth(180 * paper::S());
         const bool enter = ImGui::InputText("##padrotnum", pen.padRotInput, sizeof pen.padRotInput,
@@ -3823,7 +3880,7 @@ inline void DrawPadRotationControl(Pen& pen, float full, float* used) {
         ImGui::EndPopup();
     }
     if (Tool("+##padrotp", false, full, used)) pen.padAngle = NormalizeAngleDeg(pen.padAngle + 5.0);
-    Tip("Increase Rotation Angle by 5\xC2\xB0 (clockwise). 0\xC2\xB0/360\xC2\xB0 points up (North).");
+    Tip(l10n::PadRotateRight);
 }
 
 // ShapePad triangulates ordinary pads on the display copy. Only the
@@ -5073,16 +5130,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 ToolSep(&used);
                 {
-                    if (BeginToolMenu("Draw  v###mdraw", "##m_draw", false, full, &used, menuW)) {
+                    auto draw = l10n::Resolve(l10n::DrawMenu, fBold);
+                    if (draw.text == l10n::DrawMenu.text[0]) draw = {};
+                    if (BeginToolMenu("Draw  v###mdraw", "##m_draw", false, full, &used, menuW, false, draw)) {
                         const float full = menuW; float used = 0;
-                        if (Tool("New road##pen1", pen.kind == 1, full, &used)) { PenStart(st, 1); ImGui::CloseCurrentPopup(); }
-                        Tip(in.independent ? "Click points, Enter finishes, right-click or Ctrl+D cancels. With Snap on, Shift+click a point to start a separate road at its height. "
-                            "Away from points, Shift+click a segment to insert into that road." :
-                            undoTip("Draw a new road: left-click points (next free colour is picked), double-click / middle-click / Enter finishes, right-click or Ctrl+D cancels. "
-                            "Snaps to ends, sticks, centrelines, road edges and curve rings; Tab cycles snaps, hold Alt for free placement.").c_str());
+                        if (LocalTool("New road##pen1", l10n::DrawRoadNew, pen.kind == 1, full, &used)) { PenStart(st, 1); ImGui::CloseCurrentPopup(); }
+                        if (in.independent) Tip(l10n::RoadNewProjectTip);
+                        else DrawTip(l10n::RoadNewStakesTip, undo);
                         if (LocalTool("New pad##pen2", l10n::PadNew, pen.kind == 2, full, &used)) { PenStart(st, 2); ImGui::CloseCurrentPopup(); }
-                        Tip(undoTip("Draw a new pad: left-click two opposite corners for a rectangle (or freeform: left-click outline, double-click / middle-click / Enter finishes, right-click cancels). "
-                            "The height is level from the first corner, sloped, or offset from the design under it.").c_str());
+                        DrawTip(l10n::PadNewTip, undo);
                         EndToolMenu();
                     }
                 }
@@ -5281,16 +5337,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
             }
             if (pen.kind) {
-                ToolGroup(pen.kind == 1 ? "ROAD" : "PAD", full, &used, true);
+                const auto group = l10n::Resolve(pen.kind == 1 ? l10n::DrawRoadGroup : l10n::DrawPadGroup, fBold);
+                ToolGroup(group.text, full, &used, true, 0, group.font);
                     char lab[96];
                     const bool road = pen.kind == 1;
                     DrawPenColourDropdown(in, pen, grp, destinations, full, &used);
                     if (road) {
-                        if (Tool("Snap##psn", pen.snap, full, &used)) pen.snap = !pen.snap;
-                        Tip("Automatic snapping on or off. Holding Alt turns it off for one click.");
-                        snprintf(lab, sizeof lab, pen.gridIdx ? "Grid %.4g %s##pgr" : "Grid off##pgr", readout::Length(kGridSteps[std::clamp(pen.gridIdx, 0, 4)]), readout::Unit());
-                        if (Tool(lab, pen.gridIdx > 0, full, &used, readout::standard ? "Grid 32.81 ft" : "Grid 10 m")) pen.gridIdx = (pen.gridIdx + 1) % 5; else if (ToolBack()) pen.gridIdx = (pen.gridIdx + 4) % 5;
-                        Tip("Click to cycle through snap grid sizes or turn snapping off. Right-click goes back.");
+                        DrawSnapControls(pen, full, &used);
                         static const char* const lockName[4] = {"Length", "Grade", "Height", "Bearing"};
                         for (int i = 0; i < 4; i++) {
                             const bool on = i == 0 ? pen.locks.length : i == 1 ? pen.locks.grade : i == 2 ? pen.locks.elev : pen.locks.bearing;
@@ -5367,33 +5420,30 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (LocalTool(pen.freeform ? "Freeform##pk" : "2 corners##pk",
                                       pen.freeform ? l10n::PadFreeform : l10n::PadCorners, pen.freeform, full, &used, "2 corners")) { pen.freeform = !pen.freeform; pen.draft.clear(); }
                         Tip(l10n::PadShapeTip);
-                        if (Tool("Snap##psn", pen.snap, full, &used)) pen.snap = !pen.snap;
-                        Tip("Automatic snapping on or off. Holding Alt turns it off for one click.");
-                        snprintf(lab, sizeof lab, pen.gridIdx ? "Grid %.4g %s##pgr" : "Grid off##pgr", readout::Length(kGridSteps[std::clamp(pen.gridIdx, 0, 4)]), readout::Unit());
-                        if (Tool(lab, pen.gridIdx > 0, full, &used, readout::standard ? "Grid 32.81 ft" : "Grid 10 m")) pen.gridIdx = (pen.gridIdx + 1) % 5; else if (ToolBack()) pen.gridIdx = (pen.gridIdx + 4) % 5;
-                        Tip("Click to cycle through snap grid sizes or turn snapping off. Right-click goes back.");
-                        static const char* const modeName[3] = {"Level", "Sloped", "Offset"};
-                        snprintf(lab, sizeof lab, "Height: %s##pm", modeName[std::clamp(pen.padMode, 0, 2)]);
-                        if (Tool(lab, pen.padMode > 0, full, &used, "Height: Sloped")) pen.padMode = (pen.padMode + 1) % 3;
+                        DrawSnapControls(pen, full, &used);
+                        static constexpr l10n::Message modes[] = {l10n::PadLevel, l10n::PadSloped, l10n::PadOffset};
+                        const auto mode = modes[std::clamp(pen.padMode, 0, 2)];
+                        snprintf(lab, sizeof lab, "%s##pm", mode.text[0]);
+                        if (LocalTool(lab, mode, pen.padMode > 0, full, &used, "Height: Sloped")) pen.padMode = (pen.padMode + 1) % 3;
                         else if (ToolBack()) pen.padMode = (pen.padMode + 2) % 3;
-                        Tip("Level: every corner at the first corner's height. Sloped: a grade and a direction from the first corner. Offset: a height above (or below) the existing design under each corner.");
+                        Tip(l10n::PadHeightTip);
                         if (pen.padMode == 1) {
-                            DrawPadNumControl(pen, "Grade", "%", "gr", &pen.padGrade, 0.5, -100.0, 100.0, false,
-                                "Pad slope in percent (click to type, -/+ steps 0.5%, right-click resets to 0%).", full, &used);
-                            DrawPadNumControl(pen, "Slope Dir", "\xC2\xB0", "sd", &pen.padDir, 15.0, 0.0, 360.0, true,
-                                "Compass direction the pad rises towards (0\xC2\xB0 North, 90\xC2\xB0 East; click to type, -/+ steps 15\xC2\xB0, right-click resets).", full, &used);
+                            DrawPadNumControl(pen, l10n::PadGrade, "%", "gr", &pen.padGrade, 0.5, -100.0, 100.0, false,
+                                l10n::PadGradeTip, full, &used);
+                            DrawPadNumControl(pen, l10n::PadDirection, "\xC2\xB0", "sd", &pen.padDir, 15.0, 0.0, 360.0, true,
+                                l10n::PadDirectionTip, full, &used);
                         } else if (pen.padMode == 2) {
-                            DrawPadNumControl(pen, "Above", " m", "ab", &pen.padOffset, in.editStep, -100.0, 100.0, false,
-                                "Height above the design under each corner (negative: below; click to type, right-click resets).", full, &used);
+                            DrawPadNumControl(pen, l10n::PadAbove, " m", "ab", &pen.padOffset, in.editStep, -100.0, 100.0, false,
+                                l10n::PadAboveTip, full, &used);
                         }
                         if (!pen.freeform) DrawPadRotationControl(pen, full, &used);
                     }
-                    if (Tool("Undo point##pbk", false, full, &used)) pen.reqBack = true;
-                    Tip("Take the last point back (Backspace does the same).");
-                    if (Tool("Finish##pfn", false, full, &used)) pen.reqFinish = true;
-                    Tip("Plant what is drawn (double-click or Enter do the same). The whole road or pad is one undo step.");
-                    if (Tool("Cancel##pcn", false, full, &used)) { if (pen.draft.empty()) PenExit(st); else { pen.draft.clear(); pen.haveSeen = pen.atClick = false; pen.note.clear(); pen.locks = dtools::Locks(); pen.lockSel = -1; } }
-                    Tip("Cancel or Ctrl+D clears the draft. Use it again to exit. A right-click on the map clears and exits.");
+                    if (LocalTool("Undo point##pbk", l10n::DrawUndoPoint, false, full, &used)) pen.reqBack = true;
+                    Tip(l10n::DrawUndoPointTip);
+                    if (LocalTool("Finish##pfn", l10n::DrawFinish, false, full, &used)) pen.reqFinish = true;
+                    Tip(l10n::DrawFinishTip);
+                    if (LocalTool("Cancel##pcn", l10n::DrawCancel, false, full, &used)) { if (pen.draft.empty()) PenExit(st); else { pen.draft.clear(); pen.haveSeen = pen.atClick = false; pen.note.clear(); pen.locks = dtools::Locks(); pen.lockSel = -1; } }
+                    Tip(l10n::DrawCancelTip);
                 }
             ToolIndent() = 0;
         }
@@ -8064,12 +8114,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             ImVec2 labelTip{};
             ImVec4 preview{};
             std::vector<std::pair<std::string, ImU32>> readout;
+            ImFont* readoutFace = fMonoBold;
             if (AtDraftTip(pen)) {
                 labelTip = P(pen.draft.back().x, pen.draft.back().z);
                 const bool ready = road ? pen.target.extend || pen.draft.size() >= 2 : pen.draft.size() >= 3;
-                const char* hint = rect ? "Click the opposite corner." :
-                    ready ? "Click the next point or Finish." : "Click the next point.";
-                readout.push_back({hint, kInk});
+                const auto hint = l10n::Resolve(rect ? l10n::PadOppositeHint :
+                    ready ? l10n::DrawReadyHint : l10n::DrawNextHint, fMonoBold);
+                readoutFace = hint.font;
+                readout.push_back({hint.text, kInk});
             } else if (pen.cursor && pen.picked >= 0) {
                 const dtools::SnapCandidate& sc = pen.cands[size_t(pen.picked)];
                 const ImU32 mark = pen.ok ? kInk : bad;
@@ -8152,8 +8204,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
             if (splitDraft) draftLayers.SetCurrentChannel(dl, 1);
             {                                                  // drawing instructions and last refusal
-                Font f(fMonoBold, kSmall);
-                std::vector<std::pair<std::string, ImU32>> lines;
+                struct HintLine { std::string text; ImU32 ink; ImFont* face = paper::fMonoBold; };
+                std::vector<HintLine> lines;
+                auto instruction = [&](l10n::Message msg) {
+                    const auto label = l10n::Resolve(msg, fMonoBold);
+                    lines.push_back({label.text, kInk, label.font});
+                };
                 const std::string mode = road ? "NEW ROAD" : "NEW PAD";
                 std::string target;
                 if (in.independent) {
@@ -8163,10 +8219,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 } else target = pen.target.area < 0 ? "Game colour: none available" : "Game colour: " + SlotLabel(in, pen.target.area);
                 if (pen.target.extend) target += " (continuing)";
                 lines.push_back({mode + "  |  " + target, pen.target.area >= 0 ? kInk : bad});
-                lines.push_back({road ? "Click points. Double-click or Enter finishes. Tab cycles snaps. Alt disables snap."
-                                      : rect ? "Click two opposite corners."
-                                             : "Click the outline. Double-click or Enter finishes.", kInk});
-                lines.push_back({pen.draft.empty() ? "Ctrl+D or right-click exits." : "Ctrl+D clears the draft. Right-click clears and exits.", kInk});
+                instruction(road ? l10n::DrawRoadHint : rect ? l10n::PadRectHint : l10n::PadOutlineHint);
+                instruction(pen.draft.empty() ? l10n::DrawExitHint : l10n::DrawClearHint);
                 if (road && in.independent)
                     lines.push_back({"Junction: snap either end to a road, finish, then choose T fork or Via in Properties.", kInk});
                 if (automatic && (pen.finishRoad.relinked || pen.nextRoad.relinked))
@@ -8196,8 +8250,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 const float width = std::max(40 * k, std::min(700 * k, right - x - 4 * k));
                 for (const auto& line : lines) {
-                    for (const auto& part : wordwrap::BreakFit(line.first.c_str(), width, [](const std::string& t) { return ImGui::CalcTextSize(t.c_str()).x; })) {
-                        Tag(dl, ImVec2(x, y), line.second, part.c_str(), taken, true);
+                    Font f(line.face, kSmall);
+                    for (const auto& part : wordwrap::BreakFit(line.text, width, [](const std::string& t) { return ImGui::CalcTextSize(t.c_str()).x; })) {
+                        Tag(dl, ImVec2(x, y), line.ink, part.c_str(), taken, true);
                         const ImVec4 r = taken.back();
                         if (st.draftHintRect.z <= st.draftHintRect.x) st.draftHintRect = r;
                         else { st.draftHintRect.z = std::max(st.draftHintRect.z, r.z); st.draftHintRect.w = std::max(st.draftHintRect.w, r.w); }
@@ -8206,7 +8261,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
             }
             if (!readout.empty()) {
-                Font f(fMonoBold, kSmall);
+                Font f(readoutFace, kSmall);
                 const float inset = 6*k, gap = 3*k;
                 float room = b.x - a.x;
                 if (st.panelRect.z > st.panelRect.x && st.panelRect.w - st.panelRect.y > 0.5f * (b.y - a.y))
@@ -8320,6 +8375,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             ImGui::Dummy(ImVec2(size.x, std::floor(19 * k)));
 
             char line[400] = "";
+            l10n::Label draftHint{};
             if (in.typing) {
                 const std::string ht = HeightEntryTitle(in), hv = HeightEntryValue(in);
                 snprintf(line, sizeof line, "%s: %s  -  Numpad 0-9 . to type, Num+ negative, Num- delete, Enter set, Ctrl+D or Num* cancel", ht.c_str(), hv.c_str());
@@ -8328,7 +8384,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     st.ruler.to ? "Click to start another measurement" : st.ruler.from ? "Click the second location" : "Click the first location";
                 snprintf(line, sizeof line, "MEASURE   %s. Right-click or Ctrl+D to exit.", action);
             } else if (st.pen.kind) {
-                snprintf(line, sizeof line, "%s", DraftFooter(st.pen));
+                const auto msg = DraftFooter(st.pen);
+                draftHint = l10n::Resolve(msg, fLabel);
+                if (draftHint.text == msg.text[0]) draftHint = {};
+                snprintf(line, sizeof line, "%s", msg.text[0]);
             } else if (allShow) {
                 const Extent ex = SticksExtent(in.design);
                 if (!Inside(mouse, a, b)) snprintf(line, sizeof line, "MOVE ALL: let go out here to leave the design where it is");
@@ -8397,7 +8456,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                  : "VIEW: drag pans, wheel zooms, click selects, R-click empty map clears selection",
                          undoHint.c_str());
             }
-            ImGui::PushTextWrapPos(0); Dim(line); ImGui::PopTextWrapPos();
+            if (draftHint.text) {
+                Font f(draftHint.font, kSmall);
+                ImGui::PushStyleColor(ImGuiCol_Text, kMuted);
+                ImGui::TextUnformatted(WrappedText(draftHint.text, ImGui::GetContentRegionAvail().x).c_str());
+                ImGui::PopStyleColor();
+            } else {
+                ImGui::PushTextWrapPos(0); Dim(line); ImGui::PopTextWrapPos();
+            }
             // #39: Measure exact footer height (bottom toolbar + cursor row + wrapped hint) so next frame never clips it
             const float footEndY = ImGui::GetCursorScreenPos().y;
             st.lastFootH = std::max(0.0f, footEndY - footStartY + std::floor((st.full ? 12.0f : 6.0f) * k));

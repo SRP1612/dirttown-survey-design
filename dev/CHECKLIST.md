@@ -251,9 +251,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`display.language`](checklist/controls.toml) · [Map settings](../docs/GUIDE.md#map-settings) · [settings_spec_test](../mod/tests/settings_spec_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [test_guide_test](../mod/tests/test_guide_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp)
 
-- **Try** Select a corner of a sloped pad and stand away from it. Compare the slip and More point info in en and zh-CN via Settings > Units & HUD. In Edit > Draw > New pad hover both shapes. Begin a rectangle, right-click to cancel and walk across cut and fill. Restore en.
+- **Try** Select a corner of a sloped pad and stand away from it. Compare the slip and More point info in en and zh-CN via Settings > Units & HUD. In Edit > 绘制 > 新建场坪 hover both shapes and cycle Height. Begin a rectangle, right-click to cancel and walk across cut and fill. Restore en.
 - **Expect** ELEV follows the ground while DESIGN stays at the selected point height. Coordinates, bearing, units and IDs match. HERE keeps the correct direction, colour and depth. The shape toggle and cancel work without planting. Missing glyphs use English. Restoring en preserves the design.
-- **UI and guide capture** Record game language and capture the setting, paired slip readings, both shapes and their tooltip at normal and narrow widths. Check for clipping, missing glyphs, punctuation starting a line or a split press Enter instruction.
+- **UI and guide capture** Record game language and capture the setting, paired slip readings, drawing toolbar, draft footer and both shape tooltips at normal and narrow widths. Check for clipping, missing glyphs, punctuation starting a line and split angle or Enter instructions.
 - **Actions and defaults** `Setting`, `language = en`
 
 ### Survey slip
@@ -291,7 +291,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Choose Freeform and Sloped in New pad. Set +2% east, include a corner 10 m east of the first and finish with Enter.
 - **Expect** The east corner is 0.20 m higher. Undo and repeat with Offset over uneven ground. Each corner follows the underlying design plus the offset.
-- **UI and guide capture** Show slope, uphill direction, corner count and area beside the preview. Check the planted height in Properties.
+- **UI and guide capture** Show slope, uphill direction, corner count and area beside the preview. Check the planted height in Properties. In zh-CN check the signed offset and distinguish Undo point, Finish and Cancel. On a spare draft, Cancel clears first and exits on the next click.
 - **Actions and defaults** `PlantMany`
 
 ### Offset a road
@@ -309,7 +309,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** In Game stakes choose New pad > 2 corners > Level. Set Pad Rot to 90 degrees. Click one corner and then its opposite.
 - **Expect** The second click plants four corners at the first height. Undo removes all four. Switching to Freeform after one click clears the draft.
-- **UI and guide capture** Capture the rotated preview with dimensions, cut and fill estimates and active colour.
+- **UI and guide capture** Capture the rotated preview with dimensions, cut and fill estimates and active colour. Compare the 90° rotation control, first and opposite corner prompts and right-click reset in en and zh-CN.
 - **Actions and defaults** `PlantMany`
 
 ### Draw a road at a set grade
@@ -318,7 +318,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** In Game stakes choose Edit > Draw > New road. Use an empty colour, lock grade at -2% for a 20 m leg and add a level leg.
 - **Expect** The first leg drops 0.40 m and the second stays level. Undo removes both. Right-click cancels a new draft without planting.
-- **UI and guide capture** Compare the dashed leg and signed grade with both finished legs in Profile.
+- **UI and guide capture** Compare the dashed leg and signed grade with both finished legs in Profile. In zh-CN capture the New road tooltip and Finish action. Check the Undo hint against the current binding.
 - **Actions and defaults** `PlantMany`
 
 ### Choose a snap and lock dimensions
@@ -327,7 +327,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Near a leg midpoint, cycle competing drawing snaps with Tab. Try a 2 m grid, lock length and bearing, then release the locks and hold Alt for a free point.
 - **Expect** Each preview follows the active constraint. Alt bypasses snapping for that click. Backspace removes only the last draft point.
-- **UI and guide capture** Frame the snap name, pointer and locks together. Check that the label clears on free placement.
+- **UI and guide capture** Frame the snap name, pointer and locks together. Check that the label clears on free placement. Compare Snap and Grid in en and zh-CN on a road and a pad, including the same spacing in feet.
 
 ## Edit
 
