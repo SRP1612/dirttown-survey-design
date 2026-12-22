@@ -103,8 +103,11 @@ python -I $list --brief
   video timestamp. Keep a private index.html and sibling ../WIP.md with links,
   build, crop suggestions, alt text and missing views. Exclude personal data,
   debug overlays and contradictory labels from proposed guide frames.
-- Fill the private run sheet for observed cases only. Keep behavior and UI open
-  unless separately verified. Refresh `python -I dev/checklist.py --progress --edition $edition --build $build`.
+- Report observed cases and shot IDs to the coordinator. The coordinator or solo
+  operator follows **Run records and dashboard** in `dirt-town-playtest`, including
+  on a blocked stop. Fill the private sheet, keep unverified behavior and UI open,
+  refresh `python -I dev/checklist.py --progress --edition $edition --build $build`
+  and verify the local dashboard after the gallery and handoff are saved.
   Return the gallery, sheet, handoff, unresolved IDs and cleanup status. A candidate
   stays open until a requested [documentation update](../survey-design-documentation/SKILL.md)
   verifies the image in place. No publishing or code fixes.

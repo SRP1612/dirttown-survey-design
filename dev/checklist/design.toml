@@ -353,20 +353,31 @@ tests = ["mod/tests/playtest_integration.cpp"]
 [[case]]
 id = "road.coop"
 title = "Edit a hosted road after autosaves"
-example = "Host a disposable named save with an unlocked Blue Game stakes road and a guest. After an autosave, change Whole road width from 6 m to 4 m. After another autosave, Unlink one endpoint. Undo each edit. Have the guest try a width edit in S&D."
-expect = "The host sees 4 m and a narrower road. Unlink leaves the stake in place. Each Undo restores one change. No save warning persists after a completed autosave. The guest cannot edit the road through S&D."
-ui = "Capture the host width field and the same endpoint before and after Unlink. Take paired F8s immediately on any refusal and check the host's Game stake save check privately."
+example = "Host a disposable named save with an unlocked Blue Game stakes road and a guest. After an autosave, change Whole road width from 6 m to 4 m. After another autosave, Unlink one endpoint. Undo each edit. Allow Blue in Group Owners. With auto sync on and off, have the guest try a map width edit, select a stake on foot, scroll Road width and release over Place."
+expect = "The host sees 4 m and a narrower road. Unlink leaves the stake in place. Each Undo restores one change. No save warning persists after a completed autosave. Guests stay in View and cannot change width or place stakes through S&D. They can still select, measure, rename and lock colours locally. Neither player can start Tracking."
+ui = "Capture the host width and endpoint before and after Unlink. Show guest Edit, width and Tracking disabled, Import beside active Open snapshot, and both grey wheel pages with the host hint. Check the centre selects or cancels. Take paired F8s on any unexpected refusal and check the host's Game stake save check privately."
 guide = "The selected-stick card (top right)"
 events = ["WholeRoadWidth", "PathAutoSnap", "Undo"]
 settings = []
-tests = ["mod/tests/playtest_integration.cpp"]
+tests = ["mod/tests/mapview_test.cpp","mod/tests/fpselect_test.cpp","mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "design.auto"
+title = "Follow the Steam host automatically"
+example = "Use the same beta on two PCs with different local banks and surveys. Join a hosted Game stakes road. Change a bank from 12.5 to 24 degrees and change a colour rule while the survey is transferring. Reconnect in a new slot, pause and resume sync, then leave. Repeat with seven guests and a mixed crew."
+expect = "No files are exchanged by hand. The guest follows the new revision and live permissions, waits on differing stakes, and gets matching Original HOST codes after the survey arrives. Disconnect and manual mode restore local values. No guest setting or game stake is overwritten. Guests without S&D can still play."
+ui = "Show File > Auto sync, revision and MATCH, live Ctrl+G rules, local quantities during transfer and matching Original HOST codes afterward. Check the waiting and manual states. Hide identities."
+guide = "Automatic sync on Steam"
+events = ["DesignSync","GroupOwners"]
+settings = []
+tests = ["mod/tests/sync_log_test.cpp","mod/tests/sync_steam_test.cpp","mod/tests/sync_wire_test.cpp","mod/tests/mapview_test.cpp","mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "design.sync"
 title = "Send a Game stakes snapshot"
 example = "On an authorized two-PC Game stakes site, host exports via File > Export design and locates the .sdsync with Open share folder. Guest uses Open snapshot on a local copy. Change only the host bank from 12.5 to 24 degrees. Compare revisions before and after opening a fresh export. Change a stake height, then close the snapshot."
-expect = "The guest can still see MATCH on an older revision. Only opening the newer file updates the bank. Different stakes suspend the design view. Close snapshot restores local inputs. No setting writes or automatic transfers."
-ui = "Capture both File menus, Design view MATCH with both revisions, the two bank values, mismatch warning and Close snapshot. Exclude picker paths."
+expect = "Manual export and open pause Auto sync. The guest can still see MATCH on an older revision. Only opening the newer file updates the bank in manual mode. Different stakes suspend the view. Close snapshot restores local inputs. No setting writes."
+ui = "Capture both File menus, How to share and the Export tooltip distinguishing .dtdesign from .sdsync. Show Design view MATCH with both revisions, both bank values, mismatch warning and Close snapshot. Exclude picker paths."
 guide = "Send or open a multiplayer snapshot"
 events = ["DesignSync"]
 settings = []

@@ -17,6 +17,7 @@
 #include "volumes.h"
 #include "proj.h"
 #include "mapview.h"
+#include "minimap_draw.h"
 #include "binding_capture.h"
 #include "controller_input.h"
 #include "readout.h"
@@ -131,7 +132,12 @@ static std::string KeyOr(const char* setting, const char* fallback) {
 
 // ------------------------------------------------------------------ state shared by tick (writes) and frame (reads)
 static SRWLOCK g_lk = SRWLOCK_INIT;
+enum class SlipMode { Full, Lite, Minimap };
 struct Hud {
+    SlipMode mode = SlipMode::Full;
+#ifdef SURVEY_DEPTH_PROBE
+    bool depthTest = false;
+#endif
     bool on = true, have = false, ground = false, headingOk = false, headingTravel = false;
     double x = 0, y = 0, z = 0;           // the player (or seated machine)
     float elev = 0, heading = 0;
@@ -757,6 +763,7 @@ static bool OriginalGround(uintptr_t site, float x, float z, float* y);
 static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* out);
 static void WriteAsync(Grid g);
 static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
+static bool g_minimapLines = true;
 static bool g_fromSticks = false, g_live = false; static uint64_t g_liveSig = 0;
 static ULONGLONG g_stickSearchAt = 0;                      // last completed search
 static uintptr_t g_stickSearchNext = 0, g_stickSearchBase = 0;
@@ -1955,11 +1962,12 @@ static bool PokeStick(stake::Stick* s, const stake::Stick& v) {   // place and h
 }
 // move a stick (area, index in the game's order) to x, z and, when height is finite, that height; one undo step
 // multiplayer: only the host's game owns the sticks (a guest's edits would go nowhere or desync); 0 = host / alone
-static bool Guest() {
-    if (coop::viewing) return true;
-    int p = 0;
-    return ml->version >= 5 && ml->Session && ml->Session(&p) && p != 0;
+static ToolAccess CurrentToolAccess() {
+    int player = -1; // An online session may not have assigned a number yet.
+    const bool online = ml->version >= 5 && ml->Session && ml->Session(&player);
+    return {online, player, coop::viewing};
 }
+static bool Guest() { return !CurrentToolAccess().EditGameStakes(); }
 static bool g_importBusy = false;                         // a shared design being planted: no other edits till it ends
 static bool g_clearBusy = false;                          // CLEAR ALL pulling sticks over frames: likewise
 static bool CanEdit() {
@@ -3760,7 +3768,9 @@ static const char* RoadBakeWarning() {
 static std::string ImportDir() { return OutputRoot() + "\\import"; }   // designs other players sent: Ctrl+Insert reads them
 static std::string ShareDir() { return OutputRoot() + "\\share"; }     // your designs, to send: Ctrl+E writes them
 static std::string CadDir() { return OutputRoot() + "\\civil3d"; }     // Ctrl+E's LandXML / csv / original-ground files
+#include "sync_session.h"
 #include "design_sync_runtime.h"
+#include "sync_control.h"
 // Up to 0.5.0 the files went to Documents\Dirt Town Surveys (inside OneDrive on many PCs). Once, when the output
 // folder is the default one: copy what is there into OutputRoot (site_data\, share\, import\), never overwriting,
 // and leave the old folder as it was. site_data\moved_from_documents.txt marks it done.
@@ -5675,7 +5685,7 @@ static void ResetDesign() {
     g_dividedParts.clear();
     g_roadBakes = {};
     g_bakeWarning.clear();
-    coop::Stop();
+    coop::ResetSession();
     contour::StopProbe();
     vehicle_wizard::ui={};
     inspector::panel={};
@@ -5787,6 +5797,18 @@ static void ClearPointSelection() {
 static void HandleClearSelectionKey(bool shift, bool editingBlocked) {
     // Drain blocked presses as well. Num- deletes a digit while typing.
     if (ShortcutPressed("clear selection", false, shift) && !editingBlocked) ClearPointSelection();
+}
+
+// Both edges can arrive for Ctrl+Shift+End on a host that allows extra Shift.
+static void HandleSlipKeys(bool shift, bool textInput, bool& on, SlipMode& mode) {
+    const bool cycle = ShortcutPressed("cycle slip", false, shift);
+    const bool card = ShortcutPressed("show keys", false, shift);
+    if (textInput) return;
+    if (cycle) {
+        mode = mode == SlipMode::Full ? SlipMode::Lite :
+               mode == SlipMode::Lite ? SlipMode::Minimap : SlipMode::Full;
+        on = true;
+    } else if (card) g_keysCard = !g_keysCard;
 }
 
 static void HandleVolumesKey(bool shift, bool typingNow, bool hasDesign) {
@@ -6069,6 +6091,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             }
             if (g_stake >= g_design.Stakes()) g_stake = kNoStake;   // stale: none (none stays none)
         }
+        g_minimapLines = settings_spec::ValidateSetting("minimap lines", SettingStr("minimap lines")).normalizedValue != "off";
         std::string c = SettingStr("hud corner");
         for (auto& ch : c) ch = (char)tolower((unsigned char)ch);
         g_corner = c.find("bottom") != std::string::npos ? (c.find("right") != std::string::npos ? 3 : 2)
@@ -6087,6 +6110,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             evidence::Event("save", evidence::Object{}.Add("site", lastSite).Add("save", lastSave));
         }
     }
+    if (sync) coop::PollNetwork(now);
     if (g_fromSticks && !g_trial && !g_independent) {                           // live sticks: what you see, as you change it
         bool was = g_live;
         const auto picked = independent::At(g_design, g_stake);
@@ -6143,6 +6167,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
 
     float hd = 0; bool hok = DtHeading(site, &hd), travel = false;
     static float lastTravel = 0; static bool lastTravelOk = false;
+    if (!g_anchor) lastTravelOk = false; // never point along the previous site's last movement
     if (have) {
         if (!g_anchor) { g_anchorX = p[0]; g_anchorZ = p[2]; g_anchor = true; }
         double dx = p[0] - g_anchorX, dz = p[2] - g_anchorZ;
@@ -6153,7 +6178,10 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
     }
     if (!hok && lastTravelOk) { hd = lastTravel; hok = true; travel = true; }
 
-    AcquireSRWLockShared(&g_lk); bool on = g_hud.on; ReleaseSRWLockShared(&g_lk);
+    AcquireSRWLockShared(&g_lk);
+    bool on = g_hud.on;
+    SlipMode mode = g_hud.mode;
+    ReleaseSRWLockShared(&g_lk);
     if (ShortcutPressed("show hud")) on = !on;
     {
         const bool up = ShortcutPressed("radius up"), down = ShortcutPressed("radius down");
@@ -6301,7 +6329,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
     }
     HandleClearSelectionKey(shift, editingBlocked);
 
-    if (ShortcutPressed("show keys") && !textInput) g_keysCard = !g_keysCard;
+    HandleSlipKeys(shift, textInput, on, mode);
     // also with no sticks: undo puts back a Clear All or the last stick deleted
     EditKeys(have, p, 0, shift, editingBlocked);   // always drain presses, including while the game owns the tool
     if (ShortcutPressed("export design", false, shift) && !editingBlocked) ExportDesign();
@@ -6314,6 +6342,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
     StepVolumes(site);
 
     struct ExLock { ExLock() { AcquireSRWLockExclusive(&g_lk); } ~ExLock() { ReleaseSRWLockExclusive(&g_lk); } } lock;   // released on any unwind (/EHa)
+    g_hud.mode = mode;
     g_hud.on = on; g_hud.have = have; g_hud.ground = ground;
     snprintf(g_hud.bakeWarning, sizeof g_hud.bakeWarning, "%s", bakeWarning);
     if (have) { g_hud.x = p[0]; g_hud.y = p[1]; g_hud.z = p[2]; }
@@ -6435,9 +6464,9 @@ static void SlipNote(const char* text) {
 }
 // ------------------------------------------------------------------ frame: the slip
 static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col = paper::kInk,
-                ImFont* labelFace = paper::fBold, ImFont* valueFace = paper::fMonoBold) {
+                ImFont* labelFace = paper::fBold, ImFont* valueFace = paper::fMonoBold, float rowHeight = 22) {
     using namespace paper;
-    ImVec2 p = ImGui::GetCursorScreenPos(); float full = ImGui::GetContentRegionAvail().x, rh = std::floor(22 * S());
+    ImVec2 p = ImGui::GetCursorScreenPos(); float full = ImGui::GetContentRegionAvail().x, rh = std::floor(rowHeight * S());
     ImVec2 ls, vs;
     { Font f(labelFace, kCaps); ls = ImGui::CalcTextSize(label); dl->AddText(ImVec2(p.x, p.y + std::floor((rh - ls.y) * 0.5f)), kMuted, label); }
     Font fv(valueFace, kMono * 1.1f); vs = ImGui::CalcTextSize(value);
@@ -7190,6 +7219,7 @@ static void KeysCard(float x, float y) {
         RadialMouse mousePreset = RadialMouse::Any;
     } rows[] = {
         {"PANELS & VIEW", "show hud", "survey slip"}, {"", "show map", "map window"}, {"", "show keys", "this card"},
+        {"", "cycle slip", "cycle slip view"},
         {"", "show in world", "world overlay"}, {"", "show in world", "overlay depth", true},
         {"", "world detail", "world detail"}, {"", "volumes", "cut / fill"}, {"", "volumes", "cut / fill detail", true},
         {"", "area survey", "capture original ground"},
@@ -7220,7 +7250,7 @@ static void KeysCard(float x, float y) {
     // all shortcuts visible on this non-scrolling card.
     const auto spacing = ImGui::GetStyle().ItemSpacing;
     const bool tight = width < kKeysCardW * k || ImGui::GetIO().DisplaySize.y - y < 660 * k;
-    if (tight) ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(spacing.x, std::min(spacing.y, k)));
+    if (tight) ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(spacing.x, width < kKeysCardW * k ? 0.f : std::min(spacing.y, k)));
     if (mapview::BeginKeysCard(ImVec2(x, y), width)) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
@@ -7255,12 +7285,15 @@ static void KeysCard(float x, float y) {
                 const char* sourceAction = mapview::KeySpecAction(*spec,keyInput);
                 if (strcmp(sourceAction,spec->what)) action = sourceAction;
             }
-            Row(dl, action, binding.c_str(), bound ? kInk : kMuted);
+            Row(dl, action, binding.c_str(), bound ? kInk : kMuted, fBold, fMonoBold, tight ? 20.f : 22.f);
         }
         ImGui::Columns(1);
         Rule();
         if (g_independent) SlipNote("S&D points selected. Game stake tools are hidden.");
-        SlipNote("Map clicks select or place. Right-click cancels a tool, opens a menu or clears selection on empty ground. Middle-drag pans, and middle-click finishes drawing. Switch sources on the map or slip. Hold a select key for the radial menu. Numpad shortcuts need Num Lock. Change shortcuts in Map > Keys F1 > Change keys.");
+        if (width < kKeysCardW * k)
+            SlipNote("Click to select or place. Right-click for menus or cancel. Middle-drag to pan. Middle-click to finish. Hold select for radial. Enable Num Lock. Map > Keys F1 > Change keys.");
+        else
+            SlipNote("Map clicks select or place. Right-click cancels a tool, opens a menu or clears selection on empty ground. Middle-drag pans, and middle-click finishes drawing. Switch sources on the map or slip. Hold a select key for the radial menu. Numpad shortcuts need Num Lock. Change shortcuts in Map > Keys F1 > Change keys.");
     }
     ImGui::End();
     ImGui::PopStyleVar(tight ? 2 : 1);
@@ -8025,6 +8058,7 @@ static settings_spec::Values SettingsSnapshot() {
     v.volumeUnits = g_volumeUnits;
     v.language = l10n::codes[l10n::language];
     v.hudCorner = settings_spec::kHudCorners[g_corner];
+    v.minimapLines = g_minimapLines;
     v.editStep = std::clamp(std::round(SettingNum("edit step", .1) / .02) * .02, .02, 5.0);
     v.undoSteps = int(g_undo.Cap()); v.roadHalfWidth = g_roadHalf; v.roadWidthM = g_roadWidth;
     v.roadCurves = g_curves; v.curveRadius = g_curveR; v.curveStickSpacing = g_curveSpacing;
@@ -8052,6 +8086,10 @@ static std::string BindingError(const std::string& name, const std::string& valu
             if (spec->mousePreset != mapview::KeyMousePreset::Any && other.mousePreset != mapview::KeyMousePreset::Any &&
                 spec->mousePreset != other.mousePreset) continue;
             for (const auto& assigned : keybind::Alternatives(SettingStr(other.setting))) {
+                // HandleSlipKeys explicitly separates these two Shift variants.
+                if (choice.shift != assigned.shift &&
+                    ((name == "show keys" && !strcmp(other.setting, "cycle slip")) ||
+                     (name == "cycle slip" && !strcmp(other.setting, "show keys")))) continue;
                 if (keybind::Overlap(choice, assigned))
                     return std::string("Already used by ") + other.setting + ". Change or clear that shortcut first.";
             }
@@ -8150,12 +8188,20 @@ static void ApplySetting(const std::string& name, const std::string& value) {
 static void MapEdit(const mapview::MapEvent& e, bool have = false, const double* pos = nullptr) {
     // Guard both point sources here, including requests from open panels after a mode change.
     // A native road bake only previews in this path. Planting has its own confirmation.
-    if (MapInView() && !mapview::AllowedInView(e.kind) &&
-        !(e.kind == mapview::MapEvent::BakeBank && !g_independent && e.nativeBake)) return;
+    if (MapInView() && !mapview::AllowedInView(e.kind)) {
+        // Guests stay in View. Their colour names and locks are session-local.
+        const bool localColour = !g_independent && (e.kind == mapview::MapEvent::LockColour ||
+            e.kind == mapview::MapEvent::NameColour) && CurrentToolAccess().LocalColours();
+        if (!localColour && !(e.kind == mapview::MapEvent::BakeBank && !g_independent && e.nativeBake)) return;
+    }
     if (e.kind == mapview::MapEvent::DesignSync) {
-        if (e.name == "stop") coop::Stop();
+        if (e.name == "auto" || e.name == "manual") coop::SetAutomatic(e.name=="auto");
+        else if (e.name == "stop") coop::Stop();
         else if (e.name == "folder") OpenFolder(ShareDir());
-        else coop::Start(e.name);
+        else if (e.name=="open" || e.name=="export" || e.name=="survey") {
+            coop::SetAutomatic(false);
+            coop::Start(e.name);
+        }
         return;
     }
     DebugAction("debug_request", e);
@@ -8739,7 +8785,9 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         mapview::MapInput in;
         in.settings = SettingsSnapshot();
         in.keyMouse = RadialPreset();
-        in.canSwitchSource = SoloSession();
+        const auto access = CurrentToolAccess();
+        in.isMultiplayer = access.multiplayer;
+        in.canSwitchSource = ml->version >= 5 && ml->Session && !access.multiplayer;
         in.fromSticks = g_fromSticks;
         char draft[64];
         if (g_independent && g_projectPath.empty())
@@ -8954,15 +9002,16 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.hudOn = h.on;
         in.volumesOn = g_volOn;
         in.areaSurveyOn = g_egOn;
-        in.isMultiplayer = ml->version >= 5 && ml->Session && !in.canSwitchSource;
+        in.followingHost = access.followingHost;
         if (in.isMultiplayer && !in.independent) {
-            in.syncPlayer = coop::Player();
+            in.syncPlayer = access.player;
+            in.autoSync = coop::enabled;
+            in.networkStatus = coop::NetworkStatus();
             in.syncBusy = coop::state.requested || bool(coop::state.pending);
             in.syncSurvey = coop::LocalSurvey();
             in.syncExported = coop::state.player==0 && !coop::state.path.empty();
             in.syncStatus = coop::Status();
             in.syncChecks = coop::Panel();
-            in.followingHost = coop::viewing;
             in.syncQuantities = coop::QuantityStatus();
         }
         if (!g_mapWinLoaded) LoadMapWindow();
@@ -9105,10 +9154,10 @@ static void CapturePlaytest() {
         .Add("road curves", g_curves).Add("curve radius", g_curveR).Add("curve stick spacing", g_curveSpacing)
         .Add("cut slope", g_cutSlope).Add("fill slope", g_fillSlope).Add("slope reach m", g_slopeReach)
         .Add("origin easting", g_e0).Add("origin northing", g_n0).Add("survey spacing", g_spacing);
-    for (const char* key : {"hud corner", "stakeout from", "design vehicle", "vehicle wheelbase m", "vehicle length m",
+    for (const char* key : {"hud corner", "minimap lines", "stakeout from", "design vehicle", "vehicle wheelbase m", "vehicle length m",
          "vehicle width m", "vehicle steer deg", "grade ok percent", "grade max percent", "readout units", "volume units",
          "undo steps", "edit step", "playtest mode", "radial mouse"}) settings.Add(key, SettingStr(key));
-    for (const char* key : {"show hud", "show map", "show keys", "area survey", "radius up", "radius down",
+    for (const char* key : {"show hud", "show map", "show keys", "cycle slip", "area survey", "radius up", "radius down",
          "next stake", "previous stake", "next colour", "nearest stake", "clear selection", "show in world",
          "radial key", "select target", "clear target", "select target alternate", "clear target alternate",
          "raise stake", "lower stake", "level colour", "grade road", "move stake here", "snap to curve",
@@ -9527,6 +9576,8 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     auto& plan = g_fpPlan;
     const bool wasPreviewed = g_fpPreviewed;
     g_fpPreviewed = false;
+    const bool canEdit = !(held || g_fpOpen || g_fpHold.down) || CurrentToolAccess().EditPoints(g_independent);
+    if (g_fpPickColour && !canEdit) { ResetRadial(); return; }
     if (g_fpPickColour) {
         const bool pick = !g_fpWaitingForCentre && ImGui::IsMouseClicked(0);
         const bool cancel = !enabled || g_fpClearLatch || ImGui::IsMouseClicked(1);
@@ -9542,7 +9593,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
         }
     } else {
         const auto gesture = g_fpHold.Update(held, GetTickCount64()/1000.0, 0.30, enabled && !g_fpClearLatch,
-            sector, g_fpOpen ? io.MouseWheel : 0.0);
+            sector, g_fpOpen ? io.MouseWheel : 0.0, canEdit);
         if (gesture == fpselect::Gesture::Tap && tapSelect) choose();
         if (gesture == fpselect::Gesture::Open) {
             if (g_fpTarget.area < 0 && selected.Ok()) g_fpTarget = {selected.area, selected.id};
@@ -9623,15 +9674,20 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     const auto index = independent::Index(g_design,{g_fpTarget.area,g_fpTarget.id});
     size_t fi = 0, pi = 0;
     const bool target = g_fpTarget.area >= 0 && g_design.At(index,&fi,&pi);
-    const bool bendTarget=target && RadialBendTarget(fi,pi);
+    const bool editable = g_fpHold.editsAllowed;
+    const bool bendTarget=editable && target && RadialBendTarget(fi,pi);
     const bool roadPage = g_fpHold.page == fpselect::roadPage;
     for (int i=0; i<fpselect::sectorCount; ++i) {
-        if (roadPage) wheel.Wedge(i,radial::roadLabels[i],i==sector && i<fpselect::roadTools,target && i<fpselect::roadTools);
+        if (roadPage) wheel.Wedge(i,radial::roadLabels[i],i==sector && i<fpselect::roadTools,editable && target && i<fpselect::roadTools);
         else wheel.Wedge(i,radial::labels[i],i==sector,
-            (i==1 || i==2) ? bendTarget : target || i==fpselect::placeSector);
+            editable && ((i==1 || i==2) ? bendTarget : target || i==fpselect::placeSector));
     }
     const bool select = !g_fpHold.leftCentre && target && !g_fpHold.scrolled;
     wheel.Hub(select ? "Select" : "Cancel", sector < 0 || sector == fpselect::selectSector);
+    if (!editable) {
+        wheel.Hint(canEdit ? "Release and reopen to edit." : ToolAccess::hostHint);
+        return;
+    }
     if (roadPage) {                                         // #56: the road tools page
         if (!target) { wheel.Hint("Road tools 2/2   Aim at a point   Scroll in the centre for the main page"); return; }
         if (sector < 0 || sector == fpselect::selectSector || sector >= fpselect::roadTools) {
@@ -10041,6 +10097,8 @@ static void LogCoopStakes(std::string& log) {
     SupportLog(log,"Game stake save check: last=%s save_solo=%d named=%d", g_lastNativeSlotCheck,
                int(g_saveSolo), int(!g_atSave.empty()));
     SupportLog(log,"Design sync: %s overlay=%d", coop::Active() ? coop::Status(false).c_str() : "off", int(coop::viewing));
+    SupportLog(log,"Auto sync: %s peers=%zu connected=%d live_rules=%d", coop::NetworkStatus().c_str(),
+               coop::link.peers.size(),int(coop::Network().connected),int(mpown::HasLiveRules()));
     Area areas[8]{};
     if (!g_live || !g_areas || !AreasAt(g_areas, areas, true)) {
         SupportLog(log,"Game stakes: unavailable");
@@ -10123,6 +10181,8 @@ static void FinishDump() {
     dump_log::Submit(W(g_dump.completed),std::move(excerpt),std::move(machine));
     g_dump.completed.clear();
 }
+static void DrawSurveySlip(uintptr_t site, const Hud& h);
+
 static void OnFrameBody(uintptr_t site, double* drawStart) {
     MLImGui g;
     const bool gui = BindImGui(&g);                              // before Update: it reads ImGui too
@@ -10248,6 +10308,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     if (drawOverlay && h.stakeSel && g_live && g_areas && depthprobe::ready)
         probe = depthprobe::Select(g_design, h.stakeIdx, g_areas - dtg::g_areasOff, g_worldHide.Native());
     depthprobe::Publish(probe);
+    h.depthTest = probe.state != 0;
     if (probe.state) drawOverlay = false; // isolate the segment, with no ImGui copy over the vehicle
 #endif
     if (h.typing) h.on = true;                                   // the entry shows on the slip
@@ -10285,7 +10346,50 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         const float top2 = KeysCardTop(ml->NoticeBottom());
         KeysCard((h.corner & 1) ? io2.DisplaySize.x - (18 + 270 + 12 + kKeysCardW) * k2 : (18 + 270 + 12) * k2, top2);
     }
-    if (!h.on) return;
+    if (h.on) DrawSurveySlip(site, h);
+}
+
+static void DrawSlipGrade(ImDrawList* dl, const Hud& h) {
+    using namespace paper;
+    char v[64];
+    const auto here = l10n::Resolve(l10n::SlipHere, fBold);
+    auto hereRow = [&](l10n::Message msg, ImU32 colour, double depth = 0) {
+        auto value = l10n::Resolve(msg, fMonoBold);
+        if (depth > 0) snprintf(v, sizeof v, "%s %.2f", value.text, readout::Length(depth));
+        Row(dl, here.text, depth > 0 ? v : value.text, colour, here.font, value.font);
+    };
+    if (h.here && h.ground) {
+        // ground above the design: cut. The game's own design height when it is known (what its grid shows)
+        double d = h.elev - (h.gameH ? h.gameHv : h.hereDesign);
+        if (std::fabs(d) < 0.03) hereRow(l10n::SlipOnGrade, IM_COL32(40, 120, 50, 255));
+        else hereRow(d > 0 ? l10n::SlipCut : l10n::SlipFill, d > 0 ? kRed : IM_COL32(40, 80, 160, 255), std::fabs(d));
+    } else if (h.hereTrimmed) hereRow(l10n::SlipTrimmed, kRed);
+    else hereRow(l10n::SlipOutside, kInk);
+}
+
+static void DrawSlipReadings(ImDrawList* dl, const Hud& h, bool full) {
+    char v[64];
+    if (h.have) {
+        if (full) {
+            snprintf(v, sizeof v, "%.3f", readout::Length(h.x + h.e0)); Row(dl, "E", v);
+            snprintf(v, sizeof v, "%.3f", readout::Length(-h.z + h.n0)); Row(dl, "N", v);
+        }
+        if (h.ground) snprintf(v, sizeof v, "%.3f", readout::Length(h.elev)); else snprintf(v, sizeof v, "--");
+        Row(dl, "ELEV", v);
+    } else Row(dl, "POSITION", "--");
+    if (h.headingOk) snprintf(v, sizeof v, "%03.0f\xC2\xB0 %s%s", std::fmod(h.heading + 360.0f, 360.0f), Point(h.heading), h.headingTravel ? " ~" : "");
+    else snprintf(v, sizeof v, "move to read");
+    Row(dl, "HEADING", v);
+}
+
+static SlipMode VisibleSlipMode(const Hud& h) {
+    // Keep the height editor and live machine guidance available without changing the preferred view.
+    return h.typing || g_follow ? SlipMode::Full : h.mode;
+}
+
+static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float maxHeight);
+
+static void DrawSurveySlip(uintptr_t site, const Hud& h) {
     using namespace paper;
     const float k = S();
     ImGuiIO& io = ImGui::GetIO();
@@ -10294,20 +10398,52 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     ImGui::SetNextWindowPos(ImVec2(right ? io.DisplaySize.x - 18 * k : 18 * k, bottom ? io.DisplaySize.y - 18 * k : top),
                             ImGuiCond_Always, ImVec2(right ? 1.0f : 0.0f, bottom ? 1.0f : 0.0f));
     ImGui::SetNextWindowSize(ImVec2(270 * k, 0));
+    const float maxHeight = std::max(150 * k, io.DisplaySize.y - top - 18 * k);
+    ImGui::SetNextWindowSizeConstraints({270 * k, 0}, {270 * k, maxHeight});
     ImGui::SetNextWindowBgAlpha(0);
     CURSORINFO ci{}; ci.cbSize = sizeof ci;
     const bool cursorFree = g_mapOpen || (GetCursorInfo(&ci) && (ci.flags & CURSOR_SHOWING) != 0);
     ImGuiWindowFlags fl = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoNav |
                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus;
     if (!cursorFree) fl |= ImGuiWindowFlags_NoInputs;
-    static bool s_slipExtra = false;
+    else fl &= ~ImGuiWindowFlags_NoScrollbar;
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 2 * k));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14 * k, 10 * k));
     if (ImGui::Begin("##survey_design_hud", nullptr, fl)) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
         dl->PushClipRectFullScreen(); Paper(dl, wp, ImVec2(wp.x + ws.x, wp.y + ws.y)); dl->PopClipRect();
-        { Font f(fBlack, kSection); ImGui::TextUnformatted(readout::standard ? "SURVEY (ft)" : "SURVEY (m)"); }
-        Rule();
+        DrawSlipContents(site, h, dl, maxHeight);
+    }
+    ImGui::End();
+    ImGui::PopStyleVar(2);
+}
+
+static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float maxHeight) {
+    using namespace paper;
+    static bool s_slipExtra = false;
+    const float k = S();
+    const SlipMode mode = VisibleSlipMode(h);
+    if (mode != SlipMode::Minimap) {
+        Font title(fBlack, kSection);
+        ImGui::TextUnformatted(readout::standard ? "SURVEY (ft)" : "SURVEY (m)");
+        ImGui::SameLine();
+        Font label(fBold, kCaps);
+        const char* view = mode == SlipMode::Lite ? "LITE" : "FULL";
+        ImGui::SetCursorPosX(ImGui::GetWindowContentRegionMax().x - ImGui::CalcTextSize(view).x);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "%s", view);
+    }
+    if (h.bakeWarning[0]) SlipNote(h.bakeWarning);
+    if (h.msg[0] && GetTickCount64() < h.msgUntil) SlipNote(h.msg);
+    const float height = mode == SlipMode::Minimap ? 218.f : mode == SlipMode::Lite ? 144.f :
+                         maxHeight < 720 * k ? 92.f : 124.f;
+    minimap::Draw(dl, height, {h.have, h.x, h.z, h.headingOk, h.heading}, readout::standard,
+                  g_minimapLines ? &g_design : nullptr, g_align, g_map.mapHide, g_map.curves);
+    if (mode == SlipMode::Lite) {
+        DrawSlipReadings(dl, h, false);
+        if (h.design) DrawSlipGrade(dl, h);
+    }
+    if (mode == SlipMode::Full) {
         { static bool mapDiscovered = false;
           if (g_mapOpen) mapDiscovered = true;
           if (!mapDiscovered) {
@@ -10322,15 +10458,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
           }
         }
         char v[64];
-        if (h.have) {
-            snprintf(v, sizeof v, "%.3f", readout::Length(h.x + h.e0)); Row(dl, "E", v);
-            snprintf(v, sizeof v, "%.3f", readout::Length(-h.z + h.n0)); Row(dl, "N", v);
-            if (h.ground) snprintf(v, sizeof v, "%.3f", readout::Length(h.elev)); else snprintf(v, sizeof v, "--");
-            Row(dl, "ELEV", v);
-        } else Row(dl, "POSITION", "--");
-        if (h.headingOk) snprintf(v, sizeof v, "%03.0f\xC2\xB0 %s%s", std::fmod(h.heading + 360.0f, 360.0f), Point(h.heading), h.headingTravel ? " ~" : "");
-        else snprintf(v, sizeof v, "move to read");
-        Row(dl, "HEADING", v);
+        DrawSlipReadings(dl, h, true);
         Compass(dl, h.heading, h.headingOk);
         Rule();
         const auto pointsKey = KeyOr("independent design", "unbound");
@@ -10471,19 +10599,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 ToStake(dl, h);
                 snprintf(v, sizeof v, "%.3f", readout::Length(h.sy)); Row(dl, "DESIGN", v);
             }
-            const auto here = l10n::Resolve(l10n::SlipHere, fBold);
-            auto hereRow = [&](l10n::Message msg, ImU32 colour, double depth = 0) {
-                auto value = l10n::Resolve(msg, fMonoBold);
-                if (depth > 0) snprintf(v, sizeof v, "%s %.2f", value.text, readout::Length(depth));
-                Row(dl, here.text, depth > 0 ? v : value.text, colour, here.font, value.font);
-            };
-            if (h.here && h.ground) {
-                // ground above the design: cut. The game's own design height when it is known (what its grid shows)
-                double d = h.elev - (h.gameH ? h.gameHv : h.hereDesign);
-                if (std::fabs(d) < 0.03) hereRow(l10n::SlipOnGrade, IM_COL32(40, 120, 50, 255));
-                else hereRow(d > 0 ? l10n::SlipCut : l10n::SlipFill, d > 0 ? kRed : IM_COL32(40, 80, 160, 255), std::fabs(d));
-            } else if (h.hereTrimmed) hereRow(l10n::SlipTrimmed, kRed);
-            else hereRow(l10n::SlipOutside, kInk);
+            DrawSlipGrade(dl, h);
             if (h.bankHere) {                                    // the design cross-slope where you stand on a banked road
                 if (h.bankQ < 0.05) snprintf(v, sizeof v, "level");
                 else snprintf(v, sizeof v, "%.1f\xC2\xB0 up %s", bank::PctToDeg(h.bankQ), Point(float(h.bankUp)));
@@ -10528,15 +10644,11 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         }
         DrawSlipVolumes(dl, h);
 #ifdef SURVEY_DEPTH_PROBE
-        if (probe.state) { Rule(); Row(dl, "WORLD", "depth test"); }
+        if (h.depthTest) { Rule(); Row(dl, "WORLD", "depth test"); }
 #endif
-        if (h.bakeWarning[0]) { Rule(); SlipNote(h.bakeWarning); }
-        if (h.msg[0] && GetTickCount64() < h.msgUntil) { Rule(); SlipNote(h.msg); }
         Rule();
         SlipNote(settings_spec::MouseHintText().c_str());
     }
-    ImGui::End();
-    ImGui::PopStyleVar();
 }
 
 #ifdef SURVEY_STANDALONE

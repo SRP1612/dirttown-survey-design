@@ -72,6 +72,7 @@ S&D reads Windows DirectInput buttons and the four main directions of a D-pad or
 | Key | Setting | What it does |
 |---|---|---|
 | **Ctrl+Home** | `show hud` | Show / hide the survey slip |
+| **Ctrl+Shift+End** | `cycle slip` | Cycle [survey slip views](#survey-slip) (development builds only) |
 | **Ctrl+End** | `show keys` | Show / hide the key card |
 | **Ctrl+F3** | `show in world` | Show or hide the world overlay. Add Shift (**Ctrl+Shift+F3**) to toggle see-through lines. |
 | **Ctrl+F2** | `world detail` | Cycle through focus, everything, points only (stakes only for game stakes) and lines only |
@@ -167,7 +168,7 @@ Press **Num5** and look for **SET HEIGHT** on the slip. Dirt Town rounds wooden 
 | **Ctrl+E** | `export design` | Export to `share\` and `civil3d\` |
 | **Ctrl+Insert** | `import design` | Preview the newest compatible file. Press again within 10 seconds to append project elements or plant game stakes. |
 | **Ctrl+G** | `group owners` | Open / close the Group Owners panel |
-| Map > File | — | [Send or open a multiplayer snapshot](#send-or-open-a-multiplayer-snapshot) of Game stakes. |
+| Map > File | — | [Automatic sync](#automatic-sync-on-steam) in the beta, or [send or open a multiplayer snapshot](#send-or-open-a-multiplayer-snapshot) of Game stakes. |
 
 ## Menus
 
@@ -300,6 +301,8 @@ Choose **Survey** on the map toolbar. If the panels are hidden, leave **Focus** 
 
 Hold **R** or the mouse button below to open the wheel. Check the point ID before you act.
 
+**Multiplayer guests (development builds only).** Both wheel pages show grey editing tools. Tap **R** or release in the centre to select a stake. Scroll in the centre to switch pages. If you gain editing access while the wheel is open, release and reopen it before editing.
+
 | Preset | Open radial | Deselect |
 |---|---|---|
 | `3 button` | Hold Mouse3 (middle button) | Ctrl+Mouse3 |
@@ -333,6 +336,18 @@ When you place a single S&D road point on foot or with **Place point** on the ma
 ### Survey slip
 
 **Ctrl+Home** shows or hides the **SURVEY** slip. It works on foot and in machines. Set `hud corner` to move it.
+
+**Minimap (development builds only).** Press **Ctrl+Shift+End** to cycle through these views. If the slip is hidden, the shortcut shows the next view. **Ctrl+End** still opens the key card.
+
+- **Full** is the default when you launch Dirt Town. It shows the minimap and all the readings below.
+- **Lite** keeps the minimap, elevation and heading. With a design loaded, it also shows **HERE**.
+- **Minimap only** leaves room for warnings and brief messages. Press the shortcut again to return to **Full**.
+
+The centre arrow points along your heading. A dot means the heading is unknown. North stays up as you move. The view spans 100 m (about 328 ft) from left to right. Each grid square measures 10 m in metric or 50 ft in standard units.
+
+Road centrelines and pad outlines follow the visibility settings on the site map. Press **Ctrl+M** to edit the design or hide individual elements there. To hide both roads and pads on the minimap, turn off **Map > Settings > Units & HUD > Minimap lines**. The grid stays visible and the site map and world overlay stay unchanged. If **Partial design** appears, the inset has reached its limit of 1,800 visible segments. Open the site map to see the rest.
+
+Typing a height temporarily brings up **Full**. Arming S&D tracking also switches a visible slip to **Full** until you disarm it.
 
 #### Position and heading
 
@@ -1639,6 +1654,16 @@ Use `--help` for options, including `--origin` and `--keep`. `--save` reads exis
 
 **Experimental co-op.** Use **Game stakes**. Assign a different colour to each crew and select that colour in Dirt Town for grading. **Group owners** controls who can edit the stakes. S&D projects and independent blade tracking are solo only. Host and guest reconnect testing remains open.
 
+#### Automatic sync on Steam
+
+**Experimental beta feature.** Use the same compatible beta on the host and guests. Join a Steam game with **Game stakes** selected. **Ctrl+M > File > Auto sync** starts on for the session. The host shares the current design, colour permissions and available original-ground survey with connected S&D guests. No shared folder is needed.
+
+1. On the guest, check **File** for **Synced** and **Design view MATCH**. Compare the revision with the host. A change to the bank or road width should appear even if no stake moved. If stakes differ, the guest temporarily sees their own design until the game's stakes agree.
+2. Press **Ctrl+G** to check your current player number and the host's live rules. The host edits the design. Guests can use Dirt Town's stick tool on permitted colours. Grading a bank with Hold Grade still requires the host to bake it.
+3. Large surveys can take several minutes. For original quantities, wait until **Quantities** shows **Original HOST** with the same code on both PCs. **Quantities LOCAL** uses your own ground. Live totals can change while someone is grading.
+
+Toggle **Auto sync** off to stop sharing or following for this session. Opening or exporting a manual multiplayer snapshot also pauses automatic sync on that PC. Turn it back on to resume. Leaving the session restores the guest's local view. If the connection stays waiting, check the beta numbers and take F8 dumps on both PCs. You can still use the manual steps below.
+
 #### Send or open a multiplayer snapshot
 
 Open **Pads > Share design** or use the same controls in **File**. For a mixed crew, bake the game pad first. Everyone can grade using that colour. Players with S&D can also compare the host's design using the snapshot. Sharing a snapshot leaves the game stakes unchanged.
@@ -1674,13 +1699,15 @@ When a guest tries to edit a colour they may not, the host's game drops the edit
 
 #### Guest experience
 
+- **Map tools (development builds only).** Guests stay in **View**. **Edit**, **File > Import** and road baking in **Pads** are greyed out. You can still select stakes, measure a road and use **File > Open snapshot**. **Tracking** is solo only, even for the host.
+- **On foot (development builds only).** You can [select stakes with the wheel](#on-foot-radial-menu). Even when the host allows your colour, use Dirt Town’s own stick tool to edit it.
 - Guests use Dirt Town’s own stick tool. Only the host can edit through the mod, import or bake. Guest locks and local road settings end with the session.
-- **Ctrl+G** shows your player number. To view the host’s rules, put `<save>_owners.txt` in `import\` and click **Read again**.
+- **Ctrl+G** shows your player number. With automatic sync connected, look for **Live host rules**. For a manual copy, put `<save>_owners.txt` in `import\` and click **Read again**. Check the copy with the host after any change.
 
 #### Current limitations
 
 - **Silent refusal:** a refused guest edit simply does not appear; the guest gets no message.
-- **Rules are not synced:** guests only see them by copying the file.
+- **Missing rules** — Without live rules or a valid copy, the beta shows **Host permissions unknown**. Ask the host before placing sticks.
 - **Session player numbers:** rules follow the session's player numbers, not accounts. A player who rejoins may get
   a different number.
 - **Build-specific hooks.** This version requires Steam 27535554. Verify permissions with another player on a disposable site before relying on them.
@@ -1781,6 +1808,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `select target` | `Mouse4` | Key binding | Select or hold for the radial in 5-button mode |
 | `clear target` | `Mouse5` | Key binding | Deselect in 5-button mode |
 | `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
+| `minimap lines` | `on` | `on` / `off` | Show roads and pads on the [slip minimap](#survey-slip) (development builds only) |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
 | `language` | `en` | `en`, `zh-CN` | Development pilot for pad controls and the HERE row |

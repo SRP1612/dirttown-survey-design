@@ -831,6 +831,13 @@ static bool PlantRow(Rig& r, int i, const char* label = "Plant") {
     return false;
 }
 static void TestDesignSyncMenu() {
+    for (int player : {0,4,7}) for (bool on : {false,true}) {
+        Rig r;
+        r.in.isMultiplayer=true; r.in.syncPlayer=player;
+        r.in.autoSync=on; r.in.networkStatus=on ? "Connected" : "Manual snapshots";
+        CHECK(r.Button(on ? "Auto sync: on##syncAuto" : "Auto sync: off##syncAuto"));
+        CHECK(r.Count(MapEvent::DesignSync)==1 && r.log.back().name==(on ? "manual" : "auto"));
+    }
     for (int player : {0,2}) {
         Rig r;
         r.in.isMultiplayer = true;
@@ -1889,6 +1896,48 @@ static void TestAutoDivide() {
 }
 
 static void TestMultiplayerPads() {
+    {
+        Rig r;
+        r.in.isMultiplayer = true;
+        r.in.syncPlayer = 3;
+        r.in.autoSync = true;
+        r.in.followingHost = true;
+        r.Frame(2);
+        CHECK(!r.in.Access().EditGameStakes() && r.in.Access().LocalColours());
+        CHECK(r.Hover("Edit") && GImGui->HoveredIdIsDisabled);
+        r.in.followingHost = false;
+        r.in.autoSync = false;
+        CHECK(r.Hover("Edit") && GImGui->HoveredIdIsDisabled);
+        r.in.isMultiplayer = false;
+        CHECK(r.Button("Edit") && r.st.edit);
+    }
+    for (int player : {-1, 2}) {
+        Rig guest;
+        guest.in.isMultiplayer = true;
+        guest.in.syncPlayer = 0;
+        CHECK(guest.Button("Edit") && guest.st.edit);
+        guest.st.placeStick = true;
+        guest.st.importOpen = true;
+        guest.in.syncPlayer = player;
+        guest.Frame(2);
+        CHECK(!guest.st.edit && !guest.st.placeStick && !guest.st.importOpen);
+        CHECK(guest.Hover("Edit") && GImGui->HoveredIdIsDisabled);
+        guest.Button(0,true); guest.Button(0,false);
+        CHECK(!guest.st.edit);
+        CHECK(PressBottom(guest, "Tracking##btfc") && GImGui->HoveredIdIsDisabled);
+        CHECK(!guest.Count(MapEvent::ToggleFollowCurves));
+        CHECK(PressBottom(guest, "Next##btnxt") && guest.Count(MapEvent::SelectNext)==1);
+        CHECK(guest.Button("###mfile"));
+        CHECK(PressIn(guest,Popup(),"Import##imp") && GImGui->HoveredIdIsDisabled);
+        CHECK(!guest.st.importOpen && !guest.Count(MapEvent::ImportScan));
+        CHECK(PressIn(guest,Popup(),"Export") && guest.Count(MapEvent::Export)==1);
+        guest.Frame(2);
+        guest.in.syncPlayer = 0;
+        CHECK(guest.Button("Edit") && guest.st.edit);
+        CHECK(PressBottom(guest, "Tracking##btfc") && GImGui->HoveredIdIsDisabled);
+        guest.in.followCurvesOn = true;
+        CHECK(PressBottom(guest, "Tracking##btfc") && guest.Count(MapEvent::ToggleFollowCurves)==1);
+    }
     Rig r;
     r.in.isMultiplayer=true; r.in.syncPlayer=0;
     r.st.multi={{0,1},{0,3}};
@@ -1919,6 +1968,8 @@ static void TestMultiplayerPads() {
     std::string text;
     r.Frame(2,&text);
     CHECK(text.find("Only the host")!=text.npos);
+    CHECK(PressIn(r,Popup(),"Bake roadway to game pad") && GImGui->HoveredIdIsDisabled);
+    CHECK(!r.Count(MapEvent::BakeBank));
     CHECK(PressIn(r,Popup(),"Open snapshot"));
     CHECK(r.Count(MapEvent::DesignSync)==1 && r.log.back().name=="open");
 }
@@ -3534,6 +3585,18 @@ static void TestShareSteps() {
     t = all();
     CHECK(has(t, "The folder: E:\\out (") && has(t, "(or F8)") && has(t, "Alt+U") && has(t, "(F9 previews"));
     CHECK(has(t, "Alt+L") && !has(t, "Ctrl+Num7") && !has(t, "Ctrl+Z"));
+    CHECK(!has(t, ".sdsync"));
+    in.isMultiplayer = true;
+    for (int player : {0, 4}) {
+        in.syncPlayer = player;
+        t = all();
+        CHECK(has(t, "File > Export design") && has(t, ".sdsync") && has(t, "File > Open snapshot"));
+        CHECK(has(t, "AUTOMATIC SYNC") && has(t, "Auto sync"));
+        CHECK(has(t, "Export with survey") && has(t, "Original HOST"));
+        CHECK(has(t, "Design view MATCH") && has(t, "revision") && has(t, "Close snapshot"));
+        CHECK(has(t, ".dtdesign") && !has(t, "PLANT") && !has(t, "Undo"));
+    }
+    in.isMultiplayer = false;
     in.independent = true;
     t = all();
     CHECK(has(t, ".sdpoints") && has(t, ".dtdesign") && has(t, "(or F8)") && has(t, "append"));

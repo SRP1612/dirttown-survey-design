@@ -21,7 +21,7 @@ Start with **map**. Each row groups cases for one recording by screen or setup. 
 | `record` | Debug | Bookmark, dumps and timeline | `keys.card evidence.bookmark evidence.dump evidence.attachment evidence.timeline` |
 | `cab` | Player | Machine list, camera and attachments | `machine.choose machine.camera machine.inspect machine.calibrate machine.register machine.sweep machine.response machine.coupler machine.limiter machine.bucket` |
 | `tracking` | Player | Tracking and recovery | `road.tracking machine.tracking machine.coverage machine.interrupt machine.switchback machine.temporary` |
-| `coop` | Two PCs | Permissions, road edits, baking and snapshots | `owners.permissions road.coop bake.toolbox bank.coop bank.rebake design.sync design.sync.quantities evidence.coop` |
+| `coop` | Two PCs | Permissions, road edits, baking and snapshots | `owners.permissions road.coop bake.toolbox bank.coop bank.rebake design.auto design.sync design.sync.quantities evidence.coop` |
 | `loader` | Loader | Complete menu and live survey | `complete.spawner data.coordinates data.terrain` |
 | `offline` | Offline | CAD files and native fixtures | `share.preflight data.return pad.legacy` |
 

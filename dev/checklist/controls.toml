@@ -157,13 +157,13 @@ tests = ["mod/tests/fpselect_test.cpp", "mod/tests/playtest_integration.cpp"]
 [[case]]
 id = "display.slip"
 title = "Survey slip"
-example = "Show the slip near a selected point, switch corners, then hide and restore it."
-expect = "Position and elevation remain consistent while moving the panel. Hiding the slip preserves selection."
-ui = "Capture coordinates, target and height difference clear of the game HUD."
+example = "Select a point near a curved road and pad. Walk and turn, switch HUD corners, then cycle Full, Lite, Minimap only and Full with Ctrl+Shift+End. Check the key card with Ctrl+End. Hide and restore the slip with Ctrl+Home. Toggle Minimap lines off and on under Settings > Units & HUD. In Lite, start a height entry and cancel."
+expect = "North stays up as the marker turns. Moving or hiding the slip preserves coordinates and selection. The lines match the visible map design and toggle together without changing World. Lite keeps elevation, heading and HERE. Height entry temporarily restores Full. Cancel returns to Lite with the height unchanged. Ctrl+End opens the key card without cycling."
+ui = "Compare all three views from one position. Keep the scale, heading, road and pad clear of the game HUD. Show Full coordinates, target and height difference, then the same position with lines off."
 guide = "Survey slip"
-events = ["ToggleHud"]
-settings = ["show hud","hud corner"]
-tests = ["mod/tests/slip_volumes_integration.cpp"]
+events = ["ToggleHud","Setting"]
+settings = ["show hud","hud corner","cycle slip","minimap lines"]
+tests = ["mod/tests/slip_volumes_integration.cpp","mod/tests/minimap_test.cpp","mod/tests/settings_spec_test.cpp"]
 
 [[case]]
 id = "display.world"

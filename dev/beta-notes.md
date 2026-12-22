@@ -1,7 +1,7 @@
 Survey and Design 1.1.0.0 for Dirt Town 0.2.0 (8bc760ee0dcf). Back up your saves and play on a copy.
 
-• Multiplayer is experimental. In Game stakes, routine autosaves should no longer block the host from changing road width or using Unlink. Guests still cannot edit through S&D. Save changes can still pause edits.
-• If an edit gets blocked, F8 now records why. It helps to know what the host and guests saw, including after reconnecting.
-• Simplified Chinese is available in Settings > Units & HUD > Language (pilot) for New pad, its shape options and the HERE row. Choose en to switch back.
-• Road previews suggest endpoints and stake counts. Show on map locates spacing problems.
+• Steam co-op is experimental. Auto sync starts on in Game stakes. Compatible guests receive the host's design, colour rules and original ground. Ctrl+M > File shows status and lets you pause or resume. Manual snapshots pause sync.
+• Compare Design view MATCH and the revision. Large surveys take longer. Wait for matching Original HOST codes before comparing quantities. Ctrl+G shows your slot and permissions. Only hosts edit through S&D.
+• Host road edits should survive autosaves. F8 on both PCs helps diagnose mismatches.
+• Ctrl+Shift+End cycles minimap views. Settings > Units & HUD includes the Simplified Chinese pilot.
 • Calibration sweeps and boom tests move the tool. Park in clear space, keep others away and press Ctrl+F5 to stop a sweep.

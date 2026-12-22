@@ -355,11 +355,11 @@ id = "owners.permissions"
 title = "Check guest access by colour"
 example = "On an authorized disposable co-op site, enable Group owners checking. Allow the guest on one colour and reserve another for the host. Try both with the guest's game tool and recheck the player number on reconnect."
 expect = "Only the allowed guest edit appears. The host sees a refusal for the protected colour and can still edit it. Rules follow session numbers."
-ui = "Capture the host permission grid and refusal, plus the guest's current number without player identities."
+ui = "Capture the host grid and refusal. On join and reconnect, compare the guest number with F8. Show waiting while unassigned, unknown permissions before import and the labelled copy after Read again. Check the guest Edit notice. Exclude player identities."
 guide = "Multiplayer group owners (`Ctrl+G`)"
 events = ["GroupOwners"]
 settings = ["group owners"]
-tests = ["mod/tests/owners_test.cpp"]
+tests = ["mod/tests/owners_test.cpp","mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "bake.section"
@@ -387,7 +387,7 @@ tests = ["mod/tests/bake_sections_test.cpp", "mod/tests/mapview_test.cpp", "mod/
 id = "bake.toolbox"
 title = "Find grading and sharing controls in Pads"
 example = "Select one road, a pad and a mixed group at two UI scales. Create an S&D pad. In co-op open Pads as host and guest after a host bake."
-expect = "Properties has no bake button and notes wrap between words. A project strip stays local. Only the host plants. A guest can open the snapshot and check MATCH and revision."
+expect = "Properties has no bake button and notes wrap between words. A project strip stays local. With a road selected, guests see grey bake actions and can still open the snapshot and check MATCH and revision. Only the host plants."
 ui = "Capture Properties, the Pads actions and both snapshot panels with revision visible."
 guide = "Check a banked road with a guest"
 events = ["BakeBank", "DesignSync"]

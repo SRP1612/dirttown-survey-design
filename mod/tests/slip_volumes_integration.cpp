@@ -36,7 +36,8 @@ int main() {
         if (std::strcmp(name, "volumes") == 0) {
             volumeKeyReads++;
             snprintf(out, size, "Alt+V");
-        } else if (!strcmp(name,"undo edit")) snprintf(out,size,"F11");
+        } else if (!strcmp(name,"cycle slip")) snprintf(out,size,"Ctrl+Shift+End");
+        else if (!strcmp(name,"undo edit")) snprintf(out,size,"F11");
         else if (!strcmp(name,"redo edit")) snprintf(out,size,"F12");
         else if (!strcmp(name,"select target alternate")) snprintf(out,size,"F3");
         else if (!strcmp(name,"clear target alternate")) snprintf(out,size,"F4");
@@ -45,9 +46,50 @@ int main() {
         else snprintf(out, size, "Ctrl+Num8");
         return 1;
     };
+    api.NoticeBottom = [] { return 0.f; };
     api.Toast = [](const char*) {};
     api.Log = IgnoreLog;
     ml = &api;
+    {
+        const auto previous = api;
+        static bool cycle = true, card = true;
+        api.KeyPressed = [](const char*, const char* name) {
+            if (!strcmp(name, "cycle slip")) return int(std::exchange(cycle, false));
+            if (!strcmp(name, "show keys")) return int(std::exchange(card, false));
+            return 0;
+        };
+        api.Setting = [](const char*, const char* name, char* out, int n) {
+            if (!strcmp(name,"cycle slip")) return snprintf(out,n,"Ctrl+Shift+End");
+            if (!strcmp(name,"show keys")) return snprintf(out,n,"Ctrl+End");
+            return 0;
+        };
+        REQUIRE(BindingError("show keys","Ctrl+End").empty());
+        REQUIRE(BindingError("cycle slip","Ctrl+Shift+End").empty());
+        REQUIRE(!BindingError("cycle slip","Ctrl+End").empty());
+        REQUIRE(!BindingError("show map","Ctrl+Shift+End").empty());
+        Hud slip;
+        slip.on = false;
+        HandleSlipKeys(true,true,slip.on,slip.mode);
+        REQUIRE(!slip.on && !cycle && !card && !g_keysCard && slip.mode == SlipMode::Full);
+        for (auto next : {SlipMode::Lite, SlipMode::Minimap, SlipMode::Full}) {
+            cycle = card = true;  // loader may report both edges with Shift down
+            HandleSlipKeys(true,false,slip.on,slip.mode);
+            REQUIRE(slip.on && slip.mode == next && !g_keysCard && !cycle && !card);
+            slip.typing = true;
+            REQUIRE(VisibleSlipMode(slip) == SlipMode::Full);
+            slip.typing = false;
+            g_follow = true;
+            REQUIRE(VisibleSlipMode(slip) == SlipMode::Full);
+            g_follow = false;
+            REQUIRE(VisibleSlipMode(slip) == next);
+        }
+        card = true;
+        HandleSlipKeys(false,false,slip.on,slip.mode);
+        REQUIRE(g_keysCard && slip.mode == SlipMode::Full);
+        g_keysCard = false;
+        api = previous;
+        puts("PASS slip cycle, key card, hidden HUD, text entry and tracking overrides");
+    }
     // Flower Hill #26. Only the stock carrier with its own mounted digging
     // bucket qualifies. Names alone, loose tools and other carriers do not.
     {
@@ -127,6 +169,51 @@ int main() {
         ImGui::End();
         ImGui::Render();
         puts("PASS selected marker on the HUD layer respects world visibility");
+    }
+    {
+        Hud slip;
+        slip.have = slip.headingOk = slip.design = slip.ground = slip.here = true;
+        slip.heading = 90;
+        auto render = [&] {
+            for (int i=0; i<4; ++i) {
+                ImGui::NewFrame();
+                DrawSurveySlip(0, slip);
+                ImGui::Render();
+            }
+            return ImGui::FindWindowByName("##survey_design_hud");
+        };
+        for (int corner=0; corner<4; ++corner) {
+            slip.corner = corner;
+            for (auto mode : {SlipMode::Full, SlipMode::Lite, SlipMode::Minimap}) {
+                slip.mode = mode;
+                const auto* window = render();
+                REQUIRE(window && window->Pos.x >= 0 && window->Pos.x + window->Size.x <= io.DisplaySize.x);
+                REQUIRE(window->Pos.y >= 0 && window->Pos.y + window->Size.y <= io.DisplaySize.y);
+                REQUIRE((window->Pos.x > 640) == bool(corner & 1));
+                if (mode == SlipMode::Full) REQUIRE(window->Size.y > 320);
+                if (mode == SlipMode::Lite) REQUIRE(window->Size.y > 245 && window->Size.y < 320);
+                if (mode == SlipMode::Minimap) REQUIRE(window->Size.y < 245);
+            }
+        }
+        auto hasPad = [&] {
+            char tag;
+            const auto ink = mapview::FeatureCol(g_design.f.front(), &tag);
+            for (const auto& v : render()->DrawList->VtxBuffer) if (v.col == ink) return true;
+            return false;
+        };
+        REQUIRE(hasPad());
+        g_map.mapHide.Set(0,true);
+        REQUIRE(!hasPad());
+        g_map.mapHide.Set(0,false);
+        g_worldHide.Set(0,true);
+        REQUIRE(hasPad());
+        g_worldHide.Set(0,false);
+        g_minimapLines = false;
+        REQUIRE(!SettingsSnapshot().minimapLines && !hasPad());
+        g_minimapLines = true;
+        slip.have = false;
+        REQUIRE(!hasPad());
+        puts("PASS survey slip layouts, map visibility, missing position and independent minimap lines");
     }
     g_proj = proj::Build(g_design, {}, 1);
     key(false, true);
@@ -290,7 +377,7 @@ int main() {
             REQUIRE(has(name));
         REQUIRE(has("group owners") == !project);
         REQUIRE(has("bake bank to pad") && has("undo edit") && has("redo edit") && has("volumes"));
-        REQUIRE(has("radial key"));
+        REQUIRE(has("radial key") && has("cycle slip"));
         REQUIRE(has("select target") == (preset == "5 button") && has("clear target") == (preset == "5 button"));
         REQUIRE(has("select target alternate") == (preset != "5 button"));
         REQUIRE(has("clear target alternate") == (preset == "3 button"));

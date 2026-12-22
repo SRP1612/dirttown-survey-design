@@ -49,6 +49,14 @@ Any changed package needs renewed evidence for affected cases and archive review
 
 ## Start release testing
 
+For an approved owner or release run, use the [numbered sheets](../../../dev/checklist/README.md#choose-cases-for-a-recording)
+for applicable cases. On return, reconcile the tested edition and build with
+the relevant manual, regression, capture and findings lists or private owner
+notes. Preserve open checks and keep release sign-off separate. The coordinator
+or solo operator refreshes private progress and the local workspace dashboard
+after recording the handoff, including partial runs and retests. Verify the
+updated links and totals. Prompt generation alone supplies no test results.
+
 Run `.\release.bat playtest` for a fresh packet. Add `--feature road-width` or another
 matching ID or phrase to narrow scope. Use one mode per run.
 

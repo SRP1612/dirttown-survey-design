@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "modloader.h"
 #include "owners.h"
@@ -222,10 +223,29 @@ inline bool Save() {
     else g_ml->Log(g_mod, "group owners: saved %s%s%s", g_file.c_str(), b ? ", guests' copy " : "", b ? sh.c_str() : "");
     return a; // the save's own file, independently of the guests' copy
 }
+// Live rules are only for display. Never publish, save or mix them with
+// the host's file or the guest's manually imported fallback.
+inline owners::Table g_remote;
+inline std::string g_remoteText;
+inline bool LiveRules(std::string_view text) {
+    if (text==g_remoteText) return !text.empty();
+    g_remoteText.clear();
+    if (text.empty() || text.size()>4096) return false;
+    std::string bytes(text);
+    if (!owners::Parse(bytes,&g_remote) || owners::Serialise(g_remote)!=bytes) return false;
+    g_remoteText=std::move(bytes);
+    return true;
+}
+inline bool HasLiveRules() { return g_online && !g_host && g_player>0 && !g_remoteText.empty(); }
+inline bool GuestSnapshot() {
+    return g_online && !g_host && !g_from.empty() && g_err.empty();
+}
 // legend text for the map: a group's owners when the table is on and the group is not open to everyone
 inline const char* Legend(int i) {
-    if (i < 0 || i > 7 || !g_online || !g_table.on || g_table.mask[i] == owners::kEveryone) return nullptr;
-    snprintf(g_legend[i], sizeof g_legend[i], "%s", owners::Describe(g_table.mask[i]).c_str());
+    const auto& table=HasLiveRules() ? g_remote : g_table;
+    if (i < 0 || i > 7 || !g_online || !table.on || table.mask[i] == owners::kEveryone) return nullptr;
+    if (!g_host && !HasLiveRules() && !GuestSnapshot()) return nullptr;
+    snprintf(g_legend[i], sizeof g_legend[i], "%s%s", g_host || HasLiveRules() ? "" : "snapshot ", owners::Describe(table.mask[i]).c_str());
     return g_legend[i];
 }
 inline bool PanelOpen() { return g_open; }
@@ -245,7 +265,8 @@ inline void Panel() {
         char t[160];
         if (!g_online) Dim("Not in a session: this takes effect when you host one.");
         else if (g_host) Dim("You host: guests' stick edits are checked against this.");
-        else { snprintf(t, sizeof t, "You are player %d. The host's game decides; this is the host's copy.", g_player); Dim(t); }
+        else if (g_player < 0) Dim("Waiting for your player number.");
+        else { snprintf(t, sizeof t, "You are player %d. The host decides who can edit game sticks.", g_player); Dim(t); }
         if (g_online && g_host && g_hookState < 0) Dim("Off on this game build (see the log): nothing is checked.", kRed);
         Rule();
         bool changed = false;
@@ -253,9 +274,14 @@ inline void Panel() {
             ImGui::PushID("enforce");
             if (Button(g_table.on ? "Checking: on" : "Checking: off", ImVec2(0, 0), g_table.on)) { g_table.on = !g_table.on; changed = true; }
             ImGui::PopID();
-        } else { snprintf(t, sizeof t, "Checking: %s", g_table.on ? "on" : "off"); Dim(t, kInk); }
+        } else if (HasLiveRules()) {
+            Dim(g_remote.on ? "Live host rules · checking on" : "Live host rules · checking off", kInk);
+        } else if (GuestSnapshot()) {
+            Dim(g_table.on ? "Imported snapshot: checking on" : "Imported snapshot: checking off", kInk);
+            Dim("The host's current rules may differ.");
+        } else Dim("Host permissions unknown. No valid snapshot loaded.", kInk);
         const float bw = std::floor(30 * k), bh = std::floor(24 * k);
-        for (int i = 0; i < 8; i++) {
+        if (edit || HasLiveRules() || GuestSnapshot()) for (int i = 0; i < 8; i++) {
             ImGui::PushID(i);
             uint32_t& m = g_table.mask[i];
             { Font f(fBold, kCaps); ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(owners::kGroup[i]); }
@@ -273,13 +299,14 @@ inline void Panel() {
                         changed = true;
                     }
                 }
-            } else Dim(owners::Describe(m).c_str(), kInk);
+            } else Dim(owners::Describe(HasLiveRules() ? g_remote.mask[i] : m).c_str(), kInk);
             ImGui::PopID();
         }
         Rule();
-        if (edit) Note("All: anyone may edit the group. Host: only you. Numbers: those players (and you). Player numbers are the session's: each guest sees theirs in this panel (the group owners key). Saved for this save, with a copy in the share folder to send to guests.");
+        if (edit) Note("All allows everyone. Host reserves a colour for you. Pick guest numbers to allow those players too. Compatible guests see changes automatically with Auto sync on. A manual copy is in the share folder.");
+        else if (HasLiveRules()) Note("Rules update automatically for the game's stick tool. Only the host can edit game stakes in S&D.");
         else {
-            Note("Put the host's <save>_owners.txt (from its share folder) in your import folder to see it here. Edits on a group that is not yours are dropped by the host's game; your stick just does not appear.");
+            Note("Put the host's <save>_owners.txt from the share folder in your import folder. Read again loads the newest copy. These rules apply to the game's stick tool. Only the host can edit game sticks in S&D.");
             ImGui::PushID("reload");
             if (Button("Read again", ImVec2(0, 0), false)) Load();
             ImGui::PopID();
@@ -294,15 +321,23 @@ inline void Panel() {
 // once a frame: session state, hooks on the host, the refusals to report, the panel. key = the panel key went down
 inline void Frame(const MLApi* ml, const char* mod, uintptr_t site, bool key) {
     g_ml = ml; g_mod = mod;
-    int p = 0;
+    int p = -1;
     const bool online = ml->version >= 5 && ml->Session && ml->Session(&p) == 1;
     const bool host = online && p == 0;
-    if (online != g_online || host != g_host || site != g_site) {
-        g_online = online; g_host = host; g_player = online ? p : 0; g_site = site;
+    // A guest's number can settle after joining or change on reconnect without a site or role change.
+    const int player = !online ? 0 : (p < 0 || p > owners::kMaxPlayer ? -1 : p);
+    const bool changed = online != g_online || host != g_host || site != g_site;
+    if (changed) {
+        g_online = online; g_host = host; g_site = site;
         if (online) Load();                                // single player: nothing read until the panel opens
         else { g_table = owners::Table(); g_file.clear(); g_from.clear(); g_err.clear(); }
-        if (online) ml->Log(mod, "group owners: in a session as %s%d, checking %s", host ? "the host, player " : "player ", p, g_table.on ? "on" : "off");
         if (!host) { g_on = false; }                       // only the host's game checks
+    }
+    if (changed || player != g_player) {
+        g_player = player;
+        if (host) ml->Log(mod, "group owners: in a session as the host, player 0, checking %s", g_table.on ? "on" : "off");
+        else if (online && player >= 0) ml->Log(mod, "group owners: in a session as player %d, %s", player,
+            GuestSnapshot() ? "imported snapshot" : "host permissions unknown");
     }
     if (host && g_table.on && g_hookState == 0) Install();
     std::vector<Refusal> r;

@@ -112,7 +112,9 @@ struct Hold {
     double wheelRemainder = 0;
     int page = 0;                                   // every hold opens on the first page
     double pageRemainder = 0;
-    Gesture Update(bool held, double now, double threshold, bool enabled = true, int sector = -1, double wheel = 0) {
+    bool editsAllowed = true;
+    Gesture Update(bool held, double now, double threshold, bool enabled = true, int sector = -1, double wheel = 0,
+                   bool canEdit = true) {
         if (dismissed) { dismissed = held; return Gesture::None; }
         if (!enabled || !std::isfinite(now)) {
             const bool was = down; down = open = false;
@@ -121,9 +123,12 @@ struct Hold {
         }
         threshold = std::isfinite(threshold) ? std::max(0.0, threshold) : 0.25;
         if (held && !down) {
+            editsAllowed = canEdit;
             down = true; open = scrolled = leftCentre = false; started = now;
             wheelSector = -1; wheelRemainder = 0; page = 0; pageRemainder = 0;
         }
+        // Permission lost during a hold stays lost until the next press.
+        editsAllowed = editsAllowed && canEdit;
         if (down && held && !open && now - started >= threshold) { open = true; return Gesture::Open; }
         if (open) {
             if (sector != wheelSector) { wheelSector = sector; wheelRemainder = 0; pageRemainder = 0; }
@@ -138,7 +143,7 @@ struct Hold {
                 }
             } else if (std::isfinite(wheel) && wheel != 0) {
                 scrolled = true;
-                if (held && Adjustable(sector, page)) {
+                if (held && editsAllowed && Adjustable(sector, page)) {
                     wheelRemainder += wheel;
                     if (std::abs(wheelRemainder) >= 1) return Gesture::Step;
                 }
@@ -147,7 +152,7 @@ struct Hold {
         if (down && !held) {
             const bool wasOpen = open; down = open = false;
             if (wasOpen) return !scrolled && sector >= 0 && !Adjustable(sector, page) &&
-                                (sector == selectSector || EditAction(sector, false, page)) ? Gesture::Pick : Gesture::Cancel;
+                                (sector == selectSector || (editsAllowed && EditAction(sector, false, page))) ? Gesture::Pick : Gesture::Cancel;
             return now - started < threshold ? Gesture::Tap : Gesture::Cancel;
         }
         return Gesture::None;

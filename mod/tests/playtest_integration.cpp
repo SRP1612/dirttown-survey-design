@@ -249,6 +249,82 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             std::ifstream file(W(name),std::ios::binary);
             return std::string(std::istreambuf_iterator<char>(file),{});
         };
+        // Automatic host, then a late guest with a different bank. No file
+        // picker, settings writes or game edits may be needed for this path.
+        coop::ResetSession();
+        coop::ready=true; coop::sessionPlayer=0;
+        coop::Network().connected=true;
+        REQUIRE(frame() && coop::state.automatic.design);
+        const auto initial=coop::state.automatic.design;
+        REQUIRE(transfer() && coop::state.automatic.survey);
+        const auto gridBytes=coop::state.automatic.survey;
+        const auto rev=coop::state.revision;
+        g_bankE[key]=bank::DegToPct(24);
+        REQUIRE(frame());
+        coop::state.automatic.due=0;
+        REQUIRE(frame() && coop::state.revision>rev && coop::state.automatic.survey==gridBytes);
+        const auto updated=coop::state.automatic.design;
+        const auto code=coop::state.inputCode;
+        REQUIRE(updated && updated!=initial && coop::state.path.empty());
+        // Run the real protocol over two memory queues. The receiver must
+        // reconstruct both streams before the fixture switches to guest mode.
+        struct TestLink {
+            uint64_t self,host=1,lobby=1;
+            std::vector<uint64_t> peers;
+            std::vector<std::string> inbox;
+            TestLink* other=nullptr;
+            bool Send(uint64_t id,const std::string& data) {
+                if (id!=other->self) return false;
+                other->inbox.push_back(data);
+                return true;
+            }
+            bool Receive(uint64_t& id,std::string& data) {
+                if (inbox.empty()) return false;
+                id=other->self;
+                data=std::move(inbox.front());
+                inbox.erase(inbox.begin());
+                return true;
+            }
+        };
+        TestLink server{1,1,1,{5}}, client{5,1,1,{1}};
+        server.other=&client; client.other=&server;
+        syncwire::Wire receiver;
+        owners::Table permissions;
+        permissions.on=true; permissions.mask[1]=1u<<4;
+        coop::Network().PublishRules(owners::Serialise(permissions));
+        for (uint64_t ms=10;ms<1500 && !receiver.survey;ms+=16) {
+            coop::Network().Tick(server,ms);
+            receiver.Tick(client,ms);
+        }
+        REQUIRE(receiver.connected && receiver.design && receiver.survey);
+        REQUIRE(*receiver.design==*updated && *receiver.survey==*gridBytes);
+        REQUIRE(receiver.rules==owners::Serialise(permissions));
+        coop::ResetSession();
+        api.Session=[](int* p){ *p=4; return 1; };
+        coop::ready=true; coop::sessionPlayer=4;
+        coop::Network()=std::move(receiver);
+        g_bankE[key]=1;
+        REQUIRE(transfer() && coop::state.grid && coop::state.inputCode==code);
+        {
+            coop::Frame scope;
+            REQUIRE(LiveSticks(&g_design,&g_liveSig,&scope) && coop::viewing);
+            RefreshGeometry(); scope.Ready();
+            REQUIRE(coop::Matches() && coop::SharedGround() && g_bankE[key]==bank::DegToPct(24));
+        }
+        REQUIRE(g_bankE[key]==1 && !coop::viewing && !settingWrites && !splitCalls);
+        pool[0][2].z+=1;
+        REQUIRE(frame() && !coop::state.compatible);
+        pool[0][2].z-=1;
+        REQUIRE(frame() && coop::state.compatible);
+        coop::Network().connected=false;
+        REQUIRE(frame() && !coop::Active() && g_bankE[key]==1);
+        event.name="manual"; MapEdit(event);
+        REQUIRE(!coop::enabled && !coop::ready);
+        event.name="auto"; MapEdit(event);
+        REQUIRE(coop::enabled);
+        coop::ResetSession();
+        api.Session=[](int* p){ *p=0; return 1; };
+        g_bankE[key]=bank::DegToPct(12.5);
         event.name = "export"; MapEdit(event);
         REQUIRE(coop::Active() && transfer() && coop::state.revision==1);
         const auto firstPath = coop::state.path;
@@ -2413,6 +2489,53 @@ key="I / K"
     static bool online = false, shortcut = false;
     static int sessionPlayer = 0;
     api.Session = [](int* player) { if (player) *player = sessionPlayer; return int(online); };
+    {
+        // The site and guest role stay the same as the join assigns a real number.
+        online = true;
+        auto ownersFrame = [&] { mpown::Frame(&api, MOD, 1, false); };
+        sessionPlayer = -123456;
+        ownersFrame();
+        REQUIRE(mpown::g_online && !mpown::g_host && !mpown::g_on && mpown::g_player == -1);
+        sessionPlayer = 4;
+        ownersFrame();
+        REQUIRE(mpown::g_player == 4 && !mpown::g_host && !mpown::g_on);
+        REQUIRE(!mpown::GuestSnapshot());
+        mpown::g_from = "example_owners.txt";
+        mpown::g_table.on = true;
+        mpown::g_table.mask[1] = 1u << 4;
+        const char* legend = mpown::Legend(1);
+        REQUIRE(mpown::GuestSnapshot() && legend && strstr(legend, "snapshot"));
+        owners::Table live;
+        live.on=true; live.mask[1]=1u<<7;
+        REQUIRE(mpown::LiveRules(owners::Serialise(live)) && mpown::HasLiveRules());
+        REQUIRE(Guest() && !CurrentToolAccess().EditPoints(false));
+        REQUIRE(strstr(mpown::Legend(1),"7") && mpown::g_table.mask[1]==(1u<<4));
+        REQUIRE(!mpown::LiveRules("invalid") && !mpown::HasLiveRules());
+        REQUIRE(strstr(mpown::Legend(1),"snapshot"));
+        sessionPlayer = 7;
+        ownersFrame();
+        REQUIRE(mpown::g_player == 7 && !mpown::g_host && !mpown::g_on);
+        REQUIRE(mpown::LiveRules(owners::Serialise(live)) && Guest()); // native permission only
+        mpown::LiveRules("");
+        mpown::g_err = "invalid colour";
+        REQUIRE(!mpown::GuestSnapshot() && !mpown::Legend(1));
+        sessionPlayer = owners::kMaxPlayer + 1;
+        ownersFrame();
+        REQUIRE(mpown::g_player == -1 && !mpown::g_host && !mpown::g_on);
+        sessionPlayer = 0;
+        ownersFrame();
+        REQUIRE(mpown::g_host && !mpown::GuestSnapshot() && !mpown::g_on);
+        REQUIRE(!Guest() && CurrentToolAccess().EditPoints(false));
+        const auto readSession = api.Session;
+        api.Session = [](int*) { return 1; }; // online but the loader did not supply an ID
+        ownersFrame();
+        REQUIRE(Guest() && !CurrentToolAccess().LocalColours());
+        REQUIRE(mpown::g_player == -1 && !mpown::g_host && !mpown::g_on);
+        api.Session = readSession;
+        online = false;
+        mpown::Frame(&api, MOD, 0, false);
+        REQUIRE(!mpown::g_online && !mpown::g_host && !mpown::g_player && !mpown::Legend(1));
+    }
     api.KeyPressed = [](const char*, const char* key) { return int(shortcut && !strcmp(key, "independent design")); };
     using Choice = mapview::SourceChoice;
     int run = 0;
@@ -2816,7 +2939,18 @@ key="I / K"
         width.value = "5";
         MapEdit(width);
         sessionCheck(g_undo.Size() == 2 && strstr(g_hud.msg, "only the host"), "guest edits remain refused");
+        g_mapOpen = true;
+        REQUIRE(MapInView());
+        mapview::MapEvent localLock{mapview::MapEvent::LockColour};
+        localLock.area = 2;
+        MapEdit(localLock);
+        REQUIRE(Locked(2));
+        MapEdit(localLock);
+        REQUIRE(!Locked(2));
         sessionPlayer = 0;
+        MapEdit(localLock);
+        REQUIRE(!Locked(2)); // Host locks still require Edit.
+        g_mapOpen = false;
         MapEdit(mapview::MapEvent{mapview::MapEvent::Undo});
         REQUIRE(g_roadPaths.col[1].unlinked.empty() && g_roadWidths.size() == 3);
         MapEdit(mapview::MapEvent{mapview::MapEvent::Undo});

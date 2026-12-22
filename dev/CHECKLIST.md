@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-132 scenarios cover 83 map event names, 96 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+133 scenarios cover 83 map event names, 98 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -81,7 +81,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`bake.toolbox`](checklist/editing.toml) · [Check a banked road with a guest](../docs/GUIDE.md#check-a-banked-road-with-a-guest) · [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
 - **Try** Select one road, a pad and a mixed group at two UI scales. Create an S&D pad. In co-op open Pads as host and guest after a host bake.
-- **Expect** Properties has no bake button and notes wrap between words. A project strip stays local. Only the host plants. A guest can open the snapshot and check MATCH and revision.
+- **Expect** Properties has no bake button and notes wrap between words. A project strip stays local. With a road selected, guests see grey bake actions and can still open the snapshot and check MATCH and revision. Only the host plants.
 - **UI and guide capture** Capture Properties, the Pads actions and both snapshot panels with revision visible.
 - **Actions and defaults** `BakeBank`, `DesignSync`
 
@@ -218,13 +218,22 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ## Design
 
+### Follow the Steam host automatically
+
+[`design.auto`](checklist/design.toml) · [Automatic sync on Steam](../docs/GUIDE.md#automatic-sync-on-steam) · [sync_log_test](../mod/tests/sync_log_test.cpp), [sync_steam_test](../mod/tests/sync_steam_test.cpp), [sync_wire_test](../mod/tests/sync_wire_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
+
+- **Try** Use the same beta on two PCs with different local banks and surveys. Join a hosted Game stakes road. Change a bank from 12.5 to 24 degrees and change a colour rule while the survey is transferring. Reconnect in a new slot, pause and resume sync, then leave. Repeat with seven guests and a mixed crew.
+- **Expect** No files are exchanged by hand. The guest follows the new revision and live permissions, waits on differing stakes, and gets matching Original HOST codes after the survey arrives. Disconnect and manual mode restore local values. No guest setting or game stake is overwritten. Guests without S&D can still play.
+- **UI and guide capture** Show File > Auto sync, revision and MATCH, live Ctrl+G rules, local quantities during transfer and matching Original HOST codes afterward. Check the waiting and manual states. Hide identities.
+- **Actions and defaults** `DesignSync`, `GroupOwners`
+
 ### Send a Game stakes snapshot
 
 [`design.sync`](checklist/design.toml) · [Send or open a multiplayer snapshot](../docs/GUIDE.md#send-or-open-a-multiplayer-snapshot) · [design_sync_test](../mod/tests/design_sync_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
 - **Try** On an authorized two-PC Game stakes site, host exports via File > Export design and locates the .sdsync with Open share folder. Guest uses Open snapshot on a local copy. Change only the host bank from 12.5 to 24 degrees. Compare revisions before and after opening a fresh export. Change a stake height, then close the snapshot.
-- **Expect** The guest can still see MATCH on an older revision. Only opening the newer file updates the bank. Different stakes suspend the design view. Close snapshot restores local inputs. No setting writes or automatic transfers.
-- **UI and guide capture** Capture both File menus, Design view MATCH with both revisions, the two bank values, mismatch warning and Close snapshot. Exclude picker paths.
+- **Expect** Manual export and open pause Auto sync. The guest can still see MATCH on an older revision. Only opening the newer file updates the bank in manual mode. Different stakes suspend the view. Close snapshot restores local inputs. No setting writes.
+- **UI and guide capture** Capture both File menus, How to share and the Export tooltip distinguishing .dtdesign from .sdsync. Show Design view MATCH with both revisions, both bank values, mismatch warning and Close snapshot. Exclude picker paths.
 - **Actions and defaults** `DesignSync`
 
 ### Compare quantities with different local settings
@@ -258,12 +267,12 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Survey slip
 
-[`display.slip`](checklist/controls.toml) · [Survey slip](../docs/GUIDE.md#survey-slip) · [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
+[`display.slip`](checklist/controls.toml) · [Survey slip](../docs/GUIDE.md#survey-slip) · [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [minimap_test](../mod/tests/minimap_test.cpp), [settings_spec_test](../mod/tests/settings_spec_test.cpp)
 
-- **Try** Show the slip near a selected point, switch corners, then hide and restore it.
-- **Expect** Position and elevation remain consistent while moving the panel. Hiding the slip preserves selection.
-- **UI and guide capture** Capture coordinates, target and height difference clear of the game HUD.
-- **Actions and defaults** `ToggleHud`, `show hud = Ctrl+Home`, `hud corner = top left`
+- **Try** Select a point near a curved road and pad. Walk and turn, switch HUD corners, then cycle Full, Lite, Minimap only and Full with Ctrl+Shift+End. Check the key card with Ctrl+End. Hide and restore the slip with Ctrl+Home. Toggle Minimap lines off and on under Settings > Units & HUD. In Lite, start a height entry and cancel.
+- **Expect** North stays up as the marker turns. Moving or hiding the slip preserves coordinates and selection. The lines match the visible map design and toggle together without changing World. Lite keeps elevation, heading and HERE. Height entry temporarily restores Full. Cancel returns to Lite with the height unchanged. Ctrl+End opens the key card without cycling.
+- **UI and guide capture** Compare all three views from one position. Keep the scale, heading, road and pad clear of the game HUD. Show Full coordinates, target and height difference, then the same position with lines off.
+- **Actions and defaults** `ToggleHud`, `Setting`, `show hud = Ctrl+Home`, `hud corner = top left`, `cycle slip = Ctrl+Shift+End`, `minimap lines = on`
 
 ### Readout and volume units
 
@@ -799,11 +808,11 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Check guest access by colour
 
-[`owners.permissions`](checklist/editing.toml) · [Multiplayer group owners (`Ctrl+G`)](../docs/GUIDE.md#multiplayer-group-owners-ctrlg) · [owners_test](../mod/tests/owners_test.cpp)
+[`owners.permissions`](checklist/editing.toml) · [Multiplayer group owners (`Ctrl+G`)](../docs/GUIDE.md#multiplayer-group-owners-ctrlg) · [owners_test](../mod/tests/owners_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
 - **Try** On an authorized disposable co-op site, enable Group owners checking. Allow the guest on one colour and reserve another for the host. Try both with the guest's game tool and recheck the player number on reconnect.
 - **Expect** Only the allowed guest edit appears. The host sees a refusal for the protected colour and can still edit it. Rules follow session numbers.
-- **UI and guide capture** Capture the host permission grid and refusal, plus the guest's current number without player identities.
+- **UI and guide capture** Capture the host grid and refusal. On join and reconnect, compare the guest number with F8. Show waiting while unassigned, unknown permissions before import and the labelled copy after Read again. Check the guest Edit notice. Exclude player identities.
 - **Actions and defaults** `GroupOwners`, `group owners = Ctrl+G`
 
 ## Pad
@@ -969,11 +978,11 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Edit a hosted road after autosaves
 
-[`road.coop`](checklist/design.toml) · [The selected-stick card (top right)](../docs/GUIDE.md#the-selected-stick-card-top-right) · [playtest_integration](../mod/tests/playtest_integration.cpp)
+[`road.coop`](checklist/design.toml) · [The selected-stick card (top right)](../docs/GUIDE.md#the-selected-stick-card-top-right) · [mapview_test](../mod/tests/mapview_test.cpp), [fpselect_test](../mod/tests/fpselect_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** Host a disposable named save with an unlocked Blue Game stakes road and a guest. After an autosave, change Whole road width from 6 m to 4 m. After another autosave, Unlink one endpoint. Undo each edit. Have the guest try a width edit in S&D.
-- **Expect** The host sees 4 m and a narrower road. Unlink leaves the stake in place. Each Undo restores one change. No save warning persists after a completed autosave. The guest cannot edit the road through S&D.
-- **UI and guide capture** Capture the host width field and the same endpoint before and after Unlink. Take paired F8s immediately on any refusal and check the host's Game stake save check privately.
+- **Try** Host a disposable named save with an unlocked Blue Game stakes road and a guest. After an autosave, change Whole road width from 6 m to 4 m. After another autosave, Unlink one endpoint. Undo each edit. Allow Blue in Group Owners. With auto sync on and off, have the guest try a map width edit, select a stake on foot, scroll Road width and release over Place.
+- **Expect** The host sees 4 m and a narrower road. Unlink leaves the stake in place. Each Undo restores one change. No save warning persists after a completed autosave. Guests stay in View and cannot change width or place stakes through S&D. They can still select, measure, rename and lock colours locally. Neither player can start Tracking.
+- **UI and guide capture** Capture the host width and endpoint before and after Unlink. Show guest Edit, width and Tracking disabled, Import beside active Open snapshot, and both grey wheel pages with the host hint. Check the centre selects or cancels. Take paired F8s on any unexpected refusal and check the host's Game stake save check privately.
 - **Actions and defaults** `WholeRoadWidth`, `PathAutoSnap`, `Undo`
 
 ### Apply a signed grade to several points

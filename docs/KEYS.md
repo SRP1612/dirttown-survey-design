@@ -49,6 +49,7 @@ Upgrading from 0.9.0 also moves the original **Numpad 0** undo shortcut to **Ctr
 | Default key | Setting name | What it does |
 |---|---|---|
 | Ctrl+Home | `show hud` | Show or hide the survey slip |
+| Ctrl+Shift+End | `cycle slip` | Cycle [Full, Lite and Minimap only](GUIDE.md#survey-slip). Shows the next view if hidden. Development builds only. |
 | Ctrl+End | `show keys` | Show or hide the key card |
 | Ctrl+F4 | `area survey` | Capture the original ground (automatic on a site's first load); twice to re-take it; while capturing, stop |
 | Ctrl+PageUp | `radius up` | With no design loaded, a bigger original-ground capture round you (10, 25, 50, 100, 200 m half-width) |
