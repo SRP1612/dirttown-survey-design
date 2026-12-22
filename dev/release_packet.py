@@ -73,7 +73,7 @@ def tasks(plan, mode, feature):
     return auto, manual, [msg for _, msg in errors]
 
 
-def prompts(plan, cfg, build, settings, mode, feature, commits=()):
+def prompts(plan, cfg, build, settings, mode, feature, commits=(), *, include_skydive=True):
     auto, manual, gaps = tasks(plan, mode, feature)
     if not feature and mode != "retest" and auto:
         for i, line in enumerate(settings, 1):
@@ -82,10 +82,6 @@ def prompts(plan, cfg, build, settings, mode, feature, commits=()):
                 continue
             auto.append(f"DEFAULT-{i} — Read the displayed setting or key for {line}. Compare with a clean "
                         "default, distinguish customized values and report conflicts. Do not change bindings.")
-    full = plan.broad and not feature and mode != "retest"
-    tour = "Include A–E and three unused variations from the playbook." if full else "Use only the setup needed for the assigned cases."
-    if not auto:
-        tour = "No operator checks assigned. Do not send input. Refer the player to manual-tests.md."
     launch = ""
     if plan.kind == "major" and auto and mode != "retest":
         launch = """
@@ -135,13 +131,6 @@ For each defect include severity, frequency, exact reproduction, evidence and a 
 For each usable capture suggest a caption and destination. Keep dumps and player information private.
 Never mark an unobserved result passed, overwrite guide assets or sign off a release.
 """
-    playbook = gate.read("dev/SKYDIVE.md")
-    sky = instructions + f"""
-## Skydive
-Use direct window control. Complete the input check below before editing. {tour}
-The reference route is subordinate to the assigned scope. Skip unsupported actions.
-
-""" + playbook.split("## Player setup", 1)[-1]
     agent = instructions + """
 ## Regular agent
 Read dev/PLAYTEST.md and dev/SCREENSHOTS.md. Use only the guarded controller below.
@@ -153,13 +142,26 @@ Investigate likely source locations separately from confirmed observations. Do n
 
 """ + gate.read("dev/PLAYTEST.md").split("## First run", 1)[-1]
     folder = plan.folder / "testing"
-    target = (f"Survey and Design {plan.version} | {mode} | {build}\n"
-              f"Dirt Town {cfg['game_version']} build {cfg['game_build']}, record edition (Standalone, Complete or plugin) and loader if present.")
-    skydive.write(folder / "short", skydive.messages(
-        target, MODES[mode], auto, tour=playbook if full else "", launch=bool(launch)))
-    save(folder, "skydive-prompt.md",
-         "[Copy one message at a time](short/copy-prompt.html) or use [plain text](short/START.md). "
-         "Captures are included. The full reference follows.\n\n" + sky)
+    # Routine preparation keeps the checklists current. Write Skydive only on a playtest request.
+    if include_skydive:
+        full = plan.broad and not feature and mode != "retest"
+        tour = "Include A–E and three unused variations from the playbook." if full else "Use only the setup needed for the assigned cases."
+        if not auto:
+            tour = "No operator checks assigned. Do not send input. Refer the player to manual-tests.md."
+        playbook = gate.read("dev/SKYDIVE.md")
+        sky = instructions + f"""
+## Skydive
+Use direct window control. Complete the input check below before editing. {tour}
+The reference route is subordinate to the assigned scope. Skip unsupported actions.
+
+""" + playbook.split("## Player setup", 1)[-1]
+        target = (f"Survey and Design {plan.version} | {mode} | {build}\n"
+                  f"Dirt Town {cfg['game_version']} build {cfg['game_build']}, record edition (Standalone, Complete or plugin) and loader if present.")
+        skydive.write(folder / "short", skydive.messages(
+            target, MODES[mode], auto, tour=playbook if full else "", launch=bool(launch)))
+        save(folder, "skydive-prompt.md",
+             "[Copy one message at a time](short/copy-prompt.html) or use [plain text](short/START.md). "
+             "Captures are included. The full reference follows.\n\n" + sky)
     save(folder, "agent-prompt.md", agent)
     save(folder, "manual-tests.md", "# Player only\n\n" + bullets(manual) + ("\n\n## Gaps\n" + bullets(gaps) if gaps else ""))
     save(folder, "regression-checklist.md", f"# {mode} | {feature or 'all'}\n\n" + bullets(auto + manual))
@@ -250,7 +252,7 @@ def generate(plan, mode="playtest", feature=None, testing_only=False):
     build = policy.git("rev-parse", "--short", "HEAD")
     if policy.git("status", "--porcelain", "--", "mod", "tools"):
         build += "-dirty"
-    gaps = prompts(plan, cfg, build, settings, mode, feature, commits)
+    gaps = prompts(plan, cfg, build, settings, mode, feature, commits, include_skydive=testing_only)
     if testing_only:
         if gaps and mode != "retest":
             raise ValueError("; ".join(gaps))

@@ -218,6 +218,15 @@ class Publication(unittest.TestCase):
         nexus.cmd_upload(cfg, version, "test", True, live_base="1.0.0.0")
         upload.assert_not_called()
 
+    def test_routine_packet_keeps_checklists_without_skydive(self):
+        with patch.object(packet, "tasks", return_value=(["MAP-1 — Inspect"], ["MAN-1 — Drive"], [])):
+            packet.prompts(PATCH, CFG, "fixture", [], "playtest", None, include_skydive=False)
+        folder = PATCH.folder / "testing"
+        self.assertFalse((folder / "short").exists())
+        self.assertFalse((folder / "skydive-prompt.md").exists())
+        self.assertIn("MAN-1", (folder / "manual-tests.md").read_text("utf-8"))
+        self.assertIn("MAP-1", (folder / "regression-checklist.md").read_text("utf-8"))
+
     def test_ini_only_defaults_stay_with_player(self):
         settings = ["debug limit mb: (new) → 64", "debug sample hz: (new) → 5", "debug bookmark: (new) → Alt+End"]
         with patch.object(packet, "tasks", return_value=(["MAP-1 — Inspect map"], [], [])):
