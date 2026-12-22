@@ -4,7 +4,7 @@ The next public release includes an opt-in Simplified Chinese preview. Continue 
 
 ## In-game translation progress
 
-All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 2,033 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
+All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 2,271 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
 
 | Area | Groups covered | What to compare in English and zh-CN |
 |---|---|---|
@@ -22,11 +22,11 @@ World labels now share cut/fill and bend explanations with the map and slip. Com
 
 Both radial pages now use translated measurements and road-snap previews. Check the radius cap, automatic grade break, overlap and missing road hints. Compare bake spacing, bank limits, selected stakes, extra coverage, clipped triangles and a multiline planting plan before confirmation. Switch languages without changing the underlying plan. Repeat imports with locked colours and skipped stakes. Verify a generated Undo step keeps colour names and the rebound shortcut.
 
-The source audit matched all 166 distinct single-literal Say calls in survey_design.cpp to map and HUD captions or explicit notices. This excludes formatted calls and messages assembled elsewhere. The native regression cases added for these changes still need the playtest thread.
+The source audit matched all 166 distinct single-literal Say calls in survey_design.cpp to map and HUD captions or explicit notices. This excludes formatted calls and messages assembled elsewhere. The follow-up after `d41e10a` adds 178 result templates plus file-reader and import confirmation handling. Check signed offsets, failed and partial operations, loop order, locked colours, grade and bank limits, survey dates and replacement counts. Exercise a malformed colour on a known line, a terrain mismatch and a single replacement with differing pad trim. Compare the launch key with the ADD and PLANT buttons. Verify the filename, raw colour and invalid value survive unchanged. The native regression cases added for these changes still need the playtest thread.
 
 ## Builder handoff
 
-Use the clean tip of `feature/localization-51` in `survey_design_l10n`. Include the follow-up work after `b94a0f3`, starting with `fa4f00a` and continuing through the radial, bake and notice changes. Preserve the active playtest checkout. The owner assigned compilation and packaging to the playtest thread or designated builder.
+Use the clean tip of `feature/localization-51` in `survey_design_l10n`. Include the follow-up work after `b94a0f3`, starting with `fa4f00a` and continuing through the generated results and import confirmations. Preserve the active playtest checkout. The owner assigned compilation and packaging to the playtest thread or designated builder.
 
 From this checkout run the following in order, recording exit codes and the source revision. Stop on a failure. Earlier work-in-progress binaries and native results do not verify this tip.
 

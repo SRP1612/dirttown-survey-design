@@ -71,6 +71,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <a href="#group-Profile">道路纵断面 · Road profile</a>
 <a href="#group-Map">地图 · Map</a>
 <a href="#group-Source">设计来源 · Design source</a>
+<a href="#group-Result">操作结果 · Action results</a>
 <a href="#group-History">撤销与重做 · Undo and redo</a>
 <a href="#group-Draw">绘制工具 · Drawing</a>
 <a href="#group-Pad">场坪 · Pads</a>
@@ -912,6 +913,12 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiNoticeZeroStakesUseATestSave"><td><a href="#UiNoticeZeroStakesUseATestSave">UiNoticeZeroStakesUseATestSave</a></td><td>零桩点测试请使用八组均为空的测试存档</td><td lang="en">Zero stakes: use a test save with all eight groups empty</td></tr>
 <tr id="UiNoticeZeroStakeTestEndedRestoringThe"><td><a href="#UiNoticeZeroStakeTestEndedRestoringThe">UiNoticeZeroStakeTestEndedRestoringThe</a></td><td>零桩点测试已结束。正在恢复配置的设计。</td><td lang="en">Zero-stake test ended. Restoring the configured design.</td></tr>
 <tr id="UiNoticeSurveyAndDesignSitesInYour"><td><a href="#UiNoticeSurveyAndDesignSitesInYour">UiNoticeSurveyAndDesignSitesInYour</a></td><td>Survey and Design：输出文件夹中的 sites\ 已改为 site_data\</td><td lang="en">Survey and Design: sites\ in your output folder is now site_data\</td></tr>
+<tr id="UiNoticeDesignInTheWorldOn"><td><a href="#UiNoticeDesignInTheWorldOn">UiNoticeDesignInTheWorldOn</a></td><td>已开启世界中的设计显示</td><td lang="en">Design in the world: on</td></tr>
+<tr id="UiNoticeDesignInTheWorldOff"><td><a href="#UiNoticeDesignInTheWorldOff">UiNoticeDesignInTheWorldOff</a></td><td>已关闭世界中的设计显示</td><td lang="en">Design in the world: off</td></tr>
+<tr id="UiNoticeWorldOverlayDepthTestedHiddenBehind"><td><a href="#UiNoticeWorldOverlayDepthTestedHiddenBehind">UiNoticeWorldOverlayDepthTestedHiddenBehind</a></td><td>世界叠加层：深度测试（被车辆和地面遮挡）</td><td lang="en">World overlay: depth-tested (hidden behind vehicles and ground)</td></tr>
+<tr id="UiNoticeWorldOverlaySeeThrough"><td><a href="#UiNoticeWorldOverlaySeeThrough">UiNoticeWorldOverlaySeeThrough</a></td><td>世界叠加层：透视显示</td><td lang="en">World overlay: see-through</td></tr>
+<tr id="UiNoticeRampMarkTheEndTooOn"><td><a href="#UiNoticeRampMarkTheEndTooOn">UiNoticeRampMarkTheEndTooOn</a></td><td>请在地图上补标坡道终点（坡道终点或 Ctrl+Shift+单击），或清除标记</td><td lang="en">Ramp: mark the end too on the map (RAMP TO, or Ctrl+Shift+click), or CLEAR the mark</td></tr>
+<tr id="UiNoticeRampMarkTheStartTooOn"><td><a href="#UiNoticeRampMarkTheStartTooOn">UiNoticeRampMarkTheStartTooOn</a></td><td>请在地图上补标坡道起点（坡道起点或 Ctrl+Shift+单击），或清除标记</td><td lang="en">Ramp: mark the start too on the map (RAMP FROM, or Ctrl+Shift+click), or CLEAR the mark</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-UiWheel">轮盘提示 · Radial prompts</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="UiWheelAimAtAnSDPoint"><td><a href="#UiWheelAimAtAnSDPoint">UiWheelAimAtAnSDPoint</a></td><td>请先对准 S&amp;D 点</td><td lang="en">Aim at an S&amp;D point first</td></tr>
@@ -1637,6 +1644,35 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiStatusShiftPointsRings"><td><a href="#UiStatusShiftPointsRings">UiStatusShiftPointsRings</a></td><td>Shift：点 / 圆环</td><td lang="en">Shift: points / rings</td></tr>
 <tr id="UiStatusPoint"><td><a href="#UiStatusPoint">UiStatusPoint</a></td><td>点</td><td lang="en">point</td></tr>
 <tr id="UiStatusRoad"><td><a href="#UiStatusRoad">UiStatusRoad</a></td><td>道路</td><td lang="en">road</td></tr>
+<tr id="UiReaderCannotOpenIt"><td><a href="#UiReaderCannotOpenIt">UiReaderCannotOpenIt</a></td><td>无法打开文件</td><td lang="en">cannot open it</td></tr>
+<tr id="UiReaderFileTooLarge"><td><a href="#UiReaderFileTooLarge">UiReaderFileTooLarge</a></td><td>文件过大</td><td lang="en">file too large</td></tr>
+<tr id="UiReaderReadFailed"><td><a href="#UiReaderReadFailed">UiReaderReadFailed</a></td><td>读取失败</td><td lang="en">read failed</td></tr>
+<tr id="UiReaderInvalidOrDuplicatePadTrim"><td><a href="#UiReaderInvalidOrDuplicatePadTrim">UiReaderInvalidOrDuplicatePadTrim</a></td><td>场坪裁剪设置无效或重复</td><td lang="en">invalid or duplicate pad trim</td></tr>
+<tr id="UiReaderInvalidRoadGradeOverride"><td><a href="#UiReaderInvalidRoadGradeOverride">UiReaderInvalidRoadGradeOverride</a></td><td>道路坡度覆盖值无效</td><td lang="en">invalid road grade override</td></tr>
+<tr id="UiReaderDuplicateGradeOverride"><td><a href="#UiReaderDuplicateGradeOverride">UiReaderDuplicateGradeOverride</a></td><td>坡度覆盖值重复</td><td lang="en">duplicate grade override</td></tr>
+<tr id="UiReaderExpectedColourModeXZY"><td><a href="#UiReaderExpectedColourModeXZY">UiReaderExpectedColourModeXZY</a></td><td>应为 colour,mode,x,z,y</td><td lang="en">expected colour,mode,x,z,y</td></tr>
+<tr id="UiReaderModeMustBePadOrRoad"><td><a href="#UiReaderModeMustBePadOrRoad">UiReaderModeMustBePadOrRoad</a></td><td>模式必须是 pad 或 road</td><td lang="en">mode must be pad or road</td></tr>
+<tr id="UiReaderAStickFarOffTheMap"><td><a href="#UiReaderAStickFarOffTheMap">UiReaderAStickFarOffTheMap</a></td><td>有桩点远超地图范围</td><td lang="en">a stick far off the map</td></tr>
+<tr id="UiReaderTooManySticks"><td><a href="#UiReaderTooManySticks">UiReaderTooManySticks</a></td><td>桩点过多</td><td lang="en">too many sticks</td></tr>
+<tr id="UiReaderNoSticksInTheFile"><td><a href="#UiReaderNoSticksInTheFile">UiReaderNoSticksInTheFile</a></td><td>文件中没有桩点</td><td lang="en">no sticks in the file</td></tr>
+<tr id="UiReaderMissingProjectDestination"><td><a href="#UiReaderMissingProjectDestination">UiReaderMissingProjectDestination</a></td><td>缺少项目目标</td><td lang="en">Missing project destination</td></tr>
+<tr id="UiReaderInvalidProjectHeaderOrVersion"><td><a href="#UiReaderInvalidProjectHeaderOrVersion">UiReaderInvalidProjectHeaderOrVersion</a></td><td>项目文件头或版本无效</td><td lang="en">Invalid project header or version</td></tr>
+<tr id="UiReaderInvalidFeatureHeader"><td><a href="#UiReaderInvalidFeatureHeader">UiReaderInvalidFeatureHeader</a></td><td>元素文件头无效</td><td lang="en">Invalid feature header</td></tr>
+<tr id="UiReaderInvalidElementDisplayColour"><td><a href="#UiReaderInvalidElementDisplayColour">UiReaderInvalidElementDisplayColour</a></td><td>元素显示颜色无效</td><td lang="en">Invalid element display colour</td></tr>
+<tr id="UiReaderInvalidOrIncompletePoint"><td><a href="#UiReaderInvalidOrIncompletePoint">UiReaderInvalidOrIncompletePoint</a></td><td>点数据无效或不完整</td><td lang="en">Invalid or incomplete point</td></tr>
+<tr id="UiReaderInvalidOrIncompleteStripTriangle"><td><a href="#UiReaderInvalidOrIncompleteStripTriangle">UiReaderInvalidOrIncompleteStripTriangle</a></td><td>带状场坪三角形无效或不完整</td><td lang="en">Invalid or incomplete strip triangle</td></tr>
+<tr id="UiReaderInvalidForkCount"><td><a href="#UiReaderInvalidForkCount">UiReaderInvalidForkCount</a></td><td>分叉数量无效</td><td lang="en">Invalid fork count</td></tr>
+<tr id="UiReaderInvalidForkRecord"><td><a href="#UiReaderInvalidForkRecord">UiReaderInvalidForkRecord</a></td><td>分叉记录无效</td><td lang="en">Invalid fork record</td></tr>
+<tr id="UiReaderInvalidForkAttachment"><td><a href="#UiReaderInvalidForkAttachment">UiReaderInvalidForkAttachment</a></td><td>分叉连接无效</td><td lang="en">Invalid fork attachment</td></tr>
+<tr id="UiReaderInvalidPadTransitionCount"><td><a href="#UiReaderInvalidPadTransitionCount">UiReaderInvalidPadTransitionCount</a></td><td>场坪过渡数量无效</td><td lang="en">Invalid pad transition count</td></tr>
+<tr id="UiReaderInvalidPadTransitionRecord"><td><a href="#UiReaderInvalidPadTransitionRecord">UiReaderInvalidPadTransitionRecord</a></td><td>场坪过渡记录无效</td><td lang="en">Invalid pad transition record</td></tr>
+<tr id="UiReaderInvalidWidthCount"><td><a href="#UiReaderInvalidWidthCount">UiReaderInvalidWidthCount</a></td><td>宽度记录数量无效</td><td lang="en">Invalid width count</td></tr>
+<tr id="UiReaderInvalidOrDuplicateWidthRecord"><td><a href="#UiReaderInvalidOrDuplicateWidthRecord">UiReaderInvalidOrDuplicateWidthRecord</a></td><td>宽度记录无效或重复</td><td lang="en">Invalid or duplicate width record</td></tr>
+<tr id="UiReaderInvalidLockCount"><td><a href="#UiReaderInvalidLockCount">UiReaderInvalidLockCount</a></td><td>锁定记录数量无效</td><td lang="en">Invalid lock count</td></tr>
+<tr id="UiReaderInvalidOrDuplicateElementLock"><td><a href="#UiReaderInvalidOrDuplicateElementLock">UiReaderInvalidOrDuplicateElementLock</a></td><td>元素锁定记录无效或重复</td><td lang="en">Invalid or duplicate element lock</td></tr>
+<tr id="UiReaderInvalidSavedRamps"><td><a href="#UiReaderInvalidSavedRamps">UiReaderInvalidSavedRamps</a></td><td>保存的坡道无效</td><td lang="en">Invalid saved ramps</td></tr>
+<tr id="UiReaderMissingProjectEndOrUnexpectedAdditional"><td><a href="#UiReaderMissingProjectEndOrUnexpectedAdditional">UiReaderMissingProjectEndOrUnexpectedAdditional</a></td><td>缺少项目结束标记或存在多余数据</td><td lang="en">Missing project end or unexpected additional data</td></tr>
+<tr id="UiReaderMultipleJunctionsRequireProjectVersion7"><td><a href="#UiReaderMultipleJunctionsRequireProjectVersion7">UiReaderMultipleJunctionsRequireProjectVersion7</a></td><td>多个交叉口需要项目版本 7</td><td lang="en">Multiple junctions require project version 7</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-File">文件与快照 · Files and snapshots</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="FileMenu"><td><a href="#FileMenu">FileMenu</a></td><td>文件  v</td><td lang="en">File  v</td></tr>
@@ -1794,6 +1830,29 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="FilePlantingNow"><td><a href="#FilePlantingNow">FilePlantingNow</a></td><td>正在导入并放置 {0} 个桩点…</td><td lang="en">Import: planting {0} stick(s)...</td></tr>
 <tr id="FilePlantProgress"><td><a href="#FilePlantProgress">FilePlantProgress</a></td><td>仍在导入并放置桩点（{0}/{1}）</td><td lang="en">Import: still planting ({0} of {1})</td></tr>
 <tr id="FileImportedSome"><td><a href="#FileImportedSome">FileImportedSome</a></td><td>已导入 {0} 个桩点，跳过 {1} 个（离其他桩点太近，或超出每种颜色 256 个的上限）。可撤销此操作。</td><td lang="en">Design imported: {0} stick(s), {1} skipped (too close to another stick, or past 256 a colour); undo takes it back</td></tr>
+<tr id="FileParseLine"><td><a href="#FileParseLine">FileParseLine</a></td><td>第 {0} 行：{1}</td><td lang="en">line {0}: {1}</td></tr>
+<tr id="FileParseImport"><td><a href="#FileParseImport">FileParseImport</a></td><td>导入：{0}</td><td lang="en">Import: {0}</td></tr>
+<tr id="FileParseNamed"><td><a href="#FileParseNamed">FileParseNamed</a></td><td>{0}：{1}</td><td lang="en">{0}: {1}</td></tr>
+<tr id="FileParseNew"><td><a href="#FileParseNew">FileParseNew</a></td><td>此设计由较新版模组生成（设计 v{0}），请更新模组</td><td lang="en">made by a newer version of the mod (design v{0}); update the mod</td></tr>
+<tr id="FileParseKey"><td><a href="#FileParseKey">FileParseKey</a></td><td>{0} 无效</td><td lang="en">invalid {0}</td></tr>
+<tr id="FileParseLoop"><td><a href="#FileParseLoop">FileParseLoop</a></td><td>未知的闭合道路颜色“{0}”</td><td lang="en">unknown loop colour &quot;{0}&quot;</td></tr>
+<tr id="FileParseColour"><td><a href="#FileParseColour">FileParseColour</a></td><td>未知颜色“{0}”</td><td lang="en">unknown colour &quot;{0}&quot;</td></tr>
+<tr id="FileParseNumber"><td><a href="#FileParseNumber">FileParseNumber</a></td><td>“{0}”不是数字</td><td lang="en">&quot;{0}&quot; is not a number</td></tr>
+<tr id="FileParseBoth"><td><a href="#FileParseBoth">FileParseBoth</a></td><td>{0} 同时用于场坪和道路</td><td lang="en">{0} is both a pad and a road</td></tr>
+<tr id="FileParsePad"><td><a href="#FileParsePad">FileParsePad</a></td><td>{0} 是场坪，却被标为闭合道路</td><td lang="en">{0} is marked as a loop but is a pad</td></tr>
+<tr id="FileAgainAdd"><td><a href="#FileAgainAdd">FileAgainAdd</a></td><td>{0}。请在 10 秒内再次按 {1} 添加 {2} 个元素（{3} 个点）。</td><td lang="en">{0}. {1} again within 10 s to add {2} elements ({3} points).</td></tr>
+<tr id="FileAgainPlant"><td><a href="#FileAgainPlant">FileAgainPlant</a></td><td>请在 10 秒内再次按 {0} 放置 {1} 个桩点（{2}）</td><td lang="en">{0} again within 10 s to plant {1} sticks ({2})</td></tr>
+<tr id="FileAnyway"><td><a href="#FileAnyway">FileAnyway</a></td><td>{0}。如仍要放置 {2} 个桩点，请在 10 秒内再次按 {1}</td><td lang="en">{0}. {1} again within 10 s to plant {2} sticks anyway</td></tr>
+<tr id="FileAgainReplace"><td><a href="#FileAgainReplace">FileAgainReplace</a></td><td>，替换 {0} 种颜色</td><td lang="en">, replacing {0} colours</td></tr>
+<tr id="FileAgainTrim"><td><a href="#FileAgainTrim">FileAgainTrim</a></td><td>。场坪裁剪值当前为 {0}，文件中为 {1}。请在导入面板应用</td><td lang="en">. Pad trim {0} here, {1} in file. Use Import panel to apply</td></tr>
+<tr id="FileAgainDiff"><td><a href="#FileAgainDiff">FileAgainDiff</a></td><td>地形不符（地面相差 {0}）</td><td lang="en">MADE ON OTHER TERRAIN (ground {0} off)</td></tr>
+<tr id="FileAgainUnsure"><td><a href="#FileAgainUnsure">FileAgainUnsure</a></td><td>无法判断，地面相差 {0}（之后开挖过？）</td><td lang="en">can&#x27;t tell: ground {0} off (dug since?)</td></tr>
+<tr id="FileAgainVersion"><td><a href="#FileAgainVersion">FileAgainVersion</a></td><td>来自此地图的其他版本</td><td lang="en">made on another version of this map</td></tr>
+<tr id="FileAgainMap"><td><a href="#FileAgainMap">FileAgainMap</a></td><td>来自地图 {0}</td><td lang="en">made on map {0}</td></tr>
+<tr id="FileAgainCheck"><td><a href="#FileAgainCheck">FileAgainCheck</a></td><td>请核对地图是否一致</td><td lang="en">Check that the map matches</td></tr>
+<tr id="FileAgainTies"><td><a href="#FileAgainTies">FileAgainTies</a></td><td>。手动连接会复制锚点位置</td><td lang="en">. Manual ties copy anchor positions</td></tr>
+<tr id="FileAgainButton"><td><a href="#FileAgainButton">FileAgainButton</a></td><td>添加</td><td lang="en">ADD</td></tr>
+<tr id="FileAgainStake"><td><a href="#FileAgainStake">FileAgainStake</a></td><td>放置标桩</td><td lang="en">PLANT</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Check">设计检查 · Design checks</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="CheckButton"><td><a href="#CheckButton">CheckButton</a></td><td>检查设计</td><td lang="en">Check design</td></tr>
@@ -1936,6 +1995,188 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SourceUnlinked"><td><a href="#SourceUnlinked">SourceUnlinked</a></td><td>未关联存档的草稿，可能无法重新打开</td><td lang="en">Unlinked draft - may not reopen</td></tr>
 <tr id="SourceAwaiting"><td><a href="#SourceAwaiting">SourceAwaiting</a></td><td>草稿，等待游戏自动存档</td><td lang="en">Draft - awaiting game autosave</td></tr>
 <tr id="SourceCountdown"><td><a href="#SourceCountdown">SourceCountdown</a></td><td>草稿，{0} 后首次自动存档</td><td lang="en">Draft - first autosave in {0}</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Result">操作结果 · Action results</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="ResultPoints"><td><a href="#ResultPoints">ResultPoints</a></td><td>按 {0} 使用 S&amp;D 点，然后选择一条 S&amp;D 道路。</td><td lang="en">Press {0} for S&amp;D points. Then select an S&amp;D road.</td></tr>
+<tr id="ResultCollision"><td><a href="#ResultCollision">ResultCollision</a></td><td>无法移动。距 {1} 桩点不足 {0}。游戏要求桩点至少相距 {2}，无法将此桩点放回。</td><td lang="en">Move refused: within {0} of a {1} stick. The game keeps sticks {2} apart (it could not plant this one back)</td></tr>
+<tr id="ResultMinimum"><td><a href="#ResultMinimum">ResultMinimum</a></td><td>无法移动。此处无法与所有其他桩点保持游戏要求的最小间距 {0}。</td><td lang="en">Move refused: no room {0} from every other stick there (the game&#x27;s minimum gap)</td></tr>
+<tr id="ResultAdded"><td><a href="#ResultAdded">ResultAdded</a></td><td>已添加 {0} 桩点，东坐标 {1}，北坐标 {2}，标高 {3}</td><td lang="en">{0} stick added at E {1} N {2}, {3}</td></tr>
+<tr id="ResultDeleted"><td><a href="#ResultDeleted">ResultDeleted</a></td><td>已删除 {0} 桩点 {1}（可撤销恢复）</td><td lang="en">{0} stick {1} deleted (undo puts it back)</td></tr>
+<tr id="ResultOffMap"><td><a href="#ResultOffMap">ResultOffMap</a></td><td>无法整体移动。将有 {0} 个桩点超出地图范围</td><td lang="en">Move all: refused, {0} stick(s) would leave the map</td></tr>
+<tr id="ResultMoved"><td><a href="#ResultMoved">ResultMoved</a></td><td>已整体移动 {1} 种颜色的 {0} 个桩点，dE {2}，dN {3}（{4}）。标高不变，可撤销。</td><td lang="en">Moved all {0} stick(s) in {1} colour(s) by dE {2} dN {3} ({4}), heights kept; undo puts them back</td></tr>
+<tr id="ResultStopped"><td><a href="#ResultStopped">ResultStopped</a></td><td>全部清除已停止，无法继续读取桩点。已移除 {0} 个桩点，可撤销恢复。</td><td lang="en">Clear all stopped (sticks no longer live): {0} stick(s) removed; undo puts them back</td></tr>
+<tr id="ResultRefused"><td><a href="#ResultRefused">ResultRefused</a></td><td>已移除 {1} 种颜色的 {0} 个桩点，游戏拒绝移除 {2} 个。可撤销恢复。</td><td lang="en">Clear all: {0} stick(s) removed from {1} colour(s), {2} the game refused; undo puts them back</td></tr>
+<tr id="ResultCleared"><td><a href="#ResultCleared">ResultCleared</a></td><td>已移除 {1} 种颜色的 {0} 个桩点。可一次撤销恢复。</td><td lang="en">Clear all: {0} stick(s) removed from {1} colour(s); undo puts them all back</td></tr>
+<tr id="ResultKept"><td><a href="#ResultKept">ResultKept</a></td><td>全部清除时保留了已锁定颜色的 {0} 个桩点</td><td lang="en">Clear all: {0} stick(s) in locked colours are kept</td></tr>
+<tr id="ResultRings"><td><a href="#ResultRings">ResultRings</a></td><td>未放置曲线桩点。{0} 个圆环离桩点太近。</td><td lang="en">Curve sticks: none placed ({0} ring(s) too close to sticks)</td></tr>
+<tr id="ResultSkipped"><td><a href="#ResultSkipped">ResultSkipped</a></td><td>已在 {2} 的圆环上放置 {0} 个 {1} 桩点，跳过 {3} 个（离其他桩点太近）。可撤销移除。</td><td lang="en">Curve sticks: {0} {1} sticks placed on {2}&#x27;s rings, {3} skipped (too close to another stick); undo removes them</td></tr>
+<tr id="ResultPlaced"><td><a href="#ResultPlaced">ResultPlaced</a></td><td>已在 {2} 的圆环上放置 {0} 个 {1} 桩点。可撤销移除。</td><td lang="en">Curve sticks: {0} {1} sticks placed on {2}&#x27;s rings; undo removes them</td></tr>
+<tr id="ResultSave"><td><a href="#ResultSave">ResultSave</a></td><td>无法保存 {0}：{1}</td><td lang="en">Could not save {0}: {1}</td></tr>
+<tr id="ResultUntouched"><td><a href="#ResultUntouched">ResultUntouched</a></td><td>S&amp;D 项目未改动。{0}</td><td lang="en">S&amp;D project left untouched. {0}</td></tr>
+<tr id="ResultShare"><td><a href="#ResultShare">ResultShare</a></td><td>CAD 已导出。S&amp;D 分享失败。{0}</td><td lang="en">CAD exported. S&amp;D share failed. {0}</td></tr>
+<tr id="ResultSingle"><td><a href="#ResultSingle">ResultSingle</a></td><td>设计已导出到 {0}。{1} 个单桩元素仅保存到 .csv 文件，生成元素线需要两个桩点。</td><td lang="en">Design exported to {0} ({1} one-stick feature(s) only in the .csv files: a feature line needs 2)</td></tr>
+<tr id="ResultExport"><td><a href="#ResultExport">ResultExport</a></td><td>设计已导出到 {2}，共 {0} 个元素、{1} 个桩点</td><td lang="en">Design exported: {0} feature(s), {1} stick(s) to {2}</td></tr>
+<tr id="ResultCopied"><td><a href="#ResultCopied">ResultCopied</a></td><td>Survey and Design 现在将文件保存在 {0}。已从 Documents\Dirt Town Surveys 复制 {1} 个文件，原文件夹未改动。</td><td lang="en">Survey and Design now keeps its files in {0}: copied {1} from Documents\Dirt Town Surveys (the old folder is untouched)</td></tr>
+<tr id="ResultMigrated"><td><a href="#ResultMigrated">ResultMigrated</a></td><td>Survey and Design 已将文件从模组文件夹移到 {0}</td><td lang="en">Survey and Design now keeps its files in {0}: moved from the mod&#x27;s folder</td></tr>
+<tr id="ResultUndoKey"><td><a href="#ResultUndoKey">ResultUndoKey</a></td><td>撤销键已从 Numpad 0 改为 {0}。可在模组设置中更改。</td><td lang="en">Undo changed from Numpad 0 to {0}. You can change it in the mod settings.</td></tr>
+<tr id="ResultOpenFailed"><td><a href="#ResultOpenFailed">ResultOpenFailed</a></td><td>无法打开 {0}</td><td lang="en">Cannot open {0}</td></tr>
+<tr id="ResultOpened"><td><a href="#ResultOpened">ResultOpened</a></td><td>已打开 {0}（按 Alt+Tab 切换）</td><td lang="en">Opened {0} (alt-tab to it)</td></tr>
+<tr id="ResultIncomplete"><td><a href="#ResultIncomplete">ResultIncomplete</a></td><td>烘焙未完成，已放置 {0} 个桩点。请勿整平。撤销可移除本批桩点。</td><td lang="en">Incomplete bake: {0} stakes planted. Do not grade. Use Undo to remove the batch.</td></tr>
+<tr id="ResultBaked"><td><a href="#ResultBaked">ResultBaked</a></td><td>已将 {0} 个桩点烘焙为 {1} 个场坪。请逐一检查整平网格。一次撤销即可移除整批。</td><td lang="en">Baked {0} stakes into {1} pad(s). Check each grade grid. One Undo removes the batch.</td></tr>
+<tr id="ResultPartial"><td><a href="#ResultPartial">ResultPartial</a></td><td>{0} 烘焙未完成，已放置 {1} 个，跳过 {2} 个。请勿整平。撤销可移除已放置的桩点。</td><td lang="en">Incomplete bake on {0}: {1} planted, {2} skipped. Do not grade. Undo removes the planted sticks.</td></tr>
+<tr id="ResultVerify"><td><a href="#ResultVerify">ResultVerify</a></td><td>无法确认 {0} 是含 {1} 个桩点的场坪。请勿整平。请检查该颜色或撤销。</td><td lang="en">Bake: could not verify {0} as a pad with {1} sticks. Do not grade. Check that colour or Undo.</td></tr>
+<tr id="ResultGuest"><td><a href="#ResultGuest">ResultGuest</a></td><td>已将 {0} 个桩点烘焙为 {1} 场坪。请与客机核对整平网格，再选择 {2} 使用 Hold Grade。撤销可移除场坪。</td><td lang="en">Baked {0} sticks into {1} pad. Compare its grade grid with guests, then select {2} for Hold Grade. Undo removes the pad.</td></tr>
+<tr id="ResultFrom"><td><a href="#ResultFrom">ResultFrom</a></td><td>已从 {2} 烘焙 {0} 个桩点到 {1} 场坪。可撤销移除。</td><td lang="en">Baked {0} sticks into {1} pad from {2}; undo removes them</td></tr>
+<tr id="ResultVerifyWait"><td><a href="#ResultVerifyWait">ResultVerifyWait</a></td><td>正在将 {0} 个桩点放置到 {1} 个场坪。请等待验证完成再整平。</td><td lang="en">Planting {0} stakes in {1} pad(s). Wait for verification before grading.</td></tr>
+<tr id="ResultOmitted"><td><a href="#ResultOmitted">ResultOmitted</a></td><td>正在将 {0} 的 {1} 个桩点烘焙为 {2} 场坪（另有 {3} 对因距其他桩点太近而跳过）…</td><td lang="en">Bake {0}: planting {1} sticks as {2} pad ({3} pair(s) left out: another stick too close)...</td></tr>
+<tr id="ResultBaking"><td><a href="#ResultBaking">ResultBaking</a></td><td>正在将 {0} 的 {1} 个桩点烘焙为 {2} 场坪…</td><td lang="en">Bake {0}: planting {1} sticks as {2} pad...</td></tr>
+<tr id="ResultImported"><td><a href="#ResultImported">ResultImported</a></td><td>已添加 {0} 个 S&amp;D 元素。撤销可移除此批导入。</td><td lang="en">Added {0} S&amp;D elements. Undo removes this import.</td></tr>
+<tr id="ResultNearest"><td><a href="#ResultNearest">ResultNearest</a></td><td>{0}：{1}（最接近 {2} 的游戏步长值）</td><td lang="en">{0}: {1} (nearest game step to {2})</td></tr>
+<tr id="ResultCreated"><td><a href="#ResultCreated">ResultCreated</a></td><td>已创建 {0}，包含 {1} 个曲线点</td><td lang="en">Created {0} with {1} curve points</td></tr>
+<tr id="ResultJoined"><td><a href="#ResultJoined">ResultJoined</a></td><td>{0} 已连接到 {1}，过渡长度 {2}，坡度上限 {3}%</td><td lang="en">{0} joined to {1} - {2} transition, {3}% slope limit</td></tr>
+<tr id="ResultFork"><td><a href="#ResultFork">ResultFork</a></td><td>已连接分叉，过渡长度 {0}，坡度上限 {1}%</td><td lang="en">Fork joined - {0} transition, {1}% slope limit</td></tr>
+<tr id="ResultRamp"><td><a href="#ResultRamp">ResultRamp</a></td><td>从 {0} 到 {1} 的坡道会使一个桩点移动 {2}（方案见地图）。请在 20 秒内再按一次应用，或清除标记。</td><td lang="en">Ramp {0} to {1} would move a stick {2} (the plan is on the map). Press again within 20 s to apply, or CLEAR the marks</td></tr>
+<tr id="ResultLoop"><td><a href="#ResultLoop">ResultLoop</a></td><td>{0} 是闭合道路，没有首尾桩点。请在地图上标记坡道起点和终点，再按一次调坡。</td><td lang="en">Grade road: {0} is a loop, with no first or last stick. Mark RAMP FROM and TO on the map, then press this again</td></tr>
+<tr id="ResultGrade"><td><a href="#ResultGrade">ResultGrade</a></td><td>{0} 会使一个桩点移动 {1}（方案见地图）。请在 20 秒内再按一次应用。</td><td lang="en">{0} would move a stick {1} (the plan is on the map). Press again within 20 s to apply</td></tr>
+<tr id="ResultGraded"><td><a href="#ResultGraded">ResultGraded</a></td><td>{0} 已从 {1} 调坡至 {2}（{3}%），更改了 {4} 个桩点</td><td lang="en">{0} graded {1} to {2} ({3}%): {4} stick(s) changed</td></tr>
+<tr id="ResultMaxRadius"><td><a href="#ResultMaxRadius">ResultMaxRadius</a></td><td>{0} 曲线半径 {1} 已达到相邻路段允许的上限</td><td lang="en">{0} curve radius {1} is the most its legs allow</td></tr>
+<tr id="ResultSameRadius"><td><a href="#ResultSameRadius">ResultSameRadius</a></td><td>{0} 曲线半径已为 {1}</td><td lang="en">{0} curve radius is already {1}</td></tr>
+<tr id="ResultLimit"><td><a href="#ResultLimit">ResultLimit</a></td><td>{0} 曲线半径 {1}，已达到相邻路段允许的上限</td><td lang="en">{0} curve radius {1}: the most its legs allow</td></tr>
+<tr id="ResultRadius"><td><a href="#ResultRadius">ResultRadius</a></td><td>{0} 曲线半径 {1}</td><td lang="en">{0} curve radius {1}</td></tr>
+<tr id="ResultDefault"><td><a href="#ResultDefault">ResultDefault</a></td><td>{0} 弯道超高已恢复默认值 {1}°（设置设计速度即可自动计算）</td><td lang="en">{0} bank back to the default: {1}° (set a design speed for auto)</td></tr>
+<tr id="ResultBank"><td><a href="#ResultBank">ResultBank</a></td><td>{0} 弯道超高 {1}°，宽 {4} 时外侧 +{2}，内侧 -{3}（R {5}）</td><td lang="en">{0} bank {1}°: outside edge +{2}, inside -{3} at {4} wide (R {5})</td></tr>
+<tr id="ResultAuto"><td><a href="#ResultAuto">ResultAuto</a></td><td>{0} 变坡点已恢复自动设置</td><td lang="en">{0} grade break back to auto</td></tr>
+<tr id="ResultMaximum"><td><a href="#ResultMaximum">ResultMaximum</a></td><td>{0} 变坡点最大值 {1}</td><td lang="en">{0} grade break maximum {1}</td></tr>
+<tr id="ResultTransition"><td><a href="#ResultTransition">ResultTransition</a></td><td>{0} 变坡过渡长度 {1}</td><td lang="en">{0} grade break transition {1}</td></tr>
+<tr id="ResultSharp"><td><a href="#ResultSharp">ResultSharp</a></td><td>{0} 变坡过渡为 0，直接变坡（再次减小可恢复自动设置）</td><td lang="en">{0} grade break 0: sharp break (decrease again: back to auto)</td></tr>
+<tr id="ResultPad"><td><a href="#ResultPad">ResultPad</a></td><td>请选择道路桩点来闭合道路（{0} 是场坪）</td><td lang="en">Loop: select a stick of a road ({0} is a pad)</td></tr>
+<tr id="ResultClose"><td><a href="#ResultClose">ResultClose</a></td><td>{0} 尚未闭合。按 {1} 闭合道路。</td><td lang="en">Loop: {0} is not a loop. Use {1} to close it.</td></tr>
+<tr id="ResultOrdinary"><td><a href="#ResultOrdinary">ResultOrdinary</a></td><td>{0} 已恢复为普通道路。游戏从相距最远的两个桩点开始，依次连接桩点。</td><td lang="en">{0} is an ordinary road again: the game links its sticks (end to end, from the two farthest apart)</td></tr>
+<tr id="ResultNeed"><td><a href="#ResultNeed">ResultNeed</a></td><td>{0} 至少需要 3 个桩点才能闭合</td><td lang="en">Loop: {0} needs 3 or more sticks</td></tr>
+<tr id="ResultBreak"><td><a href="#ResultBreak">ResultBreak</a></td><td>变坡点最大值 {0}</td><td lang="en">Grade break maximum {0}</td></tr>
+<tr id="ResultConfirm"><td><a href="#ResultConfirm">ResultConfirm</a></td><td>坡道会使一个点移动 {0}。请在 20 秒内再按一次应用。</td><td lang="en">Ramp moves a point {0}. Press again within 20 seconds to apply.</td></tr>
+<tr id="ResultNoRing"><td><a href="#ResultNoRing">ResultNoRing</a></td><td>其他可见道路在 {0} 范围内没有曲线圆环</td><td lang="en">No curve ring on another visible road within {0}</td></tr>
+<tr id="ResultNoEdge"><td><a href="#ResultNoEdge">ResultNoEdge</a></td><td>{0} 范围内没有其他可见道路的边缘</td><td lang="en">No other visible road edge within {0}</td></tr>
+<tr id="ResultSurface"><td><a href="#ResultSurface">ResultSurface</a></td><td>{0} 已吸附到 {1} 路面，标高 {2}</td><td lang="en">{0} to the surface of {1}: {2}</td></tr>
+<tr id="ResultCentre"><td><a href="#ResultCentre">ResultCentre</a></td><td>{0} 已吸附到 {1} 中心线，距离 {2}，标高 {3}</td><td lang="en">{0} onto the centre of {1}, {2} away, height {3}</td></tr>
+<tr id="ResultGround"><td><a href="#ResultGround">ResultGround</a></td><td>无法吸附到地面。{0} 下方没有地面。</td><td lang="en">Snap to ground: no ground under {0}</td></tr>
+<tr id="ResultRing"><td><a href="#ResultRing">ResultRing</a></td><td>{0} 范围内没有圆环。圆环位于其他颜色道路的弯道上。</td><td lang="en">Snap: no ring within {0}. Rings are on another colour&#x27;s road with a bend</td></tr>
+<tr id="ResultEdge"><td><a href="#ResultEdge">ResultEdge</a></td><td>{0} 范围内没有道路边缘（需为其他颜色的道路，半宽 {1}）</td><td lang="en">Snap to edge: no road edge within {0} (another colour&#x27;s road, road half width {1})</td></tr>
+<tr id="ResultLevel"><td><a href="#ResultLevel">ResultLevel</a></td><td>{0} 已调平至 {1}，更改了 {2} 个桩点</td><td lang="en">{0} levelled to {1}: {2} stick(s) changed</td></tr>
+<tr id="ResultSurvey"><td><a href="#ResultSurvey">ResultSurvey</a></td><td>测量时无法创建 {0}</td><td lang="en">Survey: cannot make {0}</td></tr>
+<tr id="ResultWorkshop"><td><a href="#ResultWorkshop">ResultWorkshop</a></td><td>无法验证此创意工坊地图。已保留原始地面快照，暂不使用。请检查地图配方。采集快捷键：{0}。</td><td lang="en">Original ground: cannot verify this Workshop map. The snapshot is kept but unused. Check the recipe. Capture shortcut: {0}.</td></tr>
+<tr id="ResultRetake"><td><a href="#ResultRetake">ResultRetake</a></td><td>正在按当前地面重新采集 {0} x {1}。按 {2} 停止并保留原快照（.bak）。</td><td lang="en">Original ground: re-taking {0} x {1} from the ground as it is now. Stop and keep the old one (.bak): {2}</td></tr>
+<tr id="ResultFirst"><td><a href="#ResultFirst">ResultFirst</a></td><td>首次到访此工地，正在采集整张地图的原始地面（{0} x {1}）</td><td lang="en">Original ground: first visit to this site, capturing the whole map ({0} x {1})</td></tr>
+<tr id="ResultCapture"><td><a href="#ResultCapture">ResultCapture</a></td><td>正在以 {2} 间距采集 {0} x {1} 的原始地面（保留已采集的网格）。按 {3} 停止。</td><td lang="en">Original ground: capturing {0} x {1} at {2} (cells already captured are kept). Stop: {3}</td></tr>
+<tr id="ResultSaved"><td><a href="#ResultSaved">ResultSaved</a></td><td>已保存原始地面：{0} x {1}，已采集 {2}%</td><td lang="en">Original ground saved: {0} x {1}, {2}% captured</td></tr>
+<tr id="ResultFailed"><td><a href="#ResultFailed">ResultFailed</a></td><td>保存原始地面失败：{0}</td><td lang="en">Original ground: saving failed: {0}</td></tr>
+<tr id="ResultBlade"><td><a href="#ResultBlade">ResultBlade</a></td><td>零桩点测试：道路不可用或铲刀宽度超过 {0}</td><td lang="en">Zero stakes: road unavailable or blade wider than {0}</td></tr>
+<tr id="ResultTemporary"><td><a href="#ResultTemporary">ResultTemporary</a></td><td>零桩点测试：临时超高 3.4°，位置 {0}。按 {1} 启动，按 {2} 移除。</td><td lang="en">Zero stakes: temporary 3.4° bank at {0}. Engage: {1}. Remove: {2}.</td></tr>
+<tr id="ResultSummary"><td><a href="#ResultSummary">ResultSummary</a></td><td>{0}：{1} 个元素、{2} 个桩点</td><td lang="en">{0}: {1} feature(s), {2} stake(s)</td></tr>
+<tr id="ResultLive"><td><a href="#ResultLive">ResultLive</a></td><td>已从游戏实时读取 {0} 个桩点</td><td lang="en">Sticks: read live from the game, {0} stake(s)</td></tr>
+<tr id="ResultWhole"><td><a href="#ResultWhole">ResultWhole</a></td><td>原始地面覆盖全图。仅当游戏未提供地图尺寸且没有设计时，才使用此范围（周围 {0}）。</td><td lang="en">Original ground covers the whole map; this size ({0} round you) is only used when the game gives no map size and there is no design</td></tr>
+<tr id="ResultPasses"><td><a href="#ResultPasses">ResultPasses</a></td><td>{0}：共 {1} 趟，起始位置高于设计面 {2}</td><td lang="en">{0}: {1} passes, start {2} above grade</td></tr>
+<tr id="ResultLocked"><td><a href="#ResultLocked">ResultLocked</a></td><td>无法移动。{0} 个桩点的颜色已锁定</td><td lang="en">Move refused: {0} stick(s) are in a locked colour</td></tr>
+<tr id="ResultOutside"><td><a href="#ResultOutside">ResultOutside</a></td><td>无法移动。{0} {1} 将超出地图范围</td><td lang="en">Move refused: {0} {1} would leave the map</td></tr>
+<tr id="ResultGap"><td><a href="#ResultGap">ResultGap</a></td><td>无法移动。{0} {1} 移动后将距另一桩点 {2}，游戏要求相距 {3}。未移动任何桩点。</td><td lang="en">Move refused: {0} {1} would end {2} from another stick (the game keeps sticks {3} apart). Nothing moved</td></tr>
+<tr id="ResultInterrupted"><td><a href="#ResultInterrupted">ResultInterrupted</a></td><td>{0}：已移动 {1}/{2} 个，游戏桩点在此期间发生变化</td><td lang="en">{0}: {1} of {2} moved (the game&#x27;s sticks changed under it)</td></tr>
+<tr id="ResultSplit"><td><a href="#ResultSplit">ResultSplit</a></td><td>已在 #{0} 后拆分，将 {1} 个桩点移到 {2}。按 {3} 撤销两侧的更改。</td><td lang="en">Split after #{0}: {1} sticks moved to {2}. Undo both sides: {3}.</td></tr>
+<tr id="ResultEditLocked"><td><a href="#ResultEditLocked">ResultEditLocked</a></td><td>无法编辑。{0} 个桩点的颜色已锁定</td><td lang="en">Edit refused: {0} stick(s) are in a locked colour</td></tr>
+<tr id="ResultSet"><td><a href="#ResultSet">ResultSet</a></td><td>{0} 已设为 {1}，更改了 {2} 个桩点</td><td lang="en">{0} to {1}: {2} stick(s) changed</td></tr>
+<tr id="ResultOffset"><td><a href="#ResultOffset">ResultOffset</a></td><td>{0} 已偏移 {1}，更改了 {2} 个桩点</td><td lang="en">{0} by {1}: {2} stick(s) changed</td></tr>
+<tr id="ResultNoGround"><td><a href="#ResultNoGround">ResultNoGround</a></td><td>{0} 已吸附到地面，更改了 {1} 个桩点。另有 {2} 个下方没有地面，保持不变。</td><td lang="en">{0} to the ground: {1} stick(s) changed, {2} with no ground left as they were</td></tr>
+<tr id="ResultToGround"><td><a href="#ResultToGround">ResultToGround</a></td><td>{0} 已吸附到地面，更改了 {1} 个桩点</td><td lang="en">{0} to the ground: {1} stick(s) changed</td></tr>
+<tr id="ResultUnlock"><td><a href="#ResultUnlock">ResultUnlock</a></td><td>{0} 已锁定。请先解锁，再用该颜色绘制。</td><td lang="en">{0} is locked: unlock it to draw into it</td></tr>
+<tr id="ResultEmpty"><td><a href="#ResultEmpty">ResultEmpty</a></td><td>{0} 已有桩点。新场坪需要空闲颜色。</td><td lang="en">{0} already has sticks: a new pad needs an empty colour</td></tr>
+<tr id="ResultFull"><td><a href="#ResultFull">ResultFull</a></td><td>{0}：{1}（另有 {2} 个无法放入）</td><td lang="en">{0}: {1} ({2} more would not fit)</td></tr>
+<tr id="ResultMissing"><td><a href="#ResultMissing">ResultMissing</a></td><td>无法新建 {0}。点 {1} 缺少标高。</td><td lang="en">New {0} refused: point {1} has no height</td></tr>
+<tr id="ResultInvalid"><td><a href="#ResultInvalid">ResultInvalid</a></td><td>无法新建 {0}。点 {1}：{2}</td><td lang="en">New {0} refused, point {1}: {2}</td></tr>
+<tr id="ResultCopy"><td><a href="#ResultCopy">ResultCopy</a></td><td>已将 {0} 个游戏桩点复制为 {1} 个新的 S&amp;D 元素。游戏桩点未变。在 S&amp;D 点中撤销可移除此副本。</td><td lang="en">Copied {0} game stakes into {1} new S&amp;D elements. Game stakes are unchanged. In S&amp;D points, Undo removes the copy.</td></tr>
+<tr id="ResultDeleteLocked"><td><a href="#ResultDeleteLocked">ResultDeleteLocked</a></td><td>无法删除。{0} 个桩点的颜色已锁定</td><td lang="en">Delete refused: {0} stick(s) are in a locked colour</td></tr>
+<tr id="ResultDelete"><td><a href="#ResultDelete">ResultDelete</a></td><td>{0}：已删除 {1} 个桩点（可撤销恢复）</td><td lang="en">{0}: {1} stick(s) deleted (undo puts them back)</td></tr>
+<tr id="ResultPreset"><td><a href="#ResultPreset">ResultPreset</a></td><td>轮盘鼠标预设：{0}</td><td lang="en">Radial mouse preset: {0}</td></tr>
+<tr id="ResultSetting"><td><a href="#ResultSetting">ResultSetting</a></td><td>设置被拒绝：{0}</td><td lang="en">Setting refused: {0}</td></tr>
+<tr id="ResultGame"><td><a href="#ResultGame">ResultGame</a></td><td>游戏拒绝设置：{0}</td><td lang="en">Setting refused by game: {0}</td></tr>
+<tr id="ResultController"><td><a href="#ResultController">ResultController</a></td><td>控制器：{0} = {1}</td><td lang="en">Controller: {0} = {1}</td></tr>
+<tr id="ResultShortcut"><td><a href="#ResultShortcut">ResultShortcut</a></td><td>已保存快捷键：{0} = {1}</td><td lang="en">Saved shortcut: {0} = {1}</td></tr>
+<tr id="ResultManual"><td><a href="#ResultManual">ResultManual</a></td><td>{0}：地图和叠加层已启用手动路径。游戏的 Hold Grade 仍使用游戏路线。</td><td lang="en">{0}: manual path ON for the map and overlay. Game Hold Grade uses the game&#x27;s route.</td></tr>
+<tr id="ResultReset"><td><a href="#ResultReset">ResultReset</a></td><td>{0}：已恢复游戏自动连线</td><td lang="en">{0}: reset to game auto-pathing</td></tr>
+<tr id="ResultDetached"><td><a href="#ResultDetached">ResultDetached</a></td><td>{0}：已断开 T 形交叉口</td><td lang="en">{0}: T-junction detached</td></tr>
+<tr id="ResultBranch"><td><a href="#ResultBranch">ResultBranch</a></td><td>{0}：已用同一颜色开始新分支（在附近继续放置桩点即可延伸）</td><td lang="en">{0}: started new branch in the same colour (plant more sticks nearby to extend it)</td></tr>
+<tr id="ResultName"><td><a href="#ResultName">ResultName</a></td><td>{0}：已清除名称</td><td lang="en">{0}: name cleared</td></tr>
+<tr id="ResultEnterBreak"><td><a href="#ResultEnterBreak">ResultEnterBreak</a></td><td>变坡过渡：请输入 0 至 {0}</td><td lang="en">Grade break: enter 0 to {0}</td></tr>
+<tr id="ResultEnterRadius"><td><a href="#ResultEnterRadius">ResultEnterRadius</a></td><td>曲线半径：请输入 {0} 至 {1}</td><td lang="en">Curve radius: enter {0} to {1}</td></tr>
+<tr id="ResultPosition"><td><a href="#ResultPosition">ResultPosition</a></td><td>放置 {0}：无法获取位置</td><td lang="en">Place {0}: position unavailable</td></tr>
+<tr id="ResultElevation"><td><a href="#ResultElevation">ResultElevation</a></td><td>放置 {0}：脚下没有地面标高</td><td lang="en">Place {0}: no ground elevation at your feet</td></tr>
+<tr id="ResultFeet"><td><a href="#ResultFeet">ResultFeet</a></td><td>已在脚下放置 {0} 点</td><td lang="en">{0} point placed at your feet</td></tr>
+<tr id="ResultWidth"><td><a href="#ResultWidth">ResultWidth</a></td><td>道路宽度已为 {0}</td><td lang="en">Road width: already {0}</td></tr>
+<tr id="ResultLeg"><td><a href="#ResultLeg">ResultLeg</a></td><td>路段宽度已为 {0}</td><td lang="en">Leg width: already {0}</td></tr>
+<tr id="ResultMachine"><td><a href="#ResultMachine">ResultMachine</a></td><td>机械 {0}   {1}</td><td lang="en">Machine {0}   {1}</td></tr>
+<tr id="ResultAutoBank"><td><a href="#ResultAutoBank">ResultAutoBank</a></td><td>{0} 弯道超高恢复自动设置：速度 {2} 时为 {1}°（R {3}）</td><td lang="en">{0} bank back to auto: {1}° at {2} (R {3})</td></tr>
+<tr id="ResultUnavailable"><td><a href="#ResultUnavailable">ResultUnavailable</a></td><td>{0}需要读取当前桩点，已保留此步骤</td><td lang="en">{0}: needs live sticks (the step is kept)</td></tr>
+<tr id="ResultChanged"><td><a href="#ResultChanged">ResultChanged</a></td><td>已保留{0}步骤。{1} 类型已改变，请先恢复原来的道路或场坪类型再重试。</td><td lang="en">{0} kept. {1} has changed type. Restore its previous Road/Pad type before retrying.</td></tr>
+<tr id="ResultBlocked"><td><a href="#ResultBlocked">ResultBlocked</a></td><td>已保留{0}步骤。目标位置 {1} 范围内有桩点。请腾出位置后重试。</td><td lang="en">{0} kept. A stick is within {1} of the target. Free the spot and try again.</td></tr>
+<tr id="ResultPaused"><td><a href="#ResultPaused">ResultPaused</a></td><td>{0}已暂停。请检查 {1} 桩点和颜色类型后重试。</td><td lang="en">{0} paused. Check the {1} stakes and colour type before retrying.</td></tr>
+<tr id="ResultSome"><td><a href="#ResultSome">ResultSome</a></td><td>仅部分{0}。已应用 {1}/{2} 项更改，跳过了缺失的桩点。</td><td lang="en">Partial {0}. Applied {1} of {2} changes. Skipped missing stakes.</td></tr>
+<tr id="ResultProgress"><td><a href="#ResultProgress">ResultProgress</a></td><td>{0}：第 {1}/{2} 步…</td><td lang="en">{0}: {1} of {2} steps...</td></tr>
+<tr id="ResultNeeds"><td><a href="#ResultNeeds">ResultNeeds</a></td><td>新建{0}需要读取当前桩点，并使用游戏的桩点编辑功能</td><td lang="en">New {0}: needs live sticks and the game&#x27;s stick edit</td></tr>
+<tr id="ResultNothing"><td><a href="#ResultNothing">ResultNothing</a></td><td>新建{0}：没有可放置的桩点（{1} 个点）</td><td lang="en">New {0}: nothing to plant ({1} points)</td></tr>
+<tr id="ResultKind"><td><a href="#ResultKind">ResultKind</a></td><td>{0} 已用于{1}，不能再用于{2}</td><td lang="en">{0} is a {1}: a {2} cannot go in it</td></tr>
+<tr id="ResultStarted"><td><a href="#ResultStarted">ResultStarted</a></td><td>已开始绘制 {0} {1}，右键单击添加后续桩点</td><td lang="en">New {0} {1} started: right-click to add its next sticks</td></tr>
+<tr id="ResultImport"><td><a href="#ResultImport">ResultImport</a></td><td>导入</td><td lang="en">Import</td></tr>
+<tr id="ResultBake"><td><a href="#ResultBake">ResultBake</a></td><td>烘焙</td><td lang="en">Bake</td></tr>
+<tr id="ResultOne"><td><a href="#ResultOne">ResultOne</a></td><td>已{0} 1 项更改</td><td lang="en">{0} 1 change</td></tr>
+<tr id="ResultMany"><td><a href="#ResultMany">ResultMany</a></td><td>已{0} {1} 项更改</td><td lang="en">{0} {1} changes</td></tr>
+<tr id="ResultRemove"><td><a href="#ResultRemove">ResultRemove</a></td><td>{0}：已移除 {1} 个桩点</td><td lang="en">{0}: {1} stick(s) removed</td></tr>
+<tr id="ResultRemoveUndo"><td><a href="#ResultRemoveUndo">ResultRemoveUndo</a></td><td>{0}：已移除 {1} 个桩点（可撤销恢复）</td><td lang="en">{0}: {1} stick(s) removed (undo puts them back)</td></tr>
+<tr id="ResultFlatAuto"><td><a href="#ResultFlatAuto">ResultFlatAuto</a></td><td>{0} 超高 0°，横向水平（再次减小可恢复自动设置）</td><td lang="en">{0} bank 0°: level across (bank down again: back to auto)</td></tr>
+<tr id="ResultFlatDefault"><td><a href="#ResultFlatDefault">ResultFlatDefault</a></td><td>{0} 超高 0°，横向水平（再次减小可恢复默认值）</td><td lang="en">{0} bank 0°: level across (bank down again: back to the default)</td></tr>
+<tr id="ResultSwap"><td><a href="#ResultSwap">ResultSwap</a></td><td>闭合顺序：{0} 与 {1} 已互换，道路现在先经过另一点</td><td lang="en">Loop order: {0} and {1} swapped places, so the road now runs to the other one first</td></tr>
+<tr id="ResultCross"><td><a href="#ResultCross">ResultCross</a></td><td>{0} 与 {1} 已互换，道路现在先经过另一点。路线出现自交，按 {2} 整理。</td><td lang="en">Loop order: {0} and {1} swapped places, so the road now runs to the other one first. It crosses itself now. Use {2} to tidy it.</td></tr>
+<tr id="ResultTidy"><td><a href="#ResultTidy">ResultTidy</a></td><td>{0} 闭合道路已整理，经过 {1} 个桩点的最短路线为 {2}。4 秒内再按 {3} 可重新打开道路。</td><td lang="en">{0} loop tidied: the shortest way round its {1} sticks, {2}. Use {3} again within 4 s to reopen the road</td></tr>
+<tr id="ResultTidyAlready"><td><a href="#ResultTidyAlready">ResultTidyAlready</a></td><td>{0} 已是经过 {1} 个桩点的最短闭合路线，全长 {2}。4 秒内再按 {3} 可重新打开道路。</td><td lang="en">{0} loop already tidy: the shortest way round its {1} sticks, {2}. Use {3} again within 4 s to reopen the road</td></tr>
+<tr id="ResultCrossed"><td><a href="#ResultCrossed">ResultCrossed</a></td><td>{0} 已闭合。放置顺序导致 {1} 处自交，已改用最短路线（{2} 个桩点，全长 {3}）。游戏的 Hold Grade 使用游戏桩点。</td><td lang="en">{0} is a loop: the order you placed them crossed itself {1} time(s), so it takes the shortest way round ({2} sticks, {3}). Game Hold Grade uses game stakes</td></tr>
+<tr id="ResultOrdered"><td><a href="#ResultOrdered">ResultOrdered</a></td><td>{0} 已按放置顺序闭合，共 {1} 个桩点，全长 {2}。游戏的 Hold Grade 使用游戏桩点。</td><td lang="en">{0} is a loop: {1} sticks in the order you placed them, {2} round. Game Hold Grade uses game stakes</td></tr>
+<tr id="ResultSnapSurface"><td><a href="#ResultSnapSurface">ResultSnapSurface</a></td><td>{0} 的点 {1} 已吸附到 {2} 路面，标高 {3}</td><td lang="en">{0} point {1} to the surface of {2}: {3}</td></tr>
+<tr id="ResultSnapCentre"><td><a href="#ResultSnapCentre">ResultSnapCentre</a></td><td>{0} 的点 {1} 已吸附到 {2} 中心线，标高 {3}</td><td lang="en">{0} point {1} onto the centre of {2}: {3}</td></tr>
+<tr id="ResultMovePoint"><td><a href="#ResultMovePoint">ResultMovePoint</a></td><td>{0} 已移动 {1}，新位置 E {2}  N {3}</td><td lang="en">{0} moved {1} to E {2}  N {3}</td></tr>
+<tr id="ResultSnapRing"><td><a href="#ResultSnapRing">ResultSnapRing</a></td><td>{0} 已移动 {1}，吸附到 {2} 的圆环 {3}，标高 {4}</td><td lang="en">{0} snapped {1} onto {2} ring {3}, height {4}</td></tr>
+<tr id="ResultChangedMap"><td><a href="#ResultChangedMap">ResultChangedMap</a></td><td>地图自 {0} 采集后发生变化。原始地面快照已停用。按 {1} 重新采集（旧快照保留为 .bak）。</td><td lang="en">Original ground: map changed since capture on {0}. Snapshot unused. Recapture shortcut: {1} (old one kept as .bak)</td></tr>
+<tr id="ResultChangedUnknown"><td><a href="#ResultChangedUnknown">ResultChangedUnknown</a></td><td>地图在采集后发生变化。原始地面快照已停用。按 {0} 重新采集（旧快照保留为 .bak）。</td><td lang="en">Original ground: map changed since capture. Snapshot unused. Recapture shortcut: {0} (old one kept as .bak)</td></tr>
+<tr id="ResultRetakeDate"><td><a href="#ResultRetakeDate">ResultRetakeDate</a></td><td>已于 {0} 采集原始地面。4 秒内再按 {1} 可按当前地面重新采集。</td><td lang="en">Original ground is already captured on {0}. Repeat within 4 s to retake from current ground. Shortcut: {1}</td></tr>
+<tr id="ResultRetakeNow"><td><a href="#ResultRetakeNow">ResultRetakeNow</a></td><td>已采集原始地面。4 秒内再按 {0} 可按当前地面重新采集。</td><td lang="en">Original ground is already captured. Repeat within 4 s to retake from current ground. Shortcut: {0}</td></tr>
+<tr id="ResultGradeOne"><td><a href="#ResultGradeOne">ResultGradeOne</a></td><td>从 #{1} 起按道路顺序设置 {0}% 坡度，按游戏标高步长更改了 {2} 处标高</td><td lang="en">Grade {0}% from #{1} in road order: {2} height changed (game height steps)</td></tr>
+<tr id="ResultGradeMany"><td><a href="#ResultGradeMany">ResultGradeMany</a></td><td>从 #{1} 起按道路顺序设置 {0}% 坡度，按游戏标高步长更改了 {2} 处标高</td><td lang="en">Grade {0}% from #{1} in road order: {2} heights changed (game height steps)</td></tr>
+<tr id="ResultReject"><td><a href="#ResultReject">ResultReject</a></td><td>无法新建 {0}。游戏拒绝点 {1}（离桩点太近或超出地图范围）。</td><td lang="en">New {0} refused: the game would not take point {1} (too close to a stick, or off the map)</td></tr>
+<tr id="ResultRolledBack"><td><a href="#ResultRolledBack">ResultRolledBack</a></td><td>无法新建 {0}。游戏拒绝点 {1}（离桩点太近或超出地图范围），其余点已撤回。</td><td lang="en">New {0} refused: the game would not take point {1} (too close to a stick, or off the map); the others were taken back</td></tr>
+<tr id="ResultSnapOn"><td><a href="#ResultSnapOn">ResultSnapOn</a></td><td>{0}：已重新启用桩点自动吸附</td><td lang="en">{0}: stick auto-snap re-enabled</td></tr>
+<tr id="ResultSnapOff"><td><a href="#ResultSnapOff">ResultSnapOff</a></td><td>{0}：已禁用桩点自动吸附（连接已断开）</td><td lang="en">{0}: stick auto-snap disabled (unlinked)</td></tr>
+<tr id="ResultCap"><td><a href="#ResultCap">ResultCap</a></td><td>{0}：端点已封闭（新桩点不会自动追加到此处）</td><td lang="en">{0}: endpoint capped (new sticks will not auto-append here)</td></tr>
+<tr id="ResultUncap"><td><a href="#ResultUncap">ResultUncap</a></td><td>{0}：已解除端点封闭</td><td lang="en">{0}: endpoint uncapped</td></tr>
+<tr id="ResultSession"><td><a href="#ResultSession">ResultSession</a></td><td>设计车辆：{0}（无法写入设置文件，仅本次有效）</td><td lang="en">Design vehicle: {0} (this session: the settings file could not be written)</td></tr>
+<tr id="ResultVehicle"><td><a href="#ResultVehicle">ResultVehicle</a></td><td>设计车辆：{0}</td><td lang="en">Design vehicle: {0}</td></tr>
+<tr id="ResultHidden"><td><a href="#ResultHidden">ResultHidden</a></td><td>世界叠加层：已隐藏 {0}</td><td lang="en">World overlay: {0} hidden</td></tr>
+<tr id="ResultShown"><td><a href="#ResultShown">ResultShown</a></td><td>世界叠加层：已显示 {0}</td><td lang="en">World overlay: {0} shown</td></tr>
+<tr id="ResultGuestLock"><td><a href="#ResultGuestLock">ResultGuestLock</a></td><td>{0} 已锁定，本次游戏中无法通过地图或按键编辑</td><td lang="en">{0} locked: the map and keys will not edit it (this session)</td></tr>
+<tr id="ResultHostLock"><td><a href="#ResultHostLock">ResultHostLock</a></td><td>{0} 已锁定，无法通过地图或按键编辑（按存档保留）</td><td lang="en">{0} locked: the map and keys will not edit it (kept per save)</td></tr>
+<tr id="ResultUnlocked"><td><a href="#ResultUnlocked">ResultUnlocked</a></td><td>{0} 已解锁，可以重新编辑</td><td lang="en">{0} unlocked: editing allowed again</td></tr>
+<tr id="ResultMoveNamed"><td><a href="#ResultMoveNamed">ResultMoveNamed</a></td><td>{0} {1} 已移动 {2}，新位置 E {3}  N {4}</td><td lang="en">{0} {1} moved {2} to E {3}  N {4}</td></tr>
+<tr id="ResultSnapLeft"><td><a href="#ResultSnapLeft">ResultSnapLeft</a></td><td>{0} 已移动 {1}，吸附到 {2} 左侧边缘，标高 {3}</td><td lang="en">{0} snapped {1} onto the left edge of {2}, height {3}</td></tr>
+<tr id="ResultSnapLeftEnd"><td><a href="#ResultSnapLeftEnd">ResultSnapLeftEnd</a></td><td>{0} 已移动 {1}，吸附到 {2} 左侧边缘端点，标高 {3}</td><td lang="en">{0} snapped {1} onto the left edge of {2} (at its end), height {3}</td></tr>
+<tr id="ResultSnapRight"><td><a href="#ResultSnapRight">ResultSnapRight</a></td><td>{0} 已移动 {1}，吸附到 {2} 右侧边缘，标高 {3}</td><td lang="en">{0} snapped {1} onto the right edge of {2}, height {3}</td></tr>
+<tr id="ResultSnapRightEnd"><td><a href="#ResultSnapRightEnd">ResultSnapRightEnd</a></td><td>{0} 已移动 {1}，吸附到 {2} 右侧边缘端点，标高 {3}</td><td lang="en">{0} snapped {1} onto the right edge of {2} (at its end), height {3}</td></tr>
+<tr id="ResultWholeLimited"><td><a href="#ResultWholeLimited">ResultWholeLimited</a></td><td>整条道路宽度已限制为 {0}。</td><td lang="en">Whole road width limited to {0}.</td></tr>
+<tr id="ResultWholeLimitedNarrow"><td><a href="#ResultWholeLimitedNarrow">ResultWholeLimitedNarrow</a></td><td>整条道路宽度已限制为 {0}。低于建议的最小值。</td><td lang="en">Whole road width limited to {0}. Below the recommended minimum.</td></tr>
+<tr id="ResultWholeSet"><td><a href="#ResultWholeSet">ResultWholeSet</a></td><td>整条道路宽度已设为 {0}。</td><td lang="en">Whole road width set to {0}.</td></tr>
+<tr id="ResultWholeSetNarrow"><td><a href="#ResultWholeSetNarrow">ResultWholeSetNarrow</a></td><td>整条道路宽度已设为 {0}。低于建议的最小值。</td><td lang="en">Whole road width set to {0}. Below the recommended minimum.</td></tr>
+<tr id="ResultSegmentLimited"><td><a href="#ResultSegmentLimited">ResultSegmentLimited</a></td><td>路段宽度已限制为 {0}。</td><td lang="en">Segment width limited to {0}.</td></tr>
+<tr id="ResultSegmentLimitedNarrow"><td><a href="#ResultSegmentLimitedNarrow">ResultSegmentLimitedNarrow</a></td><td>路段宽度已限制为 {0}。低于建议的最小值。</td><td lang="en">Segment width limited to {0}. Below the recommended minimum.</td></tr>
+<tr id="ResultSegmentSet"><td><a href="#ResultSegmentSet">ResultSegmentSet</a></td><td>路段宽度已设为 {0}。</td><td lang="en">Segment width set to {0}.</td></tr>
+<tr id="ResultSegmentSetNarrow"><td><a href="#ResultSegmentSetNarrow">ResultSegmentSetNarrow</a></td><td>路段宽度已设为 {0}。低于建议的最小值。</td><td lang="en">Segment width set to {0}. Below the recommended minimum.</td></tr>
+<tr id="ResultRenamed"><td><a href="#ResultRenamed">ResultRenamed</a></td><td>{0} 已改名为“{1}”</td><td lang="en">{0} is now &quot;{1}&quot;</td></tr>
+<tr id="ResultGuestName"><td><a href="#ResultGuestName">ResultGuestName</a></td><td>{0} 已改名为“{1}”（仅本次有效，客机名称不会保存）</td><td lang="en">{0} is now &quot;{1}&quot; (this session: a guest&#x27;s names are not saved)</td></tr>
+<tr id="ResultLaterName"><td><a href="#ResultLaterName">ResultLaterName</a></td><td>{0} 已改名为“{1}”（识别工地后保存）</td><td lang="en">{0} is now &quot;{1}&quot; (saved once the site is known)</td></tr>
+<tr id="ResultMoveGap"><td><a href="#ResultMoveGap">ResultMoveGap</a></td><td>{0} 已移动 {1}，新位置 E {2}  N {3}（与 {5} 桩点保持游戏要求的最小间距 {4}）</td><td lang="en">{0} moved {1} to E {2}  N {3} (kept {4} from a {5} stick: the game&#x27;s minimum gap)</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-History">撤销与重做 · Undo and redo</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="HistoryUndo"><td><a href="#HistoryUndo">HistoryUndo</a></td><td>撤销</td><td lang="en">Undo</td></tr>

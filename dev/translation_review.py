@@ -38,6 +38,8 @@ GROUPS = {
     "Profile": "道路纵断面 · Road profile",
     "Map": "地图 · Map",
     "Source": "设计来源 · Design source",
+    "UiReader": "文件读取 · File reader",
+    "Result": "操作结果 · Action results",
     "History": "撤销与重做 · Undo and redo",
     "Draw": "绘制工具 · Drawing",
     "Pad": "场坪 · Pads",

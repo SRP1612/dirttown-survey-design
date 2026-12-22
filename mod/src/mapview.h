@@ -107,6 +107,7 @@
 #include "caption_controls.h"
 #include "drawing_reason.h"
 #include "bake_text.h"
+#include "result_text.h"
 #include "word_wrap.h"
 #include "stakeout.h"
 #include "align.h"
@@ -245,6 +246,11 @@ inline l10n::Line PlayerNotice(const char* text, ImFont* face) {
                 if (notice_fields::Fields(raw,rule,args)) return Format(rule.msg,face,{args[0],args[1]});
             }
         }
+        if (raw.find(" again within 10 s to ") != std::string_view::npos)
+            return result_text::ConfirmImport(raw,face);
+        Line result{};
+        if (result_text::Translate(raw,face,result)) return result;
+        if (raw.starts_with("Import: ") && !FindCaption(text)) return result_text::Import(raw,face);
         for (auto msg : {HistoryDone, HistoryAgain, BakePlantFailure}) {
             const std::string_view pattern(msg.text[0]);
             const auto prefix = pattern.substr(0,pattern.find('{'));
@@ -3232,7 +3238,7 @@ inline std::string PreviewNumber(double value, const char* fmt = "%.2f") {
 inline l10n::Line ImportSummary(const ImportItem& file, ImFont* face) {
     using namespace l10n;
     if (file.parts.empty()) {
-        if (file.verdict < 0) return {file.about, face};
+        if (file.verdict < 0) return Compose(face, [&](Sentence& tr) { return result_text::Reader(tr,file.about); });
         auto c = Caption(file.about.c_str(), face);
         return {c.text, c.font};
     }

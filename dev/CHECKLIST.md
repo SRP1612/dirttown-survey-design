@@ -1119,7 +1119,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Run the optional dt_preflight.py on a sample .dtdesign with a known out-of-bounds point. Compare runs with and without a map extent.
 - **Expect** The explicit extent reports one out-of-bounds stake. Without one, bounds remain unverified. Input files stay unchanged.
-- **UI and guide capture** Capture the bounds warning and count in the report with local paths hidden. In zh-CN and en, compare the same view. Check terrain and quantity text, then contrast 添加 with 放置标桩 and their 10-second prompts.
+- **UI and guide capture** Capture the bounds warning and count in the report with local paths hidden. In zh-CN and en, compare the same view. Check terrain and quantity text, then contrast 添加 with 放置标桩 and their 10-second prompts. Include a single replacement with a trim difference and an invalid file with a known line number.
 
 ### Append a project to an existing layout
 

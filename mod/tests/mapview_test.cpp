@@ -2723,6 +2723,27 @@ static void TestLocalization() {
         CHECK(fallback.text == "Zoom to \xef\xbf\xbf");
         CHECK(mapview::PlayerNotice("Import: no elements", nullptr).text == UiSayImportNoElements.text[zh]);
         Sentence world{zh};
+        CHECK(mapview::PlayerNotice("same terrain. Manual ties copy anchor positions. ADD again within 10 s to add 3 elements (10 points).",font).text ==
+              world(FileAgainAdd,{world(UiImportSameTerrain)+world(FileAgainTies),world(FileAgainButton),"3","10"}));
+        CHECK(mapview::PlayerNotice("F10 again within 10 s to plant 7 sticks, replacing 1 colour. Pad trim 2 m here, 3 m in file. Use Import panel to apply (same terrain)",font).text ==
+              world(FileAgainPlant,{"F10","7",world(UiImportSameTerrain)}) + world(FileAgainReplace,{"1"}) + world(FileAgainTrim,{"2 m","3 m"}));
+        CHECK(mapview::PlayerNotice("MADE ON OTHER TERRAIN (ground 1.5 ft off). PLANT again within 10 s to plant 6 sticks anyway",font).text ==
+              world(FileAnyway,{world(FileAgainDiff,{"1.5 ft"}),world(FileAgainStake),"6"}));
+        const auto reason = world(FileParseLine,{"17",world(FileParseColour,{"Blue## {0}"})});
+        CHECK(mapview::PlayerNotice("Import: A 50%.txt: line 17: unknown colour \"Blue## {0}\"",font).text ==
+              world(FileParseImport,{world(FileParseNamed,{"A 50%.txt",reason})}));
+        CHECK(mapview::PlayerNotice("North {0} by -0.25 ft: 2 stick(s) changed",font).text ==
+              world(ResultOffset,{"North {0}","-0.25 ft","2"}));
+        CHECK(mapview::PlayerNotice("R2 bank 3.0\xC2\xB0: outside edge +10.0 cm, inside -10.0 cm at 4 m wide (R 32.0)",font).text ==
+              world(ResultBank,{"R2","3.0","10.0 cm","10.0 cm","4 m","32.0"}));
+        CHECK(mapview::PlayerNotice("New Blue: nothing to plant (0 points)",font).text == "New Blue: nothing to plant (0 points)");
+        CHECK(mapview::PlayerNotice("New pad: nothing to plant (0 points)",font).text ==
+              world(ResultNothing,{world(LegendPad),"0"}));
+        const char* badUnit = "North by -0.25 yd: 2 stick(s) changed";
+        CHECK(mapview::PlayerNotice(badUnit,font).text == badUnit);
+        const char* badFile = "Import: project.txt: line 5: unrecognized data";
+        CHECK(mapview::PlayerNotice(badFile,font).text == badFile);
+        CHECK(mapview::PlayerNotice("Design vehicle: \xef\xbf\xbf",font).text == "Design vehicle: \xef\xbf\xbf");
         CHECK(mapview::PlayerNotice("Exported 4 points to share\\A {0} 50% and CAD files to civil3d.",font).text ==
               world(FileSharedPoints,{"4","A {0} 50%"}));
         CHECK(mapview::PlayerNotice("Import: still planting (4 of 6)",font).text == world(FilePlantProgress,{"4","6"}));

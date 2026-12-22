@@ -1,6 +1,8 @@
 """Run with python -I dev/test_locales.py from the checkout root."""
 from pathlib import Path
+import re
 import sys
+import tomllib
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mod"))
@@ -15,6 +17,21 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(index.split(), ["UiAdd,", "UiZoom,"])
         with self.assertRaisesRegex(ValueError, "Ambiguous"):
             locales.generate(dict(source, UiAgain="Add"), {"zh-CN": {}})
+
+    def test_result_templates_match_the_display_parser(self):
+        src = Path(__file__).resolve().parents[1] / "mod" / "src"
+        catalog = tomllib.loads((src / "locales/en.toml").read_text("utf-8"))
+        rules = (src / "result_text.h").read_text("utf-8")
+        matches = re.findall(r'\{(Result\w+),"([^"]+)"\}', rules)
+        expected = {k for k, v in catalog.items() if k.startswith("Result") and "{" in v}
+        self.assertEqual(expected, {key for key, _ in matches})
+        self.assertEqual(len(expected), len(matches))
+        for key, fields in matches:
+            with self.subTest(key=key):
+                self.assertRegex(fields, "^[adfpsu]{1,6}$")
+                slots = re.findall(r"\{(\d)\}", catalog[key])
+                self.assertEqual(slots, [str(i) for i in range(len(fields))])
+                self.assertNotIn("}{", catalog[key])
 
     def test_preserve_utf8_without_compiler_codepage(self):
         literal = locales.literal('填1"\\')
