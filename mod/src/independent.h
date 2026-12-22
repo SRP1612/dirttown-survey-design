@@ -25,6 +25,7 @@ inline constexpr double kTolerance = 1e-5;
 struct ForkLink {
     uint32_t main = 0, tip = 0, approach = 0;
     double length = 0, gradeLimit = .20;
+    bool surfaceAnchor = false; // The branch tip is on the fitted surface, free of the control point.
 };
 // Unlike a fork, a transition connects a point to an entire pad surface.
 // Neither an individual pad vertex nor the authored road height is constrained.
@@ -97,13 +98,15 @@ inline bool ResolveFork(const Project& p, const ForkLink& link, ForkRef& result,
         return fail("A fork needs two separate open roads");
     const auto& main = p.features[r.main].pts;
     const auto& branch = p.features[r.branch].pts;
-    if (!anchor || anchor+1 >= main.size() || branch.size() < 2 || (tip && tip+1 != branch.size()))
+    if ((!link.surfaceAnchor && (!anchor || anchor+1 >= main.size())) || main.size()<2 ||
+        branch.size() < 2 || (tip && tip+1 != branch.size()))
         return fail("Join a branch endpoint to an interior through-road point");
     const auto& a = main[anchor];
     const auto& b = branch[tip];
-    if (a.x != b.x || a.z != b.z || a.y != b.y)
+    if (!link.surfaceAnchor && (a.x != b.x || a.z != b.z || a.y != b.y))
         return fail("Snap the branch endpoint to the through-road point first");
     r.atEnd = tip != 0;
+    if (link.surfaceAnchor && link.approach) return fail("A surface join has no authored approach");
     if (link.approach) {
         const auto& v = main[anchor-1].id == link.approach ? main[anchor-1] : main[anchor+1];
         if (v.id != link.approach) return fail("Fork approach must be an adjacent through-road point");
@@ -218,6 +221,7 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
         if (f.area < 0 || !slots.insert(f.area).second) return fail("Invalid or repeated display slot");
         if (!f.elementId || f.elementId >= project.nextElementId || !elements.insert(f.elementId).second)
             return fail("Missing, duplicate or stale element ID");
+        if (f.displayColour < -1 || f.displayColour > 7) return fail("Invalid element display colour");
         if (f.name.find_first_of("\r\n\0", 0, 3) != std::string::npos) return fail("Invalid feature name");
         if (f.pts.empty() || f.pts.size() > size_t((std::numeric_limits<int>::max)()) ||
             (f.closed && f.pts.size() < 3)) return fail("Invalid feature point count");
@@ -304,6 +308,8 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
 // the same layout with extended slots. V5 adds pad transitions and V6 adds widths.
 // Keep writing the oldest compatible format after detaching or clearing.
 inline unsigned ProjectVersion(const Project& p) {
+    for (const auto& f : p.features) if (f.displayColour != -1) return 11;
+    for (const auto& link : p.forks) if (link.surfaceAnchor) return 11;
     // V10: a pad with points inside its drawn outline keeps its outline count in ring (#57)
     for (const auto& f : p.features) if (f.pad && !f.shapedPad && f.ring) return 10;
     // V9: a pad's loop flag is its drawn outline (#57); older readers would take it as a road loop and refuse it
@@ -334,7 +340,9 @@ inline std::string Encode(const Project& project) {
     for (const auto& f : project.features) {
         out << (f.shapedPad ? "strip" : f.pad ? "pad" : "road") << ' ' << f.elementId << ' ' << f.area << ' '
             << (f.pad ? f.drawnOutline : f.closed) << ' '
-            << f.pts.size() << ' ' << f.ring << ' ' << f.tri.size() << ' ' << std::quoted(f.name) << '\n';
+            << f.pts.size() << ' ' << f.ring << ' ' << f.tri.size() << ' ' << std::quoted(f.name);
+        if (version >= 11) out << ' ' << f.displayColour;
+        out << '\n';
         for (const auto& p : f.pts)
             out << "p " << p.id << ' ' << p.x << ' ' << p.z << ' ' << p.y << ' ' << p.r << ' ' << p.b
                 << ' ' << p.grade << ' ' << p.gradeRadius << '\n';
@@ -342,8 +350,11 @@ inline std::string Encode(const Project& project) {
     }
     {
         out << "forks " << project.forks.size() << '\n';
-        for (const auto& f : project.forks)
-            out << "fork " << f.main << ' ' << f.tip << ' ' << f.approach << ' ' << f.length << ' ' << f.gradeLimit << '\n';
+        for (const auto& f : project.forks) {
+            out << "fork " << f.main << ' ' << f.tip << ' ' << f.approach << ' ' << f.length << ' ' << f.gradeLimit;
+            if (version >= 11) out << ' ' << f.surfaceAnchor;
+            out << '\n';
+        }
     }
     if (version >= 5) {
         out << "pads " << project.pads.size() << '\n';
@@ -412,7 +423,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     std::string tag;
     size_t count = 0;
     unsigned version;
-    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 10 ||
+    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 11 ||
         (version >= 3 && !Number(in, project.nextElementId)) ||
         !Number(in, project.nextId) || !Number(in, count) || (version < 4 && count > 8) ||
         count >= project.nextId || (version >= 3 && count >= project.nextElementId))
@@ -430,6 +441,8 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
             !std::isspace(char(in.peek()), std::locale::classic())) return fail("Invalid feature header");
         f.pad = tag != "road";
         f.shapedPad = tag == "strip";
+        if (version >= 11 && (!Number(in,f.displayColour) || f.displayColour < -1 || f.displayColour > 7))
+            return fail("Invalid element display colour");
         // V9 pads: the flag is the drawn outline. Earlier files never set it on a pad (Validate refused a pad loop).
         if (f.pad && version >= 9) f.drawnOutline = closed != 0;
         else f.closed = closed != 0;
@@ -459,6 +472,10 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
             if (!(in >> tag) || tag != "fork" || !Number(in,f.main) || !Number(in,f.tip) ||
                 !Number(in,f.approach) || !Number(in,f.length) || !Number(in,f.gradeLimit))
                 return fail("Invalid fork record");
+            unsigned surfaceAnchor=0;
+            if (version >= 11 && (!Number(in,surfaceAnchor) || surfaceAnchor>1))
+                return fail("Invalid fork attachment");
+            f.surfaceAnchor=surfaceAnchor!=0;
         }
     }
     if (version >= 5) {

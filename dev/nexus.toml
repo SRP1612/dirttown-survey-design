@@ -1,6 +1,6 @@
 # Nexus Mods settings, read by dev/nexus.py (see dev/RELEASING.md). No secrets here: the API key lives outside
 # the repo (NEXUSMODS_API_KEY or ~/.nexusmods_api_key).
-# Last public main file, independent of GitHub. Confirm before publication and advance after verification.
+# Last download-verified Nexus release. 1.0.0.1 is listed, but its four download hashes remain outstanding.
 last_release = "0.9.3.3"
 game = "dirttown"
 mod  = 397                                # nexusmods.com/dirttown/mods/397
@@ -22,7 +22,7 @@ category           = "main"
 archive_previous   = false
 update_mod_version = false
 allow_mod_manager_download = false
-description        = 'S&D alone or with Steam Workshop mods. No Mod Loader plugins. Dirt Town {{game_version}} ({{game_build}}). Extract to Downloads. Copy only version.dll beside dirttown.exe. Never overwrite it. See README.txt.'
+description        = 'Works with Steam Workshop mods and Nexus mods that Dirt Town loads directly. Mod Loader plugins need Complete. Dirt Town {{game_version}} ({{game_build}}). Extract to Downloads. Copy only version.dll beside dirttown.exe. Never overwrite it. See README.txt.'
 
 [[file]]
 zip                = "survey_design-complete-{{version}}.zip"
@@ -32,7 +32,7 @@ category           = "main"
 archive_previous   = false
 update_mod_version = true
 allow_mod_manager_download = false
-description        = 'S&D with a fork of Dirt Town Mod Loader {{loader}} for compatible plugins. Dirt Town {{game_version}} ({{game_build}}). Extract to Downloads. Copy only version.dll beside dirttown.exe. Never overwrite it. See README.txt.'
+description        = 'Includes Dirt Town Mod Loader {{loader}} for compatible plugins. No separate loader needed. Dirt Town {{game_version}} ({{game_build}}). Extract to Downloads. Copy only version.dll beside dirttown.exe. Never overwrite it. See README.txt.'
 
 [[file]]
 zip                = "survey_design-{{version}}.zip"
@@ -41,7 +41,7 @@ name               = "Survey Design Plugin {{version}}"
 category           = "optional"
 archive_previous   = false                # false: the old version shows under "Old versions", as with 0.7.0
 update_mod_version = false
-description        = 'Plugin only. Requires a loader with native plugin support for Dirt Town {{game_version}} ({{game_build}}). Stock {{loader}} skips plugins. Put the ZIP in mods. Leave it out if you use Standalone or Complete.'
+description        = 'Plugin only. Requires a loader with native plugin support for Dirt Town {{game_version}} ({{game_build}}). Dirt Town Mod Loader {{loader}} supports this build. Put the ZIP in mods. Leave it out if you use Standalone or Complete.'
 
 [[file]]
 zip                = "survey_design-tools-{{version}}.zip"

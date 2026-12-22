@@ -1,13 +1,21 @@
 """Offline checks with an installed public game as read-only data. Never start Dirt Town."""
 from pathlib import Path
 import hashlib
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 
 game = Path(sys.argv[1] if len(sys.argv) > 1 else r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\dirttown.exe").resolve()
-if hashlib.sha256(game.read_bytes()).hexdigest() != "9f02cd8c62056b51927afb3ed1f094f2ffa8d0e5589c74083d604a2231cc906c":
+image = game.read_bytes()
+digest = hashlib.sha256(image).hexdigest()
+ids = sorted(set(re.findall(rb"([0-9a-f]{12})\x00(\d+\.\d+\.\d+)\x00", image)))
+print(f"Game {len(image)} bytes, SHA-256 {digest}", flush=True)
+for build_id, version in ids:
+    print(f"Embedded build {build_id.decode()} ({version.decode()})", flush=True)
+del image
+if digest != "9f02cd8c62056b51927afb3ed1f094f2ffa8d0e5589c74083d604a2231cc906c":
     sys.exit("Requires an unmodified public 8bc760ee0dcf executable")
 build = Path(__file__).resolve().parents[1] / "build"
 out = build / "standalone"
@@ -41,6 +49,9 @@ for kind in ["standalone", "plugin"]:
         ini = (root / "mod_configs/survey_design.ini").read_text(encoding="utf-8")
         assert "show map = Alt+Shift+M" in ini and "area survey = none" in ini and "show hud = F8" in ini
         assert log.count("ready: frame 1, ground yes") == (2 if kind == "plugin" else 1)
+        assert "S&D F8 excerpt | Standalone |" in log and "map Alt+M" in log
+        assert ("S&D F8 excerpt | Plugin |" in log) == (kind == "plugin")
         assert log.count("Loaded 2 controller shortcuts") == 1, log[-1500:]
+        assert log.count("machine switch: verified game routines") == (2 if kind == "plugin" else 1)
         assert "stick edit found" in log and "world depth: hooks installed" in log
 

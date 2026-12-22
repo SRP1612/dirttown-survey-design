@@ -46,6 +46,7 @@ inline double LegWidth(const RoadWidths& widths, int area, uint32_t a, uint32_t 
 }
 
 struct El {                       // one piece of the centreline
+    bool operator==(const El&) const = default;
     bool arc = false;
     double s0 = 0, len = 0;       // station of its start, its length
     // line: from (ax, az, ay) along (tx, tz) for len to (bx, bz, by)
@@ -55,15 +56,18 @@ struct El {                       // one piece of the centreline
     double cx = 0, cz = 0, R = 0, a0 = 0, delta = 0; int turn = 0; double yPC = 0, yPT = 0;
     size_t endBend = size_t(-1); // stick owning the grade break at the end of this element
     size_t bend = 0;              // the align::Bend (index in Alignment::bends) of an arc
+    size_t leg = 0;               // input leg index of a tangent
 };
 // a curve: where it is, which way it turns, its bank and its critical stations
 struct Curve {
+    bool operator==(const Curve&) const = default;
     double sPC = 0, sPT = 0; int turn = 0; size_t bend = 0;
     double e = 0, R = 0;          // bank (fraction), radius
     double sLevelIn = 0, sFullIn = 0, sFullOut = 0, sLevelOut = 0;   // runoff starts / full bank / full ends / level again
     double len = 0;               // runoff length (0: the bank jumps in at the PC)
 };
 struct GradeBreak {
+    bool operator==(const GradeBreak&) const = default;
     double station, half, change, limit;
 };
 struct Surface {
@@ -300,7 +304,7 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
     auto line = [&](const stake::P& A, const stake::P& B, size_t owner, size_t leg, bool taperStart, bool taperEnd) {
         const double L = std::hypot(B.x - A.x, B.z - A.z);
         if (!(L > 1e-6)) return;
-        El e; e.endBend = owner; e.s0 = st; e.len = L; e.ax = A.x; e.az = A.z; e.ay = A.y; e.bx = B.x; e.bz = B.z; e.by = B.y;
+        El e; e.endBend = owner; e.leg = leg; e.s0 = st; e.len = L; e.ax = A.x; e.az = A.z; e.ay = A.y; e.bx = B.x; e.bz = B.z; e.by = B.y;
         e.tx = (B.x - A.x) / L; e.tz = (B.z - A.z) / L;
         if (variableWidth) lineWidths(leg, L, taperStart, taperEnd);
         s.el.push_back(e); st += L;
@@ -367,10 +371,7 @@ struct Where {
     double fx = 0, fz = 0, tx = 0, tz = 0;   // the foot and the direction of travel there
 };
 
-// the nearest part of the centreline to (x, z)
-inline bool Locate(const Surface& s, double x, double z, Where* out) {
-    bool any = false; Where best; best.d = 1e300;
-    for (size_t i = 0; i < s.el.size(); i++) {
+inline Where Project(const Surface& s, size_t i, double x, double z) {
         const El& e = s.el[i];
         Where w; w.el = i;
         if (!e.arc) {
@@ -392,10 +393,23 @@ inline bool Locate(const Surface& s, double x, double z, Where* out) {
         }
         w.d = std::hypot(x - w.fx, z - w.fz);
         w.off = (x - w.fx) * -w.tz + (z - w.fz) * w.tx;
+        return w;
+}
+
+// The nearest part of the centreline to (x, z).
+inline bool Locate(const Surface& s, double x, double z, Where* out) {
+    bool any = false; Where best; best.d = 1e300;
+    for (size_t i = 0; i < s.el.size(); i++) {
+        const auto w = Project(s,i,x,z);
         if (w.d < best.d) { best = w; any = true; }
     }
     if (any && out) { best.base += GradeOffset(s, best.s); *out = best; }
     return any;
+}
+
+inline double StationGap(const Surface& s, double a, double b) {
+    const double gap = std::abs(a-b);
+    return s.closed && s.total>0 ? std::abs(std::remainder(gap,s.total)) : gap;
 }
 
 // the cross-slope at station s: rise per metre toward the left of travel (outside of a curve high). full (may be

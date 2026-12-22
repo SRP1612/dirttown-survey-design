@@ -114,6 +114,7 @@ inline bool SyncForks(Project& p, const std::vector<Ref>& refs, std::string& err
     // the edited coordinate to the whole group, independent of link order.
     std::map<uint32_t,uint32_t> parent;
     for (const auto& link : p.forks) {
+        if (link.surfaceAnchor) continue;
         parent[link.main] = link.main;
         parent[link.tip] = link.main;
     }
@@ -383,7 +384,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
             auto it = std::find_if(p.forks.begin(),p.forks.end(),[&](auto& f){
                 return f.main == link.main && f.tip == link.tip;
             });
-            if (it != p.forks.end()) *it = link;
+            if (it != p.forks.end()) { link.surfaceAnchor=it->surfaceAnchor; *it = link; }
             else p.forks.push_back(link);
         }
     } else if (e.kind == Event::JoinPad || e.kind == Event::DetachPad || e.kind == Event::PadLength) {
@@ -400,6 +401,36 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
             if (it == p.pads.end()) return fail("This pad transition has changed");
             if (e.kind == Event::DetachPad) p.pads.erase(it);
             else it->length = e.x;
+        }
+    } else if (e.kind == Event::RecolourElement) {
+        auto* f=Group(p,area);
+        if (!f || f->elementId!=e.elementId || e.x!=std::floor(e.x) || e.x < -1 || e.x > 7)
+            return fail("Choose a display colour for this element");
+        f->displayColour=int(e.x);
+    } else if (e.kind == Event::ContinueRoad) {
+        if (e.refs.empty() || e.refs.size()>2 || e.pts.size()!=2) return fail("Preview the road continuation again");
+        const uint32_t first=e.refs.front().id, next=e.refs.size()==2 ? e.refs.back().id : 0;
+        const auto plan=ContinueAt(p,e.elementId,first,next,e.x,e.z,opt,opt.allowFork);
+        if (!plan.error.empty()) { error=plan.error; return false; }
+        const auto& start=e.pts.front();
+        const auto& to=e.pts.back();
+        if (e.road!=plan.branch || std::hypot(start.x-plan.start.x,start.z-plan.start.z)>kTolerance ||
+            std::abs(start.y-plan.start.y)>kTolerance) return fail("Road geometry changed. Preview the join again");
+        if (std::hypot(to.x-start.x,to.z-start.z)<.5) return fail("Place the next point at least 0.5 m from the start");
+        auto* f=Group(p,area);
+        if (!f || f->elementId!=e.elementId) return fail("Choose the road again");
+        if (plan.branch) {
+            const int slot=FirstFreeSlot(p);
+            if (slot<0) return fail("No free S&D slot");
+            auto& branch=p.Create(slot,false);
+            const uint32_t tip=p.nextId++;
+            branch.pts={{start.x,start.z,start.y,0,tip},{to.x,to.z,to.y,0,p.nextId++}};
+            p.forks.push_back({first,tip,0,0,.20,true});
+            selected={slot,branch.pts.back().id};
+        } else {
+            const stake::P q{to.x,to.z,to.y,0,p.nextId++};
+            f->pts.insert(first==f->pts.front().id ? f->pts.begin() : f->pts.end(),q);
+            selected={area,q.id};
         }
     } else if (e.kind == Event::NameColour) {
         auto* f = Group(p, area);
@@ -474,7 +505,9 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
             std::rotate(pts.begin(),pts.begin()+existing,pts.end());
         }
     } else if (e.kind == Event::ClearAll || e.kind == Event::Clear) {
-        if (e.kind == Event::Clear && !Group(p,area)) return fail("Choose a feature first");
+        const auto* f=Group(p,area);
+        if (e.kind == Event::Clear && (!f || (e.elementId && f->elementId!=e.elementId)))
+            return fail("Choose a feature first");
         std::erase_if(p.features,[&](const auto& f) { return e.kind == Event::ClearAll || f.area == area; });
         std::erase_if(p.forks,[&](auto& f){ return !Point(p,f.main) || !Point(p,f.tip); });
         std::erase_if(p.pads,[&](const auto& link) {
@@ -487,11 +520,14 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         auto refs = e.refs;
         if (e.kind == Event::Move || e.kind == Event::Delete) refs = {target};
         if (refs.empty()) return fail("This tool is unavailable in the S&D preview");
+        std::set<int> checkedPads;
         double y = e.y;
         for (size_t i = 0; i < refs.size(); ++i) {
             auto* f = Group(p,refs[i].area);
             if (!f) return fail("Selection changed");
-            if (f->shapedPad) return fail(baked);
+            if (f->shapedPad && checkedPads.insert(f->area).second && !(e.kind==Event::MoveMany &&
+                std::all_of(f->pts.begin(),f->pts.end(),[&](const auto& q){ return selection::Has(refs,{f->area,q.id}); })))
+                return fail(baked);
             auto it = std::find_if(f->pts.begin(),f->pts.end(),[&](const auto& q){ return q.id == refs[i].id; });
             if (it == f->pts.end()) return fail("Selection changed");
             auto& q = *it;
@@ -597,18 +633,19 @@ inline bool LocksPreserved(const Project& before, const Project& after) {
         auto it = std::find_if(after.features.begin(),after.features.end(),
                                [&](const auto& g){ return g.elementId == f.elementId; });
         if (it == after.features.end() || it->area != f.area || it->closed != f.closed ||
-            it->name != f.name || it->tri != f.tri || it->pad != f.pad || it->drawnOutline != f.drawnOutline || it->ring != f.ring ||
+            it->name != f.name || it->displayColour != f.displayColour || it->tri != f.tri || it->pad != f.pad ||
+            it->drawnOutline != f.drawnOutline || it->ring != f.ring ||
             !std::equal(f.pts.begin(),f.pts.end(),it->pts.begin(),it->pts.end(),
                         [&](const auto& a,const auto& b){ return coords(a)==coords(b); })) return false;
         areas.insert(f.area);
         for (const auto& q : f.pts) points.insert(q.id);
     }
     auto links = [&](const Project& p) {
-        std::vector<std::tuple<uint32_t,uint32_t,uint32_t,double,double>> forks;
+        std::vector<std::tuple<uint32_t,uint32_t,uint32_t,double,double,bool>> forks;
         std::vector<std::tuple<uint32_t,uint32_t,double,double>> pads;
         bank::RoadWidths widths;
         for (const auto& l : p.forks) if (points.contains(l.main) || points.contains(l.tip))
-            forks.emplace_back(l.main,l.tip,l.approach,l.length,l.gradeLimit);
+            forks.emplace_back(l.main,l.tip,l.approach,l.length,l.gradeLimit,l.surfaceAnchor);
         for (const auto& l : p.pads) if (points.contains(l.tip) || before.locks.contains(l.pad))
             pads.emplace_back(l.tip,l.pad,l.length,l.gradeLimit);
         for (const auto& [key,w] : p.widths) if (areas.contains(std::get<0>(key))) widths.emplace(key,w);
@@ -624,6 +661,8 @@ inline const char* EditLabel(const Event& e, const Project& before) {
             return before.locks.contains(f.elementId) ? "Unlock element" : "Lock element";
         return "Element lock";
     case Event::NameColour: return "Rename element";
+    case Event::RecolourElement: return "Change element colour";
+    case Event::ContinueRoad: return "Continue road";
     case Event::PadOutline: return "Pad outline";
     case Event::Move: return "Move point";
     case Event::MoveMany: return "Move points";
@@ -707,6 +746,8 @@ struct Editor {
         }
         if (!CheckForks(after,opt,error)) {
             if (back || forward) error += ". Restore the previous road settings and retry";
+            else if (e.kind==Event::PathConnect && error=="Branch must start on the through road")
+                error += ". Use Continue from here to preview a nearby fitted join";
             return false;
         }
         for (const auto& link : after.pads) {

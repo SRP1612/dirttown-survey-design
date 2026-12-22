@@ -1,10 +1,10 @@
 # Survey and Design for Dirt Town
 
-Draw a haul road on a contour map. Check the climb, see where the blade needs to cut and measure how much fill the yard still needs after a pass.
+Every work site needs a plan. Survey To Design (STD) lets you lay out pads and haul roads on the contour map, check grades and turning room before digging, then see what to cut or fill from the cab and measure what remains after each pass.
 
 [Illustrated guide](docs/GUIDE.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)
 
-**Latest release 1.0.0.1** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.0.0.1) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · Use the guide in your ZIP.
+**Release build 1.1.0.0** · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · Use the guide in your ZIP.
 
 [![Dozer pushing soil along a red cut line beside a haul truck. Open the gallery.](docs/images/dozer_cut.jpg)](https://srp1612.github.io/dirttown-survey-design/#galt)
 
@@ -16,16 +16,16 @@ Close Dirt Town. Back up the save, old mod, `mod_configs\survey_design.ini`, all
 
 ## Standalone or Complete?
 
-**Install one edition.** Both give you every S&D tool, the same settings and both point modes (Game stakes and experimental S&D points). The choice depends on your other mods.
+**Install one edition.** Both give you every S&D tool, the same settings and both point modes (Game stakes and experimental S&D points). Both work with Steam Workshop mods. Check whether any of your other mods require Dirt Town Mod Loader.
 
 | What other mods do you use? | Which edition should you install? |
 |---|---|
-| None, or just Steam Workshop mods | [**Standalone**](docs/GUIDE.md#standalone). Workshop mods still load. Mod Loader plugins won’t run. |
-| A mod that requires Dirt Town Mod Loader | [**Complete**](docs/GUIDE.md#sd-complete). A built-in fork of veilednet’s Mod Loader 4.0.6 runs compatible plugins. F10 is unavailable. Use the station for deliveries. |
+| A mod that requires Dirt Town Mod Loader | [**Complete**](docs/GUIDE.md#sd-complete). Includes Dirt Town Mod Loader 4.1.1 for compatible plugins. F10 is on by default on a fresh install. |
+| No other mods, or only mods that Dirt Town loads directly | [**Standalone**](docs/GUIDE.md#standalone). For Nexus mods, follow the author’s instructions for installing without Mod Loader. |
 
 Both require Dirt Town 0.2.0 public build `8bc760ee0dcf` (Steam 27535554). Neither needs a separate loader or S&D plugin.
 
-The [regular plugin](docs/GUIDE.md#regular-plugin) needs a loader that supports native plugins on this exact build. Stock 4.0.6 skips them. [Civil 3D tools](tools/README.md) are optional.
+The [regular plugin](docs/GUIDE.md#regular-plugin) needs a loader that supports native plugins on this exact build. Dirt Town Mod Loader 4.1.1 supports this build. [Civil 3D tools](tools/README.md) are optional.
 
 ### Install Standalone or Complete
 
@@ -53,7 +53,11 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 
 ## Before driving
 
-**New in 1.0.0.1.** Add an optional [joystick or controller shortcut](docs/GUIDE.md#joysticks-and-controllers) to an action in **Change keys**. Pick a spare button while parked. Hardware support is experimental, and the game can respond to the same button.
+**New in 1.1.0.0.** Shape a pad around a road and adjust its interior without moving the boundary. Use Road tools on foot or copy a design to Game stakes. In co-op, [share a read-only snapshot](docs/GUIDE.md#send-or-open-a-multiplayer-snapshot) to show guests the curves and banking. Sharing is experimental. Send a fresh file after edits.
+
+**Map controls.** View lets you inspect a design. Switch to Edit to change it, import, confirm a bake or undo. Right-click empty ground to clear a selection.
+
+**Controller shortcuts.** Add an optional [joystick or controller shortcut](docs/GUIDE.md#joysticks-and-controllers) to an action in **Change keys**. Pick a spare button while parked. Hardware support is experimental, and the game can respond to the same button.
 
 Open **Map > Keys F1 > Change keys**. [First-run migration](docs/GUIDE.md#upgrade-from-0933) moves six old shortcuts off excavator controls when the new bindings are free. Older settings may keep **Numpad .** for the key card and **Numpad +** for tracking. The defaults are **Ctrl+End** and **Ctrl+T**.
 
@@ -91,7 +95,7 @@ Omit `--html-only` to rebuild the release PDF too.
 
 ## Credits
 
-Built on the [Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader) by veilednet (MIT licence). Complete is an independent fork of 4.0.6 with S&D built in. The download includes the original licence notices. Thank you to veilednet for the loader, SDK and F10 spawner.
+Complete builds S&D into [Dirt Town Mod Loader 4.1.1](https://github.com/veilednet/DirtTownModLoader/tree/dbbd011960a63fce36ac0310672165aa3a3b04f2) by veilednet (MIT licence). The download includes the original licence notices. Thank you to veilednet for the loader, SDK and F10 spawner.
 `mod\src\dt_game.h` reuses its ground-height and camera lookups. The standalone runtime adapts the event, input, settings, player, ImGui and Windows forwarding code from [v4.0.6](https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd). It does not scan for plugins or include the loader's spawner or script extensions. The same source supplies the SDK, Dear ImGui 1.92.9 docking and Visual Studio setup helper.
 
 ## Licence

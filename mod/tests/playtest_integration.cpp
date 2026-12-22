@@ -3,10 +3,18 @@
 #include <windows.h>
 // The fixture supplies key presses and shiftAtPoll explicitly. A real modifier
 // held while these tests run must not suppress a simulated edit.
-static SHORT FixtureKeyState(int) { return 0; }
+static int fixtureHeld = 0;
+static SHORT FixtureKeyState(int vk) { return fixtureHeld && vk == fixtureHeld ? SHORT(0x8000) : 0; }
+// Only a message-only window owned by this test may receive a bookmark tap.
+static HWND fixtureFocus = nullptr;
+static HWND FixtureWindow() { return fixtureFocus; }
+#define GetForegroundWindow FixtureWindow
+#define GetFocus FixtureWindow
 #define GetAsyncKeyState FixtureKeyState
 #include "../src/survey_design.cpp"
 #undef GetAsyncKeyState
+#undef GetFocus
+#undef GetForegroundWindow
 
 static void IgnoreLog(const char*, const char*, ...) {}
 #define REQUIRE(expr) do { if (!(expr)) { printf("FAIL %d: %s\n", __LINE__, #expr); return 1; } } while (0)
@@ -129,6 +137,7 @@ static Area* splitAreas = nullptr;
 static int splitCalls = 0, refusePullAt = 0;
 static int splitRefuseDestinationAt = 0, splitDestinationPlants = 0;
 static bool splitRefuseSource = false;
+static bool refusePadMode = false;
 static int splitRefuseSourceAt = 0, splitSourcePlants = 0;
 enum class PlantFault { None, OtherArea, TargetArea, NoAppend, WrongId, WrongPosition };
 static PlantFault plantFault = PlantFault::None;
@@ -168,12 +177,15 @@ static bool FixtureSplitEdit(void*, const void* raw) {
         if (fault == PlantFault::TargetArea) a.mode = 2;
         return true;
     }
-    if (op.kind == gfn::kMode) { a.mode = op.road; return true; }
+    if (op.kind == gfn::kMode) {
+        if (refusePadMode && !op.road) return false;
+        a.mode = op.road; return true;
+    }
     return false;
 }
 // A keyboard edit can precede radial release in the same frame. Read the
 // selected native stake again for each height step and for Level.
-static int TestNativeRadialLiveHeight(MLApi& api) {
+static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
     alignas(8) unsigned char bytes[0x500]{};
     auto* areas = reinterpret_cast<Area*>(bytes);
     const float step = .02f, gap = .5f;
@@ -194,6 +206,196 @@ static int TestNativeRadialLiveHeight(MLApi& api) {
         return g_stake != kNoStake;
     };
     REQUIRE(reset());
+    {   // Same live stakes on both peers. A bank-only change must rebuild the guest surface.
+        auto oldApi = api;
+        auto oldSite = g_atSite;
+        auto oldPrune = g_pruneAt;
+        bool from = g_fromSticks;
+        design_sync::Design local;
+        coop::SharedFields(local) = coop::LocalFields();
+        static std::string folder;
+        folder = root + "\\design sync";
+        api.version = 5;
+        api.Setting = [](const char*,const char* name,char* buf,int n) {
+            return snprintf(buf,n,"%s",!strcmp(name,"output folder") ? folder.c_str() : "");
+        };
+        static int settingWrites;
+        settingWrites=0;
+        api.SetSetting=[](const char*,const char*,const char*){ ++settingWrites; return 1; };
+        api.Session = [](int* p){ *p=0; return 1; };
+        g_atSite = "sync_fixture"; g_fromSticks = true; g_pruneAt = 0;
+        pool[0][2].x = 10; pool[0][2].z = 10;
+        const uint64_t key = (1ull<<32)|2;
+        g_curves = true; g_curveR = 4; g_bankE[key] = bank::DegToPct(12.5);
+        g_roadHalf=3; g_roadWidth=7; g_cutSlope=3.5; g_fillSlope=1.25; g_slopeReach=8;
+        g_map.tolerance=.09; coop::cell=.75; coop::density=2;
+        const auto oldGround=g_eg.Result();
+        eg::Grid survey{-6,-6,1,26,26,std::vector<float>(26*26,12)};
+        survey.y[6*26+6]=NAN;
+        REQUIRE(g_eg.Set(survey)); ++g_egRev;
+        auto frame = [] {
+            coop::Frame scope;
+            if (!LiveSticks(&g_design,&g_liveSig,&scope)) return false;
+            RefreshGeometry();
+            scope.Ready();
+            return true;
+        };
+        auto transfer = [&] { return frame() && coop::io.Flush(5000) && frame(); };
+        mapview::MapEvent event{mapview::MapEvent::DesignSync};
+        auto readFile = [](const std::string& name) {
+            std::ifstream file(W(name),std::ios::binary);
+            return std::string(std::istreambuf_iterator<char>(file),{});
+        };
+        event.name = "export"; MapEdit(event);
+        REQUIRE(coop::Active() && transfer() && coop::state.revision==1);
+        const auto firstPath = coop::state.path;
+        const auto first = readFile(firstPath);
+        REQUIRE(first.starts_with("SD-SYNC-2 ") && !coop::state.host.ground);
+        g_slopeReach=11;
+        REQUIRE(transfer() && !coop::Published() && coop::state.revision==1 && readFile(firstPath)==first);
+        event.name = "survey"; MapEdit(event);
+        REQUIRE(transfer() && coop::state.revision==2 && coop::Published() && coop::state.host.ground);
+        g_bankE[key] = bank::DegToPct(24);
+        REQUIRE(transfer() && !coop::Published() && coop::state.revision==2);
+        MapEdit(event);
+        REQUIRE(transfer() && coop::state.revision==3);
+        REQUIRE(coop::SharedGround() && coop::state.host.ground==design_sync::GroundId(survey));
+        const auto hostInputs=coop::state.inputCode;
+        std::string hostLog;
+        LogCoopStakes(hostLog);
+        REQUIRE(hostLog.find("inputs="+hostInputs)!=hostLog.npos);
+        const auto measure=[] {
+            VolumesKey();
+            while (g_vol.Running())
+                g_vol.Step([](float x,float z,float* y){ return OriginalGround(0,x,z,y); },10000);
+            const auto total=g_vol.Result().total;
+            VolumesKey();
+            return total;
+        };
+        const auto hostTotal=measure();
+        REQUIRE(hostTotal.cut>0 && hostTotal.missing>0);
+        const auto second = readFile(coop::state.path);
+        REQUIRE(coop::state.path!=firstPath && readFile(firstPath)==first && second.starts_with(design_sync::kBundle));
+        coop::Stop();
+        api.Session = [](int* p){ *p=2; return 1; };
+        MapEdit(event); REQUIRE(!coop::Active());
+        // Simulate the Windows file selection with a renamed attachment in Downloads.
+        const auto download = root + "\\Downloads\\road (1).sdsync";
+        auto saveAttachment = [&](const std::string& bytes) {
+            saveio::Job file; file.data=bytes; file.path=download;
+            std::string error;
+            return ExecIo(file,&error);
+        };
+        auto openFile = [&] {
+            coop::Start("open",download);
+            return transfer();
+        };
+        REQUIRE(saveAttachment(second));
+        coop::Start("open",download);
+        g_bankE[key] = 1; g_curveR = 5;
+        g_cutSlope=0; g_fillSlope=0; g_slopeReach=0; g_map.tolerance=.02;
+        g_roadHalf=1; g_roadWidth=10; coop::cell=.5; coop::density=1.6;
+        auto guestSurvey=survey;
+        guestSurvey.y.assign(26*26,99);
+        REQUIRE(g_eg.Set(guestSurvey)); ++g_egRev;
+        REQUIRE(transfer() && coop::state.revision==3 && g_bankE[key]==1);
+        {
+            coop::Frame scope;
+            REQUIRE(LiveSticks(&g_design,&g_liveSig,&scope) && coop::viewing && Guest());
+            REQUIRE(g_bankE[key]==bank::DegToPct(24) && g_curveR==4);
+            ApplySetting("curve radius","9");
+            REQUIRE(strstr(g_hud.msg,"Close snapshot") && g_curveR==4);
+            RefreshGeometry();
+            scope.Ready();
+            REQUIRE(coop::Matches() && coop::SharedGround() && coop::Panel().at(4).second=="MATCH");
+            REQUIRE(g_cutSlope==3.5 && g_fillSlope==1.25 && g_slopeReach==11 && g_map.tolerance==.09);
+            REQUIRE(g_roadHalf==3 && g_roadWidth==7 && coop::cell==.75 && coop::density==2);
+            ApplySetting("cut slope","2");
+            REQUIRE(strstr(g_hud.msg,"Close snapshot") && g_cutSlope==3.5);
+            float height=0;
+            REQUIRE(OriginalGround(0,3,3,&height) && height==12);
+            REQUIRE(!OriginalGround(0,0,0,&height)); // guest has a value but host has a gap
+            const auto guestTotal=measure();
+            REQUIRE(guestTotal.cut==hostTotal.cut && guestTotal.fill==hostTotal.fill &&
+                    guestTotal.cutTonnes==hostTotal.cutTonnes && guestTotal.missing==hostTotal.missing);
+            std::string guestLog;
+            LogCoopStakes(guestLog);
+            REQUIRE(guestLog.find("inputs="+hostInputs)!=guestLog.npos);
+            REQUIRE(guestLog.substr(guestLog.find("Design checks"))==hostLog.substr(hostLog.find("Design checks")));
+            REQUIRE(!g_bank.empty() && !g_bank.front().cv.empty());
+            REQUIRE(std::abs(g_bank.front().cv.front().e - bank::DegToPct(24)/100)<1e-8);
+        }
+        REQUIRE(!coop::viewing && g_bankE[key]==1 && g_curveR==5);
+        REQUIRE(g_map.tolerance==.02 && g_roadWidth==10 && g_roadHalf==1 && g_cutSlope==0 && g_fillSlope==0 && g_slopeReach==0);
+        REQUIRE(coop::cell==.5 && coop::density==1.6 && g_eg.Result().y[0]==99);
+        std::swap(pool[0][0].id,pool[0][2].id);
+        REQUIRE(frame() && !coop::state.compatible);
+        std::swap(pool[0][0].id,pool[0][2].id);
+        pool[0][1].steps = 1; pool[0][1].mark += .02f;
+        REQUIRE(frame() && coop::state.note.find("Stakes differ")!=std::string::npos);
+        pool[0][1].steps = 0; pool[0][1].mark = 10;
+        REQUIRE(saveAttachment(first) && transfer() && coop::state.accepted && coop::state.revision==3);
+        REQUIRE(openFile() && !coop::state.accepted);
+        auto replace = [&](const std::string& bytes) { return saveAttachment(bytes) && openFile(); };
+        REQUIRE(replace("bad") && !coop::state.accepted);
+        design_sync::Snapshot wrong;
+        REQUIRE(design_sync::Decode(first,wrong));
+        wrong.revision=4; wrong.site++;
+        REQUIRE(replace(design_sync::Encode(wrong)) && !coop::state.accepted);
+        wrong.site--; wrong.code = wrong.code=="12345678" ? "23456789" : "12345678";
+        REQUIRE(replace(design_sync::Encode(wrong)) && !coop::state.accepted);
+        REQUIRE(replace(second) && coop::state.accepted);
+        {
+            coop::Frame scope;
+            REQUIRE(LiveSticks(&g_design,&g_liveSig,&scope) && coop::viewing);
+            event.name = "stop"; MapEdit(event);
+            REQUIRE(!coop::Active());
+        }
+        REQUIRE(!coop::viewing && g_bankE[key]==1 && !splitCalls);
+        coop::Start("open",download);
+        REQUIRE(frame());
+        api.Session = [](int*){return 0;};
+        REQUIRE(frame() && !coop::Active() && coop::io.Flush(5000));
+        api.Session = [](int* p){ *p=2; return 1; };
+        REQUIRE(replace(first) && coop::state.accepted && !coop::state.grid);
+        {
+            coop::Frame scope;
+            REQUIRE(LiveSticks(&g_design,&g_liveSig,&scope) && coop::viewing);
+            RefreshGeometry(); scope.Ready();
+            REQUIRE(coop::Matches() && !coop::SharedGround() && coop::QuantityStatus()=="Quantities LOCAL");
+            RefreshSyncQuantities();
+            VolumesKey();
+            REQUIRE(g_volOn && g_vol.Running());
+        }
+        REQUIRE(replace(second) && coop::state.grid);
+        {
+            coop::Frame scope;
+            REQUIRE(LiveSticks(&g_design,&g_liveSig,&scope));
+            RefreshGeometry(); scope.Ready();
+            REQUIRE(coop::SharedGround() && coop::QuantityKey()!=g_volSync);
+            g_map.cfDirty=false;
+            RefreshSyncQuantities();
+            REQUIRE(g_map.cfDirty && g_volOn && g_vol.Running() && g_volSync==coop::QuantityKey());
+            float height=0;
+            REQUIRE(!OriginalGround(0,0,0,&height));
+            VolumesKey();
+            REQUIRE(!g_volOn);
+            const auto actual=g_projSig;
+            ++g_projSig;
+            REQUIRE(!coop::Matches() && !coop::SharedGround() && coop::Panel().at(3).second=="DIFFERENT");
+            g_projSig=actual;
+        }
+        REQUIRE(g_eg.Set(oldGround)); ++g_egRev;
+        REQUIRE(!settingWrites && !splitCalls && readFile(download)==second);
+        puts("PASS guest defaults, bundled survey, gaps, matching volumes and F8, no settings or stake writes");
+        g_atSite = "other_site";
+        REQUIRE(frame() && !coop::Active());
+        puts("PASS manual snapshots, explicit updates only, renamed attachment and site switch");
+        api = oldApi; g_atSite = oldSite; g_pruneAt = oldPrune; g_fromSticks = from;
+        coop::Exchange(local);
+        REQUIRE(reset());
+        puts("PASS design sync host and guest, 24 degree bank, stake mismatch, wrong site, stale file and stop");
+    }
     {
         const auto oldSession = api.Session;
         const auto version = api.version;
@@ -202,6 +404,7 @@ static int TestNativeRadialLiveHeight(MLApi& api) {
         g_projectLoaded = g_fromSticks = true;
         auto& pad = g_editor.project.Create(9,true);
         pad.pts = {{30,10,5},{40,10,6},{40,16,7},{30,16,6}};
+        for (auto& q : pad.pts) q.id=g_editor.project.nextId++;
         const auto corners = pad.pts;
         mapview::MapEvent copy{mapview::MapEvent::PlantProjectPad};
         copy.elementId = pad.elementId; copy.area = 1;
@@ -230,13 +433,146 @@ static int TestNativeRadialLiveHeight(MLApi& api) {
         REQUIRE(StickCount(1) == 4 && g_undo.Size() == 1 && pad.pts.size() == 4);
         Undo();
         REQUIRE(StickCount(1) == 0);
+        // A feasible plan-view bake with a dropped pair loses the crest.
+        const auto savedAlign = g_align;
+        const auto savedBank = g_bank;
+        const auto savedDesign = g_design;
+        const double savedWidth = g_roadWidth;
+        stake::Feature road;
+        road.pts = {{20,80,10}, {50,80,16}, {80,80,10}};
+        g_align = {align::Build(road, 0, [](const stake::P&) { return 15.; }, 5)};
+        g_bank = {bank::Make(g_align.front(), 0, 20)};
+        bank::SmoothGrades(g_bank.front(), 30, 6);
+        g_roadWidth = 6;
+        stake::Feature obstructions;
+        for (double st : bake::Stations(g_bank.front(), 6, 0, g_bank.front().total)) {
+            if (st > 1 && st < g_bank.front().total - 1) obstructions.pts.push_back({20+st,77,10});
+        }
+        g_design.f = {road, obstructions};
+        const size_t queued = g_impOps.size();
+        BakeRoad(0);
+        REQUIRE(!g_importBusy && g_impOps.size() == queued);
+        REQUIRE(strstr(g_hud.msg, "off the design") != nullptr);
+        // Real bake and native edit queue, with simulated host and guest roles.
+        const auto originalBlue = areas[1];
+        stake::Stick blue[256]{};
+        areas[1] = {1,1,uintptr_t(blue),uintptr_t(blue),uintptr_t(blue+256)};
+        road.name = "Red road"; road.area = 0;
+        road.pts = {{20,80,10,1}, {40,80,10,2}, {40,100,10,3}};
+        g_design.f = {road};
+        g_align = {align::Build(road,0,[](const stake::P&) { return 10.; },5)};
+        g_bank = {bank::Make(g_align.front(),6,20)};
+        auto host = [](int* p) { *p = 0; return 1; };
+        auto guest = [](int* p) { *p = 2; return 1; };
+        api.Session = guest;
+        const bool oldTick = g_haveSeatTick;
+        g_haveSeatTick = true;
+        ToggleFollow();
+        g_haveSeatTick = oldTick;
+        REQUIRE(!g_follow && strstr(g_hud.msg,"Hold Grade"));
+        BakeRoad(0);
+        REQUIRE(!g_importBusy && !StickCount(1));
+        api.Session = host;
+        mapview::MapEvent hostBake{mapview::MapEvent::BakeBank};
+        hostBake.area=0; hostBake.stake=0; hostBake.nativeBake=true;
+        BakeRoad(0,&hostBake);
+        REQUIRE(g_map.gameBake && !g_map.gameBake->coverage.empty() && !g_importBusy && !StickCount(1));
+        auto preview=std::move(*g_map.gameBake);
+        g_map.gameBake.reset();
+        BakeRoad(0,&preview,2);
+        REQUIRE(!g_importBusy && !StickCount(1));
+        BakeRoad(0,&preview,1);
+        REQUIRE(g_importBusy);
+        api.Session = guest;
+        StepImport();
+        REQUIRE(!g_importBusy && !StickCount(1) && g_undo.Empty());
+        api.Session = host;
+        for (bool refuse : {true, false}) {
+            refusePadMode = refuse;
+            g_design.f = {road};
+            BakeRoad(0);
+            REQUIRE(g_importBusy);
+            for (int i=0; i<4 && g_importBusy; ++i) StepImport();
+            REQUIRE(!g_importBusy && StickCount(1)>3 && g_undo.Size()==1);
+            REQUIRE(bool(areas[1].mode)==refuse);
+            REQUIRE(strstr(g_hud.msg, refuse ? "Do not grade" : "Blue for Hold Grade"));
+            REQUIRE(g_roadBakes[1].pad.empty() == refuse);
+            if (!refuse) {
+                // Only the verified pad follows its source, even when the feature
+                // order changes. Repeated bank clicks must not flood the host.
+                const auto originalToast = api.Toast;
+                static int warnings;
+                warnings = 0;
+                api.Toast = [](const char*) { ++warnings; };
+                const auto original = g_bank.front();
+                stake::Feature dest;
+                dest.area = 1; dest.pad = true;
+                for (int i=StickCount(1)-1; i>=0; --i)
+                    dest.pts.push_back({blue[i].x,blue[i].z,blue[i].mark});
+                g_design.f = {dest,road};
+                g_bank.front().feature = 1;
+                CheckRoadBakes();
+                REQUIRE(g_bakeWarning.empty() && !warnings);
+                g_bank.front() = bank::Make(g_align.front(),bank::DegToPct(11.5),20);
+                g_bank.front().feature = 1;
+                ++g_geomRev;
+                api.Session = guest;
+                REQUIRE(!*RoadBakeWarning() && !warnings);
+                api.Session = host;
+                REQUIRE(*RoadBakeWarning());
+                REQUIRE(warnings==1 && g_bakeWarning.find("Red road changed. Blue pad") == 0);
+                g_bank.front().cv.front().e += .01;
+                ++g_geomRev;
+                REQUIRE(*RoadBakeWarning());
+                REQUIRE(warnings==1 && !g_bakeWarning.empty());
+                g_bank.front() = original;
+                g_design.f = {road,dest};
+                CheckRoadBakes();
+                REQUIRE(g_bakeWarning.empty());
+                g_roadWidth += 1;
+                CheckRoadBakes();
+                REQUIRE(warnings==2 && !g_bakeWarning.empty());
+                g_design.f.back().pts.front().y += 1;
+                CheckRoadBakes();
+                REQUIRE(g_bakeWarning.empty());
+                g_design.f = {road};
+                g_roadWidth -= 1;
+                api.Toast = originalToast;
+                std::string a,b,c;
+                LogCoopStakes(a);
+                REQUIRE(a.find("Session: host")!=a.npos && a.find("Blue: pad count=")!=a.npos);
+                api.Session = guest;
+                std::swap(blue[0],blue[1]);
+                LogCoopStakes(b);
+                REQUIRE(b.find("Session: guest player=2")!=b.npos);
+                REQUIRE(a.substr(a.find("Game stakes"))==b.substr(b.find("Game stakes")));
+                ++blue[0].steps; blue[0].mark += .02f;
+                LogCoopStakes(c);
+                REQUIRE(b!=c && b.substr(0,b.find("heights=",b.find("Blue:")))==c.substr(0,c.find("heights=",c.find("Blue:"))));
+                --blue[0].steps; blue[0].mark = blue[0].base;
+                std::swap(blue[0],blue[1]);
+                api.Session = host;
+            }
+            Undo();
+            REQUIRE(!StickCount(1) && g_undo.Empty());
+            CheckRoadBakes();
+            REQUIRE(g_bakeWarning.empty());
+            areas[1].mode = 1;
+        }
+        api.Session = [](int*) { return 0; };
+        areas[1] = originalBlue;
+        g_align = savedAlign; g_bank = savedBank; g_design = savedDesign; g_roadWidth = savedWidth;
         // A new lock, a changed destination or a guest session invalidates a bake.
         g_mapOpen = true;
         mapview::MapEvent direct{mapview::MapEvent::PlantMany};
         direct.name = pad.Code(); direct.elementId = pad.elementId;
-        REQUIRE(PrepareGamePad(pad,direct) && direct.pts.size()==4);
+        REQUIRE(PrepareGamePad(pad,direct) && direct.pts.size()==4 && direct.warning.empty());
         mapview::MapEvent confirm{mapview::MapEvent::ConfirmGameBake};
         confirm.elementId = pad.elementId; confirm.area = 1;
+        g_map.edit = false; g_map.gameBake = direct; g_lockedColours = 0;
+        MapEdit(confirm);
+        REQUIRE(g_map.gameBake && !StickCount(1) && g_undo.Empty());
+        g_map.edit = true;
         g_map.gameBake = direct; g_lockedColours = 255;
         MapEdit(confirm);
         REQUIRE(!g_map.gameBake && StickCount(1)==0 && g_undo.Empty());
@@ -255,6 +591,55 @@ static int TestNativeRadialLiveHeight(MLApi& api) {
         REQUIRE(!StickCount(1) && StickCount(0)==3);
         MapEdit(confirm);
         REQUIRE(!StickCount(1) && g_undo.Empty());
+        mapview::MapEvent request{mapview::MapEvent::PreviewSelectedBake};
+        request.elementId=pad.elementId;
+        for (const auto& q : pad.pts) request.refs.push_back({pad.area,q.id});
+        mapview::MapEvent selectedCopy{mapview::MapEvent::PlantMany};
+        selectedCopy.name=pad.Code()+" selected points";
+        selectedCopy.elementId=pad.elementId;
+        std::string selectionWhy;
+        pad.shapedPad=false;
+        REQUIRE(PrepareSelectedBake(request,selectedCopy,selectionWhy) && selectedCopy.pts.size()==4);
+        {
+            using Choice = mapview::SourceChoice;
+            const bool live = g_live;
+            const auto savedSource = g_sourceClick;
+            g_independent = true;
+            g_live = false;
+            g_sourceClick = Choice::None;
+            MapEdit(request);
+            REQUIRE(g_map.gameBake && g_map.gameBake->kind == request.kind && g_independent);
+            REQUIRE(ProjectBakeDestination() == 1 && g_sourceClick == Choice::None && !StickCount(1));
+            ++pad.pts.front().y;
+            MapEdit(confirm);
+            REQUIRE(!g_map.gameBake && g_sourceClick == Choice::None && !StickCount(1));
+            --pad.pts.front().y;
+            MapEdit(request);
+            g_lockedColours = 2;
+            MapEdit(confirm);
+            REQUIRE(g_map.gameBake && g_sourceClick == Choice::None && !StickCount(1));
+            g_lockedColours = 0;
+            MapEdit(confirm);
+            REQUIRE(g_independent && g_sourceClick == Choice::Configured && g_confirmProjectBake == 1 && !StickCount(1));
+            g_map.gameBake.reset();
+            g_confirmProjectBake = -1;
+            g_sourceClick = savedSource;
+            g_independent = false;
+            g_live = live;
+        }
+        auto stale=selectedCopy;
+        stale.pts.front().y+=1;
+        g_map.gameBake=stale;
+        MapEdit(confirm);
+        REQUIRE(!StickCount(1) && g_undo.Empty());
+        const auto sourceBefore=independent::Encode(g_editor.project);
+        REQUIRE(!sourceBefore.empty());
+        g_map.gameBake=selectedCopy;
+        MapEdit(confirm);
+        REQUIRE(!g_map.gameBake && StickCount(1)==4 && g_undo.Size()==1);
+        Undo();
+        REQUIRE(!StickCount(1) && StickCount(0)==3 && independent::Encode(g_editor.project)==sourceBefore);
+        pad.shapedPad=true;
         // Issue #45: chosen S&D elements to chosen game colours through the native import.
         {
             const uint32_t padId = pad.elementId;
@@ -295,7 +680,7 @@ static int TestNativeRadialLiveHeight(MLApi& api) {
             REQUIRE(!g_importBusy && StickCount(2)==0 && StickCount(3)==0);
             g_editor.project.features.pop_back();
         }
-        g_mapOpen = false;
+        g_map.edit = false; g_mapOpen = false;
         g_editor.undo.resize(5); g_editor.redo.resize(4);
         g_editor.undo.back().nextId = 77;
         SetHistoryLimit(2);
@@ -1028,11 +1413,29 @@ int wmain(int argc, wchar_t** argv) {
         g_mapOpen = false;
         REQUIRE(ShortcutPressed("show map"));
         REQUIRE(!SaveBinding("show map","Alt+M").empty()); // no setter
+        mapview::MapEvent preset{mapview::MapEvent::Setting};
+        preset.name = "radial mouse"; preset.value = "off";
+        values["radial mouse"] = "right mouse";
+        MapEdit(preset);
+        REQUIRE(RadialPreset()==RadialMouse::Right && strstr(g_hud.msg,"Could not save"));
         api.SetSetting = [](const char*, const char* name, const char* value) {
             values[name] = value;
             return 1;
         };
         REQUIRE(!SaveBinding("output folder","A").empty());
+        for (const auto& choice : mapview::kRadialChoices) {
+            g_independent = choice.preset == RadialMouse::Five;
+            preset.value = choice.value;
+            MapEdit(preset);
+            REQUIRE(RadialPreset() == choice.preset && CurrentKey("show map") == "Ctrl+M");
+        }
+        preset.value = "off\nshow map = A";
+        MapEdit(preset);
+        REQUIRE(RadialPreset()==RadialMouse::Off && values["radial mouse"]=="off");
+        const auto originalMouse = g_fpMouse;
+        g_fpMouse = RadialPreset();
+        REQUIRE(!RadialHeld());
+        g_fpMouse = originalMouse;
         REQUIRE(!SaveBinding("show map","none").empty());
         REQUIRE(!SaveBinding("show map","Ctrl+D").empty());
         REQUIRE(!SaveBinding("show map","Alt+K").empty());
@@ -1153,6 +1556,34 @@ int wmain(int argc, wchar_t** argv) {
     }
     // Startup must work before any site/frame, including a missing custom output tree.
     static std::string fixtureRoot = U8(argv[1]);
+    // The game may already have completed a dump before the mod's first log read.
+    // Only newly appended, matching events may attach the selected log excerpt.
+    {
+        const auto account=fixtureRoot+"\\123";
+        const auto mark=account+"/dumps/mark_123-20261221-170110_t987";
+        const auto run=account+"\\log\\run.20261221-170100."+std::to_string(GetCurrentProcessId())+".log";
+        const auto events="mark tick 987 -> "+mark+"\ndebug dump done in 1.2 s -> "+mark+".zip\n";
+        g_logPath=run;
+        g_logNext=GetTickCount64()+60000;
+        PutFile(run,events,false);
+        SiteLoads();
+        REQUIRE(g_dump.completed.empty());
+        PutFile(run,events+events,false);
+        Sleep(510);
+        SiteLoads();
+        REQUIRE(g_dump.completed==mark+".zip");
+        SupportLog(g_startLog,"ready: frame %d, ground yes",1);
+        SupportLog(g_f8Log,"Current keys: map %s","Alt+M");
+        ml->Log(MOD,"excluded private path: %s",fixtureRoot.c_str());
+        g_f8Time=GetTickCount64();
+        FinishDump();
+        for (int i=0;i<500 && !dump_log::result.load();i++) Sleep(10);
+        REQUIRE(dump_log::result.exchange(0)==1 && g_dump.completed.empty());
+        REQUIRE(calibration::StateFile(W(mark+".zip"))=="[world]\ntick 987\n");
+        g_startLog.clear(); g_f8Log.clear();
+        g_logNext=0;
+        puts("PASS automatic F8 log attachment, replay guard and calibration reader");
+    }
     static std::string output = fixtureRoot + "\\fresh install\\survey_design";
     api.Setting = [](const char*, const char* key, char* out, int n) {
         if (strcmp(key, "output folder") != 0) return 0;
@@ -1297,6 +1728,28 @@ int wmain(int argc, wchar_t** argv) {
                 ImGui::Render();
             }
             REQUIRE(ImGui::GetDrawData()->TotalVtxCount>0);
+            auto& inspection=inspector::panel;
+            inspection.attachment="bucket"; inspection.binding="Alt+I";
+            inspection.overrides=inspector::Overrides("[excavator.boom]\nkey='I / K'\n","excavator",false);
+            calibration::Pose snapshot;
+            snapshot.seat=2; snapshot.attachment="bucket";
+            snapshot.joints["boom"]=45; snapshot.inputs["lift"]=.5;
+            REQUIRE(inspection.data.Accept(wizard.model,2,"bucket",snapshot));
+            for (int i=0;i<6;++i) {
+                inspection.compact=i>=3;
+                ImGui::NewFrame();
+                inspector::Draw(wizard.model);
+                if (!inspection.compact) {
+                    ImGui::Begin("Inspection tables");
+                    inspector::ControlsTable(wizard.model);
+                    inspector::InputTable();
+                    ImGui::End();
+                }
+                ImGui::Render();
+                if (i==2 || i==5) REQUIRE(ImGui::GetDrawData()->TotalVtxCount>0);
+            }
+            REQUIRE(!wizard.model.axes.front().seen && inspection.data.count==1);
+            inspection={};
             wizard={};
         }
         ImGui::GetIO().WantTextInput = true;
@@ -1343,7 +1796,7 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(TestRoadGrade(fixtureRoot) == 0);
     REQUIRE(TestSplitSafety(fixtureRoot) == 0);
     REQUIRE(TestImportSafety() == 0);
-    REQUIRE(TestNativeRadialLiveHeight(api) == 0);
+    REQUIRE(TestNativeRadialLiveHeight(api, fixtureRoot) == 0);
     REQUIRE(TestNativeUndoSafety() == 0);
     REQUIRE(TestPlantReadback() == 0);
     REQUIRE(TestMissingPendingNativePick() == 0);
@@ -1879,9 +2332,28 @@ int wmain(int argc, wchar_t** argv) {
         const bool from = g_fromSticks, curves = g_curves;
         g_fromSticks = g_curves = true;
         g_stake = 0; RefreshGeometry();
+        REQUIRE(MapInView());
+        EditKeys(false, nullptr, 1);
+        mapview::MapEvent raise{mapview::MapEvent::Heights};
+        raise.refs = {{0,p.features[0].pts.front().id}}; raise.y = 1;
+        MapEdit(raise);
+        REQUIRE(independent::Encode(p)==bytes && g_editor.undo.empty());
         // Planning is temporary and pinned to a specific project surface.
         const auto* selected = ProjectRoad();
         REQUIRE(selected && !g_pass.source);
+        auto tracking=std::make_shared<contour::Session>(std::make_shared<trial::Run>(ProjectRun(*selected)),
+            contour::Driver::Dozer,100);
+        tracking->coverageDeadlineMs = GetTickCount64() + contour::kCoverageWaitMs;
+        g_trackingElement=TrackingElement();
+        g_follow=true;
+        contour::active.store(tracking);
+        CheckTrackingTarget();
+        REQUIRE(tracking->stopped==contour::Stop::None);
+        g_stake=kNoStake;
+        CheckTrackingTarget();
+        REQUIRE(tracking->stopped==contour::Stop::Target && !tracking->HasSample());
+        StopContour();
+        g_stake=0;
         g_pass.source = std::make_shared<trial::Run>(ProjectRun(*selected));
         g_pass.revision = g_geomRev;
         g_pass.element = g_design.f[selected->feature].elementId;
@@ -1899,9 +2371,27 @@ int wmain(int argc, wchar_t** argv) {
         REQUIRE(!g_pass.Ready() && !g_pass.Matches(*selected));
         mapview::MapEvent preview{mapview::MapEvent::PreviewGameBake};
         preview.elementId = p.features[0].elementId;
+        auto section=preview;
+        section.roadSection=true;
+        section.refs={{0,p.features[0].pts.back().id},{0,UINT32_MAX}};
+        MapEdit(section);
+        REQUIRE(!g_map.gameBake && g_independent && g_editor.undo.empty());
+        section.refs.back().id=p.features[0].pts.front().id;
+        MapEdit(section);
+        REQUIRE(g_map.gameBake && g_map.gameBake->roadSection && !g_map.gameBake->road &&
+                !g_map.gameBake->coverage.empty() && g_map.gameBake->name.ends_with("#1 to #2"));
+        ProjectKey(0);
+        REQUIRE(g_independent && g_map.gameBake && g_map.gameBake->roadSection);
+        g_sourceClick=Choice::Configured; ProjectKey(0);
+        REQUIRE(!g_independent && !g_map.gameBake);
+        g_sourceClick=Choice::Points; ProjectKey(0);
+        REQUIRE(g_independent && !g_map.gameBake && independent::Encode(p)==bytes);
+        RefreshGeometry();
         MapEdit(preview);
         REQUIRE(g_map.gameBake && g_map.gameBake->pts.size()>=4 && g_independent);
         ProjectKey(0);
+        REQUIRE(g_independent && g_map.gameBake && g_map.gameBake->elementId==preview.elementId);
+        g_sourceClick=Choice::Configured; ProjectKey(0,true);
         REQUIRE(!g_independent && !g_pass.source && g_map.gameBake && g_map.gameBake->elementId==preview.elementId);
         REQUIRE(independent::Encode(p)==bytes && g_editor.undo.empty());
         g_sourceClick = Choice::Points; ProjectKey(0);
@@ -2338,6 +2828,125 @@ int wmain(int argc, wchar_t** argv) {
         LoadEg();
         EgId local;
         REQUIRE(!g_egStale && g_eg.Result().Valid() && EgIdRead(&local) && local.source == "valley/map.toml");
+    }
+    // Exercise the debug mode with the same settings, shortcuts and writer
+    // used in game. Keep the original checklist fixture separate.
+    {
+        ResetDesign();
+        static const char* mode = "debug";
+        api.Setting = [](const char*, const char* key, char* out, int n) {
+            if (!strcmp(key,"output folder")) return snprintf(out,n,"%s",fixtureRoot.c_str());
+            if (!strcmp(key,"playtest mode")) return snprintf(out,n,"%s",mode);
+            if (!strcmp(key,"debug sample hz")) return snprintf(out,n,"99");
+            return 0;
+        };
+        const HWND game = CreateWindowExW(0,L"STATIC",L"",0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
+        REQUIRE(game);
+        fixtureFocus = game;
+        MSG msg{};
+        auto tap = [&] { return PeekMessageW(&msg,game,WM_KEYFIRST,WM_KEYLAST,PM_REMOVE) != 0; };
+        static bool bookmark = false;
+        api.KeyPressed = [](const char*, const char* key) { return int(bookmark && !strcmp(key,"debug bookmark")); };
+        static std::string notice;
+        api.Toast = [](const char* message) { notice = message; };
+        PlaytestSettings();
+        REQUIRE(session::record && !session::guided && recorder::debug.interval == 100);
+        auto& dump = recorder::debug.dump;
+        recorder::debug.Deviation(GetTickCount64(),true);
+        REQUIRE(!tap() && !dump.window && !dump.sent);
+        bookmark = true;
+        fixtureHeld = VK_MENU;
+        DebugFrame();
+        bookmark = false;
+        REQUIRE(recorder::debug.history.size() == 1 && dump.window == game && !tap());
+        PlaytestSettings();
+        REQUIRE(recorder::debug.history.size() == 1);
+        fixtureHeld = 0;
+        DebugFrame();
+        REQUIRE(tap() && msg.message == WM_KEYDOWN && msg.wParam == VK_F8);
+        REQUIRE(HIWORD(msg.lParam) == MapVirtualKeyW(VK_F8, MAPVK_VK_TO_VSC));
+        REQUIRE(tap() && msg.message == WM_KEYUP && msg.wParam == VK_F8 && (HIWORD(msg.lParam)&0xc000) == 0xc000);
+        REQUIRE(!tap() && dump.sent && !dump.window);
+        const auto sent = dump.sent;
+        BookmarkF8(sent+1,true);
+        REQUIRE(!tap() && !CapturePressed(false,sent+1)); // stale fixture dump is not a fresh mark
+        // Both key events passed between frames. Only a new validated game
+        // log entry can trigger the missing snapshot and confirm completion.
+        const auto run = fixtureRoot+"\\123\\log\\run.20261221-170100."+std::to_string(GetCurrentProcessId())+".log";
+        const auto target = fixtureRoot+"\\123/dumps/mark_123-20261221-170115_t988";
+        g_dump.Line(run,"mark tick 988 -> "+target,GetCurrentProcessId(),sent+100);
+        REQUIRE(CapturePressed(false,sent+100));
+        CapturePlaytest();
+        g_dump.Line(run,"debug dump done in 1.2 s -> "+target+".zip",GetCurrentProcessId(),sent+1300);
+        REQUIRE(!CapturePressed(false,sent+1300) && !dump.sent);
+        REQUIRE(notice.find("finished the F8 dump") != std::string::npos);
+        g_dump = {};
+        // Typing and leaving the game cannot forward the shortcut. A manual
+        // F8 during the wait for modifiers consumes the request only once.
+        bookmark = true;
+        g_typing = true;
+        DebugFrame();
+        g_typing = false;
+        // The earlier no-GUI host test deliberately unbound its context.
+        auto* textContext = ImGui::CreateContext();
+        ImGui::GetIO().IniFilename = nullptr;
+        ImGui::GetIO().WantTextInput = true;
+        DebugFrame();
+        ImGui::DestroyContext(textContext);
+        g_mapOpen = true;
+        g_map.keyEditor.input = keybind::Editor::Listening;
+        DebugFrame();
+        g_map.keyEditor.input = keybind::Editor::Ready;
+        g_mapOpen = false;
+        bookmark = false;
+        REQUIRE(!tap() && !dump.window && !dump.sent);
+        fixtureHeld = VK_CONTROL;
+        BookmarkF8(sent+2000,true);
+        REQUIRE(dump.window == game);
+        fixtureFocus = nullptr;
+        BookmarkF8(sent+2010,false);
+        fixtureFocus = game;
+        REQUIRE(!dump.window && !tap() && notice.find("game input changed") != std::string::npos);
+        BookmarkF8(sent+2100,true);
+        BookmarkF8(sent+4100,false);
+        REQUIRE(!dump.window && !tap() && notice.find("within two seconds") != std::string::npos);
+        BookmarkF8(sent+4200,true);
+        fixtureHeld = VK_F8;
+        REQUIRE(CapturePressed(false,sent+4300));
+        BookmarkF8(sent+4300,false);
+        fixtureHeld = 0;
+        REQUIRE(!CapturePressed(false,sent+4400) && !dump.window && !tap());
+        BookmarkF8(sent+5500,true);
+        REQUIRE(tap() && tap() && !tap());
+        BookmarkF8(sent+10500,false);
+        REQUIRE(!dump.sent && !tap() && notice.find("unconfirmed") != std::string::npos);
+        fixtureHeld = VK_MENU;
+        BookmarkF8(sent+11000,true);
+        REQUIRE(dump.window == game);
+        DebugAction("debug_request",mapview::MapEvent{mapview::MapEvent::Delete});
+        ResetDesign();
+        fixtureHeld = 0;
+        REQUIRE(recorder::debug.history.empty() && !dump.window && !dump.sent && !tap());
+        fixtureFocus = nullptr;
+        REQUIRE(DestroyWindow(game));
+        mode = "off";
+        PlaytestSettings();
+        REQUIRE(!recorder::debug.Enabled() && !session::record && !evidence::Enabled() && evidence::Flush());
+        size_t files = 0, snapshots = 0;
+        for (const auto& file : std::filesystem::directory_iterator(W(fixtureRoot + "\\evidence"))) {
+            if (file.path().filename().string().ends_with("_survey.json")) { ++snapshots; continue; }
+            REQUIRE(file.path().extension() == ".jsonl");
+            ++files;
+            std::ifstream in(file.path());
+            std::string journal(std::istreambuf_iterator<char>{in}, {});
+            REQUIRE(journal.find("debug_start") != std::string::npos && journal.find("debug_bookmark") != std::string::npos);
+            REQUIRE(journal.find("\"history\":[{") != std::string::npos && journal.find("\"action\":\"Delete\"") != std::string::npos);
+            const std::string capture = "\"event\":\"capture\"";
+            const auto at = journal.find(capture);
+            REQUIRE(at != std::string::npos && journal.find(capture,at+1) == std::string::npos);
+        }
+        REQUIRE(files == 1 && snapshots == 1);
+        puts("PASS debug bookmark, window-scoped F8, one capture, cancellation and reset");
     }
     puts("playtest integration: ok");
 }

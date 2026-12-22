@@ -46,7 +46,7 @@ inline bool SelfIntersects(const std::vector<stake::P>& p) {
 
 // Right edge in increasing station order, then left edge in reverse. This
 // ordering alone is enough to reconstruct the triangles after project reload.
-inline bool Mesh(stake::Feature* pad, std::string* error) {
+inline bool Mesh(stake::Feature* pad, std::string* error, std::vector<stake::P>* fault = nullptr) {
     auto fail = [&](const char* why) { if (error) *error = why; return false; };
     if (!pad || pad->pts.size() < 4 || pad->pts.size()%2 ||
         pad->pts.size() > size_t((std::numeric_limits<int>::max)()))
@@ -62,8 +62,10 @@ inline bool Mesh(stake::Feature* pad, std::string* error) {
         const int a = i, b = i+1, c = n-2-i, d = n-1-i;
         // Each quad must face forward on both sides, including at mitres.
         if (!(Turn(p[a],p[b],p[c]) > 1e-9 && Turn(p[b],p[c],p[d]) > 1e-9 &&
-              Turn(p[c],p[d],p[a]) > 1e-9 && Turn(p[d],p[a],p[b]) > 1e-9))
-            return fail("Road edges fold or collapse. Reduce the width or increase the turn radius");
+              Turn(p[c],p[d],p[a]) > 1e-9 && Turn(p[d],p[a],p[b]) > 1e-9)) {
+            if (fault) *fault = {p[a],p[b],p[c],p[d]};
+            return fail("Road edges fold or collapse. Narrow the road, ease the bend or bake a shorter section.");
+        }
         triangles.push_back({a,b,c});
         triangles.push_back({a,c,d});
     }
@@ -78,9 +80,32 @@ inline bool Mesh(stake::Feature* pad, std::string* error) {
     return true;
 }
 
+// Clip the original fit, including its bank runoff, width and vertical curves.
+// A control point on a circular bend represents the middle of that arc.
+inline bool Section(const align::Alignment& a, bank::Surface& s, uint32_t from, uint32_t to) {
+    if (!from || !to || from == to || a.closed || s.closed || a.pts.size()<2) return false;
+    auto station = [&](uint32_t id) -> double {
+        size_t i = 0;
+        while (i<a.pts.size() && a.pts[i].id!=id) ++i;
+        if (i==a.pts.size()) return -1;
+        if (!i) return s.roadStart;
+        if (i+1==a.pts.size()) return s.roadEnd>0 ? s.roadEnd : s.total;
+        for (const auto& c : s.cv) if (c.bend==i-1) return (c.sPC+c.sPT)*.5;
+        for (const auto& e : s.el) if (e.endBend==i-1) return e.s0+e.len;
+        return -1;
+    };
+    double lo=station(from), hi=station(to);
+    if (lo>hi) std::swap(lo,hi);
+    if (!(lo>=s.roadStart && hi>lo && hi<=(s.roadEnd>0 ? s.roadEnd : s.total))) return false;
+    s.roadStart=lo; s.roadEnd=hi;
+    return true;
+}
+
 // Geometry only. The caller assigns the project area, name and stable IDs.
 // Failed builds leave the destination unchanged.
-inline bool Build(const bank::Surface& s, double width, stake::Feature* out, std::string* error) {
+inline bool Build(const bank::Surface& s, double width, stake::Feature* out, std::string* error,
+                  std::vector<stake::P>* fault = nullptr) {
+    if (fault) fault->clear();
     auto fail = [&](const char* why) { if (error) *error = why; return false; };
     if (!out || s.closed || s.el.empty()) return fail("Select an open road for the strip");
     const double lo = s.roadStart, hi = s.roadEnd == 0 ? s.total : s.roadEnd;
@@ -104,12 +129,7 @@ inline bool Build(const bank::Surface& s, double width, stake::Feature* out, std
         add(c.sPC); add(c.sPT);
         if (c.e > 0) { add(c.sLevelIn); add(c.sFullIn); add(c.sFullOut); add(c.sLevelOut); }
     }
-    // Chord error along each half of a parabolic grade transition <= 4 mm.
-    for (const auto& g : s.grades) {
-        const double count = std::ceil(std::sqrt(std::abs(g.change) * g.half / .064));
-        if (!(g.half > 0 && count >= 1 && count < 1e6)) return fail("Invalid vertical curve");
-        for (int i = -int(count); i <= int(count); ++i) add(g.station + g.half * i / count);
-    }
+    if (!bake::GradeStations(s, [&](double st, bool) { add(st); })) return fail("Invalid vertical curve");
     std::sort(stations.begin(), stations.end());
     size_t kept = 0;
     for (double at : stations)
@@ -122,19 +142,10 @@ inline bool Build(const bank::Surface& s, double width, stake::Feature* out, std
     for (size_t i = 0; i < stations.size(); ++i) {
         bank::Edge l, r;
         if (!bake::EdgePair(s, stations[i], width/2, &l, &r)) return fail("Cannot sample road edges");
-        // A mitre in the native baker uses the unsmoothed grade-break height.
-        // Keep its plan shape but centre both heights on the designed profile.
-        if (!s.grades.empty()) {
-            double x, z, y, tx, tz;
-            if (!bank::At(s, stations[i], &x, &z, &y, &tx, &tz)) return fail("Cannot sample road profile");
-            const double rise = (l.y - r.y)/2;
-            l.y = y + rise;
-            r.y = y - rise;
-        }
         pad.pts[i] = {r.x, r.z, r.y};
         pad.pts[pad.pts.size()-1-i] = {l.x, l.z, l.y};
     }
-    if (!Mesh(&pad, error)) return false;
+    if (!Mesh(&pad, error, fault)) return false;
     *out = std::move(pad);
     return true;
 }
@@ -189,8 +200,9 @@ inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bak
     return true;
 }
 
-inline bool NativeStripFits(const stake::Feature& strip, const std::vector<bake::Pt>& points, const bake::Tin& tin) {
+inline bool NativeStripFits(const stake::Feature& strip, const std::vector<bake::Pt>& points, const bake::Tin& tin, bool* extraCoverage = nullptr) {
     if (!tin.oneLoop || points.size() < 4) return false;
+    if (extraCoverage) *extraCoverage = false;
     std::vector<bool> covered(points.size()/2-1);
     for (auto t : tin.tri) {
         const auto &a = points[t[0]], &b = points[t[1]], &c = points[t[2]];
@@ -200,6 +212,7 @@ inline bool NativeStripFits(const stake::Feature& strip, const std::vector<bake:
         // cuts back across the designed roadway, as in bake::Verify.
         double y;
         if (stake::PadTop(strip,(a.x+b.x+c.x)/3,(a.z+b.z+c.z)/3,&y)) return false;
+        if (extraCoverage) *extraCoverage = true;
     }
     return std::all_of(covered.begin(),covered.end(),[](bool x){return x;});
 }

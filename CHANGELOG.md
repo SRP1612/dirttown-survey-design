@@ -4,16 +4,20 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## Unreleased
+## 1.1.0.0 (2026-12-21)
 
-- **Pad boundaries and markers.** Switching to the convex hull and back preserves a drawn pad's boundary, even with just one interior point. Diamonds mark interior points on the map and in the world. Boundary points stay round.
-- **Plant preview.** Review warnings before replacing game stakes. S&D stops the copy if points at the same location have conflicting heights.
-- **Road editing.** Loop bends share space on the closing section using the same rule as the other bends. **To road** now works around the outside of sharp corners. Equal-priority world labels keep their order as new labels appear.
+- **Shape a pad around a road.** Draw a notched outline in S&D points. Add a point more than 1 m inside to raise or lower the middle without changing the edge. Diamonds mark interior points. Switching to the hull and back preserves the outline. Older pads keep their hull until you choose Outline. Game stakes fill notches, so check the bake preview.
+- **Edit roads on foot.** Open Road tools on the radial menu to adjust width and bends. Choose where new points go or split a leg. To ground replaces Level on the wheel. To road picks up the design height, including outside sharp corners. Bend limits now account for the closing leg of a loop.
+- **Copy between Game stakes and S&D points.** Use File > Import in Game stakes to copy colours into a project or plant up to eight designs. Preview warnings before replacing stakes. Conflicting heights at the same location block planting. Undo reverses a confirmed plant.
+- **Grade a road with friends.** Preview a whole road or just a section and bake it to a free game colour for Hold Grade. The bake is a copy. Watch for a warning when changing the source road in the same session.
+- **Share a design snapshot (experimental).** Send a .sdsync file to guests on the same site so they can see your curves and banking on existing stakes. The view is read-only. Check MATCH and the revision, then send a new file after edits.
+- **Inspect without editing.** Switch from View to Edit before making changes, importing, confirming a bake or undoing on the map. Right-click empty ground to cancel an active tool, then clear the selection. Right-drag still pans.
+- **Find selected points.** A yellow crosshair and ID stay visible through scenery. Crowded world labels hold their positions and give the selected point priority. Right-clicking a row keeps Elements open. Choose a radial mouse preset in Change keys.
+- **Switch machines in solo play (experimental).** Park and stow Grade Sticks. Alt+V opens the list, Alt+PageUp and Alt+PageDown cycle machines, and Alt+Home returns to the previous machine. Switching ends S&D tracking. Alt+I opens Machine Inspector to review controls and F8 measurements.
+- **Follow the edge of a road.** Dozer blade tips can extend past a shoulder by up to one third of the road width. Experimental solo tracking handles brief gaps better. Turn off game Hold Grade before arming S&D tracking.
+- **Troubleshooting.** F8 includes extra details for comparing host and guest reports. With optional debug recording enabled, release Alt+End to bookmark a problem and request a dump. Review screenshots and logs before sharing privately.
 
-- **Copy between game stakes and S&D points** (#45). In Game stakes, open File > Import. Copy chosen colours into your S&D project as new elements, or plant up to 8 S&D roads and pads, each in its own game colour. Game stakes stay until you confirm a plant, and one Undo reverses it. [How the copies work](https://srp1612.github.io/dirttown-survey-design/GUIDE.html#copy-between-game-stakes-and-sd-points).
-- **Points inside a drawn pad.** In S&D points, Place Point further than 1 m inside a pad that follows its drawn outline now adds a point that lifts or drops the middle. It no longer cuts a notch into the outline. Clicks outside or near the edge still extend the outline. Pad max edge no longer trims drawn-outline pads or warns about them, and Properties says **KEPT** for the triangles a trimmed pad keeps.
-- **World labels stop flickering** (#66). Overlapping labels no longer take turns frame by frame. A label that is showing now keeps its place until a more important one needs the space. The selected point wins, then points, bends, curve points, banks and grade transitions. A point's name and its ON GRADE / CUT / FILL line now show or hide together. A crowded label moves one line up or down before it hides.
-- **Radial To ground.** The on-foot radial menu's **Level** wedge is now **To ground**. Release over it to set the target to the current ground beneath it, with one undo step. To level a whole colour, use Numpad * or the map.
+Requires Dirt Town 0.2.0 public build `8bc760ee0dcf` (Steam 27535554). Complete includes Dirt Town Mod Loader 4.1.1 with F10 enabled on fresh installs. Existing menu settings still apply. Close the game and back up saves, mod settings and survey data together. Test on a copy. Install one edition and keep your previous DLL for rollback.
 
 ## 1.0.0.1 (2026-12-20)
 

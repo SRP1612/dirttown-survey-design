@@ -1,12 +1,16 @@
-# Survey and Design 1.0.0.1: keys
+# Survey and Design 1.1.0.0: keys
 
-Survey and Design 1.0 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Use the in-game station for deliveries.
+Survey and Design 1.1 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Use the in-game station for deliveries.
 
 By default, **Ctrl+End** shows your current bindings and **Ctrl+M** opens the map. With the map focused, **F1**, **?** or **KEYS** opens the map controls. Turn **Num Lock** on for keypad edits.
 
 To rebind a shortcut, open **Map > Keys F1 > Change keys**. Select an action, press and release the shortcut, then choose **Save**. **Esc** stops listening. The editor captures normal game input until you release the shortcut. Use **Pick from list** to avoid pressing a key. Use **Default** or **Clear** and save to reset or disable that action. The map always needs a shortcut. [Changing keys and using multiple shortcuts](GUIDE.md#change-keys)
 
 **Joystick or controller (experimental).** In **Change keys**, select **follow curves** for contour tracking, choose **Joystick / controller**, press and release a spare button, then **Save**. Repeat for **nearest stake** to select a nearby point from the cab. Your keyboard shortcuts still work. Dirt Town can also react to the button, so use one that is free in the game. [Supported inputs and setup](GUIDE.md#joysticks-and-controllers)
+
+**[Machine Inspector](GUIDE.md#machine-inspector).** In solo play, press **Alt+I** while seated. Choose **Observe**, sample with **F8**, then press **Alt+I** to review and export before closing.
+
+**[Switch machines in solo play](GUIDE.md#switch-machines-in-solo-play).** Park, stow Grade Sticks and close panels. **Alt+V** opens the list. Switching ends S&D tracking. Distant switches can snap the chase camera to the new machine.
 
 ## Radial quick start
 
@@ -48,7 +52,7 @@ Upgrading from 0.9.0 also moves the original **Numpad 0** undo shortcut to **Ctr
 | Ctrl+PageUp | `radius up` | With no design loaded, a bigger original-ground capture round you (10, 25, 50, 100, 200 m half-width) |
 | Ctrl+PageDown | `radius down` | With no design, a smaller capture round you |
 | Ctrl+F3 | `show in world` | Show or hide the design drawn in the world |
-| Ctrl+Shift+F3 | Shift with `show in world` | Toggle between depth-tested (default, hidden behind terrain and machines) and see-through. |
+| Ctrl+Shift+F3 | Shift with `show in world` | Toggle between depth-tested (default, hidden behind terrain and machines) and see-through. The selected target stays visible in both modes. |
 | Ctrl+F2 | `world detail` | Cycle through focus, everything, points only (stakes only for game stakes) and lines only |
 | Ctrl+F6 | `independent design` | In solo play with the map open or closed, switch between S&D points and the configured source (usually Game stakes). Switching clears selection and stops S&D tracking. The slip highlights the saved choice. |
 | Ctrl+F7 | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `8bc760ee0dcf`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
@@ -101,10 +105,15 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 | Ctrl+Numpad 5 | `place curve sticks` | Create a separate S&D road with a point on each ring, or plant curve sticks in a free game colour. |
 | Ctrl+Numpad 9 | `curve bank up` | Increase bank by 0.5° up to 45° |
 | Ctrl+Numpad 3 | `curve bank down` | Decrease bank by 0.5°. Press again at 0° to restore Auto or the default. |
-| Ctrl+Numpad 6 | `bake bank to pad` | In Game stakes, bake a road into a spare colour. In S&D points, create a read-only strip. For a direct copy, choose [Properties > Bake to game stakes](GUIDE.md#plant-a-project-pad-as-game-stakes). |
+| Ctrl+Numpad 6 | `bake bank to pad` | In Game stakes, bake a road into a spare colour. In S&D points, create a read-only strip. For a native Hold Grade pad, choose [Pads > Bake roadway to game pad](GUIDE.md#plant-a-project-pad-as-game-stakes). |
 | Ctrl+Numpad 7 | `loop road` | Close a road with at least three points. On an S&D loop, press once to reopen. On a Game stakes loop, press once to tidy or twice within 4 seconds to reopen. |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected point or stick with the next one on its loop. |
 | Ctrl+T | `follow curves` | Toggle experimental tracking or bucket limiting on an S&D road in solo play. Check the slip and [cab controls](#in-the-cab). |
+| **Alt+I** | `machine inspector` | Inspect a solo machine. Use **Observe** and **F8** to sample a pose, then **Alt+I** to review. |
+| **Alt+V** | `choose machine` | Choose an available machine from the list in solo play. |
+| **Alt+PageDown** | `cycle machine forward` | Enter the next available machine. |
+| **Alt+PageUp** | `cycle machine backward` | Enter the previous available machine. |
+| **Alt+Home** | `return to machine` | Go back to the machine you last switched away from on this site. |
 | Ctrl+F5 | `calibrate vehicle` | Open [calibration](GUIDE.md#calibrate-a-vehicle-or-attachment) while seated in solo play with the map closed and both grade controls off. F8 measurements export game dumps. Ctrl+F5 returns to the panel. F9 records a Dirt Town take. |
 | Ctrl+G | `group owners` | Multiplayer: open the group owners panel, where the host picks who may edit each stick colour *(experimental)* |
 
@@ -113,10 +122,12 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 - Stow **Grade Sticks**. Tap **R** to select the gold target. Hold **R** or, by default, right-click and hold for the radial menu. A gold target takes priority over the turquoise selection. Check the point ID.
 - Scroll over **Height**, **Radius**, **Bank** or **Grade break** to adjust immediately, one step per notch. Release to close. For other actions, release over the wedge to apply or return to the centre to cancel.
 - **Move** relocates the point. **Place** creates one at your feet. In **S&D points**, choose the destination on the second wheel. **Num−** clears selection and the S&D placement destination.
-- `radial mouse` accepts `right mouse`, `3 button` or `5 button`. If an older `V` binding triggers Look behind, close Dirt Town and set `radial key = R`.
+- **Map > Keys F1 > Change keys > Radial mouse preset** saves immediately. Choose **Right mouse**, **3 button** (Mouse3), **5 button** (Mouse4) or **Off** to disable the preset shortcuts. The radial key still works. If an older **V** binding triggers Look behind, rebind **radial key** to **R**.
 
 ## On the map
 
+- **View** lets you select and inspect points. Choose **Edit** for design changes, imports, **Undo** and **Redo**. Editing shortcuts also work with the map closed.
+- **Right-click empty ground** to clear a single point or a group. Right-drag pans. A tool cancellation, vehicle action or context menu takes priority.
 - **F1** or **?** opens map help. **Tab** hides panels or cycles snaps while drawing. **Ctrl+D** cancels a tool or clears selection.
 - **Ctrl+click** adds or removes points. **Shift+drag** from empty ground selects a box. Hold **Ctrl** too to add a box. In **Properties**, [adjust several heights](GUIDE.md#selecting-and-editing-several-sticks) with **Raise / Lower**. Enter a signed **Offset** to keep the slope or use **Set all** for a single elevation.
 - In **S&D points**, select the road and open [Passes](GUIDE.md#deep-cuts-in-steps) next to **Tracking**. Turn tracking off before choosing **Next pass**.
@@ -124,7 +135,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 - While drawing, **Alt** bypasses snapping, **Backspace** removes the last point, **Enter** finishes and right-click cancels. **Shift+click** a point with Snap on to [start an S&D branch](GUIDE.md#start-a-branch-at-a-trunk-point).
 - **Ctrl+Shift+click** two road points to mark a ramp. Leave at least one point between them. Select a bend and type **Bank** in degrees. See [transition controls](GUIDE.md#choose-a-transition).
 - Right-click a legend name to rename, select all, lock or hide. Double-click to zoom. Click the swatch for world visibility.
-- With **Vehicle** on, right-click to pin or release (**Shift+right-click** in Edit). **Ctrl+wheel** turns the preview and **Ctrl+right-click** restores Follow road.
+- With **Vehicle** on, **Shift+right-click** pins or releases it. In View, right-click releases the pin or hides the preview. **Ctrl+wheel** turns the preview and **Ctrl+right-click** restores Follow road.
 
 ## In the cab
 
@@ -150,5 +161,9 @@ These are fixed keys, active only after **Numpad 5**.
 Do not use **Backspace**: it is the game's respawn key.
 
 ## Report a problem
+
+| Default | Setting | Action |
+| --- | --- | --- |
+| Alt+End | `debug bookmark` | In [debug mode](GUIDE.md#debug-recorder), bookmark the problem and release the keys to request an F8 dump with screenshots. |
 
 Press **F8** when the problem happens, then **Esc > OPEN DUMPS FOLDER**. Check the ZIP for account details, screenshots and logs before you [upload it privately to Stickypow via Dropbox](https://www.dropbox.com/request/gxbbn5achicwwceaolnk). Uploads are optional. Give the dump date and time in your bug report and keep the full filename private.

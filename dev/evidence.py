@@ -2,6 +2,7 @@
 
     python -I dev/evidence.py
     python -I dev/evidence.py --list
+    python -I dev/evidence.py --journal-only
     python -I dev/evidence.py --session SESSION --no-shots
 
 The latest run supplies test evidence. Older runs supply screenshot candidates
@@ -202,6 +203,10 @@ def assess(rows):
     edits = []
     for r in rows:
         kind = r["event"]
+        # Measurements and input requests are observations. Actual mutations
+        # and save boundaries still break the checklist's edit sequence.
+        if kind in ("debug_sample", "debug_state", "debug_bookmark", "debug_input", "debug_click", "debug_request"):
+            continue
         if kind in ("reset", "save"):
             prior = None
         if kind not in ("guide", "capture", "perf", "map", "hitch"):
@@ -475,7 +480,7 @@ def visual_checks(dumps):
     return matches
 
 
-def render(out, session, dumps, groups, warnings, gallery):
+def render(out, session, dumps, groups, warnings, gallery, videos=None, video_shift=0):
     rows = groups.get(session, [])
     findings = assess(rows)
     matches = visual_checks(dumps)
@@ -489,10 +494,12 @@ def render(out, session, dumps, groups, warnings, gallery):
         color = status.split()[-1]
         return f'<b class="badge {color}">{count} {status}</b>'
 
+    have_timeline = rows and (videos or any(row["event"].startswith("debug_") for row in rows))
+    jump = '<a href="#timeline">Timeline</a>' if have_timeline else ""
     page = ['<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">',
             f"<title>Survey &amp; Design | {esc(session)}</title><style>{STYLE}</style><body>",
             f'<small>DIRT TOWN &nbsp; / &nbsp; SURVEY &amp; DESIGN &nbsp; / &nbsp; {esc(session)}</small>',
-            '<h1>Session review</h1><nav><a href="#checks">Checks</a><a href="#performance">Performance</a>'
+            f'<h1>Session review</h1><nav>{jump}<a href="#checks">Checks</a><a href="#performance">Performance</a>'
             '<a href="#captures">Captures</a><a href="#journal">Journal</a><a href="#gallery">Screenshot search</a></nav>',
             f'<p>Open items in {link(TESTS,"TESTING.md")} · {len(dumps)} dumps · {len(rows)} journal entries. '
             'Checks use this session only. Historical captures can suggest images for the guide.</p>',
@@ -502,6 +509,10 @@ def render(out, session, dumps, groups, warnings, gallery):
     if warnings:
         page.append(f'<details><summary class="blocked">{len(warnings)} input or pairing warnings across runs</summary>'
                     + "<br>".join(map(esc, warnings)) + "</details>")
+    if have_timeline:
+        sys.path.insert(0, str(HERE))  # python -I omits the script directory
+        from debug_timeline import timeline
+        page.append(timeline(rows, videos, video_shift))
     page.append('<h2 id="checks">Checks</h2>')
     proposals = [f"# Suggested TESTING.md edits for {session}", "", "Review before applying.", ""]
     for status in statuses:
@@ -617,19 +628,25 @@ def main(argv=None):
     parser.add_argument("--session", help="journal session or game run name (default latest)")
     parser.add_argument("--list", action="store_true", help="list available sessions without writing reports")
     parser.add_argument("--no-shots", action="store_true", help="skip screenshot matching and gallery generation")
+    parser.add_argument("--journal-only", action="store_true", help="skip all F8 archives and review the journal timeline")
+    parser.add_argument("--videos", type=Path, help="local Bandicam MP4 folder (debug default E:/S&D/VideoDumps)")
+    parser.add_argument("--video-shift", type=float, default=0, help="seconds to add to clip start times")
     args = parser.parse_args(argv)
+    if not math.isfinite(args.video_shift):
+        parser.error("video shift must be finite")
     warnings = []
     groups = load_records(args.evidence.resolve(), warnings)
     profiles = Path(os.getenv("APPDATA", Path.home())) / "Dirt Town"
     archives = args.dumps.resolve().glob("*.zip") if args.dumps else profiles.glob("*/dumps/*.zip")
     dumps = []
-    for path in sorted(archives):
+    for path in (() if args.journal_only else sorted(archives)):
         try:
             dumps.append(read_dump(path))
         except (BadZipFile, OSError, ValueError, IndexError, RuntimeError, EOFError, zlib.error) as exc:
             warnings.append(f"{path.name} ignored ({exc})")
     dumps.sort(key=lambda d: d.time)
-    pair(dumps, groups, warnings)
+    if not args.journal_only:
+        pair(dumps, groups, warnings)
     sessions = {sid: max(r["_time"] for r in rows) for sid, rows in groups.items()}
     for d in dumps:
         sessions[d.run] = max(d.time, sessions.get(d.run, d.time))
@@ -656,7 +673,10 @@ def main(argv=None):
         for d in dumps:
             d.ocr = observations.get(d.path.stem, "")
     selected = [d for d in dumps if d.run == sid]
-    counts = render(out, sid, selected, groups, warnings, gallery)
+    videos = args.videos
+    if args.journal_only or any(r["event"].startswith("debug_") for r in groups.get(sid, [])):
+        videos = videos or Path("E:/S&D/VideoDumps")
+    counts = render(out, sid, selected, groups, warnings, gallery, videos, args.video_shift)
     spikes = hitches(groups.get(sid, []))
     blamed = Counter(h["blame"] for h in spikes)
     print(f"{sid} | {len(selected)} dumps | {len(warnings)} warnings | " +

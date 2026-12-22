@@ -9,19 +9,33 @@ from zipfile import ZipFile
 HERE = Path(__file__).resolve().parent
 MOD = HERE.parent
 REPO = MOD.parent
-SOURCE = MOD / "build/upstream-406"
+SOURCE = MOD / "build/upstream-411"
 STAGE = MOD / "build/complete"
 URL = "https://github.com/veilednet/DirtTownModLoader.git"
-REVISION = "54050090540446b4ae940fe5c09e8b56c46ae1fd"
+REVISION = "dbbd011960a63fce36ac0310672165aa3a3b04f2"
+
+
+def verify_sdk(archive):
+    # Complete compiles S&D against the vendored SDK and its host against upstream.
+    # Branding comments can differ. Require review of any declaration or layout change.
+    def declarations(data):
+        return [line for line in data.decode("utf-8-sig").splitlines()
+                if line.strip() and not line.lstrip().startswith("//")]
+
+    for name in ("modloader.h", "imconfig_game.h", "paper.h"):
+        local = (MOD / "vendor/sdk" / name).read_bytes()
+        if declarations(local) != declarations(archive.read("sdk/" + name)):
+            raise ValueError(f"Review Mod Loader SDK change in {name} before building Complete")
 
 
 def prepare():
     if not SOURCE.exists():
-        subprocess.run(["git", "clone", "--no-checkout", "--branch", "v4.0.6",
+        subprocess.run(["git", "clone", "--no-checkout", "--branch", "v4.1.1",
                         "--depth", "1", URL, SOURCE], check=True)
     # Never patch the upstream checkout. Only use files from the pinned commit.
     archive = subprocess.check_output(["git", "-C", SOURCE, "archive", "--format=zip", REVISION])
     with ZipFile(BytesIO(archive)) as z:
+        verify_sdk(z)
         z.extractall(STAGE)
     subprocess.run(["git", "apply", "--directory=mod/build/complete",
                     "--whitespace=nowarn", HERE / "loader.patch"], cwd=REPO, check=True)

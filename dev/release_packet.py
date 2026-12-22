@@ -176,14 +176,14 @@ def discord(plan, cfg, notes):
     footer = (f"Dirt Town {cfg['game_version']} ({cfg['game_build']}) · "
               "Neither Standalone nor Complete needs a separate S&D plugin.\n")
     if plan.nexus_base:
-        footer += "Nexus <https://www.nexusmods.com/dirttown/mods/397>\n"
-    footer += f"Downloads and notes <{GITHUB}/releases/tag/v{plan.version}>"
+        footer += "Downloads <https://www.nexusmods.com/dirttown/mods/397?tab=files>"
+    else:
+        footer += f"Downloads and notes <{GITHUB}/releases/tag/v{plan.version}>"
     if plan.broad:
         footer += f"\nGuide <{GUIDE}>"
-    if plan.kind == "major":
         footer += "\nBack up your saves and settings before upgrading. Review the new controls in the guide."
     footer += "\nFor bug reports, include your edition, build, steps and what you saw."
-    footer += f"\nReview and privately share an F8 dump (optional) <{GUIDE}#103-f8-debug-dumps-and-bug-reporting>"
+    footer += f"\nReview and privately share an F8 dump (optional) <{GUIDE}#f8-debug-dumps-and-bug-reporting>"
     lines = [line for line in notes.splitlines() if line.startswith(("- ", "* "))]
     selected = []
     for line in lines[:{"major": 7, "minor": 5, "patch": 3, "hotfix": 2}[plan.kind]]:
@@ -206,19 +206,19 @@ Dirt Town {cfg['game_version']} public build `{cfg['game_build']}`. Back up your
 
 **Install one edition.** Both include every S&D tool, Game stakes and experimental S&D points. Neither needs a separate loader or S&D plugin.
 
-- **Standalone** · `{names['standalone']}` for S&D alone or with Steam Workshop mods. It can’t run Mod Loader plugins.
-- **Complete** · `{names['complete']}` if another mod needs Dirt Town Mod Loader. Includes a fork of Mod Loader {cfg['loader']} for compatible plugins.
+- **Complete** · `{names['complete']}` includes Dirt Town Mod Loader {cfg['loader']} for compatible plugins.
+- **Standalone** · `{names['standalone']}` works with Steam Workshop mods and Nexus mods that Dirt Town loads directly. Follow each mod’s instructions for installing without Mod Loader.
 
 [Install or switch editions]({GUIDE}#install-steps)
 
 ### Optional downloads
 
-- **Plugin only** · `{names['plugin']}` requires a compatible loader. Stock {cfg['loader']} skips native plugins on this build.
+- **Plugin only** · `{names['plugin']}` requires a compatible loader. Dirt Town Mod Loader {cfg['loader']} supports this build.
 - **Optional Civil 3D tools** · `{names['tools']}`
 
 ## Report a problem
 
-Press **F8** when it happens, then **Esc > OPEN DUMPS FOLDER**. [Review the ZIP]({GUIDE}#103-f8-debug-dumps-and-bug-reporting) for account details, screenshots and logs. [Send it privately to Stickypow via Dropbox (optional)]({DUMP_UPLOAD}).
+Press **F8** when it happens, then **Esc > OPEN DUMPS FOLDER**. [Review the ZIP]({GUIDE}#f8-debug-dumps-and-bug-reporting) for account details, screenshots and logs. [Send it privately to Stickypow via Dropbox (optional)]({DUMP_UPLOAD}).
 
 [Open an issue]({GITHUB}/issues) with your edition, steps and dump date and time. Keep the ZIP and full filename out of public posts."""
     save(folder, "github-release.md", body + "\n\n" + downloads)

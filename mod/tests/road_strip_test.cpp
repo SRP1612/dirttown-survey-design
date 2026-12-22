@@ -1,4 +1,5 @@
 #include "../src/road_strip.h"
+#include "../src/independent_fork.h"
 #include <cassert>
 #include <cstdio>
 
@@ -43,7 +44,8 @@ static void CheckBend(const bank::Surface& road, double width, double xGap, doub
     assert(road_strip::NativePairs(pad,.5,native));
     assert(native.size() <= 256 && native.size()%2 == 0);
     assert(native.front().x == float(pad.pts.front().x) && native.back().y == pad.pts[pad.pts.size()/2].y);
-    assert(road_strip::NativeStripFits(pad,native,bake::PadTin(native)));
+    bool extra = false;
+    assert(road_strip::NativeStripFits(pad,native,bake::PadTin(native),&extra) && extra);
     assert(!road_strip::NativeStripFits(pad,native,{}));
     assert(!road_strip::NativePairs(pad,1000,native));
     for (const auto& p : pad.pts) {
@@ -66,6 +68,25 @@ static void CheckBend(const bank::Surface& road, double width, double xGap, doub
 }
 
 int main() {
+    // Flower Hill playtest #265, R02. The native pad adds coverage inside the bend.
+    stake::Feature flowerHill;
+    flowerHill.pts = {
+        {49.548453964390156,160.34721755533113,7.188339710235596,1,6},
+        {48.754802836630276,136.79166106552324,7.416431427001953,2,7,9.300630953387431,.8726867790758781},
+        {68.34210472819119,135.20436032977955,7.4224700927734375,3,8},
+        {66.91353311211711,158.44245504361194,7.194072723388672,4,9}
+    };
+    const independent::RoadSettings settings;
+    const auto alignment = independent::RoadAlignment(flowerHill, 0, settings);
+    const auto strip = Strip(independent::RoadSurface(alignment, settings), 6);
+    std::vector<bake::Pt> points;
+    assert(strip.pts.size() == 74 && road_strip::NativePairs(strip, .5, points) && points.size() == 42);
+    const auto tin = bake::PadTin(points);
+    bool extra = false;
+    assert(road_strip::NativeStripFits(strip, points, tin, &extra) && extra);
+    double extraHeight;
+    assert(!stake::PadTop(strip, 58, 150, &extraHeight));
+
     const auto bend = bank::Make(Road({{0,0,10},{20,0,10},{20,20,12}},10),6,20);
     CheckBend(bend, 6, 10, 10);
     const auto reverse = Road({{0,0,10},{60,0,11},{60,50,12},{120,50,12.5}},15);
@@ -111,6 +132,19 @@ int main() {
     refuse({},6);
     refuse(bend,NAN);
     refuse(bend,20);
+    std::vector<stake::P> fault;
+    assert(!road_strip::Build(bend,20,&pad,&why,&fault) && fault.size()==4);
+    const auto controlled=Road({{0,0,1,1,21},{30,0,1,2,22},{30,30,3,3,23},{60,30,5,4,24}},10);
+    auto section=bank::Make(controlled,5,20);
+    assert(!road_strip::Section(controlled,section,21,99));
+    assert(road_strip::Section(controlled,section,23,22));
+    assert(section.roadStart==(section.cv.front().sPC+section.cv.front().sPT)/2);
+    assert(section.roadEnd==(section.cv.back().sPC+section.cv.back().sPT)/2);
+    assert(road_strip::Build(section,6,&pad,&why,&fault) && fault.empty());
+    for (const auto& q : pad.pts) {
+        double h;
+        assert(bank::Height(section,q.x,q.z,&h) && std::abs(h-q.y)<1e-7);
+    }
     refuse(bank::Make(Road({{0,0,1},{60,60,2},{0,60,3},{60,0,4}},10),0,0),6);
     assert(road_strip::SelfIntersects({{0,0,0},{10,0,0},{10,10,0},{5,0,0},{0,10,0}}));
     auto bad = pad;

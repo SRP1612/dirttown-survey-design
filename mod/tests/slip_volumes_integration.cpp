@@ -107,6 +107,25 @@ int main() {
     REQUIRE(!g_volOn && !g_volDetail);
     g_cutSlope = g_fillSlope = 0;
     g_design.f.push_back({"Yard", true, {{-5, 0, 10}, {5, 0, 10}, {5, 10, 10}, {-5, 10, 10}}, 0});
+    {
+        View camera{};
+        camera.e[1]=10; camera.e[2]=-20;
+        camera.f[2]=camera.r[0]=camera.u[1]=camera.t=1;
+        camera.aspect=1280./720; camera.w=1280; camera.h=720;
+        ImGui::NewFrame();
+        ImGui::Begin("##selection_fixture");
+        auto* dl=ImGui::GetBackgroundDrawList();
+        const int before=dl->VtxBuffer.Size;
+        g_worldHide.Set(0,true);
+        DrawSelectionTarget(camera,0,0);
+        REQUIRE(dl->VtxBuffer.Size==before);
+        g_worldHide.Set(0,false);
+        DrawSelectionTarget(camera,0,0);
+        REQUIRE(dl->VtxBuffer.Size>before);
+        ImGui::End();
+        ImGui::Render();
+        puts("PASS selected marker on the HUD layer respects world visibility");
+    }
     g_proj = proj::Build(g_design, {}, 1);
     key(false, true);
     REQUIRE(!g_volOn && !pressed);
@@ -195,7 +214,7 @@ int main() {
     std::vector<std::string> notes;
     auto note = [&](const char* text) { notes.emplace_back(text); };
     mapview::VolumeCoverageNotes(origCoverage, nowCoverage, g_slopeReach, true, note);
-    REQUIRE(notes.size() == 2 && notes[0].starts_with("Side-slope readings missing"));
+    REQUIRE(notes.size() == 2 && notes[0].starts_with("Slope search-band readings missing"));
     REQUIRE(notes[0].find("orig. " + std::to_string(origCoverage.missingSlopeBand)) != std::string::npos);
     REQUIRE(notes[0].find("now " + std::to_string(nowCoverage.missingSlopeBand)) != std::string::npos);
     REQUIRE(notes[1].starts_with("Slope cells clipped at 2 m"));

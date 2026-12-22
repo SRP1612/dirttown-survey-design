@@ -1,5 +1,6 @@
 // volumes_test.cpp - volumes.h against shapes with known answers (run_tests.bat)
 #include "../src/volumes.h"
+#include <thread>
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -153,11 +154,61 @@ int main() {
         End();
     }
     {
+        Begin("same-sign reentry does not restart daylight in cursor, rows or quantities");
+        stake::Design d; d.f = {Rect("pad", 0, 0, 10, 10, 10)};
+        for (double ratio : {2., 3.}) for (int sign : {-1, 1}) {
+            vol::Params p = def; p.cell = 0.5; p.cutSlope = p.fillSlope = ratio; p.maxReach = 8;
+            size_t reads = 0;
+            vol::Ground g = [&](float x, float, float* y) {
+                ++reads;
+                *y = 10 + sign * (1 + std::clamp(3 * (x - 14), 0.f, 3.f));
+                return true;
+            };
+            const auto control = Run(d, Plane(10 + sign, 0, 0), p);
+            vol::Job job; job.Start(d, p);
+            bool bounded = true;
+            while (job.Running()) {
+                reads = 0;
+                job.Step(g, 1);
+                bounded &= reads <= 1;
+            }
+            Check("one read per step", bounded);
+            Near("cut", job.Result().total.cut, control.total.cut);
+            Near("fill", job.Result().total.fill, control.total.fill);
+            Check("no false clipping", job.Result().total.clipped == 0);
+            vol::Surface::Row row;
+            const auto& surface = job.Design();
+            surface.PrepareRow(5, row);
+            vol::Hit hit;
+            Check("continuous slope inside daylight", surface.At(11, 5, g, &hit) && hit.slope &&
+                  surface.AtRow(11, row, g, &hit) && hit.slope);
+            Check("no slope past daylight", !surface.At(15.5, 5, g, &hit) && !surface.AtRow(15.5, row, g, &hit));
+            vol::Ground missing = [&](float x, float z, float* y) { return (x < 10.4f || x > 10.6f) && g(x, z, y); };
+            Check("missing intervening terrain breaks the trace", !surface.At(11, 5, missing, &hit));
+            Check("missing section counted as band loss", Run(d, missing, p).total.missingBand > 0);
+        }
+        End();
+    }
+    {
         Begin("slope that never meets the ground is reported as clipped");
         stake::Design d; d.f = {Rect("pad", 0, 0, 10, 10, 30)};
         vol::Params p = def; p.fillSlope = 2; p.maxReach = 5;
         auto r = Run(d, Plane(10, 0, 0), p);
         Check("clipped > 0", r.total.clipped > 0);
+        d.f = {Rect("pad", 0, 0, 10, 10, 12.4)};
+        Check("daylight inside the last grid ring is not clipping", Run(d, Plane(10, 0, 0), p).total.clipped == 0);
+        vol::Job job; job.Start(d,p);
+        size_t reads = 0;
+        vol::Ground slow = [&](float, float, float* y) {
+            ++reads;
+            std::this_thread::sleep_for(std::chrono::milliseconds(3));
+            *y = 10;
+            return true;
+        };
+        job.Step(slow, 0);
+        Check("zero read budget stays zero", reads == 0);
+        for (int i = 0; reads == 0 && i < 1000 && job.Running(); ++i) job.Step(slow, 1000, 1);
+        Check("time limit checked between slow reads", reads == 1);
         End();
     }
     {

@@ -4,6 +4,7 @@
 #include "independent.h"
 #include "junction.h"
 #include "pad_transition.h"
+#include "ramp.h"
 
 namespace independent {
 
@@ -50,25 +51,72 @@ inline bank::Surface RoadSurface(const align::Alignment& a, const RoadSettings& 
     return s;
 }
 
+inline align::Alignment JoinedAlignment(const Project& p, size_t fi, const RoadSettings& opt) {
+    align::Tie start, end;
+    for (const auto& link : p.forks) {
+        ForkRef r;
+        if (ResolveFork(p,link,r) && r.branch==fi) (r.atEnd ? end : start)=r.tangent;
+    }
+    return RoadAlignment(p.features[fi],fi,opt,start,end);
+}
+
+struct Continuation {
+    stake::P start;
+    std::string error;
+    bool branch=false, moved=false;
+};
+
+inline Continuation ContinueAt(const Project& p, uint32_t element, uint32_t first, uint32_t next,
+                               double x, double z, const RoadSettings& opt, bool curves) {
+    auto refuse=[](const char* why) { return Continuation{{},why}; };
+    const auto it=std::find_if(p.features.begin(),p.features.end(),[&](const auto& f){ return f.elementId==element; });
+    if (it==p.features.end() || it->pad || it->closed) return refuse("Choose an open road");
+    if (p.locks.contains(element)) return refuse("Unlock the road before continuing");
+    const auto& road=*it;
+    const int point=ramp::Find(road.pts,first);
+    if (point<0 || (next && (size_t(point+1)>=road.pts.size() || road.pts[point+1].id!=next)))
+        return refuse("Choose the road point or segment again");
+    const auto& q=road.pts[point];
+    if (!next && (point==0 || size_t(point+1)==road.pts.size())) {
+        if (std::any_of(p.forks.begin(),p.forks.end(),[&](const auto& f){ return f.tip==first; }) ||
+            std::any_of(p.pads.begin(),p.pads.end(),[&](const auto& link){ return link.tip==first; }))
+            return refuse("That end already has a junction. Choose a segment to branch");
+        return {q};
+    }
+    if (!curves) return refuse("Enable Road curves to preview a branch");
+    const auto a=JoinedAlignment(p,size_t(it-p.features.begin()),opt);
+    const auto s=RoadSurface(a,opt,p.widths);
+    const int at=ramp::Find(a.pts,first);
+    if (at<0) return refuse("The road surface is unavailable");
+    if (!next) { x=q.x; z=q.z; }
+    bank::Where local;
+    local.d=std::numeric_limits<double>::infinity();
+    for (size_t i=0; i<s.el.size(); ++i) {
+        const auto& e=s.el[i];
+        const int owner=int(e.arc ? e.bend+1 : e.leg);
+        const bool candidate=next ? owner==at || (e.arc && owner==at+1)
+                                  : owner==at || (!e.arc && owner==at-1);
+        if (!candidate) continue;
+        auto w=bank::Project(s,i,x,z);
+        if (w.s>=s.roadStart && w.s<=(s.roadEnd>0 ? s.roadEnd : s.total) && w.d<local.d) local=w;
+    }
+    if (!(local.d<=15)) return refuse("No fitted join nearby. Choose a point on the curved road");
+    const bool samePoint=!next && junction::Road::ContainsAt(s,opt.width,local,x,z,0);
+    if (!samePoint) { x=local.fx; z=local.fz; }
+    bank::Where fit;
+    if (!bank::Locate(s,x,z,&fit) || !junction::Road::ContainsAt(s,opt.width,fit,x,z,0) ||
+        bank::StationGap(s,fit.s,local.s)>junction::Road::LocalReach(0))
+        return refuse("This spot is ambiguous. Choose a clear stretch of the fitted road");
+    return {{x,z,fit.base+bank::Cross(s,fit.s)*fit.off},{},true,!samePoint && !next};
+}
+
 // The caller supplies a validated project. Never infer an approach from
 // proximity or feature order. At a square T the branch needs no virtual leg.
 inline bool FitFork(const Project& p, const ForkLink& link, const RoadSettings& opt,
                     junction::Fork* out, std::string* error = nullptr) {
     ForkRef ref;
     if (!ResolveFork(p,link,ref,error)) return false;
-    auto aligned = [&](size_t fi) {
-        align::Tie start, end;
-        auto use = [&](const ForkRef& r) {
-            if (r.branch == fi) (r.atEnd ? end : start) = r.tangent;
-        };
-        for (const auto& other : p.forks) {
-            ForkRef r;
-            if (other.tip != link.tip && ResolveFork(p,other,r)) use(r);
-        }
-        use(ref);
-        return RoadAlignment(p.features[fi],fi,opt,start,end);
-    };
-    auto main = aligned(ref.main), branch = aligned(ref.branch);
+    auto main = JoinedAlignment(p,ref.main,opt), branch = JoinedAlignment(p,ref.branch,opt);
     return junction::Build({RoadSurface(main,opt,p.widths),opt.width},{RoadSurface(branch,opt,p.widths),opt.width},
                            {ref.atEnd,link.length,link.gradeLimit},out,error);
 }

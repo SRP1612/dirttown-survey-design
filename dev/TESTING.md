@@ -1,5 +1,7 @@
 # In-game test checklist
 
+For game updates and machine switching, see [loader checks and solo trials](LOADER_UPDATES.md).
+
 For foreground controls, illustrated evidence notes and multiplayer reports, see [Agent-assisted solo playtests](PLAYTEST.md).
 
 Tick items as you go (`[x]`). Make an F8 dump when something looks wrong and note the item number.
@@ -13,6 +15,50 @@ focused map). Ctrl+Num0 still deletes. Right-click a legend name to open its men
 Per-save files: bend radii, banks, loops, ramps, colour locks and group owners live in
 `mod_configs\survey_design\site_data\<site>\<save>_*.txt` (`~unsaved_*` for a new game before its first save;
 up to 0.8.0 they were in `mods\survey_design\sites\`).
+
+## Machine Inspector
+
+Run `.\mod\tests\one_test.bat machine_inspector` and `.\mod\tests\one_test.bat calibration`. The inspector test also accepts a local replay with `.\mod\tests\build\machine_inspector_test.exe <machine-name> <dump.zip>`. Use the exact name from the seated section. Optionally append a vehicle definition path (or `-` to skip it) and a player bindings path to exercise control discovery. Keep real dumps and reports out of Git.
+
+- [ ] In solo play, open **Alt+I** in a truck without a selected design. Check that the inspector opens even when calibration has no tool to offer. An existing dump should leave the count at zero.
+- [ ] In a dozer, choose **Observe**. Check that the mouse returns to the cab. Take a rest sample with **F8**, move the blade manually, then take a second sample. Wait for the count after each press. Review with **Alt+I**. Compare the live edge to the last F8 readings and confirm no profile changed.
+- [ ] In a loader, export with a bucket mounted. Confirm that the two samples have separate body transforms, the bucket is listed under `tool.` and saved binding overrides stay distinct from file defaults. Detach the bucket and confirm the old session closes.
+- [ ] Check **Esc**, seat exit, focus loss and map opening. Confirm the mouse returns and the next session starts empty. Verify the panel stays unavailable in multiplayer.
+
+## Release 1.1.0.0 check
+
+Scope frozen 2026-12-21 for public build 8bc760ee0dcf. Use disposable copies.
+Record edition, build, session, result and evidence for each run. Keep beta observations
+separate from packaged sign-off. Repeat shared controls in Standalone, Complete and the plugin.
+Capture the starting state, the named action and its result for each case.
+
+### Solo map and on-foot checks
+
+- [ ] VIEW-11. In both point modes select a point in View. Inspect Properties, Profile and a bake preview. Confirm edits, undo and redo are blocked. Enter Edit, change height, undo and redo. Return to View and verify no further mutation.
+- [ ] SELECT-11. Select several points. Right-drag to pan without clearing. Right-click empty ground to cancel placement, then again to clear. Check point menus still win and Elements stays open on a row menu. Verify the properties text fits.
+- [ ] PAD-11. In S&D points draw a 20 m square. Place a centre point and change its height. Confirm a diamond, four boundary circles and 400 m² in map and world. Switch to hull and back. Draw a notch, check the outline survives Max edge and confirm the bake preview warns about filling the notch. Cancel.
+- [ ] ROAD-11. Draw a loop with unequal bend radii on the closing leg. Compare fitted limits with the displayed limits, step down once and check the seam. On an open road try To road just outside a sharp corner and beyond the end. Only the corner should snap.
+- [ ] RADIAL-11. On foot hold R, choose a destination and split a leg. Open Road tools, change width and bend, try To ground and undo. Check cancellation leaves the road unchanged.
+- [ ] LABEL-11. Crowd labels by a bend, then approach and stand still. Equal priorities should stay steady. Select a hidden point and check its yellow crosshair and ID through scenery. Check name and cut or fill text stay together.
+- [ ] BAKE-11. Preview an entire road then select two ends on an open road and preview only the section. Check limits, free colours and cancel without planting. Check a full colour list cannot overwrite stakes silently.
+- [ ] SITE-11. On a disposable solo layout check a level yard, a banked road and a junction. Compare Profile and overlay grades. Change a height, refresh Quantities and Unfinished, undo and refresh again. Check the original cut and fill return.
+
+### Player checks
+
+- [ ] MAN-INSTALL-11. Follow each packaged README on clean copies. Check one S&D instance, map and key card, removal and restart. Test the external plugin on 4.1.1. For Complete check F10 on a fresh install, a saved opt-out and a custom menu key. Check Standalone leaves native deliveries available.
+- [ ] MAN-UPGRADE-11. Back up a 1.0.0.1 site and a legacy 0.9.3.3 site. Upgrade copies, check designs, older hull pads, original ground, custom shortcuts and controller bindings. Save a drawn pad in hull mode, reload and restore its outline. Verify rollback of the entire backup.
+- [ ] MAN-IMPORT-11. In File > Import copy game colours to a project. Preview planting two roads with coincident points more than 1 mm apart vertically. Confirm refusal leaves stakes intact. Check warnings, cancel and confirm a valid replacement. Undo once and compare originals. Check partial redo skips missing stakes.
+- [ ] MAN-GRADE-11. Bake a selected road section to a free colour. Check game Hold Grade follows the copy and source edits warn in the same session. Compare a whole road and a notched pad. Check undo and save persistence.
+- [ ] MAN-SYNC-11. On two PCs share a banked curve on existing Game stakes. Check the guest sees MATCH, revision and read-only geometry. Edit bank only and compare the old and new revisions. Reopen the new file, try a wrong site and differing stakes, close the snapshot and compare private settings. Capture paired F8 reports.
+- [ ] MAN-COOP-11. Set colour owners, check allowed and refused edits on both PCs, reconnect and check ownership and stakes. Confirm a guest without S&D can grade the baked road. Verify machine switching and Inspector stay unavailable to host and guest.
+- [ ] MAN-TRACK-11. In a solo dozer check both shoulders just inside and outside one third of road width. Test a brief coverage gap, manual override and pause. Verify no commands on pause or automatic rearm on resume. Check Ctrl+T, game Hold Grade, dismount and focus loss.
+- [ ] MAN-SWITCH-11. Follow dev/LOADER_UPDATES.md on two parked machines. Check Alt+V, both cycle keys, Alt+Home, camera and native controls. Switching must disarm tracking. Test blocked contexts, a held controller button and history reset on reload.
+- [ ] MAN-INSPECT-11. Use the Machine Inspector cases in dev/TESTING.md. Check Alt+I, two distinct F8 poses, manual controls, export, attachment changes and exit. Verify observation leaves calibration untouched.
+- [ ] MAN-BUCKET-11. Check a fixed bucket and stock excavator against CAL-FIXED-1 and EXC-RETURN-1 in dev/POST_RELEASE_1.0.md. Test low tip, recovery at 22 cm, manual recovery beyond 30 cm and no unintended boom input. Compare Hard and Soft.
+- [ ] MAN-KEYS-11. Check 3 button, 5 button, Off and right mouse radial presets and restore the original. Rebind a keyboard shortcut, spare button and hat. Check duplicate, clear and reconnect. Toggle Ctrl+End above the map and check focus, one action per press and native excavator controls. Verify a pinned preview takes right-click priority.
+- [ ] MAN-DEBUG-11. Compare default logging with optional debug mode. Release Alt+End, wait five seconds and review the private F8 excerpt, revision, screenshots and bookmark timing. Restore the original setting.
+- [ ] MAN-RELOAD-11. Save and reopen a Workshop site and check the site key and project stay paired. Check the public recipe ID where available, then test recovery on a disposable copy.
+- [ ] MAN-PERF-11. Compare 1.0.0.1 and 1.1.0.0 on the same large site, camera route and settings. Record frame times and memory with map, labels and tracking active. Investigate regressions.
 
 ## Release 1.0.0.1 check
 
@@ -197,8 +243,9 @@ for the same checks on Standalone.
 For an in-game check on the public build, use a disposable install with
 no separate S&D ZIP. Confirm `starting built-in survey_design` and one
 `ready: frame 1, ground yes` in `mods\modloader.log`. Open the map, then
-restart with `spawner = true` and a second trusted plugin. Check F10,
-the other plugin and Ctrl+M together. Follow README.txt for loader cleanup and move the Complete DLL out
+check F10 with a second trusted plugin on fresh 4.1.1 settings. Restart
+with `spawner = false` and check that only F10 is disabled. Confirm the
+other plugin and Ctrl+M still work. Follow README.txt for loader cleanup and move the Complete DLL out
 before switching back to veilednet's loader and the regular plugin.
 
 **Superseded two-component bundle, 2026-12-20 (offline).** ZIP `66a309ca15b8`

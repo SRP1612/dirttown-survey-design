@@ -1,6 +1,11 @@
 ﻿// Independent controller replay. Fake machine, no native grade functions.
 #define NOMINMAX
+#include <windows.h>
+static ULONGLONG fixtureClock = 10000;
+static ULONGLONG FixtureTickCount() { return fixtureClock; }
+#define GetTickCount64 FixtureTickCount
 #include "../src/contour_control.h"
+#include "../src/vehicle_switch.h"
 #include <array>
 #include <cassert>
 #include <cstdio>
@@ -232,7 +237,8 @@ int main() {
     arm();
     drive(uintptr_t(other.data()),.2f,.4f);
     assert(liftOut==.2f && tiltOut==.4f && !active.load()->updates);
-    drive(m);
+    drive(m,.02f,-.03f);
+    assert(active.load()->inputLift==.02f && active.load()->inputTilt==-.03f);
     assert(std::abs(liftOut+.5f)<.001 && tiltOut==0 && vehicle==before);
     edge.x+=15;
     drive(m);
@@ -261,35 +267,70 @@ int main() {
     // The 8 m road's 2.67 m shoulder allowance keeps a 4 m blade's tips in
     // whenever its centre is on the road. Use a 6 m blade to put one tip out.
     edge.z+=1.10; edge.width=6;
-    for (unsigned i=1;i<kTipWait;++i) {
-        drive(m);
-        assert(active.load()->tipMisses==i && !liftOut && !tiltOut && !Following(GetTickCount64()));
+    uint64_t stepMs = 16;
+    auto advance=[&] { fixtureClock += stepMs; active.load()->Tick(); drive(m); };
+    // At 60 Hz the former 250-tick deadline would expire during this drive.
+    for (unsigned i=0;i<278;++i) {
+        advance();
+        assert(!liftOut && !tiltOut && !Following(GetTickCount64()));
     }
+    assert(active.load()->GraceSeconds()>.5 && active.load()->GraceSeconds()<.7);
     edge=banked;
-    drive(m);
+    for (unsigned i=1;i<kReturnTicks;++i) {
+        advance();
+        drive(m); // a duplicate callback gets no stability vote
+        assert(!liftOut && !tiltOut && !active.load()->HasSample());
+    }
+    advance();
     assert(active.load()->recovered==1 && tiltOut!=0 && active.load()->HasSample());
-    edge.z+=3.75; edge.width=6;
-    for (unsigned i=0;i<kTipWait;++i) drive(m);
-    assert(active.load()->stopped==Stop::Coverage && !liftOut && !tiltOut);
-    edge=banked;
-    drive(m);
-    assert(!liftOut && !tiltOut);
-    arm();
-    drive(m);
-    edge.z+=3.75; edge.width=6;
-    drive(m);
-    assert(active.load()->tipMisses==1);
+    for (const uint64_t interval : {16, 20, 33}) {
+        stepMs = interval;
+        edge = banked;
+        arm();
+        advance();
+        edge.z += 3.75; edge.width = 6;
+        advance();
+        const auto deadline = active.load()->coverageDeadlineMs.load();
+        assert(deadline == fixtureClock + 5000);
+        while (fixtureClock + stepMs < deadline) advance();
+        assert(active.load()->stopped==Stop::None && !liftOut && !tiltOut);
+        edge=banked;
+        stepMs = deadline - fixtureClock;
+        advance(); // coverage at the deadline is too late
+        assert(active.load()->stopped==Stop::GraceExpired && !liftOut && !tiltOut);
+    }
+    stepMs = 16;
+    auto loseCentre=[&] {
+        edge=banked;
+        arm();
+        drive(m);
+        edge.z+=4.01;
+        advance();
+        assert(active.load()->coverageDeadlineMs && !liftOut && !tiltOut);
+    };
+    loseCentre();
     vehicle[0x5BC]=1;
     drive(m,.32f,.28f);
     assert(active.load()->stopped==Stop::Native && liftOut==.32f && tiltOut==.28f);
     vehicle[0x5BC]=0;
+    loseCentre();
+    drive(m,0,.12f);
+    assert(active.load()->stopped==Stop::Manual && tiltOut==.12f);
     edge=banked;
-    drive(m);
+    for (unsigned i=0;i<kReturnTicks+2;++i) advance();
     assert(!liftOut && !tiltOut);
-    arm();
-    edge.z+=4.01;
-    drive(m);
-    assert(active.load()->stopped==Stop::Centre && !liftOut && !tiltOut);
+    loseCentre();
+    contour::PauseGuard waitingPause;
+    waitingPause.Frame(107,true,true);
+    assert(active.load()->stopped==Stop::Pause);
+    loseCentre();
+    auto beforeToggle=active.load();
+    Clear();
+    assert(!active.load() && beforeToggle->stopped==Stop::Seat);
+    loseCentre();
+    edge.dx=NAN;
+    advance();
+    assert(active.load()->stopped==Stop::Pose);
     edge=banked;
     arm();
     drive(m);
@@ -373,7 +414,7 @@ int main() {
     auto giant=std::make_shared<Session>(narrow,Driver::Script,GetTickCount64(),Mode::Full,7.4f);
     active.store(giant);
     edge.width=7.4f;
-    for (unsigned i=0;i<2*kTipWait;++i) {
+    for (unsigned i=0;i<100;++i) {
         edge.z=banked.z+(i%2 ? 1.55 : -1.55);
         giant->Tick();
         Engaged(lua,0); assert(flag && giant->HasSample());
@@ -382,15 +423,18 @@ int main() {
         assert(std::abs(result+7.4*bank::Cross(road,25))<1e-5);
     }
     edge.z=banked.z+1.56;
-    for (unsigned i=1;i<kTipWait;++i) {
+    for (unsigned i=1;i<50;++i) {
         giant->Tick();
-        Engaged(lua,0); assert(!flag && giant->tipMisses==i && giant->stopped==Stop::None);
+        Engaged(lua,0); assert(!flag && giant->tipMisses==1 && giant->stopped==Stop::None);
         Error(lua,9); assert(result==9);
         Cross(lua,9); assert(result==9);
     }
     edge.z=banked.z+.25;
-    giant->Tick();
-    Engaged(lua,0); assert(flag && giant->recovered==1);
+    for (unsigned i=0;i<kReturnTicks;++i) {
+        giant->Tick();
+        Engaged(lua,0); assert(flag==(i+1==kReturnTicks));
+    }
+    assert(giant->recovered==1);
     // Flower Hill's 10 degree bank. A blade parallel to the design must
     // demand zero tilt even with one or both tips beyond the road surface.
     auto steep = *narrow;
@@ -454,12 +498,15 @@ int main() {
     Engaged(lua,0); assert(!flag);
     for (int i=0; i<30; ++i) Engaged(lua,0);
     assert(active.load()->tipMisses==1 && active.load()->stopped==Stop::None);
-    Locked(lua,0); assert(!flag);
+    Locked(lua,0); assert(flag); // tilt input can still release while waiting
     Error(lua,5); assert(result==5);
     Cross(lua,4); assert(result==4);
     edge=banked;
-    active.load()->Tick();
-    Engaged(lua,0); assert(flag && active.load()->recovered==1);
+    for (unsigned i=0;i<kReturnTicks;++i) {
+        active.load()->Tick();
+        Engaged(lua,0); assert(flag==(i+1==kReturnTicks));
+    }
+    assert(active.load()->recovered==1);
     input[1]=uintptr_t(other.data());
     Engaged(lua,0); assert(!flag);
     Error(lua,5); assert(result==5);
@@ -649,5 +696,58 @@ int main() {
     assert(active.load()->stopped==Stop::Timeout);
     Clear();
     assert(vehicle==before);
-    puts("PASS stock and script control, shoulder limits, tip recovery, pause release, tick timeout, float, hand release and native priority");
+    {
+        // A four-control-point folded road, unrelated to any saved site.
+        stake::Feature f;
+        f.pts={{0,0,4},{30,0,4},{30,6.5,5.5},{0,6.5,5.5}};
+        auto path=align::Build(f,0,[](const stake::P&){return 0.;},2);
+        auto folded=bank::Make(path,0.,0.);
+        folded.halfWidth=3;
+        auto blade=banked;
+        blade.x=8; blade.y=4; blade.z=1.205; blade.width=4.08f;
+        assert(!trial::Sample(folded,blade,0,&errors,1.25));
+        blade.z+=.01;
+        assert(!trial::Sample(folded,blade,0,&errors,1.25));
+        blade.z=1.15;
+        assert(trial::Sample(folded,blade,0,&errors,1.25) && std::abs(errors.minus-errors.plus)<.01);
+        auto run=*target;
+        run.road=folded;
+        ReturnWindow grace;
+        grace.haveAnchor=true;
+        grace.anchor=trial::CentreLocation(run,blade);
+        blade.z=6.5;
+        const auto wrong=trial::CentreLocation(run,blade);
+        assert(trial::Sample(folded,blade,0,&errors));
+        constexpr unsigned outsideSteps = 300;
+        for (unsigned i=1;i<outsideSteps;++i) assert(!grace.Fresh(i,&wrong,4));
+        blade.z=0;
+        const auto right=trial::CentreLocation(run,blade);
+        assert(!grace.Fresh(outsideSteps,&right,4));
+        assert(!grace.Fresh(outsideSteps+1,nullptr,4));
+        for (unsigned i=0;i<kReturnTicks;++i)
+            assert(grace.Fresh(outsideSteps+2+i,&right,4)==(i+1==kReturnTicks));
+        bank::Surface loop;
+        loop.closed=true; loop.total=30;
+        assert(bank::StationGap(loop,.2,29.8)<.41);
+    }
+    {
+        vehicle_switch::CameraJump jump;
+        const vehicle_switch::Seat first{1,11}, second{2,22};
+        const double adjacent[]={10,0,1}, distant[]={300,0,1}, eye[]={0,0,0};
+        jump.Arm(9,first,100,adjacent,eye);
+        assert(!jump.remaining);
+        jump.Arm(9,first,100,distant,eye);
+        assert(!jump.Consume(9,first,101,1,10,1)); // stale camera target
+        assert(jump.Consume(9,first,101,1,300,1));
+        assert(!jump.Consume(9,first,102,1,300,1));
+        jump.Arm(9,second,102,distant,eye);
+        assert(!jump.Consume(9,first,102,2,300,1));
+        assert(!jump.Consume(8,second,102,2,300,1));
+        assert(jump.Consume(9,second,103,1,300,1));
+        assert(jump.Consume(9,second,104,2,300,1));
+        assert(!jump.remaining);
+        jump.Arm(9,first,200,distant,eye);
+        assert(!jump.Consume(9,first,950,1,300,1));
+    }
+    puts("PASS stock and script control, shoulder limits, local blade coverage, five-second recovery, camera request and pause release, tick timeout, float, hand release and native priority");
 }

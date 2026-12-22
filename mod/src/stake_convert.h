@@ -9,6 +9,7 @@
 #include "bake.h"
 #include "design_tools.h"
 #include "gap.h"
+#include "selection.h"
 #include <cstdio>
 #include <set>
 #include <string>
@@ -22,10 +23,24 @@ constexpr double kShared = 1e-3;    // a snapped or forked point shared by two e
 
 struct Pick { uint32_t element = 0; int colour = -1; };
 
+inline bool HasNotch(const stake::Feature& f) {
+    if (!f.drawnOutline || stake::Ring(f) < 3) return false;
+    std::vector<double> X, Z;
+    for (size_t j = 0; j < stake::Ring(f); ++j) { X.push_back(f.pts[j].x); Z.push_back(f.pts[j].z); }   // the outline, not inside points
+    const double turn = outline::Area2(X, Z) > 0 ? 1 : -1;
+    bool concave = false;
+    for (size_t j = 0, n = X.size(); j < n && !concave; ++j) {
+        const size_t a = (j + n - 1) % n, c = (j + 1) % n;
+        concave = turn * outline::Cross(X[a], Z[a], X[j], Z[j], X[c], Z[c]) < -1e-9;
+    }
+    return concave;
+}
+
 // The game triangulates its own pads. Check that the stakes form a single pad
 // first, sampling a baked strip down to edge pairs the game can join.
-inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vector<bake::Pt>& points, std::string& why) {
+inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vector<bake::Pt>& points, std::string& why, std::string* warning = nullptr) {
     points.clear();
+    if (warning) warning->clear();
     const size_t count = pad.pts.size();
     if (count < 3 || (!pad.shapedPad && count > kMaxSticks)) {
         why = "Game pads need 3 to 256 points. This pad has " + std::to_string(count) + ".";
@@ -41,9 +56,14 @@ inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vecto
     }
     const auto tin = bake::PadTin(points);
     if (!tin.oneLoop || tin.tri.empty()) { why = "Game stakes cannot form a single pad from these points."; return false; }
-    if (pad.shapedPad && !road_strip::NativeStripFits(pad, points, tin)) {
+    bool extraCoverage = false;
+    if (pad.shapedPad && !road_strip::NativeStripFits(pad, points, tin, &extraCoverage)) {
         why = "Game stakes would bridge or miss road sections. Bake shorter sections separately.";
         return false;
+    }
+    if (warning) {
+        if (extraCoverage) *warning = "The game may grade across gaps inside road bends.";
+        else if (HasNotch(pad)) *warning = "The game may grade across the notch in this pad.";
     }
     return true;
 }
@@ -64,6 +84,62 @@ inline bool GameKeepsOrder(const std::vector<stake::P>& pts) {
         backward = backward && order[i] == order.size()-1-i;
     }
     return forward || backward;
+}
+
+inline bool SelectedPoints(const independent::Project& project, uint32_t element,
+                           const std::vector<selection::StickRef>& refs, double minGap,
+                           stake::Feature& selected, std::string& description) {
+    const auto it=std::find_if(project.features.begin(),project.features.end(),
+        [&](const auto& f){ return f.elementId==element; });
+    auto refuse=[&](const char* reason) { description=reason; return false; };
+    if (it==project.features.end() || !element || refs.empty()) return refuse("Choose points from one S&D element.");
+    if (project.locks.contains(element)) return refuse("Unlock the element before baking its points.");
+    if (it->shapedPad) return refuse("Use Bake entire pad for a baked strip.");
+    std::set<uint32_t> ids;
+    for (const auto& ref : refs)
+        if (ref.area!=it->area || !ids.insert(ref.id).second)
+            return refuse("Bake needs points from one element.");
+    selected={};
+    selected.pad=it->pad;
+    selected.drawnOutline=it->drawnOutline;
+    size_t first=0, last=0;
+    std::vector<size_t> numbers;
+    for (size_t i=0; i<it->pts.size(); ++i) if (ids.contains(it->pts[i].id)) {
+        auto q=it->pts[i];
+        q.x=float(q.x); q.z=float(q.z);
+        if (!dtools::NativePointInRange(q.x,q.z,q.y)) return refuse("A selected point is outside the native coordinate range.");
+        q.y=dtools::NativeMark(q.y);
+        if (std::any_of(selected.pts.begin(),selected.pts.end(),[&](const auto& prior) {
+            return std::hypot(q.x-prior.x,q.z-prior.z)<minGap;
+        })) return refuse("Selected points are too close for game stakes.");
+        if (numbers.empty()) first=i;
+        last=i;
+        numbers.push_back(i+1);
+        selected.pts.push_back(q);
+    }
+    if (numbers.size()!=ids.size()) return refuse("The selection changed. Choose the points again.");
+    if (numbers.size()>kMaxSticks) return refuse("A game colour holds up to 256 stakes.");
+    if (it->pad) {
+        if (HasNotch(*it)) return refuse("Game stakes would fill this pad's notch. Use the whole-pad preview to review that change.");
+        auto boundary=*it;
+        stake::ShapePad(boundary);
+        const size_t ring=stake::Ring(boundary);
+        if (ring<3 || boundary.tri.empty() || boundary.outlineCrossed || boundary.strayInside ||
+            std::any_of(boundary.pts.begin(),boundary.pts.begin()+ring,[&](const auto& q){ return !ids.contains(q.id); }))
+            return refuse("Select every pad boundary point. Interior points are optional.");
+        if (selected.drawnOutline) selected.ring=ring;
+    } else {
+        if (numbers.size()<2) return refuse("Select at least two consecutive road points.");
+        if (last-first+1!=numbers.size()) return refuse("The selection has a gap. Bake one consecutive road span at a time.");
+        if (it->closed && numbers.size()==it->pts.size()) return refuse("Game stakes would open this loop. Choose an open span.");
+        if (!GameKeepsOrder(selected.pts)) return refuse("The game would reorder these road points. Choose a shorter span.");
+    }
+    description="Selected points";
+    for (size_t n : numbers) description+=" "+std::to_string(n);
+    description+=". The game uses 2 cm height steps.";
+    if (!it->pad) description+=" Straight links in the shown order. Curves, banking and junction transitions stay in S&D.";
+    else if (numbers.size()!=it->pts.size()) description+=" Unselected interior points are omitted. The game fits its own pad surface.";
+    return true;
 }
 
 struct Plan {
@@ -110,21 +186,12 @@ inline bool ToNative(const independent::Project& project, const std::vector<Pick
         std::vector<stake::P> pts;
         if (f.pad) {
             std::vector<bake::Pt> native;
-            std::string why;
-            if (!NativePadPoints(f, minGap, native, why)) { error = name + ": " + why; return false; }
+            std::string why, warning;
+            if (!NativePadPoints(f, minGap, native, why, &warning)) { error = name + ": " + why; return false; }
             for (const auto& q : native) pts.push_back({double(q.x), double(q.z), q.y});
-            if (f.shapedPad) out.notes.push_back(name + " is sampled to " + std::to_string(pts.size()) + " stakes. Check inside bends.");
-            if (f.drawnOutline && f.pts.size() >= 3) {      // #57: the game wraps a pad round its convex hull
-                std::vector<double> X, Z;
-                for (size_t j = 0; j < stake::Ring(f); ++j) { X.push_back(f.pts[j].x); Z.push_back(f.pts[j].z); }   // the outline, not inside points
-                const double turn = outline::Area2(X, Z) > 0 ? 1 : -1;
-                bool concave = false;
-                for (size_t j = 0, n = X.size(); j < n && !concave; ++j) {
-                    const size_t a = (j + n - 1) % n, c = (j + 1) % n;
-                    concave = turn * outline::Cross(X[a], Z[a], X[j], Z[j], X[c], Z[c]) < -1e-9;
-                }
-                if (concave) out.notes.push_back(name + " follows a drawn outline with a notch. Game stakes wrap the convex hull, so the notch fills in.");
-            }
+            if (f.shapedPad)
+                out.notes.push_back(name + " is sampled to " + std::to_string(pts.size()) + " stakes.");
+            if (!warning.empty()) out.notes.push_back(name + ": " + warning);
         } else {
             if (f.pts.size() > kMaxSticks) {
                 snprintf(b, sizeof b, "%s has %zu points. A game colour holds 256.", name.c_str(), f.pts.size());

@@ -49,7 +49,10 @@ def check(edition):
             assert data == archives["complete"]["DLL"].read_bytes()
             assert b"starting built-in survey_design" in data and b"ready: frame %d" in data
             assert b"ModLoaderApi" in data and b"spawner menu" in data
-            assert b"Copyright (c) 2026 veilednet" in (folder / "licenses/Dirt Town Mod Loader.txt").read_bytes()
+            license_text = (folder / "licenses/Dirt Town Mod Loader.txt").read_bytes()
+            assert b"Copyright (c) 2026 veilednet" in license_text
+            assert license_text == (archives["complete"]["STAGE"] / "LICENSE").read_bytes()
+            assert b"DT-MOD-LOADER-VERSION=4.1.1;" in data and "4.1.1" in readme
             assert (folder / "licenses/Dear ImGui.txt").is_file()
         else:
             assert data == (MOD / "build/standalone/version.dll").read_bytes()

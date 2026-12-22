@@ -21,14 +21,14 @@ inline const char* DriverName(Driver driver) {
     default: return "none";
     }
 }
-enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, Pause };
+enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, Pause, GraceExpired, Target };
 // Wide blades need room to steer even on a road wider than the tool.
 inline double BladeTipAllowance(double width) {
     return std::clamp(.30 * width, 1.25, junction::Road::kMaxTipMargin);
 }
-inline constexpr unsigned kTipWait = 50; // one second at 50 Hz, no output while waiting
+inline constexpr uint64_t kCoverageWaitMs = 5000;
+inline constexpr unsigned kReturnTicks = 8;
 inline constexpr unsigned kTimeoutTicks = 75;
-static_assert(kTipWait < kTimeoutTicks);
 // Buckets stay armed during swings. Only scripted machines can power a return to grade.
 // An armed session never supplies a cached error during a swing or manual lift.
 enum class Bucket { Disabled, Manual, Outside, Ready, Tracking };
@@ -47,6 +47,25 @@ enum class Limiter { Hard, Soft };
 inline std::atomic<Limiter> limiter{Limiter::Hard};
 inline const char* LimiterName() { return limiter==Limiter::Soft ? "soft" : "hard"; }
 enum class Coverage { None, Partial, Full };
+struct ReturnWindow {
+    uint64_t lastVote=0;
+    unsigned stable=0;
+    trial::Location anchor, previous;
+    bool haveAnchor=false;
+
+    bool Fresh(uint64_t step, const trial::Location* here, double bladeWidth) {
+        if (!here) stable=0;
+        if (step==lastVote) return false;
+        const bool continuous=here && haveAnchor && anchor.SameStretch(*here,bladeWidth) &&
+            std::hypot(here->x-anchor.x,here->z-anchor.z)<=12+bladeWidth;
+        const bool consecutive=continuous && stable && step==lastVote+1 &&
+            std::hypot(here->x-previous.x,here->z-previous.z)<=.35 && previous.SameStretch(*here);
+        stable=continuous ? (consecutive ? stable+1 : 1) : 0;
+        lastVote=step;
+        if (continuous) previous=*here;
+        return stable>=kReturnTicks;
+    }
+};
 struct Motion {
     uint64_t tick=0;
     int direction=0;
@@ -102,6 +121,8 @@ struct Session {
     std::atomic<Stop> stopped{Stop::None};
     std::atomic<uint64_t> updates{0}, last{0}, offSince{0};
     std::atomic<unsigned> tipMisses{0}, recovered{0};
+    std::atomic<uint64_t> coverageDeadlineMs{0}, observedBladeTick{0};
+    ReturnWindow returning;
     std::atomic<float> inputLift{0}, inputTilt{0};
     std::atomic<int> floatState{-1};
     // Only the main-thread simulation tick advances the watchdog.
@@ -154,11 +175,19 @@ struct Session {
     }
     void Tick() {
         const auto completed=tick++;
+        if (const auto deadline = coverageDeadlineMs.load(); deadline && GetTickCount64() >= deadline)
+            Cancel(Stop::GraceExpired);
         const auto count=driver == Driver::Script ? liftReads.load() : updates.load();
-        if ((excavator && waitingTick==completed) || observed!=count) { observed=count; idleTicks=0; }
+        if ((excavator && waitingTick==completed) || (coverageDeadlineMs && observedBladeTick==completed) || observed!=count) {
+            observed=count; idleTicks=0;
+        }
         else if (++idleTicks>=kTimeoutTicks) Cancel(Stop::Timeout);
     }
-    bool HasSample() const { return updates && !tipMisses && stopped==Stop::None && (!excavator || bucket==Bucket::Tracking); }
+    double GraceSeconds() const {
+        const auto deadline = coverageDeadlineMs.load(), now = GetTickCount64();
+        return deadline > now && stopped == Stop::None ? (deadline - now) / 1000. : 0.;
+    }
+    bool HasSample() const { return updates && !coverageDeadlineMs && !tipMisses && stopped==Stop::None && (!excavator || bucket==Bucket::Tracking); }
     void Cancel(Stop why) {
         auto expected = Stop::None;
         stopped.compare_exchange_strong(expected,why);
@@ -270,6 +299,7 @@ inline Coverage ReadBucket(Session& s) {
     return coverage;
 }
 inline bool Measure(Session& s, Demand& cmd) {
+    const auto now = GetTickCount64();
     trial::Edge edge{};
     trial::Errors err{};
     if (s.excavator) {
@@ -282,17 +312,32 @@ inline bool Measure(Session& s, Demand& cmd) {
             s.Cancel(Stop::Pose);
             return false;
         }
-        if (!Calculate(*s.run,edge,cmd,err)) {
-            double centre;
-            if (!trial::Target(*s.run,edge.x,edge.z,&centre)) s.Cancel(Stop::Centre);
-            else if (++s.tipMisses >= kTipWait) s.Cancel(Stop::Coverage);
-            s.offSince=0;
-            return false;
-        }
         if (!Available(s)) return false;
+        const auto step=s.tick.load();
+        s.observedBladeTick=step;
+        const auto here=trial::CentreLocation(*s.run,edge);
+        const bool full=Calculate(*s.run,edge,cmd,err) && (s.coverageDeadlineMs || !s.returning.haveAnchor ||
+            here.road!=s.returning.anchor.road || s.returning.anchor.SameStretch(here));
+        if (!full && !s.coverageDeadlineMs) {
+            if (!s.returning.haveAnchor) {
+                double centre;
+                s.Cancel(trial::Target(*s.run,edge.x,edge.z,&centre) ? Stop::Coverage : Stop::Centre);
+                return false;
+            }
+            s.coverageDeadlineMs = now + kCoverageWaitMs;
+            s.returning.stable=0;
+            s.offSince=0; s.lift=0; s.tilt=0;
+            ++s.tipMisses;
+        }
+        if (const auto deadline = s.coverageDeadlineMs.load()) {
+            if (now >= deadline) { s.Cancel(Stop::GraceExpired); return false; }
+            if (!s.returning.Fresh(step,full ? &here : nullptr,edge.width)) return false;
+            s.coverageDeadlineMs=0;
+        }
+        s.returning.anchor=here;
+        s.returning.haveAnchor=true;
     }
     if (s.tipMisses.exchange(0)) ++s.recovered;
-    const auto now = GetTickCount64();
     const float tip = std::max(std::abs(err.plus),std::abs(err.minus));
     const float centre = std::abs(err.centre);
     s.centreMm = int(std::min(100000.f,centre)*1000+.5f);
@@ -314,8 +359,11 @@ inline void Drive(uintptr_t m,float lift,float a,float b,float tilt,float speed,
         if (s && Matches(*s,m,Driver::Dozer) && Available(*s)) {
             uint8_t floating = 0;
             const bool known=dtg::Rd(m+0xCCC+dtg::g_machShift,&floating);
+            // Keep the requested inputs separate from S&D's hydraulic outputs.
+            s->inputLift.store(lift,std::memory_order_relaxed);
+            s->inputTilt.store(tilt,std::memory_order_relaxed);
             if (!known || floating || !(std::abs(lift)<=.1f && std::abs(tilt)<=.1f)) {
-                s->inputLift=lift; s->inputTilt=tilt; s->floatState=known ? int(floating) : -1;
+                s->floatState=known ? int(floating) : -1;
                 s->Cancel(Stop::Manual);
             } else {
                 Demand cmd;
@@ -416,9 +464,9 @@ inline void Engaged(void* L,int value) {
 }
 inline void Locked(void* L,int value) {
     // Dozers check locked() before engaged() to decide whether a tilt
-    // lever should release control, including on the first armed step.
-    if (auto s=Script(L); s && s->mode == Mode::Full &&
-        (s->measuredTick != s->tick || !s->tipMisses)) value=1;
+    // lever should release control. Keep that manual release available
+    // during the coverage wait. Engaged, Error and Cross require fresh coverage.
+    if (auto s=Script(L); s && s->mode == Mode::Full) value=1;
     locked(L,value);
 }
 inline void Error(void* L,double value) {

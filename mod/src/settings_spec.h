@@ -175,6 +175,9 @@ inline bool ParseNumber(const std::string& raw, double* out) {
     return true;
 }
 
+inline bool HostDesignGroup(const std::string& group) {
+    return group=="Banking" || group=="Roads & Curves" || group=="Slopes & Pad trimming";
+}
 inline const SettingMeta* FindSpec(const std::string& name) {
     const std::string key = TrimLower(name);
     for (const auto& m : kSettings)

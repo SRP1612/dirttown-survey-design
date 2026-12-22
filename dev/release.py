@@ -145,9 +145,13 @@ def send_discord(plan, message):
 
 
 def main():
+    # Private builds have their own numbering and never enter publication.
+    if sys.argv[1:2] == ["beta"]:
+        import beta
+        return beta.main(sys.argv[2:])
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("command", nargs="?", default="plan",
-                    choices=["plan", "playtest", "prepare", "build", "preview", "check", "publish", "verify", "discord"])
+                    choices=["plan", "playtest", "beta", "prepare", "build", "preview", "check", "publish", "verify", "discord"])
     ap.add_argument("kind", nargs="?", choices=policy.KINDS, help="plan only: suggest a version without editing files")
     ap.add_argument("--feature", help="playtest only: match a case ID or text")
     modes = ap.add_mutually_exclusive_group()
@@ -159,6 +163,8 @@ def main():
     ap.add_argument("--send", action="store_true", help="discord only: request a separate interactive confirmation")
     args = ap.parse_args()
     cmd = args.command
+    if cmd == "beta":
+        ap.error("Use release.bat beta --help for private builds.")
     # Preserve the previous release.bat --github-only / --yes entry points.
     if (args.yes or args.github_only) and cmd == "plan" and "plan" not in sys.argv[1:]:
         cmd = "publish"

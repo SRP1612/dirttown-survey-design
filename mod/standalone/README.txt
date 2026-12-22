@@ -1,5 +1,7 @@
 Survey and Design Standalone | Dirt Town 0.2.0 (Steam 27535554, Windows x64)
-For S&D alone or with Workshop mods. Use Complete for Mod Loader plugins.
+Steam Workshop mods still work. For Nexus mods, follow the author's
+instructions for installing without Dirt Town Mod Loader. If any mod
+requires the loader, use S&D Complete instead.
 
 Install
 1. Close Dirt Town. Extract the ZIP to Downloads.

@@ -1,6 +1,11 @@
 Survey and Design Complete | Dirt Town 0.2.0 (Steam 27535554, Windows x64)
-Includes Dirt Town Mod Loader for compatible plugins. Use the station for
-deliveries. F10 is unavailable on this build.
+Complete includes Dirt Town Mod Loader 4.1.1 for compatible plugins.
+Do not install a second loader. For Workshop mods or other mods loaded
+directly by Dirt Town, Standalone also works.
+
+The F10 machine menu is on by default. If the main menu says "F10 menu off",
+close the game, set spawner = true in mod_configs\mod_loader.ini and restart.
+Your existing settings and custom menu key still apply.
 
 Install
 1. Close Dirt Town. Extract the ZIP to Downloads.
@@ -27,5 +32,5 @@ managed copies, then check mods\modloader.log and close the game.
 Close Dirt Town and move this edition's version.dll out of the game
 folder. Leave mod_configs and your surveys in place.
 
-Includes a fork of Dirt Town Mod Loader 4.0.6 by veilednet. See licenses.
+Dirt Town Mod Loader by veilednet. See licenses and
 https://github.com/veilednet/DirtTownModLoader

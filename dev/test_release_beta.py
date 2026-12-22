@@ -1,0 +1,128 @@
+"""Local fixtures only. No game, Dropbox or Discord access."""
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import beta
+import beta_feedback as feedback
+import release
+
+REV = "B001-0123abcd-deadbeef9876"
+
+
+class BetaTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.private = self.root / "private"
+        self.build = self.private / "B001"
+        self.downloads = self.build / "Downloads"
+        self.downloads.mkdir(parents=True)
+        self.shared = self.root / "shared"
+        self.shared.mkdir()
+        self.inbox = self.root / "inbox"
+        self.inbox.mkdir()
+        (self.build / "source.zip").write_bytes(b"private")
+        (self.build / "discord-draft.md").write_text("[view-only folder] [private upload request]")
+        (self.downloads / "START-HERE.txt").write_text(beta.welcome("B001"))
+        (self.downloads / "WHATS-NEW.txt").write_text("notes")
+        dlls = {}
+        for edition in beta.EDITIONS:
+            data = f"{edition}\0BETA B001\0{REV}\0".encode()
+            dlls[edition] = beta.digest(data)
+            path = self.downloads / beta.archive_name("B001", edition)
+            with ZipFile(path, "w") as z:
+                z.writestr("mods/survey_design/survey_design.dll" if edition == "Plugin"
+                           else f"SurveyDesign-{edition}-B001-123/version.dll", data)
+        sums = ("\n".join(beta.policy.checksums(sorted(self.downloads.iterdir()))) + "\n").encode()
+        (self.downloads / "SHA256SUMS").write_bytes(sums)
+        (self.build / "manifest.json").write_text(json.dumps(dict(
+            beta="B001", revision=REV, source_sha256=beta.digest(b"private"),
+            sums_sha256=beta.digest(sums), dll_sha256=dlls)))
+
+    def test_sequence_includes_shared_and_ignores_temporary_directories(self):
+        (self.private / ".build-temp").mkdir()
+        (self.shared / "B099").mkdir()
+        self.assertEqual(beta.next_id(self.private, self.shared), "B100")
+        (self.private / "B999").mkdir()
+        self.assertEqual(beta.next_id(self.private, self.shared), "B1000")
+
+    def test_only_player_files_leave_private_storage(self):
+        links = {"downloads": "https://www.dropbox.com/scl/fo/fixture",
+                 "evidence": "https://www.dropbox.com/request/fixture"}
+        (self.private / "links.json").write_text(json.dumps(links))
+        beta.prepare_private_files(self.build)
+        for link in links.values():
+            self.assertIn(link, (self.build / "discord-draft.md").read_text("utf-8"))
+        (self.build / "feedback.md").write_text("private notes")
+        beta.prepare_private_files(self.build)
+        self.assertEqual((self.build / "feedback.md").read_text(), "private notes")
+        beta.stage(self.build, self.shared)
+        self.assertEqual(sorted(p.name for p in (self.shared / "B001").iterdir()),
+                         sorted(p.name for p in self.downloads.iterdir()))
+        with self.assertRaises(ValueError):
+            beta.stage(self.build, self.shared)
+
+    def test_unreviewed_or_changed_packages_are_blocked(self):
+        extra = self.downloads / "debug.jsonl"
+        extra.write_text("private")
+        with self.assertRaisesRegex(ValueError, "unexpected|Unexpected"):
+            beta.stage(self.build, self.shared)
+        extra.unlink()
+        (self.downloads / "WHATS-NEW.txt").write_text("different")
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            beta.stage(self.build, self.shared)
+        self.assertFalse(any(self.shared.iterdir()))
+
+    def test_requires_binary_identity(self):
+        path = self.downloads / beta.archive_name("B001", "Plugin")
+        with self.assertRaisesRegex(ValueError, "identity"):
+            beta.inspect_archive(path, "Plugin", REV.replace("B001", "B002"))
+
+    def test_private_command_cannot_enter_publication(self):
+        with patch.object(release, "publish") as publish, patch.object(release, "send_discord") as send, \
+                patch.object(beta, "BETA", self.private), patch.object(beta, "DOWNLOADS", self.shared):
+            with patch.object(sys, "argv", ["release.py", "beta", "--verify", "B001"]):
+                self.assertEqual(release.main(), 0)
+            for option in ("--yes", "--github-only", "--send"):
+                with patch.object(sys, "argv", ["release.py", "beta", option]), \
+                        patch.object(sys, "stderr", StringIO()), self.assertRaises(SystemExit):
+                    release.main()
+            for number in ("", "../B001", "B1", "b001"):
+                with self.assertRaises(ValueError):
+                    beta.main(["--dropbox", number])
+            publish.assert_not_called()
+            send.assert_not_called()
+            self.assertFalse(any(self.shared.iterdir()))
+
+    def test_only_exact_revisions_are_hints_never_match_clips_by_filename(self):
+        with ZipFile(self.inbox / "player-private.zip", "w") as z:
+            z.writestr("survey_design.log", f"S&D F8 excerpt | Complete | revision {REV} | host 4.0.8\n")
+            z.writestr("../unsafe", "never extract")
+        (self.inbox / "session.jsonl").write_text(json.dumps({"commit": REV}) + "\n")
+        (self.inbox / "B001.mp4").write_bytes(b"")
+        (self.inbox / "corrupt.zip").write_bytes(b"broken")
+        (self.inbox / "bad.jsonl").write_text("incomplete")
+        (self.inbox / "other.jsonl").write_text(json.dumps({"commit": REV[:-1] + "0"}))
+        with ZipFile(self.inbox / "oversize.zip", "w") as z:
+            z.writestr("survey_design.log", "x" * (feedback.LIMIT + 1))
+        output = StringIO()
+        with redirect_stdout(output):
+            rows = feedback.index(self.private, self.inbox)
+        self.assertNotIn("player-private", output.getvalue())
+        self.assertFalse((self.root / "unsafe").exists())
+        self.assertEqual(len(rows), 7)
+        self.assertEqual({r["kind"] for r in rows if r["build_hint"] == "B001"},
+                         {"journal", "F8 Complete"})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -152,10 +152,13 @@ private:
         *h = Hit();
         if (Top(x, z, ids.data(), ids.size(), &h->feature, &h->y)) return true;
         Edge e;
-        float g;
         size_t n = 0;
-        if (!Slopes() || !NearestEdge(x, z, ids.data(), ids.size(), &e) || !Read(ground, x, z, &g, &n)) return false;
-        if (!Batter(e, g, ground, &n, &h->y)) return false;
+        if (!Slopes() || !NearestEdge(x, z, ids.data(), ids.size(), &e)) return false;
+        Trace trace;
+        Contact result;
+        do { result = Batter(e, x, z, ground, &n, trace); } while (result == Contact::Pending);
+        if (result != Contact::Active) return false;
+        h->y = trace.y;
         h->feature = e.feature; h->slope = true; h->out = e.d;
         return true;
     }
@@ -244,17 +247,36 @@ private:
         if (got) Refine(e->feature, e->x, e->z, &e->y);      // a banked road's shoulder: its edge height, not the centre's
         return got;
     }
-    // the side slope e.d beyond an edge, over ground g: its height, false once it has met the ground
-    bool Batter(const Edge& e, double g, const Ground& ground, size_t* n, double* y) const {
-        const double up = p_.cutSlope > 0 ? e.y + e.d / p_.cutSlope : 0, down = p_.fillSlope > 0 ? e.y - e.d / p_.fillSlope : 0;
-        const bool cutHere = p_.cutSlope > 0 && g > up, fillHere = p_.fillSlope > 0 && g < down;
-        if (!cutHere && !fillHere) return false;
-        // ground that crosses the edge's height further out must not start a second slope: the edge decides
-        float ge;
-        const bool cut = Read(ground, e.x, e.z, &ge, n) ? ge > e.y : g > e.y;
-        if (cut ? !cutHere : !fillHere) return false;
-        *y = cut ? up : down;
-        return true;
+    enum class Contact { Pending, Active, Daylight, Missing };
+    struct Trace {
+        int next = -1;  // query, edge, then interior samples in order
+        int intervals = 0;
+        float ground = 0;
+        bool checkingReach = false;
+        double rate = 0, y = 0;
+    };
+
+    // One terrain read per call. Sample at grid resolution or finer, up to
+    // half a metre apart, and stop as soon as the section reaches daylight.
+    Contact Batter(const Edge& e, double x, double z, const Ground& ground, size_t* n, Trace& t) const {
+        if (t.next == -1) {
+            if (!Read(ground, x, z, &t.ground, n)) return Contact::Missing;
+            const bool cut = t.ground > e.y;
+            const double ratio = cut ? p_.cutSlope : p_.fillSlope;
+            if (ratio <= 0) return Contact::Daylight;
+            t.rate = (cut ? 1.0 : -1.0) / ratio;
+            t.y = e.y + t.rate * e.d;
+            if ((t.ground - t.y) * t.rate <= 0) return Contact::Daylight;
+            t.intervals = std::max(1, int(std::ceil(e.d / std::min(0.5, p_.cell))));
+            t.next = 0;
+            return Contact::Pending;
+        }
+        const double fraction = double(t.next) / t.intervals;
+        float g;
+        if (!Read(ground, e.x + (x - e.x) * fraction, e.z + (z - e.z) * fraction, &g, n))
+            return Contact::Missing;
+        if ((g - (e.y + t.rate * e.d * fraction)) * t.rate <= 0) return Contact::Daylight;
+        return ++t.next == t.intervals ? Contact::Active : Contact::Pending;
     }
 
     Params p_;
@@ -308,25 +330,23 @@ public:
         return true;
     }
 
-    // Reads at most maxSamples ground points (a slope cell may take two) and, if maxMs > 0, stops after about that
+    // Reads at most maxSamples ground points and, if maxMs > 0, stops after about that
     // long. Returns progress 0..1.
     float Step(const Ground& ground, size_t maxSamples, double maxMs = 0) {
         if (!running_) return Progress();
         using Clock = std::chrono::steady_clock;
         const Clock::time_point t0 = Clock::now();
         const Params& p = s_.Used();
-        const size_t most = s_.Slopes() ? 2 : 1;
-        if (maxSamples < most) maxSamples = most;
         const size_t maxCells = maxSamples < SIZE_MAX / 16 ? maxSamples * 8 + 64 : SIZE_MAX;   // geometry costs too
         size_t used = 0, seen = 0;
         while (tile_ < tiles_.size()) {
-            if (used + most > maxSamples || seen >= maxCells) break;
-            if (maxMs > 0 && seen && !(seen & 63) && std::chrono::duration<double, std::milli>(Clock::now() - t0).count() >= maxMs) break;
+            if (used >= maxSamples || seen >= maxCells) break;
+            if (maxMs > 0 && seen && std::chrono::duration<double, std::milli>(Clock::now() - t0).count() >= maxMs) break;
             const Tile& t = tiles_[tile_];
             const double x = (double(t.tx) * kTile + cell_ % kTile + 0.5) * p.cell;
             const double z = (double(t.tz) * kTile + cell_ / kTile + 0.5) * p.cell;
-            Cell(x, z, ids_.data() + t.first, t.count, ground, &used);
             seen++;
+            if (!Cell(x, z, ids_.data() + t.first, t.count, ground, &used)) continue;
             if (++cell_ == kTile * kTile) { cell_ = 0; tile_++; }
         }
         r_.samples += used;
@@ -346,7 +366,7 @@ public:
     const Report& Result() const { return r_; }
     const Surface& Design() const { return s_; }
     void SetExact(Exact e) { s_.SetExact(std::move(e)); }   // before Start; kept until changed
-    void Cancel() { r_ = Report(); tiles_.clear(); ids_.clear(); tile_ = 0; cell_ = 0; running_ = false; done_ = false; }
+    void Cancel() { trace_ = {}; r_ = Report(); tiles_.clear(); ids_.clear(); tile_ = 0; cell_ = 0; running_ = false; done_ = false; }
 
 private:
     static constexpr int kTile = 16;
@@ -359,13 +379,13 @@ private:
         if (depth > 0) { t.cut += depth * a; t.maxCut = std::max(t.maxCut, depth); }
         else { t.fill -= depth * a; t.maxFill = std::max(t.maxFill, -depth); }
     }
-    void Cell(double x, double z, const int* ids, size_t n, const Ground& ground, size_t* used) {
+    bool Cell(double x, double z, const int* ids, size_t n, const Ground& ground, size_t* used) {
         const Params& p = s_.Used();
         const double a = p.cell * p.cell;
         int f = -1;
         double y = 0;
         float g = 0;
-        if (s_.Top(x, z, ids, n, &f, &y)) {
+        if (trace_.next == -1 && s_.Top(x, z, ids, n, &f, &y)) {
             Totals& t = r_.f[f];
             t.cells++; t.area += a;
             if (Surface::Read(ground, x, z, &g, used)) {
@@ -377,16 +397,36 @@ private:
                     default: ++t.missing; break;
                 }
             } else t.missing++;
-            return;
+            return true;
         }
-        Surface::Edge e;
-        if (!s_.Slopes() || !s_.NearestEdge(x, z, ids, n, &e)) return;
-        Totals& t = r_.f[e.feature];
-        if (!Surface::Read(ground, x, z, &g, used)) { t.missingBand++; return; }
-        if (!s_.Batter(e, g, ground, used, &y)) return;
-        t.slopeArea += a;
-        if (e.d > p.maxReach - p.cell) t.clipped++;
-        if (!(p.remaining && std::fabs(g - y) <= p.tolerance)) Add(t, g - y, a);
+        if (trace_.next == -1 && (!s_.Slopes() || !s_.NearestEdge(x, z, ids, n, &edge_))) return true;
+        if (trace_.checkingReach) {
+            const double distance = std::min(p.maxReach, edge_.d + (++trace_.next) * std::min(0.5, p.cell));
+            const double scale = distance / edge_.d;
+            if (!Surface::Read(ground, edge_.x + (x - edge_.x) * scale, edge_.z + (z - edge_.z) * scale, &g, used)) {
+                r_.f[edge_.feature].missingBand++;
+            } else if ((g - (edge_.y + trace_.rate * distance)) * trace_.rate > 0) {
+                if (distance < p.maxReach) return false;
+                r_.f[edge_.feature].clipped++;
+            }
+        } else {
+            const auto contact = s_.Batter(edge_, x, z, ground, used, trace_);
+            if (contact == Surface::Contact::Pending) return false;
+            Totals& t = r_.f[edge_.feature];
+            if (contact == Surface::Contact::Missing) t.missingBand++;
+            if (contact == Surface::Contact::Active) {
+                t.slopeArea += a;
+                const double depth = trace_.ground - trace_.y;
+                if (!(p.remaining && std::fabs(depth) <= p.tolerance)) Add(t, depth, a);
+                if (edge_.d > p.maxReach - p.cell && edge_.d > 0) {
+                    trace_.checkingReach = true;
+                    trace_.next = 0;
+                    return false;
+                }
+            }
+        }
+        trace_ = {};
+        return true;
     }
     void Sum() {
         const double rho = s_.Used().density;
@@ -403,6 +443,8 @@ private:
     }
 
     Surface s_;
+    Surface::Edge edge_;
+    Surface::Trace trace_;
     Report r_;
     std::vector<Tile> tiles_;
     std::vector<int> ids_;

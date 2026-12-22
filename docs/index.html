@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Survey and Design for Dirt Town · 1.0.0.1</title>
+<title>Survey and Design for Dirt Town · 1.1.0.0</title>
 <meta name="description" content="Plan a haul road in Dirt Town without moving your game stakes. Fit a fork, join a yard and check cut and fill on the contour map.">
 <link rel="canonical" href="https://srp1612.github.io/dirttown-survey-design/">
 <meta property="og:type" content="website">
@@ -141,15 +141,15 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <header class="hero band">
   <div class="wrap">
     <div>
-      <div class="eyebrow">Dirt Town &nbsp; / &nbsp; 1.0.0.1</div>
+      <div class="eyebrow">Dirt Town &nbsp; / &nbsp; 1.1.0.0</div>
       <h1>Survey and Design</h1>
-      <p class="tag">Draw the haul road before you cut into the hill.</p>
-      <p class="lede">Plan the climb on a contour map. See where to cut from the cab and measure how much dirt is left after each pass.</p>
+      <p class="tag">Every work site needs a plan.</p>
+      <p class="lede">Survey To Design (STD) lays out pads and haul roads on a contour map. Check grades and turning room before digging, then see where to cut or fill from the cab and measure what remains after each pass.</p>
       <p><strong>Game stakes</strong> edits the wooden stakes in your save. Use it for Hold Grade and multiplayer. <strong>S&amp;D points is experimental and solo only.</strong> It starts blank and saves separately. Switch with <kbd>Ctrl+F6</kbd> to see your stakes again.</p>
       <p><strong>Old save?</strong> <a href="#upgrade">Back up both layouts</a> and test a copy. Restoring the save alone can leave a newer project on older ground.</p>
       <div class="btns">
         <a class="btn main" href="#radial">Try the radial menu</a>
-        <a class="btn" href="GUIDE.html">Open the 1.0 guide</a>
+        <a class="btn" href="GUIDE.html">Open the 1.1 guide</a>
       </div>
       <div class="secondary">
         <a href="https://www.nexusmods.com/dirttown/mods/397?tab=files">Released files on Nexus Mods</a>
@@ -175,7 +175,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 
 <section class="facts band" aria-label="At a glance">
   <div class="wrap">
-    <div><b>Survey and Design 1.0.0.1</b><span><a href="https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.0.0.1">Download on GitHub</a> · <a href="#upgrade">Upgrading from 0.9.3.3?</a></span></div>
+    <div><b>Survey and Design 1.1.0.0</b><span><a href="https://www.nexusmods.com/dirttown/mods/397?tab=files">Download on Nexus Mods</a> · <a href="#upgrade">Upgrading from 0.9.3.3?</a></span></div>
     <div><b>Choose your install</b><span><a href="#install">Standalone or Complete?</a></span></div>
     <div><b>Dirt Town 0.2.0</b><span>Public build 8bc760ee0dcf</span></div>
     <div><b>Experimental tools</b><span><a href="#testing">Experimental features and build notes</a></span></div>
@@ -397,7 +397,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <ul class="pts">
         <li><b>Game stakes · .dtdesign</b>Send custom widths separately. Preview before planting. A replacement import changes wooden stakes.</li>
         <li><b>Experimental S&amp;D points · .sdpoints</b>Use the same map. File → Import → Add appends the new elements to the solo project.</li>
-        <li><b>Co-op colour owners</b>The experimental <kbd>Ctrl+G</kbd> panel lets the host set editing permissions by stick colour. Host and guest behavior is still being tested for 1.0.</li>
+        <li><b>Co-op colour owners</b>The experimental <kbd>Ctrl+G</kbd> panel lets the host set editing permissions by stick colour. Host and guest reconnect testing is still open.</li>
       </ul>
     </div>
     <figure>
@@ -481,18 +481,19 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <section class="band" id="install">
   <div class="wrap">
     <h2>Standalone or Complete?</h2>
-    <p><strong>Install one edition.</strong> Both include every S&amp;D tool, Game stakes and experimental S&amp;D points. Choose based on your other mods.</p>
-    <p>Choose <a href="GUIDE.html#standalone"><strong>Standalone</strong></a> for S&amp;D alone or with Steam Workshop mods. It can’t run Mod Loader plugins.</p>
-    <p>Choose <a href="GUIDE.html#sd-complete"><strong>Complete</strong></a> if another mod requires Dirt Town Mod Loader. It includes a fork of veilednet’s Mod Loader 4.0.6 for compatible plugins. F10 is unavailable. Use the station for deliveries.</p>
+    <p><strong>Install one edition.</strong> Both include every S&amp;D tool, Game stakes and experimental S&amp;D points. Both work with Steam Workshop mods.</p>
+    <p>Choose <a href="GUIDE.html#sd-complete"><strong>Complete</strong></a> if another mod requires Dirt Town Mod Loader. Check the loader version in your ZIP. With Dirt Town Mod Loader 4.1.1, the F10 machine menu is on by default for new installs.</p>
+    <p>Choose <a href="GUIDE.html#standalone"><strong>Standalone</strong></a> for S&amp;D alone, Steam Workshop mods or Nexus mods that Dirt Town loads directly. If a Nexus mod offers two ways to install, follow the instructions for playing without Mod Loader.</p>
     <p>Both require Dirt Town 0.2.0 public build <strong>8bc760ee0dcf</strong> (Steam 27535554). Neither needs a separate loader or S&amp;D plugin.</p>
     <div class="steps">
       <div><h3>Back up</h3><p>Close the game. <a href="#upgrade">Back up your save and mod files</a>. If <code>version.dll</code> already exists, follow the update steps in the ZIP's README.txt. Never overwrite it.</p></div>
       <div><h3>Install one edition</h3><p>Extract to Downloads. In Steam, right-click Dirt Town &gt; Manage &gt; Browse local files. Copy only <code>version.dll</code> beside <code>dirttown.exe</code>. S&amp;D creates its folders automatically.</p></div>
       <div><h3>Check the map</h3><p>Load a new solo site. Press <kbd>Ctrl+M</kbd> for the map, <kbd>F1</kbd> for map controls or <kbd>Ctrl+End</kbd> for your keys.</p></div>
     </div>
-    <p><strong>New in 1.0.0.1.</strong> Open <kbd>Ctrl+M</kbd> &gt; Keys F1 &gt; Change keys to add an experimental <a href="GUIDE.html#joysticks-and-controllers">joystick or controller button</a> alongside your keyboard shortcut. Use a spare button because Dirt Town can respond too.</p>
+    <p><strong>New in 1.1.0.0.</strong> Shape a pad around a road, adjust the centre and bake a road section to Game stakes. Try <a href="GUIDE.html#send-or-open-a-multiplayer-snapshot">experimental design sharing</a> for a read-only view of the host’s curves and banking. Send a new snapshot after edits. Use Edit to make changes on the map.</p>
+    <p>Open <kbd>Ctrl+M</kbd> &gt; Keys F1 &gt; Change keys to add an experimental <a href="GUIDE.html#joysticks-and-controllers">joystick or controller button</a> alongside your keyboard shortcut. Use a spare button because Dirt Town can respond too.</p>
     <p>Older ZIP with a scripted installer? Follow the instructions included with that build.</p>
-    <p><a href="GUIDE.html#regular-plugin">Plugin-only ZIP</a> requires a loader with native plugin support on this build. Stock 4.0.6 skips native plugins. Check the edition and build on each released file.</p>
+    <p><a href="GUIDE.html#regular-plugin">Plugin-only ZIP</a> requires a loader with native plugin support on this build. Dirt Town Mod Loader 4.1.1 supports this build. Check the edition and build on each released file.</p>
     <div class="btns">
       <a class="btn main" href="https://www.nexusmods.com/dirttown/mods/397">Released files on Nexus Mods</a>
       <a class="btn" href="GUIDE.html">Read the guide</a>

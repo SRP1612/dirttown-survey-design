@@ -56,6 +56,39 @@ struct Road {
         return w.s >= surface.roadStart - 1e-7 && w.s <= end + 1e-7 &&
                w.d <= bank::WidthAt(surface,w.s,width)*.5 + extra + 1e-7;
     }
+    static double LocalReach(double span) {
+        // Allow for the outside centreline of a tight curve when the edge
+        // is on the inside. A long trip around a fold is not a local sample.
+        return 2*span + 1;
+    }
+    static bool LocalBlade(const bank::Surface& s, double width, double x, double z,
+                           double dx, double dz, double extra, double arm) {
+        bank::Where samples[3];
+        bool covered[3]{};
+        const double span = std::hypot(dx,dz);
+        const double sides[] = {0,1,-1};
+        for (size_t i=0; i<3; ++i) {
+            const double px=x+sides[i]*dx, pz=z+sides[i]*dz;
+            auto& w=samples[i];
+            if (!bank::Locate(s,px,pz,&w)) continue;
+            const double margin = i ? TipMargin(extra,arm,bank::WidthAt(s,w.s,width)*.5) : 0;
+            covered[i]=ContainsAt(s,width,w,px,pz,margin);
+            if (!covered[i]) continue;
+            // Near a tie, small motion can change the winning leg even when
+            // the previous sample was valid. Ignore neighbouring arc seams.
+            for (size_t el=0; el<s.el.size(); ++el) {
+                if (el==w.el) continue;
+                const auto other=bank::Project(s,el,px,pz);
+                if (other.d<=w.d+.025 && bank::StationGap(s,w.s,other.s)>LocalReach(span) &&
+                    ContainsAt(s,width,other,px,pz,margin)) return false;
+            }
+            for (size_t j=0; j<i; ++j) {
+                if (covered[j] && bank::StationGap(s,w.s,samples[j].s)>LocalReach(std::abs(sides[i]-sides[j])*span))
+                    return false;
+            }
+        }
+        return true;
+    }
 };
 struct Options {
     bool atEnd = false;     // true when the last branch point is the tie
@@ -146,6 +179,8 @@ public:
         Blade b;
         if (!out || !(overhang >= 0) || !std::isfinite(overhang) ||
             !std::isfinite(halfX) || !std::isfinite(halfZ) || !height(x,z,&b.centre)) return false;
+        for (const auto* road : roads)
+            if (!Road::LocalBlade(road->surface,road->width,x,z,halfX,halfZ,overhang,halfBlade)) return false;
         auto tip = [&](double px, double pz, double& y) {
             if (height(px,pz,&y)) return true;
             if (overhang == 0) return false;

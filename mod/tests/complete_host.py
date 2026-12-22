@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     mods = root / "mods"
     mods.mkdir()
     size = (root / "host.exe").stat().st_size
-    (mods / "modloader_notices.txt").write_text(f"build:{size}:8bc760ee0dcf|Survey and Design\n")
+    (mods / "modloader_notices.txt").write_text(f"build:{size}:8bc760ee0dcf|Survey and Design\nnewer|future@4.1.2\n")
     configs = root / "mod_configs"
 
     def launch():
@@ -30,24 +30,28 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
                        check=True, timeout=15, stdout=subprocess.PIPE)
         return (mods / "modloader.log").read_text(encoding="utf-8")
 
-    launch()
+    loader_ini = configs / "mod_loader.ini"
+    assert "spawner on" in launch()
+    assert "spawner = true" in loader_ini.read_text()
     assert (configs / "survey_design.ini").is_file()
     (configs / "survey_design.ini").write_text("show hud = F8\n")
-    (configs / "mod_loader.ini").write_text("spawner = true\n")
+    loader_ini.write_text("spawner = false\n")
 
     def check():
         log = launch()
-        assert "Survey and Design Complete" in log and "veilednet" in log, log
+        assert "Survey and Design Complete" in log and "Dirt Town Mod Loader 4.1.1" in log and "veilednet" in log, log
         assert "game: Dirt Town 0.2.0 8bc760ee0dcf" in log and "survey_design.ini" in log, log
-        assert "spawner on" in log and "0 native plugins" in log, log
+        assert "spawner off" in log and "spawner = false" in loader_ini.read_text() and "0 native plugins" in log, log
         assert "Unsupported build" in log and "starting built-in" not in log, log
         settings = (configs / "survey_design.ini").read_text(encoding="utf-8")
         keys = [line.split("=", 1)[0].strip() for line in settings.splitlines()
                 if "=" in line and not line.startswith("#")]
         assert all(keys.count(item["name"]) == 1 for item in manifest["setting"]), settings
         assert "show hud = F8" in settings
-        for binding in ("show keys = Ctrl+End", "world detail = Ctrl+F2", "show in world = Ctrl+F3",
-                        "area survey = Ctrl+F4", "import design = Ctrl+Insert"):
+        for binding in ("debug bookmark = Alt+End", "playtest mode = off", "debug sample hz = 5", "debug limit mb = 64",
+                        "show keys = Ctrl+End", "world detail = Ctrl+F2", "show in world = Ctrl+F3",
+                        "area survey = Ctrl+F4", "machine inspector = Alt+I", "choose machine = Alt+V", "return to machine = Alt+Home",
+                        "cycle machine forward = Alt+PageDown", "cycle machine backward = Alt+PageUp", "import design = Ctrl+Insert"):
             assert binding in settings.splitlines(), binding
         return log
 
@@ -57,8 +61,12 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
         z.writestr("mods/survey_design/survey_design.dll", "dummy")
     dependent = mods / "dependent"
     dependent.mkdir()
-    (dependent / "mod.toml").write_text('name="Dependent"\nrequires=["survey_design"]\n')
+    (dependent / "mod.toml").write_text('name="Dependent"\nloader="4.1.1"\nrequires=["survey_design"]\n')
+    future = mods / "future"
+    future.mkdir()
+    (future / "mod.toml").write_text('name="Future"\nloader="4.1.2"\n')
     log = check()
+    assert "skip future: needs loader 4.1.2" in log and "ready future" not in log, log
     assert "Survey and Design is built into Complete" in log and "ready dependent" in log, log
     (mods / "extra.zip").unlink()
     renamed = mods / "renamed"
@@ -66,4 +74,4 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     (renamed / "survey_design.dll").write_bytes(b"dummy")
     (renamed / "mod.toml").write_text('name="Duplicate"')
     assert "Survey and Design is built into Complete" in check()
-    print("PASS first launch, embedded settings, duplicate suppression, dependencies, spawner option and game build guard")
+    print("PASS first launch, embedded settings, duplicate suppression, dependencies, 4.1.1 version gate, F10 default and opt-out and game build guard")

@@ -64,10 +64,22 @@ inline bool EdgePair(const bank::Surface& s, double st, double half, bank::Edge*
         if (l < 1e-6) break;
         tx /= l; tz /= l;
         const double m = half / std::max(tx * a.tx + tz * a.tz, 1.0 / 3);   // mitre, at most 3 x
-        const double q = bank::Cross(s, st), x = b.ax, z = b.az, y = b.ay;
+        const double q = bank::Cross(s, st), x = b.ax, z = b.az, y = (L->y + R->y) * 0.5;
         L->x = x - tz * m; L->z = z + tx * m; L->y = y + q * half;
         R->x = x + tz * m; R->z = z - tx * m; R->y = y - q * half;
         break;
+    }
+    return true;
+}
+
+// Chord error along each half of a parabolic grade transition <= 4 mm.
+template<class Add>
+bool GradeStations(const bank::Surface& s, Add add) {
+    for (const auto& g : s.grades) {
+        const double count = std::ceil(std::sqrt(std::abs(g.change) * g.half / .064));
+        if (!(g.half > 0 && count >= 1 && count < 1e6)) return false;
+        for (int i = -int(count); i <= int(count); ++i)
+            add(g.station + g.half * i / count, i == 0 || std::abs(i) == int(count));
     }
     return true;
 }
@@ -84,6 +96,7 @@ inline std::vector<double> Stations(const bank::Surface& s, double W, double lo,
         add(cv.sPC, true); add(cv.sPT, true);
         if (cv.e > 0) { add(cv.sLevelIn, true); add(cv.sFullIn, true); add(cv.sFullOut, true); add(cv.sLevelOut, true); }
     }
+    if (!GradeStations(s, add)) return {};
     std::vector<double> crit;
     for (auto& x : c) crit.push_back(x.st);
     std::sort(crit.begin(), crit.end());

@@ -74,6 +74,7 @@ struct Feature {
     bool strayInside = false;    // ShapePad: a drawn pad's inside point is outside or on its outline, so the hull was used
     padtrim::Surface trimmedTop;
     uint32_t elementId = 0; // Project identity. Zero on native stakes and legacy file designs.
+    int displayColour = -1; // S&D palette index, or the original slot-based default.
     std::string Code() const {
         if (!elementId) return {};
         char text[16];

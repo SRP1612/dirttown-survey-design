@@ -96,7 +96,7 @@ static void Frame(bool gui,bool escape) {
         if (ui.open) {ui.Close();return;}
         ui.open=true;ui.review=!ui.source.empty() && ui.source!="Draft";ui.promptUntil=0;
     }
-    bool prompt=!ui.open && ui.eligible && GetTickCount64()<ui.promptUntil;
+    bool prompt=!inspector::panel.machine && !ui.open && ui.eligible && GetTickCount64()<ui.promptUntil;
     if (!prompt && !ui.open) return;
     if (ui.open) {
         const auto now=GetTickCount64();

@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence as ev
+import debug_timeline as timeline
 
 
 def record(seq, event, **fields):
@@ -42,6 +43,55 @@ class ReviewTests(unittest.TestCase):
         with contextlib.redirect_stdout(StringIO()) as log:
             ev.main(args + list(options))
         return log.getvalue()
+
+    def test_debug_journal_only(self):
+        self.archive(1)
+        rows = [record(1, "debug_bookmark", reason="<test>", history=[{"lift_error_m": .125}]),
+                record(2, "debug_alert", reason="off plane"), record(3, "debug_limit")]
+        self.journal.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        log = self.run_cli("--journal-only", "--videos", str(self.root))
+        self.assertIn("0 dumps", log)
+        page = (self.out / "index.html").read_text("utf-8")
+        for text in ["Recorder timeline", "Bookmarks and alerts", "lift_error_m", "off plane",
+                     "No matching complete", "&lt;test&gt;", "Debug storage limit reached"]:
+            self.assertIn(text, page)
+        self.assertNotIn("<test>", page)
+
+    def test_debug_observations_and_manual_capture(self):
+        self.journal.write_text(json.dumps(record(1, "capture")))
+        self.assertIn("0 warnings", self.run_cli("--journal-only", "--videos", str(self.root)))
+        rows = [self.ramp, record(2, "debug_sample"), record(3, "debug_bookmark"), dict(self.undo, seq=4)]
+        self.assertEqual(ev.assess(rows)["RR4"].status, "pass")
+        rows[2] = record(3, "debug_project_commit")
+        self.assertNotIn("RR4", ev.assess(rows))
+
+    def test_bandicam_boundaries(self):
+        def atom(tag, data):
+            return (len(data) + 8).to_bytes(4, "big") + tag + data
+
+        for version, name in enumerate(("dirttown 2026-12-14 22-14-00-150.mp4",
+                                        "bandicam 2026-12-14 22-14-02-150.mp4")):
+            width = 4 if not version else 8
+            header = bytes([version]) + bytes(3 + 2 * width) + (1000).to_bytes(4, "big") + (2000).to_bytes(width, "big")
+            (self.root / name).write_bytes(atom(b"mdat", bytes(99)) + atom(b"moov", atom(b"mvhd", header)))
+        (self.root / "dirttown 2026-12-14 22-14-01-150.mp4").write_bytes(b"unfinished")
+        start = datetime.fromisoformat("2026-12-14T22:14:00.150")
+        end = datetime.fromisoformat("2026-12-14T22:14:04.150")
+        clips = list(timeline.clips(self.root, start, end))
+        self.assertEqual(len(clips), 2)
+        self.assertIn("dirttown", timeline.video_links(start, clips))
+        links = timeline.video_links(datetime.fromisoformat("2026-12-14T22:14:02.150"), clips)
+        self.assertIn("bandicam", links)
+        self.assertNotIn("dirttown", links)
+        self.assertEqual(timeline.video_links(end, clips), "")
+        self.journal.write_text(json.dumps(record(1, "debug_bookmark", unix_ms=20000, history=[
+            {"sample_ms": 19750, "edge": {"centre_error_m": .125}, "machine": "<blade>"}])))
+        self.run_cli("--journal-only", "--videos", str(self.root), "--video-shift", "0.5")
+        report = (self.out / "index.html").read_text("utf-8")
+        self.assertIn("#t=0.500", report)
+        self.assertIn("#t=0.250", report)
+        self.assertIn("&lt;blade&gt;", report)
+        self.assertIn("<td>0.125</td>", report)
 
     def test_checklist_wave_ids(self):
         rows = "- [ ] LP-1 Close loop.\n  Check seam.\n- [ ] W4-04b. Click.\n- [x] SP-1. Done."

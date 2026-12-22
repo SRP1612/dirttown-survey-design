@@ -82,6 +82,7 @@ struct PadTransition {
         Blade b;
         if (!out || !std::isfinite(halfX) || !std::isfinite(halfZ) ||
             !(overhang >= 0) || !std::isfinite(overhang) || !Height(x,z,&b.centre)) return false;
+        if (!Road::LocalBlade(road.surface,road.width,x,z,halfX,halfZ,overhang,halfBlade)) return false;
         auto tip = [&](double px,double pz,double& y) {
             if (Height(px,pz,&y)) return true;
             // Only a lateral road shoulder can support an overhanging tip.

@@ -161,7 +161,72 @@ static void BakedStrip() {
     assert(stake_convert::NativePadPoints(strip, .5, pts, why) && pts.size() == 4);
     Plan plan;
     assert(stake_convert::ToNative(p, {{strip.elementId, 0}}, 0, {}, .5, plan, why) && plan.points == 4);
-    assert(!plan.notes.empty());
+    assert(plan.notes.size() == 1 && plan.notes.front().find("bend") == std::string::npos);
+}
+
+static void NotchedPad() {
+    Project p;
+    auto& pad = p.Create(0, true);
+    pad.drawnOutline = true;
+    pad.pts = {point(p,0,0), point(p,10,0), point(p,10,4), point(p,4,4), point(p,4,10), point(p,0,10)};
+    pad.ring = 6;
+    Plan plan;
+    std::string why, warning;
+    std::vector<bake::Pt> pts;
+    assert(stake_convert::NativePadPoints(pad, .5, pts, why, &warning));
+    const auto tin = bake::PadTin(pts);
+    double nativeArea = 0;
+    for (const auto& tri : tin.tri) {
+        const auto &a = pts[tri[0]], &b = pts[tri[1]], &c = pts[tri[2]];
+        nativeArea += std::abs(outline::Cross(a.x,a.z,b.x,b.z,c.x,c.z)) / 2;
+    }
+    assert(std::abs(nativeArea - 82) < 1e-8);
+    stake::Feature native;
+    native.pad = true;
+    native.pts = pad.pts;
+    stake::ShapePad(native);
+    double height;
+    assert(stake::PadTop(native, 6, 6, &height));
+    assert(warning.find("grade across the notch") != std::string::npos);
+    assert(stake_convert::ToNative(p, {{pad.elementId, 0}}, 0, {}, .5, plan, why));
+    assert(plan.notes.size() == 1 && plan.notes.front().find(warning) != std::string::npos);
+}
+
+static void SelectedBake() {
+    Project p;
+    p.features.reserve(3);
+    auto& road=p.Create(0,false);
+    auto& other=p.Create(8,false);
+    auto& pad=p.Create(1,true);
+    road.displayColour=other.displayColour=4;
+    road.pts={point(p,0,0),point(p,10,0),point(p,20,0),point(p,30,0)};
+    other.pts={point(p,10,9),point(p,20,9)};
+    pad.drawnOutline=true;
+    pad.ring=4;
+    pad.pts={point(p,0,20),point(p,10,20),point(p,10,30),point(p,0,30),point(p,5,25)};
+    stake::Feature output;
+    std::string why;
+    auto selectedRoad=[&](std::vector<selection::StickRef> refs) {
+        return stake_convert::SelectedPoints(p,road.elementId,refs,.5,output,why);
+    };
+    assert(selectedRoad({{0,road.pts[2].id},{0,road.pts[1].id}}));
+    assert(output.pts.size()==2 && output.pts.front().id==road.pts[1].id && output.pts.back().id==road.pts[2].id);
+    assert(why.find("Selected points 2 3.")!=std::string::npos);
+    assert(!selectedRoad({{0,road.pts[1].id},{8,other.pts[0].id}}) && why.find("one element")!=std::string::npos);
+    assert(!selectedRoad({{0,road.pts[0].id},{0,road.pts[2].id}}) && why.find("gap")!=std::string::npos);
+    assert(!selectedRoad({{0,road.pts[0].id}}));
+    p.locks.insert(road.elementId);
+    assert(!selectedRoad({{0,road.pts[0].id},{0,road.pts[1].id}}));
+    std::vector<selection::StickRef> boundary;
+    for (size_t i=0;i<pad.ring;++i) boundary.push_back({pad.area,pad.pts[i].id});
+    assert(stake_convert::SelectedPoints(p,pad.elementId,boundary,.5,output,why));
+    assert(output.pts.size()==4 && why.find("interior points are omitted")!=std::string::npos);
+    std::vector<bake::Pt> native;
+    assert(stake_convert::NativePadPoints(output,.5,native,why) && native.size()==4);
+    boundary.back().id=pad.pts.back().id;
+    assert(!stake_convert::SelectedPoints(p,pad.elementId,boundary,.5,output,why));
+    assert(why.find("every pad boundary")!=std::string::npos);
+    assert(road.pts.size()==4 && pad.pts.size()==5 && p.locks.contains(road.elementId));
 }
 
 int main() {
@@ -169,6 +234,8 @@ int main() {
     Refusals();
     SharedPointsAndOrder();
     BakedStrip();
+    NotchedPad();
+    SelectedBake();
     printf("stake_convert_test: all passed\n");
     return 0;
 }

@@ -110,6 +110,11 @@ class Policy(unittest.TestCase):
         self.assertIn("Nexus", major)
         self.assertLessEqual(len(major.encode("utf-16-le")), 4000)
         self.assertIn("Back up", major)
+        minor = packet.discord(policy.Plan("1.1.0.0", "1.0.0.1", "minor", "0.9.3.3", []), CFG, "- Changed")
+        self.assertIn("Back up", minor)
+        self.assertIn("mods/397?tab=files", minor)
+        self.assertIn("#f8-debug-dumps-and-bug-reporting", minor)
+        self.assertNotIn("/releases/tag/", minor)
 
     def test_defaults(self):
         conf = '[[setting]]\nname="key"\ndefault="Ctrl+K"'

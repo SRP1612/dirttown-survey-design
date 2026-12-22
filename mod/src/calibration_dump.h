@@ -72,7 +72,9 @@ inline Quat Relative(Quat a,Quat b) {
 struct Pose {
     string attachment;
     std::map<int,Quat> bodies;
-    std::map<string,double> joints;
+    std::map<string,double> joints, inputs;
+    int seat=-1, toolSeat=-1;
+    std::optional<double> speed, yaw;
 };
 inline string Id(string name) {
     if (name.starts_with("delivered_")) name.erase(0,10);
@@ -96,13 +98,40 @@ inline bool ParseSeat(string_view text,const string& machine,Pose& out) {
             if (space==l.npos) continue;
             match=Id(string(l.substr(space+1,l.size()-space-2)))==Id(machine);
             cur={};
+            auto idx=std::from_chars(l.data()+9,l.data()+space,cur.seat);
+            if (idx.ec!=std::errc{} || idx.ptr!=l.data()+space) cur.seat=-1;
         } else if (match) {
             if (l=="seated 1") seated=true;
             if (l=="carries -") cur.attachment="none";
             else if (l.starts_with("carries ")) {
                 std::istringstream s(string{l.substr(8)});
                 int index; string name;
-                if (s>>index>>name && SimpleName(name)) cur.attachment=Id(name);
+                if (s>>index>>name && SimpleName(name)) {cur.attachment=Id(name);cur.toolSeat=index;}
+            } else if (l.starts_with("input ")) {
+                // The game mixes scalar fields with vectors such as "walk x y".
+                // Keep scalar samples and resume parsing after each vector.
+                std::istringstream row(string{l.substr(6)});
+                string key, token;
+                int components=0;
+                double first=0;
+                auto finishField=[&] {
+                    if (components==1 && SimpleName(key)) cur.inputs[key]=first;
+                };
+                while (row>>token) {
+                    double v=0;
+                    auto n=std::from_chars(token.data(),token.data()+token.size(),v);
+                    if (n.ec==std::errc{} && n.ptr==token.data()+token.size()) {
+                        if (!std::isfinite(v)) components=2;
+                        else if (++components==1) first=v;
+                    } else {
+                        finishField(); key=token; components=0;
+                    }
+                }
+                finishField();
+            } else if (l.starts_with("speed ") || l.starts_with("yaw ")) {
+                std::istringstream row(string{l.substr(l.find(' ')+1)});
+                double v;
+                if (row>>v && std::isfinite(v)) (l.starts_with("yaw ")?cur.yaw:cur.speed)=v;
             } else if (l.starts_with("joints ")) {
                 std::istringstream s(string{l.substr(7)});
                 string key; double value;

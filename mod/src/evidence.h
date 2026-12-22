@@ -80,7 +80,8 @@ inline ULONGLONG Now() {
 struct Session {
     fs::path dir;
     std::string id, metadata;
-    size_t seq = 0;
+    size_t seq = 0, debugBytes = 0;
+    bool debugFull = false;
     std::deque<std::string> recent;  // only touched by the writer
 };
 struct Entry {
@@ -184,18 +185,31 @@ inline void CALLBACK Drain(PTP_CALLBACK_INSTANCE instance, void* module) {
     }
 }
 
-inline void Record(std::string_view name, const Object& fields, bool capture) {
-    if (!enabled.load()) return;
+inline bool Record(std::string_view name, const Object& fields, bool capture, size_t budget = 0) {
+    if (!enabled.load()) return false;
     auto& q = Queue();
     std::lock_guard guard(q.lock);
-    if (!q.active) return;
-    const auto seq = ++q.active->seq;
+    if (!q.active) return false;
+    auto& s = *q.active;
+    // Charge debug-only records for their payload and a conservative upper bound
+    // on the generated timestamp, sequence, session and other envelope fields.
+    const size_t charge = name.size() + fields.fields.size() + s.metadata.size() + 512;
+    if (budget && (s.debugFull || s.debugBytes + charge > budget)) {
+        if (!s.debugFull) {
+            s.debugFull = true;
+            // Queue the limit notice through the normal journal below.
+            name = "debug_limit";
+        } else return false;
+    }
+    const auto seq = ++s.seq;
     // Bound both the per-record cost and the backlog when a disk stalls.
-    const size_t bytes = name.size() + fields.fields.size();
-    if (q.pending.size() >= 512 || q.bytes + bytes > 4 * 1024 * 1024) { ++dropped; return; }
-    q.pending.push_back({q.active, seq, Now(), std::string(name), fields.fields, capture});
+    const bool limit = budget && s.debugFull;
+    const size_t bytes = name.size() + (limit ? 0 : fields.fields.size());
+    if (q.pending.size() >= 512 || q.bytes + bytes > 4 * 1024 * 1024) { ++dropped; return false; }
+    q.pending.push_back({q.active, seq, Now(), std::string(name), limit ? std::string{} : fields.fields, capture});
+    if (budget && !limit) s.debugBytes += charge;
     q.bytes += bytes;
-    if (q.writing) return;
+    if (q.writing) return !limit;
     HMODULE self = nullptr;
     if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&Drain), &self)
         && TrySubmitThreadpoolCallback(Drain, self, nullptr)) {
@@ -205,7 +219,9 @@ inline void Record(std::string_view name, const Object& fields, bool capture) {
         ++dropped;
         q.pending.pop_back();
         q.bytes = 0;
+        return false;
     }
+    return !limit;
 }
 }  // namespace detail
 
@@ -236,6 +252,9 @@ inline void Configure(bool enable, const std::wstring& dir, const std::string& m
 }
 
 inline void Event(std::string_view name, const Object& fields = {}) { detail::Record(name, fields, false); }
+inline bool Debug(std::string_view name, const Object& fields, size_t budget) {
+    return budget && detail::Record(name, fields, false, budget);
+}
 inline void Capture(const Object& fields) { detail::Record("capture", fields, true); }
 
 // For standalone tools/tests only. Never block a frame or wait under the loader lock in DllMain.

@@ -2,7 +2,7 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "1.0.0.1"
+version = "1.1.0.0"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.0"
@@ -63,7 +63,7 @@ help = "Stakeout: the stake nearest to you."
 [[setting]]
 name = "radial mouse"
 default = "right mouse"
-help = "On-foot controls: 3 button uses the alternate select and clear bindings. 5 button uses select target and clear target. In right mouse mode, hold right-click for the menu and use select target alternate to clear. Use right mouse only if it does not conflict with your Dirt Town controls."
+help = "Change keys > Radial mouse preset: right mouse holds the menu and uses select target alternate to clear. 3 button uses the alternate select and clear bindings. 5 button uses select target and clear target. off disables those preset shortcuts. The radial key works with every preset."
 
 [[setting]]
 name = "radial key"
@@ -306,6 +306,31 @@ default = "Ctrl+F7"
 help = "Experimental solo test. Create/remove a temporary banked road at your blade with all stake groups empty. Use the follow curves shortcut to engage independent tracking."
 
 [[setting]]
+name = "cycle machine forward"
+default = "Alt+PageDown"
+help = "Enter the next available machine in solo play. Stow Grade Sticks and close panels first. Switching ends S&D tracking."
+
+[[setting]]
+name = "cycle machine backward"
+default = "Alt+PageUp"
+help = "Enter the preceding available machine in solo play."
+
+[[setting]]
+name = "return to machine"
+default = "Alt+Home"
+help = "Return to the machine you last switched away from on this site in solo play."
+
+[[setting]]
+name = "choose machine"
+default = "Alt+V"
+help = "Open or close the list of available machines in solo play. Select a row to switch."
+
+[[setting]]
+name = "machine inspector"
+default = "Alt+I"
+help = "Inspect the seated machine in solo play. View controls, live edge and F8 measurements. No automatic movement."
+
+[[setting]]
 name = "calibrate vehicle"
 default = "Ctrl+F5"
 help = "Open solo tool calibration while seated. Attachment checks are automatic. Optional F8 measurements export game dumps. Profiles never enable automatic control."
@@ -438,7 +463,22 @@ help = "Multiplayer: opens the group owners panel. The host picks which players 
 [[setting]]
 name = "playtest mode"
 default = "off"
-help = "Local testing only. off, benchmark (timings only), record (events and F8 snapshots), or guided (also show the test panel). Files go under the output folder in evidence. Captures can include save names, bindings and design coordinates."
+help = "Local testing only. off, benchmark (timings only), record (events and F8 snapshots), guided (also show the test panel), or debug (automatic recorder, map clicks, machine telemetry and bookmarks). Files go under the output folder in evidence. Captures can include save names, bindings and design coordinates."
+
+[[setting]]
+name = "debug bookmark"
+default = "Alt+End"
+help = "In debug mode, bookmark up to 30 seconds before and five seconds after a problem. Release the keys to request an F8 game dump with screenshots."
+
+[[setting]]
+name = "debug sample hz"
+default = "5"
+help = "Debug history samples per second (1 to 10). The journal also keeps a one-second overview between markers."
+
+[[setting]]
+name = "debug limit mb"
+default = "64"
+help = "Per-session budget for extra debug data (1 to 512 MiB). Regular playtest events, timings and F8 captures continue separately."
 
 [[setting]]
 name = "async save io"

@@ -24,8 +24,10 @@
 #include "gamefn.h"
 #include "mpowner.h"
 #include "contour_control.h"
+#include "vehicle_switch.h"
 #include "dig_pass.h"
 #include "calibration.h"
+#include "machine_inspector.h"
 #include "world_mesh.h"
 #ifdef SURVEY_DEPTH_PROBE
 #include "depth_probe.h"
@@ -36,6 +38,8 @@
 #include "colour_locks.h"
 #include "design_names.h"
 #include "bake.h"
+#include "design_sync.h"
+#include <memory>
 #include "independent_edit.h"
 #include "stake_convert.h"
 #include "edgesnap.h"
@@ -49,15 +53,29 @@
 #include "validate.h"
 #include "evidence.h"
 #include "session_stats.h"
+#include "debug_recorder.h"
+#include "dump_log.h"
 #include "save_io.h"
 #include "test_guide.h"
 #include "label_place.h"
 #ifndef SURVEY_COMMIT
 #define SURVEY_COMMIT "unknown"
 #endif
+#ifdef SURVEY_BETA_BUILD
+// Generated only in the isolated beta build. Share one identity across the
+// key card, startup log, F8 excerpt and optional local recorder.
+#include "../build/beta_build.h"
+#undef SURVEY_COMMIT
+#define SURVEY_COMMIT SD_BETA_REVISION
+#else
+#define SD_BETA_LABEL ""
+#endif
 #include <atomic>
 #include <map>
 #include <shlobj.h>
+#include <commdlg.h>
+#include <fstream>
+#pragma comment(lib,"comdlg32.lib")
 #include <shellapi.h>
 #include <intrin.h>
 #include <algorithm>
@@ -73,9 +91,25 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
-static const char* const kModVersion = "1.0.0.1";             // as mod.toml; written into exports
+static const char* const kModVersion = "1.1.0.0";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
 static controller::Input g_controllers;
+
+// Mirror only selected diagnostics. The full host log also contains paths,
+// save names and (with a loader) messages from unrelated plugins.
+static dump_log::Watch g_dump;
+static session::CaptureKey g_f8Key;
+static std::string g_startLog, g_f8Log;
+static ULONGLONG g_f8Time = 0;
+static void SupportLog(std::string& excerpt, const char* fmt, ...) {
+    char line[1024]{};
+    va_list args;
+    va_start(args,fmt);
+    vsnprintf(line,sizeof line,fmt,args);
+    va_end(args);
+    ml->Log(MOD,"%s",line);
+    if (excerpt.size()<32768) { excerpt+=line; excerpt+='\n'; }
+}
 
 // KeyName returns the user's display label (including alternative bindings), or empty when off.
 static std::string CurrentKey(const char* setting) {
@@ -113,6 +147,7 @@ struct Hud {
     int corner = 0;                       // 0 top left, 1 top right, 2 bottom left, 3 bottom right
     bool job = false, egLoading = false; float egProg = 0, egCover = -1, egW = 0, egD = 0; char egDate[16] = ""; bool writing = false;
     char msg[160] = "";
+    char bakeWarning[160] = "";
     ULONGLONG msgUntil = 0;
     bool typing = false; char typed[24] = "";
     bool bend = false; int bendState = 0; char bendA[64] = "", bendB[48] = "", bendNote[128] = "";
@@ -173,7 +208,10 @@ static bool ShortcutPressed(const char* name, bool blockCtrl = false, bool block
     // Poll even while recording so a captured press cannot fire when the editor finishes.
     const bool key = ml->KeyPressed(MOD, name) != 0;
     if (CapturingBinding()) return false;
-    if (g_controllers.Active(name)) return true;
+    const bool controller = g_controllers.Active(name);
+    if (recorder::debug.Enabled() && (controller || key))
+        recorder::debug.Write("debug_input", evidence::Object{}.Add("action",name).Add("controller",controller).Add("keyboard",key));
+    if (controller) return true;
     if (!key) return false;
     if (!blockCtrl && !blockShift) return true;
     for (const auto& choice : keybind::Alternatives(SettingStr(name)))
@@ -423,6 +461,7 @@ static unsigned SiteLoads() {
         const bool replay = restarting && (file.empty() || file == g_logTextFile);
         if (restarting) {
             pos = 0;
+            g_dump = {};
             g_logSticks = false;
             file = g_logTextFile;
             generation = gen;
@@ -430,6 +469,7 @@ static unsigned SiteLoads() {
         size_t end;
         while ((end = text.find('\n', pos)) != std::string::npos) {
             const std::string_view line(text.data() + pos, end - pos);
+            if (!restarting) g_dump.Line(file,line,GetCurrentProcessId(),now);
             if (line.find("site '") != std::string_view::npos && line.find("' loaded in") != std::string_view::npos) {
                 if (!replay) ++loads;
                 g_logSticks = false;
@@ -715,10 +755,13 @@ static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* ou
 static void WriteAsync(Grid g);
 static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
 static bool g_fromSticks = false, g_live = false; static uint64_t g_liveSig = 0;
-static ULONGLONG g_stickSearchAt = 0;                      // LiveSticks' last search; ResetDesign clears it
+static ULONGLONG g_stickSearchAt = 0;                      // last completed search
+static uintptr_t g_stickSearchNext = 0, g_stickSearchBase = 0;
+static bool g_stickSearchEmpty = false;
 static uintptr_t g_areas = 0;                               // the game's 8 stick areas (see LiveSticks)
 static bool g_independent = false, g_projectLoaded = false;
 static mapview::SourceChoice g_sourceClick = mapview::SourceChoice::None;
+static int g_confirmProjectBake = -1;
 static bool g_restorePoints = false; // consumed once, when it is safe to switch after save identification
 static independent::Editor g_editor;
 static std::string g_projectPath;
@@ -726,6 +769,21 @@ static std::string g_projectBytes; // exact bytes last opened or committed, incl
 static unsigned g_projectVersion = 0;
 static std::shared_ptr<const trial::Run> g_trial;  // main thread, retained with tracking off
 static stake::Design g_design; static std::string g_designPath; static FILETIME g_designTime = {};
+static constexpr size_t kNoStake = SIZE_MAX;
+static size_t g_stake = kNoStake;
+namespace coop {
+    static bool viewing = false;
+    static double cell = vol::Params{}.cell, density = vol::Params{}.density;
+    static const eg::Grid* SharedGround();
+    static uint64_t QuantityKey();
+    struct Frame {
+        std::shared_ptr<design_sync::Snapshot> applied;
+        bool publish = false, verify = false;
+        void Live(const std::vector<stake::Stick> (&groups)[8], unsigned roads, uint64_t hash);
+        void Ready();
+        ~Frame();
+    };
+}
 static bool g_curves = true; static double g_curveSpacing = 5, g_curveR = 15;   // road alignments (settings)
 static std::vector<align::Alignment> g_align;              // every road with a bend or a tie-in, rebuilt each frame
 static std::map<uint64_t, double> g_radius;                 // a bend's chosen radius, by (colour, stick id)
@@ -921,7 +979,7 @@ static void BuildAlignments() {
         g_bank = {g_trial->road};
         return;
     }
-    if (!g_independent && !g_pruneAt) {   // a loop's order as built is the one kept for the save; not while a load settles (loop::Sync)
+    if (!g_independent && !g_pruneAt && !coop::viewing) {   // only maintain local paths outside a host overlay
         bool changed = false;
         for (auto& ft : g_design.f) {
             if (!ft.closed || ft.area < 0 || ft.area > 7 || !g_loops.on[ft.area]) continue;
@@ -1156,7 +1214,12 @@ static void BuildProjection() {
         for (auto& c : bs.cv) { mix(c.e); mix(c.R); mix(c.len); mix(c.sPC); mix(c.sPT); }
         for (auto& g : bs.grades) { mix(g.station); mix(g.half); mix(g.change); }
     }
-    for (auto& ft : g_proj.d.f) for (auto& q : ft.pts) { mix(q.x); mix(q.z); mix(q.y); }
+    for (const auto& ft : g_proj.d.f) {
+        mix(ft.area); mix(ft.pad); mix(ft.closed); mix(double(ft.pts.size()));
+        for (const auto& q : ft.pts) { mix(q.x); mix(q.z); mix(q.y); mix(q.projectedHalf); }
+        mix(double(ft.tri.size()));
+        for (const auto& tri : ft.tri) for (auto index : tri) mix(index);
+    }
     g_projSig = h;
 }
 // everything BuildAlignments / BuildProjection read: the design, the curve and bank settings, the chosen radii and
@@ -1246,6 +1309,20 @@ static bool ProposedHeight(size_t f, double x, double z, double* y);
 static bool g_follow = false;
 static bool g_contourEnabled = settings_spec::Values{}.bladesFollowCurves;
 static uintptr_t g_machine = 0;
+static bool g_machinePicker = false;
+namespace inspector {
+struct Session {
+    uintptr_t machine=0, tool=0;
+    int seat=-1;
+    bool compact=false;
+    std::string attachment, lastZip, notice, binding;
+    uint64_t poll=0;
+    Controls overrides;
+    Observations data;
+};
+static Session panel;
+}
+static vehicle_switch::Seat g_lastMachine;
 static double g_offPlaneTol = settings_spec::Values{}.offPlaneToleranceM;   // OFF PLANE indicator tolerance (m)
 static std::string g_followSetting = "?";
 enum FollowState { kFollowOff, kFollowNoLive, kFollowNoBuild, kFollowNoCurve, kFollowOn };
@@ -1281,9 +1358,19 @@ static void StopContour() {
     g_followN = 0;
     if (g_independent) g_trial.reset();
 }
+static uint32_t TrackingElement() {
+    size_t fi=0, pi=0;
+    return g_independent && g_design.At(g_stake,&fi,&pi) ? g_design.f[fi].elementId : 0;
+}
+static uint32_t g_trackingElement=0;
+static void CheckTrackingTarget() {
+    if (g_independent && g_follow && TrackingElement()!=g_trackingElement)
+        if (auto s=contour::active.load()) s->Cancel(contour::Stop::Target);
+}
 static bool g_haveSeatTick = false;
 static contour::PauseGuard g_trackingPause;
 static void ValidateSeat(uintptr_t site, bool tick) {
+    CheckTrackingTarget();
     if (auto s = contour::active.load()) {
         const auto machine = contour::Vehicle(site);
         int player = -1;
@@ -1370,16 +1457,15 @@ static void ToggleFollow() {
     if (g_trackingPause.blocked) { Say("Resume play before starting S&D tracking"); return; }
     // Without simulation ticks the pause guard cannot tell whether play has resumed.
     if (!g_haveSeatTick) { Say("S&D tracking requires simulation ticks. Check the mod loader."); return; }
+    if (!SoloSession()) { Say("%s", mapview::kCoopTracking); return; }
     CheckSeat(g_site);
     if (!g_contourEnabled) { Say("Enable S&D tracking in Tracking & Bucket Limiter first"); return; }
     if (!g_independent && !g_trial) {
-        if (!SoloSession()) { Say("S&D points and contour tracking require solo play"); return; }
         const auto key = CurrentKey("independent design");
         if (!key.empty()) Say("Press %s for S&D points. Then select an S&D road.", key.c_str());
         else Say("Choose S&D points on the map or slip. Then select an S&D road.");
         return;
     }
-    if (!SoloSession()) { Say("S&D contour tracking requires solo play"); return; }
     if (!contour::Supported()) { Say("S&D contour tracking is unavailable on this game build"); return; }
     if (!g_machine) { Say("Enter a machine with a grading edge to use contour tracking"); return; }
     if (contour::Holding(g_machine)) { Say("Release game Hold Grade before starting S&D tracking"); return; }
@@ -1388,7 +1474,17 @@ static void ToggleFollow() {
     if (g_independent) {
         const auto* road = ProjectRoad();
         if (!g_curves) { Say("Enable Road curves in Roads & Curves to use S&D tracking"); return; }
-        if (!road) { Say("Select a point on an S&D road with at least two points. For a pad, select its linked road."); return; }
+        if (!road) {
+            size_t fi=0, pi=0;
+            if (g_design.At(g_stake,&fi,&pi) && g_design.f[fi].pad) {
+                const auto& pad=g_design.f[fi];
+                const bool linked=std::any_of(g_editor.project.pads.begin(),g_editor.project.pads.end(),
+                    [&](const auto& link){ return link.pad==pad.elementId; });
+                Say("%s is %s. Select %s to track.",pad.name.c_str(),linked ? "a linked pad" : "an unlinked pad",
+                    linked ? "its linked road" : "an S&D road");
+            } else Say("Select a point on an S&D road with at least two points.");
+            return;
+        }
         if (auto err = g_joinErrors.find(road->feature); err != g_joinErrors.end()) {
             Say("Junction unavailable - %s",err->second.c_str()); return;
         }
@@ -1428,7 +1524,7 @@ static void ToggleFollow() {
         if (!centreIn)
             Say("Move the blade midpoint onto the selected road or its linked surface.");
         else
-            Say("Blade tip out. Align with the road, move away from the end or use a wider road.");
+            Say("The blade needs one continuous road surface. Move both tips onto the same local stretch.");
         return;
     }
     const auto driver = contour::Install(ml,MOD,g_machine,profile.mode,swing);
@@ -1436,7 +1532,13 @@ static void ToggleFollow() {
         Say("S&D could not connect to the grading controls. Check the loader log."); return;
     }
     g_trial = target;
-    contour::active.store(std::make_shared<contour::Session>(target,driver,GetTickCount64(),profile.mode,edge.width,boom,profile.stick,profile.curl,mounted));
+    auto session=std::make_shared<contour::Session>(target,driver,GetTickCount64(),profile.mode,edge.width,boom,profile.stick,profile.curl,mounted);
+    if (!swing) {
+        session->returning.anchor=trial::CentreLocation(*target,edge);
+        session->returning.haveAnchor=true;
+    }
+    g_trackingElement=TrackingElement();
+    contour::active.store(std::move(session));
     g_follow = true;
     g_followState = kFollowOn;
     g_followN = 1;
@@ -1451,8 +1553,6 @@ static void ToggleFollow() {
 
 // the selected stake, in stake::Design::At order; kNoStake: none (a new site starts with none). Being past the end,
 // it fails every g_design.At(), so nothing indexes with it; a stale index (sticks deleted) becomes none too.
-static constexpr size_t kNoStake = SIZE_MAX;
-static size_t g_stake = kNoStake;
 static int g_pickArea = -1; static uint32_t g_pickId = 0;   // a stick to keep selected across a rebuild (map edits)
 // Resolve the pending (colour, ID) after the live design refresh.
 static void ResolveNativePendingPick() {
@@ -1467,6 +1567,7 @@ static std::vector<stretches::Stretch> g_stretches; static bool g_stretchesDirty
 static void SaveStretches(const std::string& scratch = {});
 static mapview::MapState g_map; static bool g_mapOpen = false, g_mapFree = false;
 static keybind::BindingCapture g_bindingCapture;
+static bool MapInView() { return g_mapOpen && !g_map.edit && !g_map.pen.kind; }
 static bool CapturingBinding() { return g_mapOpen && g_map.keyEditor.Capturing(); }
 // the map window's place, full screen and the folded legend, kept in <output folder>\map_window.txt (map_window.h);
 // read once, before the map is first drawn; written when they change, never mid-drag. One file per PC, guests too.
@@ -1492,6 +1593,8 @@ static void ReadUnits() {
 static vol::Job g_vol, g_volCurrent; static vol::Params g_volParams; static bool g_volOn = false; static uint64_t g_volSig = 0;
 static bool g_volDetail = false;                                 // the slip's volumes: false = the short summary, Shift+volumes key shows every row
 static bool g_volOrigWait = false;                              // the original estimate waits for the ground capture to finish
+static uint64_t g_volSync = 0;
+static bool WaitingForGround() { return (g_egOn || g_egLoading) && !coop::SharedGround(); }
 static uint64_t DesignSig() {                                  // changes when any stick moves
     uint64_t h = 1469598103934665603ull;
     auto mix = [&](const void* p, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)p)[i]; h *= 1099511628211ull; } };
@@ -1503,6 +1606,8 @@ static uint64_t DesignSig() {                                  // changes when a
 static void VolumesKey() {
     if (g_volOn && (g_vol.Running() || DesignSig() == g_volSig)) { g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volOrigWait = false; Say("Volumes off"); return; }
     vol::Params pr; pr.roadHalf = g_roadHalf;
+    pr.cell = coop::cell; pr.density = coop::density;
+    g_volSync = coop::QuantityKey();
     pr.cutSlope = g_cutSlope; pr.fillSlope = g_fillSlope; pr.maxReach = g_slopeReach;
     // the proposed surface: curved roads along their curves (proj.h), heights banked; elsewhere the game's own
     // design surface (live sticks; which feature: the mod's footprint). Copied: the job outlives this frame's design.
@@ -1517,7 +1622,7 @@ static void VolumesKey() {
     g_vol.SetExact(exact); g_volCurrent.SetExact(exact);
     pr.tolerance = g_map.tolerance; g_volParams = pr; g_volParams.remaining = true;   // the current job: what is left to do
     g_volOrigWait = false;
-    if (g_egOn || g_egLoading) {
+    if (WaitingForGround()) {
         if (!g_volCurrent.Start(g_proj.d, g_volParams)) { Say("Volumes: nothing to measure"); g_volOn = false; return; }
         g_vol.Cancel(); g_volOrigWait = true; g_volOn = true; g_volSig = DesignSig();
         Say("Volumes: waiting for the original ground before calculating original cut and fill");
@@ -1528,14 +1633,29 @@ static void VolumesKey() {
     g_volOn = true; g_volSig = DesignSig();
     Say("Volumes: measuring cut and fill against the ground...");
 }
+static void RefreshSyncQuantities() {
+    // Contours can outlive the quantities window. Drop the old reference even
+    // when the design stayed put and only the shared survey arrived.
+    const auto key = coop::QuantityKey();
+    static uint64_t previous = 0;
+    if (previous != key) {
+        g_map.cfDirty = true;
+        g_map.cfSegs.clear();
+        previous = key;
+    }
+    // Jobs span many frames. Never mix two revisions or ground sources.
+    if (!g_volOn || g_volSync == key) return;
+    g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volOrigWait = false;
+    if (!g_design.f.empty()) VolumesKey();
+}
 static void StepVolumes(uintptr_t site) {
     if (!g_volOn) return;
     DtMap m{}; const bool rect = DtMapRect(site, &m);
     auto inside = [&](float x, float z) { return !rect || (x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1); };
     // the original estimate reads the captured original ground; while a capture runs the grid is half written, so it
     // waits (and a running one is dropped) and starts again when the capture is done
-    if ((g_egOn || g_egLoading) && !g_volOrigWait) { g_vol.Cancel(); g_volOrigWait = true; }
-    if (g_volOrigWait && !g_egOn && !g_egLoading) {
+    if (WaitingForGround() && !g_volOrigWait) { g_vol.Cancel(); g_volOrigWait = true; }
+    if (g_volOrigWait && !WaitingForGround()) {
         g_volOrigWait = false;
         vol::Params orig = g_volParams; orig.remaining = false;   // the original estimate is the whole earthwork
         if (!g_vol.Start(g_proj.d, orig)) Say("Volumes: %s", g_vol.Result().error.empty() ? "nothing to measure" : g_vol.Result().error.c_str());
@@ -1597,32 +1717,62 @@ static bool AreasAt(uintptr_t p, Area* out, bool allowEmpty = false) {   // the 
 static bool CopySticks(const Area& a, stake::Stick* dst) {
     __try { memcpy(dst, (void*)a.b, a.e - a.b); return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
-// the design from the game's own sticks; false when they are not found (none placed yet, or another build)
-static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
-    Area a[8] = {};
-    if (!g_areas || !AreasAt(g_areas, a, true)) {             // once found, all sticks deleted is still the game's
-        g_areas = 0;
-        const ULONGLONG now = GetTickCount64();
-        if (g_stickSearchAt && now - g_stickSearchAt < 2000) return false;   // a search at most every 2 s (0: a load, search now)
-        g_stickSearchAt = now;
-        NT_TIB* tib = (NT_TIB*)NtCurrentTeb();
-        // only the live frames above this one: dead frames below hold stale copies (StickPtr's, ours)
-        uintptr_t lo = (uintptr_t)_AddressOfReturnAddress() + 8, hi = (uintptr_t)tib->StackBase;
-        if (lo < (uintptr_t)tib->StackLimit || lo >= hi) return false;
-        for (uintptr_t p = (lo + 7) & ~uintptr_t(7); p + 8 * 32 <= hi; p += 8)
-            if (AreasAt(p, a)) { g_areas = p; ml->Log(MOD, "sticks: the game's 8 areas at stack+0x%llX", (unsigned long long)(hi - p)); break; }
-        // no sticks on the site yet: 8 empty areas {mode 0/1, next >= 1, no array} only count when the stick object
-        // around them is the game's (height step 0.02 at areas+0x42C and min gap 0.5 at areas+0x448),
-        // so a fresh site can import or edit without planting a stick by hand first
-        if (!g_areas)
-            for (uintptr_t p = (lo + 7) & ~uintptr_t(7); p + 8 * 32 <= hi; p += 8) {
-                if (p < lo + dtg::g_areasOff || !AreasAt(p, a, true)) continue;
-                float gap = 0;
-                if (!gfn::Sane(p) || !dtg::Rd(p + 0x448, &gap) || std::fabs(gap - 0.5f) > 1e-4f) continue;
-                g_areas = p; ml->Log(MOD, "sticks: the game's 8 areas at stack+0x%llX (none planted yet)", (unsigned long long)(hi - p)); break;
-            }
-        if (!g_areas) return false;
+// Search live game frames in short slices. Retain the verified address across
+// view changes, and forget it when the site/save context resets.
+static __declspec(noinline) bool ReadLiveAreas(Area (&areas)[8], uintptr_t callerStack) {
+    if (g_areas && AreasAt(g_areas, areas, true)) {
+        g_stickSearchNext = 0;
+        return true;
     }
+    g_areas = 0;
+    const auto now = GetTickCount64();
+    if (!g_stickSearchNext && g_stickSearchAt && now - g_stickSearchAt < 2000) return false;
+    const auto* tib = reinterpret_cast<const NT_TIB*>(NtCurrentTeb());
+    const auto hi = reinterpret_cast<uintptr_t>(tib->StackBase);
+    if (callerStack < reinterpret_cast<uintptr_t>(tib->StackLimit) || callerStack >= hi) return false;
+    const auto lo = (callerStack + 7) & ~uintptr_t(7);
+    if (g_stickSearchBase != hi || !g_stickSearchNext) {
+        g_stickSearchNext = lo;
+        g_stickSearchBase = hi;
+        g_stickSearchEmpty = false;
+    }
+    const double deadline = session::Now() + 1.0;
+    unsigned checked = 0;
+    while (true) {
+        auto& next = g_stickSearchNext;
+        const auto start = lo + (g_stickSearchEmpty ? dtg::g_areasOff : 0);
+        next = std::max(next, start);
+        if (next + sizeof areas > hi) {
+            if (g_stickSearchEmpty) break;
+            g_stickSearchEmpty = true;
+            next = lo;
+            continue;
+        }
+        const auto candidate = next;
+        next += 8;
+        if (!g_stickSearchEmpty || candidate + 0x448 + sizeof(float) <= hi) {
+            if (AreasAt(candidate, areas, g_stickSearchEmpty)) {
+                float gap = 0;
+                if (!g_stickSearchEmpty ||
+                    (gfn::Sane(candidate) && dtg::Rd(candidate + 0x448, &gap) && std::fabs(gap - .5f) <= 1e-4f)) {
+                    g_areas = candidate;
+                    next = 0;
+                    ml->Log(MOD, "sticks: the game's 8 areas at stack+0x%llX%s",
+                            (unsigned long long)(hi - candidate), g_stickSearchEmpty ? " (none planted yet)" : "");
+                    return true;
+                }
+            }
+        }
+        if (++checked % 32 == 0 && session::Now() >= deadline) return false;
+    }
+    g_stickSearchNext = 0;
+    g_stickSearchAt = now;
+    return false;
+}
+// The design from the game's own sticks.
+static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig, coop::Frame* sync = nullptr) {
+    Area a[8] = {};
+    if (!ReadLiveAreas(a, reinterpret_cast<uintptr_t>(_AddressOfReturnAddress()) + 8)) return false;
     uint64_t h = 1469598103934665603ull;                     // FNV-1a over the blocks and the sticks: rebuild on change
     auto mix = [&](const void* v, size_t n) { for (size_t i = 0; i < n; i++) { h ^= ((const uint8_t*)v)[i]; h *= 1099511628211ull; } };
     static std::vector<stake::Stick> st[8];                   // kept: no allocation per frame
@@ -1631,11 +1781,16 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig) {
         if (!st[i].empty() && !CopySticks(a[i], st[i].data())) { g_areas = 0; return false; }
         mix(&a[i].mode, 8); mix(st[i].data(), st[i].size() * 24);
     }
+    if (sync) {
+        unsigned roads = 0;
+        for (int i = 0; i < 8; ++i) if (a[i].mode) roads |= 1u << i;
+        sync->Live(st, roads, h);
+    }
     mix(&stake::g_padMaxEdge, 8);                             // pad max edge m: the pads' triangles change
     {   // a loop colour whose sticks are all new (every stick of it deleted, then a new road planted): an ordinary road.
         // Not while a load settles (g_pruneAt): the sticks read then may still be the last save's.
         bool dropped = false, rpDropped = false;
-        for (int i = 0; i < 8 && !g_pruneAt; i++) {
+        for (int i = 0; i < 8 && !g_pruneAt && !coop::viewing; i++) {
             if (g_loops.on[i] && a[i].mode != 0 && !st[i].empty() && loop::StaleIds(g_loops.ids[i], st[i].data(), st[i].size())) {
                 g_loops.on[i] = false; g_loops.ids[i].clear(); dropped = true;
                 ml->Log(MOD, "loop road: %s has none of its loop's sticks left: an ordinary road again", stake::kStickCol[i]);
@@ -1759,6 +1914,7 @@ static bool PokeStick(stake::Stick* s, const stake::Stick& v) {   // place and h
 // move a stick (area, index in the game's order) to x, z and, when height is finite, that height; one undo step
 // multiplayer: only the host's game owns the sticks (a guest's edits would go nowhere or desync); 0 = host / alone
 static bool Guest() {
+    if (coop::viewing) return true;
     int p = 0;
     return ml->version >= 5 && ml->Session && ml->Session(&p) && p != 0;
 }
@@ -2467,6 +2623,13 @@ static int FreeColour() {
     for (int a = 0; a < 8; a++) if (!used[a] && !Locked(a)) return a;
     return -1;
 }
+static int ProjectBakeDestination() {
+    Area native[8]{};
+    if (!g_areas || !AreasAt(g_areas, native, true)) return -2;
+    for (int colour = 0; colour < 8; ++colour)
+        if (native[colour].b == native[colour].e && !Locked(colour)) return colour;
+    return -1;
+}
 
 // Plants a stick on every ring of the selected road's curves, in the first colour with no sticks, through the game's
 // own stick edit (validated, logged, rebuilt; a ring within the game's 0.5 m of another stick is skipped). One undo
@@ -2630,6 +2793,7 @@ static void FlushSaves(const char* why) {
 static void ReportIoFailures() {
     for (saveio::Queue* q : {&g_saveQ, &g_bigQ}) {
         for (const saveio::Failure& f : q->TakeFailures()) {
+            recorder::debug.Mark(GetTickCount64(), "debug_alert", "background save failed");
             ml->Log(MOD, "save I/O failed: %s: %s", f.path.c_str(), f.error.c_str());
             Say("Could not save %s: %s", SaveLeaf(f.path).c_str(), f.error.c_str());
         }
@@ -2704,7 +2868,7 @@ static bool ProjectStillMatches(const std::string& path, const std::string& expe
 }
 // Independent projects never share a file or writer queue with native edit state.
 // A new, unnamed game has no stable identity until the first Save.
-static bool StoreProject(const independent::Project& p, std::string& error) {
+static bool WriteProjectFile(const independent::Project& p, std::string& error) {
     saveio::Job job;
     job.path = g_projectPath;
     const bool pending = job.path.empty();
@@ -2746,6 +2910,14 @@ static bool StoreProject(const independent::Project& p, std::string& error) {
     g_projectBytes = std::move(job.data);
     g_projectVersion = version;
     return true;
+}
+static bool StoreProject(const independent::Project& p, std::string& error) {
+    const bool saved = WriteProjectFile(p, error);
+    if (recorder::debug.Enabled()) {
+        recorder::debug.Write("debug_save", evidence::Object{}.Add("success",saved).Add("draft",g_projectPath.empty()));
+        if (!saved) recorder::debug.Mark(GetTickCount64(), "debug_alert", "project save failed");
+    }
+    return saved;
 }
 static bool MissingProject(const std::string& path) {
     if (GetFileAttributesW(W(path).c_str()) != INVALID_FILE_ATTRIBUTES) return false;
@@ -3459,9 +3631,79 @@ static std::vector<Was> g_impAdded, g_impRemoved;           // the undo step: ad
 static int g_impPlanted[8], g_impSkipped[8], g_impPulled = 0; static bool g_impMode[8], g_impRadii = false, g_impBanks = false;
 static bool g_impIn[8], g_impLoopOn[8]; static std::vector<uint32_t> g_impLoopIds[8], g_impPlantedIds[8]; static std::vector<Was> g_impLoopBefore;
 static std::string g_impBake;                                // a bake (BakeRoad) using the import's planting: the road's name   // radii: some set (save them at the end)
+// Keep the fitted road from the start of planting. Feature indices can shift
+// when a lower colour fills up. A section also belongs to its whole road.
+struct RoadBake {
+    bank::Surface road;
+    int chain = 0;
+    double width = 0;
+    std::vector<std::array<float,3>> pad;
+    bool stale = false;
+
+    bool Matches(const bank::Surface& now) const {
+        return road.el == now.el && road.cv == now.cv && road.grades == now.grades &&
+               road.closed == now.closed && road.widths == now.widths &&
+               (!road.widths.empty() || width == g_roadWidth) &&
+               road.roadStart == now.roadStart && road.roadEnd == now.roadEnd;
+    }
+};
+static RoadBake g_pendingBake;
+static std::array<RoadBake,8> g_roadBakes;
+static std::string g_bakeWarning;
+static uint64_t g_bakesChecked = 0;
+
+// Only run after a geometry rebuild, outside multi-frame changes. Match the
+// actual planted coordinates so Undo/Redo and reordering don't depend on IDs.
+static void CheckRoadBakes() {
+    g_bakeWarning.clear();
+    std::string pads;
+    for (int col=0; col<8; ++col) {
+        auto& saved = g_roadBakes[col];
+        if (saved.pad.empty()) continue;
+        bool present = false;
+        for (const auto& f : g_design.f) {
+            if (f.area != col || !f.pad || f.pts.size() != saved.pad.size()) continue;
+            std::vector<std::array<float,3>> points;
+            for (const auto& p : f.pts) points.push_back({float(p.x),float(p.z),float(p.y)});
+            std::sort(points.begin(),points.end());
+            present = points == saved.pad;
+            break;
+        }
+        const bool changed = present && std::none_of(g_bank.begin(),g_bank.end(),[&](const auto& s) {
+            return s.area == saved.road.area && s.feature < g_design.f.size() &&
+                   g_design.f[s.feature].chain == saved.chain && saved.Matches(s);
+        });
+        if (changed) {
+            const std::string note = std::string(stake::kStickCol[saved.road.area]) +
+                " road changed. " + stake::kStickCol[col] + " pad still uses the old design. Bake again before grading.";
+            if (!saved.stale) {
+                ml->Toast(note.c_str());
+                ml->Log(MOD, "%s", note.c_str());
+            }
+            if (pads.empty()) g_bakeWarning = note;
+            else pads += ", ";
+            pads += stake::kStickCol[col];
+        }
+        saved.stale = changed;
+    }
+    if (pads.find(',') != std::string::npos)
+        g_bakeWarning = pads + " pads use older road designs. Check them before grading.";
+}
+
+static const char* RoadBakeWarning() {
+    if (!g_live || g_independent || !g_curves || g_importBusy || g_clearBusy) return "";
+    if (g_bakesChecked == g_geomRev && g_bakeWarning.empty()) return "";
+    if (Guest()) return "";
+    if (g_bakesChecked != g_geomRev) {
+        CheckRoadBakes();
+        g_bakesChecked = g_geomRev;
+    }
+    return g_bakeWarning.c_str();
+}
 static std::string ImportDir() { return OutputRoot() + "\\import"; }   // designs other players sent: Ctrl+Insert reads them
 static std::string ShareDir() { return OutputRoot() + "\\share"; }     // your designs, to send: Ctrl+E writes them
 static std::string CadDir() { return OutputRoot() + "\\civil3d"; }     // Ctrl+E's LandXML / csv / original-ground files
+#include "design_sync_runtime.h"
 // Up to 0.5.0 the files went to Documents\Dirt Town Surveys (inside OneDrive on many PCs). Once, when the output
 // folder is the default one: copy what is there into OutputRoot (site_data\, share\, import\), never overwriting,
 // and leave the old folder as it was. site_data\moved_from_documents.txt marks it done.
@@ -3698,6 +3940,11 @@ static bool NewestShare(std::string* path, FILETIME* when) {
 }
 static void EndImport(bool stopped, int untrackedArea = -1) {
     g_importBusy = false;
+    RoadBake baked = std::exchange(g_pendingBake, RoadBake{});
+    if (!g_impBake.empty()) {
+        for (const auto& w : g_impAdded) baked.pad.push_back({w.old.x,w.old.z,w.old.mark});
+        std::sort(baked.pad.begin(),baked.pad.end());
+    }
     if (g_impBake.empty()) {
         bool loopsChanged = false, rpChanged = false;
         for (int a = 0; a < 8; a++) {
@@ -3736,7 +3983,7 @@ static void EndImport(bool stopped, int untrackedArea = -1) {
     if (g_impBake.empty() && (!step.empty() || !g_impRemoved.empty()))
         step.insert(step.end(), g_impLoopBefore.begin(), g_impLoopBefore.end());
     step.insert(step.end(), g_impRemoved.begin(), g_impRemoved.end());
-    if (!step.empty()) { PushUndo(std::move(step), "Import design"); }
+    if (!step.empty()) { PushUndo(std::move(step), g_impBake.empty() ? "Import design" : "Bake bank"); }
     int planted = 0, skipped = 0; std::string per;
     for (int a = 0; a < 8; a++) {
         planted += g_impPlanted[a]; skipped += g_impSkipped[a];
@@ -3753,9 +4000,20 @@ static void EndImport(bool stopped, int untrackedArea = -1) {
     if (!g_impBake.empty()) {                                 // a bake: one colour, planted as a pad
         int col = 0; for (int a = 0; a < 8; a++) if (g_impPlanted[a] || g_impSkipped[a]) col = a;
         const std::string road = g_impBake; g_impBake.clear();
-        if (stopped) Say("Bake stopped (sticks no longer live): %d stick(s) planted; undo removes them", planted);
-        else if (skipped) Say("Baked %d sticks into %s pad from %s, %d the game refused (too close to another stick?); undo removes them", planted, stake::kStickCol[col], road.c_str(), skipped);
-        else Say("Baked %d sticks into %s pad from %s; undo removes them", planted, stake::kStickCol[col], road.c_str());
+        const char* colour = stake::kStickCol[col];
+        Area areas[8]{};
+        if (!planted) Say("Bake stopped. No sticks planted.");
+        else if (stopped || skipped)
+            Say("Incomplete bake on %s: %d planted, %d skipped. Do not grade. Undo removes the planted sticks.", colour, planted, skipped);
+        else if (!g_areas || !AreasAt(g_areas, areas, true) || areas[col].mode != 0 ||
+                 areas[col].e - areas[col].b != size_t(planted) * sizeof(stake::Stick))
+            Say("Bake: could not verify %s as a pad with %d sticks. Do not grade. Check that colour or Undo.", colour, planted);
+        else {
+            if (baked.road.area >= 0 && baked.road.area < 8) g_roadBakes[col] = std::move(baked);
+            if (!SoloSession())
+                Say("Baked %d sticks into %s pad. Compare its grade grid with guests, then select %s for Hold Grade. Undo removes the pad.", planted, colour, colour);
+            else Say("Baked %d sticks into %s pad from %s; undo removes them", planted, colour, road.c_str());
+        }
         return;
     }
     if (stopped && !planted && !g_impPulled) Say("Import stopped before any sticks changed. Check the live sticks and try again.");
@@ -3826,7 +4084,7 @@ static void StartImport() {
 // a batch a frame; stops (keeping what is planted, undoable) when the sticks stop being live or the site changes
 static void StepImport() {
     if (!g_importBusy || !NativeSlotReady()) return;
-    if (!g_live || !gfn::g_edit || !g_areas) { EndImport(true); return; }
+    if (!g_live || !gfn::g_edit || !g_areas || Guest()) { EndImport(true); return; }
     for (int n = 0; n < 64 && g_impAt < g_impOps.size(); n++, g_impAt++) {
         const ImpOp& o = g_impOps[g_impAt];
         if (o.pull) {
@@ -3860,16 +4118,47 @@ static void StepImport() {
 // (bake.h): pairs at both edges at the segment widths, planted in the first colour with no sticks as a PAD,
 // through the import's planting (64 a frame, one undo step). Checked first offline against the game's pad
 // triangulation: refused when a triangle would reach across to another leg of the road, or past 256 sticks.
-static void BakeRoad(size_t fi) {
+// A section is bounded by the outermost selected controls in link order.
+static bool ClipBakeRoad(const stake::Feature& road, const align::Alignment& a,
+                         bank::Surface& surface, mapview::MapEvent& request) {
+    if (!request.roadSection) return true;
+    size_t first=road.pts.size(), last=0, count=0;
+    for (size_t i=0;i<road.pts.size();++i) {
+        if (!selection::Has(request.refs,{road.area,road.pts[i].id})) continue;
+        first=std::min(first,i); last=i; ++count;
+    }
+    if (count!=request.refs.size() || count<2 ||
+        !road_strip::Section(a,surface,road.pts[first].id,road.pts[last].id)) {
+        Say("Select two ends on the same open road."); return false;
+    }
+    request.name+=" #"+std::to_string(first+1)+" to #"+std::to_string(last+1);
+    return true;
+}
+static bool SameBake(const mapview::MapEvent& a, const mapview::MapEvent& b) {
+    return a.road==b.road && a.warning==b.warning && std::equal(a.pts.begin(),a.pts.end(),
+        b.pts.begin(),b.pts.end(),[](const auto& p,const auto& q) {
+            return p.x==q.x && p.z==q.z && p.y==q.y;
+        });
+}
+static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int confirm=-1) {
     if (!CanEdit()) return;
     if (!g_live || !gfn::g_edit || !g_areas) { Say("Bake: needs live sticks and the game's stick edit"); return; }
     size_t ai = g_align.size();
     for (size_t i = 0; i < g_align.size(); i++) if (g_align[i].feature == fi) ai = i;
     if (ai >= g_align.size() || ai >= g_bank.size() || g_bank[ai].el.empty()) { Say("Bake: select a stick of a road with 3 or more sticks (road curves on)"); return; }
-    const align::Alignment& al = g_align[ai]; const bank::Surface& bs = g_bank[ai];
+    const align::Alignment& al = g_align[ai];
+    bank::Surface bs = g_bank[ai];
+    mapview::MapEvent preview{mapview::MapEvent::BakeBank};
+    if (request) {
+        if (fi>=g_design.f.size() || g_design.f[fi].area!=request->area || g_design.f[fi].pad ||
+            RefuseLocked(request->area,"Bake")) return;
+        preview.nativeBake=true; preview.stake=fi; preview.area=request->area;
+        preview.name=al.name; preview.roadSection=request->roadSection; preview.refs=request->refs;
+        if (!ClipBakeRoad(g_design.f[fi],al,bs,preview)) return;
+    }
     int t = FreeColour();
     if (t < 0) { Say("Bake: no unlocked empty colour; clear or unlock one first (the bake needs an empty colour for its pad)"); return; }
-    bake::Options o; o.width = g_roadWidth;
+    bake::Options o; o.width = g_roadWidth; o.gap = MinGap();
     o.lo = bs.roadStart; o.hi = bs.roadEnd;
     for (auto& ft : g_design.f) for (auto& q : ft.pts) o.others.push_back({q.x, q.z});
     const bake::Result r = bake::Bake(bs, o);
@@ -3878,13 +4167,23 @@ static void BakeRoad(size_t fi) {
     const bake::Check c = bake::Verify(bs, r.pts, tin, g_roadWidth, 0.02, o.lo, o.hi < 0 ? bs.total : o.hi);
     ml->Log(MOD, "bake %s: %zu sticks at %zu stations, %d pair(s) dropped near other sticks; offline pad: %zu triangles (%d on the road, %d off), %d filled, %d peeled, one loop %d, across %d, wide %d, high %d, worst %.1f mm",
             al.name.c_str(), r.pts.size(), r.st.size(), r.nearOthers, tin.tri.size(), c.onRoad, c.offRoad, tin.filled, tin.peeled, int(tin.oneLoop), c.across, c.wide, c.high, c.worst * 1000);
-    if (!tin.oneLoop || c.across || c.wide || !c.onRoad) { Say("Bake %s: refused, %s. Bake the curves one by one, or give the legs more room", al.name.c_str(), c.why.c_str()); return; }
+    if (!c.ok) { Say("Bake %s: refused, %s. Bake the curves one by one, or give the legs more room", al.name.c_str(), c.why.c_str()); return; }
+    if (request) {
+        preview.coverage=tin.tri;
+        for (const auto& p : r.pts) preview.pts.push_back({p.x,p.z,p.y});
+        if (c.offRoad) preview.warning="Check for extra coverage inside bends.";
+        if (r.nearOthers) preview.warning+=" Nearby stakes removed "+std::to_string(r.nearOthers)+" edge pair(s).";
+        if (confirm<0) { g_map.PreviewBake(std::move(preview)); return; }
+        if (t!=confirm || !SameBake(*request,preview)) {
+            Say("Road or destination changed. Preview again in Pads."); return;
+        }
+    }
     g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impLoopBefore.clear(); g_impAt = 0; g_impPulled = 0;
     for (int a = 0; a < 8; a++) { g_impPlanted[a] = g_impSkipped[a] = 0; g_impMode[a] = g_impIn[a] = g_impLoopOn[a] = false; g_impLoopIds[a].clear(); g_impPlantedIds[a].clear(); }
     for (auto& p : r.pts) g_impOps.push_back({t, false, {}, p.x, p.z, p.y, false});
+    g_pendingBake = {g_bank[ai], g_design.f[fi].chain, g_roadWidth};
     g_impBake = al.name; g_importBusy = true; g_impSaid = GetTickCount64();
     if (r.nearOthers) Say("Bake %s: planting %zu sticks as %s pad (%d pair(s) left out: another stick too close)...", al.name.c_str(), r.pts.size(), stake::kStickCol[t], r.nearOthers);
-    else if (c.high) Say("Bake %s: planting %zu sticks as %s pad (%s)...", al.name.c_str(), r.pts.size(), stake::kStickCol[t], c.why.c_str());
     else Say("Bake %s: planting %zu sticks as %s pad...", al.name.c_str(), r.pts.size(), stake::kStickCol[t]);
 }
 static bool ReadDesignText(const std::string& path, std::string& text, std::string& err, size_t limit) {
@@ -4179,6 +4478,31 @@ static const bank::Surface* ProjectRoad() {
     return nullptr;
 }
 static ramp::Gate g_rampGate;                                 // a big ramp shown once, applied the second time (ramp.h)
+static void DebugAction(const char* event, const mapview::MapEvent& e) {
+    if (!recorder::debug.Enabled()) return;
+    static constexpr const char* names[] = {
+        "None", "Select", "Move", "Add", "Delete", "Clear", "Folder",
+        "Export", "Import", "World", "ImportScan", "MoveAll", "ClearAll", "Vehicle",
+        "Undo", "Redo", "Setting", "Rebind", "MoveMany", "Heights", "Level",
+        "RoadGrade", "SplitRoad", "DeleteMany", "Radius", "Bank", "RampApply", "PlantMany",
+        "SetHeight", "LockColour", "NameColour", "ToGround", "SetBank", "SetGrade", "AutoGrade",
+        "SetGradeRadius", "ImportFolder", "MoveHere", "SnapToCurve", "SnapToEdge", "PlaceCurveSticks", "BakeBank",
+        "LoopRoad", "LoopStickLater", "SelectPrev", "SelectNext", "SelectNextColour", "SelectNearest", "ToggleFollowCurves",
+        "ToggleWorld", "ToggleWorldDepth", "CycleWorldDetail", "AreaSurvey", "ToggleVolumes", "ToggleHud", "GroupOwners",
+        "PathBreak", "PathConnect", "PathAutoSnap", "PathCap", "PathDetachTie", "PathMode", "PathBranchSame",
+        "SegmentWidth", "WholeRoadWidth", "JoinFork", "DetachFork", "JoinPad", "DetachPad", "PadLength",
+        "SwitchSource", "PlantProjectPad", "PreviewGameBake", "ConfirmGameBake", "PreviewSelectedBake", "ContinueRoad", "RecolourElement",
+        "BindController", "CopyStakesToProject", "PlantProjectElements", "PadOutline", "SnapToRoad", "SnapToCentre", "DesignSync",
+    };
+    static_assert(std::size(names) == mapview::MapEvent::DesignSync + 1);
+    evidence::Object data;
+    data.Add("action", size_t(e.kind) < std::size(names) ? names[e.kind] : "unknown")
+        .Add("area",e.area).Add("element",e.elementId).Add("refs",e.refs.size())
+        .Add("x",e.x).Add("y",e.y).Add("z",e.z).Add("points",e.pts.size());
+    if (!e.refs.empty()) data.Add("first_area",e.refs.front().area).Add("first_id",e.refs.front().id);
+    if (e.stake != kNoStake) data.Add("index",e.stake);
+    recorder::debug.Write(event,data);
+}
 static bool ProjectEdit(const mapview::MapEvent& e) {
     if (g_follow) { Say("Turn off contour tracking before editing S&D points"); return false; }
     if (!PrepareProjectMutation()) return false;
@@ -4218,6 +4542,7 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
         Say("S&D points - %s", error.c_str());
         return false;
     }
+    DebugAction("debug_project_commit", e);
     g_rampGate = {};
     if (e.kind == mapview::MapEvent::RampApply) {
         // Leave the saved overlay in place. The next End action will pick
@@ -4277,6 +4602,7 @@ static void TypeKeys(bool blocked = false) {
     auto edge = [&](int vk) { bool d = ours && (GetAsyncKeyState(vk) & 0x8000); bool e = d && !was[vk]; was[vk] = d; return e; };
     static const int keys[] = {VK_NUMPAD0, VK_NUMPAD1, VK_NUMPAD2, VK_NUMPAD3, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6, VK_NUMPAD7,
                                VK_NUMPAD8, VK_NUMPAD9, VK_DECIMAL, VK_SUBTRACT, VK_MULTIPLY, VK_RETURN, VK_ADD, 'D'};
+    blocked = blocked || MapInView();
     if (blocked) g_typing = false;
     if (!g_typing) {
         for (int vk : keys) edge(vk);                         // keep the edges current, so the opening press types nothing
@@ -4651,7 +4977,7 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
     const bool groundK = action == 27;                        // radial: the target to the current ground beneath it
     const bool roadK = action == 28, centreK = action == 29;  // #55 / #56: to the road surface under it, onto a road centre
     const bool undoK = undo && !del;                          // a key bound to both: delete wins (the loader matches Ctrl / Shift / Alt exactly)
-    if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || gup || gdn || place || bakeK || del || loopK || laterK || groundK || roadK || centreK) || g_typing || blocked) return;
+    if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || gup || gdn || place || bakeK || del || loopK || laterK || groundK || roadK || centreK) || g_typing || blocked || MapInView()) return;
     if (g_independent) {
         using E = mapview::MapEvent;
         E e;
@@ -4952,7 +5278,7 @@ static EgLoadRes g_egLoadRes;                                 // under g_lk
 static unsigned g_egLoadSerial = 0;
 static void EgLoadAsync() {
     // A load can start and finish between volume steps.
-    if (g_volOn) { g_vol.Cancel(); g_volOrigWait = true; }
+    if (g_volOn && !coop::SharedGround()) { g_vol.Cancel(); g_volOrigWait = true; }
     g_egLoading = true;
     const unsigned serial = g_egLoadSerial;
     const std::string file = g_egFile, idFile = EgIdFile(), sourceAbs = ReadSite().sourceAbs;
@@ -5081,7 +5407,8 @@ static void StepEg(uintptr_t site) {
     g_eg.Step([site](float x, float z, float* y) { return DtGround(site, x, z, y) && std::isfinite(*y); }, 6000, 3.0);
     if (g_eg.Running()) return;
     g_egOn = false;
-    if (g_volOn) { g_vol.Cancel(); g_volOrigWait = true; } // capture may start and finish between volume steps
+    ++g_egRev;
+    if (g_volOn && !coop::SharedGround()) { g_vol.Cancel(); g_volOrigWait = true; } // capture may start and finish between volume steps
     const eg::Grid& gr = g_eg.Result();
     std::string err;
     if (!g_eg.Error().empty()) Say("Original ground: %s", g_eg.Error().c_str());
@@ -5094,6 +5421,8 @@ static void StepEg(uintptr_t site) {
 }
 // the original ground where captured, else the ground now
 static bool OriginalGround(uintptr_t site, float x, float z, float* y) {
+    // A gap in a shared survey must stay a gap on every PC, including the host.
+    if (const auto* shared = coop::SharedGround()) return shared->Height(x,z,y);
     const eg::Grid& gr = g_eg.Result();
     if (!g_egOn && gr.Valid() && !gr.Empty() && gr.Height(x, z, y)) return true;
     return DtGround(site, x, z, y) && std::isfinite(*y);
@@ -5112,7 +5441,12 @@ static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* ou
 }
 
 static void ResetDesign() {
+    g_pendingBake = {};
+    g_roadBakes = {};
+    g_bakeWarning.clear();
+    coop::Stop();
     vehicle_wizard::ui={};
+    inspector::panel={};
     // Dirt Town can save as it leaves, after the final in-world poll. Use
     // only complete writes from this exact site load, never the next one.
     if (g_saveSolo && !g_projectLog.empty() && !g_atSite.empty() && SoloSession()) {
@@ -5138,6 +5472,7 @@ static void ResetDesign() {
     g_projectLog.clear();
     ResetRadial();
     g_sourceClick = mapview::SourceChoice::None;
+    g_confirmProjectBake = -1;
     g_restorePoints = false;
     if (g_independent) {
         std::swap(g_worldHide, g_projectHide);
@@ -5154,6 +5489,8 @@ static void ResetDesign() {
     StopContour();
     g_trial.reset();
     g_machine = 0;
+    g_machinePicker = false;
+    g_lastMachine = {};
     if (session::record) evidence::Event("reset", evidence::Object{}.Add("site", g_atSite)
         .Add("save", g_atSave).Add("undo_before", g_undo.Size()).Add("marked_before", ramp::Any(g_map.ramp)));
     g_design = {}; g_designPath.clear(); g_designTime = {};
@@ -5164,26 +5501,41 @@ static void ResetDesign() {
     g_undo.Clear(); g_redo.Clear(); g_rampGate = ramp::Gate(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; g_impArmedIdx = -1; g_impAt = 0;
     g_impBake.clear(); g_impRadii = g_impBanks = false;
     g_clearAt = 0; g_clearRefused = 0; g_stickSearchAt = 0;
+    g_stickSearchNext = 0;
     g_impRemoved.clear(); g_impAdded.clear();
     g_clearBusy = false; g_clearOps.clear(); g_clearUndo.clear();
     g_map.Reset(); g_map.edit = g_map.moveAll = g_mapOpen = g_typing = false;
     g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volSig = 0; g_volOrigWait = false;
     session::Reset(); testguide::Reset();
+    recorder::debug.ResetContext();
 }
 static void PlaytestSettings() {
     std::string mode = datadir::Trim(SettingStr("playtest mode"));
     for (auto& c : mode) c = char(tolower((unsigned char)c));
-    const bool guided = mode == "guided", record = guided || mode == "record";
+    const bool debug = mode == "debug";
+    const bool guided = mode == "guided", record = guided || mode == "record" || debug;
+    auto& trace = recorder::debug;
+    const unsigned hz = debug ? unsigned(std::clamp(SettingNum("debug sample hz",5),1.,10.)) : 0;
+    const size_t budget = debug ? size_t(std::clamp(SettingNum("debug limit mb",64),1.,512.)) * 1024 * 1024 : 0;
     const bool active = record || mode == "benchmark";
-    if (guided != session::guided || record != session::record || active != evidence::Enabled()) {
+    static std::string debugRoot;
+    const auto root = active ? OutputRoot() : std::string{};
+    const bool changed = (debug && debugRoot != root) || debug != trace.Enabled() || trace.budget != budget || (debug && trace.interval != 1000/hz);
+    if (changed || guided != session::guided || record != session::record || active != evidence::Enabled()) {
+        trace.ResetContext();
+        debugRoot = debug ? root : std::string{};
+        trace.budget = budget;
+        if (debug) trace.interval = 1000/hz;
         session::Reset(); testguide::Reset();
         evidence::Configure(false, {}, {}, {}, {}, {});
     }
     session::guided = guided;
     session::record = record;
-    if (active) evidence::Configure(true, W(OutputRoot() + "\\evidence"), kModVersion,
+    if (active) evidence::Configure(true, W(root + "\\evidence"), kModVersion,
         ml->version >= 3 && ml->game_version ? ml->game_version : "",
         ml->version >= 3 && ml->game_id ? ml->game_id : "", SURVEY_COMMIT);
+    if (debug && changed) trace.Write("debug_start", evidence::Object{}.Add("hz",hz).Add("budget_bytes",budget)
+        .Add("bookmark", CurrentKey("debug bookmark")));
 }
 
 static void ClearPointSelection() {
@@ -5228,12 +5580,9 @@ static void SetHistoryLimit(double value) {
     g_editor.TrimHistory(cap);
 }
 
-static void ProjectKey(uintptr_t site) {
+static void ProjectKey(uintptr_t site, bool confirmingBake = false) {
     using Choice = mapview::SourceChoice;
     auto choice = g_sourceClick;
-    // Only carry a preview across its own successful, explicit switch.
-    std::optional<mapview::MapEvent> bake;
-    if (g_independent) bake = std::exchange(g_map.gameBake,std::nullopt);
     g_sourceClick = Choice::None;
     const bool key = ShortcutPressed("independent design");
     if (key && choice == Choice::None) choice = g_independent ? Choice::Configured : Choice::Points;
@@ -5270,6 +5619,11 @@ static void ProjectKey(uintptr_t site) {
     }
     if (!g_independent && !LoadProject()) return;
 
+    // Switching views manually discards the preview. Only its confirmation
+    // can carry it to Game stakes.
+    std::optional<mapview::MapEvent> bake;
+    if (confirmingBake && g_independent && solo && !usePoints)
+        bake = std::exchange(g_map.gameBake, std::nullopt);
     CheckSeat(site);
     StopContour();
     g_trial.reset();
@@ -5280,14 +5634,15 @@ static void ProjectKey(uintptr_t site) {
     g_independent = usePoints;
     g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volSig = 0; g_volOrigWait = false;
     g_design = g_independent ? independent::Design(g_editor.project) : stake::Design{};
-    g_live = false; g_liveSig = 0; g_areas = 0;
+    g_live = false; g_liveSig = 0;
+    g_stickSearchNext = 0;
     g_stake = kNoStake; g_pickArea = -1; g_nextSettings = 0;
     g_designPath.clear(); g_designTime = {}; g_postGround.clear();
     const bool placed = g_map.placed, follow = g_map.follow;
     g_projSig = 0; g_map.Reset(); g_typing = false;
     g_rampGate = {};
     if (g_mapOpen) { g_map.placed = placed; g_map.follow = follow; }
-    if (solo && !usePoints && g_fromSticks && g_mapOpen && bake) g_map.gameBake = std::move(bake);
+    if (solo && !usePoints && g_fromSticks && g_mapOpen && bake) g_map.PreviewBake(std::move(*bake));
     g_map.importOpen = false;
     g_map.addColour = mapview::kAddSel;
     g_map.placeStick = false;
@@ -5347,8 +5702,9 @@ static void TrialKey(uintptr_t site) {
         KeyOr("follow curves", "tracking button").c_str(), KeyOr("zero stake road", "unbound").c_str());
 }
 
+static void ConfirmNativeBake(uint32_t element, int colour);
 // Runs at the start of every frame: the loader reads the ground in that hook too (kit_cmd's `ground`), never in a tick.
-static void Update(uintptr_t site) {
+static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = nullptr) {
     if (!site) return;
     SayPending();
     static ULONGLONG s_siteCheckUntil = 0, s_nextSiteCheck = 0;
@@ -5375,7 +5731,8 @@ static void Update(uintptr_t site) {
     EgLoadPoll();
     if (g_egSaved.exchange(false)) EgDate();
     ULONGLONG now = GetTickCount64();
-    ProjectKey(site);
+    const int confirmedBakeColour = std::exchange(g_confirmProjectBake, -1);
+    ProjectKey(site, confirmedBakeColour >= 0);
     TrialKey(site);
     if (now >= g_nextSettings) {
         g_nextSettings = now + 1000;
@@ -5491,6 +5848,7 @@ static void Update(uintptr_t site) {
             evidence::Event("map", evidence::Object{}.Add("open", mapOpen).Add("edit", g_map.edit));
         }
         if (lastSite != g_atSite || lastSave != g_atSave) {
+            recorder::debug.ResetContext();
             lastSite = g_atSite; lastSave = g_atSave;
             evidence::Event("save", evidence::Object{}.Add("site", lastSite).Add("save", lastSave));
         }
@@ -5499,7 +5857,7 @@ static void Update(uintptr_t site) {
         bool was = g_live;
         const auto picked = independent::At(g_design, g_stake);
         const auto before = g_liveSig;
-        g_live = LiveSticks(&g_design, &g_liveSig);
+        g_live = LiveSticks(&g_design, &g_liveSig, sync);
         // A native pull or re-link can put an unrelated stake at the old index.
         if (was && g_live && before != g_liveSig && picked.Ok() && g_pickArea < 0)
             g_stake = independent::Index(g_design, picked);
@@ -5507,8 +5865,18 @@ static void Update(uintptr_t site) {
         if (!g_live && was) { g_typing = false; g_designPath.clear(); g_liveSig = 0; g_nextSettings = 0; }   // back to the save file
         if (g_stake >= g_design.Stakes()) g_stake = kNoStake;   // stale: none (none stays none)
         if (g_live && g_pruneAt && GetTickCount64() >= g_pruneAt) { g_pruneAt = 0; PruneBends(bendkeys::kFuture, "save loaded"); }
-    } else if (g_live) { g_live = false; g_liveSig = 0; }
-    if (g_live && !g_pruneAt) {
+    } else {
+        if (g_live) { g_live = false; g_liveSig = 0; }
+        if (g_independent && g_map.gameBake && g_mapOpen && g_fromSticks) {
+            Area native[8]{};
+            ReadLiveAreas(native, reinterpret_cast<uintptr_t>(_AddressOfReturnAddress()) + 8);
+        }
+    }
+    if (confirmedBakeColour >= 0 && !g_independent && g_live && g_map.gameBake && !g_map.gameBake->nativeBake) {
+        ConfirmNativeBake(g_map.gameBake->elementId, confirmedBakeColour);
+    }
+    if (!g_live) coop::Stop();
+    if (g_live && !g_pruneAt && !coop::viewing) {
         static uint64_t stretchSig = 0; static size_t stretchCount = 0;
         uint64_t sig = g_liveSig;
         if (g_stretchesDirty || sig != stretchSig || stretchCount != g_stretches.size()) { g_stretchesDirty = false; stretchSig = sig; stretchCount = g_stretches.size(); if (stretches::MarkEdited(g_stretches, g_design) && !Guest()) SaveStretches(); }
@@ -5599,6 +5967,9 @@ static void Update(uintptr_t site) {
     // stakeout: pick a stake, then distance / bearing to it and the design under you
     const auto previousGeometry = g_geomRev;
     RefreshGeometry();
+    const char* bakeWarning = RoadBakeWarning();
+    if (sync) sync->Ready();
+    RefreshSyncQuantities();
     if (g_pass.Current() && !g_pass.scan.done && !g_pass.scan.failed) {
         auto& scan = g_pass.scan;
         scan.Advance(*g_pass.source, [site](float x,float z,float* y) { return DtGround(site,x,z,y); });
@@ -5614,17 +5985,30 @@ static void Update(uintptr_t site) {
     CheckSeat(site);
     if (auto s = contour::active.load(); s && s->stopped != contour::Stop::None) {
         const auto reason = s->stopped.load();
-        ml->Log(MOD,"S&D controls stopped: reason=%s updates=%llu tipMisses=%u recovered=%u driver=%s",
-                reason == contour::Stop::Pause ? "pause" :
+        const char* stop =
+                reason == contour::Stop::Pause ? "pause" : reason == contour::Stop::Target ? "target" :
                 reason == contour::Stop::Native ? "native" : reason == contour::Stop::Manual ? "manual" :
-                reason == contour::Stop::Timeout ? "timeout" : reason == contour::Stop::Coverage ? "tip" :
-                reason == contour::Stop::Centre ? "centre" : reason == contour::Stop::Pose ? "pose" : "seat",
+                reason == contour::Stop::Timeout ? "timeout" : reason == contour::Stop::GraceExpired ? "coverage expired" :
+                reason == contour::Stop::Coverage ? "tip" :
+                reason == contour::Stop::Centre ? "centre" : reason == contour::Stop::Pose ? "pose" : "seat";
+        if (recorder::debug.Enabled()) {
+            evidence::Object report;
+            report.Add("reason",stop).Add("driver",contour::DriverName(s->driver)).Add("updates",s->updates.load());
+            if (s->driver == contour::Driver::Dozer)
+                report.Add("lift_input",s->inputLift.load()).Add("tilt_input",s->inputTilt.load());
+            if (s->driver == contour::Driver::Excavator) report.Add("boom_input",s->inputLift.load());
+            recorder::debug.Write("debug_tracking_stop",report);
+            if (reason == contour::Stop::Timeout || reason == contour::Stop::GraceExpired ||
+                reason == contour::Stop::Coverage || reason == contour::Stop::Centre || reason == contour::Stop::Pose)
+                recorder::debug.Mark(GetTickCount64(), "debug_alert", stop);
+        }
+        ml->Log(MOD,"S&D controls stopped: reason=%s updates=%llu tipMisses=%u recovered=%u driver=%s", stop,
                 (unsigned long long)s->updates.load(),s->tipMisses.load(),s->recovered.load(),
                 contour::DriverName(s->driver));
         if (reason==contour::Stop::Manual && s->driver==contour::Driver::Dozer)
             ml->Log(MOD,"S&D manual override: lift=%.4f tilt=%.4f float=%d",
                     s->inputLift.load(),s->inputTilt.load(),s->floatState.load());
-        if ((reason==contour::Stop::Coverage || reason==contour::Stop::Centre) && s->run && g_machine) {
+        if ((reason==contour::Stop::Coverage || reason==contour::Stop::Centre || reason==contour::Stop::GraceExpired) && s->run && g_machine) {
             trial::Edge edge{};
             if (trial::Pose(g_machine,&edge))
                 ml->Log(MOD,"S&D stopped at: %s",trial::Explain(*s->run,edge).c_str());
@@ -5632,9 +6016,11 @@ static void Update(uintptr_t site) {
         StopContour();
         Say(reason == contour::Stop::Native ? "S&D off. Game Hold Grade has control." :
             reason == contour::Stop::Pause ? "S&D off. Tracking released on pause." :
+            reason == contour::Stop::Target ? "S&D off. Tracking target changed." :
             reason == contour::Stop::Manual ? "S&D off. Manual blade control." :
             reason == contour::Stop::Timeout ? "S&D off. No machine updates." :
-            reason == contour::Stop::Coverage ? "S&D off. Blade tip outside the design." :
+            reason == contour::Stop::GraceExpired ? "S&D off. Coverage did not return within five seconds." :
+            reason == contour::Stop::Coverage ? "S&D off. Blade needs one continuous road surface." :
             reason == contour::Stop::Centre ? "S&D off. Blade centre outside the design." :
             reason == contour::Stop::Pose ? "S&D off. Check tool position and attachment." : "S&D off. Seat or session changed.");
     }
@@ -5685,7 +6071,7 @@ static void Update(uintptr_t site) {
     // also with no sticks: undo puts back a Clear All or the last stick deleted
     EditKeys(have, p, 0, shift, editingBlocked);   // always drain presses, including while the game owns the tool
     if (ShortcutPressed("export design", false, shift) && !editingBlocked) ExportDesign();
-    if (ShortcutPressed("import design", false, shift) && !editingBlocked) ImportKey();
+    if (ShortcutPressed("import design", false, shift) && !editingBlocked && !MapInView()) ImportKey();
     if (g_independent) ns = g_design.Stakes();
     else { StepImport(); StepClearAll(); }
     if (ShortcutPressed("show map", false, shift) && !textInput) { g_mapOpen = !g_mapOpen; if (g_mapOpen) g_map.follow = true; }
@@ -5695,6 +6081,7 @@ static void Update(uintptr_t site) {
 
     struct ExLock { ExLock() { AcquireSRWLockExclusive(&g_lk); } ~ExLock() { ReleaseSRWLockExclusive(&g_lk); } } lock;   // released on any unwind (/EHa)
     g_hud.on = on; g_hud.have = have; g_hud.ground = ground;
+    snprintf(g_hud.bakeWarning, sizeof g_hud.bakeWarning, "%s", bakeWarning);
     if (have) { g_hud.x = p[0]; g_hud.y = p[1]; g_hud.z = p[2]; }
     g_hud.elev = elev; g_hud.headingOk = hok; g_hud.heading = hd; g_hud.headingTravel = travel;
     g_hud.radiusIdx = g_radiusIdx; g_hud.spacing = g_spacing;
@@ -5902,7 +6289,13 @@ static void FollowBox(ImDrawList* dl) {
     switch (g_followState) {
     case kFollowOn: {
         const auto s = contour::active.load();
-        if (s && s->excavator) {
+        const double remaining=s ? s->GraceSeconds() : 0;
+        if (remaining>0) {
+            snprintf(head,sizeof head,"COVERAGE WAIT  %.1f s",std::ceil(remaining*10)/10);
+            const auto& run=*s->run;
+            snprintf(sub,sizeof sub,"Return the blade to the same stretch of %s. Blade control is idle.",
+                g_independent && run.road.feature<g_design.f.size() ? g_design.f[run.road.feature].Code().c_str() : "the test road");
+        } else if (s && s->excavator) {
             snprintf(head, sizeof head, "BUCKET %s",s->Status());
             snprintf(sub, sizeof sub, "%s",s->bucket==contour::Bucket::Outside ? "Return both tips to the design" :
                 s->driver==contour::Driver::Excavator ? "Automatic braking near grade" :
@@ -6148,7 +6541,6 @@ static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, s
             const auto& q = ft.pts[i]; const float g = g_postGround[base + i]; const bool sel = base + i == selected;
             const double qy = q.y + yOff;
             const double gy = std::isfinite(g) ? double(g) : qy;
-            const double visY = std::max(qy, gy + 0.25);
             if (!g_independent) {
                 Line3(dl, v, q, gy, q, qy + 0.4, edge, (sel ? 6 : 4) * k);
                 Line3(dl, v, q, gy, q, qy + 0.4, col, (sel ? 3.5f : 2) * k);
@@ -6162,14 +6554,6 @@ static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, s
                     dl->AddCircleFilled(s, (sel ? 4.5f : 3) * k, col);
                 }
                 TagWorld(q.x, qy, q.z, s);
-            }
-            if (sel) {
-                // Keep the selection circle above ground so depth-testing never hides it when the stake's mark/base is underground.
-                ImVec2 sc;
-                if (v.Point(q.x, visY, q.z, &sc, &d)) {
-                    dl->AddCircle(sc, 11 * k, IM_COL32(255, 255, 255, 230), 24, 2 * k);
-                    TagWorld(q.x, visY, q.z, sc);
-                }
             }
             if (!sel && !stickText) continue;
             const double topY = std::max(qy, gy) + 0.4;
@@ -6476,6 +6860,37 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
     PlaceWorldLabels(dl);
     dl->ChannelsMerge(); g_lblOn = false;
 }
+// Keep only the active target above the depth pass. Use the true design
+// elevation, even below ground, and leave hidden elements and the HUD alone.
+static void DrawSelectionTarget(const View& v, size_t selected, double yOff) {
+    size_t fi,pi;
+    if (!g_design.At(selected,&fi,&pi)) return;
+    const auto& ft=g_design.f[fi];
+    if (g_worldHide.Has(ft.area) || (!g_pass.finished && g_pass.Includes(fi))) return;
+    const auto& q=ft.pts[pi];
+    ImVec2 p;
+    if (!v.Point(q.x,q.y+yOff,q.z,&p)) return;
+    using namespace paper;
+    auto* dl=ImGui::GetBackgroundDrawList();
+    const float k=S();
+    const ImU32 bright=IM_COL32(255,244,114,255);
+    for (int pass=0;pass<2;++pass) {
+        const auto colour=pass ? bright : IM_COL32(12,16,19,240);
+        const float w=(pass ? 2.f : 4.5f)*k;
+        dl->AddCircle(p,8*k,colour,24,w);
+        for (float sign : {-1.f,1.f}) {
+            dl->AddLine({p.x+sign*5*k,p.y},{p.x+sign*17*k,p.y},colour,w);
+            dl->AddLine({p.x,p.y+sign*5*k},{p.x,p.y+sign*17*k},colour,w);
+        }
+    }
+    Font f(fMonoBold,kSmall);
+    char tag; mapview::FeatureCol(ft,&tag);
+    const auto label=(ft.elementId ? ft.Code()+"." : std::string(1,tag))+std::to_string(q.n ? q.n : int(pi+1));
+    const auto ts=ImGui::CalcTextSize(label.c_str());
+    const float x=p.x+24*k+ts.x<v.w ? p.x+22*k : p.x-22*k-ts.x;
+    DrawLabelBox(dl,ImGui::GetFont(),ImGui::GetFontSize(),{x,p.y-ts.y*.5f},bright,label.c_str(),ts);
+}
+
 static void DrawWorld(uintptr_t site, size_t selected) {
     const size_t ns = g_design.Stakes();
     if (!ns) { worlddepth::Publish(); return; }
@@ -6495,12 +6910,13 @@ static void DrawWorld(uintptr_t site, size_t selected) {
         g_worldDepthBuild = &builder;
         DrawWorldScene(&builder.list, v, site, selected, yOff);
         g_worldDepthBuild = nullptr;
-        if (builder.Finish()) return;
+        if (builder.Finish()) { DrawSelectionTarget(v,selected,yOff); return; }
         worlddepth::Publish();
     } else {
         worlddepth::Publish();
     }
     DrawWorldScene(ImGui::GetBackgroundDrawList(), v, site, selected, yOff);
+    DrawSelectionTarget(v,selected,yOff);
 }
 
 // every key of the mod, as the player's settings have them now
@@ -6567,7 +6983,7 @@ static void KeysCard(float x, float y) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
         dl->PushClipRectFullScreen(); Paper(dl, wp, ImVec2(wp.x + ws.x, wp.y + ws.y)); dl->PopClipRect();
-        { Font f(fBlack, kSection); ImGui::TextUnformatted(g_independent ? "KEYS - S&D POINTS" : "KEYS"); }
+        { Font f(fBlack, kSection); ImGui::TextUnformatted(g_independent ? "KEYS - S&D POINTS" SD_BETA_LABEL : "KEYS" SD_BETA_LABEL); }
         mapview::MapInput keyInput; keyInput.independent = g_independent;
         keyInput.keyMouse = RadialPreset();
         ImGui::Columns(3, "##keys_cols", false);                  // short enough to fit without capturing input
@@ -6602,7 +7018,7 @@ static void KeysCard(float x, float y) {
         ImGui::Columns(1);
         Rule();
         if (g_independent) SlipNote("S&D points selected. Game stake tools are hidden.");
-        SlipNote("Map clicks select or place. Right-click cancels or opens a menu. Middle-drag pans, and middle-click finishes drawing. Switch sources on the map or slip. Hold a select key for the radial menu. Numpad shortcuts need Num Lock. Change shortcuts in Map > Keys F1 > Change keys.");
+        SlipNote("Map clicks select or place. Right-click cancels a tool, opens a menu or clears selection on empty ground. Middle-drag pans, and middle-click finishes drawing. Switch sources on the map or slip. Hold a select key for the radial menu. Numpad shortcuts need Num Lock. Change shortcuts in Map > Keys F1 > Change keys.");
     }
     ImGui::End();
     ImGui::PopStyleVar(tight ? 2 : 1);
@@ -6611,7 +7027,11 @@ static void KeysCard(float x, float y) {
 // ------------------------------------------------------------------ the map window (mapview.h): plan view, contours,
 // design, curves, sticks; a click selects a stake. The mouse is freed while it is open.
 static bool g_fpOpen = false;
-static void MapMouse() { const bool want = g_mapOpen || mpown::PanelOpen() || g_fpOpen || vehicle_wizard::ui.Editing(); if (want != g_mapFree) { g_mapFree = want; ml->FreeMouse(MOD, want ? 1 : 0); } }
+static void MapMouse() {
+    const bool inspecting = inspector::panel.machine && !inspector::panel.compact;
+    const bool want = g_mapOpen || g_machinePicker || inspecting || mpown::PanelOpen() || g_fpOpen || vehicle_wizard::ui.Editing();
+    if (want != g_mapFree) { g_mapFree = want; ml->FreeMouse(MOD, want ? 1 : 0); }
+}
 // the sticks a batch event names, as they are now: found by (colour, id), never by index; locked colours left out
 static std::vector<selection::Found> BatchSticks(const std::vector<selection::StickRef>& refs, unsigned locked, int* lockedOut = nullptr) {
     std::vector<selection::Found> f = selection::Resolve(g_design, refs), out;
@@ -6997,7 +7417,8 @@ static PlantManyResult PlantMany(const mapview::MapEvent& e) {
 static bool PrepareGamePad(const stake::Feature& pad, mapview::MapEvent& copy) {
     std::vector<bake::Pt> points;
     std::string why;
-    if (!stake_convert::NativePadPoints(pad, MinGap(), points, why)) { Say("%s", why.c_str()); return false; }
+    if (!stake_convert::NativePadPoints(pad, MinGap(), points, why, &copy.warning)) { Say("%s", why.c_str()); return false; }
+    copy.coverage=bake::PadTin(points).tri;
     for (const auto& p : points) copy.pts.push_back({p.x, p.z, p.y});
     return true;
 }
@@ -7007,7 +7428,7 @@ static void PlantGameCopy(mapview::MapEvent copy, int expectedColour) {
     const int colour = FreeColour();
     if (colour < 0 || colour != expectedColour) { Say("Empty colours changed. Check the pad destination again."); return; }
     copy.area = colour;
-    copy.name = "Copy " + copy.name + " to " + stake::kStickCol[colour] + " pad";
+    copy.name = "Copy " + copy.name + " to " + stake::kStickCol[colour] + (copy.road ? " road" : " pad");
     PlantMany(copy);
 }
 
@@ -7098,6 +7519,7 @@ static void CopyStakesToProject(const std::vector<selection::StickRef>& colours)
     independent::Ref selected{};
     const size_t before = g_editor.project.features.size();
     if (!g_editor.Apply(view, e, selected, opt, g_undo.Cap(), StoreProject, error)) { Say("Copy to S&D: %s", error.c_str()); return; }
+    DebugAction("debug_project_commit",e);
     // A reused display slot starts visible in S&D points.
     for (size_t i = before; i < g_editor.project.features.size(); ++i) g_projectHide.Set(g_editor.project.features[i].area, false);
     ml->Log(MOD, "convert: copied %zu game stakes (colour mask 0x%02x) into %zu S&D elements", share.sticks.size(), mask,
@@ -7151,32 +7573,107 @@ static void PlantProjectElements(const std::vector<selection::StickRef>& refs, c
             plan.notes.size() > 1 ? " More notes are in the log." : "");
 }
 
-// Build the temporary strip from the selected surface before leaving S&D.
-// No project edit, intermediate element, or native write is needed for the preview.
-static void PreviewGameBake(uint32_t id) {
-    if (!g_independent || !g_projectLoaded || !g_fromSticks || !SoloSession() || !id || !g_mapOpen) return;
-    size_t fi, pi;
-    if (!g_design.At(g_stake,&fi,&pi) || fi >= g_editor.project.features.size()) return;
-    const auto& feature = g_editor.project.features[fi];
-    if (feature.elementId != id || g_design.f[fi].elementId != id) return;
+// Whole-element bake retains the fitted strip/pad copy. The selected-point
+// command copies authored points in native order, with its own validation.
+static bool PrepareSelectedBake(const mapview::MapEvent& request, mapview::MapEvent& copy, std::string& why) {
+    stake::Feature selected;
+    if (!stake_convert::SelectedPoints(g_editor.project,request.elementId,request.refs,MinGap(),selected,why)) return false;
+    copy.warning=std::exchange(why,{});
+    copy.road=!selected.pad;
+    if (selected.pad) {
+        std::string warning;
+        std::vector<bake::Pt> points;
+        if (!stake_convert::NativePadPoints(selected,MinGap(),points,why,&warning)) return false;
+        if (!warning.empty()) copy.warning+=" " + warning;
+        copy.coverage=bake::PadTin(points).tri;
+        for (const auto& p : points) copy.pts.push_back({p.x,p.z,p.y});
+    } else for (const auto& p : selected.pts) copy.pts.push_back({p.x,p.z,p.y});
+    copy.refs=request.refs;
+    return true;
+}
+
+static bool PrepareRoadPad(const stake::Feature& feature, size_t fi, const mapview::MapEvent& request,
+                           mapview::MapEvent& copy) {
+    if (!g_curves || feature.pad || feature.pts.size()<2) {
+        Say("Enable Road curves and select an open road."); return false;
+    }
+    const auto settings=ProjectSettings();
+    auto alignment=independent::RoadAlignment(feature,fi,settings);
+    auto surface=independent::RoadSurface(alignment,settings,g_editor.project.widths);
+    copy.elementId=feature.elementId; copy.name=feature.Code();
+    copy.roadSection=request.roadSection; copy.refs=request.refs;
+    if (!ClipBakeRoad(feature,alignment,surface,copy)) return false;
     stake::Feature strip;
-    if (!feature.pad) {
-        if (g_joinErrors.count(fi) || (fi < g_proj.pads.size() && g_proj.pads[fi]) ||
-            (fi < g_proj.forks.size() && g_proj.forks[fi])) {
+    std::string why;
+    if (!road_strip::Build(surface,settings.width,&strip,&why,&g_map.bakeFault)) {
+        g_map.bakeError=copy.name+"  "+why;
+        Say("Bake: %s",why.c_str()); return false;
+    }
+    return PrepareGamePad(strip,copy);
+}
+
+static bool PrepareProjectBake(const mapview::MapEvent& e, mapview::MapEvent& copy) {
+    const auto& features=g_editor.project.features;
+    const auto it=std::find_if(features.begin(),features.end(),[&](const auto& f){ return f.elementId==e.elementId; });
+    if (it==features.end() || g_editor.project.locks.contains(e.elementId)) { Say("Choose an unlocked S&D element."); return false; }
+    const auto& feature=*it;
+    const auto fi=size_t(it-features.begin());
+    copy.elementId=e.elementId;
+    copy.name=feature.Code();
+    if (e.kind==mapview::MapEvent::PreviewSelectedBake) {
+        std::string why;
+        if (!PrepareSelectedBake(e,copy,why)) { Say("Bake selected points: %s",why.c_str()); return false; }
+        copy.name+=" selected points";
+    } else if (feature.pad) {
+        if (!PrepareGamePad(feature,copy)) return false;
+    } else {
+        if (g_joinErrors.count(fi) || (fi<g_proj.pads.size() && g_proj.pads[fi]) ||
+            (fi<g_proj.forks.size() && g_proj.forks[fi])) {
             Say("Detach the pad or fork before baking this road. The game cannot copy a linked transition.");
+            return false;
+        }
+        if (!PrepareRoadPad(feature,fi,e,copy)) return false;
+    }
+    // Preserve the original action for confirmation after further edits.
+    copy.kind = e.kind;
+    return true;
+}
+
+static void PreviewGameBake(const mapview::MapEvent& e) {
+    if (!g_independent || !g_projectLoaded || !g_fromSticks || !SoloSession() || !e.elementId || !g_mapOpen) return;
+    g_map.ClearBakeFault();
+    g_map.gameBake.reset();
+    g_map.fitBake = false;
+    mapview::MapEvent copy{mapview::MapEvent::PlantMany};
+    if (PrepareProjectBake(e, copy)) g_map.PreviewBake(std::move(copy));
+}
+
+static void ConfirmNativeBake(uint32_t element, int colour) {
+    if (!g_mapOpen || g_independent || !g_map.gameBake || g_map.gameBake->elementId != element) return;
+    auto copy = std::exchange(g_map.gameBake, std::nullopt);
+    g_map.fitBake = false;
+    if (copy->nativeBake) {
+        if (colour >= 0 && colour < 8 && g_fromSticks) BakeRoad(copy->stake, &*copy, colour);
+        return;
+    }
+    if (copy->roadSection) {
+        const auto& features = g_editor.project.features;
+        const auto it = std::find_if(features.begin(), features.end(), [&](const auto& f) { return f.elementId == element; });
+        mapview::MapEvent checked;
+        if (!SoloSession() || !g_projectLoaded || it == features.end() || g_editor.project.locks.contains(element) ||
+            !PrepareRoadPad(*it, size_t(it - features.begin()), *copy, checked) || !SameBake(*copy, checked)) {
+            Say("Road section changed. Preview again in Pads.");
             return;
         }
-        const auto* road = ProjectRoad();
-        if (!g_curves || !road) { Say("Enable Road curves and select a fitted road."); return; }
+    } else if (!copy->refs.empty()) {
+        mapview::MapEvent checked;
         std::string why;
-        if (!road_strip::Build(*road,g_roadWidth,&strip,&why)) { Say("Bake: %s",why.c_str()); return; }
+        if (!PrepareSelectedBake(*copy, checked, why) || !SameBake(*copy, checked)) {
+            Say("Selection changed. Preview the current selection in Pads.");
+            return;
+        }
     }
-    mapview::MapEvent copy{mapview::MapEvent::PlantMany};
-    copy.elementId = id;
-    copy.name = feature.Code();
-    if (!PrepareGamePad(feature.pad ? feature : strip,copy)) return;
-    g_map.gameBake = std::move(copy);
-    g_sourceClick = mapview::SourceChoice::Configured;
+    PlantGameCopy(std::move(*copy), colour);
 }
 
 // delete a batch: one undo step puts them all back
@@ -7309,9 +7806,23 @@ static void MoveExcavatorKeys(const std::string& root) {
 
 static void ApplySetting(const std::string& name, const std::string& value) {
     if (name.size() > 64 || value.size() > 64) { Say("Setting refused: name or value too long"); return; }
+    if (name == "radial mouse") {
+        for (const auto& choice : mapview::kRadialChoices) if (value == choice.value) {
+            if (ml->SetSetting && ml->SetSetting(MOD, "radial mouse", choice.value) == 1)
+                Say("Radial mouse preset: %s", choice.value);
+            else Say("Could not save the radial mouse preset. Check that survey_design.ini is writable.");
+            return;
+        }
+        Say("Unknown radial mouse preset");
+        return;
+    }
     const auto result = settings_spec::ValidateSetting(name, value, SettingsSnapshot());
     if (!result.ok) { Say("Setting refused: %s", result.message.c_str()); return; }
     const auto* spec = settings_spec::FindSpec(name);
+    if (coop::viewing && settings_spec::HostDesignGroup(spec->group)) {
+        Say("Close snapshot to change your local road, slope or pad settings.");
+        return;
+    }
     const bool saved = ml->SetSetting && ml->SetSetting(MOD, spec->name, result.normalizedValue.c_str()) == 1;
     if (!saved) { Say("Setting refused by game: %s", spec->name); return; }
     g_nextSettings = 0;
@@ -7328,6 +7839,17 @@ static void ApplySetting(const std::string& name, const std::string& value) {
 }
 // the map's EDIT mode: drag a stick to move it, right-click to add one (selected stick's colour), DELETE to pull one
 static void MapEdit(const mapview::MapEvent& e, bool have = false, const double* pos = nullptr) {
+    // Guard both point sources here, including requests from open panels after a mode change.
+    // A native road bake only previews in this path. Planting has its own confirmation.
+    if (MapInView() && !mapview::AllowedInView(e.kind) &&
+        !(e.kind == mapview::MapEvent::BakeBank && !g_independent && e.nativeBake)) return;
+    if (e.kind == mapview::MapEvent::DesignSync) {
+        if (e.name == "stop") coop::Stop();
+        else if (e.name == "folder") OpenFolder(ShareDir());
+        else coop::Start(e.name);
+        return;
+    }
+    DebugAction("debug_request", e);
     if (e.kind == mapview::MapEvent::BindController) {
         auto& edit = g_map.keyEditor;
         edit.error = SaveController(e.name,e.value);
@@ -7362,7 +7884,24 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         // Only view and selection actions are shared. New edit tools fail closed.
         switch (e.kind) {
         case E::Export: case E::ImportScan: case E::ImportFolder: case E::Import: break;
-        case E::PreviewGameBake: PreviewGameBake(e.elementId); return;
+        case E::PreviewGameBake: case E::PreviewSelectedBake: PreviewGameBake(e); return;
+        case E::ConfirmGameBake:
+            if (g_mapOpen && g_projectLoaded && g_fromSticks && SoloSession() && g_map.gameBake &&
+                g_map.gameBake->elementId == e.elementId && !g_map.gameBake->nativeBake) {
+                if (e.area < 0 || e.area != ProjectBakeDestination()) {
+                    Say("Empty colours changed. Check the pad destination again.");
+                    return;
+                }
+                E checked{E::PlantMany};
+                if (!PrepareProjectBake(*g_map.gameBake, checked) || !SameBake(*g_map.gameBake, checked)) {
+                    g_map.gameBake.reset();
+                    Say("Bake changed. Preview the current design in Pads.");
+                    return;
+                }
+                g_confirmProjectBake = e.area;
+                g_sourceClick = mapview::SourceChoice::Configured;
+            }
+            return;
         case E::RampApply: EditKeys(have,pos,7); return;
         case E::SnapToCurve: case E::SnapToEdge: case E::SnapToRoad: case E::SnapToCentre: case E::LoopRoad:
         case E::PlaceCurveSticks: case E::LoopStickLater:
@@ -7374,7 +7913,11 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         default: penCompletion.retry = !ProjectEdit(e); return;
         }
     }
-    if (e.kind == mapview::MapEvent::Select) { g_stake = e.stake; return; }
+    if (e.kind == mapview::MapEvent::Select) {
+        g_stake = e.stake;
+        if (g_stake == kNoStake) g_pickArea = -1;
+        return;
+    }
     // #36: Right-hand panel & dedicated bottom toolbar actions
     if (e.kind == mapview::MapEvent::SelectPrev || e.kind == mapview::MapEvent::SelectNext) {
         const size_t ns = g_design.Stakes();
@@ -7416,7 +7959,12 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
     if (e.kind == mapview::MapEvent::SnapToRoad) { EditKeys(have, pos, 28); return; }
     if (e.kind == mapview::MapEvent::SnapToCentre) { EditKeys(have, pos, 29); return; }
     if (e.kind == mapview::MapEvent::PlaceCurveSticks) { EditKeys(have, pos, 23); return; }
-    if (e.kind == mapview::MapEvent::BakeBank) { EditKeys(have, pos, 24); return; }
+    if (e.kind == mapview::MapEvent::BakeBank) {
+        if (e.nativeBake) {
+            if (g_mapOpen && !g_map.gameBake && g_fromSticks) BakeRoad(e.stake,&e);
+        } else EditKeys(have,pos,24);
+        return;
+    }
     if (e.kind == mapview::MapEvent::LoopRoad) { EditKeys(have, pos, 25); return; }
     if (e.kind == mapview::MapEvent::LoopStickLater) { EditKeys(have, pos, 26); return; }
     if (e.kind == mapview::MapEvent::ToggleFollowCurves) { ToggleFollow(); return; }
@@ -7663,10 +8211,7 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
     case mapview::MapEvent::DeleteMany: DeleteMany(e.refs); return;
     case mapview::MapEvent::RampApply: ApplyRamp(); return;
     case mapview::MapEvent::ConfirmGameBake:
-        if (g_map.gameBake && g_map.gameBake->elementId == e.elementId && g_mapOpen) {
-            auto copy = std::exchange(g_map.gameBake,std::nullopt);
-            PlantGameCopy(std::move(*copy),e.area);
-        }
+        ConfirmNativeBake(e.elementId, e.area);
         return;
     case mapview::MapEvent::PlantProjectPad: PlantProjectPad(e.elementId, e.area); return;
     case mapview::MapEvent::CopyStakesToProject: CopyStakesToProject(e.refs); return;
@@ -7877,6 +8422,7 @@ static void DrawPassControls() {
     }
 }
 
+static mapview::ToolObservation g_debugTools;
 static void MapFrame(uintptr_t site, const Hud& h) {
     if (g_mapOpen) {
         double p[3] = {}; const bool have = ml->PlayerPos(site, p) != 0;
@@ -7891,6 +8437,11 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             in.projectWarning = DraftStatus(site, draft, true);
         in.originalVolumes = &g_vol.Result(); in.currentVolumes = &g_volCurrent.Result();
         in.volumesReady = g_volOn && g_vol.Done() && g_volCurrent.Done();
+        in.volumesStale = in.volumesReady && DesignSig() != g_volSig;
+        in.volumesRunning = g_volOn && (g_volOrigWait || g_vol.Running() || g_volCurrent.Running());
+        in.survey.originalCoverage = mapview::ReadVolumeCoverage(g_vol);
+        in.survey.currentCoverage = mapview::ReadVolumeCoverage(g_volCurrent);
+        in.survey.slopeReach = g_volParams.maxReach;
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
@@ -7913,6 +8464,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             sv.followState = g_followState == kFollowOn ? 1 : g_followState == kFollowNoLive ? 2 : g_followState == kFollowNoBuild ? 3 : g_followState == kFollowNoCurve ? 4 : 0;
             sv.followHolding = g_followState == kFollowOn && contour::Following(GetTickCount64());
             if (auto s = contour::active.load()) {
+                sv.followWait=s->GraceSeconds();
                 if (s->excavator) sv.followMode = s->Status();
                 else if (s->mode == contour::Mode::Guidance) sv.followMode = "GUIDANCE ONLY";
                 else if (s->mode == contour::Mode::Elevation) sv.followMode = "LIFT ONLY";
@@ -7942,12 +8494,10 @@ static void MapFrame(uintptr_t site, const Hud& h) {
                 sv.remCut = c.cut; sv.remFill = c.fill; sv.completePct = c.Completion();
             }
             sv.volFeatOn = h.volFeatOn; sv.volFeat = h.volFeat; sv.fcut = h.fcut; sv.ffill = h.ffill;
-            sv.originalCoverage = mapview::ReadVolumeCoverage(g_vol);
-            sv.currentCoverage = mapview::ReadVolumeCoverage(g_volCurrent);
-            sv.slopeReach = g_volParams.maxReach;
         }
-        if (!in.canSwitchSource || !g_fromSticks || !g_projectLoaded) g_map.gameBake.reset();
-        if (g_map.gameBake && !g_independent) in.padDestination = g_live ? FreeColour() : -2;
+        if (g_map.gameBake && (!g_fromSticks || (g_map.gameBake->nativeBake ?
+                (g_independent || Guest()) : (!in.canSwitchSource || !g_projectLoaded)))) g_map.gameBake.reset();
+        if (g_map.gameBake) in.padDestination = g_independent ? ProjectBakeDestination() : g_live ? FreeColour() : -2;
         if (g_map.importOpen && !g_independent && g_fromSticks && g_live && SoloSession()) {
             in.canConvert = true;
             // Offer S&D elements without a visit to S&D points first. Try once each time the panel opens.
@@ -7963,6 +8513,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         if (!g_map.importOpen) g_convertLoadTried = false;
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
         if (h.msg[0] && GetTickCount64() < h.msgUntil) in.notice = h.msg;
+        else if (h.bakeWarning[0]) in.notice = h.bakeWarning;
         in.now = (long long)std::time(nullptr);
         in.keyName = CurrentKey;
         in.bindingValue = SettingStr;
@@ -7990,6 +8541,9 @@ static void MapFrame(uintptr_t site, const Hud& h) {
                 snprintf(typingTarget, sizeof typingTarget, "%s", h.stakeSel ? h.stakeName : "");
             in.typingTarget = typingTarget;
         }
+        if (g_independent) in.continuation=[](uint32_t id,uint32_t first,uint32_t next,double x,double z) {
+            return independent::ContinueAt(g_editor.project,id,first,next,x,z,ProjectSettings(),g_curves);
+        };
         in.exact = ProposedHeight;                         // curved roads banked, else the game's own surface
         in.surface = &g_proj.d; in.surfaceSig = g_projSig;
         in.cutSlope = g_cutSlope; in.fillSlope = g_fillSlope; in.slopeReach = g_slopeReach;
@@ -8049,7 +8603,9 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             }
             return false;
         };
-        if (!g_egOn && g_eg.Result().Valid() && !g_eg.Result().Empty())
+        if (const auto* shared = coop::SharedGround())
+            in.original = [shared](float x, float z, float* y) { return shared->Height(x,z,y); };
+        else if (!g_egOn && g_eg.Result().Valid() && !g_eg.Result().Empty())
             in.original = [](float x, float z, float* y) { return g_eg.Result().Height(x, z, y); };
         in.roadSnap = RoadSnapPreview;
         in.ground = [site, rect, m](float x, float z, float* y) {
@@ -8060,7 +8616,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             size_t fi=0, pi=0;
             if (g_design.At(g_stake, &fi, &pi) && !g_design.f[fi].pad && g_design.f[fi].area >= 0) {
                 static profile::Road cached; static uint64_t sig=0, gen=0, cachedSite=0; static size_t feature=size_t(-1); static int area=-1; static bool valid=false; static unsigned egRev=0; static bool egOn=false; static const float* egData=nullptr;
-                uint64_t nowSig=DesignSig();
+                uint64_t nowSig=DesignSig() ^ coop::QuantityKey();
                 for (const auto& q : g_design.f[fi].pts) { nowSig ^= q.id; nowSig *= 1099511628211ull; }
                 if (!valid || sig!=nowSig || gen!=g_map.groundGen || feature!=fi || area!=g_design.f[fi].area || cachedSite!=uint64_t(site) || egRev!=g_egRev || egOn!=g_egOn || egData!=g_eg.Result().y.data()) {
                     const bank::Surface* surf=nullptr;                       // curves on: chainage along the arcs, as volumes / the overlay
@@ -8083,9 +8639,21 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.hudOn = h.on;
         in.volumesOn = g_volOn;
         in.areaSurveyOn = g_egOn;
-        in.isMultiplayer = mpown::Legend(0) != nullptr || Guest();
+        in.isMultiplayer = ml->version >= 5 && ml->Session && !in.canSwitchSource;
+        if (in.isMultiplayer && !in.independent) {
+            in.syncPlayer = coop::Player();
+            in.syncBusy = coop::state.requested || bool(coop::state.pending);
+            in.syncSurvey = coop::LocalSurvey();
+            in.syncExported = coop::state.player==0 && !coop::state.path.empty();
+            in.syncStatus = coop::Status();
+            in.syncChecks = coop::Panel();
+            in.followingHost = coop::viewing;
+            in.syncQuantities = coop::QuantityStatus();
+        }
         if (!g_mapWinLoaded) LoadMapWindow();
+        if (recorder::debug.Enabled()) mapview::observing = &g_debugTools;
         mapview::Draw(g_map, in, &g_mapOpen);
+        mapview::observing = nullptr;
         SaveMapWindow();
         if (g_map.refreshVolumes) {
             const bool explicitClick = g_map.refreshExplicit;   // a tolerance change refreshes quietly; only the button speaks
@@ -8096,8 +8664,9 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             else if (explicitClick) Say("Volumes: not refreshed (still measuring the original, or the design changed meanwhile)");
         }
         for (const mapview::MapEvent& e : g_map.events) MapEdit(e, have, p);
+        CheckTrackingTarget();
     } else if (g_map.edit || g_map.moveAll) mapview::LeaveEdit(g_map);   // closed by the key or a new site: EDIT off too
-    if (!g_mapOpen) { g_map.gameBake.reset(); g_map.keyEditor = {}; }
+    if (!g_mapOpen) { g_map.ClearBakeFault(); g_map.gameBake.reset(); g_map.continueRoad.reset(); g_map.keyEditor = {}; }
     MapMouse();
 }
 
@@ -8154,7 +8723,7 @@ static void AddVolumeSnapshot(evidence::Object& snapshot, const Hud& h) {
 static void AddRadialSnapshot(evidence::Object& snapshot);
 // Measure the cutting edge even before arming and after a dropout. The
 // direction describes the edge in world space, not the tool's pitch joint.
-static void CaptureEdge(evidence::Object& tracking) {
+static void CaptureEdge(evidence::Object& tracking, bool activeOnly = false) {
     if (!g_machine || !SoloSession() || !contour::Supported() ||
         contour::Detect(g_machine)==contour::Driver::None) return;
     trial::Edge e{};
@@ -8166,7 +8735,7 @@ static void CaptureEdge(evidence::Object& tracking) {
     auto compare = [&](const trial::Run& run) {
         trial::Errors errors{};
         if (trial::Sample(run,e,0,&errors)) {
-            pose.Add("coverage","full").Add("centre_error_m",errors.centre)
+            pose.Add("coverage","full").Add("target_y", e.y-errors.centre).Add("centre_error_m",errors.centre)
                 .Add("plus_error_m",errors.plus).Add("minus_error_m",errors.minus)
                 .Add("target_delta_m",e.width*e.dy-(errors.plus-errors.minus));
         } else {
@@ -8177,7 +8746,7 @@ static void CaptureEdge(evidence::Object& tracking) {
         }
     };
     if (g_trial && g_trial->machine==g_machine) compare(*g_trial);
-    else if (g_independent && g_curves) {
+    else if (!activeOnly && g_independent && g_curves) {
         const auto* road=ProjectRoad();
         if (road && !g_joinErrors.contains(road->feature)) {
             auto run = ProjectRun(*road);
@@ -8272,7 +8841,9 @@ static void CapturePlaytest() {
     if (h.have) {
         snapshot.Add("x", h.x).Add("z", h.z);
         float original;
-        if (!g_egOn && g_eg.Result().Valid() && g_eg.Result().Height(float(h.x), float(h.z), &original))
+        const auto* survey = coop::SharedGround();
+        if (!survey && coop::LocalSurvey()) survey = &g_eg.Result();
+        if (survey && survey->Height(float(h.x), float(h.z), &original))
             snapshot.Add("original_m", original);
         if (h.ground) snapshot.Add("current_m", h.elev);
         if (h.here) snapshot.Add("design_m", h.hereDesign);
@@ -8382,6 +8953,7 @@ static bool CentreRadialCursor() {
     return ClientToScreen(window, &centre) && SetCursorPos(centre.x, centre.y);
 }
 static bool RadialHeld() {
+    if (g_fpMouse == RadialMouse::Off) return false;
     if (g_fpMouse == RadialMouse::Right) return RadialWindow() && (GetAsyncKeyState(VK_RBUTTON) & 0x8000);
     return ShortcutHeld(g_fpMouse == RadialMouse::Five ? "select target" : "select target alternate");
 }
@@ -8535,11 +9107,11 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     static bool tapSelect = false;
     if (held && !g_fpHold.down) tapSelect = keyboard || g_fpMouse != RadialMouse::Right;
     ImGuiIO& io = ImGui::GetIO();
-    const bool enabled = RadialWindow() && !g_machine && !g_nativeSticks && !ImGui::IsKeyDown(ImGuiKey_Escape) &&
+    const bool enabled = RadialWindow() && !g_machinePicker && !g_machine && !g_nativeSticks && !ImGui::IsKeyDown(ImGuiKey_Escape) &&
         fpselect::Enabled(g_mapOpen, mpown::PanelOpen(), io.WantCaptureMouse, g_typing || io.WantTextInput, g_fpOpen);
     const char* clearKey = g_fpMouse == RadialMouse::Five ? "clear target" :
         g_fpMouse == RadialMouse::Right ? "select target alternate" : "clear target alternate";
-    const bool clear = ShortcutPressed(clearKey) != 0;
+    const bool clear = g_fpMouse != RadialMouse::Off && ShortcutPressed(clearKey) != 0;
     View v{};
     std::vector<fpselect::Candidate> candidates;
     auto stakeVisY = [&](size_t idx, const stake::P& q) -> double {
@@ -8707,7 +9279,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             const int slot = slotFor(i);
             if (slot < 0) continue;
             const std::string label = g_independent ? (slot == newSlot ? "New" : mapview::SlotName(&g_design,slot)) : stake::kStickCol[i];
-            wheel.Wedge(i,label.c_str(),sector==i,true,g_independent ? mapview::ProjectColour(slot) : dots[i]);
+            wheel.Wedge(i,label.c_str(),sector==i,true,g_independent ? mapview::ProjectColour(&g_design,slot) : dots[i]);
         }
         wheel.Hub("Cancel",sector<0);
         if (pickPages > 1) snprintf(hint,sizeof hint,"Choose element   %d/%d   Scroll for more",pickPage+1,pickPages);
@@ -8825,6 +9397,125 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
 }
 
 #include "vehicle_wizard_ui.h"
+// The loader has no dump API. Queue a complete tap for the game's next
+// input pump, scoped to its window. Never send desktop-wide input or hold
+// a key across frames. A successful post is not proof of a game dump.
+static bool PostGameF8(HWND window) {
+    const LPARAM key = 1 | (MapVirtualKeyW(VK_F8, MAPVK_VK_TO_VSC) << 16);
+    return PostMessageW(window, WM_KEYDOWN, VK_F8, key) &&
+           PostMessageW(window, WM_KEYUP, VK_F8, key | 0xc0000000u);
+}
+
+static void BookmarkF8(uint64_t now, bool mark) {
+    auto& dump = recorder::debug.dump;
+    if (dump.sent) {
+        if (now - dump.sent < 5000) return;
+        dump = {};
+        ml->Toast("F8 dump unconfirmed. Check Open Dumps Folder or press F8 manually.");
+    }
+    if (!mark && !dump.window) return;
+    // A manual F8 during the shortcut already serves this bookmark.
+    if (g_f8Key.held || now < g_f8Key.next) { dump = {}; return; }
+    HWND window = RadialWindow();
+    const auto game = ImGui::GetCurrentContext() ? ImGui::GetMainViewport()->PlatformHandleRaw : nullptr;
+    if (!window || window != GetFocus() || (game && game != window) ||
+        (dump.window && window != dump.window) ||
+        CapturingBinding() || g_typing || ImGuiWantsText()) {
+        dump = {};
+        ml->Toast("F8 skipped because game input changed. Press F8 when ready.");
+        return;
+    }
+    if (dump.window && now >= dump.releaseBy) {
+        dump = {};
+        ml->Toast("F8 skipped. Release bookmark keys within two seconds, or press F8.");
+        return;
+    }
+    if (!dump.window) dump = {window, now + 2000};
+    // The bookmark can be rebound. Do not turn it into Alt+F8, Ctrl+F8, etc.
+    for (int vk : {VK_MENU, VK_CONTROL, VK_SHIFT, VK_LWIN, VK_RWIN})
+        if (GetAsyncKeyState(vk) & 0x8000) return;
+    if (ImGui::GetCurrentContext() && ImGui::GetIO().KeyMods) return;
+    dump = {};
+    if (PostGameF8(window)) dump.sent = now;
+    else ml->Toast("F8 request failed. Press F8 manually.");
+}
+
+// Observe after UI dispatch, including frames that skipped the HUD. Never
+// rebuild the project or request a game dump to take a recorder sample.
+static void DebugFrame() {
+    using evidence::Object;
+    auto& trace = recorder::debug;
+    const uint64_t now = GetTickCount64();
+    const bool mark = ShortcutPressed("debug bookmark") && !g_typing && !ImGuiWantsText() && RadialWindow();
+    const auto& tools = g_debugTools;
+    const bool following = contour::Following(now);
+    const auto picked = independent::At(g_design,g_stake);
+    Object state;
+    state.Add("map",g_mapOpen).Add("edit",g_mapOpen && g_map.edit)
+         .Add("tool",g_mapOpen ? g_map.pen.kind : 0).Add("draft",g_map.pen.draft.size())
+         .Add("menu",tools.menu).Add("area",picked.area).Add("id",picked.id)
+         .Add("multi",g_map.multi.size()).Add("undo",ActiveUndoDepth()).Add("points",g_hud.stakes)
+         .Add("independent",g_independent).Add("world",g_world).Add("volumes",g_volOn)
+         .Add("radial_open",g_fpOpen).Add("tracking",g_follow).Add("following",following);
+    if (g_mapOpen) {
+        state.Add("settings",g_map.settingsOpen).Add("profile",g_map.profileOpen).Add("keys",g_map.keysOpen)
+            .Add("import",g_map.importOpen).Add("check",g_map.checkOpen).Add("survey",g_map.surveyOpen)
+            .Add("help",g_map.helpOpen).Add("panel",g_map.panelOpen).Add("contours",g_map.contours)
+            .Add("tint",g_map.tint).Add("proposed",g_map.proposed).Add("grades",g_map.grades);
+    }
+    if (g_fpOpen) state.Add("sector",g_fpHold.wheelSector).Add("page",g_fpHold.page);
+    if (!g_map.multi.empty()) state.Add("last_area",g_map.multi.back().area).Add("last_id",g_map.multi.back().id);
+    trace.State(state);
+    Object pointer;
+    if (g_mapOpen && ImGui::GetCurrentContext()) {
+        const auto& io = ImGui::GetIO();
+        const bool pointerChanged = io.MouseClicked[0] || io.MouseClicked[1] || io.MouseClicked[2] ||
+                           io.MouseReleased[0] || io.MouseReleased[1] || io.MouseReleased[2];
+        if (pointerChanged || trace.Due(now)) {
+            pointer.Add("hover",tools.hover).Add("point_index",tools.point);
+            if (ImGui::IsMousePosValid()) pointer.Add("px",io.MousePos.x).Add("py",io.MousePos.y);
+        }
+        for (int button = 0; button < 3; ++button) {
+            if (!io.MouseClicked[button] && !io.MouseReleased[button]) continue;
+            Object click = pointer;
+            trace.Write("debug_click",click.Add("button",button).Add("down",io.MouseClicked[button])
+                .Add("menu",tools.menu).Add("ctrl",io.KeyCtrl).Add("shift",io.KeyShift).Add("alt",io.KeyAlt));
+        }
+    }
+    if (trace.Due(now)) {
+        Object sample;
+        sample.Add("state",state);
+        if (g_mapOpen) sample.Add("cursor",pointer).Add("cx",g_map.cx).Add("cz",g_map.cz).Add("ppm",g_map.ppm);
+        AddRadialSnapshot(sample);
+        Hud h;
+        AcquireSRWLockShared(&g_lk); h = g_hud; ReleaseSRWLockShared(&g_lk);
+        if (h.have) sample.Add("x",h.x).Add("y",h.y).Add("z",h.z);
+        if (h.here) sample.Add("design_m",h.hereDesign);
+        if (h.ground) sample.Add("ground_m",h.elev);
+        if (g_machine && SoloSession()) {
+            sample.Add("machine",TrackingMachine()).Add("native_hold",contour::Holding(g_machine));
+            CaptureEdge(sample,true);
+        }
+        const auto t = contour::active.load();
+        if (t) {
+            sample.Add("driver",contour::DriverName(t->driver)).Add("updates",t->updates.load())
+                .Add("mode",grade_profile::Label(t->mode)).Add("tip_misses",t->tipMisses.load())
+                .Add("working_offset_m",t->run->workingOffset).Add("target_element",g_trackingElement);
+            if (t->driver == contour::Driver::Dozer)
+                sample.Add("lift_input",t->inputLift.load()).Add("tilt_input",t->inputTilt.load());
+            if (t->driver == contour::Driver::Excavator)
+                sample.Add("boom_input",t->inputLift.load()).Add("boom_output",t->boomOutput.load());
+            if (t->HasSample()) sample.Add("lift_error_m",t->lift.load()).Add("tilt_error_m",t->tilt.load());
+            if (t->excavator) sample.Add("bucket",t->Status());
+        }
+        trace.Record(now,std::move(sample));
+        const auto since = t ? t->offSince.load() : 0;
+        trace.Deviation(now,following && g_followState == kFollowOn && since && now >= since && now-since >= 250);
+    }
+    if (mark) ml->Toast(trace.Mark(now,"debug_bookmark","player") ?
+        "S&D bookmark queued. Release keys for F8." : "S&D bookmark unavailable. Check recorder limit and output.");
+    BookmarkF8(now, mark);
+}
 static void OnFrameBody(uintptr_t site, double* drawStart);
 static void OnFrame(uintptr_t site) {
     if (!site) { g_bindingCapture.Stop(); g_controllers.Close(); worlddepth::Publish(); }
@@ -8859,7 +9550,9 @@ static void OnFrame(uintptr_t site) {
     const double t0 = perf::Now(); double t1 = 0;
     const double prev = perf::g_last;
     session::ramped = session::undone = false;
+    if (recorder::debug.Enabled()) g_debugTools = {};
     OnFrameBody(site, &t1);
+    if (recorder::debug.Enabled()) DebugFrame();
     // Arm on the click frame, before the next game input pump. Keep routing
     // through key-up so repeats and the release cannot trigger game actions.
     if (CapturingBinding()) {
@@ -8884,6 +9577,202 @@ static void OnFrame(uintptr_t site) {
     }
     perf::Frame(t1 - t0, t2 - t1);
 }
+// Use the same main-loop frame as the game's machine selection UI. No pointer
+// survives a site reset, and a stale remembered index cannot select a replacement.
+static bool g_switchFault = false;
+static bool CanEnterMachine(uintptr_t site, uint64_t index) {
+    if (g_switchFault) return false;
+    __try {
+        return reinterpret_cast<vehicle_switch::Eligible>(dtg::g_ib + vehicle_switch::kEligible)(site,index);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { g_switchFault = true; return false; }
+}
+static void EnterMachine(uintptr_t site, uint64_t index) {
+    __try {
+        reinterpret_cast<vehicle_switch::Enter>(dtg::g_ib + vehicle_switch::kEnter)(site,index);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { g_switchFault = true; }
+}
+static vehicle_switch::Seat MachinePicker(const vehicle_switch::Fleet& fleet) {
+    vehicle_switch::Seat chosen;
+    const auto& io = ImGui::GetIO();
+    const float k = paper::S();
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x*.5f,io.DisplaySize.y*.45f),ImGuiCond_Always,ImVec2(.5f,.5f));
+    ImGui::SetNextWindowSizeConstraints(ImVec2(0,0),ImVec2(io.DisplaySize.x*.95f,io.DisplaySize.y*.8f));
+    ImGui::SetNextWindowSize(ImVec2(395*k,0));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(16*k,14*k));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg,IM_COL32(33,38,36,248));
+    ImGui::PushStyleColor(ImGuiCol_Text,IM_COL32(251,245,218,255));
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered,IM_COL32(72,111,99,255));
+    if (ImGui::Begin("##sd_machines",nullptr,ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings |
+            ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize)) {
+        ImGui::TextColored(ImVec4(1,.81f,.38f,1),"S&D   /   CHOOSE MACHINE");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Close")) g_machinePicker = false;
+        if (g_follow) ImGui::TextWrapped("Switching ends S&D tracking.");
+        ImGui::Separator();
+        int rows = 0;
+        for (int i = 0; i < fleet.count && !g_switchFault; ++i) {
+            auto seat = fleet.At(i,CanEnterMachine);
+            if (!seat.machine) continue;
+            char name[224]{}, label[260]{};
+            if (ml->MachineName) ml->MachineName(seat.machine,name,sizeof name);
+            snprintf(label,sizeof label,"%03d   %s",i,*name ? name : "Machine");
+            if (seat == g_lastMachine) ImGui::PushStyleColor(ImGuiCol_Text,IM_COL32(246,196,91,255));
+            if (ImGui::Selectable(label)) chosen = seat;
+            if (seat == g_lastMachine) ImGui::PopStyleColor();
+            ++rows;
+        }
+        if (!rows) ImGui::TextUnformatted("No other machines available.");
+    }
+    ImGui::End();
+    ImGui::PopStyleColor(3);
+    ImGui::PopStyleVar();
+    return chosen;
+}
+static void MachineShortcuts(uintptr_t site, bool gui, bool escape) {
+    using namespace vehicle_switch;
+    const bool next = ShortcutPressed("cycle machine forward");
+    const bool previous = ShortcutPressed("cycle machine backward");
+    const bool back = ShortcutPressed("return to machine");
+    const bool picker = ShortcutPressed("choose machine");
+    const int presses = int(next) + int(previous) + int(back) + int(picker);
+    if (!g_machinePicker && !presses) return;
+    if (!gui || escape || !RadialWindow() || g_mapOpen || g_typing || ImGuiWantsText() ||
+        (!g_machinePicker && (ImGui::GetIO().WantCaptureKeyboard || ImGui::GetIO().WantCaptureMouse)) ||
+        vehicle_wizard::ui.open || mpown::PanelOpen() || g_fpOpen || g_fpHold.down ||
+        g_trackingPause.blocked || presses > 1 || (picker && g_machinePicker)) {
+        g_machinePicker = false;
+        return;
+    }
+    Fleet fleet;
+    const char* why = nullptr;
+    if (!g_haveSeatTick || !Supported() || g_switchFault)
+        why = "Machine switching unavailable on this build or session.";
+    else if (!SoloSession()) why = "Machine switching requires solo play.";
+    else if (g_nativeSticks) why = "Stow Grade Sticks before switching machines.";
+    else if (!fleet.Read(site) || !ml->Controlled || ml->Controlled(site) != fleet.current.machine)
+        why = "Wait for control of your character or machine.";
+    if (why) { g_machinePicker = false; Say("%s", why); return; }
+    if (picker) g_machinePicker = true;
+    Seat target;
+    if (next || previous) target = fleet.Cycle(next ? 1 : -1, CanEnterMachine);
+    else if (back) target = g_lastMachine;
+    else {
+        target = MachinePicker(fleet);
+        if (!target.machine && !g_switchFault) return;
+    }
+    g_machinePicker = false;
+    if (!target.machine && !g_switchFault) {
+        Say("%s", back ? "No previous machine on this site." : "No other machines available.");
+        return;
+    }
+    const bool changed = !g_switchFault && SoloSession() &&
+        fleet.Transfer(target,CanEnterMachine,EnterMachine,[] { StopContour(); });
+    CheckSeat(site);
+    if (g_switchFault || !changed || g_machine != target.machine) {
+        ml->Log(MOD,"machine switch refused: from=%d to=%d fault=%d",fleet.current.index,target.index,int(g_switchFault));
+        Say("%s",g_switchFault ? "Machine switching disabled after a game call failed." : "Could not enter that machine.");
+        return;
+    }
+    if (fleet.current.index != fleet.walker) g_lastMachine = fleet.current;
+    static const bool cameraSnap = [] {
+        const bool ready=vehicle_switch::InstallCamera(ml,MOD);
+        ml->Log(MOD,"machine switch camera: %s",ready ? "native chase reset verified" : "native transition; chase reset unavailable");
+        return ready;
+    }();
+    vehicle_switch::cameraJump={};
+    double destination[3]{};
+    DtCam camera{};
+    if (cameraSnap && ml->PlayerPos && ml->PlayerPos(site,destination) &&
+        DtCamera(site,&camera) && dtg::g_gameCamUsed)
+        vehicle_switch::cameraJump.Arm(site,target,GetTickCount64(),destination,camera.eye);
+    const auto name = TrackingMachine();
+    Say("Machine %d   %s",target.index,name.c_str());
+    if (session::record) evidence::Event("machine_switch", evidence::Object{}
+        .Add("from",fleet.current.index).Add("to",target.index).Add("machine",name));
+}
+
+#include "machine_inspector_ui.h"
+// Keep the old position/height checks for comparison across versions. Also
+// compare exact ID-to-point assignments and inputs without logging coordinates.
+static void LogCoopStakes(std::string& log) {
+    int player = -1;
+    if (ml->version < 5 || !ml->Session) { SupportLog(log,"Session: unavailable"); return; }
+    if (!ml->Session(&player)) { SupportLog(log,"Session: solo"); return; }
+    SupportLog(log,"Session: %s player=%d planting=%d", player == 0 ? "host" : player > 0 ? "guest" : "unknown",
+               player, int(g_importBusy));
+    SupportLog(log,"Design sync: %s overlay=%d", coop::Active() ? coop::Status(false).c_str() : "off", int(coop::viewing));
+    Area areas[8]{};
+    if (!g_live || !g_areas || !AreasAt(g_areas, areas, true)) {
+        SupportLog(log,"Game stakes: unavailable");
+        return;
+    }
+    std::vector<stake::Stick> groups[8];
+    unsigned roads=0;
+    bool complete=true;
+    for (int i = 0; i < 8; ++i) {
+        const auto& area = areas[i];
+        if (area.mode) roads |= 1u << i;
+        auto& points=groups[i];
+        points.resize((area.e - area.b) / sizeof(stake::Stick));
+        if (!points.empty() && !CopySticks(area, points.data())) {
+            complete=false;
+            SupportLog(log,"Game stakes %s: unavailable", stake::kStickCol[i]);
+            continue;
+        }
+        std::sort(points.begin(), points.end(), [](const auto& a, const auto& b) {
+            return std::tie(a.x,a.z,a.mark) < std::tie(b.x,b.z,b.mark);
+        });
+        std::string layout, heights, ids;
+        for (const auto& p : points) {
+            ids += std::to_string(p.id) + ";";
+            layout += std::to_string(std::llround(p.x*1000.0)) + "," + std::to_string(std::llround(p.z*1000.0)) + ";";
+            heights += std::to_string(std::llround(p.mark*1000.0)) + ";";
+        }
+        SupportLog(log,"Game stakes %s: %s count=%zu layout=%s heights=%s ids=%s", stake::kStickCol[i],
+                   area.mode ? "road" : "pad", points.size(), calibration::Digest(layout).c_str(),
+                   calibration::Digest(heights).c_str(),calibration::Digest(ids).c_str());
+    }
+    const auto layout=design_sync::Identify(groups,roads);
+    if (!complete || !layout.signature) { SupportLog(log,"Design checks: no valid layout"); return; }
+    auto snap=coop::Current(layout);
+    const auto* shared=coop::SharedGround();
+    snap.ground=shared ? coop::state.host.ground : coop::LocalSurvey() ? design_sync::GroundId(g_eg.Result()) : 0;
+    const auto checks=coop::Describe(snap);
+    SupportLog(log,"Design checks: stakes=%016llx settings=%016llx overrides=%016llx geometry=%016llx ground=%016llx source=%s inputs=%s",
+        checks.layout,checks.settings,checks.overrides,checks.geometry,checks.ground,
+        shared ? "host" : snap.ground ? "local" : "none",checks.Code().c_str());
+}
+static bool CapturePressed(bool gui, uint64_t now) {
+    auto& dump = recorder::debug.dump;
+    // Some hosts deliver the tap entirely between frames. A fresh native
+    // mark can supply the missing edge, once, before FinishDump consumes it.
+    const bool native = dump.sent && g_dump.marked >= dump.sent &&
+                        (!g_dump.pending.empty() || !g_dump.completed.empty());
+    const bool fallback = native && g_f8Time < dump.sent;
+    if (native && !g_dump.completed.empty()) {
+        dump = {};
+        ml->Toast("Dirt Town finished the F8 dump.");
+    }
+    const bool down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
+    const bool queued = gui && ImGui::IsKeyDown(ImGuiKey_F8);
+    if (!g_f8Key.Pressed(down, queued || fallback, now) || CapturingBinding()) return false;
+    g_f8Time = now;
+    return true;
+}
+
+static void FinishDump() {
+    if (const int result=dump_log::result.exchange(0))
+        ml->Log(MOD,"F8: %s",result>0 ? "added survey_design.log" : "could not attach survey_design.log");
+    if (g_dump.completed.empty()) return;
+    std::string excerpt=g_startLog;
+    if (g_f8Time && g_f8Time+3000>=g_dump.marked && g_f8Time<=g_dump.marked+3000)
+        excerpt+=g_f8Log;
+    else
+        excerpt+="S&D frame active. F8 key sample unavailable.\n";
+    g_f8Time=0;
+    dump_log::Submit(W(g_dump.completed),std::move(excerpt));
+    g_dump.completed.clear();
+}
 static void OnFrameBody(uintptr_t site, double* drawStart) {
     MLImGui g;
     const bool gui = BindImGui(&g);                              // before Update: it reads ImGui too
@@ -8899,7 +9788,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         // A disconnected stick must never confirm a radial edit on release.
         if (g_controllers.LostHold() && g_fpHold.down) ResetRadial();
     }
-    Update(site);
+    coop::Frame sync;
+    Update(site, &sync);
     *drawStart = perf::Now();
     {
         session::Timer timer{session::costs.mp};
@@ -8907,18 +9797,25 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         g_mapWantOwners = false;
         mpown::Frame(ml, MOD, site, openOwners);   // multiplayer: who may edit which group
     }
+    MachineShortcuts(site,gui,escape);
     vehicle_wizard::Frame(gui,escape);
+    inspector::Frame(site,gui,escape);
     MapMouse();                                                  // closed by the key: give the mouse back at once
     bool captured = false;
     {   // F8 (the game's debug dump): log the camera the overlay uses, to set against the dump's [camera] block
-        static session::CaptureKey f8;
-        const bool down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
-        if (f8.Pressed(down, gui && ImGui::IsKeyDown(ImGuiKey_F8), GetTickCount64()) && !CapturingBinding()) {
+        if (CapturePressed(gui, GetTickCount64())) {
+            g_f8Log.clear();
+            LogCoopStakes(g_f8Log);
+            AcquireSRWLockShared(&g_lk); const bool hudOn=g_hud.on; ReleaseSRWLockShared(&g_lk);
+            SupportLog(g_f8Log,"S&D frame active. F8: map_open=%d hud=%d independent=%d tracking=%d",
+                       int(g_mapOpen),int(hudOn),int(g_independent),int(g_follow));
+            SupportLog(g_f8Log,"Current keys: hud %s, map %s, key card %s",CurrentKey("show hud").c_str(),
+                       CurrentKey("show map").c_str(),CurrentKey("show keys").c_str());
             if (g_independent) {
                 const auto ref = independent::At(g_design, g_stake);
                 const auto selectedCode = ref.Ok() ? mapview::SlotName(&g_design, ref.area) : "-";
                 const auto targetCode = g_trial ? mapview::SlotName(&g_design, g_trial->road.area) : "-";
-                ml->Log(MOD, "S&D F8: features=%zu points=%zu saved=%d selected=%d/%u tracking=%d target=%d width=%.3f gameEmpty=%d element=%s trackingElement=%s",
+                SupportLog(g_f8Log, "S&D F8: features=%zu points=%zu saved=%d selected=%d/%u tracking=%d target=%d width=%.3f gameEmpty=%d element=%s trackingElement=%s",
                     g_design.f.size(), g_design.Stakes(), int(!g_projectPath.empty()), ref.area, ref.id,
                     int(g_follow), g_trial ? g_trial->road.area : -1, g_roadWidth, int(contour::Supported() && trial::Empty(site)), selectedCode.c_str(), targetCode.c_str());
             }
@@ -8928,13 +9825,13 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 trial::Edge edge{};
                 if (family != contour::Driver::None && trial::Pose(g_machine,&edge)) {
                     const auto profile = TrackingProfile(family,name,edge.width);
-                    ml->Log(MOD,"S&D capability F8: machine=%s family=%s width=%.3f mode=%s reason=%s",
+                    SupportLog(g_f8Log,"S&D capability F8: machine=%s family=%s width=%.3f mode=%s reason=%s",
                             name.c_str(),contour::DriverName(family),edge.width,grade_profile::Label(profile.mode),profile.reason);
-                } else ml->Log(MOD,"S&D capability F8: machine=%s reason=no grade edge",name.c_str());
+                } else SupportLog(g_f8Log,"S&D capability F8: machine=%s reason=no grade edge",name.c_str());
             }
             if (g_trial) {
                 if (auto s = contour::active.load())
-                    ml->Log(MOD,"S&D controls F8: driver=%s updates=%llu liftError=%.4f tiltError=%.4f padLinks=%zu tipAllowance=%.2f tipMisses=%u recovered=%u machine=%s mode=%s liftReads=%llu crossReads=%llu",
+                    SupportLog(g_f8Log,"S&D controls F8: driver=%s updates=%llu liftError=%.4f tiltError=%.4f padLinks=%zu tipAllowance=%.2f tipMisses=%u recovered=%u machine=%s mode=%s liftReads=%llu crossReads=%llu",
                             contour::DriverName(s->driver),
                             (unsigned long long)s->updates.load(), s->lift.load(), s->tilt.load(), g_editor.project.pads.size(),
                             s->run->tipAllowance,s->tipMisses.load(),s->recovered.load(),TrackingMachine().c_str(),
@@ -8945,36 +9842,37 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 if (m == g_trial->machine && trial::Pose(m, &edge) &&
                     trial::Sample(*g_trial, edge, 0, &errors)) {
                     if (g_trial->fork) for (const auto& fork : g_trial->fork->links)
-                        ml->Log(MOD,"S&D fork F8: main=%d branch=%d exit=%.3f finish=%.3f grade=%.4f tipAllowance=%.2f",
+                        SupportLog(g_f8Log,"S&D fork F8: main=%d branch=%d exit=%.3f finish=%.3f grade=%.4f tipAllowance=%.2f",
                             fork->main.surface.area,fork->branch.surface.area,fork->exit,fork->finish,fork->grade,g_trial->tipAllowance);
                     if (auto join = g_trial->pad)
-                        ml->Log(MOD,"S&D pad F8: road=%s pad=%s exit=%.3f finish=%.3f grade=%.4f",
+                        SupportLog(g_f8Log,"S&D pad F8: road=%s pad=%s exit=%.3f finish=%.3f grade=%.4f",
                             mapview::SlotName(&g_design,join->road.surface.area).c_str(),join->pad.Code().c_str(),
                             join->exit,join->finish,join->grade);
                     const double actual = edge.width * edge.dy;
                     const double target = actual - (errors.plus - errors.minus);
-                    ml->Log(MOD, "S&D F8: blade=(%.3f,%.3f,%.3f) width=%.3f offset=%.3f m "
+                    SupportLog(g_f8Log, "S&D F8: blade=(%.3f,%.3f,%.3f) width=%.3f offset=%.3f m "
                         "tip delta actual=%+.3f target=%+.3f m error centre=%+.3f plus=%+.3f minus=%+.3f m",
                         edge.x, edge.y, edge.z, edge.width, g_trial->workingOffset, actual, target, errors.centre, errors.plus, errors.minus);
                 }
             }
-            ml->Log(MOD, "S&D F8: enabled=%d following=%d nativeHold=%d",
+            SupportLog(g_f8Log, "S&D F8: enabled=%d following=%d nativeHold=%d",
                     int(g_follow),int(contour::Following(GetTickCount64())),int(contour::Holding(g_machine)));
-            ml->Log(MOD, "world depth F8: setting=%d pipeline=%d draws=%u live=%d world=%d offset=%.3f", int(g_worldDepth),
+            SupportLog(g_f8Log, "world depth F8: setting=%d pipeline=%d draws=%u live=%d world=%d offset=%.3f", int(g_worldDepth),
                     int(worlddepth::ready.load()), worlddepth::draws.load(), int(g_live), int(g_world), worlddepth::ActiveGradeOffset(ml, site));
 #ifdef SURVEY_DEPTH_PROBE
-            ml->Log(MOD, "depth probe F8: pipeline=%d draws=%u live=%d world=%d", int(depthprobe::ready.load()),
+            SupportLog(g_f8Log, "depth probe F8: pipeline=%d draws=%u live=%d world=%d", int(depthprobe::ready.load()),
                     depthprobe::draws.load(), int(g_live), int(g_world));
 #endif
             if (session::record) { CapturePlaytest(); captured = true; }
             DtCam c{};
             if (DtCamera(site, &c)) {
                 const double yaw = std::atan2(c.fwd[0], -c.fwd[2]) * 180 / 3.14159265358979, pitch = std::asin(std::clamp(double(c.fwd[1]), -1.0, 1.0)) * 180 / 3.14159265358979;
-                ml->Log(MOD, "camera at F8 (%s): eye %.3f %.3f %.3f forward %.4f %.4f %.4f (yaw %.2f pitch %.2f) fov %.2f roll %.2f",
+                SupportLog(g_f8Log, "camera at F8 (%s): eye %.3f %.3f %.3f forward %.4f %.4f %.4f (yaw %.2f pitch %.2f) fov %.2f roll %.2f",
                         dtg::g_gameCamUsed ? "render camera" : "fallback search", c.eye[0], c.eye[1], c.eye[2], c.fwd[0], c.fwd[1], c.fwd[2], yaw, pitch, c.fov, c.roll * 180 / 3.14159265358979);
-            } else ml->Log(MOD, "camera at F8: none");
+            } else SupportLog(g_f8Log, "camera at F8: none");
         }
     }
+    FinishDump();
     if (ShortcutPressed("show in world")) {
         if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) {
             g_worldDepth = !g_worldDepth;
@@ -9090,6 +9988,10 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         Row(dl, "DESIGN SOURCE", solo ? pointsKey.c_str() : "Multiplayer", kMuted);
         const auto choice = mapview::SourceSelector(g_independent, g_fromSticks, g_mapOpen, solo);
         if (choice != mapview::SourceChoice::None) g_sourceClick = choice;
+        if (coop::Active()) {
+            SlipNote(coop::Status(false).c_str());
+            if (g_volOn) SlipNote(coop::QuantityStatus().c_str());
+        }
         if (g_independent) Row(dl, "PROJECT", g_projectPath.empty() ? DraftStatus(site, v, false) : ProjectStatus());
         // A published surface alone does not mean the machine is following it.
         {
@@ -9101,9 +10003,12 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             const ImU32 dotCol = !followOn ? IM_COL32(215, 125, 25, 255)
                                : offPlane  ? kRed
                                            : IM_COL32(40, 145, 55, 255);
-            const char* stateTxt = !g_follow || g_followState != kFollowOn ? "OFF" :
+            char waitText[40];
+            const double remaining=tracking ? tracking->GraceSeconds() : 0;
+            snprintf(waitText,sizeof waitText,"WAIT %.1f s",std::ceil(remaining*10)/10);
+            const char* stateTxt = !solo && !g_follow ? "SOLO ONLY" : !g_follow || g_followState != kFollowOn ? "OFF" :
                                    tracking && tracking->excavator ? tracking->Status() :
-                                   tracking && tracking->tipMisses ? "TIP OUT" :
+                                   remaining>0 ? waitText :
                                    tracking && tracking->mode == contour::Mode::Guidance ? "GUIDE" :
                                    !followOn ? "READY" : offPlane ? "OFF PLANE" :
                                    tracking && tracking->mode == contour::Mode::Elevation ? "LIFT" : "ON";
@@ -9115,7 +10020,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             if (ImGui::IsItemHovered()) {
                 const auto fk = CurrentKey("follow curves");
                 const auto action = fk.empty() ? std::string("Click") : "Click or press " + fk;
-                if (tracking && tracking->driver==contour::Driver::Excavator)
+                if (!solo) ImGui::SetTooltip("%s", mapview::kCoopTracking);
+                else if (tracking && tracking->driver==contour::Driver::Excavator)
                     ImGui::SetTooltip("Dig manually. LIMIT reduces downward input near grade. Momentum can still carry the bucket below grade.\nLift and swing stay free. %s to disarm.",action.c_str());
                 else if (tracking && tracking->excavator)
                     ImGui::SetTooltip("Steady the bucket and release the boom from %.2f %s below to %.2f %s above grade.\nHard for bulk digging, Soft for feathering. Choose in Tracking & Bucket Limiter.\nLIMIT reduces input. Momentum can still carry the bucket below grade.\n%s to disarm.",
@@ -9135,6 +10041,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 if (rx > ImGui::GetCursorScreenPos().x + 4 * k) ImGui::SetCursorScreenPos(ImVec2(rx, p.y));
                 ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(dotCol), "%s", stateTxt);
             }
+            if (remaining>0) SlipNote("Return to the same stretch. Automatic blade control is idle.");
             if (g_machine) Row(dl, "GAME HOLD", contour::Holding(g_machine) ? "ON" : "OFF");
             if (tracking && tracking->mode == contour::Mode::Guidance &&
                 vehicle_wizard::ui.machine == g_machine && vehicle_wizard::ui.model.id == "excavator" &&
@@ -9264,6 +10171,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
 #ifdef SURVEY_DEPTH_PROBE
         if (probe.state) { Rule(); Row(dl, "WORLD", "depth test"); }
 #endif
+        if (h.bakeWarning[0]) { Rule(); SlipNote(h.bakeWarning); }
         if (h.msg[0] && GetTickCount64() < h.msgUntil) { Rule(); SlipNote(h.msg); }
         Rule();
         SlipNote(settings_spec::MouseHintText().c_str());
@@ -9281,7 +10189,15 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
     DisableThreadLibraryCalls(hi);
     if (!(ml = MLBind())) return TRUE;
 #endif
-    ml->Log(MOD, "survey_design %s on game build %s", kModVersion, ml->version >= 3 && ml->game_id && *ml->game_id ? ml->game_id : "(unknown)");
+#ifdef SURVEY_STANDALONE
+    const char* edition = ml->loader_version && !strcmp(ml->loader_version,"S&D standalone") ? "Standalone" : "Complete";
+#else
+    const char* edition = "Plugin";
+#endif
+    g_startLog.clear();
+    SupportLog(g_startLog,"S&D F8 excerpt | %s | revision %s | host %s",edition,SURVEY_COMMIT,
+               ml->loader_version ? ml->loader_version : "unknown");
+    SupportLog(g_startLog, "survey_design %s on game build %s", kModVersion, ml->version >= 3 && ml->game_id && *ml->game_id ? ml->game_id : "(unknown)");
     const bool ground = DtGameInit(ml, MOD);
     if (!ground || !dtg::g_grid || !dtg::g_rot || !gfn::Init(ml, MOD) || !gfn::g_edit) {
         ml->Log(MOD, "S&D inactive. Requires Dirt Town Steam 27535554 (8bc760ee0dcf) and verified game functions.");
@@ -9313,10 +10229,11 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
     g_haveSeatTick = ml->Subscribe(MOD, ML_TICK, (void*)&CheckSeatTick);
     if (!g_haveSeatTick)
         ml->Log(MOD, "ML_TICK unavailable. S&D tracking disabled.");
+    ml->Log(MOD, "machine switch: %s", g_haveSeatTick && vehicle_switch::Supported() ? "verified game routines" : "unavailable");
     bool f = ml->Subscribe(MOD, ML_FRAME, (void*)&OnFrame);
     char k1[24] = "", k2[24] = "", k3[24] = "";
     ml->KeyName(MOD, "show hud", k1, sizeof k1); ml->KeyName(MOD, "show map", k2, sizeof k2); ml->KeyName(MOD, "area survey", k3, sizeof k3);
-    ml->Log(MOD, "ready: frame %d, ground %s; keys: hud %s, map %s, original ground %s", f, ground ? "yes" : "NO", k1, k2, k3);
+    SupportLog(g_startLog, "ready: frame %d, ground %s; keys: hud %s, map %s, original ground %s", f, ground ? "yes" : "NO", k1, k2, k3);
 #ifndef SURVEY_STANDALONE
     return TRUE;
 #endif

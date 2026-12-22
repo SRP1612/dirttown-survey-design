@@ -6,6 +6,7 @@
 #include "../src/bladehook.h"
 #include "../src/contour_control.h"
 #include "../src/mpowner.h"
+#include "../src/vehicle_switch.h"
 
 #include "../standalone/runtime.cpp"
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "Failed at %d: %s\n", __LINE__, #x); return 1; } } while (0)
@@ -72,6 +73,19 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(api.Setting("survey_design", "show keys", setting, sizeof setting) && !strcmp(setting, "Ctrl+End"));
     CHECK(api.KeyName("survey_design", "show map", setting, sizeof setting) && !strcmp(setting, "Alt+M"));
     CHECK(!api.KeyName("survey_design", "area survey", setting, sizeof setting) && !*setting);
+    CHECK(api.Setting("survey_design", "playtest mode", setting, sizeof setting) && !strcmp(setting, "off"));
+    for (const char* preset : {"3 button", "5 button", "off", "right mouse"}) {
+        CHECK(api.SetSetting("survey_design", "radial mouse", preset) == 1);
+        CHECK(api.Setting("survey_design", "radial mouse", setting, sizeof setting) && !strcmp(setting, preset));
+    }
+    CHECK(api.Setting("survey_design", "debug sample hz", setting, sizeof setting) && !strcmp(setting, "5"));
+    CHECK(api.Setting("survey_design", "debug limit mb", setting, sizeof setting) && !strcmp(setting, "64"));
+    CHECK(api.KeyName("survey_design", "debug bookmark", setting, sizeof setting) && !strcmp(setting, "Alt+End"));
+    CHECK(api.KeyName("survey_design", "machine inspector", setting, sizeof setting) && !strcmp(setting, "Alt+I"));
+    CHECK(api.KeyName("survey_design", "choose machine", setting, sizeof setting) && !strcmp(setting, "Alt+V"));
+    CHECK(api.KeyName("survey_design", "cycle machine forward", setting, sizeof setting) && !strcmp(setting, "Alt+PgDn"));
+    CHECK(api.KeyName("survey_design", "cycle machine backward", setting, sizeof setting) && !strcmp(setting, "Alt+PgUp"));
+    CHECK(api.KeyName("survey_design", "return to machine", setting, sizeof setting) && !strcmp(setting, "Alt+Home"));
     // Round-trip every picker label through the actual loader parser in this disposable profile.
     for (const auto& group : keybind::groups) for (const auto& key : group.keys) {
         const keybind::Choice choice{key,true,true,false};
@@ -160,6 +174,71 @@ int wmain(int argc, wchar_t** argv) {
     }
     // Exercise lazy game bindings on the same non-executable image.
     CHECK(dtg::g_b == &dtg::kPublic && dtg::g_gameCam && dtg::g_autosaveHz);
+    // The public image above is data only. All transitions below use test doubles.
+    CHECK(vehicle_switch::Supported());
+    for (auto address : {0x9684C3u,0x9684F6u,vehicle_switch::kEligible,vehicle_switch::kEnter,0xDB1E19u}) {
+        g_game[address] ^= 1;
+        CHECK(!vehicle_switch::Supported());
+        g_game[address] ^= 1;
+    }
+    {
+        using namespace vehicle_switch;
+        std::vector<uint8_t> fake(0x36000);
+        const auto s = uintptr_t(fake.data());
+        uintptr_t list[] = {10, 20, 0, 40, 50, 60, 70}, records[] = {11,21,0,41,51,61,71};
+        int owners[] = {0,0,0,1,0,0,0};
+        auto put = [&](size_t offset, auto value) { memcpy(fake.data()+offset,&value,sizeof value); };
+        put(0x15760,list); put(0x15768,uint64_t(7)); put(0x15778,records); put(0x15780,uint64_t(7));
+        put(0x15C18,owners); put(0x15C20,uint64_t(7)); put(0x15690,uint64_t(1));
+        put(0x15B5C,1); put(0x15B60,2); put(0x15E28,-1);
+        Fleet fleet;
+        // No valid render camera. Use the public build's on-foot yaw fallback.
+        std::vector<uint8_t> walker(0x1200);
+        list[1] = uintptr_t(walker.data());
+        *reinterpret_cast<float*>(list[1]+0x1190) = 1.5707963f;
+        float bearing = 0;
+        CHECK(DtHeading(s,&bearing) && fabs(bearing-90) < .01);
+        CHECK(fleet.Read(s) && fleet.current.index == fleet.walker);
+        // Exclude walker, empty slot, remote machine and a local machine refused by the game.
+        auto allowed = +[](uintptr_t,uint64_t i) { return i != 4; };
+        auto enter = +[](uintptr_t site,uint64_t i) { *reinterpret_cast<int*>(site+0x15B5C)=int(i); };
+        CHECK(fleet.Cycle(1,allowed).index == 5 && fleet.Cycle(-1,allowed).index == 0);
+        int releases = 0;
+        auto stop = [&]{ ++releases; };
+        auto chosen = fleet.Cycle(1,allowed);
+        list[5] = 61;
+        CHECK(!fleet.Transfer(chosen,allowed,enter,stop) && !releases);
+        list[5] = 60;
+        put(0x163B8,uint8_t(1));
+        CHECK(!fleet.Transfer(chosen,allowed,enter,stop) && !releases);
+        put(0x163B8,uint8_t(0));
+        put(0x15B5C,0);
+        CHECK(!fleet.Transfer(chosen,allowed,enter,stop) && !releases);
+        put(0x15B5C,1);
+        CHECK(fleet.Transfer(chosen,allowed,enter,stop) && releases == 1);
+        CHECK(fleet.Read(s) && fleet.current == chosen && !fleet.At(1,allowed).machine);
+        CHECK(!fleet.Transfer(fleet.Cycle(1,allowed),allowed,[](uintptr_t,uint64_t){},stop));
+        CHECK(!fleet.Cycle(1,[](uintptr_t,uint64_t){ return false; }).machine);
+        put(0x15B5C,6);
+        CHECK(fleet.Read(s) && fleet.Cycle(1,allowed).index == 0);
+        put(0x15B5C,0);
+        CHECK(fleet.Read(s) && fleet.Cycle(-1,allowed).index == 6);
+        put(0x15E28,4); CHECK(!fleet.Read(s));
+        put(0x15E28,-1); put(0x15B60,1); CHECK(!fleet.Read(s));
+        put(0x15B60,2); put(0x15C20,uint64_t(3)); CHECK(!fleet.Read(s));
+        put(0x15C20,uint64_t(7)); put(0x15780,uint64_t(4)); CHECK(!fleet.Read(s));
+        put(0x15780,uint64_t(7)); put(0x15768,uint64_t(4097)); CHECK(!fleet.Read(s));
+        puts("PASS machine switch signatures, solo guard, eligibility, wrap, identity and refused entry");
+    }
+    {
+        const size_t hooks=g_hooked.size();
+        g_game[0x1BAD25B]^=1;
+        CHECK(!vehicle_switch::InstallCamera(&api,"survey_design") && g_hooked.size()==hooks);
+        g_game[0x1BAD25B]^=1;
+        CHECK(vehicle_switch::InstallCamera(&api,"survey_design") && g_hooked.size()==hooks+2);
+        CHECK(vehicle_switch::cameraFilter[0] && vehicle_switch::cameraFilter[1]);
+        puts("PASS distant switch uses both verified native chase position filters");
+    }
     CHECK(trial::Supported());
     CHECK(grade_vehicle::MountLayout());
     blade::InitGradeControl(&api, "survey_design");

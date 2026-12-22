@@ -101,7 +101,9 @@ inline bool Target(const bank::Surface& s, double x, double z, double* y, double
 // roll, tool and scale data. Never output a partial set of blade errors.
 struct Errors { float plus, minus, centre; };
 inline bool Sample(const bank::Surface& s, const Edge& e, float offset, Errors* out, double tipAllowance=0) {
-    if (!Valid(e) || !std::isfinite(offset)) return false;
+    if (!out || !Valid(e) || !std::isfinite(offset)) return false;
+    const double arm=e.width*.5;
+    if (!junction::Road::LocalBlade(s,2*s.halfWidth,e.x,e.z,arm*e.dx,arm*e.dz,tipAllowance,arm)) return false;
     auto at = [&](float arm, float* error) {
         double y;
         if (!Target(s, e.x + arm*e.dx, e.z + arm*e.dz, &y, arm==0 ? 0 : tipAllowance, std::abs(arm))) return false;
@@ -124,6 +126,37 @@ struct Run {
     double workingOffset = 0; // immutable vertical translation for this armed pass
     bool Ready() const { return SiteReady(site,project); }
 };
+
+// Identify the surface that supplies the centre height. A pad has no
+// station. A road reference points into the immutable armed run.
+struct Location {
+    const bank::Surface* road = nullptr;
+    double station = 0, x = 0, z = 0;
+    bool SameStretch(const Location& next, double padding=0) const {
+        return road==next.road && (!road || bank::StationGap(*road,station,next.station) <=
+            junction::Road::LocalReach(std::hypot(x-next.x,z-next.z))+padding);
+    }
+};
+inline Location CentreLocation(const Run& run, const Edge& edge) {
+    Location here{nullptr,0,edge.x,edge.z};
+    const bank::Surface* road=&run.road;
+    bank::Where w;
+    if (run.pad) {
+        double y;
+        if (stake::PadTop(run.pad->pad,edge.x,edge.z,&y)) return here;
+        road=&run.pad->road.surface;
+    } else if (run.fork) {
+        const auto* fork=run.fork->At(edge.x,edge.z);
+        if (!fork) return here;
+        road=bank::Locate(fork->main.surface,edge.x,edge.z,&w) && fork->main.Contains(w,edge.x,edge.z)
+            ? &fork->main.surface : &fork->branch.surface;
+        // Different links may own copies of the same fitted road.
+        for (const auto* member : run.fork->roads)
+            if (member->surface.feature==road->feature) { road=&member->surface; break; }
+    }
+    if (bank::Locate(*road,edge.x,edge.z,&w)) { here.road=road; here.station=w.s; }
+    return here;
+}
 inline bool Target(const Run& run, double x, double z, double* y) {
     if (!y) return false;
     const bool ok = run.pad ? run.pad->Height(x,z,y) :
@@ -189,7 +222,7 @@ inline std::string Explain(const Run& run, const Edge& e) {
         add(" %s=(%.2f,%.2f) s=%.2f d=%.2f half=%.2f margin=%.2f along=%.3f %s", names[i], x, z, w.s, w.d,
             half, margin, along, i && !simple ? "geometry" : ok ? "in" : "OUT");
     }
-    if (!simple) {
+    {
         Errors r;
         add(" blade=%s", Sample(run, e, 0, &r) ? "in" : "OUT");
     }

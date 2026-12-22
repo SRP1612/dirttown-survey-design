@@ -63,6 +63,46 @@ static void Props(const char* name, const bank::Surface& s, const bake::Result& 
 }
 
 int main() {
+    for (double peak : {16., 4.}) {
+        auto s = bank::Make(A(F({{20,80,10}, {50,80,peak}, {80,80,10}}), 15), 0, 20);
+        bank::SmoothGrades(s, 30, 6);
+        bake::Options o; o.width = 6; o.others = {{20,80}, {50,80}, {80,80}};
+        const auto r = bake::Bake(s, o);
+        Props(peak > 10 ? "smoothed crest" : "smoothed sag", s, r, 6);
+        True("no pairs dropped near centre stakes", r.nearOthers == 0);
+        if (r.ok) {
+            const auto tin = bake::PadTin(r.pts);
+            for (double x : {44., 47., 50., 53., 56.}) {
+                double want = 0, got = 0;
+                bool found = false;
+                for (const auto& tri : tin.tri) {
+                    const auto& a = r.pts[tri[0]];
+                    const auto& b = r.pts[tri[1]];
+                    const auto& c = r.pts[tri[2]];
+                    const double det = (b.x-a.x)*(c.z-a.z) - (c.x-a.x)*(b.z-a.z);
+                    const double u = ((x-a.x)*(c.z-a.z) - (80-a.z)*(c.x-a.x)) / det;
+                    const double v = ((80-a.z)*(b.x-a.x) - (x-a.x)*(b.z-a.z)) / det;
+                    if (u >= 0 && v >= 0 && u+v <= 1) { got = a.y + u*(b.y-a.y) + v*(c.y-a.y); found = true; break; }
+                }
+                True("profile is covered", found && bank::Height(s, x, 80, &want));
+                Near("native centreline follows vertical curve", got, want, 0.02);
+            }
+        }
+    }
+    {
+        bank::Surface s;
+        s.el = {
+            {.s0=0, .len=2, .ay=10, .bx=2, .by=11, .tx=1},
+            {.s0=2, .len=2, .ax=2, .ay=11, .bx=2, .bz=2, .by=10, .tz=1}
+        };
+        s.total = s.roadEnd = 4;
+        bank::SmoothGrades(s, 30, 6);
+        bank::Edge left, right;
+        double x, z, y = 0, tx, tz;
+        True("smoothed grade break has two straight legs", s.el.size() == 2 && !s.el[0].arc && !s.el[1].arc && !s.grades.empty());
+        True("mitre can be sampled", bank::At(s, 2, &x, &z, &y, &tx, &tz) && bake::EdgePair(s, 2, .5, &left, &right));
+        Near("mitre stays centered on the smoothed grade", (left.y+right.y)*.5, y);
+    }
     {
         const auto alignment = A(F({{0,0,0},{20,0,0},{40,0,0}}), 8);
         const auto road = bank::Make(alignment, nullptr, 0, 1, nullptr, {4, 12});

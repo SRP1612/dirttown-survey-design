@@ -1,0 +1,90 @@
+#include "../src/design_sync.h"
+#include <cassert>
+#include <iostream>
+
+int main() {
+    using namespace design_sync;
+    std::vector<stake::Stick> groups[8];
+    auto& blue = groups[1];
+    blue = {{1,2,3,4,0,7},{4,5,6,7,0,8},{7,9,8,1,0,9}};
+    auto layout = Identify(groups,2);
+    assert(layout.signature && layout.Has(1,8));
+    std::reverse(blue.begin(),blue.end());
+    blue[1].base += 1;
+    assert(Identify(groups,2).signature == layout.signature);
+    assert(Identify(groups,0).signature != layout.signature);
+    blue[1].mark += .02f;
+    assert(Identify(groups,2).signature != layout.signature);
+    blue[1].id = 9;
+    assert(!Identify(groups,2).signature);
+    Snapshot s{"12345678",32,layout.signature,1};
+    s.geometry=456;
+    eg::Grid ground{0,0,1,2,2,{1,2,3,NAN}};
+    s.ground=GroundId(ground);
+    assert(s.ground);
+    Snapshot loaded;
+    eg::Grid survey;
+    auto file=Attachment(s,&ground);
+    assert(ReadAttachment(file,loaded,survey) && GroundId(survey)==s.ground);
+    assert(!ReadAttachment(file.substr(0,file.size()-1),loaded,survey));
+    assert(!ReadAttachment(file+"x",loaded,survey));
+    assert(!ReadAttachment(Encode(s),loaded,survey));
+    file[file.size()-8]^=1;
+    assert(!ReadAttachment(file,loaded,survey));
+    auto small=s;
+    small.ground=0;
+    assert(ReadAttachment(Attachment(small,nullptr),loaded,survey) && survey.Empty() && !loaded.ground);
+    ground.y[3]=-NAN;
+    assert(GroundId(ground)==s.ground);
+    ground.x0++;
+    assert(GroundId(ground)!=s.ground);
+    ground.x0--; ground.y[3]=4;
+    assert(GroundId(ground)!=s.ground && !GroundId({}));
+    ground.y.assign(4,NAN);
+    assert(!GroundId(ground));
+    auto& d = s.view;
+    d.cut=3.25; d.fill=.75; d.reach=32; d.tolerance=.11; d.cell=.75; d.density=2;
+    uint64_t key = (2ull<<32) | 8;
+    d.banks[key] = bank::DegToPct(24);
+    d.radii[key] = 9.25;
+    d.grades[key] = 0;
+    d.verticals[key] = 12;
+    d.widths[bank::RoadWidthKey(1,8,9)] = 4;
+    d.loops.on[1] = true;
+    d.loops.ids[1] = {7,8,9};
+    d.paths.col[1].manual = true;
+    d.paths.col[1].chains.push_back({{7,8,9},true});
+    d.radii[key+3] = 5;
+    assert(!d.Matches(layout));
+    d.Filter(layout);
+    assert(d.Matches(layout) && d.radii.size()==1);
+    Snapshot guest;
+    auto bytes = Encode(s);
+    assert(Decode(bytes,guest) && Encode(guest)==bytes && guest.view.Matches(layout));
+    assert(guest.ground==s.ground && guest.geometry==s.geometry && guest.view.tolerance==.11);
+    auto invalid=s;
+    invalid.view.cut=21;
+    assert(!Decode(Encode(invalid),guest));
+    assert(Settings(invalid.view)!=Settings(d) && RoadOverrides(invalid.view)==RoadOverrides(d));
+    invalid=s; invalid.view.banks[key]=3;
+    assert(Settings(invalid.view)==Settings(d) && RoadOverrides(invalid.view)!=RoadOverrides(d));
+    for (auto field : {&Design::fill,&Design::reach,&Design::tolerance,&Design::cell,&Design::density}) {
+        invalid=s; invalid.view.*field=-.01;
+        assert(!Decode(Encode(invalid),guest));
+    }
+    invalid=s; invalid.geometry=0;
+    assert(!Decode(Encode(invalid),guest));
+    assert(guest.view.banks.at(key)==d.banks.at(key) && guest.view.paths.col[1]==d.paths.col[1]);
+    assert(!Decode(bytes.substr(0,bytes.size()-3),guest));
+    bytes[5]='!';
+    assert(!Decode(bytes,guest));
+    assert(!Decode(string(kMaxBytes+1,'x'),guest));
+    s.view.banks[key]=101;
+    assert(!Decode(Encode(s),guest));
+    s.view.banks[key]=0;
+    s.view.paths.col[1].unlinked={8};
+    assert(!s.view.Matches(layout));
+    s.code="../12345";
+    assert(!Decode(Encode(s),guest));
+    std::cout << "Design sync snapshot tests passed\n";
+}

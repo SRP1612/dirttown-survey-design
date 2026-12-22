@@ -38,12 +38,19 @@ struct Joint {
     string parent,child,kind,axis,level;
     std::vector<string> vectors, keys;
 };
+struct Control {
+    string name, label, kind;
+    std::map<string,string> bindings;
+};
 struct Model {
     string id, build, revision, attachment;
     bool pinned=false, fixedBucket=false;
     std::vector<Axis> axes;
     std::map<string,int> bodies;
     std::map<string,Joint> joints;
+    std::vector<Control> controls;
+    std::map<string,string> leverForJoint;
+    std::map<string,Axis> declared;
     string Key() const { return build+"|"+id+"|"+revision+"|"+attachment; }
     Axis* Find(const string& key) {
         for (auto& a:axes) if (a.key==key) return &a;
@@ -107,7 +114,7 @@ inline void Definition(Model& model,string_view text) {
         auto fields=InlineFields(edge.substr(1,edge.size()-2));
         model.fixedBucket=Literal(fields["body"])=="bucket";
     }
-    std::map<string,Axis> limits;
+    auto& limits=model.declared;
     std::map<string,Fields> controls;
     std::vector<Fields> rams;
     std::vector<string> controlOrder;
@@ -117,7 +124,12 @@ inline void Definition(Model& model,string_view text) {
         string name(Literal(f["name"]));
         if (section=="[[ram]]") rams.push_back(f);
         if (!SimpleName(name)) return;
-        if (section=="[[control]]") { controls[name]=f; controlOrder.push_back(name+".value"); }
+        if (section=="[[control]]") {
+            controls[name]=f; controlOrder.push_back(name+".value");
+            Control c{name,string(Literal(f["label"])),string(Literal(f["kind"]))};
+            for (auto k:{"key","pad","stick"}) if (f.contains(k)) c.bindings[k]=f[k];
+            model.controls.push_back(std::move(c));
+        }
         if (section=="[[body]]") model.bodies.emplace(name,int(model.bodies.size()));
         if (section!="[[joint]]") return;
         auto& j=model.joints[name];
@@ -175,6 +187,7 @@ inline void Definition(Model& model,string_view text) {
         if (!SimpleName(key) || !lever.ends_with(".value") || model.Find(key)) continue;
         lever.resize(lever.size()-6);
         if (!SimpleName(lever)) continue;
+        model.leverForJoint[key]=lever;
         auto& c=controls[lever];
         Axis a=limits[key];a.key=key;a.label=Literal(c["label"]);
         if (a.label.empty()) a.label=lever;

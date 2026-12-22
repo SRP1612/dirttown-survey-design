@@ -35,7 +35,7 @@ struct Build {
     uint32_t ground; const char* hGround; uint32_t rot; uint32_t heading;
     uint32_t mach, seat, player, walkers;
 };
-inline constexpr Build kPublic{"8bc760ee0dcf", 34397464, 0xD19D00, "c5e057db448b81202c0000", 0x1BE02F0, 0x1170,
+inline constexpr Build kPublic{"8bc760ee0dcf", 34397464, 0xD19D00, "c5e057db448b81202c0000", 0x1BE02F0, 0x1190,
                                0x15760, 0x15B5C, 0x15C14, 0x15690};
 using GroundFn = float (*)(uintptr_t site, float x, float z);   // kit_bring.cpp:367
 using RotFn = float* (*)(float* out, uintptr_t m);              // kit_bring.cpp:57: out = quaternion (x, y, z, w)
