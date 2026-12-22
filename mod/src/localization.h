@@ -1,5 +1,7 @@
 #pragma once
 #include "sentence.h"
+#include <algorithm>
+#include <iterator>
 #include "imgui.h"
 #include "imgui_internal.h"
 
@@ -35,6 +37,22 @@ inline Label Resolve(Message msg, ImFont* preferred, const char* suffix = "") {
             if (face != preferred && covers(face)) return {text, face};
     }
     return {msg.text[0], preferred};
+}
+// Exact UI captions only. Keep the original string (including hidden IDs)
+// for interaction, dispatch and evidence. Never run player names through this.
+inline Label Caption(const char* id, ImFont* preferred) {
+    if (language && id) {
+        std::string_view key(id);
+        key = key.substr(0, key.find("##"));
+        const auto end = std::end(captions);
+        auto it = std::lower_bound(std::begin(captions), end, key,
+            [](Message m, std::string_view s) { return m.text[0] < s; });
+        if (it != end && key == it->text[0]) {
+            auto label = Resolve(*it, preferred);
+            if (label.text != it->text[0]) return label;
+        }
+    }
+    return {id, preferred};
 }
 // A formatted line owns its text. Its font belongs to this frame only.
 struct Line {

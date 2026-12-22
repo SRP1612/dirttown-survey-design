@@ -673,7 +673,7 @@ FileProjectSave = { source = "1. Use File > Export{0} to save all roads, pads an
 FileProjectSend = { source = "2. Open Files, then share. Send the .sdpoints file to the other player. Civil 3D files are in civil3d.", text = "2. 点击“打开文件夹”，进入 share，将 .sdpoints 文件发送给对方。Civil 3D 文件位于 civil3d 文件夹。" }
 FileAddHeading = { source = "ADD A DESIGN", text = "添加设计" }
 FileAddFolder = { source = "1. Open the same map. Put the .sdpoints, .dtdesign or .sticks.csv file in the import folder.", text = "1. 打开同一张地图，将 .sdpoints、.dtdesign 或 .sticks.csv 文件放入 import 文件夹。" }
-FileAddConfirm = { source = "2. Choose Edit, then File > Import. Click Add, then confirm within 10 seconds to append new elements. Game stakes stay unchanged.", text = "2. 选择“编辑”，再选择“文件 > 导入”。点击 Add 并在 10 秒内确认，即可追加新要素。游戏标桩保持不变。" }
+FileAddConfirm = { source = "2. Choose Edit, then File > Import. Click Add, then confirm within 10 seconds to append new elements. Game stakes stay unchanged.", text = "2. 选择“编辑”，再选择“文件 > 导入”。点击“添加” 并在 10 秒内确认，即可追加新要素。游戏标桩保持不变。" }
 FileAddUndo = { source = "3. Undo removes the entire import. Your local design settings still apply.", text = "3. 撤销可移除本次导入的全部内容。设计仍使用本地设置。" }
 FileBranches = { source = "Native branches copy their anchor positions. Use Connect for fitted junctions.", text = "游戏原生支路会复制锚点位置。如需拟合交叉口，请使用 Connect。" }
 FileRecovery = { source = "RECOVER A PROJECT", text = "恢复项目" }
@@ -699,7 +699,7 @@ FilePlantHeading = { source = "PLANT ONE YOU WERE SENT", text = "按收到的设
 FilePlantFolder = { source = "1. Press FILES, open import and save the .dtdesign file you got there.", text = "1. 点击“打开文件夹”，打开 import，将收到的 .dtdesign 文件保存到该文件夹中。" }
 FilePlantMap = { source = "2. Load the same map it was made on. Open the map and choose Edit.", text = "2. 载入创建设计时使用的地图。打开地图界面，选择“编辑”。" }
 FilePlantChoose = { source = "3. Press IMPORT and find the file (newest first). \"same terrain\" means it was made on this map; \"other terrain\" means it was not.", text = "3. 点击“导入”，按从新到旧的顺序查找文件。same terrain 表示设计来自当前地图，other terrain 表示来自其他地图。" }
-FilePlantConfirm = { source = "4. Press PLANT, then PLANT again within 10 s. Only the colours in the file are replaced; your other colours stay.", text = "4. 点击 PLANT，在 10 秒内再次点击 PLANT 确认。仅替换文件中包含的颜色，其他颜色保持不变。" }
+FilePlantConfirm = { source = "4. Press PLANT, then PLANT again within 10 s. Only the colours in the file are replaced; your other colours stay.", text = "4. 点击“放置标桩”，在 10 秒内点击“确认放置？”。仅替换文件中包含的颜色，其他颜色保持不变。" }
 FilePlantUndo = { source = "5. Changed your mind? Use {0} to reverse the whole import.{1}", text = "5. 如需取消本次导入，请使用 {0} 撤销全部导入内容。{1}" }
 FilePreviewKey = { source = " ({0} previews the newest file. Press again within 10 s to plant.)", text = "（按 {0} 预览最新文件，10 秒内再按一次即可放置标桩。）" }
 FileLoop = { source = "Note (loop roads): newer .dtdesign files restore loop roads automatically. If an older export imports as an open road, select an end stick and choose Loop road{0} to close the loop again.", text = "较新的 .dtdesign 文件会自动恢复环路。若旧文件中的环路导入后未闭合，请选择端点标桩并点击 Loop road{0}，重新闭合环路。" }
@@ -777,3 +777,153 @@ FileNeedSite = { source = "Snapshots need a known site with live Game stakes.", 
 FileCloseFirst = { source = "Close snapshot to change your local road, slope or pad settings.", text = "请先关闭快照，再修改本地道路、边坡或场坪设置。" }
 FileWriteFailed = { source = "S&D write failed ({0}). Current points may not reopen.", text = "S&D 写入失败（{0}）。当前设计点可能无法重新打开。" }
 FileEditFailed = { source = "S&D points - {0}", text = "S&D 设计点：{0}" }
+UiImportExportedDesignsShareFolder = { source = "EXPORTED DESIGNS (SHARE FOLDER)", text = "已导出的设计（分享文件夹）" }
+UiImportDesignsInTheImportFolder = { source = "DESIGNS IN THE IMPORT FOLDER", text = "导入文件夹中的设计" }
+UiImportImportFolder = { source = "Import folder", text = "导入文件夹" }
+UiImportShareFolder = { source = "Share folder", text = "分享文件夹" }
+UiImportLast7Days = { source = "Last 7 days", text = "最近 7 天" }
+UiImportRefresh = { source = "Refresh", text = "刷新" }
+UiImportOpenFolder = { source = "Open folder", text = "打开文件夹" }
+UiImportClose = { source = "Close", text = "关闭" }
+UiImportSureAdd = { source = "Sure? add", text = "确认添加？" }
+UiImportAdd = { source = "Add", text = "添加" }
+UiImportSurePlant = { source = "Sure? plant", text = "确认放置？" }
+UiImportPlant = { source = "Plant", text = "放置标桩" }
+UiImportApplyToAllPads = { source = "Apply to all pads", text = "应用到所有场坪" }
+UiImportSameTerrain = { source = "same terrain", text = "相同地形" }
+UiImportChooseEditToImportCopyOr = { source = "Choose Edit to import, copy or plant points.", text = "选择“编辑”即可导入、复制或放置点。" }
+UiImportListSdpointsDtdesignAndSticksCsv = { source = "List .sdpoints, .dtdesign and .sticks.csv files.", text = "列出 .sdpoints、.dtdesign 和 .sticks.csv 文件。" }
+UiImportListDtdesignAndSticksCsvFiles = { source = "List .dtdesign and .sticks.csv files in the import folder (designs from other players).", text = "列出导入文件夹中其他玩家的 .dtdesign 和 .sticks.csv 文件。" }
+UiImportListYourOwnExportedDesignsIn = { source = "List your own exported designs in the share folder.", text = "列出分享文件夹中自己导出的设计。" }
+UiImportListOnlyTheFilesSavedIn = { source = "List only the files saved in the last 7 days.", text = "仅列出最近 7 天保存的文件。" }
+UiImportListEveryFileInThisFolder = { source = "List every file in this folder, newest first.", text = "列出此文件夹中所有文件，最新的排在前面。" }
+UiImportRescanThisFolderForNewOr = { source = "Rescan this folder for new or updated design files.", text = "重新扫描文件夹，查找新增或更新的设计文件。" }
+UiImportOpenTheShareFolderInExplorer = { source = "Open the share folder in Explorer.", text = "在资源管理器中打开分享文件夹。" }
+UiImportOpenTheImportFolderInExplorer = { source = "Open the import folder in Explorer.", text = "在资源管理器中打开导入文件夹。" }
+UiImportPutASdpointsDtdesignOrSticks = { source = "Put a .sdpoints, .dtdesign or .sticks.csv file in the import folder and press Refresh.", text = "将 .sdpoints、.dtdesign 或 .sticks.csv 文件放入导入文件夹，然后点击“刷新”。" }
+UiImportNoneYetPutADtdesignFile = { source = "None yet. Put a .dtdesign file in the import folder (OPEN FOLDER opens it; another player finds theirs in their share folder), then press REFRESH.", text = "暂无文件。点击“打开文件夹”，将好友分享文件夹中的 .dtdesign 文件放入导入文件夹，然后点击“刷新”。" }
+UiImportSaveTheFileSPadMax = { source = "Save the file's pad max edge for all pads. Import keeps your setting. Undo does not change settings.", text = "将文件中的最大边长保存为所有场坪的设置。导入时保留当前设置。撤销不会更改设置。" }
+UiImportAppendAsNewSDElements = { source = "Append as new S&D elements. Click again within 10 seconds to confirm. Undo removes all added points.", text = "追加为新的 S&D 要素。请在 10 秒内再次点击确认。撤销将移除所有新增点。" }
+UiImportThisFileWasMadeOnOther = { source = "This file was made on other terrain: its sticks will not sit right here. Press twice to plant anyway.", text = "此文件来自其他地形，标桩位置可能不合适。仍要放置请点击两次。" }
+UiImportPressOnceToSeeWhatIt = { source = "Press once to see what it replaces, again within 10 s to plant.", text = "点击一次查看将替换的内容，10 秒内再次点击放置。" }
+UiMapShow = { source = "SHOW", text = "显示" }
+UiMapHide = { source = "HIDE", text = "隐藏" }
+UiMapRightEdge = { source = "right edge", text = "右边缘" }
+UiMapRadialKey = { source = "radial key", text = "轮盘键" }
+UiMapJoystickController = { source = "Joystick / controller", text = "摇杆 / 控制器" }
+UiMapKeyboardMouse = { source = "Keyboard / mouse", text = "键盘 / 鼠标" }
+UiMapSave = { source = "Save", text = "保存" }
+UiMapClear = { source = "Clear", text = "清除" }
+UiMapStopListening = { source = "Stop listening", text = "停止监听" }
+UiMapPressAKey = { source = "Press a key", text = "按下按键" }
+UiMapPickFromList = { source = "Pick from list", text = "从列表选择" }
+UiMapPressAKeyOrMouse35 = { source = "Press a key or Mouse3-5 now. Hold Ctrl, Alt or Shift for a combination.", text = "现在按键或鼠标键 3–5。可按住 Ctrl、Alt 或 Shift 组合使用。" }
+UiMapReleaseTheShortcutToContinue = { source = "Release the shortcut to continue.", text = "松开快捷键继续。" }
+UiMapDefault = { source = "Default", text = "默认" }
+UiMapChangeThisShortcut = { source = "Change this shortcut", text = "更改此快捷键" }
+UiMapGameStakesToSDPoints = { source = "GAME STAKES TO S&D POINTS", text = "将游戏标桩复制为 S&D 点" }
+UiMapNoGameStakesToCopy = { source = "No game stakes to copy.", text = "没有可复制的游戏标桩。" }
+UiMapConfirmCopy = { source = "Confirm copy", text = "确认复制" }
+UiMapCopyToSD = { source = "Copy to S&D", text = "复制到 S&D" }
+UiMapAddTheChosenColoursToYour = { source = "Add the chosen colours to your S&D project as new elements. Game stakes stay. Undo in S&D points removes the copy.", text = "将所选颜色作为新要素添加到 S&D 项目，保留游戏标桩。在 S&D 点模式下撤销可移除副本。" }
+UiMapClickAgainWithin10STo = { source = "Click again within 10 s to copy.", text = "10 秒内再次点击即可复制。" }
+UiMapSDPointsToGameStakes = { source = "S&D POINTS TO GAME STAKES", text = "将 S&D 点放置为游戏标桩" }
+UiMapTheGameHas8StakeColours = { source = "The game has 8 stake colours. Clear another element first.", text = "游戏只有 8 种标桩颜色。请先取消选择其他要素。" }
+UiMapPlantTheChosenSDElements = { source = "Plant the chosen S&D elements as game stakes. Chosen colours are replaced and other colours stay. One Undo takes it back. Joins, widths and ramps stay in S&D.", text = "将所选 S&D 要素放置为游戏标桩。只替换所选颜色，可一次撤销。连接、宽度和坡道保留在 S&D 中。" }
+UiMapConfirmWithin30SToPlant = { source = "Confirm within 30 s to plant into empty colours.", text = "请在 30 秒内确认，将标桩放入空闲颜色。" }
+UiMapDeselectThisPointThePointStays = { source = "Deselect this point. The point stays in the design.", text = "取消选择此点。设计中仍保留该点。" }
+UiMapSetAll = { source = "Set all", text = "全部设置" }
+UiMapSet = { source = "Set", text = "设置" }
+UiMapSetEverySelectedPointToThis = { source = "Set every selected point to this elevation. Use +/- above to keep the height differences.", text = "将所有选中点设为此标高。要保留高差，请用上方的 +/-。" }
+UiMapOffset = { source = "Offset", text = "偏移" }
+UiMapAddASignedOffsetToEvery = { source = "Add a signed offset to every selected height. Keeps the slope.", text = "为每个选中点的标高加上带正负号的偏移量，保持坡度。" }
+UiMapHideTools = { source = "Hide tools", text = "收起工具" }
+UiMapMoreTools = { source = "More tools...", text = "更多工具…" }
+UiMapShowHeightMoveSnappingCurvePoints = { source = "Show height, move, snapping, curve points and loop tools.", text = "显示标高、移动、捕捉、曲线点和环路工具。" }
+UiMapShowOrHideExactHeightEntry = { source = "Show or hide exact height entry, Move to me, Snap to curve/edge, and Road Tools (Curve sticks, Loop road).", text = "显示或隐藏精确标高输入、移到此处、捕捉曲线或边缘及道路工具（曲线标桩、闭合道路）。" }
+UiMapPrev = { source = "Prev", text = "上一个" }
+UiMapNext = { source = "Next", text = "下一个" }
+UiMapNearest = { source = "Nearest", text = "最近" }
+UiMapToGround = { source = "To ground", text = "贴地" }
+UiMapSnapSelectedPointsToTheGround = { source = "Snap selected points to the ground height under them.", text = "将选中点移到各自下方的地面标高。" }
+UiMapSnapSelectedStickSToThe = { source = "Snap selected stick(s) to the current ground height under them.", text = "将所选标桩移到各自下方的当前地面标高。" }
+UiMapSnapCurve = { source = "Snap curve", text = "捕捉曲线" }
+UiMapSnapEdge = { source = "Snap edge", text = "捕捉边缘" }
+UiMapToRoad = { source = "To road", text = "移至道路" }
+UiMapRoadCentre = { source = "Road centre", text = "道路中心" }
+UiMapMoveHere = { source = "Move here", text = "移到此处" }
+UiMapRamp = { source = "Ramp", text = "坡道" }
+UiMapOpenLoop = { source = "Open loop", text = "断开环路" }
+UiMapLoopRoad = { source = "Loop road", text = "闭合道路" }
+UiMapSDKeepsPointOrderClose = { source = "S&D keeps point order. Close the road between its ends or open the loop.", text = "S&D 保持点的顺序。连接道路两端或断开环路。" }
+UiMapManualPath = { source = "Manual path", text = "手动路径" }
+UiMapManualRoadPathingIsOnStick = { source = "Manual road pathing is ON: stick order stays locked while dragging, and branches/T-junctions work in one colour. Click to reset to game auto-pathing.", text = "手动路径已开启。拖动时锁定标桩顺序，同色可建分支和丁字路口。点击恢复游戏自动路径。" }
+UiMapConnect = { source = "Connect", text = "连接" }
+UiMapClickAnotherEndToJoinRoads = { source = "Click another end to join roads or close a loop. Connect an end to an interior point for a T fork.", text = "点击另一端连接道路或闭合环路。将端点连到中间点可构成丁字路口。" }
+UiMapConnectTheSelectedStickToAnother = { source = "Connect the selected stick to another stick in the same colour (merge chains, close a loop, or attach a T-junction to a trunk stick).", text = "连接同色标桩，可合并路段、闭合环路或将支路连接到主路标桩。" }
+UiMapRelink = { source = "Relink", text = "恢复连接" }
+UiMapUnlink = { source = "Unlink", text = "断开" }
+UiMapDetachAJunctionOrSeparateThis = { source = "Detach a junction, or separate this point from its neighbours. Connect joins the ends again.", text = "断开交叉口或将此点与相邻点分离。用“连接”重新连接端点。" }
+UiMapReEnableAutoSnapForThis = { source = "Re-enable auto-snap for this stick.", text = "恢复此标桩的自动捕捉。" }
+UiMapDisableAutoSnapUnlinkThisStick = { source = "Disable auto-snap (unlink) this stick so it stays detached from road legs.", text = "关闭此标桩的自动捕捉，使其与路段保持分离。" }
+UiMapTracking = { source = "Tracking", text = "跟踪" }
+UiMapStopSDTracking = { source = "Stop S&D tracking.", text = "停止 S&D 跟踪。" }
+UiMapPasses = { source = "Passes", text = "分层" }
+UiMapDigPasses = { source = "Dig passes", text = "分层开挖" }
+UiMapPlanSteppedCutsOnTheSelected = { source = "Plan stepped cuts on the selected S&D road.", text = "为所选 S&D 道路规划分层开挖。" }
+UiMapWorld = { source = "World", text = "世界" }
+UiMapDepth = { source = "Depth", text = "深度" }
+UiMapSeeThru = { source = "See-thru", text = "透视" }
+UiMapDetail = { source = "Detail", text = "细节" }
+UiMapOwners = { source = "Owners", text = "所有者" }
+UiMapAuto = { source = "Auto", text = "自动" }
+UiMapFitTheTransitionLengthFromThe = { source = "Fit the transition length from the pad edge along the road within the slope limit.", text = "在坡度限制内，从场坪边缘沿道路计算过渡长度。" }
+UiMapExtendTheTransitionFartherAlongThe = { source = "Extend the transition farther along the road for a gentler grade.", text = "沿道路延长过渡段，使坡度更缓。" }
+UiMapDetachPad = { source = "Detach pad", text = "断开场坪" }
+UiMapRemoveTheTransitionAndKeepThe = { source = "Remove the transition and keep the original road and pad heights.", text = "移除过渡段，保留道路和场坪原有标高。" }
+UiMapTurnOnRoadCurvesInRoads = { source = "Turn on Road curves in Roads & Curves.", text = "请在“道路与曲线”中启用道路曲线。" }
+UiMapSelectThisRoadToAdjustThe = { source = "Select this road to adjust the entrance, detach it or use S&D tracking.", text = "选择此道路以调整入口、断开连接或使用 S&D 跟踪。" }
+UiMapFitTheRoadToThePad = { source = "Fit the road to the pad edge. Both keep their original point heights.", text = "将道路衔接到场坪边缘，双方保留原有点标高。" }
+UiMapPlaceAnOpenRoadEndInside = { source = "Place an open road end inside this pad to join it.", text = "将开放道路的一端放在此场坪内即可连接。" }
+UiMapPlaceEitherRoadEndOnA = { source = "Place either road end on a visible pad to join it.", text = "将道路任一端放在可见场坪上即可连接。" }
+UiMapOpenTheLoopToJoinRoads = { source = "Open the loop to join roads.", text = "请先断开环路再连接道路。" }
+UiMapJunctionsNeedRoadCurvesTurnThem = { source = "Junctions need Road curves. Turn them on in Roads & Curves.", text = "交叉口需要道路曲线。请在“道路与曲线”中开启。" }
+UiMapJoinToInsertAPointAt = { source = "Join to insert a point at road height. Via uses the current point numbers.", text = "连接时按道路标高插入点。途经点使用当前点号。" }
+UiMapHeightsDifferShiftDragTheRoad = { source = "Heights differ. Shift-drag the road end onto the point to match its height.", text = "标高不同。按住 Shift 将道路端点拖到该点以匹配标高。" }
+UiMapDetachThePadBeforeJoiningThese = { source = "Detach the pad before joining these roads.", text = "连接道路前请先断开场坪。" }
+UiMapCurveIntoTheBranchFromThis = { source = "Curve into the branch from this neighbouring point.", text = "从此相邻点沿曲线进入支路。" }
+UiMapEnterTheThroughRoadDirectly = { source = "Enter the through road directly.", text = "直接进入主路。" }
+UiMapKeepBothRoadsAndLetThese = { source = "Keep both roads and let these points move independently again.", text = "保留两条道路，让这些点恢复独立移动。" }
+UiMapDetachFittedJoin = { source = "Detach fitted join", text = "断开拟合连接" }
+UiMapJunctionsSnapARoadEndTo = { source = "Junctions: snap a road end to a segment or interior point. Shift-drag to match a point.", text = "交叉口：将道路端点捕捉到路段或中间点。按住 Shift 拖动以匹配目标点。" }
+UiMapBakeBothRoadEdgesIntoA = { source = "Bake both road edges into a spare game colour. Everyone can use Hold Grade on that pad, even without S&D.", text = "将道路两侧边缘烘焙到空闲的游戏颜色。即使没有 S&D，所有人也可在该场坪上使用 Hold Grade。" }
+UiMapOnlyTheHostCanPlantChoose = { source = "Only the host can plant. Choose the host's pad colour and compare the grade grid before grading.", text = "只有主机可放置标桩。选择主机的场坪颜色，整平前核对坡度网格。" }
+UiMapConfirmOrCancelTheCurrentPreview = { source = "Confirm or cancel the current preview first.", text = "请先确认或取消当前预览。" }
+UiMapFinishOrCancelDrawingFirst = { source = "Finish or cancel drawing first.", text = "请先完成或取消绘制。" }
+UiMapSelectARoadOrPadOn = { source = "Select a road or pad on the map.", text = "请在地图上选择道路或场坪。" }
+UiMapChoosePointsFromOneElement = { source = "Choose points from one element.", text = "请选择同一要素的点。" }
+UiMapUnlockTheSelectionFirst = { source = "Unlock the selection first.", text = "请先解锁所选内容。" }
+UiMapChooseGameStakesAsYourConfigured = { source = "Choose Game stakes as your configured design source to plant.", text = "请将设计来源设为游戏标桩后再放置。" }
+UiMapThisIsAlreadyAGamePad = { source = "This is already a game pad. Select its colour for Hold Grade.", text = "这已是游戏场坪。选择其颜色即可使用 Hold Grade。" }
+UiMapBakeDesignPadToGamePad = { source = "Bake design pad to game pad", text = "将设计场坪烘焙为游戏场坪" }
+UiMapBakeRoadwayToGamePad = { source = "Bake roadway to game pad", text = "将路面烘焙为游戏场坪" }
+UiMapBakeRoadwaySection = { source = "Bake roadway section", text = "烘焙路段" }
+UiMapAutoSubdivideSection = { source = "Auto subdivide section", text = "自动细分路段" }
+UiMapAutoSubdivideRoad = { source = "Auto subdivide road", text = "自动细分道路" }
+UiMapAutoSubdivideUsesEmptyUnlockedColours = { source = "Auto subdivide uses empty, unlocked colours as needed. Select one point for the whole open road or two ends for a section.", text = "自动细分按需使用未锁定的空闲颜色。选择一点处理整条开放道路，或选择两端处理路段。" }
+UiMapCtrlClickTwoEndsOnOne = { source = "Ctrl+click two ends on one open road. A section includes all points between them and ends midway around selected bends.", text = "按住 Ctrl 点击同一条开放道路上的两个端点。路段包含其间所有点，选中的弯道以中点为界。" }
+UiMapCopySelectedPointsToGameStakes = { source = "Copy selected points to game stakes", text = "将所选点复制为游戏标桩" }
+UiMapCopiesOnlyTheSelectedPointsRoad = { source = "Copies only the selected points. Road points make straight links without banking.", text = "仅复制选中点。道路点以直线连接，无弯道超高。" }
+UiMapCreateSDPad = { source = "Create S&D pad", text = "创建 S&D 场坪" }
+UiMapKeepAReadOnlyStripIn = { source = "Keep a read-only strip in Elements. This does not plant game stakes.", text = "在要素中保留只读带状场坪。不会放置游戏标桩。" }
+UiMapSaveName = { source = "Save name", text = "保存名称" }
+UiMapClearName = { source = "Clear name", text = "清除名称" }
+UiMapUnlockTheElementBeforeBaking = { source = "Unlock the element before baking.", text = "烘焙前请先解锁要素。" }
+UiMapCopyingSDElementsToGame = { source = "Copying S&D elements to game stakes needs solo play.", text = "仅单人模式可将 S&D 要素复制为游戏标桩。" }
+UiMapChooseGameStakesAsYourConfiguredMore = { source = "Choose Game stakes as your configured design source.", text = "请将设计来源设为游戏标桩。" }
+UiMapAutomatic = { source = "Automatic", text = "自动" }
+UiMapElementsV = { source = "Elements  v", text = "要素  v" }
+UiMapRightClickForElementActions = { source = "Right-click for element actions.", text = "右键查看要素操作。" }
+UiMapDrawARoadOrPadTo = { source = "Draw a road or pad to get started.", text = "绘制道路或场坪即可开始。" }
+UiMapNoMatchingElements = { source = "No matching elements.", text = "没有匹配的要素。" }
+UiMapPadsV = { source = "Pads  v", text = "场坪  v" }

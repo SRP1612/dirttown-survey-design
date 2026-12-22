@@ -4,7 +4,7 @@ The next public release includes an opt-in Simplified Chinese preview. Continue 
 
 ## Remaining in-game translation groups
 
-After **File, snapshots and recovery**, plan for about 14 more groups (roughly 11–17). These are player workflows, so a large menu may need two passes and related small ones can ship together. Update this list as groups land. The opt-in preview can ship while this list is still open.
+Import and export, conversion and map tools now have a first caption pass. The table tracks the original 14 groups through the remaining audit. These are player workflows, so a large menu may need two passes and related small ones can ship together. Update this list as groups land. The opt-in preview can ship while this list is still open.
 
 | Area | Planned groups | Count |
 |---|---|---:|
@@ -52,7 +52,7 @@ Follow [display.language](CHECKLIST.md#simplified-chinese-language-pilot) on bot
 
 The 748 messages cover the File menu, sharing instructions, snapshot status, project recovery, design checks and correction tips, all six map settings groups, road profiles, Layers, map and world visibility, guest access hints, Full and Lite views, Quantities, cut/fill layers, earthwork readings and coverage warnings, map navigation, Measure, design sources, Undo and Redo, Units & HUD, expanded point and banking information, the Draw menu, shared snapping and draft actions, pad shapes and heights, road locks, direction and parallel offsets, the destination picker, tooltips, snap and cursor measurements, Apply, drawing prompts and common refusals, plus the slip's position, heading, selected target, bearing, design height, expanded point coordinates and HERE readings. Check both shapes at normal and narrow widths. Keep punctuation with the preceding character, degree signs with angles and 按 Enter 键 together when it fits.
 
-For [file sharing](CHECKLIST.md#export-a-layout-from-each-source), open 文件 > 如何分享 in all three modes. Check shortcuts after rebinding and with no binding. Check the recovery section in S&D points and the distinction between 导出 and 导出设计 in multiplayer. Verify the same revision, survey progress and filename survive a language switch. A fluent player should check whether 一致 makes sense for a matching view even when the host has a newer snapshot. The separate import panel still uses English action names. Native toasts, technical failure details and logs retain their original wording.
+For [file sharing](CHECKLIST.md#export-a-layout-from-each-source), open 文件 > 如何分享 in all three modes. Check shortcuts after rebinding and with no binding. Check the recovery section in S&D points and the distinction between 导出 and 导出设计 in multiplayer. Verify the same revision, survey progress and filename survive a language switch. A fluent player should check whether 一致 makes sense for a matching view even when the host has a newer snapshot. Compare 添加 and 放置标桩 with their distinct confirmation buttons within ten seconds. Check both folder filters and rejected files. Native toasts, technical failure details and logs retain their original wording.
 
 For [design checks](CHECKLIST.md#locate-a-steep-leg), switch languages with the same report open. Compare the error, warning and advisory counts, the colour or element ID and the units. Have a fluent reviewer check the difference between 高 and 低 at a join and the two grade thresholds. Hover for a correction hint, then click and verify the selected points. Repeat with a locked colour.
 

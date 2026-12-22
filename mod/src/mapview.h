@@ -127,6 +127,35 @@
 #include "validate.h"
 
 namespace mapview {
+inline float CaptionWidth(const char* id, float size = paper::kCaps) {
+    auto c = l10n::Caption(id, paper::fBold);
+    if (c.text == id) return paper::ButtonW(id, size);
+    paper::Font font(c.font, size);
+    return std::floor(ImGui::CalcTextSize(c.text).x + 26 * paper::S());
+}
+inline bool CaptionButton(const char* id, ImVec2 size, bool selected, float px = paper::kCaps, float height = 0) {
+    using namespace paper;
+    auto c = l10n::Caption(id, fBold);
+    if (c.text == id) return paper::Button(id, size, selected, px, height);
+    Font font(c.font, px);
+    auto ts = ImGui::CalcTextSize(c.text);
+    ImVec2 box(size.x > 0 ? size.x : ts.x + 26*S(), height > 0 ? height : RowH());
+    bool hit = ImGui::InvisibleButton(id, box);
+    auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+    auto dl = ImGui::GetWindowDrawList();
+    bool ink = selected || ImGui::IsItemActive();
+    if (ink || ImGui::IsItemHovered()) dl->AddRectFilled(a,b,ink ? kInk : Col(kInk,0.11f));
+    if (!ink) Frame(dl,a,b,Px(2),kInk);
+    dl->AddText(ImVec2(a.x + floorf((box.x-ts.x)/2),a.y + floorf((box.y-ts.y)/2)),ink ? kPaper : kInk,c.text);
+    return hit;
+}
+inline void CaptionDim(const char* text, ImU32 colour = paper::kMuted) {
+    auto c = l10n::Caption(text, paper::fLabel);
+    paper::Font font(c.font, paper::kSmall);
+    ImGui::PushStyleColor(ImGuiCol_Text, colour);
+    ImGui::TextUnformatted(c.text);
+    ImGui::PopStyleColor();
+}
 
 using selection::StickRef;                              // (area, id): a stick by identity, never by index
 
@@ -1871,7 +1900,9 @@ inline std::string BakeNotice(const std::string& name, const std::string& detail
     return "Bake refused. See the map banner.";
 }
 inline void PanelNote(const char* text, float width, ImU32 colour = paper::kMuted, ImFont* face = paper::fLabel) {
-    paper::Font font(face,paper::kSmall);
+    auto c = l10n::Caption(text, face);
+    text = c.text;
+    paper::Font font(c.font,paper::kSmall);
     ImGui::PushStyleColor(ImGuiCol_Text,colour);
     ImGui::TextUnformatted(WrappedText(text,width).c_str());
     ImGui::PopStyleColor();
@@ -1883,7 +1914,9 @@ inline void TipNow(const char* t, bool above = false, ImFont* face = nullptr) {
     ImGui::PushStyleColor(ImGuiCol_Border, ImGui::ColorConvertU32ToFloat4(paper::kInk));
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(paper::kInk));
     {
-        paper::Font f(face ? face : paper::fLabel, paper::kSmall);
+        auto c = l10n::Caption(t, face ? face : paper::fLabel);
+        t = c.text;
+        paper::Font f(c.font, paper::kSmall);
         const std::string wrapped = WrappedText(t, ImGui::GetFontSize() * 28);
         const ImVec2 ts = ImGui::CalcTextSize(wrapped.c_str());
         const ImGuiStyle& style = ImGui::GetStyle();
@@ -2005,7 +2038,7 @@ inline void ObserveTool(const char* label) {
         observing->hover = std::string_view(label).substr(0, strcspn(label, "#"));
 }
 inline bool MapButton(const char* label, ImVec2 size, bool on, float fontSize, float height) {
-    const bool hit = paper::Button(label, size, on, fontSize, height);
+    const bool hit = CaptionButton(label, size, on, fontSize, height);
     ObserveTool(label);
     if (ImGui::GetItemFlags() & ImGuiItemFlags_Disabled)
         ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), paper::Col(paper::kPaper, 0.60f));
@@ -2016,11 +2049,15 @@ inline bool Tool(const char* label, bool on, float full, float* used, const char
                  bool flat = false, l10n::Label caption = {}) {
     const float k = paper::S(), gap = 5 * k;
     float w;
+    if (!caption.text) {
+        auto c = l10n::Caption(label, paper::fBold);
+        if (c.text != label) caption = c;
+    }
     if (caption.text) {
         paper::Font font(caption.font, paper::kCaps);
         w = std::floor(ImGui::CalcTextSize(caption.text).x + 26 * k);
-    } else w = paper::ButtonW(label);
-    if (minW) w = std::max(w, paper::ButtonW(minW));
+    } else w = CaptionWidth(label);
+    if (minW) w = std::max(w, CaptionWidth(minW));
     if (flat) w -= 14 * k;
     if (*used > 0 && !newRow && *used + gap + w <= full) { ImGui::SameLine(0, gap); *used += gap + w; }
     else {
@@ -2167,7 +2204,7 @@ inline l10n::Label BarCaption(l10n::Message msg) {
 }
 inline float BarWidth(l10n::Message msg) {
     const auto label = BarCaption(msg);
-    if (!label.text) return paper::ButtonW(msg.text[0]);
+    if (!label.text) return CaptionWidth(msg.text[0]);
     paper::Font font(label.font, paper::kCaps);
     return std::floor(ImGui::CalcTextSize(label.text).x + 26 * paper::S());
 }
@@ -2846,7 +2883,7 @@ inline void DrawBindingEditor(MapState& st, const MapInput& in) {
         ImGui::TextWrapped("Press a key or Mouse3-5 now. Hold Ctrl, Alt or Shift for a combination.");
         Note("Esc stops listening. Use Save to apply the new shortcut.");
     } else if (edit.input == Editor::Releasing) {
-        Dim("Release the shortcut to continue.", kInk);
+        CaptionDim("Release the shortcut to continue.", kInk);
     } else if (edit.input == Editor::Picker) {
         used = 0;
         if (Tool("Ctrl##mod", c.ctrl, width, &used)) c.ctrl = !c.ctrl;
@@ -3607,14 +3644,14 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
         any = true;
         char label[48];
         snprintf(label, sizeof label, "%s %d##copyCol%d", kColourNames[a], count[a], a);
-        const float w = ButtonW(label);
+        const float w = CaptionWidth(label);
         if (x > 0 && x + gapX + w <= full) ImGui::SameLine(0, gapX); else x = 0;
         const bool on = (st.copyColours >> a) & 1;
         if (Button(label, ImVec2(w, 0), on, kCaps, h)) { st.copyColours ^= 1u << a; st.copyConfirmUntil = 0; }
         x += (x > 0 ? gapX : 0) + w;
         if (on) chosen |= 1u << a;
     }
-    if (!any) Dim("No game stakes to copy.");
+    if (!any) CaptionDim("No game stakes to copy.");
     else {
         const bool armed = now < st.copyConfirmUntil;
         ImGui::BeginDisabled(!st.edit || !chosen);
@@ -3628,7 +3665,7 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
         }
         Tip("Add the chosen colours to your S&D project as new elements. Game stakes stay. Undo in S&D points removes the copy.");
         ImGui::EndDisabled();
-        if (armed) { ImGui::SameLine(0, gapX); Dim("Click again within 10 s to copy."); }
+        if (armed) { ImGui::SameLine(0, gapX); CaptionDim("Click again within 10 s to copy."); }
     }
 
     const auto* features = in.projectFeatures;
@@ -3849,7 +3886,7 @@ inline void DrawSelExtraTools(MapState& st, const MapInput& in, const std::vecto
     };
     const bool canEdge = pf.pad || (!pf.closed && (selPoint == 0 || selPoint + 1 == pf.pts.size()));
     ImGui::Dummy(ImVec2(1, 2 * k));
-    if (paper::Button(st.panelToolsOpen ? "Hide tools##spxt" : "More tools...##spxt", ImVec2(inner, 0), st.panelToolsOpen, kCaps, std::floor(22 * k)))
+    if (CaptionButton(st.panelToolsOpen ? "Hide tools##spxt" : "More tools...##spxt", ImVec2(inner, 0), st.panelToolsOpen, kCaps, std::floor(22 * k)))
         st.panelToolsOpen = !st.panelToolsOpen;
     Tip(in.independent ? "Show height, move, snapping, curve points and loop tools." : "Show or hide exact height entry, Move to me, Snap to curve/edge, and Road Tools (Curve sticks, Loop road).");
     if (!st.panelToolsOpen) return;
@@ -4947,7 +4984,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (in.design) for (auto& ft : in.design->f) if (ft.area == ca) for (auto& q : ft.pts) if (q.id) all.push_back({ca, q.id});
                     char head[160];
                     snprintf(head, sizeof head, in.independent ? "%s  %s  %d point%s" : "%s  %s  %d stick%s", design_names::Title(SlotLabel(in, ca).c_str(), nm).c_str(), KindOf(grp[ca]), grp[ca].sticks, grp[ca].sticks == 1 ? "" : "s");
-                    Dim(head);
+                    CaptionDim(head);
                     auto item = [&](const char* lab, bool on = true, bool keep = false) {
                         ImGui::BeginDisabled(!on);
                         const bool h = ImGui::Selectable(lab, false, keep ? ImGuiSelectableFlags_NoAutoClosePopups : 0, ImVec2(rowW, 0));
@@ -4974,8 +5011,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (st.colFocus) { ImGui::SetKeyboardFocusHere(); st.colFocus = false; }
                         ImGui::SetNextItemWidth(rowW);
                         if (ImGui::InputText("##dmName", st.colName, design_names::kMaxBytes + 1, ImGuiInputTextFlags_EnterReturnsTrue)) rename(st.colName);
-                        else if (paper::Button("Save name##dmS", ImVec2(0, 0), false, paper::kCaps)) rename(st.colName);
-                        else { ImGui::SameLine(0, 6 * k); if (paper::Button("Clear name##dmC", ImVec2(0, 0), false, paper::kCaps)) rename(""); }
+                        else if (CaptionButton("Save name##dmS", ImVec2(0, 0), false, paper::kCaps)) rename(st.colName);
+                        else { ImGui::SameLine(0, 6 * k); if (CaptionButton("Clear name##dmC", ImVec2(0, 0), false, paper::kCaps)) rename(""); }
                     }
                     ImGui::EndDisabled();
                     snprintf(lab, sizeof lab, in.independent ? "Select all %zu points (edit)##dmE" : "Select all %zu sticks (edit)##dmE", all.size());
@@ -5332,7 +5369,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         stickEvent(MapEvent::Select, first);
                         ImGui::CloseCurrentPopup();
                     }
-                    if (!matches) Dim(visibleRows.empty() ? "Draw a road or pad to get started." : "No matching elements.");
+                    if (!matches) CaptionDim(visibleRows.empty() ? "Draw a road or pad to get started." : "No matching elements.");
                 }
                 ImGui::EndChild();
                 listOpen = true;
@@ -6174,13 +6211,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         // ---- the SURVEY status slip: secondary site / stakeout / volume info kept off the HUD slip
         if (!st.focus && st.surveyOpen) {
             Rule();
-            const float full = ImGui::GetContentRegionAvail().x, cw = ButtonW("Close");
+            const float full = ImGui::GetContentRegionAvail().x, cw = CaptionWidth("Close");
             const ImVec2 top = ImGui::GetCursorScreenPos();
             { const auto title = l10n::Resolve(l10n::QtySurveyTitle, fBold);
               Font f(title.font, kCaps); ImGui::TextUnformatted(title.text); }
             const ImVec2 after = ImGui::GetCursorScreenPos();
             ImGui::SetCursorScreenPos(ImVec2(top.x + full - cw, top.y));
-            if (paper::Button("Close##survey", ImVec2(cw, 0), false, kCaps, std::floor(24 * k))) st.surveyOpen = false;
+            if (CaptionButton("Close##survey", ImVec2(cw, 0), false, kCaps, std::floor(24 * k))) st.surveyOpen = false;
             ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, top.y + 26 * k) + 2 * k));
             BeginSlip("##surveySlip", std::floor(260 * k));
             const auto& sv = in.survey;
@@ -6315,19 +6352,19 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         // ---- the KEYBINDS & MAP CONTROLS slip: every configurable shortcut and map mouse / keyboard control
         if (!st.focus && st.keysOpen) {
             Rule();
-            const float full = ImGui::GetContentRegionAvail().x, cw = ButtonW("Close");
+            const float full = ImGui::GetContentRegionAvail().x, cw = CaptionWidth("Close");
             const ImVec2 top = ImGui::GetCursorScreenPos();
             { Font f(fBold, kCaps); ImGui::TextUnformatted("KEYBINDS & MAP CONTROLS"); }
             const ImVec2 after = ImGui::GetCursorScreenPos();
             ImGui::SetCursorScreenPos(ImVec2(top.x + full - cw, top.y));
-            if (paper::Button("Close##keys", ImVec2(cw, 0), false, kCaps, std::floor(24 * k))) st.keysOpen = false;
+            if (CaptionButton("Close##keys", ImVec2(cw, 0), false, kCaps, std::floor(24 * k))) st.keysOpen = false;
             ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, top.y + 26 * k) + 2 * k));
             if (!st.keyEditor.setting.empty()) {
                 BeginSlip("##bindingEditor", std::floor(390 * k));
                 DrawBindingEditor(st, in);
                 EndSlip();
             } else {
-                if (MapButton("Change keys##changeKeys", ImVec2(ButtonW("Change keys"), 0), false, kCaps, std::floor(24*k)))
+                if (MapButton("Change keys##changeKeys", ImVec2(CaptionWidth("Change keys"), 0), false, kCaps, std::floor(24*k)))
                     EditBinding(st.keyEditor, in, "show map");
                 BeginSlip("##keybinds", std::floor(260 * k));
                 Note("Ctrl+click toggles points. Shift+drag a box left to add or right to replace. Ctrl always adds a box. In Properties, +/- shifts points together. Set all gives them one height.");
@@ -6348,13 +6385,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (!st.bakeError.empty() && !st.focus) {
             PanelNote(st.bakeError.c_str(),ImGui::GetContentRegionAvail().x,kRed);
             if (!st.bakeFault.empty()) {
-                if (paper::Button("Show on map##bakeFault",ImVec2(0,0),false)) {
+                if (CaptionButton("Show on map##bakeFault",ImVec2(0,0),false)) {
                     st.RememberView();
                     st.fitBake=true;
                 }
                 ImGui::SameLine();
             }
-            if (paper::Button("Dismiss##bakeError",ImVec2(0,0),false)) st.ClearBakeFault();
+            if (CaptionButton("Dismiss##bakeError",ImVec2(0,0),false)) st.ClearBakeFault();
         }
         if (st.gameBake && !st.focus) {
             Rule();
@@ -6382,7 +6419,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (!st.edit) PanelNote("You are in View. Switch to Edit, then confirm the bake.",ImGui::GetContentRegionAvail().x);
                 else if (in.independent) PanelNote("Confirm to switch to Game stakes and plant.",ImGui::GetContentRegionAvail().x);
                 if (!st.edit) {
-                    if (paper::Button("Switch to Edit##editGameBake", ImVec2(0,0), false, kCaps, std::floor(24*k))) {
+                    if (CaptionButton("Switch to Edit##editGameBake", ImVec2(0,0), false, kCaps, std::floor(24*k))) {
                         st.pen.returnToEdit = false; PenEnd(st.pen); st.edit = true;
                         st.bakeArmAt = ImGui::GetTime() + .6;   // Confirm takes this spot: a double-click must not plant
                     }
@@ -6401,7 +6438,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ImGui::SameLine();
             } else if (colour == -1) ImGui::TextWrapped("No empty, unlocked game colour. All eight are occupied or locked.");
             else ImGui::TextWrapped(in.independent ? "Checking the game's stake colours..." : "Waiting for live game stakes.");
-            if (paper::Button("Cancel##cancelGameBake", ImVec2(0,0), false, kCaps, std::floor(24*k))) {
+            if (CaptionButton("Cancel##cancelGameBake", ImVec2(0,0), false, kCaps, std::floor(24*k))) {
                 if (!in.independent && !copy.nativeBake) st.events.push_back(MapEvent{MapEvent::SwitchSource});
                 st.gameBake.reset();
                 st.fitBake=false;
@@ -6420,61 +6457,61 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const ImVec2 top = ImGui::GetCursorScreenPos();
             const char* heading = st.importFromShare ? "EXPORTED DESIGNS (SHARE FOLDER)" : "DESIGNS IN THE IMPORT FOLDER";
             float titleW = 0;
-            { Font f(fBold, kCaps); titleW = ImGui::CalcTextSize(heading).x; ImGui::TextUnformatted(heading); }
+            { auto c = l10n::Caption(heading, fBold); heading = c.text; Font f(c.font, kCaps); titleW = ImGui::CalcTextSize(heading).x; ImGui::TextUnformatted(heading); }
             const ImVec2 after = ImGui::GetCursorScreenPos();
             const float h = std::floor(24 * k), gapX = 5 * k;
             const bool showFilter = total > 0 && recent < total;
             char all[48] = ""; if (showFilter) snprintf(all, sizeof all, "All files (%d)##impall", total);
-            const float wImp = ButtonW("Import folder"), wShr = ButtonW("Share folder");
-            const float w7 = showFilter ? ButtonW("Last 7 days") : 0, wAll = showFilter ? ButtonW(all) : 0;
-            const float wRef = ButtonW("Refresh"), wOpen = ButtonW("Open folder"), wCls = ButtonW("Close");
+            const float wImp = CaptionWidth("Import folder"), wShr = CaptionWidth("Share folder");
+            const float w7 = showFilter ? CaptionWidth("Last 7 days") : 0, wAll = showFilter ? CaptionWidth(all) : 0;
+            const float wRef = CaptionWidth("Refresh"), wOpen = CaptionWidth("Open folder"), wCls = CaptionWidth("Close");
             const float filterW = showFilter ? (w7 + gapX + wAll + gapX) : 0;
             const float ctrlW = wImp + gapX + wShr + gapX + filterW + wRef + gapX + wOpen + gapX + wCls;
             if (titleW + 12 * k + ctrlW <= full)
                 ImGui::SetCursorScreenPos(ImVec2(top.x + full - ctrlW, top.y));
             else
                 ImGui::SetCursorScreenPos(ImVec2(top.x, after.y + 2 * k));
-            if (paper::Button("Import folder##impsrc0", ImVec2(wImp, 0), !st.importFromShare, kCaps, h) && st.importFromShare) {
+            if (CaptionButton("Import folder##impsrc0", ImVec2(wImp, 0), !st.importFromShare, kCaps, h) && st.importFromShare) {
                 st.importFromShare = false; MapEvent e{MapEvent::ImportScan}; e.area = 0; st.events.push_back(e);
             }
             Tip(in.independent ? "List .sdpoints, .dtdesign and .sticks.csv files." : "List .dtdesign and .sticks.csv files in the import folder (designs from other players).");
             ImGui::SameLine(0, gapX);
-            if (paper::Button("Share folder##impsrc1", ImVec2(wShr, 0), st.importFromShare, kCaps, h) && !st.importFromShare) {
+            if (CaptionButton("Share folder##impsrc1", ImVec2(wShr, 0), st.importFromShare, kCaps, h) && !st.importFromShare) {
                 st.importFromShare = true; MapEvent e{MapEvent::ImportScan}; e.area = 1; st.events.push_back(e);
             }
             Tip("List your own exported designs in the share folder.");
             if (showFilter) {
                 ImGui::SameLine(0, gapX);
-                if (paper::Button("Last 7 days##imp7", ImVec2(w7, 0), !st.importAll, kCaps, h)) st.importAll = false;
+                if (CaptionButton("Last 7 days##imp7", ImVec2(w7, 0), !st.importAll, kCaps, h)) st.importAll = false;
                 Tip("List only the files saved in the last 7 days.");
                 ImGui::SameLine(0, gapX);
-                if (paper::Button(all, ImVec2(wAll, 0), st.importAll, kCaps, h)) st.importAll = true;
+                if (CaptionButton(all, ImVec2(wAll, 0), st.importAll, kCaps, h)) st.importAll = true;
                 Tip("List every file in this folder, newest first.");
             }
             ImGui::SameLine(0, gapX);
-            if (paper::Button("Refresh##impref", ImVec2(wRef, 0), false, kCaps, h)) {
+            if (CaptionButton("Refresh##impref", ImVec2(wRef, 0), false, kCaps, h)) {
                 MapEvent e{MapEvent::ImportScan}; e.area = st.importFromShare ? 1 : 0; st.events.push_back(e);
             }
             Tip("Rescan this folder for new or updated design files.");
             ImGui::SameLine(0, gapX);
-            if (paper::Button("Open folder##impdir", ImVec2(wOpen, 0), false, kCaps, h)) {
+            if (CaptionButton("Open folder##impdir", ImVec2(wOpen, 0), false, kCaps, h)) {
                 MapEvent e{MapEvent::ImportFolder}; e.area = st.importFromShare ? 1 : 0; st.events.push_back(e);
             }
             Tip(st.importFromShare ? "Open the share folder in Explorer." : "Open the import folder in Explorer.");
             ImGui::SameLine(0, gapX);
-            if (paper::Button("Close##impcls", ImVec2(wCls, 0), false, kCaps, h)) st.importOpen = false;
+            if (CaptionButton("Close##impcls", ImVec2(wCls, 0), false, kCaps, h)) st.importOpen = false;
             const ImVec2 afterCtrl = ImGui::GetCursorScreenPos();
             ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, afterCtrl.y) + 2 * k));
             if (!st.edit) PanelNote("Choose Edit to import, copy or plant points.",full);
             if (in.canConvert) DrawStakeConvert(st, in, full);
             const bool showAll = st.importAll || recent == total;
             if (total == 0)
-                Dim(st.importFromShare
+                CaptionDim(st.importFromShare
                         ? ("No exported files in the share folder yet. Press FILE -> EXPORT" + ShortcutSuffix(in, "export design") + " to save one, then press REFRESH.").c_str()
                         : in.independent ? "Put a .sdpoints, .dtdesign or .sticks.csv file in the import folder and press Refresh."
                         : "None yet. Put a .dtdesign file in the import folder (OPEN FOLDER opens it; another player finds theirs in their share folder), then press REFRESH.");
             else if (!showAll && recent == 0) {
-                char t[96]; snprintf(t, sizeof t, "Nothing from the last 7 days. %d older file%s: press ALL FILES.", total, total == 1 ? "" : "s"); Dim(t);
+                char t[96]; snprintf(t, sizeof t, "Nothing from the last 7 days. %d older file%s: press ALL FILES.", total, total == 1 ? "" : "s"); CaptionDim(t);
             } else {
                 BeginSlip("##imports", std::floor(4.5f * 52 * k));
                 const float rw = ImGui::GetContentRegionAvail().x;
@@ -6484,7 +6521,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     ImGui::PushID(i);
                     const bool armed = in.importArmed == i;
                     const char* lab = in.independent ? (armed ? "Sure? add" : "Add") : (armed ? "Sure? plant" : "Plant");
-                    const float bw = ButtonW("Sure? plant");
+                    const float bw = CaptionWidth("Sure? plant");
                     const ImVec2 row = ImGui::GetCursorScreenPos();
                     {
                         Font f(fMonoBold, kSmall);
@@ -6495,14 +6532,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         }
                         ImGui::SameLine(0, 10 * k);
                         const ImU32 c = it.verdict == 1 ? IM_COL32(40, 120, 50, 255) : it.verdict == 0 ? kMuted : kRed;
-                        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(c)); ImGui::TextUnformatted(it.fit.c_str()); ImGui::PopStyleColor();
+                        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(c)); { auto c = l10n::Caption(it.fit.c_str(), fMonoBold); Font face(c.font, kSmall); ImGui::TextUnformatted(c.text); } ImGui::PopStyleColor();
                     }
-                    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + rw - bw - 12 * k); Dim(it.about.c_str()); ImGui::PopTextWrapPos();
+                    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + rw - bw - 12 * k); CaptionDim(it.about.c_str()); ImGui::PopTextWrapPos();
                     if (it.padMaxEdge >= 0 && it.padMaxEdge != in.settings.padMaxEdgeM) {
                         char diff[120];
                         snprintf(diff, sizeof diff, "Pad max edge  %.4g %s here / %.4g %s in file", readout::Length(in.settings.padMaxEdgeM), readout::Unit(), readout::Length(it.padMaxEdge), readout::Unit());
-                        Dim(diff);
-                        if (paper::Button("Apply to all pads", ImVec2(0, 0), false, kCaps, std::floor(26 * k))) {
+                        CaptionDim(diff);
+                        if (CaptionButton("Apply to all pads", ImVec2(0, 0), false, kCaps, std::floor(26 * k))) {
                             MapEvent e{MapEvent::Setting};
                             e.name = "pad max edge m";
                             snprintf(diff, sizeof diff, "%.17g", it.padMaxEdge);
@@ -6523,7 +6560,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     ImGui::PopID();
                 }
                 EndSlip();
-                if (!showAll) { char t[80]; snprintf(t, sizeof t, "%d older file%s hidden (ALL FILES lists them)", total - recent, total - recent == 1 ? "" : "s"); Dim(t); }
+                if (!showAll) { char t[80]; snprintf(t, sizeof t, "%d older file%s hidden (ALL FILES lists them)", total - recent, total - recent == 1 ? "" : "s"); CaptionDim(t); }
             }
             Rule();
         }
@@ -8036,7 +8073,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         char head[96];
                         if (inSel) snprintf(head, sizeof head, in.independent ? "%zu selected points" : "%zu selected sticks", st.multi.size());
                         else snprintf(head, sizeof head, "%s %d  (%s)", SlotLabel(in, cft.area).c_str(), cq.n ? cq.n : int(cpi) + 1, cft.pad ? "pad" : "road");
-                        Dim(head);
+                        CaptionDim(head);
                         auto item = [&](const char* lab, bool on = true, bool keep = false) {
                             ImGui::BeginDisabled(!on);
                             const bool h = ImGui::Selectable(lab, false, keep ? ImGuiSelectableFlags_NoAutoClosePopups : 0, ImVec2(rowW, 0));
@@ -8162,7 +8199,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         const ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
                         ImGui::GetWindowDrawList()->AddRectFilled(wp, ImVec2(wp.x + 5 * k, wp.y + ws.y), accentCol, 2);
                         const std::string nm = single ? (pf.name + "  #" + std::to_string(pq.n ? pq.n : int(found[0].point) + 1)) : selection::Name(*in.design, found);
-                        const float hw = ButtonW(st.panelOpen ? "Hide" : "Show");
+                        const float hw = CaptionWidth(st.panelOpen ? "Hide" : "Show");
                         const float hdrW = std::max(40 * k, inner - hw - 8 * k);
                         const ImVec2 h0 = ImGui::GetCursorScreenPos();
                         ImGui::InvisibleButton("##sphdr", ImVec2(hdrW, std::floor(22 * k)));
@@ -8178,7 +8215,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         { Font f(fBlack, kLabel); ImGui::GetWindowDrawList()->AddText(ImVec2(h0.x, h0.y + 2 * k), kInk, nm.c_str()); }
                         ImGui::PopClipRect();
                         ImGui::SameLine(0, 8 * k);
-                        if (paper::Button(st.panelOpen ? "Hide##sph" : "Show##sph", ImVec2(hw, 0), false, kCaps, std::floor(22 * k))) st.panelOpen = !st.panelOpen;
+                        if (CaptionButton(st.panelOpen ? "Hide##sph" : "Show##sph", ImVec2(hw, 0), false, kCaps, std::floor(22 * k))) st.panelOpen = !st.panelOpen;
                         Tip(st.panelOpen ? "Fold the Properties palette away." : "Show the Properties palette.");
                     }
                     if (st.panelOpen) {
@@ -8367,7 +8404,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             // width need not be the width of the next extension.
                             if (!std::isfinite(roadWidth) || roadWidth != defaultWidth) {
                                 snprintf(v, sizeof v, "New legs: %s %s", LengthField(defaultWidth, "%.4g").c_str(), readout::Unit());
-                                Dim(v);
+                                CaptionDim(v);
                             }
                             auto legWidth = [&](size_t other) {
                                 const auto& q = pf.pts[other];
@@ -8400,10 +8437,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 }
                                 Tip("Type a horizontal radius from 3 to 200 m (9.843 to 656.16 ft) and press Enter. A value over the limit stops at the limit.");
                                 ImGui::SameLine(0, 4 * k);
-                                Dim(readout::standard ? (bi.radiusSet ? "RADIUS ft" : "RADIUS ft (auto)") : (bi.radiusSet ? "RADIUS m" : "RADIUS m (auto)"));
+                                CaptionDim(readout::standard ? (bi.radiusSet ? "RADIUS ft" : "RADIUS ft (auto)") : (bi.radiusSet ? "RADIUS m" : "RADIUS m (auto)"));
                                 if (bi.requestedR > bi.R + 1e-6) {
-                                    snprintf(v, sizeof v, "Limit %.1f %s (saved %.1f)", readout::Length(bi.R), readout::Unit(), readout::Length(bi.requestedR)); Dim(v);
-                                } else if (bi.capR > 0) { snprintf(v, sizeof v, "Limit %.1f %s", readout::Length(bi.capR), readout::Unit()); Dim(v); }
+                                    snprintf(v, sizeof v, "Limit %.1f %s (saved %.1f)", readout::Length(bi.R), readout::Unit(), readout::Length(bi.requestedR)); CaptionDim(v);
+                                } else if (bi.capR > 0) { snprintf(v, sizeof v, "Limit %.1f %s", readout::Length(bi.capR), readout::Unit()); CaptionDim(v); }
                                 Tip("The most radius this bend's legs allow with the curves beside it as they are. Bigger and typed values stop there.");
                                 ImGui::PopID(); ImGui::PopID();
                                 if (Step("Smaller##rd", hw2, &first, radius <= 3 + 1e-6)) { e = MapEvent{MapEvent::Radius}; e.x = -1; e.refs = chosen; st.events.push_back(e); }
@@ -8420,7 +8457,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 }
                                 Tip("Enter a bank angle from 0 to 45 degrees and press Enter. At 0, step down again to restore auto or default.");
                                 ImGui::SameLine(0, 4 * k);
-                                Dim(bi.bankSet ? "BANK \xC2\xB0" : "BANK \xC2\xB0 (auto)");
+                                CaptionDim(bi.bankSet ? "BANK \xC2\xB0" : "BANK \xC2\xB0 (auto)");
                                 ImGui::PopID();
                                 ImGui::PopID();
                                 first = true;
@@ -8437,14 +8474,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                     }
                                     Tip("Auto-adjust flat road into banked curves: ON smoothly ramps cross-slope from level to full bank over the runoff distance so there is no abrupt jump; OFF starts the bank abruptly at the curve.");
                                 }
-                            } else if (!bi.breaks) Dim(in.independent ? "Bend needs a point on each side" : "no bend: needs a stick on each side");
+                            } else if (!bi.breaks) CaptionDim(in.independent ? "Bend needs a point on each side" : "no bend: needs a stick on each side");
                             if (bi.breaks) {
                                 const bool manual = bi.manual >= 0;
                                 label("GRADE BREAK", manual ? "(fixed length)" : bi.vertical >= 0 ? "(vertical R)" : "(auto)");
-                                if (bi.smoothingOff) Dim("Smoothing off - check settings");
+                                if (bi.smoothingOff) CaptionDim("Smoothing off - check settings");
                                 if (bi.breaks == 2) snprintf(v, sizeof v, "In %.1f %s   Out %.1f %s", readout::Length(bi.length[0]), readout::Unit(), readout::Length(bi.length[1]), readout::Unit());
                                 else snprintf(v, sizeof v, "Length %.1f %s", readout::Length(bi.length[0]), readout::Unit());
-                                Dim(v);
+                                CaptionDim(v);
                                 Tip("Actual vertical transition length(s) used by S&D surfaces, map and world overlay.\n"
                                     "Each grade break smooths the crest or sag where two road slopes meet into a parabola.\n"
                                     "Formula: length = Vertical R x |slope change|, capped by 'Max grade length' (Settings) and half of each adjacent segment.\n"
@@ -8469,7 +8506,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                     "If In/Out length does not grow, it is capped by 'Max grade length' in Settings or the adjacent segment length.\n"
                                     "Entering a Vertical R replaces any manual Length override; 0 makes a sharp grade break.");
                                 ImGui::SameLine(0, 4 * k);
-                                Dim(readout::standard ? "Vertical R (ft)" : "Vertical R (m)");
+                                CaptionDim(readout::standard ? "Vertical R (ft)" : "Vertical R (m)");
                                 const double base = manual ? bi.manual : std::max(bi.length[0], bi.length[1]);
                                 snprintf(v, sizeof v, "%s", LengthField(base, "%.1f").c_str());
                                 ImGui::SetNextItemWidth(sw);
@@ -8973,7 +9010,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ImGui::TextUnformatted(WrappedText(draftHint.text, ImGui::GetContentRegionAvail().x).c_str());
                 ImGui::PopStyleColor();
             } else {
-                ImGui::PushTextWrapPos(0); Dim(line); ImGui::PopTextWrapPos();
+                ImGui::PushTextWrapPos(0); CaptionDim(line); ImGui::PopTextWrapPos();
             }
             // #39: Measure exact footer height (bottom toolbar + cursor row + wrapped hint) so next frame never clips it
             const float footEndY = ImGui::GetCursorScreenPos().y;

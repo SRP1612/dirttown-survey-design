@@ -62,6 +62,11 @@ def generate(english, translations):
                 if slots(entry["text"]) != expected:
                     raise ValueError(f"{code} {key} must preserve all placeholders")
         lines.append(f"inline constexpr Message {key}{{{{{', '.join(labels)}}}}};")
+    captions = sorted((value, key) for key, value in english.items() if key.startswith("Ui") and "{" not in value)
+    if captions:
+        lines.append("inline constexpr Message captions[] = {")
+        lines.extend(f"    {key}," for _, key in captions)
+        lines.append("};")
     return "\n".join([*lines, "} // namespace l10n", ""]), pending
 
 
