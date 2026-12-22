@@ -1,2 +1,32 @@
 # Minor release frozen on 2026-12-21. Record candidate findings here.
 # Keep earlier unresolved live checks in dev/TESTING.md and POST_RELEASE_1.0.md.
+
+[[finding]]
+id = "BAKE-VIEW-11"
+severity = "medium"
+status = "deferred"
+steps = "Preview an open road section in View and click Confirm bake."
+expected = "Make the required switch to Edit obvious before a player tries to plant."
+actual = "The disabled button looked active. Two clicks had no effect. No stakes changed."
+evidence = "B007 Complete, second clip 02:36 and 02:38, journal 1043 and 1047."
+reason = "Owner deferred to 1.1.0.1. In View offer Switch to Edit, preserve the preview and require separate confirmation to plant."
+
+[[finding]]
+id = "BAKE-COVERAGE-11"
+severity = "low"
+status = "deferred"
+steps = "Preview a banked road in Edit with extra game pad coverage. Confirm to an empty colour."
+expected = "Explain orange shading as advisory coverage and keep confirmation available."
+actual = "The red wording looked like a refusal. The game accepted all 44 stakes with extra coverage."
+evidence = "B007 Complete, second clip 04:40 to 04:42, journal 1455 and 1462, capture 1478."
+reason = "Owner deferred to 1.1.0.1. Keep orange and soften the legend. Check the overlapping pad workflow before documenting it."
+
+[[finding]]
+id = "BAKE-FIT-11"
+severity = "medium"
+status = "deferred"
+steps = "Preview a banked open road across points 6 and 7 with point 7 at 10 degrees. Retry with only points 6 through 9."
+expected = "Fit a game copy within spacing and grade limits where possible. Otherwise identify the span and the relevant bank control."
+actual = "All 24 spans crossing 6 to 7 failed the spacing fit. All other 21 passed. The message identified point 6. At 6.5 degrees on point 7 the whole road previewed at 134 stakes offline."
+evidence = "B007 Complete, journal 793, 1249 and 1293. Offline section and bank sweeps on captures 750 and 1309."
+reason = "Owner deferred to 1.1.0.1. Keep the 0.50 m minimum. Test alternative sampling against the requested bank and grade with no automatic change to the source road."
